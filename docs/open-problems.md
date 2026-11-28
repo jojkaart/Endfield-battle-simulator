@@ -80,6 +80,40 @@ Started 2026-11-11 (the owner: keeping a record of what hasn't been ruled
 out is necessary, not only of what has). Hold-out logs aren't debugged, so
 none appear here.
 
+## Fight-wide factor stretches and element-less log buffs (2026-11-28)
+
+**Element masks: fixed** — docs/journal/2026-11-28-14-factor-stretches-and-element-masks.md (a log-only buff
+listed without an element acts on its game buff's elements, BuffData CheckDamageTypeMask / CheckDamageType as
+`damageElements`; 207f's stage-Electrification special case in the engine check dropped).
+
+**The stretches** (`zmdlogs offsets --all`, last section, at c29f857): 7b54's four, 9c6e's three and 3f78's one
+are gone (several-targets per target, 2026-11-27); six were left in four logs. None is a stage factor: no
+`stageFactors` entry.
+- **4e5e 61.17–66.62 s ×1.083:** Rossi's crit-unknown ultimate stabs (crit source `layers`), each matched by its
+  assumed reading; the screen now reads a hit against its verdict's reading where that isn't a mismatch
+  (buildoffsets.ts factorStretches): gone.
+- **fc63 89.92–110.04 s (×0.951, ×0.909, ×1.132): the replay's inflictions after Arcane's 80.40 s Corrosion,
+  `window-reaction`.** Under `consumed` (the default) the enemy keeps Pulse, Gilberta's 87.90 s Nature forms a
+  Corrosion level 2 (the log has no reaction event there) and its ramp runs ahead: every operator ×0.97 → ×0.835.
+  Under `applied` the Corrosion stays level 1 (107.9–110 s plain), but a Nature burst of Arcane's at 88.53 s
+  (and Gilberta's at 88.90 s) the log doesn't have refreshes her Solemn Phalanx WILL buff
+  (buff_wpn_funnel_0016_will_atk, kit wpn_funnel_0016.will_burst), which the log ends at 93.72 s: 108 of the 119
+  hits off at 93.7–107.6 s read exactly without it (counterfactual tally, scripts/probes/factors/cf-tally.ts). The
+  log's Nature stacks went to Typhoeus's Power Shots instead (one consumed at 88.35 s, ×1.29 on its burst; the
+  replay consumes at 88.03 and 88.70 s). `applied` measured again (2026-11-28, a variant): fc63 mismatch 179 → 95,
+  9a80 15 → 27 (its touches, as on 2026-11-26), hold-outs unchanged: still not the default. Still possible: the applied element after a reaction (test 33), the order
+  of same-ms events at 84.13 s, the Power Shot's consumption timing.
+- **1d91 55.50–59.30 s ×0.929:** Arcane's own strings (the ×0.965 / ×0.929 / ×0.894 steps, "Arcane's mismatches
+  after the stage factors": Liino's weapon ATK layers on her); the export lists no funnel_0016 buff, so the WILL
+  buffs' counterfactuals fitting as well is a coincidence of size (0.096 Arts DMG Taken ≈ one ATK layer).
+- **9847 135.25–141.87 s ×1.043:** Gilberta's Arts Susceptibility value (16 of 24 off hits fit its `values`
+  counterfactual: her listed Susceptibility as a Vulnerable-count clock, the roadmap's Gilberta lead).
+
+**Ruled out** for all four: a stage factor (`efsim gamedata enemy`: fc63's and 1d91's tower Files name no phase,
+shield or damage factor, 9847's Construct File starts the boss with shield stacks, which would lower the game's
+hits, not raise them ×1.043; 4e5e is no stage), a food or build offset (no operator's offset tight across the
+fight).
+
 ## Casts made before their cooldown (2026-11-28)
 
 `zmdlogs decisions --all` at d3efc26: 26 COOLDOWN lines in 17 development logs (replayrun.ts cooldownEarly), 23 combos
