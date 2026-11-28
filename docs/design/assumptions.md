@@ -115,7 +115,11 @@ The logs record no SP, only casts, so they bound the team's SP from below: a rea
 logged cast under is short of SP the game had (BuffReplay.spTopUps; `node scripts/probes/sp/readings.ts`). Neither
 reading changes a verdict (the replay raises SP to a logged cast's cost); they move simulated fights. 2026-11-28,
 the 65 development logs after Purrchena's counter presses: `pause` 15 logs short, 27 casts, 706 SP; `ticks` 11, 21,
-577; a pause of 0.2 s (6 frames) 10, 20, 527; none (continuous, which 666bj's test rules out) 8, 15, 428.
+577; a pause of 0.2 s (6 frames) 10, 20, 527; none (continuous, which 666bj's test rules out) 8, 15, 428. With the
+stages' own SP (2026-11-28, the stage-SP round: the Glaiver File's four fights at 700 of 700, gains halved; 1d91, 79cc
+and af7b short of nothing under every reading; f574's twin by time before it): `pause` 12 logs short, 18 casts, 360
+SP; `ticks` 8, 13, 267; `pause` + sp-start `full` 2, 3, 106; `ticks` + `full` 1, 2, 81 (9c6e 51.83 / 76.50 s; f574
+4 SP under `pause`).
 - `pause`: the engine since 2026-11-12 (666bj's test, the native settings' interval as Endaxis reads it).
 - `ticks`: as much SP as no pause at each tick; between ticks up to 4 less (0eef's opening press at 3.20 s: 9 SP
   short against 8 with the pause). Keys a search state's ticks' phase (search.ts spPausedUntil), so fewer states
@@ -133,6 +137,13 @@ the 65 development logs after Purrchena's counter presses: `pause` 15 logs short
   battles generally start with 2 segments, so `200` stays; some special battles change the start or the maximum or
   both, which the stage's data gives (79cc's tower stage raises both and cuts the regeneration), a stage setting
   for the fixture rather than this reading.
+- A stage's own start (TimelineScenario.stageSp, GameData.stageSp from DungeonTable paramList; 2026-11-28) wins
+  over either reading: the Glaiver File's fights (1d91, 4360, 79cc, af7b) start at 700 of 700, every regeneration
+  and grant halved, and none is short (scripts/probes/sp/stage-variants.ts: the least left after a spend 68 SP,
+  1d91 52.27 s; with a 200 start and the halved gains each is 219–400 SP short, so the logs bear the data out).
+  With it, `200` leaves four openings short: 0eef 3.20 s (8 SP), bdf2 7.63 s (2), ad7f 9.40 s (13), 7b54 11.03 s
+  (18); their stages (indie_hard021_s, indie_hard016_s, indie_battletower004_ex, indie_hard033_s) have no SP
+  setting in the data.
 
 ## break-hold
 

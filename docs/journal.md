@@ -4,9 +4,43 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 208 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 209 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-11-28: Stage SP: the Glaiver File's 700 start and Max SP, gains halved, from the stage data
+
+**Goal:** in-game test 113's answer (battles start at 200, special battles change the start or the maximum): the
+stages' own SP settings from the data into the fight, per fixture (docs/open-problems.md "Team SP").
+
+**Found:** DungeonTable's `paramList` carries the values the feature text's placeholders name. Only the Glaiver
+File stages (indie_battletower016, _s, _ex; enemy eny_0124_kltdcap_tower016) set the team's SP for the whole fight:
+`atb_max` 700 ("starting SP and Max SP are increased to") and `get_atb_reduce` −0.5 ("All SP recovery and
+regeneration"). No BuffData or SkillData file applies them (the level scripts aren't in the data), so the paramList
+is the record. The other SP stages: indie_battletower008's SP Regen Rate +30% after a kill, tower002/003/014's SP
+per kill, tower018's per consumption after a kill (multi-target logs only); indie_hard032 (1cd1, 9555) Max SP 400 in
+its text only, with regeneration off while the boss is shielded and 200 SP per Wanderer: not read. 0eef's and bdf2's
+"SP Recovery is faster" was the takestwo stages, which list those enemies' templates at 50 and 85; their fights'
+stages are indie_hard021_s and indie_hard016_s (the fixture's exact enemy id at 90). ad7f's and 7b54's stages have
+no SP setting. The development fixtures on the Glaiver File: 1d91, 4360, 79cc, af7b.
+
+**Built:** engine StageSp (start, max, regeneration and grant scales), packages/data `loadStageSp` (GameData.stageSp),
+TimelineScenario.stageSp → TimelineState.spStage, read by initialState (the stage's start wins over sp-start),
+resources.ts spAt / spReachedAt (the stage's max and rate; the step grid per rate) and gainSp (every grant scaled),
+wake.ts and triggerstarts.ts's cap. packages/logs stage.ts: the fight's stage (the importer's provenance note, the
+log's dungeonContextId; else the one stage listing the enemy id at its level), the replay's scenario from it.
+Probes scripts/probes/sp/stages.ts (every development fight's stage with SP text) and stage-variants.ts.
+
+**Measured** (measure against 92a7613; snapshots:update): no verdict moved anywhere; team SP the replay lacked:
+development 6 logs / 11 casts / 330 SP → 3 / 4 / 39 (1d91 100, 79cc 169, af7b 22 → 0), hold-outs 6 / 13 / 356 →
+1 / 1 / 17, verified, earlier and several-targets unchanged. The readings probe: `pause` 12 logs, 18 casts, 360 SP;
+`ticks` 8, 13, 267; with sp-start `full` 2 / 106 and 1 / 81 (9c6e only, f574 4). The logs bear the data out: with
+the halved gains and a 200 start each Glaiver File fight is 219–400 SP short, with 700 none (least left 68 SP).
+Whether the grants are halved too the logs don't decide (no reading short); the text says "all SP recovery".
+Simulated fights: team-ab against 92a7613 (ordinary stages; see the hand-back).
+
+**Dead end:** a probe counting the hold-outs' stages was refused by the session's permission check (it read
+fixtures/holdout/ by hand); the measure's aggregates stand in for it.
 
 ## 2026-11-28: Logged crits no landing takes: the landings take their paired hits' crits
 
@@ -401,41 +435,3 @@ moves, so team-ab wasn't rerun for it.
 
 **Left:** 458b's layer ends at 111 s, 0.3 s early (world holds between 88.7 and 111.5 s);
 Wulfgard's combos pressed inside his own ultimate (1a77, 8056: INSIDE 26–41 frames, the ultimate's hits running on).
-
-## 2026-11-28: Placement cases: a twin by time, a cast's path end, the Decisive Assault ruled out
-
-**Goal:** three placement leads (docs/open-problems.md): Pogranichnik's Decisive Assault logged 0.21–0.44 s after
-its event against the data's frame 25; f574's one Mi Fu Trail and Mangle on two slugs placed as two casts (50 SP
-spent twice); the placement's log-only casts (f879 95.10, 5082 45.06, 3aa6 125.65 s). Base main at 2f4afbd.
-
-**Done:**
-- **A twin by time** (logcasts.ts placeWith `byTime`, PlacedTwin `time`; tests/target-twins.test.ts): in a fight
-  read per target, a key's second hit at its slot's landing's ms, alike in value, where the next slot is due more
-  than ON_TIME_MS later and no stop holds the world in the ON_TIME_MS before that ms (the log flushes about every
-  100 ms and at a stop's end), is that landing on another target. f574's flurries (frames 3 and 10, alike) at one
-  ms had been one slug's two flurries; now one cast, f574's SP short 110 → 56. It also pairs 9c6e's Barrage Array
-  ticks on its two enemies and 7b54's Laevatain attack 2 at 16.36 s.
-- **A cast's slots end with its path** (logcasts.ts pathEnd; tests/placement-cases.test.ts): a cast's slots, span
-  and reach end at the skill's first InterruptCurSkillAction after its first landing (no jump between skipping it).
-  de6a 132.20 s: Pogranichnik's combo (de6a logs no cast events) had joined the 108.61 s combo, whose path-0 slots ran
-  into the jumped paths' 223–261. d572: Rossi's attack 4 hit_ai (past the jump to 189) no longer joined to a
-  controlled-path cast.
-- Lead 3: all three named casts were fixed 2026-11-27; the log-only list at 2f4afbd is in open-problems ("Log-only
-  landings": Arcane's INT lasers, 8f32's crystal shatter, the Assaults, de6a's combo, now fixed).
-
-**Scoreboard** (snapshots:update against HEAD): verified, development and hold-out unchanged; earlier pending plain
-84.7 → 84.9%, mismatch 4.4%, |damage error| 1.2% (de6a better, plain 298 → 317, damage −0.5 → +0.1%; d572 mixed,
-plain 1039 → 1044, damage 1.3 → 1.4%: its attack 4 a cast of its own); several targets plain 69.4%, mismatch 14.9%,
-|damage error| 14.1 → 14.3% (f574 −26.5 → −27.4%, 9c6e −11.0 → −11.1%: the one cast lands less than the phantom
-second did; f574's replay values run ×0.83 of the slugs' logged ones anyway). No engine or kit change: no team-ab.
-
-**The Decisive Assault (not built):** by event kind, after his combo slash 0.21–0.25 s (one 0.70 s), after a
-teammate's Lift 0.25–0.44 s, after his own Breach 1.04 s; the harasses after a slash 0.6 s. Ruled out: its own
-slow-down (finish4's curve: frame 25 at 34.9 frames, `harass-slowdown.ts finish4`), the final rush's 1 s slow-down as
-a world-wide one (teammates' hits at their kit frames across it in d4fb and 7e19; the buff is on the enemy), an
-earlier trigger (none 1.0–1.2 s before six of the nine). A frame from the logs alone would be a fit.
-
-**Dead end:** 8f32 38.50 s (the Endministrator's crystal shatter, −1.28%): Rossi's combo 2 hit_2 at 36.11 s taken
-for a combo 3 perfect strike (its Lift 2.4 s early, before the crystals). A rule keeping it on the open combo by its
-value was dropped unmeasured: the perfect strike's multiplier (`consumed`-scaled) has no nominal scale, so no value
-rule can compare it; next a lower bound for such multipliers. Friction: docs/friction/2026-11-28-placement-cases.md.

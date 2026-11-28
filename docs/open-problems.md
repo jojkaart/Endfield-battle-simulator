@@ -4598,10 +4598,21 @@ testable by hand.
 **Test 113 (the owner, 2026-11-28):** battles generally start with 2 segments (`200`); some special battles change
 the start, the maximum or both. The stage data says which: 79cc's tower stage raises the starting SP and Max SP to
 {atb_max} and changes all SP recovery and regeneration by {get_atb_reduce}; some of 0eef's and bdf2's stages have
-"SP Recovery is faster". The engine reads none of these stage features yet (the next step: the stages' SP settings
-from the data, per fixture).
+"SP Recovery is faster". **Fixed (2026-11-28, the stage-SP round):** a stage's own SP from DungeonTable paramList
+(GameData.stageSp; `atb_max` 700, `get_atb_reduce` −0.5 on indie_battletower016*), the fight's stage from the fixture
+(packages/logs stage.ts: the importer's note, else the one stage listing its enemy id at its level), played as
+TimelineScenario.stageSp: the Glaiver File's 1d91, 4360, 79cc, af7b start at 700 of 700 with every gain halved;
+development short 6 logs / 11 casts / 330 SP → 3 / 4 / 39 (1d91 100, 79cc 169, af7b 22 → 0), hold-outs 6 / 13 / 356
+→ 1 / 1 / 17, no verdict moved —
+docs/journal/2026-11-28-14-stage-sp-the-glaiver-file-s-700-start-and-max-sp-gains.md. Ruled out with it: 0eef's
+and bdf2's "SP Recovery is faster" (their stages are indie_hard021_s and indie_hard016_s by their enemy ids at 90; the
+takestwo stages with that text list the templates at 50 and 85); ad7f's and 7b54's stages have no SP setting. Not
+read: indie_hard032_s (1cd1, 9555; Max SP 400 in its text only, no regeneration while the boss is shielded, 200 SP
+per Wanderer shattered: phases no fixture records; neither log is short), the multi-target stages' SP from a kill
+(scripts/probes/sp/stages.ts).
 
-**Still possible:** a stage's SP start, maximum or regeneration (above); no SP lost to a spend (`ticks`); perfect dodges no clock sees (7
+**Still possible:** indie_hard032's SP phases (above; 1cd1, 9555 short of nothing); the four short openings under
+`200` (0eef 8, bdf2 2, ad7f 13, 7b54 18 SP: SP before the log's first hit, or a start the data doesn't give); no SP lost to a spend (`ticks`); perfect dodges no clock sees (7
 SP each); Purrchena's block refund (+20 at a block: the log shows no block; 04d4 and 99fb short of nothing now);
 multi-target Final Strikes giving SP per target (the several-targets logs f574, 9c6e, 7b54, 6339 are short: unread
 in the data, which grants a Final Strike's `atb` by no ObtainCostAction one could count); other hitless presses free
@@ -4609,8 +4620,8 @@ in the data, which grants a Final Strike's `atb` by no ObtainCostAction one coul
 two casts, 50 SP spent twice: a twin by time (logcasts.ts placeWith `byTime`, PlacedTwin `time`; f574 short 110 → 56
 SP, its one short cast now Lifeng's 32.60 s battle skill) — docs/journal/2026-11-28-07-placement-cases-a-twin-by-time-a-cast-s-path-end-the.md.
 
-**Next check:** test 113; then what's left under `full` (1d91 52.27 s Typhoeus, 79cc 28.70 / 31.47 s, 9c6e 51.83 /
-76.50 s, f574 32.60 s, af7b 36.60 s) cast by cast with the replay's SP changes
+**Next check:** what's left under `pause` (12 logs, 360 SP; 9c6e 138 and c3c7 75 the most; under `full` only
+9c6e 51.83 / 76.50 s and f574 4 SP) cast by cast with the replay's SP changes
 (scripts/probes/sp/grants.ts: every grant and spend between two times; scripts/probes/sp/shortfall.ts lists the
 short casts).
 
