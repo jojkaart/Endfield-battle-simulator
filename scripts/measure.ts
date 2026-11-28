@@ -1728,7 +1728,7 @@ export function holdChanges(logs: readonly string[], before: ReadonlyMap<string,
 
 /**
  * Per development log whose entry moved, the counted landings of its totals (PartRow) whose damage moved most between
- * the two sides (round 25, the lost-crits report point 1): matched by operator, key and frame (the n-th of equals), a
+ * the two sides (round 25, the lost-crits report point 1): matched by operator, key and logged hit (else frame; the n-th of equals), a
  * landing on one side only shown as from or to nothing; `examples` per log in the summary, every one over 1 in `full`.
  */
 export function partChanges(logs: readonly string[], before: ReadonlyMap<string, readonly PartRow[]>, after: ReadonlyMap<string, readonly PartRow[]>, examples = 3): { summary: string[]; full: string[] } {
@@ -1737,7 +1737,8 @@ export function partChanges(logs: readonly string[], before: ReadonlyMap<string,
     const seen = new Map<string, number>();
     const out = new Map<string, PartRow>();
     for (const r of rows) {
-      const base = `${r[0]}|${r[1]}|${r[2]}`;
+      // By its logged hit where it has one (a landing moved a frame stays one pair), else by its frame.
+      const base = `${r[0]}|${r[1]}|${r[4] !== null ? `t${r[4]}` : `f${r[2]}`}`;
       const n = seen.get(base) ?? 0;
       seen.set(base, n + 1);
       out.set(`${base}|${n}`, r);

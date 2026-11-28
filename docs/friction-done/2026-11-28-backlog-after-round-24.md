@@ -312,3 +312,10 @@ Suggestions declined for good, with why: a later round doesn't rebuild them.
   check's pairing of the run before (buffreplay.ts critPairs; a kit landing also by its place among its twins), LOST
   1027 → 6; the landings' shared offsets (Rossi's bleed ticks +2, Liino's projectiles, Combustion ticks, Arcane's
   lasers) left as timing leads (docs/open-problems.md "Logged crits no landing takes").
+
+## Outcome (round 25)
+
+- 1 (One CLI module for thirty subcommands): carried (2026-11-28-backlog-after-round-25.md point 1): the modules built, the older views not moved.
+- 2 (placeWith's per-hit stages as functions): carried (2026-11-28-backlog-after-round-25.md point 2)
+- 3 (openCombo's outcomes as the engine's record): carried (2026-11-28-backlog-after-round-25.md point 3)
+- 4 (smoke waits behind every premerge's test steps): carried (2026-11-28-backlog-after-round-25.md point 4), with the history's first numbers.

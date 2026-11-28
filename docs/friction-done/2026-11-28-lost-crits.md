@@ -71,3 +71,10 @@ pair a trigger-made landing with its logged hit for the crit, measure. Branch wo
 - `measure --variant-patch` answered "pairing first or as a fallback" in the same run as the change.
 - lint:changed's fakeReplay rule caught the new BuffReplay field in the test helper at once.
 - team-ab's identity check said in five minutes that no team's fight moved.
+
+## Outcome (round 25)
+
+- 1 (A totals move with no verdict move had no view naming the landing): done. measure --hits lists per moved development log the counted landings of the totals whose damage moved most (measure-worker PartRow, measure.ts partChanges; one-sided and recorded ones included, every one in hits.txt).
+- 2 (Which LOST lines matter needed a hand-built battle event): carried (2026-11-28-backlog-after-round-25.md point 6)
+- 3 (LOST counted crit flags of both kinds and Fixed DMG): done. A LOST crit line names the flag ("its crit flag (no crit, the log's)") and the triggers it concerns; the per-kind table splits LOST by `crit: crit` / `crit: no crit` / `level`.
+- 4 (The status pairing lived inline in replayKitBuffs): carried (2026-11-28-backlog-after-round-25.md point 7)

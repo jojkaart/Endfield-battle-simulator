@@ -357,11 +357,38 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   failure. Narrow a measure (`--logs`, `--with`) when the queue is long.
 - **Merging** (the lead): `npm run merge -- <branch>…` merges one branch
   or a batch in order (snapshot conflicts taken from our side and
-  regenerated once: `--snapshots`), then runs `npx vitest related --run`
-  on the code both sides changed (source files of a package both touched,
-  and files both touched; `--no-test` prints the command): branches that
-  each pass premerge can still break each other (round 5's batch: a tick
-  hold from one, hit-shown bleed ticks from the other).
+  regenerated once: `--snapshots`), then saves the related tests of the
+  code both sides changed (source files of a package both touched, and
+  files both touched) to scratch/runs/merge-tests.json and prints the
+  lock's estimated wait and run; `npm run merge -- --tests` runs them
+  (`npx vitest related --run`) under the lock as a job of its own, in
+  background mode, ending `EFSIM-DONE merge-tests pass|fail|killed`
+  (round 25: run in the foreground behind the queue, a merge outran the
+  Bash tool's limit with nothing tested; `--no-test` only prints the
+  command): branches that each pass premerge can still break each other
+  (round 5's batch: a tick hold from one, hit-shown bleed ticks from the
+  other).
+- **What the queue costs, and what it's spent behind** (round 25: every
+  agent of round 24 waited 20–66 min per locked job): `node
+  scripts/with-lock.ts --history [hours]` reads the lock's history (each
+  run's job, wait, start, worktree and the jobs ahead of it on arrival
+  since round 25): per job its runs, median run, median and longest wait
+  and lock time, and the waits split over the jobs they were behind.
+  premerge's two steps and measure's shapes (`variants`, `some logs`,
+  `hits`, `split`) are separate jobs there, so each estimate is its own.
+- **Work a job needn't do** (round 25): measure and identity keep each
+  log's answer by its code (git blob ids of packages/ and schemas/, the
+  worker, the game data), its fixture, the readings and the job, in the
+  main checkout's node_modules/.cache/efsim/measure-answers/, shared by
+  every worktree (scripts/answer-cache.ts; `--fresh` measures again): a
+  base run any measure made before, the merge base with main for one,
+  costs nothing, and a measure whose answers are all kept (or with at most
+  20 s of work left: keptMeasure) runs at once, outside the lock. A
+  `--variant-patch` of kit files only replays the logs whose team has the
+  kit (kitReach). snapshots:update keys the tree by content, not HEAD (a
+  commit of the same tree, a probe under scripts/probes/, a docs/tried/
+  diff are no change) and checks it every 20 s while it waits, giving up
+  the wait at the first change rather than after it.
 - **Long runs end with one line** `EFSIM-DONE <job> pass|fail`
   (snapshots, premerge, measure, verify-at, team-ab, smoke; with-lock
   `EFSIM-DONE <name> exit <n>`, name from `--name`, on stderr since round

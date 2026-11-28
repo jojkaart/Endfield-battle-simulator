@@ -68,3 +68,10 @@ Branch: the worktree agent-a1c18fee3ac2f8317, from main at d3efc26.
 - `node scripts/cli-ab.ts <ref> -- zmdlogs replay <fixture>` showed at once what the entity-event rule cost (the
   trigger landings the phantom casts had matched by time).
 - `efsim gamedata who` / `tree` answered every "who sets this cooldown" question from the data (the orphans included).
+
+## Outcome (round 25)
+
+- 1 (No view of an operator's same-skill pairs with their slack and context): done. `zmdlogs cooldowns <fixture…|--all> [--operator] [--cast-kind] [--within s]` (packages/logs/src/cooldownsview.ts): each pair with the gap, the cooldown set, the ready frame's move, the slack, [inside] and the stops between; per operator the smallest slacks, per bucket the counts.
+- 2 (`zmdlogs decisions --all` can't be narrowed to one kind): done. `--kind <K,…>` (the existing --kind option, a comma list of decision kinds; the table stays whole) and `--counts`.
+- 3 (A measure against the same base re-runs the base): done, wider: scripts/answer-cache.ts keeps every measure and identity answer by code, job, fixture and readings, shared by every worktree; a base measured before costs nothing, and a measure whose answers are all kept runs outside the lock (keptMeasure). `--fresh` measures again.
+- 4 (A skill's cooldown for a build needs a TimelineContext): carried (2026-11-28-backlog-after-round-25.md point 8)

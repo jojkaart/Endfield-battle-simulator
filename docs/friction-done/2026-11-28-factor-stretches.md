@@ -53,3 +53,9 @@ applied to elements its game buff doesn't reach" (branch worktree-agent-ab5998b2
   element-mask change an hour's work.
 - `zmdlogs hits --json`'s counterfactuals per hit, and `measure --variant` for an open reading beside the change.
 - `node scripts/edit.ts` for multi-block edits; the bash guard's refusal message names the safe form.
+
+## Outcome (round 25)
+
+- 1 (Every locked job waited 40+ minutes in the test lock's queue): done but the narrower form at queue time (carried: 2026-11-28-backlog-after-round-25.md point 11). The answer cache (a base or a re-measure free; a fully kept measure outside the lock), kit variants on their own logs, the lock's history with waits (with-lock --history), estimates by job shape (premerge's two steps, measure's shapes). An admission by load was not built: the machine has 4 cores and a full measure uses 3.
+- 2 (No view says which counterfactual explains a stretch): done. `zmdlogs offsets --all` prints under each factor stretch the three counterfactuals that fit most of its off hits; `zmdlogs counterfactuals <fixture> --from s --to s` the whole tally (buildoffsets.ts counterfactualTally); scripts/probes/factors/cf-tally.ts retired.
+- 3 (The backlog's lead counts were stale by a round): carried (2026-11-28-backlog-after-round-25.md point 9)

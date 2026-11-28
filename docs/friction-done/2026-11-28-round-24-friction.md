@@ -68,3 +68,10 @@ worktree-agent-a81c8cc3cce38395d on main at 36d6843.
 - `node scripts/runstate.ts --where` (built this round) the moment a snapshot run was in flight: its output's tail and
   the identity's EFSIM-DONE in one call.
 - A 2-log measure (`--logs 4e5e,db87`) settled the overlap-clock report's "measure bug" in 13 s.
+
+## Outcome (round 25)
+
+- 1 (Three new views meant nine edits in one 940-line module): done but the older views' move (carried: 2026-11-28-backlog-after-round-25.md point 1). packages/cli/src/commands/zmdlogs/: a subcommand module (usage, options, `replaying`, run) listed in zmdlogs/index.ts, its usage appended and its options merged by zmdlogs.ts (an option declared unlike another's throws at load: subcommand.ts mergedOptions); round 25's four views live there.
+- 2 (A dropped rule's diff can't be run against a tool built for its failure): done. `tried.ts new` writes a `Base: <commit>` line (refresh moves it), `tried.ts run <diff> [--with <view.diff>] -- <efsim args>` runs a view on the diff's base with both applied; at-commit.ts and cli-ab.ts take --patch repeatably.
+- 3 (One kind's thousand lines drown `zmdlogs decisions --all`): done but replay's LOST lines (carried: 2026-11-28-backlog-after-round-25.md point 6). `zmdlogs decisions --kind COOLDOWN,LOST` (the table whole) and `--counts` (the table alone).
+- 4 (A Markdown draft in scratch/ is refused by the harness): already in CLAUDE.md ("a `.md` there is refused: draft a doc in its final path", the scripts-in-scratch line).

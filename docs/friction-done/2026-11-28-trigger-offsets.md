@@ -55,3 +55,9 @@ mechanism. Branch worktree-agent-ab80130454f352f8b, base c29f857.
   move, which is what found 8f32's Razor Clawmark end.
 - `node scripts/at-commit.ts HEAD --run scratch/x.ts`: the same scratch script at the base in one command.
 - `gamedata tree` / `who` on the laser buffs: target_mark's `waitFirstTriggerInterval false` was one jq away.
+
+## Outcome (round 25)
+
+- 1 (No view lists a trigger's landings against their logged hits per firing): done. `zmdlogs landings <fixture…|--all>` by operator, kind and key with the offsets' counts (all, alone), `--firings <trigger>` per firing; from the hit records' cache (HitRecord.landing keeps `ref` and `fired`).
+- 2 (A replay's pinned and unpinned landings of one firing are split across two records): done in the view: a pinned landing is kind `pinned` (HitRecord.landing.ref), and `--firings` prints the pinned landings of the same skill and hit within a firing's span beside it (`p`). A pinned trigger hit is the cast's own landing in the replay, so it has no firing to keep as `fired`.
+- 3 (Ticks the placement joined to the tick before are invisible to the tick holds): not friction work: it moves the placement (accuracy list, 2026-11-28-backlog-after-round-25.md "A trigger group's tick joined to the tick before").

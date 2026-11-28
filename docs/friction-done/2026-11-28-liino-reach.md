@@ -53,3 +53,9 @@ worktree-agent-af410bb8997303a19, base 92a7613.
 - The landed-count modifier in landing.ts was the pattern to copy: the share became one multiplicative modifier with
   its source named, so heals and buffs stayed whole without any other change.
 - `node scripts/edit.ts` for the JSON kit, schema and doc edits: exact, all or nothing.
+
+## Outcome (round 25)
+
+- 1 (The replay's landings looked like a denominator and weren't one): done as a record and a doc line: HitRecord.landing.ref marks a pinned landing, `zmdlogs landings` says pinned and `[shown]` (a trigger on ticks the log's hits show), and docs/design/data.md's misreadings box has "a count of the replay's landings is not a count of what was due". No engine flag (LandedHit.fromLog): the ref and the kit's ticksShownByHits say it.
+- 2 (A replay per log to get due times costs 40 s a log): carried (2026-11-28-backlog-after-round-25.md point 10)
+- 3 (The operators' reach wasn't in the compiled data or any view): done. `efsim find --operators` has a reach column (melee, ranged, far, the cast distance).

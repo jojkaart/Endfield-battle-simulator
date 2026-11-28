@@ -16,18 +16,18 @@ below ([review-2026-10.md](review-2026-10.md)).
   the design.md split (12–14, friction round 2); next the accuracy scoreboard (11),
   more open readings registered as kit assumptions (tests 101, 102, 108),
   and a cheaper basic-attack start for the rule driver (now most of a run).
-- **Friction rounds** ([friction/](friction/README.md)): rounds 1–24
-  done (round 24, 2026-11-28: cooldowns and windows as records (COOLDOWN
-  lines, `replay --windows`, `efsim kit`'s costs), LOST lines (a moved
-  landing's logged crits and levels), `casts --passes`, `casts
-  --event-lags --against-holds`, measure's variant section in words, a
-  few named logs outside the lock, lead-status's negations, split-module
-  `--reexport`, `which` over the scripts, `runstate --where`, the
-  hold-outs kept off every ripgrep root); the backlog
-  ([2026-11-28-backlog-after-round-24.md](friction/2026-11-28-backlog-after-round-24.md):
-  the zmdlogs CLI per subcommand, placeWith's stages as functions,
-  openCombo's outcomes as an engine record, smoke's wait; its accuracy
-  list gains the casts made before their cooldown (26) and the logged
+- **Friction rounds** ([friction/](friction/README.md)): rounds 1–25
+  done (round 25, 2026-11-28: the test lock's cost (a shared answer
+  cache for measure and identity, a fully kept measure outside the lock,
+  kit variants on their own logs, the lock's history with waits,
+  snapshots:update keyed by content and checked while it waits, merge's
+  tests a job of their own), zmdlogs subcommand modules (`landings`,
+  `counterfactuals`, `record`, `cooldowns`), a fixture's `stage` field,
+  `decisions --kind`, commit-hunks, `tried.ts run`); the backlog
+  ([2026-11-28-backlog-after-round-25.md](friction/2026-11-28-backlog-after-round-25.md):
+  the older zmdlogs views into modules, placeWith's stages, openCombo's
+  outcomes, smoke's wait, snapshots from a measure, LOST's listeners;
+  its accuracy list round 24's and a joined tick's cast: the casts made before their cooldown (26) and the logged
   crits no landing takes (1027; done 2026-11-28: a landing takes its
   paired hit's crit, `pairedCrits`, 1027 → 6; done 2026-11-28: a ms
   batch's order, Rossi's Seething Blood extra inside its crit's handling,
