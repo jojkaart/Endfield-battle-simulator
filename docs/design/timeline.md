@@ -430,8 +430,18 @@ the extras landed after all four projectiles and read every one's layers.
 The log's listing at such a ms is one state for every hit of it (the
 batch's start), so it can't tell this apart; the values can
 (scripts/probes/same-ms/batches.ts). A rule for every trigger's frame-0
-hits (not only `now` ones) was measured and held back:
-docs/open-problems.md "Logged crits no landing takes".
+hits (not only `now` ones) measured mixed outside Rossi and wasn't
+adopted (docs/tried/2026-11-28-trigger-hits-at-once.diff).
+
+**A physical status's own damage first.** A Lift, Knockdown or Crush a
+hit applies deals its own damage, and the triggers that damage sets off
+run (a crit's layers, the status's listeners), before the hit's own
+damage (engine assumption `status-hit-order` `first`, landing.ts
+landHit): the data's AirborneAction / KnockDownAction / CrushAction come
+before the skill's DamageAction, and in all 16 batches where a Lift crit
+below the Wolven Blood max the applying hit reads the layer that crit
+made. Breach (whose IgniteAction comes before its own DamageAction) and
+the Arts reactions keep their place after the hit's damage.
 
 **Team order.** A result depends on the order the team is listed in only
 where the game reads team positions: a kit's `teamSlotElement` predicate

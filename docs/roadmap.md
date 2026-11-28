@@ -29,8 +29,12 @@ below ([review-2026-10.md](review-2026-10.md)).
   openCombo's outcomes as an engine record, smoke's wait; its accuracy
   list gains the casts made before their cooldown (26) and the logged
   crits no landing takes (1027; done 2026-11-28: a landing takes its
-  paired hit's crit, `pairedCrits`, 1027 → 6; next the landings' shared
-  offsets, Rossi's bleed ticks +2 frames first); declined for blindness: a hold-out's
+  paired hit's crit, `pairedCrits`, 1027 → 6; done 2026-11-28: a ms
+  batch's order, Rossi's Seething Blood extra inside its crit's handling,
+  her projectiles 5, 3, 4, 2, a Lift's damage before its hit's
+  (`status-hit-order`); Si's Inksoul record's condition right, the
+  replay's teammates' buffs over-count it (Xaihi's amp gate, c3c7); next the
+  landings' shared offsets, Rossi's bleed ticks +2 frames first); declined for blindness: a hold-out's
   change split by cast kind) joins the next round once about five new
   reports have collected.
 - **Rule-based rotations** (phases 1 and 2 done; 2026-11-22 the search

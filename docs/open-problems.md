@@ -161,19 +161,38 @@ gear set's on-crit, from her bleed ticks, their Seething Blood extras and her Co
   85.5%; the negative control within its bound. Pairing first or only where the nearest-frame lookup gives none:
   the same verdicts (`measure --variant-patch`). Si's Inksoul burst (Fixed DMG, never a crit: 60 of 60 logged
   false) is no LOST line any more.
-- **Worse, explained:** 2fd9 44.34 s and 4a64 61.13 s (Rossi): a ms batch's crits now count (the log's Wolven Blood
-  layers count every crit of the batch, its Seething Blood extras' too: 2fd9 9 → 10 → 13 → 16 + final at 43.15,
-  43.68, 44.34, 45.14 s), and the replay's landings within the batch read the layers their predecessors' crits
-  made, so the batch's last landing reads one more layer (4a64) or the final (2fd9) that the log lists on none of the
-  batch; c3c7 and 9555 totals: Si's Inksoul record (20% of the window's damage) now counts Last Rite's logged crits
-  (c3c7 56.18 s mirage 7,174 → 10,762, 57.06 s burst 11,880 → 17,820), 33.73 s 294,761 → 298,284 against the logged
-  297,885 but 62.50 s 21,453 → 23,359 against 20,256 and 100.08 s 25,279 → 27,506 against 26,206: the record
-  over-counted before (its window or a landing the game's record doesn't take), the crits only show it.
+- **Fixed: a ms batch's order** (docs/journal/2026-11-28-14-hits-logged-at-one-ms-a-trigger-s-hits-inside-its-crit-s.md):
+  not "every trigger after the batch" (the log's listing is one state for every hit of a ms, the batch's start, but
+  the values step): Rossi's Seething Blood extra lands inside its crit's handling (kit `now`), her projectiles land
+  5, 3, 4, 2, a Lift's own damage and triggers come before its applying hit's (engine assumption `status-hit-order`
+  `first`); scripts/probes/same-ms/batches.ts: Rossi's hits whose value reads the replay's Wolven Blood count in a
+  ms batch 987 → 1039 of about 1155, Chen's 35 → 39 of 48. `measure --base c29f857`: development plain 84.7 → 84.9%,
+  hold-out 82.8 → 83.1% (|damage error| 5.9 → 6.0%), earlier 85.6 → 85.8%; no log worse; 2fd9 328 → 338, 9a80 286 →
+  292, 3f78 151 → 159, 0c14 587 → 593, d572 1052 → 1058, 8f32 434 → 439, a9d7 341 → 345. Mixed, explained: 207f,
+  3f78, 99fb totals +0.1 point and 7e19 −0.7 → −1.0%: the applying hits now read plain at the logged values (207f
+  13.80, 3f78 50.55 / 52.21, 99fb 40.41 / 43.41 s; 7e19 33.73 s, the Endministrator's battle skill without the
+  crystals' +0.2) and no longer offset the fights' other errors; 99fb's two extras at 40.41 / 43.41 s, already
+  mismatches, read the same layer more (−4.9 → −6.7%).
+- **Ruled out for Si's Inksoul record (c3c7, 9555): its condition.** The log's own record (recordedburst.ts: 20% of
+  every logged hit on the target, any hitter, crits as dealt, Fixed DMG out, from the battle skill's hit to an end
+  within the lag) gives 54 of the 59 single-target bursts within 0.2% (the 5 others are "Si's Artful Intent bursts
+  that fit no reading"), c3c7's three exactly (scripts/probes/same-ms/inksoul.ts at c29f857). The replay's record is
+  its own landings' damage and carries their errors: c3c7 62.50 s, 116,795 recorded against the log's 101,294, from
+  Xaihi's Auxiliary Crystal amp ×1.18 on Si's hits 56.68–61.04 s (buff_chr_0011_seraph_mainchr_heal gives
+  potential_1_atkup only after a CheckHp ≥ 100% on the healed operator, which her kit takes as always, interim N2;
+  ZMDLogs lists the buff in none of Xaihi's 7 logs, and the replay's hits that carry it fit in 106 of 132, 153 of 174,
+  60 of 67, 82 of 155, 12 of 30), Ardelia's Dolly Rush Arts Susceptibility ×1.24 on 15 hits at 48.68–52.25 s (the
+  log's lane ends at 34.55 s) and Last Rite's kept attack3 tail at 44.87 s (3,169); 100.08 s is the crystal amp alone
+  (the replay's Si share 64,093, 56,546 without the amp, the log's 56,125), while 33.73 s needs it (922,088 with,
+  841,411 without, the log's 919,533). Last Rite's crits (56.18, 57.06 s) are right in the replay now.
 - **Still possible:** the 6 left: Arcane's attack4 pinned at 4a64 16.93, b6aa 45.05, c83c 47.17 s (two landings of
-  one ref? a pinned twin's crit is its ref's), af7b 70.03 s a Nature reaction 7 frames off its unpaired twin. A
-  batch's order: whether the game resolves a ms batch's triggers after all its damage (its listing says the batch
-  reads one state), which the replay's per-landing order doesn't; a rule for it would move 2fd9 44.34 and 4a64
-  61.13 s. Si's Inksoul record's window or contents (62.50, 100.08 s in c3c7).
+  one ref? a pinned twin's crit is its ref's), af7b 70.03 s a Nature reaction 7 frames off its unpaired twin. 2fd9
+  43.68 s: the replay's Stagger bar 1.25 under the log's (5 left before the batch in the log: the second projectile,
+  projhit3, breaks it there, the first in the replay), so projhit3 and its extra read Staggered; whether a nested
+  extra after its projectile's break is Staggered (the log has the break's own batch unstaggered) isn't decided by
+  it. In c3c7: whom Xaihi's amp reaches (no log records HP), Ardelia's Dolly Rush Susceptibility at 48.68 s, Last
+  Rite's non-crit phantom at 56.18 s ×0.844 the log's 7,174. Every trigger's frame-0 hits at once (the general `now`):
+  tried, Rossi's logs better but 7910, 04d4, d4fb, d9e5, 00ae, 4d60 worse (docs/tried/2026-11-28-trigger-hits-at-once.diff).
 - **Timing leads, not fixed here (the landings themselves off by a shared offset; the crits no longer depend on
   it):** Rossi's bleed ticks +2 frames from their logged ms (25 of 54 LOST ones), +3 (11); Liino's projectiles +2
   (36 of 203) and +5/+6 (52); Laevatain's Combustion ticks −2 to −6 (85 of 184), +2 to +4 (28); Arcane's ultimate

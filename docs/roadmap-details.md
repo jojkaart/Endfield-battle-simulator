@@ -672,9 +672,14 @@ casts are settled), LOST 1027 → 6. Next the landings' own shared offsets,
 which no longer cost a crit but are timing leads: Rossi's bleed ticks +2
 frames from their logged ms (25 of 54), Liino's projectiles +2 and +5/+6,
 Laevatain's and Wulfgard's Combustion ticks −2 to −6, Arcane's ultimate
-lasers +2 to +5; a ms batch's triggers against its listing (2fd9 44.34,
-4a64 61.13 s: the batch's last landing reads the layers its own batch's
-crits made); Si's Inksoul record over-counting in c3c7 (62.50, 100.08 s).
+lasers +2 to +5. Done 2026-11-28 (same-ms round): a ms batch's order
+(Seething Blood's extra `now`, the projectiles' order, engine assumption
+`status-hit-order`); Si's record's condition ruled out as the cause of
+c3c7's over-count. Next there: Xaihi's P1 amp gate (CheckHp ≥ 100% after
+the heal; no log records HP: a reading from the values?), Ardelia's Dolly
+Rush Susceptibility end in c3c7 (48.68 s), 2fd9 43.68 s's Stagger bar
+(1.25 under the log's), and the general `now` (docs/tried/2026-11-28-trigger-hits-at-once.diff:
+six non-Rossi logs worse, read them hit by hit).
 
 **Arcane's mismatches as one group (2026-11-18,
 [open-problems](open-problems.md#arcanes-mismatches-as-one-group-2026-11-18)):**
