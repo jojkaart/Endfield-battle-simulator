@@ -18,7 +18,7 @@ the Electrification. Scoreboard (docs/accuracy.md): development mismatch 4.5 →
 unchanged (82.8% plain, 5.1% mismatch; one log better by counts); earlier pending 4.4% (3aa6, 4bfc, 4e36 better).
 Better: 489c (mismatch 6 → 0), 9a80 (20 → 15). Worse: 4a64 0 → 1, an exposure: ten Rossi hits whose log reading
 couldn't be read (unquantified) now read, one of them (17.69 s, a Lift's physical hit, ×1.084) a mismatch; the
-replay's prediction is unchanged. No simulated fight moves (only packages/logs reads the field; team-ab below).
+replay's prediction is unchanged. No simulated fight moves (only packages/logs reads the field; team-ab against c29f857: both teams the same).
 
 **Stretches (none a stage factor, no stageFactors entry).** At c29f857 six were left in four logs (7b54's, 9c6e's
 and 3f78's had gone with the several-targets round). 4e5e ×1.083 was Rossi's crit-unknown ultimate stabs, each
