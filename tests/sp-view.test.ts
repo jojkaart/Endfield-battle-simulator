@@ -42,16 +42,24 @@ describe("spGrants", () => {
   });
 });
 
-describe("zmdlogs replay: TOPUP and --sp (79cc's opening)", () => {
-  const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-79cc42ff7a18.json"));
+describe("zmdlogs replay: TOPUP and --sp (0eef's and 79cc's openings)", () => {
   it("names the casts the replay's SP couldn't pay and where its SP came from", () => {
+    const fx = readLogFixture(join(ROOT, "fixtures/zmdlogs-0eef2474a26f.json"));
     const { replay } = logBuffReplay(data, fx);
     const gained = replay.stateAt(Math.max(...replay.hits.map((h) => h.frame)))?.spGained ?? {};
-    // Arcane's Final Strikes grant SP in the opening; the statistic keys them by hit.
+    // Swift Pursuit's grants and Typhoeus's arrow grant SP in the opening; the statistic keys them by source.
     expect(Object.keys(gained).length).toBeGreaterThan(0);
     const text = replayView(data, fx, { to: 12000, sp: true });
-    expect(text).toMatch(/TOPUP {2}\S+ normal_skill: the replay's SP was [\d.]+ short of its cost/);
-    expect(text).toMatch(/SP {5}\+17\.0 from Arcane hit attack5/);
+    expect(text).toMatch(/TOPUP {2}Typhoeus normal_skill_floating_start: the replay's SP was [\d.]+ short of its cost/);
+    expect(text).toMatch(/SP {5}\+50\.0 from Arcane kit:suit_usp01\.sp/);
     expect(text).toMatch(/SP {5}−100\.0 \S+ normal_skill: the team's SP/);
+  });
+
+  it("79cc's Glaiver File stage: 700 SP at the start pays the four battle skills, its grants halved (Arcane's 17 → 8.5)", () => {
+    const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-79cc42ff7a18.json"));
+    const text = replayView(data, fx, { to: 12000, sp: true });
+    expect(text).not.toMatch(/TOPUP/);
+    expect(text).toMatch(/SP {5}\+8\.5 from Arcane hit attack5/);
+    expect(text).toMatch(/SP {5}−100\.0 Si normal_skill: the team's SP 600\.0 after/);
   });
 });
