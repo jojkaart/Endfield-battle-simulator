@@ -83,6 +83,13 @@ describe("fight-wide factors no fixture holds (round 17, the Arcane stage-factor
     expect(factorStretchLines({ operators: { chr_a: { name: "Ada" }, chr_b: { name: "Bo" } } }, [{ short: "abcd", stretches: st }]).at(-1)).toBe("  abcd  10.00–16.50 s  ×0.1000  14 of 14 hits at it  Bo, Ada");
   });
 
+  it("reads a hit against the reading its verdict rests on, unless that is a mismatch (4e5e: Rossi's crit-unknown ultimate hits)", () => {
+    const assumed = hits.map((h) => (h.value === 100 ? { ...h, class: "assumed" as const, verdictReading: 100 } : h));
+    expect(factorStretches(assumed)).toEqual([]);
+    const mismatched = hits.map((h) => (h.value === 100 ? { ...h, class: "mismatch" as const, verdictReading: 100 } : h));
+    expect(factorStretches(mismatched)).toHaveLength(1);
+  });
+
   it("needs two operators and enough hits", () => {
     expect(factorStretches(hits.map((h) => ({ ...h, operator: "chr_a" })))).toEqual([]);
     expect(factorStretches(hits.slice(0, 15))).toEqual([]);
