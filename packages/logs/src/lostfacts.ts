@@ -31,13 +31,14 @@ const frameOf = (ms: number) => Math.round((ms * FPS) / 1000);
  */
 export function lostFacts(fx: Pick<LogFixture, "hits">, replay: Pick<BuffReplay, "landing" | "statusLanding" | "critSource" | "hits" | "reactionLevels" | "pairedCrits">): LostFact[] {
   const out: LostFact[] = [];
-  const paired = new Set(replay.pairedCrits.map((x) => `${x.operator}|${x.skillId}|${x.hitId}|${x.frame}`));
+  const paired = new Set(replay.pairedCrits.filter((x) => x.nth === undefined).map((x) => `${x.operator}|${x.skillId}|${x.hitId}|${x.frame}`));
   for (const h of fx.hits) {
     const source = replay.critSource(h);
     if (h.crit === null && (source === "none" || source === "log")) continue;
     const status = parseReactionEvent(h.event) !== null;
     const l = status ? replay.statusLanding(h) : replay.landing(h);
-    if ("unknown" in l) continue;
+    // Fixed DMG never crits (landing.ts: no crit lookup; Si's Inksoul burst, a record's share, logged no crit 60 of 60).
+    if ("unknown" in l || (!status && l.fixed !== undefined)) continue;
     const took = status ? Math.abs(l.frame - frameOf(h.t)) <= FACT_NEAR_FRAMES || paired.has(`${l.operator}|${l.skillId}|${l.element}|${l.frame}`) : l.loggedCrit !== undefined && l.loggedCrit !== null;
     if (!took) out.push({ fact: "crit", hit: h, source: h.crit !== null ? "log" : source, landing: l.frame });
   }
