@@ -108,8 +108,10 @@ Snapshots (`tests/snapshots/*.json`) and the accuracy scoreboard
 ([docs/accuracy.md](docs/accuracy.md)) are generated: `npm run
 snapshots:update` regenerates them all from the current code (it prints
 the scoreboard's change and which logs got better or worse; it reads the
-working tree and fails when the code changed since it was queued: edit
-docs only meanwhile). On a merge
+working tree and fails when the code's content changed since it was
+queued, checked every 20 s while it waits too; docs, `*.md`, docs/tried/
+and scripts/probes/ may change, and a commit of the same tree is no
+change). On a merge
 conflict in any of them, take either side and run it; never merge them by
 hand. Quote the scoreboard's numbers, not scratch sums, in the journal.
 A reclassification apart from a change: `node scripts/accuracy.ts
@@ -120,7 +122,10 @@ measure.ts as a printer it runs or with why it prints no log.
 To try an idea, measure instead: `npm run measure [-- --with <op>]`
 (about a minute for every log, writes only `scratch/measure/`; a
 measure of at most three logs named with `--logs` runs at once, outside
-the test lock; `--at
+the test lock; a measure whose answers are kept (scripts/answer-cache.ts:
+by code, fixture, readings and job, every worktree's) skips the lock too,
+and a base measured before costs nothing (`--fresh` measures again); a
+`--variant-patch` of kit files only replays the logs with that kit; `--at
 <ref>` / `--base <ref>` for other commits' code, `--assume <id>=<r>` for
 an open reading, `--variant <id>=<r>` (repeatable; `--variant-patch
 <diff>`, repeatable, for several patches on one base, one base run;
@@ -143,7 +148,9 @@ source text: `--set 'x.ts:MODE="any"'`),
 measured and dropped keeps its diff in [docs/tried/](docs/tried/README.md);
 before measuring a rule change, `node scripts/tried.ts --touching
 <file>[:<function>]` lists the tried diffs that touch it, and `node
-scripts/tried.ts new <slug> -- <files>` keeps one, never `git diff >` over
+scripts/tried.ts new <slug> -- <files>` keeps one (its `Base:` line; `node
+scripts/tried.ts run <diff> [--with <view.diff>] -- <efsim args>` runs a
+view on that base), never `git diff >` over
 an existing name; a stale one: `node scripts/tried.ts refresh <diff>`
 makes it again on HEAD or names the conflicting files),
 and run `snapshots:update` once for the final commit (`-- --costs` only
@@ -166,7 +173,13 @@ level no landing took, a moved landing's lost facts), `casts <fixture>
 --passes` (each placement pass's casts and the stops pass 2 read), `casts
 --event-lags --against-holds` (a cast event's world lag from the start
 unheld and held by teammates' stops), `efsim kit <operator> [--levels]`
-(each skill's cooldown and cost),
+(each skill's cooldown and cost), `landings <fixture…|--all>` (the
+replay's landings against their logged hits by kind, `--firings
+<trigger>` per firing), `counterfactuals <fixture> --from s --to s` (which
+counterfactual explains a window's off hits), `record <fixture>` (a
+recording buff's bursts hit by hit), `cooldowns <fixture…|--all>` (each
+pair of a skill's casts with its slack), `decisions --kind K,…` /
+`--counts`,
 `totals --all --side log|replay` (what is still one-sided), `efsim
 gamedata curve <id> --frame n` (a dilation's curve), `holds --dropped --all`, `away
 <fixture…|--all>` (an away stretch's clocks: a pause or a phase), `hits
@@ -271,7 +284,8 @@ complex to verify"):
   tracked `.sh` is one `exec node <script>.ts` line, where the harness
   needs a file; tests/done-line.test.ts checks). Commit messages: write `scratch/msg.txt`
   with the Write tool, then `git commit -F scratch/msg.txt -- <paths>`
-  (by pathspec; `git mv` / `git rm` stage on their own, but only the
+  (one function's hunks of a file alone: `node scripts/commit-hunks.ts
+  <file> --function <name> -F scratch/msg.txt`) (by pathspec; `git mv` / `git rm` stage on their own, but only the
   index's text: move first, edit after, and commit by the pathspecs of
   both folders, `-- docs/friction docs/friction-done`). Commit in a
   call of its own once the checks passed, never chained after them (`…
@@ -327,7 +341,8 @@ complex to verify"):
   the queue's wait counts against it ([limits](docs/design/tests.md#measuring-a-change)).
   measure and team-ab fix the code when queued: keep editing meanwhile. Minutes of CPU (seed
   tables, `gear --rules`): `node scripts/with-lock.ts --name <job>
-  <command>`, one job per wrap, never a batch script, never inside
+  <command>` (`--history [hours]`: what the queue's waits were spent
+  behind), one job per wrap, never a batch script, never inside
   `timeout`: a queue behind premerges and test suites (measure and
   `--kind short` jobs run beside long ones), an estimated wait and a
   heartbeat on stderr, `--status` shows it.
@@ -372,7 +387,9 @@ a friction brief adds beyond the reports names its episode), and
 the files each parallel agent is expected to edit (`node scripts/runstate.ts
 --touching` lists what other worktrees' branches changed so far; `node
 scripts/lead-files.ts <fixture id|operator|word>…` the code files earlier
-commits naming a lead changed (and by family: replay, placement, check,
+commits naming a lead changed (`--functions`: the functions; a brief
+shares one function as "may touch with a note", as it does logcasts.ts
+and buffreplay.ts) (and by family: replay, placement, check,
 holds, views, timeline), so a split by files sees where the causes
 tend to live; a brief lists files, never a family of them ("the replay
 modules": `node scripts/lead-files.ts --family <name>` prints one; `--split
@@ -385,7 +402,8 @@ the cause is unknown, split by question; a fix in
 another agent's file goes back as a measured diff in docs/tried/, "held
 back", for the lead to apply after the merge), and
 merge with `npm run merge -- <branch>…` (one or a batch; rebuilds the
-journal, runs the tests related to code both sides changed, says when
+journal, saves the tests related to code both sides changed for `npm run
+merge -- --tests` (background mode, 2 h, `EFSIM-DONE merge-tests`), says when
 snapshots need `npm run snapshots:update`: once per batch). Once a
 branch's merge is committed and tested (its premerge passed, the merge's
 related tests passed, pushed), remove its worktree and the `scratch/at/`
