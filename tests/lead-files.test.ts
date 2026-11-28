@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { FAMILIES, familyCounts, isCode, leadFiles, parseSplit, splitSpans } from "../scripts/lead-files.ts";
+import { changedFunctions, declaredIn, FAMILIES, familyCounts, isCode, leadFiles, parseSplit, splitSpans } from "../scripts/lead-files.ts";
 import { ROOT } from "./logverdicts.ts";
 
 describe("lead-files", () => {
@@ -52,5 +52,26 @@ describe("lead-files by family (round 24)", () => {
       { message: "something else", files: ["packages/logs/src/logcasts.ts"] },
     ];
     expect(familyCounts(log, "Openers")).toEqual([["replay", 2], ["other", 1], ["views", 1]]);
+  });
+});
+
+// Round 25 (the same-ms report point 1): the functions a lead's commits changed, for a brief that shares one.
+describe("lead-files --functions", () => {
+  it("names each hunk's enclosing declaration, else one its lines make", () => {
+    expect(declaredIn("export function runActions(ctx: TimelineContext): TimelineState {")).toBe("runActions");
+    expect(declaredIn("const landNow = (p: PendingHit) => {")).toBe("landNow");
+    expect(declaredIn("  if (x) {")).toBeNull();
+    const diff = [
+      "diff --git a/packages/engine/src/timeline/actions.ts b/packages/engine/src/timeline/actions.ts",
+      "@@ -10 +10 @@ export function runActions(ctx: TimelineContext): TimelineState {",
+      "-  a",
+      "+  b",
+      "@@ -40,0 +41,3 @@ const x = 1;",
+      "+export function landNow(): void {",
+      "+}",
+      "diff --git a/docs/x.md b/docs/x.md",
+      "@@ -1 +1 @@ function notCode() {",
+    ].join("\n");
+    expect(changedFunctions(diff)).toEqual(["packages/engine/src/timeline/actions.ts:runActions", "packages/engine/src/timeline/actions.ts:landNow"]);
   });
 });

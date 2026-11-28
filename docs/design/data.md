@@ -855,6 +855,14 @@ in the logs):
   as `chr_0015_lifeng_ultimate_skill`).
 - **A teammate's `attack1` isn't a swap**: the controlled operator is
   shown by basic hits that deal Stagger (`efsim zmdlogs control`).
+- **A count of the replay's landings is not a count of what was due**
+  (round 25, the Liino-reach report point 1): where the kit takes its
+  ticks or its end from the log (KitBuff `ticksShownByHits`,
+  `ticksLoggedAs`, a silent exit) or the placement pins a landing to its
+  logged hit (LandedHit `ref`), the replay's landings copy the log's, so
+  "landed of due" from them reads 1 whatever the game did. Count due slots
+  from the log's own events (Liino's Cosmovoice events every ~3.3 s);
+  `zmdlogs landings` marks pinned landings and `[shown]` triggers.
 - **Not listed at all**: Haste, shields, heals, Whirlpools; Vulnerable
   without stack counts. A missing listing proves nothing there.
 - **A layered buff of one timer is listed once** (stackingType 10: one
@@ -910,6 +918,10 @@ takes a fixture's path or its id, e.g. `0c14`, and operators by name):
 | An operator's Arts Bursts, logged against replayed, each side's likely cause and the stops between | `efsim zmdlogs bursts <fixture…\|--all> [--operator <op>] [--from s --to s]` (`burstRows` in a script) |
 | The replay's enemy statuses: each burst, reaction, consumption and tick, on which target, what it dealt, the statuses after it; the deaths | `efsim zmdlogs statuses <fixture> [--target n] [--operator <op>] [--from s --to s] [--inflictions]` (views.ts statusesView; `--inflictions`: each target's element × stacks where a frame of kit landings changed it, with those landings) |
 | Whether the check reads a hit on the target the replay landed it on | `efsim zmdlogs hits <fixture>` (`≠ landing T<m>` on a line; `--json`: `target.landing`, the landing's targets; hitexport.ts targetMismatches) |
+| How far a kind of landing sits from its logged hits (a trigger's delay, ticks off by a constant), and each firing's series | `efsim zmdlogs landings <fixture…\|--all> [--operator] [--trigger <re>] [--logs]`, `--firings <trigger re>` (round 25: pinned landings apart, `[shown]` for ticks the log shows; from the hit records' cache) |
+| Which counterfactual explains a stretch's or a window's off hits | `efsim zmdlogs counterfactuals <fixture> --from s --to s [--assume id=r]` (round 25; `zmdlogs offsets --all` prints the top three under each factor stretch) |
+| Which logs, tests, waits and lock time the test lock's queue spent, and what the waits were behind | `node scripts/with-lock.ts --history [hours]` (round 25); the queue now: `--status` |
+| A fight's stage, and which stages list its enemy only by template or at another level | `efsim gamedata enemy <fixture>` (round 25: THE FIGHT'S STAGE first, and where the fixture says it; the fixture's `stage` field) |
 | A layered kit buff's layers: the log's count, the replay's, the value's | `efsim zmdlogs hits <fixture…> --layers <owner:id>` (per hit the game buff's listed entries and their lane starts, the reading's layers, the layers the logged value implies; then by the log's count) |
 | What a kept tail stands for in the log | `efsim zmdlogs decisions <fixture> --why-kept` (per TAILKEPT line, the replay with that tail cut: the logged hits whose landing, class or primary reading moved; counterfactual.ts) |
 | How often X happens, X near Y (a claim's count) | `efsim zmdlogs census --select cast:\|event:\|buff:<re> [--near …] [--window=a,b] [--list]` (the window in ms; `=` for a negative start, as the `rerun:` line prints it) |
