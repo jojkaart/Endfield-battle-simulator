@@ -31,11 +31,15 @@ export function init(ctx: TimelineContext): TimelineState {
 function initialState(ctx: TimelineContext): TimelineState {
   const controlled = ctx.scenario.controlled ?? (ctx.scenario.team[0] as Build).operator;
   if (!ctx.builds.has(controlled)) throw new EngineError(`controlled operator ${controlled} isn't in the team`);
+  // The stage's own SP settings (TimelineScenario.stageSp: the tower's Glaiver File starts at its Max SP, 700), else
+  // engine assumption sp-start: the native settings' 200, or a full bar.
+  const stage = ctx.scenario.stageSp;
+  const max = stage?.max ?? SP.max;
   return {
     frame: 0,
     rng: {},
-    // Engine assumption sp-start: the native settings' 200, or a full bar.
-    sp: engineReading(ctx.scenario, "sp-start") === "full" ? SP.max : SP.start,
+    sp: Math.min(max, stage?.start ?? (engineReading(ctx.scenario, "sp-start") === "full" ? max : SP.start)),
+    ...(stage ? { spStage: stage } : {}),
     spReturned: 0,
     energy: Object.fromEntries(ctx.scenario.team.map((b) => {
       const v = ctx.scenario.startEnergy?.[b.operator] ?? 0;

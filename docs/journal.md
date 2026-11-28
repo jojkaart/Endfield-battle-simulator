@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 212 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 213 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -63,6 +63,40 @@ dropped (the volleys 4–9 frames early). The Combustion reading registered, not
 **Left:** the Combustion series' applications (why each phase is off), Typhoeus's floating attack 5 lasers, the
 lasers' hold in a stop, Arcane's INT lasers 2 frames late against a cast event the log flushes with the first laser
 (a tick taken early leaves the event a combo press), Liino's projectiles' flight.
+
+## 2026-11-28: Stage SP: the Glaiver File's 700 start and Max SP, gains halved, from the stage data
+
+**Goal:** in-game test 113's answer (battles start at 200, special battles change the start or the maximum): the
+stages' own SP settings from the data into the fight, per fixture (docs/open-problems.md "Team SP").
+
+**Found:** DungeonTable's `paramList` carries the values the feature text's placeholders name. Only the Glaiver
+File stages (indie_battletower016, _s, _ex; enemy eny_0124_kltdcap_tower016) set the team's SP for the whole fight:
+`atb_max` 700 ("starting SP and Max SP are increased to") and `get_atb_reduce` −0.5 ("All SP recovery and
+regeneration"). No BuffData or SkillData file applies them (the level scripts aren't in the data), so the paramList
+is the record. The other SP stages: indie_battletower008's SP Regen Rate +30% after a kill, tower002/003/014's SP
+per kill, tower018's per consumption after a kill (multi-target logs only); indie_hard032 (1cd1, 9555) Max SP 400 in
+its text only, with regeneration off while the boss is shielded and 200 SP per Wanderer: not read. 0eef's and bdf2's
+"SP Recovery is faster" was the takestwo stages, which list those enemies' templates at 50 and 85; their fights'
+stages are indie_hard021_s and indie_hard016_s (the fixture's exact enemy id at 90). ad7f's and 7b54's stages have
+no SP setting. The development fixtures on the Glaiver File: 1d91, 4360, 79cc, af7b.
+
+**Built:** engine StageSp (start, max, regeneration and grant scales), packages/data `loadStageSp` (GameData.stageSp),
+TimelineScenario.stageSp → TimelineState.spStage, read by initialState (the stage's start wins over sp-start),
+resources.ts spAt / spReachedAt (the stage's max and rate; the step grid per rate) and gainSp (every grant scaled),
+wake.ts and triggerstarts.ts's cap. packages/logs stage.ts: the fight's stage (the importer's provenance note, the
+log's dungeonContextId; else the one stage listing the enemy id at its level), the replay's scenario from it.
+Probes scripts/probes/sp/stages.ts (every development fight's stage with SP text) and stage-variants.ts.
+
+**Measured** (measure against 92a7613; snapshots:update): no verdict moved anywhere; team SP the replay lacked:
+development 6 logs / 11 casts / 330 SP → 3 / 4 / 39 (1d91 100, 79cc 169, af7b 22 → 0), hold-outs 6 / 13 / 356 →
+1 / 1 / 17, verified, earlier and several-targets unchanged. The readings probe: `pause` 12 logs, 18 casts, 360 SP;
+`ticks` 8, 13, 267; with sp-start `full` 2 / 106 and 1 / 81 (9c6e only, f574 4). The logs bear the data out: with
+the halved gains and a 200 start each Glaiver File fight is 219–400 SP short, with 700 none (least left 68 SP).
+Whether the grants are halved too the logs don't decide (no reading short); the text says "all SP recovery".
+Simulated fights: team-ab against 92a7613, every team's fight the same (ordinary stages, no stageSp).
+
+**Dead end:** a probe counting the hold-outs' stages was refused by the session's permission check (it read
+fixtures/holdout/ by hand); the measure's aggregates stand in for it.
 
 ## 2026-11-28: Liino's reach: her song's beats land by the controlled operator's reach
 
@@ -402,52 +436,3 @@ can't come before its window. The phantom window the opener opens again after th
 
 **Left:** the 12 early combos (a COOLDOWN decision line would show them; the friction report suggests it); fc63's
 battle skills INSIDE her combo's window 0.
-
-## 2026-11-28: Placement paths: a value rule on multiplier bounds, slots cut to a path, hitless ultimate stops
-
-**Goal:** the three placement entries round 23 added to the backlog's accuracy list
-(docs/friction/2026-11-28-backlog-after-round-23.md): a cast's slots cut to its path, a value rule on a
-consumed-scaled multiplier's bounds (8f32 38.50 s), the unplaced ultimate events' stops at the cast assembly's
-reading (458b 84.37 s); then 9c6e's 78.88 s array tick pair. Base main at 967d460; files: packages/logs/src/
-logcasts.ts, castassembly.ts, placementwords.ts, the new ultimateevent.ts.
-
-**Done:**
-- **A landing kept on its cast by value** (logcasts.ts keptByValue, Group.bounds from multiplierBounds, PlacedJoin
-  `value`): a landing a newer cast of its operator's would take off its open cast (`superseded`) stays on it where
-  its value, against the cast's last landing with crits taken out, fits the next slot's multiplier within
-  VALUE_TOLERANCE and lies outside every slot of the group the key's choice would open (widened by the same). The
-  choice is now worked out lazily before the join (openChoice). 8f32 36.11 s: Rossi's combo 2 hit_2 (×0.60, as hit 1)
-  against a combo 3 perfect strike (×3.45–11.73): kept, so the 38.50 s perfect strike opens the combo 3, its Lift at
-  38.50 s, and the Endministrator's crystal shatter is made.
-- **A cast's slots cut to its first landing's path** (pathSlots, onPathFrom): after the first landing, a slot on the
-  same path before its end, or on a path a jump on it (at or past the first landing) goes to; the slots before it
-  stay as they are (PlacedHit.index counts in the whole list). The world time from the first landing is measured
-  against its own slot (`head`), not slot 0, for a jumped first landing; realignByValue assigns one path's slots only.
-  8f32 2.02 / 10.02 s: Alesh's 10.02 s hook and slam had joined her 1.29 s combo 7.4 s late as its Rare Fin slots;
-  now a combo of their own, and the 2.02 s cast the Rare Fin path by value.
-- **A hitless ultimate's unplaced event stop** (unplacedCastStops): from ultimateEventRead's start against the placed
-  casts' stops (458b: Akekuri's from 82.53 s, not 84.37 s). ultimateEventRead moved to ultimateevent.ts (a move:
-  logcasts.ts can't import castassembly.ts, which imports it); castassembly.ts re-exports it.
-- **The second pass's stops with the ultimate merge** (passStops, ultimateMerge): the first pass's stops were built
-  without Placement.merge, so 9c6e's Liino ultimate (cast at 67.85 s) placed again from her song's 78.88 s beat made a
-  stop 76.30–78.87 s, a frame before the Barrage Array's first tick pair: `byTime` saw a stop's end that could batch
-  it. Now one cast: the pair a twin by time, the array's ticks in turn.
-
-**Measured** (`measure --at HEAD --base`, one commit at a time): the value rule 8f32 plain 395 → 405, damage +2.1 →
-−0.2%; the ultimate stops no verdict moved (4bfc's 144.37 s volley pair placed elsewhere); the path cut 8f32 405 → 409,
-one hold-out mixed (+1 plain, −1 assumed, its mean per-hit error closer); the merge 4bfc 870 → 876, damage −0.6 →
-+0.1%, 9c6e other (combo kind +7.6 → +7.0%, Typhoeus −12.2 → −12.3%, damage −11.1% both). Nothing worse.
-
-**Scoreboard** (`npm run snapshots:update`): verified unchanged; development plain 84.2 → 84.3%, mismatch 4.6%,
-|damage error| 1.3 → 1.2%; hold-outs plain 82.5 → 82.6%, mismatch 5.1%, |damage error| 5.9%; earlier pending plain
-84.9 → 85.0%, |damage error| 1.2%; several targets unchanged but 9c6e's totals. Log-side only (packages/logs): no
-simulated fight moves, so no team-ab.
-
-**Decisions:** the value rule asks the choice the placement would make (not every other group), since a new cast of
-the cast's own skill fits the same value; it only overrides `superseded`, not `pressed`, the channel end or `used`.
-The path cut stays a prefix of the slot list, so the slot indices realign and the replay read stay valid. The pass
-merge is the final placement's own rule applied to the stops pass 2 reads; castTimeStops' other callers (the cast
-assembly's stop list) keep their list unmerged (not measured: their merge would move the replay's stops).
-
-**Left:** 458b's 111 s layer ends 0.3 s early (world holds 88.7–111.5 s: not the ultimate's stop); the Decisive
-Assault's frame (open, a fit only).

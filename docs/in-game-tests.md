@@ -3168,4 +3168,7 @@ open-world fights would make the start there whatever the last fight left.
   The stage data says which: 79cc's tower stage (eny_0124_kltdcap_tower016) "After the battle begins, operators'
   starting SP and Max SP are increased to {atb_max}" and "All SP recovery and regeneration {get_atb_reduce}", and
   some of 0eef's and bdf2's stages "SP Recovery is faster" (`efsim gamedata enemy <fixture>`). (b), the open world's
-  carry-over, not answered.
+  carry-over, not answered. Built the same day (the stage-SP round): the stage's paramList gives 700 and −50%, so the
+  Glaiver File's four fights (1d91, 4360, 79cc, af7b) start at 700 of 700 SP with every gain halved
+  (TimelineScenario.stageSp); 0eef's and bdf2's stages are the Agony ones (indie_hard021_s, indie_hard016_s, by their
+  enemy ids at 90), not the takestwo stages "SP Recovery is faster" is on, which list the templates at 50 and 85.

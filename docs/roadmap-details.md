@@ -598,7 +598,12 @@ SP the replay still lacks (open-problems "Team SP", 2026-11-28: Purrchena's
 counter presses fixed, 1,327 → 706 SP in 16 → 15 logs; teammates' unlanded
 Final Strikes ruled out; the regeneration and the start as engine
 assumptions `sp-regen` and `sp-start`, a full start covering every short
-opening: in-game test 113 next; f574's split Mi Fu cast a placement case);
+opening: in-game test 113 next; f574's split Mi Fu cast a placement case;
+test 113 answered 2026-11-28, `200` stays and a stage's own SP is read from
+its data: the Glaiver File's 700 start and max with every gain halved, so
+1d91, 79cc, af7b short of nothing, the development logs 330 → 39 SP; left:
+9c6e's and c3c7's mid-fight casts, four openings of 2–18 SP, indie_hard032's
+Max SP 400 and shielded phases, which no fixture records);
 next the screened logs' leads ([open-problems.md](open-problems.md):
 what each has ruled out and what still stands; Rossi's ultimate ×1.081 in 2fd9 (9a80's fits since before 2026-11-22), Mi Fu ×1.11 in Hard
 27 (done 2026-11-23: the enemy's resistance 11, from a second player's log, 207f; Ember's and Snowshine's weapon levels

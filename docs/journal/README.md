@@ -9,6 +9,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 ## 2026-11
 
 - [2026-11-28: Trigger-made landings off their logged hits: Arcane's lasers from the data, joined bleed ticks, Combustion ticks from the log](2026-11-28-14-trigger-made-landings-off-their-logged-hits-arcane-s-lasers.md)
+- [2026-11-28: Stage SP: the Glaiver File's 700 start and Max SP, gains halved, from the stage data](2026-11-28-14-stage-sp-the-glaiver-file-s-700-start-and-max-sp-gains.md)
 - [2026-11-28: Liino's reach: her song's beats land by the controlled operator's reach](2026-11-28-14-liino-s-reach-her-song-s-beats-land-by-the-controlled.md)
 - [2026-11-28: Hits logged at one ms: a trigger's hits inside its crit's handling, Rossi's projectile order, Si's record](2026-11-28-14-hits-logged-at-one-ms-a-trigger-s-hits-inside-its-crit-s.md)
 - [2026-11-28: Factor stretches and element masks](2026-11-28-14-factor-stretches-and-element-masks.md)

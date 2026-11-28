@@ -298,7 +298,10 @@ Two stages:
 SP, ultimate energy, stagger and cooldowns are **live state** that gates
 actions, not post-passes. (Known details to model: team SP regenerates
 8/s with a 0.5 s pause after spending; refunded SP doesn't give ultimate
-energy.)
+energy. A stage may set its own start, Max SP and scales:
+TimelineScenario.stageSp, kept as TimelineState.spStage, which
+resources.ts's spAt, spReachedAt and gainSp read; none in a simulated
+fight.)
 
 State is **plain data** (flat records and arrays, no object graph), so a
 simulation can be forked by copying: search can simulate a shared opening

@@ -28,7 +28,7 @@ import { PRIMARY, readTable, sourceCommit, SOURCES } from "./sources.ts";
 import { loadAttributeDefaults, loadAttributeLimits } from "./tables/attributeMeta.ts";
 import { loadBattleConst } from "./tables/battleConst.ts";
 import type { RawAttrModifier } from "./tables/common.ts";
-import { loadEnemies, loadEnemyAliases, loadStageEnemies } from "./tables/enemies.ts";
+import { loadEnemies, loadEnemyAliases, loadStageEnemies, loadStageSp } from "./tables/enemies.ts";
 import { loadGear, loadGearSets } from "./tables/equip.ts";
 import { loadGrowth } from "./tables/growth.ts";
 import { loadOperators } from "./tables/operators.ts";
@@ -292,6 +292,7 @@ function build(): GameData {
     gearSets,
     enemies,
     stages: loadStageEnemies(PRIMARY),
+    stageSp: loadStageSp(PRIMARY),
     foods,
     notFoods,
     kits,

@@ -195,8 +195,9 @@ below ([review-2026-10.md](review-2026-10.md)).
   2026-10-26: above the search's scoring): B2 (SP stop; test 102 isn't
   testable by hand, the owner 2026-11-16) stays on its interim (2026-11-28:
   the regeneration and the start as engine assumptions `sp-regen`, `sp-start`;
-  Purrchena's counter presses no longer cost SP, the replay 706 SP short in 15
-  logs; next in-game test 113, the SP bar at a fight's start), B4 waits on
+  Purrchena's counter presses no longer cost SP; test 113 answered, a stage's
+  own SP from its data, the Glaiver File's 700 start: development short 330 →
+  39 SP; next the 9c6e and c3c7 shortfalls, indie_hard032's SP phases), B4 waits on
   test 71; tests 18, 19, 101, 104 done from the logs (2026-11-16: bosses
   freeze, Haste isn't attack speed, teammates' pause 6.5 s); tests 9, 17,
   22, 46 decided and 21, 43 partly from the logs (2026-11-18: buffs created

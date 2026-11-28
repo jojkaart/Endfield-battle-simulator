@@ -4,6 +4,7 @@
 import { DataError } from "../errors.ts";
 import { arr, at, get, int, num, obj, str, type Ctx } from "../fields.ts";
 import { readTable, type SourceName } from "../sources.ts";
+import type { StageSp } from "@efsim/engine/core";
 import { records } from "./common.ts";
 
 export interface RawEnemy {
@@ -129,6 +130,38 @@ export function loadEnemyAliases(source: SourceName): Record<string, EnemyAlias>
       return { attr: get(o, "attrType", mc, int), value: get(o, "attrValue", mc, num), kind: kind as 0 | 1 | 4 };
     });
     out[id] = { id, template: get(r, "attrTemplateId", c, str), displayTemplate: get(r, "templateId", c, str), modifiers };
+  }
+  return out;
+}
+
+/**
+ * DungeonTable: the stages whose paramList sets the team's SP for the whole fight (engine StageSp). Only the keys whose
+ * feature text says that: `atb_max` ("After the battle begins, operators' starting SP and Max SP are increased to
+ * {atb_max:0}": start and max) and `get_atb_reduce` ("All SP recovery and regeneration {get_atb_reduce:0%}": both
+ * scales 1 + it), the tower's Glaiver File stages (indie_battletower016*; tests/stage-sp.test.ts checks the text). Not
+ * read, as no fight-long setting: `atb_recovery_enhance` (indie_battletower008: "Defeating the Tunneling Nidwyrm
+ * grants SP Regen Rate +30%", from a kill), `sp_val` and `get_atb` (SP at a kill or a consumption, after a kill); stages
+ * whose SP text has no parameter (indie_hard032: Max SP 400, none regenerated while the boss is shielded; the
+ * takestwo stages' "SP Recovery is faster") aren't read either: docs/open-problems.md "Team SP".
+ */
+export function loadStageSp(source: SourceName): Record<string, StageSp> {
+  const out: Record<string, StageSp> = {};
+  for (const [id, r, c] of records(readTable(source, "DungeonTable"), { source, path: "DungeonTable" })) {
+    const raw = r["paramList"];
+    if (!Array.isArray(raw)) continue;
+    const params = new Map(raw.map((p, i) => {
+      const pc = at(at(c, "paramList"), i);
+      const o = obj(p, pc);
+      // Float32 in the table (0.30000001192092896): to six places.
+      return [get(o, "key", pc, str), Math.round(get(o, "value", pc, num) * 1e6) / 1e6] as const;
+    }));
+    const max = params.get("atb_max");
+    const reduce = params.get("get_atb_reduce");
+    if (max === undefined && reduce === undefined) continue;
+    out[id] = {
+      ...(max !== undefined ? { start: max, max } : {}),
+      ...(reduce !== undefined ? { regenScale: 1 + reduce, gainScale: 1 + reduce } : {}),
+    };
   }
   return out;
 }

@@ -4,7 +4,7 @@ import type { Element, SkillType } from "../attributes.ts";
 import type { Build } from "../build.ts";
 import type { CritMode, DamageOptions, DamageTarget, HitDamage } from "../damage.ts";
 import type { Modifier } from "../effects.ts";
-import type { EnemyData, EventSource, GameData, KitHit, KitSkill, OperatorKit, SpKind } from "../model.ts";
+import type { EnemyData, EventSource, GameData, KitHit, KitSkill, OperatorKit, SpKind, StageSp } from "../model.ts";
 import type { BattleEvent, KitTrigger } from "../events.ts";
 import type { Predicate } from "../expr.ts";
 import type { ActiveBuff } from "../buffs.ts";
@@ -136,6 +136,12 @@ export interface TimelineScenario {
    * applies what it inflicts on the others too; a landing without an entry, on the target hit last.
    */
   readonly landingTargets?: readonly LandingTarget[];
+  /**
+   * The fight's stage's own team-SP settings (GameData.stageSp; the log check's replay sets them from the fixture's
+   * stage, packages/logs fixtureStageSp): its start, Max SP and regeneration and grant scales, in place of the ordinary
+   * rules' (rules.ts SP). Absent: an ordinary stage, as every simulated fight.
+   */
+  readonly stageSp?: StageSp;
 }
 
 /** One logged landing's targets (TimelineScenario.landingTargets): target ids as the log check numbers them (targets.ts assignTargets). */
@@ -512,6 +518,8 @@ export interface TimelineState {
   readonly spPausedUntil: number;
   /** Engine assumption `sp-regen` `ticks`: the frames between regeneration ticks (SP.perSecond × spTick / FPS each); absent: continuous. */
   readonly spTick?: number;
+  /** The stage's team-SP settings (TimelineScenario.stageSp), which resources.ts's SP functions read: absent, the ordinary rules (rules.ts SP). */
+  readonly spStage?: StageSp;
   readonly controlled: string;
   /** Per operator: its current (last) action, which gates its next one (actionGate); `skips`: the jumps it took (actionFrame). */
   readonly acting: Readonly<Record<string, Acting>>;

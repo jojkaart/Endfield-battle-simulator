@@ -317,6 +317,17 @@ Electrification) and comes from the log like a buff no kit defines
 (enginecheck.ts `logOnly`). The Endministrator is read as the variant
 her keys name (logs.ts `withEndminVariant`: chr_0002_endminm_* beyond
 the combo is the male's kit).
+A stage's own team SP (2026-11-28, in-game test 113) is read from the
+data, not the fixture: DungeonTable paramList's `atb_max` and
+`get_atb_reduce` (packages/data `loadStageSp`, GameData.stageSp; only the
+Glaiver File stages, indie_battletower016*: start and Max SP 700, every
+regeneration and grant × 0.5), played by the log check's replay from the
+fight's stage (packages/logs stage.ts `fixtureStage`: the importer's
+provenance note, the log's dungeonContextId; else the one stage listing
+the fixture's enemy id at its level) as TimelineScenario.stageSp.
+`node scripts/probes/sp/stages.ts` lists every development fight's stage
+with SP text, read or not (indie_hard032's Max SP 400 and shielded phases
+are not).
 A stage's damage factor (a stage's shield phases: 8915's Skydrummer ×0.5,
 ×0.05, ×0.2; c6d8's ×0.1), which no table the project reads has and no
 listed buff marks, is the fixture's hand-written `stageFactors`
