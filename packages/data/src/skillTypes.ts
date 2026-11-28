@@ -24,7 +24,7 @@ export const INTERPRETED_TYPES: Readonly<Record<string, readonly string[]>> = {
   ],
   // skillCompile.ts evalPlain: decided for one enemy, or said as a kit predicate.
   "skillCompile.ts conditions": [
-    "CompareFloat", "CheckEntityNum", "CheckObjectTypeMatch", "CheckSquadInFight", "CheckTargetsEqual", "OrConditionAction", "CheckMainCharacterCondition", "Probablity",
+    "CompareFloat", "CheckEntityNum", "CheckObjectTypeMatch", "CheckSquadInFight", "CheckPartTagMatch", "CheckTargetsEqual", "OrConditionAction", "CheckMainCharacterCondition", "Probablity",
     "CheckBuffStackNumAdvanced", "CheckBuffStackNum", "CheckBuffIdInContextAdvanced", "CheckTagMatch", "CheckDamageTag",
   ],
   // skillCompile.ts damage units and targets: scale, stagger, bonuses, the team and the controlled operator.
@@ -41,10 +41,10 @@ export const UNDECIDED_CONDITIONS: readonly string[] = [
   "CheckAbilityEntityCurDuration", "CheckAbilityEntityFinishReason", "CheckAllowNormalSkillHighlight", "CheckBuffFromSource", "CheckBuffIdInContext", "CheckBuffStackNumByTag",
   "CheckComboSkillCameraAlphaSetting", "CheckConsumeBuffLayer", "CheckCurHpRatio", "CheckCustomAbilityEvent", "CheckDamageIgnoreImmuneLevel", "CheckDamageTransferredSource", "CheckDamageType",
   "CheckDamageTypeMask", "CheckDistanceCondition", "CheckDungeonCategory", "CheckEnemyRank", "CheckGlobalCDTimerAction", "CheckHasMoveInput", "CheckHealTag", "CheckHp", "CheckMoveSpeed",
-  "CheckNavmeshRaycastCondition", "CheckObtainAtbType", "CheckOriginSkillType", "CheckOverHeal", "CheckPartTagMatch", "CheckPerfectDodgeDirection", "CheckPhysicalInflictionType",
+  "CheckNavmeshRaycastCondition", "CheckObtainAtbType", "CheckOriginSkillType", "CheckOverHeal", "CheckPerfectDodgeDirection", "CheckPhysicalInflictionType",
   "CheckPoiseValue", "CheckProfession", "CheckProjectileIgnoreImmuneLevel", "CheckProjectileInPerfectDodgeCd", "CheckSkillCameraMotionFree", "CheckSkillHasHit", "CheckSkillId",
   "CheckSkillInterruptReason", "CheckSkillType", "CheckSpellInflictionType", "CheckSuperArmor", "CheckTargetAngle", "CheckTargetContains", "CheckTargetInScreen", "CheckTimedMarkerCondition",
-  "CheckTwoDirectionAngle", "CheckUsp", "CompareDeckAttr", "CompareString",
+  "CheckTwoDirectionAngle", "CheckUsp", "CompareDeckAttr", "CompareString", "CheckSkillGameplayTag",
 ];
 
 /** Walked without being interpreted (skillCompile.ts generic: their nested sequences are followed), by why. */
@@ -75,7 +75,7 @@ export const UNINTERPRETED_TYPES: Readonly<Record<string, readonly string[]>> = 
   "Input and controls (dashes, buttons, combo prompts, mode switches): the rotation decides; skill timing comes from skillData.ts.": [
     "AttackClickListenerAction", "ChangeGeneralAbilityButton", "ChangeSkillType", "LockMainCharacterToggleAction", "MarkCanDash", "MarkInheritSkillCastIdOnNormalAttack", "OverrideMultiDashLimit",
     "SetFirstDashParam", "TemporaryUnlockAction", "TriggerComboSkillAction", "PauseComboSkillTime", "SwitchModeAction", "RecoverDashEnergy", "TyphoeaArcheryBrainToggleRegisterAction",
-    "TyphoeaArcheryChipDataAction",
+    "TyphoeaArcheryChipDataAction", "ReversePlayerMoveInputAction",
   ],
   "Values saved for later reads: the blackboard keys they write become unknown values (skillCompile.ts invalidate), shown as `$key?` or `Type→key`.": [
     "CurveEvaluateFloat", "GetCharBySquadSlot", "GetTargetBuffBBAction", "GetTargetBuffBBAdvanced", "ModifyCollectedBuffBbValue", "RandomAction", "ReadSkillSettingData", "SaveAtbObtainValue",
@@ -95,6 +95,7 @@ export const UNINTERPRETED_TYPES: Readonly<Record<string, readonly string[]>> = 
     "RecordBattleDetails", "RecoverPoiseAction", "RefreshBuffAttrModifierValue", "SealAction", "SendBattleSignalToLevel", "SetAbilityEntityDuration", "SetAbilityEntityTarget",
     "SetBuffDurationAction", "SetDamageTagImmuneRule", "SetSkillCdAtOnce", "SetSuperArmorAction", "ShelterAction", "SkillAffixAction", "SlowAction", "SpeedupAction", "TakeDownAction",
     "TagQueryListenerAction", "TriggerCharSpellInflictionEvent", "TriggerCustomAbilityEvent", "TriggerSpellBurstEventAction", "WeakAction",
+    "TriggerFakeBuffConsumeEvent", "RefrainObtainAtb",
   ],
 };
 

@@ -695,6 +695,12 @@ class Compiler {
       }
       case "CheckSquadInFight":
         return { value: true, label: "in fight", pred: null };
+      case "CheckPartTagMatch":
+        // Whether the target is an enemy part with the tag (-836315038 in every file); the match side replaces the part with
+        // its main body (Selector+ReplacePartWithMainBody: Camille's battle skill at 1.7) and then does what the other side
+        // does. One enemy here is its main body, never a part.
+        this.notes.add("CheckPartTagMatch decided false for one enemy (its main body, not a part)");
+        return { value: false, label: "part tag", pred: null };
       case "CheckTargetsEqual":
         // Two target groups of one enemy are the same target.
         this.notes.add("CheckTargetsEqual decided true for one enemy");
