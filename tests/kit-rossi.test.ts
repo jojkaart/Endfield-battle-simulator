@@ -165,6 +165,22 @@ describe("Rossi's talent 2 (Seething Blood)", () => {
     expect(mine(run(scenario({ talents: [2, 0] }, "always"), [r("normal_skill"), r("normal_skill")])).some((h) => h.hitId === "extra")).toBe(false);
   });
 
+  it("her Lift's own damage comes before the hit that applied it: that hit reads the Wolven Blood layer the Lift's crit made (status-hit-order)", () => {
+    // The second battle skill's Lift on the enemy the first made Vulnerable deals its own damage.
+    const pair = (reading: string) => {
+      const s = run(scenario({}, "always", { options: { ...example.options, crit: "always", assume: { "status-hit-order": reading } } }), [r("normal_skill"), r("normal_skill")]);
+      const status = s.hits.find((h) => h.operator === R && h.skillId === "reaction:lift");
+      const lift = mine(s, "normal_skill").find((h) => h.hitId === "lift" && h.frame === status?.frame);
+      return { lift: mod(lift, "Wolven Blood"), status: mod(status, "Wolven Blood"), found: lift !== undefined && status !== undefined };
+    };
+    // 2fd9 14.56 and 42.14 s, d572 5.50 s…: the applying hit one layer (0.028) above its Lift.
+    const first = pair("first");
+    expect(first.found).toBe(true);
+    expect(first.lift - first.status).toBeCloseTo(0.028, 6);
+    const after = pair("after");
+    expect(after.lift).toBeCloseTo(after.status, 9);
+  });
+
   it("each extra lands inside its crit's handling: right after its projectile, with the Wolven Blood layers it read; the projectiles land 5, 3, 4, 2", () => {
     const s = run(scenario({}, "always"), [r("normal_skill"), r("normal_skill"), r("attack1")]);
     const at = mine(s).filter((h) => h.hitId === "wolf_1").at(-1)?.frame;
