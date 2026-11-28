@@ -460,10 +460,20 @@ export async function offsetsReport(data: () => GameData, sel: LogSelection, opt
     });
   });
   // The fight-wide factors the fixtures don't hold yet (the Arcane stage-factors report point 2): every operator's hits.
-  const stretches = files.map((f) => ({ short: shortId(fixtureLabel(f)), stretches: factorStretches(byFile.get(f) ?? []) }));
+  const stretches = files.map((f) => ({ short: shortId(fixtureLabel(f)), stretches: factorStretches(byFile.get(f) ?? []), records: byFile.get(f) ?? [] }));
   // --bound (round 20, the build-fits report point 3): the factor interval that fits every clean hit within ±1.
   const bounds = opts.bound ? factorBoundLines(data(), files.map((f) => ({ short: shortId(fixtureLabel(f)), bounds: factorBounds(byFile.get(f) ?? []) })), opts.operators ? { operators: opts.operators } : {}) : [];
   return [offsetsView(data(), rows, { ...(opts.operators ? { operators: opts.operators } : {}), ...(opts.top !== undefined ? { top: opts.top } : {}) }), ...factorStretchLines(data(), stretches), ...bounds].join("\n");
+}
+
+/**
+ * The hit records of the selected development logs (never a hold-out), from the per-fixture cache where the code and
+ * fixture are unchanged, the rest on `workers` threads (round 25: for the subcommand modules under
+ * packages/cli/src/commands/zmdlogs/, as each records view reads them).
+ */
+export async function selectedRecords(data: () => GameData, sel: LogSelection, command: string, opts: RecordFilter & { readonly workers: string | undefined; readonly cache?: boolean; readonly assume?: Readonly<Record<string, string>>; readonly progress?: (line: string) => void }): Promise<HitRecord[]> {
+  const assume = opts.assume ?? {};
+  return collectRecords(data, withOperatorsOnly(selectedFiles(sel, command), opts.operators, opts.progress), opts.workers, opts, opts.progress, (opts.cache ?? true) && !Object.keys(assume).length, assume);
 }
 
 /** A fight's totals as `zmdlogs totals --all` caches them: the shares and the one-sided landings. */

@@ -2,6 +2,9 @@
 // refresh, scales).
 
 // The logic is @efsim/logs' (reports.ts and the modules it calls); this module checks the arguments and calls it.
+// Since round 25 a new view is a module of its own under zmdlogs/ (zmdlogs/subcommand.ts: its usage lines, options,
+// whether it replays, its run; listed in zmdlogs/index.ts): this module appends their usage, merges their options and
+// hands them the arguments. The views below are still branches here; each moves there on its own.
 
 import {
   kitBuffKey,
@@ -83,6 +86,8 @@ import { parseAssume } from "../assume.ts";
 import { whichView } from "../which.ts";
 import { command } from "../command.ts";
 import { formatLogList, logDirs } from "../logtools.ts";
+import { SUBCOMMANDS } from "./zmdlogs/index.ts";
+import { mergedOptions } from "./zmdlogs/subcommand.ts";
 
 /**
  * The subcommands that replay the kits (logBuffReplay), so `--assume <id>=<reading>` changes what they show; every one
@@ -90,8 +95,8 @@ import { formatLogList, logDirs } from "../logtools.ts";
  * code edit the moment after a measure). The others read the log or the placement only and refuse it. A new
  * subcommand goes in one of the two (tests/zmdlogs-cli.test.ts checks every subcommand of the usage is in one).
  */
-export const REPLAYING = new Set(["hits", "check", "timing", "bursts", "statuses", "fit-build", "offsets", "replay", "decisions", "stops", "totals", "stagger", "differences", "groups", "assumed", "boundaries", "clock", "holds", "ramp", "clocks", "worldtime", "away", "stack", "followups"]);
-export const NOT_REPLAYING = new Set(["list", "which", "raw", "screen", "import", "refresh", "reactions", "placement", "scales", "find-scales", "casts", "instances", "census", "buffs", "lanes", "ends", "control", "cadence"]);
+export const REPLAYING = new Set(["hits", "check", "timing", "bursts", "statuses", "fit-build", "offsets", "replay", "decisions", "stops", "totals", "stagger", "differences", "groups", "assumed", "boundaries", "clock", "holds", "ramp", "clocks", "worldtime", "away", "stack", "followups", ...SUBCOMMANDS.filter((s) => s.replaying).map((s) => s.name)]);
+export const NOT_REPLAYING = new Set(["list", "which", "raw", "screen", "import", "refresh", "reactions", "placement", "scales", "find-scales", "casts", "instances", "census", "buffs", "lanes", "ends", "control", "cadence", ...SUBCOMMANDS.filter((s) => !s.replaying).map((s) => s.name)]);
 
 export default command({
   name: "zmdlogs",
@@ -477,11 +482,11 @@ The log itself (query.ts; no replay of buffs; every view takes ids such as 0c14 
                                           in each log (default: every verified and pending development log with the
                                           operator), with world-time gaps (time stops taken out), the stops between
                                           and the nearest cast event; the gaps' spread (timer, cooldown or event?)
---assume <id>=<reading> (repeatable) goes with every subcommand that replays the kits (${[...REPLAYING].join(", ")}),
+${SUBCOMMANDS.map((s) => s.usage).join("")}--assume <id>=<reading> (repeatable) goes with every subcommand that replays the kits (${[...REPLAYING].join(", ")}),
 under another reading of a kit's or the engine's open assumption; the others read the log or the placement only and
 refuse it. Their --operator takes ids or names, --from / --to seconds.
 `,
-  options: {
+  options: mergedOptions({
     with: { type: "string", multiple: true, default: [] },
     dir: { type: "string", multiple: true, default: [] },
     json: { type: "boolean", default: false },
@@ -570,7 +575,7 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
     sp: { type: "boolean", default: false },
     fit: { type: "boolean", default: false },
     around: { type: "string" },
-  },
+  }, SUBCOMMANDS),
   run: async (ctx) => {
     const { values, args } = ctx;
     const [sub, arg, op] = args;
@@ -639,6 +644,9 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
     const operators = values.operator.map((o) => operatorNamed(data(), o));
     const selection = { named: args.slice(1), all: values.all, ...(values["fixtures-from"] !== undefined ? { fixturesFrom: values["fixtures-from"] } : {}) };
     const event = values.event !== undefined ? { event: new RegExp(values.event) } : {};
+    // A subcommand of its own module (zmdlogs/): its run with what every view reads.
+    const own = SUBCOMMANDS.find((s) => s.name === sub);
+    if (own) return own.run({ values: values as Record<string, unknown>, args: args.slice(1), data, assume, operators, selection, workers: values.workers, cache: !values["no-cache"], progress });
     if (sub === "worldtime") {
       const period = values.period !== undefined ? Number(values.period) : undefined;
       if (period !== undefined && !(period > 0)) throw new Error("zmdlogs worldtime --period takes ms (a tick series' period)");

@@ -98,7 +98,8 @@ are gone (several-targets per target, 2026-11-27); six were left in four logs. N
   Under `applied` the Corrosion stays level 1 (107.9–110 s plain), but a Nature burst of Arcane's at 88.53 s
   (and Gilberta's at 88.90 s) the log doesn't have refreshes her Solemn Phalanx WILL buff
   (buff_wpn_funnel_0016_will_atk, kit wpn_funnel_0016.will_burst), which the log ends at 93.72 s: 108 of the 119
-  hits off at 93.7–107.6 s read exactly without it (counterfactual tally, scripts/probes/factors/cf-tally.ts). The
+  hits off at 93.7–107.6 s read exactly without it (counterfactual tally: `zmdlogs counterfactuals fc63 --from 93.7
+  --to 107.6 --assume window-reaction=applied`, the retired probe's view since round 25). The
   log's Nature stacks went to Typhoeus's Power Shots instead (one consumed at 88.35 s, ×1.29 on its burst; the
   replay consumes at 88.03 and 88.70 s). `applied` measured again (2026-11-28, a variant): fc63 mismatch 179 → 95,
   9a80 15 → 27 (its touches, as on 2026-11-26), hold-outs unchanged: still not the default. Still possible: the applied element after a reaction (test 33), the order

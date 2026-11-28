@@ -272,9 +272,71 @@ export function factorStretches(records: readonly (Pick<HitRecord, "t" | "operat
   return out;
 }
 
-/** `zmdlogs offsets`' closing section: each log's factor stretches (factorStretches), or that there are none. */
-export function factorStretchLines(data: { readonly operators: Readonly<Record<string, { readonly name?: string } | undefined>> }, logs: readonly { readonly short: string; readonly stretches: readonly FactorStretch[] }[]): string[] {
-  const rows = logs.flatMap((l) => l.stretches.map((st) => `  ${l.short.padEnd(5)} ${(st.from / 1000).toFixed(2)}–${(st.to / 1000).toFixed(2)} s  ×${st.factor.toFixed(4)}  ${st.at} of ${st.inside} hits at it  ${st.operators.map((o) => data.operators[o]?.name ?? o).join(", ")}`));
+/** How close to its logged value a counterfactual reading must come to explain a hit (counterfactualTally). */
+export const COUNTERFACTUAL_FIT = 0.004;
+
+/** One counterfactual's count over a window: the hits it puts on their logged value, and their operators. */
+export interface CounterfactualCount {
+  readonly what: string;
+  readonly hits: number;
+  readonly operators: readonly string[];
+}
+
+/**
+ * Which single counterfactual reading (HitRecord.counterfactuals: a kit buff off or on, a boundary, a value, the crit
+ * flipped) puts each kit hit of a window that is off its primary reading by more than COUNTERFACTUAL_FIT on its logged
+ * value, counted per counterfactual over the window, most hits first; "(the log's reading)" counts the hits the log's
+ * own listing fits (round 25, the factor-stretches report point 2: scripts/probes/factors/cf-tally.ts named Arcane's
+ * WILL burst buff for 108 of fc63's 119 off hits, after an hour of reading zones by hand).
+ */
+export function counterfactualTally(records: readonly Pick<HitRecord, "t" | "operator" | "kind" | "value" | "predicted" | "logReading" | "counterfactuals">[], window: { readonly from?: number; readonly to?: number } = {}): { readonly total: number; readonly off: number; readonly counts: readonly CounterfactualCount[] } {
+  const tally = new Map<string, { hits: number; ops: Set<string> }>();
+  const add = (k: string, op: string) => {
+    const e = tally.get(k) ?? { hits: 0, ops: new Set<string>() };
+    e.hits++;
+    e.ops.add(op);
+    tally.set(k, e);
+  };
+  let [total, off] = [0, 0];
+  for (const h of records) {
+    if ((window.from !== undefined && h.t < window.from) || (window.to !== undefined && h.t > window.to) || h.kind !== "skill" || !h.predicted) continue;
+    total++;
+    if (Math.abs(h.value / h.predicted - 1) < COUNTERFACTUAL_FIT) continue;
+    off++;
+    const seen = new Set<string>();
+    for (const c of h.counterfactuals ?? []) {
+      if (c.reading == null || Math.abs(c.reading / h.value - 1) > COUNTERFACTUAL_FIT) continue;
+      const k = `${c.kind}: ${c.what}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      add(k, h.operator);
+    }
+    if (h.logReading && Math.abs(h.logReading / h.value - 1) < COUNTERFACTUAL_FIT) add("(the log's reading)", h.operator);
+  }
+  const counts = [...tally].map(([what, e]) => ({ what, hits: e.hits, operators: [...e.ops].sort() })).sort((a, b) => b.hits - a.hits || (a.what < b.what ? -1 : 1));
+  return { total, off, counts };
+}
+
+/** A tally's lines: how many kit hits are off, then the top counterfactuals with their hits and operators. */
+export function counterfactualTallyLines(data: { readonly operators: Readonly<Record<string, { readonly name?: string } | undefined>> }, tally: ReturnType<typeof counterfactualTally>, top = 15, indent = "  "): string[] {
+  const name = (o: string) => data.operators[o]?.name ?? o;
+  return [`${indent}${tally.off} of ${tally.total} kit hit(s) off their primary reading by more than ${100 * COUNTERFACTUAL_FIT}%; the single counterfactual readings that put them on their logged value:`, ...(tally.counts.length ? tally.counts.slice(0, top).map((c) => `${indent}  ${String(c.hits).padStart(4)}  ${c.what}  (${c.operators.map(name).join(", ")})`) : [`${indent}  none`])];
+}
+
+/**
+ * `zmdlogs offsets`' closing section: each log's factor stretches (factorStretches), or that there are none; with a
+ * log's records, under each stretch the three counterfactuals that fit most of its off hits (counterfactualTally).
+ */
+export function factorStretchLines(data: { readonly operators: Readonly<Record<string, { readonly name?: string } | undefined>> }, logs: readonly { readonly short: string; readonly stretches: readonly FactorStretch[]; readonly records?: readonly HitRecord[] }[]): string[] {
+  const rows = logs.flatMap((l) =>
+    l.stretches.flatMap((st) => {
+      const line = `  ${l.short.padEnd(5)} ${(st.from / 1000).toFixed(2)}–${(st.to / 1000).toFixed(2)} s  ×${st.factor.toFixed(4)}  ${st.at} of ${st.inside} hits at it  ${st.operators.map((o) => data.operators[o]?.name ?? o).join(", ")}`;
+      if (!l.records) return [line];
+      const t = counterfactualTally(l.records, { from: st.from, to: st.to });
+      const best = t.counts.slice(0, 3).map((c) => `${c.what} ${c.hits}`);
+      return [line, `        explains most of its ${t.off} off hit(s): ${best.length ? best.join("; ") : "no single counterfactual"} (zmdlogs counterfactuals ${l.short} --from ${(st.from / 1000).toFixed(2)} --to ${(st.to / 1000).toFixed(2)})`];
+    }),
+  );
   return [
     "",
     `Fight-wide factors not in the fixtures (every operator's hits at one ratio, ≥ ${FACTOR_STRETCH.min} hits from two operators within ${100 * FACTOR_STRETCH.tol}%: a stage's shield or phase factor is the fixture's stageFactors, with this as its evidence: docs/design/data.md):`,

@@ -130,6 +130,14 @@ export interface HitRecord {
     readonly frame: number;
     /** The replay's cast it belongs to (LandedHit.cast: an index into its timeline's casts), when a cast made it. */
     readonly cast?: number;
+    /**
+     * The logged hit the replay pinned the landing to (LandedHit.ref), when it did: its frame is the log's, so it says
+     * nothing about the kit's timing (round 25, the trigger-offsets report point 2: a pinned laser hid in a firing's
+     * series; the Liino-reach report point 1: a pinned landing counted as one the replay made on its own).
+     */
+    readonly ref?: string;
+    /** The kit trigger whose firing made it (LandedHit.fired: the trigger, its event's frame and kind), when one did. */
+    readonly fired?: { readonly trigger: string; readonly frame: number; readonly event: string };
     readonly operator: string;
     readonly skillId: string;
     readonly hitId: string;
@@ -280,6 +288,8 @@ export function hitRecords(raw: GameData, fx: LogFixture, fixture: string = fx.i
       landing: {
         frame: landing.frame,
         ...(landing.cast !== undefined ? { cast: landing.cast } : {}),
+        ...(landing.ref !== undefined ? { ref: landing.ref } : {}),
+        ...(landing.fired ? { fired: { trigger: landing.fired.trigger, frame: landing.fired.frame, event: landing.fired.event } } : {}),
         operator: inputs.operator,
         skillId: d.skillId,
         hitId: d.hitId,
