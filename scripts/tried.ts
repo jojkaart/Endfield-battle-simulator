@@ -11,8 +11,13 @@
 //     every diff, the files and functions its hunks touch, and its header's first line.
 //   node scripts/tried.ts new <slug> -- <path…>
 //     writes docs/tried/<today>-<slug>.diff from `git diff -- <path…>` (the working tree against the index), under a
-//     header skeleton to fill in (what it does, the measure's lines, why it was dropped, what would make it work);
+//     header skeleton to fill in (what it does, the measure's lines, why it was dropped, what would make it work)
+//     with a `Base: <commit>` line (HEAD: the commit it applies to; round 25, round 24's own report point 2);
 //     refuses a name that exists (the overwrite of round 19's tail-own-landing.diff) and an empty diff.
+//   node scripts/tried.ts run <docs/tried/x.diff> [--with <view.diff>]… [--at <ref>] -- <efsim args…>
+//     the diff on its own base (its Base line; --at for another, HEAD for a diff without one), then each --with diff
+//     (a view built after it was dropped), in a worktree of their own: `efsim <args>` there, its output printed. The
+//     check that a tool built for a dropped rule's failure catches the episode that motivated it.
 //   node scripts/tried.ts refresh <docs/tried/x.diff> [--at <ref>]
 //     the diff made again on <ref>'s code (default HEAD): applied with `git apply -3` in a scratch worktree, the
 //     result written back under the same header, or the files whose hunks conflict named and nothing written (round
@@ -26,6 +31,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { atCommit, removeAtCommit } from "./at-commit.ts";
 import { headerUsage } from "./usage.ts";
 import { printHelp } from "./usage.ts";
 
@@ -112,10 +118,11 @@ export function indexText(diffs: readonly TriedDiff[]): string {
 }
 
 /** The header skeleton `new` writes above the diff. */
-export function headerSkeleton(slug: string, date: string): string {
+export function headerSkeleton(slug: string, date: string, base?: string): string {
   return [
     `${slug.replace(/-/g, " ")} (${date}): <one line: what it does>.`,
     "",
+    ...(base !== undefined ? [`Base: ${base}`, ""] : []),
     "What it does: <the rule, the function, the reading>.",
     "",
     "Measured: <the summary's lines, development and hold-out>.",
@@ -124,6 +131,24 @@ export function headerSkeleton(slug: string, date: string): string {
     "",
     "",
   ].join("\n");
+}
+
+/** A tried diff's base commit (its header's `Base: <commit>` line), or undefined (a diff kept before round 25). */
+export function triedBase(text: string): string | undefined {
+  return /^Base: ([0-9a-f]{7,40})\s*$/m.exec(splitTried(text).header)?.[1];
+}
+
+/** `tried.ts run`: the diff and the --with diffs on `base` in a worktree of their own, `efsim <args>` there; its exit status. */
+function runTried(file: string, withs: readonly string[], base: string, args: readonly string[]): number {
+  const dir = join(ROOT, "scratch", "at", `tried-${process.pid}`);
+  try {
+    atCommit(base, dir, [file, ...withs]);
+    process.stderr.write(`tried run: ${file}${withs.length ? ` with ${withs.join(", ")}` : ""} on ${base}, in ${dir}: efsim ${args.join(" ")}\n`);
+    const r = spawnSync(process.execPath, [join(dir, "packages/cli/src/main.ts"), ...args], { cwd: dir, stdio: "inherit" });
+    return r.status ?? 1;
+  } finally {
+    if (existsSync(dir)) removeAtCommit(dir);
+  }
 }
 
 /** A tried diff's header (the text before its first `diff --git` line) and its diff. */
@@ -155,7 +180,10 @@ export function refreshTried(file: string, ref = "HEAD", root = ROOT): { readonl
     if (unmerged.length) return { text: null, conflicts: unmerged, note: "hunks that don't merge: refresh them by hand" };
     // The applied change against the ref (git apply -3 stages what it merged), the patch file itself left out.
     const out = git(["diff", "HEAD", "--", ".", ":!.tried-refresh.diff"], dir).stdout;
-    return { text: header + out, conflicts: [], note: out === diff ? "unchanged: it applies as it is" : "refreshed" };
+    // Its Base line names the ref it now applies to (round 25); a header without one keeps its text.
+    const commit = git(["rev-parse", "HEAD"], dir).stdout.trim();
+    const based = triedBase(`${header}\ndiff --git a/x b/x\n`) !== undefined ? header.replace(/^Base: [0-9a-f]{7,40}[ \t]*$/m, `Base: ${commit}`) : header;
+    return { text: based + out, conflicts: [], note: out === diff ? "unchanged: it applies as it is" : "refreshed" };
   } finally {
     git(["worktree", "remove", "--force", dir]);
   }
@@ -181,9 +209,20 @@ function main(argv: readonly string[]): number {
     const r = spawnSync("git", ["diff", "--", ...paths], { cwd: ROOT, encoding: "utf8" });
     if (r.status !== 0) throw new Error(`git diff failed: ${r.stderr}`);
     if (!r.stdout.trim()) throw new Error(`git diff -- ${paths.join(" ")} is empty: nothing to keep`);
-    writeFileSync(file, headerSkeleton(slug, date) + r.stdout, { flag: "wx" });
+    const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).stdout.trim();
+    writeFileSync(file, headerSkeleton(slug, date, head || undefined) + r.stdout, { flag: "wx" });
     process.stdout.write(`wrote docs/tried/${date}-${slug}.diff: fill in its header, add its line to docs/tried/README.md, name it in its open-problems.md paragraph\n`);
     return 0;
+  }
+  if (argv[0] === "run") {
+    const file = argv[1];
+    const sep = argv.indexOf("--");
+    if (!file || file.startsWith("-") || sep < 0 || sep === argv.length - 1) throw new Error("usage: node scripts/tried.ts run <docs/tried/x.diff> [--with <view.diff>]… [--at <ref>] -- <efsim args…>");
+    const before = argv.slice(0, sep);
+    const withs = before.flatMap((a, i) => (a === "--with" && before[i + 1] !== undefined ? [resolve(before[i + 1] as string)] : []));
+    const at = before.indexOf("--at") >= 0 ? before[before.indexOf("--at") + 1] : undefined;
+    const base = at ?? triedBase(readFileSync(resolve(file), "utf8")) ?? "HEAD";
+    return runTried(resolve(file), withs, base, argv.slice(sep + 1));
   }
   if (argv[0] === "refresh") {
     const file = argv[1];

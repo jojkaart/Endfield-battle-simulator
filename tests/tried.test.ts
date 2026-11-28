@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseTried, refreshTried, splitTried, touches, touchingText, TRIED_DIR, triedDiffs } from "../scripts/tried.ts";
+import { parseTried, refreshTried, splitTried, touches, touchingText, TRIED_DIR, triedBase, triedDiffs } from "../scripts/tried.ts";
 
 describe("scripts/tried.ts", () => {
   const diffs = triedDiffs();
@@ -49,14 +49,17 @@ describe("tried.ts refresh", () => {
       git("add", ".");
       git("commit", "-q", "-m", "base");
       writeFileSync(join(dir, "a.ts"), lines.map((l, i) => (i === 20 ? "line 20 tried" : l)).join("\n") + "\n");
-      writeFileSync(join(dir, "scratch/x.diff"), "A rule (2026-11-27): tried.\n\n" + git("diff"));
+      // Round 25: its Base line (the commit it applies to), which a refresh moves to the ref.
+      const base = git("rev-parse", "HEAD").trim();
+      writeFileSync(join(dir, "scratch/x.diff"), `A rule (2026-11-27): tried.\n\nBase: ${base}\n\n` + git("diff"));
+      expect(triedBase(readFileSync(join(dir, "scratch/x.diff"), "utf8"))).toBe(base);
       git("checkout", "-q", "--", "a.ts");
       // The code moves on: two lines above the hunk.
       writeFileSync(join(dir, "a.ts"), ["new 1", "new 2", ...lines].join("\n") + "\n");
       git("commit", "-q", "-am", "moved");
       const r = refreshTried(join(dir, "scratch/x.diff"), "HEAD", dir);
       expect(r.conflicts).toEqual([]);
-      expect(splitTried(r.text as string).header).toBe("A rule (2026-11-27): tried.\n\n");
+      expect(splitTried(r.text as string).header).toBe(`A rule (2026-11-27): tried.\n\nBase: ${git("rev-parse", "HEAD").trim()}\n\n`);
       expect(r.text).toMatch(/@@ -20,7 \+20,7 @@/);
       // The hunk's own line changed on the ref: no refresh.
       writeFileSync(join(dir, "a.ts"), ["new 1", "new 2", ...lines.map((l, i) => (i === 20 ? "line 20 other" : l))].join("\n") + "\n");

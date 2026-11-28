@@ -5,7 +5,10 @@
 //
 // Usage:
 //   node scripts/at-commit.ts <ref> [--dir <dir>] [--patch <file>]   make (or reuse) it; prints the directory and how
-//                                                                    to run its CLI
+//                                                                    to run its CLI; --patch is repeatable (round 25,
+//                                                                    round 24's own report point 2: a tried diff and
+//                                                                    a view's diff on one base), applied in order, a
+//                                                                    conflict naming the diff
 //   node scripts/at-commit.ts <ref> --run <script> [-- args…]        run a script of this checkout (a probe being
 //                                                                    edited, a scratch script) against that commit's
 //                                                                    code: copied to the same path in the tree, run
@@ -39,17 +42,18 @@ function git(args: readonly string[], cwd = ROOT): string {
 }
 
 /** Makes (or reuses, when it is already at that commit) a worktree of `ref` in `dir`; returns the commit. */
-export function atCommit(ref: string, dir: string, patch?: string): string {
+export function atCommit(ref: string, dir: string, patch?: string | readonly string[]): string {
   const commit = git(["rev-parse", "--verify", `${ref}^{commit}`]);
+  const patches = patch === undefined ? [] : typeof patch === "string" ? [patch] : [...patch];
   if (existsSync(join(dir, ".git"))) {
     const head = git(["rev-parse", "HEAD"], dir);
     if (head !== commit) throw new Error(`${dir} exists at ${head.slice(0, 9)}, not ${commit.slice(0, 9)}: --remove it first or pass another --dir`);
-    if (git(["status", "--porcelain"], dir) !== "" && !patch) throw new Error(`${dir} has local changes (an earlier --patch?): --remove it first`);
+    if (git(["status", "--porcelain"], dir) !== "" && !patches.length) throw new Error(`${dir} has local changes (an earlier --patch?): --remove it first`);
   } else {
     mkdirSync(dirname(dir), { recursive: true });
     git(["worktree", "add", "--detach", dir, commit]);
   }
-  if (patch) applyPatch(patch, dir, ref, commit);
+  for (const p of patches) applyPatch(p, dir, ref, commit);
   setupWorktree(dir);
   return commit;
 }
@@ -159,9 +163,11 @@ function main(argv: string[]): number {
     const i = argv.indexOf(name);
     return i >= 0 ? argv[i + 1] : undefined;
   };
+  const sepAt = argv.indexOf("--");
+  const patches = argv.flatMap((a, i) => (a === "--patch" && (sepAt < 0 || i < sepAt) && argv[i + 1] !== undefined ? [argv[i + 1] as string] : []));
   const short = git(["rev-parse", "--short=9", "--verify", `${ref}^{commit}`]);
   const dir = resolve(opt("--dir") ?? join(ROOT, "scratch", "at", short));
-  const commit = atCommit(ref, dir, opt("--patch"));
+  const commit = atCommit(ref, dir, patches);
   const script = opt("--run");
   if (script !== undefined) {
     const sep = argv.indexOf("--");
@@ -172,7 +178,7 @@ function main(argv: string[]): number {
   const rel = relative(process.cwd(), dir) || ".";
   process.stdout.write(
     [
-      `at-commit: ${ref} (${commit.slice(0, 9)}) in ${dir}${opt("--patch") ? `, with ${opt("--patch")} applied` : ""}`,
+      `at-commit: ${ref} (${commit.slice(0, 9)}) in ${dir}${patches.length ? `, with ${patches.join(", then ")} applied` : ""}`,
       `  its CLI:   node ${join(rel, "packages/cli/src/main.ts")} <command> …`,
       `  its tests: run npx vitest from ${dir}`,
       `  an older ref without the data fallback: EFSIM_DATA_DIR=${join(main, "data")}`,

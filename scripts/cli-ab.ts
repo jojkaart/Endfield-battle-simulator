@@ -366,11 +366,14 @@ function main(argv: string[]): number {
   }
   const short = spawnSync("git", ["rev-parse", "--short=9", "--verify", `${ref}^{commit}`], { cwd: ROOT, encoding: "utf8" });
   if (short.status !== 0) throw new Error(`cli-ab: no commit ${ref}`);
-  const patch = opt("--patch");
+  // --patch repeatable (round 25, round 24's own report point 2: a tried diff with a view's diff on one base), in order.
+  const sepAt = argv.indexOf("--");
+  const patches = argv.flatMap((a, i) => (a === "--patch" && (sepAt < 0 || i < sepAt) && argv[i + 1] !== undefined ? [argv[i + 1] as string] : []));
+  const patch = patches.length ? patches.join(", then ") : undefined;
   const tree = join(ROOT, "scratch", "at", `${short.stdout.trim()}${patch !== undefined ? "-patched" : ""}`);
   // A patched tree is made afresh: the patch may have changed since the last run.
   if (patch !== undefined && existsSync(join(tree, ".git"))) removeAtCommit(tree);
-  atCommit(ref, tree, patch);
+  atCommit(ref, tree, patches);
   if (placement) {
     // The fixture ids: own's positionals after the ref, not an option's value.
     const valued = new Set(["--patch", "--operator", "--key"]);
