@@ -20,6 +20,7 @@ import { type ReplayedCast, frameOf, keptPrevious } from "./castassembly.ts";
 import { LANDING_NEAR_FRAMES, pairKitLandings } from "./landingpairs.ts";
 import { endedWithTick, loggedTick } from "./holdinputs.ts";
 import { breakHoldStarts } from "./holds.ts";
+import { fixtureStageSp } from "./stage.ts";
 
 /** A logged cast the replay made against its kit (BuffReplay.castFlags). */
 export interface CastFlag {
@@ -1114,6 +1115,8 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
     loggedBreaks: breaks.filter((b) => b.from === b.at).map((b) => b.at),
     // The statuses per target (target-statuses `per-target`: the second replay): each logged landing's targets.
     ...(opts.targets ? { landingTargets: opts.targets.landings } : {}),
+    // The stage's own team SP (stage.ts fixtureStageSp: the Glaiver File's 700 start and max, gains halved).
+    ...((sp) => (sp ? { stageSp: sp } : {}))(fixtureStageSp(data, fx)),
   };
   const ctx = createContext(data, scenario);
   // Engine assumption hitless-presses: with `inferred`, a press the log shows no hit of is made where its listing shows what only it gives.
