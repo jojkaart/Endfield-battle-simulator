@@ -226,7 +226,8 @@ below ([review-2026-10.md](review-2026-10.md)).
   ([open-problems.md](open-problems.md)), diagnosed in parallel; then B8,
   B6, B9, B10.
 - **The tool's purpose:** rotations for the owner's favourites (Typhoeus,
-  Arcane, Si, Gilberta, Liino, Estella, Laevatain, Rossi): a search score
+  Arcane, Si, Gilberta, Liino, Estella, Laevatain, Rossi, Kay: game 1.7,
+  added 2026-11-28; the owner tests Typhoeus, Arcane, Liino and Kay): a search score
   closer to the final damage, then searches and a report; ask the owner for
   their roster.
 - **The owner's team's logs** (2026-11-28): Estella 6 fights, Akekuri 5 (four

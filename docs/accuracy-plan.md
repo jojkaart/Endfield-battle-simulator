@@ -637,7 +637,7 @@ promotion. 50 loadouts may be screened (authorized 2026-11-08).
   the export's skill level includes it (`weaponRefine`,
   `potentialLevel`) is decoded from the loadouts first.
 - **Preferred:** at least 3 logs per favourite (Typhoeus, Arcane, Si,
-  Gilberta, Liino, Estella, Laevatain, Rossi), Arcane 2 each in INT and
+  Gilberta, Liino, Estella, Laevatain, Rossi, Kay), Arcane 2 each in INT and
   WILL; some bosses no log covers yet, none with a phase known to be
   unmodelled; 30–150 s; at most two logs per account.
 - **Screening:** in stages, cheapest first (the lists give boss, date
