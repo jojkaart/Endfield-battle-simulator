@@ -18,25 +18,40 @@ import { engineReading } from "../assumptions.ts";
 /** SP at a later frame, with regeneration (whole frames, no fractions lost): from the state's frame, after its pause, outside its stops. */
 export function spAt(state: TimelineState, frame: number): number {
   // On raw time, through time stops and slow-downs (rules.ts SP). Engine assumption sp-regen `ticks`: the ticks after
-  // the state's frame, up to `frame`, each SP.perSecond × spTick / FPS.
-  if (state.spTick) return Math.min(SP.max, state.sp + Math.max(0, regenTicks(state, frame) - regenTicks(state, state.frame)) * spPerTick(state.spTick));
-  const v = Math.min(SP.max, state.sp + (Math.max(0, frame - Math.max(state.frame, state.spPausedUntil)) * SP.perSecond) / FPS);
+  // the state's frame, up to `frame`, each spRegenRate × spTick / FPS.
+  const max = spMax(state);
+  if (state.spTick) return Math.min(max, state.sp + Math.max(0, regenTicks(state, frame) - regenTicks(state, state.frame)) * spPerTick(state, state.spTick));
+  const rate = spRegenRate(state);
+  const v = Math.min(max, state.sp + (Math.max(0, frame - Math.max(state.frame, state.spPausedUntil)) * rate) / FPS);
   // A level a whole number of regeneration steps from a whole one (every level, when grants are whole) is snapped to
   // the step's grid: then SP is the same however the frames were advanced, one by one or at once (2/15 a frame added
   // frame by frame rounds: 99.99999999999997 where 100 was due, a battle skill a frame late; the rule driver, 2026-11-16).
-  const k = Math.round(v * SP_GRID);
-  return Math.abs(v * SP_GRID - k) < 1e-7 ? k / SP_GRID : v;
+  const grid = spGrid(rate);
+  if (grid === undefined) return v;
+  const k = Math.round(v * grid);
+  return Math.abs(v * grid - k) < 1e-7 ? k / grid : v;
 }
 
-/** Steps per SP of the grid regeneration moves on (SP.perSecond / FPS a frame: 8/60 = 2/15, so fifteenths). */
-const SP_GRID = FPS / gcd(SP.perSecond, FPS);
+/** The team's Max SP: the stage's (TimelineState.spStage), else the ordinary SP.max. */
+export const spMax = (state: TimelineState): number => state.spStage?.max ?? SP.max;
+
+/** SP regenerated a second: SP.perSecond, × the stage's regeneration scale (TimelineState.spStage: the Glaiver File's 0.5). */
+export const spRegenRate = (state: TimelineState): number => SP.perSecond * (state.spStage?.regenScale ?? 1);
+
+/**
+ * Steps per SP of the grid regeneration moves on (rate / FPS a frame: 8/30 = 4/15, so fifteenths; the Glaiver File's
+ * 4/30 too); undefined for a rate that isn't a whole number a second (no grid snapped to).
+ */
+function spGrid(rate: number): number | undefined {
+  return Number.isInteger(rate) && rate > 0 ? FPS / gcd(rate, FPS) : undefined;
+}
 
 function gcd(a: number, b: number): number {
   return b === 0 ? a : gcd(b, a % b);
 }
 
-/** SP a regeneration tick gives (engine assumption sp-regen `ticks`): SP.perSecond over `tick` frames. */
-const spPerTick = (tick: number) => (SP.perSecond * tick) / FPS;
+/** SP a regeneration tick gives (engine assumption sp-regen `ticks`): the regeneration rate over `tick` frames. */
+const spPerTick = (state: TimelineState, tick: number) => (spRegenRate(state) * tick) / FPS;
 
 /** How many regeneration ticks (sp-regen `ticks`) come by `frame`: at spPausedUntil and every spTick frames after it. */
 function regenTicks(state: TimelineState, frame: number): number {
@@ -51,9 +66,9 @@ function regenTicks(state: TimelineState, frame: number): number {
 export function spReachedAt(state: TimelineState, from: number, level: number): number {
   const now = spAt(state, from);
   if (now >= level) return from;
-  if (level > SP.max) return Infinity;
-  if (!state.spTick) return Math.max(from, state.spPausedUntil) + Math.ceil(((level - now) * FPS) / SP.perSecond);
-  const need = regenTicks(state, from) + Math.ceil((level - now) / spPerTick(state.spTick) - 1e-9);
+  if (level > spMax(state)) return Infinity;
+  if (!state.spTick) return Math.max(from, state.spPausedUntil) + Math.ceil(((level - now) * FPS) / spRegenRate(state));
+  const need = regenTicks(state, from) + Math.ceil((level - now) / spPerTick(state, state.spTick) - 1e-9);
   return state.spPausedUntil + (need - 1) * state.spTick;
 }
 
