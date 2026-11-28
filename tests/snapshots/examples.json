@@ -55,10 +55,10 @@
   "perOperator": {
    "chr_0032_lizhiyan": 102794.958
   },
-  "digest": "95f8d166ef2d",
+  "digest": "b9b7ba70b742",
   "windows": [
-   "1dbe7d5990f7",
-   "e3d045376b97"
+   "e533baf5e2d8",
+   "fe047a758124"
   ]
  },
  "arclight-solo.scenario.json": {
@@ -177,21 +177,21 @@
   ]
  },
  "estella-si-akekuri-arcane-zero.scenario.json": {
-  "total": 2269463.021,
+  "total": 2269230.963,
   "hits": 360,
   "casts": 192,
   "perOperator": {
    "chr_0019_karin": 190863.272,
    "chr_0036_jsspsi": 841060.13,
    "chr_0021_whiten": 1058332.906,
-   "chr_0032_lizhiyan": 179206.714
+   "chr_0032_lizhiyan": 178974.656
   },
-  "digest": "f96c3d0845a8",
+  "digest": "28d2598f0f17",
   "windows": [
    "910de1000795",
    "d5c5e0583711",
    "670c98803b04",
-   "f98b1fc7e57b",
+   "fb9871772438",
    "c95a586e03bd",
    "f46094bf9357",
    "9e2977695839"
@@ -207,14 +207,14 @@
    "chr_0021_whiten": 1468104.204,
    "chr_0032_lizhiyan": 276600.237
   },
-  "digest": "cff497efa339",
+  "digest": "a8d1d8839c42",
   "windows": [
-   "181d869c25c7",
-   "4ec080c55221",
+   "ab8b4d1a9acf",
+   "2bd64f4619d6",
    "8b2a1c896638",
    "18c9718344db",
    "e367ed8aca37",
-   "7e9fadb90ea0"
+   "242e2f49ce4d"
   ]
  },
  "estella-solidification.scenario.json": {
@@ -494,40 +494,40 @@
   ]
  },
  "typhoeus-arcane-liino-perlica-zero.scenario.json": {
-  "total": 4922328.98,
+  "total": 4922326.84,
   "hits": 516,
   "casts": 167,
   "perOperator": {
    "chr_0034_typhoea": 3781512.422,
-   "chr_0032_lizhiyan": 195837.049,
+   "chr_0032_lizhiyan": 195834.908,
    "chr_0035_liino": 319814.161,
    "chr_0004_pelica": 625165.348
   },
-  "digest": "73cf19ae083b",
+  "digest": "d452220d5df8",
   "windows": [
    "39fb5423e69a",
    "a0eb0b5c667f",
    "3c34ba354955",
-   "5c30f2c5b4d6",
+   "805812ee9fc8",
    "ccd81a917742",
    "56d97f3a4abd",
    "16559fd12ceb"
   ]
  },
  "typhoeus-arcane-liino-perlica.scenario.json": {
-  "total": 5474875.234,
+  "total": 5475185.074,
   "hits": 445,
   "casts": 166,
   "perOperator": {
    "chr_0034_typhoea": 4068468.906,
-   "chr_0032_lizhiyan": 374806.346,
+   "chr_0032_lizhiyan": 375116.186,
    "chr_0035_liino": 313193.658,
    "chr_0004_pelica": 718406.324
   },
-  "digest": "ff3c8b807f62",
+  "digest": "704e92305912",
   "windows": [
-   "edd532300065",
-   "af05d3d812c3",
+   "d3fc8fbd69c7",
+   "9d775b96b64d",
    "1b9edfadd392",
    "e49b39628c0f",
    "689a13af8b70",
