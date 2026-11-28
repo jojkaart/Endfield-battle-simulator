@@ -225,12 +225,15 @@ export const FACTOR_STRETCH = { tol: 0.02, gap: 6, min: 12, off: 0.04 } as const
  * Runs of a fight's logged hits whose logged ÷ reading sits at one factor across operators (round 17, the Arcane
  * stage-factors report point 2: a stage's shield phases, 8915 ×0.5 / ×0.05 / ×0.2 and c6d8 ×0.1, were "out of scope"
  * for months; scripts/probes/stage/stage-factors.ts as a view). A hit's ratio is logged ÷ the nearer to it of its
- * primary and log readings; a run is FACTOR_STRETCH's. The check's readings carry the fixture's stageFactors, so a
- * stretch a fixture holds is gone: what is printed isn't in the fixture yet.
+ * primary and log readings, and of the reading its verdict rests on where that isn't a mismatch (an assumed crit or
+ * boundary: 4e5e's ×1.083 at 61–67 s was Rossi's crit-unknown ultimate hits, each matched by its verdict's reading);
+ * a run is FACTOR_STRETCH's. The check's readings carry the fixture's stageFactors, so a stretch a fixture holds is
+ * gone: what is printed isn't in the fixture yet.
  */
-export function factorStretches(records: readonly Pick<HitRecord, "t" | "operator" | "value" | "predicted" | "logReading">[]): FactorStretch[] {
+export function factorStretches(records: readonly (Pick<HitRecord, "t" | "operator" | "value" | "predicted" | "logReading"> & Partial<Pick<HitRecord, "class" | "verdictReading">>)[]): FactorStretch[] {
   const ratio = (h: (typeof records)[number]): number | null => {
-    const c = [h.predicted, h.logReading].filter((x): x is number => typeof x === "number" && x > 20);
+    const found = h.class !== undefined && h.class !== "mismatch" ? h.verdictReading : null;
+    const c = [h.predicted, h.logReading, found].filter((x): x is number => typeof x === "number" && x > 20);
     if (!c.length || h.value < 20) return null;
     return c.map((x) => h.value / x).sort((a, b) => Math.abs(Math.log(a)) - Math.abs(Math.log(b)))[0] ?? null;
   };

@@ -265,6 +265,8 @@ Suggestions declined for good, with why: a later round doesn't rebuild them.
   into a `damageElements` field, have logModifiers give an element-less log effect those elements, and drop
   stageElements. Moves verdicts wherever another log-only buff has an element mask: measure, snapshots:update. Since
   round 17 `zmdlogs groups --operator` lists the own mismatches by their log-only buffs, the first place to look.
+  Closed by worktree-agent-ab5998b26e2494d38, 89519e9 / df2e190 / 58ce2bb: RawBuffFile.damageElements (CheckDamageTypeMask
+  and CheckDamageType), logeffects.ts effectElements, stageElements dropped; development mismatch 4.5 → 4.4%.
 - **Fight-wide factor stretches no fixture holds** (round 17's `zmdlogs offsets --all` last section, buildoffsets.ts
   factorStretches, at 6859f9d): 14 stretches in 8 development logs where two or more operators' hits sit at one ratio:
   7b54 four (×0.90, ×0.90, ×0.84, ×0.89: Hard 33's slug, its shield and phase factors, buildoffsets.ts
@@ -273,6 +275,9 @@ Suggestions declined for good, with why: a later round doesn't rebuild them.
   (×1.04). Each is a stage factor for the fixture's `stageFactors` (7b54 first: the slug's phases) or one shared
   cause (a team debuff the replay lacks); `zmdlogs groups` counts their mismatches as fight-wide. A stageFactors entry
   moves verdicts: measure, snapshots:update.
+  Closed by worktree-agent-ab5998b26e2494d38, b55b221 / 973d190: none is a stage factor (six left at c29f857; 4e5e's
+  an assumed crit reading the screen now takes; fc63's `window-reaction`, 1d91's and 9847's open leads):
+  docs/open-problems.md "Fight-wide factor stretches and element-less log buffs".
 - **The replay's Stagger window starts recorded, not derived** (round 16's backlog point 1, parked, brought back by
   docs/friction-done/2026-11-27-break-hold.md point 3): replayrecord.ts derives a window's start as its end less the
   Stagger's length, which a stop at the break moves: with `break-hold` the replay's windows started 15–17 frames after

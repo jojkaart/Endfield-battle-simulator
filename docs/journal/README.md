@@ -9,6 +9,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 ## 2026-11
 
 - [2026-11-28: Hits logged at one ms: a trigger's hits inside its crit's handling, Rossi's projectile order, Si's record](2026-11-28-14-hits-logged-at-one-ms-a-trigger-s-hits-inside-its-crit-s.md)
+- [2026-11-28: Factor stretches and element masks](2026-11-28-14-factor-stretches-and-element-masks.md)
 - [2026-11-28: Logged crits no landing takes: the landings take their paired hits' crits](2026-11-28-13-logged-crits-no-landing-takes-the-landings-take-their-paired.md)
 - [2026-11-28: Casts made before their cooldown: a combo placed twice, the short gaps grouped](2026-11-28-13-casts-made-before-their-cooldown-one-press-placed-twice.md)
 - [2026-11-28: Improvement round 24: cooldowns and windows as records, the facts a moved landing loses, measuring in words](2026-11-28-12-improvement-round-24-cooldowns-and-windows-as-records-the.md)

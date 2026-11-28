@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 209 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 210 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -52,6 +52,41 @@ the parallel timing agent's file): Rossi's logs as with the kit flag, six others
 
 **Left:** 2fd9 43.68 s, the replay's Stagger bar 1.25 under the log's (its first projectile breaks it, the log's
 second); Xaihi's amp gate, Ardelia's Dolly Rush end and Last Rite's phantom in c3c7.
+
+## 2026-11-28: Factor stretches and element masks
+
+**Goal:** two accuracy leads of the round-24 backlog: the fight-wide factor stretches no fixture holds (`zmdlogs
+offsets --all`, last section), and log-only buffs applied to elements their game buff doesn't reach (207f's special
+case, enginecheck.ts stageElements).
+
+**Element masks (done).** BuffData's damage modifiers carry element conditions the reader ignored:
+CheckDamageTypeMask (damageTypeMask bits 1 << n) and CheckDamageType (damageType n), n as skillCompile.ts reads a
+DamageAction's element (0 physical, 2 Heat, 3 Electric, 4 Cryo, 6 Nature). buffData.ts damageModifierElements reads
+them into RawBuffFile.damageElements: per modifier the intersection, over the modifiers the union; a modifier whose
+CompareFloat fails on a key of the buff's own blackboard that nothing else names is left out (the stage
+Electrification's physical modifier, `if_contain_physicdamage` = 1, never set: tests/buffdata-elements.test.ts checks
+every such key against every SkillData and BuffData file). logeffects.ts effectElements: a log effect listed without
+an element acts on those elements, in the engine check and the plain log check alike; stageElements is gone. 30
+listed buff files have element-limited modifiers; in the development logs the element-less ones on physical hits are
+Arcane's Solemn Phalanx WILL buffs (funnel_0016 will_atk / will_dmg), two funnels' Arts DMG Taken (0008, 0013) and
+the Electrification. Scoreboard (docs/accuracy.md): development mismatch 4.5 → 4.4%, matched 93.1 → 93.2%; hold-out
+unchanged (82.8% plain, 5.1% mismatch; one log better by counts); earlier pending 4.4% (3aa6, 4bfc, 4e36 better).
+Better: 489c (mismatch 6 → 0), 9a80 (20 → 15). Worse: 4a64 0 → 1, an exposure: ten Rossi hits whose log reading
+couldn't be read (unquantified) now read, one of them (17.69 s, a Lift's physical hit, ×1.084) a mismatch; the
+replay's prediction is unchanged. No simulated fight moves (only packages/logs reads the field; team-ab against c29f857: both teams the same).
+
+**Stretches (none a stage factor, no stageFactors entry).** At c29f857 six were left in four logs (7b54's, 9c6e's
+and 3f78's had gone with the several-targets round). 4e5e ×1.083 was Rossi's crit-unknown ultimate stabs, each
+matched by its assumed reading: factorStretches now also reads a hit against its verdict's reading where that isn't a
+mismatch. fc63 (three, 89.9–110 s) is `window-reaction`: under `consumed` a Corrosion level 2 the log has no
+reaction for; under `applied` a replay-only Arcane Nature burst at 88.53 s keeps her WILL burst buff on past the
+log's 93.72 s end (108 of 119 off hits exact without it), where the game's Nature stacks fed Typhoeus's Power Shots.
+`applied` measured again as a variant: fc63 mismatch 179 → 95, 9a80 15 → 27; not the default. 1d91 is Arcane's ATK
+steps (Liino's layers), 9847 Gilberta's Susceptibility value: both open leads already. docs/open-problems.md
+"Fight-wide factor stretches and element-less log buffs"; the counterfactual tally is
+scripts/probes/factors/cf-tally.ts.
+
+**Problems:** the test lock's queue (40+ minutes per job behind other agents' premerges) set the pace.
 
 ## 2026-11-28: Logged crits no landing takes: the landings take their paired hits' crits
 
@@ -401,48 +436,3 @@ own point 2) needs a subcommand layer in command.ts and cli.ts: carried as a tas
 
 **Problems:** none beyond the round's own: edit.ts always matched a part of a line (only its header said whole lines);
 the first `--plain-from` tries measured again, rightly, on code changed in between.
-
-## 2026-11-28: Breaks inside a combo's slow-down; Akekuri's ultimate as an ultimate
-
-**Goal:** docs/open-problems.md "The hold at a Stagger break": 458b 87.47 s (Akekuri's combo INSIDE her ultimate),
-whether and how a break inside a combo's slow-down holds, a press inside a hold.
-
-**Found:**
-- 458b 87.47 s is the placement of Akekuri's ultimate: its hitless event at 84.37 s was read as the press
-  (castassembly.ts loggedCastStart wants another's hit within 500 ms after it), though the team's next hits fall
-  inside the 1.83 s stop a press there would make. From its stop's end (82.53 s) the combo clears the ultimate's
-  cantCastSkill channel (frames 0–119), and the log's team ATK layer starts (84.47, 86.03, 87.14 s) are the ultimate's
-  SP grants at its frames 59, 86, 119. castassembly.ts was the placement agent's file: held back
-  (docs/tried/2026-11-28-ult-event-stop-end-held-back.diff), then applied on this branch after that agent's merge.
-- Akekuri's ultimate file says skillSpecification 0, the only ultimate of 34 not 5: the engine gave it a plain skill's
-  interrupt priority and no ultimate's stop (458b 158.53 s INSIDE her combo; a break inside her stop held by the
-  engine, not by the replay's stop list). skillData.ts ultimateSpecification reads it as 5.
-- A break inside a combo's slow-down holds, on top of it: engine assumption `break-hold-combo` (`added`: the running
-  slow-downs pause through the hold; `lowest`, the earlier rule; `none`), clock.ts addedHold and holds.ts breakStops.
-  scripts/probes/stagger/break-combo.ts: 18 development breaks inside a combo's slow-down, most at its end where the
-  readings differ by a frame or two; the stamped-inside ones (4360, c4f3, d4fb, f574, 458b 85.57 s) fit `moments`, the
-  next moment being the clock the hold released.
-
-**Measured** (`measure --variant`, on 2f4afbd): `added` against `lowest` development 00ae +2, 9090 +1, hold-outs one +2
-and one −1 plain, 458b damage 0.6 → 0.5%; `none` hold-outs 82.5 → 82.4% (one −7), development 00ae −2, 9090 −3. The
-specification fix alone: 458b 1093 → 1087 (its ultimate's third SP grant, from the misplaced 84.37 s start, at 88.33 s
-displaces the combo's 88.20 s team ATK layer); with the held-back diff 1089, the rest unchanged: the layers then start
-where the log has them (88.20, 88.68 s) and end 0.3 s before the log's at 111.0–111.6 s (the base's plain there came
-from a layer the log's starts contradict: the ultimate's grant at 88.93 s).
-
-**Decisions:** `added` the default (the breaker's own clocks are held by its break, and a combo's slow-down is an
-action on its caster's timeline; measured better than `lowest`, `none` worse). The specification read as 5 (the
-data's 33 other ultimates, the skill's own time stop, 458b 158.53 s); its 458b cost explained above, recovered in part
-by the held-back diff. A press in a hold stays undecided (9847 57.64 s's event lag fits both).
-
-**Scoreboard** (`npm run snapshots:update`; measure against main at 3717a31, the ultimate-event diff applied):
-verified 78.5% and development 84.2% plain (00ae 689 → 691, 9090 1030 → 1031), hold-outs 82.5% (one +2, one −1
-plain), earlier pending 84.9% (04d4 597 → 599; 3aa6 mixed, 419 → 420, mismatch 19 → 17; 458b 1093 → 1089, as
-above), several targets 69.4%: every row's percentage unchanged. **Team numbers**
-(team-ab against 2f4afbd, 32 seeds): the owner's team sustained DPS +0.95% full energy (53,513 → 54,023, sd 1,319),
-−0.32% zero (53,059 → 52,889, sd 1,392), within one sd; Typhoeus's team unchanged (its fight the same). `npm run
-smoke` passed. The ultimate-event diff is log-side (castassembly.ts, read only by the replay): no simulated fight
-moves, so team-ab wasn't rerun for it.
-
-**Left:** 458b's layer ends at 111 s, 0.3 s early (world holds between 88.7 and 111.5 s);
-Wulfgard's combos pressed inside his own ultimate (1a77, 8056: INSIDE 26–41 frames, the ultimate's hits running on).

@@ -130,6 +130,15 @@ of 0.6–1.9 s, six of them first pressed inside another operator's stop or
 slow-down (scripts/probes/cooldowns/combo-slack.ts); next: a mechanism for
 those six, or a log with a combo-cooldown food named.
 
+fc63's fight-wide stretch at 89.9–110.0 s (2026-11-28, docs/open-problems.md
+"Fight-wide factor stretches"): not a stage factor. Under `window-reaction`
+`consumed` a Corrosion level 2 the log has no reaction for; under `applied`
+a replay-only Nature burst of Arcane's at 88.53 s keeps her WILL burst buff
+(Solemn Phalanx) past the log's 93.72 s end, 108 of 119 off hits exact
+without it, where the game's Nature stacks fed Typhoeus's Power Shots. Next:
+the reaction order there (the Power Shot's consumption against the burst;
+the applied element, test 33), the agent on reactions.
+
 ## Gear
 
 **Gear (2026-11-15, `efsim gear` done for all three teams):** the

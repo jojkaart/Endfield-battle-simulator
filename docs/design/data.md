@@ -222,7 +222,10 @@ still comes from the log, and why:
   landing a trigger made the flag of the hit the check pairs it with:
   `pairedCrits`, the replay made again once the casts are settled);
 - **buffs no team kit defines** (`logOnly`: their entries become
-  modifiers), and the hitter's **food** when its build doesn't set it;
+  modifiers, an entry listed without an element on the elements its game
+  buff's damage modifiers reach: logeffects.ts `effectElements`, BuffData
+  CheckDamageTypeMask / CheckDamageType as `damageElements`), and the
+  hitter's **food** when its build doesn't set it;
 - the **enemy's HP** over the fight (`TimelineScenario.enemyHp`);
 - the outcome of what the replay **can't judge**: kit buffs whose
   triggers depend on chances, the enemy's actions or heals of the

@@ -215,10 +215,13 @@ describe("the fight's totals (accuracy plan A3, A4)", () => {
     expect(logOnly(data, fx, teamBuffNames(data, fx), stab).effects.map((e) => e.buff)).toContain("buff_common_pulse_pulse_conduct_triggered_do");
     const v = checkLog(data, fx).find((x) => x.hit === stab);
     expect(v && verdictCount(v)).toBe("plain");
-    // Arts DMG Taken only (CheckDamageTypeMask 92): Rossi's physical attacks under it read plain without its +0.24.
+    // Arts DMG Taken only (CheckDamageTypeMask 92, its game buff's damageElements): Rossi's physical attacks under it
+    // read plain without its +0.24.
+    const { logModifiers } = await import("../packages/logs/src/logeffects.ts");
     const physical = fx.hits.find((h) => h.t === 25235 && h.event === "chr_0028_wulfa_attack1") as LogHit;
     const conduct = logOnly(data, fx, teamBuffNames(data, fx), physical).effects.filter((e) => e.buff === "buff_common_pulse_pulse_conduct_triggered_do");
-    expect(conduct.map((e) => e.element).sort()).toEqual(["cryst", "fire", "natural", "pulse"]);
+    expect(conduct.map((e) => e.element)).toEqual([null]);
+    expect(logModifiers(conduct).map((m) => m.element).sort()).toEqual(["cryst", "fire", "natural", "pulse"]);
     const pv = checkLog(data, fx).find((x) => x.hit === physical);
     expect(pv && verdictCount(pv)).toBe("plain");
   });
