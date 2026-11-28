@@ -9,7 +9,7 @@ import { allActions, applyBuff, chanceJumpsOf, hitLandingFrames, pathTwin, skipp
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { awayWindows, loggedNames } from "./enginecheck.ts";
 import { deathMoves, moveEvent } from "./targets.ts";
-import { buttonVariants, castFrames, entityEvent, excludes, neededBuffs, nominalScale, castTimeStops, distinctCasts, loggedFrames, mergeMs, placeHits, skillStops, withResets, worldMs, type LoggedCast, type Placement, type TimeStop } from "./logcasts.ts";
+import { buttonVariants, castFrames, excludes, neededBuffs, nominalScale, castTimeStops, distinctCasts, loggedFrames, mergeMs, placeHits, skillStops, withResets, worldMs, type LoggedCast, type Placement, type TimeStop } from "./logcasts.ts";
 import { ultimateEventRead } from "./ultimateevent.ts";
 
 // Its readers import it from here as before (views.ts): the placement reads it too (logcasts.ts unplacedCastStops), which
@@ -426,7 +426,7 @@ function atItsEvent(data: GameData | undefined, first: string, c: ReplayedCast, 
   return (Math.abs(c.start - lc.t) * FPS) / 1000 < Math.min(...opens) / 2;
 }
 
-export function withLoggedCasts(casts: readonly ReplayedCast[], fx: Pick<LogFixture, "casts" | "hits"> & Partial<Pick<LogFixture, "team">>, kits: readonly OperatorKit[], data?: GameData, stops: readonly TimeStop[] = []): ReplayedCast[] {
+export function withLoggedCasts(casts: readonly ReplayedCast[], fx: Pick<LogFixture, "casts" | "hits">, kits: readonly OperatorKit[], data?: GameData, stops: readonly TimeStop[] = []): ReplayedCast[] {
   if (!fx.casts?.length) return [...casts];
   const logged = new Set(fx.hits.map((h) => `${h.operator}|${h.event}`));
   const added: ReplayedCast[] = [];
@@ -435,8 +435,6 @@ export function withLoggedCasts(casts: readonly ReplayedCast[], fx: Pick<LogFixt
     const skill = kits.find((k) => k.operator === lc.operator)?.skills.find((x) => x.skillId === lc.skill);
     if (!skill || skill.followUpOnly) continue;
     if (casts.some((c) => near(c, lc, lc.skill))) continue;
-    // An ability entity's event at its first landing, within its skill's cooldown: no press (logcasts.ts entityEvent).
-    if (data && fx.team && entityEvent(data, { ...fx, team: fx.team }, lc)) continue; // split:entity-events
     const shownElsewhere = skill.hits.some((h) => h.events.some((e) => logged.has(`${lc.operator}|${e}`)));
     if (!shownElsewhere && variantCastOf(casts, fx, kits.find((k) => k.operator === lc.operator), skill, lc, near, data)) continue;
     const own = new Set(skill.hits.flatMap((h) => h.events));
@@ -874,11 +872,10 @@ export interface LoggedCastFate {
    * "placed": a placed cast's own event (`cast`: its start and the world time between, ms); "tick": a tick of a buff
    * (KitBuff.ticksLoggedAs) or "press" / "cast": added as a cast of its own (a slot press when the skill's hits show
    * elsewhere); "follow-up": a follow-up-only skill, left to the engine; "move": the log's record of a kit's move at a
-   * target's death (targets.ts moveEvent: Camille's Vesperwings), no press, its trigger `move`; "entity": an ability
-   * entity's event at its first landing within the skill's cooldown (logcasts.ts entityEvent), no press; "unknown": no
-   * kit skill of that id.
+   * target's death (targets.ts moveEvent: Camille's Vesperwings), no press, its trigger `move`; "unknown": no kit skill
+   * of that id.
    */
-  readonly fate: "placed" | "tick" | "press" | "cast" | "follow-up" | "move" | "entity" | "unknown";
+  readonly fate: "placed" | "tick" | "press" | "cast" | "follow-up" | "move" | "unknown";
   /** "move": the targetDeath trigger whose landing the event is at. */
   readonly move?: string;
   readonly cast?: { readonly start: number; readonly world: number };
@@ -914,7 +911,6 @@ export function loggedCastFates(data: GameData, fx: LogFixture, placement: Place
     if (c) return { ...base, fate: "placed", cast: { start: c.start, world: Math.max(0, worldMs(Math.min(c.start, lc.t), Math.max(c.start, lc.t), stops)) } };
     const tick = kit?.buffs.find((d) => d.ticksLoggedAs === lc.skill);
     if (tick) return { ...base, fate: "tick", buff: tick.id };
-    if (entityEvent(data, fx, lc)) return { ...base, fate: "entity" }; // split:entity-events
     const shownElsewhere = skill.hits.some((h) => h.events.some((e) => fx.hits.some((x) => x.operator === lc.operator && x.event === e)));
     const variant = shownElsewhere ? undefined : variantCastOf(placed, fx, kit, skill, lc, near, data);
     if (variant) return { ...base, fate: "placed", cast: { start: variant.start, world: Math.max(0, worldMs(Math.min(variant.start, lc.t), Math.max(variant.start, lc.t), stops)) }, variant: variant.skillId };

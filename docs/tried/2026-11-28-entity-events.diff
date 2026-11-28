@@ -1,0 +1,130 @@
+entity events (2026-11-28): a logged cast event within its skill's cooldown, at the ms of a hit of the operator's that isn't the skill's own kit hit, is an entity's, not a press.
+
+What it does: logcasts.ts entityEvent, read by castassembly.ts withLoggedCasts (the event not made), the placement's
+unplacedCastStops (no stop) and loggedCastFates (`entity`, the replay view's EVENT line): Purrchena's second combo
+and ultimate events (99fb 40.09 and 46.54 s, 04d4 51.47 s), at her giftbox's and Prezzies' first landings, 3–4 s
+after her presses, which the replay made as casts (a second ultimate and its 2.3 s stop).
+
+Measured (measure --base d3efc26, with placeWith `cooling` kept): development plain 84.5% either way, 5 worse (4d60
+985 → 979, 9090 1038 → 1032, 79cc, 9c0b, c83c: Arcane's Doubles Susceptibility, whose ticks are logged as her combo's
+events, KitBuff.ticksLoggedAs, no longer moved to them), 1d91 better; earlier pending 85.4 → 85.2% (99fb 190 → 160,
+−3.5% damage: Purrchena's arts susceptibility and team DMG from the second ultimate are what the log lists on her
+teammates' hits from 51 s on; 04d4 599 → 607 but its per-hit error 5.67 → 6.41%); hold-out one worse.
+
+Why dropped: the second events' casts carry effects the log shows (Purrchena's buffs after 46.54 s); her ultimate
+and combo may be two presses each (a second stage on the same button), not one press and an entity. A tick skill's
+events need leaving out (ticksLoggedAs). What would make it work: Purrchena's kit read for a two-stage ultimate (which
+press costs the energy and starts the cooldown), then the rule only where the second event has no effect of its own.
+
+diff --git a/packages/logs/src/castassembly.ts b/packages/logs/src/castassembly.ts
+index 9a6c909..85431ee 100644
+--- a/packages/logs/src/castassembly.ts
++++ b/packages/logs/src/castassembly.ts
+@@ -9,7 +9,7 @@ import { allActions, applyBuff, chanceJumpsOf, hitLandingFrames, pathTwin, skipp
+ import type { LogFixture, LogHit } from "./zmdlogs.ts";
+ import { awayWindows, loggedNames } from "./enginecheck.ts";
+ import { deathMoves, moveEvent } from "./targets.ts";
+-import { buttonVariants, castFrames, excludes, neededBuffs, nominalScale, castTimeStops, distinctCasts, loggedFrames, mergeMs, placeHits, skillStops, withResets, worldMs, type LoggedCast, type Placement, type TimeStop } from "./logcasts.ts";
++import { buttonVariants, castFrames, entityEvent, excludes, neededBuffs, nominalScale, castTimeStops, distinctCasts, loggedFrames, mergeMs, placeHits, skillStops, withResets, worldMs, type LoggedCast, type Placement, type TimeStop } from "./logcasts.ts";
+ import { ultimateEventRead } from "./ultimateevent.ts";
+ 
+ // Its readers import it from here as before (views.ts): the placement reads it too (logcasts.ts unplacedCastStops), which
+@@ -426,7 +426,7 @@ function atItsEvent(data: GameData | undefined, first: string, c: ReplayedCast,
+   return (Math.abs(c.start - lc.t) * FPS) / 1000 < Math.min(...opens) / 2;
+ }
+ 
+-export function withLoggedCasts(casts: readonly ReplayedCast[], fx: Pick<LogFixture, "casts" | "hits">, kits: readonly OperatorKit[], data?: GameData, stops: readonly TimeStop[] = []): ReplayedCast[] {
++export function withLoggedCasts(casts: readonly ReplayedCast[], fx: Pick<LogFixture, "casts" | "hits"> & Partial<Pick<LogFixture, "team">>, kits: readonly OperatorKit[], data?: GameData, stops: readonly TimeStop[] = []): ReplayedCast[] {
+   if (!fx.casts?.length) return [...casts];
+   const logged = new Set(fx.hits.map((h) => `${h.operator}|${h.event}`));
+   const added: ReplayedCast[] = [];
+@@ -435,6 +435,8 @@ export function withLoggedCasts(casts: readonly ReplayedCast[], fx: Pick<LogFixt
+     const skill = kits.find((k) => k.operator === lc.operator)?.skills.find((x) => x.skillId === lc.skill);
+     if (!skill || skill.followUpOnly) continue;
+     if (casts.some((c) => near(c, lc, lc.skill))) continue;
++    // An ability entity's event at its first landing, within its skill's cooldown: no press (logcasts.ts entityEvent).
++    if (data && fx.team && entityEvent(data, { ...fx, team: fx.team }, lc)) continue; // split:entity-events
+     const shownElsewhere = skill.hits.some((h) => h.events.some((e) => logged.has(`${lc.operator}|${e}`)));
+     if (!shownElsewhere && variantCastOf(casts, fx, kits.find((k) => k.operator === lc.operator), skill, lc, near, data)) continue;
+     const own = new Set(skill.hits.flatMap((h) => h.events));
+@@ -872,10 +874,11 @@ export interface LoggedCastFate {
+    * "placed": a placed cast's own event (`cast`: its start and the world time between, ms); "tick": a tick of a buff
+    * (KitBuff.ticksLoggedAs) or "press" / "cast": added as a cast of its own (a slot press when the skill's hits show
+    * elsewhere); "follow-up": a follow-up-only skill, left to the engine; "move": the log's record of a kit's move at a
+-   * target's death (targets.ts moveEvent: Camille's Vesperwings), no press, its trigger `move`; "unknown": no kit skill
+-   * of that id.
++   * target's death (targets.ts moveEvent: Camille's Vesperwings), no press, its trigger `move`; "entity": an ability
++   * entity's event at its first landing within the skill's cooldown (logcasts.ts entityEvent), no press; "unknown": no
++   * kit skill of that id.
+    */
+-  readonly fate: "placed" | "tick" | "press" | "cast" | "follow-up" | "move" | "unknown";
++  readonly fate: "placed" | "tick" | "press" | "cast" | "follow-up" | "move" | "entity" | "unknown";
+   /** "move": the targetDeath trigger whose landing the event is at. */
+   readonly move?: string;
+   readonly cast?: { readonly start: number; readonly world: number };
+@@ -911,6 +914,7 @@ export function loggedCastFates(data: GameData, fx: LogFixture, placement: Place
+     if (c) return { ...base, fate: "placed", cast: { start: c.start, world: Math.max(0, worldMs(Math.min(c.start, lc.t), Math.max(c.start, lc.t), stops)) } };
+     const tick = kit?.buffs.find((d) => d.ticksLoggedAs === lc.skill);
+     if (tick) return { ...base, fate: "tick", buff: tick.id };
++    if (entityEvent(data, fx, lc)) return { ...base, fate: "entity" }; // split:entity-events
+     const shownElsewhere = skill.hits.some((h) => h.events.some((e) => fx.hits.some((x) => x.operator === lc.operator && x.event === e)));
+     const variant = shownElsewhere ? undefined : variantCastOf(placed, fx, kit, skill, lc, near, data);
+     if (variant) return { ...base, fate: "placed", cast: { start: variant.start, world: Math.max(0, worldMs(Math.min(variant.start, lc.t), Math.max(variant.start, lc.t), stops)) }, variant: variant.skillId };
+diff --git a/packages/logs/src/logcasts.ts b/packages/logs/src/logcasts.ts
+index d7df3a2..7c97108 100644
+--- a/packages/logs/src/logcasts.ts
++++ b/packages/logs/src/logcasts.ts
+@@ -754,6 +754,28 @@ export function cooldownMs(data: GameData, build: Build, panel: StatPanel, skill
+   return skillParam(panel, skillId, "cooldown", level.coolDown) * scalar * 1000;
+ }
+ 
++/** How near a logged hit's ms an entity's cast event is logged (entityEvent): a frame. */
++const ENTITY_EVENT_MS = 1000 / FPS;
++
++/**
++ * Whether a logged cast event is an ability entity's, logged under its skill's id at the entity's first landing, not a
++ * press: within the skill's cooldown (cooldownMs) of the operator's previous event of that skill, at the ms of a logged
++ * hit of the operator's that none of the skill's own kit hits is keyed as (a kit trigger's landing). 99fb3c35fda2
++ * 46.54 s: Purrchena's ultimate event at her Prezzies' first black hole, 3.0 s after her 43.53 s press (cooldown 20 s;
++ * the replay made a second ultimate, its 2.3 s stop); 40.09 s her combo's at its giftbox's first hit, 3.8 s after her
++ * 36.25 s press; 04d401ad257e 51.47 s her ultimate's, 3.7 s after 47.75 s. Its press made a cast, its own skill's
++ * landings are none, so the replay made a cast of each. split:entity-events
++ */
++export function entityEvent(data: GameData, fx: Pick<LogFixture, "casts" | "hits" | "team">, lc: { readonly t: number; readonly operator: string; readonly skill: string }): boolean {
++  const build = fx.team.find((b) => b.operator === lc.operator);
++  const skill = build ? effectiveKit(data, build)?.skills.find((s) => s.skillId === lc.skill) : undefined;
++  if (!build || !skill) return false;
++  const prev = (fx.casts ?? []).filter((c) => c.operator === lc.operator && c.skill === lc.skill && c.t < lc.t).at(-1);
++  if (!prev || lc.t - prev.t >= cooldownMs(data, build, computeStats(data, build), lc.skill)) return false;
++  const own = new Set(skill.hits.flatMap((h) => h.events));
++  return fx.hits.some((h) => h.operator === lc.operator && Math.abs(h.t - lc.t) <= ENTITY_EVENT_MS && !own.has(h.event));
++}
++
+ export function nominalScale(data: GameData, build: Build, panel: StatPanel, skillId: string, h: KitHit): number | null {
+   if (h.reaction || h.status || h.fixedDamage !== undefined || h.scaleValue !== undefined || h.extraScale?.length || h.scale.length === 0) return null;
+   const v = h.scale.reduce((a, key) => a * skillValue(data, panel, build, skillId, key), h.factor ?? 1);
+@@ -1134,6 +1156,7 @@ function unplacedCastStops(data: GameData, fx: LogFixture, placed: readonly Logg
+     const key = `${lc.operator}|${lc.skill}`;
+     const prev = last.get(key);
+     if (prev !== undefined && lc.t - prev <= msOf(timing.durationFrames)) continue;
++    if (entityEvent(data, fx, lc)) continue; // split:entity-events
+     last.set(key, lc.t);
+     const skills = kits.get(lc.operator) ?? [];
+     const kit = new Set(skills.map((s) => s.skillId));
+diff --git a/packages/logs/src/views.ts b/packages/logs/src/views.ts
+index f9b4f81..f914a0f 100644
+--- a/packages/logs/src/views.ts
++++ b/packages/logs/src/views.ts
+@@ -421,8 +421,10 @@ export function replayView(data: GameData, fx: LogFixture, f: ReplayViewFilter =
+                 ? "a follow-up-only skill: left to the engine"
+                 : e.fate === "move"
+                   ? `the log's record of ${e.move ?? "a kit trigger"}'s landing at a target's death (targets.ts moveEvent: the entity's cast logged under the skill): no press; the replay lands the move itself (a death step, DEATH)`
+-                  : "no kit skill of that id: ignored";
+-    const fate = e.fate === "tick" || e.fate === "move" ? null : replayFate(e);
++                  : e.fate === "entity"
++                    ? "an ability entity's event at its first landing, within the skill's cooldown of the operator's previous press (logcasts.ts entityEvent): no press, not made"
++                    : "no kit skill of that id: ignored";
++    const fate = e.fate === "tick" || e.fate === "move" || e.fate === "entity" ? null : replayFate(e);
+     // A hitless ultimate's event: the cast assembly's own reading of press or stop's end (castassembly.ts
+     // ultimateEventRead), beside the gaps castEventPlace measures (round 23, the break-combo report point 2).
+     const read = e.fate === "cast" && !repeat && data.skills[e.skill]?.timing?.specification === 5 ? ultimateEventRead(data, e, "ultimate", fx.hits, eventStops()) : null;

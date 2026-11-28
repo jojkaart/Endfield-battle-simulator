@@ -421,10 +421,8 @@ export function replayView(data: GameData, fx: LogFixture, f: ReplayViewFilter =
                 ? "a follow-up-only skill: left to the engine"
                 : e.fate === "move"
                   ? `the log's record of ${e.move ?? "a kit trigger"}'s landing at a target's death (targets.ts moveEvent: the entity's cast logged under the skill): no press; the replay lands the move itself (a death step, DEATH)`
-                  : e.fate === "entity"
-                    ? "an ability entity's event at its first landing, within the skill's cooldown of the operator's previous press (logcasts.ts entityEvent): no press, not made"
-                    : "no kit skill of that id: ignored";
-    const fate = e.fate === "tick" || e.fate === "move" || e.fate === "entity" ? null : replayFate(e);
+                  : "no kit skill of that id: ignored";
+    const fate = e.fate === "tick" || e.fate === "move" ? null : replayFate(e);
     // A hitless ultimate's event: the cast assembly's own reading of press or stop's end (castassembly.ts
     // ultimateEventRead), beside the gaps castEventPlace measures (round 23, the break-combo report point 2).
     const read = e.fate === "cast" && !repeat && data.skills[e.skill]?.timing?.specification === 5 ? ultimateEventRead(data, e, "ultimate", fx.hits, eventStops()) : null;

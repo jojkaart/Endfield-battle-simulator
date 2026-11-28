@@ -112,3 +112,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-11-28-cooling-series.diff](2026-11-28-cooling-series.diff): a landing past a combo's last slot, going on with
   its detached series within the combo's cooldown, joined that cast (9c6e's Typhoeus array ticks 19–20); 9a80 −12
   plain (Si's next combo's slashes joined, her cooldown cut by her own Patronage), the extra ticks landed nowhere.
+- [2026-11-28-entity-events.diff](2026-11-28-entity-events.diff): an event within its skill's cooldown at a hit of
+  the operator's that isn't the skill's own taken for an entity's, not made (Purrchena's second combo and ultimate
+  events); 99fb 190 → 160 plain (her second ultimate's buffs are what the log lists), Arcane's tick events unmoved.

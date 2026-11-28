@@ -80,6 +80,69 @@ Started 2026-11-11 (the owner: keeping a record of what hasn't been ruled
 out is necessary, not only of what has). Hold-out logs aren't debugged, so
 none appear here.
 
+## Casts made before their cooldown (2026-11-28)
+
+`zmdlogs decisions --all` at d3efc26: 26 COOLDOWN lines in 17 development logs (replayrun.ts cooldownEarly), 23 combos
+and 3 ultimates. By cause (scripts/probes/cooldowns/combo-slack.ts: every pair of an operator's casts of one combo within
+2 s of the replay's ready frame or before it, whether the first was made inside another operator's stop or slow-down,
+the others' stops between; `zmdlogs replay <fixture> --windows <operator>`, `zmdlogs casts`):
+
+- **Fixed: one combo placed twice (4)**
+  (docs/journal/2026-11-28-13-casts-made-before-their-cooldown-one-press-placed-twice.md): a combo's landings within
+  its cooldown join its last cast while that cast has landings of the key to come (logcasts.ts placeWith `cooling`:
+  4bfc 44.00, 47.43 and 154.13 s Arclight, whose hits 2–3 a basic attack placed inside the combo had superseded; d4fb
+  144.37 s Lifeng's hit_2 the same).
+- **Purrchena's second events (3: 99fb 40.10 s combo, 46.53 s ultimate; 04d4 51.47 s ultimate):** a second cast event
+  of her combo or ultimate 3–4 s after the first, at the ms of her giftbox's or Prezzies' first landing; the replay
+  makes a cast of each (the ultimate's a second 2.3 s stop). Taking them for an entity's events and not making them was
+  measured and dropped (docs/tried/2026-11-28-entity-events.diff: 99fb 190 → 160 plain, the second ultimate's arts
+  susceptibility and team DMG are what the log lists on her teammates' hits from 51 s; 04d4 +8 plain but its per-hit
+  error worse). **Still possible:** a two-stage combo and ultimate (a second press of the same button, its own effects;
+  which press costs the energy and starts the cooldown is the kit question).
+- **9c6e 60.60 s, Typhoeus (9.87 s early):** her Barrage Array's ticks 19 and 20 (61.75, 62.07 s; the kit has 18, the
+  fight two targets) open a combo with no press logged. Joining them to her 53.47 s combo as its series was measured
+  and dropped (docs/tried/2026-11-28-cooling-series.diff: 9a80 −12 plain, Si's next combo's slashes joined, her
+  cooldown cut by her own Patronage, which the placement doesn't run; the two ticks landed nowhere). **Still
+  possible:** the ticks past the 18th are the second target's (a twin on several targets).
+- **Wulfgard P5, a combo inside his own ultimate (4: 1a77 13.57 and 81.63 s, 8056 8.40 and 114.77 s):** after each of
+  his ultimates the replay places a combo 26–41 frames before the ultimate's frame 75 lets one start (an INSIDE line),
+  then a second 1.5–2.5 s later. In the five other P5 logs (c779, c83c, a7a7, 4e36, 8915) his combo comes before the
+  ultimate and the next 10.8–13.7 s after it (the reset at frames 0–14, as the kit has it). **Reading (not built):** the
+  combo was pressed before or right as the ultimate started (8056 111.05 s: its event 0.72 s before the 111.77 s
+  ultimate), its cooldown from the press, which the ultimate's reset then clears; the ultimate's ComboCacheAction
+  (frames 0–89) held the press, and the combo played inside the ultimate. 1a77 and 8056's other three events are at the
+  ultimate's stop's end (a press inside the stop, logged there), which leaves the press's time open. Neither the owner's
+  teams nor Typhoeus's have Wulfgard; the replay makes the casts either way (COOLDOWN is a record).
+- **Zhuang Fangyi's plain combo after her Empyrean (4bfc 98.23 s, 5.70 s early):** her Empyrean combo at 90.80 s set
+  the plain combo's cooldown too (the kit's `cooldownGroup: combo`, rebased at the Empyrean's 5× rate: ready 103.93 s).
+  With the log's Empyrean end (92.68 s) a rebased cooldown is ready at 100.28 s, still 2 s late. The data:
+  ult_base's ChangeSkillAction swaps combo → combo_skill_ult with `inheritOriginSkillCdProgress` (the swapped-in skill
+  takes the plain one's progress), and the swap back has no such flag. **Reading (not built):** one way only, the
+  plain combo keeping its own cooldown through the Empyrean (ready since 54.77 s); 4d60 86.99 s (an Empyrean combo
+  14.4 s after a plain one at 72.57 s, at the 5× rate) fits both. One case; a one-way group (the skill a swap takes the
+  progress into doesn't set the other's) would decide it at a second.
+- **Short gaps (13):** five within the press's grain (0.07–0.37 s: 1a77 22.30 s Laevatain, 4360 67.27 s Perlica, a27b
+  62.53 s Gilberta, fc63 99.03 s Typhoeus, a9d7 52.17 s Alesh's ultimate; combo events lag their placed starts by
+  −0.5…+0.7 s, `casts --event-lags --all`); 207f 31.40 s Rossi 2.43 s (her combo 2 and 3's shared cooldown, a variant
+  question); and seven of 0.6–1.9 s: 3f78 19.30 s and 4d60 97.00 s Arcane (0.83, 1.13 s), 0c14 129.73 s and 8f32
+  80.63 s Endministrator (1.13, 1.83 s, P4: no P5 cut), 4360 18.60 s Avywenna 1.03 s, c4f3 22.77 s Estella and
+  156.43 s Chen 0.63 s each. **Shows:** the first cast of six of the seven was made inside another operator's stop or
+  slow-down (3f78 2.13 s in Si's combo's, 4d60 80.13 s in Liino's ultimate's, 0c14 114.87 s in Alesh's ultimate's,
+  4360 7.63 s in Liino's combo's; not c4f3's Estella, the first of three combos), against 27 of 107 pairs at a slack of
+  0.5–2 s (combo-slack.ts). **Ruled out:** a kit, gear, weapon or stage cut (every SetSkillCdAtOnce and every attribute
+  47 / 93 source in the data: Endministrator's P5, Wulfgard's P5, Si's Patronage, Chen's combo listener (cd_reduction
+  0), Arcane's P5, Zhuang Fangyi's Empyrean rate, the Qingbo and Frontiers sets, the orphans buff_chr_0036_jsspsi_ayao_*,
+  buff_chr_0006_wolfgd_talent_1, wpn_sk_cscd*); the tables shorter for everyone (per operator the smallest slacks
+  cluster at +0.3–0.9 s: Arcane's 92 pairs have two negatives, Chen's 40 one, Si's 65 none; scratch combo-slack at
+  d3efc26); Si's Patronage on another slot (3f78's Arcane is slot 2, 0c14's Endministrator slot 1, Si herself
+  controlled at both ultimates: no slot rule fits both, and c779's slot-0 Arcane fits the fixture's order); the cast's
+  press before its placed start (3f78's first event 0.10 s after, 4d60's at the start). **Still possible:** a combo
+  pressed inside another operator's stop or slow-down starting its cooldown before the replay's start, or its cooldown
+  running faster there (the six); a combo-cooldown food on those operators (UseItemTable: Bottled Milk [A],
+  item_inn_drink_7, ComboSkillCooldownScalar ×0.82, and item_ethillu_1_wgslime_1_wgthorns_1_1 ×0.74; a log doesn't
+  record food, and a cooldown food changes no damage, so fit-build can't see it). Not testable by hand: the differences
+  are about 1 s.
+
 ## Combo windows: INSIDE flags where the replay's window is shut at the press (2026-11-28)
 
 The development logs' 18 INSIDE lines held by the cast's combo window (`zmdlogs decisions --all`, at 967d460; the
@@ -104,21 +167,12 @@ one shut, and a start inside the combo's own slow-down: timing.ts startGateWords
   opener later opens again in the replay (as before the change) is a phantom the game didn't have; nothing reads it
   in the development logs so far.
 - **3f78 19.30 s, Arcane (64 frames):** her combo 17.17 s after the one at 2.14 s, against an 18 s cooldown (level 12,
-  P0); her cast events at 2.23 and 19.16 s, 16.93 s apart. **Ruled out:** a reduction in her kit, her gear or the
-  stage (her cooldown 540 frames from the data's level 12; 8915's 12 s is that stage's, c779's 14.1 s gap Si's
-  ultimate on slot 0, Arcane there); the first combo's placement (its event after its placed start); a Stagger break
-  between (none in 3f78). **Shows** (scripts/probes/placement/combo-cooldowns.ts): 22 replayed combos made before the
-  replay's own cooldown, 10 a second placement 0.3–7 s after the first, and 12 early by 0.07–2.4 s across 11
-  operators (4d60 97.00 s Arcane 1.13 s, 0c14 129.73 and 8f32 80.63 s Endministrator 1.13 / 1.83 s, 4360 18.60 s
-  Avywenna 1.03 s, 207f 31.40 s Rossi 2.43 s, c4f3 22.77 s Estella and 156.43 s Chen 0.63 s): not Arcane's. **Still
-  possible:** a team-wide cooldown recovery the engine lacks; Si's Proxy's Patronage reaching another slot than the
-  fixture's first (3f78 and 0c14 have her ultimate between, the other ten not); combo cooldowns in the game up to
-  a second or two shorter than the data's tables give (every short gap 0.07–2.4 s, never more). **The state that
-  differs:** the skill's ready frame at the press (TimelineState.readyAt). Since round 24 each such cast is a COOLDOWN
-  line of `zmdlogs decisions` (replayrun.ts cooldownEarly: how early, the last cast's cooldown, how far readyAt moved
-  since), `zmdlogs replay <fixture> --windows <operator>` traces the window and the event the cooldown kept out, and
-  `efsim kit <operator>` prints each skill's cooldown per level; tests/combo-windows.test.ts pins 3f78 19.30 s (a live
-  lead: it fails when this is fixed).
+  P0): one of the seven short gaps of "Casts made before their cooldown" (above: what is ruled out and still
+  possible there). **Ruled out here:** a reduction in her kit, her gear or the stage (her cooldown 540 frames from the
+  data's level 12; 8915's 12 s is that stage's, c779's 14.1 s gap Si's ultimate on slot 0, Arcane there); the first
+  combo's placement (its event after its placed start); a Stagger break between (none in 3f78). **The state that
+  differs:** the skill's ready frame at the press (TimelineState.readyAt), a COOLDOWN line of `zmdlogs decisions`;
+  tests/combo-windows.test.ts pins 3f78 19.30 s as a live lead (the test fails once a change moves it).
 - **Fixed: Typhoeus's clock through overlapping combo slow-downs** (fc63 59.33 s; engine assumption `combo-overlap`
   `own`, docs/journal/2026-11-28-11-the-clock-through-overlapping-combo-slow-downs-layered-buffs.md): 37.67 and 59.03 s
   no longer INSIDE; 81.83 s 11 → 2 frames (the press's grain), 11.37 s 22 → 6 (Gilberta's combo at 10.77 s, after her
