@@ -53,6 +53,13 @@ export interface HoldUnit {
   readonly earlyBy?: readonly string[];
   readonly lateBy?: readonly string[];
 }
+/**
+ * One counted landing of the fight's totals (enginecheck.ts fightTotals' TotalPart): operator, `<skill>/<hit>`, frame,
+ * its counted damage (rounded) and its logged hit's ms (null: none of its own, a replay-only or recorded landing). With
+ * --hits, measure lists per moved log the landings whose counted damage moved most (round 25, the lost-crits report
+ * point 1: a totals-only move, c3c7 2.2 → 2.4%, took seven views and two scripts to trace to Si's Inksoul record).
+ */
+export type PartRow = readonly [operator: string, key: string, frame: number, damage: number, logged: number | null];
 /** A log's per-hit fit: over every logged hit with a primary reading, how many and the mean |logged ÷ primary − 1|. */
 export interface PerHit {
   readonly n: number;
@@ -66,6 +73,8 @@ export type MeasureAnswer =
       readonly hits?: readonly HitRow[];
       /** With hits: the placed hidden holds' units (absent where the commit's replay places none). */
       readonly holds?: readonly HoldUnit[];
+      /** With hits: the totals' counted landings (absent where the commit's code has no TotalPart). */
+      readonly parts?: readonly PartRow[];
       /** The log lists effects but none with `since` and `source` (imported before 2026-11-16): a change resting on the lanes can't move it. */
       readonly untimed?: boolean;
       /** The totals' error by where it lives (TotalsShares; where the commit's code has snapshotEntry's `shares`): measure's aggregates, hold-outs only in them. */
@@ -134,7 +143,7 @@ function decisionsOf(fx: any, replay: any): Record<string, number> | undefined {
   return out;
 }
 
-function entryOf(fx: any, withHits = false): { entry: Record<string, Record<string, number | null>>; perHit: PerHit; hits?: HitRow[]; holds?: HoldUnit[]; shares?: Shares; decisions?: Record<string, number> } {
+function entryOf(fx: any, withHits = false): { entry: Record<string, Record<string, number | null>>; perHit: PerHit; hits?: HitRow[]; holds?: HoldUnit[]; parts?: PartRow[]; shares?: Shares; decisions?: Record<string, number> } {
   // The snapshots' own computation (packages/logs/src/snapshotentry.ts) where the commit has it; before it, its five calls.
   const own = typeof logs.snapshotEntry === "function" ? logs.snapshotEntry(data, fx, under ?? {}) : undefined;
   const replay = own?.replay ?? (under ? logs.logBuffReplay(data, fx, logs.placeHits(data, fx), under) : logs.logBuffReplay(data, fx));
@@ -166,7 +175,19 @@ function entryOf(fx: any, withHits = false): { entry: Record<string, Record<stri
     return mods ? [t, op, event, verdict, ratio, mods] : [t, op, event, verdict, ratio];
   });
   const holds = holdUnits(replay.replay?.hiddenHolds);
-  return { entry: { ...counts, totals }, perHit, hits, ...(holds ? { holds } : {}), ...extra };
+  const parts = partRows(fx, replay, byHit, verdicts);
+  return { entry: { ...counts, totals }, perHit, hits, ...(holds ? { holds } : {}), ...(parts ? { parts } : {}), ...extra };
+}
+
+/** The totals' counted landings (PartRow), or undefined where the commit's code has no engineReport totals parts. */
+function partRows(fx: any, replay: any, byHit: any, verdicts: any): PartRow[] | undefined {
+  try {
+    const t = logs.engineReport(data, fx, replay, byHit, verdicts).totals;
+    if (!Array.isArray(t?.parts)) return undefined;
+    return (t.parts as any[]).map((p): PartRow => [String(p.operator), `${p.skillId}/${p.hitId}`, Number(p.frame), Math.round(Number(p.damage)), p.logged ? Number(p.logged.t) : null]);
+  } catch {
+    return undefined;
+  }
 }
 
 /** The placed holds' units (views.ts holdsView's unit lines: the clocks' earliest, latest and midpoint at each 0.512 s of hold). */

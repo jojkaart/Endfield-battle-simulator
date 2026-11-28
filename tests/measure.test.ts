@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { compare, type Snapshots } from "../scripts/accuracy.ts";
-import { defaultReference, exportedNames, hitChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
+import { defaultReference, exportedNames, hitChanges, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
 import { headerUsage, wantsHelp } from "../scripts/usage.ts";
 
 const keys = ["zmdlogs-aaaa11112222.json", "pending/zmdlogs-bbbb11112222.json", "pending/zmdlogs-bbbc11112222.json", "holdout/zmdlogs-cccc11112222.json"];
@@ -104,6 +104,25 @@ describe("measure --hits", () => {
     expect(summary).toContain("    2.50 s op skill: mismatch ×1.200 → plain ×1.000");
     expect(full).toHaveLength(3);
     expect(hitChanges([], before, after).summary).toEqual(["Hits whose verdict changed (--hits; development logs whose entry moved): none (no development log's entry moved)"]);
+  });
+});
+
+// Round 25 (the lost-crits report point 1): a totals-only move named by its landings.
+describe("measure --hits: the counted landings whose damage moved", () => {
+  it("pairs the landings by operator, key, frame and n-th, and lists the largest moves, one-sided ones included", () => {
+    const k = "pending/zmdlogs-a.json";
+    const before = new Map([[k, [["si", "s/burst", 300, 20000, null], ["si", "s/hit", 30, 100, 1000], ["si", "s/hit", 30, 100, 1000], ["ar", "a/hit", 60, 50, 2000]] as const]]);
+    const after = new Map([[k, [["si", "s/burst", 300, 23000, null], ["si", "s/hit", 30, 100, 1000], ["si", "s/hit", 30, 140, 1000], ["xa", "x/hit", 90, 7, null]] as const]]);
+    const { summary, full } = partChanges([k], before, after, 2);
+    expect(summary).toEqual([
+      "Counted landings of the totals whose damage moved most, per log whose entry moved (--hits; enginecheck.ts fightTotals' parts: a totals-only move's landings, a replay-only or recorded one included):",
+      `  ${k}: 4 counted landing(s) moved, net +2997`,
+      "    10.00 s si s/burst: 20000 → 23000 (+3000), no logged hit of its own",
+      "    2.00 s ar a/hit: 50 → - (-50), its logged hit at 2.00 s",
+      "    … 2 more (hits.txt)",
+    ]);
+    expect(full).toHaveLength(5);
+    expect(partChanges([k], before, before).summary).toEqual([]);
   });
 });
 

@@ -148,7 +148,7 @@ import { Worker } from "node:worker_threads";
 import { allLogs, compare, direction, GROUPS, groupOf, holdoutEntry, isHoldoutKey, operatorNames, pairKey, readSplit, render, snapshotsAt, SP_SHORT, splitPending, withSeveralTargets, type Entries, type Entry, type Snapshots, type Split } from "./accuracy.ts";
 import { atCommit, removeAtCommit, snapshotCommit } from "./at-commit.ts";
 import { threwNote } from "./code-errors.ts";
-import type { HitRow, HoldUnit, MeasureAnswer, MeasureJob, NegativeCount, PerHit, ShareKind, Shares } from "./measure-worker.ts";
+import type { HitRow, HoldUnit, MeasureAnswer, MeasureJob, NegativeCount, PartRow, PerHit, ShareKind, Shares } from "./measure-worker.ts";
 type DecisionCounts = Readonly<Record<string, number>>;
 import { endRun, startRun } from "./runstate.ts";
 import { runLockedAsync, testLockFile } from "./testlock.ts";
@@ -512,6 +512,7 @@ async function main(argv: string[]): Promise<number> {
   const perHit = new Map<string, Map<string, PerHit>>();
   const hitRows = new Map<string, Map<string, readonly HitRow[]>>();
   const holdRows = new Map<string, Map<string, readonly HoldUnit[]>>();
+  const partRowsBy = new Map<string, Map<string, readonly PartRow[]>>();
   const sharesBy = new Map<string, Map<string, Shares>>();
   const decisionsBy = new Map<string, Map<string, DecisionCounts>>();
   // The logs whose replay threw a code error (MeasureAnswer.threw), per slot: a split part's means "not measured alone".
@@ -525,6 +526,8 @@ async function main(argv: string[]): Promise<number> {
     hitRows.set(slot, rows);
     const holds = holdRows.get(slot) ?? new Map<string, readonly HoldUnit[]>();
     holdRows.set(slot, holds);
+    const parts = partRowsBy.get(slot) ?? new Map<string, readonly PartRow[]>();
+    partRowsBy.set(slot, parts);
     const shares = sharesBy.get(slot) ?? new Map<string, Shares>();
     sharesBy.set(slot, shares);
     const decided = decisionsBy.get(slot) ?? new Map<string, DecisionCounts>();
@@ -549,6 +552,7 @@ async function main(argv: string[]): Promise<number> {
       if (a.perHit) fits.set(a.key, a.perHit);
       if (a.hits) rows.set(a.key, a.hits);
       if (a.holds) holds.set(a.key, a.holds);
+      if (a.parts) parts.set(a.key, a.parts);
       if (a.shares) shares.set(a.key, a.shares);
       if (a.decisions) decided.set(a.key, a.decisions);
       if (a.threw?.length) threw.set(a.key, a.threw);
@@ -645,7 +649,7 @@ async function main(argv: string[]): Promise<number> {
       for (const k of order) {
         if (which.includes(k) || !plainGot.has(k)) continue;
         measured.set(k, plainGot.get(k) as Entry);
-        for (const m of [perHit, hitRows, holdRows, sharesBy, decisionsBy, threwBy] as Map<string, Map<string, unknown>>[]) {
+        for (const m of [perHit, hitRows, holdRows, partRowsBy, sharesBy, decisionsBy, threwBy] as Map<string, Map<string, unknown>>[]) {
           const x = m.get(plainSlot)?.get(k);
           if (x !== undefined) m.get(slot)?.set(k, x);
         }
@@ -708,11 +712,12 @@ async function main(argv: string[]): Promise<number> {
     const mixedLines = mixedPerHit(mixed, (refTree && perHit.get(refTree)) || new Map(), perHit.get(`${tree}#${vi}`) ?? new Map());
     const hitLines = values.hits ? hitChanges(moved, (refTree && hitRows.get(refTree)) || new Map(), hitRows.get(`${tree}#${vi}`) ?? new Map()) : undefined;
     const holdLines = values.hits ? holdChanges(moved, (refTree && holdRows.get(refTree)) || new Map(), holdRows.get(`${tree}#${vi}`) ?? new Map()) : undefined;
+    const partLines = values.hits ? partChanges(moved, (refTree && partRowsBy.get(refTree)) || new Map(), partRowsBy.get(`${tree}#${vi}`) ?? new Map()) : undefined;
     // A variant's own hits (round 13, holds-and-placement report point 3: which hits a reading moved took two `zmdlogs
     // hits` runs and a diff per log): against the plain tree, the same code without the variant, measured beside it.
     const ownMoved = values.hits && plain ? keys.filter((k) => !isHoldout(k) && JSON.stringify(entryOf(plain as Snapshots, k)) !== JSON.stringify(entryOf(after, k))) : [];
     const ownLines = values.hits && plain ? hitChanges(ownMoved, hitRows.get(`${tree}#plain`) ?? new Map(), hitRows.get(`${tree}#${vi}`) ?? new Map()) : undefined;
-    if (hitLines?.full.length || holdLines?.full.length || ownLines?.full.length) writeFileSync(join(dir, "hits.txt"), [...(hitLines?.full ?? []), ...(holdLines?.full.length ? ["", "Hidden holds:", ...holdLines.full] : []), ...(ownLines?.full.length ? ["", "Against the plain tree (the variant's own effect):", ...ownLines.full] : [])].join("\n") + "\n");
+    if (hitLines?.full.length || holdLines?.full.length || ownLines?.full.length || partLines?.full.length) writeFileSync(join(dir, "hits.txt"), [...(hitLines?.full ?? []), ...(holdLines?.full.length ? ["", "Hidden holds:", ...holdLines.full] : []), ...(partLines?.full.length ? ["", "Counted landings whose totals damage moved:", ...partLines.full] : []), ...(ownLines?.full.length ? ["", "Against the plain tree (the variant's own effect):", ...ownLines.full] : [])].join("\n") + "\n");
 
     writeFileSync(join(dir, VERIFIED), formatSnapshot(after.verified as Entries, true));
     const files = splitPending(after.pending);
@@ -737,6 +742,7 @@ async function main(argv: string[]): Promise<number> {
       // Round 23 (the break-combo report point 3: the hits a change moved were looked for in four views): say where they are.
       ...(!values.hits && keys.some((k) => !isHoldout(k) && JSON.stringify(entryOf(before as Snapshots, k)) !== JSON.stringify(entryOf(after, k))) ? ["(Which hits moved, and how their landings did: measure again with --hits, or `zmdlogs hits <fixture> --against <id>=<r>` for one log and a reading.)"] : []),
       ...(holdLines?.summary ?? []),
+      ...(partLines?.summary ?? []),
       ...(ownLines ? [`Variant ${vi + 1}'s own hits, against the plain tree:`, ...ownLines.summary.map((l) => `  ${l}`)] : []),
       ...sharesLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), after.split, baseTree ? sharesBy.get(baseTree) : undefined, baseTree ? `base ${values.base}` : undefined),
       ...kindLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), after.split, baseTree ? sharesBy.get(baseTree) : undefined, baseTree ? `base ${values.base}` : undefined),
@@ -1708,6 +1714,47 @@ export function holdChanges(logs: readonly string[], before: ReadonlyMap<string,
     if (moved.length) full.push(`${k}:`, ...moved.map((m) => `  ${m}`));
   }
   return { summary: summary.length ? ["Hidden holds of the logs whose entry moved (--hits; zmdlogs holds' units: placed (earliest–latest), s; the bounds that set a moved unit's earliest or latest, where they changed: holds --verbose's pins):", ...summary] : [], full };
+}
+
+/**
+ * Per development log whose entry moved, the counted landings of its totals (PartRow) whose damage moved most between
+ * the two sides (round 25, the lost-crits report point 1): matched by operator, key and frame (the n-th of equals), a
+ * landing on one side only shown as from or to nothing; `examples` per log in the summary, every one over 1 in `full`.
+ */
+export function partChanges(logs: readonly string[], before: ReadonlyMap<string, readonly PartRow[]>, after: ReadonlyMap<string, readonly PartRow[]>, examples = 3): { summary: string[]; full: string[] } {
+  const s = (f: number) => (f / 30).toFixed(2);
+  const keyed = (rows: readonly PartRow[]) => {
+    const seen = new Map<string, number>();
+    const out = new Map<string, PartRow>();
+    for (const r of rows) {
+      const base = `${r[0]}|${r[1]}|${r[2]}`;
+      const n = seen.get(base) ?? 0;
+      seen.set(base, n + 1);
+      out.set(`${base}|${n}`, r);
+    }
+    return out;
+  };
+  const summary: string[] = [];
+  const full: string[] = [];
+  for (const k of logs) {
+    const [a, b] = [before.get(k), after.get(k)];
+    if (!a || !b) continue;
+    const [x, y] = [keyed(a), keyed(b)];
+    const moved = [...new Set([...x.keys(), ...y.keys()])]
+      .map((key) => ({ key, was: x.get(key), now: y.get(key) }))
+      .map((m) => ({ ...m, d: (m.now?.[3] ?? 0) - (m.was?.[3] ?? 0) }))
+      .filter((m) => Math.abs(m.d) > 1)
+      .sort((p, q) => Math.abs(q.d) - Math.abs(p.d));
+    if (!moved.length) continue;
+    const net = moved.reduce((t, m) => t + m.d, 0);
+    const line = (m: (typeof moved)[number]) => {
+      const r = (m.now ?? m.was) as PartRow;
+      return `${s(r[2])} s ${r[0]} ${r[1]}: ${m.was ? m.was[3] : "-"} → ${m.now ? m.now[3] : "-"} (${m.d > 0 ? "+" : ""}${m.d})${r[4] !== null ? `, its logged hit at ${(r[4] / 1000).toFixed(2)} s` : ", no logged hit of its own"}`;
+    };
+    summary.push(`  ${k}: ${moved.length} counted landing(s) moved, net ${net > 0 ? "+" : ""}${net}`, ...moved.slice(0, examples).map((m) => `    ${line(m)}`), ...(moved.length > examples ? [`    … ${moved.length - examples} more (hits.txt)`] : []));
+    full.push(`${k}:`, ...moved.map((m) => `  ${line(m)}`));
+  }
+  return { summary: summary.length ? ["Counted landings of the totals whose damage moved most, per log whose entry moved (--hits; enginecheck.ts fightTotals' parts: a totals-only move's landings, a replay-only or recorded one included):", ...summary] : [], full };
 }
 
 /**
