@@ -20,7 +20,7 @@ export const INTERPRETED_TYPES: Readonly<Record<string, readonly string[]>> = {
     "ObtainCostAction", "HealAction", "ObtainUspInNormalSkill", "CreateBuffAction", "AuraAction", "CreateGlobalBuffAction", "LaunchProjectile", "SpawnAbilityEntity", "CastSkill",
     "FindTargetAction", "ContinuousFindTargetAction", "IfElseAction", "SwitchAction", "ForEachAction", "DoOnceAction", "ChannelingAction", "ChannelingActionV2", "TickIntervalAction",
     "ExecuteIntervalAction", "JumpToAction", "SimpleCalcBBAction", "ModifyDynamicBlackboard", "RefrainObtainUsp", "EventListenerAction", "VulnerableAction", "TargetPostProcessorAction",
-    "NotNextCheckAction", "DebugPrintAction",
+    "NotNextCheckAction", "DebugPrintAction", "DelayTriggerAction", "ExecuteDelayTriggerBuffActions",
   ],
   // skillCompile.ts evalPlain: decided for one enemy, or said as a kit predicate.
   "skillCompile.ts conditions": [

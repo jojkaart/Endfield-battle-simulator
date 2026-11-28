@@ -854,6 +854,9 @@ class Compiler {
         this.teamEnergy.push({ ...this.place(ctx, start), ratio: isLiteral(ratio) ? ratio.value : null });
         return;
       }
+      // A DelayTriggerAction creates its buff (buff_delay_trigger_*: a timed buff whose buffEvent 1 runs
+      // ExecuteDelayTriggerBuffActions once, after its triggerInterval) as CreateBuffAction does (Kay's combo, game 1.7).
+      case "DelayTriggerAction":
       case "CreateBuffAction":
         // autoFinishByAction in the skill's own timeline: the buff ends with its clip (frames of an entity's or a buff's timeline aren't the cast's).
         return this.createBuffs((a["buffs"] ?? []) as Obj[], start, ctx, this.buffTarget(a, ctx), `CreateBuff@${start}`, this.value(a["count"], ctx.bb), undefined, a["autoFinishByAction"] === true && ctx.file === this.root && !ctx.buffSpan && !ctx.repeated ? end : undefined);
@@ -909,6 +912,10 @@ class Compiler {
         return;
       case "DoOnceAction":
         this.execSeq(a["sequenceActionData"] as Sequence, start, end, ctx);
+        return;
+      case "ExecuteDelayTriggerBuffActions":
+        // A DelayTriggerAction buff's payload (its buffEvent 1, once): its actions, as written.
+        this.execSeq(a["actions"] as Sequence, start, end, ctx);
         return;
       case "ChannelingAction":
       case "ChannelingActionV2":
