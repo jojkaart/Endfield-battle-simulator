@@ -67,24 +67,27 @@ export function calcOptions(values: { readonly enemy: string; readonly level: st
   };
 }
 
-/** --seed, --dodge and --attack-every (simulate, search, rules). */
+/** --seed, --dodge, --attack-every and --reach-share (simulate, search, rules). */
 export const BATTLE_OPTIONS = optionGroup({
   seed: { type: "string" },
   dodge: { type: "string" },
   "attack-every": { type: "string" },
+  "reach-share": { type: "string" },
 });
 
-/** The scenario with --seed, --dodge and --attack-every applied (simulate, search, rules). */
-export function withBattleOptions(values: { readonly seed?: string | undefined; readonly dodge?: string | undefined; readonly "attack-every"?: string | undefined }, scenario: TimelineScenario): TimelineScenario {
+/** The scenario with --seed, --dodge, --attack-every and --reach-share applied (simulate, search, rules). */
+export function withBattleOptions(values: { readonly seed?: string | undefined; readonly dodge?: string | undefined; readonly "attack-every"?: string | undefined; readonly "reach-share"?: string | undefined }, scenario: TimelineScenario): TimelineScenario {
   const seed = values.seed === undefined ? undefined : Number(values.seed);
   if (seed !== undefined && !(Number.isInteger(seed) && seed >= 0)) throw new Error(`--seed must be a whole number ≥ 0`);
   const chance = values.dodge === undefined ? undefined : Number(values.dodge);
   if (chance !== undefined && !(chance >= 0 && chance <= 1)) throw new Error(`--dodge must be a chance from 0 to 1`);
   const every = values["attack-every"] === undefined ? undefined : Number(values["attack-every"]);
   if (every !== undefined && !(every > 0)) throw new Error(`--attack-every must be a positive number of seconds`);
+  const reachShare = values["reach-share"] === undefined ? undefined : Number(values["reach-share"]);
+  if (reachShare !== undefined && !(reachShare >= 0 && reachShare <= 1)) throw new Error(`--reach-share must be a share from 0 to 1`);
   return {
     ...scenario,
-    options: { ...scenario.options, ...(seed !== undefined ? { seed } : {}), ...(chance !== undefined ? { dodge: { chance } } : {}) },
+    options: { ...scenario.options, ...(seed !== undefined ? { seed } : {}), ...(chance !== undefined ? { dodge: { chance } } : {}), ...(reachShare !== undefined ? { reachShare } : {}) },
     ...(every !== undefined ? { enemyActions: [...(scenario.enemyActions ?? []), { kind: "attack" as const, every: every * FPS }] } : {}),
   };
 }

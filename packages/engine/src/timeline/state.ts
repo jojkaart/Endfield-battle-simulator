@@ -47,6 +47,13 @@ export interface TimelineOptions {
    */
   readonly landedCounts?: "least" | "most";
   /**
+   * The share (0–1) of a follower's projectiles that reach the enemy (KitHit.followsControlled: Liino's song beats and
+   * finale), in place of engine assumption follower-reach's: how close the player keeps the controlled operator, and
+   * so her, to the enemy (the owner, 2026-11-28: the logs' share is a typical play, improvable by staying close).
+   * Absent: the reading's (by default the logs' share for the controlled operator's reach class; timeline/reach.ts).
+   */
+  readonly reachShare?: number;
+  /**
    * Readings of the kits' open assumptions (OperatorKit.assumptions) by assumption ID: a kit trigger tied to a reading
    * (KitTrigger.reading) exists only under it. Absent: each assumption's default, the reading its kit stands by.
    */

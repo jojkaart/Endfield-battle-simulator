@@ -3581,6 +3581,18 @@
           "type": "boolean",
           "description": "Lands even if the skill is interrupted before it (a projectile or ability entity already on its way); other hits still to land are cancelled when the operator starts another skill."
         },
+        "followsControlled": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["melee", "ranged", "far", "close"],
+          "properties": {
+            "melee": { "type": "number", "minimum": 0, "maximum": 1 },
+            "ranged": { "type": "number", "minimum": 0, "maximum": 1 },
+            "far": { "type": "number", "minimum": 0, "maximum": 1 },
+            "close": { "type": "number", "minimum": 0, "maximum": 1 }
+          },
+          "description": "A projectile its operator launches from where she stands, aimed by no press of hers (a buff's tick, a timer): off the field she follows the controlled operator, so it reaches the enemy only as often as the controlled operator's reach keeps her near it. The share of its landings that land by the reach class of the operator controlled then (melee: a melee basic attack; ranged: a ranged one with castDistance at most 10 m; far: beyond), and close: the share close play reaches (the best logs'). Engine assumption follower-reach scales its damage by one; its heals and buffs come either way. The evidence goes in the hit's note."
+        },
         "enemyDelay": {
           "type": "integer",
           "minimum": 1,

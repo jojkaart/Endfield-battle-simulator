@@ -381,6 +381,7 @@
           "hits": [
             {
               "id": "first_beat",
+              "followsControlled": { "melee": 0.91, "ranged": 0.84, "far": 0.51, "close": 0.91 },
               "label": "Song beat (the first)",
               "damageType": "ultimate",
               "scale": [
@@ -418,6 +419,7 @@
           "hits": [
             {
               "id": "beats",
+              "followsControlled": { "melee": 0.91, "ranged": 0.84, "far": 0.51, "close": 0.91 },
               "label": "Song beat",
               "damageType": "ultimate",
               "scale": [
@@ -431,7 +433,7 @@
               ],
               "heals": "team",
               "dataOverride": { "count": "Each beat launches two soundwave projectiles (two LaunchProjectileActions in buff ultskill_music_damage's event); the logs show one hit per beat on one enemy (zmdlogs-dbaee23b801d: 4 of 4), so the kit has one." },
-              "note": "A soundwave at each tick of cosmovoice_song (buff ultskill_music_damage's buffEvent 1) from the second beat on (frame 122; the first is ult_song's first_beat). Each also heals (ultimate heal tag). Only enemies in the AOE are hit: the logs have 4 beats in ~7.4 s (dbaee23) and 3 (d9e59). Verified per beat: zmdlogs-dbaee23b801d 4/4. Until 2026-11-22 fixed frames of the ultimate (122–482, 45 apart)."
+              "note": "A soundwave at each tick of cosmovoice_song (buff ultskill_music_damage's buffEvent 1) from the second beat on (frame 122; the first is ult_song's first_beat). Each also heals (ultimate heal tag). Only enemies in the AOE are hit: the logs have 4 beats in ~7.4 s (dbaee23) and 3 (d9e59). Verified per beat: zmdlogs-dbaee23b801d 4/4. Until 2026-11-22 fixed frames of the ultimate (122–482, 45 apart). followsControlled (the first beat's and the finale's too: the same soundwave): buff ultskill_music_damage launches it from Liino (LaunchProjectile from the buff's owner), who off the field follows the controlled operator; scripts/probes/liino/reach.ts, 2026-11-28, over 22 development logs (the song's slots from the ultimate's cast events the log has about every 3.3 s, a beat or not): behind a ranged operator 76 of 90 landed (Arcane 16/19, Zhuang Fangyi 45/52, Perlica 15/19; per log 0.70–1.00), behind Typhoeus (castDistance 15: far) 22 of 43 (per log 0.40–0.86, median 0.56); close play, the best logs (4bfc, 4d60, 7910 and Typhoeus's 7b4e), 42 of 46; no log has a melee operator controlled: taken as close play."
             }
           ]
         }
@@ -763,6 +765,7 @@
       "hits": [
         {
           "id": "finale",
+          "followsControlled": { "melee": 0.91, "ranged": 0.84, "far": 0.51, "close": 0.91 },
           "label": "Finale (3 × a beat)",
           "scale": [
             "atk_scale_3",

@@ -18,6 +18,7 @@ interface RawScenario {
   crit?: CritMode;
   seed?: number;
   dodge?: { chance: number };
+  reachShare?: number;
   teammateAttacks?: boolean;
   startEnergy?: Record<string, number | "full">;
   startStacks?: Record<string, Record<string, number>>;
@@ -43,7 +44,7 @@ export function readScenario(file: string): TimelineScenario {
     durationFrames: Math.round(s.durationSeconds * FPS),
     rotation,
     // Teammates attack on their own unless the scenario says they don't (the owner, 2026-10-26; accuracy plan B0).
-    options: { crit: s.crit ?? "expected", ...(s.seed !== undefined ? { seed: s.seed } : {}), ...(s.dodge ? { dodge: s.dodge } : {}), teammateAttacks: s.teammateAttacks ?? true },
+    options: { crit: s.crit ?? "expected", ...(s.seed !== undefined ? { seed: s.seed } : {}), ...(s.dodge ? { dodge: s.dodge } : {}), ...(s.reachShare !== undefined ? { reachShare: s.reachShare } : {}), teammateAttacks: s.teammateAttacks ?? true },
     ...(s.controlled ? { controlled: s.controlled } : {}),
     ...(s.startEnergy ? { startEnergy: s.startEnergy } : {}),
     ...(s.startStacks ? { startStacks: s.startStacks } : {}),
@@ -246,6 +247,7 @@ export function scenarioDoc(scenario: TimelineScenario, rotation: readonly Rotat
     crit,
     ...(scenario.options.seed !== undefined ? { seed: scenario.options.seed } : {}),
     ...(scenario.options.dodge ? { dodge: scenario.options.dodge } : {}),
+    ...(scenario.options.reachShare !== undefined ? { reachShare: scenario.options.reachShare } : {}),
     ...(scenario.options.teammateAttacks === false ? { teammateAttacks: false } : {}),
     ...(scenario.enemyHp ? { enemyHp: scenario.enemyHp.map((e) => ({ at: e.from / FPS, fraction: e.fraction })) } : {}),
     ...(scenario.enemyActions ? { enemyActions: scenario.enemyActions.map((a) => ({ ...a, ...(a.at ? { at: a.at.map((f) => f / FPS) } : {}), ...(a.every !== undefined ? { every: a.every / FPS } : {}), ...(a.from !== undefined ? { from: a.from / FPS } : {}) })) } : {}),

@@ -38,7 +38,7 @@ export default command({
                 [--seeds k]               With random outcomes: battles each candidate is ranked over (default 4)
                 [--percentile p]          Rank by that percentile (0–100) of them instead of the mean
                 [--runs n]                Battles for the found rotation's distribution (default 50; 0: none)
-                [--seed n] [--dodge p] [--attack-every s]  As for simulate
+                [--seed n] [--dodge p] [--attack-every s] [--reach-share s]  As for simulate
 `,
   options: {
     ...BATTLE_OPTIONS,

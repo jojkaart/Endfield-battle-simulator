@@ -103,6 +103,13 @@ export interface SkillTiming {
    */
   readonly subSkill?: true;
   /**
+   * A basic attack's reach (skillSpecification 1): `ranged` its attackRangeType 1 (0 melee), `distance` its castData
+   * castDistance (m) where the file sets one (useCustomCastDistance; absent: the game's own). Attack 1's is its
+   * operator's (timeline/reach.ts reachClass): how far the controlled operator stands from the enemy, and a teammate
+   * following it with her (engine assumption follower-reach).
+   */
+  readonly reach?: { readonly ranged: boolean; readonly distance?: number };
+  /**
    * Global time slow-downs the skill causes for everyone but its caster
    * (UltimateTimeAction, global-layer TimeDilationAction): from frame
    * `from`, the world's time scale for each following frame. `priority`: the
@@ -483,6 +490,15 @@ export interface KitHit {
    */
   readonly travels?: true;
   /**
+   * A projectile its operator launches from where she stands, aimed by no press of hers (a buff's tick, a timer):
+   * off the field she follows the controlled operator, so it reaches the enemy only as often as the controlled
+   * operator's reach keeps her near it (engine assumption follower-reach scales its damage by one of these shares;
+   * what it gives the team, its heals and buffs, comes either way): the logs' share of its landings by the controlled
+   * operator's reach class (timeline/reach.ts reachClass), and `close` the best logs' (close play). Liino's song
+   * beats and finale (scripts/probes/liino/reach.ts).
+   */
+  readonly followsControlled?: FollowerShares;
+  /**
    * A detached hit's launch (skill frame of its LaunchProjectile or
    * SpawnAbilityEntity): until then it's the cast's own, so cutting the cast
    * or a jump over the launch drops it and a jump before it moves it; after
@@ -547,6 +563,19 @@ export interface KitHit {
 export interface LandedCount {
   readonly counts: readonly number[];
   readonly fromPotential?: Readonly<Record<string, readonly number[]>>;
+}
+
+/**
+ * The share of a follower's projectile's landings that reach the enemy (KitHit.followsControlled), by the reach class of
+ * the operator controlled at its landing (timeline/reach.ts reachClass: `melee` attackRangeType 0, `ranged` a ranged
+ * basic attack whose own castDistance is at most FAR_CAST_DISTANCE or the game's, `far` beyond it), and `close` the share close play
+ * reaches (the best logs'). Each from 0 to 1. A kit writes the evidence in the hit's note.
+ */
+export interface FollowerShares {
+  readonly melee: number;
+  readonly ranged: number;
+  readonly far: number;
+  readonly close: number;
 }
 
 /** The observed counts of a landed-count hit for a potential (LandedCount.fromPotential: the highest key at most `potential`). */
