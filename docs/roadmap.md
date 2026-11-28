@@ -230,6 +230,12 @@ below ([review-2026-10.md](review-2026-10.md)).
   added 2026-11-28; the owner tests Typhoeus, Arcane, Liino and Kay): a search score
   closer to the final damage, then searches and a report; ask the owner for
   their roster.
+- **Game 1.7 and Kay** (2026-11-28): the data at 1.7 (what it changes:
+  the journal's entry), Kay's kit with Sweet Deal and Raid Comet (batch 5),
+  three 1.7 logs, examples/typhoeus-arcane-liino-kay (a placeholder build);
+  next the lead's call on data per game version (1.7's Lustrous Carmine
+  stacking moves 5 Camille logs; HEAD loads only 1.7), then snapshots,
+  the owner's build for Kay, test 114, a rule search for her team.
 - **The owner's team's logs** (2026-11-28): Estella 6 fights, Akekuri 5 (four
   imports; a stage variant's rank, Akekuri's combo SP on its landings); next
   in-game test 112 (her flares at full SP), the towers 21–24 fights after a

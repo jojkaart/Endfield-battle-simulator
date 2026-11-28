@@ -117,7 +117,11 @@ Things that make them harder to use:
 - **Has:** all 772 tables, i18n for 14 languages, and the only public copy of
   `Json/SkillData` (2,928 files) and `Json/BuffData` (3,396 files).
 - **Freshness:** 44 commits, 2026-02-08 → 2026-10-15 ("Update 1.6"). Updated
-  by hand every 1–3 weeks. SkillData/BuffData only since 2026-09-08.
+  by hand every 1–3 weeks. SkillData/BuffData only since 2026-09-08. Pinned
+  at 8b955ea ("Update 1.6 readme", game 1.6.4) until 2026-11-28, then at
+  19d202b ("Update 11/27", game 1.7: Kay and Minghe); what 1.7 changed for
+  the existing kits and the logs is in
+  [journal/2026-11-28-14-game-1-7-s-data-and-kay-batch-5.md](journal/2026-11-28-14-game-1-7-s-data-and-kay-batch-5.md).
 - **Versioning:** commits only, no tags or version labels.
 - **Format:** raw JSON keyed by internal IDs; text via i18n tables.
 - **Risks:** single maintainer; ~100k files (use a sparse checkout of
@@ -131,7 +135,9 @@ Things that make them harder to use:
 
 - **Has:** 774 tables (same set). No SkillData/BuffData.
 - **Freshness:** 63 commits, launch (2026-02-12) → 2026-10-17 (1.6.4).
-  Updates within about a day of each patch.
+  Updates within about a day of each patch. Pinned at 2737bc0 (`11123848`,
+  1.6.4) until 2026-11-28, then at e1c9f3a (`12190603`, game 1.7,
+  2026-11-27).
 - **Versioning:** every commit message is the game's resource version ID
   (e.g. `11123848` = 1.6.4). Combined with
   [4n3u/EndfieldResourceData](https://github.com/4n3u/EndfieldResourceData),

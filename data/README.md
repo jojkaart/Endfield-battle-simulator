@@ -77,5 +77,18 @@ git -C data/555me-beyondGameData pull origin main
 git add data/555me-beyondGameData
 ```
 
+A pin bump on a branch (the 1.7 bump, 2026-11-28): the main checkout's
+`data/` is shared by every worktree, so move the gitlinks in the branch's
+worktree (`git update-index --cacheinfo 160000,<sha>,data/<submodule>`,
+commit), then `node scripts/fetch-data.ts` there: it fetches the new pins
+into that worktree's own `data/`, which its code then reads (sources.ts
+prefers a worktree's own tables). Tools that build other commits' code in
+worktrees under `scratch/at/` (measure `--base`, identity, team-ab, cli-ab)
+read the main checkout's data whatever the commit pins; `EFSIM_DATA_DIR`
+points every side at one data folder (the old pins' measure: the tree's code
+with `EFSIM_DATA_DIR=<worktree>/data`, `--against-snapshots`). After the
+merge the main checkout runs `node scripts/fetch-data.ts`, which moves every
+worktree that reads it to the new data at once.
+
 Upstream repositories grant no rights to the game data itself, which remains
 © Hypergryph / Gryphline.
