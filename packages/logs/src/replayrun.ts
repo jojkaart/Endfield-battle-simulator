@@ -1007,6 +1007,8 @@ interface ReplayPass {
   readonly casts: readonly ReplayedCast[];
   readonly worldHolds: readonly { readonly frame: number; readonly frames: number }[];
   readonly held: (st: TimelineState, frame: number) => TimelineState;
+  /** The landings' crits an earlier run's pairing gave (buffreplay.ts critPairs; TimelineScenario.pairedCrits). */
+  readonly pairedCrits?: TimelineScenario["pairedCrits"];
 }
 
 /**
@@ -1101,6 +1103,7 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
       const crit = h.crit ?? input.crits.get(i) ?? null;
       return crit === null ? [] : [{ operator: h.operator, event: h.event, frame: frameOf(h.t), crit, ref: String(i) }];
     }),
+    ...(pass.pairedCrits?.length ? { pairedCrits: pass.pairedCrits } : {}),
     ...(opts.loggedModifiers ? { loggedModifiers: fx.hits.flatMap((h) => {
       const modifiers = (opts.loggedModifiers as NonNullable<ReplayOptions["loggedModifiers"]>)(h);
       return modifiers.length ? [{ operator: h.operator, event: h.event, frame: frameOf(h.t), modifiers }] : [];
