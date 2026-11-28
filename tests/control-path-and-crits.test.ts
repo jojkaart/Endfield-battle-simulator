@@ -4,7 +4,8 @@
 //   0c14's 154.09 s (Si controlled) and 2fd9's 8.71 s (Mi Fu); with her controlled (0c14's 44.39 s), the controlled
 //   path (d572's 9.89 s stays hit_ai: the placement put 7 landings in one cast of 5 hits, so they aren't moved);
 // - a crit-unknown hit's crit read from its value in the totals (engine assumption totals-crits `read`): 0c14's Rossi
-//   combo at 165.49 s, 55,903, her crit reading ×0.988, counted at it, not at expected crits (×0.82). The round's
+//   combo at 165.49 s, 55,903, her crit reading ×0.988, counted at it, not at expected crits (×0.82; since
+//   2026-11-28 its reading is exact, the Lift's crit layer before it: the test reads Si's 122.30 s hit too). The round's
 //   cases now read exactly: her ultimate's final at 27.74 s since Alesh's 12.0 s combo from the listing
 //   (listed-paths.test.ts), the stab at 25.45 s (8,790) since a Lift's crit adds a Wolven Blood layer (2026-11-26).
 import { describe, expect, it } from "vitest";
@@ -34,17 +35,23 @@ describe("a teammate's attack 4 on its not-controlled path", () => {
 
 describe("totals-crits", () => {
   const fx = fixture("0c14");
-  const final = (assume: Record<string, string>) => {
+  const parts = (assume: Record<string, string>) => {
     const replay = logBuffReplay(data, fx, undefined, { assume });
     const byHit = engineHits(data, fx, replay);
     const t = engineReport(data, fx, replay, byHit, checkLog(data, fx, { replay, engineHits: byHit })).totals;
-    return t.parts.find((p) => p.logged?.operator === ROSSI && p.logged.t === 165486 && p.logged.value === 55903)?.damage;
+    return (operator: string, ms: number, value: number) => t.parts.find((p) => p.logged?.operator === operator && p.logged.t === ms && p.logged.value === value)?.damage;
   };
   it("counts a crit-unknown hit at the crit its value shows under `read`, at expected crits under `expected`", () => {
-    const read = final({}) as number;
-    const expected = final({ "totals-crits": "expected" }) as number;
-    expect(Math.abs(read / 55903 - 1)).toBeLessThan(0.02);
-    expect(expected).toBeLessThan(0.85 * 55903);
+    const read = parts({});
+    const expected = parts({ "totals-crits": "expected" });
+    // Si's ultimate hit at 122.30 s (2,238, no crit by its value): read without the crit, ×1.025 at expected crits.
+    const si = "chr_0036_jsspsi";
+    expect(Math.abs((read(si, 122299, 2238) as number) / 2324 - 1)).toBeLessThan(0.005);
+    expect(expected(si, 122299, 2238) as number).toBeGreaterThan(1.015 * (read(si, 122299, 2238) as number));
+    // Rossi's combo at 165.49 s, the round's case: since its Lift's crit layer counts before it (engine assumption
+    // status-hit-order `first`, 2026-11-28) its primary reading is the logged value, which both readings take.
+    expect(read(ROSSI, 165486, 55903)).toBe(55903);
+    expect(expected(ROSSI, 165486, 55903)).toBe(55903);
   });
 });
 
