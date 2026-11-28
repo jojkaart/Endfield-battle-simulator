@@ -96,7 +96,6 @@ export function loggedTickLandings(kits: readonly OperatorKit[], placement: Plac
     const buff = t.on.buff;
     if (!k.buffs.some((d) => d.id === buff && d.ticksShownByHits)) continue;
     const key = `${k.operator}|${buff}`;
-    const group = `trigger:${t.id}`;
     const frames = placement.casts.filter((c) => c.operator === k.operator && c.group === `trigger:${t.id}`).map((c) => frameOf(c.start));
     if (frames.length) out.set(key, [...(out.get(key) ?? []), ...frames].sort((a, b) => a - b));
   }
