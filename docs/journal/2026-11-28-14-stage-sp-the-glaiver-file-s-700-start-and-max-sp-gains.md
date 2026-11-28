@@ -27,7 +27,7 @@ development 6 logs / 11 casts / 330 SP → 3 / 4 / 39 (1d91 100, 79cc 169, af7b 
 `ticks` 8, 13, 267; with sp-start `full` 2 / 106 and 1 / 81 (9c6e only, f574 4). The logs bear the data out: with
 the halved gains and a 200 start each Glaiver File fight is 219–400 SP short, with 700 none (least left 68 SP).
 Whether the grants are halved too the logs don't decide (no reading short); the text says "all SP recovery".
-Simulated fights: team-ab against 92a7613 (ordinary stages; see the hand-back).
+Simulated fights: team-ab against 92a7613, every team's fight the same (ordinary stages, no stageSp).
 
 **Dead end:** a probe counting the hold-outs' stages was refused by the session's permission check (it read
 fixtures/holdout/ by hand); the measure's aggregates stand in for it.
