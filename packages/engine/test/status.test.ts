@@ -75,6 +75,20 @@ describe("inflictions", () => {
   });
 });
 
+describe("forced bursts", () => {
+  it("a forced burst is a burst of its element, logged as one, and leaves the infliction as it is (Kay's combo)", () => {
+    const { s, events } = run([[0, { kind: "infliction", element: "cryst" }], [5, { kind: "forcedBurst", element: "natural" }]]);
+    const burst = events.find((e) => e.kind === "burst");
+    expect(burst).toMatchObject({ kind: "burst", frame: 5, operator: "op", element: "natural" });
+    expect(statusEventKey(burst as StatusEvent)).toBe("buff_common_natural_natural_triggered");
+    expect(s.infliction).toMatchObject({ element: "cryst", stacks: 1 });
+    // On a clean enemy too: nothing is inflicted.
+    const clean = run([[0, { kind: "forcedBurst", element: "natural" }]]);
+    expect(clean.s.infliction).toBeNull();
+    expect(clean.events.map((e) => e.kind)).toEqual(["burst"]);
+  });
+});
+
 describe("statuses", () => {
   it("a forced reaction is level I by default, consumes nothing and has no initial hit", () => {
     const { s, events: all } = run([[0, { kind: "infliction", element: "pulse" }], [5, { kind: "forcedReaction", status: "corrosion" }]]);
