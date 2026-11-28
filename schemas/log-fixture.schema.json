@@ -31,6 +31,7 @@
       "additionalProperties": false,
       "properties": { "id": { "type": "string" }, "level": { "type": "integer", "minimum": 1 } }
     },
+    "stage": { "type": "string", "pattern": "^[a-z0-9_]+$", "description": "The fight's stage (DungeonTable id), from the log's dungeonContextId at import (round 25, the stage-SP report point 3: before, only a provenance note's text said it). packages/logs stage.ts fixtureStage reads it first. Absent: an import from before 2026-11-28 whose note and cached detail don't say (fixtureStage then takes the one stage listing the enemy id at its level)." },
     "team": { "type": "array", "items": { "$ref": "build.schema.json" }, "minItems": 1, "maxItems": 4 },
     "casts": {
       "type": "array",

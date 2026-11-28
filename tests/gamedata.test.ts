@@ -20,6 +20,15 @@ describe("gamedata enemy and an ability entity's tree", () => {
     expect(v).toMatch(/description: .*They are legion/);
     expect(v).toMatch(/features: .*Mist/);
     expect(v).toMatch(/with "slwood" in their name: BuffData\/buff_common_mini_poise_break_slwood/);
+    // Round 25 (the stage-SP report point 2): the fight's stage first, marked, and where the fixture says it.
+    expect(v).toMatch(/the fight's is indie_hard033_s \(the fixture's stage field, from the log\)/);
+    expect(v).toMatch(/^ {4}THE FIGHT'S STAGE indie_hard033_s /m);
+  });
+
+  it("marks the stages that only list the enemy's template, at other levels, as not the fight's", () => {
+    const v = enemyView(loadGameData(), "0eef");
+    expect(v).toMatch(/the fight's is indie_hard021_s \(the one stage listing the enemy id at its level: the fixture doesn't say\)/);
+    expect(v).toMatch(/dung01_takestwo006 "[^"]+" \(level 50; doesn't list eny_0102_hstiger2_hdg021 at 90: not this fight's/);
   });
 
   it("answers an ability entity's id with its spawn actions and the skill each runs", () => {

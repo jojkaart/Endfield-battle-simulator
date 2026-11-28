@@ -93,6 +93,8 @@ export interface LogFixture {
     readonly notes: readonly string[];
   };
   readonly enemy: { readonly id: string; readonly level: number };
+  /** The fight's stage (DungeonTable id), from the log's dungeonContextId (round 25; packages/logs stage.ts fixtureStage). */
+  readonly stage?: string;
   readonly team: readonly Build[];
   readonly hits: readonly LogHit[];
   /**

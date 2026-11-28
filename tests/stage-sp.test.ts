@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { advance, apply, createContext, init, SP, spAt, spMax, type Build, type RotationAction, type TimelineScenario } from "@efsim/engine";
 import { loadGameData, readTable } from "@efsim/data";
-import { devFixtures, fixtureStage, fixtureStageSp } from "@efsim/logs";
+import { devFixtures, fixtureStage, fixtureStageOf, fixtureStageSp } from "@efsim/logs";
 
 const data = loadGameData();
 const GLAIVER = { start: 700, max: 700, regenScale: 0.5, gainScale: 0.5 };
@@ -33,6 +33,16 @@ describe("a fixture's stage", () => {
     // Imported without the note: by the enemy id at 90, not the takestwo stages listing its template at 50 and 85.
     expect(stage("0eef")).toBe("indie_hard021_s");
     expect(stage("bdf2")).toBe("indie_hard016_s");
+  });
+
+  // Round 25 (the stage-SP report point 3): the fixture's `stage` field first, then the note, then the enemy id.
+  it("says where it came from: the fixture's field, the note, or the enemy id at its level", () => {
+    const of = (id: string) => fixtureStageOf(data, devFixtures({ ids: [id] })[0]?.fx as Parameters<typeof fixtureStageOf>[1]);
+    expect(of("79cc")).toEqual({ stage: "indie_battletower016_ex", from: "field" });
+    expect(of("0eef")).toEqual({ stage: "indie_hard021_s", from: "enemy" });
+    const fx = devFixtures({ ids: ["79cc"] })[0]?.fx as Parameters<typeof fixtureStageOf>[1];
+    const { stage: _s, ...noField } = fx;
+    expect(fixtureStageOf(data, noField)).toEqual({ stage: "indie_battletower016_ex", from: "note" });
   });
 
   it("the development fixtures with a stage SP setting: the four Glaiver File fights", () => {

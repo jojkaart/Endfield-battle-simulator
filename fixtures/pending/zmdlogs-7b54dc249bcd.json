@@ -25,6 +25,7 @@
   "id": "eny_0129_slwood_hdg033",
   "level": 90
  },
+ "stage": "indie_hard033_s",
  "severalTargets": {
   "atOnce": 8,
   "fromStart": true,

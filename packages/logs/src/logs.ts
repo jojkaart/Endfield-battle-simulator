@@ -299,8 +299,11 @@ export async function importBattle(data: GameData, battleId: string, enemyLevel?
     },
     level,
   );
+  const context = (detail as { battle?: { dungeonContextId?: unknown } }).battle?.dungeonContextId;
+  const stage = typeof context === "string" && /^[a-z0-9_]+$/.test(context) ? context : undefined;
   const withCommits: LogFixture = {
-    ...fx,
+    // The fight's stage as a field (round 25), after the enemy.
+    ...(Object.fromEntries(Object.entries(fx).flatMap(([k, v]) => (k === "enemy" && stage ? [[k, v], ["stage", stage]] : [[k, v]]))) as typeof fx),
     provenance: {
       ...fx.provenance,
       verifiedAgainst: Object.fromEntries(SOURCES.map((s) => [s, sourceCommit(s)])),

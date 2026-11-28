@@ -8,23 +8,33 @@ import type { LogFixture } from "./zmdlogs.ts";
 /** The provenance note the importer writes (logs.ts importBattle: the log's dungeonContextId). */
 const STAGE_NOTE = /from the stage's DungeonTable entry \(([^)]+)\)/;
 
+/** Where a fight's stage came from (fixtureStageOf). */
+export type StageSource = "field" | "note" | "enemy";
+
 /**
- * The fight's stage: the one the log named (the importer's provenance note, from the log's dungeonContextId), else, for
- * a fixture imported without it, the one stage listing its enemy id at its level (DungeonTable; 0eef's
- * eny_0102_hstiger2_hdg021 at 90 is indie_hard021_s only, not the takestwo stages listing its template at 50 and 85);
- * undefined when no stage, or several, fit. What the fixture records, never fitted to its hits.
+ * The fight's stage and where it came from: the fixture's `stage` field (the log's dungeonContextId, round 25), else
+ * the importer's provenance note (the same id, before the field), else, for a fixture imported without either, the
+ * one stage listing its enemy id at its level (DungeonTable; 0eef's eny_0102_hstiger2_hdg021 at 90 is
+ * indie_hard021_s only, not the takestwo stages listing its template at 50 and 85); undefined when no stage, or
+ * several, fit. What the fixture records, never fitted to its hits.
  */
-export function fixtureStage(data: GameData, fx: Pick<LogFixture, "enemy" | "provenance">): string | undefined {
+export function fixtureStageOf(data: GameData, fx: Pick<LogFixture, "enemy" | "provenance" | "stage">): { readonly stage: string; readonly from: StageSource } | undefined {
+  if (fx.stage !== undefined) return { stage: fx.stage, from: "field" };
   for (const n of fx.provenance.notes ?? []) {
     const m = STAGE_NOTE.exec(n);
-    if (m) return m[1];
+    if (m) return { stage: m[1] as string, from: "note" };
   }
   const own = Object.entries(data.stages ?? {}).filter(([, es]) => es.some((e) => e.id === fx.enemy.id && e.level === fx.enemy.level)).map(([s]) => s);
-  return own.length === 1 ? own[0] : undefined;
+  return own.length === 1 ? { stage: own[0] as string, from: "enemy" } : undefined;
+}
+
+/** The fight's stage (fixtureStageOf), or undefined. */
+export function fixtureStage(data: GameData, fx: Pick<LogFixture, "enemy" | "provenance" | "stage">): string | undefined {
+  return fixtureStageOf(data, fx)?.stage;
 }
 
 /** The team-SP settings of the fight's stage (GameData.stageSp), or undefined for an ordinary stage or none known. */
-export function fixtureStageSp(data: GameData, fx: Pick<LogFixture, "enemy" | "provenance">): StageSp | undefined {
+export function fixtureStageSp(data: GameData, fx: Pick<LogFixture, "enemy" | "provenance" | "stage">): StageSp | undefined {
   const stage = fixtureStage(data, fx);
   return stage !== undefined ? data.stageSp?.[stage] : undefined;
 }

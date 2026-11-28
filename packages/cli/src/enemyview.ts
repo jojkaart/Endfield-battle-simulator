@@ -4,11 +4,14 @@
 // (template, attribute template, AI template, born buffs, modifiers), the compiled enemy at the fight's level (Max HP,
 // ATK, DEF, resistances, rank, Stagger nodes), every DungeonTable stage naming it or its template with its English
 // name, description and feature text (I18nTextTable_EN), and the BuffData / SkillData files that name either id.
-// Given a fixture: its level, and the logged total ÷ Max HP (several targets, lives or a stage's scaling).
+// Given a fixture: its level, and the logged total ÷ Max HP (several targets, lives or a stage's scaling); the
+// fight's own stage first, marked with where the fixture says it (round 25, the stage-SP report point 2: the stages
+// that list only the enemy's template, at other levels, read as the fight's and sent two agents after a false lead),
+// then the other stages naming the id or its template, each saying whether it lists the fight's exact id at its level.
 
 import { readTable } from "@efsim/data";
 import { Attr, type GameData } from "@efsim/engine";
-import { missingEnemyFacts, readDevFixture } from "@efsim/logs";
+import { fixtureStageOf, missingEnemyFacts, readDevFixture } from "@efsim/logs";
 import { filesNamed, whoMentions } from "./gamedata.ts";
 
 /** EnemyTemplateDisplayInfoTable's displayType, as 555me's DisplayEnemyTypeTable names it (EnemyData.rank). */
@@ -55,13 +58,21 @@ export function enemyView(data: GameData, arg: string): string {
     if (max) out.push(`  the log's total: ${Math.round(total)} = ${(total / max).toFixed(3)} × Max HP${fx.severalTargets ? " (the fixture is marked severalTargets)" : ""}: a whole number over 1 is several targets, lives or a stage's scaling (the stage text below says which)`);
   }
   const i18n = readTable("rmxlinux", "I18nTextTable_EN") as Record<string, unknown>;
-  const stages = Object.entries(readTable("rmxlinux", "DungeonTable") as Record<string, unknown>).filter(([, s]) => isObj(s) && Array.isArray(s["enemyIds"]) && (s["enemyIds"] as unknown[]).some((x) => x === id || x === template));
-  out.push(`  ${stages.length} stage(s) naming ${id}${template !== id ? ` or its template ${template}` : ""} (DungeonTable):`);
-  for (const [sid, s] of stages as [string, Record<string, unknown>][]) {
+  const dungeons = readTable("rmxlinux", "DungeonTable") as Record<string, unknown>;
+  const naming = Object.entries(dungeons).filter(([, s]) => isObj(s) && Array.isArray(s["enemyIds"]) && (s["enemyIds"] as unknown[]).some((x) => x === id || x === template));
+  const fight = fx ? fixtureStageOf(data, fx) : undefined;
+  const FROM = { field: "the fixture's stage field, from the log", note: "the importer's note, from the log", enemy: "the one stage listing the enemy id at its level: the fixture doesn't say" } as const;
+  // The fight's stage first (with a fixture), the others after it.
+  const stages = [...naming.filter(([sid]) => sid === fight?.stage), ...naming.filter(([sid]) => sid !== fight?.stage)];
+  if (fight && !naming.some(([sid]) => sid === fight.stage) && isObj(dungeons[fight.stage])) stages.unshift([fight.stage, dungeons[fight.stage]]);
+  out.push(`  ${stages.length} stage(s) naming ${id}${template !== id ? ` or its template ${template}` : ""} (DungeonTable)${fight ? `; the fight's is ${fight.stage} (${FROM[fight.from]})` : fx ? "; the fight's isn't known (no stage field or note, and not one stage lists the enemy id at its level)" : ""}:`);
+  for (const [n, [sid, s]] of (stages as [string, Record<string, unknown>][]).entries()) {
     const ids = s["enemyIds"] as unknown[];
     const levels = Array.isArray(s["enemyLevels"]) ? (s["enemyLevels"] as unknown[]) : [];
     const at = ids.map((x, i) => (x === id || x === template ? levels[i] : undefined)).filter((x) => x !== undefined);
-    out.push(`    ${sid} "${textOf(i18n, s["dungeonName"])}" (level ${at.join(", ") || "?"}; ${ids.length} enemy id(s) listed: ${ids.join(", ")})`);
+    if (fx && n === (fight && stages[0]?.[0] === fight.stage ? 1 : 0) && stages.length > (fight && stages[0]?.[0] === fight.stage ? 1 : 0)) out.push(`    other stages naming ${id}${template !== id ? ` or its template` : ""}:`);
+    const exact = fx ? ` ${ids.some((x, i) => x === id && levels[i] === fx.enemy.level) ? `lists ${id} at ${fx.enemy.level}` : `doesn't list ${id} at ${fx.enemy.level}: not this fight's`};` : "";
+    out.push(`    ${sid === fight?.stage ? "THE FIGHT'S STAGE " : ""}${sid} "${textOf(i18n, s["dungeonName"])}" (level ${at.join(", ") || "?"};${exact} ${ids.length} enemy id(s) listed: ${ids.join(", ")})`);
     for (const [label, key] of [["description", "dungeonDesc"], ["level", "dungeonLevelDesc"], ["features", "featureDesc"]] as const) {
       const t = textOf(i18n, s[key]);
       if (t) out.push(...t.split("\n").filter((x) => x.trim()).map((x, i) => `      ${i === 0 ? `${label}: ` : "  "}${x.trim()}`));
