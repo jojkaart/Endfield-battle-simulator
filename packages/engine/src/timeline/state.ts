@@ -86,6 +86,14 @@ export interface TimelineScenario {
    * hit event says so to crit triggers. Its LandedHit records whether the log decided it (`loggedCrit`).
    */
   readonly loggedCrits?: readonly { readonly operator: string; readonly event: string; readonly frame: number; readonly crit: boolean; readonly ref?: string }[];
+  /**
+   * The crits of landings the log check paired with a logged hit in an earlier run of the same replay (the log check's
+   * replay only): a landing of `operator`'s with `skillId` and `hitId` (a kit hit's id; a status event's landing: its
+   * element) at exactly `frame` crits as its paired hit does, before loggedCrits' nearest-frame lookup, as a pinned
+   * landing takes its ref's (a trigger's landing 2 or more frames from its logged hit took none: round 24's LOST lines).
+   * Several such landings at one frame whose pairs disagree take none.
+   */
+  readonly pairedCrits?: readonly { readonly operator: string; readonly skillId: string; readonly hitId: string; readonly frame: number; readonly crit: boolean }[];
   /** A replayed fight without logged crits (TimelineContext.replayed; loggedCrits sets it too). */
   readonly replayed?: boolean;
   /**
@@ -593,6 +601,8 @@ export interface TimelineContext {
   readonly loggedCrits?: ReadonlyMap<string, readonly { readonly frame: number; readonly crit: boolean; readonly ref?: string }[]>;
   /** TimelineScenario.loggedCrits by `ref`: a pinned landing's own logged hit's crit, whatever its event. */
   readonly loggedCritRefs?: ReadonlyMap<string, boolean>;
+  /** TimelineScenario.pairedCrits by `operator|skillId|hitId|frame`: the paired hit's crit, null where pairs at one key disagree. */
+  readonly pairedCrits?: ReadonlyMap<string, boolean | null>;
   /** TimelineScenario.loggedModifiers by `operator|event`. */
   readonly loggedModifiers?: ReadonlyMap<string, readonly { readonly frame: number; readonly modifiers: readonly Modifier[] }[]>;
   /** TimelineScenario.landingTargets by `ref` and by `operator|event` (timeline/targets.ts landingTargetsOf). */
