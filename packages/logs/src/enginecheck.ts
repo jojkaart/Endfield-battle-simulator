@@ -8,7 +8,7 @@
 // replacing them: where they differ is reported (logDifferences). docs/design/data.md, "The log check's rule".
 
 import {
-  ARTS_ELEMENTS, Attr, activeModifiers, corrosionModifier, effectiveKit, readingOf, FPS, kitBuffModifiers, kitHitEntries, landingDamage, linkValue, parseReactionEvent, readingDoesNotApply, roundDamage, SNAPSHOT_ZONES, statusModifiers, targetEnemy,
+  Attr, activeModifiers, corrosionModifier, effectiveKit, readingOf, FPS, kitBuffModifiers, kitHitEntries, landingDamage, linkValue, parseReactionEvent, readingDoesNotApply, roundDamage, SNAPSHOT_ZONES, statusModifiers, targetEnemy,
   type CritMode, type DamageOptions, type DamageTarget, type GameData, type KitBuff, type KitHit, type LandedHit, type LandingInputs, type LandingTarget, type Modifier, type SkillType,
 } from "@efsim/engine";
 import { affixesAsChild } from "@efsim/data";
@@ -75,21 +75,9 @@ export function logOnly(data: GameData, fx: LogFixture, names: TeamBuffNames, hi
   const h = withoutOwnFood(data, fx, hit);
   const staged = listsGivers(fx);
   const keep = (e: LogEffect) => !engineModels(names, e.buff) || (staged && stageStatus(e));
-  const asStage = (effects: readonly LogEffect[]) => effects.filter(keep).flatMap(stageElements);
-  return { effects: asStage(h.effects), boundary: asStage(h.boundaryEffects) };
-}
-
-/**
- * A stage Electrification's entry as the engine's own Electrification acts: Arts DMG Taken, one entry per Arts element
- * (status.ts statusModifiers). The log lists it without an element; buff_common_pulse_pulse_conduct_triggered_do's
- * damageModifier reaches CheckDamageTypeMask 92 (Heat, Electric, Cryo, Nature), and Physical (mask 129) only where its
- * dynamic `if_contain_physicdamage` is 1, which nothing in the data sets. 207f's physical hits under it read ×0.847
- * (1.33 ÷ 1.57) with it taken for every element, plain without it.
- */
-function stageElements(e: LogEffect): LogEffect[] {
-  if (e.element !== null && e.element !== undefined) return [e];
-  if (!/^buff_common_pulse_pulse_conduct_triggered_do$/.test(e.buff) || e.source != null) return [e];
-  return ARTS_ELEMENTS.map((element) => ({ ...e, element }));
+  // An entry listed without an element acts on its game buff's elements (logeffects.ts effectElements: a stage
+  // Electrification on the Arts elements only, 207f's physical hits plain without it).
+  return { effects: h.effects.filter(keep), boundary: h.boundaryEffects.filter(keep) };
 }
 
 /**
