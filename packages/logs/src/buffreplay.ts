@@ -472,17 +472,39 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
   // The landings' crits the check's pairing gives (critPairs), once the casts are settled: every run after takes them.
   let pairedCrits: NonNullable<TimelineScenario["pairedCrits"]> = [];
   const run = (crit: "never" | "always", list: readonly ReplayedCast[] = casts) => replayOnce(input, { crit, casts: list, worldHolds, held, pairedCrits });
-  /** The pairs whose logged hit's crit the log gives or the replay reads (ReplayInput.crits), on landings no ref pins (critPairs' rule). */
-  const critPairs = (kit: ReadonlyMap<number, LandedHit>, status: ReadonlyMap<LogHit, LandedHit>): NonNullable<TimelineScenario["pairedCrits"]> => {
+  /**
+   * The pairs whose logged hit's crit the log gives or the replay reads (ReplayInput.crits), on landings no ref pins
+   * and with damage of their own (not Fixed DMG: Si's Inksoul burst, a record's share, never crits). The engine finds a
+   * landing by its operator, skill, hit id and frame: a kit landing also by its place among its unpinned twins there
+   * (`nth`, in landing order: Rossi's Seething Blood extras, Avywenna's returning lances); a status landing by its
+   * element, and where the run has more unpinned status landings at one key than pairs with a known crit, none there
+   * takes one.
+   */
+  const critPairs = (r: ReplayRun, kit: ReadonlyMap<number, LandedHit>, status: ReadonlyMap<LogHit, LandedHit>): NonNullable<TimelineScenario["pairedCrits"]> => {
+    const text = (l: LandedHit) => `${l.operator}|${l.skillId}|${l.skillId.startsWith("reaction:") ? l.element : l.hitId}|${l.frame}`;
+    const landings = new Map<string, number>();
+    const nth = new Map<LandedHit, number>();
+    for (const l of r.st.hits) {
+      if (l.ref !== undefined) continue;
+      const n = landings.get(text(l)) ?? 0;
+      nth.set(l, n);
+      landings.set(text(l), n + 1);
+    }
+    const crit = (i: number) => (fx.hits[i] as LogHit).crit ?? shown.get(i) ?? null;
+    const out: { operator: string; skillId: string; hitId: string; frame: number; nth?: number; crit: boolean }[] = [];
+    for (const [i, l] of kit) {
+      const c = crit(i);
+      if (c !== null && l.ref === undefined && l.fixed === undefined) out.push({ operator: l.operator, skillId: l.skillId, hitId: l.hitId, frame: l.frame, nth: nth.get(l) ?? 0, crit: c });
+    }
     const index = new Map(fx.hits.map((h, i) => [h, i]));
-    const pairs: [number, LandedHit][] = [...kit, ...[...status].map(([h, l]): [number, LandedHit] => [index.get(h) as number, l])];
-    return pairs.flatMap(([i, l]) => {
-      const h = fx.hits[i] as LogHit;
-      const crit = h.crit ?? shown.get(i) ?? null;
-      if (crit === null || l.ref !== undefined) return [];
-      const hitId = l.skillId.startsWith("reaction:") ? l.element : l.hitId;
-      return [{ operator: l.operator, skillId: l.skillId, hitId, frame: l.frame, crit }];
+    const statusPairs = [...status].flatMap(([h, l]) => {
+      const c = crit(index.get(h) as number);
+      return c === null || l.ref !== undefined ? [] : [{ operator: l.operator, skillId: l.skillId, hitId: l.element, frame: l.frame, crit: c, key: text(l) }];
     });
+    const paired = new Map<string, number>();
+    for (const p of statusPairs) paired.set(p.key, (paired.get(p.key) ?? 0) + 1);
+    for (const { key, ...p } of statusPairs) if (paired.get(key) === landings.get(key)) out.push(p);
+    return out;
   };
   let main = kits.length > 0 ? run("never") : null;
   // Hitless presses the first replay made from the listing (inferredPress): marked, so the press after one is the
@@ -619,7 +641,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
   // (pairKitLandings, pairStatuses) gives a logged hit whose crit the log gives or the replay reads takes that crit in
   // the run made again (TimelineScenario.pairedCrits), as a pinned landing takes its ref's.
   if (main) {
-    pairedCrits = critPairs(pairKitLandings(main.st.hits, fx, kits, casts), pairStatuses(main).landed);
+    pairedCrits = critPairs(main, pairKitLandings(main.st.hits, fx, kits, casts), pairStatuses(main).landed);
     if (pairedCrits.length) main = run("never");
   }
   // The bound for buffs a trigger on crits is behind: only needed where some landing's crit isn't logged.
