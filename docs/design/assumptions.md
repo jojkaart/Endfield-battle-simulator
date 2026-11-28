@@ -129,6 +129,13 @@ SP; `ticks` 8, 13, 267; `pause` + sp-start `full` 2, 3, 106; `ticks` + `full` 1,
 
 ## sp-start
 
+A stage's own start (TimelineScenario.stageSp, GameData.stageSp from DungeonTable paramList; 2026-11-28) wins over
+either reading: the Glaiver File's fights (1d91, 4360, 79cc, af7b) start at 700 of 700, every regeneration and grant
+halved, and none is short (scripts/probes/sp/stage-variants.ts: the least left after a spend 68 SP, 1d91 52.27 s;
+with a 200 start and the halved gains each is 219–400 SP short, so the logs bear the data out). With it, `200`
+leaves four openings short: 0eef 3.20 s (8 SP), bdf2 7.63 s (2), ad7f 9.40 s (13), 7b54 11.03 s (18); their stages
+(indie_hard021_s, indie_hard016_s, indie_battletower004_ex, indie_hard033_s) have no SP setting in the data.
+
 - `200`: the native settings as Endaxis's notes read them (rules.ts SP); every development log's opening the replay
   can afford but five: 0eef (3.20 s, 8 SP), bdf2 (7.63 s, 2), 79cc (9.10 and 10.73 s, 92: four battle skills in
   11 s, no pause reading pays more than 12 of it), ad7f (9.40 s, 13), 7b54 (11.03 s, 18) (2026-11-28).
@@ -137,13 +144,6 @@ SP; `ticks` 8, 13, 267; `pause` + sp-start `full` 2, 3, 106; `ticks` + `full` 1,
   battles generally start with 2 segments, so `200` stays; some special battles change the start or the maximum or
   both, which the stage's data gives (79cc's tower stage raises both and cuts the regeneration), a stage setting
   for the fixture rather than this reading.
-- A stage's own start (TimelineScenario.stageSp, GameData.stageSp from DungeonTable paramList; 2026-11-28) wins
-  over either reading: the Glaiver File's fights (1d91, 4360, 79cc, af7b) start at 700 of 700, every regeneration
-  and grant halved, and none is short (scripts/probes/sp/stage-variants.ts: the least left after a spend 68 SP,
-  1d91 52.27 s; with a 200 start and the halved gains each is 219–400 SP short, so the logs bear the data out).
-  With it, `200` leaves four openings short: 0eef 3.20 s (8 SP), bdf2 7.63 s (2), ad7f 9.40 s (13), 7b54 11.03 s
-  (18); their stages (indie_hard021_s, indie_hard016_s, indie_battletower004_ex, indie_hard033_s) have no SP
-  setting in the data.
 
 ## break-hold
 
