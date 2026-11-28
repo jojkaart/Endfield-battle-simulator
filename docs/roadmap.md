@@ -68,7 +68,11 @@ below ([review-2026-10.md](review-2026-10.md)).
   done 2026-11-28: casts made before their cooldown, a combo placed twice
   (its landings within its cooldown stay its cast's: Arclight, Lifeng);
   next the seven short gaps of 0.6–1.9 s (3f78's and 4d60's Arcane; six
-  first pressed inside another's stop), Purrchena's second events.
+  first pressed inside another's stop), Purrchena's second events; done
+  2026-11-28: Liino's song beats by the controlled operator's reach
+  (`follower-reach` `logged`: 0.84 ranged, 0.51 far as Typhoeus, 0.91 close
+  play; `reachShare` the user's own); next a log of Liino beside a melee
+  controlled operator.
 - **Gear:** a search seeded with the current rotation, so a re-search with
   new gear means something; then Si on the LYNX Slab loadout.
 - **Planning after phase 3:** cheaper macros, a setup value that doesn't

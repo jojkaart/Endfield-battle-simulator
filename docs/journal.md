@@ -4,9 +4,51 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 208 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 209 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-11-28: Liino's reach: her song's beats land by the controlled operator's reach
+
+**Goal:** the owner (2026-11-28): "About Liino's beats, try to estimate from the logs how often they land. It depends
+on Liino's location. She tends to follow the controlled operator, so close range attackers have an advantage there",
+and later "the player has some control over that and the percentage can be improved by staying closer to the enemy".
+Base main at 92a7613 (docs/open-problems.md "Liino's own damage error").
+
+**Found** (scripts/probes/liino/reach.ts over the 22 development logs with Liino, multi-target ones included):
+- The beats' due count has to come from the log, not the replay: kit buff cosmovoice_song is `ticksShownByHits`, so
+  the replay takes each beat, and the song's end, from the logged ones. The log has its own clock: each Cosmovoice
+  logs its ultimate's cast event about every 3.3 s while the song runs, a beat or not (1cd1, 1d91: events and no
+  beat), two beats to each interval (4bfc 147–164 s: all ten logged).
+- The reach class from the data: the controlled operator's basic attack 1 SkillData, attackRangeType (melee /
+  ranged) and castData castDistance where useCustomCastDistance sets one (Typhoeus 15 m; Arcane's, Zhuang Fangyi's,
+  Perlica's left to the game). Weapon type splits nothing: every operator controlled beside Liino in the logs is an
+  arts unit user, none melee.
+- Beats landed behind a ranged controlled operator 76 of 90 (0.84; per log 0.70–1.00), behind Typhoeus (far) 22 of 43
+  (0.51; per log 0.40–0.86, median 0.56); the best logs (4bfc, 4d60, 7910, and Typhoeus's 7b4e) 42 of 46 (0.91):
+  close play. Not the cause: the enemy away (left out), several targets (Typhoeus 9/20 single-target, 13/23 several).
+- Her volleys don't follow the reach (177/210 behind Typhoeus, 333/378 behind the ranged ones; most misses in
+  several-target logs): left out of the rule.
+
+**Done:** engine assumption `follower-reach` (packages/engine/src/assumptions.ts; evidence in docs/design/assumptions.md):
+KitHit.followsControlled (Liino's first beat, beats and finale: their shares by class, `melee` taken as close play's,
+none logged) scales a simulated landing's damage by the share for the reach class of the operator controlled at it
+(timeline/reach.ts, one modifier in landing.ts landHit), its heals and Medicant layers whole; `logged` the default,
+`close`, `full` (the engine before). TimelineOptions.reachShare (scenario `reachShare`, `--reach-share` in simulate,
+search and rules) is the user's own share, in place of any reading. SkillTiming.reach in the compiled data (`efsim
+kit` prints it). The log check's replay never reads it (1 in a replayed fight).
+
+**Measured** (`measure --base 92a7613`; `snapshots:update`): every row unchanged, no log's verdicts moved (the replay
+doesn't read it), hold-out aggregates unchanged. **Team numbers** (team-ab against 92a7613, 32 seeds; the owner's
+team the same): Typhoeus's team sustained DPS −0.38% full energy (58,411 → 58,187, sd 1,929), −0.29% zero (56,825
+→ 56,663, sd 2,617), within one sd; its 60 s timeline −0.59% (Liino's share 3.0 → 2.7%). `npm run smoke`: only the
+four Liino examples' snapshots differed (regenerated: tests/snapshots/examples.json, her kit's digest).
+
+**Decisions:** `logged` the default: every log with Liino has beats missing with the song on and the enemy there, so
+a full landing overstates a typical fight; the shares as the kit's data (its note has the counts), the rule general
+(any hit marked followsControlled). The far edge at 10 m (only Typhoeus measured; Wulfgard's and Xaihi's 12 m far by
+the rule). Melee unmeasured: a log of Liino beside a melee controlled operator decides it (a log, not an in-game
+test). Friction: docs/friction/2026-11-28-liino-reach.md.
 
 ## 2026-11-28: Logged crits no landing takes: the landings take their paired hits' crits
 
@@ -401,41 +443,3 @@ moves, so team-ab wasn't rerun for it.
 
 **Left:** 458b's layer ends at 111 s, 0.3 s early (world holds between 88.7 and 111.5 s);
 Wulfgard's combos pressed inside his own ultimate (1a77, 8056: INSIDE 26–41 frames, the ultimate's hits running on).
-
-## 2026-11-28: Placement cases: a twin by time, a cast's path end, the Decisive Assault ruled out
-
-**Goal:** three placement leads (docs/open-problems.md): Pogranichnik's Decisive Assault logged 0.21–0.44 s after
-its event against the data's frame 25; f574's one Mi Fu Trail and Mangle on two slugs placed as two casts (50 SP
-spent twice); the placement's log-only casts (f879 95.10, 5082 45.06, 3aa6 125.65 s). Base main at 2f4afbd.
-
-**Done:**
-- **A twin by time** (logcasts.ts placeWith `byTime`, PlacedTwin `time`; tests/target-twins.test.ts): in a fight
-  read per target, a key's second hit at its slot's landing's ms, alike in value, where the next slot is due more
-  than ON_TIME_MS later and no stop holds the world in the ON_TIME_MS before that ms (the log flushes about every
-  100 ms and at a stop's end), is that landing on another target. f574's flurries (frames 3 and 10, alike) at one
-  ms had been one slug's two flurries; now one cast, f574's SP short 110 → 56. It also pairs 9c6e's Barrage Array
-  ticks on its two enemies and 7b54's Laevatain attack 2 at 16.36 s.
-- **A cast's slots end with its path** (logcasts.ts pathEnd; tests/placement-cases.test.ts): a cast's slots, span
-  and reach end at the skill's first InterruptCurSkillAction after its first landing (no jump between skipping it).
-  de6a 132.20 s: Pogranichnik's combo (de6a logs no cast events) had joined the 108.61 s combo, whose path-0 slots ran
-  into the jumped paths' 223–261. d572: Rossi's attack 4 hit_ai (past the jump to 189) no longer joined to a
-  controlled-path cast.
-- Lead 3: all three named casts were fixed 2026-11-27; the log-only list at 2f4afbd is in open-problems ("Log-only
-  landings": Arcane's INT lasers, 8f32's crystal shatter, the Assaults, de6a's combo, now fixed).
-
-**Scoreboard** (snapshots:update against HEAD): verified, development and hold-out unchanged; earlier pending plain
-84.7 → 84.9%, mismatch 4.4%, |damage error| 1.2% (de6a better, plain 298 → 317, damage −0.5 → +0.1%; d572 mixed,
-plain 1039 → 1044, damage 1.3 → 1.4%: its attack 4 a cast of its own); several targets plain 69.4%, mismatch 14.9%,
-|damage error| 14.1 → 14.3% (f574 −26.5 → −27.4%, 9c6e −11.0 → −11.1%: the one cast lands less than the phantom
-second did; f574's replay values run ×0.83 of the slugs' logged ones anyway). No engine or kit change: no team-ab.
-
-**The Decisive Assault (not built):** by event kind, after his combo slash 0.21–0.25 s (one 0.70 s), after a
-teammate's Lift 0.25–0.44 s, after his own Breach 1.04 s; the harasses after a slash 0.6 s. Ruled out: its own
-slow-down (finish4's curve: frame 25 at 34.9 frames, `harass-slowdown.ts finish4`), the final rush's 1 s slow-down as
-a world-wide one (teammates' hits at their kit frames across it in d4fb and 7e19; the buff is on the enemy), an
-earlier trigger (none 1.0–1.2 s before six of the nine). A frame from the logs alone would be a fit.
-
-**Dead end:** 8f32 38.50 s (the Endministrator's crystal shatter, −1.28%): Rossi's combo 2 hit_2 at 36.11 s taken
-for a combo 3 perfect strike (its Lift 2.4 s early, before the crystals). A rule keeping it on the open combo by its
-value was dropped unmeasured: the perfect strike's multiplier (`consumed`-scaled) has no nominal scale, so no value
-rule can compare it; next a lower bound for such multipliers. Friction: docs/friction/2026-11-28-placement-cases.md.
