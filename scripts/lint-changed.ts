@@ -44,6 +44,13 @@ export const REGISTRY_CHECKS: readonly { readonly files: readonly string[]; read
     test: "tests/engine-assumptions.test.ts",
     names: "have IDs no kit assumption uses|have their evidence in docs/design/assumptions.md",
   },
+  // Round 25 (the stage-SP report point 6): the doc's form is read by `efsim assumptions` too, whose test failed at
+  // premerge beside the registry's after a note in the wrong place.
+  {
+    files: ["docs/design/assumptions.md", "packages/cli/src/commands/assumptions.ts"],
+    test: "tests/kit-view.test.ts",
+    names: "assumptions",
+  },
   {
     files: ["packages/logs/src/buffreplay.ts", "packages/logs/src/decisionsview.ts", "tests/helpers/replay.ts"],
     test: "tests/decisions.test.ts",

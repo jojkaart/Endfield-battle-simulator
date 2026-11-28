@@ -591,7 +591,17 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
     }
     if (sub === "raw") {
       if (args.length !== 2 || !arg) throw new Error("zmdlogs raw takes one fixture file, fixture id or battle id (--buffs <regex>, --events <regex>)");
-      const battleId = arg.endsWith(".json") ? readDevFixture(arg).provenance.battleId : battleIdOf(arg);
+      // A fixture's file or id (0c14, as every view takes it) first, then a battle id (round 25, the same-ms report
+      // point 4: `raw 2fd9` asked zmdlogs.com for btl_upload_2fd9).
+      const fixtureBattle = (() => {
+        if (arg.startsWith("btl_")) return undefined;
+        try {
+          return readDevFixture(arg).provenance.battleId;
+        } catch {
+          return undefined;
+        }
+      })();
+      const battleId = arg.endsWith(".json") ? readDevFixture(arg).provenance.battleId : (fixtureBattle ?? battleIdOf(arg));
       const { detail, fetched } = await rawDetail(battleId);
       if (fetched) process.stderr.write(`fetched ${battleId} once from zmdlogs.com; cached in ${rawDir()}\n`);
       return formatRaw(detail, { ...(values.buffs !== undefined ? { buffs: values.buffs } : {}), ...(values.events !== undefined ? { events: values.events } : {}) });

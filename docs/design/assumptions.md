@@ -19,7 +19,14 @@ In short, for a new reading (round 23, the combo-hold report point 4: both rules
   is "a line after its readings that isn't one"); readings that share their evidence each get an item that says so;
 - the paragraph of the question's evidence comes before the first item, never after one;
 - the registry's sentence for a reading (packages/engine/src/assumptions.ts, replay-assumptions.ts) is at most 320
-  characters (tests/engine-assumptions.test.ts); the measures, logs and dates go here.
+  characters (tests/engine-assumptions.test.ts); the measures, logs and dates go here;
+- a note after the readings (a closing remark, a list of your own) is a line after its readings that isn't one: put
+  it in the question's paragraph, or inside the reading it is about, indented two spaces (round 25, the stage-SP
+  report point 6: a list item after `sp-start`'s readings failed a 66-minute premerge).
+
+Check this file in seconds, before a premerge: `npm run lint:changed` runs the form's tests whenever this file
+changed (scripts/lint-changed.ts REGISTRY_CHECKS: tests/engine-assumptions.test.ts and `efsim assumptions`' view in
+tests/kit-view.test.ts), or `npx vitest run tests/engine-assumptions.test.ts tests/kit-view.test.ts`.
 
 ## control-immunity
 
