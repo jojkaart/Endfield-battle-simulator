@@ -227,6 +227,8 @@ const COMBUSTION_TICK_EVENT = "buff_common_burning_status";
 export function heldStatusTicks(st: TimelineState, frame: number, logged: ReadonlyMap<string, readonly number[]>): TimelineState {
   if (logged.size === 0) return st;
   let changed = false;
+  // The current target's only (tests/enemy-readers.test.ts): the log's ticks are by applier, not by target, so in a
+  // fight read per target the others keep their own clocks.
   const statuses = st.enemy.statuses.map((x) => {
     const n = x.nextTickAt;
     const ticks = logged.get(x.operator);

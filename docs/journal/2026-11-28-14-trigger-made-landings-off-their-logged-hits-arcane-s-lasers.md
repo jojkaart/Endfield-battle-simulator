@@ -39,6 +39,10 @@ the old 3-frame lead hid part of it) and Typhoeus's floating Final Strike (19 fr
 through the hidden holds placed from the bleed's clock (`node scripts/cli-ab.ts HEAD --holds 489c`). Hold-outs 3
 better, 1 worse (aggregates). The kit part alone: development 2 better, 6 worse; hold-outs 2 better, 1 worse.
 `status-ticks` `logged` on top: development 3 better, 1 worse, 2 mixed, hold-outs 1 better, 2 worse: not the default.
+team-ab against c29f857 (the lasers move simulated fights): the owner's team (Estella, Si, Akekuri, Arcane) sustained
+DPS +0.00% (full energy) / −0.00% (zero), Typhoeus's team (Typhoeus, Arcane, Liino, Perlica) −0.01% / −0.01%; Arcane's
+share 6.9 → 7.0% / 7.6 → 7.5% in the owner's. `npm run smoke`: only the examples' snapshot (queued before
+snapshots:update; passes after it).
 
 **Decisions:** the lasers from the data, though the verdicts move both ways: the firings outside stops decide the
 delay, the ones inside a stop are the stop's hold (a lead of its own). The joined ticks capped at the flush grain: with
