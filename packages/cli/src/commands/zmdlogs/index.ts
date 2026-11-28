@@ -5,5 +5,6 @@ import type { Subcommand } from "./subcommand.ts";
 import landings from "./landings.ts";
 import counterfactuals from "./counterfactuals.ts";
 import record from "./record.ts";
+import cooldowns from "./cooldowns.ts";
 
-export const SUBCOMMANDS: readonly Subcommand[] = [landings, counterfactuals, record];
+export const SUBCOMMANDS: readonly Subcommand[] = [landings, counterfactuals, record, cooldowns];
