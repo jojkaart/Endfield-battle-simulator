@@ -156,7 +156,7 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
     default: "200",
     readings: {
       "200": "200 of 300 (the native settings, as Endaxis's notes read them)",
-      full: "300: full (the SP bar carried in full from before the fight, or a start the native settings don't give)",
+      full: "300: full (no ordinary start: in-game test 113, 2026-11-28, 2 segments; a special battle's own start is the stage's)",
     },
   },
   {

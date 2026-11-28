@@ -4595,7 +4595,13 @@ and 10.73 s: 92 SP, four battle skills in 11 s, no pause reading pays more than 
 a full start covers all five. In-game test 113 (the bar at a fight's start) decides `sp-start`; test 102 stays not
 testable by hand.
 
-**Still possible:** the start above 200 (test 113); no SP lost to a spend (`ticks`); perfect dodges no clock sees (7
+**Test 113 (the owner, 2026-11-28):** battles generally start with 2 segments (`200`); some special battles change
+the start, the maximum or both. The stage data says which: 79cc's tower stage raises the starting SP and Max SP to
+{atb_max} and changes all SP recovery and regeneration by {get_atb_reduce}; some of 0eef's and bdf2's stages have
+"SP Recovery is faster". The engine reads none of these stage features yet (the next step: the stages' SP settings
+from the data, per fixture).
+
+**Still possible:** a stage's SP start, maximum or regeneration (above); no SP lost to a spend (`ticks`); perfect dodges no clock sees (7
 SP each); Purrchena's block refund (+20 at a block: the log shows no block; 04d4 and 99fb short of nothing now);
 multi-target Final Strikes giving SP per target (the several-targets logs f574, 9c6e, 7b54, 6339 are short: unread
 in the data, which grants a Final Strike's `atb` by no ObtainCostAction one could count); other hitless presses free
