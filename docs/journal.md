@@ -4,9 +4,52 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 207 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 208 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-11-28: Logged crits no landing takes: the landings take their paired hits' crits
+
+**Goal:** the backlog's accuracy entry "Logged crits no landing takes" (docs/friction/2026-11-28-backlog-after-round-24.md):
+round 24's 1027 LOST lines, landings a trigger made 2 or more frames from their logged hit (or at its frame under
+another key) that took no logged crit, so the triggers on crits there read the replay's own. Base main at d3efc26.
+
+**Found** (scripts/probes/crits/lost-crits.ts at d3efc26): 529 trigger-made landings, 484 status landings, 9 a
+cast's, 5 pinned; 445 of them 2–4 frames off, 100 within a frame under another key or among twins that disagree. Only
+88 fed a trigger on crits of the team, all Rossi's (Wolven Blood and the gear set's on-crit: her bleed ticks, their
+Seething Blood extras, her Combustion ticks). 51 were Si's Inksoul burst, Fixed DMG that never crits (60 of 60 logged
+false). The offsets are shared by kind (Rossi's bleed ticks +2 frames in 25 of 54, Liino's projectiles, Combustion
+ticks, Arcane's lasers): timing leads, handed back, not fixed here.
+
+**Done:**
+- Engine TimelineScenario.pairedCrits (landing.ts loggedCritAt, before the nearest-frame lookup): a landing of an
+  operator's skill and hit id (a status landing: its element) at exactly its frame, a kit landing also by its place
+  among its unpinned twins there (twinsBefore), takes its paired hit's crit; several status pairs at one key that
+  disagree give none. Only the log check's replay sets it.
+- buffreplay.ts: once the casts are settled, the run's pairing (pairKitLandings, the status pairing now a function
+  of a run: pairStatuses) gives the crits (critPairs: no Fixed DMG; a status key only where every unpinned landing
+  there is paired), and the replay is made again with them; the bound run takes them too; BuffReplay.pairedCrits.
+- lostfacts.ts: Fixed DMG is no LOST crit; a status landing's paired crit is taken. tests/paired-crits.test.ts,
+  tests/lost-facts.test.ts.
+
+**Measured** (`measure --base d3efc26`; `npm run snapshots:update`): LOST crits 1027 → 6 (none heard by a trigger on
+crits); verified plain 78.4%, development plain 84.5 → 84.7%, mismatch 4.5%, |damage error| 1.2%; hold-outs plain
+82.6 → 82.8%, mismatch 5.1%, |damage error| 5.9%; earlier pending plain 85.4 → 85.5%; the negative control within
+its bound. Better: 8f32 409 → 434 plain, d572 1044 → 1052, 0c14 579 → 587, 489c 746 → 749, 9a80 280 → 286. Worse,
+explained (docs/open-problems.md "Logged crits no landing takes"): 2fd9 330 → 328 and 4a64's totals 0.9 → 1.1% (a
+ms batch's last landing reads the Wolven Blood layers its own batch's crits made, which the log's listing has none
+of the batch read); c3c7 2.2 → 2.4% and 9555 2.7 → 2.8% (Si's Inksoul record now counts Last Rite's logged crits:
+one record closer to the log, two further, so the record over-counted before). Pairing first or only where the
+nearest-frame lookup gives none: the same verdicts (`--variant-patch`). `npm run smoke` passed; team-ab against
+d3efc26: every team's own fight the same (the engine field is the replay's only).
+
+**Decisions:** one general rule (the check's pairing, as a pinned landing takes its ref's), not a wider frame
+tolerance; the key exact on the frame (the rerun lands the same landings there), with the twins' place so a batch of
+Seething Blood extras or returning lances takes its crits one each; not behind an assumption (it gives the log's own
+fact to the landing the check already reads it against).
+
+**Left:** the 6 (Arcane's pinned attack4 twins in 4a64, b6aa, c83c; af7b 70.03 s); a ms batch's triggers against its
+listing; Si's Inksoul record in c3c7 (62.50, 100.08 s); the landings' shared offsets as timing leads.
 
 ## 2026-11-28: Casts made before their cooldown: a combo placed twice, the short gaps grouped
 
@@ -396,49 +439,3 @@ earlier trigger (none 1.0–1.2 s before six of the nine). A frame from the logs
 for a combo 3 perfect strike (its Lift 2.4 s early, before the crystals). A rule keeping it on the open combo by its
 value was dropped unmeasured: the perfect strike's multiplier (`consumed`-scaled) has no nominal scale, so no value
 rule can compare it; next a lower bound for such multipliers. Friction: docs/friction/2026-11-28-placement-cases.md.
-
-## 2026-11-28: Team SP: Purrchena's counter presses, the SP readings as assumptions
-
-**Goal:** the replay's SP runs short of what the logs' casts need (open-problems "Team SP"): recount it, work
-through "Still possible" from the data and the logs, fix what they decide.
-
-**Done:**
-- Recount at 10aa577 (scripts/probes/sp/shortfall.ts): 16 of 65 development logs short, 41 casts, 1,327 SP, all
-  battle skills; 04d4 621 of it, Purrchena's presses in the away stretches.
-- Purrchena: the log records every press of her battle-skill button as a normal_skill event, the counter's too.
-  The replay made each hitless event a battle skill (100 SP, forced against her kit while the counter was readied)
-  and, where the counter's headbutt is logged 0.29 s after the event, both. castassembly.ts variantCastOf now takes
-  a follow-up variant placed at its event (nearer than half the first frame the battle skill's windows allow the
-  counter: 269.81, 329.46, 419.96, 505.25 s); replayrun.ts replayedSkill skips a hitless event while the kit holds
-  the slot's other variant (the enemy away: 264.25, 325.64, 395.79, 400.31, 407.54, 500.37 s; each later counter
-  comes inside the 10 s of the battle skill before, so these didn't use it up). 04d4 621 → 0 SP; measure: 04d4 plain
-  590 → 597, per-hit error 5.82 → 5.68%, 99fb plain 183 → 190; earlier pending plain 84.6 → 84.7%. After it: 15 of 65
-  logs, 27 casts, 706 SP.
-- Ruled out: teammates' unlanded Final Strikes (232 placed Final Strike casts in the 15 short logs, every logged hit
-  landed: scripts/probes/sp/unlanded.ts); a kit missing an SP key the data grants (scripts/probes/sp/keys.ts; Laevatain's
-  P1 return on her empowered hit was already read).
-- Engine assumptions `sp-regen` (`pause`, the default; `ticks`: 4 SP every 0.5 s, the timer restarting at each spend)
-  and `sp-start` (`200`, the default; `full`), resources.ts spAt / spReachedAt, the state's spTick, timing.ts and
-  wake.ts reading it, the search keying the ticks' phase. Under them (scripts/probes/sp/readings.ts): `ticks` 11 logs /
-  577 SP, `pause` + `full` 5 / 323, `ticks` + `full` 5 / 251. Five logs are short in their first 12 s whatever the
-  regeneration (79cc: four battle skills in 11 s, 92 SP); a full start covers them all. In-game test 113 (the bar at
-  a fight's start) is ready; 102 stays not testable.
-- Scoreboard (snapshots:update): verified, development, hold-out and several targets unchanged; earlier pending plain
-  84.6 → 84.7% (04d4 mixed: plain 590 → 597, mismatch 293 → 292, damage −1.4 → −1.5%, its skipped presses no longer
-  making Purrchena's on-cast gear buff; 99fb better, 183 → 190). team-ab against 10aa577 at the defaults: every
-  number +0.00% (only the rule text differs). With `ticks` and `full` as the defaults (a run to see what they'd move,
-  not committed), sustained DPS: the owner's team 53,513 → 54,517 (+1.9%) full energy, 53,059 → 53,482 (+0.8%) zero;
-  Typhoeus's team 56,949 → 57,845 (+1.6%), 55,172 → 58,090 (+5.3%); the scenarios' 60 s timelines +0.7% / 0 / 0 / 0.
-  main merged at 1771492 (the combo hold's readings, no fight moved); the final measure against it.
-
-**Decisions:** the defaults stay: the logs only bound SP from below, so a more generous reading can't be shown
-right by them; the start's 200 is the native settings' (as Endaxis reads them) and test 113 can decide it by eye;
-`ticks` fits 666bj's test and the data no better than `pause`, and keys a search state's tick phase (fewer merges).
-A hitless counter press is skipped, not made: making it used the counter up, and the counters the log shows after
-it were then forced against the kit.
-
-**Problems:** the lock queue (another agent's measures) cost about 15 min per measure; a first version made the
-hitless presses as counters, measured, then replaced by the skip (the forced counters after them).
-
-**Left:** test 113; 1d91 52.27 s, 79cc 28.70 / 31.47 s, 9c6e 51.83 / 76.50 s, af7b 36.60 s; f574's Mi Fu Trail and
-Mangle on two slugs placed as two casts (a several-targets placement case: 50 SP spent twice).

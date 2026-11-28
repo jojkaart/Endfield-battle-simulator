@@ -12,7 +12,7 @@ import { evaluate } from "../expr.ts";
 import { activeAt, resolveValue } from "../buffs.ts";
 import { applyToEnemy, type EnemyStatus, expireStatus, type HitApplication, MAX_INFLICTION_STACKS, NO_STATUS, ownHitEnemy, type StatusEvent } from "../status.ts";
 import type { LandedHit, LandingFacts, LandingInputs, PendingBurst, PendingHit, ReactionRecord, TimelineContext, TimelineState } from "./state.ts";
-import { enemyAwayAt, kitSkill, panelAt } from "./context.ts";
+import { enemyAwayAt, kitSkill, pairedCritKey, panelAt } from "./context.ts";
 import { dealPoise, gainEnergy, gainSp, isStaggered, spGrantOf } from "./resources.ts";
 import { artsIntensity, attackerSide, buffSituation, damageOptions, healEvents, retakeCombustionSnapshots, situationAt, statusTweaks } from "./situation.ts";
 import { addBuff, buffAppliedEvent, changedStacks, gainStacks, runTriggers } from "./actions.ts";
@@ -37,15 +37,30 @@ function loggedModifiersAt(ctx: TimelineContext, operator: string, events: reado
  * (its `ref`; null when the log leaves that hit's crit out: never a hit's beside it, 207fff414d82 41.03 s, a stab of
  * 13,441 took the 38,980 one's crit at its ms and fired a Seething Blood extra the log hasn't), else of a logged
  * landing of its operator with one of its events within a frame of it; null when there is none, or both crit and not
- * at once (several landings at one frame). Undefined without logged crits (a simulation).
+ * at once (several landings at one frame). Undefined without logged crits (a simulation). Before that lookup, an
+ * unpinned landing the log check paired with a logged hit in an earlier run (TimelineScenario.pairedCrits: its
+ * operator, skill, hit id or a status's element, and frame) takes that hit's crit, as a pinned one takes its ref's.
  */
-function loggedCritAt(ctx: TimelineContext, operator: string, events: readonly string[], frame: number, ref?: string): boolean | null | undefined {
+function loggedCritAt(ctx: TimelineContext, operator: string, events: readonly string[], frame: number, landing: { readonly skillId: string; readonly hitId: string; readonly nth?: number }, ref?: string): boolean | null | undefined {
   if (!ctx.loggedCrits) return undefined;
   if (ref !== undefined) return ctx.loggedCritRefs?.get(ref) ?? null;
+  const paired = ctx.pairedCrits?.get(pairedCritKey(operator, landing.skillId, landing.hitId, frame, landing.nth));
+  if (paired !== undefined) return paired;
   const all = events.flatMap((e) => ctx.loggedCrits?.get(`${operator}|${e}`) ?? []);
   const near = all.filter((x) => Math.abs(x.frame - frame) <= 1);
   if (near.length === 0) return null;
   return near.every((x) => x.crit === near[0]?.crit) ? (near[0] as { crit: boolean }).crit : null;
+}
+
+/** How many unpinned landings of this hit's operator, skill and hit id landed at its frame before it (TimelineScenario.pairedCrits `nth`). */
+function twinsBefore(st: TimelineState, hit: PendingHit): number {
+  let n = 0;
+  for (let i = st.hits.length - 1; i >= 0; i--) {
+    const x = st.hits[i] as LandedHit;
+    if (x.frame < hit.frame) break;
+    if (x.frame === hit.frame && x.ref === undefined && x.operator === hit.operator && x.skillId === hit.skillId && x.hitId === hit.hitId) n++;
+  }
+  return n;
 }
 
 /**
@@ -153,7 +168,7 @@ function eventDamage(ctx: TimelineContext, e: StatusEvent, enemy: EnemyStatus, s
   const snapshot = e.kind === "combustionTick" ? e.snapshot : side;
   const scale = e.kind === "combustionTick" ? e.damageScale : e.kind === "physical" && e.multiplier !== undefined ? { key: "multiplier", value: e.multiplier } : undefined;
   // A replayed fight's logged crit for its hit (TimelineScenario.loggedCrits, under any key its kind is logged as), which decides it.
-  const loggedCrit = loggedCritAt(ctx, e.operator, reactionEventKeys(reaction.kind, reaction.element), e.frame);
+  const loggedCrit = loggedCritAt(ctx, e.operator, reactionEventKeys(reaction.kind, reaction.element), e.frame, { skillId: `reaction:${reaction.kind}`, hitId: reaction.element });
   const inputs: LandingInputs = {
     kind: "status", operator: e.operator, build, panel: panelAt(ctx, e.operator, e.frame), reaction,
     options: {
@@ -497,7 +512,7 @@ export function landHit(ctx: TimelineContext, state: TimelineState, hit: Pending
   const landedCounts = hit.landedOf !== undefined && kitHit.landedCount ? landedCountsAt(kitHit.landedCount, build.potential) : undefined;
   const landedScale = landedCounts ? landedCounts.reduce((a, b) => a + b, 0) / landedCounts.length / (hit.landedOf as number) : 1;
   // A replayed fight's logged crit for this landing (TimelineScenario.loggedCrits), which decides it.
-  const loggedCrit = hit.fixed === undefined && withDamage ? loggedCritAt(ctx, hit.operator, kitHit.events, hit.frame, hit.ref) : undefined;
+  const loggedCrit = hit.fixed === undefined && withDamage ? loggedCritAt(ctx, hit.operator, kitHit.events, hit.frame, { skillId: hit.skillId, hitId: hit.hitId, ...(ctx.pairedCrits ? { nth: twinsBefore(st, hit) } : {}) }, hit.ref) : undefined;
   const decorations = hitDecorations(kitHit, finisher);
   // The first tick of a ticking buff lands before the buff's own modifiers act (PendingHit.firstTickOf).
   const first = hit.firstTickOf;

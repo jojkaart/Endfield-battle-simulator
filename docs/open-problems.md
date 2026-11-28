@@ -143,6 +143,42 @@ the others' stops between; `zmdlogs replay <fixture> --windows <operator>`, `zmd
   record food, and a cooldown food changes no damage, so fit-build can't see it). Not testable by hand: the differences
   are about 1 s.
 
+## Logged crits no landing takes: the LOST lines (2026-11-28)
+
+**Shows** (round 24's LOST lines, `zmdlogs decisions --all` at d3efc26; scripts/probes/crits/lost-crits.ts breaks
+them down): 1027 crit facts (the log's flag, crit or not; 4 inferred from layers) in 64 development logs whose
+landing took none: 529 landings a trigger made, 484 status landings, 9 a cast's, 5 pinned; 445 of them 2–4 frames
+from their logged hit, 245 5–8, 176 9–16, 61 more, 100 within a frame under another key (Si's Inksoul burst logged as
+inkmove_2, several twins at one frame that disagree). By operator: Liino 206, Arcane 197, Laevatain 193, Wulfgard 117,
+Rossi 88, Si 69. Only 88 fed a trigger on crits of the team (critMatters' test): all Rossi's (Wolven Blood and the
+gear set's on-crit, from her bleed ticks, their Seething Blood extras and her Combustion ticks).
+
+- **Fixed: the landings take their paired hits' crits** (docs/journal/2026-11-28-13-logged-crits-no-landing-takes-the-landings-take-their-paired.md):
+  engine TimelineScenario.pairedCrits (landing.ts loggedCritAt: by operator, skill, hit id or a status's element,
+  exact frame, and a kit landing's place among its unpinned twins there), from the check's pairing of the run before
+  (buffreplay.ts critPairs: pairKitLandings, pairStatuses), the replay made again once the casts are settled. LOST
+  1027 → 6 (none heard by a trigger on crits); development plain 84.5 → 84.7%, hold-out 82.6 → 82.8%, earlier 85.4 →
+  85.5%; the negative control within its bound. Pairing first or only where the nearest-frame lookup gives none:
+  the same verdicts (`measure --variant-patch`). Si's Inksoul burst (Fixed DMG, never a crit: 60 of 60 logged
+  false) is no LOST line any more.
+- **Worse, explained:** 2fd9 44.34 s and 4a64 61.13 s (Rossi): a ms batch's crits now count (the log's Wolven Blood
+  layers count every crit of the batch, its Seething Blood extras' too: 2fd9 9 → 10 → 13 → 16 + final at 43.15,
+  43.68, 44.34, 45.14 s), and the replay's landings within the batch read the layers their predecessors' crits
+  made, so the batch's last landing reads one more layer (4a64) or the final (2fd9) that the log lists on none of the
+  batch; c3c7 and 9555 totals: Si's Inksoul record (20% of the window's damage) now counts Last Rite's logged crits
+  (c3c7 56.18 s mirage 7,174 → 10,762, 57.06 s burst 11,880 → 17,820), 33.73 s 294,761 → 298,284 against the logged
+  297,885 but 62.50 s 21,453 → 23,359 against 20,256 and 100.08 s 25,279 → 27,506 against 26,206: the record
+  over-counted before (its window or a landing the game's record doesn't take), the crits only show it.
+- **Still possible:** the 6 left: Arcane's attack4 pinned at 4a64 16.93, b6aa 45.05, c83c 47.17 s (two landings of
+  one ref? a pinned twin's crit is its ref's), af7b 70.03 s a Nature reaction 7 frames off its unpaired twin. A
+  batch's order: whether the game resolves a ms batch's triggers after all its damage (its listing says the batch
+  reads one state), which the replay's per-landing order doesn't; a rule for it would move 2fd9 44.34 and 4a64
+  61.13 s. Si's Inksoul record's window or contents (62.50, 100.08 s in c3c7).
+- **Timing leads, not fixed here (the landings themselves off by a shared offset; the crits no longer depend on
+  it):** Rossi's bleed ticks +2 frames from their logged ms (25 of 54 LOST ones), +3 (11); Liino's projectiles +2
+  (36 of 203) and +5/+6 (52); Laevatain's Combustion ticks −2 to −6 (85 of 184), +2 to +4 (28); Arcane's ultimate
+  lasers +2 to +5 (43 of 71). `node scripts/probes/crits/lost-crits.ts -v` at d3efc26 lists each with its offset.
+
 ## Combo windows: INSIDE flags where the replay's window is shut at the press (2026-11-28)
 
 The development logs' 18 INSIDE lines held by the cast's combo window (`zmdlogs decisions --all`, at 967d460; the

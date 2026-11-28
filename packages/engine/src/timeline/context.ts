@@ -29,6 +29,21 @@ function loggedCritsByKey(list: NonNullable<TimelineScenario["loggedCrits"]>): M
   return out;
 }
 
+/** The key a paired landing's crit is found by (TimelineContext.pairedCrits; landing.ts loggedCritAt): `nth` a kit landing's place among its twins at the frame. */
+export function pairedCritKey(operator: string, skillId: string, hitId: string, frame: number, nth?: number): string {
+  return `${operator}|${skillId}|${hitId}|${frame}|${nth ?? "*"}`;
+}
+
+function pairedCritsByKey(list: NonNullable<TimelineScenario["pairedCrits"]>): Map<string, boolean | null> {
+  const out = new Map<string, boolean | null>();
+  for (const x of list) {
+    const k = pairedCritKey(x.operator, x.skillId, x.hitId, x.frame, x.nth);
+    const was = out.get(k);
+    out.set(k, was === undefined || was === x.crit ? x.crit : null);
+  }
+  return out;
+}
+
 function byOperatorEvent<T extends { readonly operator: string; readonly event: string }>(list: readonly T[]): Map<string, T[]> {
   const out = new Map<string, T[]>();
   for (const x of list) out.set(`${x.operator}|${x.event}`, [...(out.get(`${x.operator}|${x.event}`) ?? []), x]);
@@ -101,6 +116,7 @@ export function createContext(raw: GameData, scenario: TimelineScenario): Timeli
     ...(foodEnds.size ? { foodEnds } : {}),
     ...(critListeners.length ? { critListeners } : {}),
     ...(scenario.loggedCrits ? { loggedCrits: loggedCritsByKey(scenario.loggedCrits), loggedCritRefs: new Map(scenario.loggedCrits.flatMap((x) => (x.ref !== undefined ? [[x.ref, x.crit] as const] : []))) } : {}),
+    ...(scenario.pairedCrits?.length ? { pairedCrits: pairedCritsByKey(scenario.pairedCrits) } : {}),
     ...(scenario.loggedCrits || scenario.replayed ? { replayed: true as const } : {}),
     ...(scenario.loggedCrits || scenario.replayed || scenario.keepInputs ? { keepInputs: true as const } : {}),
     ...(scenario.loggedModifiers ? { loggedModifiers: byOperatorEvent(scenario.loggedModifiers) } : {}),

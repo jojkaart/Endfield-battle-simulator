@@ -34,7 +34,7 @@ import { comboHoldSpans, placeHolds, withoutGaps, statusBounds, statusLanes, tic
 import { type ReplayedCast, assembleCasts, batchedFrame, controlledFromLog, frameOf, listedWithValues, pullingPresses, replayedCasts, replayStops } from "./castassembly.ts";
 import { HIDDEN_HOLD_SHARE, type LoggedLaneEnds, type TickEvents, consumedStatuses, endFollowsTick, heldTicks, heldToLoggedEnds, loggedLaneEnds, loggedPurges, loggedTickFrames, loggedTickLandings, msOfFrame, purgedByLog, runBounds, statusInstances } from "./holdinputs.ts";
 import { type CritSource, buffDecidability, critTriggers, layerCrits, shownCrits, valueCrits } from "./replaycrits.ts";
-import { type CastFlag, type ConsumedBuffs, type JumpDrop, MISSED_ROUNDS, type MissedCast, type WindowOpener, type EarlyCast, type ReplayInput, type SkippedCast, type TailKept, cutTails, loggedEnemyHp, makeCast, missedCasts, replayOnce, runOptionsAt, runStateAt } from "./replayrun.ts";
+import { type CastFlag, type ConsumedBuffs, type JumpDrop, MISSED_ROUNDS, type MissedCast, type WindowOpener, type EarlyCast, type ReplayInput, type ReplayRun, type SkippedCast, type TailKept, cutTails, loggedEnemyHp, makeCast, missedCasts, replayOnce, runOptionsAt, runStateAt } from "./replayrun.ts";
 import { NO_LANDING } from "./replaykeys.ts";
 import { type CheckSide, awayWindows, checkSide, killPurges, loggedNames, primaryParts } from "./enginecheck.ts";
 import { pairStatusLandings, statusValueFits } from "./statuspairs.ts";
@@ -195,6 +195,8 @@ export interface BuffReplay {
   readonly spTopUps: readonly { readonly frame: number; readonly operator: string; readonly skillId: string; readonly sp: number }[];
   /** The reaction levels the log shows that this replay was made with (ReplayOptions.reactionLevels; lostfacts.ts reads them). */
   readonly reactionLevels: NonNullable<TimelineScenario["loggedReactionLevels"]>;
+  /** The landings' crits the check's pairing gave the final run (critPairs; TimelineScenario.pairedCrits; lostfacts.ts reads a status landing's there). */
+  readonly pairedCrits: NonNullable<TimelineScenario["pairedCrits"]>;
   /**
    * The targets' deaths the replay made (the final run's death steps, in order: targets.ts targetDeaths), each with its
    * frame, why, the triggers that didn't run and the target that died (with the statuses per target): DEATH lines.
@@ -467,7 +469,43 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
   const sampleFrames = [...new Set(fx.hits.flatMap((h) => [frameOf(h.t) - edge, frameOf(h.t), frameOf(h.t) + edge]))].filter((f) => f >= 0).sort((a, b) => a - b);
   const input: ReplayInput = { data, fx, opts, control, kitIds, team, edge, sampleFrames, crits: shown, stagger, hitsInOrder: [...fx.hits].sort((a, b) => a.t - b.t) };
   /** A replay of the casts (by default the logged ones with the missed casts found so far), the holds as placed so far. */
-  const run = (crit: "never" | "always", list: readonly ReplayedCast[] = casts) => replayOnce(input, { crit, casts: list, worldHolds, held });
+  // The landings' crits the check's pairing gives (critPairs), once the casts are settled: every run after takes them.
+  let pairedCrits: NonNullable<TimelineScenario["pairedCrits"]> = [];
+  const run = (crit: "never" | "always", list: readonly ReplayedCast[] = casts) => replayOnce(input, { crit, casts: list, worldHolds, held, pairedCrits });
+  /**
+   * The pairs whose logged hit's crit the log gives or the replay reads (ReplayInput.crits), on landings no ref pins
+   * and with damage of their own (not Fixed DMG: Si's Inksoul burst, a record's share, never crits). The engine finds a
+   * landing by its operator, skill, hit id and frame: a kit landing also by its place among its unpinned twins there
+   * (`nth`, in landing order: Rossi's Seething Blood extras, Avywenna's returning lances); a status landing by its
+   * element, and where the run has more unpinned status landings at one key than pairs with a known crit, none there
+   * takes one.
+   */
+  const critPairs = (r: ReplayRun, kit: ReadonlyMap<number, LandedHit>, status: ReadonlyMap<LogHit, LandedHit>): NonNullable<TimelineScenario["pairedCrits"]> => {
+    const text = (l: LandedHit) => `${l.operator}|${l.skillId}|${l.skillId.startsWith("reaction:") ? l.element : l.hitId}|${l.frame}`;
+    const landings = new Map<string, number>();
+    const nth = new Map<LandedHit, number>();
+    for (const l of r.st.hits) {
+      if (l.ref !== undefined) continue;
+      const n = landings.get(text(l)) ?? 0;
+      nth.set(l, n);
+      landings.set(text(l), n + 1);
+    }
+    const crit = (i: number) => (fx.hits[i] as LogHit).crit ?? shown.get(i) ?? null;
+    const out: { operator: string; skillId: string; hitId: string; frame: number; nth?: number; crit: boolean }[] = [];
+    for (const [i, l] of kit) {
+      const c = crit(i);
+      if (c !== null && l.ref === undefined && l.fixed === undefined) out.push({ operator: l.operator, skillId: l.skillId, hitId: l.hitId, frame: l.frame, nth: nth.get(l) ?? 0, crit: c });
+    }
+    const index = new Map(fx.hits.map((h, i) => [h, i]));
+    const statusPairs = [...status].flatMap(([h, l]) => {
+      const c = crit(index.get(h) as number);
+      return c === null || l.ref !== undefined ? [] : [{ operator: l.operator, skillId: l.skillId, hitId: l.element, frame: l.frame, crit: c, key: text(l) }];
+    });
+    const paired = new Map<string, number>();
+    for (const p of statusPairs) paired.set(p.key, (paired.get(p.key) ?? 0) + 1);
+    for (const { key, ...p } of statusPairs) if (paired.get(key) === landings.get(key)) out.push(p);
+    return out;
+  };
   let main = kits.length > 0 ? run("never") : null;
   // Hitless presses the first replay made from the listing (inferredPress): marked, so the press after one is the
   // variant it pulls (pullingPresses: Si's Initial Stroke after an inferred battle skill), and the replay made again.
@@ -540,6 +578,72 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
   }
   // The needs the round limit left unsearched (BuffReplay.missedUnsearched).
   const missedUnsearched = main && added >= MISSED_ROUNDS ? main.needs.filter((n) => !tried.has(n.c)).map((n) => ({ operator: n.c.operator, skillId: n.c.skillId, start: n.c.start })) : [];
+  // Status landings matched to the log's status hits: its operator's status damage of its kind and element, paired as
+  // one assignment by value and time (statuspairs.ts; engine assumption status-pairing). A run's pairs, and the inputs
+  // of those the check reads at the logged hit's frame.
+  const pairStatuses = (r: ReplayRun): { landed: Map<LogHit, LandedHit>; read: Map<LogHit, LandingInputs> } => {
+    const statusRead = new Map<LogHit, LandingInputs>();
+    const queries = fx.hits.flatMap((h) => {
+      const r = parseReactionEvent(h.event);
+      return r ? [{ hit: h, frame: batchedFrame(casts, h) ?? frameOf(h.t), key: `${h.operator}|reaction:${r.kind}|${r.element}` }] : [];
+    });
+    const free = r.st.hits.filter((h) => h.skillId.startsWith("reaction:"));
+    const pairing = readingOf(opts.assume, "status-pairing");
+    const reading = pairing === "nearest" ? "nearest" : "assignment";
+
+    const queryFrame = new Map(queries.map((q) => [q.hit, q.frame]));
+    // Under `check`, a landing of a burst or a status the replay made on the other side of a buff's edge than the
+    // game's (a stop held one and not the other) fits as well with its damage again from the replay's modifiers at the
+    // logged hit's frame (rereadAt). A Combustion tick keeps its snapshot: never re-read.
+    const rereadAt = (h: LogHit, x: LandedHit): LandedHit | null => {
+      const inputs = x.inputs;
+      const f = queryFrame.get(h) ?? frameOf(h.t);
+      if (!inputs || inputs.kind !== "status" || inputs.reaction.kind === "combustionTick" || f === x.frame) return null;
+      const o = runOptionsAt(r, x.operator, f);
+      return { ...x, inputs: { ...inputs, options: { ...inputs.options, staggered: o.staggered, situation: o.situation, modifiers: o.modifiers } } };
+    };
+    let sideMemo: CheckSide | undefined;
+    const side = () => (sideMemo ??= checkSide(data, fx));
+    // The assignment asks a pair's fit many times: once each.
+    const fitMemo = new Map<LogHit, Map<LandedHit, boolean>>();
+    const fits = (h: LogHit, x: LandedHit): boolean => {
+      const memo = fitMemo.get(h) ?? new Map<LandedHit, boolean>();
+      fitMemo.set(h, memo);
+      const known = memo.get(x);
+      if (known !== undefined) return known;
+      // The check's primary reading of the pair (enginecheck.ts primaryParts: kit buffs the replay can't judge as the
+      // hit lists them, its log-only buffs), at the landing's frame and at the logged hit's.
+      const asChecked = (y: LandedHit | null) => y !== null && y.inputs !== undefined && statusValueFits(data, fx, h, y, undefined, primaryParts(side(), unjudgedKitBuffs, h, y.inputs).modifiers);
+      let out = statusValueFits(data, fx, h, x) || (pairing === "check" && asChecked(x));
+      if (!out && pairing === "check") {
+        const y = rereadAt(h, x);
+        out = asChecked(y);
+        if (out && y?.inputs) rereadOf.set(h, new Map([...(rereadOf.get(h) ?? []), [x, y.inputs]]));
+      }
+      memo.set(x, out);
+      return out;
+    };
+    // The inputs of a pair that fits only at the logged hit's frame (rereadAt): the check reads it there
+    // (BuffReplay.statusInputs), the landing kept as the replay made it.
+    const rereadOf = new Map<LogHit, Map<LandedHit, LandingInputs>>();
+    const statusLanded = pairStatusLandings(queries, free, { reading, near: LANDING_NEAR_FRAMES, keyOf: (x) => `${x.operator}|${x.skillId}|${x.element}`, fits });
+    for (const [h, x] of statusLanded) {
+      const inputs = rereadOf.get(h)?.get(x);
+      if (inputs) statusRead.set(h, inputs);
+    }
+    return { landed: statusLanded, read: statusRead };
+  };
+  let statusLanded = new Map<LogHit, LandedHit>();
+  let statusRead = new Map<LogHit, LandingInputs>();
+  // The crits of the landings the check pairs with a logged hit (round 25, the lost-crits task: round 24's LOST lines,
+  // 1027 in 64 development logs, trigger-made landings 2 or more frames from their logged hit, or at its frame under
+  // another key, read no crit, so the triggers on crits there read none): each unpinned landing the run's pairing
+  // (pairKitLandings, pairStatuses) gives a logged hit whose crit the log gives or the replay reads takes that crit in
+  // the run made again (TimelineScenario.pairedCrits), as a pinned landing takes its ref's.
+  if (main) {
+    pairedCrits = critPairs(main, pairKitLandings(main.st.hits, fx, kits, casts), pairStatuses(main).landed);
+    if (pairedCrits.length) main = run("never");
+  }
   // The bound for buffs a trigger on crits is behind: only needed where some landing's crit isn't logged.
   // …and for every kit buff a trigger on crits is behind (BuffReplay.kitBuffNearChange: the log check's engine readings).
   const anyCritTrigger = kits.some((k) => k.triggers.some((t) => t.on.event === "hit" && t.on.crit !== undefined));
@@ -554,6 +658,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
     // Pinned landings by ref, then each logged hit without one takes the nearest free landing of its operator's with
     // its event (landingpairs.ts: one home for the rule, which a counterfactual replay reads too).
     landed = pairKitLandings(st.hits, fx, kits, casts);
+    ({ landed: statusLanded, read: statusRead } = pairStatuses(main));
     /** The replay's state at a frame (runStateAt). */
     const stateAt = (frame: number): TimelineState => runStateAt({ ctx, checkpoints }, frame);
     const linkLive = (x: TimelineState, op: string, frame: number) =>
@@ -611,60 +716,6 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
     if ((r.changes.get(key) ?? []).some((c) => Math.abs(c.frame - f) <= c.slack)) return null;
     return (r.instances.get(key) ?? []).filter((i) => i.start <= f && f < i.end).length;
   };
-  // Status landings matched to the log's status hits: its operator's status damage of its kind and element, paired as
-  // one assignment by value and time (statuspairs.ts; engine assumption status-pairing).
-  let statusLanded = new Map<LogHit, LandedHit>();
-  const statusRead = new Map<LogHit, LandingInputs>();
-  if (main) {
-    const queries = fx.hits.flatMap((h) => {
-      const r = parseReactionEvent(h.event);
-      return r ? [{ hit: h, frame: batchedFrame(casts, h) ?? frameOf(h.t), key: `${h.operator}|reaction:${r.kind}|${r.element}` }] : [];
-    });
-    const free = main.st.hits.filter((h) => h.skillId.startsWith("reaction:"));
-    const pairing = readingOf(opts.assume, "status-pairing");
-    const reading = pairing === "nearest" ? "nearest" : "assignment";
-
-    const queryFrame = new Map(queries.map((q) => [q.hit, q.frame]));
-    // Under `check`, a landing of a burst or a status the replay made on the other side of a buff's edge than the
-    // game's (a stop held one and not the other) fits as well with its damage again from the replay's modifiers at the
-    // logged hit's frame (rereadAt). A Combustion tick keeps its snapshot: never re-read.
-    const rereadAt = (h: LogHit, x: LandedHit): LandedHit | null => {
-      const inputs = x.inputs;
-      const f = queryFrame.get(h) ?? frameOf(h.t);
-      if (!inputs || inputs.kind !== "status" || inputs.reaction.kind === "combustionTick" || f === x.frame) return null;
-      const o = runOptionsAt(main, x.operator, f);
-      return { ...x, inputs: { ...inputs, options: { ...inputs.options, staggered: o.staggered, situation: o.situation, modifiers: o.modifiers } } };
-    };
-    let sideMemo: CheckSide | undefined;
-    const side = () => (sideMemo ??= checkSide(data, fx));
-    // The assignment asks a pair's fit many times: once each.
-    const fitMemo = new Map<LogHit, Map<LandedHit, boolean>>();
-    const fits = (h: LogHit, x: LandedHit): boolean => {
-      const memo = fitMemo.get(h) ?? new Map<LandedHit, boolean>();
-      fitMemo.set(h, memo);
-      const known = memo.get(x);
-      if (known !== undefined) return known;
-      // The check's primary reading of the pair (enginecheck.ts primaryParts: kit buffs the replay can't judge as the
-      // hit lists them, its log-only buffs), at the landing's frame and at the logged hit's.
-      const asChecked = (y: LandedHit | null) => y !== null && y.inputs !== undefined && statusValueFits(data, fx, h, y, undefined, primaryParts(side(), unjudgedKitBuffs, h, y.inputs).modifiers);
-      let out = statusValueFits(data, fx, h, x) || (pairing === "check" && asChecked(x));
-      if (!out && pairing === "check") {
-        const r = rereadAt(h, x);
-        out = asChecked(r);
-        if (out && r?.inputs) rereadOf.set(h, new Map([...(rereadOf.get(h) ?? []), [x, r.inputs]]));
-      }
-      memo.set(x, out);
-      return out;
-    };
-    // The inputs of a pair that fits only at the logged hit's frame (rereadAt): the check reads it there
-    // (BuffReplay.statusInputs), the landing kept as the replay made it.
-    const rereadOf = new Map<LogHit, Map<LandedHit, LandingInputs>>();
-    statusLanded = pairStatusLandings(queries, free, { reading, near: LANDING_NEAR_FRAMES, keyOf: (x) => `${x.operator}|${x.skillId}|${x.element}`, fits });
-    for (const [h, x] of statusLanded) {
-      const inputs = rereadOf.get(h)?.get(x);
-      if (inputs) statusRead.set(h, inputs);
-    }
-  }
   const nearIn = (changes: ReadonlyMap<string, readonly Change[]>, key: string, f: number) => (changes.get(key) ?? []).some((c) => Math.abs(c.frame - f) <= c.slack);
   // Why a placed hit has no pinned landing (replayedCasts), made on the first question (droppedLanding).
   let unpinned: Map<string, string> | undefined;
@@ -699,6 +750,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
     staggerCuts: main?.staggerCuts ?? [],
     castFlags: main?.flags ?? [],
     reactionLevels: opts.reactionLevels ?? [],
+    pairedCrits,
     skipped: main?.skipped ?? [],
     tailCuts: [...cuts].map(([cast, frame]) => ({ cast, frame })),
     tailsKept,

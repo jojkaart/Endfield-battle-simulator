@@ -25,18 +25,21 @@ const frameOf = (ms: number) => Math.round((ms * FPS) / 1000);
 /**
  * The logged facts the replay's landings didn't take: each logged hit with a crit the replay reads (the log's flag or an
  * inference: BuffReplay.critSource) whose landing (the check's pairing) has no logged crit (a kit hit's
- * LandedHit.loggedCrit) or, a status landing, sits more than FACT_NEAR_FRAMES from it; each reaction level the replay
+ * LandedHit.loggedCrit) or, a status landing, sits more than FACT_NEAR_FRAMES from it and took no paired crit
+ * (BuffReplay.pairedCrits: its operator, kind, element and frame); each reaction level the replay
  * was made with (BuffReplay.reactionLevels) with no reaction landing of its operator and element within FACT_NEAR_FRAMES.
  */
-export function lostFacts(fx: Pick<LogFixture, "hits">, replay: Pick<BuffReplay, "landing" | "statusLanding" | "critSource" | "hits" | "reactionLevels">): LostFact[] {
+export function lostFacts(fx: Pick<LogFixture, "hits">, replay: Pick<BuffReplay, "landing" | "statusLanding" | "critSource" | "hits" | "reactionLevels" | "pairedCrits">): LostFact[] {
   const out: LostFact[] = [];
+  const paired = new Set(replay.pairedCrits.filter((x) => x.nth === undefined).map((x) => `${x.operator}|${x.skillId}|${x.hitId}|${x.frame}`));
   for (const h of fx.hits) {
     const source = replay.critSource(h);
     if (h.crit === null && (source === "none" || source === "log")) continue;
     const status = parseReactionEvent(h.event) !== null;
     const l = status ? replay.statusLanding(h) : replay.landing(h);
-    if ("unknown" in l) continue;
-    const took = status ? Math.abs(l.frame - frameOf(h.t)) <= FACT_NEAR_FRAMES : l.loggedCrit !== undefined && l.loggedCrit !== null;
+    // Fixed DMG never crits (landing.ts: no crit lookup; Si's Inksoul burst, a record's share, logged no crit 60 of 60).
+    if ("unknown" in l || (!status && l.fixed !== undefined)) continue;
+    const took = status ? Math.abs(l.frame - frameOf(h.t)) <= FACT_NEAR_FRAMES || paired.has(`${l.operator}|${l.skillId}|${l.element}|${l.frame}`) : l.loggedCrit !== undefined && l.loggedCrit !== null;
     if (!took) out.push({ fact: "crit", hit: h, source: h.crit !== null ? "log" : source, landing: l.frame });
   }
   for (const v of replay.reactionLevels) {
