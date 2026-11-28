@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { compare, type Snapshots } from "../scripts/accuracy.ts";
-import { defaultReference, exportedNames, hitChanges, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
+import { defaultReference, exportedNames, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
 import { headerUsage, wantsHelp } from "../scripts/usage.ts";
 
 const keys = ["zmdlogs-aaaa11112222.json", "pending/zmdlogs-bbbb11112222.json", "pending/zmdlogs-bbbc11112222.json", "holdout/zmdlogs-cccc11112222.json"];
@@ -104,6 +104,16 @@ describe("measure --hits", () => {
     expect(summary).toContain("    2.50 s op skill: mismatch ×1.200 → plain ×1.000");
     expect(full).toHaveLength(3);
     expect(hitChanges([], before, after).summary).toEqual(["Hits whose verdict changed (--hits; development logs whose entry moved): none (no development log's entry moved)"]);
+  });
+});
+
+// Round 25: a measure's job name in the lock's history by its shape, so its estimate is its kind's.
+describe("measure's job name in the test lock's history", () => {
+  it("names the shape: split, variants, some logs, hits", () => {
+    expect(measureLabel(["--base", "HEAD"])).toBe("measure.ts");
+    expect(measureLabel(["--variant-patch", "x.diff", "--hits"])).toBe("measure.ts variants hits");
+    expect(measureLabel(["--with", "Si"])).toBe("measure.ts some logs");
+    expect(measureLabel(["--split", "files"])).toBe("measure.ts split");
   });
 });
 

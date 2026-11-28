@@ -855,6 +855,16 @@ export function teamReaches(fixtureText: string, kits: readonly string[]): boole
   return kits.some((k) => new RegExp(`(^|[^a-z0-9])${k}([^a-z0-9]|$)`).test(team));
 }
 
+/**
+ * A measure's job name in the test lock's history, by its shape (round 25: every measure shared one median, 4 to 22
+ * min, so a variant run's wait estimate behind it was off by its size): `measure.ts` plus ` split`, ` variants`
+ * (variants, patches of their own), ` some logs` (--logs, --with, --several-targets), ` hits` (each its own runs).
+ */
+export function measureLabel(argv: readonly string[]): string {
+  const has = (name: string) => argv.some((a) => a === `--${name}` || a.startsWith(`--${name}=`));
+  return ["measure.ts", ...(has("split") ? ["split"] : []), ...(has("variant") || has("variant-patch") ? ["variants"] : []), ...(has("logs") || has("with") || has("several-targets") ? ["some logs"] : []), ...(has("hits") ? ["hits"] : [])].join(" ");
+}
+
 /** The most work (CPU seconds on one worker, by tests/slow/pending-costs.json) a measure may have left to run outside the lock. */
 export const KEPT_MEASURE_SECONDS = 20;
 
@@ -1980,7 +1990,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       process.stderr.write(`measure: ${small}: not queued for the test lock\n`);
       process.env.EFSIM_NO_TEST_LOCK = "1";
     }
-    void runLockedAsync([process.execPath, fileURLToPath(import.meta.url), ...args], { kind: "short", who: "measure", done: "measure" }).then((c) => (process.exitCode = c));
+    void runLockedAsync([process.execPath, fileURLToPath(import.meta.url), ...args], { kind: "short", who: "measure", done: "measure", label: measureLabel(args) }).then((c) => (process.exitCode = c));
   } else {
     startRun("measure", argv.join(" "));
     main(argv).then(
