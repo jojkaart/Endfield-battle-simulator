@@ -668,11 +668,16 @@ whether mostly-assumed matches (Rossi in 4e5e) hold hit by hit.
 [open-problems](open-problems.md#logged-crits-no-landing-takes-the-lost-lines-2026-11-28)):**
 done: an unpinned landing takes the crit of the logged hit the check pairs
 it with (`TimelineScenario.pairedCrits`, the replay made again once its
-casts are settled), LOST 1027 → 6. Next the landings' own shared offsets,
-which no longer cost a crit but are timing leads: Rossi's bleed ticks +2
-frames from their logged ms (25 of 54), Liino's projectiles +2 and +5/+6,
-Laevatain's and Wulfgard's Combustion ticks −2 to −6, Arcane's ultimate
-lasers +2 to +5; a ms batch's triggers against its listing (2fd9 44.34,
+casts are settled), LOST 1027 → 6. The landings' own shared offsets
+(2026-11-28, [open-problems](open-problems.md#trigger-made-landings-off-their-logged-hits-by-a-shared-offset-2026-11-28)):
+Arcane's Final Strike lasers at 12, 16, 20, 24 frames (target_mark ticks at
+once), Rossi's bleed ticks the placement joined to the tick before
+(loggedJoinedTicks), the Combustion ticks from the log a reading
+(`status-ticks` `logged`, mixed verdicts); Liino's volley no constant (her
+projectiles' flight). Next: why each Combustion series' phase is off (its
+application), Typhoeus's floating attack 5 lasers 19 frames after her
+projectile's hit, the lasers' hold in a stop, Arcane's INT lasers 2 frames
+late against a flushed cast event; a ms batch's triggers against its listing (2fd9 44.34,
 4a64 61.13 s: the batch's last landing reads the layers its own batch's
 crits made); Si's Inksoul record over-counting in c3c7 (62.50, 100.08 s).
 

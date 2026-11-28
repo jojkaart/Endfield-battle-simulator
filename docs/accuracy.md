@@ -28,11 +28,11 @@ commit, and how many logs got better or worse.
 | Logs | Fights | Hits | Plain | Matched | Mismatch | Mean \|damage error\| | Within 5% | As other kit hit |
 |---|---|---|---|---|---|---|---|---|
 | Verified (fixtures/) | 6 | 804 | 78.4% | 99.3% | 0.0% | 1.5% | 6 | 1 |
-| Development (fixtures/pending, holdout.json `development`) | 32 | 17182 | 84.7% | 93.1% | 4.5% | 1.2% | 31 | 63 |
-| Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 13 | 5689 | 82.8% | 93.3% | 5.1% | 5.9% | 9 | 19 |
-| Earlier pending (imported before the hold-out split) | 23 | 11736 | 85.6% | 95.4% | 4.4% | 1.2% | 22 | 38 |
-| Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 4 | 888 | 69.0% | 83.6% | 15.2% | 14.3% | 1 | 22 |
-| All but the hold-outs | 65 | 30610 | 84.4% | 93.8% | 4.7% | 2.0% | 60 | 124 |
+| Development (fixtures/pending, holdout.json `development`) | 32 | 17182 | 84.7% | 93.1% | 4.5% | 1.2% | 31 | 66 |
+| Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 13 | 5689 | 82.8% | 93.3% | 5.1% | 5.9% | 9 | 21 |
+| Earlier pending (imported before the hold-out split) | 23 | 11736 | 85.6% | 95.4% | 4.4% | 1.2% | 22 | 40 |
+| Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 4 | 888 | 69.1% | 83.7% | 15.1% | 14.3% | 1 | 22 |
+| All but the hold-outs | 65 | 30610 | 84.4% | 93.8% | 4.7% | 2.0% | 60 | 129 |
 
 ## Where the total's error lives
 
@@ -44,9 +44,9 @@ over |matched|, so the error is in what lands, not in its scale.
 | Logs | Fights | \|Matched\| | Replay-only | Log-only | One-sided |
 |---|---|---|---|---|---|
 | Verified (fixtures/) | 6 | 1.4% | 0.2% | 0.0% | 1 |
-| Development (fixtures/pending, holdout.json `development`) | 32 | 1.2% | 0.9% | 0.3% | 17 |
+| Development (fixtures/pending, holdout.json `development`) | 32 | 1.2% | 0.9% | 0.4% | 17 |
 | Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 13 | 1.8% | 2.3% | 4.7% | 9 |
-| Earlier pending (imported before the hold-out split) | 23 | 1.1% | 0.8% | 0.4% | 15 |
+| Earlier pending (imported before the hold-out split) | 23 | 1.1% | 0.8% | 0.5% | 16 |
 | Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 4 | 6.7% | 8.9% | 17.2% | 4 |
 
 ## By operator (every log but the hold-outs)
@@ -85,11 +85,11 @@ total (the `share own … operator <id>` keys): a kit's error is matched, a log 
 | chr_0025_ardelia (Ardelia) | 11 | 1470 | 83.5% | 10.0% | 2 | 2.2% | 0.9% | 2.0% | 2.2% | 8.0% | 1d91 0.8 | 1.6% | 0.8% |
 | chr_0026_lastrite (Last Rite) | 4 | 156 | 69.2% | 0.6% | 5 | 1.5% | 1.3% | 1.7% | 1.5% | 38.5% | 9555 0.8 | 1.1% | 1.8% |
 | chr_0027_tangtang (Tangtang) | 2 | 265 | 74.7% | 1.5% | 25 | 4.8% | 4.8% | 4.8% | 4.8% | 35.0% | b7b3 2.8 | 8.1% | 5.0% |
-| chr_0028_wulfa (Rossi) | 11 | 2587 | 79.4% | 3.6% | 1 | 1.1% | 0.9% | 1.1% | 1.0% | 61.7% | 4e5e 0.5 | 1.2% | 0.8% |
+| chr_0028_wulfa (Rossi) | 11 | 2587 | 79.3% | 3.7% | 1 | 1.1% | 0.9% | 1.1% | 1.0% | 61.7% | 4e5e 0.5 | 1.2% | 0.8% |
 | chr_0029_pograni (Pogranichnik) | 5 | 649 | 82.9% | 0.6% | 11 | 0.6% | 0.6% | 0.7% | 0.6% | 12.6% | a9d7 0.3 | 0.6% | 8.9% |
 | chr_0030_zhuangfy (Zhuang Fangyi) | 5 | 1392 | 88.6% | 2.9% | 2 | 0.7% | 0.4% | 0.7% | 0.8% | 86.3% | 4d60 0.3 | 0.5% | 0.4% |
 | chr_0031_mifu (Mi Fu) | 6 | 531 | 85.5% | 4.1% | 14 | 4.9% | 1.0% | 4.7% | 1.5% | 47.7% | f574 4.1 | 2.8% | 2.3% |
-| chr_0032_lizhiyan (Arcane) | 40 | 5688 | 87.7% | 3.4% | 25 | 3.5% | 1.6% | 2.3% | 3.3% | 10.2% | 7b54 0.6 | 1.8% | 4.9% |
+| chr_0032_lizhiyan (Arcane) | 40 | 5688 | 87.6% | 3.4% | 30 | 3.5% | 1.6% | 2.3% | 3.3% | 10.2% | 7b54 0.6 | 1.8% | 5.2% |
 | chr_0033_camille (Camille) | 10 | 1004 | 94.6% | 1.7% | 1 | 4.1% | 0.5% | 3.1% | 2.0% | 6.3% | 7b54 1.9 | 1.6% | 3.5% |
 | chr_0034_typhoea (Typhoeus) | 12 | 2081 | 84.4% | 6.4% | 15 | 2.1% | 0.7% | 2.3% | 2.1% | 75.5% | 9c6e 1.0 | 1.2% | 3.5% |
 | chr_0035_liino (Liino) | 19 | 1469 | 85.2% | 4.6% | 5 | 5.6% | 2.9% | 6.1% | 5.6% | 3.7% | 1cd1 1.2 | 0.9% | 8.6% |

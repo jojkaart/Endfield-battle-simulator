@@ -29,8 +29,10 @@ below ([review-2026-10.md](review-2026-10.md)).
   openCombo's outcomes as an engine record, smoke's wait; its accuracy
   list gains the casts made before their cooldown (26) and the logged
   crits no landing takes (1027; done 2026-11-28: a landing takes its
-  paired hit's crit, `pairedCrits`, 1027 → 6; next the landings' shared
-  offsets, Rossi's bleed ticks +2 frames first); declined for blindness: a hold-out's
+  paired hit's crit, `pairedCrits`, 1027 → 6; the landings' shared
+  offsets 2026-11-28: Arcane's Final Strike lasers at 12–24 frames from the data, Rossi's joined bleed ticks, the
+  Combustion ticks from the log a reading `status-ticks`; next the Combustion series' applications, Typhoeus's
+  floating Final Strike, the lasers' hold in a stop); declined for blindness: a hold-out's
   change split by cast kind) joins the next round once about five new
   reports have collected.
 - **Rule-based rotations** (phases 1 and 2 done; 2026-11-22 the search
