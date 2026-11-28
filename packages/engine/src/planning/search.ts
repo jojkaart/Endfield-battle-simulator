@@ -731,6 +731,7 @@ const STATE_KEY: KeyRules<TimelineState> = {
   // `ticks` a past one is the ticks' phase, which the next tick's frame shows.
   spPausedUntil: (f, env) => (f > env.frame ? f : env.scenario.spTick ? (env.frame - f) % env.scenario.spTick : undefined),
   spTick: "the same in every state of a search (the scenario's sp-regen reading)",
+  spStage: "the same in every state of a search (the scenario's stageSp)",
   controlled: (c, env) => (env.loose ? undefined : c),
   acting: (a, env) => Object.fromEntries(Object.entries(a).map(([op, x]) => [op, x.cast !== undefined ? { ...x, cast: env.rel(x.cast) } : x])),
   chainNext: (c, env) => {

@@ -511,6 +511,8 @@ export interface TimelineState {
   readonly spPausedUntil: number;
   /** Engine assumption `sp-regen` `ticks`: the frames between regeneration ticks (SP.perSecond × spTick / FPS each); absent: continuous. */
   readonly spTick?: number;
+  /** The stage's team-SP settings (TimelineScenario.stageSp), which resources.ts's SP functions read: absent, the ordinary rules (rules.ts SP). */
+  readonly spStage?: StageSp;
   readonly controlled: string;
   /** Per operator: its current (last) action, which gates its next one (actionGate); `skips`: the jumps it took (actionFrame). */
   readonly acting: Readonly<Record<string, Acting>>;
