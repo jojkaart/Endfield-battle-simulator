@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { arr, at, get, int, num, obj, str, type Ctx } from "./fields.ts";
 import { DataError } from "./errors.ts";
 import { parseJsonExact } from "./json.ts";
-import type { PerfectDodge } from "@efsim/engine/core";
+import type { Element, PerfectDodge } from "@efsim/engine/core";
 import { globToRegExp, isSkillFileListed as ALLOWED_SKILL_FILE, slowdownOf } from "./skillData.ts";
 import { DATA_FILES, sourceDir } from "./sources.ts";
 
@@ -42,6 +42,11 @@ export interface RawBuffFile {
    * or they differ.
    */
   readonly damageMask: { readonly checkType: number; readonly mask: number } | null;
+  /**
+   * The elements the buff's damage modifiers can reach (damageModifierElements), or null when one of them reaches
+   * every element (no element condition, or one this reader doesn't know), or the buff has none.
+   */
+  readonly damageElements: readonly Element[] | null;
   /** The buff's own tags (applyTags tagId): what tag checks on it see (e.g. −1757502026, a shield). */
   readonly applyTags: readonly number[];
   /** The buff's own blackboard (key → valueDouble): what its keys read when the creating action doesn't assign them. */
@@ -70,6 +75,77 @@ export interface RawBuffFile {
  */
 const AFFIX_ELEMENTS: Readonly<Record<number, string>> = { 0: "all", 1: "spell", 2: "physical", 3: "natural", 4: "fire", 5: "crystal", 6: "pulse" };
 
+/**
+ * A damage type's element by its number (CheckDamageType's damageType, CheckDamageTypeMask's bit 1 << n), as
+ * skillCompile.ts DAMAGE_ELEMENT reads a DamageAction's: 0 physical, 2 Heat, 3 Electric, 4 Cryo, 6 Nature. The
+ * other bits (1, 5, 7) name no element the logs or the kits have.
+ */
+const DAMAGE_TYPE_ELEMENT: Readonly<Record<number, Element>> = { 0: "physical", 2: "fire", 3: "pulse", 4: "cryst", 6: "natural" };
+const ELEMENT_ORDER: readonly Element[] = ["physical", "fire", "pulse", "cryst", "natural", "ether"];
+
+/**
+ * The elements a buff's damage modifiers reach (RawBuffFile.damageElements): per damageModifier, its condition's
+ * enabled CheckDamageTypeMask (damageTypeMask bits) and CheckDamageType (damageType) intersected; the union over the
+ * modifiers. A modifier is left out where a CompareFloat in its condition fails on a key of the buff's own blackboard
+ * that the file names nowhere else (no action of the buff sets it; no other file of the data names it either, which
+ * tests/buffdata-elements.test.ts checks): Hard 27's stage Electrification
+ * (buff_common_pulse_pulse_conduct_triggered_do) reaches mask 92 (the Arts elements), and physical (mask 129) only
+ * where `if_contain_physicdamage` = 1, which stays its blackboard's 0. Null when a reachable modifier has no element
+ * condition or one with a bit this reader doesn't know, or when none is reachable.
+ */
+function damageModifierElements(j: Record<string, unknown>, text: string): Element[] | null {
+  const modifiers = Array.isArray(j["damageModifier"]) ? (j["damageModifier"] as unknown[]) : [];
+  const blackboard = new Map<string, number>();
+  for (const b of Array.isArray(j["blackboard"]) ? (j["blackboard"] as Record<string, unknown>[]) : []) {
+    if (typeof b["key"] === "string" && typeof b["valueDouble"] === "number") blackboard.set(b["key"], b["valueDouble"]);
+  }
+  const named = (key: string) => text.split(`"${key}"`).length - 1;
+  const literal = (v: unknown): number | null => {
+    const o = (v ?? {}) as Record<string, unknown>;
+    return o["useBlackboardKey"] === true ? null : typeof o["value"] === "number" ? o["value"] : null;
+  };
+  const cmp = (x: number, y: number, code: number): boolean | null => (code === 0 ? x < y : code === 1 ? x <= y : code === 2 ? x > y : code === 3 ? x >= y : code === 4 ? x === y : null);
+  const union = new Set<Element>();
+  let reachable = 0;
+  for (const dm of modifiers) {
+    const cond = ((dm ?? {}) as Record<string, unknown>)["condition"] as Record<string, unknown> | undefined;
+    const actions = (Array.isArray(cond?.["actionData"]) ? (cond["actionData"] as Record<string, unknown>[]) : []).filter((a) => a["isEnable"] === true);
+    // A comparison on a key nothing sets, which its blackboard's value fails: the modifier never acts.
+    const comparisons = actions.filter((a) => String(a["$type"]).includes("Core.CompareFloat+"));
+    const neverActs = comparisons.some((a) => {
+      const va = (a["valueA"] ?? {}) as Record<string, unknown>;
+      const key = va["useBlackboardKey"] === true && typeof va["blackboardKey"] === "string" ? va["blackboardKey"] : null;
+      const y = literal(a["valueB"]);
+      if (key === null || y === null || !blackboard.has(key)) return false;
+      const uses = comparisons.filter((c) => ((c["valueA"] ?? {}) as Record<string, unknown>)["blackboardKey"] === key).length;
+      if (named(key) !== 1 + uses) return false;
+      const v = cmp(blackboard.get(key) as number, y, Number(a["compare"] ?? 0));
+      return v !== null && (a["invertCondition"] === true ? v : !v);
+    });
+    if (neverActs) continue;
+    reachable++;
+    let elements: Set<Element> | null = null;
+    for (const a of actions) {
+      if (a["invertCondition"] === true) continue;
+      const t = String(a["$type"]);
+      let these: Element[] | "unknown" | null = null;
+      if (t.includes("Conditions.CheckDamageTypeMask+")) {
+        const mask = Number(a["damageTypeMask"]);
+        const bits = [...Array(31).keys()].filter((b) => (mask & (1 << b)) !== 0);
+        these = bits.every((b) => DAMAGE_TYPE_ELEMENT[b] !== undefined) ? bits.map((b) => DAMAGE_TYPE_ELEMENT[b] as Element) : "unknown";
+      } else if (t.includes("Conditions.CheckDamageType+")) {
+        const e = DAMAGE_TYPE_ELEMENT[Number(a["damageType"])];
+        these = e ? [e] : "unknown";
+      }
+      if (these === "unknown") return null;
+      if (these) elements = new Set(elements ? these.filter((e) => (elements as Set<Element>).has(e)) : these);
+    }
+    if (!elements) return null;
+    for (const e of elements) union.add(e);
+  }
+  return reachable === 0 ? null : ELEMENT_ORDER.filter((e) => union.has(e));
+}
+
 const ALLOWED = DATA_FILES.json.BuffData.map(globToRegExp);
 
 export function isBuffFileListed(buffId: string): boolean {
@@ -89,7 +165,8 @@ export function readBuffFile(buffId: string): RawBuffFile | null {
   const file = join(sourceDir("rmxlinux"), "Json", "BuffData", `${buffId}.json`);
   if (!existsSync(file)) return null;
   const ctx: Ctx = { source: "rmxlinux", path: `BuffData/${buffId}` };
-  const j = obj(parseJsonExact(readFileSync(file, "utf8")), ctx);
+  const text = readFileSync(file, "utf8");
+  const j = obj(parseJsonExact(text), ctx);
   const ac = at(ctx, "attributeModifier");
   const mods = get(obj(j["attributeModifier"], ac), "attributeModifiers", ac, arr);
   const sc = at(ctx, "stackingSettings");
@@ -147,6 +224,7 @@ export function readBuffFile(buffId: string): RawBuffFile | null {
       maxStackCnt: literalMax,
     },
     damageMask: shared ? { checkType: shared[0] as number, mask: shared[1] as number } : null,
+    damageElements: damageModifierElements(j, text),
     applyTags: (Array.isArray(j["applyTags"]) ? (j["applyTags"] as unknown[]) : []).map((t, i) => get(obj(t, at(at(ctx, "applyTags"), i)), "tagId", at(at(ctx, "applyTags"), i), int)),
     blackboard: Object.fromEntries(
       (Array.isArray(j["blackboard"]) ? (j["blackboard"] as unknown[]) : []).flatMap((b, i) => {
