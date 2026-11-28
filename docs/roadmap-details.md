@@ -677,16 +677,21 @@ whether mostly-assumed matches (Rossi in 4e5e) hold hit by hit.
 [open-problems](open-problems.md#logged-crits-no-landing-takes-the-lost-lines-2026-11-28)):**
 done: an unpinned landing takes the crit of the logged hit the check pairs
 it with (`TimelineScenario.pairedCrits`, the replay made again once its
-casts are settled), LOST 1027 → 6. Next the landings' own shared offsets,
-which no longer cost a crit but are timing leads: Rossi's bleed ticks +2
-frames from their logged ms (25 of 54), Liino's projectiles +2 and +5/+6,
-Laevatain's and Wulfgard's Combustion ticks −2 to −6, Arcane's ultimate
-lasers +2 to +5. Done 2026-11-28 (same-ms round): a ms batch's order
-(Seething Blood's extra `now`, the projectiles' order, engine assumption
-`status-hit-order`); Si's record's condition ruled out as the cause of
-c3c7's over-count. Next there: Xaihi's P1 amp gate (CheckHp ≥ 100% after
-the heal; no log records HP: a reading from the values?), Ardelia's Dolly
-Rush Susceptibility end in c3c7 (48.68 s), 2fd9 43.68 s's Stagger bar
+casts are settled), LOST 1027 → 6. The landings' own shared offsets
+(2026-11-28, [open-problems](open-problems.md#trigger-made-landings-off-their-logged-hits-by-a-shared-offset-2026-11-28)):
+Arcane's Final Strike lasers at 12, 16, 20, 24 frames (target_mark ticks at
+once), Rossi's bleed ticks the placement joined to the tick before
+(loggedJoinedTicks), the Combustion ticks from the log a reading
+(`status-ticks` `logged`, mixed verdicts); Liino's volley no constant (her
+projectiles' flight). Next: why each Combustion series' phase is off (its
+application), Typhoeus's floating attack 5 lasers 19 frames after her
+projectile's hit, the lasers' hold in a stop, Arcane's INT lasers 2 frames
+late against a flushed cast event. Done 2026-11-28 (same-ms round): a ms
+batch's order (Seething Blood's extra `now`, the projectiles' order, engine
+assumption `status-hit-order`); Si's record's condition ruled out as the
+cause of c3c7's over-count. Next there: Xaihi's P1 amp gate (CheckHp ≥ 100%
+after the heal; no log records HP: a reading from the values?), Ardelia's
+Dolly Rush Susceptibility end in c3c7 (48.68 s), 2fd9 43.68 s's Stagger bar
 (1.25 under the log's), and the general `now` (docs/tried/2026-11-28-trigger-hits-at-once.diff:
 six non-Rossi logs worse, read them hit by hit).
 

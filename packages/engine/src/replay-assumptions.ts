@@ -92,6 +92,15 @@ export const REPLAY_ASSUMPTIONS: readonly EngineAssumption[] = [
     },
   },
   {
+    id: "status-ticks",
+    question: "Does the log check's replay take the enemy's Combustion ticks from the log's, as it takes a kit buff's ticks its hits show (KitBuff.ticksShownByHits)?",
+    default: "own",
+    readings: {
+      own: "no: each Combustion ticks on the replay's clock from its application (the replay until 2026-11-28)",
+      logged: "yes: a tick due within half an interval of a logged tick of its applier's comes at it, its end moved as far (holdinputs.ts heldStatusTicks)",
+    },
+  },
+  {
     id: "logged-purges",
     question: "Does the enemy shed the team's debuffs at once where the log shows them all gone together (a stage's phase change), or where one of several targets under one id dies?",
     default: "log-kills",

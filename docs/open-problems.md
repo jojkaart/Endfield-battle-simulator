@@ -177,6 +177,41 @@ the others' stops between; `zmdlogs replay <fixture> --windows <operator>`, `zmd
   record food, and a cooldown food changes no damage, so fit-build can't see it). Not testable by hand: the differences
   are about 1 s.
 
+## Trigger-made landings off their logged hits by a shared offset (2026-11-28)
+
+**Shows** (scripts/probes/trigger-offsets/dump.ts at c29f857: every unpinned landing the check pairs with a logged
+hit, its frame against the hit's; offsets.ts by kind, series.ts per firing): Arcane's Cluster Strike lasers +1 to +5
+(108 of 168), Rossi's bleed ticks +1 to +3 (63 of 354), Laevatain's Combustion ticks −2 to −6 (85 of 224) and +2 to +4
+(28), Wulfgard's likewise (121), Liino's volley −16 to +15 (479, no mode but 0/+1).
+
+- **Fixed: Arcane's lasers from the data** (docs/journal/2026-11-28-14-trigger-made-landings-off-their-logged-hits-arcane-s-lasers.md):
+  the Final Strike path's target_mark (0.1 s) ticks once at once (waitFirstTriggerInterval false), so the lasers come
+  at 12, 16, 20, 24 frames as the Finisher path's, not 15–27; the firings with all four lasers average 12.0 frames to
+  the first from the strike's logged ms. Mean landing − logged 2.5 → 0.8 frames.
+- **Fixed: Rossi's bleed ticks the placement joined to the tick before** (same entry): holdinputs.ts loggedJoinedTicks,
+  a joined tick's start brings a tick forward by the log's flush grain (4 frames) at most. 274 → 351 of 356 at their
+  logged frame.
+- **Registered, not the default: Combustion ticks from the log** (replay assumption `status-ticks` `logged`,
+  heldStatusTicks): 15 → 211 of 224 (Laevatain), 7 → 116 of 121 (Wulfgard) at their logged frame; verdicts mixed
+  (development 3 better, 1 worse, 2 mixed; hold-outs 1 better, 2 worse; the aggregates the same).
+- **Worse, explained:** the laser change moves firings inside a time stop (79cc 30.37 s, c83c 51.90 s, 012a 33.13 s,
+  489c 36.90 s: the replay holds the lasers less than the game, 16 frames against 19–22, which the old 3-frame lead
+  partly hid) and Typhoeus's floating attack 5 firings (af7b 73.60 s, 1d91, fc63 97.57 s, 9090 120.33 s: the first
+  laser 19 frames after her projectile's logged hit, not 12); 489c also through the hidden holds placed from the
+  bleed's clock (`node scripts/cli-ab.ts HEAD --holds 489c`: its first unit 15.56 → 15.98 s).
+- **Ruled out:** a per-kind constant for Liino's volley: her projectiles' flight isn't in the export, and the logged
+  volleys bunch (most often four hits at the first ms, two 3 frames later) against the launch frames 24–33; a later
+  slot's landing as a tick start brought the volleys 4–9 frames early (tried in this round, dropped). Joined ticks
+  bringing a tick forward by half an interval: 8f32's 70.85 s tick 8 frames early, an unlogged hold after, ended its
+  Razor Clawmark 1 s early (plain 434 → 427).
+- **Still possible:** the Combustion series' cause: each series' application off the game's (a hit logged at its
+  stop's end, a trigger's landing), or the tick clock (the logged gaps 0.99 s on average, tick-gaps.ts; the bleed's
+  too); which hit of Typhoeus's floating attack 5 carries the Final Strike (its later projectile?); the lasers' hold
+  in a stop (world: true, the replay's stop shorter); Arcane's INT lasers (laser_wait, ticksLoggedAs): the logged cast
+  event and the first laser share a flush (0.0–0.2 frames apart in 6 of 15 firings), the replay's lasers 2 frames
+  late, not taken from the landings (a tick taken early would leave the event a combo press: replayrun.ts makeCast's
+  loggedTick finds no buff).
+
 ## Logged crits no landing takes: the LOST lines (2026-11-28)
 
 **Shows** (round 24's LOST lines, `zmdlogs decisions --all` at d3efc26; scripts/probes/crits/lost-crits.ts breaks
@@ -227,10 +262,7 @@ gear set's on-crit, from her bleed ticks, their Seething Blood extras and her Co
   it. In c3c7: whom Xaihi's amp reaches (no log records HP), Ardelia's Dolly Rush Susceptibility at 48.68 s, Last
   Rite's non-crit phantom at 56.18 s ×0.844 the log's 7,174. Every trigger's frame-0 hits at once (the general `now`):
   tried, Rossi's logs better but 7910, 04d4, d4fb, d9e5, 00ae, 4d60 worse (docs/tried/2026-11-28-trigger-hits-at-once.diff).
-- **Timing leads, not fixed here (the landings themselves off by a shared offset; the crits no longer depend on
-  it):** Rossi's bleed ticks +2 frames from their logged ms (25 of 54 LOST ones), +3 (11); Liino's projectiles +2
-  (36 of 203) and +5/+6 (52); Laevatain's Combustion ticks −2 to −6 (85 of 184), +2 to +4 (28); Arcane's ultimate
-  lasers +2 to +5 (43 of 71). `node scripts/probes/crits/lost-crits.ts -v` at d3efc26 lists each with its offset.
+- **Timing leads:** fixed in part, "Trigger-made landings off their logged hits by a shared offset" (above).
 
 ## Combo windows: INSIDE flags where the replay's window is shut at the press (2026-11-28)
 

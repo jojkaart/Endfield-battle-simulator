@@ -32,7 +32,7 @@ import type { ReplayTargets } from "./targets.ts";
 import { REPLAY_EDGE_MS, type AppliedStop, type BuffTrace, type Change, type KitWindow, type StackTrace, type StatusTrace, type TriggerTrace, type WindowTrace } from "./replayrecord.ts";
 import { comboHoldSpans, placeHolds, withoutGaps, statusBounds, statusLanes, tickBounds, type ClockWhy, type HoldBound, type PlacedHolds } from "./holds.ts";
 import { type ReplayedCast, assembleCasts, batchedFrame, controlledFromLog, frameOf, listedWithValues, pullingPresses, replayedCasts, replayStops } from "./castassembly.ts";
-import { HIDDEN_HOLD_SHARE, type LoggedLaneEnds, type TickEvents, consumedStatuses, endFollowsTick, heldTicks, heldToLoggedEnds, loggedLaneEnds, loggedPurges, loggedTickFrames, loggedTickLandings, msOfFrame, purgedByLog, runBounds, statusInstances } from "./holdinputs.ts";
+import { HIDDEN_HOLD_SHARE, type LoggedLaneEnds, type TickEvents, consumedStatuses, endFollowsTick, heldStatusTicks, heldTicks, heldToLoggedEnds, loggedJoinedTicks, loggedStatusTicks, loggedLaneEnds, loggedPurges, loggedTickFrames, loggedTickLandings, msOfFrame, purgedByLog, runBounds, statusInstances } from "./holdinputs.ts";
 import { type CritSource, buffDecidability, critTriggers, layerCrits, shownCrits, valueCrits } from "./replaycrits.ts";
 import { type CastFlag, type ConsumedBuffs, type JumpDrop, MISSED_ROUNDS, type MissedCast, type WindowOpener, type EarlyCast, type ReplayInput, type ReplayRun, type SkippedCast, type TailKept, cutTails, loggedEnemyHp, makeCast, missedCasts, replayOnce, runOptionsAt, runStateAt } from "./replayrun.ts";
 import { NO_LANDING } from "./replaykeys.ts";
@@ -460,8 +460,10 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
   const purges = purgeReading === "log" || purgeReading === "log-kills" ? [...new Set([...loggedPurges(fx), ...(purgeReading === "log-kills" ? killPurges(fx, opts.assume) : [])])].sort((a, b) => a - b) : [];
   // Kit assumptions on KitBuff.targetCheck: an entity-held debuff ends at its entity's check after the enemy left (targetLosses).
   const losses = targetLosses(kits, fx, opts.assume);
-  const held = (st: TimelineState, frame: number) => lostTargets(purgedByLog(heldToLoggedEnds(heldTicks(st, frame, tickEvents), frame, laneEnds, kitDefs), frame, purges), frame, losses);
-  const tickEvents: TickEvents = { events: loggedTickFrames(kits, logged), landings: loggedTickLandings(kits, placement), endFollows: endFollowsTick(kits) };
+  // Replay assumption status-ticks: with `logged`, the enemy's Combustion ticks taken from the log's (heldStatusTicks).
+  const statusTicks = readingOf(opts.assume, "status-ticks") === "logged" ? loggedStatusTicks(fx) : new Map<string, number[]>();
+  const held = (st: TimelineState, frame: number) => lostTargets(purgedByLog(heldToLoggedEnds(heldStatusTicks(heldTicks(st, frame, tickEvents), frame, statusTicks), frame, laneEnds, kitDefs), frame, purges), frame, losses);
+  const tickEvents: TickEvents = { events: loggedTickFrames(kits, logged), landings: loggedTickLandings(kits, placement), joined: loggedJoinedTicks(kits, placement), endFollows: endFollowsTick(kits) };
   const shownByHits = shownCrits(kits, fx, placement);
   const byLayers = new Map([...shownByHits, ...layerCrits(kits, fx, placement, shownByHits)]);
   const byValues = valueCrits(kits, fx, placement, byLayers);

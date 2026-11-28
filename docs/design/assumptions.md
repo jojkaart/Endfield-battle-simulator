@@ -326,6 +326,21 @@ not by simulations.
   total 0.1 point further), af7b worse (a total 0.7 → 0.8%); earlier pending 7 better, 3 mixed; verified b7b3 better;
   hold-outs 3 better, 1 mixed (plain +3, its total moved), none worse
 
+## status-ticks
+
+The development logs' Combustion tick series sit a constant 2–12 frames off their logged ticks, series by series
+(scripts/probes/trigger-offsets/dump.ts and offsets.ts at c29f857: Laevatain's 224 paired ticks 15 at their logged
+frame, 85 at −2 to −6, 28 at +2 to +4; pending/zmdlogs-458b03609665.json 113.65–117.56 s +9 to +12,
+fixtures/zmdlogs-012ae1c80ae6.json 23.15–27.15 s −2): each series' application placed off the game's on the replay's
+clock (a hit logged at its stop's end, a trigger's landing), its ticks a second apart from there. The logged gaps are
+0.99 s on average (tick-gaps.ts: 223 gaps under 1.15 s, median 990 ms), so a drift adds to some series. Read only by
+the log check's replay (packages/logs holdinputs.ts heldStatusTicks, buffreplay.ts), not by simulations.
+
+- `own`: (the replay until 2026-11-28) each Combustion on the replay's clock from its application
+- `logged`: as a kit buff whose hits show its ticks (KitBuff.ticksShownByHits, heldTicks): a tick due within half an
+  interval of a logged tick of its applier's is held or brought to it, its end moved as far (one buff timer gives both);
+  the paired ticks at their logged frame 15 → 211 of 224 (Laevatain), 7 → 116 of 121 (Wulfgard)
+
 ## logged-purges
 
 No kit rule ends them there. Read only by the log check's replay (packages/logs holdinputs.ts loggedPurges,

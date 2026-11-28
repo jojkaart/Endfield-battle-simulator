@@ -4,7 +4,7 @@
 // (runBounds, statusInstances, consumedStatuses; holds.ts places them). Split from buffreplay.ts (improvement round 14).
 
 import {
-  activeAt, advance, everyTarget, FPS, reaches,
+  activeAt, advance, allActions, COMBUSTION_TICK_FRAMES, everyTarget, FPS, reaches,
   type ActiveBuff, type KitBuff, type OperatorKit, type ReactionRecord, type TimelineContext, type TimelineState,
 } from "@efsim/engine";
 import { TARGET_SIDE_ZONES, type LogFixture } from "./zmdlogs.ts";
@@ -102,10 +102,48 @@ export function loggedTickLandings(kits: readonly OperatorKit[], placement: Plac
   return out;
 }
 
+/**
+ * The starts of the ticks the placement joined to an earlier tick's cast, per `owner|buff` (buffs with
+ * KitBuff.ticksShownByHits): each landing of a trigger on the buff's ticks at its first slot's frame that joined a cast
+ * placed before it (PlacedHit.joined), its logged frame less that frame. Such a landing is a tick of its own the
+ * loggedTickLandings starts leave out: 2fd915292bb7's bleed ticks 0.91–0.93 s after a tick logged late in a batch (the
+ * log's ms a flush, no earlier than the tick), six of them, which the replay landed 2–4 frames late. A later slot's
+ * landing isn't read as a start: Liino's volleys land bunched against their launch frames (24–33: most often four at the
+ * first ms, two 3 frames later; their projectiles' flight isn't in the export), their starts from it 4–9 frames early.
+ */
+export function loggedJoinedTicks(kits: readonly OperatorKit[], placement: Placement): Map<string, number[]> {
+  const out = new Map<string, number[]>();
+  for (const k of kits) for (const t of k.triggers) {
+    if (t.on.event !== "buffTick" || !("buff" in t.on)) continue;
+    const buff = t.on.buff;
+    if (!k.buffs.some((d) => d.id === buff && d.ticksShownByHits)) continue;
+    const group = `trigger:${t.id}`;
+    const first = allActions(t.do).flatMap((a) => (a.kind === "hits" ? a.hits : []))[0];
+    const firstFrame = first?.frames?.[0] ?? 0;
+    const frames: number[] = [];
+    for (const [h, p] of placement.hits) if (p.joined && p.cast.operator === k.operator && p.cast.group === group && (p.frame ?? firstFrame) === firstFrame) frames.push(frameOf(h.t) - firstFrame);
+    const key = `${k.operator}|${buff}`;
+    if (frames.length) out.set(key, [...new Set([...(out.get(key) ?? []), ...frames])].sort((a, b) => a - b));
+  }
+  return out;
+}
+
+/**
+ * How far (frames) a joined tick's logged start (loggedJoinedTicks) brings a tick the replay has due later: the log's
+ * flush grain (its ms in steps of about 100 ms, docs/design/data.md "What the log records", and the frame's rounding),
+ * the lateness of the tick before it that set the replay's phase (2fd915292bb7: 1–4 frames). A larger lead is no
+ * flush's: 8f3215963333's 70.85 s tick 8 frames before the replay's, then 1.66 s to the next logged one (an unlogged
+ * hold), where bringing ticks forward by 8 and 12 frames ended its Razor Clawmark 1 s early (seven hits lost its DMG
+ * Taken, plain 434 → 427).
+ */
+const JOINED_EARLY_FRAMES = 4;
+
 /** The logged moments of buffs' ticks: cast events (loggedTickFrames) and the starts of landings ticks fired (loggedTickLandings). */
 export interface TickEvents {
   readonly events: ReadonlyMap<string, readonly number[]>;
   readonly landings: ReadonlyMap<string, readonly number[]>;
+  /** The starts of the ticks the placement joined to an earlier tick's cast (loggedJoinedTicks): they bring a tick forward by JOINED_EARLY_FRAMES at most. */
+  readonly joined?: ReadonlyMap<string, readonly number[]>;
   /** The `owner|buff` keys whose end follows their tick (KitBuff.endFollowsTick), each with its children's ids (KitBuff.childOf). */
   readonly endFollows?: ReadonlyMap<string, ReadonlySet<string>>;
 }
@@ -140,7 +178,8 @@ export function heldTicks(st: TimelineState, frame: number, ticks: TickEvents): 
     const [n, every] = [b.nextTick, b.every];
     if (n === undefined || every === undefined || b.cast !== undefined) return b;
     const shown = landings.get(key);
-    const early = shown?.find((x) => x <= frame && x >= st.frame && x < n && n - x <= every / 2);
+    const joined = ticks.joined?.get(key) ?? [];
+    const early = shown?.find((x) => x <= frame && x >= st.frame && x < n && n - x <= every / 2) ?? joined.find((x) => x <= frame && x >= st.frame && x < n && n - x <= JOINED_EARLY_FRAMES);
     const children = ticks.endFollows?.get(key);
     const move = (to: number) => {
       changed = true;
@@ -153,7 +192,7 @@ export function heldTicks(st: TimelineState, frame: number, ticks: TickEvents): 
     // (ticksShownByHits) waits at most half an interval, or a short-interval buff's tick takes the next one's hit
     // (Rossi's bleed in 489c0be3e162).
     const held = (events.get(key) ?? []).filter((x) => x - n <= Math.max(every / 2, TICK_HOLD_FRAMES));
-    const frames = [...held, ...(shown ?? []).filter((x) => x - n <= every / 2)];
+    const frames = [...held, ...[...(shown ?? []), ...joined].filter((x) => x - n <= every / 2)];
     if (!frames.length || n > frame) return b;
     const e = frames.filter((x) => x > n).sort((x, y) => x - y)[0];
     if (e === undefined) return b;
@@ -163,6 +202,46 @@ export function heldTicks(st: TimelineState, frame: number, ticks: TickEvents): 
   let buffs = buffs0;
   for (const { b, moved, children } of moves) buffs = withChildren(buffs.map((x) => (x === moved ? b : x)), b, moved, children);
   return { ...st, buffs };
+}
+
+/** The logged Combustion ticks (buff_common_burning_status hits) per operator, frames in order (heldStatusTicks). */
+export function loggedStatusTicks(fx: Pick<LogFixture, "hits">): Map<string, number[]> {
+  const out = new Map<string, number[]>();
+  for (const h of fx.hits) if (h.event === COMBUSTION_TICK_EVENT) out.set(h.operator, [...(out.get(h.operator) ?? []), frameOf(h.t)]);
+  for (const [k, v] of out) out.set(k, [...new Set(v)].sort((a, b) => a - b));
+  return out;
+}
+
+const COMBUSTION_TICK_EVENT = "buff_common_burning_status";
+
+/**
+ * The enemy's Combustion ticks held to the log's (replay assumption status-ticks `logged`), as heldTicks holds a kit
+ * buff's whose hits show them: a tick the replay has due by `frame` less than half an interval before a logged tick of
+ * its applier's comes at that tick, and one due less than half an interval after a logged tick between the state's
+ * frame and `frame` comes at it (no earlier than the state's frame); its end moves as far (one buff timer gives both).
+ * Each series keeps the phase its application gave it on the replay's clock otherwise: the development logs' series sit
+ * a constant 2–12 frames off their logged ticks (458b03609665 113.65–117.56 s +9 to +12, 012ae1c80ae6 23.15–27.15 s −2;
+ * scripts/probes/trigger-offsets), each a series' application placed off the game's, the logged gaps 0.99 s on
+ * average (tick-gaps.ts).
+ */
+export function heldStatusTicks(st: TimelineState, frame: number, logged: ReadonlyMap<string, readonly number[]>): TimelineState {
+  if (logged.size === 0) return st;
+  let changed = false;
+  // The current target's only (tests/enemy-readers.test.ts): the log's ticks are by applier, not by target, so in a
+  // fight read per target the others keep their own clocks.
+  const statuses = st.enemy.statuses.map((x) => {
+    const n = x.nextTickAt;
+    const ticks = logged.get(x.operator);
+    if (n === undefined || !ticks || n > x.expiresAt) return x;
+    const half = COMBUSTION_TICK_FRAMES / 2;
+    const early = ticks.find((t) => t <= frame && t >= st.frame && t < n && n - t <= half);
+    const late = n <= frame ? ticks.find((t) => t > n && t - n <= half) : undefined;
+    const to = early !== undefined ? Math.max(early, st.frame) : late;
+    if (to === undefined || to === n) return x;
+    changed = true;
+    return { ...x, nextTickAt: to, expiresAt: x.expiresAt + (to - n) };
+  });
+  return changed ? { ...st, enemy: { ...st.enemy, statuses } } : st;
 }
 
 /** One run of a listed game buff (one source, start and holder): its last listed hit (loggedLaneEnds), ms. */
