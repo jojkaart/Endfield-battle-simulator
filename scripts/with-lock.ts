@@ -18,12 +18,15 @@
 //                        a test suite or another short job)
 //        --exclusive     a timing run (npm run bench): no short job runs beside it
 //        node scripts/with-lock.ts --status        the queue now: who holds the lock, who waits, for how long, estimates
+//        node scripts/with-lock.ts --history [h]   the last h hours (24) of the lock's runs: per job its runs, median
+//                                                  run, median and longest wait, its lock time, and what the waits
+//                                                  were spent behind (round 25; runs before round 25 have no wait)
 // Exit code: the command's.
 
 import { loadavg } from "node:os";
 import { basename, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { LOCK_KINDS, queueStatus, runLockedAsync, type LockKind } from "./testlock.ts";
+import { historyStatus, LOCK_KINDS, queueStatus, runLockedAsync, type LockKind } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
 
 const load = () => loadavg().map((x) => x.toFixed(1)).join(" ");
@@ -48,6 +51,12 @@ async function main(argv: string[]): Promise<number> {
     process.stdout.write(queueStatus() + "\n");
     return 0;
   }
+  if (argv[0] === "--history") {
+    const hours = argv[1] === undefined ? 24 : Number(argv[1]);
+    if (!(hours > 0)) throw new Error("--history takes a number of hours");
+    process.stdout.write(historyStatus(hours) + "\n");
+    return 0;
+  }
   let kind: LockKind = "job";
   let batch = false;
   let exclusive = false;
@@ -65,7 +74,7 @@ async function main(argv: string[]): Promise<number> {
     else throw new Error(`with-lock: unknown option ${flag}`);
   }
   if (!argv.length) {
-    process.stderr.write("usage: node scripts/with-lock.ts [--kind job|short|tests|premerge] [--exclusive] [--name <job>] [--batch] <command> [args…] | --status\n");
+    process.stderr.write("usage: node scripts/with-lock.ts [--kind job|short|tests|premerge] [--exclusive] [--name <job>] [--batch] <command> [args…] | --status | --history [hours]\n");
     return 2;
   }
   const warning = batch ? "" : batchWarning(argv);

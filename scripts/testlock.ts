@@ -127,22 +127,84 @@ export function waitingFor(order: readonly Ticket[], mine: Ticket): Ticket[] {
   return [...ahead.filter((t) => !mainLane(t)), ...(head && !shortMayJoin(head) ? [head] : [])];
 }
 
-/** A command's job name for the duration history: `efsim <command>` for the CLI, else the script's or program's name. */
+/**
+ * A command's job name for the duration history: `efsim <command>` for the CLI, else the script's or program's name;
+ * vitest by what it runs (round 25: premerge's two steps, ~10 and ~5 min, shared one "vitest" median, so every
+ * estimate behind a premerge was off by minutes): `vitest logs` (vitest.logs.config.ts), `vitest related`, `vitest
+ * files` (named test files: a re-run, the knock-on tests), else `vitest`.
+ */
 export function jobLabel(command: readonly string[]): string {
   const words = command.filter((w) => !w.startsWith("-") && !["node", "npx", "npm", "run", "exec", "flock"].includes(basename(w)));
   const main = words.findIndex((w) => /packages\/cli\/src\/main\.ts$/.test(w) || w === "efsim");
   if (main >= 0) return `efsim ${words[main + 1] ?? ""}`.trim();
+  if (basename(words[0] ?? "") === "vitest") {
+    if (command.some((w) => /vitest\.logs\.config\.ts$/.test(w))) return "vitest logs";
+    if (words[1] === "related") return "vitest related";
+    if (words.slice(1).some((w) => /\.test\.ts$/.test(w))) return "vitest files";
+    return "vitest";
+  }
   return basename(words[0] ?? command[0] ?? "?");
 }
 
-/** One finished run, as the history keeps it. */
-interface Past {
+/**
+ * One finished run, as the history keeps it: its job key and run time; since round 25 also when it was claimed, how
+ * long it waited, its worktree and the jobs that were ahead of it when it arrived (their keys), so `node
+ * scripts/with-lock.ts --history` can say what the waits were for. Older lines carry only key and ms.
+ */
+export interface Past {
   readonly key: string;
   readonly ms: number;
+  readonly waited?: number;
+  /** When the run started (claimed), ms since the epoch. */
+  readonly at?: number;
+  readonly worktree?: string;
+  /** The job keys of the tickets it waited for when it arrived (waitingFor). */
+  readonly ahead?: readonly string[];
 }
 
 const historyFile = (lock: string) => `${lock}.history.jsonl`;
 const keyOf = (t: Pick<Ticket, "kind" | "label" | "command">) => `${t.kind}:${t.label ?? jobLabel(t.command.split(" "))}`;
+
+const median = (xs: readonly number[]) => {
+  const s = [...xs].sort((a, b) => a - b);
+  return s.length ? (s[Math.floor((s.length - 1) / 2)] as number) : 0;
+};
+
+/**
+ * What the queue's waits were for over the last `hours` (round 25: the test lock's queue was the round's largest
+ * cost, 20–66 min per locked job, and its history kept only run times): per job key, the runs, their median and
+ * longest wait and median run; then the lock's busy time by job key (what the others waited behind), and which keys
+ * the waits were spent behind (each waiting run's wait split evenly over the keys ahead of it when it arrived).
+ * Lines written before round 25 have no wait and are counted in the busy time only.
+ */
+export function historyReport(history: readonly Past[], now = Date.now(), hours = 24): string[] {
+  const since = now - hours * 3600_000;
+  const recent = history.filter((p) => p.at === undefined || p.at >= since);
+  const timed = recent.filter((p) => p.waited !== undefined && p.at !== undefined);
+  const out = [`test lock history: ${recent.length} run(s) in the file's last ${history.length} line(s), ${timed.length} with their wait (the last ${hours} h; lines before round 25 have none)`];
+  if (!recent.length) return out;
+  const keys = [...new Set(recent.map((p) => p.key))];
+  const rows = keys
+    .map((k) => {
+      const runs = recent.filter((p) => p.key === k);
+      const waits = runs.flatMap((p) => (p.waited !== undefined ? [p.waited] : []));
+      return { k, n: runs.length, busy: runs.reduce((s, p) => s + p.ms, 0), run: median(runs.map((p) => p.ms)), wait: waits.length ? median(waits) : undefined, maxWait: waits.length ? Math.max(...waits) : undefined };
+    })
+    .sort((a, b) => b.busy - a.busy);
+  const w = Math.max(...rows.map((r) => r.k.length));
+  out.push(`  ${"job".padEnd(w)}  runs  run (median)  wait (median, longest)  lock time`);
+  for (const r of rows) out.push(`  ${r.k.padEnd(w)}  ${String(r.n).padStart(4)}  ${minutes(r.run).padStart(12)}  ${(r.wait === undefined ? "–" : `${minutes(r.wait)}, ${minutes(r.maxWait ?? 0)}`).padStart(22)}  ${minutes(r.busy).padStart(9)}`);
+  const behind = new Map<string, number>();
+  for (const p of timed) {
+    const ahead = p.ahead ?? [];
+    for (const a of ahead) behind.set(a, (behind.get(a) ?? 0) + (p.waited as number) / ahead.length);
+  }
+  const total = timed.reduce((s, p) => s + (p.waited as number), 0);
+  if (total > 0) {
+    out.push(`  the waits (${minutes(total)} in all) were spent behind: ${[...behind].sort((a, b) => b[1] - a[1]).map(([k, ms]) => `${k} ${minutes(ms)}`).join(", ") || "nothing recorded"}`);
+  }
+  return out;
+}
 
 function readHistory(lock: string): Past[] {
   try {
@@ -249,6 +311,25 @@ export function describeTicket(t: Ticket): string {
   return `${t.worktree} (${t.kind}${t.exclusive ? ", exclusive" : ""}: ${cmd})`;
 }
 
+/**
+ * What a job queued now would wait and run (ms), by the queue's tickets and the history (round 25: `npm run merge`
+ * ran its tests without saying the wait, and the Bash tool's limit killed it in the queue); null without a lock.
+ */
+export function queueEstimate(kind: LockKind, label: string, now = Date.now()): { readonly waitMs: number; readonly runMs: number } | null {
+  const lock = testLockFile();
+  if (!lock) return null;
+  const mine: Ticket = { pid: -1, boot: bootId(), kind, worktree: basename(ROOT), command: label, arrival: now, label };
+  const order = queueOrder([...liveTickets(queueDir(lock)).map((x) => x.ticket), mine]);
+  const history = readHistory(lock);
+  return { waitMs: estimateWait(order, mine, history, now), runMs: expectedMs(history, mine) };
+}
+
+/** The history report (historyReport) of this repository's lock, for `node scripts/with-lock.ts --history [hours]`. */
+export function historyStatus(hours = 24, now = Date.now()): string {
+  const lock = testLockFile() ?? join(gitCommonDir() ?? "", "efsim-tests.lock");
+  return historyReport(readHistory(lock), now, hours).join("\n");
+}
+
 /** The queue now, a line per ticket in order (for `node scripts/with-lock.ts --status`). */
 export function queueStatus(now = Date.now()): string {
   const lock = testLockFile();
@@ -280,7 +361,18 @@ export interface LockOptions {
   readonly exclusive?: boolean;
   /** The job name for the history (default jobLabel of the command). */
   readonly label?: string;
+  /**
+   * Checked every CHECK_MS while waiting (round 25: snapshots:update waited 21 min, then refused for a change made in
+   * the first minute): a reason (a line) gives up the wait at once, the ticket released, nothing run, exit status 3;
+   * null waits on.
+   */
+  readonly check?: () => string | null;
 }
+
+/** How often a waiter runs its LockOptions.check (ms). */
+export const CHECK_MS = 20_000;
+/** The exit status of a run whose LockOptions.check gave up the wait. */
+export const GAVE_UP = 3;
 
 /** A waiter's state between polls (shared by the synchronous and asynchronous waits). */
 class Waiter {
@@ -292,6 +384,8 @@ class Waiter {
   readonly opts: LockOptions;
   private lastBeat: number;
   private announced = false;
+  /** The job keys it waited for when it arrived (Past.ahead). */
+  private aheadAtArrival: string[] | undefined;
   constructor(lock: string, command: readonly string[], opts: LockOptions) {
     this.lock = lock;
     this.opts = opts;
@@ -311,6 +405,7 @@ class Waiter {
     const order = queueOrder(liveTickets(this.dir).map((x) => x.ticket));
     if (!order.some((t) => same(t, this.mine))) writeFileSync(this.file, JSON.stringify(this.mine)); // pruned by mistake (a clock or boot oddity): back in
     const now = Date.now();
+    this.aheadAtArrival ??= waitingFor(order, this.mine).map(keyOf);
     if (mayGo(order, this.mine)) {
       writeFileSync(this.file, JSON.stringify({ ...this.mine, claimed: now }));
       if (this.announced) say(`${this.opts.who}: the test lock's turn came after ${minutes(now - this.mine.arrival)}`);
@@ -346,7 +441,8 @@ class Waiter {
     rmSync(this.file, { force: true });
     if (claimed === undefined) return;
     try {
-      appendFileSync(historyFile(this.lock), JSON.stringify({ key: keyOf(this.mine), ms: Date.now() - claimed } satisfies Past) + "\n");
+      const past: Past = { key: keyOf(this.mine), ms: Date.now() - claimed, waited: claimed - this.mine.arrival, at: claimed, worktree: this.mine.worktree, ahead: this.aheadAtArrival ?? [] };
+      appendFileSync(historyFile(this.lock), JSON.stringify(past) + "\n");
     } catch {
       // the history is only for estimates
     }
@@ -380,7 +476,20 @@ export async function runLockedAsync(command: readonly string[], opts: LockOptio
   };
   for (const sig of Object.keys(SIGNALS) as (keyof typeof SIGNALS)[]) process.on(sig, onSignal);
   try {
-    if (w) while (!w.poll()) await sleepAsync(POLL_MS);
+    let lastCheck = Date.now();
+    if (w)
+      while (!w.poll()) {
+        if (opts.check && Date.now() - lastCheck >= CHECK_MS) {
+          lastCheck = Date.now();
+          const why = opts.check();
+          if (why !== null) {
+            w.finish(undefined);
+            process.stderr.write(`${opts.who}: gave up the wait after ${minutes(Date.now() - w.mine.arrival)}, nothing ran: ${why}\n`);
+            return GAVE_UP;
+          }
+        }
+        await sleepAsync(POLL_MS);
+      }
     claimed = Date.now();
     const [cmd, ...args] = (w ? w.chain(command) : [...command]) as [string, ...string[]];
     return await new Promise<number>((done) => {
@@ -399,9 +508,10 @@ export function heldEnv(): NodeJS.ProcessEnv {
   return { ...process.env, EFSIM_TEST_LOCK_HELD: "1" };
 }
 
-// Usage: node scripts/testlock.ts --kind <kind> --who <name> [--done <job>] -- <command> [args…]
+// Usage: node scripts/testlock.ts --kind <kind> --who <name> [--done <job>] [--label <job name>] -- <command> [args…]
 //   runs the command under the lock, printing nothing but the heartbeat (stderr) and, when killed with --done, the
-//   killed marker (premerge runs its vitest steps so); by hand, use scripts/with-lock.ts.
+//   killed marker (premerge runs its vitest steps so); --label names the job in the history (its estimates); by hand,
+//   use scripts/with-lock.ts.
 async function main(argv: string[]): Promise<number> {
   const sep = argv.indexOf("--");
   const opt = (name: string) => {
@@ -415,7 +525,8 @@ async function main(argv: string[]): Promise<number> {
     return 2;
   }
   const done = opt("--done");
-  return runLockedAsync(command, { kind, who: opt("--who") ?? "testlock", cwd: process.cwd(), ...(done ? { done } : {}) });
+  const label = opt("--label");
+  return runLockedAsync(command, { kind, who: opt("--who") ?? "testlock", cwd: process.cwd(), ...(done ? { done } : {}), ...(label ? { label } : {}) });
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

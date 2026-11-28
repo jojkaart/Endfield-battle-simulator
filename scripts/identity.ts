@@ -21,6 +21,7 @@ import { parseArgs } from "node:util";
 import { isHoldoutKey, readSplit } from "./accuracy.ts";
 import { atCommit, removeAtCommit, snapshotCommit } from "./at-commit.ts";
 import { logKeys, pool } from "./measure.ts";
+import { answerCache } from "./answer-cache.ts";
 import type { MeasureAnswer, MeasureJob } from "./measure-worker.ts";
 import { runLockedAsync, testLockFile } from "./testlock.ts";
 import { endRun, startRun } from "./runstate.ts";
@@ -96,11 +97,13 @@ async function main(argv: string[]): Promise<number> {
   const jobs: MeasureJob[] = [...(wantData ? [{ key: "data", what: "data" as const }] : []), ...keys.map((key) => ({ key, what: "identity" as const }))];
   const run = async (dir: string, label: string) => {
     const got = new Map<string, Readonly<Record<string, string>>>();
+    // The answers kept by code, job and fixture (round 25): a base hashed before costs nothing.
+    const cache = answerCache(dir, {});
     await pool(dir, jobs, workers, (a: MeasureAnswer) => {
       if ("error" in a) got.set(a.key, { error: a.error.split("\n")[0] as string });
       else if ("identity" in a) got.set(a.key, a.identity);
-    });
-    process.stderr.write(`identity: ${label}: ${got.size} item(s) hashed\n`);
+    }, {}, cache);
+    process.stderr.write(`identity: ${label}: ${got.size} item(s) hashed${cache?.stats.hits ? ` (${cache.stats.hits} from the answer cache: scripts/answer-cache.ts)` : ""}\n`);
     return got;
   };
   const before = await run(baseDir, `at ${values.base}`);

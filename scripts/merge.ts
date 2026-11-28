@@ -10,9 +10,12 @@
 //
 // Branches that each pass premerge can still break each other (round 5: one branch's 30-frame tick hold reached the
 // other's newly hit-shown bleed ticks; only a hand-run `vitest related` caught it). So after the merges, the tests
-// related to the code both sides changed run (`npx vitest related --run`, under the test lock): the source files
-// either side changed inside a package (packages/<name>/) both sides changed, and any file both changed. --no-test
-// prints the command instead.
+// related to the code both sides changed are due (`npx vitest related --run`, under the test lock): the source files
+// either side changed inside a package (packages/<name>/) both sides changed, and any file both changed. They are a
+// job of their own (round 25: run in the foreground behind the lock's queue, a merge outran the Bash tool's 30-min
+// background limit and was killed with nothing tested): the merge saves the list (scratch/runs/merge-tests.json),
+// prints the queue's estimated wait and run, and `npm run merge -- --tests` runs them, in the Bash tool's background
+// mode with the 2 h limit, ending with `EFSIM-DONE merge-tests pass|fail|killed`. --no-test only prints the command.
 //
 // Several branches in one go (a batch: `npm run merge -- a b c`): merged in order, stopping at the first that needs a
 // hand resolution; snapshot conflicts take our side and are committed, to be regenerated once at the end
@@ -20,12 +23,19 @@
 // tests run once over every pair's shared code. No running snapshots job has to be stopped to add a branch.
 //
 // Usage: node scripts/merge.ts <branch>… [--snapshots] [--no-test]     (from the checkout that merges)
+//        node scripts/merge.ts --tests [<file>…]   the related tests the last merge saved (or these files'), under the
+//                                                   test lock: run in the background, wait for EFSIM-DONE merge-tests
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { doneJob } from "./done-line.ts";
+import { queueEstimate, runLockedAsync } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
+
+/** Where a merge saves the related tests' files for `--tests`. */
+export const SAVED_TESTS = "scratch/runs/merge-tests.json";
 
 const JOURNAL = ["docs/journal.md", "docs/journal/README.md"];
 const isSnapshot = (f: string) => /^tests\/snapshots\/[^/]+\.json$/.test(f) || f === "docs/accuracy.md";
@@ -136,29 +146,60 @@ export function mergeBranch(root: string, branch: string, opts: { readonly snaps
   return { merged: true, committed: true, rebuiltJournal, snapshots: c.snapshots, left: [] };
 }
 
-/** The related tests of the shared code, under the test lock; or only the command, with `run` false. */
-function relatedTests(root: string, files: readonly string[], run: boolean, log: (l: string) => void): boolean {
+const minutes = (ms: number) => `${Math.max(0, Math.round(ms / 60_000))} min`;
+
+/**
+ * The related tests of the shared code: saved for `merge --tests` (SAVED_TESTS) with the lock's estimate, or only the
+ * command, with `save` false. Never run here: a merge stays seconds, its tests a job of their own.
+ */
+function relatedTests(root: string, files: readonly string[], save: boolean, log: (l: string) => void): void {
   const present = files.filter((f) => existsSync(join(root, f)));
   if (!present.length) {
     log("merge: no source file in code both sides changed: no related tests to run");
-    return true;
+    return;
   }
   const command = ["npx", "vitest", "related", "--run", ...present];
   log(`merge: code both sides changed (${present.length} file(s): ${present.join(", ")}); its related tests: ${command.join(" ")}`);
-  if (!run) {
+  if (!save) {
     log("merge: --no-test: run that before pushing");
-    return true;
+    return;
   }
-  const r = spawnSync("node", ["scripts/testlock.ts", "--kind", "tests", "--who", "merge", "--", ...command], { cwd: root, stdio: "inherit" });
-  log(r.status === 0 ? "merge: the related tests passed" : "merge: the related tests FAILED on the merged code: the branches break each other; fix before pushing");
-  return r.status === 0;
+  mkdirSync(join(root, "scratch/runs"), { recursive: true });
+  const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+  writeFileSync(join(root, SAVED_TESTS), JSON.stringify({ head, files: present }, null, 1) + "\n");
+  const est = queueEstimate("tests", "vitest related");
+  const when = est ? `the test lock's queue now: ~${minutes(est.waitMs)} wait, ~${minutes(est.runMs)} run` : "no test lock here";
+  log(`merge: before pushing, run the related tests as a job of their own: \`npm run merge -- --tests\` in the Bash tool's background mode with the 2 h limit, then wait for \`EFSIM-DONE merge-tests pass\` (${when})`);
 }
 
-function main(argv: readonly string[]): number {
+/** `merge --tests`: the saved (or named) files' related tests under the test lock, with a done line and run state. */
+async function runSavedTests(root: string, named: readonly string[]): Promise<number> {
+  let files = [...named];
+  if (!files.length) {
+    const saved = join(root, SAVED_TESTS);
+    if (!existsSync(saved)) throw new Error(`merge --tests: nothing saved (${SAVED_TESTS}): name the files, or merge first`);
+    const s = JSON.parse(readFileSync(saved, "utf8")) as { head: string; files: string[] };
+    const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+    if (s.head !== head) process.stdout.write(`merge --tests: saved at ${s.head.slice(0, 9)}, HEAD is ${head.slice(0, 9)} now: testing the tree as it is\n`);
+    files = s.files.filter((f) => existsSync(join(root, f)));
+  }
+  if (!files.length) {
+    process.stdout.write("merge --tests: no file to test\n");
+    return 0;
+  }
+  return doneJob("merge-tests", files.join(" "), async () => {
+    const status = await runLockedAsync(["npx", "vitest", "related", "--run", ...files], { kind: "tests", who: "merge-tests", label: "vitest related", cwd: root });
+    process.stdout.write(status === 0 ? "merge: the related tests passed\n" : "merge: the related tests FAILED on the merged code: the branches break each other; fix before pushing\n");
+    return status;
+  });
+}
+
+async function main(argv: readonly string[]): Promise<number> {
+  const root = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
+  if (argv[0] === "--tests") return runSavedTests(root, argv.slice(1));
   const branches = argv.filter((a) => !a.startsWith("--"));
   const unknown = argv.filter((a) => a.startsWith("--") && !["--snapshots", "--no-test"].includes(a));
-  if (!branches.length || unknown.length) throw new Error("usage: node scripts/merge.ts <branch>… [--snapshots] [--no-test]");
-  const root = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
+  if (!branches.length || unknown.length) throw new Error("usage: node scripts/merge.ts <branch>… [--snapshots] [--no-test] | --tests [<file>…]");
   const log = (l: string) => process.stdout.write(l + "\n");
   const regenerate = argv.includes("--snapshots");
   const batch = branches.length > 1;
@@ -184,15 +225,17 @@ function main(argv: readonly string[]): number {
       log("merge: committed the batch's snapshots");
     } else log(`merge: the batch's snapshots are stale (${[...stale].join(", ")}): npm run snapshots:update once, then commit them`);
   }
-  return relatedTests(root, [...shared].sort(), !argv.includes("--no-test"), log) ? 0 : 1;
+  relatedTests(root, [...shared].sort(), !argv.includes("--no-test"), log);
+  return 0;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (printHelp(process.argv.slice(2, 3), import.meta.url)) process.exit(0);
-  try {
-    process.exitCode = main(process.argv.slice(2));
-  } catch (e) {
-    process.stderr.write(`merge: ${e instanceof Error ? e.message : String(e)}\n`);
-    process.exitCode = 1;
-  }
+  main(process.argv.slice(2)).then(
+    (c) => (process.exitCode = c),
+    (e: unknown) => {
+      process.stderr.write(`merge: ${e instanceof Error ? e.message : String(e)}\n`);
+      process.exitCode = 1;
+    },
+  );
 }

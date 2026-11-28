@@ -124,6 +124,23 @@ describe("snapshots' code key", () => {
       const k1 = codeKey(dir);
       expect(k1.key).not.toBe(k0.key);
       expect(codeMoved(k0, k1)).toEqual(["a.ts", "b.ts"]);
+      // Round 25: the content, not HEAD (a commit of the same tree keeps the key); probes and docs/ (a tried diff) aren't code.
+      git("add", ".");
+      git("commit", "-q", "-m", "the same tree, committed");
+      expect(codeKey(dir).key).toBe(k1.key);
+      mkdirSync(join(dir, "scripts/probes/x"), { recursive: true });
+      mkdirSync(join(dir, "docs/tried"), { recursive: true });
+      writeFileSync(join(dir, "scripts/probes/x/p.ts"), "export {};\n");
+      writeFileSync(join(dir, "docs/tried/t.diff"), "--- a\n");
+      expect(codeKey(dir).key).toBe(k1.key);
+      git("add", ".");
+      git("commit", "-q", "-m", "a probe");
+      expect(codeKey(dir).key).toBe(k1.key);
+      git("rm", "-q", "b.ts");
+      expect(codeMoved(k1, codeKey(dir))).toEqual(["b.ts"]);
+      mkdirSync(join(dir, "fixtures/holdout"), { recursive: true });
+      writeFileSync(join(dir, "fixtures/holdout/h.json"), "{}\n");
+      expect(codeMoved(k1, codeKey(dir))).toEqual(["b.ts", "1 file(s) under fixtures/holdout/ (not named)"]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

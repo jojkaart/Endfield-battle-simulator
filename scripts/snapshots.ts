@@ -19,10 +19,14 @@
 // waiting), so parallel worktrees' suites queue instead of timing out; EFSIM_NO_TEST_LOCK=1 skips it.
 //
 // It reads the working tree, so the tree must stay as queued (round 21, backlog after round 20 point 2): the code's key
-// (codeKey: HEAD, the tracked changes and the untracked files, its own outputs left out) is taken at queue time and
-// checked when the lock comes, every 20 s while the suites run (a step is stopped at the first change: round 23) and
-// at the end; a tree edited meanwhile fails the run, its files put back, with the paths that changed. Edit docs only
-// while it waits, or commit and run it from a worktree of its own.
+// (codeKey: the content of every file it could read, as git hashes it, its own outputs and what no snapshot reads left
+// out: docs, *.md, scripts/probes/) is taken at queue time and checked every 20 s while it waits in the queue (round
+// 25: a 21-minute wait ended in a refusal for a change made in its first minute; now the wait is given up at once,
+// "EFSIM-DONE snapshots fail", nothing run), when the lock comes, every 20 s while the suites run (a step is stopped at
+// the first change: round 23) and at the end; a tree edited meanwhile fails the run, its files put back, with the
+// paths that changed. The key is the tree's content, not HEAD (round 25: a commit of the same tree, a merge commit in
+// the main checkout or a new probe under scripts/probes/ refused a run after its wait). Edit docs only while it waits,
+// or commit and run it from a worktree of its own.
 //
 // Usage: node scripts/snapshots.ts [--costs] [ref]     (several minutes: the pending logs' checks run in full)
 //   --costs   also rewrite tests/slow/pending-costs.json (the pending logs' check times that balance the test:logs
@@ -36,7 +40,7 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { addedKeysOnly, changedLogs, readSnapshots, snapshotsAt } from "./accuracy.ts";
 import { doneJob, type Runner } from "./done-line.ts";
-import { runLockedAsync, testLockFile } from "./testlock.ts";
+import { GAVE_UP, runLockedAsync, testLockFile } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -69,36 +73,57 @@ export function testsNaming(logs: readonly string[], files: readonly { readonly 
 
 /** The paths this run writes itself, left out of codeKey. */
 const OWN_OUTPUTS = ["tests/snapshots", "docs/accuracy.md", "tests/slow/pending-costs.json"];
+/** Paths no snapshot reads, left out of codeKey too: the docs (docs/tried/'s diffs among them), Markdown, the probes. */
+const NOT_READ = ["docs", "scripts/probes", "scratch"];
+
+/** Whether codeKey leaves a path out: the run's own outputs, docs and probes (NOT_READ), any Markdown file. */
+export const notCode = (p: string) => [...OWN_OUTPUTS, ...NOT_READ].some((o) => p === o || p.startsWith(`${o}/`)) || p.endsWith(".md");
+
+/** A file's content as git hashes it (its blob id), so a file as committed and as on disk compare by content. */
+export const blobId = (content: Buffer) => createHash("sha1").update(`blob ${content.length}\0`).update(content).digest("hex");
 
 /**
- * The key of the code a run reads (round 21): HEAD's commit, the tracked changes against it and the untracked files'
- * contents, the run's own outputs (OWN_OUTPUTS) and docs (*.md) left out; with the paths it covers, to name what moved.
+ * The key of the code a run reads (round 21; by content since round 25): every file of the tree at HEAD, as changed
+ * or added in the working tree (git ls-tree, then each changed or untracked file's blob id; a deleted one gone), those
+ * notCode leaves out dropped, hashed by path and content. HEAD itself isn't in it: two commits of the same tree have
+ * one key. `paths`: the path → blob id of every file covered, to name what moved.
  */
 export function codeKey(root = ROOT): { readonly key: string; readonly paths: ReadonlyMap<string, string> } {
   const git = (...args: string[]) => spawnSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 256 << 20 }).stdout ?? "";
-  const skip = (p: string) => OWN_OUTPUTS.some((o) => p === o || p.startsWith(`${o}/`)) || p.endsWith(".md");
   const paths = new Map<string, string>();
-  const hash = (s: string) => createHash("sha1").update(s).digest("hex");
-  for (const p of git("diff", "HEAD", "--name-only").split("\n").filter((x) => x && !skip(x))) paths.set(p, hash(git("diff", "HEAD", "--binary", "--", p)));
-  for (const p of git("ls-files", "--others", "--exclude-standard").split("\n").filter((x) => x && !skip(x))) paths.set(p, existsSync(join(root, p)) ? hash(readFileSync(join(root, p), "latin1")) : "gone");
-  const head = git("rev-parse", "HEAD").trim();
-  return { key: hash([head, ...[...paths].sort().map(([p, h]) => `${p} ${h}`)].join("\n")), paths: new Map([["HEAD", head], ...paths]) };
+  for (const line of git("ls-tree", "-r", "-z", "HEAD").split("\0")) {
+    const m = /^\d+ \w+ ([0-9a-f]+)\t(.+)$/s.exec(line);
+    if (m && !notCode(m[2] as string)) paths.set(m[2] as string, m[1] as string);
+  }
+  const onDisk = (p: string) => {
+    const f = join(root, p);
+    if (existsSync(f)) paths.set(p, blobId(readFileSync(f)));
+    else paths.delete(p);
+  };
+  for (const p of git("diff", "HEAD", "--name-only", "-z").split("\0").filter((x) => x && !notCode(x))) onDisk(p);
+  for (const p of git("ls-files", "--others", "--exclude-standard", "-z").split("\0").filter((x) => x && !notCode(x))) onDisk(p);
+  const h = createHash("sha1");
+  for (const [p, b] of [...paths].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) h.update(`${p} ${b}\n`);
+  return { key: h.digest("hex"), paths };
 }
 
-/** The paths whose code differs between two codeKey results (HEAD among them), sorted. */
-export function codeMoved(a: ReturnType<typeof codeKey>, b: ReturnType<typeof codeKey>): string[] {
-  return [...new Set([...a.paths.keys(), ...b.paths.keys()])].filter((p) => a.paths.get(p) !== b.paths.get(p)).sort();
+/** The paths whose code differs between two codeKey results, sorted; a hold-out fixture's only as a count (CLAUDE.md, hold-out logs). */
+export function codeMoved(a: Pick<ReturnType<typeof codeKey>, "paths">, b: Pick<ReturnType<typeof codeKey>, "paths">): string[] {
+  const moved = [...new Set([...a.paths.keys(), ...b.paths.keys()])].filter((p) => a.paths.get(p) !== b.paths.get(p)).sort();
+  const held = moved.filter((p) => p.startsWith("fixtures/holdout/")).length;
+  return [...moved.filter((p) => !p.startsWith("fixtures/holdout/")), ...(held ? [`${held} file(s) under fixtures/holdout/ (not named)`] : [])];
 }
 
 /** How often the run checks the code against the tree as queued while its suites run (ms). */
 const WATCH_MS = 20_000;
 
-/** The queued code's key, passed to the run under the lock (EFSIM_SNAPSHOTS_CODE). */
-const QUEUED_ENV = "EFSIM_SNAPSHOTS_CODE";
+/** The file holding the queued code's key, passed to the run under the lock (too long for an environment variable). */
+const QUEUED_ENV = "EFSIM_SNAPSHOTS_CODE_FILE";
 
 async function regenerate(costs: boolean, ref: string, run: Runner, onKill: (f: () => void) => void): Promise<number> {
   // The code as queued (codeKey): checked now and after the suites (a tree edited during the wait or the run).
-  const queued = process.env[QUEUED_ENV] ? (JSON.parse(process.env[QUEUED_ENV]) as { key: string; paths: [string, string][] }) : null;
+  const file = process.env[QUEUED_ENV];
+  const queued = file && existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { key: string; paths: [string, string][] }) : null;
   const queuedKey = queued ? { key: queued.key, paths: new Map(queued.paths) } : codeKey();
   const unmoved = (when: string): boolean => {
     const now = codeKey();
@@ -204,9 +229,19 @@ async function main(argv: string[]): Promise<number> {
   // The whole run under the lock, once: this script again, with EFSIM_TEST_LOCK_HELD=1 (testLockFile is then undefined).
   if (testLockFile()) {
     const k = codeKey();
-    process.env[QUEUED_ENV] = JSON.stringify({ key: k.key, paths: [...k.paths] });
-    process.stderr.write(`snapshots: the code is checked against the tree as queued (${k.paths.size - 1} changed or untracked file(s) on HEAD ${(k.paths.get("HEAD") ?? "").slice(0, 9)}): don't edit code while it waits or runs (docs may change)\n`);
-    return runLockedAsync([process.execPath, fileURLToPath(import.meta.url), ...argv], { kind: "tests", who: "snapshots", done: "snapshots", label: "snapshots" });
+    const keyFile = join(mkdtempSync(join(tmpdir(), "efsim-snapshots-code-")), "queued.json");
+    writeFileSync(keyFile, JSON.stringify({ key: k.key, paths: [...k.paths] }));
+    process.env[QUEUED_ENV] = keyFile;
+    process.on("exit", () => rmSync(dirname(keyFile), { recursive: true, force: true }));
+    process.stderr.write(`snapshots: the code is checked against the tree as queued (the content of ${k.paths.size} file(s); docs, *.md and scripts/probes/ left out), every 20 s while it waits: don't edit code while it waits or runs (docs and probes may change; a commit of the same tree is no change)\n`);
+    // While it waits (round 25): a change gives the wait up at once, rather than a refusal when the lock comes.
+    const check = () => {
+      const now = codeKey();
+      return now.key === k.key ? null : `the code changed since the run was queued (${codeMoved(k, now).join(", ")}): commit or set the edits aside, then queue it again`;
+    };
+    const status = await runLockedAsync([process.execPath, fileURLToPath(import.meta.url), ...argv], { kind: "tests", who: "snapshots", done: "snapshots", label: "snapshots", check });
+    if (status === GAVE_UP) process.stdout.write("EFSIM-DONE snapshots fail\n");
+    return status;
   }
   return doneJob("snapshots", `against ${ref}`, (run, onKill) => regenerate(costs, ref, run, onKill));
 }

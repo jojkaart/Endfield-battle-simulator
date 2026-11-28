@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimateWait, expectedMs, FAIR_MS, jobLabel, limitAdvice, mayGo, PRIORITY_MS, queueOrder, waitingFor, type LockKind, type Ticket } from "../scripts/testlock.ts";
+import { estimateWait, expectedMs, FAIR_MS, historyReport, jobLabel, limitAdvice, mayGo, PRIORITY_MS, queueOrder, waitingFor, type LockKind, type Ticket } from "../scripts/testlock.ts";
 import { batchWarning } from "../scripts/with-lock.ts";
 
 const MIN = 60_000;
@@ -81,8 +81,33 @@ describe("the short lane", () => {
     expect(waitingFor(order, mine).map((t) => t.pid)).toEqual([1, 2]);
     expect(estimateWait(order, mine, history, 5 * MIN)).toBe(15 * MIN + 15 * MIN);
     expect(jobLabel(["node", "packages/cli/src/main.ts", "rules", "x.json"])).toBe("efsim rules");
-    expect(jobLabel(["npx", "vitest", "run", "--config", "vitest.logs.config.ts"])).toBe("vitest");
+    // Round 25: premerge's two steps apart, so each has its own estimate.
+    expect(jobLabel(["npx", "vitest", "run", "--config", "vitest.logs.config.ts"])).toBe("vitest logs");
+    expect(jobLabel(["npx", "vitest", "run", "--reporter=default"])).toBe("vitest");
+    expect(jobLabel(["npx", "vitest", "related", "--run", "packages/logs/src/x.ts"])).toBe("vitest related");
+    expect(jobLabel(["npx", "vitest", "run", "tests/a.test.ts"])).toBe("vitest files");
     expect(jobLabel(["/usr/bin/node", "/x/scripts/measure.ts", "--with", "a"])).toBe("measure.ts");
+  });
+});
+
+// Round 25: the history keeps each run's wait and what was ahead of it, so the queue's cost can be read back.
+describe("the lock's history report", () => {
+  it("lists each job's runs, waits and lock time, and what the waits were spent behind", () => {
+    const now = 100 * 60 * MIN;
+    const at = now - 60 * MIN;
+    const history = [
+      { key: "premerge:vitest", ms: 10 * MIN },
+      { key: "premerge:vitest", ms: 10 * MIN, waited: 0, at, worktree: "a", ahead: [] },
+      { key: "short:measure.ts", ms: 4 * MIN, waited: 30 * MIN, at, worktree: "b", ahead: ["premerge:vitest", "tests:snapshots"] },
+      { key: "tests:snapshots", ms: 6 * MIN, waited: 10 * MIN, at, worktree: "c", ahead: ["premerge:vitest"] },
+    ];
+    const lines = historyReport(history, now, 24).join("\n");
+    expect(lines).toMatch(/4 run\(s\).*3 with their wait/);
+    expect(lines).toMatch(/premerge:vitest\s+2\s+10 min\s+0 min, 0 min\s+20 min/);
+    expect(lines).toMatch(/short:measure\.ts\s+1\s+4 min\s+30 min, 30 min/);
+    expect(lines).toContain("the waits (40 min in all) were spent behind: premerge:vitest 25 min, tests:snapshots 15 min");
+    // Runs older than the window are left out.
+    expect(historyReport(history, now + 48 * 60 * MIN, 24).join("\n")).toMatch(/1 run\(s\)/);
   });
 });
 

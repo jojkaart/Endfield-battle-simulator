@@ -1,0 +1,94 @@
+// Round 25: the measure workers' answers kept by code, job, fixture and readings (scripts/answer-cache.ts), and a
+// kit variant measured on the logs whose team has the kit (scripts/measure.ts kitReach, teamReaches).
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { answerCache, treeCodeKey } from "../scripts/answer-cache.ts";
+import { kitReach, teamReaches } from "../scripts/measure.ts";
+
+const dirs: string[] = [];
+const temp = (tag: string) => {
+  const d = mkdtempSync(join(tmpdir(), `answer-cache-${tag}-`));
+  dirs.push(d);
+  return d;
+};
+afterEach(() => {
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+/** A tree with a package file and a fixture. */
+function tree(code: string): string {
+  const t = temp("tree");
+  mkdirSync(join(t, "packages/x/src"), { recursive: true });
+  mkdirSync(join(t, "fixtures"), { recursive: true });
+  writeFileSync(join(t, "packages/x/src/a.ts"), code);
+  writeFileSync(join(t, "fixtures/f.json"), '{"hits": []}\n');
+  return t;
+}
+
+describe("the answer cache", () => {
+  it("keys a tree by its packages' content, not by where it is", () => {
+    const [a, b] = [tree("export const A = 1;\n"), tree("export const A = 1;\n")];
+    expect(treeCodeKey(a)).toBe(treeCodeKey(b));
+    writeFileSync(join(b, "packages/x/src/a.ts"), "export const A = 2;\n");
+    expect(treeCodeKey(a)).not.toBe(treeCodeKey(b));
+    // node_modules and dot folders aren't code.
+    const c = tree("export const A = 1;\n");
+    mkdirSync(join(c, "packages/x/node_modules"), { recursive: true });
+    writeFileSync(join(c, "packages/x/node_modules/y.js"), "1");
+    expect(treeCodeKey(c)).toBe(treeCodeKey(a));
+  });
+
+  it("returns a kept answer for the same code, job, fixture and readings only", () => {
+    const dir = temp("cache");
+    const t = tree("export const A = 1;\n");
+    const job = { key: "f.json", what: "entry" };
+    const cache = answerCache(t, {}, dir);
+    expect(cache?.get(job)).toBeUndefined();
+    cache?.put(job, { key: "f.json", entry: { x: { plain: 1 } }, seconds: 2 });
+    expect(answerCache(t, {}, dir)?.get(job)).toEqual({ key: "f.json", entry: { x: { plain: 1 } }, seconds: 2 });
+    // Another job's options, other readings, another fixture content: not that answer.
+    const withHits: { key: string; what: string; hits: boolean } = { ...job, hits: true };
+    expect(answerCache(t, {}, dir)?.get(withHits)).toBeUndefined();
+    expect(answerCache(t, { "a-b": "c" }, dir)?.get(job)).toBeUndefined();
+    const moved = tree("export const A = 1;\n");
+    cpSync(join(t, "packages"), join(moved, "packages"), { recursive: true });
+    writeFileSync(join(moved, "fixtures/f.json"), '{"hits": [1]}\n');
+    expect(answerCache(moved, {}, dir)?.get(job)).toBeUndefined();
+    // A job reading another folder's copy of the fixture (a log new since a --base commit) keys by that copy's content.
+    expect(answerCache(moved, {}, dir)?.get({ ...job, fixtures: join(t, "fixtures") })).toBeDefined();
+    // File names are hashes: a listing names no log.
+    for (const code of readdirSync(dir)) expect(readdirSync(join(dir, code)).every((f) => /^[0-9a-f]{40}\.json$/.test(f))).toBe(true);
+  });
+
+  it("is off with EFSIM_NO_ANSWER_CACHE", () => {
+    process.env["EFSIM_NO_ANSWER_CACHE"] = "1";
+    try {
+      expect(answerCache(tree("x"), {}, temp("off"))).toBeUndefined();
+    } finally {
+      delete process.env["EFSIM_NO_ANSWER_CACHE"];
+    }
+  });
+});
+
+describe("a kit variant's logs", () => {
+  const diff = (...files: string[]) => files.map((f) => `diff --git a/${f} b/${f}\n--- a/${f}\n+++ b/${f}\n@@ -1 +1 @@\n-1\n+2\n`).join("");
+
+  it("names the kits a diff of kit files edits, and nothing for a diff with any other file", () => {
+    expect(kitReach(diff("packages/data/kits/operators/chr_0016_laevat.json"))).toEqual(["chr_0016_laevat"]);
+    expect(kitReach(diff("packages/data/kits/equipment/wpn_sword_0022.json", "packages/data/kits/equipment/suit_criti01.json"))).toEqual(["suit_criti01", "wpn_sword_0022"]);
+    expect(kitReach(diff("packages/data/kits/operators/chr_0016_laevat.json", "packages/engine/src/timeline/actions.ts"))).toBeNull();
+    expect(kitReach("")).toBeNull();
+  });
+
+  it("finds a kit in the team by operator, weapon or gear set, as a whole name", () => {
+    const fx = JSON.stringify({ team: [{ operator: "chr_0016_laevat", weapon: { id: "wpn_sword_0022" }, gear: [{ id: "item_equip_t4_suit_criti01_body_06" }] }], hits: [] });
+    expect(teamReaches(fx, ["chr_0016_laevat"])).toBe(true);
+    expect(teamReaches(fx, ["wpn_sword_0022"])).toBe(true);
+    expect(teamReaches(fx, ["suit_criti01"])).toBe(true);
+    expect(teamReaches(fx, ["suit_criti0"])).toBe(false);
+    expect(teamReaches(fx, ["wpn_sword_002"])).toBe(false);
+    expect(teamReaches(fx, ["chr_0003_endminf"])).toBe(false);
+  });
+});

@@ -53,7 +53,10 @@
 //                       base three times): each in a worktree of its own, all against the one base run and beside the
 //                       plain tree, in one queue slot. With --set the variant's code has both (on different files);
 //                       not with --patch (put both diffs in one file). Each diff is copied at queue time and must apply
-//                       to the code measured (--at, else the tree as queued)
+//                       to the code measured (--at, else the tree as queued). A diff of kit files only (an operator's,
+//                       a weapon's or a gear set's JSON under packages/data/kits/) is measured on the logs whose team
+//                       has one of those kits, the rest taken from the plain tree (round 25: a kit variant replayed
+//                       every log; the summary says how many)
 //   --set <file>:<CONST>=<value>  measure the code with the constant's one-line declaration (`[export] const CONST
 //                       = …;`, exactly one in the file) set to the value (repeatable; round 18, the status-pairing
 //                       report point 2: a constant's value took a commit, an edit, a diff and a revert each): a
@@ -103,6 +106,10 @@
 //   --help, -h          this text. The options are checked before the run queues for the lock (the readings against
 //                       the registered assumptions too): a typo fails in seconds
 //   --live              read the working tree when the run starts (after the queue's wait), not as it was queued
+//   --fresh             measure every log again, without the answer cache (scripts/answer-cache.ts, round 25: each
+//                       log's answer kept by the measured code, the fixture, the readings and the job, shared by every
+//                       worktree, so a base run any measure made before, the merge base with main for one, costs
+//                       nothing; the "measured n logs" line says how many came from it)
 // The hold-outs a run moved also get the replay's decision lines counted by kind on both sides (packages/logs
 // decisionsview.ts: SKIP, TAILCUT, TAILKEPT, JUMPDROP, …), their net changes summed per direction: whether a replay
 // rule acted there, without a log, an operator or a skill named (round 18, the placement-cases report point 2). The
@@ -145,6 +152,7 @@ import type { HitRow, HoldUnit, MeasureAnswer, MeasureJob, NegativeCount, PerHit
 type DecisionCounts = Readonly<Record<string, number>>;
 import { endRun, startRun } from "./runstate.ts";
 import { runLockedAsync, testLockFile } from "./testlock.ts";
+import { answerCache, commitAnswerCache, commitBlobs, type AnswerCache } from "./answer-cache.ts";
 import { printHelp } from "./usage.ts";
 import { pairCasts } from "../packages/logs/src/castpairs.ts";
 import { landingMoveCounts, landingMoves } from "../packages/logs/src/landingmoves.ts";
@@ -246,9 +254,19 @@ export function overlay(base: Snapshots, measured: ReadonlyMap<string, Entry>, s
   return { verified: Object.fromEntries(verified), pending: Object.fromEntries(pending), split: withSeveralTargets(split, Object.fromEntries(pending)) };
 }
 
-/** Runs jobs on worker threads loading `tree`'s code; each answer to `done` as it comes. */
-export async function pool(tree: string, jobs: readonly MeasureJob[], workers: number, done: (a: MeasureAnswer) => void, assume: Readonly<Record<string, string>> = {}): Promise<void> {
-  const queue = [...jobs];
+/**
+ * Runs jobs on worker threads loading `tree`'s code; each answer to `done` as it comes. With a `cache`
+ * (scripts/answer-cache.ts: the tree's code, the job and its fixture, the readings), a kept answer is passed on without
+ * a worker and each new one (not an error) is kept.
+ */
+export async function pool(tree: string, jobs: readonly MeasureJob[], workers: number, done: (a: MeasureAnswer) => void, assume: Readonly<Record<string, string>> = {}, cache?: AnswerCache): Promise<void> {
+  const byKey = new Map(jobs.map((j) => [j.key, j]));
+  const queue = cache ? jobs.filter((j) => {
+    const kept = cache.get(j) as MeasureAnswer | undefined;
+    if (kept === undefined) return true;
+    done(kept);
+    return false;
+  }) : [...jobs];
   const url = new URL("./measure-worker.ts", import.meta.url);
   await Promise.all(
     Array.from({ length: Math.min(workers, queue.length) }, () => {
@@ -261,7 +279,11 @@ export async function pool(tree: string, jobs: readonly MeasureJob[], workers: n
         };
         w.on("message", (m: MeasureAnswer | { ready: true }) => {
           try {
-            if (!("ready" in m)) done(m);
+            if (!("ready" in m)) {
+              const job = byKey.get(m.key);
+              if (cache && job && !("error" in m)) cache.put(job, m);
+              done(m);
+            }
           } catch (e) {
             queue.length = 0;
             void w.terminate();
@@ -313,6 +335,7 @@ export function measureOptions(argv: readonly string[]) {
       "variant-patch": { type: "string", multiple: true, default: [] },
       negative: { type: "boolean", default: true },
       live: { type: "boolean", default: false },
+      fresh: { type: "boolean", default: false },
       snapshot: { type: "string" },
       "snapshot-head": { type: "string" },
       queued: { type: "string" },
@@ -365,6 +388,15 @@ export function measureOptions(argv: readonly string[]) {
 async function main(argv: string[]): Promise<number> {
   const { values, workers } = measureOptions(argv);
   const say = (l: string) => process.stdout.write(l + "\n");
+  // The workers' answers kept by code, job, fixture and readings (scripts/answer-cache.ts, round 25): a base run some
+  // measure made before costs nothing. Off with --fresh and for --live (the tree may change while it runs).
+  const caches = new Map<string, AnswerCache | undefined>();
+  const cacheOf = (t: string, readings: Readonly<Record<string, string>>): AnswerCache | undefined => {
+    if (values.fresh || values.live) return undefined;
+    const id = JSON.stringify([t, readings]);
+    if (!caches.has(id)) caches.set(id, answerCache(t, readings));
+    return caches.get(id);
+  };
 
   // --set: a patch of the constants made from the code measured (and --patch's own diff, on other files), kept for docs/tried/.
   const codeRef = values.at ?? values.snapshot ?? "HEAD";
@@ -447,7 +479,7 @@ async function main(argv: string[]): Promise<number> {
       await pool(t, keys.map((key) => ({ key, what: "placement" as const, ...(isHoldout(key) ? {} : { hits: true }) })), workers, (a) => {
         if ("error" in a) throw new Error(`placement of ${isHoldout(a.key) ? "a hold-out log" : a.key}: ${a.error}`);
         if ("placement" in a) out.set(a.key, a);
-      });
+      }, {}, cacheOf(t, {}));
       return out;
     };
     const [now, then] = [await sig(tree), await sig(other)];
@@ -521,8 +553,9 @@ async function main(argv: string[]): Promise<number> {
       if (a.decisions) decided.set(a.key, a.decisions);
       if (a.threw?.length) threw.set(a.key, a.threw);
       say(`[${got.size}/${which.length}] ${label}${isHoldout(a.key) ? "a hold-out log" : `${a.key} ${a.seconds.toFixed(1)} s`}`);
-    }, readings);
-    say(`measure: ${label || "measured "}${got.size} logs in ${((performance.now() - start) / 1000).toFixed(0)} s`);
+    }, readings, cacheOf(t, readings));
+    const kept = cacheOf(t, readings)?.stats;
+    say(`measure: ${label || "measured "}${got.size} logs in ${((performance.now() - start) / 1000).toFixed(0)} s${kept?.hits ? ` (${kept.hits} answer(s) so far from the answer cache: this code, fixture and readings measured before; --fresh measures them again)` : ""}`);
     return got;
   };
   // The negative control (tests/slow/negative-control.test.ts) on the verified logs measured: a reading fitted to the
@@ -534,7 +567,7 @@ async function main(argv: string[]): Promise<number> {
     await pool(tree, verified.map((key) => ({ key, what: "negative" as const, factors: NEGATIVE_FACTORS })), workers, (a) => {
       if ("error" in a) throw new Error(`negative control of ${a.key}: ${a.error}`);
       if ("negative" in a) counts.set(a.key, a.negative);
-    }, readings);
+    }, readings, cacheOf(tree, readings));
     say(`measure: ${label}negative control on ${counts.size} verified log(s)`);
     return negativeControl(counts);
   };
@@ -588,13 +621,38 @@ async function main(argv: string[]): Promise<number> {
     }
     return got;
   };
+  let plainGot: Map<string, Entry> | undefined;
+  const plainOnce = async () => (plainGot ??= await plainTree());
   for (const [vi, v] of variants.entries()) {
     const label = variants.length > 1 || values.variant.length ? `variant ${vi + 1} (${v.text}): ` : "";
     const dir = variants.length > 1 ? join(out, `variant-${vi + 1}`) : out;
     mkdirSync(dir, { recursive: true });
-    const measured = await measureTree(variantTree(v.sets, vi, v.patch), label, order, v.readings, `${tree}#${vi}`);
+    // A --variant-patch that edits only kit files (round 25, the same-ms report point 2: five kit variants replayed all
+    // 78 logs each): measured on the logs whose team has those kits (kitReach), the rest the plain tree's, which they
+    // can't differ from. Only beside the plain tree and under its readings.
+    const reach = v.patch !== undefined && !v.sets.length && values.plain && values["plain-from"] === undefined && JSON.stringify(v.readings) === JSON.stringify(assume) ? kitReach(readFileSync(v.patch, "utf8")) : null;
+    let which: readonly string[] = order;
+    if (reach) {
+      await plainOnce();
+      which = order.filter((k) => teamReaches(readFileSync(join(tree, "fixtures", k), "utf8"), reach));
+      const held = which.filter(isHoldout).length;
+      say(`measure: ${label}its patch edits only the kits ${reach.join(", ")}: measured on the ${which.length} log(s) whose team has one (${held} of them hold-outs, counted only), the other ${order.length - which.length} the plain tree's (they can't move)`);
+    }
+    const slot = `${tree}#${vi}`;
+    const measured = await measureTree(variantTree(v.sets, vi, v.patch), label, which, v.readings, slot);
+    if (reach && plainGot) {
+      const plainSlot = `${tree}#plain`;
+      for (const k of order) {
+        if (which.includes(k) || !plainGot.has(k)) continue;
+        measured.set(k, plainGot.get(k) as Entry);
+        for (const m of [perHit, hitRows, holdRows, sharesBy, decisionsBy, threwBy] as Map<string, Map<string, unknown>>[]) {
+          const x = m.get(plainSlot)?.get(k);
+          if (x !== undefined) m.get(slot)?.set(k, x);
+        }
+      }
+    }
     before ??= baseTree ? overlay(reference, await measureTree(baseTree, `base ${values.base}: `)) : reference;
-    if (values.variant.length && values.plain && !plain) plain = overlay(before, await plainTree(), split);
+    if (values.variant.length && values.plain && !plain) plain = overlay(before, await plainOnce(), split);
     const after = overlay(before, measured, split);
     whole ??= after;
     // The mixed logs' per-hit fit on both sides (the reference's code measured for them alone when it wasn't already).
@@ -762,6 +820,85 @@ export function smallMeasure(argv: readonly string[]): string | null {
   if (!named.length || named.length > SMALL_MEASURE_LOGS) return null;
   if (argv.some((a) => a === "--with" || a.startsWith("--with=") || a === "--split" || a.startsWith("--split=") || a === "--several-targets")) return null;
   return `${named.length} log(s) named with --logs (at most ${SMALL_MEASURE_LOGS}: SMALL_MEASURE_LOGS), seconds of CPU`;
+}
+
+/**
+ * The kits a diff edits, when it edits nothing but kit files (packages/data/kits/operators/<id>.json,
+ * packages/data/kits/equipment/<id>.json: an operator, a weapon, a gear set), else null: measure's kit-variant scope
+ * (round 25). A kit only acts in a fight whose team has it (an operator in the team, a weapon or a gear set worn).
+ */
+export function kitReach(diff: string): string[] | null {
+  const files = new Set<string>();
+  for (const m of diff.matchAll(/^(?:---|\+\+\+) (?:[ab]\/)?(\S+)/gm)) if (m[1] !== "/dev/null") files.add(m[1] as string);
+  if (!files.size) return null;
+  const kits: string[] = [];
+  for (const f of files) {
+    const k = /^packages\/data\/kits\/(?:operators|equipment)\/([a-z0-9_]+)\.json$/.exec(f);
+    if (!k) return null;
+    kits.push(k[1] as string);
+  }
+  return [...new Set(kits)].sort();
+}
+
+/**
+ * Whether a fixture's team has one of the kits (kitReach): an operator id, a weapon id, or a gear set (a gear piece's
+ * id names its set: item_equip_t4_suit_criti01_body_06 is suit_criti01), as a whole word of the team's JSON.
+ */
+export function teamReaches(fixtureText: string, kits: readonly string[]): boolean {
+  const team = JSON.stringify((JSON.parse(fixtureText) as { team?: unknown }).team ?? []);
+  return kits.some((k) => new RegExp(`(^|[^a-z0-9])${k}([^a-z0-9]|$)`).test(team));
+}
+
+/** The most work (CPU seconds on one worker, by tests/slow/pending-costs.json) a measure may have left to run outside the lock. */
+export const KEPT_MEASURE_SECONDS = 20;
+
+/**
+ * Why a measure runs outside the test lock because its answers are kept already, or null (round 25): with no
+ * variant, patch, --set, split, --changed, --live, --with or --several-targets (whose code or logs aren't known here),
+ * and --hits only with --base, the trees it measures are the code (--at, else the snapshot taken at queue time) and
+ * the --base (or the merge base main would default to); the jobs are each log's entry on both and the negative control
+ * on the code's verified logs. Each is looked up in the answer cache by git alone (commitAnswerCache); what is left,
+ * at most KEPT_MEASURE_SECONDS of work, runs at once.
+ */
+export function keptMeasure(argv: readonly string[]): string | null {
+  const has = (name: string) => argv.some((a) => a === `--${name}` || a.startsWith(`--${name}=`));
+  if (["variant", "variant-patch", "patch", "set", "split", "changed", "live", "with", "several-targets", "fresh"].some(has)) return null;
+  const { values } = measureOptions(argv);
+  const code = values.at ?? values.snapshot;
+  if (!code) return null;
+  const sha = (ref: string) => git(["rev-parse", "--verify", `${ref}^{commit}`]).trim();
+  let base = values.base;
+  if (base === undefined && values.against === undefined && values.at === undefined && !values["against-snapshots"]) {
+    const ref = values["snapshot-head"] ?? "HEAD";
+    const writer = snapshotWriter(ref);
+    base = defaultReference(ref, writer, writer.changed ? mainBase(ref, writer.commit) : null).base;
+  }
+  if (values.hits && base === undefined) return null;
+  const split = readSplit(readFileSync(join(ROOT, "fixtures/holdout/holdout.json"), "utf8"));
+  let keys = logKeys(ROOT);
+  if (values.logs.length) keys = selectLogs(keys, values.logs.flatMap((x) => x.split(",")).filter(Boolean), split.holdout);
+  const assume = parseReadings(values.assume);
+  const codeBlobs = commitBlobs(sha(code), ["fixtures"]);
+  const cost = costs(ROOT, keys);
+  let left = 0;
+  let jobs = 0;
+  let found = 0;
+  const look = (commit: string, list: readonly MeasureJob[], factor = 1) => {
+    const blobs = commit === sha(code) ? codeBlobs : commitBlobs(commit, ["fixtures"]);
+    const cache = commitAnswerCache(commit, assume, (j) => blobs.get(`fixtures/${j.key}`) ?? codeBlobs.get(`fixtures/${j.key}`) ?? "none");
+    if (!cache) throw new Error("the answer cache is off");
+    for (const j of list) {
+      jobs++;
+      if (cache.has(j)) found++;
+      else left += (cost.get(j.key) ?? 5) * factor;
+    }
+  };
+  const entries = keys.map((key): MeasureJob => ({ key, what: "entry", ...(values.hits && !isHoldout(key) ? { hits: true } : {}) }));
+  look(sha(code), entries);
+  if (base !== undefined) look(sha(base), entries);
+  if (values.negative) look(sha(code), keys.filter((k) => !k.includes("/")).map((key): MeasureJob => ({ key, what: "negative", factors: NEGATIVE_FACTORS })), NEGATIVE_FACTORS.length);
+  if (left > KEPT_MEASURE_SECONDS) return null;
+  return `${found} of its ${jobs} answers kept in the answer cache (this code, fixture and readings measured before), ~${Math.round(left)} s of work left (at most ${KEPT_MEASURE_SECONDS}: KEPT_MEASURE_SECONDS)`;
 }
 
 /** How many logs' entries differ between two snapshot sets (the keys of either). */
@@ -1783,7 +1920,15 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     }
     // A measure of a few named logs (seconds of CPU) runs at once, outside the test lock (round 24, the overlap-clock
     // report point 4: a 2-log measure waited 5 min in the queue for a 3 s run): smallMeasure says when.
-    const small = smallMeasure(args);
+    // A run whose answers are kept already (scripts/answer-cache.ts; round 25: a measure again after a docs or probe
+    // commit, or of a scripts-only change, waited the queue for seconds of work): keptMeasure says when.
+    let kept: string | null = null;
+    try {
+      kept = smallMeasure(args) ? null : keptMeasure(args);
+    } catch (e) {
+      process.stderr.write(`measure: the answer cache wasn't checked at queue time (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
+    }
+    const small = smallMeasure(args) ?? kept;
     if (small) {
       process.stderr.write(`measure: ${small}: not queued for the test lock\n`);
       process.env.EFSIM_NO_TEST_LOCK = "1";
