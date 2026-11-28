@@ -327,6 +327,23 @@ export interface PerfectDodge {
   readonly busyFrames: number;
 }
 
+/**
+ * A stage's own team-SP settings (DungeonTable paramList, read by packages/data loadStageSp), for the whole fight from
+ * its start; a field left out is the ordinary rule's (timeline rules.ts SP). The tower's Glaiver File stages
+ * (indie_battletower016*: "After the battle begins, operators' starting SP and Max SP are increased to {atb_max:0}"
+ * and "All SP recovery and regeneration {get_atb_reduce:0%}", 700 and −50%): start and max 700, both scales 0.5.
+ */
+export interface StageSp {
+  /** SP at the fight's start. */
+  readonly start?: number;
+  /** The team's Max SP. */
+  readonly max?: number;
+  /** Regeneration's rate × this (the ordinary SP.perSecond). */
+  readonly regenScale?: number;
+  /** Every SP grant × this (a skill's or kit's SP, a perfect dodge's): "SP recovery". */
+  readonly gainScale?: number;
+}
+
 export interface GameData {
   readonly provenance: { readonly sources: readonly { readonly name: string; readonly commit: string }[] };
   readonly constants: BattleConstants;
@@ -342,6 +359,8 @@ export interface GameData {
   readonly enemies: Readonly<Record<string, EnemyData>>;
   /** Each stage's enemies and their levels (DungeonTable), by stage ID; the log importer reads a fight's enemy level from it. */
   readonly stages?: Readonly<Record<string, readonly { readonly id: string; readonly level: number }[]>>;
+  /** The stages with team-SP settings of their own (DungeonTable paramList), by stage ID; every other stage has the ordinary ones (timeline rules.ts SP). */
+  readonly stageSp?: Readonly<Record<string, StageSp>>;
   /** Food buffs a build can hold (Build.food), by item ID (UseItemTable); absent: none loaded. */
   readonly foods?: Readonly<Record<string, FoodData>>;
   /** Usable items that aren't food buffs (heals, instant ultimate energy, vouchers), by item ID: why, for the error a build naming one gets. */
