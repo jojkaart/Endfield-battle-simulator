@@ -29,6 +29,7 @@ describe("the logged facts no landing took (LOST)", () => {
     critSource: (h: LogHit) => (h.crit === null ? ("none" as const) : ("log" as const)),
     hits: [landing(150, { skillId: "reaction:reaction", operator: "op", element: "cryst" } as Partial<LandedHit>)],
     reactionLevels: [{ operator: "op", element: "cryst" as const, frame: 150, level: 2 }, { operator: "op", element: "fire" as const, frame: 200, level: 3 }],
+    pairedCrits: [] as { operator: string; skillId: string; hitId: string; frame: number; crit: boolean }[],
   };
   const fx = { hits: [kitCrit, kitTaken, kitUnknown, reaction] };
 
@@ -44,6 +45,15 @@ describe("the logged facts no landing took (LOST)", () => {
       expect.stringMatching(/cryst_fire_triggered 900 \(logged at 3\.00\): its crit .* \+3 frame\(s\)/),
       expect.stringMatching(/^op fire reaction level 3 \(the log's, at 6\.67\): no reaction landing/),
     ]);
+  });
+
+  it("takes a status landing's crit from its pair (BuffReplay.pairedCrits: operator, kind, element, exact frame)", () => {
+    const withElement = new Map(landings);
+    withElement.set(reaction, landing(93, { skillId: "reaction:reaction", element: "fire" } as Partial<LandedHit>));
+    const paired = { ...replay, statusLanding: (h: LogHit) => withElement.get(h) ?? { unknown: "none" } };
+    const at = (frame: number) => lostFacts(fx, { ...paired, pairedCrits: [{ operator: "op", skillId: "reaction:reaction", hitId: "fire", frame, crit: false }] }).filter((x) => x.fact === "crit" && x.hit === reaction);
+    expect(at(93)).toEqual([]);
+    expect(at(92)).toHaveLength(1);
   });
 
   it("are decisions only with the fixture (as BATCH): `zmdlogs decisions` and measure's counts show a rule that drops them", () => {
