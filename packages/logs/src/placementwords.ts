@@ -25,7 +25,7 @@ export function twinWords(t: PlacedTwin): string {
 /** A late join (PlacedHit.joined) in words: the rule and the times. */
 export function joinWords(j: PlacedJoin): string {
   const from = j.by === "delayed" || j.by === "reach" ? "its cast's start" : "the cast's first landing";
-  const rule = j.by === "span" ? "within the cast's landings' span" : j.by === "to come" ? "slots to come within the skill's action" : j.by === "paced" ? "a detached series at its pace" : j.by === "same ultimate" ? "within the ultimate's action" : j.by === "delayed" ? "a delayed hit's landing (joinDelayed)" : "within an earlier cast's reach (joinable)";
+  const rule = j.by === "span" ? "within the cast's landings' span" : j.by === "to come" ? "slots to come within the skill's action" : j.by === "paced" ? "a detached series at its pace" : j.by === "same ultimate" ? "within the ultimate's action" : j.by === "delayed" ? "a delayed hit's landing (joinDelayed)" : j.by === "cooldown" ? "its combo still cooling down (a new cast had superseded it)" : "within an earlier cast's reach (joinable)";
   const value = j.value ? "; kept against a newer cast by its value (the next slot's multiplier fits it, the other group's can't: keptByValue)" : "";
   return `joined: ${j.by}, ${rule}: ${s(j.elapsed)} s after ${from}${j.due !== undefined ? `, its slot's frame at ${s(j.due)} s` : ""}${value}`;
 }
