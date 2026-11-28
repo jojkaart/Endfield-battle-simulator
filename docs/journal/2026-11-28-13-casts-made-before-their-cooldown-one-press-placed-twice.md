@@ -26,7 +26,7 @@ tests/placement-cooldowns.test.ts. COOLDOWN lines 26 → 22.
 
 **Measured** (`measure` against d3efc26): verified, development, hold-out and several targets unchanged; earlier
 pending plain 85.4 → 85.5% (d4fb 871 → 879, Chen's ultimate's Link after Lifeng's combo; 4bfc 876 → 874, a hidden
-hold placed anew). The scoreboard's rows: snapshots:update for the final commit.
+hold placed anew), as snapshots:update has the scoreboard.
 
 **Dropped:** the same join past the cast's last slot (9c6e's ticks): docs/tried/2026-11-28-cooling-series.diff, 9a80
 −12 plain (Si's next combo's slashes joined: the placement doesn't run her Patronage's cut). Purrchena's second events
