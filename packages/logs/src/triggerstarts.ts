@@ -5,7 +5,7 @@
 // buff's chain starts only, so a refreshed or layered buff (Positive Feedback's shared timer) or one listed per
 // application (Thermite Cutter, OBJ Edge) didn't show the count; scripts/probes/sp/spcap.ts did it for three triggers.
 
-import { FPS, SP, spAt, type GameData } from "@efsim/engine";
+import { FPS, SP, spAt, spMax, type GameData } from "@efsim/engine";
 import type { BuffReplay } from "./buffreplay.ts";
 import { tracesTrigger } from "./replayrecord.ts";
 import { operatorLabel, secondsText as s } from "./labels.ts";
@@ -65,7 +65,9 @@ export function triggerStartLines(data: GameData, fx: LogFixture, replay: Pick<B
     for (const [key, frames] of firings) {
       const owner = key.split(":")[0] as string;
       const pairs = startPairs(replay, frames, loggedStarts(fx, buff, owner)).filter((p) => inWindow((p.firing ?? p.logged) as number));
-      const cap = (sp: number | null) => sp !== null && sp >= SP.max - 0.5;
+      // The fight's Max SP: a stage's own (TimelineState.spStage: the Glaiver File's 700), else SP.max.
+      const first = replay.stateAt(0);
+      const cap = (sp: number | null) => sp !== null && sp >= (first ? spMax(first) : SP.max) - 0.5;
       const both = pairs.filter((p) => p.firing !== null && p.logged !== null).length;
       const replayOnly = pairs.filter((p) => p.firing !== null && p.logged === null);
       const logOnly = pairs.filter((p) => p.firing === null).length;
