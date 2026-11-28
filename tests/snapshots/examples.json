@@ -346,18 +346,18 @@
   ]
  },
  "liino-laevatain.scenario.json": {
-  "total": 586515.059,
+  "total": 583298.857,
   "hits": 62,
   "casts": 15,
   "perOperator": {
    "chr_0016_laevat": 478939.477,
-   "chr_0035_liino": 107575.582
+   "chr_0035_liino": 104359.38
   },
-  "digest": "f1d030c2b1b9",
+  "digest": "2f2764c33400",
   "windows": [
-   "dcb391fe91e7",
-   "aaca399ae041",
-   "24b9babd56d1"
+   "c89a5ccf5abe",
+   "444561395c35",
+   "0871e44d7405"
   ]
  },
  "mifu-dapan.scenario.json": {
@@ -436,19 +436,19 @@
   ]
  },
  "si-laevatain-liino-gilberta.scenario.json": {
-  "total": 2647930.607,
+  "total": 2643461.774,
   "hits": 169,
   "casts": 64,
   "perOperator": {
-   "chr_0036_jsspsi": 682567.184,
+   "chr_0036_jsspsi": 682245.439,
    "chr_0016_laevat": 1633536.69,
-   "chr_0035_liino": 206575.561,
+   "chr_0035_liino": 202428.474,
    "chr_0013_aglina": 125251.171
   },
-  "digest": "383fda3fa5e9",
+  "digest": "42462b3588ca",
   "windows": [
-   "4b964c1a764a",
-   "22483252d616"
+   "e167607c8763",
+   "74980f5a61e6"
   ]
  },
  "si-laevatain.scenario.json": {
@@ -494,41 +494,41 @@
   ]
  },
  "typhoeus-arcane-liino-perlica-zero.scenario.json": {
-  "total": 4922326.84,
+  "total": 4906017.397,
   "hits": 516,
   "casts": 167,
   "perOperator": {
    "chr_0034_typhoea": 3781512.422,
    "chr_0032_lizhiyan": 195834.908,
-   "chr_0035_liino": 319814.161,
+   "chr_0035_liino": 303504.718,
    "chr_0004_pelica": 625165.348
   },
-  "digest": "d452220d5df8",
+  "digest": "9a1b465fd1d3",
   "windows": [
    "39fb5423e69a",
    "a0eb0b5c667f",
    "3c34ba354955",
    "805812ee9fc8",
    "ccd81a917742",
-   "56d97f3a4abd",
+   "29f6159be23e",
    "16559fd12ceb"
   ]
  },
  "typhoeus-arcane-liino-perlica.scenario.json": {
-  "total": 5475185.074,
+  "total": 5443070.838,
   "hits": 445,
   "casts": 166,
   "perOperator": {
    "chr_0034_typhoea": 4068468.906,
    "chr_0032_lizhiyan": 375116.186,
-   "chr_0035_liino": 313193.658,
+   "chr_0035_liino": 281079.421,
    "chr_0004_pelica": 718406.324
   },
-  "digest": "704e92305912",
+  "digest": "edcdad703875",
   "windows": [
-   "d3fc8fbd69c7",
-   "9d775b96b64d",
-   "1b9edfadd392",
+   "3ab7bc874540",
+   "c3f81edf30d8",
+   "a34e1cd5f8f2",
    "e49b39628c0f",
    "689a13af8b70",
    "6c0715678957"
