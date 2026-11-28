@@ -1,0 +1,141 @@
+# Kay (chr_0040_sweetpie): gap report, batch 5
+
+Operator Kay (game 1.7; Nature; CharGrowthTable `charTypeId` Natural,
+`weaponType` 5 Polearm, rarity 6, "Nature element vanguard"). Equipment
+covered here ([batch-5.md](../batch-5.md)): `wpn_lance_0017` Sweet Deal (her
+signature: 16 of 39 ZMDLogs samples, 2026-11-28), `wpn_lance_0018` Raid Comet
+(1.7, polearm), and the 1.7 sword `wpn_sword_0025` Lunar Calling (no polearm
+user; listed for the batch). No new gear set in 1.7 (EquipSuitTable has the
+same 24 sets, their effects unchanged; 15 new pieces in three of them:
+Frontiers `suit_atb01` six, `suit_usp02` one, the general `suit_generaltype`
+three, and five more `parts_wuling` pieces). Kay's common loadout in the
+screened logs: Frontiers armor, gloves and kit (`atb01_body_06`, `_hand_04`,
+`_edc_07`, all new in 1.7) with Hot Work's power cartridge
+(`fire_natr01_edc_01`).
+
+Sources: rmxlinux 19d202b (1.7) TableCfg CharGrowthTable,
+CharacterPotentialTable, PotentialTalentEffectTable, SkillPatchTable,
+WeaponBasicTable, I18nTextTable_EN; Json/SkillData `chr_0040_sweetpie_*` (38
+files), `sk_wpn_lance_0017/0018`, `sk_wpn_sword_0025`; Json/BuffData
+`buff_chr_0040_sweetpie_*` (13), `buff_delay_trigger_chr_0040_sweetpie_*` (3),
+`buff_wpn_lance_0017_*`, `_0018_*`, `buff_wpn_sword_0025_*`. Values at skill
+level 12 unless stated. Logs: nine 1.7 ZMDLogs details screened
+(`zmdlogs screen`, 2026-11-28: parser v60; all with Kay, none importable
+yet only for want of her kit), read for the questions below (the screening
+notes stay in the session's scratch folder).
+
+## Data overview
+
+| File | Relevant actions |
+|---|---|
+| `attack1`, `attack2` | DamageAction at 5 (`attack2` 5 / 10), mask 128, `atb` (0) if controlled |
+| `attack3` | LaunchProjectile at 9 → `attack2_projhit` (0.15 each; display 0.60: four). The compiler sees one landing; every logged attack 3 lands four `attack2_projhit` hits (af7c: 4 per cast) |
+| `attack4` | 6 hits 14–31, 0.15 each (display 0.90) |
+| `attack5` | Final Strike at 20, 1.32, poise 17 controlled-only, SP 20 controlled-only |
+| `power_attack` (finisher) | hit at 38, 9.0; `buff_common_power_attack_disable_cast_skill` (1.7 common buff) |
+| `normal_skill` (Really Heavy Bash) | 100 SP; hit at 6 `atk_scale_1` 0.6 (team energy at 6); salvages at 3–18 / 9–24 / 15–30 (each a FindTarget of her spawned weapon entities, spawnedObjectType 512: FinishOwner of one, `weapon_count` +1, `weapon_recycle_buff` +1, and with talent 1 `combo_skill_atk_up` on the team); at 48: Nature Infliction (once per cast: `normal_skill_ishit`), SaveBuffStackNumAdvanced of `weapon_recycle_buff` → `buff_stack`, damage `atk_scale` 2.4 + `atk_scale_per_weapon` 1.0 × min(stacks, 3), poise 10; at ≥ 3 stacks `buff_common_fire_fire_burning_triggered` (forced Combustion, `duration_burning` 5 s); FinishBuffAdvanced all `weapon_recycle_buff` |
+| `combo_skill` (Really Kwik Smash) | cooldown 6 s; three paths by the target's distance (< 4 m, 4–6 m, > 6 m: JumpToAction 414 / 185 / none), each a DelayTriggerAction (`buff_delay_trigger_…_combo_skill_01/02/03`, 0.27 s) → LaunchProjectile → `combo_skill_projhit` / `_2` / `_3` |
+| `combo_skill_projhit(_2, _3)` | (same values) DamageAction `atk_scale` 0.7, poise 5, mask 12288; `buff_common_natural_natural_triggered` (forced Nature Burst); SP `atb` 12 (type 3), energy `usp` 5; then one `weapon_count` used (FinishBuffAdvanced 1) and a weapon entity thrown 8–12 m away (`combo_skill_weapon_leave_abilityrange`, 300 s) |
+| `combo_skill_weapon_leave_abilityrange` (×3) | AuraAction: the controlled operator touching it salvages it (`weapon_count` +1, `weapon_recycle_buff` +1, talent 1's team buff) |
+| `ultimate_skill` (Really Sweet Combi-Bonker!) | 150 energy (P4 ×0.85), cooldown 20 s; UltimateTimeAction 0–74; hits at 95 (1.6, Nature Infliction), 111 (2.0), 138 (2.4, poise 20, SP `atb` 30 before its damage); at 139 three Picnic Snacks thrown (`ult_skill_weapon_leave(_2,_3)_abilityrange`) |
+| `ult_skill_weapon_leave*_abilityrange` | AuraAction: the controlled operator touching one: HealAction (`heal_base` 405 + Agility × `heal_sub_multi` 0.95) and SP `atb_food` 10 |
+| `passive_default` | the fight starts with 3 `weapon_count`; leaving battle salvages every thrown weapon; abilityEvent 31 (a battle skill) ends `normal_skill_ishit` |
+| `passive_talent2(_2)` (Have a Waffle!) | a Stagger or a Stagger Node (`passive_talent2_signal`) with talent 2, once per `cd` 15 s → a Picnic Waffle (as a snack: heal + `atb_food`) |
+| `buff_…_combo_skill_atk_up` (talent 1) | attributes 51, 52, 53 Heat / Electric / Cryo DMG and 54 Nature DMG twice, `atk_up` each; stackingType 11, `stack` 3 layers on their own timers, key `NormalSkillCtrl` with priority `atk_up` (one wielder's) |
+| `sk_wpn_lance_0017` (Sweet Deal) | attribute 44 Ultimate Gain +50.4% (L9); abilityEvent 142 (obtains SP) with CheckObtainAtbType [3], method checked (natural) and a 0.1 s marker → `buff_wpn_lance_0017_atkup` on the team (ATK +5.6%, 30 s, `max_stack` 3); abilityEvent 127 (applies an Arts Burst) → `buff_wpn_lance_0017_spellup` on the team (Arts DMG +16.8%, 15 s) |
+
+## Mechanics
+
+| # | Mechanic (source) | Status | Kit field / what's missing |
+|---|---|---|---|
+| 1 | Attacks 1, 2, 4, 5 (Final Strike poise / SP controlled-only) | supported (data) | draft hits |
+| 2 | Attack 3: four `attack2_projhit` landings at 9 | supported; **data** | `count: 4` with `dataOverride` (the compiler sees one LaunchProjectile; every logged attack 3 lands four, logged under `attack2_projhit`) |
+| 3 | Finisher (power attack, 9.0 at 38) | supported (data) | not in the screened logs |
+| 4 | Dive attack | supported (damage) | not a rotation step (S10) |
+| 5 | Weapons: 3 at the fight's start, one used per combo, salvaged back | supported | kit stack `weapons` (`initial` 3, `max` 3); the combo hit's `gains` −1 |
+| 6 | Hot Edgy Naives: +1 per weapon salvaged (`weapon_recycle_buff`, at most 3) | supported | kit stack `naives` (`max` 3); the salvage's `gains` +1 |
+| 7 | Salvage by the battle skill: every thrown weapon, at frames 3 / 9 / 15 (one per window) | supported | battle-skill cast triggers at 3 / 9 / 15, each `if: {stack: thrown, atLeast: k}`: weapons +1, naives +1, talent 1's team layer (a stack `thrown` = 3 − weapons, kept by the combo and the salvage) |
+| 8 | Salvage by touch (the controlled operator walks to the weapon, 8–12 m away) | **gap** (G1) | a position and a walk: not in the model. The logs: of 37 salvages in the nine logs, 33 are within 1.5 s of a battle-skill event and 4 apart (in 3 of the 9 logs); the interim: salvage only by the battle skill (not a registered reading yet: a second reading, a touch some seconds after the throw, needs the engine object below) |
+| 9 | Battle skill: hit at 6 (0.6), bash at 48: 2.4 + 1.0 × min(naives, 3), Nature Infliction, then all naives consumed; at 3 naives forced Combustion (5 s) | supported | bash value `{sum: [atk_scale, {product: [atk_scale_per_weapon, {min: [{stackCount: naives}, 3]}]}]}` (`dataOverride` scale: the compiler's two branches), `applies` forcedReaction combustion `if: {stack: naives, atLeast: 3}`, a `gains` −all after the damage. Logs: af7c 21.27–21.61 s three salvages, 22.73 s bash, Combustion ticks from 23.73 s |
+| 10 | Combo trigger: "While Kay has ≥ 1 Weapon and either Nature Infliction is applied OR Arts Burst DMG is dealt" | supported | `on: inflictionApplied [natural]` and `on: burst` (any element, `by: anyone`) → `openCombo` with `if: {stack: weapons, atLeast: 1}` |
+| 11 | Combo: 0.7 Nature hit, poise 5, SP 12 (natural, type 3), energy 5, forced Nature Burst; cooldown 6 s | supported (data, after G2) | compiled once the compiler follows DelayTriggerAction (G2, done): `combo_skill_projhit` at 16 on the no-jump path, its SP (natural, type 3: Sweet Deal's trigger sees it) and energy; `frames` written (two distance branches land at 16) |
+| 12 | Combo's three paths by distance (< 4, 4–6, > 6 m): the same values, different cast lengths and throw times | **data** (G3) | one enemy at a fixed distance: the kit takes one path; the logs show `projhit` 30 times, `projhit_2` 14, `projhit_3` 1, and the landing 129–3743 ms after the cast event (median 554 ms, n 45): the delay buff's 0.27 s plus the travel |
+| 13 | Forced Nature Burst on the combo hit (and Typhoeus's Signs from it) | supported (new, shared) | `applies` `{kind: forcedBurst, element: natural}`: a burst of the element without an infliction (status.ts, 2026-11-28), its damage, delay and log key any burst's. Logs: af7c 4.28 s and the others land with the log (±10 ms) |
+| 14 | Talent 1 (Bottomless Arsenal): each salvage → team Arts DMG +`atk_up`, Nature +`atk_up` more, `duration`, 3 layers each its own timer; P1 +0.02 / +10 s | supported | team buff (zones `damageBonus` per element, Nature twice), `maxStacks` 3, layered on own timers (stackingType 11, the loader's) |
+| 15 | P1 (Wildness Ignited): 1 naive at the fight's start (`start_fight_buff`) | supported | `naives.initial` `{if potentialAtLeast 1}` |
+| 16 | P2: Strength +20, Nature DMG +10% | supported (data) | stat panel |
+| 17 | P3: battle skill per-naive ×1.2, ultimate ×1.2 | supported (data) | skill values |
+| 18 | P4: ultimate cost ×0.85 | supported (data) | skillParam |
+| 19 | P5 (Kwikker Smash): combo cooldown −1 s, combo ×1.2, SP ×1.3 | supported (data) | skillParam / values |
+| 20 | Ultimate: three hits (1.6 Nature Infliction / 2.0 / 2.4 poise 20), SP 30 before the last hit's damage, time stop 0–74 | supported (data) | draft hits; SP `spBeforeDamage` |
+| 21 | Picnic Snacks (3 per ultimate): touched by the controlled operator → heal and SP 10 each | **gap** (G1) | pickups: the compiler places them at frame 148 as if touched at once (AuraAction run at its start); no log shows heals or SP. Interim: an assumption `kay-pickups` (`none`: no snack SP; `all`: all three at the throw) |
+| 22 | Talent 2 (Have a Waffle!): a Stagger or a Stagger Node → a Picnic Waffle, once per 15 s | supported trigger; **gap** effect (G1) | `on: staggered` / `staggerNode`, `cooldown` 15; its SP as row 21's reading |
+| 23 | Sweet Deal: Ultimate Gain +50.4%, team ATK +5.6% ×3 layers 30 s on her natural skill SP (type 3), team Arts DMG +16.8% 15 s on an Arts Burst she applies | supported | as Lustrous Carmine (`on: sp natural sourceTypes [3]`, `cooldown` 0.1) and `on: burst` by self (her forced bursts) |
+| 24 | Raid Comet (`wpn_lance_0018`): Nature DMG and Arts DMG buffs | supported (expected) | to check in the kit phase (2 of 39 samples) |
+| 25 | Lunar Calling (`wpn_sword_0025`): Electric DMG, team ATK | supported (expected) | not a polearm: no Kay log; in the kit phase |
+| 26 | Hit-stops (0.1–0.4 s HitStopAction) | gap (known) | Ti1b, as every operator |
+
+Counts: supported 19 (rows 1–7, 9, 10, 13–20, 23; 24, 25 expected),
+**gap 2** (G1: rows 8, 21, 22; the known hit-stop row 26), **data 3** (rows 2,
+11 G2, 12 G3), **unique? 0**, **unknown 0** (the pickups' timing is G1's
+reading, not a fact a log records).
+
+## Gaps
+
+### G1. Pickups on the battlefield (a weapon to salvage, a snack to eat)
+
+- **family:** *new* (battlefield objects): no kit so far depends on the
+  controlled operator touching something (Ardelia's Mr. Dolly heals do, but
+  heals aren't simulated, batch-4 Ardelia row 12).
+- **feature:** a pickup is an engine object with a spawn time, a
+  touch time and an effect (a kit action list). The simulation has no
+  positions, so the touch time is a reading. Built (interim): the kit
+  assumption `kay-pickups` (`none` default: no snack SP; `all`: the three
+  snacks eaten as they land, +30 SP per ultimate); weapons come back by the
+  battle skill only (what the logs show players do: 33 of 37 salvages). Not
+  built: a touch salvage some seconds after the throw (`after <s>`), and the
+  talent-2 waffles' SP (`all` would need a trigger on Stagger / Stagger
+  Node).
+- **evidence:** `combo_skill_weapon_leave_abilityrange` and
+  `ult_skill_weapon_leave*_abilityrange` AuraAction on the controlled
+  operator; CharGrowthTable: "Kay salvages the said Weapon when the
+  controlled operator touches it", "When the controlled operator touches a
+  Picnic Snack and picks it up, Kay … recovers some SP".
+- **impact:** SP 10 per snack (30 per ultimate, 10 per waffle): about a
+  third of a battle skill per ultimate; touch salvages give a naive and a
+  team-buff layer earlier than the battle skill would (4 of 37 logged).
+
+### G2. DelayTriggerAction isn't followed by the compiler (done 2026-11-28)
+
+- **family:** data compilation.
+- **feature:** skillCompile.ts follows a DelayTriggerAction's buff
+  (`buff_delay_trigger_*`, a timed buff whose buffEvent 1
+  ExecuteDelayTriggerBuffActions runs once at its `duration`) as actions at
+  the action's frame + the buff's duration, so the combo's projectile
+  landings compile (frames, SP, energy, the forced burst).
+- **evidence:** `chr_0040_sweetpie_combo_skill` timelineActions 16–18;
+  `buff_delay_trigger_chr_0040_sweetpie_combo_skill_01` (duration 0.267 s,
+  maxTriggerCnt 1).
+- **impact:** without it the kit checks nothing of the combo against the
+  data, and the combo's SP has no kind or source type (Sweet Deal's ATK
+  trigger, natural skill SP only, never fired). Done: skillCompile.ts runs a
+  DelayTriggerAction as CreateBuffAction and ExecuteDelayTriggerBuffActions
+  as its action list; skillData.ts reachedFiles follows it.
+
+### G3. The combo's path by distance
+
+- **family:** timing (one enemy at a fixed distance).
+- **feature:** the kit picks the path (CheckDistanceCondition is undecided:
+  skillTypes.ts); the cast lengths differ (the < 4 m path is the longest).
+- **evidence:** combo_skill timelineActions 4, 6, 8; the logs' 30 / 14 / 1.
+- **impact:** the combo's animation lock and the landing's delay (~0.3–1 s);
+  values are the same on every path.
+
+## Verification
+
+The nine screened 1.7 logs (Typhoeus, Arcane, Liino and Kay in four of them;
+Rhodagn, the Tower 21 and Dungeon 2 bosses) can check every row but 21 and 22
+once her kit exists: hits by value, the salvages' timing by the team buff's
+lanes, the bash's naives by its value, the Combustion. In-game (no log
+records them): whether a Picnic Snack's SP reaches the team at once, and how
+long a touch salvage takes on average.

@@ -1,0 +1,49 @@
+{
+  "$schema": "../../../../schemas/equipment-kit.schema.json",
+  "equipment": "wpn_lance_0017",
+  "sources": [
+    "Sweet Deal (6-star polearm, game 1.7; Kay's: 16 of 39 ZMDLogs samples, 2026-11-28). Skill 3 sk_wpn_lance_0017 (rmxlinux 19d202b Json/SkillData; SkillPatchTable L1–L9 ultimate_gain_up 0.18–0.504, atk_up 0.02–0.056, max_stack 2–3, duration 20–30 s, spell_dmg_up 0.06–0.168, duration_spell 15 s): cardAttributeModifier attribute 44 (Ultimate Gain Efficiency) +ultimate_gain_up is a stat-panel line, as are skills 1–2.",
+    "abilityEvent 142 (OnObtainAtb) + CheckObtainAtbType checkObtainType [3], checkObtainMethod (natural) and CheckTimedMarkerCondition sk_wpn_lance_0017_atk_cd (CreateTimedMarker 0.1 s) → buff_wpn_lance_0017_atkup on the team (CharacterTeamFinder, asChildBuff): ATK (attribute 2 formulaItem 6) +atk_up for duration; stackingType 11 with maxStackCntKey max_stack: layers on their own timers, a priority key (one group).",
+    "abilityEvent 127 (the wielder applies an Arts Burst) → buff_wpn_lance_0017_spellup on the team: attributes 51–54 (Heat, Electric, Cryo, Nature DMG) formulaItem 5 +spell_dmg_up for duration_spell; stackingType 11, one layer, priority spell_dmg_up. Kay's forced Nature Burst (her combo) is one she applies."
+  ],
+  "buffs": [
+    {
+      "id": "wpn_lance_0017.atk",
+      "label": "Sweet Deal (team ATK per layer)",
+      "target": "team",
+      "gameBuff": "buff_wpn_lance_0017_atkup",
+      "duration": "duration",
+      "modifiers": [{ "zone": "atk", "value": "atk_up" }]
+    },
+    {
+      "id": "wpn_lance_0017.arts",
+      "label": "Sweet Deal (team Arts DMG)",
+      "target": "team",
+      "gameBuff": "buff_wpn_lance_0017_spellup",
+      "duration": "duration_spell",
+      "modifiers": [
+        { "attr": 51, "value": "spell_dmg_up" },
+        { "attr": 52, "value": "spell_dmg_up" },
+        { "attr": 53, "value": "spell_dmg_up" },
+        { "attr": 54, "value": "spell_dmg_up" }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "wpn_lance_0017.skill_sp",
+      "on": { "event": "sp", "natural": true, "sourceTypes": [3] },
+      "by": "self",
+      "cooldown": 0.1,
+      "skill": "sk_wpn_lance_0017",
+      "do": [{ "kind": "buff", "buff": "wpn_lance_0017.atk" }]
+    },
+    {
+      "id": "wpn_lance_0017.burst",
+      "on": { "event": "burst", "applied": true },
+      "by": "self",
+      "skill": "sk_wpn_lance_0017",
+      "do": [{ "kind": "buff", "buff": "wpn_lance_0017.arts" }]
+    }
+  ]
+}
