@@ -218,7 +218,9 @@ reaction, physical status, Combustion tick) is the replay's status
 damage of its operator, kind and element nearest the logged one. What
 still comes from the log, and why:
 - the **crit flag** (the replay can't know the roll; `loggedCrits` also
-  feed crit-triggered buffs, a pinned landing its own hit's flag);
+  feed crit-triggered buffs, a pinned landing its own hit's flag, a
+  landing a trigger made the flag of the hit the check pairs it with:
+  `pairedCrits`, the replay made again once the casts are settled);
 - **buffs no team kit defines** (`logOnly`: their entries become
   modifiers), and the hitter's **food** when its build doesn't set it;
 - the **enemy's HP** over the fight (`TimelineScenario.enemyHp`);
@@ -537,8 +539,12 @@ what the log doesn't list, and the check reads it, no assumption:
   ramp, the applier's talent cap);
 - **crits**: the log's crit flags go into the replay
   (`TimelineScenario.loggedCrits`), so buffs triggers on crits apply are
-  decided; where a landing's crit isn't logged, only where a second replay
-  with those landings critting agrees;
+  decided; a landing no ref pins takes the crit of the logged hit the
+  check pairs it with (`TimelineScenario.pairedCrits`, by its operator,
+  skill, hit id or a status's element, frame and its place among its
+  twins there: round 25, the 1027 LOST lines of round 24 down to 6); where
+  a landing's crit isn't logged, only where a second replay with those
+  landings critting agrees;
 - **casts without logged damage**: the log's cast events
   (`LogFixture.casts`, from the detail's skill events without damage;
   `zmdlogs refresh` adds them to an older fixture), else a cast inferred from

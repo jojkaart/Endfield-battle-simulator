@@ -4,9 +4,52 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 206 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 207 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-11-28: Logged crits no landing takes: the landings take their paired hits' crits
+
+**Goal:** the backlog's accuracy entry "Logged crits no landing takes" (docs/friction/2026-11-28-backlog-after-round-24.md):
+round 24's 1027 LOST lines, landings a trigger made 2 or more frames from their logged hit (or at its frame under
+another key) that took no logged crit, so the triggers on crits there read the replay's own. Base main at d3efc26.
+
+**Found** (scripts/probes/crits/lost-crits.ts at d3efc26): 529 trigger-made landings, 484 status landings, 9 a
+cast's, 5 pinned; 445 of them 2–4 frames off, 100 within a frame under another key or among twins that disagree. Only
+88 fed a trigger on crits of the team, all Rossi's (Wolven Blood and the gear set's on-crit: her bleed ticks, their
+Seething Blood extras, her Combustion ticks). 51 were Si's Inksoul burst, Fixed DMG that never crits (60 of 60 logged
+false). The offsets are shared by kind (Rossi's bleed ticks +2 frames in 25 of 54, Liino's projectiles, Combustion
+ticks, Arcane's lasers): timing leads, handed back, not fixed here.
+
+**Done:**
+- Engine TimelineScenario.pairedCrits (landing.ts loggedCritAt, before the nearest-frame lookup): a landing of an
+  operator's skill and hit id (a status landing: its element) at exactly its frame, a kit landing also by its place
+  among its unpinned twins there (twinsBefore), takes its paired hit's crit; several status pairs at one key that
+  disagree give none. Only the log check's replay sets it.
+- buffreplay.ts: once the casts are settled, the run's pairing (pairKitLandings, the status pairing now a function
+  of a run: pairStatuses) gives the crits (critPairs: no Fixed DMG; a status key only where every unpinned landing
+  there is paired), and the replay is made again with them; the bound run takes them too; BuffReplay.pairedCrits.
+- lostfacts.ts: Fixed DMG is no LOST crit; a status landing's paired crit is taken. tests/paired-crits.test.ts,
+  tests/lost-facts.test.ts.
+
+**Measured** (`measure --base d3efc26`; `npm run snapshots:update`): LOST crits 1027 → 6 (none heard by a trigger on
+crits); verified plain 78.4%, development plain 84.5 → 84.7%, mismatch 4.5%, |damage error| 1.2%; hold-outs plain
+82.6 → 82.8%, mismatch 5.1%, |damage error| 5.9%; earlier pending plain 85.4 → 85.5%; the negative control within
+its bound. Better: 8f32 409 → 434 plain, d572 1044 → 1052, 0c14 579 → 587, 489c 746 → 749, 9a80 280 → 286. Worse,
+explained (docs/open-problems.md "Logged crits no landing takes"): 2fd9 330 → 328 and 4a64's totals 0.9 → 1.1% (a
+ms batch's last landing reads the Wolven Blood layers its own batch's crits made, which the log's listing has none
+of the batch read); c3c7 2.2 → 2.4% and 9555 2.7 → 2.8% (Si's Inksoul record now counts Last Rite's logged crits:
+one record closer to the log, two further, so the record over-counted before). Pairing first or only where the
+nearest-frame lookup gives none: the same verdicts (`--variant-patch`). `npm run smoke` passed; team-ab against
+d3efc26: every team's own fight the same (the engine field is the replay's only).
+
+**Decisions:** one general rule (the check's pairing, as a pinned landing takes its ref's), not a wider frame
+tolerance; the key exact on the frame (the rerun lands the same landings there), with the twins' place so a batch of
+Seething Blood extras or returning lances takes its crits one each; not behind an assumption (it gives the log's own
+fact to the landing the check already reads it against).
+
+**Left:** the 6 (Arcane's pinned attack4 twins in 4a64, b6aa, c83c; af7b 70.03 s); a ms batch's triggers against its
+listing; Si's Inksoul record in c3c7 (62.50, 100.08 s); the landings' shared offsets as timing leads.
 
 ## 2026-11-28: Improvement round 24: cooldowns and windows as records, the facts a moved landing loses, measuring in words
 
@@ -403,42 +446,3 @@ hitless presses as counters, measured, then replaced by the skip (the forced cou
 
 **Left:** test 113; 1d91 52.27 s, 79cc 28.70 / 31.47 s, 9c6e 51.83 / 76.50 s, af7b 36.60 s; f574's Mi Fu Trail and
 Mangle on two slugs placed as two casts (a several-targets placement case: 50 SP spent twice).
-
-## 2026-11-28: A combo's excess hold: per episode, not a share; the still-possible list decided
-
-**Goal:** docs/open-problems.md "The enemy's clock: a combo holds every clock more than its stop list says": remeasure
-the excess on today's code, test the "Still possible" list, build what it decides.
-
-**Found:**
-- The excess is still there at development plain 84.2% (`zmdlogs clocks --all --clock tick,cast,burst --breaks --by
-  operator`, combos only, Σ residual ÷ Σ held): the enemy's tick chains 0.23 (0.22 in the log's Stagger), casts 0.40
-  (109 rows, median 240 ms), bursts 0.30; across an ultimate 0.00 / −0.03.
-- It is a constant per episode (a run of overlapping combo slow-downs), not a share of the hold
-  (scripts/probes/combo-hold/episodes.ts): a cast across one combo is 212–285 ms late at 291–615 ms held; across two
-  pressed together about as late (363 ms median over 10, Zhuang Fangyi's battle skills across Liino's and Xaihi's 265,
-  −187, 363, 79 ms). A constant per combo fits the rows a little better than a share for ticks, casts and bursts.
-- Decided from the data and the logs: the layer-1 TimeDilationActions the compiler drops hold the caster or her own
-  objects in 5 of 6 combos, only Arcane's her target (gated by onlyExecuteWhenSourceIsGuard, elsewhere a camera
-  actions' flag), and the enemy's statuses across Arcane's combos run as late as across others': ruled out. The
-  controlled operator's casts run late as the teammates' do (162 against 211 ms an episode), and the enemy's ticks too:
-  no camera or cut-in holding teammates apart. The edges (edges.ts, rerun): nothing late before the start, already late
-  right after the end.
-
-**Done:** engine assumption `combo-operator-hold` readings `4f-episode`, `5f-episode`, `6f-episode` (timeline/clock.ts
-slowDown: the extra frames only at a slow-down that starts while none runs), tests/combo-operator-hold.test.ts; today's
-numbers on the registry's readings and docs/design/assumptions.md.
-
-**Measured** (`measure --variant`, each against the plain tree): `4f-episode` verified, development and hold-out plain
-unchanged, earlier pending 84.6 → 83.9% (4bfc −36, half of `4f`'s −97; 3aa6 −40); `4f` verified 78.5 → 77.6%, earlier
-83.4%; `plateau-0.6` verified 78.2%; `combo-curve` `middle` verified 76.1%, development 83.5%, hold-out 81.5%, `flat`
-73.5%, 82.9%, 80.0%; `stagger-holds` `combos` development 84.4%, verified 78.0% (0eef −4). None the default.
-
-**Decision:** no reading made the default. The loss under every operator hold is the replay's: its landings are
-pinned to the log, so the hold moves only what isn't, Zhuang Fangyi's strike_n stack on her clock (3aa6 21.26 and
-32.90 s: the strike's `if` fails and each later strike takes the one before's value), while her strike there lands where
-`none` puts it. The engine default is unchanged: no simulated fight moved (team-ab's identity check; snapshots:update
-"No log's verdicts moved").
-
-**Open:** why some casts take the per-episode hold and others not (Zhuang Fangyi's strikes on time in 3aa6, late in
-4bfc and d774); a world-clock hold per episode (about 2.5 frames; the hidden holds take it outside a Stagger);
-`4f-episode` for simulated fights, which the replay can't judge while its landings are pinned.

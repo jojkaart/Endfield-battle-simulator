@@ -301,3 +301,7 @@ Suggestions declined for good, with why: a later round doesn't rebuild them.
   under another key, so the triggers on crits there read the replay's own crit (none: the replay rolls none). Pairing
   a trigger-made landing with its logged hit by the check's pairing (statusLanding, landing) for the crit, as a pinned
   one takes its ref's, moves what the triggers on crits do: measure, team-ab if the engine's lookup changes.
+  Closed by worktree-agent-a595d76a570e3fb6e, 7f7b11b..f280f9a: engine TimelineScenario.pairedCrits from the
+  check's pairing of the run before (buffreplay.ts critPairs; a kit landing also by its place among its twins), LOST
+  1027 → 6; the landings' shared offsets (Rossi's bleed ticks +2, Liino's projectiles, Combustion ticks, Arcane's
+  lasers) left as timing leads (docs/open-problems.md "Logged crits no landing takes").
