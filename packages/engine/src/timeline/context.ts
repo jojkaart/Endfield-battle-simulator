@@ -29,15 +29,15 @@ function loggedCritsByKey(list: NonNullable<TimelineScenario["loggedCrits"]>): M
   return out;
 }
 
-/** The key a paired landing's crit is found by (TimelineContext.pairedCrits; landing.ts loggedCritAt). */
-export function pairedCritKey(operator: string, skillId: string, hitId: string, frame: number): string {
-  return `${operator}|${skillId}|${hitId}|${frame}`;
+/** The key a paired landing's crit is found by (TimelineContext.pairedCrits; landing.ts loggedCritAt): `nth` a kit landing's place among its twins at the frame. */
+export function pairedCritKey(operator: string, skillId: string, hitId: string, frame: number, nth?: number): string {
+  return `${operator}|${skillId}|${hitId}|${frame}|${nth ?? "*"}`;
 }
 
 function pairedCritsByKey(list: NonNullable<TimelineScenario["pairedCrits"]>): Map<string, boolean | null> {
   const out = new Map<string, boolean | null>();
   for (const x of list) {
-    const k = pairedCritKey(x.operator, x.skillId, x.hitId, x.frame);
+    const k = pairedCritKey(x.operator, x.skillId, x.hitId, x.frame, x.nth);
     const was = out.get(k);
     out.set(k, was === undefined || was === x.crit ? x.crit : null);
   }

@@ -41,15 +41,26 @@ function loggedModifiersAt(ctx: TimelineContext, operator: string, events: reado
  * unpinned landing the log check paired with a logged hit in an earlier run (TimelineScenario.pairedCrits: its
  * operator, skill, hit id or a status's element, and frame) takes that hit's crit, as a pinned one takes its ref's.
  */
-function loggedCritAt(ctx: TimelineContext, operator: string, events: readonly string[], frame: number, landing: { readonly skillId: string; readonly hitId: string }, ref?: string): boolean | null | undefined {
+function loggedCritAt(ctx: TimelineContext, operator: string, events: readonly string[], frame: number, landing: { readonly skillId: string; readonly hitId: string; readonly nth?: number }, ref?: string): boolean | null | undefined {
   if (!ctx.loggedCrits) return undefined;
   if (ref !== undefined) return ctx.loggedCritRefs?.get(ref) ?? null;
-  const paired = ctx.pairedCrits?.get(pairedCritKey(operator, landing.skillId, landing.hitId, frame));
+  const paired = ctx.pairedCrits?.get(pairedCritKey(operator, landing.skillId, landing.hitId, frame, landing.nth));
   if (paired !== undefined) return paired;
   const all = events.flatMap((e) => ctx.loggedCrits?.get(`${operator}|${e}`) ?? []);
   const near = all.filter((x) => Math.abs(x.frame - frame) <= 1);
   if (near.length === 0) return null;
   return near.every((x) => x.crit === near[0]?.crit) ? (near[0] as { crit: boolean }).crit : null;
+}
+
+/** How many unpinned landings of this hit's operator, skill and hit id landed at its frame before it (TimelineScenario.pairedCrits `nth`). */
+function twinsBefore(st: TimelineState, hit: PendingHit): number {
+  let n = 0;
+  for (let i = st.hits.length - 1; i >= 0; i--) {
+    const x = st.hits[i] as LandedHit;
+    if (x.frame < hit.frame) break;
+    if (x.frame === hit.frame && x.ref === undefined && x.operator === hit.operator && x.skillId === hit.skillId && x.hitId === hit.hitId) n++;
+  }
+  return n;
 }
 
 /**
@@ -501,7 +512,7 @@ export function landHit(ctx: TimelineContext, state: TimelineState, hit: Pending
   const landedCounts = hit.landedOf !== undefined && kitHit.landedCount ? landedCountsAt(kitHit.landedCount, build.potential) : undefined;
   const landedScale = landedCounts ? landedCounts.reduce((a, b) => a + b, 0) / landedCounts.length / (hit.landedOf as number) : 1;
   // A replayed fight's logged crit for this landing (TimelineScenario.loggedCrits), which decides it.
-  const loggedCrit = hit.fixed === undefined && withDamage ? loggedCritAt(ctx, hit.operator, kitHit.events, hit.frame, hit, hit.ref) : undefined;
+  const loggedCrit = hit.fixed === undefined && withDamage ? loggedCritAt(ctx, hit.operator, kitHit.events, hit.frame, { skillId: hit.skillId, hitId: hit.hitId, ...(ctx.pairedCrits ? { nth: twinsBefore(st, hit) } : {}) }, hit.ref) : undefined;
   const decorations = hitDecorations(kitHit, finisher);
   // The first tick of a ticking buff lands before the buff's own modifiers act (PendingHit.firstTickOf).
   const first = hit.firstTickOf;

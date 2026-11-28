@@ -1,8 +1,8 @@
 // A landing the log check paired with a logged hit takes that hit's crit (TimelineScenario.pairedCrits; round 25, the
 // lost-crits task: round 24's LOST lines, trigger-made landings 2 or more frames from their logged hit took none, so
 // the triggers on crits there read the replay's own, none). Keyed by the landing's operator, skill, hit id (a status
-// landing's element) and exact frame, before the nearest-frame lookup of loggedCrits; several pairs at one key that
-// disagree give none.
+// landing's element) and exact frame, a kit landing also by its place among its unpinned twins there (`nth`), before
+// the nearest-frame lookup of loggedCrits; several pairs at one key that disagree give none.
 import { describe, expect, it } from "vitest";
 import { advance, apply, createContext, init, type LandedHit, type TimelineScenario, type TimelineState } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
@@ -18,7 +18,7 @@ const run = (sc: TimelineScenario): TimelineState => {
   for (const a of sc.rotation) st = apply(ctx, st, a);
   return advance(ctx, st, sc.durationFrames);
 };
-const keyOf = (h: LandedHit) => ({ operator: h.operator, skillId: h.skillId, hitId: h.hitId, frame: h.frame });
+const keyOf = (h: LandedHit) => ({ operator: h.operator, skillId: h.skillId, hitId: h.hitId, frame: h.frame, nth: 0 });
 
 describe("TimelineScenario.pairedCrits", () => {
   const plain = run(replayed);
@@ -34,9 +34,11 @@ describe("TimelineScenario.pairedCrits", () => {
     expect(st.hits.filter((h) => h !== same[0] && h.loggedCrit === true)).toHaveLength(0);
   });
 
-  it("is exact on the frame: a pair a frame off gives nothing", () => {
-    const st = run({ ...replayed, pairedCrits: [{ ...keyOf(target), frame: target.frame + 1, crit: true }] });
-    expect(st.hits.every((h) => h.loggedCrit === null || h.loggedCrit === undefined)).toBe(true);
+  it("is exact on the frame and the twin: a pair a frame off, or for a second twin the run hasn't, gives nothing", () => {
+    for (const pair of [{ ...keyOf(target), frame: target.frame + 1, crit: true }, { ...keyOf(target), nth: 1, crit: true }, { operator: target.operator, skillId: target.skillId, hitId: target.hitId, frame: target.frame, crit: true }]) {
+      const st = run({ ...replayed, pairedCrits: [pair] });
+      expect(st.hits.every((h) => h.loggedCrit === null || h.loggedCrit === undefined)).toBe(true);
+    }
   });
 
   it("gives none where two pairs at one key disagree", () => {

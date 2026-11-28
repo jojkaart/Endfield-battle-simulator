@@ -91,9 +91,11 @@ export interface TimelineScenario {
    * replay only): a landing of `operator`'s with `skillId` and `hitId` (a kit hit's id; a status event's landing: its
    * element) at exactly `frame` crits as its paired hit does, before loggedCrits' nearest-frame lookup, as a pinned
    * landing takes its ref's (a trigger's landing 2 or more frames from its logged hit took none: round 24's LOST lines).
-   * Several such landings at one frame whose pairs disagree take none.
+   * A kit landing's `nth`: its place among the unpinned landings of its key at that frame, in landing order (several
+   * of a trigger's twins at one frame: Rossi's Seething Blood extras, Avywenna's returning lances), so each takes its
+   * own pair's crit; a status landing's has none, and several pairs at its key that disagree give none.
    */
-  readonly pairedCrits?: readonly { readonly operator: string; readonly skillId: string; readonly hitId: string; readonly frame: number; readonly crit: boolean }[];
+  readonly pairedCrits?: readonly { readonly operator: string; readonly skillId: string; readonly hitId: string; readonly frame: number; readonly nth?: number; readonly crit: boolean }[];
   /** A replayed fight without logged crits (TimelineContext.replayed; loggedCrits sets it too). */
   readonly replayed?: boolean;
   /**
