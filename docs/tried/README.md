@@ -109,3 +109,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   when another's hit falls inside the stop a start at it would make (458b 84.37 s, Akekuri: her combo's INSIDE
   gone, her weapon's team ATK layers start at the ultimate's SP frames); earlier pending 84.7% either way (458b −3,
   04d4 +2, 3aa6 mixed), the rest unchanged.
+- [2026-11-28-cooling-series.diff](2026-11-28-cooling-series.diff): a landing past a combo's last slot, going on with
+  its detached series within the combo's cooldown, joined that cast (9c6e's Typhoeus array ticks 19–20); 9a80 −12
+  plain (Si's next combo's slashes joined, her cooldown cut by her own Patronage), the extra ticks landed nowhere.

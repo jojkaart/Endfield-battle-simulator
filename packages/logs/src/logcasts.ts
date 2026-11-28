@@ -741,17 +741,39 @@ function groupsOf(data: GameData, build: Build, panel: StatPanel, fx: LogFixture
  * the landing).
  */
 /**
- * A combo's cooldown in ms at the build's skill level after the panel's changes (skillParam), times the panel's combo
- * scalar (attribute 47: Qingbo, a food), as the timeline's skillCosts reads it; no kit trigger's cut or reset, which
- * the placement doesn't run (0 for a skill the data has no level for). split:cooldown-join
+ * A skill's cooldown in ms at the build's skill level after the panel's changes (skillParam), a combo's times the
+ * panel's combo scalar (attribute 47: Qingbo, a food), as the timeline's skillCosts reads it; no kit trigger's cut or
+ * reset, which the placement doesn't run (0 for a skill the data has no level for). split:cooldown-join
  */
 export function cooldownMs(data: GameData, build: Build, panel: StatPanel, skillId: string): number {
   const skill = data.skills[skillId];
   const group = data.operators[build.operator]?.skillGroups[skillId];
   const level = skill && group ? skill.levels[build.skillLevels[group] - 1] : undefined;
   if (!level) return 0;
-  const scalar = panel.attrs[Attr.ComboSkillCooldownScalar]?.total ?? data.attributeDefaults[Attr.ComboSkillCooldownScalar] ?? 1;
+  const scalar = group === "combo" ? (panel.attrs[Attr.ComboSkillCooldownScalar]?.total ?? data.attributeDefaults[Attr.ComboSkillCooldownScalar] ?? 1) : 1;
   return skillParam(panel, skillId, "cooldown", level.coolDown) * scalar * 1000;
+}
+
+/** How near a logged hit's ms an entity's cast event is logged (entityEvent): a frame. */
+const ENTITY_EVENT_MS = 1000 / FPS;
+
+/**
+ * Whether a logged cast event is an ability entity's, logged under its skill's id at the entity's first landing, not a
+ * press: within the skill's cooldown (cooldownMs) of the operator's previous event of that skill, at the ms of a logged
+ * hit of the operator's that none of the skill's own kit hits is keyed as (a kit trigger's landing). 99fb3c35fda2
+ * 46.54 s: Purrchena's ultimate event at her Prezzies' first black hole, 3.0 s after her 43.53 s press (cooldown 20 s;
+ * the replay made a second ultimate, its 2.3 s stop); 40.09 s her combo's at its giftbox's first hit, 3.8 s after her
+ * 36.25 s press; 04d401ad257e 51.47 s her ultimate's, 3.7 s after 47.75 s. Its press made a cast, its own skill's
+ * landings are none, so the replay made a cast of each. split:entity-events
+ */
+export function entityEvent(data: GameData, fx: Pick<LogFixture, "casts" | "hits" | "team">, lc: { readonly t: number; readonly operator: string; readonly skill: string }): boolean {
+  const build = fx.team.find((b) => b.operator === lc.operator);
+  const skill = build ? effectiveKit(data, build)?.skills.find((s) => s.skillId === lc.skill) : undefined;
+  if (!build || !skill) return false;
+  const prev = (fx.casts ?? []).filter((c) => c.operator === lc.operator && c.skill === lc.skill && c.t < lc.t).at(-1);
+  if (!prev || lc.t - prev.t >= cooldownMs(data, build, computeStats(data, build), lc.skill)) return false;
+  const own = new Set(skill.hits.flatMap((h) => h.events));
+  return fx.hits.some((h) => h.operator === lc.operator && Math.abs(h.t - lc.t) <= ENTITY_EVENT_MS && !own.has(h.event));
 }
 
 export function nominalScale(data: GameData, build: Build, panel: StatPanel, skillId: string, h: KitHit): number | null {
@@ -1134,6 +1156,7 @@ function unplacedCastStops(data: GameData, fx: LogFixture, placed: readonly Logg
     const key = `${lc.operator}|${lc.skill}`;
     const prev = last.get(key);
     if (prev !== undefined && lc.t - prev <= msOf(timing.durationFrames)) continue;
+    if (entityEvent(data, fx, lc)) continue; // split:entity-events
     last.set(key, lc.t);
     const skills = kits.get(lc.operator) ?? [];
     const kit = new Set(skills.map((s) => s.skillId));
@@ -1455,14 +1478,11 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
         // apart, opened a second combo 0.33 s after the first, its cooldown 2.57 s, once an attack 1 placed inside the
         // combo's uncuttable frames from a hit batched beside them had superseded it; d4fb 145.02 s: Lifeng's hit_2 the
         // same after an attack 2). split:cooldown-join
-        // So is a landing past its last slot that goes on with that slot's series of landings on their way at its pace
-        // (9c6e97486a9d 61.75 s: Typhoeus's Barrage Array, two ticks past the kit's 18 in a two-target fight, 0.35 s
-        // after the 18th, opened a combo 7.1 s after hers, its cooldown 17 s, with no press logged).
-        const coolingWindow = cur !== undefined && cur.cast.kind === "combo" && !pressed && h.t - cur.cast.start < comboCooldownMs(cur.cast.skillId) && !(fx.casts ?? []).some((c) => c.operator === build.operator && c.t > cur.last.t && c.t <= h.t && groups.find((x) => x.id === c.skill)?.kind === "combo"); // split:cooldown-join
-        const tail = cur?.slots && cur.slots.length >= 2 && cur.index + 1 >= cur.slots.length ? cur.slots.slice(-2) : null; // split:cooldown-join
-        const series = coolingWindow && tail !== null && (tail[1] as Slot).hits.every((x) => x.detached) && worldMs(cur.last.t, h.t, others) <= msOf((tail[1] as Slot).frame - (tail[0] as Slot).frame) + ON_TIME_MS; // split:cooldown-join
-        const cooling = coolingWindow && ((!used && toCome === true) || series); // split:cooldown-join
-        if (cur && (!used || cooling) && (sameUltimate || cooling || ((!superseded || valueKept) && !pressed && !pastChannel && (elapsed <= cur.span + CAST_SLACK_MS || toCome || paced)))) { // split:channel-end
+        // Not past its last slot: a series that goes on there may be the next cast's (docs/tried/2026-11-28-cooling-series.diff:
+        // 9a80's Si combo slashes 7.5 s after the one before, her cooldown cut by her own Proxy's Patronage, which the
+        // placement doesn't run, joined that combo).
+        const cooling = cur !== undefined && cur.cast.kind === "combo" && !used && toCome === true && !pressed && h.t - cur.cast.start < comboCooldownMs(cur.cast.skillId) && !(fx.casts ?? []).some((c) => c.operator === build.operator && c.t > cur.last.t && c.t <= h.t && groups.find((x) => x.id === c.skill)?.kind === "combo"); // split:cooldown-join
+        if (cur && !used && (sameUltimate || cooling || ((!superseded || valueKept) && !pressed && !pastChannel && (elapsed <= cur.span + CAST_SLACK_MS || toCome || paced)))) { // split:channel-end
           cur.index++;
           cur.last = h;
           const s = cur.slots;
