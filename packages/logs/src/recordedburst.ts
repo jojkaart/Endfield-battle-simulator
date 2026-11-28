@@ -125,6 +125,14 @@ export function recordedBurst(data: GameData, fx: LogFixture, member: { readonly
  * record's end don't count (489c 67808 ms fits only so). Null when no run gives it.
  */
 export function replayRecord(hits: readonly LandedHit[], burst: LandedHit, rate: number, from: number): Readonly<Record<string, number>> | null {
+  return replayRecordRun(hits, burst, rate, from)?.byOperator ?? null;
+}
+
+/**
+ * replayRecord's run itself: the replay's landings it found (in landing order) and their damage by hitter (round 25,
+ * the same-ms report point 3: `zmdlogs record` prints them hit by hit), or null.
+ */
+export function replayRecordRun(hits: readonly LandedHit[], burst: LandedHit, rate: number, from: number): { readonly landings: readonly LandedHit[]; readonly byOperator: Readonly<Record<string, number>> } | null {
   const span = hits.filter((h) => !h.fixed && h.frame <= burst.frame).sort((a, b) => a.frame - b.frame);
   const gives = (total: number) => Math.abs(rate * total - burst.exact) <= 1e-6 * Math.max(1, burst.exact);
   const starts = span.map((_, i) => i).sort((a, b) => Math.abs((span[a] as LandedHit).frame - from) - Math.abs((span[b] as LandedHit).frame - from));
@@ -137,8 +145,9 @@ export function replayRecord(hits: readonly LandedHit[], burst: LandedHit, rate:
     }
     if (end === null) continue;
     const out: Record<string, number> = {};
-    for (const h of span.slice(s, end + 1)) out[h.operator] = (out[h.operator] ?? 0) + h.exact;
-    return out;
+    const landings = span.slice(s, end + 1);
+    for (const h of landings) out[h.operator] = (out[h.operator] ?? 0) + h.exact;
+    return { landings, byOperator: out };
   }
   return null;
 }
