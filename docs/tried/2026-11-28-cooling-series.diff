@@ -1,0 +1,41 @@
+cooling series (2026-11-28): within a combo's cooldown, a landing past its last cast's last slot that goes on with that slot's detached series at its pace joins that cast.
+
+What it does: logcasts.ts placeWith `cooling` also takes a landing past the slots (`used`) when the last slot's hits
+are detached and the landing comes within the last two slots' gap (+ON_TIME_MS) of the cast's last landing: 9c6e
+61.75 and 62.07 s, Typhoeus's Barrage Array ticks 19 and 20 (the kit has 18) in a two-target fight, which opened a
+combo at 60.59 s with no press logged.
+
+Measured (measure --base d3efc26 at a4d2a7f, with the slots-to-come rule kept since): development plain 84.5% either
+way, mismatch 4.5 → 4.6%, |damage error| 1.2 → 1.6%: 9a80 plain 280 → 268, −12.3% damage (Si's 32.51 s combo's slashes
+joined her 25.00 s combo as its final's series: her cooldown cut by her own Proxy's Patronage, which the placement
+doesn't run); 9c6e 306 → 305 (the two extra ticks NOLAND: no kit landing past the 18th); hold-out mixed 2 (plain −3,
+mismatch +17).
+
+Why dropped: the placement knows no kit cooldown cut, and the extra ticks land nowhere in the replay. What would make
+it work: the kit's cuts in the placement's cooldown (a replay pass's readyAt), and a landing past the kit's count
+taken as a twin on the second target (several-targets).
+
+diff --git a/packages/logs/src/logcasts.ts b/packages/logs/src/logcasts.ts
+index 7c97108..edc52ac 100644
+--- a/packages/logs/src/logcasts.ts
++++ b/packages/logs/src/logcasts.ts
+@@ -1478,11 +1478,14 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
+         // apart, opened a second combo 0.33 s after the first, its cooldown 2.57 s, once an attack 1 placed inside the
+         // combo's uncuttable frames from a hit batched beside them had superseded it; d4fb 145.02 s: Lifeng's hit_2 the
+         // same after an attack 2). split:cooldown-join
+-        // Not past its last slot: a series that goes on there may be the next cast's (docs/tried/2026-11-28-cooling-series.diff:
+-        // 9a80's Si combo slashes 7.5 s after the one before, her cooldown cut by her own Proxy's Patronage, which the
+-        // placement doesn't run, joined that combo).
+-        const cooling = cur !== undefined && cur.cast.kind === "combo" && !used && toCome === true && !pressed && h.t - cur.cast.start < comboCooldownMs(cur.cast.skillId) && !(fx.casts ?? []).some((c) => c.operator === build.operator && c.t > cur.last.t && c.t <= h.t && groups.find((x) => x.id === c.skill)?.kind === "combo"); // split:cooldown-join
+-        if (cur && !used && (sameUltimate || cooling || ((!superseded || valueKept) && !pressed && !pastChannel && (elapsed <= cur.span + CAST_SLACK_MS || toCome || paced)))) { // split:channel-end
++        // So is a landing past its last slot that goes on with that slot's series of landings on their way at its pace
++        // (9c6e97486a9d 61.75 s: Typhoeus's Barrage Array, two ticks past the kit's 18 in a two-target fight, 0.35 s
++        // after the 18th, opened a combo 7.1 s after hers, its cooldown 17 s, with no press logged).
++        const coolingWindow = cur !== undefined && cur.cast.kind === "combo" && !pressed && h.t - cur.cast.start < comboCooldownMs(cur.cast.skillId) && !(fx.casts ?? []).some((c) => c.operator === build.operator && c.t > cur.last.t && c.t <= h.t && groups.find((x) => x.id === c.skill)?.kind === "combo"); // split:cooldown-join
++        const tail = cur?.slots && cur.slots.length >= 2 && cur.index + 1 >= cur.slots.length ? cur.slots.slice(-2) : null; // split:cooldown-join
++        const series = coolingWindow && tail !== null && (tail[1] as Slot).hits.every((x) => x.detached) && worldMs(cur.last.t, h.t, others) <= msOf((tail[1] as Slot).frame - (tail[0] as Slot).frame) + ON_TIME_MS; // split:cooldown-join
++        const cooling = coolingWindow && ((!used && toCome === true) || series); // split:cooldown-join
++        if (cur && (!used || cooling) && (sameUltimate || cooling || ((!superseded || valueKept) && !pressed && !pastChannel && (elapsed <= cur.span + CAST_SLACK_MS || toCome || paced)))) { // split:channel-end
+           cur.index++;
+           cur.last = h;
+           const s = cur.slots;

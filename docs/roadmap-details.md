@@ -115,6 +115,20 @@ whose own combo slow-down runs as it starts (engine assumption
 put 99 of 132 such combos' starts where the landing gives them unheld,
 scripts/probes/combo-hold/overlap-events.ts); left 11.37 s (6 frames:
 Gilberta's combo after her own slow-down ended) and 102.33 s (a break).
+Done 2026-11-28 (casts made before their cooldown, docs/open-problems.md of
+that name): of the 26 COOLDOWN lines, 4 were one combo placed twice, now
+one cast (logcasts.ts placeWith `cooling`: a combo's landings within its
+cooldown join its last cast while it has landings of the key to come:
+Arclight ×3, Lifeng; d4fb plain 871 → 879). Measured and dropped: the same
+past the last slot (docs/tried/2026-11-28-cooling-series.diff, 9a80 −12)
+and Purrchena's second events taken for her entities'
+(docs/tried/2026-11-28-entity-events.diff, 99fb −30). Left:
+Wulfgard P5's combo inside his own ultimate (4; read as a press before the
+reset, not built), Zhuang Fangyi's plain combo after the Empyrean (one
+case: a one-way cooldown group would decide it), 9c6e's Typhoeus array ticks past the kit's 18, and 13 short gaps, seven
+of 0.6–1.9 s, six of them first pressed inside another operator's stop or
+slow-down (scripts/probes/cooldowns/combo-slack.ts); next: a mechanism for
+those six, or a log with a combo-cooldown food named.
 
 ## Gear
 

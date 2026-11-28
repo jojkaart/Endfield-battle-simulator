@@ -5,7 +5,7 @@
 // hit. The reaction replay applies the landing's own applications (L1) and
 // the casts' time stops (L5); the log check counts Link sources (L3).
 
-import { Attr, computeStats, cutAtResets, effectiveKit, evalContext, evaluate, FPS, hitAvailable, hitDecorations, parseReactionEvent, pathSlowdowns, pathTwin, skillValue, triggerSkillId, allActions, type Build, type HitDecoration, type GameData, type KitHit, type OperatorKit, type Predicate, readingOf, type Readings, type SkillTiming, type SkillType, type StatPanel } from "@efsim/engine";
+import { Attr, computeStats, cutAtResets, effectiveKit, evalContext, evaluate, FPS, hitAvailable, hitDecorations, parseReactionEvent, pathSlowdowns, pathTwin, skillParam, skillValue, triggerSkillId, allActions, type Build, type HitDecoration, type GameData, type KitHit, type OperatorKit, type Predicate, readingOf, type Readings, type SkillTiming, type SkillType, type StatPanel } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { pairCasts } from "./castpairs.ts";
 import { breakStops } from "./holds.ts";
@@ -644,7 +644,8 @@ export interface PlacedTwin {
 }
 
 export interface PlacedJoin {
-  readonly by: "span" | "to come" | "paced" | "same ultimate" | "delayed" | "reach";
+  /** `cooldown`: kept on a combo that a newer cast had superseded (or whose channel had ended) because its skill was still cooling down (placeWith's `cooling`). */
+  readonly by: "span" | "to come" | "paced" | "same ultimate" | "delayed" | "reach" | "cooldown";
   readonly elapsed: number;
   readonly due?: number;
   /**
@@ -739,6 +740,20 @@ function groupsOf(data: GameData, build: Build, panel: StatPanel, fx: LogFixture
  * whose damage isn't a plain multiple of it (a reaction's, a status's, fixed damage, a value or extra scale judged at
  * the landing).
  */
+/**
+ * A skill's cooldown in ms at the build's skill level after the panel's changes (skillParam), a combo's times the
+ * panel's combo scalar (attribute 47: Qingbo, a food), as the timeline's skillCosts reads it; no kit trigger's cut or
+ * reset, which the placement doesn't run (0 for a skill the data has no level for). split:cooldown-join
+ */
+export function cooldownMs(data: GameData, build: Build, panel: StatPanel, skillId: string): number {
+  const skill = data.skills[skillId];
+  const group = data.operators[build.operator]?.skillGroups[skillId];
+  const level = skill && group ? skill.levels[build.skillLevels[group] - 1] : undefined;
+  if (!level) return 0;
+  const scalar = group === "combo" ? (panel.attrs[Attr.ComboSkillCooldownScalar]?.total ?? data.attributeDefaults[Attr.ComboSkillCooldownScalar] ?? 1) : 1;
+  return skillParam(panel, skillId, "cooldown", level.coolDown) * scalar * 1000;
+}
+
 export function nominalScale(data: GameData, build: Build, panel: StatPanel, skillId: string, h: KitHit): number | null {
   if (h.reaction || h.status || h.fixedDamage !== undefined || h.scaleValue !== undefined || h.extraScale?.length || h.scale.length === 0) return null;
   const v = h.scale.reduce((a, key) => a * skillValue(data, panel, build, skillId, key), h.factor ?? 1);
@@ -1196,6 +1211,8 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
     const kit = effectiveKit(data, build);
     const kitSkill = new Map((kit?.skills ?? []).map((s) => [s.skillId, s]));
     const shown = (skillId: string) => (kitSkill.get(skillId)?.hits ?? []).some((h) => h.events.some((e) => shownKeys.has(e)));
+    const panel = computeStats(data, build);
+    const comboCooldownMs = (skillId: string) => cooldownMs(data, build, panel, skillId); // split:cooldown-join
     const variantEvent = (eventSkill: string, g: Group) => {
       const [a, b] = [kitSkill.get(eventSkill), kitSkill.get(g.skillId)];
       return kit !== null && kit !== undefined && a !== undefined && b !== undefined && eventSkill !== g.skillId && !shown(eventSkill) && shown(g.skillId) && buttonVariants(kit, a, b);
@@ -1431,12 +1448,23 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
         // 0.34 s after the 17th, was placed as a combo of its own, whose hovering conversion gave three Hunting Arrows).
         const atSlot = cur?.slots?.[cur.index];
         const paced = cur !== undefined && next !== undefined && atSlot !== undefined && next.hits.every((x) => x.detached) && worldMs(cur.last.t, h.t, others) <= msOf(next.frame - atSlot.frame) + ON_TIME_MS;
-        if (cur && !used && (sameUltimate || ((!superseded || valueKept) && !pressed && !pastChannel && (elapsed <= cur.span + CAST_SLACK_MS || toCome || paced)))) { // split:channel-end
+        // A combo isn't pressed again within its cooldown (comboCooldownMs: the data's at the build's level and the
+        // panel's combo scalar, no kit trigger's cut counted): a landing of its key while the operator's last cast of it
+        // has landings of the key to come is that cast's, whatever was placed since, unless the log has a combo press of
+        // the operator's after that cast's last landing (4bfc6f3e84b8 44.55 s: Arclight's combo hits 2 and 3, logged 0.32 s
+        // apart, opened a second combo 0.33 s after the first, its cooldown 2.57 s, once an attack 1 placed inside the
+        // combo's uncuttable frames from a hit batched beside them had superseded it; d4fb 145.02 s: Lifeng's hit_2 the
+        // same after an attack 2). split:cooldown-join
+        // Not past its last slot: a series that goes on there may be the next cast's (docs/tried/2026-11-28-cooling-series.diff:
+        // 9a80's Si combo slashes 7.5 s after the one before, her cooldown cut by her own Proxy's Patronage, which the
+        // placement doesn't run, joined that combo).
+        const cooling = cur !== undefined && cur.cast.kind === "combo" && !used && toCome === true && !pressed && h.t - cur.cast.start < comboCooldownMs(cur.cast.skillId) && !(fx.casts ?? []).some((c) => c.operator === build.operator && c.t > cur.last.t && c.t <= h.t && groups.find((x) => x.id === c.skill)?.kind === "combo"); // split:cooldown-join
+        if (cur && !used && (sameUltimate || cooling || ((!superseded || valueKept) && !pressed && !pastChannel && (elapsed <= cur.span + CAST_SLACK_MS || toCome || paced)))) { // split:channel-end
           cur.index++;
           cur.last = h;
           const s = cur.slots;
           const slot = s ? s[Math.min(cur.index, s.length - 1)] : undefined;
-          const joined: PlacedJoin = { by: sameUltimate ? "same ultimate" : elapsed <= cur.span + CAST_SLACK_MS ? "span" : toCome ? "to come" : "paced", elapsed, ...(slot && head ? { due: msOf(slot.frame - head.frame) } : {}), ...(valueKept && !sameUltimate ? { value: true as const } : {}) }; // split:value-bounds
+          const joined: PlacedJoin = { by: sameUltimate ? "same ultimate" : cooling && (superseded || pastChannel) && !valueKept ? "cooldown" : elapsed <= cur.span + CAST_SLACK_MS ? "span" : toCome ? "to come" : "paced", elapsed, ...(slot && head ? { due: msOf(slot.frame - head.frame) } : {}), ...(valueKept && !sameUltimate ? { value: true as const } : {}) }; // split:value-bounds
           placed.set(h, { cast: cur.cast, index: cur.index, hits: slot ? slot.hits : allHits(candidates, h.event), ...(slot ? { frame: slot.frame, ...(slot.at ? { at: slot.at } : {}) } : {}), joined });
           continue;
         }

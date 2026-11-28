@@ -4,9 +4,48 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 206 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 207 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-11-28: Casts made before their cooldown: a combo placed twice, the short gaps grouped
+
+**Goal:** the 26 COOLDOWN lines of `zmdlogs decisions --all` (replayrun.ts cooldownEarly): group them by cause, fix
+the double placements as one general rule, decide what the logs say about the short gaps (docs/open-problems.md
+"Casts made before their cooldown", new).
+
+**Found:**
+- 4 were one combo placed twice: Arclight's combo hits 2–3 (4bfc ×3) and Lifeng's hit_2 (d4fb 145.02 s) opened a
+  second combo once a basic attack placed inside the combo (from a hit batched beside them) had superseded the first.
+- 3 are Purrchena's second combo and ultimate events, 3–4 s after the first, at her giftbox's and Prezzies' first
+  landings (99fb, 04d4); 4 are Wulfgard P5's combo inside his own ultimate, then a second 1.5–2.5 s later (read as a
+  press before or at the ultimate whose cooldown the P5 reset clears; 8056 111.05 s: the event 0.72 s before the
+  ultimate); one is Zhuang Fangyi's plain combo after her Empyrean (4bfc 98.23 s: the data's swap inherits the
+  cooldown one way only, `inheritOriginSkillCdProgress`); one is 9c6e's Typhoeus array ticks past the kit's 18.
+- 13 short gaps: five within the press's grain, Rossi's variants, and seven of 0.6–1.9 s (Arcane ×2, Endministrator
+  ×2, Avywenna, Estella, Chen). Six of the seven have their first cast made inside another operator's stop or
+  slow-down, against 27 of 107 pairs at a slack of 0.5–2 s (scripts/probes/cooldowns/combo-slack.ts). Every
+  SetSkillCdAtOnce and attribute 47/93 source in the data is a kit's already, an orphan, or doesn't fit; the tables
+  aren't shorter for everyone (each operator's smallest slacks +0.3–0.9 s); Si's Patronage on another slot fits
+  neither 3f78 nor 0c14. Two foods cut combo cooldowns (×0.82, ×0.74), and no log records food.
+
+**Done:** logcasts.ts placeWith `cooling`: a combo's landings within its cooldown (the data's at the build's level,
+the panel's combo scalar; logcasts.ts cooldownMs) join its last cast while that cast has landings of the key to come,
+unless a combo press of the operator's is logged since its last landing (PlacedJoin `cooldown`);
+tests/placement-cooldowns.test.ts. COOLDOWN lines 26 → 22.
+
+**Measured** (`measure` against d3efc26): verified, development, hold-out and several targets unchanged; earlier
+pending plain 85.4 → 85.5% (d4fb 871 → 879, Chen's ultimate's Link after Lifeng's combo; 4bfc 876 → 874, a hidden
+hold placed anew), as snapshots:update has the scoreboard.
+
+**Dropped:** the same join past the cast's last slot (9c6e's ticks): docs/tried/2026-11-28-cooling-series.diff, 9a80
+−12 plain (Si's next combo's slashes joined: the placement doesn't run her Patronage's cut). Purrchena's second events
+taken for her entities' and not made: docs/tried/2026-11-28-entity-events.diff, 99fb 190 → 160 plain (the second
+ultimate's buffs are what the log lists on her teammates; Arcane's tick events also stopped moving her Doubles
+Susceptibility).
+
+**Problems:** the lock queue beside another agent's probes (4–6 min per measure); three scratch probes for a
+baseline no view gives (friction report docs/friction/2026-11-28-cooldowns.md).
 
 ## 2026-11-28: Improvement round 24: cooldowns and windows as records, the facts a moved landing loses, measuring in words
 
@@ -403,42 +442,3 @@ hitless presses as counters, measured, then replaced by the skip (the forced cou
 
 **Left:** test 113; 1d91 52.27 s, 79cc 28.70 / 31.47 s, 9c6e 51.83 / 76.50 s, af7b 36.60 s; f574's Mi Fu Trail and
 Mangle on two slugs placed as two casts (a several-targets placement case: 50 SP spent twice).
-
-## 2026-11-28: A combo's excess hold: per episode, not a share; the still-possible list decided
-
-**Goal:** docs/open-problems.md "The enemy's clock: a combo holds every clock more than its stop list says": remeasure
-the excess on today's code, test the "Still possible" list, build what it decides.
-
-**Found:**
-- The excess is still there at development plain 84.2% (`zmdlogs clocks --all --clock tick,cast,burst --breaks --by
-  operator`, combos only, Σ residual ÷ Σ held): the enemy's tick chains 0.23 (0.22 in the log's Stagger), casts 0.40
-  (109 rows, median 240 ms), bursts 0.30; across an ultimate 0.00 / −0.03.
-- It is a constant per episode (a run of overlapping combo slow-downs), not a share of the hold
-  (scripts/probes/combo-hold/episodes.ts): a cast across one combo is 212–285 ms late at 291–615 ms held; across two
-  pressed together about as late (363 ms median over 10, Zhuang Fangyi's battle skills across Liino's and Xaihi's 265,
-  −187, 363, 79 ms). A constant per combo fits the rows a little better than a share for ticks, casts and bursts.
-- Decided from the data and the logs: the layer-1 TimeDilationActions the compiler drops hold the caster or her own
-  objects in 5 of 6 combos, only Arcane's her target (gated by onlyExecuteWhenSourceIsGuard, elsewhere a camera
-  actions' flag), and the enemy's statuses across Arcane's combos run as late as across others': ruled out. The
-  controlled operator's casts run late as the teammates' do (162 against 211 ms an episode), and the enemy's ticks too:
-  no camera or cut-in holding teammates apart. The edges (edges.ts, rerun): nothing late before the start, already late
-  right after the end.
-
-**Done:** engine assumption `combo-operator-hold` readings `4f-episode`, `5f-episode`, `6f-episode` (timeline/clock.ts
-slowDown: the extra frames only at a slow-down that starts while none runs), tests/combo-operator-hold.test.ts; today's
-numbers on the registry's readings and docs/design/assumptions.md.
-
-**Measured** (`measure --variant`, each against the plain tree): `4f-episode` verified, development and hold-out plain
-unchanged, earlier pending 84.6 → 83.9% (4bfc −36, half of `4f`'s −97; 3aa6 −40); `4f` verified 78.5 → 77.6%, earlier
-83.4%; `plateau-0.6` verified 78.2%; `combo-curve` `middle` verified 76.1%, development 83.5%, hold-out 81.5%, `flat`
-73.5%, 82.9%, 80.0%; `stagger-holds` `combos` development 84.4%, verified 78.0% (0eef −4). None the default.
-
-**Decision:** no reading made the default. The loss under every operator hold is the replay's: its landings are
-pinned to the log, so the hold moves only what isn't, Zhuang Fangyi's strike_n stack on her clock (3aa6 21.26 and
-32.90 s: the strike's `if` fails and each later strike takes the one before's value), while her strike there lands where
-`none` puts it. The engine default is unchanged: no simulated fight moved (team-ab's identity check; snapshots:update
-"No log's verdicts moved").
-
-**Open:** why some casts take the per-episode hold and others not (Zhuang Fangyi's strikes on time in 3aa6, late in
-4bfc and d774); a world-clock hold per episode (about 2.5 frames; the hidden holds take it outside a Stagger);
-`4f-episode` for simulated fights, which the replay can't judge while its landings are pinned.

@@ -63,8 +63,10 @@ below ([review-2026-10.md](review-2026-10.md)).
   (openerAhead, the 12 INSIDE lines gone, no verdict moved); done
   2026-11-28: combos pressed together each on their caster's clock
   (`combo-overlap` `own`: fc63's conversion on her arrow, team −0.03%);
-  next the 12 combos made 0.07–2.4 s before their cooldown (3f78's
-  Arcane among them).
+  done 2026-11-28: casts made before their cooldown, a combo placed twice
+  (its landings within its cooldown stay its cast's: Arclight, Lifeng);
+  next the seven short gaps of 0.6–1.9 s (3f78's and 4d60's Arcane; six
+  first pressed inside another's stop), Purrchena's second events.
 - **Gear:** a search seeded with the current rotation, so a re-search with
   new gear means something; then Si on the LYNX Slab loadout.
 - **Planning after phase 3:** cheaper macros, a setup value that doesn't
