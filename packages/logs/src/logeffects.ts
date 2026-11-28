@@ -2,7 +2,7 @@
 // types from BuffData), counted as the game counts instances (stacking keys, caps), the team's panels and food. The
 // log check (logcheck.ts) takes from these only what the engine doesn't model, and compares the rest with the engine.
 
-import { allActions, applyBuff, attrModifier, computeStats, DEFAULT_STAT_OPTIONS, effectiveKit, foodOf, readingDoesNotApply, triggerSkillId, type Build, type GameData, type Modifier, type OperatorKit, type ReactionKind, type SkillType, type StatPanel } from "@efsim/engine";
+import { allActions, applyBuff, attrModifier, computeStats, DEFAULT_STAT_OPTIONS, effectiveKit, foodOf, readingDoesNotApply, triggerSkillId, type Build, type Element, type GameData, type Modifier, type OperatorKit, type ReactionKind, type SkillType, type StatPanel } from "@efsim/engine";
 import { isBuffFileListed, readBuffFile, type RawBuffFile } from "@efsim/data";
 import { type LogEffect, type LogFixture, type LogHit } from "./zmdlogs.ts";
 
@@ -143,17 +143,28 @@ export function countedInstances(effects: readonly LogEffect[], cap: StackCap = 
   return out;
 }
 
+/**
+ * The elements a logged effect acts on: the log's own element, or, where the log lists none, the elements its game
+ * buff's damage modifiers reach (RawBuffFile.damageElements: Hard 27's stage Electrification, Arts DMG Taken listed
+ * without an element, reaches the four Arts elements only); null (every element) when neither says.
+ */
+export function effectElements(e: LogEffect): readonly Element[] | null {
+  if (e.element) return [e.element];
+  return buffFile(e.buff)?.damageElements ?? null;
+}
+
 export function logModifiers(effects: readonly LogEffect[], category: HitCategory | null = null, cap?: StackCap): Modifier[] {
-  return countedInstances(effects.filter((e) => maskReaches(e.buff, category)), cap).map((e) => {
+  return countedInstances(effects.filter((e) => maskReaches(e.buff, category)), cap).flatMap((e) => {
     const skillType = buffSkillType(e.buff);
-    return {
+    const of = (element: Element | null): Modifier => ({
       zone: e.zone,
       value: e.value,
-      ...(e.element ? { element: e.element } : {}),
+      ...(element ? { element } : {}),
       ...(skillType ? { skillType } : {}),
       source: `log buff ${e.buff}`,
       gameBuff: e.buff,
-    };
+    });
+    return (effectElements(e) ?? [null]).map(of);
   });
 }
 
