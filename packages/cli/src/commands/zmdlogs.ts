@@ -34,6 +34,7 @@ import {
   cadenceView,
   census,
   decisionsView,
+  DECISION_KINDS,
   whyKeptView,
   clockView,
   endsView,
@@ -318,6 +319,8 @@ export default command({
                                           (two replays per log, seconds each); without --assume every decision;
                                           --operator: only these operators'; --all takes about 3 min, past the
                                           2-minute foreground limit: run it in the background, output to a file
+                [--kind <K,…>] [--counts] Only these kinds' lines (COOLDOWN,LOST; the per-kind table stays whole) /
+                                          the per-kind table alone
                 [--why-kept]              Instead (one fixture): per TAILKEPT line, the replay with that tail cut and
                                           the logged hits whose landing, class or primary reading moved, a count per
                                           class change: what the kept tail stands for (one check per kept tail)
@@ -575,6 +578,7 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
     sp: { type: "boolean", default: false },
     fit: { type: "boolean", default: false },
     around: { type: "string" },
+    counts: { type: "boolean", default: false },
   }, SUBCOMMANDS),
   run: async (ctx) => {
     const { values, args } = ctx;
@@ -878,7 +882,11 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
       const logs = devFixtures(named.length ? { ids: named } : {}).filter((d) => !operators.length || d.fx.team.some((b) => operators.includes(b.operator)));
       // Round 21 (the tail-cut report point 4): a run past the foreground limit loses what was piped after it.
       if (values.all) process.stderr.write(`zmdlogs decisions --all: ${logs.length} logs, about 3 s each: run it in the background with its output to a file\n`);
-      return decisionsView(data(), logs, { assume, operators, progress });
+      // --kind K,… (round 25): only those kinds' lines; --counts: the per-kind table alone.
+      const kinds = values.kind === undefined ? [] : values.kind.split(",").map((k) => k.trim().toUpperCase()).filter(Boolean);
+      const unknownKinds = kinds.filter((k) => !(DECISION_KINDS as readonly string[]).includes(k));
+      if (unknownKinds.length) throw new Error(`zmdlogs decisions --kind: no kind ${unknownKinds.join(", ")} (${DECISION_KINDS.join(", ")})`);
+      return decisionsView(data(), logs, { assume, operators, ...(kinds.length ? { kinds } : {}), counts: values.counts, progress });
     }
     if (sub === "placement") {
       const named = args.slice(1);

@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { withCurveReading } from "@efsim/engine";
 import type { LandedHit } from "@efsim/engine";
-import { decisionsDiff, laneEnds, lanePairs, linkGains, logBuffReplay, readLogFixture, recordChanges, replayDecisions, replayView, totalsView, withOperatorsOnly, type DecisionLine, type HitRecord, type LogHit } from "@efsim/logs";
+import { decisionsDiff, decisionsView, laneEnds, lanePairs, linkGains, logBuffReplay, readLogFixture, recordChanges, replayDecisions, replayView, totalsView, withOperatorsOnly, type DecisionLine, type HitRecord, type LogHit } from "@efsim/logs";
 import { ROOT } from "./logverdicts.ts";
 import { fakeReplay } from "./helpers/replay.ts";
 import { registryChecks } from "../scripts/lint-changed.ts";
@@ -153,5 +153,22 @@ describe("logBuffReplay's options (round 14)", () => {
 
   it("refuses its options given twice (as the third argument and the fourth)", () => {
     expect(() => logBuffReplay(data, fx, { assume: {} }, { assume: {} })).toThrow(/options given twice/);
+  });
+});
+
+// Round 25 (the cooldowns report point 2, round 24's own point 3): one kind's lines, the table whole.
+describe("zmdlogs decisions --kind / --counts", () => {
+  it("prints only the asked kinds' lines and keeps the per-kind table whole; --counts the table alone", () => {
+    const data = loadGameData();
+    const logs = [{ short: "3f78", fx: readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-3f78ceb15bc3.json")) }];
+    const all = decisionsView(data, logs);
+    const only = decisionsView(data, logs, { kinds: ["COOLDOWN"] });
+    const table = (t: string) => t.slice(t.indexOf("Per kind:"));
+    expect(table(only)).toBe(table(all));
+    expect(only).toMatch(/^ {4}19\.30 {2}COOLDOWN Arcane combo_skill/m);
+    expect(only.split("\n").filter((l) => /^ {4}\d/.test(l)).every((l) => l.includes("COOLDOWN"))).toBe(true);
+    const counts = decisionsView(data, logs, { counts: true });
+    expect(counts.split("\n").filter((l) => /^ {4}\d/.test(l))).toEqual([]);
+    expect(table(counts)).toBe(table(all));
   });
 });

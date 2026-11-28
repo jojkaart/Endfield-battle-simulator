@@ -69,7 +69,14 @@ export function lostDecision(data: GameData, x: LostFact): DecisionLine {
   const away = x.landing - Math.round((h.t * FPS) / 1000);
   const from = x.source === "log" ? "the log's" : `the log's by inference (${x.source}: replaycrits.ts)`;
   const why = Math.abs(away) <= 1 ? "within a frame of it, yet no logged crit of its operator and its kit hit's keys there was one answer (another key, or crit and not at one frame: landing.ts loggedCritAt)" : `${away > 0 ? "+" : ""}${away} frame(s) from the logged hit (a landing takes a logged crit by its pinned hit's ref, else within a frame: landing.ts loggedCritAt)`;
-  return { t: h.t, kind: "LOST", operator: h.operator, text: `${label(data, h.operator)} ${shortSkill(h.event)} ${h.value} (logged at ${s(h.t)}): its crit (${from}) not taken by its landing at ${s(msOf(x.landing))}, ${why}, so the triggers on crits didn't see it`, detail: "crit" };
+  // The flag named (round 25, the lost-crits report point 3: "its crit" read as "a crit", and most LOST lines were no crit).
+  const flag = lostCritFlag(x);
+  return { t: h.t, kind: "LOST", operator: h.operator, text: `${label(data, h.operator)} ${shortSkill(h.event)} ${h.value} (logged at ${s(h.t)}): its crit flag (${flag}, ${from}) not taken by its landing at ${s(msOf(x.landing))}, ${why}, so the triggers on ${flag === "no crit" ? "non-crits" : "crits"} didn't see it`, detail: `crit: ${flag}` };
+}
+
+/** A lost crit fact's flag: the log's crit or no crit, or an inference's (whose value the line doesn't carry). */
+export function lostCritFlag(x: Extract<LostFact, { readonly fact: "crit" }>): "crit" | "no crit" | "inferred" {
+  return x.hit.crit === true ? "crit" : x.hit.crit === false ? "no crit" : "inferred";
 }
 
 /** The decision kinds, in the order `zmdlogs decisions` counts them. */
@@ -217,10 +224,13 @@ export function decisionsDiff(a: readonly DecisionLine[], b: readonly DecisionLi
  * default readings and the given ones (`-` only under the defaults, `+` only under the reading), then a count per kind
  * and the logs with any; without `--assume`, every decision of each log. Two replays per log (seconds each).
  */
-export function decisionsView(data: GameData, logs: readonly { readonly short: string; readonly fx: LogFixture }[], opts: { readonly assume?: Readonly<Record<string, string>>; readonly operators?: readonly string[]; readonly progress?: (line: string) => void } = {}): string {
+export function decisionsView(data: GameData, logs: readonly { readonly short: string; readonly fx: LogFixture }[], opts: { readonly assume?: Readonly<Record<string, string>>; readonly operators?: readonly string[]; readonly kinds?: readonly string[]; readonly counts?: boolean; readonly progress?: (line: string) => void } = {}): string {
   const assume = opts.assume ?? {};
   const under = Object.keys(assume).length > 0;
   const mine = (d: DecisionLine) => !opts.operators?.length || opts.operators.includes(d.operator);
+  // --kinds (round 25, the cooldowns report point 2 and round 24's own point 3: 26 COOLDOWN lines among 3,100): only
+  // those kinds' lines are printed; the per-kind table stays whole. --counts: the table alone.
+  const shown = (d: DecisionLine) => !opts.counts && (!opts.kinds?.length || opts.kinds.includes(d.kind));
   const lines: string[] = [];
   const counts = new Map<string, { minus: number; plus: number; logs: Set<string>; details: Map<string, number> }>();
   const counted = (d: DecisionLine) => {
@@ -236,7 +246,8 @@ export function decisionsView(data: GameData, logs: readonly { readonly short: s
     const plain = withCurveReading(data, {});
     const base = replayDecisions(plain, logBuffReplay(plain, fx).replay, fx).filter(mine);
     if (!under) {
-      if (base.length) lines.push(`${short}:`, ...base.map((d) => `  ${s(d.t).padStart(7)}  ${decisionText(d)}`));
+      const printed = base.filter(shown);
+      if (printed.length) lines.push(`${short}:`, ...printed.map((d) => `  ${s(d.t).padStart(7)}  ${decisionText(d)}`));
       for (const d of base) {
         const c = counted(d);
         c.plus++;
@@ -249,7 +260,8 @@ export function decisionsView(data: GameData, logs: readonly { readonly short: s
     const diff = decisionsDiff(base, other);
     if (!diff.length) continue;
     changed++;
-    lines.push(`${short}:`, ...diff.map(({ side, d }) => `  ${side} ${s(d.t).padStart(7)}  ${decisionText(d)}`));
+    const printed = diff.filter(({ d }) => shown(d));
+    if (printed.length) lines.push(`${short}:`, ...printed.map(({ side, d }) => `  ${side} ${s(d.t).padStart(7)}  ${decisionText(d)}`));
     for (const { side, d } of diff) {
       const c = counted(d);
       if (side === "-") c.minus++;
@@ -258,9 +270,10 @@ export function decisionsView(data: GameData, logs: readonly { readonly short: s
     }
   }
   const reading = Object.entries(assume).map(([k, v]) => `${k}=${v}`).join(", ");
+  const only = opts.counts ? " (--counts: the table alone)" : opts.kinds?.length ? ` (the lines of ${opts.kinds.join(", ")} only; the table counts every kind)` : "";
   const head = under
-    ? `The replay's decisions that differ under ${reading} (decisionsview.ts; - only under the defaults, + only under the reading), ${changed} of ${logs.length} log(s):`
-    : `The replay's decisions (decisionsview.ts: ${DECISION_KINDS.join(", ")}), ${logs.length} log(s):`;
+    ? `The replay's decisions that differ under ${reading} (decisionsview.ts; - only under the defaults, + only under the reading), ${changed} of ${logs.length} log(s)${only}:`
+    : `The replay's decisions (decisionsview.ts: ${DECISION_KINDS.join(", ")}), ${logs.length} log(s)${only}:`;
   // A kind with sub-kinds (TAILKEPT's guards) says how its lines split (round 20, the twins report point 1: that the
   // own-landing pass keeps most tails, before a change to it is measured).
   const summary = DECISION_KINDS.filter((k) => counts.has(k)).map((k) => {

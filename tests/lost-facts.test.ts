@@ -41,10 +41,12 @@ describe("the logged facts no landing took (LOST)", () => {
       { fact: "level", frame: 200, operator: "op", element: "fire", level: 3 },
     ]);
     expect(lost.map((x) => lostDecision(data, x).text)).toEqual([
-      expect.stringMatching(/^op op_skill_hit 500 \(logged at 1\.00\): its crit \(the log's\) not taken by its landing at 1\.13, \+4 frame\(s\) from the logged hit/),
-      expect.stringMatching(/cryst_fire_triggered 900 \(logged at 3\.00\): its crit .* \+3 frame\(s\)/),
+      expect.stringMatching(/^op op_skill_hit 500 \(logged at 1\.00\): its crit flag \(crit, the log's\) not taken by its landing at 1\.13, \+4 frame\(s\) from the logged hit/),
+      // Round 25 (the lost-crits report point 3): the flag named, a non-crit's line about the triggers on non-crits.
+      expect.stringMatching(/cryst_fire_triggered 900 \(logged at 3\.00\): its crit flag \(no crit, the log's\) .* \+3 frame\(s\).*triggers on non-crits/),
       expect.stringMatching(/^op fire reaction level 3 \(the log's, at 6\.67\): no reaction landing/),
     ]);
+    expect(lost.map((x) => lostDecision(data, x).detail)).toEqual(["crit: crit", "crit: no crit", "level"]);
   });
 
   it("takes a status landing's crit from its pair (BuffReplay.pairedCrits: operator, kind, element, exact frame)", () => {
