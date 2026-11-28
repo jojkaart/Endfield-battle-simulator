@@ -1,0 +1,234 @@
+{
+  "$schema": "../schemas/scenario.schema.json",
+  "description": "Typhoeus P0 (Umbra of Frigid Eventide 9/9/4; Deep Rampart Armor/Gauntlets/Comms + Qingbo Bamboo Cutter), Arcane P0 (the owner's build: Solemn Phalanx 9/9/4, Eternal Xiranite, accessories' Intellect line at 0: Intellect 472.44 / Will 473.50, WILL mode), Liino P0 (Bedazzling Night Debut 9/9/4; LYNX Gauntlets T1, Slab x2 + Eternal Xiranite Light Armor), Kay P0 (a placeholder build until the owner gives hers: Sweet Deal 9/9/4, her signature, at the others' weapon levels; gear Frontiers Armor T1, Compressed Slab ×2 + Grizzled Edge Gauntlets T1: efsim gear --rules, 2026-11-28, +3.55% ± 0.70 over the logs' common loadout (Frontiers HVY Steel Plate, HVY Gauntlets, Composite RHA + Hot Work Power Bank) with full artifice): Ink Melt's assumptions (level 90, skills 12, weapons at 90, full artifice), gear by efsim gear from the logs' loadouts and EndfieldHub's (docs/teams/typhoeus-arcane-liino-perlica.md). Typhoeus controlled; no kit reads team slots. Vs Rhodagn Lv90, 60 s, from zero ultimate energy. Rotation: none written (the rule list typhoeus-arcane-liino-kay.rules.json plays it).",
+  "team": [
+    {
+      "operator": "chr_0034_typhoea",
+      "level": 90,
+      "promotion": 4,
+      "potential": 0,
+      "skillLevels": {
+        "basic": 12,
+        "battle": 12,
+        "combo": 12,
+        "ultimate": 12
+      },
+      "weapon": {
+        "id": "wpn_funnel_0019",
+        "level": 90,
+        "skillLevels": [
+          9,
+          9,
+          4
+        ]
+      },
+      "gear": [
+        {
+          "id": "item_equip_t4_suit_combo_cd01_edc_02",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_spellburst_body_01",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_spellburst_edc_01",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_spellburst_hand_01",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "operator": "chr_0032_lizhiyan",
+      "level": 90,
+      "promotion": 4,
+      "potential": 0,
+      "skillLevels": {
+        "basic": 12,
+        "battle": 12,
+        "combo": 12,
+        "ultimate": 12
+      },
+      "weapon": {
+        "id": "wpn_funnel_0016",
+        "level": 90,
+        "skillLevels": [
+          9,
+          9,
+          4
+        ]
+      },
+      "gear": [
+        {
+          "id": "item_equip_t4_suit_usp02_body_03",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_usp02_hand_03",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_usp02_edc_03",
+          "artifice": [
+            3,
+            0,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_usp02_edc_03",
+          "artifice": [
+            3,
+            0,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "operator": "chr_0035_liino",
+      "level": 90,
+      "promotion": 4,
+      "potential": 0,
+      "skillLevels": {
+        "basic": 12,
+        "battle": 12,
+        "combo": 12,
+        "ultimate": 12
+      },
+      "weapon": {
+        "id": "wpn_lance_0014",
+        "level": 90,
+        "skillLevels": [
+          9,
+          9,
+          4
+        ]
+      },
+      "gear": [
+        {
+          "id": "item_equip_t4_suit_usp02_body_03",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_heal01_hand_03",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_heal01_edc_03",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_heal01_edc_03",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "operator": "chr_0040_sweetpie",
+      "level": 90,
+      "promotion": 4,
+      "potential": 0,
+      "skillLevels": {
+        "basic": 12,
+        "battle": 12,
+        "combo": 12,
+        "ultimate": 12
+      },
+      "weapon": {
+        "id": "wpn_lance_0017",
+        "level": 90,
+        "skillLevels": [
+          9,
+          9,
+          4
+        ]
+      },
+      "gear": [
+        {
+          "id": "item_equip_t4_suit_atb01_body_02",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_atb01_edc_08",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_atb01_edc_08",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "item_equip_t4_suit_crush_fracture_hand_02",
+          "artifice": [
+            3,
+            3,
+            3
+          ]
+        }
+      ]
+    }
+  ],
+  "target": {
+    "enemy": "eny_0051_rodin",
+    "level": 90
+  },
+  "controlled": "chr_0034_typhoea",
+  "durationSeconds": 60,
+  "crit": "expected",
+  "rotation": []
+}
