@@ -16,6 +16,10 @@ export default command({
                 [--runs n]                n battles with rolled crits: the spread of the damage
                 [--attack-every s]        The enemy attacks the controlled operator every s seconds
                 [--dodge p]               Dash at every enemy attack, perfect with chance p (0–1)
+                [--reach-share s]         The share (0–1) of Liino's song beats and finale that reach the enemy
+                                          (a follower's projectiles: engine assumption follower-reach; default
+                                          the logs' share for the controlled operator's reach: 0.84 ranged,
+                                          0.51 far as Typhoeus, 0.91 melee; close play reaches about 0.91)
 `,
   options: { ...BATTLE_OPTIONS, duration: { type: "string" }, runs: { type: "string" }, battles: { type: "string" }, verbose: { type: "boolean", default: false } },
   run: (ctx) => {

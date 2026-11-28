@@ -286,6 +286,16 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
       runs: "runs on: the freeze holds the enemy's other timers, not its Stagger",
     },
   },
+  {
+    id: "follower-reach",
+    question: "How often does a projectile an operator launches off the field, aimed by no press of hers (KitHit.followsControlled: Liino's song beats and finale), reach the enemy, as she follows the controlled operator (timeline/reach.ts)? TimelineOptions.reachShare, when set, takes the place of any reading.",
+    default: "logged",
+    readings: {
+      logged: "the kit's share from the logs for the reach class of the operator controlled at the landing (Liino's beats: 0.84 behind a ranged one, 0.51 behind a far one, Typhoeus; no log behind a melee one, taken as close play's): a typical play",
+      close: "the kit's close-play share, the best logs' (Liino's beats 0.91): the player keeps the controlled operator, and so her, near the enemy",
+      full: "every one lands (the engine until 2026-11-28)",
+    },
+  },
 ];
 
 /** Every engine assumption: the simulation's, then the log replay's (replay-assumptions.ts). */

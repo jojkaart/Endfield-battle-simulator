@@ -304,6 +304,7 @@ export function readSkillFile(skillId: string): RawSkillFile | null {
     specification: ultimateSpecification(skillId, get(j, "skillSpecification", ctx, int), slowdowns.length > 0 && dilations.some((d) => d.type === "UltimateTimeAction")),
     keepsChain: j["dontInterruptCombo"] === true,
     ...(j["normalSkillSubType"] === 1 ? { subSkill: true as const } : {}),
+    ...(basicReach(j) ?? {}),
     slowdowns,
     ...(resets.length ? { resets: resets.sort((a, b) => a.at - b.at) } : {}),
     jumps: jumps.filter((j, i) => jumps.findIndex((k) => k.at === j.at && k.to === j.to && k.conditional === j.conditional) === i).sort((a, b) => a.at - b.at),
@@ -313,6 +314,19 @@ export function readSkillFile(skillId: string): RawSkillFile | null {
     ...(inputMap.size ? { inputMap: [...inputMap].sort() } : {}),
   };
   return { timing, defaults, statModifiers, spKinds: spKindsOf(j), spSources: spSourcesOf(j), switchCasts: switchCastsOf(j), dilations };
+}
+
+/**
+ * A basic attack's reach (SkillTiming.reach): attackRangeType (0 melee, 1 ranged; 2026-11-28 every operator's attack 1
+ * has one of the two) and castData's castDistance (m) where useCustomCastDistance says the file sets it (Typhoeus 15,
+ * Wulfgard and Xaihi 12; Arcane's, Zhuang Fangyi's and Perlica's leave it to the game). Null for any other skill.
+ */
+function basicReach(j: Record<string, unknown>): { reach: { ranged: boolean; distance?: number } } | null {
+  const type = j["attackRangeType"];
+  const cast = j["castData"] as { castDistance?: { value?: unknown }; useCustomCastDistance?: unknown } | undefined;
+  const distance = cast?.useCustomCastDistance === true ? cast.castDistance?.value : undefined;
+  if (j["skillSpecification"] !== 1 || (type !== 0 && type !== 1)) return null;
+  return { reach: { ranged: type === 1, ...(typeof distance === "number" ? { distance } : {}) } };
 }
 
 /**

@@ -61,6 +61,12 @@
       },
       "description": "The controlled operator dashes at every enemy attack on it (enemyActions); a perfect dodge ends its action, gives SP and slows the world, cooldowns excepted. Absent: no dodges."
     },
+    "reachShare": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "The share of a follower's projectiles that reach the enemy (Liino's song beats and finale: launched where she stands, and off the field she follows the controlled operator): how close the controlled operator, and so she, stays to the enemy. Absent: engine assumption follower-reach (by default the logs' share for the controlled operator's reach, a typical play; staying close improves it)."
+    },
     "teammateAttacks": {
       "type": "boolean",
       "description": "Whether the operators that aren't controlled basic-attack on their own (default true): each runs its chain when its own action is over, pausing 3.5 s after a full chain (the logs' median), and its own skills cut it. Their Final Strikes deal no Stagger and give no SP."

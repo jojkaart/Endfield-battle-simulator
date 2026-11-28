@@ -624,3 +624,40 @@ first and isn't moved.
   9.19, 9a80 7.81, d572 5.50 and 77.69 s, Chen's a9d7 12.04, 40.46 and 61.52, c4f3 65.57 s; the gear set's on-crit ATK
   below its max likewise (3f78 50.55, 4a64 9.90 s). The engine had them read the same count.
 - `after`: the engine until 2026-11-28: the status's damage after the hit's, its triggers with the hit's own events.
+
+## follower-reach
+
+A projectile an operator launches from where she stands, aimed by no press of hers, reaches the enemy only when she
+is near it; off the field she follows the controlled operator (the owner, 2026-11-28: "She tends to follow the
+controlled operator, so close range attackers have an advantage there"). Liino's song beats and finale (buff
+ultskill_music_damage: LaunchProjectile from the buff's owner) are the only such hits marked so far
+(KitHit.followsControlled). The controlled operator's reach is its basic attack 1's SkillData (SkillTiming.reach):
+attackRangeType 0 melee, 1 ranged, and castData's castDistance where useCustomCastDistance sets one; `far` a ranged
+one beyond 10 m (Typhoeus 15; Wulfgard's and Xaihi's 12 are far too, unmeasured), timeline/reach.ts. No log has a
+melee operator controlled beside Liino: every one of the 22 development logs with her has Typhoeus, Arcane, Zhuang
+Fangyi or Perlica controlled. The owner, 2026-11-28: "the player has some control over that and the percentage can
+be improved by staying closer to the enemy": the logged shares are how these players played, not a ceiling; the user
+sets their own with TimelineOptions.reachShare (scenario `reachShare`, `--reach-share` in simulate, search and
+rules), which takes the place of any reading.
+
+scripts/probes/liino/reach.ts (2026-11-28): the beats' slots from the log alone, since the replay takes the song's
+beats and its end from the logged beats (kit buff cosmovoice_song `ticksShownByHits`): each Cosmovoice logs its
+ultimate's cast event about every 3.3 s while the song runs, a beat or not (1cd1 and 1d91: events, no beat), two
+beats to each interval (4bfc 147–164 s, 4d60 82–98 s: all logged). Ruled out as the cause: the enemy away (slots in
+an away stretch or a kill gap are left out), several targets (Typhoeus's beats 9 of 20 in single-target logs, 13 of
+23 in multi-target ones). Typhoeus's flight is open: slots with only her floating attacks 7 of 12, only her ground
+string 4 of 17, both 11 of 14 (scratch counts, too few to split her class by).
+Her volleys (the stance's 10 s timer; buff normalskill_spelllnfliction_extraattack checks Liino within 20 m first)
+don't follow the reach: 177 of 210 behind Typhoeus, 333 of 378 behind the ranged ones, most misses in multi-target
+logs (9c6e 12/24, 4bfe 11/24, 0b4a 9/18); not marked.
+
+- `logged`: behind a ranged controlled operator 76 of 90 beats landed, 0.84 (Arcane 16/19, Zhuang Fangyi 45/52,
+  Perlica 15/19; per log 0.70–1.00: d774 0.70, dd08 0.80, 9847 0.78, 8915 0.82, 4d60 0.89, 4bfc 0.94, 7910 1.00),
+  behind Typhoeus 22 of 43, 0.51 (per log 0.40–0.86, median 0.56: 9c6e 0.40, 4bfe 0.45, af7b 0.56, 9090 0.57, 7b4e
+  0.86; 1cd1 0/1, 1d91 0/3); melee taken as close play's (none logged). The default: every log with Liino shows
+  beats missing while the song runs and the enemy is there, so 1 overstates a typical fight (her one-sided error,
+  docs/open-problems.md "Liino's own damage error"). The log check's replay never reads it: a logged landing landed
+  (timeline/reach.ts followerShare is 1 in a replayed fight), so no log's verdict moves (measured 2026-11-28).
+- `close`: the best logs' share, 42 of 46, 0.91 (4bfc 15/16, 4d60 16/18, 7910 5/5, and Typhoeus's 7b4e 6/7: close
+  play reaches it behind a far operator too).
+- `full`: every beat and the finale land, the engine until 2026-11-28.

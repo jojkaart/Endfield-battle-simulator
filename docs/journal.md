@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 211 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 212 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -63,6 +63,48 @@ dropped (the volleys 4–9 frames early). The Combustion reading registered, not
 **Left:** the Combustion series' applications (why each phase is off), Typhoeus's floating attack 5 lasers, the
 lasers' hold in a stop, Arcane's INT lasers 2 frames late against a cast event the log flushes with the first laser
 (a tick taken early leaves the event a combo press), Liino's projectiles' flight.
+
+## 2026-11-28: Liino's reach: her song's beats land by the controlled operator's reach
+
+**Goal:** the owner (2026-11-28): "About Liino's beats, try to estimate from the logs how often they land. It depends
+on Liino's location. She tends to follow the controlled operator, so close range attackers have an advantage there",
+and later "the player has some control over that and the percentage can be improved by staying closer to the enemy".
+Base main at 92a7613 (docs/open-problems.md "Liino's own damage error").
+
+**Found** (scripts/probes/liino/reach.ts over the 22 development logs with Liino, multi-target ones included):
+- The beats' due count has to come from the log, not the replay: kit buff cosmovoice_song is `ticksShownByHits`, so
+  the replay takes each beat, and the song's end, from the logged ones. The log has its own clock: each Cosmovoice
+  logs its ultimate's cast event about every 3.3 s while the song runs, a beat or not (1cd1, 1d91: events and no
+  beat), two beats to each interval (4bfc 147–164 s: all ten logged).
+- The reach class from the data: the controlled operator's basic attack 1 SkillData, attackRangeType (melee /
+  ranged) and castData castDistance where useCustomCastDistance sets one (Typhoeus 15 m; Arcane's, Zhuang Fangyi's,
+  Perlica's left to the game). Weapon type splits nothing: every operator controlled beside Liino in the logs is an
+  arts unit user, none melee.
+- Beats landed behind a ranged controlled operator 76 of 90 (0.84; per log 0.70–1.00), behind Typhoeus (far) 22 of 43
+  (0.51; per log 0.40–0.86, median 0.56); the best logs (4bfc, 4d60, 7910, and Typhoeus's 7b4e) 42 of 46 (0.91):
+  close play. Not the cause: the enemy away (left out), several targets (Typhoeus 9/20 single-target, 13/23 several).
+- Her volleys don't follow the reach (177/210 behind Typhoeus, 333/378 behind the ranged ones; most misses in
+  several-target logs): left out of the rule.
+
+**Done:** engine assumption `follower-reach` (packages/engine/src/assumptions.ts; evidence in docs/design/assumptions.md):
+KitHit.followsControlled (Liino's first beat, beats and finale: their shares by class, `melee` taken as close play's,
+none logged) scales a simulated landing's damage by the share for the reach class of the operator controlled at it
+(timeline/reach.ts, one modifier in landing.ts landHit), its heals and Medicant layers whole; `logged` the default,
+`close`, `full` (the engine before). TimelineOptions.reachShare (scenario `reachShare`, `--reach-share` in simulate,
+search and rules) is the user's own share, in place of any reading. SkillTiming.reach in the compiled data (`efsim
+kit` prints it). The log check's replay never reads it (1 in a replayed fight).
+
+**Measured** (`measure --base 92a7613`; `snapshots:update`): every row unchanged, no log's verdicts moved (the replay
+doesn't read it), hold-out aggregates unchanged. **Team numbers** (team-ab against 92a7613, 32 seeds; the owner's
+team the same): Typhoeus's team sustained DPS −0.38% full energy (58,411 → 58,187, sd 1,929), −0.29% zero (56,825
+→ 56,663, sd 2,617), within one sd; its 60 s timeline −0.59% (Liino's share 3.0 → 2.7%). `npm run smoke`: only the
+four Liino examples' snapshots differed (regenerated: tests/snapshots/examples.json, her kit's digest).
+
+**Decisions:** `logged` the default: every log with Liino has beats missing with the song on and the enemy there, so
+a full landing overstates a typical fight; the shares as the kit's data (its note has the counts), the rule general
+(any hit marked followsControlled). The far edge at 10 m (only Typhoeus measured; Wulfgard's and Xaihi's 12 m far by
+the rule). Melee unmeasured: a log of Liino beside a melee controlled operator decides it (a log, not an in-game
+test). Friction: docs/friction/2026-11-28-liino-reach.md.
 
 ## 2026-11-28: Hits logged at one ms: a trigger's hits inside its crit's handling, Rossi's projectile order, Si's record
 
@@ -409,49 +451,3 @@ assembly's stop list) keep their list unmerged (not measured: their merge would 
 
 **Left:** 458b's 111 s layer ends 0.3 s early (world holds 88.7–111.5 s: not the ultimate's stop); the Decisive
 Assault's frame (open, a fit only).
-
-## 2026-11-28: Combo windows: Typhoeus's Signs at a burst's application; openers logged inside a combo's slow-down
-
-**Goal:** the backlog's accuracy entry "INSIDE flags that are a shut combo window" (docs/friction/2026-11-28-backlog-after-round-23.md):
-the development logs' 18 INSIDE lines held by the cast's combo window, by cause; fix what the data decides.
-
-**Found** (docs/open-problems.md "Combo windows"):
-- **Typhoeus, 5 lines** (0eef 6.77, bdf2 11.00, 1d91 8.63, d9e5 11.17, af7b 68.97 s): each floating combo pressed after a
-  Power Shot's arrow (or Arcane's Nature infliction, af7b) and before its burst's damage, where the replay's 8th Sign
-  came. Her talent's listener (passitive_enemy_listennaturalspellbrust) runs on abilityEvent 9, a buff added to the
-  enemy, with the Nature-burst tag that buff_common_natural_natural_triggered and her Power Shot's own burst buff
-  carry: the Sign comes at the burst's application, one triggerInterval (1 s, or 0.35 s for her shot) before its damage.
-- **12 lines: the opener logged inside the combo's own slow-down** (2–17 frames into 18–25 frames at 0.01: 0.05–1.6
-  frames of the world's time), mostly at a ms the combo's own first hit or cast event shares. The kit triggers are
-  right; it is the pinned landing's ms (a placement lead, handed back).
-- **3f78 19.30 s** (Arcane): her combo 17.17 s after the last against an 18 s cooldown; Gilberta's ultimate's
-  infliction came while it ran. Unexplained (a reduction the kit lacks, or either combo's placement).
-
-**Done:**
-- Engine: StatusEvent `burstApplied` (landing.ts delayBursts at each burst's infliction, landHit at a burst hit's
-  landing, a delayed one's before its damage; not recorded) and StatusOn burst `applied` (events.ts, the kit schema);
-  Typhoeus's three Sign triggers read it. tests/burst-applied.test.ts (fails at the base: verify-at).
-- Her Sign conversion moved from a delayed cast trigger (frame 35) onto her combo's first arrow (launched at frame 35):
-  with the Sign at the application, fc63's conversion (her clock through Gilberta's and Arcane's combo slow-downs put it
-  at 59.33 s, the logged arrow at 58.65 s) removed the Sign of Arcane's 58.77 s burst, and her 4th Power Shot at
-  89.23 s became a plain shot the log contradicts. A simulated fight's frame 35 is the same.
-- timing.ts startGateWords: a shut window's last opening, the skill's last cast, its latest recorded trigger and the
-  cooldown that kept it shut, and a start inside the combo's own slow-down (views only).
-
-**Measured** (`measure --at HEAD --base 1c11c35`, the views commit): no log's verdicts moved (the replay makes the
-casts as logged; only the flags and the windows' facts at the casts moved); the first version, without the conversion
-move, had fc63 "better" (3.2 → 0.9%) by losing that Power Shot, the reason for the move. `typhoeus-sign-cooldown`
-`shared` against the default still loses 1d91's Sign (plain 354 → 352), at the applications' times now (10.83 and
-10.93 s): `by-source` stays. Final measure against main at f031780 and `npm run snapshots:update`: see the
-scoreboard. `npm run smoke`: only the Typhoeus zero-energy example moved (its snapshot, regenerated).
-
-**Team numbers** (team-ab against 967d460, 32 seeds): the owner's team unchanged (its fight the same); Typhoeus's team
-sustained DPS +2.60% full energy (56,949 → 58,428, sd 1,942–2,096), +3.03% zero (55,172 → 56,844, sd 2,669–3,039),
-within about one sd: her combo windows open 10 frames earlier after her own shots, 30 after a teammate's infliction.
-
-**Decisions:** not behind an assumption: the data names the event (abilityEvent 9, the tag on both burst buffs) and
-five presses fit only it. The 12 slow-down cases left to the placement (their files); the INSIDE flag still counts
-them (the friction report suggests a kind of its own).
-
-**Left:** the 12 openers' placement; 3f78's cooldown; fc63's battle skills INSIDE her combo's window 0 (her clock
-through overlapping combo slow-downs runs late against her pinned landings, as the conversion did).

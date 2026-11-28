@@ -877,17 +877,32 @@ error is replay-only landings, in four kinds:
   Cosmovoice too (9847 56.6–60.8 s, 9090 68.5–75.8 s). Beats and finale are projectiles launched from Liino
   (buff ultskill_music_damage LaunchProjectile from the owner), so the enemy out of her reach; by the controlled
   operator: Zhuang Fangyi 52 of about 67 beats, Arcane 16 of 20, Perlica 15 of 27, Typhoeus 13 of 30 (a ranged
-  controlled operator, Liino with her, far from the enemy?).
+  controlled operator, Liino with her, far from the enemy?). **2026-11-28, for simulations: engine assumption
+  `follower-reach`** (docs/journal/2026-11-28-14-liino-s-reach-her-song-s-beats-land-by-the-controlled.md; docs/design/assumptions.md "follower-reach"):
+  counted from the log alone (scripts/probes/liino/reach.ts: the song's slots from the ultimate's cast events the log
+  has every ~3.3 s, a beat or not), 0.84 behind a ranged controlled operator (Arcane, Zhuang Fangyi, Perlica: 76 of
+  90; per log 0.70–1.00), 0.51 behind a far one (Typhoeus, castDistance 15: 22 of 43; per log 0.40–0.86), 0.91 in the
+  best logs (close play); a simulated beat's damage × the share, its heals and buffs whole; the user's own share
+  `reachShare`. The replay keeps every logged landing: no verdict moved.
 - **Volleys the log never shows** (4360 +2.8, 4d60 +2.1, 9847 +2.1, d774 +1.2 points): the 10 s timer's volley due
-  with no logged one near (4d60 ~24 s, the stance on; 154.9 s), the same reach.
+  with no logged one near (4d60 ~24 s, the stance on; 154.9 s), the same reach. **2026-11-28: not the reach**: 177 of
+  210 projectiles behind Typhoeus, 333 of 378 behind the ranged ones (her buff checks her within 20 m first), the
+  misses mostly in several-target logs (9c6e 12/24, 4bfe 11/24, 0b4a 9/18); not in follower-reach.
 
 **Ruled out:** her kit's values (matched within ±0.5% per fight, test 6), her build (no `offsets` row), the
-Medicant layers on her teammates (not her damage), the volleys' and beats' timers (the logged ones fit them).
+Medicant layers on her teammates (not her damage), the volleys' and beats' timers (the logged ones fit them); for the
+beats' misses (2026-11-28): the enemy away (left out), several targets (Typhoeus's beats 9 of 20 in single-target
+logs, 13 of 23 in several-target ones).
 
-**Still possible:** the reach as an input no log records: the replay can't tell a beat that missed from one that
-landed unlogged but by the log's rule that every landing is logged; a reading that drops a projectile of Liino's
-own the log doesn't show near its due time would fit the log by construction, so not built. For simulations an
-expected landing share for her beats (about 0.7 by the logs) would lower Cosmovoice's damage, not its buffs.
+**Still possible:** the replay can't tell a beat that missed from one that landed unlogged but by the log's rule that
+every landing is logged; a reading that drops a projectile of Liino's own the log doesn't show near its due time
+would fit the log by construction, so not built (the replay keeps reading the log). Open for follower-reach: a melee
+controlled operator (no log has one beside Liino: taken as close play's 0.91; a log of such a fight decides it);
+the far class's edge (only Typhoeus at 15 m is measured; Wulfgard's and Xaihi's 12 m are classed far by the rule);
+Typhoeus's flight (slots with only her floating attacks 7 of 12 landed, only her ground string 4 of 17: too few);
+other operators' projectiles launched from a buff off the field (BuffData LaunchProjectile in Xaihi's, Laevatain's
+passive_teammate, Yvonne's, Tangtang's, Zhuang Fangyi's combo mark, Camille's, Si's, Purrchena's files: unchecked
+against their logs); her volleys' several-target misses.
 
 ## Away stretches: a pause or a phase (2026-11-27)
 

@@ -19,6 +19,7 @@ import { addBuff, buffAppliedEvent, changedStacks, gainStacks, runTriggers } fro
 import { ofKind, schedule } from "./schedule.ts";
 import { breakHold, holdNewStatuses, operatorClockDue } from "./clock.ts";
 import { landingTargetsOf, onTarget, targetEnemy, withTarget } from "./targets.ts";
+import { followerModifiers } from "./reach.ts";
 
 /** Whether a Stagger dealt broke the bar (dealPoise's `staggered` event). */
 const broken = (r: { readonly events: readonly BattleEvent[] }) => r.events.some((e) => e.type === "staggered");
@@ -549,6 +550,8 @@ export function landHit(ctx: TimelineContext, state: TimelineState, hit: Pending
       ...(finisher ? [finisherModifier(ctx.data, ctx.enemy.id)] : []),
       ...loggedModifiersAt(ctx, hit.operator, kitHit.events, hit.frame),
       ...(landedCounts ? [{ zone: "multiplicative" as const, value: landedScale - 1, source: `random landed count (KitHit.landedCount): E[N] / ${hit.landedOf as number} planned landings` }] : []),
+      // A follower's projectile reaches the enemy as often as the operator controlled now keeps her near it.
+      ...followerModifiers(ctx, kitHit, hit.operator, st.controlled),
     ],
     situation: { ...before, consumed },
     // Its modifiers' conditions see the enemy and the buffs as the damage is computed: after the hit's own applications and
