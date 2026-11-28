@@ -126269,5 +126269,14 @@
    "operator": "chr_0040_sweetpie",
    "skill": "chr_0040_sweetpie_combo_skill"
   }
+ ],
+ "buildOverrides": [
+  {
+   "operator": "chr_0040_sweetpie",
+   "set": {
+    "attributeNodes": 0
+   },
+   "why": "efsim zmdlogs fit-build --no-foods (2026-11-28): as exported 0 of 56 landed hits within ±1 (×0.988 on her basic attacks, combo and forced bursts alike); attribute nodes 0 alone fits 36 of 56 (1 clean hit only: her hits sit under Sweet Deal's and teammates' listed layers); weapon level 80 fits 34. Kay is new in game 1.7 (the log is of 2026-11-25): her nodes' materials, as 543f9273c31e's 0 (21 of 21 clean). The export (parser v60) has no attribute nodes."
+  }
  ]
 }

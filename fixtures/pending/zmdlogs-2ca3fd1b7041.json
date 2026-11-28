@@ -53464,5 +53464,14 @@
    "operator": "chr_0035_liino",
    "skill": "chr_0035_liino_normal_skill"
   }
+ ],
+ "buildOverrides": [
+  {
+   "operator": "chr_0040_sweetpie",
+   "set": {
+    "attributeNodes": 2
+   },
+   "why": "efsim zmdlogs fit-build --no-foods (2026-11-28): as exported 0 of 37 landed hits within ±1 (×0.963); attribute nodes 2 alone fits 26 of 37, 1 of 1 clean (median ×1.0000); weapon level 84 fits the same (Sweet Deal's skills [4, 9, 9] pin level 80–90). Kay is new in game 1.7 (the log is of 2026-11-27): her nodes' materials, as in 543f9273c31e and af7ca2c6337c (0). The export (parser v60) has no attribute nodes."
+  }
  ]
 }

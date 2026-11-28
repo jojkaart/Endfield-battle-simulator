@@ -13,6 +13,7 @@
       "target": "team",
       "gameBuff": "buff_wpn_lance_0017_atkup",
       "duration": "duration",
+      "maxStacks": "max_stack",
       "modifiers": [{ "zone": "atk", "value": "atk_up" }]
     },
     {
