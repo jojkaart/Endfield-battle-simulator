@@ -4,9 +4,54 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 208 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 209 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-11-28: Hits logged at one ms: a trigger's hits inside its crit's handling, Rossi's projectile order, Si's record
+
+**Goal:** the lead's two leads from the logged-crits round (docs/open-problems.md "Logged crits no landing takes"):
+whether the game resolves the triggers of hits batched at one ms after all their damage (Rossi's Wolven Blood in 2fd9
+44.34 s and 4a64 61.13 s), as one engine rule; and what Si's Inksoul record should count (c3c7 62.50, 100.08 s). Base
+main at c29f857.
+
+**Found** (scripts/probes/same-ms/: batches.ts, every log's ms batches and the layers each value implies; wolves.ts;
+inksoul.ts):
+- Not "after the batch": the log's listing is one state for every hit of a ms (the batch's start), but the values
+  step. Every Wolven Ambrage batch the values read (2fd9 43.68 / 44.34, 4a64 61.13, 4e5e 13.31 / 13.41 s) has each
+  Seething Blood extra read its own projectile's layers, and the next projectile both crits' layers more: the extra
+  lands inside the crit's handling (its DamageAction at frame 0 of the buff the handler creates), before the
+  weapon's and the gear set's triggers on that crit. Scheduled, the extras had landed after all four projectiles.
+- The projectiles land 5, 3, 4, 2 (wolf_1–4): {3, 5} at one logged ms and {2, 4} at the next where they split, and
+  the layers rise in that order in every batch below the max the values read (8 batches in 7 logs). The data has no
+  flight times; the kit had 3, 5, 2, 4.
+- A Lift's own damage comes before its applying hit's: in 16 of 16 batches where the Lift crit below the Wolven Blood
+  max (Rossi 12, Chen 4), the applying hit reads the layer that crit made; the data's AirborneAction / CrushAction
+  come before the skill's DamageAction (the Endministrator's gap K1 said the same of her crystals).
+- Si's record: the log's own record fits 54 of 59 single-target bursts within 0.2% (c3c7's three exactly), so its
+  window, owners, crits and multipliers are right; the replay's record over-counts by the replay's teammates' buffs:
+  Xaihi's P1 amp on Si's hits (its data gate, CheckHp ≥ 100% after the crystal's heal, is the kit's interim "always"),
+  Ardelia's Dolly Rush Susceptibility at 48.7–52.3 s, Last Rite's kept attack3 tail.
+
+**Done:** Rossi's kit: Seething Blood's hits `now`, the projectiles' events in landing order; engine assumption
+`status-hit-order` (default `first`, landing.ts landHit): a Lift's, Knockdown's or Crush's damage and its triggers
+before the applying hit's damage (the Endministrator's battle-skill hit now has talent 1 and not talent 2, as 7e19
+shows). Tests in kit-rossi and kit-endministrator (both fail at c29f857).
+
+**Measured** (`measure --base c29f857`, `npm run snapshots:update`): verified plain 78.4 → 78.6%, development 84.7 →
+84.9% (mismatch 4.5%, |damage error| 1.2%), hold-out 82.8 → 83.1% (mismatch 5.1%, |damage error| 5.9 → 6.0%),
+earlier pending 85.6 → 85.8%; no log worse; 2fd9 328 → 338, 9a80 286 → 292, 3f78 151 → 159, 0c14 587 → 593, d572
+1052 → 1058, a9d7 341 → 345. Mixed (plain up, totals a tenth of a point further: 207f, 3f78, 99fb, 7e19, two
+hold-outs): the applying hits now plain at their logged values no longer offset the fights' other errors. The kit
+part alone (`--variant-patch`): every moved log better, hold-out plain +2; `status-hit-order` alone: the rest. Rossi's
+ms-batch hits whose value reads the replay's Wolven Blood count 987 → 1039 of about 1155, Chen's 35 → 39 of 48.
+
+**Held back, not adopted:** the general rule, every trigger's frame-0 hits landed at once (actions.ts runActions,
+the parallel timing agent's file): Rossi's logs as with the kit flag, six others' worse
+(docs/tried/2026-11-28-trigger-hits-at-once.diff).
+
+**Left:** 2fd9 43.68 s, the replay's Stagger bar 1.25 under the log's (its first projectile breaks it, the log's
+second); Xaihi's amp gate, Ardelia's Dolly Rush end and Last Rite's phantom in c3c7.
 
 ## 2026-11-28: Logged crits no landing takes: the landings take their paired hits' crits
 
@@ -401,41 +446,3 @@ moves, so team-ab wasn't rerun for it.
 
 **Left:** 458b's layer ends at 111 s, 0.3 s early (world holds between 88.7 and 111.5 s);
 Wulfgard's combos pressed inside his own ultimate (1a77, 8056: INSIDE 26–41 frames, the ultimate's hits running on).
-
-## 2026-11-28: Placement cases: a twin by time, a cast's path end, the Decisive Assault ruled out
-
-**Goal:** three placement leads (docs/open-problems.md): Pogranichnik's Decisive Assault logged 0.21–0.44 s after
-its event against the data's frame 25; f574's one Mi Fu Trail and Mangle on two slugs placed as two casts (50 SP
-spent twice); the placement's log-only casts (f879 95.10, 5082 45.06, 3aa6 125.65 s). Base main at 2f4afbd.
-
-**Done:**
-- **A twin by time** (logcasts.ts placeWith `byTime`, PlacedTwin `time`; tests/target-twins.test.ts): in a fight
-  read per target, a key's second hit at its slot's landing's ms, alike in value, where the next slot is due more
-  than ON_TIME_MS later and no stop holds the world in the ON_TIME_MS before that ms (the log flushes about every
-  100 ms and at a stop's end), is that landing on another target. f574's flurries (frames 3 and 10, alike) at one
-  ms had been one slug's two flurries; now one cast, f574's SP short 110 → 56. It also pairs 9c6e's Barrage Array
-  ticks on its two enemies and 7b54's Laevatain attack 2 at 16.36 s.
-- **A cast's slots end with its path** (logcasts.ts pathEnd; tests/placement-cases.test.ts): a cast's slots, span
-  and reach end at the skill's first InterruptCurSkillAction after its first landing (no jump between skipping it).
-  de6a 132.20 s: Pogranichnik's combo (de6a logs no cast events) had joined the 108.61 s combo, whose path-0 slots ran
-  into the jumped paths' 223–261. d572: Rossi's attack 4 hit_ai (past the jump to 189) no longer joined to a
-  controlled-path cast.
-- Lead 3: all three named casts were fixed 2026-11-27; the log-only list at 2f4afbd is in open-problems ("Log-only
-  landings": Arcane's INT lasers, 8f32's crystal shatter, the Assaults, de6a's combo, now fixed).
-
-**Scoreboard** (snapshots:update against HEAD): verified, development and hold-out unchanged; earlier pending plain
-84.7 → 84.9%, mismatch 4.4%, |damage error| 1.2% (de6a better, plain 298 → 317, damage −0.5 → +0.1%; d572 mixed,
-plain 1039 → 1044, damage 1.3 → 1.4%: its attack 4 a cast of its own); several targets plain 69.4%, mismatch 14.9%,
-|damage error| 14.1 → 14.3% (f574 −26.5 → −27.4%, 9c6e −11.0 → −11.1%: the one cast lands less than the phantom
-second did; f574's replay values run ×0.83 of the slugs' logged ones anyway). No engine or kit change: no team-ab.
-
-**The Decisive Assault (not built):** by event kind, after his combo slash 0.21–0.25 s (one 0.70 s), after a
-teammate's Lift 0.25–0.44 s, after his own Breach 1.04 s; the harasses after a slash 0.6 s. Ruled out: its own
-slow-down (finish4's curve: frame 25 at 34.9 frames, `harass-slowdown.ts finish4`), the final rush's 1 s slow-down as
-a world-wide one (teammates' hits at their kit frames across it in d4fb and 7e19; the buff is on the enemy), an
-earlier trigger (none 1.0–1.2 s before six of the nine). A frame from the logs alone would be a fit.
-
-**Dead end:** 8f32 38.50 s (the Endministrator's crystal shatter, −1.28%): Rossi's combo 2 hit_2 at 36.11 s taken
-for a combo 3 perfect strike (its Lift 2.4 s early, before the crystals). A rule keeping it on the open combo by its
-value was dropped unmeasured: the perfect strike's multiplier (`consumed`-scaled) has no nominal scale, so no value
-rule can compare it; next a lower bound for such multipliers. Friction: docs/friction/2026-11-28-placement-cases.md.

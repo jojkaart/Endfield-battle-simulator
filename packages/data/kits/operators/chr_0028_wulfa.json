@@ -178,6 +178,7 @@
       "do": [
         {
           "kind": "hits",
+          "now": true,
           "hits": [
             {
               "id": "extra",
@@ -188,7 +189,7 @@
               "heals": "self",
               "extraScale": [{ "value": "talent2_burning_damage_scale", "if": { "enemyStatus": "combustion" } }],
               "events": ["buff_chr_0028_wulfa_normal_bleed_crit_extra_damage"],
-              "note": "buff_chr_0028_wulfa_normal_bleed abilityEvent 43 (its holder takes Critical DMG) + CheckTargetsEqual + CheckDamageDecorateMask checkType 1 mask 8960 (battle, ultimate, combo) → buff_chr_0028_wulfa_normal_bleed_crit_extra_damage: frame 0 × burning_damage_scale (talent2_burning_damage_scale) if the target is Combusted, a Heat DamageAction on bleed_critical_damage_scale with mask 0x80000000 (no skill type), a HealAction (Intellect × heal_scale; amount not modelled). No cooldown: its addingCooldown names damage_cd but hasAddingCooldown is false (4e5e: three procs within 96 ms). Crits are only events with rolled crits (batch-4 T3: search ranks this kit over rolled-crit seeds)."
+              "note": "buff_chr_0028_wulfa_normal_bleed abilityEvent 43 (its holder takes Critical DMG) + CheckTargetsEqual + CheckDamageDecorateMask checkType 1 mask 8960 (battle, ultimate, combo) → buff_chr_0028_wulfa_normal_bleed_crit_extra_damage: frame 0 × burning_damage_scale (talent2_burning_damage_scale) if the target is Combusted, a Heat DamageAction on bleed_critical_damage_scale with mask 0x80000000 (no skill type), a HealAction (Intellect × heal_scale; amount not modelled). No cooldown: its addingCooldown names damage_cd but hasAddingCooldown is false (4e5e: three procs within 96 ms). Crits are only events with rolled crits (batch-4 T3: search ranks this kit over rolled-crit seeds). `now`: the extra's DamageAction is at frame 0 of the buff the handler creates, so it lands inside the crit's handling, before the weapon's and the gear set's triggers on the same crit (own triggers come first: triggers.ts effectiveKit) and before the batch's next hit: every Wolven Ambrage batch the values can read (2fd9 43.68 and 44.34 s, 4a64 61.13 s, 4e5e 13.31 and 13.41 s) has each extra read the Wolven Blood layers its projectile read, both crits' layers then on the next projectile (scripts/probes/same-ms/batches.ts)."
             }
           ]
         }
@@ -282,14 +283,14 @@
           "launch": 230,
           "energy": "usp_2",
           "sp": { "if": { "potentialAtLeast": 1 }, "then": "atb_return", "else": 0 },
-          "events": ["chr_0028_wulfa_normal_skill_projhit3"],
+          "events": ["chr_0028_wulfa_normal_skill_projhit5"],
           "buffs": [{ "buff": "razor_clawmark", "beforeDamage": true, "if": { "talentAtLeast": [0, 1] } }],
           "dataOverride": { "sp": "The compiler reports no SP grant at this landing: P1's ObtainCostAction atb_return (returned SP, the first projectile to land, behind the wolf_timer gate) is in the projhit files behind an IfElse it doesn't reach; the kit's potentialAtLeast 1 is the description's (see the hit's note)." },
-          "note": "Frame 37 JumpToAction → 215 when FollowAttackTrigger is set (jumps: judged at the cast, the data at frame 35: a Vulnerable stack added or expiring in those 35 frames flips it); frame 230 four LaunchProjectiles (projhit2–5), each atk_scale_3 × 0.25 Heat (damageType 2, mask 4352), poise_2 × 0.25. The first one to land (gate: buff_chr_0028_wulfa_normal_wolf_timer = 1, then finished) gives Rossi usp_2 and P1's atb_return (atbGainMethod 1: returned SP) and, with talent 1 (talent_1_x > 0.5), creates Razor Clawmark before its DamageAction. The log's first projectile is projhit3."
+          "note": "Frame 37 JumpToAction → 215 when FollowAttackTrigger is set (jumps: judged at the cast, the data at frame 35: a Vulnerable stack added or expiring in those 35 frames flips it); frame 230 four LaunchProjectiles (projhit2–5), each atk_scale_3 × 0.25 Heat (damageType 2, mask 4352), poise_2 × 0.25. The first one to land (gate: buff_chr_0028_wulfa_normal_wolf_timer = 1, then finished) gives Rossi usp_2 and P1's atb_return (atbGainMethod 1: returned SP) and, with talent 1 (talent_1_x > 0.5), creates Razor Clawmark before its DamageAction. Landing order projhit5, projhit3, projhit4, projhit2 (wolf_1–4): the data has no flight times (the projectiles' definitions aren't in it), the logs show the order: {3, 5} at one logged ms and {2, 4} at the next where they split (2fd9, 3f78, 4e5e, d572), and within a ms the Wolven Blood layers each reads rise in that order wherever the values can read them (2fd9 43.68 / 44.34, 3f78 17.18, 4a64 18.78 / 61.13, 4e5e 13.31, 8f32 11.02, 9a80 10.84 s; scripts/probes/same-ms/wolves.ts)."
         },
-        { "id": "wolf_2", "label": "Wolven Ambrage", "scale": ["atk_scale_3"], "frames": [230], "launch": 230, "events": ["chr_0028_wulfa_normal_skill_projhit5"] },
-        { "id": "wolf_3", "label": "Wolven Ambrage", "scale": ["atk_scale_3"], "frames": [230], "launch": 230, "events": ["chr_0028_wulfa_normal_skill_projhit2"] },
-        { "id": "wolf_4", "label": "Wolven Ambrage", "scale": ["atk_scale_3"], "frames": [230], "launch": 230, "events": ["chr_0028_wulfa_normal_skill_projhit4"] }
+        { "id": "wolf_2", "label": "Wolven Ambrage", "scale": ["atk_scale_3"], "frames": [230], "launch": 230, "events": ["chr_0028_wulfa_normal_skill_projhit3"] },
+        { "id": "wolf_3", "label": "Wolven Ambrage", "scale": ["atk_scale_3"], "frames": [230], "launch": 230, "events": ["chr_0028_wulfa_normal_skill_projhit4"] },
+        { "id": "wolf_4", "label": "Wolven Ambrage", "scale": ["atk_scale_3"], "frames": [230], "launch": 230, "events": ["chr_0028_wulfa_normal_skill_projhit2"] }
       ]
     },
     {

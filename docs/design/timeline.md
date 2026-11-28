@@ -415,6 +415,34 @@ nor the team's order (39) nor the casts' starts (29 of 44): no rule a
 simulation could use, so its hits of one frame keep the ID order
 (scripts/probes/physical/batch-rules.ts).
 
+**A trigger's hits inside its event.** A trigger's hits due at its
+event's frame are scheduled like any hit and land after the hits already
+due there, unless the kit marks the action `now` (a DamageAction inside
+the game's event handler, or at frame 0 of a buff the handler creates):
+then they land as the trigger acts, before its next action, the event's
+later triggers and the frame's other hits, and their own triggers run
+there too (actions.ts `landNow`). Rossi's Seething Blood extra is one
+(2026-11-28): in every batch of Wolven Ambrage projectiles logged at one
+ms whose values read the Wolven Blood layers (2fd9 43.68 and 44.34 s,
+4a64 61.13 s, 4e5e 13.31 and 13.41 s), each extra reads its projectile's
+layers and the next projectile reads both crits' layers more; scheduled,
+the extras landed after all four projectiles and read every one's layers.
+The log's listing at such a ms is one state for every hit of it (the
+batch's start), so it can't tell this apart; the values can
+(scripts/probes/same-ms/batches.ts). A rule for every trigger's frame-0
+hits (not only `now` ones) measured mixed outside Rossi and wasn't
+adopted (docs/tried/2026-11-28-trigger-hits-at-once.diff).
+
+**A physical status's own damage first.** A Lift, Knockdown or Crush a
+hit applies deals its own damage, and the triggers that damage sets off
+run (a crit's layers, the status's listeners), before the hit's own
+damage (engine assumption `status-hit-order` `first`, landing.ts
+landHit): the data's AirborneAction / KnockDownAction / CrushAction come
+before the skill's DamageAction, and in all 16 batches where a Lift crit
+below the Wolven Blood max the applying hit reads the layer that crit
+made. Breach (whose IgniteAction comes before its own DamageAction) and
+the Arts reactions keep their place after the hit's damage.
+
 **Team order.** A result depends on the order the team is listed in only
 where the game reads team positions: a kit's `teamSlotElement` predicate
 (Si's battle skill inflicts Heat when Team Position 01 is a Heat

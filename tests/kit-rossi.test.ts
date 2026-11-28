@@ -164,6 +164,35 @@ describe("Rossi's talent 2 (Seething Blood)", () => {
     expect(mine(run(scenario(), [r("normal_skill"), r("normal_skill")])).some((h) => h.hitId === "extra")).toBe(false);
     expect(mine(run(scenario({ talents: [2, 0] }, "always"), [r("normal_skill"), r("normal_skill")])).some((h) => h.hitId === "extra")).toBe(false);
   });
+
+  it("her Lift's own damage comes before the hit that applied it: that hit reads the Wolven Blood layer the Lift's crit made (status-hit-order)", () => {
+    // The second battle skill's Lift on the enemy the first made Vulnerable deals its own damage.
+    const pair = (reading: string) => {
+      const s = run(scenario({}, "always", { options: { ...example.options, crit: "always", assume: { "status-hit-order": reading } } }), [r("normal_skill"), r("normal_skill")]);
+      const status = s.hits.find((h) => h.operator === R && h.skillId === "reaction:lift");
+      const lift = mine(s, "normal_skill").find((h) => h.hitId === "lift" && h.frame === status?.frame);
+      return { lift: mod(lift, "Wolven Blood"), status: mod(status, "Wolven Blood"), found: lift !== undefined && status !== undefined };
+    };
+    // 2fd9 14.56 and 42.14 s, d572 5.50 s…: the applying hit one layer (0.028) above its Lift.
+    const first = pair("first");
+    expect(first.found).toBe(true);
+    expect(first.lift - first.status).toBeCloseTo(0.028, 6);
+    const after = pair("after");
+    expect(after.lift).toBeCloseTo(after.status, 9);
+  });
+
+  it("each extra lands inside its crit's handling: right after its projectile, with the Wolven Blood layers it read; the projectiles land 5, 3, 4, 2", () => {
+    const s = run(scenario({}, "always"), [r("normal_skill"), r("normal_skill"), r("attack1")]);
+    const at = mine(s).filter((h) => h.hitId === "wolf_1").at(-1)?.frame;
+    const batch = mine(s).filter((h) => h.frame === at && (h.hitId.startsWith("wolf_") || h.hitId === "extra"));
+    expect(batch.map((h) => h.hitId)).toEqual(["wolf_1", "extra", "wolf_2", "extra", "wolf_3", "extra", "wolf_4", "extra"]);
+    // 2fd9 44.34 s, 4a64 61.13 s: an extra reads its projectile's layers; the next projectile both crits' more.
+    const layers = batch.map((h) => mod(h, "Wolven Blood"));
+    for (let i = 0; i < batch.length; i += 2) expect(layers[i + 1]).toBeCloseTo(layers[i] as number, 9);
+    expect(layers[2]).toBeGreaterThan(layers[0] as number);
+    const kit = data.kits.operators[R]?.skills.find((x) => x.skillId === P + "normal_skill");
+    expect(["wolf_1", "wolf_2", "wolf_3", "wolf_4"].map((id) => kit?.hits.find((h) => h.id === id)?.events[0]?.replace(/.*projhit/, ""))).toEqual(["5", "3", "4", "2"]);
+  });
 });
 
 describe("Rossi's combo: two sequences", () => {

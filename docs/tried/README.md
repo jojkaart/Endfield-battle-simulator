@@ -115,3 +115,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-11-28-entity-events.diff](2026-11-28-entity-events.diff): an event within its skill's cooldown at a hit of
   the operator's that isn't the skill's own taken for an entity's, not made (Purrchena's second combo and ultimate
   events); 99fb 190 → 160 plain (her second ultimate's buffs are what the log lists), Arcane's tick events unmoved.
+- [2026-11-28-trigger-hits-at-once.diff](2026-11-28-trigger-hits-at-once.diff): every trigger's hits at its event's
+  frame landed as it acts (actions.ts runActions, the general `now`); held back (the timing agent's file) and not
+  adopted: Rossi's logs better, as with her kit's `now` alone, but 7910, 04d4, d4fb, d9e5, 00ae, 4d60 worse.

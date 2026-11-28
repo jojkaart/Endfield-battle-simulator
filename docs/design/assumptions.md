@@ -594,3 +594,18 @@ ultimate, carries the other two.
   before frame 42, and 223.17 s, 3 frames before, no hit_2 logged either time; pending/zmdlogs-d5720d9ceb94.json,
   Rossi's at 121.89 s, placed from its own hits, 17 frames into her finisher, whose window runs to 65: neither the
   frame-15 hit nor hit_2 logged) (2026-11-23)
+
+## status-hit-order
+
+The data: a skill hit's AirborneAction / KnockDownAction / CrushAction comes before its DamageAction, and the status's
+buff (buff_physical_airborne, _knockdown, _do_crushed) runs its own DamageAction, then its IgniteAction, as it's
+created (the Endministrator's kit note on 7e19 33.73 s, her gap K1: the battle skill's hit, whose DamageAction comes
+after the CrushAction, has her talent 1 and not talent 2). Breach (buff_physical_do_fracture) runs its IgniteAction
+first and isn't moved.
+
+- `first`: (2026-11-28, scripts/probes/same-ms/batches.ts at c29f857): every batch where a Lift crit at the ms of
+  its applying hit with Wolven Blood below its max (16) has the applying hit read one layer more than the Lift: 16 of
+  16, Rossi's 0c14 11.23 and 165.49 s, 207f 13.80, 2fd9 14.56 and 42.14, 3f78 52.21, 4a64 59.71, 4e5e 12.22, 8f32
+  9.19, 9a80 7.81, d572 5.50 and 77.69 s, Chen's a9d7 12.04, 40.46 and 61.52, c4f3 65.57 s; the gear set's on-crit ATK
+  below its max likewise (3f78 50.55, 4a64 9.90 s). The engine had them read the same count.
+- `after`: the engine until 2026-11-28: the status's damage after the hit's, its triggers with the hit's own events.

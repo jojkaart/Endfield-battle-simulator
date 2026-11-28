@@ -24,9 +24,9 @@
    "chr_0024_deepfin": 35901.705,
    "chr_0021_whiten": 125786.483
   },
-  "digest": "84f310f1833e",
+  "digest": "5df087989fd8",
   "windows": [
-   "a5ef8320d3b1",
+   "eaa90ec59d17",
    "52c905648a2f"
   ]
  },
@@ -39,9 +39,9 @@
    "chr_0013_aglina": 94966.168,
    "chr_0016_laevat": 430902.17
   },
-  "digest": "d7c410d566a9",
+  "digest": "0c8486f7d80d",
   "windows": [
-   "96d149dc526c",
+   "dbe66ae03441",
    "9a52de347d7e",
    "2853a7023303",
    "e3aec290c82b",
@@ -125,10 +125,10 @@
   "perOperator": {
    "chr_0020_meurs": 97123.432
   },
-  "digest": "3d4b3d3da12c",
+  "digest": "741b9a3f6ef4",
   "windows": [
    "d46eb97f6832",
-   "ee4eb8ebd15f",
+   "85acd431bfe7",
    "3b455cc08470"
   ]
  },
@@ -139,10 +139,10 @@
   "perOperator": {
    "chr_0005_chen": 214970.901
   },
-  "digest": "32eb9d59189c",
+  "digest": "adef074a5040",
   "windows": [
-   "5ff1cfeeb27c",
-   "21e2c5b2d9f8"
+   "7d977591c135",
+   "3a0c0b1dcbf9"
   ]
  },
  "ember-guard.scenario.json": {
@@ -153,25 +153,25 @@
    "chr_0009_azrila": 96094.531,
    "chr_0020_meurs": 21935.397
   },
-  "digest": "b056c776cbef",
+  "digest": "98e0d462ef75",
   "windows": [
-   "86da981b5418",
-   "3a02c89298d3",
+   "a25dd6bc2f33",
+   "f02ce1aff8ed",
    "26f36888238f"
   ]
  },
  "endministrator-crystals.scenario.json": {
-  "total": 293764.612,
+  "total": 291040.126,
   "hits": 72,
   "casts": 41,
   "perOperator": {
-   "chr_0003_endminf": 96611.723,
+   "chr_0003_endminf": 93887.237,
    "chr_0021_whiten": 114899.222,
    "chr_0013_aglina": 82253.666
   },
-  "digest": "989b8bc5de39",
+  "digest": "472e91413f2a",
   "windows": [
-   "2675a11f81bf",
+   "80191358d624",
    "afbb4e20a54f",
    "c017f474e1ac"
   ]
@@ -186,13 +186,13 @@
    "chr_0021_whiten": 1058332.906,
    "chr_0032_lizhiyan": 179206.714
   },
-  "digest": "bbc2f2181f09",
+  "digest": "f96c3d0845a8",
   "windows": [
-   "c4e4014893d0",
+   "910de1000795",
    "d5c5e0583711",
    "670c98803b04",
-   "81bf33f91ef7",
-   "8d90aa56ac1c",
+   "f98b1fc7e57b",
+   "c95a586e03bd",
    "f46094bf9357",
    "9e2977695839"
   ]
@@ -207,14 +207,14 @@
    "chr_0021_whiten": 1468104.204,
    "chr_0032_lizhiyan": 276600.237
   },
-  "digest": "d1ea7d458267",
+  "digest": "cff497efa339",
   "windows": [
-   "642b67bcd049",
+   "181d869c25c7",
    "4ec080c55221",
    "8b2a1c896638",
-   "f0b11fa90303",
+   "18c9718344db",
    "e367ed8aca37",
-   "c21fd675bf89"
+   "7e9fadb90ea0"
   ]
  },
  "estella-solidification.scenario.json": {
@@ -225,9 +225,9 @@
    "chr_0021_whiten": 169112.301,
    "chr_0013_aglina": 25268.15
   },
-  "digest": "4435c5dbd596",
+  "digest": "b2a6073a7ca7",
   "windows": [
-   "a15930c362d6",
+   "4a854a9e6763",
    "f6c191729abe"
   ]
  },
@@ -255,9 +255,9 @@
    "chr_0013_aglina": 62896.28,
    "chr_0016_laevat": 374388.183
   },
-  "digest": "9f27bc594b64",
+  "digest": "708b092fb755",
   "windows": [
-   "d00fa27d36cb",
+   "d4ed42300775",
    "60fc58b758bf"
   ]
  },
@@ -338,10 +338,10 @@
   "perOperator": {
    "chr_0015_lifeng": 514160.999
   },
-  "digest": "8d9997a5bdce",
+  "digest": "e25b75cdce69",
   "windows": [
-   "b0ea8a73b430",
-   "dad1337b83ba",
+   "70bd68eaab92",
+   "a933807e75b6",
    "d0188c73140d"
   ]
  },
@@ -368,11 +368,11 @@
    "chr_0031_mifu": 799621.759,
    "chr_0018_dapan": 88783.449
   },
-  "digest": "9bbf65966957",
+  "digest": "df6ef81f748f",
   "windows": [
-   "9996ba1b0ad2",
-   "5e477e7d0f36",
-   "2784908dd996"
+   "0788f9230fd6",
+   "ce5927267557",
+   "5cf62a11ead2"
   ]
  },
  "perlica-estella.scenario.json": {
@@ -390,17 +390,17 @@
   ]
  },
  "pogranichnik-chen.scenario.json": {
-  "total": 301722.525,
+  "total": 302487.523,
   "hits": 68,
   "casts": 35,
   "perOperator": {
    "chr_0029_pograni": 147482.477,
-   "chr_0005_chen": 154240.048
+   "chr_0005_chen": 155005.046
   },
-  "digest": "1764b09e893a",
+  "digest": "66fe8db541e3",
   "windows": [
-   "9bc035762a10",
-   "1a2065310a82",
+   "07b80a86e826",
+   "549e32217102",
    "8e7f0c465f14"
   ]
  },
@@ -420,17 +420,17 @@
   ]
  },
  "rossi-gilberta.scenario.json": {
-  "total": 932819.345,
+  "total": 929156.282,
   "hits": 171,
   "casts": 38,
   "perOperator": {
-   "chr_0028_wulfa": 892031.268,
+   "chr_0028_wulfa": 888368.206,
    "chr_0013_aglina": 40788.077
   },
-  "digest": "2bbbb50f8017",
+  "digest": "4b0069b31a22",
   "windows": [
-   "08a9e2fad192",
-   "25efd0ce7dce",
+   "6bc568c9a3d8",
+   "d356a42441fe",
    "72430cc4b020",
    "72fcc6374f35"
   ]
@@ -445,9 +445,9 @@
    "chr_0035_liino": 206575.561,
    "chr_0013_aglina": 125251.171
   },
-  "digest": "1f5e288eaf63",
+  "digest": "383fda3fa5e9",
   "windows": [
-   "7b5f6a6910ce",
+   "4b964c1a764a",
    "22483252d616"
   ]
  },

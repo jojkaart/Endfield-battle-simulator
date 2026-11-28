@@ -1,0 +1,31 @@
+trigger hits at once (2026-11-28, same-ms round): every trigger's hits due at its event's frame land as it acts. Held
+back (actions.ts was the parallel timing agent's file) and not adopted: mixed outside Rossi.
+
+What it does: actions.ts runActions `hits`: a hit at offset 0 of a trigger run in its event's cascade (runTriggers,
+not a delayed action), not a before-damage trigger's and not a branch member, lands at once (`landNow`), as a kit's
+`now` hits do; the general form of the `now` flag the round gave Rossi's Seething Blood extra.
+
+Measured (measure --variant-patch on c29f857, against the plain tree): alone, development plain 84.7 → 84.8%,
+hold-out 82.8 → 82.9% (plain +4), earlier 85.6 → 85.7%; better 3f78, 489c, 4a64, 8f32, 9090, 9847, 9a80, 0c14, 2fd9,
+4bfc, d572, d774, 4e5e; worse 7910 (471 → 470, mismatch +1), 04d4 (599 → 597), d4fb (879 → 878), d9e5 (86 → 85), mixed
+00ae (705 → 703), 4d60 (985 → 983), 99fb. With Rossi's projectile order on top: 2fd9 337, 4a64 212, 8f32 441, the same
+worse logs. The kit-only `now` with the order (adopted): every moved log better (2fd9 335, 3f78 157, 9a80 291, 8f32
+436, d572 1056, 489c 751, 99fb 192, 0c14 590, 4e5e 263, 4a64 0.9%; hold-out plain +2).
+
+Why not adopted: the worse logs are other operators' (no Rossi), unexplained; the kit flag gets Rossi's batches without
+them. What would make it work: the worse logs' moved hits read one by one (`measure --hits` with this patch), and the
+kits whose trigger hits the data shows deferred (an entity, a projectile, a later frame) given their frames.
+
+diff --git a/packages/engine/src/timeline/actions.ts b/packages/engine/src/timeline/actions.ts
+index 03229a7..37104df 100644
+--- a/packages/engine/src/timeline/actions.ts
++++ b/packages/engine/src/timeline/actions.ts
+@@ -417,7 +417,7 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
+               // The tick at its buff's application lands before the buff's own modifiers act (KitBuff.tickOnApply).
+               ...(e.type === "buffTick" && e.first ? { firstTickOf: { owner: e.operator, id: e.buff, appliedAt: e.frame } } : {}),
+             };
+-            (a.now && f === 0 ? landNow : pending).push(p);
++            ((a.now || (atEvent !== undefined && !t.beforeDamage && !h.branch)) && f === 0 ? landNow : pending).push(p);
+           });
+         }
+         st = schedule(st, pending);
