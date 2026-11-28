@@ -95,9 +95,10 @@ A branch that closes a point adds a line under it: "Closed by <branch>, <commit>
 - **Suggestion:** measure writes, for a complete run (every log, no reading, variant, patch or --set, a commit's code),
   the measured entries with the code's content key (snapshots.ts codeKey's form over the commit: ls-tree, notCode);
   `snapshots:update --from-measure <dir>` checks that key against the tree's, runs the examples, logs and kits suites
-  as now, and writes the pending and hold-out files from the entries, then accuracy.ts --write. First check that a
-  complete measure's files equal snapshots:update's byte for byte at one commit (sha1 of each, the hold-out file's
-  only compared, never read).
+  as now, and writes the pending and hold-out files from the entries, then accuracy.ts --write. Round 25 checked the
+  premise once: at cd22e5c a complete measure's log-verdicts.json, -pending, -holdout and accuracy.md equal
+  snapshots:update's by sha1 (the hold-out file's hash only compared, never read); a test that keeps it so goes with
+  the feature.
 - **Needs:** scripts/measure.ts, scripts/snapshots.ts, tests/premerge.test.ts (codeKey of a commit).
 - **Why it helps:** the most common second locked job of a task becomes a short one. Risk: two writers of one file;
   the byte-for-byte check and premerge's logs step guard it.

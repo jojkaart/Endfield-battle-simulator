@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-11
 
+- [2026-11-28: Improvement round 25: the test lock's cost, views from probes, stage facts](2026-11-28-15-improvement-round-25-the-test-lock-s-cost-views-from-probes.md)
 - [2026-11-28: Trigger-made landings off their logged hits: Arcane's lasers from the data, joined bleed ticks, Combustion ticks from the log](2026-11-28-14-trigger-made-landings-off-their-logged-hits-arcane-s-lasers.md)
 - [2026-11-28: Stage SP: the Glaiver File's 700 start and Max SP, gains halved, from the stage data](2026-11-28-14-stage-sp-the-glaiver-file-s-700-start-and-max-sp-gains.md)
 - [2026-11-28: Liino's reach: her song's beats land by the controlled operator's reach](2026-11-28-14-liino-s-reach-her-song-s-beats-land-by-the-controlled.md)

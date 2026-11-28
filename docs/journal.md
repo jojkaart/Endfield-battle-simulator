@@ -4,9 +4,41 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 213 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 214 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-11-28: Improvement round 25: the test lock's cost, views from probes, stage facts
+
+**Goal:** friction round 25 (eight reports, round 24's backlog, the lead's three lock episodes); base main at 10bd42c.
+Summary: docs/friction-done/2026-11-28-round-25.md; new backlog docs/friction/2026-11-28-backlog-after-round-25.md.
+
+**Done:**
+- The lock: the queue's cost is the work queued (4 cores; the history's 500 runs: premerge 1059 min of lock time,
+  measures 785, snapshots 356). scripts/answer-cache.ts keeps measure's and identity's answers by code (blob ids),
+  job, fixture and readings, shared by every worktree: a base measured before is free, a fully kept measure skips the
+  lock (keptMeasure). Kit-only variants replay only the logs with the kit (a Si diff: 39 of 78). The history records
+  waits (`with-lock --history`); estimates per job shape. snapshots:update keys the tree by content and checks it
+  while it waits. `merge --tests` is a job of its own.
+- Views: zmdlogs subcommand modules (packages/cli/src/commands/zmdlogs/), `landings`, `counterfactuals` (and the
+  factor stretches' top three), `record`, `cooldowns`; measure --hits' counted landings; `decisions --kind/--counts`;
+  LOST names its flag.
+- Facts and tools: the fixture `stage` field (76 development fixtures, the hold-outs left for the lead), `gamedata
+  enemy`'s fight's stage, `find --operators`' reach, data.md's due-count misreading, commit-hunks.ts, `raw` by short
+  id, tried.ts `Base:` and `run`, --patch repeatable, lead-files `--functions`.
+
+**Decisions:** no admission by load (a second full job beside one slows both on 4 cores); the cache keys on the
+replay's determinism, which scripts/identity.ts already rests on; the fixture field written only where the note or
+the cached detail names the stage (6 fixtures stay inferred); decisions' kind filter on the existing `--kind`
+(`--kinds` is totals' boolean in the one options object: backlog point 1).
+
+**Dead ends:** the first fixture rewrite read the fixtures through devFixtures, which applies the buildOverrides, and
+wrote them into the teams of the fixtures that have overrides; caught by the diff's size, redone from the raw files (round 25's own report point 1). A Si
+kit variant to test the scoping failed the kit cross-check after the plain run (its own report point 2).
+
+**Checked:** identity against 10bd42c: everything the same; snapshots:update at cd22e5c: every group unchanged, no
+snapshot file or docs/accuracy.md changed, no key added; a complete measure's four files equal the snapshots' by
+sha1 (backlog point 5's premise); no engine or data file changed (no team-ab).
 
 ## 2026-11-28: Trigger-made landings off their logged hits: Arcane's lasers from the data, joined bleed ticks, Combustion ticks from the log
 
@@ -392,47 +424,3 @@ stop spares its caster): a7a7 +1 plain, nothing else moved; fc63 59.03 s INSIDE 
 **Left:** `own` against `own-stop` (both cases hang on an Arcane combo's placed stop); a combo pressed after hers ended but before her landing (three rows); the world's per-episode excess (db87
 22 s, the hidden holds); fc63's Typhoeus combo events 0.6–2.4 s before her placed starts (a placement question);
 11.37 s's 6 frames.
-
-## 2026-11-28: Combo windows: the opener logged inside a combo's own slow-down opens the press's window
-
-**Goal:** the combo-windows lead's 12 INSIDE lines whose window opener the log has inside the combo's own slow-down
-(docs/open-problems.md "Combo windows"), then 3f78 19.30 s (Arcane's combo 17.17 s after her last, 18 s cooldown).
-Base main at 400bb44; files: packages/logs/src/replayrun.ts and buffreplay.ts (shared with the clocks agent, one
-commit each), decisionsview.ts, views.ts, scripts/probes/placement/.
-
-**Found:**
-- The opener's ms inside the combo's stop is the log's flush, not its landing: 7 of the 12 share a ms with the combo's
-  own cast event or first hit; Estella's battle skill, its event its placed start ±0.07 s in 19 of 24 casts
-  (`casts --event-lags --operator Estella --verbose`), is 0.40–0.81 s off it in exactly the four whose projectile
-  opens a combo here (4e5e 27.99, c4f3 40.79 and 117.22, 8f32 82.24 s); 8f32: her event at 81.85 s puts the
-  projectile before Rossi's 82.90 s press, the log has it at 83.34 s with his combo's first hit. The combo's own hit
-  pins its press (13 frames before it), so the press-at-the-opener reading is out. 8056 112.70 s's opener is
-  Wulfgard's ultimate's Combustion at its frame 45 (113.27 s), not his later combo.
-- 3f78: no reduction in Arcane's kit, gear or stage (540 frames from the data's level 12; 8915's 12 s cooldown is
-  its stage's, c779's short gap Si's ultimate on slot 0, Arcane there); her cast events 16.93 s apart.
-  scripts/probes/placement/combo-cooldowns.ts: 22 replayed combos made before the replay's own cooldown, 10 double
-  placements (0.3–7 s apart) and 12 early by 0.07–2.4 s across 11 operators: a shared cause, open.
-
-**Done:** replayrun.ts openerAhead (makeCast's first step): a combo whose window is shut at its frame takes the
-window the state run on without it opens within its own stop (skillStops from frame 0), its count and source; the
-landings stay. OPENER decision lines (`zmdlogs decisions`, `replay`). tests/opener-ahead.test.ts (fails at 400bb44,
-verify-at); tests/burst-applied.test.ts's window-words test reads 3f78's line now.
-
-**Dead end:** re-pinning the openers at the press (docs/tried/2026-11-28-opener-landed-at-press.diff): hold-outs
-plain 82.6 → 80.9%, 9a80 −27 plain. A moved landing loses the logged facts the engine keys to its frame (a reaction's
-logged crit within a frame: 4e5e's Cryst reaction), and Arcane's own ultimate hits moved before her combo lost its
-cast-time effects the log shows them with.
-
-**Measured** (`measure --base 400bb44`): no log's verdicts moved, the negative control within its bound. `zmdlogs
-decisions --all`: the development logs' INSIDE lines held by a combo window 13 → 1 (3f78 19.30 s), OPENER 29 in 20
-logs (17 more combos whose window the replay had opened at the press with count 1 and no source). Scoreboard (`npm
-run snapshots:update`: no snapshot changed): development plain 84.3%, mismatch 4.6%, |damage error| 1.2%; hold-outs
-plain 82.6%, mismatch 5.1%, |damage error| 5.9%; earlier pending plain 85.0%, |damage error| 1.2%. Log-side only: no
-simulated fight moves, so no team-ab.
-
-**Decisions:** the window's facts, not the landings: the brief said only the flag and the window at the cast were at
-stake, and the measure agrees (nothing else moved). Not behind an assumption: it changes no verdict, and the press
-can't come before its window. The phantom window the opener opens again after the cast stays as before.
-
-**Left:** the 12 early combos (a COOLDOWN decision line would show them; the friction report suggests it); fc63's
-battle skills INSIDE her combo's window 0.
