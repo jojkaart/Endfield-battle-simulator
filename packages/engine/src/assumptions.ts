@@ -268,6 +268,15 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
     },
   },
   {
+    id: "status-hit-order",
+    question: "Do a Lift's, Knockdown's or Crush's own damage and the triggers it sets off (a crit's layers, the physical status's listeners) come before the damage of the hit that applied it (timeline/landing.ts landHit), as the data's AirborneAction / CrushAction come before the skill's DamageAction?",
+    default: "first",
+    readings: {
+      first: "first: the status's damage and every trigger on it, then the applying hit's damage, which sees what they gave",
+      after: "after the applying hit's damage, with its other events (the engine until 2026-11-28)",
+    },
+  },
+  {
     id: "stagger-freeze",
     test: "110",
     question: "Does a freezing control status (Si's Immobilization, Tangtang's OLDEN STARE, Rossi's ultimate) hold a running Stagger's end (timeline/actions.ts runTriggers)?",

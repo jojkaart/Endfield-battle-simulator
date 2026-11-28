@@ -114,6 +114,9 @@ function eventReaction(e: StatusEvent): Parameters<typeof computeReaction>[4] | 
 /** Whether a status event deals damage (eventReaction). */
 const dealsDamage = (e: StatusEvent): boolean => eventReaction(e) !== null;
 
+/** A physical status whose own damage comes before its applying hit's (engine assumption status-hit-order): Lift, Knockdown, Crush. */
+const ownDamageFirst = (e: StatusEvent): boolean => e.kind === "physical" && e.status !== "breach";
+
 /**
  * A landing's damage from its inputs (LandedHit.inputs): the damage path the timeline takes for it (computeHit for a
  * kit hit, computeReaction and the event's scale for a status event), with `options` in place of the inputs' own and
@@ -502,6 +505,19 @@ export function landHit(ctx: TimelineContext, state: TimelineState, hit: Pending
   }
   // A Combustion the hit formed keeps the attacker side its damage sees: with what its application's triggers gave.
   st = retakeCombustionSnapshots(st, statusEvents);
+  // A Lift, Knockdown or Crush it applied deals its own damage first, and what that sets off acts (engine assumption
+  // status-hit-order `first`): the data's AirborneAction / KnockDownAction / CrushAction come before the skill's
+  // DamageAction, and the status's buff runs its DamageAction (then its IgniteAction) as it's created. 16 of 16 batches
+  // where such a status crit below the Wolven Blood max (Rossi's 2fd9 14.56 and 42.14 s, d572 5.50 and 77.69 s, 4e5e
+  // 12.22 s…; Chen's a9d7 12.04, 40.46, 61.52 s, c4f3 65.57 s) have the applying hit read the layer that crit made
+  // (scripts/probes/same-ms/batches.ts); the Endministrator's crystal shatter on it before the hit too (her kit's K1).
+  const statusFirst = statusEvents.some(ownDamageFirst) && engineReading(ctx.scenario, "status-hit-order") === "first" ? statusEvents.filter(ownDamageFirst) : [];
+  if (statusFirst.length) {
+    const firstCrits: StatusCrits = new Map();
+    st = recordStatus(ctx, st, statusFirst, st.enemy, before.enemy, beforeTriggers, firstCrits);
+    st = runTriggers(ctx, st, asEvents(statusFirst, kind, castIndex, firstCrits), { operator: hit.operator, kind }, ctx.beforeDamage ? (t) => !t.beforeDamage : undefined);
+  }
+  const afterEvents = statusFirst.length ? statusEvents.filter((e) => !statusFirst.includes(e)) : statusEvents;
   // A finisher (skillSpecification 8) is multiplied by the enemy's finisher multiplier (attribute 27).
   const finisher = !hit.trigger && ctx.data.skills[hit.skillId]?.timing?.specification === 8;
   const critMode = ctx.scenario.options.crit;
@@ -573,7 +589,7 @@ export function landHit(ctx: TimelineContext, state: TimelineState, hit: Pending
     st = gainEnergy(ctx, st, hit.operator, amount, hit.frame, { source: "hits" });
   }
   const crits: StatusCrits = new Map();
-  st = recordStatus(ctx, st, statusEvents, enemyAtDamage, before.enemy, beforeTriggers, crits);
+  st = recordStatus(ctx, st, afterEvents, enemyAtDamage, before.enemy, beforeTriggers, crits);
   if (lateEvents.length) st = recordStatus(ctx, st, lateEvents, st.enemy, undefined, beforeLateTriggers, crits);
   // Its applications on its other targets (a landing logged on several): each swapped in, both phases (its damage there
   // is the log check's to read), what they set off recorded on it, the first target current again. Their status events
@@ -616,7 +632,7 @@ export function landHit(ctx: TimelineContext, state: TimelineState, hit: Pending
     st = schedule(st, [{ ...rest, frame: at, clock: "enemy", detached: true, deferred: { consumed }, ...(damageFrame !== undefined ? { pinned: true as const } : {}) }]);
   }
   const all: BattleEvent[] = [
-    ...(withDamage && !away ? [hitEvent] : []), ...asEvents(statusEvents, kind, castIndex, crits), ...asEvents(burst, kind, castIndex), ...asEvents(lateEvents, kind, castIndex, crits), ...asEvents(otherEvents, kind, castIndex, crits), ...poiseEvents, ...events, ...spEvents,
+    ...(withDamage && !away ? [hitEvent] : []), ...asEvents(afterEvents, kind, castIndex, crits), ...asEvents(burst, kind, castIndex), ...asEvents(lateEvents, kind, castIndex, crits), ...asEvents(otherEvents, kind, castIndex, crits), ...poiseEvents, ...events, ...spEvents,
     ...(kitHit.heals && withDamage ? healEvents(ctx, st, hit.operator, kitHit.heals, hit.frame, kind) : []),
     ...(kitHit.gains?.length && !stacksEarly ? [{ type: "stacks" as const, frame: hit.frame, operator: hit.operator, changed: stacksChanged }] : []),
   ];

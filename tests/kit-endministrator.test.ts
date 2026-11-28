@@ -68,9 +68,12 @@ describe("the Endministrator's kit", () => {
     const at = (bs?.frame ?? NaN) + 11;
     const there = mine(s).filter((h) => h.frame === at);
     expect(there.map((h) => `${h.skillId} ${h.hitId}`).sort()).toEqual([`${P}combo_skill shatter`, `${P}normal_skill hit`, "reaction:crush physical:1"].sort());
-    // Crush's own DamageAction and the crystal hit see the crystals (talent 2); talent 1 comes after them.
-    for (const h of there) expect(mod(h, TALENT_2)).toBeCloseTo(0.2, 6);
-    for (const h of there) expect(mod(h, TALENT_1)).toBe(0);
+    // Crush's own DamageAction and the crystal hit see the crystals (talent 2); talent 1 comes after them. The skill
+    // hit's DamageAction comes after the CrushAction (engine assumption status-hit-order `first`): talent 1, no
+    // talent 2 (7e19489ae503 33.73 s: the battle skill's hit lacks talent 2's +0.2 the Crush and the crystal hit have).
+    const skillHit = there.find((h) => h.skillId === P + "normal_skill");
+    for (const h of there) expect(mod(h, TALENT_2)).toBeCloseTo(h === skillHit ? 0 : 0.2, 6);
+    for (const h of there) expect(mod(h, TALENT_1)).toBeCloseTo(h === skillHit ? 0.3 : 0, 6);
     // The crystal hit: atk_scale_trigger 4.0 of the combo, as a combo-kind hit.
     const shatter = there.find((h) => h.hitId === "shatter");
     expect(shatter?.scaleParts.map((p) => [p.key, p.value])).toEqual([["atk_scale_trigger", 4]]);
