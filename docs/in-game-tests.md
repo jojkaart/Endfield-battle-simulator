@@ -71,6 +71,7 @@ suggestions.
 | 8 | [98](#98-food-buffs-on-the-stat-panel-the-stew-decided-by-the-logs-2026-11-18-the-milk-ready-any-operator-lower-priority) Bottled Milk's DEF on the stat panel | anyone | DEF changes no logged damage | `98: DEF 140 → 167` |
 | 9 | [111](#111-do-perfect-dodges-hold-the-teams-buffs-ready-if-you-have-si-one-zmdlogs-upload) perfect dodges during Si's Amp | Si; a ZMDLogs upload | dodges aren't logged | `111: 4 perfect dodges, uploaded; 0, uploaded` |
 | 10 | [112](#112-akekuris-ultimate-at-full-sp-do-its-flares-still-give-thermite-cutters-and-positive-feedbacks-layers-ready-if-you-have-akekuri-at-p1-higher-priority-the-owners-team) Akekuri's ultimate at full SP | Akekuri with Thermite Cutter | the log records no SP | `112: full 1 PF / 1 Thermite, empty 3 / 2` |
+| 11 | [115](#115-kays-picnic-snacks-what-a-pickup-costs-in-basic-attacks-ready-if-you-have-kay-higher-priority-the-owners-kay-team) what a snack pickup costs in basic attacks | Kay | positions aren't logged, and Kay's logs show no detour | `115: three snacks 3 s, one trip; waffle 2 s; when SP is low` |
 
 Left out for now: swap tests (15 and parts of 97: the default search
 doesn't swap) and tests for operators the owner doesn't use.
@@ -3183,6 +3184,29 @@ of their way to pick them up. Often this means pausing basic attacks for that.";
 logs don't tell the readings apart (no TOPUP line differs: `zmdlogs replay <fixture> --sp`; no verdict moves once the
 SP is the toucher's: obtained by the controlled operator, it doesn't fire Kay's Sweet Deal, whose listed layers in
 2ca3 show none at the snacks). The eating time stays an assumption.
+
+### 115. Kay's Picnic Snacks: what a pickup costs in basic attacks (ready, if you have Kay; higher priority: the owner's Kay team)
+
+**Why:** the owner (2026-12-01): "It's quite rare that the snacks are picked up immediately. The player has to go out
+of their way to pick them up. Often this means pausing basic attacks for that." So `kay-pickups` is back to `none`
+(no pickup SP) with `all` (each eaten as it lands, free) the upper bound, and a pickup as a choice with a cost is
+designed (docs/kit-batches/batch-5/chr_0040_sweetpie.md G1): it needs how long a detour takes. The logs were tried
+first: in Kay's three 1.7 logs no gap in the controlled operator's (Typhoeus's) basic attacks after her ultimate's
+snacks land (2 ultimates) or a waffle drops (3 in the replay) stands out from his own casts' gaps: no detour shows in
+0 of 5, and the logs record no positions, so they can't time one (scripts/probes/kay/pickup-gaps.ts). The simulation's
+break-even (Typhoeus, Arcane, Liino, Kay, rule runs over 300 s, scripts/probes/kay/pickup-value.ts): an SP from a
+pickup is worth about 0.03 s of Typhoeus's basic attacks from a full-energy start and 0.135 s from zero energy, so a
+trip for an ultimate's three snacks (30 SP) pays only if it costs less than about 0.9 s (full) to 4 s (zero) of basic
+attacks, a waffle (10 SP) less than about 0.3 to 1.35 s.
+**How:** (a) In a fight with Kay, after her ultimate, walk the controlled operator over all three snacks and back to
+the enemy, and count the seconds from your last basic attack before the trip to your first after it (a phone video:
+the time between damage numbers). (b) Could you take all three in one trip, or does each need its own? (c) The same
+for a waffle after a Stagger. (d) In your usual play, how often do you pick them up (never, when SP is low, always),
+and do you take them when you're off the enemy anyway (it moves away, you dodge)?
+**Predictions:** a trip of about 1 s or less: worth taking with a full-energy start too (the engine would take it
+whenever SP is short); 1–4 s: worth it early in a fight that starts with empty ultimates, not later; more than 4 s:
+`none` stands. A trip taken only while off the enemy anyway costs nothing.
+**Reply, e.g.:** `115: three snacks 3 s, one trip; waffle 2 s; I take them when SP is low, about one ultimate in three`.
 
 ## Results
 

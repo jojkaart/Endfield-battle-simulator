@@ -109,6 +109,60 @@ reading, not a fact a log records).
 - **impact:** SP 10 per snack (30 per ultimate, 10 per waffle): about a
   third of a battle skill per ultimate; touch salvages give a naive and a
   team-buff layer earlier than the battle skill would (4 of 37 logged).
+  Team numbers (Typhoeus, Arcane, Liino, Kay; team-ab, 32 seeds): `none`
+  69,843 full energy, 67,883 from zero; `all` 70,412 (+0.81%), 70,185
+  (+3.39%).
+- **design, not built (2026-12-01): a pickup as a choice with a cost.**
+  What the owner describes (a detour that pauses basic attacks, taken when
+  it's worth it) as the smallest model:
+  - *The object.* A kit action `drop` (`{kind: "drop", pickup, count}`)
+    in the trigger that makes it (the snacks at the ultimate's frame 148,
+    talent 2's waffle at its Stagger or Stagger Node) puts pickups on the
+    ground: a new TimelineState field (owner, id, count, from; they lie
+    for the fight: the snack entity's durationFrame is 9000). A kit's
+    `pickups` list names each (label, the detour's seconds D).
+  - *The detour.* A rotation action `{operator: <controlled>, skill:
+    "pickup"}`, a third pseudo-action beside DODGE and JUMP
+    (timeline/rules.ts, context.ts timingOf: D frames, exclusive, the
+    basic chain not kept; situation.ts reads it as kind `none`), legal
+    only for the controlled operator while a pickup lies. Nothing else
+    costs basic-attack time without dealing damage: the perfect dodge is
+    forced by an enemy attack, a swap costs none, there is no walk; the
+    dodge's pseudo-action is the pattern to follow. At its end a
+    `pickup` BattleEvent (the toucher, the owner, the pickup, how many);
+    kit triggers on it (`on: {event: "pickup", pickups: [...]}`) hold
+    today's actions (sp atb_food `by: controlled`; the heal isn't
+    simulated). The reading `kay-pickups` `detour` swaps the snacks' and
+    waffles' sp actions for drops.
+  - *One trip or three.* My reading: one detour collects all three
+    snacks (they are thrown together, ult_skill_weapon_leave, _2, _3 at
+    frame 139, and the owner speaks of one detour, "pausing basic attacks
+    for that"); test 115 (b) asks.
+  - *The choice.* The rule driver: a press `cast: "pickup"` for the
+    controlled operator and a cue `pickups` (lying on the ground: as
+    visible as a combo lighting up), with schemas/rules.schema.json; the
+    rule search's natural edits gain "when a pickup lies (and SP is
+    below n), pick up", so a list takes it only where whole fights score
+    better; the beam search's legalActions add it. D from test 115 (the
+    placeholder until then: the break-even's 1 s).
+  - *Touch salvages later.* A thrown weapon would be a `drop` too (the
+    combo's `combo_skill_weapon_leave_abilityrange`), its pickup trigger
+    the salvage's gains; a touch salvage replaces the battle skill's for
+    that weapon (the owner, 2026-12-01: "Picking up Kay's weapons is
+    something you only want to do if you don't intend to use her battle
+    skill to automatically collect them"), not an extra on top: the weapons
+    stack would count the weapons on the ground and salvage_1–3 collect
+    only those still lying.
+  - *Why not built now:* it spans the timeline (a pseudo-action, a state
+    field, an event, the kit model, schema and compiler) and the rule
+    driver and both searches, for a choice the break-even says is seldom
+    worth it in the owner's Kay team: an SP from a pickup is worth about
+    0.03 s of Typhoeus's basic attacks from a full-energy start (64,000
+    damage a second as controlled), 0.135 s from zero energy
+    (scripts/probes/kay/pickup-value.ts), so three snacks pay for a trip
+    under about 0.9 s (full) to 4 s (zero), a waffle under 0.3 to 1.35 s.
+    A team whose controlled operator deals less a second, or a test 115
+    answer of a short trip, makes it worth building.
 
 ### G2. DelayTriggerAction isn't followed by the compiler (done 2026-11-28)
 

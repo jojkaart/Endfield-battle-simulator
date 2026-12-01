@@ -154,7 +154,13 @@ What her kit reads right: her basic attacks, the combo hit, the forced Nature Bu
   battle skill at all in that fight); the kit salvages only at the battle skill. The snacks' and talent 2's waffles' SP
   is kit assumption `kay-pickups` (in-game test 114, 2026-12-01: each gives SP when picked up; `none` the default,
   `all` the upper bound: the owner, 2026-12-01, a pickup is rare and a detour that pauses basic attacks; when they're
-  eaten is the assumption; Kay's three logs don't tell `none` from `all`: no TOPUP line differs).
+  eaten is the assumption; Kay's three logs don't tell `none` from `all`: no TOPUP line differs). **What a detour
+  costs** (2026-12-01, docs/journal/2026-12-01-03-kay-s-pickups-none-again-the-owner-the-logs-show-no-detour-a.md):
+  ruled out from the logs: a detour after the snacks (2) or a waffle (3) in Kay's three logs, none of the controlled
+  operator's basic-attack gaps there stands out from its own casts' (scripts/probes/kay/pickup-gaps.ts). **Still
+  possible:** any detour length (no log records positions), one trip for all three snacks or one each; in-game test
+  115 asks. The break-even: 0.03 s of the controlled operator's basic attacks per SP from a full-energy start, 0.135 s
+  from zero (scripts/probes/kay/pickup-value.ts).
 - **The combo's landing:** 129–3743 ms after its cast event (median 554 ms, n 45), the projectile's travel (Ti2) and
   the path by distance (G3: `projhit` 30, `_projhit_2` 14, `_projhit_3` 1); the kit takes the no-jump path, frame 16,
   and the replay pins the landings to the log.

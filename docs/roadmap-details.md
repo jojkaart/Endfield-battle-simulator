@@ -653,6 +653,15 @@ fights, Akekuri 2 → 5; no fight yet with Estella and Akekuri together on 1.6 t
 flares at full SP: 8056's first ultimate, open-problems "Akekuri: her SP grants"); a Razorhorn log for Estella's
 Lift half; the profiles again after the next data pin (towers 21 and 24 have 1.6+ Estella and Akekuri fights).
 
+**Game 1.7 and Kay** (2026-12-01, docs/journal/2026-12-01-03-kay-s-pickups-none-again-the-owner-the-logs-show-no-detour-a.md):
+`kay-pickups` defaults to `none` (the owner: snacks are rarely picked up at once; a detour pauses basic attacks), `all`
+the upper bound (Typhoeus, Arcane, Liino, Kay +0.81% full energy, +3.39% from zero). A pickup as a choice with a cost
+(a `drop` kit action, a `pickup` pseudo-action of D seconds beside the dodge's, a `pickup` event, a rule press and
+cue): designed in docs/kit-batches/batch-5/chr_0040_sweetpie.md G1, not built; build it when test 115 gives a trip
+under the break-even (three snacks: about 0.9 s full energy, 4 s from zero), or for a team whose controlled operator
+deals less a second. Her weapons and battle skill in the rule runs are fine (journal): every battle skill salvages 3
+(the list's cue `weapons below 1`); casting at one weapon thrown loses 8.3% ± 0.8.
+
 ## Log check leads
 
 **Log check leads** (design/data.md "The log check's rule"; the report names
