@@ -58,6 +58,10 @@ Part of the [design](../design.md): Fixtures, tests, snapshots and the accuracy 
   test:logs`** (`tests/slow/`, a few minutes: the pending fixtures in four
   shards, the negative control, the search's beam ratchets, and single
   tests of tens of seconds) runs them, and `npm run check` runs both.
+- **Shared data and module state** (round 26): the test files of a worker share one frozen GameData per game version
+  and their modules (vitest.config.ts `isolate: false`, tests/setup-shared-data.ts): a test that needs different data
+  makes a copy (`adoptAsLoaded(copy, like)` where the code must take it as the loader's own, as fixtureData moves only
+  data the loader made), and module state a test sets (forbidDefaultVersion, an env variable) is reset in `afterEach`.
 - **Test output:** vitest 5 shows a file's `console.*` output only when
   the file fails (unless `--silent=false`). A line meant for every run (a
   shard's summary, a "keep the gain" hint) goes through

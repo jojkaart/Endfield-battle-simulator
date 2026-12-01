@@ -340,6 +340,24 @@ export function statusEventKey(e: StatusEvent): string | null {
   return null;
 }
 
+let statusKeys: ReadonlySet<string> | undefined;
+/**
+ * Whether a log event key is one statusEventKey can give (a burst's, a reaction's, Combustion's tick, a physical
+ * status's, a shatter's): the log check pairs a logged hit under it only with the engine's status record, never with a
+ * kit hit's events (round 26, the game-1.7 report point 5: Kay's combo burst written as a kit hit under
+ * buff_common_natural_natural_triggered landed "replay only" beside a NOLAND logged burst). The kit loader refuses
+ * such an event on a kit hit.
+ */
+export function isStatusEventKey(key: string): boolean {
+  statusKeys ??= new Set([
+    ...ARTS_ELEMENTS.flatMap((a) => ARTS_ELEMENTS.map((b) => `buff_common_${a}_${b}_triggered`)),
+    "buff_common_burning_status",
+    "buff_common_cryst_triggered_physical_break",
+    ...Object.values(PHYSICAL_KEYS),
+  ]);
+  return statusKeys.has(key);
+}
+
 /** Drops what has expired by a frame. Doesn't emit ticks; use tickStatus for those. */
 export function expireStatus(s: EnemyStatus, frame: number): EnemyStatus {
   const infliction = s.infliction && s.infliction.expiresAt > frame ? s.infliction : null;

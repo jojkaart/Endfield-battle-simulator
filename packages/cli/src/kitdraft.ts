@@ -232,7 +232,7 @@ function draftHits(c: CompiledSkill, skillType: string, logged: ReadonlyMap<stri
     const frames = g.landings.map((l) => l.frame).sort((a, b) => a - b);
     const base = (first.file === skillId ? "hit" : first.file.startsWith(`${skillId}_`) ? first.file.slice(skillId.length + 1) : first.file.replace(/^buff_/, "")).replace(/[^a-z0-9_]/gi, "_");
     let id = base;
-    for (let k = 2; ids.has(id); k++) id = `${base}_${k}`;
+    for (let k = 2; ids.has(id); k++) id = `${base}_alt${k}`; // round 26: never a key's own suffix (projhit_2)
     ids.add(id);
     const kind = first.kind ?? "none";
     const site = branchOf.get(g);
@@ -283,7 +283,7 @@ function poiseHits(c: CompiledSkill, rest: readonly CompiledPoiseLanding[], take
     const frames = ps.map((p) => p.frame).sort((a, b) => a - b);
     const base = `${(first.file === c.skillId ? "hit" : first.file.startsWith(`${c.skillId}_`) ? first.file.slice(c.skillId.length + 1) : first.file.replace(/^buff_/, "")).replace(/[^a-z0-9_]/gi, "_")}_poise`;
     let id = base;
-    for (let k = 2; ids.has(id); k++) id = `${base}_${k}`;
+    for (let k = 2; ids.has(id); k++) id = `${base}_alt${k}`; // round 26: never a key's own suffix (projhit_2)
     ids.add(id);
     const pred = first.steps.length ? allOf(first.steps.map((s) => s.pred)) : null;
     const poise = valueExpr(first.poise.value);

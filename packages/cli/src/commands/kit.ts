@@ -26,6 +26,8 @@ function hitLine(h: KitHit, indent = "      "): string {
     `frames ${frames ? frames.join(",") : "none (a trigger's, or landing order unknown)"}${h.latestFrame !== undefined ? ` (a channel's: up to frame ${h.latestFrame} for an enemy in reach late)` : ""}`, // split:channel-end
     `${h.damageType} ${h.element}`,
     ...(h.events.length ? [`keys ${h.events.join(", ")}`] : []),
+    // Round 26 (the Kay combo-paths report point 2: a jumped path's first hit was dropped, and with it the skill's SP).
+    ...(h.sp !== undefined ? [`sp ${typeof h.sp === "number" ? h.sp : JSON.stringify(h.sp)}${h.spBeforeDamage ? " (before its damage)" : ""}`] : []),
     ...(h.poise !== undefined ? [`poise ${JSON.stringify(h.poise)}${h.poiseControlledOnly ? " (controlled only)" : ""}`] : []),
     ...(h.enemyDelay !== undefined ? [`lands ${h.enemyDelay} frames after (enemyDelay)`] : []),
     ...(h.detached ? ["detached"] : []),
@@ -167,6 +169,8 @@ function skillLines(data: GameData, operator: string, s: KitSkill, kit: Operator
     ...(s.available !== undefined ? [`      available if ${pred(s.available)}`] : []),
     ...(s.beside !== undefined ? [`      beside the running cast if ${pred(s.beside)}`] : []),
     ...(s.followUpOnly ? ["      only as a follow-up (a skill's own cast action starts it)"] : []),
+    // Which hit gives the skill's SP (round 26, the Kay combo-paths report point 2: the default was silent).
+    ...(s.hits.length && !s.hits.some((h) => h.sp !== undefined) ? [`      SP: no hit names it, so the engine gives the skill's own (its atb, if any) to its first hit, ${s.hits[0]?.id} (kits.ts: the data's SP places didn't add up to the skill's): a path that skips that hit gives none`] : []),
     ...s.hits.map((h) => hitLine(h)),
   ];
 }

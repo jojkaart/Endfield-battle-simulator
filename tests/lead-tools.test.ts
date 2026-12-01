@@ -56,15 +56,20 @@ describe("zmdlogs totals --side", () => {
   it("ranks one side's landings by share across fights, several-target fights left out", () => {
     const data = loadGameData();
     const o = (side: "log" | "replay", t: number, damage: number): OneSided => ({ side, operator: "chr_0032_lizhiyan", t, damage, key: `k${t}`, skill: "combo", nature: "kit hit", context: "no landing: x" }) as unknown as OneSided;
-    const text = oneSidedRanking(data, [
+    const fights = [
       { fight: "aaaa", logged: 1000, oneSided: [o("log", 1000, -20), o("replay", 2000, 50), o("log", 3000, -5)] },
       { fight: "bbbb", logged: 100, oneSided: [o("log", 4000, -3)] },
       { fight: "cccc", logged: 100, severalTargets: true, oneSided: [o("log", 5000, -90)] },
-    ], "log", 2);
+    ];
+    const text = oneSidedRanking(data, fights, "log", 2);
     const lines = text.split("\n");
     expect(lines[0]).toMatch(/\(2 of 3\):$/);
     expect(lines[1]).toBe("    3.00%  bbbb 4.00 s  Arcane  k4000  no landing: x");
     expect(lines[2]).toBe("    2.00%  aaaa 1.00 s  Arcane  k1000  no landing: x");
     expect(text).not.toContain("cccc");
+    // Round 26 (the several-targets report point 3): --several ranks their own row.
+    const several = oneSidedRanking(data, fights, "log", 2, undefined, true).split("\n");
+    expect(several[0]).toMatch(/the 1 several-target fight\(s\) of 3.*\(1 of 1\):$/);
+    expect(several[1]).toBe("   90.00%  cccc 5.00 s  Arcane  k5000  no landing: x");
   });
 });

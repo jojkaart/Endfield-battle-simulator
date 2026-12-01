@@ -270,3 +270,12 @@ describe("kit-draft (D5–D10)", () => {
     expect(c?.buffs.map((b) => [b.buff, b.target])).toContainEqual(["buff_chr_0009_azrila_ultimate_skill_shield_extraattack", "team"]);
   });
 });
+
+// Round 26 (the Kay combo-paths report point 3): an alternative at one site is <id>_alt<n>, so a key's own suffix keeps its name.
+describe("kit-draft hit ids", () => {
+  it("names Kay's combo hits after their keys, the alternative apart", () => {
+    const ids = (draftSkill("chr_0040_sweetpie", "chr_0040_sweetpie_combo_skill")?.hits ?? []).map((h) => h["id"]);
+    expect(ids).toEqual(expect.arrayContaining(["projhit", "projhit_2", "projhit_3", "projhit_alt2"]));
+    expect(ids).not.toContain("projhit_2_2");
+  });
+});

@@ -21,6 +21,15 @@ describe("efsim kit", () => {
     expect(kitView(data, "chr_0036_jsspsi")).toMatch(/^Buffs:\n {2}\S+ "/m);
     expect(() => kitView(data, "nobody-at-all")).toThrow(/no operator is called or has an id with "nobody-at-all"/);
   });
+
+  // Round 26 (the Kay combo-paths report point 2): each hit's SP, and where the skill's own goes by default.
+  it("prints each hit's SP, and a skill's default SP on its first hit", () => {
+    expect(kitView(data, "Kay", /combo_skill$/)).toMatch(/projhit_2 .*; sp "atb" \(before its damage\)/);
+    const kit = data.kits.operators["chr_0036_jsspsi"];
+    const none = kit?.skills.find((s) => s.hits.length && !s.hits.some((h) => h.sp !== undefined));
+    expect(none).toBeDefined();
+    expect(kitView(data, "Si", new RegExp(`${none?.skillId}$`))).toContain(`SP: no hit names it, so the engine gives the skill's own (its atb, if any) to its first hit, ${none?.hits[0]?.id}`);
+  });
 });
 
 describe("efsim kit: paths and triggers' actions (round 10)", () => {

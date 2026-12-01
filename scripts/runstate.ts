@@ -21,6 +21,10 @@
 //                                                by default) and its uncommitted ones: what a parallel agent is in
 //                                                (read-only; round 8: a refactor shrunk on a guess). Hold-out
 //                                                fixtures only as a count.
+//        node scripts/runstate.ts --holdout-reach <ref> [base]   a branch's reach into the hold-outs as counts: the
+//                                                hold-out fixtures it changed since its merge base with base, and
+//                                                whether it changed their verdict file (round 26: the documented
+//                                                way to ask before a merge, never a path or a diff)
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -141,6 +145,20 @@ function shown(paths: readonly string[]): string[] {
   return [...paths.filter((p) => !p.startsWith("fixtures/holdout/")), ...(hidden ? [`(${hidden} file(s) under fixtures/holdout/, not named)`] : [])];
 }
 
+/**
+ * A branch's reach into the hold-outs, as counts only (round 26, the per-version data report point 4: a `git diff
+ * --shortstat` over fixtures/holdout was refused as access to the hold-outs, and a merge brief had no documented way
+ * to ask): the hold-out fixtures `ref` changed since its merge base with `base`, and whether it changed the hold-outs'
+ * verdict file. Never a path or a diff.
+ */
+export function holdoutReach(ref: string, base = "main"): string {
+  const mb = git(["merge-base", base, ref]).trim();
+  if (!mb) return `holdout reach: no merge base of ${ref} and ${base}`;
+  const n = git(["diff", "--name-only", mb, ref, "--", "fixtures/holdout"]).split("\n").filter(Boolean).length;
+  const verdicts = git(["diff", "--name-only", mb, ref, "--", "tests/snapshots/log-verdicts-holdout.json"]).trim() !== "";
+  return `holdout reach of ${ref} since its merge base with ${base} (${mb.slice(0, 9)}): ${n} file(s) under fixtures/holdout/ changed; the hold-outs' verdict file ${verdicts ? "changed" : "unchanged"} (counts only)`;
+}
+
 /** Per other worktree: its branch, the files it changed since its merge base with `base`, and its uncommitted ones. */
 export function touching(base = "main", here = ROOT): string[] {
   const list = git(["worktree", "list", "--porcelain"]).split("\n\n").filter(Boolean);
@@ -175,11 +193,15 @@ function main(argv: string[]): number {
     process.stdout.write(touching(job).join("\n") + "\n");
     return 0;
   }
+  if (cmd === "--holdout-reach" && job) {
+    process.stdout.write(holdoutReach(job, rest[0]) + "\n");
+    return 0;
+  }
   if (cmd === "start" && job) startRun(job, rest.join(" ") || undefined, process.ppid);
   else if (cmd === "end" && job && rest[0]) endRun(job, rest[0]);
   else if (cmd === undefined) process.stdout.write(describeRuns().join("\n") + "\n");
   else {
-    process.stderr.write("usage: node scripts/runstate.ts [start <job> [note…] | end <job> <result> | --where [base] | --touching [base]]\n");
+    process.stderr.write("usage: node scripts/runstate.ts [start <job> [note…] | end <job> <result> | --where [base] | --touching [base] | --holdout-reach <ref> [base]]\n");
     return 2;
   }
   return 0;

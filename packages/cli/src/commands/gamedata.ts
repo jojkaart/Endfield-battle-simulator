@@ -4,6 +4,7 @@ import { command } from "../command.ts";
 import { isSkillFileListed, readSkillFile } from "@efsim/data";
 import type { GameData } from "@efsim/engine";
 import { enemyView } from "../enemyview.ts";
+import { textView } from "../textview.ts";
 import { gameDataDiff } from "../gamedatadiff.ts";
 import { curveView, eventHandlers, findActions, formatFound, formatHandlers, formatMentions, gamedataTree, heldFrames, whoMentions } from "../gamedata.ts";
 
@@ -50,6 +51,9 @@ export default command({
                                           or its template with the stage's English name, description and features
                                           (I18nTextTable_EN: several targets, shields, phases are written there),
                                           the files naming it; a fixture adds its logged total ÷ Max HP
+  efsim gamedata text <operator|id>       Every fetched table's row keyed by an operator, weapon or skill id (or a key
+                                          starting with it) or naming it, each text resolved to English
+                                          (I18nTextTable_EN: skill, talent and potential descriptions; round 26)
   efsim gamedata who <id>                 Every BuffData / SkillData file that names a buff or skill id: the action
                                           around it (who creates, finishes or checks it), its buff event or frame
   efsim gamedata find <type>              Every action of a type (regex on the short $type: HitStop, TimeDilation,
@@ -108,8 +112,9 @@ export default command({
       if (values.folder !== undefined && values.folder !== "BuffData" && values.folder !== "SkillData") throw new Error("--folder takes BuffData or SkillData");
       return formatHandlers(id, n, eventHandlers(id, n, { ...(values.file !== undefined ? { file: values.file } : {}), ...(values.folder !== undefined ? { folder: values.folder } : {}) }));
     }
-    if (args.length !== 2 || !id || (sub !== "tree" && sub !== "who" && sub !== "find" && sub !== "enemy")) throw new Error(`gamedata takes tree <id>, who <id>, find <type>, enemy <enemy id|fixture>, curve <id>, dilations [<skill regex>] or diff <version> <version>\n\n${ctx.usage}`);
+    if (args.length !== 2 || !id || (sub !== "tree" && sub !== "who" && sub !== "find" && sub !== "enemy" && sub !== "text")) throw new Error(`gamedata takes tree <id>, who <id>, find <type>, enemy <enemy id|fixture>, text <operator|id>, curve <id>, dilations [<skill regex>] or diff <version> <version>\n\n${ctx.usage}`);
     if (sub === "enemy") return enemyView(ctx.data(), id);
+    if (sub === "text") return textView(ctx.data(), id);
     if (sub === "find") {
       if (values.folder !== undefined && values.folder !== "BuffData" && values.folder !== "SkillData") throw new Error("--folder takes BuffData or SkillData");
       const found = findActions({ type: id, ...(values.file !== undefined ? { file: values.file } : {}), ...(values.folder !== undefined ? { folder: values.folder } : {}), enabled: values.enabled });

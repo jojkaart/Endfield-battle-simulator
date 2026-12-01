@@ -6,6 +6,7 @@ import { deadKitBuffs } from "../packages/cli/src/commands/kit-census.ts";
 import { loadGameData } from "@efsim/data";
 import type { GameData } from "@efsim/engine";
 import { enemyView } from "../packages/cli/src/enemyview.ts";
+import { textView } from "../packages/cli/src/textview.ts";
 
 // Round 19 (the slug report point 1, the Camille report point 5): an enemy's tables and its stage's text; an id with no
 // file of its own (an ability entity) answered by the actions that name it.
@@ -156,5 +157,17 @@ describe("gamedata curve (round 23, the placement-cases report point 5)", () => 
     expect(text).toMatch(/layer 1, at the timeline's frame 0: its own curve \(3 keys, Hermite\), 12 frames \(0\.40 s\); mean scale 0\.\d{4}/);
     expect(text).toMatch(/the owner's frame 25 comes at real frame 3\d\.\d\d \(\+\d\.\d\d frames\)/);
     expect(curveView("chr_0029_pograni_ultimate_skill_abilityentity_finish4", { path: ".nothing" })).toMatch(/no TimeDilationAction at \.nothing \(they are at /);
+  });
+});
+
+// Round 26 (the game-1.7 report point 4): an operator's texts, resolved from I18nTextTable_EN.
+describe("gamedata text", () => {
+  it("prints the rows keyed by or naming an operator, each text in English", () => {
+    const data = loadGameData();
+    const text = textView(data, "Kay");
+    expect(text.split("\n")[0]).toMatch(/^chr_0040_sweetpie: /);
+    expect(text).toMatch(/skillGroupMap\.chr_0040_sweetpie_ComboSkill\.desc: COMBO TRIGGER: /);
+    expect(text).toContain('"Really Kwik Smash"');
+    expect(textView(data, "no_such_id_at_all")).toContain("(no row with a text names it)");
   });
 });

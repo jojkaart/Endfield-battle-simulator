@@ -39,6 +39,16 @@ describe("--kit", () => {
     expect(() => withKitFiles(data, [invalid])).toThrow(/chr_0004_pelica/);
   });
 
+  // Round 26 (the game-1.7 report point 5): a kit hit under a status's key pairs with nothing; the loader says so.
+  it("refuses a kit hit whose event is a status's key", () => {
+    const kit = JSON.parse(readFileSync(kitFile, "utf8")) as { skills: { hits?: { events?: string[] }[] }[] };
+    const hit = kit.skills.flatMap((s) => s.hits ?? [])[0] as { events?: string[] };
+    hit.events = ["buff_common_pulse_pulse_triggered"];
+    const file = join(dir, "status-key.json");
+    writeFileSync(file, JSON.stringify(kit));
+    expect(() => withKitFiles(data, [file])).toThrow(/a status's key .*forcedBurst/);
+  });
+
   it("reaches the worker threads of the commands that play rules in them (diagnose, gear --rules, --guided, rules)", async () => {
     // Perlica without her kit's triggers: a what-if that changes how Typhoeus's team plays.
     const whatIf = join(dir, "perlica-no-triggers.json");
