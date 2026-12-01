@@ -9,19 +9,26 @@ import { devFixtures, fixtureStage, fixtureStageOf, fixtureStageSp } from "@efsi
 
 const data = loadGameData();
 const GLAIVER = { start: 700, max: 700, regenScale: 0.5, gainScale: 0.5 };
+// Tower 21's Dominance File (round 30, 2026-12-01): buff_tower_021_atb_gain_up's atbGainModifier (allowedGainMethods
+// [0], allowedSourceTypes [3], param `atb`) with the stage's atb −0.3: natural SP from skills × 0.7.
+const DOMINANCE = { filteredGain: { kinds: ["natural"], sourceTypes: [3], scale: 0.7 } };
 
 describe("stage SP in the data", () => {
-  it("reads the Glaiver File stages' atb_max and get_atb_reduce, and no other stage", () => {
-    expect(data.stageSp).toEqual({ indie_battletower016: GLAIVER, indie_battletower016_s: GLAIVER, indie_battletower016_ex: GLAIVER });
+  it("reads the Glaiver File stages' atb_max and get_atb_reduce, Tower 21's SP gain modifier, and no other stage", () => {
+    expect(data.stageSp).toEqual({
+      indie_battletower016: GLAIVER, indie_battletower016_s: GLAIVER, indie_battletower016_ex: GLAIVER,
+      indie_battletower021: DOMINANCE, indie_battletower021_s: DOMINANCE, indie_battletower021_ex: DOMINANCE,
+    });
   });
 
   it("each stage read says so in its feature text (the placeholders the keys fill)", () => {
     const stages = readTable("rmxlinux", "DungeonTable") as Record<string, { featureDesc: { id: number } }>;
     const i18n = readTable("rmxlinux", "I18nTextTable_EN") as Record<string, string>;
-    for (const id of Object.keys(data.stageSp ?? {})) {
+    for (const [id, sp] of Object.entries(data.stageSp ?? {})) {
       const text = String(i18n[String(stages[id]?.featureDesc.id)] ?? "").replace(/<@[^>]*>|<\/>/g, "");
-      expect(text, id).toContain("starting SP and Max SP are increased to {atb_max");
-      expect(text, id).toContain("All SP recovery and regeneration {get_atb_reduce");
+      if (sp.max !== undefined) expect(text, id).toContain("starting SP and Max SP are increased to {atb_max");
+      if (sp.gainScale !== undefined) expect(text, id).toContain("All SP recovery and regeneration {get_atb_reduce");
+      if (sp.filteredGain !== undefined) expect(text, id).toContain("SP Regen Rate: {atb:0%}");
     }
   });
 });
@@ -45,9 +52,9 @@ describe("a fixture's stage", () => {
     expect(fixtureStageOf(data, noField)).toEqual({ stage: "indie_battletower016_ex", from: "note" });
   });
 
-  it("the development fixtures with a stage SP setting: the four Glaiver File fights", () => {
+  it("the development fixtures with a stage SP setting: the four Glaiver File fights and the Dominance File's", () => {
     const withSp = devFixtures({ dirs: ["verified", "pending"] }).filter(({ fx }) => fixtureStageSp(data, fx)).map(({ short }) => short).sort();
-    expect(withSp).toEqual(["1d91", "4360", "79cc", "af7b"]);
+    expect(withSp).toEqual(["1b17", "1d91", "4360", "79cc", "802e", "9c13", "9d9b", "af7b", "af7c", "bb80", "d7fb", "e30b", "f00d"]);
   });
 });
 
@@ -98,5 +105,20 @@ describe("the timeline under a stage's SP", () => {
       expect(gained(full)).toBeGreaterThan(0);
       expect(gained(half)).toBeCloseTo(gained(full) / 2, 9);
     }
+  });
+
+  it("scales only the grants of the filter's kinds and source types (Tower 21's: natural SP from skills)", () => {
+    // Laevatain's basic chain: its Final Strike's SP is natural SP of source type 1 (a basic attack's `atb`).
+    const chain = [1, 2, 3, 4, 5].map((n): RotationAction => ({ operator: build.operator, skill: `chr_0016_laevat_attack${n}` }));
+    const gained = (filteredGain?: { kinds: ("natural" | "returned")[]; sourceTypes: number[]; scale: number }) => {
+      const c = createContext(data, scenario({ start: 100, max: 700, ...(filteredGain ? { filteredGain } : {}) }));
+      const s = advance(c, chain.reduce((st, a) => apply(c, st, a), init(c)), 30 * 10);
+      return Object.values(s.spGained).reduce((t, o) => t + Object.values(o).reduce((a, b) => a + b, 0), 0);
+    };
+    const plain = gained();
+    expect(plain).toBeGreaterThan(0);
+    expect(gained({ kinds: ["natural"], sourceTypes: [3], scale: 0.7 })).toBe(plain);
+    expect(gained({ kinds: ["returned"], sourceTypes: [1], scale: 0.7 })).toBe(plain);
+    expect(gained({ kinds: ["natural"], sourceTypes: [1], scale: 0.7 })).toBeCloseTo(plain * 0.7, 9);
   });
 });

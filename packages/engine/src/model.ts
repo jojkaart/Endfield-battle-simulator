@@ -379,6 +379,13 @@ export interface StageSp {
   readonly regenScale?: number;
   /** Every SP grant × this (a skill's or kit's SP, a perfect dodge's): "SP recovery". */
   readonly gainScale?: number;
+  /**
+   * The grants of these kinds and atbSourceTypes (SkillData spSources: 1 basic attacks, 3 skills, 0 finishers and some
+   * extras) × `scale`, on top of gainScale: a stage buff's atbGainModifier (Tower 21's buff_tower_021_atb_gain_up:
+   * natural SP from skills × 1 + atb, 0.7; the text calls it "SP Regen Rate"). A grant whose source type isn't known
+   * isn't scaled.
+   */
+  readonly filteredGain?: { readonly kinds: readonly SpKind[]; readonly sourceTypes: readonly number[]; readonly scale: number };
 }
 
 export interface GameData {
