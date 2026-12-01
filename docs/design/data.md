@@ -427,6 +427,18 @@ on `zmdlogs hits --json`), and the `replay` view's LAND lines and the `bursts`
 rows show the staged damage beside the replay's own (enginecheck.ts
 `stageNote`). Not a fudge per hit: one factor per window, from all
 four operators' hits at once, as a build override is one input from many.
+A whole-game pause shorter than an away stretch (6 s without a logged hit),
+which the log's clock runs through while every clock of the game stops, the
+casters' own timelines too, is the fixture's hand-written `pauses`
+(2026-12-01): `{ at, ms, why }`, held by the replay as a slow-down at scale 0
+with no caster (engine `pauseHold`, packages/logs replayrun.ts; cooldowns
+run on, as at a break's hold). Its evidence is a cast's own landings further
+apart than their frames and the stops between allow, with the team's other
+clocks behind it and no hit by anyone across it
+(`node scripts/probes/pauses/stretched-casts.ts`: in the development logs of
+2026-12-01 only 2ca3's, Kay's ultimate hits 4.46 s apart for 16 frames). A
+longer pause is an away stretch (engine assumption pause-holds), whose hold
+the hidden-hold placement lays for the world's clocks only.
 A fight against several enemies of one template, which the log names by one
 enemy id (so the import couldn't put it under fixtures/multi-target/), is
 the fixture's hand-written `severalTargets` with its evidence (2026-11-27,

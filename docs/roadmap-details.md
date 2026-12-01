@@ -145,11 +145,14 @@ the ranking in open-problems "Typhoeus: her mismatches … ranked by cause"): of
 team-wide Corrosion (543f), Liino's Cosmovoice (d9e5). Fixed: Umbra of Frigid Eventide's battle-skill buffs from her
 hover's idle steps (2ca3 lists none after an ultimate alone; in-game test 29's Typhoeus part decided), the Hail of
 Arrows window 20 s (its entity's 600 frames; 2ca3's rains 5.5–11.6 s after the ultimate), her volley arrows at
-frames 5 and 10 (the battle skill was placed 0.14 s after its press). Next: in-game test 116 (2ca3: her hover lasts
-about 5 s past the data's idle end after an ultimate alone, at most one missed shot;
-docs/tried/2026-12-01-typhoeus-ultimate-idle.diff), 543f's Suffering's End (maxup ends at the first layer's end while
-the log lists 11 layers), attack 1's second arrow pinned across a combo to the attack before it (00ae 96.42 s, 9090
-152.25 s, 2ca3 6.00 s: the chain one step off, the "as other kit hit" casts).
+frames 5 and 10 (the battle skill was placed 0.14 s after its press). 2026-12-01 (round 29): 2ca3's hover after an
+ultimate alone was a whole-game pause of 3.6 s (Kay's ultimate hits 4.46 s apart for 16 frames), the fixture's
+`pauses` (2ca3 plain 59 → 115, −8.5 → +3.3%), in-game test 116 decided by the logs (the data's idle). Next: the 5th
+shot's burst listing Hovering ATK where the replay's lands after frame 15 (all 33 bursts list it), the basic chain
+after a combo by value (her combo keeps the chain in the data; 00ae 96.42 s, 9090 152.25 s, 2ca3 6.00 s), bb80's hover
+one frame short (a battle-skill event floor was dropped: d774 worse), 543f's Suffering's End (maxup ends at the first
+layer's end while the log lists 11 layers); e30b's −10.3% is Xaihi's Auxiliary Crystal Amp and Arcane's Corrosion,
+aff7's 67 team-wide mismatches Hard 1's enemy buff and Liino's weapon.
 
 ## Gear
 

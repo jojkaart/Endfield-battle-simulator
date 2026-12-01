@@ -88,6 +88,13 @@ Base main 2747fdf: 15 fights, 2,531 hits, plain 79.1% (2,001), assumed 151, list
 docs/journal/2026-12-01-07-typhoeus-her-mismatches-ranked-umbra-s-battle-skill-buffs.md (Umbra's battle-skill buffs
 only from the player's casts, the Hail of Arrows window 20 s, her volley arrows' landing frames).
 
+**What's left, ranked (2026-12-01, round 29; 2ca3's hover fixed as a pause):** (1) fc63's and e30b's Corrosion
+readings, team-wide (test 33; Arcane's); (2) e30b −10.3%: Xaihi's Auxiliary Crystal Amp listed on her, not in the
+replay (Xaihi's kit); (3) aff7's 67 team-wide mismatches (Hard 1's enemy buff, Liino's weapon: the stage and build
+leads); (4) 9c6e's second slug (several targets); (5) her own: the 5th shot's burst without Hovering ATK in the
+replay (8 bursts, below), bb80's knife-edge hover (+0.7%, below), the basic chain one step off after a combo (10
+hits, "As other kit hit" below: a value-based step choice), 543f's Suffering's End (waits on a second log).
+
 **The mismatches, by hits (damage share of her 602k mismatch error):**
 1. **fc63 87.8–110 s: 87 (55%; 63 team-wide, 12 fight-wide).** The replay's inflictions after Arcane's 80.40 s
    Corrosion (`window-reaction`, "Fight-wide factor stretches" below): her weapon's Arts DMG layers and Arcane's WILL
@@ -112,50 +119,67 @@ only from the player's casts, the Hail of Arrows window 20 s, her volley arrows'
 6. **2ca3: 4 (0.1%), and 84 listing-only matches.** (a) Fixed: Umbra's Arts Intensity and Arts DMG from her hover's
    idle steps (floating_loop / floating_end, cast by her skills): the log lists neither until her battle skill at
    61.1 s. (b) Fixed: the Hail of Arrows window, 20 s (her 5 rains at 5.5–11.6 s after the ultimate's hit).
-   (c) **Open: the hover after an ultimate alone.** The replay infers two shots that hit nothing (19.60, 21.20 s) to
-   keep the hover from her ultimate (cast 16.17 s, idle by the data from about 19.1 s) to her first logged shot at
-   23.37 s; that makes 25.12 s her 5th shot, which ends the hover (MADE floating_attack1 as floating_attack5), against
-   the log: its key is floating_attack1_01_projhit (the 5th shot's is its own, logged at 31.55 s), its value isn't a
-   5th's (the replay's fa5 reading 28,934 against 18,807), and Hovering ATK stays listed through 31.9 s with a floating
-   combo and four more shots. So at most one shot hit nothing, and the hover lasted about 5 s past the data's idle end
-   with no teammate's stop to hold it (d9e5's equally long gap after its ultimate sits inside Gilberta's and Arcane's
-   stops; 00ae's 2.4 s gap after its 101.23 s shot inside combos). The replay's hover ends at 25.6 s: 30 of her hits
-   miss Hovering ATK and her shots after the combo read ×0.58–0.82 (2ca3's total +3.5 → −8.5% once (a) stopped
-   offsetting it). **Ruled out:** a longer idle in the ultimate's data (floatingmode lifeType 1, its 10 s the
-   ChangeSkillAction's; the ultimate's InheritBuff list and frame 89's floating_loop are the battle skill's), an
-   off-field chain (she's controlled throughout: `zmdlogs control 2ca3`). **Still possible:** the ultimate's hover
-   idles longer than the battle skill's in the game (test 42 timed only the battle skill's); shots that hit nothing
-   that don't advance the attempt index (the data adds 1 at each shot's frame 0); the placement of the four opening
-   ultimates (10–17 s, overlapping as placed). missedCasts (replayrun.ts) takes the fewest shots that make the need
-   castable and never checks the later shots' keys. Measured as a stand-in: the ultimate's idle 5 s later
-   (docs/tried/2026-12-01-typhoeus-ultimate-idle.diff: 2ca3 plain 59 → 63, damage −8.5 → −5.6%, d9e5 and 00ae
-   unchanged; no data reading gives it). **Next:** in-game test 116; then, if she stays up, the idle's length from
-   the test in her kit, else a missedCasts rule that keeps later logged shots off a 5th they can't be.
-   (d) Kay's Sweet Deal counts (the Kay section).
+   (c) Fixed: the hover after an ultimate alone was a whole-game pause of about 3.6 s from about 19 s (every clock
+   held: Kay's ultimate hits 4.46 s apart for 16 frames), now the fixture's `pauses`; no shot that hit nothing, plain
+   59 → 115, damage −8.5 → +3.3% — docs/journal/2026-12-01-09-typhoeus-2ca3-s-hover-was-a-pause-the-fixtures-pauses-test.md. Every other
+   ultimate of hers from the ground fits the data's idle (in-game test 116 decided by the logs). Still open there: (d)
+   Kay's Sweet Deal counts (the Kay section).
 7. **1cd1: 2 (15%: one burst).** 40.12 s burst ×1.300, 92.6k (a Nature infliction the replay lacks: "Typhoeus's
    smaller misfits"), 12.70 s ×0.948. By damage the order is fc63 55%, 9c6e 25%, 1cd1 15%, 1d91 3%, d9e5 1%.
 
 **The 1.7 import's Typhoeus logs** (8bca, aff7, bb80, d7fb, e30b; measured after the merge, `measure --base main`):
 d7fb +1 plain, 8bca, aff7 and e30b unchanged; **bb80 worse in its total (+0.1 → +0.7%, no verdict moved)**, a knife
-edge of the volley arrows' frames: her battle skill (event 18.33 s) is now placed at 18.27 s, 0.06 s before its own
-event, so its idle hover ends at about 20.26 s, just before Xaihi's and Arcane's ultimate stops (20.27–21.93 s) that
-held it before; missedCasts then infers a shot at 19.13 s and her 24.20 s shot (key floating_attack1_01_projhit, a
-floating combo after it) is made as the 5th, the same failure as 2ca3's (c). **Still possible:** a cast placed no
-earlier than its own logged event (logcasts.ts castStart has that floor only for held starts), the arrows' landing at
-frame 4 / 9 instead (the log's grain can't split 4 from 5); the battle-arrow probe over the 1.7 logs keeps the
-medians (52 events: 6.3 and 10.6 frames).
+edge: her battle skill (event 18.33 s) is placed at 18.27 s from its first arrow (18.44 s, frame 5), so her idle
+hover, held by Xaihi's and Arcane's ultimate stops from 20.27 s, ends at 22.33 s, one frame before her shot at 22.34 s
+(its hit 22.38 s at frame 1); missedCasts then infers a shot at 19.13 s and her 24.20 s shot (key
+floating_attack1_01_projhit, a floating combo after it) is made as the 5th. With four logged shots before the combo
+none can have hit nothing. **Ruled out (2026-12-01):** a battle skill floored at its own event as a general rule
+(docs/tried/2026-12-01-battle-skill-event-floor.diff: bb80 +0.7 → +0.1%, but d774 plain 409 → 395, 1cd1, 9090, 9c6e
+worse). **Still possible:** the hover's end later than floating_end's frame 8 (its FinishBuffAdvanced window is
+frames 8–14; 14 would carry bb80), the shot's start a log batch (~3 frames) earlier than its landing's ms says (a
+missedCasts that first tries the need's cast within the grain), Xaihi's ultimate stop (placed from its event, no hit)
+a frame or two earlier, the arrows' landing at frame 4 / 9 (the log's grain can't split 4 from 5). The fa5 listing
+probe (below) puts the hover's end after a 5th shot 0.46–0.52 s past its hit without stops, frame 15 as the data
+says, so the end steps themselves read right there.
+
+**aff7 (Hard 1): 74 mismatches, 67 team-wide** (`zmdlogs groups aff7 --operator Typhoeus`, 2026-12-01): the log
+lists the enemy's `buff_eny_0023_aghornb_hdg001_assult_atk_up` (atk zone) and Liino's buff_wpn_lance_0014_damageup on
+the off hits; not her kit (the Stages and Builds leads: Hard 1's enemy, aff7's builds). Her own 7: four attack 4
+ticks ×0.988 (Arcane's will_burst values), two bursts ×0.774 (her Barrage Array replay-only), one attack 1 ×2.019.
+
+**e30b's −10.3%** (2026-12-01): 20 of her grounded basic hits at 12.2–21.3 s read ×1.200 by the listing alone:
+Xaihi's Auxiliary Crystal Arts Amp 0.2 (buff_common_affixes_enhance_spell ×4, source Xaihi, since 11.25 s) is listed
+on her while the replay gives it no one (kit buff chr_0011_seraph `crystal_amp`, to the treated controlled operator:
+Typhoeus is controlled 4.20–14.32 s); and 33 burst and shot hits at 39–44 s are under Corrosion at no level that fits
+(Arcane's). Neither is her kit: Xaihi's treatment trigger and Arcane's Corrosion.
 
 **As other kit hit (25):** 6 casts whose every landing matched as the other step (10 hits): attack 1's second arrow
 logged after her combo (and its stop) is pinned to the attack 1 before the combo, so the next press is placed as
 attack 2 and the chain runs one off (00ae 96.42 / 96.52 / 96.94 s: 1,635 ×2 fit attack 1's two arrows, 3,981 attack 2;
 9090 152.25 s; 2ca3 6.00 / 12.45 s); 9c6e 77.36 s a plain shot for a power shot (the second slug's arrows). The rest
-are single landings of her ultimate's rains (85 → 81 development with the 20 s window). **Still possible** for the
-chain: a landing kept on a cast across a combo that cut it (logcasts.ts, the keepPrevious rule), not her kit.
+are single landings of her ultimate's rains (85 → 81 development with the 20 s window). **Found (2026-12-01):** her
+combo keeps the basic chain in the data (keepsChain, dontInterruptCombo), so choose (logcasts.ts) takes the chain
+from the attack 1 before it ("window", any step within attack 1's 150 frames plus CAST_SLACK_MS); 00ae's 96.42 s
+arrow joins that attack 1 "to come" (its slot overdue by 1.9 s, but keptByValue keeps it because the chosen other
+group is attack 2, whose one arrow's scale 1635 doesn't fit); 9090 152.25 s and 2ca3 6.00 s are attack 1's two arrows
+at one ms (equal values, 1948 × 2, 1018 × 2) read as attack 2 and its twin (`used`), pressed inside attack 1's window
+9–43 frames. So the windows don't decide her chain there; the values would (attack 1: two arrows of atk_scale ÷ 2,
+attack 2: one). **Still possible:** a value-based step choice between basic steps that share a key but not their
+landing count (two equal landings within a flush can't be one arrow and its twin outside several-targets), a restart
+after a combo in the game whatever keepsChain says. Measured nothing (a rule that superseded an overdue landing on its
+way after any newer cast moved nothing: valueKept restored it).
 
-**Hovering ATK listed where the replay's hover had ended (about 60 hits):** 2ca3 30 (above); the 5th shot's burst
+**Hovering ATK listed where the replay's hover had ended (about 60 hits):** 2ca3 30 (above, fixed); the 5th shot's burst
 (8 bursts: "Typhoeus, Arcane, Liino, Perlica" below, still open); her combo's last arrows at a floating start (fc63
 37.61, 58.99, 81.81 s, 9c6e 27.75 s, af7c 51.30 s): the battle skill was placed 0.14 s after its press, its volley
-arrows' flight not counted (fixed: frames 5 and 10, the journal entry above).
+arrows' flight not counted (fixed: frames 5 and 10, the journal entry above). The 5th shot's listings
+(2026-12-01, every development log with Hovering ATK, 33 5th shots; scripts/probes/typhoeus/fifth-shot-hover.ts):
+her other hits list it to +0.29–0.72 s after the shot's hit and not from +0.52–1.71 s on (without a stop between: last
+listed +0.34–0.46 s, first unlisted +0.52–0.57 s: frame 15, as the data), while all 33 bursts after them list it,
+at +0.25–2.35 s (00ae 66.71 s +2.00 s across Arcane's ultimate stop, 9090 50.39 s +1.12 s by Perlica's combo): the
+bursts that read without it in the replay are the ones its own clock lands after frame 15. Still possible as before:
+a burst's damage at the shot's state (round 3 ruled out an ATK snapshot by bdf2's combo tick), the burst's landing
+on another clock than the hover's end.
 
 ## The 1.7 log refresh: the new logs' first checks (2026-12-01)
 
@@ -214,8 +238,12 @@ OFFSETS_EXPLAINED entries in packages/logs/src/buildoffsets.ts; a fit or a stage
    factor, not a build. **Still possible:** a buff the log lists on everyone that the replay lacks (Zhuang Fangyi's or
    Arclight's team buff), a stage term on Tower 21 that af7c doesn't show.
 6. **Kay at 0 plain in aff7 (27 hits) and in the Hard 11 logs**; aff7's Typhoeus 51/135 plain with 74 mismatches while
-   his total is 0.0%; Hard 1's enemy (eny_0023_aghornb_hdg001_assult) has no Stagger nodes in the data.
+   his total is 0.0%; Hard 1's enemy (eny_0023_aghornb_hdg001_assult) has no Stagger nodes in the data. Typhoeus's 74:
+   67 team-wide, the enemy's `assult_atk_up` and Liino's weapon listed on them ("Typhoeus: her mismatches …" above,
+   2026-12-01).
 7. **802e's Rossi −13.0%** (her ultimate −17.8%) and **e30b's Typhoeus −10.3%**, each a team the earlier logs cover.
+   e30b's: Xaihi's Auxiliary Crystal Amp listed on her and not in the replay, and Arcane's Corrosion ("Typhoeus: her
+   mismatches …" above, 2026-12-01).
 8. The screen refuses `chr_9000_endmin` as "no kit" where the importer reads it as the Endministrator (1b17 and c703
    were imported); a tooling point (docs/friction/2026-12-01-1-7-log-refresh.md).
 

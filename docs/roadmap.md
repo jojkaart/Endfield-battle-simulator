@@ -61,8 +61,10 @@ below ([review-2026-10.md](review-2026-10.md)).
   hold-outs' INSIDE, a press inside a hold.
 - **Typhoeus's team:** done 2026-12-01: Typhoeus's mismatches ranked (open-problems; fc63's
   89–110 s and 9c6e are 80% of her mismatch error, neither her kit), Umbra's buffs from the player's casts only,
-  her Hail of Arrows window 20 s, her volley arrows at frames 5 / 10; next in-game test 116 (her hover after an
-  ultimate alone: 2ca3), 543f's Suffering's End maxup end, the 1.7 logs' (8bca's |damage error| 5.0 points); the least converged search (beam 96, or seeded with
+  her Hail of Arrows window 20 s, her volley arrows at frames 5 / 10; 2026-12-01 2ca3's long hover a whole-game
+  pause (the fixtures' `pauses`: 2ca3 −8.5 → +3.3%; test 116 decided by the logs); next the 5th shot's burst's
+  Hovering ATK, the basic chain after a combo by value, bb80's knife edge, 543f's Suffering's End maxup end, e30b's
+  Xaihi Amp (Xaihi's kit); the least converged search (beam 96, or seeded with
   the found rotations); Liino's
   Medicant layers on Arcane in 1d91 (beats from 44.9 s give none: the
   soundwave's reach, not HP, 2026-11-27); Zhuang

@@ -4,9 +4,52 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 226 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 227 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-01: Typhoeus: 2ca3's hover was a pause (the fixtures' pauses), test 116 decided by the logs
+
+**Goal:** round 29's Typhoeus leads (open-problems "Typhoeus: her mismatches … ranked"): 2ca3's hover after an
+ultimate cast from the ground (two inferred shots that hit nothing made her 25.12 s shot the 5th), bb80's placement
+floor, the basic chain one step off after a combo, the 5th shot's burst's Hovering ATK, then aff7 and e30b. Base main
+5c1e78e, beside the Stages and Builds agents.
+
+**Found:** every ultimate of hers cast from the ground (00ae, 2ca3, 543f, 8bca, 9090, 9c6e, d9e5;
+scripts/probes/typhoeus/ultimate-hover.ts) has her first shot within the data's idle (about 2.07 s after the arrow
+rain's hit) or inside teammates' stops (543f across Arcane's ultimate, d9e5 inside Gilberta's and Arcane's), but
+2ca3. There nobody's hit is logged from 18.94 to 22.90 s, and Kay's ultimate hit and hit_2 (16 frames apart) come 4.46
+s apart where the four other logs with her ultimate have 0.58–0.75 s (scripts/probes/pauses/kay-ultimate-gaps.ts);
+Arcane's battle-skill event is 4.00 s before her cast (lag −0.48…+0.10 s in 89 casts) and Liino's beats are missing:
+every clock stopped for about 3.6 s, the casters' own timelines too, a whole-game pause too short for an away stretch.
+Over the development logs (scripts/probes/pauses/stretched-casts.ts) it is the only non-basic cast stretched over a
+hitless stretch.
+
+**Done:**
+- **LogFixture.pauses** (hand-written with evidence; schema): the replay holds every clock there, the world's and
+  every operator's own (a replay step, replaysteps.ts; engine `pauseHold`, timeline/clock.ts: a slow-down at scale 0
+  with no caster, as a break's hold; cooldowns run on). 2ca3: 19.0 s for 3.64 s. Her hover then lasts to her first
+  shot with no shot that hit nothing, her shots are 1–3, combo, 1–4 and the 5th as the keys say.
+  tests/replay-pauses.test.ts; docs/design/data.md, the fixture paragraphs.
+- In-game test 116 decided by the logs: the ultimate's hover idles as the battle skill's; the kit stands.
+- open-problems: Typhoeus's section ranked again; bb80's knife edge, the chain after a combo (her combo keeps the
+  chain in the data; the values say attack 1 after it), the 5th shot's listings (frame 15 holds for her other hits,
+  all 33 bursts list Hovering ATK), aff7's 67 team-wide mismatches and e30b's −10.3% (Xaihi's Auxiliary Crystal Amp
+  listed on her and not in the replay; Arcane's Corrosion): neither hers.
+
+**Measured:** the pause, measure --logs 2ca3,bb80,d9e5 --base 5c1e78e: 2ca3 plain 59 → 115, damage −8.5 → +3.3%, the
+others unchanged (development plain 75.0 → 75.2%, mean |damage error| 5.9 → 5.8%). A battle skill floored at its own
+cast event (bb80's lead), every log: bb80 +0.7 → +0.1%, 2de9 and 4d60 better, d774 plain 409 → 395 and 1cd1, 9090,
+9c6e worse: dropped (docs/tried/2026-12-01-battle-skill-event-floor.diff). Scoreboard: in the hand-back
+(snapshots:update at the final commit).
+
+**Decisions:** a fixture field, not a detector: one instance in the development logs, its evidence four clocks at once;
+a rule from one case would act on hold-outs unseen. The idle stand-in (docs/tried/2026-12-01-typhoeus-ultimate-idle.diff)
+stays dropped: the pause explains 2ca3 and no other log needs a longer idle.
+
+**Open:** bb80 (her hover ends one frame before her shot: floating_end's end frames 8–14, a shot's start within the
+log's batch, Xaihi's stop's start), the chain after a combo (a value-based step choice), the 5th shot's burst (8
+bursts), 543f's Suffering's End (a second log).
 
 ## 2026-12-01: Improvement round 27: a log refresh as a checked sequence, ranked runs, replay targets
 
@@ -465,34 +508,3 @@ operator deals less a second, decides whether to build it. The snacks' and waffl
 
 **Checked:** `npm run smoke` pass; `snapshots:update`: tests/snapshots/kits.json only (Kay's digest), no log's verdicts
 moved; premerge at the final commit (the lead's report has its result).
-
-## 2026-12-01: Kay: talent 2's Picnic Waffle, test 114 answered, the owner's build
-
-**Goal:** the owner's addition of 2026-12-01 for Kay, after the per-version data
-(docs/journal/2026-12-01-01-data-per-game-version-1-6-logs-on-1-6-simulations-on-1-7.md): her build (P0, Sweet Deal
-9/9/4) confirmed; in-game test 114 answered ("picking up her picnic snacks, as well as the snack from her talent that
-drops when enemy gets staggered all give SP"); talent 2's waffle built under `kay-pickups`, the default decided from
-the logs first.
-
-**Done:**
-- Talent 2 (Have a Waffle!): passive_talent2's aura puts _fx on the enemies, whose abilityEvents 21 (Stagger) and 241
-  (Stagger Node) signal Kay; passive_talent2_2 (talent_2 > 0, its timed marker gone) launches a waffle (the
-  ultimate's second snack's projectile: heal and atb_food 10). Kit triggers waffle_staggered / waffle_node sharing kit
-  buff waffle_cd (the marker's cd: 30 s at talent 2 level 1, 20 s at level 2; the file's 15 is a default).
-- A pickup's SP is the toucher's (the snacks' ObtainCostAction is on the controlled operator): a kit sp action's
-  `by: "controlled"` (events.ts, actions.ts, the kit schema). Given to Kay, the snacks fired her Sweet Deal's ATK layer
-  at the throw: 2ca3's listing shows one layer from the ultimate's last hit (24.5 s) to her combo (27.3 s) and none for
-  the snacks, and under `all` 2ca3 fell 58 → 37 plain.
-- `kay-pickups` defaults to `all` (eaten as they land). The logs don't tell `none` from `all`: no TOPUP line of
-  `zmdlogs replay <fixture> --sp` differs (543f's two are before its ultimate), and with `by: controlled` no log's
-  verdicts move (measure --logs 2ca3,af7c,543f --base 6a381dd; snapshots:update: none moved). When they're eaten
-  stays an assumption (the kit's question, test 114's answer). docs/in-game-tests.md 114 answered; the examples and
-  the gap report say the build is the owner's; tests/kit-kay.test.ts.
-
-**Team numbers** (`team-ab --base 6a381dd --team typhoeus-arcane-liino-kay --force`, 32 seeds): Typhoeus, Arcane,
-Liino, Kay full energy 69,843 → 70,412 (+0.81%), from zero 67,883 → 70,185 (+3.39%): the snacks' and waffles' SP.
-
-**Problems:** the first `all` measure moved 2ca3 and af7c; `zmdlogs hits --layers chr_0040_sweetpie:wpn_lance_0017.atk`
-under both readings found the cause (Sweet Deal's OnObtainAtb). 2ca3's replay grants the ultimate's SP at its first
-landing (18.93 s) while the log's Sweet Deal layer starts at its last (24.5 s), inside the overlapping-ultimates
-episode (open-problems "Kay (game 1.7)").
