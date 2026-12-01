@@ -2,21 +2,31 @@
 // timeline's hook timeline/stagerules.ts): Tower 24's Siege File stages convert a consumed Arts Infliction stack into a
 // Vulnerable stack and a consumed Vulnerable stack into an infliction of the fight's first element, each with 10 SP
 // (2026-12-01, the stages round). c703bd6824e1 is its evidence: every one of the Endministrator's 12 logged Crushes
-// lands on the stacks the reactions before it left, each followed by n − 1 Cryo bursts credited to him.
+// lands on the stacks the reactions before it left, each followed by n − 1 Cryo bursts credited to him. Since round 30
+// (2026-12-01) the rule is read from the game's BuffData (the born buff and the team's
+// buff_tower_023_no_guard_on_consume_inflict), the text a cross-check: the data's SP is natural SP (atbGainMethod 0).
 import { describe, expect, it } from "vitest";
 import { applyStageRules, applyToEnemy, NO_STATUS, type EnemyStatus, type EnemyStatusRules, type StatusEvent } from "@efsim/engine";
 import { loadGameData, readTable } from "@efsim/data";
 import { logBuffReplay, readLogFixture } from "@efsim/cli";
 
 const data = loadGameData();
-const TOWER24: EnemyStatusRules = { inflictionConsumed: { vulnerable: 1, sp: 10 }, vulnerableConsumed: { infliction: 1, sp: 10 } };
+const TOWER24: EnemyStatusRules = { inflictionConsumed: { vulnerable: 1, sp: 10 }, vulnerableConsumed: { infliction: 1, sp: 10 }, spKind: "natural" };
 const kinds = (events: readonly StatusEvent[]) => events.map((e) => (e.kind === "vulnerable" ? `vulnerable ${e.before}→${e.stacks}` : e.kind === "inflicted" ? `inflicted ${e.element}×${e.stacks}` : e.kind === "physical" ? `${e.status} L${e.level}` : e.kind === "reaction" ? `${e.status} L${e.level}` : e.kind));
 
 describe("the stage status rules in the data", () => {
-  it("only Tower 24's enemy carries them, with the stages' atb1 and atb2", () => {
+  it("only Tower 24's enemy carries them, read from its BuffData, with the stages' atb1 and atb2 and natural SP", () => {
     const withRules = Object.values(data.enemies).filter((e) => e.statusRules).map((e) => e.id);
     expect(withRules).toEqual(["eny_0075_lbroshan_tower024"]);
     expect(data.enemies["eny_0075_lbroshan_tower024"]?.statusRules).toEqual(TOWER24);
+  });
+
+  it("its born buff doubles its Stagger's length (PoiseRecTimeScalar, attribute 31, formulaItem 1 +1: 6 s → 12 s)", () => {
+    const e = data.enemies["eny_0075_lbroshan_tower024"];
+    expect(e?.staticAttrs[21]).toBe(6);
+    expect(e?.staticAttrs[31]).toBe(2);
+    // Its template's own enemies keep the default.
+    expect(data.enemies["eny_0075_lbroshan"]?.staticAttrs[31]).toBeUndefined();
   });
 
   it("every stage listing it says so in its feature text", () => {

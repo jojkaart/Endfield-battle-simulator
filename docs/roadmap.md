@@ -279,7 +279,10 @@ below ([review-2026-10.md](review-2026-10.md)).
   802e) and the stages (Tower 24's status rules from its born buff,
   `EnemyData.statusRules`: c703 −48.6 → −2.3%; Hard 11's, Ruan Yi's and Tower
   24's guard `stageFactors`; Tower 21's SP regeneration −30% measured worse,
-  in docs/tried/); next the stages' leftovers ranked in open-problems (8bca's
+  in docs/tried/); done 2026-12-01 (round 30) the stages from their BuffData
+  (Tower 24's rule, its SP natural, its Stagger 12 s; Tower 21's natural skill
+  SP × 0.7); next Hard 11's boss buffs (a tables.json glob), its phase until
+  the replay's break; the stages' leftovers ranked in open-problems (8bca's
   replay-only burst, 94e2's Tangtang, 2495's Nature), in-game test 117, more
   1.7 logs for Estella, Arcane INT, Yvonne, then retire 1.6;
   a new version at each patch (`efsim gamedata diff`).

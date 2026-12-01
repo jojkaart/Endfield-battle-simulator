@@ -200,10 +200,13 @@ export function gainEnergy(ctx: TimelineContext, st: TimelineState, operator: st
 
 /**
  * SP for the team: returned SP is spent first and gives no ultimate energy when spent; natural SP does, as regenerated
- * SP. A stage's grant scale (TimelineState.spStage: the Glaiver File's "All SP recovery … −50%") scales every grant.
+ * SP. A stage's grant scale (TimelineState.spStage: the Glaiver File's "All SP recovery … −50%") scales every grant,
+ * its filtered scale (StageSp.filteredGain: Tower 21's) those of its kinds and the grant's `sourceType` (atbSourceType).
  */
-export function gainSp(st: TimelineState, granted: number, frame: number, kind: SpKind, by?: SpSource): TimelineState {
-  const amount = granted * (st.spStage?.gainScale ?? 1);
+export function gainSp(st: TimelineState, granted: number, frame: number, kind: SpKind, by?: SpSource, sourceType?: number): TimelineState {
+  const f = st.spStage?.filteredGain;
+  const filtered = f && sourceType !== undefined && f.kinds.includes(kind) && f.sourceTypes.includes(sourceType) ? f.scale : 1;
+  const amount = granted * (st.spStage?.gainScale ?? 1) * filtered;
   if (amount <= 0) return st;
   const before = spAt(st, frame);
   const after = Math.min(spMax(st), before + amount);
