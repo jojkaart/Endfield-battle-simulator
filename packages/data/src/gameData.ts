@@ -302,8 +302,10 @@ function build(): GameData {
 }
 
 /** Each game version's GameData, once per process. */
+// eslint-disable-next-line no-restricted-syntax -- keyed by the version itself
 const loaded = new Map<string, GameData>();
 /** The --kit variants made (withKitFiles), by version and files. */
+// eslint-disable-next-line no-restricted-syntax -- keyed by version and files
 const variants = new Map<string, GameData>();
 /**
  * The GameData objects this module made (a version's, or one with --kit files) and their kit files: fixtureData moves

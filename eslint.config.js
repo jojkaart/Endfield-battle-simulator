@@ -72,6 +72,15 @@ export default tseslint.config(
         "error",
         { paths: [{ name: "@efsim/engine", message: "The data package imports @efsim/engine/core (the engine's core: core.ts), not the whole engine." }] },
       ],
+      // A module-level cache keyed by an id hands one game version's file to another version's build (round 26, the
+      // per-version data report point 2: six such caches were found by grep): versionCache() keys it by version too.
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: ":matches(Program, ExportNamedDeclaration) > VariableDeclaration > VariableDeclarator > NewExpression.init[callee.name='Map'][arguments.length=0]",
+          message: "A module-level Map in the data package outlives a game version: use versionCache() (versions.ts), or say why the key is version-proof in an eslint-disable comment.",
+        },
+      ],
     },
   },
   {

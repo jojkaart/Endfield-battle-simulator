@@ -181,6 +181,7 @@ export function findPinsDir(pins: Pins, root: string = REPO_ROOT): string | null
   return pinsCandidates(pins, root).find((d) => holdsPins(d, pins)) ?? null;
 }
 
+// eslint-disable-next-line no-restricted-syntax -- keyed by the pins (a version's data folder)
 const dirs = new Map<string, string>();
 
 /**
