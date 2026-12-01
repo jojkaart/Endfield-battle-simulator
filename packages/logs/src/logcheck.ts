@@ -49,7 +49,6 @@ import { statusesPerTarget, type TargetAssignment } from "./targets.ts";
 import { boundarySubsets, buffFile, collapseRepeats, isCorrosionBuff, kitBuffSource, kitStackCaps, logModifiers, teamPanels, withoutOwnFood, type HitCategory, type StackCap } from "./logeffects.ts";
 import { placeHits, type LoggedCast, type Placement } from "./logcasts.ts";
 import { rampBounds, rampSteps, type RampStep } from "./rampsteps.ts";
-import { damageClockBounds } from "./damageclocks.ts";
 import { isRecordedBurst, recordedBurst, type RecordedBurstReading } from "./recordedburst.ts";
 import { checkReactions } from "./reactioncheck.ts";
 import { REPLAY_EDGE_MS, REPLAY_EXPIRY_SLACK } from "./replayrecord.ts";
@@ -738,11 +737,9 @@ export function logBuffReplay(data: GameData, fx: LogFixture, placementOrOpts?: 
       replay = replayKitBuffs(data, fx, placement, { ...base, reactionLevels: [...levels.values()] });
     }
     // With the holds placed (hidden-holds `placed`), Corrosion's ramp as one more clock: the steps the logged hits read
-    // (rampsteps.ts) bound the holds, and the replay is made again with them; and the unlisted own buffs' ends their
-    // holders' hits read (damage-clocks `own`: damageclocks.ts).
+    // (rampsteps.ts) bound the holds, and the replay is made again with them.
     if (replay.hiddenHolds) {
-      const read = replay;
-      const bounds = [...rampBounds(corrosionRamp(data, fx, placement, replay)), ...damageClockBounds(data, fx, replay, (h) => hitPlace(data, fx, placement, { replay: read }, h), opts.assume)];
+      const bounds = rampBounds(corrosionRamp(data, fx, placement, replay));
       if (bounds.length) replay = replayKitBuffs(data, fx, placement, { ...base, reactionLevels: [...levels.values()], holdBounds: bounds });
     }
     return replay;
