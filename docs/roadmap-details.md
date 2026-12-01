@@ -660,7 +660,10 @@ the upper bound (Typhoeus, Arcane, Liino, Kay +0.81% full energy, +3.39% from ze
 cue): designed in docs/kit-batches/batch-5/chr_0040_sweetpie.md G1, not built; build it when test 115 gives a trip
 under the break-even (three snacks: about 0.9 s full energy, 4 s from zero), or for a team whose controlled operator
 deals less a second. Her weapons and battle skill in the rule runs are fine (journal): every battle skill salvages 3
-(the list's cue `weapons below 1`); casting at one weapon thrown loses 8.3% ± 0.8.
+(the list's cue `weapons below 1`); casting at one weapon thrown loses 8.3% ± 0.8. Next for her kit: the combo's
+jumped paths (G3: `projhit_2` at 185, `projhit_3` at 414, each throwing its weapon), then the salvages' condition judged
+when they run (docs/tried/2026-12-01-kay-salvage-at-run.diff: today a cast with one weapon in hand salvages three
+naives, which a rule search could exploit: a list pressing at one weapon left gained 3.6% full energy that way).
 
 ## Log check leads
 

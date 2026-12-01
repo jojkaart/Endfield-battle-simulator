@@ -163,7 +163,12 @@ What her kit reads right: her basic attacks, the combo hit, the forced Nature Bu
   from zero (scripts/probes/kay/pickup-value.ts).
 - **The combo's landing:** 129–3743 ms after its cast event (median 554 ms, n 45), the projectile's travel (Ti2) and
   the path by distance (G3: `projhit` 30, `_projhit_2` 14, `_projhit_3` 1); the kit takes the no-jump path, frame 16,
-  and the replay pins the landings to the log.
+  and the replay pins the landings to the log. A combo landed as `_projhit_2` has no kit hit (NOLAND), so the replay
+  never throws its weapon (af7c 16.19 s: one weapon in hand at its 21.2 s battle skill, the log's three salvages);
+  the salvages' weapon condition judged at the cast hides it, and judged when they run (correct: a cast with one
+  weapon in hand salvages two) af7c and 543f get worse: held back,
+  [docs/tried/2026-12-01-kay-salvage-at-run.diff](tried/2026-12-01-kay-salvage-at-run.diff), until the jumped paths are
+  in the kit.
 
 ## Casts made before their cooldown (2026-11-28)
 

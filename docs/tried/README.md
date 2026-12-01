@@ -118,3 +118,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-11-28-trigger-hits-at-once.diff](2026-11-28-trigger-hits-at-once.diff): every trigger's hits at its event's
   frame landed as it acts (actions.ts runActions, the general `now`); held back (the timing agent's file) and not
   adopted: Rossi's logs better, as with her kit's `now` alone, but 7910, 04d4, d4fb, d9e5, 00ae, 4d60 worse.
+- [2026-12-01-kay-salvage-at-run.diff](2026-12-01-kay-salvage-at-run.diff): Kay's salvages judged when they run
+  (only the weapons thrown, not three whenever one is); held back: af7c and 543f worse, because the replay never
+  throws the weapon of a combo landed on its jumped path (projhit_2, G3), which the cast-time condition hid.

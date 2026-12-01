@@ -34,7 +34,9 @@ for (let seed = first; seed < first + seeds; seed++) {
   dps += run.sustainedDps;
   const ctx = memoised(createContext(data, { ...scenario, rotation: run.rotation }));
   let st: TimelineState = init(ctx);
-  const castInfo: { index: number; frame: number; weaponsBefore: number; naivesBefore: number }[] = [];
+  // Salvaged: the naives the cast's salvage windows (frames 3, 9, 15) added, read just before its bash (frame 48) reads
+  // them: weapons in hand at the press miss a combo's weapon still in flight (its hit takes it as it lands).
+  const castInfo: { index: number; frame: number; weaponsBefore: number; naivesBefore: number; salvaged: number }[] = [];
   // Sample every 6 frames between presses: weapons 0 while the combo is off cooldown and its window shut.
   let sampleFrom = 0;
   const sample = (to: number) => {
@@ -51,7 +53,11 @@ for (let seed = first; seed < first + seeds; seed++) {
     sample(at);
     if (a.operator === KAY && a.skill === `${KAY}_normal_skill`) {
       const s = advance(ctx, st, Math.max(st.frame, at));
-      castInfo.push({ index: s.casts.length, frame: at, weaponsBefore: s.stacks[KAY]?.["weapons"] ?? 0, naivesBefore: s.stacks[KAY]?.["naives"] ?? 0 });
+      const naivesBefore = s.stacks[KAY]?.["naives"] ?? 0;
+      const after = apply(ctx, st, a);
+      const cast = after.casts.at(-1);
+      const atBash = advance(ctx, after, (cast?.frame ?? at) + 40);
+      castInfo.push({ index: s.casts.length, frame: at, weaponsBefore: s.stacks[KAY]?.["weapons"] ?? 0, naivesBefore, salvaged: (atBash.stacks[KAY]?.["naives"] ?? 0) - naivesBefore });
     }
     st = apply(ctx, st, a);
   }
@@ -66,12 +72,12 @@ for (let seed = first; seed < first + seeds; seed++) {
   for (const ci of castInfo) {
     // The cast's index in the final state: the Kay battle cast at that frame.
     const idx = st.casts.findIndex((c) => c.operator === KAY && c.skill === `${KAY}_normal_skill` && c.frame >= ci.frame && c.frame <= ci.frame + 90);
-    const salv = Math.min(3, 3 - ci.weaponsBefore);
+    const salv = ci.salvaged;
     salvHist[salv] = (salvHist[salv] ?? 0) + 1;
     const own = st.hits.filter((h) => h.cast === idx).reduce((t, h) => t + h.exact * h.count, 0);
     const burn = st.hits.filter((h) => h.operator === KAY && h.cast === undefined && /combust|burning|fire/i.test(h.skillId + h.hitId + h.label) && h.frame >= (st.casts[idx]?.frame ?? 0) + 40 && h.frame <= (st.casts[idx]?.frame ?? 0) + 48 + 6 * FPS).reduce((t, h) => t + h.exact * h.count, 0);
     (dmgBySalv[salv] ??= []).push(own + burn);
-    if (seed === first) notes.push(`  seed ${seed}: battle skill at ${(ci.frame / FPS).toFixed(1)} s: weapons ${ci.weaponsBefore}, naives ${ci.naivesBefore} before; its hits ${Math.round(own)}, Combustion after ${Math.round(burn)}`);
+    if (seed === first) notes.push(`  seed ${seed}: battle skill at ${(ci.frame / FPS).toFixed(1)} s: weapons ${ci.weaponsBefore}, naives ${ci.naivesBefore} before, ${ci.salvaged} salvaged; its hits ${Math.round(own)}, Combustion after ${Math.round(burn)}`);
   }
 }
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;

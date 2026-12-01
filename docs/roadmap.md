@@ -253,8 +253,9 @@ below ([review-2026-10.md](review-2026-10.md)).
   test 114 done 2026-12-01 (her snacks and talent 2's waffle give SP;
   `kay-pickups` `none` again the same day, the owner: a pickup is a rare
   detour, `all` the upper bound); a pickup as a choice with a cost designed,
-  not built (in-game test 115: its length); next a rule search for her
-  team, 2ca3's overlapping ultimates, af7c's Liino ×1.026.
+  not built (in-game test 115: its length); next her combo's jumped paths
+  (G3) and the salvage fix held back for them (docs/tried), a rule search
+  for her team, 2ca3's overlapping ultimates, af7c's Liino ×1.026.
 - **The owner's team's logs** (2026-11-28): Estella 6 fights, Akekuri 5 (four
   imports; a stage variant's rank, Akekuri's combo SP on its landings); next
   in-game test 112 (her flares at full SP), the towers 21–24 fights after a

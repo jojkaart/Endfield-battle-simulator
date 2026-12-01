@@ -1,0 +1,107 @@
+Kay's salvages judged when they run (2026-12-01): her battle skill salvages only the weapons thrown; held back for G3.
+
+Base: 2bb1cf927e304c7e5ae29c4bd752faedf60d27a9
+
+What it does: Kay's salvage_1–3 (packages/data/kits/operators/chr_0040_sweetpie.json) carry their condition, weapons
+below 3, on their actions instead of the trigger: a trigger's own `if` is judged at its event (the cast, actions.ts
+runTriggers), its delayed actions' when they run, so at HEAD a battle skill pressed with one weapon in hand salvages
+three naives (and the forced Combustion at 3) though only two weapons lie. tests/kit-kay.test.ts: a cast at 0 / 1 / 3
+weapons in hand gets 3 / 2 / 0 naives (fails at the base: verify-at).
+
+Measured (`npm run measure -- --logs af7c,2ca3,543f`): development plain 82.4% → 81.9%, mismatch 4.4% → 4.9%; worse
+543f (plain 166 → 156, mismatch 17 → 27), mixed af7c (plain 222 → 140, mismatch 22 → 93: from 25.4 s on, the forced
+Combustion at its 21.2 s battle skill lost). Simulations: the example list (cue `weapons below 1`) presses it at 0 in
+hand and is unmoved; a list pressing it at one weapon left (`below 2`) gained +3.60% ± 1.21 full energy at the base,
+that bug's extra naive and Combustion.
+
+Why held back: the logs get worse, by the replay, not the rule: af7c logs three salvages at 21.27, 21.50 and 21.61 s
+and the Combustion after, but its replay has one weapon in hand there (`zmdlogs stack chr_0040_sweetpie:weapons af7c
+--at-cast normal_skill`: 1 → 3): its 16.19 s combo landed as combo_skill_projhit_2 (the jumped path, G3), which no kit
+hit lists (NOLAND), so the replay never threw that weapon; the event-time condition hid it. What would make it work:
+the combo's jumped paths (projhit_2 at 185, projhit_3 at 414: gap report G3) in the kit, each throwing its weapon,
+then this diff; until then the rule search could exploit the extra naive (a list pressing at one weapon left).
+
+diff --git a/packages/data/kits/operators/chr_0040_sweetpie.json b/packages/data/kits/operators/chr_0040_sweetpie.json
+index 9276b4f..623dc7d 100644
+--- a/packages/data/kits/operators/chr_0040_sweetpie.json
++++ b/packages/data/kits/operators/chr_0040_sweetpie.json
+@@ -84,12 +84,11 @@
+       "by": "self",
+       "delay": 3,
+       "skill": "chr_0040_sweetpie_normal_skill",
+-      "if": { "stack": "weapons", "below": 3 },
+       "do": [
+-        { "kind": "buff", "buff": "arsenal", "if": { "talentAtLeast": [0, 2] } },
+-        { "kind": "gain", "gains": [{ "stack": "weapons", "amount": 1 }, { "stack": "naives", "amount": 1 }] }
++        { "kind": "buff", "buff": "arsenal", "if": { "all": [{ "talentAtLeast": [0, 2] }, { "stack": "weapons", "below": 3 }] } },
++        { "kind": "gain", "gains": [{ "stack": "weapons", "amount": 1 }, { "stack": "naives", "amount": 1 }], "if": { "stack": "weapons", "below": 3 } }
+       ],
+-      "note": "normal_skill timelineActions 17–19 (frames 3–18, 9–24, 15–30): each a FindTargetAction of her spawned weapons (spawnedObjectType 512, tag −255055426) and, with one, FinishOwnerAction on it, CreateBuff weapon_count and weapon_recycle_buff on her and (talent_1 > 0) combo_skill_atk_up on the team. One salvage per window, at its first frame. af7ca2c6337c: 21.27, 21.50, 21.61 s, the cast's frame-6 hit at 21.40 s."
++      "note": "normal_skill timelineActions 17–19 (frames 3–18, 9–24, 15–30): each a FindTargetAction of her spawned weapons (spawnedObjectType 512, tag −255055426) and, with one, FinishOwnerAction on it, CreateBuff weapon_count and weapon_recycle_buff on her and (talent_1 > 0) combo_skill_atk_up on the team. One salvage per window, at its first frame, only while a thrown weapon lies (weapons below 3): the condition is on the actions, judged when they run (a trigger's own `if` is judged at its event, the cast: 2026-12-01, a cast with one weapon in hand salvaged three naives and the forced Combustion). af7ca2c6337c: 21.27, 21.50, 21.61 s, the cast's frame-6 hit at 21.40 s."
+     },
+     {
+       "id": "salvage_2",
+@@ -97,10 +96,9 @@
+       "by": "self",
+       "delay": 9,
+       "skill": "chr_0040_sweetpie_normal_skill",
+-      "if": { "stack": "weapons", "below": 3 },
+       "do": [
+-        { "kind": "buff", "buff": "arsenal", "if": { "talentAtLeast": [0, 2] } },
+-        { "kind": "gain", "gains": [{ "stack": "weapons", "amount": 1 }, { "stack": "naives", "amount": 1 }] }
++        { "kind": "buff", "buff": "arsenal", "if": { "all": [{ "talentAtLeast": [0, 2] }, { "stack": "weapons", "below": 3 }] } },
++        { "kind": "gain", "gains": [{ "stack": "weapons", "amount": 1 }, { "stack": "naives", "amount": 1 }], "if": { "stack": "weapons", "below": 3 } }
+       ],
+       "note": "As salvage_1, the window at 9–24."
+     },
+@@ -110,10 +108,9 @@
+       "by": "self",
+       "delay": 15,
+       "skill": "chr_0040_sweetpie_normal_skill",
+-      "if": { "stack": "weapons", "below": 3 },
+       "do": [
+-        { "kind": "buff", "buff": "arsenal", "if": { "talentAtLeast": [0, 2] } },
+-        { "kind": "gain", "gains": [{ "stack": "weapons", "amount": 1 }, { "stack": "naives", "amount": 1 }] }
++        { "kind": "buff", "buff": "arsenal", "if": { "all": [{ "talentAtLeast": [0, 2] }, { "stack": "weapons", "below": 3 }] } },
++        { "kind": "gain", "gains": [{ "stack": "weapons", "amount": 1 }, { "stack": "naives", "amount": 1 }], "if": { "stack": "weapons", "below": 3 } }
+       ],
+       "note": "As salvage_1, the window at 15–30."
+     },
+diff --git a/tests/kit-kay.test.ts b/tests/kit-kay.test.ts
+index d08d775..d5313b8 100644
+--- a/tests/kit-kay.test.ts
++++ b/tests/kit-kay.test.ts
+@@ -5,6 +5,8 @@
+ import { join } from "node:path";
+ import { describe, expect, it } from "vitest";
+ import { loadGameData } from "@efsim/data";
++import { advance, apply, createContext, init } from "@efsim/engine";
++import { readScenario } from "@efsim/cli";
+ import { logBuffReplay, readLogFixture } from "@efsim/logs";
+ 
+ const ROOT = join(import.meta.dirname, "..");
+@@ -41,3 +43,24 @@ describe("Kay's pickups (kay-pickups)", () => {
+     expect(pickupSp({}).sp).toEqual({});
+   });
+ });
++
++describe("Kay's battle skill salvages only the weapons thrown", () => {
++  // The salvages' condition (weapons below 3) is judged when each delayed salvage runs (frames 3, 9, 15), not at the
++  // cast: judged at the cast, a cast with one weapon in hand salvaged three naives and so the forced Combustion
++  // (2026-12-01, a rule list pressing it at one weapon left gained 3.6% that way).
++  const KAY = "chr_0040_sweetpie";
++  const full = readScenario(join(ROOT, "examples/typhoeus-arcane-liino-kay.scenario.json"));
++  const kay = full.team.find((b) => b.operator === KAY);
++  const naivesAfter = (weapons: number): { naives: number; weapons: number } => {
++    const sc = { ...full, team: kay ? [kay] : [], controlled: KAY, startStacks: { [KAY]: { weapons } }, rotation: [], options: { crit: "never" as const } };
++    const ctx = createContext(data, sc);
++    const st = advance(ctx, apply(ctx, init(ctx), { operator: KAY, skill: `${KAY}_normal_skill` }), 40);
++    return { naives: st.stacks[KAY]?.["naives"] ?? -1, weapons: st.stacks[KAY]?.["weapons"] ?? -1 };
++  };
++
++  it("three thrown: three; two thrown: two; none thrown: none", () => {
++    expect(naivesAfter(0)).toEqual({ naives: 3, weapons: 3 });
++    expect(naivesAfter(1)).toEqual({ naives: 2, weapons: 3 });
++    expect(naivesAfter(3)).toEqual({ naives: 0, weapons: 3 });
++  });
++});
