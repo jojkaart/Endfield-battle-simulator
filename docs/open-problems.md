@@ -115,7 +115,7 @@ points are its landings' shares at the base; journal docs/journal/2026-12-01-04-
    79.85 s, her burst's twin capped at 143,320 gated out as fitting no state (4.3). Now: two kills of one key within a
    flush of one value before their caps (equal at one crit, or the crit factor apart) and a used-up cast's landing one
    ms after its last are twins (logcasts.ts placeWith `killTwin`, `usedNext`); a twin takes its twin's landing, not a
-   free one nearby (landingpairs.ts `twins`, in a fight read per target only: in 207f, a single target, the free
+   free one nearby (landingpairs.ts pairKitLandings, its `twins` argument, in a fight read per target only: in 207f, a single target, the free
    pairing corrects a placed twin); a killing twin of its landing's uncapped value counts whatever its fit
    (enginecheck.ts fightTotals `killedBySame`). 6339 −15.6 → −4.5%, 9c6e −11.3 → −1.4%.
 3. **Twins whose value fits no target's state** (about 23 log-only, "a landing a teammate's hit's", besides f574's):
