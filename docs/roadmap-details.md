@@ -660,10 +660,14 @@ the upper bound (Typhoeus, Arcane, Liino, Kay +0.81% full energy, +3.39% from ze
 cue): designed in docs/kit-batches/batch-5/chr_0040_sweetpie.md G1, not built; build it when test 115 gives a trip
 under the break-even (three snacks: about 0.9 s full energy, 4 s from zero), or for a team whose controlled operator
 deals less a second. Her weapons and battle skill in the rule runs are fine (journal): every battle skill salvages 3
-(the list's cue `weapons below 1`); casting at one weapon thrown loses 8.3% ± 0.8. Next for her kit: the combo's
-jumped paths (G3: `projhit_2` at 185, `projhit_3` at 414, each throwing its weapon), then the salvages' condition judged
-when they run (docs/tried/2026-12-01-kay-salvage-at-run.diff: today a cast with one weapon in hand salvages three
-naives, which a rule search could exploit: a list pressing at one weapon left gained 3.6% full energy that way).
+(the list's cue `weapons below 1`); casting at one weapon thrown loses 8.3% ± 0.8. Done 2026-12-01
+(docs/journal/2026-12-01-04-kay-s-combo-paths-by-distance-the-salvage-fix-applied-af7c-s.md): the combo's paths by
+distance (a hit per path, kit assumption `kay-combo-path` `far` / `mid` / `near` as `KitSkill.jumps` with a `reading`;
+the log check takes each cast's path from its landing) and the salvages judged when they run; the "below 2" exploit is
+gone (−1.80% ± 0.79 across starts). Next: a rule search for her team (the list is a first one, not searched); 2ca3's
+opening ultimates and its Sweet Deal instance counts from 35.8 s; 543f's 22.53 s bash tail (a 6 s stretch without
+hits just under the away threshold); the path share off the field (her teleport 2–8 m, the enemy's size) if a log of
+another enemy disagrees with `far`.
 
 ## Log check leads
 

@@ -54,12 +54,12 @@ notes stay in the session's scratch folder).
 | 4 | Dive attack | supported (damage) | not a rotation step (S10) |
 | 5 | Weapons: 3 at the fight's start, one used per combo, salvaged back | supported | kit stack `weapons` (`initial` 3, `max` 3); the combo hit's `gains` −1 |
 | 6 | Hot Edgy Naives: +1 per weapon salvaged (`weapon_recycle_buff`, at most 3) | supported | kit stack `naives` (`max` 3); the salvage's `gains` +1 |
-| 7 | Salvage by the battle skill: every thrown weapon, at frames 3 / 9 / 15 (one per window) | supported | battle-skill cast triggers at 3 / 9 / 15, each `if: {stack: thrown, atLeast: k}`: weapons +1, naives +1, talent 1's team layer (a stack `thrown` = 3 − weapons, kept by the combo and the salvage) |
+| 7 | Salvage by the battle skill: every thrown weapon, at frames 3 / 9 / 15 (one per window) | supported | battle-skill cast triggers at 3 / 9 / 15 (salvage_1–3): weapons +1, naives +1, talent 1's team layer, each only while a thrown weapon lies (`weapons below 3` on the actions, judged when the salvage runs: 2026-12-01, a trigger's own `if` was judged at the cast, so one weapon in hand salvaged three) |
 | 8 | Salvage by touch (the controlled operator walks to the weapon, 8–12 m away) | **gap** (G1) | a position and a walk: not in the model. The logs: of 37 salvages in the nine logs, 33 are within 1.5 s of a battle-skill event and 4 apart (in 3 of the 9 logs); the interim: salvage only by the battle skill (not a registered reading yet: a second reading, a touch some seconds after the throw, needs the engine object below) |
 | 9 | Battle skill: hit at 6 (0.6), bash at 48: 2.4 + 1.0 × min(naives, 3), Nature Infliction, then all naives consumed; at 3 naives forced Combustion (5 s) | supported | bash value `{sum: [atk_scale, {product: [atk_scale_per_weapon, {min: [{stackCount: naives}, 3]}]}]}` (`dataOverride` scale: the compiler's two branches), `applies` forcedReaction combustion `if: {stack: naives, atLeast: 3}`, a `gains` −all after the damage. Logs: af7c 21.27–21.61 s three salvages, 22.73 s bash, Combustion ticks from 23.73 s |
 | 10 | Combo trigger: "While Kay has ≥ 1 Weapon and either Nature Infliction is applied OR Arts Burst DMG is dealt" | supported | `on: inflictionApplied [natural]` and `on: burst` (any element, `by: anyone`) → `openCombo` with `if: {stack: weapons, atLeast: 1}` |
 | 11 | Combo: 0.7 Nature hit, poise 5, SP 12 (natural, type 3), energy 5, forced Nature Burst; cooldown 6 s | supported (data, after G2) | compiled once the compiler follows DelayTriggerAction (G2, done): `combo_skill_projhit` at 16 on the no-jump path, its SP (natural, type 3: Sweet Deal's trigger sees it) and energy; `frames` written (two distance branches land at 16) |
-| 12 | Combo's three paths by distance (< 4, 4–6, > 6 m): the same values, different cast lengths and throw times | **data** (G3) | one enemy at a fixed distance: the kit takes one path; the logs show `projhit` 30 times, `projhit_2` 14, `projhit_3` 1, and the landing 129–3743 ms after the cast event (median 554 ms, n 45): the delay buff's 0.27 s plus the travel |
+| 12 | Combo's three paths by distance (< 4, 4–6, > 6 m): the same values, different cast lengths and throw times | supported (G3, 2026-12-01) | a hit per path (`projhit` 16, `projhit_2` 209, `projhit_3` 436, each with its launch and SP), the jumps 0 → 185 / 414 under kit assumption `kay-combo-path` (`far` the default, `mid`, `near`; the logs: 30 / 14 / 1); the log check takes each cast's path from its landing's key (engine paths.ts landingPathJumps) |
 | 13 | Forced Nature Burst on the combo hit (and Typhoeus's Signs from it) | supported (new, shared) | `applies` `{kind: forcedBurst, element: natural}`: a burst of the element without an infliction (status.ts, 2026-11-28), its damage, delay and log key any burst's. Logs: af7c 4.28 s and the others land with the log (±10 ms) |
 | 14 | Talent 1 (Bottomless Arsenal): each salvage → team Arts DMG +`atk_up`, Nature +`atk_up` more, `duration`, 3 layers each its own timer; P1 +0.02 / +10 s | supported | team buff (zones `damageBonus` per element, Nature twice), `maxStacks` 3, layered on own timers (stackingType 11, the loader's) |
 | 15 | P1 (Wildness Ignited): 1 naive at the fight's start (`start_fight_buff`) | supported | `naives.initial` `{if potentialAtLeast 1}` |
@@ -75,9 +75,9 @@ notes stay in the session's scratch folder).
 | 25 | Lunar Calling (`wpn_sword_0025`): Electric DMG, team ATK | supported (expected) | not a polearm: no Kay log; in the kit phase |
 | 26 | Hit-stops (0.1–0.4 s HitStopAction) | gap (known) | Ti1b, as every operator |
 
-Counts: supported 19 (rows 1–7, 9, 10, 13–20, 23; 24, 25 expected),
-**gap 2** (G1: rows 8, 21, 22; the known hit-stop row 26), **data 3** (rows 2,
-11 G2, 12 G3), **unique? 0**, **unknown 0** (the pickups' timing is G1's
+Counts: supported 20 (rows 1–7, 9, 10, 12–20, 23; 24, 25 expected),
+**gap 2** (G1: rows 8, 21, 22; the known hit-stop row 26), **data 2** (rows 2,
+11 G2), **unique? 0**, **unknown 0** (the pickups' timing is G1's
 reading, not a fact a log records).
 
 ## Gaps
@@ -181,14 +181,36 @@ reading, not a fact a log records).
   DelayTriggerAction as CreateBuffAction and ExecuteDelayTriggerBuffActions
   as its action list; skillData.ts reachedFiles follows it.
 
-### G3. The combo's path by distance
+### G3. The combo's path by distance (done 2026-12-01)
 
 - **family:** timing (one enemy at a fixed distance).
 - **feature:** the kit picks the path (CheckDistanceCondition is undecided:
-  skillTypes.ts); the cast lengths differ (the < 4 m path is the longest).
-- **evidence:** combo_skill timelineActions 4, 6, 8; the logs' 30 / 14 / 1.
+  skillTypes.ts); the paths' landings come 16 / 24 / 22 frames after the
+  press (past 6 m / 4–6 m / under 4 m), their interrupt frames 34 / 38 / 31
+  after it and the casts end at 224 / 268 / 130 frames.
+- **evidence:** combo_skill timelineActions 4, 6, 8, 16–18 (DelayTriggerAction
+  at 9 / 201 / 427, the delay buffs' triggerInterval 0.233 / 0.267 / 0.30 s,
+  each LaunchProjectile its own projectile and skill `combo_skill_projhit`,
+  `_2`, `_3`); the logs' 30 / 14 / 1. Off the field Kay first teleports a
+  random 2–8 m from her target (timelineActions 3), so the path there is a
+  chance; in her three fixtures every combo is off the field (Typhoeus
+  controlled): 15 far, 4 at 4–6 m.
 - **impact:** the combo's animation lock and the landing's delay (~0.3–1 s);
-  values are the same on every path.
+  values are the same on every path. In the log check before 2026-12-01 a
+  landing of `projhit_2` had no kit hit: its weapon was never thrown (af7c
+  16.19 s), its burst and SP missing, and Kay's simulated total 32.8% low in
+  af7c.
+- **built (2026-12-01):** a kit hit per path (each `launch` its
+  DelayTriggerAction's frame, so a jump over it drops it, and `sp: atb` on
+  each: the engine's default gives a skill's atb to its first hit, which the
+  jumped paths drop); `KitSkill.jumps` entries may carry a `reading` (listed
+  only under that reading of a kit assumption; no `if`: always where listed):
+  `kay-combo-path` `far` (the default, the usual path), `mid`, `near`. The
+  log check: a jump the kit lists under a reading is decided by
+  the cast's landings' kit frames (engine paths.ts landingPathJumps: of the
+  paths from its frame, the only one that plays them all), the other paths'
+  hits dropped; the placement reads a first landing on a jumped path from
+  the press (paths.ts pathElapsed, logcasts.ts startFor).
 
 ## Verification
 

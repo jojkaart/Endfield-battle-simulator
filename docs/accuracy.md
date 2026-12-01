@@ -28,11 +28,11 @@ commit, and how many logs got better or worse.
 | Logs | Fights | Hits | Plain | Matched | Mismatch | Mean \|damage error\| | Within 5% | As other kit hit |
 |---|---|---|---|---|---|---|---|---|
 | Verified (fixtures/) | 6 | 804 | 78.6% | 99.3% | 0.0% | 1.5% | 6 | 1 |
-| Development (fixtures/pending, holdout.json `development`) | 35 | 18244 | 82.4% | 92.9% | 4.4% | 1.6% | 32 | 86 |
+| Development (fixtures/pending, holdout.json `development`) | 35 | 18244 | 83.1% | 93.0% | 4.3% | 1.2% | 34 | 85 |
 | Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 13 | 5689 | 83.1% | 93.5% | 5.1% | 5.9% | 9 | 21 |
 | Earlier pending (imported before the hold-out split) | 23 | 11736 | 85.9% | 95.4% | 4.4% | 1.2% | 22 | 40 |
-| Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 4 | 888 | 69.6% | 83.7% | 15.1% | 9.0% | 3 | 19 |
-| All but the hold-outs | 68 | 31672 | 83.2% | 93.7% | 4.6% | 1.9% | 63 | 146 |
+| Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 4 | 888 | 69.1% | 83.7% | 15.1% | 14.3% | 1 | 22 |
+| All but the hold-outs | 68 | 31672 | 83.6% | 93.8% | 4.5% | 2.0% | 63 | 148 |
 
 ## Where the total's error lives
 
@@ -44,10 +44,10 @@ over |matched|, so the error is in what lands, not in its scale.
 | Logs | Fights | \|Matched\| | Replay-only | Log-only | One-sided |
 |---|---|---|---|---|---|
 | Verified (fixtures/) | 6 | 1.4% | 0.2% | 0.0% | 1 |
-| Development (fixtures/pending, holdout.json `development`) | 35 | 1.5% | 1.2% | 0.9% | 20 |
+| Development (fixtures/pending, holdout.json `development`) | 35 | 1.4% | 1.2% | 0.6% | 19 |
 | Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 13 | 1.8% | 2.3% | 4.7% | 9 |
 | Earlier pending (imported before the hold-out split) | 23 | 1.1% | 0.8% | 0.5% | 16 |
-| Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 4 | 4.3% | 9.1% | 14.8% | 4 |
+| Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 4 | 6.7% | 8.9% | 17.2% | 4 |
 
 ## By operator (every log but the hold-outs)
 
@@ -89,10 +89,10 @@ total (the `share own … operator <id>` keys): a kit's error is matched, a log 
 | chr_0029_pograni (Pogranichnik) | 5 | 649 | 82.9% | 0.6% | 11 | 0.6% | 0.6% | 0.7% | 0.6% | 12.6% | a9d7 0.3 | 0.6% | 8.9% |
 | chr_0030_zhuangfy (Zhuang Fangyi) | 5 | 1392 | 88.6% | 2.9% | 2 | 0.7% | 0.4% | 0.7% | 0.8% | 86.3% | 4d60 0.3 | 0.5% | 0.4% |
 | chr_0031_mifu (Mi Fu) | 6 | 531 | 85.5% | 4.1% | 14 | 4.9% | 1.0% | 4.7% | 1.5% | 47.7% | f574 4.1 | 2.8% | 2.3% |
-| chr_0032_lizhiyan (Arcane) | 43 | 5999 | 84.9% | 3.5% | 32 | 3.8% | 1.7% | 2.7% | 3.6% | 10.6% | 7b54 0.5 | 2.0% | 5.6% |
+| chr_0032_lizhiyan (Arcane) | 43 | 5999 | 85.3% | 3.3% | 32 | 3.8% | 1.7% | 2.6% | 3.6% | 10.6% | 7b54 0.5 | 2.0% | 5.6% |
 | chr_0033_camille (Camille) | 10 | 1004 | 94.6% | 1.7% | 1 | 4.1% | 0.5% | 3.1% | 2.0% | 6.3% | 7b54 1.9 | 1.6% | 3.5% |
-| chr_0034_typhoea (Typhoeus) | 15 | 2531 | 77.0% | 6.2% | 26 | 2.1% | 0.9% | 2.0% | 2.1% | 73.6% | 543f 0.7 | 1.9% | 3.0% |
-| chr_0035_liino (Liino) | 21 | 1576 | 81.3% | 4.3% | 7 | 7.2% | 3.1% | 7.9% | 7.4% | 3.8% | 2ca3 1.2 | 0.9% | 10.8% |
-| chr_0036_jsspsi (Si) | 32 | 3351 | 81.4% | 2.8% | 0 | 2.3% | 0.8% | 3.2% | 1.4% | 38.7% | 7b54 0.5 | 1.9% | 2.0% |
+| chr_0034_typhoea (Typhoeus) | 15 | 2531 | 78.9% | 5.9% | 27 | 2.2% | 1.1% | 2.3% | 2.2% | 73.6% | 9c6e 0.8 | 1.8% | 3.2% |
+| chr_0035_liino (Liino) | 21 | 1576 | 82.9% | 4.3% | 7 | 7.3% | 3.1% | 7.9% | 7.5% | 3.8% | 2ca3 1.2 | 0.8% | 10.8% |
+| chr_0036_jsspsi (Si) | 32 | 3351 | 81.4% | 2.8% | 1 | 2.9% | 0.8% | 4.1% | 1.4% | 38.7% | 6339 1.0 | 2.4% | 2.0% |
 | chr_0038_purrche (Purrchena) | 3 | 290 | 63.4% | 29.7% | 13 | 26.1% | 26.1% | 13.2% | 9.4% | 3.5% | 99fb 21.4 | 28.1% | 45.8% |
-| chr_0040_sweetpie (Kay) | 3 | 160 | 64.4% | 3.1% | 1 | 18.8% | 16.5% | 15.8% | 18.8% | 10.9% | af7c 10.9 | 7.0% | 40.1% |
+| chr_0040_sweetpie (Kay) | 3 | 160 | 81.3% | 2.5% | 1 | 4.4% | 3.4% | 3.8% | 4.4% | 10.9% | 2ca3 2.2 | 5.6% | 25.1% |

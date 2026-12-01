@@ -1939,15 +1939,22 @@
           "jumps": {
             "type": "array",
             "minItems": 1,
-            "description": "When the skill's conditional jumps (SkillData JumpToAction with a condition, on its own timeline; by frame) are taken: `if`, judged for the caster at the cast. A conditional jump not listed isn't taken; unconditional ones always are (the frames between are skipped).",
+            "description": "When the skill's conditional jumps (SkillData JumpToAction with a condition, on its own timeline; by frame) are taken: `if`, judged for the caster at the cast. A conditional jump not listed isn't taken; unconditional ones always are (the frames between are skipped). `reading`: listed only under that reading of one of the kit's assumptions (a condition the simulation can't read, such as the target's distance); without `if` it's taken whenever listed. The log check takes such a jump as the cast's landings show it.",
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["at", "if"],
+              "required": ["at"],
               "properties": {
                 "at": { "type": "integer", "minimum": 0 },
                 "to": { "type": "integer", "minimum": 1, "description": "The jump's destination, when several conditional jumps leave the same frame (an IfElse's branches)." },
-                "if": { "$ref": "#/$defs/predicate" }
+                "if": { "$ref": "#/$defs/predicate" },
+                "reading": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["assumption", "reading"],
+                  "description": "The jump is listed only under this reading of one of the kit's own assumptions (as a trigger's `reading`).",
+                  "properties": { "assumption": { "type": "string" }, "reading": { "type": "string" } }
+                }
               }
             }
           },

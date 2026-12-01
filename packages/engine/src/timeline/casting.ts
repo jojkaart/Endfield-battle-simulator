@@ -91,7 +91,7 @@ const sameSkills = (a: readonly string[], b: readonly string[]) => a.length === 
 
 /** A cast's jumps and ends: the unconditional ones, and conditional ones whose kit condition holds at the cast. */
 function castJumps(timing: SkillTiming, skill: KitSkill, ec: EvalContext, operator: string, cast: number, frame: number): PendingJump[] {
-  const taken = timing.jumps.filter((j) => !j.conditional || skill.jumps?.some((k) => k.at === j.at && (k.to === undefined || k.to === j.to) && decide(k.if, ec)));
+  const taken = timing.jumps.filter((j) => !j.conditional || skill.jumps?.some((k) => k.at === j.at && (k.to === undefined || k.to === j.to) && !k.off && (k.if === undefined || decide(k.if, ec))));
   const of = { kind: "jump", clock: { operator }, cast: { operator, index: cast }, operator } as const;
   return [
     ...taken.map((j) => ({ ...of, frame: frame + j.at, from: j.at, to: j.to })),
