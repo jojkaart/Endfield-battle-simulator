@@ -264,7 +264,10 @@ calls no build: `zmdlogs differences` first, and a weapon buff whose
 listed value is another level's shows in `zmdlogs offsets`,
 listedSkillLevels),
 kept as the fixture's `buildOverrides` (first steps in
-[docs/open-problems.md](docs/open-problems.md)). After a fixture move, `node scripts/snapshot-keys.ts <file> --rename
+[docs/open-problems.md](docs/open-problems.md)). A whole-game pause
+shorter than an away stretch (every clock held, a cast's own landings
+stretched: `node scripts/probes/pauses/stretched-casts.ts`) is the
+fixture's `pauses` with its evidence (docs/design/data.md). After a fixture move, `node scripts/snapshot-keys.ts <file> --rename
 <regex> <to>` renames snapshot keys (counts only, no values shown).
 
 The owner plays daily and may run simple in-game tests. Keep
