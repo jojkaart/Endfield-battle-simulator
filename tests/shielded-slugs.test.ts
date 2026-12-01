@@ -1,11 +1,11 @@
 // Hard 33's number-shielded slugs and the deaths of several targets (packages/logs targets.ts: replay assumption
-// shielded-targets, shieldedLandings and SHIELDED_TARGET; carriedPastKills and CARRIED_PAST_DEATH): a shielded slug's
+// shielded-targets, shieldedLandings and SHIELDED_TARGET; carriedPastKill and CARRIED_PAST_DEATH): a shielded slug's
 // hit deals 0 and isn't logged, so a cast the log shows only by its event lands on a shielded target, uncounted; a
 // debuff the game carries past its target's death outlives the purge the log shows at the kill.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import type { LandedHit, TimelineState } from "@efsim/engine";
-import { carriedPastKills, devFixtures, engineHits, logBuffReplay, SHIELDED_TARGET, shieldedLandings, type LogFixture, type LogHit } from "@efsim/logs";
+import { carriedPastKill, devFixtures, engineHits, logBuffReplay, purgedByLog, SHIELDED_TARGET, shieldedLandings, type LogFixture, type LogHit } from "@efsim/logs";
 
 const data = loadGameData();
 const fixture = (id: string) => (devFixtures({ ids: [id] })[0] as { fx: LogFixture }).fx;
@@ -31,17 +31,20 @@ describe("targets.ts shielded targets and deaths", () => {
     expect(shieldedLandings("casts", [b1], logged, none).every((e) => e.targets[0] === SHIELDED_TARGET)).toBe(true);
   });
 
-  it("gives a carried debuff back its end at a purge on a logged kill, only in a fight read per target", () => {
+  // Round 27 (the shielded-slugs report point 2): the rule is purgedByLog's `spare` (carriedPastKill), no longer a
+  // before/after diff of the buff arrays.
+  it("spares a carried debuff at a purge on a logged kill, only in a fight read per target", () => {
     const fx = { severalTargets: { why: "", atOnce: 8, fromStart: true }, hits: [hit(1000, 50, 80), hit(5000, 10, 20)] } as unknown as LogFixture;
     const buff = (id: string, expiresAt: number) => ({ owner: "chr_0036_jsspsi", id, target: "enemy", appliedAt: 0, expiresAt });
-    const before = { buffs: [buff("artful_intent", 600), buff("other", 600)] } as unknown as TimelineState;
+    const enemy = { vulnerable: null, infliction: null, physical: [], controls: [], statuses: [] };
+    const before = { frame: 0, buffs: [buff("artful_intent", 600), buff("other", 600)], enemy, scheduled: [] } as unknown as TimelineState;
     const purge = 31; // the frame after the 1000 ms kill's
-    const after = { buffs: [buff("artful_intent", purge), buff("other", purge)] } as unknown as TimelineState;
-    expect(carriedPastKills(fx, {}, before, after, [purge]).buffs.map((b) => b.expiresAt)).toEqual([600, purge]);
+    const purged = (assume: Record<string, string>, purges: number[]) => purgedByLog(before, 100, purges, carriedPastKill(fx, assume, purges)).buffs.map((b) => b.expiresAt);
+    expect(purged({}, [purge])).toEqual([600, purge]);
     // Read as one target, or a purge at no kill: the purge ends it.
-    expect(carriedPastKills(fx, { "several-targets": "one" }, before, after, [purge])).toBe(after);
-    const elsewhere = { buffs: [buff("artful_intent", 90), buff("other", 90)] } as unknown as TimelineState;
-    expect(carriedPastKills(fx, {}, before, elsewhere, [90])).toBe(elsewhere);
+    expect(carriedPastKill(fx, { "several-targets": "one" }, [purge])).toBeUndefined();
+    expect(purged({ "several-targets": "one" }, [purge])).toEqual([purge, purge]);
+    expect(purged({}, [90])).toEqual([90, 90]);
   });
 });
 

@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { compare, type Snapshots } from "../scripts/accuracy.ts";
-import { defaultReference, exportedNames, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
+import { defaultReference, exportedNames, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, offsetLines, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
 import { headerUsage, wantsHelp } from "../scripts/usage.ts";
 
 const keys = ["zmdlogs-aaaa11112222.json", "pending/zmdlogs-bbbb11112222.json", "pending/zmdlogs-bbbc11112222.json", "holdout/zmdlogs-cccc11112222.json"];
@@ -92,6 +92,19 @@ describe("measure's totals by where the error lives", () => {
     expect(lines.find((l) => l.startsWith("  holdout, by where they sit · nature "))).toBe("  holdout, by where they sit · nature (2 fight(s)): 3.00% (+3.00 / 0.00) cast tail · kit hit; 0.50% (+0.50 / 0.00) no cast · tick");
     expect(lines.join("\n")).not.toMatch(/cccc|cccd/);
     expect(kindLines(new Map([["pending/zmdlogs-bbbb11112222.json", { error: 0, matched: 0, replayOnly: 0, logOnly: 0 }]]), split)).toEqual([]);
+  });
+
+  // Round 27 (the shielded-slugs report point 3): 7b54's +2.7 → −5.9% was an offset undone, not a wrong rule.
+  it("names the offset a change undid in a development fight that got worse while its one-sided gross fell", () => {
+    const split = { development: new Set(["zmdlogs-bbbb11112222"]), holdout: new Set(["zmdlogs-cccc11112222"]) };
+    const k = (context: string, nature: string, replay: number, log: number) => ({ context, nature, skill: "battle", replay, log });
+    const s = (error: number, shielded: number) => ({ error, matched: 1, replayOnly: shielded, logOnly: -5, kinds: [k("shielded", "kit hit", shielded, 0), k("twin like", "kit hit", 0, -5)] });
+    const before = new Map([["pending/zmdlogs-bbbb11112222.json", s(2.7, 8)], ["holdout/zmdlogs-cccc11112222.json", s(1, 8)]]);
+    const after = new Map([["pending/zmdlogs-bbbb11112222.json", s(-5.9, 0)], ["holdout/zmdlogs-cccc11112222.json", s(-9, 0)]]);
+    const lines = offsetLines(after, split, before);
+    expect(lines[1]).toBe("  pending/zmdlogs-bbbb11112222.json: |error| 2.7 → 5.9% while its one-sided gross fell 13.0 → 5.0%: offset undone: replay-only shielded · kit hit -8.00 points no longer offsets log-only twin like · kit hit -5.00");
+    expect(lines.join("\n")).not.toMatch(/cccc/);
+    expect(offsetLines(before, split, before)).toEqual([]);
   });
 });
 

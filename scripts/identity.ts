@@ -11,7 +11,9 @@
 // --data: the compiled data only (seconds); --replay: the logs only; neither: both. --logs: these development logs
 // only (no hold-out then). Under the test lock as a short job (beside a rule search, not beside a premerge or a test
 // suite), ending with `EFSIM-DONE identity same|differ|fail` on stdout; exit 0 when every hash is the same, 1 when one
-// differs. A difference is a lead, not a verdict: snapshots:update still decides what moved.
+// differs. A difference is a lead, not a verdict: snapshots:update still decides what moved. On stderr a line when each
+// side starts and `[n/m] <side>: <log>` per item hashed, as measure prints (a hold-out as "a hold-out log"; round 27,
+// round 26's own report point 3: minutes of silence after the first side's total).
 
 import { existsSync } from "node:fs";
 import { cpus } from "node:os";
@@ -28,6 +30,11 @@ import { endRun, startRun } from "./runstate.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+/** One item's progress line: `[n/m] <side>: <key>`, a hold-out's key never printed. */
+export function progressLine(n: number, m: number, side: string, key: string, holdout: (key: string) => boolean, cached = false): string {
+  return `[${n}/${m}] ${side}: ${holdout(key) ? "a hold-out log" : key === "data" ? "the compiled data" : key}${cached ? " (answer cache)" : ""}`;
+}
 
 /** The parts of two sides' hashes that differ (a part one side lacks counts as differing). */
 export function differingParts(a: Readonly<Record<string, string>>, b: Readonly<Record<string, string>>): string[] {
@@ -101,9 +108,14 @@ async function main(argv: string[]): Promise<number> {
     const got = new Map<string, Readonly<Record<string, string>>>();
     // The answers kept by code, job and fixture (round 25): a base hashed before costs nothing.
     const cache = answerCache(dir, {});
+    process.stderr.write(`identity: ${label}: hashing ${jobs.length} item(s) on ${workers} worker(s)\n`);
+    let hits = 0;
     await pool(dir, jobs, workers, (a: MeasureAnswer) => {
       if ("error" in a) got.set(a.key, { error: a.error.split("\n")[0] as string });
       else if ("identity" in a) got.set(a.key, a.identity);
+      const fromCache = (cache?.stats.hits ?? 0) > hits;
+      hits = cache?.stats.hits ?? 0;
+      process.stderr.write(`${progressLine(got.size, jobs.length, label, a.key, holdout, fromCache)}\n`);
     }, {}, cache);
     process.stderr.write(`identity: ${label}: ${got.size} item(s) hashed${cache?.stats.hits ? ` (${cache.stats.hits} from the answer cache: scripts/answer-cache.ts)` : ""}\n`);
     return got;

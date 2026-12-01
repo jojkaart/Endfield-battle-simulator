@@ -328,6 +328,10 @@ export default command({
                 [--stops]                 The slow-downs the replay's timeline applied (STOP), against the stop list
                                           the log tools build for its casts: where they differ, the list isn't the
                                           engine's
+                [--targets]               In a fight read per target: each LAND line's target ([T<n>], [shielded]
+                                          for the shielded slug, + the others it reached), then the replay passes
+                                          and per pass its landing-target entries no landing took (a landing that
+                                          vanished: a kit hit's \`if\` on that target)
                 [--sp]                    The team's SP (SP lines): each grant with its operator and source (a hit,
                                           a kit trigger, a dodge: TimelineState.spGained) and each cast's spend,
                                           the SP after; TOPUP lines (always) the logged casts the replay's own SP
@@ -916,7 +920,7 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
       // Round 24 (the placement-paths report point 1): the passes and the stops each read.
       if (sub === "casts" && values.passes) return passesView(data(), fx, { ...filter, ...(Object.keys(assume).length ? { assume } : {}) });
       if (values["against-starts"] !== undefined && (sub !== "replay" || !values["trace-trigger"].length)) throw new Error("zmdlogs replay --against-starts <regex> goes with --trace-trigger <owner:id> (the trigger whose firings make the game buff)");
-      return sub === "casts" ? castsReport(data(), fx, { ...filter, rules: values.choices }) : replayReport(data(), fx, { ...filter, ...(values["against-starts"] !== undefined ? { againstStarts: new RegExp(values["against-starts"]) } : {}), buffs: keyed(values["kit-buff"]), trace: [...keyed(values["trace-buff"]), ...values["trace-trigger"].map((x) => `trigger:${x}`), ...values["trace-stack"].map((x) => `stack:${stackSpec(x)}`)], assume, stops: values.stops, sp: values.sp, againstLanes: values["against-lanes"], windows: values.windows.map((o) => operatorNamed(data(), o)) });
+      return sub === "casts" ? castsReport(data(), fx, { ...filter, rules: values.choices }) : replayReport(data(), fx, { ...filter, ...(values["against-starts"] !== undefined ? { againstStarts: new RegExp(values["against-starts"]) } : {}), buffs: keyed(values["kit-buff"]), trace: [...keyed(values["trace-buff"]), ...values["trace-trigger"].map((x) => `trigger:${x}`), ...values["trace-stack"].map((x) => `stack:${stackSpec(x)}`)], assume, stops: values.stops, sp: values.sp, againstLanes: values["against-lanes"], windows: values.windows.map((o) => operatorNamed(data(), o)), targets: values.targets });
     }
     if (sub === "totals") {
       const top = values.top !== undefined ? { top: Number(values.top) } : {};

@@ -351,13 +351,14 @@ export function loggedPurges(fx: Pick<LogFixture, "hits" | "team">): number[] {
  * The state with every enemy-side kit buff on at a purge the log shows (loggedPurges) inside (st.frame, `frame`]
  * ended there (pinned: the log's time holds every stop up to it). Its triggers on ending run as on any end.
  */
-export function purgedByLog(st: TimelineState, frame: number, purges: readonly number[]): TimelineState {
+export function purgedByLog(st: TimelineState, frame: number, purges: readonly number[], spare?: PurgeSpare): TimelineState {
   const due = purges.filter((p) => p > st.frame && p <= frame);
   if (due.length === 0) return st;
   let changed = false;
   const buffs = st.buffs.map((b) => {
     const p = due.find((x) => b.target === "enemy" && b.cast === undefined && b.appliedAt < x && b.expiresAt > x);
-    if (p === undefined) return b;
+    // A buff the purge spares (targets.ts carriedPastKill: Si's Artful Intent past a slug's death) keeps its expiry.
+    if (p === undefined || spare?.(b, p)) return b;
     changed = true;
     return { ...b, expiresAt: p, pinned: true as const };
   });
@@ -376,6 +377,12 @@ export function purgedByLog(st: TimelineState, frame: number, purges: readonly n
   if (scheduled.length !== st.scheduled.length) changed = true;
   return changed ? { ...st, buffs, enemy, scheduled } : st;
 }
+
+/**
+ * Which enemy-side kit buffs a purge spares (purgedByLog's `spare`): the buff, and the purge frame that would end it
+ * first (round 27, the shielded-slugs report point 2: the rule lived as a before/after diff of the buff arrays).
+ */
+export type PurgeSpare = (buff: TimelineState["buffs"][number], purge: number) => boolean;
 
 /**
  * How much of a buff's own life (frames from its application to its expiry) the hidden holds may add (hidden-holds

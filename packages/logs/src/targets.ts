@@ -14,6 +14,7 @@
 import { allActions, FPS, readingOf, type KitHit, type LandedHit, type LandingTarget, type Modifier, type OperatorKit, type TimelineState } from "@efsim/engine";
 import { NUMBER_SHIELD_ENEMIES } from "@efsim/data";
 import type { LogCast, LogFixture, LogHit } from "./zmdlogs.ts";
+import type { PurgeSpare } from "./holdinputs.ts";
 
 /** Targets alive at once where the fixture doesn't say (severalTargets.atOnce): two, the least that is several. */
 export const DEFAULT_AT_ONCE = 2;
@@ -487,7 +488,7 @@ export function shieldedLandings(mode: "casts" | "landings", hits: readonly Land
 /**
  * Enemy-side kit buffs (`owner:id`) the game carries past their target's death, each with the data's evidence: in a
  * fight read per target, a purge at a logged kill (holdinputs.ts loggedPurges: the dead target's debuffs listed no more)
- * doesn't end them (carriedPastKills). A kit fact read only by the log check's replay (several targets die only there);
+ * doesn't end them (carriedPastKill). A kit fact read only by the log check's replay (several targets die only there);
  * a second one would make it a kit field.
  */
 export const CARRIED_PAST_DEATH: ReadonlyMap<string, string> = new Map([
@@ -498,26 +499,20 @@ export const CARRIED_PAST_DEATH: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
- * `after` (`before` with the log's purges up to `frame` made: holdinputs.ts purgedByLog, which maps the buffs one to
- * one) with each instance of a CARRIED_PAST_DEATH buff that a purge at a logged kill ended given back its own end, in a
- * fight read per target (readsTargets); `after` itself elsewhere. A logged kill's purge frame is the one after a ms
- * with a capped hit before the fight's last (as loggedPurges and enginecheck.ts killPurges count frames).
+ * The purges' spare rule (holdinputs.ts purgedByLog's `spare`): an instance of a CARRIED_PAST_DEATH buff whose first
+ * due purge is a logged kill's keeps its own end, in a fight read per target (readsTargets); undefined elsewhere (no
+ * buff spared). A logged kill's purge frame is the one after a ms with a capped hit before the fight's last (as
+ * loggedPurges and enginecheck.ts killPurges count frames). Round 27 (the shielded-slugs report point 2): it was a
+ * before/after diff of the buff arrays (carriedPastKills, then), relying on purgedByLog mapping them one to one.
  */
-export function carriedPastKills(fx: Pick<LogFixture, "severalTargets" | "hits">, assume: Readonly<Record<string, string>> | undefined, before: TimelineState, after: TimelineState, purges: readonly number[]): TimelineState {
-  if (after === before || !readsTargets(fx, assume) || after.buffs.length !== before.buffs.length) return after;
+export function carriedPastKill(fx: Pick<LogFixture, "severalTargets" | "hits">, assume: Readonly<Record<string, string>> | undefined, purges: readonly number[]): PurgeSpare | undefined {
+  if (!readsTargets(fx, assume) || !fx.hits.length) return undefined;
   const frameOf = (ms: number) => Math.round((ms * FPS) / 1000);
   const last = Math.max(...fx.hits.map((h) => h.t));
   const kills = new Set(fx.hits.filter((h) => killed(h) && h.t !== last).map((h) => frameOf(h.t) + 1));
   const atKills = new Set(purges.filter((p) => kills.has(p)));
-  if (atKills.size === 0) return after;
-  let changed = false;
-  const buffs = after.buffs.map((b, i) => {
-    const was = before.buffs[i];
-    if (!was || was === b || !CARRIED_PAST_DEATH.has(`${b.owner}:${b.id}`) || !atKills.has(b.expiresAt) || was.expiresAt <= b.expiresAt) return b;
-    changed = true;
-    return was;
-  });
-  return changed ? { ...after, buffs } : after;
+  if (atKills.size === 0) return undefined;
+  return (b, purge) => atKills.has(purge) && CARRIED_PAST_DEATH.has(`${b.owner}:${b.id}`);
 }
 
 /**

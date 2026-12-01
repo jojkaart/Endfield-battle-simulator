@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { carriedFrom, carry, carryLists, missingFiles, outcomeSkeleton, points, unparked, unparkedText, withoutNumbers, type Unparked } from "../scripts/friction.ts";
+import { carriedFrom, carry, carryLists, missingFiles, outcomeSkeleton, pairsOf, points, unparked, unparkedText, withoutNumbers, wrap, type Unparked } from "../scripts/friction.ts";
 
 const report = ["# A report (2026-11-23)", "", "Task: x.", "", "## 1. First thing.", "", "- **What happened:** a.", "- **From:** round 4.", "", "## 2. Second", "- **What happened:** b.", "", "## What worked well", "", "Fine."].join("\n");
 
@@ -52,6 +52,36 @@ describe("friction.ts outcomes --backlog (round 10's own report point 2)", () =>
     expect([...carriedFrom("## 1. A\n- **From:** docs/friction-done/2026-11-26-backlog-after-round-14.md, point 1.", "docs/friction/2026-11-26-backlog-after-round-14.md")]).toEqual([[1, [{ k: 1 }]]]);
     // A backlog by the label carry writes for it, "backlog after round N" (round 19, round 18's own report point 2).
     expect([...carriedFrom("## 2. B\n- **From:** docs/friction-done/2026-11-27-away-statuses.md point 2; backlog after round 17, point 1.", "docs/friction/2026-11-27-backlog-after-round-17.md")]).toEqual([[1, [{ k: 2 }]]]);
+  });
+});
+
+describe("friction.ts: a point carried whole, a source added, an entry closed in part (round 27, round 26's own report points 1, 2)", () => {
+  it("fills a From parenthesis that says the point is carried whole as carried, not as done but", () => {
+    const backlog = ["## 7. A", "- **From:** docs/friction-done/2026-12-01-r.md point 1 (carried whole: the KEPTPAST line).", "## 8. B", "- **From:** docs/friction-done/2026-12-01-r.md point 2 (the rest: accuracy list).", "## 9. C", "- **From:** docs/friction-done/2026-12-01-r.md point 3 (its count)."].join("\n");
+    const carried = carriedFrom(backlog, "docs/friction/2026-12-01-r.md");
+    const r = ["## 1. One", "## 2. Two", "## 3. Three"].join("\n");
+    expect(outcomeSkeleton(r, 27, { name: "b.md", carried })).toBe("## Outcome (round 27)\n\n- 1 (One): carried (b.md point 7; carried whole: the KEPTPAST line)\n- 2 (Two): carried (b.md point 8; the rest: accuracy list)\n- 3 (Three): done but its count (carried: b.md point 9)");
+  });
+
+  it("--from-add adds a source to a carried point's From line before the label", () => {
+    const out = carry(report, [1], 3, "backlog after round 26,", new Map([[1, ["docs/friction-done/x.md point 2."]]]));
+    expect(out).toContain("- **From:** round 4; docs/friction-done/x.md point 2; backlog after round 26, point 1.");
+    expect(() => carry(report, [2], 1, "x", new Map([[1, ["y"]]]))).toThrow(/--from-add 1: point 1 isn't carried/);
+    expect(pairsOf(["1=docs/a.md point 3 (b=c)"], "--from-add")).toEqual([["1", "docs/a.md point 3 (b=c)"]]);
+    expect(() => pairsOf(["nothing"], "--close-part")).toThrow(/takes <key>=<text>/);
+  });
+
+  it("--close-part appends a wrapped sentence to one accuracy entry, which stays", () => {
+    const backlog = ["## Needs an accuracy or search task (not friction work)", "", "- **Holds per stretch** (round 12): one problem", "  over the fight.", "- **Arcane's bursts** (kit-buff leads): the table.", ""].join("\n");
+    const sentence = `Closed in part by round 27, abc123: ${"word ".repeat(40).trim()}.`;
+    const out = carryLists(backlog, "b.md", [], [], [], [["Holds per stretch", sentence]]);
+    const lines = out.split("\n");
+    const at = lines.indexOf("  over the fight.");
+    expect(lines[at + 1]).toMatch(/^ {2}Closed in part by round 27, abc123: word/);
+    expect(lines.slice(at + 1).every((l) => l.length <= 118)).toBe(true);
+    expect(out).toContain("- **Arcane's bursts**");
+    expect(() => carryLists(backlog, "b.md", [], [], [], [["no entry", "x"]])).toThrow(/--close-part "no entry": 0 accuracy-list entries/);
+    expect(wrap("a b c", 4, "  ")).toEqual(["  a", "  b", "  c"]);
   });
 });
 

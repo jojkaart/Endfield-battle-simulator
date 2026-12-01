@@ -85,6 +85,13 @@ const PRINTERS: Record<string, (c: { before: Snapshots; after: Snapshots }) => u
 /** A case's entries as identity.ts hashes (round 22): one part per log, its entry's text. */
 const hashes = (s: Snapshots) => new Map(Object.entries(s.pending).map(([k, x]) => [k, { hits: JSON.stringify(x) }]));
 PRINTERS["identityLines"] = (c) => identity.identityLines("base", { before: hashes(c.before), after: hashes(c.after) }, (k) => accuracy.isHoldoutKey(k, split)).lines;
+// Round 27 (the shielded-slugs report point 3): every log worse by an offset undone (the hold-out's left out).
+PRINTERS["offsetLines"] = (c) => {
+  const side = (s: Snapshots, error: number, replay: number) => new Map(Object.keys(s.pending).map((k) => [k, { error, matched: 1, replayOnly: replay, logOnly: -2, kinds: [{ context: "inside a cast", nature: "replay", skill: "battle", replay, log: 0 }, { context: "after a kill", nature: "log", skill: "combo", replay: 0, log: -2 }] } as Shares]));
+  return measure.offsetLines(side(c.after, -6, 0.5), split, side(c.before, 2, 3));
+};
+// Round 27 (round 26's own report point 3): identity's per-item progress line, every log of the case.
+PRINTERS["progressLine"] = (c) => Object.keys(c.after.pending).map((k, i, all) => identity.progressLine(i + 1, all.length, "the tree", k, (x) => accuracy.isHoldoutKey(x, split)));
 
 const NOT_PRINTERS: Record<string, string> = {
   differingParts: "a record's part names", pool: "answers to its caller",
