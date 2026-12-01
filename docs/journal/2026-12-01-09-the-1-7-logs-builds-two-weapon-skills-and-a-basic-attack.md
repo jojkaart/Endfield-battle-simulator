@@ -26,7 +26,9 @@ Endministrator, 9d9b's +0.4–3.4% on everyone, Kay at 0 plain in aff7, 802e's R
 hold-outs, verified and earlier unchanged. 1b17's total −0.1 → −0.6% is an offset undone: the Endministrator's basic
 attacks at 12 (×1.24 on 118 hits) hid his one log-only hit (42,258, one hit with no landing); aff7 +1.0 → −1.9%
 (Arcane's one log-only hit, Typhoeus's matched −2.2%). The enemy-buff rule moves no other measured log (e49e is
-multi-target). SCOREBOARD.
+multi-target). Scoreboard (snapshots:update): development 52 → 51 fights, plain 75.0 → 78.0%, mismatch 10.5 → 8.2%,
+mean |damage error| 5.9 → 6.0%; several targets 4 → 5 fights, plain 74.1 → 77.1%, |damage error| 5.0 → 4.4%; all but
+the hold-outs matched 89.6 → 91.2%, plain 78.4 → 80.4%; hold-outs unchanged.
 
 **802e's Rossi −13.0%** is one hit: the ultimate's slash2 at 59.02 s (1,608,042) 50 ms after the replay's
 combo_crit ran out, read at expected crits in the total (−639k of −644k). The buff's end from its holds is off both
