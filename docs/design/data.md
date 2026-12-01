@@ -254,7 +254,14 @@ jump of the cast that would skip a pinned landing of a hit only the
 skipped part has isn't taken, nor the path it jumps to (2026-11-22:
 Rossi's sequence 2 and attack 4, whose late and uncontrolled variants had
 landed beside the logged perfect and controlled ones; not Pogranichnik's
-combo, whose slashes land on both paths; drivers.ts `replayCast`); and an
+combo, whose slashes land on both paths; drivers.ts `replayCast`); a
+conditional jump the kit lists under one of its assumptions' readings (a
+condition the simulation can't read, a distance) is taken or not as the
+cast's landings' kit frames show, whatever the run's reading (engine paths.ts `landingPathJumps`: of the
+paths from its frame, the only one that plays them all), and the other paths'
+hits go (2026-12-01: Kay's combo, `projhit_2` on the 4–6 m path 0 → 185; the
+placement reads such a first landing from the press, paths.ts `pathElapsed`);
+and an
 end of the cast that would drop a pinned landing wasn't reached: a kit
 trigger's jump on the skill past that end, on an event the replay doesn't
 see, was taken, at the frame that puts the landing at its kit frame

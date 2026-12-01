@@ -142,14 +142,24 @@ What her kit reads right: her basic attacks, the combo hit, the forced Nature Bu
   naives, and the 30.02 s bash has none; the log's value fits 3 naives at 30.02 s. **Ruled out:** a bash with no target
   keeping its naives (the data's FinishBuffAdvanced at frame 48 is on both sides of its IfElse). **Still possible:**
   the 22.53 s cast cut before its frame 48 (another press or a dodge): the replay's tail rule, not her kit.
-- **af7c's Liino ×1.026** (found on merging, 2026-12-01: the build-offset screen of tests/slow): 63% of her 41 hits,
-  none clean; fit-build's best needs a weapon level 65 and a food (25 of 41 fit): undecided, listed in
-  buildoffsets.ts OFFSETS_EXPLAINED. **Still possible:** a build input, or her hits' buffs (Sweet Deal's ATK layers on
-  her). **Also found on merging:** 2ca3's opening ultimates (10–17 s, Liino, Arcane, Kay, Typhoeus) overlap as placed
-  (tests/logcasts-stops.test.ts lists the four pairs); inside that episode the replay grants Kay's ultimate SP at its
-  first landing (18.93 s), while the log's Sweet Deal layer (which that natural SP makes) starts at its last, 24.5 s
-  (docs/journal/2026-12-01-02-kay-talent-2-s-picnic-waffle-test-114-answered-the-owner-s.md). **Still possible:** the
-  three logged ultimate hits pinned to the wrong cast, the SP's landing.
+- **Fixed: af7c's Liino ×1.026**: Sweet Deal's ATK layers the replay lacked, from the SP of the combos landed on the
+  4–6 m path (docs/journal/2026-12-01-04-kay-s-combo-paths-by-distance-the-salvage-fix-applied-af7c-s.md; `zmdlogs
+  offsets af7c`: Liino +0.0%, 92% tight). Its OFFSETS_EXPLAINED entry in buildoffsets.ts is stale (left for the lead).
+- **2ca3's opening ultimates** (10–17 s, Liino, Arcane, Kay, Typhoeus) overlap as placed (tests/logcasts-stops.test.ts
+  lists the four pairs); inside that episode the replay grants Kay's ultimate SP at its first landing (18.93 s), while
+  the log's Sweet Deal layer (which that natural SP makes) starts at its last, 24.5 s
+  (docs/journal/2026-12-01-02-kay-talent-2-s-picnic-waffle-test-114-answered-the-owner-s.md): `zmdlogs check 2ca3`
+  shows Sweet Deal's ATK on every operator 22.9–24.4 s that the log doesn't list (fit the log 24 of 24). From 35.8 s on
+  the log lists 4–6 instances of it where the replay has 2–3 (fit the log 70 of 75 on Arcane, Liino, Typhoeus), while
+  in af7c the same counts (log 4–5, replay 3) fit the replay 90 of 102 on Typhoeus. **Still possible:** the three
+  logged ultimate hits pinned to the wrong cast, the SP's landing; for the later counts, a source of Kay's natural SP
+  the replay lacks in 2ca3 (its 28.43 s combo event has no logged landing, so the replay makes no cast and no SP; its
+  touch salvages at 37 and 50 s give no SP), or the listing's instance count (af7c says no).
+- **543f 19.40 s: a combo 1.50 s before the replay's cooldown had it ready** (COOLDOWN, since her 4–6 m landing at
+  20.21 s makes the cast): the log's events at 15.03 and 19.65 s are 4.62 s apart against her 6 s (combo level 12).
+  **Ruled out:** Si's ultimate (9.21 s) cutting it: its cooldown cut is slot 0's (Typhoeus). **Still possible:**
+  Typhoeus's ultimate stops (15.03, 18.34 s) holding the log's clock but not the cooldown's, the combo's own slow-down
+  (`influenceSkillCdTime` 0.25) read otherwise.
 - **Touch salvages and Picnic Snacks** (G1): 4 of 37 logged salvages aren't at a battle skill (2ca3 37 and 50 s, no
   battle skill at all in that fight); the kit salvages only at the battle skill. The snacks' and talent 2's waffles' SP
   is kit assumption `kay-pickups` (in-game test 114, 2026-12-01: each gives SP when picked up; `none` the default,
@@ -161,14 +171,12 @@ What her kit reads right: her basic attacks, the combo hit, the forced Nature Bu
   possible:** any detour length (no log records positions), one trip for all three snacks or one each; in-game test
   115 asks. The break-even: 0.03 s of the controlled operator's basic attacks per SP from a full-energy start, 0.135 s
   from zero (scripts/probes/kay/pickup-value.ts).
-- **The combo's landing:** 129–3743 ms after its cast event (median 554 ms, n 45), the projectile's travel (Ti2) and
-  the path by distance (G3: `projhit` 30, `_projhit_2` 14, `_projhit_3` 1); the kit takes the no-jump path, frame 16,
-  and the replay pins the landings to the log. A combo landed as `_projhit_2` has no kit hit (NOLAND), so the replay
-  never throws its weapon (af7c 16.19 s: one weapon in hand at its 21.2 s battle skill, the log's three salvages);
-  the salvages' weapon condition judged at the cast hides it, and judged when they run (correct: a cast with one
-  weapon in hand salvages two) af7c and 543f get worse: held back,
-  [docs/tried/2026-12-01-kay-salvage-at-run.diff](tried/2026-12-01-kay-salvage-at-run.diff), until the jumped paths are
-  in the kit.
+- **Fixed: the combo's paths (G3) and the salvages judged when they run**
+  (docs/journal/2026-12-01-04-kay-s-combo-paths-by-distance-the-salvage-fix-applied-af7c-s.md). **Still possible:**
+  the travel (the landing 0.0–0.6 s after the path's frame, Ti2) is the replay's pin only; which path a simulated cast
+  takes is kit assumption `kay-combo-path` (`far` the default: 30 of 45 logged landings; off the field her teleport puts
+  her 2–8 m from the target at random, so the share may differ by the enemy's size); a combo pressed while Kay is
+  controlled (none in her fixtures) is at the player's distance.
 
 ## Casts made before their cooldown (2026-11-28)
 

@@ -35,6 +35,16 @@
         "none": "none eaten: no SP from them (the lower bound; the default since the owner's 2026-12-01 note that pickups are rare and cost basic attacks)",
         "all": "the upper bound: each eaten as it lands, at no cost: the ultimate's three snacks at its frame 148 (the compiler's AuraAction placement), +30 SP per ultimate; a waffle at the Stagger or Stagger Node that drops it, +10 SP"
       }
+    },
+    {
+      "id": "kay-combo-path",
+      "question": "Which of her combo's three paths does a simulated cast take? The combo's timelineActions 4 choose by the distance from Kay to her target (CheckDistanceCondition): under 4 m a jump 0 → 414 (combo_skill_projhit_3 at frame 436: 22 frames after the press), 4–6 m a jump 0 → 185 (projhit_2 at 209: 24 frames after), past 6 m none (projhit at 16); each path's values are the same, its slow-down, window and interrupt frames its own (34, 223 − 185 = 38, 445 − 414 = 31 frames after the press) and its cast's end (224, 268, 130 frames). The simulation has no positions. Off the field (not the controlled operator) she first teleports a random 2–8 m from her target (timelineActions 3: RandomAction teleportdis, TeleportPosSelectAction), so the path is a chance there. The logs: of 45 logged landings in the nine 1.7 logs screened 2026-11-28, projhit 30, projhit_2 14, projhit_3 1; in her three fixtures 15 far and 4 at 4–6 m, every one with Typhoeus controlled (af7c 15.75 and 55.07 s, 543f 19.65 and 31.57 s). The log check takes each cast's path from its landing's key (engine paths.ts landingPathJumps), whatever this reading.",
+      "default": "far",
+      "readings": {
+        "far": "past 6 m, no jump (the usual path: 30 of the 45 logged landings, two in three; the kit's path before 2026-12-01)",
+        "mid": "4–6 m, the jump 0 → 185 (14 of 45)",
+        "near": "under 4 m, the jump 0 → 414 (1 of 45)"
+      }
     }
   ],
   "buffs": [
@@ -84,12 +94,11 @@
       "by": "self",
       "delay": 3,
       "skill": "chr_0040_sweetpie_normal_skill",
-      "if": { "stack": "weapons", "below": 3 },
       "do": [
-        { "kind": "buff", "buff": "arsenal", "if": { "talentAtLeast": [0, 2] } },
-        { "kind": "gain", "gains": [{ "stack": "weapons", "amount": 1 }, { "stack": "naives", "amount": 1 }] }
+        { "kind": "buff", "buff": "arsenal", "if": { "all": [{ "talentAtLeast": [0, 2] }, { "stack": "weapons", "below": 3 }] } },
+        { "kind": "gain", "gains": [{ "stack": "weapons", "amount": 1 }, { "stack": "naives", "amount": 1 }], "if": { "stack": "weapons", "below": 3 } }
       ],
-      "note": "normal_skill timelineActions 17–19 (frames 3–18, 9–24, 15–30): each a FindTargetAction of her spawned weapons (spawnedObjectType 512, tag −255055426) and, with one, FinishOwnerAction on it, CreateBuff weapon_count and weapon_recycle_buff on her and (talent_1 > 0) combo_skill_atk_up on the team. One salvage per window, at its first frame. af7ca2c6337c: 21.27, 21.50, 21.61 s, the cast's frame-6 hit at 21.40 s."
+      "note": "normal_skill timelineActions 17–19 (frames 3–18, 9–24, 15–30): each a FindTargetAction of her spawned weapons (spawnedObjectType 512, tag −255055426) and, with one, FinishOwnerAction on it, CreateBuff weapon_count and weapon_recycle_buff on her and (talent_1 > 0) combo_skill_atk_up on the team. One salvage per window, at its first frame, only while a thrown weapon lies (weapons below 3): the condition is on the actions, judged when they run (a trigger's own `if` is judged at its event, the cast: until 2026-12-01 a cast with one weapon in hand salvaged three naives and the forced Combustion). af7ca2c6337c: 21.27, 21.50, 21.61 s, the cast's frame-6 hit at 21.40 s (its 16.19 s combo on the 4–6 m path, combo_skill_projhit_2, threw the third weapon)."
     },
     {
       "id": "salvage_2",
@@ -97,10 +106,9 @@
       "by": "self",
       "delay": 9,
       "skill": "chr_0040_sweetpie_normal_skill",
-      "if": { "stack": "weapons", "below": 3 },
       "do": [
-        { "kind": "buff", "buff": "arsenal", "if": { "talentAtLeast": [0, 2] } },
-        { "kind": "gain", "gains": [{ "stack": "weapons", "amount": 1 }, { "stack": "naives", "amount": 1 }] }
+        { "kind": "buff", "buff": "arsenal", "if": { "all": [{ "talentAtLeast": [0, 2] }, { "stack": "weapons", "below": 3 }] } },
+        { "kind": "gain", "gains": [{ "stack": "weapons", "amount": 1 }, { "stack": "naives", "amount": 1 }], "if": { "stack": "weapons", "below": 3 } }
       ],
       "note": "As salvage_1, the window at 9–24."
     },
@@ -110,10 +118,9 @@
       "by": "self",
       "delay": 15,
       "skill": "chr_0040_sweetpie_normal_skill",
-      "if": { "stack": "weapons", "below": 3 },
       "do": [
-        { "kind": "buff", "buff": "arsenal", "if": { "talentAtLeast": [0, 2] } },
-        { "kind": "gain", "gains": [{ "stack": "weapons", "amount": 1 }, { "stack": "naives", "amount": 1 }] }
+        { "kind": "buff", "buff": "arsenal", "if": { "all": [{ "talentAtLeast": [0, 2] }, { "stack": "weapons", "below": 3 }] } },
+        { "kind": "gain", "gains": [{ "stack": "weapons", "amount": 1 }, { "stack": "naives", "amount": 1 }], "if": { "stack": "weapons", "below": 3 } }
       ],
       "note": "As salvage_1, the window at 15–30."
     },
@@ -228,14 +235,46 @@
       "skillId": "chr_0040_sweetpie_combo_skill",
       "label": "Combo skill: \"Really Kwik Smash\"",
       "damageType": "combo",
+      "jumps": [
+        { "at": 0, "to": 185, "reading": { "assumption": "kay-combo-path", "reading": "mid" } },
+        { "at": 0, "to": 414, "reading": { "assumption": "kay-combo-path", "reading": "near" } }
+      ],
+      "note": "Three paths by the target's distance (G3; timelineActions 4, kit assumption kay-combo-path): past 6 m no jump (projhit, frame 16; then 184 → 504), 4–6 m the jump 0 → 185 (projhit_2, frame 209; then 413 → 504), under 4 m 0 → 414 (projhit_3, frame 436). Each hit's launch is its DelayTriggerAction's frame (9, 201, 427: the compiled data's), so a jump over it drops it: a cast lands only its path's hit.",
       "hits": [
         {
           "id": "projhit",
           "scale": ["atk_scale"],
           "frames": [16],
+          "launch": 9,
+          "sp": "atb",
+          "spBeforeDamage": true,
           "applies": [{ "kind": "forcedBurst", "element": "natural" }],
           "gains": [{ "stack": "weapons", "amount": -1 }],
-          "note": "G3: the path with no jump (timelineActions 4: none of its distance conditions; the others jump to 185 or 414): DelayTriggerAction at 9 → buff_delay_trigger_chr_0040_sweetpie_combo_skill_01 → its ExecuteDelayTriggerBuffActions (once, after its triggerInterval: frame 16) → LaunchProjectile → combo_skill_projhit: DamageAction atk_scale (mask 12288, Nature) with poise, ObtainCostAction atb (type 3, natural) and usp, CreateBuff buff_common_natural_natural_triggered on the enemy (\"forcibly applies a Nature Burst\": a forced burst, any burst's damage after its delay; af7ca2c6337c: 3.28 → 4.28 s, 9.89 → 10.89 s, 16.19 → 17.18 s), then one weapon used (FinishBuffAdvanced weapon_count 1) and thrown. Travel isn't in the data (Ti2): the logs' landings 129–3743 ms after the cast event, median 554 ms (n 45)."
+          "note": "G3: the path with no jump, past 6 m (timelineActions 4: none of its distance conditions; the others jump to 185 or 414): DelayTriggerAction at 9 → buff_delay_trigger_chr_0040_sweetpie_combo_skill_01 → its ExecuteDelayTriggerBuffActions (once, after its triggerInterval 0.233 s: frame 16) → LaunchProjectile → combo_skill_projhit: DamageAction atk_scale (mask 12288, Nature) with poise, ObtainCostAction atb (type 3, natural) and usp, CreateBuff buff_common_natural_natural_triggered on the enemy (\"forcibly applies a Nature Burst\": a forced burst, any burst's damage after its delay; af7ca2c6337c: 3.28 → 4.28 s, 9.89 → 10.89 s), then one weapon used (FinishBuffAdvanced weapon_count 1) and thrown. The buff's own IfElse on distance 5 (CheckDistanceCondition) picks one of two LaunchProjectiles of the same projectile and skill (the draft's projhit_2 at 16): one landing. Travel isn't in the data (Ti2): the logs' landings 129–3743 ms after the cast event, median 554 ms (n 45)."
+        },
+        {
+          "id": "projhit_2",
+          "scale": ["atk_scale"],
+          "frames": [209],
+          "launch": 201,
+          "sp": "atb",
+          "spBeforeDamage": true,
+          "events": ["chr_0040_sweetpie_combo_skill_projhit_2"],
+          "applies": [{ "kind": "forcedBurst", "element": "natural" }],
+          "gains": [{ "stack": "weapons", "amount": -1 }],
+          "note": "G3: the 4–6 m path (the jump 0 → 185, kay-combo-path `mid`): DelayTriggerAction at 201 → buff_delay_trigger_chr_0040_sweetpie_combo_skill_02 (triggerInterval 0.267 s: frame 209) → LaunchProjectile → combo_skill_projhit_2, projhit's values, SP, energy, forced burst and thrown weapon (projectile_chr_0040_sweetpie_combo_weapon_2). 24 frames after the press. af7ca2c6337c 16.19 s (cast event 15.75 s), 56.08 s; 543f9273c31e 20.21, 32.58 s."
+        },
+        {
+          "id": "projhit_3",
+          "scale": ["atk_scale"],
+          "frames": [436],
+          "launch": 427,
+          "sp": "atb",
+          "spBeforeDamage": true,
+          "events": ["chr_0040_sweetpie_combo_skill_projhit_3"],
+          "applies": [{ "kind": "forcedBurst", "element": "natural" }],
+          "gains": [{ "stack": "weapons", "amount": -1 }],
+          "note": "G3: the under-4 m path (the jump 0 → 414, kay-combo-path `near`): DelayTriggerAction at 427 → buff_delay_trigger_chr_0040_sweetpie_combo_skill_03 (triggerInterval 0.30 s: frame 436) → LaunchProjectile → combo_skill_projhit_3, projhit's values, SP, energy, forced burst and thrown weapon. 22 frames after the press. Logged once in the nine screened 1.7 logs, in none of her fixtures."
         }
       ]
     },

@@ -20,7 +20,7 @@ import { castSkill, jumpToDive } from "./casting.ts";
 import { advance } from "./advance.ts";
 import { ofCast, ofKind, schedule } from "./schedule.ts";
 import { teammateStart } from "./teammates.ts";
-import { chanceJumpsOf, pathLandings, takenPathLandings } from "./paths.ts";
+import { chanceJumpsOf, hitLandingFrames, landingPathJumps, pathLandings, playedSpans, takenPathLandings } from "./paths.ts";
 import { endTarget, onTarget } from "./targets.ts";
 
 export function init(ctx: TimelineContext): TimelineState {
@@ -161,9 +161,12 @@ export function replayCast(ctx: TimelineContext, state: TimelineState, operator:
     // sequence 2).
     const onControlJump = (k: NonNullable<typeof skill.jumps>[number]) => JSON.stringify(k.if ?? null).includes('"controlled"');
     // The kit's jumps on the cast's state, not on control, as the log's values show them where they decide
-    // (opts.kitJumps): a taken one replaces the others from its frame, one not taken goes.
-    if (opts.kitJumps?.length) {
-      const kj = opts.kitJumps;
+    // (opts.kitJumps), and the jumps on a condition the kit can't judge (a distance: Kay's combo paths) as the
+    // landings' kit frames show them (paths.ts landingPathJumps): a taken one replaces the others from its frame, one
+    // not taken goes.
+    const byLanding = landingPathJumps(costs.timing, skill, opts.landings).filter((k) => !opts.kitJumps?.some((x) => x.at === k.at));
+    const kj = [...(opts.kitJumps ?? []), ...byLanding];
+    if (kj.length) {
       const mine = ofKind(st.scheduled, "jump").filter((j) => !j.end && ofCast(j, operator, index));
       const gone = mine.filter((j) => kj.some((k) => k.at === j.from && (k.taken ? k.to !== j.to : k.to === j.to)));
       const add = kj.filter((k) => k.taken && !mine.some((j) => j.from === k.at && j.to === k.to));
@@ -219,8 +222,9 @@ export function replayCast(ctx: TimelineContext, state: TimelineState, operator:
     // matching it by kit frame).
     const contradicted = ofKind(st.scheduled, "jump").filter((j) => {
       if (j.end || !ofCast(j, operator, index)) return false;
-      // A jump in the part a taken chance jump skips is never reached: the landings past it are that path's.
-      if (decided.some((c) => c.taken && j.frame - frame >= c.at && j.frame - frame < c.to)) return false;
+      // A jump in the part a taken chance jump skips is never reached: the landings past it are that path's; as one in
+      // the part a jump the landings took skips (landingPathJumps: Kay's 184 → 504 behind her combo's 0 → 185).
+      if ([...decided, ...byLanding].some((c) => c.taken && j.frame - frame >= c.at && j.frame - frame < c.to)) return false;
       const target = j.frame + (j.to - j.from);
       const skipped = [...moved.keys()].filter((h) => h.frame >= j.frame && h.frame < target);
       const drop = skipped.length > 0 && skipped.every((h) => !(own.get(h.hitId) ?? []).some((x) => x.frame >= target));
@@ -232,6 +236,21 @@ export function replayCast(ctx: TimelineContext, state: TimelineState, operator:
       return drop;
     });
     const jumpedTo = new Set(contradicted.flatMap((j) => [...own.values()].flat().filter((h) => !moved.has(h) && h.frame >= j.frame + (j.to - j.from))));
+    // A path the landings decided (landingPathJumps): the other paths' hits never come, though the cast's jumps that
+    // would skip them don't run once another cast of the operator takes over and the cast keeps what's to come
+    // (keepPrevious: 543f9273c31e's 5.64 s combo, its far landing logged after her attack 3 started, landed its 4–6 m and
+    // under-4 m hits at 18.77 and 26.87 s).
+    if (byLanding.length) {
+      const spans = playedSpans(costs.timing, byLanding.filter((k) => k.taken));
+      for (const [hitId, list] of own) {
+        const kit = skill.hits.find((x) => x.id === hitId);
+        const frames = kit ? hitLandingFrames(kit) : [];
+        list.forEach((h, i) => {
+          const f = frames[i];
+          if (!moved.has(h) && f !== undefined && !spans.some((s) => f >= s.from && f < s.to)) jumpedTo.add(h);
+        });
+      }
+    }
     const taken = eventJumps(ctx, st, operator, skillId, index, frame, moved);
     st = { ...st, scheduled: [...st.scheduled.filter((h) => !(h.kind === "jump" && contradicted.includes(h)) && (h.kind !== "hit" || (!unlanded.has(h) && !jumpedTo.has(h) && !pastChannel.has(h)))).map((h) => { const m = h.kind === "hit" ? moved.get(h) : undefined; const t = h.kind === "hit" ? turned.get(h) : undefined; return m && h.kind === "hit" ? pin(h, m) : t !== undefined ? { ...h, frame: t } : h; }), ...taken] }; // split:channel-turn
   }

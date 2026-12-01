@@ -164,7 +164,7 @@ interface RawKit {
     label: string;
     damageType: "basic" | "battle" | "combo" | "ultimate";
     energyBlockSeconds?: number;
-    jumps?: { at: number; to?: number; if: Predicate }[];
+    jumps?: { at: number; to?: number; if?: Predicate; reading?: { assumption: string; reading: string } }[];
     teamEnergy?: { frame: number; ratio: number; if?: Predicate; detached?: boolean }[];
     available?: Predicate;
     followUpOnly?: boolean;
@@ -1074,7 +1074,13 @@ function loadOperatorKit(data: KitData, file: string, kit: RawKit, options: KitL
       const matching = (skill.timing?.jumps ?? []).filter((x) => x.conditional && x.at === j.at && (j.to === undefined || x.to === j.to));
       if (matching.length === 0) throw new Error(`${where}: jumps: the skill has no conditional jump at frame ${j.at}${j.to !== undefined ? ` to ${j.to}` : ""} (its jumps: ${(skill.timing?.jumps ?? []).map((x) => `${x.at}→${x.to}${x.conditional ? "?" : ""}`).join(", ") || "none"})`);
       if (matching.length > 1) throw new Error(`${where}: jumps: several conditional jumps at frame ${j.at}; say which with \`to\` (${matching.map((x) => x.to).join(", ")})`);
-      c.checkPredicate(j.if, `${where} jump at ${j.at}`);
+      if (j.if) c.checkPredicate(j.if, `${where} jump at ${j.at}`);
+      else if (!j.reading) throw new Error(`${where}: jumps: the jump at frame ${j.at} has neither an \`if\` nor a \`reading\``);
+      if (j.reading) {
+        const a = (kit.assumptions ?? []).find((x) => x.id === j.reading?.assumption);
+        if (!a) throw new Error(`${where}: jump at ${j.at}: the kit has no assumption ${j.reading.assumption}`);
+        if (!(j.reading.reading in a.readings)) throw new Error(`${where}: jump at ${j.at}: assumption ${a.id} has no reading ${j.reading.reading}`);
+      }
     }
     // A conditional window (under a TogglableAction or an IfElse branch) is open when the kit says: by its frame, and its skills to tell two apart.
     const conditional = (skill.timing?.windows ?? []).filter((x) => x.conditional);
