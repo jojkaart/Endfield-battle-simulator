@@ -99,3 +99,12 @@ worktree-agent-a8cff7329bd735fb4 (base 9bc3a39).
   condition) came back as a precise message with the field to mark.
 - `zmdlogs fit-build` found 543f's missing attribute nodes in one run (21 of 21 clean).
 - `zmdlogs replay` (TAILKEPT, NOLAND lines) explained 543f's ×2.06 bash in one read.
+
+## Outcome (round 26)
+
+- 1 (Every A/B tool reads one data version: the main checkout's): closed earlier by the per-version data round (its line above)
+- 2 (No tool says what a data bump changes): closed earlier by the per-version data round (`efsim gamedata diff`); the "nothing reads it" marks not built, not carried (no new report asked)
+- 3 (A new operator's files can't be read before the shared fetch): closed in part earlier (the pins cache); the part left, new globs for a version a checkout holds, carried (2026-12-01-backlog-after-round-26.md point 13)
+- 4 (No command prints an operator's texts): done: `efsim gamedata text <operator|id>` (packages/cli/src/textview.ts): every fetched table's row keyed by or naming the id, each text reference resolved from I18nTextTable_EN, markup left out (tests/gamedata.test.ts)
+- 5 (A burst a kit hit creates is matched only as an engine status): done: engine isStatusEventKey (status.ts, the keys statusEventKey can give); the kit loader refuses a kit hit with such an event: "a status's key …: write an application (forcedBurst / forcedReaction) instead" (tests/cli-overrides.test.ts). No kit had one
+- 6 (The lock queue for a short job): done: a long queue prints the narrower form at queue time (backlog after round 25 point 11, narrowerLines)

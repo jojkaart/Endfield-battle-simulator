@@ -75,3 +75,10 @@ and bring the Kay branch (game 1.7) in on top. Branch worktree-agent-ab46b35b985
 - scripts/edit.ts edits files: every multi-hunk change went through it without a quoting problem.
 - The Kay agent's journal entry and friction report named the cause (Lustrous Carmine's stackingType) and the five
   logs exactly, so the fix could be checked against a known list.
+
+## Outcome (round 26)
+
+- 1 (No seam where a replay meets its game data): carried (2026-12-01-backlog-after-round-26.md point 7)
+- 2 (Raw BuffData reads at replay time, behind id-keyed module caches): done but the logBuffs section: an empty module-level Map in packages/data/src is a lint error (eslint.config.js no-restricted-syntax: versionCache(), or a disable comment saying why the key is version-proof; the three left say so) (carried: 2026-12-01-backlog-after-round-26.md point 8)
+- 3 (The suite's shared, frozen GameData makes a poisoned-data test need a seam): done: tests/setup-shared-data.ts's header and docs/design/tests.md "Shared data and module state": a copy and adoptAsLoaded, module state reset in afterEach
+- 4 (A hold-out count denied as an action): done: `node scripts/runstate.ts --holdout-reach <ref> [base]`: the hold-out fixtures a branch changed since its merge base, and whether it changed their verdict file, as counts only (tests/runstate.test.ts); CLAUDE.md's line proposed for the lead

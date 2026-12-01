@@ -51,3 +51,9 @@ clear and general. Lead "Several targets", worktree branch on base 52d6ea2.
 at ×1.207); a scratch copy of the fixture with one added cast event tested the hypothesis in a minute; measure's
 `--variant-patch` measured both held-back diffs beside the branch in one run, and the answer cache made the final
 `--split commits` free for all but one commit.
+
+## Outcome (round 26)
+
+- 1 (A twin is three things in three modules, and one of them forgets it): carried (2026-12-01-backlog-after-round-26.md point 9)
+- 2 (The brief's file split put the largest cause in another lead's file): done: `lead-files --split` prints, per term, the source files its earlier fixes touched that no agent holds, for every brief's "may touch with a note" (unclaimedFiles); the replay family gains landingpairs.ts, statuspairs.ts, choices.ts, entityevents.ts, targets.ts, replayclock.ts, counterfactual.ts, the views family the *view.ts modules. The brief's wording is CLAUDE.md's lead paragraph: proposed for the lead
+- 3 (`totals --side` leaves out the several-target fights): done: `zmdlogs totals --side log|replay --several` ranks the several-target fights' own landings (reports.ts oneSidedRanking; tests/lead-tools.test.ts)

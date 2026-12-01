@@ -55,3 +55,9 @@ salvage fix, then what else her one-sided error is; base main 52d6ea2, branch of
   --kinds`) made each step visible; a measure of three logs outside the lock in under a minute kept the loop short.
 - The held-back diff in docs/tried with its "what would make it work" paragraph: applying it after the paths was
   mechanical and its test came with it.
+
+## Outcome (round 26)
+
+- 1 (A kept previous cast lands the hits its own jumps would have dropped, silently): carried: the KEPTPAST decisions line (2026-12-01-backlog-after-round-26.md point 10), the engine's fix on the accuracy list ("A kept cast's pending jumps": engine timing, team-ab)
+- 2 (A skill's SP goes to its first hit unless every hit names it, silently): done but the loader's warning: `efsim kit` prints each hit's SP (before its damage or not) and, where no hit names it, "SP: no hit names it, so the engine gives the skill's own … to its first hit …: a path that skips that hit gives none" (tests/kit-view.test.ts) (carried: 2026-12-01-backlog-after-round-26.md point 11)
+- 3 (kit-draft's hit names don't follow the keys): done: a second hit at one id is `<id>_alt<n>`, never a key's own suffix: Kay's combo drafts projhit, projhit_2, projhit_3 and projhit_alt2 (tests/batch4-data.test.ts)

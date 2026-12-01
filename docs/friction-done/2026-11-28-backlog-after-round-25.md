@@ -392,3 +392,17 @@ Suggestions declined for good, with why: a later round doesn't rebuild them.
   round's loggedJoinedTicks caps it at the log's flush grain). placeWith never joining a landing of a `trigger:` group
   on a buffTick to a cast whose slots it used up (each tick its own cast) moves the placement: measure, `cli-ab
   --placement`.
+
+## Outcome (round 26)
+
+- 1 (One CLI module for thirty subcommands): carried (2026-12-01-backlog-after-round-26.md point 1)
+- 2 (placeWith's per-hit stages as functions): parked (2026-12-01-backlog-after-round-26.md "Parked": carried twice without a new report)
+- 3 (openCombo's outcomes as the engine's record): parked (2026-12-01-backlog-after-round-26.md "Parked": carried twice without a new report)
+- 4 (smoke waits behind every premerge's test steps): closed: the lock's history over 96 h (69 runs with their wait) has short vitest jobs, smoke's among them, 16 runs and no wait recorded; the 422 min of waits were spent behind premerge's vitest steps 85, snapshots 72, variant measures 65, a 44-min search 59 and single-threaded probes 40. The next largest cause after premerge's own steps, snapshots, is cut by point 5's `--from-measure`; the probes by `with-lock --kind single` (the Kay-pickups report point 3)
+- 5 (snapshots:update from a measure of the same code): done: a complete measure (every log, default readings, no variant, patch or --set, a commit's code) writes measured-code.json (snapshots.ts codeKeyAt of its commit) and prints `npm run snapshots:update -- --from-measure <dir>`; the update refuses at once a tree whose codeKey isn't the measure's, runs the examples, kits and verified suites, checks the verified file against the measure's byte for byte, copies the pending and hold-out files (bytes, never read) and writes the scoreboard (tests/premerge.test.ts: codeKeyAt, measuredCode)
+- 6 (A LOST line doesn't say whether any trigger hears it): carried (2026-12-01-backlog-after-round-26.md point 2)
+- 7 (The status pairing is a closure of replayKitBuffs): carried (2026-12-01-backlog-after-round-26.md point 3)
+- 8 (A skill's cooldown for a build needs a TimelineContext): carried (2026-12-01-backlog-after-round-26.md point 4)
+- 9 (A backlog's quoted counts go stale): carried (2026-12-01-backlog-after-round-26.md point 5)
+- 10 (The replay's own landings aren't cached): carried (2026-12-01-backlog-after-round-26.md point 6)
+- 11 (A long queue doesn't say the narrower measure): done: measure at queue time, with the queue's estimate over 20 min (LONG_WAIT_MS), prints the `--logs` form of the development logs a kit-only change acts in (kitReach over the diff against --base or the merge base with main, teamReaches), else the general narrower forms (narrowerLines; tests/answer-cache.test.ts). A fixture's game buff isn't traced

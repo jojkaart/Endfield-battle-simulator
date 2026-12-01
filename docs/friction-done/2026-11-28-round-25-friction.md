@@ -52,3 +52,9 @@ worktree-agent-a93c7fe31009a0118 on main at 10bd42c.
 - `node scripts/edit.ts` for every multi-block change, and `friction.ts carry --lists` / `outcomes` for the paperwork.
 - The lock history's existing durations (500 runs) were enough to rank the jobs by lock time at once, once a report
   printed them.
+
+## Outcome (round 26)
+
+- 1 (A fixture read for a rewrite comes back with its overrides applied): done: @efsim/logs rewriteFixture(file, edit) (the raw fixture, checked, written in the fixtures' own format, unchanged files left alone); scripts/scratch-template.ts names it (tests/probe-api.test.ts). devFixtures' entries keep no `raw`: the helper is the one way
+- 2 (A kit variant's patch is checked only after the plain tree was measured): done: at queue time a --patch / --variant-patch of operator kit files is applied to a scratch copy of those kits and loaded through withKitFiles (the loader's checks, as `efsim --kit`), failing in seconds with the loader's message (measure.ts kitPatchProblem). Equipment kits aren't checked there (withKitFiles replaces operator kits only)
+- 3 (zmdlogs' one options namespace bent a new option's name): carried (2026-12-01-backlog-after-round-26.md point 1: the per-subcommand parse)

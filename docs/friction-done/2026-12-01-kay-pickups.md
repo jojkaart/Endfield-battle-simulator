@@ -74,3 +74,11 @@ worktree-agent-a504509bacbcff8cd.
   basic-attack gap probe short; `zmdlogs replay --sp --assume kay-pickups=all` gave each waffle's moment.
 - `rules --compare` with fresh seeds and the objective across starts answered "hold the battle skill?" in one command.
 - team-ab's identity check skipped the unchanged teams.
+
+## Outcome (round 26)
+
+- 1 (A rule run's per-frame state took a hand-written replay loop): done: engine replayStates(data, scenario, { every }) (drivers.ts): the final state, each press's before and after, a grid of states; simulate unchanged (tests/probe-api.test.ts)
+- 2 (A rule list from a script needs two functions from two packages): done: `readRules(file, data, team)` (and readRuleList) exported from @efsim/cli; scripts/scratch-template.ts names it
+- 3 (My own independent scripts queued one behind another on the test lock): done: `with-lock --kind single`: single-threaded jobs hold the main lane's flock shared, up to SINGLE_SLOTS (the cores but one) at once in queue order; a premerge, a suite or a long job waits for them as for one long job; a short job joins one of them (tests/testlock.test.ts)
+- 4 (`zmdlogs replay --sp` threw on a Kay log): done: replayrun.ts runStateAt (BuffReplay.stateAt) gives the first step's state for a frame before it, so no view clamps
+- 5 (A delayed trigger's own `if` is judged at its event, which a kit author can't see): closed earlier by the Purrchena round (schemas/kit.schema.json `if`, docs/design/data.md "A delayed trigger's conditions", tests/kit-delayed-conditions.test.ts)

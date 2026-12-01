@@ -61,3 +61,9 @@ conditions (her kit, Xaihi's, the rule for Kay's); branch worktree-agent-af4aa3f
   level/node ridge plain.
 - `measure --variant-patch` with several patches in one run answered the seed question in one go.
 - The raw detail cache (node_modules/.cache/efsim/zmdlogs) let the roster entry be read without a download.
+
+## Outcome (round 26)
+
+- 1 (The replay's chance outcomes were seed 1's rolls, silently, and a measure judged a placement rule by them): done but (c): the engine records a replayed fight's draws on the chance stream (TimelineState.rolls: a trigger's chance, a choose's option, whether the log decided it; ctx.replayed only, no simulation carries it); `zmdlogs replay` and `decisions` print a ROLL line per undecided draw (`--kind ROLL`); measure names the moved development logs whose undecided rolls a change re-dealt against the reference's code, the moved hold-outs as a count only (rerolledLines), in place of (b)'s `--seeds` (carried: the accuracy list's "chance triggers read from the log")
+- 2 (A broken roster entry isn't flagged at import): done: zmdlogs.ts rosterOddities (a level under 20 beside skill levels of 5 or more; a weaponLevel or iconUrl set or null unlike every other entry): a fixture note at import naming `zmdlogs fit-build --levels`, and `zmdlogs screen`'s soft "roster" check; over the 41 cached development rosters it flags 99fb's Purrchena only (weaponRefine left out: null in two sound entries). `offsets` doesn't print it (the note and the screen do)
+- 3 (The test lock's queue: a two-log variant measure waited 40 minutes): carried (2026-12-01-backlog-after-round-26.md point 12: `--changed replay`); the queue-time narrower form and the single lane are this round's
