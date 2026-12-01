@@ -431,7 +431,7 @@ export function reachedFiles(skillId: string, isHelper: (id: string) => boolean,
         const sid = o["skillId"] as { useBlackboardKey?: unknown; value?: unknown } | undefined;
         if (sid?.useBlackboardKey !== true && typeof sid?.value === "string" && isHelper(sid.value)) add("skill", sid.value);
       }
-      if (type.includes("CreateBuffAction") || type.includes("AuraAction")) {
+      if (type.includes("CreateBuffAction") || type.includes("AuraAction") || type.includes("DelayTriggerAction")) {
         for (const b of [...((o["buffs"] ?? []) as Record<string, unknown>[]), ...((o["buffInput"] ?? []) as Record<string, unknown>[])]) {
           if (b && b["readIdFromBlackboard"] !== true && typeof b["buffId"] === "string" && !b["buffId"].startsWith("buff_common_")) add("buff", b["buffId"]);
         }

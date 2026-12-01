@@ -13,6 +13,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 - [2026-11-28: Stage SP: the Glaiver File's 700 start and Max SP, gains halved, from the stage data](2026-11-28-14-stage-sp-the-glaiver-file-s-700-start-and-max-sp-gains.md)
 - [2026-11-28: Liino's reach: her song's beats land by the controlled operator's reach](2026-11-28-14-liino-s-reach-her-song-s-beats-land-by-the-controlled.md)
 - [2026-11-28: Hits logged at one ms: a trigger's hits inside its crit's handling, Rossi's projectile order, Si's record](2026-11-28-14-hits-logged-at-one-ms-a-trigger-s-hits-inside-its-crit-s.md)
+- [2026-11-28: Game 1.7's data and Kay (batch 5)](2026-11-28-14-game-1-7-s-data-and-kay-batch-5.md)
 - [2026-11-28: Factor stretches and element masks](2026-11-28-14-factor-stretches-and-element-masks.md)
 - [2026-11-28: Logged crits no landing takes: the landings take their paired hits' crits](2026-11-28-13-logged-crits-no-landing-takes-the-landings-take-their-paired.md)
 - [2026-11-28: Casts made before their cooldown: a combo placed twice, the short gaps grouped](2026-11-28-13-casts-made-before-their-cooldown-one-press-placed-twice.md)

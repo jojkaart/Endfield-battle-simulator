@@ -14,7 +14,7 @@ import { compileOperatorSkill, compileSkill, formatCompiledValue, loadGameData, 
 
 const data = loadGameData();
 const KITS = join(resolve(dirname(fileURLToPath(import.meta.url)), "../kits/operators"));
-const OPERATORS = ["chr_0016_laevat", "chr_0034_typhoea", "chr_0032_lizhiyan", "chr_0036_jsspsi", "chr_0013_aglina", "chr_0035_liino", "chr_0021_whiten", "chr_0023_antal", "chr_0019_karin", "chr_0020_meurs", "chr_0022_bounda", "chr_0003_endminf", "chr_0002_endminm", "chr_0004_pelica", "chr_0018_dapan", "chr_0012_avywen", "chr_0014_aurora", "chr_0007_ikut", "chr_0038_purrche", "chr_0024_deepfin", "chr_0011_seraph", "chr_0005_chen", "chr_0006_wolfgd", "chr_0031_mifu", "chr_0033_camille", "chr_0026_lastrite", "chr_0017_yvonne", "chr_0015_lifeng", "chr_0025_ardelia", "chr_0029_pograni", "chr_0028_wulfa", "chr_0030_zhuangfy", "chr_0009_azrila", "chr_0027_tangtang"];
+const OPERATORS = ["chr_0016_laevat", "chr_0034_typhoea", "chr_0032_lizhiyan", "chr_0036_jsspsi", "chr_0013_aglina", "chr_0035_liino", "chr_0021_whiten", "chr_0023_antal", "chr_0019_karin", "chr_0020_meurs", "chr_0022_bounda", "chr_0003_endminf", "chr_0002_endminm", "chr_0004_pelica", "chr_0018_dapan", "chr_0012_avywen", "chr_0014_aurora", "chr_0007_ikut", "chr_0038_purrche", "chr_0024_deepfin", "chr_0011_seraph", "chr_0005_chen", "chr_0006_wolfgd", "chr_0031_mifu", "chr_0033_camille", "chr_0026_lastrite", "chr_0017_yvonne", "chr_0015_lifeng", "chr_0025_ardelia", "chr_0029_pograni", "chr_0028_wulfa", "chr_0030_zhuangfy", "chr_0009_azrila", "chr_0027_tangtang", "chr_0040_sweetpie"];
 
 function compiled(operator: string, skillId: string): CompiledSkill {
   const c = compileOperatorSkill(data, operator, skillId);
@@ -53,6 +53,22 @@ describe("compileSkill", () => {
   it("follows a buff's trigger interval: Laevatain's combo lands 0.7 s after its start buff", () => {
     const c = compiled("chr_0016_laevat", "chr_0016_laevat_combo_skill");
     expect(c.landings.map((l) => [l.frame, l.file, l.kind])).toEqual([[41, "buff_chr_0016_laevat_combo_skill_hit", "combo"]]);
+  });
+
+  it("follows a DelayTriggerAction's buff to its payload: Kay's combo lands at 16 on its no-jump path (game 1.7)", () => {
+    const c = compiled("chr_0040_sweetpie", "chr_0040_sweetpie_combo_skill");
+    // One path per distance: frame 0 (no jump), 185 and 414; each a delay buff, then the projectile's hit.
+    expect([...new Set(c.landings.map((l) => `${l.frame} ${l.file}`))]).toEqual(["16 chr_0040_sweetpie_combo_skill_projhit", "209 chr_0040_sweetpie_combo_skill_projhit_2", "436 chr_0040_sweetpie_combo_skill_projhit_3"]);
+    expect(c.sp.some((s) => s.frame === 16 && formatCompiledValue(s.value) === "atb")).toBe(true);
+    // The payload's own wrapper isn't a branch of its own.
+    expect(c.landings.every((l) => !l.branch.some((b) => b.includes("ExecuteDelayTriggerBuffActions")))).toBe(true);
+  });
+
+  it("decides CheckPartTagMatch for one enemy (its main body): Camille's battle skill lands at 12 on no branch (game 1.7)", () => {
+    const c = compiled("chr_0033_camille", "chr_0033_camille_normal_skill");
+    expect(c.landings.filter((l) => l.branch.length === 0).map((l) => [l.frame, l.file])).toEqual([[12, "chr_0033_camille_normal_skill_abilityrange_first"]]);
+    expect(c.landings.every((l) => !l.branch.some((b) => b.includes("CheckPartTagMatch")))).toBe(true);
+    expect(c.notes).toContain("CheckPartTagMatch decided false for one enemy (its main body, not a part)");
   });
 
   it("reads SimpleCalcBB factors applied before a projectile is launched", () => {

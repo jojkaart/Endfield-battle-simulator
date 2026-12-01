@@ -2204,6 +2204,31 @@
         {
           "type": "object",
           "required": [
+            "kind",
+            "element"
+          ],
+          "additionalProperties": false,
+          "description": "A forced Arts Burst: the hit creates the common burst buff itself (buff_common_<element>_<element>_triggered: Kay's combo). Its damage, delay and log key are any burst's; the infliction stays.",
+          "properties": {
+            "kind": {
+              "const": "forcedBurst"
+            },
+            "element": {
+              "$ref": "#/$defs/artsElement"
+            },
+            "if": {
+              "$ref": "#/$defs/predicate",
+              "description": "Only in this situation (judged when it happens)."
+            },
+            "afterDamage": {
+              "type": "boolean",
+              "description": "A hit's application only: it (and its if) runs after the hit's damage."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
             "kind"
           ],
           "additionalProperties": false,

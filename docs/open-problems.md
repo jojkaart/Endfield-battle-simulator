@@ -115,6 +115,45 @@ shield or damage factor, 9847's Construct File starts the boss with shield stack
 hits, not raise them ×1.043; 4e5e is no stage), a food or build offset (no operator's offset tight across the
 fight).
 
+## Game 1.7's data against logs played on 1.6 (2026-11-28)
+
+At the 1.7 pins (rmxlinux 19d202b, 555me e1c9f3a) Lustrous Carmine's two buffs are stackingType 1 (4 at 1.6.4): 5
+development logs with Camille move (4e5e, 012a, 6339, 9c0b, d572: +1 mismatch in four), 2 of 13 hold-outs differ
+(journal 2026-11-28-14: the measure at both pins, and 4e5e the same under both once that one value is kept). **Ruled
+out:** the other 1.7 changes as causes in these logs (the same code with only Lustrous Carmine at type 4 matches
+1.6.4 in 4e5e); the examples (all 39 the same at both pins). **Still possible:** other 1.7 changes moving the
+hold-outs. **Open:** which data a 1.6 log replays under (each fixture records its pins in
+`provenance.verifiedAgainst`): the lead's call.
+
+## Kay (game 1.7): her first three logs (2026-11-28)
+
+Kit: packages/data/kits/operators/chr_0040_sweetpie.json, report docs/kit-batches/batch-5/chr_0040_sweetpie.md. Logs
+(1.7, parser v60; first checks before any fix): pending/zmdlogs-af7ca2c6337c (the owner's team: Typhoeus, Arcane,
+Liino, Kay with Sweet Deal), pending/zmdlogs-2ca3fd1b7041 (the same four, Sweet Deal), pending/zmdlogs-543f9273c31e
+(Typhoeus, Arcane, Kay with J.E.T., Si). The first checks: Kay 0 plain in all three, every hit off by one factor
+(×0.94 in 543f, ×0.988 in af7c and 2ca3), Typhoeus 4 and Arcane 3 plain in af7c. Fixed the same day: Sweet Deal's
+ATK buff layers (buff_wpn_lance_0017_atkup stackingType 11, maxStackCntKey max_stack: the kit buff's `maxStacks:
+"max_stack"`; the logs list three layers on every teammate), then each log's Kay attribute nodes fitted
+(`buildOverrides`: 0 in af7c and 543f, 2 in 2ca3; fit-build, 543f 21 of 21 clean; the nodes' materials, Kay being
+new). Now Kay 43 plain / 1 mismatch (af7c), 27 / 0 (2ca3), 33 / 4 (543f); Typhoeus 103 and Arcane 61 plain in af7c.
+What her kit reads right: her basic attacks, the combo hit, the forced Nature Burst (`forcedBurst`, at the log's ms
+±10), the bash at 3 Hot Edgy Naives with its forced Combustion ticks, Bottomless Arsenal's layers.
+
+- **The attribute nodes are fitted, not known:** af7c's 0 fits 36 of 56 with one clean hit (her hits sit under listed
+  layers the replay and the log count alike); a weapon level 80 fits 34. **Still possible:** a lower weapon level
+  instead (Sweet Deal's skills [9, 9, 4] allow 80–90). **Next:** a Kay log whose player has her nodes.
+- **543f 30.02 s: the bash ×2.06 (logged 60954), its leap hit ×0.67.** The cast at 22.53 s has no logged bash: the
+  replay keeps its tail (TAILKEPT `no-enemy`: no logged hit of anyone within 1.5 s), so its bash at 24.13 s uses the 3
+  naives, and the 30.02 s bash has none; the log's value fits 3 naives at 30.02 s. **Ruled out:** a bash with no target
+  keeping its naives (the data's FinishBuffAdvanced at frame 48 is on both sides of its IfElse). **Still possible:**
+  the 22.53 s cast cut before its frame 48 (another press or a dodge): the replay's tail rule, not her kit.
+- **Touch salvages and Picnic Snacks** (G1): 4 of 37 logged salvages aren't at a battle skill (2ca3 37 and 50 s, no
+  battle skill at all in that fight); the kit salvages only at the battle skill. The snacks' SP is kit assumption
+  `kay-pickups` (`none` default; in-game test 114).
+- **The combo's landing:** 129–3743 ms after its cast event (median 554 ms, n 45), the projectile's travel (Ti2) and
+  the path by distance (G3: `projhit` 30, `_projhit_2` 14, `_projhit_3` 1); the kit takes the no-jump path, frame 16,
+  and the replay pins the landings to the log.
+
 ## Casts made before their cooldown (2026-11-28)
 
 `zmdlogs decisions --all` at d3efc26: 26 COOLDOWN lines in 17 development logs (replayrun.ts cooldownEarly), 23 combos

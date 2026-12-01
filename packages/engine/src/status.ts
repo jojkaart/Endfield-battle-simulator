@@ -119,6 +119,12 @@ export type HitApplication =
       readonly extraSeconds?: number;
     }
   /**
+   * Forcibly deal an Arts Burst of the element (the hit creates the common burst buff itself,
+   * buff_common_<element>_<element>_triggered: Kay's combo, game 1.7). Its damage, delay and log key are any burst's;
+   * the enemy's infliction stays as it is.
+   */
+  | { readonly kind: "forcedBurst"; readonly element: ArtsElement }
+  /**
    * Consume (absorb) the infliction without a reaction, e.g. a final strike
    * absorbing Heat: only the listed elements, when given; at most `stacks`
    * (the rest stays, with its timer), all when absent.
@@ -480,6 +486,7 @@ export function applyToEnemy(
       events: [{ kind: "reaction", frame, operator, status: app.status, element: ELEMENT_OF[app.status], level, consumed: null, initialHit: false }],
     };
   }
+  if (app.kind === "forcedBurst") return { state: s, events: [{ kind: "burst", frame, operator, element: app.element, inflictionBy: [] }] };
   if (app.kind === "vulnerable") return addVulnerable(s, app.stacks ?? 1, frame, operator, true);
   if (app.kind === "control") {
     const frames = Math.round((app.durationKey ? skillValue(app.durationKey) : (app.seconds ?? 0)) * FPS);

@@ -61,7 +61,8 @@
       "chr_0028_wulfa*",
       "chr_0029_pograni*",
       "chr_0030_zhuangfy*",
-      "chr_0031_mifu*"
+      "chr_0031_mifu*",
+      "chr_0040_sweetpie*"
     ],
     "BuffData": [
       "buff_wpn_*",
@@ -102,7 +103,9 @@
       "buff_chr_0028_wulfa*",
       "buff_chr_0029_pograni*",
       "buff_chr_0030_zhuangfy*",
-      "buff_chr_0031_mifu*"
+      "buff_chr_0031_mifu*",
+      "buff_chr_0040_sweetpie*",
+      "buff_delay_trigger_chr_0040_sweetpie*"
     ]
   }
 }

@@ -1,0 +1,48 @@
+{
+  "$schema": "../../../../schemas/equipment-kit.schema.json",
+  "equipment": "wpn_lance_0018",
+  "sources": [
+    "Raid Comet (6-star polearm, game 1.7; 2 of Kay's 39 ZMDLogs samples, 2026-11-28). Skill 3 sk_wpn_lance_0018 (rmxlinux 19d202b Json/SkillData; SkillPatchTable L9 nature_dmg_up 0.196, nature_dmg_up2 0.336, duration_nature 20 s, spell_dmg_up 0.056, duration_spell 20 s): cardAttributeModifier attribute 54 (Nature DMG) +nature_dmg_up is a stat-panel line, as are skills 1–2.",
+    "abilityEvent 127 (the wielder applies an Arts Burst) + CheckSpellInflictionType mask 8 (Nature) → buff_wpn_lance_0018_naturalup on the wielder: Nature DMG (attribute 54 formulaItem 5) +nature_dmg_up2 for duration_nature; stackingType 11, one layer, priority nature_dmg_up2.",
+    "abilityEvent 142 (OnObtainAtb) + CheckObtainAtbType [3] with the method checked (natural skill SP) → buff_wpn_lance_0018_spellup on the team (CharacterTeamFinder, asChildBuff): attributes 51–54 (Heat, Electric, Cryo, Nature DMG) +spell_dmg_up for duration_spell; stackingType 11, one layer, priority spell_dmg_up."
+  ],
+  "buffs": [
+    {
+      "id": "wpn_lance_0018.nature",
+      "label": "Raid Comet (Nature DMG)",
+      "target": "self",
+      "gameBuff": "buff_wpn_lance_0018_naturalup",
+      "duration": "duration_nature",
+      "modifiers": [{ "attr": 54, "value": "nature_dmg_up2" }]
+    },
+    {
+      "id": "wpn_lance_0018.arts",
+      "label": "Raid Comet (team Arts DMG)",
+      "target": "team",
+      "gameBuff": "buff_wpn_lance_0018_spellup",
+      "duration": "duration_spell",
+      "modifiers": [
+        { "attr": 51, "value": "spell_dmg_up" },
+        { "attr": 52, "value": "spell_dmg_up" },
+        { "attr": 53, "value": "spell_dmg_up" },
+        { "attr": 54, "value": "spell_dmg_up" }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "wpn_lance_0018.nature_burst",
+      "on": { "event": "burst", "elements": ["natural"], "applied": true },
+      "by": "self",
+      "skill": "sk_wpn_lance_0018",
+      "do": [{ "kind": "buff", "buff": "wpn_lance_0018.nature" }]
+    },
+    {
+      "id": "wpn_lance_0018.skill_sp",
+      "on": { "event": "sp", "natural": true, "sourceTypes": [3] },
+      "by": "self",
+      "skill": "sk_wpn_lance_0018",
+      "do": [{ "kind": "buff", "buff": "wpn_lance_0018.arts" }]
+    }
+  ]
+}

@@ -3159,6 +3159,20 @@ bar in a fight, walk away until it refills or not, and start the next fight: is 
 open-world fights would make the start there whatever the last fight left.
 **Reply, e.g.:** `113: stage start 3 full; open world carries over yes`.
 
+### 114. Kay's Picnic Snacks: do players eat them, and does each give SP at once? (ready, if you have Kay; game 1.7)
+
+**Why:** Kay's ultimate throws three Picnic Snacks; the controlled operator touching one heals and recovers 10 SP
+(SkillData `ult_skill_weapon_leave*_abilityrange`, `atb_food`). No log records SP or her heals, so the simulation
+reads them as kit assumption `kay-pickups`: `none` (the default: no snack SP) or `all` (all three eaten as they land,
++30 SP per ultimate). Her thrown weapons are the logs' to decide (her team buff's starts show each salvage: 33 of 37
+logged salvages are at her battle skill), the snacks only the screen.
+**How:** in a fight with Kay, cast her ultimate and watch where the snacks land and the SP bar: (a) how far from the
+enemy do they land (could you eat them without leaving your rotation)? (b) With the SP bar not full, walk the controlled
+operator over all three in a row: does the bar visibly jump (three snacks are 30 SP, about a third of a segment)? (c) In your usual rotation, how many of the three do you eat, and
+how long after the ultimate?
+**Predictions:** `none` if they land out of the way and you leave them; `all` if eating them costs nothing.
+**Reply, e.g.:** `114: 5–8 m away; the bar jumps yes; I eat 2, about 3 s after`.
+
 ## Results
 
 - 2026-11-16 (the owner): 103 (a) a press in Vocalist Stance ends it early (the engine's reading). 104: most bosses are frozen by Imprisonment; some rare ones ignore it. 18, 19, 101, 102: too hard to record by hand; to the logs where they can decide.

@@ -67,6 +67,12 @@ describe("normalizeBattleConst", () => {
     const { maxUltimateSp: _, ...missing } = full;
     expect(() => normalizeBattleConst(missing, "rmxlinux")).toThrow(/missing field "maxUltimateSp"/);
   });
+
+  it("reads an optional key when present and loads without it (1.7 dropped charDmgResistMinValue)", () => {
+    const { charDmgResistMinValue: _, ...without } = full;
+    expect(normalizeBattleConst(full, "rmxlinux").charDmgResistMinValue).toBe(1);
+    expect(normalizeBattleConst(without, "rmxlinux").charDmgResistMinValue).toBeUndefined();
+  });
 });
 
 describe("normalizeOperators", () => {
