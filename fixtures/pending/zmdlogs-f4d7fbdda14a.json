@@ -133499,5 +133499,25 @@
    "operator": "chr_0016_laevat",
    "skill": "chr_0016_laevat_combo_skill"
   }
+ ],
+ "stageFactors": [
+  {
+   "from": 5995,
+   "to": 7484,
+   "factor": 0.2,
+   "why": "Tower 24's boss guarding (indie_battletower024_ex, Bonekrusher Siegeknuckles; no table the project reads has its skills): the hits it blocks read ×0.200, a few at one ms ×1 (Laevatain's three Forged Swords at 45.42 s: two ×0.2, one ×1), so a guard by where the hit comes from, which the replay can't place; every Tower 24 log shows it (c703 4.5–5.8 s, 2495 3.5–4.7 s, 2de9 41.7–42.7 s, 5–11 hits each, not written): 6.00–7.38 s, 13 of 23 hits at ×0.200 (scripts/probes/stage/stage-factors.ts at 5c1e78e; Laevatain, Arcane), Si's combo at ×0.256 and Camille's delayed hit at 6.84 s ×1; from 7.48 s ×1."
+  },
+  {
+   "from": 44445,
+   "to": 45623,
+   "factor": 0.2,
+   "why": "Tower 24's boss guarding (indie_battletower024_ex, Bonekrusher Siegeknuckles; no table the project reads has its skills): the hits it blocks read ×0.200, a few at one ms ×1 (Laevatain's three Forged Swords at 45.42 s: two ×0.2, one ×1), so a guard by where the hit comes from, which the replay can't place; every Tower 24 log shows it (c703 4.5–5.8 s, 2495 3.5–4.7 s, 2de9 41.7–42.7 s, 5–11 hits each, not written): 44.45–45.42 s, 12 of 15 hits at ×0.200 (Laevatain, Camille, Arcane); ×1 to 44.34 s and from 45.62 s."
+  },
+  {
+   "from": 104948,
+   "to": 107890,
+   "factor": 0.2,
+   "why": "Tower 24's boss guarding (indie_battletower024_ex, Bonekrusher Siegeknuckles; no table the project reads has its skills): the hits it blocks read ×0.200, a few at one ms ×1 (Laevatain's three Forged Swords at 45.42 s: two ×0.2, one ×1), so a guard by where the hit comes from, which the replay can't place; every Tower 24 log shows it (c703 4.5–5.8 s, 2495 3.5–4.7 s, 2de9 41.7–42.7 s, 5–11 hits each, not written): 104.95–107.89 s, 32 of 34 hits at ×0.200 (Laevatain, Camille, Si); Arcane's 105.07 s Final Strike and 107.37 s combo entity ×1."
+  }
  ]
 }

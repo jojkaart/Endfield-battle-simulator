@@ -26163,10 +26163,18 @@
    "skill": "chr_0036_jsspsi_combo_skill"
   }
  ],
- "openOffsets": [
+ "stageFactors": [
   {
-   "operator": "chr_0032_lizhiyan",
-   "why": "Ruan Yi's ×0.05 stretches (4.1–23.8 s, 65.3–86.3 s, every operator): a stage or boss phase factor, not a build (the 1.7 refresh, 2026-12-01)"
+   "from": 0,
+   "to": 24045,
+   "factor": 0.05,
+   "why": "Ruan Yi's guard until a mini Stagger break (dung02_bossrush01_03; BuffData buff_common_mini_poise_break_ruanyi, created at a Stagger node, creates buff_eny_0081_ruanyi_P1_weakness_5, which neither source has): every operator's hits at ×0.050 from the first (4.09 s) to 23.84 s (scripts/probes/stage/stage-factors.ts at 5c1e78e: 38 of 49 within 2%, all four operators); from 24.05 s ×1 (the weakness) to the boss leaving at 45.71 s."
+  },
+  {
+   "from": 65302,
+   "to": 86604,
+   "factor": 0.05,
+   "why": "Ruan Yi's guard again after her 20 s away stretch (45.71–65.30 s): every operator's hits at ×0.050 from 65.30 s to 86.29 s (52 of 55 within 2%, all four operators); from 86.60 s ×1 (a second mini break), her Stagger from 88.34 s."
   }
  ]
 }
