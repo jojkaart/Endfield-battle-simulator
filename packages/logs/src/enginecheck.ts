@@ -895,6 +895,10 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
   // that hit's value fits its target's state (`fits`): one no state fits stays log-only, a pairing the placement may
   // have made wrong not counted once more per target (7b54 15.80 s: Si's combo final paired with two slugs' slashes,
   // its slots used up by the slashes' twins).
+  // A twin that killed its target with the landing's own uncapped value and crit counts whatever its state's fit: one
+  // value before two targets' caps is one landing's for sure, and each target's damage is its capped value (9c6e 79.85 s:
+  // Typhoeus's burst, 412,733 uncapped, 143,320 and 33,858 on two Wanderers; the first log-only).
+  const killedBySame = (a: LogHit, b: LogHit) => a.uncapped !== undefined && a.uncapped !== null && a.uncapped > a.value && b.uncapped === a.uncapped && a.uncapped > b.value && a.crit !== null && a.crit === b.crit;
   const targets = fightTargets(c);
   const onOthers = new Map<LandedHit, { hit: LogHit; predicted: number }[]>();
   if (targets && landingPerTarget(fx, c.replay.assume)) {
@@ -902,7 +906,7 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
     for (const [h, p] of primary) {
       const first = matched.get(p.landing);
       const seen = [first, ...(onOthers.get(p.landing) ?? [])].map((x) => (x ? targets.of.get(x.hit)?.target : undefined));
-      if (first && first.hit !== h && (ungated || targets.of.get(h)?.how === "fits") && !seen.includes(targets.of.get(h)?.target)) onOthers.set(p.landing, [...(onOthers.get(p.landing) ?? []), { hit: h, predicted: p.predicted }]);
+      if (first && first.hit !== h && (ungated || targets.of.get(h)?.how === "fits" || killedBySame(h, first.hit)) && !seen.includes(targets.of.get(h)?.target)) onOthers.set(p.landing, [...(onOthers.get(p.landing) ?? []), { hit: h, predicted: p.predicted }]);
     }
   }
   // Landings of logged hits without a reading (Fixed DMG: Si's Artful Intent burst) are still that hit's: a hit the log

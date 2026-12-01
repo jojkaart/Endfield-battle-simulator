@@ -68,6 +68,22 @@ describe("logcasts.ts placeWith: twins on several targets", () => {
 });
 
 
+describe("logcasts.ts placeWith: two kills at one ms of one uncapped value (killTwin)", () => {
+  it("places 6339's two killing finals at 11.31 s as one landing on two slugs, at the final's slot", () => {
+    const fx = fixture("6339");
+    const placement = placeHits(data, fx);
+    // 121,248 uncapped both, capped at 117,149 and 98,788: the first had taken a slash's slot (8), the second the final's.
+    const finals = [...placement.hits].filter(([h]) => h.operator === SI && h.t === 11_308);
+    // (The realignment by value moved the first to the final's slot, its twin with it: realignByValue keeps sameAs.)
+    expect(finals.map(([h, p]) => [h.value, p.index, p.sameAs?.value ?? null])).toEqual([
+      [117_149, 10, null],
+      [98_788, 10, 117_149],
+    ]);
+    const one = placeHits(data, fx, { "several-targets": "one" });
+    expect([...one.hits].filter(([h]) => h.operator === SI && h.t === 11_308).map(([, p]) => p.sameAs ?? null)).toEqual([null, null]);
+  });
+});
+
 describe("logcasts.ts placeWith: a twin by time (byTime)", () => {
   const MIFU = "chr_0031_mifu";
 

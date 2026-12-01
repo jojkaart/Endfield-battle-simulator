@@ -28,7 +28,7 @@ import type { LogFixture, LogHit } from "./zmdlogs.ts";
 
 import type { LoggedCast, Placement } from "./logcasts.ts";
 import { loggedStagger } from "./replaysteps.ts";
-import type { ReplayTargets } from "./targets.ts";
+import { readsTargets, type ReplayTargets } from "./targets.ts";
 import { REPLAY_EDGE_MS, type AppliedStop, type BuffTrace, type Change, type KitWindow, type StackTrace, type StatusTrace, type TriggerTrace, type WindowTrace } from "./replayrecord.ts";
 import { comboHoldSpans, placeHolds, withoutGaps, statusBounds, statusLanes, tickBounds, type ClockWhy, type HoldBound, type PlacedHolds } from "./holds.ts";
 import { type ReplayedCast, assembleCasts, batchedFrame, controlledFromLog, frameOf, listedWithValues, pullingPresses, replayedCasts, replayStops } from "./castassembly.ts";
@@ -645,8 +645,13 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
   // another key, read no crit, so the triggers on crits there read none): each unpinned landing the run's pairing
   // (pairKitLandings, pairStatuses) gives a logged hit whose crit the log gives or the replay reads takes that crit in
   // the run made again (TimelineScenario.pairedCrits), as a pinned landing takes its ref's.
+  // In a fight read per target, the logged hits placed on another hit's landing on another target (PlacedHit.sameAs):
+  // they take their twin's landing (BuffReplay.landing), none of their own (pairKitLandings' `twins`). Not elsewhere: a
+  // single-target fight's twin is a placement's guess the free pairing corrects (207f 22.69 s: Arcane's attack-4 hits,
+  // placed as twins, are her cast's 23.00 / 23.10 s landings).
+  const twinHits = readsTargets(fx, opts.assume) ? new Set(fx.hits.flatMap((h, i) => (placement.hits.get(h)?.sameAs ? [i] : []))) : new Set<number>();
   if (main) {
-    pairedCrits = critPairs(main, pairKitLandings(main.st.hits, fx, kits, casts), pairStatuses(main).landed);
+    pairedCrits = critPairs(main, pairKitLandings(main.st.hits, fx, kits, casts, twinHits), pairStatuses(main).landed);
     if (pairedCrits.length) main = run("never");
   }
   // The bound for buffs a trigger on crits is behind: only needed where some landing's crit isn't logged.
@@ -662,7 +667,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
     }
     // Pinned landings by ref, then each logged hit without one takes the nearest free landing of its operator's with
     // its event (landingpairs.ts: one home for the rule, which a counterfactual replay reads too).
-    landed = pairKitLandings(st.hits, fx, kits, casts);
+    landed = pairKitLandings(st.hits, fx, kits, casts, twinHits);
     ({ landed: statusLanded, read: statusRead } = pairStatuses(main));
     /** The replay's state at a frame (runStateAt). */
     const stateAt = (frame: number): TimelineState => runStateAt({ ctx, checkpoints }, frame);

@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 220 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 221 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -72,6 +72,53 @@ roll is still drawn when the log decides, so every other roll stays where it was
 **Open:** `chance` triggers still roll on seed 1; a landing from a roll isn't marked in the views (friction
 docs/friction/2026-12-01-purrchena.md); 99fb's level/node ridge; Xaihi's amp attribution (docs/open-problems.md
 "Purrchena: what her round left").
+
+## 2026-12-01: Several targets: the one-sided landings ranked, kill twins and twin landings fixed, shielded slugs' casts held back
+
+**Goal:** the lead's question for the several-targets row (6339, 7b54, 9c6e, f574: plain 69.1%, mean |damage error|
+14.3%, log-only 17.2% and replay-only 8.9% of the logged total): the log-only and replay-only landings grouped by
+cause, ranked by their share of the error, a fix where the mechanism is clear and general. Base main at 52d6ea2.
+
+**Found** (`zmdlogs totals <four> --json`, shares summed over the four fights; the ranking with every case is
+docs/open-problems.md "Several targets: the one-sided landings ranked by cause"):
+1. Hits on shielded slugs (Hard 33: 6339, 7b54, f574), about 60 points: what they gave missing (f574's Akekuri combo at
+   10.47 s, no hit or event, shown by Thermite Cutter's and Frontiers' runs from 11.20 / 11.68 s, 477 ms apart like her
+   logged combos' two landings: every hit 12.65–22.03 s ×1.207 low, about 25 points), their landings counted (7b54's
+   Laevatain combo and Si's Inksoul burst, 6339's Laevatain battle skill, about 22), what they enabled missing (6339
+   Si's skipped presses, so no landing for her logged 19.91 s Final Stroke ink, 11.5).
+2. One landing on two targets read as two slots or none, about 21: 6339's 11.31 s finals on two slugs (one uncapped
+   value, the first on a slash's slot), 9c6e's bursts 1 and 21 ms apart, 9c6e's 79.85 s killing twin gated out.
+3. Twins whose value fits no target's state, about 23 (7b54's 47–48 s slashes ×1.26: Arcane's debuffs the third slug
+   lacks; 9c6e's Nature bursts on the other Wanderer).
+4. A tail a twin kept (9c6e 77.70 s, 9.7 replay-only), then smaller cases.
+The hold-outs' log-only isn't this: their largest kind is a physical status the replay doesn't deal (2.08%), "a
+landing a teammate's hit's" 0.36%.
+
+**Done:**
+- logcasts.ts placeWith (a "may touch" edit): two kills of one key within a flush (TWIN_LATER_MS) of one value before
+  their caps (equal at one crit, or the crit factor apart) are one landing's twins (`killTwin`), and a used-up cast's
+  landing one ms after its last is at its ms (`usedNext`); fights read per target only.
+- landingpairs.ts pairKitLandings `twins` and buffreplay.ts replayKitBuffs (a "may touch" edit): a twin takes its
+  twin's landing, never a free one nearby (6339's second final had taken the unlogged slot-9 slash); per-target fights
+  only (in 207f, a single target, the free pairing corrects a placed twin: measured, then restricted).
+- enginecheck.ts fightTotals: a killing twin with its landing's uncapped value and crit counts whatever its fit.
+- tests/target-twins.test.ts, tests/several-targets.test.ts.
+
+**Measured** (`measure --base 52d6ea2 --split commits`; `snapshots:update`: the summary below): only the several-targets
+row moved: plain 69.1 → 69.6%, mean |damage error| 14.3 → 9.0%, as other kit hit 22 → 19; 6339 −15.6 → −4.5%, 9c6e
+−11.3 → −1.4% (plain 307 → 310); development, earlier, verified and the hold-outs unchanged.
+
+**Held back** (another lead's file): docs/tried/2026-12-01-casts-from-sp-buffs.diff, castassembly.ts castsFromSpBuffs:
+a cast shown only by the runs of the buffs its SP grants give (listed-casts `inferred`): on top of the branch the row
+10.4 → 7.5%, f574 −27.4 → −15.7%, plain 33 → 72; nothing else moved. Not adopted: docs/tried/2026-12-01-tail-guard-twins.diff
+(9c6e −6.9 → −7.5%: its 77.70 s burst is a trigger's landing, not the tail's).
+
+**Decisions:** the twin gate stays (`targets-ungated` 14.3 → 14.6% at the base: the shielded slugs' replay-only no
+longer cancelled); the kill-twin rules read the uncapped values, which only a kill gives, so they say "one landing"
+with no state to fit; the shielded slugs' landings stay counted (which landing a shield took the log never says).
+
+**Left:** apply the held-back diff; a press inferred backwards from a logged landing that needs what only it gives
+(6339's Si); the shielded slugs as a span kind; 7b54's third slug's debuffs; 9c6e's 77.70 s burst.
 
 ## 2026-12-01: Kay's combo paths by distance, the salvage fix applied, af7c's Liino offset gone
 
@@ -437,48 +484,3 @@ a full landing overstates a typical fight; the shares as the kit's data (its not
 (any hit marked followsControlled). The far edge at 10 m (only Typhoeus measured; Wulfgard's and Xaihi's 12 m far by
 the rule). Melee unmeasured: a log of Liino beside a melee controlled operator decides it (a log, not an in-game
 test). Friction: docs/friction/2026-11-28-liino-reach.md.
-
-## 2026-11-28: Hits logged at one ms: a trigger's hits inside its crit's handling, Rossi's projectile order, Si's record
-
-**Goal:** the lead's two leads from the logged-crits round (docs/open-problems.md "Logged crits no landing takes"):
-whether the game resolves the triggers of hits batched at one ms after all their damage (Rossi's Wolven Blood in 2fd9
-44.34 s and 4a64 61.13 s), as one engine rule; and what Si's Inksoul record should count (c3c7 62.50, 100.08 s). Base
-main at c29f857.
-
-**Found** (scripts/probes/same-ms/: batches.ts, every log's ms batches and the layers each value implies; wolves.ts;
-inksoul.ts):
-- Not "after the batch": the log's listing is one state for every hit of a ms (the batch's start), but the values
-  step. Every Wolven Ambrage batch the values read (2fd9 43.68 / 44.34, 4a64 61.13, 4e5e 13.31 / 13.41 s) has each
-  Seething Blood extra read its own projectile's layers, and the next projectile both crits' layers more: the extra
-  lands inside the crit's handling (its DamageAction at frame 0 of the buff the handler creates), before the
-  weapon's and the gear set's triggers on that crit. Scheduled, the extras had landed after all four projectiles.
-- The projectiles land 5, 3, 4, 2 (wolf_1–4): {3, 5} at one logged ms and {2, 4} at the next where they split, and
-  the layers rise in that order in every batch below the max the values read (8 batches in 7 logs). The data has no
-  flight times; the kit had 3, 5, 2, 4.
-- A Lift's own damage comes before its applying hit's: in 16 of 16 batches where the Lift crit below the Wolven Blood
-  max (Rossi 12, Chen 4), the applying hit reads the layer that crit made; the data's AirborneAction / CrushAction
-  come before the skill's DamageAction (the Endministrator's gap K1 said the same of her crystals).
-- Si's record: the log's own record fits 54 of 59 single-target bursts within 0.2% (c3c7's three exactly), so its
-  window, owners, crits and multipliers are right; the replay's record over-counts by the replay's teammates' buffs:
-  Xaihi's P1 amp on Si's hits (its data gate, CheckHp ≥ 100% after the crystal's heal, is the kit's interim "always"),
-  Ardelia's Dolly Rush Susceptibility at 48.7–52.3 s, Last Rite's kept attack3 tail.
-
-**Done:** Rossi's kit: Seething Blood's hits `now`, the projectiles' events in landing order; engine assumption
-`status-hit-order` (default `first`, landing.ts landHit): a Lift's, Knockdown's or Crush's damage and its triggers
-before the applying hit's damage (the Endministrator's battle-skill hit now has talent 1 and not talent 2, as 7e19
-shows). Tests in kit-rossi and kit-endministrator (both fail at c29f857).
-
-**Measured** (`measure --base c29f857`, `npm run snapshots:update`): verified plain 78.4 → 78.6%, development 84.7 →
-84.9% (mismatch 4.5%, |damage error| 1.2%), hold-out 82.8 → 83.1% (mismatch 5.1%, |damage error| 5.9 → 6.0%),
-earlier pending 85.6 → 85.8%; no log worse; 2fd9 328 → 338, 9a80 286 → 292, 3f78 151 → 159, 0c14 587 → 593, d572
-1052 → 1058, a9d7 341 → 345. Mixed (plain up, totals a tenth of a point further: 207f, 3f78, 99fb, 7e19, two
-hold-outs): the applying hits now plain at their logged values no longer offset the fights' other errors. The kit
-part alone (`--variant-patch`): every moved log better, hold-out plain +2; `status-hit-order` alone: the rest. Rossi's
-ms-batch hits whose value reads the replay's Wolven Blood count 987 → 1039 of about 1155, Chen's 35 → 39 of 48.
-
-**Held back, not adopted:** the general rule, every trigger's frame-0 hits landed at once (actions.ts runActions,
-the parallel timing agent's file): Rossi's logs as with the kit flag, six others' worse
-(docs/tried/2026-11-28-trigger-hits-at-once.diff).
-
-**Left:** 2fd9 43.68 s, the replay's Stagger bar 1.25 under the log's (its first projectile breaks it, the log's
-second); Xaihi's amp gate, Ardelia's Dolly Rush end and Last Rite's phantom in c3c7.

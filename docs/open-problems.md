@@ -102,6 +102,70 @@ TimelineScenario.loggedChoices); delayed triggers' conditions settled per kit (t
 - The giftbox's landing 1.3 s later in 99fb (heal at 39.61 s, 3.36 s after the 36.25 s press) than the kit's frame 61
   (04d4's at +2.0 s): the projectile's travel, which the data doesn't give.
 
+## Several targets: the one-sided landings ranked by cause (2026-12-01)
+
+**Shows** (base 52d6ea2; `zmdlogs totals <6339 7b54 9c6e f574> --json`, each landing's share of its fight's logged
+total, summed over the four fights, so the row's means are a quarter): mean |damage error| 14.3%, log-only 68.9
+points, replay-only 35.6, |matched| 26.8. Per fight: f574 −27.4% (matched −11.2, log-only −16.3), 6339 −15.6% (−10.0,
++7.8, −13.4), 9c6e −11.3% (−1.3, +12.3, −22.3), 7b54 +2.7% (+4.2, +15.4, −16.9). By cause, largest first (a group's
+points are its landings' shares at the base; journal docs/journal/2026-12-01-04-several-targets-the-one-sided-landings-ranked-kill-twins-and.md):
+
+1. **Hits on shielded slugs** (Hard 33: the casts and landings the game made on a slug whose number shield took them,
+   0 damage, unlogged; 6339, 7b54 and f574 are all Hard 33), about 60 points in three shapes:
+   - **What they gave is missing** (about 25: f574's matched −11.2 and most of its −16.3 log-only): Akekuri's combo
+     at 10.47 s, no hit or event logged, shown by Thermite Cutter's layers and Frontiers listed from 11.20 and 11.68 s
+     (477 ms apart, as her logged combos' landings, 418 / 440 ms, whose SP starts the same runs at 25.80 / 26.22 and
+     39.82 / 40.26 s); without it every hit 12.65–22.03 s read ×1.207 low (`zmdlogs differences f574`: the two buffs
+     "log only" on 43 hits) and no slug's state fitted their twins. **Fix held back** (castassembly.ts, another lead's
+     file): docs/tried/2026-12-01-casts-from-sp-buffs.diff, a cast shown only by its SP grants' buff runs (listed-casts
+     `inferred`): f574 −27.4 → −15.7%, plain 33 → 72, nothing else moved. Apply after the merge.
+   - **Their landings counted** (about 22 replay-only): 7b54 Laevatain's 36.84 s combo (a cast from its event, no hit
+     of her combo anywhere in the log, 6.9), Si's 25.77 s Inksoul burst (3.7), Laevatain's Combustion ticks 39–43 s
+     (2.1), Camille's 3.07 / 3.40 / 33.90 s landings (1.3), Si's 4.40 s burst (0.8); 6339 Laevatain's 32.24 s battle
+     skill's explosion and dots (4.3, the cast placed from its 35.70 s empowered hit alone), Si's 10.83 s burst mark
+     (2.3), Camille's 29.73 s explosion (0.5). Not fixed: which landing a shield took the log never says (still the
+     span kind "Hard 33's Woodcraft Slugs" below describes).
+   - **What they enabled is missing** (11.5 log-only): 6339 Si's presses at 10.91, 14.67 and 18.40 s are SKIPped
+     (no hit, and Artful Intent, her own buff, never listed), so her Final Stroke at 19.08 s is SKIPped too and its ink
+     at 19.91 s on two slugs (60,940 each) has no landing. The logged ink needs Artful Intent, so a battle skill was
+     cast before it. Not fixed (replayrun.ts / castassembly.ts): next, a skipped press made where a later logged landing
+     needs what only it gives (a prerequisite inferred backwards).
+2. **One landing on two targets read as two slots, or as none** (about 21 points; fixed this round, the journal
+   entry): 6339 11.31 s, Si's combo final on two slugs, 121,248 uncapped both, capped at 117,149 and 98,788 (the first
+   on a slash's slot: matched −10.4; the second's landing the unlogged slot-9 slash nearby, counted as 7,461); 9c6e
+   31.088 / 31.089 s and 95.58 / 95.60 s, Typhoeus's burst on both Wanderers 1 and 21 ms apart (5.5 log-only); 9c6e
+   79.85 s, her burst's twin capped at 143,320 gated out as fitting no state (4.3). Now: two kills of one key within a
+   flush of one value before their caps (equal at one crit, or the crit factor apart) and a used-up cast's landing one
+   ms after its last are twins (logcasts.ts placeWith `killTwin`, `usedNext`); a twin takes its twin's landing, not a
+   free one nearby (landingpairs.ts pairKitLandings, its `twins` argument, in a fight read per target only: in 207f, a single target, the free
+   pairing corrects a placed twin); a killing twin of its landing's uncapped value counts whatever its fit
+   (enginecheck.ts fightTotals `killedBySame`). 6339 −15.6 → −4.5%, 9c6e −11.3 → −1.4%.
+3. **Twins whose value fits no target's state** (about 23 log-only, "a landing a teammate's hit's", besides f574's):
+   7b54 47.18–48.06 s, Si's combo slashes on three slugs ×1.26 high in the replay (15.6: Arcane's Doubles and talent
+   Susceptibilities and her weapon's WILL lines, which the third slug lacks and the assignment can't drop: "7b54's
+   partial purges" in "Hard 33's Woodcraft Slugs" below); 9c6e 52.80 and 94.32 s, Typhoeus's Nature bursts on the
+   Wanderer whose Corrosion and infliction the replay has otherwise (7.4). Under `targets-ungated` they count: the row
+   14.3 → 14.6% at the base (7b54 +2.7 → +20.6%, the shielded slugs' replay-only no longer cancelled), so the gate
+   stays.
+4. **A tail a twin kept** (9.7 replay-only): 9c6e 77.70 s, Typhoeus's floating attack 1 kept (TAILKEPT `shown-free`)
+   for her combo's 78.88 s persistent damage on the second Wanderer, a twin no cast's landing holds. Leaving twins
+   out of the guard (docs/tried/2026-12-01-tail-guard-twins.diff) cuts the cast but not its 314,793 burst, a trigger's
+   landing on the Power Shot: 9c6e −6.9 → −7.5%, not adopted. Still possible: the game's Nature on both Wanderers
+   consumed by Arcane's 77.46 s bursts before the Power Shot's burst is due.
+5. **Smaller:** 6339 Laevatain's 29.26 s combo hit (1.9, "Hard 33's Woodcraft Slugs"); f574 Mi Fu's attack-4 hit 2
+   (14,946) placed on a 1,000 slot at 24.97 and 33.40 s; f574 38.9–42.8 s every hit ×1.02–1.26 (Akekuri's combo
+   ×1.26, a buff the replay lacks on the last slug); f574 20.70 s Chen Qianyu's battle skill on three slugs, none fits.
+
+**The hold-outs' log-only (4.7%) is not this:** their largest kind is "a status the replay didn't deal near the
+logged hit · physical" (2.08%, unchanged), and "a landing a teammate's hit's" is 0.36% there; no rule of this round
+moved a hold-out's total (aggregates).
+
+**Ruled out:** counting every twin (`targets-ungated`, above); the twin-landing rule in single-target fights (207f's
+attack-4 twins).
+
+**Next:** apply docs/tried/2026-12-01-casts-from-sp-buffs.diff; then the prerequisite press (6339's Si); then the
+shielded slugs' landings as a span kind of the replay.
+
 ## Fight-wide factor stretches and element-less log buffs (2026-11-28)
 
 **Element masks: fixed** — docs/journal/2026-11-28-14-factor-stretches-and-element-masks.md (a log-only buff
@@ -2848,7 +2912,8 @@ replay-only; the same at 47.29 s). Now a batch of alike hits is `targets` hits p
 logcasts.ts placeWith `batch`; `later`: a third slug's final 125 ms after two slugs'): 7b54 +26.8 → −3.3%, plain
 99 → 115. `zmdlogs casts --choices` names each twin's rule; `zmdlogs hits --json` each hit's target.
 
-**What remains one-sided, and why** (`zmdlogs totals <fixture> --kinds`, after the twins):
+**What remains one-sided, and why** (`zmdlogs totals <fixture> --kinds`, after the twins; the four fights' one-sided
+landings ranked by cause on 2026-12-01: "Several targets: the one-sided landings ranked by cause" above):
 - **7b54:** the twins of its 47.2–48.1 s combo (three slugs) are log-only "a landing a teammate's hit's": every slug's
   slash reads ×1.26 high (5445 against 6840: Si's gear set's Yinglung's Edge ×3 and Arcane's Doubles Susceptibility in
   the replay, which the log lists otherwise), so no target's state fits and the gated totals don't copy them
