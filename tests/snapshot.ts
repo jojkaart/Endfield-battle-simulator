@@ -7,10 +7,16 @@ import { closeSync, existsSync, openSync, readFileSync, rmSync, writeFileSync } 
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const DIR = join(resolve(dirname(fileURLToPath(import.meta.url))), "snapshots");
-
 /** Whether this run writes the snapshots instead of checking them. */
 export const UPDATING = process.env.EFSIM_UPDATE_SNAPSHOTS === "1";
+
+/**
+ * The snapshot directory: tests/snapshots/, or when updating, the staging directory scripts/snapshots.ts names in
+ * EFSIM_SNAPSHOT_DIR (round 28, the hover report point 5: a smoke queued beside snapshots:update took its snapshot
+ * commit while the files were emptied for the rewrite, and failed on every example; now the tree's files are replaced
+ * only at the end, each by a rename).
+ */
+const DIR = UPDATING && process.env.EFSIM_SNAPSHOT_DIR ? resolve(process.env.EFSIM_SNAPSHOT_DIR) : join(resolve(dirname(fileURLToPath(import.meta.url))), "snapshots");
 
 export const UPDATE_HINT = "if the change is deliberate, run `npm run snapshots:update` and commit the snapshot's diff with the reason";
 

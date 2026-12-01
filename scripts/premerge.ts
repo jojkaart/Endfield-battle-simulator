@@ -26,16 +26,22 @@
 // stopped it: not a verdict), whatever the outcome: wait for that. "pass" only when every step passed
 // (scripts/done-line.ts). Its run state: scratch/runs/premerge.json (node scripts/runstate.ts).
 //
-// Usage: node scripts/premerge.ts [base] [--keep-going]   (base: main by default; scripts/premerge.sh does the same)
-//        node scripts/premerge.ts --only step,step [--keep-going]   just those steps (journal, typecheck, lint, test,
-//                                                                   logs, tools): no preconditions, no accuracy
-//                                                                   compare; its line `EFSIM-DONE premerge-only …`
+// - A suite step (test, logs) that passed at the same tree before (round 28: a clean checkout's HEAD^{tree}, kept in
+//   the git directory's efsim-premerge-passes.jsonl by any worktree's premerge or verify-at) isn't run again: the
+//   table says where and when it passed. --no-reuse runs it anyway.
+//
+// Usage: node scripts/premerge.ts [base] [--keep-going] [--no-reuse]   (base: main by default; scripts/premerge.sh
+//                                                                   does the same)
+//        node scripts/premerge.ts --only step,step [--keep-going] [--no-reuse]   just those steps (journal,
+//                                                                   typecheck, lint, test, logs, tools): no
+//                                                                   preconditions, no accuracy compare; its line
+//                                                                   `EFSIM-DONE premerge-only …`
 // Exit code 0 only when every precondition and step passed.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { loadavg, tmpdir } from "node:os";
-import { dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mainCheckoutOf } from "../packages/data/src/checkout.ts";
 import { printHelp } from "./usage.ts";
@@ -131,9 +137,72 @@ const reporters = () => ["--reporter=default", ...(process.stdout.isTTY ? [] : [
 /** A command under the shared test lock (scripts/testlock.ts as a child: a signal to premerge stops it and releases its ticket). */
 export const locked = (command: readonly string[]): string[] => ["node", "scripts/testlock.ts", "--kind", "premerge", "--who", "premerge", "--", ...command];
 
-async function runStep(step: Step, scratch: string, run: Runner): Promise<Outcome> {
+/**
+ * A suite step's pass, kept so a premerge of the same tree doesn't run it again (round 28: premerge's vitest steps
+ * were 1250 of the lock's minutes in a day, and `verify-at` at a commit followed by premerge at the same commit ran
+ * each suite twice): the step, the commit's tree (HEAD^{tree} of a clean checkout, so the content, whichever commit or
+ * worktree), when and where it passed.
+ */
+export interface Pass {
+  readonly step: string;
+  readonly tree: string;
+  readonly at: number;
+  readonly worktree: string;
+}
+
+/** The passes file beside the test lock (every worktree's), or undefined outside git. */
+export function passesFile(root = ROOT): string | undefined {
+  const r = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: root, encoding: "utf8" });
+  return r.status === 0 ? join(r.stdout.trim(), "efsim-premerge-passes.jsonl") : undefined;
+}
+
+/** The checkout's tree when it is clean (the data links aside), else undefined: only a clean tree's pass is kept or reused. */
+export function cleanTree(root = ROOT): string | undefined {
+  const status = spawnSync("git", ["status", "--porcelain", "--ignore-submodules=all"], { cwd: root, encoding: "utf8" });
+  if (status.status !== 0 || status.stdout.trim()) return undefined;
+  const tree = spawnSync("git", ["rev-parse", "HEAD^{tree}"], { cwd: root, encoding: "utf8" });
+  return tree.status === 0 ? tree.stdout.trim() : undefined;
+}
+
+/** The kept pass of a step at a tree (the latest), if any. */
+export function findPass(file: string | undefined, step: string, tree: string | undefined): Pass | undefined {
+  if (!file || !tree || !existsSync(file)) return undefined;
+  let found: Pass | undefined;
+  for (const line of readFileSync(file, "utf8").split("\n")) {
+    if (!line) continue;
+    try {
+      const p = JSON.parse(line) as Pass;
+      if (p.step === step && p.tree === tree) found = p;
+    } catch {
+      // a line being written
+    }
+  }
+  return found;
+}
+
+/** Keeps a step's pass at a tree. */
+export function recordPass(file: string | undefined, pass: Pass): void {
+  if (!file) return;
+  try {
+    appendFileSync(file, JSON.stringify(pass) + "\n");
+  } catch {
+    // only a shortcut for the next premerge
+  }
+}
+
+/** The steps whose pass is kept and reused: the two suites (the lock's time), not the seconds-long ones. */
+export const REUSED: ReadonlySet<string> = new Set(["test", "logs"]);
+
+async function runStep(step: Step, scratch: string, run: Runner, reuse = true): Promise<Outcome> {
   const start = performance.now();
   const before = load();
+  const tree = REUSED.has(step.name) ? cleanTree() : undefined;
+  const kept = reuse ? findPass(passesFile(), step.name, tree) : undefined;
+  if (kept) {
+    const note = `passed at this tree (${(tree as string).slice(0, 9)}) already, ${new Date(kept.at).toISOString().slice(0, 16)} in ${kept.worktree}: not run again (--no-reuse runs it)`;
+    process.stdout.write(`\n=== premerge: ${step.name}: ${note}\n`);
+    return { step: step.name, ok: true, seconds: 0, note };
+  }
   process.stdout.write(`\n=== premerge: ${step.name} (${step.command.join(" ")}), load ${before}\n`);
   let ok: boolean;
   let note = "";
@@ -162,6 +231,8 @@ async function runStep(step: Step, scratch: string, run: Runner): Promise<Outcom
   }
   const seconds = (performance.now() - start) / 1000;
   process.stdout.write(`=== premerge: ${step.name} ${ok ? "passed" : "FAILED"} in ${seconds.toFixed(0)} s (load ${before} → ${load()})\n`);
+  // Kept only when the tree was clean before and is the same after (nothing edited while it ran).
+  if (ok && tree && cleanTree() === tree) recordPass(passesFile(), { step: step.name, tree, at: Date.now(), worktree: basename(ROOT) });
   return { step: step.name, ok, seconds, note };
 }
 
@@ -173,7 +244,7 @@ export function table(outcomes: readonly Outcome[]): string {
 }
 
 /** Every step (or those of `only`), the gates skipping the rest on failure unless keepGoing; the table; 0 when all passed. */
-async function runSteps(steps: readonly Step[], keepGoing: boolean, run: Runner): Promise<number> {
+async function runSteps(steps: readonly Step[], keepGoing: boolean, run: Runner, reuse = true): Promise<number> {
   const scratch = mkdtempSync(join(tmpdir(), "efsim-premerge-"));
   try {
     const outcomes: Outcome[] = [];
@@ -183,7 +254,7 @@ async function runSteps(steps: readonly Step[], keepGoing: boolean, run: Runner)
         outcomes.push({ step: s.name, ok: false, seconds: 0, note: `skipped: ${gateFailed} failed (--keep-going runs it anyway)` });
         continue;
       }
-      const o = await runStep(s, scratch, run);
+      const o = await runStep(s, scratch, run, reuse);
       outcomes.push(o);
       if (!o.ok && GATES.has(s.name) && !keepGoing) gateFailed = s.name;
     }
@@ -214,7 +285,7 @@ function dirtyTree(): string | undefined {
 }
 
 /** The preconditions, the steps and the accuracy compare: premerge's exit status. */
-async function premerge(base: string, keepGoing: boolean, run: Runner): Promise<number> {
+async function premerge(base: string, keepGoing: boolean, run: Runner, reuse = true): Promise<number> {
   const fail = (message: string) => {
     process.stderr.write(message + "\n");
     return 1;
@@ -235,7 +306,7 @@ async function premerge(base: string, keepGoing: boolean, run: Runner): Promise<
   if (missingJournal(git(["diff", "--name-only", mergeBase, "HEAD"]).split("\n").filter(Boolean))) {
     return fail('premerge: the branch changes code, kits or examples but adds no journal entry (npm run journal:new -- "Title")');
   }
-  const status = await runSteps(STEPS, keepGoing, run);
+  const status = await runSteps(STEPS, keepGoing, run, reuse);
   // The branch's accuracy change (docs/accuracy.md, from the verdict snapshots) for the reviewer.
   await run(["node", "scripts/accuracy.ts", "--compare", mergeBase]);
   if (status !== 0) return fail("premerge: not ready: a step failed (the table above)");
@@ -245,21 +316,22 @@ async function premerge(base: string, keepGoing: boolean, run: Runner): Promise<
 
 async function main(argv: string[]): Promise<number> {
   const keepGoing = argv.includes("--keep-going");
+  const reuse = !argv.includes("--no-reuse");
   const i = argv.indexOf("--only");
   if (i >= 0) {
     const only = new Set((argv[i + 1] ?? "").split(","));
     const steps = STEPS.filter((s) => only.has(s.name));
     if (steps.length !== only.size) throw new Error(`--only takes steps from: ${STEPS.map((s) => s.name).join(", ")}`);
-    return doneJob("premerge-only", argv.join(" "), (run) => runSteps(steps, keepGoing, run));
+    return doneJob("premerge-only", argv.join(" "), (run) => runSteps(steps, keepGoing, run, reuse));
   }
   const positional = argv.filter((a) => !a.startsWith("--"));
-  const unknown = argv.filter((a) => a.startsWith("--") && a !== "--keep-going");
+  const unknown = argv.filter((a) => a.startsWith("--") && a !== "--keep-going" && a !== "--no-reuse");
   if (unknown.length || positional.length > 1) {
-    process.stderr.write("usage: node scripts/premerge.ts [base] [--keep-going] | --only step,step [--keep-going]\n");
+    process.stderr.write("usage: node scripts/premerge.ts [base] [--keep-going] [--no-reuse] | --only step,step [--keep-going] [--no-reuse]\n");
     return 2;
   }
   const base = positional[0] ?? "main";
-  return doneJob("premerge", `against ${base}`, (run) => premerge(base, keepGoing, run));
+  return doneJob("premerge", `against ${base}`, (run) => premerge(base, keepGoing, run, reuse));
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

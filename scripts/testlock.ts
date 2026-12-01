@@ -22,6 +22,12 @@
 // to SINGLE_SLOTS of them run at once, in queue order; anything else in the main lane (a premerge, a test suite, a long
 // job) takes it exclusively and waits for them, as for one long job. A short job joins a single job as it does a long
 // one, while at most one single job runs; with a short job running, only one single job starts.
+// Round 28 (the lock's history: 1117 min of waits in a day, half of them short jobs behind short jobs, and short jobs
+// waiting out whole premerges): a short job queued ahead of a premerge step, a test suite or an exclusive job that
+// hasn't started goes first (each premerge step took the lock again within a second of the last, so a short job
+// queued meanwhile waited for every step of every premerge in the queue); a quick short job (expected QUICK_MS or less
+// by the history: team-ab's identity check, smoke, a merge's related tests) counts as arriving QUICK_HEAD_START
+// earlier; `--status` lists the tickets in the order the lanes are expected to start them (runSchedule).
 // Tickets of dead processes (or of an earlier boot: a container restart) are pruned by whoever reads the queue.
 // While waiting, a heartbeat line on stderr every HEARTBEAT_MS says who holds the lock and for how long, how many are
 // ahead and the estimated wait (from the durations of earlier runs of the same jobs: <lock>.history.jsonl).
@@ -73,7 +79,19 @@ export interface Ticket {
   readonly label?: string;
   /** A long job that no short job may run beside (a timing run: with-lock --exclusive). */
   readonly exclusive?: true;
+  /** Its expected run time when queued (expectedMs, ms): a quick short job goes ahead of longer ones (QUICK_MS). */
+  readonly expected?: number;
 }
+
+/**
+ * A quick short job (round 28, the lock history: 559 of 1117 min of waits were short jobs behind short jobs, most of
+ * them a one-minute team-ab or a two-minute smoke behind 5–8 min measures): one expected to run QUICK_MS or less goes
+ * ahead of the other short jobs that arrived up to QUICK_HEAD_START before it (shortest first, with the same aging as
+ * the kinds' head start: a measure that has waited longer goes first).
+ */
+export const QUICK_MS = 3 * 60_000;
+export const QUICK_HEAD_START = 15 * 60_000;
+const quick = (t: Ticket) => t.kind === "short" && t.expected !== undefined && t.expected <= QUICK_MS;
 
 /**
  * Fair shares between worktrees (round 5, after one agent's chain of a dozen rule searches held every other agent's
@@ -94,7 +112,7 @@ function fairRank(tickets: readonly Ticket[], t: Ticket): number {
  * share (FAIR_MS per earlier waiting ticket of its own); ties by arrival, pid.
  */
 export function queueOrder(tickets: readonly Ticket[]): Ticket[] {
-  const key = new Map(tickets.map((t) => [t, t.arrival - HEAD_START[t.kind] + fairRank(tickets, t) * FAIR_MS]));
+  const key = new Map(tickets.map((t) => [t, t.arrival - HEAD_START[t.kind] - (quick(t) ? QUICK_HEAD_START : 0) + fairRank(tickets, t) * FAIR_MS]));
   return [...tickets].sort(
     (a, b) =>
       (a.claimed !== undefined ? 0 : 1) - (b.claimed !== undefined ? 0 : 1) ||
@@ -134,20 +152,31 @@ export function mayGo(order: readonly Ticket[], mine: Ticket): boolean {
   }
   if (mainLane(mine)) {
     const head = order.find(mainLane);
-    return head !== undefined && same(head, mine);
+    if (head === undefined || !same(head, mine)) return false;
+    // Round 28 (the hover report point 4): a short job queued ahead of a premerge step, a test suite or an exclusive
+    // job goes first (they take the side lane's flock too, so they would only wait for it there).
+    return !takesSideLane(mine) || !order.slice(0, order.findIndex((t) => same(t, mine))).some((t) => !mainLane(t) && t.claimed === undefined);
   }
   const shorts = order.filter((t) => !mainLane(t));
   if (shorts.some((t) => t.claimed !== undefined && !same(t, mine))) return false;
   const first = shorts.find((t) => t.claimed === undefined) ?? shorts[0];
   if (!first || !same(first, mine)) return false;
+  if (order.some((t) => mainLane(t) && t.claimed !== undefined && !shortMayJoin(t, order))) return false;
   const head = order.find(mainLane);
-  return head === undefined || shortMayJoin(head, order);
+  if (head === undefined || shortMayJoin(head, order)) return true;
+  // A main-lane head it can't run beside that hasn't started yet: the short job goes first when it is ahead of it in
+  // the queue (round 28: each premerge step took the lock again within a second of the last, ahead of short jobs
+  // queued since before it, so a two-minute smoke waited out every premerge in the queue).
+  return head.claimed === undefined && order.findIndex((t) => same(t, mine)) < order.findIndex((t) => same(t, head));
 }
+
+/** A main-lane ticket no short job runs beside (it takes the side lane's flock too): a premerge, a test suite, an exclusive job. */
+const takesSideLane = (t: Ticket) => t.kind === "premerge" || t.kind === "tests" || (t.kind === "job" && t.exclusive === true);
 
 /**
  * The tickets a ticket waits for (each until it ends): those ahead of it in its lane (a single-threaded job: the
- * others ahead, and the single-threaded ones ahead past its slots), and for a short job a main-lane head it can't run
- * beside.
+ * others ahead, and the single-threaded ones ahead past its slots; a premerge, test suite or exclusive job: the short
+ * jobs ahead too), and for a short job the main-lane tickets ahead of it it can't run beside.
  */
 export function waitingFor(order: readonly Ticket[], mine: Ticket): Ticket[] {
   const at = order.findIndex((t) => same(t, mine));
@@ -156,9 +185,60 @@ export function waitingFor(order: readonly Ticket[], mine: Ticket): Ticket[] {
     const singles = ahead.filter((t) => t.kind === "single");
     return [...ahead.filter((t) => mainLane(t) && t.kind !== "single"), ...singles.slice(0, Math.max(0, singles.length - singleSlots(order) + 1))];
   }
-  if (mainLane(mine)) return ahead.filter(mainLane);
+  if (mainLane(mine)) return takesSideLane(mine) ? ahead : ahead.filter(mainLane);
   const head = order.find(mainLane);
-  return [...ahead.filter((t) => !mainLane(t)), ...(head && !shortMayJoin(head, order) ? [head] : [])];
+  if (head && shortMayJoin(head, order) && !order.some((t) => mainLane(t) && t.claimed !== undefined && !shortMayJoin(t, order))) return ahead.filter((t) => !mainLane(t));
+  return [...ahead.filter((t) => !mainLane(t)), ...ahead.filter((t) => mainLane(t) && !shortMayJoin(t, order))];
+}
+
+/**
+ * When each ticket of a queue is expected to start (ms from now), by playing the queue forward (round 28, the hover
+ * report point 4: `--status` listed the queue's order, not the order the lanes run in): the tickets that may go
+ * start, the earliest to end (expectedMs, less what a holder has run) ends, and so on. A ticket that never could go
+ * (a stuck queue) is left out.
+ */
+export function runSchedule(order: readonly Ticket[], history: readonly Past[], now = Date.now()): Map<Ticket, number> {
+  const starts = new Map<Ticket, number>();
+  const original = new Map<Ticket, Ticket>();
+  let tickets = order.map((t) => {
+    const copy = { ...t };
+    original.set(copy, t);
+    return copy;
+  });
+  const ends = new Map<Ticket, number>();
+  for (const t of tickets) {
+    if (t.claimed === undefined) continue;
+    starts.set(original.get(t) as Ticket, 0);
+    ends.set(t, Math.max(30_000, expectedMs(history, t) - (now - t.claimed)));
+  }
+  let clock = 0;
+  for (let guard = 0; guard < 4 * order.length + 4; guard++) {
+    let started = true;
+    while (started) {
+      started = false;
+      const q = queueOrder(tickets);
+      for (const t of q) {
+        if (t.claimed !== undefined || !mayGo(q, t)) continue;
+        const claimed = { ...t, claimed: now + clock };
+        original.set(claimed, original.get(t) as Ticket);
+        // A premerge, test suite or exclusive job that heads the main lane while a short job runs holds it, but its
+        // flock chain waits for the side lane: it starts when the short job ends.
+        const shortEnds = takesSideLane(t) ? tickets.filter((x) => x.kind === "short" && x.claimed !== undefined).map((x) => ends.get(x) as number) : [];
+        const start = Math.max(clock, ...shortEnds);
+        tickets = tickets.map((x) => (x === t ? claimed : x));
+        starts.set(original.get(t) as Ticket, start);
+        ends.set(claimed, start + expectedMs(history, t));
+        started = true;
+        break;
+      }
+    }
+    const running = tickets.filter((t) => t.claimed !== undefined);
+    if (!running.length) break;
+    const next = running.reduce((a, b) => ((ends.get(a) as number) <= (ends.get(b) as number) ? a : b));
+    clock = ends.get(next) as number;
+    tickets = tickets.filter((t) => t !== next);
+  }
+  return starts;
 }
 
 /**
@@ -265,8 +345,13 @@ export function expectedMs(history: readonly Past[], t: Pick<Ticket, "kind" | "l
   return runs.length ? (runs[Math.floor((runs.length - 1) / 2)] as number) : DEFAULT_MS[t.kind];
 }
 
-/** The estimated wait of a ticket: what is left of each ticket it waits for (waitingFor), by expectedMs (ms). */
+/**
+ * The estimated wait of a ticket (ms): when it starts as the queue plays forward (runSchedule); for a queue that
+ * never lets it go, what is left of each ticket it waits for (waitingFor), by expectedMs.
+ */
 export function estimateWait(order: readonly Ticket[], mine: Ticket, history: readonly Past[], now = Date.now()): number {
+  const starts = runSchedule(order, history, now);
+  for (const [t, ms] of starts) if (same(t, mine)) return ms;
   return waitingFor(order, mine).reduce((s, t) => s + Math.max(t.claimed !== undefined ? 30_000 : 0, expectedMs(history, t) - (t.claimed !== undefined ? now - t.claimed : 0)), 0);
 }
 
@@ -352,9 +437,10 @@ export function describeTicket(t: Ticket): string {
 export function queueEstimate(kind: LockKind, label: string, now = Date.now()): { readonly waitMs: number; readonly runMs: number } | null {
   const lock = testLockFile();
   if (!lock) return null;
-  const mine: Ticket = { pid: -1, boot: bootId(), kind, worktree: basename(ROOT), command: label, arrival: now, label };
-  const order = queueOrder([...liveTickets(queueDir(lock)).map((x) => x.ticket), mine]);
   const history = readHistory(lock);
+  const base: Ticket = { pid: -1, boot: bootId(), kind, worktree: basename(ROOT), command: label, arrival: now, label };
+  const mine: Ticket = { ...base, expected: expectedMs(history, base) };
+  const order = queueOrder([...liveTickets(queueDir(lock)).map((x) => x.ticket), mine]);
   return { waitMs: estimateWait(order, mine, history, now), runMs: expectedMs(history, mine) };
 }
 
@@ -372,13 +458,24 @@ export function queueStatus(now = Date.now()): string {
   const history = readHistory(lock);
   const free = spawnSync("flock", ["-n", lock, "true"]).status === 0;
   const head = free ? "test lock: free" : order[0]?.claimed !== undefined ? "test lock: held" : "test lock: held by a process without a ticket (older scripts in another worktree)";
-  return [
-    `${head}; ${order.length} ticket(s)`,
-    ...order.map((t, i) => {
-      const state = t.claimed !== undefined ? `holding for ${minutes(now - t.claimed)} (expected ~${minutes(expectedMs(history, t))})` : `waiting for ${minutes(now - t.arrival)} (~${minutes(estimateWait(order, t, history, now))} more)`;
-      return `  ${i + 1}. ${describeTicket(t)}, ${state}, pid ${t.pid}`;
-    }),
-  ].join("\n");
+  return [`${head}; ${order.length} ticket(s), in the order they are expected to start`, ...statusLines(order, history, now)].join("\n");
+}
+
+/** queueStatus's ticket lines: in the order the lanes are expected to start them (runSchedule), each with its state. */
+export function statusLines(order: readonly Ticket[], history: readonly Past[], now = Date.now()): string[] {
+  const starts = runSchedule(order, history, now);
+  const at = (t: Ticket) => starts.get(t) ?? Infinity;
+  return [...order]
+    .sort((a, b) => at(a) - at(b))
+    .map((t, i) => {
+      const lane = t.kind === "short" ? "side lane" : "main lane";
+      const start = at(t);
+      const state =
+        t.claimed !== undefined
+          ? `holding for ${minutes(now - t.claimed)} (expected ~${minutes(expectedMs(history, t))})`
+          : `waiting for ${minutes(now - t.arrival)}, ${start === Infinity ? "start not foreseen" : `starts in ~${minutes(start)}`}`;
+      return `  ${i + 1}. ${describeTicket(t)}, ${lane}, ${state}, pid ${t.pid}`;
+    });
 }
 
 
@@ -426,10 +523,11 @@ class Waiter {
     this.dir = queueDir(lock);
     mkdirSync(this.dir, { recursive: true });
     const arrival = Date.now();
-    this.mine = { pid: process.pid, boot: bootId(), kind: opts.kind, worktree: basename(ROOT), command: command.join(" "), arrival, label: opts.label ?? jobLabel(command), ...(opts.exclusive ? { exclusive: true as const } : {}) };
+    this.history = readHistory(lock);
+    const base = { pid: process.pid, boot: bootId(), kind: opts.kind, worktree: basename(ROOT), command: command.join(" "), arrival, label: opts.label ?? jobLabel(command), ...(opts.exclusive ? { exclusive: true as const } : {}) };
+    this.mine = { ...base, expected: expectedMs(this.history, base) };
     this.file = join(this.dir, `${arrival}-${process.pid}.json`);
     writeFileSync(this.file, JSON.stringify(this.mine));
-    this.history = readHistory(lock);
     this.lastBeat = arrival;
   }
 

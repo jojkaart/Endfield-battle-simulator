@@ -1,10 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { GATES, locked, missingJournal, slowest, STEPS, table, timeoutOnlyFiles, type VitestReport } from "../scripts/premerge.ts";
-import { codeKey, codeKeyAt, codeMoved, MEASURED_CODE, measuredCode, testsNaming, testsOverEveryLog } from "../scripts/snapshots.ts";
+import { findPass, GATES, locked, missingJournal, recordPass, REUSED, slowest, STEPS, table, timeoutOnlyFiles, type VitestReport } from "../scripts/premerge.ts";
+import { codeKey, codeKeyAt, codeMoved, MEASURED_CODE, measuredCode, publishStaged, testsNaming, testsOverEveryLog } from "../scripts/snapshots.ts";
 
 const file = (name: string, results: { status: string; failureMessages?: string[] }[], status = results.some((r) => r.status === "failed") ? "failed" : "passed", message = ""): VitestReport["testResults"][number] => ({
   name,
@@ -172,6 +172,51 @@ describe("snapshots:update --from-measure", () => {
       expect("problem" in m ? m.problem : m.key).toBe("k");
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+// Round 28 (the hover report point 5): the suites write into a staging directory, published at the end by renames.
+describe("snapshots:update's staging", () => {
+  it("publishes every staged file, and nothing when a suite left a file empty", () => {
+    const root = mkdtempSync(join(tmpdir(), "snapshots-stage-"));
+    try {
+      const [stage, dir] = [join(root, "stage"), join(root, "snapshots")];
+      mkdirSync(stage);
+      mkdirSync(dir);
+      writeFileSync(join(dir, "a.json"), '{"x": 1}\n');
+      writeFileSync(join(dir, "b.json"), '{"y": 1}\n');
+      writeFileSync(join(stage, "a.json"), '{"x": 2}\n');
+      writeFileSync(join(stage, "b.json"), "{}\n");
+      expect(publishStaged(stage, dir, ["a.json", "b.json"])).toBe(1);
+      expect(readFileSync(join(dir, "a.json"), "utf8")).toBe('{"x": 1}\n');
+      writeFileSync(join(stage, "b.json"), '{"y": 2}\n');
+      expect(publishStaged(stage, dir, ["a.json", "b.json"])).toBe(0);
+      expect([readFileSync(join(dir, "a.json"), "utf8"), readFileSync(join(dir, "b.json"), "utf8")]).toEqual(['{"x": 2}\n', '{"y": 2}\n']);
+      expect(readdirSync(dir).sort()).toEqual(["a.json", "b.json"]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+// Round 28: a suite step's pass at a tree is kept, and a premerge of the same tree doesn't run it again.
+describe("premerge's kept passes", () => {
+  it("finds the latest pass of a step at a tree, and none at another tree or step", () => {
+    const root = mkdtempSync(join(tmpdir(), "premerge-passes-"));
+    try {
+      const file = join(root, "passes.jsonl");
+      expect(findPass(file, "test", "t1")).toBeUndefined();
+      recordPass(file, { step: "test", tree: "t1", at: 1, worktree: "w1" });
+      recordPass(file, { step: "logs", tree: "t1", at: 2, worktree: "w1" });
+      recordPass(file, { step: "test", tree: "t1", at: 3, worktree: "w2" });
+      expect(findPass(file, "test", "t1")).toMatchObject({ at: 3, worktree: "w2" });
+      expect(findPass(file, "test", "t2")).toBeUndefined();
+      expect(findPass(file, "tools", "t1")).toBeUndefined();
+      expect(findPass(file, "test", undefined)).toBeUndefined();
+      expect([...REUSED].sort()).toEqual(["logs", "test"]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 });
