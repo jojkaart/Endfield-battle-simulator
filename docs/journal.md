@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 223 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 224 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -45,6 +45,59 @@ Pogranichnik, Last Rite, Wulfgard 1 each. None for Estella, Yvonne, Da Pan, Catc
 
 **Dead ends:** the first snapshots:update failed on the offsets screen (9 min), queued again after the open entries.
 Friction: docs/friction/2026-12-01-1-7-log-refresh.md.
+
+## 2026-12-01: Hard 33's shielded slugs: Si's Artful Intent carried past its slug's death, shielded casts a reading
+
+**Goal:** the several-targets row's largest cause (docs/open-problems.md "Several targets: the one-sided landings
+ranked by cause", item 1: hits on Hard 33's number-shielded slugs, about 60 points over the four fights): what a
+shielded hit still does, the shielded stretch in the replay, 6339's skipped Si presses. Base main 2747fdf.
+
+**Found:**
+- **The shield, from the data:** buff_common_eny_numshield adds −9999 in the product zone (the hit deals 0), its
+  abilityEvent 101 only shakes the count's UI, and it carries none of the immunity tags buff_common_full_immune adds to
+  buff_common_damage_immune's (status and control immunity): only the damage is taken. The count at 0
+  (buff_common_enemy_numshield_zero) gives the team 20 SP and ends the slug's shield buffs. From the logs: a shielded
+  hit applies its debuff (6339: Camille's 13.63 s battle skill, no hit logged, her fire Susceptibility listed from
+  14.089 s on the next slug's hits) and its SP runs the buffs it gives (f574's Akekuri combo, castsFromSpBuffs).
+  Whether it inflicts no log decides (Camille's weapon Heat DMG, which needs an infliction, isn't listed at 14.09 s).
+- **6339's Si was not a shielded press:** the log shows a purge at the 10.35 s kill (her 4.53 s hit's slug), which
+  ended her Artful Intent in the replay (a burst mark at 10.83 s the log hasn't), so her 10.91 s press found no Artful
+  Intent and her logged 19.91 s Inksoul burst no landing. The data: inkhurteffect's abilityEvent 1 (owner's HP at 0)
+  saves the buff's lifetime into an ink phantom with her Inksoul's linkline and moves the slot to Final Stroke.
+- **7b54's twins are Yinglung's Edge:** `zmdlogs hits 7b54 --layers chr_0036_jsspsi:suit_atk02.edge` implies 3 layers
+  at the 15.13 s combo and exactly 1 at the 31.89 s one, where the replay counts 3 (Camille's 16.59 s move, Si's
+  24.80 s Initial Stroke, her 29.00 s battle skill).
+
+**Done:**
+- targets.ts CARRIED_PAST_DEATH / carriedPastKills, buffreplay.ts replayKitBuffs' purge step (a "may touch" edit,
+  committed alone): a purge at a logged kill of a fight read per target leaves Si's Artful Intent. 6339 −4.5 → +0.2%,
+  plain 124 → 123 (Frontiers' DMG on Si's 26.31 s attack 2), the Inksoul burst at the replay's record of every slug
+  (73,466 against 60,940 each).
+- @efsim/data NUMBER_SHIELD_ENEMIES (enemyFacts.ts, Hard 33's slugs), replay assumption shielded-targets (targets.ts
+  SHIELDED_TARGET, shieldedLandings; enginecheck.ts replayTargets and fightTotals' "shielded"): `casts` puts a cast none
+  of whose kit landings is logged on a shielded target in the replay with the statuses per target (its statuses there
+  its own; the entries kept from replay to replay, as Laevatain's 36.84 s combo hit's `if` fails there and would
+  otherwise come back on the target hit last); the totals leave it out. Default `none` (below).
+- tests/shielded-slugs.test.ts; docs/design/assumptions.md shielded-targets, data.md "Shielded targets".
+
+**Measured** (measure --at d8b59ed --base 2747fdf, variants; every row but several targets unchanged): the carry alone
+(shielded-targets `none`) the row's mean |damage error| 6.1 → 5.0%; `casts` 5.8% (7b54 +2.7 → −5.9%), `landings`
+7.3%; battle-sub-skills `main-only` on top of `casts` the row plain 73.9 → 76.6%, 7b54 plain 151 → 175 and +2.5%, but
+development plain 83.1 → 82.8% and the hold-outs 83.1 → 82.9%. Scoreboard (snapshots:update): the several-targets row plain 74.0 → 73.9%, mismatch 12.6%, mean |damage error|
+6.1 → 5.0%, replay-only 9.05 → 8.50%, log-only 12.97 → 11.52%; 6339 mixed (plain 124 → 123, −4.5 → +0.2%); every
+other row unchanged. tests/views.test.ts's trigger-landing NOLAND example moved from 6339's ink (which lands now) to
+9c6e's 47.49 s Liino volley.
+
+**Decisions:** shielded-targets defaults to `none`: `casts` is the mechanism, but in 7b54 the shielded casts' replay-only
+offset its 47–48 s twins, which fit no slug's state (Yinglung's Edge) and the twin gate leaves out; once they fit,
+`casts` is to be measured again. Si's Artful Intent alone is carried, not every debuff: no purge at a kill at all
+measured worse (docs/tried/2026-12-01-no-purge-at-kills.diff, 6339 +5.3%: the dead slug's statuses kept). The carried
+buff is a list in targets.ts with the data's evidence, read only where several targets die; a second would make it a
+kit field. The press inferred backwards (the brief's question 3) wasn't needed: the press was made once its buff was.
+
+**Left:** Yinglung's Edge's layers in 7b54 (which casts CheckSkillType [2] sees: tests 29, 106); the Inksoul burst's
+record per target; the shield break's 20 SP; the partial shielded casts (6339's 32.24 s battle skill) and trigger
+landings (7b54's 25.77 s Inksoul burst).
 
 ## 2026-12-01: Improvement round 26: snapshots from a measure, single-threaded jobs side by side, rolls the log doesn't decide
 
@@ -430,59 +483,3 @@ kit variant to test the scoping failed the kit cross-check after the plain run (
 **Checked:** identity against 10bd42c: everything the same; snapshots:update at cd22e5c: every group unchanged, no
 snapshot file or docs/accuracy.md changed, no key added; a complete measure's four files equal the snapshots' by
 sha1 (backlog point 5's premise); no engine or data file changed (no team-ab).
-
-## 2026-11-28: Trigger-made landings off their logged hits: Arcane's lasers from the data, joined bleed ticks, Combustion ticks from the log
-
-**Goal:** the LOST lines' timing leads (docs/open-problems.md "Logged crits no landing takes", its "Timing leads"):
-the replay's unpinned landings off their logged hits by offsets shared by kind (Arcane's ultimate lasers, Liino's
-projectiles, Laevatain's and Wulfgard's Combustion ticks, Rossi's bleed ticks). Base main at c29f857.
-
-**Found** (scripts/probes/trigger-offsets/: dump.ts writes every paired unpinned landing of every development log,
-offsets.ts by kind, series.ts per firing, tick-gaps.ts a series' logged gaps):
-- Arcane's Cluster Strike lasers +1 to +5 frames (108 of 168): the Final Strike path's target_mark (duration 0.1 s,
-  triggerInterval 0.033, maxTriggerCnt 1) has waitFirstTriggerInterval false, so its one tick, which makes the laser
-  buff, comes at once: lasers at 12, 16, 20, 24 frames (the laser entities at the buff's frames 0, 4, 8, 12, each
-  damage at the entity skill's frame 12), as the Finisher path's. The firings with all four logged lasers: 12.0 frames
-  to the first on average (9.2–14.0), in every operator's Final Strike but Typhoeus's floating attack 5 in four
-  firings (19 frames).
-- Rossi's bleed ticks +1 to +3 (63 of 354): the placement joins a tick logged 0.91–0.93 s after a tick logged late in
-  a batch to that tick's trigger cast (PlacedHit.joined `span`), and the tick holds read only each cast's start
-  (holdinputs.ts loggedTickLandings), so the joined tick had no logged start and the replay's came 1–4 frames late.
-- Combustion ticks: each series a constant 2–12 frames off (458b 113.65–117.56 s +9 to +12), its application placed
-  off the game's; the logged gaps 0.99 s on average (223 under 1.15 s), the bleed's too.
-- Liino's volley: no shared offset; her projectiles' flight isn't in the export, and the logged volleys bunch (four
-  hits at one ms, two 3 frames later most often) against the launch frames 24–33.
-
-**Done:**
-- Kit: Arcane's cluster_strike lasers at 12, 16, 20, 24 (was 15–27).
-- holdinputs.ts loggedJoinedTicks (TickEvents.joined, heldTicks): a joined tick's start brings a tick forward by
-  JOINED_EARLY_FRAMES (4, the log's flush grain) at most and holds one within half an interval. Paired bleed ticks at
-  their logged frame 274 → 351 of 356.
-- Replay assumption `status-ticks` (`own` default, `logged`; holdinputs.ts heldStatusTicks, loggedStatusTicks): the
-  Combustion ticks held to their applier's logged ticks, the end moved as far: 15 → 211 of 224 (Laevatain) and 7 → 116
-  of 121 (Wulfgard) at their logged frame. buffreplay.ts wires both (a commit of its own, naming the same-ms agent).
-- tests/trigger-offsets.test.ts.
-
-**Measured** (`measure --base c29f857 --split files`, `--variant status-ticks=logged`; `npm run snapshots:update`):
-the scoreboard's rows the same (development plain 84.7%, mismatch 4.5%, |damage error| 1.2%; hold-outs 82.8%, 5.1%,
-5.9%; earlier pending 85.6%; several targets 69.0 → 69.1%); Arcane plain 87.7 → 87.6%, Rossi 79.4 → 79.3%. Better:
-3aa6 420 → 423, 5082, 7910, a7a7, 4a64, 9c6e, 7b54; worse, explained: 489c 749 → 746, 79cc 407 → 405, 8915, af7b, c83c,
-f978, 012a, d774 by one or two plain: laser firings inside a time stop (the replay holds them 16 frames, the game 19–22;
-the old 3-frame lead hid part of it) and Typhoeus's floating Final Strike (19 frames to the first laser); 489c also
-through the hidden holds placed from the bleed's clock (`node scripts/cli-ab.ts HEAD --holds 489c`). Hold-outs 3
-better, 1 worse (aggregates). The kit part alone: development 2 better, 6 worse; hold-outs 2 better, 1 worse.
-`status-ticks` `logged` on top: development 3 better, 1 worse, 2 mixed, hold-outs 1 better, 2 worse: not the default.
-team-ab against c29f857 (the lasers move simulated fights): the owner's team (Estella, Si, Akekuri, Arcane) sustained
-DPS +0.00% (full energy) / −0.00% (zero), Typhoeus's team (Typhoeus, Arcane, Liino, Perlica) −0.01% / −0.01%; Arcane's
-share 6.9 → 7.0% / 7.6 → 7.5% in the owner's. `npm run smoke`: only the examples' snapshot (queued before
-snapshots:update; passes after it).
-
-**Decisions:** the lasers from the data, though the verdicts move both ways: the firings outside stops decide the
-delay, the ones inside a stop are the stop's hold (a lead of its own). The joined ticks capped at the flush grain: with
-half an interval, 8f32's 70.85 s tick came 8 frames early, an unlogged hold after, and its Razor Clawmark ended 1 s
-early (seven hits lost its DMG Taken, plain 434 → 427). A later volley slot's landing as a tick start was tried and
-dropped (the volleys 4–9 frames early). The Combustion reading registered, not the default (mixed verdicts).
-
-**Left:** the Combustion series' applications (why each phase is off), Typhoeus's floating attack 5 lasers, the
-lasers' hold in a stop, Arcane's INT lasers 2 frames late against a cast event the log flushes with the first laser
-(a tick taken early leaves the event a combo press), Liino's projectiles' flight.

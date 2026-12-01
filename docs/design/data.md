@@ -592,9 +592,22 @@ targets.ts):
   target would move at most a hit's damage and 7b54's 46.47 s break
   (which times Arcane's lasers): left (scratch/poise.ts's counts in the
   2026-11-27 journal entry).
+- **Shielded targets** (2026-12-01, replay assumption shielded-targets,
+  default `none`): against an enemy in @efsim/data NUMBER_SHIELD_ENEMIES
+  (Hard 33's slugs, whose number shield zeroes whole hits), `casts` puts
+  each kit landing of a cast none of whose landings stands for a logged
+  hit on targets.ts SHIELDED_TARGET in the next replay (shieldedLandings,
+  from replayTargets; the entries a replay was made with kept, so a hit
+  whose `if` fails there stays off the target hit last); its statuses
+  there are that target's, and the totals leave every unmatched landing
+  on it out ("shielded"). A debuff the game carries past its target's
+  death (targets.ts CARRIED_PAST_DEATH: Si's Artful Intent, into her ink
+  phantom) outlives the purge the log shows at a logged kill
+  (carriedPastKills, buffreplay.ts's purge step).
 Only these fixtures read it (no simulation, no hold-out without the mark),
-and the Stagger, the shielded slugs' landings and a target's statuses from
-landings the log doesn't show are still the one enemy's or missing.
+and the Stagger, the shielded slugs' landings (unless shielded-targets
+reads `casts`) and a target's statuses from landings the log doesn't show
+are still the one enemy's or missing.
 Build inputs the export omits or got wrong are the fixture's
 `buildOverrides` (2026-11-18): `team` stays as exported, each override
 sets fields over it when the fixture is read (logs.ts `readLogFixture`;

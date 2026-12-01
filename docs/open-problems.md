@@ -181,17 +181,24 @@ points are its landings' shares at the base; journal docs/journal/2026-12-01-04-
      castassembly.ts castsFromSpBuffs, docs/tried/2026-12-01-casts-from-sp-buffs.diff): a cast shown only by its SP
      grants' buff runs (listed-casts `inferred`): measured on that branch f574 −27.4 → −15.7%, plain 33 → 72, the row's
      |damage error| 9.0 → 6.1%, nothing else moved.
-   - **Their landings counted** (about 22 replay-only): 7b54 Laevatain's 36.84 s combo (a cast from its event, no hit
-     of her combo anywhere in the log, 6.9), Si's 25.77 s Inksoul burst (3.7), Laevatain's Combustion ticks 39–43 s
-     (2.1), Camille's 3.07 / 3.40 / 33.90 s landings (1.3), Si's 4.40 s burst (0.8); 6339 Laevatain's 32.24 s battle
-     skill's explosion and dots (4.3, the cast placed from its 35.70 s empowered hit alone), Si's 10.83 s burst mark
-     (2.3), Camille's 29.73 s explosion (0.5). Not fixed: which landing a shield took the log never says (still the
-     span kind "Hard 33's Woodcraft Slugs" below describes).
-   - **What they enabled is missing** (11.5 log-only): 6339 Si's presses at 10.91, 14.67 and 18.40 s are SKIPped
-     (no hit, and Artful Intent, her own buff, never listed), so her Final Stroke at 19.08 s is SKIPped too and its ink
-     at 19.91 s on two slugs (60,940 each) has no landing. The logged ink needs Artful Intent, so a battle skill was
-     cast before it. Not fixed (replayrun.ts / castassembly.ts): next, a skipped press made where a later logged landing
-     needs what only it gives (a prerequisite inferred backwards).
+   - **Their landings counted** (about 22 replay-only at the base): built 2026-12-01 as replay assumption
+     shielded-targets (docs/journal/2026-12-01-07-hard-33-s-shielded-slugs-si-s-artful-intent-carried-past-its.md),
+     default `none`. `casts` (a cast none of whose kit landings is logged lands on a shielded target, uncounted, its
+     statuses there its own) takes 7b54's Camille 3.07 s, Si 3.40 s and their 4.40 s Heat burst, and Laevatain's
+     36.84 s combo, whose kit hit's `if` (Combustion or Corrosion on its target) then lands nothing: 7b54 +2.7 → −5.9%,
+     the row 5.0 → 5.8%, because those landings offset its 47–48 s twins (item 3, log-only, gated). Left replay-only
+     (no whole cast, or a trigger's): 7b54 Si's 25.77 s Inksoul burst (3.7: the Artful Intent of her shielded 3.40 s
+     hit; a trigger's landing goes to the target hit last, and the record is the one enemy's), Laevatain's Combustion
+     ticks 39.23–42.53 s on the slug hit at 37.75 s (2.1: a burrow's new shield?), Camille's 33.90 s explosion (0.4),
+     Laevatain's 46.47 s attack-5 tail (0.7); 6339 Laevatain's 32.24 s battle skill's explosion and dots (4.3: its
+     35.70 s empowered hit logged, so not a whole cast; `landings` takes them and makes 6339 +0.2 → −5.3%), Si's
+     10.93 / 11.03 s combo slashes (1.4), Camille's 29.73 s explosion (0.5). 6339's 10.83 s burst mark is gone (below).
+   - **What they enabled is missing: fixed 2026-12-01** (the same journal entry): not a shielded press but the 10.35 s
+     kill's purge ending Si's Artful Intent, which the game carries into her ink phantom (inkhurteffect's abilityEvent
+     1: SaveBuffLifeTime; targets.ts carriedPastKills). Her 10.91 s press is an Initial Stroke, the Inksoul burst lands
+     on the logged 19.91 s ink: 6339 −4.5 → +0.2%, plain 124 → 123 (26.31 s, Frontiers' DMG on Si's attack 2, which
+     the log hasn't). Its value is the replay's record of every slug (73,466 counted against 60,940 each), the second
+     slug's twin still log-only (5.8: a Fixed DMG twin has no reading to fit).
 2. **One landing on two targets read as two slots, or as none** (about 21 points; fixed this round, the journal
    entry): 6339 11.31 s, Si's combo final on two slugs, 121,248 uncapped both, capped at 117,149 and 98,788 (the first
    on a slash's slot: matched −10.4; the second's landing the unlogged slot-9 slash nearby, counted as 7,461); 9c6e
@@ -225,8 +232,23 @@ moved a hold-out's total (aggregates).
 **Ruled out:** counting every twin (`targets-ungated`, above); the twin-landing rule in single-target fights (207f's
 attack-4 twins).
 
-**Next:** (docs/tried/2026-12-01-casts-from-sp-buffs.diff applied 2026-12-01) the prerequisite press (6339's Si); then the
-shielded slugs' landings as a span kind of the replay.
+**Still possible** (2026-12-01): 7b54's 47.18–48.06 s twins (item 3, the largest one-sided group now, 15.6 points)
+are Yinglung's Edge: `zmdlogs hits 7b54 --layers chr_0036_jsspsi:suit_atk02.edge` implies 3 layers at the 15.13 s
+combo (Camille's 2.67 and 10.88 s and Si's 2.90 s battle skills) and exactly 1 at the 31.89 s one, where the replay
+counts 3 (Camille's 16.59 s move, Si's 24.80 s Initial Stroke, her 29.00 s battle skill); battle-sub-skills
+`main-only` gives 7b54 plain 151 → 175, mismatch 46 → 20 and the twins fit (+2.5% with `casts`), but development
+plain 83.1 → 82.8% and the hold-outs 83.1 → 82.9% (c83c 576 → 545), and 6339's 28.39 s combo needs 3 layers only
+with the move counted (vesperwings-move-cast `none` 6339 plain 123 → 112): which casts CheckSkillType [2] sees is
+open (in-game tests 29, 106). Once the twins fit, shielded-targets `casts` should be measured again as the default.
+The recorded value of Si's Inksoul burst per target (the record of its slug, then the phantom's; the replay records
+every target's damage). Hard 33's shield break gives the team 20 SP (buff_common_enemy_numshield_zero), which the
+replay never makes (6339's SP short 9 → 28 with the Initial Stroke's 15).
+
+**Ruled out** (2026-12-01): no purge at all at a logged kill in a fight read per target
+(docs/tried/2026-12-01-no-purge-at-kills.diff: 6339 −4.5 → +5.3%, the dead slug's statuses kept); every unlogged kit
+landing on a shielded target (shielded-targets `landings`: the row 5.0 → 7.3%).
+
+**Next:** Yinglung's Edge's layers in 7b54 (above), then shielded-targets `casts` again.
 
 ## Fight-wide factor stretches and element-less log buffs (2026-11-28)
 
@@ -2990,10 +3012,9 @@ landings ranked by cause on 2026-12-01: "Several targets: the one-sided landings
   comes from her battle skill's explosion, +1, and a controlled Final Strike or finisher absorbing Heat; between the
   24.02 s empowered hit, which used all four, and 33.24 s she lands her combo, an attack 2 and the 31.62 s
   explosion: 0 → 3). Still possible: a Final Strike or finisher of hers on a shielded slug (unlogged), her combo's
-  gain. Si's 19.91 s ink hit on two slugs (−11.5%): her
-  Final Stroke at 19.08 s is SKIPped (Artful Intent not on: its 10.91 / 14.67 / 18.40 s presses have no logged hit and
-  the log never lists her Artful Intent, both on a shielded slug's side; the hitless-press listing evidence can't
-  show a debuff on a target no one else hits). Fixed 2026-11-27: Laevatain's 21.60 s finisher hit_2 (+10.2%, no log
+  gain. Si's 19.91 s ink hit on two slugs (−11.5%): fixed 2026-12-01
+  (docs/journal/2026-12-01-07-hard-33-s-shielded-slugs-si-s-artful-intent-carried-past-its.md: the 10.35 s kill's
+  purge had ended her Artful Intent, which her ink phantom carries on). Fixed 2026-11-27: Laevatain's 21.60 s finisher hit_2 (+10.2%, no log
   line) is cut (docs/journal/2026-11-27-19-tail-cuts-what-the-shown-hit-guard-stands-for.md); 6339's total +0.1 →
   −10.4% (after the target-deaths round): what it hid is the log-only side above and the shielded slugs.
 - **Fixed 2026-11-27: Camille's `normal_skill_abilityrange`** (6339 ×5, 7b54 ×1: her Vesperwings moving to the next
@@ -3058,18 +3079,18 @@ any of the three freezes).
 listeners on a target's death (BuffData abilityEvent 1 on a buff on the target): Arcane's
 buff_chr_0032_lizhiyan_combo_skill_spell_vulnerable has every action disabled (no early seal finisher: nothing to
 build), Typhoeus's combo_trigger_combo none; Si's buff_chr_0036_jsspsi_xianjing_inkhurteffect (kill_damage × rate into
-EntityBB_ink_damage, then an ink phantom entity with linkline carrying her Artful Intent's time left) and
-normal_skill_check (ends the phantom and the inkhurteffect) need the phantom entity, not built (6339's 19.91 s ink
-burst is SKIPped for its shielded-slug presses first); Zhuang Fangyi's normal_skill_trigger_sword_tar, Seraph's
+EntityBB_ink_damage, then an ink phantom entity with linkline carrying her Artful Intent's time left, and the battle
+skill's slot set to Final Stroke) is built as far as the logs read it (2026-12-01: the Artful Intent outlives the
+kill's purge, targets.ts carriedPastKills; the phantom's Inksoul given at the death, which would spare the Initial
+Stroke's 15 SP, and its record are not); Zhuang Fangyi's normal_skill_trigger_sword_tar, Seraph's
 finishball, Tangtang's ultskill_buff, Yvonne's ultimate are in no several-targets fight; a landing
 on a shielded slug as "there, 0 damage, no infliction, buffs applied" (6339 14.09 s: Camille's Vesperwings reached
 the next slug, her weapon's Heat DMG, which needs an infliction, didn't; `targets-gaps-away` measured 6339 plain +1,
-total −2.3 points). What an engine state for it would need: a span kind beside TimelineScenario.enemyAway in which a
-landing deals 0 and applies no infliction or status but its kit buffs on hit, read only by the replay; its spans
-are the log's own (a press with no logged hit while the log shows another slug hit, Si's 10.91–18.40 s presses in
-6339; the kill gaps with targets left); and the hitless-press rule would then make such presses rather than
-read the listing, which can't show a shielded slug's debuffs. Not built: one stage (Hard 33), the evidence per press
-indirect. Not a kit or timing question: such logs are to be avoided for kit work.
+total −2.3 points). Built 2026-12-01 as a target, not a span: replay assumption shielded-targets `casts` (a whole
+unlogged cast on targets.ts SHIELDED_TARGET in the replay with the statuses per target, its statuses there its own,
+its kit buffs and SP as anywhere; default `none` while 7b54's gated twins need its replay-only to offset them: "Several
+targets: the one-sided landings ranked by cause" above). Si's 10.91–18.40 s presses in 6339 were the kill's purge
+of her Artful Intent, not shielded presses. Not a kit or timing question: such logs are to be avoided for kit work.
 
 ## Liino's battle-skill presses during Vocalist Stance (every Liino log)
 

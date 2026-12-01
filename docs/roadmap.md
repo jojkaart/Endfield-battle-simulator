@@ -274,7 +274,8 @@ below ([review-2026-10.md](review-2026-10.md)).
   a new version at each patch (`efsim gamedata diff`).
 - **Several targets** (2026-12-01, open-problems "Several targets: the one-sided landings ranked by cause"): kill twins
   and twin landings fixed (the row's |damage error| 14.3 → 9.0%), casts from their SP grants' buffs applied
-  (castsFromSpBuffs: f574 −27.4 → −15.7%, the row 9.0 → 6.1%); next a press inferred from a logged landing that
-  needs it (6339's Si), the shielded slugs' landings.
+  (castsFromSpBuffs: f574 −27.4 → −15.7%, the row 9.0 → 6.1%); Si's Artful Intent carried past its slug's death
+  (6339 −4.5 → +0.2%, the row 6.1 → 5.0%) and the shielded slugs' casts a reading (shielded-targets, default `none`);
+  next Yinglung's Edge's layers in 7b54 (its 47 s twins), then `casts` again.
 - **Standing lists** (details): log check leads, kit values from the data,
   engine, food, process.

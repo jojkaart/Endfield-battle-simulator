@@ -1,104 +1,122 @@
 # Endfield Battle Simulator
 
-A utility for automatically evaluating team compositions and rotations in
-*Arknights: Endfield* and comparing them against each other.
+A command-line battle simulator for *Arknights: Endfield*. It computes an
+operator's stats and per-hit damage from a build, plays a team's rotation on
+a frame-accurate timeline, and searches for rotations and gear. Its numbers
+are checked hit by hit against real battle logs.
 
-Status: in development, not yet verified enough to trust its rankings.
-Every playable operator, weapon and gear set has a kit; a team's rotation
-runs on a frame timeline (reactions, statuses, buffs, SP, energy, Link, time
-stops, enemy attacks and dodges, food), and a beam search finds rotations
-for a fixed team. The numbers are checked against in-game values (one
-Laevatain build: 10 stat-panel values and 25 hits, exact) and against
-ZMDLogs battle logs (fixtures/), with the open questions as in-game tests
-for the owner (docs/in-game-tests.md). Progress and next steps:
-[`docs/roadmap.md`](docs/roadmap.md).
+**Useful if you want to:**
+- compare builds of one operator (weapons, gear, potentials, skill levels);
+- see what a team's rotation deals, hit by hit, and why;
+- find a strong rotation, or a simple rule list a player can follow, for a
+  fixed team;
+- see which gear from logged loadouts suits each operator.
 
-## Commands
+**Not (yet) for:** searching across team compositions, which is planned but
+not built. There is no web interface. The rankings are not yet verified
+enough to trust blindly (see Accuracy).
 
-```sh
-npm run efsim -- find laevatain                       # look up IDs by name (operators, weapons, gear, foods)
-npm run efsim -- template chr_0016_laevat --weapon wpn_sword_0006 > my-build.json
-npm run efsim -- calc examples/laevatain-forgeborn.json                  # stat panel and every hit's damage
-npm run efsim -- calc examples/laevatain-forgeborn.json --crit never --buff wpn_sword_0006.valid
-npm run efsim -- compare examples/laevatain-forgeborn.json examples/laevatain-umbral-torch.json
-npm run efsim -- simulate examples/laevatain-solo.scenario.json --verbose  # a rotation on the timeline
-npm run efsim -- search examples/laevatain-solo.scenario.json              # find a rotation for its team (beams 12, 24, 48 and their spread)
-npm run efsim -- zmdlogs check fixtures/zmdlogs-40d9a3c1da37.json         # predict a logged fight's hits
-```
+## Status (December 2026)
 
-Build files follow [`schemas/build.schema.json`](schemas/build.schema.json):
-operator, level, promotion, potential, skill levels, weapon (level and the
-levels of its three skills), up to four gear pieces with the artificing
-level of each stat line, and an optional food. Scenarios
-([`schemas/scenario.schema.json`](schemas/scenario.schema.json)) name a
-team, an enemy and a rotation. `calc --verbose` lists every contribution
-to every stat and the damage zones of a hit; `calc` covers one hit at a
-time, so effects that need a fight (Link, statuses, triggered buffs) are
-`simulate`'s, or counted by hand with `--buff`.
+In active development, data for game versions 1.6 and 1.7.
 
-## Goals
+- **Kits:** every playable operator (34, Kay included), weapon and gear set.
+  Each kit is compiled from the game's own skill and buff data and then
+  hand-checked.
+- **Engine:**
+  - Damage and status systems: the full damage formula, Arts reactions and
+    bursts, physical statuses, Stagger, buffs and debuffs with their stacking
+    rules.
+  - Fight resources: SP, ultimate energy, Link, cooldowns, time stops and
+    slow-downs, enemy attacks and dodges, food.
+  - Assumptions: mechanics the data and logs don't settle are named
+    assumptions you can switch (`efsim assumptions`).
+- **Accuracy:** about 80 ZMDLogs battle logs replay against the engine. The
+  current numbers are in [docs/accuracy.md](docs/accuracy.md) (Accuracy below).
+- **Next steps:** [docs/roadmap.md](docs/roadmap.md). What was done and why:
+  [docs/journal.md](docs/journal.md).
 
-- **Simulate** a team's rotation on a timeline and score it (damage, DPS over a
-  fight window, per-operator contribution).
-- **Search** the space of possible team compositions under constraints given as
-  input or configuration:
-  - operator constraints, at minimum *must include* and *always exclude* lists
-    (expected to change per search);
-  - available gear, especially which weapons are owned/allowed.
-- **Compare** results across teams and rotations, and browse them in a web
-  interface.
-- Grow to cover a wide range of scenarios (enemies, fight lengths, target
-  counts) over time.
+## Accuracy
 
-## MVP
+Each logged fight is replayed with the logged casts, and every logged hit is
+compared with the engine's.
 
-Keep the first version simple: reproduce damage/DPS results that have already
-been published on the web. Matching known numbers is how we validate the engine
-before building search on top of it.
+| Logs | Fights | Hits matched | Mean fight-total error | Fights within ±5% |
+|---|---|---|---|---|
+| Development (debugged against) | 68 | 94.0% | 1.5% | 65 |
+| Hold-out (only ever measured) | 13 | 93.5% | 5.9% | 9 |
 
-## Correctness
+- **Hold-outs:** these logs are never debugged, so their row is the honest
+  estimate.
+- **In-game checks:** one Laevatain build matches the game exactly on 10
+  stat-panel values and 25 hits.
+- **Open questions:** questions no log can answer go to the owner as in-game
+  tests ([docs/in-game-tests.md](docs/in-game-tests.md)).
+- **Known gaps:** listed with what is ruled out in
+  [docs/open-problems.md](docs/open-problems.md).
 
-The tool is only useful if its numbers are right. Tests are a first-class part
-of the project and must be kept up to date and passing:
-
-- unit tests for each part of the damage formula;
-- fixture tests that reproduce published or in-game verified results;
-- data cross-checks between independent sources where possible.
-
-## Technology
-
-- **Prototype:** TypeScript (engine, search and web UI).
-- **Later:** a Rust implementation of the engine once the prototype's results
-  are trusted, validated against the same test fixtures.
-
-## Data
-
-Game data (operators, skills, weapons, gear, enemies) comes from community
-extractions of the game's data tables, linked as git submodules under
-[`data/`](data/README.md) so that two separately produced extractions can be
-cross-checked. Existing simulators used as a starting point are linked under
-[`reference/`](reference/README.md). The evaluation behind these choices is in
-[`docs/data-sources.md`](docs/data-sources.md).
-
-```sh
-node scripts/fetch-data.ts    # only the tables the code reads (~60 MB, seconds)
-git submodule update --init   # or everything: data and reference repos (~3.5 GB)
-```
-
-## Development
+## Quick start
 
 Node 22 or newer.
 
 ```sh
-node scripts/fetch-data.ts
+node scripts/fetch-data.ts    # the game tables the code reads (~60 MB, seconds; git)
 npm install
-npm run check                 # typecheck, lint, all tests
-npm run journal:new -- "Title" # a journal entry (docs/journal/), then: npm run journal
-node scripts/premerge.ts      # before merging a branch: clean tree, journal entry, check
+npm run efsim -- find laevatain                                           # IDs by name
+npm run efsim -- template chr_0016_laevat --weapon wpn_sword_0006 > my-build.json
+npm run efsim -- calc examples/laevatain-forgeborn.json                   # stat panel, damage per hit
+npm run efsim -- compare examples/laevatain-forgeborn.json examples/laevatain-umbral-torch.json
+npm run efsim -- simulate examples/typhoeus-arcane-liino-kay.scenario.json --verbose   # a rotation, hit by hit
+npm run efsim -- search examples/laevatain-solo.scenario.json             # beam search for a rotation
+npm run efsim -- rules examples/typhoeus-arcane-liino-kay.scenario.json examples/typhoeus-arcane-liino-kay.rules.json
+npm run efsim -- gear examples/typhoeus-arcane-liino-kay.scenario.json    # gear from logged loadouts
+npm run efsim -- zmdlogs check fixtures/zmdlogs-40d9a3c1da37.json         # a logged fight against the engine
+npm run efsim -- --help                                                   # every command and option
 ```
 
-Packages: [`packages/data`](packages/data) (reads and cross-checks the game
-tables) and [`packages/engine`](packages/engine) (the simulator; no
-dependencies). Design: [`docs/design.md`](docs/design.md). CI runs
-`npm run check` on pushes to main and on pull requests. Cloud sessions run
-`.claude/hooks/session-start.sh`, which does the first two steps.
+- **Rule lists:** `rules` plays a rule list ("when cue X is visible, do Y")
+  as a simulated player with a reaction delay over a long fight. It reports
+  sustained DPS, the spread over seeds and how hard the list is to learn.
+- **Examples:** [examples/](examples) holds about 75 builds, scenarios and
+  rule lists.
+
+## Inputs
+
+- **Builds** ([schemas/build.schema.json](schemas/build.schema.json)):
+  - operator: level, promotion, potential, skill levels;
+  - weapon: its level and skill levels;
+  - up to four gear pieces with each stat line's artificing level;
+  - optional food.
+- **Scenarios** ([schemas/scenario.schema.json](schemas/scenario.schema.json)):
+  a team, an enemy, the fight length and optionally a rotation.
+- **Rule lists:** [schemas/rules.schema.json](schemas/rules.schema.json).
+
+## Data and licences
+
+- **Game data:** read from two independent community extractions of the
+  game's tables, pinned as git submodules under [data/](data/README.md) and
+  cross-checked. No game data is copied into this repository.
+- **Battle logs:** come from [ZMDLogs](https://zmdlogs.com). The repository
+  keeps no player names or account IDs.
+- **Sources:** reference simulators and their licences:
+  [reference/README.md](reference/README.md). The source evaluation:
+  [docs/data-sources.md](docs/data-sources.md).
+- **Licence:** MIT ([LICENSE](LICENSE)).
+
+## Development
+
+```sh
+npm run check                 # typecheck, lint, all tests (npm test: the default suite)
+node scripts/premerge.ts      # before merging a branch
+```
+
+- **Packages:**
+  - [packages/engine](packages/engine): the simulator and planners, no
+    dependencies;
+  - [packages/data](packages/data): tables, the kit compiler, kits;
+  - [packages/logs](packages/logs): log import and the log check;
+  - [packages/cli](packages/cli): the `efsim` command.
+- **Design:** [docs/design.md](docs/design.md). Working rules, mostly for
+  the AI agents that do much of the work: [CLAUDE.md](CLAUDE.md).
+- **Tech:** TypeScript. A Rust engine may follow once the results are
+  trusted, validated against the same fixtures.
