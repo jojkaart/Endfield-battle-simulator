@@ -100,7 +100,9 @@ describe("c703bd6824e1 (Tower 24): the replay's Crushes are the log's", () => {
   it("the Cryo bursts after a Crush are the Endministrator's: n − 1 of them, as the log's 28", () => {
     const bursts = replay.reactions.filter((e) => e.kind === "burst" && e.operator === "chr_0002_endminm" && e.element === "cryst");
     expect(fx.hits.filter((h) => h.event === "buff_common_cryst_cryst_triggered" && h.operator === "chr_0002_endminm")).toHaveLength(28);
-    // 29: the replay's 50.27 s Crush (L4) meets a Cryo stack the game's enemy didn't have: four bursts, the log's three.
-    expect(bursts).toHaveLength(29);
+    // The log's 28 (29 until round 30: the 50.27 s Crush met a Cryo stack the game's enemy didn't have, four bursts for
+    // the log's three; since Tangtang's Riot Bringer spouts after her 86.77 s dive are her ultimate's, not a battle
+    // skill's, valuefirings.ts, the counts agree).
+    expect(bursts).toHaveLength(28);
   });
 });
