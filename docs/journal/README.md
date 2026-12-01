@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-01: Typhoeus: her mismatches ranked, Umbra's battle-skill buffs only from the player's casts, the Hail of Arrows window 20 s, her volley arrows' landing frames](2026-12-01-07-typhoeus-her-mismatches-ranked-umbra-s-battle-skill-buffs.md)
 - [2026-12-01: The 1.7 log refresh: 46 loadouts screened, 25 imported (17 development, 8 hold-outs)](2026-12-01-07-the-1-7-log-refresh-46-loadouts-screened-25-imported-17.md)
 - [2026-12-01: Hard 33's shielded slugs: Si's Artful Intent carried past its slug's death, shielded casts a reading](2026-12-01-07-hard-33-s-shielded-slugs-si-s-artful-intent-carried-past-its.md)
 - [2026-12-01: Improvement round 26: snapshots from a measure, single-threaded jobs side by side, rolls the log doesn't decide](2026-12-01-06-improvement-round-26-snapshots-from-a-measure-single.md)

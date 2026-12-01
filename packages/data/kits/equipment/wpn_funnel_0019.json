@@ -5,7 +5,7 @@
     "Umbra of Frigid Eventide. rmxlinux Json/SkillData/sk_wpn_funnel_0019 (weapon skill 3; values at its level: phy_spell_up 35–98, wind_grant 4, spell_dmg_up2 0.04–0.112). Its static Arts DMG (spell_dmg_up) and the other two skills' Agility and ATK are stat-panel modifiers (cardAttributeModifier), not here.",
     "On the wielder's battle-skill cast (abilityEvent 30, CheckSkillType [2]): CreateBuff buff_wpn_funnel_0019_intensityup (Arts Intensity +phy_spell_up, attr 87, 15 s, refreshed) and wind_grant layers of buff_wpn_funnel_0019_burstup_layer (Windform: stackingType 2, max 4, 15 s each). All four layers are granted together and a 5th replaces the oldest, so one stack with one 15 s timer is exact.",
     "On each Arts Burst of the wielder while Windform is up (0.1 s cooldown): one Windform layer is used for a layer of buff_wpn_funnel_0019_spelldmgup (attrs 51–54 Heat/Electric/Cryo/Nature DMG +spell_dmg_up2, stackingType 11, max 4, 30 s each). Durations and the maximum are BuffData's: the skill's wind_duration / spell_dmg_duration / spell_dmg_max_stack aren't passed (docs/kit-batches/batch-1/chr_0034_typhoea.md W2–W4).",
-    "Checked against fixtures/zmdlogs-dbaee23b801d.json (skill level 4: intensityup 56; spelldmgup 0.064 per layer, one per burst at t=8391/9860/11237). Whether battle-type follow-ups (Typhoeus's floating_loop / floating_end) count as battle-skill casts is open (Si R6, in-game test 29); interim: they do."
+    "Checked against fixtures/zmdlogs-dbaee23b801d.json (skill level 4: intensityup 56; spelldmgup 0.064 per layer, one per burst at t=8391/9860/11237). Battle-type follow-ups (Typhoeus's floating_loop / floating_end, which CastSkill casts) don't count (2026-12-01, the logs; in-game test 29's Typhoeus part): pending/zmdlogs-2ca3fd1b7041 (1.7) has her ultimate at 16.2 s with no battle skill before 61.1 s; she is controlled throughout and her shots at 23.4–31.6 s leave idle steps between them (the loop's frame 22), yet no hit of hers lists intensityup or spelldmgup until 61.28 s, and those hits fit the listing without them (59 fallback matches at 23.4–36.2 s); the replay with the follow-ups counted fired this trigger at 19.4, 21.2, 22.2, 23.1 and 31.1 s. CharGrowthTable puts floating_loop / floating_end (and the aerial shots) in the battle group, so the group alone doesn't decide CheckSkillType here."
   ],
   "stacks": [
     {
@@ -50,7 +50,7 @@
   "triggers": [
     {
       "id": "wpn_funnel_0019.battle_cast",
-      "on": { "event": "cast", "kinds": ["battle"] },
+      "on": { "event": "cast", "kinds": ["battle"], "followUp": false },
       "by": "self",
       "skill": "sk_wpn_funnel_0019",
       "do": [
@@ -58,7 +58,7 @@
         { "kind": "gain", "gains": [{ "stack": "wpn_funnel_0019.windform", "amount": "wind_grant" }] },
         { "kind": "buff", "buff": "wpn_funnel_0019.windform_timer" }
       ],
-      "note": "On the wielder's battle-skill cast: Arts Intensity and wind_grant Windform layers."
+      "note": "On the wielder's battle-skill cast: Arts Intensity and wind_grant Windform layers. Not on a battle-type follow-up a skill casts by itself (followUp: false: Typhoeus's floating_loop / floating_end): pending/zmdlogs-2ca3fd1b7041 lists neither buff on her hits through the ultimate's hover (16.2–31.6 s, controlled, idle steps between shots) and first at her battle skill (61.1 s), and her hits there fit without them (see sources)."
     },
     {
       "id": "wpn_funnel_0019.windform_out",

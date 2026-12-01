@@ -28,11 +28,11 @@ commit, and how many logs got better or worse.
 | Logs | Fights | Hits | Plain | Matched | Mismatch | Mean \|damage error\| | Within 5% | As other kit hit |
 |---|---|---|---|---|---|---|---|---|
 | Verified (fixtures/) | 6 | 804 | 78.6% | 99.3% | 0.0% | 1.5% | 6 | 1 |
-| Development (fixtures/pending, holdout.json `development`) | 52 | 27700 | 75.0% | 86.8% | 10.5% | 5.8% | 44 | 199 |
+| Development (fixtures/pending, holdout.json `development`) | 52 | 27700 | 75.0% | 86.8% | 10.5% | 5.9% | 43 | 195 |
 | Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 21 | 9673 | 73.1% | 85.3% | 12.0% | 8.3% | 13 | 32 |
 | Earlier pending (imported before the hold-out split) | 23 | 11736 | 86.5% | 95.8% | 4.0% | 1.1% | 22 | 39 |
-| Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 4 | 888 | 73.9% | 86.1% | 12.6% | 5.0% | 3 | 19 |
-| All but the hold-outs | 85 | 41128 | 78.3% | 89.6% | 8.5% | 4.2% | 75 | 258 |
+| Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 4 | 888 | 74.1% | 86.1% | 12.6% | 5.0% | 3 | 19 |
+| All but the hold-outs | 85 | 41128 | 78.4% | 89.6% | 8.5% | 4.2% | 74 | 254 |
 
 ## Where the total's error lives
 
@@ -44,7 +44,7 @@ over |matched|, so the error is in what lands, not in its scale.
 | Logs | Fights | \|Matched\| | Replay-only | Log-only | One-sided |
 |---|---|---|---|---|---|
 | Verified (fixtures/) | 6 | 1.4% | 0.2% | 0.0% | 1 |
-| Development (fixtures/pending, holdout.json `development`) | 52 | 5.2% | 2.0% | 1.6% | 29 |
+| Development (fixtures/pending, holdout.json `development`) | 52 | 5.3% | 2.0% | 1.6% | 28 |
 | Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 21 | 3.4% | 4.2% | 4.6% | 13 |
 | Earlier pending (imported before the hold-out split) | 23 | 1.1% | 0.8% | 0.4% | 16 |
 | Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 4 | 3.4% | 8.5% | 11.5% | 4 |
@@ -82,17 +82,17 @@ total (the `share own … operator <id>` keys): a kit's error is matched, a log 
 | chr_0021_whiten (Estella) | 6 | 352 | 84.1% | 1.7% | 1 | 2.1% | 1.8% | 2.1% | 2.1% | 19.6% | ad7f 0.8 | 2.0% | 0.1% |
 | chr_0022_bounda (Fluorite) | 1 | 56 | 89.3% | 0.0% | 0 | 4.3% | 4.3% | 4.3% | 4.3% | 2.0% | abfd 4.3 | 0.5% | 4.8% |
 | chr_0024_deepfin (Alesh) | 5 | 234 | 93.2% | 0.0% | 0 | 2.7% | 0.6% | 2.2% | 2.7% | 5.4% | ad7f 1.9 | 0.9% | 2.0% |
-| chr_0025_ardelia (Ardelia) | 11 | 1470 | 83.5% | 10.0% | 2 | 2.2% | 0.9% | 2.0% | 2.2% | 8.0% | 1d91 0.8 | 1.6% | 0.8% |
+| chr_0025_ardelia (Ardelia) | 11 | 1470 | 83.6% | 10.0% | 2 | 2.2% | 0.9% | 2.1% | 2.2% | 8.0% | 1d91 0.8 | 1.6% | 0.8% |
 | chr_0026_lastrite (Last Rite) | 5 | 186 | 59.1% | 9.7% | 7 | 3.2% | 2.1% | 3.5% | 3.2% | 39.0% | 94e2 2.1 | 1.9% | 2.4% |
 | chr_0027_tangtang (Tangtang) | 7 | 1447 | 43.1% | 30.4% | 126 | 10.5% | 5.5% | 14.1% | 10.5% | 35.7% | c627 4.8 | 10.2% | 15.1% |
 | chr_0028_wulfa (Rossi) | 13 | 3135 | 81.8% | 3.4% | 3 | 1.9% | 0.7% | 2.2% | 2.2% | 61.6% | 802e 1.0 | 2.0% | 0.8% |
 | chr_0029_pograni (Pogranichnik) | 6 | 834 | 64.5% | 22.7% | 11 | 1.0% | 0.7% | 1.0% | 1.0% | 11.6% | 1b17 0.5 | 1.2% | 8.4% |
 | chr_0030_zhuangfy (Zhuang Fangyi) | 7 | 1817 | 78.8% | 7.7% | 2 | 1.0% | 1.1% | 1.0% | 1.1% | 87.4% | 2de9 0.4 | 0.9% | 0.7% |
 | chr_0031_mifu (Mi Fu) | 6 | 531 | 91.0% | 0.8% | 14 | 2.2% | 1.2% | 2.1% | 1.5% | 47.7% | f574 1.4 | 1.7% | 0.6% |
-| chr_0032_lizhiyan (Arcane) | 56 | 8066 | 80.8% | 7.6% | 36 | 7.3% | 1.7% | 5.6% | 7.5% | 10.3% | c627 2.2 | 6.4% | 7.2% |
+| chr_0032_lizhiyan (Arcane) | 56 | 8066 | 80.8% | 7.6% | 36 | 7.5% | 1.9% | 5.7% | 7.8% | 10.3% | c627 2.2 | 6.4% | 7.4% |
 | chr_0033_camille (Camille) | 14 | 1628 | 93.2% | 2.5% | 1 | 3.4% | 0.7% | 2.7% | 1.8% | 6.2% | 7b54 1.3 | 1.6% | 2.6% |
-| chr_0034_typhoea (Typhoeus) | 20 | 3249 | 72.9% | 12.0% | 27 | 6.5% | 0.8% | 7.0% | 6.5% | 74.6% | 8bca 5.0 | 6.4% | 3.1% |
-| chr_0035_liino (Liino) | 28 | 1995 | 74.2% | 7.7% | 10 | 29.8% | 3.0% | 11.7% | 31.7% | 3.8% | 8bca 23.6 | 18.6% | 18.3% |
+| chr_0034_typhoea (Typhoeus) | 20 | 3249 | 73.4% | 12.0% | 23 | 6.9% | 0.7% | 7.5% | 6.9% | 74.6% | 8bca 5.0 | 6.6% | 3.0% |
+| chr_0035_liino (Liino) | 28 | 1995 | 74.2% | 7.7% | 10 | 29.9% | 3.0% | 11.8% | 31.7% | 3.8% | 8bca 23.6 | 18.6% | 18.3% |
 | chr_0036_jsspsi (Si) | 39 | 4455 | 81.7% | 3.7% | 0 | 2.1% | 0.8% | 2.8% | 1.6% | 36.5% | 7b54 0.4 | 2.0% | 1.3% |
 | chr_0038_purrche (Purrchena) | 3 | 290 | 76.9% | 16.2% | 12 | 0.8% | 0.8% | 1.1% | 1.2% | 3.5% | 04d4 0.6 | 3.9% | 28.9% |
 | chr_0040_sweetpie (Kay) | 9 | 576 | 54.9% | 32.8% | 1 | 28.6% | 4.6% | 29.6% | 28.6% | 17.5% | c627 13.2 | 29.3% | 14.5% |

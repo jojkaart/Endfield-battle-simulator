@@ -139,6 +139,18 @@ without it, where the game's Nature stacks fed Typhoeus's Power Shots. Next:
 the reaction order there (the Power Shot's consumption against the burst;
 the applied element, test 33), the agent on reactions.
 
+Typhoeus's own row (2026-12-01, docs/journal/2026-12-01-07-typhoeus-her-mismatches-ranked-umbra-s-battle-skill-buffs.md;
+the ranking in open-problems "Typhoeus: her mismatches … ranked by cause"): of her 149 mismatches fc63 89–110 s has
+87 (55% of the error, the Corrosion above) and 9c6e 23 (25%, several targets); the rest are listing gaps (1d91), a
+team-wide Corrosion (543f), Liino's Cosmovoice (d9e5). Fixed: Umbra of Frigid Eventide's battle-skill buffs from her
+hover's idle steps (2ca3 lists none after an ultimate alone; in-game test 29's Typhoeus part decided), the Hail of
+Arrows window 20 s (its entity's 600 frames; 2ca3's rains 5.5–11.6 s after the ultimate), her volley arrows at
+frames 5 and 10 (the battle skill was placed 0.14 s after its press). Next: in-game test 116 (2ca3: her hover lasts
+about 5 s past the data's idle end after an ultimate alone, at most one missed shot;
+docs/tried/2026-12-01-typhoeus-ultimate-idle.diff), 543f's Suffering's End (maxup ends at the first layer's end while
+the log lists 11 layers), attack 1's second arrow pinned across a combo to the attack before it (00ae 96.42 s, 9090
+152.25 s, 2ca3 6.00 s: the chain one step off, the "as other kit hit" casts).
+
 ## Gear
 
 **Gear (2026-11-15, `efsim gear` done for all three teams):** the

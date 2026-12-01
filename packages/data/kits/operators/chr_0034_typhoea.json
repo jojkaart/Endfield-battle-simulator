@@ -51,7 +51,7 @@
       "id": "hail",
       "label": "Hail of Arrows left",
       "max": 5,
-      "note": "5 − trigger_times of buff_chr_0034_typhoea_ultimate_skill_cause_subarrowrain: set to 5 by the ultimate at frame 61, −1 per Hail of Arrows, 0 when its 5 s end."
+      "note": "5 − trigger_times of buff_chr_0034_typhoea_ultimate_skill_cause_subarrowrain: set to 5 by the ultimate at frame 61, −1 per Hail of Arrows, 0 when its window (hail_window, 20 s) ends."
     }
   ],
   "buffs": [
@@ -109,9 +109,9 @@
       "id": "hail_window",
       "label": "Hail of Arrows window",
       "target": "self",
-      "duration": 5,
+      "duration": 20,
       "modifiers": [],
-      "note": "buff_chr_0034_typhoea_ultimate_skill_cause_subarrowrain (5 s), created at the ultimate's frame 61."
+      "note": "buff_chr_0034_typhoea_ultimate_skill_cause_subarrowrain, created at the ultimate's frame 61 by its arrow-rain entity (chr_0034_typhoea_ultimate_skill_arrowrain, durationFrame 600: CreateBuffAction over frames 0–600 with autoFinishByAction). Its BuffData is lifeType 1 (until finished: its `duration` 5 isn't a timer, as floatingmode's 10), and nothing else finishes it, so it lasts while the entity's action runs: 600 frames, 20 s. The logs (2026-12-01): pending/zmdlogs-2ca3fd1b7041's 5 Hail of Arrows at 5.5–11.6 s after the ultimate's hit (shots at 23.37–28.75 s; the 5 s window landed only the first), 543f's 4th and 5th at 5.3–8.1 s; no log shows a shot without its Hail of Arrows while some are left."
     }
   ],
   "triggers": [
@@ -337,7 +337,7 @@
           "buff": "hail_window"
         }
       ],
-      "note": "Frame 61: CreateBuff arrow_num × arrow_num_given (2; P5 +1), the ABATK attempts reset, cause_subarrowrain (5 Hail of Arrows within 5 s)."
+      "note": "Frame 61: CreateBuff arrow_num × arrow_num_given (2; P5 +1), the ABATK attempts reset, cause_subarrowrain (5 Hail of Arrows while its 20 s window lasts)."
     },
     {
       "id": "hail_end",
@@ -357,7 +357,7 @@
           ]
         }
       ],
-      "note": "Hail of Arrows not used within the 5 s are lost."
+      "note": "Hail of Arrows not used within the window (20 s) are lost."
     },
     {
       "id": "hail_of_arrows",
@@ -1041,9 +1041,13 @@
             "atk_scale"
           ],
           "frames": [
-            2
+            5
           ],
-          "note": "normal_skill_attack1_projhit launched at frames 2–5: SimpleCalcBB atk_scale × 0.5 (mask 256, battle skill); poise 0."
+          "factor": 0.5,
+          "detached": true,
+          "events": ["chr_0034_typhoea_normal_skill_attack1_projhit"],
+          "dataOverride": { "frames": "The landing, not the launch: the data launches the arrow at frame 2 (its LaunchProjectile window 2–5); its battle-skill cast events against the logged arrows put the landing at the window's end, frame 5 (see the note)." },
+          "note": "normal_skill_attack1_projhit launched at frames 2–5: SimpleCalcBB atk_scale × 0.5 (mask 256, battle skill); poise 0. Lands at frame 5, the launch window's end (the arrow's flight; the shots' projectile projectile_chr_0034_typhoea_archery_floating_attack_00): her battle-skill cast events against the arrows' logged hits (42 casts in her fixtures/ and fixtures/pending/ logs, at the log's ~0.1 s grain: arrow 1 a median 6.3 frames after the event, arrow 2 10.6; at frames 2 / 7 the placement started the cast a median 0.14 s after its event, `zmdlogs casts --event-lags --all`, where Si's battle skill is −0.01 s; scripts/probes/typhoeus/battle-arrow-lag.ts). Not only a press buffered inside her combo (2026-11-24's reading, scripts/probes/kits/typhoeus-press.ts): at the log's grain a landing at frame 2 (67 ms) would show 0 or 1 tick after the event, and none shows 0 (the lags come in 1 or 2 ticks, 105 or 215 ms; the few at 3 ticks, 9–10 frames, are the buffered presses)."
         },
         {
           "id": "arrow2",
@@ -1052,9 +1056,13 @@
             "atk_scale"
           ],
           "frames": [
-            7
+            10
           ],
-          "note": "normal_skill_attack2_projhit launched at frames 7–10, atk_scale × 0.5."
+          "factor": 0.5,
+          "detached": true,
+          "events": ["chr_0034_typhoea_normal_skill_attack2_projhit"],
+          "dataOverride": { "frames": "The landing, not the launch: the data launches the arrow at frame 7 (its LaunchProjectile window 7–10); the logs put the landing at the window's end, frame 10, as arrow 1's." },
+          "note": "normal_skill_attack2_projhit launched at frames 7–10, atk_scale × 0.5. Lands at frame 10, the launch window's end, as arrow 1."
         }
       ]
     },
