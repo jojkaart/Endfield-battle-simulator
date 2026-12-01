@@ -21,6 +21,14 @@ describe("the stage status rules in the data", () => {
     expect(data.enemies["eny_0075_lbroshan_tower024"]?.statusRules).toEqual(TOWER24);
   });
 
+  it("its born buff doubles its Stagger's length (PoiseRecTimeScalar, attribute 31, formulaItem 1 +1: 6 s → 12 s)", () => {
+    const e = data.enemies["eny_0075_lbroshan_tower024"];
+    expect(e?.staticAttrs[21]).toBe(6);
+    expect(e?.staticAttrs[31]).toBe(2);
+    // Its template's own enemies keep the default.
+    expect(data.enemies["eny_0075_lbroshan"]?.staticAttrs[31]).toBeUndefined();
+  });
+
   it("every stage listing it says so in its feature text", () => {
     const stages = readTable("rmxlinux", "DungeonTable") as Record<string, { enemyIds: string[]; featureDesc: { id: number } }>;
     const i18n = readTable("rmxlinux", "I18nTextTable_EN") as Record<string, string>;

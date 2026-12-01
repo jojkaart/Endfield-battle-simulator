@@ -264,11 +264,19 @@ function build(): GameData {
     enemies[alias.id] = { ...template, id: alias.id, levels: template.levels.map(apply), staticAttrs: apply(template.staticAttrs) };
   }
   // A stage's status rules the enemy is born with (stageRules.ts: Tower 24's conversions, from its born buff's and the
-  // team buff's BuffData), its SP from its stages' params.
-  for (const [id, { statusRules }] of Object.entries(loadStageBornBuffs(PRIMARY, enemyAliases))) {
+  // team buff's BuffData), its SP from its stages' params, and the born buff's attribute modifiers (Tower 24's
+  // PoiseRecTimeScalar +1: its Stagger lasts twice its 6 s), on the attribute's default where the enemy has none.
+  const attributeDefaults = loadAttributeDefaults(PRIMARY);
+  for (const [id, { statusRules, attributeScales }] of Object.entries(loadStageBornBuffs(PRIMARY, enemyAliases))) {
     const e = enemies[id];
     if (!e) throw new DataError(PRIMARY, `EnemyTable.${id}`, "born with a stage status rule, but no attributes");
-    enemies[id] = { ...e, statusRules };
+    const staticAttrs = { ...e.staticAttrs };
+    for (const [attr, scale] of Object.entries(attributeScales)) {
+      const base = staticAttrs[Number(attr)] ?? attributeDefaults[Number(attr)];
+      if (base === undefined) throw new DataError(PRIMARY, `EnemyTable.${id}`, `its born buff scales attribute ${attr}, which it lacks and has no default`);
+      staticAttrs[Number(attr)] = base * scale;
+    }
+    enemies[id] = { ...e, staticAttrs, statusRules };
   }
   // Resistances the logs show where the tables give others (enemyFacts.ts LOGGED_RESISTANCES).
   for (const [id, fact] of Object.entries(LOGGED_RESISTANCES)) {
@@ -293,7 +301,7 @@ function build(): GameData {
       burstDelayFrames: burstDelays(),
       staggerDamageTaken: staggerDamageTaken(),
     },
-    attributeDefaults: loadAttributeDefaults(PRIMARY),
+    attributeDefaults,
     attributeLimits: loadAttributeLimits(PRIMARY),
     operators,
     skills,
