@@ -117,13 +117,8 @@ fight).
 
 ## Game 1.7's data against logs played on 1.6 (2026-11-28)
 
-At the 1.7 pins (rmxlinux 19d202b, 555me e1c9f3a) Lustrous Carmine's two buffs are stackingType 1 (4 at 1.6.4): 5
-development logs with Camille move (4e5e, 012a, 6339, 9c0b, d572: +1 mismatch in four), 2 of 13 hold-outs differ
-(journal 2026-11-28-14: the measure at both pins, and 4e5e the same under both once that one value is kept). **Ruled
-out:** the other 1.7 changes as causes in these logs (the same code with only Lustrous Carmine at type 4 matches
-1.6.4 in 4e5e); the examples (all 39 the same at both pins). **Still possible:** other 1.7 changes moving the
-hold-outs. **Open:** which data a 1.6 log replays under (each fixture records its pins in
-`provenance.verifiedAgainst`): the lead's call.
+**Fixed:** each log replays with its own game version's data (1.6 logs on 1.6, simulations on 1.7):
+docs/journal/2026-12-01-01-data-per-game-version-1-6-logs-on-1-6-simulations-on-1-7.md.
 
 ## Kay (game 1.7): her first three logs (2026-11-28)
 

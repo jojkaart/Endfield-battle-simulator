@@ -115,12 +115,14 @@ export function fetchPinsInto(pins: Pins, dataFolder: string, t: TablesJson, dry
  * A pins pair's data folder: a checkout's that holds it (versions.ts findPinsDir), else fetched into the main checkout's
  * the pins cache (node_modules/.cache/efsim/pins/<key>). Its lines say what was done.
  */
-export function ensurePins(pins: Pins, root = ROOT, dryRun = false): { readonly dir: string; readonly lines: string[] } {
+export function ensurePins(pins: Pins, root = ROOT, dryRun = false, update = false): { readonly dir: string; readonly lines: string[] } {
   const found = findPinsDir(pins, root);
-  if (found !== null) return { dir: found, lines: [] };
   const dir = join(pinsRoot(root), pinsKey(pins));
-  const t = JSON.parse(readFileSync(join(root, "packages", "data", "tables.json"), "utf8")) as TablesJson;
-  return { dir, lines: fetchPinsInto(pins, dir, t, dryRun, root) };
+  const t = () => JSON.parse(readFileSync(join(root, "packages", "data", "tables.json"), "utf8")) as TablesJson;
+  // `update` (the main checkout's run): a pins cache folder's sparse paths follow tables.json, as data/'s do. Never
+  // from a worktree, whose tables.json may lack what the main checkout's lists (a sparse set replaces the list).
+  if (found !== null) return { dir: found, lines: update && resolve(found) === resolve(dir) ? fetchPinsInto(pins, dir, t(), dryRun, root).filter((l) => !/up to date/.test(l)) : [] };
+  return { dir, lines: fetchPinsInto(pins, dir, t(), dryRun, root) };
 }
 
 /** CI's cache key: the pinned commits of data/, then the registry, tables.json and this script (16 hex digits each). */
@@ -159,7 +161,7 @@ export function main(argv: readonly string[]): number {
   }
   if (!worktree) for (const sub of SUBMODULES) process.stdout.write(fetchSource(sub, own[sub.source], join(ROOT, sub.path), t, dryRun) + "\n");
   for (const v of registry.versions) {
-    const r = ensurePins(v.pins, ROOT, dryRun);
+    const r = ensurePins(v.pins, ROOT, dryRun, !worktree);
     process.stdout.write(`game ${v.id}${v.id === registry.newest ? " (newest)" : ""}: ${r.lines.length ? r.lines.join("; ") : `at ${r.dir}`}\n`);
   }
   return 0;

@@ -18,6 +18,9 @@ jobs:
           node-version: 22
           cache: npm
 
+      # Before the data: npm ci empties node_modules, where the older game versions' pins cache lives.
+      - run: npm ci
+
       - name: Data cache key
         id: data
         run: node scripts/fetch-data.ts --cache-key >> "$GITHUB_OUTPUT"
@@ -27,12 +30,11 @@ jobs:
           path: |
             data/rmxlinux-EndfieldData
             data/555me-beyondGameData
+            node_modules/.cache/efsim/pins
           key: ${{ steps.data.outputs.key }}
 
-      - name: Fetch game tables (sparse, pinned commits)
+      - name: Fetch game tables (sparse, every kept game version's pinned commits)
         run: node scripts/fetch-data.ts
-
-      - run: npm ci
 
       - name: Typecheck, lint, tests
         run: npm run check

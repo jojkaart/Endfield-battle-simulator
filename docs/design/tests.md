@@ -87,6 +87,13 @@ Part of the [design](../design.md): Fixtures, tests, snapshots and the accuracy 
 Round 3 (2026-11-18), after agents spent half their sessions waiting on
 `snapshots:update` to try an idea:
 
+- **The game data of each side** (2026-12-01): every tree a tool builds
+  under `scratch/at/` reads its own commit's game data (scripts/at-commit.ts
+  links its `data/` to its gitlinks' pins and fetches every version its
+  `packages/data/versions.json` keeps), so a data bump measures as any
+  change; the summaries' `data …` lines name the versions each side read
+  ([data.md](data.md#game-versions)).
+
 - **`npm run measure`** (scripts/measure.ts) runs the log checks the
   verdict snapshots record on worker threads (all 73 logs in about a
   minute), writes what the snapshot files and the scoreboard would become

@@ -9,7 +9,8 @@ Part of the [design](../design.md): The game data: the DataBundle, and how skill
 - **Compiled-data cache:** building the GameData takes ~10 s, so
   `loadGameData` keeps a v8-serialised copy in the main checkout's
   `node_modules/.cache/efsim` (git-ignored, shared by its worktrees; packages/data
-  `cache.ts`). Its key hashes everything the build reads: the sources' commits
+  `cache.ts`), an entry per kept game version. Its key hashes everything the
+  build reads: the game version and whether it is the newest, the sources' commits
   and table file stats, the kits, schemas, `tables.json`, the data package's
   sources and the engine modules they run (traced from their imports), the V8
   version and a format number. A hit is the build's exact result (a test

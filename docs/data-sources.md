@@ -117,11 +117,15 @@ Things that make them harder to use:
 - **Has:** all 772 tables, i18n for 14 languages, and the only public copy of
   `Json/SkillData` (2,928 files) and `Json/BuffData` (3,396 files).
 - **Freshness:** 44 commits, 2026-02-08 → 2026-10-15 ("Update 1.6"). Updated
-  by hand every 1–3 weeks. SkillData/BuffData only since 2026-09-08. Pinned
-  at 8b955ea ("Update 1.6 readme", game 1.6.4) until 2026-11-28, then at
-  19d202b ("Update 11/27", game 1.7: Kay and Minghe); what 1.7 changed for
-  the existing kits and the logs is in
-  [journal/2026-11-28-14-game-1-7-s-data-and-kay-batch-5.md](journal/2026-11-28-14-game-1-7-s-data-and-kay-batch-5.md).
+  by hand every 1–3 weeks. SkillData/BuffData only since 2026-09-08. Two
+  game versions are kept ([packages/data/versions.json](../packages/data/versions.json),
+  [design/data.md](design/data.md#game-versions)): 8b955ea ("Update 1.6
+  readme", game 1.6.4), which the logs played on 1.6 replay with, and
+  19d202b ("Update 11/27", game 1.7: Kay and Minghe), the newest, which the
+  submodule pins and simulations read; what 1.7 changed for the existing
+  kits and the logs is in
+  [journal/2026-11-28-14-game-1-7-s-data-and-kay-batch-5.md](journal/2026-11-28-14-game-1-7-s-data-and-kay-batch-5.md)
+  (`efsim gamedata diff 1.6 1.7` lists it).
 - **Versioning:** commits only, no tags or version labels.
 - **Format:** raw JSON keyed by internal IDs; text via i18n tables.
 - **Risks:** single maintainer; ~100k files (use a sparse checkout of
@@ -135,9 +139,9 @@ Things that make them harder to use:
 
 - **Has:** 774 tables (same set). No SkillData/BuffData.
 - **Freshness:** 63 commits, launch (2026-02-12) → 2026-10-17 (1.6.4).
-  Updates within about a day of each patch. Pinned at 2737bc0 (`11123848`,
-  1.6.4) until 2026-11-28, then at e1c9f3a (`12190603`, game 1.7,
-  2026-11-27).
+  Updates within about a day of each patch. Kept at 2737bc0 (`11123848`,
+  1.6.4) for game 1.6 and e1c9f3a (`12190603`, game 1.7, 2026-11-27), the
+  newest (the same registry).
 - **Versioning:** every commit message is the game's resource version ID
   (e.g. `11123848` = 1.6.4). Combined with
   [4n3u/EndfieldResourceData](https://github.com/4n3u/EndfieldResourceData),
@@ -699,7 +703,11 @@ Decided 2026-10-18:
 1. **Sources:** the recommendation above is adopted.
 2. **Storage:** data repositories are linked as git submodules under
    [`data/`](../data/README.md). This pins exact upstream commits without
-   republishing the data, and local clones still hold full copies.
+   republishing the data, and local clones still hold full copies. The
+   submodules pin the newest kept game version; older kept versions' pins
+   are in [packages/data/versions.json](../packages/data/versions.json),
+   fetched into a cache (decided 2026-11-30: each log replays with its own
+   game version's data, [data/README.md](../data/README.md#game-versions)).
 3. **Existing simulators** are a starting point, linked as submodules under
    [`reference/`](../reference/README.md): Zero Sanity (MIT), Endaxis (no
    licence: read and compare only, don't copy code) and End-DPScope (MIT for

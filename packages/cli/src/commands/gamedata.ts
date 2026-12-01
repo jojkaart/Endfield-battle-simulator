@@ -4,6 +4,7 @@ import { command } from "../command.ts";
 import { isSkillFileListed, readSkillFile } from "@efsim/data";
 import type { GameData } from "@efsim/engine";
 import { enemyView } from "../enemyview.ts";
+import { gameDataDiff } from "../gamedatadiff.ts";
 import { curveView, eventHandlers, findActions, formatFound, formatHandlers, formatMentions, gamedataTree, heldFrames, whoMentions } from "../gamedata.ts";
 
 /** `gamedata dilations`: each skill's time-dilation actions and what the compiler made of them (RawSkillFile.dilations). */
@@ -76,11 +77,24 @@ export default command({
                 [--path <json path>]      Only the one there (as \`who\` and \`tree --path\` print paths)
                 [--frame n]               When the owner's frame n (from the action's start) comes in real frames;
                                           repeatable
+  efsim gamedata diff <version> <version> What a patch changes in the data the engine reads: two kept game
+                                          versions' compiled data (packages/data/versions.json; loadGameData per
+                                          version) section by section, key by key: added, removed, and each changed
+                                          key's paths and values (docs/design/data.md#game-versions)
+                [--buffs]                 Every listed BuffData file too, as the buff reader normalises it
+                [--section <name>] [--top n]  Only that section, every key of it; else up to n keys a section (12)
 `,
-  options: { grep: { type: "string" }, depth: { type: "string" }, path: { type: "string" }, file: { type: "string" }, folder: { type: "string" }, enabled: { type: "boolean", default: false }, fields: { type: "string" }, count: { type: "string" }, dropped: { type: "boolean", default: false }, frame: { type: "string", multiple: true, default: [] } },
+  options: { grep: { type: "string" }, depth: { type: "string" }, path: { type: "string" }, file: { type: "string" }, folder: { type: "string" }, enabled: { type: "boolean", default: false }, fields: { type: "string" }, count: { type: "string" }, dropped: { type: "boolean", default: false }, frame: { type: "string", multiple: true, default: [] }, buffs: { type: "boolean", default: false }, section: { type: "string" }, top: { type: "string" } },
   run: (ctx) => {
     const { values, args } = ctx;
     const [sub, id] = args;
+    if (sub === "diff") {
+      const other = args[2];
+      if (args.length !== 3 || !id || !other) throw new Error("gamedata diff takes two kept game versions (packages/data/versions.json), e.g. gamedata diff 1.6 1.7");
+      const top = values.top === undefined ? undefined : Number(values.top);
+      if (top !== undefined && !(Number.isInteger(top) && top >= 1)) throw new Error("--top takes a whole number ≥ 1");
+      return gameDataDiff(id, other, { buffs: values.buffs, ...(top !== undefined ? { top } : {}), ...(values.section !== undefined ? { only: values.section } : {}) });
+    }
     if (sub === "dilations") return dilationsView(ctx.data(), id === undefined ? undefined : new RegExp(id), values.dropped);
     if (sub === "curve") {
       if (args.length !== 2 || !id) throw new Error("gamedata curve takes one BuffData or SkillData id (--path <json path>, --frame n…)");
@@ -94,7 +108,7 @@ export default command({
       if (values.folder !== undefined && values.folder !== "BuffData" && values.folder !== "SkillData") throw new Error("--folder takes BuffData or SkillData");
       return formatHandlers(id, n, eventHandlers(id, n, { ...(values.file !== undefined ? { file: values.file } : {}), ...(values.folder !== undefined ? { folder: values.folder } : {}) }));
     }
-    if (args.length !== 2 || !id || (sub !== "tree" && sub !== "who" && sub !== "find" && sub !== "enemy")) throw new Error(`gamedata takes tree <id>, who <id>, find <type>, enemy <enemy id|fixture>, curve <id> or dilations [<skill regex>]\n\n${ctx.usage}`);
+    if (args.length !== 2 || !id || (sub !== "tree" && sub !== "who" && sub !== "find" && sub !== "enemy")) throw new Error(`gamedata takes tree <id>, who <id>, find <type>, enemy <enemy id|fixture>, curve <id>, dilations [<skill regex>] or diff <version> <version>\n\n${ctx.usage}`);
     if (sub === "enemy") return enemyView(ctx.data(), id);
     if (sub === "find") {
       if (values.folder !== undefined && values.folder !== "BuffData" && values.folder !== "SkillData") throw new Error("--folder takes BuffData or SkillData");
