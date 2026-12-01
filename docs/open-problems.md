@@ -134,8 +134,10 @@ hover, held by Xaihi's and Arcane's ultimate stops from 20.27 s, ends at 22.33 s
 floating_attack1_01_projhit, a floating combo after it) is made as the 5th. With four logged shots before the combo
 none can have hit nothing. **Ruled out (2026-12-01):** a battle skill floored at its own event as a general rule
 (docs/tried/2026-12-01-battle-skill-event-floor.diff: bb80 +0.7 → +0.1%, but d774 plain 409 → 395, 1cd1, 9090, 9c6e
-worse). **Still possible:** the hover's end later than floating_end's frame 8 (its FinishBuffAdvanced window is
-frames 8–14; 14 would carry bb80), the shot's start a log batch (~3 frames) earlier than its landing's ms says (a
+worse); the hover's end at floating_end's frame 14, the end of its FinishBuffAdvanced window
+(docs/tried/2026-12-01-typhoeus-land-at-14.diff: bb80 +0.7 → +0.1%, nothing else; but a window's instant action runs
+at its start: the 5th shot's, frames 15–18, ends the hover 0.46–0.52 s after its hit by the listings). **Still
+possible:** the shot's start a log batch (~3 frames) earlier than its landing's ms says (a
 missedCasts that first tries the need's cast within the grain), Xaihi's ultimate stop (placed from its event, no hit)
 a frame or two earlier, the arrows' landing at frame 4 / 9 (the log's grain can't split 4 from 5). The fa5 listing
 probe (below) puts the hover's end after a 5th shot 0.46–0.52 s past its hit without stops, frame 15 as the data

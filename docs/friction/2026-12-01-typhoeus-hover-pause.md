@@ -51,6 +51,19 @@ worktree-agent-a7d64136485868cc5. 2ca3 turned out to be a whole-game pause (LogF
 - **Files:** packages/logs/src/replayrun.ts (missedCasts, replayOnce's step loop).
 - **Why it helps:** removes a silent disagreement between the replay and its missed-shot search.
 
+## 4. Short jobs waited 40–55 minutes behind other agents' premerges
+
+- **What happened:** with three agents finishing at once, my smoke (under 2 min of work) waited 53 min, a variant
+  measure 45 min and team-ab's identity check about an hour for the test lock (`with-lock.ts --status`: each premerge's
+  later steps, its suites and the logs config, took the lock again while short jobs queued since before them waited).
+- **Cause:** a premerge takes the lock once per step, and the queue lets its next step in ahead of short tickets
+  queued earlier (or the estimate under-counts them); every short job then waits out a whole premerge.
+- **Suggestion:** hold one ticket for a premerge's whole run (or let short tickets older than its next step go
+  first), and print in `--status` the order the tickets will run in, not only their estimates.
+- **Files:** scripts/with-lock.ts, scripts/premerge.ts.
+- **Why it helps:** at the end of a round every agent needs smoke, measure, snapshots and premerge; an hour per short
+  job is most of the round's wall time.
+
 ## What worked well
 
 - The fixture's `since` on listed buffs (Hovering ATK's since = the hover's creation) settled which hover a hit is in
