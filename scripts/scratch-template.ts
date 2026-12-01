@@ -33,6 +33,14 @@
 // repeated events grouped, hitless events apart). fixtures/holdout/ is never opened by hand (docs/accuracy-plan.md,
 // "Choosing logs"). The log tooling is @efsim/logs (packages/logs).
 //
+// A fixture edited by a script (a field added, a note): `rewriteFixture(file, (raw) => …)` (@efsim/logs), never
+// devFixtures' `fx` written back: that one has the buildOverrides applied (round 25 baked them into 76 teams).
+//
+// Simulated fights (rule runs, examples): `replayStates(data, { ...scenario, rotation }, { every: 6 })` (@efsim/engine)
+// gives the final state, each press's before and after and a grid of states (stacks, readyAt, SP, spGained), in place
+// of a hand-written init / apply / advance loop; `readRules(file, data, scenario.team)` (@efsim/cli) reads, checks and
+// resolves a rule list for playRules.
+//
 // Types: scratch/ isn't typechecked by `npm run typecheck`, so a call with the wrong shape runs (away-and-presses
 // report point 5): `node scripts/typecheck-scratch.ts scratch/x.ts` (the repository's compiler options, the file's own
 // errors) before trusting its numbers. logBuffReplay returns { replay, replayed, runs } (LogBuffReplay; the BuffReplay is

@@ -73,6 +73,12 @@ const PRINTERS: Record<string, (c: { before: Snapshots; after: Snapshots }) => u
     return measure.spShortLines(sp(c.before), sp(c.after), [DK, OK, HK], split);
   },
   overlay: (c) => accuracy.compare(c.before, measure.overlay(c.before, new Map(Object.entries(c.after.pending)))),
+  // Round 26: the re-dealt rolls, each moved log's undecided draws differing where its entry moved, split as measure does.
+  rerolledLines: (c) => {
+    const keys = Object.keys(c.after.pending);
+    const sides = (k: string) => ({ key: k, ref: { n: 2, hash: "a" }, now: { n: 2, hash: JSON.stringify(c.before.pending[k]) === JSON.stringify(c.after.pending[k]) ? "a" : "b" } });
+    return measure.rerolledLines(keys.filter((k) => !accuracy.isHoldoutKey(k, split)).map(sides), keys.filter((k) => accuracy.isHoldoutKey(k, split)).map(sides), "base");
+  },
 };
 
 /** Exported functions that print no log key, or print only the development keys their callers pass (filtered by isHoldoutKey). */
@@ -94,6 +100,7 @@ const NOT_PRINTERS: Record<string, string> = {
   diffHunks: "a diff", hunkParts: "a diff", readingsProblem: "an assumption's problem", defaultReference: "a commit", referenceNote: "a commit",
   splitGroups: "files", exportedNames: "names", importedNames: "names", importLinks: "files", negativeControl: "the verified logs' counts",
   mixedPerHit: "the development logs its caller passes", movedCasts: "the development logs its caller passes", hitChanges: "the development logs its caller passes",
+  narrowerLines: "the development logs its caller passes (a kit's reach)", kitPatchProblem: "a patch's problem",
   holdChanges: "the development logs its caller passes", partChanges: "the development logs its caller passes", pinChange: "one unit", modifierChange: "one hit", patchProblem: "a patch's problem", pinRefs: "refs", crossHunkNames: "the parts its caller passes (the hold-out fixtures part left out)",
 };
 

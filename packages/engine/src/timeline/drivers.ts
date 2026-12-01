@@ -501,6 +501,46 @@ export function simulate(data: GameData, scenario: TimelineScenario): TimelineRe
   };
 }
 
+/** A rotation replayed with its states (replayStates). */
+export interface RotationStates {
+  readonly ctx: TimelineContext;
+  /** The state at the fight's end (scenario.durationFrames). */
+  readonly final: TimelineState;
+  /** Each press: the state before it and the one apply returned (its cast started). */
+  readonly presses: readonly { readonly action: RotationAction; readonly before: TimelineState; readonly after: TimelineState }[];
+  /** With `every`: the state at frames 0, every, 2·every, … to the end (a press's own frame after it). */
+  readonly samples: readonly TimelineState[];
+}
+
+/**
+ * Replays a rotation as simulate does and keeps its states (round 26, the Kay-pickups report point 1: simulate returns
+ * no state, so each probe of a stack, a cooldown or SP in a simulated fight wrote its own init / apply / advance loop,
+ * and two such loops differed in which state they sampled): the final state, each press's before and after, and with
+ * `every` a grid of states. Pure; a rule run's rotation (playRules(…).rotation) goes in the scenario's `rotation`.
+ */
+export function replayStates(data: GameData, scenario: TimelineScenario, opts: { readonly every?: number } = {}): RotationStates {
+  const ctx = createContext(data, scenario);
+  let state = init(ctx);
+  const presses: { action: RotationAction; before: TimelineState; after: TimelineState }[] = [];
+  const samples: TimelineState[] = [];
+  const every = opts.every;
+  if (every !== undefined && !(Number.isInteger(every) && every > 0)) throw new EngineError(`replayStates: every must be a whole number of frames ≥ 1, not ${every}`);
+  let next = 0;
+  const sampleBefore = (to: number) => {
+    if (every === undefined) return;
+    for (; next < to; next += every) samples.push(next <= state.frame ? state : advance(ctx, state, next));
+  };
+  for (const action of scenario.rotation) {
+    const after = apply(ctx, state, action);
+    sampleBefore(after.frame);
+    presses.push({ action, before: state, after });
+    state = after;
+  }
+  const final = advance(ctx, state, Math.max(state.frame, scenario.durationFrames));
+  sampleBefore(scenario.durationFrames + 1);
+  return { ctx, final, presses, samples };
+}
+
 /** How a rotation's total damage varies over battles with rolled crits. */
 export interface RunSpread {
   readonly runs: number;

@@ -53,6 +53,15 @@ export function readRuleList(file: string): RuleList {
   return raw as RuleList;
 }
 
+/**
+ * A rule list file read, checked against the schema and resolved for a team (round 26, the Kay-pickups report point 2:
+ * readRuleList returns names as written, and playRules threw "Liino has no battle skill" until resolveRuleList ran):
+ * the engine's input for playRules, in one call. `team`: operator ids, or a scenario's builds.
+ */
+export function readRules(file: string, data: GameData, team: readonly (string | { readonly operator: string })[]): RuleList {
+  return resolveRuleList(data, team.map((b) => (typeof b === "string" ? b : b.operator)), readRuleList(file));
+}
+
 export interface RulesOptions {
   /** Fight length in seconds (default 300). */
   readonly seconds?: number;

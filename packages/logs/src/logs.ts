@@ -231,6 +231,24 @@ export function readLogFixtureRaw(file: string): LogFixture {
   return raw as LogFixture;
 }
 
+/**
+ * Rewrites a fixture file as written (round 26, round 25's own report point 1: a one-field migration read the fixtures
+ * through devFixtures, which applies their buildOverrides, and wrote the overrides into 76 teams): `edit` gets the raw
+ * fixture (readLogFixtureRaw: no override, no Endministrator variant), its result is checked against the schema and
+ * written in the fixtures' own format (`JSON.stringify(x, null, 1)`, the key order as `edit` leaves it). Every tool or
+ * script that edits a fixture goes through it. Returns whether the file changed.
+ */
+export function rewriteFixture(file: string, edit: (raw: LogFixture) => LogFixture): boolean {
+  const before = readFileSync(file, "utf8");
+  const out = edit(readLogFixtureRaw(file));
+  const { ajv, validate } = validator();
+  if (!validate(out)) throw new Error(`${file}: the rewritten fixture is invalid: ${ajv.errorsText(validate.errors)}`);
+  const text = JSON.stringify(out, null, 1) + "\n";
+  if (text === before) return false;
+  writeFileSync(file, text);
+  return true;
+}
+
 /** A build with overrides set over it (LogFixture.buildOverrides): `weapon`'s fields over the build's weapon. */
 export function overrideBuild(b: Build, set: BuildOverride["set"]): Build {
   const { weapon, skillLevels, ...rest } = set;
