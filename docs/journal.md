@@ -4,9 +4,67 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 222 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 223 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-01: Typhoeus: her mismatches ranked, Umbra's battle-skill buffs only from the player's casts, the Hail of Arrows window 20 s, her volley arrows' landing frames
+
+**Goal:** Typhoeus's row (15 fights, 2,531 hits, plain 79.1%, mismatch 5.9%, as other kit hit 25): her mismatches
+and "as other kit hit" matches grouped by cause, ranked by hits and damage, a fix where the mechanism is clear and
+general. Base main 2747fdf (round 28, beside the several-targets agent).
+
+**Found** (`zmdlogs groups --operator Typhoeus`, the hits cache clustered by scratch scripts; the ranking is in
+docs/open-problems.md "Typhoeus: her mismatches and "as other kit hit" matches ranked by cause"): of her 149
+mismatches fc63 89–110 s has 87 (55% of their error; 63 team-wide: the replay's Corrosion after Arcane's 80.40 s
+opener, `window-reaction`) and 9c6e 23 (25%, its second slug); 1d91's 14 are the export's listing gaps on Liino's and
+Ardelia's buffs, 543f's 11 a team-wide Corrosion, d9e5's 7 Liino's Cosmovoice. Her largest own groups were not
+mismatches: 2ca3's 84 listing-only matches and the Hovering ATK the log lists past the replay's hover (about 60 hits).
+
+**Done:**
+- **Umbra of Frigid Eventide's battle-skill buffs only from the player's casts** (wpn_funnel_0019 battle_cast,
+  `followUp: false`). 2ca3 (1.7) has her ultimate's hover at 16.2–31.6 s with no battle skill until 61.1 s: no hit of
+  hers lists the weapon's Arts Intensity or Arts DMG before 61.28 s, and those hits fit the listing without them; the
+  replay fired the trigger at 19.4, 21.2, 22.2, 23.1 and 31.1 s from her hover's idle steps (floating_loop /
+  floating_end, which her skills cast themselves). CharGrowthTable puts those and the aerial shots in the battle group,
+  so the group doesn't decide CheckSkillType here. In-game test 29's Typhoeus part decided by the log.
+- **The Hail of Arrows window 20 s** (hail_window, was 5 s): cause_subarrowrain is lifeType 1 (until finished, its
+  `duration` 5 not a timer, as floatingmode's 10) and is created by the arrow-rain entity's skill over frames 0–600
+  with autoFinishByAction; 2ca3's five rains come 5.5–11.6 s after the ultimate's hit (the 5 s window landed one),
+  543f's 4th and 5th at 5.3–8.1 s, and no log shows a shot without its rain while some are left.
+- **Her volley arrows land at frames 5 and 10** (were the launch frames 2 and 7): 42 battle-skill cast events against
+  the arrows' logged hits (scripts/probes/typhoeus/battle-arrow-lag.ts): a median 6.3 and 10.6 frames, never 0 ticks at
+  the log's ~0.1 s grain; the placement had started the cast a median 0.14 s after its event (`casts --event-lags
+  --all`; Si −0.01 s), so her combo's last arrows at a floating start missed the hover's Hovering ATK (fc63 37.61,
+  58.99, 81.81 s). The kit names the arrows' factor, events and detached now that the frames are off the data's.
+- In-game test 116 (ready): her hover after an ultimate alone.
+
+**Measured** (measure --split files against 2747fdf; the arrows against a33675f): Umbra alone moves 2ca3 (plain 59 →
+58, damage +3.5 → −11.7%) and af7b (+1 plain); the Hail window alone 2ca3 +3.5 → +7.0%, as other kit hit 85 → 81; the
+arrows 1cd1, 9090, af7c better, fc63 plain 527 → 534 (damage 3.2 → 3.3%), 9c6e +2 plain, hold-outs one worse (plain
+−1, assumed +1). Typhoeus's own hits: plain 2,001 → 2,014, assumed 151 → 134, as other kit hit 25 → 21, mismatch 149.
+Scoreboard (`npm run snapshots:update`): development plain 83.1 → 83.2%, mismatch 4.3%, mean |damage error| 1.2 →
+1.4%, as other kit hit 85 → 81 (4 better, 2ca3 worse: damage 3.5 → −8.5%, fc63 mixed); hold-outs plain 83.1%,
+mismatch 5.1%, 5.9%, one worse (plain −1, assumed +1); several targets plain 74.0 → 74.2%. Typhoeus's row plain
+79.1 → 79.6%, mismatch 5.9%, as other kit hit 25 → 21, mean |damage error| 1.4 → 2.0% (2ca3 the largest, 0.8).
+
+**Decisions:** Umbra's fix kept although 2ca3's total moves away (+3.5 → −8.5% with the window): the replay's
+weapon buffs had offset an error of its own there (below), and the log's listing and values agree that the buffs
+aren't on; the trigger, not an engine rule for every follow-up, since only this trigger has the evidence (Liino's
+Starry Boost already takes `followUp: false`). The arrows' frames from the logs at the launch windows' ends, not a
+fitted travel.
+
+**Open / dead ends:** 2ca3's hover after an ultimate alone: the replay infers two shots that hit nothing to bridge
+18.2–23.4 s, which makes 25.12 s her 5th shot against its log key and value, so the hover ends at 25.6 s and 30 hits
+miss Hovering ATK; at most one shot can have missed. A longer idle after the ultimate measured as a stand-in
+(docs/tried/2026-12-01-typhoeus-ultimate-idle.diff: 2ca3 plain 59 → 63, −8.5 → −5.6%) has no data reading; test 116
+asks. 543f's Suffering's End (maxup ends at 33 s while 11 layers are listed), attack 1's second arrow pinned across a
+combo (the "as other kit hit" chain casts) and the 5th shot's burst stay open (open-problems).
+
+**Checked:** team-ab --base 2747fdf: Estella's team the same; Typhoeus, Arcane, Liino, Perlica sustained DPS 58,184 →
+58,183 (full), 56,659 → 56,660 (zero); with Kay (`--team typhoeus-arcane-liino-kay`) 70,070 → 70,071 and 67,798 →
+67,800 (all within ±0.02%); smoke: the three Typhoeus examples moved with the arrows' frames (their snapshots
+regenerated by snapshots:update), then passed; premerge at the commit carrying this entry (its result in the hand-back).
 
 ## 2026-12-01: Improvement round 26: snapshots from a measure, single-threaded jobs side by side, rolls the log doesn't decide
 
@@ -448,37 +506,3 @@ dropped (the volleys 4–9 frames early). The Combustion reading registered, not
 **Left:** the Combustion series' applications (why each phase is off), Typhoeus's floating attack 5 lasers, the
 lasers' hold in a stop, Arcane's INT lasers 2 frames late against a cast event the log flushes with the first laser
 (a tick taken early leaves the event a combo press), Liino's projectiles' flight.
-
-## 2026-11-28: Stage SP: the Glaiver File's 700 start and Max SP, gains halved, from the stage data
-
-**Goal:** in-game test 113's answer (battles start at 200, special battles change the start or the maximum): the
-stages' own SP settings from the data into the fight, per fixture (docs/open-problems.md "Team SP").
-
-**Found:** DungeonTable's `paramList` carries the values the feature text's placeholders name. Only the Glaiver
-File stages (indie_battletower016, _s, _ex; enemy eny_0124_kltdcap_tower016) set the team's SP for the whole fight:
-`atb_max` 700 ("starting SP and Max SP are increased to") and `get_atb_reduce` −0.5 ("All SP recovery and
-regeneration"). No BuffData or SkillData file applies them (the level scripts aren't in the data), so the paramList
-is the record. The other SP stages: indie_battletower008's SP Regen Rate +30% after a kill, tower002/003/014's SP
-per kill, tower018's per consumption after a kill (multi-target logs only); indie_hard032 (1cd1, 9555) Max SP 400 in
-its text only, with regeneration off while the boss is shielded and 200 SP per Wanderer: not read. 0eef's and bdf2's
-"SP Recovery is faster" was the takestwo stages, which list those enemies' templates at 50 and 85; their fights'
-stages are indie_hard021_s and indie_hard016_s (the fixture's exact enemy id at 90). ad7f's and 7b54's stages have
-no SP setting. The development fixtures on the Glaiver File: 1d91, 4360, 79cc, af7b.
-
-**Built:** engine StageSp (start, max, regeneration and grant scales), packages/data `loadStageSp` (GameData.stageSp),
-TimelineScenario.stageSp → TimelineState.spStage, read by initialState (the stage's start wins over sp-start),
-resources.ts spAt / spReachedAt (the stage's max and rate; the step grid per rate) and gainSp (every grant scaled),
-wake.ts and triggerstarts.ts's cap. packages/logs stage.ts: the fight's stage (the importer's provenance note, the
-log's dungeonContextId; else the one stage listing the enemy id at its level), the replay's scenario from it.
-Probes scripts/probes/sp/stages.ts (every development fight's stage with SP text) and stage-variants.ts.
-
-**Measured** (measure against 92a7613; snapshots:update): no verdict moved anywhere; team SP the replay lacked:
-development 6 logs / 11 casts / 330 SP → 3 / 4 / 39 (1d91 100, 79cc 169, af7b 22 → 0), hold-outs 6 / 13 / 356 →
-1 / 1 / 17, verified, earlier and several-targets unchanged. The readings probe: `pause` 12 logs, 18 casts, 360 SP;
-`ticks` 8, 13, 267; with sp-start `full` 2 / 106 and 1 / 81 (9c6e only, f574 4). The logs bear the data out: with
-the halved gains and a 200 start each Glaiver File fight is 219–400 SP short, with 700 none (least left 68 SP).
-Whether the grants are halved too the logs don't decide (no reading short); the text says "all SP recovery".
-Simulated fights: team-ab against 92a7613, every team's fight the same (ordinary stages, no stageSp).
-
-**Dead end:** a probe counting the hold-outs' stages was refused by the session's permission check (it read
-fixtures/holdout/ by hand); the measure's aggregates stand in for it.
