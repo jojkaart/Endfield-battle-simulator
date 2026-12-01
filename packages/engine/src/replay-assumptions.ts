@@ -144,9 +144,9 @@ export const REPLAY_ASSUMPTIONS: readonly EngineAssumption[] = [
   {
     id: "shielded-targets",
     question: "In a fight against several targets whose shield takes whole hits (Hard 33's slugs), where do the replay's landings no logged hit stands for land, with the statuses per target (target-statuses `per-target`)?",
-    default: "casts",
+    default: "none",
     readings: {
-      none: "on the targets the logged hits are on (the target hit last), counted as replay-only (the replay until 2026-12-01)",
+      none: "on the targets the logged hits are on (the target hit last), counted as replay-only: what they hit is unknown, and 7b54's gated twins are left out against them",
       casts: "a cast none of whose kit landings stands for a logged hit landed on a shielded target: those landings and the statuses they make there deal 0 and aren't counted; what they give the team (SP, buffs, triggers) stays",
       landings: "as `casts`, and every other kit landing no logged hit stands for too, whatever its cast's others",
     },
