@@ -1337,10 +1337,14 @@ export function unloggedAttachedBuffs(kits: Kits): { readonly kit: string; reado
 export function loadKits(data: KitData, dir: string = KITS, olderVersion = false): Kits {
   const v = (validatorCache ??= validator());
   const operators: Record<string, OperatorKit> = {};
+  const absent: string[] = [];
   const odir = join(dir, "operators");
   for (const file of existsSync(odir) ? readdirSync(odir).filter((f) => f.endsWith(".json")).sort() : []) {
     const raw = readJson(join(odir, file));
-    if (olderVersion && !data.operators[(raw as { operator?: string }).operator ?? ""]) continue;
+    if (olderVersion && !data.operators[(raw as { operator?: string }).operator ?? ""]) {
+      absent.push(...((raw as { assumptions?: { id: string }[] }).assumptions ?? []).map((a) => a.id));
+      continue;
+    }
     const [kit, ...variants] = loadOperatorKitFile(data, file, raw) as [OperatorKit, ...OperatorKit[]];
     operators[kit.operator] = kit;
     for (const other of variants) {
@@ -1361,5 +1365,5 @@ export function loadKits(data: KitData, dir: string = KITS, olderVersion = false
     raws.set(kit.id, raw as RawEquipmentKit);
   }
   for (const [id, src] of weaponVariants(data.weapons, new Set(raws.keys()))) equipment[id] = loadEquipmentKit(data, `${id}.json`, equipmentVariantOf(raws.get(src) as RawEquipmentKit, id));
-  return { operators, equipment };
+  return { operators, equipment, ...(absent.length ? { absentAssumptions: absent.sort() } : {}) };
 }

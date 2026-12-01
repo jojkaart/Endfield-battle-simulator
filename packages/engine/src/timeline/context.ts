@@ -66,6 +66,8 @@ function checkReadings(data: GameData, assume: Readonly<Record<string, string>> 
   const known = allAssumptions(data);
   for (const [id, reading] of Object.entries(assume)) {
     const a = known.find((x) => x.id === id);
+    // A kit this game version's data leaves out (Kits.absentAssumptions): its reading has nothing to read here.
+    if (!a && data.kits.absentAssumptions?.includes(id)) continue;
     if (!a) throw new EngineError(`no kit or engine rule has an assumption ${id} (${known.map((x) => x.id).join(", ") || "none"})`);
     if (!(reading in a.readings)) throw new EngineError(`assumption ${id} has no reading ${reading} (${Object.keys(a.readings).join(", ")})`);
   }

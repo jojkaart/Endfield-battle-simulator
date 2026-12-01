@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { devFixtures, settleCheck, ultimateOverlaps, type LogHit } from "@efsim/logs";
+import { devFixtures, fixtureData, settleCheck, ultimateOverlaps, type LogHit } from "@efsim/logs";
 import { readLogFixture } from "@efsim/cli";
 import { distinctCasts, heldStart, placeHits, type TimeStop } from "../packages/logs/src/logcasts.ts";
 
@@ -91,10 +91,17 @@ describe("ultimates pressed together play their time stops in turn (logcasts.ts 
     // The overlap list as a measurable property (remaining-leads report point 2): a placement change that resolves a pair
     // or makes one updates this list, with the reason in its commit. scripts/probes/placement/ult-overlap.ts prints the
     // log's evidence per pair (the hits inside the earlier stop, the events).
-    const pairs = devFixtures().flatMap(({ short, fx }) => ultimateOverlaps(data, placeHits(data, fx)).map((o) => `${short} ${o.a.operator}@${(o.a.start / 1000).toFixed(1)} ${o.b.operator}@${(o.b.start / 1000).toFixed(1)}`));
+    // Each log on its own game version's data (fixtureData: ultimateOverlaps takes only the data).
+    const pairs = devFixtures().flatMap(({ short, fx }) => ultimateOverlaps(fixtureData(data, fx), placeHits(data, fx)).map((o) => `${short} ${o.a.operator}@${(o.a.start / 1000).toFixed(1)} ${o.b.operator}@${(o.b.start / 1000).toFixed(1)}`));
     expect(pairs, "the ultimates whose stops overlap after the in-turn rule changed (efsim zmdlogs placement --all): update the list with the reason").toEqual([
       "04d4 chr_0009_azrila@135.9 chr_0014_aurora@137.4",
       "04d4 chr_0014_aurora@46.9 chr_0009_azrila@47.9",
+      // 2ca3 (game 1.7, a Kay log of the 2026-11-28 batch, added on merging it): its opening ultimates at 10–17 s overlap
+      // as placed; not looked into yet (docs/open-problems.md "Kay (game 1.7)").
+      "2ca3 chr_0035_liino@10.4 chr_0032_lizhiyan@12.8",
+      "2ca3 chr_0035_liino@15.4 chr_0034_typhoea@16.2",
+      "2ca3 chr_0035_liino@15.4 chr_0040_sweetpie@15.8",
+      "2ca3 chr_0040_sweetpie@15.8 chr_0034_typhoea@16.2",
       "3f78 chr_0036_jsspsi@15.0 chr_0028_wulfa@16.9",
       "3f78 chr_0028_wulfa@16.9 chr_0013_aglina@17.2",
       "4a64 chr_0036_jsspsi@23.1 chr_0013_aglina@24.9",

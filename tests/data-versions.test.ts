@@ -81,6 +81,10 @@ describe("each version's data", () => {
     expect(now.kits.operators["chr_0040_sweetpie"]).toBeDefined();
     expect(old.kits.operators["chr_0040_sweetpie"]).toBeUndefined();
     expect(old.kits.equipment["wpn_lance_0017"]).toBeUndefined();
+    // Her kit's assumption stays a valid reading for a 1.6 log's run (it reads nothing there): one set of readings for
+    // every log, as measure --assume / --variant give them.
+    expect(old.kits.absentAssumptions).toContain("kay-pickups");
+    expect(now.kits.absentAssumptions).toBeUndefined();
     expect(Object.keys(old.kits.operators).length).toBeGreaterThan(30);
   });
 });

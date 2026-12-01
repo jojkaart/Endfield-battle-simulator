@@ -747,6 +747,17 @@ tests' queue is at the top of in-game-tests.md: keep it current); shared
 test helpers. Still open from setup: a `Result` schema,
 `NOTICE` when MIT code is first copied.
 
+**Game versions** (2026-12-01, journal
+2026-12-01-01-data-per-game-version-1-6-logs-on-1-6-simulations-on-1-7.md):
+1.6 keeps 84 development logs and the 13 hold-outs, 1.7 the three Kay logs.
+1.6 retires once its logs are replaced (the owner refreshes the list at each
+patch): data/README.md "Retiring a version" (the Zero Sanity stat fixture
+re-checked on 1.7). Open: the 1.7 release window (2026-11-22 11:19 –
+2026-11-25 21:38, +08) narrows as logs or the patch time come in; a log
+inside it names `provenance.dataVersion`. The friction point left: a log
+check's raw BuffData facts compiled into GameData
+(docs/friction/2026-12-01-data-per-game-version.md point 2).
+
 ## Later
 
 - Interactive search: drivers on the engine's stepping API that generate

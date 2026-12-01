@@ -2,7 +2,7 @@
 // "Choosing logs" rules as checks on a candidate's detail (synthetic here: no network, no player data), and a replay
 // that stops on a missing enemy fact said at the check's head, with the fact.
 import { describe, expect, it } from "vitest";
-import { loadGameData } from "@efsim/data";
+import { gameDataFor, loadGameData } from "@efsim/data";
 import type { GameData } from "@efsim/engine";
 import { checkReport, devFixtures, missingEnemyFacts, screenDetail, screenLines } from "@efsim/logs";
 import { syntheticDetail } from "./helpers/zmdlogs.ts";
@@ -52,9 +52,11 @@ describe("a replay that stops on a missing enemy fact (8f32 before its rank fix)
   it("is said at the check's head, with what the data lacks", () => {
     const [d] = devFixtures({ ids: ["8f32"] });
     const fx = (d as NonNullable<typeof d>).fx;
-    const e = data.enemies[fx.enemy.id] as NonNullable<GameData["enemies"][string]>;
+    // A variant derived from the log's own game version's data (a game-1.6 log: fixtureData refuses another's copy).
+    const own = gameDataFor(fx);
+    const e = own.enemies[fx.enemy.id] as NonNullable<GameData["enemies"][string]>;
     const { rank: _rank, ...rest } = e;
-    const without: GameData = { ...data, enemies: { ...data.enemies, [fx.enemy.id]: rest } };
+    const without: GameData = { ...own, enemies: { ...own.enemies, [fx.enemy.id]: rest } };
     const head = checkReport(without, fx, { logBuffs: false, simulate: false }).split("\n").slice(0, 3).join("\n");
     expect(head).toMatch(/^The replay stopped: at \d+\.\d\d s: .*enemyRank.*fix this first\. The enemy eny_0082_hsbear_race007 lacks in the data: no rank/m);
   });

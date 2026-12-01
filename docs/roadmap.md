@@ -256,5 +256,9 @@ below ([review-2026-10.md](review-2026-10.md)).
   imports; a stage variant's rank, Akekuri's combo SP on its landings); next
   in-game test 112 (her flares at full SP), the towers 21–24 fights after a
   data pin.
+- **Game versions** (2026-12-01): each log replays with its own game
+  version's data (1.6 and 1.7 kept, simulations on 1.7; data/README.md
+  "Game versions"); next: replace the 1.6 logs with 1.7 ones over time,
+  then retire 1.6; a new version at each patch (`efsim gamedata diff`).
 - **Standing lists** (details): log check leads, kit values from the data,
   engine, food, process.

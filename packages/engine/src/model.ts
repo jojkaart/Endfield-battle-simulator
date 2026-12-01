@@ -1083,4 +1083,10 @@ export interface Kits {
   readonly operators: Readonly<Record<string, OperatorKit>>;
   /** Weapon and gear-set kits, by weapon or gear-set ID. */
   readonly equipment: Readonly<Record<string, EquipmentKit>>;
+  /**
+   * The assumption ids of the kits an older game version's data leaves out (an operator a later patch added: Kay's
+   * kay-pickups in 1.6; docs/design/data.md#game-versions): a run's reading of one is accepted and reads nothing, so
+   * one set of readings serves logs of every kept version.
+   */
+  readonly absentAssumptions?: readonly string[];
 }

@@ -22,6 +22,10 @@ worktree-agent-a8cff7329bd735fb4 (base 9bc3a39).
   `--data` then answers "what does this bump change" by itself.
 - **Files:** scripts/at-commit.ts, scripts/fetch-data.ts, scripts/identity.ts, scripts/measure.ts,
   packages/data/src/sources.ts.
+- **Closed by worktree-agent-ab46b35b985c6055a (data per game version, 2026-12-01):** scripts/at-commit.ts links each
+  tree's data/ to its commit's gitlinks' pins (the pins cache, node_modules/.cache/efsim/pins/, fetched once) and
+  fetches every version its packages/data/versions.json keeps; measure, identity, team-ab, cli-ab and verify-at print
+  each side's `data …` line; the answer cache keys on the commit's gitlinks.
 - **Why it helps:** a pin bump becomes an ordinary measured change; today it can't be measured without knowing
   the fallback. Risk: disk (a pin's sparse fetch is about 60 MB).
 
@@ -38,6 +42,9 @@ worktree-agent-a8cff7329bd735fb4 (base 9bc3a39).
   "nothing reads it" marks where an engine reader list exists (staticAttrs read: context.ts ENEMY_ATTRS).
   scratch/dump-*.ts of this session are a start.
 - **Files:** packages/cli/src/commands/gamedata.ts, scripts/identity.ts.
+- **Closed by worktree-agent-ab46b35b985c6055a:** `efsim gamedata diff <old> <new>` (packages/cli/src/gamedatadiff.ts):
+  two kept versions' compiled data by section and key, `--buffs` every listed BuffData file normalised. The "nothing
+  reads it" marks aren't built.
 - **Why it helps:** the next patch (1.8) is a five-minute question instead of an hour.
 
 ## 3. A new operator's files can't be read before the shared fetch
@@ -50,6 +57,10 @@ worktree-agent-a8cff7329bd735fb4 (base 9bc3a39).
 - **Suggestion:** `node scripts/fetch-data.ts --into <dir> [--extra-glob <g>…]` that writes a separate sparse
   checkout (or overlay) for analysis; with point 1 the per-pin cache covers it.
 - **Files:** scripts/fetch-data.ts, data/README.md.
+- **Partly closed by worktree-agent-ab46b35b985c6055a:** a new version's pins (a bump) fetched from a worktree go to
+  the pins cache, a folder per pins pair, never the main checkout's data/ (`node scripts/fetch-data.ts`, `--pins
+  <rmx>,<555me>`). Still open: new globs for a version a checkout already holds extend only the main checkout's
+  sparse paths (data/README.md "Adding a table").
 - **Why it helps:** analysis of a new operator starts at once and can't disturb a running measure.
 
 ## 4. No command prints an operator's texts
