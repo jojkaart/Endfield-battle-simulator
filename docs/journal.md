@@ -4,9 +4,64 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 215 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 216 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-01: Data per game version: 1.6 logs on 1.6, simulations on 1.7
+
+**Goal:** the owner's decision of 2026-11-30 (option 1): each log replays with the data of the game version it was
+played on, simulations use the newest kept version; adding a version at a patch and retiring one each a short step.
+Then the Kay branch (worktree-agent-a8cff7329bd735fb4: game 1.7's data, Kay) on top. Base main at 5790923.
+
+**Done** (design: docs/design/data.md "Game versions"; steps: data/README.md "Game versions"):
+- The registry, `packages/data/versions.json`: 1.6 (8b955ea / 2737bc0) and 1.7 (19d202b / e1c9f3a, newest), each
+  later version with its release window (`released.after` / `.by`, from the logs: 8f32 at 2026-11-22 11:19 is 1.6,
+  af7c at 2026-11-25 21:38 is 1.7). The gitlinks pin the newest (a test checks).
+- Where a version's data is: found by its pins (this checkout's data/, the main checkout's, else the pins cache
+  `<main>/node_modules/.cache/efsim/pins/<rmx12>-<555me12>/`); `node scripts/fetch-data.ts` fetches every kept version
+  (in a worktree only into the pins cache).
+- A fixture's version: by its battle's start (`provenance.measured`, the detail's battleStartAt), never its pins; a
+  fixture without a date or inside a window names `provenance.dataVersion` (the Zero Sanity stat fixture: 1.6).
+  tests/data-versions.test.ts: 84 development logs map to 1.6, 3 to 1.7; the 13 hold-outs all to 1.6 (counts only),
+  every one verified on its version's pins.
+- Loading: `loadGameData(version?)` per version (`provenance.gameVersion`), the build under `inVersion`, the data
+  package's file caches per version; an older version leaves out the kits of operators and weapons its tables lack
+  (Kay, Sweet Deal, Raid Comet in 1.6), an error still in the newest.
+- Replays: every exported packages/logs function taking the game data and a fixture starts with
+  `data = fixtureData(data, fx)` (packages/logs/src/fixturedata.ts: the fixture's version, the same --kit files and
+  combo-curve reading; a hand-derived copy of another version is an error); list views per fixture; the raw BuffData
+  reads at replay time (`buffFile`, `listedOnce`, `loggedNames`, `notAClock`, `logModifiers`, `layerVariants`) take the
+  run's version (RunVersion). tests/fixture-data.test.ts: the sources, and 6339's whole check with the newest data
+  poisoned and the default version forbidden, equal to its check on 1.6 (and different as a 1.7 log).
+- A/B tools: at-commit.ts links each tree's data/ to its commit's gitlinks' pins and fetches its registry's versions;
+  measure, identity, team-ab, cli-ab, verify-at print a `data …` line per side; the answer cache keys on gitlinks.
+- `efsim gamedata diff <a> <b>` (the Kay report point 2): 1.6 → 1.7 lists Kay, Minghe, 19 enemies, 73 stages, the SP
+  source types, the enemies' dropped scalars 81–85 and Lustrous Carmine's stack group.
+
+**Decisions:** the version by the battle's date, not by pins (the fixtures record no client version; a log imported
+on old data would carry old pins), with a release window where the date can't decide; the pins cache under
+node_modules (git-ignored everywhere, so a snapshot commit never takes it; CI now runs npm ci before the data);
+fixtureData in @efsim/logs, not @efsim/data (a curve reading's copy is moved by its raw data, and the data package's
+cache key traces what it imports of the engine: the timeline would have joined it); raw reads threaded explicitly
+rather than an ambient version, so no replay reads the newest's files by accident.
+
+**Merging the Kay branch:** one conflict (open-problems.md, both sections kept). Its logs had not run the slow
+suite: af7c's Liino ×1.026 (63% of 41 hits, none clean, fit-build undecided) is listed open in OFFSETS_EXPLAINED, and
+2ca3's opening ultimates overlap (tests/logcasts-stops.test.ts lists the four pairs); both in open-problems "Kay
+(game 1.7)". A reading of Kay's `kay-pickups` for a 1.6 log failed the replay (the readers' test gives every
+assumption): `Kits.absentAssumptions` lets a run read an assumption of a kit its version leaves out, reading nothing.
+
+**Checked:** `identity.ts --base 5790923` (each side its own commit's data): 0 of 65 old development logs and 0 of 13
+hold-outs differ; the three Kay logs only in the tree; the compiled data differs (1.6's by provenance and the Kay
+kits' loader, 1.7 new). `snapshots:update`: Verified, Hold-out, Earlier pending, Several targets unchanged;
+Development 0 better, 0 worse, 32 unchanged, 3 new (plain 84.9 → 82.4%, |damage error| 1.2 → 1.6% from the new logs
+alone); Kay 43/1 (af7c), 27/0 (2ca3), 33/4 (543f) plain/mismatch, as the Kay branch reported (Typhoeus 105 and Arcane
+62 plain in af7c against its 103 and 61: main's round 25 and trigger-offset work since its base). `team-ab --base
+5790923`: every team's fight the same (simulations now on 1.7). `npm run smoke`: pass (38 files). Premerge at the final commit.
+
+**Problems:** the replay had no seam where data meets fixture (109 functions, the friction report's point 1); the raw
+BuffData reads at replay time behind id-keyed caches (point 2).
 
 ## 2026-11-28: Improvement round 25: the test lock's cost, views from probes, stage facts
 
@@ -393,38 +448,3 @@ Susceptibility).
 
 **Problems:** the lock queue beside another agent's probes (4–6 min per measure); three scratch probes for a
 baseline no view gives (friction report docs/friction/2026-11-28-cooldowns.md).
-
-## 2026-11-28: Improvement round 24: cooldowns and windows as records, the facts a moved landing loses, measuring in words
-
-**Goal:** the five open friction reports and round 23's backlog (docs/friction-done/2026-11-28-round-24.md), tools
-only: no verdict moves.
-
-**Done** (round summary for the details):
-- Cooldowns and windows as records: COOLDOWN decision lines (replayrun.ts cooldownEarly, MadeCast.early), `zmdlogs
-  replay <fixture> --windows <operator>` (ReplayOptions.trace `window:<operator>`, windowsview.ts), `efsim kit`'s costs
-  per skill. 3f78 19.30 s reads off one view: Arcane's window kept shut by her cooldown at 19.17 s, the press 0.83 s
-  early.
-- The facts a moved landing loses: LOST lines (lostfacts.ts; `decisions`, `replay`'s header, measure's decision counts).
-- What a pass or a clock read: `zmdlogs casts --passes`, `casts --event-lags --against-holds`.
-- Words: measure's variant section against the reference (headed, indented, a note where the variant undoes the tree's
-  change), lead-status's negations, `holds --why`'s stacking type, `kit-census`'s layered buffs.
-- Reach: split-module `--reexport`, `zmdlogs which` over the scripts' --help, `runstate --where`, a measure of at most
-  three named logs outside the lock, fixtures/.ignore and tests/snapshots/.ignore.
-- Conventions: open-problems' head (the state that differs; a wording test on a live lead says so), placeWith's
-  stages written down, lead-files by family, data.md's question rows.
-- Paperwork: docs/friction/2026-11-28-backlog-after-round-24.md (points 1–4, two new accuracy entries, round 23's
-  point 1 parked), the reports and round 23's backlog in docs/friction-done/ with their outcomes.
-
-**Checked:** `node scripts/identity.ts --base 36d6843` at 0a1efea: the data and every log's replay record the same (0
-of 65 development, 0 of 13 hold-outs); no engine or data file changed (no team-ab); snapshots:update and premerge as
-the round summary says.
-
-**Decisions:** COOLDOWN and LOST as records of the replay read off its own state (no engine change, no new snapshot
-key); LOST lines only with the fixture (as BATCH), so `decisions --assume` and measure see a rule that drops them; the
-window view from a trace of the state (comboWindow, comboTrigger, readyAt) rather than an engine statistic, which would
-catch the sourceless events the cooldown keeps out too (backlog point 3); the measure "bug" reproduced as wording, not
-a wrong comparison.
-
-**Problems:** ripgrep 14.1 with several roots ignored the root .ignore for the later roots in most runs (the hold-out
-logs listed by `rg --files tests fixtures`; counted only): fixed with per-directory .ignore files and a test. The
-opener-landed-at-press diff no longer applies on HEAD, so the LOST lines weren't run on the report's own episode.

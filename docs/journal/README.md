@@ -6,6 +6,10 @@ Every journal entry, newest first; [../journal.md](../journal.md) shows the
 last 10 in full. One file per entry: `YYYY-MM-DD-NN-slug.md`, its first line
 the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
+## 2026-12
+
+- [2026-12-01: Data per game version: 1.6 logs on 1.6, simulations on 1.7](2026-12-01-01-data-per-game-version-1-6-logs-on-1-6-simulations-on-1-7.md)
+
 ## 2026-11
 
 - [2026-11-28: Improvement round 25: the test lock's cost, views from probes, stage facts](2026-11-28-15-improvement-round-25-the-test-lock-s-cost-views-from-probes.md)
