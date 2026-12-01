@@ -269,8 +269,8 @@ below ([review-2026-10.md](review-2026-10.md)).
   "Game versions"); next: replace the 1.6 logs with 1.7 ones over time,
   then retire 1.6; a new version at each patch (`efsim gamedata diff`).
 - **Several targets** (2026-12-01, open-problems "Several targets: the one-sided landings ranked by cause"): kill twins
-  and twin landings fixed (the row's |damage error| 14.3 → 9.0%); next apply the held-back
-  docs/tried/2026-12-01-casts-from-sp-buffs.diff (f574 −27.4 → −15.7%), a press inferred from a logged landing that
+  and twin landings fixed (the row's |damage error| 14.3 → 9.0%), casts from their SP grants' buffs applied
+  (castsFromSpBuffs: f574 −27.4 → −15.7%, the row 9.0 → 6.1%); next a press inferred from a logged landing that
   needs it (6339's Si), the shielded slugs' landings.
 - **Standing lists** (details): log check leads, kit values from the data,
   engine, food, process.

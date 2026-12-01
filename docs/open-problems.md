@@ -116,9 +116,10 @@ points are its landings' shares at the base; journal docs/journal/2026-12-01-04-
      at 10.47 s, no hit or event logged, shown by Thermite Cutter's layers and Frontiers listed from 11.20 and 11.68 s
      (477 ms apart, as her logged combos' landings, 418 / 440 ms, whose SP starts the same runs at 25.80 / 26.22 and
      39.82 / 40.26 s); without it every hit 12.65–22.03 s read ×1.207 low (`zmdlogs differences f574`: the two buffs
-     "log only" on 43 hits) and no slug's state fitted their twins. **Fix held back** (castassembly.ts, another lead's
-     file): docs/tried/2026-12-01-casts-from-sp-buffs.diff, a cast shown only by its SP grants' buff runs (listed-casts
-     `inferred`): f574 −27.4 → −15.7%, plain 33 → 72, nothing else moved. Apply after the merge.
+     "log only" on 43 hits) and no slug's state fitted their twins. **Applied 2026-12-01** (the Purrchena round,
+     castassembly.ts castsFromSpBuffs, docs/tried/2026-12-01-casts-from-sp-buffs.diff): a cast shown only by its SP
+     grants' buff runs (listed-casts `inferred`): measured on that branch f574 −27.4 → −15.7%, plain 33 → 72, the row's
+     |damage error| 9.0 → 6.1%, nothing else moved.
    - **Their landings counted** (about 22 replay-only): 7b54 Laevatain's 36.84 s combo (a cast from its event, no hit
      of her combo anywhere in the log, 6.9), Si's 25.77 s Inksoul burst (3.7), Laevatain's Combustion ticks 39–43 s
      (2.1), Camille's 3.07 / 3.40 / 33.90 s landings (1.3), Si's 4.40 s burst (0.8); 6339 Laevatain's 32.24 s battle
@@ -163,7 +164,7 @@ moved a hold-out's total (aggregates).
 **Ruled out:** counting every twin (`targets-ungated`, above); the twin-landing rule in single-target fights (207f's
 attack-4 twins).
 
-**Next:** apply docs/tried/2026-12-01-casts-from-sp-buffs.diff; then the prerequisite press (6339's Si); then the
+**Next:** (docs/tried/2026-12-01-casts-from-sp-buffs.diff applied 2026-12-01) the prerequisite press (6339's Si); then the
 shielded slugs' landings as a span kind of the replay.
 
 ## Fight-wide factor stretches and element-less log buffs (2026-11-28)

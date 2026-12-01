@@ -60,7 +60,12 @@ one-sided 45.8%): 99fb's level 1, her second cast events, and when a delayed tri
   change, so Kay's kit needs nothing more. The rule in schemas/kit.schema.json (`if`) and docs/design/data.md ("A
   delayed trigger's conditions"); tests/kit-delayed-conditions.test.ts lists every delayed trigger with a
   state-reading trigger-level `if` and where the game decides it.
-- After the merge: OFFSETS_EXPLAINED's stale af7c Liino entry dropped.
+- After the merges (main d2eedab, then da33536): OFFSETS_EXPLAINED's stale af7c Liino entry dropped; the several-targets
+  round's held-back docs/tried/2026-12-01-casts-from-sp-buffs.diff (castassembly.ts castsFromSpBuffs) applied, measured
+  on this branch (measure --at 90f1376 --variant-patch): the several-targets row plain 69.6 → 74.0%, mismatch 15.1 →
+  12.6%, |damage error| 9.0 → 6.1% (f574 plain 33 → 72, −27.4 → −15.7%), nothing else moved.
+- Checks: `npm run smoke` pass; team-ab --base 52d6ea2: every team's own fight the same (loggedChoices is the
+  replay's only).
 
 **Decisions:** the level override takes level 90 with one node, not the equally fitting level 92 with none, by the
 record's explicit weapon level 90 and 1.6's cap; one constant, written in its `why`. The chance outcomes are a log fact

@@ -328,6 +328,69 @@ export function castsFromHitBuffs(kits: readonly OperatorKit[], fx: Pick<LogFixt
   return added.length ? withKeptPrevious([...casts, ...added]) : [...casts];
 }
 
+/** How far (ms) each listed run's `since` may be from a grant of a skill's SP shape (castsFromSpBuffs): f574's 477 ms for the combo's 9 frames. */
+const SP_SHAPE_MS = 200;
+
+/**
+ * Casts the log shows neither by a hit nor by a cast event, only by the runs of the buffs their SP grants give (engine
+ * assumption listed-casts `inferred`): the game buffs the operator's own triggers on its SP give (`sp` by self: a weapon's
+ * or a gear set's team buff, listed on teammates' hits with the operator as source), whose runs start (their `since`s)
+ * where no cast of the operator could have granted, in the shape of exactly one of its skills' grants (its hits with SP,
+ * at their frames, two or more: SP_SHAPE_MS each), get a cast of that skill with those landings pinned at the `since`s,
+ * when the operator has no logged hit from the cast's start to its last grant. Its landings stand for no damage the log
+ * shows (`listed`: the totals leave them out). pending/zmdlogs-f57452bc1f02.json (Hard 33's slugs, 2026-12-01):
+ * Akekuri's Thermite Cutter layers and Frontiers listed from 11.20 and 11.68 s, 4.7 s without any logged hit of hers,
+ * as from her combo's two landings at 25.80 / 26.22 and 39.82 / 40.26 s (each landing's SP, `spBeforeDamage`): a combo
+ * on a shielded slug (0 damage, unlogged); without it every hit from 12.65 to 22.03 s read ×1.207 low.
+ */
+export function castsFromSpBuffs(kits: readonly OperatorKit[], fx: Pick<LogFixture, "hits" | "provenance">, casts: readonly ReplayedCast[]): ReplayedCast[] {
+  const msOf = (f: number) => (f * 1000) / FPS;
+  const added: ReplayedCast[] = [];
+  for (const kit of kits) {
+    const marks = new Map<string, string>();
+    for (const t of kit.triggers) {
+      if (t.on.event !== "sp" || t.by !== "self") continue;
+      for (const a of allActions(t.do)) {
+        const def = a.kind === "buff" ? kit.buffs.find((b) => b.id === a.buff) : undefined;
+        if (def) for (const g of loggedNames(fx, def)) marks.set(g, def.id);
+      }
+    }
+    if (marks.size === 0) continue;
+    // Each skill's SP grants: its hits with SP, one per landing frame.
+    const shapes = kit.skills.flatMap((s) => {
+      const grants = s.hits.flatMap((h) => (h.sp !== undefined ? (h.frames ?? []).map((frame, nth) => ({ hit: h, nth, frame })) : [])).sort((a, b) => a.frame - b.frame);
+      return grants.length >= 2 && !s.followUpOnly ? [{ skill: s, grants }] : [];
+    });
+    if (shapes.length === 0) continue;
+    // How long after its start a cast of the operator's grants SP: its SP hits', or a trigger's on its cast (an ultimate's flares).
+    const reach = Math.max(
+      ...kit.skills.flatMap((s) => s.hits.flatMap((h) => (h.sp !== undefined ? (h.frames ?? []).map(msOf) : []))),
+      ...kit.triggers.filter((t) => t.on.event === "cast" && allActions(t.do).some((a) => a.kind === "sp")).map((t) => msOf(t.delay ?? 0)),
+    );
+    const sinces = [...new Set(fx.hits.flatMap((h) => [...h.effects, ...h.boundaryEffects].flatMap((e) => (marks.has(e.buff) && e.source === kit.operator && e.since !== undefined ? [e.since] : []))))].sort((a, b) => a - b);
+    // A grant a cast of the operator's (not a basic attack) could have made: started from its reach (and the logged cast window) before it to it.
+    const explained = (s: number) => [...casts, ...added].some((c) => c.operator === kit.operator && c.kind !== null && c.kind !== "basic" && c.start <= s + LISTED_SINCE_MS && c.start >= s - reach - LOGGED_CAST_MS);
+    const open = sinces.filter((s) => !explained(s));
+    for (let i = 0; i < open.length; i++) {
+      const s0 = open[i] as number;
+      const fits = shapes.filter((p) => p.grants.every((g, j) => {
+        const s = open[i + j];
+        return s !== undefined && Math.abs(s - s0 - msOf(g.frame - (p.grants[0] as (typeof p.grants)[number]).frame)) <= SP_SHAPE_MS;
+      }));
+      const p = fits.length === 1 ? fits[0] : undefined;
+      if (!p) continue;
+      const at = open.slice(i, i + p.grants.length);
+      const start = Math.round(s0 - msOf((p.grants[0] as (typeof p.grants)[number]).frame));
+      if (start < 0 || explained(s0) || fx.hits.some((h) => h.operator === kit.operator && h.t >= start && h.t <= (at.at(-1) as number))) continue;
+      const g0 = [...marks].find(([g]) => fx.hits.some((h) => [...h.effects, ...h.boundaryEffects].some((e) => e.buff === g && e.since === s0)))?.[0] ?? "";
+      const landings = p.grants.map((g, j) => ({ hitId: g.hit.id, nth: g.nth, frame: frameOf(at[j] as number), ref: `listed:${j}`, ms: at[j] as number }));
+      added.push({ operator: kit.operator, key: p.skill.skillId, group: p.skill.skillId, skillId: p.skill.skillId, kind: p.skill.kind, start, lastHit: start, keepPrevious: false, landings, listed: { buff: g0, since: s0 } });
+      i += p.grants.length - 1;
+    }
+  }
+  return added.length ? withKeptPrevious([...casts, ...added]) : [...casts];
+}
+
 /** How far from a placed cast's start a logged cast event of its skill may be to be that cast (ms). */
 export const LOGGED_CAST_MS = 2500;
 /** A combo's own cast event comes at most this long of the world's time before its placed start or after its last landing (ms; withLoggedCasts). */
@@ -1003,7 +1066,7 @@ export function assembleCasts(data: GameData, logged: LogFixture, placement: Pla
   // Engine assumption listed-casts: with `inferred`, the casts the log shows only by a buff one of their hits alone gives.
   const listedCasts = readingOf(assume, "listed-casts") === "inferred";
   const paths = valuePaths(data, kits, fx, listedPaths(data, kits, fx, castsBeforeLog(kits, fx, placement, silentExits(kits, fx, exitPresses(kits, fx, pullingPresses(kits, placement, castsFromBuffEnds(kits, placement, castsFromTriggerHits(data, fx, kits, castsFromBuffLanes(data, fx, kits, withLoggedCasts(replayedCasts(placement, fx).filter((c) => !followUps.has(`${c.operator}|${c.skillId}`)), fx, kits, data, castTimeStops(data, placement.casts, castFrames(placement))))))))))));
-  return listedCasts ? castsFromHitBuffs(kits, fx, paths) : paths;
+  return listedCasts ? castsFromSpBuffs(kits, fx, castsFromHitBuffs(kits, fx, paths)) : paths;
 }
 
 /**

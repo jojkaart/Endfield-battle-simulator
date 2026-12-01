@@ -130,6 +130,7 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   not only a kit's reading jumps; dropped: ten other logs moved, 3f78 plain 159 → 123 and a hold-out worse.
 - [2026-12-01-casts-from-sp-buffs.diff](2026-12-01-casts-from-sp-buffs.diff): a cast shown only by the runs of the
   buffs its SP grants give (f574's Akekuri combo on a shielded slug); held back (castassembly.ts, another lead's
-  file): f574 −27.4 → −15.7%, plain 33 → 72, nothing else moved. Apply after the merge.
+  file): f574 −27.4 → −15.7%, plain 33 → 72, nothing else moved. Applied 2026-12-01 (the Purrchena round, measured
+  again on its branch: the same, the several-targets row 9.0 → 6.1%).
 - [2026-12-01-tail-guard-twins.diff](2026-12-01-tail-guard-twins.diff): the tail cut's free-hit guards leave a
   several-targets twin out; not adopted: 9c6e −6.9 → −7.5% (its 77.70 s burst is a trigger's, not the tail's).
