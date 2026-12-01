@@ -1424,11 +1424,16 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
         // Typhoeus's shots and arrows, Ardelia's attack 3, Liino's ultimate beats, taken for twins: with the batch rule on
         // landing-long batches, plain 314 → 312, mismatch 33 → 44).
         // In such a fight a slot's multipliers over event counts (nominalScales' ranges: Si's combo final) tell it too.
-        // So do two kills at one ms of one uncapped value, of one known crit: a target dies once, so they are two targets,
-        // and one value before each target's cap is one landing's (63398339803e 11.31 s: Si's combo final, 121,248 on two
-        // slugs, capped at 117,149 and 98,788; the first took a slash's slot and the second the final's). split:kill-twins
-        const killTwin = several && cur !== undefined && h.t === cur.last.t && h.crit !== null && h.crit === cur.last.crit && h.uncapped !== undefined && h.uncapped !== null && h.uncapped > h.value && cur.last.uncapped === h.uncapped && h.uncapped > cur.last.value; // split:kill-twins
-        const byValue = cur !== undefined && h.t === cur.last.t && (sameByValue(cur, h) || killTwin || (several && nextDiffers(cur) && alikeValue(h, cur.last, critFactor)));
+        const byValue = cur !== undefined && h.t === cur.last.t && (sameByValue(cur, h) || (several && nextDiffers(cur) && alikeValue(h, cur.last, critFactor)));
+        // So do two kills of one key within a flush (TWIN_LATER_MS), of one value before the caps (at one known crit, or
+        // the crit the operator's crit factor above the other): a target dies once, so they are two targets, and one value
+        // is one landing's (63398339803e 11.31 s: Si's combo final, 121,248 on two slugs, capped at 117,149 and 98,788,
+        // the first had taken a slash's slot; 9c6e97486a9d 95.58 / 95.60 s: Typhoeus's burst, 89,124 and its crit 133,686
+        // on two Wanderers, the second a landing of its own the replay didn't land). split:kill-twins
+        const uncappedOf = (x: LogHit) => (x.uncapped !== undefined && x.uncapped !== null && x.uncapped > x.value ? x.uncapped : null); // split:kill-twins
+        const [ku, kl] = [uncappedOf(h), cur ? uncappedOf(cur.last) : null]; // split:kill-twins
+        const oneValue = ku !== null && kl !== null && h.crit !== null && cur?.last.crit !== null && cur !== undefined && (h.crit === cur.last.crit ? Math.abs(ku - kl) <= Math.max(1, 0.002 * Math.max(ku, kl)) : Math.abs(Math.log((h.crit ? ku / kl : kl / ku) / critFactor)) <= Math.log(1.02)); // split:kill-twins
+        const killTwin = several && cur !== undefined && !byValue && h.t >= cur.last.t && h.t - cur.last.t <= TWIN_LATER_MS && oneValue; // split:kill-twins
         // Nor where the next slot is due later than the slot's landing by more than ON_TIME_MS (the log flushes its hits
         // about every 100 ms and at a stop's end: castassembly.ts batchOrder) and no stop, the operator's own included,
         // holds the world in the ON_TIME_MS before the ms (a stop ending there could have batched both landings at it):
@@ -1441,9 +1446,12 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
         const byTime = several && cur !== undefined && !used && !byValue && h.t === cur.last.t && timeDue > ON_TIME_MS && ON_TIME_MS - worldMs(h.t - ON_TIME_MS, h.t, stops) < 1 && alikeValue(h, cur.last, critFactor);
         const batch = several && cur && !used && !byValue && !byTime && h.t === cur.last.t && !nextDiffers(cur) ? twinInBatch(cur, h) : null;
         const later = several && cur && used && cur.cast.kind === "combo" && h.t > cur.last.t && h.t - cur.last.t <= TWIN_LATER_MS && !nextByValue(cur, h) && alikeValue(h, cur.last, critFactor) && !eventsOf(groups.find((x) => x.id === cur.cast.group) as Group).some((t) => t > cur.last.t && t <= h.t);
-        if (cur && (((used && !nextByValue(cur, h)) || byValue) && h.t === cur.last.t || byTime || batch?.twin || later)) {
+        // A used-up cast's landing one ms after its last is at its ms in such a fight: the log splits a batch across two ms
+        // (9c6e97486a9d 31.088 / 31.089 s: Typhoeus's burst on both Wanderers, the second a landing the replay didn't land). split:kill-twins
+        const usedNext = several && used && cur !== undefined && h.t === cur.last.t + 1 && !nextByValue(cur, h); // split:kill-twins
+        if (cur && (((used && !nextByValue(cur, h)) || byValue) && h.t === cur.last.t || usedNext || killTwin || byTime || batch?.twin || later)) {
           const slot = cur.slots?.[cur.index];
-          const twin: PlacedTwin = byValue ? { rule: "value" } : byTime ? { rule: "time", due: timeDue } : batch?.twin ? { rule: "batch", targets: batch.targets, batch: batch.size, by: batch.by } : later ? { rule: "later" } : { rule: "used" };
+          const twin: PlacedTwin = (byValue || killTwin) && !usedNext ? { rule: "value" } : byTime ? { rule: "time", due: timeDue } : batch?.twin ? { rule: "batch", targets: batch.targets, batch: batch.size, by: batch.by } : later ? { rule: "later" } : { rule: "used" };
           placed.set(h, { cast: cur.cast, index: cur.index, hits: slot ? slot.hits : allHits(candidates, h.event), ...(slot ? { frame: slot.frame, ...(slot.at ? { at: slot.at } : {}) } : {}), sameAs: cur.last, twin });
           continue;
         }
