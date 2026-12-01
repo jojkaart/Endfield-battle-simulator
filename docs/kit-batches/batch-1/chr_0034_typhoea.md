@@ -84,7 +84,7 @@ Unused (not created by anything she casts, not attached by a talent): `normal_sk
 | 25 | Combo time dilation 0.833 s on everyone but her (TimeDilationAction ignoreTargets self + spawns) | gap | not modelled (G11, shared) |
 | 26 | Ultimate arrow rain main hit (atk_scale_main × potential_damge_up) | supported | hit `main` (unkeyed, see Verification) |
 | 27 | Ultimate: enters/keeps Hovering, resets ABATK index, gives `arrow_num_given` arrows (2; P5 +1 → 3) | gap | gains slots arrow_1/2 only, P5's 3rd arrow lost (G5); reset (G4) |
-| 28 | Hail of Arrows: next 5 ABATK hits within 5 s (cause_subarrowrain, CheckDamageTag, `trigger_times` < 5, 0.2 s timer) spawn sub1 (3 ticks × outer÷3) ×4, then sub2 (5 × center×0.08 + center×0.6) | gap | 17 hits without frames, landing at the ultimate's start (G12) |
+| 28 | Hail of Arrows: next 5 ABATK hits within 5 s (2026-12-01: 20 s, the arrow-rain entity's 600 frames; the buff is lifeType 1; cause_subarrowrain, CheckDamageTag, `trigger_times` < 5, 0.2 s timer) spawn sub1 (3 ticks × outer÷3) ×4, then sub2 (5 × center×0.08 + center×0.6) | gap | 17 hits without frames, landing at the ultimate's start (G12) |
 | 29 | Ultimate time stop (UltimateTimeAction f0–62) | gap | not modelled (G11, shared) |
 | 30 | Projectile travel (all her hits are projectiles; bursts log ~0.31–0.46 s after their arrow) | gap | launch frames used (G11) |
 | 31 | P1: ABATK atk_scale_base ×1.2; Hovering ATK +18% (potential_atkup only created when the casting skill's `potential_atkup` = 1) | supported | skill-value potentials; buff `hovering_atk` via `min(atk_up, potential_atkup)` workaround; it should end with hovering (G3) |

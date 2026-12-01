@@ -1,4 +1,4 @@
-// Typhoeus's battle-skill arrows (2026-12-01, round 28's Typhoeus branch: docs/journal/2026-12-01-…-typhoeus…): how many
+// Typhoeus's battle-skill arrows (2026-12-01, round 28's Typhoeus branch: docs/journal/2026-12-01-07-typhoeus-her-mismatches-ranked-umbra-s-battle-skill-buffs.md): how many
 // frames after her logged battle-skill cast event (normal_skill) do the two volley arrows' logged hits come
 // (normal_skill_attack1_projhit / _attack2_projhit, the first of each within 3 s)? The data launches them at frames 2 and
 // 7 (LaunchProjectile windows 2–5 and 7–10); the log's times have a ~0.1 s grain, so single values come in steps of ~3

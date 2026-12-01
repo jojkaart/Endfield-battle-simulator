@@ -58,8 +58,11 @@ below ([review-2026-10.md](review-2026-10.md)).
   ultimate an ultimate (its file's specification 0), 458b 87.47 s her
   ultimate's event at its stop's end (applied after the placement merge); next the
   hold-outs' INSIDE, a press inside a hold.
-- **Typhoeus's team:** the least converged search (beam 96, or seeded with
-  the found rotations); fc63's 4th shot anchored to her 5th's cast; Liino's
+- **Typhoeus's team:** done 2026-12-01: Typhoeus's mismatches ranked (open-problems; fc63's
+  89–110 s and 9c6e are 80% of her mismatch error, neither her kit), Umbra's buffs from the player's casts only,
+  her Hail of Arrows window 20 s, her volley arrows at frames 5 / 10; next in-game test 116 (her hover after an
+  ultimate alone: 2ca3), 543f's Suffering's End maxup end; the least converged search (beam 96, or seeded with
+  the found rotations); Liino's
   Medicant layers on Arcane in 1d91 (beats from 44.9 s give none: the
   soundwave's reach, not HP, 2026-11-27); Zhuang
   Fangyi's Xiranflow layers held by stops the game doesn't hold them by (4d60

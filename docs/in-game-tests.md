@@ -1060,10 +1060,14 @@ ultimate; see test 8), and Liino's talent-2 SP.
   the sign. And in Vocalist Stance, cast
   her combo: when the stance's action resumes after it (the game casts it
   by itself), is Starry Boost used up?
-- Typhoeus with Umbra of Frigid Eventide (if you have it): cast only her ultimate and
-  let the hover end by itself (no input): does the weapon's Arts
-  Intensity buff appear again as the hover ends? Her hover's idle and end
-  steps are battle-type sub-skills too.
+- Typhoeus's part is decided by the logs (2026-12-01; don't ask): her
+  hover's idle and end steps (floating_loop / floating_end, cast by her
+  skills themselves) don't trigger Umbra of Frigid Eventide's battle-skill
+  buffs. pending/zmdlogs-2ca3fd1b7041 has her ultimate's hover at
+  16.2–31.6 s with no battle skill before 61.1 s, and no hit of hers lists
+  the weapon's Arts Intensity or Arts DMG until 61.28 s (her hits there fit
+  the listing without them); the kit's trigger now takes only casts the
+  player makes (`followUp: false`, as Liino's Starry Boost).
 - Mi Fu (optional; batch 4, her row 37): Trail and Mangle is a
   battle-type sub-skill too. After Camille's or Lifeng's combo (Link up),
   cast Trail and Mangle from the state her combo or ultimate leaves (not
@@ -3207,6 +3211,24 @@ and do you take them when you're off the enemy anyway (it moves away, you dodge)
 whenever SP is short); 1–4 s: worth it early in a fight that starts with empty ultimates, not later; more than 4 s:
 `none` stands. A trip taken only while off the enemy anyway costs nothing.
 **Reply, e.g.:** `115: three snacks 3 s, one trip; waffle 2 s; I take them when SP is low, about one ultimate in three`.
+
+### 116. Typhoeus's hover after her ultimate alone: how long does she stay up? (ready, if you have Typhoeus; higher priority: the owner's team)
+
+**Why:** test 42 timed the hover after her battle skill (she drops at most a second after the last shot, as the
+data). After her ultimate cast while she's on the ground, the data has the same idle steps (the ultimate's frame 89,
+then about a second), so she should drop about 4 s after the press. One log (pending/zmdlogs-2ca3fd1b7041, 1.7) has
+her still hovering more than 5 s after the ultimate's arrow rain lands (her P1 Hovering ATK listed at 18.2 s and again
+from her next shot at 23.4 s, no battle skill between), and her shots that follow aren't the 5th shot where the
+replay's two inferred shots that hit nothing would make one (the 5th shot has a key of its own in the log, at 31.6 s).
+The log can't show presses or shots that hit nothing, so it can't tell "she stays up" from "the player kept shooting
+at nothing". It decides when her ultimate's Power Shots and P1's ATK +18% end in the owner's rotations.
+**How:** with Typhoeus on the ground (no battle skill before), cast her ultimate, then press nothing: count the
+seconds from the press until she lands. Then the same, but tap attack once right after the arrow rain lands, and
+count from that shot until she lands.
+**Predictions:** the data: she lands about 4 s after the press (about 1 s after the tap's shot). If she stays up about
+7 s or more after the press with no input, the ultimate's hover idles longer than the battle skill's (the replay
+would then keep it without inferring shots).
+**Reply, e.g.:** `116: no input, landed after about 4 s; one tap, about 1 s after the shot`.
 
 ## Results
 

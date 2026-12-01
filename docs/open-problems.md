@@ -80,6 +80,73 @@ Started 2026-11-11 (the owner: keeping a record of what hasn't been ruled
 out is necessary, not only of what has). Hold-out logs aren't debugged, so
 none appear here.
 
+## Typhoeus: her mismatches and "as other kit hit" matches ranked by cause (2026-12-01)
+
+Base main 2747fdf: 15 fights, 2,531 hits, plain 79.1% (2,001), assumed 151, listing-only (fallback) 155, unquantified
+75, mismatch 149, as other kit hit 25 (`zmdlogs groups --operator Typhoeus`; the hits cache clustered into runs within
+2 s by scratch scripts, ranked by hits and by |logged − the verdict's reading|). Fixed this round:
+docs/journal/2026-12-01-07-typhoeus-her-mismatches-ranked-umbra-s-battle-skill-buffs.md (Umbra's battle-skill buffs
+only from the player's casts, the Hail of Arrows window 20 s, her volley arrows' landing frames).
+
+**The mismatches, by hits (damage share of her 602k mismatch error):**
+1. **fc63 87.8–110 s: 87 (55%; 63 team-wide, 12 fight-wide).** The replay's inflictions after Arcane's 80.40 s
+   Corrosion (`window-reaction`, "Fight-wide factor stretches" below): her weapon's Arts DMG layers and Arcane's WILL
+   buffs show as `values` differences, symptoms of the Corrosion level and Solemn Phalanx's refresh, not her kit. Not
+   hers to fix; in-game test 33.
+2. **9c6e: 23 (25%: 52.5 s, a 5th shot's burst on the second slug, 139k; 73.9–79.3 s ×1.10–1.18, the second
+   target).** The several-targets work (its fixture is `severalTargets`), not her kit.
+3. **1d91: 14 (3%).** 55.50 / 56.75 s bursts ×0.931: the fight-wide ×0.929 stretch on Arcane's strings (Liino's
+   weapon ATK layers, the export lists none of Liino's or Ardelia's buffs); 29.9–32.4 s seven hits ×0.991, 10.72 s a
+   combo arrow's twin ×0.711, 2.2 s ×0.965: the same listing gaps. Not her kit.
+4. **543f: 11 (0.3%), with 34 unquantified and 32 assumed.** 28.0–30.0 s ×0.83 and 30.4–45 s ×0.89–0.93 are
+   team-wide under Arcane's Corrosion (listed without a value: Kay, Si and Arcane at the same ratios). Her own part:
+   Suffering's End (her only log with it). The log lists buff_wpn_funnel_0020_intensityup ×4 … ×14 entries (the
+   kit's cap is the BuffData's 4, and the damage fits 4 layers through 23 s) and drops maxup between 32.58 and 33.17 s
+   (`zmdlogs ends 543f --at 33`: maxup listed 10.13–32.97 s, created at 9.31 s) while still listing 11 layers; the
+   replay keeps maxup to the end (the 32 assumed hits at 45.5–52.5 s take it off). **Still possible:** maxup not
+   refreshed by later bursts (stackingType 4 read as "kept", ending 23.7 s after 9.31 s with the two ultimates'
+   stops), the game's layer count for CheckBuffStackNumAdvanced capped below what the listing counts so the first
+   layer's end drops it below 4. **Next:** a second log with Suffering's End.
+5. **d9e5: 7 (1%).** 11.7–14.8 s ×1.009 under Liino's Cosmovoice (replay only); 2 hits without a landing: her rain
+   held by her own combo (T7, "Typhoeus's smaller misfits" below).
+6. **2ca3: 4 (0.1%), and 84 listing-only matches.** (a) Fixed: Umbra's Arts Intensity and Arts DMG from her hover's
+   idle steps (floating_loop / floating_end, cast by her skills): the log lists neither until her battle skill at
+   61.1 s. (b) Fixed: the Hail of Arrows window, 20 s (her 5 rains at 5.5–11.6 s after the ultimate's hit).
+   (c) **Open: the hover after an ultimate alone.** The replay infers two shots that hit nothing (19.60, 21.20 s) to
+   keep the hover from her ultimate (cast 16.17 s, idle by the data from about 19.1 s) to her first logged shot at
+   23.37 s; that makes 25.12 s her 5th shot, which ends the hover (MADE floating_attack1 as floating_attack5), against
+   the log: its key is floating_attack1_01_projhit (the 5th shot's is its own, logged at 31.55 s), its value isn't a
+   5th's (the replay's fa5 reading 28,934 against 18,807), and Hovering ATK stays listed through 31.9 s with a floating
+   combo and four more shots. So at most one shot hit nothing, and the hover lasted about 5 s past the data's idle end
+   with no teammate's stop to hold it (d9e5's equally long gap after its ultimate sits inside Gilberta's and Arcane's
+   stops; 00ae's 2.4 s gap after its 101.23 s shot inside combos). The replay's hover ends at 25.6 s: 30 of her hits
+   miss Hovering ATK and her shots after the combo read ×0.58–0.82 (2ca3's total +3.5 → −8.5% once (a) stopped
+   offsetting it). **Ruled out:** a longer idle in the ultimate's data (floatingmode lifeType 1, its 10 s the
+   ChangeSkillAction's; the ultimate's InheritBuff list and frame 89's floating_loop are the battle skill's), an
+   off-field chain (she's controlled throughout: `zmdlogs control 2ca3`). **Still possible:** the ultimate's hover
+   idles longer than the battle skill's in the game (test 42 timed only the battle skill's); shots that hit nothing
+   that don't advance the attempt index (the data adds 1 at each shot's frame 0); the placement of the four opening
+   ultimates (10–17 s, overlapping as placed). missedCasts (replayrun.ts) takes the fewest shots that make the need
+   castable and never checks the later shots' keys. Measured as a stand-in: the ultimate's idle 5 s later
+   (docs/tried/2026-12-01-typhoeus-ultimate-idle.diff: 2ca3 plain 59 → 63, damage −8.5 → −5.6%, d9e5 and 00ae
+   unchanged; no data reading gives it). **Next:** in-game test 116; then, if she stays up, the idle's length from
+   the test in her kit, else a missedCasts rule that keeps later logged shots off a 5th they can't be.
+   (d) Kay's Sweet Deal counts (the Kay section).
+7. **1cd1: 2.** 40.12 s burst ×1.300 (a Nature infliction the replay lacks: "Typhoeus's smaller misfits"), 12.70 s
+   ×0.948.
+
+**As other kit hit (25):** 6 casts whose every landing matched as the other step (10 hits): attack 1's second arrow
+logged after her combo (and its stop) is pinned to the attack 1 before the combo, so the next press is placed as
+attack 2 and the chain runs one off (00ae 96.42 / 96.52 / 96.94 s: 1,635 ×2 fit attack 1's two arrows, 3,981 attack 2;
+9090 152.25 s; 2ca3 6.00 / 12.45 s); 9c6e 77.36 s a plain shot for a power shot (the second slug's arrows). The rest
+are single landings of her ultimate's rains (85 → 81 development with the 20 s window). **Still possible** for the
+chain: a landing kept on a cast across a combo that cut it (logcasts.ts, the keepPrevious rule), not her kit.
+
+**Hovering ATK listed where the replay's hover had ended (about 60 hits):** 2ca3 30 (above); the 5th shot's burst
+(8 bursts: "Typhoeus, Arcane, Liino, Perlica" below, still open); her combo's last arrows at a floating start (fc63
+37.61, 58.99, 81.81 s, 9c6e 27.75 s, af7c 51.30 s): the battle skill was placed 0.14 s after its press, its volley
+arrows' flight not counted (fixed: frames 5 and 10, the journal entry above).
+
 ## Purrchena: what her round left (2026-12-01)
 
 Fixed this round (docs/journal/2026-12-01-05-purrchena-99fb-s-level-and-potential-her-second-events-are.md): 99fb's
@@ -1398,6 +1465,9 @@ shares of the off error at that code):**
   (fc63 37.61, 58.99, 81.81 s, 9c6e 27.75 s): the log's battle-skill press comes 0.14–0.18 s before the replay's
   start, made inside her combo's uncuttable frames (the kit allows it 0.2–0.7 s later); press → first arrow over 36
   presses 85–334 ms (one across a stop), about 105 or 215 ms (scripts/probes/kits/typhoeus-press.ts): a buffered press, at the log's batched ms.
+  2026-12-01: mostly her volley arrows' flight, not the buffer (never 0 ticks at the log's grain): they land at frames
+  5 and 10 (docs/journal/2026-12-01-07-typhoeus-her-mismatches-ranked-umbra-s-battle-skill-buffs.md; fc63 plain
+  +7); the 5th shot's burst stays open.
 - **Next on the list, not kit values:** Xaihi's Auxiliary Crystal Amp (c3c7 56.13 s, 59 hits: no listed run; it needs
   the treated operator at Max HP, which the engine doesn't simulate: the N2 interim); Laevatain's Scorching Heart
   (f879 112.55 s, c83c 70.06 s: a refresh on reaching 4 Melting Flame that the replay lacks; f879's battle skill at

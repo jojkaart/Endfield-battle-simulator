@@ -1,0 +1,32 @@
+typhoeus ultimate idle (2026-12-01): Typhoeus's ultimate starts her idle hover 150 frames (5 s) later than its data's frame 89.
+
+Base: e53173ac89179589732950b2c3bfb0a8537e4397
+
+What it does: her kit's trigger chain_ult (the ultimate's frame-89 CastSkill: floating_loop when controlled and
+hovering, a shot off-field) at frame 239, so an ultimate cast from the ground keeps her hover about 5 s longer before
+the idle steps (floating_loop, floating_end) land her. A stand-in for "the ultimate's hover idles longer than the
+battle skill's" (open-problems "Typhoeus: her mismatches … ranked", 2ca3 item (c)): pending/zmdlogs-2ca3fd1b7041 keeps
+her hover from the ultimate (cast 16.17 s) to her first logged shot at 23.37 s with at most one shot that hit nothing.
+
+Measured (2026-12-01, measure --logs 2ca3,d9e5,00ae --variant-patch, on the round's three kit fixes): 2ca3 plain
+59 → 63, damage −8.5 → −5.6% (its two inferred missed shots gone, the 25.12 s shot no longer the 5th); d9e5 and 00ae
+unchanged (their long gaps after an ultimate sit inside teammates' stops).
+
+Why dropped: no data reading gives it (the ultimate's timeline casts floating_loop at frame 89; floatingmode is lifeType
+1, its 10 s the ChangeSkillAction's) and one log can't tell a longer idle from shots that hit nothing. What would make
+it work: in-game test 116 (she stays up about 7 s after the press with no input), then the idle's length from the
+test, not this 150.
+
+diff --git a/packages/data/kits/operators/chr_0034_typhoea.json b/packages/data/kits/operators/chr_0034_typhoea.json
+index 9eefd47..acba974 100644
+--- a/packages/data/kits/operators/chr_0034_typhoea.json
++++ b/packages/data/kits/operators/chr_0034_typhoea.json
+@@ -767,7 +767,7 @@
+         ]
+       },
+       "by": "self",
+-      "delay": 89,
++      "delay": 239,
+       "do": [
+         {
+           "kind": "cast",
