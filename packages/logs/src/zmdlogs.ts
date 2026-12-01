@@ -135,6 +135,23 @@ export interface LogFixture {
    * point 1): the import round wrote ten of these into code (OFFSETS_EXPLAINED) after a failed snapshots run.
    */
   readonly openOffsets?: readonly OpenOffset[];
+  /**
+   * Hand-written: whole-game pauses shorter than an away stretch (enginecheck.ts awayWindows: 6 s), which the log's clock
+   * runs through while every clock of the game stops, the casters' own timelines too: the replay holds every clock there
+   * (replayrun.ts, engine pauseHold), each with its evidence (a cast's own landings further apart than its frames and the
+   * stops between allow, the rest of the team's clocks with them: scripts/probes/pauses/stretched-casts.ts).
+   */
+  readonly pauses?: readonly LogPause[];
+}
+
+/**
+ * A whole-game pause (LogFixture.pauses): every clock stops for `ms` of the log's clock from `at` (ms), the world's and
+ * every operator's alike.
+ */
+export interface LogPause {
+  readonly at: number;
+  readonly ms: number;
+  readonly why: string;
 }
 
 /** A build-offset candidate a fixture leaves open (LogFixture.openOffsets). */

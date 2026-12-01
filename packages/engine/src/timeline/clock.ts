@@ -157,6 +157,22 @@ function addedHold(ctx: TimelineContext, st: TimelineState, frame: number, n: nu
 /** The caster of a break's hold (breakHold): no operator, so it holds every one. */
 const BREAK_HOLDER = "stagger-break";
 
+/**
+ * A whole-game pause the log's clock runs through (a replay's, from its fixture's `pauses`: packages/logs replayrun.ts):
+ * every clock stops for `frames` frames from `frame`, the world's (buffs, the enemy's statuses and ticks, combo windows)
+ * and every operator's (her hits on their way, delayed actions: 2ca3fd1b7041's Kay's ultimate hits 0.58–0.75 s apart in
+ * four logs, 4.46 s there). As a break's hold: a slow-down at scale 0 with no caster; cooldowns run on (a replay's casts
+ * are the log's). Simulations make none.
+ */
+export function pauseHold(ctx: TimelineContext, st: TimelineState, frame: number, frames: number): TimelineState {
+  if (frames <= 0) return st;
+  const timing: SkillTiming = { durationFrames: 0, exclusiveFrames: 0, windows: [], channels: [], specification: 0, keepsChain: true, slowdowns: [{ from: 0, scales: new Array<number>(frames).fill(0) }], jumps: [], ends: [] };
+  return slowDown(ctx, st, PAUSE_HOLDER, timing, frame);
+}
+
+/** The caster of a pause's hold (pauseHold): no operator, so it holds every one. */
+const PAUSE_HOLDER = "pause";
+
 /** How far (frames) a replay's break may be from a logged one and hold (TimelineScenario.loggedBreaks): a batch of the log's ms apart. */
 export const LOGGED_BREAK_FRAMES = 4;
 

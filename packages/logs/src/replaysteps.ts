@@ -131,6 +131,8 @@ export interface ReplayStep {
   readonly hold?: number;
   /** The hold at a Stagger break the log stamped inside it, placed before the break's ms (holds.ts breakHoldStarts). */
   readonly breakHold?: true;
+  /** A whole-game pause's frames (LogFixture.pauses): every clock held, the operators' own too (engine pauseHold). */
+  readonly pause?: number;
   /** A battle event the log shows and no cast makes (engine replayEvent): a target's death, say. */
   readonly event?: ReplayEventStep;
 }
@@ -168,17 +170,19 @@ export function runEventStep(ctx: TimelineContext, st: TimelineState, e: ReplayE
  * first); the log's Stagger end before its bar (the bar is the hit's), and its Stagger after it.
  */
 export function stepRank(s: ReplayStep): number {
-  return s.recover ? 0 : s.hold !== undefined || s.breakHold ? 1 : s.cast || s.event !== undefined ? 2 : s.endBar !== undefined ? 3 : s.bar !== undefined ? 4 : s.through !== undefined ? 5 : 6;
+  return s.recover ? 0 : s.hold !== undefined || s.breakHold || s.pause !== undefined ? 1 : s.cast || s.event !== undefined ? 2 : s.endBar !== undefined ? 3 : s.bar !== undefined ? 4 : s.through !== undefined ? 5 : 6;
 }
 
 /**
  * Every step of one replay in frame order (stepRank at one frame): the log's Stagger, the holds (the hidden ones; the
  * breaks' placed before their ms, `breakHolds`), the casts (not those before the log), the log-driven events (`events`:
- * the deaths of several targets' ones, targets.ts targetDeaths; deathEvent) and the samples.
+ * the deaths of several targets' ones, targets.ts targetDeaths; deathEvent), the log's pauses (`pauses`,
+ * LogFixture.pauses) and the samples.
  */
-export function replaySteps(logged: LoggedStagger, worldHolds: readonly { readonly frame: number; readonly frames: number }[], casts: readonly ReplayedCast[], sampleFrames: readonly number[], breakHolds: readonly number[] = [], events: readonly { readonly frame: number; readonly event: ReplayEventStep }[] = []): ReplayStep[] {
+export function replaySteps(logged: LoggedStagger, worldHolds: readonly { readonly frame: number; readonly frames: number }[], casts: readonly ReplayedCast[], sampleFrames: readonly number[], breakHolds: readonly number[] = [], events: readonly { readonly frame: number; readonly event: ReplayEventStep }[] = [], pauses: readonly { readonly frame: number; readonly frames: number }[] = []): ReplayStep[] {
   return [
     ...events.map((d) => ({ frame: d.frame, cast: null, recover: false, event: d.event })),
+    ...pauses.map((p) => ({ frame: p.frame, cast: null, recover: false, pause: p.frames })),
     ...logged.recoveries.map((frame) => ({ frame, cast: null, recover: true })),
     ...worldHolds.map((h) => ({ frame: h.frame, cast: null, recover: false, hold: h.frames })),
     ...breakHolds.map((frame) => ({ frame, cast: null, recover: false, breakHold: true as const })),
@@ -198,6 +202,7 @@ export function stepWords(s: ReplayStep): string {
   if (s.through !== undefined) return "the log's Stagger listing";
   if (s.hold !== undefined) return `a placed hidden hold of ${s.hold} frame(s)`;
   if (s.breakHold) return "the hold at a Stagger break, placed before the break's ms";
+  if (s.pause !== undefined) return `the log's pause of ${s.pause} frame(s) (LogFixture.pauses): every clock held`;
   if (s.event !== undefined) return s.event.words;
   return "time to the next sample (pauses, stops, holds)";
 }

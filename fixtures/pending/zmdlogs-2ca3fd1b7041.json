@@ -53473,5 +53473,12 @@
    },
    "why": "efsim zmdlogs fit-build --no-foods (2026-11-28): as exported 0 of 37 landed hits within ±1 (×0.963); attribute nodes 2 alone fits 26 of 37, 1 of 1 clean (median ×1.0000); weapon level 84 fits the same (Sweet Deal's skills [4, 9, 9] pin level 80–90). Kay is new in game 1.7 (the log is of 2026-11-27): her nodes' materials, as in 543f9273c31e and af7ca2c6337c (0). The export (parser v60) has no attribute nodes."
   }
+ ],
+ "pauses": [
+  {
+   "at": 19000,
+   "ms": 3640,
+   "why": "scripts/probes/pauses/stretched-casts.ts (2026-12-01): Kay's ultimate hit (frame 95) logged at 18.943 s and hit_2 (frame 111) at 23.406 s, 4.46 s apart where the other four logs with her ultimate have 0.58–0.75 s (2495, 543f, 8bca, 9c13): 3.64 s past its 16 frames and Arcane's combo slow-down between; no hit by anyone from 18.943 to 22.903 s; Arcane's battle-skill event at 18.24 s is 4.00 s of log time before her placed cast (its event lag −0.48…+0.10 s in 89 casts); Liino's beats due at 19.57 and 21.07 s missing; Typhoeus's hover from her ultimate (16.17 s, idle by the data from 19.1 s) still up at her first shot, 23.37 s, with at most one shot that hit nothing (open-problems, Typhoeus 2ca3 (c)). The only non-basic cast stretched by more than 2 s over a hitless stretch in the development logs. Placed at 19.0 s: after the last hit before it, its end by 22.90 s (19.26 s at the latest)."
+  }
  ]
 }
