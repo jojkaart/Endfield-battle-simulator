@@ -105,7 +105,8 @@
       "buff_chr_0030_zhuangfy*",
       "buff_chr_0031_mifu*",
       "buff_chr_0040_sweetpie*",
-      "buff_delay_trigger_chr_0040_sweetpie*"
+      "buff_delay_trigger_chr_0040_sweetpie*",
+      "buff_tower_*"
     ]
   }
 }
