@@ -1166,7 +1166,7 @@
         },
           "if": {
             "$ref": "#/$defs/predicate",
-            "description": "Judged for the owner when the event happens."
+            "description": "Judged for the owner when the event happens, with `delay` too (the delayed actions then run whatever changed meanwhile): the place for a condition the game decides at the event (a skill's frame-0 IfElse that picks its path, Purrchena's combo; a listener that creates a buff whose tick acts later, Xaihi's crystal heal). One the game checks when the delayed part runs (a timeline action's own IfElse or FindTarget at its frame, Kay's salvages; a DelayTriggerAction's payload at its buff's tick) goes on the actions' own `if` (docs/design/data.md \"A delayed trigger's conditions\"; tests/kit-delayed-conditions.test.ts lists each delayed trigger with a state-reading `if` here)."
           },
           "cooldown": {
             "$ref": "#/$defs/valueExpr",

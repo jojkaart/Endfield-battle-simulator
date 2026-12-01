@@ -173,6 +173,26 @@ one branch path). Then:
   too, so a fixed kit or compiler drops its marks. What the compiler can't
   say (dynamic keys, conditions it can't decide, jumps it doesn't follow)
   shows as a difference; its mark says so.
+- **A delayed trigger's conditions** (round 27): a trigger's own `if` is
+  judged at its event, each action's own `if` when the delayed actions
+  run (actions.ts runTriggers). The game puts a condition in the action
+  that checks it, so the kit does too: a skill's frame-0 IfElse that picks
+  its path (Purrchena's combo: CheckBuffStackNum aura_block, then the
+  JumpToAction to 210 or 270) decides at the cast, the trigger's `if`; a
+  timeline action's own IfElse or FindTarget at its frame (Kay's salvages
+  at frames 3, 9, 15) and a DelayTriggerAction's payload
+  (ExecuteDelayTriggerBuffActions, run once at its buff's first tick,
+  after triggerInterval: Kay's combo weapons) decide when that part runs,
+  the actions' `if`. The compiler walks a DelayTriggerAction buff's tick
+  at its delay (skillCompile.ts walkBuff) and labels the payload's
+  branches there; which kit field a branch becomes is the author's call,
+  read from where the data's condition sits. The logs agree for
+  Purrchena: a battle skill pressed 0.62–0.97 s into her plain combo
+  (04d4 430.13 and 479.86 s, multi-target 146d 159.65 s) raises her shield
+  before the giftbox's frame 61, and the giftbox still lands (+1.76 to
+  +2.27 s): the path chosen at the cast. tests/kit-delayed-conditions.test.ts
+  lists every delayed trigger with a state-reading trigger-level `if` and
+  where the game decides it.
 - **References** are checked as the kit loads: log event keys name fetched
   SkillData or BuffData files, a trigger's `gameBuffs` fetched BuffData,
   an application's `durationKey` / `scaleKey` / `multiplierKey` values of
