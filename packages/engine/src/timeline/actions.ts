@@ -303,7 +303,7 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
           const grant = spGrantOf(ctx, triggerSkillId(owner, t), a.value, a.spKind);
           // Who obtains it: the owner, or the controlled operator for a pickup it touches (TriggerAction sp `by`).
           const obtainer = a.by === "controlled" ? st.controlled : owner;
-          st = gainSp(st, amount, frame, grant.kind, { operator: obtainer, source: `kit:${t.id}` });
+          st = gainSp(st, amount, frame, grant.kind, { operator: obtainer, source: `kit:${t.id}` }, grant.sourceType);
           if (amount > 0) events.push({ type: "sp", frame, operator: obtainer, amount, kind: origin && origin.operator === obtainer ? origin.kind : "none", natural: grant.kind === "natural", ...(grant.sourceType !== undefined ? { sourceType: grant.sourceType } : {}) });
         }
         break;

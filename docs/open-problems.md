@@ -249,26 +249,36 @@ window's midpoint) — the placement's, not the rule's; why a listed self buff c
 combo_p2_atk, Wulfgard's Scorching Fangs) doesn't show the same 0.4 s (their runs are bracketed 0.1–0.5 s wide, about
 the effect).
 
-**The stages round's "still possible"** (2026-12-01): the stage's SP is returned SP (the text says "recover"; natural
-would give ultimate energy when spent: no log shows SP); the stage's Vulnerable stacks shatter a Solidified enemy (2495
-45.47 s, one case, credited to Arcane as the replay); "absorbed" Vulnerability (no kit absorbs one) and the bursts'
-timing (the log's 1.0–2.3 s after a Crush, the replay's 1.0–2.1 s); the other Tower 24 logs' guarded hits (c703
-4.5–5.8 s, 2495 3.5–4.7 s, 2de9 41.7–42.7 s: 5–11 hits, not written) and f4d7's guard as a factor on every hit
-(in-game test 117: a frontal guard would make it a side, not a factor); Ruan Yi's guard from her data (her mini
-Stagger break, buff_common_mini_poise_break_ruanyi, creates the weakness buff that ends it; neither source has that
-buff's damage taken) and Hard 11's (its born buff buff_eny_0091_wgshoal_hdg010 has no BuffData). Tower 21's "SP Regen
-Rate: {atb:0%}" (−30%, nine development fights) read as the regeneration's scale measured worse (the logged casts' SP
-shortfall 96 → 229 SP: docs/tried/2026-12-01-tower21-sp-regen.diff): **still possible** an SP source on Tower 21 the
-replay lacks, or the rate applying to something else.
+**The stages against their BuffData** (round 30, docs/journal/2026-12-01-11-round-30-stages-tower-24-s-and-tower-21-s-rules-from-their.md):
+Tower 24's rule now read from its born and team buffs (shape and values as the text; its SP natural, not returned:
+no verdict moved); its Stagger 12 s (the born buff's PoiseRecTimeScalar +1; 2495 −6.3 → −6.0%); Tower 21's "SP Regen
+Rate" is buff_tower_021_atb_gain_up, natural SP from skills × 0.7, not the regeneration (no verdict moved, SP short
+96 → 124: 9c13 23 → 51). **Ruled out:** a guard in the stage's buffs (none: "no_guard" is Vulnerability); the guard
+per damage unit by `reduceDamageForGuard` (every operator unit false but Laevatain's Forged Swords, two of whose three
+45.42 s swords were blocked); Tower 21's regeneration cut (the data's filter is skills' natural SP). **Still
+possible:** the guards as a side (hits at one ms split both ways: 2de9 42.65 s, 2495 3.49–3.72 s; in-game test 117),
+so c703's, 2495's and 2de9's guarded hits stay unwritten and f4d7's a factor; the Tower 24 Stagger windows still
+0.6–3.6 s longer in the logs than the engine's own in three fights (c703 ×2, 2de9) and 3.1 s shorter in f4d7: which
+holds stretch it; 9c13's shortfall (its Kay's natural SP × 0.7; 44 SP with `kay-pickups all`): an SP source the
+replay lacks there; the stage's Vulnerable stacks shattering a Solidified enemy (2495 45.47 s, one case) and the
+bursts' timing (the log's 1.0–2.3 s after a Crush, the replay's 1.0–2.1 s); Ruan Yi's guard from her data
+(buff_common_mini_poise_break_ruanyi's weakness buff, in neither source) and Hard 11's phase from its boss's own
+buffs: buff_eny_0091_wgshoal_hdg010 (its born buff), buff_eny_0090_wgabyss_State_Cold_hdg010 / _Normal_hdg010 /
+_Weak, _normaltag_hdg010 exist in rmxlinux but aren't fetched (a tables.json glob; "no BuffData" in the stages round
+meant not fetched).
 
 **What these logs have left, by damage** (measured at 80f18c6, `zmdlogs totals <fixture> --kinds`, % of each fight's
 logged total):
 1. **8bca +13.1% → +2.9%:** Fixed: Typhoeus's 77.10 s burst and 75.3 s combo arrows (+7.7%) were a combo the
    placement made at 73.71 s from her Barrage Array's last four ticks after her ultimate's stop (not a missed shot):
    its conversion gave the Hunting Arrows her plain 76.78 s shot shows she hadn't — logcasts.ts `worldToCome`,
-   docs/journal/2026-12-01-09-typhoeus-2ca3-s-hover-was-a-pause-the-fixtures-pauses-test.md. Left:
-   68.53–69.72 s every operator ×0.156 (×0.1 and a ×1.56 the replay lacks, 28 hits) and 69.84 s ×1.43, just before
-   the log's first Staggered hit (70.46 s): the break's moment or a Stagger bonus earlier than the replay's 70.33 s.
+   docs/journal/2026-12-01-09-typhoeus-2ca3-s-hover-was-a-pause-the-fixtures-pauses-test.md. 68.53–69.72 s's ×1.56
+   is fixed at 13c7fd2 (Liino's ultimate amp and ATK, cosmovoice, now in the replay: the 28 hits match). Left
+   (round 30): 69.84 s is the Stagger break's ms, as c627's 59.23 s: the breaking hit ×0.1 (Liino's bomb, 4,425
+   logged, 44,248 replayed: the stageFactors' `to` is exclusive), the hits after it in that ms ×1.3 (the Combustion
+   tick exactly; Arcane's attack 1 ×1.43, a further ×1.1 open) before the log lists Staggered at 70.46 s, where the
+   replay's window starts at 70.33 s. **Still possible:** the phase factor ending at the replay's own break (a
+   stageFactors entry until the Stagger) with the break at its breaking hit; a ms bound can't split the ms.
 2. **94e2 −6.6%** (an offset undone: the ×0.05 stretches had hidden it): Tangtang's 38.8–45.7 s battle-skill hits
    ×1.11–1.18 (the log lists Arcane's weapon Susceptibility, `wpn_funnel_0016.will_susc` 0.096, the replay doesn't;
    her set's `suit_attri01.smash` the reverse), her 38.32 s ultimate first hit logged ×17.5 the reading, Si's 37.24 s
@@ -279,14 +289,17 @@ logged total):
    45.47 s Solidification and Shatter is open, the stage's conversions the first candidate); 57.5–62.6 s ×1.054 on
    Arcane and Kay (Tangtang's Susceptibility listings); Arcane +4.2% loose median.
 4. **c627 −4.5%:** Tangtang's 61.2–61.5 s battle-skill shots replay-only (+3.8%, a cast gap); Arcane's 61.9–62.3 s
-   lasers log-only (−0.9%); 34.61–34.96 s ×1.14 and 42.08–42.18 s ×1.39 on every operator inside the ×0.1 phase.
+   lasers log-only (−0.9%); 34.61–34.96 s ×1.14 (14 hits, four operators) and 42.08–42.18 s ×1.39 (9 hits, three)
+   inside the ×0.1 phase. Round 30: the other Hard 11 logs have such bumps too, at other factors (c6d8 40.34–40.80 s
+   ×1.09, 13 hits, four operators; 8bca 5.76–5.98 s ×1.09, two), so no one constant; the boss's own buffs (above,
+   unfetched) are the candidate. Its 59.23 s break ms as 8bca's 69.84 s (item 1).
 5. **c703 −2.3%:** the 132.58 s Crush (the fight's last hit, −2.3%: its cast the replay's tail); Tangtang 47
    mismatches (the 4.5–5.8 s guard, ×0.934 at 12.86 s); Perlica's 52.38 / 119.88 s Electrifications ×0.776. Its 18
    Cryst-burst twins at one ms (two-targets.ts, the Builds round) are the stage's n − 1 bursts after each Crush (two
    Crushes of 3 stacks and eight of 4: 1 + 1 + 8 × 2 same-ms pairs), the replay's at the log's values: one target.
 6. **2de9 (unchanged −2.4%):** Zhuang Fangyi's 70.70 s ultimate-strike landing log-only (−1.5%).
 7. **f4d7 +1.4%:** Laevatain's 109.07 s `ult_attack4 hit_2` replay-only tail (+0.5%), Si's combo ×0.256 in the 6.0 s
-   guard.
+   guard (round 30: at 5.89 s one of two same-ms combo hits ×0.2, the other ×1; the guard a side, test 117).
 8. The screen refuses `chr_9000_endmin` as "no kit" where the importer reads it as the Endministrator (1b17 and c703
    were imported); a tooling point (docs/friction/2026-12-01-1-7-log-refresh.md).
 

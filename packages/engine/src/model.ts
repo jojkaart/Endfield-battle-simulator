@@ -311,7 +311,8 @@ export interface EnemyData {
 
 /**
  * A stage's conversions between the enemy's Arts Inflictions and its Vulnerable stacks (Tower 24's Siege File stages,
- * indie_battletower024*: born buff buff_tower_023_no_guard_on_consume_inflict_enemy, "For every 1 stack of Arts
+ * indie_battletower024*: born buff buff_tower_023_no_guard_on_consume_inflict_enemy and the team's
+ * buff_tower_023_no_guard_on_consume_inflict, read by packages/data stageRules.ts, "For every 1 stack of Arts
  * Infliction consumed or absorbed, apply 1 stack of Vulnerability and recover {atb1:0} SP. For every 1 stack of
  * Vulnerability consumed or absorbed, apply 1 stack of Arts Infliction (of the element first applied in this battle)
  * and recover {atb2:0} SP."). Each stack the rule names is applied by the operator whose hit consumed the stacks (the
@@ -325,6 +326,11 @@ export interface EnemyStatusRules {
    * a time (each after the first of its element an Arts Burst), and `sp` team SP.
    */
   readonly vulnerableConsumed?: { readonly infliction: number; readonly sp: number };
+  /**
+   * The kind of the SP both conversions give (the team buff's ObtainCostAction atbGainMethod: 0 natural, which gives
+   * ultimate energy when spent, as Tower 24's does); absent: returned SP.
+   */
+  readonly spKind?: SpKind;
 }
 
 export interface BattleConstants {
@@ -373,6 +379,13 @@ export interface StageSp {
   readonly regenScale?: number;
   /** Every SP grant × this (a skill's or kit's SP, a perfect dodge's): "SP recovery". */
   readonly gainScale?: number;
+  /**
+   * The grants of these kinds and atbSourceTypes (SkillData spSources: 1 basic attacks, 3 skills, 0 finishers and some
+   * extras) × `scale`, on top of gainScale: a stage buff's atbGainModifier (Tower 21's buff_tower_021_atb_gain_up:
+   * natural SP from skills × 1 + atb, 0.7; the text calls it "SP Regen Rate"). A grant whose source type isn't known
+   * isn't scaled.
+   */
+  readonly filteredGain?: { readonly kinds: readonly SpKind[]; readonly sourceTypes: readonly number[]; readonly scale: number };
 }
 
 export interface GameData {
