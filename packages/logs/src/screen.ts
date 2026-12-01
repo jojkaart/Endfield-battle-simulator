@@ -12,7 +12,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { GameData } from "@efsim/engine";
-import { enemiesHit } from "./zmdlogs.ts";
+import { enemiesHit, rosterOddities } from "./zmdlogs.ts";
 import { missingEnemyFacts } from "./enemyfacts.ts";
 import { logFixtureFiles, refuseHoldout } from "./logs.ts";
 
@@ -126,6 +126,9 @@ export function screenDetail(data: GameData, battleId: string, detail: unknown, 
       return `${name(o.op)} P${String(o.potential ?? "?")} ${w}${kit} [${skills.join(", ")}]`;
     });
     add("builds", null, weaponText.join("; "), false, true);
+    // An entry shaped unlike the others (round 26, the Purrchena report point 2): its exported build may be wrong.
+    const odd = rosterOddities(roster);
+    if (odd.length) add("roster", false, `shaped unlike the other entries: ${odd.map((x) => `${name(x.operator)} (${x.why.join("; ")})`).join(", ")}: fit its build from the hits (zmdlogs fit-build --levels)`, false);
     const weaponNoKit = ops.filter((o) => typeof o.weapon["weaponTemplate"] === "string" && !data.kits.equipment[o.weapon["weaponTemplate"]]);
     if (weaponNoKit.length) add("weapons", false, `a weapon without a kit: ${weaponNoKit.map((o) => `${name(o.op)}'s ${String(o.weapon["weaponTemplate"])}`).join(", ")}`, false);
   }

@@ -281,6 +281,41 @@ export interface BuildLookups {
 const ENDMIN_VIRTUAL = "chr_9000_endmin";
 const ENDMIN = "chr_0003_endminf";
 
+/** The weapon fields whose presence rosterOddities compares across a roster's entries (weaponRefine is null in two sound entries of the 41 cached rosters: left out). */
+const ROSTER_WEAPON_FIELDS = ["weaponLevel", "iconUrl"] as const;
+
+/**
+ * A roster's entries shaped unlike the rest (round 26, the Purrchena report point 2: 99fb's Purrchena exported at level
+ * 1, promotion 0, the only weaponLevel set and the only null weapon icon among the cached rosters, carried as "a build
+ * input" for two months; her hits put her at level 90 and P5): a level under 20 beside skill levels of 5 or more, and a
+ * weapon field set (or null) where every other entry's (two or more) is null (or set). Per such operator, why; the
+ * export's own fields, nothing inferred.
+ */
+export function rosterOddities(roster: readonly unknown[]): { readonly operator: string; readonly why: readonly string[] }[] {
+  const entries = roster.map((x) => (typeof x === "object" && x !== null ? (x as Record<string, unknown>) : {}));
+  const weapon = (r: Record<string, unknown>) => (typeof r["weapon"] === "object" && r["weapon"] !== null ? (r["weapon"] as Record<string, unknown>) : {});
+  const set = (v: unknown) => v !== null && v !== undefined;
+  return entries.flatMap((r, i) => {
+    const why: string[] = [];
+    const level = typeof r["characterLevel"] === "number" ? r["characterLevel"] : null;
+    const skills = Array.isArray(r["skills"]) ? (r["skills"] as unknown[]).map((x) => (typeof x === "object" && x !== null ? (x as Record<string, unknown>)["level"] : null)).filter((x): x is number => typeof x === "number") : [];
+    const top = skills.length ? Math.max(...skills) : 0;
+    if (level !== null && level < 20 && top >= 5) why.push(`level ${level} beside skill levels up to ${top}`);
+    const others = entries.filter((_, j) => j !== i);
+    if (others.length >= 2)
+      for (const f of ROSTER_WEAPON_FIELDS) {
+        const mine = set(weapon(r)[f]);
+        if (others.every((o) => set(weapon(o)[f]) !== mine)) why.push(`its weapon's ${f} ${mine ? "set" : "null"} where every other entry's is ${mine ? "null" : "set"}`);
+      }
+    return why.length ? [{ operator: typeof r["characterKey"] === "string" ? r["characterKey"] : "?", why }] : [];
+  });
+}
+
+/** rosterOddities as fixture notes: what the export's entry looks like, and the fit to run. */
+export function rosterOddityNotes(roster: readonly unknown[]): string[] {
+  return rosterOddities(roster).map((x) => `The roster entry of ${x.operator} is shaped unlike the others (${x.why.join("; ")}): its exported build may be wrong; fit it from the hits (zmdlogs fit-build <fixture> --operator ${x.operator} --levels) before reading its offsets.`);
+}
+
 function rosterBuild(entry: unknown, lookups: BuildLookups, notes: string[]): Build {
   const r = o(entry, "roster entry");
   const key = s(r["characterKey"], "characterKey");
@@ -406,6 +441,7 @@ export function zmdlogsToFixture(battleId: string, detail: unknown, exported: un
   const ex = o(exported, "export");
   const rosterNotes: string[] = [];
   const team = a(ex["roster"], "roster").map((r) => rosterBuild(r, lookups, rosterNotes));
+  rosterNotes.push(...rosterOddityNotes(a(ex["roster"], "roster")));
   const boss = s(battle["bossKey"], "bossKey");
   const hits = zmdlogsHits(detail);
 

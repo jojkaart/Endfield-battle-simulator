@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { gameDataFor, loadGameData } from "@efsim/data";
 import type { GameData } from "@efsim/engine";
-import { checkReport, devFixtures, missingEnemyFacts, screenDetail, screenLines } from "@efsim/logs";
+import { checkReport, devFixtures, missingEnemyFacts, rosterOddities, rosterOddityNotes, screenDetail, screenLines } from "@efsim/logs";
 import { syntheticDetail } from "./helpers/zmdlogs.ts";
 
 const data = loadGameData();
@@ -28,6 +28,21 @@ describe("zmdlogs screen (screen.ts screenDetail)", () => {
     const failed = bad.checks.filter((c) => c.ok === false).map((c) => c.rule);
     expect(failed).toEqual(expect.arrayContaining(["parser", "levels", "kits", "targets", "stage"]));
     expect(screenLines(bad).join("\n")).toMatch(/NO {2}levels +not level 90: Laevatain 80/);
+  });
+
+  // Round 26 (the Purrchena report point 2): 99fb's Purrchena was exported at level 1 with the only weapon level set.
+  it("flags a roster entry shaped unlike the others", () => {
+    const entry = (op: string, level: number, weapon: Record<string, unknown>) => ({ characterKey: op, characterLevel: level, skills: [{ level: 9 }], weapon: { weaponTemplate: "wpn_sword_0006", ...weapon } });
+    const sound = { weaponLevel: null, iconUrl: "/i.png" };
+    const roster = [entry("chr_0016_laevat", 90, sound), entry("chr_0009_azrila", 90, sound), entry("chr_0038_purrche", 1, { weaponLevel: 90, iconUrl: null })];
+    const odd = rosterOddities(roster);
+    expect(odd.map((x) => x.operator)).toEqual(["chr_0038_purrche"]);
+    expect(odd[0]?.why).toEqual(["level 1 beside skill levels up to 9", "its weapon's weaponLevel set where every other entry's is null", "its weapon's iconUrl null where every other entry's is set"]);
+    expect(rosterOddityNotes(roster)[0]).toContain("fit-build <fixture> --operator chr_0038_purrche --levels");
+    expect(rosterOddities(roster.slice(0, 2))).toEqual([]);
+    const c = candidate() as { battle: Record<string, unknown> };
+    const row = screenDetail(data, "btl_upload_aaaaaaaaaaaa", { ...c, battle: { ...c.battle, roster } }, { uploads: new Map(), fixture: null });
+    expect(screenLines(row).join("\n")).toMatch(/NO {2}roster +shaped unlike the other entries: Purrchena/);
   });
 
   it("counts the account's other development logs, never naming it; an existing fixture is a no", () => {
