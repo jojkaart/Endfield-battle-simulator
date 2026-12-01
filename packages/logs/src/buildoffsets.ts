@@ -205,6 +205,19 @@ export const OFFSETS_EXPLAINED: Readonly<Record<string, string>> = {
   // Found by the screen (round 9), not decided: accuracy leads (a buildOverride moves the verdicts).
   "04d4 chr_0014_aurora": "open: ×0.962 on 77% of her hits; fit-build's best needs two inputs (weapon level 51 and a food, 91 of 207 fit): undecided",
 
+  // The 1.7 log refresh (round 28, 2026-12-01): found at import, left for the next accuracy round (the import round
+  // fixes nothing; docs/open-problems.md "The 1.7 log refresh: the new logs' first checks").
+  "8bca chr_0034_typhoea": "open: Hard 11's ×0.1 phase until its Stagger break, as c6d8's stageFactors (the offsets view's factor stretches): a stageFactors entry, not a build",
+  "8bca chr_0035_liino": "open: Hard 11's ×0.1 phase until its Stagger break, as c6d8's stageFactors: a stageFactors entry, not a build",
+  "c627 chr_0011_seraph": "open: Hard 11's ×0.1 phase until its Stagger break, as c6d8's stageFactors: a stageFactors entry, not a build",
+  "94e2 chr_0032_lizhiyan": "open: Ruan Yi's ×0.05 stretches (4.1–23.8 s, 65.3–86.3 s, every operator): a stage or boss phase factor, not a build",
+  "1b17 chr_0029_pograni": "open: ×1.052; fit-build's best is weapon skill 2 at 9 where the export says 7 (174 of 183, 58 of 58 clean): not fitted at import",
+  "2495 chr_0027_tangtang": "open: ×1.010 on 68% of her hits, a loose median beside Tower 24's stage statuses (an Arts Infliction consumed gives Vulnerability): undecided",
+  "9d9b chr_0035_liino": "open: 4 of 4 operators +0.4 to +3.4%, their clean hits fit as exported (Zhuang Fangyi 9 of 9): a listing or replay factor, not a build",
+  "9d9b chr_0004_pelica": "open: 4 of 4 operators +0.4 to +3.4%, their clean hits fit as exported: a listing or replay factor, not a build",
+  "9d9b chr_0030_zhuangfy": "open: 4 of 4 operators +0.4 to +3.4%, her clean hits fit as exported (9 of 9): a listing or replay factor, not a build",
+  "9d9b chr_0007_ikut": "open: 4 of 4 operators +0.4 to +3.4%, their clean hits fit as exported: a listing or replay factor, not a build",
+
 };
 
 /** A stretch where every operator's hits sit at one ratio (factorStretches): a stage factor's evidence. */

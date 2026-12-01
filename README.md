@@ -31,7 +31,8 @@ In active development, data for game versions 1.6 and 1.7.
     slow-downs, enemy attacks and dodges, food.
   - Assumptions: mechanics the data and logs don't settle are named
     assumptions you can switch (`efsim assumptions`).
-- **Accuracy:** about 80 ZMDLogs battle logs replay against the engine. The
+- **Accuracy:** about 105 ZMDLogs battle logs replay against the engine,
+  28 of them from game 1.7 (imported December 2026, not yet debugged). The
   current numbers are in [docs/accuracy.md](docs/accuracy.md) (Accuracy below).
 - **Next steps:** [docs/roadmap.md](docs/roadmap.md). What was done and why:
   [docs/journal.md](docs/journal.md).
@@ -43,11 +44,15 @@ compared with the engine's.
 
 | Logs | Fights | Hits matched | Mean fight-total error | Fights within ±5% |
 |---|---|---|---|---|
-| Development (debugged against) | 68 | 94.0% | 1.5% | 65 |
-| Hold-out (only ever measured) | 13 | 93.5% | 5.9% | 9 |
+| Development (debugged against) | 85 | 89.6% | 4.2% | 75 |
+| Hold-out (only ever measured) | 21 | 85.3% | 8.3% | 13 |
 
 - **Hold-outs:** these logs are never debugged, so their row is the honest
   estimate.
+- **Game 1.7:** the 25 logs imported for 1.7 are counted at their first
+  check, before any fix; most of the drop from the 1.6-only numbers (94.0%
+  matched, 1.5% mean error) is theirs, a few stage mechanics (phase damage
+  factors, a stage's Vulnerability) above all.
 - **In-game checks:** one Laevatain build matches the game exactly on 10
   stat-panel values and 25 hits.
 - **Open questions:** questions no log can answer go to the owner as in-game

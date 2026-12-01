@@ -345,7 +345,8 @@ complex to verify"):
 - Every script answers `--help` from its header.
 - Scripts as files in `scratch/` (git-ignored, ignored by lint, typecheck
   and premerge; `@efsim/*` resolve there; a `.md` there is refused:
-  draft a doc in its final path): start from
+  draft a doc in its final path; Node's `fetch` there reaches the network
+  only with `NODE_USE_ENV_PROXY=1`): start from
   `scripts/scratch-template.ts` (it names `replayStates` for a simulated
   fight's states, `readRules` for a rule list, `rewriteFixture` for a
   fixture edit), run `node scratch/x.ts` (`node
@@ -414,7 +415,12 @@ not (round 20; the friction backlog's "Declined" section carries it).
 Before importing a log: `efsim zmdlogs screen <battle id…> [--fetch]`
 (the "Choosing logs" checks; a hold-out refused unread, no account named;
 its "roster" check flags an entry shaped unlike the others: fit its build
-with `zmdlogs fit-build --levels`).
+with `zmdlogs fit-build --levels`). After an import, `efsim zmdlogs offsets
+<new fixtures>` before `snapshots:update`: a candidate the round doesn't fit
+gets an open `OFFSETS_EXPLAINED` entry (packages/logs/src/buildoffsets.ts;
+the log suites fail otherwise), and a test pinning a list over every
+development log (tests/logcasts-stops.test.ts's overlapping ultimates)
+gains the new logs' entries.
 
 The lead: name the base commit (or branch) in a sub-agent's brief (check
 each accuracy lead first: `node scripts/lead-status.ts <id@time|words>…`
