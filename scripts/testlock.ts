@@ -16,6 +16,12 @@
 // with-lock --kind short: a few minutes at most) runs in a side lane beside a long "job", never beside a premerge, a
 // test suite, another short job or an --exclusive job (a timing run). It has its own flock (<lock>.short), which
 // premerge, test suites and exclusive jobs take too, so they wait for a running short job (minutes) and it for them.
+// Single-threaded jobs side by side (round 26, the Kay-pickups report point 3: two 32-seed probe runs, a search and
+// two rule comparisons of one agent queued one behind another, the waits behind them 100 of 422 min in the history): a
+// "single" job (with-lock --kind single: one thread, a probe or a seed loop) holds the main lane's flock shared, so up
+// to SINGLE_SLOTS of them run at once, in queue order; anything else in the main lane (a premerge, a test suite, a long
+// job) takes it exclusively and waits for them, as for one long job. A short job joins a single job as it does a long
+// one, while at most one single job runs; with a short job running, only one single job starts.
 // Tickets of dead processes (or of an earlier boot: a container restart) are pruned by whoever reads the queue.
 // While waiting, a heartbeat line on stderr every HEARTBEAT_MS says who holds the lock and for how long, how many are
 // ahead and the estimated wait (from the durations of earlier runs of the same jobs: <lock>.history.jsonl).
@@ -27,6 +33,7 @@
 
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { printHelp } from "./usage.ts";
@@ -35,18 +42,22 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 /**
  * What a lock taker is: a premerge step, a test suite (snapshots.ts), a long job (with-lock: rule searches, seed
- * tables) or a short one (measure: minutes; runs beside a long job, in the side lane).
+ * tables), a short one (measure: minutes; runs beside a long job, in the side lane) or a single-threaded one (runs beside
+ * other single-threaded jobs, up to SINGLE_SLOTS).
  */
-export type LockKind = "premerge" | "tests" | "job" | "short";
-export const LOCK_KINDS: readonly LockKind[] = ["premerge", "tests", "job", "short"];
+export type LockKind = "premerge" | "tests" | "job" | "short" | "single";
+export const LOCK_KINDS: readonly LockKind[] = ["premerge", "tests", "job", "short", "single"];
+
+/** How many single-threaded jobs run at once (the cores but one: 3 on this 4-core machine). */
+export const SINGLE_SLOTS = Math.max(1, availableParallelism() - 1);
 
 /** How far ahead of a job a premerge, test suite or short job goes: a job that arrived more than this earlier still goes first. */
 export const PRIORITY_MS = 20 * 60_000;
-const HEAD_START: Record<LockKind, number> = { premerge: PRIORITY_MS, tests: PRIORITY_MS, short: PRIORITY_MS, job: 0 };
+const HEAD_START: Record<LockKind, number> = { premerge: PRIORITY_MS, tests: PRIORITY_MS, short: PRIORITY_MS, job: 0, single: 0 };
 export const HEARTBEAT_MS = 60_000;
 const POLL_MS = 1000;
 /** A kind's expected run time when no earlier run of the job is recorded (ms). */
-const DEFAULT_MS: Record<LockKind, number> = { premerge: 8 * 60_000, tests: 8 * 60_000, job: 15 * 60_000, short: 2 * 60_000 };
+const DEFAULT_MS: Record<LockKind, number> = { premerge: 8 * 60_000, tests: 8 * 60_000, job: 15 * 60_000, short: 2 * 60_000, single: 15 * 60_000 };
 
 export interface Ticket {
   readonly pid: number;
@@ -74,7 +85,7 @@ export const FAIR_MS = PRIORITY_MS;
 
 /** How many waiting tickets of the same worktree and kind arrived before this one (the fair-share rank). */
 function fairRank(tickets: readonly Ticket[], t: Ticket): number {
-  if (t.claimed !== undefined || (t.kind !== "job" && t.kind !== "short")) return 0;
+  if (t.claimed !== undefined || (t.kind !== "job" && t.kind !== "short" && t.kind !== "single")) return 0;
   return tickets.filter((o) => o.claimed === undefined && o.kind === t.kind && o.worktree === t.worktree && (o.arrival < t.arrival || (o.arrival === t.arrival && o.pid < t.pid))).length;
 }
 
@@ -97,15 +108,30 @@ export function queueOrder(tickets: readonly Ticket[]): Ticket[] {
 const same = (a: Ticket, b: Ticket) => a.pid === b.pid && a.arrival === b.arrival;
 /** Whether a ticket runs in the main lane (everything but short jobs). */
 const mainLane = (t: Ticket) => t.kind !== "short";
-/** Whether a short job may run beside a ticket that holds (or is about to take) the main lane: only beside a long, non-exclusive job. */
-const shortMayJoin = (t: Ticket) => t.kind === "job" && !t.exclusive;
+/** The single-threaded jobs running (claimed) in a queue. */
+const singlesRunning = (order: readonly Ticket[]) => order.filter((t) => t.kind === "single" && t.claimed !== undefined).length;
+/**
+ * Whether a short job may run beside a ticket that holds (or is about to take) the main lane: beside a long,
+ * non-exclusive job, or a single-threaded one while at most one runs.
+ */
+const shortMayJoin = (t: Ticket, order: readonly Ticket[] = []) => (t.kind === "job" && !t.exclusive) || (t.kind === "single" && singlesRunning(order) <= 1);
+
+/** How many single-threaded jobs may run now: SINGLE_SLOTS, or one beside a running short job. */
+const singleSlots = (order: readonly Ticket[]) => (order.some((t) => !mainLane(t) && t.claimed !== undefined) ? 1 : SINGLE_SLOTS);
 
 /**
  * Whether a ticket may go on to take its flock now, in a queue in order (queueOrder): a main-lane ticket when it heads
  * the main lane (short jobs left out: one running holds only the side lane, which premerge and test suites then wait
- * for); a short job when it is the first short job, none is running, and the main lane's head is a long job (or none).
+ * for); a single-threaded job when only single-threaded jobs are ahead of it in the main lane, fewer than its slots
+ * (singleSlots); a short job when it is the first short job, none is running, and the main lane's head is a long job, a
+ * single-threaded one with at most one running (or none).
  */
 export function mayGo(order: readonly Ticket[], mine: Ticket): boolean {
+  if (mine.kind === "single") {
+    const mains = order.filter(mainLane);
+    const at = mains.findIndex((t) => same(t, mine));
+    return at >= 0 && at < singleSlots(order) && mains.slice(0, at).every((t) => t.kind === "single");
+  }
   if (mainLane(mine)) {
     const head = order.find(mainLane);
     return head !== undefined && same(head, mine);
@@ -115,16 +141,24 @@ export function mayGo(order: readonly Ticket[], mine: Ticket): boolean {
   const first = shorts.find((t) => t.claimed === undefined) ?? shorts[0];
   if (!first || !same(first, mine)) return false;
   const head = order.find(mainLane);
-  return head === undefined || shortMayJoin(head);
+  return head === undefined || shortMayJoin(head, order);
 }
 
-/** The tickets a ticket waits for (each until it ends): those ahead of it in its lane, and for a short job a main-lane head it can't run beside. */
+/**
+ * The tickets a ticket waits for (each until it ends): those ahead of it in its lane (a single-threaded job: the
+ * others ahead, and the single-threaded ones ahead past its slots), and for a short job a main-lane head it can't run
+ * beside.
+ */
 export function waitingFor(order: readonly Ticket[], mine: Ticket): Ticket[] {
   const at = order.findIndex((t) => same(t, mine));
   const ahead = at < 0 ? [...order] : order.slice(0, at);
+  if (mine.kind === "single") {
+    const singles = ahead.filter((t) => t.kind === "single");
+    return [...ahead.filter((t) => mainLane(t) && t.kind !== "single"), ...singles.slice(0, Math.max(0, singles.length - singleSlots(order) + 1))];
+  }
   if (mainLane(mine)) return ahead.filter(mainLane);
   const head = order.find(mainLane);
-  return [...ahead.filter((t) => !mainLane(t)), ...(head && !shortMayJoin(head) ? [head] : [])];
+  return [...ahead.filter((t) => !mainLane(t)), ...(head && !shortMayJoin(head, order) ? [head] : [])];
 }
 
 /**
@@ -428,10 +462,11 @@ class Waiter {
     return false;
   }
 
-  /** The flock chain for this ticket's lane: short jobs the side lane's; premerge, test suites and exclusive jobs both. */
+  /** The flock chain for this ticket's lane: short jobs the side lane's; single-threaded jobs the main lane's, shared; premerge, test suites and exclusive jobs both. */
   chain(command: readonly string[]): string[] {
     const k = this.opts.kind;
     if (k === "short") return ["flock", shortLock(this.lock), ...command];
+    if (k === "single") return ["flock", "--shared", this.lock, ...command];
     if (k === "job" && !this.opts.exclusive) return ["flock", this.lock, ...command];
     return ["flock", shortLock(this.lock), "flock", this.lock, ...command];
   }
@@ -521,7 +556,7 @@ async function main(argv: string[]): Promise<number> {
   const kind = (opt("--kind") ?? "job") as LockKind;
   const command = sep >= 0 ? argv.slice(sep + 1) : [];
   if (!LOCK_KINDS.includes(kind) || !command.length) {
-    process.stderr.write("usage: node scripts/testlock.ts --kind premerge|tests|job|short --who <name> [--done <job>] -- <command> [args…]\n");
+    process.stderr.write("usage: node scripts/testlock.ts --kind premerge|tests|job|short|single --who <name> [--done <job>] -- <command> [args…]\n");
     return 2;
   }
   const done = opt("--done");

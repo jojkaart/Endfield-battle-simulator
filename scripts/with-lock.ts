@@ -12,10 +12,13 @@
 // for all of it (a warning says so; --batch silences it when that is really meant). Never wrap it in `timeout`: the
 // queue's wait counts against the limit; run it in the Bash tool's background mode with its own limit.
 //
-// Usage: node scripts/with-lock.ts [--kind job|short|tests|premerge] [--exclusive] [--name <job>] [--batch] <command> [args…]
+// Usage: node scripts/with-lock.ts [--kind job|short|single|tests|premerge] [--exclusive] [--name <job>] [--batch] <command> [args…]
 //          e.g. node scripts/with-lock.ts --name rules-a node packages/cli/src/main.ts rules examples/x.scenario.json x.rules.json
 //        --kind short    a job of a few minutes at most: runs in the side lane, beside a long job (not beside a premerge,
 //                        a test suite or another short job)
+//        --kind single   a single-threaded job (a probe, a seed loop, `efsim rules`/`search` without workers): runs
+//                        beside other single-threaded jobs, up to the cores but one at once (round 26: one agent's
+//                        independent probes queued one behind another); not beside a premerge, a test suite or a long job
 //        --exclusive     a timing run (npm run bench): no short job runs beside it
 //        node scripts/with-lock.ts --status        the queue now: who holds the lock, who waits, for how long, estimates
 //        node scripts/with-lock.ts --history [h]   the last h hours (24) of the lock's runs: per job its runs, median
@@ -74,7 +77,7 @@ async function main(argv: string[]): Promise<number> {
     else throw new Error(`with-lock: unknown option ${flag}`);
   }
   if (!argv.length) {
-    process.stderr.write("usage: node scripts/with-lock.ts [--kind job|short|tests|premerge] [--exclusive] [--name <job>] [--batch] <command> [args…] | --status | --history [hours]\n");
+    process.stderr.write("usage: node scripts/with-lock.ts [--kind job|short|single|tests|premerge] [--exclusive] [--name <job>] [--batch] <command> [args…] | --status | --history [hours]\n");
     return 2;
   }
   const warning = batch ? "" : batchWarning(argv);

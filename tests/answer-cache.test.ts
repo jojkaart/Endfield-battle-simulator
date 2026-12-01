@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { answerCache, treeCodeKey } from "../scripts/answer-cache.ts";
-import { kitReach, teamReaches } from "../scripts/measure.ts";
+import { kitReach, LONG_WAIT_MS, narrowerLines, teamReaches } from "../scripts/measure.ts";
 
 const dirs: string[] = [];
 const temp = (tag: string) => {
@@ -90,5 +90,20 @@ describe("a kit variant's logs", () => {
     expect(teamReaches(fx, ["suit_criti0"])).toBe(false);
     expect(teamReaches(fx, ["wpn_sword_002"])).toBe(false);
     expect(teamReaches(fx, ["chr_0003_endminf"])).toBe(false);
+  });
+
+  // Round 26 (backlog after round 25 point 11): a long queue offers the narrower form at queue time.
+  it("offers the --logs form of a kit change's logs when the queue is long", () => {
+    const logs = [
+      { key: "pending/zmdlogs-aaaa11112222.json", text: JSON.stringify({ team: [{ operator: "chr_0016_laevat" }] }) },
+      { key: "pending/zmdlogs-bbbb11112222.json", text: JSON.stringify({ team: [{ operator: "chr_0003_endminf" }] }) },
+    ];
+    const kit = diff("packages/data/kits/operators/chr_0016_laevat.json");
+    expect(narrowerLines(LONG_WAIT_MS - 1, [], kit, logs)).toEqual([]);
+    expect(narrowerLines(LONG_WAIT_MS, ["--logs", "aaaa"], kit, logs)).toEqual([]);
+    const [line] = narrowerLines(LONG_WAIT_MS, [], kit, logs);
+    expect(line).toContain("--logs aaaa`");
+    expect(line).toContain("runs at once");
+    expect(narrowerLines(LONG_WAIT_MS, [], diff("packages/engine/src/timeline/actions.ts"), logs)[0]).toContain("--changed placement");
   });
 });

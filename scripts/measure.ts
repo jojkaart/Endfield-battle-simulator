@@ -139,9 +139,9 @@
 // (about 1.5–2 min on 3 workers when the machine is quiet); `--with` or `--changed` a fraction of it.
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { cpus } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpus, tmpdir } from "node:os";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { Worker } from "node:worker_threads";
@@ -151,8 +151,9 @@ import { threwNote } from "./code-errors.ts";
 import type { HitRow, HoldUnit, MeasureAnswer, MeasureJob, NegativeCount, PartRow, PerHit, ShareKind, Shares } from "./measure-worker.ts";
 type DecisionCounts = Readonly<Record<string, number>>;
 import { endRun, startRun } from "./runstate.ts";
-import { runLockedAsync, testLockFile } from "./testlock.ts";
+import { queueEstimate, runLockedAsync, testLockFile } from "./testlock.ts";
 import { answerCache, commitAnswerCache, commitBlobs, type AnswerCache } from "./answer-cache.ts";
+import { codeKeyAt, MEASURED_CODE } from "./snapshots.ts";
 import { printHelp } from "./usage.ts";
 import { pairCasts } from "../packages/logs/src/castpairs.ts";
 import { landingMoveCounts, landingMoves } from "../packages/logs/src/landingmoves.ts";
@@ -756,10 +757,18 @@ async function main(argv: string[]): Promise<number> {
       ...(values.patch !== undefined && values.set.length && vi === 0 ? [`The --set patch (for docs/tried/): ${values.patch}`] : []),
       ...(variantPatches.has(vi) ? [`Variant ${vi + 1}'s patch (${v.patch !== undefined ? "its --variant-patch" : "its --set"} diff, for docs/tried/): ${variantPatches.get(vi) as string}`] : []),
     ];
+    // A complete measure of a commit's code (every log, the default readings, no variant, patch or --set): its files
+    // are what snapshots:update would write, so it records the code (round 26, backlog after round 25 point 5).
+    const complete = keys.length === logKeys(tree).length && at !== undefined && values.patch === undefined && !values.live && !Object.keys(v.readings).length && !v.sets.length && v.patch === undefined && variants.length === 1;
+    if (complete) {
+      const commit = git(["rev-parse", "--verify", `${at}^{commit}`]);
+      const k = codeKeyAt(commit);
+      writeFileSync(join(dir, MEASURED_CODE), JSON.stringify({ commit, key: k.key, paths: [...k.paths] }) + "\n");
+    }
     if (keys.length === logKeys(tree).length && !baseTree) {
       const same = [VERIFIED, PENDING, HOLDOUT].every((f) => readFileSync(join(dir, f), "utf8") === readTracked(tree, `tests/snapshots/${f}`));
-      lines.push(same ? "The log verdict snapshots would stay as they are (byte for byte)." : "The log verdict snapshots would change: `npm run snapshots:update` before committing.");
-    }
+      lines.push(same ? "The log verdict snapshots would stay as they are (byte for byte)." : `The log verdict snapshots would change: \`npm run snapshots:update${complete ? ` -- --from-measure ${relative(ROOT, dir)}` : ""}\` before committing${complete ? " (its pending logs' files from this measure: the tree must hold this code)" : ""}.`);
+    } else if (complete) lines.push(`This measure's files can be the snapshots of its code: \`npm run snapshots:update -- --from-measure ${relative(ROOT, dir)}\` (the tree must hold this code).`);
     writeFileSync(join(dir, "summary.txt"), lines.join("\n") + "\n");
     allLines.push(...(allLines.length ? [""] : []), ...lines);
   }
@@ -856,6 +865,32 @@ export function kitReach(diff: string): string[] | null {
 export function teamReaches(fixtureText: string, kits: readonly string[]): boolean {
   const team = JSON.stringify((JSON.parse(fixtureText) as { team?: unknown }).team ?? []);
   return kits.some((k) => new RegExp(`(^|[^a-z0-9])${k}([^a-z0-9]|$)`).test(team));
+}
+
+/** The estimated wait (ms) past which a measure queued for the lock offers its narrower form (narrowerLines). */
+export const LONG_WAIT_MS = 20 * 60_000;
+
+/**
+ * What a measure facing a long queue could run instead (round 26, backlog after round 25 point 11 and the game-1.7
+ * report point 6: a data change that moved a handful of logs waited 42 min for a full measure, while `--logs` of those
+ * would have run at once): for a kit-only change (kitReach of `diff`), the development logs whose team has the kit,
+ * as a `--logs` form (outside the lock at SMALL_MEASURE_LOGS or fewer); else the general narrower forms. `logs`: the
+ * development fixtures (key, text); a hold-out is never named. Empty when the wait is short or the run already narrow.
+ */
+export function narrowerLines(waitMs: number, argv: readonly string[], diff: string, logs: readonly { readonly key: string; readonly text: string }[]): string[] {
+  if (waitMs < LONG_WAIT_MS) return [];
+  const has = (name: string) => argv.some((a) => a === `--${name}` || a.startsWith(`--${name}=`));
+  if (has("logs") || has("with") || has("several-targets") || has("changed")) return [];
+  const wait = `measure: the test lock's queue is estimated at ~${Math.round(waitMs / 60_000)} min`;
+  const kits = kitReach(diff);
+  if (kits) {
+    const reached = logs.filter((l) => teamReaches(l.text, kits)).map((l) => idOf(l.key).replace(/^zmdlogs-/, "").slice(0, 4));
+    if (reached.length) {
+      const now = reached.length <= SMALL_MEASURE_LOGS ? "runs at once, outside the lock" : `${reached.length} logs: still queued, but a fraction of the run`;
+      return [`${wait}; the change edits only the kit(s) ${kits.join(", ")}, which act in ${reached.length} development log(s): \`npm run measure -- --logs ${reached.join(",")}\` (${now}), then the full measure once at the end (the hold-outs)`];
+    }
+  }
+  return [`${wait}; a first look can run at once: \`--logs a,b,c\` (at most ${SMALL_MEASURE_LOGS} logs, outside the lock), or \`--changed placement\` (only the logs whose casts moved); the full measure once at the end`];
 }
 
 /**
@@ -1836,6 +1871,38 @@ export function patchProblem(argv: readonly string[], root = ROOT): string | nul
 }
 
 /**
+ * Why a --patch or --variant-patch of operator kit files fails the kit loader's checks, or null (round 26, round 25's
+ * own report point 2: a Si kit variant was refused by the kit cross-check only after the plain tree's 2.5-min run):
+ * the patched kits loaded and checked as `efsim --kit` loads one (@efsim/data withKitFiles), against the newest game
+ * version, in seconds at queue time. `source(f)`: a kit file's text in the code measured. Other diffs (code, equipment
+ * kits): null, checked when the run loads them.
+ */
+export async function kitPatchProblem(flag: string, file: string, source: (f: string) => string): Promise<string | null> {
+  const diff = readFileSync(resolve(file), "utf8");
+  const kits = kitReach(diff);
+  const files = [...diff.matchAll(/^\+\+\+ (?:b\/)?(packages\/data\/kits\/operators\/\S+\.json)$/gm)].map((m) => m[1] as string);
+  if (!kits || !files.length) return null;
+  const dir = mkdtempSync(join(tmpdir(), "efsim-kit-patch-"));
+  try {
+    for (const f of files) {
+      mkdirSync(dirname(join(dir, f)), { recursive: true });
+      writeFileSync(join(dir, f), source(f));
+    }
+    const applied = spawnSync("git", ["apply", "--include=packages/data/kits/operators/*", resolve(file)], { cwd: dir, encoding: "utf8" });
+    if (applied.status !== 0) return null; // patchProblem says why
+    const { loadGameData, withKitFiles } = await import("@efsim/data");
+    try {
+      withKitFiles(loadGameData(), files.map((f) => join(dir, f)));
+    } catch (e) {
+      return `measure: ${flag} ${file}: the patched kit fails the kit loader's checks (as \`efsim --kit\` loads it), so its run would fail after the plain tree's: ${e instanceof Error ? e.message : String(e)}`;
+    }
+    return null;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/**
  * The refs a queued run names (--at, --base, --against), pinned to their commits at queue time (round 21, the
  * interrupted-casts report point 2: `--at HEAD --split hunks` measured the whole change at the queued HEAD but split a
  * commit made during the wait). A --split without --base gets HEAD's commit as its base. A ref that doesn't resolve is
@@ -1929,7 +1996,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     // the tree when its turn came): a commit of the working tree (at-commit.ts snapshotCommit), measured in its own
     // worktree under scratch/at/ and removed after. --at names a commit itself; --live reads the tree at the start.
     const own = argv.some((a) => a === "--at" || a.startsWith("--at=") || a === "--live" || a === "--snapshot" || a.startsWith("--snapshot="));
-    const problem = own ? null : patchProblem(argv);
+    let problem = own ? null : patchProblem(argv);
+    if (!problem) {
+      const atRef = argv.find((a, i) => argv[i - 1] === "--at") ?? argv.find((a) => a.startsWith("--at="))?.slice("--at=".length);
+      const source = (f: string) => (atRef ? gitShow(atRef, f) : readFileSync(join(ROOT, f), "utf8"));
+      for (const [i, a] of argv.entries()) if ((a === "--patch" || a === "--variant-patch") && argv[i + 1] !== undefined) problem ??= await kitPatchProblem(a, argv[i + 1] as string, source);
+    }
     if (problem) {
       process.stderr.write(problem + "\n");
       process.stdout.write("EFSIM-DONE measure fail\n");
@@ -1993,6 +2065,18 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (small) {
       process.stderr.write(`measure: ${small}: not queued for the test lock\n`);
       process.env.EFSIM_NO_TEST_LOCK = "1";
+    } else {
+      // A long queue: the narrower form said while waiting is still a choice (narrowerLines).
+      try {
+        const est = queueEstimate("short", measureLabel(args));
+        const code = opt("at") ?? opt("snapshot") ?? "HEAD";
+        const base = opt("base") ?? (git(["merge-base", "main", code]) || "HEAD");
+        const dev = logKeys(ROOT).filter((k) => !isHoldout(k)).map((key) => ({ key, text: readFileSync(join(ROOT, "fixtures", key), "utf8") }));
+        const lines = est ? narrowerLines(est.waitMs, args, execFileSync("git", ["diff", base, code], { cwd: ROOT, encoding: "utf8", maxBuffer: 256 << 20 }), dev) : [];
+        for (const l of lines) process.stderr.write(l + "\n");
+      } catch (e) {
+        process.stderr.write(`measure: the narrower form wasn't worked out (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
+      }
     }
     void runLockedAsync([process.execPath, fileURLToPath(import.meta.url), ...args], { kind: "short", who: "measure", done: "measure", label: measureLabel(args) }).then((c) => (process.exitCode = c));
   } else {

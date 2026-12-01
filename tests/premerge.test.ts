@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { GATES, locked, missingJournal, slowest, STEPS, table, timeoutOnlyFiles, type VitestReport } from "../scripts/premerge.ts";
-import { codeKey, codeMoved, testsNaming } from "../scripts/snapshots.ts";
+import { codeKey, codeKeyAt, codeMoved, MEASURED_CODE, measuredCode, testsNaming } from "../scripts/snapshots.ts";
 
 const file = (name: string, results: { status: string; failureMessages?: string[] }[], status = results.some((r) => r.status === "failed") ? "failed" : "passed", message = ""): VitestReport["testResults"][number] => ({
   name,
@@ -136,11 +136,29 @@ describe("snapshots' code key", () => {
       git("add", ".");
       git("commit", "-q", "-m", "a probe");
       expect(codeKey(dir).key).toBe(k1.key);
+      // Round 26 (backlog after round 25 point 5): a commit's key (a measure's code) is the clean tree's.
+      expect(codeKeyAt("HEAD", dir).key).toBe(k1.key);
       git("rm", "-q", "b.ts");
       expect(codeMoved(k1, codeKey(dir))).toEqual(["b.ts"]);
+      expect(codeKeyAt("HEAD", dir).key).toBe(k1.key);
       mkdirSync(join(dir, "fixtures/holdout"), { recursive: true });
       writeFileSync(join(dir, "fixtures/holdout/h.json"), "{}\n");
       expect(codeMoved(k1, codeKey(dir))).toEqual(["b.ts", "1 file(s) under fixtures/holdout/ (not named)"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+describe("snapshots:update --from-measure", () => {
+  it("takes only a complete measure's directory, with its files", () => {
+    const dir = mkdtempSync(join(tmpdir(), "snapshots-measure-"));
+    try {
+      expect(measuredCode(dir)).toMatchObject({ problem: expect.stringContaining(MEASURED_CODE) });
+      writeFileSync(join(dir, MEASURED_CODE), JSON.stringify({ commit: "abc", key: "k", paths: [["a.ts", "1"]] }));
+      expect(measuredCode(dir)).toMatchObject({ problem: expect.stringContaining("log-verdicts.json") });
+      for (const f of ["log-verdicts.json", "log-verdicts-pending.json", "log-verdicts-holdout.json"]) writeFileSync(join(dir, f), "{}\n");
+      const m = measuredCode(dir);
+      expect("problem" in m ? m.problem : m.key).toBe("k");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

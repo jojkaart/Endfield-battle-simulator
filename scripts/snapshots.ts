@@ -28,9 +28,15 @@
 // the main checkout or a new probe under scripts/probes/ refused a run after its wait). Edit docs only while it waits,
 // or commit and run it from a worktree of its own.
 //
-// Usage: node scripts/snapshots.ts [--costs] [ref]     (several minutes: the pending logs' checks run in full)
+// Usage: node scripts/snapshots.ts [--costs | --from-measure <dir>] [ref]     (several minutes: the pending logs' checks run in full)
 //   --costs   also rewrite tests/slow/pending-costs.json (the pending logs' check times that balance the test:logs
 //             shards): machine- and load-dependent, so only when rebalancing, on a quiet machine
+//   --from-measure <dir>  take the pending and hold-out logs' files from a complete measure of this very code
+//             (scratch/measure/<time>/: every log, no --assume, --variant, --patch, --set or --live; it writes
+//             measured-code.json, the code's key as codeKeyAt gives it), skipping the pending logs' step, most of the
+//             run (round 26, backlog after round 25 point 5). Refused at once when the tree's code isn't the
+//             measure's; the examples, kits and verified logs' suites still run, and the verified logs' file they write
+//             must equal the measure's byte for byte. `npm run snapshots:update -- --from-measure scratch/measure/<time>`
 
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
@@ -90,11 +96,7 @@ export const blobId = (content: Buffer) => createHash("sha1").update(`blob ${con
  */
 export function codeKey(root = ROOT): { readonly key: string; readonly paths: ReadonlyMap<string, string> } {
   const git = (...args: string[]) => spawnSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 256 << 20 }).stdout ?? "";
-  const paths = new Map<string, string>();
-  for (const line of git("ls-tree", "-r", "-z", "HEAD").split("\0")) {
-    const m = /^\d+ \w+ ([0-9a-f]+)\t(.+)$/s.exec(line);
-    if (m && !notCode(m[2] as string)) paths.set(m[2] as string, m[1] as string);
-  }
+  const paths = treePaths(root, "HEAD");
   const onDisk = (p: string) => {
     const f = join(root, p);
     if (existsSync(f)) paths.set(p, blobId(readFileSync(f)));
@@ -102,9 +104,35 @@ export function codeKey(root = ROOT): { readonly key: string; readonly paths: Re
   };
   for (const p of git("diff", "HEAD", "--name-only", "-z").split("\0").filter((x) => x && !notCode(x))) onDisk(p);
   for (const p of git("ls-files", "--others", "--exclude-standard", "-z").split("\0").filter((x) => x && !notCode(x))) onDisk(p);
+  return { key: keyOfPaths(paths), paths };
+}
+
+/** A commit's files by path → blob id (git ls-tree), those notCode leaves out dropped. */
+function treePaths(root: string, ref: string): Map<string, string> {
+  const paths = new Map<string, string>();
+  const out = spawnSync("git", ["ls-tree", "-r", "-z", ref], { cwd: root, encoding: "utf8", maxBuffer: 256 << 20 }).stdout ?? "";
+  for (const line of out.split("\0")) {
+    const m = /^\d+ \w+ ([0-9a-f]+)\t(.+)$/s.exec(line);
+    if (m && !notCode(m[2] as string)) paths.set(m[2] as string, m[1] as string);
+  }
+  return paths;
+}
+
+const keyOfPaths = (paths: ReadonlyMap<string, string>): string => {
   const h = createHash("sha1");
   for (const [p, b] of [...paths].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) h.update(`${p} ${b}\n`);
-  return { key: h.digest("hex"), paths };
+  return h.digest("hex");
+};
+
+/**
+ * codeKey of a commit's tree (round 26, backlog after round 25 point 5): its files as committed, nothing on disk read.
+ * A measure's code is a commit (--at, or the snapshot of the working tree it took at queue time): its key equals the
+ * working tree's codeKey exactly when the tree holds that code, which `snapshots:update --from-measure` checks.
+ */
+export function codeKeyAt(ref: string, root = ROOT): { readonly key: string; readonly paths: ReadonlyMap<string, string> } {
+  const paths = treePaths(root, ref);
+  if (!paths.size) throw new Error(`no commit ${ref} (or no code in it)`);
+  return { key: keyOfPaths(paths), paths };
 }
 
 /** The paths whose code differs between two codeKey results, sorted; a hold-out fixture's only as a count (CLAUDE.md, hold-out logs). */
@@ -120,7 +148,22 @@ const WATCH_MS = 20_000;
 /** The file holding the queued code's key, passed to the run under the lock (too long for an environment variable). */
 const QUEUED_ENV = "EFSIM_SNAPSHOTS_CODE_FILE";
 
-async function regenerate(costs: boolean, ref: string, run: Runner, onKill: (f: () => void) => void): Promise<number> {
+/** The record a complete measure leaves beside its snapshot files (measure.ts writes it): the code it measured, as codeKeyAt gives it. */
+export const MEASURED_CODE = "measured-code.json";
+/** The log verdict files a measure writes as the snapshots would hold them. */
+const MEASURED_FILES = { verified: "log-verdicts.json", pending: "log-verdicts-pending.json", holdout: "log-verdicts-holdout.json" } as const;
+
+/** A complete measure's directory read for --from-measure: its code's key and paths, or why it can't be used. */
+export function measuredCode(dir: string): { readonly key: string; readonly paths: ReadonlyMap<string, string>; readonly commit: string } | { readonly problem: string } {
+  const file = join(dir, MEASURED_CODE);
+  if (!existsSync(file)) return { problem: `${relative(ROOT, dir) || dir} has no ${MEASURED_CODE}: only a complete measure writes it (every log, no --assume, --variant, --patch, --set or --live)` };
+  const missing = Object.values(MEASURED_FILES).filter((f) => !existsSync(join(dir, f)));
+  if (missing.length) return { problem: `${relative(ROOT, dir) || dir} lacks ${missing.join(", ")}` };
+  const m = JSON.parse(readFileSync(file, "utf8")) as { key: string; commit: string; paths: [string, string][] };
+  return { key: m.key, commit: m.commit, paths: new Map(m.paths) };
+}
+
+async function regenerate(costs: boolean, ref: string, run: Runner, onKill: (f: () => void) => void, fromMeasure?: string): Promise<number> {
   // The code as queued (codeKey): checked now and after the suites (a tree edited during the wait or the run).
   const file = process.env[QUEUED_ENV];
   const queued = file && existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { key: string; paths: [string, string][] }) : null;
@@ -154,10 +197,34 @@ async function regenerate(costs: boolean, ref: string, run: Runner, onKill: (f: 
   }
   const report = join(backup, "pending-report.json");
   const update = { ...process.env, EFSIM_UPDATE_SNAPSHOTS: "1" };
-  const steps: { command: string[]; env?: NodeJS.ProcessEnv }[] = [
+  // --from-measure (round 26, backlog after round 25 point 5: snapshots were 356 min of the lock's time over 500 runs,
+  // most of it the pending logs' step, which a complete measure of the same code had just computed): the pending and
+  // hold-out files copied from the measure (the hold-out file as bytes, never read), the verified logs' file checked
+  // against the measure's after the suites wrote it (two writers of one file must agree byte for byte).
+  const fromMeasureSteps = (dir: string): { command: string[]; env?: NodeJS.ProcessEnv; inline?: () => number }[] => [
+    {
+      command: ["(compare the verified logs' file with the measure's)"],
+      inline: () => {
+        if (readFileSync(join(SNAPSHOTS, MEASURED_FILES.verified), "utf8") === readFileSync(join(dir, MEASURED_FILES.verified), "utf8")) {
+          process.stdout.write(`snapshots: tests/logs.test.ts wrote the measure's ${MEASURED_FILES.verified} byte for byte: its pending and hold-out files copied\n`);
+          return 0;
+        }
+        process.stderr.write(`snapshots: tests/logs.test.ts wrote a ${MEASURED_FILES.verified} unlike the measure's (${relative(ROOT, dir)}): the measure isn't this code's, or the two writers differ. Run snapshots:update without --from-measure\n`);
+        return 1;
+      },
+    },
+    {
+      command: ["(copy the measure's pending and hold-out files)"],
+      inline: () => {
+        for (const f of [MEASURED_FILES.pending, MEASURED_FILES.holdout]) copyFileSync(join(dir, f), join(SNAPSHOTS, f));
+        return 0;
+      },
+    },
+  ];
+  const steps: { command: string[]; env?: NodeJS.ProcessEnv; inline?: () => number }[] = [
     { command: ["npx", "vitest", "run", ...reporters(), ...SUITES], env: update },
     // With --costs: the pending logs' check times, for balancing the shards (scripts/pending-costs.ts).
-    { command: ["npx", "vitest", "run", "--config", "vitest.logs.config.ts", ...reporters(), ...(costs ? ["--reporter=json", `--outputFile.json=${report}`] : []), "tests/slow/logs-pending"], env: update },
+    ...(fromMeasure ? fromMeasureSteps(fromMeasure) : [{ command: ["npx", "vitest", "run", "--config", "vitest.logs.config.ts", ...reporters(), ...(costs ? ["--reporter=json", `--outputFile.json=${report}`] : []), "tests/slow/logs-pending"], env: update }]),
     { command: ["node", "scripts/accuracy.ts", "--write"] },
     ...(costs ? [{ command: ["node", "scripts/pending-costs.ts", report] }] : []),
   ];
@@ -174,7 +241,7 @@ async function regenerate(costs: boolean, ref: string, run: Runner, onKill: (f: 
   }, WATCH_MS);
   try {
     for (const s of steps) {
-      if (movedWhile || (await run(s.command, { ...(s.env ? { env: s.env } : {}), signal: abort.signal })) !== 0) {
+      if (movedWhile || (s.inline ? s.inline() : await run(s.command, { ...(s.env ? { env: s.env } : {}), signal: abort.signal })) !== 0) {
         restore();
         return 1;
       }
@@ -215,16 +282,36 @@ async function regenerate(costs: boolean, ref: string, run: Runner, onKill: (f: 
 }
 
 async function main(argv: string[]): Promise<number> {
-  const costs = argv[0] === "--costs";
-  const rest = costs ? argv.slice(1) : argv;
-  if (rest.length > 1 || rest.some((a) => a.startsWith("-"))) {
-    process.stderr.write("usage: node scripts/snapshots.ts [--costs] [ref]\n");
+  const fi = argv.indexOf("--from-measure");
+  const fromMeasure = fi >= 0 ? argv[fi + 1] : undefined;
+  const others = fi >= 0 ? [...argv.slice(0, fi), ...argv.slice(fi + 2)] : argv;
+  const costs = others[0] === "--costs";
+  const rest = costs ? others.slice(1) : others;
+  if (rest.length > 1 || rest.some((a) => a.startsWith("-")) || (fi >= 0 && (fromMeasure === undefined || fromMeasure.startsWith("-"))) || (costs && fromMeasure !== undefined)) {
+    process.stderr.write("usage: node scripts/snapshots.ts [--costs | --from-measure <dir>] [ref]\n");
     return 2;
   }
   const ref = rest[0] ?? "HEAD";
   if (spawnSync("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd: ROOT }).status !== 0) {
     process.stderr.write(`snapshots: no commit ${ref}\n`);
     return 2;
+  }
+  const measured = fromMeasure !== undefined ? resolve(fromMeasure) : undefined;
+  if (measured !== undefined) {
+    // Checked now, before the queue (and again under the lock: the tree is watched as always).
+    const m = measuredCode(measured);
+    if ("problem" in m) {
+      process.stderr.write(`snapshots: --from-measure: ${m.problem}\n`);
+      process.stdout.write("EFSIM-DONE snapshots fail\n");
+      return 2;
+    }
+    const now = codeKey();
+    if (now.key !== m.key) {
+      process.stderr.write(`snapshots: --from-measure: the measure's code (${m.commit.slice(0, 9)}) isn't the tree's (${codeMoved(m, now).join(", ")}): measure this tree, or run snapshots:update without it\n`);
+      process.stdout.write("EFSIM-DONE snapshots fail\n");
+      return 2;
+    }
+    if (testLockFile()) process.stderr.write(`snapshots: --from-measure ${relative(ROOT, measured)}: the measure's code is this tree's; the pending logs' step skipped (its files from the measure)\n`);
   }
   // The whole run under the lock, once: this script again, with EFSIM_TEST_LOCK_HELD=1 (testLockFile is then undefined).
   if (testLockFile()) {
@@ -243,7 +330,7 @@ async function main(argv: string[]): Promise<number> {
     if (status === GAVE_UP) process.stdout.write("EFSIM-DONE snapshots fail\n");
     return status;
   }
-  return doneJob("snapshots", `against ${ref}`, (run, onKill) => regenerate(costs, ref, run, onKill));
+  return doneJob("snapshots", `against ${ref}${measured ? `, from the measure ${relative(ROOT, measured)}` : ""}`, (run, onKill) => regenerate(costs, ref, run, onKill, measured));
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

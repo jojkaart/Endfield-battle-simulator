@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimateWait, expectedMs, FAIR_MS, historyReport, jobLabel, limitAdvice, mayGo, PRIORITY_MS, queueOrder, waitingFor, type LockKind, type Ticket } from "../scripts/testlock.ts";
+import { estimateWait, expectedMs, FAIR_MS, historyReport, jobLabel, limitAdvice, mayGo, PRIORITY_MS, queueOrder, SINGLE_SLOTS, waitingFor, type LockKind, type Ticket } from "../scripts/testlock.ts";
 import { batchWarning } from "../scripts/with-lock.ts";
 
 const MIN = 60_000;
@@ -87,6 +87,36 @@ describe("the short lane", () => {
     expect(jobLabel(["npx", "vitest", "related", "--run", "packages/logs/src/x.ts"])).toBe("vitest related");
     expect(jobLabel(["npx", "vitest", "run", "tests/a.test.ts"])).toBe("vitest files");
     expect(jobLabel(["/usr/bin/node", "/x/scripts/measure.ts", "--with", "a"])).toBe("measure.ts");
+  });
+});
+
+// Round 26 (the Kay-pickups report point 3): single-threaded jobs side by side, up to SINGLE_SLOTS.
+describe("the single-threaded jobs", () => {
+  const goes = (ts: Ticket[], pid: number) => mayGo(queueOrder(ts), ts.find((t) => t.pid === pid) as Ticket);
+
+  it("run beside each other up to the slots, never beside a premerge, a test suite or a long job", () => {
+    const running = Array.from({ length: SINGLE_SLOTS - 1 }, (_, i) => ticket(10 + i, "single", i * MIN, 30 * MIN));
+    expect(goes([...running, ticket(2, "single", 40 * MIN)], 2)).toBe(true);
+    expect(goes([...running, ticket(1, "single", 35 * MIN, 36 * MIN), ticket(2, "single", 40 * MIN)], 2)).toBe(false);
+    expect(goes([ticket(1, "job", 0, 1), ticket(2, "single", 5 * MIN)], 2)).toBe(false);
+    expect(goes([ticket(1, "premerge", 0, 1), ticket(2, "single", 5 * MIN)], 2)).toBe(false);
+    // A premerge queued ahead (its head start) keeps them out; one behind a running single job waits for it.
+    expect(goes([ticket(1, "single", 0, 1), ticket(3, "premerge", 2 * MIN), ticket(2, "single", 5 * MIN)], 2)).toBe(false);
+    expect(goes([ticket(1, "single", 0, 1), ticket(3, "premerge", 2 * MIN)], 3)).toBe(false);
+    expect(goes([ticket(1, "single", 0, 1), ticket(3, "job", 2 * MIN)], 3)).toBe(false);
+  });
+
+  it("let a short job join one of them, and only one start beside a running short job", () => {
+    expect(goes([ticket(1, "single", 0, 1), ticket(2, "short", 5 * MIN)], 2)).toBe(true);
+    if (SINGLE_SLOTS > 1) expect(goes([ticket(1, "single", 0, 1), ticket(3, "single", 1 * MIN, 2), ticket(2, "short", 5 * MIN)], 2)).toBe(false);
+    expect(goes([ticket(2, "short", 0, 1), ticket(1, "single", 5 * MIN)], 1)).toBe(true);
+    if (SINGLE_SLOTS > 1) expect(goes([ticket(2, "short", 0, 1), ticket(1, "single", 5 * MIN, 6 * MIN), ticket(3, "single", 7 * MIN)], 3)).toBe(false);
+  });
+
+  it("wait only for those ahead past their slots", () => {
+    const ts = Array.from({ length: SINGLE_SLOTS + 1 }, (_, i) => ticket(i + 1, "single", i * MIN, i < SINGLE_SLOTS ? 30 * MIN + i : undefined));
+    const order = queueOrder(ts);
+    expect(waitingFor(order, order[SINGLE_SLOTS] as Ticket).map((t) => t.pid)).toEqual([1]);
   });
 });
 
