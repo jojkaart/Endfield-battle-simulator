@@ -14,8 +14,9 @@ export const STAGE_SP_SOURCE = "stage status rules";
 
 /**
  * One application's result (applyToEnemy's) with the stage's status rules applied, by the operator whose hit it was,
- * and the state with the stage's SP (returned SP: the stage text says "recover", as a skill's own SP) and the fight's
- * first element. The caller goes on with the returned result where it used applyToEnemy's.
+ * and the state with the stage's SP (of the rules' spKind: Tower 24's team buff grants natural SP, atbGainMethod 0,
+ * though its text says "recover") and the fight's first element. The caller goes on with the returned result where it
+ * used applyToEnemy's.
  */
 export function withStageRules(
   ctx: TimelineContext,
@@ -29,6 +30,6 @@ export function withStageRules(
   if (!rules) return { st, r };
   const x = applyStageRules(rules, r, st.stageElement, frame, operator, artsIntensity);
   let next: TimelineState = x.first !== st.stageElement ? { ...st, stageElement: x.first as ArtsElement } : st;
-  if (x.sp > 0) next = gainSp(next, x.sp, frame, "returned", { operator, source: STAGE_SP_SOURCE });
+  if (x.sp > 0) next = gainSp(next, x.sp, frame, rules.spKind ?? "returned", { operator, source: STAGE_SP_SOURCE });
   return { st: next, r: { state: x.state, events: x.events } };
 }

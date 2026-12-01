@@ -39,7 +39,7 @@ import { loadWeaponCurves, loadWeapons } from "./tables/weapons.ts";
 import { loadUseItems } from "./tables/useItems.ts";
 import { loadFoods } from "./foods.ts";
 import { CONTROL_IMMUNE_ENEMIES, LOGGED_RESISTANCES } from "./enemyFacts.ts";
-import { loadEnemyStatusRules } from "./stageRules.ts";
+import { loadStageBornBuffs } from "./stageRules.ts";
 
 // CharGrowthTable skillGroupType → the build's skill level that applies.
 const SKILL_GROUP_TYPES: Record<number, SkillType> = { 0: "basic", 1: "battle", 2: "ultimate", 3: "combo" };
@@ -263,8 +263,9 @@ function build(): GameData {
     };
     enemies[alias.id] = { ...template, id: alias.id, levels: template.levels.map(apply), staticAttrs: apply(template.staticAttrs) };
   }
-  // A stage's status rules the enemy is born with (stageRules.ts: Tower 24's conversions), from its stages' params.
-  for (const [id, statusRules] of Object.entries(loadEnemyStatusRules(PRIMARY, enemyAliases))) {
+  // A stage's status rules the enemy is born with (stageRules.ts: Tower 24's conversions, from its born buff's and the
+  // team buff's BuffData), its SP from its stages' params.
+  for (const [id, { statusRules }] of Object.entries(loadStageBornBuffs(PRIMARY, enemyAliases))) {
     const e = enemies[id];
     if (!e) throw new DataError(PRIMARY, `EnemyTable.${id}`, "born with a stage status rule, but no attributes");
     enemies[id] = { ...e, statusRules };

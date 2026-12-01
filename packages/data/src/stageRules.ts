@@ -1,23 +1,29 @@
 // A stage's rules on the enemy's statuses (engine EnemyStatusRules), which the stage's enemy carries from its birth
-// (EnemyTable bornBuffs). The born buff has no BuffData in either source (checked 2026-12-01: Tower 24's
-// buff_tower_023_no_guard_on_consume_inflict_enemy, named only in EnemyTable), so its rule is read from the stage's
-// feature text, written here once per buff, and its numbers from the DungeonTable paramList of the stages listing the
-// enemy (the text's placeholders: {atb1:0} is paramList key atb1); tests/stage-rules.test.ts checks each text.
+// (EnemyTable bornBuffs), read from the game's own BuffData (fetched since 2026-12-01, round 30: packages/data
+// tables.json's buff_tower_* glob): the enemy's born buff (it saves the fight's first Arts element and changes the
+// enemy's attributes) and the team's buff of the same id without `_enemy`, whose ability events 212 and 213 (an Arts
+// Infliction or Vulnerable stack consumed or absorbed: no other file listens to them) say what each consumed stack
+// gives. Its numbers come from the DungeonTable paramList of the stages listing the enemy (the text's placeholders:
+// {atb1:0} is paramList key atb1), which must agree with the buff's own blackboard; the feature text the stage shows
+// stays as a cross-check (tests/stage-rules.test.ts). Before the buffs were fetched (the stages round, 2026-12-01)
+// the rule was read from that text alone: the data confirms its shape and values and corrects its SP to natural SP.
 
-import type { EnemyStatusRules } from "@efsim/engine/core";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { ArtsElement, EnemyStatusRules, SpKind } from "@efsim/engine/core";
 import { DataError } from "./errors.ts";
 import { arr, at, get, num, obj, str } from "./fields.ts";
-import { readTable, type SourceName } from "./sources.ts";
+import { parseJsonExact } from "./json.ts";
+import { readTable, sourceDir, type SourceName } from "./sources.ts";
 import { records } from "./tables/common.ts";
 import type { EnemyAlias } from "./tables/enemies.ts";
 
-/** A born buff whose rule the engine models: the feature text it stands for, and the rule from its stages' params. */
+/** A born buff whose rule the engine models: the feature text it stands for, and which stage param is which rule's SP. */
 export interface StageStatusBuff {
-  /** The lines of the stages' feature text the rule is (placeholders as the table writes them). */
+  /** The lines of the stages' feature text the rule is (placeholders as the table writes them): a cross-check. */
   readonly text: readonly string[];
-  /** The paramList keys the text names. */
-  readonly keys: readonly string[];
-  readonly rules: (params: Readonly<Record<string, number>>) => EnemyStatusRules;
+  /** The paramList key of each conversion's SP (the text's placeholders). */
+  readonly keys: readonly [inflictionConsumed: string, vulnerableConsumed: string];
 }
 
 export const STAGE_STATUS_BUFFS: Readonly<Record<string, StageStatusBuff>> = {
@@ -28,15 +34,155 @@ export const STAGE_STATUS_BUFFS: Readonly<Record<string, StageStatusBuff>> = {
       "For every 1 stack of Vulnerability consumed or absorbed, apply 1 stack of Arts Infliction (of the element first applied in this battle) and recover {atb2:0} SP.",
     ],
     keys: ["atb1", "atb2"],
-    rules: (p) => ({ inflictionConsumed: { vulnerable: 1, sp: p["atb1"] as number }, vulnerableConsumed: { infliction: 1, sp: p["atb2"] as number } }),
   },
 };
 
+/** The tags the team buff's consumption checks name (CheckBuffIdInContextAdvanced; the kits' notes name the same). */
+const INFLICTION_TAG = -193971080; // Arts Infliction (OBJ Velocitous, Last Rite's talent 1)
+const VULNERABLE_TAG = 1075718177; // buff_physical_no_guard
+/** The ability events the team buff listens to: an Arts Infliction or Vulnerable stack consumed, or absorbed. */
+const CONSUME_EVENTS = [212, 213];
+/** SpellInfliction / CheckSpellInflictionType inflictionType → the engine's element. */
+const INFLICTION_ELEMENTS: Readonly<Record<number, ArtsElement>> = { 0: "fire", 1: "pulse", 2: "cryst", 3: "natural" };
+
+/** What an enemy's stage born buff gives it: its status rules and its attributes' scales (formulaItem 1: × (1 + value)). */
+export interface StageBornBuffEffects {
+  readonly statusRules: EnemyStatusRules;
+  /** attributeType → factor on its value (the attribute's default where the enemy has none). */
+  readonly attributeScales: Readonly<Record<number, number>>;
+}
+
+type Obj = Record<string, unknown>;
+const typeOf = (o: Obj): string => /\.([A-Za-z]+)\+/.exec(String(o["$type"] ?? ""))?.[1] ?? "";
+
+function readBuff(source: SourceName, id: string): Obj | undefined {
+  const file = join(sourceDir("rmxlinux"), "Json", "BuffData", `${id}.json`);
+  if (!existsSync(file)) return undefined;
+  return obj(parseJsonExact(readFileSync(file, "utf8")), { source, path: `BuffData/${id}` });
+}
+
+/** Every object under `node` whose $type names `type` (depth first, in order). */
+function findAll(node: unknown, type: string, out: Obj[] = []): Obj[] {
+  if (Array.isArray(node)) for (const x of node) findAll(x, type, out);
+  else if (typeof node === "object" && node !== null) {
+    const o = node as Obj;
+    if (typeOf(o) === type && o["isEnable"] !== false) out.push(o);
+    for (const x of Object.values(o)) findAll(x, type, out);
+  }
+  return out;
+}
+
+const keyOf = (v: unknown): string | null => {
+  const o = v as { useBlackboardKey?: unknown; blackboardKey?: unknown } | undefined;
+  return o?.useBlackboardKey === true && typeof o.blackboardKey === "string" ? o.blackboardKey : null;
+};
+const literalOf = (v: unknown): number | null => {
+  const o = v as { useBlackboardKey?: unknown; value?: unknown } | undefined;
+  return o?.useBlackboardKey === false && typeof o.value === "number" ? o.value : null;
+};
+const blackboard = (b: Obj): Map<string, number> =>
+  new Map((Array.isArray(b["blackboard"]) ? (b["blackboard"] as Obj[]) : []).filter((x) => typeof x["valueDouble"] === "number").map((x) => [String(x["key"]), x["valueDouble"] as number]));
+
+/** The born buff (on the enemy): the blackboard key it saves the fight's first infliction under, and its attribute scales. */
+function readBornBuff(source: SourceName, id: string, b: Obj): { firstKey: string; attributeScales: Record<number, number> } {
+  const where = `BuffData/${id}`;
+  const fail = (why: string): never => {
+    throw new DataError(source, where, why);
+  };
+  const events = get(b, "abilityEventAction", { source, path: where }, arr) as Obj[];
+  const saves = events.flatMap((e) => findAll(e, "CheckSpellInflictionType"));
+  if (saves.length !== 1) fail(`expected one CheckSpellInflictionType (the first element saved), found ${saves.length}`);
+  const save = saves[0] as Obj;
+  // mask 15: any of the four Arts elements; the CompareFloat on `start` before it keeps only the first.
+  if (save["mask"] !== 15) fail(`the first element's mask is ${String(save["mask"])}, not 15 (every Arts element)`);
+  if (findAll(events, "CompareFloat").length !== 1 || findAll(events, "ModifyDynamicBlackboard").length !== 1) fail("expected one CompareFloat and one ModifyDynamicBlackboard around the save (only the first infliction)");
+  const firstKey = str(save["savedKey"], { source, path: `${where}.savedKey` });
+  const attributeScales: Record<number, number> = {};
+  const mods = ((b["attributeModifier"] as Obj | undefined)?.["attributeModifiers"] ?? []) as Obj[];
+  mods.forEach((m, i) => {
+    const mc = { source, path: `${where}.attributeModifier.attributeModifiers[${i}]` };
+    // formulaItem 1 multiplies by 1 + its value (buff_common_slowdown's speed −0.7, buff_common_atkup's +0.5).
+    if (get(m, "formulaItem", mc, num) !== 1 || get(m, "modifyAttributeType", mc, num) !== 0) fail(`attribute modifier ${i}: only formulaItem 1 on the attribute as written is read`);
+    const v = literalOf(m["param"]);
+    if (v === null) fail(`attribute modifier ${i}: a blackboard value`);
+    const attr = get(m, "attributeType", mc, num);
+    attributeScales[attr] = (attributeScales[attr] ?? 1) * (1 + (v as number));
+  });
+  return { firstKey, attributeScales };
+}
+
 /**
- * The status rules of every enemy id born with a buff of STAGE_STATUS_BUFFS, from the stages listing that id
- * (DungeonTable enemyIds): they must agree on the buff's keys (each a number), and at least one must list it.
+ * The team buff's conversions: per tag consumed, what each stack gives (from both events, which must agree), with the
+ * SP's blackboard key and kind (ObtainCostAction atbGainMethod: 1 returned, else natural, as spKindsOf reads skills).
  */
-export function loadEnemyStatusRules(source: SourceName, aliases: Readonly<Record<string, EnemyAlias>>): Record<string, EnemyStatusRules> {
+function readTeamBuff(source: SourceName, id: string, b: Obj, born: string, firstKey: string) {
+  const where = `BuffData/${id}`;
+  const fail = (why: string): never => {
+    throw new DataError(source, where, why);
+  };
+  const out = new Map<number, { what: string; spKey: string; spKind: SpKind }>();
+  const events = get(b, "abilityEventAction", { source, path: where }, arr) as Obj[];
+  for (const [i, e] of events.entries()) {
+    const ev = e["abilityEvent"];
+    if (typeof ev !== "number" || !CONSUME_EVENTS.includes(ev)) fail(`abilityEventAction[${i}]: event ${String(ev)}, not a consumption (${CONSUME_EVENTS.join(", ")})`);
+    const tags = findAll(e, "CheckBuffIdInContextAdvanced").flatMap((c) => (((c["query"] as Obj | undefined)?.["tags"] ?? []) as Obj[]).map((t) => t["tagId"]));
+    if (tags.length !== 1) fail(`abilityEventAction[${i}]: ${tags.length} tags checked, expected one`);
+    const tag = tags[0] as number;
+    const layers = findAll(e, "CheckConsumeBuffLayer");
+    if (layers.length !== 1) fail(`abilityEventAction[${i}]: expected one CheckConsumeBuffLayer`);
+    const stack = str((layers[0] as Obj)["storeKey"], { source, path: `${where}.abilityEventAction[${i}].storeKey` });
+    const costs = findAll(e, "ObtainCostAction").filter((c) => c["costType"] === 1);
+    if (costs.length !== 1) fail(`abilityEventAction[${i}]: expected one SP grant`);
+    const cost = costs[0] as Obj;
+    if (keyOf(cost["coefficient"]) !== stack) fail(`abilityEventAction[${i}]: the SP isn't per consumed stack`);
+    const spKey = keyOf(cost["costValue"]);
+    if (spKey === null) fail(`abilityEventAction[${i}]: the SP isn't a blackboard value`);
+    const spKind: SpKind = cost["atbGainMethod"] === 1 ? "returned" : "natural";
+    let what: string;
+    if (tag === INFLICTION_TAG) {
+      // Each consumed infliction stack: CreateBuffAction buff_physical_no_guard × the stacks (one Vulnerable stack each).
+      const creates = findAll(e, "CreateBuffAction");
+      const ids = creates.flatMap((c) => ((c["buffs"] ?? []) as Obj[]).map((x) => x["buffId"]));
+      if (creates.length !== 1 || ids.join() !== "buff_physical_no_guard" || keyOf((creates[0] as Obj)["count"]) !== stack) fail(`abilityEventAction[${i}]: an infliction consumed should create buff_physical_no_guard once per stack`);
+      what = "vulnerable";
+    } else if (tag === VULNERABLE_TAG) {
+      // Each consumed Vulnerable stack: the born buff's saved element (GetTargetBuffBBAction), one SpellInfliction of it
+      // per stack (a SwitchAction on the stacks per element, option n doing n inflictions).
+      const reads = findAll(e, "GetTargetBuffBBAction");
+      if (reads.length !== 1 || (reads[0] as Obj)["buffId"] !== born || (reads[0] as Obj)["blackboardKey"] !== firstKey) fail(`abilityEventAction[${i}]: the element isn't the one ${born} saves`);
+      const elements = new Set<ArtsElement>();
+      for (const sw of findAll(e, "SwitchAction")) {
+        if (keyOf(sw["choice"]) !== stack) fail(`abilityEventAction[${i}]: a SwitchAction not on the consumed stacks`);
+        for (const o of (sw["options"] ?? []) as Obj[]) {
+          const n = literalOf(o["value"]);
+          const acts = (((o["actionData"] as Obj | undefined)?.["actionData"] ?? []) as Obj[]).filter((a) => a["isEnable"] !== false);
+          const types = new Set(acts.map((a) => (typeOf(a) === "SpellInfliction" ? a["inflictionType"] : "other")));
+          const element = INFLICTION_ELEMENTS[[...types][0] as number];
+          if (n === null || acts.length !== n || types.size !== 1 || element === undefined) fail(`abilityEventAction[${i}]: option ${String(n)} isn't n inflictions of one element`);
+          elements.add(element as ArtsElement);
+        }
+      }
+      if (elements.size !== 4) fail(`abilityEventAction[${i}]: inflictions of ${[...elements].join(", ")}, not every Arts element`);
+      what = "infliction";
+    } else return fail(`abilityEventAction[${i}]: tag ${tag}, neither Arts Infliction's nor Vulnerable's`);
+    const seen = out.get(tag);
+    if (seen && (seen.what !== what || seen.spKey !== spKey || seen.spKind !== spKind)) fail(`events ${CONSUME_EVENTS.join(" and ")} differ for tag ${tag}`);
+    out.set(tag, { what, spKey: spKey as string, spKind });
+  }
+  const infl = out.get(INFLICTION_TAG);
+  const vuln = out.get(VULNERABLE_TAG);
+  if (!infl || !vuln) return fail("expected both an infliction and a Vulnerable conversion");
+  if (infl.spKind !== vuln.spKind) fail("the two conversions' SP of different kinds");
+  return { infliction: infl, vulnerable: vuln, defaults: blackboard(b) };
+}
+
+/**
+ * What every enemy id born with a buff of STAGE_STATUS_BUFFS gets from it (its status rules, from the born buff and
+ * the team buff of the same id without `_enemy`, and its attribute scales), with the SP from the stages listing that
+ * id (DungeonTable enemyIds): they must agree on the buff's keys (each a number) and match the team buff's own
+ * blackboard value, and at least one must list it. An enemy whose born buff has no BuffData at this version gets none.
+ */
+export function loadStageBornBuffs(source: SourceName, aliases: Readonly<Record<string, EnemyAlias>>): Record<string, StageBornBuffEffects> {
   const stages: { id: string; enemies: string[]; params: Map<string, number> }[] = [];
   for (const [id, r, c] of records(readTable(source, "DungeonTable"), { source, path: "DungeonTable" })) {
     const enemies = get(r, "enemyIds", c, arr).map((e, i) => str(e, at(at(c, "enemyIds"), i)));
@@ -52,21 +198,38 @@ export function loadEnemyStatusRules(source: SourceName, aliases: Readonly<Recor
     }
     stages.push({ id, enemies, params });
   }
-  const out: Record<string, EnemyStatusRules> = {};
+  const out: Record<string, StageBornBuffEffects> = {};
   for (const alias of Object.values(aliases)) {
     const buffs = alias.bornBuffs.filter((b) => b in STAGE_STATUS_BUFFS);
     if (buffs.length === 0) continue;
     if (buffs.length > 1) throw new DataError(source, `EnemyTable.${alias.id}.bornBuffs`, `two stage status rules (${buffs.join(", ")}): which comes first?`);
-    const buff = STAGE_STATUS_BUFFS[buffs[0] as string] as StageStatusBuff;
+    const bornId = buffs[0] as string;
+    const spec = STAGE_STATUS_BUFFS[bornId] as StageStatusBuff;
+    const bornBuff = readBuff(source, bornId);
+    if (!bornBuff) continue;
+    const teamId = bornId.replace(/_enemy$/, "");
+    const teamBuff = readBuff(source, teamId);
+    if (!teamBuff) throw new DataError(source, `BuffData/${bornId}`, `no team buff ${teamId} beside it`);
+    const born = readBornBuff(source, bornId, bornBuff);
+    const team = readTeamBuff(source, teamId, teamBuff, bornId, born.firstKey);
     const own = stages.filter((s) => s.enemies.includes(alias.id));
-    if (own.length === 0) throw new DataError(source, `EnemyTable.${alias.id}`, `born with ${buffs[0]}, but no stage lists it: no numbers for its rule`);
-    const params: Record<string, number> = {};
-    for (const key of buff.keys) {
+    if (own.length === 0) throw new DataError(source, `EnemyTable.${alias.id}`, `born with ${bornId}, but no stage lists it: no numbers for its rule`);
+    const sp = (rule: "inflictionConsumed" | "vulnerableConsumed", spKey: string): number => {
+      const key = spec.keys[rule === "inflictionConsumed" ? 0 : 1];
       const values = [...new Set(own.map((s) => s.params.get(key)))];
-      if (values.length !== 1 || values[0] === undefined) throw new DataError(source, `DungeonTable.${own.map((s) => s.id).join(",")}`, `${buffs[0]}'s ${key}: ${values.join(" / ")} across the stages listing ${alias.id}`);
-      params[key] = values[0];
-    }
-    out[alias.id] = buff.rules(params);
+      if (values.length !== 1 || values[0] === undefined) throw new DataError(source, `DungeonTable.${own.map((s) => s.id).join(",")}`, `${bornId}'s ${key}: ${values.join(" / ")} across the stages listing ${alias.id}`);
+      const own0 = team.defaults.get(spKey);
+      if (own0 !== values[0]) throw new DataError(source, `BuffData/${teamId}`, `its ${spKey} ${String(own0)} isn't the stages' ${key} ${values[0]}: which one counts?`);
+      return values[0];
+    };
+    out[alias.id] = {
+      statusRules: {
+        inflictionConsumed: { vulnerable: 1, sp: sp("inflictionConsumed", team.infliction.spKey) },
+        vulnerableConsumed: { infliction: 1, sp: sp("vulnerableConsumed", team.vulnerable.spKey) },
+        spKind: team.infliction.spKind,
+      },
+      attributeScales: born.attributeScales,
+    };
   }
   return out;
 }

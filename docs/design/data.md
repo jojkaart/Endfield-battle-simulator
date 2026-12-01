@@ -451,11 +451,20 @@ Tower 24 logs' 5–11 guarded hits are left unwritten).
 enemy is born with a buff that changes the status rules (EnemyTable
 `bornBuffs`) gives that enemy `EnemyData.statusRules` (engine
 `EnemyStatusRules`), which the simulation and the log check's replay both
-read, for any stage whose enemy carries the buff. The buff has no BuffData
-in either source, so packages/data `stageRules.ts` writes its rule once
-per buff from the stage's feature text (`STAGE_STATUS_BUFFS`, the text
-checked by tests/stage-rules.test.ts) and reads its numbers from the
-DungeonTable paramList of the stages listing the enemy (they must agree).
+read, for any stage whose enemy carries the buff. packages/data
+`stageRules.ts` reads the rule from the game's BuffData (fetched since
+round 30, tables.json's `buff_tower_*`): the born buff (it saves the
+fight's first Arts element, CheckSpellInflictionType mask 15, and its
+attribute modifiers change the enemy's attributes) and the team's buff of
+the same id without `_enemy`, whose ability events 212 and 213 (a stack
+consumed or absorbed; nothing else listens to them) give per Arts
+Infliction stack a `buff_physical_no_guard` stack, per Vulnerable stack an
+infliction of the saved element, each with SP from an ObtainCostAction
+(its atbGainMethod the SP's kind); a shape it doesn't know throws. Its
+numbers come from the DungeonTable paramList of the stages listing the
+enemy (they must agree with each other and with the buff's blackboard);
+the stage's feature text (`STAGE_STATUS_BUFFS`) is a cross-check in
+tests/stage-rules.test.ts (before the fetch it was the rule's only source).
 Engine `stage.ts` `applyStageRules` applies it after every application
 to the enemy (timeline `stagerules.ts`, called where landing.ts and
 actions.ts call `applyToEnemy`). Tower 24's Siege File stages
@@ -464,8 +473,9 @@ atb1 and atb2 10): each Arts Infliction stack a reaction consumes or a hit
 absorbs adds a Vulnerable stack, each Vulnerable stack a Crush or Breach
 consumes applies an infliction of the fight's first Arts element
 (TimelineState `stageElement`), one stack at a time (after the first of
-its element each an Arts Burst), each with 10 SP (returned SP, an open
-reading), all by the operator whose hit consumed them; what they set off
+its element each an Arts Burst), each with 10 SP (natural SP: the team
+buff's atbGainMethod 0; the stages round read it as returned from the
+text's "recover"), all by the operator whose hit consumed them; what they set off
 follows (a stage stack on a Solidified enemy shatters, a stage infliction
 meeting another element reacts). Its evidence: c703bd6824e1, where all 12
 of the Endministrator's logged Crushes land on the stacks the reactions
