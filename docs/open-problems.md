@@ -88,7 +88,8 @@ Base main 2747fdf: 15 fights, 2,531 hits, plain 79.1% (2,001), assumed 151, list
 docs/journal/2026-12-01-07-typhoeus-her-mismatches-ranked-umbra-s-battle-skill-buffs.md (Umbra's battle-skill buffs
 only from the player's casts, the Hail of Arrows window 20 s, her volley arrows' landing frames).
 
-**What's left, ranked (2026-12-01, round 29; 2ca3's hover fixed as a pause):** (1) fc63's and e30b's Corrosion
+**What's left, ranked (2026-12-01, round 29; 2ca3's hover fixed as a pause, 8bca's phantom combo after her
+ultimate's stop fixed: +13.1 → +2.9%):** (1) fc63's and e30b's Corrosion
 readings, team-wide (test 33; Arcane's); (2) e30b −10.3%: Xaihi's Auxiliary Crystal Amp listed on her, not in the
 replay (Xaihi's kit); (3) 9c6e's second slug (several targets); (4) her own: the 5th shot's burst without Hovering ATK in the
 replay (8 bursts, below), bb80's knife-edge hover (+0.7%, below), the basic chain one step off after a combo (10
@@ -252,8 +253,10 @@ replay lacks, or the rate applying to something else.
 
 **What these logs have left, by damage** (measured at 80f18c6, `zmdlogs totals <fixture> --kinds`, % of each fight's
 logged total):
-1. **8bca +13.1%:** Typhoeus's 77.10 s `floating_attack3` burst, replay-only as a cast tail (+7.2%; the Hover round's
-   missed-shot inference: 2ca3's failure, a 5th shot made where the log has none), her 75.3 s combo arrows (+0.5%);
+1. **8bca +13.1% → +2.9%:** Fixed: Typhoeus's 77.10 s burst and 75.3 s combo arrows (+7.7%) were a combo the
+   placement made at 73.71 s from her Barrage Array's last four ticks after her ultimate's stop (not a missed shot):
+   its conversion gave the Hunting Arrows her plain 76.78 s shot shows she hadn't — logcasts.ts `worldToCome`,
+   docs/journal/2026-12-01-09-typhoeus-2ca3-s-hover-was-a-pause-the-fixtures-pauses-test.md. Left:
    68.53–69.72 s every operator ×0.156 (×0.1 and a ×1.56 the replay lacks, 28 hits) and 69.84 s ×1.43, just before
    the log's first Staggered hit (70.46 s): the break's moment or a Stagger bonus earlier than the replay's 70.33 s.
 2. **94e2 −6.6%** (an offset undone: the ×0.05 stretches had hidden it): Tangtang's 38.8–45.7 s battle-skill hits
