@@ -54,9 +54,12 @@ export function alternativeEvents(kit: OperatorKit): ReadonlyMap<KitHit, readonl
  * else, for landings a trigger made (not pinned), the nearest of its operator's with its event within LANDING_NEAR_FRAMES
  * (a recorded burst: RECORDED_NEAR_FRAMES), the logged hits in time order, each landing once. A trigger's hit takes
  * its alternatives' events too (alternativeEvents). A logged hit's frame is its batch's (castassembly.ts batchedFrame)
- * where its cast batched it. Status landings aren't paired here (buffreplay.ts, statuspairs.ts).
+ * where its cast batched it. Status landings aren't paired here (buffreplay.ts, statuspairs.ts). `twins`: the logged
+ * hits the placement put on another hit's landing on another target (PlacedHit.sameAs), which take none of their own
+ * (BuffReplay.landing gives them their twin's): 63398339803e 11.31 s, Si's final on a second slug took the unlogged
+ * slash of slot 9 nearby, and was read and counted as a slash.
  */
-export function pairKitLandings(hits: readonly LandedHit[], fx: Pick<LogFixture, "hits">, kits: readonly OperatorKit[], casts: readonly ReplayedCast[]): Map<number, LandedHit> {
+export function pairKitLandings(hits: readonly LandedHit[], fx: Pick<LogFixture, "hits">, kits: readonly OperatorKit[], casts: readonly ReplayedCast[], twins: ReadonlySet<number> = new Set()): Map<number, LandedHit> {
   const landed = new Map<number, LandedHit>();
   // A ref is a logged hit's index, or another landing's own (`listed:<n>`: a cast made from a hit's listed buff).
   for (const h of hits) if (h.ref !== undefined && /^\d+$/.test(h.ref)) landed.set(Number(h.ref), h);
@@ -70,7 +73,7 @@ export function pairKitLandings(hits: readonly LandedHit[], fx: Pick<LogFixture,
   const free = hits.filter((h) => h.ref === undefined && (h.facts || recorded.has(`${h.operator}|${h.skillId}|${h.hitId}`)));
   const taken = new Set<LandedHit>();
   for (const [i, h] of [...fx.hits.entries()].sort((a, b) => a[1].t - b[1].t)) {
-    if (landed.has(i)) continue;
+    if (landed.has(i) || twins.has(i)) continue;
     const f = batchedFrame(casts, h) ?? frameOf(h.t);
     let best: LandedHit | null = null;
     for (const x of free) {
