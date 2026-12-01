@@ -189,7 +189,7 @@
   "digest": "77985f784abc4010"
  },
  "equipment wpn_lance_0007": {
-  "digest": "4d5bef9a6397f85d"
+  "digest": "1779ca2c47394fa8"
  },
  "equipment wpn_lance_0008": {
   "digest": "9ce1812205073312"
@@ -213,10 +213,16 @@
   "digest": "8f9e79ef0700f16b"
  },
  "equipment wpn_lance_0015": {
-  "digest": "4ef208ac1f91bb54"
+  "digest": "e6f389a903c98920"
  },
  "equipment wpn_lance_0016": {
   "digest": "06ecaa81847e0366"
+ },
+ "equipment wpn_lance_0017": {
+  "digest": "8e9d1c4b244b38aa"
+ },
+ "equipment wpn_lance_0018": {
+  "digest": "b92f110d15438eb9"
  },
  "equipment wpn_pistol_0001": {
   "digest": "3a513c314fb28f07"
@@ -414,7 +420,7 @@
   "digest": "7a30bfbb5d5668fd"
  },
  "operator chr_0034_typhoea": {
-  "digest": "55a2eb848edcd7e6"
+  "digest": "b76d43cb30cb14e1"
  },
  "operator chr_0035_liino": {
   "digest": "85e07aac455a445a"
@@ -424,5 +430,8 @@
  },
  "operator chr_0038_purrche": {
   "digest": "599080714578651f"
+ },
+ "operator chr_0040_sweetpie": {
+  "digest": "0d45bcac7f23bae3"
  }
 }

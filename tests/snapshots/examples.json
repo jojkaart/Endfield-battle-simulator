@@ -493,6 +493,46 @@
    "447f9c3252a0"
   ]
  },
+ "typhoeus-arcane-liino-kay-zero.scenario.json": {
+  "total": 181828.841,
+  "hits": 385,
+  "casts": 105,
+  "perOperator": {
+   "chr_0034_typhoea": 0,
+   "chr_0032_lizhiyan": 55798.214,
+   "chr_0035_liino": 76224.256,
+   "chr_0040_sweetpie": 49806.371
+  },
+  "digest": "3aaeb9a79f8f",
+  "windows": [
+   "0cb560d0a07a",
+   "60722848d730",
+   "96fe02eb00b2",
+   "a66722b18637",
+   "94dfb14502c0",
+   "12b45f0e74e6"
+  ]
+ },
+ "typhoeus-arcane-liino-kay.scenario.json": {
+  "total": 181828.841,
+  "hits": 385,
+  "casts": 105,
+  "perOperator": {
+   "chr_0034_typhoea": 0,
+   "chr_0032_lizhiyan": 55798.214,
+   "chr_0035_liino": 76224.256,
+   "chr_0040_sweetpie": 49806.371
+  },
+  "digest": "3aaeb9a79f8f",
+  "windows": [
+   "0cb560d0a07a",
+   "60722848d730",
+   "96fe02eb00b2",
+   "a66722b18637",
+   "94dfb14502c0",
+   "12b45f0e74e6"
+  ]
+ },
  "typhoeus-arcane-liino-perlica-zero.scenario.json": {
   "total": 4906017.397,
   "hits": 516,
