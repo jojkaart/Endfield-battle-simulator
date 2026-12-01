@@ -96,6 +96,8 @@ export const UNINTERPRETED_TYPES: Readonly<Record<string, readonly string[]>> = 
     "SetBuffDurationAction", "SetDamageTagImmuneRule", "SetSkillCdAtOnce", "SetSuperArmorAction", "ShelterAction", "SkillAffixAction", "SlowAction", "SpeedupAction", "TakeDownAction",
     "TagQueryListenerAction", "TriggerCharSpellInflictionEvent", "TriggerCustomAbilityEvent", "TriggerSpellBurstEventAction", "WeakAction",
     "TriggerFakeBuffConsumeEvent", "RefrainObtainAtb",
+    // The towers' stage buffs (buff_tower_*, fetched at 13c7fd2): a stage's rules are hand-written (stageRules.ts).
+    "ModifySpellInflictionLayer", "ChangeSeasonTowerEnergyAction", "BindBountyEnemyAction",
   ],
 };
 
