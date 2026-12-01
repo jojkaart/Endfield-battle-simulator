@@ -4,9 +4,47 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 222 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 223 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-01: The 1.7 log refresh: 46 loadouts screened, 25 imported (17 development, 8 hold-outs)
+
+**Goal:** the owner's 1.7 log refresh ("up to 50 loadouts"): game-1.7 logs for the favourites (three each), for the
+operators with one or two development fights (physical status appliers first: the hold-outs' largest error is a
+physical status the replay doesn't deal), and for bosses no log covers; base main 2747fdf. Fix nothing.
+
+**Done:**
+- Candidates from every operator's ZMDLogs profile list (36 lists, joined by battle: a battle in several profiles
+  shows part of its team before any export): 202 battles on 1.7, 174 of 30–150 s and new. 46 exports screened, 30
+  details; refused 16 at the export (11 with Argent Flow, a 1.7 operator without a kit; 5 with a level-80 operator), 5
+  multi-target at the detail. Record: docs/accuracy-plan.md "Round 28"; IDs and notes only in the worktree's scratch.
+- 25 imported, at most two per account; 8 hold-outs drawn by random.seed(20261201) before any check was read
+  (fixtures/holdout/, holdout.json), 17 development (`holdout-split.ts add-development`). All replay with 1.7's data
+  (tests/data-versions.test.ts: development 84 on 1.6, 20 on 1.7; hold-outs 13 / 8).
+- First checks of the 17 (docs/open-problems.md "The 1.7 log refresh", a table): nine within ±2%, Hard 11's two at
+  +102% / +61% (its ×0.1 phase, as c6d8's stageFactors), Tower 24's Endministrator fight −48.6%. That log reproduces
+  the hold-outs' largest kind: 26.6% of its total is statuses the replay didn't deal, mostly the Endministrator's
+  Crushes, on a stage whose consumed Arts Inflictions give Vulnerability (`zmdlogs totals --kinds`).
+- `zmdlogs offsets`: ten candidates in six logs (Hard 11 and Ruan Yi phase factors, 1b17's Pogranichnik weapon skill 2
+  at 9 where the export says 7 by fit-build, a loose Tangtang median, 9d9b's team-wide +0.4–3.4% with clean hits as
+  exported), recorded as open OFFSETS_EXPLAINED entries so the log suites pass.
+- In-game test 115: six new Kay logs, no pickup detour stands out (scripts/probes/kay/pickup-gaps.ts's method); still
+  ready. Test 37's Tangtang part: her Susceptibility lane in 9c13 is replaced by her next application before it ends.
+- Scoreboard (snapshots:update; no existing log's verdicts moved): development 35 → 52 fights, plain 83.1 → 75.0%,
+  mismatch 4.3 → 10.5%, mean |damage error| 1.2 → 5.8%; hold-out 13 → 21, plain 83.1 → 73.1%, mismatch 5.1 → 12.0%,
+  mean |damage error| 5.9 → 8.3%.
+
+**Decisions:** the two logs the screen refused for "no kit: chr_9000_endmin" were imported (the importer reads the
+virtual id as the Endministrator's kit); the offsets stay unfitted (the brief: notes only), Hard 11's stage factor
+included, so the development numbers carry them until the next round.
+
+**Coverage gained (development, on 1.7):** Laevatain 3, Si 7, Liino 7, Kay 6, Typhoeus 5, Arcane 13 (WILL 12, INT 1),
+Gilberta 2, Rossi 2, Endministrator 2, Tangtang 5, Xaihi 3, Perlica 3, Zhuang Fangyi 2, Camille 4, Arclight,
+Pogranichnik, Last Rite, Wulfgard 1 each. None for Estella, Yvonne, Da Pan, Catcher, Avywenna.
+
+**Dead ends:** the first snapshots:update failed on the offsets screen (9 min), queued again after the open entries.
+Friction: docs/friction/2026-12-01-1-7-log-refresh.md.
 
 ## 2026-12-01: Improvement round 26: snapshots from a measure, single-threaded jobs side by side, rolls the log doesn't decide
 
@@ -448,37 +486,3 @@ dropped (the volleys 4–9 frames early). The Combustion reading registered, not
 **Left:** the Combustion series' applications (why each phase is off), Typhoeus's floating attack 5 lasers, the
 lasers' hold in a stop, Arcane's INT lasers 2 frames late against a cast event the log flushes with the first laser
 (a tick taken early leaves the event a combo press), Liino's projectiles' flight.
-
-## 2026-11-28: Stage SP: the Glaiver File's 700 start and Max SP, gains halved, from the stage data
-
-**Goal:** in-game test 113's answer (battles start at 200, special battles change the start or the maximum): the
-stages' own SP settings from the data into the fight, per fixture (docs/open-problems.md "Team SP").
-
-**Found:** DungeonTable's `paramList` carries the values the feature text's placeholders name. Only the Glaiver
-File stages (indie_battletower016, _s, _ex; enemy eny_0124_kltdcap_tower016) set the team's SP for the whole fight:
-`atb_max` 700 ("starting SP and Max SP are increased to") and `get_atb_reduce` −0.5 ("All SP recovery and
-regeneration"). No BuffData or SkillData file applies them (the level scripts aren't in the data), so the paramList
-is the record. The other SP stages: indie_battletower008's SP Regen Rate +30% after a kill, tower002/003/014's SP
-per kill, tower018's per consumption after a kill (multi-target logs only); indie_hard032 (1cd1, 9555) Max SP 400 in
-its text only, with regeneration off while the boss is shielded and 200 SP per Wanderer: not read. 0eef's and bdf2's
-"SP Recovery is faster" was the takestwo stages, which list those enemies' templates at 50 and 85; their fights'
-stages are indie_hard021_s and indie_hard016_s (the fixture's exact enemy id at 90). ad7f's and 7b54's stages have
-no SP setting. The development fixtures on the Glaiver File: 1d91, 4360, 79cc, af7b.
-
-**Built:** engine StageSp (start, max, regeneration and grant scales), packages/data `loadStageSp` (GameData.stageSp),
-TimelineScenario.stageSp → TimelineState.spStage, read by initialState (the stage's start wins over sp-start),
-resources.ts spAt / spReachedAt (the stage's max and rate; the step grid per rate) and gainSp (every grant scaled),
-wake.ts and triggerstarts.ts's cap. packages/logs stage.ts: the fight's stage (the importer's provenance note, the
-log's dungeonContextId; else the one stage listing the enemy id at its level), the replay's scenario from it.
-Probes scripts/probes/sp/stages.ts (every development fight's stage with SP text) and stage-variants.ts.
-
-**Measured** (measure against 92a7613; snapshots:update): no verdict moved anywhere; team SP the replay lacked:
-development 6 logs / 11 casts / 330 SP → 3 / 4 / 39 (1d91 100, 79cc 169, af7b 22 → 0), hold-outs 6 / 13 / 356 →
-1 / 1 / 17, verified, earlier and several-targets unchanged. The readings probe: `pause` 12 logs, 18 casts, 360 SP;
-`ticks` 8, 13, 267; with sp-start `full` 2 / 106 and 1 / 81 (9c6e only, f574 4). The logs bear the data out: with
-the halved gains and a 200 start each Glaiver File fight is 219–400 SP short, with 700 none (least left 68 SP).
-Whether the grants are halved too the logs don't decide (no reading short); the text says "all SP recovery".
-Simulated fights: team-ab against 92a7613, every team's fight the same (ordinary stages, no stageSp).
-
-**Dead end:** a probe counting the hold-outs' stages was refused by the session's permission check (it read
-fixtures/holdout/ by hand); the measure's aggregates stand in for it.
