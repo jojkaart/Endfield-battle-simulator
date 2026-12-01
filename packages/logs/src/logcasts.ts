@@ -2113,6 +2113,9 @@ function allHits(groups: readonly Group[], key: string): KitHit[] {
   return groups.flatMap((g) => g.hits.filter((h) => h.events.includes(key)));
 }
 
+/** How many frames before a trigger's logged firing its landing's start may be read (the log's ms grain: choose). */
+const FIRED_GRAIN_FRAMES = 4;
+
 /** How far a cast's start may be from its anchor's (a skill's own cast placed from another key, or the skill a trigger fires on). */
 const ANCHOR_MS = 1500;
 
@@ -2146,8 +2149,10 @@ function choose(candidates: readonly Group[], h: LogHit, starts: ReadonlyMap<str
     const refs = (g.anchor ? g.anchor.skills.flatMap((s) => (starts.get(s) ?? []).map((t) => t + msOf((g.anchor as { delay: number }).delay))) : (g.firedAt ?? starts.get(g.id) ?? [])).filter((r) => !own || !claimed(g, r));
     for (const r of refs) {
       // A trigger fired by a logged event (`firedAt`) lands nothing before that event (94e292004a54: the stares before
-      // Tangtang's early rogue wave at 38.32 s are her ultimate's, not the dive trigger's).
-      if (g.firedAt && start < r - msOf(1)) continue;
+      // Tangtang's early rogue wave at 38.32 s are her ultimate's, not the dive trigger's), within the log's grain (a
+      // logged ms holds landings up to three frames apart: b7b3762d5da8's first Riot Bringer spout puts its firing 44 ms
+      // before Arcane's logged dive).
+      if (g.firedAt && start < r - msOf(FIRED_GRAIN_FRAMES)) continue;
       // Its landings after the firing, in the world's time: the stops between held them (24956b97f14e: Tangtang's Riot
       // Bringer Waterspouts 2.66 s after her 42.21 s dive, across Arcane's ultimate stop and Liino's combo slow-down).
       const d = g.firedAt && start > r ? worldMs(r, start, stops) : Math.abs(start - r);
