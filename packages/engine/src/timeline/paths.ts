@@ -169,8 +169,10 @@ export function pathElapsed(timing: Pick<SkillTiming, "jumps" | "ends" | "durati
 /**
  * The conditional jumps of a replayed cast its logged landings decide by where they lie, as KitSkill.jumps' replay
  * outcome (drivers.ts ReplayCastOptions.kitJumps): for each frame the data jumps from on a condition the kit can't
- * judge (a jump the kit lists with no `if`, only under a reading, or not at all: a distance), of the paths from it (none
+ * judge (a jump the kit lists under a reading of one of its assumptions: a distance), of the paths from it (none
  * taken, or one) the only one that plays every landing's kit frame decides: each jump from there taken or not.
+ * Not a conditional jump the kit leaves out (measured 2026-12-01: deciding those too moved 3f78ceb15bc3 159 → 123
+ * plain and nine other logs worse, a hold-out among them).
  * Undecided (no landing tells them apart, or none plays them all), the cast's own decision stands. Kay's combo: a
  * landing of combo_skill_projhit_2 (frame 209) is on the 4–6 m path only (0 → 185), projhit_3 (436) on the < 4 m one
  * (0 → 414), projhit (16) on the far one (no jump: 184 → 504 skips the others).
@@ -186,8 +188,8 @@ export function landingPathJumps(
     return f === undefined ? [] : [f];
   });
   if (frames.length === 0) return [];
-  const judged = (j: DataJump) => (skill.jumps ?? []).some((k) => k.at === j.at && (k.to === undefined || k.to === j.to) && k.if !== undefined);
-  const open = timing.jumps.filter((j) => j.conditional && j.to > j.at && !judged(j));
+  const byReading = (j: DataJump) => (skill.jumps ?? []).some((k) => k.at === j.at && (k.to === undefined || k.to === j.to) && k.reading !== undefined);
+  const open = timing.jumps.filter((j) => j.conditional && j.to > j.at && byReading(j));
   const out: { at: number; to: number; taken: boolean }[] = [];
   for (const at of new Set(open.map((j) => j.at))) {
     const from = open.filter((j) => j.at === at);

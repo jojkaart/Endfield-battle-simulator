@@ -999,10 +999,11 @@ export interface KitSkill {
    * `to` tells apart two jumps from the same frame (an IfElse's branches).
    * `reading`: listed only under that reading of one of the kit's assumptions (as KitTrigger.reading), for a condition
    * the simulation can't read (Kay's combo paths by the target's distance: kit assumption kay-combo-path); `if`
-   * absent: always, where listed. The log check takes such a jump as the cast's landings show it (paths.ts
-   * landingPathJumps).
+   * absent: always, where listed. `off`: a reading's jump the run's readings leave out (context.ts underReadings):
+   * not taken. The log check takes a jump with a `reading` as the cast's landings show it, whatever the run's reading
+   * (paths.ts landingPathJumps).
    */
-  readonly jumps?: readonly { readonly at: number; readonly to?: number; readonly if?: Predicate; readonly reading?: { readonly assumption: string; readonly reading: string } }[];
+  readonly jumps?: readonly { readonly at: number; readonly to?: number; readonly if?: Predicate; readonly reading?: { readonly assumption: string; readonly reading: string }; readonly off?: true }[];
   /** The operator gains no ultimate energy for this long after the cast (SkillData RefrainObtainUsp, e.g. Laevatain's ultimate). */
   readonly energyBlockSeconds?: number;
   /** Castable only when this holds for the operator at the start frame (a state: `buffActive`; replaced by a stance: `not`). */
