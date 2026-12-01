@@ -123,3 +123,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   throws the weapon of a combo landed on its jumped path (projhit_2, G3), which the cast-time condition hid. Applied
   2026-12-01 once her combo's paths were in the kit (Kay's combo paths round): no log's verdicts moved (measure
   --logs af7c,2ca3,543f).
+- [2026-12-01-landing-paths-every-jump.diff](2026-12-01-landing-paths-every-jump.diff): the replay deciding every
+  conditional jump a kit leaves out by its landings (and the placement reading such a first landing from the press),
+  not only a kit's reading jumps; dropped: ten other logs moved, 3f78 plain 159 → 123 and a hold-out worse.

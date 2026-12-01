@@ -1,0 +1,130 @@
+Landing paths for every conditional jump a kit leaves out (2026-12-01, Kay's combo paths round): dropped, too wide.
+
+Base: f3f053b6d8b28c84c4fe290a09e39ae16b8645f6
+
+What it does: engine paths.ts landingPathJumps decides, by the cast's landings' kit frames, every conditional jump
+the kit doesn't judge with an `if` (listed under a reading, or not listed at all), and logcasts.ts placeHits'
+pressedFrame reads any first landing on a conditionally jumped path from the press; context.ts underReadings drops
+another reading's jumps instead of marking them `off`. At HEAD both apply only to jumps a kit lists under a reading
+(Kay's combo paths).
+
+Measured (`npm run measure -- --base 52d6ea2 --split files`, at 3609a64 with Kay's kit): the engine and placement
+part alone on 52d6ea2 moved ten logs: worse 3f78ceb15bc3 (plain 159 → 123, damage 0.3 → 3.4%), 489c0be3e162,
+8f3215963333, 2fd915292bb7, 99fb3c35fda2, 63398339803e (−15.6 → −17%) and one hold-out; better ad7f5ee2c91c (1.3 →
+0.6%). Restricted to reading jumps: only Kay's three logs move (development plain 82.4 → 83.1%), hold-outs unchanged.
+
+Why dropped: the other logs' unlisted conditional jumps (Rossi's, Purrchena's, Arclight's paths and others the kits
+leave to their own rules) are decided by those rules (valuePaths, jumpedFirst, the contradicted-jump drop); a landing
+rule on top changes them without a mechanism shown. What would make it work: per skill, a check that its data's
+conditional jumps are a choice the simulation can't read (a distance, a position), and ad7f's gain looked into
+alone.
+
+diff --git a/packages/engine/src/model.ts b/packages/engine/src/model.ts
+index 0f6c6b3..1066514 100644
+--- a/packages/engine/src/model.ts
++++ b/packages/engine/src/model.ts
+@@ -999,11 +999,10 @@ export interface KitSkill {
+    * `to` tells apart two jumps from the same frame (an IfElse's branches).
+    * `reading`: listed only under that reading of one of the kit's assumptions (as KitTrigger.reading), for a condition
+    * the simulation can't read (Kay's combo paths by the target's distance: kit assumption kay-combo-path); `if`
+-   * absent: always, where listed. `off`: a reading's jump the run's readings leave out (context.ts underReadings):
+-   * not taken. The log check takes a jump with a `reading` as the cast's landings show it, whatever the run's reading
+-   * (paths.ts landingPathJumps).
++   * absent: always, where listed. The log check takes such a jump as the cast's landings show it (paths.ts
++   * landingPathJumps).
+    */
+-  readonly jumps?: readonly { readonly at: number; readonly to?: number; readonly if?: Predicate; readonly reading?: { readonly assumption: string; readonly reading: string }; readonly off?: true }[];
++  readonly jumps?: readonly { readonly at: number; readonly to?: number; readonly if?: Predicate; readonly reading?: { readonly assumption: string; readonly reading: string } }[];
+   /** The operator gains no ultimate energy for this long after the cast (SkillData RefrainObtainUsp, e.g. Laevatain's ultimate). */
+   readonly energyBlockSeconds?: number;
+   /** Castable only when this holds for the operator at the start frame (a state: `buffActive`; replaced by a stance: `not`). */
+diff --git a/packages/engine/src/timeline/casting.ts b/packages/engine/src/timeline/casting.ts
+index fb7f658..468b1bd 100644
+--- a/packages/engine/src/timeline/casting.ts
++++ b/packages/engine/src/timeline/casting.ts
+@@ -91,7 +91,7 @@ const sameSkills = (a: readonly string[], b: readonly string[]) => a.length ===
+ 
+ /** A cast's jumps and ends: the unconditional ones, and conditional ones whose kit condition holds at the cast. */
+ function castJumps(timing: SkillTiming, skill: KitSkill, ec: EvalContext, operator: string, cast: number, frame: number): PendingJump[] {
+-  const taken = timing.jumps.filter((j) => !j.conditional || skill.jumps?.some((k) => k.at === j.at && (k.to === undefined || k.to === j.to) && !k.off && (k.if === undefined || decide(k.if, ec))));
++  const taken = timing.jumps.filter((j) => !j.conditional || skill.jumps?.some((k) => k.at === j.at && (k.to === undefined || k.to === j.to) && (k.if === undefined || decide(k.if, ec))));
+   const of = { kind: "jump", clock: { operator }, cast: { operator, index: cast }, operator } as const;
+   return [
+     ...taken.map((j) => ({ ...of, frame: frame + j.at, from: j.at, to: j.to })),
+diff --git a/packages/engine/src/timeline/context.ts b/packages/engine/src/timeline/context.ts
+index 6cdce2e..fb7e7bc 100644
+--- a/packages/engine/src/timeline/context.ts
++++ b/packages/engine/src/timeline/context.ts
+@@ -73,17 +73,14 @@ function checkReadings(data: GameData, assume: Readonly<Record<string, string>>
+   }
+ }
+ 
+-/**
+- * A kit with only the triggers of the chosen readings (the default reading of each assumption not chosen), and its
+- * skills' jumps of other readings marked `off` (not taken; the log check still decides them by landings).
+- */
++/** A kit with only the triggers and skill jumps of the chosen readings (the default reading of each assumption not chosen). */
+ function underReadings(data: GameData, kit: OperatorKit, assume: Readonly<Record<string, string>> | undefined): OperatorKit {
+   const jumpReadings = kit.skills.some((s) => s.jumps?.some((j) => j.reading));
+   if (!kit.triggers.some((t) => t.reading) && !jumpReadings) return kit;
+   const known = kitAssumptions(data);
+   const chosen = (id: string) => readingOf(assume, id, known);
+   const under = (r: { readonly assumption: string; readonly reading: string } | undefined) => !r || chosen(r.assumption) === r.reading;
+-  const skills = jumpReadings ? kit.skills.map((s) => (s.jumps?.some((j) => j.reading) ? { ...s, jumps: s.jumps.map((j) => (under(j.reading) ? j : { ...j, off: true as const })) } : s)) : kit.skills;
++  const skills = jumpReadings ? kit.skills.map((s) => (s.jumps?.some((j) => j.reading) ? { ...s, jumps: s.jumps.filter((j) => under(j.reading)) } : s)) : kit.skills;
+   return { ...kit, skills, triggers: kit.triggers.filter((t) => under(t.reading)) };
+ }
+ 
+diff --git a/packages/engine/src/timeline/paths.ts b/packages/engine/src/timeline/paths.ts
+index 5fcbc8c..e1f6aac 100644
+--- a/packages/engine/src/timeline/paths.ts
++++ b/packages/engine/src/timeline/paths.ts
+@@ -169,10 +169,8 @@ export function pathElapsed(timing: Pick<SkillTiming, "jumps" | "ends" | "durati
+ /**
+  * The conditional jumps of a replayed cast its logged landings decide by where they lie, as KitSkill.jumps' replay
+  * outcome (drivers.ts ReplayCastOptions.kitJumps): for each frame the data jumps from on a condition the kit can't
+- * judge (a jump the kit lists under a reading of one of its assumptions: a distance), of the paths from it (none
++ * judge (a jump the kit lists with no `if`, only under a reading, or not at all: a distance), of the paths from it (none
+  * taken, or one) the only one that plays every landing's kit frame decides: each jump from there taken or not.
+- * Not a conditional jump the kit leaves out (measured 2026-12-01: deciding those too moved 3f78ceb15bc3 159 → 123
+- * plain and nine other logs worse, a hold-out among them).
+  * Undecided (no landing tells them apart, or none plays them all), the cast's own decision stands. Kay's combo: a
+  * landing of combo_skill_projhit_2 (frame 209) is on the 4–6 m path only (0 → 185), projhit_3 (436) on the < 4 m one
+  * (0 → 414), projhit (16) on the far one (no jump: 184 → 504 skips the others).
+@@ -188,8 +186,8 @@ export function landingPathJumps(
+     return f === undefined ? [] : [f];
+   });
+   if (frames.length === 0) return [];
+-  const byReading = (j: DataJump) => (skill.jumps ?? []).some((k) => k.at === j.at && (k.to === undefined || k.to === j.to) && k.reading !== undefined);
+-  const open = timing.jumps.filter((j) => j.conditional && j.to > j.at && byReading(j));
++  const judged = (j: DataJump) => (skill.jumps ?? []).some((k) => k.at === j.at && (k.to === undefined || k.to === j.to) && k.if !== undefined);
++  const open = timing.jumps.filter((j) => j.conditional && j.to > j.at && !judged(j));
+   const out: { at: number; to: number; taken: boolean }[] = [];
+   for (const at of new Set(open.map((j) => j.at))) {
+     const from = open.filter((j) => j.at === at);
+diff --git a/packages/logs/src/logcasts.ts b/packages/logs/src/logcasts.ts
+index ceb8e4a..7cc0518 100644
+--- a/packages/logs/src/logcasts.ts
++++ b/packages/logs/src/logcasts.ts
+@@ -1227,16 +1227,14 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
+     // Where a new cast of a group starts whose first logged landing `h` is at slot `first`.
+     // An ultimate whose first landing is on its way places it from its cast event at an edge of its stop
+     // (eventStopStart): a travelling one always, another detached one where its frame's stop contradicts the log.
+-    // A first slot only a conditional jump of the skill plays, one its kit lists under a reading (KitSkill.jumps
+-    // `reading`: a distance, Kay's combo 0 → 185 or 414), lands that many frames after the press as the playhead runs
+-    // to it on that path (engine paths.ts pathElapsed: her projhit_2 at frame 209 is 24 frames after the press, not
+-    // 209), and an earlier cast joins it only within that reach (joinable below).
++    // A first slot only a conditional jump of the skill plays (Slot.path past a jump the skill's own path skips: Kay's
++    // combo, 0 → 185 or 414 by the target's distance) lands that many frames after the press as the playhead runs to
++    // it on that path (engine paths.ts pathElapsed: her projhit_2 at frame 209 is 24 frames after the press, not 209),
++    // and an earlier cast joins it only within that reach (joinable below).
+     const pressedFrame = (g: Group, frame: number) => {
+       const timing = data.skills[g.skillId]?.timing;
+       const jumped = g.kind !== null && timing ? pathElapsed(timing, frame) : undefined;
+-      const j = jumped?.jump;
+-      const byReading = j ? (kitSkill.get(g.skillId)?.jumps ?? []).some((k) => k.reading !== undefined && k.at === j.at && (k.to === undefined || k.to === j.to)) : false;
+-      return jumped && byReading ? jumped.elapsed : frame;
++      return jumped?.jump ? jumped.elapsed : frame;
+     };
+     const startFor = (g: Group, h: LogHit, first: Slot | undefined): Pick<LoggedCast, "start" | "beforeStop" | "fromEvent"> => {
+       const timing = data.skills[g.skillId]?.timing;
