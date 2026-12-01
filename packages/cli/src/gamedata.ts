@@ -409,7 +409,7 @@ export function buffCreators(): Map<string, Creators> {
 
 /** `efsim gamedata who <id>`. */
 export function formatMentions(id: string, ms: readonly Mention[]): string {
-  if (!ms.length) return `${id}: no BuffData or SkillData file names it`;
+  if (!ms.length) return `${id}: no fetched BuffData or SkillData file names it (only packages/data/tables.json's globs are fetched; whether the source has one: node scripts/data-ls.ts ${id})`;
   return [`${id}: named in ${new Set(ms.map((m) => m.file)).size} file(s), ${ms.length} place(s):`, ...ms.map((m) => `  ${m.folder}/${m.file}  ${m.action ?? "-"}${m.context ? `  [${m.context}]` : ""}  ${m.path}`)].join("\n");
 }
 
@@ -505,7 +505,7 @@ export function noFileView(id: string): string {
   const entity = id.startsWith("abilityentity_");
   const head = `${id}: no BuffData or SkillData file of that name${entity ? " (an ability entity: its own definition, life, duration and passives, isn't in the export; the actions that spawn it and the skill it runs say what it does)" : ""}`;
   const ms = whoMentions(id);
-  if (!ms.length) return `${head}; no file names it either (in ${join(sourceDir("rmxlinux"), "Json")})`;
+  if (!ms.length) return `${head}; no fetched file names it either (in ${join(sourceDir("rmxlinux"), "Json")}; the source's unfetched files: node scripts/data-ls.ts ${id})`;
   const files = new Map<string, unknown>();
   const lines: string[] = [];
   const skills = new Set<string>();

@@ -148,6 +148,9 @@ export function loadEnemyAliases(source: SourceName): Record<string, EnemyAlias>
  * whose SP text has no parameter (indie_hard032: Max SP 400, none regenerated while the boss is shielded; the
  * takestwo stages' "SP Recovery is faster") aren't read either: docs/open-problems.md "Team SP".
  */
+/** The paramList keys loadStageSp reads (`gamedata enemy` marks them). */
+export const STAGE_SP_KEYS = ["atb_max", "get_atb_reduce"] as const;
+
 export function loadStageSp(source: SourceName): Record<string, StageSp> {
   const out: Record<string, StageSp> = {};
   for (const [id, r, c] of records(readTable(source, "DungeonTable"), { source, path: "DungeonTable" })) {
