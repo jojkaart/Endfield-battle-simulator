@@ -106,7 +106,9 @@
       "buff_chr_0031_mifu*",
       "buff_chr_0040_sweetpie*",
       "buff_delay_trigger_chr_0040_sweetpie*",
-      "buff_tower_*"
+      "buff_tower_*",
+      "buff_eny_0090_wgabyss_*",
+      "buff_eny_0091_wgshoal_*"
     ]
   }
 }

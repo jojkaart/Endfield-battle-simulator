@@ -96,8 +96,12 @@ export const UNINTERPRETED_TYPES: Readonly<Record<string, readonly string[]>> = 
     "SetBuffDurationAction", "SetDamageTagImmuneRule", "SetSkillCdAtOnce", "SetSuperArmorAction", "ShelterAction", "SkillAffixAction", "SlowAction", "SpeedupAction", "TakeDownAction",
     "TagQueryListenerAction", "TriggerCharSpellInflictionEvent", "TriggerCustomAbilityEvent", "TriggerSpellBurstEventAction", "WeakAction",
     "TriggerFakeBuffConsumeEvent", "RefrainObtainAtb",
-    // The towers' stage buffs (buff_tower_*, fetched at 13c7fd2): a stage's rules are hand-written (stageRules.ts).
+    // The tower stages' own buffs (buff_tower_*, fetched 2026-12-01): Tower 18's infliction layers, the season tower's
+    // energy meter and its bounty enemies; packages/data stageRules.ts and enemies.ts read the stage rules modelled.
     "ModifySpellInflictionLayer", "ChangeSeasonTowerEnergyAction", "BindBountyEnemyAction",
+    // Hard 11's bosses' buffs (buff_eny_0090_wgabyss_*, buff_eny_0091_wgshoal_*, fetched 2026-12-01): a damage-number
+    // display and an infliction on a character, an enemy's attack on the team.
+    "DamageTextProcessor", "SpellInflictionOnChar",
   ],
 };
 

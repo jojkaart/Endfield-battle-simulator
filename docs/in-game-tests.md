@@ -3264,6 +3264,15 @@ around.
 the controlled operator run behind it and attack; watch the damage numbers of each.
 **Predictions:** front hits small, back hits normal (a frontal guard). If both are small, the guard is a factor on
 every hit, and the logs' full hits are something else (a skill that ignores the guard).
+**What the data says (round 30, 2026-12-01, the stage's BuffData fetched):** the stage's own buffs
+(buff_tower_023_no_guard_on_consume_inflict and its `_enemy` born buff) have no guard: their "no_guard" is
+Vulnerability (buff_physical_no_guard), and they double the boss's Stagger length. The guard is the boss's own skill,
+whose files the project doesn't fetch. Every operator damage unit in the data has `reduceDamageForGuard` false
+(ratio 1) but Laevatain's Forged Swords (chr_0016_laevat_normal_skill_abilityentity: true, ratio 0), yet two of her
+three swords at 45.42 s were blocked, so it isn't that flag per skill either. The logs show hits at the same ms
+split both ways in three of the four fights (2de9 42.65 s: Zhuang Fangyi's sword projectiles ×0.2, her attack-4
+blade and Arcane's attack ×1; 2495 3.49–3.72 s: Liino's and Arcane's hits ×0.2, Tangtang's water ×1), so the
+question stays the side.
 **Reply, e.g.:** `117: from behind full numbers, from the front small`.
 
 ## Results

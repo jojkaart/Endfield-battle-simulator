@@ -1,9 +1,12 @@
 // EnemyAttributeTemplateTable: enemy stats by level, level-independent
 // attributes (stagger HP, finisher multiplier, …) and resistances.
 
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { DataError } from "../errors.ts";
 import { arr, at, get, int, num, obj, str, type Ctx } from "../fields.ts";
-import { readTable, type SourceName } from "../sources.ts";
+import { parseJsonExact } from "../json.ts";
+import { readTable, sourceDir, type SourceName } from "../sources.ts";
 import type { StageSp } from "@efsim/engine/core";
 import { records } from "./common.ts";
 
@@ -164,13 +167,55 @@ export function loadStageSp(source: SourceName): Record<string, StageSp> {
     }));
     const max = params.get("atb_max");
     const reduce = params.get("get_atb_reduce");
-    if (max === undefined && reduce === undefined) continue;
+    const filtered = stageGainModifier(source, id, params);
+    if (max === undefined && reduce === undefined && filtered === undefined) continue;
     out[id] = {
       ...(max !== undefined ? { start: max, max } : {}),
       ...(reduce !== undefined ? { regenScale: 1 + reduce, gainScale: 1 + reduce } : {}),
+      ...(filtered !== undefined ? { filteredGain: filtered } : {}),
     };
   }
   return out;
+}
+
+/**
+ * A tower stage's SP gain modifier (round 30, 2026-12-01): the BuffData `buff_tower_<nnn>_*` of the stage's number
+ * (indie_battletower<nnn>*) with an atbGainModifier whose param is a key of the stage's paramList: grants of its
+ * allowedGainMethods (0 natural, 1 returned) and allowedSourceTypes × 1 + the param (formulaItem 0, added to the rate).
+ * Tower 21's Dominance File ("SP Regen Rate: {atb:0%}", atb −0.3): buff_tower_021_atb_gain_up, natural SP from skills
+ * (source type 3) × 0.7; regeneration and basic attacks' SP unscaled (a −30% regeneration measured worse:
+ * docs/tried/2026-12-01-tower21-sp-regen.diff). The only atbGainModifier in the data.
+ */
+function stageGainModifier(source: SourceName, stage: string, params: ReadonlyMap<string, number>): StageSp["filteredGain"] {
+  const n = /^indie_battletower(\d{3})/.exec(stage)?.[1];
+  if (n === undefined) return undefined;
+  const dir = join(sourceDir("rmxlinux"), "Json", "BuffData");
+  const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.startsWith(`buff_tower_${n}_`) && f.endsWith(".json")) : [];
+  let found: StageSp["filteredGain"];
+  for (const f of files) {
+    const c = { source, path: `BuffData/${f}` };
+    const b = obj(parseJsonExact(readFileSync(join(dir, f), "utf8")), c);
+    const mods = Array.isArray(b["atbGainModifier"]) ? (b["atbGainModifier"] as Record<string, unknown>[]) : [];
+    for (const m of mods) {
+      const p = m["param"] as { useBlackboardKey?: unknown; blackboardKey?: unknown } | undefined;
+      const key = p?.useBlackboardKey === true && typeof p.blackboardKey === "string" ? p.blackboardKey : undefined;
+      const value = key === undefined ? undefined : params.get(key);
+      if (value === undefined) continue;
+      if (m["formulaItem"] !== 0 || m["filterByGainMethod"] !== true || m["filterBySourceType"] !== true) throw new DataError(source, c.path, "an atbGainModifier other than formulaItem 0 filtered by gain method and source type");
+      if (found) throw new DataError(source, c.path, `a second SP gain modifier for ${stage}`);
+      const kinds = get(m, "allowedGainMethods", c, arr).map((x) => {
+        const method = int(x, c);
+        if (method !== 0 && method !== 1) throw new DataError(source, c.path, `gain method ${method}`);
+        return method === 1 ? "returned" : "natural";
+      });
+      found = {
+        kinds,
+        sourceTypes: get(m, "allowedSourceTypes", c, arr).map((x) => int(x, c)),
+        scale: 1 + value,
+      };
+    }
+  }
+  return found;
 }
 
 /** DungeonTable: each stage's enemies and their levels (stages whose two lists differ in length are left out). */
