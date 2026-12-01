@@ -153,7 +153,7 @@ function skillLines(data: GameData, operator: string, s: KitSkill, kit: Operator
   // end or inside a jump never lands, without a word in the replay (physical-statuses report point 2).
   const paths = [
     ...(t?.jumps ?? []).map((j) => `jump at frame ${j.at} to ${j.to}${j.conditional ? " (conditional)" : ""}`),
-    ...(s.jumps ?? []).map((j) => `kit: jump at frame ${j.at}${j.to !== undefined ? ` to ${j.to}` : ""} if ${pred(j.if)}`),
+    ...(s.jumps ?? []).map((j) => `kit: jump at frame ${j.at}${j.to !== undefined ? ` to ${j.to}` : ""}${j.if ? ` if ${pred(j.if)}` : ""}${j.reading ? ` under ${j.reading.assumption} ${j.reading.reading}` : ""}`),
     ...(t?.ends.length ? [`ends at frame ${t.ends.join(", ")}`] : []),
     ...(t?.recasts?.length ? [`casts its next skill at frame ${t.recasts.join(", ")}`] : []),
     ...(t?.interruptibleFrom?.length ? [`interruptible from frame ${t.interruptibleFrom.join(", ")}`] : []),

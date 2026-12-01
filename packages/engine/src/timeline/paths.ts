@@ -4,7 +4,7 @@
 // same hit on the other path" was computed by hand in three places, two of them pairing by the keys alone (one key
 // covers Alesh's whole combo), so the chance path's first pairing gave slam_ex the hook's landing.
 
-import type { KitHit, KitSkill } from "../model.ts";
+import type { KitHit, KitSkill, SkillTiming } from "../model.ts";
 import type { KitTrigger } from "../events.ts";
 
 const framesOf = (h: KitHit) => h.frames ?? [];
@@ -115,6 +115,89 @@ export function pathLandings<L extends PathLanding>(skill: Pick<KitSkill, "hits"
       const renamed = new Map(mine.map((l, i) => [l, { ...l, hitId: path.id, nth: i }]));
       out = out.map((l) => renamed.get(l) ?? l);
     }
+  }
+  return out;
+}
+
+/** A conditional jump of a skill's data (SkillTiming.jumps): its frame and destination. */
+interface DataJump {
+  readonly at: number;
+  readonly to: number;
+}
+
+/**
+ * The skill frames a cast plays with these conditional jumps taken (and no other): from frame 0, every unconditional
+ * jump and every taken one moves the playhead on, an end stops it; [from, to) spans.
+ */
+export function playedSpans(timing: Pick<SkillTiming, "jumps" | "ends" | "durationFrames">, taken: readonly DataJump[]): { readonly from: number; readonly to: number }[] {
+  const jumps = [...timing.jumps.filter((j) => !j.conditional && j.to > j.at), ...taken].sort((a, b) => a.at - b.at);
+  const spans: { from: number; to: number }[] = [];
+  let pos = 0;
+  for (let guard = 0; guard < 64 && pos < timing.durationFrames; guard++) {
+    const jump = jumps.find((j) => j.at >= pos);
+    const end = timing.ends.filter((e) => e > pos).sort((a, b) => a - b)[0];
+    if (end !== undefined && (!jump || end <= jump.at)) {
+      spans.push({ from: pos, to: end });
+      return spans;
+    }
+    if (!jump) break;
+    if (jump.at > pos) spans.push({ from: pos, to: jump.at });
+    pos = jump.to;
+  }
+  if (pos < timing.durationFrames) spans.push({ from: pos, to: timing.durationFrames });
+  return spans;
+}
+
+/**
+ * The frames from a cast's start to its skill frame `frame` (the playhead's elapsed frames: the jumps before it
+ * skipped what they skip), on the path that plays it: the skill's own path (no conditional jump) first, else one
+ * conditional jump's; undefined when none plays it. Kay's combo (0 → 185 or 414 by the target's distance, then 184 and
+ * 413 → 504): its 4–6 m landing at frame 209 comes 24 frames after the press, its < 4 m one at 436 22 after.
+ */
+export function pathElapsed(timing: Pick<SkillTiming, "jumps" | "ends" | "durationFrames">, frame: number): { readonly elapsed: number; readonly jump: DataJump | null } | undefined {
+  const paths: (DataJump | null)[] = [null, ...timing.jumps.filter((j) => j.conditional && j.to > j.at)];
+  for (const p of paths) {
+    let elapsed = 0;
+    for (const s of playedSpans(timing, p ? [p] : [])) {
+      if (frame >= s.from && frame < s.to) return { elapsed: elapsed + frame - s.from, jump: p };
+      elapsed += s.to - s.from;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The conditional jumps of a replayed cast its logged landings decide by where they lie, as KitSkill.jumps' replay
+ * outcome (drivers.ts ReplayCastOptions.kitJumps): for each frame the data jumps from on a condition the kit can't
+ * judge (a jump the kit lists with no `if`, only under a reading, or not at all: a distance), of the paths from it (none
+ * taken, or one) the only one that plays every landing's kit frame decides: each jump from there taken or not.
+ * Undecided (no landing tells them apart, or none plays them all), the cast's own decision stands. Kay's combo: a
+ * landing of combo_skill_projhit_2 (frame 209) is on the 4–6 m path only (0 → 185), projhit_3 (436) on the < 4 m one
+ * (0 → 414), projhit (16) on the far one (no jump: 184 → 504 skips the others).
+ */
+export function landingPathJumps(
+  timing: Pick<SkillTiming, "jumps" | "ends" | "durationFrames">,
+  skill: Pick<KitSkill, "hits" | "jumps">,
+  landings: readonly { readonly hitId: string; readonly nth: number }[],
+): { readonly at: number; readonly to: number; readonly taken: boolean }[] {
+  const frames = landings.flatMap((l) => {
+    const h = skill.hits.find((x) => x.id === l.hitId);
+    const f = h ? hitLandingFrames(h)[l.nth] : undefined;
+    return f === undefined ? [] : [f];
+  });
+  if (frames.length === 0) return [];
+  const judged = (j: DataJump) => (skill.jumps ?? []).some((k) => k.at === j.at && (k.to === undefined || k.to === j.to) && k.if !== undefined);
+  const open = timing.jumps.filter((j) => j.conditional && j.to > j.at && !judged(j));
+  const out: { at: number; to: number; taken: boolean }[] = [];
+  for (const at of new Set(open.map((j) => j.at))) {
+    const from = open.filter((j) => j.at === at);
+    const plays = (p: DataJump | null) => {
+      const spans = playedSpans(timing, p ? [p] : []);
+      return frames.every((f) => spans.some((s) => f >= s.from && f < s.to));
+    };
+    const fit = [null, ...from].filter(plays);
+    if (fit.length !== 1) continue;
+    for (const j of from) out.push({ at: j.at, to: j.to, taken: j === fit[0] });
   }
   return out;
 }

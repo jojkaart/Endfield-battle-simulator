@@ -73,12 +73,15 @@ function checkReadings(data: GameData, assume: Readonly<Record<string, string>> 
   }
 }
 
-/** A kit with only the triggers of the chosen readings (the default reading of each assumption not chosen). */
+/** A kit with only the triggers and skill jumps of the chosen readings (the default reading of each assumption not chosen). */
 function underReadings(data: GameData, kit: OperatorKit, assume: Readonly<Record<string, string>> | undefined): OperatorKit {
-  if (!kit.triggers.some((t) => t.reading)) return kit;
+  const jumpReadings = kit.skills.some((s) => s.jumps?.some((j) => j.reading));
+  if (!kit.triggers.some((t) => t.reading) && !jumpReadings) return kit;
   const known = kitAssumptions(data);
   const chosen = (id: string) => readingOf(assume, id, known);
-  return { ...kit, triggers: kit.triggers.filter((t) => !t.reading || chosen(t.reading.assumption) === t.reading.reading) };
+  const under = (r: { readonly assumption: string; readonly reading: string } | undefined) => !r || chosen(r.assumption) === r.reading;
+  const skills = jumpReadings ? kit.skills.map((s) => (s.jumps?.some((j) => j.reading) ? { ...s, jumps: s.jumps.filter((j) => under(j.reading)) } : s)) : kit.skills;
+  return { ...kit, skills, triggers: kit.triggers.filter((t) => under(t.reading)) };
 }
 
 export function createContext(raw: GameData, scenario: TimelineScenario): TimelineContext {

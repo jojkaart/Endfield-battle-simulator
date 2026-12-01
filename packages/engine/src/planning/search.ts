@@ -149,7 +149,7 @@ function timingChoices(ctx: TimelineContext, state: TimelineState, c: Candidate)
   const skill = kit?.skills.find((s) => s.skillId === c.action.skill);
   if (!kit || !skill) return [];
   const read = new Set<string>();
-  for (const p of [...(skill.jumps ?? []).map((j) => j.if), ...(skill.windows ?? []).flatMap((w) => (w.if ? [w.if] : [])), ...skill.hits.flatMap((h) => (h.if ? [h.if] : []))]) for (const id of predicateRefs(p).buffs) read.add(id);
+  for (const p of [...(skill.jumps ?? []).flatMap((j) => (j.if ? [j.if] : [])), ...(skill.windows ?? []).flatMap((w) => (w.if ? [w.if] : [])), ...skill.hits.flatMap((h) => (h.if ? [h.if] : []))]) for (const id of predicateRefs(p).buffs) read.add(id);
   if (read.size === 0) return [];
   const frames = new Set<number>();
   for (const a of ofKind(state.scheduled, "action")) {
