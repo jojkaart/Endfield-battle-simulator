@@ -42,7 +42,9 @@ describe("a capped channel's end from the data (KitHit.latestFrame)", () => {
       const h = kitHit("chr_0034_typhoea", s, "area");
       expect([h?.latestFrame, h?.world, h?.launch]).toEqual([215, true, 35]);
     }
-    for (const [id, firsts] of [["00ae", [24629, 56131, 76399, 95411]], ["fc63", [37148, 81470]]] as const) {
+    // 8bca 60.51 s: its last four ticks (74.88–75.93 s) after her own ultimate's stop, which holds the world's clock
+    // (worldToCome, 2026-12-01; before, a combo at 73.71 s the log has no event for).
+    for (const [id, firsts] of [["00ae", [24629, 56131, 76399, 95411]], ["fc63", [37148, 81470]], ["8bca", [60513]]] as const) {
       const fx = fixture(id);
       const p = placeHits(data, fx);
       const all = fx.hits.filter((h) => h.event === "chr_0034_typhoea_combo_persistentdamage").sort((a, b) => a.t - b.t);
