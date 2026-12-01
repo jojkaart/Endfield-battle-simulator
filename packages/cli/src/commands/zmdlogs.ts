@@ -25,6 +25,13 @@ import {
   placementView,
   cacheRawDetail,
   cachedRawDetail,
+  cachedRawExport,
+  hitsCacheDir,
+  cacheRawExport,
+  rawExport,
+  exportsCached,
+  screenExport,
+  ZMDLOGS_GAP_MS,
   developmentUploads,
   existingFixture,
   isHoldout,
@@ -116,9 +123,13 @@ export default command({
                                           modifiers, the log's reading (logReading: every kit buff as the log lists
                                           it), the landing's operator and, for kit hits, the enemy's statuses
                                           (applier, level, Arts Intensity). Cached per fixture and code in
-                                          scratch/hits-cache/ (--no-cache: neither read nor write it)
-                [--kind <k>] [--operator <op>]  Only this reaction kind ("skill": kit hits) / operator (id or name;
-                                          repeatable)
+                                          scratch/hits-cache/ (--no-cache: neither read nor write it; the current
+                                          code's directory is linked as scratch/hits-cache/latest)
+                [--cache-dir]             Instead: print this code's cache directory (a scratch script's input;
+                                          hitsOf(data, fixture) from @efsim/logs reads one log through it)
+                [--kind <k>] [--operator <op>]  Only this hit kind (skill, burst, reaction, combustionTick, lift,
+                                          knockdown, crush, breach, shatter; another word is refused) / operator
+                                          (id or name; repeatable)
                 [--event <regex>]         Only hits whose logged event key matches
                 [--from s] [--to s]       Only hits logged in this window (seconds, both ends included)
                 [--assume <id>=<reading>] Under another reading of an open assumption, as check's (not cached)
@@ -164,10 +175,19 @@ export default command({
                                           refused unread. From the raw cache; nothing written to the repository
                 [--fetch]                 Download the details the cache lacks (4 s apart; into the cache)
                 [--detail file]           One battle's already downloaded /api/battles/<id> response (then cached)
-  efsim zmdlogs import <battle id>        Turn a ZMDLogs battle into fixtures/zmdlogs-<id>.json
-                                          (fixtures/multi-target/ when it hit several enemies)
+                [--export] [--version v]  The export stage instead (the 64 KB loadout, before the detail): levels,
+                                          kits (the virtual Endministrator as the importer reads it), builds,
+                                          weapons, and what the export carries of parser, stage, enemy, length and
+                                          game version; each export read is a screened loadout (candidates --budget)
+  efsim zmdlogs import <battle id>        Turn a ZMDLogs battle into fixtures/pending/zmdlogs-<id>.json
+                                          (fixtures/multi-target/ when it hit several enemies), from the cached
+                                          detail and export where screen left them (else fetched once, cached),
+                                          then print the new log's build-offset screen (a candidate to fit, or to
+                                          record as the fixture's openOffsets, before snapshots:update)
                 [--enemy-level n]         (default: the stage's, else inferred from total damage on a clear)
-                [--detail file]           Use an already downloaded /api/battles/<id> response
+                [--detail file] [--export-file file]  Use an already downloaded /api/battles/<id> response / export
+                [--dir verified]          Into fixtures/ instead of fixtures/pending/
+                [--no-offsets]            Skip the offsets screen (a replay of the new log: seconds to a minute)
                 [--note text]             Extra provenance note (repeatable)
   efsim zmdlogs check <fixture.json>      Predict every logged hit and compare (kit buffs from the
                                           replay of the logged casts; where it and the log disagree;
@@ -308,6 +328,10 @@ export default command({
                 [--stops]                 The slow-downs the replay's timeline applied (STOP), against the stop list
                                           the log tools build for its casts: where they differ, the list isn't the
                                           engine's
+                [--targets]               In a fight read per target: each LAND line's target ([T<n>], [shielded]
+                                          for the shielded slug, + the others it reached), then the replay passes
+                                          and per pass its landing-target entries no landing took (a landing that
+                                          vanished: a kit hit's \`if\` on that target)
                 [--sp]                    The team's SP (SP lines): each grant with its operator and source (a hit,
                                           a kit trigger, a dodge: TimelineState.spGained) and each cast's spend,
                                           the SP after; TOPUP lines (always) the logged casts the replay's own SP
@@ -377,6 +401,11 @@ export default command({
                                           event and by what the log and replay disagree on (default: every
                                           development log with it; --verbose each mismatch; --workers n); and
                                           the casts whose every landing matched only as the event's other kit hit
+                [--runs] [--classes c,…] [--top n]  Instead: the non-plain hits (mismatch, fallback, assumed,
+                                          unquantified by default) as runs in time (one log's hits within 2 s), the
+                                          largest damage first: span, hits, classes, median logged ÷ reading, Σ
+                                          |logged − reading| and its share, events and differences (an operator
+                                          lead's ranking by hits and by damage)
   efsim zmdlogs assumed --operator <op> [fixture…]  What the operator's non-plain matches assume (the verdict's
                                           first fitting reading): by kind, kind set, event and kind, folded label
                                           (default: every development log with it; cached as hits; --workers n)
@@ -580,6 +609,13 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
     targets: { type: "boolean", default: false },
     controls: { type: "boolean", default: false },
     fetch: { type: "boolean", default: false },
+    export: { type: "boolean", default: false },
+    "export-file": { type: "string" },
+    version: { type: "string" },
+    "no-offsets": { type: "boolean", default: false },
+    "cache-dir": { type: "boolean", default: false },
+    runs: { type: "boolean", default: false },
+    classes: { type: "string" },
     breaks: { type: "boolean", default: false },
     sp: { type: "boolean", default: false },
     fit: { type: "boolean", default: false },
@@ -630,6 +666,33 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
       const uploads = developmentUploads(rawDir());
       const out: string[] = [];
       let fetched = 0;
+      if (values.export) {
+        // Round 27 (the 1.7 log refresh report point 3): the export stage, each export read a screened loadout.
+        if (values.detail !== undefined) throw new Error("zmdlogs screen --export reads exports (cached, --fetch downloads them); --detail is the detail stage's");
+        let usable = 0;
+        for (const arg of ids) {
+          const battleId = battleIdOf(arg);
+          if (isHoldout(battleId)) {
+            out.push(`${battleId}: hold-out (refused, not read)`);
+            continue;
+          }
+          let exported = cachedRawExport(battleId);
+          if (exported === null && values.fetch) {
+            if (fetched++) await new Promise((r) => setTimeout(r, ZMDLOGS_GAP_MS));
+            exported = (await rawExport(battleId)).exported;
+            process.stderr.write(`fetched ${battleId}'s export once from zmdlogs.com; cached in ${rawDir()}/exports\n`);
+          }
+          if (exported === null) {
+            out.push(`${battleId}: no export (not in ${rawDir()}/exports: --fetch downloads it, 3.5 s apart)`);
+            continue;
+          }
+          const row = screenExport(data(), battleId, exported, { fixture: existingFixture(battleId), ...(values.version !== undefined ? { version: values.version } : {}) });
+          if (row.verdict === "usable") usable++;
+          out.push(...screenLines(row));
+        }
+        out.push(`${usable} usable at the export; ${exportsCached()} export(s) in the cache (the screened loadouts: zmdlogs candidates --budget n --since <date>). Nothing here is written to the repository; no account is named.`);
+        return out.join("\n");
+      }
       for (const arg of ids) {
         const battleId = battleIdOf(arg);
         if (isHoldout(battleId)) {
@@ -816,6 +879,7 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
       return { [name]: x * 1000 };
     };
     if (sub === "hits") {
+      if (values["cache-dir"]) return hitsCacheDir();
       if (values.reading !== undefined && values.reading !== "log" && values.reading !== "primary") throw new Error("--reading takes log (or primary)");
       const reading = values.reading === "log" ? "log" : "primary";
       const window = { ...seconds(values.from, "from"), ...seconds(values.to, "to") };
@@ -856,7 +920,7 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
       // Round 24 (the placement-paths report point 1): the passes and the stops each read.
       if (sub === "casts" && values.passes) return passesView(data(), fx, { ...filter, ...(Object.keys(assume).length ? { assume } : {}) });
       if (values["against-starts"] !== undefined && (sub !== "replay" || !values["trace-trigger"].length)) throw new Error("zmdlogs replay --against-starts <regex> goes with --trace-trigger <owner:id> (the trigger whose firings make the game buff)");
-      return sub === "casts" ? castsReport(data(), fx, { ...filter, rules: values.choices }) : replayReport(data(), fx, { ...filter, ...(values["against-starts"] !== undefined ? { againstStarts: new RegExp(values["against-starts"]) } : {}), buffs: keyed(values["kit-buff"]), trace: [...keyed(values["trace-buff"]), ...values["trace-trigger"].map((x) => `trigger:${x}`), ...values["trace-stack"].map((x) => `stack:${stackSpec(x)}`)], assume, stops: values.stops, sp: values.sp, againstLanes: values["against-lanes"], windows: values.windows.map((o) => operatorNamed(data(), o)) });
+      return sub === "casts" ? castsReport(data(), fx, { ...filter, rules: values.choices }) : replayReport(data(), fx, { ...filter, ...(values["against-starts"] !== undefined ? { againstStarts: new RegExp(values["against-starts"]) } : {}), buffs: keyed(values["kit-buff"]), trace: [...keyed(values["trace-buff"]), ...values["trace-trigger"].map((x) => `trigger:${x}`), ...values["trace-stack"].map((x) => `stack:${stackSpec(x)}`)], assume, stops: values.stops, sp: values.sp, againstLanes: values["against-lanes"], windows: values.windows.map((o) => operatorNamed(data(), o)), targets: values.targets });
     }
     if (sub === "totals") {
       const top = values.top !== undefined ? { top: Number(values.top) } : {};
@@ -931,7 +995,7 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
     if (sub === "differences") return differencesCliReport(data, selection, { workers: values.workers, operators, ...event, ...(values.what !== undefined ? { what: values.what } : {}), hits: values.hits, clusters: values.clusters, cache: !values["no-cache"], assume, progress });
     if (sub === "groups") {
       if (values.operator.length !== 1) throw new Error("zmdlogs groups takes one --operator <op> (an id, its name or part of the id) and optional fixtures");
-      return groupsCliReport(data, values.operator[0] as string, selection, { workers: values.workers, verbose: values.verbose, cache: !values["no-cache"], assume, progress });
+      return groupsCliReport(data, values.operator[0] as string, selection, { workers: values.workers, verbose: values.verbose, cache: !values["no-cache"], assume, runs: values.runs, ...(values.classes !== undefined ? { classes: values.classes } : {}), ...(values.top !== undefined ? { top: Number(values.top) } : {}), progress });
     }
     if (sub === "boundaries") {
       if (values["kit-buff"].length > 1) throw new Error("zmdlogs boundaries takes one --kit-buff <regex>");
@@ -966,10 +1030,36 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
       const fx = readDevFixture(arg);
       return checkReport(data(), fx, { logBuffs: values["log-buffs"], simulate: values.simulate, assume });
     }
-    const file = await importBattle(data(), arg, values["enemy-level"] === undefined ? undefined : Number(values["enemy-level"]), values.note, values.detail, (d) => cacheRawDetail(arg, d));
+    // Round 27 (the 1.7 log refresh report point 5): the cached detail and export first (screen leaves them), each
+    // fetched once otherwise; a single-target log into fixtures/pending/ (`--dir verified`: fixtures/).
+    const battleId = battleIdOf(arg);
+    const dir = values.dir.length ? values.dir : ["pending"];
+    if (dir.length !== 1 || (dir[0] !== "pending" && dir[0] !== "verified")) throw new Error("zmdlogs import --dir takes pending (the default) or verified");
+    const detail = values.detail !== undefined ? (JSON.parse(readFileSync(values.detail, "utf8")) as unknown) : cachedRawDetail(battleId);
+    const exported = values["export-file"] !== undefined ? (JSON.parse(readFileSync(values["export-file"], "utf8")) as unknown) : cachedRawExport(battleId);
+    if (values.detail !== undefined) cacheRawDetail(battleId, detail);
+    if (values["export-file"] !== undefined) cacheRawExport(battleId, exported);
+    const file = await importBattle(data(), battleId, {
+      ...(values["enemy-level"] !== undefined ? { enemyLevel: Number(values["enemy-level"]) } : {}),
+      notes: values.note,
+      ...(detail !== null ? { detail } : {}),
+      ...(exported !== null ? { exported } : {}),
+      keepDetail: (d) => cacheRawDetail(battleId, d),
+      keepExport: (e) => cacheRawExport(battleId, e),
+      dir: dir[0],
+    });
+    const fetchedNote = [detail === null ? "the detail" : "", exported === null ? "the export" : ""].filter(Boolean);
     // Round 22 (the Estella-Akekuri report point 2): an enemy fact the data lacks stops a replay later, far from here.
     const enemy = (JSON.parse(readFileSync(file, "utf8")) as { enemy: { id: string } }).enemy.id;
     const missing = missingEnemyFacts(data(), enemy);
-    return `wrote ${file}${missing.length ? `\nthe enemy ${enemy} lacks in the data: ${missing.join("; ")} (efsim gamedata enemy ${enemy})` : ""}`;
+    const out = [`wrote ${file}${fetchedNote.length ? ` (fetched ${fetchedNote.join(" and ")} once; cached in ${rawDir()})` : " (from the cache: nothing fetched)"}`];
+    if (missing.length) out.push(`the enemy ${enemy} lacks in the data: ${missing.join("; ")} (efsim gamedata enemy ${enemy})`);
+    // Round 27 (the 1.7 log refresh report point 1): the new log's offsets screen now, not after a failed snapshots run.
+    if (!values["no-offsets"] && !file.includes("/multi-target/")) {
+      process.stderr.write(`zmdlogs import: the build-offset screen of the new log (a replay: seconds to a minute; --no-offsets skips it)\n`);
+      out.push("", await offsetsReport(data, { named: [file] }, { workers: undefined, cache: false, progress: (l) => process.stderr.write(l + "\n") }));
+    }
+    out.push("", "Next (docs/accuracy-plan.md \"After import\"): the hold-out draw before any check is read (node scripts/holdout-split.ts draw --seed <n> <new fixtures…>).");
+    return out.join("\n");
   },
 });

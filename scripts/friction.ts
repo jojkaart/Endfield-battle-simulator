@@ -7,9 +7,13 @@
 //     own report point 2: outcomes written before the backlog was numbered needed a second pass). Write the new
 //     backlog first, then the outcomes.
 //     A **From:** entry with a parenthesis after its number ("<file> point 2 (its count)": only that part carried)
-//     comes filled in as "done but its count (carried: <backlog> point k)" (round 16's own report point 2).
+//     comes filled in as "done but its count (carried: <backlog> point k)" (round 16's own report point 2). A
+//     parenthesis that starts "carried whole" or "the rest" ("<file> point 1 (carried whole: the KEPTPAST line)",
+//     "(the rest: accuracy list)": nothing of the point done, its parts in several places) comes filled in as
+//     "carried (<backlog> point k; <its words>)" (round 27, round 26's own report point 1).
 //   node scripts/friction.ts carry <backlog.md> <n,…> [--start <k>] [--label "<this backlog's name>"]
-//                                  [--lists [--park <n,…>] [--drop <words>]…]
+//                                  [--from-add <n>="<file> point k (…)"]…
+//                                  [--lists [--park <n,…>] [--drop <words>]… [--close-part "<words>"="<sentence>"]…]
 //     the backlog's points n,… renumbered from k (default 1), each `**From:**` line extended with where it was
 //     carried from ("<label> point n"; default the backlog's file name), printed for the next backlog. With --lists
 //     also its "Parked" section, the points --park names added at its top as one-line entries (title, where the full
@@ -19,7 +23,10 @@
 //     it is, between the two. --unpark <words> (repeatable) drops the parked entry whose line holds the words (a
 //     paragraph left with no entry goes with it) and prints its full text, from the backlog file its paragraph names,
 //     on stderr, for the new backlog's point or accuracy entry (round 20, round 19's own report point 2: a point a
-//     new report brought back was removed by hand).
+//     new report brought back was removed by hand). --from-add <n>=<text> (repeatable) adds a source to the old point
+//     n's From line (a new report hit it again) before the label; --close-part "<words>"="<sentence>" appends the
+//     sentence ("Closed in part by <branch>, <commit>: …") to the accuracy entry whose first line holds the words
+//     (round 27, round 26's own report point 2: both were a scratch assembly script).
 //   node scripts/friction.ts check <report.md…>
 //     the numbered points without a `**Files:**` line (a backlog's: `**Needs:**`), which the lead splits a round by
 //     (round 13's own report point 1); exit 1 when any. tests/friction.test.ts runs it over docs/friction/.
@@ -65,7 +72,15 @@ export interface Carried {
   readonly k: number;
   /** The parenthesis after the report point's number ("point 2 (its count)"): only that part was carried. */
   readonly part?: string;
+  /**
+   * The parenthesis says the point is carried whole ("(carried whole: <words>)", "(the rest: <words>)"): nothing of it
+   * done, `part` then the words to say beside it.
+   */
+  readonly whole?: true;
 }
+
+/** A From parenthesis that says the point is carried whole, not that only its part is (round 27). */
+const WHOLE = /^(carried whole|the rest)\b/i;
 
 /**
  * Which of a backlog's points carry which points of a report: per report point number, the backlog points whose
@@ -103,7 +118,8 @@ export function carriedFrom(backlog: string, report: string): Map<number, Carrie
       for (const x of (m[1] as string).matchAll(/(\d+)(?:\s*\(([^)]*)\))?|\([^)]*\)/g)) {
         if (x[1] === undefined) continue;
         const n = Number(x[1]);
-        out.set(n, [...(out.get(n) ?? []), x[2] !== undefined ? { k: p.n, part: x[2].trim() } : { k: p.n }]);
+        const words = x[2]?.trim();
+        out.set(n, [...(out.get(n) ?? []), words !== undefined ? { k: p.n, part: words, ...(WHOLE.test(words) ? { whole: true as const } : {}) } : { k: p.n }]);
       }
     }
   }
@@ -117,7 +133,8 @@ export function outcomeSkeleton(text: string, round: number, backlog?: { readonl
     const whole = cs.filter((c) => c.part === undefined).map((c) => c.k);
     const parts = [
       ...(whole.length ? [`carried (${backlog?.name} point${whole.length > 1 ? "s" : ""} ${whole.join(", ")})`] : []),
-      ...cs.flatMap((c) => (c.part !== undefined ? [`done but ${c.part} (carried: ${backlog?.name} point ${c.k})`] : [])),
+      ...cs.flatMap((c) => (c.part !== undefined && c.whole ? [`carried (${backlog?.name} point ${c.k}; ${c.part})`] : [])),
+      ...cs.flatMap((c) => (c.part !== undefined && !c.whole ? [`done but ${c.part} (carried: ${backlog?.name} point ${c.k})`] : [])),
     ];
     return `- ${p.n} (${p.title.replace(/\.$/, "")}): ${parts.join("; ")}`;
   });
@@ -160,7 +177,7 @@ export const DECLINED = /^## Declined\b/;
  * one-line entries ("- n. title", under a line naming where their full text is), and its accuracy list without the
  * entries that carry a "Closed by" line or whose first line holds a `drop` text. Throws for a --drop text no entry has.
  */
-export function carryLists(text: string, file: string, park: readonly number[] = [], drop: readonly string[] = [], unpark: readonly string[] = []): string {
+export function carryLists(text: string, file: string, park: readonly number[] = [], drop: readonly string[] = [], unpark: readonly string[] = [], closePart: readonly (readonly [string, string])[] = []): string {
   const out: string[] = [];
   const ps = points(text);
   const parked = section(text, PARKED) ?? [];
@@ -190,9 +207,16 @@ export function carryLists(text: string, file: string, park: readonly number[] =
     });
     const unused = drop.filter((d) => !used.has(d));
     if (unused.length) throw new Error(`--drop: no accuracy-list entry's first line holds ${unused.map((d) => `"${d}"`).join(", ")}`);
+    // --close-part: a sentence appended to the entry (round 27), wrapped as its continuation lines.
+    const closing = new Map<(typeof kept)[number], string[]>();
+    for (const [words, sentence] of closePart) {
+      const hit = kept.filter((e) => e.entry && (e.lines[0] as string).includes(words));
+      if (hit.length !== 1) throw new Error(`--close-part "${words}": ${hit.length} accuracy-list entries' first lines hold it (one wanted)`);
+      closing.set(hit[0] as (typeof kept)[number], [...(closing.get(hit[0] as (typeof kept)[number]) ?? []), ...wrap(sentence, 118, "  ")]);
+    }
     const heading = text.split("\n").find((l) => ACCURACY_LIST.test(l)) as string;
     // Blank lines the dropped entries left in a row collapse into one.
-    const lines = kept.flatMap((e) => e.lines).filter((l, i, a) => !(i > 0 && l.trim() === "" && (a[i - 1] as string).trim() === ""));
+    const lines = kept.flatMap((e) => [...e.lines, ...(closing.get(e) ?? [])]).filter((l, i, a) => !(i > 0 && l.trim() === "" && (a[i - 1] as string).trim() === ""));
     out.push(heading, ...lines, "");
   }
   return out.join("\n");
@@ -309,8 +333,29 @@ export function unparkedText(u: Unparked, read: (file: string) => string): strin
   return [`From ${u.file} point ${u.n}:`, "", `## ${p.n}. ${p.title}`, ...p.body, ""].join("\n");
 }
 
-export function carry(text: string, wanted: readonly number[], start: number, label: string): string {
+/** Words as lines of at most `width` characters, each but the first starting with `indent` (the first too). */
+export function wrap(text: string, width: number, indent: string): string[] {
+  const out: string[] = [];
+  let cur = indent;
+  for (const w of text.split(/\s+/).filter(Boolean)) {
+    if (cur.trim() && cur.length + 1 + w.length > width) {
+      out.push(cur);
+      cur = indent;
+    }
+    cur += cur.trim() ? ` ${w}` : w;
+  }
+  if (cur.trim()) out.push(cur);
+  return out;
+}
+
+/**
+ * The points `wanted` renumbered from `start`, each From line extended with "<label> point n". `fromAdd`: per old
+ * point number, sources added before the label (a new report that hit it again; round 27, round 26's own report point
+ * 2), each "; <text>".
+ */
+export function carry(text: string, wanted: readonly number[], start: number, label: string, fromAdd: ReadonlyMap<number, readonly string[]> = new Map()): string {
   const ps = points(text);
+  for (const n of fromAdd.keys()) if (!wanted.includes(n)) throw new Error(`--from-add ${n}: point ${n} isn't carried (${wanted.join(", ") || "none"})`);
   const out: string[] = [];
   wanted.forEach((n, i) => {
     const p = ps.find((x) => x.n === n);
@@ -318,16 +363,26 @@ export function carry(text: string, wanted: readonly number[], start: number, la
     // The From paragraph is its line and the indented lines after it (wrapped): extend its last line (round 7: the first
     // line of a wrapped one got the addition in its middle).
     const body = [...p.body];
+    const added = (fromAdd.get(n) ?? []).map((t) => `${t.replace(/\.?\s*$/, "")}; `).join("");
     const from = body.findIndex((l) => /^- \*\*From:\*\* /.test(l));
-    if (from < 0) body.push(`- **From:** ${label} point ${n}.`);
+    if (from < 0) body.push(`- **From:** ${added}${label} point ${n}.`);
     else {
       let last = from;
       while (last + 1 < body.length && /^ {2}\S/.test(body[last + 1] as string)) last++;
-      body[last] = `${(body[last] as string).replace(/\.?\s*$/, "")}; ${label} point ${n}.`;
+      body[last] = `${(body[last] as string).replace(/\.?\s*$/, "")}; ${added}${label} point ${n}.`;
     }
     out.push(`## ${start + i}. ${p.title}`, ...body, "");
   });
   return out.join("\n");
+}
+
+/** `--from-add n=text` and `--close-part words=sentence` values as pairs (split at the first "="). */
+export function pairsOf(values: readonly string[], flag: string): [string, string][] {
+  return values.map((v) => {
+    const at = v.indexOf("=");
+    if (at <= 0 || at === v.length - 1) throw new Error(`${flag} takes <key>=<text> (got ${v})`);
+    return [v.slice(0, at).trim(), v.slice(at + 1).trim()];
+  });
 }
 
 /** The numbered points of a report with no `- **Files:**` line (nor a backlog's `- **Needs:**`): their numbers. */
@@ -339,7 +394,7 @@ function main(argv: readonly string[]): number {
   const { values, positionals } = parseArgs({
     args: [...argv],
     allowPositionals: true,
-    options: { round: { type: "string" }, start: { type: "string" }, label: { type: "string" }, backlog: { type: "string" }, lists: { type: "boolean" }, park: { type: "string" }, drop: { type: "string", multiple: true }, unpark: { type: "string", multiple: true } },
+    options: { round: { type: "string" }, start: { type: "string" }, label: { type: "string" }, backlog: { type: "string" }, lists: { type: "boolean" }, park: { type: "string" }, drop: { type: "string", multiple: true }, unpark: { type: "string", multiple: true }, "from-add": { type: "string", multiple: true }, "close-part": { type: "string", multiple: true } },
   });
   const [cmd, ...rest] = positionals;
   if (cmd === "outcomes" && rest.length) {
@@ -357,15 +412,20 @@ function main(argv: readonly string[]): number {
     const wanted = list === "none" ? [] : list.split(",").map(Number);
     if (wanted.some((n) => !Number.isInteger(n))) throw new Error("carry takes point numbers: 3,5,12");
     const text = readFileSync(file, "utf8");
-    process.stdout.write(carry(text, wanted, Number(values.start ?? 1), values.label ?? basename(file)));
+    const fromAdd = new Map<number, string[]>();
+    for (const [k, t] of pairsOf(values["from-add"] ?? [], "--from-add")) {
+      if (!Number.isInteger(Number(k))) throw new Error(`--from-add takes <point number>=<text> (got ${k})`);
+      fromAdd.set(Number(k), [...(fromAdd.get(Number(k)) ?? []), t]);
+    }
+    process.stdout.write(carry(text, wanted, Number(values.start ?? 1), values.label ?? basename(file), fromAdd));
     if (values.lists) {
       const park = values.park !== undefined ? values.park.split(",").map(Number) : [];
       if (park.some((n) => !Number.isInteger(n))) throw new Error("--park takes point numbers: 1,4");
       const unpark = values.unpark ?? [];
       const back = unparked(text, unpark);
-      process.stdout.write(`\n${carryLists(text, `docs/friction-done/${basename(file)}`, park, values.drop ?? [], unpark)}`);
+      process.stdout.write(`\n${carryLists(text, `docs/friction-done/${basename(file)}`, park, values.drop ?? [], unpark, pairsOf(values["close-part"] ?? [], "--close-part"))}`);
       for (const u of back) process.stderr.write(`\nUnparked (for the new backlog's point or accuracy entry):\n${unparkedText(u, (f) => readFileSync(resolve(ROOT, f), "utf8"))}`);
-    } else if (values.park !== undefined || values.drop || values.unpark) throw new Error("--park, --drop and --unpark go with --lists");
+    } else if (values.park !== undefined || values.drop || values.unpark || values["close-part"]) throw new Error("--park, --drop, --unpark and --close-part go with --lists");
     return 0;
   }
   if (cmd === "check" && rest.length) {
@@ -377,7 +437,7 @@ function main(argv: readonly string[]): number {
     }
     return bad ? 1 : 0;
   }
-  process.stderr.write("usage: node scripts/friction.ts outcomes <report.md…> [--round n] [--backlog <new backlog.md>] | carry <backlog.md> <n,…> [--start k] [--label text] [--lists [--park n,…] [--drop text]… [--unpark text]…] | check <report.md…>\n");
+  process.stderr.write("usage: node scripts/friction.ts outcomes <report.md…> [--round n] [--backlog <new backlog.md>] | carry <backlog.md> <n,…> [--start k] [--label text] [--from-add n=text]… [--lists [--park n,…] [--drop text]… [--unpark text]… [--close-part words=sentence]…] | check <report.md…>\n");
   return 2;
 }
 

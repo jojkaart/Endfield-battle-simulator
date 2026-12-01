@@ -597,6 +597,17 @@ nothing on a server. API documented in
     background, and don't restart a slow one (a second set of downloads).
     A refused `zmdlogs refresh` prints, under its reason, the fixture's
     and the detail's values at the first differing hits.
+  - A refresh's candidates: `efsim zmdlogs candidates [--fetch]
+    [--version v] [--with <op>…] [--budget n --since <date>]` (round 27)
+    joins every cached operator profile list by battle (`--fetch` downloads
+    the missing ones 3.5 s apart into the raw cache's profiles/), filtered
+    and ranked, no account named; the export stage, `zmdlogs screen
+    --export <id…> [--fetch]`, reads the 64 KB exports (cached in
+    exports/, each a screened loadout). Every request sends one user agent
+    (zmdlogs.ts `ZMDLOGS_USER_AGENT`); Node's fetch needs
+    `NODE_USE_ENV_PROXY=1` behind the session's proxy. The profile list's
+    field names the reader takes are candidates.ts `PROFILE_FIELDS` (rows
+    it can't read are counted, not dropped silently).
   - Before an import, `efsim zmdlogs screen <battle id…> [--fetch]`
     (round 22) checks a candidate's detail against docs/accuracy-plan.md
     "Choosing logs" (parser, levels, kits, one enemy id, the stage and
@@ -605,10 +616,15 @@ nothing on a server. API documented in
     from the cache, `--fetch` downloading what it lacks 4 s apart; a
     hold-out is refused unread, and no account name or id is printed.
     `zmdlogs import` then names what the data lacks of the enemy (a rank,
-    Stagger nodes), which would stop a replay later.
+    Stagger nodes), which would stop a replay later. Since round 27 it
+    reads the cached detail and export (fetching only what's missing),
+    writes a single-target log to fixtures/pending/ (`--dir verified`:
+    fixtures/), and prints the new log's build-offset screen (a candidate
+    left open goes on the fixture's `openOffsets`, with why).
   - The Endministrator can appear as the game's virtual ID
     `chr_9000_endmin`, without skill levels (the importer reads it as
-    `chr_0003_endminf` with 12 and says so in the notes).
+    `chr_0003_endminf` with 12 and says so in the notes; the screen reads
+    it the same way since round 27, with a note).
 - **Caveats:** real fights include movement, damage caps and multi-part bosses;
   enemy stats must come from the datamine; older uploads lack crit flags.
   Logs are made with a packet-capture client, which may conflict with the

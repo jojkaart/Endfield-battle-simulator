@@ -65,3 +65,21 @@ damage, a fix where the mechanism is clear (base main 2747fdf; the worktree bran
   battle skill's 0.14 s.
 - `measure --split files` and `--variant-patch` on three logs outside the lock made each kit change's effect clear
   in minutes.
+
+## Outcome (round 27)
+
+- 1 (No view ranks an operator's non-plain hits by run, class and damage): done (f6d8610): `zmdlogs groups --operator
+  <op> --runs [--classes …] [--top n]`: runs of one log's hits within 2 s, span, classes, median logged ÷ reading, Σ
+  |logged − reading| and its share, events and differences, by damage (packages/logs/src/runsview.ts);
+  tests/runs-view.test.ts; data.md's questions table.
+- 2 (Moving a kit hit's frames off the data's path reports the wrong field): done (f6d8610): the factor message says
+  "(none written)" and, for frames off the data's path, that the loader filled no field from the data, with the data's
+  factor, events and detached (kitMatch.ts); measure loads the working tree's kit edits at queue time (measure.ts
+  treeKitProblem); tests/kit-messages.test.ts.
+- 3 (`zmdlogs decisions --kind` takes any word): already so (round 25, ba25d3d: an unknown kind is refused; MISSED and
+  MADE are decision kinds: `decisions 2ca3 --kind MISSED` lists 2ca3's two MISSED lines at e1ffdf5); round 27
+  (f6d8610) refuses an unknown `--kind` where it is a hit kind (hits and every records view: hitexport.ts
+  HIT_RECORD_KINDS, before any log is checked) and in `instances`.
+- 4 (Which hits cache is current): done (f6d8610): scratch/hits-cache/latest links this code's directory at each
+  write (the cache's cleanup leaves it), `zmdlogs hits --cache-dir` prints it, `hitsOf(data, fixture)` (@efsim/logs)
+  reads one log through the cache; scratch-template.ts and scripts/probes/README.md say to use it.

@@ -107,6 +107,19 @@
         }
       }
     },
+    "openOffsets": {
+      "type": "array",
+      "description": "Hand-written: a build-offset candidate (efsim zmdlogs offsets) left open, with why: a stage's phase factor not yet written as stageFactors, a build input fit-build names but no round has fitted, an offset undecided. The build-offset screen (packages/logs buildoffsets.ts unexplainedOffsets, tests/slow/'s pending suite) leaves the operator's candidate in this log, as it leaves one a buildOverrides entry accounts for. Record-only: no verdict reads it. Round 27 (the 1.7 log refresh report point 1): an import round recorded these in code (OFFSETS_EXPLAINED).",
+      "items": {
+        "type": "object",
+        "required": ["operator", "why"],
+        "additionalProperties": false,
+        "properties": {
+          "operator": { "type": "string", "pattern": "^chr_" },
+          "why": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
     "severalTargets": {
       "type": "object",
       "description": "Hand-written: the fight is against several enemies of one template the log names by one enemy id (the import couldn't put it under fixtures/multi-target/), with the evidence: one operator's status event twice within a frame (one enemy can't burst twice at once), kills (hits capped at the HP left) before the fight's end with hits going on. The check reads it per target (engine assumption several-targets `targets`: packages/logs targets.ts, docs/design/data.md \"Several targets\"); the scoreboard gives it its own row (scripts/accuracy.ts). Found with scripts/probes/targets/two-targets.ts.",

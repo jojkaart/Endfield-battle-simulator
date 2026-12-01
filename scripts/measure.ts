@@ -764,6 +764,7 @@ async function main(argv: string[]): Promise<number> {
       ...(ownLines ? [`Variant ${vi + 1}'s own hits, against the plain tree:`, ...ownLines.summary.map((l) => `  ${l}`)] : []),
       ...sharesLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), after.split, baseTree ? sharesBy.get(baseTree) : undefined, baseTree ? `base ${values.base}` : undefined),
       ...kindLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), after.split, baseTree ? sharesBy.get(baseTree) : undefined, baseTree ? `base ${values.base}` : undefined),
+      ...(baseTree ? offsetLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), after.split, sharesBy.get(baseTree) ?? new Map()) : []),
       ...spShortLines((plain ?? before) as Snapshots, after, keys, after.split),
       ...holdDecisionLines,
       ...rerolled,
@@ -1100,6 +1101,40 @@ export function kindLines(after: ReadonlyMap<string, Shares>, split: Split, befo
       out.push(`  ${g}, by ${name} (${a.n} fight(s)): ${ranked.slice(0, KIND_LINES).map(line).join("; ")}`);
     }
   return out;
+}
+
+/** How far a fight's |total error| must rise and its one-sided gross fall (points of its logged total) for offsetLines. */
+export const OFFSET_UNDONE_POINTS = 0.1;
+
+/**
+ * The development fights whose |total error| rose while their one-sided gross (replay-only + |log-only|) fell (round
+ * 27, the shielded-slugs report point 3: 7b54's +2.7 → −5.9% was its shielded replay-only landings, rightly uncounted,
+ * no longer offsetting its log-only twins, found by hand sums of `totals --json`): per such fight the replay-only kind
+ * that fell most and the log-only kind it had offset (the largest left), from the two runs' one-sided kinds. A rule
+ * that is right but exposes another error reads as "worse" otherwise. Development logs only: a hold-out's kinds are a
+ * split of its change by mechanism (docs/design/tests.md "What a hold-out output may say"), so none is printed.
+ */
+export function offsetLines(after: ReadonlyMap<string, Shares>, split: Split, before: ReadonlyMap<string, Shares>): string[] {
+  const kindOf = (k: ShareKind) => `${k.context} · ${k.nature}`;
+  const sum = (kinds: readonly ShareKind[] | undefined, side: "replay" | "log") => {
+    const out = new Map<string, number>();
+    for (const k of kinds ?? []) out.set(kindOf(k), (out.get(kindOf(k)) ?? 0) + k[side]);
+    return out;
+  };
+  const out: string[] = [];
+  for (const [key, a] of after) {
+    if (isHoldoutKey(key, split)) continue;
+    const b = before.get(key);
+    if (!b?.kinds || !a.kinds) continue;
+    const gross = (x: Shares) => x.replayOnly - x.logOnly;
+    if (!(Math.abs(a.error) > Math.abs(b.error) + OFFSET_UNDONE_POINTS && gross(a) < gross(b) - OFFSET_UNDONE_POINTS)) continue;
+    const [rb, ra] = [sum(b.kinds, "replay"), sum(a.kinds, "replay")];
+    const fell = [...rb].map(([k, v]) => [k, (ra.get(k) ?? 0) - v] as const).sort((x, y) => x[1] - y[1])[0];
+    const logged = [...sum(a.kinds, "log")].sort((x, y) => x[1] - y[1])[0];
+    if (!fell || fell[1] >= 0 || !logged || logged[1] >= 0) continue;
+    out.push(`  ${key}: |error| ${Math.abs(b.error).toFixed(1)} → ${Math.abs(a.error).toFixed(1)}% while its one-sided gross fell ${gross(b).toFixed(1)} → ${gross(a).toFixed(1)}%: offset undone: replay-only ${fell[0]} ${fell[1].toFixed(2)} points no longer offsets log-only ${logged[0]} ${logged[1].toFixed(2)}`);
+  }
+  return out.length ? [`Fights worse only by an offset undone (|total error| up, one-sided gross down; development logs only: a rule that is right can expose another error):`, ...out] : [];
 }
 
 /**
@@ -1919,6 +1954,25 @@ export function patchProblem(argv: readonly string[], root = ROOT): string | nul
 }
 
 /**
+ * Why the working tree's edited operator kits (against HEAD, untracked ones included) fail the kit loader's checks, or
+ * null: loaded as `efsim --kit` loads one (withKitFiles), in seconds at queue time (round 27, the Typhoeus ranking
+ * report point 2). `files`: the kit files to load (tests); default the tree's changed ones.
+ */
+export async function treeKitProblem(files?: readonly string[]): Promise<string | null> {
+  const changed =
+    files ??
+    [...git(["diff", "--name-only", "HEAD", "--", "packages/data/kits/operators"]).split("\n"), ...git(["ls-files", "--others", "--exclude-standard", "--", "packages/data/kits/operators"]).split("\n")].filter((f) => f.endsWith(".json") && existsSync(join(ROOT, f)));
+  if (!changed.length) return null;
+  const { loadGameData, withKitFiles } = await import("@efsim/data");
+  try {
+    withKitFiles(loadGameData(), changed.map((f) => resolve(ROOT, f)));
+  } catch (e) {
+    return `measure: the working tree's kit edits (${changed.join(", ")}) fail the kit loader's checks, so the run would fail after its start: ${e instanceof Error ? e.message : String(e)}`;
+  }
+  return null;
+}
+
+/**
  * Why a --patch or --variant-patch of operator kit files fails the kit loader's checks, or null (round 26, round 25's
  * own report point 2: a Si kit variant was refused by the kit cross-check only after the plain tree's 2.5-min run):
  * the patched kits loaded and checked as `efsim --kit` loads one (@efsim/data withKitFiles), against the newest game
@@ -2050,6 +2104,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       const source = (f: string) => (atRef ? gitShow(atRef, f) : readFileSync(join(ROOT, f), "utf8"));
       for (const [i, a] of argv.entries()) if ((a === "--patch" || a === "--variant-patch") && argv[i + 1] !== undefined) problem ??= await kitPatchProblem(a, argv[i + 1] as string, source);
     }
+    // The working tree's own kit edits, loaded now (round 27, the Typhoeus ranking report point 2: a kit the loader
+    // refuses failed the queued measure after its start).
+    if (!problem && !own) problem = await treeKitProblem();
     if (problem) {
       process.stderr.write(problem + "\n");
       process.stdout.write("EFSIM-DONE measure fail\n");

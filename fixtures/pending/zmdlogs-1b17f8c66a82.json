@@ -179942,5 +179942,11 @@
    "operator": "chr_0036_jsspsi",
    "skill": "chr_0036_jsspsi_combo_skill"
   }
+ ],
+ "openOffsets": [
+  {
+   "operator": "chr_0029_pograni",
+   "why": "×1.052; fit-build's best is weapon skill 2 at 9 where the export says 7 (174 of 183, 58 of 58 clean): not fitted at import (the 1.7 refresh, 2026-12-01)"
+  }
  ]
 }

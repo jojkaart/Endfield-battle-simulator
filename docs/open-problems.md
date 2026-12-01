@@ -185,7 +185,8 @@ plays WILL in 12 of the 13 with her, INT in one (d7fb): her INT mode still has f
 | f4d7 | Tower 24 | Laevatain, Si, Camille, Arcane | +8.4% | Laevatain 183/213, 18; Si 113/171, 18; Camille 143/173, 21; Arcane 258/293, 14 |
 
 What stands out, for the next accuracy round (each still open; `zmdlogs offsets` names the first six, recorded as
-open OFFSETS_EXPLAINED entries in packages/logs/src/buildoffsets.ts so the log suites pass):
+open entries so the log suites pass: since round 27 each fixture's `openOffsets`, with why, no longer
+OFFSETS_EXPLAINED entries in packages/logs/src/buildoffsets.ts; a fit or a stageFactors entry drops its line):
 
 1. **The hold-outs' largest error kind reproduced: c703's Endministrator Crush.** `zmdlogs totals c703 --kinds`: 26.6%
    of the logged total is "a status the replay didn't deal near the logged hit (none within 5 s)", most of it his
@@ -272,7 +273,7 @@ points are its landings' shares at the base; journal docs/journal/2026-12-01-04-
      10.93 / 11.03 s combo slashes (1.4), Camille's 29.73 s explosion (0.5). 6339's 10.83 s burst mark is gone (below).
    - **What they enabled is missing: fixed 2026-12-01** (the same journal entry): not a shielded press but the 10.35 s
      kill's purge ending Si's Artful Intent, which the game carries into her ink phantom (inkhurteffect's abilityEvent
-     1: SaveBuffLifeTime; targets.ts carriedPastKills). Her 10.91 s press is an Initial Stroke, the Inksoul burst lands
+     1: SaveBuffLifeTime; targets.ts carriedPastKill). Her 10.91 s press is an Initial Stroke, the Inksoul burst lands
      on the logged 19.91 s ink: 6339 −4.5 → +0.2%, plain 124 → 123 (26.31 s, Frontiers' DMG on Si's attack 2, which
      the log hasn't). Its value is the replay's record of every slug (73,466 counted against 60,940 each), the second
      slug's twin still log-only (5.8: a Fixed DMG twin has no reading to fit).
@@ -391,7 +392,8 @@ What her kit reads right: her basic attacks, the combo hit, the forced Nature Bu
   the 22.53 s cast cut before its frame 48 (another press or a dodge): the replay's tail rule, not her kit.
 - **Fixed: af7c's Liino ×1.026**: Sweet Deal's ATK layers the replay lacked, from the SP of the combos landed on the
   4–6 m path (docs/journal/2026-12-01-04-kay-s-combo-paths-by-distance-the-salvage-fix-applied-af7c-s.md; `zmdlogs
-  offsets af7c`: Liino +0.0%, 92% tight). Its OFFSETS_EXPLAINED entry in buildoffsets.ts is stale (left for the lead).
+  offsets af7c`: Liino +0.0%, 92% tight). Its OFFSETS_EXPLAINED entry is gone (none at e1ffdf5; round 27 moved the
+  open ones to their fixtures' `openOffsets`).
 - **2ca3's opening ultimates** (10–17 s, Liino, Arcane, Kay, Typhoeus) overlap as placed (tests/logcasts-stops.test.ts
   lists the four pairs); inside that episode the replay grants Kay's ultimate SP at its first landing (18.93 s), while
   the log's Sweet Deal layer (which that natural SP makes) starts at its last, 24.5 s
@@ -3161,7 +3163,7 @@ buff_chr_0032_lizhiyan_combo_skill_spell_vulnerable has every action disabled (n
 build), Typhoeus's combo_trigger_combo none; Si's buff_chr_0036_jsspsi_xianjing_inkhurteffect (kill_damage × rate into
 EntityBB_ink_damage, then an ink phantom entity with linkline carrying her Artful Intent's time left, and the battle
 skill's slot set to Final Stroke) is built as far as the logs read it (2026-12-01: the Artful Intent outlives the
-kill's purge, targets.ts carriedPastKills; the phantom's Inksoul given at the death, which would spare the Initial
+kill's purge, targets.ts carriedPastKill; the phantom's Inksoul given at the death, which would spare the Initial
 Stroke's 15 SP, and its record are not); Zhuang Fangyi's normal_skill_trigger_sword_tar, Seraph's
 finishball, Tangtang's ultskill_buff, Yvonne's ultimate are in no several-targets fight; a landing
 on a shielded slug as "there, 0 damage, no infliction, buffs applied" (6339 14.09 s: Camille's Vesperwings reached

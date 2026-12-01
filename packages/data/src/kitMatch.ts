@@ -348,11 +348,16 @@ export function matchSkill(compiled: CompiledSkill, s: MatchSkill, kitBlock: num
     if (!cand.some((l) => !l.scale.expr && [...l.scale.keys].sort().join(" × ") === kitKeys)) hit(h.id, "scale", `${tag} scale: kit ${[...h.scale, ...(h.scaleValue !== undefined ? [valueText(h.scaleValue)] : [])].join(" × ")}, data ${keysText(cand)}`);
     const kitFactor = round(h.factor ?? 1);
     const factors = [...new Set(cand.map((l) => round(l.scale.factor)))];
-    if (!factors.includes(kitFactor)) hit(h.id, "factor", `${tag} factor: kit ${kitFactor}, data ${factors.join(" | ")}`);
     const all = paths(cand);
     const want = h.frames ?? [];
     const path = all.find((p) => covers(p, want));
     const best = path ?? [...all].sort((a, b) => b.length - a.length)[0] ?? [];
+    // Frames written off the data's path (a dataOverride on `frames`): the loader fills nothing from the data then
+    // (hitFacts needs HitMatch.onPath), so a field the kit leaves out reads its default, and the message says why
+    // (round 27, the Typhoeus ranking report point 2: Typhoeus's arrows moved to frames 5 / 10 read "factor: kit 1,
+    // data 0.5", the factor never touched; three edits and a failed measure).
+    const offPath = h.frames && !path ? ` (its frames [${want.join(", ")}] are off the data's path [${frames(best).join(", ")}], so the loader filled no field from the data: write ${h.factor === undefined ? `factor ${factors.join(" | ")}` : "it"} in the kit, and its events [${[...new Set(cand.map((l) => l.file))].join(", ")}] and detached ${[...new Set(cand.map((l) => String(l.detached)))].join(" | ")} where they matter)` : "";
+    if (!factors.includes(kitFactor)) hit(h.id, "factor", `${tag} factor: kit ${kitFactor}${h.factor === undefined ? " (none written)" : ""}, data ${factors.join(" | ")}${offPath}`);
     if (!h.frames) hit(h.id, "frames", `${tag} frames: kit none (count ${valueText(h.count)}), data [${frames(best).join(", ")}]${branchText(best[0]?.branch)}`);
     else if (!path) hit(h.id, "frames", `${tag} frames: kit [${want.join(", ")}], data [${frames(best).join(", ")}]${branchText(best[0]?.branch)}`);
     const at = (best.length ? best : cand).filter((l) => !h.frames || h.frames.includes(l.frame));

@@ -689,7 +689,7 @@ summed shares, one landing on two targets 21, twins fitting no state 23, a tail 
 within a flush, a used cast's landing 1 ms on, a twin's landing its twin's, killing twins counted (row 14.3 → 9.0%).
 Applied 2026-12-01: castsFromSpBuffs (f574 −27.4 → −15.7%, the row 9.0 → 6.1%). Done 2026-12-01
 (docs/journal/2026-12-01-07-hard-33-s-shielded-slugs-si-s-artful-intent-carried-past-its.md): 6339's Si was the
-10.35 s kill's purge of her Artful Intent, which her ink phantom carries (targets.ts carriedPastKills: 6339 −4.5 →
+10.35 s kill's purge of her Artful Intent, which her ink phantom carries (targets.ts carriedPastKill: 6339 −4.5 →
 +0.2%, the row 6.1 → 5.0%); the shielded slugs' whole unlogged casts on a shielded target in the replay, replay
 assumption shielded-targets `casts` (7b54's 2.67 / 2.90 s battle skills, its 36.84 s Laevatain combo), default
 `none` while they offset 7b54's gated 47–48 s twins (row 5.0 → 5.8% under `casts`). Next: Yinglung's Edge's layers

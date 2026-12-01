@@ -33,6 +33,9 @@
 // repeated events grouped, hitless events apart). fixtures/holdout/ is never opened by hand (docs/accuracy-plan.md,
 // "Choosing logs"). The log tooling is @efsim/logs (packages/logs).
 //
+// Hit records (the `zmdlogs hits` numbers) for a tabulation: `await hitsOf(() => data, "0c14")` (@efsim/logs), this
+// code's cache or one check; never a scratch/hits-cache/ directory picked by readdir (it may be an older code's).
+//
 // A fixture edited by a script (a field added, a note): `rewriteFixture(file, (raw) => …)` (@efsim/logs), never
 // devFixtures' `fx` written back: that one has the buildOverrides applied (round 25 baked them into 76 teams).
 //

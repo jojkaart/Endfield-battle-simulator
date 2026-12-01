@@ -50,9 +50,16 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    `--unpark <words>` (repeatable) drops a parked entry a new report
    brought back and prints its full text on stderr, for the new point or
    accuracy entry, round 20; `none`
-   for the points when every one is closed or parked), then the new points
-   with their **From:** lines (a point done but one part: "point n (the
-   part carried)", which the outcomes fill as "done but …"); then
+   for the points when every one is closed or parked; `--from-add
+   <n>="<file> point k (…)"` adds a source to the carried point n's From
+   line, a report that hit it again, and `--close-part "<entry
+   words>"="Closed in part by <branch>, <commit>: …"` appends that sentence
+   to an accuracy entry, round 27), then the new points
+   with their **From:** lines in one of two forms: a point done but one
+   part, "point n (the part carried)", which the outcomes fill as "done but
+   …"; a point nothing of which was done, its parts in several places,
+   "point n (carried whole: <words>)" or "(the rest: <where>)", which they
+   fill as "carried (<backlog> point k; <words>)" (round 27); then
    `node scripts/friction.ts outcomes <report.md…> --round <n> --backlog
    <new backlog.md>`, each report's "Outcome (round n)" skeleton (a line
    per numbered point) with the carried ones filled in ("carried (<file>

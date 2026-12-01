@@ -85,6 +85,13 @@ const PRINTERS: Record<string, (c: { before: Snapshots; after: Snapshots }) => u
 /** A case's entries as identity.ts hashes (round 22): one part per log, its entry's text. */
 const hashes = (s: Snapshots) => new Map(Object.entries(s.pending).map(([k, x]) => [k, { hits: JSON.stringify(x) }]));
 PRINTERS["identityLines"] = (c) => identity.identityLines("base", { before: hashes(c.before), after: hashes(c.after) }, (k) => accuracy.isHoldoutKey(k, split)).lines;
+// Round 27 (the shielded-slugs report point 3): every log worse by an offset undone (the hold-out's left out).
+PRINTERS["offsetLines"] = (c) => {
+  const side = (s: Snapshots, error: number, replay: number) => new Map(Object.keys(s.pending).map((k) => [k, { error, matched: 1, replayOnly: replay, logOnly: -2, kinds: [{ context: "inside a cast", nature: "replay", skill: "battle", replay, log: 0 }, { context: "after a kill", nature: "log", skill: "combo", replay: 0, log: -2 }] } as Shares]));
+  return measure.offsetLines(side(c.after, -6, 0.5), split, side(c.before, 2, 3));
+};
+// Round 27 (round 26's own report point 3): identity's per-item progress line, every log of the case.
+PRINTERS["progressLine"] = (c) => Object.keys(c.after.pending).map((k, i, all) => identity.progressLine(i + 1, all.length, "the tree", k, (x) => accuracy.isHoldoutKey(x, split)));
 
 const NOT_PRINTERS: Record<string, string> = {
   differingParts: "a record's part names", pool: "answers to its caller",
@@ -100,7 +107,7 @@ const NOT_PRINTERS: Record<string, string> = {
   diffHunks: "a diff", hunkParts: "a diff", readingsProblem: "an assumption's problem", defaultReference: "a commit", referenceNote: "a commit",
   splitGroups: "files", exportedNames: "names", importedNames: "names", importLinks: "files", negativeControl: "the verified logs' counts",
   mixedPerHit: "the development logs its caller passes", movedCasts: "the development logs its caller passes", hitChanges: "the development logs its caller passes",
-  narrowerLines: "the development logs its caller passes (a kit's reach)", kitPatchProblem: "a patch's problem",
+  narrowerLines: "the development logs its caller passes (a kit's reach)", kitPatchProblem: "a patch's problem", treeKitProblem: "a kit file's problem",
   holdChanges: "the development logs its caller passes", partChanges: "the development logs its caller passes", pinChange: "one unit", modifierChange: "one hit", patchProblem: "a patch's problem", pinRefs: "refs", crossHunkNames: "the parts its caller passes (the hold-out fixtures part left out)",
 };
 

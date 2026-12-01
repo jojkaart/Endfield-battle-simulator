@@ -638,6 +638,12 @@ export interface LogBuffReplay {
    * nothing said how many it took; `zmdlogs hits --targets` prints it).
    */
   readonly targetReplays?: number;
+  /**
+   * Each of those replays, the first included (the last is `replay`), where the statuses are per target: `zmdlogs replay
+   * --targets` reads each pass's landingTargets entries against its landings (round 27, the shielded-slugs report point
+   * 1: a rule's entries whose landing vanished were found by three scratch scripts). Record-only.
+   */
+  readonly targetPasses?: readonly BuffReplay[];
 }
 
 /** A logged arts reaction's level, at the replay's landing of it (TimelineScenario.loggedReactionLevels). */
@@ -740,6 +746,7 @@ export function logBuffReplay(data: GameData, fx: LogFixture, placementOrOpts?: 
   };
   let replay = passes({});
   let made = 1;
+  const passList: BuffReplay[] = [replay];
   // The statuses per target (target-statuses `per-target`, a fight read per target): the replay again, each logged
   // landing on the targets the first one's assignment put its hits on (enginecheck.ts replayTargets), each kill its
   // target's death; the check reads the second one on that assignment (docs/design/data.md "Statuses per target"),
@@ -750,10 +757,11 @@ export function logBuffReplay(data: GameData, fx: LogFixture, placementOrOpts?: 
       if (!targets || (replay.targets && sameTargets(replay.targets.assignment, targets.assignment))) break;
       replay = passes({ targets });
       made++;
+      passList.push(replay);
     }
   }
   const replayed = replayedHits(fx, replay);
-  return { replay, replayed, runs: disagreementRuns(fx, replayed), placement, ...(statusesPerTarget(fx, opts.assume) ? { targetReplays: made } : {}) };
+  return { replay, replayed, runs: disagreementRuns(fx, replayed), placement, ...(statusesPerTarget(fx, opts.assume) ? { targetReplays: made, targetPasses: passList } : {}) };
 }
 
 /** logBuffReplay's options in one object (its third argument): the placement (default placeHits), the readings and the traces. */

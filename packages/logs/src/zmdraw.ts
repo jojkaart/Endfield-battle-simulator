@@ -3,10 +3,10 @@
 // answered from disk: `efsim zmdlogs raw`. A detail holds player data: it stays in the cache, never in the repository
 // or a report. Hold-out logs are refused.
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cacheDir } from "@efsim/data";
-import { fetchDetail } from "./zmdlogs.ts";
+import { fetchDetail, fetchExport } from "./zmdlogs.ts";
 import { readDevFixture, refreshFixture, RefreshMismatch, refuseHoldout, type RefreshResult } from "./logs.ts";
 
 export function rawDir(): string {
@@ -46,6 +46,74 @@ export async function rawDetail(battleId: string, fetch: (id: string) => Promise
   const detail = await fetch(battleId);
   cacheRawDetail(battleId, detail);
   return { detail, fetched: true };
+}
+
+/**
+ * The battles' exports (the 64 KB loadout, /api/v1/battles/<id>/export) in the same cache, a folder of their own
+ * (round 27, the 1.7 log refresh report points 3 and 5): `zmdlogs screen --export` reads and fills it, `zmdlogs
+ * import` reads it before fetching, so an export is downloaded once per refresh. Each file is a screened loadout
+ * (exportsCached counts them against the round's budget). A hold-out's is refused.
+ */
+export function exportPath(battleId: string): string {
+  if (!/^btl_[a-z0-9_]+$/.test(battleId)) throw new Error(`not a battle ID: ${battleId}`);
+  return join(rawDir(), "exports", `${battleId}.json`);
+}
+
+/** Keeps a downloaded export in the cache. A hold-out's is refused. */
+export function cacheRawExport(battleId: string, exported: unknown): void {
+  refuseHoldout(battleId.replace(/^btl_upload_/, ""));
+  mkdirSync(join(rawDir(), "exports"), { recursive: true });
+  writeFileSync(exportPath(battleId), JSON.stringify(exported));
+}
+
+/** A battle's cached export, or null (no fetch). Refuses a hold-out. */
+export function cachedRawExport(battleId: string): unknown {
+  refuseHoldout(battleId.replace(/^btl_upload_/, ""));
+  const file = exportPath(battleId);
+  return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as unknown) : null;
+}
+
+/** A battle's export from the cache, else fetched once and cached. Refuses a hold-out. */
+export async function rawExport(battleId: string, fetch: (id: string) => Promise<unknown> = fetchExport): Promise<{ exported: unknown; fetched: boolean }> {
+  const cached = cachedRawExport(battleId);
+  if (cached !== null) return { exported: cached, fetched: false };
+  const exported = await fetch(battleId);
+  cacheRawExport(battleId, exported);
+  return { exported, fetched: true };
+}
+
+/** How many exports the cache holds since `since` (ms since the epoch; 0: all): the screened loadouts of a refresh. */
+export function exportsCached(since = 0): number {
+  const dir = join(rawDir(), "exports");
+  if (!existsSync(dir)) return 0;
+  return readdirSync(dir).filter((f) => /^btl_[a-z0-9_]+\.json$/.test(f) && statSync(join(dir, f)).mtimeMs >= since).length;
+}
+
+/** An operator's cached profile list (`zmdlogs candidates`), its path in the cache. */
+export function profilePath(operator: string): string {
+  if (!/^chr_[a-z0-9_]+$/.test(operator)) throw new Error(`not an operator ID: ${operator}`);
+  return join(rawDir(), "profiles", `${operator}.json`);
+}
+
+/** An operator's cached profile list, or null. */
+export function cachedProfile(operator: string): unknown {
+  const file = profilePath(operator);
+  return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as unknown) : null;
+}
+
+/** Keeps an operator's downloaded profile list in the cache. */
+export function cacheProfile(operator: string, profile: unknown): void {
+  mkdirSync(join(rawDir(), "profiles"), { recursive: true });
+  writeFileSync(profilePath(operator), JSON.stringify(profile));
+}
+
+/** The operators whose profile list the cache holds, and when the oldest was fetched (ms since the epoch, or null). */
+export function cachedProfiles(): { readonly operators: readonly string[]; readonly oldest: number | null } {
+  const dir = join(rawDir(), "profiles");
+  if (!existsSync(dir)) return { operators: [], oldest: null };
+  const files = readdirSync(dir).filter((f) => /^chr_[a-z0-9_]+\.json$/.test(f));
+  const times = files.map((f) => statSync(join(dir, f)).mtimeMs);
+  return { operators: files.map((f) => f.replace(/\.json$/, "")).sort(), oldest: times.length ? Math.min(...times) : null };
 }
 
 /**

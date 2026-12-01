@@ -48,3 +48,16 @@ worktree-agent-a9f490515fd21a03c on main at 02d180d.
 - tests/holdout-blindness.test.ts caught measure's three new exports and made the re-dealt-rolls printer prove it
   never names a hold-out.
 - `node scripts/edit.ts` for every multi-block change, and `friction.ts check` on the new backlog.
+
+## Outcome (round 27)
+
+- 1 (`friction.ts outcomes` reads every parenthesised From entry as "done but"): done (e784669): a From parenthesis
+  that starts "carried whole" or "the rest" ("<file> point 1 (carried whole: the KEPTPAST line)", "(the rest:
+  accuracy list)") is filled as "carried (<backlog> point k; <its words>)"; the README's step 5 names both forms;
+  tests/friction.test.ts.
+- 2 (`friction.ts carry` can't extend a From line or amend an accuracy entry): done (e784669): `carry --from-add
+  <n>="<text>"` (repeatable) adds a source before the label, `--lists --close-part "<entry words>"="<sentence>"`
+  appends a wrapped sentence to one accuracy entry (round 27's own backlog used --from-add); tests/friction.test.ts.
+- 3 (identity.ts is silent for minutes while it hashes the tree's side): done (e784669): a line when each side
+  starts and `[n/m] <side>: <log>` per item (a hold-out as "a hold-out log", the answer cache said);
+  identity.ts progressLine, run by tests/holdout-blindness.test.ts.

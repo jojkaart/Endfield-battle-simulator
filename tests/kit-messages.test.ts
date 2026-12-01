@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import type { KitBuff } from "@efsim/engine";
 import { DATA_FIELDS, HIT_FACTS_ARE_DATA_FIELDS, loadGameData, loadKits, unloggedAttachedBuffs } from "@efsim/data";
 import { compiledCensus } from "../packages/cli/src/commands/kit-census.ts";
+import { treeKitProblem } from "../scripts/measure.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const data = loadGameData();
@@ -35,6 +36,23 @@ describe("the kit compiler's messages", () => {
     expect(loadWithHit({ events, frames, dataOverride: { events: "a test of the message", frames: "a test of the message" } })).toThrow(/frames: marked as differing from the data \(dataOverride\), but it agrees: drop the mark/);
     // Frames written and only events marked: it loads.
     expect(loadWithHit({ events, frames, dataOverride: { events: "a test of the message" } })().operators["chr_0016_laevat"]?.skills.find((s) => s.skillId === `${L}attack1`)?.hits[0]?.events).toEqual(events);
+  });
+});
+
+describe("a hit's frames written off the data's path (round 27, the Typhoeus ranking report point 2)", () => {
+  it("say that the loader filled no field from the data, with the data's factor, where the factor is left out", async () => {
+    const T = "chr_0034_typhoea";
+    const dir = mkdtempSync(join(tmpdir(), "efsim-kits-"));
+    mkdirSync(join(dir, "operators"));
+    const raw = JSON.parse(readFileSync(join(ROOT, `packages/data/kits/operators/${T}.json`), "utf8")) as { skills: { skillId: string; hits: Record<string, unknown>[] }[] };
+    const start = raw.skills.find((s) => s.skillId === `${T}_normal_skill_floating_start`) as { hits: Record<string, unknown>[] };
+    const { factor: _factor, ...arrow } = start.hits[0] as Record<string, unknown>;
+    start.hits[0] = arrow;
+    writeFileSync(join(dir, "operators", `${T}.json`), JSON.stringify(raw));
+    expect(() => loadKits(data, dir)).toThrow(/arrow1 factor: kit 1 \(none written\), data 0\.5 \(its frames \[5\] are off the data's path \[2[^\]]*\], so the loader filled no field from the data: write factor 0\.5 in the kit/);
+    // measure checks the working tree's kit edits at queue time the same way (scripts/measure.ts treeKitProblem).
+    expect(await treeKitProblem([join(dir, "operators", `${T}.json`)])).toMatch(/the working tree's kit edits .* fail the kit loader's checks.*arrow1 factor: kit 1/s);
+    expect(await treeKitProblem([])).toBeNull();
   });
 });
 

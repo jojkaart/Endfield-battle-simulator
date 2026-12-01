@@ -184,6 +184,8 @@ export function loggedSkillInstances(data: GameData, fx: LogFixture, opts: { rea
 /** `zmdlogs instances`: a fight's skill instances, one line each. */
 export function instancesView(data: GameData, fx: LogFixture, opts: { readonly operators?: readonly string[]; readonly kind?: string } = {}): string {
   data = fixtureData(data, fx);
+  const KINDS = ["basic", "battle", "combo", "ultimate"];
+  if (opts.kind !== undefined && !KINDS.includes(opts.kind)) throw new Error(`zmdlogs instances --kind ${opts.kind}: a skill kind is one of ${KINDS.join(", ")}`);
   const all = loggedSkillInstances(data, fx).filter((i) => (!opts.operators?.length || opts.operators.includes(i.operator)) && (!opts.kind || i.kind === opts.kind));
   const hitTimes = fx.hits.map((h) => h.t).sort((a, b) => a - b);
   const lines = all.map((i) => {

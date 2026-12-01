@@ -15,7 +15,8 @@
 //   whether a teammate mismatches at the same ratio nearby (team-wide, so not this operator's kit).
 // The last two read hit records (hitexport.ts), so they run on worker threads with --workers like `zmdlogs hits`.
 
-import { effectiveKit, everyTarget, expireStatus, FPS, kitHitEntries, parseReactionEvent, targetEnemy, type EnemyStatus, type GameData, type ReactionRecord } from "@efsim/engine";
+import { effectiveKit, everyTarget, expireStatus, FPS, kitHitEntries, parseReactionEvent, targetEnemy, type EnemyStatus, type GameData, type LandingTarget, type ReactionRecord } from "@efsim/engine";
+import { SHIELDED_TARGET } from "./targets.ts";
 import { NO_LANDING } from "./replaykeys.ts";
 import type { BuffReplay } from "./buffreplay.ts";
 import { batchOrder, loggedCastFates, ultimateEventRead } from "./castassembly.ts";
@@ -309,13 +310,49 @@ export function kitKeys(data: GameData, fx: Pick<LogFixture, "team" | "provenanc
  * with `assume` (as `zmdlogs check --assume`).
  */
 /** What `zmdlogs replay` shows beside its landings (replayView): kit buffs' windows, traces, readings, stops, SP, combo windows. */
-export type ReplayViewFilter = ViewFilter & { readonly buffs?: readonly string[]; readonly trace?: readonly string[]; readonly assume?: Readonly<Record<string, string>>; readonly stops?: boolean; readonly sp?: boolean; readonly againstLanes?: boolean; readonly againstStarts?: RegExp; readonly windows?: readonly string[] };
+export type ReplayViewFilter = ViewFilter & { readonly buffs?: readonly string[]; readonly trace?: readonly string[]; readonly assume?: Readonly<Record<string, string>>; readonly stops?: boolean; readonly sp?: boolean; readonly againstLanes?: boolean; readonly againstStarts?: RegExp; readonly windows?: readonly string[]; readonly targets?: boolean };
+
+/** A landing's target as the replay's lines name it: `T<n>`, or `shielded` for targets.ts SHIELDED_TARGET. */
+export const targetWord = (t: number) => (t === SHIELDED_TARGET ? "shielded" : `T${t}`);
+
+/**
+ * A replay's TimelineScenario.landingTargets entries (BuffReplay.targets: what it was made with) that no landing of it
+ * took: by the timeline's rule (timeline/targets.ts landingTargetsOf: the landing's ref, else its operator and one of
+ * its kit hit's events within a frame). An entry whose landing vanished (a kit hit's `if` that failed on the target the
+ * entry put it on: the shielded-slugs report point 1, 7b54's 36.84 s Laevatain combo) leaves the next assignment to
+ * put it back where it was.
+ */
+export function unmatchedTargetEntries(replay: Pick<BuffReplay, "hits" | "targets">): LandingTarget[] {
+  const entries = replay.targets?.landings ?? [];
+  if (!entries.length) return [];
+  const taken = (e: LandingTarget) =>
+    replay.hits.some((l) => (e.ref !== undefined && l.ref === e.ref) || (l.operator === e.operator && Math.abs(l.frame - e.frame) <= 1 && l.inputs?.kind === "hit" && l.inputs.hit.events.includes(e.event)));
+  return entries.filter((e) => !taken(e));
+}
+
+/** `replay --targets`' lines: the passes, each pass's entries (shielded among them) and the ones no landing took. */
+export function targetPassLines(data: GameData, passes: readonly Pick<BuffReplay, "hits" | "targets">[]): string[] {
+  if (!passes.length) return ["TARGETS: one enemy's statuses (the fight isn't read per target, or target-statuses isn't per-target): one replay, no landing targets"];
+  const out = [`TARGETS: ${passes.length} replay pass(es) (logcheck.ts TARGET_REPLAYS: the first on one enemy's statuses, each next on the assignment the check read from the one before); the lines above are the last pass's`];
+  passes.forEach((p, i) => {
+    const entries = p.targets?.landings ?? [];
+    if (!entries.length) {
+      out.push(`  pass ${i + 1}: no landing targets (one enemy's statuses)`);
+      return;
+    }
+    const shielded = entries.filter((e) => e.targets[0] === SHIELDED_TARGET).length;
+    const lost = unmatchedTargetEntries(p);
+    out.push(`  pass ${i + 1}: ${entries.length} landing target entries${shielded ? ` (${shielded} on the shielded target)` : ""}; ${lost.length} no landing took${lost.length ? ":" : ""}`);
+    for (const e of lost) out.push(`    ${s(msOf(e.frame))}  ${label(data, e.operator)} ${shortSkill(e.event)} → ${e.targets.map(targetWord).join(", ")}${e.ref !== undefined ? ` [ref ${e.ref}]` : ""}: its landing vanished (a kit hit's \`if\` on that target?)`);
+  });
+  return out;
+}
 
 export function replayView(data: GameData, fx: LogFixture, f: ReplayViewFilter = {}): string {
   data = fixtureData(data, fx);
   // `--windows <operator>`: its combo windows, traced step by step (replayrecord.ts WindowTrace; windowsview.ts).
   const trace = [...(f.trace ?? []), ...(f.windows ?? []).map((op) => `window:${op}`)];
-  const { replay, placement } = logBuffReplay(data, fx, undefined, { ...(f.assume && Object.keys(f.assume).length ? { assume: f.assume } : {}), ...(trace.length ? { trace } : {}) });
+  const { replay, placement, targetPasses } = logBuffReplay(data, fx, undefined, { ...(f.assume && Object.keys(f.assume).length ? { assume: f.assume } : {}), ...(trace.length ? { trace } : {}) });
   const { byLanding, missing } = landingsOf(replay, fx);
   const lines: Line[] = [];
   const batched = batchMark(fx);
@@ -333,7 +370,9 @@ export function replayView(data: GameData, fx: LogFixture, f: ReplayViewFilter =
     // The stage's factor there (LogFixture.stageFactors): the replay's own damage doesn't have it, the check's does.
     const staged = stageNote(fx, l.damage, h?.t ?? t);
     // A pinned landing (its cast's `landings`: LandedHit.ref) sits at the logged frame, which no stop or hold moves (round 19).
-    lines.push({ t, order: 2, text: `LAND   ${label(data, l.operator)} ${shortSkill(l.skillId)} ${l.hitId} ${l.damage}${staged}${l.count > 1 ? ` ×${l.count}` : ""}${l.ref !== undefined ? " [pinned]" : ""} ${what}` });
+    // --targets (round 27, the shielded-slugs report point 1): the target it landed on, and the others it reached.
+    const on = f.targets && l.target !== undefined ? ` [${targetWord(l.target)}${l.otherTargets?.length ? ` + ${l.otherTargets.map((o) => targetWord(o.target)).join(", ")}` : ""}]` : "";
+    lines.push({ t, order: 2, text: `LAND   ${label(data, l.operator)} ${shortSkill(l.skillId)} ${l.hitId} ${l.damage}${staged}${l.count > 1 ? ` ×${l.count}` : ""}${l.ref !== undefined ? " [pinned]" : ""}${on} ${what}` });
   }
   // A batched ms the replay landed in another order than the log's bars (round 16, batched-landings report point 2).
   for (const b of batchDisagreements(fx, replay.hits, byLanding)) {
@@ -536,7 +575,7 @@ export function replayView(data: GameData, fx: LogFixture, f: ReplayViewFilter =
   const lostText = lost.length ? `${lostCrits} logged crit(s) and ${lost.length - lostCrits} reaction level(s) no landing took (LOST: a landing more than a frame from its logged hit takes neither). ` : "";
   const cutting = cuts ? `${cuts} cast(s) CUTS the running cast's pending hits (a legal interrupt). ` : "";
   const head = `${fx.id}: the replay (buffreplay.ts); times in s. ${replay.brokenAt !== null ? `It stopped at ${s(msOf(replay.brokenAt))} s. ` : ""}${flagged}${beforeCooldown}${lostText}${cutting}LAND its landings ([pinned]: at the logged frame its cast pinned it to, which no stop or hold moves; the others where the kit's frames and the stops put them; [twin: …]: its logged hit the placement took for another target's landing of its slot, and the rule), NOLAND logged hits without one (and the step that dropped the pinned landing), EVENT the log's cast events and what the replay made of each, SKIP the logged casts it didn't make and why, FAILED / MISSED casts it couldn't make / made without the log, INFER hitless presses and casts it made from the listing, MADE casts made as another skill than placed, PATH chance jumps the listing decided, JUMPDROP / BOTHPATHS a kit jump its landings contradicted / kept with landings in its skipped part, BATCH a batched ms landed in another order than the log's Stagger bars, TAILCUT casts it ended early (TAILKEPT: a cast with an unlogged tail a guard of the cut kept whole, and which guard), LINK the team's Link stacks gained in a cast's step and those a cast took (MADE also: two casts of one operator at one frame), OPENER a combo's window opened inside its own slow-down that its press took, COOLDOWN a cast made before the replay's own cooldown had it ready, LOST a logged crit or reaction level no landing took, DEATH each target's death the replay made (its record: a logged kill, a kit's move logged after one; the target that dies where the statuses are per target)${f.trace?.length ? ", TRACE each change of a traced kit buff's expiry (or an enemy status's, a kit trigger's firings and ready frame, a kit stack's value) and the step that made it, LANE the log's runs of a traced status" : ""}${f.windows?.length ? ", WINDOW an operator's combo windows (what opened or refreshed each and when, an event the cooldown kept out, each end, its combos' ready frames, each press with the window it found)" : ""}${f.stops ? ", STOP the slow-downs the timeline applied against the log tools' stop list" : ""}${replay.spTopUps.length ? ", TOPUP a logged cast the replay's own SP couldn't pay (raised to its cost)" : ""}${f.sp ? ", SP each grant's operator and source (TimelineState.spGained) and each cast's spend, the team's SP after" : ""}`;
-  return [head, render(lines), ...pairs].join("\n");
+  return [head, render(lines), ...pairs, ...(f.targets ? ["", ...targetPassLines(data, targetPasses ?? [])] : [])].join("\n");
 }
 
 /** How far apart (ms) a logged run's start and a replay window's may be and still pair (lanePairs). */

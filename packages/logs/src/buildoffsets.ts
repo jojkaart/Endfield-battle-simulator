@@ -6,7 +6,9 @@
 // blamed on kits). A spread-out median isn't one factor: the replay's timing, a stage's shield (×0.1–0.7 by phase).
 //
 // `efsim zmdlogs offsets` prints it over the development logs (from the hit records' cache); tests/slow/'s pending
-// suite fails on a candidate no fixture `buildOverrides` or OFFSETS_EXPLAINED entry accounts for.
+// suite fails on a candidate no fixture `buildOverrides` or `openOffsets` entry, nor an OFFSETS_EXPLAINED one,
+// accounts for. `zmdlogs import` prints the new log's screen (round 27, the 1.7 log refresh report point 1: found
+// only after a 9-minute snapshots run, then recorded in this file's code).
 
 import { parseReactionEvent } from "@efsim/engine";
 import type { HitRecord } from "./hitexport.ts";
@@ -193,7 +195,9 @@ export function factorBoundLines(data: { readonly operators: Readonly<Record<str
 
 /**
  * Candidates the screen finds that aren't a build input, each with why (log id's first four hex digits and operator
- * id → the reason): the slow test leaves them. A fixture's `buildOverrides` for the operator accounts for its own.
+ * id → the reason): the slow test leaves them. A fixture's `buildOverrides` for the operator accounts for its own,
+ * and its `openOffsets` (LogFixture.openOffsets) for a candidate left open: an undecided one goes there, beside the
+ * log, not here (round 27: the 1.7 refresh's ten "open:" entries and 04d4's moved to their fixtures).
  */
 export const OFFSETS_EXPLAINED: Readonly<Record<string, string>> = {
   // The stage logs: the stages' shields and phase factors (×0.1–0.7 on whole stretches: docs/open-problems.md "Fight
@@ -201,24 +205,16 @@ export const OFFSETS_EXPLAINED: Readonly<Record<string, string>> = {
   // fixture's stageFactors instead (8915, c6d8: no offset left).
   "7b54 chr_0032_lizhiyan": "the stage's shield and phase factors: a stage log (under the log's reading ×1.00: the listing has them)",
   "6339 chr_0032_lizhiyan": "the stage's shield and phase factors: a stage log",
-
-  // Found by the screen (round 9), not decided: accuracy leads (a buildOverride moves the verdicts).
-  "04d4 chr_0014_aurora": "open: ×0.962 on 77% of her hits; fit-build's best needs two inputs (weapon level 51 and a food, 91 of 207 fit): undecided",
-
-  // The 1.7 log refresh (round 28, 2026-12-01): found at import, left for the next accuracy round (the import round
-  // fixes nothing; docs/open-problems.md "The 1.7 log refresh: the new logs' first checks").
-  "8bca chr_0034_typhoea": "open: Hard 11's ×0.1 phase until its Stagger break, as c6d8's stageFactors (the offsets view's factor stretches): a stageFactors entry, not a build",
-  "8bca chr_0035_liino": "open: Hard 11's ×0.1 phase until its Stagger break, as c6d8's stageFactors: a stageFactors entry, not a build",
-  "c627 chr_0011_seraph": "open: Hard 11's ×0.1 phase until its Stagger break, as c6d8's stageFactors: a stageFactors entry, not a build",
-  "94e2 chr_0032_lizhiyan": "open: Ruan Yi's ×0.05 stretches (4.1–23.8 s, 65.3–86.3 s, every operator): a stage or boss phase factor, not a build",
-  "1b17 chr_0029_pograni": "open: ×1.052; fit-build's best is weapon skill 2 at 9 where the export says 7 (174 of 183, 58 of 58 clean): not fitted at import",
-  "2495 chr_0027_tangtang": "open: ×1.010 on 68% of her hits, a loose median beside Tower 24's stage statuses (an Arts Infliction consumed gives Vulnerability): undecided",
-  "9d9b chr_0035_liino": "open: 4 of 4 operators +0.4 to +3.4%, their clean hits fit as exported (Zhuang Fangyi 9 of 9): a listing or replay factor, not a build",
-  "9d9b chr_0004_pelica": "open: 4 of 4 operators +0.4 to +3.4%, their clean hits fit as exported: a listing or replay factor, not a build",
-  "9d9b chr_0030_zhuangfy": "open: 4 of 4 operators +0.4 to +3.4%, her clean hits fit as exported (9 of 9): a listing or replay factor, not a build",
-  "9d9b chr_0007_ikut": "open: 4 of 4 operators +0.4 to +3.4%, their clean hits fit as exported: a listing or replay factor, not a build",
-
 };
+
+/** What accounts for a log's candidate, if anything: its buildOverrides, its openOffsets entry, an OFFSETS_EXPLAINED one. */
+export function offsetAccount(fx: LogFixture, operator: string): { readonly kind: "override" | "open" | "explained"; readonly why: string } | null {
+  if ((fx.buildOverrides ?? []).some((b) => b.operator === operator)) return { kind: "override", why: "buildOverrides set" };
+  const open = (fx.openOffsets ?? []).find((o) => o.operator === operator);
+  if (open) return { kind: "open", why: open.why };
+  const explained = OFFSETS_EXPLAINED[`${fx.id.replace(/^zmdlogs-/, "").slice(0, 4)} ${operator}`];
+  return explained !== undefined ? { kind: "explained", why: explained } : null;
+}
 
 /** A stretch where every operator's hits sit at one ratio (factorStretches): a stage factor's evidence. */
 export interface FactorStretch {
@@ -393,22 +389,38 @@ export function offsetsView(data: { readonly operators: Readonly<Record<string, 
   for (const r of lines) {
     const o = r.offset;
     const cand = isOffsetCandidate(o);
-    const overridden = (r.fx.buildOverrides ?? []).some((b) => b.operator === o.operator);
-    const explained = OFFSETS_EXPLAINED[`${r.short} ${o.operator}`];
+    const account = offsetAccount(r.fx, o.operator);
     const fits = r.fits?.length ? ` (its ATK fits ${r.fits.join(" or ")})` : "";
-    const note = cand ? (overridden ? "  buildOverrides set (fit-build again?)" : explained !== undefined ? `  explained: ${explained}` : `  → zmdlogs fit-build ${r.short} --operator ${o.operator}${fits}`) : overridden ? "  (buildOverrides set)" : "";
+    const note = cand
+      ? account?.kind === "override"
+        ? "  buildOverrides set (fit-build again?)"
+        : account?.kind === "open"
+          ? `  open (the fixture's openOffsets): ${account.why}`
+          : account?.kind === "explained"
+            ? `  explained: ${account.why}`
+            : `  → zmdlogs fit-build ${r.short} --operator ${o.operator}${fits}`
+      : account?.kind === "override"
+        ? "  (buildOverrides set)"
+        : "";
     out.push(`${cand ? "*" : " "} ${r.short.padEnd(5)} ${name(o.operator).slice(0, 24).padEnd(24)} ${String(o.n).padStart(4)}  ${pct(o.median).padStart(7)}  ${`${(100 * o.tight).toFixed(0)}%`.padStart(5)}  ${o.logMedian !== undefined ? pct(o.logMedian).padStart(7) : "      -"}  ${o.mismatched !== undefined ? String(o.mismatched).padStart(4) : "   -"}${note}${cand ? teamOff(r.short) : ""}`);
   }
   if (top > 0 && sorted.length > top) out.push(`  … ${sorted.length - top} more (--top 0 for every row)`);
   const cands = shown.filter((r) => isOffsetCandidate(r.offset));
-  const open = cands.filter((r) => !(r.fx.buildOverrides ?? []).some((b) => b.operator === r.offset.operator) && OFFSETS_EXPLAINED[`${r.short} ${r.offset.operator}`] === undefined);
-  out.push("", `${cands.length} candidate(s) over ${new Set(rows.map((r) => r.short)).size} logs, ${open.length} with nothing accounting for them (tests/slow/ fails on those: fit-build, then a buildOverride or an OFFSETS_EXPLAINED entry in packages/logs/src/buildoffsets.ts). Hold-outs: never screened.`);
+  const open = cands.filter((r) => offsetAccount(r.fx, r.offset.operator) === null);
+  out.push("", `${cands.length} candidate(s) over ${new Set(rows.map((r) => r.short)).size} logs, ${open.length} with nothing accounting for them (tests/slow/ fails on those: fit-build, then a buildOverrides entry, or the fixture's openOffsets with why; each below). Hold-outs: never screened.`);
+  if (open.length) out.push(...openOffsetHints(open.map((r) => ({ file: r.short, operator: r.offset.operator, median: r.offset.median }))));
   return out.join("\n");
 }
 
-/** The candidates of a log that nothing accounts for: no buildOverride of the operator, no OFFSETS_EXPLAINED entry. */
+/** How a candidate the round doesn't fit is recorded (the screen's footer, `zmdlogs import`'s). */
+export const OPEN_OFFSETS_HINT = 'a fixture field `"openOffsets": [{ "operator": "<id>", "why": "<the evidence>" }]` (schemas/log-fixture.schema.json; rewriteFixture for a script)';
+
+/** Per open candidate, the line to act on: fit-build, or an openOffsets entry (round 27, the 1.7 log refresh report point 1). */
+export function openOffsetHints(open: readonly { readonly file: string; readonly operator: string; readonly median: number }[]): string[] {
+  return open.map((o) => `  open: ${o.file} ${o.operator} ×${o.median.toFixed(4)}: zmdlogs fit-build ${o.file} --operator ${o.operator}, then buildOverrides; or left open: ${OPEN_OFFSETS_HINT}`);
+}
+
+/** The candidates of a log that nothing accounts for (offsetAccount: no buildOverride, openOffsets or OFFSETS_EXPLAINED entry). */
 export function unexplainedOffsets(fx: LogFixture, offsets: readonly OperatorOffset[]): OperatorOffset[] {
-  const short = fx.id.replace(/^zmdlogs-/, "").slice(0, 4);
-  const overridden = new Set((fx.buildOverrides ?? []).map((o) => o.operator));
-  return offsets.filter((o) => isOffsetCandidate(o) && !overridden.has(o.operator) && OFFSETS_EXPLAINED[`${short} ${o.operator}`] === undefined);
+  return offsets.filter((o) => isOffsetCandidate(o) && offsetAccount(fx, o.operator) === null);
 }

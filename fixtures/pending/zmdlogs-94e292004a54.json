@@ -26162,5 +26162,11 @@
    "operator": "chr_0036_jsspsi",
    "skill": "chr_0036_jsspsi_combo_skill"
   }
+ ],
+ "openOffsets": [
+  {
+   "operator": "chr_0032_lizhiyan",
+   "why": "Ruan Yi's ×0.05 stretches (4.1–23.8 s, 65.3–86.3 s, every operator): a stage or boss phase factor, not a build (the 1.7 refresh, 2026-12-01)"
+  }
  ]
 }
