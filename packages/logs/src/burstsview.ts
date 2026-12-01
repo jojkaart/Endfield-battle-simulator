@@ -26,6 +26,7 @@ import { replayTimeStops, type ReplayTimeStop } from "./query.ts";
 import { STATUS_NEAR_FRAMES, STATUS_VALUE_FIT, STATUS_WIDE_FRAMES } from "./statuspairs.ts";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { operatorLabel, secondsText as s, shortSkill } from "./labels.ts";
+import { fixtureData } from "./fixturedata.ts";
 
 const msOf = (frames: number) => (frames * 1000) / FPS;
 
@@ -95,6 +96,7 @@ function kitHitOf(kit: OperatorKit | undefined, l: LandedHit): KitHit | undefine
 
 /** Every Arts Burst of a fight, logged against replayed, with each side's likely cause and the stops between. */
 export function burstRows(data: GameData, fx: LogFixture, opts: { readonly operators?: readonly string[]; readonly assume?: Readonly<Record<string, string>> } = {}): BurstRow[] {
+  data = fixtureData(data, fx);
   const placement = placeHits(data, fx, opts.assume);
   const { replay } = logBuffReplay(data, fx, placement, opts.assume && Object.keys(opts.assume).length ? { assume: opts.assume } : {});
   const stops = replayTimeStops(data, fx, placement);
@@ -212,13 +214,14 @@ export function burstsView(data: GameData, logs: readonly { readonly short: stri
   const all: BurstRow[] = [];
   for (const { short, fx } of logs) {
     opts.progress?.(`bursts ${short}`);
-    const rows = burstRows(data, fx, { ...(opts.operators ? { operators: opts.operators } : {}), ...(opts.assume ? { assume: opts.assume } : {}) }).filter((r) => {
+    const fd = fixtureData(data, fx);
+    const rows = burstRows(fd, fx, { ...(opts.operators ? { operators: opts.operators } : {}), ...(opts.assume ? { assume: opts.assume } : {}) }).filter((r) => {
       const t = r.logged?.t ?? r.replay?.t ?? 0;
       return t >= (opts.from ?? -Infinity) && t <= (opts.to ?? Infinity);
     });
     all.push(...rows);
     if (!rows.length) continue;
-    out.push(`${short}:`, ...rows.map((r) => `  ${burstLine(data, r)}`), ...burstCounts(data, rows).map((l) => `  ${l}`));
+    out.push(`${short}:`, ...rows.map((r) => `  ${burstLine(fd, r)}`), ...burstCounts(fd, rows).map((l) => `  ${l}`));
   }
   if (logs.length > 1) out.push("", `Over ${logs.length} logs:`, ...burstCounts(data, all));
   return out.join("\n");

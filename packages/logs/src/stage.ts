@@ -4,6 +4,7 @@
 
 import type { GameData, StageSp } from "@efsim/engine";
 import type { LogFixture } from "./zmdlogs.ts";
+import { fixtureData } from "./fixturedata.ts";
 
 /** The provenance note the importer writes (logs.ts importBattle: the log's dungeonContextId). */
 const STAGE_NOTE = /from the stage's DungeonTable entry \(([^)]+)\)/;
@@ -19,6 +20,7 @@ export type StageSource = "field" | "note" | "enemy";
  * several, fit. What the fixture records, never fitted to its hits.
  */
 export function fixtureStageOf(data: GameData, fx: Pick<LogFixture, "enemy" | "provenance" | "stage">): { readonly stage: string; readonly from: StageSource } | undefined {
+  data = fixtureData(data, fx);
   if (fx.stage !== undefined) return { stage: fx.stage, from: "field" };
   for (const n of fx.provenance.notes ?? []) {
     const m = STAGE_NOTE.exec(n);
@@ -30,11 +32,13 @@ export function fixtureStageOf(data: GameData, fx: Pick<LogFixture, "enemy" | "p
 
 /** The fight's stage (fixtureStageOf), or undefined. */
 export function fixtureStage(data: GameData, fx: Pick<LogFixture, "enemy" | "provenance" | "stage">): string | undefined {
+  data = fixtureData(data, fx);
   return fixtureStageOf(data, fx)?.stage;
 }
 
 /** The team-SP settings of the fight's stage (GameData.stageSp), or undefined for an ordinary stage or none known. */
 export function fixtureStageSp(data: GameData, fx: Pick<LogFixture, "enemy" | "provenance" | "stage">): StageSp | undefined {
+  data = fixtureData(data, fx);
   const stage = fixtureStage(data, fx);
   return stage !== undefined ? data.stageSp?.[stage] : undefined;
 }

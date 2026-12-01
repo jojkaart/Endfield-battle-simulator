@@ -4,6 +4,7 @@
 
 import { allActions, applyBuff, attrModifier, computeStats, DEFAULT_STAT_OPTIONS, effectiveKit, foodOf, readingDoesNotApply, triggerSkillId, type Build, type Element, type GameData, type Modifier, type OperatorKit, type ReactionKind, type SkillType, type StatPanel } from "@efsim/engine";
 import { isBuffFileListed, readBuffFile, type RawBuffFile } from "@efsim/data";
+import { fixtureData, readsIn, runVersion, type RunVersion } from "./fixturedata.ts";
 import { type LogEffect, type LogFixture, type LogHit } from "./zmdlogs.ts";
 
 const skillTypeCache = new Map<string, SkillType | null>();
@@ -11,19 +12,20 @@ const skillTypeCache = new Map<string, SkillType | null>();
 /**
  * Logged effects say zone and element but not skill type. A buff's own
  * attribute modifiers do (attribute 17 = basic attack DMG), so the filter
- * comes from its BuffData file when there is one.
+ * comes from its BuffData file when there is one (the run's game version's: RunVersion).
  */
-export function buffSkillType(buffId: string): SkillType | null {
-  const cached = skillTypeCache.get(buffId);
+export function buffSkillType(at: RunVersion, buffId: string): SkillType | null {
+  const key = `${runVersion(at)}\0${buffId}`;
+  const cached = skillTypeCache.get(key);
   if (cached !== undefined) return cached;
   let result: SkillType | null = null;
   if (isBuffFileListed(buffId)) {
     const types = new Set(
-      (readBuffFile(buffId)?.attributeModifiers ?? []).map((m) => attrModifier(m.attr, 0, "")?.skillType).filter((t) => t !== undefined),
+      (buffFile(at, buffId)?.attributeModifiers ?? []).map((m) => attrModifier(m.attr, 0, "")?.skillType).filter((t) => t !== undefined),
     );
     if (types.size === 1) result = [...types][0] as SkillType;
   }
-  skillTypeCache.set(buffId, result);
+  skillTypeCache.set(key, result);
   return result;
 }
 
@@ -40,14 +42,16 @@ const MASK_BITS: Readonly<Record<string, number>> = { basic: 128, battle: 256, u
 const KNOWN_MASK = Object.values(MASK_BITS).reduce((a, b) => a | b, 0);
 
 const buffCache = new Map<string, RawBuffFile | null>();
-export function buffFile(buffId: string): RawBuffFile | null {
-  if (!buffCache.has(buffId)) buffCache.set(buffId, isBuffFileListed(buffId) ? readBuffFile(buffId) : null);
-  return buffCache.get(buffId) ?? null;
+/** A BuffData file of the run's game version (RunVersion: its data or its fixture), or null; once per version and id. */
+export function buffFile(at: RunVersion, buffId: string): RawBuffFile | null {
+  const key = `${runVersion(at)}\0${buffId}`;
+  if (!buffCache.has(key)) buffCache.set(key, isBuffFileListed(buffId) ? readsIn(at, () => readBuffFile(buffId)) : null);
+  return buffCache.get(key) ?? null;
 }
 
 /** Whether a buff's damage modifiers reach this kind of hit. Masks with unknown bits or other check types aren't filtered. */
-export function maskReaches(buffId: string, category: HitCategory | null): boolean {
-  const m = buffFile(buffId)?.damageMask;
+export function maskReaches(at: RunVersion, buffId: string, category: HitCategory | null): boolean {
+  const m = buffFile(at, buffId)?.damageMask;
   if (!m || m.checkType !== 2 || (m.mask & ~KNOWN_MASK) !== 0 || category === null) return true;
   return ((MASK_BITS[category] ?? 0) & m.mask) !== 0;
 }
@@ -124,17 +128,17 @@ export function kitStackCaps(data: GameData, panels: ReadonlyMap<string, { reado
   };
 }
 
-export function countedInstances(effects: readonly LogEffect[], cap: StackCap = () => null): LogEffect[] {
+export function countedInstances(at: RunVersion, effects: readonly LogEffect[], cap: StackCap = () => null): LogEffect[] {
   const groups = new Map<string, LogEffect[]>();
   for (const e of effects) {
     // Strongest-only buffs of different files with one stacking key are one buff (BuffData stackingKey).
-    const st = buffFile(e.buff)?.stacking;
+    const st = buffFile(at, e.buff)?.stacking;
     const k = `${st?.type === 1 && st.key ? `key:${st.key}` : e.buff}|${e.zone}|${e.element}`;
     groups.set(k, [...(groups.get(k) ?? []), e]);
   }
   const out: LogEffect[] = [];
   for (const g of groups.values()) {
-    const stacking = buffFile((g[0] as LogEffect).buff)?.stacking;
+    const stacking = buffFile(at, (g[0] as LogEffect).buff)?.stacking;
     const sorted = [...g].sort((a, b) => b.value - a.value);
     const keyed = stacking?.maxStacksKey ? cap((g[0] as LogEffect).buff, stacking.maxStacksKey) : null;
     const limit = stacking?.type === 1 ? 1 : (stacking?.maxStacks ?? keyed ?? sorted.length);
@@ -148,14 +152,15 @@ export function countedInstances(effects: readonly LogEffect[], cap: StackCap = 
  * buff's damage modifiers reach (RawBuffFile.damageElements: Hard 27's stage Electrification, Arts DMG Taken listed
  * without an element, reaches the four Arts elements only); null (every element) when neither says.
  */
-export function effectElements(e: LogEffect): readonly Element[] | null {
+export function effectElements(at: RunVersion, e: LogEffect): readonly Element[] | null {
   if (e.element) return [e.element];
-  return buffFile(e.buff)?.damageElements ?? null;
+  return buffFile(at, e.buff)?.damageElements ?? null;
 }
 
-export function logModifiers(effects: readonly LogEffect[], category: HitCategory | null = null, cap?: StackCap): Modifier[] {
-  return countedInstances(effects.filter((e) => maskReaches(e.buff, category)), cap).flatMap((e) => {
-    const skillType = buffSkillType(e.buff);
+/** The log's effects as modifiers, counted and filtered by their BuffData files of the run's game version (RunVersion). */
+export function logModifiers(at: RunVersion, effects: readonly LogEffect[], category: HitCategory | null = null, cap?: StackCap): Modifier[] {
+  return countedInstances(at, effects.filter((e) => maskReaches(at, e.buff, category)), cap).flatMap((e) => {
+    const skillType = buffSkillType(at, e.buff);
     const of = (element: Element | null): Modifier => ({
       zone: e.zone,
       value: e.value,
@@ -164,7 +169,7 @@ export function logModifiers(effects: readonly LogEffect[], category: HitCategor
       source: `log buff ${e.buff}`,
       gameBuff: e.buff,
     });
-    return (effectElements(e) ?? [null]).map(of);
+    return (effectElements(at, e) ?? [null]).map(of);
   });
 }
 
@@ -195,6 +200,7 @@ export function teamPanels(data: GameData, fx: LogFixture): {
   /** A member's build and panel at a hit's time (ms). */
   readonly at: (operator: string, t: number) => { readonly build: Build; readonly panel: StatPanel } | undefined;
 } {
+  data = fixtureData(data, fx);
   const panels = new Map(fx.team.map((b) => [b.operator, { build: b, panel: computeStats(data, b) }]));
   const ends = new Map(fx.team.flatMap((b) => {
     const food = foodOf(data, b);
@@ -211,6 +217,7 @@ export function teamPanels(data: GameData, fx: LogFixture): {
 
 /** A hit without the logged effects that are its hitter's food buffs, which the hitter's panel has (teamPanels). */
 export function withoutOwnFood(data: GameData, fx: LogFixture, hit: LogHit): LogHit {
+  data = fixtureData(data, fx);
   const build = fx.team.find((b) => b.operator === hit.operator);
   const food = build ? foodOf(data, build) : null;
   if (!food || hit.t >= food.duration * 1000) return hit;

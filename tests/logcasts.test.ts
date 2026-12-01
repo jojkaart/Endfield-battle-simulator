@@ -221,7 +221,7 @@ describe("the fight's totals (accuracy plan A3, A4)", () => {
     const physical = fx.hits.find((h) => h.t === 25235 && h.event === "chr_0028_wulfa_attack1") as LogHit;
     const conduct = logOnly(data, fx, teamBuffNames(data, fx), physical).effects.filter((e) => e.buff === "buff_common_pulse_pulse_conduct_triggered_do");
     expect(conduct.map((e) => e.element)).toEqual([null]);
-    expect(logModifiers(conduct).map((m) => m.element).sort()).toEqual(["cryst", "fire", "natural", "pulse"]);
+    expect(logModifiers(data, conduct).map((m) => m.element).sort()).toEqual(["cryst", "fire", "natural", "pulse"]);
     const pv = checkLog(data, fx).find((x) => x.hit === physical);
     expect(pv && verdictCount(pv)).toBe("plain");
   });

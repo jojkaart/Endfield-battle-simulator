@@ -352,7 +352,8 @@ export interface StageSp {
 }
 
 export interface GameData {
-  readonly provenance: { readonly sources: readonly { readonly name: string; readonly commit: string }[] };
+  /** The data sources' commits, and the kept game version they are (packages/data/versions.json; absent in a test's hand-built data). */
+  readonly provenance: { readonly sources: readonly { readonly name: string; readonly commit: string }[]; readonly gameVersion?: string };
   readonly constants: BattleConstants;
   /** Default value per attribute type (AttributeMetaTable), used where a level row has none (e.g. crit DMG 0.5). */
   readonly attributeDefaults: Readonly<Record<number, number>>;

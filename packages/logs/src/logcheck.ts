@@ -59,6 +59,7 @@ import type { ConsumedBuffs } from "./replayrun.ts";
 
 export type { Assumption, AssumptionKind } from "./assumptions.ts";
 import type { Assumption } from "./assumptions.ts";
+import { fixtureData, type RunVersion } from "./fixturedata.ts";
 
 /** How many readings of a hit gave a damage value, and how many of them were within ±1 of the log. */
 export interface Readings {
@@ -356,6 +357,7 @@ function combine(a: readonly Variant[], b: readonly Variant[]): Variant[] {
  * buffs are.
  */
 export function unloggedEnemyAuras(data: GameData, fx: LogFixture, panels: ReadonlyMap<string, { readonly build: Build; readonly panel: StatPanel }>): Variant[] {
+  data = fixtureData(data, fx);
   const listed = new Set(fx.hits.flatMap((h) => [...h.effects, ...h.boundaryEffects, ...h.unquantified].map((e) => e.buff)));
   let out: Variant[] = [NO_VARIANT];
   for (const { build, panel } of panels.values()) {
@@ -386,13 +388,13 @@ export function unloggedEnemyAuras(data: GameData, fx: LogFixture, panels: Reado
  * cast buffs are. A cap nobody's skill sets falls back to the literal
  * maxStackCnt the file writes beside its key (batch 4 L2).
  */
-export function layerVariants(hit: LogHit, cap: StackCap = () => null, decided: ReadonlySet<string> = new Set()): Variant[] {
+export function layerVariants(at: RunVersion, hit: LogHit, cap: StackCap = () => null, decided: ReadonlySet<string> = new Set()): Variant[] {
   const all = [...hit.effects, ...hit.boundaryEffects];
   const counts = new Map<string, number>();
   for (const e of all) counts.set(`${e.buff}|${e.zone}|${e.element}`, (counts.get(`${e.buff}|${e.zone}|${e.element}`) ?? 0) + 1);
   let out: Variant[] = [NO_VARIANT];
   for (const buff of new Set(all.map((e) => e.buff))) {
-    const st = buffFile(buff)?.stacking;
+    const st = buffFile(at, buff)?.stacking;
     // A buff the kit-buff replay decides comes with its layers already (replayedhits.ts replayedHits).
     if (decided.has(buff)) continue;
     if (st?.type !== 8 || [...counts].some(([k, n]) => k.startsWith(`${buff}|`) && n !== 1)) continue;
@@ -467,6 +469,7 @@ const signature = (mods: readonly Modifier[]) => JSON.stringify(mods.map(({ sour
  * enemy, or Link.
  */
 export function unloggedOwnBuffs(data: GameData, fx: LogFixture, build: Build, panel: StatPanel): BuffOption[][] {
+  data = fixtureData(data, fx);
   const kit = effectiveKit(data, build);
   if (!kit) return [];
   const listed = new Set(fx.hits.flatMap((h) => [...h.effects, ...h.boundaryEffects, ...h.unquantified].map((e) => e.buff)));
@@ -655,6 +658,7 @@ const REACTION_LEVEL_PASSES = 3;
  * 45458 ms: Arcane's ultimate before Xaihi's Cryst, so her Corrosion at 46994 ms is level 1, logged level 2).
  */
 export function loggedReactionLevels(data: GameData, fx: LogFixture, placement: Placement, replay: BuffReplay): ReactionLevel[] {
+  data = fixtureData(data, fx);
   const reactionHits = fx.hits.filter((h) => parseReactionEvent(h.event)?.kind === "reaction");
   if (reactionHits.length === 0) return [];
   const c = engineCheck(data, fx, replay);
@@ -700,6 +704,7 @@ function sameTargets(a: TargetAssignment, b: TargetAssignment): boolean {
 }
 
 export function logBuffReplay(data: GameData, fx: LogFixture, placementOrOpts?: Placement | LogReplayOptions, opts: Pick<ReplayOptions, "assume" | "trace" | "cutCasts"> = {}): LogBuffReplay {
+  data = fixtureData(data, fx);
   // Either form (away-and-presses report point 5: `logBuffReplay(data, fx, { assume })` passed the readings as the
   // placement, and the replay ran on the defaults without a word): an options object as the third argument is taken
   // as such; with a placement, the options come fourth, as before.
@@ -760,6 +765,7 @@ const isPlacement = (x: Placement | LogReplayOptions): x is Placement => "hits" 
 
 /** Corrosion's ramp as the logged hits read it at the replay's landings (rampsteps.ts rampSteps; `zmdlogs ramp`). */
 export function corrosionRamp(data: GameData, fx: LogFixture, placement: Placement, replay: BuffReplay): RampStep[] {
+  data = fixtureData(data, fx);
   const applications = replay.reactions.flatMap((r) => (r.kind === "reaction" ? [{ operator: r.operator, frame: r.frame, status: r.status as string }] : []));
   if (!applications.some((a) => a.status === "corrosion")) return [];
   const c = engineCheck(data, fx, replay);
@@ -801,6 +807,7 @@ export type EngineHits = ReadonlyMap<LogHit, EngineHit>;
 
 /** The engine's readings of every logged hit of a fixture, at their landings in the replay. */
 export function engineHits(data: GameData, fx: LogFixture, replay: LogBuffReplay, placement: Placement = replay.placement ?? placeHits(data, fx)): EngineHits {
+  data = fixtureData(data, fx);
   const c = engineCheck(data, fx, replay.replay);
   return new Map(fx.hits.map((h) => [h, engineReadings(c, h, hitPlace(data, fx, placement, replay, h))]));
 }
@@ -814,6 +821,7 @@ export function engineHits(data: GameData, fx: LogFixture, replay: LogBuffReplay
  * reading didn't serve; it doesn't verify an operator.
  */
 export function checkLog(data: GameData, fx: LogFixture, opts: CheckLogOptions = {}): HitVerdict[] {
+  data = fixtureData(data, fx);
   const team = teamPanels(data, fx);
   const panels = team.panels;
   const target = { enemy: fx.enemy.id, level: fx.enemy.level };
@@ -893,7 +901,7 @@ export function checkLog(data: GameData, fx: LogFixture, opts: CheckLogOptions =
         .reduce<Variant[]>((acc, v) => combine(acc, [NO_VARIANT, ...v]), [NO_VARIANT]);
       // Whole-hit assumptions (enemy auras the log doesn't list, layers of a buff it lists once), the plain reading first:
       // a hit that matches without them keeps matching as before; so do readings with part of a repeated boundary buff's instances, after all others.
-      const variants = combine(quantified, combine(unloggedOwn, combine(auras, layerVariants(hit, caps, decided))));
+      const variants = combine(quantified, combine(unloggedOwn, combine(auras, layerVariants(data, hit, caps, decided))));
       type Options = (category: HitCategory) => { crit: "always" | "never"; staggered: boolean; modifiers: Modifier[] };
       type Reading = { assumptions: Assumption[]; r: { exact: number } };
       /** One reading of a kit hit with its situation, cast buffs and finisher; null when it doesn't apply (the hit is ruled out, or a value needs what the situation doesn't say). */
@@ -989,8 +997,8 @@ export function checkLog(data: GameData, fx: LogFixture, opts: CheckLogOptions =
       const readingsOf = (c: Candidate, variant: Variant): { assumptions: Assumption[]; r: { exact: number } }[] => {
         const loggedMods = (category: HitCategory) =>
           snapshotFrom
-            ? [...logModifiers(c.effects, category, caps).filter((m) => !SNAPSHOT_ZONES.has(m.zone)), ...logModifiers(snapshotFrom.effects, category, caps).filter((m) => SNAPSHOT_ZONES.has(m.zone))]
-            : logModifiers(c.effects, category, caps);
+            ? [...logModifiers(data, c.effects, category, caps).filter((m) => !SNAPSHOT_ZONES.has(m.zone)), ...logModifiers(data, snapshotFrom.effects, category, caps).filter((m) => SNAPSHOT_ZONES.has(m.zone))]
+            : logModifiers(data, c.effects, category, caps);
         // Stagger as the log lists it (buff_common_poise_break_damage_taken_scale), through the pipeline's own Stagger
         // (DamageOptions.staggered: its multiplier and the modifiers limited to Staggered enemies), not the log's ×1.3 entry.
         const staggered = c.effects.some((e) => STAGGER_BUFF.test(e.buff));
@@ -1115,6 +1123,7 @@ export function checkLog(data: GameData, fx: LogFixture, opts: CheckLogOptions =
  * mismatch, but it shows the damage with the log's buffs, not the replay's: it doesn't verify an operator alone.
  */
 export function verificationProblems(data: GameData, fx: LogFixture, verdicts: readonly HitVerdict[]): string[] {
+  data = fixtureData(data, fx);
   const out: string[] = [];
   const name = (op: string) => data.operators[op]?.name ?? op;
   for (const b of fx.team) {
@@ -1181,6 +1190,7 @@ const OFFSET_MIN = 0.01;
  * nodes (every one the promotion allows is assumed; 458b03609665's Si ×0.9648 = two of four).
  */
 export function buildOffsets(data: GameData, fx: LogFixture, byHit: EngineHits): BuildOffset[] {
+  data = fixtureData(data, fx);
   const out: BuildOffset[] = [];
   for (const b of fx.team) {
     const ratios: number[] = [];
@@ -1239,6 +1249,7 @@ export function offsetExplanations(data: GameData, b: Build, ratio: number): str
 }
 
 export function engineReport(data: GameData, fx: LogFixture, replay: LogBuffReplay, byHit: EngineHits, verdicts: readonly HitVerdict[] = []): EngineReport {
+  data = fixtureData(data, fx);
   const c = engineCheck(data, fx, replay.replay);
   const verdictOf = new Map(verdicts.map((v) => [v.hit, v]));
   const runs = new Map<string, { what: string; kind: LogDifference["kind"]; operator: string; from: number; to: number; hits: number; fits: { engine: number; log: number; neither: number }; example: Pick<LogDifference, "engine" | "log"> }>();
@@ -1298,6 +1309,7 @@ export function formatEngineReport(data: GameData, r: EngineReport): string[] {
 }
 
 export function formatLogCheck(data: GameData, fx: LogFixture, verdicts: readonly HitVerdict[], replay?: LogBuffReplay, report?: EngineReport): string {
+  data = fixtureData(data, fx);
   const problems = verificationProblems(data, fx, verdicts);
   const facts = replay ? unknownFacts(data, fx, replay.replay.assume) : new Map<string, readonly string[]>();
   // Round 22 (the Estella-Akekuri report point 2): a replay that stopped reads as many unrelated fallbacks after it;
@@ -1434,6 +1446,7 @@ export interface ImpliedScale {
  * projectile or ability entity uses.
  */
 export function impliedScales(data: GameData, fx: LogFixture, operator: string): ImpliedScale[] {
+  data = fixtureData(data, fx);
   const build = fx.team.find((b) => b.operator === operator);
   if (!build) throw new Error(`${operator} isn't in ${fx.id}`);
   const team = teamPanels(data, fx);
@@ -1451,7 +1464,7 @@ export function impliedScales(data: GameData, fx: LogFixture, operator: string):
         const unit = computeHit(data, build, panel, { enemy: fx.enemy.id, level: fx.enemy.level }, skill, hit, {
           crit: h.crit ? "always" : "never",
           staggered: false,
-          modifiers: logModifiers(h.effects, type),
+          modifiers: logModifiers(data, h.effects, type),
         }).exact;
         bySkillType[type] = (h.uncapped ?? h.value) / unit;
       }
@@ -1472,6 +1485,7 @@ export interface ScaleMatch {
  * within ±1.
  */
 export function findScales(data: GameData, fx: LogFixture, operator: string): ScaleMatch[] {
+  data = fixtureData(data, fx);
   const build = fx.team.find((b) => b.operator === operator);
   const op = data.operators[operator];
   if (!build || !op) throw new Error(`${operator} isn't in ${fx.id}`);
@@ -1501,7 +1515,7 @@ export function findScales(data: GameData, fx: LogFixture, operator: string): Sc
         const kitHit: KitHit = { id: "x", label: "", scale: [], count: 1, events: [], damageType, element: hit.element ?? "physical" };
         for (const c of candidates(hit, panels, [1])) {
           const unit = computeHit(data, build, team.at(operator, hit.t)?.panel ?? panel, target, { skillId: values[0]?.skillId ?? "" }, kitHit, {
-            crit: c.crit ? "always" : "never", staggered: false, modifiers: [...logModifiers(c.effects, damageType), ...c.extra],
+            crit: c.crit ? "always" : "never", staggered: false, modifiers: [...logModifiers(data, c.effects, damageType), ...c.extra],
           }).exact;
           const need = (hit.uncapped ?? hit.value) / unit;
           const corrosion = c.assumed.find((a) => a.kind === "corrosion")?.n ?? 0;
@@ -1541,6 +1555,7 @@ export interface SimulatedHit {
  * is this reading within ±1 (tests/logs.test.ts holds it to that). Hits the replay doesn't land have no value.
  */
 export function simulateLog(data: GameData, fx: LogFixture, placement?: Placement, replay: LogBuffReplay = logBuffReplay(data, fx, placement ?? placeHits(data, fx)), byHit: EngineHits = engineHits(data, fx, replay, placement ?? replay.placement ?? placeHits(data, fx))): SimulatedHit[] {
+  data = fixtureData(data, fx);
   return fx.hits.map((hit) => {
     const r = byHit.get(hit) as EngineHit;
     if ("unknown" in r.landing) return { hit, simulated: r.landing };
@@ -1550,6 +1565,7 @@ export function simulateLog(data: GameData, fx: LogFixture, placement?: Placemen
 
 /** What the check knows of a logged hit besides its landing (enginecheck.ts HitPlace): the kit hits its event can be, its cast's kind and facts, the hit a Combustion tick keeps its attacker side from. */
 export function hitPlace(data: GameData, fx: LogFixture, placement: Placement, replay: Pick<LogBuffReplay, "replay"> | null, logged: LogHit): HitPlace {
+  data = fixtureData(data, fx);
   const build = fx.team.find((b) => b.operator === logged.operator);
   const reaction = parseReactionEvent(logged.event);
   const found = reaction || !build ? [] : findHits(data, build, logged.event);
@@ -1562,6 +1578,7 @@ export function hitPlace(data: GameData, fx: LogFixture, placement: Placement, r
 
 /** The simulation's report: per operator, the logged hits it lands, how many within ±1, and the median ratio of logged to simulated damage. */
 export function formatSimulatedLog(data: GameData, fx: LogFixture, hits: readonly SimulatedHit[]): string {
+  data = fixtureData(data, fx);
   const out = [`${fx.id}: the logged casts simulated (crits, the enemy's HP and effects no kit models from the log; the rest the engine's)`];
   for (const b of fx.team) {
     const mine = hits.filter((x) => x.hit.operator === b.operator);

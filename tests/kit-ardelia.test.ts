@@ -255,7 +255,7 @@ describe("Ardelia's Susceptibility children in battle logs", () => {
   });
   it("lists her Arts and Physical Susceptibility under the affixes", () => {
     const def = (id: string) => data.kits.operators[A]?.buffs.find((b) => b.id === id);
-    expect(loggedNames(def("arts_susceptibility") as NonNullable<ReturnType<typeof def>>)).toContain("buff_common_affixes_vulnerable_spell");
-    expect(loggedNames(def("physical_susceptibility") as NonNullable<ReturnType<typeof def>>)).toContain("buff_common_affixes_vulnerable_physical");
+    expect(loggedNames(data, def("arts_susceptibility") as NonNullable<ReturnType<typeof def>>)).toContain("buff_common_affixes_vulnerable_spell");
+    expect(loggedNames(data, def("physical_susceptibility") as NonNullable<ReturnType<typeof def>>)).toContain("buff_common_affixes_vulnerable_physical");
   });
 });

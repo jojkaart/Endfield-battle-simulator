@@ -11,6 +11,7 @@ import { FPS, secondsOf, type GameData } from "@efsim/engine";
 import { logBuffReplay } from "./logcheck.ts";
 import { passStops, placeHits } from "./logcasts.ts";
 import type { LogFixture } from "./zmdlogs.ts";
+import { fixtureData } from "./fixturedata.ts";
 
 /** One pair of consecutive casts of a skill. */
 export interface CooldownPair {
@@ -35,6 +36,7 @@ export interface CooldownPair {
 
 /** A log's pairs (`kinds`: only these cast kinds; `operators`: only these operators'). */
 export function cooldownPairs(data: GameData, log: string, fx: LogFixture, opts: { readonly kinds?: readonly string[]; readonly operators?: readonly string[]; readonly assume?: Readonly<Record<string, string>> } = {}): CooldownPair[] {
+  data = fixtureData(data, fx);
   const { replay } = logBuffReplay(data, fx, Object.keys(opts.assume ?? {}).length ? { assume: opts.assume ?? {} } : undefined);
   const stops = passStops(data, fx, placeHits(data, fx));
   const made = replay.made.filter((m): m is (typeof replay.made)[number] & { readonly skillId: string } => m.skillId !== null && !m.cast.missed && (!opts.kinds?.length || opts.kinds.includes(m.cast.kind ?? "")) && (!opts.operators?.length || opts.operators.includes(m.cast.operator)));

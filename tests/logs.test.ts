@@ -8,7 +8,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { loadGameData, sourceCommit, SOURCES } from "@efsim/data";
+import { gameVersion, loadGameData, versionOf } from "@efsim/data";
 import { offsetHits, readLogFixture, screenOffsets, simulateLog, snapshotEntry, unexplainedOffsets, verificationProblems, type EngineHits, type HitVerdict, type LogBuffReplay, type SnapshotEntry } from "@efsim/logs";
 import { changes, entry, logFixtures, regressions, ROOT, totalsChanges, totalsOf, type FixtureCounts } from "./logverdicts.ts";
 import { Snapshot, UPDATE_HINT, UPDATING } from "./snapshot.ts";
@@ -67,8 +67,9 @@ describe.each(files)("%s", (file) => {
     expect(missed, `${missed.length} plain match(es) the simulation doesn't reproduce`).toEqual([]);
   });
 
-  it("was verified against the current data commits", () => {
-    expect(fx.provenance.verifiedAgainst).toEqual(Object.fromEntries(SOURCES.map((s) => [s, sourceCommit(s)])));
+  it("was verified against its game version's data commits", () => {
+    // The version it was played on (versionOf: its battle's start), never its pins, picks the data it replays with.
+    expect(fx.provenance.verifiedAgainst).toEqual(gameVersion(versionOf(fx)).pins);
   });
 
   it("is verified, and its verdict counts don't fall behind the snapshot", () => {

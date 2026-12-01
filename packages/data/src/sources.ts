@@ -1,9 +1,10 @@
-// Where the game tables live: the git submodules under data/.
+// Where the game tables live: the git submodules under data/, a folder per kept game version (versions.ts).
 
-import { readFileSync, existsSync, statSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { mainCheckoutOf, REPO_ROOT } from "./checkout.ts";
+import { readFileSync, existsSync } from "node:fs";
+import { join } from "node:path";
+import { REPO_ROOT } from "./checkout.ts";
 import { parseJsonExact } from "./json.ts";
+import { activeVersion, checkoutCommit, SOURCE_REPOS, versionDataDir } from "./versions.ts";
 
 export type SourceName = "rmxlinux" | "555me";
 
@@ -12,28 +13,15 @@ export const SOURCES: readonly SourceName[] = ["rmxlinux", "555me"];
 /** The primary source; the other is the cross-check (docs/data-sources.md). */
 export const PRIMARY: SourceName = "rmxlinux";
 
-const SOURCE_DIRS: Record<SourceName, { repo: string; tables: string }> = {
-  rmxlinux: { repo: "rmxlinux-EndfieldData", tables: "TableCfg" },
-  "555me": { repo: "555me-beyondGameData", tables: "tableCfg" },
-};
-
-const hasPrimaryTables = (dir: string) => existsSync(join(dir, SOURCE_DIRS[PRIMARY].repo, SOURCE_DIRS[PRIMARY].tables));
-
-let defaultDataDir: string | undefined;
+const SOURCE_DIRS: Record<SourceName, { repo: string; tables: string }> = SOURCE_REPOS;
 
 /**
- * The data/ directory: this checkout's or, in a git worktree whose submodules aren't checked out, the main
- * checkout's (checkout.ts). Override with EFSIM_DATA_DIR.
+ * The data/ folder (one folder per source) of the game version the readers read now (versions.ts activeVersion: the
+ * one inVersion names, else the newest), found by its pins: this checkout's data/, the main checkout's, or
+ * the pins cache (docs/design/data.md#game-versions). EFSIM_DATA_DIR stands for the newest's.
  */
 export function dataDir(): string {
-  const env = process.env["EFSIM_DATA_DIR"];
-  if (env) return env;
-  if (defaultDataDir === undefined) {
-    const own = join(REPO_ROOT, "data");
-    const main = hasPrimaryTables(own) ? null : mainCheckoutOf(REPO_ROOT);
-    defaultDataDir = main !== null && hasPrimaryTables(join(main, "data")) ? join(main, "data") : own;
-  }
-  return defaultDataDir;
+  return versionDataDir(activeVersion());
 }
 
 /** The folder of a source's tables (TableCfg or tableCfg). */
@@ -73,18 +61,7 @@ export function readTable(source: SourceName, table: string): unknown {
 /** The commit a source's checkout is at, for provenance. */
 export function sourceCommit(source: SourceName): string {
   const dir = sourceDir(source);
-  let gitDir = join(dir, ".git");
-  if (statSync(gitDir).isFile()) {
-    const pointer = readFileSync(gitDir, "utf8").trim().replace(/^gitdir:\s*/, "");
-    gitDir = resolve(dir, pointer);
-  }
-  const head = readFileSync(join(gitDir, "HEAD"), "utf8").trim();
-  if (/^[0-9a-f]{40}$/.test(head)) return head;
-  const ref = head.replace(/^ref:\s*/, "");
-  const refFile = join(gitDir, ref);
-  if (existsSync(refFile)) return readFileSync(refFile, "utf8").trim();
-  const packed = readFileSync(join(gitDir, "packed-refs"), "utf8");
-  const line = packed.split("\n").find((l) => l.endsWith(` ${ref}`));
-  if (!line) throw new Error(`can't resolve ${ref} in ${gitDir}`);
-  return line.split(" ")[0] as string;
+  const commit = checkoutCommit(dir);
+  if (commit === null) throw new Error(`can't read the commit of ${dir}`);
+  return commit;
 }

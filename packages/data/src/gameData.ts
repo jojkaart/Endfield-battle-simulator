@@ -25,6 +25,7 @@ import { Names } from "./names.ts";
 import { diveOf, isSkillFileListed, passiveBuffModifiers, reachedSp, readSkillFile } from "./skillData.ts";
 import { burstDelays, castHelpers, perfectDodgeData, staggerDamageTaken, switchedSkills } from "./buffData.ts";
 import { PRIMARY, readTable, sourceCommit, SOURCES } from "./sources.ts";
+import { activeVersion, defaultVersionForbidden, gameVersion, inVersion, newestVersion, versionCache, versionOf, type VersionedFixture } from "./versions.ts";
 import { loadAttributeDefaults, loadAttributeLimits } from "./tables/attributeMeta.ts";
 import { loadBattleConst } from "./tables/battleConst.ts";
 import type { RawAttrModifier } from "./tables/common.ts";
@@ -44,11 +45,11 @@ const SKILL_GROUP_TYPES: Record<number, SkillType> = { 0: "basic", 1: "battle", 
 
 const modifier = (m: RawAttrModifier): AttrModifier => ({ attr: m.attr, slot: m.slot, target: m.target, value: m.value });
 
-const passiveCache = new Map<string, ReturnType<typeof passiveBuffModifiers>>();
-/** An attached skill's permanent buff stats (passiveBuffModifiers), once per skill. */
+const passiveCache = versionCache<string, ReturnType<typeof passiveBuffModifiers>>();
+/** An attached skill's permanent buff stats (passiveBuffModifiers), once per skill and game version. */
 const passiveOf = (skillId: string) => {
-  let m = passiveCache.get(skillId);
-  if (!m) passiveCache.set(skillId, (m = passiveBuffModifiers(skillId)));
+  let m = passiveCache.get().get(skillId);
+  if (!m) passiveCache.get().set(skillId, (m = passiveBuffModifiers(skillId)));
   return m;
 };
 
@@ -271,9 +272,10 @@ function build(): GameData {
   const { foods, notFoods } = loadFoods(loadUseItems(PRIMARY), itemName);
 
   const c = loadBattleConst(PRIMARY);
-  const kits = loadKits({ skills, operators, weapons, gearSets });
+  const version = activeVersion();
+  const kits = loadKits({ skills, operators, weapons, gearSets }, undefined, version !== newestVersion());
   return {
-    provenance: { sources: SOURCES.map((name) => ({ name, commit: sourceCommit(name) })) },
+    provenance: { sources: SOURCES.map((name) => ({ name, commit: sourceCommit(name) })), gameVersion: version },
     constants: {
       atkRateOfMain: c.atkRateOfMain,
       atkRateOfSub: c.atkRateOfSub,
@@ -299,32 +301,101 @@ function build(): GameData {
   };
 }
 
-let cached: GameData | undefined;
+/** Each game version's GameData, once per process. */
+const loaded = new Map<string, GameData>();
+/** The --kit variants made (withKitFiles), by version and files. */
+const variants = new Map<string, GameData>();
+/**
+ * The GameData objects this module made (a version's, or one with --kit files) and their kit files: fixtureData moves
+ * only these to another version. A GameData derived by hand (a test's kit variant) isn't here.
+ */
+const made = new WeakMap<GameData, readonly string[]>();
 
-/** The GameData, once per process; from the on-disk cache when its inputs haven't changed (cache.ts). */
-export function loadGameData(): GameData {
-  cached ??= loadCachedGameData(build);
-  return cached;
+/**
+ * A kept game version's GameData (docs/design/data.md#game-versions; default: the newest, which simulations read),
+ * once per process; from the on-disk cache when its inputs haven't changed (cache.ts). While forbidDefaultVersion is
+ * on, leaving out the version throws.
+ */
+export function loadGameData(version?: string): GameData {
+  if (version === undefined && defaultVersionForbidden()) throw new Error("loadGameData() without a version while forbidDefaultVersion is on: a replay path that doesn't take its fixture's version (fixtureData)");
+  const id = gameVersion(version ?? newestVersion()).id;
+  let data = loaded.get(id);
+  if (!data) {
+    data = inVersion(id, () => loadCachedGameData(build));
+    loaded.set(id, data);
+    made.set(data, []);
+  }
+  return data;
+}
+
+/** The game version a GameData is of (its provenance's), or null for one built by hand without one (a test's). */
+export function versionOfData(data: Pick<GameData, "provenance">): string | null {
+  return data.provenance?.gameVersion ?? null;
+}
+
+/** Runs `f` with the data package's file readers on a GameData's game version (the newest for one without). */
+export function inDataVersion<T>(data: Pick<GameData, "provenance">, f: () => T): T {
+  return inVersion(versionOfData(data) ?? newestVersion(), f);
 }
 
 /**
  * The GameData with operator kits replaced from kit files (efsim --kit <file>: a what-if variant of a kit without
  * editing packages/data/kits). Each file is a kit as in kits/operators/ (any file name), loaded and checked exactly as
- * the loader does; its variants come with it.
+ * the loader does, against the data's game version; its variants come with it.
  */
 export function withKitFiles(data: GameData, files: readonly string[]): GameData {
   if (!files.length) return data;
   const operators = { ...data.kits.operators };
-  for (const file of files) {
-    const raw = JSON.parse(readFileSync(file, "utf8")) as { operator?: unknown };
-    if (typeof raw.operator !== "string") throw new Error(`${file}: not an operator kit (no "operator")`);
-    if (!data.kits.operators[raw.operator]) throw new Error(`${file}: ${raw.operator} has no kit to replace`);
-    for (const kit of loadOperatorKitFile(data as unknown as KitData, `${raw.operator}.json`, raw)) operators[kit.operator] = kit;
-  }
-  return { ...data, kits: { ...data.kits, operators } };
+  inDataVersion(data, () => {
+    for (const file of files) {
+      const raw = JSON.parse(readFileSync(file, "utf8")) as { operator?: unknown };
+      if (typeof raw.operator !== "string") throw new Error(`${file}: not an operator kit (no "operator")`);
+      if (!data.kits.operators[raw.operator]) throw new Error(`${file}: ${raw.operator} has no kit to replace`);
+      for (const kit of loadOperatorKitFile(data as unknown as KitData, `${raw.operator}.json`, raw)) operators[kit.operator] = kit;
+    }
+  });
+  const out: GameData = { ...data, kits: { ...data.kits, operators } };
+  const base = made.get(data);
+  if (base !== undefined) made.set(out, [...base, ...files]);
+  return out;
 }
 
-/** A fresh build, bypassing both caches (the cache's own test compares the two). */
-export function buildGameData(): GameData {
-  return build();
+/**
+ * The --kit files of a GameData this module made (a version's: none; withKitFiles': its files), or undefined for one
+ * derived by hand (a test's kit variant, a combo-curve reading's copy): @efsim/logs fixtureData moves only the former
+ * to another game version.
+ */
+export function kitFilesOf(data: GameData): readonly string[] | undefined {
+  return made.get(data);
+}
+
+/**
+ * A copy of a GameData this module made, taken as made with the same --kit files (kitFilesOf): for a test that hands
+ * a replay a poisoned copy of the loaded data (tests/fixture-data.test.ts; the loaded data is frozen there).
+ */
+export function adoptAsLoaded(copy: GameData, like: GameData): GameData {
+  const files = made.get(like);
+  if (files === undefined) throw new Error("adoptAsLoaded: `like` isn't a GameData the loader made");
+  made.set(copy, files);
+  return copy;
+}
+
+/** A version's GameData with the same --kit files as one this module made (kitFilesOf). */
+export function versionWithKits(version: string, files: readonly string[]): GameData {
+  const base = loadGameData(version);
+  if (!files.length) return base;
+  const key = `${version}\0${files.join("\0")}`;
+  let d = variants.get(key);
+  if (!d) variants.set(key, (d = withKitFiles(base, files)));
+  return d;
+}
+
+/** The game data of a fixture's version (loadGameData(versionOf(fx))): to derive a test's variant from. */
+export function gameDataFor(fx: VersionedFixture): GameData {
+  return loadGameData(versionOf(fx));
+}
+
+/** A fresh build of a version (default the newest), bypassing both caches (the cache's own test compares the two). */
+export function buildGameData(version: string = newestVersion()): GameData {
+  return inVersion(version, () => build());
 }

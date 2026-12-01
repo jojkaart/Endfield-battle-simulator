@@ -21,6 +21,7 @@ import { LANDING_NEAR_FRAMES, pairKitLandings } from "./landingpairs.ts";
 import { endedWithTick, loggedTick } from "./holdinputs.ts";
 import { breakHoldStarts } from "./holds.ts";
 import { fixtureStageSp } from "./stage.ts";
+import { fixtureData } from "./fixturedata.ts";
 
 /** A logged cast the replay made against its kit (BuffReplay.castFlags). */
 export interface CastFlag {
@@ -79,6 +80,7 @@ export interface ConsumedBuffs {
  * read it (enemyHpBelow).
  */
 export function loggedEnemyHp(data: GameData, fx: LogFixture, reading: string): TimelineScenario["enemyHp"] {
+  data = fixtureData(data, fx);
   const max = data.enemies[fx.enemy.id]?.levels[fx.enemy.level - 1]?.[Attr.MaxHp];
   if (!max || fx.hits.length === 0) return undefined;
   const hits = [...fx.hits].sort((a, b) => a.t - b.t);

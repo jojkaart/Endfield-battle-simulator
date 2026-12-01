@@ -13,6 +13,7 @@ import type { ReplayOptions } from "./buffreplay.ts";
 import { composeCheck, type CheckComposition } from "./snapshotentry.ts";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { secondsText as s, shortSkill } from "./labels.ts";
+import { fixtureData } from "./fixturedata.ts";
 
 const msOf = (frames: number) => (frames * 1000) / FPS;
 const label = (data: GameData, op: string) => data.operators[op]?.name ?? op.replace(/^chr_\d+_/, "");
@@ -74,6 +75,7 @@ export const CHANGES_SHOWN = 8;
  * count per class change: what the kept tail stands for in the log. One check per kept tail (seconds each).
  */
 export function whyKeptView(raw: GameData, fx: LogFixture, opts: Pick<ReplayOptions, "assume"> & { readonly operators?: readonly string[]; readonly progress?: (line: string) => void } = {}): string {
+  raw = fixtureData(raw, fx);
   const base = composeCheck(raw, fx, opts.assume ? { assume: opts.assume } : {});
   const data = base.data;
   const sides = hitSides(base);

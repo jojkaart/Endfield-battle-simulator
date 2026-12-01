@@ -16,6 +16,7 @@ import { operatorLabel, secondsText as s, shortSkill } from "./labels.ts";
 import { logBuffReplay } from "./logcheck.ts";
 import type { DevFixture } from "./logs.ts";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
+import { fixtureData } from "./fixturedata.ts";
 
 const msOf = (frames: number) => (frames * 1000) / FPS;
 
@@ -46,6 +47,7 @@ export interface LogOnlyFollowUp {
 
 /** The triggered landings of `operator` (and their trigger `trigger`, a regex on its id) in one replay, and the trigger's log-only hits. */
 export function followUps(data: GameData, fx: LogFixture, operator: string, opts: { readonly trigger?: RegExp; readonly assume?: Readonly<Record<string, string>>; readonly replay?: BuffReplay } = {}): { readonly landings: FollowUp[]; readonly logOnly: LogOnlyFollowUp[] } {
+  data = fixtureData(data, fx);
   const replay = opts.replay ?? logBuffReplay(data, fx, undefined, opts.assume && Object.keys(opts.assume).length ? { assume: opts.assume } : {}).replay;
   const { byLanding, missing } = landingsOf(replay, fx);
   const mine = replay.hits.filter((l): l is LandedHit & { fired: NonNullable<LandedHit["fired"]> } => l.operator === operator && l.fired !== undefined && (!opts.trigger || opts.trigger.test(l.fired.trigger)));
@@ -103,7 +105,7 @@ export function followUpsView(data: GameData, logs: readonly DevFixture[], opera
   for (const d of logs) {
     if (!d.fx.team.some((b) => b.operator === operator)) continue;
     opts.progress?.(`followups ${d.short}`);
-    const { landings, logOnly } = followUps(data, d.fx, operator, opts);
+    const { landings, logOnly } = followUps(fixtureData(data, d.fx), d.fx, operator, opts);
     if (!landings.length && !logOnly.length) continue;
     out.push("", `${d.short}:`);
     const rows = [

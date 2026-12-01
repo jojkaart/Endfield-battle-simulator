@@ -15,6 +15,7 @@ import { operatorLabel, secondsText as s, shortSkill } from "./labels.ts";
 import { logBuffReplay } from "./logcheck.ts";
 import type { DevFixture } from "./logs.ts";
 import type { LogFixture } from "./zmdlogs.ts";
+import { fixtureData } from "./fixturedata.ts";
 
 /** A clock's ask over a stretch at which the stretch reads as a pause: half its length (the asks of 4d60's are 0.8–1.0 of it, the phases' under 0.1). */
 export const PAUSE_ASK_SHARE = 0.5;
@@ -39,6 +40,7 @@ const isBasic = (event: string | undefined) => /_attack\d/.test(event ?? "");
 
 /** A fight's away stretches with their clocks, held time, basic steps and verdicts, under `assume`'s readings. */
 export function awayStretches(data: GameData, fx: LogFixture, assume: Readonly<Record<string, string>> = {}): AwayStretch[] {
+  data = fixtureData(data, fx);
   const ws = awayWindows(fx);
   if (!ws.length) return [];
   const { replay } = logBuffReplay(withCurveReading(data, assume), fx, { assume });
@@ -75,7 +77,8 @@ export function awayView(data: GameData, logs: readonly DevFixture[], opts: { re
   const counts = new Map<AwayStretch["verdict"], number>();
   for (const d of logs) {
     opts.progress?.(`away ${d.short}`);
-    const stretches = awayStretches(data, d.fx, assume);
+    const fd = fixtureData(data, d.fx);
+    const stretches = awayStretches(fd, d.fx, assume);
     for (const st of stretches) {
       counts.set(st.verdict, (counts.get(st.verdict) ?? 0) + 1);
       const len = st.to - st.from;
@@ -87,9 +90,9 @@ export function awayView(data: GameData, logs: readonly DevFixture[], opts: { re
       for (const c of st.clocks) {
         const inst = c.instance as NonNullable<ClockWhy["instance"]>;
         const run = c.run as NonNullable<ClockWhy["run"]>;
-        out.push(`  clock ${c.clock} on ${operatorLabel(data, c.holder)}: instance ${s(msOfFrame(inst.start))}–${s(msOfFrame(inst.end))}, run ${run.name.replace(/^buff_/, "")} ${s(run.since)}–${s(run.lastListed)}${c.ask !== undefined ? `, asks ${c.ask.toFixed(2)} s` : ""}: ${c.verdict}`);
+        out.push(`  clock ${c.clock} on ${operatorLabel(fd, c.holder)}: instance ${s(msOfFrame(inst.start))}–${s(msOfFrame(inst.end))}, run ${run.name.replace(/^buff_/, "")} ${s(run.since)}–${s(run.lastListed)}${c.ask !== undefined ? `, asks ${c.ask.toFixed(2)} s` : ""}: ${c.verdict}`);
       }
-      for (const b of st.basics) out.push(`  basic ${operatorLabel(data, b.operator)}: ${shortSkill(b.before.event)} ${s(b.before.t)} → ${shortSkill(b.after.event)} ${s(b.after.t)}`);
+      for (const b of st.basics) out.push(`  basic ${operatorLabel(fd, b.operator)}: ${shortSkill(b.before.event)} ${s(b.before.t)} → ${shortSkill(b.after.event)} ${s(b.after.t)}`);
     }
     // The logged kills before the fight's end beside the away stretches (round 18, the replay-only report point 4: a
     // kill mid-fight showed only in a jq dump of the hits): after a capped hit, to the next logged hit.

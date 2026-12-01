@@ -1,0 +1,138 @@
+// No replay path reads the default game data (docs/design/data.md#game-versions; the owner, 2026-11-30: each log
+// replays with the data of the game version it was played on). Two checks, as tests/assumption-readers.test.ts does
+// for readings:
+//   - by the sources: every exported function of packages/logs/src that takes the game data (`data` or `raw`) and a
+//     fixture starts with `<data> = fixtureData(<data>, <fixture>)`; one that takes fixtures in a list, a `{ fx }` log
+//     or a fixture reader calls fixtureData in its body;
+//   - by a run: a game-1.6 log's whole check (snapshotEntry: placement, replay, hidden holds, check, totals) handed the
+//     newest data with every field but its provenance poisoned, and with the default version forbidden (a raw read
+//     outside its version, a loadGameData() without one), gives exactly what it gives handed the 1.6 data; and the
+//     same log replayed as a 1.7 one (provenance.dataVersion) differs, so the check can tell.
+// 6339 (Camille on Lustrous Carmine, whose buffs are stackingType 4 at 1.6 and 1 at 1.7) runs in about a second.
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { adoptAsLoaded, forbidDefaultVersion, loadGameData, newestVersion, versionOf } from "@efsim/data";
+import type { GameData } from "@efsim/engine";
+import { fixtureData, readLogFixture, snapshotEntry, type LogFixture } from "@efsim/logs";
+
+const ROOT = new URL("..", import.meta.url).pathname;
+const LOGS = join(ROOT, "packages/logs/src");
+
+/** Top-level parameters of a parameter list (split at depth-0 commas). */
+function topParams(params: string): string[] {
+  const out: string[] = [];
+  let [depth, cur] = [0, ""];
+  for (let i = 0; i < params.length; i++) {
+    const c = params[i] as string;
+    if ("({[<".includes(c)) depth++;
+    else if (")}]".includes(c) || (c === ">" && params[i - 1] !== "=")) depth--;
+    if (c === "," && depth === 0) [out[out.length], cur] = [cur.trim(), ""];
+    else cur += c;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+
+function closeOf(text: string, open: number): number {
+  let depth = 0;
+  for (let i = open; i < text.length; i++) {
+    if ("({[".includes(text[i] as string)) depth++;
+    else if (")}]".includes(text[i] as string)) depth--;
+    if (depth === 0) return i;
+  }
+  return -1;
+}
+
+/** Each exported function taking the game data and fixtures, with what's wrong with how it takes their version. */
+function offenders(): string[] {
+  const out: string[] = [];
+  for (const f of readdirSync(LOGS).filter((x) => x.endsWith(".ts") && x !== "fixturedata.ts")) {
+    const text = readFileSync(join(LOGS, f), "utf8");
+    for (const m of text.matchAll(/^export (?:async )?function (\w+)(?:<[^(]*>)?\(/gm)) {
+      const open = (m.index ?? 0) + m[0].length - 1;
+      const close = closeOf(text, open);
+      const params = topParams(text.slice(open + 1, close));
+      const data = params.find((p) => /^(data|raw)\??: GameData(\s|$)/.test(p));
+      if (!data || !params.some((p) => /LogFixture|DevFixture/.test(p))) continue;
+      const dn = data.split(/\??:/)[0] as string;
+      // The body: the first line after the signature's close that ends in "{" and is no return type's object.
+      const after = text.slice(close + 1).split("\n");
+      let depth = 0;
+      let start = 0;
+      for (; start < after.length; start++) {
+        const line = after[start] as string;
+        for (let i = 0; i < line.length; i++) depth += "({[<".includes(line[i] as string) ? 1 : ")}]".includes(line[i] as string) || (line[i] === ">" && line[i - 1] !== "=") ? -1 : 0;
+        if (/\{\s*$/.test(line) && depth === 1 && !/[:|&]\s*\{\s*$/.test(line)) break;
+      }
+      const lines = after.slice(start + 1);
+      const end = lines.findIndex((l) => l === "}");
+      const body = lines.slice(0, end < 0 ? undefined : end).join("\n");
+      const single = params.find((p) => /^\w+\??: (LogFixture|Pick<LogFixture,[^>]*>)(\s*=.*)?$/.test(p));
+      const list = params.find((p) => /LogFixture|DevFixture/.test(p))?.split(/\??:/)[0] as string;
+      if (single) {
+        const fx = single.split(/\??:/)[0] as string;
+        if (single.startsWith(`${fx}: Pick<`) && !single.includes("provenance")) out.push(`${f} ${m[1]}: its fixture is a Pick without provenance: add "provenance" and start with fixtureData`);
+        else if (!new RegExp(`^\\s*(if \\(\\w+\\) )?${dn} = fixtureData\\(${dn}, ${fx}\\);`).test(body)) out.push(`${f} ${m[1]}: doesn't start with ${dn} = fixtureData(${dn}, ${fx})`);
+      } else if (!/fixtureData\(/.test(body) && !new RegExp(`\\(${dn}, ${list}[,)]`).test(body)) {
+        // A list of fixtures, a `{ fx }` log or a reader: fixtureData per fixture, or the list passed on to a function that does.
+        out.push(`${f} ${m[1]}: takes fixtures (${params.filter((p) => /LogFixture|DevFixture/.test(p)).join("; ").slice(0, 80)}) but never calls fixtureData nor passes them on`);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * The newest data with every field but its provenance throwing, taken as the loaded newest data itself (adoptAsLoaded:
+ * fixtureData moves only data the loader made; the loaded object is frozen by tests/setup-shared-data.ts).
+ */
+function poisonedNewest(): GameData {
+  const newest = loadGameData(newestVersion());
+  const poison: Record<string, unknown> = {};
+  for (const key of Object.keys(newest)) {
+    if (key === "provenance") poison[key] = newest.provenance;
+    else
+      Object.defineProperty(poison, key, {
+        enumerable: true,
+        get() {
+          throw new Error(`a replay path read the newest data's ${key}`);
+        },
+      });
+  }
+  return adoptAsLoaded(poison as unknown as GameData, newest);
+}
+
+afterEach(() => forbidDefaultVersion(false));
+
+describe("replays read their fixture's game version", () => {
+  it("every exported function of packages/logs taking the game data and a fixture takes the fixture's version (fixtureData)", () => {
+    expect(offenders()).toEqual([]);
+  });
+
+  it("a 1.6 log's whole check (6339) reads only the 1.6 data, handed the newest poisoned and the default forbidden", () => {
+    const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-63398339803e.json"));
+    expect(versionOf(fx)).toBe("1.6");
+    expect(newestVersion()).not.toBe("1.6");
+    const own = snapshotEntry(loadGameData("1.6"), fx);
+    // A hand-made copy isn't the loader's: fixtureData refuses to move it rather than lose what was changed in it.
+    expect(() => fixtureData({ ...loadGameData(newestVersion()) }, fx)).toThrow(/derived by hand/);
+    const poison = poisonedNewest();
+    expect(() => poison.kits).toThrow(/a replay path read/);
+    forbidDefaultVersion(true);
+    expect(() => loadGameData()).toThrow(/forbidDefaultVersion/);
+    const viaPoison = snapshotEntry(poison, fx);
+    forbidDefaultVersion(false);
+    expect(viaPoison.counts).toEqual(own.counts);
+    expect(viaPoison.totals).toEqual(own.totals);
+  });
+
+  it("the same log replayed as a 1.7 one differs (Lustrous Carmine's stacking), so the run above can tell", () => {
+    const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-63398339803e.json"));
+    const as17: LogFixture = { ...fx, provenance: { ...fx.provenance, dataVersion: "1.7" } };
+    const a = snapshotEntry(loadGameData("1.6"), fx);
+    const b = snapshotEntry(loadGameData("1.6"), as17);
+    expect(JSON.stringify(b.counts)).not.toBe(JSON.stringify(a.counts));
+  });
+});
+

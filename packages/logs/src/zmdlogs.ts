@@ -88,8 +88,11 @@ export interface LogFixture {
     readonly battleId: string;
     readonly parserVersion: string;
     readonly inGame: true;
+    /** The battle's start (the detail's battleStartAt): the game version it was played on (@efsim/data versionOf). */
     readonly measured: string;
     readonly verifiedAgainst: Record<string, string>;
+    /** The kept game version, where the battle's start can't tell it (inside a release window): docs/design/data.md#game-versions. */
+    readonly dataVersion?: string;
     readonly notes: readonly string[];
   };
   readonly enemy: { readonly id: string; readonly level: number };

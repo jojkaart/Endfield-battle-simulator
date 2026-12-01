@@ -28,6 +28,14 @@ const byReading = new WeakMap<GameData, Map<string, GameData>>();
 const curveOf = new WeakMap<GameData, { readonly raw: GameData; readonly reading: string }>();
 
 /**
+ * The data a withCurveReading copy was made from and its reading; undefined for data that isn't one (packages/data
+ * fixtureData moves a copy to another game version by its raw data, then reads the curve again).
+ */
+export function curveReadingOf(data: GameData): { readonly raw: GameData; readonly reading: string } | undefined {
+  return curveOf.get(data);
+}
+
+/**
  * The game data with every ComboSkill slow-down resampled under the readings' combo-curve (the data itself under its
  * default, `guess`, or when it already is that reading's). Memoised per data and reading: one copy per variant.
  */

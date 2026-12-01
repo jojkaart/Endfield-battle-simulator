@@ -12,6 +12,7 @@ import {
   type CritMode, type DamageOptions, type DamageTarget, type GameData, type KitBuff, type KitHit, type LandedHit, type LandingInputs, type LandingTarget, type Modifier, type SkillType,
 } from "@efsim/engine";
 import { affixesAsChild } from "@efsim/data";
+import { fixtureData, readsIn, type RunVersion } from "./fixturedata.ts";
 import { type AbsentLanding, type LogEffect, type LogFixture, type LogHit } from "./zmdlogs.ts";
 import type { BuffReplay, Fact, ReplayCastFacts } from "./buffreplay.ts";
 import type { Assumption } from "./assumptions.ts";
@@ -27,9 +28,9 @@ import { assignTargets, enemyUnit, gapsWithTargetsLeft, isStatusModifier, keepsK
  * buff (affixesAsChild: Ardelia's Arts and Physical Susceptibility children). Without the latter the log's entries
  * counted as buffs no kit defines and were added to the engine's own (4e36, c3c7: Si's hits ×1.28 / 1.56, ×1.24 / 1.48).
  */
-export function loggedNames(def: Pick<KitBuff, "gameBuff" | "loggedAs">): string[] {
+export function loggedNames(at: RunVersion, def: Pick<KitBuff, "gameBuff" | "loggedAs">): string[] {
   const own = [...(def.gameBuff ? [def.gameBuff] : []), ...(def.loggedAs ?? [])];
-  return [...new Set([...own, ...own.flatMap((g) => [...(buffFile(g)?.affixes ?? []), ...affixesAsChild(g)])])];
+  return [...new Set([...own, ...own.flatMap((g) => [...(buffFile(at, g)?.affixes ?? []), ...readsIn(at, () => affixesAsChild(g))])])];
 }
 
 /** The team's kit buffs (their own and what they wear) and the game buffs a log lists each under (loggedNames). */
@@ -42,7 +43,8 @@ export interface TeamBuffNames {
   readonly byGameBuff: ReadonlyMap<string, readonly string[]>;
 }
 
-export function teamBuffNames(data: GameData, fx: Pick<LogFixture, "team">): TeamBuffNames {
+export function teamBuffNames(data: GameData, fx: Pick<LogFixture, "team" | "provenance">): TeamBuffNames {
+  data = fixtureData(data, fx);
   const defs = new Map<string, KitBuff>();
   const ofKitBuff = new Map<string, string[]>();
   const byGameBuff = new Map<string, string[]>();
@@ -50,7 +52,7 @@ export function teamBuffNames(data: GameData, fx: Pick<LogFixture, "team">): Tea
     for (const def of effectiveKit(data, b)?.buffs ?? []) {
       const key = `${b.operator}:${def.id}`;
       defs.set(key, def);
-      const names = loggedNames(def);
+      const names = loggedNames(data, def);
       ofKitBuff.set(key, names);
       for (const g of names) byGameBuff.set(g, [...(byGameBuff.get(g) ?? []), key]);
     }
@@ -72,6 +74,7 @@ export function engineModels(names: TeamBuffNames, buff: string): boolean {
 
 /** The effects of a logged hit (inside it, or at its boundary) that the engine doesn't model and the log supplies: buffs no kit defines, not the timeline's statuses, not the hitter's food its panel has. */
 export function logOnly(data: GameData, fx: LogFixture, names: TeamBuffNames, hit: LogHit): { effects: LogEffect[]; boundary: LogEffect[] } {
+  data = fixtureData(data, fx);
   const h = withoutOwnFood(data, fx, hit);
   const staged = listsGivers(fx);
   const keep = (e: LogEffect) => !engineModels(names, e.buff) || (staged && stageStatus(e));
@@ -166,6 +169,7 @@ export interface EngineCheck {
 }
 
 export function engineCheck(data: GameData, fx: LogFixture, replay: BuffReplay): EngineCheck {
+  data = fixtureData(data, fx);
   return { data, fx, target: { enemy: fx.enemy.id, level: fx.enemy.level }, names: teamBuffNames(data, fx), caps: kitStackCaps(data, teamPanels(data, fx).panels), replay };
 }
 
@@ -215,7 +219,7 @@ function categoryOf(inputs: LandingInputs, hit?: KitHit): HitCategory {
  * accounts for (same zone, element and value: a log name several kit buffs share, e.g. one affix for two operators'
  * Susceptibility), as modifiers for the hit's category.
  */
-export function loggedEntries(c: Pick<EngineCheck, "names" | "caps">, effects: readonly LogEffect[], gameBuffs: ReadonlySet<string>, kept: readonly Modifier[], category: HitCategory): Modifier[] {
+export function loggedEntries(c: Pick<EngineCheck, "names" | "caps" | "data">, effects: readonly LogEffect[], gameBuffs: ReadonlySet<string>, kept: readonly Modifier[], category: HitCategory): Modifier[] {
   const pool = [...kept];
   const out: LogEffect[] = [];
   for (const e of effects) {
@@ -224,7 +228,7 @@ export function loggedEntries(c: Pick<EngineCheck, "names" | "caps">, effects: r
     if (i >= 0) pool.splice(i, 1);
     else out.push(e);
   }
-  return logModifiers(out, category, c.caps);
+  return logModifiers(c.data, out, category, c.caps);
 }
 
 /** One group of alternatives a reading may take (the first: none), each with its assumption and what it changes. */
@@ -334,6 +338,7 @@ export interface ReadingBasis {
 export type CheckSide = Pick<EngineCheck, "data" | "fx" | "names" | "caps">;
 
 export function checkSide(data: GameData, fx: LogFixture): CheckSide {
+  data = fixtureData(data, fx);
   return { data, fx, names: teamBuffNames(data, fx), caps: kitStackCaps(data, teamPanels(data, fx).panels) };
 }
 
@@ -350,8 +355,8 @@ export function primaryParts(c: CheckSide, unjudgedKitBuffs: ReadonlyMap<string,
   const snapshotOwn = snapshotOf ? logOnly(c.data, c.fx, c.names, snapshotOf) : null;
   const logMods = (effects: readonly LogEffect[], cat: HitCategory) =>
     snapshotOwn
-      ? [...logModifiers(effects, cat, c.caps).filter((m) => !SNAPSHOT_ZONES.has(m.zone)), ...logModifiers(snapshotOwn.effects, cat, c.caps).filter((m) => SNAPSHOT_ZONES.has(m.zone))]
-      : logModifiers(effects, cat, c.caps);
+      ? [...logModifiers(c.data, effects, cat, c.caps).filter((m) => !SNAPSHOT_ZONES.has(m.zone)), ...logModifiers(c.data, snapshotOwn.effects, cat, c.caps).filter((m) => SNAPSHOT_ZONES.has(m.zone))]
+      : logModifiers(c.data, effects, cat, c.caps);
   // The engine's modifiers (kit buffs, statuses, Link, the finisher), without kit buffs the replay can't judge: their
   // state is the log's; and the stage's factor at the hit (LogFixture.stageFactors), in every reading.
   const engine = [...(inputs.options.modifiers?.filter((m) => !isLog(m)) ?? []), ...stageModifiers(c.fx, hit.t)];
@@ -609,7 +614,7 @@ export function readingBasis(c: EngineCheck, hit: LogHit, place: HitPlace): Read
   // Log-only buffs starting or ending at the hit (the log can't say whether they applied).
   // (With part of a repeated buff's instances last: several crits at one instant start several layers.)
   const boundary = [...boundarySubsets(own.boundary), ...boundarySubsets(own.boundary, true)].filter((b) => b.label !== null);
-  if (boundary.length) groups.push([NONE, ...boundary.map((b): Alternative => ({ assumption: { kind: "boundary", label: b.label as string, buffs: [...new Set(b.effects.map((e) => e.buff))] }, apply: (o) => replaceMods(o, (mods) => [...mods, ...logModifiers(b.effects, category, c.caps)]) }))]);
+  if (boundary.length) groups.push([NONE, ...boundary.map((b): Alternative => ({ assumption: { kind: "boundary", label: b.label as string, buffs: [...new Set(b.effects.map((e) => e.buff))] }, apply: (o) => replaceMods(o, (mods) => [...mods, ...logModifiers(c.data, b.effects, category, c.caps)]) }))]);
   // A layered kit buff the replay can't judge, whose layers the log lists as one entry: at each count up to its maximum.
   for (const g of unjudgedLayered(c, hit, unjudgedNames)) {
     const source = `log buff ${g.buff}`;
@@ -640,7 +645,7 @@ function unjudgedLayered(c: EngineCheck, hit: LogHit, unjudgedNames: ReadonlySet
   for (const e of hit.effects) counts.set(`${e.buff}|${e.zone}|${e.element}`, (counts.get(`${e.buff}|${e.zone}|${e.element}`) ?? 0) + 1);
   for (const buff of new Set(hit.effects.map((e) => e.buff))) {
     if (!unjudgedNames.has(buff) || [...counts].some(([k, n]) => k.startsWith(`${buff}|`) && n !== 1)) continue;
-    const st = buffFile(buff)?.stacking;
+    const st = buffFile(c.data, buff)?.stacking;
     if (st?.type !== 8 && st?.type !== 10) continue;
     const kitBuff = (c.names.byGameBuff.get(buff) ?? []).find((k) => c.replay.unjudgedKitBuffs.has(k));
     if (kitBuff === undefined) continue;
@@ -700,7 +705,7 @@ export function logDifferences(c: EngineCheck, hit: LogHit, landing: LandedHit &
   for (const k of listedKits) if (!groups.some((g) => g.has(k))) add(k);
   for (const g of groups) {
     const names = new Set([...g].flatMap((k) => c.names.ofKitBuff.get(k) ?? []));
-    const once = [...names].some((n) => buffFile(n)?.stacking.type === 8);
+    const once = [...names].some((n) => buffFile(c.data, n)?.stacking.type === 8);
     const mine = engine.filter((m) => g.has(keyOf(m)) && m.zone !== "attribute" && m.zone !== "critRate" && m.zone !== "critDamage").map((m) => ({ ...m, once }));
     const logged = hit.effects.filter((e) => names.has(e.buff)).map((e) => ({ ...e, once }));
     const [ei, li] = [instancesOf(mine), instancesOf(logged)];
@@ -1117,6 +1122,7 @@ export function enemyAwaySpans(fx: LogFixture, reading: string | undefined): { r
  * value.
  */
 export function lastLifeKilled(data: GameData, fx: LogFixture): boolean {
+  data = fixtureData(data, fx);
   const max = data.enemies[fx.enemy.id]?.levels[fx.enemy.level - 1]?.[Attr.MaxHp];
   if (!max) return false;
   const total = fx.hits.reduce((s, h) => s + h.value, 0);
@@ -1146,6 +1152,7 @@ const STAGE_KILL_NEAR = 2e-5;
  * 4e-5 of the total wide, the multiples 0.01 × Max HP apart).
  */
 export function stageScaledKill(data: GameData, fx: LogFixture): boolean {
+  data = fixtureData(data, fx);
   const max = data.enemies[fx.enemy.id]?.levels[fx.enemy.level - 1]?.[Attr.MaxHp];
   if (!max || fx.hits.length === 0) return false;
   const total = fx.hits.reduce((s, h) => s + h.value, 0);

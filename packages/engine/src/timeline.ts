@@ -19,7 +19,7 @@ export { createContext, kitAssumptions, allAssumptions, panelAt, enemyActionsOf,
 export type { EnergyGrantOptions } from "./timeline/resources.ts";
 export { setPoise, refillPoise, holdStagger, staggerFrames } from "./timeline/resources.ts";
 export { breakHold, breakHoldFrames, cutAtResets, holdWorld, pathSlowdowns } from "./timeline/clock.ts";
-export { COMBO_CURVE, COMBO_CURVES, curveScales, withCurveReading } from "./timeline/curves.ts";
+export { COMBO_CURVE, COMBO_CURVES, curveReadingOf, curveScales, withCurveReading } from "./timeline/curves.ts";
 export { exclusiveUntil, earliestStart, enhancedBasic, ownHitsLanded, skillAvailable, startGateWords } from "./timeline/timing.ts";
 export { landingDamage, nextRandom, recomputeHit } from "./timeline/landing.ts";
 export { TEAMMATE_PAUSE_FRAMES } from "./timeline/teammates.ts";

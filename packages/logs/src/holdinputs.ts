@@ -12,6 +12,7 @@ import { loggedNames } from "./enginecheck.ts";
 import { worldMs, type Placement, type TimeStop } from "./logcasts.ts";
 import { gapsWithin, pausedBound, HOLD_BOUND_TOL_MS, notAClock, notAClockWords, refreshedIn, RUN_START_MS, type ClockWhy, type Gap, type HoldBound, type StatusInstance } from "./holds.ts";
 import { type ReplayedCast, frameOf } from "./castassembly.ts";
+import type { RunVersion } from "./fixturedata.ts";
 
 /**
  * A logged cast event that is a tick of one of its operator's buffs (KitBuff.ticksLoggedAs) on at `f`, as the state
@@ -440,7 +441,7 @@ export function consumedStatuses(kits: readonly OperatorKit[]): Set<string> {
  * after the expiry hold it too once it lasts) and the next hit of the holder without it (at most). Not a run that ends more than 0.4 s before the replay's expiry (a refresh or cut the replay
  * doesn't make: not a clock) or past HIDDEN_HOLD_SHARE of its life.
  */
-export function runBounds(kitInstances: ReadonlyMap<string, readonly { start: number; end: number; expired: boolean }[]>, defs: ReadonlyMap<string, KitBuff>, ends: LoggedLaneEnds, stops: readonly TimeStop[], why?: ClockWhy[], paused: readonly Gap[] = []): HoldBound[] {
+export function runBounds(at: RunVersion, kitInstances: ReadonlyMap<string, readonly { start: number; end: number; expired: boolean }[]>, defs: ReadonlyMap<string, KitBuff>, ends: LoggedLaneEnds, stops: readonly TimeStop[], why?: ClockWhy[], paused: readonly Gap[] = []): HoldBound[] {
   const out: HoldBound[] = [];
   const seen = new Set<string>();
   const sec = (ms: number) => (ms / 1000).toFixed(2);
@@ -452,9 +453,9 @@ export function runBounds(kitInstances: ReadonlyMap<string, readonly { start: nu
     const holder = def.target === "enemy" ? "enemy" : op;
     // `zmdlogs holds --why`: each instance with the rule that made it a clock or not (ClockWhy); the bounds as before.
     const note = (x: Omit<ClockWhy, "clock" | "holder">) => why?.push({ clock: kitKey, holder, ...x });
-    const skip = notAClock(def, { every: true });
+    const skip = notAClock(at, def, { every: true });
     if (skip) {
-      note({ instance: null, verdict: `not a clock: the kit buff has ${notAClockWords(def, skip)} (its end isn't its own timer's, or the log merges its instances)` });
+      note({ instance: null, verdict: `not a clock: the kit buff has ${notAClockWords(at, def, skip)} (its end isn't its own timer's, or the log merges its instances)` });
       continue;
     }
     for (const w of list) {
@@ -464,7 +465,7 @@ export function runBounds(kitInstances: ReadonlyMap<string, readonly { start: nu
         continue;
       }
       const [S, E] = [msOfFrame(w.start), msOfFrame(w.end)];
-      for (const g of loggedNames(def)) {
+      for (const g of loggedNames(at, def)) {
         const k = `${g}|${owner}`;
         let near = 0;
         for (const r of ends.runs.get(k) ?? []) {
@@ -577,12 +578,12 @@ function nearestRun(r: LoggedLaneEnd, S: number, runs: readonly LoggedLaneEnd[])
  * hold again. (Until 2026-11-23 it was kept a step at a time, to the step's frame and one more, and clamped at the end
  * where a stop held it past: the same ends, measured on every log, one hold-out entry "other", none better or worse.)
  */
-export function heldToLoggedEnds(st: TimelineState, frame: number, ends: LoggedLaneEnds, defs: ReadonlyMap<string, KitBuff>): TimelineState {
+export function heldToLoggedEnds(at: RunVersion, st: TimelineState, frame: number, ends: LoggedLaneEnds, defs: ReadonlyMap<string, KitBuff>): TimelineState {
   if (ends.runs.size === 0) return st;
   let changed = false;
   const buffs = st.buffs.map((b) => {
     if (b.cast !== undefined || b.pinned || !Number.isFinite(b.expiresAt) || b.expiresAt <= st.frame || b.expiresAt > frame) return b;
-    const kept = loggedEndOf(b, ends, defs);
+    const kept = loggedEndOf(at, b, ends, defs);
     if (kept === null || kept.end <= b.expiresAt) return b;
     changed = true;
     // Pinned: the log's end already holds every stop up to it, which the replay's later stops mustn't hold again.
@@ -595,7 +596,7 @@ export function heldToLoggedEnds(st: TimelineState, frame: number, ends: LoggedL
  * The frame an instance ends at by the log (heldToLoggedEnds), or null where the log doesn't decide it; fixed per
  * instance at its own first expiry (LoggedLaneEnds.decided), so the steps that keep it don't move it.
  */
-function loggedEndOf(b: ActiveBuff, ends: LoggedLaneEnds, defs: ReadonlyMap<string, KitBuff>): { readonly end: number } | null {
+function loggedEndOf(at: RunVersion, b: ActiveBuff, ends: LoggedLaneEnds, defs: ReadonlyMap<string, KitBuff>): { readonly end: number } | null {
   const key = `${b.owner}|${b.id}|${b.appliedAt}`;
   const known = ends.decided.get(key);
   if (known !== undefined) return known;
@@ -609,11 +610,11 @@ function loggedEndOf(b: ActiveBuff, ends: LoggedLaneEnds, defs: ReadonlyMap<stri
   if (b.maxInstances !== undefined) return decide(null, "not taken: an instance buff (KitBuff.instances, or stackingType 1: the log may merge its instances)");
   const def = defs.get(`${b.owner}:${b.id}`);
   if (!def) return decide(null, "not taken: no kit buff of that id");
-  const skip = notAClock(def);
-  if (skip !== null) return decide(null, `not taken: the kit buff has ${notAClockWords(def, skip)}`);
+  const skip = notAClock(at, def);
+  if (skip !== null) return decide(null, `not taken: the kit buff has ${notAClockWords(at, def, skip)}`);
   // The run began with this instance (within RUN_START_MS of its application), not a later one the replay missed.
   const [from, latest, until] = [((b.appliedAt * 1000) / FPS) - RUN_START_MS, ((b.appliedAt * 1000) / FPS) + RUN_START_MS, (b.expiresAt * 1000) / FPS];
-  const names = loggedNames(def);
+  const names = loggedNames(at, def);
   const holds = (holder: string) => (def.target === "enemy" ? holder === "enemy" : holder !== "enemy" && reaches(b, holder));
   const lasts: number[] = [];
   for (const g of names) {

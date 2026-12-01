@@ -11,6 +11,7 @@ import { checkLog, engineHits, engineReport, hitPlace, logBuffReplay, verdictCou
 import { placeHits, type Placement } from "./logcasts.ts";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { engineCheck, readingBasis, stageFight, totalsShares, type EngineCheck, type TotalsComparison, type TotalsShares } from "./enginecheck.ts";
+import { fixtureData } from "./fixturedata.ts";
 
 /** One fight's check, composed once (composeCheck): what the snapshots and the hit records both read. */
 export interface CheckComposition {
@@ -28,6 +29,7 @@ export interface CheckComposition {
 
 /** The check of a fight under `assume`'s readings: placement, replay, the engine's readings and the verdicts. */
 export function composeCheck(raw: GameData, fx: LogFixture, opts: Pick<ReplayOptions, "assume" | "cutCasts"> = {}): CheckComposition {
+  raw = fixtureData(raw, fx);
   // Engine assumption combo-curve: the log tools' stop lists and the replay's timeline on the same resampled curve.
   const data = withCurveReading(raw, opts.assume);
   const placement = placeHits(data, fx, opts.assume);
@@ -139,6 +141,7 @@ export interface SnapshotEntry {
 
 /** A log's snapshot entry: the replay of its casts (under `assume`'s readings), the engine's readings, the check's verdicts, their counts and the totals' errors. */
 export function snapshotEntry(raw: GameData, fx: LogFixture, opts: Pick<ReplayOptions, "assume"> = {}): SnapshotEntry {
+  raw = fixtureData(raw, fx);
   const { data, replay, byHit, verdicts } = composeCheck(raw, fx, opts);
   const counts = verdictCounts(fx, verdicts);
   const report = engineReport(data, fx, replay, byHit, verdicts);

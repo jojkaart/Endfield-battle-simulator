@@ -1,6 +1,7 @@
 export * from "./errors.ts";
 export * from "./json.ts";
 export * from "./checkout.ts";
+export * from "./versions.ts";
 export * from "./sources.ts";
 export * from "./cache.ts";
 export * from "./crossCheck.ts";

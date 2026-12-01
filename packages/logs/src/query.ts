@@ -23,6 +23,7 @@ import { castEventOf, distinctCasts, mergeMs, placeHits, worldMs, type LoggedCas
 import type { DevFixture } from "./logs.ts";
 import type { LogCast, LogEffect, LogFixture, LogHit } from "./zmdlogs.ts";
 import { operatorLabel, secondsText as s, shortSkill } from "./labels.ts";
+import { fixtureData } from "./fixturedata.ts";
 
 const msOf = (frames: number) => (frames * 1000) / FPS;
 
@@ -44,11 +45,13 @@ export type { ReplayTimeStop } from "./castassembly.ts";
  * `tickRead` (`casts`, `worldtime` without the replay say so). replayTimeStopsWithTicks also returns those casts.
  */
 export function replayTimeStops(data: GameData, fx: LogFixture, placement: Placement = placeHits(data, fx), replay?: Pick<BuffReplay, "made">): ReplayTimeStop[] {
+  data = fixtureData(data, fx);
   return replayTimeStopsWithTicks(data, fx, placement, replay).stops;
 }
 
 /** replayTimeStops and, with the replay, the hitless events it read as a buff's tick (replayStops `ticks`: no stop). */
 export function replayTimeStopsWithTicks(data: GameData, fx: LogFixture, placement: Placement = placeHits(data, fx), replay?: Pick<BuffReplay, "made">): ReturnType<typeof replayStops> {
+  data = fixtureData(data, fx);
   const kits = fx.team.flatMap((b) => {
     const k = effectiveKit(data, b);
     return k ? [k] : [];
@@ -123,6 +126,7 @@ const EVENT_LEAD_MS = 2500;
  * that follow within the skill's duration). Triggers' hits (talents, weapons) aren't casts and aren't listed.
  */
 export function loggedSkillInstances(data: GameData, fx: LogFixture, opts: { readonly operator?: string; readonly placement?: Placement } = {}): SkillInstance[] {
+  data = fixtureData(data, fx);
   const placement = opts.placement ?? placeHits(data, fx);
   const casts = distinctCasts(placement);
   const ofCast = (c: LoggedCast): LoggedCast | undefined => (casts.includes(c) ? c : casts.find((d) => d.operator === c.operator && d.skillId === c.skillId && Math.abs(d.start - c.start) <= mergeMs(placement, c.skillId)));
@@ -179,6 +183,7 @@ export function loggedSkillInstances(data: GameData, fx: LogFixture, opts: { rea
 
 /** `zmdlogs instances`: a fight's skill instances, one line each. */
 export function instancesView(data: GameData, fx: LogFixture, opts: { readonly operators?: readonly string[]; readonly kind?: string } = {}): string {
+  data = fixtureData(data, fx);
   const all = loggedSkillInstances(data, fx).filter((i) => (!opts.operators?.length || opts.operators.includes(i.operator)) && (!opts.kind || i.kind === opts.kind));
   const hitTimes = fx.hits.map((h) => h.t).sort((a, b) => a - b);
   const lines = all.map((i) => {
@@ -298,6 +303,7 @@ export function castsWithinGrain(fx: Pick<LogFixture, "casts">, sp: ReturnType<t
  * and the cast events within it (round 16); with `world`, each run's length in world time too.
  */
 export function lanesView(data: GameData, fx: LogFixture, buff?: RegExp, opts: { readonly world?: boolean } = {}): string {
+  data = fixtureData(data, fx);
   const lanes = buffLanes(fx, buff);
   const stops = opts.world ? replayTimeStops(data, fx) : [];
   const moments = logMoments(fx);
@@ -322,6 +328,7 @@ export function lanesView(data: GameData, fx: LogFixture, buff?: RegExp, opts: {
  * longer than its duration" question (round 5: three agents wrote it as a scratch script).
  */
 export function worldTimeView(data: GameData, fx: LogFixture, from: number, to: number, replay?: Pick<BuffReplay, "made">, placement: Placement = placeHits(data, fx)): string {
+  data = fixtureData(data, fx);
   if (!(to > from)) throw new Error("zmdlogs worldtime takes <from s> <to s> with to after from");
   // With the replay (the CLI's), the hold placement's own list: an event the replay read as a buff's tick holds nothing
   // and gets a line without frames (round 15, bursts-and-cooldowns report point 1).
@@ -359,6 +366,7 @@ export interface ListedBuff {
 
 /** Every game buff a fight's hits list (effects and boundary effects), with what it stands for in the team's kits. */
 export function listedGameBuffs(data: GameData, fx: LogFixture, buff?: RegExp): ListedBuff[] {
+  data = fixtureData(data, fx);
   const names = teamBuffNames(data, fx);
   const lanes = buffLanes(fx, buff);
   const by = new Map<string, BuffLane[]>();
@@ -381,7 +389,7 @@ export function listedGameBuffs(data: GameData, fx: LogFixture, buff?: RegExp): 
 export function buffsView(data: GameData, logs: readonly DevFixture[], opts: { readonly buff?: RegExp; readonly operators?: readonly string[] } = {}): string {
   const rows = new Map<string, { hits: number; logs: Set<string>; lanes: number; sources: Set<string>; hitters: Set<string>; values: Set<number>; kit: Map<string, string>; status: boolean }>();
   for (const d of logs) {
-    for (const b of listedGameBuffs(data, d.fx, opts.buff)) {
+    for (const b of listedGameBuffs(fixtureData(data, d.fx), d.fx, opts.buff)) {
       if (opts.operators?.length && !b.sources.some((x) => opts.operators?.includes(x)) && !b.kitBuffs.some((k) => opts.operators?.includes(k.key.split(":")[0] as string))) continue;
       const r = rows.get(b.buff) ?? { hits: 0, logs: new Set<string>(), lanes: 0, sources: new Set<string>(), hitters: new Set<string>(), values: new Set<number>(), kit: new Map<string, string>(), status: b.engineStatus };
       r.hits += b.hits;
@@ -429,6 +437,7 @@ export interface Item {
 
 /** The items a selector picks in a fight (`operators`: only theirs). */
 export function selectItems(data: GameData, fx: LogFixture, sel: Selector, operators: readonly string[] = [], cache: { instances?: SkillInstance[] } = {}): Item[] {
+  data = fixtureData(data, fx);
   const mine = (op: string) => !operators.length || operators.includes(op);
   if (sel.what === "cast") {
     cache.instances ??= loggedSkillInstances(data, fx);
@@ -480,9 +489,10 @@ export function census(data: GameData, fixtures: readonly DevFixture[], o: Censu
   const offsets: number[] = [];
   for (const d of fixtures) {
     const cache: { instances?: SkillInstance[] } = {};
-    const items = selectItems(data, d.fx, o.select, o.operators, cache);
+    const fd = fixtureData(data, d.fx);
+    const items = selectItems(fd, d.fx, o.select, o.operators, cache);
     if (!items.length) continue;
-    const near = o.near ? selectItems(data, d.fx, o.near, o.nearOperators, cache) : [];
+    const near = o.near ? selectItems(fd, d.fx, o.near, o.nearOperators, cache) : [];
     let n = 0;
     const rows: string[] = [];
     for (const it of items) {
@@ -520,6 +530,7 @@ export interface ControlSpan {
  * another operator). Empty when no hit names anyone.
  */
 export function controlSpans(data: GameData, fx: LogFixture, placement: Placement = placeHits(data, fx)): ControlSpan[] {
+  data = fixtureData(data, fx);
   const kits = fx.team.flatMap((b) => {
     const k = effectiveKit(data, b);
     return k ? [k] : [];
@@ -532,6 +543,7 @@ export function controlSpans(data: GameData, fx: LogFixture, placement: Placemen
 
 /** `zmdlogs control`: the control spans, and every skill instance with the operator controlled at its start. */
 export function controlView(data: GameData, fx: LogFixture, opts: { readonly operators?: readonly string[] } = {}): string {
+  data = fixtureData(data, fx);
   const placement = placeHits(data, fx);
   const spans = controlSpans(data, fx, placement);
   const at = (t: number) => spans.find((x) => x.from <= t && (x.to === null || t < x.to))?.operator;
@@ -570,7 +582,7 @@ export function cadenceView(data: GameData, logs: readonly DevFixture[], operato
       } else groups.push({ t: h.t, last: h.t, n: 1, value: h.value });
     }
     if (!groups.length) continue;
-    const stops = replayTimeStops(data, fx);
+    const stops = replayTimeStops(fixtureData(data, fx), fx);
     out.push(`  ${d.short}: ${groups.length} group(s)`);
     for (const [i, g] of groups.entries()) {
       const prev = groups[i - 1];

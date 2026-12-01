@@ -27,6 +27,7 @@ import { join } from "node:path";
 import { Slot, type Element, type PhysicalStatus, type Predicate, type Zone } from "@efsim/engine/core";
 import { parseJsonExact } from "./json.ts";
 import { sourceDir } from "./sources.ts";
+import { versionCache } from "./versions.ts";
 import { isSkillFileListed, skillFilePath } from "./skillData.ts";
 import { isBuffFileListed } from "./buffData.ts";
 
@@ -370,17 +371,16 @@ function buffPath(id: string): string {
   return join(sourceDir("rmxlinux"), "Json", "BuffData", `${id}.json`);
 }
 
-let inflictionTagCache: Map<number, InflictionElement> | null = null;
-/** Infliction stacks carry a tag per element (BuffData buff_common_energy_shard_attached_<element> applyTags). */
+const inflictionTagCache = versionCache<number, InflictionElement>();
+/** Infliction stacks carry a tag per element (BuffData buff_common_energy_shard_attached_<element> applyTags); per game version. */
 function inflictionTags(): Map<number, InflictionElement> {
-  if (inflictionTagCache) return inflictionTagCache;
-  const map = new Map<number, InflictionElement>();
+  const map = inflictionTagCache.get();
+  if (map.size) return map;
   for (const el of INFLICTION) {
     const id = `buff_common_energy_shard_attached_${el}`;
     if (!isBuffFileListed(id) || !existsSync(buffPath(id))) continue;
     for (const t of (readJson(buffPath(id))["applyTags"] ?? []) as Obj[]) if (typeof t["tagId"] === "number") map.set(t["tagId"], el);
   }
-  inflictionTagCache = map;
   return map;
 }
 

@@ -10,6 +10,7 @@ import { teamBuffNames } from "./enginecheck.ts";
 import type { HitRecord } from "./hitexport.ts";
 import { hitOfRecord } from "./listingview.ts";
 import type { LogFixture } from "./zmdlogs.ts";
+import { fixtureData } from "./fixturedata.ts";
 
 /** A reading this close to the logged value fits it (|logged − reading| ≤ max(1, this share of logged)). */
 export const BOUNDARY_FIT = 0.001;
@@ -48,7 +49,7 @@ export function boundaryRows(data: GameData, records: readonly HitRecord[], fixt
     if (!of) {
       const fx = fixtureOf(r.fixture);
       hitOf.set(r.fixture, (of = hitOfRecord(fx)));
-      namesOf.set(r.fixture, teamBuffNames(data, fx));
+      namesOf.set(r.fixture, teamBuffNames(fixtureData(data, fx), fx));
     }
     const h = of(r);
     const names = namesOf.get(r.fixture);

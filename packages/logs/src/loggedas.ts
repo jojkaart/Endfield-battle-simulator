@@ -12,6 +12,7 @@
 import type { GameData } from "@efsim/engine";
 import { logOnly, teamBuffNames } from "./enginecheck.ts";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
+import { fixtureData } from "./fixturedata.ts";
 
 /** A kit buff and an unmapped listed game buff with the same effect at some hits. */
 export interface LoggedAsPair {
@@ -46,6 +47,7 @@ const equipmentOf = (id: string) => (id.includes(".") ? id.slice(0, id.indexOf("
  * or named under its equipment's id (`buff_wpn_sword_0021_valid` for `wpn_sword_0021.ready`).
  */
 export function loggedAsPairs(data: GameData, fx: LogFixture, landingOf: (h: LogHit) => { readonly modifiers: readonly ScreenModifier[] } | null): LoggedAsPair[] {
+  data = fixtureData(data, fx);
   const names = teamBuffNames(data, fx);
   const pairs = new Map<string, { kitBuff: string; gameBuff: string; hits: number; first: number }>();
   for (const h of [...fx.hits].sort((a, b) => a.t - b.t)) {

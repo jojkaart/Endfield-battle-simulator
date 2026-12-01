@@ -6,6 +6,7 @@
 import { applyToEnemy, computeStats, expireStatus, FPS, effectiveKit, hitAvailable, hitEffects, kitHitEntries, NO_STATUS, readingDoesNotApply, resolveApplication, statusEventKey, type EnemyStatus, type GameData, type KitHit, type Predicate, type StatusEvent } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { castFrames, castTimeStops, placeHits, type Placement, type TimeStop } from "./logcasts.ts";
+import { fixtureData } from "./fixturedata.ts";
 
 /**
  * Reactions show up in logs at the hit that caused them. A logged event
@@ -110,6 +111,7 @@ function possible(data: GameData, fixture: LogFixture, operator: string, event: 
 }
 
 export function checkReactions(data: GameData, fixture: LogFixture): ReactionCheck {
+  data = fixtureData(data, fixture);
   const hits = [...fixture.hits].sort((a, b) => a.t - b.t);
   let enemy = NO_STATUS;
   const teamKits = fixture.team.flatMap((b) => effectiveKit(data, b) ?? []);

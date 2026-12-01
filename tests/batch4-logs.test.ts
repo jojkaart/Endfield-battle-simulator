@@ -156,7 +156,7 @@ describe("L2: a layered buff's cap through the kit buff that stands for it", () 
   it("falls back to the literal maxStackCnt when no skill in the team sets the cap (Æthertech's damage buff: 4)", () => {
     const e = { buff: "buff_equipsuit_poisedmg_01_damagebuff", zone: "damageBonus" as const, element: null, value: 0.08 };
     const h = { ...logHit(0, "x", 1), effects: [e] };
-    expect(layerVariants(h).map((v) => v.label)).toEqual([null, ...[2, 3, 4].map((n) => `buff_equipsuit_poisedmg_01_damagebuff ×${n} layers`)]);
+    expect(layerVariants(data, h).map((v) => v.label)).toEqual([null, ...[2, 3, 4].map((n) => `buff_equipsuit_poisedmg_01_damagebuff ×${n} layers`)]);
   });
 });
 

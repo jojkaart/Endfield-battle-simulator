@@ -20,6 +20,7 @@ import { unknownFacts } from "./buffreplay.ts";
 import { composeCheck } from "./snapshotentry.ts";
 import { landingMoveCounts, landingMoves } from "./landingmoves.ts";
 import type { CritSource } from "./replaycrits.ts";
+import { fixtureData } from "./fixturedata.ts";
 
 const msOf = (frames: number) => (frames * 1000) / FPS;
 
@@ -217,6 +218,7 @@ export function baseBreakdown(inputs: LandingInputs, hit: KitHit, situation: Sit
 
 /** Every logged hit of a fixture as a record (the multi-target fixtures aren't checked: single-target engine). */
 export function hitRecords(raw: GameData, fx: LogFixture, fixture: string = fx.id, assume: Readonly<Record<string, string>> = {}): HitRecord[] {
+  raw = fixtureData(raw, fx);
   // The snapshots' composition (snapshotentry.ts composeCheck): the same placement, replay (under other readings of
   // open assumptions, `zmdlogs hits --assume`), engine readings and verdicts, so the records are the suite's reading.
   const k = composeCheck(raw, fx, { assume });
@@ -555,7 +557,8 @@ export function exportHits(data: GameData, files: readonly string[], readFixture
   let n = 0;
   for (const f of files) {
     opts.progress?.(`hits ${f}`);
-    for (const r of filterRecords(hitRecords(data, readFixture(f), f, opts.assume), opts)) {
+    const fx = readFixture(f);
+    for (const r of filterRecords(hitRecords(fixtureData(data, fx), fx, f, opts.assume), opts)) {
       out(r);
       n++;
     }

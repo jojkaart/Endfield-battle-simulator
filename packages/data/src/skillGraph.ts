@@ -7,6 +7,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseJsonExact } from "./json.ts";
 import { sourceDir } from "./sources.ts";
+import { versionCache } from "./versions.ts";
 
 export interface DamageSite {
   /** SkillData file ID; battle logs use it as the hit's event key. */
@@ -64,7 +65,7 @@ export function operatorSkillFiles(operator: string): string[] {
     .sort();
 }
 
-const sitesCache = new Map<string, readonly DamageSite[]>();
+const sitesCache = versionCache<string, readonly DamageSite[]>();
 
 /**
  * The damage actions in a SkillData file (its timeline's, with their frames,
@@ -72,7 +73,7 @@ const sitesCache = new Map<string, readonly DamageSite[]>();
  * frames). An error for an ID that is neither. Cached.
  */
 export function damageSites(file: string): readonly DamageSite[] {
-  const cached = sitesCache.get(file);
+  const cached = sitesCache.get().get(file);
   if (cached) return cached;
   const skillPath = join(sourceDir("rmxlinux"), "Json", "SkillData", `${file}.json`);
   const buffPath = join(sourceDir("rmxlinux"), "Json", "BuffData", `${file}.json`);
@@ -87,7 +88,7 @@ export function damageSites(file: string): readonly DamageSite[] {
     walk(group["passiveEventActions"], ["passive"], null, file, out);
   } else if (existsSync(buffPath)) walk(parseJsonExact(readFileSync(buffPath, "utf8")), [], null, file, out);
   else throw new Error(`no SkillData or BuffData file ${file}`);
-  sitesCache.set(file, out);
+  sitesCache.get().set(file, out);
   return out;
 }
 

@@ -196,9 +196,9 @@ describe("log check: stack caps the applying skill sets", () => {
     expect(caps("buff_equipsuit_spellburst_01_physpellup", "max_stack")).toBe(3);
     expect(caps("buff_wpn_lance_0014_damageup", "max_stack")).toBeNull();
     const e = { buff: "buff_equipsuit_spellburst_01_physpellup", zone: "artsIntensity", element: null, value: 16 };
-    const four = [e, e, e, e] as unknown as Parameters<typeof logModifiers>[0];
-    expect(logModifiers(four, null, caps).length).toBe(3);
-    expect(logModifiers(four).length).toBe(4);
+    const four = [e, e, e, e] as unknown as Parameters<typeof logModifiers>[1];
+    expect(logModifiers(data, four, null, caps).length).toBe(3);
+    expect(logModifiers(data, four).length).toBe(4);
   });
 });
 
@@ -231,9 +231,9 @@ describe("log check: what ZMDLogs leaves out (batch 2 K6, batch 3 L1)", () => {
   it("tries a layered buff the log lists once at 1 to its maximum layers", () => {
     const e = { buff: "buff_chr_0005_chen_talent_0_1", zone: "atk" as const, element: null, value: 0.08 };
     const hit = { t: 0, operator: "chr_0005_chen", event: "x", value: 1, crit: false, element: "physical" as const, effects: [e], boundaryEffects: [], unquantified: [] };
-    expect(layerVariants(hit).map((v) => v.label)).toEqual([null, ...[2, 3, 4, 5].map((n) => `buff_chr_0005_chen_talent_0_1 ×${n} layers`)]);
+    expect(layerVariants(data, hit).map((v) => v.label)).toEqual([null, ...[2, 3, 4, 5].map((n) => `buff_chr_0005_chen_talent_0_1 ×${n} layers`)]);
     // Listed twice, the log counts its layers itself.
-    expect(layerVariants({ ...hit, effects: [e, e] })).toHaveLength(1);
+    expect(layerVariants(data, { ...hit, effects: [e, e] })).toHaveLength(1);
   });
 });
 

@@ -230,15 +230,17 @@ describe("the shared clock rules (holds.ts)", () => {
   });
   it("notAClock: the first kit field that makes a buff no clock, `every` only when asked", () => {
     const def = { id: "b", label: "b", target: "self", every: 30 } as never;
-    expect(notAClock(def)).toBeNull();
-    expect(notAClock(def, { every: true })).toBe("every");
+    // A run's game version (RunVersion): data without one reads the newest's files.
+    const at = { provenance: { sources: [] } };
+    expect(notAClock(at, def)).toBeNull();
+    expect(notAClock(at, def, { every: true })).toBe("every");
     // A layered buff's layers are clocks only on their own timers, stackingType 11 (Thermite Cutter's team ATK).
-    expect(notAClock({ id: "b", label: "b", target: "self", maxStacks: 2 } as never)).toBe("maxStacks");
-    expect(notAClock({ id: "b", label: "b", target: "team", maxStacks: 2, gameBuff: "buff_wpn_sword_0012_atk_up" } as never)).toBeNull();
-    expect(notAClock({ id: "b", label: "b", target: "self", maxStacks: 2, gameBuff: "buff_equipsuit_combo_cd01_spellup" } as never)).toBe("maxStacks");
+    expect(notAClock(at, { id: "b", label: "b", target: "self", maxStacks: 2 } as never)).toBe("maxStacks");
+    expect(notAClock(at, { id: "b", label: "b", target: "team", maxStacks: 2, gameBuff: "buff_wpn_sword_0012_atk_up" } as never)).toBeNull();
+    expect(notAClock(at, { id: "b", label: "b", target: "self", maxStacks: 2, gameBuff: "buff_equipsuit_combo_cd01_spellup" } as never)).toBe("maxStacks");
     // Round 24 (the overlap-clock report point 2): the `--why` words name the stacking type judged.
-    expect(notAClockWords({ id: "b", label: "b", target: "self", maxStacks: 2, gameBuff: "buff_equipsuit_combo_cd01_spellup" } as never, "maxStacks")).toBe("`maxStacks` (layered; its game buff buff_equipsuit_combo_cd01_spellup is BuffData stackingType 2: only stackingType 11, layers on their own timers the log lists apart, is a clock)");
-    expect(notAClockWords({ id: "b", label: "b", target: "self", link: true } as never, "link")).toBe("`link`");
+    expect(notAClockWords(at, { id: "b", label: "b", target: "self", maxStacks: 2, gameBuff: "buff_equipsuit_combo_cd01_spellup" } as never, "maxStacks")).toBe("`maxStacks` (layered; its game buff buff_equipsuit_combo_cd01_spellup is BuffData stackingType 2: only stackingType 11, layers on their own timers the log lists apart, is a clock)");
+    expect(notAClockWords(at, { id: "b", label: "b", target: "self", link: true } as never, "link")).toBe("`link`");
   });
 });
 

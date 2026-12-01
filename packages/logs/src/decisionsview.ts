@@ -18,6 +18,7 @@ import { MISSED_ROUNDS, type EarlyCast } from "./replayrun.ts";
 import { lostFacts, type LostFact } from "./lostfacts.ts";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { secondsText as s, shortSkill } from "./labels.ts";
+import { fixtureData } from "./fixturedata.ts";
 
 
 const msOf = (frames: number) => (frames * 1000) / FPS;
@@ -139,6 +140,7 @@ export function batchDecision(data: GameData, b: BatchDisagreement): DecisionLin
  * `zmdlogs decisions --all` counts them per log and `--assume` shows a reading's effect on the batches).
  */
 export function replayDecisions(data: GameData, replay: BuffReplay, fx?: LogFixture): DecisionLine[] {
+  if (fx) data = fixtureData(data, fx);
   const out: DecisionLine[] = [];
   const who = (op: string) => label(data, op);
   if (fx) for (const b of batchDisagreements(fx, replay.hits, landingsOf(replay, fx).byLanding)) out.push(batchDecision(data, b));
@@ -243,7 +245,8 @@ export function decisionsView(data: GameData, logs: readonly { readonly short: s
   for (const [i, { short, fx }] of logs.entries()) {
     opts.progress?.(`decisions: ${short} (${i + 1}/${logs.length})`);
     // Each side's data under its own readings (combo-curve is a reading of the data: logBuffReplay refuses a mix).
-    const plain = withCurveReading(data, {});
+    const fd = fixtureData(data, fx);
+    const plain = withCurveReading(fd, {});
     const base = replayDecisions(plain, logBuffReplay(plain, fx).replay, fx).filter(mine);
     if (!under) {
       const printed = base.filter(shown);
@@ -255,7 +258,7 @@ export function decisionsView(data: GameData, logs: readonly { readonly short: s
       }
       continue;
     }
-    const readData = withCurveReading(data, assume);
+    const readData = withCurveReading(fd, assume);
     const other = replayDecisions(readData, logBuffReplay(readData, fx, { assume }).replay, fx).filter(mine);
     const diff = decisionsDiff(base, other);
     if (!diff.length) continue;

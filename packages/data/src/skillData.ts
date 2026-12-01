@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { arr, at, get, int, num, obj, str, type Ctx } from "./fields.ts";
 import { parseJsonExact } from "./json.ts";
 import { DATA_FILES, sourceDir } from "./sources.ts";
+import { versionCache } from "./versions.ts";
 import { COMBO_CURVE, COMBO_CURVES, type SkillTiming, type SpKind } from "@efsim/engine/core";
 
 export interface RawSkillFile {
@@ -443,7 +444,7 @@ export function reachedFiles(skillId: string, isHelper: (id: string) => boolean,
   return out;
 }
 
-const projectileCache = new Map<string, ReadonlySet<string>>();
+const projectileCache = versionCache<string, ReadonlySet<string>>();
 
 /**
  * The skills a skill's file, or a file it reaches (reachedFiles), launches as projectiles (LaunchProjectile's routed
@@ -451,7 +452,7 @@ const projectileCache = new Map<string, ReadonlySet<string>>();
  * Ability entities (SpawnAbilityEntity) aren't among them.
  */
 export function projectileSkills(skillId: string): ReadonlySet<string> {
-  const cached = projectileCache.get(skillId);
+  const cached = projectileCache.get().get(skillId);
   if (cached) return cached;
   const out = new Set<string>();
   const own = isSkillFileListed(skillId) && existsSync(skillFilePath(skillId)) ? parseJsonExact(readFileSync(skillFilePath(skillId), "utf8")) : null;
@@ -464,7 +465,7 @@ export function projectileSkills(skillId: string): ReadonlySet<string> {
     for (const v of Object.values(o)) walk(v);
   };
   if (own !== null) [own, ...reachedFiles(skillId, () => false).map((f) => f.json)].forEach(walk);
-  projectileCache.set(skillId, out);
+  projectileCache.get().set(skillId, out);
   return out;
 }
 

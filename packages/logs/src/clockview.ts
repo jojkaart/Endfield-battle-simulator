@@ -19,6 +19,7 @@
 
 import { FPS, type GameData } from "@efsim/engine";
 import { operatorId } from "@efsim/data";
+import { fixtureData } from "./fixturedata.ts";
 import { teamBuffNames, type TeamBuffNames } from "./enginecheck.ts";
 import { logBuffReplay } from "./logcheck.ts";
 import { worldMs } from "./logcasts.ts";
@@ -177,6 +178,7 @@ export function kitBuffCandidates(names: Pick<TeamBuffNames, "defs">, kitBuff: s
 
 /** The rows of `kitBuff` (owner:id) in one log; `assume` the readings of the check's replay (its own clock always under hidden-holds=none on top). */
 export function kitBuffClock(data: GameData, fx: LogFixture, kitBuff: string, assume: Readonly<Record<string, string>> = {}): ClockRow[] {
+  data = fixtureData(data, fx);
   const owner = kitBuff.split(":")[0] as string;
   const names = teamBuffNames(data, fx);
   if (!names.defs.has(kitBuff)) {
@@ -221,7 +223,7 @@ export function clockView(data: GameData, logs: readonly DevFixture[], kitBuff: 
   let rows = 0;
   let unlisted = 0;
   for (const d of logs) {
-    const r = kitBuffClock(data, d.fx, kitBuff, assume);
+    const r = kitBuffClock(fixtureData(data, d.fx), d.fx, kitBuff, assume);
     if (!r.length) continue;
     out.push(`  ${d.short}: ${r.length} instance(s)`);
     for (const x of r) {

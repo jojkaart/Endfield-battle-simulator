@@ -10,6 +10,7 @@ import { heldStart, placeHits, worldMs } from "./logcasts.ts";
 import type { DevFixture } from "./logs.ts";
 import { loggedSkillInstances, replayTimeStops } from "./query.ts";
 import { operatorLabel, secondsText as s } from "./labels.ts";
+import { fixtureData } from "./fixturedata.ts";
 
 /** One cast's event lag (eventLags): its first logged cast event less its placed start, in log and world time (ms). */
 export interface EventLag {
@@ -32,9 +33,10 @@ export interface EventLag {
 /** Every placed cast's event lag in these logs (casts placed from hits that have a cast event), these operators only. */
 export function eventLags(data: GameData, logs: readonly DevFixture[], opts: { readonly operators?: readonly string[] } = {}): EventLag[] {
   return logs.flatMap((d) => {
-    const placement = placeHits(data, d.fx);
-    const stops = replayTimeStops(data, d.fx, placement);
-    return loggedSkillInstances(data, d.fx, { placement }).flatMap((i) => {
+    const data_ = fixtureData(data, d.fx);
+    const placement = placeHits(data_, d.fx);
+    const stops = replayTimeStops(data_, d.fx, placement);
+    return loggedSkillInstances(data_, d.fx, { placement }).flatMap((i) => {
       const first = i.events[0];
       if (i.from !== "hits" || first === undefined || (opts.operators?.length && !opts.operators.includes(i.operator))) return [];
       const lag = first - i.start;
@@ -74,15 +76,16 @@ export function eventsAgainstHolds(data: GameData, logs: readonly DevFixture[], 
   const fr = (t: number) => Math.round((t * FPS) / 1000);
   const msOf = (f: number) => (f * 1000) / FPS;
   return logs.flatMap((d) => {
-    const placement = placeHits(data, d.fx);
-    const stops = replayTimeStops(data, d.fx, placement);
+    const data_ = fixtureData(data, d.fx);
+    const placement = placeHits(data_, d.fx);
+    const stops = replayTimeStops(data_, d.fx, placement);
     const firstLanding = new Map<object, { t: number; frame: number }>();
     for (const [h, p] of placement.hits) {
       if (p.frame === undefined) continue;
       const cur = firstLanding.get(p.cast);
       if (!cur || h.t < cur.t) firstLanding.set(p.cast, { t: h.t, frame: p.frame });
     }
-    return loggedSkillInstances(data, d.fx, { placement }).flatMap((i) => {
+    return loggedSkillInstances(data_, d.fx, { placement }).flatMap((i) => {
       if (i.from !== "hits" || i.events[0] === undefined || (opts.operators?.length && !opts.operators.includes(i.operator))) return [];
       const cast = [...firstLanding.keys()].find((c) => (c as { operator: string }).operator === i.operator && Math.abs((c as { start: number }).start - i.start) < 40);
       const first = cast ? firstLanding.get(cast) : undefined;

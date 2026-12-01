@@ -10,6 +10,7 @@ import type { BuffReplay } from "./buffreplay.ts";
 import { tracesTrigger } from "./replayrecord.ts";
 import { operatorLabel, secondsText as s } from "./labels.ts";
 import type { LogFixture } from "./zmdlogs.ts";
+import { fixtureData } from "./fixturedata.ts";
 
 /** How far (ms) a firing and a logged start may be apart and pair. */
 export const STARTS_NEAR_MS = 400;
@@ -57,6 +58,7 @@ export function startPairs(replay: Pick<BuffReplay, "stateAt">, firings: readonl
 
 /** The lines: per trigger key, its pairs and counts (both, replay only, log only; replay only at the SP cap). */
 export function triggerStartLines(data: GameData, fx: LogFixture, replay: Pick<BuffReplay, "triggerTraces" | "stateAt">, specs: readonly string[], buff: RegExp, window: { readonly from?: number; readonly to?: number } = {}): string[] {
+  data = fixtureData(data, fx);
   const out: string[] = [];
   const inWindow = (ms: number) => (window.from === undefined || ms >= window.from) && (window.to === undefined || ms <= window.to);
   for (const spec of specs) {

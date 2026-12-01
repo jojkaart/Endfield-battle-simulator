@@ -8,6 +8,7 @@ import { breakHoldFrames, readingOf, FPS, type KitBuff, type Readings } from "@e
 import type { LogFixture } from "./zmdlogs.ts";
 import { worldMs, type TimeStop } from "./logcasts.ts";
 import { buffFile } from "./logeffects.ts";
+import type { RunVersion } from "./fixturedata.ts";
 
 /**
  * Why a replayed instance is or isn't a clock of the hidden holds (`zmdlogs holds --why`, rossi-gilberta report point
@@ -44,16 +45,16 @@ const OWN_TIMER_LAYERS = 11;
  * layered buff the BuffData stackingType it judged (round 24, the overlap-clock report point 2: whether 458b's layered
  * buff could be a clock took a scratch script over every kit's stacking types).
  */
-export function notAClockWords(def: KitBuff, field: string): string {
+export function notAClockWords(at: RunVersion, def: KitBuff, field: string): string {
   if (field !== "maxStacks") return `\`${field}\``;
-  const type = def.gameBuff ? buffFile(def.gameBuff)?.stacking?.type : undefined;
+  const type = def.gameBuff ? buffFile(at, def.gameBuff)?.stacking?.type : undefined;
   return `\`maxStacks\` (layered; ${def.gameBuff ? `its game buff ${def.gameBuff} is BuffData stackingType ${type ?? "unknown"}` : "no game buff to read a stackingType from"}: only stackingType ${OWN_TIMER_LAYERS}, layers on their own timers the log lists apart, is a clock)`;
 }
 
 /** The first field that makes `def` no clock (NOT_A_CLOCK; `every` too with `opts.every`), or null. */
-export function notAClock(def: KitBuff, opts: { readonly every?: boolean } = {}): string | null {
+export function notAClock(at: RunVersion, def: KitBuff, opts: { readonly every?: boolean } = {}): string | null {
   if (opts.every && def.every !== undefined) return "every";
-  for (const k of NOT_A_CLOCK) if (k === "maxStacks" ? def.maxStacks !== undefined && !(def.gameBuff && buffFile(def.gameBuff)?.stacking?.type === OWN_TIMER_LAYERS) : Boolean(def[k])) return k;
+  for (const k of NOT_A_CLOCK) if (k === "maxStacks" ? def.maxStacks !== undefined && !(def.gameBuff && buffFile(at, def.gameBuff)?.stacking?.type === OWN_TIMER_LAYERS) : Boolean(def[k])) return k;
   return null;
 }
 

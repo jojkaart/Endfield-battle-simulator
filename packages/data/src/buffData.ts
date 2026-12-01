@@ -11,6 +11,7 @@ import { parseJsonExact } from "./json.ts";
 import type { Element, PerfectDodge } from "@efsim/engine/core";
 import { globToRegExp, isSkillFileListed as ALLOWED_SKILL_FILE, slowdownOf } from "./skillData.ts";
 import { DATA_FILES, sourceDir } from "./sources.ts";
+import { versionCache } from "./versions.ts";
 
 export interface RawBuffFile {
   readonly id: string;
@@ -251,7 +252,7 @@ export function readBuffFile(buffId: string): RawBuffFile | null {
   };
 }
 
-let childAffixIndex: Map<string, Set<string>> | null = null;
+const childAffixIndexes = versionCache<"index", Map<string, Set<string>>>();
 
 /**
  * The common affix buffs a battle log lists a buff under when it is the child buff a Susceptibility or Amp action
@@ -263,6 +264,7 @@ let childAffixIndex: Map<string, Set<string>> | null = null;
  * same in zmdlogs-c3c735dbb022.json 18219 ms at 0.24). Every listed BuffData file is scanned once, on first use.
  */
 export function affixesAsChild(buffId: string): string[] {
+  let childAffixIndex = childAffixIndexes.get().get("index");
   if (!childAffixIndex) {
     const index = new Map<string, Set<string>>();
     const dir = join(sourceDir("rmxlinux"), "Json", "BuffData");
@@ -289,7 +291,7 @@ export function affixesAsChild(buffId: string): string[] {
       };
       walk(parseJsonExact(text));
     }
-    childAffixIndex = index;
+    childAffixIndexes.get().set("index", (childAffixIndex = index));
   }
   return [...(childAffixIndex.get(buffId) ?? [])].sort();
 }

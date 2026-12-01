@@ -4,6 +4,7 @@
 
 import { effectiveKit, evalContext, evaluate, kitHitEntries, roundDamage, type Build, type GameData, type KitBuff, type KitHit, type LandedHit, type StatPanel } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
+import { fixtureData } from "./fixturedata.ts";
 
 /**
  * How long before its burst a record may have stopped, in ms. The log doesn't have the record's end: Final Stroke
@@ -68,6 +69,7 @@ function fixedDamageEvents(data: GameData, fx: LogFixture): ReadonlySet<string> 
  * every target's record adds to it), or without a logged hit that applied the buff before the burst.
  */
 export function recordedBurst(data: GameData, fx: LogFixture, member: { readonly build: Build; readonly panel: StatPanel }, burst: LogHit): RecordedBurst {
+  data = fixtureData(data, fx);
   if (fx.hits.some((h) => h.target !== undefined)) return { unknown: "a multi-target log: which hits each target's record took isn't known" };
   const kit = effectiveKit(data, member.build);
   if (!kit) return { unknown: "no kit" };

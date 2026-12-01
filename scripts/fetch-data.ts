@@ -1,27 +1,39 @@
-// Fetches only the game tables the data layer reads (packages/data/tables.json) from the data/ submodules, at the
-// commits this repository pins: a sparse, shallow, blob-filtered checkout of each. Used by CI and the cloud session
-// start hook (scripts/session-start.ts). A full submodule checkout (git submodule update --init data/…) works too and
-// is left alone when it has every file. Round 10 ported it from scripts/fetch-data.sh.
+// Fetches only the game tables the data layer reads (packages/data/tables.json) from the data sources, at the commits
+// this repository pins: a sparse, shallow, blob-filtered checkout of each. Every kept game version
+// (packages/data/versions.json, docs/design/data.md#game-versions): the newest into the data/ submodule folders at
+// the gitlinks (as before), every other version into <main checkout>/node_modules/.cache/efsim/pins/<rmxlinux 12>-<555me 12>/ (git-ignored,
+// shared by every worktree), skipped where a checkout already holds its pins. Used by CI and the cloud session start
+// hook (scripts/session-start.ts). A full submodule checkout (git submodule update --init data/…) works too and is
+// left alone when it has every file. Round 10 ported it from scripts/fetch-data.sh.
 //
-// Usage: node scripts/fetch-data.ts               fetch what is missing (a line per submodule)
+// In a git worktree it fetches nothing into the worktree's own data/: only the kept versions no checkout holds, into
+// the pins cache in the main checkout (additive: never the main checkout's data/, which other runs read).
+//
+// Usage: node scripts/fetch-data.ts               fetch what is missing (a line per folder)
 //        node scripts/fetch-data.ts --dry-run     say what it would do, change nothing
+//        node scripts/fetch-data.ts --pins <rmxlinux sha>,<555me sha>
+//                                                 one pins pair (another commit's gitlinks: scripts/at-commit.ts),
+//                                                 into the pins cache unless a checkout holds it; prints its folder
 //        node scripts/fetch-data.ts --cache-key   one line `key=data-<pins>-<inputs>` for CI's cache (>> $GITHUB_OUTPUT):
-//                                                 the submodules' pinned commits, tables.json and this script
+//                                                 the submodules' pinned commits, the version registry, tables.json and
+//                                                 this script
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { mainCheckoutOf } from "../packages/data/src/checkout.ts";
+import { findPinsDir, parseRegistry, pinsKey, pinsRoot, registryFile, SOURCE_REPOS, type Pins } from "../packages/data/src/versions.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const TABLES = join(ROOT, "packages", "data", "tables.json");
 
 /** The submodules and where their tables are: the TableCfg folder, and the folder of the per-file JSON (rmxlinux only). */
-export const SUBMODULES: readonly { readonly path: string; readonly tableDir: string; readonly jsonDir?: string }[] = [
-  { path: "data/rmxlinux-EndfieldData", tableDir: "TableCfg", jsonDir: "Json" },
-  { path: "data/555me-beyondGameData", tableDir: "tableCfg" },
+export const SUBMODULES: readonly { readonly source: keyof Pins; readonly path: string; readonly tableDir: string; readonly jsonDir?: string }[] = [
+  { source: "rmxlinux", path: `data/${SOURCE_REPOS.rmxlinux.repo}`, tableDir: SOURCE_REPOS.rmxlinux.tables, jsonDir: "Json" },
+  { source: "555me", path: `data/${SOURCE_REPOS["555me"].repo}`, tableDir: SOURCE_REPOS["555me"].tables },
 ];
 
 interface TablesJson {
@@ -53,24 +65,35 @@ function git(args: readonly string[], cwd = ROOT, allowFail = false): string {
   return r.status === 0 ? r.stdout.trim() : "";
 }
 
-/** The commit a checkout pins a submodule at. */
-const pinned = (path: string, root: string) => git(["ls-tree", "HEAD", path], root).split(/\s+/)[2] ?? "";
+/** The commits a checkout's HEAD (or another commit) pins the submodules at. */
+export function gitlinkPins(root = ROOT, commit = "HEAD"): Pins {
+  const out = Object.fromEntries(SUBMODULES.map((s) => [s.source, git(["ls-tree", commit, s.path], root).split(/\s+/)[2] ?? ""])) as Record<keyof Pins, string>;
+  for (const s of SUBMODULES) if (!/^[0-9a-f]{40}$/.test(out[s.source])) throw new Error(`${commit} pins no commit for ${s.path}`);
+  return out;
+}
 
-/** Brings one submodule's tables to its pinned commit; a line saying what it did (or would do, with dryRun). */
-export function fetchSubmodule(sub: (typeof SUBMODULES)[number], t: TablesJson, dryRun = false, root = ROOT): string {
-  const dir = join(root, sub.path);
+/**
+ * Brings one source's tables at `sha` into `dir` (a folder of data/'s shape holds it at `<dir>`'s submodule path);
+ * a line saying what it did (or would do, with dryRun).
+ */
+export function fetchSource(sub: (typeof SUBMODULES)[number], sha: string, dir: string, t: TablesJson, dryRun = false, root = ROOT): string {
+  const label = dir;
   const url = git(["config", "-f", ".gitmodules", `submodule.${sub.path}.url`], root);
-  const sha = pinned(sub.path, root);
   const { files, globs } = patternsOf(t, sub.tableDir, sub.jsonDir);
   if (existsSync(join(dir, ".git")) && git(["rev-parse", "HEAD"], dir, true) === sha) {
-    const missing = files.filter((p) => !existsSync(join(dir, p))).length + globs.filter((g) => !globMatches(dir, g)).length;
-    if (!missing) return `${sub.path}: up to date at ${sha}`;
-    if (git(["config", "core.sparseCheckout"], dir, true) === "true") {
+    const sparse = git(["config", "core.sparseCheckout"], dir, true) === "true";
+    if (sparse) {
+      // Up to date when its sparse paths are the wanted ones (a pattern matching nothing at an older commit stays so).
+      const now = git(["sparse-checkout", "list"], dir, true).split("\n").filter(Boolean).sort();
+      const want = [...files, ...globs].sort();
+      if (now.length === want.length && now.every((p, i) => p === want[i])) return `${label}: up to date at ${sha.slice(0, 9)}`;
       if (!dryRun) git(["sparse-checkout", "set", "--no-cone", ...files, ...globs], dir);
-      return `${sub.path}: sparse paths ${dryRun ? "would be " : ""}updated (${missing} missing)`;
+      return `${label}: sparse paths ${dryRun ? "would be " : ""}updated`;
     }
+    const missing = files.filter((p) => !existsSync(join(dir, p))).length + globs.filter((g) => !globMatches(dir, g)).length;
+    if (!missing) return `${label}: up to date at ${sha.slice(0, 9)} (a full checkout)`;
   }
-  const line = `${sub.path}: ${dryRun ? "would fetch" : "fetching"} ${files.length} tables and ${globs.length} file patterns at ${sha}`;
+  const line = `${label}: ${dryRun ? "would fetch" : "fetching"} ${files.length} tables and ${globs.length} file patterns at ${sha.slice(0, 9)}`;
   if (dryRun) return line;
   process.stdout.write(line + "\n");
   rmSync(dir, { recursive: true, force: true });
@@ -80,13 +103,30 @@ export function fetchSubmodule(sub: (typeof SUBMODULES)[number], t: TablesJson, 
   git(["sparse-checkout", "set", "--no-cone", ...files, ...globs], dir);
   git(["fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", sha], dir);
   git(["checkout", "-q", "FETCH_HEAD"], dir);
-  return `${sub.path}: fetched`;
+  return `${label}: fetched`;
 }
 
-/** CI's cache key: the pinned commits of data/, then tables.json and this script (16 hex digits each). */
+/** Brings both sources of a pins pair into a data folder (data/'s shape); a line per source. */
+export function fetchPinsInto(pins: Pins, dataFolder: string, t: TablesJson, dryRun = false, root = ROOT): string[] {
+  return SUBMODULES.map((sub) => fetchSource(sub, pins[sub.source], join(dataFolder, SOURCE_REPOS[sub.source].repo), t, dryRun, root));
+}
+
+/**
+ * A pins pair's data folder: a checkout's that holds it (versions.ts findPinsDir), else fetched into the main checkout's
+ * the pins cache (node_modules/.cache/efsim/pins/<key>). Its lines say what was done.
+ */
+export function ensurePins(pins: Pins, root = ROOT, dryRun = false): { readonly dir: string; readonly lines: string[] } {
+  const found = findPinsDir(pins, root);
+  if (found !== null) return { dir: found, lines: [] };
+  const dir = join(pinsRoot(root), pinsKey(pins));
+  const t = JSON.parse(readFileSync(join(root, "packages", "data", "tables.json"), "utf8")) as TablesJson;
+  return { dir, lines: fetchPinsInto(pins, dir, t, dryRun, root) };
+}
+
+/** CI's cache key: the pinned commits of data/, then the registry, tables.json and this script (16 hex digits each). */
 export function cacheKey(): string {
   const h = (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 16);
-  return `key=data-${h(git(["ls-tree", "HEAD", "data/"]) + "\n")}-${h(readFileSync(TABLES, "utf8") + readFileSync(fileURLToPath(import.meta.url), "utf8"))}`;
+  return `key=data-${h(git(["ls-tree", "HEAD", "data/"]) + "\n")}-${h(readFileSync(registryFile(ROOT), "utf8") + readFileSync(TABLES, "utf8") + readFileSync(fileURLToPath(import.meta.url), "utf8"))}`;
 }
 
 export function main(argv: readonly string[]): number {
@@ -94,13 +134,34 @@ export function main(argv: readonly string[]): number {
     process.stdout.write(cacheKey() + "\n");
     return 0;
   }
-  const unknown = argv.filter((a) => a !== "--dry-run");
+  const dryRun = argv.includes("--dry-run");
+  const pinsAt = argv.indexOf("--pins");
+  const unknown = argv.filter((a, i) => a !== "--dry-run" && !(pinsAt >= 0 && (i === pinsAt || i === pinsAt + 1)));
   if (unknown.length) {
-    process.stderr.write("usage: node scripts/fetch-data.ts [--dry-run | --cache-key]\n");
+    process.stderr.write("usage: node scripts/fetch-data.ts [--dry-run] [--pins <rmxlinux sha>,<555me sha>] | --cache-key\n");
     return 2;
   }
+  if (pinsAt >= 0) {
+    const [rmx, me] = (argv[pinsAt + 1] ?? "").split(",");
+    if (!rmx || !me) throw new Error("--pins <rmxlinux sha>,<555me sha>");
+    const r = ensurePins({ rmxlinux: rmx, "555me": me }, ROOT, dryRun);
+    for (const l of r.lines) process.stdout.write(l + "\n");
+    process.stdout.write(`${r.dir}\n`);
+    return 0;
+  }
   const t = JSON.parse(readFileSync(TABLES, "utf8")) as TablesJson;
-  for (const sub of SUBMODULES) process.stdout.write(fetchSubmodule(sub, t, argv.includes("--dry-run")) + "\n");
+  const registry = parseRegistry(readFileSync(registryFile(ROOT), "utf8"));
+  const worktree = mainCheckoutOf(ROOT) !== null;
+  const own = gitlinkPins(ROOT);
+  const newest = registry.versions.find((v) => v.id === registry.newest);
+  if (newest && SUBMODULES.some((s) => newest.pins[s.source] !== own[s.source])) {
+    throw new Error(`packages/data/versions.json's newest (${registry.newest}) isn't what the gitlinks pin (rmxlinux ${own.rmxlinux.slice(0, 9)}, 555me ${own["555me"].slice(0, 9)}): make them agree`);
+  }
+  if (!worktree) for (const sub of SUBMODULES) process.stdout.write(fetchSource(sub, own[sub.source], join(ROOT, sub.path), t, dryRun) + "\n");
+  for (const v of registry.versions) {
+    const r = ensurePins(v.pins, ROOT, dryRun);
+    process.stdout.write(`game ${v.id}${v.id === registry.newest ? " (newest)" : ""}: ${r.lines.length ? r.lines.join("; ") : `at ${r.dir}`}\n`);
+  }
   return 0;
 }
 

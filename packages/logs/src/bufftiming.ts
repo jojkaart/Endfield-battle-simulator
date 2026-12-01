@@ -18,6 +18,7 @@ import type { BuffReplay } from "./buffreplay.ts";
 import type { KitWindow } from "./replayrecord.ts";
 import { loggedRecoveries } from "./replaysteps.ts";
 import { teamPanels } from "./logeffects.ts";
+import { fixtureData } from "./fixturedata.ts";
 
 /** For a buff the engine misses or starts late, casts that would apply it are looked for this far before the window too (ms). */
 const LOOKBACK_MS = 20000;
@@ -330,6 +331,7 @@ function damageOf(c: EngineCheck, r: Reading): number | null {
 
 /** The report for one log (never a hold-out: the caller chooses). */
 export function fixtureTiming(data: GameData, fx: LogFixture, opts: TimingOptions = {}): FixtureTiming {
+  data = fixtureData(data, fx);
   const placement = placeHits(data, fx);
   const replay = logBuffReplay(data, fx, placement, opts.assume && Object.keys(opts.assume).length ? { assume: opts.assume } : {});
   const byHit = engineHits(data, fx, replay, placement);

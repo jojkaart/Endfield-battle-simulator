@@ -11,6 +11,7 @@ import { effectiveKit, FPS, parseReactionEvent, type GameData, type LandedHit } 
 import type { BuffReplay } from "./buffreplay.ts";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { ONE_SIDED } from "./replaykeys.ts";
+import { fixtureData } from "./fixturedata.ts";
 
 /** How near (ms) a replay-only landing and a log-only hit of one operator pair as twins: one hit, keyed or placed apart. */
 export const TWIN_MS = 1500;
@@ -114,6 +115,7 @@ export function oneSidedLandings(
   uncounted: ReadonlyMap<LandedHit, string>,
   kills: readonly { readonly from: number; readonly to: number }[] = [],
 ): OneSided[] {
+  data = fixtureData(data, fx);
   const standsFor = new Set(counted.flatMap((p) => (p.logged ? [p.logged] : [])));
   const byLanding = new Map(counted.map((p) => [p.landing, p]));
   const lastLogged = fx.hits.reduce((m, h) => Math.max(m, h.t), 0);

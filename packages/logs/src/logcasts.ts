@@ -11,6 +11,7 @@ import { pairCasts } from "./castpairs.ts";
 import { breakStops } from "./holds.ts";
 import { ultimateEventRead } from "./ultimateevent.ts";
 import { batchTargets, DEFAULT_AT_ONCE, readsTargets, type BatchHit } from "./targets.ts";
+import { fixtureData } from "./fixturedata.ts";
 
 /**
  * A logged cast whose next landing comes later than the key's landings span
@@ -1026,6 +1027,7 @@ function exactSlots(g: Group, key: string): boolean {
  * ultimateOverlaps lists the ultimate stops still overlapping after pass 3 (tests/logcasts-stops.test.ts pins them).
  */
 export function placeHits(data: GameData, fx: LogFixture, assume?: Readings): Placement {
+  data = fixtureData(data, fx);
   return placementPasses(data, fx, assume).placed;
 }
 
@@ -1035,6 +1037,7 @@ export function placeHits(data: GameData, fx: LogFixture, assume?: Readings): Pl
  * assumptions break-hold, break-hold-place), as the replay's.
  */
 export function placementPasses(data: GameData, fx: LogFixture, assume?: Readings): { readonly first: Placement; readonly second: Placement; readonly placed: Placement } {
+  data = fixtureData(data, fx);
   const firstPlacement = placeWith(data, fx, [], assume);
   // The placed casts' stops cut at their resets, and the unplaced cast events' stops as they are: an event's time is the
   // press, not the cast, so its reset is no time to cut at (1cd1657bc305: Arcane's combo event at 34.70 s, cast at
@@ -1064,12 +1067,14 @@ function ultimateMerge(data: GameData, casts: readonly LoggedCast[]): Map<string
  * split:pass-merge
  */
 export function passStops(data: GameData, fx: LogFixture, before: Placement): TimeStop[] {
+  data = fixtureData(data, fx);
   const parts = passStopParts(data, fx, before);
   return [...parts.placed, ...parts.unplaced];
 }
 
 /** passStops in its two parts: the placed casts' stops and the unplaced cast events' (`zmdlogs casts --passes` marks them). */
 export function passStopParts(data: GameData, fx: LogFixture, before: Placement): { readonly placed: TimeStop[]; readonly unplaced: TimeStop[] } {
+  data = fixtureData(data, fx);
   const placed = castTimeStops(data, before.casts, castFrames(before), ultimateMerge(data, before.casts)); // split:pass-merge
   return { placed, unplaced: unplacedCastStops(data, fx, before.casts, placed).flatMap((p) => p.stops) };
 }
@@ -1081,6 +1086,7 @@ export function passStopParts(data: GameData, fx: LogFixture, before: Placement)
  * reading other casts' stops cascades. A diagnosis (`zmdlogs casts --settle`), never part of the placement.
  */
 export function settleCheck(data: GameData, fx: LogFixture, placement: Placement = placeHits(data, fx), assume?: Readings): { readonly operator: string; readonly skillId: string; readonly now: number | null; readonly third: number | null }[] {
+  data = fixtureData(data, fx);
   const third = inTurn(data, fx, placeWith(data, fx, passStops(data, fx, placement), assume));
   // One pairing (castpairs.ts, round 13's backlog point 1): the casts that stay first, then the moved ones by nearest.
   const pairs = pairCasts(placement.casts, third.casts);

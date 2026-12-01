@@ -18,6 +18,7 @@ import { frameOf } from "./castassembly.ts";
 import { castsWithinGrain, logMoments, momentSpacing, spacingText } from "./query.ts";
 import { TARGET_SIDE_ZONES, type LogFixture } from "./zmdlogs.ts";
 import { operatorLabel, secondsText as s } from "./labels.ts";
+import { fixtureData } from "./fixturedata.ts";
 
 
 /** One run of a listed game buff (listedRuns): its holder's side, first and last listing, ms. */
@@ -110,6 +111,7 @@ export interface EndsOptions {
  * that moment's runs ending (with each one's next unlisted moment), going on (to their last listing) and starting.
  */
 export function endsView(data: GameData, fx: LogFixture, o: EndsOptions = {}): string {
+  data = fixtureData(data, fx);
   const keep = (r: ListedRun) => (!o.side || r.side === o.side) && (!o.operators?.length || (r.source !== null && o.operators.includes(r.source)));
   const runs = listedRuns(fx).filter(keep);
   const moments = logMoments(fx);

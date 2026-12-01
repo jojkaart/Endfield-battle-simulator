@@ -33,6 +33,7 @@ import { placeHits, worldMs, type LoggedCast } from "./logcasts.ts";
 import { loggedStaggerSpans, replayTimeStops, type ReplayTimeStop } from "./query.ts";
 import type { LogFixture } from "./zmdlogs.ts";
 import { operatorLabel, secondsText as s } from "./labels.ts";
+import { fixtureData } from "./fixturedata.ts";
 
 const msOf = (frames: number) => (frames * 1000) / FPS;
 const frameOf = (ms: number) => Math.round((ms * FPS) / 1000);
@@ -103,6 +104,7 @@ function heldInside(a: number, b: number, stops: readonly ReplayTimeStop[]): { h
 
 /** The clocks of one log (`kinds`: which; `assume`: the readings of the burst clock's replay). */
 export function logClocks(data: GameData, log: { readonly short: string; readonly fx: LogFixture }, opts: { readonly kinds?: readonly ClockKind[]; readonly assume?: Readonly<Record<string, string>>; readonly breaks?: boolean } = {}): LogPaces {
+  data = fixtureData(data, log.fx);
   const { short, fx } = log;
   const kinds = new Set(opts.kinds ?? ["tick", "cast"]);
   const placement = placeHits(data, fx);
@@ -209,6 +211,7 @@ export interface BreakPair {
  * backlog after round 22's point 1).
  */
 export function breakPairs(data: GameData, log: { readonly short: string; readonly fx: LogFixture }, assume?: Readonly<Record<string, string>>): BreakPair[] {
+  data = fixtureData(data, log.fx);
   const { short, fx } = log;
   const placement = placeHits(data, fx);
   const stops = replayTimeStops(data, fx, placement);
@@ -251,7 +254,7 @@ export function breakPairsView(data: GameData, logs: readonly { readonly short: 
   const out: string[] = [`Each clock's pair spanning a logged Stagger break (clocksview.ts breakPairs; ${logs.length} logs): a cast's last landing within ${AROUND_BEFORE_MS / 1000} s before and first within ${AROUND_AFTER_MS / 1000} s after it (outside the other operators' stops; * the breaker's), a tick series' pair; residual under the replay's casts' stops, then with the engine's break holds (break-hold) too (ms):`];
   for (const log of logs) {
     opts.progress?.(`clocks ${log.short}`);
-    const rows = breakPairs(data, log, opts.assume);
+    const rows = breakPairs(fixtureData(data, log.fx), log, opts.assume);
     all.push(...rows);
     for (const at of [...new Set(rows.map((r) => r.break))]) {
       out.push(`  ${log.short} ${s(at)} s:`);
@@ -313,7 +316,7 @@ export function clocksView(data: GameData, logs: readonly { readonly short: stri
   let straddled = 0;
   for (const log of logs) {
     opts.progress?.(`clocks ${log.short}`);
-    const got = logClocks(data, log, { kinds, ...(opts.assume && Object.keys(opts.assume).length ? { assume: opts.assume } : {}), ...(opts.breaks ? { breaks: true } : {}) });
+    const got = logClocks(fixtureData(data, log.fx), log, { kinds, ...(opts.assume && Object.keys(opts.assume).length ? { assume: opts.assume } : {}), ...(opts.breaks ? { breaks: true } : {}) });
     all.push(...got.rows);
     straddled += got.straddled;
   }

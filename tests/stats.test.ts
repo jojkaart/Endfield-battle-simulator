@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { clampAttr, computeStats, Attr, skillLevel, skillParam, skillValue, type Build, type SkillData, type StatPanel } from "@efsim/engine";
-import { loadGameData, sourceCommit, SOURCES } from "@efsim/data";
+import { gameDataFor, gameVersion, loadGameData, versionOf } from "@efsim/data";
 import { loadFixtures } from "./fixtures.ts";
 
 const data = loadGameData();
@@ -21,14 +21,16 @@ function statValue(panel: StatPanel, stat: string): number {
 }
 
 describe.each(fixtures)("$file", ({ fixture }) => {
-  it("was verified against the current data commits", () => {
-    // A data update changes these; review the fixture, then update them (design principle 11).
-    expect(fixture.provenance.verifiedAgainst).toEqual(Object.fromEntries(SOURCES.map((s) => [s, sourceCommit(s)])));
+  it("was verified against its game version's data commits", () => {
+    // Its version (provenance.dataVersion: no battle date says it) names the pins it is checked at
+    // (packages/data/versions.json); retiring that version means reviewing it on another, then updating both
+    // (design principle 11; data/README.md#game-versions).
+    expect(fixture.provenance.verifiedAgainst).toEqual(gameVersion(versionOf(fixture)).pins);
   });
 
   const stats = fixture.expected.stats ?? [];
   if (stats.length === 0) return;
-  const panel = computeStats(data, fixture.build);
+  const panel = computeStats(gameDataFor(fixture), fixture.build);
   it.each(stats)("$stat = $expected", ({ stat, expected, display, tolerance }) => {
     const actual = statValue(panel, stat);
     if (display === "floor") expect(Math.floor(actual)).toBe(expected);

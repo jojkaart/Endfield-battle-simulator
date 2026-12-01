@@ -20,6 +20,7 @@ import { threadId } from "node:worker_threads";
 import type { GameData } from "@efsim/engine/core";
 import { mainCheckoutOf, REPO_ROOT } from "./checkout.ts";
 import { sourceCommit, sourceDir, SOURCES, TABLES, tablesDir } from "./sources.ts";
+import { activeVersion, inVersion, keptVersions, newestVersion } from "./versions.ts";
 
 /** Bump when the cache entry's layout changes. */
 export const CACHE_FORMAT = 1;
@@ -152,6 +153,10 @@ export function gameDataCacheInputs(options: CacheKeyOptions = {}): CacheInput[]
   const root = options.root ?? REPO_ROOT;
   const kitsDir = options.kitsDir ?? join(root, "packages", "data", "kits");
   const inputs: CacheInput[] = [{ label: "format", digest: `${CACHE_FORMAT} v8 ${process.versions.v8}` }];
+  // The game version built (its sources are read below) and whether it is the newest (an older one leaves out the
+  // kits of operators its tables lack): docs/design/data.md#game-versions.
+  const version = activeVersion();
+  inputs.push({ label: "game version", digest: `${version}${version === newestVersion() ? " newest" : ""}` });
   for (const source of SOURCES) {
     const parts: (string | number)[] = [sourceCommit(source)];
     const tables = tablesDir(source);
@@ -189,6 +194,13 @@ export function cacheKeyOf(inputs: readonly CacheInput[]): string {
 /** The cache key: a hash of everything the build reads (see the top of this file). Throws if the data isn't there. */
 export function gameDataCacheKey(options: CacheKeyOptions = {}): string {
   return cacheKeyOf(gameDataCacheInputs(options));
+}
+
+/** Every kept game version's cache key in one (a cache of replays: each log reads its own version's data). */
+export function allVersionsCacheKey(options: CacheKeyOptions = {}): string {
+  const h = createHash("sha256");
+  for (const v of keptVersions()) h.update(`${v}\0${inVersion(v, () => gameDataCacheKey(options))}\0`);
+  return h.digest("hex").slice(0, 40);
 }
 
 /** The inputs of the last entry written (any checkout sharing the cache), to say why a load rebuilds. */

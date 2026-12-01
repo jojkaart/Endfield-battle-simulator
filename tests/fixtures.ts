@@ -31,7 +31,7 @@ export interface DamageExpectation {
 export interface Fixture {
   id: string;
   description: string;
-  provenance: { source: string; inGame: boolean; verifiedAgainst: Record<string, string>; notes?: string[] };
+  provenance: { source: string; inGame: boolean; measured?: string; verifiedAgainst: Record<string, string>; dataVersion?: string; notes?: string[] };
   build: Build;
   enemy: { id: string; level: number };
   expected: { stats?: StatExpectation[]; damage?: DamageExpectation[] };

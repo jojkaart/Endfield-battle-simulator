@@ -46,7 +46,7 @@ export function layeredLines(data: GameData): string[] {
   for (const [kit, k] of [...Object.entries(data.kits.operators), ...Object.entries(data.kits.equipment)]) {
     for (const b of k.buffs) {
       if (b.maxStacks === undefined) continue;
-      const type = b.gameBuff ? buffFile(b.gameBuff)?.stacking?.type : undefined;
+      const type = b.gameBuff ? buffFile(data, b.gameBuff)?.stacking?.type : undefined;
       const key = b.gameBuff ? `stackingType ${type ?? "unknown"}` : "no game buff";
       by.set(key, [...(by.get(key) ?? []), `${kit}:${b.id}`]);
     }

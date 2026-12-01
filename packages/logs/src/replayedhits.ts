@@ -5,6 +5,7 @@
 import { isBuffFileListed, readBuffFile } from "@efsim/data";
 import type { LogEffect, LogFixture, LogHit } from "./zmdlogs.ts";
 import type { BuffReplay } from "./buffreplay.ts";
+import { readsIn, runVersion, type RunVersion } from "./fixturedata.ts";
 
 /** Where the replay and the log disagree about a kit buff at a logged hit: one has it on and the other off, or both on with other instance counts. */
 export interface BuffDisagreement {
@@ -17,10 +18,11 @@ export interface BuffDisagreement {
 }
 
 const layeredCache = new Map<string, boolean>();
-/** Whether ZMDLogs lists a buff once whatever its layers (BuffData stackingType 8: layers on one timer). */
-export function listedOnce(buff: string): boolean {
-  if (!layeredCache.has(buff)) layeredCache.set(buff, isBuffFileListed(buff) && readBuffFile(buff)?.stacking.type === 8);
-  return layeredCache.get(buff) as boolean;
+/** Whether ZMDLogs lists a buff once whatever its layers (BuffData stackingType 8, in the run's game version: layers on one timer). */
+export function listedOnce(at: RunVersion, buff: string): boolean {
+  const key = `${runVersion(at)}\0${buff}`;
+  if (!layeredCache.has(key)) layeredCache.set(key, isBuffFileListed(buff) && readsIn(at, () => readBuffFile(buff))?.stacking.type === 8);
+  return layeredCache.get(key) as boolean;
 }
 
 /** One instance's logged effects of a buff: per zone and element, the strongest value at that listing. */
@@ -119,19 +121,19 @@ export function replayedHits(fx: LogFixture, replay: BuffReplay): ReplayedHits {
       const logged = inside.length ? listedInstances(inside) : hit.unquantified.some((u) => u.buff === buff) ? 1 : 0;
       // The log's boundary listing says nothing either way.
       if (!(inside.length === 0 && atBoundary && logged === 0)) {
-        const count = !listedOnce(buff) && logged > 0 && n > 0 && logged !== n;
+        const count = !listedOnce(fx, buff) && logged > 0 && n > 0 && logged !== n;
         if ((logged > 0) !== (n > 0) || count) disagreements.push({ buff, operator: hit.operator, t: hit.t, log: logged, replay: n });
       }
       // The log's entries stand; a buff the log lists once whatever its layers (stackingType 8) at the replay's layers.
       if (n > 0 && inside.length) {
-        if (listedOnce(buff) && n > 1 && listedInstances(inside) === 1) layers.set(buff, n);
+        if (listedOnce(fx, buff) && n > 1 && listedInstances(inside) === 1) layers.set(buff, n);
         continue;
       }
       if (n === 0 && !inside.length && !atBoundary && !hit.unquantified.some((u) => u.buff === buff)) continue; // nothing to change
       set.add(buff);
       if (n === 0) continue;
       const one = inside.length ? oneInstance(inside) : template(buff, hit);
-      if (listedOnce(buff)) added.push(...one.map((e) => ({ ...e, value: e.value * n })));
+      if (listedOnce(fx, buff)) added.push(...one.map((e) => ({ ...e, value: e.value * n })));
       else for (let i = 0; i < n; i++) added.push(...one);
     }
     if (judged.size) judgedAt.set(hit, judged);

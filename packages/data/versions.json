@@ -1,0 +1,17 @@
+{
+  "$comment": "The kept game versions (docs/design/data.md#game-versions, data/README.md#game-versions): each version's data pins, the window its release falls in (released.after: the last log known to be of the version before; released.by: the first log known to be of this one), and the newest, which simulations read and the submodule gitlinks pin. A log replays with the version it was played on (packages/data/src/versions.ts versionOf). Adding or retiring a version: data/README.md.",
+  "newest": "1.7",
+  "versions": [
+    {
+      "id": "1.6",
+      "pins": { "rmxlinux": "8b955ea78c6f04b6e5164b75f63f46b503c5f6f2", "555me": "2737bc099e4848517eed01a19614ef88932c18a0" },
+      "note": "game 1.6.4; the oldest kept version takes every earlier log"
+    },
+    {
+      "id": "1.7",
+      "pins": { "rmxlinux": "19d202bca3ba1dad4dd7b161393557fc3d8cb44d", "555me": "e1c9f3a70ae77fbf872d2d457aa5c11830886f42" },
+      "released": { "after": "2026-11-22T11:19:41+08:00", "by": "2026-11-25T21:38:51+08:00" },
+      "note": "555me e1c9f3a = resource version 12190603; the window from zmdlogs-8f3215963333 (1.6) and zmdlogs-af7ca2c6337c (1.7)"
+    }
+  ]
+}

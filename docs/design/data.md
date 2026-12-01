@@ -16,7 +16,8 @@ Part of the [design](../design.md): The game data: the DataBundle, and how skill
   compares it with a fresh build); any read error rebuilds.
   `EFSIM_NO_CACHE=1` turns it off, `efsim cache clear` empties it.
 - **Worktrees:** in a git worktree whose `data/` submodules are empty, the
-  loader reads the main checkout's `data/` (`EFSIM_DATA_DIR` overrides).
+  loader reads the main checkout's data at the pins its own commit names
+  ([Game versions](#game-versions); `EFSIM_DATA_DIR` overrides the newest).
 - **Adapters per source:** `rmxlinux` and `555me` differ in format (inline vs
   table i18n, numbers as strings in 555me). Each has an adapter producing the
   same normalised records, which makes the cross-check a plain comparison.
@@ -30,6 +31,63 @@ Part of the [design](../design.md): The game data: the DataBundle, and how skill
   against known stat panels.
 - **Provenance:** a `DataBundle` records the submodule commits it was built
   from and the game resource version (from 555me's commit message).
+
+## Game versions
+
+The owner's decision (2026-11-30): each log replays with the data of the game
+version it was played on; simulations (scenarios, examples, team-ab, the
+search) use the newest kept version. Logs are refreshed with each patch, so
+only a few versions are kept (1.6 and 1.7 now); adding one at a patch and
+retiring one are each a short step ([data/README.md](../../data/README.md#game-versions)).
+Nothing here is built for many versions.
+
+- **The registry:** [`packages/data/versions.json`](../../packages/data/versions.json)
+  names each kept version (`id`), its two pins (rmxlinux, 555me), the window
+  its release falls in (`released.after` / `released.by`, from the logs) and
+  which is `newest`. It is code (under packages/), so every commit says which
+  data it reads, and the answer cache and the compiled-data cache key on it.
+  The submodule gitlinks pin the newest version (a test checks they agree).
+- **On disk:** each version's data is a sparse checkout at its pins, found by
+  pins, never by a folder's name: this checkout's `data/` or the main
+  checkout's when their submodules are at those pins, else
+  the pins cache, `<main checkout>/node_modules/.cache/efsim/pins/<rmxlinux 12>-<555me 12>/`
+  (git-ignored, shared by every worktree, fetched again in seconds). `node scripts/fetch-data.ts` fetches every kept version
+  (the newest into `data/` as before, the others into the pins cache), each
+  sparse by `tables.json`. A version that isn't fetched fails with that hint.
+- **Which version a fixture uses** (`versionOf`, @efsim/data): by the game
+  version it was played on, never by its pins. The fixtures record no client
+  version, but every log records its battle's start (`provenance.measured`,
+  the detail's `battleStartAt`): the newest version whose release window ends
+  before it. A log inside a release window, or a fixture without a battle date
+  (the Zero Sanity stat panel), names its version in `provenance.dataVersion`.
+  The oldest kept version takes every earlier log. tests/data-versions.test.ts
+  checks that every fixture maps to a kept version whose kits cover its team
+  (hold-outs as counts), and that each fixture's `verifiedAgainst` is its
+  version's pins.
+- **Loading:** `loadGameData(version?)` builds (or reads from the cache) one
+  GameData per version, the newest by default; `provenance.gameVersion` names
+  it. The build reads its files through `inVersion(version, …)` (sources.ts:
+  the version whose folder `sourceDir` reads), and the data package's
+  per-file caches are kept per version. A kit whose operator, weapon or gear
+  set isn't in an older version's tables (Kay in 1.6) is left out of that
+  version without an error; in the newest it is still an error.
+- **Replays read their fixture's version:** every exported function of
+  packages/logs that takes the game data and a fixture starts with
+  `data = fixtureData(data, fx)` (@efsim/data), as readings go through
+  `readingOf`: the fixture's version, with the same `--kit` files when the
+  caller's data was loaded with some; a hand-derived GameData (a test's kit
+  variant) of another version than the fixture's is an error, not silently
+  replaced. Raw BuffData reads at replay time (`buffFile`, `listedOnce`, …) take
+  the data's version too. tests/fixture-data.test.ts checks the functions by
+  their source and replays a 1.6 log with the newest data poisoned and the
+  default version forbidden (`forbidDefaultVersion`). Simulations call
+  `loadGameData()`: the newest.
+- **A/B tools:** scripts/at-commit.ts links each tree's `data/` submodules to
+  the data its commit's gitlinks pin (fetched once into the pins cache when no
+  checkout has it) and fetches every version its registry names, so measure,
+  identity, team-ab, cli-ab and verify-at give each side its own commit's data,
+  and their summaries name the versions each side read. A data bump is then an
+  ordinary measured change.
 
 ## DataBundle (sketch)
 

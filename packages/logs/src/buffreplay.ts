@@ -39,6 +39,7 @@ import { NO_LANDING } from "./replaykeys.ts";
 import { type CheckSide, awayWindows, checkSide, killPurges, loggedNames, primaryParts } from "./enginecheck.ts";
 import { pairStatusLandings, statusValueFits } from "./statuspairs.ts";
 import { LANDING_NEAR_FRAMES, pairKitLandings } from "./landingpairs.ts";
+import { fixtureData } from "./fixturedata.ts";
 
 
 
@@ -293,6 +294,7 @@ export const ENEMY_HP_UNKNOWN = "enemy HP unknown";
  * alternative reading would move them; the backlog keeps that step).
  */
 export function unknownFacts(data: GameData, fx: LogFixture, assume: Readonly<Record<string, string>> = {}): ReadonlyMap<string, readonly string[]> {
+  data = fixtureData(data, fx);
   const out = new Map<string, string[]>();
   const hp = loggedEnemyHp(data, fx, readingOf(assume, "enemy-hp"));
   if (hp?.length) return out;
@@ -379,7 +381,7 @@ export function targetLosses(kits: readonly OperatorKit[], fx: LogFixture, assum
       if (!def.targetCheck || def.target !== "enemy") continue;
       const reading = readingOf(assume, def.targetCheck.assumption, kit.assumptions ?? []);
       if (reading !== "away" && reading !== "listed") continue;
-      const names = new Set(loggedNames(def));
+      const names = new Set(loggedNames(fx, def));
       // Its listings (a boundary effect at a run's own start says nothing of its end), in time order.
       const listings = fx.hits
         .filter((h) => [...h.effects, ...h.boundaryEffects.filter((e) => e.since !== h.t)].some((e) => e.source === kit.operator && names.has(e.buff)))
@@ -415,6 +417,7 @@ export function lostTargets(st: TimelineState, frame: number, losses: readonly T
 }
 
 export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placement, opts: ReplayOptions = {}): BuffReplay {
+  data = fixtureData(data, fx);
   const listed = listedWithValues(fx);
   const kits = fx.team.flatMap((b) => {
     const k = effectiveKit(data, b);
@@ -462,7 +465,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
   const losses = targetLosses(kits, fx, opts.assume);
   // Replay assumption status-ticks: with `logged`, the enemy's Combustion ticks taken from the log's (heldStatusTicks).
   const statusTicks = readingOf(opts.assume, "status-ticks") === "logged" ? loggedStatusTicks(fx) : new Map<string, number[]>();
-  const held = (st: TimelineState, frame: number) => lostTargets(purgedByLog(heldToLoggedEnds(heldStatusTicks(heldTicks(st, frame, tickEvents), frame, statusTicks), frame, laneEnds, kitDefs), frame, purges), frame, losses);
+  const held = (st: TimelineState, frame: number) => lostTargets(purgedByLog(heldToLoggedEnds(data, heldStatusTicks(heldTicks(st, frame, tickEvents), frame, statusTicks), frame, laneEnds, kitDefs), frame, purges), frame, losses);
   const tickEvents: TickEvents = { events: loggedTickFrames(kits, logged), landings: loggedTickLandings(kits, placement), joined: loggedJoinedTicks(kits, placement), endFollows: endFollowsTick(kits) };
   const shownByHits = shownCrits(kits, fx, placement);
   const byLayers = new Map([...shownByHits, ...layerCrits(kits, fx, placement, shownByHits)]);
@@ -554,7 +557,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
     const comboShare = staggerHolds === "combos" ? 0.5 : staggerHolds === "combos-full" ? 1 : 0;
     // Engine assumption pause-holds: with `away` (and `paused`), the away stretches aren't still though a Stagger covers them (holds.ts withoutGaps).
     const staggerStill = main.staggerWindows.map((w) => [msOfFrame(w.start), msOfFrame(Number.isFinite(w.end) ? w.end : frameOf(Math.max(0, ...fx.hits.map((h) => h.t))))] as const);
-    placedHolds = placeHolds([...runBounds(main.kitInstances, kitDefs, clockEnds, stops, holdClocks, paused), ...statuses, ...tickBounds(fx, stops, opts.assume), ...(opts.holdBounds ?? [])], {
+    placedHolds = placeHolds([...runBounds(data, main.kitInstances, kitDefs, clockEnds, stops, holdClocks, paused), ...statuses, ...tickBounds(fx, stops, opts.assume), ...(opts.holdBounds ?? [])], {
       end: Math.max(0, ...fx.hits.map((h) => h.t)),
       still: pauseHolds === "away" || pauseHolds === "paused" ? withoutGaps(staggerStill, awayWindows(fx)) : staggerStill,
       ...(comboShare > 0 ? { slow: comboHoldSpans(stops, comboShare) } : {}),

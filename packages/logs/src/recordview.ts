@@ -13,11 +13,13 @@ import { landingsOf } from "./decisionsview.ts";
 import { teamPanels } from "./logeffects.ts";
 import { isRecordedBurst, recordedBurst, replayRecordRun } from "./recordedburst.ts";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
+import { fixtureData } from "./fixturedata.ts";
 
 const s = (ms: number) => (ms / 1000).toFixed(2);
 
 /** The lines of `zmdlogs record` for one log (`from` / `to`: only the bursts logged in that window, ms). */
 export function recordView(data: GameData, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>>; readonly from?: number; readonly to?: number } = {}): string {
+  data = fixtureData(data, fx);
   const name = (op: string) => data.operators[op]?.name ?? op;
   const { replay } = logBuffReplay(data, fx, Object.keys(opts.assume ?? {}).length ? { assume: opts.assume ?? {} } : undefined);
   const team = teamPanels(data, fx);

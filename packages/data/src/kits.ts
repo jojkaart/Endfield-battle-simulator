@@ -14,6 +14,7 @@ import type { CompiledSkill, CompiledValue } from "./skillCompile.ts";
 import { attachedModifierBuffs, cooldownTimers, isSkillFileListed, projectileSkills, skillFilePath } from "./skillData.ts";
 import { buffFilePath, isBuffFileListed, readBuffFile, skillAttachedEffects, type RawBuffFile } from "./buffData.ts";
 import { buffTagFilter, SHIELD_TAG } from "./buffTags.ts";
+import { versionCache } from "./versions.ts";
 import { Attr, attrFeedsZone, attrModifier, buffAttrHasEffect, buffReach, type BuffCategory, type TriggerOn, type KitBuffModifier, ELEMENTS, predicateRefs, predicateValues, valueRefs, allActions, STATUS_EVENTS, triggerSkillId, type KitHit, type Effect, valueKeys, type BuffApplication, type KitTrigger, type KitAssumption, type TriggerAction, type KitBuff, type Predicate, type ValueExpr, type KitApplication, type LandedCount, type FollowerShares, type StatusTweak, type StackDef, type StackRequirement, type Element, type EquipmentKit, type Kits, type OperatorKit, type SkillData, type SkillType, type Zone } from "@efsim/engine/core";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -246,16 +247,16 @@ function checkKey(skill: SkillData, key: string, where: string) {
   }
 }
 
-const gameBuffCache = new Map<string, RawBuffFile>();
+const gameBuffCache = versionCache<string, RawBuffFile>();
 
 /** The BuffData file a kit buff stands for (KitBuff.gameBuff); an error when it isn't fetched or doesn't exist. */
 function gameBuffFile(file: string, buffId: string, gameBuff: string): RawBuffFile {
-  const cached = gameBuffCache.get(gameBuff);
+  const cached = gameBuffCache.get().get(gameBuff);
   if (cached) return cached;
   if (!isBuffFileListed(gameBuff)) throw new Error(`${file}: buff ${buffId}: ${gameBuff} isn't covered by tables.json json.BuffData`);
   const raw = readBuffFile(gameBuff);
   if (!raw) throw new Error(`${file}: buff ${buffId}: no BuffData file ${gameBuff}`);
-  gameBuffCache.set(gameBuff, raw);
+  gameBuffCache.get().set(gameBuff, raw);
   return raw;
 }
 
@@ -1328,13 +1329,19 @@ export function unloggedAttachedBuffs(kits: Kits): { readonly kit: string; reado
   return out;
 }
 
-/** Loads the kits under `dir` (default packages/data/kits: its operators/ and equipment/ folders). */
-export function loadKits(data: KitData, dir: string = KITS): Kits {
+/**
+ * Loads the kits under `dir` (default packages/data/kits: its operators/ and equipment/ folders). `olderVersion`: the
+ * data is an older kept game version's (docs/design/data.md#game-versions), so a kit whose operator, weapon or gear
+ * set isn't in its tables (one added by a later patch: Kay in 1.6) is left out instead of failing the load.
+ */
+export function loadKits(data: KitData, dir: string = KITS, olderVersion = false): Kits {
   const v = (validatorCache ??= validator());
   const operators: Record<string, OperatorKit> = {};
   const odir = join(dir, "operators");
   for (const file of existsSync(odir) ? readdirSync(odir).filter((f) => f.endsWith(".json")).sort() : []) {
-    const [kit, ...variants] = loadOperatorKitFile(data, file, readJson(join(odir, file))) as [OperatorKit, ...OperatorKit[]];
+    const raw = readJson(join(odir, file));
+    if (olderVersion && !data.operators[(raw as { operator?: string }).operator ?? ""]) continue;
+    const [kit, ...variants] = loadOperatorKitFile(data, file, raw) as [OperatorKit, ...OperatorKit[]];
     operators[kit.operator] = kit;
     for (const other of variants) {
       if (operators[other.operator]) throw new Error(`kits/operators/${file}: ${other.operator} has a kit of its own too`);
@@ -1347,6 +1354,8 @@ export function loadKits(data: KitData, dir: string = KITS): Kits {
   for (const file of existsSync(edir) ? readdirSync(edir).filter((f) => f.endsWith(".json")).sort() : []) {
     const raw = readJson(join(edir, file));
     if (!v.equipment(raw)) throw new Error(`kits/equipment/${file}: ${v.ajv.errorsText(v.equipment.errors)}`);
+    const owner = (raw as RawEquipmentKit).equipment;
+    if (olderVersion && !data.weapons[owner] && !data.gearSets[owner]) continue;
     const kit = loadEquipmentKit(data, file, raw as RawEquipmentKit);
     equipment[kit.id] = kit;
     raws.set(kit.id, raw as RawEquipmentKit);

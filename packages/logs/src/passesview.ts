@@ -10,11 +10,13 @@ import { FPS, type GameData } from "@efsim/engine";
 import { castFrames, castTimeStops, distinctCasts, passStopParts, placementPasses, type TimeStop } from "./logcasts.ts";
 import type { LogFixture } from "./zmdlogs.ts";
 import { secondsText as s, shortSkill } from "./labels.ts";
+import { fixtureData } from "./fixturedata.ts";
 
 const msOf = (frames: number) => (frames * 1000) / FPS;
 
 /** `zmdlogs casts <fixture> --passes`: each pass's casts and the stops the next pass read, within `f` (ms; operators). */
 export function passesView(data: GameData, fx: LogFixture, f: { readonly from?: number; readonly to?: number; readonly operators?: readonly string[]; readonly assume?: Readonly<Record<string, string>> } = {}): string {
+  data = fixtureData(data, fx);
   const inWindow = (ms: number) => ms >= (f.from ?? -Infinity) && ms <= (f.to ?? Infinity);
   const mine = (op: string) => !f.operators?.length || f.operators.includes(op);
   const label = (op: string) => data.operators[op]?.name ?? op;

@@ -40,9 +40,10 @@
         "measured": { "type": "string", "description": "When and how the values were measured, as far as known." },
         "verifiedAgainst": {
           "type": "object",
-          "description": "Data submodule commits this fixture last passed with.",
+          "description": "Data submodule commits this fixture last passed with: its game version's pins (packages/data/versions.json).",
           "additionalProperties": { "type": "string", "pattern": "^[0-9a-f]{40}$" }
         },
+        "dataVersion": { "type": "string", "description": "The kept game version (packages/data/versions.json) this fixture is checked under, where no battle date says it (docs/design/data.md#game-versions)." },
         "notes": { "type": "array", "items": { "type": "string" } }
       }
     },

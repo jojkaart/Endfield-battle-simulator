@@ -20,6 +20,7 @@ import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { engineCheck, logDifferences, readingBasis, type Reading } from "./enginecheck.ts";
 import { placeHits } from "./logcasts.ts";
 import { hitPlace, logBuffReplay } from "./logcheck.ts";
+import { fixtureData } from "./fixturedata.ts";
 
 /** One landed kit hit: its primary reading, which a candidate panel is put into; clean when the log and the engine agree on its modifiers. */
 interface FitHit {
@@ -106,6 +107,7 @@ function readings(data: GameData, fx: LogFixture, h: FitHit, build: Build, panel
  * a sample of the hits, the promising ones scored on all of them. `top` candidates are returned.
  */
 export function fitBuild(data: GameData, fx: LogFixture, operator: string, opts: { readonly top?: number; readonly foods?: boolean; readonly assume?: Readonly<Record<string, string>> } = {}): BuildFit {
+  data = fixtureData(data, fx);
   const base = fx.team.find((b) => b.operator === operator);
   if (!base) throw new Error(`${fx.id}: ${operator} isn't in the team`);
   const hits = fitHits(data, fx, operator, opts.assume);

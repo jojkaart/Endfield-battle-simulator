@@ -7,6 +7,8 @@
 // re-exported whole, so exported names are one namespace across the package: a view's types carry the view's name
 // (clockview.ts ClockRow, clocksview.ts PaceRow), or the build fails with TS2308.
 export * from "./assumptions.ts";
+export * from "./fixturedata.ts";
+export * from "./gameversions.ts";
 export * from "./zmdlogs.ts";
 export * from "./logs.ts";
 export * from "./zmdraw.ts";

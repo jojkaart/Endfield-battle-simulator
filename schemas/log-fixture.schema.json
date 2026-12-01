@@ -22,6 +22,7 @@
         "inGame": { "const": true },
         "measured": { "type": "string" },
         "verifiedAgainst": { "type": "object", "additionalProperties": { "type": "string", "pattern": "^[0-9a-f]{40}$" } },
+        "dataVersion": { "type": "string", "description": "The kept game version (packages/data/versions.json) the log was played on, where its battle's start (measured) can't tell it: inside a release window (docs/design/data.md#game-versions)." },
         "notes": { "type": "array", "items": { "type": "string" } }
       }
     },

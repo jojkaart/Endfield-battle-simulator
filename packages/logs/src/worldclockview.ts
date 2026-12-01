@@ -12,6 +12,7 @@ import { worldMs, type TimeStop } from "./logcasts.ts";
 import { heldWorldMs, holdsMs, replayClockStops, replayHolds } from "./replayclock.ts";
 import { operatorLabel, secondsText as s } from "./labels.ts";
 import type { LogFixture } from "./zmdlogs.ts";
+import { fixtureData } from "./fixturedata.ts";
 
 const msOf = (frames: number) => (frames * 1000) / FPS;
 
@@ -47,6 +48,7 @@ export function worldClockLines(data: GameData, from: number, to: number, list: 
  * clock says which holds hold it.
  */
 export function seriesClockView(data: GameData, fx: LogFixture, replay: ClockReplay, opts: { readonly event: RegExp; readonly period?: number; readonly gap?: number; readonly operators?: readonly string[] }): string {
+  data = fixtureData(data, fx);
   const events = [...new Set(fx.hits.map((h) => h.event))].filter((e) => opts.event.test(e));
   const periods = opts.period !== undefined ? Object.fromEntries(events.map((e) => [e, opts.period as number])) : undefined;
   const series = tickChains(fx, { ...(periods ? { periods } : {}), ...(opts.gap !== undefined ? { gap: opts.gap } : {}) }).filter((x) => opts.event.test(x.event) && (!opts.operators?.length || opts.operators.includes(x.operator)));

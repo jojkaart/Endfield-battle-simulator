@@ -12,6 +12,7 @@ import { logBuffReplay } from "./logcheck.ts";
 import type { DevFixture } from "./logs.ts";
 import type { StackTrace } from "./replayrecord.ts";
 import type { LogFixture } from "./zmdlogs.ts";
+import { fixtureData } from "./fixturedata.ts";
 
 const msOf = (frames: number) => (frames * 1000) / FPS;
 
@@ -34,6 +35,7 @@ export interface StackAtCast {
  * any operator's), from one replay with the stack traced.
  */
 export function stackAtCasts(data: GameData, fx: LogFixture, owner: string, stack: string, opts: { readonly skill?: RegExp; readonly assume?: Readonly<Record<string, string>> } = {}): StackAtCast[] {
+  data = fixtureData(data, fx);
   const { replay } = logBuffReplay(data, fx, undefined, { trace: [`stack:${owner}:${stack}`], ...(opts.assume && Object.keys(opts.assume).length ? { assume: opts.assume } : {}) });
   const changes: StackTrace[] = replay.stackTraces.filter((x) => x.operator === owner && x.stack === stack).sort((a, b) => a.frame - b.frame);
   const valueBefore = (f: number): number | null => {
@@ -72,7 +74,7 @@ export function stackView(data: GameData, logs: readonly DevFixture[], owner: st
   for (const d of logs) {
     if (!d.fx.team.some((b) => b.operator === owner)) continue;
     opts.progress?.(`stack ${d.short}`);
-    const rows = stackAtCasts(data, d.fx, owner, stack, opts);
+    const rows = stackAtCasts(fixtureData(data, d.fx), d.fx, owner, stack, opts);
     n++;
     if (!rows.length) continue;
     out.push("", `${d.short}:`);

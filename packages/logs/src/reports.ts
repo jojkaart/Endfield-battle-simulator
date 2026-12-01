@@ -9,7 +9,8 @@ import { effectiveKit, type GameData } from "@efsim/engine";
 import { fixtureTiming, formatTimingReport } from "./bufftiming.ts";
 import { exportHits, exportHitsParallel, filterRecords, formatRecord, layerLines, layerRows, recordChanges, targetDisagreements, zoneDifference, type HitRecord } from "./hitexport.ts";
 import { checkLog, engineHits, engineReport, findScales, formatLogCheck, formatSimulatedLog, impliedScales, logBuffReplay, offsetExplanations, simulateLog } from "./logcheck.ts";
-import { gameDataCacheKey, mainCheckoutOf, operatorId, REPO_ROOT } from "@efsim/data";
+import { allVersionsCacheKey, mainCheckoutOf, operatorId, REPO_ROOT } from "@efsim/data";
+import { fixtureData } from "./fixturedata.ts";
 import { isMultiTarget, listLogs, LOG_DIRS, logFixtureFiles, readLogFixture, readLogSplit, resolveFixture, resolveFixtures, shortId } from "./logs.ts";
 import { castsView, differencesReport, groupsReport, replayView, staggerRuns, staggerSummary, staggerView, totalsAllView, totalsKindsView, type ReplayViewFilter, type TotalsGroup, type ViewFilter } from "./views.ts";
 import { stageFight, type TotalsShares } from "./enginecheck.ts";
@@ -51,6 +52,7 @@ export function timingReport(data: () => GameData, named: readonly string[], opt
 
 /** `efsim zmdlogs check`: the log check's report (the engine's replay, or the log's buff listing, or a simulation). */
 export function checkReport(data: GameData, fx: LogFixture, opts: { readonly logBuffs: boolean; readonly simulate: boolean; readonly assume?: Readonly<Record<string, string>> }): string {
+  data = fixtureData(data, fx);
   const under = opts.assume && Object.keys(opts.assume).length ? { assume: opts.assume } : {};
   if (opts.simulate) return formatSimulatedLog(data, fx, simulateLog(data, fx, undefined, logBuffReplay(data, fx, undefined, under)));
   const replay = opts.logBuffs ? null : logBuffReplay(data, fx, undefined, under);
@@ -184,7 +186,7 @@ export function withOperatorsOnly(files: readonly string[], operators: readonly 
 let codeKey: string | undefined;
 export function hitsCodeKey(): string {
   if (codeKey) return codeKey;
-  const h = createHash("sha256").update(gameDataCacheKey());
+  const h = createHash("sha256").update(allVersionsCacheKey());
   for (const dir of ["packages/engine/src", "packages/logs/src"]) {
     const root = join(REPO_ROOT, dir);
     for (const f of (readdirSync(root, { recursive: true, encoding: "utf8" }) as string[]).filter((x) => x.endsWith(".ts")).sort()) h.update(f).update(readFileSync(join(root, f)));
@@ -285,11 +287,13 @@ const fixtureLabel = (f: string) => basename(f).replace(/\.json$/, "");
 
 /** `efsim zmdlogs casts`: the placement view of one log. */
 export function castsReport(data: GameData, fx: LogFixture, filter: ViewFilter & { readonly rules?: boolean }): string {
+  data = fixtureData(data, fx);
   return castsView(data, fx, filter);
 }
 
 /** `efsim zmdlogs replay`: the replay view of one log, with the named kit buffs' windows. */
 export function replayReport(data: GameData, fx: LogFixture, filter: ReplayViewFilter): string {
+  data = fixtureData(data, fx);
   return replayView(data, fx, filter);
 }
 
@@ -587,6 +591,7 @@ async function sharesParallel(files: readonly string[], workers: number, got: (f
 
 /** `efsim zmdlogs scales`: the multiplier each logged hit of an operator implies, one line each. */
 export function scalesReport(data: GameData, fx: LogFixture, operator: string): string {
+  data = fixtureData(data, fx);
   const lines: string[] = [];
   for (const r of impliedScales(data, fx, operator)) {
     const s = r.bySkillType;
@@ -598,6 +603,7 @@ export function scalesReport(data: GameData, fx: LogFixture, operator: string): 
 
 /** `efsim zmdlogs find-scales`: the skill values (keys) that explain each logged event of an operator. */
 export function findScalesReport(data: GameData, fx: LogFixture, operator: string): string {
+  data = fixtureData(data, fx);
   const lines: string[] = [];
   for (const m of findScales(data, fx, operator)) {
     lines.push(`${m.event} (${m.hits} hits)`);
@@ -621,6 +627,7 @@ export function operatorNamed(data: GameData, operator: string): string {
 
 /** `efsim zmdlogs fit-build`: an operator's attribute nodes, weapon level and food fitted to its clean hits (buildfit.ts). */
 export function fitBuildReport(data: GameData, fx: LogFixture, operator: string, opts: { readonly top?: number; readonly foods?: boolean; readonly assume?: Readonly<Record<string, string>>; readonly pairs?: boolean } = {}): string {
+  data = fixtureData(data, fx);
   const id = operatorNamed(data, operator);
   const fit = fitBuild(data, fx, id, opts);
   const line = (c: BuildCandidate) => `  ${String(c.fits).padStart(4)} of ${fit.landed} fit (${c.cleanFits} of ${fit.clean} clean)  median ×${c.median.toFixed(4)}  ${c.inputs ? `[${c.inputs} input${c.inputs > 1 ? "s" : ""}] ` : ""}${c.label}${Object.keys(c.set).length ? `  set ${JSON.stringify(c.set)}` : ""}`;

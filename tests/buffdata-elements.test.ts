@@ -59,9 +59,11 @@ describe("damageElements", () => {
 
   it("a log effect listed without an element acts on its game buff's elements; one with an element on its own", () => {
     const conduct = { buff: "buff_common_pulse_pulse_conduct_triggered_do", zone: "damageTaken" as const, element: null, value: 0.24 };
-    expect(logModifiers([conduct]).map((m) => m.element)).toEqual(["fire", "pulse", "cryst", "natural"]);
-    expect(logModifiers([{ ...conduct, element: "fire" }]).map((m) => m.element)).toEqual(["fire"]);
+    // A run's game version (RunVersion): data without one reads the newest's files.
+    const newest = { provenance: { sources: [] } };
+    expect(logModifiers(newest, [conduct]).map((m) => m.element)).toEqual(["fire", "pulse", "cryst", "natural"]);
+    expect(logModifiers(newest, [{ ...conduct, element: "fire" }]).map((m) => m.element)).toEqual(["fire"]);
     const unmasked = { buff: "buff_common_poise_break_damage_taken_scale", zone: "damageTaken" as const, element: null, value: 0.3 };
-    expect(logModifiers([unmasked]).map((m) => m.element)).toEqual([undefined]);
+    expect(logModifiers(newest, [unmasked]).map((m) => m.element)).toEqual([undefined]);
   });
 });

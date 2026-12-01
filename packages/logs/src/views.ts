@@ -36,6 +36,7 @@ import { secondsText as s, shortSkill } from "./labels.ts";
 import { triggerStartLines } from "./triggerstarts.ts";
 import { spLines, topUpLines } from "./spview.ts";
 import { windowLines } from "./windowsview.ts";
+import { fixtureData } from "./fixturedata.ts";
 
 /** A time window and operator filter of a view (ms; operator ids). */
 export interface ViewFilter {
@@ -116,6 +117,7 @@ export interface CastsRecord {
 
 /** `zmdlogs casts`' lines as records, in time order (castsView's text, CastsRecord), and the view's header line. */
 export function castsRecords(data: GameData, fx: LogFixture, f: ViewFilter & { readonly rules?: boolean } = {}): { readonly header: string; readonly records: CastsRecord[] } {
+  data = fixtureData(data, fx);
   const placement = placeHits(data, fx);
   const lines: (CastsRecord & { readonly order: number })[] = [];
   const batched = batchMark(fx);
@@ -166,12 +168,14 @@ export function castsRecords(data: GameData, fx: LogFixture, f: ViewFilter & { r
 
 /** `zmdlogs casts`: the placement of a fight in time order (hits, cast events, placed casts, time stops). */
 export function castsView(data: GameData, fx: LogFixture, f: ViewFilter & { readonly rules?: boolean } = {}): string {
+  data = fixtureData(data, fx);
   const { header, records } = castsRecords(data, fx, f);
   return [header, records.map((l) => `${s(l.t).padStart(7)}  ${l.text}`).join("\n")].join("\n");
 }
 
 /** `zmdlogs casts --json`: one JSON line per record (CastsRecord), each with its fixture's id. */
 export function castsJson(data: GameData, fx: LogFixture, f: ViewFilter & { readonly rules?: boolean } = {}): string {
+  data = fixtureData(data, fx);
   return castsRecords(data, fx, f).records.map((r) => JSON.stringify({ log: fx.id, ...r })).join("\n");
 }
 
@@ -207,6 +211,7 @@ export type StopKind = "as listed" | "length" | "timeline only" | "covered" | "l
  * the log tools' stop list of its casts (stopsAgainstList), and each listed one never applied, with its kind.
  */
 export function stopLines(data: GameData, fx: LogFixture, replay: BuffReplay, f: ViewFilter = {}): { t: number; kind: StopKind; text: string }[] {
+  data = fixtureData(data, fx);
   const out: { t: number; kind: StopKind; text: string }[] = [];
   // Without the replay's ticks (replayTimeStops with the replay: a hitless event it read as a buff's tick, not made).
   const { pairs, unapplied } = stopsAgainstList(replay.appliedStops, replayTimeStops(data, fx, undefined, replay));
@@ -241,20 +246,21 @@ export function placementView(data: GameData, logs: readonly { readonly short: s
   let [overlaps, unsettled] = [0, 0];
   for (const { short, fx } of logs) {
     opts.progress?.(`placement ${short}`);
-    const p = placeHits(data, fx);
+    const fd = fixtureData(data, fx);
+    const p = placeHits(fd, fx);
     const lines: string[] = [];
     const record = (c: LoggedCast) => p.inTurn?.find((r) => r.cast === c);
     let shown = 0;
-    for (const o of ultimateOverlaps(data, p)) {
+    for (const o of ultimateOverlaps(fd, p)) {
       shown++;
-      lines.push(`  OVERLAP ${label(data, o.a.operator)} ${shortSkill(o.a.skillId)}@${s(o.a.start)} / ${label(data, o.b.operator)} ${shortSkill(o.b.skillId)}@${s(o.b.start)}: ${o.frames} frames${o.anchored ? " (both from the log's events)" : ""}${o.chain ? " (a chain of three)" : ""}`);
+      lines.push(`  OVERLAP ${label(fd, o.a.operator)} ${shortSkill(o.a.skillId)}@${s(o.a.start)} / ${label(fd, o.b.operator)} ${shortSkill(o.b.skillId)}@${s(o.b.start)}: ${o.frames} frames${o.anchored ? " (both from the log's events)" : ""}${o.chain ? " (a chain of three)" : ""}`);
       if (opts.rules) for (const c of [o.a, o.b]) {
         const r = record(c);
-        lines.push(`    ${label(data, c.operator)} ${shortSkill(c.skillId)}@${s(c.start)}: ${r ? inTurnWords(r) : "not looked at (no opening landing of its key)"}`);
+        lines.push(`    ${label(fd, c.operator)} ${shortSkill(c.skillId)}@${s(c.start)}: ${r ? inTurnWords(r) : "not looked at (no opening landing of its key)"}`);
       }
     }
-    const settle = settleCheck(data, fx, p);
-    for (const x of settle) lines.push(`  SETTLE  ${label(data, x.operator)} ${shortSkill(x.skillId)}: ${x.now === null ? "-" : s(x.now)} → ${x.third === null ? "-" : s(x.third)}`);
+    const settle = settleCheck(fd, fx, p);
+    for (const x of settle) lines.push(`  SETTLE  ${label(fd, x.operator)} ${shortSkill(x.skillId)}: ${x.now === null ? "-" : s(x.now)} → ${x.third === null ? "-" : s(x.third)}`);
     overlaps += shown;
     unsettled += settle.length;
     if (lines.length) out.push(`${short}:`, ...lines);
@@ -274,8 +280,9 @@ export function stopsView(data: GameData, logs: readonly { readonly short: strin
   const out = [`The slow-downs each replay's timeline applied (BuffReplay.appliedStops) against the log tools' stop list of its casts (replayTimeStops), as \`zmdlogs replay --stops\` gives them${opts.differ ? "; only those that differ (not as listed, not covered)" : ""}; times in s.`];
   for (const { short, fx } of logs) {
     opts.progress?.(`stops ${short}`);
-    const { replay } = logBuffReplay(data, fx, undefined, underReadings(opts.assume));
-    const lines = stopLines(data, fx, replay, { operators: opts.operators ?? [] }).sort((a, b) => a.t - b.t);
+    const fd = fixtureData(data, fx);
+    const { replay } = logBuffReplay(fd, fx, undefined, underReadings(opts.assume));
+    const lines = stopLines(fd, fx, replay, { operators: opts.operators ?? [] }).sort((a, b) => a.t - b.t);
     for (const l of lines) {
       total.set(l.kind, (total.get(l.kind) ?? 0) + 1);
       logsWith.set(l.kind, (logsWith.get(l.kind) ?? new Set()).add(short));
@@ -290,7 +297,8 @@ export function stopsView(data: GameData, logs: readonly { readonly short: strin
 
 
 /** Every log key the team's kits list: their skills' and triggers' hits' events (kitHitEntries). */
-export function kitKeys(data: GameData, fx: Pick<LogFixture, "team">): Set<string> {
+export function kitKeys(data: GameData, fx: Pick<LogFixture, "team" | "provenance">): Set<string> {
+  data = fixtureData(data, fx);
   return new Set(fx.team.flatMap((b) => kitHitEntries(effectiveKit(data, b)).flatMap((e) => e.hit.events)));
 }
 
@@ -304,6 +312,7 @@ export function kitKeys(data: GameData, fx: Pick<LogFixture, "team">): Set<strin
 export type ReplayViewFilter = ViewFilter & { readonly buffs?: readonly string[]; readonly trace?: readonly string[]; readonly assume?: Readonly<Record<string, string>>; readonly stops?: boolean; readonly sp?: boolean; readonly againstLanes?: boolean; readonly againstStarts?: RegExp; readonly windows?: readonly string[] };
 
 export function replayView(data: GameData, fx: LogFixture, f: ReplayViewFilter = {}): string {
+  data = fixtureData(data, fx);
   // `--windows <operator>`: its combo windows, traced step by step (replayrecord.ts WindowTrace; windowsview.ts).
   const trace = [...(f.trace ?? []), ...(f.windows ?? []).map((op) => `window:${op}`)];
   const { replay, placement } = logBuffReplay(data, fx, undefined, { ...(f.assume && Object.keys(f.assume).length ? { assume: f.assume } : {}), ...(trace.length ? { trace } : {}) });
@@ -653,6 +662,7 @@ export interface StaggerRun {
 
 /** Every logged Stagger run of a fight with the replay's windows and the engine's own ends (`assume`: readings of open assumptions to replay under, TimelineOptions.assume). */
 export function staggerRuns(data: GameData, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>> } = {}): StaggerRun[] {
+  data = fixtureData(data, fx);
   const { replay } = logBuffReplay(data, fx, undefined, opts);
   const spans = replay.staggerSpans.map((w) => ({ start: msOf(w.start), end: msOf(w.end) }));
   const hits = [...fx.hits].sort((a, b) => a.t - b.t);
@@ -734,6 +744,7 @@ function enemyWords(e: EnemyStatus | null, frame: number): string {
  * reaction a kit hit's `if` needs, answered without a probe.
  */
 export function statusesView(data: GameData, fx: LogFixture, f: ViewFilter & { readonly assume?: Readonly<Record<string, string>>; readonly targets?: readonly number[]; readonly inflictions?: boolean; readonly controls?: boolean } = {}): string {
+  data = fixtureData(data, fx);
   const { replay } = logBuffReplay(data, fx, underReadings(f.assume));
   const perTarget = replay.targets !== undefined;
   if (f.controls) return controlsLines(data, fx, replay, f).join("\n");
@@ -817,6 +828,7 @@ function controlsLines(data: GameData, fx: LogFixture, replay: BuffReplay, f: Vi
 
 /** `zmdlogs stagger`: a fight's Stagger runs, the log's against the replay's. */
 export function staggerView(data: GameData, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>> } = {}): string {
+  data = fixtureData(data, fx);
   const runs = staggerRuns(data, fx, underReadings(opts.assume));
   const input = attackInputKeys(data, fx);
   const hits = [...fx.hits].sort((a, b) => a.t - b.t);
@@ -1130,6 +1142,7 @@ const PIN_TAGS = 4;
  * spanning it (a buff's run, a tick series), the bounds dropped as conflicting, and (with `verbose`) every bound.
  */
 export function holdsView(data: GameData, fx: LogFixture, opts: { readonly verbose?: boolean; readonly why?: RegExp; readonly assume?: Readonly<Record<string, string>> } = {}): string {
+  data = fixtureData(data, fx);
   const r = logBuffReplay(data, fx, placeHits(data, fx, opts.assume), { assume: { ...opts.assume, "hidden-holds": "placed" } }).replay;
   const h = r.hiddenHolds;
   if (!h) return `${fx.id}: no holds placed (no kit to replay)`;
@@ -1176,6 +1189,7 @@ export function holdsView(data: GameData, fx: LogFixture, opts: { readonly verbo
  * the window's); each applied stop: its frames and the world frames it holds (Σ 1 − scale).
  */
 export function holdsSteps(data: GameData, fx: LogFixture, from: number, to: number, opts: { readonly assume?: Readonly<Record<string, string>> } = {}): string {
+  data = fixtureData(data, fx);
   const r = logBuffReplay(data, fx, placeHits(data, fx, opts.assume), { assume: { ...opts.assume, "hidden-holds": "placed" } }).replay;
   const h = r.hiddenHolds;
   if (!h) return `${fx.id}: no holds placed (no kit to replay)`;
@@ -1224,15 +1238,16 @@ export function droppedView(data: GameData, logs: readonly { readonly short: str
   let none = 0;
   for (const { short, fx } of logs) {
     opts.progress?.(`holds ${short}`);
-    const placement = placeHits(data, fx, opts.assume);
-    const r = logBuffReplay(data, fx, placement, { assume: { ...opts.assume, "hidden-holds": "placed" } }).replay;
+    const fd = fixtureData(data, fx);
+    const placement = placeHits(fd, fx, opts.assume);
+    const r = logBuffReplay(fd, fx, placement, { assume: { ...opts.assume, "hidden-holds": "placed" } }).replay;
     const h = r.hiddenHolds;
     if (!h) {
       none++;
       continue;
     }
     const stagger = loggedStaggerSpans(fx);
-    const stops = replayTimeStops(data, fx, placement, r);
+    const stops = replayTimeStops(fd, fx, placement, r);
     const key = (b: HoldBound) => {
       const c = boundCover(b, stagger, stops);
       return `${b.kind.padEnd(6)} ${`Stagger ${c.stagger}`.padEnd(15)} ${c.stops}`;
@@ -1301,6 +1316,7 @@ function holdsWhy(data: GameData, fx: LogFixture, clocks: readonly ClockWhy[], h
  * those where the log's step differs from the replay's or the placed hold falls outside.
  */
 export function rampView(data: GameData, fx: LogFixture, opts: { readonly verbose?: boolean; readonly why?: boolean; readonly assume?: Readonly<Record<string, string>> } = {}): string {
+  data = fixtureData(data, fx);
   const placement = placeHits(data, fx, opts.assume);
   const { replay } = logBuffReplay(data, fx, placement, underReadings(opts.assume));
   const steps = corrosionRamp(data, fx, placement, replay);
@@ -1355,6 +1371,7 @@ export function rampView(data: GameData, fx: LogFixture, opts: { readonly verbos
  * (round 8: 458b's Laevatain, 9.0 → 11.3% from two replay-only finisher landings, found by hand from a replay dump).
  */
 export function totalsView(data: GameData, fx: LogFixture, f: { readonly operators?: readonly string[]; readonly top?: number; readonly assume?: Readonly<Record<string, string>>; readonly byEvent?: boolean; readonly byCrit?: boolean; readonly kinds?: boolean } = {}): string {
+  data = fixtureData(data, fx);
   const replay = f.assume && Object.keys(f.assume).length ? logBuffReplay(data, fx, undefined, { assume: f.assume }) : logBuffReplay(data, fx);
   const byHit = engineHits(data, fx, replay);
   const t = engineReport(data, fx, replay, byHit, checkLog(data, fx, { replay, engineHits: byHit })).totals;

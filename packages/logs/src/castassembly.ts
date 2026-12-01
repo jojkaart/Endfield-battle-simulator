@@ -11,6 +11,7 @@ import { awayWindows, loggedNames } from "./enginecheck.ts";
 import { deathMoves, moveEvent } from "./targets.ts";
 import { buttonVariants, castFrames, excludes, neededBuffs, nominalScale, castTimeStops, distinctCasts, loggedFrames, mergeMs, placeHits, skillStops, withResets, worldMs, type LoggedCast, type Placement, type TimeStop } from "./logcasts.ts";
 import { ultimateEventRead } from "./ultimateevent.ts";
+import { fixtureData, type RunVersion } from "./fixturedata.ts";
 
 // Its readers import it from here as before (views.ts): the placement reads it too (logcasts.ts unplacedCastStops), which
 // this module imports, so it lives in a module of its own.
@@ -112,10 +113,10 @@ const LISTED_SINCE_MS = 1000 / FPS + 1;
 const LISTED_AFTER_MS = 3000;
 
 /** The game buffs a kit hit's own buffs stand for (BuffApplication: their kit buffs' logged names). */
-function hitGameBuffs(kit: OperatorKit, hit: KitHit): string[] {
+function hitGameBuffs(at: RunVersion, kit: OperatorKit, hit: KitHit): string[] {
   return (hit.buffs ?? []).flatMap((b) => {
     const def = kit.buffs.find((d) => d.id === b.buff);
-    return def ? loggedNames(def) : [];
+    return def ? loggedNames(at, def) : [];
   });
 }
 
@@ -124,13 +125,13 @@ function hitGameBuffs(kit: OperatorKit, hit: KitHit): string[] {
  * hits past its target that apply a buff the log can list, each with the hit it stands for on the path not jumped (the
  * hit in the part the jump skips whose twin it is, engine paths.ts pathTwin: Alesh's slam for slam_ex), if any.
  */
-function chancePathHits(kit: OperatorKit, skillId: string): { readonly trigger: string; readonly at: number; readonly to: number; readonly hit: KitHit; readonly other: KitHit | undefined; readonly buffs: readonly string[] }[] {
+function chancePathHits(at: RunVersion, kit: OperatorKit, skillId: string): { readonly trigger: string; readonly at: number; readonly to: number; readonly hit: KitHit; readonly other: KitHit | undefined; readonly buffs: readonly string[] }[] {
   const skill = kit.skills.find((s) => s.skillId === skillId);
   if (!skill) return [];
   const frames = (h: KitHit) => h.frames ?? [];
   return chanceJumpsOf(kit.triggers, skillId).flatMap((c) =>
     skill.hits.flatMap((hit) => {
-      const buffs = hitGameBuffs(kit, hit);
+      const buffs = hitGameBuffs(at, kit, hit);
       if (!buffs.length || !frames(hit).length || !frames(hit).every((f) => f >= c.to)) return [];
       const other = skippedHits(skill, c.at, c.to).find((x) => pathTwin(skill, x, c.at, c.to) === hit);
       return [{ ...c, hit, other, buffs }];
@@ -151,13 +152,14 @@ function chancePathHits(kit: OperatorKit, skillId: string): { readonly trigger: 
  * where the hits' values are ×1.5–1.6 the normal path's; the replay had rolled the path (0c14 199.57 s: a Rare Fin
  * hook the log hasn't), and the placement matches either path's hits by their frames, the same from the cast's start.
  */
-export function listedPaths(data: GameData, kits: readonly OperatorKit[], fx: Pick<LogFixture, "hits" | "team">, casts: readonly ReplayedCast[]): ReplayedCast[] {
+export function listedPaths(data: GameData, kits: readonly OperatorKit[], fx: Pick<LogFixture, "hits" | "team" | "provenance">, casts: readonly ReplayedCast[]): ReplayedCast[] {
+  data = fixtureData(data, fx);
   const listedAnywhere = new Set(fx.hits.flatMap((h) => [...h.effects, ...h.boundaryEffects].map((e) => e.buff)));
   return casts.map((c) => {
     if (c.chanceJumps || c.landings.length === 0) return c;
     const kit = kits.find((k) => k.operator === c.operator);
     const build = fx.team.find((b) => b.operator === c.operator);
-    const paths = kit && build ? chancePathHits(kit, c.skillId) : [];
+    const paths = kit && build ? chancePathHits(data, kit, c.skillId) : [];
     const out: Record<string, boolean> = {};
     for (const p of paths) {
       if (out[p.trigger] !== undefined || !kit || !build) continue;
@@ -204,7 +206,8 @@ export function listedPaths(data: GameData, kits: readonly OperatorKit[], fx: Pi
  * replay's Breach at 13.07 s having consumed three stacks; the 3-stack slashes' SP went into his Living Banner's bank
  * with the 4-stack ones', his first Fervent Morale at 15.97 s against the log's 34.04 s.
  */
-export function valuePaths(data: GameData, kits: readonly OperatorKit[], fx: Pick<LogFixture, "hits" | "team">, casts: readonly ReplayedCast[]): ReplayedCast[] {
+export function valuePaths(data: GameData, kits: readonly OperatorKit[], fx: Pick<LogFixture, "hits" | "team" | "provenance">, casts: readonly ReplayedCast[]): ReplayedCast[] {
+  data = fixtureData(data, fx);
   const tolerance = Math.log(PATH_VALUE_TOLERANCE);
   return casts.map((c) => {
     if (c.kitJumps || c.landings.length < 2) return c;
@@ -284,14 +287,14 @@ function hitBuffMs(data: GameData, build: LogFixture["team"][number], kit: Opera
  * second Thermite Cutter layer the log lists from 12.71 s (16 frames before: hook_ex 77, slam_ex 93), and her combo
  * window was open (the Endministrator's Originium Crystals consumed at 11.23 s).
  */
-export function castsFromHitBuffs(kits: readonly OperatorKit[], fx: Pick<LogFixture, "hits">, casts: readonly ReplayedCast[]): ReplayedCast[] {
+export function castsFromHitBuffs(kits: readonly OperatorKit[], fx: Pick<LogFixture, "hits" | "provenance">, casts: readonly ReplayedCast[]): ReplayedCast[] {
   const givers = new Map<string, { kit: OperatorKit; skillId: string; hit: KitHit }[]>();
   const byTrigger = new Set<string>();
   for (const kit of kits) {
-    for (const e of kitHitEntries(kit)) for (const g of hitGameBuffs(kit, e.hit)) givers.set(g, [...(givers.get(g) ?? []), { kit, skillId: e.skillId, hit: e.hit }]);
+    for (const e of kitHitEntries(kit)) for (const g of hitGameBuffs(fx, kit, e.hit)) givers.set(g, [...(givers.get(g) ?? []), { kit, skillId: e.skillId, hit: e.hit }]);
     for (const t of kit.triggers) for (const a of allActions(t.do)) {
       const def = a.kind === "buff" ? kit.buffs.find((b) => b.id === a.buff) : undefined;
-      if (def) for (const g of loggedNames(def)) byTrigger.add(g);
+      if (def) for (const g of loggedNames(fx, def)) byTrigger.add(g);
     }
   }
   const added: ReplayedCast[] = [];
@@ -303,7 +306,7 @@ export function castsFromHitBuffs(kits: readonly OperatorKit[], fx: Pick<LogFixt
     const kitFrame = hit.frames?.[0];
     if (!skill || skill.followUpOnly || kitFrame === undefined || (hit.frames?.length ?? 0) !== 1) continue;
     // Its frame from the cast's start on the path that has it (a chance jump skips to it).
-    const path = chancePathHits(kit, skillId).find((p) => p.hit === hit);
+    const path = chancePathHits(fx, kit, skillId).find((p) => p.hit === hit);
     const frame = path ? kitFrame - (path.to - path.at) : kitFrame;
     const sinces = [...new Set(fx.hits.flatMap((h) => [...h.effects, ...h.boundaryEffects].flatMap((e) => (e.buff === g && e.since !== undefined ? [e.since] : []))))].sort((a, b) => a - b);
     for (const since of sinces) {
@@ -426,7 +429,8 @@ function atItsEvent(data: GameData | undefined, first: string, c: ReplayedCast, 
   return (Math.abs(c.start - lc.t) * FPS) / 1000 < Math.min(...opens) / 2;
 }
 
-export function withLoggedCasts(casts: readonly ReplayedCast[], fx: Pick<LogFixture, "casts" | "hits">, kits: readonly OperatorKit[], data?: GameData, stops: readonly TimeStop[] = []): ReplayedCast[] {
+export function withLoggedCasts(casts: readonly ReplayedCast[], fx: Pick<LogFixture, "casts" | "hits" | "provenance">, kits: readonly OperatorKit[], data?: GameData, stops: readonly TimeStop[] = []): ReplayedCast[] {
+  if (data) data = fixtureData(data, fx);
   if (!fx.casts?.length) return [...casts];
   const logged = new Set(fx.hits.map((h) => `${h.operator}|${h.event}`));
   const added: ReplayedCast[] = [];
@@ -611,7 +615,7 @@ export function pullingPresses(kits: readonly OperatorKit[], placement: Placemen
  * 75.84 s. The replay made the battle skill inside Cosmovoice and kept its Amp and ATK on everyone (Perlica's hits there
  * ×0.62–0.70 the replay's).
  */
-export function exitPresses(kits: readonly OperatorKit[], fx: Pick<LogFixture, "hits">, casts: readonly ReplayedCast[]): ReplayedCast[] {
+export function exitPresses(kits: readonly OperatorKit[], fx: Pick<LogFixture, "hits" | "provenance">, casts: readonly ReplayedCast[]): ReplayedCast[] {
   const added: ReplayedCast[] = [];
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
   for (const c of casts) {
@@ -626,7 +630,7 @@ export function exitPresses(kits: readonly OperatorKit[], fx: Pick<LogFixture, "
     // The last logged hit before the cast that lists one of the ended buffs' game buffs.
     const names = new Set(ended.flatMap((id) => {
       const def = kit.buffs.find((b) => b.id === id);
-      return def ? loggedNames(def) : [];
+      return def ? loggedNames(fx, def) : [];
     }));
     const last = fx.hits.filter((h) => h.t < c.start && h.effects.some((e) => names.has(e.buff))).at(-1);
     const [first, ...rest] = ended;
@@ -695,6 +699,7 @@ export function silentExits(kits: readonly OperatorKit[], fx: Pick<LogFixture, "
  * REPLAY_EDGE_MS of it, the replay doesn't decide the buff). Returns the casts with those added.
  */
 export function castsFromBuffLanes(data: GameData, fx: LogFixture, kits: readonly OperatorKit[], casts: readonly ReplayedCast[]): ReplayedCast[] {
+  data = fixtureData(data, fx);
   const logged = new Set(fx.hits.map((h) => `${h.operator}|${h.event}`));
   const listed = listedWithValues(fx);
   const appliers = new Map<string, { kit: OperatorKit; t: KitTrigger; def: KitBuff }[]>();
@@ -757,6 +762,7 @@ export function castsFromBuffLanes(data: GameData, fx: LogFixture, kits: readonl
 const INFERRED_LEAD_FRAMES = 3;
 
 export function castsFromTriggerHits(data: GameData, fx: LogFixture, kits: readonly OperatorKit[], casts: readonly ReplayedCast[]): ReplayedCast[] {
+  data = fixtureData(data, fx);
   const added: ReplayedCast[] = [];
   const reads = (p: unknown, out: { kit?: string; game?: string }[] = []): { kit?: string; game?: string }[] => {
     if (Array.isArray(p)) for (const x of p) reads(x, out);
@@ -890,6 +896,7 @@ export interface LoggedCastFate {
  * events were silently taken as her combo's (2.4 s of world time away), found only with a debug print.
  */
 export function loggedCastFates(data: GameData, fx: LogFixture, placement: Placement = placeHits(data, fx)): LoggedCastFate[] {
+  data = fixtureData(data, fx);
   const kits = fx.team.flatMap((b) => {
     const k = effectiveKit(data, b);
     return k ? [k] : [];
@@ -980,6 +987,7 @@ export function replayStops(data: GameData, kits: readonly OperatorKit[], casts:
  * that pull a buff (pullingPresses).
  */
 export function assembleCasts(data: GameData, logged: LogFixture, placement: Placement, kits: readonly OperatorKit[], assume: Readonly<Record<string, string>> = {}): ReplayedCast[] {
+  data = fixtureData(data, logged);
   if (kits.length === 0) return [];
   // The log's record of a kit's move at a target's death (targets.ts moveEvent: Camille's normal_skill event at her
   // Vesperwings' landing on the next slug) is no press: left out of every pass; the replay lands the move itself
@@ -1006,7 +1014,7 @@ export function assembleCasts(data: GameData, logged: LogFixture, placement: Pla
  * of her buffs (1990 ms); the replay made the stance at the volley's cast event instead (the volley's own: an event at
  * its first hit's ms), so its first volley landed nowhere and the stance's projectiles and volley came as its own.
  */
-export function castsBeforeLog(kits: readonly OperatorKit[], fx: Pick<LogFixture, "hits">, placement: Placement, casts: readonly ReplayedCast[]): ReplayedCast[] {
+export function castsBeforeLog(kits: readonly OperatorKit[], fx: Pick<LogFixture, "hits" | "provenance">, placement: Placement, casts: readonly ReplayedCast[]): ReplayedCast[] {
   const added: ReplayedCast[] = [];
   for (const kit of kits) {
     for (const def of kit.buffs) {
@@ -1019,7 +1027,7 @@ export function castsBeforeLog(kits: readonly OperatorKit[], fx: Pick<LogFixture
       // Its hits' buffs listed from before the log (`since` < 0): the earliest, less the hit's frame.
       const fromListing = skill.hits.flatMap((h) => (h.buffs ?? []).flatMap((b) => {
         const d = kit.buffs.find((x) => x.id === b.buff);
-        const names = new Set(d ? loggedNames(d) : []);
+        const names = new Set(d ? loggedNames(fx, d) : []);
         const frame = Math.min(...(loggedFrames(h) ?? [0]));
         return fx.hits.flatMap((x) => x.effects.flatMap((e) => (names.has(e.buff) && e.since !== undefined && e.since < 0 ? [e.since - (frame * 1000) / FPS] : [])));
       }));
