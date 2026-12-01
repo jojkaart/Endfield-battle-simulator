@@ -12,6 +12,7 @@
 // landing's twins; the assignment takes those as one landing reaching each of its targets once.
 
 import { allActions, FPS, readingOf, type KitHit, type LandedHit, type LandingTarget, type Modifier, type OperatorKit, type TimelineState } from "@efsim/engine";
+import { NUMBER_SHIELD_ENEMIES } from "@efsim/data";
 import type { LogCast, LogFixture, LogHit } from "./zmdlogs.ts";
 
 /** Targets alive at once where the fixture doesn't say (severalTargets.atOnce): two, the least that is several. */
@@ -434,6 +435,89 @@ export function assignTargets(fx: Pick<LogFixture, "severalTargets">, inputs: re
     of.set(hit, { target: t.id, drop: chosen.drop, how, kills });
   }
   return { of, count: new Set(targets.map((t) => t.id)).size };
+}
+
+/**
+ * The target id the replay of a fight against number-shielded targets puts its shielded landings on (replay assumption
+ * shielded-targets): past any the assignment numbers (a target per logged kill and per alive one, a few dozen at most).
+ */
+export const SHIELDED_TARGET = 1000;
+
+/**
+ * How the replay of this fight puts landings on a shielded target (replay assumption shielded-targets), or null: none.
+ * Only a fight read per target with the statuses per target (statusesPerTarget), against an enemy whose shield takes
+ * whole hits (@efsim/data NUMBER_SHIELD_ENEMIES: Hard 33's slugs).
+ */
+export function shieldedTargets(fx: Pick<LogFixture, "severalTargets" | "enemy">, assume: Readonly<Record<string, string>> | undefined): "casts" | "landings" | null {
+  if (!statusesPerTarget(fx, assume) || !(fx.enemy.id in NUMBER_SHIELD_ENEMIES)) return null;
+  const r = readingOf(assume, "shielded-targets");
+  return r === "casts" || r === "landings" ? r : null;
+}
+
+/**
+ * The landings of a replay of a fight against number-shielded targets that landed on a shielded target (replay
+ * assumption shielded-targets), as TimelineScenario.landingTargets entries for the next replay (on SHIELDED_TARGET):
+ * a shielded target's hit deals 0 and the log records only hits that deal damage, so a landing no logged hit stands
+ * for may be on one, and nothing in the log tells it from a landing the game didn't make. `casts`: each kit landing of
+ * a cast none of whose kit landings stands for a logged hit (`logged`), the log showing the cast only by its event or
+ * its effects (7b54dc249bcd: Camille's and Si's battle skills at 2.67 and 2.90 s, before any logged hit; Laevatain's
+ * combo pressed at 36.84 s, no hit of it while Arcane's land); `landings`: every kit landing no logged hit stands for.
+ * Not a cast made from the listing alone (`inferred`: its effects were on the hit target). Its statuses there are its
+ * own (an Arts Burst of two shielded landings' inflictions lands on it); its team-side effects stay. A landing whose
+ * `if` reads its target's statuses may not land there at all (Laevatain's combo hit, Combustion or Corrosion on its
+ * target: 7b54's 38.20 s), so the entries the replay was made with (`previous`) stay: else the next replay would put it
+ * back on the target hit last, and the one after on the shielded target again.
+ */
+export function shieldedLandings(mode: "casts" | "landings", hits: readonly LandedHit[], logged: ReadonlySet<LandedHit>, inferred: { readonly has: (cast: number) => boolean }, previous: readonly LandingTarget[] = []): LandingTarget[] {
+  const kit = hits.filter((l) => l.inputs?.kind === "hit" && l.exact > 0 && !(l.cast !== undefined && inferred.has(l.cast)));
+  const shown = new Set(kit.filter((l) => logged.has(l) && l.cast !== undefined).map((l) => l.cast as number));
+  const out: LandingTarget[] = previous.filter((e) => e.targets[0] === SHIELDED_TARGET);
+  const have = new Set(out.map((e) => `${e.operator}|${e.event}|${e.frame}`));
+  for (const l of kit) {
+    if (logged.has(l)) continue;
+    if (mode === "casts" && (l.cast === undefined || shown.has(l.cast))) continue;
+    const event = l.inputs?.kind === "hit" ? l.inputs.hit.events[0] : undefined;
+    if (event === undefined || have.has(`${l.operator}|${event}|${l.frame}`)) continue;
+    have.add(`${l.operator}|${event}|${l.frame}`);
+    out.push({ operator: l.operator, event, frame: l.frame, targets: [SHIELDED_TARGET] });
+  }
+  return out;
+}
+
+/**
+ * Enemy-side kit buffs (`owner:id`) the game carries past their target's death, each with the data's evidence: in a
+ * fight read per target, a purge at a logged kill (holdinputs.ts loggedPurges: the dead target's debuffs listed no more)
+ * doesn't end them (carriedPastKills). A kit fact read only by the log check's replay (several targets die only there);
+ * a second one would make it a kit field.
+ */
+export const CARRIED_PAST_DEATH: ReadonlyMap<string, string> = new Map([
+  [
+    "chr_0036_jsspsi:artful_intent",
+    "BuffData buff_chr_0036_jsspsi_xianjing_inkhurteffect, abilityEvent 1 (owner's HP reaches 0): SaveBuffLifeTime, then (no Inksoul yet) an ink phantom spawned with that lifetime, her Inksoul's linkline on it and the battle skill's slot moved on (EntityBB_normal_skill_id 2): the Artful Intent runs on. pending/zmdlogs-63398339803e.json: her 4.53 s hit's slug killed at 10.35 s, her presses at 10.91, 14.67, 18.40 s and the Inksoul burst logged at 19.91 s on two slugs",
+  ],
+]);
+
+/**
+ * `after` (`before` with the log's purges up to `frame` made: holdinputs.ts purgedByLog, which maps the buffs one to
+ * one) with each instance of a CARRIED_PAST_DEATH buff that a purge at a logged kill ended given back its own end, in a
+ * fight read per target (readsTargets); `after` itself elsewhere. A logged kill's purge frame is the one after a ms
+ * with a capped hit before the fight's last (as loggedPurges and enginecheck.ts killPurges count frames).
+ */
+export function carriedPastKills(fx: Pick<LogFixture, "severalTargets" | "hits">, assume: Readonly<Record<string, string>> | undefined, before: TimelineState, after: TimelineState, purges: readonly number[]): TimelineState {
+  if (after === before || !readsTargets(fx, assume) || after.buffs.length !== before.buffs.length) return after;
+  const frameOf = (ms: number) => Math.round((ms * FPS) / 1000);
+  const last = Math.max(...fx.hits.map((h) => h.t));
+  const kills = new Set(fx.hits.filter((h) => killed(h) && h.t !== last).map((h) => frameOf(h.t) + 1));
+  const atKills = new Set(purges.filter((p) => kills.has(p)));
+  if (atKills.size === 0) return after;
+  let changed = false;
+  const buffs = after.buffs.map((b, i) => {
+    const was = before.buffs[i];
+    if (!was || was === b || !CARRIED_PAST_DEATH.has(`${b.owner}:${b.id}`) || !atKills.has(b.expiresAt) || was.expiresAt <= b.expiresAt) return b;
+    changed = true;
+    return was;
+  });
+  return changed ? { ...after, buffs } : after;
 }
 
 /**

@@ -431,6 +431,31 @@ unmarked log with a logged Vesperwings move, whose death now also runs the team'
   Combustion ticks at 25.03–28.47 s go), 9c6e plain 314 → 313 (a kill there leaves the other Wanderer's statuses);
   mean 6.2%
 
+## shielded-targets
+
+Read only by the log check (packages/logs targets.ts shieldedTargets, shieldedLandings and SHIELDED_TARGET; enginecheck.ts
+replayTargets and fightTotals), in a fight read per target with the statuses per target, against an enemy in
+@efsim/data NUMBER_SHIELD_ENEMIES (Hard 33's slugs: 6339, 7b54, f574). A shielded slug's hit deals 0
+(buff_common_eny_numshield: −9999 in the product zone) and the log records only hits that deal damage, so a landing no
+logged hit stands for may be on one; what such a hit still does, from the logs: it applies the hit's debuff (6339's
+Camille battle skill pressed at 13.63 s, no hit logged, her fire Susceptibility listed from 14.089 s on the next
+slug's hits), and the SP it grants runs its buffs (f574's unlogged Akekuri combo, castassembly.ts castsFromSpBuffs);
+the zero buff gives the team 20 SP more, which the replay doesn't make. Measured 2026-12-01 (measure --at d8b59ed
+--base 2747fdf, variants; with Si's Artful Intent carried past its slug's death, targets.ts carriedPastKills, in
+every run): every row but several targets unchanged.
+
+- `none`: (default) the row plain 73.9%, mean |damage error| 5.0% (6339 +0.2%, 7b54 +2.7%: its replay-only Laevatain
+  combo at 38.20 s, 6.9 points, and Camille's and Si's opening battle skills offset its 47.18–48.06 s combo twins
+  that fit no slug's state, −15.6 points log-only, which the twin gate leaves out). The default while that gate leaves
+  them out: `casts` is the mechanism, measured worse only by what it no longer offsets
+- `casts`: the row 5.0 → 5.8% (7b54 +2.7 → −5.9%: Camille's 3.07 s and Si's 3.40 s landings and the 4.40 s Heat burst
+  they make there uncounted, and Laevatain's 36.84 s combo lands nothing, its kit hit's `if` finding no Combustion or
+  Corrosion on the shielded target; 6339's 14.03 s Camille landing, uncounted before as in a kill gap, now shielded);
+  plain unchanged. With battle-sub-skills `main-only` on top 7b54 +2.5% (its 47 s twins then fit and count; that
+  reading measured worse on the development logs and the hold-outs)
+- `landings`: the row 5.0 → 7.3% (6339 +0.2 → −5.3%: Laevatain's 32.24 s battle skill's explosion and dots and Si's
+  10.93 / 11.03 s slashes uncounted, which had offset its log-only; 7b54 −6.9%)
+
 ## hitless-presses
 
 The press may have done nothing (a variant the slot held, a press the game dropped), or landed without its damage

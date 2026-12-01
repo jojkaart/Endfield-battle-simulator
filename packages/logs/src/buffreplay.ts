@@ -28,7 +28,7 @@ import type { LogFixture, LogHit } from "./zmdlogs.ts";
 
 import type { LoggedCast, Placement } from "./logcasts.ts";
 import { loggedStagger } from "./replaysteps.ts";
-import { readsTargets, type ReplayTargets } from "./targets.ts";
+import { carriedPastKills, readsTargets, type ReplayTargets } from "./targets.ts";
 import { REPLAY_EDGE_MS, type AppliedStop, type BuffTrace, type Change, type KitWindow, type StackTrace, type StatusTrace, type TriggerTrace, type WindowTrace } from "./replayrecord.ts";
 import { comboHoldSpans, placeHolds, withoutGaps, statusBounds, statusLanes, tickBounds, type ClockWhy, type HoldBound, type PlacedHolds } from "./holds.ts";
 import { type ReplayedCast, assembleCasts, batchedFrame, controlledFromLog, frameOf, listedWithValues, pullingPresses, replayedCasts, replayStops } from "./castassembly.ts";
@@ -471,7 +471,9 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
   const losses = targetLosses(kits, fx, opts.assume);
   // Replay assumption status-ticks: with `logged`, the enemy's Combustion ticks taken from the log's (heldStatusTicks).
   const statusTicks = readingOf(opts.assume, "status-ticks") === "logged" ? loggedStatusTicks(fx) : new Map<string, number[]>();
-  const held = (st: TimelineState, frame: number) => lostTargets(purgedByLog(heldToLoggedEnds(data, heldStatusTicks(heldTicks(st, frame, tickEvents), frame, statusTicks), frame, laneEnds, kitDefs), frame, purges), frame, losses);
+  // A purge at a logged kill of a fight read per target leaves the debuffs the game carries past a death (targets.ts carriedPastKills: Si's Artful Intent).
+  const purged = (st: TimelineState, frame: number) => carriedPastKills(fx, opts.assume, st, purgedByLog(st, frame, purges), purges);
+  const held = (st: TimelineState, frame: number) => lostTargets(purged(heldToLoggedEnds(data, heldStatusTicks(heldTicks(st, frame, tickEvents), frame, statusTicks), frame, laneEnds, kitDefs), frame), frame, losses);
   const tickEvents: TickEvents = { events: loggedTickFrames(kits, logged), landings: loggedTickLandings(kits, placement), joined: loggedJoinedTicks(kits, placement), endFollows: endFollowsTick(kits) };
   const shownByHits = shownCrits(kits, fx, placement);
   const byLayers = new Map([...shownByHits, ...layerCrits(kits, fx, placement, shownByHits)]);

@@ -1,0 +1,70 @@
+no purge at kills (2026-12-01): in a fight read per target, the replay makes no purge the log shows at a logged kill.
+
+Base: d8b59ede560f9250531c74dae3d59672b0c0181f
+
+What it does: targets.ts purgesKept drops the frames of holdinputs.ts loggedPurges that are a logged kill's (the frame
+after a ms with a capped hit before the fight's last) in a fight read per target (several-targets `targets`), so the
+replay's one enemy keeps every debuff, status and infliction at a kill, as the reading's sentence says it keeps its
+debuffs; the check reads which target has what (assignTargets). The question it answered first: 6339's Si, whose
+Artful Intent the 10.35 s purge ended (a burst mark at 10.83 s the log hasn't, her 10.91 s press skipped, no landing
+for her logged 19.91 s Inksoul burst).
+
+Measured (measure --logs 6339,7b54,9c6e --base 2747fdf, the rule alone on 2747fdf, without carriedPastKills): the
+several-targets row plain 74.0 → 73.9%, mean |damage error| 6.1 → 6.3%; 6339 plain 124 → 123, −4.5 → +5.3%
+(its Inksoul burst landed at the replay's recorded 95,316 on the logged 60,940, and the kept statuses gave Arcane a
+replay-only 10.93 s combo boom and Camille a 33.17 s Heat burst); 7b54, 9c6e unchanged. Development, hold-outs
+unchanged (no other log is read per target).
+
+Why dropped: the kept inflictions and statuses are the dead slug's, which the replay's statuses per target end with
+it only where the death is its target's. Carrying the one debuff the data carries (Si's Artful Intent:
+inkhurteffect's abilityEvent 1, SaveBuffLifeTime into the ink phantom; targets.ts carriedPastKills) gave 6339 −4.5 →
++0.2% instead. What would make it work: purges per target in the engine (a kill ending its target's enemy-side kit
+buffs only), which the one enemy's kit buffs don't have.
+
+diff --git a/packages/logs/src/buffreplay.ts b/packages/logs/src/buffreplay.ts
+index 4ea451f..841a82b 100644
+--- a/packages/logs/src/buffreplay.ts
++++ b/packages/logs/src/buffreplay.ts
+@@ -28,7 +28,7 @@ import type { LogFixture, LogHit } from "./zmdlogs.ts";
+ 
+ import type { LoggedCast, Placement } from "./logcasts.ts";
+ import { loggedStagger } from "./replaysteps.ts";
+-import { carriedPastKills, readsTargets, type ReplayTargets } from "./targets.ts";
++import { carriedPastKills, purgesKept, readsTargets, type ReplayTargets } from "./targets.ts";
+ import { REPLAY_EDGE_MS, type AppliedStop, type BuffTrace, type Change, type KitWindow, type StackTrace, type StatusTrace, type TriggerTrace, type WindowTrace } from "./replayrecord.ts";
+ import { comboHoldSpans, placeHolds, withoutGaps, statusBounds, statusLanes, tickBounds, type ClockWhy, type HoldBound, type PlacedHolds } from "./holds.ts";
+ import { type ReplayedCast, assembleCasts, batchedFrame, controlledFromLog, frameOf, listedWithValues, pullingPresses, replayedCasts, replayStops } from "./castassembly.ts";
+@@ -466,7 +466,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
+   // the team's debuffs (purgedByLog); with `log-kills`, also at each logged kill of a fight against several targets
+   // under one id (killPurges; none where several-targets reads `targets`: a kill ends its own target's only).
+   const purgeReading = readingOf(opts.assume, "logged-purges");
+-  const purges = purgeReading === "log" || purgeReading === "log-kills" ? [...new Set([...loggedPurges(fx), ...(purgeReading === "log-kills" ? killPurges(fx, opts.assume) : [])])].sort((a, b) => a - b) : [];
++  const purges = purgeReading === "log" || purgeReading === "log-kills" ? [...new Set([...purgesKept(fx, opts.assume, loggedPurges(fx)), ...(purgeReading === "log-kills" ? killPurges(fx, opts.assume) : [])])].sort((a, b) => a - b) : [];
+   // Kit assumptions on KitBuff.targetCheck: an entity-held debuff ends at its entity's check after the enemy left (targetLosses).
+   const losses = targetLosses(kits, fx, opts.assume);
+   // Replay assumption status-ticks: with `logged`, the enemy's Combustion ticks taken from the log's (heldStatusTicks).
+diff --git a/packages/logs/src/targets.ts b/packages/logs/src/targets.ts
+index 303e1b5..37b02ab 100644
+--- a/packages/logs/src/targets.ts
++++ b/packages/logs/src/targets.ts
+@@ -484,6 +484,20 @@ export function shieldedLandings(mode: "casts" | "landings", hits: readonly Land
+   return out;
+ }
+ 
++/**
++ * The purges the log shows (holdinputs.ts loggedPurges: frames) that the replay makes: in a fight read per target
++ * (readsTargets), none at a logged kill's moment: the dead target's debuffs went with it, which the check reads per
++ * target, while the replay's one enemy keeps them, and its statuses and inflictions too. Tried 2026-12-01 against
++ * carrying only Si's Artful Intent (carriedPastKills): worse (6339 −4.5 → +5.3%).
++ */
++export function purgesKept(fx: Pick<LogFixture, "severalTargets" | "hits">, assume: Readonly<Record<string, string>> | undefined, purges: readonly number[]): number[] {
++  if (!readsTargets(fx, assume)) return [...purges];
++  const frameOf = (ms: number) => Math.round((ms * FPS) / 1000);
++  const last = Math.max(...fx.hits.map((h) => h.t));
++  const kills = new Set(fx.hits.filter((h) => killed(h) && h.t !== last).map((h) => frameOf(h.t) + 1));
++  return purges.filter((p) => !kills.has(p));
++}
++
+ /**
+  * Enemy-side kit buffs (`owner:id`) the game carries past their target's death, each with the data's evidence: in a
+  * fight read per target, a purge at a logged kill (holdinputs.ts loggedPurges: the dead target's debuffs listed no more)
