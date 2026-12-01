@@ -1,0 +1,235 @@
+damage clocks (2026-12-01): an operator's own buff that no log lists, its end read from its holder's hits' damage, as a clock of the hidden holds.
+
+Base: 99912f945efd51b8289f12da052bf93ca770689a
+
+What it does: replay assumption `damage-clocks` (`none` default, `own`): packages/logs damageclocks.ts. For each kit
+buff with target self whose game buff the fight never lists (Rossi's combo_crit, buff_chr_0028_wulfa_combo_criticalrate),
+around each replay instance's end, each of its holder's hits whose primary reading fits (±1) with the buff on and not
+off, or off and not on; the last hit on and the first hit off after it bound the hidden holds as a listed run's last
+listed and next unlisted hits do (HoldBound kind "damage", HOLD_BOUND_TOL_MS, at most HIDDEN_HOLD_SHARE of its life),
+beside Corrosion's ramp bounds in logcheck.ts logBuffReplay. Round 30's lead: Rossi's combo crit buff
+(docs/open-problems.md "The 1.7 log refresh" item 7).
+
+Measured (at 3792ee1, `measure --variant damage-clocks=own`, against the same code): development 0 better, 3 worse
+(9d9b plain 434 → 421, damage +0.2 → −2.1%; 489c 748 → 738; 9a80 292 → 289), plain 83.2 → 83.1%, mean |damage
+error| 1.8 → 1.9%; hold-outs 1 better, 1 worse, aggregates unchanged (73.3%, 11.9%, 7.4%); earlier pending 0c14
+−1 plain, 2fd9 mixed. With own-slowdown `spares` on top, worse than `spares` alone (489c 744 → 730, 8f32 438 → 428,
+9d9b 431 → 422).
+
+Why dropped: no log better, and the damage reads of other unlisted own buffs (9d9b: Zhuang Fangyi's team, no Rossi)
+bound the holds where the listed clocks didn't want them; 802e's 59.02 s window wasn't moved (its lower bound asked
+0.13 s, under the 200 ms tolerance). What would make it work: a damage read restricted to buffs whose on/off ratio is
+far from the other buffs' (a crit buff on crit hits), and a tolerance from the hits' spacing rather than a listing's.
+
+diff --git a/packages/engine/src/replay-assumptions.ts b/packages/engine/src/replay-assumptions.ts
+index 60ca990..c0903ca 100644
+--- a/packages/engine/src/replay-assumptions.ts
++++ b/packages/engine/src/replay-assumptions.ts
+@@ -40,7 +40,15 @@ export const REPLAY_ASSUMPTIONS: readonly EngineAssumption[] = [
+       none: "the replay's own expiry: holds only by the casts it places (the replay until 2026-11-22)",
+     },
+   },
+-
++  {
++    id: "damage-clocks",
++    question: "Does an operator's own buff that no log lists (Rossi's combo crit buff) bound the hidden holds (hidden-holds `placed`) where its holder's hits' damage shows it on or off?",
++    default: "none",
++    readings: {
++      none: "no: only listed buffs, the enemy's ticks and statuses and Corrosion's ramp are clocks",
++      own: "yes: around each instance's end, its holder's last hit that fits only with it and the first after that fits only without it bound the holds as a listed run's last listed and next unlisted hits do (packages/logs damageclocks.ts)",
++    },
++  },
+   {
+     id: "stagger-holds",
+     question: "May the hidden holds (hidden-holds `placed`) rise while the enemy is Staggered?",
+diff --git a/packages/logs/src/damageclocks.ts b/packages/logs/src/damageclocks.ts
+new file mode 100644
+index 0000000..65cd058
+--- /dev/null
++++ b/packages/logs/src/damageclocks.ts
+@@ -0,0 +1,141 @@
++// An operator's own buff that no log lists, as a clock of the hidden holds (engine assumption damage-clocks `own`;
++// docs/open-problems.md "The 1.7 log refresh" item 7): where its holder's hits' damage fits only with it on, or only with
++// it off, the hits around each instance's end bracket that end as a listed run's last listed and next unlisted hits do
++// (holdinputs.ts runBounds). Rossi's Moment of Blazing Shadow crit buff (buff_chr_0028_wulfa_combo_criticalrate) is the
++// case: never listed, her crit hits read ×1.333 (its Crit DMG) one way or the other where the replay's end is off
++// (802e 59.02 s: the ultimate's slash2 50 ms past the replay's end, with the buff in the game).
++
++import { FPS, landingDamage, readingDoesNotApply, readingOf, roundDamage, type GameData, type Modifier, type Readings } from "@efsim/engine";
++import type { LogFixture, LogHit } from "./zmdlogs.ts";
++import type { BuffReplay } from "./buffreplay.ts";
++import { engineCheck, readingBasis, type EngineCheck, type HitPlace, type Reading } from "./enginecheck.ts";
++import { HOLD_BOUND_TOL_MS, notAClock, type HoldBound } from "./holds.ts";
++import { HIDDEN_HOLD_SHARE } from "./holdinputs.ts";
++import { holdsMs, replayClockStops, replayHolds } from "./replayclock.ts";
++import { worldMs } from "./logcasts.ts";
++
++/** One hit's verdict on an unlisted own buff: its damage fits only with the buff on, or only with it off. */
++export interface DamageSide {
++  readonly kitBuff: string;
++  readonly hit: LogHit;
++  readonly on: boolean;
++  /** The replay's instance the hit was read against (its start and end, ms). */
++  readonly instance: { readonly start: number; readonly end: number };
++}
++
++const keyOf = (m: Modifier) => (m.kitBuff ? `${m.kitBuff.owner}:${m.kitBuff.id}` : null);
++
++/** The damage of a reading, or null where it doesn't apply. */
++function damageOf(c: EngineCheck, r: Reading): number | null {
++  try {
++    return roundDamage(landingDamage(c.data, c.target, r.inputs, r.options, r.other).exact);
++  } catch (e) {
++    if (!readingDoesNotApply(e)) throw e;
++    return null;
++  }
++}
++
++/**
++ * The team's own buffs (target self) the log never lists in this fight, which the replay judges and which are clocks
++ * (holds.ts notAClock): `owner:id` keys.
++ */
++export function unlistedOwnBuffs(c: EngineCheck): string[] {
++  const listed = new Set<string>();
++  for (const h of c.fx.hits) for (const e of [...h.effects, ...h.boundaryEffects, ...h.unquantified]) listed.add(e.buff);
++  return [...c.names.defs]
++    .filter(([k, def]) => def.target === "self" && !c.replay.unjudgedKitBuffs.has(k) && notAClock(c.data, def, { every: true }) === null && !(c.names.ofKitBuff.get(k) ?? []).some((g) => listed.has(g)))
++    .map(([k]) => k);
++}
++
++/**
++ * Each hit of an unlisted own buff's holder inside one of its instances' reach (from its start to the next instance's,
++ * at most HIDDEN_HOLD_SHARE of its life past its end) whose damage fits (±1) with the buff one way and not the other:
++ * the primary reading with the buff's modifiers as the replay has them there, or as it valued them at its holder's
++ * nearest landing with them where it has none.
++ */
++export function damageSides(c: EngineCheck, place: (hit: LogHit) => HitPlace, kitBuffs: readonly string[] = unlistedOwnBuffs(c)): DamageSide[] {
++  const out: DamageSide[] = [];
++  for (const k of kitBuffs) {
++    const owner = k.slice(0, k.indexOf(":"));
++    const windows = c.replay.kitWindows(k, owner);
++    if (!windows.some((w) => w.expired && Number.isFinite(w.end))) continue;
++    // Its values as the replay gave them at its holder's landings (frame ms, modifiers).
++    const valued = c.replay.hits.flatMap((l) => {
++      if (l.operator !== owner || !l.inputs) return [];
++      const mods = (l.inputs.options.modifiers ?? []).filter((m) => keyOf(m) === k);
++      return mods.length ? [{ t: (l.frame * 1000) / FPS, mods }] : [];
++    });
++    const hits = c.fx.hits.filter((h) => h.operator === owner);
++    windows.forEach((w, i) => {
++      if (!w.expired || !Number.isFinite(w.end)) return;
++      const next = windows[i + 1]?.start ?? Infinity;
++      const reach = Math.min(next, w.end + HIDDEN_HOLD_SHARE * (w.end - w.start));
++      for (const hit of hits) {
++        if (hit.t <= w.start || hit.t > reach) continue;
++        const basis = readingBasis(c, hit, place(hit));
++        if ("unknown" in basis.landing) continue;
++        const b = basis as Exclude<typeof basis, { readonly landing: { readonly unknown: string } }>;
++        const all = b.primary.options.modifiers ?? [];
++        const mine = all.filter((m) => keyOf(m) === k);
++        const others = all.filter((m) => keyOf(m) !== k);
++        const near = mine.length ? null : [...valued].sort((x, y) => Math.abs(x.t - hit.t) - Math.abs(y.t - hit.t))[0];
++        if (!mine.length && !near) continue;
++        const withMods = (mods: readonly Modifier[]): Reading => ({ ...b.primary, options: { ...b.primary.options, modifiers: [...others, ...mods] } });
++        const dOn = damageOf(c, withMods(mine.length ? mine : (near as { mods: Modifier[] }).mods));
++        const dOff = damageOf(c, withMods([]));
++        if (dOn === null || dOff === null || Math.abs(dOn - dOff) <= 2) continue;
++        const actual = hit.uncapped ?? hit.value;
++        const on = Math.abs(dOn - actual) <= 1;
++        const off = Math.abs(dOff - actual) <= 1;
++        if (on === off) continue;
++        out.push({ kitBuff: k, hit, on, instance: { start: w.start, end: w.end } });
++      }
++    });
++  }
++  return out;
++}
++
++/**
++ * The hidden holds' bounds from the damage sides (damageSides), per instance: its last hit on (P from its start at
++ * least the world time past its end, as a listed run's last listed hit) and the first hit off after it (at most).
++ * World time on the replay's applied stops less its placed holds (the replay without hidden holds, as the placement
++ * reads every clock), its holder's own slow-downs out under own-slowdown `spares` (they don't hold her own buffs).
++ */
++export function damageBounds(replay: BuffReplay, sides: readonly DamageSide[], assume: Readings | undefined): HoldBound[] {
++  const spares = readingOf(assume, "own-slowdown") === "spares";
++  const holds = replayHolds(replay);
++  const out: HoldBound[] = [];
++  const groups = new Map<string, DamageSide[]>();
++  for (const s of sides) {
++    const g = `${s.kitBuff}|${s.instance.start}`;
++    groups.set(g, [...(groups.get(g) ?? []), s]);
++  }
++  for (const list of groups.values()) {
++    const first = list[0] as DamageSide;
++    const owner = first.kitBuff.slice(0, first.kitBuff.indexOf(":"));
++    const stops = replayClockStops(replay).filter((st) => !(spares && st.operator === owner && st.kind !== "ultimate"));
++    const { start: S, end: E } = first.instance;
++    const world = (t: number) => (t >= S ? worldMs(S, t, stops) - holdsMs(holds, S, t) : t - S);
++    const late = (t: number) => world(t) - world(E);
++    const ons = list.filter((s) => s.on).map((s) => s.hit.t);
++    const lastOn = ons.length ? Math.max(...ons) : null;
++    const offs = list.filter((s) => !s.on && (lastOn === null || s.hit.t > lastOn)).map((s) => s.hit.t);
++    const firstOff = offs.length ? Math.min(...offs) : null;
++    const tag = `damage ${first.kitBuff} ${Math.round(S)}→${lastOn ?? "-"}–${firstOff ?? "-"} ms over ${Math.round(E)}`;
++    const [lo, hi] = [lastOn === null ? -Infinity : late(lastOn), firstOff === null ? Infinity : late(firstOff)];
++    // Off long before the replay's end: a refresh the replay makes and the game didn't (8f32 85.30 s), not a clock.
++    if (hi < -2 * HOLD_BOUND_TOL_MS) continue;
++    if (lastOn !== null && lo > -HOLD_BOUND_TOL_MS && lo <= HIDDEN_HOLD_SHARE * (E - S)) out.push({ a: Math.round(S), b: lastOn, min: lo - HOLD_BOUND_TOL_MS, max: Infinity, kind: "damage", tag, ex: lo / 1000 });
++    if (firstOff !== null) out.push({ a: Math.round(S), b: firstOff, min: -Infinity, max: hi + HOLD_BOUND_TOL_MS, kind: "damage", tag, ex: hi / 1000 });
++  }
++  return out;
++}
++
++/** The damage clocks' bounds of one replay (damage-clocks `own`; none under `none`). */
++export function damageClockBounds(data: GameData, fx: LogFixture, replay: BuffReplay, place: (hit: LogHit) => HitPlace, assume: Readings | undefined): HoldBound[] {
++  if (readingOf(assume, "damage-clocks") !== "own") return [];
++  const c = engineCheck(data, fx, replay);
++  const buffs = unlistedOwnBuffs(c);
++  if (!buffs.length) return [];
++  return damageBounds(replay, damageSides(c, place, buffs), assume);
++}
+diff --git a/packages/logs/src/holds.ts b/packages/logs/src/holds.ts
+index 90425f2..ccde3c6 100644
+--- a/packages/logs/src/holds.ts
++++ b/packages/logs/src/holds.ts
+@@ -76,8 +76,11 @@ export interface HoldBound {
+   readonly b: number;
+   readonly min: number;
+   readonly max: number;
+-  /** A listed buff's run, an enemy tick series, a listed enemy status's run, Corrosion's ramp steps. */
+-  readonly kind: "run" | "tick" | "status" | "ramp";
++  /**
++   * A listed buff's run, an enemy tick series, a listed enemy status's run, Corrosion's ramp steps, an unlisted own
++   * buff's end read from its holder's hits' damage (damageclocks.ts; damage-clocks `own`).
++   */
++  readonly kind: "run" | "tick" | "status" | "ramp" | "damage";
+   readonly tag: string;
+   readonly ex: number;
+ }
+diff --git a/packages/logs/src/logcheck.ts b/packages/logs/src/logcheck.ts
+index 13a15ff..f41aef9 100644
+--- a/packages/logs/src/logcheck.ts
++++ b/packages/logs/src/logcheck.ts
+@@ -49,6 +49,7 @@ import { statusesPerTarget, type TargetAssignment } from "./targets.ts";
+ import { boundarySubsets, buffFile, collapseRepeats, isCorrosionBuff, kitBuffSource, kitStackCaps, logModifiers, teamPanels, withoutOwnFood, type HitCategory, type StackCap } from "./logeffects.ts";
+ import { placeHits, type LoggedCast, type Placement } from "./logcasts.ts";
+ import { rampBounds, rampSteps, type RampStep } from "./rampsteps.ts";
++import { damageClockBounds } from "./damageclocks.ts";
+ import { isRecordedBurst, recordedBurst, type RecordedBurstReading } from "./recordedburst.ts";
+ import { checkReactions } from "./reactioncheck.ts";
+ import { REPLAY_EDGE_MS, REPLAY_EXPIRY_SLACK } from "./replayrecord.ts";
+@@ -737,9 +738,11 @@ export function logBuffReplay(data: GameData, fx: LogFixture, placementOrOpts?:
+       replay = replayKitBuffs(data, fx, placement, { ...base, reactionLevels: [...levels.values()] });
+     }
+     // With the holds placed (hidden-holds `placed`), Corrosion's ramp as one more clock: the steps the logged hits read
+-    // (rampsteps.ts) bound the holds, and the replay is made again with them.
++    // (rampsteps.ts) bound the holds, and the replay is made again with them; and the unlisted own buffs' ends their
++    // holders' hits read (damage-clocks `own`: damageclocks.ts).
+     if (replay.hiddenHolds) {
+-      const bounds = rampBounds(corrosionRamp(data, fx, placement, replay));
++      const read = replay;
++      const bounds = [...rampBounds(corrosionRamp(data, fx, placement, replay)), ...damageClockBounds(data, fx, replay, (h) => hitPlace(data, fx, placement, { replay: read }, h), opts.assume)];
+       if (bounds.length) replay = replayKitBuffs(data, fx, placement, { ...base, reactionLevels: [...levels.values()], holdBounds: bounds });
+     }
+     return replay;

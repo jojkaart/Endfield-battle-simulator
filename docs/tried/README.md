@@ -149,3 +149,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   the death instead (targets.ts carriedPastKills: 6339 −4.5 → +0.2%).
 - [2026-12-01-tower21-sp-regen.diff](2026-12-01-tower21-sp-regen.diff): Tower 21's "SP Regen Rate: {atb:0%}" read as
   regeneration × 0.7; dropped: no verdict moved, the logged casts' SP shortfall 96 → 229 SP (six fights newly short).
+- [2026-12-01-damage-clocks.diff](2026-12-01-damage-clocks.diff): an unlisted own buff's end read from its holder's
+  hits' damage as a clock of the hidden holds (Rossi's combo crit buff); dropped: no development log better, 9d9b −13
+  plain (another team's unlisted buffs bounding the holds).
