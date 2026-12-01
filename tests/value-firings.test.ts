@@ -27,6 +27,17 @@ describe("valueFirings: Tangtang's early rogue wave with no logged dive", () => 
     expect(placement.casts.filter((c) => c.operator === T && c.skillId === "chr_0027_tangtang_normal_skill" && c.start > 37000 && c.start < 40000)).toEqual([]);
   });
 
+  it("anchors 2495's spouts to the 42.21 s firing in the world's time (across Arcane's ultimate stop and Liino's combo), pinned in the replay", () => {
+    const fx = fixture("24956b97f14e");
+    const first = fx.hits.filter((h) => h.operator === T && h.t === 45465 && h.event === "chr_0027_tangtang_normal_skill_water_projhit_1");
+    expect(first).toHaveLength(2);
+    const placement = placeHits(data, fx);
+    expect(first.map((h) => placement.hits.get(h)?.cast.group)).toEqual(["trigger:olden_stare_dive", "trigger:olden_stare_dive"]);
+    const r = logBuffReplay(data, fx).replay;
+    const l = r.landing(first[0] as LogHit);
+    expect("unknown" in l ? null : [l.hitId, l.frame]).toEqual(["riot_spout2_first", Math.round(45.465 * FPS)]);
+  });
+
   it("makes the wave in 94e2's replay at its logged frame, and the stare ends there", () => {
     const fx = fixture("94e292004a54");
     const r = logBuffReplay(data, fx).replay;
