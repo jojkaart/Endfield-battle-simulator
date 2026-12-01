@@ -265,9 +265,10 @@
    "set": {
     "level": 90,
     "promotion": 4,
+    "potential": 5,
     "attributeNodes": 1
    },
-   "why": "efsim zmdlogs fit-build --levels (2026-12-01): as exported (level 1, promotion 0) 0 of 32 landed hits within ±1 (×2.4794 on every kit hit). The export's level is an artifact: her roster entry is unlike any other of the 41 development logs' cached rosters (characterLevel 1, the only weaponLevel that isn't null (90), the only null weapon icon), beside teammates at 90, potential 4, skills 9. At level 90 promotion 4 (the cap: every other operator of this player's two Hard 27 logs) her hits are ×0.9208; one attribute node of four (main attribute +10, not +60) fits 28 of 32 (15 of 16 clean, median ×1.0000), the one single input at the export's weapon level 90 that does (level 92 with no node fits 27, 14 clean; level 98, past 1.6's cap, with weapon level 66 fits 28 too). One constant, many explanations: the level and weapon level the record states (90) pick it."
+   "why": "efsim zmdlogs fit-build --levels (2026-12-01): as exported (level 1, promotion 0) 0 of 32 landed hits within ±1 (×2.4794 on every kit hit). The export's level is an artifact: her roster entry is unlike any other of the 41 development logs' cached rosters (characterLevel 1, the only weaponLevel that isn't null (90), the only null weapon icon), beside teammates at 90, potential 4, skills 9. At level 90 promotion 4 (the cap: every other operator of this player's two Hard 27 logs) her hits are ×0.9208; one attribute node of four (main attribute +10, not +60) fits 28 of 32 (15 of 16 clean, median ×1.0000), the one single input at the export's weapon level 90 that does (level 92 with no node fits 27, 14 clean; level 98, past 1.6's cap, with weapon level 66 fits 28 too). One constant, many explanations: the level and weapon level the record states (90) pick it. The same entry's potential 4 is wrong too: her Ambassador's Special (ult_skill_projhit, 46.19 s) is ×1.2000 her P4 reading (6605 for 5504: P5's atk_scale_ult ×1.2), and the log lists its Arts Susceptibility at 0.024 per zone (rate_vul 0.02 × P5's 1.2), as 04d401ad257e's P5 Purrchena has it; P5 changes no stat, so the fit is the same."
   }
  ],
  "hits": [
