@@ -1919,6 +1919,25 @@ export function patchProblem(argv: readonly string[], root = ROOT): string | nul
 }
 
 /**
+ * Why the working tree's edited operator kits (against HEAD, untracked ones included) fail the kit loader's checks, or
+ * null: loaded as `efsim --kit` loads one (withKitFiles), in seconds at queue time (round 27, the Typhoeus ranking
+ * report point 2). `files`: the kit files to load (tests); default the tree's changed ones.
+ */
+export async function treeKitProblem(files?: readonly string[]): Promise<string | null> {
+  const changed =
+    files ??
+    [...git(["diff", "--name-only", "HEAD", "--", "packages/data/kits/operators"]).split("\n"), ...git(["ls-files", "--others", "--exclude-standard", "--", "packages/data/kits/operators"]).split("\n")].filter((f) => f.endsWith(".json") && existsSync(join(ROOT, f)));
+  if (!changed.length) return null;
+  const { loadGameData, withKitFiles } = await import("@efsim/data");
+  try {
+    withKitFiles(loadGameData(), changed.map((f) => resolve(ROOT, f)));
+  } catch (e) {
+    return `measure: the working tree's kit edits (${changed.join(", ")}) fail the kit loader's checks, so the run would fail after its start: ${e instanceof Error ? e.message : String(e)}`;
+  }
+  return null;
+}
+
+/**
  * Why a --patch or --variant-patch of operator kit files fails the kit loader's checks, or null (round 26, round 25's
  * own report point 2: a Si kit variant was refused by the kit cross-check only after the plain tree's 2.5-min run):
  * the patched kits loaded and checked as `efsim --kit` loads one (@efsim/data withKitFiles), against the newest game
@@ -2050,6 +2069,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       const source = (f: string) => (atRef ? gitShow(atRef, f) : readFileSync(join(ROOT, f), "utf8"));
       for (const [i, a] of argv.entries()) if ((a === "--patch" || a === "--variant-patch") && argv[i + 1] !== undefined) problem ??= await kitPatchProblem(a, argv[i + 1] as string, source);
     }
+    // The working tree's own kit edits, loaded now (round 27, the Typhoeus ranking report point 2: a kit the loader
+    // refuses failed the queued measure after its start).
+    if (!problem && !own) problem = await treeKitProblem();
     if (problem) {
       process.stderr.write(problem + "\n");
       process.stdout.write("EFSIM-DONE measure fail\n");

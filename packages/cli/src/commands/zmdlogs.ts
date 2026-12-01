@@ -26,6 +26,7 @@ import {
   cacheRawDetail,
   cachedRawDetail,
   cachedRawExport,
+  hitsCacheDir,
   cacheRawExport,
   rawExport,
   exportsCached,
@@ -122,9 +123,13 @@ export default command({
                                           modifiers, the log's reading (logReading: every kit buff as the log lists
                                           it), the landing's operator and, for kit hits, the enemy's statuses
                                           (applier, level, Arts Intensity). Cached per fixture and code in
-                                          scratch/hits-cache/ (--no-cache: neither read nor write it)
-                [--kind <k>] [--operator <op>]  Only this reaction kind ("skill": kit hits) / operator (id or name;
-                                          repeatable)
+                                          scratch/hits-cache/ (--no-cache: neither read nor write it; the current
+                                          code's directory is linked as scratch/hits-cache/latest)
+                [--cache-dir]             Instead: print this code's cache directory (a scratch script's input;
+                                          hitsOf(data, fixture) from @efsim/logs reads one log through it)
+                [--kind <k>] [--operator <op>]  Only this hit kind (skill, burst, reaction, combustionTick, lift,
+                                          knockdown, crush, breach, shatter; another word is refused) / operator
+                                          (id or name; repeatable)
                 [--event <regex>]         Only hits whose logged event key matches
                 [--from s] [--to s]       Only hits logged in this window (seconds, both ends included)
                 [--assume <id>=<reading>] Under another reading of an open assumption, as check's (not cached)
@@ -392,6 +397,11 @@ export default command({
                                           event and by what the log and replay disagree on (default: every
                                           development log with it; --verbose each mismatch; --workers n); and
                                           the casts whose every landing matched only as the event's other kit hit
+                [--runs] [--classes c,…] [--top n]  Instead: the non-plain hits (mismatch, fallback, assumed,
+                                          unquantified by default) as runs in time (one log's hits within 2 s), the
+                                          largest damage first: span, hits, classes, median logged ÷ reading, Σ
+                                          |logged − reading| and its share, events and differences (an operator
+                                          lead's ranking by hits and by damage)
   efsim zmdlogs assumed --operator <op> [fixture…]  What the operator's non-plain matches assume (the verdict's
                                           first fitting reading): by kind, kind set, event and kind, folded label
                                           (default: every development log with it; cached as hits; --workers n)
@@ -599,6 +609,9 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
     "export-file": { type: "string" },
     version: { type: "string" },
     "no-offsets": { type: "boolean", default: false },
+    "cache-dir": { type: "boolean", default: false },
+    runs: { type: "boolean", default: false },
+    classes: { type: "string" },
     breaks: { type: "boolean", default: false },
     sp: { type: "boolean", default: false },
     fit: { type: "boolean", default: false },
@@ -862,6 +875,7 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
       return { [name]: x * 1000 };
     };
     if (sub === "hits") {
+      if (values["cache-dir"]) return hitsCacheDir();
       if (values.reading !== undefined && values.reading !== "log" && values.reading !== "primary") throw new Error("--reading takes log (or primary)");
       const reading = values.reading === "log" ? "log" : "primary";
       const window = { ...seconds(values.from, "from"), ...seconds(values.to, "to") };
@@ -977,7 +991,7 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
     if (sub === "differences") return differencesCliReport(data, selection, { workers: values.workers, operators, ...event, ...(values.what !== undefined ? { what: values.what } : {}), hits: values.hits, clusters: values.clusters, cache: !values["no-cache"], assume, progress });
     if (sub === "groups") {
       if (values.operator.length !== 1) throw new Error("zmdlogs groups takes one --operator <op> (an id, its name or part of the id) and optional fixtures");
-      return groupsCliReport(data, values.operator[0] as string, selection, { workers: values.workers, verbose: values.verbose, cache: !values["no-cache"], assume, progress });
+      return groupsCliReport(data, values.operator[0] as string, selection, { workers: values.workers, verbose: values.verbose, cache: !values["no-cache"], assume, runs: values.runs, ...(values.classes !== undefined ? { classes: values.classes } : {}), ...(values.top !== undefined ? { top: Number(values.top) } : {}), progress });
     }
     if (sub === "boundaries") {
       if (values["kit-buff"].length > 1) throw new Error("zmdlogs boundaries takes one --kit-buff <regex>");

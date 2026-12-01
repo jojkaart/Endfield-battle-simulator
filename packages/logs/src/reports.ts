@@ -3,7 +3,7 @@
 // selection of logs, the scale reports, and the diagnosis views (views.ts: casts, replay, stagger, differences, groups).
 
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { effectiveKit, type GameData } from "@efsim/engine";
 import { fixtureTiming, formatTimingReport } from "./bufftiming.ts";
@@ -23,6 +23,7 @@ import { loggedAsLines, loggedAsPairs } from "./loggedas.ts";
 import { assumedView } from "./assumedview.ts";
 import { hitOfRecord, listedEntryWords, sameListingLines } from "./listingview.ts";
 import { boundaryRows, boundaryView } from "./boundaryview.ts";
+import { hitRuns, runClasses, runsView } from "./runsview.ts";
 
 /**
  * The logs the buff timing report reads: those named (paths, or ids under fixtures/pending/), else every development
@@ -234,13 +235,47 @@ function readHitsCache(file: string): HitRecord[] | undefined {
   return readCached<HitRecord[]>(hitsCacheFile(file))?.map((r) => ({ ...r, fixture: file }));
 }
 
+/** The link to the current code's cache directory (round 27, the Typhoeus ranking report point 4). */
+const HITS_CACHE_LATEST = "latest";
+
+/**
+ * This code's hit-record cache directory (scratch/hits-cache/<code key>/): a scratch tabulation reads it, or its
+ * stable link scratch/hits-cache/latest, which every write points at the writing code's directory (round 27, the
+ * Typhoeus ranking report point 4: scripts reading the cache by readdir order read the code before an edit, twice).
+ * `zmdlogs hits --cache-dir` prints it; `hitsOf(data, fixture)` reads one log's records through it.
+ */
+export function hitsCacheDir(root: string = REPO_ROOT): string {
+  return join(root, HITS_CACHE, hitsCodeKey());
+}
+
 function writeHitsCache(file: string, records: readonly HitRecord[]): void {
   const c = hitsCacheFile(file);
   const dir = join(REPO_ROOT, HITS_CACHE);
   mkdirSync(join(dir, hitsCodeKey()), { recursive: true });
   writeFileSync(c, JSON.stringify(records));
-  const versions = readdirSync(dir).map((d) => ({ d, t: statSync(join(dir, d)).mtimeMs })).sort((a, b) => b.t - a.t);
+  const latest = join(dir, HITS_CACHE_LATEST);
+  try {
+    if (!existsSync(latest) || readlinkSync(latest) !== hitsCodeKey()) {
+      rmSync(latest, { force: true });
+      symlinkSync(hitsCodeKey(), latest);
+    }
+  } catch {
+    // another process relinked it meanwhile: either link is the code of a recent write
+  }
+  const versions = readdirSync(dir)
+    .filter((d) => d !== HITS_CACHE_LATEST)
+    .map((d) => ({ d, t: statSync(join(dir, d)).mtimeMs }))
+    .sort((a, b) => b.t - a.t);
   for (const v of versions.slice(HITS_CACHE_KEEP)) rmSync(join(dir, v.d), { recursive: true, force: true });
+}
+
+/**
+ * One development log's hit records under this code: from the cache (hitsCacheDir) when the code and the fixture are
+ * unchanged, else checked once and cached. For probes and scratch scripts (in place of reading scratch/hits-cache/ by
+ * hand, which may hold an older code's directory). Never a hold-out (resolveFixture refuses one).
+ */
+export async function hitsOf(data: () => GameData, fixture: string): Promise<HitRecord[]> {
+  return collectRecords(data, [resolveFixture(fixture)], undefined, {}, undefined, true);
 }
 
 /** More logs to check than this: collectRecords says how long it will take. */
@@ -259,6 +294,8 @@ async function collectRecords(data: () => GameData, files: readonly string[], wo
   const cache = cacheAsked && !Object.keys(assume).length;
   const workers = workersOpt === undefined ? 1 : Number(workersOpt);
   if (!(Number.isInteger(workers) && workers >= 1)) throw new Error("--workers must be a whole number ≥ 1");
+  // An unknown --kind is refused before any log is checked (filterRecords throws on it).
+  filterRecords([], filter);
   const byFile = new Map<string, HitRecord[]>();
   const todo: string[] = [];
   for (const f of files) {
@@ -353,12 +390,17 @@ function unknownFactLines(records: readonly HitRecord[]): string[] {
 }
 
 /** `efsim zmdlogs groups --operator <op>`: an operator's mismatches grouped (the named logs, or every development log with it). */
-export async function groupsCliReport(data: () => GameData, operator: string, sel: LogSelection, opts: { readonly workers: string | undefined; readonly verbose: boolean; readonly cache?: boolean; readonly assume?: Readonly<Record<string, string>>; readonly progress: (line: string) => void }): Promise<string> {
+export async function groupsCliReport(data: () => GameData, operator: string, sel: LogSelection, opts: { readonly workers: string | undefined; readonly verbose: boolean; readonly cache?: boolean; readonly assume?: Readonly<Record<string, string>>; readonly runs?: boolean; readonly classes?: string; readonly top?: number; readonly progress: (line: string) => void }): Promise<string> {
   const id = operatorNamed(data(), operator);
+  // --classes is checked before any log is read (runsview.ts runClasses).
+  const classes = opts.runs ? runClasses(opts.classes) : undefined;
+  if (!opts.runs && opts.classes !== undefined) throw new Error("zmdlogs groups --classes goes with --runs");
   const named = resolveFixtures(sel.named, sel.fixturesFrom);
   const files = named.length ? named : listLogs({ dirs: ["verified", "pending"], withOperators: [id] }).map((l) => join(REPO_ROOT, l.file));
   const assume = opts.assume ?? {};
   const records = await collectRecords(data, files, opts.workers, {}, opts.progress, (opts.cache ?? true) && !Object.keys(assume).length, assume);
+  // --runs (round 27, the Typhoeus ranking report point 1): the non-plain hits as runs in time, by damage.
+  if (classes) return runsView(hitRuns(records, id, classes), id, { name: data().operators[id]?.name ?? id, classes, fixtureLabel: (f) => shortId(fixtureLabel(f)), allHits: records.filter((r) => r.operator === id).length, ...(opts.top !== undefined ? { top: opts.top } : {}) });
   return groupsReport(records, id, { verbose: opts.verbose, fixtureLabel });
 }
 

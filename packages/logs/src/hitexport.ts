@@ -427,7 +427,15 @@ export function listedBuffs(effects: readonly { readonly buff: string }[]): stri
 }
 
 /** The records of a reaction kind, of some operators, whose event key matches, logged from `from` to `to` (ms, both included). */
+/**
+ * A hit record's kinds (HitRecord.kind): a kit hit, or a reaction or status event's kind (@efsim/engine ReactionKind).
+ * `--kind` takes one of them; another word is refused (round 27, the Typhoeus ranking report point 3: a word of another
+ * view's `--kind` filtered to nothing, silently).
+ */
+export const HIT_RECORD_KINDS: readonly string[] = ["skill", "burst", "reaction", "combustionTick", "lift", "knockdown", "crush", "breach", "shatter"];
+
 export function filterRecords(records: readonly HitRecord[], opts: { readonly kind?: string; readonly operators?: readonly string[]; readonly event?: RegExp; readonly from?: number; readonly to?: number }): HitRecord[] {
+  if (opts.kind !== undefined && !HIT_RECORD_KINDS.includes(opts.kind)) throw new Error(`--kind ${opts.kind}: a hit's kind is one of ${HIT_RECORD_KINDS.join(", ")} (zmdlogs decisions --kind takes the replay's line kinds)`);
   return records.filter(
     (r) =>
       (opts.kind === undefined || r.kind === opts.kind) &&
