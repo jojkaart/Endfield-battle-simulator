@@ -157,7 +157,9 @@ first line says when the snapshots compared against aren't the code's
 own: `--base HEAD` is then this tree's change alone),
 `--several-targets` for a change gated on the fixture mark (the three
 several-targets logs; the final measure stays full; `--set`'s value is
-source text: `--set 'x.ts:MODE="any"'`),
+source text: `--set 'x.ts:MODE="any"'`; a fight worse only because a
+right rule removed what offset another error shows as measure's "offset
+undone" line),
 `--patch <diff>` for a change that is none:
 [docs/design/tests.md](docs/design/tests.md#measuring-a-change); a change
 measured and dropped keeps its diff in [docs/tried/](docs/tried/README.md);
@@ -180,7 +182,10 @@ keeps the snapshots). Which hits a change moved and how their landings
 did (lost, with the NOLAND reason; a shift onto another logged hit's):
 `npm run measure -- --hits` or `zmdlogs hits <fixture> --against
 <id>=<r>`. Diagnosis views: `efsim zmdlogs
-groups|differences|casts|replay|stagger|bursts|holds --why`, `clocks`
+groups|differences|casts|replay|stagger|bursts|holds --why`, `groups
+--operator <op> --runs` (an operator's non-plain hits as runs in time, by
+damage), `replay <fixture> --targets` (each landing's target; a pass's
+landing-target entries no landing took), `clocks`
 (each clock's lateness by stop kind; `--fit`: per combo, per episode or
 a share; `--around break`; `--json`), `replay <fixture> --sp` (each SP
 grant's source, each spend; TOPUP: a cast the replay's SP couldn't pay),
@@ -349,7 +354,9 @@ complex to verify"):
   only with `NODE_USE_ENV_PROXY=1`): start from
   `scripts/scratch-template.ts` (it names `replayStates` for a simulated
   fight's states, `readRules` for a rule list, `rewriteFixture` for a
-  fixture edit), run `node scratch/x.ts` (`node
+  fixture edit, `hitsOf(data, fixture)` for a log's hit records: never a
+  scratch/hits-cache/ directory picked by hand; `zmdlogs hits
+  --cache-dir`), run `node scratch/x.ts` (`node
   scripts/typecheck-scratch.ts scratch/x.ts` typechecks it). Times go through
   `FPS` (30 frames a second): `withSeconds(scenario, s)` for a fight's
   length, `framesOf(s)` / `secondsOf(f)` otherwise, never a literal `* 60`.
@@ -415,12 +422,15 @@ not (round 20; the friction backlog's "Declined" section carries it).
 Before importing a log: `efsim zmdlogs screen <battle id…> [--fetch]`
 (the "Choosing logs" checks; a hold-out refused unread, no account named;
 its "roster" check flags an entry shaped unlike the others: fit its build
-with `zmdlogs fit-build --levels`). After an import, `efsim zmdlogs offsets
-<new fixtures>` before `snapshots:update`: a candidate the round doesn't fit
-gets an open `OFFSETS_EXPLAINED` entry (packages/logs/src/buildoffsets.ts;
-the log suites fail otherwise), and a test pinning a list over every
-development log (tests/logcasts-stops.test.ts's overlapping ultimates)
-gains the new logs' entries.
+with `zmdlogs fit-build --levels`). A log refresh is docs/accuracy-plan.md
+"Choosing logs"'s sequence: `efsim zmdlogs candidates --fetch --version <v>
+--budget <n> --since <date>`, `zmdlogs screen --export <id…> --fetch`,
+`zmdlogs screen <id…> --fetch`, `zmdlogs import <id>` (from the cache, into
+fixtures/pending/, then its offsets screen: a candidate the round doesn't
+fit goes on the fixture's `openOffsets` with why, no code edit), `node
+scripts/holdout-split.ts draw --seed <date> <new fixtures…>` before any
+check is read (two counts), then `snapshots:update` (it runs the tests over
+every development log when one is new).
 
 The lead: name the base commit (or branch) in a sub-agent's brief (check
 each accuracy lead first: `node scripts/lead-status.ts <id@time|words>…`
