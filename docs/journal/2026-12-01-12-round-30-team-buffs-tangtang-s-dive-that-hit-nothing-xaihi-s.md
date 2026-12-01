@@ -51,6 +51,12 @@ now allows the log's grain, four frames), 7910's Liino@55.2 overlap back (it had
 across a phantom stop of the early wave's: tests/logcasts-stops.test.ts) and skillTypes.ts missing the towers' stage
 action types (failing at the base: listed as uninterpreted).
 
+**After merging main** (the Stages and Holds rounds; snapshots:update against main's snapshots): development plain
+83.1 → 83.6%, mismatch 4.1 → 3.9%, mean |damage error| 1.6 → 1.5%, within 5% 47 → 48, as other kit hit 200 → 85;
+hold-out plain 73.5 → 73.3%, matched 85.7%, mismatch 11.4%, mean |damage error| 7.0% (unchanged but plain); all but
+the hold-outs plain 83.8 → 84.1%, mean |damage error| 1.7 → 1.6%; Tangtang plain 65.4 → 72.4%, as other kit hit 129 →
+14; 2495 −6.0 → −4.2%, c627 −4.7 → −1.0%, c703 plain 642 → 683.
+
 **Decisions:** the dive is a log-driven event, not an inferred press: a press would land a dive the log doesn't show
 and would fire every hit trigger. The first castsBeforeLogByNeeds fired on Arcane's Susceptibilities and Pogranichnik's
 Fervent Morale (game buffs shared by several kit buffs: eight logs worse); a listing no other kit buff of the owner's
