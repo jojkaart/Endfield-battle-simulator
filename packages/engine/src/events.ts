@@ -253,7 +253,11 @@ export type TriggerActionKind =
   /** The owner's ultimate energy drops to 0 (a state ending with clearUspOnEnd). */
   | { readonly kind: "clearEnergy" }
   /** SP for the team: `spKind` natural or returned (by default the trigger's skill's data for a plain key, else returned: no ultimate energy when spent). */
-  | { readonly kind: "sp"; readonly value: ValueExpr; readonly spKind?: SpKind }
+  /**
+   * SP for the team. `by: "controlled"`: obtained by the controlled operator, not the owner (a pickup the controlled
+   * operator touches: Kay's Picnic Snacks), so the `sp` event and the grant's statistic are that operator's.
+   */
+  | { readonly kind: "sp"; readonly value: ValueExpr; readonly spKind?: SpKind; readonly by?: "controlled" }
   /**
    * Apply one of the owner's kit buffs; `to: "eventSubject"` gives a team
    * buff to the event's subject only (the healed operator of a heal, else

@@ -10,11 +10,19 @@ const ROOT = join(import.meta.dirname, "..");
 const data = loadGameData();
 const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-543f9273c31e.json"));
 
-/** Kay's SP grants by source at the replay's end. */
-function kaySp(assume: Readonly<Record<string, string>>): Record<string, number> {
+/** The pickups' SP grants by source at the replay's end, and who obtained them (the controlled operator who touched). */
+function pickupSp(assume: Readonly<Record<string, string>>): { readonly sp: Record<string, number>; readonly by: string[] } {
   const { replay } = logBuffReplay(data, fx, { assume });
   const end = replay.stateAt(Math.max(...replay.hits.map((h) => h.frame)));
-  return Object.fromEntries(Object.entries(end.spGained["chr_0040_sweetpie"] ?? {}).filter(([k]) => k.startsWith("kit:")));
+  const sp: Record<string, number> = {};
+  const by = new Set<string>();
+  for (const [op, sources] of Object.entries(end?.spGained ?? {}))
+    for (const [k, v] of Object.entries(sources)) {
+      if (!/^kit:(snacks|waffle_)/.test(k)) continue;
+      sp[k] = (sp[k] ?? 0) + v;
+      by.add(op);
+    }
+  return { sp, by: [...by] };
 }
 
 describe("Kay's pickups (kay-pickups)", () => {
@@ -24,8 +32,11 @@ describe("Kay's pickups (kay-pickups)", () => {
     expect(Object.keys(a?.readings ?? {}).sort()).toEqual(["all", "none"]);
   });
 
-  it("all: the ultimate's three snacks and a waffle at a Stagger Node give SP; none: no pickup SP", () => {
-    expect(kaySp({})).toEqual({ "kit:snacks": 30, "kit:waffle_node": 10 });
-    expect(kaySp({ "kay-pickups": "none" })).toEqual({});
+  it("all: the ultimate's three snacks and a waffle at a Stagger Node give SP, obtained by the controlled operator; none: no pickup SP", () => {
+    const all = pickupSp({});
+    expect(all.sp).toEqual({ "kit:snacks": 30, "kit:waffle_node": 10 });
+    // Not Kay's own obtain (the snack's ObtainCostAction is on the toucher): her Sweet Deal's OnObtainAtb doesn't fire.
+    expect(all.by).not.toContain("chr_0040_sweetpie");
+    expect(pickupSp({ "kay-pickups": "none" }).sp).toEqual({});
   });
 });

@@ -294,8 +294,10 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
         {
           const amount = evaluate(a.value, ec());
           const grant = spGrantOf(ctx, triggerSkillId(owner, t), a.value, a.spKind);
-          st = gainSp(st, amount, frame, grant.kind, { operator: owner, source: `kit:${t.id}` });
-          if (amount > 0) events.push({ type: "sp", frame, operator: owner, amount, kind: origin && origin.operator === owner ? origin.kind : "none", natural: grant.kind === "natural", ...(grant.sourceType !== undefined ? { sourceType: grant.sourceType } : {}) });
+          // Who obtains it: the owner, or the controlled operator for a pickup it touches (TriggerAction sp `by`).
+          const obtainer = a.by === "controlled" ? st.controlled : owner;
+          st = gainSp(st, amount, frame, grant.kind, { operator: obtainer, source: `kit:${t.id}` });
+          if (amount > 0) events.push({ type: "sp", frame, operator: obtainer, amount, kind: origin && origin.operator === obtainer ? origin.kind : "none", natural: grant.kind === "natural", ...(grant.sourceType !== undefined ? { sourceType: grant.sourceType } : {}) });
         }
         break;
       case "buff": {

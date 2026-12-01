@@ -1380,6 +1380,10 @@
                       "enum": ["natural", "returned"],
                       "description": "Natural SP gives ultimate energy when spent; returned SP is spent first and gives none. Default: what the trigger's skill's data says for a plain key (atbGainMethod), else returned."
                     },
+                    "by": {
+                      "const": "controlled",
+                      "description": "The SP is obtained by the controlled operator, not the owner (a pickup the controlled operator touches: Kay's Picnic Snacks, whose ObtainCostAction is on the toucher): the sp event (OnObtainAtb triggers, e.g. Sweet Deal's) and the grant's statistic are that operator's."
+                    },
                     "if": {
                       "$ref": "#/$defs/predicate",
                       "description": "This action only in this situation (judged for the owner when it runs)."

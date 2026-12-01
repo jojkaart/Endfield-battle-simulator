@@ -3178,8 +3178,9 @@ when enemy gets staggered all give SP." So (b) yes: the ultimate's three Picnic 
 (on a Stagger or a Stagger Node) each give SP when picked up. (a) and (c), how far they land and how many are eaten
 when, weren't answered. Built the same day: the waffle (kit triggers waffle_staggered / waffle_node, its talent
 cooldown 30 / 20 s) under the same reading, and `kay-pickups` defaults to `all` (each eaten as it lands); Kay's three
-logs don't tell the readings apart (no TOPUP line differs: `zmdlogs replay <fixture> --sp`). The eating time stays an
-assumption.
+logs don't tell the readings apart (no TOPUP line differs: `zmdlogs replay <fixture> --sp`; no verdict moves once the
+SP is the toucher's: obtained by the controlled operator, it doesn't fire Kay's Sweet Deal, whose listed layers in
+2ca3 show none at the snacks). The eating time stays an assumption.
 
 ## Results
 
