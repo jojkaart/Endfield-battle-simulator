@@ -45,7 +45,7 @@ import { spawnSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { existsSync } from "node:fs";
-import { atCommit, outputInTree, removeAtCommit } from "./at-commit.ts";
+import { atCommit, outputInTree, removeAtCommit, treeDataLine } from "./at-commit.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -374,6 +374,8 @@ function main(argv: string[]): number {
   // A patched tree is made afresh: the patch may have changed since the last run.
   if (patch !== undefined && existsSync(join(tree, ".git"))) removeAtCommit(tree);
   atCommit(ref, tree, patches);
+  // Each side reads its own commit's game data (at-commit.ts linkTreeData).
+  process.stderr.write(`cli-ab: ${treeDataLine(`at ${ref}`, tree)}; ${treeDataLine("here", ROOT)}\n`);
   if (placement) {
     // The fixture ids: own's positionals after the ref, not an option's value.
     const valued = new Set(["--patch", "--operator", "--key"]);

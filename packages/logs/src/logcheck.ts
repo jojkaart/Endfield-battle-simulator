@@ -1555,7 +1555,6 @@ export interface SimulatedHit {
  * is this reading within ±1 (tests/logs.test.ts holds it to that). Hits the replay doesn't land have no value.
  */
 export function simulateLog(data: GameData, fx: LogFixture, placement?: Placement, replay: LogBuffReplay = logBuffReplay(data, fx, placement ?? placeHits(data, fx)), byHit: EngineHits = engineHits(data, fx, replay, placement ?? replay.placement ?? placeHits(data, fx))): SimulatedHit[] {
-  data = fixtureData(data, fx);
   return fx.hits.map((hit) => {
     const r = byHit.get(hit) as EngineHit;
     if ("unknown" in r.landing) return { hit, simulated: r.landing };

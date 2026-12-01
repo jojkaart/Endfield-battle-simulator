@@ -27,7 +27,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { printHelp } from "./usage.ts";
-import { atCommit, snapshotCommit } from "./at-commit.ts";
+import { atCommit, snapshotCommit, treeDataLine } from "./at-commit.ts";
 import { endRun, startRun } from "./runstate.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -72,6 +72,7 @@ function main(argv: string[]): number {
   if (short.status !== 0) throw new Error(`verify-at: no commit ${ref}`);
   const tree = join(ROOT, "scratch", "at", short.stdout.trim());
   atCommit(ref, tree);
+  process.stdout.write(`verify-at: ${treeDataLine(`at ${ref}`, tree)}\n`);
   if (values.test !== undefined) return testAtBase(ref, tree, values.test, values.name);
   if (values.files !== undefined) {
     const files = values.files.split(",").filter(Boolean);

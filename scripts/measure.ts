@@ -146,7 +146,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { Worker } from "node:worker_threads";
 import { allLogs, compare, direction, GROUPS, groupOf, holdoutEntry, isHoldoutKey, operatorNames, pairKey, readSplit, render, snapshotsAt, SP_SHORT, splitPending, withSeveralTargets, type Entries, type Entry, type Snapshots, type Split } from "./accuracy.ts";
-import { atCommit, removeAtCommit, snapshotCommit } from "./at-commit.ts";
+import { atCommit, removeAtCommit, snapshotCommit, treeDataLine } from "./at-commit.ts";
 import { threwNote } from "./code-errors.ts";
 import type { HitRow, HoldUnit, MeasureAnswer, MeasureJob, NegativeCount, PartRow, PerHit, ShareKind, Shares } from "./measure-worker.ts";
 type DecisionCounts = Readonly<Record<string, number>>;
@@ -444,6 +444,9 @@ async function main(argv: string[]): Promise<number> {
   const against = values.base ?? values.against ?? values.at ?? values["snapshot-head"] ?? "HEAD";
   const baseTree = values.base ? resolve(ROOT, "scratch/at", git(["rev-parse", "--short=9", "--verify", `${values.base}^{commit}`])) : undefined;
   if (values.base && baseTree) atCommit(values.base, baseTree);
+  // The game data each side reads: its own commit's versions (at-commit.ts linkTreeData; the Kay report point 1: a pin
+  // bump measured as "nothing moved" while both sides read the main checkout's data). Said first, in the summary too.
+  const dataLines = [treeDataLine("measured", tree), ...(values.base && baseTree ? [treeDataLine(`at the base ${values.base}`, baseTree)] : [])];
   const assume = parseReadings(values.assume);
   const snapshot = values.snapshot && !values.at ? values.snapshot : undefined;
   const code = values.at
@@ -497,7 +500,7 @@ async function main(argv: string[]): Promise<number> {
   mkdirSync(out, { recursive: true });
   const shown = keys.filter((k) => !isHoldout(k)).length;
   say(`measure: ${what}: ${keys.length} logs (${keys.length - shown} of them hold-outs, counted only), ${workers} workers; writing to ${out}`);
-  for (const l of referenceLine) say(`measure: ${l}`);
+  for (const l of [...dataLines, ...referenceLine]) say(`measure: ${l}`);
 
   const cost = costs(tree, keys);
   const order = [...keys].sort((a, b) => (cost.get(b) as number) - (cost.get(a) as number) || a.localeCompare(b));
@@ -725,7 +728,7 @@ async function main(argv: string[]): Promise<number> {
     writeFileSync(join(dir, HOLDOUT), formatSnapshot(files.holdout, true));
     writeFileSync(join(dir, "accuracy.md"), render(after, await operatorNames()));
     const lines = [
-      ...(vi === 0 ? referenceLine : []),
+      ...(vi === 0 ? [...dataLines, ...referenceLine] : []),
       // A code error caught per cast reads as lost landings (round 21): said before the numbers it makes.
       ...((n) => (n ? [`The replay threw a code error, caught per cast, so these numbers are no measurement: ${n}`] : []))(threwNote(threwBy.get(`${tree}#${vi}`) ?? new Map(), keys.length)),
       // The tree's own change first, when variants are measured beside it (round 20: it was measured, not printed).

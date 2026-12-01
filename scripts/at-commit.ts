@@ -21,15 +21,22 @@
 // The default directory is scratch/at/<the commit's short hash>. Then, e.g.:
 //   npm run bench -- "node scratch/at/<hash>/packages/cli/src/main.ts simulate x.json" \
 //                               "node packages/cli/src/main.ts simulate x.json"
-// Its tests: run vitest from inside that directory (its own configs). A ref older than the main-checkout data fallback
-// (2026-11-16) may need EFSIM_DATA_DIR=<main checkout>/data, printed here.
+// Its tests: run vitest from inside that directory (its own configs).
+//
+// The game data each tree reads is its own commit's (docs/design/data.md#game-versions; the Kay report point 1: every
+// tree read the main checkout's data, so a pin bump measured as "nothing moved"): the tree's data/ submodule folders
+// are linked to a checkout at the pins its commit's gitlinks name (the main checkout's data/ when it is at them, else
+// node_modules/.cache/efsim/pins/<rmxlinux 12>-<555me 12>/, fetched once by scripts/fetch-data.ts), and every version
+// its packages/data/versions.json names is fetched there too, which the tree's code finds by its pins. dataLine()
+// says which versions a tree reads; measure, identity, team-ab, cli-ab and verify-at print it for each side.
 
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { mainCheckoutOf } from "../packages/data/src/checkout.ts";
+import { parseRegistry, type Pins } from "../packages/data/src/versions.ts";
+import { ensurePins, gitlinkPins, SUBMODULES } from "./fetch-data.ts";
 import { setupWorktree } from "./setup-worktree.ts";
 import { printHelp } from "./usage.ts";
 
@@ -48,14 +55,82 @@ export function atCommit(ref: string, dir: string, patch?: string | readonly str
   if (existsSync(join(dir, ".git"))) {
     const head = git(["rev-parse", "HEAD"], dir);
     if (head !== commit) throw new Error(`${dir} exists at ${head.slice(0, 9)}, not ${commit.slice(0, 9)}: --remove it first or pass another --dir`);
-    if (git(["status", "--porcelain"], dir) !== "" && !patches.length) throw new Error(`${dir} has local changes (an earlier --patch?): --remove it first`);
+    // The data links (linkTreeData) replace the submodule folders: not a local change.
+    if (git(["status", "--porcelain", "--ignore-submodules=all"], dir) !== "" && !patches.length) throw new Error(`${dir} has local changes (an earlier --patch?): --remove it first`);
   } else {
     mkdirSync(dirname(dir), { recursive: true });
     git(["worktree", "add", "--detach", dir, commit]);
   }
   for (const p of patches) applyPatch(p, dir, ref, commit);
   setupWorktree(dir);
+  linkTreeData(dir, commit);
   return commit;
+}
+
+/** What a tree's game data is: the pins its gitlinks name, and the versions its registry keeps (none before it). */
+export interface TreeData {
+  readonly gitlinks: Pins;
+  readonly versions: readonly { readonly id: string; readonly pins: Pins; readonly newest: boolean }[];
+}
+
+/** A commit's data as git has it: its gitlinks and its registry (packages/data/versions.json), without a checkout. */
+export function commitData(commit: string, root = ROOT): TreeData {
+  const gitlinks = gitlinkPins(root, commit);
+  const shown = spawnSync("git", ["show", `${commit}:packages/data/versions.json`], { cwd: root, encoding: "utf8" });
+  if (shown.status !== 0) return { gitlinks, versions: [] };
+  const r = parseRegistry(shown.stdout, `${commit.slice(0, 9)}:packages/data/versions.json`);
+  return { gitlinks, versions: r.versions.map((v) => ({ id: v.id, pins: v.pins, newest: v.id === r.newest })) };
+}
+
+/**
+ * Links a tree's data/ submodule folders to a checkout at its commit's gitlinks, and fetches every version its registry
+ * names (scripts/fetch-data.ts ensurePins: a checkout that holds the pins, else the pins cache, fetched once). The
+ * tree's code then reads its own commit's data whatever the main checkout's data/ is at.
+ */
+export function linkTreeData(dir: string, commit: string, root = ROOT): TreeData {
+  const d = commitData(commit, root);
+  const own = ensurePins(d.gitlinks, root);
+  for (const l of own.lines) process.stderr.write(`at-commit: ${l}\n`);
+  for (const sub of SUBMODULES) {
+    const at = join(dir, sub.path);
+    const target = join(own.dir, sub.path.slice("data/".length));
+    let st: ReturnType<typeof lstatSync> | undefined;
+    try {
+      st = lstatSync(at);
+    } catch {
+      st = undefined;
+    }
+    if (st?.isSymbolicLink()) rmSync(at);
+    else if (st?.isDirectory()) {
+      // A checkout of its own (a full submodule) is left alone; the empty folder a worktree has is replaced.
+      if (readdirSync(at).length) continue;
+      rmSync(at, { recursive: true });
+    }
+    if (resolve(target) !== resolve(at)) symlinkSync(target, at);
+  }
+  for (const v of d.versions) for (const l of ensurePins(v.pins, root).lines) process.stderr.write(`at-commit: game ${v.id}: ${l}\n`);
+  return d;
+}
+
+const short = (p: Pins) => `rmxlinux ${p.rmxlinux.slice(0, 7)}, 555me ${p["555me"].slice(0, 7)}`;
+
+/** One line naming the game data a commit's code reads: its registry's versions, or its gitlinks before the registry. */
+export function dataLine(label: string, commit: string, root = ROOT): string {
+  return dataWords(label, commitData(commit, root));
+}
+
+/** dataLine for a checkout as it is on disk (its registry file, its HEAD's gitlinks): team-ab's own tree. */
+export function treeDataLine(label: string, dir: string): string {
+  const file = join(dir, "packages", "data", "versions.json");
+  const gitlinks = gitlinkPins(dir);
+  if (!existsSync(file)) return dataWords(label, { gitlinks, versions: [] });
+  const r = parseRegistry(readFileSync(file, "utf8"));
+  return dataWords(label, { gitlinks, versions: r.versions.map((v) => ({ id: v.id, pins: v.pins, newest: v.id === r.newest })) });
+}
+
+function dataWords(label: string, d: TreeData): string {
+  if (!d.versions.length) return `data ${label}: one version, its gitlinks' (${short(d.gitlinks)}; no version registry)`;
+  return `data ${label}: ${d.versions.map((v) => `game ${v.id}${v.newest ? " (newest)" : ""} (${short(v.pins)})`).join(", ")}`;
 }
 
 /**
@@ -174,14 +249,13 @@ function main(argv: string[]): number {
     process.stderr.write(`at-commit: ${script} at ${ref} (${commit.slice(0, 9)}), in ${dir}\n`);
     return runInTree(dir, script, sep >= 0 ? argv.slice(sep + 1) : []);
   }
-  const main = mainCheckoutOf(ROOT) ?? ROOT;
   const rel = relative(process.cwd(), dir) || ".";
   process.stdout.write(
     [
       `at-commit: ${ref} (${commit.slice(0, 9)}) in ${dir}${patches.length ? `, with ${patches.join(", then ")} applied` : ""}`,
+      `  ${dataLine("it reads", commit)}`,
       `  its CLI:   node ${join(rel, "packages/cli/src/main.ts")} <command> …`,
       `  its tests: run npx vitest from ${dir}`,
-      `  an older ref without the data fallback: EFSIM_DATA_DIR=${join(main, "data")}`,
       `  remove:    node scripts/at-commit.ts --remove ${rel}`,
     ].join("\n") + "\n",
   );

@@ -19,7 +19,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { isHoldoutKey, readSplit } from "./accuracy.ts";
-import { atCommit, removeAtCommit, snapshotCommit } from "./at-commit.ts";
+import { atCommit, dataLine, removeAtCommit, snapshotCommit } from "./at-commit.ts";
 import { logKeys, pool } from "./measure.ts";
 import { answerCache } from "./answer-cache.ts";
 import type { MeasureAnswer, MeasureJob } from "./measure-worker.ts";
@@ -43,9 +43,11 @@ export function identityLines(base: string, sides: { readonly before: ReadonlyMa
   let same = true;
   const data = [sides.before.get("data"), sides.after.get("data")];
   if (data[0] || data[1]) {
-    const d = data[0] && data[1] && differingParts(data[0], data[1]).length === 0;
+    const parts = data[0] && data[1] ? differingParts(data[0], data[1]) : [];
+    const d = data[0] && data[1] && parts.length === 0;
     if (!d) same = false;
-    lines.push(`compiled data and kits: ${d ? "the same" : "DIFFER"} (a sha1 of loadGameData() at ${base} and in the tree)`);
+    // A part per kept game version (`game 1.7`), or `data` for a commit before the version registry.
+    lines.push(`compiled data and kits: ${d ? "the same" : `DIFFER${parts.length ? ` (${parts.join(", ")})` : ""}`} (a sha1 of each version's loadGameData at ${base} and in the tree)`);
   }
   const keys = [...new Set([...sides.before.keys(), ...sides.after.keys()])].filter((k) => k !== "data").sort();
   if (keys.length) {
@@ -84,8 +86,8 @@ async function main(argv: string[]): Promise<number> {
   // Both sides in worktrees of their own: the base, and the tree as it was when queued (--tree: its snapshot commit).
   const sideDir = (tag: string) => resolve(ROOT, "scratch/at", `identity-${tag}-${process.pid}`);
   const [baseDir, treeDir] = [sideDir("base"), sideDir("tree")];
-  atCommit(values.base, baseDir);
-  atCommit(values.tree ?? "HEAD", treeDir);
+  // Each side reads its own commit's game data (at-commit.ts linkTreeData); the lines name the versions.
+  const dataLines = [dataLine(`at ${values.base}`, atCommit(values.base, baseDir)), dataLine("in the tree", atCommit(values.tree ?? "HEAD", treeDir))];
   process.on("exit", () => {
     for (const d of [baseDir, treeDir]) if (existsSync(d)) removeAtCommit(d);
   });
@@ -109,7 +111,7 @@ async function main(argv: string[]): Promise<number> {
   const before = await run(baseDir, `at ${values.base}`);
   const after = await run(treeDir, "the tree");
   const { lines, same } = identityLines(values.base, { before, after }, holdout);
-  process.stdout.write([...lines, same ? "Everything hashed is the same: a move." : "Something differs: not a move (or a change the snapshots then say moved nothing)."].join("\n") + "\n");
+  process.stdout.write([...dataLines, ...lines, same ? "Everything hashed is the same: a move." : "Something differs: not a move (or a change the snapshots then say moved nothing)."].join("\n") + "\n");
   return same ? 0 : 1;
 }
 

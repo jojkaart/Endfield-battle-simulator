@@ -4,8 +4,8 @@
 // entry, its placement signature, its negative control, its identity hashes) depends only on
 //   - the code: every file under the measured tree's packages/ (node_modules and dot folders left out) and schemas/,
 //     this checkout's scripts/measure-worker.ts and scripts/code-errors.ts (the worker that computes it), the game
-//     data sources (their commits and table files' sizes and times, as the game-data cache keys them: the data is the
-//     main checkout's for every tree) and Node's version;
+//     data the tree reads (its commit's gitlinks, and its packages/data/versions.json among the files: each tree reads
+//     its own commit's data, scripts/at-commit.ts linkTreeData; EFSIM_DATA_DIR when set) and Node's version;
 //   - the job: its kind and options (hits, factors), the fixture file's content, the readings (--assume, a variant's).
 // The replay is deterministic in these (scripts/identity.ts rests on it), so a kept answer is the run's exact result.
 // Kept under the main checkout's node_modules/.cache/efsim/measure-answers/<code key>/<job key>.json, shared by every
@@ -22,7 +22,6 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { gameDataCacheInputs } from "../packages/data/src/cache.ts";
 import { mainCheckoutOf } from "../packages/data/src/checkout.ts";
 import { printHelp } from "./usage.ts";
 
@@ -63,14 +62,23 @@ const CODE_DIRS = ["packages", "schemas"];
 /** Whether a path under the code folders is code (node_modules and dot entries aren't: filesUnder). */
 const codePath = (p: string) => !p.split("/").some((part) => part === "node_modules" || part.startsWith("."));
 
-/** The code key of a list of (path, blob id) pairs (sorted by path), with the worker's own files and the game data. */
-function keyOf(files: readonly (readonly [string, string])[]): string {
-  const h = createHash("sha256").update(`efsim-measure-answers 2\0${process.version}\0`);
+/**
+ * The code key of a list of (path, blob id) pairs (sorted by path), with the worker's own files and the game data: the
+ * commit's gitlinks (`git ls-tree <commit> data/`; its registry, packages/data/versions.json, is among the files).
+ */
+function keyOf(files: readonly (readonly [string, string])[], gitlinks: string): string {
+  const h = createHash("sha256").update(`efsim-measure-answers 3\0${process.version}\0`);
   for (const [p, b] of files) h.update(`${p}\0${b}\0`);
   for (const f of ["scripts/measure-worker.ts", "scripts/code-errors.ts"]) h.update(`${f}\0${blobId(readFileSync(join(ROOT, f)))}\0`);
-  // The game data as every tree reads it (the main checkout's sources): the game-data cache's own inputs for them.
-  for (const i of gameDataCacheInputs({ root: ROOT }).filter((x) => x.label.startsWith("data:"))) h.update(`${i.label}\0${i.digest}\0`);
+  h.update(`gitlinks\0${gitlinks}\0EFSIM_DATA_DIR\0${process.env["EFSIM_DATA_DIR"] ?? ""}\0`);
   return h.digest("hex").slice(0, 32);
+}
+
+/** A commit's data gitlinks as one text (git ls-tree <commit> data/, the submodules only), run in `cwd`; "none" outside git (a test's folder). */
+function gitlinksOf(commit: string, cwd: string): string {
+  const out = spawnSync("git", ["ls-tree", commit, "data/"], { cwd, encoding: "utf8" });
+  if (out.status !== 0) return "none";
+  return out.stdout.split("\n").filter((l) => l.startsWith("160000 ")).sort().join("\n");
 }
 
 const byPath = (a: readonly [string, string], b: readonly [string, string]) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
@@ -78,7 +86,7 @@ const byPath = (a: readonly [string, string], b: readonly [string, string]) => (
 /** The key of a tree's code as the workers read it (see the top of this file): its files on disk. */
 export function treeCodeKey(tree: string): string {
   const files = CODE_DIRS.flatMap((dir) => filesUnder(join(tree, dir)).map((f) => [`${dir}/${f}`, blobId(readFileSync(join(tree, dir, f)))] as const));
-  return keyOf(files.sort(byPath));
+  return keyOf(files.sort(byPath), gitlinksOf("HEAD", tree));
 }
 
 /** The (path → blob id) of a commit's files under some folders (git ls-tree), without a checkout. */
@@ -95,7 +103,7 @@ export function commitBlobs(commit: string, dirs: readonly string[], root = ROOT
 
 /** The key treeCodeKey gives a checkout of a commit, from git alone (measure's queue-time check, round 25). */
 export function commitCodeKey(commit: string, root = ROOT): string {
-  return keyOf([...commitBlobs(commit, CODE_DIRS, root)].filter(([p]) => codePath(p)).sort(byPath));
+  return keyOf([...commitBlobs(commit, CODE_DIRS, root)].filter(([p]) => codePath(p)).sort(byPath), gitlinksOf(commit, root));
 }
 
 /**

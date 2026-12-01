@@ -70,6 +70,8 @@ function offenders(): string[] {
       const body = lines.slice(0, end < 0 ? undefined : end).join("\n");
       const single = params.find((p) => /^\w+\??: (LogFixture|Pick<LogFixture,[^>]*>)(\s*=.*)?$/.test(p));
       const list = params.find((p) => /LogFixture|DevFixture/.test(p))?.split(/\??:/)[0] as string;
+      // A body that never reads the data hands it only to its default parameters' calls, which take the version themselves.
+      if (!new RegExp(`\\b${dn}\\b`).test(body)) continue;
       if (single) {
         const fx = single.split(/\??:/)[0] as string;
         if (single.startsWith(`${fx}: Pick<`) && !single.includes("provenance")) out.push(`${f} ${m[1]}: its fixture is a Pick without provenance: add "provenance" and start with fixtureData`);

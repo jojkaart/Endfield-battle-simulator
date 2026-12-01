@@ -27,7 +27,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { atCommit, removeAtCommit, snapshotCommit } from "./at-commit.ts";
+import { atCommit, removeAtCommit, snapshotCommit, treeDataLine } from "./at-commit.ts";
 import { runLockedAsync, testLockFile } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
 
@@ -164,6 +164,9 @@ async function main(argv: string[]): Promise<number> {
   const teams = values.team.length ? values.team : [...TEAMS];
   const runs = runsOf(teams);
   const t = trees(values);
+  // The game data each side's simulations read: its own commit's newest version (at-commit.ts linkTreeData).
+  const dataLines = `team-ab: ${treeDataLine(`at ${values.base ?? "?"}`, t.base)}\nteam-ab: ${treeDataLine("now", t.now)}\n`;
+  process.stderr.write(dataLines);
   try {
     if (values.phase === "identity") {
       if (!values.moved) throw new Error("--phase identity takes --moved <file>");
@@ -172,10 +175,11 @@ async function main(argv: string[]): Promise<number> {
     }
     const moved = values.phase === "seeds" ? (JSON.parse(readFileSync(values.moved as string, "utf8")) as string[]) : identity(t.base, t.now, runs, values["first-seed"]);
     if (!moved.length && !values.force) {
-      process.stdout.write(unchangedLine(values));
+      process.stdout.write(dataLines + unchangedLine(values));
       return 0;
     }
     const run = new Set(values.force ? teams : movedTeams(moved, teams));
+    process.stdout.write(dataLines);
     process.stdout.write(moved.length ? `team-ab: changed: ${moved.join(", ")}; the ${values.seeds}-seed rules runs at both codes${values.force ? "" : " for those teams"}:\n` : `team-ab: unchanged, run anyway (--force):\n`);
     process.stdout.write(seedsTable(t.base, t.now, runs, run, values));
     return 0;

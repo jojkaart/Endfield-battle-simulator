@@ -343,7 +343,10 @@ function identityOf(fx: any): Record<string, string> {
 parentPort?.on("message", (job: MeasureJob) => {
   const start = performance.now();
   if (job.what === "data") {
-    parentPort?.postMessage({ key: job.key, identity: { data: sha(data) }, seconds: (performance.now() - start) / 1000 });
+    // Each kept game version's compiled data (docs/design/data.md#game-versions), or the one data before the registry.
+    const versions: string[] | undefined = typeof dataPkg.keptVersions === "function" ? dataPkg.keptVersions() : undefined;
+    const identity = versions ? Object.fromEntries(versions.map((v) => [`game ${v}`, sha(dataPkg.loadGameData(v))])) : { data: sha(data) };
+    parentPort?.postMessage({ key: job.key, identity, seconds: (performance.now() - start) / 1000 });
     return;
   }
   try {
