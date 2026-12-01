@@ -152,7 +152,7 @@ shot's burst listing Hovering ATK where the replay's lands after frame 15 (all 3
 after a combo by value (her combo keeps the chain in the data; 00ae 96.42 s, 9090 152.25 s, 2ca3 6.00 s), bb80's hover
 one frame short (a battle-skill event floor was dropped: d774 worse), 543f's Suffering's End (maxup ends at the first
 layer's end while the log lists 11 layers); e30b's −10.3% is Xaihi's Auxiliary Crystal Amp and Arcane's Corrosion,
-aff7's 67 team-wide mismatches Hard 1's enemy buff and Liino's weapon.
+aff7's 67 team-wide mismatches the enemy's own ATK buff (fixed by the Builds round).
 
 ## Gear
 

@@ -44,13 +44,14 @@ compared with the engine's.
 
 | Logs | Fights | Hits matched | Mean fight-total error | Fights within ±5% |
 |---|---|---|---|---|
-| Development (debugged against) | 85 | 89.6% | 4.2% | 74 |
+| Development (debugged against) | 85 | 91.2% | 4.2% | 74 |
 | Hold-out (only ever measured) | 21 | 85.3% | 8.3% | 13 |
 
 - **Hold-outs:** these logs are never debugged, so their row is the honest
   estimate.
-- **Game 1.7:** the 25 logs imported for 1.7 are counted at their first
-  check, before any fix; most of the drop from the 1.6-only numbers (94.0%
+- **Game 1.7:** the 25 logs imported for 1.7 were counted at their first
+  check; their builds are now fitted (three misread or missing skill levels,
+  one operator's nodes); most of the drop from the 1.6-only numbers (94.0%
   matched, 1.5% mean error) is theirs, a few stage mechanics (phase damage
   factors, a stage's Vulnerability) above all.
 - **In-game checks:** one Laevatain build matches the game exactly on 10

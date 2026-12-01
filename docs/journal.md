@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 227 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 228 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -34,7 +34,7 @@ hitless stretch.
 - In-game test 116 decided by the logs: the ultimate's hover idles as the battle skill's; the kit stands.
 - open-problems: Typhoeus's section ranked again; bb80's knife edge, the chain after a combo (her combo keeps the
   chain in the data; the values say attack 1 after it), the 5th shot's listings (frame 15 holds for her other hits,
-  all 33 bursts list Hovering ATK), aff7's 67 team-wide mismatches and e30b's −10.3% (Xaihi's Auxiliary Crystal Amp
+  all 33 bursts list Hovering ATK), aff7's 67 team-wide mismatches (the enemy's own ATK buff, fixed by the Builds round merged after) and e30b's −10.3% (Xaihi's Auxiliary Crystal Amp
   listed on her and not in the replay; Arcane's Corrosion): neither hers.
 
 **Measured:** the pause, measure --logs 2ca3,bb80,d9e5 --base 5c1e78e: 2ca3 plain 59 → 115, damage −8.5 → +3.3%, the
@@ -50,6 +50,51 @@ stays dropped: the pause explains 2ca3 and no other log needs a longer idle.
 **Open:** bb80 (her hover ends one frame before her shot: floating_end's end frames 8–14, a shot's start within the
 log's batch, Xaihi's stop's start), the chain after a combo (a value-based step choice), the 5th shot's burst (8
 bursts), 543f's Suffering's End (a second log).
+
+## 2026-12-01: The 1.7 logs' builds: two weapon skills and a basic attack fitted, aff7's two Rams, an enemy's own ATK buff
+
+**Goal:** round 28's "Builds" agent: docs/open-problems.md's 1.7 refresh items 4–7 (1b17's Pogranichnik and
+Endministrator, 9d9b's +0.4–3.4% on everyone, Kay at 0 plain in aff7, 802e's Rossi −13.0%), base main 5c1e78e.
+
+**Done:**
+- **1b17:** Pogranichnik's weapon skill 2 at 9 (fit-build's one-input fit, 174 of 183, 58 of 58 clean; exported 7)
+  and the Endministrator's basic attack at 9 (144 of 145 plain; 26 at 12). The virtual `chr_9000_endmin` roster has
+  no skill levels; the check per group and level (scripts/probes/builds/skill-levels.ts) puts 1b17's other three
+  groups and every group of c703 at 12, so the importer keeps 12 and its note now names the fit.
+- **9d9b:** Arclight's weapon skill 3 at 9: the log lists OBJ Edge of Lightness's team buff at 0.084 a layer, level
+  9's dmg_up (exported 7: 0.066); 18 → 434 plain of 478. fit-build couldn't see it (it scores the wielder's panel,
+  not a kit buff's value), so `zmdlogs offsets` now lists weapon buffs whose listed value is another level's
+  (buildoffsets.ts listedSkillLevels; tests/listed-skill-levels.test.ts: none in any development log as read).
+- **aff7 (Hard 1):** two Heavy Rams under one id (kills at 23.19 s, 1.145 Max HP of damage, and 44.72 s, 2.081; two
+  Typhoeus bursts at one ms; the stage text) as `severalTargets` (259 plain of 301 against 229); Kay's attribute
+  nodes 2 (×0.958 on every kind before the kill; 0 → 24 of 27 with the rest), as 2ca3's Kay.
+- **The check: an enemy's own attacker-side buff isn't the hit's** (logeffects.ts withoutOwnFood,
+  isEnemyOwnAttackerEffect): the log lists the target's buffs, and a `buff_eny_*` ATK / DMG / crit line no team member
+  gave was read as the hitter's: aff7's remaining Ram's ATK +0.02 (every operator ×0.988 after 23.4 s) and e49e's
+  enemy's ATK +0.2 (buff_eny_0055_hscrane_skill2_atk_up, 92.1–108.2 s, every operator ×0.80–0.87). Outside the brief's files (no other agent's): one
+  function, committed alone.
+
+**Measured** (`npm run measure -- --base 5c1e78e --split commits`): development plain 75.0 → 78.0%, mismatch 10.5 →
+8.2% (1b17 plain 658 → 950, 9d9b 18 → 434; aff7 122 → 259 moves to the several-targets row, 74.1 → 77.1% there);
+hold-outs, verified and earlier unchanged. 1b17's total −0.1 → −0.6% is an offset undone: the Endministrator's basic
+attacks at 12 (×1.24 on 118 hits) hid his one log-only hit (42,258, one hit with no landing); aff7 +1.0 → −1.9%
+(Arcane's one log-only hit, Typhoeus's matched −2.2%). The enemy-buff rule moves no other measured log (e49e is
+multi-target). Scoreboard (snapshots:update): development 52 → 51 fights, plain 75.0 → 78.0%, mismatch 10.5 → 8.2%,
+mean |damage error| 5.9 → 6.0%; several targets 4 → 5 fights, plain 74.1 → 77.1%, |damage error| 5.0 → 4.4%; all but
+the hold-outs matched 89.6 → 91.2%, plain 78.4 → 80.4%; hold-outs unchanged.
+
+**802e's Rossi −13.0%** is one hit: the ultimate's slash2 at 59.02 s (1,608,042) 50 ms after the replay's
+combo_crit ran out, read at expected crits in the total (−639k of −644k). The buff's end from its holds is off both
+ways across logs (scripts/probes/rossi/combo-crit-ends.ts: late in 7 windows, early in 4): ranked in open-problems,
+not changed.
+
+**Decisions:** the fits are buildOverrides with their evidence, not import rules: the other sub-9 weapon skills of
+the 1.7 rosters fit as exported (9d9b's Perlica and Zhuang Fangyi, 2de9, f4d7, 802e's Camille: each at 9 loses
+every plain hit), so the two exports at 7 are single misreads, not a 1.7 export change. aff7 joins the
+several-targets row rather than the development one, as 9c6e did.
+
+**For the others:** 8bca has aff7's roster: Kay at nodes 2 there goes 0 → 18 plain of 96 (Stages' fixture, not
+edited). c703 has 18 Cryst-burst twins at one ms (two-targets.ts).
 
 ## 2026-12-01: Improvement round 27: a log refresh as a checked sequence, ranked runs, replay targets
 
@@ -447,64 +492,3 @@ full energy, 67,883 → 67,798 (−0.13%) from zero (the combo's SP now before i
 a 6 s stretch without hits just under the away threshold: the replay's tail rule), 543f 19.40 s (a combo 1.5 s before
 the replay's 6 s cooldown: the log's events 4.62 s apart), 2ca3's opening ultimates and its Sweet Deal instance
 counts from 35.8 s, the travel after each path's frame (Ti2, pinned in the replay only).
-
-## 2026-12-01: Kay's pickups: none again (the owner), the logs show no detour, a pickup detour designed; her weapons and battle skill in the rule runs
-
-**Goal:** the owner's note of 2026-12-01 ("It's quite rare that the snacks are picked up immediately. The player has to
-go out of their way to pick them up. Often this means pausing basic attacks for that."): `kay-pickups` back to `none`,
-what a pickup costs from the logs, a pickup as a choice with a cost; then the owner's three follow-ups on her weapons
-(the combo needs one; the battle skill both salvages them and is strongest after three combos; its SP against a
-teammate's). Base main at d7cf2c5.
-
-**Done:**
-- `kay-pickups` defaults to `none` again, `all` the upper bound (the reading's text, tests/kit-kay.test.ts, the
-  examples' descriptions, test 114's answer, the gap report). Team numbers (team-ab --base d7cf2c5, 32 seeds; every
-  other team's fight the same): Typhoeus, Arcane, Liino, Kay 70,412 → 69,843 (−0.81%) full energy, 70,185 → 67,883
-  (−3.28%) from zero.
-- The logs: in Kay's three 1.7 logs (af7c has no ultimate; 2ca3 one at 15.78 s, 543f one at 37.73 s; the replay's
-  waffles at 64.30, 47.57 and 57.60 s) the controlled operator, Typhoeus throughout, shows no basic-attack gap after
-  the snacks land or a waffle drops beyond his own casts' gaps (his median gap 0.3–0.7 s, an own combo's 1.2–2.2 s;
-  2ca3's snacks land inside his own ultimate, 543f's beside his combo, the 543f waffle at his hover's end): no detour
-  seen in 0 of 5, and no log records positions (scripts/probes/kay/pickup-gaps.ts). In-game test 115 (ready) asks
-  how long a trip takes and how often it's taken.
-- The break-even from the rule runs (scripts/probes/kay/pickup-value.ts, `all` against `none`, 32 seeds, 300 s): an SP
-  from a pickup is worth 0.030 s of Typhoeus's basic attacks (64,000 a second as controlled) from a full-energy start,
-  0.135 s from zero (88 / 80 pickup SP a run): three snacks pay for a trip under about 0.9 s (full) to 4 s (zero), a
-  waffle under 0.3 to 1.35 s.
-- A pickup as a choice with a cost, designed and not built (docs/kit-batches/batch-5/chr_0040_sweetpie.md G1): a
-  `drop` kit action and pickups in the state, a `pickup` pseudo-action of D seconds beside the perfect dodge's (no
-  existing action costs basic-attack time without damage: the dodge is forced by an attack, a swap is free), a
-  `pickup` event that kit triggers listen to, a rule press and cue, the searches' legal actions. One trip for an
-  ultimate's three snacks (thrown together; the owner's one detour). A touch salvage would be a drop of a thrown
-  weapon whose pickup replaces the battle skill's salvage of it (the owner: you pick them up only if you don't mean to
-  use her battle skill), never an extra.
-- `zmdlogs replay --sp` threw on af7c ("can't go back from frame 0 to -30": a pre-fight press); its frames are sampled
-  from 0 now (tests/sp-view.test.ts).
-- Her weapons and battle skill in the rule runs (scripts/probes/kay/kay-weapons.ts, 5 seeds, 300 s, the example
-  list): every one of her battle skills comes at 0 weapons in hand and salvages 3 (59 of 59 full energy, 60 of 60 from
-  zero: the list's cue `weapons below 1`); 36 combos a run (cooldown 6 s), her combo off cooldown with no weapon 8.1 s
-  (full) / 11.7 s (zero) of 300; battle skills a run: Typhoeus 21.6, Arcane 13.4, Kay 11.8, Liino 4.0 (from zero 22.0,
-  12.8, 12.0, 3.8). A 3-salvage cast: its hits (leap 0.6 + bash 2.4 + 1 × 3 naives) and the forced Combustion, 66,000
-  on average (Combustion about 16,000 of it); a 1-salvage cast would be 4.0 of 6.0 scale and no Combustion, about half.
-  Casting it at one thrown weapon (`weapons below 3`) loses 8.26% ± 0.79 (fresh seeds, the objective across starts).
-  No early cast for her infliction: none in the list, and the rule search scores whole fights, so the later value of
-  the salvages is in every list's score. A 60 s beam search (`efsim search --single`) didn't finish in 45 min and was
-  stopped (it held the test lock).
-- A kit bug found on the way: pressing at two thrown (`below 2`: the third combo's weapon still in flight, or one in
-  hand) gained +3.60% ± 1.21 full energy, −1.72% ± 0.98 from zero (+0.98% ± 0.77 across starts), and every such cast
-  got three naives: salvage_1–3's `if` (weapons below 3) is the trigger's, judged at its event (the cast), not when the
-  delayed salvage runs, so a cast with one weapon in hand salvages three. The fix (the condition on the actions;
-  tests/kit-kay.test.ts 0 / 1 / 3 in hand → 3 / 2 / 0 naives, failing at the base) makes af7c and 543f worse (measure
-  --logs: development plain 82.4 → 81.9%): af7c's 16.19 s combo landed on its jumped path (`combo_skill_projhit_2`,
-  G3), which no kit hit lists, so the replay never threw that weapon and needs the cast-time condition to salvage three
-  at 21.2 s as the log shows. Held back as docs/tried/2026-12-01-kay-salvage-at-run.diff until the jumped paths are in
-  the kit (roadmap). Other kits' delayed triggers with a state `if` (Purrchena's combo listeners and giftboxes,
-  Seraph's crystal heal) are judged at the event too: whether that's meant wasn't checked.
-
-**Decisions:** stopped after the logs with a design note, as the brief allowed: the model spans the timeline, the kit
-model and the rule driver and both searches, for a choice the break-even says is seldom worth it here (from a full
-start a trip must cost under a second of Typhoeus's basic attacks). Test 115's trip length, or a team whose controlled
-operator deals less a second, decides whether to build it. The snacks' and waffles' readings stay `none` / `all`.
-
-**Checked:** `npm run smoke` pass; `snapshots:update`: tests/snapshots/kits.json only (Kay's digest), no log's verdicts
-moved; premerge at the final commit (the lead's report has its result).

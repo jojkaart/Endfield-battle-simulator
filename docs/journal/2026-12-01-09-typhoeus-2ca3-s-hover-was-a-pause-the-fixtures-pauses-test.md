@@ -24,7 +24,7 @@ hitless stretch.
 - In-game test 116 decided by the logs: the ultimate's hover idles as the battle skill's; the kit stands.
 - open-problems: Typhoeus's section ranked again; bb80's knife edge, the chain after a combo (her combo keeps the
   chain in the data; the values say attack 1 after it), the 5th shot's listings (frame 15 holds for her other hits,
-  all 33 bursts list Hovering ATK), aff7's 67 team-wide mismatches and e30b's −10.3% (Xaihi's Auxiliary Crystal Amp
+  all 33 bursts list Hovering ATK), aff7's 67 team-wide mismatches (the enemy's own ATK buff, fixed by the Builds round merged after) and e30b's −10.3% (Xaihi's Auxiliary Crystal Amp
   listed on her and not in the replay; Arcane's Corrosion): neither hers.
 
 **Measured:** the pause, measure --logs 2ca3,bb80,d9e5 --base 5c1e78e: 2ca3 plain 59 → 115, damage −8.5 → +3.3%, the

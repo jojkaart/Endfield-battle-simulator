@@ -9,6 +9,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 ## 2026-12
 
 - [2026-12-01: Typhoeus: 2ca3's hover was a pause (the fixtures' pauses), test 116 decided by the logs](2026-12-01-09-typhoeus-2ca3-s-hover-was-a-pause-the-fixtures-pauses-test.md)
+- [2026-12-01: The 1.7 logs' builds: two weapon skills and a basic attack fitted, aff7's two Rams, an enemy's own ATK buff](2026-12-01-09-the-1-7-logs-builds-two-weapon-skills-and-a-basic-attack.md)
 - [2026-12-01: Improvement round 27: a log refresh as a checked sequence, ranked runs, replay targets](2026-12-01-08-improvement-round-27-a-log-refresh-as-a-checked-sequence.md)
 - [2026-12-01: Typhoeus: her mismatches ranked, Umbra's battle-skill buffs only from the player's casts, the Hail of Arrows window 20 s, her volley arrows' landing frames](2026-12-01-07-typhoeus-her-mismatches-ranked-umbra-s-battle-skill-buffs.md)
 - [2026-12-01: The 1.7 log refresh: 46 loadouts screened, 25 imported (17 development, 8 hold-outs)](2026-12-01-07-the-1-7-log-refresh-46-loadouts-screened-25-imported-17.md)

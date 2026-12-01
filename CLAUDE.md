@@ -257,7 +257,12 @@ test that should fail before the change: `node scripts/verify-at.ts <base>
 --test <file> -t <name>`. A build offset: `efsim zmdlogs offsets --all`
 finds them, `efsim zmdlogs fit-build <fixture> --operator <op>` fits one
 (`--levels`: the operator's level too, for a broken roster entry: 99fb's
-Purrchena exported at level 1),
+Purrchena exported at level 1; a roster entry without skill levels, the
+virtual Endministrator: `node scripts/probes/builds/skill-levels.ts
+<fixture> <operator>` fits them per group; a team-wide offset fit-build
+calls no build: `zmdlogs differences` first, and a weapon buff whose
+listed value is another level's shows in `zmdlogs offsets`,
+listedSkillLevels),
 kept as the fixture's `buildOverrides` (first steps in
 [docs/open-problems.md](docs/open-problems.md)). After a fixture move, `node scripts/snapshot-keys.ts <file> --rename
 <regex> <to>` renames snapshot keys (counts only, no values shown).
