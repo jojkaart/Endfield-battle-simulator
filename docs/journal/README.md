@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-01: Typhoeus: 2ca3's hover was a pause (the fixtures' pauses), test 116 decided by the logs](2026-12-01-09-typhoeus-2ca3-s-hover-was-a-pause-the-fixtures-pauses-test.md)
 - [2026-12-01: The 1.7 logs' builds: two weapon skills and a basic attack fitted, aff7's two Rams, an enemy's own ATK buff](2026-12-01-09-the-1-7-logs-builds-two-weapon-skills-and-a-basic-attack.md)
 - [2026-12-01: Stages: Tower 24's status rules, Hard 11's and Ruan Yi's phase factors, Tower 24's guard (Tower 21's SP regeneration dropped)](2026-12-01-09-stages-tower-24-s-status-rules-hard-11-s-and-ruan-yi-s-phase.md)
 - [2026-12-01: Improvement round 27: a log refresh as a checked sequence, ranked runs, replay targets](2026-12-01-08-improvement-round-27-a-log-refresh-as-a-checked-sequence.md)

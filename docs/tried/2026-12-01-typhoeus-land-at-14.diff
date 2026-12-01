@@ -1,0 +1,30 @@
+typhoeus land at 14 (2026-12-01): Typhoeus's idle hover ends at floating_end's frame 14 (its FinishBuffAdvanced window's end) instead of 8 (its start).
+
+Base: 08130918e388091c8210b9696eafa27eebb33581
+
+What it does: her kit's trigger `land` (floating_end → endBuff hovering) at delay 14: an idle hover lasts 6 frames
+longer. bb80's lead (open-problems "Typhoeus", the 1.7 import's logs): her battle skill's idle hover, held by Xaihi's
+and Arcane's ultimate stops, ends one frame before her 22.34 s shot.
+
+Measured (2026-12-01, measure --base ff62076 --variant-patch, the 24 logs with her): bb80 damage +0.7 → +0.1% (no
+missed shot), nothing else moved, development plain 75.2%, hold-outs unchanged.
+
+Why dropped: a reading for one log against the data's rule elsewhere: the 5th shot's FinishBuffAdvanced window is
+frames 15–18 and her hits stop listing Hovering ATK 0.46–0.52 s after a 5th shot's hit (scripts/probes/typhoeus/
+fifth-shot-hover.ts), its window's start; floating_end's window is 8–14, so 8. What would make it work: a log that
+times an idle landing (none: she always finishes her five shots; a shot of 1–4 followed by a grounded attack 1 is in
+9c6e only, 10.6 s later).
+
+diff --git a/packages/data/kits/operators/chr_0034_typhoea.json b/packages/data/kits/operators/chr_0034_typhoea.json
+index 9eefd47..d9a859b 100644
+--- a/packages/data/kits/operators/chr_0034_typhoea.json
++++ b/packages/data/kits/operators/chr_0034_typhoea.json
+@@ -822,7 +822,7 @@
+         ]
+       },
+       "by": "self",
+-      "delay": 8,
++      "delay": 14,
+       "do": [
+         {
+           "kind": "endBuff",

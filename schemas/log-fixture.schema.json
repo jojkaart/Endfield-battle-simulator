@@ -120,6 +120,20 @@
         }
       }
     },
+    "pauses": {
+      "type": "array",
+      "description": "Hand-written: a whole-game pause shorter than an away stretch (6 s without a logged hit), which the log's clock runs through while every clock of the game stops, the casters' own timelines too (a cast's own landings further apart than its frames and the stops between allow: scripts/probes/pauses/stretched-casts.ts); the replay holds every clock for `ms` from `at` (packages/logs replayrun.ts, engine pauseHold), each with its evidence.",
+      "items": {
+        "type": "object",
+        "required": ["at", "ms", "why"],
+        "additionalProperties": false,
+        "properties": {
+          "at": { "type": "number", "minimum": 0 },
+          "ms": { "type": "number", "exclusiveMinimum": 0 },
+          "why": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
     "severalTargets": {
       "type": "object",
       "description": "Hand-written: the fight is against several enemies of one template the log names by one enemy id (the import couldn't put it under fixtures/multi-target/), with the evidence: one operator's status event twice within a frame (one enemy can't burst twice at once), kills (hits capped at the HP left) before the fight's end with hits going on. The check reads it per target (engine assumption several-targets `targets`: packages/logs targets.ts, docs/design/data.md \"Several targets\"); the scoreboard gives it its own row (scripts/accuracy.ts). Found with scripts/probes/targets/two-targets.ts.",

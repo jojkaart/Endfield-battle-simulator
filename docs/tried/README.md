@@ -136,7 +136,14 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   several-targets twin out; not adopted: 9c6e −6.9 → −7.5% (its 77.70 s burst is a trigger's, not the tail's).
 - [2026-12-01-typhoeus-ultimate-idle.diff](2026-12-01-typhoeus-ultimate-idle.diff): Typhoeus's ultimate starts her
   idle hover 5 s after its frame 89 (a stand-in for a longer idle after an ultimate): 2ca3 plain 59 → 63, damage −8.5 →
-  −5.6%, d9e5 and 00ae unchanged; no data reading gives it, waits on in-game test 116.
+  −5.6%, d9e5 and 00ae unchanged; no data reading gives it. Superseded the same day: 2ca3's long hover was a
+  whole-game pause (LogFixture.pauses: plain 59 → 115, −8.5 → +3.3%), in-game test 116 decided by the logs.
+- [2026-12-01-typhoeus-land-at-14.diff](2026-12-01-typhoeus-land-at-14.diff): Typhoeus's idle hover ends at
+  floating_end's frame 14, not 8: bb80 +0.7 → +0.1%, nothing else moved; dropped (a window's instant action runs at
+  its start: the 5th shot's ends the hover at its frame 15 by the logs' listings).
+- [2026-12-01-battle-skill-event-floor.diff](2026-12-01-battle-skill-event-floor.diff): a battle skill not placed
+  before its own cast event (within 150 ms): bb80 +0.7 → +0.1%, 2de9 and 4d60 better, but d774 plain 409 → 395
+  (mismatch 6 → 17), 1cd1, 9090 and 9c6e one or two worse; dropped.
 - [2026-12-01-no-purge-at-kills.diff](2026-12-01-no-purge-at-kills.diff): in a fight read per target, no purge at a
   logged kill; not adopted: 6339 −4.5 → +5.3% (the dead slug's statuses kept); Si's Artful Intent alone carried past
   the death instead (targets.ts carriedPastKills: 6339 −4.5 → +0.2%).

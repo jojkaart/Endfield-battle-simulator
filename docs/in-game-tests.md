@@ -3217,7 +3217,18 @@ whenever SP is short); 1–4 s: worth it early in a fight that starts with empty
 `none` stands. A trip taken only while off the enemy anyway costs nothing.
 **Reply, e.g.:** `115: three snacks 3 s, one trip; waffle 2 s; I take them when SP is low, about one ultimate in three`.
 
-### 116. Typhoeus's hover after her ultimate alone: how long does she stay up? (ready, if you have Typhoeus; higher priority: the owner's team)
+### 116. Typhoeus's hover after her ultimate alone: how long does she stay up? (decided by the logs, 2026-12-01: as the data, about 4 s after the press; 2ca3's long hover was a pause; don't ask)
+
+**Decided by the logs (2026-12-01):** every log where she casts her ultimate from the ground (00ae, 2ca3, 543f, 8bca,
+9090, 9c6e, d9e5; scripts/probes/typhoeus/ultimate-hover.ts) has her first shot within the data's idle (the
+ultimate's frame 89, floating_loop 27 frames, floating_end 8: about 2.07 s after the arrow rain's hit) or inside
+teammates' stops that hold it (543f: 2.19 s, across Arcane's ultimate stop; d9e5: 5.19 s, inside Gilberta's and
+Arcane's), but 2ca3. There every clock stopped for about 3.6 s from about 19 s (a whole-game pause): Kay's ultimate hits
+(16 frames apart) came 4.46 s apart where four other logs have 0.58–0.75 s, nobody's hit is logged from 18.94 to
+22.90 s, Arcane's battle-skill event is 4.00 s before her cast and Liino's beats are missing
+(scripts/probes/pauses/kay-ultimate-gaps.ts). With that pause (the fixture's `pauses`, held by the replay) her hover
+lasts to her first shot with no shot that hit nothing, as the log's keys say. So the ultimate's hover idles as the
+battle skill's: the kit stands.
 
 **Why:** test 42 timed the hover after her battle skill (she drops at most a second after the last shot, as the
 data). After her ultimate cast while she's on the ground, the data has the same idle steps (the ultimate's frame 89,

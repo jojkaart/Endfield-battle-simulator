@@ -6,7 +6,7 @@
 // (improvement round 14).
 
 import {
-  activeAt, advance, allActions, damageOptions, breakHold, breakHoldFrames, readingOf, holdWorld, ownHitsLanded, earliestStart, exclusiveUntil, startGateWords, Attr, setPoise, holdStagger, isStaggered, buffModifiers, createContext, refillPoise, skillAvailable, skillCosts, staggerFrames, FPS, init, replayCast, replayWindowCount, windowKey, kitHitEntries, parseReactionEvent,
+  activeAt, advance, allActions, damageOptions, breakHold, breakHoldFrames, readingOf, holdWorld, pauseHold, ownHitsLanded, earliestStart, exclusiveUntil, startGateWords, Attr, setPoise, holdStagger, isStaggered, buffModifiers, createContext, refillPoise, skillAvailable, skillCosts, staggerFrames, FPS, init, replayCast, replayWindowCount, windowKey, kitHitEntries, parseReactionEvent,
   type ActiveBuff, type GameData, type LandedHit, type Modifier, type SkillType, type TimelineContext, type TimelineScenario, type TimelineState,
 } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
@@ -1139,7 +1139,9 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
   const deaths = targetDeaths(fx, [...ctx.kits.values()], opts.assume, opts.targets?.kills).map((d) =>
     deathEvent(d.frame, d.why, d.moves.map((m) => ({ trigger: m.trigger, hitId: m.hitId, frame: m.landing, ref: String(fx.hits.indexOf(m.hit)), ms: m.hit.t })), { except: d.except, endsStatuses: d.endsStatuses, ...(d.target !== undefined ? { target: d.target } : {}) }, d.moves.map((m) => m.operator)),
   );
-  const steps = replaySteps(input.stagger, pass.worldHolds, list, sampleFrames, breaks.filter((b) => b.from !== b.at).map((b) => b.from), deaths);
+  // The log's whole-game pauses (LogFixture.pauses): every clock held there, the operators' own too (engine pauseHold).
+  const pauses = (fx.pauses ?? []).map((p) => ({ frame: frameOf(p.at), frames: frameOf(p.ms) }));
+  const steps = replaySteps(input.stagger, pass.worldHolds, list, sampleFrames, breaks.filter((b) => b.from !== b.at).map((b) => b.from), deaths, pauses);
   const checkpoints: TimelineState[] = [st];
   const made: Made[] = [];
   const needs: Need[] = [];
@@ -1191,6 +1193,10 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
       }
       if (s.breakHold) {
         st = breakHold(ctx, st, st.frame, true);
+        continue;
+      }
+      if (s.pause !== undefined) {
+        st = pauseHold(ctx, st, st.frame, s.pause);
         continue;
       }
       // A log-driven event (a target's death): its triggers run, their logged landings pinned (engine replayEvent).

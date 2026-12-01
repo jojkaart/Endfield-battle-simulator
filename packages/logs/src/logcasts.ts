@@ -1408,6 +1408,11 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
         // skill of the cast's kind between (a new array comes from a new combo, and the log has an event for each).
         const onWorld = channel?.world === true; // split:channel-end
         const channelElapsed = onWorld && cur ? worldMs(cur.first, h.t, stops.filter((x) => x.operator !== build.operator || x.kind === "ultimate")) : elapsed; // split:channel-end
+        // Its landings to come on that clock too: her own ultimate's stop held them (8bcafe9ddd61 74.88–75.93 s: her
+        // Barrage Array's ticks 15–18 after her ultimate's stop, 72.70–74.77 s, 7.8 s from its first tick without that
+        // stop, 5.7 s with it; taken for a new combo at 73.71 s, whose conversion gave four Hunting Arrows the log's plain
+        // 76.78 s shot shows she hadn't). split:channel-end
+        const worldToCome = onWorld && cur?.slots !== null && cur?.slots !== undefined && cur.index + 1 < cur.slots.length && channelElapsed <= cur.longest + CAST_SLACK_MS && !entityLate; // split:channel-end
         const pressedBetween = cur !== undefined && (fx.casts ?? []).some((c) => c.operator === build.operator && c.t > cur.last.t && c.t < h.t && (!onWorld || groups.find((x) => x.id === c.skill)?.kind === cur.cast.kind)); // split:channel-end
         // Not across an ultimate's event: logged at its stop's end, its stop may not be among this pass's (unplacedCastStops
         // start it at the event unless it is a hitless one's that ultimateEventRead reads at its stop's end), and it held
@@ -1490,7 +1495,7 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
         // 9a80's Si combo slashes 7.5 s after the one before, her cooldown cut by her own Proxy's Patronage, which the
         // placement doesn't run, joined that combo).
         const cooling = cur !== undefined && cur.cast.kind === "combo" && !used && toCome === true && !pressed && h.t - cur.cast.start < comboCooldownMs(cur.cast.skillId) && !(fx.casts ?? []).some((c) => c.operator === build.operator && c.t > cur.last.t && c.t <= h.t && groups.find((x) => x.id === c.skill)?.kind === "combo"); // split:cooldown-join
-        if (cur && !used && (sameUltimate || cooling || ((!superseded || valueKept) && !pressed && !pastChannel && (elapsed <= cur.span + CAST_SLACK_MS || toCome || paced)))) { // split:channel-end
+        if (cur && !used && (sameUltimate || cooling || ((!superseded || valueKept) && !pressed && !pastChannel && (elapsed <= cur.span + CAST_SLACK_MS || toCome || worldToCome || paced)))) { // split:channel-end
           cur.index++;
           cur.last = h;
           const s = cur.slots;

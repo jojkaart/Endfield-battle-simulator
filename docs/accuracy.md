@@ -28,11 +28,11 @@ commit, and how many logs got better or worse.
 | Logs | Fights | Hits | Plain | Matched | Mismatch | Mean \|damage error\| | Within 5% | As other kit hit |
 |---|---|---|---|---|---|---|---|---|
 | Verified (fixtures/) | 6 | 804 | 78.6% | 99.3% | 0.0% | 1.5% | 6 | 1 |
-| Development (fixtures/pending, holdout.json `development`) | 51 | 27399 | 83.0% | 93.2% | 4.1% | 2.1% | 44 | 201 |
+| Development (fixtures/pending, holdout.json `development`) | 51 | 27399 | 83.2% | 93.2% | 4.1% | 1.8% | 46 | 200 |
 | Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 21 | 9673 | 73.3% | 85.4% | 11.9% | 7.4% | 13 | 31 |
 | Earlier pending (imported before the hold-out split) | 23 | 11736 | 86.5% | 95.8% | 4.0% | 1.1% | 22 | 39 |
 | Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 5 | 1189 | 77.1% | 88.1% | 10.8% | 4.4% | 4 | 19 |
-| All but the hold-outs | 85 | 41128 | 83.8% | 93.9% | 4.2% | 2.0% | 76 | 260 |
+| All but the hold-outs | 85 | 41128 | 83.9% | 93.9% | 4.2% | 1.8% | 78 | 259 |
 
 ## Where the total's error lives
 
@@ -44,7 +44,7 @@ over |matched|, so the error is in what lands, not in its scale.
 | Logs | Fights | \|Matched\| | Replay-only | Log-only | One-sided |
 |---|---|---|---|---|---|
 | Verified (fixtures/) | 6 | 1.4% | 0.2% | 0.0% | 1 |
-| Development (fixtures/pending, holdout.json `development`) | 51 | 2.3% | 1.8% | 0.8% | 28 |
+| Development (fixtures/pending, holdout.json `development`) | 51 | 2.1% | 1.6% | 0.8% | 29 |
 | Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 21 | 3.0% | 4.4% | 3.8% | 13 |
 | Earlier pending (imported before the hold-out split) | 23 | 1.1% | 0.8% | 0.4% | 16 |
 | Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 5 | 3.1% | 7.6% | 10.1% | 5 |
@@ -89,10 +89,10 @@ total (the `share own … operator <id>` keys): a kit's error is matched, a log 
 | chr_0029_pograni (Pogranichnik) | 6 | 834 | 85.4% | 0.5% | 13 | 0.8% | 0.7% | 0.8% | 0.8% | 11.6% | 1b17 0.3 | 0.6% | 8.4% |
 | chr_0030_zhuangfy (Zhuang Fangyi) | 7 | 1817 | 88.0% | 4.6% | 3 | 0.9% | 0.4% | 0.9% | 1.0% | 87.4% | 2de9 0.4 | 0.7% | 0.7% |
 | chr_0031_mifu (Mi Fu) | 6 | 531 | 91.0% | 0.8% | 14 | 2.2% | 1.2% | 2.1% | 1.5% | 47.7% | f574 1.4 | 1.7% | 0.6% |
-| chr_0032_lizhiyan (Arcane) | 56 | 8066 | 84.8% | 3.2% | 36 | 4.5% | 1.9% | 3.9% | 4.2% | 10.3% | 2495 0.4 | 2.5% | 7.5% |
+| chr_0032_lizhiyan (Arcane) | 56 | 8066 | 85.1% | 3.2% | 36 | 4.6% | 2.1% | 4.0% | 4.3% | 10.3% | 2495 0.4 | 2.4% | 7.3% |
 | chr_0033_camille (Camille) | 14 | 1628 | 94.4% | 1.3% | 1 | 3.2% | 0.7% | 2.6% | 1.7% | 6.2% | 7b54 1.3 | 1.4% | 2.6% |
-| chr_0034_typhoea (Typhoeus) | 20 | 3249 | 79.9% | 5.2% | 24 | 2.7% | 1.0% | 2.9% | 2.2% | 74.6% | 8bca 0.7 | 2.2% | 2.8% |
-| chr_0035_liino (Liino) | 28 | 1995 | 81.7% | 4.8% | 10 | 17.4% | 3.0% | 9.1% | 6.3% | 3.8% | 8bca 11.4 | 8.0% | 16.2% |
+| chr_0034_typhoea (Typhoeus) | 20 | 3249 | 80.9% | 5.2% | 22 | 1.6% | 0.8% | 1.7% | 1.7% | 74.6% | e30b 0.5 | 1.8% | 2.2% |
+| chr_0035_liino (Liino) | 28 | 1995 | 81.7% | 4.8% | 11 | 17.4% | 3.0% | 9.0% | 6.2% | 3.8% | 8bca 11.4 | 8.0% | 16.3% |
 | chr_0036_jsspsi (Si) | 39 | 4455 | 82.9% | 2.4% | 0 | 2.0% | 0.7% | 2.6% | 1.3% | 36.5% | 7b54 0.4 | 1.9% | 1.3% |
 | chr_0038_purrche (Purrchena) | 3 | 290 | 76.9% | 16.2% | 12 | 0.8% | 0.8% | 1.1% | 1.2% | 3.5% | 04d4 0.6 | 3.9% | 28.9% |
-| chr_0040_sweetpie (Kay) | 9 | 576 | 82.8% | 4.9% | 1 | 2.7% | 3.0% | 2.9% | 3.3% | 17.5% | 2ca3 0.7 | 3.0% | 9.5% |
+| chr_0040_sweetpie (Kay) | 9 | 576 | 83.3% | 4.7% | 1 | 1.9% | 1.0% | 2.6% | 2.4% | 17.5% | 2495 0.5 | 2.7% | 6.4% |
