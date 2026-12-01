@@ -51,6 +51,7 @@ export function slowDown(ctx: TimelineContext, st: TimelineState, caster: string
   // `own-stop`: only the frames her own combo slow-down still covers are hers (as an ultimate's stop: ownStop).
   const overlapStop = overlapReading === "own-stop";
   const inOwnCombo = (who: string | null, f: number) => who !== null && s.slowdowns.some((x) => x.combo && x.exempt === who && f >= x.start && f < x.start + x.scales.length);
+  const spares = ownSlowdownSpares(ctx);
   const own = timing.slowdowns
     .map((d) => {
       const whole = { start: frame + d.from, scales: d.scales, ...(d.priority !== undefined ? { priority: d.priority } : {}) };
@@ -91,7 +92,9 @@ export function slowDown(ctx: TimelineContext, st: TimelineState, caster: string
     // Per episode: a slow-down that starts inside another (pressed together) adds no extra hold of its own.
     const extra = hold.episode && scaleAt(null, start) < 1 ? 0 : hold.frames;
     const by = new Map(ctx.scenario.team.map((b) => [b.operator, lost(b.operator)]));
-    s = { ...shiftWorld(s, start, world), slowdowns: [...s.slowdowns, { start, scales: d.scales, exempt: caster, ...(ultimate ? { ultimate: true as const } : {}), ...(combo ? { combo: true as const } : {}), ...(d.priority !== undefined ? { priority: d.priority } : {}) }] };
+    // Engine assumption own-slowdown: a slow-down (not a time stop) doesn't hold the buffs on the operator it spares.
+    const spare = !ultimate && spares ? caster : undefined;
+    s = { ...shiftWorld(s, start, world, spare), slowdowns: [...s.slowdowns, { start, scales: d.scales, exempt: caster, ...(ultimate ? { ultimate: true as const } : {}), ...(combo ? { combo: true as const } : {}), ...(d.priority !== undefined ? { priority: d.priority } : {}) }] };
     // The Arts Bursts on their way: held as their operators' clocks are, or by ultimates' stops only (engine
     // assumption burst-stops), their caster's own included under `all` and `ultimates`.
     const bursts = burstStops !== "ultimates" || ultimate;
@@ -297,8 +300,9 @@ export function holdWorld(st: TimelineState, frame: number, frames: number): Tim
  * overlap, as slowDown counts them): what a buff created at `frame` is held by, as the buffs already running were when
  * each began (engine assumption `buff-in-stop`, reading `held`; actions.ts addBuff). 0 outside every stop.
  */
-export function heldFromNow(st: TimelineState, frame: number, ultimatesOnly = false): number {
-  const holding = ultimatesOnly ? st.slowdowns.filter((x) => x.ultimate) : st.slowdowns;
+export function heldFromNow(st: TimelineState, frame: number, ultimatesOnly = false, spare?: string): number {
+  // `spare`: an operator whose own slow-downs (not its time stops) don't hold the buff (own-slowdown: spareOf).
+  const holding = st.slowdowns.filter((x) => (!ultimatesOnly || x.ultimate) && (spare === undefined || x.ultimate || x.exempt !== spare));
   const running = holding.filter((x) => x.start + x.scales.length > frame && x.start <= frame);
   if (running.length === 0) return 0;
   const last = Math.max(...running.map((x) => x.start + x.scales.length));
@@ -309,6 +313,30 @@ export function heldFromNow(st: TimelineState, frame: number, ultimatesOnly = fa
     held += 1 - m;
   }
   return Math.round(held);
+}
+
+/**
+ * Whether a slow-down spares the buffs on the operator it doesn't hold (engine assumption own-slowdown, reading
+ * `spares`): a combo's (or any skill's) global slow-down holds the world and the other operators, not its caster, and
+ * not the caster's own buffs either, while a time stop (an ultimate's) holds every buff, its caster's too. Rossi's
+ * Moment of Blazing Shadow crit buff (no log lists it; its end read from her crit hits' damage, 32 windows in 13 logs:
+ * scripts/probes/rossi/combo-crit-holds.ts): with her combo's own slow-down holding it, 6 windows end before the replay's
+ * expiry with no hidden hold at all (2fd9 29.18, 489c 99.90, 99fb 31.93, d572 92.30 and 146.40 s, 1b17 72.09 s); without
+ * it, none (the 8f32 85.30 s window, off by 8 s, is a refresh the replay makes and the game didn't), and without her own
+ * ultimate's stop too, every window with one asks 2–6 s of hidden hold.
+ */
+export function ownSlowdownSpares(ctx: Pick<TimelineContext, "scenario">): boolean {
+  return engineReading(ctx.scenario, "own-slowdown") === "spares";
+}
+
+/** A buff only `operator` holds: its own (target self). A team buff is one instance for every holder, on the world's clock. */
+function onlyOn(b: ActiveBuff, operator: string): boolean {
+  return b.target === "self" && b.owner === operator;
+}
+
+/** The operator whose own slow-downs don't hold buff `b` (heldFromNow's `spare`): its owner for a self buff under own-slowdown `spares`. */
+export function spareOf(ctx: Pick<TimelineContext, "scenario">, b: ActiveBuff): string | undefined {
+  return b.target === "self" && ownSlowdownSpares(ctx) ? b.owner : undefined;
 }
 
 /**
@@ -495,14 +523,17 @@ function shiftTriggerCooldowns(ts: TimelineState["triggerState"], start: number,
   return Object.fromEntries(Object.entries(ts).map(([k, x]) => [k, x.world && x.readyAt > start ? { ...x, readyAt: later(x.readyAt) } : x]));
 }
 
-/** Everything on the world's clock after `start` happens `n` frames later: the enemy's, every buff, combo windows, energy blocks. */
-function shiftWorld(st: TimelineState, start: number, n: number): TimelineState {
+/**
+ * Everything on the world's clock after `start` happens `n` frames later: the enemy's, every buff, combo windows, energy
+ * blocks; but `spare`'s own buffs (target self) where given: a slow-down its caster isn't held by (own-slowdown).
+ */
+function shiftWorld(st: TimelineState, start: number, n: number, spare?: string): TimelineState {
   if (n === 0) return st;
   const later = moved(start, n);
   const e = shiftEnemy(st, start, n);
   return {
     ...e,
-    buffs: e.buffs.map((b) => shiftBuff(b, start, n)),
+    buffs: e.buffs.map((b) => (spare !== undefined && onlyOn(b, spare) ? b : shiftBuff(b, start, n))),
     enemyFrozenBy: Object.fromEntries(Object.entries(st.enemyFrozenBy).map(([k, f]) => [k, later(f)])),
     scheduled: shiftClock(e.scheduled, (c) => c === "world", start, n),
     comboWindow: Object.fromEntries(Object.entries(st.comboWindow).map(([k, w]) => [k, { ...w, until: later(w.until) }])),

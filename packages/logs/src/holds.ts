@@ -76,8 +76,11 @@ export interface HoldBound {
   readonly b: number;
   readonly min: number;
   readonly max: number;
-  /** A listed buff's run, an enemy tick series, a listed enemy status's run, Corrosion's ramp steps. */
-  readonly kind: "run" | "tick" | "status" | "ramp";
+  /**
+   * A listed buff's run, an enemy tick series, a listed enemy status's run, Corrosion's ramp steps, an unlisted own
+   * buff's end read from its holder's hits' damage (damageclocks.ts; damage-clocks `own`).
+   */
+  readonly kind: "run" | "tick" | "status" | "ramp" | "damage";
   readonly tag: string;
   readonly ex: number;
 }

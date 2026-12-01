@@ -60,6 +60,15 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
     },
   },
   {
+    id: "own-slowdown",
+    question: "Does a skill's global slow-down (a combo's TimeDilationAction, its caster exempt) hold the buffs on its caster, as it holds the world's (timeline/clock.ts slowDown, heldFromNow; an ultimate's time stop holds every buff)?",
+    default: "holds",
+    readings: {
+      holds: "it holds every buff, its caster's own too: buffs are on the world's clock (the engine until 2026-12-01)",
+      spares: "it doesn't hold its caster's own buffs (target self), which run on as their owner does; team buffs stay on the world's clock",
+    },
+  },
+  {
     id: "status-in-stop",
     test: "18",
     question: "Is an enemy status (Corrosion, Electrification, Combustion, Solidification) applied while a time stop or slow-down runs held by the rest of it, as a buff created then is (buff-in-stop; timeline/clock.ts holdNewStatuses)?",

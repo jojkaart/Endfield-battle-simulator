@@ -41,6 +41,15 @@ export const REPLAY_ASSUMPTIONS: readonly EngineAssumption[] = [
     },
   },
   {
+    id: "damage-clocks",
+    question: "Does an operator's own buff that no log lists (Rossi's combo crit buff) bound the hidden holds (hidden-holds `placed`) where its holder's hits' damage shows it on or off?",
+    default: "none",
+    readings: {
+      none: "no: only listed buffs, the enemy's ticks and statuses and Corrosion's ramp are clocks",
+      own: "yes: around each instance's end, its holder's last hit that fits only with it and the first after that fits only without it bound the holds as a listed run's last listed and next unlisted hits do (packages/logs damageclocks.ts)",
+    },
+  },
+  {
     id: "stagger-holds",
     question: "May the hidden holds (hidden-holds `placed`) rise while the enemy is Staggered?",
     default: "none",
