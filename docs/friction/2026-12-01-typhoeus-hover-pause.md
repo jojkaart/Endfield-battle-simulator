@@ -64,6 +64,20 @@ worktree-agent-a7d64136485868cc5. 2ca3 turned out to be a whole-game pause (LogF
 - **Why it helps:** at the end of a round every agent needs smoke, measure, snapshots and premerge; an hour per short
   job is most of the round's wall time.
 
+## 5. smoke and snapshots:update queued together: smoke failed on a snapshot file mid-rewrite
+
+- **What happened:** after merging the Stages round I queued `npm run smoke` and `npm run snapshots:update` one after
+  the other (both fix their code at queue time). smoke failed in tests/examples.test.ts: "examples without a snapshot
+  entry: [41]", every example, while snapshots:update was rewriting tests/snapshots/; the file ended unchanged and a
+  second smoke (another lock wait) was needed.
+- **Cause:** smoke snapshots the code, not tests/snapshots/, which snapshots:update writes in place in the working
+  tree while other jobs read it.
+- **Suggestion:** smoke (and verify-at's snapshot) take tests/snapshots/ into their queue-time snapshot, or
+  snapshots:update writes to a temporary file and renames it; at least smoke's failure line names a concurrent
+  snapshots run (with-lock knows it).
+- **Files:** scripts/smoke.ts, scripts/snapshots.ts, scripts/verify-at.ts.
+- **Why it helps:** the end of a round queues both; a false smoke failure costs a lock wait.
+
 ## What worked well
 
 - The fixture's `since` on listed buffs (Hovering ATK's since = the hover's creation) settled which hover a hit is in
