@@ -1424,7 +1424,11 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
         // Typhoeus's shots and arrows, Ardelia's attack 3, Liino's ultimate beats, taken for twins: with the batch rule on
         // landing-long batches, plain 314 → 312, mismatch 33 → 44).
         // In such a fight a slot's multipliers over event counts (nominalScales' ranges: Si's combo final) tell it too.
-        const byValue = cur !== undefined && h.t === cur.last.t && (sameByValue(cur, h) || (several && nextDiffers(cur) && alikeValue(h, cur.last, critFactor)));
+        // So do two kills at one ms of one uncapped value, of one known crit: a target dies once, so they are two targets,
+        // and one value before each target's cap is one landing's (63398339803e 11.31 s: Si's combo final, 121,248 on two
+        // slugs, capped at 117,149 and 98,788; the first took a slash's slot and the second the final's). split:kill-twins
+        const killTwin = several && cur !== undefined && h.t === cur.last.t && h.crit !== null && h.crit === cur.last.crit && h.uncapped !== undefined && h.uncapped !== null && h.uncapped > h.value && cur.last.uncapped === h.uncapped && h.uncapped > cur.last.value; // split:kill-twins
+        const byValue = cur !== undefined && h.t === cur.last.t && (sameByValue(cur, h) || killTwin || (several && nextDiffers(cur) && alikeValue(h, cur.last, critFactor)));
         // Nor where the next slot is due later than the slot's landing by more than ON_TIME_MS (the log flushes its hits
         // about every 100 ms and at a stop's end: castassembly.ts batchOrder) and no stop, the operator's own included,
         // holds the world in the ON_TIME_MS before the ms (a stop ending there could have batched both landings at it):
