@@ -142,9 +142,7 @@ export function loadEnemyAliases(source: SourceName): Record<string, EnemyAlias>
  * DungeonTable: the stages whose paramList sets the team's SP for the whole fight (engine StageSp). Only the keys whose
  * feature text says that: `atb_max` ("After the battle begins, operators' starting SP and Max SP are increased to
  * {atb_max:0}": start and max) and `get_atb_reduce` ("All SP recovery and regeneration {get_atb_reduce:0%}": both
- * scales 1 + it), the tower's Glaiver File stages (indie_battletower016*; tests/stage-sp.test.ts checks the text), and
- * `atb` where the text is "SP Regen Rate: {atb:0%}" (Tower 21's Dominance File, indie_battletower021*: regeneration
- * × 0.7; 2026-12-01; Tower 25's `atb` is a combo cast's SP, a stage rule not read). Not
+ * scales 1 + it), the tower's Glaiver File stages (indie_battletower016*; tests/stage-sp.test.ts checks the text). Not
  * read, as no fight-long setting: `atb_recovery_enhance` (indie_battletower008: "Defeating the Tunneling Nidwyrm
  * grants SP Regen Rate +30%", from a kill), `sp_val` and `get_atb` (SP at a kill or a consumption, after a kill); stages
  * whose SP text has no parameter (indie_hard032: Max SP 400, none regenerated while the boss is shielded; the
@@ -152,7 +150,6 @@ export function loadEnemyAliases(source: SourceName): Record<string, EnemyAlias>
  */
 export function loadStageSp(source: SourceName): Record<string, StageSp> {
   const out: Record<string, StageSp> = {};
-  const i18n = obj(readTable(source, "I18nTextTable_EN"), { source, path: "I18nTextTable_EN" });
   for (const [id, r, c] of records(readTable(source, "DungeonTable"), { source, path: "DungeonTable" })) {
     const raw = r["paramList"];
     if (!Array.isArray(raw)) continue;
@@ -164,16 +161,10 @@ export function loadStageSp(source: SourceName): Record<string, StageSp> {
     }));
     const max = params.get("atb_max");
     const reduce = params.get("get_atb_reduce");
-    // `atb` is the regeneration rate only where the text says so (Tower 21's "SP Regen Rate: {atb:0%}", −30%): Tower
-    // 25's `atb` is the SP a combo cast recovers.
-    const feature = (r["featureDesc"] as { id?: unknown } | undefined)?.id;
-    const regenText = feature !== undefined && String(i18n[String(feature)] ?? "").replace(/<@[^>]*>|<\/>/g, "").includes("SP Regen Rate: {atb:0%}");
-    const regen = regenText ? params.get("atb") : undefined;
-    if (max === undefined && reduce === undefined && regen === undefined) continue;
+    if (max === undefined && reduce === undefined) continue;
     out[id] = {
       ...(max !== undefined ? { start: max, max } : {}),
       ...(reduce !== undefined ? { regenScale: 1 + reduce, gainScale: 1 + reduce } : {}),
-      ...(regen !== undefined ? { regenScale: 1 + regen } : {}),
     };
   }
   return out;
