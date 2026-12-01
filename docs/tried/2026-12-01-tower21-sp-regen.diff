@@ -1,0 +1,104 @@
+tower21 sp regen (2026-12-01): Tower 21's "SP Regen Rate: {atb:0%}" (atb −0.3) read as the stage's regeneration × 0.7.
+
+Base: 303feb491add1480a0f613aec70dcc14c66ddd42
+
+What it does: packages/data loadStageSp reads paramList `atb` as StageSp.regenScale 1 + atb where the stage's feature
+text says "SP Regen Rate: {atb:0%}" (indie_battletower021*, the Dominance File; Tower 25's `atb`, a combo cast's SP,
+not read); the log replay then plays the nine Tower 21 development fights at 0.7 of the regeneration.
+
+Measured (scratch/measure 2026-12-01, 30e5ea8 against 80f18c6): no log's verdicts moved (development and hold-out
+unchanged); the team SP short at logged casts went 96 → 229 SP, 7 → 14 casts, 5 → 10 logs (1b17 0 → 6, 802e 0 → 9,
+9c13 23 → 129, af7c 0 → 2, bb80 0 → 6, f00d 0 → 4).
+
+Why dropped: the players afforded casts a −30% regeneration doesn't pay for, in six fights that were short of nothing
+before. What would make it work: an SP source on Tower 21 the replay lacks (none named by the stage text), or the
+text's rate applying to something else (in-game: the SP bar's refill on Tower 21 against an ordinary stage).
+
+diff --git a/packages/data/src/tables/enemies.ts b/packages/data/src/tables/enemies.ts
+index 39d676a..bdddba1 100644
+--- a/packages/data/src/tables/enemies.ts
++++ b/packages/data/src/tables/enemies.ts
+@@ -142,7 +142,9 @@ export function loadEnemyAliases(source: SourceName): Record<string, EnemyAlias>
+  * DungeonTable: the stages whose paramList sets the team's SP for the whole fight (engine StageSp). Only the keys whose
+  * feature text says that: `atb_max` ("After the battle begins, operators' starting SP and Max SP are increased to
+  * {atb_max:0}": start and max) and `get_atb_reduce` ("All SP recovery and regeneration {get_atb_reduce:0%}": both
+- * scales 1 + it), the tower's Glaiver File stages (indie_battletower016*; tests/stage-sp.test.ts checks the text). Not
++ * scales 1 + it), the tower's Glaiver File stages (indie_battletower016*; tests/stage-sp.test.ts checks the text), and
++ * `atb` where the text is "SP Regen Rate: {atb:0%}" (Tower 21's Dominance File, indie_battletower021*: regeneration
++ * × 0.7; 2026-12-01; Tower 25's `atb` is a combo cast's SP, a stage rule not read). Not
+  * read, as no fight-long setting: `atb_recovery_enhance` (indie_battletower008: "Defeating the Tunneling Nidwyrm
+  * grants SP Regen Rate +30%", from a kill), `sp_val` and `get_atb` (SP at a kill or a consumption, after a kill); stages
+  * whose SP text has no parameter (indie_hard032: Max SP 400, none regenerated while the boss is shielded; the
+@@ -150,6 +152,7 @@ export function loadEnemyAliases(source: SourceName): Record<string, EnemyAlias>
+  */
+ export function loadStageSp(source: SourceName): Record<string, StageSp> {
+   const out: Record<string, StageSp> = {};
++  const i18n = obj(readTable(source, "I18nTextTable_EN"), { source, path: "I18nTextTable_EN" });
+   for (const [id, r, c] of records(readTable(source, "DungeonTable"), { source, path: "DungeonTable" })) {
+     const raw = r["paramList"];
+     if (!Array.isArray(raw)) continue;
+@@ -161,10 +164,16 @@ export function loadStageSp(source: SourceName): Record<string, StageSp> {
+     }));
+     const max = params.get("atb_max");
+     const reduce = params.get("get_atb_reduce");
+-    if (max === undefined && reduce === undefined) continue;
++    // `atb` is the regeneration rate only where the text says so (Tower 21's "SP Regen Rate: {atb:0%}", −30%): Tower
++    // 25's `atb` is the SP a combo cast recovers.
++    const feature = (r["featureDesc"] as { id?: unknown } | undefined)?.id;
++    const regenText = feature !== undefined && String(i18n[String(feature)] ?? "").replace(/<@[^>]*>|<\/>/g, "").includes("SP Regen Rate: {atb:0%}");
++    const regen = regenText ? params.get("atb") : undefined;
++    if (max === undefined && reduce === undefined && regen === undefined) continue;
+     out[id] = {
+       ...(max !== undefined ? { start: max, max } : {}),
+       ...(reduce !== undefined ? { regenScale: 1 + reduce, gainScale: 1 + reduce } : {}),
++      ...(regen !== undefined ? { regenScale: 1 + regen } : {}),
+     };
+   }
+   return out;
+diff --git a/tests/stage-sp.test.ts b/tests/stage-sp.test.ts
+index 809fafe..602f512 100644
+--- a/tests/stage-sp.test.ts
++++ b/tests/stage-sp.test.ts
+@@ -10,18 +10,25 @@ import { devFixtures, fixtureStage, fixtureStageOf, fixtureStageSp } from "@efsi
+ const data = loadGameData();
+ const GLAIVER = { start: 700, max: 700, regenScale: 0.5, gainScale: 0.5 };
+ 
++// Tower 21's Dominance File (2026-12-01, the stages round): "SP Regen Rate: {atb:0%}", atb −0.3.
++const DOMINANCE = { regenScale: 0.7 };
++
+ describe("stage SP in the data", () => {
+-  it("reads the Glaiver File stages' atb_max and get_atb_reduce, and no other stage", () => {
+-    expect(data.stageSp).toEqual({ indie_battletower016: GLAIVER, indie_battletower016_s: GLAIVER, indie_battletower016_ex: GLAIVER });
++  it("reads the Glaiver File stages' atb_max and get_atb_reduce, Tower 21's atb, and no other stage", () => {
++    expect(data.stageSp).toEqual({
++      indie_battletower016: GLAIVER, indie_battletower016_s: GLAIVER, indie_battletower016_ex: GLAIVER,
++      indie_battletower021: DOMINANCE, indie_battletower021_s: DOMINANCE, indie_battletower021_ex: DOMINANCE,
++    });
+   });
+ 
+   it("each stage read says so in its feature text (the placeholders the keys fill)", () => {
+     const stages = readTable("rmxlinux", "DungeonTable") as Record<string, { featureDesc: { id: number } }>;
+     const i18n = readTable("rmxlinux", "I18nTextTable_EN") as Record<string, string>;
+-    for (const id of Object.keys(data.stageSp ?? {})) {
++    for (const [id, sp] of Object.entries(data.stageSp ?? {})) {
+       const text = String(i18n[String(stages[id]?.featureDesc.id)] ?? "").replace(/<@[^>]*>|<\/>/g, "");
+-      expect(text, id).toContain("starting SP and Max SP are increased to {atb_max");
+-      expect(text, id).toContain("All SP recovery and regeneration {get_atb_reduce");
++      if (sp.max !== undefined) expect(text, id).toContain("starting SP and Max SP are increased to {atb_max");
++      if (sp.gainScale !== undefined) expect(text, id).toContain("All SP recovery and regeneration {get_atb_reduce");
++      else expect(text, id).toContain("SP Regen Rate: {atb:0%}");
+     }
+   });
+ });
+@@ -45,9 +52,9 @@ describe("a fixture's stage", () => {
+     expect(fixtureStageOf(data, noField)).toEqual({ stage: "indie_battletower016_ex", from: "note" });
+   });
+ 
+-  it("the development fixtures with a stage SP setting: the four Glaiver File fights", () => {
++  it("the development fixtures with a stage SP setting: the four Glaiver File fights and the Dominance File's", () => {
+     const withSp = devFixtures({ dirs: ["verified", "pending"] }).filter(({ fx }) => fixtureStageSp(data, fx)).map(({ short }) => short).sort();
+-    expect(withSp).toEqual(["1d91", "4360", "79cc", "af7b"]);
++    expect(withSp).toEqual(["1b17", "1d91", "4360", "79cc", "802e", "9c13", "9d9b", "af7b", "af7c", "bb80", "d7fb", "e30b", "f00d"]);
+   });
+ });
+ 

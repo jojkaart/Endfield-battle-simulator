@@ -4,9 +4,49 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 226 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 227 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-01: Stages: Tower 24's status rules, Hard 11's and Ruan Yi's phase factors, Tower 24's guard (Tower 21's SP regeneration dropped)
+
+**Goal:** the stage mechanics the 1.7 logs expose (open-problems "The 1.7 log refresh" items 1–3): Tower 24's stage
+buff and c703's missing Crushes (the hold-outs' largest error kind), Hard 11's ×0.1 phase, Ruan Yi's ×0.05 stretches;
+base main 5c1e78e.
+
+**Done:**
+- **Tower 24's status rules** (the Siege File stages, born buff `buff_tower_023_no_guard_on_consume_inflict_enemy`,
+  no BuffData in either source, named only in EnemyTable): `EnemyData.statusRules`, read by packages/data
+  `stageRules.ts` from the stage text (written once per buff, tests/stage-rules.test.ts checks it) and the stages'
+  paramList (atb1, atb2: 10 SP each); engine `stage.ts` `applyStageRules` after every application to the enemy, the
+  timeline's hook `timeline/stagerules.ts` where landing.ts and actions.ts called applyToEnemy; the fight's first Arts
+  element as TimelineState `stageElement`. Each infliction stack a reaction consumes or a hit absorbs adds a
+  Vulnerable stack; each Vulnerable stack a Crush or Breach consumes applies the first element's infliction, one at a
+  time, by the consumer. c703: all 11 replayed Crushes now land where the log's do at the log's values (6 of them
+  were Vulnerable stacks of their own), the Endministrator's n − 1 Cryo bursts after each match the log's values,
+  its SP shortfall 501 → 0. 2495's 45.47 s Shatter (the stage's stacks on a fresh Solidification) at the log's value.
+- **stageFactors:** 8bca and c627 Hard 11's ×0.1 to its Stagger break (as c6d8's); 94e2 Ruan Yi's ×0.05 guard until
+  a mini Stagger break (her data's buff_common_mini_poise_break_ruanyi creates the weakness that ends it); f4d7 Tower
+  24's boss guarding, ×0.2 on the hits it blocks (three stretches, 6% of its total). Kay's attribute nodes 2 in 8bca
+  and c627 by fit-build (74 of 77, 38 of 40), exposed once the phase factor was in.
+- **Tower 21's SP regeneration −30%** (the Dominance File's "SP Regen Rate: {atb:0%}", read where the text says so):
+  measured and dropped (docs/tried/2026-12-01-tower21-sp-regen.diff): no verdict moved, the logged casts' SP
+  shortfall 96 → 229 SP, six fights newly short. The enemy view prints a stage's modelled status rules.
+- Measured (`measure --split commits`, base 5c1e78e): development mean |damage error| 5.9 → 2.1%, plain 75.0 → 80.0%,
+  mismatch 10.5 → 6.4%; the status rules alone 5.9 → 5.0% (c703 −48.6 → −2.3%, 2495 −7.2 → −6.3%) and one hold-out
+  better (hold-out |damage error| 8.3 → 7.4%, plain 73.1 → 73.3%); the fixtures 8bca +101.7 → +13.1%, c627 +61.3 →
+  −4.5%, f4d7 +8.4 → +1.4%, 94e2 +1.4 → −6.6% (an offset undone: Tangtang's 38.8–45.7 s hits ×1.11–1.18, open).
+  In-game test 117 made ready (Tower 24's guard from behind).
+
+**Decisions:** the rule follows the enemy's born buff, not a fixture, so a simulation against that enemy has it too;
+its numbers from the stage params (they agree across the three variants), its shape from the text, since the buff's
+data isn't in either source. The stage's SP as returned SP (open). f4d7's guard as stageFactors although a few hits
+inside read ×1 (a guard by where the hit comes from, which the replay can't place): the established form for a
+window every operator's hits share, its exceptions named; the other Tower 24 logs' 5–11 guarded hits left unwritten.
+
+**Dead ends / problems:** the submodule's unfetched BuffData can't be checked from a worktree (`git -C` into the
+main checkout's submodule is refused), so "no BuffData" rests on the fetched tree and `gamedata who`; readLogFixture
+renames chr_0003_endminf to chr_0002_endminm (a test's operator id). Friction: docs/friction/2026-12-01-stages.md.
 
 ## 2026-12-01: Improvement round 27: a log refresh as a checked sequence, ranked runs, replay targets
 
@@ -465,34 +505,3 @@ operator deals less a second, decides whether to build it. The snacks' and waffl
 
 **Checked:** `npm run smoke` pass; `snapshots:update`: tests/snapshots/kits.json only (Kay's digest), no log's verdicts
 moved; premerge at the final commit (the lead's report has its result).
-
-## 2026-12-01: Kay: talent 2's Picnic Waffle, test 114 answered, the owner's build
-
-**Goal:** the owner's addition of 2026-12-01 for Kay, after the per-version data
-(docs/journal/2026-12-01-01-data-per-game-version-1-6-logs-on-1-6-simulations-on-1-7.md): her build (P0, Sweet Deal
-9/9/4) confirmed; in-game test 114 answered ("picking up her picnic snacks, as well as the snack from her talent that
-drops when enemy gets staggered all give SP"); talent 2's waffle built under `kay-pickups`, the default decided from
-the logs first.
-
-**Done:**
-- Talent 2 (Have a Waffle!): passive_talent2's aura puts _fx on the enemies, whose abilityEvents 21 (Stagger) and 241
-  (Stagger Node) signal Kay; passive_talent2_2 (talent_2 > 0, its timed marker gone) launches a waffle (the
-  ultimate's second snack's projectile: heal and atb_food 10). Kit triggers waffle_staggered / waffle_node sharing kit
-  buff waffle_cd (the marker's cd: 30 s at talent 2 level 1, 20 s at level 2; the file's 15 is a default).
-- A pickup's SP is the toucher's (the snacks' ObtainCostAction is on the controlled operator): a kit sp action's
-  `by: "controlled"` (events.ts, actions.ts, the kit schema). Given to Kay, the snacks fired her Sweet Deal's ATK layer
-  at the throw: 2ca3's listing shows one layer from the ultimate's last hit (24.5 s) to her combo (27.3 s) and none for
-  the snacks, and under `all` 2ca3 fell 58 → 37 plain.
-- `kay-pickups` defaults to `all` (eaten as they land). The logs don't tell `none` from `all`: no TOPUP line of
-  `zmdlogs replay <fixture> --sp` differs (543f's two are before its ultimate), and with `by: controlled` no log's
-  verdicts move (measure --logs 2ca3,af7c,543f --base 6a381dd; snapshots:update: none moved). When they're eaten
-  stays an assumption (the kit's question, test 114's answer). docs/in-game-tests.md 114 answered; the examples and
-  the gap report say the build is the owner's; tests/kit-kay.test.ts.
-
-**Team numbers** (`team-ab --base 6a381dd --team typhoeus-arcane-liino-kay --force`, 32 seeds): Typhoeus, Arcane,
-Liino, Kay full energy 69,843 → 70,412 (+0.81%), from zero 67,883 → 70,185 (+3.39%): the snacks' and waffles' SP.
-
-**Problems:** the first `all` measure moved 2ca3 and af7c; `zmdlogs hits --layers chr_0040_sweetpie:wpn_lance_0017.atk`
-under both readings found the cause (Sweet Deal's OnObtainAtb). 2ca3's replay grants the ultimate's SP at its first
-landing (18.93 s) while the log's Sweet Deal layer starts at its last (24.5 s), inside the overlapping-ultimates
-episode (open-problems "Kay (game 1.7)").
