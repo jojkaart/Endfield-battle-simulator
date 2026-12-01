@@ -45,6 +45,13 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   `../core.ts` (lint). `@efsim/engine` exports both.
 - `packages/data`: tables, the SkillData / BuffData compiler, kits; it
   imports only `@efsim/engine/core`.
+- Game versions: `packages/data/versions.json` names the kept versions
+  (pins, release windows, newest). A log replays with its version's data
+  (`versionOf`: its battle's start), simulations with the newest. Every
+  packages/logs function taking the data and a fixture starts with
+  `fixtureData` (tests/fixture-data.test.ts). Adding or retiring a version
+  (the owner, 2026-11-30: few versions, the logs refreshed each patch):
+  data/README.md "Game versions".
 - The engine's open readings: `packages/engine/src/assumptions.ts` (the
   simulation's) and `replay-assumptions.ts` (those only the log check
   reads), outside timeline/; each reading's evidence in
@@ -215,6 +222,8 @@ cast's own landing), `node scripts/cli-ab.ts <ref> --hits-zones <fixture>`
 the events that fired them), `holds <fixture> --steps <from>-<to>` (the
 hidden holds' per-frame steps); `efsim gamedata enemy <enemy|fixture>`
 (an enemy's tables and its stage's text: read it first for a stage log),
+`efsim gamedata diff <old> <new>` (what a patch changes in the compiled
+data; `--buffs`),
 `gamedata tree <abilityentity_…>` (an entity's spawns); every view
 that replays takes `--assume`; what an operator's non-plain matches
 assume: `zmdlogs assumed --operator <op>`; what a reading changes: `zmdlogs decisions
@@ -260,7 +269,9 @@ create actions make).
 In a git worktree (sub-agents' `.claude/worktrees/…`), run
 `node scripts/setup-worktree.ts` once (no `source`, no `EFSIM_DATA_DIR`): it
 links the worktree's own packages, which the CLI refuses to run without.
-Vitest does it itself; the game data is found in the main checkout. Before
+Vitest does it itself; the game data is found in the main checkout. After
+a merge that changes the data gitlinks or `packages/data/versions.json`,
+the main checkout runs `node scripts/fetch-data.ts`. Before
 merging a branch into `main`, run `node scripts/premerge.ts`
 (`scripts/premerge.sh` is the same: one exec of it): about 15–20 min
 (more under load and the lock's queue), so run it in the background with a
@@ -430,6 +441,9 @@ hits, its full text on stderr).
 
 - Game data comes from the submodules under `data/`; see
   [data/README.md](data/README.md). Don't copy their data into this repo.
+  The submodules pin the newest kept version; older kept versions sit in
+  the pins cache (node_modules/.cache/efsim/pins/), fetched by `node
+  scripts/fetch-data.ts`.
 - Existing simulators under `reference/` are a starting point; see
   [reference/README.md](reference/README.md) for what each licence allows.
   `reference/Endaxis` has no licence: read it and compare outputs, but never
