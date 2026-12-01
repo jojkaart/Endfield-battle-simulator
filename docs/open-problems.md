@@ -80,6 +80,28 @@ Started 2026-11-11 (the owner: keeping a record of what hasn't been ruled
 out is necessary, not only of what has). Hold-out logs aren't debugged, so
 none appear here.
 
+## Purrchena: what her round left (2026-12-01)
+
+Fixed this round (docs/journal/2026-12-01-05-purrchena-99fb-s-level-and-potential-her-second-events-are.md): 99fb's
+level and potential (a broken roster entry: level 90, one attribute node, P5, `fit-build --levels`); her second cast
+events (an entity's start, entityevents.ts); her giftbox items and Prezzies read from the log (choices.ts,
+TimelineScenario.loggedChoices); delayed triggers' conditions settled per kit (tests/kit-delayed-conditions.test.ts).
+
+**Still possible / open:**
+- 99fb's level and node count are one constant (`fit-build --levels`: level 90 with one node, level 92 with none and
+  level 98 with weapon level 66 all fit 27–28 of 32): the record's weapon level 90 picks level 90; a second log of
+  this player's Purrchena would decide it.
+- `chance` triggers (actions.ts's other draw: a trigger's own `chance`) still roll on seed 1; only `choose` actions
+  of cast triggers are read from the log. A landing from a roll isn't marked in the views (friction
+  docs/friction/2026-12-01-purrchena.md point 1).
+- A choose whose logged option the kit's weights give 0 (the giftbox's combo_last: never the same item twice) is
+  left to the roll; none in 04d4's twelve combos, 99fb's two or 146d's seven.
+- Xaihi's crystal_heal amp: the log lists buff_chr_0011_seraph_potential_1_atkup on Xaihi (c3c7 8.51–17.30 s,
+  17.60–50.72 s), the kit gives it to the Final Strike's operator; not checked further (the event-time `if` is the
+  data's: the listener creates the heal buff, its tick is unconditional).
+- The giftbox's landing 1.3 s later in 99fb (heal at 39.61 s, 3.36 s after the 36.25 s press) than the kit's frame 61
+  (04d4's at +2.0 s): the projectile's travel, which the data doesn't give.
+
 ## Fight-wide factor stretches and element-less log buffs (2026-11-28)
 
 **Element masks: fixed** — docs/journal/2026-11-28-14-factor-stretches-and-element-masks.md (a log-only buff
@@ -190,13 +212,9 @@ the others' stops between; `zmdlogs replay <fixture> --windows <operator>`, `zmd
   its cooldown join its last cast while that cast has landings of the key to come (logcasts.ts placeWith `cooling`:
   4bfc 44.00, 47.43 and 154.13 s Arclight, whose hits 2–3 a basic attack placed inside the combo had superseded; d4fb
   144.37 s Lifeng's hit_2 the same).
-- **Purrchena's second events (3: 99fb 40.10 s combo, 46.53 s ultimate; 04d4 51.47 s ultimate):** a second cast event
-  of her combo or ultimate 3–4 s after the first, at the ms of her giftbox's or Prezzies' first landing; the replay
-  makes a cast of each (the ultimate's a second 2.3 s stop). Taking them for an entity's events and not making them was
-  measured and dropped (docs/tried/2026-11-28-entity-events.diff: 99fb 190 → 160 plain, the second ultimate's arts
-  susceptibility and team DMG are what the log lists on her teammates' hits from 51 s; 04d4 +8 plain but its per-hit
-  error worse). **Still possible:** a two-stage combo and ultimate (a second press of the same button, its own effects;
-  which press costs the energy and starts the cooldown is the kit question).
+- **Purrchena's second events: fixed** — docs/journal/2026-12-01-05-purrchena-99fb-s-level-and-potential-her-second-events-are.md
+  (an entity's start logged under its source skill at its first landing 3 s or more after the press; the 2026-11-28
+  drop was seed 1's rolls re-dealt, fixed by reading her chance outcomes from the log).
 - **9c6e 60.60 s, Typhoeus (9.87 s early):** her Barrage Array's ticks 19 and 20 (61.75, 62.07 s; the kit has 18, the
   fight two targets) open a combo with no press logged. Joining them to her 53.47 s combo as its series was measured
   and dropped (docs/tried/2026-11-28-cooling-series.diff: 9a80 −12 plain, Si's next combo's slashes joined, her
@@ -2743,7 +2761,8 @@ Mi Fu's and Rossi's ratio is 1.1125–1.1130 whatever their other zones.
   fixture buildOverrides; Estella's hdg005 left.)
 - Ember's own ×1.044: her ATK ~6% high in the engine (×0.9386 after the
   ×1.1125); P2's attributes (+3.8% ATK) don't fit. Aurora ×0.655
-  (whatever the zones); Purrchena is level 1 in 99fb (a build input).
+  (whatever the zones); Purrchena's 99fb level: fixed 2026-12-01 (level 90, one node, P5: the fixture's
+  buildOverrides).
 - A Hard 27 resistance setting outside the tables we read, or an enemy
   buff giving it (no longer favoured).
 - Ember: 1.044 = 1.1125 × 0.9388, her ATK inputs ~6% high (a weapon
@@ -2772,12 +2791,12 @@ Cryo, Heat 11; Electric, which no log has, stays the table's 35).
 both logs; weapon level 80 alone fits 21 of 21 (2fd9) and 9 of 10 clean
 (99fb): a `buildOverrides` in both. Snowshine (chr_0014_aurora) ×0.590:
 weapon level 20 fits 14 of 20 clean (its skills [2, 1, 6]): 2fd9's
-override. Purrchena (level 1 in 99fb's export, ×2.47) stays: fit-build
-doesn't vary an operator's level.
+override. Purrchena (level 1 in 99fb's export, ×2.47): fixed 2026-12-01,
+`fit-build --levels` (docs/journal/2026-12-01-05-purrchena-99fb-s-level-and-potential-her-second-events-are.md).
 
 **Still possible:** what sets the 11 (the born buffs; Hard 15's own
 template is a uniform 12 and fits). Electric on this enemy (no log).
-Snowshine's 6 other clean misfits; Purrchena's level.
+Snowshine's 6 other clean misfits.
 
 **Found (2026-11-23, fight totals):** the stage also Electrifies the enemy (Arts DMG Taken +0.24, no giver, from
 ~20 s, renewed about every 20 s, in all three logs): read from the log (enginecheck.ts `stageStatus`); Rossi's fire

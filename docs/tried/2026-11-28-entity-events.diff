@@ -1,5 +1,10 @@
 entity events (2026-11-28): a logged cast event within its skill's cooldown, at the ms of a hit of the operator's that isn't the skill's own kit hit, is an entity's, not a press.
 
+Superseded 2026-12-01 (docs/journal/2026-12-01-05-purrchena-99fb-s-level-and-potential-her-second-events-are.md): the
+loss below was the replay's chance stream re-dealt (her Prezzies' rolls at seed 1: at seeds 7 and 13 the same rule
+measured 99fb 224 → 225 and 223 → 193); packages/logs/src/entityevents.ts applies a narrower rule (a detached trigger
+of the skill, that key's first landing) together with her outcomes read from the log (choices.ts).
+
 What it does: logcasts.ts entityEvent, read by castassembly.ts withLoggedCasts (the event not made), the placement's
 unplacedCastStops (no stop) and loggedCastFates (`entity`, the replay view's EVENT line): Purrchena's second combo
 and ultimate events (99fb 40.09 and 46.54 s, 04d4 51.47 s), at her giftbox's and Prezzies' first landings, 3–4 s

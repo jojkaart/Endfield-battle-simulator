@@ -4,9 +4,74 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 219 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 220 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-01: Purrchena: 99fb's level and potential, her second events are her entities', chance outcomes from the log, delayed triggers' conditions
+
+**Goal:** Purrchena (chr_0038_purrche), the worst operator row (3 fights, mismatch 29.7%, |damage error| 26.1%, own
+one-sided 45.8%): 99fb's level 1, her second cast events, and when a delayed trigger's `if` is judged. Base main
+52d6ea2, merged with main d2eedab (Kay's combo paths) before the final checks.
+
+**Done:**
+- **99fb's level and potential.** Her roster entry is unlike every other of the 41 cached development rosters
+  (characterLevel 1, the only weaponLevel that isn't null, the only null weapon icon; scratch roster scan). `efsim
+  zmdlogs fit-build --levels` (buildfit.ts: each level row of the data with its promotion, beside the node counts and
+  weapon levels; buildChanges counts a level past its promotion's cap at the next one) finds a ridge: level 90 with
+  one attribute node, level 92 with none, level 98 (past 1.6's cap) with weapon level 66 fit 28 of 32 (15 of 16
+  clean, ×1.0000; as exported 0, ×2.4794). The record's weapon level 90 and the cap pick level 90, one node. The same
+  entry's potential 4 is wrong too: her Ambassador's Special is ×1.2000 her P4 reading (P5's atk_scale_ult ×1.2) and
+  the log lists its susceptibility at 0.024 (0.02 × 1.2): P5. The fixture's buildOverrides; `offsets --all` flags no
+  other exported level (the rosters at 60–80 are real: no offset). measure --logs 99fb: plain 194 → 222, mismatch
+  109 → 71, mean |per-hit error| 18.46 → 2.53%; P5 then the Ambassador mismatch → plain.
+- **Her second events are her entities' starts.** Every Purrchena log: a combo's first giftbox landing 3 s or more
+  after the press has a second combo event at its ms (99fb +3.84 s, 146d +3.23, +4.49, +9.30 s), one at +1.76 to
+  +2.40 s none (9 of them); the Prezzies' first black hole at +3.01 to +3.72 s has a second ultimate event, at +0.43 to
+  +2.88 s none; her Ambassador's projectile hit (no entity) never, even at +4.37 s. The data: SpawnAbilityEntity with
+  inheritSourceSkillCastId (combo_skill_gene → giftbox; the Prezzie → the black hole) gives the entity the source
+  skill's cast, which the log groups under a new event after about 3 s (as an ultimate's repeated events).
+  packages/logs/src/entityevents.ts `entityEvent`: a cast event of S within S's cooldown at the first landing of a key a
+  detached trigger of S lands; the cast assembly doesn't make it (no second 2.3 s ultimate stop, no second giftbox),
+  the replay view says so (EVENT `entity`).
+- **Chance outcomes from the log.** The round-26 drop of the same rule (docs/tried/2026-11-28-entity-events.diff) and
+  this round's first measure (99fb 223 → 191) were seed 1's rolls re-dealt: her giftbox items and Prezzies roll on one
+  stream, so a cast less re-deals every later roll (at seed 1 her 43.53 s ultimate then rolled no Ambassador, whose
+  susceptibility and set DMG the log lists on teammates). A seed patch: the rule at seeds 1 / 7 / 13 gave 99fb
+  191 / 225 / 193 against 222 / 224 / 223. So TimelineScenario.loggedChoices (engine actions.ts: a `choose` at a
+  place, run in a frame window, takes the log's option where its weight is positive, the roll drawn all the same) and
+  packages/logs/src/choices.ts: per cast trigger firing (the operator's presses, entity events and repeated events
+  left out), the option whose own logged events show, else any whose do, else the hitless one (the Yummy Dessert); a
+  stack-gaining choose (ult_rolls) by how many landings of the hits that stack gates show (her Ambassadors), and a
+  choose gated on that stack only where the count lets it run. 04d4's twelve items never repeat consecutively, as the
+  kit's combo_last says.
+- **Measured** (measure --at 1c2eca3, variants): the entity rule alone 99fb 223 → 191 (worse), 04d4 mixed; the chance
+  outcomes alone 04d4 599 → 642 plain (damage −1.4 → +0.1%), 99fb 223 → 227; both: 04d4 599 → 644 (damage −1.4 →
+  −0.3%), 99fb 223 → 228 (mismatch 70 → 71, damage +1.3 → +0.1%); development, verified, hold-outs unchanged (no
+  Purrchena). Both kept.
+- **Delayed triggers' conditions.** The engine judges a trigger's `if` at its event and an action's `if` when it runs;
+  the game puts a condition in the action that checks it. Purrchena's delayed combo listeners, loop casts and giftboxes
+  follow frame 0's IfElse (CheckBuffStackNum aura_block, then JumpToAction 210 / 270): event time, right; the logs
+  agree (a battle skill 0.62–0.97 s into a plain combo, 04d4 430.13 and 479.86 s, 146d 159.65 s, and the giftbox still
+  lands). Xaihi's crystal_heal: the crystal's listener creates the heal buff at the Final Strike, its tick acts
+  unconditionally: event time, right. A DelayTriggerAction's payload (ExecuteDelayTriggerBuffActions, at its buff's
+  tick) and a timeline action's own IfElse decide when they run: the actions' `if` (Kay's salvages, fixed in her kit by
+  her combo-paths round). The compiler already walks the payload at its tick (skillCompile.ts walkBuff): no compiler
+  change, so Kay's kit needs nothing more. The rule in schemas/kit.schema.json (`if`) and docs/design/data.md ("A
+  delayed trigger's conditions"); tests/kit-delayed-conditions.test.ts lists every delayed trigger with a
+  state-reading trigger-level `if` and where the game decides it.
+- After the merge: OFFSETS_EXPLAINED's stale af7c Liino entry dropped.
+
+**Decisions:** the level override takes level 90 with one node, not the equally fitting level 92 with none, by the
+record's explicit weapon level 90 and 1.6's cap; one constant, written in its `why`. The chance outcomes are a log fact
+like loggedCrits, not a registered reading (the readings' registry was another agent's file this round). The engine's
+roll is still drawn when the log decides, so every other roll stays where it was.
+
+**Dead ends:** taking the measure's first verdict on the entity rule (twice now); P5 alone changes no stat.
+
+**Open:** `chance` triggers still roll on seed 1; a landing from a roll isn't marked in the views (friction
+docs/friction/2026-12-01-purrchena.md); 99fb's level/node ridge; Xaihi's amp attribution (docs/open-problems.md
+"Purrchena: what her round left").
 
 ## 2026-12-01: Kay's combo paths by distance, the salvage fix applied, af7c's Liino offset gone
 
@@ -417,63 +482,3 @@ the parallel timing agent's file): Rossi's logs as with the kit flag, six others
 
 **Left:** 2fd9 43.68 s, the replay's Stagger bar 1.25 under the log's (its first projectile breaks it, the log's
 second); Xaihi's amp gate, Ardelia's Dolly Rush end and Last Rite's phantom in c3c7.
-
-## 2026-11-28: Game 1.7's data and Kay (batch 5)
-
-**Goal:** both data submodules at game 1.7 (rmxlinux 19d202b, 555me e1c9f3a = 12190603), what 1.7 changes for the
-existing kits and the logs (stop if the old logs depend on it), then Kay (chr_0040_sweetpie, the owner's new
-favourite): analysis, shared mechanisms, kit, logs, examples.
-
-**What 1.7 changes** (the compiled data at the two pins, same code: scratch dumps of loadGameData, every listed
-SkillData file compiled and every listed BuffData file normalised, EFSIM_DATA_DIR at each pin):
-- Loads only after two loader changes: BattleConst drops charDmgResistMinValue (nothing reads it: optional now);
-  Camille's battle skill wraps its Vesperwings spawn in an IfElse on CheckPartTagMatch whose match side replaces an
-  enemy part with its main body (decided false for one enemy; at 1.6.4 only notes change). 1.7's four new node
-  types listed (skillTypes.ts).
-- Values a replay could read: SP source type 0 → 3 for the battle skills' SP of Snowshine, Catcher, Estella (her
-  natural `atb`), Zhuang Fangyi, Purrchena and Arcane's combo, Si's attack 5 0 → 1 (only four weapons filter SP by
-  type, wpn_sword_0012/0016/0019 and wpn_lance_0015, and no development log puts one on these operators: Estella
-  wields polearms 0004/0010/0013/0014, Snowshine and Catcher greatswords, Zhuang Fangyi Lone Barge, Purrchena
-  swords 0023/0026); stackingType 4 → 1 for Lustrous Carmine's and Beacon of Duty's buffs and 7 → 1 for Typhoeus's Barrage
-  Array debuff (a stack group: each reapplication an instance of its own; Lustrous Carmine's moves logs, below); Zhuang Fangyi's talent mark's cap a
-  literal 3 (the same 3); Liino's music tags gain two tags (nothing checks them); every enemy loses the DmgResistScalar
-  attributes 81–85 (the cross-check of the points the engine reads); Si's ink phantom lasts its soul's time + 2 s
-  (×1.2 before; not built), Deepfin's and Last Rite's fake Cryo consumption only with no target, Tangtang's ultimate
-  renumbered sites, the Endministrator's combo a literal-0 unit gone. No operator's, weapon's or gear set's
-  compiled values changed; 15 new gear pieces, 73 stages, 19 enemies, Kay and Minghe.
-- Every example (39 scenarios, the bump's code at f8ab5b5) simulates to the same total under both pins. The logs:
-  see **Measured**.
-
-**Kay:** the gap report (docs/kit-batches/batch-5/chr_0040_sweetpie.md, 26 rows; batch-5.md) found three gaps: G1
-pickups on the battlefield (her thrown weapons, her ultimate's Picnic Snacks: no positions), G2 the compiler not
-following DelayTriggerAction (her combo), G3 her combo's path by distance. Built: skillCompile.ts and reachedFiles
-follow DelayTriggerAction (G2), an application `forcedBurst` (status.ts: a hit that creates the common burst buff
-itself; a kit hit with `reaction: burst` under the status's key isn't paired with the log's burst), her kit (weapons
-and Hot Edgy Naives as stacks; the battle skill's three salvages with Bottomless Arsenal's layer; the bash by min(naives,
-3) with forced Combustion at 3; the combo's window on a Nature infliction or a burst with a weapon in hand; the
-snacks' SP as kit assumption `kay-pickups`, `none` default), Sweet Deal and Raid Comet. Weapons come back only by her
-battle skill: 33 of 37 salvages in nine screened 1.7 logs are within 1.5 s of one.
-
-**Logs:** nine screened (`zmdlogs screen --fetch`), three imported as development logs (af7c, 2ca3, 543f: three
-accounts). Kay's first checks: 0 plain in each, every hit one factor off (Typhoeus 4, Arcane 3 plain in af7c). Fixed:
-Sweet Deal's ATK buff as layers (`maxStacks: "max_stack"`: the logs list three on every teammate), and Kay's
-attribute nodes fitted per log (0, 2, 0: fit-build; her nodes' materials, Kay being new). Kay now 43 plain / 1
-mismatch (af7c), 27 / 0 (2ca3), 33 / 4 (543f); Typhoeus 103 and Arcane 61 plain in af7c. Left: 543f's 30.02 s bash
-(a replay-kept tail used the naives first: open-problems "Kay (game 1.7)"). In-game test 114 (the snacks).
-
-**Measured** (the bump alone: f8ab5b5's code, every log, `measure --at f8ab5b5` once with `EFSIM_DATA_DIR` at the
-1.6.4 data and once at 1.7, their verdict files compared; scratch/cmp-verdicts*.ts): **1.7 changes verdicts of
-logs played on 1.6.** 5 development logs move (zmdlogs-4e5e, pending 012a, 6339, 9c0b, d572: every one with Camille
-on Lustrous Carmine; Camille +1 mismatch in four, Laevatain +1 in 9c0b, a few plain → assumed in d572), 2 of 13
-hold-outs differ (a count only). The cause is Lustrous Carmine's buffs' stackingType 4 → 1: with that one value kept
-at 1.6.4's in f8ab5b5's data reader, 4e5e is the same under both pins (scratch/hits-both.ts; 4e5e 58.88 s, Camille's
-Hunter Pursuit 15111, match → mismatch 14822). The brief's stop: the bump is committed on the branch, not
-snapshotted; the data per game version is the lead's question (the fixtures already record their data pins,
-`provenance.verifiedAgainst`). Team numbers: all 39 examples simulate to the same total at both pins (f8ab5b5's
-code), and team-ab of the Kay work against f8ab5b5 on 1.7: every team's fight the same.
-
-**Dead ends / problems:** every A/B tool builds the other side in a worktree that reads the main checkout's data, so
-`identity.ts --base` and `measure --base` can't see a pin bump (both sides 1.6.4); the bump was measured with
-`EFSIM_DATA_DIR` and `--against-snapshots`, and the first run's `--hits` phase (the snapshots' writer at 00db2f8,
-which can't load 1.7) failed after the measure itself (friction report). HEAD can't load 1.6.4 (Kay's kit needs her
-files): the data is now one version for every log (the report's question for the lead).
