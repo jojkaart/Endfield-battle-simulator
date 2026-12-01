@@ -204,8 +204,7 @@ export const OFFSETS_EXPLAINED: Readonly<Record<string, string>> = {
 
   // Found by the screen (round 9), not decided: accuracy leads (a buildOverride moves the verdicts).
   "04d4 chr_0014_aurora": "open: ×0.962 on 77% of her hits; fit-build's best needs two inputs (weapon level 51 and a food, 91 of 207 fit): undecided",
-  // Found on merging the Kay batch (game 1.7, 2026-12-01: its logs had not run the slow suite's screens).
-  "af7c chr_0035_liino": "open: ×1.026 on 63% of her 41 hits, none clean; fit-build's best needs two inputs (weapon level 65 and a food, 25 of 41 fit): undecided",
+
 };
 
 /** A stretch where every operator's hits sit at one ratio (factorStretches): a stage factor's evidence. */

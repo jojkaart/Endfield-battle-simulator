@@ -28,12 +28,8 @@ const DECIDED: Readonly<Record<string, string>> = {
   // and creates buff_chr_0011_seraph_mainchr_heal at once; that buff's first tick (0.25 s, waitFirstTriggerInterval)
   // heals whatever the crystal does meanwhile.
   "chr_0011_seraph crystal_heal": "event: the crystal's listener creates the heal buff; its tick 8 frames on acts unconditionally",
-  // Kay's salvages: normal_skill timelineActions 17–19 (frames 3, 9, 15) each FindTargetAction her thrown weapons at
-  // their own frame: run time. Held back on her combo's jumped paths (G3): docs/tried/2026-12-01-kay-salvage-at-run.diff
-  // moves the condition onto the actions.
-  "chr_0040_sweetpie salvage_1": "run (held back): the timeline action's FindTarget at frame 3; docs/tried/2026-12-01-kay-salvage-at-run.diff",
-  "chr_0040_sweetpie salvage_2": "run (held back): the timeline action's FindTarget at frame 9; docs/tried/2026-12-01-kay-salvage-at-run.diff",
-  "chr_0040_sweetpie salvage_3": "run (held back): the timeline action's FindTarget at frame 15; docs/tried/2026-12-01-kay-salvage-at-run.diff",
+  // Kay's salvages (normal_skill timelineActions 17–19, each a FindTargetAction of her thrown weapons at frames 3, 9,
+  // 15: run time) carry their condition on the actions since her combo paths' round (2026-12-01): not listed.
 };
 
 /** Whether a predicate reads the fight's state (not only the build: talents, potentials). */
@@ -50,7 +46,7 @@ describe("delayed triggers' conditions", () => {
     k.triggers.filter((t) => (t.delay ?? 0) > 0 && t.if !== undefined && readsState(t.if)).map((t) => `${owner} ${t.id}`),
   );
 
-  it("finds the shapes the round named (Purrchena's combo, Xaihi's crystal, Kay's salvages)", () => {
+  it("finds the shapes the round named (Purrchena's combo, Xaihi's crystal)", () => {
     expect(delayed).toContain("chr_0038_purrche giftbox");
     expect(delayed).toContain("chr_0011_seraph crystal_heal");
   });
