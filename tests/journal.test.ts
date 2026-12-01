@@ -10,10 +10,12 @@ import {
   newFileName,
   parseEntry,
   RECENT,
+  renumberPlan,
   slugOf,
   sortEntries,
   splitOldJournal,
 } from "../scripts/journal.ts";
+import { journalTouched } from "../scripts/merge.ts";
 
 const entry = (file: string, heading: string, body = "Text.") => parseEntry(file, `${heading}\n\n${body}\n`);
 
@@ -42,6 +44,30 @@ describe("journal entries", () => {
     expect(newFileName("2026-11-16", "Ink Melt's surge at 80 s", es)).toBe("2026-11-16-08-ink-melt-s-surge-at-80-s.md");
     expect(newFileName("2026-11-17", "Équipe", es)).toBe("2026-11-17-01-equipe.md");
     expect(slugOf("a ".repeat(50)).length).toBeLessThanOrEqual(60);
+    // Round 28: after the numbers other branches and worktrees took that day too.
+    expect(newFileName("2026-11-16", "X", es, [9, 3])).toBe("2026-11-16-10-x.md");
+  });
+
+  it("renumbers entries sharing a date and number, the merged-into side's keeping theirs (round 28)", () => {
+    const es = [
+      entry("2026-12-01-08-r.md", "## 2026-12-01: R"),
+      entry("2026-12-01-09-stages.md", "## 2026-12-01: Stages"),
+      entry("2026-12-01-09-builds.md", "## 2026-12-01: Builds"),
+      entry("2026-12-01-09-typhoeus.md", "## 2026-12-01: Typhoeus"),
+      entry("2026-11-30-01-a.md", "## 2026-11-30: A"),
+      entry("2026-11-30-01-b.md", "## 2026-11-30: B"),
+    ];
+    // Main had the Stages entry; the two merged branches' entries move after the day's highest, in slug order.
+    expect(renumberPlan(es, new Set(["2026-12-01-08-r.md", "2026-12-01-09-stages.md", "2026-11-30-01-a.md", "2026-11-30-01-b.md"]))).toEqual([
+      { from: "2026-12-01-09-builds.md", to: "2026-12-01-10-builds.md" },
+      { from: "2026-12-01-09-typhoeus.md", to: "2026-12-01-11-typhoeus.md" },
+    ]);
+    // A group none of which the merged-into side has keeps its first by file name; ties it already had stay.
+    expect(renumberPlan(es, new Set(["2026-11-30-01-a.md", "2026-11-30-01-b.md"]))).toEqual([
+      { from: "2026-12-01-09-stages.md", to: "2026-12-01-10-stages.md" },
+      { from: "2026-12-01-09-typhoeus.md", to: "2026-12-01-11-typhoeus.md" },
+    ]);
+    expect(journalTouched("journal: renumbered a → b\njournal: rewrote docs/x.md\njournal: built …")).toEqual(["docs/x.md"]);
   });
 
   it("rebases relative links between docs/journal/ and docs/", () => {
