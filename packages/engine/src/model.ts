@@ -301,6 +301,30 @@ export interface EnemyData {
    * with the evidence); absent: it freezes (in-game test 104: most bosses do). timeline/clock.ts controlImmune.
    */
   readonly controlImmune?: boolean;
+  /**
+   * A stage's rules on its statuses, which the enemy carries from its birth (EnemyTable bornBuffs, its numbers from the
+   * DungeonTable paramList of the stages listing it: packages/data stageRules.ts; engine stage.ts applies them). Absent:
+   * the ordinary status rules (status.ts), as on every other enemy.
+   */
+  readonly statusRules?: EnemyStatusRules;
+}
+
+/**
+ * A stage's conversions between the enemy's Arts Inflictions and its Vulnerable stacks (Tower 24's Siege File stages,
+ * indie_battletower024*: born buff buff_tower_023_no_guard_on_consume_inflict_enemy, "For every 1 stack of Arts
+ * Infliction consumed or absorbed, apply 1 stack of Vulnerability and recover {atb1:0} SP. For every 1 stack of
+ * Vulnerability consumed or absorbed, apply 1 stack of Arts Infliction (of the element first applied in this battle)
+ * and recover {atb2:0} SP."). Each stack the rule names is applied by the operator whose hit consumed the stacks (the
+ * log credits the bursts it sets off to them: c703bd6824e1's Endministrator).
+ */
+export interface EnemyStatusRules {
+  /** Each Arts Infliction stack consumed (a reaction) or absorbed: `vulnerable` Vulnerable stacks and `sp` team SP. */
+  readonly inflictionConsumed?: { readonly vulnerable: number; readonly sp: number };
+  /**
+   * Each Vulnerable stack consumed (a Crush, a Breach): `infliction` stacks of the fight's first Arts element, one at
+   * a time (each after the first of its element an Arts Burst), and `sp` team SP.
+   */
+  readonly vulnerableConsumed?: { readonly infliction: number; readonly sp: number };
 }
 
 export interface BattleConstants {

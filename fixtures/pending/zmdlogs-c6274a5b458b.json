@@ -94281,10 +94281,21 @@
    "skill": "chr_0032_lizhiyan_combo_skill"
   }
  ],
- "openOffsets": [
+ "stageFactors": [
   {
-   "operator": "chr_0011_seraph",
-   "why": "Hard 11's ×0.1 phase until its Stagger break, as c6d8's stageFactors: a stageFactors entry, not a build (the 1.7 refresh, 2026-12-01)"
+   "from": 12398,
+   "to": 59230,
+   "factor": 0.1,
+   "why": "Hard 11's boss (indie_hard011_s, as c6d8's: its born buff buff_eny_0091_wgshoal_hdg010 has no BuffData; the stage text's \"When enhanced\"): every operator's hits at ×0.100 from 12.40 s (the ×1 hits to 11.69 s) to its Stagger break at 59.23 s (scripts/probes/stage/stage-factors.ts at 5c1e78e: 12.40–56.15 s, 263 of 313 hits within 2%, all four operators); from 59.23 s, the breaking hits and the log's first Staggered hit at 59.35 s, ×1. Two short team-wide stretches inside read higher (34.61–34.96 s ×0.114, 42.08–42.18 s ×0.139: a ×1.14 / ×1.39 the replay lacks, open)."
+  }
+ ],
+ "buildOverrides": [
+  {
+   "operator": "chr_0040_sweetpie",
+   "set": {
+    "attributeNodes": 2
+   },
+   "why": "efsim zmdlogs fit-build (2026-12-01, after the stage's ×0.1 phase as stageFactors): as exported 10 of 40 landed hits within ±1 (×0.9629); attribute nodes 2 alone fits 38 of 40 (13 of 13 clean, median ×1.0013). The export (parser v60) gives no node count; 8bca (the same stage) fits the same."
   }
  ]
 }

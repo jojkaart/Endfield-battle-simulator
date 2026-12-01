@@ -72,6 +72,7 @@ suggestions.
 | 9 | [111](#111-do-perfect-dodges-hold-the-teams-buffs-ready-if-you-have-si-one-zmdlogs-upload) perfect dodges during Si's Amp | Si; a ZMDLogs upload | dodges aren't logged | `111: 4 perfect dodges, uploaded; 0, uploaded` |
 | 10 | [112](#112-akekuris-ultimate-at-full-sp-do-its-flares-still-give-thermite-cutters-and-positive-feedbacks-layers-ready-if-you-have-akekuri-at-p1-higher-priority-the-owners-team) Akekuri's ultimate at full SP | Akekuri with Thermite Cutter | the log records no SP | `112: full 1 PF / 1 Thermite, empty 3 / 2` |
 | 11 | [115](#115-kays-picnic-snacks-what-a-pickup-costs-in-basic-attacks-ready-if-you-have-kay-higher-priority-the-owners-kay-team) what a snack pickup costs in basic attacks | Kay | positions aren't logged, and Kay's logs show no detour | `115: three snacks 3 s, one trip; waffle 2 s; when SP is low` |
+| 12 | [117](#117-tower-24s-boss-guarding-does-it-block-hits-from-behind-ready-if-you-play-tower-24-siege-file-heavy-armor-lower-priority-one-stage) Tower 24's boss guard from behind | anyone, on Tower 24 | positions aren't logged | `117: from behind full numbers, from the front small` |
 
 Left out for now: swap tests (15 and parts of 97: the default search
 doesn't swap) and tests for operators the owner doesn't use.
@@ -3244,6 +3245,21 @@ count from that shot until she lands.
 7 s or more after the press with no input, the ultimate's hover idles longer than the battle skill's (the replay
 would then keep it without inferring shots).
 **Reply, e.g.:** `116: no input, landed after about 4 s; one tap, about 1 s after the shot`.
+
+### 117. Tower 24's boss guarding: does it block hits from behind? (ready, if you play Tower 24, Siege File: Heavy Armor; lower priority: one stage)
+
+**Why:** in all four Tower 24 logs (2026-12-01) the boss, Bonekrusher Siegeknuckles, has stretches of 1–3 s where
+most hits deal a fifth (×0.2: pending/zmdlogs-f4d7fbdda14a at 6.0–7.4, 44.5–45.4 and 105.0–107.9 s, 6% of its
+damage), yet a few hits at the very same moment deal full damage (Laevatain's three Forged Swords at 45.42 s: two
+blocked, one not; Arcane's Final Strike at 105.07 s). A guard that blocks only hits from its front would do that, but
+the logs record no positions, so the replay writes each stretch as one factor (the fixture's `stageFactors`) and gets
+the unblocked hits wrong. It decides whether a guarded stretch is a factor on every hit or a side the team can play
+around.
+**How:** when the boss raises its guard (its fists up in front of it), have one operator hit it from the front and
+the controlled operator run behind it and attack; watch the damage numbers of each.
+**Predictions:** front hits small, back hits normal (a frontal guard). If both are small, the guard is a factor on
+every hit, and the logs' full hits are something else (a skill that ignores the guard).
+**Reply, e.g.:** `117: from behind full numbers, from the front small`.
 
 ## Results
 

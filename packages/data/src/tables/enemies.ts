@@ -115,6 +115,8 @@ export interface EnemyAlias {
    * can't be staggered).
    */
   readonly modifiers: readonly { readonly attr: number; readonly value: number; readonly kind: 0 | 1 | 4 }[];
+  /** The buffs it is born with (bornBuffs): a stage's own rules (Tower 24's buff_tower_023_…; packages/data stageRules.ts). */
+  readonly bornBuffs: readonly string[];
 }
 
 /** EnemyTable: enemy IDs (stage variants like `eny_0120_klbear_tower015`) → their attribute templates. */
@@ -129,7 +131,9 @@ export function loadEnemyAliases(source: SourceName): Record<string, EnemyAlias>
       if (get(o, "modifyAttributeType", mc, int) !== 0) throw new DataError(source, mc.path, "modifyAttributeType isn't 0");
       return { attr: get(o, "attrType", mc, int), value: get(o, "attrValue", mc, num), kind: kind as 0 | 1 | 4 };
     });
-    out[id] = { id, template: get(r, "attrTemplateId", c, str), displayTemplate: get(r, "templateId", c, str), modifiers };
+    const born = r["bornBuffs"];
+    const bornBuffs = Array.isArray(born) ? born.map((b, i) => str(b, at(at(c, "bornBuffs"), i))) : [];
+    out[id] = { id, template: get(r, "attrTemplateId", c, str), displayTemplate: get(r, "templateId", c, str), modifiers, bornBuffs };
   }
   return out;
 }

@@ -20,6 +20,7 @@ import { ofKind, schedule } from "./schedule.ts";
 import { breakHold, holdNewStatuses, operatorClockDue } from "./clock.ts";
 import { landingTargetsOf, onTarget, targetEnemy, withTarget } from "./targets.ts";
 import { followerModifiers } from "./reach.ts";
+import { withStageRules } from "./stagerules.ts";
 
 /** Whether a Stagger dealt broke the bar (dealPoise's `staggered` event). */
 const broken = (r: { readonly events: readonly BattleEvent[] }) => r.events.some((e) => e.type === "staggered");
@@ -417,7 +418,10 @@ export function landHit(ctx: TimelineContext, state: TimelineState, hit: Pending
       const resolved = resolveApplication(app, (v) => evaluate(v, evalContext(ctx.data, build, panel, hit.skillId, at(consumed))), hit.eventSource, windowSourceAt(ctx, st, hit));
       if (!resolved) continue;
       const side = st;
-      const r = applyToEnemy(withLoggedReactionLevel(ctx, st.enemy, resolved, hit.frame, hit.operator), resolved, hit.frame, hit.operator, ai, (key) => skillValue(ctx.data, panel, build, hit.skillId, key), statusTweaks(ctx, st, hit.operator, hit.frame), () => attackerSide(side, hit.operator, hit.frame));
+      // A stage's status rules on what it did (EnemyData.statusRules: Tower 24's conversions), its SP on the team.
+      const staged = withStageRules(ctx, st, applyToEnemy(withLoggedReactionLevel(ctx, st.enemy, resolved, hit.frame, hit.operator), resolved, hit.frame, hit.operator, ai, (key) => skillValue(ctx.data, panel, build, hit.skillId, key), statusTweaks(ctx, st, hit.operator, hit.frame), () => attackerSide(side, hit.operator, hit.frame)), hit.frame, hit.operator, ai);
+      st = staged.st;
+      const r = staged.r;
       const d = delayBursts(ctx, { ...st, enemy: holdNewStatuses(ctx, st, st.enemy, r.state, hit.frame) }, r.events, kind, castIndex);
       st = d.state;
       out.push(...d.now);

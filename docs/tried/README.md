@@ -147,3 +147,5 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-01-no-purge-at-kills.diff](2026-12-01-no-purge-at-kills.diff): in a fight read per target, no purge at a
   logged kill; not adopted: 6339 −4.5 → +5.3% (the dead slug's statuses kept); Si's Artful Intent alone carried past
   the death instead (targets.ts carriedPastKills: 6339 −4.5 → +0.2%).
+- [2026-12-01-tower21-sp-regen.diff](2026-12-01-tower21-sp-regen.diff): Tower 21's "SP Regen Rate: {atb:0%}" read as
+  regeneration × 0.7; dropped: no verdict moved, the logged casts' SP shortfall 96 → 229 SP (six fights newly short).

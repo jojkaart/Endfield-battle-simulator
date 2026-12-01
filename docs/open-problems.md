@@ -213,33 +213,17 @@ What stands out, for the next accuracy round (each still open; `zmdlogs offsets`
 open entries so the log suites pass: since round 27 each fixture's `openOffsets`, with why, no longer
 OFFSETS_EXPLAINED entries in packages/logs/src/buildoffsets.ts; a fit or a stageFactors entry drops its line):
 
-1. **The hold-outs' largest error kind reproduced: c703's Endministrator Crush.** `zmdlogs totals c703 --kinds`: 26.6%
-   of the logged total is "a status the replay didn't deal near the logged hit (none within 5 s)", most of it his
-   `buff_physical_do_crushed` (seven Crushes 4.6–132.6 s, 0.7–2.3% each), beside Wulfgard's and Perlica's Cryst
-   reactions dealt by another operator (4.5%). Tower 24's stage (indie_battletower024_ex, born buff
-   `buff_tower_023_no_guard_on_consume_inflict_enemy`, no BuffData in our checkout): each Arts Infliction consumed or
-   absorbed applies a Vulnerability stack and SP; each Vulnerability consumed applies an Arts Infliction of the
-   battle's first element. **Still possible:** the stage's Vulnerability stacks, which the replay lacks, feed his
-   Crushes (and the reactions); his kit's Crush on a non-boss rank. **Ruled out:** the Endministrator's skill levels
-   (the virtual id `chr_9000_endmin`, 12 assumed: 12 fits best in every group, scripts/probes/builds/skill-levels.ts,
-   round 28). c703 has 18 Cryst-burst twins at one ms (two-targets.ts), mostly of equal value: a doubled listing or
-   two targets, unread. **Next:** `zmdlogs statuses c703
-   --inflictions` (the Vulnerability arrivals against his Crushes); the stage's effect as a fixture field or a stage
-   status. The other Tower 24 logs: 2495 −7.2% (Arcane −28.3%), f4d7 +8.4% (×0.2 stretches at 6.0–7.4, 44.5–45.4 and
-   105.0–107.9 s, every operator: `zmdlogs offsets`' fight-wide factors), 2de9 −2.4%.
-2. **Hard 11's ×0.1 phase** (8bca +101.7%, c627 +61.3%): every operator's hits at ×0.100 over stretches from about
-   12.4 s (the offsets view's factor stretches), as c6d8's `stageFactors` (to its Stagger break). **Next:**
-   scripts/probes/stage/stage-factors.ts on both, a `stageFactors` entry each with its evidence; then their checks
-   mean something.
-3. **Ruan Yi's ×0.05 stretches** (94e2, 4.1–23.8 s and 65.3–86.3 s, all four operators): a boss phase factor; the total
-   is +1.4% but basic +86.5%, status −14.8%. **Next:** `efsim gamedata enemy eny_0081_ruanyi`, then `stageFactors`.
+1. Fixed: c703's Crushes, Tower 24's status rules (an infliction consumed gives Vulnerable, a Vulnerable consumed the
+   first element; c703 −48.6 → −2.3%) — docs/journal/2026-12-01-09-stages-tower-24-s-status-rules-hard-11-s-and-ruan-yi-s-phase.md.
+2. Fixed: Hard 11's ×0.1 phase as `stageFactors` (8bca, c627) — the same entry.
+3. Fixed: Ruan Yi's ×0.05 guard as `stageFactors` (94e2) — the same entry.
 4. Fixed: 1b17's Pogranichnik (weapon skill 2 at 9) and Endministrator (basic attack 9; the virtual id's other groups
    at 12, as c703's all four) — docs/journal/2026-12-01-09-the-1-7-logs-builds-two-weapon-skills-and-a-basic-attack.md.
 5. Fixed: 9d9b, Arclight's weapon skill 3 at 9 (the log lists its team buff at level 9's value; 18 → 434 plain) — same
    entry. `zmdlogs offsets` now names such a weapon (listedSkillLevels).
 6. Fixed: aff7's Kay (attribute nodes 2), its two Heavy Rams (severalTargets) and the enemy's own ATK buff read as the
-   team's (also e49e 92–108 s) — same entry. **Still possible:** the Hard 11 logs' Kay (8bca has aff7's roster: nodes 2
-   takes her 0 → 18 plain of 96 there, the rest under the ×0.1 phase; c627 not tried). aff7's JET combo buff: the log
+   team's (also e49e 92–108 s) — same entry. The Hard 11 logs' Kay: attribute nodes 2 fitted in 8bca and c627
+   once their ×0.1 phase was in (the stages round's entry: 74 of 77, 38 of 40). aff7's JET combo buff: the log
    stops listing it after 19.1 s though Kay's later combos should refresh it, and her later hits fit with it on (a
    listing gap, not a kit error).
 7. **802e's Rossi −13.0%** (her ultimate −17.8%): the fight's total, not its hits (157 of 176 plain). The ultimate's
@@ -253,6 +237,43 @@ OFFSETS_EXPLAINED entries in packages/logs/src/buildoffsets.ts; a fit or a stage
    and 59.02, 8f32 60.29, 1b17 120.90 s), so no one shift fits; the holds that stretch a self buff (which stops count
    for it) are the next question. **e30b's Typhoeus −10.3%**: Xaihi's Auxiliary Crystal Amp listed on her and not in the replay, and Arcane's
    Corrosion ("Typhoeus: her mismatches …" above, 2026-12-01).
+
+**The stages round's "still possible"** (2026-12-01): the stage's SP is returned SP (the text says "recover"; natural
+would give ultimate energy when spent: no log shows SP); the stage's Vulnerable stacks shatter a Solidified enemy (2495
+45.47 s, one case, credited to Arcane as the replay); "absorbed" Vulnerability (no kit absorbs one) and the bursts'
+timing (the log's 1.0–2.3 s after a Crush, the replay's 1.0–2.1 s); the other Tower 24 logs' guarded hits (c703
+4.5–5.8 s, 2495 3.5–4.7 s, 2de9 41.7–42.7 s: 5–11 hits, not written) and f4d7's guard as a factor on every hit
+(in-game test 117: a frontal guard would make it a side, not a factor); Ruan Yi's guard from her data (her mini
+Stagger break, buff_common_mini_poise_break_ruanyi, creates the weakness buff that ends it; neither source has that
+buff's damage taken) and Hard 11's (its born buff buff_eny_0091_wgshoal_hdg010 has no BuffData). Tower 21's "SP Regen
+Rate: {atb:0%}" (−30%, nine development fights) read as the regeneration's scale measured worse (the logged casts' SP
+shortfall 96 → 229 SP: docs/tried/2026-12-01-tower21-sp-regen.diff): **still possible** an SP source on Tower 21 the
+replay lacks, or the rate applying to something else.
+
+**What these logs have left, by damage** (measured at 80f18c6, `zmdlogs totals <fixture> --kinds`, % of each fight's
+logged total):
+1. **8bca +13.1%:** Typhoeus's 77.10 s `floating_attack3` burst, replay-only as a cast tail (+7.2%; the Hover round's
+   missed-shot inference: 2ca3's failure, a 5th shot made where the log has none), her 75.3 s combo arrows (+0.5%);
+   68.53–69.72 s every operator ×0.156 (×0.1 and a ×1.56 the replay lacks, 28 hits) and 69.84 s ×1.43, just before
+   the log's first Staggered hit (70.46 s): the break's moment or a Stagger bonus earlier than the replay's 70.33 s.
+2. **94e2 −6.6%** (an offset undone: the ×0.05 stretches had hidden it): Tangtang's 38.8–45.7 s battle-skill hits
+   ×1.11–1.18 (the log lists Arcane's weapon Susceptibility, `wpn_funnel_0016.will_susc` 0.096, the replay doesn't;
+   her set's `suit_attri01.smash` the reverse), her 38.32 s ultimate first hit logged ×17.5 the reading, Si's 37.24 s
+   combo ×1.19; replay-only: her 38.97–39.27 s shots and 42.40 s Rogue Wave (+3.7%, +2.7% cast gap and tail); log-only:
+   Last Rite's 24.05 s phantoms and her 25.10 s burst (−2.2%).
+3. **2495 −6.3%:** Arcane's Nature at 45–53 s: the log's 48.83 s burst and 52.07 s Corrosion against the replay's
+   45.67 and 53.10 s bursts (±3%: the enemy held another element at 52.07 s in the game; what put it there after the
+   45.47 s Solidification and Shatter is open, the stage's conversions the first candidate); 57.5–62.6 s ×1.054 on
+   Arcane and Kay (Tangtang's Susceptibility listings); Arcane +4.2% loose median.
+4. **c627 −4.5%:** Tangtang's 61.2–61.5 s battle-skill shots replay-only (+3.8%, a cast gap); Arcane's 61.9–62.3 s
+   lasers log-only (−0.9%); 34.61–34.96 s ×1.14 and 42.08–42.18 s ×1.39 on every operator inside the ×0.1 phase.
+5. **c703 −2.3%:** the 132.58 s Crush (the fight's last hit, −2.3%: its cast the replay's tail); Tangtang 47
+   mismatches (the 4.5–5.8 s guard, ×0.934 at 12.86 s); Perlica's 52.38 / 119.88 s Electrifications ×0.776. Its 18
+   Cryst-burst twins at one ms (two-targets.ts, the Builds round) are the stage's n − 1 bursts after each Crush (two
+   Crushes of 3 stacks and eight of 4: 1 + 1 + 8 × 2 same-ms pairs), the replay's at the log's values: one target.
+6. **2de9 (unchanged −2.4%):** Zhuang Fangyi's 70.70 s ultimate-strike landing log-only (−1.5%).
+7. **f4d7 +1.4%:** Laevatain's 109.07 s `ult_attack4 hit_2` replay-only tail (+0.5%), Si's combo ×0.256 in the 6.0 s
+   guard.
 8. The screen refuses `chr_9000_endmin` as "no kit" where the importer reads it as the Endministrator (1b17 and c703
    were imported); a tooling point (docs/friction/2026-12-01-1-7-log-refresh.md).
 

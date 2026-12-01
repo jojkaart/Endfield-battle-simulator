@@ -439,6 +439,40 @@ clocks behind it and no hit by anyone across it
 2026-12-01 only 2ca3's, Kay's ultimate hits 4.46 s apart for 16 frames). A
 longer pause is an away stretch (engine assumption pause-holds), whose hold
 the hidden-hold placement lays for the world's clocks only.
+The 1.7 stages' (2026-12-01): Hard 11's ×0.1 to its Stagger break (c6d8,
+8bca, c627), Ruan Yi's ×0.05 guard until a mini Stagger break (94e2: the
+data's buff_common_mini_poise_break_ruanyi creates the weakness that ends
+it; neither source has the weakness buff), and Tower 24's boss guarding
+(f4d7, ×0.2 on the hits it blocks: a few hits at one ms read ×1, so a
+guard by where the hit comes from, which the replay can't place; the other
+Tower 24 logs' 5–11 guarded hits are left unwritten).
+
+**A stage's status rules** (2026-12-01, the stages round): a stage whose
+enemy is born with a buff that changes the status rules (EnemyTable
+`bornBuffs`) gives that enemy `EnemyData.statusRules` (engine
+`EnemyStatusRules`), which the simulation and the log check's replay both
+read, for any stage whose enemy carries the buff. The buff has no BuffData
+in either source, so packages/data `stageRules.ts` writes its rule once
+per buff from the stage's feature text (`STAGE_STATUS_BUFFS`, the text
+checked by tests/stage-rules.test.ts) and reads its numbers from the
+DungeonTable paramList of the stages listing the enemy (they must agree).
+Engine `stage.ts` `applyStageRules` applies it after every application
+to the enemy (timeline `stagerules.ts`, called where landing.ts and
+actions.ts call `applyToEnemy`). Tower 24's Siege File stages
+(indie_battletower024*, buff_tower_023_no_guard_on_consume_inflict_enemy,
+atb1 and atb2 10): each Arts Infliction stack a reaction consumes or a hit
+absorbs adds a Vulnerable stack, each Vulnerable stack a Crush or Breach
+consumes applies an infliction of the fight's first Arts element
+(TimelineState `stageElement`), one stack at a time (after the first of
+its element each an Arts Burst), each with 10 SP (returned SP, an open
+reading), all by the operator whose hit consumed them; what they set off
+follows (a stage stack on a Solidified enemy shatters, a stage infliction
+meeting another element reacts). Its evidence: c703bd6824e1, where all 12
+of the Endministrator's logged Crushes land on the stacks the reactions
+before them left (6 were his own Vulnerable stacks before), each followed
+by its n − 1 Cryo bursts credited to him at the replay's values, and its
+team SP shortfall at logged casts goes from 501 to 0; 2495's 45.47 s
+Shatter, credited to Arcane, at the Solidification's own ms.
 A fight against several enemies of one template, which the log names by one
 enemy id (so the import couldn't put it under fixtures/multi-target/), is
 the fixture's hand-written `severalTargets` with its evidence (2026-11-27,

@@ -44,16 +44,16 @@ compared with the engine's.
 
 | Logs | Fights | Hits matched | Mean fight-total error | Fights within ±5% |
 |---|---|---|---|---|
-| Development (debugged against) | 85 | 91.2% | 4.2% | 75 |
-| Hold-out (only ever measured) | 21 | 85.3% | 8.3% | 13 |
+| Development (debugged against) | 85 | 93.9% | 2.0% | 76 |
+| Hold-out (only ever measured) | 21 | 85.4% | 7.4% | 13 |
 
 - **Hold-outs:** these logs are never debugged, so their row is the honest
   estimate.
-- **Game 1.7:** the 25 logs imported for 1.7 were counted at their first
-  check; their builds are now fitted (three misread or missing skill levels,
-  one operator's nodes); most of the drop from the 1.6-only numbers (94.0%
-  matched, 1.5% mean error) is theirs, a few stage mechanics (phase damage
-  factors, a stage's Vulnerability) above all.
+- **Game 1.7:** the 25 logs imported for 1.7 brought new stage mechanics
+  and builds to fit; their builds are fitted (three misread or missing skill
+  levels, two operators' nodes), and Tower 24's Vulnerability conversions and
+  the bosses' phase and guard factors are modelled (2026-12-01); what these
+  logs have left is in [docs/open-problems.md](docs/open-problems.md).
 - **In-game checks:** one Laevatain build matches the game exactly on 10
   stat-panel values and 25 hits.
 - **Open questions:** questions no log can answer go to the owner as in-game
