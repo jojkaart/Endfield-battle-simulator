@@ -80,6 +80,67 @@ Started 2026-11-11 (the owner: keeping a record of what hasn't been ruled
 out is necessary, not only of what has). Hold-out logs aren't debugged, so
 none appear here.
 
+## The 1.7 log refresh: the new logs' first checks (2026-12-01)
+
+The round's import (docs/accuracy-plan.md, round 28): 25 game-1.7 logs, 8 of them hold-outs, 17 development in
+fixtures/pending/ (all replay with 1.7's data, tests/data-versions.test.ts). Their first checks, before any fix (`zmdlogs
+check`: total damage error; per operator plain of hits and mismatches); nothing was fixed in the import round. Arcane
+plays WILL in 12 of the 13 with her, INT in one (d7fb): her INT mode still has few 1.7 logs.
+
+| Log | Stage | Team | Total | Per operator (plain/hits, mismatches) |
+|---|---|---|---|---|
+| 1b17 | Tower 21 | Rossi, Endministrator, Si, Pogranichnik | −0.1% | Rossi 302/372, 12; Endministrator 26/145, 118; Si 330/342, 2; Pogranichnik 0/185, 185 |
+| 2495 | Tower 24 | Kay, Liino, Arcane, Tangtang | −7.2% | Kay 36/65, 16; Liino 18/64, 25; Arcane 26/148, 37 (−28.3%); Tangtang 47/198, 33 |
+| 2de9 | Tower 24 | Zhuang Fangyi, Perlica, Arcane, Liino | −2.4% | Zhuang Fangyi 188/227, 31; Perlica 52/57, 2; Arcane 177/186, 1; Liino 76/81, 2 |
+| 802e | Tower 21 | Camille, Rossi, Si, Gilberta | −10.0% | Camille 96/99, 3; Rossi 157/176, 8 (−13.0%, ultimate −17.8%); Si 127/135, 3; Gilberta 59/60, 0 |
+| 8555 | dungeon 2's rush 3 (eny_0125_fdcentur, as 04d4's) | Laevatain, Arcane, Si, Camille | +1.8% | Laevatain 179/187, 0; Arcane 156/160, 0; Si 132/139, 1; Camille 143/148, 0 |
+| 8bca | Hard 11 | Typhoeus, Kay, Arcane, Liino | +101.7% | Typhoeus 52/228, 165; Kay 0/96, 96; Arcane 49/159, 105; Liino 2/50, 43 |
+| 94e2 | Ruan Yi's rush | Si, Arcane, Tangtang, Last Rite | +1.4% | Si 18/87, 46; Arcane 63/159, 83; Tangtang 51/123, 62; Last Rite 2/30, 17 |
+| 9c13 | Tower 21 | Kay, Liino, Arcane, Tangtang | −0.6% | Kay 85/102, 0; Liino 22/47, 0; Arcane 130/168, 4; Tangtang 151/203, 10 |
+| 9d9b | Tower 21 | Zhuang Fangyi, Perlica, Liino, Arclight | −1.1% | Zhuang Fangyi 9/198, 68; Perlica 2/96, 69; Liino 1/102, 2; Arclight 6/82, 76 |
+| aff7 | Hard 1 | Typhoeus, Kay, Arcane, Liino | +1.0% | Typhoeus 51/135, 74; Kay 0/27, 27; Arcane 54/107, 48; Liino 17/32, 14 |
+| bb80 | Tower 21 | Typhoeus, Arcane, Xaihi, Si | +0.1% | Typhoeus 57/75, 0; Arcane 42/52, 0; Xaihi 19/23, 0; Si 43/47, 0 |
+| c627 | Hard 11 | Kay, Tangtang, Arcane, Xaihi | +61.3% | Kay 0/54, 42; Tangtang 61/242, 148; Arcane 30/155, 121; Xaihi 15/61, 45 |
+| c703 | Tower 24 | Perlica, Wulfgard, Tangtang, Endministrator | −48.6% | Perlica 46/156, 4; Wulfgard 46/180, 5 (−63.2%); Tangtang 116/416, 183; Endministrator 1/135, 5 (−66.8%) |
+| d7fb | Tower 21 | Typhoeus, Arcane (INT), Kay, Liino | +0.4% | Typhoeus 156/172, 2; Arcane 102/114, 3; Kay 65/72, 4; Liino 38/43, 0 |
+| e30b | Tower 21 | Typhoeus, Arcane, Xaihi, Gilberta | −9.6% | Typhoeus 53/108, 0 (−10.3%); Arcane 22/60, 1; Xaihi 32/44, 0; Gilberta 33/51, 0 |
+| f00d | Tower 21 | Camille, Si, Laevatain, Arcane | 0.0% | Camille 185/204, 0; Si 148/183, 1; Laevatain 218/248, 0; Arcane 291/306, 0 |
+| f4d7 | Tower 24 | Laevatain, Si, Camille, Arcane | +8.4% | Laevatain 183/213, 18; Si 113/171, 18; Camille 143/173, 21; Arcane 258/293, 14 |
+
+What stands out, for the next accuracy round (each still open; `zmdlogs offsets` names the first six, recorded as
+open OFFSETS_EXPLAINED entries in packages/logs/src/buildoffsets.ts so the log suites pass):
+
+1. **The hold-outs' largest error kind reproduced: c703's Endministrator Crush.** `zmdlogs totals c703 --kinds`: 26.6%
+   of the logged total is "a status the replay didn't deal near the logged hit (none within 5 s)", most of it his
+   `buff_physical_do_crushed` (seven Crushes 4.6–132.6 s, 0.7–2.3% each), beside Wulfgard's and Perlica's Cryst
+   reactions dealt by another operator (4.5%). Tower 24's stage (indie_battletower024_ex, born buff
+   `buff_tower_023_no_guard_on_consume_inflict_enemy`, no BuffData in our checkout): each Arts Infliction consumed or
+   absorbed applies a Vulnerability stack and SP; each Vulnerability consumed applies an Arts Infliction of the
+   battle's first element. **Still possible:** the stage's Vulnerability stacks, which the replay lacks, feed his
+   Crushes (and the reactions); the Endministrator's skill levels (the export names the virtual id `chr_9000_endmin`
+   with no skill levels: 12 assumed); his kit's Crush on a non-boss rank. **Next:** `zmdlogs statuses c703
+   --inflictions` (the Vulnerability arrivals against his Crushes); the stage's effect as a fixture field or a stage
+   status. The other Tower 24 logs: 2495 −7.2% (Arcane −28.3%), f4d7 +8.4% (×0.2 stretches at 6.0–7.4, 44.5–45.4 and
+   105.0–107.9 s, every operator: `zmdlogs offsets`' fight-wide factors), 2de9 −2.4%.
+2. **Hard 11's ×0.1 phase** (8bca +101.7%, c627 +61.3%): every operator's hits at ×0.100 over stretches from about
+   12.4 s (the offsets view's factor stretches), as c6d8's `stageFactors` (to its Stagger break). **Next:**
+   scripts/probes/stage/stage-factors.ts on both, a `stageFactors` entry each with its evidence; then their checks
+   mean something.
+3. **Ruan Yi's ×0.05 stretches** (94e2, 4.1–23.8 s and 65.3–86.3 s, all four operators): a boss phase factor; the total
+   is +1.4% but basic +86.5%, status −14.8%. **Next:** `efsim gamedata enemy eny_0081_ruanyi`, then `stageFactors`.
+4. **1b17's Pogranichnik ×1.052 on every hit**: `zmdlogs fit-build 1b17 --operator chr_0029_pograni`: weapon skill 2 at
+   9 where the export says 7 (174 of 183, 58 of 58 clean); not fitted. The same log's Endministrator 26/145 plain, 118
+   mismatches, the median −19.6% and loose (29%): the virtual id's assumed skill levels (12) are the first candidate.
+5. **9d9b: 18 plain of 478 hits, the total −1.1%**: all four operators +0.4 to +3.4% (`offsets`), their clean hits
+   fitting as exported (fit-build: Zhuang Fangyi 9 of 9), Perlica's under the log's reading −17.1%: a listing or replay
+   factor, not a build. **Still possible:** a buff the log lists on everyone that the replay lacks (Zhuang Fangyi's or
+   Arclight's team buff), a stage term on Tower 21 that af7c doesn't show.
+6. **Kay at 0 plain in aff7 (27 hits) and in the Hard 11 logs**; aff7's Typhoeus 51/135 plain with 74 mismatches while
+   his total is 0.0%; Hard 1's enemy (eny_0023_aghornb_hdg001_assult) has no Stagger nodes in the data.
+7. **802e's Rossi −13.0%** (her ultimate −17.8%) and **e30b's Typhoeus −10.3%**, each a team the earlier logs cover.
+8. The screen refuses `chr_9000_endmin` as "no kit" where the importer reads it as the Endministrator (1b17 and c703
+   were imported); a tooling point (docs/friction/2026-12-01-1-7-log-refresh.md).
+
 ## Purrchena: what her round left (2026-12-01)
 
 Fixed this round (docs/journal/2026-12-01-05-purrchena-99fb-s-level-and-potential-her-second-events-are.md): 99fb's

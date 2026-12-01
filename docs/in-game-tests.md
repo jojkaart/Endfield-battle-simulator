@@ -3193,7 +3193,11 @@ of their way to pick them up. Often this means pausing basic attacks for that." 
 designed (docs/kit-batches/batch-5/chr_0040_sweetpie.md G1): it needs how long a detour takes. The logs were tried
 first: in Kay's three 1.7 logs no gap in the controlled operator's (Typhoeus's) basic attacks after her ultimate's
 snacks land (2 ultimates) or a waffle drops (3 in the replay) stands out from his own casts' gaps: no detour shows in
-0 of 5, and the logs record no positions, so they can't time one (scripts/probes/kay/pickup-gaps.ts). The simulation's
+0 of 5, and the logs record no positions, so they can't time one (scripts/probes/kay/pickup-gaps.ts). The 1.7 refresh's
+six development logs with Kay (2026-12-01, the same probe with their waffle moments from `zmdlogs replay --sp --assume
+kay-pickups=all`): 3 snack drops and 3 waffles in four of them; the controlled operator's (Arcane's or Typhoeus's)
+longest basic-attack gap around each that isn't an own cast is 0.9–1.7 s, against each fight's own p90 of 0.9–1.35 s
+and maximum of 1.2–5.1 s: no detour stands out in these either, and none can be timed. The simulation's
 break-even (Typhoeus, Arcane, Liino, Kay, rule runs over 300 s, scripts/probes/kay/pickup-value.ts): an SP from a
 pickup is worth about 0.03 s of Typhoeus's basic attacks from a full-energy start and 0.135 s from zero energy, so a
 trip for an ultimate's three snacks (30 SP) pays only if it costs less than about 0.9 s (full) to 4 s (zero) of basic

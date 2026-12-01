@@ -715,6 +715,31 @@ of the 7 development logs (total damage error): -3.4, +4.5, -7.0, -2.4,
 logs (damage +11.8, +8.7, -5.1, +92.2%), and Si has 0 plain matches in
 two (c83c, f978); next: Wulfgard's kit against these.
 
+Round 28 (2026-12-01, the 1.7 log refresh; the owner: "up to 50
+loadouts"): every operator's ZMDLogs profile list (36 lists and the
+boss list, 3.5 s apart) joined into 4,261 listed battles, 202 of them
+on game 1.7 (started after 1.7's release window), 174 of 30–150 s and
+not yet fixtures; a battle seen in several profiles shows part of its
+team before any export. **46 loadouts screened** (exports), 30 details
+downloaded. Refused at the export: 16 (11 with Argent Flow, a 1.7
+operator without a kit, four of them also with an operator at level
+80; 5 with an operator at level 80). Refused at the detail (`zmdlogs
+screen`): 5 multi-target (four enemy ids: 4 on the Marble
+Aggelomoirai's rush stage, 1 on Tower 2). Two more the screen refused
+for "no kit: chr_9000_endmin" were imported: the importer reads the
+game's virtual Endministrator id as the Endministrator's kit (the
+screen's check doesn't). **25 imported**, all single-target, at most
+two per account; **8 hold-outs** drawn before any check was read
+(random.seed(20261201), a third of 25 rounded), the other **17
+development** (`holdout-split.ts add-development`). New bosses: Tower
+24 (Bonekrusher Siegeknuckles, a stage whose consumed Arts Inflictions
+give Vulnerability), Ruan Yi, Hard 1. No candidate with Estella, Da
+Pan, Catcher, Avywenna or Fluorite passed (Argent Flow beside most of
+them, or no 1.7 battle listed). The development logs' first checks
+(total damage error; open-problems "The 1.7 log refresh"): nine within
+±2%, one at −2.4%, four of 7–10%, Hard 11's two at +102% and +61% (its ×0.1 phase,
+as c6d8's stageFactors), Tower 24's Endministrator fight −48.6%.
+
 ## The screened logs, first rounds (2026-11-11)
 
 Baseline before any change (development 11 logs / hold-out 6): plain

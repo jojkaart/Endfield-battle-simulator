@@ -32,7 +32,7 @@ used), **blocked by site** (allowed, but the site rejects our requests),
 |---|---|---|---|
 | endfield.wiki.gg | Talos Wiki: formula pages, data | `api.php` only, with a descriptive user agent | useful (licence read; robots.txt disallows `/api.php`; owner allows lookups as needed, no scripted mass downloads) |
 | endfieldhub.org | Database, `/webmcp/*.json`, blog build guides | yes | useful, limited: light spot checks only (no skill values in JSON; derived from other sites); per-team gear builds from its guides (2026-11-15: a few pages read by hand for the Typhoeus team's gear candidates, then for Ink Melt's and the owner's team: the character pages `/characters/<name>`, `/database/gear-sets`, the Si teams post) |
-| zmdlogs.com | Published battle logs (API) | yes | **most useful**: per-hit ground truth |
+| zmdlogs.com | Published battle logs (API) | yes; a profile list or a detail sometimes answers 502 / 504 after 30–60 s (2026-12-01: 3 of 36 profile lists, each fine on a retry) | **most useful**: per-hit ground truth (2026-12-01, the 1.7 refresh: 37 lists, 46 exports, 30 details, 3.5 s apart; `zmdlogs import` fetched each of the 25 imports' export once more) |
 | www.end-axis.com | Endaxis simulator site (bare `end-axis.com` not allowed) | yes | not useful (same data as `reference/Endaxis`; no API) |
 | wiki.biligame.com | CN wiki | yes, but returns Tencent EdgeOne "567 Restricted Access" after a few requests; title search disabled | blocked by site (licence read before the block) |
 | note.com | Rounding article (note.com/at67275) | yes; `/api/v3/notes/{id}` returns the full article | useful |
