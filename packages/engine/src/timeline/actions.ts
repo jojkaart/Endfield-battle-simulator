@@ -175,7 +175,9 @@ export function runTriggers(ctx: TimelineContext, state: TimelineState, initial:
         if (t.chance !== undefined) {
           const roll = draw(ctx, st, "chance");
           st = roll.state;
-          if (roll.value >= evaluate(t.chance, ec)) continue;
+          const passed = roll.value < evaluate(t.chance, ec);
+          if (ctx.replayed) st = { ...st, rolls: [...(st.rolls ?? []), { frame: e.frame, owner, trigger: t.id, kind: "chance", outcome: passed ? 1 : 0 }] };
+          if (!passed) continue;
         }
         const cooldown = t.cooldown === undefined ? 0 : Math.round(evaluate(t.cooldown, ec) * FPS);
         // A cooldown on the world's clock (KitTrigger.cooldownClock; engine assumption trigger-cooldowns) is held by
@@ -447,6 +449,7 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
         // A logged fight's outcome where the log shows it (TimelineScenario.loggedChoices), the roll drawn all the same.
         const logged = ctx.scenario.loggedChoices?.find((c) => c.owner === owner && c.trigger === t.id && c.from <= frame && frame <= c.to && c.place.length === place.length && c.place.every((x, i) => x === place[i]));
         if (logged && (weights[logged.option] ?? 0) > 0) chosen = logged.option;
+        if (ctx.replayed) st = { ...st, rolls: [...(st.rolls ?? []), { frame, owner, trigger: t.id, kind: "choose", outcome: chosen, ...(logged && chosen === logged.option ? { logged: true as const } : {}) }] };
         work.unshift(...(a.options[chosen]?.do ?? []).map((x, j) => ({ a: x, place: [...place, chosen, j] })));
         break;
       }

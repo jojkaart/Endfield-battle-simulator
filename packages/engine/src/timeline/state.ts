@@ -470,6 +470,18 @@ export interface LandingFacts {
  */
 export type ReactionRecord = Exclude<StatusEvent, { readonly kind: "burstApplied" }> & { readonly target?: number };
 
+/** One draw on a replayed fight's `chance` stream (TimelineState.rolls). */
+export interface RollRecord {
+  readonly frame: number;
+  readonly owner: string;
+  readonly trigger: string;
+  /** A trigger's `chance` (outcome 1: passed, 0: not) or a `choose` action (outcome: the option taken, −1 none). */
+  readonly kind: "chance" | "choose";
+  readonly outcome: number;
+  /** The log decided the outcome (a choose's logged option, TimelineScenario.loggedChoices). */
+  readonly logged?: true;
+}
+
 /** The whole simulation state: plain data, cheap to copy for branching. */
 export interface TimelineState {
   readonly frame: number;
@@ -504,6 +516,14 @@ export interface TimelineState {
    * wrong patch took its place).
    */
   readonly spGained: Readonly<Record<string, Readonly<Record<string, number>>>>;
+  /**
+   * A replayed fight's draws on the `chance` stream so far (TimelineContext.replayed only; absent in a simulation), in
+   * order: a trigger's `chance` (passed or not) and a `choose` action's option, and whether the log decided it
+   * (TimelineScenario.loggedChoices). A statistic, as energyGained: the log replay's views mark the outcomes the log
+   * doesn't decide, and measure says when a change re-dealt them (round 26, the Purrchena report point 1: a cast less
+   * re-deals every later roll of seed 1's stream, and a measure read that as the rule's effect).
+   */
+  readonly rolls?: readonly RollRecord[];
   /**
    * Per operator with a combo trigger: the open combo window, if any; a
    * window of its own skills (an `openCombo` with `skills`) is under

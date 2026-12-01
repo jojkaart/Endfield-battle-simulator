@@ -1023,7 +1023,9 @@ interface ReplayPass {
 export function runStateAt(run: Pick<ReplayRun, "ctx" | "checkpoints">, frame: number): TimelineState {
   let cp = run.checkpoints[0] as TimelineState;
   for (const x of run.checkpoints) if (x.frame <= frame) cp = x;
-  return cp.frame === frame ? cp : advance(run.ctx, cp, frame);
+  // A frame before the first step (a pre-fight press's cast frame) is the state there (round 26, the Kay-pickups report
+  // point 4: `replay --sp` threw "can't go back from frame 0 to -30" until its view clamped it itself).
+  return cp.frame >= frame ? cp : advance(run.ctx, cp, frame);
 }
 
 /** The timeline's damage options for `operator` at a frame of a replay run (damageOptions at runStateAt): its modifiers with their sources, Stagger, the situation. */

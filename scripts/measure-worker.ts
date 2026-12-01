@@ -86,6 +86,12 @@ export type MeasureAnswer =
        */
       readonly decisions?: Readonly<Record<string, number>>;
       /**
+       * The replay's draws on the chance stream the log doesn't decide (BuffReplay.rolls without `logged`; where the
+       * commit's code records them): how many, and a hash of their sequence (frame, owner, trigger, kind, outcome), so
+       * measure can say a change re-dealt them (round 26, the Purrchena report point 1) without a roll on the record.
+       */
+      readonly rolls?: Rolls;
+      /**
        * The replay's cast errors that are code errors (scripts/code-errors.ts: a ReferenceError, a TypeError), absent
        * where none: a split part that threw is "not measured alone", not a −100% (round 21). Identifiers only.
        */
@@ -97,6 +103,11 @@ export type MeasureAnswer =
   /** scripts/identity.ts: a hash per part of the log's replay record and placement (or of the compiled data: key "data"). */
   | { readonly key: string; readonly identity: Readonly<Record<string, string>>; readonly seconds: number }
   | { readonly key: string; readonly error: string };
+/** A replay's undecided draws on the chance stream (MeasureAnswer.rolls): a count and a hash, never the draws. */
+export interface Rolls {
+  readonly n: number;
+  readonly hash: string;
+}
 /** A fight's TotalsShares (packages/logs enginecheck.ts), as far as measure reads them. */
 export interface Shares {
   readonly error: number;
@@ -143,7 +154,15 @@ function decisionsOf(fx: any, replay: any): Record<string, number> | undefined {
   return out;
 }
 
-function entryOf(fx: any, withHits = false): { entry: Record<string, Record<string, number | null>>; perHit: PerHit; hits?: HitRow[]; holds?: HoldUnit[]; parts?: PartRow[]; shares?: Shares; decisions?: Record<string, number> } {
+/** The replay's undecided rolls (MeasureAnswer.rolls), or undefined where the commit's code doesn't record them. */
+function rollsOf(replay: any): Rolls | undefined {
+  const rolls = replay?.replay?.rolls as { frame: number; owner: string; trigger: string; kind: string; outcome: number; logged?: true }[] | undefined;
+  if (!Array.isArray(rolls)) return undefined;
+  const open = rolls.filter((r) => !r.logged).map((r) => [r.frame, r.owner, r.trigger, r.kind, r.outcome]);
+  return { n: open.length, hash: sha(open) };
+}
+
+function entryOf(fx: any, withHits = false): { entry: Record<string, Record<string, number | null>>; perHit: PerHit; hits?: HitRow[]; holds?: HoldUnit[]; parts?: PartRow[]; shares?: Shares; decisions?: Record<string, number>; rolls?: Rolls } {
   // The snapshots' own computation (packages/logs/src/snapshotentry.ts) where the commit has it; before it, its five calls.
   const own = typeof logs.snapshotEntry === "function" ? logs.snapshotEntry(data, fx, under ?? {}) : undefined;
   const replay = own?.replay ?? (under ? logs.logBuffReplay(data, fx, logs.placeHits(data, fx), under) : logs.logBuffReplay(data, fx));
@@ -160,7 +179,8 @@ function entryOf(fx: any, withHits = false): { entry: Record<string, Record<stri
   const shares = sharesOf(fx, own, replay, byHit, verdicts);
   const decisions = decisionsOf(fx, replay);
   const threw = codeErrors(((replay?.replay?.failed ?? []) as { error?: unknown }[]).map((f) => String(f.error ?? "")));
-  const extra = { ...(shares ? { shares } : {}), ...(decisions ? { decisions } : {}), ...(threw.length ? { threw } : {}) };
+  const rolls = rollsOf(replay);
+  const extra = { ...(shares ? { shares } : {}), ...(decisions ? { decisions } : {}), ...(rolls ? { rolls } : {}), ...(threw.length ? { threw } : {}) };
   if (!withHits) return { entry: { ...counts, totals }, perHit, ...extra };
   // The primary reading's modifiers at each landing, where the commit's code has the calls (round 3 on).
   const modsOf = modifiersAt(fx, replay);

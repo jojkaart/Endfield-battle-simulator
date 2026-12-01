@@ -4,7 +4,8 @@
 // `dropped`), the window a combo took from an opener inside its own slow-down (OPENER: replayrun.ts openerAhead), those
 // it made against the kit (FORCED, INSIDE, CUTS) or before its own cooldown had them ready (COOLDOWN: replayrun.ts
 // cooldownEarly, round 24), each from BuffReplay's records; with the fixture, the logged crits and reaction levels no
-// landing took (LOST: lostfacts.ts, round 24). `zmdlogs
+// landing took (LOST: lostfacts.ts, round 24); the draws on the chance stream the log doesn't decide (ROLL:
+// rollDecisions, round 26). `zmdlogs
 // replay` prints them among its landings; `zmdlogs decisions` prints those that differ between the
 // default readings and another (`--assume`), over one log or every one: a new replay rule's false positives in one
 // list before its first measure.
@@ -27,7 +28,7 @@ const label = (data: GameData, op: string) => data.operators[op]?.name ?? op.rep
 /** One decision of the replay: its time (ms), its kind (the line's tag) and its text. */
 export interface DecisionLine {
   readonly t: number;
-  readonly kind: "SKIP" | "TAILCUT" | "TAILKEPT" | "FAILED" | "MISSED" | "INFER" | "MADE" | "PATH" | "JUMPDROP" | "BOTHPATHS" | "BATCH" | "LINK" | "OPENER" | "FORCED" | "INSIDE" | "COOLDOWN" | "CUTS" | "LOST" | "DEATH";
+  readonly kind: "SKIP" | "TAILCUT" | "TAILKEPT" | "FAILED" | "MISSED" | "INFER" | "MADE" | "PATH" | "JUMPDROP" | "BOTHPATHS" | "BATCH" | "LINK" | "OPENER" | "FORCED" | "INSIDE" | "COOLDOWN" | "CUTS" | "LOST" | "DEATH" | "ROLL";
   readonly operator: string;
   readonly text: string;
   /** A sub-kind `zmdlogs decisions` counts the kind's lines by (TAILKEPT: the guard, replayrun.ts TAIL_GUARDS). */
@@ -81,7 +82,24 @@ export function lostCritFlag(x: Extract<LostFact, { readonly fact: "crit" }>): "
 }
 
 /** The decision kinds, in the order `zmdlogs decisions` counts them. */
-export const DECISION_KINDS: readonly DecisionLine["kind"][] = ["SKIP", "TAILCUT", "TAILKEPT", "FAILED", "MISSED", "INFER", "MADE", "PATH", "JUMPDROP", "BOTHPATHS", "BATCH", "LINK", "OPENER", "FORCED", "INSIDE", "COOLDOWN", "CUTS", "LOST", "DEATH"];
+export const DECISION_KINDS: readonly DecisionLine["kind"][] = ["SKIP", "TAILCUT", "TAILKEPT", "FAILED", "MISSED", "INFER", "MADE", "PATH", "JUMPDROP", "BOTHPATHS", "BATCH", "LINK", "OPENER", "FORCED", "INSIDE", "COOLDOWN", "CUTS", "LOST", "DEATH", "ROLL"];
+
+/**
+ * The replay's draws on the chance stream the log doesn't decide (BuffReplay.rolls without `logged`), as ROLL lines
+ * (round 26, the Purrchena report point 1): a trigger's `chance` and a `choose` action's option, each seed 1's roll, so
+ * a change that adds or removes a draw before one re-deals it (measure says when it did). Its detail: the kind.
+ */
+export function rollDecisions(data: GameData, replay: Pick<BuffReplay, "rolls">): DecisionLine[] {
+  return (replay.rolls ?? [])
+    .filter((r) => !r.logged)
+    .map((r) => ({
+      t: msOf(r.frame),
+      kind: "ROLL" as const,
+      operator: r.owner,
+      text: `${label(data, r.owner)} ${r.trigger} at ${s(msOf(r.frame))}: ${r.kind === "chance" ? `its chance ${r.outcome ? "passed" : "failed"}` : r.outcome < 0 ? "a choose with no option" : `choose took option ${r.outcome}`} on the seed's roll (the log doesn't decide it: a draw added or removed before it re-deals it)`,
+      detail: r.kind,
+    }));
+}
 
 /** The replay's landing of each logged hit (the hit it stands for), as the log check finds it, and why the others have none. */
 export function landingsOf(replay: Pick<BuffReplay, "landing" | "statusLanding">, fx: LogFixture): { byLanding: Map<LandedHit, LogHit>; missing: Map<LogHit, string> } {
@@ -147,6 +165,7 @@ export function replayDecisions(data: GameData, replay: BuffReplay, fx?: LogFixt
   if (fx) out.push(...deathDecisions(data, replay));
   // The logged crits and reaction levels no landing took (round 24, the combo-openers report point 1).
   if (fx) for (const x of lostFacts(fx, replay)) out.push(lostDecision(data, x));
+  out.push(...rollDecisions(data, replay));
   for (const x of replay.skipped) out.push({ t: msOf(x.frame), kind: "SKIP", operator: x.cast.operator, text: `${who(x.cast.operator)} ${shortSkill(x.cast.skillId)} (logged at ${s(x.cast.start)}): ${x.why}` });
   for (const x of replay.tailCuts) out.push({ t: msOf(x.frame), kind: "TAILCUT", operator: x.cast.operator, text: `${who(x.cast.operator)} ${shortSkill(x.cast.skillId)} (placed at ${s(x.cast.start)}): ended after its last logged landing, none of its later ones in the log (unlogged-tails)` });
   // A tail the cut's guards kept (replayrun.ts tailCuts' `kept`): which guard, and what it found.

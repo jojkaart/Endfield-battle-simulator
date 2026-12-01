@@ -148,7 +148,7 @@ import { Worker } from "node:worker_threads";
 import { allLogs, compare, direction, GROUPS, groupOf, holdoutEntry, isHoldoutKey, operatorNames, pairKey, readSplit, render, snapshotsAt, SP_SHORT, splitPending, withSeveralTargets, type Entries, type Entry, type Snapshots, type Split } from "./accuracy.ts";
 import { atCommit, removeAtCommit, snapshotCommit, treeDataLine } from "./at-commit.ts";
 import { threwNote } from "./code-errors.ts";
-import type { HitRow, HoldUnit, MeasureAnswer, MeasureJob, NegativeCount, PartRow, PerHit, ShareKind, Shares } from "./measure-worker.ts";
+import type { HitRow, HoldUnit, MeasureAnswer, MeasureJob, NegativeCount, PartRow, PerHit, Rolls, ShareKind, Shares } from "./measure-worker.ts";
 type DecisionCounts = Readonly<Record<string, number>>;
 import { endRun, startRun } from "./runstate.ts";
 import { queueEstimate, runLockedAsync, testLockFile } from "./testlock.ts";
@@ -521,6 +521,7 @@ async function main(argv: string[]): Promise<number> {
   const decisionsBy = new Map<string, Map<string, DecisionCounts>>();
   // The logs whose replay threw a code error (MeasureAnswer.threw), per slot: a split part's means "not measured alone".
   const threwBy = new Map<string, Map<string, readonly string[]>>();
+  const rollsBy = new Map<string, Map<string, Rolls>>();
   // Per tree and readings (`slot`: a --variant's measurements of the same tree apart).
   const measureTree = async (t: string, label: string, which: readonly string[] = order, readings: Readonly<Record<string, string>> = t === tree ? assume : {}, slot = t) => {
     const got = new Map<string, Entry>();
@@ -538,6 +539,8 @@ async function main(argv: string[]): Promise<number> {
     decisionsBy.set(slot, decided);
     const threw = threwBy.get(slot) ?? new Map<string, readonly string[]>();
     threwBy.set(slot, threw);
+    const rolled = rollsBy.get(slot) ?? new Map<string, Rolls>();
+    rollsBy.set(slot, rolled);
     const start = performance.now();
     // A log new since that commit (an import on this branch): its code reads the measured tree's copy of the fixture.
     const fresh = new Set(t === tree ? [] : which.filter((k) => !existsSync(join(t, "fixtures", k))));
@@ -559,6 +562,8 @@ async function main(argv: string[]): Promise<number> {
       if (a.parts) parts.set(a.key, a.parts);
       if (a.shares) shares.set(a.key, a.shares);
       if (a.decisions) decided.set(a.key, a.decisions);
+      // Absent where that code records no rolls (older code): nothing compared there.
+      if (a.rolls) rolled.set(a.key, a.rolls);
       if (a.threw?.length) threw.set(a.key, a.threw);
       say(`[${got.size}/${which.length}] ${label}${isHoldout(a.key) ? "a hold-out log" : `${a.key} ${a.seconds.toFixed(1)} s`}`);
     }, readings, cacheOf(t, readings));
@@ -713,6 +718,15 @@ async function main(argv: string[]): Promise<number> {
     }
     const decisionRefMap = decisionsBy.get(decisionRef ?? refTree ?? "") ?? new Map<string, DecisionCounts>();
     const holdDecisionLines = decisionLines(holdMoved.map((k) => ({ direction: direction(entryOf(fromSnap, k) as Entry, entryOf(after, k) as Entry), before: decisionRefMap.get(k), after: decisionsBy.get(`${tree}#${vi}`)?.get(k) })), plain ? "against the plain tree" : baseTree ? `against base ${values.base}` : `against ${refLabel}'s code`);
+    // The rolls the log doesn't decide (round 26, the Purrchena report point 1): re-dealt ones on the moved logs.
+    const rollRef = rollsBy.get(decisionRef ?? refTree ?? "") ?? new Map<string, Rolls>();
+    const rollNow = rollsBy.get(`${tree}#${vi}`) ?? new Map<string, Rolls>();
+    const movedNow = (k: string) => {
+      const [a, b] = [entryOf(fromSnap, k), entryOf(after, k)];
+      return a !== undefined && b !== undefined && direction(a, b) !== "same";
+    };
+    const rollSides = (k: string) => ({ key: k, ref: rollRef.get(k), now: rollNow.get(k) });
+    const rerolled = rerolledLines(keys.filter((k) => !isHoldout(k) && movedNow(k)).map(rollSides), holdMoved.map(rollSides), plain ? "the plain tree" : baseTree ? `base ${values.base}` : `${refLabel}'s code`);
     const mixedLines = mixedPerHit(mixed, (refTree && perHit.get(refTree)) || new Map(), perHit.get(`${tree}#${vi}`) ?? new Map());
     const hitLines = values.hits ? hitChanges(moved, (refTree && hitRows.get(refTree)) || new Map(), hitRows.get(`${tree}#${vi}`) ?? new Map()) : undefined;
     const holdLines = values.hits ? holdChanges(moved, (refTree && holdRows.get(refTree)) || new Map(), holdRows.get(`${tree}#${vi}`) ?? new Map()) : undefined;
@@ -752,6 +766,7 @@ async function main(argv: string[]): Promise<number> {
       ...kindLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), after.split, baseTree ? sharesBy.get(baseTree) : undefined, baseTree ? `base ${values.base}` : undefined),
       ...spShortLines((plain ?? before) as Snapshots, after, keys, after.split),
       ...holdDecisionLines,
+      ...rerolled,
       ...(await negativeLines(v.readings, label)),
       ...(vi === 0 ? untimedLine() : []),
       ...(values.patch !== undefined && values.set.length && vi === 0 ? [`The --set patch (for docs/tried/): ${values.patch}`] : []),
@@ -1115,6 +1130,39 @@ export function decisionLines(moved: readonly { readonly direction: string; read
   return out;
 }
 
+
+/** One moved log's undecided rolls on the reference's code and the measured code (absent: not measured there, or that code records none). */
+export interface RollSides {
+  readonly key: string;
+  readonly ref?: Rolls | undefined;
+  readonly now?: Rolls | undefined;
+}
+
+/**
+ * The moved logs whose chance outcomes the log doesn't decide were re-dealt (round 26, the Purrchena report point 1: a
+ * placement rule that removed one cast re-dealt every later Prezzie roll of seed 1's stream, and the measure's −31
+ * plain was read as the rule's effect; at seeds 7 and 13 it was +1 and −30 the other way): a line per development log
+ * whose undecided rolls' sequence differs between the two codes, those with rolls but no reference side apart, and the
+ * moved hold-outs as a count only. Nothing where no moved log has an undecided roll.
+ */
+export function rerolledLines(dev: readonly RollSides[], hold: readonly RollSides[], against: string): string[] {
+  const rolls = (s: RollSides) => (s.ref?.n ?? 0) + (s.now?.n ?? 0) > 0;
+  const differs = (s: RollSides) => s.ref !== undefined && s.now !== undefined && s.ref.hash !== s.now.hash;
+  const devRolled = dev.filter(rolls);
+  const holdRolled = hold.filter(rolls);
+  if (!devRolled.length && !holdRolled.length) return [];
+  const out = [`Rolls the log doesn't decide (seed 1's chance stream: a draw added or removed before one re-deals every later one), on the moved logs, ${against} → measured:`];
+  for (const s of devRolled.filter(differs)) {
+    const id = idOf(s.key).replace(/^zmdlogs-/, "");
+    out.push(`  ${s.key}: re-dealt (${s.ref?.n} → ${s.now?.n} undecided draws, not the same outcomes): its move may be the rolls, not the change (\`node scripts/cli-ab.ts <ref> -- zmdlogs decisions ${id.slice(0, 4)} --kind ROLL\` lists both sides')`);
+  }
+  const same = devRolled.filter((s) => s.ref !== undefined && s.now !== undefined && !differs(s));
+  if (same.length) out.push(`  ${same.length} moved development log(s) with undecided rolls dealt as before: ${same.map((s) => idOf(s.key).replace(/^zmdlogs-/, "").slice(0, 4)).join(", ")}`);
+  const open = devRolled.filter((s) => s.ref === undefined || s.now === undefined);
+  if (open.length) out.push(`  ${open.length} moved development log(s) with undecided rolls not compared (no reference side measured: --base <ref>, or --hits): ${open.map((s) => idOf(s.key).replace(/^zmdlogs-/, "").slice(0, 4)).join(", ")}`);
+  if (holdRolled.length) out.push(`  hold-outs: ${holdRolled.filter(differs).length} of the ${holdRolled.length} moved with undecided rolls re-dealt (counts only)`);
+  return out;
+}
 
 /** A --set entry: a constant's one-line declaration in a file, set to a value. */
 export interface SetEntry {

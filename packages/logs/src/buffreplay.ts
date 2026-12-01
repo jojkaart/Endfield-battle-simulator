@@ -22,7 +22,7 @@
 
 import {
   activeAt, advance, readingOf, LINK_FRAMES, skillCosts, spAt, spCostAt, parseReactionEvent, effectiveKit, FPS, reaches,
-  type EventLanding, type GameData, type LandedHit, type LandingInputs, type Modifier, type OperatorKit, type ReactionRecord, type SkillType, type TargetDeathOptions, type TimelineScenario, type TimelineState,
+  type EventLanding, type GameData, type LandedHit, type LandingInputs, type Modifier, type OperatorKit, type ReactionRecord, type RollRecord, type SkillType, type TargetDeathOptions, type TimelineScenario, type TimelineState,
 } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 
@@ -78,6 +78,12 @@ export interface BuffReplay {
    * "the replay at the log's time" (round 19, the slug report point 3).
    */
   stateAt(frame: number): TimelineState | null;
+  /**
+   * The final run's draws on the `chance` stream (TimelineState.rolls: a trigger's chance, a choose's option), whether
+   * the log decided each (round 26, the Purrchena report point 1): the outcomes the log doesn't decide are seed 1's,
+   * re-dealt by any change that adds or removes a draw before them (ROLL decision lines). Absent: no run (or a fake).
+   */
+  readonly rolls?: readonly RollRecord[];
   optionsAt(operator: string, frame: number): ReturnType<typeof runOptionsAt> | null;
   /** What the replay knows of a logged cast (placed: logcasts.ts), or why it knows nothing. */
   castFacts(cast: Pick<LoggedCast, "operator" | "skillId" | "start" | "kind">): ReplayCastFacts | { readonly unknown: string };
@@ -834,6 +840,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
     },
     instancesWhy,
     stateAt: (frame) => (main ? runStateAt(main, frame) : null),
+    rolls: main?.st.rolls ?? [],
     optionsAt: (operator, frame) => (main ? runOptionsAt(main, operator, frame) : null),
     castFacts,
     critSource(hit) {

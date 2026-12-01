@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { compare, type Snapshots } from "../scripts/accuracy.ts";
-import { defaultReference, exportedNames, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
+import { defaultReference, exportedNames, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
 import { headerUsage, wantsHelp } from "../scripts/usage.ts";
 
 const keys = ["zmdlogs-aaaa11112222.json", "pending/zmdlogs-bbbb11112222.json", "pending/zmdlogs-bbbc11112222.json", "holdout/zmdlogs-cccc11112222.json"];
@@ -390,5 +390,26 @@ describe("measure: a few named logs outside the test lock (round 24)", () => {
     expect(smallMeasure(["--with", "Arcane"])).toBeNull();
     expect(smallMeasure(["--logs", "a", "--split", "hunks"])).toBeNull();
     expect(smallMeasure([])).toBeNull();
+  });
+});
+
+// Round 26 (the Purrchena report point 1): a moved log whose undecided rolls were re-dealt is said, a hold-out counted.
+describe("re-dealt rolls", () => {
+  it("names the development logs whose undecided rolls differ, counts the hold-outs", () => {
+    const r = (n: number, hash: string) => ({ n, hash });
+    const dev = [
+      { key: "pending/zmdlogs-aaaa11112222.json", ref: r(3, "x"), now: r(2, "y") },
+      { key: "pending/zmdlogs-bbbb11112222.json", ref: r(3, "x"), now: r(3, "x") },
+      { key: "pending/zmdlogs-cccc11112222.json", now: r(1, "z") },
+      { key: "pending/zmdlogs-dddd11112222.json", ref: r(0, "e"), now: r(0, "e") },
+    ];
+    const lines = rerolledLines(dev, [{ key: "h1", ref: r(2, "a"), now: r(2, "b") }, { key: "h2", ref: r(2, "a"), now: r(2, "a") }], "base x");
+    expect(lines.join("\n")).toContain("pending/zmdlogs-aaaa11112222.json: re-dealt (3 → 2");
+    expect(lines.some((l) => l.includes("dealt as before: bbbb"))).toBe(true);
+    expect(lines.some((l) => l.includes("not compared") && l.includes("cccc"))).toBe(true);
+    expect(lines.join("\n")).not.toContain("dddd");
+    expect(lines.at(-1)).toBe("  hold-outs: 1 of the 2 moved with undecided rolls re-dealt (counts only)");
+    expect(lines.join("\n")).not.toContain("h1");
+    expect(rerolledLines([dev[3] as (typeof dev)[number]], [], "base x")).toEqual([]);
   });
 });

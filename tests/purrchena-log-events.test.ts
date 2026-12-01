@@ -4,7 +4,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { entityEvent, loggedChoices, readLogFixture } from "@efsim/logs";
+import { entityEvent, logBuffReplay, loggedChoices, readLogFixture, rollDecisions } from "@efsim/logs";
 import { ROOT } from "./logverdicts.ts";
 
 const data = loadGameData();
@@ -43,6 +43,22 @@ describe("Purrchena's logged chance outcomes", () => {
     expect(of("ult_prezzies", 43.53)).toEqual(["3:1", "5:0"]);
     // The 40.09 s event is no press: no firing of its own.
     expect(choices.filter((c) => c.trigger === "giftbox").length).toBe(2);
+  });
+
+  // Round 26 (the Purrchena report point 1): the replay records its draws on the chance stream, the log's marked.
+  it("records 99fb's draws in the replay, every one decided by the log (no ROLL line)", () => {
+    const fx = fixture("99fb3c35fda2");
+    const { replay } = logBuffReplay(data, fx);
+    expect((replay.rolls ?? []).length).toBeGreaterThan(0);
+    expect((replay.rolls ?? []).every((r) => r.owner === op && r.kind === "choose" && r.logged)).toBe(true);
+    expect(rollDecisions(data, replay)).toEqual([]);
+  });
+
+  it("writes a ROLL line for each draw the log doesn't decide", () => {
+    const lines = rollDecisions(data, { rolls: [{ frame: 300, owner: op, trigger: "giftbox", kind: "choose", outcome: 1 }, { frame: 330, owner: op, trigger: "x", kind: "chance", outcome: 0 }, { frame: 360, owner: op, trigger: "giftbox", kind: "choose", outcome: 2, logged: true }] });
+    expect(lines.map((l) => [l.kind, l.t, l.detail])).toEqual([["ROLL", 10000, "choose"], ["ROLL", 11000, "chance"]]);
+    expect(lines[0]?.text).toContain("choose took option 1");
+    expect(lines[1]?.text).toContain("its chance failed");
   });
 
   it("gives every 04d4 combo an item, consecutive ones never the same (the kit's combo_last)", () => {
