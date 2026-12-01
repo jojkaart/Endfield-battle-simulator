@@ -3,7 +3,7 @@
 // a verdict, on the logs that decided engine assumption pause-holds.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { awayStretches, awayView, devFixtures } from "@efsim/logs";
+import { awayStretches, awayView, devFixtures, stretchedCasts, stretchedCastsView } from "@efsim/logs";
 
 const data = loadGameData();
 
@@ -23,5 +23,16 @@ describe("zmdlogs away", () => {
     const text = awayView(data, devFixtures({ ids: ["d774"] }));
     expect(text).toMatch(/^d774 eny_0134_jsspsi away 30\.63–54\.59 \(23\.96 s\): no clock; held inside it 0\.00 s$/m);
     expect(text.split("\n").at(-1)).toBe("2 away stretch(es) in 1 log(s): 2 no clock");
+  });
+});
+
+// Round 28 (the hover report point 2): a pause shorter than an away stretch, from the casts stretched over it.
+describe("zmdlogs away --casts", () => {
+  it("finds 2ca3's Kay ultimate stretched by 3.64 s over 3.96 s without a hit (the fixture's pause)", () => {
+    const [d] = devFixtures({ ids: ["2ca3"] });
+    if (!d) throw new Error("2ca3 is a development log");
+    const kay = stretchedCasts(data, d.fx).filter((r) => !r.basic);
+    expect(kay.map((r) => [r.skillId.replace(/^chr_\d+_[a-z]+_/, ""), r.from, r.to, r.extra.toFixed(2), r.longestGap.toFixed(2)])).toEqual([["ultimate_skill", 18943, 23406, "3.64", "3.96"]]);
+    expect(stretchedCastsView(data, [d])).toContain("(the fixture's pauses: 19.00 s for 3.64 s)");
   });
 });

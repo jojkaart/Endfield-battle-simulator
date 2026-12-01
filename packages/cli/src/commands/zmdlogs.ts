@@ -14,6 +14,7 @@ import {
   followUpsView,
   holdsSteps,
   awayView,
+  stretchedCastsView,
   battleIdOf,
   buffsView,
   burstsView,
@@ -479,6 +480,10 @@ The log itself (query.ts; no replay of buffs; every view takes ids such as 0c14 
                                           hold placed inside it, each operator's basic step across it, and a
                                           verdict (pause: the clocks ask half its length or more; runs on: about
                                           nothing); a count over the logs (--assume: under another reading)
+                [--casts] [--min s]       Instead: the casts whose own landings are logged further apart than their
+                                          kit frames beyond others' stops between (default 0.8 s; a basic one's only
+                                          across 2 s without a hit): a pause shorter than an away stretch shows as
+                                          several operators' casts stretched by one length (2ca3; the fixture's pauses)
   efsim zmdlogs worldtime <fixture> <from s> <to s>  The world's time between two log moments under the time
                                           stops of the replay's casts (placed, from cast events, inferred), and the
                                           stops between (operator, skill, frames, lowest scale): the hold
@@ -608,6 +613,7 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
     "at-cast": { type: "string" },
     side: { type: "string" },
     min: { type: "string" },
+    casts: { type: "boolean", default: false },
     bound: { type: "boolean", default: false },
     holds: { type: "boolean", default: false },
     without: { type: "string" },
@@ -816,6 +822,7 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
       const named = args.slice(1);
       if (!named.length && !values.all) throw new Error("zmdlogs away takes fixtures (ids such as 4d60) or --all (every verified and pending development log; --assume id=reading)");
       if (named.length && values.all) throw new Error("zmdlogs away: fixtures or --all, not both");
+      if (values.casts) return stretchedCastsView(data(), devFixtures(named.length ? { ids: named } : {}), { ...(values.min !== undefined ? { min: Number(values.min) } : {}), progress });
       return awayView(data(), devFixtures(named.length ? { ids: named } : {}), { assume, progress });
     }
     if (sub === "ends") {
