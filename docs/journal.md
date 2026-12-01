@@ -4,9 +4,40 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 216 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 217 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-01: Kay: talent 2's Picnic Waffle, test 114 answered, the owner's build
+
+**Goal:** the owner's addition of 2026-12-01 for Kay, after the per-version data
+(docs/journal/2026-12-01-01-data-per-game-version-1-6-logs-on-1-6-simulations-on-1-7.md): her build (P0, Sweet Deal
+9/9/4) confirmed; in-game test 114 answered ("picking up her picnic snacks, as well as the snack from her talent that
+drops when enemy gets staggered all give SP"); talent 2's waffle built under `kay-pickups`, the default decided from
+the logs first.
+
+**Done:**
+- Talent 2 (Have a Waffle!): passive_talent2's aura puts _fx on the enemies, whose abilityEvents 21 (Stagger) and 241
+  (Stagger Node) signal Kay; passive_talent2_2 (talent_2 > 0, its timed marker gone) launches a waffle (the
+  ultimate's second snack's projectile: heal and atb_food 10). Kit triggers waffle_staggered / waffle_node sharing kit
+  buff waffle_cd (the marker's cd: 30 s at talent 2 level 1, 20 s at level 2; the file's 15 is a default).
+- A pickup's SP is the toucher's (the snacks' ObtainCostAction is on the controlled operator): a kit sp action's
+  `by: "controlled"` (events.ts, actions.ts, the kit schema). Given to Kay, the snacks fired her Sweet Deal's ATK layer
+  at the throw: 2ca3's listing shows one layer from the ultimate's last hit (24.5 s) to her combo (27.3 s) and none for
+  the snacks, and under `all` 2ca3 fell 58 → 37 plain.
+- `kay-pickups` defaults to `all` (eaten as they land). The logs don't tell `none` from `all`: no TOPUP line of
+  `zmdlogs replay <fixture> --sp` differs (543f's two are before its ultimate), and with `by: controlled` no log's
+  verdicts move (measure --logs 2ca3,af7c,543f --base 6a381dd; snapshots:update: none moved). When they're eaten
+  stays an assumption (the kit's question, test 114's answer). docs/in-game-tests.md 114 answered; the examples and
+  the gap report say the build is the owner's; tests/kit-kay.test.ts.
+
+**Team numbers** (`team-ab --base 6a381dd --team typhoeus-arcane-liino-kay --force`, 32 seeds): Typhoeus, Arcane,
+Liino, Kay full energy 69,843 → 70,412 (+0.81%), from zero 67,883 → 70,185 (+3.39%): the snacks' and waffles' SP.
+
+**Problems:** the first `all` measure moved 2ca3 and af7c; `zmdlogs hits --layers chr_0040_sweetpie:wpn_lance_0017.atk`
+under both readings found the cause (Sweet Deal's OnObtainAtb). 2ca3's replay grants the ultimate's SP at its first
+landing (18.93 s) while the log's Sweet Deal layer starts at its last (24.5 s), inside the overlapping-ultimates
+episode (open-problems "Kay (game 1.7)").
 
 ## 2026-12-01: Data per game version: 1.6 logs on 1.6, simulations on 1.7
 
@@ -409,42 +440,3 @@ fact to the landing the check already reads it against).
 
 **Left:** the 6 (Arcane's pinned attack4 twins in 4a64, b6aa, c83c; af7b 70.03 s); a ms batch's triggers against its
 listing; Si's Inksoul record in c3c7 (62.50, 100.08 s); the landings' shared offsets as timing leads.
-
-## 2026-11-28: Casts made before their cooldown: a combo placed twice, the short gaps grouped
-
-**Goal:** the 26 COOLDOWN lines of `zmdlogs decisions --all` (replayrun.ts cooldownEarly): group them by cause, fix
-the double placements as one general rule, decide what the logs say about the short gaps (docs/open-problems.md
-"Casts made before their cooldown", new).
-
-**Found:**
-- 4 were one combo placed twice: Arclight's combo hits 2–3 (4bfc ×3) and Lifeng's hit_2 (d4fb 145.02 s) opened a
-  second combo once a basic attack placed inside the combo (from a hit batched beside them) had superseded the first.
-- 3 are Purrchena's second combo and ultimate events, 3–4 s after the first, at her giftbox's and Prezzies' first
-  landings (99fb, 04d4); 4 are Wulfgard P5's combo inside his own ultimate, then a second 1.5–2.5 s later (read as a
-  press before or at the ultimate whose cooldown the P5 reset clears; 8056 111.05 s: the event 0.72 s before the
-  ultimate); one is Zhuang Fangyi's plain combo after her Empyrean (4bfc 98.23 s: the data's swap inherits the
-  cooldown one way only, `inheritOriginSkillCdProgress`); one is 9c6e's Typhoeus array ticks past the kit's 18.
-- 13 short gaps: five within the press's grain, Rossi's variants, and seven of 0.6–1.9 s (Arcane ×2, Endministrator
-  ×2, Avywenna, Estella, Chen). Six of the seven have their first cast made inside another operator's stop or
-  slow-down, against 27 of 107 pairs at a slack of 0.5–2 s (scripts/probes/cooldowns/combo-slack.ts). Every
-  SetSkillCdAtOnce and attribute 47/93 source in the data is a kit's already, an orphan, or doesn't fit; the tables
-  aren't shorter for everyone (each operator's smallest slacks +0.3–0.9 s); Si's Patronage on another slot fits
-  neither 3f78 nor 0c14. Two foods cut combo cooldowns (×0.82, ×0.74), and no log records food.
-
-**Done:** logcasts.ts placeWith `cooling`: a combo's landings within its cooldown (the data's at the build's level,
-the panel's combo scalar; logcasts.ts cooldownMs) join its last cast while that cast has landings of the key to come,
-unless a combo press of the operator's is logged since its last landing (PlacedJoin `cooldown`);
-tests/placement-cooldowns.test.ts. COOLDOWN lines 26 → 22.
-
-**Measured** (`measure` against d3efc26): verified, development, hold-out and several targets unchanged; earlier
-pending plain 85.4 → 85.5% (d4fb 871 → 879, Chen's ultimate's Link after Lifeng's combo; 4bfc 876 → 874, a hidden
-hold placed anew), as snapshots:update has the scoreboard.
-
-**Dropped:** the same join past the cast's last slot (9c6e's ticks): docs/tried/2026-11-28-cooling-series.diff, 9a80
-−12 plain (Si's next combo's slashes joined: the placement doesn't run her Patronage's cut). Purrchena's second events
-taken for her entities' and not made: docs/tried/2026-11-28-entity-events.diff, 99fb 190 → 160 plain (the second
-ultimate's buffs are what the log lists on her teammates; Arcane's tick events also stopped moving her Doubles
-Susceptibility).
-
-**Problems:** the lock queue beside another agent's probes (4–6 min per measure); three scratch probes for a
-baseline no view gives (friction report docs/friction/2026-11-28-cooldowns.md).

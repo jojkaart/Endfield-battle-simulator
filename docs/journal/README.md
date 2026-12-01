@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-01: Kay: talent 2's Picnic Waffle, test 114 answered, the owner's build](2026-12-01-02-kay-talent-2-s-picnic-waffle-test-114-answered-the-owner-s.md)
 - [2026-12-01: Data per game version: 1.6 logs on 1.6, simulations on 1.7](2026-12-01-01-data-per-game-version-1-6-logs-on-1-6-simulations-on-1-7.md)
 
 ## 2026-11

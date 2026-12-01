@@ -146,7 +146,10 @@ What her kit reads right: her basic attacks, the combo hit, the forced Nature Bu
   none clean; fit-build's best needs a weapon level 65 and a food (25 of 41 fit): undecided, listed in
   buildoffsets.ts OFFSETS_EXPLAINED. **Still possible:** a build input, or her hits' buffs (Sweet Deal's ATK layers on
   her). **Also found on merging:** 2ca3's opening ultimates (10–17 s, Liino, Arcane, Kay, Typhoeus) overlap as placed
-  (tests/logcasts-stops.test.ts lists the four pairs).
+  (tests/logcasts-stops.test.ts lists the four pairs); inside that episode the replay grants Kay's ultimate SP at its
+  first landing (18.93 s), while the log's Sweet Deal layer (which that natural SP makes) starts at its last, 24.5 s
+  (docs/journal/2026-12-01-02-kay-talent-2-s-picnic-waffle-test-114-answered-the-owner-s.md). **Still possible:** the
+  three logged ultimate hits pinned to the wrong cast, the SP's landing.
 - **Touch salvages and Picnic Snacks** (G1): 4 of 37 logged salvages aren't at a battle skill (2ca3 37 and 50 s, no
   battle skill at all in that fight); the kit salvages only at the battle skill. The snacks' and talent 2's waffles' SP
   is kit assumption `kay-pickups` (`all` default since in-game test 114, 2026-12-01: each gives SP when picked up;
