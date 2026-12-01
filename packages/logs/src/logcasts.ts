@@ -1227,14 +1227,16 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
     // Where a new cast of a group starts whose first logged landing `h` is at slot `first`.
     // An ultimate whose first landing is on its way places it from its cast event at an edge of its stop
     // (eventStopStart): a travelling one always, another detached one where its frame's stop contradicts the log.
-    // A first slot only a conditional jump of the skill plays (Slot.path past a jump the skill's own path skips: Kay's
-    // combo, 0 → 185 or 414 by the target's distance) lands that many frames after the press as the playhead runs to
-    // it on that path (engine paths.ts pathElapsed: her projhit_2 at frame 209 is 24 frames after the press, not 209),
-    // and an earlier cast joins it only within that reach (joinable below).
+    // A first slot only a conditional jump of the skill plays, one its kit lists under a reading (KitSkill.jumps
+    // `reading`: a distance, Kay's combo 0 → 185 or 414), lands that many frames after the press as the playhead runs
+    // to it on that path (engine paths.ts pathElapsed: her projhit_2 at frame 209 is 24 frames after the press, not
+    // 209), and an earlier cast joins it only within that reach (joinable below).
     const pressedFrame = (g: Group, frame: number) => {
       const timing = data.skills[g.skillId]?.timing;
       const jumped = g.kind !== null && timing ? pathElapsed(timing, frame) : undefined;
-      return jumped?.jump ? jumped.elapsed : frame;
+      const j = jumped?.jump;
+      const byReading = j ? (kitSkill.get(g.skillId)?.jumps ?? []).some((k) => k.reading !== undefined && k.at === j.at && (k.to === undefined || k.to === j.to)) : false;
+      return jumped && byReading ? jumped.elapsed : frame;
     };
     const startFor = (g: Group, h: LogHit, first: Slot | undefined): Pick<LoggedCast, "start" | "beforeStop" | "fromEvent"> => {
       const timing = data.skills[g.skillId]?.timing;
