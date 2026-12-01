@@ -227,17 +227,27 @@ OFFSETS_EXPLAINED entries in packages/logs/src/buildoffsets.ts; a fit or a stage
    once their ×0.1 phase was in (the stages round's entry: 74 of 77, 38 of 40). aff7's JET combo buff: the log
    stops listing it after 19.1 s though Kay's later combos should refresh it, and her later hits fit with it on (a
    listing gap, not a kit error).
-7. **802e's Rossi −13.0%** (her ultimate −17.8%): the fight's total, not its hits (157 of 176 plain). The ultimate's
-   slash2 at 59.02 s (1,608,042, a quarter of her damage) reads ×1.208, its Seething Blood extra ×1.333: the replay's
-   combo_crit (combo 3 at 33.50 s, 15 s plus 10.47 s of holds) ran out at 58.97 s, 50 ms before; off by more than ×1.08
-   either way, the total reads the hit at expected crits (totals-crits `read`): −639k of her −644k. **Ruled out:** the
-   bleed's layers, Stagger, the weapon's layers (implied 16 = the replay's). **Still possible:** combo_crit's end from
-   its holds, which no log lists (buff_chr_0028_wulfa_combo_criticalrate is never listed):
-   scripts/probes/rossi/combo-crit-ends.ts puts the replay's end late in 7 windows (×0.750 hits just before: 1b17 72.09,
-   2fd9 29.18, 489c 41.67 and 99.90, 99fb 31.93, d572 92.07 and 146.40 s) and early in 4 (×1.333 just after: 802e 21.68
-   and 59.02, 8f32 60.29, 1b17 120.90 s), so no one shift fits; the holds that stretch a self buff (which stops count
-   for it) are the next question. **e30b's Typhoeus −10.3%**: Xaihi's Auxiliary Crystal Amp listed on her and not in the replay, and Arcane's
-   Corrosion ("Typhoeus: her mismatches …" above, 2026-12-01).
+7. Fixed: 802e's Rossi −13.0% (the fight −10.0 → −0.1%): her combo crit buff, created at her combo's frame 0, isn't
+   held by that combo's own slow-down (own-slowdown `created`) —
+   docs/journal/2026-12-01-13-rossi-s-combo-crit-buff-her-own-slow-down-doesn-t-hold-what.md. **e30b's Typhoeus
+   −10.3%**: Xaihi's Auxiliary Crystal Amp listed on her and not in the replay, and Arcane's Corrosion ("Typhoeus: her
+   mismatches …" above, 2026-12-01).
+
+**Rossi's combo crit buff: which stops hold a self buff (round 30, 2026-12-01; the fix above).** Its end read from her
+crit hits' damage over 32 windows in 13 logs (scripts/probes/rossi/combo-crit-holds.ts). **Ruled out:** every stop
+holding it as the world's buffs (6 windows end before the replay's expiry with no hidden hold: 2fd9 29.18, 489c 99.90,
+99fb 31.93, d572 92.30 and 146.40 s, 1b17 72.09 s); none of her own stops holding it (her ultimate's time stop does:
+without it every window with one asks 2–6 s of hidden hold); a slow-down of Rossi's combo that holds the world less
+(the enemy's ticks across her combos run late, +32 to +692 ms, `zmdlogs clocks --all`, not early); her own slow-downs
+holding none of her buffs (`spares`: the listed own buffs then ask 0.5 s more hold each, the placement drops more bounds
+and moves other clocks: docs/design/assumptions.md); her unlisted buff as a clock of the holds by its damage
+(docs/tried/2026-12-01-damage-clocks.diff). **Still possible:** the early windows' holds (802e 4.33 s asks 2.4–2.8 s of
+hidden hold where 1.1 s is placed, 9a80 6.83 s 3.2–3.5 s against 1.4 s: the placement's least total misses holds no
+listed clock sees, the fights' first 25 s); 8f32 85.30 s (the replay's combo_3 there refreshes it, the game's buff is
+gone by 92.61 s); c703's and 9555's plain lost to a hold unit the clocks now place more widely (9555's at 86.10 s, its
+window's midpoint) — the placement's, not the rule's; why a listed self buff created inside its owner's combo (Si's
+combo_p2_atk, Wulfgard's Scorching Fangs) doesn't show the same 0.4 s (their runs are bracketed 0.1–0.5 s wide, about
+the effect).
 
 **The stages against their BuffData** (round 30, docs/journal/2026-12-01-11-round-30-stages-tower-24-s-and-tower-21-s-rules-from-their.md):
 Tower 24's rule now read from its born and team buffs (shape and values as the text; its SP natural, not returned:
@@ -1312,6 +1322,18 @@ away stretch; the pauses are the player's, mid-string); enemy statuses held apar
 **Still possible:** a pause no clock spans (nothing to place, and nothing it would change); a pause shorter than 6 s
 (not an away stretch: its clocks keep HIDDEN_HOLD_SHARE, so one asking past it is dropped as before); a boss phase
 that pauses the world in a log not yet imported (the clocks would say so: the rule is the same).
+**8056 62–68 s is no pause (round 30, 2026-12-01):** `zmdlogs away 8056 --casts` paired Si's attack 1 (62.55 →
+67.09 s, extra 4.24 s) and Laevatain's attack 2 (63.96 → 68.60 s, extra 4.41 s) as strings stretched by one length,
+2ca3's shape. A whole-game pause can't fit both: Si's hit 2 was due at 62.85 s and Laevatain hit at 63.76 and 63.96 s,
+so a pause holding Si's from 62.85 s would have held Laevatain's too; one from after 63.96 s (her attack 2's second hit
+due 64.19 s, logged 68.60 s) has Wulfgard's 66.34 s hit, Si's battle-skill event and her hits at 67.09 / 67.42 s
+inside it. Read as casts: Si's 62.55 s hit 1 (a crit, 1,226 = 1.5 × 817) lost its hit 2, and 67.09 / 67.42 s are a new
+attack 1's two hits (0.33 s apart, the kit's frames 6 → 15: 0.30 s); Laevatain's 63.76 / 63.96 and 68.60 / 68.82 s
+are each one attack 2's two hits (0.20 / 0.22 s, her frames 6 → 13: 0.23 s). No clock spans the gap (Wulfgard's
+Combustion ticks end at 62.35 s with their 10 s; his combo_cd01 layers, stackingType 2, are no clock), and `worldtime
+8056 62 69 --holds` has nothing held. No `pauses` entry. `away --all --casts` (85 logs) shows no other several-operator
+stretch of one length: 2ca3's (in its fixture) and single casts (04d4 Ember's leap 1.44 s, 458b Akekuri's combo 1.94
+s, basic pairs in 0c14, 4d60, 9c13, abfd, c83c, d4fb that read as new casts the same way).
 
 ## Arcane's mismatches after the stage factors (2026-11-26)
 
@@ -4314,7 +4336,7 @@ keeps a listed buff to its listing's end.
 - The other direction: runs that end before the replay's expiry (about 7%: a refresh or a cut the replay doesn't make,
   or a kit's duration).
 - Liino's beats running fast (4d60 1.36 s for 1.5) are the other direction: not a hold.
-- Rossi's combo Crit DMG window both longer and shorter than the replay's; Gilberta's 5 s Susceptibility listed
+- Rossi's combo Crit DMG window both longer and shorter than the replay's (round 30: its own combo's slow-down doesn't hold it as it is created, own-slowdown `created`; "The 1.7 log refresh" above); Gilberta's 5 s Susceptibility listed
   8.6–12.5 s (beyond 40%: a refresh?); her Vulnerable stacks outliving 20 s by 0.4–1.6 s on the tower bosses: within
   what dodges hold (4360 fixed 2026-11-23: an instance buff's run as a clock; 9847 open, "Gilberta's Susceptibility").
 
