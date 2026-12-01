@@ -22,6 +22,7 @@ import { endedWithTick, loggedTick } from "./holdinputs.ts";
 import { breakHoldStarts } from "./holds.ts";
 import { fixtureStageSp } from "./stage.ts";
 import { fixtureData } from "./fixturedata.ts";
+import { loggedChoices } from "./choices.ts";
 
 /** A logged cast the replay made against its kit (BuffReplay.castFlags). */
 export interface CastFlag {
@@ -1119,6 +1120,8 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
     ...(opts.targets ? { landingTargets: opts.targets.landings } : {}),
     // The stage's own team SP (stage.ts fixtureStageSp: the Glaiver File's 700 start and max, gains halved).
     ...((sp) => (sp ? { stageSp: sp } : {}))(fixtureStageSp(data, fx)),
+    // The chance outcomes the log shows (choices.ts: Purrchena's giftbox items and Prezzies), the rolls drawn as before.
+    ...((choices) => (choices.length ? { loggedChoices: choices } : {}))(loggedChoices(data, fx)),
   };
   const ctx = createContext(data, scenario);
   // Engine assumption hitless-presses: with `inferred`, a press the log shows no hit of is made where its listing shows what only it gives.

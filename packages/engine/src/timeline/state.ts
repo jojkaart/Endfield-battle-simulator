@@ -129,6 +129,14 @@ export interface TimelineScenario {
    */
   readonly loggedBreaks?: readonly number[];
   /**
+   * A logged fight's chance outcomes (the log check's replay only, never a simulation): the `choose` action at `place`
+   * (triggerActionAt's: its index in the trigger's `do`, then option and action indexes through choose actions) of
+   * `owner`'s trigger `trigger`, run at a frame in [from, to], takes `option` where its weight is positive, as the log's
+   * landings show it chose (packages/logs/src/choices.ts: Purrchena's giftbox items and Prezzies, round 27). Its roll is
+   * drawn all the same, so the chance stream, and every other roll on it, is the unforced run's.
+   */
+  readonly loggedChoices?: readonly { readonly owner: string; readonly trigger: string; readonly place: readonly number[]; readonly from: number; readonly to: number; readonly option: number }[];
+  /**
    * A logged fight against several targets under one enemy id (the log check's replay only, never a simulation: replay
    * assumption target-statuses `per-target`): the targets each logged landing reached, by its `ref` (a pinned landing's
    * logged hit) or a kit hit of `operator` with `event` among its events landing at `frame` (±1). The enemy's statuses

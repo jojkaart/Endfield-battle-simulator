@@ -444,6 +444,9 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
           sum += w;
           if (r < sum) break;
         }
+        // A logged fight's outcome where the log shows it (TimelineScenario.loggedChoices), the roll drawn all the same.
+        const logged = ctx.scenario.loggedChoices?.find((c) => c.owner === owner && c.trigger === t.id && c.from <= frame && frame <= c.to && c.place.length === place.length && c.place.every((x, i) => x === place[i]));
+        if (logged && (weights[logged.option] ?? 0) > 0) chosen = logged.option;
         work.unshift(...(a.options[chosen]?.do ?? []).map((x, j) => ({ a: x, place: [...place, chosen, j] })));
         break;
       }
