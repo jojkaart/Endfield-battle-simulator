@@ -240,14 +240,8 @@ export const FACTOR_STRETCH = { tol: 0.02, gap: 6, min: 12, off: 0.04 } as const
  * gone: what is printed isn't in the fixture yet.
  */
 export function factorStretches(records: readonly (Pick<HitRecord, "t" | "operator" | "value" | "predicted" | "logReading"> & Partial<Pick<HitRecord, "class" | "verdictReading">>)[]): FactorStretch[] {
-  const ratio = (h: (typeof records)[number]): number | null => {
-    const found = h.class !== undefined && h.class !== "mismatch" ? h.verdictReading : null;
-    const c = [h.predicted, h.logReading, found].filter((x): x is number => typeof x === "number" && x > 20);
-    if (!c.length || h.value < 20) return null;
-    return c.map((x) => h.value / x).sort((a, b) => Math.abs(Math.log(a)) - Math.abs(Math.log(b)))[0] ?? null;
-  };
   const rs = [...records].sort((a, b) => a.t - b.t).flatMap((h) => {
-    const r = ratio(h);
+    const r = stretchRatio(h);
     return r === null ? [] : [{ h, r }];
   });
   const out: FactorStretch[] = [];
@@ -336,14 +330,68 @@ export function counterfactualTallyLines(data: { readonly operators: Readonly<Re
  * `zmdlogs offsets`' closing section: each log's factor stretches (factorStretches), or that there are none; with a
  * log's records, under each stretch the three counterfactuals that fit most of its off hits (counterfactualTally).
  */
-export function factorStretchLines(data: { readonly operators: Readonly<Record<string, { readonly name?: string } | undefined>> }, logs: readonly { readonly short: string; readonly stretches: readonly FactorStretch[]; readonly records?: readonly HitRecord[] }[]): string[] {
+/** A hit's ratio and time as the edges view prints it. */
+export interface EdgeHit {
+  readonly t: number;
+  readonly operator: string;
+  readonly ratio: number;
+}
+
+/**
+ * A factor stretch's edges (round 28, the stages report point 3: four fixtures' stageFactors took a ratio dump of each
+ * hit and a hand count of the why's numbers): the last hit before it at another ratio and the first after it (the
+ * stretch's `to` is that hit's ms: stageFactors' [from, to) ends there), the hits inside at another ratio, and a
+ * ready stageFactors entry with a why skeleton holding the counts.
+ */
+export interface StretchEdges {
+  readonly before?: EdgeHit;
+  readonly after?: EdgeHit;
+  readonly offInside: readonly EdgeHit[];
+  readonly entry: { readonly from: number; readonly to: number; readonly factor: number; readonly why: string };
+}
+
+/** The ratio factorStretches reads of a hit (logged ÷ the nearest of its readings), or null. */
+function stretchRatio(h: Pick<HitRecord, "value" | "predicted" | "logReading"> & Partial<Pick<HitRecord, "class" | "verdictReading">>): number | null {
+  const found = h.class !== undefined && h.class !== "mismatch" ? h.verdictReading : null;
+  const c = [h.predicted, h.logReading, found].filter((x): x is number => typeof x === "number" && x > 20);
+  if (!c.length || h.value < 20) return null;
+  return c.map((x) => h.value / x).sort((a, b) => Math.abs(Math.log(a)) - Math.abs(Math.log(b)))[0] ?? null;
+}
+
+export function stretchEdges(records: readonly (Pick<HitRecord, "t" | "operator" | "value" | "predicted" | "logReading"> & Partial<Pick<HitRecord, "class" | "verdictReading">>)[], st: FactorStretch): StretchEdges {
+  const rs = [...records].sort((a, b) => a.t - b.t).flatMap((h) => {
+    const r = stretchRatio(h);
+    return r === null ? [] : [{ t: h.t, operator: h.operator, ratio: r }];
+  });
+  const at = (x: EdgeHit) => Math.abs(x.ratio / st.factor - 1) <= FACTOR_STRETCH.tol;
+  const before = rs.filter((x) => x.t < st.from && !at(x)).at(-1);
+  const after = rs.find((x) => x.t > st.to && !at(x));
+  const offInside = rs.filter((x) => x.t >= st.from && x.t <= st.to && !at(x));
+  const to = after?.t ?? st.to + 1;
+  const ops = st.operators.length;
+  const why = `${st.at} of ${st.inside} hits from ${st.from / 1000} s to ${(st.to / 1000).toFixed(3)} s, ${ops} operators, at ×${st.factor.toFixed(4)} (logged ÷ reading); ${offInside.length} inside at another ratio; the hit before at ×${before ? before.ratio.toFixed(3) : "-"} (${before ? before.t / 1000 : "-"} s), the first after at ×${after ? after.ratio.toFixed(3) : "-"} (${after ? after.t / 1000 : "-"} s). <the stage's text or phase: efsim gamedata enemy>`;
+  return { ...(before ? { before } : {}), ...(after ? { after } : {}), offInside, entry: { from: st.from, to, factor: Math.round(st.factor * 1e4) / 1e4, why } };
+}
+
+export function factorStretchLines(data: { readonly operators: Readonly<Record<string, { readonly name?: string } | undefined>> }, logs: readonly { readonly short: string; readonly stretches: readonly FactorStretch[]; readonly records?: readonly HitRecord[] }[], opts: { readonly edges?: boolean } = {}): string[] {
+  const name = (o: string) => data.operators[o]?.name ?? o;
   const rows = logs.flatMap((l) =>
     l.stretches.flatMap((st) => {
-      const line = `  ${l.short.padEnd(5)} ${(st.from / 1000).toFixed(2)}–${(st.to / 1000).toFixed(2)} s  ×${st.factor.toFixed(4)}  ${st.at} of ${st.inside} hits at it  ${st.operators.map((o) => data.operators[o]?.name ?? o).join(", ")}`;
+      const line = `  ${l.short.padEnd(5)} ${(st.from / 1000).toFixed(2)}–${(st.to / 1000).toFixed(2)} s  ×${st.factor.toFixed(4)}  ${st.at} of ${st.inside} hits at it  ${st.operators.map(name).join(", ")}`;
       if (!l.records) return [line];
       const t = counterfactualTally(l.records, { from: st.from, to: st.to });
       const best = t.counts.slice(0, 3).map((c) => `${c.what} ${c.hits}`);
-      return [line, `        explains most of its ${t.off} off hit(s): ${best.length ? best.join("; ") : "no single counterfactual"} (zmdlogs counterfactuals ${l.short} --from ${(st.from / 1000).toFixed(2)} --to ${(st.to / 1000).toFixed(2)})`];
+      const out = [line, `        explains most of its ${t.off} off hit(s): ${best.length ? best.join("; ") : "no single counterfactual"} (zmdlogs counterfactuals ${l.short} --from ${(st.from / 1000).toFixed(2)} --to ${(st.to / 1000).toFixed(2)})`];
+      if (opts.edges) {
+        const e = stretchEdges(l.records, st);
+        const hit = (x: EdgeHit | undefined) => (x ? `${(x.t / 1000).toFixed(3)} s ${name(x.operator)} ×${x.ratio.toFixed(3)}` : "none");
+        out.push(
+          `        edges: the hit before at another ratio ${hit(e.before)}; the first after ${hit(e.after)}`,
+          `        inside at another ratio (${e.offInside.length}): ${e.offInside.slice(0, 8).map((x) => hit(x)).join("; ") || "none"}${e.offInside.length > 8 ? "; …" : ""}`,
+          `        stageFactors entry (rewriteFixture): ${JSON.stringify(e.entry)}`,
+        );
+      }
+      return out;
     }),
   );
   return [

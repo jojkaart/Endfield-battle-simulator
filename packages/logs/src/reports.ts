@@ -490,7 +490,7 @@ export async function totalsAllReport(data: () => GameData, sel: LogSelection, o
  * logs' hit records (from the per-fixture cache where the code and the fixture are unchanged, else checked on
  * `workers` threads). Multi-target logs are left out (their verdicts mean nothing); never a hold-out.
  */
-export async function offsetsReport(data: () => GameData, sel: LogSelection, opts: { readonly workers: string | undefined; readonly operators?: readonly string[]; readonly top?: number; readonly cache?: boolean; readonly assume?: Readonly<Record<string, string>>; readonly bound?: boolean; readonly progress?: (line: string) => void }): Promise<string> {
+export async function offsetsReport(data: () => GameData, sel: LogSelection, opts: { readonly workers: string | undefined; readonly operators?: readonly string[]; readonly top?: number; readonly cache?: boolean; readonly assume?: Readonly<Record<string, string>>; readonly bound?: boolean; readonly edges?: boolean; readonly progress?: (line: string) => void }): Promise<string> {
   const files = selectedFiles(sel, "offsets").filter((f) => !isMultiTarget(f));
   const assume = opts.assume ?? {};
   const records = await collectRecords(data, files, opts.workers, {}, opts.progress, (opts.cache ?? true) && !Object.keys(assume).length, assume);
@@ -509,7 +509,7 @@ export async function offsetsReport(data: () => GameData, sel: LogSelection, opt
   const stretches = files.map((f) => ({ short: shortId(fixtureLabel(f)), stretches: factorStretches(byFile.get(f) ?? []), records: byFile.get(f) ?? [] }));
   // --bound (round 20, the build-fits report point 3): the factor interval that fits every clean hit within ±1.
   const bounds = opts.bound ? factorBoundLines(data(), files.map((f) => ({ short: shortId(fixtureLabel(f)), bounds: factorBounds(byFile.get(f) ?? []) })), opts.operators ? { operators: opts.operators } : {}) : [];
-  return [offsetsView(data(), rows, { ...(opts.operators ? { operators: opts.operators } : {}), ...(opts.top !== undefined ? { top: opts.top } : {}) }), ...factorStretchLines(data(), stretches), ...bounds].join("\n");
+  return [offsetsView(data(), rows, { ...(opts.operators ? { operators: opts.operators } : {}), ...(opts.top !== undefined ? { top: opts.top } : {}) }), ...factorStretchLines(data(), stretches, { edges: opts.edges ?? false }), ...bounds].join("\n");
 }
 
 /**

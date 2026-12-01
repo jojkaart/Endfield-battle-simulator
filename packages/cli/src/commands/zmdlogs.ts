@@ -278,6 +278,9 @@ export default command({
                                           every one)
                 [--bound]                 Also per operator and event the factor interval that puts every clean
                                           hit within ±1 (empty: no one factor; the factor fitting most)
+                [--edges]                 Under each fight-wide factor stretch: the hit before it and the first after
+                                          at another ratio, the hits inside at another ratio, and a ready
+                                          stageFactors entry (from, to: the first hit after, factor, a why skeleton)
   efsim zmdlogs scales <fixture> <op>     Multiplier each logged hit of an operator implies
   efsim zmdlogs find-scales <fixture> <op> Skill values (keys) that explain each logged event
   efsim zmdlogs casts <fixture>           The placement in time order: each logged hit with the cast, slot and
@@ -614,6 +617,7 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
     side: { type: "string" },
     min: { type: "string" },
     casts: { type: "boolean", default: false },
+    edges: { type: "boolean", default: false },
     bound: { type: "boolean", default: false },
     holds: { type: "boolean", default: false },
     without: { type: "string" },
@@ -1022,7 +1026,7 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
       if (values.operator.length !== 1) throw new Error("zmdlogs assumed takes one --operator <op> (an id, its name or part of the id) and optional fixtures (--kind <set>, --top n)");
       return assumedCliReport(data, values.operator[0] as string, selection, { workers: values.workers, ...(values.kind !== undefined ? { kind: values.kind } : {}), ...(values.top !== undefined ? { top: Number(values.top) } : {}), cache: !values["no-cache"], assume, progress });
     }
-    if (sub === "offsets") return offsetsReport(data, selection, { workers: values.workers, operators, ...(values.top !== undefined ? { top: Number(values.top) } : {}), cache: !values["no-cache"], assume, bound: values.bound, progress });
+    if (sub === "offsets") return offsetsReport(data, selection, { workers: values.workers, operators, ...(values.top !== undefined ? { top: Number(values.top) } : {}), cache: !values["no-cache"], assume, bound: values.bound, edges: values.edges, progress });
     if (sub === "fit-build") {
       if (args.length !== 2 || !arg || values.operator.length !== 1) throw new Error("zmdlogs fit-build takes one fixture file and one --operator <op> (--top n, --no-foods)");
       return fitBuildReport(data(), readDevFixture(arg), values.operator[0] as string, { ...(values.top !== undefined ? { top: Number(values.top) } : {}), foods: !values["no-foods"], assume, pairs: values.pairs, levels: values.levels, skillLevels: values["skill-levels"] });
