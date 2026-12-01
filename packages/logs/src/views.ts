@@ -117,7 +117,7 @@ export interface CastsRecord {
 }
 
 /** `zmdlogs casts`' lines as records, in time order (castsView's text, CastsRecord), and the view's header line. */
-export function castsRecords(data: GameData, fx: LogFixture, f: ViewFilter & { readonly rules?: boolean } = {}): { readonly header: string; readonly records: CastsRecord[] } {
+export function castsRecords(data: GameData, fx: LogFixture, f: ViewFilter & { readonly rules?: boolean; readonly joins?: boolean } = {}): { readonly header: string; readonly records: CastsRecord[] } {
   data = fixtureData(data, fx);
   const placement = placeHits(data, fx);
   const lines: (CastsRecord & { readonly order: number })[] = [];
@@ -157,7 +157,7 @@ export function castsRecords(data: GameData, fx: LogFixture, f: ViewFilter & { r
     // a projectile's or an entity's skill (Si's bursts by the stroke or Inksoul behind them).
     const origin = h.poise?.origin;
     const credited = origin !== undefined && origin !== h.event && !h.event.startsWith(origin) && origin !== p?.cast.skillId ? ` (origin ${shortSkill(origin)})` : "";
-    const joined = f.rules && p?.joined && lateJoin(p.joined) ? `  [${joinWords(p.joined)}]` : "";
+    const joined = (f.rules && p?.joined && lateJoin(p.joined)) || (f.joins && p?.joined) ? `  [${joinWords(p.joined)}]` : "";
     const twin = f.rules && p?.twin ? `  [${twinWords(p.twin)}]` : "";
     const cast = p ? { skill: p.cast.group, start: p.cast.start, index: p.index, ...(p.frame !== undefined ? { frame: p.frame } : {}), ...(p.sameAs ? { sameAs: true } : {}), ...(p.twin ? { twin: p.twin } : {}) } : undefined;
     lines.push({ kind: "HIT", t: h.t, order: 3, operator: h.operator, name: label(data, h.operator), skill: h.event, value: h.value, ...(cast ? { cast } : {}), ...(p?.joined ? { joined: p.joined } : {}), text: `HIT    ${label(data, h.operator)} ${shortSkill(h.event)} ${h.value} → ${where}${credited}${batched(h.t)}${bar(h)}${joined}${twin}` });
@@ -168,7 +168,7 @@ export function castsRecords(data: GameData, fx: LogFixture, f: ViewFilter & { r
 }
 
 /** `zmdlogs casts`: the placement of a fight in time order (hits, cast events, placed casts, time stops). */
-export function castsView(data: GameData, fx: LogFixture, f: ViewFilter & { readonly rules?: boolean } = {}): string {
+export function castsView(data: GameData, fx: LogFixture, f: ViewFilter & { readonly rules?: boolean; readonly joins?: boolean } = {}): string {
   data = fixtureData(data, fx);
   const { header, records } = castsRecords(data, fx, f);
   return [header, records.map((l) => `${s(l.t).padStart(7)}  ${l.text}`).join("\n")].join("\n");

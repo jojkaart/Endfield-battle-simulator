@@ -656,6 +656,16 @@ export interface PlacedJoin {
    * split:value-bounds
    */
   readonly value?: true;
+  /**
+   * The join decision's inputs (round 28, the hover report point 1: 00ae's 96.42 s arrow on the attack 1 before
+   * Typhoeus's combo took a stderr print inside placeHits to explain): the newer cast of its operator's that superseded
+   * its cast (placeWith's `superseded`; kept by `value` or by its combo's cooldown), how far past its cast's next slot's
+   * frame it came (ms over that frame, where placeWith's `overdue` held), and whether that slot is on its way (a
+   * projectile or a detached hit: `onItsWay`, which exempts it from a newer cast unless the key was rekeyed).
+   */
+  readonly superseded?: { readonly skillId: string; readonly start: number };
+  readonly overdue?: number;
+  readonly onItsWay?: true;
 }
 
 /**
@@ -1500,7 +1510,10 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
           cur.last = h;
           const s = cur.slots;
           const slot = s ? s[Math.min(cur.index, s.length - 1)] : undefined;
-          const joined: PlacedJoin = { by: sameUltimate ? "same ultimate" : cooling && (superseded || pastChannel) && !valueKept ? "cooldown" : elapsed <= cur.span + CAST_SLACK_MS ? "span" : toCome ? "to come" : "paced", elapsed, ...(slot && head ? { due: msOf(slot.frame - head.frame) } : {}), ...(valueKept && !sameUltimate ? { value: true as const } : {}) }; // split:value-bounds
+          // The decision's inputs, recorded only (round 28): which newer cast superseded it, how overdue, on its way.
+          const newer = superseded ? [...opened.values()].flat().filter(since).sort((a, b) => a.start - b.start)[0] : undefined;
+          const inputs = { ...(newer ? { superseded: { skillId: newer.skillId, start: newer.start } } : {}), ...(overdue && next && head ? { overdue: elapsed - msOf(next.frame - head.frame) } : {}), ...(onItsWay ? { onItsWay: true as const } : {}) };
+          const joined: PlacedJoin = { by: sameUltimate ? "same ultimate" : cooling && (superseded || pastChannel) && !valueKept ? "cooldown" : elapsed <= cur.span + CAST_SLACK_MS ? "span" : toCome ? "to come" : "paced", elapsed, ...(slot && head ? { due: msOf(slot.frame - head.frame) } : {}), ...(valueKept && !sameUltimate ? { value: true as const } : {}), ...inputs }; // split:value-bounds
           placed.set(h, { cast: cur.cast, index: cur.index, hits: slot ? slot.hits : allHits(candidates, h.event), ...(slot ? { frame: slot.frame, ...(slot.at ? { at: slot.at } : {}) } : {}), joined });
           continue;
         }

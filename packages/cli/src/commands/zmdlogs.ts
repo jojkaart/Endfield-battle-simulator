@@ -289,6 +289,9 @@ export default command({
                                           on a HIT that is another target's landing of its slot, the twin rule
                                           (value, used; several targets: batch with its targets per landing,
                                           later); REALIGN lines: what the realignment by value did with a cast's key
+                [--joins]                 On every HIT that joined a cast placed before it, the join's rule, times
+                                          and inputs (the newer cast that superseded it, how far past its next
+                                          slot's frame, on its way), not only the late ones --choices prints
                 [--passes]                Instead: each placement pass's casts (CAST, DISTINCT) and the stops the
                                           second pass read (STOP: pass 1's casts' and the unplaced cast events'),
                                           beside the final placement's own: what a rule reading stops read
@@ -597,6 +600,7 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
     rows: { type: "boolean", default: false },
     choices: { type: "boolean", default: false },
     passes: { type: "boolean", default: false },
+    joins: { type: "boolean", default: false },
     "against-holds": { type: "boolean", default: false },
     dropped: { type: "boolean", default: false },
     clusters: { type: "boolean", default: false },
@@ -926,7 +930,7 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
       // Round 24 (the placement-paths report point 1): the passes and the stops each read.
       if (sub === "casts" && values.passes) return passesView(data(), fx, { ...filter, ...(Object.keys(assume).length ? { assume } : {}) });
       if (values["against-starts"] !== undefined && (sub !== "replay" || !values["trace-trigger"].length)) throw new Error("zmdlogs replay --against-starts <regex> goes with --trace-trigger <owner:id> (the trigger whose firings make the game buff)");
-      return sub === "casts" ? castsReport(data(), fx, { ...filter, rules: values.choices }) : replayReport(data(), fx, { ...filter, ...(values["against-starts"] !== undefined ? { againstStarts: new RegExp(values["against-starts"]) } : {}), buffs: keyed(values["kit-buff"]), trace: [...keyed(values["trace-buff"]), ...values["trace-trigger"].map((x) => `trigger:${x}`), ...values["trace-stack"].map((x) => `stack:${stackSpec(x)}`)], assume, stops: values.stops, sp: values.sp, againstLanes: values["against-lanes"], windows: values.windows.map((o) => operatorNamed(data(), o)), targets: values.targets });
+      return sub === "casts" ? castsReport(data(), fx, { ...filter, rules: values.choices, joins: values.joins }) : replayReport(data(), fx, { ...filter, ...(values["against-starts"] !== undefined ? { againstStarts: new RegExp(values["against-starts"]) } : {}), buffs: keyed(values["kit-buff"]), trace: [...keyed(values["trace-buff"]), ...values["trace-trigger"].map((x) => `trigger:${x}`), ...values["trace-stack"].map((x) => `stack:${stackSpec(x)}`)], assume, stops: values.stops, sp: values.sp, againstLanes: values["against-lanes"], windows: values.windows.map((o) => operatorNamed(data(), o)), targets: values.targets });
     }
     if (sub === "totals") {
       const top = values.top !== undefined ? { top: Number(values.top) } : {};

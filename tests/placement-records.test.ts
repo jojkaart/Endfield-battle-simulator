@@ -37,6 +37,14 @@ describe("why a landing joined its cast (PlacedHit.joined)", () => {
     expect(view(true)).toMatch(/attack4_projhit_2 388 → attack4@8\.57 #1 frame 27 {2}\[joined: to come, slots to come within the skill's action: 1\.67 s after the cast's first landing/);
     expect(view(false)).not.toMatch(/\[joined/);
   });
+  // Round 28 (the hover report point 1): the decision's inputs recorded, and every join printed with --joins.
+  it("records the join's inputs and prints every join with --joins (00ae's 96.42 s arrow: overdue, on its way)", () => {
+    const f2 = fixture("pending/zmdlogs-00ae0a364ad4");
+    const T = "chr_0034_typhoea";
+    const view = castsView(data, f2, { joins: true, from: 96400, to: 96450, operators: [T] });
+    expect(view).toMatch(/attack1_01_projhit 1635 → attack1@94\.23 #1 frame 8 {2}\[joined: to come, .*; 1\.48 s past its next slot's frame, that slot on its way \(a projectile or detached hit\)\]/);
+    expect(view).toMatch(/combo_persistentdamage 395 → combo_skill@94\.24 #3 frame 65 {2}\[joined: span/);
+  });
 });
 
 describe("what the realignment by value did (Placement.realign)", () => {

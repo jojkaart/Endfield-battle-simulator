@@ -733,6 +733,13 @@ interface MissedSearch {
  * no hit by anyone from 57.9 to 60.6 s, a shot at 60630 ms that needs her hover, which idles out 1.9 s after a shot). Each
  * candidate is judged by making the casts from the previous one's state to the need's frame (`make`: the replay's own
  * cast making, the others' casts in between included).
+ *
+ * Only the cast steps between are made again (`hold`: the logged ticks, purges, lane ends and target losses as the
+ * replay applies them at each frame); the other steps of that span are not (round 28, the hover report point 3): a
+ * hidden hold (ReplayStep.hold), a hold at a Stagger break (breakHold), a whole-game pause (pause), a Stagger's start or
+ * recovery and a battle event (a target's death). A trial across one of them is judged without it, so a missed shot
+ * whose need lies past a pause or a break hold may be found too early or not at all. Running the trial over every step
+ * (one step function shared with replayOnce's loop) moves verdicts: the backlog's accuracy list.
  */
 export function missedCasts(r: MissedSearch, need: { c: ReplayedCast; f: number }, make: (st: TimelineState, c: ReplayedCast, f: number) => { st: TimelineState; skillId: string | null }, hold: (st: TimelineState, frame: number) => TimelineState, hits: readonly Pick<LogHit, "t" | "operator" | "event">[]): ReplayedCast[] {
   const { ctx } = r;
