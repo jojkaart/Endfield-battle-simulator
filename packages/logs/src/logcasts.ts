@@ -5,7 +5,7 @@
 // hit. The reaction replay applies the landing's own applications (L1) and
 // the casts' time stops (L5); the log check counts Link sources (L3).
 
-import { Attr, computeStats, cutAtResets, effectiveKit, evalContext, evaluate, FPS, hitAvailable, hitDecorations, parseReactionEvent, pathSlowdowns, pathTwin, skillParam, skillValue, triggerSkillId, allActions, type Build, type HitDecoration, type GameData, type KitHit, type OperatorKit, type Predicate, readingOf, type Readings, type SkillTiming, type SkillType, type StatPanel } from "@efsim/engine";
+import { Attr, computeStats, cutAtResets, effectiveKit, evalContext, evaluate, FPS, hitAvailable, hitDecorations, parseReactionEvent, pathElapsed, pathSlowdowns, pathTwin, skillParam, skillValue, triggerSkillId, allActions, type Build, type HitDecoration, type GameData, type KitHit, type OperatorKit, type Predicate, readingOf, type Readings, type SkillTiming, type SkillType, type StatPanel } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { pairCasts } from "./castpairs.ts";
 import { breakStops } from "./holds.ts";
@@ -1227,9 +1227,20 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
     // Where a new cast of a group starts whose first logged landing `h` is at slot `first`.
     // An ultimate whose first landing is on its way places it from its cast event at an edge of its stop
     // (eventStopStart): a travelling one always, another detached one where its frame's stop contradicts the log.
+    // A first slot only a conditional jump of the skill plays (Slot.path past a jump the skill's own path skips: Kay's
+    // combo, 0 → 185 or 414 by the target's distance) lands that many frames after the press as the playhead runs to
+    // it on that path (engine paths.ts pathElapsed: her projhit_2 at frame 209 is 24 frames after the press, not 209),
+    // and an earlier cast joins it only within that reach (joinable below).
+    const pressedFrame = (g: Group, frame: number) => {
+      const timing = data.skills[g.skillId]?.timing;
+      const jumped = g.kind !== null && timing ? pathElapsed(timing, frame) : undefined;
+      return jumped?.jump ? jumped.elapsed : frame;
+    };
     const startFor = (g: Group, h: LogHit, first: Slot | undefined): Pick<LoggedCast, "start" | "beforeStop" | "fromEvent"> => {
-      const fromEvent = g.kind === "ultimate" && first && first.hits.every((x) => x.travels || x.detached || x.landedCount !== undefined) ? eventStopStart(data.skills[g.skillId]?.timing, build.operator, h.t, first.frame, others, eventsOf(g), sorted, !first.hits.every((x) => x.travels)) : null;
-      return fromEvent !== null ? { start: fromEvent, fromEvent: true } : newCastStart(h.t, first ? (g.kind === null ? first.frame : ownStopLoggedFrame(data.skills[g.skillId]?.timing, first.hits, first.frame)) : 0, g.kind === "combo" ? others.filter((x) => x.kind !== "combo") : others, eventsOf(g), breaks);
+      const timing = data.skills[g.skillId]?.timing;
+      const frame = first ? pressedFrame(g, first.frame) : 0;
+      const fromEvent = g.kind === "ultimate" && first && first.hits.every((x) => x.travels || x.detached || x.landedCount !== undefined) ? eventStopStart(timing, build.operator, h.t, frame, others, eventsOf(g), sorted, !first.hits.every((x) => x.travels)) : null;
+      return fromEvent !== null ? { start: fromEvent, fromEvent: true } : newCastStart(h.t, first ? (g.kind === null ? frame : ownStopLoggedFrame(timing, first.hits, first.frame) - (first.frame - frame)) : 0, g.kind === "combo" ? others.filter((x) => x.kind !== "combo") : others, eventsOf(g), breaks);
     };
     /** One pass over the operator's logged hits; `starts` (by skill) picks among groups sharing a key. */
     const pass = (starts: ReadonlyMap<string, readonly number[]> | null) => {
@@ -1479,7 +1490,7 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
         const g: Group = late?.g ?? (choice as { g: Group }).g;
         const chosen: CastChoice | null = candidates.length < 2 ? null : late ? { rule: "late", candidates: candidates.map((x) => x.id) } : (choice as { why: CastChoice }).why;
         const s = slots(g, h.event);
-        const joined = late?.cast ?? joinable((opened.get(g.id) ?? []).filter((c) => !landedLater(c, s?.[0]?.frame ?? 0)), h, s?.[0]?.frame ?? 0, stops);
+        const joined = late?.cast ?? joinable((opened.get(g.id) ?? []).filter((c) => !landedLater(c, s?.[0]?.frame ?? 0)), h, s?.[0] ? pressedFrame(g, s[0].frame) : 0, stops);
         // A new cast's first landing on the path a conditional jump goes to, where the skipped path's start is one its
         // operator's previous cast doesn't allow (jumpedFirst): the twin's slot, the start by its frame on that path.
         const jumped = joined === null && s ? jumpedFirst(data, g, h, s, skillCasts, others) : null;
