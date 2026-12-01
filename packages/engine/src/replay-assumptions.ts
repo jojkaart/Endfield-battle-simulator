@@ -40,7 +40,6 @@ export const REPLAY_ASSUMPTIONS: readonly EngineAssumption[] = [
       none: "the replay's own expiry: holds only by the casts it places (the replay until 2026-11-22)",
     },
   },
-
   {
     id: "stagger-holds",
     question: "May the hidden holds (hidden-holds `placed`) rise while the enemy is Staggered?",
