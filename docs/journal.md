@@ -26,7 +26,10 @@ inside its caster's own slow-down isn't held by its rest. Checked against the li
 0.4 s), but the hold placement over the 85 development logs agrees a little better under `created` (355 bounds dropped
 against 357) and worse under `spares` (359, 23 s more hold). Measured against `holds`: 802e −10.0 → −0.1%, hold-outs
 mismatch 11.9 → 11.4%, mean |damage error| 7.4 → 7.0%; development plain 83.2 → 83.1% (c703, 9555: a hold unit placed
-elsewhere). The scoreboard: see below.
+elsewhere). The scoreboard (snapshots:update): development plain 83.2 → 83.1%, mismatch 4.1%, mean |damage error|
+1.8 → 1.7% (3 better, 11 worse, 2 mixed: 802e −10.0 → −0.1%; c703 661 → 642, c627 432 → 426 plain); hold-outs plain
+73.3 → 73.5%, mismatch 11.9 → 11.4%, mean |damage error| 7.4 → 7.0% (1 better, 2 worse); earlier pending 86.5 →
+86.3% (9555 273 → 252). Simulations: team-ab against 13c7fd2, every team's fight the same.
 
 **Decided:** `created`, not `spares` (her own slow-downs holding none of her buffs: the listed own buffs then ask 0.5 s
 more hold each and the extra holds moved other clocks: c703's Combustion ticks late, 00ae's Gilberta Susceptibility at
