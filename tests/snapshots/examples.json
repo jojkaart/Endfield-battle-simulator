@@ -420,18 +420,18 @@
   ]
  },
  "rossi-gilberta.scenario.json": {
-  "total": 929156.282,
+  "total": 921977.218,
   "hits": 171,
   "casts": 38,
   "perOperator": {
-   "chr_0028_wulfa": 888368.206,
+   "chr_0028_wulfa": 881189.141,
    "chr_0013_aglina": 40788.077
   },
-  "digest": "4b0069b31a22",
+  "digest": "6a17a18b71c1",
   "windows": [
    "6bc568c9a3d8",
    "d356a42441fe",
-   "72430cc4b020",
+   "46f615cc18fb",
    "72fcc6374f35"
   ]
  },
@@ -452,17 +452,17 @@
   ]
  },
  "si-laevatain.scenario.json": {
-  "total": 1047730.772,
+  "total": 1047545.235,
   "hits": 73,
   "casts": 27,
   "perOperator": {
-   "chr_0036_jsspsi": 385462.933,
+   "chr_0036_jsspsi": 385277.396,
    "chr_0016_laevat": 662267.839
   },
-  "digest": "76552295e571",
+  "digest": "cb13058153a9",
   "windows": [
    "0dbe18366ae6",
-   "8361d56d7e09"
+   "21f307399b35"
   ]
  },
  "snowshine-counter.scenario.json": {
