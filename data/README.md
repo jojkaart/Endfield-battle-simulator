@@ -49,10 +49,12 @@ scratch shell script because it wasn't fetched):
 
 1. **A sub-agent asks the lead** in its report (the table's name, what reads
    it, the question it answers); it doesn't extend the main checkout's
-   sparse paths itself. To look at a table before that, read it from the
-   pinned commit without checking it out: `git -C
-   data/rmxlinux-EndfieldData show HEAD:TableCfg/<Table>.json > scratch/t.json`
-   in the main checkout (a scratch script: `bash scratch/x.sh`).
+   sparse paths itself. Whether the source has a file at all, fetched or
+   not: `node scripts/data-ls.ts <text|glob>` (every kept version's git
+   tree, offline; `efsim gamedata who` searches only what is fetched). To
+   look at one before it is fetched: `node scripts/data-ls.ts --show
+   TableCfg/<Table>.json > scratch/t.json` (round 28: the old `git -C
+   data/… show` form is refused in a worktree).
 2. **The lead (or an agent asked to)** adds the name to
    [`packages/data/tables.json`](../packages/data/tables.json) `tables` (or
    a glob under `json` for SkillData / BuffData files), then runs

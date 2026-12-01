@@ -3,7 +3,8 @@
 // snapshots:update` runs it (round 10 ported it from scripts/snapshots.sh). To measure a change without rewriting
 // anything, use scripts/measure.ts (npm run measure).
 //
-// Deterministic: each snapshot is emptied first, so what's written depends only on the code, the kits and the
+// Deterministic: each snapshot starts empty (in a staging directory: the tree's files are replaced at the end, each
+// by a rename, round 28), so what's written depends only on the code, the kits and the
 // fixtures, not on the file's content before. A merge conflict in one of these files is therefore resolved by taking
 // either side (or leaving the conflict markers: the file is emptied anyway) and running this; never by hand. A failed
 // or killed run puts the files back as they were.
@@ -42,7 +43,7 @@
 
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -174,6 +175,26 @@ export function measuredCode(dir: string): { readonly key: string; readonly path
   return { key: m.key, commit: m.commit, paths: new Map(m.paths) };
 }
 
+/**
+ * Moves the staged snapshot files into the snapshot directory, each by a copy beside it and a rename (atomic on one
+ * file system), so a reader sees the old file or the new one; 0. A staged file still empty ("{}") while the tree's
+ * isn't means a suite recorded nothing (it failed before writing): 1, nothing moved.
+ */
+export function publishStaged(stage: string, dir: string, files: readonly string[]): number {
+  const empty = files.filter((f) => readFileSync(join(stage, f), "utf8").trim() === "{}" && existsSync(join(dir, f)) && readFileSync(join(dir, f), "utf8").trim() !== "{}");
+  if (empty.length) {
+    process.stderr.write(`snapshots: no suite wrote ${empty.join(", ")}: nothing published\n`);
+    return 1;
+  }
+  for (const f of files) {
+    const tmp = join(dir, `.${f}.staged`);
+    copyFileSync(join(stage, f), tmp);
+    renameSync(tmp, join(dir, f));
+    rmSync(join(dir, `${f}.lock`), { force: true });
+  }
+  return 0;
+}
+
 async function regenerate(costs: boolean, ref: string, run: Runner, onKill: (f: () => void) => void, fromMeasure?: string): Promise<number> {
   // The code as queued (codeKey): checked now and after the suites (a tree edited during the wait or the run).
   const file = process.env[QUEUED_ENV];
@@ -202,12 +223,15 @@ async function regenerate(costs: boolean, ref: string, run: Runner, onKill: (f: 
   };
   onKill(restore);
 
-  for (const f of snapshotFiles) {
-    rmSync(join(SNAPSHOTS, `${f}.lock`), { force: true });
-    writeFileSync(join(SNAPSHOTS, f), "{}\n");
-  }
+  // The suites write into a staging directory (round 28, the hover report point 5: a smoke queued beside this run took
+  // its snapshot commit while tests/snapshots/ was emptied, and failed on every example): the tree's files are
+  // replaced only once every suite has written, each by a rename (publish below), so a job reading them meanwhile
+  // (a snapshot commit, measure's snapshots, accuracy --compare) reads the old or the new file, never an empty one.
+  const stage = join(backup, "stage");
+  mkdirSync(stage);
+  for (const f of snapshotFiles) writeFileSync(join(stage, f), "{}\n");
   const report = join(backup, "pending-report.json");
-  const update = { ...process.env, EFSIM_UPDATE_SNAPSHOTS: "1" };
+  const update = { ...process.env, EFSIM_UPDATE_SNAPSHOTS: "1", EFSIM_SNAPSHOT_DIR: stage };
   // --from-measure (round 26, backlog after round 25 point 5: snapshots were 356 min of the lock's time over 500 runs,
   // most of it the pending logs' step, which a complete measure of the same code had just computed): the pending and
   // hold-out files copied from the measure (the hold-out file as bytes, never read), the verified logs' file checked
@@ -216,7 +240,7 @@ async function regenerate(costs: boolean, ref: string, run: Runner, onKill: (f: 
     {
       command: ["(compare the verified logs' file with the measure's)"],
       inline: () => {
-        if (readFileSync(join(SNAPSHOTS, MEASURED_FILES.verified), "utf8") === readFileSync(join(dir, MEASURED_FILES.verified), "utf8")) {
+        if (readFileSync(join(stage, MEASURED_FILES.verified), "utf8") === readFileSync(join(dir, MEASURED_FILES.verified), "utf8")) {
           process.stdout.write(`snapshots: tests/logs.test.ts wrote the measure's ${MEASURED_FILES.verified} byte for byte: its pending and hold-out files copied\n`);
           return 0;
         }
@@ -227,7 +251,7 @@ async function regenerate(costs: boolean, ref: string, run: Runner, onKill: (f: 
     {
       command: ["(copy the measure's pending and hold-out files)"],
       inline: () => {
-        for (const f of [MEASURED_FILES.pending, MEASURED_FILES.holdout]) copyFileSync(join(dir, f), join(SNAPSHOTS, f));
+        for (const f of [MEASURED_FILES.pending, MEASURED_FILES.holdout]) copyFileSync(join(dir, f), join(stage, f));
         return 0;
       },
     },
@@ -236,6 +260,7 @@ async function regenerate(costs: boolean, ref: string, run: Runner, onKill: (f: 
     { command: ["npx", "vitest", "run", ...reporters(), ...SUITES], env: update },
     // With --costs: the pending logs' check times, for balancing the shards (scripts/pending-costs.ts).
     ...(fromMeasure ? fromMeasureSteps(fromMeasure) : [{ command: ["npx", "vitest", "run", "--config", "vitest.logs.config.ts", ...reporters(), ...(costs ? ["--reporter=json", `--outputFile.json=${report}`] : []), "tests/slow/logs-pending"], env: update }]),
+    { command: ["(publish the staged snapshot files into tests/snapshots/)"], inline: () => publishStaged(stage, SNAPSHOTS, snapshotFiles) },
     { command: ["node", "scripts/accuracy.ts", "--write"] },
     ...(costs ? [{ command: ["node", "scripts/pending-costs.ts", report] }] : []),
   ];

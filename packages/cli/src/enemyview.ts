@@ -9,12 +9,39 @@
 // that list only the enemy's template, at other levels, read as the fight's and sent two agents after a false lead),
 // then the other stages naming the id or its template, each saying whether it lists the fight's exact id at its level.
 
-import { readTable } from "@efsim/data";
+import { readTable, STAGE_SP_KEYS, STAGE_STATUS_BUFFS } from "@efsim/data";
 import { Attr, type GameData } from "@efsim/engine";
 import { fixtureStageOf, missingEnemyFacts, readDevFixture } from "@efsim/logs";
 import { filesNamed, whoMentions } from "./gamedata.ts";
 
 /** EnemyTemplateDisplayInfoTable's displayType, as 555me's DisplayEnemyTypeTable names it (EnemyData.rank). */
+/** The paramList keys the project reads, and by what: the stage's team SP (loadStageSp), a born buff's status rules (STAGE_STATUS_BUFFS). */
+const READ_KEYS = new Map<string, string>([...STAGE_SP_KEYS.map((k) => [k, "stage SP, loadStageSp"] as const), ...Object.entries(STAGE_STATUS_BUFFS).flatMap(([buff, b]) => b.keys.map((k) => [k, `status rules of ${buff}, stageRules.ts`] as const))]);
+
+/** A DungeonTable row's paramList as key → value (Float32 in the table: to six places). */
+export function stageParams(row: Record<string, unknown>): Map<string, number> {
+  const raw = row["paramList"];
+  const out = new Map<string, number>();
+  if (!Array.isArray(raw)) return out;
+  for (const p of raw) if (isObj(p) && typeof p["key"] === "string" && typeof p["value"] === "number") out.set(p["key"], Math.round(p["value"] * 1e6) / 1e6);
+  return out;
+}
+
+/**
+ * A stage text's placeholders filled from its paramList: `{atb:0%}` → `−30% [atb −0.3]` (the format's decimals; `%`:
+ * the value × 100). A key the params lack stays as written.
+ */
+export function fillParams(text: string, params: ReadonlyMap<string, number>): string {
+  return text.replace(/\{([A-Za-z0-9_]+):([^}]*)\}/g, (whole, key: string, fmt: string) => {
+    const v = params.get(key);
+    if (v === undefined) return whole;
+    const pct = fmt.includes("%");
+    const decimals = (fmt.replace("%", "").split(".")[1] ?? "").length;
+    const shown = (pct ? v * 100 : v).toFixed(decimals).replace(/^-/, "−");
+    return `${shown}${pct ? "%" : ""} [${key} ${v}]`;
+  });
+}
+
 const RANKS: Readonly<Record<number, string>> = { 0: "Common", 1: "Elite", 2: "Boss", 3: "Advanced", 4: "Alpha" };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -82,10 +109,14 @@ export function enemyView(data: GameData, arg: string): string {
     if (fx && n === (fight && stages[0]?.[0] === fight.stage ? 1 : 0) && stages.length > (fight && stages[0]?.[0] === fight.stage ? 1 : 0)) out.push(`    other stages naming ${id}${template !== id ? ` or its template` : ""}:`);
     const exact = fx ? ` ${ids.some((x, i) => x === id && levels[i] === fx.enemy.level) ? `lists ${id} at ${fx.enemy.level}` : `doesn't list ${id} at ${fx.enemy.level}: not this fight's`};` : "";
     out.push(`    ${sid === fight?.stage ? "THE FIGHT'S STAGE " : ""}${sid} "${textOf(i18n, s["dungeonName"])}" (level ${at.join(", ") || "?"};${exact} ${ids.length} enemy id(s) listed: ${ids.join(", ")})`);
+    // Round 28 (the stages report point 2): the paramList's values filled into the text naming them, and the keys the
+    // project reads marked (Tower 25's `atb` isn't Tower 21's).
+    const params = stageParams(s);
     for (const [label, key] of [["description", "dungeonDesc"], ["level", "dungeonLevelDesc"], ["features", "featureDesc"]] as const) {
       const t = textOf(i18n, s[key]);
-      if (t) out.push(...t.split("\n").filter((x) => x.trim()).map((x, i) => `      ${i === 0 ? `${label}: ` : "  "}${x.trim()}`));
+      if (t) out.push(...t.split("\n").filter((x) => x.trim()).map((x, i) => `      ${i === 0 ? `${label}: ` : "  "}${fillParams(x.trim(), params)}`));
     }
+    if (params.size) out.push(`      params: ${[...params].map(([k, v]) => `${k} ${v}${READ_KEYS.has(k) ? ` (read: ${READ_KEYS.get(k)})` : ""}`).join(", ")}`);
   }
   for (const x of template !== id ? [id, template] : [id]) {
     const files = [...new Set(whoMentions(x).map((m) => `${m.folder}/${m.file}`))];

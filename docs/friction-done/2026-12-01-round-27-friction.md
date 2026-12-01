@@ -56,3 +56,19 @@ branch worktree-agent-a25aed71a36dad34e on main at e1ffdf5.
 - `friction.ts carry --lists --park --from-add` wrote the new backlog in one call, the round's own --from-add used.
 - A CPython vector file next to the TypeScript port (scratch/pyr.py and pyr.ts) settled the draw's compatibility in a
   minute.
+
+## Outcome (round 28)
+
+- 1 (No record of the ZMDLogs API's shapes, so a tool built without network guesses field names): done but the
+  export's and the profile list's shapes, recorded once cached (carried: 2026-12-01-backlog-after-round-28.md point
+  3). ac680be: `node scripts/zmdlogs-shapes.ts` walks the raw cache's development-log details (hold-outs skipped
+  unread) into leaf key paths, no values, in tests/helpers/zmdlogs-shapes.json (249 paths from 63 details);
+  tests/zmdlogs-shapes.test.ts holds syntheticDetail to them; docs/data-sources.md names both.
+- 2 (A report's episode wasn't reproducible at the round's base): done (24c789f): docs/friction/README.md's step 2 asks
+  the round to run a point's quoted command at its base first and close one that doesn't reproduce as "already so"
+  with the output. Round 28 did so for the hover report point 1: `zmdlogs casts 00ae --choices` already printed the
+  96.42 s join's rule and times; what was missing was its inputs.
+- 3 (A source-scan test that only premerge ran): done (f4120d0): scripts/lint-changed.ts REGISTRY_CHECKS runs
+  tests/fixture-data.test.ts for a change under packages/logs/src, tests/assumption-readers.test.ts under the four
+  packages' sources and tests/doc-links.test.ts under docs, packages and scripts (seconds each;
+  tests/engine-assumptions.test.ts pins the selection).

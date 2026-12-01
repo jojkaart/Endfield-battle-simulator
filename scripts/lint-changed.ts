@@ -9,7 +9,8 @@
 // only the full suite, at premerge, since no test importing the file names it to `vitest related`). Round 22: the same
 // for the tests that fake a record through tests/helpers/replay.ts fakeReplay (its users are reached by `vitest related
 // buffreplay.ts` only among most of the suite, and a renamed BuffReplay member fails only the typecheck): a change to
-// BuffReplay's home, the decisions view or the helper runs them and the typecheck.
+// BuffReplay's home, the decisions view or the helper runs them and the typecheck. Round 28: the source-scan tests
+// (fixture-data, assumption-readers, doc-links) the same way, for a change under the trees they scan.
 //
 // Usage: npm run lint:changed [-- <base-ref>]      (exit code: ESLint's, else the registry tests'; 0 when nothing changed)
 
@@ -56,6 +57,24 @@ export const REGISTRY_CHECKS: readonly { readonly files: readonly string[]; read
     test: "tests/decisions.test.ts",
     names: "both paths land|BATCH decision",
     typecheck: true,
+  },
+  // Round 28 (round 27's own report point 3): the source-scan tests import no changed module, so `vitest related`
+  // never finds them; a one-line move before `data = fixtureData(data, fx)` failed only premerge, 20 minutes on.
+  {
+    files: ["packages/logs/src/"],
+    test: "tests/fixture-data.test.ts",
+    names: ".",
+  },
+  {
+    files: ["packages/engine/src/", "packages/logs/src/", "packages/cli/src/", "packages/data/src/"],
+    test: "tests/assumption-readers.test.ts",
+    names: ".",
+  },
+  // Every relative link of the Markdown and every "<file>.ts <identifier>" in docs and sources (a second).
+  {
+    files: ["docs/", "packages/", "scripts/", "README.md", "CLAUDE.md", "data/README.md", "reference/README.md"],
+    test: "tests/doc-links.test.ts",
+    names: ".",
   },
 ];
 

@@ -22,7 +22,12 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    report point 3: a theme without one was built as a guess). A brief that
    names an accuracy lead checks it first: `node scripts/lead-status.ts
    <id@time | words>…` says whether docs/open-problems.md marks it fixed,
-   open, or both (round 23, the placement-cases report point 1).
+   open, or both (round 23, the placement-cases report point 1). Before
+   building a point, the round runs its quoted command at the round's base
+   (development logs only; one fixture where it takes `--all`): a point
+   that doesn't reproduce is closed as "already so" with the command's
+   output in its outcome (round 28, round 27's own report point 2: ten
+   minutes to find a `--kind MISSED` "printed nothing" already worked).
 3. Accuracy rules still apply to improvement rounds: tests stay green,
    snapshots only move with a reason, `node scripts/premerge.ts` before merging.
    A round may add a snapshot key that only describes (round 16, round 15's

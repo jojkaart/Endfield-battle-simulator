@@ -9,13 +9,19 @@
 //
 //   node scripts/journal.ts              rebuild docs/journal.md and docs/journal/README.md   (npm run journal)
 //   node scripts/journal.ts --check      fail if either is out of date or an entry is malformed (npm run journal:check)
-//   node scripts/journal.ts new "Title"  a new entry file for today, to fill in and rebuild  (npm run journal:new -- "Title")
+//   node scripts/journal.ts new "Title"  a new entry file for today, to fill in and rebuild  (npm run journal:new -- "Title");
+//                                        its number after every local branch's and worktree's entries of the day
+//   [--keep-from <ref>]                  build and --check: entries sharing a date and number (parallel branches,
+//                                        round 28) are renumbered by build, the ones <ref> (default HEAD; after a
+//                                        merge commit HEAD^1) has keeping theirs, and each renamed file's citations
+//                                        rewritten (`journal: renumbered …`, `journal: rewrote <path>` lines); --check
+//                                        fails on such a collision
 //   node scripts/journal.ts adopt [file] [--from REV]
 //       turns entries written the old way (`## YYYY-MM-DD: Title` blocks in a journal.md, conflict markers allowed)
 //       into entry files: each dated entry whose heading no entry file has yet. Default input: docs/journal.md;
 //       --from REV reads REV:docs/journal.md (e.g. MERGE_HEAD).                              (npm run journal:adopt)
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { printHelp } from "./usage.ts";
@@ -125,10 +131,38 @@ export function slugOf(title: string): string {
   return cut.slice(0, cut.lastIndexOf("-") > 20 ? cut.lastIndexOf("-") : 60).replace(/-+$/, "");
 }
 
-/** The file name for a new entry of `date`: the next sequence number after that date's entries. */
-export function newFileName(date: string, title: string, existing: Entry[]): string {
-  const seq = Math.max(0, ...existing.filter((e) => e.date === date).map((e) => e.seq)) + 1;
+/**
+ * The file name for a new entry of `date`: the next sequence number after that date's entries, and after the numbers
+ * `taken` elsewhere (round 28: two parallel branches each wrote a 2026-12-01-09 entry; `new` reads every local
+ * branch's and every worktree's docs/journal/ for them, seqsElsewhere).
+ */
+export function newFileName(date: string, title: string, existing: Entry[], taken: readonly number[] = []): string {
+  const seq = Math.max(0, ...existing.filter((e) => e.date === date).map((e) => e.seq), ...taken) + 1;
   return `${date}-${String(seq).padStart(2, "0")}-${slugOf(title)}.md`;
+}
+
+/**
+ * The renames that make a date's sequence numbers unique again (round 28): within each group of entries sharing a
+ * date and number, the ones `kept` names (the entries the merged-into side already had) keep theirs, and each other
+ * one takes the next number after its date's highest, in slug order; a group none of which `kept` names keeps its
+ * first by file name. Entries of a group all kept are left as they are (older ties: sorted by slug).
+ */
+export function renumberPlan(entries: readonly Entry[], kept: ReadonlySet<string>): { from: string; to: string }[] {
+  const groups = new Map<string, Entry[]>();
+  for (const e of entries) groups.set(`${e.date}-${e.seq}`, [...(groups.get(`${e.date}-${e.seq}`) ?? []), e]);
+  const top = new Map<string, number>();
+  for (const e of entries) top.set(e.date, Math.max(top.get(e.date) ?? 0, e.seq));
+  const out: { from: string; to: string }[] = [];
+  for (const g of [...groups.values()].filter((x) => x.length > 1)) {
+    const sorted = [...g].sort((a, b) => a.file.localeCompare(b.file));
+    const stay = sorted.some((e) => kept.has(e.file)) ? sorted.filter((e) => kept.has(e.file)) : sorted.slice(0, 1);
+    for (const e of sorted.filter((x) => !stay.includes(x))) {
+      const seq = (top.get(e.date) as number) + 1;
+      top.set(e.date, seq);
+      out.push({ from: e.file, to: e.file.replace(ENTRY_FILE, (_m, d: string, _n: string, slug: string) => `${d}-${String(seq).padStart(2, "0")}-${slug}.md`) });
+    }
+  }
+  return out;
 }
 
 /**
@@ -205,15 +239,77 @@ function readEntries(): Entry[] {
   return entries;
 }
 
-function build(): void {
+/** The entry files a ref's tree has (none when the ref doesn't resolve). */
+function entriesAt(ref: string): Set<string> {
+  try {
+    return new Set(execFileSync("git", ["ls-tree", "--name-only", `${ref}:docs/journal`], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).split("\n").filter(Boolean));
+  } catch {
+    return new Set();
+  }
+}
+
+/**
+ * The sequence numbers of `date` other branches and worktrees already use: every local branch's docs/journal/ and
+ * every worktree's (an entry written but not committed there yet).
+ */
+function seqsElsewhere(date: string): number[] {
+  const files = new Set<string>();
+  const git = (...args: string[]) => {
+    try {
+      return execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 << 20 });
+    } catch {
+      return "";
+    }
+  };
+  for (const ref of git("for-each-ref", "--format=%(refname)", "refs/heads").split("\n").filter(Boolean)) for (const f of entriesAt(ref)) files.add(f);
+  for (const line of git("worktree", "list", "--porcelain").split("\n")) {
+    const wt = /^worktree (.+)$/.exec(line)?.[1];
+    if (!wt || !existsSync(join(wt, "docs", "journal"))) continue;
+    for (const f of readdirSync(join(wt, "docs", "journal"))) files.add(f);
+  }
+  return [...files].flatMap((f) => {
+    const m = ENTRY_FILE.exec(f);
+    return m && m[1] === date ? [Number(m[2])] : [];
+  });
+}
+
+/**
+ * Renumbers entries whose date and number collide (renumberPlan, kept: the entries `keepRef` has), and rewrites each
+ * renamed file's name wherever a tracked file outside the hold-outs cites it. Prints `journal: renumbered <a> → <b>`
+ * and `journal: rewrote <path>` lines (scripts/merge.ts stages those paths).
+ */
+function renumber(keepRef: string): void {
+  const plan = renumberPlan(readEntries(), entriesAt(keepRef));
+  for (const { from, to } of plan) {
+    renameSync(join(dir, from), join(dir, to));
+    console.log(`journal: renumbered docs/journal/${from} → ${to} (its number was taken by an entry ${keepRef} has)`);
+    let cited: string[];
+    try {
+      cited = execFileSync("git", ["grep", "-l", "-F", from, "--", ".", ":!fixtures/holdout", ":!docs/journal.md", ":!docs/journal/README.md"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).split("\n").filter(Boolean);
+    } catch {
+      cited = []; // git grep exits 1 when nothing matches
+    }
+    for (const f of cited) {
+      const p = join(root, f);
+      if (!existsSync(p)) continue;
+      writeFileSync(p, readFileSync(p, "utf8").split(from).join(to));
+      console.log(`journal: rewrote ${f}`);
+    }
+  }
+}
+
+function build(keepRef = "HEAD"): void {
+  renumber(keepRef);
   const entries = readEntries();
   writeFileSync(journalPath, buildJournal(entries));
   writeFileSync(indexPath, buildIndex(entries));
   console.log(`journal: built docs/journal.md (${Math.min(RECENT, entries.length)} entries) and docs/journal/README.md (${entries.length})`);
 }
 
-function check(): void {
+function check(keepRef = "HEAD"): void {
   const entries = readEntries();
+  const clash = renumberPlan(entries, entriesAt(keepRef));
+  if (clash.length) throw new Error(`journal: ${clash.map((c) => c.from).join(", ")} share a date and number with an entry ${keepRef} has; run: npm run journal (it renumbers them)`);
   const stale = [
     [journalPath, buildJournal(entries)],
     [indexPath, buildIndex(entries)],
@@ -234,7 +330,7 @@ function check(): void {
 function create(title: string): void {
   if (!title.trim()) throw new Error('journal: usage: npm run journal:new -- "Title"');
   const date = new Date().toISOString().slice(0, 10);
-  const file = newFileName(date, title, readEntries());
+  const file = newFileName(date, title, readEntries(), seqsElsewhere(date));
   const text = [
     `## ${date}: ${title.trim()}`,
     "",
@@ -272,9 +368,12 @@ function adopt(args: string[]): void {
 
 function main(argv: string[]): void {
   mkdirSync(dir, { recursive: true });
-  const [cmd, ...rest] = argv;
-  if (cmd === undefined || cmd === "build") build();
-  else if (cmd === "--check" || cmd === "check") check();
+  const k = argv.indexOf("--keep-from");
+  const keepRef = k >= 0 ? argv[k + 1] : undefined;
+  if (k >= 0 && !keepRef) throw new Error("journal: --keep-from needs a ref (the merged-into side, e.g. HEAD^1 after a merge commit)");
+  const [cmd, ...rest] = k >= 0 ? [...argv.slice(0, k), ...argv.slice(k + 2)] : argv;
+  if (cmd === undefined || cmd === "build") build(keepRef);
+  else if (cmd === "--check" || cmd === "check") check(keepRef);
   else if (cmd === "new") create(rest.join(" "));
   else if (cmd === "adopt") adopt(rest);
   else throw new Error(`journal: unknown command ${cmd} (build, --check, new "Title", adopt [file] [--from REV])`);

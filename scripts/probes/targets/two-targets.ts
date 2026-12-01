@@ -1,3 +1,5 @@
+// Round 28: the import runs these checks as packages/logs/src/severaltargets.ts (severalTargetsScreen, with the kills'
+// Max HP multiples); this probe stays for the per-log listing.
 // Several targets under one enemy id, 2026-11-27 (status pairing round; fixture field severalTargets): per development
 // log, one operator's status event (an Arts Burst, a reaction, a Combustion tick) logged twice within a frame (one
 // enemy can't burst twice at once: two targets the same status reached), and its kills (hits capped at the HP left,

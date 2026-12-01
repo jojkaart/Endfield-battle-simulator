@@ -7,7 +7,9 @@
 // Arcane attack 2 → attack 3); and a verdict. A whole-game pause asks most of its length on every clock across it
 // (4d60's two stretches, engine assumption pause-holds `paused`); a phase the world runs through asks about nothing.
 
-import { readingOf, withCurveReading, type GameData } from "@efsim/engine";
+import { effectiveKit, FPS, readingOf, withCurveReading, type GameData, type OperatorKit } from "@efsim/engine";
+import { assembleCasts, replayStops } from "./castassembly.ts";
+import { placeHits } from "./logcasts.ts";
 import { awayWindows, killGaps } from "./enginecheck.ts";
 import { clockAt, type ClockWhy } from "./holds.ts";
 import { msOfFrame } from "./holdinputs.ts";
@@ -65,6 +67,109 @@ export function awayStretches(data: GameData, fx: LogFixture, assume: Readonly<R
     const verdict = !asks.length ? "no clock" : asks.every((a) => a < RUNS_ON_SHARE * len) ? "runs on" : asks.filter((a) => a >= PAUSE_ASK_SHARE * len).length * 2 > asks.length ? "pause" : "mixed";
     return { from: w.from, to: w.to, clocks, held: h ? clockAt(h, h.mid, w.to) - clockAt(h, h.mid, w.from) : null, basics, verdict };
   });
+}
+
+/**
+ * Two consecutive own landings of one cast (not detached) logged further apart than their kit frames by more than the
+ * stops of other operators' casts between them hold (round 28, the hover report point 2: 2ca3's 5 s hover past the
+ * data's idle was a whole-game pause of 3.96 s without a hit, under the away screen's 6 s, found by a probe):
+ * an unlogged hold of the caster's own clock. A pause holds every clock, the casters' too, so several operators'
+ * casts stretched by one length over one hitless stretch is a pause (the fixture's `pauses`).
+ */
+export interface StretchedCast {
+  readonly operator: string;
+  readonly skillId: string;
+  readonly basic: boolean;
+  /** The two landings (ms) and their hit ids with the landing's number. */
+  readonly from: number;
+  readonly to: number;
+  readonly fromHit: string;
+  readonly toHit: string;
+  /** Seconds: the log's gap, the kit frames' gap, the other operators' stops between, and what is left (extra). */
+  readonly log: number;
+  readonly frames: number;
+  readonly stops: number;
+  readonly extra: number;
+  /** Anyone's logged hits between, and the longest stretch without one (s). */
+  readonly between: number;
+  readonly longestGap: number;
+}
+
+/** A pair stretched by at least this (s) is listed (the probe's default). */
+export const STRETCH_MIN_S = 0.8;
+/** A basic attack's pair is listed only across a hitless stretch this long (s): basic strings stretch often (a pairing across swings). */
+export const STRETCH_GAP_S = 2;
+
+/** The casts of a log whose own landings are stretched (StretchedCast), from the placement's casts and their stops (scripts/probes/pauses/stretched-casts.ts, moved). */
+export function stretchedCasts(data: GameData, fx: LogFixture, min = STRETCH_MIN_S): StretchedCast[] {
+  data = fixtureData(data, fx);
+  const placement = placeHits(data, fx);
+  const kits = fx.team.flatMap((b): OperatorKit[] => {
+    const k = effectiveKit(data, b);
+    return k ? [k] : [];
+  });
+  const casts = assembleCasts(data, fx, placement, kits);
+  let stops: readonly { readonly start: number; readonly scales: readonly number[]; readonly operator: string }[] = [];
+  try {
+    stops = replayStops(data, kits, casts, casts).stops;
+  } catch {
+    stops = [];
+  }
+  // World frames the stops of others' casts take from [a, b): frames at scale < 1, weighted.
+  const held = (a: number, b: number, who: string) => {
+    let n = 0;
+    for (let f = a; f < b; f++) {
+      let m = 1;
+      for (const st of stops) if (st.operator !== who && f >= st.start && f < st.start + st.scales.length) m = Math.min(m, st.scales[f - st.start] as number);
+      n += 1 - m;
+    }
+    return n;
+  };
+  const out: StretchedCast[] = [];
+  for (const c of casts) {
+    const skill = kits.find((k) => k.operator === c.operator)?.skills.find((x) => x.skillId === c.skillId);
+    if (!skill || c.landings.length < 2) continue;
+    const own = c.landings
+      .flatMap((l) => {
+        const h = skill.hits.find((x) => x.id === l.hitId);
+        const kf = h?.frames?.[l.nth];
+        return h && !h.detached && kf !== undefined ? [{ l, kf }] : [];
+      })
+      .sort((a, b) => a.l.ms - b.l.ms);
+    for (let i = 1; i < own.length; i++) {
+      const [p, q] = [own[i - 1], own[i]] as [(typeof own)[number], (typeof own)[number]];
+      const log = (q.l.ms - p.l.ms) / 1000;
+      const frames = (q.kf - p.kf) / FPS;
+      const stopped = held(Math.round((p.l.ms * FPS) / 1000), Math.round((q.l.ms * FPS) / 1000), c.operator) / FPS;
+      const extra = log - frames - stopped;
+      if (extra < min) continue;
+      const times = [p.l.ms, ...fx.hits.filter((h) => h.t > p.l.ms && h.t < q.l.ms).map((h) => h.t), q.l.ms].sort((a, b) => a - b);
+      const longestGap = Math.max(0, ...times.slice(1).map((t, k) => t - (times[k] as number))) / 1000;
+      out.push({ operator: c.operator, skillId: c.skillId, basic: c.kind === "basic", from: p.l.ms, to: q.l.ms, fromHit: `${p.l.hitId}#${p.l.nth}`, toHit: `${q.l.hitId}#${q.l.nth}`, log, frames, stops: stopped, extra, between: times.length - 2, longestGap });
+    }
+  }
+  return out;
+}
+
+/** `zmdlogs away --casts`: per log, the stretched casts a pause would make (a non-basic cast's, or across a hitless stretch of STRETCH_GAP_S). */
+export function stretchedCastsView(data: GameData, logs: readonly DevFixture[], opts: { readonly min?: number; readonly progress?: (line: string) => void } = {}): string {
+  const min = opts.min ?? STRETCH_MIN_S;
+  const out = [
+    `Casts whose own landings are logged further apart than their kit frames, beyond the stops of others' casts between them, by ${min} s or more (an unlogged hold of the caster's clock): a non-basic cast's, or a basic one's across ${STRETCH_GAP_S} s or more without anyone's hit. Several operators' casts stretched by one length over one hitless stretch is a whole-game pause: the fixture's \`pauses\` (2ca3). Times in s:`,
+  ];
+  let n = 0;
+  for (const d of logs) {
+    opts.progress?.(`away --casts ${d.short}`);
+    const fd = fixtureData(data, d.fx);
+    const rows = stretchedCasts(fd, d.fx, min).filter((r) => !r.basic || r.longestGap >= STRETCH_GAP_S);
+    const pauses = d.fx.pauses?.length ? ` (the fixture's pauses: ${d.fx.pauses.map((p) => `${s(p.at)} s for ${s(p.ms)} s`).join(", ")})` : "";
+    for (const r of rows) {
+      n++;
+      out.push(`${d.short} ${s(r.from)}–${s(r.to)} ${operatorLabel(fd, r.operator)} ${shortSkill(r.skillId)} ${r.fromHit} → ${r.toHit}: log ${r.log.toFixed(2)}, frames ${r.frames.toFixed(2)}, others' stops ${r.stops.toFixed(2)}, extra ${r.extra.toFixed(2)}; ${r.between} hit(s) between, the longest gap ${r.longestGap.toFixed(2)}${pauses}`);
+    }
+  }
+  out.push("", `${n} stretched cast pair(s) in ${logs.length} log(s).`);
+  return out.join("\n");
 }
 
 /** `efsim zmdlogs away [<fixture…>|--all]`: each log's away stretches (awayStretches) and a count of the verdicts. */

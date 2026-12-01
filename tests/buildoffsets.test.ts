@@ -2,7 +2,7 @@
 // pending log suites): one operator's hits off by one tight factor all fight is a fit-build candidate; a spread-out
 // median isn't; a buildOverride, the fixture's openOffsets (round 27) or an OFFSETS_EXPLAINED entry accounts for one.
 import { describe, expect, it } from "vitest";
-import { factorBoundLines, factorBounds, factorStretches, factorStretchLines, isOffsetCandidate, offsetHitsOfRecords, offsetsView, screenOffsets, unexplainedOffsets, type HitRecord, type LogFixture, type OffsetHit } from "@efsim/logs";
+import { factorBoundLines, factorBounds, factorStretches, factorStretchLines, isOffsetCandidate, stretchEdges, offsetHitsOfRecords, offsetsView, screenOffsets, unexplainedOffsets, type HitRecord, type LogFixture, type OffsetHit } from "@efsim/logs";
 
 const hits = (operator: string, ratios: readonly number[]): OffsetHit[] => ratios.map((ratio) => ({ operator, ratio }));
 const tight = (operator: string, factor: number, n = 30) => hits(operator, Array.from({ length: n }, (_, i) => factor * (1 + ((i % 5) - 2) * 0.002)));
@@ -97,6 +97,21 @@ describe("fight-wide factors no fixture holds (round 17, the Arcane stage-factor
     expect(factorStretches(assumed)).toEqual([]);
     const mismatched = hits.map((h) => (h.value === 100 ? { ...h, class: "mismatch" as const, verdictReading: 100 } : h));
     expect(factorStretches(mismatched)).toHaveLength(1);
+  });
+
+  // Round 28 (the stages report point 3): the edges, the off hits inside and a ready stageFactors entry.
+  it("gives a stretch's edges and a stageFactors entry ending at the first hit after it", () => {
+    const withOff = [...hits, hit(12100, "chr_a", 1)];
+    const [st] = factorStretches(withOff);
+    if (!st) throw new Error("a stretch");
+    const e = stretchEdges(withOff, st);
+    expect(e.before).toMatchObject({ t: 5000, ratio: 1 });
+    expect(e.after).toMatchObject({ t: 20000, ratio: 1 });
+    expect(e.offInside.map((x) => x.t)).toEqual([12100]);
+    expect(e.entry).toMatchObject({ from: 10000, to: 20000, factor: 0.1 });
+    expect(e.entry.why).toMatch(/^14 of 15 hits from 10 s to 16\.500 s, 2 operators, at ×0\.1000 .*1 inside at another ratio/);
+    const lines = factorStretchLines({ operators: {} }, [{ short: "abcd", stretches: [st], records: withOff as unknown as HitRecord[] }], { edges: true });
+    expect(lines.some((l) => l.includes('stageFactors entry (rewriteFixture): {"from":10000,"to":20000,"factor":0.1,'))).toBe(true);
   });
 
   it("needs two operators and enough hits", () => {

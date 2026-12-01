@@ -352,9 +352,22 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   --kind short`: minutes) have a side lane: they run beside a long job,
   never beside a premerge, a test suite, another short job or a
   `--exclusive` job (timing runs: `with-lock --exclusive npm run bench`).
+  Round 28 (half a day's waits were short jobs behind short jobs, and a
+  short job waited out every premerge step queued since): a short job
+  queued ahead of a waiting premerge step, test suite or exclusive job
+  goes first (each premerge step takes the lock again), and a quick one
+  (3 min or less by its history: team-ab's identity check, smoke, a
+  merge's related tests) counts as arriving 15 min earlier. A premerge
+  suite step that passed at the same clean tree before (any worktree's
+  premerge or verify-at: the git directory's efsim-premerge-passes.jsonl)
+  isn't run again (`--no-reuse` runs it). snapshots:update writes into a
+  staging directory and replaces tests/snapshots/ by renames at the end,
+  so a job reading the tree meanwhile (a snapshot commit, accuracy
+  --compare) never sees an emptied file.
   Waiting lines go to stderr: at the start and once a minute, who holds
-  it, what is ahead and the estimated wait (from earlier runs' durations);
-  `node scripts/with-lock.ts --status` shows the queue. Wrap each job on
+  it, what is ahead and the estimated wait (the queue played forward from
+  earlier runs' durations); `node scripts/with-lock.ts --status` lists the
+  tickets in the order the lanes are expected to start them. Wrap each job on
   its own, never a batch script, and never in `timeout` (the wait counts
   against it): background mode with the Bash tool's own limit.
 - **Limits** (round 5: runs killed in the queue before doing any work):

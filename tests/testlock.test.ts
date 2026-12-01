@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimateWait, expectedMs, FAIR_MS, historyReport, jobLabel, limitAdvice, mayGo, PRIORITY_MS, queueOrder, SINGLE_SLOTS, waitingFor, type LockKind, type Ticket } from "../scripts/testlock.ts";
+import { estimateWait, expectedMs, FAIR_MS, historyReport, jobLabel, limitAdvice, mayGo, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, runSchedule, SINGLE_SLOTS, statusLines, waitingFor, type LockKind, type Ticket } from "../scripts/testlock.ts";
 import { batchWarning } from "../scripts/with-lock.ts";
 
 const MIN = 60_000;
@@ -87,6 +87,44 @@ describe("the short lane", () => {
     expect(jobLabel(["npx", "vitest", "related", "--run", "packages/logs/src/x.ts"])).toBe("vitest related");
     expect(jobLabel(["npx", "vitest", "run", "tests/a.test.ts"])).toBe("vitest files");
     expect(jobLabel(["/usr/bin/node", "/x/scripts/measure.ts", "--with", "a"])).toBe("measure.ts");
+  });
+});
+
+// Round 28 (the hover report point 4; the history: half the day's waits short jobs behind short jobs).
+describe("short jobs between premerge steps, quick jobs first", () => {
+  const goes = (ts: Ticket[], pid: number) => mayGo(queueOrder(ts), ts.find((t) => t.pid === pid) as Ticket);
+
+  it("lets a short job queued before a premerge's next step go first, and the step wait for it", () => {
+    // The short job waited through step 1 (the premerge held then); step 2 arrives after it.
+    const ts = [ticket(2, "short", 5 * MIN), ticket(4, "premerge", 12 * MIN)];
+    expect(goes(ts, 2)).toBe(true);
+    expect(goes(ts, 4)).toBe(false);
+    expect(waitingFor(queueOrder(ts), ts[1] as Ticket).map((t) => t.pid)).toEqual([2]);
+    // The same before a test suite (snapshots) and an exclusive job; never beside one that holds the lock.
+    expect(goes([ticket(2, "short", 5 * MIN), ticket(4, "tests", 12 * MIN)], 2)).toBe(true);
+    expect(goes([ticket(2, "short", 5 * MIN), ticket(4, "job", 6 * MIN, undefined, { exclusive: true })], 2)).toBe(true);
+    expect(goes([ticket(4, "premerge", 12 * MIN, 13 * MIN), ticket(2, "short", 5 * MIN)], 2)).toBe(false);
+    // A long job queued after it doesn't wait for it (it may run beside a short job anyway).
+    expect(goes([ticket(2, "short", 5 * MIN), ticket(4, "job", 3 * MIN)], 4)).toBe(true);
+  });
+
+  it("puts a quick short job (by its expected time) ahead of longer short jobs, with aging", () => {
+    const measure = (pid: number, arrival: number) => ticket(pid, "short", arrival, undefined, { expected: 8 * MIN });
+    const teamAb = (pid: number, arrival: number) => ticket(pid, "short", arrival, undefined, { expected: 1 * MIN });
+    expect(order([measure(1, 0), measure(2, 1 * MIN), teamAb(3, 5 * MIN)])).toEqual([3, 1, 2]);
+    expect(order([measure(1, 0), teamAb(3, QUICK_HEAD_START + MIN)])).toEqual([1, 3]);
+    expect(QUICK_MS).toBeLessThan(5 * MIN);
+  });
+
+  it("plays the queue forward: the side lane's jobs start between the main lane's", () => {
+    const history = [
+      { key: "premerge:vitest", ms: 7 * MIN },
+      { key: "short:measure.ts", ms: 5 * MIN },
+    ];
+    const ts = [ticket(1, "premerge", 0, 0, { label: "vitest" }), ticket(2, "short", 1 * MIN, undefined, { label: "measure.ts" }), ticket(3, "premerge", 2 * MIN, undefined, { label: "vitest" })];
+    const starts = runSchedule(queueOrder(ts), history, 0);
+    expect([1, 2, 3].map((pid) => (starts.get(ts.find((t) => t.pid === pid) as Ticket) as number) / MIN)).toEqual([0, 7, 12]);
+    expect(statusLines(queueOrder(ts), history, 0).map((l) => / pid (\d+)$/.exec(l)?.[1])).toEqual(["1", "2", "3"]);
   });
 });
 

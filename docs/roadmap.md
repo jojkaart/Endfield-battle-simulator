@@ -16,17 +16,18 @@ below ([review-2026-10.md](review-2026-10.md)).
   the design.md split (12–14, friction round 2); next the accuracy scoreboard (11),
   more open readings registered as kit assumptions (tests 101, 102, 108),
   and a cheaper basic-attack start for the rule driver (now most of a run).
-- **Friction rounds** ([friction/](friction/README.md)): rounds 1–27
-  done (round 27, 2026-12-01: a log refresh as a checked sequence
-  (`zmdlogs candidates`, `screen --export`, import from the cache into
-  fixtures/pending/ with its offsets screen, `holdout-split.ts draw
-  --seed`, a fixture's `openOffsets`, the tests over every log run by
-  snapshots:update), `groups --runs`, `replay --targets`, `hits
-  --cache-dir` / `hitsOf`, measure's offsets undone, the paperwork's
-  forms); the backlog
-  ([2026-12-01-backlog-after-round-27.md](friction/2026-12-01-backlog-after-round-27.md):
-  the older zmdlogs views into modules, a LogRun, one loggedLanding,
-  KEPTPAST, `--changed replay`, the profile reader against a real list; its
+- **Friction rounds** ([friction/](friction/README.md)): rounds 1–28
+  done (round 28, 2026-12-01: the test lock's queue (short jobs between
+  premerge steps, quick ones first, `--status` in run order), a premerge
+  suite skipped at a tree it passed, snapshots staged, journal numbers
+  unique across branches, `fit-build --skill-levels`, skill buffs at
+  another level, the import's several-targets screen, `casts --joins`,
+  `away --casts`, `offsets --edges`, `scripts/data-ls.ts`, a stage's
+  params in its text, the ZMDLogs detail's shape); the backlog
+  ([2026-12-01-backlog-after-round-28.md](friction/2026-12-01-backlog-after-round-28.md):
+  the older zmdlogs views into modules, new globs for a held version, the
+  profile reader against a real list, a buff's carrier at import,
+  `gamedata stages --params`; its
   accuracy list round 25's
   and chance triggers from the log, a kept cast's pending jumps: the casts made before their cooldown (26) and the logged
   crits no landing takes (1027; done 2026-11-28: a landing takes its

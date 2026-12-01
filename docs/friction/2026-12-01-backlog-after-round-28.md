@@ -1,10 +1,10 @@
-# Backlog after improvement round 27 (2026-12-01)
+# Backlog after improvement round 28 (2026-12-01)
 
-Task: the points of the reports round 27 read (docs/friction-done/2026-12-01-round-27.md lists them) that round 27
-didn't do. Round 26's backlog points 1 and 7–13 are carried (point 1 hit again by round 27's own work: seven options
-added to zmdlogs' one options object); points 2–6, carried twice without a new report, are parked. Point 9 is new:
-the part of the 1.7 log refresh report's point 3 no round without network can do. The accuracy list is round 26's,
-its build-offset entry updated for the fixtures' `openOffsets`. Round 27 had every file to itself.
+Task: the points of the reports round 28 read (docs/friction-done/2026-12-01-round-28.md lists them) that round 28
+didn't do. Round 27's backlog points 1, 8 and 9 are carried (point 1 hit again by round 28's own work, point 8 by the
+stages report point 1, point 9 by round 27's own report point 1); points 2–7, carried twice without a new report, are
+parked. Points 4 and 5 are new (the 1.7 builds report point 3, the stages report point 2's rest). The accuracy list is
+round 27's with three entries added at its end. Round 28 had every file to itself.
 
 A branch that closes a point adds a line under it: "Closed by <branch>, <commit>: how".
 
@@ -35,99 +35,11 @@ A branch that closes a point adds a line under it: "Closed by <branch>, <commit>
   older views' move); backlog after round 25, point 1;
   docs/friction-done/2026-11-28-round-25-friction.md point 3 (the per-subcommand parse: `--kind` means three things);
   hit again by round 27's own work (seven options added to zmdlogs' one options object; import's export file named
-  --export-file because screen's --export is a boolean); backlog after round 26, point 1.
+  --export-file because screen's --export is a boolean); backlog after round 26, point 1; hit again by round 28's own work (four options added to zmdlogs' one options object: casts, edges, joins, skill-levels); backlog after round 27, point 1.
 - **Round 27:** `candidates` is a module (zmdlogs/candidates.ts); `--kind` is now checked where it is a hit kind
   (hitexport.ts HIT_RECORD_KINDS) and a skill kind (`instances`), beside `decisions`' line kinds, each by hand.
 
-## 2. The replay has no run object: every entry point takes the data and the fixture apart
-
-- **What happened:** "every reader of game data in a replay takes the fixture's version" meant finding where a fixture
-  and the GameData meet: 109 exported functions of packages/logs take `(data, fx)` or a list of fixtures. The
-  per-version round inserted `data = fixtureData(data, fx)` into each with a scratch script, handled 20 list-taking
-  views by hand, then wrote a source-scanning test (tests/fixture-data.test.ts). About two hours.
-- **Cause:** the game data, the fixture and the readings travel as separate arguments through every function; nothing
-  holds "the run" whose properties (version, readings, curve) could be decided once.
-- **Suggestion:** a `LogRun` (`{ data, fx, assume }`, made once by `logRun(data, fx, assume)`: fixtureData, the
-  readings, the curve) taken by the public entry points (placeHits, logBuffReplay, checkLog, composeCheck, the views),
-  the inner functions reading `run.data`; the source-scan test then shrinks to "no exported function takes a bare
-  GameData and a fixture". Incremental: the views first (they only pass data on). A move: `node scripts/identity.ts`.
-- **Needs:** packages/logs/src/*.ts (logcheck.ts, logcasts.ts, buffreplay.ts, snapshotentry.ts, views.ts first),
-  tests/fixture-data.test.ts, tests/assumption-readers.test.ts.
-- **Why it helps:** the next run-wide property (a stage, a second enemy's data) is one field, not 109 edits.
-- **From:** docs/friction-done/2026-12-01-data-per-game-version.md point 1; backlog after round 26, point 7.
-
-## 3. What the log check reads of the BuffData files isn't in GameData
-
-- **What happened:** the Lustrous Carmine change (stackingType 4 → 1) acts through logeffects.ts `countedInstances`,
-  which reads the raw BuffData file through `buffFile(id)` behind an id-keyed module cache; `listedOnce`, `loggedNames`,
-  `notAClock` and `layerVariants` do the same. A version reached them only by threading a parameter through 45 call
-  sites. Round 26 made a module-level cache Map in packages/data/src a lint error (eslint.config.js: versionCache() or
-  a disable comment saying why the key is version-proof); the compiled facts are the part left.
-- **Cause:** the log check reads facts about logged buffs straight from the files, outside the compiled GameData.
-- **Suggestion:** compile what the log check reads of every listed BuffData file (stacking, damage mask and elements,
-  attribute skill types, affixes) into GameData once (a `logBuffs` section, a few hundred kB), so those helpers read
-  `data.logBuffs[id]`; `efsim gamedata diff` then sees those facts too.
-- **Needs:** packages/data/src/gameData.ts, packages/data/src/buffData.ts, packages/logs/src/logeffects.ts,
-  replayedhits.ts, enginecheck.ts, holds.ts, holdinputs.ts. A move: identity (compiled data and replays).
-- **Why it helps:** the version (and a `--kit` variant) follows the data object.
-- **From:** docs/friction-done/2026-12-01-data-per-game-version.md point 2 (the logBuffs section); backlog after round 26, point 8.
-
-## 4. A logged hit's landing is decided in three places
-
-- **What happened:** 6339's 11.31 s twin final, placed right, still read as a slash: the placement (PlacedHit.sameAs)
-  said "twin", but pairKitLandings (landingpairs.ts) paired the twin with a free unlogged slash first; then
-  replayrun.ts tailCuts' `free` guard counted twins as "a logged hit no cast holds". About 40 minutes with `hits --json`
-  dumps.
-- **Cause:** "a logged hit's landing" is decided in the placement refs, pairKitLandings' free pairing and
-  BuffReplay.landing's sameAs fallback, and "held by a cast" in tailCuts' heldBy, none sharing the twin set.
-- **Suggestion:** one function in landingpairs.ts, `loggedLanding(hit)`: pinned ref, else the twin's (per-target
-  fights), else the free pairing; BuffReplay.landing, loggedShownLandings and tailCuts' heldBy read it; `zmdlogs hits
-  --json`'s landing says how it was found (`ref`, `twin`, `free`). A move where it changes no pairing: identity.
-- **Needs:** packages/logs/src/landingpairs.ts, buffreplay.ts, replayrun.ts, views.ts, hitexport.ts.
-- **Why it helps:** a twin rule changes one place; a pairing like 6339's shows in one line.
-- **From:** docs/friction-done/2026-12-01-several-targets-ranked.md point 1; backlog after round 26, point 9.
-
-## 5. A kept previous cast's hits past its own jumps land silently
-
-- **What happened:** 543f's replay landed Kay's 5.64 s combo's 4–6 m and under-4 m hits (replay-only, +0.5% of the
-  fight), though the far path's jump skips them: her attack 3 placed one frame after the combo kept the combo's
-  future (castSkill `keepPrevious`), and a cast no longer the operator's current one never takes its scheduled jumps
-  (casting.ts takeJump). Found with a measure, the totals view and two scratch scripts tracing `stateAt(f).scheduled`;
-  the only trace was a TAILKEPT line naming the wrong landing.
-- **Cause:** keepPrevious keeps every scheduled item of the old cast, its pending jumps' skipped part included.
-- **Suggestion:** a decisions line (KEPTPAST: a kept cast's hit past a jump it will never take; decisionsview.ts from
-  the replay's scheduled items at the keep), so the cases are listed before the engine's fix (the accuracy list's
-  "A kept cast's pending jumps").
-- **Needs:** packages/logs/src/decisionsview.ts, packages/logs/src/replayrun.ts (the record at the keep).
-- **Why it helps:** every skill with a jump whose cast is kept (Rossi's sequences, Arclight, Pogranichnik's paths)
-  shows where it lands the skipped part's hits.
-- **From:** docs/friction-done/2026-12-01-kay-combo-paths.md point 1 (the KEPTPAST line); backlog after round 26, point 10.
-
-## 6. A skill's default SP on its first hit, on exclusive paths
-
-- **What happened:** Kay's new path hits got no SP: the loader fills a hit's SP from the data only when the data's SP
-  places add up to the skill's (kits.ts `spPlaced`), else the engine gives the skill's atb to its first hit, which
-  the jumped paths drop. Round 26's `efsim kit` prints each hit's SP and the default ("SP: no hit names it, …: a path
-  that skips that hit gives none"); the loader says nothing.
-- **Suggestion:** the loader warns (or requires `sp` on each hit) where a skill's hits lie on paths a conditional jump
-  makes exclusive (paths.ts playedSpans) and only the first would get the SP.
-- **Needs:** packages/data/src/kits.ts, packages/engine/src/timeline/paths.ts (read only).
-- **Why it helps:** the SP decides teammates' layers (af7c 222 → 353 plain largely on it); a silent default costs a
-  measure round.
-- **From:** docs/friction-done/2026-12-01-kay-combo-paths.md point 2 (the loader's warning); backlog after round 26, point 11.
-
-## 7. A replay-side rule has no narrow measure
-
-- **What happened:** a three-variant measure of every log waited 40+ minutes in the queue while two `--logs` measures
-  ran at once; only a kit-only diff is scoped to its logs (kitReach), and `--changed placement` only for placement.
-  Round 26: a long queue prints the narrower form at queue time (narrowerLines).
-- **Suggestion:** `measure --changed replay`: the logs whose replay records differ (identity's per-log hashes, cached
-  by the answer cache), then only those measured, outside the lock at three or fewer.
-- **Needs:** scripts/measure.ts, scripts/measure-worker.ts (identityOf).
-- **Why it helps:** the loop for a rule touching one operator stays minutes.
-- **From:** docs/friction-done/2026-12-01-purrchena.md point 3; backlog after round 26, point 12.
-
-## 8. New globs for a version a checkout already holds
+## 2. New globs for a version a checkout already holds
 
 - **What happened:** Kay's SkillData wasn't fetched until her globs were in tables.json and fetch-data.ts ran, which
   writes the main checkout's data/ in place (a running measure's data). The per-version round sends a new version's
@@ -137,9 +49,9 @@ A branch that closes a point adds a line under it: "Closed by <branch>, <commit>
   overlay) for analysis, from the pins cache.
 - **Needs:** scripts/fetch-data.ts, data/README.md.
 - **Why it helps:** a new operator's analysis starts at once and can't disturb a running measure.
-- **From:** docs/friction-done/2026-11-28-game-1-7-data-and-kay.md point 3 (new globs for a held version); backlog after round 26, point 13.
+- **From:** docs/friction-done/2026-11-28-game-1-7-data-and-kay.md point 3 (new globs for a held version); backlog after round 26, point 13; docs/friction-done/2026-12-01-stages.md point 1 (an unfetched file's text for analysis: new globs, as data-ls --show reads one file); backlog after round 27, point 8.
 
-## 9. The profile list reader is unchecked against a real list
+## 3. The profile list reader is unchecked against a real list
 
 - **What happened:** round 27 built `zmdlogs candidates` (packages/logs/src/candidates.ts) and `zmdlogs screen
   --export` with no network: the profile list's shape is docs/data-sources.md's description ("`bosses[].rows`:
@@ -155,11 +67,52 @@ A branch that closes a point adds a line under it: "Closed by <branch>, <commit>
 - **Needs:** packages/logs/src/candidates.ts, packages/logs/src/screen.ts (screenExport), tests/log-refresh.test.ts;
   the network (zmdlogs.com).
 - **Why it helps:** the refresh's list stage gives its counts on the first run instead of "unread rows".
-- **From:** docs/friction-done/2026-12-01-1-7-log-refresh.md point 3 (the reader checked against a real list).
+- **From:** docs/friction-done/2026-12-01-1-7-log-refresh.md point 3 (the reader checked against a real list); docs/friction-done/2026-12-01-round-27-friction.md point 1 (the export's and the profile list's shapes, recorded once cached); backlog after round 27, point 9.
+
+## 4. A logged buff's carrier isn't kept at import
+
+- **What happened:** aff7's every operator read ×0.988 after 23.4 s, e49e's ×0.80–0.87 over 92–108 s: the log lists the
+  target's own buffs on each hit (buff_eny_…_atk_up, zone `atk`), and the check added them to the hitter's ATK as
+  log-only effects. The builds round fixed it in logeffects.ts by the `buff_eny_` prefix with no team source; `groups`
+  had printed it as a buff "no kit models", not as the wrong side.
+- **Cause:** LogEffect has no carrier (on the attacker or on the target), so the check can't tell an enemy's own ATK
+  from a team ATK buff except by the buff's name.
+- **Suggestion:** keep the carrier at import (`on: "attacker" | "target"`, from the detail's buff lane's
+  `targetCharacterKey`: tests/helpers/zmdlogs-shapes.json has `timelineEvents[].targetCharacterKey`), drop
+  target-carried attacker-side zones by it in place of the prefix rule, and have the `groups` "log-only buffs" line
+  name a target-carried attacker-side entry as such. The fixtures gain the field by a re-import from the raw cache
+  (development logs' details are cached; the hold-outs' through holdout-refresh.ts): a move where the prefix rule and
+  the carrier agree, else a verdict change (measure).
+- **Needs:** packages/logs/src/zmdlogs.ts (import), schemas/log-fixture.schema.json, packages/logs/src/logeffects.ts,
+  the fixtures (re-import), tests/zmdrefresh.test.ts.
+- **Why it helps:** a stage or boss buff on the enemy (several Hard stages "gain ATK") stops reading as a fight-wide
+  factor on the team without a name rule.
+- **From:** docs/friction-done/2026-12-01-1-7-builds.md point 3 (carried whole: the carrier at import).
+
+## 5. No listing of every stage with a paramList key
+
+- **What happened:** to see Tower 24's rule the stages agent wrote scratch/atbkeys.ts listing every stage's SP-looking
+  params beside the feature line naming each placeholder; that listing found Tower 21's "SP Regen Rate: {atb:0%}" and
+  Tower 25's `atb` meaning something else. Round 28's `gamedata enemy` fills one enemy's stages' params into their
+  text and marks the keys the project reads; a listing across stages is left.
+- **Suggestion:** `efsim gamedata stages --params <key|text>`: every DungeonTable stage with such a key, its value and
+  the feature line naming it filled (packages/cli/src/enemyview.ts stageParams / fillParams), the keys read marked.
+- **Needs:** packages/cli/src/enemyview.ts, packages/cli/src/gamedata.ts, packages/cli/src/commands/gamedata.ts.
+- **Why it helps:** a key read with the wrong meaning (Tower 25's `atb`) shows across the tower in one command.
+- **From:** docs/friction-done/2026-12-01-stages.md point 2 (the listing across stages).
 
 ## Parked
 
 A new report that hits one brings it back with its full text from there.
+
+Points 2, 3, 4, 5, 6, 7 of docs/friction-done/2026-12-01-backlog-after-round-27.md (full text there under the same number), carried twice without a new report:
+
+- 2. The replay has no run object: every entry point takes the data and the fixture apart.
+- 3. What the log check reads of the BuffData files isn't in GameData.
+- 4. A logged hit's landing is decided in three places.
+- 5. A kept previous cast's hits past its own jumps land silently.
+- 6. A skill's default SP on its first hit, on exclusive paths.
+- 7. A replay-side rule has no narrow measure.
 
 Points 2, 3, 4, 5, 6 of docs/friction-done/2026-12-01-backlog-after-round-26.md (full text there under the same number), carried twice without a new report:
 
@@ -393,3 +346,18 @@ Suggestions declined for good, with why: a later round doesn't rebuild them.
   fight; fixed there only where the landings decide the path, drivers.ts). Running the kept cast's pending jumps on its
   kept items at once (jumpCast over the kept part, as castJumps' plannedLandings does), or dropping the items a pending
   jump skips, changes engine timing: smoke, team-ab, measure.
+- **missedCasts' trials over every step** (docs/friction-done/2026-12-01-typhoeus-hover-pause.md point 3): a missed
+  shot's trial (replayrun.ts missedCasts) makes only the cast steps between the operator's previous cast and the need,
+  so a hidden hold, a break hold, a whole-game pause, a Stagger step or a battle event in that span doesn't hold its
+  state (round 28 wrote it into the function's comment). One step function shared with replayOnce's loop and the
+  trial run over `r.steps.slice(i + 1, j)` moves the missed shots where such a step lies between: measure.
+- **8056's stretched basic strings at 62–68 s** (round 28's `zmdlogs away --all --casts`): Si's attack 1 (62.55 →
+  67.09 s) and Laevatain's attack 2 (63.96 → 68.60 s) each stretched about 4.3 s past their frames with no stop
+  between, over one stretch whose longest hitless gap is 2.38 s: the shape of 2ca3's whole-game pause (two operators'
+  casts by one length), or a pairing across swings. `zmdlogs clocks 8056 --around`/`worldtime 8056 62 69 --holds`
+  first; a fixture `pauses` entry moves verdicts: measure.
+- **Tower 24's born buff has BuffData upstream** (round 28's `node scripts/data-ls.ts buff_tower_023`): the 1.7 pins
+  hold Json/BuffData/buff_tower_023_no_guard_on_consume_inflict_enemy.json and four other buff_tower_023 files, none
+  fetched; the stages round hand-modelled the rule from the feature text (packages/data/src/stageRules.ts). The lead
+  adds the glob to packages/data/tables.json and runs fetch-data in the main checkout; then the rule against the file
+  (a data change: identity, measure).

@@ -14,6 +14,7 @@ import {
   followUpsView,
   holdsSteps,
   awayView,
+  stretchedCastsView,
   battleIdOf,
   buffsView,
   burstsView,
@@ -87,6 +88,9 @@ import {
   timingReport,
   totalsAllReport,
   totalsView,
+  readLogFixture,
+  severalTargetsLines,
+  severalTargetsScreen,
 } from "@efsim/logs";
 import { readFileSync } from "node:fs";
 import { withCurveReading } from "@efsim/engine";
@@ -262,6 +266,8 @@ export default command({
                 [--levels]                Also the operator's level (each level row with its promotion) with every
                                           node count and weapon level: an export whose level is in doubt (99fb's
                                           Purrchena at level 1)
+                [--skill-levels]          Also each skill group's level 1–12 as a single change (a roster entry
+                                          without skill levels: the virtual Endministrator's assumed 12s, 1b17)
   efsim zmdlogs offsets <fixture…|--all>  The build-offset screen: per log and operator, the median of logged ÷ the
                                           primary reading over non-crit kit hits and the share within 1% of it; a
                                           tight median off by 0.3% and 2 damage or more (*) is one factor all fight
@@ -272,6 +278,9 @@ export default command({
                                           every one)
                 [--bound]                 Also per operator and event the factor interval that puts every clean
                                           hit within ±1 (empty: no one factor; the factor fitting most)
+                [--edges]                 Under each fight-wide factor stretch: the hit before it and the first after
+                                          at another ratio, the hits inside at another ratio, and a ready
+                                          stageFactors entry (from, to: the first hit after, factor, a why skeleton)
   efsim zmdlogs scales <fixture> <op>     Multiplier each logged hit of an operator implies
   efsim zmdlogs find-scales <fixture> <op> Skill values (keys) that explain each logged event
   efsim zmdlogs casts <fixture>           The placement in time order: each logged hit with the cast, slot and
@@ -284,6 +293,9 @@ export default command({
                                           on a HIT that is another target's landing of its slot, the twin rule
                                           (value, used; several targets: batch with its targets per landing,
                                           later); REALIGN lines: what the realignment by value did with a cast's key
+                [--joins]                 On every HIT that joined a cast placed before it, the join's rule, times
+                                          and inputs (the newer cast that superseded it, how far past its next
+                                          slot's frame, on its way), not only the late ones --choices prints
                 [--passes]                Instead: each placement pass's casts (CAST, DISTINCT) and the stops the
                                           second pass read (STOP: pass 1's casts' and the unplaced cast events'),
                                           beside the final placement's own: what a rule reading stops read
@@ -471,6 +483,10 @@ The log itself (query.ts; no replay of buffs; every view takes ids such as 0c14 
                                           hold placed inside it, each operator's basic step across it, and a
                                           verdict (pause: the clocks ask half its length or more; runs on: about
                                           nothing); a count over the logs (--assume: under another reading)
+                [--casts] [--min s]       Instead: the casts whose own landings are logged further apart than their
+                                          kit frames beyond others' stops between (default 0.8 s; a basic one's only
+                                          across 2 s without a hit): a pause shorter than an away stretch shows as
+                                          several operators' casts stretched by one length (2ca3; the fixture's pauses)
   efsim zmdlogs worldtime <fixture> <from s> <to s>  The world's time between two log moments under the time
                                           stops of the replay's casts (placed, from cast events, inferred), and the
                                           stops between (operator, skill, frames, lowest scale): the hold
@@ -562,6 +578,7 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
     layers: { type: "string" },
     pairs: { type: "boolean", default: false },
     levels: { type: "boolean", default: false },
+    "skill-levels": { type: "boolean", default: false },
     listed: { type: "string" },
     all: { type: "boolean", default: false },
     event: { type: "string" },
@@ -591,6 +608,7 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
     rows: { type: "boolean", default: false },
     choices: { type: "boolean", default: false },
     passes: { type: "boolean", default: false },
+    joins: { type: "boolean", default: false },
     "against-holds": { type: "boolean", default: false },
     dropped: { type: "boolean", default: false },
     clusters: { type: "boolean", default: false },
@@ -598,6 +616,8 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
     "at-cast": { type: "string" },
     side: { type: "string" },
     min: { type: "string" },
+    casts: { type: "boolean", default: false },
+    edges: { type: "boolean", default: false },
     bound: { type: "boolean", default: false },
     holds: { type: "boolean", default: false },
     without: { type: "string" },
@@ -806,6 +826,7 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
       const named = args.slice(1);
       if (!named.length && !values.all) throw new Error("zmdlogs away takes fixtures (ids such as 4d60) or --all (every verified and pending development log; --assume id=reading)");
       if (named.length && values.all) throw new Error("zmdlogs away: fixtures or --all, not both");
+      if (values.casts) return stretchedCastsView(data(), devFixtures(named.length ? { ids: named } : {}), { ...(values.min !== undefined ? { min: Number(values.min) } : {}), progress });
       return awayView(data(), devFixtures(named.length ? { ids: named } : {}), { assume, progress });
     }
     if (sub === "ends") {
@@ -920,7 +941,7 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
       // Round 24 (the placement-paths report point 1): the passes and the stops each read.
       if (sub === "casts" && values.passes) return passesView(data(), fx, { ...filter, ...(Object.keys(assume).length ? { assume } : {}) });
       if (values["against-starts"] !== undefined && (sub !== "replay" || !values["trace-trigger"].length)) throw new Error("zmdlogs replay --against-starts <regex> goes with --trace-trigger <owner:id> (the trigger whose firings make the game buff)");
-      return sub === "casts" ? castsReport(data(), fx, { ...filter, rules: values.choices }) : replayReport(data(), fx, { ...filter, ...(values["against-starts"] !== undefined ? { againstStarts: new RegExp(values["against-starts"]) } : {}), buffs: keyed(values["kit-buff"]), trace: [...keyed(values["trace-buff"]), ...values["trace-trigger"].map((x) => `trigger:${x}`), ...values["trace-stack"].map((x) => `stack:${stackSpec(x)}`)], assume, stops: values.stops, sp: values.sp, againstLanes: values["against-lanes"], windows: values.windows.map((o) => operatorNamed(data(), o)), targets: values.targets });
+      return sub === "casts" ? castsReport(data(), fx, { ...filter, rules: values.choices, joins: values.joins }) : replayReport(data(), fx, { ...filter, ...(values["against-starts"] !== undefined ? { againstStarts: new RegExp(values["against-starts"]) } : {}), buffs: keyed(values["kit-buff"]), trace: [...keyed(values["trace-buff"]), ...values["trace-trigger"].map((x) => `trigger:${x}`), ...values["trace-stack"].map((x) => `stack:${stackSpec(x)}`)], assume, stops: values.stops, sp: values.sp, againstLanes: values["against-lanes"], windows: values.windows.map((o) => operatorNamed(data(), o)), targets: values.targets });
     }
     if (sub === "totals") {
       const top = values.top !== undefined ? { top: Number(values.top) } : {};
@@ -1005,10 +1026,10 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
       if (values.operator.length !== 1) throw new Error("zmdlogs assumed takes one --operator <op> (an id, its name or part of the id) and optional fixtures (--kind <set>, --top n)");
       return assumedCliReport(data, values.operator[0] as string, selection, { workers: values.workers, ...(values.kind !== undefined ? { kind: values.kind } : {}), ...(values.top !== undefined ? { top: Number(values.top) } : {}), cache: !values["no-cache"], assume, progress });
     }
-    if (sub === "offsets") return offsetsReport(data, selection, { workers: values.workers, operators, ...(values.top !== undefined ? { top: Number(values.top) } : {}), cache: !values["no-cache"], assume, bound: values.bound, progress });
+    if (sub === "offsets") return offsetsReport(data, selection, { workers: values.workers, operators, ...(values.top !== undefined ? { top: Number(values.top) } : {}), cache: !values["no-cache"], assume, bound: values.bound, edges: values.edges, progress });
     if (sub === "fit-build") {
       if (args.length !== 2 || !arg || values.operator.length !== 1) throw new Error("zmdlogs fit-build takes one fixture file and one --operator <op> (--top n, --no-foods)");
-      return fitBuildReport(data(), readDevFixture(arg), values.operator[0] as string, { ...(values.top !== undefined ? { top: Number(values.top) } : {}), foods: !values["no-foods"], assume, pairs: values.pairs, levels: values.levels });
+      return fitBuildReport(data(), readDevFixture(arg), values.operator[0] as string, { ...(values.top !== undefined ? { top: Number(values.top) } : {}), foods: !values["no-foods"], assume, pairs: values.pairs, levels: values.levels, skillLevels: values["skill-levels"] });
     }
     if ((sub === "scales" || sub === "find-scales") && arg && op) {
       const fx = readDevFixture(arg);
@@ -1054,6 +1075,9 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
     const missing = missingEnemyFacts(data(), enemy);
     const out = [`wrote ${file}${fetchedNote.length ? ` (fetched ${fetchedNote.join(" and ")} once; cached in ${rawDir()})` : " (from the cache: nothing fetched)"}`];
     if (missing.length) out.push(`the enemy ${enemy} lacks in the data: ${missing.join("; ")} (efsim gamedata enemy ${enemy})`);
+    // Round 28 (the 1.7 builds report point 4): several targets under one id, from the hits alone, before any check.
+    const written = readLogFixture(file);
+    out.push(...severalTargetsLines(written, severalTargetsScreen(data(), written)));
     // Round 27 (the 1.7 log refresh report point 1): the new log's offsets screen now, not after a failed snapshots run.
     if (!values["no-offsets"] && !file.includes("/multi-target/")) {
       process.stderr.write(`zmdlogs import: the build-offset screen of the new log (a replay: seconds to a minute; --no-offsets skips it)\n`);

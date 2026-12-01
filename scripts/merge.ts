@@ -50,6 +50,14 @@ export interface MergeResult {
   readonly left: readonly string[];
 }
 
+/** The files a journal rebuild rewrote outside docs/journal/ (its `journal: rewrote <path>` lines: a renumbered entry's citations). */
+export function journalTouched(output: string): string[] {
+  return output.split("\n").flatMap((l) => {
+    const m = /^journal: rewrote (.+)$/.exec(l);
+    return m ? [m[1] as string] : [];
+  });
+}
+
 /** What to do with the conflicted files: rebuild the journal, take our snapshots, leave the rest. */
 export function classify(conflicted: readonly string[]): { journal: string[]; snapshots: string[]; left: string[] } {
   return {
@@ -98,15 +106,17 @@ export function mergeBranch(root: string, branch: string, opts: { readonly snaps
   const log = opts.log ?? ((l: string) => process.stdout.write(l + "\n"));
   const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   const journal = (...args: string[]) => execFileSync("node", ["scripts/journal.ts", ...args], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-  const journalStale = () => spawnSync("node", ["scripts/journal.ts", "--check"], { cwd: root }).status !== 0;
+  const journalStale = (...args: string[]) => spawnSync("node", ["scripts/journal.ts", "--check", ...args], { cwd: root }).status !== 0;
 
   // --no-stat: a merge's diffstat names every file, hold-out fixtures included (round 8; CLAUDE.md, hold-out logs).
   const m = spawnSync("git", ["merge", "--no-ff", "--no-edit", "--no-stat", branch], { cwd: root, encoding: "utf8" });
   if (m.status === 0) {
     log(`merge: merged ${branch} cleanly`);
-    if (!journalStale()) return { merged: true, committed: true, rebuiltJournal: false, snapshots: [], left: [] };
-    journal();
-    git("add", ...JOURNAL);
+    // After the merge commit the merged-into side is HEAD^1: its entries keep their numbers (round 28).
+    if (!journalStale("--keep-from", "HEAD^1")) return { merged: true, committed: true, rebuiltJournal: false, snapshots: [], left: [] };
+    const out = journal("--keep-from", "HEAD^1");
+    git("add", ...JOURNAL, "docs/journal", ...journalTouched(out));
+    for (const l of out.split("\n").filter((x) => x.startsWith("journal: renumbered"))) log(`merge: ${l.slice("journal: ".length)}`);
     git("commit", "-q", "-m", `Merge ${branch}: rebuild the journal (npm run journal)`);
     log("merge: the built journal was stale; rebuilt and committed");
     return { merged: true, committed: true, rebuiltJournal: true, snapshots: [], left: [] };
@@ -118,8 +128,9 @@ export function mergeBranch(root: string, branch: string, opts: { readonly snaps
   if (c.journal.length) {
     git("checkout", "--ours", "--", ...c.journal);
     // Entries the branch wrote the old way (a top entry in its docs/journal.md) become entry files first.
-    journal("adopt", "--from", "MERGE_HEAD");
-    git("add", ...JOURNAL, "docs/journal");
+    const out = journal("adopt", "--from", "MERGE_HEAD");
+    git("add", ...JOURNAL, "docs/journal", ...journalTouched(out));
+    for (const l of out.split("\n").filter((x) => x.startsWith("journal: renumbered"))) log(`merge: ${l.slice("journal: ".length)}`);
     rebuiltJournal = true;
     log("merge: rebuilt the journal from the entry files of both sides");
   }

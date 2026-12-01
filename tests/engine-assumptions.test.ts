@@ -59,7 +59,9 @@ describe("the engine's assumptions", () => {
     const [c] = registryChecks(["packages/engine/src/replay-assumptions.ts", "README.md"]);
     expect(c?.test).toBe("tests/engine-assumptions.test.ts");
     for (const name of ["have IDs no kit assumption uses, and defaults among their readings", "have their evidence in docs/design/assumptions.md under their own ids and readings, the registry one sentence each"]) expect(new RegExp(c?.names ?? "^$").test(name)).toBe(true);
-    expect(registryChecks(["packages/logs/src/views.ts"])).toEqual([]);
+    // Round 28: a log source runs only the source-scan tests (round 27's own report point 3), never the registries'.
+    expect(registryChecks(["packages/logs/src/views.ts"]).map((x) => x.test)).toEqual(["tests/fixture-data.test.ts", "tests/assumption-readers.test.ts", "tests/doc-links.test.ts"]);
+    expect(registryChecks(["tests/x.test.ts"])).toEqual([]);
   });
 
   it("run under their defaults unless a scenario chooses", () => {

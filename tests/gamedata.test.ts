@@ -5,7 +5,7 @@ import { atJsonPath, buffCreators, curveView, dataTree, eventHandlers, findActio
 import { deadKitBuffs } from "../packages/cli/src/commands/kit-census.ts";
 import { loadGameData } from "@efsim/data";
 import type { GameData } from "@efsim/engine";
-import { enemyView } from "../packages/cli/src/enemyview.ts";
+import { enemyView, fillParams } from "../packages/cli/src/enemyview.ts";
 import { textView } from "../packages/cli/src/textview.ts";
 
 // Round 19 (the slug report point 1, the Camille report point 5): an enemy's tables and its stage's text; an id with no
@@ -26,6 +26,15 @@ describe("gamedata enemy and an ability entity's tree", () => {
     expect(v).toMatch(/^ {4}THE FIGHT'S STAGE indie_hard033_s /m);
   });
 
+  // Round 28 (the stages report point 2): a stage's paramList filled into its text, the keys the project reads marked.
+  it("fills a stage's params into its feature text and marks the keys read (c703's Tower 24)", () => {
+    expect(fillParams("SP Regen Rate: {atb:0%}", new Map([["atb", -0.3]]))).toBe("SP Regen Rate: −30% [atb -0.3]");
+    expect(fillParams("recover {atb1:0} SP, {other:0}", new Map([["atb1", 10]]))).toBe("recover 10 [atb1 10] SP, {other:0}");
+    const v = enemyView(data, "c703");
+    expect(v).toMatch(/recover 10 \[atb1 10\] SP/);
+    expect(v).toMatch(/params: atb1 10 \(read: status rules of buff_tower_023_no_guard_on_consume_inflict_enemy, stageRules\.ts\)/);
+  });
+
   it("marks the stages that only list the enemy's template, at other levels, as not the fight's", () => {
     const v = enemyView(loadGameData(), "0eef");
     expect(v).toMatch(/the fight's is indie_hard021_s \(the one stage listing the enemy id at its level: the fixture doesn't say\)/);
@@ -37,7 +46,7 @@ describe("gamedata enemy and an ability entity's tree", () => {
     expect(v).toMatch(/no BuffData or SkillData file of that name \(an ability entity/);
     expect(v).toMatch(/SkillData\/chr_0033_camille_normal_skill_projhit {2}SpawnAbilityEntity {2}\[frame 0\] {2}.*abilityEntitySkillId chr_0033_camille_normal_skill_abilityrange_first/);
     expect(v).toMatch(/its skill chr_0033_camille_normal_skill_abilityrange_first: a file of its own/);
-    expect(gamedataTree("no_such_id_anywhere")).toMatch(/no file names it either/);
+    expect(gamedataTree("no_such_id_anywhere")).toMatch(/no fetched file names it either/);
   });
 });
 

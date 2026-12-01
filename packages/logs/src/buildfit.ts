@@ -1,12 +1,13 @@
 // `efsim zmdlogs fit-build`: the build inputs a ZMDLogs export omits or may have wrong (attribute nodes, the weapon's
-// level, food), fitted to an operator's hits. Each candidate build is scored by how many of the operator's landed kit
+// level, food; with `skillLevels` each skill group's level as a single change, round 28), fitted to an operator's hits. Each candidate build is scored by how many of the operator's landed kit
 // hits its primary reading gives within the log check's ±1 (the reading recomputed with the candidate's panel:
 // landingDamage, so a food's DMG and crit lines count as well as ATK), and separately on the clean ones: those where the
 // log's listing and the engine's modifiers agree (no logDifferences), whose error can only be the build's. The exported
 // build is scored too: an override (LogFixture.buildOverrides) is worth writing only when a candidate fits clearly more.
 //
 // It replaces hand fits in notes (docs/open-problems.md, "build offsets"): the counts are the evidence an override's
-// `why` cites. Not searched together: gear artifice, skill levels (the log gives those); the operator's level only with
+// `why` cites. Not searched together: gear artifice; skill levels only as single changes with `skillLevels` (the export
+// gives them, but not for the virtual Endministrator, whose 12s are the importer's assumption); the operator's level only with
 // `levels` (beside the nodes and the weapon's level, its food as exported: 99fb's Purrchena); each weapon
 // skill level and each potential is scored as a single change beside the combinations (round 20, the build-fits report
 // point 2: 04d4's Ember fit exactly at weapon skill 1 level 9, which only `--pairs` named, unscored), with its panel's
@@ -16,7 +17,7 @@
 // bounded by its logged skill levels yet (WeaponBreakThroughTemplateTable's skillLevelBounds aren't loaded): check a
 // fitted level against them by hand.
 
-import { computeStats, DEFAULT_STAT_OPTIONS, foodOf, landingDamage, readingDoesNotApply, roundDamage, type Build, type GameData, type StatPanel } from "@efsim/engine";
+import { computeStats, DEFAULT_STAT_OPTIONS, foodOf, landingDamage, readingDoesNotApply, roundDamage, SKILL_TYPES, type Build, type GameData, type SkillType, type StatPanel } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { engineCheck, logDifferences, readingBasis, type Reading } from "./enginecheck.ts";
 import { placeHits } from "./logcasts.ts";
@@ -39,7 +40,12 @@ export interface BuildFitSet {
   readonly weapon?: { readonly level?: number; readonly skillLevels?: readonly number[] };
   readonly food?: string | null;
   readonly potential?: number;
+  /** Only the skill groups it changes (`skillLevels`: a roster entry without them, the virtual Endministrator). */
+  readonly skillLevels?: Readonly<Partial<Record<SkillType, number>>>;
 }
+
+/** The skill levels `fitBuild`'s `skillLevels` tries per group (the game's 1–12). */
+export const FIT_SKILL_LEVELS = Array.from({ length: 12 }, (_, i) => i + 1);
 
 export interface BuildCandidate {
   readonly set: BuildFitSet;
@@ -113,7 +119,7 @@ function readings(data: GameData, fx: LogFixture, h: FitHit, build: Build, panel
  * with each weapon level (food as exported): for an export whose level is in doubt (99fb's Purrchena, exported at
  * level 1 from a roster entry unlike every other: docs/open-problems.md "Hard 27").
  */
-export function fitBuild(data: GameData, fx: LogFixture, operator: string, opts: { readonly top?: number; readonly foods?: boolean; readonly assume?: Readonly<Record<string, string>>; readonly levels?: boolean } = {}): BuildFit {
+export function fitBuild(data: GameData, fx: LogFixture, operator: string, opts: { readonly top?: number; readonly foods?: boolean; readonly assume?: Readonly<Record<string, string>>; readonly levels?: boolean; readonly skillLevels?: boolean } = {}): BuildFit {
   data = fixtureData(data, fx);
   const base = fx.team.find((b) => b.operator === operator);
   if (!base) throw new Error(`${fx.id}: ${operator} isn't in the team`);
@@ -167,13 +173,14 @@ export function fitBuild(data: GameData, fx: LogFixture, operator: string, opts:
       set.weapon?.level !== undefined ? `weapon level ${set.weapon.level}` : null,
       ...(set.weapon?.skillLevels && weapon ? set.weapon.skillLevels.flatMap((l, i) => (l !== weapon.skillLevels[i] ? [`weapon skill ${i + 1} level ${l}`] : [])) : []),
       set.potential !== undefined ? `potential ${set.potential}` : null,
+      ...Object.entries(set.skillLevels ?? {}).map(([g, l]) => `${g} skills level ${l}`),
       set.food !== undefined ? (set.food === null ? "no food" : `food ${set.food} (${data.foods?.[set.food]?.name ?? "?"})`) : null,
     ]
       .filter(Boolean)
       .join(", ") || "as exported";
   const buildOf = (set: BuildFitSet): Build => {
-    const { food, weapon: w, ...rest } = set;
-    const b: Build = { ...base, ...rest, ...(w && weapon ? { weapon: { ...weapon, ...(w.level !== undefined ? { level: w.level } : {}), ...(w.skillLevels ? { skillLevels: [...w.skillLevels] } : {}) } } : {}) };
+    const { food, weapon: w, skillLevels: sl, ...rest } = set;
+    const b: Build = { ...base, ...rest, ...(sl ? { skillLevels: { ...base.skillLevels, ...sl } } : {}), ...(w && weapon ? { weapon: { ...weapon, ...(w.level !== undefined ? { level: w.level } : {}), ...(w.skillLevels ? { skillLevels: [...w.skillLevels] } : {}) } } : {}) };
     if (food === null) {
       const { food: _dropped, ...noFood } = b;
       void _dropped;
@@ -226,6 +233,10 @@ export function fitBuild(data: GameData, fx: LogFixture, operator: string, opts:
   const singles: BuildFitSet[] = [];
   if (weapon) for (const [i, cur] of weapon.skillLevels.entries()) for (let l = 1; l <= 9; l++) if (l !== cur) singles.push({ weapon: { skillLevels: weapon.skillLevels.map((x, j) => (j === i ? l : x)) } });
   for (let p = 0; p <= 5; p++) if (p !== base.potential) singles.push({ potential: p });
+  // Round 28 (the 1.7 builds report point 2: 1b17's Endministrator, no skill levels in her roster entry, 12 assumed,
+  // fit at basic 9 by a probe rerunning the check per level): each skill group's level as a single change, the hit's
+  // multiplier read again at it (landingDamage reads the build's level).
+  if (opts.skillLevels) for (const g of SKILL_TYPES) for (const l of FIT_SKILL_LEVELS) if (l !== base.skillLevels[g]) singles.push({ skillLevels: { [g]: l } });
   for (const set of singles) {
     const s = score(buildOf(set), hits);
     if (s.fits > 0) scored.push({ set, label: describe(set), inputs: changes(set), ...s });

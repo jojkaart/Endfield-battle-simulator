@@ -10,7 +10,7 @@
 // accounts for. `zmdlogs import` prints the new log's screen (round 27, the 1.7 log refresh report point 1: found
 // only after a 9-minute snapshots run, then recorded in this file's code).
 
-import { parseReactionEvent, type GameData } from "@efsim/engine";
+import { parseReactionEvent, type GameData, type SkillType } from "@efsim/engine";
 import type { HitRecord } from "./hitexport.ts";
 import type { EngineHits, HitVerdict, VerdictCount } from "./logcheck.ts";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
@@ -240,14 +240,8 @@ export const FACTOR_STRETCH = { tol: 0.02, gap: 6, min: 12, off: 0.04 } as const
  * gone: what is printed isn't in the fixture yet.
  */
 export function factorStretches(records: readonly (Pick<HitRecord, "t" | "operator" | "value" | "predicted" | "logReading"> & Partial<Pick<HitRecord, "class" | "verdictReading">>)[]): FactorStretch[] {
-  const ratio = (h: (typeof records)[number]): number | null => {
-    const found = h.class !== undefined && h.class !== "mismatch" ? h.verdictReading : null;
-    const c = [h.predicted, h.logReading, found].filter((x): x is number => typeof x === "number" && x > 20);
-    if (!c.length || h.value < 20) return null;
-    return c.map((x) => h.value / x).sort((a, b) => Math.abs(Math.log(a)) - Math.abs(Math.log(b)))[0] ?? null;
-  };
   const rs = [...records].sort((a, b) => a.t - b.t).flatMap((h) => {
-    const r = ratio(h);
+    const r = stretchRatio(h);
     return r === null ? [] : [{ h, r }];
   });
   const out: FactorStretch[] = [];
@@ -336,14 +330,68 @@ export function counterfactualTallyLines(data: { readonly operators: Readonly<Re
  * `zmdlogs offsets`' closing section: each log's factor stretches (factorStretches), or that there are none; with a
  * log's records, under each stretch the three counterfactuals that fit most of its off hits (counterfactualTally).
  */
-export function factorStretchLines(data: { readonly operators: Readonly<Record<string, { readonly name?: string } | undefined>> }, logs: readonly { readonly short: string; readonly stretches: readonly FactorStretch[]; readonly records?: readonly HitRecord[] }[]): string[] {
+/** A hit's ratio and time as the edges view prints it. */
+export interface EdgeHit {
+  readonly t: number;
+  readonly operator: string;
+  readonly ratio: number;
+}
+
+/**
+ * A factor stretch's edges (round 28, the stages report point 3: four fixtures' stageFactors took a ratio dump of each
+ * hit and a hand count of the why's numbers): the last hit before it at another ratio and the first after it (the
+ * stretch's `to` is that hit's ms: stageFactors' [from, to) ends there), the hits inside at another ratio, and a
+ * ready stageFactors entry with a why skeleton holding the counts.
+ */
+export interface StretchEdges {
+  readonly before?: EdgeHit;
+  readonly after?: EdgeHit;
+  readonly offInside: readonly EdgeHit[];
+  readonly entry: { readonly from: number; readonly to: number; readonly factor: number; readonly why: string };
+}
+
+/** The ratio factorStretches reads of a hit (logged ÷ the nearest of its readings), or null. */
+function stretchRatio(h: Pick<HitRecord, "value" | "predicted" | "logReading"> & Partial<Pick<HitRecord, "class" | "verdictReading">>): number | null {
+  const found = h.class !== undefined && h.class !== "mismatch" ? h.verdictReading : null;
+  const c = [h.predicted, h.logReading, found].filter((x): x is number => typeof x === "number" && x > 20);
+  if (!c.length || h.value < 20) return null;
+  return c.map((x) => h.value / x).sort((a, b) => Math.abs(Math.log(a)) - Math.abs(Math.log(b)))[0] ?? null;
+}
+
+export function stretchEdges(records: readonly (Pick<HitRecord, "t" | "operator" | "value" | "predicted" | "logReading"> & Partial<Pick<HitRecord, "class" | "verdictReading">>)[], st: FactorStretch): StretchEdges {
+  const rs = [...records].sort((a, b) => a.t - b.t).flatMap((h) => {
+    const r = stretchRatio(h);
+    return r === null ? [] : [{ t: h.t, operator: h.operator, ratio: r }];
+  });
+  const at = (x: EdgeHit) => Math.abs(x.ratio / st.factor - 1) <= FACTOR_STRETCH.tol;
+  const before = rs.filter((x) => x.t < st.from && !at(x)).at(-1);
+  const after = rs.find((x) => x.t > st.to && !at(x));
+  const offInside = rs.filter((x) => x.t >= st.from && x.t <= st.to && !at(x));
+  const to = after?.t ?? st.to + 1;
+  const ops = st.operators.length;
+  const why = `${st.at} of ${st.inside} hits from ${st.from / 1000} s to ${(st.to / 1000).toFixed(3)} s, ${ops} operators, at ×${st.factor.toFixed(4)} (logged ÷ reading); ${offInside.length} inside at another ratio; the hit before at ×${before ? before.ratio.toFixed(3) : "-"} (${before ? before.t / 1000 : "-"} s), the first after at ×${after ? after.ratio.toFixed(3) : "-"} (${after ? after.t / 1000 : "-"} s). <the stage's text or phase: efsim gamedata enemy>`;
+  return { ...(before ? { before } : {}), ...(after ? { after } : {}), offInside, entry: { from: st.from, to, factor: Math.round(st.factor * 1e4) / 1e4, why } };
+}
+
+export function factorStretchLines(data: { readonly operators: Readonly<Record<string, { readonly name?: string } | undefined>> }, logs: readonly { readonly short: string; readonly stretches: readonly FactorStretch[]; readonly records?: readonly HitRecord[] }[], opts: { readonly edges?: boolean } = {}): string[] {
+  const name = (o: string) => data.operators[o]?.name ?? o;
   const rows = logs.flatMap((l) =>
     l.stretches.flatMap((st) => {
-      const line = `  ${l.short.padEnd(5)} ${(st.from / 1000).toFixed(2)}–${(st.to / 1000).toFixed(2)} s  ×${st.factor.toFixed(4)}  ${st.at} of ${st.inside} hits at it  ${st.operators.map((o) => data.operators[o]?.name ?? o).join(", ")}`;
+      const line = `  ${l.short.padEnd(5)} ${(st.from / 1000).toFixed(2)}–${(st.to / 1000).toFixed(2)} s  ×${st.factor.toFixed(4)}  ${st.at} of ${st.inside} hits at it  ${st.operators.map(name).join(", ")}`;
       if (!l.records) return [line];
       const t = counterfactualTally(l.records, { from: st.from, to: st.to });
       const best = t.counts.slice(0, 3).map((c) => `${c.what} ${c.hits}`);
-      return [line, `        explains most of its ${t.off} off hit(s): ${best.length ? best.join("; ") : "no single counterfactual"} (zmdlogs counterfactuals ${l.short} --from ${(st.from / 1000).toFixed(2)} --to ${(st.to / 1000).toFixed(2)})`];
+      const out = [line, `        explains most of its ${t.off} off hit(s): ${best.length ? best.join("; ") : "no single counterfactual"} (zmdlogs counterfactuals ${l.short} --from ${(st.from / 1000).toFixed(2)} --to ${(st.to / 1000).toFixed(2)})`];
+      if (opts.edges) {
+        const e = stretchEdges(l.records, st);
+        const hit = (x: EdgeHit | undefined) => (x ? `${(x.t / 1000).toFixed(3)} s ${name(x.operator)} ×${x.ratio.toFixed(3)}` : "none");
+        out.push(
+          `        edges: the hit before at another ratio ${hit(e.before)}; the first after ${hit(e.after)}`,
+          `        inside at another ratio (${e.offInside.length}): ${e.offInside.slice(0, 8).map((x) => hit(x)).join("; ") || "none"}${e.offInside.length > 8 ? "; …" : ""}`,
+          `        stageFactors entry (rewriteFixture): ${JSON.stringify(e.entry)}`,
+        );
+      }
+      return out;
     }),
   );
   return [
@@ -379,7 +427,9 @@ export function offsetsView(data: { readonly operators: Readonly<Record<string, 
   const teamOff = (short: string) => {
     const of = rows.filter((r) => r.short === short && r.offset.n >= OFFSET_SCREEN.minHits);
     const off = of.filter((r) => Math.abs(r.offset.median - 1) >= OFFSET_SCREEN.minOff && r.offset.tight >= OFFSET_SCREEN.minTight / 2);
-    return of.length >= 2 && off.length >= Math.max(2, Math.ceil((of.length * 3) / 4)) ? ` (${off.length} of ${of.length} operators off: a team-wide factor? a food, the stage)` : "";
+    // Round 28 (the 1.7 builds report point 1 (c): 9d9b's four operators off were a team buff listed at another skill
+    // level, on `differences`' first line): the listing first, then a food or the stage.
+    return of.length >= 2 && off.length >= Math.max(2, Math.ceil((of.length * 3) / 4)) ? ` (${off.length} of ${of.length} operators off: a team-wide factor? first zmdlogs differences ${short} (a listed buff at another value: a team buff's level), then a food, the stage)` : "";
   };
   const out = [
     `Build offsets: per log and operator, the median of logged ÷ the primary reading over non-crit kit hits with a reading (n), and the share within ${100 * OFFSET_SCREEN.tight}% of it (tight); log: the same under the log's reading; mism: the counted hits that are mismatches. * a fit-build candidate (n ≥ ${OFFSET_SCREEN.minHits}, off ≥ ${100 * OFFSET_SCREEN.minOff}% and ≥ ${OFFSET_SCREEN.minDamage} on its median hit, tight ≥ ${100 * OFFSET_SCREEN.minTight}%; candidates by mism first): one factor on every hit (a food, a node, a weapon level); a loose median is timing or a stage.`,
@@ -412,7 +462,8 @@ export function offsetsView(data: { readonly operators: Readonly<Record<string, 
   // The weapon buffs whose listed value names another skill level (with the game data: the CLI's view and the import's screen).
   const { weapons, skills, kits } = data;
   if (weapons && skills && kits) {
-    const logs = [...new Map(rows.map((r) => [r.short, r.fx])).entries()].map(([short, fx]) => ({ short, found: listedSkillLevels({ weapons, skills, kits }, fx).filter((f) => !opts.operators?.length || opts.operators.includes(f.operator)) }));
+    const operators = data.operators as GameData["operators"];
+    const logs = [...new Map(rows.map((r) => [r.short, r.fx])).entries()].map(([short, fx]) => ({ short, found: listedSkillLevels({ weapons, skills, kits, operators }, fx).filter((f) => !opts.operators?.length || opts.operators.includes(f.operator)) }));
     out.push(...listedSkillLevelLines(data, logs));
   }
   return out.join("\n");
@@ -426,12 +477,16 @@ export function openOffsetHints(open: readonly { readonly file: string; readonly
   return open.map((o) => `  open: ${o.file} ${o.operator} ×${o.median.toFixed(4)}: zmdlogs fit-build ${o.file} --operator ${o.operator}, then buildOverrides; or left open: ${OPEN_OFFSETS_HINT}`);
 }
 
-/** A weapon kit buff whose listed value is another level's of its skill than the build's (listedSkillLevels). */
+/** A weapon's or an operator skill's kit buff whose listed value is another level's of its skill than the build's (listedSkillLevels). */
 export interface ListedSkillLevel {
   readonly operator: string;
-  readonly weapon: string;
-  /** The weapon skill (1–3) whose blackboard key the kit buff's modifier reads. */
+  /** The weapon, for a weapon kit buff; absent for one of the operator's own skills (`group`). */
+  readonly weapon?: string;
+  /** The weapon skill (1–3) whose blackboard key the kit buff's modifier reads (0 for an operator skill). */
   readonly skill: number;
+  /** For an operator kit buff: the skill group whose level the build gives it (basic, battle, combo, ultimate) and the skill. */
+  readonly group?: SkillType;
+  readonly skillId?: string;
   readonly buff: string;
   readonly key: string;
   readonly value: number;
@@ -449,9 +504,39 @@ export interface ListedSkillLevel {
  * (a listed value that is the build's value times 1–5 layers fits), and the levels whose value it is otherwise.
  * Values a formula makes (a key times a count, a sum) aren't read: only a plain key's.
  */
-export function listedSkillLevels(data: Pick<GameData, "weapons" | "skills" | "kits">, fx: LogFixture): ListedSkillLevel[] {
+export function listedSkillLevels(data: Pick<GameData, "weapons" | "skills" | "kits"> & Partial<Pick<GameData, "operators">>, fx: LogFixture): ListedSkillLevel[] {
   const near = (a: number, b: number) => Math.abs(a - b) <= 1e-4 * Math.max(1, Math.abs(b));
   const out: ListedSkillLevel[] = [];
+  /** The values the log lists for a game buff from an operator (the wearer or caster). */
+  const listedOf = (gameBuff: string, operator: string) => {
+    const listed = new Set<number>();
+    for (const h of fx.hits) for (const e of h.effects) if (e.buff === gameBuff && (e.source === undefined || e.source === null || e.source === operator)) listed.add(e.value);
+    return listed;
+  };
+  // Round 28 (the 1.7 builds report point 1 (a)): an operator's own skill buffs the same way, a skill of one of her
+  // groups at the build's level of that group (a roster entry's level the export got wrong shows as here).
+  for (const b of fx.team) {
+    const op = data.operators?.[b.operator];
+    const kit = data.kits.operators[b.operator];
+    if (!op || !kit) continue;
+    for (const buff of kit.buffs) {
+      if (!buff.gameBuff) continue;
+      const skillId = kit.triggers.find((t) => t.do.some((a) => a.kind === "buff" && a.buff === buff.id))?.skill;
+      const group = skillId ? op.skillGroups[skillId] : undefined;
+      if (!skillId || !group) continue;
+      const levels = data.skills[skillId]?.levels ?? [];
+      const level = b.skillLevels[group];
+      const keys = [...new Set(buff.modifiers.flatMap((m) => (typeof m.value === "string" ? [m.value] : [])))];
+      const listed = listedOf(buff.gameBuff, b.operator);
+      for (const key of keys)
+        for (const value of listed) {
+          const mine = levels.find((x) => x.level === level)?.blackboard[key];
+          if (mine === undefined || [1, 2, 3, 4, 5].some((n) => near(value, n * mine))) continue;
+          const fits = levels.filter((x) => x.blackboard[key] !== undefined && near(value, x.blackboard[key] as number)).map((x) => x.level);
+          if (fits.length) out.push({ operator: b.operator, skill: 0, group, skillId, buff: buff.gameBuff, key, value, level, fits });
+        }
+    }
+  }
   for (const b of fx.team) {
     const w = b.weapon;
     const kit = w ? data.kits.equipment[w.id] : undefined;
@@ -466,8 +551,7 @@ export function listedSkillLevels(data: Pick<GameData, "weapons" | "skills" | "k
       const levels = data.skills[skill as string]?.levels ?? [];
       const level = w.skillLevels[index] as number;
       const keys = [...new Set(buff.modifiers.flatMap((m) => (typeof m.value === "string" ? [m.value] : [])))];
-      const listed = new Set<number>();
-      for (const h of fx.hits) for (const e of h.effects) if (e.buff === buff.gameBuff && (e.source === undefined || e.source === null || e.source === b.operator)) listed.add(e.value);
+      const listed = listedOf(buff.gameBuff, b.operator);
       for (const key of keys)
         for (const value of listed) {
           const at = (l: number) => levels.find((x) => x.level === l)?.blackboard[key];
@@ -483,8 +567,14 @@ export function listedSkillLevels(data: Pick<GameData, "weapons" | "skills" | "k
 
 /** listedSkillLevels as the offsets view's lines (none: no line). */
 export function listedSkillLevelLines(data: { readonly operators: Readonly<Record<string, { readonly name?: string } | undefined>> }, logs: readonly { readonly short: string; readonly found: readonly ListedSkillLevel[] }[]): string[] {
-  const rows = logs.flatMap((l) => l.found.map((f) => `  ${l.short.padEnd(5)} ${(data.operators[f.operator]?.name ?? f.operator).slice(0, 24).padEnd(24)} ${f.weapon} skill ${f.skill} at ${f.level}: ${f.buff} listed at ${f.value}, its ${f.key} at level ${f.fits.join(" or ")} → a buildOverrides entry (weapon skillLevels) with this as its evidence`));
-  return rows.length ? ["", "Weapon buffs listed at another level of their skill than the build's (fit-build scores the wielder's panel only):", ...rows] : [];
+  const rows = logs.flatMap((l) =>
+    l.found.map((f) =>
+      f.weapon !== undefined
+        ? `  ${l.short.padEnd(5)} ${(data.operators[f.operator]?.name ?? f.operator).slice(0, 24).padEnd(24)} ${f.weapon} skill ${f.skill} at ${f.level}: ${f.buff} listed at ${f.value}, its ${f.key} at level ${f.fits.join(" or ")} → a buildOverrides entry (weapon skillLevels) with this as its evidence`
+        : `  ${l.short.padEnd(5)} ${(data.operators[f.operator]?.name ?? f.operator).slice(0, 24).padEnd(24)} ${f.group} skills (${f.skillId}) at ${f.level}: ${f.buff} listed at ${f.value}, its ${f.key} at level ${f.fits.join(" or ")} → fit-build ${l.short} --operator ${f.operator} --skill-levels, then a buildOverrides entry (skillLevels)`,
+    ),
+  );
+  return rows.length ? ["", "Weapon and skill buffs listed at another level of their skill than the build's (fit-build scores the wielder's panel only, skill levels with --skill-levels):", ...rows] : [];
 }
 
 /** The candidates of a log that nothing accounts for (offsetAccount: no buildOverride, openOffsets or OFFSETS_EXPLAINED entry). */
