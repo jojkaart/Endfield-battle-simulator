@@ -1155,7 +1155,10 @@ export function castsBeforeLogByNeeds(kits: readonly OperatorKit[], fx: Pick<Log
         const opener = openers[0] as KitTrigger;
         const skill = kit.skills.find((s) => s.skillId === skills[0] && !s.followUpOnly);
         if (!skill) continue;
+        // Listed under names no other kit buff of the owner's has (Arcane's Susceptibilities share
+        // buff_common_affixes_vulnerable_*: a listing is no one buff's).
         const names = new Set(loggedNames(fx, def));
+        if (kit.buffs.some((o) => o !== def && loggedNames(fx, o).some((n) => names.has(n)))) continue;
         const listed = fx.hits.flatMap((h) => h.effects.filter((e) => names.has(e.buff) && e.source === kit.operator).map((e) => e.since ?? h.t));
         if (!listed.length) continue;
         const first = Math.min(...listed);
