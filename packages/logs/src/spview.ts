@@ -46,7 +46,8 @@ export function spLines(data: GameData, replay: Pick<BuffReplay, "stateAt" | "hi
   const end = Math.max(0, ...replay.hits.map((h) => h.frame));
   const last = replay.stateAt(end);
   if (!last) return [];
-  const frames = [...new Set([...replay.hits.map((h) => h.frame), ...last.casts.map((c) => c.frame)])].sort((a, b) => a - b);
+  // A pre-fight press's cast (af7c's at frame −30) is sampled at 0: the replay's states start there.
+  const frames = [...new Set([...replay.hits.map((h) => h.frame), ...last.casts.map((c) => c.frame)].map((fr) => Math.max(0, fr)))].sort((a, b) => a - b);
   const mine = (op: string) => !f.operators?.length || f.operators.includes(op);
   const out: SpLine[] = [];
   let prev: TimelineState | null = replay.stateAt(0);
@@ -60,7 +61,7 @@ export function spLines(data: GameData, replay: Pick<BuffReplay, "stateAt" | "hi
       for (const g of grants) if (mine(g.operator)) out.push({ t, text: `SP     +${g.sp.toFixed(1)} from ${label(data, g.operator)} ${g.source.replace(/chr_\d+_[a-z0-9]+_/g, "")}: the team's SP ${sp.toFixed(1)}` });
       const granted = grants.reduce((a, g) => a + g.sp, 0);
       for (const c of st.casts) {
-        if (c.frame !== fr || !mine(c.operator)) continue;
+        if (Math.max(0, c.frame) !== fr || !mine(c.operator)) continue;
         // A cast the replay topped up (TOPUP) spent its whole cost: the top-up came first.
         const topUp = replay.spTopUps.filter((x) => x.frame === fr && x.operator === c.operator).reduce((a, x) => a + x.sp, 0);
         const spent = spAt(prev, fr) + granted + topUp - c.spAfter;

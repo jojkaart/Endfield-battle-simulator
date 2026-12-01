@@ -62,4 +62,10 @@ describe("zmdlogs replay: TOPUP and --sp (0eef's and 79cc's openings)", () => {
     expect(text).toMatch(/SP {5}\+8\.5 from Arcane hit attack5/);
     expect(text).toMatch(/SP {5}−100\.0 Si normal_skill: the team's SP 600\.0 after/);
   });
+
+  it("af7c: a pre-fight press (a cast at frame −30) is sampled at 0, not a step back (2026-12-01: --sp threw)", () => {
+    const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-af7ca2c6337c.json"));
+    const text = replayView(data, fx, { to: 6000, sp: true });
+    expect(text).toMatch(/SP {5}[+−]/);
+  });
 });
