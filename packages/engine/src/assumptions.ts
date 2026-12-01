@@ -66,6 +66,7 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
     readings: {
       holds: "it holds every buff, its caster's own too: buffs are on the world's clock (the engine until 2026-12-01)",
       spares: "it doesn't hold its caster's own buffs (target self), which run on as their owner does; team buffs stay on the world's clock",
+      created: "a buff its caster creates for herself (target self) inside it isn't held by its rest (buff-in-stop), while her own buffs already running are held by it as by any slow-down",
     },
   },
   {

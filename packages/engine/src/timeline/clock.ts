@@ -336,7 +336,7 @@ function onlyOn(b: ActiveBuff, operator: string): boolean {
 
 /** The operator whose own slow-downs don't hold buff `b` (heldFromNow's `spare`): its owner for a self buff under own-slowdown `spares`. */
 export function spareOf(ctx: Pick<TimelineContext, "scenario">, b: ActiveBuff): string | undefined {
-  return b.target === "self" && ownSlowdownSpares(ctx) ? b.owner : undefined;
+  return b.target === "self" && engineReading(ctx.scenario, "own-slowdown") !== "holds" ? b.owner : undefined;
 }
 
 /**
