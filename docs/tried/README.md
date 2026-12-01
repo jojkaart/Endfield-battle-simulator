@@ -121,3 +121,8 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-01-kay-salvage-at-run.diff](2026-12-01-kay-salvage-at-run.diff): Kay's salvages judged when they run
   (only the weapons thrown, not three whenever one is); held back: af7c and 543f worse, because the replay never
   throws the weapon of a combo landed on its jumped path (projhit_2, G3), which the cast-time condition hid.
+- [2026-12-01-casts-from-sp-buffs.diff](2026-12-01-casts-from-sp-buffs.diff): a cast shown only by the runs of the
+  buffs its SP grants give (f574's Akekuri combo on a shielded slug); held back (castassembly.ts, another lead's
+  file): f574 −27.4 → −15.7%, plain 33 → 72, nothing else moved. Apply after the merge.
+- [2026-12-01-tail-guard-twins.diff](2026-12-01-tail-guard-twins.diff): the tail cut's free-hit guards leave a
+  several-targets twin out; not adopted: 9c6e −6.9 → −7.5% (its 77.70 s burst is a trigger's, not the tail's).

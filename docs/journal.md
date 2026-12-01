@@ -4,9 +4,56 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 218 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 219 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-01: Several targets: the one-sided landings ranked, kill twins and twin landings fixed, shielded slugs' casts held back
+
+**Goal:** the lead's question for the several-targets row (6339, 7b54, 9c6e, f574: plain 69.1%, mean |damage error|
+14.3%, log-only 17.2% and replay-only 8.9% of the logged total): the log-only and replay-only landings grouped by
+cause, ranked by their share of the error, a fix where the mechanism is clear and general. Base main at 52d6ea2.
+
+**Found** (`zmdlogs totals <four> --json`, shares summed over the four fights; the ranking with every case is
+docs/open-problems.md "Several targets: the one-sided landings ranked by cause"):
+1. Hits on shielded slugs (Hard 33: 6339, 7b54, f574), about 60 points: what they gave missing (f574's Akekuri combo at
+   10.47 s, no hit or event, shown by Thermite Cutter's and Frontiers' runs from 11.20 / 11.68 s, 477 ms apart like her
+   logged combos' two landings: every hit 12.65–22.03 s ×1.207 low, about 25 points), their landings counted (7b54's
+   Laevatain combo and Si's Inksoul burst, 6339's Laevatain battle skill, about 22), what they enabled missing (6339
+   Si's skipped presses, so no landing for her logged 19.91 s Final Stroke ink, 11.5).
+2. One landing on two targets read as two slots or none, about 21: 6339's 11.31 s finals on two slugs (one uncapped
+   value, the first on a slash's slot), 9c6e's bursts 1 and 21 ms apart, 9c6e's 79.85 s killing twin gated out.
+3. Twins whose value fits no target's state, about 23 (7b54's 47–48 s slashes ×1.26: Arcane's debuffs the third slug
+   lacks; 9c6e's Nature bursts on the other Wanderer).
+4. A tail a twin kept (9c6e 77.70 s, 9.7 replay-only), then smaller cases.
+The hold-outs' log-only isn't this: their largest kind is a physical status the replay doesn't deal (2.08%), "a
+landing a teammate's hit's" 0.36%.
+
+**Done:**
+- logcasts.ts placeWith (a "may touch" edit): two kills of one key within a flush (TWIN_LATER_MS) of one value before
+  their caps (equal at one crit, or the crit factor apart) are one landing's twins (`killTwin`), and a used-up cast's
+  landing one ms after its last is at its ms (`usedNext`); fights read per target only.
+- landingpairs.ts pairKitLandings `twins` and buffreplay.ts replayKitBuffs (a "may touch" edit): a twin takes its
+  twin's landing, never a free one nearby (6339's second final had taken the unlogged slot-9 slash); per-target fights
+  only (in 207f, a single target, the free pairing corrects a placed twin: measured, then restricted).
+- enginecheck.ts fightTotals: a killing twin with its landing's uncapped value and crit counts whatever its fit.
+- tests/target-twins.test.ts, tests/several-targets.test.ts.
+
+**Measured** (`measure --base 52d6ea2 --split commits`; `snapshots:update`: the summary below): only the several-targets
+row moved: plain 69.1 → 69.6%, mean |damage error| 14.3 → 9.0%, as other kit hit 22 → 19; 6339 −15.6 → −4.5%, 9c6e
+−11.3 → −1.4% (plain 307 → 310); development, earlier, verified and the hold-outs unchanged.
+
+**Held back** (another lead's file): docs/tried/2026-12-01-casts-from-sp-buffs.diff, castassembly.ts castsFromSpBuffs:
+a cast shown only by the runs of the buffs its SP grants give (listed-casts `inferred`): on top of the branch the row
+10.4 → 7.5%, f574 −27.4 → −15.7%, plain 33 → 72; nothing else moved. Not adopted: docs/tried/2026-12-01-tail-guard-twins.diff
+(9c6e −6.9 → −7.5%: its 77.70 s burst is a trigger's landing, not the tail's).
+
+**Decisions:** the twin gate stays (`targets-ungated` 14.3 → 14.6% at the base: the shielded slugs' replay-only no
+longer cancelled); the kill-twin rules read the uncapped values, which only a kill gives, so they say "one landing"
+with no state to fit; the shielded slugs' landings stay counted (which landing a shield took the log never says).
+
+**Left:** apply the held-back diff; a press inferred backwards from a logged landing that needs what only it gives
+(6339's Si); the shielded slugs as a span kind; 7b54's third slug's debuffs; 9c6e's 77.70 s burst.
 
 ## 2026-12-01: Kay's pickups: none again (the owner), the logs show no detour, a pickup detour designed; her weapons and battle skill in the rule runs
 
@@ -423,38 +470,3 @@ code), and team-ab of the Kay work against f8ab5b5 on 1.7: every team's fight th
 `EFSIM_DATA_DIR` and `--against-snapshots`, and the first run's `--hits` phase (the snapshots' writer at 00db2f8,
 which can't load 1.7) failed after the measure itself (friction report). HEAD can't load 1.6.4 (Kay's kit needs her
 files): the data is now one version for every log (the report's question for the lead).
-
-## 2026-11-28: Factor stretches and element masks
-
-**Goal:** two accuracy leads of the round-24 backlog: the fight-wide factor stretches no fixture holds (`zmdlogs
-offsets --all`, last section), and log-only buffs applied to elements their game buff doesn't reach (207f's special
-case, enginecheck.ts stageElements).
-
-**Element masks (done).** BuffData's damage modifiers carry element conditions the reader ignored:
-CheckDamageTypeMask (damageTypeMask bits 1 << n) and CheckDamageType (damageType n), n as skillCompile.ts reads a
-DamageAction's element (0 physical, 2 Heat, 3 Electric, 4 Cryo, 6 Nature). buffData.ts damageModifierElements reads
-them into RawBuffFile.damageElements: per modifier the intersection, over the modifiers the union; a modifier whose
-CompareFloat fails on a key of the buff's own blackboard that nothing else names is left out (the stage
-Electrification's physical modifier, `if_contain_physicdamage` = 1, never set: tests/buffdata-elements.test.ts checks
-every such key against every SkillData and BuffData file). logeffects.ts effectElements: a log effect listed without
-an element acts on those elements, in the engine check and the plain log check alike; stageElements is gone. 30
-listed buff files have element-limited modifiers; in the development logs the element-less ones on physical hits are
-Arcane's Solemn Phalanx WILL buffs (funnel_0016 will_atk / will_dmg), two funnels' Arts DMG Taken (0008, 0013) and
-the Electrification. Scoreboard (docs/accuracy.md): development mismatch 4.5 → 4.4%, matched 93.1 → 93.2%; hold-out
-unchanged (82.8% plain, 5.1% mismatch; one log better by counts); earlier pending 4.4% (3aa6, 4bfc, 4e36 better).
-Better: 489c (mismatch 6 → 0), 9a80 (20 → 15). Worse: 4a64 0 → 1, an exposure: ten Rossi hits whose log reading
-couldn't be read (unquantified) now read, one of them (17.69 s, a Lift's physical hit, ×1.084) a mismatch; the
-replay's prediction is unchanged. No simulated fight moves (only packages/logs reads the field; team-ab against c29f857: both teams the same).
-
-**Stretches (none a stage factor, no stageFactors entry).** At c29f857 six were left in four logs (7b54's, 9c6e's
-and 3f78's had gone with the several-targets round). 4e5e ×1.083 was Rossi's crit-unknown ultimate stabs, each
-matched by its assumed reading: factorStretches now also reads a hit against its verdict's reading where that isn't a
-mismatch. fc63 (three, 89.9–110 s) is `window-reaction`: under `consumed` a Corrosion level 2 the log has no
-reaction for; under `applied` a replay-only Arcane Nature burst at 88.53 s keeps her WILL burst buff on past the
-log's 93.72 s end (108 of 119 off hits exact without it), where the game's Nature stacks fed Typhoeus's Power Shots.
-`applied` measured again as a variant: fc63 mismatch 179 → 95, 9a80 15 → 27; not the default. 1d91 is Arcane's ATK
-steps (Liino's layers), 9847 Gilberta's Susceptibility value: both open leads already. docs/open-problems.md
-"Fight-wide factor stretches and element-less log buffs"; the counterfactual tally is
-scripts/probes/factors/cf-tally.ts.
-
-**Problems:** the test lock's queue (40+ minutes per job behind other agents' premerges) set the pace.

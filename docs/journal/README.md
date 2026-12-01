@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-01: Several targets: the one-sided landings ranked, kill twins and twin landings fixed, shielded slugs' casts held back](2026-12-01-04-several-targets-the-one-sided-landings-ranked-kill-twins-and.md)
 - [2026-12-01: Kay's pickups: none again (the owner), the logs show no detour, a pickup detour designed; her weapons and battle skill in the rule runs](2026-12-01-03-kay-s-pickups-none-again-the-owner-the-logs-show-no-detour-a.md)
 - [2026-12-01: Kay: talent 2's Picnic Waffle, test 114 answered, the owner's build](2026-12-01-02-kay-talent-2-s-picnic-waffle-test-114-answered-the-owner-s.md)
 - [2026-12-01: Data per game version: 1.6 logs on 1.6, simulations on 1.7](2026-12-01-01-data-per-game-version-1-6-logs-on-1-6-simulations-on-1-7.md)

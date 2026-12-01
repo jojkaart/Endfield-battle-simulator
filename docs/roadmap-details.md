@@ -667,6 +667,15 @@ naives, which a rule search could exploit: a list pressing at one weapon left ga
 
 ## Log check leads
 
+**Several targets** (2026-12-01; docs/journal/2026-12-01-04-several-targets-the-one-sided-landings-ranked-kill-twins-and.md):
+the four fights' one-sided landings ranked by cause in open-problems (hits on shielded slugs about 60 points of the
+summed shares, one landing on two targets 21, twins fitting no state 23, a tail a twin kept 9.7). Fixed: kill twins
+within a flush, a used cast's landing 1 ms on, a twin's landing its twin's, killing twins counted (row 14.3 → 9.0%).
+Next: the held-back castsFromSpBuffs diff (Akekuri's combo on a shielded slug, f574 −27.4 → −15.7%); a press inferred
+backwards from a logged landing that needs what only it gives (6339's Si: her 10.91 s battle skill for the 19.91 s
+ink); the shielded slugs' landings as a replay span kind (7b54's 36.84 s Laevatain combo, 25.77 s Inksoul; 6339's
+32.24 s battle skill); 7b54's third-slug debuffs at 47–48 s; 9c6e's 77.70 s Power Shot burst.
+
 **Log check leads** (design/data.md "The log check's rule"; the report names
 them, largest first): Stagger the log has that no logged hit explains
 (4e5e: 68 over 53.2–55.4 s in three steps, two not whole numbers:

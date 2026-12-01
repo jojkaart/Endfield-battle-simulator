@@ -1,0 +1,32 @@
+tail guard twins (2026-12-01): the tail cut's free-hit guards (`landed`, `shown-free`) don't count a several-targets twin as a free logged hit; measured and not adopted.
+
+Base: 9c8ccd7514d77da31853d593c7897b5c5e5f98ed
+
+What it does: replayrun.ts tailCuts' `free`: in a fight against several targets, a logged hit the placement put on
+another hit's landing (PlacedHit.sameAs) isn't a hit no cast holds (9c6e 77.70 s: Typhoeus's floating attack 1 was
+kept, TAILKEPT shown-free, for her combo's 78.88 s persistent damage on the second Wanderer, a twin).
+
+Measured (`measure --base 52d6ea2 --variant-patch`, on top of the branch at f81abb0): the variant's own effect: 9c6e
+−6.9 → −7.5% (the cut drops replay-only volleys; the 314,793 burst at 77.70 s stays: a trigger's landing on the Power
+Shot, not the cast's tail), the row's |damage error| 10.4 → 10.5%, nothing else moved.
+
+Why dropped: the burst it was for isn't the tail's, and the fight's total moves away (the one-sided shares shrink on
+both sides). What would make it work: the 77.70 s burst's own cause (the game's Nature on both Wanderers consumed by
+Arcane's 77.46 s bursts before the Power Shot's burst is due?), then measured again.
+
+diff --git a/packages/logs/src/replayrun.ts b/packages/logs/src/replayrun.ts
+index 8ff49b5..fd55dc9 100644
+--- a/packages/logs/src/replayrun.ts
++++ b/packages/logs/src/replayrun.ts
+@@ -519,7 +519,10 @@ export function tailCuts(run: ReplayRun, fx: LogFixture, placement: Placement, r
+     const end = (tail.at(-1) as LandedHit).frame + 1;
+     const atTail = (f: number) => tail.some((h) => f >= h.frame && f <= h.frame + TAIL_EFFECT_FRAMES);
+     const after = (h: LogHit) => Math.round((h.t - ms(lastLogged)) * 10) / 10;
+-    const free = (h: LogHit, i: number) => h.operator === c.operator && h.t > ms(lastLogged) && !heldBy.has(String(i));
++    // In a fight against several targets, not a twin (PlacedHit.sameAs): the placement put it on another hit's landing
++    // on another target, which a cast holds (9c6e 77.70 s: Typhoeus's floating attack 1, kept for her combo's 78.88 s
++    // persistent damage on the second Wanderer).
++    const free = (h: LogHit, i: number) => h.operator === c.operator && h.t > ms(lastLogged) && !heldBy.has(String(i)) && !(fx.severalTargets !== undefined && placement.hits.get(h)?.sameAs);
+     // What the guard stands for: the tail's landings, or what they set off, are in the log (round 21). Not the cast's
+     // own logged landings: its last one, logged a fraction of a ms past its frame's time, passed the earlier `h.t >
+     // ms(lastLogged)` test for another hit (143 of 217 TAILKEPT lines; docs/tried/2026-11-27-tail-own-landing.diff).
