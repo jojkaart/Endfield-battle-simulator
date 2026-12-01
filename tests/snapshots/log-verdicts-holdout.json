@@ -42,11 +42,11 @@
   "totals": {"damage":2.2,"operator chr_0025_ardelia":2.2,"operator chr_0016_laevat":-0.5,"operator chr_0036_jsspsi":8.2,"operator chr_0006_wolfgd":0.5,"kind basic":-0.9,"kind battle":8.3,"kind combo":0.1,"kind status":1,"kind ultimate":0,"hits":1,"status hits":0,"staggered hits":1.3,"last hit":0,"time to kill":-1.9,"crit share (points)":0,"share matched":2.2,"share replay-only":0,"share log-only":0,"share operator chr_0025_ardelia":1.9,"share operator chr_0016_laevat":64.3,"share operator chr_0036_jsspsi":28.8,"share operator chr_0006_wolfgd":5}
  },
  "holdout/zmdlogs-262b2c8c20c8.json": {
-  "chr_0034_typhoea": {"plain":124,"assumed":4,"fallback":2,"mismatch":2,"unvalued":0,"unquantified":2,"uncovered":0},
+  "chr_0034_typhoea": {"plain":123,"assumed":5,"fallback":2,"mismatch":2,"unvalued":0,"unquantified":2,"uncovered":0},
   "chr_0036_jsspsi": {"plain":51,"assumed":4,"fallback":0,"mismatch":0,"unvalued":0,"unquantified":3,"uncovered":0},
   "chr_0035_liino": {"plain":40,"assumed":0,"fallback":0,"mismatch":0,"unvalued":0,"unquantified":0,"uncovered":0},
   "chr_0032_lizhiyan": {"plain":130,"assumed":2,"fallback":0,"mismatch":0,"unvalued":0,"unquantified":8,"uncovered":0},
-  "totals": {"damage":-0.5,"operator chr_0036_jsspsi":-0.1,"operator chr_0032_lizhiyan":1.6,"operator chr_0034_typhoea":-1,"operator chr_0035_liino":0,"kind basic":-0.9,"kind battle":0.1,"kind combo":-0.1,"kind status":-1,"kind ultimate":6.4,"hits":0.5,"status hits":0,"staggered hits":0,"last hit":0,"time to kill":null,"crit share (points)":0,"share matched":-0.7,"share replay-only":0.2,"share log-only":0,"share operator chr_0036_jsspsi":27.8,"share operator chr_0032_lizhiyan":5.9,"share operator chr_0034_typhoea":63.7,"share operator chr_0035_liino":2.5}
+  "totals": {"damage":-0.5,"operator chr_0036_jsspsi":-0.1,"operator chr_0032_lizhiyan":1.6,"operator chr_0034_typhoea":-0.9,"operator chr_0035_liino":0,"kind basic":-0.9,"kind battle":0.1,"kind combo":-0.1,"kind status":-1,"kind ultimate":6.4,"hits":0.5,"status hits":0,"staggered hits":0,"last hit":0,"time to kill":null,"crit share (points)":0,"share matched":-0.6,"share replay-only":0.2,"share log-only":0,"share operator chr_0036_jsspsi":27.8,"share operator chr_0032_lizhiyan":5.9,"share operator chr_0034_typhoea":63.7,"share operator chr_0035_liino":2.5}
  },
  "holdout/zmdlogs-549fa3672278.json": {
   "chr_0034_typhoea": {"plain":220,"assumed":6,"fallback":6,"mismatch":1,"unvalued":0,"unquantified":0,"uncovered":0},
