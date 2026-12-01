@@ -179943,10 +179943,28 @@
    "skill": "chr_0036_jsspsi_combo_skill"
   }
  ],
- "openOffsets": [
+ "buildOverrides": [
   {
    "operator": "chr_0029_pograni",
-   "why": "×1.052; fit-build's best is weapon skill 2 at 9 where the export says 7 (174 of 183, 58 of 58 clean): not fitted at import (the 1.7 refresh, 2026-12-01)"
+   "set": {
+    "weapon": {
+     "skillLevels": [
+      9,
+      9,
+      9
+     ]
+    }
+   },
+   "why": "efsim zmdlogs fit-build (2026-12-01): as exported ([9, 7, 9]) 0 of 183 landed hits within ±1 (×1.0581); weapon skill 2 (wpn_sp_attr_atk_high, ATK) at 9 fits 174 of 183 (58 of 58 clean, median ×1.0000), the next one-input fit none; skill 3 at 9 (the team ATK buff) reads Si's hits under it at the replay's layers. Only the ATK constant decides it (--pairs: 12 two-change pairs give it too), so the single change the export may have misread is taken."
+  },
+  {
+   "operator": "chr_0003_endminf",
+   "set": {
+    "skillLevels": {
+     "basic": 9
+    }
+   },
+   "why": "The roster names the virtual chr_9000_endmin with no skill levels (12 assumed for each): per group the check's plain count at each level (scripts/probes/builds/skill-levels.ts, 2026-12-01): basic attack 9 gives 144 of 145 plain (26 at 12, 26 at every other level 1–11); battle, combo and ultimate fit at 12 only (20, 13, 22 plain at 9–11). The same roster's Si and Pogranichnik have basic 9 too."
   }
  ]
 }

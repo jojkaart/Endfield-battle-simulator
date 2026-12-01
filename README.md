@@ -49,10 +49,11 @@ compared with the engine's.
 
 - **Hold-outs:** these logs are never debugged, so their row is the honest
   estimate.
-- **Game 1.7:** the 25 logs imported for 1.7 brought new stage mechanics;
-  Tower 24's Vulnerability conversions and the bosses' phase and guard
-  factors are modelled (2026-12-01), what these logs have left is in
-  [docs/open-problems.md](docs/open-problems.md).
+- **Game 1.7:** the 25 logs imported for 1.7 brought new stage mechanics
+  and builds to fit; their builds are fitted (three misread or missing skill
+  levels, two operators' nodes), and Tower 24's Vulnerability conversions and
+  the bosses' phase and guard factors are modelled (2026-12-01); what these
+  logs have left is in [docs/open-problems.md](docs/open-problems.md).
 - **In-game checks:** one Laevatain build matches the game exactly on 10
   stat-panel values and 25 hits.
 - **Open questions:** questions no log can answer go to the owner as in-game

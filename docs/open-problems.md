@@ -192,6 +192,25 @@ OFFSETS_EXPLAINED entries in packages/logs/src/buildoffsets.ts; a fit or a stage
    first element; c703 −48.6 → −2.3%) — docs/journal/2026-12-01-09-stages-tower-24-s-status-rules-hard-11-s-and-ruan-yi-s-phase.md.
 2. Fixed: Hard 11's ×0.1 phase as `stageFactors` (8bca, c627) — the same entry.
 3. Fixed: Ruan Yi's ×0.05 guard as `stageFactors` (94e2) — the same entry.
+4. Fixed: 1b17's Pogranichnik (weapon skill 2 at 9) and Endministrator (basic attack 9; the virtual id's other groups
+   at 12, as c703's all four) — docs/journal/2026-12-01-09-the-1-7-logs-builds-two-weapon-skills-and-a-basic-attack.md.
+5. Fixed: 9d9b, Arclight's weapon skill 3 at 9 (the log lists its team buff at level 9's value; 18 → 434 plain) — same
+   entry. `zmdlogs offsets` now names such a weapon (listedSkillLevels).
+6. Fixed: aff7's Kay (attribute nodes 2), its two Heavy Rams (severalTargets) and the enemy's own ATK buff read as the
+   team's (also e49e 92–108 s) — same entry. The Hard 11 logs' Kay: attribute nodes 2 fitted in 8bca and c627
+   once their ×0.1 phase was in (the stages round's entry: 74 of 77, 38 of 40). aff7's JET combo buff: the log
+   stops listing it after 19.1 s though Kay's later combos should refresh it, and her later hits fit with it on (a
+   listing gap, not a kit error).
+7. **802e's Rossi −13.0%** (her ultimate −17.8%): the fight's total, not its hits (157 of 176 plain). The ultimate's
+   slash2 at 59.02 s (1,608,042, a quarter of her damage) reads ×1.208, its Seething Blood extra ×1.333: the replay's
+   combo_crit (combo 3 at 33.50 s, 15 s plus 10.47 s of holds) ran out at 58.97 s, 50 ms before; off by more than ×1.08
+   either way, the total reads the hit at expected crits (totals-crits `read`): −639k of her −644k. **Ruled out:** the
+   bleed's layers, Stagger, the weapon's layers (implied 16 = the replay's). **Still possible:** combo_crit's end from
+   its holds, which no log lists (buff_chr_0028_wulfa_combo_criticalrate is never listed):
+   scripts/probes/rossi/combo-crit-ends.ts puts the replay's end late in 7 windows (×0.750 hits just before: 1b17 72.09,
+   2fd9 29.18, 489c 41.67 and 99.90, 99fb 31.93, d572 92.07 and 146.40 s) and early in 4 (×1.333 just after: 802e 21.68
+   and 59.02, 8f32 60.29, 1b17 120.90 s), so no one shift fits; the holds that stretch a self buff (which stops count
+   for it) are the next question. **e30b's Typhoeus −10.3%**: the Hover agent's (round 28).
 
 **The stages round's "still possible"** (2026-12-01): the stage's SP is returned SP (the text says "recover"; natural
 would give ultimate energy when spent: no log shows SP); the stage's Vulnerable stacks shatter a Solidified enemy (2495
@@ -223,20 +242,12 @@ logged total):
 4. **c627 −4.5%:** Tangtang's 61.2–61.5 s battle-skill shots replay-only (+3.8%, a cast gap); Arcane's 61.9–62.3 s
    lasers log-only (−0.9%); 34.61–34.96 s ×1.14 and 42.08–42.18 s ×1.39 on every operator inside the ×0.1 phase.
 5. **c703 −2.3%:** the 132.58 s Crush (the fight's last hit, −2.3%: its cast the replay's tail); Tangtang 47
-   mismatches (the 4.5–5.8 s guard, ×0.934 at 12.86 s); Perlica's 52.38 / 119.88 s Electrifications ×0.776.
+   mismatches (the 4.5–5.8 s guard, ×0.934 at 12.86 s); Perlica's 52.38 / 119.88 s Electrifications ×0.776. Its 18
+   Cryst-burst twins at one ms (two-targets.ts, the Builds round) are the stage's n − 1 bursts after each Crush (two
+   Crushes of 3 stacks and eight of 4: 1 + 1 + 8 × 2 same-ms pairs), the replay's at the log's values: one target.
 6. **2de9 (unchanged −2.4%):** Zhuang Fangyi's 70.70 s ultimate-strike landing log-only (−1.5%).
 7. **f4d7 +1.4%:** Laevatain's 109.07 s `ult_attack4 hit_2` replay-only tail (+0.5%), Si's combo ×0.256 in the 6.0 s
    guard.
-4. **1b17's Pogranichnik ×1.052 on every hit**: `zmdlogs fit-build 1b17 --operator chr_0029_pograni`: weapon skill 2 at
-   9 where the export says 7 (174 of 183, 58 of 58 clean); not fitted. The same log's Endministrator 26/145 plain, 118
-   mismatches, the median −19.6% and loose (29%): the virtual id's assumed skill levels (12) are the first candidate.
-5. **9d9b: 18 plain of 478 hits, the total −1.1%**: all four operators +0.4 to +3.4% (`offsets`), their clean hits
-   fitting as exported (fit-build: Zhuang Fangyi 9 of 9), Perlica's under the log's reading −17.1%: a listing or replay
-   factor, not a build. **Still possible:** a buff the log lists on everyone that the replay lacks (Zhuang Fangyi's or
-   Arclight's team buff), a stage term on Tower 21 that af7c doesn't show.
-6. **Kay at 0 plain in aff7 (27 hits) and in the Hard 11 logs**; aff7's Typhoeus 51/135 plain with 74 mismatches while
-   his total is 0.0%; Hard 1's enemy (eny_0023_aghornb_hdg001_assult) has no Stagger nodes in the data.
-7. **802e's Rossi −13.0%** (her ultimate −17.8%) and **e30b's Typhoeus −10.3%**, each a team the earlier logs cover.
 8. The screen refuses `chr_9000_endmin` as "no kit" where the importer reads it as the Endministrator (1b17 and c703
    were imported); a tooling point (docs/friction/2026-12-01-1-7-log-refresh.md).
 

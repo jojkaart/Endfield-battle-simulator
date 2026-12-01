@@ -61115,5 +61115,18 @@
    "operator": "chr_0040_sweetpie",
    "skill": "chr_0040_sweetpie_combo_skill"
   }
- ]
+ ],
+ "buildOverrides": [
+  {
+   "operator": "chr_0040_sweetpie",
+   "set": {
+    "attributeNodes": 2
+   },
+   "why": "The check per node count (2026-12-01): as exported (every node) 0 of 27 plain, her hits ×0.958 before the first kill (23.19 s) on every kind (combo, Nature burst, basic attacks); attribute nodes 2 makes those 6 plain and, with the enemy's own ATK buff no longer read as hers (logeffects.ts isEnemyOwnAttackerEffect) and the two targets (severalTargets), 24 of 27; nodes 0, 1 and 3 fit none. fit-build alone: nodes 2 with weapon level 88, 10 of 16 (no clean hit: the replay's JET combo buff past the log's listing). Kay is new in game 1.7: 2ca3 (nodes 2), 543f and af7c (0) are fitted the same way; the export (parser v60) has no attribute nodes."
+  }
+ ],
+ "severalTargets": {
+  "atOnce": 2,
+  "why": "Hard 1 \"Rampaging Shields: Agony\": two Heavy Rams under the one id (eny_0023_aghornb_hdg001_assult; the stage's text: \"When an enemy is defeated, the remaining enemies become harder to interrupt, and continuously gain ATK and HP restoration\"). Two kills (hits capped at the HP left): 23.19 s at 1.145 Max HP of damage and 44.72 s, the fight's last hit, at 2.081 (two Rams of 1.04 Max HP each, 'Enemies are stronger'); Typhoeus's Nature burst logged twice at one ms at 21.83 and 22.47 s with different values (scripts/probes/targets/two-targets.ts); buff_eny_0023_aghornb_hdg001_assult_atk_up (+0.02 ATK) on the remaining Ram from 23.42 s. Read per target the check reads 259 plain of 301 hits against 229 read as one (2026-12-01); with fromStart (both there from the start) 233."
+ }
 }

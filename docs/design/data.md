@@ -660,7 +660,8 @@ level by hand. An override may set skill levels group by group
 (`skillLevels: { basic: 9 }`, 2026-11-23) where the export has none (the
 Endministrator's roster entry: 12 assumed); fit-build doesn't vary them,
 so the evidence is a skill's hits at one ratio of its scales
-(SkillPatchTable).
+(SkillPatchTable), or the check's plain count per group and level
+(scripts/probes/builds/skill-levels.ts: 1b17's basic attack at 9).
 
 **Why the check missed the Stagger bug** (journal 2026-10-25): until then
 `checkLog` computed every hit through options of its own (`staggered:
