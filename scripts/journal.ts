@@ -283,7 +283,7 @@ function renumber(keepRef: string): void {
   for (const { from, to } of plan) {
     renameSync(join(dir, from), join(dir, to));
     console.log(`journal: renumbered docs/journal/${from} → ${to} (its number was taken by an entry ${keepRef} has)`);
-    let cited: string[] = [];
+    let cited: string[];
     try {
       cited = execFileSync("git", ["grep", "-l", "-F", from, "--", ".", ":!fixtures/holdout", ":!docs/journal.md", ":!docs/journal/README.md"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).split("\n").filter(Boolean);
     } catch {

@@ -193,6 +193,12 @@ export function listLogs(opts: { readonly root?: string; readonly dirs?: readonl
   return out;
 }
 
+/**
+ * A fixture as every check reads it: the file (readLogFixtureRaw), then the Endministrator as the variant her keys name
+ * (withEndminVariant: a log keyed chr_0002_endminm_* reads chr_0003_endminf, as `jq` shows the file, as
+ * chr_0002_endminm in team, hits, casts and overrides), then its buildOverrides applied. A test filtering the hits by an
+ * operator id takes the id as read here (round 28, the stages report point 4: a filter by the file's id found none).
+ */
 export function readLogFixture(file: string): LogFixture {
   return withBuildOverrides(withEndminVariant(readLogFixtureRaw(file)));
 }

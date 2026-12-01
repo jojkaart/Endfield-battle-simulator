@@ -669,7 +669,7 @@ export function operatorNamed(data: GameData, operator: string): string {
 }
 
 /** `efsim zmdlogs fit-build`: an operator's attribute nodes, weapon level and food fitted to its clean hits (buildfit.ts). */
-export function fitBuildReport(data: GameData, fx: LogFixture, operator: string, opts: { readonly top?: number; readonly foods?: boolean; readonly assume?: Readonly<Record<string, string>>; readonly pairs?: boolean; readonly levels?: boolean } = {}): string {
+export function fitBuildReport(data: GameData, fx: LogFixture, operator: string, opts: { readonly top?: number; readonly foods?: boolean; readonly assume?: Readonly<Record<string, string>>; readonly pairs?: boolean; readonly levels?: boolean; readonly skillLevels?: boolean } = {}): string {
   data = fixtureData(data, fx);
   const id = operatorNamed(data, operator);
   const fit = fitBuild(data, fx, id, opts);

@@ -20,6 +20,17 @@ describe("weapon buffs listed at another skill level", () => {
     expect(listedSkillLevels(data, found.fx)).toEqual([]);
   });
 
+  // Round 28 (the 1.7 builds report point 1 (a)): an operator skill's kit buff read from one blackboard key too.
+  it("names an operator skill's buff listed at another level of its group (d4fb's Lifeng, battle skill moved to 9)", () => {
+    const found = devFixtures({ ids: ["d4fb"] })[0];
+    if (!found) throw new Error("d4fb is a development log");
+    const lifeng = "chr_0015_lifeng";
+    const team = found.fx.team.map((b) => (b.operator === lifeng ? { ...b, skillLevels: { ...b.skillLevels, battle: 9 } } : b));
+    const listed = listedSkillLevels(data, { ...found.fx, team }).filter((f) => f.operator === lifeng);
+    expect(listed.map((f) => [f.group, f.skillId, f.level, f.key, f.value, f.fits])).toEqual([["battle", "chr_0015_lifeng_normal_skill", 9, "phy_resist_down", 0.12, [12]]]);
+    expect(listedSkillLevelLines(data, [{ short: "d4fb", found: listed }]).join("\n")).toContain("battle skills (chr_0015_lifeng_normal_skill) at 9: buff_common_affixes_vulnerable_physical listed at 0.12, its phy_resist_down at level 12 → fit-build d4fb --operator chr_0015_lifeng --skill-levels");
+  });
+
   it("finds none in any development log as read", () => {
     const off = devFixtures().flatMap(({ short, fx }) => listedSkillLevels(data, fx).map((f) => `${short} ${f.operator} ${f.weapon} skill ${f.skill} at ${f.level}: ${f.value} is level ${f.fits.join("/")}`));
     expect(off).toEqual([]);

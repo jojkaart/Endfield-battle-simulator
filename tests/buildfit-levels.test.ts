@@ -4,7 +4,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { buildChanges, fitBuild, readLogFixtureRaw } from "@efsim/logs";
+import { buildChanges, fitBuild, readLogFixtureRaw, withEndminVariant } from "@efsim/logs";
 import { ROOT } from "./logverdicts.ts";
 
 const data = loadGameData();
@@ -29,6 +29,17 @@ describe("the build fitter's levels", () => {
     expect(at90?.fits).toBe(fit.best[0]?.fits);
     // Without `levels` nothing fits: her level isn't searched.
     expect(fitBuild(data, fx, "chr_0038_purrche", { foods: false }).best.every((c) => c.fits < 5)).toBe(true);
+  });
+
+  // Round 28 (the 1.7 builds report point 2): the virtual Endministrator's roster entry has no skill levels (12
+  // assumed); her basic attacks fit at 9, which the probe found rerunning the check per level.
+  it("fits 1b17's Endministrator's basic skills at level 9 with `skillLevels`", () => {
+    const fx = withEndminVariant(exported("1b17f8c66a82"));
+    const fit = fitBuild(data, fx, "chr_0002_endminm", { foods: false, skillLevels: true, top: 40 });
+    const basic9 = fit.best.find((c) => c.set.skillLevels?.basic === 9);
+    expect(basic9?.set).toEqual({ skillLevels: { basic: 9 } });
+    expect(basic9?.fits).toBe(fit.best[0]?.fits);
+    expect(basic9?.fits).toBeGreaterThan(fit.exported.fits + 50);
   });
 
   it("counts a level past the build's promotion's cap at the next promotion (buildChanges)", () => {
