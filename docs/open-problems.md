@@ -135,6 +135,16 @@ only from the player's casts, the Hail of Arrows window 20 s, her volley arrows'
 7. **1cd1: 2 (15%: one burst).** 40.12 s burst ×1.300, 92.6k (a Nature infliction the replay lacks: "Typhoeus's
    smaller misfits"), 12.70 s ×0.948. By damage the order is fc63 55%, 9c6e 25%, 1cd1 15%, 1d91 3%, d9e5 1%.
 
+**The 1.7 import's Typhoeus logs** (8bca, aff7, bb80, d7fb, e30b; measured after the merge, `measure --base main`):
+d7fb +1 plain, 8bca, aff7 and e30b unchanged; **bb80 worse in its total (+0.1 → +0.7%, no verdict moved)**, a knife
+edge of the volley arrows' frames: her battle skill (event 18.33 s) is now placed at 18.27 s, 0.06 s before its own
+event, so its idle hover ends at about 20.26 s, just before Xaihi's and Arcane's ultimate stops (20.27–21.93 s) that
+held it before; missedCasts then infers a shot at 19.13 s and her 24.20 s shot (key floating_attack1_01_projhit, a
+floating combo after it) is made as the 5th, the same failure as 2ca3's (c). **Still possible:** a cast placed no
+earlier than its own logged event (logcasts.ts castStart has that floor only for held starts), the arrows' landing at
+frame 4 / 9 instead (the log's grain can't split 4 from 5); the battle-arrow probe over the 1.7 logs keeps the
+medians (52 events: 6.3 and 10.6 frames).
+
 **As other kit hit (25):** 6 casts whose every landing matched as the other step (10 hits): attack 1's second arrow
 logged after her combo (and its stop) is pinned to the attack 1 before the combo, so the next press is placed as
 attack 2 and the chain runs one off (00ae 96.42 / 96.52 / 96.94 s: 1,635 ×2 fit attack 1's two arrows, 3,981 attack 2;

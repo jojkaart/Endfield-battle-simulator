@@ -48,6 +48,16 @@ Scoreboard (`npm run snapshots:update`): development plain 83.1 → 83.2%, misma
 mismatch 5.1%, 5.9%, one worse (plain −1, assumed +1); several targets plain 74.0 → 74.2%. Typhoeus's row plain
 79.1 → 79.6%, mismatch 5.9%, as other kit hit 25 → 21, mean |damage error| 1.4 → 2.0% (2ca3 the largest, 0.8).
 
+After merging main twice (the Slugs round a338b2a, then the 1.7 import da77fbf), measure --base main over its 52
+development logs: development plain 75.0% (unchanged), mean |damage error| 5.8 → 5.9%, as other kit hit 199 → 195,
+5 better (the four above and the new d7fb), 2 worse (2ca3; the new bb80, total +0.1 → +0.7%, no verdict moved: its
+battle skill placed 0.06 s before its event, so its idle ends just before two ultimates' stops and a missed shot is
+inferred, open-problems), fc63 mixed; hold-outs (21) one better (plain +4), one worse (plain −1); 8bca, aff7, e30b
+unchanged. The arrows' probe over the 1.7 logs keeps its medians (52 events). Snapshots then from that measure
+(`snapshots:update -- --from-measure`): Typhoeus's row over her 20 fights (main → this branch) plain 72.9 → 73.4%,
+mismatch 12.0%, as other kit hit 27 → 23, mean |damage error| 6.5 → 6.9% (8bca, new, the largest at 5.0 points:
+not looked at this round).
+
 **Decisions:** Umbra's fix kept although 2ca3's total moves away (+3.5 → −8.5% with the window): the replay's
 weapon buffs had offset an error of its own there (below), and the log's listing and values agree that the buffs
 aren't on; the trigger, not an engine rule for every follow-up, since only this trigger has the evidence (Liino's
