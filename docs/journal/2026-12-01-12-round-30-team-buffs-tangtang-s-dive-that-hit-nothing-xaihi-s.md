@@ -36,16 +36,20 @@ placement). castassembly.ts castsBeforeLogByNeeds (a kit buff listed from its ow
 buff one cast trigger of one skill applies, under names no other kit buff of the owner's has, before any cast of that
 skill: cast before the log). tests/value-firings.test.ts.
 
-**Measured** (`measure --base 13c7fd2`, the final code): development plain 83.2 → 83.6%, mismatch 4.1 → 4.0%, mean
-|damage error| 1.8 → 1.7%, as other kit hit 200 → 109; 6 better (2495 −6.3 → −4.5%, 94e2 mismatch 28 → 1 and −6.6 →
-−6.0%, 9c13 −0.6 → +0.3%, c627 −4.5 → −0.7%, c703 −2.3 → +0.9% plain +20, e30b plain 140 → 175 −9.6 → −9.3%), 1
+**Measured** (`measure --base 13c7fd2`, the final code c4b9717): development plain 83.2 → 83.7%, mismatch 4.1 → 4.0%,
+mean |damage error| 1.8 → 1.7%, as other kit hit 200 → 85; 6 better (2495 −6.3 → −4.5%, 94e2 mismatch 28 → 1 and −6.6 →
+−6.0%, 9c13 −0.6 → +0.3%, c627 −4.5 → −0.7%, c703 −2.3 → −0.6% plain 661 → 699, e30b plain 140 → 175 −9.6 → −9.3%), 1
 mixed (7910 plain +25, −1.2 → +1.7%: an offset undone, a replay-only cast gap that offset its spouts' late landings);
 hold-out 1 worse (plain −15, assumed +12, fallback +3; mean |damage error| 7.4 → 7.4%, plain 73.3 → 73.2%; `--split
 commits`: the placement part, logcasts.ts groupsOf / choose). The scoreboard (snapshots:update): development matched
 93.2 → 93.4%, within 5% 46 → 47, |matched| 2.1 → 1.7%; all but the hold-outs plain 83.9 → 84.2%, mean |damage error|
-1.8 → 1.7%; Tangtang plain 66.7 → 72.2%, mismatch 8.4 → 6.3%, as other kit hit 129 → 38, own matched 8.8 → 2.3% (her
-mean |damage error| 5.3 → 7.7%: 2495's and 7910's totals, offsets undone). team-ab: every team's own fight unchanged;
-smoke passed.
+1.8 → 1.7%, as other kit hit 259 → 144; Tangtang plain 66.7 → 73.5%, mismatch 8.4 → 6.3%, as other kit hit 129 → 14,
+weighted by share 5.3 → 4.8%, own one-sided 14.0 → 8.6% (her mean |damage error| 5.3 → 6.3%: 2495's and 7910's
+totals, offsets undone). team-ab: every team's own fight unchanged; smoke passed. Premerge first failed on a b7b3
+regression (its first Riot Bringer spout read 44 ms before Arcane's logged dive: the "nothing before the firing" rule
+now allows the log's grain, four frames), 7910's Liino@55.2 overlap back (it had joined her 51.65 s ultimate only
+across a phantom stop of the early wave's: tests/logcasts-stops.test.ts) and skillTypes.ts missing the towers' stage
+action types (failing at the base: listed as uninterpreted).
 
 **Decisions:** the dive is a log-driven event, not an inferred press: a press would land a dive the log doesn't show
 and would fire every hit trigger. The first castsBeforeLogByNeeds fired on Arcane's Susceptibilities and Pogranichnik's

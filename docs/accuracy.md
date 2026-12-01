@@ -28,11 +28,11 @@ commit, and how many logs got better or worse.
 | Logs | Fights | Hits | Plain | Matched | Mismatch | Mean \|damage error\| | Within 5% | As other kit hit |
 |---|---|---|---|---|---|---|---|---|
 | Verified (fixtures/) | 6 | 804 | 78.6% | 99.3% | 0.0% | 1.5% | 6 | 1 |
-| Development (fixtures/pending, holdout.json `development`) | 51 | 27399 | 83.6% | 93.4% | 4.0% | 1.7% | 47 | 109 |
+| Development (fixtures/pending, holdout.json `development`) | 51 | 27399 | 83.7% | 93.4% | 4.0% | 1.7% | 47 | 85 |
 | Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 21 | 9673 | 73.2% | 85.4% | 11.9% | 7.4% | 13 | 31 |
 | Earlier pending (imported before the hold-out split) | 23 | 11736 | 86.5% | 95.8% | 4.0% | 1.1% | 22 | 39 |
 | Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 5 | 1189 | 77.1% | 88.1% | 10.8% | 4.4% | 4 | 19 |
-| All but the hold-outs | 85 | 41128 | 84.2% | 94.0% | 4.1% | 1.7% | 79 | 168 |
+| All but the hold-outs | 85 | 41128 | 84.2% | 94.0% | 4.1% | 1.7% | 79 | 144 |
 
 ## Where the total's error lives
 
@@ -84,7 +84,7 @@ total (the `share own … operator <id>` keys): a kit's error is matched, a log 
 | chr_0024_deepfin (Alesh) | 5 | 234 | 93.2% | 0.0% | 0 | 2.7% | 0.6% | 2.2% | 2.7% | 5.4% | ad7f 1.9 | 0.9% | 2.0% |
 | chr_0025_ardelia (Ardelia) | 11 | 1470 | 83.6% | 10.0% | 2 | 2.2% | 0.9% | 2.1% | 2.2% | 8.0% | 1d91 0.8 | 1.6% | 0.8% |
 | chr_0026_lastrite (Last Rite) | 5 | 186 | 68.3% | 0.5% | 7 | 4.2% | 2.1% | 4.5% | 1.5% | 39.0% | 94e2 3.0 | 2.9% | 2.4% |
-| chr_0027_tangtang (Tangtang) | 7 | 1447 | 72.2% | 6.3% | 38 | 7.7% | 5.5% | 5.4% | 9.4% | 35.7% | c703 3.6 | 2.3% | 10.2% |
+| chr_0027_tangtang (Tangtang) | 7 | 1447 | 73.5% | 6.3% | 14 | 6.3% | 5.5% | 4.8% | 7.5% | 35.7% | c703 2.2 | 2.5% | 8.6% |
 | chr_0028_wulfa (Rossi) | 13 | 3135 | 81.8% | 3.4% | 3 | 1.9% | 0.7% | 2.2% | 2.2% | 61.6% | 802e 1.0 | 2.0% | 0.8% |
 | chr_0029_pograni (Pogranichnik) | 6 | 834 | 85.4% | 0.5% | 13 | 0.8% | 0.7% | 0.8% | 0.8% | 11.6% | 1b17 0.3 | 0.6% | 8.4% |
 | chr_0030_zhuangfy (Zhuang Fangyi) | 7 | 1817 | 88.0% | 4.6% | 3 | 0.9% | 0.4% | 0.9% | 1.0% | 87.4% | 2de9 0.4 | 0.7% | 0.7% |
