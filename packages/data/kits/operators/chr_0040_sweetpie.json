@@ -28,15 +28,24 @@
   "assumptions": [
     {
       "id": "kay-pickups",
-      "question": "Are her ultimate's Picnic Snacks (and talent 2's Picnic Waffles) eaten, and when? Each touched by the controlled operator heals and gives SP atb_food (10); no log records SP or her heals (G1).",
-      "default": "none",
+      "test": "114",
+      "question": "When are her ultimate's Picnic Snacks and talent 2's Picnic Waffles eaten? Each touched by the controlled operator heals and gives SP atb_food (10): in-game test 114 (the owner, 2026-12-01) says picking each up gives SP; how many are eaten and when is still an assumption, and no log records SP or her heals (G1). Kay's three logs don't tell the readings apart (2026-12-01: no TOPUP line of zmdlogs replay --sp differs between none and all). Default all: eaten as they land.",
+      "default": "all",
       "readings": {
         "none": "none eaten: no SP from them",
-        "all": "all three snacks eaten as they land (the ultimate's frame 148, the compiler's AuraAction placement): +30 SP per ultimate"
+        "all": "each eaten as it lands: the ultimate's three snacks at its frame 148 (the compiler's AuraAction placement), +30 SP per ultimate; a waffle at the Stagger or Stagger Node that drops it, +10 SP"
       }
     }
   ],
   "buffs": [
+    {
+      "id": "waffle_cd",
+      "label": "Have a Waffle! cooldown",
+      "target": "self",
+      "duration": { "key": "cd", "skill": "chr_0040_sweetpie_passive_talent2_2" },
+      "modifiers": [],
+      "note": "The talent's timed marker chr_0040_sweetpie_passive_talent2 (CreateTimedMarker, duration cd: 30 s at talent 2 level 1, 20 s at level 2; the file's 15 is a default the talent replaces), shared by the Stagger and the Stagger Node trigger (CheckTimedMarkerCondition), as a kit buff both read. A timed marker runs on raw time; a kit buff is held by time stops like other buffs (a few seconds over a fight at most)."
+    },
     {
       "id": "arsenal",
       "label": "Bottomless Arsenal: Arts DMG (Nature twice) per salvage",
@@ -118,6 +127,26 @@
       "do": [{ "kind": "sp", "value": "atb_food" }, { "kind": "sp", "value": "atb_food" }, { "kind": "sp", "value": "atb_food" }],
       "dataOverride": { "sp": "The compiler reads the snacks' AuraAction as on the controlled operator, i.e. Kay controlled; the snack is eaten by whichever operator is controlled (CharGrowthTable: \"When the controlled operator touches a Picnic Snack … Kay … recovers some SP\"): no condition here." },
       "note": "ult_skill_weapon_leave(_2, _3)_abilityrange: each Picnic Snack's AuraAction on the controlled operator: HealAction (heal_base + Agility × heal_sub_multi; heals aren't simulated) and ObtainCostAction atb_food (10). Only under kay-pickups `all`."
+    },
+    {
+      "id": "waffle_staggered",
+      "on": { "event": "staggered" },
+      "by": "anyone",
+      "skill": "chr_0040_sweetpie_passive_talent2",
+      "reading": { "assumption": "kay-pickups", "reading": "all" },
+      "if": { "all": [{ "talentAtLeast": [1, 1] }, { "not": { "buffActive": "waffle_cd" } }] },
+      "do": [{ "kind": "sp", "value": "atb_food" }, { "kind": "buff", "buff": "waffle_cd" }],
+      "note": "Talent 2 (Have a Waffle!): passive_talent2's aura on the enemies puts passive_talent2_fx on each, whose abilityEvent 21 (Stagger) and 241 (Stagger Node) create passive_talent2_signal on Kay; passive_talent2_2 on the signal, with talent_2 > 0 and its timed marker gone, makes passive_talent2_do and the marker (cd), and passive_talent2 on _do launches a Picnic Waffle (the ultimate's second snack's projectile, ult_skill_leaveweapon_2_projhit): heal and SP atb_food (10) to the controlled operator who touches it. In-game test 114 (the owner, 2026-12-01): the talent's snack gives SP when picked up. Only under kay-pickups `all`, eaten as it drops (when is an assumption)."
+    },
+    {
+      "id": "waffle_node",
+      "on": { "event": "staggerNode" },
+      "by": "anyone",
+      "skill": "chr_0040_sweetpie_passive_talent2",
+      "reading": { "assumption": "kay-pickups", "reading": "all" },
+      "if": { "all": [{ "talentAtLeast": [1, 1] }, { "not": { "buffActive": "waffle_cd" } }] },
+      "do": [{ "kind": "sp", "value": "atb_food" }, { "kind": "buff", "buff": "waffle_cd" }],
+      "note": "As waffle_staggered, on a Stagger Node (abilityEvent 241); one cooldown for both (waffle_cd)."
     }
   ],
   "skills": [

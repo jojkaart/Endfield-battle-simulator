@@ -68,8 +68,8 @@ notes stay in the session's scratch folder).
 | 18 | P4: ultimate cost ×0.85 | supported (data) | skillParam |
 | 19 | P5 (Kwikker Smash): combo cooldown −1 s, combo ×1.2, SP ×1.3 | supported (data) | skillParam / values |
 | 20 | Ultimate: three hits (1.6 Nature Infliction / 2.0 / 2.4 poise 20), SP 30 before the last hit's damage, time stop 0–74 | supported (data) | draft hits; SP `spBeforeDamage` |
-| 21 | Picnic Snacks (3 per ultimate): touched by the controlled operator → heal and SP 10 each | **gap** (G1) | pickups: the compiler places them at frame 148 as if touched at once (AuraAction run at its start); no log shows heals or SP. Interim: an assumption `kay-pickups` (`none`: no snack SP; `all`: all three at the throw) |
-| 22 | Talent 2 (Have a Waffle!): a Stagger or a Stagger Node → a Picnic Waffle, once per 15 s | supported trigger; **gap** effect (G1) | `on: staggered` / `staggerNode`, `cooldown` 15; its SP as row 21's reading |
+| 21 | Picnic Snacks (3 per ultimate): touched by the controlled operator → heal and SP 10 each | **gap** (G1) | pickups: the compiler places them at frame 148 as if touched at once (AuraAction run at its start); no log shows heals or SP. An assumption `kay-pickups` (`all`, the default since test 114 on 2026-12-01: all three at the throw; `none`: no snack SP) |
+| 22 | Talent 2 (Have a Waffle!): a Stagger or a Stagger Node → a Picnic Waffle, once per cd (the file's 15; talent 2 sets 30 at level 1, 20 at level 2) | supported (2026-12-01) | triggers waffle_staggered / waffle_node (`on: staggered` / `staggerNode`, talent 2 ≥ 1), one cooldown as kit buff waffle_cd (the talent's timed marker); its SP under row 21's reading (test 114: picking it up gives SP) |
 | 23 | Sweet Deal: Ultimate Gain +50.4%, team ATK +5.6% ×3 layers 30 s on her natural skill SP (type 3), team Arts DMG +16.8% 15 s on an Arts Burst she applies | supported | as Lustrous Carmine (`on: sp natural sourceTypes [3]`, `cooldown` 0.1) and `on: burst` by self (her forced bursts) |
 | 24 | Raid Comet (`wpn_lance_0018`): Nature DMG and Arts DMG buffs | supported (expected) | to check in the kit phase (2 of 39 samples) |
 | 25 | Lunar Calling (`wpn_sword_0025`): Electric DMG, team ATK | supported (expected) | not a polearm: no Kay log; in the kit phase |
@@ -89,13 +89,15 @@ reading, not a fact a log records).
   heals aren't simulated, batch-4 Ardelia row 12).
 - **feature:** a pickup is an engine object with a spawn time, a
   touch time and an effect (a kit action list). The simulation has no
-  positions, so the touch time is a reading. Built (interim): the kit
-  assumption `kay-pickups` (`none` default: no snack SP; `all`: the three
-  snacks eaten as they land, +30 SP per ultimate); weapons come back by the
-  battle skill only (what the logs show players do: 33 of 37 salvages). Not
-  built: a touch salvage some seconds after the throw (`after <s>`), and the
-  talent-2 waffles' SP (`all` would need a trigger on Stagger / Stagger
-  Node).
+  positions, so the touch time is a reading. Built: the kit assumption
+  `kay-pickups` (`all`, the default since in-game test 114 (2026-12-01:
+  picking a snack or a waffle up gives SP): the three snacks eaten as they
+  land, +30 SP per ultimate, and talent 2's Picnic Waffle at the Stagger or
+  Stagger Node that drops it, +10 SP, once per its cooldown (30 / 20 s at
+  talent 2 levels 1 / 2); `none`: no snack SP); when they're eaten stays an
+  assumption. Weapons come back by the battle skill only (what the logs show
+  players do: 33 of 37 salvages). Not built: a touch salvage some seconds
+  after the throw (`after <s>`).
 - **evidence:** `combo_skill_weapon_leave_abilityrange` and
   `ult_skill_weapon_leave*_abilityrange` AuraAction on the controlled
   operator; CharGrowthTable: "Kay salvages the said Weapon when the

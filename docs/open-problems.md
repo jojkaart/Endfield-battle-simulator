@@ -148,8 +148,9 @@ What her kit reads right: her basic attacks, the combo hit, the forced Nature Bu
   her). **Also found on merging:** 2ca3's opening ultimates (10–17 s, Liino, Arcane, Kay, Typhoeus) overlap as placed
   (tests/logcasts-stops.test.ts lists the four pairs).
 - **Touch salvages and Picnic Snacks** (G1): 4 of 37 logged salvages aren't at a battle skill (2ca3 37 and 50 s, no
-  battle skill at all in that fight); the kit salvages only at the battle skill. The snacks' SP is kit assumption
-  `kay-pickups` (`none` default; in-game test 114).
+  battle skill at all in that fight); the kit salvages only at the battle skill. The snacks' and talent 2's waffles' SP
+  is kit assumption `kay-pickups` (`all` default since in-game test 114, 2026-12-01: each gives SP when picked up;
+  when they're eaten is the assumption; Kay's three logs don't tell `none` from `all`: no TOPUP line differs).
 - **The combo's landing:** 129–3743 ms after its cast event (median 554 ms, n 45), the projectile's travel (Ti2) and
   the path by distance (G3: `projhit` 30, `_projhit_2` 14, `_projhit_3` 1); the kit takes the no-jump path, frame 16,
   and the replay pins the landings to the log.
