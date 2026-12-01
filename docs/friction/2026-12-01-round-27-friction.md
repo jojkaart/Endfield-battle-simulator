@@ -35,6 +35,19 @@ branch worktree-agent-a25aed71a36dad34e on main at e1ffdf5.
 - **Files:** docs/friction/README.md.
 - **Why it helps:** no round rebuilds a tool that exists; the outcome says so with evidence.
 
+## 3. A source-scan test that only premerge ran
+
+- **What happened:** a `--kind` check I put at the head of query.ts instancesView, before `data = fixtureData(data,
+  fx)`, broke tests/fixture-data.test.ts ("doesn't start with data = fixtureData(data, fx)"); `npm run lint:changed`
+  and the test files I ran didn't include it, so the first premerge failed after 20 minutes on a one-line move.
+- **Cause:** fixture-data.test.ts (and tests/assumption-readers.test.ts) scan every packages/logs source for a shape,
+  so they import no changed module and `vitest related` can't find them; lint:changed runs some such tests for their
+  registries, not these.
+- **Suggestion:** scripts/lint-changed.ts runs the source-scan tests (fixture-data, assumption-readers, doc-links)
+  when a changed file is under packages/logs/src or packages/engine/src: seconds each.
+- **Files:** scripts/lint-changed.ts.
+- **Why it helps:** a shape rule breaks in seconds while editing, not in premerge.
+
 ## What worked well
 
 - `node scripts/edit.ts` files for every multi-block change, across code, tests and docs.
