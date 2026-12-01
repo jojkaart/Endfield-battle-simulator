@@ -28,4 +28,7 @@ Round 25's points 2 and 3 parked (carried twice, no new report).
 **Dead ends:** none worth a diff; a first unclaimed-files list by family named every file of six families, replaced by
 the term's own files nobody holds.
 
-**Checked:** CHECKS
+**Checked:** identity against 02d180d: everything the same (0 of 68 development, 0 of 13 hold-outs); team-ab: every
+team's own fight the same; smoke pass; snapshots:update: every group unchanged, no file changed, no key added; a
+complete measure's files equal the snapshots' by sha1; `--from-measure` refused a stale measure and took a current
+one in under a minute (the pending step skipped); premerge at the commit carrying this entry (its result in the hand-back).

@@ -4,9 +4,44 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 221 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 222 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-01: Improvement round 26: snapshots from a measure, single-threaded jobs side by side, rolls the log doesn't decide
+
+**Goal:** friction round 26 (seven reports, round 25's backlog, the lead's themes: the lock's queue, random kits, a
+broken roster entry, scripting the simulator, briefs and file ownership); base main at 02d180d.
+Summary: docs/friction-done/2026-12-01-round-26.md; new backlog docs/friction/2026-12-01-backlog-after-round-26.md.
+
+**Done:**
+- The lock: `with-lock --history 96` put the 422 min of waits behind premerge's vitest steps 85, snapshots 72,
+  variant measures 65, a search 59, single-threaded probes 40. `snapshots:update -- --from-measure <dir>` takes a
+  complete measure's pending and hold-out files (its code checked by codeKeyAt, the verified file compared byte for
+  byte); `with-lock --kind single` runs single-threaded jobs side by side (a shared flock, up to the cores but one);
+  measure prints the narrower form when the queue is long and checks a kit patch through the kit loader at queue
+  time.
+- Rolls: TimelineState.rolls (a replayed fight's chance and choose draws, the log's marked), ROLL decision lines,
+  measure's re-dealt rolls on the moved logs (hold-outs a count).
+- Inputs and probes: rosterOddities at import and in screen (99fb's Purrchena alone); a kit hit under a status's key
+  refused; `kit`'s per-hit SP; kit-draft's `_alt<n>`; replayStates, readRules, rewriteFixture.
+- Views and docs: `lead-files --split`'s unclaimed files, `gamedata text`, `totals --side --several`,
+  `runstate.ts --holdout-reach`, the shared frozen data's rules, a lint rule against module-level cache Maps in the
+  data package.
+
+**Decisions:** the rolls recorded only in replays (ctx.replayed), so no simulation carries or keys them, and measure's
+answers carry a count and a hash, never a draw; re-dealt rolls named per development log in place of a `--seeds`
+run (one comparison instead of three measures). A single job runs beside other single jobs only, never beside a
+premerge or a long job (4 cores). The roster check leaves weaponRefine out (null in two sound entries of 41).
+Round 25's points 2 and 3 parked (carried twice, no new report).
+
+**Dead ends:** none worth a diff; a first unclaimed-files list by family named every file of six families, replaced by
+the term's own files nobody holds.
+
+**Checked:** identity against 02d180d: everything the same (0 of 68 development, 0 of 13 hold-outs); team-ab: every
+team's own fight the same; smoke pass; snapshots:update: every group unchanged, no file changed, no key added; a
+complete measure's files equal the snapshots' by sha1; `--from-measure` refused a stale measure and took a current
+one in under a minute (the pending step skipped); premerge at the commit carrying this entry (its result in the hand-back).
 
 ## 2026-12-01: Purrchena: 99fb's level and potential, her second events are her entities', chance outcomes from the log, delayed triggers' conditions
 
@@ -447,45 +482,3 @@ Simulated fights: team-ab against 92a7613, every team's fight the same (ordinary
 
 **Dead end:** a probe counting the hold-outs' stages was refused by the session's permission check (it read
 fixtures/holdout/ by hand); the measure's aggregates stand in for it.
-
-## 2026-11-28: Liino's reach: her song's beats land by the controlled operator's reach
-
-**Goal:** the owner (2026-11-28): "About Liino's beats, try to estimate from the logs how often they land. It depends
-on Liino's location. She tends to follow the controlled operator, so close range attackers have an advantage there",
-and later "the player has some control over that and the percentage can be improved by staying closer to the enemy".
-Base main at 92a7613 (docs/open-problems.md "Liino's own damage error").
-
-**Found** (scripts/probes/liino/reach.ts over the 22 development logs with Liino, multi-target ones included):
-- The beats' due count has to come from the log, not the replay: kit buff cosmovoice_song is `ticksShownByHits`, so
-  the replay takes each beat, and the song's end, from the logged ones. The log has its own clock: each Cosmovoice
-  logs its ultimate's cast event about every 3.3 s while the song runs, a beat or not (1cd1, 1d91: events and no
-  beat), two beats to each interval (4bfc 147–164 s: all ten logged).
-- The reach class from the data: the controlled operator's basic attack 1 SkillData, attackRangeType (melee /
-  ranged) and castData castDistance where useCustomCastDistance sets one (Typhoeus 15 m; Arcane's, Zhuang Fangyi's,
-  Perlica's left to the game). Weapon type splits nothing: every operator controlled beside Liino in the logs is an
-  arts unit user, none melee.
-- Beats landed behind a ranged controlled operator 76 of 90 (0.84; per log 0.70–1.00), behind Typhoeus (far) 22 of 43
-  (0.51; per log 0.40–0.86, median 0.56); the best logs (4bfc, 4d60, 7910, and Typhoeus's 7b4e) 42 of 46 (0.91):
-  close play. Not the cause: the enemy away (left out), several targets (Typhoeus 9/20 single-target, 13/23 several).
-- Her volleys don't follow the reach (177/210 behind Typhoeus, 333/378 behind the ranged ones; most misses in
-  several-target logs): left out of the rule.
-
-**Done:** engine assumption `follower-reach` (packages/engine/src/assumptions.ts; evidence in docs/design/assumptions.md):
-KitHit.followsControlled (Liino's first beat, beats and finale: their shares by class, `melee` taken as close play's,
-none logged) scales a simulated landing's damage by the share for the reach class of the operator controlled at it
-(timeline/reach.ts, one modifier in landing.ts landHit), its heals and Medicant layers whole; `logged` the default,
-`close`, `full` (the engine before). TimelineOptions.reachShare (scenario `reachShare`, `--reach-share` in simulate,
-search and rules) is the user's own share, in place of any reading. SkillTiming.reach in the compiled data (`efsim
-kit` prints it). The log check's replay never reads it (1 in a replayed fight).
-
-**Measured** (`measure --base 92a7613`; `snapshots:update`): every row unchanged, no log's verdicts moved (the replay
-doesn't read it), hold-out aggregates unchanged. **Team numbers** (team-ab against 92a7613, 32 seeds; the owner's
-team the same): Typhoeus's team sustained DPS −0.38% full energy (58,411 → 58,187, sd 1,929), −0.29% zero (56,825
-→ 56,663, sd 2,617), within one sd; its 60 s timeline −0.59% (Liino's share 3.0 → 2.7%). `npm run smoke`: only the
-four Liino examples' snapshots differed (regenerated: tests/snapshots/examples.json, her kit's digest).
-
-**Decisions:** `logged` the default: every log with Liino has beats missing with the song on and the enemy there, so
-a full landing overstates a typical fight; the shares as the kit's data (its note has the counts), the rule general
-(any hit marked followsControlled). The far edge at 10 m (only Typhoeus measured; Wulfgard's and Xaihi's 12 m far by
-the rule). Melee unmeasured: a log of Liino beside a melee controlled operator decides it (a log, not an in-game
-test). Friction: docs/friction/2026-11-28-liino-reach.md.
