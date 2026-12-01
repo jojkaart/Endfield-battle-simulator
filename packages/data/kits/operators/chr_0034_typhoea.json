@@ -1041,9 +1041,13 @@
             "atk_scale"
           ],
           "frames": [
-            2
+            5
           ],
-          "note": "normal_skill_attack1_projhit launched at frames 2–5: SimpleCalcBB atk_scale × 0.5 (mask 256, battle skill); poise 0."
+          "factor": 0.5,
+          "detached": true,
+          "events": ["chr_0034_typhoea_normal_skill_attack1_projhit"],
+          "dataOverride": { "frames": "The landing, not the launch: the data launches the arrow at frame 2 (its LaunchProjectile window 2–5); its battle-skill cast events against the logged arrows put the landing at the window's end, frame 5 (see the note)." },
+          "note": "normal_skill_attack1_projhit launched at frames 2–5: SimpleCalcBB atk_scale × 0.5 (mask 256, battle skill); poise 0. Lands at frame 5, the launch window's end (the arrow's flight; the shots' projectile projectile_chr_0034_typhoea_archery_floating_attack_00): her battle-skill cast events against the arrows' logged hits (42 casts in her fixtures/ and fixtures/pending/ logs, at the log's ~0.1 s grain: arrow 1 a median 6.3 frames after the event, arrow 2 10.6; at frames 2 / 7 the placement started the cast a median 0.14 s after its event, `zmdlogs casts --event-lags --all`, where Si's battle skill is −0.01 s; scripts/probes/typhoeus/battle-arrow-lag.ts). Not only a press buffered inside her combo (2026-11-24's reading, scripts/probes/kits/typhoeus-press.ts): at the log's grain a landing at frame 2 (67 ms) would show 0 or 1 tick after the event, and none shows 0 (the lags come in 1 or 2 ticks, 105 or 215 ms; the few at 3 ticks, 9–10 frames, are the buffered presses)."
         },
         {
           "id": "arrow2",
@@ -1052,9 +1056,13 @@
             "atk_scale"
           ],
           "frames": [
-            7
+            10
           ],
-          "note": "normal_skill_attack2_projhit launched at frames 7–10, atk_scale × 0.5."
+          "factor": 0.5,
+          "detached": true,
+          "events": ["chr_0034_typhoea_normal_skill_attack2_projhit"],
+          "dataOverride": { "frames": "The landing, not the launch: the data launches the arrow at frame 7 (its LaunchProjectile window 7–10); the logs put the landing at the window's end, frame 10, as arrow 1's." },
+          "note": "normal_skill_attack2_projhit launched at frames 7–10, atk_scale × 0.5. Lands at frame 10, the launch window's end, as arrow 1."
         }
       ]
     },
