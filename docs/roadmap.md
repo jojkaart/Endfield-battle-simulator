@@ -279,8 +279,12 @@ below ([review-2026-10.md](review-2026-10.md)).
   802e) and the stages (Tower 24's status rules from its born buff,
   `EnemyData.statusRules`: c703 −48.6 → −2.3%; Hard 11's, Ruan Yi's and Tower
   24's guard `stageFactors`; Tower 21's SP regeneration −30% measured worse,
-  in docs/tried/); next the stages' leftovers ranked in open-problems (8bca's
-  replay-only burst, 94e2's Tangtang, 2495's Nature), in-game test 117, more
+  in docs/tried/); done 2026-12-01 (round 30) Tangtang's early rogue wave
+  after a dive that hit nothing (six logs: valuefirings.ts; c627 −4.5 →
+  −0.7%, 94e2 mismatch 28 → 1) and Xaihi's crystal before the log (e30b);
+  next 94e2's Last Rite Mirage, 2495's Nature at 45–53 s (Tower 24's
+  conversions?), test 33's "first opener", 8bca's replay-only burst,
+  in-game test 117, more
   1.7 logs for Estella, Arcane INT, Yvonne, then retire 1.6;
   a new version at each patch (`efsim gamedata diff`).
 - **Several targets** (2026-12-01, open-problems "Several targets: the one-sided landings ranked by cause"): kill twins

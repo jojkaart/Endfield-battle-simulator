@@ -494,8 +494,10 @@ say it is a record): `LandedHit.facts` (the enemy and the buffs at a landing),
 `zmdlogs followups`) and `keepInputs` (`LandedHit.inputs`). One rule reads it
 too: a replay leaves a cast's random landed counts to replayCast, which lands
 the ones the log shows (casting.ts landedCounts). A log-driven event no cast
-makes (a target's death) goes in through `replayEvent` (drivers.ts), its
-logged landings pinned by `pinLanding`, the one pin rule replayCast uses too.
+makes (a target's death; a dive that hit nothing, packages/logs
+valuefirings.ts, only its trigger running on it through `only`) goes in
+through `replayEvent` (drivers.ts), its logged landings pinned by
+`pinLanding`, the one pin rule replayCast uses too.
 Several targets under one enemy id (`TimelineScenario.landingTargets`, the
 log check's second replay only; timeline/targets.ts): `TimelineState.enemy`
 is the current target's statuses and `TimelineState.targets` keeps the

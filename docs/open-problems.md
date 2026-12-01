@@ -90,8 +90,9 @@ only from the player's casts, the Hail of Arrows window 20 s, her volley arrows'
 
 **What's left, ranked (2026-12-01, round 29; 2ca3's hover fixed as a pause, 8bca's phantom combo after her
 ultimate's stop fixed: +13.1 → +2.9%):** (1) fc63's and e30b's Corrosion
-readings, team-wide (test 33; Arcane's); (2) e30b −10.3%: Xaihi's Auxiliary Crystal Amp listed on her, not in the
-replay (Xaihi's kit); (3) 9c6e's second slug (several targets); (4) her own: the 5th shot's burst without Hovering ATK in the
+readings, team-wide (test 33; Arcane's); (2) e30b's Xaihi Amp: fixed (Xaihi's battle skill before the log,
+docs/journal/2026-12-01-12-round-30-team-buffs-tangtang-s-dive-that-hit-nothing-xaihi-s.md; Typhoeus 53 → 72 plain of
+108; the rest of e30b's −9.3% is the 39–46 s Corrosion, (1)); (3) 9c6e's second slug (several targets); (4) her own: the 5th shot's burst without Hovering ATK in the
 replay (8 bursts, below), bb80's knife-edge hover (+0.7%, below), the basic chain one step off after a combo (10
 hits, "As other kit hit" below: a value-based step choice), 543f's Suffering's End (waits on a second log).
 
@@ -149,11 +150,10 @@ the enemy's own `buff_eny_0023_aghornb_hdg001_assult_atk_up` read as the team's 
 round (the 1.7 refresh section's item 6; her matched total −2.2% after it). Her own 7 then: four attack 4 ticks ×0.988
 (Arcane's will_burst values), two bursts ×0.774 (her Barrage Array replay-only), one attack 1 ×2.019.
 
-**e30b's −10.3%** (2026-12-01): 20 of her grounded basic hits at 12.2–21.3 s read ×1.200 by the listing alone:
-Xaihi's Auxiliary Crystal Arts Amp 0.2 (buff_common_affixes_enhance_spell ×4, source Xaihi, since 11.25 s) is listed
-on her while the replay gives it no one (kit buff chr_0011_seraph `crystal_amp`, to the treated controlled operator:
-Typhoeus is controlled 4.20–14.32 s); and 33 burst and shot hits at 39–44 s are under Corrosion at no level that fits
-(Arcane's). Neither is her kit: Xaihi's treatment trigger and Arcane's Corrosion.
+**e30b's −10.3%**: the Amp part fixed (round 30: Xaihi's battle skill cast before the log, castsBeforeLogByNeeds; −9.6 →
+−9.3%, plain 140 → 175) — docs/journal/2026-12-01-12-round-30-team-buffs-tangtang-s-dive-that-hit-nothing-xaihi-s.md.
+Left: 33 burst and shot hits at 39–46 s under Corrosion at no level that fits (Arcane's; "Arcane's WILL combo touch"
+below, 2026-12-01).
 
 **As other kit hit (25):** 6 casts whose every landing matched as the other step (10 hits): attack 1's second arrow
 logged after her combo (and its stop) is pinned to the attack 1 before the combo, so the next press is placed as
@@ -236,8 +236,8 @@ OFFSETS_EXPLAINED entries in packages/logs/src/buildoffsets.ts; a fit or a stage
    scripts/probes/rossi/combo-crit-ends.ts puts the replay's end late in 7 windows (×0.750 hits just before: 1b17 72.09,
    2fd9 29.18, 489c 41.67 and 99.90, 99fb 31.93, d572 92.07 and 146.40 s) and early in 4 (×1.333 just after: 802e 21.68
    and 59.02, 8f32 60.29, 1b17 120.90 s), so no one shift fits; the holds that stretch a self buff (which stops count
-   for it) are the next question. **e30b's Typhoeus −10.3%**: Xaihi's Auxiliary Crystal Amp listed on her and not in the replay, and Arcane's
-   Corrosion ("Typhoeus: her mismatches …" above, 2026-12-01).
+   for it) are the next question. **e30b's Typhoeus −10.3%**: the Amp fixed (round 30, the journal entry
+   docs/journal/2026-12-01-12-round-30-team-buffs-tangtang-s-dive-that-hit-nothing-xaihi-s.md); Arcane's Corrosion left.
 
 **The stages round's "still possible"** (2026-12-01): the stage's SP is returned SP (the text says "recover"; natural
 would give ultimate energy when spent: no log shows SP); the stage's Vulnerable stacks shatter a Solidified enemy (2495
@@ -259,17 +259,31 @@ logged total):
    docs/journal/2026-12-01-09-typhoeus-2ca3-s-hover-was-a-pause-the-fixtures-pauses-test.md. Left:
    68.53–69.72 s every operator ×0.156 (×0.1 and a ×1.56 the replay lacks, 28 hits) and 69.84 s ×1.43, just before
    the log's first Staggered hit (70.46 s): the break's moment or a Stagger bonus earlier than the replay's 70.33 s.
-2. **94e2 −6.6%** (an offset undone: the ×0.05 stretches had hidden it): Tangtang's 38.8–45.7 s battle-skill hits
-   ×1.11–1.18 (the log lists Arcane's weapon Susceptibility, `wpn_funnel_0016.will_susc` 0.096, the replay doesn't;
-   her set's `suit_attri01.smash` the reverse), her 38.32 s ultimate first hit logged ×17.5 the reading, Si's 37.24 s
-   combo ×1.19; replay-only: her 38.97–39.27 s shots and 42.40 s Rogue Wave (+3.7%, +2.7% cast gap and tail); log-only:
-   Last Rite's 24.05 s phantoms and her 25.10 s burst (−2.2%).
-3. **2495 −6.3%:** Arcane's Nature at 45–53 s: the log's 48.83 s burst and 52.07 s Corrosion against the replay's
-   45.67 and 53.10 s bursts (±3%: the enemy held another element at 52.07 s in the game; what put it there after the
-   45.47 s Solidification and Shatter is open, the stage's conversions the first candidate); 57.5–62.6 s ×1.054 on
-   Arcane and Kay (Tangtang's Susceptibility listings); Arcane +4.2% loose median.
-4. **c627 −4.5%:** Tangtang's 61.2–61.5 s battle-skill shots replay-only (+3.8%, a cast gap); Arcane's 61.9–62.3 s
-   lasers log-only (−0.9%); 34.61–34.96 s ×1.14 and 42.08–42.18 s ×1.39 on every operator inside the ×0.1 phase.
+2. **94e2 −6.6% → −6.0%** (mismatch 28 → 1): Tangtang's part fixed (round 30: her early rogue wave at 38.32 s, ×17.5 a
+   stare tick, came from a dive that hit nothing; the replay ran the stare on and placed her Riot Bringer Waterspouts
+   as a battle skill: shots replay-only, spouts without dmg_up_water_ult, a Bonekrusha layer used up the game kept, so
+   the 43.76 s battle skill has two layers) — docs/journal/2026-12-01-12-round-30-team-buffs-tangtang-s-dive-that-hit-nothing-xaihi-s.md.
+   Not will_susc: the replay applies it; the log lists buff_wpn_funnel_0016_will_dmg twice per application (a lane with
+   effects 1 and one with effects 0), and the listing's reading counts one. **Left (Last Rite, not this lead's kits):**
+   her 23.53 s battle skill is made but its Mirage (trigger `mirage`, a Final Strike by the controlled operator under
+   her perfusion) never fires in the replay (Arcane's attack 5 at 23.73 s holds the perfusion; `--trace-trigger
+   chr_0026_lastrite:mirage` shows no firing), so her 24.05 s phantoms and 25.10 s burst are log-only (−2.2%) and the
+   Cryo infliction her set and weapon need (suit_burst01.arts, wpn_claym_0013.battle, listed 24.05–51.45 s) never
+   comes: her combos ×1.14–1.59 and ultimate ×1.238 low; Last Rite's talent1_vul 0.12 against the log's 0.16 (×1.03 on
+   every Cryo hit); Si's 37.24 s combo ×1.19 (×1.40 even by the listing).
+3. **2495 −6.3% → −4.5%** (plain 128 → 140): its early wave (42.37 s) and Riot Bringer spouts fixed with 94e2's (the
+   spouts anchored in the world's time across Arcane's ultimate stop and Liino's combo slow-down, pinned). The
+   +1.1% a first measure showed was the old battle-skill placement offsetting the statuses below. **Left, for the
+   Stages question:** after the 45.47 s Solidification and Shatter (both right now), the log has Arcane's Nature burst
+   at 48.83 s and her 52.07 s Corrosion, the replay her bursts at 45.67 s and 53.10 s (±3%): the game had a Nature
+   on the enemy before her 46.01 s touch (the touch alone gives one stack) and a non-Nature element at 52.07 s. Tower
+   24's conversions (a Vulnerable consumed gives the first element: the Shatter consumed one) are the first candidate,
+   the touch's element (test 33) the second; Kay's 58.17 s burst replay-only (+3.1%); Kay's arsenal and lance values
+   (`differences 2495`, 58 mismatches) and Tangtang's spout Susceptibility listed 50.31–64.28 s (×1.076 on 56 hits)
+   with no replay window there.
+4. **c627 −4.5% → −0.7%:** fixed (the 61.2 s battle-skill shots were Riot Bringer spouts after a 60.46 s dive that hit
+   nothing; the spouts detached: a finisher no longer ends their cast) — the same entry. Left: Arcane's 61.9–62.3 s
+   lasers log-only (−0.9%); 34.61–34.96 s ×1.14 and 42.08–42.18 s ×1.39 inside the ×0.1 phase.
 5. **c703 −2.3%:** the 132.58 s Crush (the fight's last hit, −2.3%: its cast the replay's tail); Tangtang 47
    mismatches (the 4.5–5.8 s guard, ×0.934 at 12.86 s); Perlica's 52.38 / 119.88 s Electrifications ×0.776. Its 18
    Cryst-burst twins at one ms (two-targets.ts, the Builds round) are the stage's n − 1 bursts after each Crush (two
@@ -2849,6 +2863,23 @@ EntityBB_consumed_type) has all four elements, so the Pulse case isn't a default
 by the latest infliction event of any kind, not the opener's reaction (fc63's touch lands at the ms of Typhoeus's
 first combo arrow, Nature, which the kit applies no infliction with); the game's order of same-ms events. A log
 can't show which: test 33's simpler case (an icon) stays.
+
+**2026-12-01 (round 30): the 1.7 logs don't decide it; e30b needs both readings in one fight.** Measured over every log
+(`measure --variant window-reaction=applied` on the round's code): development 1 better (2495 −4.5 → −3.3%), 2 worse
+(9a80 plain 292 → 280, mismatch 15 → 27; e30b plain 175 → 116, −9.3 → −19.6%), 1 mixed (fc63 mismatch 179 → 94, its
+total 3.3 → 3.6%); hold-out 1 better, 1 worse (plain −316, mismatch +122), 1 mixed: not the default. e30b's two touches
+both follow Arcane's battle-skill Nature forming Corrosion on Cryst (11.25 s, 30.42 s): the first must have given
+Cryst (Xaihi's 24.05 s Cryst burst, her 23.07 s Cryst the second stack; the 30.42 s Corrosion needs Cryst), the second
+Nature (Arcane's 39.37 s Nature burst: her ultimate array at 35.07 s takes the enemy's element, `element: "enemy"`,
+so a Nature was there; Gilberta's 40.11 s Nature burst after). Under `consumed` the replay makes a Corrosion at
+39.17 s and a Cryst burst (the log has neither); under `applied` the first touch gives Nature and the 24.05 s burst and
+30.42 s Corrosion go. What tells the two touches apart: the first's window had Xaihi's Cryst combo hit (10.70 s) before
+the Corrosion, and Arcane's combo event is at the Corrosion's own ms (11.25 / 11.248 s); the second's window opened
+with the Corrosion alone (her combo on cooldown until about 29 s). **Still possible:** the window's first opener
+(Xaihi's Cryst; the Corrosion's applied Nature for the second), or the latest with the press before the same-ms
+Corrosion; either way a reaction opener gives its applied element in e30b's second touch and fc63's. **Ruled out:**
+`consumed` alone (e30b 39.17 s), `applied` alone (e30b 24.05 s). Next: register "first opener" as a reading and
+measure it; test 33's simpler case still decides the consumed element.
 
 ## Arcane's mismatches as one group (2026-11-18)
 

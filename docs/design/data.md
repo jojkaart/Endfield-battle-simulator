@@ -547,6 +547,24 @@ targets.ts):
   (`targets-ungated` counts it too: 7b54 −3.3 → +21.5%, its 47.2–48.1 s
   combo read ×1.26 high on every slug, 9c6e −11.3 → +7.4%; the row's mean
   8.3 → 13.1%, measured 2026-11-27 with the twins above).
+- **A firing the log shows by its hit's value** (2026-12-01,
+  valuefirings.ts): a kit trigger on a decorated hit (a dive) whose hit the
+  log keys like one of its operator's skill hits, logged where no
+  decorated hit could have fired it, at a value that fits the trigger's
+  multiplier over the key's lowest peer better than any skill hit's:
+  Tangtang's early rogue wave (700%, ×17.5 her stare ticks) after a dive
+  that hit nothing (the game's listener, abilityEvent 104, has its enemy
+  check off), in 2495, 7910, 94e2, 9c13, c627, c703. The placement fires
+  the trigger group there (`firedAt`, its landings measured from the
+  firing in the world's time, none before it), and the replay makes the
+  event (a log-driven step only that trigger runs on, the group's placed
+  landings pinned).
+- **A cast before the log a listed buff needs** (2026-12-01,
+  castassembly.ts castsBeforeLogByNeeds): a kit buff listed from its owner,
+  applied only by triggers needing another kit buff that one cast trigger
+  of one skill applies, under names no other kit buff of the owner's has,
+  before any cast of that skill: the skill was cast before the log
+  (e30b: Xaihi's crystal out at the start, her Amp on Arcane from 4.12 s).
 - **A target's death in the replay** (2026-11-27): a kit trigger on the
   engine's `targetDeath` event (Camille's `vesperwings_move`:
   listen_target_dead → reset_target → projhit_sub →
