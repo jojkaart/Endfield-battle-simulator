@@ -37,8 +37,9 @@ describe("the build fitter", () => {
     // which threw out of the whole fit before 2026-11-26.
     const fit = fitBuild(data, exported("04d401ad257e"), "chr_0020_meurs");
     // As exported only his DEF-based P1 strikes fit (16 since 2026-11-27, the weapon's DEF % over his talent's DEF:
-    // the weapon's level doesn't move them), none of his ATK hits.
-    expect(fit.exported.fits).toBeLessThanOrEqual(20);
+    // the weapon's level doesn't move them), none of his ATK hits; 23 since 2026-12-01, Purrchena's Prezzies read from
+    // the log (choices.ts) putting her Arts Susceptibility and set DMG on more of them as the log has them.
+    expect(fit.exported.fits).toBeLessThanOrEqual(25);
     expect(fit.best[0]?.set).toEqual({ weapon: { level: 3 } });
     expect(fit.best[0]?.cleanFits).toBeGreaterThanOrEqual(150);
   });
