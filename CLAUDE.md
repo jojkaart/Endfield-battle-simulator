@@ -113,7 +113,10 @@ with `--silent=false`: a line every run must show goes through
 
 Snapshots (`tests/snapshots/*.json`) and the accuracy scoreboard
 ([docs/accuracy.md](docs/accuracy.md)) are generated: `npm run
-snapshots:update` regenerates them all from the current code (it prints
+snapshots:update` regenerates them all from the current code (after a
+complete measure of the same code, `npm run snapshots:update --
+--from-measure scratch/measure/<time>` takes its pending and hold-out
+files and skips the pending logs' step; it prints
 the scoreboard's change and which logs got better or worse; it reads the
 working tree and fails when the code's content changed since it was
 queued, checked every 20 s while it waits too; docs, `*.md`, docs/tried/
@@ -190,7 +193,11 @@ replay's landings against their logged hits by kind, `--firings
 counterfactual explains a window's off hits), `record <fixture>` (a
 recording buff's bursts hit by hit), `cooldowns <fixture…|--all>` (each
 pair of a skill's casts with its slack), `decisions --kind K,…` /
-`--counts`,
+`--counts`, `decisions --kind ROLL` (the chance draws the log doesn't
+decide: measure names the moved logs whose rolls a change re-dealt),
+`efsim gamedata text <operator|id>` (an entry's texts in English),
+`totals --side log|replay --several` (the several-target fights' own
+ranking),
 `totals --all --side log|replay` (what is still one-sided), `efsim
 gamedata curve <id> --frame n` (a dilation's curve), `holds --dropped --all`, `away
 <fixture…|--all>` (an away stretch's clocks: a pause or a phase), `hits
@@ -334,7 +341,9 @@ complex to verify"):
 - Scripts as files in `scratch/` (git-ignored, ignored by lint, typecheck
   and premerge; `@efsim/*` resolve there; a `.md` there is refused:
   draft a doc in its final path): start from
-  `scripts/scratch-template.ts`, run `node scratch/x.ts` (`node
+  `scripts/scratch-template.ts` (it names `replayStates` for a simulated
+  fight's states, `readRules` for a rule list, `rewriteFixture` for a
+  fixture edit), run `node scratch/x.ts` (`node
   scripts/typecheck-scratch.ts scratch/x.ts` typechecks it). Times go through
   `FPS` (30 frames a second): `withSeconds(scenario, s)` for a fight's
   length, `framesOf(s)` / `secondsOf(f)` otherwise, never a literal `* 60`.
@@ -359,7 +368,8 @@ complex to verify"):
   measure and team-ab fix the code when queued: keep editing meanwhile. Minutes of CPU (seed
   tables, `gear --rules`): `node scripts/with-lock.ts --name <job>
   <command>` (`--history [hours]`: what the queue's waits were spent
-  behind), one job per wrap, never a batch script, never inside
+  behind; `--kind single` for a single-threaded job: up to three run
+  side by side), one job per wrap, never a batch script, never inside
   `timeout`: a queue behind premerges and test suites (measure and
   `--kind short` jobs run beside long ones), an estimated wait and a
   heartbeat on stderr, `--status` shows it.
@@ -390,12 +400,16 @@ after a commit that touched `fixtures/holdout/`, no `git status`, `git
 diff --stat|--name-only`, `git show --stat`, `git log --stat` or `git
 merge` with its diffstat over it without `-- . ':!fixtures/holdout'` (or
 `--no-stat`); `npm run merge` and premerge print hold-out paths as a
-count only. A tool's hold-out output is aggregates only: never a
+count only. A branch's hold-out reach before a merge: `node
+scripts/runstate.ts --holdout-reach <branch>` (counts only). A tool's
+hold-out output is aggregates only: never a
 hold-out's change split by cast, skill, operator or rule kind, hashed or
 not (round 20; the friction backlog's "Declined" section carries it).
 `efsim zmdlogs list [--with <operator>]` lists the development logs.
 Before importing a log: `efsim zmdlogs screen <battle id…> [--fetch]`
-(the "Choosing logs" checks; a hold-out refused unread, no account named).
+(the "Choosing logs" checks; a hold-out refused unread, no account named;
+its "roster" check flags an entry shaped unlike the others: fit its build
+with `zmdlogs fit-build --levels`).
 
 The lead: name the base commit (or branch) in a sub-agent's brief (check
 each accuracy lead first: `node scripts/lead-status.ts <id@time|words>…`
@@ -411,7 +425,9 @@ holds, views, timeline), so a split by files sees where the causes
 tend to live; a brief lists files, never a family of them ("the replay
 modules": `node scripts/lead-files.ts --family <name>` prints one; `--split
 <agent>=<files|family:x>,…` flags a lead whose earlier fixes touched two
-agents' files: SHARED; split it by question, or name the shared hot files,
+agents' files: SHARED; it also prints per term the source files no agent
+holds: a question-first brief lists those as "may touch with a note" for
+every agent; split it by question, or name the shared hot files,
 logcasts.ts or buffreplay.ts, in both briefs as "may touch with a note":
 an edit there is one function, committed alone, its message naming the
 other agent); where
