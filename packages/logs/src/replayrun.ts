@@ -23,6 +23,7 @@ import { breakHoldStarts } from "./holds.ts";
 import { fixtureStageSp } from "./stage.ts";
 import { fixtureData } from "./fixturedata.ts";
 import { loggedChoices } from "./choices.ts";
+import { valueFiringEvents } from "./valuefirings.ts";
 
 /** A logged cast the replay made against its kit (BuffReplay.castFlags). */
 export interface CastFlag {
@@ -1148,7 +1149,10 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
   );
   // The log's whole-game pauses (LogFixture.pauses): every clock held there, the operators' own too (engine pauseHold).
   const pauses = (fx.pauses ?? []).map((p) => ({ frame: frameOf(p.at), frames: frameOf(p.ms) }));
-  const steps = replaySteps(input.stagger, pass.worldHolds, list, sampleFrames, breaks.filter((b) => b.from !== b.at).map((b) => b.from), deaths, pauses);
+  // And the decorated-hit triggers' firings the log shows by their hit's value alone (valuefirings.ts: Tangtang's early
+  // rogue wave after a dive that hit nothing), each a log-driven event only its trigger runs on.
+  const events = [...deaths, ...valueFiringEvents(data, fx)];
+  const steps = replaySteps(input.stagger, pass.worldHolds, list, sampleFrames, breaks.filter((b) => b.from !== b.at).map((b) => b.from), events, pauses);
   const checkpoints: TimelineState[] = [st];
   const made: Made[] = [];
   const needs: Need[] = [];
