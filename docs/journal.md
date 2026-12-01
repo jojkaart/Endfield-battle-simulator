@@ -4,9 +4,62 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 222 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 223 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-01: Hard 33's shielded slugs: Si's Artful Intent carried past its slug's death, shielded casts a reading
+
+**Goal:** the several-targets row's largest cause (docs/open-problems.md "Several targets: the one-sided landings
+ranked by cause", item 1: hits on Hard 33's number-shielded slugs, about 60 points over the four fights): what a
+shielded hit still does, the shielded stretch in the replay, 6339's skipped Si presses. Base main 2747fdf.
+
+**Found:**
+- **The shield, from the data:** buff_common_eny_numshield adds −9999 in the product zone (the hit deals 0), its
+  abilityEvent 101 only shakes the count's UI, and it carries none of the immunity tags buff_common_full_immune adds to
+  buff_common_damage_immune's (status and control immunity): only the damage is taken. The count at 0
+  (buff_common_enemy_numshield_zero) gives the team 20 SP and ends the slug's shield buffs. From the logs: a shielded
+  hit applies its debuff (6339: Camille's 13.63 s battle skill, no hit logged, her fire Susceptibility listed from
+  14.089 s on the next slug's hits) and its SP runs the buffs it gives (f574's Akekuri combo, castsFromSpBuffs).
+  Whether it inflicts no log decides (Camille's weapon Heat DMG, which needs an infliction, isn't listed at 14.09 s).
+- **6339's Si was not a shielded press:** the log shows a purge at the 10.35 s kill (her 4.53 s hit's slug), which
+  ended her Artful Intent in the replay (a burst mark at 10.83 s the log hasn't), so her 10.91 s press found no Artful
+  Intent and her logged 19.91 s Inksoul burst no landing. The data: inkhurteffect's abilityEvent 1 (owner's HP at 0)
+  saves the buff's lifetime into an ink phantom with her Inksoul's linkline and moves the slot to Final Stroke.
+- **7b54's twins are Yinglung's Edge:** `zmdlogs hits 7b54 --layers chr_0036_jsspsi:suit_atk02.edge` implies 3 layers
+  at the 15.13 s combo and exactly 1 at the 31.89 s one, where the replay counts 3 (Camille's 16.59 s move, Si's
+  24.80 s Initial Stroke, her 29.00 s battle skill).
+
+**Done:**
+- targets.ts CARRIED_PAST_DEATH / carriedPastKills, buffreplay.ts replayKitBuffs' purge step (a "may touch" edit,
+  committed alone): a purge at a logged kill of a fight read per target leaves Si's Artful Intent. 6339 −4.5 → +0.2%,
+  plain 124 → 123 (Frontiers' DMG on Si's 26.31 s attack 2), the Inksoul burst at the replay's record of every slug
+  (73,466 against 60,940 each).
+- @efsim/data NUMBER_SHIELD_ENEMIES (enemyFacts.ts, Hard 33's slugs), replay assumption shielded-targets (targets.ts
+  SHIELDED_TARGET, shieldedLandings; enginecheck.ts replayTargets and fightTotals' "shielded"): `casts` puts a cast none
+  of whose kit landings is logged on a shielded target in the replay with the statuses per target (its statuses there
+  its own; the entries kept from replay to replay, as Laevatain's 36.84 s combo hit's `if` fails there and would
+  otherwise come back on the target hit last); the totals leave it out. Default `none` (below).
+- tests/shielded-slugs.test.ts; docs/design/assumptions.md shielded-targets, data.md "Shielded targets".
+
+**Measured** (measure --at d8b59ed --base 2747fdf, variants; every row but several targets unchanged): the carry alone
+(shielded-targets `none`) the row's mean |damage error| 6.1 → 5.0%; `casts` 5.8% (7b54 +2.7 → −5.9%), `landings`
+7.3%; battle-sub-skills `main-only` on top of `casts` the row plain 73.9 → 76.6%, 7b54 plain 151 → 175 and +2.5%, but
+development plain 83.1 → 82.8% and the hold-outs 83.1 → 82.9%. Scoreboard (snapshots:update): the several-targets row plain 74.0 → 73.9%, mismatch 12.6%, mean |damage error|
+6.1 → 5.0%, replay-only 9.05 → 8.50%, log-only 12.97 → 11.52%; 6339 mixed (plain 124 → 123, −4.5 → +0.2%); every
+other row unchanged. tests/views.test.ts's trigger-landing NOLAND example moved from 6339's ink (which lands now) to
+9c6e's 47.49 s Liino volley.
+
+**Decisions:** shielded-targets defaults to `none`: `casts` is the mechanism, but in 7b54 the shielded casts' replay-only
+offset its 47–48 s twins, which fit no slug's state (Yinglung's Edge) and the twin gate leaves out; once they fit,
+`casts` is to be measured again. Si's Artful Intent alone is carried, not every debuff: no purge at a kill at all
+measured worse (docs/tried/2026-12-01-no-purge-at-kills.diff, 6339 +5.3%: the dead slug's statuses kept). The carried
+buff is a list in targets.ts with the data's evidence, read only where several targets die; a second would make it a
+kit field. The press inferred backwards (the brief's question 3) wasn't needed: the press was made once its buff was.
+
+**Left:** Yinglung's Edge's layers in 7b54 (which casts CheckSkillType [2] sees: tests 29, 106); the Inksoul burst's
+record per target; the shield break's 20 SP; the partial shielded casts (6339's 32.24 s battle skill) and trigger
+landings (7b54's 25.77 s Inksoul burst).
 
 ## 2026-12-01: Improvement round 26: snapshots from a measure, single-threaded jobs side by side, rolls the log doesn't decide
 
@@ -448,37 +501,3 @@ dropped (the volleys 4–9 frames early). The Combustion reading registered, not
 **Left:** the Combustion series' applications (why each phase is off), Typhoeus's floating attack 5 lasers, the
 lasers' hold in a stop, Arcane's INT lasers 2 frames late against a cast event the log flushes with the first laser
 (a tick taken early leaves the event a combo press), Liino's projectiles' flight.
-
-## 2026-11-28: Stage SP: the Glaiver File's 700 start and Max SP, gains halved, from the stage data
-
-**Goal:** in-game test 113's answer (battles start at 200, special battles change the start or the maximum): the
-stages' own SP settings from the data into the fight, per fixture (docs/open-problems.md "Team SP").
-
-**Found:** DungeonTable's `paramList` carries the values the feature text's placeholders name. Only the Glaiver
-File stages (indie_battletower016, _s, _ex; enemy eny_0124_kltdcap_tower016) set the team's SP for the whole fight:
-`atb_max` 700 ("starting SP and Max SP are increased to") and `get_atb_reduce` −0.5 ("All SP recovery and
-regeneration"). No BuffData or SkillData file applies them (the level scripts aren't in the data), so the paramList
-is the record. The other SP stages: indie_battletower008's SP Regen Rate +30% after a kill, tower002/003/014's SP
-per kill, tower018's per consumption after a kill (multi-target logs only); indie_hard032 (1cd1, 9555) Max SP 400 in
-its text only, with regeneration off while the boss is shielded and 200 SP per Wanderer: not read. 0eef's and bdf2's
-"SP Recovery is faster" was the takestwo stages, which list those enemies' templates at 50 and 85; their fights'
-stages are indie_hard021_s and indie_hard016_s (the fixture's exact enemy id at 90). ad7f's and 7b54's stages have
-no SP setting. The development fixtures on the Glaiver File: 1d91, 4360, 79cc, af7b.
-
-**Built:** engine StageSp (start, max, regeneration and grant scales), packages/data `loadStageSp` (GameData.stageSp),
-TimelineScenario.stageSp → TimelineState.spStage, read by initialState (the stage's start wins over sp-start),
-resources.ts spAt / spReachedAt (the stage's max and rate; the step grid per rate) and gainSp (every grant scaled),
-wake.ts and triggerstarts.ts's cap. packages/logs stage.ts: the fight's stage (the importer's provenance note, the
-log's dungeonContextId; else the one stage listing the enemy id at its level), the replay's scenario from it.
-Probes scripts/probes/sp/stages.ts (every development fight's stage with SP text) and stage-variants.ts.
-
-**Measured** (measure against 92a7613; snapshots:update): no verdict moved anywhere; team SP the replay lacked:
-development 6 logs / 11 casts / 330 SP → 3 / 4 / 39 (1d91 100, 79cc 169, af7b 22 → 0), hold-outs 6 / 13 / 356 →
-1 / 1 / 17, verified, earlier and several-targets unchanged. The readings probe: `pause` 12 logs, 18 casts, 360 SP;
-`ticks` 8, 13, 267; with sp-start `full` 2 / 106 and 1 / 81 (9c6e only, f574 4). The logs bear the data out: with
-the halved gains and a 200 start each Glaiver File fight is 219–400 SP short, with 700 none (least left 68 SP).
-Whether the grants are halved too the logs don't decide (no reading short); the text says "all SP recovery".
-Simulated fights: team-ab against 92a7613, every team's fight the same (ordinary stages, no stageSp).
-
-**Dead end:** a probe counting the hold-outs' stages was refused by the session's permission check (it read
-fixtures/holdout/ by hand); the measure's aggregates stand in for it.

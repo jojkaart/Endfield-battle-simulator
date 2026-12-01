@@ -51,8 +51,9 @@ describe("the placement and replay views", () => {
     const odd = { ...fx, hits: fx.hits.map((h, k) => (k === i ? { ...h, event: `${h.event}_abilityrange_x` } : h)) };
     const at = (fx.hits[i] as { t: number }).t;
     expect(replayView(data, odd, { from: at, to: at })).toMatch(/NOLAND .*_abilityrange_x \d+: a hit the placement doesn't place: a key no kit hit or trigger hit of the team lists \(a kit gap, not a placement error: `efsim gamedata who \S+_abilityrange_x`/);
-    const s6339 = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-63398339803e.json"));
-    expect(replayView(data, s6339, { from: 19900, to: 19920 })).toMatch(/NOLAND Si normal_skill_inkmove_2 \d+: .*a trigger's landing \(trigger:artful_intent_end\): the replay lands it from the trigger's event/);
+    // 9c6e 47.49 s, Liino's volley on both Wanderers (6339's 19.91 s Inksoul burst until 2026-12-01, which lands now).
+    const s9c6e = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-9c6e97486a9d.json"));
+    expect(replayView(data, s9c6e, { from: 47480, to: 47495 })).toMatch(/NOLAND Liino normal_skill_projhit_hit \d+: .*a trigger's landing \(trigger:volley\): the replay lands it from the trigger's event/);
   });
 
   // Round 20 (the several-targets report point 1): the placement's twin rule on the replay's LAND line.

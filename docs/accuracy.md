@@ -31,7 +31,7 @@ commit, and how many logs got better or worse.
 | Development (fixtures/pending, holdout.json `development`) | 35 | 18244 | 83.1% | 93.0% | 4.3% | 1.2% | 34 | 85 |
 | Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 13 | 5689 | 83.1% | 93.5% | 5.1% | 5.9% | 9 | 21 |
 | Earlier pending (imported before the hold-out split) | 23 | 11736 | 86.5% | 95.8% | 4.0% | 1.1% | 22 | 39 |
-| Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 4 | 888 | 74.0% | 86.1% | 12.6% | 6.1% | 3 | 19 |
+| Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 4 | 888 | 73.9% | 86.1% | 12.6% | 5.0% | 3 | 19 |
 | All but the hold-outs | 68 | 31672 | 84.0% | 94.0% | 4.3% | 1.5% | 65 | 144 |
 
 ## Where the total's error lives
@@ -47,7 +47,7 @@ over |matched|, so the error is in what lands, not in its scale.
 | Development (fixtures/pending, holdout.json `development`) | 35 | 1.4% | 1.2% | 0.6% | 19 |
 | Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 13 | 1.8% | 2.3% | 4.7% | 9 |
 | Earlier pending (imported before the hold-out split) | 23 | 1.1% | 0.8% | 0.4% | 16 |
-| Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 4 | 3.1% | 9.1% | 13.0% | 4 |
+| Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 4 | 3.4% | 8.5% | 11.5% | 4 |
 
 ## By operator (every log but the hold-outs)
 
@@ -93,6 +93,6 @@ total (the `share own … operator <id>` keys): a kit's error is matched, a log 
 | chr_0033_camille (Camille) | 10 | 1004 | 94.6% | 1.7% | 1 | 4.1% | 0.5% | 3.1% | 2.0% | 6.3% | 7b54 1.9 | 1.6% | 3.5% |
 | chr_0034_typhoea (Typhoeus) | 15 | 2531 | 79.1% | 5.9% | 25 | 1.4% | 0.9% | 1.4% | 1.4% | 73.6% | 1cd1 0.2 | 1.8% | 2.4% |
 | chr_0035_liino (Liino) | 21 | 1576 | 82.9% | 4.3% | 7 | 7.3% | 3.1% | 7.9% | 7.5% | 3.8% | 2ca3 1.2 | 0.8% | 10.8% |
-| chr_0036_jsspsi (Si) | 32 | 3351 | 81.4% | 2.8% | 0 | 2.3% | 0.8% | 3.2% | 1.4% | 38.7% | 7b54 0.5 | 1.9% | 2.0% |
+| chr_0036_jsspsi (Si) | 32 | 3351 | 81.4% | 2.8% | 0 | 2.1% | 0.8% | 2.8% | 1.4% | 38.7% | 7b54 0.5 | 1.9% | 1.6% |
 | chr_0038_purrche (Purrchena) | 3 | 290 | 76.9% | 16.2% | 12 | 0.8% | 0.8% | 1.1% | 1.2% | 3.5% | 04d4 0.6 | 3.9% | 28.9% |
 | chr_0040_sweetpie (Kay) | 3 | 160 | 81.3% | 2.5% | 1 | 4.4% | 3.4% | 3.8% | 4.4% | 10.9% | 2ca3 2.2 | 5.6% | 25.1% |

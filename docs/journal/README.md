@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-01: Hard 33's shielded slugs: Si's Artful Intent carried past its slug's death, shielded casts a reading](2026-12-01-07-hard-33-s-shielded-slugs-si-s-artful-intent-carried-past-its.md)
 - [2026-12-01: Improvement round 26: snapshots from a measure, single-threaded jobs side by side, rolls the log doesn't decide](2026-12-01-06-improvement-round-26-snapshots-from-a-measure-single.md)
 - [2026-12-01: Purrchena: 99fb's level and potential, her second events are her entities', chance outcomes from the log, delayed triggers' conditions](2026-12-01-05-purrchena-99fb-s-level-and-potential-her-second-events-are.md)
 - [2026-12-01: Several targets: the one-sided landings ranked, kill twins and twin landings fixed, shielded slugs' casts held back](2026-12-01-04-several-targets-the-one-sided-landings-ranked-kill-twins-and.md)
