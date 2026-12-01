@@ -32,7 +32,9 @@ one-sided error is; the Kay team's numbers and the rule search's "weapons below 
 
 **Measured** (`npm run measure -- --base 52d6ea2`, the final code): development plain 82.4 → 83.1%, mismatch 4.4 →
 4.3%, mean |damage error| 1.6 → 1.2%; af7c plain 222 → 353, mismatch 22 → 0, damage −5.7 → −1.8%; 543f damage −9.0 →
-0.0%; 2ca3 mixed (plain 58 → 59, damage 3.4 → 3.5%, per-hit error closer); hold-outs unchanged. In af7c's check Kay
+0.0%; 2ca3 mixed (plain 58 → 59, damage 3.4 → 3.5%, per-hit error closer); hold-outs unchanged. The scoreboard's
+Kay row (snapshots:update): plain 64.4 → 81.3%, mismatch 3.1 → 2.5%, mean |damage error| 18.8 → 4.4% (largest now
+2ca3, 2.2 points), own matched 7.0 → 5.6%, own one-sided 40.1 → 25.1%. In af7c's check Kay
 is 68 of 69 plain and her simulated total −32.8 → −3.4%.
 
 **Dropped:** the same landing rule for every conditional jump a kit leaves out, and the placement's pressed frame for
