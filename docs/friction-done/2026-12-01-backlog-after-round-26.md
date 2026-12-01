@@ -433,3 +433,20 @@ Suggestions declined for good, with why: a later round doesn't rebuild them.
   fight; fixed there only where the landings decide the path, drivers.ts). Running the kept cast's pending jumps on its
   kept items at once (jumpCast over the kept part, as castJumps' plannedLandings does), or dropping the items a pending
   jump skips, changes engine timing: smoke, team-ab, measure.
+
+## Outcome (round 27)
+
+- 1 (One CLI module for thirty subcommands): carried (2026-12-01-backlog-after-round-27.md point 1); round 27's
+  `candidates` is a module.
+- 2 (A LOST line doesn't say whether any trigger hears it): parked (carried twice without a new report).
+- 3 (The status pairing is a closure of replayKitBuffs): parked.
+- 4 (A skill's cooldown for a build needs a TimelineContext): parked.
+- 5 (A backlog's quoted counts go stale): parked.
+- 6 (The replay's own landings aren't cached): parked.
+- 7 (The replay has no run object: every entry point takes the data and the fixture apart): carried (2026-12-01-backlog-after-round-27.md point 2)
+- 8 (What the log check reads of the BuffData files isn't in GameData): carried (2026-12-01-backlog-after-round-27.md point 3)
+- 9 (A logged hit's landing is decided in three places): carried (2026-12-01-backlog-after-round-27.md point 4)
+- 10 (A kept previous cast's hits past its own jumps land silently): carried (2026-12-01-backlog-after-round-27.md point 5)
+- 11 (A skill's default SP on its first hit, on exclusive paths): carried (2026-12-01-backlog-after-round-27.md point 6)
+- 12 (A replay-side rule has no narrow measure): carried (2026-12-01-backlog-after-round-27.md point 7)
+- 13 (New globs for a version a checkout already holds): carried (2026-12-01-backlog-after-round-27.md point 8)

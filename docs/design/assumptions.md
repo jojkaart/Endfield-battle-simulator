@@ -441,7 +441,7 @@ logged hit stands for may be on one; what such a hit still does, from the logs: 
 Camille battle skill pressed at 13.63 s, no hit logged, her fire Susceptibility listed from 14.089 s on the next
 slug's hits), and the SP it grants runs its buffs (f574's unlogged Akekuri combo, castassembly.ts castsFromSpBuffs);
 the zero buff gives the team 20 SP more, which the replay doesn't make. Measured 2026-12-01 (measure --at d8b59ed
---base 2747fdf, variants; with Si's Artful Intent carried past its slug's death, targets.ts carriedPastKills, in
+--base 2747fdf, variants; with Si's Artful Intent carried past its slug's death, targets.ts carriedPastKill, in
 every run): every row but several targets unchanged.
 
 - `none`: (default) the row plain 73.9%, mean |damage error| 5.0% (6339 +0.2%, 7b54 +2.7%: its replay-only Laevatain

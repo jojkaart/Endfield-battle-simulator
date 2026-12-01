@@ -645,17 +645,50 @@ promotion. 50 loadouts may be screened (authorized 2026-11-08).
   3 s or more between requests. IDs, accounts and screening notes stay
   in the session's scratch folder, never in the repository. The rules
   as checks: `efsim zmdlogs screen <battle id…> [--fetch]` (round 22).
+- **The sequence** (round 27, after the 1.7 refresh did most of it by
+  hand; every step reads and fills the git-ignored raw cache, one user
+  agent, `NODE_USE_ENV_PROXY=1` behind a proxy):
+  1. `efsim zmdlogs candidates --fetch --version <v> [--with <op>…]
+     --budget <n> --since <the round's start>`: every operator's profile
+     list (3.5 s apart, once), joined by battle; a version, 30–150 s, not
+     already a log, at most two per account (its development logs
+     counted, where the lists name the uploader), ranked by need (the
+     `--with` operators, then the operators with the fewest development
+     logs), cut at the loadouts the budget leaves.
+  2. `efsim zmdlogs screen --export <id…> --fetch --version <v>`: levels,
+     kits (the virtual Endministrator as the importer reads it), builds,
+     weapons; each export read is a screened loadout (the budget counts
+     the cached ones since `--since`).
+  3. `efsim zmdlogs screen <id…> --fetch` on the usable ones: the
+     detail's checks (one enemy id, the stage, the enemy's facts, clear,
+     the account's development logs).
+  4. `efsim zmdlogs import <id>` per usable log: from the cached detail
+     and export (nothing fetched again), into fixtures/pending/
+     (fixtures/multi-target/ for several enemy ids), then the new log's
+     build-offset screen: a candidate the round doesn't fit goes on the
+     fixture's `openOffsets` with why (no code edit; the log suites fail
+     on one nothing accounts for).
+  5. `node scripts/holdout-split.ts draw --seed <the round's date>
+     <new fixtures…>` before any check is read: a third (rounded) drawn as
+     Python's `random.sample` over the sorted ids, moved to
+     fixtures/holdout/, the rest registered as development; it prints two
+     counts. Commit with `git add fixtures/holdout fixtures/pending`, no
+     `git status` over fixtures/holdout.
+  6. The development logs' first checks, then `npm run snapshots:update`:
+     a new development log also runs the tests that pin a list over every
+     development log (snapshots.ts testsOverEveryLog), so their lists are
+     updated before premerge.
 - **After import:** a third of the new logs are a hold-out, only ever
   measured (before any change and after each round), never debugged:
   their errors are the honest accuracy. Hold-out fixtures live in
   fixtures/holdout/ (with the split, holdout.json), apart from the
   development logs, so no glob or listing over fixtures/pending touches
   one; `efsim zmdlogs list` (or `logFixtureFiles`) is the safe way to
-  find development logs. A development log of the new ones goes on the
-  split's development list with `node scripts/holdout-split.ts
-  add-development <fixture>` (it shows nothing else of the file; round 6),
-  else it counts as "earlier pending" on the scoreboard; the hold-out
-  draw stays the lead's. Every new log's first check is
+  find development logs. `holdout-split.ts draw` registers the new
+  development logs; one added later goes on the split's development list
+  with `node scripts/holdout-split.ts add-development <fixture>` (it
+  shows nothing else of the file; round 6), else it counts as "earlier
+  pending" on the scoreboard. Every new log's first check is
   recorded before any fix. An operator with a build offset sends us to
   another log first; a log is corrected only when no cleaner one exists,
   with the evidence in its notes.

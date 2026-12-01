@@ -16,17 +16,18 @@ below ([review-2026-10.md](review-2026-10.md)).
   the design.md split (12–14, friction round 2); next the accuracy scoreboard (11),
   more open readings registered as kit assumptions (tests 101, 102, 108),
   and a cheaper basic-attack start for the rule driver (now most of a run).
-- **Friction rounds** ([friction/](friction/README.md)): rounds 1–26
-  done (round 26, 2026-12-01: the lock (`snapshots:update --
-  --from-measure`, `with-lock --kind single`, the narrower measure at
-  queue time, a kit variant checked at queue time), rolls the log doesn't
-  decide (ROLL lines, measure's re-dealt rolls), a roster entry's shape at
-  import and screen, `replayStates` / `readRules` / `rewriteFixture` for
-  probes, `lead-files --split`'s unclaimed files, `gamedata text`, `kit`'s
-  per-hit SP); the backlog
-  ([2026-12-01-backlog-after-round-26.md](friction/2026-12-01-backlog-after-round-26.md):
-  the older zmdlogs views into modules, LOST's listeners, a LogRun, one
-  loggedLanding, KEPTPAST, `--changed replay`; its accuracy list round 25's
+- **Friction rounds** ([friction/](friction/README.md)): rounds 1–27
+  done (round 27, 2026-12-01: a log refresh as a checked sequence
+  (`zmdlogs candidates`, `screen --export`, import from the cache into
+  fixtures/pending/ with its offsets screen, `holdout-split.ts draw
+  --seed`, a fixture's `openOffsets`, the tests over every log run by
+  snapshots:update), `groups --runs`, `replay --targets`, `hits
+  --cache-dir` / `hitsOf`, measure's offsets undone, the paperwork's
+  forms); the backlog
+  ([2026-12-01-backlog-after-round-27.md](friction/2026-12-01-backlog-after-round-27.md):
+  the older zmdlogs views into modules, a LogRun, one loggedLanding,
+  KEPTPAST, `--changed replay`, the profile reader against a real list; its
+  accuracy list round 25's
   and chance triggers from the log, a kept cast's pending jumps: the casts made before their cooldown (26) and the logged
   crits no landing takes (1027; done 2026-11-28: a landing takes its
   paired hit's crit, `pairedCrits`, 1027 → 6; done 2026-11-28: a ms

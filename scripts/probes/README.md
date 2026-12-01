@@ -18,6 +18,13 @@ scratch/. If one no longer runs, fix it or delete it with its line here (a
 probe a committed view replaces is deleted). A question several agents ask
 belongs in a view (`efsim zmdlogs …`), not here.
 
+A probe that reads the hit records takes them through `hitsOf(data, fixture)`
+(@efsim/logs: this code's cache, computed once where missing), never a
+directory of scratch/hits-cache/ picked by `readdir` (round 27, the Typhoeus
+ranking report point 4: an older code's records were read twice);
+`efsim zmdlogs hits --cache-dir` prints this code's directory, and
+scratch/hits-cache/latest links the one written last.
+
 Never write player names, account IDs or hold-out logs' numbers into a probe
 or its output paths; probes read development logs only (`devFixtures`,
 fixtures/ and fixtures/pending/), but for stats/holdout-aggregates.ts, which prints group aggregates only (as

@@ -1,7 +1,7 @@
 // Python's `random` module, the part the hold-out draws used: `random.seed(<int>)` and `random.sample(<list>, k)`
 // (CPython's Mersenne Twister, init_by_array over the seed's 32-bit words, `_randbelow` by getrandbits with
 // rejection, and sample's pool / set algorithms). Every round that drew hold-outs (rounds 3-5 and the 1.7 refresh:
-// random.seed(20261113), (20261114), (20261115), (20261201)) did it in Python by hand; scripts/holdout-split.ts `draw`
+// random.seed(20261113), (20261114), (20261115), (20261201)) did it in Python by hand; the `draw` command of holdout-split.ts
 // uses this so the same seed over the same sorted ids draws the same logs (round 27, the 1.7 log refresh report point
 // 2). tests/holdout-split.test.ts pins vectors computed with CPython 3.13.
 

@@ -54,3 +54,19 @@ shielded stretch in the replay, 6339's skipped Si presses (lead "Slugs", branch 
   15.13 s, 1 at 31.89 s): the cause of 7b54's twins in a minute.
 - `gamedata tree` on the shield and Si's inkhurteffect gave the mechanisms directly; `measure --variant` with
   registered readings measured three ideas against one base in one run.
+
+## Outcome (round 27)
+
+- 1 (No view shows which target a replay landing is on, so a rule's landingTargets entries had to be debugged blind):
+  done (e784669): `zmdlogs replay <fixture> --targets`: each LAND line's target (`[T<n>]`, `[shielded]`, `+` the
+  others it reached), then the passes and per pass its landing-target entries no landing took, by the timeline's own
+  matching rule (views.ts unmatchedTargetEntries, targetPassLines; LogBuffReplay.targetPasses keeps each pass's
+  replay); tests/replay-targets-view.test.ts.
+- 2 (purgedByLog ends every enemy-side kit buff, with no way to keep one): done (e784669) but the KitBuff field, which
+  waits for a second such buff as the report says: purgedByLog(st, frame, purges, spare?) and targets.ts
+  carriedPastKill, the spare rule, in place of carriedPastKills' before/after diff; a move (`node scripts/identity.ts
+  --base e1ffdf5`: the replay records the same); tests/shielded-slugs.test.ts.
+- 3 (A totals change that removes an offset reads as "worse", and the measure can't say which landings offset which):
+  done (e784669): measure's summary prints, against a base, per development fight whose |total error| rose while its
+  one-sided gross fell, "offset undone: replay-only <kind> no longer offsets log-only <kind>" (measure.ts
+  offsetLines; hold-outs never: a kind split of a hold-out's change); tests/measure.test.ts and the blindness test.

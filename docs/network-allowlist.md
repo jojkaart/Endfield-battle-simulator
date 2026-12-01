@@ -16,7 +16,10 @@ the site itself (e.g. `server: cloudflare`) means it is allowed but blocks
 automated requests.
 
 **User agent:** use a descriptive one, e.g.
-`EndfieldBattleSimulator-research/0.1`. On endfield.wiki.gg, `Mozilla/5.0`
+`EndfieldBattleSimulator-research/0.1` (every zmdlogs.com request of the
+tools sends packages/logs zmdlogs.ts `ZMDLOGS_USER_AGENT`, that one with the
+repository's URL; round 27). Node's own `fetch` uses the session's proxy only
+with `NODE_USE_ENV_PROXY=1` in the environment. On endfield.wiki.gg, `Mozilla/5.0`
 is blocked outright and a full browser string gets a challenge page.
 Site terms that limit automated use are summarised in
 [data-sources.md](data-sources.md#licences-and-terms-in-short); keep to
