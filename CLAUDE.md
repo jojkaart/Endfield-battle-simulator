@@ -187,7 +187,10 @@ did (lost, with the NOLAND reason; a shift onto another logged hit's):
 groups|differences|casts|replay|stagger|bursts|holds --why`, `groups
 --operator <op> --runs` (an operator's non-plain hits as runs in time, by
 damage), `replay <fixture> --targets` (each landing's target; a pass's
-landing-target entries no landing took), `clocks`
+landing-target entries no landing took), `node
+scripts/probes/rossi/combo-crit-holds.ts` (an unlisted own buff's windows
+read from its holder's crit hits' damage, against rules of which stops
+hold it: the template for another unlisted buff), `clocks`
 (each clock's lateness by stop kind; `--fit`: per combo, per episode or
 a share; `--around break`; `--json`), `replay <fixture> --sp` (each SP
 grant's source, each spend; TOPUP: a cast the replay's SP couldn't pay),

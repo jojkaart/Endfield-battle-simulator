@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-01: Rossi's combo crit buff: her own slow-down doesn't hold what she creates in it; 8056 no pause](2026-12-01-13-rossi-s-combo-crit-buff-her-own-slow-down-doesn-t-hold-what.md)
 - [2026-12-01: Round 30, team buffs: Tangtang's dive that hit nothing, Xaihi's crystal before the log](2026-12-01-12-round-30-team-buffs-tangtang-s-dive-that-hit-nothing-xaihi-s.md)
 - [2026-12-01: Round 30 stages: Tower 24's and Tower 21's rules from their BuffData, Tower 24's Stagger doubled](2026-12-01-11-round-30-stages-tower-24-s-and-tower-21-s-rules-from-their.md)
 - [2026-12-01: Improvement round 28: the test lock's queue, builds and stages tools, placement joins and short pauses](2026-12-01-10-improvement-round-28-the-test-lock-s-queue-builds-and-stages.md)

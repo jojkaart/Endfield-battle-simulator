@@ -120,7 +120,7 @@ describe("Akekuri's kit", () => {
     expect(at(31).spReturned).toBe(at(0).spReturned);
     const after = at(31);
     expect(active(after, "positive_feedback").map((b) => b.expiresAt)).toEqual([combo + 331, combo + 331]);
-    expect(active(after, "wpn_sword_0009.atk").map((b) => [b.appliedAt, b.expiresAt])).toEqual([[combo, combo + 612]]); // + the rest of her combo's slow-down (buff-in-stop)
+    expect(active(after, "wpn_sword_0009.atk").map((b) => [b.appliedAt, b.expiresAt])).toEqual([[combo, combo + 600]]); // her own buff: not held by the rest of her combo's slow-down (own-slowdown `created`; + 12 under `holds`)
     expect(active(after, "wpn_sword_0009.atk")[0]?.modifiers[0]?.value).toBeCloseTo(0.336, 6);
     const efficiency = computeStats(data, akekuri).attrs[44]?.total ?? 1;
     expect((after.energy[A] ?? 0) - (at(0).energy[A] ?? 0)).toBeCloseTo(10 * efficiency, 6);
@@ -161,7 +161,7 @@ describe("Akekuri's equipment", () => {
     const s = run(sc, example.rotation);
     const combo = s.casts.find((c) => c.skill === `${A}_combo_skill`)?.frame ?? NaN;
     const layer = active(run(sc, example.rotation, combo + 1), "suit_combo_cd01.spellup");
-    expect(layer.map((b) => [b.appliedAt, b.expiresAt, b.maxLayers])).toEqual([[combo, combo + 462, 2]]); // + the rest of her combo's slow-down (buff-in-stop)
+    expect(layer.map((b) => [b.appliedAt, b.expiresAt, b.maxLayers])).toEqual([[combo, combo + 450, 2]]); // her own buff: not held by the rest of her combo's slow-down (own-slowdown `created`; + 12 under `holds`)
     expect(layer[0]?.modifiers.map((m) => [m.zone, m.skillType, m.value])).toEqual(
       ["battle", "combo", "ultimate"].map((k) => ["damageBonus", k, expect.closeTo(0.2, 6)]),
     );
