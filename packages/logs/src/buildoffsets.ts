@@ -201,8 +201,7 @@ export const OFFSETS_EXPLAINED: Readonly<Record<string, string>> = {
   // fixture's stageFactors instead (8915, c6d8: no offset left).
   "7b54 chr_0032_lizhiyan": "the stage's shield and phase factors: a stage log (under the log's reading ×1.00: the listing has them)",
   "6339 chr_0032_lizhiyan": "the stage's shield and phase factors: a stage log",
-  // Build inputs known and not fitted (docs/open-problems.md "Hard 27", "Fight-wide factors in older imports").
-  "99fb chr_0038_purrche": "her level is 1 in the export (×2.47); fit-build doesn't vary an operator's level",
+
   // Found by the screen (round 9), not decided: accuracy leads (a buildOverride moves the verdicts).
   "04d4 chr_0014_aurora": "open: ×0.962 on 77% of her hits; fit-build's best needs two inputs (weapon level 51 and a food, 91 of 207 fit): undecided",
   // Found on merging the Kay batch (game 1.7, 2026-12-01: its logs had not run the slow suite's screens).

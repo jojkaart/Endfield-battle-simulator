@@ -1,0 +1,39 @@
+// `efsim zmdlogs fit-build --levels` (packages/logs/src/buildfit.ts fitBuild's `levels`): the operator's level as a
+// build input. 2026-12-01 (Purrchena round): 99fb3c35fda2's export has her at level 1, promotion 0, from a roster entry
+// unlike any other development log's (docs/open-problems.md "Hard 27"); the fixture's buildOverrides is this fit.
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { loadGameData } from "@efsim/data";
+import { buildChanges, fitBuild, readLogFixtureRaw } from "@efsim/logs";
+import { ROOT } from "./logverdicts.ts";
+
+const data = loadGameData();
+const exported = (id: string) => {
+  const fx = readLogFixtureRaw(join(ROOT, `fixtures/pending/zmdlogs-${id}.json`));
+  const { buildOverrides: _overrides, ...rest } = fx;
+  void _overrides;
+  return rest;
+};
+
+describe("the build fitter's levels", () => {
+  // The ridge has several fits (one constant); the one at the record's weapon level 90 and the cap's level 90 is one
+  // attribute node.
+  it("fits 99fb's Purrchena at level 90 with one attribute node", () => {
+    const fx = exported("99fb3c35fda2");
+    const fit = fitBuild(data, fx, "chr_0038_purrche", { foods: false, levels: true, top: 20 });
+    expect(fit.exported.fits).toBe(0);
+    const at90 = fit.best.find((c) => c.set.level === 90 && c.set.weapon === undefined);
+    expect(at90?.set).toEqual({ level: 90, promotion: 4, attributeNodes: 1 });
+    expect(at90?.inputs).toBe(2);
+    expect(at90?.cleanFits).toBeGreaterThanOrEqual(fit.clean - 1);
+    expect(at90?.fits).toBe(fit.best[0]?.fits);
+    // Without `levels` nothing fits: her level isn't searched.
+    expect(fitBuild(data, fx, "chr_0038_purrche", { foods: false }).best.every((c) => c.fits < 5)).toBe(true);
+  });
+
+  it("counts a level past the build's promotion's cap at the next promotion (buildChanges)", () => {
+    const base = exported("99fb3c35fda2").team.find((b) => b.operator === "chr_0038_purrche");
+    const c = buildChanges(data, base as NonNullable<typeof base>, 2.4794);
+    expect(c.pairs.map((p) => p.what)).toContain("level 90 promotion 4 + attributeNodes 1");
+  });
+});

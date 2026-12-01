@@ -239,6 +239,9 @@ export default command({
                 [--pairs]                 Also the wider space as single changes and pairs (potential, weapon skill
                                           levels, levels, gear swaps within the worn set, nodes) whose ATK gives
                                           the offset, with how many do: one constant, many explanations?
+                [--levels]                Also the operator's level (each level row with its promotion) with every
+                                          node count and weapon level: an export whose level is in doubt (99fb's
+                                          Purrchena at level 1)
   efsim zmdlogs offsets <fixture…|--all>  The build-offset screen: per log and operator, the median of logged ÷ the
                                           primary reading over non-crit kit hits and the share within 1% of it; a
                                           tight median off by 0.3% and 2 damage or more (*) is one factor all fight
@@ -528,6 +531,7 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
     inflictions: { type: "boolean", default: false },
     layers: { type: "string" },
     pairs: { type: "boolean", default: false },
+    levels: { type: "boolean", default: false },
     listed: { type: "string" },
     all: { type: "boolean", default: false },
     event: { type: "string" },
@@ -937,7 +941,7 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
     if (sub === "offsets") return offsetsReport(data, selection, { workers: values.workers, operators, ...(values.top !== undefined ? { top: Number(values.top) } : {}), cache: !values["no-cache"], assume, bound: values.bound, progress });
     if (sub === "fit-build") {
       if (args.length !== 2 || !arg || values.operator.length !== 1) throw new Error("zmdlogs fit-build takes one fixture file and one --operator <op> (--top n, --no-foods)");
-      return fitBuildReport(data(), readDevFixture(arg), values.operator[0] as string, { ...(values.top !== undefined ? { top: Number(values.top) } : {}), foods: !values["no-foods"], assume, pairs: values.pairs });
+      return fitBuildReport(data(), readDevFixture(arg), values.operator[0] as string, { ...(values.top !== undefined ? { top: Number(values.top) } : {}), foods: !values["no-foods"], assume, pairs: values.pairs, levels: values.levels });
     }
     if ((sub === "scales" || sub === "find-scales") && arg && op) {
       const fx = readDevFixture(arg);

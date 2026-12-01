@@ -6,7 +6,8 @@
 // build is scored too: an override (LogFixture.buildOverrides) is worth writing only when a candidate fits clearly more.
 //
 // It replaces hand fits in notes (docs/open-problems.md, "build offsets"): the counts are the evidence an override's
-// `why` cites. Not searched together: gear artifice, skill levels (the log gives those), operator level; each weapon
+// `why` cites. Not searched together: gear artifice, skill levels (the log gives those); the operator's level only with
+// `levels` (beside the nodes and the weapon's level, its food as exported: 99fb's Purrchena); each weapon
 // skill level and each potential is scored as a single change beside the combinations (round 20, the build-fits report
 // point 2: 04d4's Ember fit exactly at weapon skill 1 level 9, which only `--pairs` named, unscored), with its panel's
 // lines only (a weapon skill's or a potential's kit buff isn't replayed again); `--pairs` (buildChanges, round 16)
@@ -31,6 +32,9 @@ interface FitHit {
 
 /** The fields a candidate changes from the exported build (`food: null`: none); the shape of a fixture's BuildOverride.set. */
 export interface BuildFitSet {
+  /** The operator's level and promotion (one input: `--levels`, a level row of the data), set together. */
+  readonly level?: number;
+  readonly promotion?: number;
   readonly attributeNodes?: number;
   readonly weapon?: { readonly level?: number; readonly skillLevels?: readonly number[] };
   readonly food?: string | null;
@@ -104,9 +108,12 @@ function readings(data: GameData, fx: LogFixture, h: FitHit, build: Build, panel
 
 /**
  * Fit an operator's attribute nodes, weapon level and food to its hits in a fixture: every combination is screened on
- * a sample of the hits, the promising ones scored on all of them. `top` candidates are returned.
+ * a sample of the hits, the promising ones scored on all of them. `top` candidates are returned. `levels`: the
+ * operator's level too (every level row of the data, each with its promotion), screened with each node count and
+ * with each weapon level (food as exported): for an export whose level is in doubt (99fb's Purrchena, exported at
+ * level 1 from a roster entry unlike every other: docs/open-problems.md "Hard 27").
  */
-export function fitBuild(data: GameData, fx: LogFixture, operator: string, opts: { readonly top?: number; readonly foods?: boolean; readonly assume?: Readonly<Record<string, string>> } = {}): BuildFit {
+export function fitBuild(data: GameData, fx: LogFixture, operator: string, opts: { readonly top?: number; readonly foods?: boolean; readonly assume?: Readonly<Record<string, string>>; readonly levels?: boolean } = {}): BuildFit {
   data = fixtureData(data, fx);
   const base = fx.team.find((b) => b.operator === operator);
   if (!base) throw new Error(`${fx.id}: ${operator} isn't in the team`);
@@ -155,6 +162,7 @@ export function fitBuild(data: GameData, fx: LogFixture, operator: string, opts:
 
   const describe = (set: BuildFitSet) =>
     [
+      set.level !== undefined ? `level ${set.level} promotion ${set.promotion ?? base.promotion}` : null,
       set.attributeNodes !== undefined ? `attributeNodes ${set.attributeNodes}` : null,
       set.weapon?.level !== undefined ? `weapon level ${set.weapon.level}` : null,
       ...(set.weapon?.skillLevels && weapon ? set.weapon.skillLevels.flatMap((l, i) => (l !== weapon.skillLevels[i] ? [`weapon skill ${i + 1} level ${l}`] : [])) : []),
@@ -173,7 +181,8 @@ export function fitBuild(data: GameData, fx: LogFixture, operator: string, opts:
     }
     return food !== undefined ? { ...b, food } : b;
   };
-  const changes = (set: BuildFitSet) => Object.keys(set).length - (set.weapon ? 1 : 0) + Object.keys(set.weapon ?? {}).length;
+  // The level and its promotion are one input; a weapon's level and its skill levels two.
+  const changes = (set: BuildFitSet) => Object.keys(set).length - (set.weapon ? 1 : 0) + Object.keys(set.weapon ?? {}).length - (set.level !== undefined && set.promotion !== undefined ? 1 : 0);
 
   const exported: BuildCandidate = { set: {}, label: "as exported", inputs: 0, ...score(base, hits) };
   // A sample (about 24 hits, clean ones first) screens the combinations; those within a margin of the best are scored on all.
@@ -188,6 +197,24 @@ export function fitBuild(data: GameData, fx: LogFixture, operator: string, opts:
         if (n !== (base.attributeNodes ?? allNodes)) set.attributeNodes = n;
         if (weapon && level !== weapon.level) set.weapon = { level };
         if ((food ?? undefined) !== base.food) set.food = food;
+        screened.push({ set, fits: score(buildOf(set), sample).fits });
+      }
+    }
+  }
+  if (opts.levels) {
+    // Each level row (with its promotion) with every node count it allows, and with every weapon level at its nodes.
+    const op = data.operators[operator];
+    for (const row of op?.levelRows ?? []) {
+      if (row.level === base.level && row.breakStage === base.promotion) continue;
+      const lv = { level: row.level, promotion: row.breakStage };
+      const allAt = op?.attributeNodes.filter((n) => n.breakStage <= row.breakStage).length ?? 0;
+      for (let n = 0; n <= allAt; n++) {
+        const set: BuildFitSet = n === allAt && base.attributeNodes === undefined ? lv : { ...lv, attributeNodes: n };
+        screened.push({ set, fits: score(buildOf(set), sample).fits });
+      }
+      for (const level of weapon ? levels : []) {
+        if (level === weapon?.level) continue;
+        const set: BuildFitSet = { ...lv, weapon: { level } };
         screened.push({ set, fits: score(buildOf(set), sample).fits });
       }
     }
@@ -244,7 +271,10 @@ export function buildChanges(data: GameData, base: Build, target: number, tolera
     for (let i = 0; i < weapon.skillLevels.length; i++) for (let l = 1; l <= 9; l++) if (l !== weapon.skillLevels[i]) changes.push({ what: `weapon skill ${i + 1} level ${l}`, apply: (b) => ({ ...b, weapon: { ...(b.weapon as NonNullable<Build["weapon"]>), skillLevels: (b.weapon as NonNullable<Build["weapon"]>).skillLevels.map((x, j) => (j === i ? l : x)) } }) });
     for (let l = 1; l <= 90; l++) if (l !== weapon.level && data.weapons[weapon.id]?.baseAtk[l - 1] !== undefined && (l % 5 === 0 || Math.abs(l - weapon.level) <= 5)) changes.push({ what: `weapon level ${l}`, apply: (b) => ({ ...b, weapon: { ...(b.weapon as NonNullable<Build["weapon"]>), level: l } }) });
   }
-  for (let l = 1; l <= 90; l++) if (l !== base.level && (l % 5 === 0 || Math.abs(l - base.level) <= 5)) changes.push({ what: `level ${l}`, apply: (b) => ({ ...b, level: l }) });
+  // A level at each promotion the data has for it (a level past the build's promotion's cap needs the next promotion).
+  for (const row of data.operators[base.operator]?.levelRows ?? [])
+    if (!(row.level === base.level && row.breakStage === base.promotion) && (row.level % 5 === 0 || Math.abs(row.level - base.level) <= 5))
+      changes.push({ what: `level ${row.level}${row.breakStage !== base.promotion ? ` promotion ${row.breakStage}` : ""}`, apply: (b) => ({ ...b, level: row.level, promotion: row.breakStage }) });
   for (let n = 0; n <= 8; n++) if (n !== base.attributeNodes) changes.push({ what: `attributeNodes ${n}`, apply: (b) => ({ ...b, attributeNodes: n }) });
   for (const [g, piece] of base.gear.entries()) {
     const set = /^(.*suit_[a-z0-9]+_)/.exec(piece.id)?.[1];
@@ -271,7 +301,8 @@ export function buildChanges(data: GameData, base: Build, target: number, tolera
     for (let j = i + 1; j < changes.length; j++) {
       const [x, y] = [changes[i] as Change, changes[j] as Change];
       // Two changes of one field (two potentials, two levels) aren't a pair.
-      if (x.what.replace(/ \S+$/, "") === y.what.replace(/ \S+$/, "") || (x.what.startsWith("gear ") && x.what.split(" ")[1] === y.what.split(" ")[1])) continue;
+      const field = (what: string) => (what.startsWith("level ") ? "level" : what.replace(/ \S+$/, ""));
+      if (field(x.what) === field(y.what) || (x.what.startsWith("gear ") && x.what.split(" ")[1] === y.what.split(" ")[1])) continue;
       tried++;
       const r = ratioOf(y.apply(x.apply(base)));
       if (near(r)) pairs.push({ what: `${x.what} + ${y.what}`, ratio: r });
