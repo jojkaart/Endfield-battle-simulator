@@ -48,6 +48,15 @@ export function enemyView(data: GameData, arg: string): string {
       out.push(`  level ${l}: Max HP ${a[Attr.MaxHp] ?? "?"}, ATK ${a[Attr.Atk] ?? "?"}, DEF ${a[Attr.Def] ?? "?"}`);
     }
     out.push(`  resistances ${Object.entries(e.resistance).map(([k, v]) => `${k} ${v}`).join(", ")}; rank ${e.rank !== undefined ? `${e.rank} (${RANKS[e.rank] ?? "?"})` : "unknown"}; Stagger nodes ${e.staggerNodes.length ? e.staggerNodes.join(", ") : "none"}${e.superArmor ? `; super armor ${e.superArmor.initial} (Staggered ${e.superArmor.staggered})` : ""}${e.controlImmune ? "; ignores freezes" : ""}`);
+    // A stage's status rules its born buff gives (packages/data stageRules.ts; the engine and the log replay read them).
+    const r = e.statusRules;
+    if (r) {
+      const parts = [
+        ...(r.inflictionConsumed ? [`each infliction stack consumed or absorbed: ${r.inflictionConsumed.vulnerable} Vulnerable, ${r.inflictionConsumed.sp} SP`] : []),
+        ...(r.vulnerableConsumed ? [`each Vulnerable stack consumed: ${r.vulnerableConsumed.infliction} infliction of the fight's first element, ${r.vulnerableConsumed.sp} SP`] : []),
+      ];
+      out.push(`  stage status rules (modelled: packages/data stageRules.ts): ${parts.join("; ")}`);
+    }
   }
   // Round 22 (the Estella-Akekuri report point 2): what kits or the engine read that the data lacks, said at once.
   const missing = missingEnemyFacts(data, id);
