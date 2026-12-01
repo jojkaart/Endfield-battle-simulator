@@ -142,6 +142,11 @@ What her kit reads right: her basic attacks, the combo hit, the forced Nature Bu
   naives, and the 30.02 s bash has none; the log's value fits 3 naives at 30.02 s. **Ruled out:** a bash with no target
   keeping its naives (the data's FinishBuffAdvanced at frame 48 is on both sides of its IfElse). **Still possible:**
   the 22.53 s cast cut before its frame 48 (another press or a dodge): the replay's tail rule, not her kit.
+- **af7c's Liino ×1.026** (found on merging, 2026-12-01: the build-offset screen of tests/slow): 63% of her 41 hits,
+  none clean; fit-build's best needs a weapon level 65 and a food (25 of 41 fit): undecided, listed in
+  buildoffsets.ts OFFSETS_EXPLAINED. **Still possible:** a build input, or her hits' buffs (Sweet Deal's ATK layers on
+  her). **Also found on merging:** 2ca3's opening ultimates (10–17 s, Liino, Arcane, Kay, Typhoeus) overlap as placed
+  (tests/logcasts-stops.test.ts lists the four pairs).
 - **Touch salvages and Picnic Snacks** (G1): 4 of 37 logged salvages aren't at a battle skill (2ca3 37 and 50 s, no
   battle skill at all in that fight); the kit salvages only at the battle skill. The snacks' SP is kit assumption
   `kay-pickups` (`none` default; in-game test 114).

@@ -27,7 +27,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { atCommit, removeAtCommit, snapshotCommit, treeDataLine } from "./at-commit.ts";
+import { atCommit, dataLine, removeAtCommit, snapshotCommit, treeDataLine } from "./at-commit.ts";
 import { runLockedAsync, testLockFile } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
 
@@ -205,7 +205,8 @@ async function locked(argv: string[]): Promise<number> {
     if (first !== 0) return first;
     const list = JSON.parse(readFileSync(moved, "utf8")) as string[];
     if (!list.length && !values.force) {
-      process.stdout.write(unchangedLine(values));
+      // The game data each side's simulations read (its commit's newest version: at-commit.ts linkTreeData).
+      process.stdout.write(`team-ab: ${dataLine(`at ${values.base}`, values.base)}\nteam-ab: ${dataLine("now", snap.commit)}\n${unchangedLine(values)}`);
       return 0;
     }
     return await runLockedAsync([...self, "--phase", "seeds"], { kind: "job", who: "team-ab seeds", done: "team-ab" });
