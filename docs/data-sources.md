@@ -573,6 +573,16 @@ nothing on a server. API documented in
     per boss, up to 20 battles with the operator (`bosses[].rows`:
     `battleId`, `battleEndAt`, duration); the quickest way to find logs
     for one operator (used 2026-10-21).
+  - **The responses' shapes, keys only:** tests/helpers/zmdlogs-shapes.json
+    (a leaf's key path per line, array positions `[]`, no values), written
+    by `node scripts/zmdlogs-shapes.ts` from the raw cache (development
+    logs' details and exports, the profile lists); the synthetic builders
+    of tests/helpers/zmdlogs.ts are checked against it
+    (tests/zmdlogs-shapes.test.ts). Round 28 recorded the detail's from 63
+    cached details; the export's and the profile list's are recorded by
+    the first refresh that caches one (run the script after it), then
+    `zmdlogs candidates`' PROFILE_FIELDS and `screen --export`'s
+    `exportField` read against them.
   - A hit's target is in `targetCharacterKey` (`targetEnemyKey` is often
     null); a fight with hits on several enemy IDs is multi-target
     (fixtures/multi-target/). `battle.dungeonContextId` names the stage,
