@@ -11,7 +11,9 @@
 // At the end: the files' diff stat, and the scoreboard's change and each log's direction (better / worse by the fit
 // measure) against a git ref (HEAD by default; mid-merge, HEAD is the branch merged into); then the other test files
 // that read a changed log's fixture (a feature test pinning one log's total: misprediction-stats report point 6, a
-// second premerge for a one-line bound), whose failure makes the run "fail" with the snapshots kept; then one line
+// second premerge for a one-line bound), and when a development log was added (an import), the tests that pin a list
+// over every development log (testsOverEveryLog: round 27, the 1.7 log refresh report point 6, a 25-minute premerge
+// failed on tests/logcasts-stops.test.ts's list), whose failure makes the run "fail" with the snapshots kept; then one line
 // `EFSIM-DONE snapshots pass` (or `fail`, `killed`) to wait for. Its run state is in scratch/runs/snapshots.json (node
 // scripts/runstate.ts).
 //
@@ -44,7 +46,7 @@ import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSyn
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { addedKeysOnly, changedLogs, readSnapshots, snapshotsAt } from "./accuracy.ts";
+import { addedKeysOnly, allLogs, changedLogs, readSnapshots, snapshotsAt } from "./accuracy.ts";
 import { doneJob, type Runner } from "./done-line.ts";
 import { GAVE_UP, runLockedAsync, testLockFile } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
@@ -75,6 +77,15 @@ export function testsNaming(logs: readonly string[], files: readonly { readonly 
   const ids = [...new Set(logs.map((k) => /([0-9a-f]{12})\.json$/.exec(k)?.[1]).filter((x): x is string => !!x))];
   if (!ids.length) return [];
   return files.filter((f) => ids.some((id) => f.text.includes(id))).map((f) => f.path);
+}
+
+/**
+ * The test files that pin a property over every development log (a list or a count a new log can extend): those that
+ * call `devFixtures()`, `logFixtureFiles()` or `listLogs()` with no selection, or say `over every development log` in a
+ * comment. An import's new log can fail them though it changes no other log's verdict (round 27).
+ */
+export function testsOverEveryLog(files: readonly { readonly path: string; readonly text: string }[]): string[] {
+  return files.filter((f) => /\b(devFixtures|logFixtureFiles|listLogs)\(\)|over every development log/.test(f.text)).map((f) => f.path);
 }
 
 /** The paths this run writes itself, left out of codeKey. */
@@ -265,10 +276,12 @@ async function regenerate(costs: boolean, ref: string, run: Runner, onKill: (f: 
   const added = addedKeysOnly(before, after);
   if (added.logs) process.stdout.write(`snapshots: keys added only in ${added.logs} log(s), no existing value moved there: ${[...added.kinds].map(([k, n]) => `${k} ×${n}`).join(", ")}\n`);
   const changed = changedLogs(before, after);
-  const knockOns = testsNaming(
-    changed,
-    defaultTestFiles().map((path) => ({ path, text: readFileSync(join(ROOT, path), "utf8") })),
-  );
+  const testFiles = defaultTestFiles().map((path) => ({ path, text: readFileSync(join(ROOT, path), "utf8") }));
+  // A development log new since the ref (an import): the tests over every development log too (testsOverEveryLog).
+  const had = allLogs(before);
+  const newLogs = changed.filter((k) => !had.has(k));
+  const knockOns = [...new Set([...testsNaming(changed, testFiles), ...(newLogs.length ? testsOverEveryLog(testFiles) : [])])].sort();
+  if (newLogs.length) process.stdout.write(`snapshots: ${newLogs.length} development log(s) new since ${ref}: the tests over every development log run below too\n`);
   if (!knockOns.length) {
     process.stdout.write(`snapshots: no other test file reads ${changed.length ? `the ${changed.length} changed log(s)' fixtures` : "a changed log's fixture (none changed)"}\n`);
     return 0;

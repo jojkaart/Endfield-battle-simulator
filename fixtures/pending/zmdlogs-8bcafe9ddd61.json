@@ -130019,5 +130019,15 @@
    "operator": "chr_0035_liino",
    "skill": "chr_0035_liino_ultimate_skill"
   }
+ ],
+ "openOffsets": [
+  {
+   "operator": "chr_0034_typhoea",
+   "why": "Hard 11's ×0.1 phase until its Stagger break, as c6d8's stageFactors (the offsets view's factor stretches): a stageFactors entry, not a build (the 1.7 refresh, 2026-12-01)"
+  },
+  {
+   "operator": "chr_0035_liino",
+   "why": "Hard 11's ×0.1 phase until its Stagger break, as c6d8's stageFactors: a stageFactors entry, not a build (the 1.7 refresh, 2026-12-01)"
+  }
  ]
 }

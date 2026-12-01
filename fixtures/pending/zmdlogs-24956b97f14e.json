@@ -166448,5 +166448,11 @@
    "operator": "chr_0032_lizhiyan",
    "skill": "chr_0032_lizhiyan_combo_skill"
   }
+ ],
+ "openOffsets": [
+  {
+   "operator": "chr_0027_tangtang",
+   "why": "×1.010 on 68% of her hits, a loose median beside Tower 24's stage statuses (an Arts Infliction consumed gives Vulnerability): undecided (the 1.7 refresh, 2026-12-01)"
+  }
  ]
 }

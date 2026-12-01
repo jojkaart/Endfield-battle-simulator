@@ -1,6 +1,6 @@
 // The build-offset screen (packages/logs/src/buildoffsets.ts; `efsim zmdlogs offsets`, and the check in the verified and
 // pending log suites): one operator's hits off by one tight factor all fight is a fit-build candidate; a spread-out
-// median isn't; a buildOverride or an OFFSETS_EXPLAINED entry accounts for one.
+// median isn't; a buildOverride, the fixture's openOffsets (round 27) or an OFFSETS_EXPLAINED entry accounts for one.
 import { describe, expect, it } from "vitest";
 import { factorBoundLines, factorBounds, factorStretches, factorStretchLines, isOffsetCandidate, offsetHitsOfRecords, offsetsView, screenOffsets, unexplainedOffsets, type HitRecord, type LogFixture, type OffsetHit } from "@efsim/logs";
 
@@ -54,6 +54,15 @@ describe("the build-offset screen", () => {
     const fx = { id: "zmdlogs-abcd12345678", buildOverrides: [{ operator: "fitted", set: { food: "x" }, why: "fit-build" }] } as unknown as LogFixture;
     const offsets = screenOffsets([...tight("fitted", 0.9), ...tight("open", 1.2)]);
     expect(unexplainedOffsets(fx, offsets).map((o) => o.operator)).toEqual(["open"]);
+  });
+
+  it("leaves a candidate the fixture's openOffsets leaves open, and says so in the view (round 27, the 1.7 log refresh report point 1)", () => {
+    const fx = { id: "zmdlogs-abcd12345678", openOffsets: [{ operator: "open", why: "a stage phase" }] } as unknown as LogFixture;
+    const offsets = screenOffsets([...tight("fitted", 0.9), ...tight("open", 1.2)]);
+    expect(unexplainedOffsets(fx, offsets).map((o) => o.operator)).toEqual(["fitted"]);
+    const text = offsetsView({ operators: {} }, offsets.map((offset) => ({ short: "abcd", fx, offset })));
+    expect(text).toMatch(/open \(the fixture's openOffsets\): a stage phase/);
+    expect(text).toMatch(/open: abcd fitted ×0\.9000: zmdlogs fit-build abcd --operator fitted, then buildOverrides; or left open: a fixture field `"openOffsets"/);
   });
 
   it("reads the hit records' non-crit kit hits with a reading, and prints the candidates first with the next step", () => {

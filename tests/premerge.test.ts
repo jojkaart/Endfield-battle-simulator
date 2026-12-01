@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { GATES, locked, missingJournal, slowest, STEPS, table, timeoutOnlyFiles, type VitestReport } from "../scripts/premerge.ts";
-import { codeKey, codeKeyAt, codeMoved, MEASURED_CODE, measuredCode, testsNaming } from "../scripts/snapshots.ts";
+import { codeKey, codeKeyAt, codeMoved, MEASURED_CODE, measuredCode, testsNaming, testsOverEveryLog } from "../scripts/snapshots.ts";
 
 const file = (name: string, results: { status: string; failureMessages?: string[] }[], status = results.some((r) => r.status === "failed") ? "failed" : "passed", message = ""): VitestReport["testResults"][number] => ({
   name,
@@ -98,6 +98,17 @@ describe("snapshots' knock-on tests (misprediction-stats report point 6)", () =>
     expect(testsNaming(["pending/zmdlogs-d774d0ce7bd3.json"], files)).toEqual(["tests/logcasts.test.ts"]);
     expect(testsNaming(["zmdlogs-0eef2474a26f.json", "pending/zmdlogs-d774d0ce7bd3.json"], files)).toEqual(["tests/logcasts.test.ts", "tests/other.test.ts"]);
     expect(testsNaming([], files)).toEqual([]);
+  });
+
+  // Round 27 (the 1.7 log refresh report point 6): an import's new log extends a list pinned over every log.
+  it("add, when a development log is new, the tests over every development log", () => {
+    const files = [
+      { path: "tests/logcasts-stops.test.ts", text: "const pairs = devFixtures().flatMap(" },
+      { path: "tests/kit-si.test.ts", text: 'devFixtures({ ids: ["d774"] })' },
+      { path: "tests/logtools.test.ts", text: "expect(logs.length).toBe(logFixtureFiles().length);" },
+      { path: "tests/marked.test.ts", text: "// a count over every development log" },
+    ];
+    expect(testsOverEveryLog(files)).toEqual(["tests/logcasts-stops.test.ts", "tests/logtools.test.ts", "tests/marked.test.ts"]);
   });
 });
 

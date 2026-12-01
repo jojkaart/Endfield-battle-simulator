@@ -25,6 +25,12 @@ import {
   placementView,
   cacheRawDetail,
   cachedRawDetail,
+  cachedRawExport,
+  cacheRawExport,
+  rawExport,
+  exportsCached,
+  screenExport,
+  ZMDLOGS_GAP_MS,
   developmentUploads,
   existingFixture,
   isHoldout,
@@ -164,10 +170,19 @@ export default command({
                                           refused unread. From the raw cache; nothing written to the repository
                 [--fetch]                 Download the details the cache lacks (4 s apart; into the cache)
                 [--detail file]           One battle's already downloaded /api/battles/<id> response (then cached)
-  efsim zmdlogs import <battle id>        Turn a ZMDLogs battle into fixtures/zmdlogs-<id>.json
-                                          (fixtures/multi-target/ when it hit several enemies)
+                [--export] [--version v]  The export stage instead (the 64 KB loadout, before the detail): levels,
+                                          kits (the virtual Endministrator as the importer reads it), builds,
+                                          weapons, and what the export carries of parser, stage, enemy, length and
+                                          game version; each export read is a screened loadout (candidates --budget)
+  efsim zmdlogs import <battle id>        Turn a ZMDLogs battle into fixtures/pending/zmdlogs-<id>.json
+                                          (fixtures/multi-target/ when it hit several enemies), from the cached
+                                          detail and export where screen left them (else fetched once, cached),
+                                          then print the new log's build-offset screen (a candidate to fit, or to
+                                          record as the fixture's openOffsets, before snapshots:update)
                 [--enemy-level n]         (default: the stage's, else inferred from total damage on a clear)
-                [--detail file]           Use an already downloaded /api/battles/<id> response
+                [--detail file] [--export-file file]  Use an already downloaded /api/battles/<id> response / export
+                [--dir verified]          Into fixtures/ instead of fixtures/pending/
+                [--no-offsets]            Skip the offsets screen (a replay of the new log: seconds to a minute)
                 [--note text]             Extra provenance note (repeatable)
   efsim zmdlogs check <fixture.json>      Predict every logged hit and compare (kit buffs from the
                                           replay of the logged casts; where it and the log disagree;
@@ -580,6 +595,10 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
     targets: { type: "boolean", default: false },
     controls: { type: "boolean", default: false },
     fetch: { type: "boolean", default: false },
+    export: { type: "boolean", default: false },
+    "export-file": { type: "string" },
+    version: { type: "string" },
+    "no-offsets": { type: "boolean", default: false },
     breaks: { type: "boolean", default: false },
     sp: { type: "boolean", default: false },
     fit: { type: "boolean", default: false },
@@ -630,6 +649,33 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
       const uploads = developmentUploads(rawDir());
       const out: string[] = [];
       let fetched = 0;
+      if (values.export) {
+        // Round 27 (the 1.7 log refresh report point 3): the export stage, each export read a screened loadout.
+        if (values.detail !== undefined) throw new Error("zmdlogs screen --export reads exports (cached, --fetch downloads them); --detail is the detail stage's");
+        let usable = 0;
+        for (const arg of ids) {
+          const battleId = battleIdOf(arg);
+          if (isHoldout(battleId)) {
+            out.push(`${battleId}: hold-out (refused, not read)`);
+            continue;
+          }
+          let exported = cachedRawExport(battleId);
+          if (exported === null && values.fetch) {
+            if (fetched++) await new Promise((r) => setTimeout(r, ZMDLOGS_GAP_MS));
+            exported = (await rawExport(battleId)).exported;
+            process.stderr.write(`fetched ${battleId}'s export once from zmdlogs.com; cached in ${rawDir()}/exports\n`);
+          }
+          if (exported === null) {
+            out.push(`${battleId}: no export (not in ${rawDir()}/exports: --fetch downloads it, 3.5 s apart)`);
+            continue;
+          }
+          const row = screenExport(data(), battleId, exported, { fixture: existingFixture(battleId), ...(values.version !== undefined ? { version: values.version } : {}) });
+          if (row.verdict === "usable") usable++;
+          out.push(...screenLines(row));
+        }
+        out.push(`${usable} usable at the export; ${exportsCached()} export(s) in the cache (the screened loadouts: zmdlogs candidates --budget n --since <date>). Nothing here is written to the repository; no account is named.`);
+        return out.join("\n");
+      }
       for (const arg of ids) {
         const battleId = battleIdOf(arg);
         if (isHoldout(battleId)) {
@@ -966,10 +1012,36 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
       const fx = readDevFixture(arg);
       return checkReport(data(), fx, { logBuffs: values["log-buffs"], simulate: values.simulate, assume });
     }
-    const file = await importBattle(data(), arg, values["enemy-level"] === undefined ? undefined : Number(values["enemy-level"]), values.note, values.detail, (d) => cacheRawDetail(arg, d));
+    // Round 27 (the 1.7 log refresh report point 5): the cached detail and export first (screen leaves them), each
+    // fetched once otherwise; a single-target log into fixtures/pending/ (`--dir verified`: fixtures/).
+    const battleId = battleIdOf(arg);
+    const dir = values.dir.length ? values.dir : ["pending"];
+    if (dir.length !== 1 || (dir[0] !== "pending" && dir[0] !== "verified")) throw new Error("zmdlogs import --dir takes pending (the default) or verified");
+    const detail = values.detail !== undefined ? (JSON.parse(readFileSync(values.detail, "utf8")) as unknown) : cachedRawDetail(battleId);
+    const exported = values["export-file"] !== undefined ? (JSON.parse(readFileSync(values["export-file"], "utf8")) as unknown) : cachedRawExport(battleId);
+    if (values.detail !== undefined) cacheRawDetail(battleId, detail);
+    if (values["export-file"] !== undefined) cacheRawExport(battleId, exported);
+    const file = await importBattle(data(), battleId, {
+      ...(values["enemy-level"] !== undefined ? { enemyLevel: Number(values["enemy-level"]) } : {}),
+      notes: values.note,
+      ...(detail !== null ? { detail } : {}),
+      ...(exported !== null ? { exported } : {}),
+      keepDetail: (d) => cacheRawDetail(battleId, d),
+      keepExport: (e) => cacheRawExport(battleId, e),
+      dir: dir[0],
+    });
+    const fetchedNote = [detail === null ? "the detail" : "", exported === null ? "the export" : ""].filter(Boolean);
     // Round 22 (the Estella-Akekuri report point 2): an enemy fact the data lacks stops a replay later, far from here.
     const enemy = (JSON.parse(readFileSync(file, "utf8")) as { enemy: { id: string } }).enemy.id;
     const missing = missingEnemyFacts(data(), enemy);
-    return `wrote ${file}${missing.length ? `\nthe enemy ${enemy} lacks in the data: ${missing.join("; ")} (efsim gamedata enemy ${enemy})` : ""}`;
+    const out = [`wrote ${file}${fetchedNote.length ? ` (fetched ${fetchedNote.join(" and ")} once; cached in ${rawDir()})` : " (from the cache: nothing fetched)"}`];
+    if (missing.length) out.push(`the enemy ${enemy} lacks in the data: ${missing.join("; ")} (efsim gamedata enemy ${enemy})`);
+    // Round 27 (the 1.7 log refresh report point 1): the new log's offsets screen now, not after a failed snapshots run.
+    if (!values["no-offsets"] && !file.includes("/multi-target/")) {
+      process.stderr.write(`zmdlogs import: the build-offset screen of the new log (a replay: seconds to a minute; --no-offsets skips it)\n`);
+      out.push("", await offsetsReport(data, { named: [file] }, { workers: undefined, cache: false, progress: (l) => process.stderr.write(l + "\n") }));
+    }
+    out.push("", "Next (docs/accuracy-plan.md \"After import\"): the hold-out draw before any check is read (node scripts/holdout-split.ts draw --seed <n> <new fixtures…>).");
+    return out.join("\n");
   },
 });

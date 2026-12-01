@@ -94280,5 +94280,11 @@
    "operator": "chr_0032_lizhiyan",
    "skill": "chr_0032_lizhiyan_combo_skill"
   }
+ ],
+ "openOffsets": [
+  {
+   "operator": "chr_0011_seraph",
+   "why": "Hard 11's ×0.1 phase until its Stagger break, as c6d8's stageFactors: a stageFactors entry, not a build (the 1.7 refresh, 2026-12-01)"
+  }
  ]
 }

@@ -91,6 +91,6 @@ describe.each(files)("%s", (file) => {
   it("has no operator off by one factor all fight that nothing accounts for (the build-offset screen)", () => {
     const { byHit, verdicts } = checked();
     const open = unexplainedOffsets(fx, screenOffsets(offsetHits(fx, byHit, verdicts)));
-    expect(open.map((o) => `${o.operator} ×${o.median.toFixed(4)} over ${o.n} hits, ${(100 * o.tight).toFixed(0)}% within 1%`), "a build offset: zmdlogs fit-build, then a buildOverrides entry, or an OFFSETS_EXPLAINED one (packages/logs/src/buildoffsets.ts)").toEqual([]);
+    expect(open.map((o) => `${o.operator} ×${o.median.toFixed(4)} over ${o.n} hits, ${(100 * o.tight).toFixed(0)}% within 1%`), "a build offset: zmdlogs fit-build, then a buildOverrides entry, or the fixture's openOffsets with why (left open)").toEqual([]);
   });
 });

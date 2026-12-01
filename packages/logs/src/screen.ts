@@ -12,7 +12,8 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { GameData } from "@efsim/engine";
-import { enemiesHit, rosterOddities } from "./zmdlogs.ts";
+import { versionOfTime } from "@efsim/data";
+import { ENDMIN_VIRTUAL, enemiesHit, rosterOddities, rosterOperator } from "./zmdlogs.ts";
 import { missingEnemyFacts } from "./enemyfacts.ts";
 import { logFixtureFiles, refuseHoldout } from "./logs.ts";
 
@@ -32,6 +33,8 @@ export interface ScreenRow {
   readonly battleId: string;
   readonly verdict: "usable" | "not usable" | "hold-out (refused, not read)" | "no detail";
   readonly checks: readonly ScreenCheck[];
+  /** Screened from the export alone (screenExport): the detail's checks (targets, enemy facts, clear) are still to come. */
+  readonly stage?: "export";
 }
 
 /** The parser version "Choosing logs" requires (the 1.6 tables). */
@@ -112,26 +115,7 @@ export function screenDetail(data: GameData, battleId: string, detail: unknown, 
   add("parser", Number.isFinite(pv) ? pv >= SCREEN_MIN_PARSER : null, parser ? `${parser} (v${SCREEN_MIN_PARSER} or later: the 1.6 tables)` : "no parser version");
   const roster = Array.isArray(battle["roster"]) ? (battle["roster"] as unknown[]).map(obj) : [];
   if (!roster.length) add("team", null, "no roster in the detail (the export has it: zmdlogs import reads both)");
-  const ops = roster.map((r) => ({ op: String(r["characterKey"] ?? "?"), level: typeof r["characterLevel"] === "number" ? r["characterLevel"] : null, potential: r["characterPotential"], weapon: obj(r["weapon"]) }));
-  const name = (op: string) => data.operators[op]?.name ?? op;
-  if (ops.length) {
-    const low = ops.filter((o) => o.level !== 90);
-    add("levels", low.some((o) => o.level === null) ? null : low.length === 0, low.length ? `not level 90: ${low.map((o) => `${name(o.op)} ${o.level ?? "?"}`).join(", ")}` : "every operator level 90");
-    const noKit = ops.filter((o) => !data.kits.operators[o.op]);
-    add("kits", noKit.length === 0, noKit.length ? `no kit: ${noKit.map((o) => name(o.op)).join(", ")}` : "a kit for every operator");
-    const weaponText = ops.map((o) => {
-      const skills = Array.isArray(o.weapon["skills"]) ? (o.weapon["skills"] as unknown[]).map((x) => obj(x)["level"]) : [];
-      const w = typeof o.weapon["weaponTemplate"] === "string" ? o.weapon["weaponTemplate"] : "?";
-      const kit = data.kits.equipment[w] ? "" : " (no kit)";
-      return `${name(o.op)} P${String(o.potential ?? "?")} ${w}${kit} [${skills.join(", ")}]`;
-    });
-    add("builds", null, weaponText.join("; "), false, true);
-    // An entry shaped unlike the others (round 26, the Purrchena report point 2): its exported build may be wrong.
-    const odd = rosterOddities(roster);
-    if (odd.length) add("roster", false, `shaped unlike the other entries: ${odd.map((x) => `${name(x.operator)} (${x.why.join("; ")})`).join(", ")}: fit its build from the hits (zmdlogs fit-build --levels)`, false);
-    const weaponNoKit = ops.filter((o) => typeof o.weapon["weaponTemplate"] === "string" && !data.kits.equipment[o.weapon["weaponTemplate"]]);
-    if (weaponNoKit.length) add("weapons", false, `a weapon without a kit: ${weaponNoKit.map((o) => `${name(o.op)}'s ${String(o.weapon["weaponTemplate"])}`).join(", ")}`, false);
-  }
+  rosterChecks(data, roster, add);
   const targets = enemiesOf(detail);
   add("targets", targets.length ? targets.length === 1 : null, targets.length === 1 ? "one enemy id (several enemies under one id, as Hard 33's slugs, show only in the hits: severalTargets)" : targets.length ? `${targets.length} enemy ids hit (a multi-target fight: fixtures/multi-target/)` : "no damage event names a target");
   const stage = typeof battle["dungeonContextId"] === "string" ? battle["dungeonContextId"] : null;
@@ -154,8 +138,81 @@ export function screenDetail(data: GameData, battleId: string, detail: unknown, 
   return { battleId, verdict: failed.length ? "not usable" : "usable", checks };
 }
 
+type Add = (rule: string, ok: boolean | null, text: string, required?: boolean, info?: boolean) => void;
+
+/**
+ * The roster's checks (the detail's `battle.roster` or the export's `roster`: the same entries): levels, kits, the
+ * builds, an entry shaped unlike the others, weapons without a kit. The virtual Endministrator id reads as the
+ * importer reads it (zmdlogs.ts rosterOperator; round 27, the 1.7 log refresh report point 4: "no kit:
+ * chr_9000_endmin" refused two logs the importer took), with a note that its skill levels are assumed.
+ */
+function rosterChecks(data: GameData, roster: readonly Json[], add: Add): void {
+  const ops = roster.map((r) => {
+    const key = String(r["characterKey"] ?? "?");
+    return { key, op: rosterOperator(key), level: typeof r["characterLevel"] === "number" ? r["characterLevel"] : null, potential: r["characterPotential"], weapon: obj(r["weapon"]) };
+  });
+  const name = (op: string) => data.operators[op]?.name ?? op;
+  if (!ops.length) return;
+  const low = ops.filter((o) => o.level !== 90);
+  add("levels", low.some((o) => o.level === null) ? null : low.length === 0, low.length ? `not level 90: ${low.map((o) => `${name(o.op)} ${o.level ?? "?"}`).join(", ")}` : "every operator level 90");
+  const noKit = ops.filter((o) => !data.kits.operators[o.op]);
+  add("kits", noKit.length === 0, noKit.length ? `no kit: ${noKit.map((o) => name(o.op)).join(", ")}` : "a kit for every operator");
+  if (ops.some((o) => o.key === ENDMIN_VIRTUAL)) add("endmin", null, `the Endministrator under the game's virtual id ${ENDMIN_VIRTUAL}: read as ${name(rosterOperator(ENDMIN_VIRTUAL))}'s kit, as zmdlogs import reads it (skill levels assumed 12 where the roster lists none)`, false, true);
+  const weaponText = ops.map((o) => {
+    const skills = Array.isArray(o.weapon["skills"]) ? (o.weapon["skills"] as unknown[]).map((x) => obj(x)["level"]) : [];
+    const w = typeof o.weapon["weaponTemplate"] === "string" ? o.weapon["weaponTemplate"] : "?";
+    const kit = data.kits.equipment[w] ? "" : " (no kit)";
+    return `${name(o.op)} P${String(o.potential ?? "?")} ${w}${kit} [${skills.join(", ")}]`;
+  });
+  add("builds", null, weaponText.join("; "), false, true);
+  // An entry shaped unlike the others (round 26, the Purrchena report point 2): its exported build may be wrong.
+  const odd = rosterOddities(roster);
+  if (odd.length) add("roster", false, `shaped unlike the other entries: ${odd.map((x) => `${name(rosterOperator(x.operator))} (${x.why.join("; ")})`).join(", ")}: fit its build from the hits (zmdlogs fit-build --levels)`, false);
+  const weaponNoKit = ops.filter((o) => typeof o.weapon["weaponTemplate"] === "string" && !data.kits.equipment[o.weapon["weaponTemplate"]]);
+  if (weaponNoKit.length) add("weapons", false, `a weapon without a kit: ${weaponNoKit.map((o) => `${name(o.op)}'s ${String(o.weapon["weaponTemplate"])}`).join(", ")}`, false);
+}
+
+/** A string field of the export, at its top level or under `battle` (the export's metadata, where it has it). */
+const exportField = (ex: Json, key: string): unknown => ex[key] ?? obj(ex["battle"])[key];
+
+/**
+ * The rules' checks a battle's export (/api/v1/battles/<id>/export, 64 KB) can decide, before its detail (1 MB) is
+ * fetched (round 27, the 1.7 log refresh report point 3: 16 of 46 exports were refused by hand at this stage): the
+ * roster's (levels, kits, builds, weapons), and the parser, stage, enemy, length and game version where the export
+ * carries them ("?" where it doesn't). A usable row still needs `zmdlogs screen <id>` on the detail: one enemy id, the
+ * enemy's facts, a clear. `version`: the game version the round wants (the export's battle start, when it has one).
+ */
+export function screenExport(data: GameData, battleId: string, exported: unknown, ctx: { readonly fixture?: string | null; readonly version?: string } = {}): ScreenRow {
+  const ex = obj(exported);
+  const checks: ScreenCheck[] = [];
+  const add: Add = (rule, ok, text, required = true, info = false) => checks.push({ rule, ok, text, required, ...(info ? { info: true as const } : {}) });
+  const roster = Array.isArray(ex["roster"]) ? (ex["roster"] as unknown[]).map(obj) : [];
+  if (!roster.length) add("team", false, "no roster in the export");
+  rosterChecks(data, roster, add);
+  const parser = exportField(ex, "parserVersion");
+  if (typeof parser === "string") {
+    const pv = Number(/v(\d+)/.exec(parser)?.[1]);
+    add("parser", Number.isFinite(pv) ? pv >= SCREEN_MIN_PARSER : null, `${parser} (v${SCREEN_MIN_PARSER} or later: the 1.6 tables)`);
+  }
+  const stage = exportField(ex, "dungeonContextId");
+  if (typeof stage === "string") add("stage", (data.stages?.[stage]?.length ?? 0) > 0, (data.stages?.[stage]?.length ?? 0) > 0 ? `${stage} in DungeonTable` : `${stage} isn't in the pinned DungeonTable`);
+  const boss = exportField(ex, "bossKey");
+  if (typeof boss === "string") add("enemy", data.enemies[boss] !== undefined, data.enemies[boss] !== undefined ? `${boss} in the data` : `${boss} isn't in the data`);
+  const ms = exportField(ex, "durationMs");
+  if (typeof ms === "number") add("length", ms >= SCREEN_LENGTH_S[0] * 1000 && ms <= SCREEN_LENGTH_S[1] * 1000, `${(ms / 1000).toFixed(1)} s (${SCREEN_LENGTH_S[0]}–${SCREEN_LENGTH_S[1]} s)`, false);
+  const start = exportField(ex, "battleStartAt");
+  if (ctx.version !== undefined && typeof start === "string") {
+    const v = versionOfTime(start);
+    add("version", "version" in v ? v.version === ctx.version : null, "version" in v ? `game ${v.version} (wanted ${ctx.version})` : v.unsure);
+  }
+  if (ctx.fixture !== undefined) add("fixture", ctx.fixture === null, ctx.fixture === null ? "not a fixture yet" : `already a development fixture (${basename(ctx.fixture)})`);
+  const failed = checks.filter((c) => c.required && c.ok === false);
+  return { battleId, verdict: failed.length ? "not usable" : "usable", checks, stage: "export" };
+}
+
 /** A screen row as text lines: the verdict, then each rule (✓ passes, ✗ fails, ? can't say; "preferred" for the soft ones). */
 export function screenLines(r: ScreenRow): string[] {
   const mark = (c: ScreenCheck) => (c.info ? " - " : c.ok === true ? "ok " : c.ok === false ? "NO " : " ? ");
-  return [`${r.battleId}: ${r.verdict}`, ...r.checks.map((c) => `  ${mark(c)} ${c.rule.padEnd(8)} ${c.text}${c.required || c.info ? "" : " (preferred)"}`)];
+  const head = r.stage === "export" ? `${r.battleId}: ${r.verdict} at the export${r.verdict === "usable" ? " (the detail's checks next: zmdlogs screen <id> --fetch)" : ""}` : `${r.battleId}: ${r.verdict}`;
+  return [head, ...r.checks.map((c) => `  ${mark(c)} ${c.rule.padEnd(8)} ${c.text}${c.required || c.info ? "" : " (preferred)"}`)];
 }

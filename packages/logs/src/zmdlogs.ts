@@ -128,6 +128,19 @@ export interface LogFixture {
    * earlier-pending rows (scripts/accuracy.ts, its own row).
    */
   readonly severalTargets?: { readonly why: string; readonly atOnce?: number; readonly fromStart?: true };
+  /**
+   * Hand-written: build-offset candidates (`zmdlogs offsets`) left open, each with why (a stage phase not yet a
+   * stageFactors entry, a build input no round has fitted): the screen (buildoffsets.ts unexplainedOffsets) leaves
+   * them, as it leaves one a buildOverrides entry accounts for. Record-only. Round 27 (the 1.7 log refresh report
+   * point 1): the import round wrote ten of these into code (OFFSETS_EXPLAINED) after a failed snapshots run.
+   */
+  readonly openOffsets?: readonly OpenOffset[];
+}
+
+/** A build-offset candidate a fixture leaves open (LogFixture.openOffsets). */
+export interface OpenOffset {
+  readonly operator: string;
+  readonly why: string;
 }
 
 /**
@@ -213,31 +226,59 @@ export function zmdlogsPoise(detail: unknown, hits: readonly Pick<LogHit, "t" | 
   });
 }
 
-const UA = "EndfieldBattleSimulator/0.1 (https://github.com/jojkaart/Endfield-battle-simulator)";
+/**
+ * The one user agent every request to zmdlogs.com sends (round 27, the 1.7 log refresh report point 5: the brief's
+ * research agent and the importer's differed): descriptive, as docs/network-allowlist.md asks. Node's fetch reaches the
+ * proxy of a cloud session only with NODE_USE_ENV_PROXY=1 in the environment (docs/data-sources.md "ZMDLogs").
+ */
+export const ZMDLOGS_USER_AGENT = "EndfieldBattleSimulator-research/0.1 (+https://github.com/jojkaart/Endfield-battle-simulator)";
 
-/** Fetches a battle's detail (unless given) and export. Waits between requests (the API allows 60 per minute). */
-export async function fetchBattle(battleId: string, detail?: unknown): Promise<{ detail: unknown; exported: unknown }> {
+/** The gap between two requests to zmdlogs.com (ms): docs/accuracy-plan.md "Choosing logs" asks for 3 s or more. */
+export const ZMDLOGS_GAP_MS = 3500;
+
+/** A GET of one zmdlogs.com API path as JSON, with ZMDLOGS_USER_AGENT; `fetcher` for tests (a mocked fetch). */
+export async function zmdlogsGet(path: string, fetcher: typeof fetch = fetch): Promise<unknown> {
+  const url = `https://zmdlogs.com${path}`;
+  const res = await fetcher(url, { headers: { "user-agent": ZMDLOGS_USER_AGENT, accept: "application/json" } });
+  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+  return (await res.json()) as unknown;
+}
+
+const checkBattleId = (battleId: string) => {
   if (!/^btl_[a-z0-9_]+$/.test(battleId)) throw new Error(`not a battle ID: ${battleId}`);
-  const get = async (url: string) => {
-    const res = await fetch(url, { headers: { "user-agent": UA, accept: "application/json" } });
-    if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-    return (await res.json()) as unknown;
-  };
+};
+
+/**
+ * A battle's detail and export: each given one is used as is, the others fetched, a gap between two requests (the
+ * API allows 60 per minute). Round 27 (the 1.7 log refresh report point 5): `zmdlogs import --export <file>` (or the
+ * cached export a `screen --export` left) no longer fetches the export a second time.
+ */
+export async function fetchBattle(battleId: string, detail?: unknown, exported?: unknown, fetcher: typeof fetch = fetch): Promise<{ detail: unknown; exported: unknown }> {
+  checkBattleId(battleId);
   if (detail === undefined) {
-    detail = await get(`https://zmdlogs.com/api/battles/${battleId}`);
-    await new Promise((r) => setTimeout(r, 2000));
+    detail = await zmdlogsGet(`/api/battles/${battleId}`, fetcher);
+    if (exported === undefined) await new Promise((r) => setTimeout(r, fetcher === fetch ? 2000 : 0));
   }
-  const exported = await get(`https://zmdlogs.com/api/v1/battles/${battleId}/export`);
+  if (exported === undefined) exported = await zmdlogsGet(`/api/v1/battles/${battleId}/export`, fetcher);
   return { detail, exported };
 }
 
 /** Fetches a battle's detail only (/api/battles/<id>): one request (efsim zmdlogs raw, when it isn't cached). */
-export async function fetchDetail(battleId: string): Promise<unknown> {
-  if (!/^btl_[a-z0-9_]+$/.test(battleId)) throw new Error(`not a battle ID: ${battleId}`);
-  const url = `https://zmdlogs.com/api/battles/${battleId}`;
-  const res = await fetch(url, { headers: { "user-agent": UA, accept: "application/json" } });
-  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-  return (await res.json()) as unknown;
+export async function fetchDetail(battleId: string, fetcher: typeof fetch = fetch): Promise<unknown> {
+  checkBattleId(battleId);
+  return zmdlogsGet(`/api/battles/${battleId}`, fetcher);
+}
+
+/** Fetches a battle's export only (/api/v1/battles/<id>/export, the 64 KB loadout): `zmdlogs screen --export`. */
+export async function fetchExport(battleId: string, fetcher: typeof fetch = fetch): Promise<unknown> {
+  checkBattleId(battleId);
+  return zmdlogsGet(`/api/v1/battles/${battleId}/export`, fetcher);
+}
+
+/** Fetches an operator's profile list (/api/characters/<id>/profile?range=all: per boss, its battles): `zmdlogs candidates --fetch`. */
+export async function fetchProfile(operator: string, fetcher: typeof fetch = fetch): Promise<unknown> {
+  if (!/^chr_[a-z0-9_]+$/.test(operator)) throw new Error(`not an operator ID: ${operator}`);
+  return zmdlogsGet(`/api/characters/${operator}/profile?range=all`, fetcher);
 }
 
 type Json = Record<string, unknown>;
@@ -278,8 +319,14 @@ export interface BuildLookups {
 }
 
 /** The game's virtual Endministrator (GlobalConst endminVirtualCharId): both genders share stats and the kit's ID. */
-const ENDMIN_VIRTUAL = "chr_9000_endmin";
-const ENDMIN = "chr_0003_endminf";
+export const ENDMIN_VIRTUAL = "chr_9000_endmin";
+export const ENDMIN = "chr_0003_endminf";
+
+/**
+ * The operator a roster or event key names, as the importer reads it: the virtual Endministrator as the
+ * Endministrator's kit (round 27, the 1.7 log refresh report point 4: the screen refused two logs the importer took).
+ */
+export const rosterOperator = (key: string): string => (key === ENDMIN_VIRTUAL ? ENDMIN : key);
 
 /** The weapon fields whose presence rosterOddities compares across a roster's entries (weaponRefine is null in two sound entries of the 41 cached rosters: left out). */
 const ROSTER_WEAPON_FIELDS = ["weaponLevel", "iconUrl"] as const;

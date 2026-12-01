@@ -293,16 +293,45 @@ function inferEnemyLevel(data: GameData, detail: unknown): number {
   return (matches[0] as { level: number }).level;
 }
 
+/** What `importBattle` takes beside the battle: what it would otherwise fetch, where it writes, what it keeps. */
+export interface ImportOptions {
+  /** The enemy's level (--enemy-level); else the stage's, else the total damage's on a single-target clear. */
+  readonly enemyLevel?: number;
+  /** Notes added to the provenance (--note). */
+  readonly notes?: readonly string[];
+  /** The battle's detail (/api/battles/<id>) already read (--detail, or the raw cache): not fetched then. */
+  readonly detail?: unknown;
+  /** The battle's export already read (--export, or the cache `screen --export` filled): not fetched then (round 27). */
+  readonly exported?: unknown;
+  /** Keeps what was fetched (the CLI: the git-ignored cache, zmdraw.ts), for questions a fixture can't answer. */
+  readonly keepDetail?: (detail: unknown) => void;
+  readonly keepExport?: (exported: unknown) => void;
+  /**
+   * Where a single-target log goes (round 27, the 1.7 log refresh report point 5: every import was moved by hand):
+   * "pending" (fixtures/pending/, the development logs' home, the default) or "verified" (fixtures/). A fight against
+   * several enemy ids goes to fixtures/multi-target/ either way.
+   */
+  readonly dir?: "pending" | "verified";
+  /** The repository root written under (tests: a temporary one). */
+  readonly root?: string;
+  /** The fetch used for what isn't given (tests: a mocked one). */
+  readonly fetcher?: typeof fetch;
+}
+
 /**
- * Imports a battle as a log fixture. The enemy level comes from --enemy-level, the stage (DungeonTable), or the total
- * damage on a single-target clear. A fight against several enemies goes to fixtures/multi-target/ with each hit's
- * target (90 assumed when the stage doesn't say).
+ * Imports a battle as a log fixture, returning the file written. The enemy level comes from `enemyLevel`, the stage
+ * (DungeonTable), or the total damage on a single-target clear. A fight against several enemies goes to
+ * fixtures/multi-target/ with each hit's target (90 assumed when the stage doesn't say); a single-target one to
+ * fixtures/pending/ unless `dir` says "verified". The detail and export are fetched only when not given.
  */
-export async function importBattle(data: GameData, battleId: string, enemyLevel?: number, notes: readonly string[] = [], detailFile?: string, keepDetail?: (detail: unknown) => void): Promise<string> {
-  refuseHoldout(battleId);
-  const { detail, exported } = await fetchBattle(battleId, detailFile === undefined ? undefined : (JSON.parse(readFileSync(detailFile, "utf8")) as unknown));
-  // The raw detail, kept where the caller says (the CLI: the git-ignored cache, zmdraw.ts), for questions a fixture can't answer.
-  keepDetail?.(detail);
+export async function importBattle(data: GameData, battleId: string, opts: ImportOptions = {}): Promise<string> {
+  const root = opts.root ?? ROOT;
+  refuseHoldout(battleId, root);
+  const { enemyLevel } = opts;
+  const notes = opts.notes ?? [];
+  const { detail, exported } = await fetchBattle(battleId, opts.detail ?? undefined, opts.exported ?? undefined, opts.fetcher);
+  if (opts.detail == null) opts.keepDetail?.(detail);
+  if (opts.exported == null) opts.keepExport?.(exported);
   const enemies = enemiesHit(detail);
   const multi = enemies.length > 1;
   const fromStage = enemyLevel === undefined ? stageEnemyLevel(data, detail) : undefined;
@@ -336,7 +365,7 @@ export async function importBattle(data: GameData, battleId: string, enemyLevel?
   };
   const { ajv, validate } = validator();
   if (!validate(withCommits)) throw new Error(`generated fixture is invalid: ${ajv.errorsText(validate.errors)}`);
-  const file = join(ROOT, "fixtures", ...(multi ? ["multi-target"] : []), `${fx.id}.json`);
+  const file = join(root, multi ? LOG_DIRS.multi : opts.dir === "verified" ? LOG_DIRS.verified : LOG_DIRS.pending, `${fx.id}.json`);
   writeFileSync(file, JSON.stringify(withCommits, null, 1) + "\n");
   return file;
 }
