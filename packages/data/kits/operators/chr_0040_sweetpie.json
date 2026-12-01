@@ -94,12 +94,11 @@
       "by": "self",
       "delay": 3,
       "skill": "chr_0040_sweetpie_normal_skill",
-      "if": { "stack": "weapons", "below": 3 },
       "do": [
-        { "kind": "buff", "buff": "arsenal", "if": { "talentAtLeast": [0, 2] } },
-        { "kind": "gain", "gains": [{ "stack": "weapons", "amount": 1 }, { "stack": "naives", "amount": 1 }] }
+        { "kind": "buff", "buff": "arsenal", "if": { "all": [{ "talentAtLeast": [0, 2] }, { "stack": "weapons", "below": 3 }] } },
+        { "kind": "gain", "gains": [{ "stack": "weapons", "amount": 1 }, { "stack": "naives", "amount": 1 }], "if": { "stack": "weapons", "below": 3 } }
       ],
-      "note": "normal_skill timelineActions 17–19 (frames 3–18, 9–24, 15–30): each a FindTargetAction of her spawned weapons (spawnedObjectType 512, tag −255055426) and, with one, FinishOwnerAction on it, CreateBuff weapon_count and weapon_recycle_buff on her and (talent_1 > 0) combo_skill_atk_up on the team. One salvage per window, at its first frame. af7ca2c6337c: 21.27, 21.50, 21.61 s, the cast's frame-6 hit at 21.40 s."
+      "note": "normal_skill timelineActions 17–19 (frames 3–18, 9–24, 15–30): each a FindTargetAction of her spawned weapons (spawnedObjectType 512, tag −255055426) and, with one, FinishOwnerAction on it, CreateBuff weapon_count and weapon_recycle_buff on her and (talent_1 > 0) combo_skill_atk_up on the team. One salvage per window, at its first frame, only while a thrown weapon lies (weapons below 3): the condition is on the actions, judged when they run (a trigger's own `if` is judged at its event, the cast: until 2026-12-01 a cast with one weapon in hand salvaged three naives and the forced Combustion). af7ca2c6337c: 21.27, 21.50, 21.61 s, the cast's frame-6 hit at 21.40 s (its 16.19 s combo on the 4–6 m path, combo_skill_projhit_2, threw the third weapon)."
     },
     {
       "id": "salvage_2",
@@ -107,10 +106,9 @@
       "by": "self",
       "delay": 9,
       "skill": "chr_0040_sweetpie_normal_skill",
-      "if": { "stack": "weapons", "below": 3 },
       "do": [
-        { "kind": "buff", "buff": "arsenal", "if": { "talentAtLeast": [0, 2] } },
-        { "kind": "gain", "gains": [{ "stack": "weapons", "amount": 1 }, { "stack": "naives", "amount": 1 }] }
+        { "kind": "buff", "buff": "arsenal", "if": { "all": [{ "talentAtLeast": [0, 2] }, { "stack": "weapons", "below": 3 }] } },
+        { "kind": "gain", "gains": [{ "stack": "weapons", "amount": 1 }, { "stack": "naives", "amount": 1 }], "if": { "stack": "weapons", "below": 3 } }
       ],
       "note": "As salvage_1, the window at 9–24."
     },
@@ -120,10 +118,9 @@
       "by": "self",
       "delay": 15,
       "skill": "chr_0040_sweetpie_normal_skill",
-      "if": { "stack": "weapons", "below": 3 },
       "do": [
-        { "kind": "buff", "buff": "arsenal", "if": { "talentAtLeast": [0, 2] } },
-        { "kind": "gain", "gains": [{ "stack": "weapons", "amount": 1 }, { "stack": "naives", "amount": 1 }] }
+        { "kind": "buff", "buff": "arsenal", "if": { "all": [{ "talentAtLeast": [0, 2] }, { "stack": "weapons", "below": 3 }] } },
+        { "kind": "gain", "gains": [{ "stack": "weapons", "amount": 1 }, { "stack": "naives", "amount": 1 }], "if": { "stack": "weapons", "below": 3 } }
       ],
       "note": "As salvage_1, the window at 15–30."
     },

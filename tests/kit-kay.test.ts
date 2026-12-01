@@ -5,7 +5,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { advance, createContext, init, landingPathJumps, pathElapsed, replayCast } from "@efsim/engine";
+import { advance, apply, createContext, init, landingPathJumps, pathElapsed, replayCast } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { logBuffReplay, readLogFixture } from "@efsim/logs";
 
@@ -106,5 +106,27 @@ describe("Kay's combo paths by distance (G3, kay-combo-path)", () => {
     expect(pathElapsed(timing, 436)).toEqual({ elapsed: 22, jump: { at: 0, to: 414, conditional: true } });
     // Past the far path's 184 → 504: its tail, 184 + 6 frames after the press.
     expect(pathElapsed(timing, 510)).toEqual({ elapsed: 190, jump: null });
+  });
+});
+
+describe("Kay's battle skill salvages only the weapons thrown", () => {
+  // The salvages' condition (weapons below 3) is judged when each delayed salvage runs (frames 3, 9, 15), not at the
+  // cast: judged at the cast, a cast with one weapon in hand salvaged three naives and so the forced Combustion
+  // (2026-12-01, a rule list pressing it at one weapon left gained 3.6% that way). Held back until her combo's jumped
+  // paths were in the kit (af7ca2c6337c's 16.19 s combo on the 4–6 m path threw the weapon its 21.2 s salvages take).
+  const KAY = "chr_0040_sweetpie";
+  const full = readScenario(join(ROOT, "examples/typhoeus-arcane-liino-kay.scenario.json"));
+  const kay = full.team.find((b) => b.operator === KAY);
+  const naivesAfter = (weapons: number): { naives: number; weapons: number } => {
+    const sc = { ...full, team: kay ? [kay] : [], controlled: KAY, startStacks: { [KAY]: { weapons } }, rotation: [], options: { crit: "never" as const } };
+    const ctx = createContext(data, sc);
+    const st = advance(ctx, apply(ctx, init(ctx), { operator: KAY, skill: `${KAY}_normal_skill` }), 40);
+    return { naives: st.stacks[KAY]?.["naives"] ?? -1, weapons: st.stacks[KAY]?.["weapons"] ?? -1 };
+  };
+
+  it("three thrown: three; two thrown: two; none thrown: none", () => {
+    expect(naivesAfter(0)).toEqual({ naives: 3, weapons: 3 });
+    expect(naivesAfter(1)).toEqual({ naives: 2, weapons: 3 });
+    expect(naivesAfter(3)).toEqual({ naives: 0, weapons: 3 });
   });
 });
