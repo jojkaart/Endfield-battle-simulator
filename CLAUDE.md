@@ -36,6 +36,11 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   line of docs/journal.md.
 - Update the roadmap's next steps: a line or two each, the rest in
   roadmap-details.md.
+- Keep [README.md](README.md) current for a passerby deciding "could this
+  be useful for me?" (the owner, 2026-12-01): purpose, current state and
+  capabilities, what it isn't for yet, concise. After a milestone (a merged
+  round that moves the scoreboard, a new capability, a game version) update
+  its Status and the Accuracy table (from docs/accuracy.md's groups).
 
 ## Code layout
 
