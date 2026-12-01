@@ -1151,7 +1151,7 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
   const pauses = (fx.pauses ?? []).map((p) => ({ frame: frameOf(p.at), frames: frameOf(p.ms) }));
   // And the decorated-hit triggers' firings the log shows by their hit's value alone (valuefirings.ts: Tangtang's early
   // rogue wave after a dive that hit nothing), each a log-driven event only its trigger runs on.
-  const events = [...deaths, ...valueFiringEvents(data, fx)];
+  const events = [...deaths, ...valueFiringEvents(data, fx, opts.assume)];
   const steps = replaySteps(input.stagger, pass.worldHolds, list, sampleFrames, breaks.filter((b) => b.from !== b.at).map((b) => b.from), events, pauses);
   const checkpoints: TimelineState[] = [st];
   const made: Made[] = [];

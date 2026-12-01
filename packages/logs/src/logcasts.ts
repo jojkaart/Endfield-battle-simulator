@@ -2148,7 +2148,9 @@ function choose(candidates: readonly Group[], h: LogHit, starts: ReadonlyMap<str
       // A trigger fired by a logged event (`firedAt`) lands nothing before that event (94e292004a54: the stares before
       // Tangtang's early rogue wave at 38.32 s are her ultimate's, not the dive trigger's).
       if (g.firedAt && start < r - msOf(1)) continue;
-      const d = Math.abs(start - r);
+      // Its landings after the firing, in the world's time: the stops between held them (24956b97f14e: Tangtang's Riot
+      // Bringer Waterspouts 2.66 s after her 42.21 s dive, across Arcane's ultimate stop and Liino's combo slow-down).
+      const d = g.firedAt && start > r ? worldMs(r, start, stops) : Math.abs(start - r);
       if (d <= ANCHOR_MS && (!best || d < best.d)) best = { g, d, r };
     }
   }

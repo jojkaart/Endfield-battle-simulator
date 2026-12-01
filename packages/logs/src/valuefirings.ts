@@ -11,10 +11,10 @@
 // after it are the trigger's, not a battle skill's), and the replay makes the event there (replayrun.ts: a log-driven
 // event step, only that trigger running on it, its hit pinned at the logged landing).
 
-import { allActions, computeStats, effectiveKit, FPS, hitDecorations, triggerSkillId, type BattleEvent, type GameData, type KitHit, type KitTrigger } from "@efsim/engine";
+import { allActions, computeStats, effectiveKit, FPS, hitDecorations, triggerSkillId, type BattleEvent, type EventLanding, type GameData, type KitHit, type KitTrigger, type Readings } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import type { ReplayEventStep } from "./replaysteps.ts";
-import { nominalScale } from "./logcasts.ts";
+import { nominalScale, placeHits, type Placement } from "./logcasts.ts";
 import { fixtureData } from "./fixturedata.ts";
 
 /** A decorated-hit trigger's firing the log shows by its hit's value alone. */
@@ -99,12 +99,19 @@ function findFirings(data: GameData, fx: LogFixture): ValueFiring[] {
 /**
  * The replay's event steps for the firings (replayrun.ts replayOnce, beside the targets' deaths): at each firing's
  * frame a landing with the trigger's decorations by the one its `by` names (the controlled operator for `controlled`,
- * else the owner), only that trigger running on it (no other trigger saw a hit: the dive hit nothing), its hit pinned at
- * the logged landing.
+ * else the owner), only that trigger running on it (no other trigger saw a hit: the dive hit nothing), and the trigger's
+ * landings the placement gave that firing (its trigger group's cast there: the wave and the Riot Bringer Waterspouts)
+ * pinned at their logged frames, as a placed cast's are (24956b97f14e: the spouts held by Arcane's ultimate stop and
+ * Liino's combo slow-down, logged 1.1 s after the replay's kit frames would land them).
  */
-export function valueFiringEvents(data: GameData, fx: LogFixture): { readonly frame: number; readonly event: ReplayEventStep }[] {
+export function valueFiringEvents(data: GameData, fx: LogFixture, assume?: Readings): { readonly frame: number; readonly event: ReplayEventStep }[] {
   data = fixtureData(data, fx);
-  return valueFirings(data, fx).map((f) => {
+  const key = JSON.stringify(assume ?? {});
+  const known = eventCache.get(fx)?.get(key);
+  if (known?.data === data) return known.events;
+  const firings = valueFirings(data, fx);
+  const placement = firings.length ? placeHits(data, fx, assume) : null;
+  const events = firings.map((f) => {
     const frame = Math.max(0, Math.round((f.fired * FPS) / 1000));
     const decorations = f.trigger.on.event === "hit" ? (f.trigger.on.decorations ?? []) : [];
     const why = `${f.owner}'s ${f.trigger.id}, shown by its ${f.hit.id} at ${(f.logged.t / 1000).toFixed(2)} s (its value, no logged ${decorations.join("/")} hit)`;
@@ -116,9 +123,31 @@ export function valueFiringEvents(data: GameData, fx: LogFixture): { readonly fr
         const by = f.trigger.by === "controlled" || f.trigger.by === "anyone" ? st.controlled : f.owner;
         return { type: "hit", frame, operator: by, skillId: `${by}_plunging_attack_end`, kind: "basic", element: "physical", finalStrike: decorations.includes("finalStrike"), finisher: decorations.includes("finisher"), dive: decorations.includes("dive"), controlled: by === st.controlled };
       },
-      landings: [{ trigger: f.trigger.id, hitId: f.hit.id, frame: Math.round((f.logged.t * FPS) / 1000), ref: String(fx.hits.indexOf(f.logged)), ms: f.logged.t }],
+      landings: placedLandings(fx, placement, f),
       only: (t) => t === f.trigger || t.id === f.trigger.id,
     };
     return { frame, event };
   });
+  eventCache.set(fx, new Map([...(eventCache.get(fx) ?? []), [key, { data, events }]]));
+  return events;
+}
+
+/** valueFiringEvents per fixture object and readings (each replay run asks again). */
+const eventCache = new WeakMap<LogFixture, Map<string, { readonly data: GameData; readonly events: { readonly frame: number; readonly event: ReplayEventStep }[] }>>();
+
+/**
+ * The logged landings the placement gave a firing's trigger group (its cast within two frames of the firing plus the
+ * trigger's delay), in time order, each at its logged frame; else the firing's own logged hit alone.
+ */
+function placedLandings(fx: LogFixture, placement: Placement | null, f: ValueFiring): EventLanding[] {
+  const at = (h: LogHit, hitId: string): EventLanding => ({ trigger: f.trigger.id, hitId, frame: Math.round((h.t * FPS) / 1000), ref: String(fx.hits.indexOf(h)), ms: h.t });
+  const start = f.fired + ((f.trigger.delay ?? 0) * 1000) / FPS;
+  // The cast's start, or the firing its key's choice anchored it to (CastChoice `anchor`: a cast placed from a landing
+  // the stops held, 2495's spouts at 44.87 s from the 42.21 s firing).
+  const near = (ms: number | undefined) => ms !== undefined && Math.abs(ms - start) <= (2 * 1000) / FPS;
+  const mine = placement ? [...placement.hits].filter(([, p]) => p.cast.operator === f.owner && p.cast.group === `trigger:${f.trigger.id}` && (near(p.cast.start) || (p.cast.chosen?.rule === "anchor" && near(p.cast.chosen.ref)))) : [];
+  // The firing's own hit always (the placement may have put it on its ultimate's slot: 2495's wave at frame 196).
+  const own = mine.some(([h]) => h === f.logged) ? [] : [[f.logged, f.hit.id] as const];
+  const placed = mine.flatMap(([h, p]) => (p.hits[0] ? [[h, p.hits[0].id] as const] : []));
+  return [...own, ...placed].sort(([a], [b]) => a.t - b.t).map(([h, id]) => at(h, id));
 }
