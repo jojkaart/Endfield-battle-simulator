@@ -20,7 +20,8 @@
 //              earlier fixes touched; a term spanning two or more agents is flagged SHARED (round 19, the break
 //              follow-ups report point 1: the cause sat in logcasts.ts, the other agent's file): split that lead by
 //              question, or name the shared files in both briefs as "may touch with a note" (one function, its own
-//              commit naming the other agent)
+//              commit naming the other agent); then per term the source files its fixes touched that no agent holds,
+//              for every brief's "may touch with a note" (round 26, the several-targets report point 2)
 // Each term also gets a line by family (FAMILIES: the replay's facts, the placement, the check, the holds, the views,
 // the timeline): how many of its earlier commits touched each (round 24, the combo-openers report point 3: a lead
 // briefed as a placement lead was fixed in the replay's makeCast, and the brief's files missed it).
@@ -47,11 +48,12 @@ export const isCode = (f: string) => /^(packages|scripts|tests)\//.test(f) && !f
  * updates it.
  */
 export const FAMILIES: Readonly<Record<string, readonly string[]>> = {
-  replay: ["packages/logs/src/buffreplay.ts", "packages/logs/src/castassembly.ts", "packages/logs/src/replayrun.ts", "packages/logs/src/holdinputs.ts", "packages/logs/src/replaycrits.ts", "packages/logs/src/replayedhits.ts", "packages/logs/src/replayrecord.ts", "packages/logs/src/replaysteps.ts", "packages/logs/src/replaykeys.ts", "packages/logs/src/recordedburst.ts"],
+  // Round 26 (the several-targets report point 2): the pairings, the logged choices and entity events, the targets.
+  replay: ["packages/logs/src/buffreplay.ts", "packages/logs/src/castassembly.ts", "packages/logs/src/replayrun.ts", "packages/logs/src/holdinputs.ts", "packages/logs/src/replaycrits.ts", "packages/logs/src/replayedhits.ts", "packages/logs/src/replayrecord.ts", "packages/logs/src/replaysteps.ts", "packages/logs/src/replaykeys.ts", "packages/logs/src/recordedburst.ts", "packages/logs/src/landingpairs.ts", "packages/logs/src/statuspairs.ts", "packages/logs/src/choices.ts", "packages/logs/src/entityevents.ts", "packages/logs/src/targets.ts", "packages/logs/src/replayclock.ts", "packages/logs/src/counterfactual.ts"],
   placement: ["packages/logs/src/logcasts.ts", "packages/logs/src/castpairs.ts", "packages/logs/src/logeffects.ts"],
   check: ["packages/logs/src/logcheck.ts", "packages/logs/src/enginecheck.ts", "packages/logs/src/assumptions.ts", "packages/logs/src/snapshotentry.ts", "packages/logs/src/onesided.ts", "packages/logs/src/reactioncheck.ts", "packages/logs/src/hitvalues.ts"],
   holds: ["packages/logs/src/holds.ts", "packages/logs/src/holdinputs.ts", "packages/logs/src/rampsteps.ts"],
-  views: ["packages/logs/src/views.ts", "packages/logs/src/query.ts", "packages/logs/src/reports.ts", "packages/logs/src/hitexport.ts", "packages/logs/src/clockview.ts", "packages/logs/src/clocksview.ts", "packages/logs/src/burstsview.ts", "packages/logs/src/decisionsview.ts", "packages/logs/src/assumedview.ts", "packages/cli/src/commands/zmdlogs.ts"],
+  views: ["packages/logs/src/views.ts", "packages/logs/src/query.ts", "packages/logs/src/reports.ts", "packages/logs/src/hitexport.ts", "packages/logs/src/clockview.ts", "packages/logs/src/clocksview.ts", "packages/logs/src/burstsview.ts", "packages/logs/src/decisionsview.ts", "packages/logs/src/assumedview.ts", "packages/logs/src/awayview.ts", "packages/logs/src/boundaryview.ts", "packages/logs/src/cooldownsview.ts", "packages/logs/src/endsview.ts", "packages/logs/src/eventlagsview.ts", "packages/logs/src/followupsview.ts", "packages/logs/src/listingview.ts", "packages/logs/src/passesview.ts", "packages/logs/src/recordview.ts", "packages/logs/src/spview.ts", "packages/logs/src/stackview.ts", "packages/logs/src/windowsview.ts", "packages/logs/src/worldclockview.ts", "packages/cli/src/commands/zmdlogs.ts"],
   assumptions: ["packages/engine/src/assumptions.ts", "packages/engine/src/replay-assumptions.ts", "packages/cli/src/commands/assumptions.ts"],
   timeline: ["packages/engine/src/timeline/actions.ts", "packages/engine/src/timeline/advance.ts", "packages/engine/src/timeline/casting.ts", "packages/engine/src/timeline/clock.ts", "packages/engine/src/timeline/drivers.ts", "packages/engine/src/timeline/landing.ts", "packages/engine/src/timeline/paths.ts", "packages/engine/src/timeline/resources.ts", "packages/engine/src/timeline/timing.ts", "packages/engine/src/timeline/state.ts"],
 };
@@ -149,6 +151,17 @@ export function parseSplit(entry: string): { readonly agent: string; readonly fi
   return { agent: entry.slice(0, at), files };
 }
 
+/**
+ * A term's source files (packages/, the commits' counts) no agent of a split holds, most often first (round 26, the
+ * several-targets report point 2: the brief split by files before the cause was known, and the ranked landings'
+ * causes sat in landingpairs.ts and replayrun.ts, nobody's files, which the agent touched "with a note" on its own
+ * initiative): a question-first brief lists them as "may touch with a note" for every agent the question reaches.
+ */
+export function unclaimedFiles(files: readonly (readonly [string, number])[], split: readonly { readonly files: readonly string[] }[]): [string, number][] {
+  const held = new Set(split.flatMap((s) => s.files));
+  return files.filter(([f]) => f.startsWith("packages/") && !held.has(f)).map(([f, n]): [string, number] => [f, n]);
+}
+
 /** Per term, the agents of a split whose files its earlier fixes touched (with how many commits each), and whether it spans two or more. */
 export function splitSpans(found: ReadonlyMap<string, { readonly files: readonly [string, number][] }>, split: readonly { readonly agent: string; readonly files: readonly string[] }[]): Map<string, { readonly agents: [string, number][]; readonly shared: boolean }> {
   const out = new Map<string, { agents: [string, number][]; shared: boolean }>();
@@ -213,6 +226,12 @@ function main(argv: string[]): number {
   if (split.length) {
     process.stdout.write(`\nThe split (${split.map((s) => `${s.agent}: ${s.files.length} file(s)`).join("; ")}): per term, whose files its earlier fixes touched (commits); SHARED: two or more agents', split it by question or name the shared files as "may touch with a note" in both briefs:\n`);
     for (const [term, { agents, shared }] of splitSpans(found, split)) process.stdout.write(`  ${term}: ${agents.length ? agents.map(([a, n]) => `${a} ${n}`).join(", ") : "none of the split's files"}${shared ? "  SHARED" : ""}\n`);
+    // The source files each term's fixes touched that nobody holds: "may touch with a note" in every brief.
+    process.stdout.write(`\nPer term, the source files its earlier fixes touched that no agent of the split holds (commits; a question-first brief lists them as "may touch with a note", one function per commit naming the others):\n`);
+    for (const [term, { files }] of found) {
+      const free = unclaimedFiles(files, split);
+      process.stdout.write(`  ${term}: ${free.length ? free.slice(0, Number(values.top)).map(([f, n]) => `${f.replace(/^packages\//, "")} ${n}`).join(", ") : "none"}${free.length > Number(values.top) ? `, … ${free.length - Number(values.top)} more` : ""}\n`);
+    }
   }
   return 0;
 }

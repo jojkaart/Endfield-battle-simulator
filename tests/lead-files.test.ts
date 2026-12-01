@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { changedFunctions, declaredIn, FAMILIES, familyCounts, isCode, leadFiles, parseSplit, splitSpans } from "../scripts/lead-files.ts";
+import { changedFunctions, declaredIn, FAMILIES, familyCounts, isCode, leadFiles, parseSplit, splitSpans, unclaimedFiles } from "../scripts/lead-files.ts";
 import { ROOT } from "./logverdicts.ts";
 
 describe("lead-files", () => {
@@ -38,6 +38,10 @@ describe("lead-files", () => {
     expect(spans.get("break")).toEqual({ agents: [["a", 3], ["b", 2]], shared: true });
     expect(spans.get("slug")).toEqual({ agents: [["a", 1]], shared: false });
     expect(() => parseSplit("a=family:nope")).toThrow(/no family nope/);
+    // Round 26 (the several-targets report point 2): the term's source files nobody holds, for "may touch with a note".
+    const free = [["packages/logs/src/landingpairs.ts", 4], ["packages/logs/src/holds.ts", 3], ["tests/x.test.ts", 2], ["packages/logs/src/replayrun.ts", 1]] as [string, number][];
+    expect(unclaimedFiles(free, split)).toEqual([["packages/logs/src/landingpairs.ts", 4], ["packages/logs/src/replayrun.ts", 1]]);
+    expect(FAMILIES["replay"]).toContain("packages/logs/src/landingpairs.ts");
   });
 });
 
