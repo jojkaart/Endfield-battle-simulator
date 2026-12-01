@@ -10,7 +10,7 @@
 // accounts for. `zmdlogs import` prints the new log's screen (round 27, the 1.7 log refresh report point 1: found
 // only after a 9-minute snapshots run, then recorded in this file's code).
 
-import { parseReactionEvent } from "@efsim/engine";
+import { parseReactionEvent, type GameData } from "@efsim/engine";
 import type { HitRecord } from "./hitexport.ts";
 import type { EngineHits, HitVerdict, VerdictCount } from "./logcheck.ts";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
@@ -368,7 +368,7 @@ export interface OffsetRow {
  * what accounts for it (a buildOverride, an OFFSETS_EXPLAINED entry) or that fit-build is the next step, and when most
  * of a log's operators are off together (a team-wide factor: a food, the stage).
  */
-export function offsetsView(data: { readonly operators: Readonly<Record<string, { readonly name?: string } | undefined>> }, rows: readonly OffsetRow[], opts: { readonly top?: number; readonly operators?: readonly string[] } = {}): string {
+export function offsetsView(data: { readonly operators: Readonly<Record<string, { readonly name?: string } | undefined>> } & Partial<Pick<GameData, "weapons" | "skills" | "kits">>, rows: readonly OffsetRow[], opts: { readonly top?: number; readonly operators?: readonly string[] } = {}): string {
   const name = (op: string) => data.operators[op]?.name ?? op;
   const pct = (x: number) => `${x >= 1 ? "+" : ""}${(100 * (x - 1)).toFixed(1)}%`;
   const shown = rows.filter((r) => r.offset.n >= OFFSET_SCREEN.minHits && (!opts.operators?.length || opts.operators.includes(r.offset.operator)));
@@ -409,6 +409,12 @@ export function offsetsView(data: { readonly operators: Readonly<Record<string, 
   const open = cands.filter((r) => offsetAccount(r.fx, r.offset.operator) === null);
   out.push("", `${cands.length} candidate(s) over ${new Set(rows.map((r) => r.short)).size} logs, ${open.length} with nothing accounting for them (tests/slow/ fails on those: fit-build, then a buildOverrides entry, or the fixture's openOffsets with why; each below). Hold-outs: never screened.`);
   if (open.length) out.push(...openOffsetHints(open.map((r) => ({ file: r.short, operator: r.offset.operator, median: r.offset.median }))));
+  // The weapon buffs whose listed value names another skill level (with the game data: the CLI's view and the import's screen).
+  const { weapons, skills, kits } = data;
+  if (weapons && skills && kits) {
+    const logs = [...new Map(rows.map((r) => [r.short, r.fx])).entries()].map(([short, fx]) => ({ short, found: listedSkillLevels({ weapons, skills, kits }, fx).filter((f) => !opts.operators?.length || opts.operators.includes(f.operator)) }));
+    out.push(...listedSkillLevelLines(data, logs));
+  }
   return out.join("\n");
 }
 
@@ -418,6 +424,67 @@ export const OPEN_OFFSETS_HINT = 'a fixture field `"openOffsets": [{ "operator":
 /** Per open candidate, the line to act on: fit-build, or an openOffsets entry (round 27, the 1.7 log refresh report point 1). */
 export function openOffsetHints(open: readonly { readonly file: string; readonly operator: string; readonly median: number }[]): string[] {
   return open.map((o) => `  open: ${o.file} ${o.operator} ×${o.median.toFixed(4)}: zmdlogs fit-build ${o.file} --operator ${o.operator}, then buildOverrides; or left open: ${OPEN_OFFSETS_HINT}`);
+}
+
+/** A weapon kit buff whose listed value is another level's of its skill than the build's (listedSkillLevels). */
+export interface ListedSkillLevel {
+  readonly operator: string;
+  readonly weapon: string;
+  /** The weapon skill (1–3) whose blackboard key the kit buff's modifier reads. */
+  readonly skill: number;
+  readonly buff: string;
+  readonly key: string;
+  readonly value: number;
+  /** The build's level of that skill (overrides applied) and the levels whose value the listing has. */
+  readonly level: number;
+  readonly fits: readonly number[];
+}
+
+/**
+ * The weapons whose listed team or self buff values name a skill level other than the build's (round 28, the 1.7
+ * builds branch: 9d9b's Arclight exported with skill 3 at 7, his OBJ Edge of Lightness listed at 0.084 a layer, level
+ * 9's dmg_up; every teammate's hits ×1.004–1.034 until fitted, which fit-build can't see: it scores the wielder's panel,
+ * not a kit buff's value). Per weapon kit buff with a logged name and a modifier whose value is one blackboard key of
+ * one of the weapon's skills: the values the log lists for it from the wearer, against the key at the build's level
+ * (a listed value that is the build's value times 1–5 layers fits), and the levels whose value it is otherwise.
+ * Values a formula makes (a key times a count, a sum) aren't read: only a plain key's.
+ */
+export function listedSkillLevels(data: Pick<GameData, "weapons" | "skills" | "kits">, fx: LogFixture): ListedSkillLevel[] {
+  const near = (a: number, b: number) => Math.abs(a - b) <= 1e-4 * Math.max(1, Math.abs(b));
+  const out: ListedSkillLevel[] = [];
+  for (const b of fx.team) {
+    const w = b.weapon;
+    const kit = w ? data.kits.equipment[w.id] : undefined;
+    const skills = w ? (data.weapons[w.id]?.skills ?? []) : [];
+    if (!w || !kit) continue;
+    for (const buff of kit.buffs) {
+      if (!buff.gameBuff) continue;
+      // The buff's skill: the trigger that makes it names it (KitTrigger.skill).
+      const skill = kit.triggers.find((t) => t.do.some((a) => a.kind === "buff" && a.buff === buff.id))?.skill;
+      const index = skill ? skills.indexOf(skill) : -1;
+      if (index < 0) continue;
+      const levels = data.skills[skill as string]?.levels ?? [];
+      const level = w.skillLevels[index] as number;
+      const keys = [...new Set(buff.modifiers.flatMap((m) => (typeof m.value === "string" ? [m.value] : [])))];
+      const listed = new Set<number>();
+      for (const h of fx.hits) for (const e of h.effects) if (e.buff === buff.gameBuff && (e.source === undefined || e.source === null || e.source === b.operator)) listed.add(e.value);
+      for (const key of keys)
+        for (const value of listed) {
+          const at = (l: number) => levels.find((x) => x.level === l)?.blackboard[key];
+          const mine = at(level);
+          if (mine === undefined || [1, 2, 3, 4, 5].some((n) => near(value, n * mine))) continue;
+          const fits = levels.filter((x) => x.blackboard[key] !== undefined && near(value, x.blackboard[key] as number)).map((x) => x.level);
+          if (fits.length) out.push({ operator: b.operator, weapon: w.id, skill: index + 1, buff: buff.gameBuff, key, value, level, fits });
+        }
+    }
+  }
+  return out;
+}
+
+/** listedSkillLevels as the offsets view's lines (none: no line). */
+export function listedSkillLevelLines(data: { readonly operators: Readonly<Record<string, { readonly name?: string } | undefined>> }, logs: readonly { readonly short: string; readonly found: readonly ListedSkillLevel[] }[]): string[] {
+  const rows = logs.flatMap((l) => l.found.map((f) => `  ${l.short.padEnd(5)} ${(data.operators[f.operator]?.name ?? f.operator).slice(0, 24).padEnd(24)} ${f.weapon} skill ${f.skill} at ${f.level}: ${f.buff} listed at ${f.value}, its ${f.key} at level ${f.fits.join(" or ")} → a buildOverrides entry (weapon skillLevels) with this as its evidence`));
+  return rows.length ? ["", "Weapon buffs listed at another level of their skill than the build's (fit-build scores the wielder's panel only):", ...rows] : [];
 }
 
 /** The candidates of a log that nothing accounts for (offsetAccount: no buildOverride, openOffsets or OFFSETS_EXPLAINED entry). */

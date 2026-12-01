@@ -273,8 +273,9 @@ below ([review-2026-10.md](review-2026-10.md)).
   "Game versions"); 2026-12-01 the 1.7 refresh: 25 logs (17 development,
   8 hold-outs; new bosses Tower 24, Ruan Yi, Hard 1); next their leads
   (open-problems "The 1.7 log refresh": Tower 24's stage Vulnerability and
-  c703's Crushes, Hard 11's and Ruan Yi's phase factors, 1b17's weapon
-  skill), more 1.7 logs for Estella, Arcane INT, Yvonne, then retire 1.6;
+  c703's Crushes, Hard 11's and Ruan Yi's phase factors; the builds done
+  2026-12-01: 1b17, 9d9b, aff7, an enemy's own ATK; next Rossi's combo_crit
+  end, 802e), more 1.7 logs for Estella, Arcane INT, Yvonne, then retire 1.6;
   a new version at each patch (`efsim gamedata diff`).
 - **Several targets** (2026-12-01, open-problems "Several targets: the one-sided landings ranked by cause"): kill twins
   and twin landings fixed (the row's |damage error| 14.3 → 9.0%), casts from their SP grants' buffs applied

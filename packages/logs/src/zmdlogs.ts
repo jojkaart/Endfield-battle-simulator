@@ -370,7 +370,10 @@ function rosterBuild(entry: unknown, lookups: BuildLookups, notes: string[]): Bu
   if (operator !== key) notes.push(`The roster names the Endministrator ${ENDMIN_VIRTUAL} (the game's virtual ID); read as ${ENDMIN}.`);
   const level = n(r["characterLevel"], "characterLevel");
   const skills = a(r["skills"], "skills").map((x) => o(x, "skill"));
-  if (skills.length === 0 && operator === ENDMIN) notes.push(`The roster lists no skill levels for ${operator}; 12 assumed for each.`);
+  // 12 holds for c703 in every group and for 1b17 in three of four (its basic attack is 9: a buildOverrides entry), so
+  // the assumption stays and the note names the fit (round 28, the 1.7 builds branch).
+  if (skills.length === 0 && operator === ENDMIN)
+    notes.push(`The roster lists no skill levels for ${operator}; 12 assumed for each: fit them per group from the hits (node scripts/probes/builds/skill-levels.ts <fixture> endmin), a group off is a buildOverrides entry.`);
   const groupLevel = (g: string) => {
     if (skills.length === 0 && operator === ENDMIN) return 12;
     const levels = skills.filter((x) => lookups.skillGroup(operator, s(x["skillKey"], "skillKey")) === g).map((x) => n(x["level"], "skill level"));

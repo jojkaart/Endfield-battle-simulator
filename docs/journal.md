@@ -4,9 +4,54 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 226 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 227 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-01: The 1.7 logs' builds: two weapon skills and a basic attack fitted, aff7's two Rams, an enemy's own ATK buff
+
+**Goal:** round 28's "Builds" agent: docs/open-problems.md's 1.7 refresh items 4–7 (1b17's Pogranichnik and
+Endministrator, 9d9b's +0.4–3.4% on everyone, Kay at 0 plain in aff7, 802e's Rossi −13.0%), base main 5c1e78e.
+
+**Done:**
+- **1b17:** Pogranichnik's weapon skill 2 at 9 (fit-build's one-input fit, 174 of 183, 58 of 58 clean; exported 7)
+  and the Endministrator's basic attack at 9 (144 of 145 plain; 26 at 12). The virtual `chr_9000_endmin` roster has
+  no skill levels; the check per group and level (scripts/probes/builds/skill-levels.ts) puts 1b17's other three
+  groups and every group of c703 at 12, so the importer keeps 12 and its note now names the fit.
+- **9d9b:** Arclight's weapon skill 3 at 9: the log lists OBJ Edge of Lightness's team buff at 0.084 a layer, level
+  9's dmg_up (exported 7: 0.066); 18 → 434 plain of 478. fit-build couldn't see it (it scores the wielder's panel,
+  not a kit buff's value), so `zmdlogs offsets` now lists weapon buffs whose listed value is another level's
+  (buildoffsets.ts listedSkillLevels; tests/listed-skill-levels.test.ts: none in any development log as read).
+- **aff7 (Hard 1):** two Heavy Rams under one id (kills at 23.19 s, 1.145 Max HP of damage, and 44.72 s, 2.081; two
+  Typhoeus bursts at one ms; the stage text) as `severalTargets` (259 plain of 301 against 229); Kay's attribute
+  nodes 2 (×0.958 on every kind before the kill; 0 → 24 of 27 with the rest), as 2ca3's Kay.
+- **The check: an enemy's own attacker-side buff isn't the hit's** (logeffects.ts withoutOwnFood,
+  isEnemyOwnAttackerEffect): the log lists the target's buffs, and a `buff_eny_*` ATK / DMG / crit line no team member
+  gave was read as the hitter's: aff7's remaining Ram's ATK +0.02 (every operator ×0.988 after 23.4 s) and e49e's
+  enemy's ATK +0.2 (buff_eny_0055_hscrane_skill2_atk_up, 92.1–108.2 s, every operator ×0.80–0.87). Outside the brief's files (no other agent's): one
+  function, committed alone.
+
+**Measured** (`npm run measure -- --base 5c1e78e --split commits`): development plain 75.0 → 78.0%, mismatch 10.5 →
+8.2% (1b17 plain 658 → 950, 9d9b 18 → 434; aff7 122 → 259 moves to the several-targets row, 74.1 → 77.1% there);
+hold-outs, verified and earlier unchanged. 1b17's total −0.1 → −0.6% is an offset undone: the Endministrator's basic
+attacks at 12 (×1.24 on 118 hits) hid his one log-only hit (42,258, one hit with no landing); aff7 +1.0 → −1.9%
+(Arcane's one log-only hit, Typhoeus's matched −2.2%). The enemy-buff rule moves no other measured log (e49e is
+multi-target). Scoreboard (snapshots:update): development 52 → 51 fights, plain 75.0 → 78.0%, mismatch 10.5 → 8.2%,
+mean |damage error| 5.9 → 6.0%; several targets 4 → 5 fights, plain 74.1 → 77.1%, |damage error| 5.0 → 4.4%; all but
+the hold-outs matched 89.6 → 91.2%, plain 78.4 → 80.4%; hold-outs unchanged.
+
+**802e's Rossi −13.0%** is one hit: the ultimate's slash2 at 59.02 s (1,608,042) 50 ms after the replay's
+combo_crit ran out, read at expected crits in the total (−639k of −644k). The buff's end from its holds is off both
+ways across logs (scripts/probes/rossi/combo-crit-ends.ts: late in 7 windows, early in 4): ranked in open-problems,
+not changed.
+
+**Decisions:** the fits are buildOverrides with their evidence, not import rules: the other sub-9 weapon skills of
+the 1.7 rosters fit as exported (9d9b's Perlica and Zhuang Fangyi, 2de9, f4d7, 802e's Camille: each at 9 loses
+every plain hit), so the two exports at 7 are single misreads, not a 1.7 export change. aff7 joins the
+several-targets row rather than the development one, as 9c6e did.
+
+**For the others:** 8bca has aff7's roster: Kay at nodes 2 there goes 0 → 18 plain of 96 (Stages' fixture, not
+edited). c703 has 18 Cryst-burst twins at one ms (two-targets.ts).
 
 ## 2026-12-01: Improvement round 27: a log refresh as a checked sequence, ranked runs, replay targets
 
@@ -465,34 +510,3 @@ operator deals less a second, decides whether to build it. The snacks' and waffl
 
 **Checked:** `npm run smoke` pass; `snapshots:update`: tests/snapshots/kits.json only (Kay's digest), no log's verdicts
 moved; premerge at the final commit (the lead's report has its result).
-
-## 2026-12-01: Kay: talent 2's Picnic Waffle, test 114 answered, the owner's build
-
-**Goal:** the owner's addition of 2026-12-01 for Kay, after the per-version data
-(docs/journal/2026-12-01-01-data-per-game-version-1-6-logs-on-1-6-simulations-on-1-7.md): her build (P0, Sweet Deal
-9/9/4) confirmed; in-game test 114 answered ("picking up her picnic snacks, as well as the snack from her talent that
-drops when enemy gets staggered all give SP"); talent 2's waffle built under `kay-pickups`, the default decided from
-the logs first.
-
-**Done:**
-- Talent 2 (Have a Waffle!): passive_talent2's aura puts _fx on the enemies, whose abilityEvents 21 (Stagger) and 241
-  (Stagger Node) signal Kay; passive_talent2_2 (talent_2 > 0, its timed marker gone) launches a waffle (the
-  ultimate's second snack's projectile: heal and atb_food 10). Kit triggers waffle_staggered / waffle_node sharing kit
-  buff waffle_cd (the marker's cd: 30 s at talent 2 level 1, 20 s at level 2; the file's 15 is a default).
-- A pickup's SP is the toucher's (the snacks' ObtainCostAction is on the controlled operator): a kit sp action's
-  `by: "controlled"` (events.ts, actions.ts, the kit schema). Given to Kay, the snacks fired her Sweet Deal's ATK layer
-  at the throw: 2ca3's listing shows one layer from the ultimate's last hit (24.5 s) to her combo (27.3 s) and none for
-  the snacks, and under `all` 2ca3 fell 58 → 37 plain.
-- `kay-pickups` defaults to `all` (eaten as they land). The logs don't tell `none` from `all`: no TOPUP line of
-  `zmdlogs replay <fixture> --sp` differs (543f's two are before its ultimate), and with `by: controlled` no log's
-  verdicts move (measure --logs 2ca3,af7c,543f --base 6a381dd; snapshots:update: none moved). When they're eaten
-  stays an assumption (the kit's question, test 114's answer). docs/in-game-tests.md 114 answered; the examples and
-  the gap report say the build is the owner's; tests/kit-kay.test.ts.
-
-**Team numbers** (`team-ab --base 6a381dd --team typhoeus-arcane-liino-kay --force`, 32 seeds): Typhoeus, Arcane,
-Liino, Kay full energy 69,843 → 70,412 (+0.81%), from zero 67,883 → 70,185 (+3.39%): the snacks' and waffles' SP.
-
-**Problems:** the first `all` measure moved 2ca3 and af7c; `zmdlogs hits --layers chr_0040_sweetpie:wpn_lance_0017.atk`
-under both readings found the cause (Sweet Deal's OnObtainAtb). 2ca3's replay grants the ultimate's SP at its first
-landing (18.93 s) while the log's Sweet Deal layer starts at its last (24.5 s), inside the overlapping-ultimates
-episode (open-problems "Kay (game 1.7)").

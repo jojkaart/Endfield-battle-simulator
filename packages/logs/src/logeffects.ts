@@ -2,7 +2,7 @@
 // types from BuffData), counted as the game counts instances (stacking keys, caps), the team's panels and food. The
 // log check (logcheck.ts) takes from these only what the engine doesn't model, and compares the rest with the engine.
 
-import { allActions, applyBuff, attrModifier, computeStats, DEFAULT_STAT_OPTIONS, effectiveKit, foodOf, readingDoesNotApply, triggerSkillId, type Build, type Element, type GameData, type Modifier, type OperatorKit, type ReactionKind, type SkillType, type StatPanel } from "@efsim/engine";
+import { allActions, applyBuff, attrModifier, computeStats, DEFAULT_STAT_OPTIONS, effectiveKit, foodOf, readingDoesNotApply, SNAPSHOT_ZONES, triggerSkillId, type Build, type Element, type GameData, type Modifier, type OperatorKit, type ReactionKind, type SkillType, type StatPanel } from "@efsim/engine";
 import { isBuffFileListed, readBuffFile, type RawBuffFile } from "@efsim/data";
 import { fixtureData, readsIn, runVersion, type RunVersion } from "./fixturedata.ts";
 import { type LogEffect, type LogFixture, type LogHit } from "./zmdlogs.ts";
@@ -215,14 +215,27 @@ export function teamPanels(data: GameData, fx: LogFixture): {
   };
 }
 
-/** A hit without the logged effects that are its hitter's food buffs, which the hitter's panel has (teamPanels). */
+/**
+ * An enemy's own buff on its attacker's side (an ATK, DMG or crit line of a `buff_eny_…` entry no team member gave):
+ * the log lists the target's buffs at a hit, and these act on the enemy's attacks, never on the hit. e49e's
+ * buff_eny_0055_hscrane_skill2_atk_up (ATK +0.2, 92.1–108.2 s: every operator ×0.80–0.87 with it read as theirs) and
+ * aff7's buff_eny_0023_aghornb_hdg001_assult_atk_up (Hard 1's "the remaining enemies continuously gain ATK" after the
+ * first of two dies, +0.02 from 23.4 s: every operator ×0.988). Round 28, the 1.7 builds branch.
+ */
+export function isEnemyOwnAttackerEffect(e: LogEffect): boolean {
+  return e.buff.startsWith("buff_eny_") && (e.source === undefined || e.source === null || e.source.startsWith("eny_")) && SNAPSHOT_ZONES.has(e.zone);
+}
+
+/**
+ * A hit without the logged effects that are its hitter's food buffs, which the hitter's panel has (teamPanels), nor
+ * the enemy's own attacker-side buffs (isEnemyOwnAttackerEffect): the effects every reading of the hit takes from the log.
+ */
 export function withoutOwnFood(data: GameData, fx: LogFixture, hit: LogHit): LogHit {
   data = fixtureData(data, fx);
   const build = fx.team.find((b) => b.operator === hit.operator);
   const food = build ? foodOf(data, build) : null;
-  if (!food || hit.t >= food.duration * 1000) return hit;
-  const own = new Set(food.buffs.map((b) => b.buffId));
-  const keep = (e: LogEffect) => !own.has(e.buff);
+  const own = new Set(food && hit.t < food.duration * 1000 ? food.buffs.map((b) => b.buffId) : []);
+  const keep = (e: LogEffect) => !own.has(e.buff) && !isEnemyOwnAttackerEffect(e);
   if (hit.effects.every(keep) && hit.boundaryEffects.every(keep)) return hit;
   return { ...hit, effects: hit.effects.filter(keep), boundaryEffects: hit.boundaryEffects.filter(keep) };
 }

@@ -79073,22 +79073,19 @@
    "skill": "chr_0035_liino_normal_skill"
   }
  ],
- "openOffsets": [
-  {
-   "operator": "chr_0035_liino",
-   "why": "4 of 4 operators +0.4 to +3.4%, their clean hits fit as exported (Zhuang Fangyi 9 of 9): a listing or replay factor, not a build (the 1.7 refresh, 2026-12-01)"
-  },
-  {
-   "operator": "chr_0004_pelica",
-   "why": "4 of 4 operators +0.4 to +3.4%, their clean hits fit as exported: a listing or replay factor, not a build (the 1.7 refresh, 2026-12-01)"
-  },
-  {
-   "operator": "chr_0030_zhuangfy",
-   "why": "4 of 4 operators +0.4 to +3.4%, her clean hits fit as exported (9 of 9): a listing or replay factor, not a build (the 1.7 refresh, 2026-12-01)"
-  },
+ "buildOverrides": [
   {
    "operator": "chr_0007_ikut",
-   "why": "4 of 4 operators +0.4 to +3.4%, their clean hits fit as exported: a listing or replay factor, not a build (the 1.7 refresh, 2026-12-01)"
+   "set": {
+    "weapon": {
+     "skillLevels": [
+      9,
+      9,
+      9
+     ]
+    }
+   },
+   "why": "The log lists his weapon's team buff (buff_wpn_sword_0019_up, Heat and Electric DMG) at 0.084 a layer on every listing: sk_wpn_sword_0019's dmg_up at level 9 (level 7, as exported [9, 9, 7]: 0.066; hits --layers implied 1.27 layers where the replay had 1). Skill 3 at 9 brings the check from 18 to 434 plain of 478 (Zhuang Fangyi 9 → 177, Perlica 2 → 84, Liino 1 → 95, Arclight 6 → 78; his own +0.4% is the skill's secondary attribute, 0.11 → 0.14); the other sub-9 weapon skills of this roster fit as exported (Perlica [8, 8, 9], Zhuang Fangyi [9, 9, 8]: either at 9 loses every plain hit of hers). 2026-12-01."
   }
  ]
 }
