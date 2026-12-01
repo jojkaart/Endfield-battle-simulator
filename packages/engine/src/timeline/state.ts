@@ -548,6 +548,11 @@ export interface TimelineState {
   readonly spTick?: number;
   /** The stage's team-SP settings (TimelineScenario.stageSp), which resources.ts's SP functions read: absent, the ordinary rules (rules.ts SP). */
   readonly spStage?: StageSp;
+  /**
+   * The fight's first Arts element applied to the enemy, kept only against an enemy with a stage's status rules
+   * (EnemyData.statusRules: a Vulnerable stack consumed applies an infliction of it; timeline/stagerules.ts).
+   */
+  readonly stageElement?: ArtsElement;
   readonly controlled: string;
   /** Per operator: its current (last) action, which gates its next one (actionGate); `skips`: the jumps it took (actionFrame). */
   readonly acting: Readonly<Record<string, Acting>>;
