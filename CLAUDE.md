@@ -29,7 +29,9 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   writes `docs/journal/YYYY-MM-DD-NN-slug.md` (first line
   `## YYYY-MM-DD: Title`); write it, then `npm run journal` rebuilds
   docs/journal.md and the index (`npm run check` fails if they're stale).
-  Never edit docs/journal.md by hand; on a merge conflict in it or the
+  Never edit docs/journal.md by hand; `npm run journal` renumbers two
+  entries of one day sharing a number (the merged-into side's keep theirs)
+  and rewrites their citations; on a merge conflict in it or the
   index, run `npm run journal`. An entry written the old way (at the top of
   docs/journal.md): `npm run journal:adopt` (or `-- --from MERGE_HEAD`).
   Cite an entry by its file (`docs/journal/2026-11-16-03-….md`), never by a
@@ -195,6 +197,13 @@ press with the window it found), `decisions` (COOLDOWN: a cast before
 the replay's own cooldown had it ready; LOST: a logged crit or reaction
 level no landing took, a moved landing's lost facts), `casts <fixture>
 --passes` (each placement pass's casts and the stops pass 2 read), `casts
+<fixture> --joins` (every join's rule, times and inputs: the newer cast
+that superseded it, how far past its next slot, on its way), `away
+<fixture…|--all> --casts` (casts stretched past their frames: a pause
+shorter than an away stretch), `offsets <fixture…> --edges` (a factor
+stretch's edges and a ready stageFactors entry), `fit-build <fixture>
+--operator <op> --skill-levels` (each skill group's level: a roster entry
+without them), `casts
 --event-lags --against-holds` (a cast event's world lag from the start
 unheld and held by teammates' stops), `efsim kit <operator> [--levels]`
 (each skill's cooldown and cost), `landings <fixture…|--all>` (the
@@ -308,7 +317,9 @@ merging a branch into `main`, run `node scripts/premerge.ts`
 (more under load and the lock's queue), so run it in the background with a
 limit of 2 h. It
 runs every step (but skips the test suites when typecheck or lint
-fails), re-runs files that only timed out, waits for other worktrees'
+fails), re-runs files that only timed out, skips a suite another premerge
+or verify-at already passed at the same clean tree (`--no-reuse` runs
+it), waits for other worktrees'
 suites (a shared lock) and ends with a pass/fail table. A game-data
 rebuild (~10 s) prints why on stderr (which inputs changed). To verify a
 commit while you go on editing: `node scripts/verify-at.ts [<ref>]`.
@@ -409,7 +420,9 @@ complex to verify"):
   script of this checkout against that commit's code: `--run <script> [--
   args]`. Never copy older source files over the tree for an A/B.
   Game-data questions: `efsim gamedata tree <id>` (`--path` for one
-  subtree), `who <id>`, `find <type>`.
+  subtree), `who <id>`, `find <type>`; whether the source has a file at
+  all, fetched or not: `node scripts/data-ls.ts <text|glob>` (`--show
+  <path>` prints one; never `git -C data/…`).
 
 Hold-out logs live in `fixtures/holdout/`: never open, list or grep it
 (`.ignore`, fixtures/.ignore and tests/snapshots/.ignore keep ripgrep
@@ -434,8 +447,11 @@ with `zmdlogs fit-build --levels`). A log refresh is docs/accuracy-plan.md
 "Choosing logs"'s sequence: `efsim zmdlogs candidates --fetch --version <v>
 --budget <n> --since <date>`, `zmdlogs screen --export <id…> --fetch`,
 `zmdlogs screen <id…> --fetch`, `zmdlogs import <id>` (from the cache, into
-fixtures/pending/, then its offsets screen: a candidate the round doesn't
-fit goes on the fixture's `openOffsets` with why, no code edit), `node
+fixtures/pending/, then its several-targets screen (a kill short of the
+end beside status twins or a total over Max HP: mark the fixture
+`severalTargets` before any check is read) and its offsets screen: a
+candidate the round doesn't fit goes on the fixture's `openOffsets` with
+why, no code edit), `node
 scripts/holdout-split.ts draw --seed <date> <new fixtures…>` before any
 check is read (two counts), then `snapshots:update` (it runs the tests over
 every development log when one is new).
