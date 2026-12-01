@@ -153,6 +153,10 @@ source text: `--set 'x.ts:MODE="any"'`),
 `--patch <diff>` for a change that is none:
 [docs/design/tests.md](docs/design/tests.md#measuring-a-change); a change
 measured and dropped keeps its diff in [docs/tried/](docs/tried/README.md);
+a change near a random kit (a `choose` or `chance` trigger) shifts the
+replay's rolls: where the log decides them they come from it (choices.ts,
+`loggedChoices`), otherwise check a surprising loss at another replay seed
+before dropping it;
 before measuring a rule change, `node scripts/tried.ts --touching
 <file>[:<function>]` lists the tried diffs that touch it, and `node
 scripts/tried.ts new <slug> -- <files>` keeps one (its `Base:` line; `node
@@ -234,7 +238,9 @@ commits' code, the lines that differ: `node scripts/cli-ab.ts <ref> --
 `--placement`: every log's cast placement and the rules that moved). A new
 test that should fail before the change: `node scripts/verify-at.ts <base>
 --test <file> -t <name>`. A build offset: `efsim zmdlogs offsets --all`
-finds them, `efsim zmdlogs fit-build <fixture> --operator <op>` fits one,
+finds them, `efsim zmdlogs fit-build <fixture> --operator <op>` fits one
+(`--levels`: the operator's level too, for a broken roster entry: 99fb's
+Purrchena exported at level 1),
 kept as the fixture's `buildOverrides` (first steps in
 [docs/open-problems.md](docs/open-problems.md)). After a fixture move, `node scripts/snapshot-keys.ts <file> --rename
 <regex> <to>` renames snapshot keys (counts only, no values shown).
