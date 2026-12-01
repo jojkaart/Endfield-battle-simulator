@@ -125,4 +125,28 @@ describe("several targets in the slug logs", () => {
     expect(per.logOnly).toBeGreaterThan(once.logOnly + 0.02);
     expect(per.matched + per.replayOnly + per.logOnly).toBeCloseTo(per.error, 6);
   });
+
+  // 9c6e 79.85 s: Typhoeus's burst on both Wanderers, 412,733 uncapped, capped at 143,320 and 33,858: neither value fits
+  // its target's state (the uncapped one is ×1.05 the reading), but one value before two caps is one landing's, so both
+  // count, each at its capped value.
+  it("counts both of 9c6e's 79.85 s killing twins, whatever their fit", async () => {
+    const { engineReport } = await import("../packages/logs/src/logcheck.ts");
+    const fx = fixture("9c6e");
+    const replay = logBuffReplay(data, fx);
+    const parts = engineReport(data, fx, replay, engineHits(data, fx, replay)).totals.parts;
+    const twins = fx.hits.filter((h) => h.t === 79852 && h.event === "buff_common_natural_natural_triggered_typhoea");
+    expect(twins.map((h) => h.value).sort((a, b) => a - b)).toEqual([33858, 143320]);
+    for (const h of twins) expect(parts.filter((p) => p.logged === h).map((p) => p.damage)).toEqual([h.value]);
+  });
+
+  // 6339 11.31 s: the second slug's final, the placement's twin of the first's, took the unlogged slot-9 slash 8 frames
+  // before it as its own landing (read and counted as a slash, 7,461); a twin takes its twin's landing.
+  it("gives 6339's 11.31 s twin final its twin's landing, not a free one nearby", () => {
+    const fx = fixture("6339");
+    const replay = logBuffReplay(data, fx).replay;
+    const [a, b] = fx.hits.filter((h) => h.t === 11_308 && h.operator === "chr_0036_jsspsi");
+    const [la, lb] = [replay.landing(a as LogHit), replay.landing(b as LogHit)];
+    expect("unknown" in la ? null : la.hitId).toBe("final");
+    expect(lb).toBe(la);
+  });
 });
