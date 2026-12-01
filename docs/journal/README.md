@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-01: Rossi's combo crit buff: her own slow-down doesn't hold what she creates in it; 8056 no pause](2026-12-01-13-rossi-s-combo-crit-buff-her-own-slow-down-doesn-t-hold-what.md)
 - [2026-12-01: Improvement round 28: the test lock's queue, builds and stages tools, placement joins and short pauses](2026-12-01-10-improvement-round-28-the-test-lock-s-queue-builds-and-stages.md)
 - [2026-12-01: Typhoeus: 2ca3's hover was a pause (the fixtures' pauses), test 116 decided by the logs](2026-12-01-09-typhoeus-2ca3-s-hover-was-a-pause-the-fixtures-pauses-test.md)
 - [2026-12-01: The 1.7 logs' builds: two weapon skills and a basic attack fitted, aff7's two Rams, an enemy's own ATK buff](2026-12-01-09-the-1-7-logs-builds-two-weapon-skills-and-a-basic-attack.md)

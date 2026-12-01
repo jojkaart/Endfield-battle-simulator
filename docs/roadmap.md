@@ -275,8 +275,8 @@ below ([review-2026-10.md](review-2026-10.md)).
   version's data (1.6 and 1.7 kept, simulations on 1.7; data/README.md
   "Game versions"); 2026-12-01 the 1.7 refresh: 25 logs (17 development,
   8 hold-outs; new bosses Tower 24, Ruan Yi, Hard 1); done 2026-12-01 the
-  builds (1b17, 9d9b, aff7, an enemy's own ATK; next Rossi's combo_crit end,
-  802e) and the stages (Tower 24's status rules from its born buff,
+  builds (1b17, 9d9b, aff7, an enemy's own ATK; Rossi's combo crit buff not held by her combo's own slow-down as it is created, `own-slowdown`,
+  802e −10.0 → −0.1%; next the early windows' holds) and the stages (Tower 24's status rules from its born buff,
   `EnemyData.statusRules`: c703 −48.6 → −2.3%; Hard 11's, Ruan Yi's and Tower
   24's guard `stageFactors`; Tower 21's SP regeneration −30% measured worse,
   in docs/tried/); next the stages' leftovers ranked in open-problems (8bca's
