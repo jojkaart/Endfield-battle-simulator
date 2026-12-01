@@ -132,8 +132,8 @@ only from the player's casts, the Hail of Arrows window 20 s, her volley arrows'
    unchanged; no data reading gives it). **Next:** in-game test 116; then, if she stays up, the idle's length from
    the test in her kit, else a missedCasts rule that keeps later logged shots off a 5th they can't be.
    (d) Kay's Sweet Deal counts (the Kay section).
-7. **1cd1: 2.** 40.12 s burst ×1.300 (a Nature infliction the replay lacks: "Typhoeus's smaller misfits"), 12.70 s
-   ×0.948.
+7. **1cd1: 2 (15%: one burst).** 40.12 s burst ×1.300, 92.6k (a Nature infliction the replay lacks: "Typhoeus's
+   smaller misfits"), 12.70 s ×0.948. By damage the order is fc63 55%, 9c6e 25%, 1cd1 15%, 1d91 3%, d9e5 1%.
 
 **As other kit hit (25):** 6 casts whose every landing matched as the other step (10 hits): attack 1's second arrow
 logged after her combo (and its stop) is pinned to the attack 1 before the combo, so the next press is placed as
