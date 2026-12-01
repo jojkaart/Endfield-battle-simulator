@@ -3177,7 +3177,9 @@ how long after the ultimate?
 when enemy gets staggered all give SP." So (b) yes: the ultimate's three Picnic Snacks and talent 2's Picnic Waffle
 (on a Stagger or a Stagger Node) each give SP when picked up. (a) and (c), how far they land and how many are eaten
 when, weren't answered. Built the same day: the waffle (kit triggers waffle_staggered / waffle_node, its talent
-cooldown 30 / 20 s) under the same reading, and `kay-pickups` defaults to `all` (each eaten as it lands); Kay's three
+cooldown 30 / 20 s) under the same reading, and `kay-pickups` defaulted to `all` (each eaten as it lands; back to
+`none` the same day, the owner: "It's quite rare that the snacks are picked up immediately. The player has to go out
+of their way to pick them up. Often this means pausing basic attacks for that."; `all` the upper bound); Kay's three
 logs don't tell the readings apart (no TOPUP line differs: `zmdlogs replay <fixture> --sp`; no verdict moves once the
 SP is the toucher's: obtained by the controlled operator, it doesn't fire Kay's Sweet Deal, whose listed layers in
 2ca3 show none at the snacks). The eating time stays an assumption.
@@ -3187,7 +3189,8 @@ SP is the toucher's: obtained by the controlled operator, it doesn't fire Kay's 
 - 2026-11-16 (the owner): 103 (a) a press in Vocalist Stance ends it early (the engine's reading). 104: most bosses are frozen by Imprisonment; some rare ones ignore it. 18, 19, 101, 102: too hard to record by hand; to the logs where they can decide.
 - 2026-11-18 (the logs, the owner's queue): 110 a Stagger lasts PoiseRecTime and the stops plus about 2 s (the engine adds it); 108 the next tap is the Finisher, but not under an enhanced attack (Twilight, Yvonne's ultimate, Empyrean, hovering: the engine's enhancedBasic, generalised from the Talos Wiki's Stagger article the same day); 10 the final hit by stacks as the data; 8 Link only from the data's sources; 12 the data's value formula and 5 s; 107 buffs held for exactly the stops; 98 the stew's flat ATK before the attribute multiplier; 100 0–9 s after Rhodagn's HP falls below 70%. 106, 97, 54, 109 and the rest of 108, 100 and 98 need the game.
 - 2026-12-01 (the owner): 114 Kay's Picnic Snacks and talent 2's Picnic Waffle each give SP when picked up
-  (`kay-pickups` default `all`, the waffle built); how many are eaten and when wasn't answered.
+  (`kay-pickups` default `all`, the waffle built; back to `none` the same day: the owner, rarely picked up at once,
+  a detour that pauses basic attacks); how many are eaten and when wasn't answered.
 - 2026-11-28 (the owner): 113 (a) battles generally start with 2 SP segments (200 of 300: `sp-start` `200`, the
   default, stays; `full` is no ordinary start); some special battles change what you start with, the maximum or both.
   The stage data says which: 79cc's tower stage (eny_0124_kltdcap_tower016) "After the battle begins, operators'

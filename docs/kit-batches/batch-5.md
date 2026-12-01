@@ -20,7 +20,7 @@ Reports: [Kay](batch-5/chr_0040_sweetpie.md).
 
 | Gap | Family | Feature | Operators | Status |
 |---|---|---|---|---|
-| G1 | *new*: battlefield objects | Pickups the controlled operator touches (a thrown weapon salvaged, a Picnic Snack or Waffle eaten): no positions, so the touch time is a reading: `kay-pickups` (`all` default since test 114, 2026-12-01: the snacks' and waffles' SP as they land; `none`); a touch salvage isn't modelled, weapons come back by the battle skill only (33 of 37 logged salvages) | Kay (Ardelia's Mr. Dolly heals are touched too, but heals aren't simulated) | open: interim readings |
+| G1 | *new*: battlefield objects | Pickups the controlled operator touches (a thrown weapon salvaged, a Picnic Snack or Waffle eaten): no positions, so the touch time is a reading: `kay-pickups` (`none` default; `all` the upper bound, the snacks' and waffles' SP as they land: test 114, 2026-12-01, they give SP; the owner the same day, rarely at once, a detour that pauses basic attacks); a touch salvage isn't modelled, weapons come back by the battle skill only (33 of 37 logged salvages) | Kay (Ardelia's Mr. Dolly heals are touched too, but heals aren't simulated) | open: interim readings |
 | G2 | data compilation | skillCompile.ts follows DelayTriggerAction (a `buff_delay_trigger_*` buff's actions at its end) | Kay's combo | done 2026-11-28 (skillCompile.ts, skillData.ts reachedFiles) |
 | G3 | timing | The combo's path by distance (CheckDistanceCondition): the kit picks one | Kay | decided per kit (one enemy at a fixed distance) |
 

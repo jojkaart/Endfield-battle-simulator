@@ -29,11 +29,11 @@
     {
       "id": "kay-pickups",
       "test": "114",
-      "question": "When are her ultimate's Picnic Snacks and talent 2's Picnic Waffles eaten? Each touched by the controlled operator heals and gives SP atb_food (10): in-game test 114 (the owner, 2026-12-01) says picking each up gives SP; how many are eaten and when is still an assumption, and no log records SP or her heals (G1). Kay's three logs don't tell the readings apart (2026-12-01: no TOPUP line of zmdlogs replay --sp differs between none and all, and no verdict moves once the SP is the toucher's, sp `by: controlled`; given to Kay, it fired her Sweet Deal's ATK layer at the snacks, which 2ca3's listing doesn't show, plain 58 → 37). Default all: eaten as they land.",
-      "default": "all",
+      "question": "When are her ultimate's Picnic Snacks and talent 2's Picnic Waffles eaten? Each touched by the controlled operator heals and gives SP atb_food (10): in-game test 114 (the owner, 2026-12-01) says picking each up gives SP; how many are eaten and when is still an assumption, and no log records SP or her heals (G1). The owner, 2026-12-01: \"It's quite rare that the snacks are picked up immediately. The player has to go out of their way to pick them up. Often this means pausing basic attacks for that.\" So a pickup isn't free: eaten at once and at no cost (`all`) overstates them, an upper bound. Kay's three logs don't tell the readings apart (2026-12-01: no TOPUP line of zmdlogs replay --sp differs between none and all, and no verdict moves once the SP is the toucher's, sp `by: controlled`; given to Kay, it fired her Sweet Deal's ATK layer at the snacks, which 2ca3's listing doesn't show, plain 58 → 37). Default none: no pickup SP (the lower bound).",
+      "default": "none",
       "readings": {
-        "none": "none eaten: no SP from them",
-        "all": "each eaten as it lands: the ultimate's three snacks at its frame 148 (the compiler's AuraAction placement), +30 SP per ultimate; a waffle at the Stagger or Stagger Node that drops it, +10 SP"
+        "none": "none eaten: no SP from them (the lower bound; the default since the owner's 2026-12-01 note that pickups are rare and cost basic attacks)",
+        "all": "the upper bound: each eaten as it lands, at no cost: the ultimate's three snacks at its frame 148 (the compiler's AuraAction placement), +30 SP per ultimate; a waffle at the Stagger or Stagger Node that drops it, +10 SP"
       }
     }
   ],
