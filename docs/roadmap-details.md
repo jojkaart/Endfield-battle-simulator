@@ -687,10 +687,15 @@ another enemy disagrees with `far`.
 the four fights' one-sided landings ranked by cause in open-problems (hits on shielded slugs about 60 points of the
 summed shares, one landing on two targets 21, twins fitting no state 23, a tail a twin kept 9.7). Fixed: kill twins
 within a flush, a used cast's landing 1 ms on, a twin's landing its twin's, killing twins counted (row 14.3 → 9.0%).
-Next: the held-back castsFromSpBuffs diff (Akekuri's combo on a shielded slug, f574 −27.4 → −15.7%); a press inferred
-backwards from a logged landing that needs what only it gives (6339's Si: her 10.91 s battle skill for the 19.91 s
-ink); the shielded slugs' landings as a replay span kind (7b54's 36.84 s Laevatain combo, 25.77 s Inksoul; 6339's
-32.24 s battle skill); 7b54's third-slug debuffs at 47–48 s; 9c6e's 77.70 s Power Shot burst.
+Applied 2026-12-01: castsFromSpBuffs (f574 −27.4 → −15.7%, the row 9.0 → 6.1%). Done 2026-12-01
+(docs/journal/2026-12-01-07-hard-33-s-shielded-slugs-si-s-artful-intent-carried-past-its.md): 6339's Si was the
+10.35 s kill's purge of her Artful Intent, which her ink phantom carries (targets.ts carriedPastKills: 6339 −4.5 →
++0.2%, the row 6.1 → 5.0%); the shielded slugs' whole unlogged casts on a shielded target in the replay, replay
+assumption shielded-targets `casts` (7b54's 2.67 / 2.90 s battle skills, its 36.84 s Laevatain combo), default
+`none` while they offset 7b54's gated 47–48 s twins (row 5.0 → 5.8% under `casts`). Next: Yinglung's Edge's layers
+at 7b54's combos (implied 3 at 15.13 s, 1 at 31.89 s; the replay counts Camille's move and Si's Initial Stroke:
+battle-sub-skills `main-only` fits 7b54, plain 151 → 175, but development −0.3 points plain), then `casts` again;
+the Inksoul burst's record per target; the shield break's 20 SP; 9c6e's 77.70 s Power Shot burst.
 
 **Log check leads** (design/data.md "The log check's rule"; the report names
 them, largest first): Stagger the log has that no logged hit explains

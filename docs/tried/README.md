@@ -137,3 +137,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-01-typhoeus-ultimate-idle.diff](2026-12-01-typhoeus-ultimate-idle.diff): Typhoeus's ultimate starts her
   idle hover 5 s after its frame 89 (a stand-in for a longer idle after an ultimate): 2ca3 plain 59 → 63, damage −8.5 →
   −5.6%, d9e5 and 00ae unchanged; no data reading gives it, waits on in-game test 116.
+- [2026-12-01-no-purge-at-kills.diff](2026-12-01-no-purge-at-kills.diff): in a fight read per target, no purge at a
+  logged kill; not adopted: 6339 −4.5 → +5.3% (the dead slug's statuses kept); Si's Artful Intent alone carried past
+  the death instead (targets.ts carriedPastKills: 6339 −4.5 → +0.2%).

@@ -33,6 +33,28 @@ export const LOGGED_RESISTANCES: Readonly<Record<string, { readonly resistance: 
   },
 };
 
+/**
+ * Enemies (a stage variant's id) fought several at once whose shield takes whole hits: a hit on one shielded deals 0, so
+ * the log, which records only the hits that deal damage, never shows it, and which of several targets a replay landing
+ * the log doesn't show was on can't be told from a missing one (the log check's replay assumption shielded-targets;
+ * packages/logs targets.ts). Each with the data's and the logs' evidence.
+ */
+export const NUMBER_SHIELD_ENEMIES: Readonly<Record<string, string>> = {
+  // Hard 33 (indie_hard033_s), eight Woodcraft Slugs under one id (docs/open-problems.md "Hard 33's Woodcraft Slugs").
+  // The stage's text: a slug burrows and restores all its shield stacks on a regular basis; one random slug loses
+  // them for good, and its death unshields another. BuffData buff_common_eny_numshield: DamageScaleProcessor addition
+  // −9999 in the product zone (the hit deals 0), its abilityEvent 101 (is hit) only shakes the count's UI, and it
+  // carries none of the immunity tags buff_common_full_immune adds to buff_common_damage_immune's (−808036568,
+  // −279045144, 486381712; the armour and control-immunity tags neither): the damage alone is taken.
+  // buff_common_enemy_numshield_zero (the count at 0) gives the team 20 SP and ends buff_eny_0129_slwood_numshield
+  // (not in the data). The logs: 7b54dc249bcd's first 5.27 s show no hit while Camille's and Si's battle skills are
+  // pressed (2.67, 2.90 s); 63398339803e's Camille battle skill pressed at 13.63 s lands no logged hit, yet her fire
+  // Susceptibility is listed from 14.089 s on the next slug's hits (14.57 s on: a debuff from a hit that dealt 0);
+  // f57452bc1f02's Akekuri combo at 10.47 s, no hit or event logged, ran the buffs its SP grants give
+  // (castassembly.ts castsFromSpBuffs: a shielded hit's SP).
+  eny_0129_slwood_hdg033: "Hard 33's slugs: buff_common_eny_numshield's −9999 product zone; 7b54dc249bcd's battle skills at 2.67 and 2.90 s with no hit; 63398339803e's Camille Susceptibility from an unlogged 14.089 s hit; f57452bc1f02's unlogged Akekuri combo's SP buffs",
+};
+
 /** Template enemy id → the logs' evidence that it's control-immune. */
 export const CONTROL_IMMUNE_ENEMIES: Readonly<Record<string, string>> = {
   // Alleikhreos, Chiliarch (Boss). c3c735dbb022 (Si's freezes): frozen, Ardelia's Arts Susceptibility is held past

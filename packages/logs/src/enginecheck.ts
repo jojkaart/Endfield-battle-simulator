@@ -19,7 +19,7 @@ import type { Assumption } from "./assumptions.ts";
 import { isRecordedBurst, recordedBurst, replayRecord } from "./recordedburst.ts";
 import { kindShares, oneSidedLandings, type CountedLanding, type KeyShare, type KindShare, type OneSided } from "./onesided.ts";
 import { boundarySubsets, buffFile, isCorrosionBuff, kitStackCaps, logModifiers, teamPanels, withoutOwnFood, type HitCategory, type StackCap } from "./logeffects.ts";
-import { assignTargets, enemyUnit, gapsWithTargetsLeft, isStatusModifier, keepsKillGaps, landingPerTarget, landingPerTargetUngated, readsTargets, unitsAt, type ReplayTargets, type TargetAssignment, type TargetHitInput } from "./targets.ts";
+import { assignTargets, enemyUnit, gapsWithTargetsLeft, isStatusModifier, keepsKillGaps, landingPerTarget, landingPerTargetUngated, readsTargets, SHIELDED_TARGET, shieldedLandings, shieldedTargets, unitsAt, type ReplayTargets, type TargetAssignment, type TargetHitInput } from "./targets.ts";
 
 /**
  * The game buffs a battle log lists a kit buff's effects under: its gameBuff, its loggedAs, and the affix buffs those
@@ -419,6 +419,16 @@ export function replayTargets(c: EngineCheck): ReplayTargets | null {
     by.set(l, e);
   }
   const landings: LandingTarget[] = [...by.values()];
+  // Against number-shielded targets (replay assumption shielded-targets), the landings that went to a shielded one.
+  const shielded = shieldedTargets(c.fx, c.replay.assume);
+  if (shielded) {
+    const logged = new Set<LandedHit>();
+    for (const h of c.fx.hits) {
+      const l = parseReactionEvent(h.event) ? c.replay.statusLanding(h) : c.replay.landing(h);
+      if (!("unknown" in l)) logged.add(l);
+    }
+    landings.push(...shieldedLandings(shielded, c.replay.hits, logged, c.replay.inferred, c.replay.targets?.landings));
+  }
   return { landings, kills, assignment };
 }
 
@@ -959,6 +969,8 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
   // In a fight read per target, a kill gap with targets left (targets.ts gapsWithTargetsLeft) too, KILL_EDGE_MS inside
   // its ends: the replay's enemy stays there for the debuffs its landings apply, but no landing of it dealt damage.
   const keptGaps = keepsKillGaps(fx, c.replay.assume) ? gapsWithTargetsLeft(fx, killGaps(fx)) : [];
+  // Against number-shielded targets, the landings the replay put on a shielded one are left out (shielded-targets).
+  const shielded = shieldedTargets(fx, c.replay.assume) !== null;
   const isAway = (frame: number) =>
     away.some((w) => (awayEdge === 0 ? frame > Math.round((w.from * 30) / 1000) && frame < Math.round((w.to * 30) / 1000) : (frame * 1000) / 30 > w.from + awayEdge && (frame * 1000) / 30 < w.to - awayEdge)) ||
     keptGaps.some((w) => (frame * 1000) / 30 > w.from + KILL_EDGE_MS && (frame * 1000) / 30 < w.to - KILL_EDGE_MS);
@@ -990,6 +1002,12 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
     // A press the log shows no hit of, made from its listing (BuffReplay.inferred): its own landings dealt nothing.
     if (!m && !capped && l.cast !== undefined && c.replay.inferred.has(l.cast)) {
       uncounted.set(l, "absent");
+      continue;
+    }
+    // A landing on a shielded target (replay assumption shielded-targets: targets.ts shieldedLandings), or a status of
+    // that target's: it dealt 0, which the log doesn't record.
+    if (!m && !capped && shielded && l.target === SHIELDED_TARGET) {
+      uncounted.set(l, "shielded");
       continue;
     }
     if (!m && !capped && isAway(l.frame)) {
