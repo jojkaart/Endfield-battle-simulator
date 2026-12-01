@@ -1299,6 +1299,18 @@ away stretch; the pauses are the player's, mid-string); enemy statuses held apar
 **Still possible:** a pause no clock spans (nothing to place, and nothing it would change); a pause shorter than 6 s
 (not an away stretch: its clocks keep HIDDEN_HOLD_SHARE, so one asking past it is dropped as before); a boss phase
 that pauses the world in a log not yet imported (the clocks would say so: the rule is the same).
+**8056 62–68 s is no pause (round 30, 2026-12-01):** `zmdlogs away 8056 --casts` paired Si's attack 1 (62.55 →
+67.09 s, extra 4.24 s) and Laevatain's attack 2 (63.96 → 68.60 s, extra 4.41 s) as strings stretched by one length,
+2ca3's shape. A whole-game pause can't fit both: Si's hit 2 was due at 62.85 s and Laevatain hit at 63.76 and 63.96 s,
+so a pause holding Si's from 62.85 s would have held Laevatain's too; one from after 63.96 s (her attack 2's second hit
+due 64.19 s, logged 68.60 s) has Wulfgard's 66.34 s hit, Si's battle-skill event and her hits at 67.09 / 67.42 s
+inside it. Read as casts: Si's 62.55 s hit 1 (a crit, 1,226 = 1.5 × 817) lost its hit 2, and 67.09 / 67.42 s are a new
+attack 1's two hits (0.33 s apart, the kit's frames 6 → 15: 0.30 s); Laevatain's 63.76 / 63.96 and 68.60 / 68.82 s
+are each one attack 2's two hits (0.20 / 0.22 s, her frames 6 → 13: 0.23 s). No clock spans the gap (Wulfgard's
+Combustion ticks end at 62.35 s with their 10 s; his combo_cd01 layers, stackingType 2, are no clock), and `worldtime
+8056 62 69 --holds` has nothing held. No `pauses` entry. `away --all --casts` (85 logs) shows no other several-operator
+stretch of one length: 2ca3's (in its fixture) and single casts (04d4 Ember's leap 1.44 s, 458b Akekuri's combo 1.94
+s, basic pairs in 0c14, 4d60, 9c13, abfd, c83c, d4fb that read as new casts the same way).
 
 ## Arcane's mismatches after the stage factors (2026-11-26)
 

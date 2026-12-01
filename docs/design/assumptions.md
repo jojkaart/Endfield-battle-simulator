@@ -41,6 +41,28 @@ controlImmune, actions.ts runTriggers).
 - `ultimates`: measured 2026-11-18 against held: development plain 50.0 → 49.8%, hold-out 66.1 → 65.9%, 11 development
   logs worse, 3 better
 
+## own-slowdown
+
+Round 30 (2026-12-01): Rossi's Moment of Blazing Shadow crit buff (buff_chr_0028_wulfa_combo_criticalrate, no log lists
+it) read from her crit hits' damage (×(C ± 0.5) / C off the replay's side), 32 windows in 13 development logs, against
+the replay's stops (scripts/probes/rossi/combo-crit-holds.ts); the listed buffs' runs against their holders' own
+slow-downs (scripts/probes/buffs/own-slowdowns.ts: barely tell the readings apart, the hidden holds absorb 0.4 s); the
+hold placement's agreement over the 85 development logs (dropped bounds and their asks per reading).
+
+- `created`: 1 of the 32 windows fits no hidden hold (8f32 85.30 s, off by 8 s: a refresh the replay makes); the hold
+  placement drops 355 bounds (asks 167.6 s; `holds` 357, 169.2 s), 3.6 s more hold over 85 logs. Measured at 9bb6a2f
+  against `holds`: development plain 83.2 → 83.1%, mean |damage error| 1.8 → 1.7% (802e −10.0 → −0.1%; 4d60, 7910,
+  9a80 better; c703 661 → 642 and 9555 273 → 252 plain, both a hold unit moved where the clocks place it more widely,
+  c627 −6); hold-outs plain 73.3 → 73.5%, mismatch 11.9 → 11.4%, mean |damage error| 7.4 → 7.0% (1 better, 2 worse);
+  earlier pending 86.5 → 86.3%
+- `holds`: 6 of the 32 windows end before the replay's expiry with no hidden hold at all (2fd9 29.18, 489c 99.90,
+  99fb 31.93, d572 92.30 and 146.40 s, 1b17 72.09 s: her crit hits ×0.750 there)
+- `spares`: the 32 windows as `created` (her combo_2 slow-downs inside them change none); the listed own buffs ask
+  more hold (median 0.10 → 0.63 s over 279 runs with their owner's slow-downs inside), the placement drops 359 bounds
+  (asks 183.3 s) with 23 s more hold, and the extra holds move other clocks (c703's Combustion ticks 0.1–0.37 s late,
+  00ae's Gilberta Susceptibility at another Vulnerable count): development plain 83.2 → 82.7% (00ae 705 → 599),
+  hold-outs mean |damage error| 7.4 → 6.8%, mismatch 11.5% (6 better, 6 worse)
+
 ## status-in-stop
 
 - `held`: one world clock (2026-11-23, measured against runs with Liino's combo placed from its stop's end:

@@ -316,14 +316,15 @@ export function heldFromNow(st: TimelineState, frame: number, ultimatesOnly = fa
 }
 
 /**
- * Whether a slow-down spares the buffs on the operator it doesn't hold (engine assumption own-slowdown, reading
- * `spares`): a combo's (or any skill's) global slow-down holds the world and the other operators, not its caster, and
- * not the caster's own buffs either, while a time stop (an ultimate's) holds every buff, its caster's too. Rossi's
- * Moment of Blazing Shadow crit buff (no log lists it; its end read from her crit hits' damage, 32 windows in 13 logs:
- * scripts/probes/rossi/combo-crit-holds.ts): with her combo's own slow-down holding it, 6 windows end before the replay's
- * expiry with no hidden hold at all (2fd9 29.18, 489c 99.90, 99fb 31.93, d572 92.30 and 146.40 s, 1b17 72.09 s); without
- * it, none (the 8f32 85.30 s window, off by 8 s, is a refresh the replay makes and the game didn't), and without her own
- * ultimate's stop too, every window with one asks 2–6 s of hidden hold.
+ * Whether a slow-down spares the buffs already on the operator it doesn't hold (engine assumption own-slowdown, reading
+ * `spares`; the default `created` spares only a self buff she creates inside it: spareOf). A time stop (an ultimate's)
+ * holds every buff, its caster's too. Rossi's Moment of Blazing Shadow crit buff (no log lists it; its end read from her
+ * crit hits' damage, 32 windows in 13 logs: scripts/probes/rossi/combo-crit-holds.ts), created at her combo's frame 0:
+ * held by the rest of that combo's slow-down, 6 windows end before the replay's expiry with no hidden hold at all (2fd9
+ * 29.18, 489c 99.90, 99fb 31.93, d572 92.30 and 146.40 s, 1b17 72.09 s); not held by it, none (8f32 85.30 s, off by 8 s,
+ * is a refresh the replay makes and the game didn't); without her ultimate's stop too, every window with one asks 2–6 s
+ * of hidden hold. The listed buffs' runs agree a little better with `created` than with either other reading (the hold
+ * placement over the development logs: 355 bounds dropped against 357 and 359), so her later slow-downs still hold it.
  */
 export function ownSlowdownSpares(ctx: Pick<TimelineContext, "scenario">): boolean {
   return engineReading(ctx.scenario, "own-slowdown") === "spares";
@@ -334,7 +335,7 @@ function onlyOn(b: ActiveBuff, operator: string): boolean {
   return b.target === "self" && b.owner === operator;
 }
 
-/** The operator whose own slow-downs don't hold buff `b` (heldFromNow's `spare`): its owner for a self buff under own-slowdown `spares`. */
+/** The operator whose own slow-downs don't hold buff `b` as it is created (heldFromNow's `spare`): its owner for a self buff, unless own-slowdown is `holds`. */
 export function spareOf(ctx: Pick<TimelineContext, "scenario">, b: ActiveBuff): string | undefined {
   return b.target === "self" && engineReading(ctx.scenario, "own-slowdown") !== "holds" ? b.owner : undefined;
 }
