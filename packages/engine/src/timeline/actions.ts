@@ -21,6 +21,7 @@ import { artsIntensity, attackerSide, eventCountOf, eventSourceOf, healEvents, r
 import { asEvents, delayBursts, draw, landHit, recordStatus, type StatusCrits, withLoggedReactionLevel } from "./landing.ts";
 import { castSkill, endCurrentSkill, takeJump } from "./casting.ts";
 import { schedule } from "./schedule.ts";
+import { withStageRules } from "./stagerules.ts";
 
 /**
  * A kit buff applied: what it is for triggers on buff categories (buffReach: categories and the elements each
@@ -257,7 +258,10 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
           const resolved = resolveApplication(app, (v) => evaluate(v, ec()), eventSourceOf(e), st.comboTrigger[owner]?.source);
           if (!resolved) continue;
           const side = st;
-          const r = applyToEnemy(withLoggedReactionLevel(ctx, expireStatus(st.enemy, frame), resolved, frame, owner), resolved, frame, owner, ai, (key) => skillValue(ctx.data, panel, build, triggerSkillId(owner, t), key), statusTweaks(ctx, st, owner, frame), () => attackerSide(side, owner, frame));
+          // A stage's status rules on what it did (EnemyData.statusRules), its SP on the team: as a hit's (landing.ts).
+          const staged = withStageRules(ctx, st, applyToEnemy(withLoggedReactionLevel(ctx, expireStatus(st.enemy, frame), resolved, frame, owner), resolved, frame, owner, ai, (key) => skillValue(ctx.data, panel, build, triggerSkillId(owner, t), key), statusTweaks(ctx, st, owner, frame), () => attackerSide(side, owner, frame)), frame, owner, ai);
+          st = staged.st;
+          const r = staged.r;
           const fromKind = origin && origin.operator === owner ? origin.kind : "none";
           const d = delayBursts(ctx, { ...st, enemy: holdNewStatuses(ctx, st, st.enemy, r.state, frame) }, r.events, fromKind);
           for (const x of r.events) if (x.kind === "consumed") consumed += x.stacks;

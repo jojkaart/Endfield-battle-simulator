@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 227 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 228 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -52,6 +52,46 @@ several-targets row rather than the development one, as 9c6e did.
 
 **For the others:** 8bca has aff7's roster: Kay at nodes 2 there goes 0 → 18 plain of 96 (Stages' fixture, not
 edited). c703 has 18 Cryst-burst twins at one ms (two-targets.ts).
+
+## 2026-12-01: Stages: Tower 24's status rules, Hard 11's and Ruan Yi's phase factors, Tower 24's guard (Tower 21's SP regeneration dropped)
+
+**Goal:** the stage mechanics the 1.7 logs expose (open-problems "The 1.7 log refresh" items 1–3): Tower 24's stage
+buff and c703's missing Crushes (the hold-outs' largest error kind), Hard 11's ×0.1 phase, Ruan Yi's ×0.05 stretches;
+base main 5c1e78e.
+
+**Done:**
+- **Tower 24's status rules** (the Siege File stages, born buff `buff_tower_023_no_guard_on_consume_inflict_enemy`,
+  no BuffData in either source, named only in EnemyTable): `EnemyData.statusRules`, read by packages/data
+  `stageRules.ts` from the stage text (written once per buff, tests/stage-rules.test.ts checks it) and the stages'
+  paramList (atb1, atb2: 10 SP each); engine `stage.ts` `applyStageRules` after every application to the enemy, the
+  timeline's hook `timeline/stagerules.ts` where landing.ts and actions.ts called applyToEnemy; the fight's first Arts
+  element as TimelineState `stageElement`. Each infliction stack a reaction consumes or a hit absorbs adds a
+  Vulnerable stack; each Vulnerable stack a Crush or Breach consumes applies the first element's infliction, one at a
+  time, by the consumer. c703: all 11 replayed Crushes now land where the log's do at the log's values (6 of them
+  were Vulnerable stacks of their own), the Endministrator's n − 1 Cryo bursts after each match the log's values,
+  its SP shortfall 501 → 0. 2495's 45.47 s Shatter (the stage's stacks on a fresh Solidification) at the log's value.
+- **stageFactors:** 8bca and c627 Hard 11's ×0.1 to its Stagger break (as c6d8's); 94e2 Ruan Yi's ×0.05 guard until
+  a mini Stagger break (her data's buff_common_mini_poise_break_ruanyi creates the weakness that ends it); f4d7 Tower
+  24's boss guarding, ×0.2 on the hits it blocks (three stretches, 6% of its total). Kay's attribute nodes 2 in 8bca
+  and c627 by fit-build (74 of 77, 38 of 40), exposed once the phase factor was in.
+- **Tower 21's SP regeneration −30%** (the Dominance File's "SP Regen Rate: {atb:0%}", read where the text says so):
+  measured and dropped (docs/tried/2026-12-01-tower21-sp-regen.diff): no verdict moved, the logged casts' SP
+  shortfall 96 → 229 SP, six fights newly short. The enemy view prints a stage's modelled status rules.
+- Measured (`measure --split commits`, base 5c1e78e): development mean |damage error| 5.9 → 2.1%, plain 75.0 → 80.0%,
+  mismatch 10.5 → 6.4%; the status rules alone 5.9 → 5.0% (c703 −48.6 → −2.3%, 2495 −7.2 → −6.3%) and one hold-out
+  better (hold-out |damage error| 8.3 → 7.4%, plain 73.1 → 73.3%); the fixtures 8bca +101.7 → +13.1%, c627 +61.3 →
+  −4.5%, f4d7 +8.4 → +1.4%, 94e2 +1.4 → −6.6% (an offset undone: Tangtang's 38.8–45.7 s hits ×1.11–1.18, open).
+  In-game test 117 made ready (Tower 24's guard from behind).
+
+**Decisions:** the rule follows the enemy's born buff, not a fixture, so a simulation against that enemy has it too;
+its numbers from the stage params (they agree across the three variants), its shape from the text, since the buff's
+data isn't in either source. The stage's SP as returned SP (open). f4d7's guard as stageFactors although a few hits
+inside read ×1 (a guard by where the hit comes from, which the replay can't place): the established form for a
+window every operator's hits share, its exceptions named; the other Tower 24 logs' 5–11 guarded hits left unwritten.
+
+**Dead ends / problems:** the submodule's unfetched BuffData can't be checked from a worktree (`git -C` into the
+main checkout's submodule is refused), so "no BuffData" rests on the fetched tree and `gamedata who`; readLogFixture
+renames chr_0003_endminf to chr_0002_endminm (a test's operator id). Friction: docs/friction/2026-12-01-stages.md.
 
 ## 2026-12-01: Improvement round 27: a log refresh as a checked sequence, ranked runs, replay targets
 
@@ -449,64 +489,3 @@ full energy, 67,883 → 67,798 (−0.13%) from zero (the combo's SP now before i
 a 6 s stretch without hits just under the away threshold: the replay's tail rule), 543f 19.40 s (a combo 1.5 s before
 the replay's 6 s cooldown: the log's events 4.62 s apart), 2ca3's opening ultimates and its Sweet Deal instance
 counts from 35.8 s, the travel after each path's frame (Ti2, pinned in the replay only).
-
-## 2026-12-01: Kay's pickups: none again (the owner), the logs show no detour, a pickup detour designed; her weapons and battle skill in the rule runs
-
-**Goal:** the owner's note of 2026-12-01 ("It's quite rare that the snacks are picked up immediately. The player has to
-go out of their way to pick them up. Often this means pausing basic attacks for that."): `kay-pickups` back to `none`,
-what a pickup costs from the logs, a pickup as a choice with a cost; then the owner's three follow-ups on her weapons
-(the combo needs one; the battle skill both salvages them and is strongest after three combos; its SP against a
-teammate's). Base main at d7cf2c5.
-
-**Done:**
-- `kay-pickups` defaults to `none` again, `all` the upper bound (the reading's text, tests/kit-kay.test.ts, the
-  examples' descriptions, test 114's answer, the gap report). Team numbers (team-ab --base d7cf2c5, 32 seeds; every
-  other team's fight the same): Typhoeus, Arcane, Liino, Kay 70,412 → 69,843 (−0.81%) full energy, 70,185 → 67,883
-  (−3.28%) from zero.
-- The logs: in Kay's three 1.7 logs (af7c has no ultimate; 2ca3 one at 15.78 s, 543f one at 37.73 s; the replay's
-  waffles at 64.30, 47.57 and 57.60 s) the controlled operator, Typhoeus throughout, shows no basic-attack gap after
-  the snacks land or a waffle drops beyond his own casts' gaps (his median gap 0.3–0.7 s, an own combo's 1.2–2.2 s;
-  2ca3's snacks land inside his own ultimate, 543f's beside his combo, the 543f waffle at his hover's end): no detour
-  seen in 0 of 5, and no log records positions (scripts/probes/kay/pickup-gaps.ts). In-game test 115 (ready) asks
-  how long a trip takes and how often it's taken.
-- The break-even from the rule runs (scripts/probes/kay/pickup-value.ts, `all` against `none`, 32 seeds, 300 s): an SP
-  from a pickup is worth 0.030 s of Typhoeus's basic attacks (64,000 a second as controlled) from a full-energy start,
-  0.135 s from zero (88 / 80 pickup SP a run): three snacks pay for a trip under about 0.9 s (full) to 4 s (zero), a
-  waffle under 0.3 to 1.35 s.
-- A pickup as a choice with a cost, designed and not built (docs/kit-batches/batch-5/chr_0040_sweetpie.md G1): a
-  `drop` kit action and pickups in the state, a `pickup` pseudo-action of D seconds beside the perfect dodge's (no
-  existing action costs basic-attack time without damage: the dodge is forced by an attack, a swap is free), a
-  `pickup` event that kit triggers listen to, a rule press and cue, the searches' legal actions. One trip for an
-  ultimate's three snacks (thrown together; the owner's one detour). A touch salvage would be a drop of a thrown
-  weapon whose pickup replaces the battle skill's salvage of it (the owner: you pick them up only if you don't mean to
-  use her battle skill), never an extra.
-- `zmdlogs replay --sp` threw on af7c ("can't go back from frame 0 to -30": a pre-fight press); its frames are sampled
-  from 0 now (tests/sp-view.test.ts).
-- Her weapons and battle skill in the rule runs (scripts/probes/kay/kay-weapons.ts, 5 seeds, 300 s, the example
-  list): every one of her battle skills comes at 0 weapons in hand and salvages 3 (59 of 59 full energy, 60 of 60 from
-  zero: the list's cue `weapons below 1`); 36 combos a run (cooldown 6 s), her combo off cooldown with no weapon 8.1 s
-  (full) / 11.7 s (zero) of 300; battle skills a run: Typhoeus 21.6, Arcane 13.4, Kay 11.8, Liino 4.0 (from zero 22.0,
-  12.8, 12.0, 3.8). A 3-salvage cast: its hits (leap 0.6 + bash 2.4 + 1 × 3 naives) and the forced Combustion, 66,000
-  on average (Combustion about 16,000 of it); a 1-salvage cast would be 4.0 of 6.0 scale and no Combustion, about half.
-  Casting it at one thrown weapon (`weapons below 3`) loses 8.26% ± 0.79 (fresh seeds, the objective across starts).
-  No early cast for her infliction: none in the list, and the rule search scores whole fights, so the later value of
-  the salvages is in every list's score. A 60 s beam search (`efsim search --single`) didn't finish in 45 min and was
-  stopped (it held the test lock).
-- A kit bug found on the way: pressing at two thrown (`below 2`: the third combo's weapon still in flight, or one in
-  hand) gained +3.60% ± 1.21 full energy, −1.72% ± 0.98 from zero (+0.98% ± 0.77 across starts), and every such cast
-  got three naives: salvage_1–3's `if` (weapons below 3) is the trigger's, judged at its event (the cast), not when the
-  delayed salvage runs, so a cast with one weapon in hand salvages three. The fix (the condition on the actions;
-  tests/kit-kay.test.ts 0 / 1 / 3 in hand → 3 / 2 / 0 naives, failing at the base) makes af7c and 543f worse (measure
-  --logs: development plain 82.4 → 81.9%): af7c's 16.19 s combo landed on its jumped path (`combo_skill_projhit_2`,
-  G3), which no kit hit lists, so the replay never threw that weapon and needs the cast-time condition to salvage three
-  at 21.2 s as the log shows. Held back as docs/tried/2026-12-01-kay-salvage-at-run.diff until the jumped paths are in
-  the kit (roadmap). Other kits' delayed triggers with a state `if` (Purrchena's combo listeners and giftboxes,
-  Seraph's crystal heal) are judged at the event too: whether that's meant wasn't checked.
-
-**Decisions:** stopped after the logs with a design note, as the brief allowed: the model spans the timeline, the kit
-model and the rule driver and both searches, for a choice the break-even says is seldom worth it here (from a full
-start a trip must cost under a second of Typhoeus's basic attacks). Test 115's trip length, or a team whose controlled
-operator deals less a second, decides whether to build it. The snacks' and waffles' readings stay `none` / `all`.
-
-**Checked:** `npm run smoke` pass; `snapshots:update`: tests/snapshots/kits.json only (Kay's digest), no log's verdicts
-moved; premerge at the final commit (the lead's report has its result).
