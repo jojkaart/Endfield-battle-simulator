@@ -228,8 +228,20 @@ describe("Rossi's combo: two sequences", () => {
     const later = mine(s, "attack1")[0];
     expect(mod(later, "Crit Rate and Crit DMG", "critRate")).toBeCloseTo(0.25, 6);
     expect(mod(later, "Crit Rate and Crit DMG", "critDamage")).toBeCloseTo(0.5, 6);
-    const late = mine(run(scenario(), [...opener, r("combo_2_skill"), r("combo_3_skill"), r("attack1", c3 + 15 * 30 + 30)]), "attack1")[0]; // a second past its 15 s, past the rest of her combo's slow-down that holds it (buff-in-stop)
+    const late = mine(run(scenario(), [...opener, r("combo_2_skill"), r("combo_3_skill"), r("attack1", c3 + 15 * 30 + 30)]), "attack1")[0]; // a second past its 15 s
     expect(mod(late, "Crit Rate and Crit DMG")).toBe(0);
+  });
+
+  it("the crit buff, created at sequence 2's frame 0, isn't held by the rest of her own combo's slow-down (engine assumption own-slowdown `created`; 13 frames more under `holds`)", () => {
+    const rotation = [...opener, r("combo_2_skill"), r("combo_3_skill")];
+    const span = (assume: Record<string, string>) => {
+      const sc = scenario();
+      const s = run({ ...sc, options: { ...sc.options, assume } }, rotation, castAt(run(sc, rotation), "combo_3_skill") + 60);
+      const b = s.buffs.find((x) => x.owner === R && x.id === "combo_crit");
+      return (b?.expiresAt ?? NaN) - castAt(s, "combo_3_skill");
+    };
+    expect(span({})).toBe(15 * 30);
+    expect(span({ "own-slowdown": "holds" })).toBe(15 * 30 + 13);
   });
 
   it("perfect timing (sequence 2 inside the ring, 52 frames after sequence 1): the hit at 29 and one more Vulnerable stack", () => {
