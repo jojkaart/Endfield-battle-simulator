@@ -340,13 +340,17 @@
           "buff": "volley_window"
         },
         {
+          "kind": "cancelHits",
+          "trigger": "volley"
+        },
+        {
           "kind": "endAction",
           "if": {
             "buffActive": "stance_action"
           }
         }
       ],
-      "note": "normal_skill / normal_skill_combo EventListenerAction on normalskill_end(_active) → JumpTo 1967 (the end of the action). When End Stance or the ultimate ended the stance, the cast already ended the action (stance_action with it). The 1967–2100 tail isn't played (in-game test 17)."
+      "note": "normal_skill / normal_skill_combo EventListenerAction on normalskill_end(_active) → JumpTo 1967 (the end of the action). When End Stance or the ultimate ended the stance, the cast already ended the action (stance_action with it). The 1967–2100 tail isn't played (in-game test 17). A volley still to launch is dropped (cancelHits, 2026-12-02): its launchers, buffs normalskill_music_animation_hitl / hitr (their frames 24–33), are child buffs (asChildBuff) of spelllnfliction_extraattack, which ends with the stance's action (autoFinishByAction; End Stance's frame 1967 and the stance's 1691 finish all four by name), as the combo's frame 0 drops them (combo_cancels_volley). 4d60e7fe92c2 154.13 s: a volley tick 24 frames before her ultimate's press at 154.93 s, none of its six logged."
     },
     {
       "id": "ult_replaces_vocalist",
