@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { applyHunks, declarationSpans, fileErrors, hunksIn, zeroContextHunks } from "../scripts/commit-hunks.ts";
+import { applyHunks, declarationSpans, fileErrors, hunksIn, importHunksFor, importSpans, zeroContextHunks } from "../scripts/commit-hunks.ts";
 
 const BASE = ["export function a(): number {", "  return 1;", "}", "", "export const b = (): number => {", "  return 2;", "};", "", "function c(): number {", "  return 3;", "}", ""].join("\n");
 
@@ -83,5 +83,24 @@ describe("one function's hunks (scripts/commit-hunks.ts)", () => {
     expect(applyHunks(old, hunks)).toBe(["top", "a", "B", "B2", "c"].join("\n"));
     expect(applyHunks(old, hunks.slice(1, 2))).toBe(["a", "B", "B2", "c", "d"].join("\n"));
     expect(applyHunks(old, hunks.slice(2))).toBe(["a", "b", "c"].join("\n"));
+  });
+});
+
+// Round 31 (the round-32-control-end report point 5): a function that calls something new needs its import line's hunk.
+describe("commit-hunks --with-imports", () => {
+  const SRC = ['import { one } from "./one.ts";', 'import { two } from "./two.ts";', "", "export function a(): number {", "  return one();", "}", "", "export function b(): number {", "  return two();", "}", ""].join("\n");
+  it("takes the import hunk that adds a name the chosen hunks use, not one another function's change needs", () => {
+    const now = SRC.replace('import { one } from "./one.ts";', 'import { one, three } from "./one.ts";').replace('import { two } from "./two.ts";', 'import { two, four } from "./two.ts";').replace("  return one();", "  return one() + three();").replace("  return two();", "  return two() + four();");
+    const diff = ["diff --git a/x.ts b/x.ts", "--- a/x.ts", "+++ b/x.ts", "@@ -1,2 +1,2 @@", '-import { one } from "./one.ts";', '-import { two } from "./two.ts";', '+import { one, three } from "./one.ts";', '+import { two, four } from "./two.ts";', "@@ -5 +5 @@", "-  return one();", "+  return one() + three();", "@@ -9 +9 @@", "-  return two();", "+  return two() + four();"].join("\n");
+    const { hunks } = zeroContextHunks(diff);
+    expect(importSpans(now)).toEqual([{ from: 1, to: 1 }, { from: 2, to: 2 }]);
+    const inA = hunksIn(hunks, [declarationSpans(now, ["a"]).get("a") as { from: number; to: number }]).map((x) => x.hunk);
+    expect(inA.map((h) => h.from)).toEqual([5]);
+    // The two import lines are one hunk here: it adds `three` (a's) and `four` (b's), so it is taken; the typecheck decides.
+    expect(importHunksFor(now, hunks, inA).map((h) => h.from)).toEqual([1]);
+    // Split into two hunks (as git -U0 gives them when a line between is unchanged), only a's import is taken.
+    const apart = zeroContextHunks(["@@ -1 +1 @@", '-import { one } from "./one.ts";', '+import { one, three } from "./one.ts";', "@@ -3 +3 @@", '-import { two } from "./two.ts";', '+import { two, four } from "./two.ts";', "@@ -6 +6 @@", "-  return one();", "+  return one() + three();"].join("\n")).hunks;
+    const spaced = ['import { one, three } from "./one.ts";', "", 'import { two, four } from "./two.ts";', "", "export function a(): number {", "  return one() + three();", "}", ""].join("\n");
+    expect(importHunksFor(spaced, apart, [apart[2] as (typeof apart)[number]]).map((h) => h.from)).toEqual([1]);
   });
 });
