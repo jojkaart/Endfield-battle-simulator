@@ -201,7 +201,7 @@ export function main(argv: readonly string[]): number {
     throw new Error(`packages/data/versions.json's newest (${registry.newest}) isn't what the gitlinks pin (rmxlinux ${own.rmxlinux.slice(0, 9)}, 555me ${own["555me"].slice(0, 9)}): make them agree`);
   }
   if (!worktree) for (const sub of SUBMODULES) process.stdout.write(fetchSource(sub, own[sub.source], join(ROOT, sub.path), t, dryRun) + "\n");
-  if (!worktree && !dryRun) for (const l of nodeTypeLines(join(ROOT, SUBMODULES[0].path), t)) process.stdout.write(l + "\n");
+  if (!worktree && !dryRun) for (const l of nodeTypeLines(join(ROOT, `data/${SOURCE_REPOS.rmxlinux.repo}`), t)) process.stdout.write(l + "\n");
   for (const v of registry.versions) {
     const r = ensurePins(v.pins, ROOT, dryRun, !worktree);
     process.stdout.write(`game ${v.id}${v.id === registry.newest ? " (newest)" : ""}: ${r.lines.length ? r.lines.join("; ") : `at ${r.dir}`}\n`);

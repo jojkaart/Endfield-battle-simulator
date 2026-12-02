@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimateWait, expectedMs, FAIR_MS, historyReport, jobLabel, limitAdvice, mayGo, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, runSchedule, SINGLE_SLOTS, statusLines, waitingFor, type LockKind, type Ticket } from "../scripts/testlock.ts";
+import { estimateWait, expectedMs, FAIR_MS, historyReport, jobLabel, limitAdvice, mayGo, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, runSchedule, SINGLE_SLOTS, statusLines, waitingFor, waitOverlaps, type LockKind, type Ticket } from "../scripts/testlock.ts";
 import { batchWarning } from "../scripts/with-lock.ts";
 
 const MIN = 60_000;
@@ -176,6 +176,29 @@ describe("the lock's history report", () => {
     expect(lines).toContain("the waits (40 min in all) were spent behind: premerge:vitest 25 min, tests:snapshots 15 min");
     // Runs older than the window are left out.
     expect(historyReport(history, now + 48 * 60 * MIN, 24).join("\n")).toMatch(/1 run\(s\)/);
+  });
+
+  // Round 29 (round 28's own report point 1): what ran while a job waited, from the run times, not the queue at arrival.
+  it("splits each wait over the runs that held the lock meanwhile, by key and by kind", () => {
+    const t0 = 1000 * MIN;
+    const history = [
+      // A short job waits 0–30: a premerge step runs 0–10, another 12–30 (it started after the short job arrived).
+      { key: "short:measure.ts", ms: 5 * MIN, waited: 30 * MIN, at: t0 + 30 * MIN, ahead: ["short:team-ab.ts"] },
+      { key: "premerge:vitest", ms: 10 * MIN, waited: 0, at: t0 },
+      { key: "premerge:vitest logs", ms: 18 * MIN, waited: 0, at: t0 + 12 * MIN },
+      // Beside the first step, 5–10, a single job.
+      { key: "single:probe.ts", ms: 5 * MIN, waited: 0, at: t0 + 5 * MIN },
+    ];
+    const r = waitOverlaps(history, history);
+    expect(r.byHolder.get("premerge:vitest")).toBe(7.5 * MIN);
+    expect(r.byHolder.get("single:probe.ts")).toBe(2.5 * MIN);
+    expect(r.byHolder.get("premerge:vitest logs")).toBe(18 * MIN);
+    expect(r.byKind.get("short behind premerge")).toBe(25.5 * MIN);
+    expect(r.idle).toBe(2 * MIN);
+    const lines = historyReport(history, t0 + 60 * MIN, 24, { byKind: true }).join("\n");
+    expect(lines).toContain("the waits (30 min in all) were spent behind: short:team-ab.ts 30 min");
+    expect(lines).toMatch(/what ran during the waits[^\n]*: premerge:vitest logs 18 min, premerge:vitest 8 min, single:probe\.ts 3 min; nothing recorded running 2 min/);
+    expect(lines).toMatch(/\n {4}short +26 min +3 min/);
   });
 });
 

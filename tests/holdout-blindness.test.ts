@@ -90,11 +90,18 @@ PRINTERS["offsetLines"] = (c) => {
   const side = (s: Snapshots, error: number, replay: number) => new Map(Object.keys(s.pending).map((k) => [k, { error, matched: 1, replayOnly: replay, logOnly: -2, kinds: [{ context: "inside a cast", nature: "replay", skill: "battle", replay, log: 0 }, { context: "after a kill", nature: "log", skill: "combo", replay: 0, log: -2 }] } as Shares]));
   return measure.offsetLines(side(c.after, -6, 0.5), split, side(c.before, 2, 3));
 };
+// Round 29 (the own-buff holds report point 1): the logs whose hidden holds moved, every log of the case moved there.
+PRINTERS["holdsMovedLines"] = (c) => {
+  const keys = Object.keys(c.after.pending);
+  const sig = (hash: string) => ({ total: 1024, units: 2, dropped: 1, asks: 0.5, hash });
+  const side = (s: Snapshots) => new Map(keys.map((k) => [k, sig(JSON.stringify(s.pending[k] ?? null))]));
+  return measure.holdsMovedLines(keys, side(c.before), side(c.after), "base", (k) => accuracy.isHoldoutKey(k, split));
+};
 // Round 27 (round 26's own report point 3): identity's per-item progress line, every log of the case.
 PRINTERS["progressLine"] = (c) => Object.keys(c.after.pending).map((k, i, all) => identity.progressLine(i + 1, all.length, "the tree", k, (x) => accuracy.isHoldoutKey(x, split)));
 
 const NOT_PRINTERS: Record<string, string> = {
-  differingParts: "a record's part names", pool: "answers to its caller",
+  differingParts: "a record's part names", pool: "answers to its caller", staleLines: "code paths (its caller leaves fixtures/holdout/ out)", variantWorkLine: "counts and minutes",
   withSeveralTargets: "a split", readSplit: "a split", groupOf: "a group", fitOf: "numbers", direction: "a direction",
   fitChange: "one entry's change, no key", fieldChange: "one entry's change", formatFieldChange: "one entry's change (`blind` for a hold-out)",
   sumFieldChanges: "numbers", perOperator: "by operator", readSnapshots: "reads", splitPending: "entries", allLogs: "entries",

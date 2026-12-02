@@ -23,7 +23,10 @@
 //        node scripts/with-lock.ts --status        the queue now: who holds the lock, who waits, for how long, estimates
 //        node scripts/with-lock.ts --history [h]   the last h hours (24) of the lock's runs: per job its runs, median
 //                                                  run, median and longest wait, its lock time, and what the waits
-//                                                  were spent behind (round 25; runs before round 25 have no wait)
+//                                                  were spent behind (round 25; runs before round 25 have no wait),
+//                                                  and what ran during the waits (round 29: from the run times)
+//        node scripts/with-lock.ts --history [h] --by-kind   also a table: each waiter kind's wait by the kind
+//                                                  running meanwhile (short behind premerge, …)
 // Exit code: the command's.
 
 import { loadavg } from "node:os";
@@ -55,9 +58,10 @@ async function main(argv: string[]): Promise<number> {
     return 0;
   }
   if (argv[0] === "--history") {
-    const hours = argv[1] === undefined ? 24 : Number(argv[1]);
+    const rest = argv.slice(1).filter((a) => a !== "--by-kind");
+    const hours = rest[0] === undefined ? 24 : Number(rest[0]);
     if (!(hours > 0)) throw new Error("--history takes a number of hours");
-    process.stdout.write(historyStatus(hours) + "\n");
+    process.stdout.write(historyStatus(hours, Date.now(), { byKind: argv.includes("--by-kind") }) + "\n");
     return 0;
   }
   let kind: LockKind = "job";

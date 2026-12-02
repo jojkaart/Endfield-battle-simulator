@@ -73,7 +73,7 @@ function stageBlackboards(): Map<string, Blackboard> {
   if (blackboardsRead) return blackboardsRead;
   const dir = join(sourceDir("rmxlinux"), "Json", "BuffData");
   const out = new Map<string, Blackboard>();
-  let files: string[] = [];
+  let files: string[];
   try {
     files = readdirSync(dir);
   } catch {

@@ -291,7 +291,7 @@ const median = (xs: readonly number[]) => {
  * the waits were spent behind (each waiting run's wait split evenly over the keys ahead of it when it arrived).
  * Lines written before round 25 have no wait and are counted in the busy time only.
  */
-export function historyReport(history: readonly Past[], now = Date.now(), hours = 24): string[] {
+export function historyReport(history: readonly Past[], now = Date.now(), hours = 24, opts: { readonly byKind?: boolean } = {}): string[] {
   const since = now - hours * 3600_000;
   const recent = history.filter((p) => p.at === undefined || p.at >= since);
   const timed = recent.filter((p) => p.waited !== undefined && p.at !== undefined);
@@ -316,8 +316,57 @@ export function historyReport(history: readonly Past[], now = Date.now(), hours 
   const total = timed.reduce((s, p) => s + (p.waited as number), 0);
   if (total > 0) {
     out.push(`  the waits (${minutes(total)} in all) were spent behind: ${[...behind].sort((a, b) => b[1] - a[1]).map(([k, ms]) => `${k} ${minutes(ms)}`).join(", ") || "nothing recorded"}`);
+    // What actually ran during each wait (round 29, round 28's own report point 1: `ahead` is what was queued at
+    // arrival, so a short job held up by premerge steps that started after it showed as waiting behind other shorts).
+    const ran = waitOverlaps(history, timed);
+    const held = [...ran.byHolder].sort((a, b) => b[1] - a[1]);
+    out.push(`  what ran during the waits (the history's run times; a stretch with several runs split among them): ${held.map(([k, ms]) => `${k} ${minutes(ms)}`).join(", ") || "nothing recorded"}${ran.idle > 0 ? `; nothing recorded running ${minutes(ran.idle)}` : ""}`);
+    if (opts.byKind) {
+      const kinds = [...new Set([...ran.byKind.keys()].flatMap((k) => k.split(" behind ")))].sort();
+      const waiters = [...new Set([...ran.byKind.keys()].map((k) => k.split(" behind ")[0] as string))].sort();
+      const holders = kinds.filter((k) => [...ran.byKind.keys()].some((x) => x.endsWith(` behind ${k}`)));
+      const w0 = Math.max(6, ...waiters.map((k) => k.length));
+      out.push(`  waits by waiter kind (rows) and the kind running meanwhile (columns), from the run times:`, `    ${"waiter".padEnd(w0)}  ${holders.map((h) => h.padStart(9)).join("  ")}`);
+      for (const wk of waiters) out.push(`    ${wk.padEnd(w0)}  ${holders.map((h) => minutes(ran.byKind.get(`${wk} behind ${h}`) ?? 0).padStart(9)).join("  ")}`);
+    }
   }
   return out;
+}
+
+/** A job key's kind: its part before the colon (`short:measure.ts` → short); "idle" for a stretch with nothing running. */
+const kindOfKey = (k: string) => k.split(":")[0] ?? k;
+
+/**
+ * Each waiting run's wait ([at − waited, at]) split over the runs whose run time ([at, at + ms]) overlaps it, a stretch
+ * shared by several runs split evenly among them: per holder key, per "waiter kind behind holder kind", and the time
+ * no recorded run covers (the lock free between a release and a claim, or a holder without a history line).
+ */
+export function waitOverlaps(history: readonly Past[], waits: readonly Past[]): { readonly byHolder: ReadonlyMap<string, number>; readonly byKind: ReadonlyMap<string, number>; readonly idle: number } {
+  const runs = history.filter((p) => p.at !== undefined).map((p) => ({ p, from: p.at as number, to: (p.at as number) + p.ms }));
+  const byHolder = new Map<string, number>();
+  const byKind = new Map<string, number>();
+  let idle = 0;
+  for (const w of waits) {
+    if (w.waited === undefined || w.at === undefined || w.waited <= 0) continue;
+    const [s, e] = [w.at - w.waited, w.at];
+    const over = runs.filter((r) => r.p !== w && r.from < e && r.to > s);
+    const cuts = [...new Set([s, e, ...over.flatMap((r) => [r.from, r.to]).filter((t) => t > s && t < e)])].sort((a, b) => a - b);
+    for (let i = 1; i < cuts.length; i++) {
+      const [a, b] = [cuts[i - 1] as number, cuts[i] as number];
+      const on = over.filter((r) => r.from <= a && r.to >= b);
+      if (!on.length) {
+        idle += b - a;
+        continue;
+      }
+      for (const r of on) {
+        const share = (b - a) / on.length;
+        byHolder.set(r.p.key, (byHolder.get(r.p.key) ?? 0) + share);
+        const k = `${kindOfKey(w.key)} behind ${kindOfKey(r.p.key)}`;
+        byKind.set(k, (byKind.get(k) ?? 0) + share);
+      }
+    }
+  }
+  return { byHolder, byKind, idle };
 }
 
 function readHistory(lock: string): Past[] {
@@ -445,9 +494,9 @@ export function queueEstimate(kind: LockKind, label: string, now = Date.now()): 
 }
 
 /** The history report (historyReport) of this repository's lock, for `node scripts/with-lock.ts --history [hours]`. */
-export function historyStatus(hours = 24, now = Date.now()): string {
+export function historyStatus(hours = 24, now = Date.now(), opts: { readonly byKind?: boolean } = {}): string {
   const lock = testLockFile() ?? join(gitCommonDir() ?? "", "efsim-tests.lock");
-  return historyReport(readHistory(lock), now, hours).join("\n");
+  return historyReport(readHistory(lock), now, hours, opts).join("\n");
 }
 
 /** The queue now, a line per ticket in order (for `node scripts/with-lock.ts --status`). */

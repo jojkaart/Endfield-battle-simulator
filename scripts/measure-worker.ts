@@ -60,6 +60,18 @@ export interface HoldUnit {
  * point 1: a totals-only move, c3c7 2.2 → 2.4%, took seven views and two scripts to trace to Si's Inksoul record).
  */
 export type PartRow = readonly [operator: string, key: string, frame: number, damage: number, logged: number | null];
+/**
+ * A fight's placed hidden holds in brief (BuffReplay.hiddenHolds): the least total (ms), its 0.512 s units, the bounds
+ * the placement dropped and what they asked (s, summed), and a hash of the units' midpoints (ms, rounded), so two runs
+ * tell "the same holds" from "placed elsewhere" without the units themselves.
+ */
+export interface HoldsSig {
+  readonly total: number;
+  readonly units: number;
+  readonly dropped: number;
+  readonly asks: number;
+  readonly hash: string;
+}
 /** A log's per-hit fit: over every logged hit with a primary reading, how many and the mean |logged ÷ primary − 1|. */
 export interface PerHit {
   readonly n: number;
@@ -96,6 +108,12 @@ export type MeasureAnswer =
        * where none: a split part that threw is "not measured alone", not a −100% (round 21). Identifiers only.
        */
       readonly threw?: readonly string[];
+      /**
+       * The placed hidden holds in brief (absent where the commit's replay places none): measure's per-variant line of
+       * the logs whose holds moved (round 29, the own-buff holds report point 1: a reading that shortened Rossi's buffs
+       * moved other operators' hits in 00ae, c703 and 9555 through the holds, and no measure line said so).
+       */
+      readonly holdsSig?: HoldsSig;
       readonly seconds: number;
     }
   | { readonly key: string; readonly placement: string; readonly casts?: readonly string[]; readonly seconds: number }
@@ -162,7 +180,7 @@ function rollsOf(replay: any): Rolls | undefined {
   return { n: open.length, hash: sha(open) };
 }
 
-function entryOf(fx: any, withHits = false): { entry: Record<string, Record<string, number | null>>; perHit: PerHit; hits?: HitRow[]; holds?: HoldUnit[]; parts?: PartRow[]; shares?: Shares; decisions?: Record<string, number>; rolls?: Rolls } {
+function entryOf(fx: any, withHits = false): { entry: Record<string, Record<string, number | null>>; perHit: PerHit; hits?: HitRow[]; holds?: HoldUnit[]; parts?: PartRow[]; shares?: Shares; decisions?: Record<string, number>; rolls?: Rolls; holdsSig?: HoldsSig } {
   // The snapshots' own computation (packages/logs/src/snapshotentry.ts) where the commit has it; before it, its five calls.
   const own = typeof logs.snapshotEntry === "function" ? logs.snapshotEntry(data, fx, under ?? {}) : undefined;
   const replay = own?.replay ?? (under ? logs.logBuffReplay(data, fx, logs.placeHits(data, fx), under) : logs.logBuffReplay(data, fx));
@@ -180,7 +198,8 @@ function entryOf(fx: any, withHits = false): { entry: Record<string, Record<stri
   const decisions = decisionsOf(fx, replay);
   const threw = codeErrors(((replay?.replay?.failed ?? []) as { error?: unknown }[]).map((f) => String(f.error ?? "")));
   const rolls = rollsOf(replay);
-  const extra = { ...(shares ? { shares } : {}), ...(decisions ? { decisions } : {}), ...(rolls ? { rolls } : {}), ...(threw.length ? { threw } : {}) };
+  const holdsSig = holdsSigOf(replay.replay?.hiddenHolds);
+  const extra = { ...(shares ? { shares } : {}), ...(decisions ? { decisions } : {}), ...(rolls ? { rolls } : {}), ...(threw.length ? { threw } : {}), ...(holdsSig ? { holdsSig } : {}) };
   if (!withHits) return { entry: { ...counts, totals }, perHit, ...extra };
   // The primary reading's modifiers at each landing, where the commit's code has the calls (round 3 on).
   const modsOf = modifiersAt(fx, replay);
@@ -208,6 +227,23 @@ function partRows(fx: any, replay: any, byHit: any, verdicts: any): PartRow[] | 
   } catch {
     return undefined;
   }
+}
+
+/** The placed holds in brief (HoldsSig), or undefined where the commit's replay places none. */
+function holdsSigOf(h: any): HoldsSig | undefined {
+  if (!h || !Array.isArray(h.times) || !h.times.length || typeof h.total !== "number") return undefined;
+  const mids: number[] = [];
+  for (let m = 256; m < h.total; m += 512) {
+    const P = h.mid as number[];
+    const i = P.findIndex((x) => x >= m - 1e-6);
+    if (i <= 0) mids.push(Math.round(h.times[0] as number));
+    else {
+      const [t0, t1, p0, p1] = [h.times[i - 1] as number, h.times[i] as number, P[i - 1] as number, P[i] as number];
+      mids.push(Math.round(p1 === p0 ? t1 : t0 + ((m - p0) / (p1 - p0)) * (t1 - t0)));
+    }
+  }
+  const dropped = Array.isArray(h.dropped) ? (h.dropped as { ex?: number }[]) : [];
+  return { total: Math.round(h.total), units: mids.length, dropped: dropped.length, asks: Math.round(dropped.reduce((s, b) => s + (typeof b.ex === "number" ? b.ex : 0), 0) * 100) / 100, hash: sha(mids).slice(0, 12) };
 }
 
 /** The placed holds' units (views.ts holdsView's unit lines: the clocks' earliest, latest and midpoint at each 0.512 s of hold). */
