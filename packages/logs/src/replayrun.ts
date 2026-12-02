@@ -16,7 +16,7 @@ import { buttonVariants, excludes, loggedFrames, skillStops, type Placement } fr
 import { deathEvent, replaySteps, runEventStep, shieldSpEvent, stepWords, type LoggedStagger, type ReplayStep } from "./replaysteps.ts";
 import { replayRecorder, type ReplayRecord } from "./replayrecord.ts";
 import type { ReplayOptions } from "./buffreplay.ts";
-import { PULL_WITHIN_MS, type ReplayedCast, frameOf, keptPrevious } from "./castassembly.ts";
+import { type ReplayedCast, frameOf, keptPrevious } from "./castassembly.ts";
 import { LANDING_NEAR_FRAMES, pairKitLandings } from "./landingpairs.ts";
 import { endedWithTick, loggedTick } from "./holdinputs.ts";
 import { breakHoldStarts } from "./holds.ts";
@@ -268,12 +268,6 @@ function replayedSkill(ctx: TimelineContext, st: TimelineState, c: ReplayedCast,
         const own = kit?.skills.find((k) => k.skillId === c.skillId);
         const v = own && kit ? kit.skills.find((k) => k.skillId !== c.skillId && !k.followUpOnly && buttonVariants(kit, own, k) && skillAvailable(ctx, st, c.operator, k.skillId, f)) : undefined;
         if (v === undefined) return skip(`a press whose hits had no one to land on: ${c.skillId} isn't available by its kit's state then`);
-        // A variant castable only under a buff whose instance came more than PULL_WITHIN_MS before: the press is that
-        // buff's ending press, not the variant (castassembly.ts PULL_WITHIN_MS; 7b54dc249bcd 24.81 s, 21.4 s after Si's
-        // battle skill's hit on a shielded slug: no Initial Stroke, no Type 50 Yinglung's Edge layer).
-        const needs = v.available && "all" in v.available ? v.available.all.flatMap((p) => ("buffActive" in p ? [p.buffActive] : [])) : [];
-        const stale = st.buffs.find((b) => needs.includes(b.id) && b.owner === c.operator && activeAt(b, f) && ((f - b.appliedAt) * 1000) / FPS > PULL_WITHIN_MS);
-        if (stale) return skip(`a press whose hits had no one to land on: ${stale.id} came ${((f - stale.appliedAt) / FPS).toFixed(1)} s before, past ${PULL_WITHIN_MS / 1000} s: its ending press, not ${v.skillId} (castassembly.ts PULL_WITHIN_MS)`);
         const late = lateBy(v.skillId);
         return late === null ? made(v.skillId) : skip(`a press whose hits had no one to land on, as the variant ${v.skillId}: ${late}`);
       }
