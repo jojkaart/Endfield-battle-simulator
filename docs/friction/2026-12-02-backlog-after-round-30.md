@@ -1,12 +1,11 @@
-# Backlog after improvement round 29 (2026-12-02)
+# Backlog after improvement round 30 (2026-12-02)
 
-Task: the points of the reports round 29 read (docs/friction-done/2026-12-02-round-29.md lists them) that round 29
-didn't do. Round 28's backlog points 1, 2 and 4 are carried (point 1 hit again by round 29's own work, point 2 by the
-round-30 stages report point 1); point 3, carried twice without a new report, is parked; point 5 was closed. Point 4
-is new (the own-buff holds report point 1's rest). The accuracy list is round 28's without two entries the round-30
-accuracy rounds settled (8056's 62–68 s: new casts, docs/open-problems.md "8056 62–68 s is no pause"; Tower 24's
-BuffData: fetched and read, docs/journal/2026-12-01-11-round-30-stages-tower-24-s-and-tower-21-s-rules-from-their.md).
-Round 29 had every file to itself.
+Task: the points of the reports round 30 read (docs/friction-done/2026-12-02-round-30.md lists them) that round 30
+didn't do. Round 29's backlog points 1 and 2 are carried (point 1 hit again by the round-31 Tangtang report point 3,
+whose part, a view's own help and the nearest options of a mistyped one, round 30 built; `holds` moved to a module);
+point 3, carried twice without a new report, is parked; point 4 was closed (`zmdlogs holds --against`). Every point of
+the four reports was done, so no point is new. The accuracy list and the Declined section are round 29's.
+Round 30 had every file to itself.
 
 A branch that closes a point adds a line under it: "Closed by <branch>, <commit>: how".
 
@@ -37,9 +36,14 @@ A branch that closes a point adds a line under it: "Closed by <branch>, <commit>
   older views' move); backlog after round 25, point 1;
   docs/friction-done/2026-11-28-round-25-friction.md point 3 (the per-subcommand parse: `--kind` means three things);
   hit again by round 27's own work (seven options added to zmdlogs' one options object; import's export file named
-  --export-file because screen's --export is a boolean); backlog after round 26, point 1; hit again by round 28's own work (four options added to zmdlogs' one options object: casts, edges, joins, skill-levels); backlog after round 27, point 1; hit again by round 29's own work (`--by-damage` and `gamedata`'s `--params` added to one options object each); backlog after round 28, point 1.
+  --export-file because screen's --export is a boolean); backlog after round 26, point 1; hit again by round 28's own work (four options added to zmdlogs' one options object: casts, edges, joins, skill-levels); backlog after round 27, point 1; hit again by round 29's own work (`--by-damage` and `gamedata`'s `--params` added to one options object each); backlog after round 28, point 1; docs/friction-done/2026-12-02-round-31-tangtang-last-rite-kay.md point 3 (a view's options and help: built in round 30; the per-subcommand parse is this point's); backlog after round 29, point 1.
 - **Round 27:** `candidates` is a module (zmdlogs/candidates.ts); `--kind` is now checked where it is a hit kind
   (hitexport.ts HIT_RECORD_KINDS) and a skill kind (`instances`), beside `decisions`' line kinds, each by hand.
+- **Round 30:** `holds` is a module (zmdlogs/holds.ts, with `--against`); `efsim zmdlogs <view> --help` prints the
+  view's usage blocks (command.ts usageBlocks, commandHelp), an unknown option's refusal names the nearest options,
+  the view's first (subcommandOptions), and the "never read" warning names the views that take it (subcommandsWith):
+  all read from the usage text, so they work for the older views too. Left: the older views moved one per edit and
+  the per-subcommand option parse (one name, two types in two views).
 
 ## 2. New globs for a version a checkout already holds
 
@@ -51,48 +55,15 @@ A branch that closes a point adds a line under it: "Closed by <branch>, <commit>
   overlay) for analysis, from the pins cache.
 - **Needs:** scripts/fetch-data.ts, data/README.md.
 - **Why it helps:** a new operator's analysis starts at once and can't disturb a running measure.
-- **From:** docs/friction-done/2026-11-28-game-1-7-data-and-kay.md point 3 (new globs for a held version); backlog after round 26, point 13; docs/friction-done/2026-12-01-stages.md point 1 (an unfetched file's text for analysis: new globs, as data-ls --show reads one file); backlog after round 27, point 8; docs/friction-done/2026-12-01-round-30-stages.md point 1 (Hard 11's boss buffs listed not fetched in a round without network; round 29's `data-ls --show --local` says so, the fetch stays the lead's); backlog after round 28, point 2.
-
-## 3. A logged buff's carrier isn't kept at import
-
-- **What happened:** aff7's every operator read ×0.988 after 23.4 s, e49e's ×0.80–0.87 over 92–108 s: the log lists the
-  target's own buffs on each hit (buff_eny_…_atk_up, zone `atk`), and the check added them to the hitter's ATK as
-  log-only effects. The builds round fixed it in logeffects.ts by the `buff_eny_` prefix with no team source; `groups`
-  had printed it as a buff "no kit models", not as the wrong side.
-- **Cause:** LogEffect has no carrier (on the attacker or on the target), so the check can't tell an enemy's own ATK
-  from a team ATK buff except by the buff's name.
-- **Suggestion:** keep the carrier at import (`on: "attacker" | "target"`, from the detail's buff lane's
-  `targetCharacterKey`: tests/helpers/zmdlogs-shapes.json has `timelineEvents[].targetCharacterKey`), drop
-  target-carried attacker-side zones by it in place of the prefix rule, and have the `groups` "log-only buffs" line
-  name a target-carried attacker-side entry as such. The fixtures gain the field by a re-import from the raw cache
-  (development logs' details are cached; the hold-outs' through holdout-refresh.ts): a move where the prefix rule and
-  the carrier agree, else a verdict change (measure).
-- **Needs:** packages/logs/src/zmdlogs.ts (import), schemas/log-fixture.schema.json, packages/logs/src/logeffects.ts,
-  the fixtures (re-import), tests/zmdrefresh.test.ts.
-- **Why it helps:** a stage or boss buff on the enemy (several Hard stages "gain ATK") stops reading as a fight-wide
-  factor on the team without a name rule.
-- **From:** docs/friction-done/2026-12-01-1-7-builds.md point 3 (carried whole: the carrier at import); backlog after round 28, point 4.
-
-## 4. One fight's hidden holds under two readings, side by side
-
-- **What happened:** own-slowdown `spares` cost 00ae 106 plain, c703 33, 9555 21; each took a `zmdlogs hits <fixture>
-  --against own-slowdown=spares` run (minutes each) to see that the moved hits were other operators' (Gilberta's
-  Susceptibility, Wulfgard's Combustion ticks, Arcane's debuffs), all because the shorter own buffs asked more hidden
-  hold and the placement put a unit elsewhere. `zmdlogs holds` shows one reading at a time; `cli-ab.ts <ref> --holds`
-  compares two commits, not two readings.
-- **Cause:** the hold placement couples every clock of a fight, and no view prints both readings' units and bounds.
-- **Suggestion:** `zmdlogs holds <fixture> --against <id>=<r>`: holdsView under the run's readings and under them plus
-  the --against ones, the lines that differ keyed as cli-ab's outputDiff keys them (HOLDS_KEY: a bound by its tag, a
-  unit by its index); the moved units' pins (holds.ts holdPins) on each side. Round 29's measure line ("Hidden holds
-  placed again", per variant) names the logs; this view says which units and bounds.
-- **Needs:** packages/logs/src/views.ts (holdsView), packages/cli/src/commands/zmdlogs.ts, scripts/cli-ab.ts
-  (outputDiff moved to packages/logs or shared), tests/holds.test.ts.
-- **Why it helps:** "the rule or the placement?" for a worse log becomes one command instead of a hits run per log.
-- **From:** docs/friction-done/2026-12-01-own-buff-holds.md point 1 (the holds view under two readings).
+- **From:** docs/friction-done/2026-11-28-game-1-7-data-and-kay.md point 3 (new globs for a held version); backlog after round 26, point 13; docs/friction-done/2026-12-01-stages.md point 1 (an unfetched file's text for analysis: new globs, as data-ls --show reads one file); backlog after round 27, point 8; docs/friction-done/2026-12-01-round-30-stages.md point 1 (Hard 11's boss buffs listed not fetched in a round without network; round 29's `data-ls --show --local` says so, the fetch stays the lead's); backlog after round 28, point 2; backlog after round 29, point 2.
 
 ## Parked
 
 A new report that hits one brings it back with its full text from there.
+
+Point 3 of docs/friction-done/2026-12-02-backlog-after-round-29.md (full text there under the same number), carried twice without a new report:
+
+- 3. A logged buff's carrier isn't kept at import.
 
 Point 3 of docs/friction-done/2026-12-01-backlog-after-round-28.md (full text there under the same number), carried twice without a new report:
 
