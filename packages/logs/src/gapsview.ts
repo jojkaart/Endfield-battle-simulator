@@ -62,7 +62,7 @@ export function castGapsView(data: GameData, logs: readonly Pick<DevFixture, "sh
   for (const d of logs) {
     if (!d.fx.team.some((b) => b.operator === operator)) continue;
     opts.progress?.(`casts --gaps ${d.short}`);
-    rows.push(...castGaps(data, d, operator));
+    rows.push(...castGaps(fixtureData(data, d.fx), d, operator));
   }
   const byKey = new Map<string, CastGap[]>();
   for (const r of rows) byKey.set(r.key, [...(byKey.get(r.key) ?? []), r]);

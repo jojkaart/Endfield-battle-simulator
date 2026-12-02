@@ -93,6 +93,7 @@ export type DamageSides = (kitBuff: string, holder: string) => (hit: LogHit) => 
  * (`replay --against-lanes`, `kit-lanes`: only a pair whose ends differ reads it).
  */
 export function damageSides(data: GameData, fx: LogFixture, replay: BuffReplay, placement: Placement): DamageSides {
+  data = fixtureData(data, fx);
   let c: EngineCheck | undefined;
   return (kitBuff, holder) => {
     c ??= engineCheck(data, fx, replay);

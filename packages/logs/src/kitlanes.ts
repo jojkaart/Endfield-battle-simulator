@@ -83,6 +83,7 @@ export function lanePairs(runs: readonly number[], windows: readonly number[]): 
  * with, where a damage reader is given, each differing pair's disputed span read by the holder's damage (spanDamage).
  */
 export function kitLanes(data: GameData, fx: LogFixture, replay: BuffReplay, spec: string, f: ViewFilter, sides?: DamageSides): KitLanes {
+  data = fixtureData(data, fx);
   const [buff, at] = spec.split("@") as [string, string | undefined];
   const owner = buff.split(":")[0] ?? "";
   const operator = at ?? owner;
@@ -127,6 +128,7 @@ export function spanDamageWords(d: SpanDamage, kind: DisputedSpan["kind"]): stri
 
 /** `replay --kit-buff <spec> --against-lanes`: a kit buff's logged runs at an operator against the replay's windows. */
 export function lanePairLines(data: GameData, fx: LogFixture, replay: BuffReplay, spec: string, f: ViewFilter, sides?: DamageSides): string[] {
+  data = fixtureData(data, fx);
   const k = kitLanes(data, fx, replay, spec, f, sides);
   return ["", kitLanesHead(data, k), ...kitLanesRows(k)];
 }
