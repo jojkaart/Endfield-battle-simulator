@@ -83,15 +83,17 @@ function batchMark(fx: LogFixture): (t: number) => string {
  * A logged hit's Stagger bar at a ms several casts' Stagger events share (castassembly.ts batchOrder: the log's only
  * order inside the batch), as " bar 274 → 264" (before it: bar + dealt), else "" (round 16, the batched-landings report
  * point 2: the order evidence took three scratch scripts).
+ * `batch` (the casts view, where the placement is diagnosed): also a logged Stagger its operator's ms batch lists on
+ * several hits, the same dealt and bar on each (castassembly.ts loggedPoiseBatch; round 31, the round-32-kay report
+ * point 3: a placement rule read it as its own hit's).
  */
-function barMark(fx: LogFixture): (h: LogHit) => string {
+function barMark(fx: LogFixture, opts: { readonly batch?: boolean } = {}): (h: LogHit) => string {
   const order = batchOrder(fx.hits);
   return (h) => {
     const bar = h.poise && order.has(h) ? ` [bar ${h.poise.bar + h.poise.dealt} → ${h.poise.bar}]` : "";
-    // A logged Stagger on a hit of its operator's ms batch is the batch's (castassembly.ts loggedPoiseBatch; round 31,
-    // the round-32-kay report point 3): the hit that dealt it may be another of the batch.
-    const n = h.poise ? loggedPoiseBatch(fx.hits, h).length : 1;
-    return `${bar}${n > 1 ? ` [Stagger ${h.poise?.dealt} of its ms batch of ${n} hits: the kit hit that dealt it may be another]` : ""}`;
+    if (!opts.batch || !h.poise) return bar;
+    const n = loggedPoiseBatch(fx.hits, h).length;
+    return `${bar}${n > 1 ? ` [Stagger ${h.poise.dealt} listed on ${n} hits of its ms batch: one of them dealt it]` : ""}`;
   };
 }
 
@@ -129,7 +131,7 @@ export function castsRecords(data: GameData, fx: LogFixture, f: ViewFilter & { r
   const placement = placeHits(data, fx);
   const lines: (CastsRecord & { readonly order: number })[] = [];
   const batched = batchMark(fx);
-  const bar = barMark(fx);
+  const bar = barMark(fx, { batch: true });
   for (const c of fx.casts ?? []) if (inWindow(f, c.t) && mine(f, c.operator)) lines.push({ kind: "EVENT", t: c.t, order: 0, operator: c.operator, name: label(data, c.operator), skill: c.skill, text: `EVENT  ${label(data, c.operator)} ${shortSkill(c.skill)} (the log's cast event)` });
   for (const c of distinctCasts(placement)) {
     if (!inWindow(f, c.start) || !mine(f, c.operator)) continue;

@@ -96,11 +96,14 @@ describe("a later landing of a cast across time stops", () => {
     const C = "chr_0005_chen";
     const hit = (op: string, event: string) => fx.hits.find((h) => h.t === 7049 && h.operator === op && h.event === event) as LogHit;
     const order = batchOrder(fx.hits);
-    // Round 31 (the round-32-kay report point 3): a logged bar stands for its operator's ms batch, itself among them.
+    // Round 31 (the round-32-kay report point 3): her combo's Stagger is listed on the Shatter credited to it too.
     const { loggedPoiseBatch } = await import("@efsim/logs");
-    const batch = loggedPoiseBatch(fx.hits, hit(E, `${E}_combo_skill`));
-    expect(batch.length).toBe(fx.hits.filter((h) => h.t === 7049 && h.operator === E).length);
-    expect(batch.every((h) => h.t === 7049 && h.operator === E)).toBe(true);
+    expect(loggedPoiseBatch(fx.hits, hit(E, `${E}_combo_skill`)).map((h) => h.event).sort()).toEqual(["buff_common_cryst_triggered_physical_break", `${E}_combo_skill`]);
+    // 9a80 34.94 s: Si's combo's final and the next combo's first slash both list dealt 10, bar 20.17 → 10.17.
+    const si = readLogFixture(new URL("../fixtures/pending/zmdlogs-9a8097fcf351.json", import.meta.url).pathname);
+    const slash = si.hits.filter((h) => h.t === 34940 && h.event === "chr_0036_jsspsi_combo_skill_abilityrange");
+    expect(slash.length).toBe(2);
+    expect(loggedPoiseBatch(si.hits, slash[1] as LogHit)).toEqual(slash);
     // Her combo 274 → 264, her ultimate 254 → 234, his combo and the Lifts 234 → 224.
     expect([order.get(hit(E, `${E}_combo_skill`)), order.get(hit(E, `${E}_ultimate_skill`)), order.get(hit(C, `${C}_combo_skill`))]).toEqual([0, 1, 2]);
     const r = logBuffReplay(data, fx).replay;

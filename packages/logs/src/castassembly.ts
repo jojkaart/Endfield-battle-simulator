@@ -1259,15 +1259,17 @@ export function batchedFrame(casts: readonly ReplayedCast[], h: Pick<LogHit, "t"
  * (scripts/probes/physical/breach-path.ts: the only Breach whose stacks the next combo's path contradicted).
  */
 /**
- * The logged hits a logged Stagger bar (LogHit.poise) may stand for: its operator's hits logged at its ms, itself among
- * them, in the log's order (round 31, the round-32-kay report point 3: a placement rule read a hit's logged poise as
- * that hit's own and broke 9a80, where Si's combo's first slash is logged with the bar of its ms batch while the kit
- * gives the Stagger to the final only). The log credits a ms batch's Stagger to one hit of the batch (9a80: the first
- * slash it lists), not to the hit that dealt it: a rule reading LogHit.poise reads it as the batch's, and a
- * batch of one is the only case where the hit is the bar's. `zmdlogs casts` marks a HIT whose bar is a batch's.
+ * The logged hits a logged Stagger (LogHit.poise) may stand for: its operator's hits logged at its ms that list the
+ * same Stagger (dealt and bar), itself among them, in the log's order (round 31, the round-32-kay report point 3: a
+ * placement rule read a hit's logged poise as that hit's own and broke 9a80, where at 34.94 s Si's combo's final and
+ * the next combo's first slash both list dealt 10, bar 20.17 → 10.17, while the kit gives the Stagger to the final
+ * only). The log lists a ms batch's Stagger on its hits, not only on the hit that dealt it: a rule reading LogHit.poise
+ * reads it as the batch's, and only a batch of one is the hit's own. `zmdlogs casts` marks a HIT whose batch has more.
  */
 export function loggedPoiseBatch(hits: readonly LogHit[], h: LogHit): LogHit[] {
-  return hits.filter((x) => x === h || (x.t === h.t && x.operator === h.operator));
+  const p = h.poise;
+  if (!p) return [h];
+  return hits.filter((x) => x === h || (x.t === h.t && x.operator === h.operator && x.poise?.dealt === p.dealt && x.poise.bar === p.bar));
 }
 
 export function batchOrder(hits: readonly LogHit[]): Map<LogHit, number> {
