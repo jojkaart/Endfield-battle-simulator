@@ -18,6 +18,11 @@ describe("a7a7a40c97ed (INT, Solemn Phalanx at +0.44)", () => {
     expect(v?.kind).toBe("match");
     expect(v && "class" in v ? v.class : null).toBe("plain");
   });
+  it("her battle skill at 41190 ms is plain with Solemn Phalanx's INT ATK and Arts DMG, which the export stopped listing at 22–24 s (round 33: not a listener that triggers once)", () => {
+    const [v] = at(vs, 41190, `${A}_normal_skill_abilityrange2`);
+    expect(v && "class" in v ? v.class : null).toBe("plain");
+    expect(v?.hit.effects.some((e) => e.buff.startsWith("buff_wpn_funnel_0016_wisd"))).toBe(false);
+  });
   it("her second ultimate's hit at 56208 ms and her battle skill right after (56338 ms) keep the ultimate's own Amp", () => {
     for (const [t, event] of [[56208, `${A}_ultimate_skill2`], [56338, `${A}_normal_skill_abilityrange2`]] as const) {
       const [v] = at(vs, t, event);
