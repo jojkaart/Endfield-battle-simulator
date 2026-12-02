@@ -60,9 +60,10 @@ below ([review-2026-10.md](review-2026-10.md)).
 - **Typhoeus's team:** done 2026-12-01: Typhoeus's mismatches ranked (open-problems; fc63's
   89–110 s and 9c6e are 80% of her mismatch error, neither her kit), Umbra's buffs from the player's casts only,
   her Hail of Arrows window 20 s, her volley arrows at frames 5 / 10; 2026-12-01 2ca3's long hover a whole-game
-  pause (the fixtures' `pauses`: 2ca3 −8.5 → +3.3%; test 116 decided by the logs), 8bca's phantom combo after her ultimate's stop (+13.1 → +2.9%); next the 5th shot's burst's
-  Hovering ATK, the basic chain after a combo by value, bb80's knife edge, 543f's Suffering's End maxup end, e30b's
-  Xaihi Amp (Xaihi's kit); the least converged search (beam 96, or seeded with
+  pause (the fixtures' `pauses`: 2ca3 −8.5 → +3.3%; test 116 decided by the logs), 8bca's phantom combo after her ultimate's stop (+13.1 → +2.9%); done 2026-12-02 (round 33) her 5th arrow's
+  hit-stop (the hover's end and its burst 8 frames later, the cast from its burst) and bb80's knife edge (Xaihi's
+  hitless ultimate event read at its stop's end across Arcane's stop); next the basic chain after a combo by value,
+  543f's Suffering's End maxup end, a kit action holding its own operator's clock (the hit-stop's next press); the least converged search (beam 96, or seeded with
   the found rotations); Liino's
   Medicant layers on Arcane in 1d91 (beats from 44.9 s give none: the
   soundwave's reach, not HP, 2026-11-27); Zhuang

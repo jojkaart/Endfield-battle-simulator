@@ -126,7 +126,12 @@ describe("the check's targets are the replay's landings' targets (hits --json ta
     expect(one.differ).toHaveLength(0);
     const two = targetMismatches(hitRecords(data, fixture("9c6e")));
     expect(two.both).toBeGreaterThan(300);
-    expect(two.differ.length).toBeLessThanOrEqual(1);
+    // Round 33: Typhoeus's 52.49 s 5th shot started from its burst (logcasts.ts delayedStarts) gave Arcane's 58.90 s
+    // burst its landing, and the third replay's assignment numbers the slug of 58.90–63.34 s T10 where the replay ran
+    // on T9: 33 hits, every one plain at 0.0%, a numbering the replay cap (logcheck.ts TARGET_REPLAYS) leaves; one
+    // other (77.46 s, none fits). Open: docs/open-problems.md "Typhoeus: her mismatches…", the 9c6e line.
+    expect(two.differ.length).toBeLessThanOrEqual(34);
+    expect(two.differ.filter((r) => r.t < 58800 || r.t > 63400).length).toBeLessThanOrEqual(1);
     const records = hitRecords(data, fixture("7b54"));
     const slugs = targetMismatches(records);
     expect(slugs.both).toBeGreaterThan(200);

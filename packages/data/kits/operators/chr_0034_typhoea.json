@@ -4,7 +4,7 @@
   "sources": [
     "Hit structure: rmxlinux Json/SkillData chr_0034_typhoea_* (game 1.6), as efsim kit-draft v2 compiles it. Projectile and ability-entity hits take their parent's blackboard (LaunchProjectile / SpawnAbilityEntity assignBlackboard) and split it with SimpleCalcBBAction literals (operation 2 = ×, 3 = ÷), written here as `factor`: attack1 2 arrows × atk_scale/2; attack3 2 waves × atk_scale/2 (3 arrows per wave, one damages a target: buff_chr_0034_typhoea_attack_3_*_damagetaken gate); attack4 atk_scale×0.35 + 5 × atk_scale×0.13; battle skill 2 arrows × atk_scale×0.5; combo 7 arrows × atk_scale/7 and 18 ticks × atk_scale_persistent/18; ultimate main hit atk_scale_main, Hail of Arrows rains 3 ticks × atk_scale_outer/3, empowered rain 5 × atk_scale_center×0.08 + atk_scale_center×0.6 (all × potential_damge_up). Frames are launch frames (projectiles) or spawn frame + entity frame (ability entities); travel time isn't in the data (Ti2), so the logs' ~0.33 s from a Power Shot to its burst isn't modelled. Every hit dealt from another SkillData file is detached (on its way, it survives an interrupt).",
     "Skill descriptions (CharGrowthTable + I18nTextTable_EN). Battle skill: \"Typhoeus leaps into the air and enters a short Hovering state, during which she can unleash 5 Aerial Basic Attacks (ABATK) … Whenever an ABATK hits an enemy with Nature Infliction, it consumes 1 stack of Nature Infliction, grants Typhoeus 1 Sign, and gives additional Ultimate Energy. If Typhoeus has Hunting Arrow(s), she consumes 1 Hunting Arrow and converts the ABATK into a Power Shot. Power Shot: After hitting an enemy, Power Shot forcibly applies 1 instance of Nature Burst; if the Power Shot consumes the target's Nature Infliction, then increase the DMG dealt by this Nature Burst. If Typhoeus is the controlled operator, her 5th ABATK is regarded as a Final Strike and a Power Shot, and does not consume Hunting Arrows.\" Talent 1: \"Whenever a Nature Burst is triggered on an enemy, Typhoeus gains 1 Sign. DMG dealt by attacks empowered by consuming Hunting Arrows is increased to {atk_scale_enhence} times the original. When entering battle, Typhoeus immediately gains {energy_enterfight} Sign(s). Typhoeus can have up to 4 Hunting Arrows and 8 Signs.\" Combo: \"COMBO TRIGGER: When Typhoeus reaches max Signs. Typhoeus converts all her Signs to Hunting Arrows and resets her Aerial Basic Attack (ABATK) attempts … Enemies in the Barrage Array take Nature DMG over time, are slowed, and suffer increased Nature Burst DMG Taken. Every 2 Signs convert to 1 Hunting Arrow.\" Ultimate: \"… She then enters a Hovering state and her Aerial Basic Attack (ABATK) attempts are reset. For her next 5 ABATKs, hitting an enemy triggers a Hail of Arrows … Casting the ultimate gives {arrow_num_given} Hunting Arrows immediately.\"",
-    "Hovering (buff_chr_0034_typhoea_floatingmode) is the kit buff `hovering`, created at the cast of the battle skill and the ultimate (frame 0) and ended by the data's ends: the 5th ABATK at its frame 15; shot 4 at frame 45 when controlled (CheckMainCharacterCondition → FinishBuffAdvanced); an idle hover through the follow-ups floating_loop (cast at shot 1–2 frame 22, shot 3 frame 23, battle skill 37, floating combo 67, ultimate 89) → floating_end (loop frame 27) → hover ends (end frame 8); and any skill outside its inherit list (grounded attacks, finisher, grounded combo). A skill's delayed cast-trigger actions are its own: the player's next shot cuts the loop. The 10 s of the data is the ChangeSkillAction's (combo slot → combo_skillfloating), only made when she's controlled as the hover starts (kit buff combo_swap). Off-field, the shots chain by themselves (CastSkill when not controlled: battle skill 32, floating combo 57, ultimate 89; shots 1–2 at 22, 3 at 23, 4 at 35); off-field shots jump to other timeline sections by distance (KNOWN in skillCompile.test.ts), the kit has section 0's frames.",
+    "Hovering (buff_chr_0034_typhoea_floatingmode) is the kit buff `hovering`, created at the cast of the battle skill and the ultimate (frame 0) and ended by the data's ends: the 5th ABATK at its frame 15 (23 when controlled: its arrow's hit-stop holds her 8 frames, trigger end_5); shot 4 at frame 45 when controlled (CheckMainCharacterCondition → FinishBuffAdvanced); an idle hover through the follow-ups floating_loop (cast at shot 1–2 frame 22, shot 3 frame 23, battle skill 37, floating combo 67, ultimate 89) → floating_end (loop frame 27) → hover ends (end frame 8); and any skill outside its inherit list (grounded attacks, finisher, grounded combo). A skill's delayed cast-trigger actions are its own: the player's next shot cuts the loop. The 10 s of the data is the ChangeSkillAction's (combo slot → combo_skillfloating), only made when she's controlled as the hover starts (kit buff combo_swap). Off-field, the shots chain by themselves (CastSkill when not controlled: battle skill 32, floating combo 57, ultimate 89; shots 1–2 at 22, 3 at 23, 4 at 35); off-field shots jump to other timeline sections by distance (KNOWN in skillCompile.test.ts), the kit has section 0's frames.",
     "Resources: Signs (buff_chr_0034_typhoea_normal_skill_arrow_energy, max 8) and Hunting Arrows (buff_chr_0034_typhoea_normal_skill_arrow_num, max 4) are kit stacks; the ABATK attempt index (EntityBB_floating_attack_index) is stack `abatk`, gating which shot can be cast next; `hail` counts the Hail of Arrows left (5 − the data's trigger_times). A shot with an arrow uses one (Power Shot: atk_scale_base × atk_scale_enhence, then a forced Nature burst × potential_damage_rate, × enchence_burst_damage_rate when it consumed Nature Infliction); without one it's a plain shot (atk_scale_base). Each shot consumes 1 Nature Infliction stack (floating_attack1_01_projhit FinishBuffAdvanced finishLayerCnt 1) for a Sign (arrow_energy_buffer_2) and usp_recover energy. Every Nature burst on the enemy, anyone's, gives 1 Sign (talent 1: aura buff_chr_0034_typhoea_passitive_enemy_listennaturalspellbrust; 0.2 s adding cooldown). The combo converts Signs to arrows at frame 35 (common_func_arrowreload: (Signs − 1) ÷ 2, which the logs show rounds to 4 at 8 Signs; written as Signs × 0.5). Fight start (passive_arrowrecover): energy_enterfight Signs (talent 1: 1/2/4) and 4 arrows (the dungeon categories benchmarks and the fixtures are in; a scenario's startStacks for other fights).",
     "Verification: efsim zmdlogs check on fixtures/zmdlogs-dbaee23b801d.json (P1, weapon, Deep Rampart), zmdlogs-0eef2474a26f.json and zmdlogs-bdf223db8e49.json (P5), zmdlogs-d9e59d0fb737.json (P0; its Typhoeus hits after t=9605 are ×1.54–1.9 above the kit, unexplained, but under Corrosion, so unquantified; its ultimate main hit at t=4415 is ×1.1585 with no logged buff, so that hit's event key is left off). Results in docs/kit-batches/batch-1/chr_0034_typhoea.md, \"Kit (2026-10-18)\".",
     "Only ultimate_skillfloating is in CharGrowthTable's ultimate group (chr_0034_typhoea_ultimate_skill is unused), so the ultimate always uses its values (atk_scale_outer 0.75 at level 12)."
@@ -667,14 +667,40 @@
         ]
       },
       "by": "self",
+      "delay": 23,
+      "do": [
+        {
+          "kind": "endBuff",
+          "buff": "hovering",
+          "if": {
+            "controlled": true
+          }
+        }
+      ],
+      "note": "The 5th shot ends floatingmode at frame 15 (timeline action 5: FinishBuffAdvanced, frames 15–18), on her own clock, which its arrow's hit-stop holds when she's controlled: floating_attack5_01_projhit creates buff_chr_0034_typhoea_normal_skill_hitstop (CheckMainCharacterCondition), a 0.35 s TimeDilationAction (layer 0, effectTargets the source and the target) at ×0.135 that holds 7.6 frames (efsim gamedata curve buff_chr_0034_typhoea_normal_skill_hitstop): frame 15 + 8 after the arrow at frame 0. The logs (2026-12-02, 44 5th shots, scripts/probes/typhoeus/fifth-shot-hitstop.ts): the shots before the 5th come 0.63 s apart (held attack) and the 5th's arrow 0.78–0.98 s after the 4th (its window 28–42), its burst then 0.60–0.72 s later (shots 1–4: 0.33) and the hover listed at that burst and gone 0.95–1.06 s after the arrow; where the arrow is logged later (1.15–1.29 s after the 4th, the rest of the hit-stop already past), its burst comes 0.25–0.35 s after it: burst and hover end keep their place after the 4th shot, only the arrow's logged ms moves. Off-field (no hit-stop): frame 15 (end_5_offfield)."
+    },
+    {
+      "id": "end_5_offfield",
+      "on": {
+        "event": "cast",
+        "skills": [
+          "chr_0034_typhoea_floating_attack5"
+        ]
+      },
+      "by": "self",
       "delay": 15,
       "do": [
         {
           "kind": "endBuff",
-          "buff": "hovering"
+          "buff": "hovering",
+          "if": {
+            "not": {
+              "controlled": true
+            }
+          }
         }
       ],
-      "note": "The 5th shot ends floatingmode at frame 15."
+      "note": "Off-field, the 5th shot's arrow makes no hit-stop (its CreateBuffAction of normal_skill_hitstop is behind CheckMainCharacterCondition): floatingmode ends at frame 15 (end_5)."
     },
     {
       "id": "chain_start",
@@ -1673,7 +1699,7 @@
           "frames": [
             0
           ],
-          "enemyDelay": 10,
+          "enemyDelay": 18,
           "if": {
             "controlled": true
           },
@@ -1709,7 +1735,7 @@
               }
             }
           ],
-          "note": "As floating_attack1's burst."
+          "note": "As floating_attack1's burst, its 10 frames (triggerInterval 0.35 s on the enemy) held 8 more by the arrow's hit-stop (buff_chr_0034_typhoea_normal_skill_hitstop: effectTargets her and the target): enemyDelay 18. The logs (2026-12-02, scripts/probes/typhoeus/fifth-shot-hitstop.ts): the burst 0.60-0.72 s after an arrow logged 0.78-0.98 s after the 4th shot's (shots 1-4: 0.26-0.46 s), and 1.47-1.63 s after the 4th's arrow wherever the log gives the 5th's (0.78-1.32 s): an arrow logged later is logged inside the hit-stop, and the placement takes the cast's start from the burst then (logcasts.ts delayedStarts)."
         },
         {
           "id": "plain_shot",

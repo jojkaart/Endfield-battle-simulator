@@ -134,7 +134,14 @@ Curves: inline Unity curves are evaluated (Hermite); of the named ones only
 linear) and `RESETto1` are known. Not modelled yet: entity-layer
 dilation (Si's hit-stop on the enemy), hit-stop (attacker pauses of
 0.03–0.4 s on most basic attacks) and jumps (Ti3): their curves and
-target enums aren't in the data, or need in-game tests (18).
+target enums aren't in the data, or need in-game tests (18). One
+targeted layer-0 hit-stop is in a kit as frames: Typhoeus's 5th arrow
+(buff_chr_0034_typhoea_normal_skill_hitstop, effectTargets her and the
+target, 7.6 frames held) moves her hover's end and its burst 8 frames
+later (round 33; her next action isn't held: no kit action holds its
+own operator's clock). The log gives that arrow's ms anywhere inside
+the hit-stop; the log check takes its cast's start from the burst then
+(logcasts.ts `delayedStarts`).
 **Haste** (attribute 92, `KeywordSpeedUpScalar`, which the data's
 SpeedupAction raises: Si's talent, Tangtang's water) doesn't play casts
 faster (a cast's frames are its skill frames: casting.ts `castSkill`): in the logs (in-game test 19,

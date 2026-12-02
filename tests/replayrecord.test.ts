@@ -117,7 +117,8 @@ describe("the replay's record", () => {
     const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-5082ceaffad1.json"));
     const text = holdsView(data, fx, { why: /Xaihi:wpn_funnel_0010\.atk/ });
     expect(text).toMatch(/^the log's end \(heldToLoggedEnds, in the check's replay\)/m);
-    expect(text).toMatch(/^ {2}Xaihi:wpn_funnel_0010\.atk from 27\.37: not taken: an instance buff/m);
+    // (from 22.53 s since round 33: Xaihi's 33.71 s ultimate event read at its stop's end moved the 27.37 s one.)
+    expect(text).toMatch(/^ {2}Xaihi:wpn_funnel_0010\.atk from 22\.53: not taken: an instance buff/m);
   });
 
   it("traces a kit trigger's firings and its ready frame's shifts, without changing the replay (--trace-trigger)", () => {

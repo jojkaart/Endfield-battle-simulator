@@ -77,6 +77,41 @@ describe("Typhoeus's shots that hit nothing (2026-11-15)", () => {
   });
 });
 
+describe("Typhoeus's 5th shot: its arrow's hit-stop holds her hover's end and its burst (2026-12-02)", () => {
+  const T = "chr_0034_typhoea";
+  const fx = readLogFixture(new URL("../fixtures/pending/zmdlogs-fc63a2001251.json", import.meta.url).pathname);
+  const r = logBuffReplay(data, fx).replay;
+  // The hover's window around a moment (ms), as the replay ran it.
+  const hover = (t: number) => r.kitWindows(`${T}:hovering`, T).find((w) => w.start <= t && w.end > t - 2000);
+
+  it("fc63a2001251 15.28 s: an arrow logged at its earliest (0.78 s after the 4th's), its burst at 16.00 s (0.72 s after it) lists Hovering ATK, her Barrage Array tick at 16.35 s doesn't: the hover ends 23 frames from the cast", () => {
+    const w = hover(16003);
+    expect(w?.end).toBeGreaterThan(16003);
+    expect(w?.end).toBeLessThan(16350);
+  });
+
+  it("fc63a2001251 46.82 s: an arrow logged 1.17 s after the 4th's (inside the hit-stop): the cast starts where its burst (47.16 s) says, and the hover is gone by the Barrage Array tick at 47.48 s", () => {
+    const w = hover(47162);
+    expect(w?.end).toBeGreaterThan(47162);
+    expect(w?.end).toBeLessThan(47484);
+    const arrow = fx.hits.find((h) => h.operator === T && h.t === 46820 && h.event === `${T}_floating_attack5_01_projhit`) as LogHit;
+    const l = r.landing(arrow);
+    expect("unknown" in l ? l.unknown : l.skillId).toBe(`${T}_floating_attack5`);
+  });
+});
+
+describe("bb809d7281ec: Xaihi's hitless ultimate event read at its stop's end across Arcane's stop (2026-12-02)", () => {
+  const T = "chr_0034_typhoea";
+  it("no shot that hit nothing: her 22.34 s shot is the first of her hover, her 24.20 s one the 4th", () => {
+    const fx = readLogFixture(new URL("../fixtures/pending/zmdlogs-bb809d7281ec.json", import.meta.url).pathname);
+    const r = logBuffReplay(data, fx).replay;
+    expect(r.missed).toEqual([]);
+    const shot = fx.hits.find((h) => h.operator === T && h.event === `${T}_floating_attack1_01_projhit` && h.t > 24100 && h.t < 24300) as LogHit;
+    const l = r.landing(shot);
+    expect("unknown" in l ? l.unknown : l.skillId).toBe(`${T}_floating_attack4`);
+  });
+});
+
 describe("1d9198480e75: her own and a teammate's Nature bursts 0.1 s apart each give a Sign (typhoeus-sign-cooldown, 2026-11-27)", () => {
   const T = "chr_0034_typhoea";
   const fx = readLogFixture(new URL("../fixtures/pending/zmdlogs-1d9198480e75.json", import.meta.url).pathname);

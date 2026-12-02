@@ -26,6 +26,12 @@ const NOT_JOINED_NEAR_MS = 3000;
 
 /** A cast's next landing of a key logged this close to its slot's frame (from the key's first landing) is that landing (ms). */
 const ON_TIME_MS = 150;
+/**
+ * How much earlier than its first landing's a cast's delayed landing must put its start to move it (ms; delayedStarts):
+ * past the log's flush grain, so that shots 1-4, whose bursts the log gives 0.26-0.46 s after their arrows (10 frames:
+ * 0.33 s), stay where their arrows put them (at 40 ms, 9c6e97486a9d 95.25 s moved by its burst's 0.30 s).
+ */
+const DELAYED_EARLY_MS = 100;
 
 /**
  * How far past its channel's end (KitHit.latestFrame) a tick may land and still be its cast's, with no logged press of
@@ -451,6 +457,33 @@ function inTurn(data: GameData, fx: LogFixture, placement: Placement): Placement
   }
   if (moved.size === 0) return { ...placement, inTurn: records };
   return { ...placement, casts, inTurn: records, hits: new Map([...placement.hits].map(([h, p]) => [h, moved.has(p.cast) ? { ...p, cast: moved.get(p.cast) as LoggedCast } : p])) };
+}
+
+/**
+ * The placement with each cast whose delayed landing (KitHit.enemyDelay: a burst its arrow's hit creates) is logged
+ * sooner after its cast's start than its frame allows started earlier, where that landing puts it: the log's ms are
+ * flush times, never before what they log, so each landing's ms less its frame bounds the start from above, and a cast
+ * opened from an arrow logged late keeps the later bound. Typhoeus's 5th shot: its arrow's hit-stop holds her and the
+ * burst's timer 8 frames (enemyDelay 18), and the log gives the arrow anywhere in it (2026-12-02, 44 5th shots: the
+ * burst 1.47-1.63 s after the 4th shot's arrow, the 5th's arrow 0.78-1.32 s after it; fc63a2001251 46.82 s: an arrow
+ * logged 1.17 s after the 4th, its burst 0.34 s later, her hover's end, 23 frames from her cast's start, then
+ * 0.3 s past the log's last listing of it). Only without a stop between, and past the log's grain (DELAYED_EARLY_MS).
+ */
+function delayedStarts(data: GameData, placement: Placement): Placement {
+  const earliest = new Map<LoggedCast, number>();
+  for (const [h, p] of placement.hits) {
+    if (p.frame === undefined || p.sameAs !== undefined) continue;
+    // The slot's frame is its logged one (loggedFrames: the landing's frame plus the delay).
+    if (!p.hits.length || !p.hits.every((k) => k.enemyDelay !== undefined)) continue;
+    const start = h.t - msOf(p.frame);
+    if (start < p.cast.start - DELAYED_EARLY_MS && start < (earliest.get(p.cast) ?? Infinity)) earliest.set(p.cast, start);
+  }
+  if (earliest.size === 0) return placement;
+  const stops = castTimeStops(data, placement.casts, castFrames(placement));
+  const moved = new Map<LoggedCast, LoggedCast>();
+  for (const [c, start] of earliest) if (heldMs(start, c.start, stops) === 0) moved.set(c, { ...c, start: Math.round(start) });
+  if (moved.size === 0) return placement;
+  return { ...placement, casts: placement.casts.map((c) => moved.get(c) ?? c), hits: new Map([...placement.hits].map(([h, p]) => [h, moved.has(p.cast) ? { ...p, cast: moved.get(p.cast) as LoggedCast } : p])) };
 }
 
 /**
@@ -1095,7 +1128,7 @@ export function placementPasses(data: GameData, fx: LogFixture, assume?: Reading
   // press, not the cast, so its reset is no time to cut at (1cd1657bc305: Arcane's combo event at 34.70 s, cast at
   // 35.70 s; cutting Typhoeus's combo at the event's frame 9 moved his basics there, plain 182 → 177: round 7's measure).
   const second = placeWith(data, fx, passStops(data, fx, firstPlacement), assume);
-  const placed = inTurn(data, fx, second);
+  const placed = delayedStarts(data, inTurn(data, fx, second));
   return { first: firstPlacement, second, placed: { ...placed, merge: ultimateMerge(data, placed.casts) } };
 }
 
@@ -1139,7 +1172,7 @@ export function passStopParts(data: GameData, fx: LogFixture, before: Placement)
  */
 export function settleCheck(data: GameData, fx: LogFixture, placement: Placement = placeHits(data, fx), assume?: Readings): { readonly operator: string; readonly skillId: string; readonly now: number | null; readonly third: number | null }[] {
   data = fixtureData(data, fx);
-  const third = inTurn(data, fx, placeWith(data, fx, passStops(data, fx, placement), assume));
+  const third = delayedStarts(data, inTurn(data, fx, placeWith(data, fx, passStops(data, fx, placement), assume)));
   // One pairing (castpairs.ts, round 13's backlog point 1): the casts that stay first, then the moved ones by nearest.
   const pairs = pairCasts(placement.casts, third.casts);
   const out: { operator: string; skillId: string; now: number | null; third: number | null }[] = [

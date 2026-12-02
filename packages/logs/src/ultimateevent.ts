@@ -5,7 +5,7 @@
 
 import { FPS, type GameData, type SkillType } from "@efsim/engine";
 import type { LogHit } from "./zmdlogs.ts";
-import type { TimeStop } from "./logcasts.ts";
+import { heldMs, type TimeStop } from "./logcasts.ts";
 
 /**
  * The one reading of where in its stop a hitless ultimate's cast event lies (round 23, the break-combo report point 2:
@@ -32,7 +32,15 @@ export function ultimateEventRead(data: GameData | undefined, lc: { readonly t: 
   // Another's hit inside the stop a start at the event would make says the same (458b03609665: Akekuri's at 84.37 s, the
   // team's next hits 1.20 s after it, inside the 1.83 s such a stop would hold; from the event her combo at 87.47 s, placed
   // from its landings, would come 44 frames inside the ultimate's uncuttable frames).
-  if (!hits.some((h) => h.operator !== lc.operator && h.t >= lc.t - FLUSH_MS && h.t <= lc.t + Math.max(RESUME_MS, length - EDGE_MS))) return at("no other operator's hit at it or inside the stop a start there would make: its event is its press");
+  // The stop a start there would make is world time: another operator's stop starting after the event holds the hits
+  // that would show the team resumed (bb809d7281ec: Xaihi's at 20255 ms, Arcane's ultimate stop 20.37–21.93 s, the
+  // team's next hits at 21937 ms, 0.12 s of the world's time after the event; read as the press, her stop left 1.6 s of
+  // the world's time without a hit by anyone and her Cryo burst due at 18.93 s, logged at 21937 ms, landed in it).
+  const others = stops.filter((x) => x.operator !== lc.operator);
+  const resumeBy = Math.max(RESUME_MS, length - EDGE_MS);
+  const heldAfter = heldMs(lc.t, lc.t + resumeBy + HELD_AFTER_MS, others);
+  const resumed = (h: LogHit) => h.t <= lc.t + resumeBy || (h.t <= lc.t + resumeBy + heldAfter && h.t - lc.t - heldMs(lc.t, h.t, others) <= resumeBy);
+  if (!hits.some((h) => h.operator !== lc.operator && h.t >= lc.t - FLUSH_MS && resumed(h))) return at("no other operator's hit at it or inside the stop a start there would make: its event is its press");
   const covering = stops.filter((x) => {
     if (x.operator === lc.operator) return false;
     const [a, b] = [(x.start * 1000) / FPS, ((x.start + x.scales.length) * 1000) / FPS];
@@ -54,3 +62,5 @@ const EDGE_MS = 100;
 const FLUSH_MS = 15;
 /** How soon after an ultimate's cast event another's hit says the team resumed from its stop (ms; loggedCastStart). */
 const RESUME_MS = 500;
+/** How far past the resume window other operators' stops after the event are counted (ms of log time; ultimateEventRead). */
+const HELD_AFTER_MS = 10_000;
