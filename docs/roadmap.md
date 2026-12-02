@@ -34,7 +34,9 @@ below ([review-2026-10.md](review-2026-10.md)).
   replay's teammates' buffs over-count it (Xaihi's amp gate, c3c7); the
   landings' shared offsets 2026-11-28: Arcane's Final Strike lasers at
   12–24 frames from the data, Rossi's joined bleed ticks, the Combustion
-  ticks from the log a reading `status-ticks`; next the Combustion series'
+  ticks from the log a reading `status-ticks`; done 2026-12-02 (round 35) a tick's ATK from
+  the tick before, its DMG bonus at the tick, in the check too (`combustion-snapshot-zones`), the bleed's ATK
+  retaken each tick (`tick-snapshot`), no static order inside a logged ms; next the Combustion series'
   applications, Typhoeus's floating Final Strike, the lasers' hold in a
   stop); declined for blindness: a hold-out's
   change split by cast kind) joins the next round once about five new
