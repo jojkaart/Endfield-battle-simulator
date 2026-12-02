@@ -529,6 +529,34 @@ export function gapsWithTargetsLeft<G extends { readonly from: number; readonly 
   return gaps.filter((g) => fx.hits.filter((h) => h.t <= g.from && killed(h)).length < atOnce);
 }
 
+/** One target of a fight read per target as a span (targetSpans): its logged hits' first and last ms, its kill, how many. */
+export interface TargetSpan {
+  readonly target: number;
+  readonly first: number;
+  readonly last: number;
+  /** The ms of the first logged hit that killed it (a capped hit), or null: no logged kill. */
+  readonly kill: number | null;
+  readonly hits: number;
+}
+
+/**
+ * Each target of an assignment as a span in time, in order of first hit (round 31, the round-32-stages report point 3:
+ * when each slug's shield broke took two scratch scripts, one on `replay --targets`' landing labels, which aren't the
+ * check's assignment). `zmdlogs targets` prints them; shieldBreaks reads them.
+ */
+export function targetSpans(assignment: Pick<TargetAssignment, "of">): TargetSpan[] {
+  const spans = new Map<number, { first: number; last: number; kill: number; hits: number }>();
+  for (const [h, x] of assignment.of) {
+    const s = spans.get(x.target) ?? { first: Infinity, last: -Infinity, kill: Infinity, hits: 0 };
+    s.first = Math.min(s.first, h.t);
+    s.last = Math.max(s.last, h.t);
+    if (x.kills) s.kill = Math.min(s.kill, h.t);
+    s.hits++;
+    spans.set(x.target, s);
+  }
+  return [...spans.entries()].sort((a, b) => a[1].first - b[1].first || a[0] - b[0]).map(([target, s]) => ({ target, first: s.first, last: s.last, kill: Number.isFinite(s.kill) ? s.kill : null, hits: s.hits }));
+}
+
 /** A number shield the team's hits broke (shieldBreaks): its target and the ms of its first logged hit, by when it broke. */
 export interface ShieldBreak {
   readonly target: number;
@@ -548,24 +576,16 @@ export interface ShieldBreak {
  * 29.7) follows enough such breaks to pay it (6339 two by 29.37 s, 7b54 one at 11.00 s, f574 two by 20.70 s).
  */
 export function shieldBreaks(assignment: Pick<TargetAssignment, "of">): ShieldBreak[] {
-  const spans = new Map<number, { first: number; last: number; kill: number }>();
-  for (const [h, x] of assignment.of) {
-    const s = spans.get(x.target) ?? { first: Infinity, last: -Infinity, kill: Infinity };
-    s.first = Math.min(s.first, h.t);
-    s.last = Math.max(s.last, h.t);
-    if (x.kills) s.kill = Math.min(s.kill, h.t);
-    spans.set(x.target, s);
-  }
   // A target is open from its first logged hit to its kill, or, with no logged kill, to its last hit (it burrowed and
   // its shield came back, or it died unlogged: 7b54's first slug, three hits at 5.27–14.50 s).
-  const end = (u: { last: number; kill: number }) => (Number.isFinite(u.kill) ? u.kill : u.last);
-  const order = [...spans.entries()].sort((a, b) => a[1].first - b[1].first || a[0] - b[0]);
+  const end = (u: TargetSpan) => u.kill ?? u.last;
+  const order = targetSpans(assignment);
   const out: ShieldBreak[] = [];
-  for (const [i, [target, s]] of order.entries()) {
+  for (const [i, s] of order.entries()) {
     // At the ms another dies, a target is the stage's next unless that first hit kills it too (its HP was taken
     // before, under the assignment's other target: 6339's two kills at 11.31 s by Si's one combo final).
     const firstKills = s.kill === s.first;
-    if (order.slice(0, i).some(([, u]) => end(u) > s.first || (firstKills && end(u) === s.first))) out.push({ target, t: s.first });
+    if (order.slice(0, i).some((u) => end(u) > s.first || (firstKills && end(u) === s.first))) out.push({ target: s.target, t: s.first });
   }
   return out;
 }
