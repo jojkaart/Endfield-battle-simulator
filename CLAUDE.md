@@ -251,7 +251,9 @@ abilityEvent <n>` (every listener of one event, ALL DISABLED where
 nothing runs),
 `hits <fixture> --same-listing <s>` (the nearest hits with the same
 listing: check a listing lead there first), `boundaries` (a boundary
-rule's base rate), `replay --trace-stack owner:stack`, `replay --kit-buff
+rule's base rate), `replay --trace-stack owner:stack`, `replay <fixture> --trace-buff
+owner:id` (each change of a kit buff's expiry and the step that made
+it: a freeze's +frames), `replay --kit-buff
 <b> --against-lanes` (each pair's ends: ENDS DIFFER), `offsets --all
 --bound` (the factor interval that fits every clean hit within ±1),
 `decisions --all` (TAILKEPT by guard: `[shown-own]` a tail kept on the

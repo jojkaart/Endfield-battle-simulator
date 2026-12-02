@@ -32,7 +32,7 @@ In active development, data for game versions 1.6 and 1.7.
   - Assumptions: mechanics the data and logs don't settle are named
     assumptions you can switch (`efsim assumptions`).
 - **Accuracy:** about 105 ZMDLogs battle logs replay against the engine,
-  28 of them from game 1.7 (imported December 2026, not yet debugged). The
+  28 of them from game 1.7 (imported December 2026, being debugged). The
   current numbers are in [docs/accuracy.md](docs/accuracy.md) (Accuracy below).
 - **Next steps:** [docs/roadmap.md](docs/roadmap.md). What was done and why:
   [docs/journal.md](docs/journal.md).
@@ -44,7 +44,7 @@ compared with the engine's.
 
 | Logs | Fights | Hits matched | Mean fight-total error | Fights within ±5% |
 |---|---|---|---|---|
-| Development (debugged against) | 85 | 94.0% | 1.6% | 80 |
+| Development (debugged against) | 85 | 94.1% | 1.5% | 81 |
 | Hold-out (only ever measured) | 21 | 85.7% | 7.0% | 14 |
 
 - **Hold-outs:** these logs are never debugged, so their row is the honest
