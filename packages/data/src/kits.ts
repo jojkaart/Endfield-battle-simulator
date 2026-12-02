@@ -11,7 +11,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import { damageSites, operatorSkillFiles } from "./skillGraph.ts";
 import { compileEquipmentSkill, compileOperatorSkill, dataEnergyBlockSeconds, dataTeamEnergy, hitFacts, kitEnergyBlock, matchSkill, spPlaced, type CompileData, type CastAction, type DataField, type Disagreement, type HitFacts } from "./kitMatch.ts";
 import type { CompiledSkill, CompiledValue } from "./skillCompile.ts";
-import { attachedModifierBuffs, cooldownTimers, isSkillFileListed, projectileSkills, skillFilePath } from "./skillData.ts";
+import { attachedModifierBuffs, cooldownTimers, dilationCurve, isSkillFileListed, projectileSkills, skillFilePath } from "./skillData.ts";
 import { buffFilePath, isBuffFileListed, readBuffFile, skillAttachedEffects, type RawBuffFile } from "./buffData.ts";
 import { buffTagFilter, SHIELD_TAG } from "./buffTags.ts";
 import { versionCache } from "./versions.ts";
@@ -83,7 +83,9 @@ function checkLandedCount(h: RawHit, count: ValueExpr, triggered: boolean, where
 }
 
 type RawAction =
-  | Exclude<TriggerAction, { kind: "hits" } | { kind: "choose" }>
+  | Exclude<TriggerAction, { kind: "hits" } | { kind: "choose" } | { kind: "timeDilation" }>
+  // A hit-stop as kits write it: the buff and on whom the event creates it; the loader reads the rest (dilationOf).
+  | { kind: "timeDilation"; buff: string; on: "self" | "target"; if?: Predicate; reading?: { assumption: string; reading: string } }
   | { kind: "hits"; hits: RawHit[]; if?: Predicate; now?: boolean; world?: boolean; reading?: { assumption: string; reading: string } }
   | { kind: "choose"; options: { weight: ValueExpr; do: RawAction[] }[]; if?: Predicate; reading?: { assumption: string; reading: string } };
 
@@ -264,6 +266,48 @@ function gameBuffFile(file: string, buffId: string, gameBuff: string): RawBuffFi
   if (!raw) throw new Error(`${file}: buff ${buffId}: no BuffData file ${gameBuff}`);
   gameBuffCache.get().set(gameBuff, raw);
   return raw;
+}
+
+/**
+ * A timeDilation action from the BuffData buff it names (TriggerAction timeDilation: a hit-stop): its one enabled
+ * TimeDilationAction's per-frame scales (its curve over its duration, sampled mid-frame as skillData.ts slowdownOf
+ * samples a global one; an action without a duration of its own lasts the buff's literal duration) and whom it holds,
+ * from its effectTargets with the buff created on `on`: targetSource 4 the holder (`on`), 1 the source (the kit's
+ * owner), 0 the context's target (the enemy hit). Typhoeus's 5th arrow: buff_chr_0034_typhoea_normal_skill_hitstop,
+ * created on her, 0.35 s at ×0.135 on her and her target (10 frames, 7.6 held).
+ */
+function dilationOf(where: string, buff: string, on: "self" | "target"): { scales: number[]; operator: boolean; target: boolean } {
+  if (!isBuffFileListed(buff) || !existsSync(buffFilePath(buff))) throw new Error(`${where}: timeDilation: ${buff} is no fetched BuffData file`);
+  const j = JSON.parse(readFileSync(buffFilePath(buff), "utf8")) as Record<string, unknown>;
+  const found: Record<string, unknown>[] = [];
+  const walk = (node: unknown): void => {
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (typeof node !== "object" || node === null) return;
+    const o = node as Record<string, unknown>;
+    if (o["isEnable"] === false) return;
+    if (typeof o["$type"] === "string" && o["$type"].includes("TimeDilationAction")) found.push(o);
+    for (const v of Object.values(o)) walk(v);
+  };
+  walk(j);
+  if (found.length !== 1) throw new Error(`${where}: timeDilation: ${buff} has ${found.length} enabled TimeDilationActions (one is read)`);
+  const o = found[0] as Record<string, unknown>;
+  const own = (o["duration"] as { value?: unknown } | undefined)?.value;
+  const life = (j["duration"] as { value?: unknown; useBlackboardKey?: unknown } | undefined) ?? {};
+  const seconds = typeof own === "number" && own > 0 ? own : life.useBlackboardKey !== true && typeof life.value === "number" ? life.value : 0;
+  const curve = dilationCurve({ ...o, duration: { value: seconds } });
+  if (!curve) throw new Error(`${where}: timeDilation: ${buff}'s dilation has no length or no known curve`);
+  const scales = Array.from({ length: curve.frames }, (_, k) => Math.max(0, Math.min(1, curve.at((k + 0.5) / curve.frames))));
+  let operator = false;
+  let target = false;
+  for (const t of (o["effectTargets"] ?? []) as { targetSource?: unknown }[]) {
+    const source = t.targetSource ?? 0;
+    const who = source === 4 ? on : source === 1 ? "self" : source === 0 ? "target" : null;
+    if (who === null) throw new Error(`${where}: timeDilation: ${buff}'s effectTargets name targetSource ${String(source)} (0, 1 or 4 are read)`);
+    if (who === "self") operator = true;
+    else target = true;
+  }
+  if (!operator && !target) throw new Error(`${where}: timeDilation: ${buff}'s dilation names no effectTargets`);
+  return { scales, operator, target };
 }
 
 /**
@@ -764,6 +808,9 @@ function kitChecker(scope: KitScope) {
         case "endControl":
           if (!a.status) throw new Error(`${where}: endControl names the control status it ends`);
           break;
+        case "timeDilation":
+          // Its buff and curve are read as it's normalized (dilationOf).
+          break;
         case "castEvent":
           if (!a.skill.startsWith(`${scope.owner}_`)) throw new Error(`${where}: castEvent ${a.skill} isn't one of ${scope.owner}'s SkillData skills`);
           break;
@@ -815,6 +862,7 @@ function kitChecker(scope: KitScope) {
         a.kind === "gain" ? { ...a, gains: a.gains.map((g) => ({ stack: g.stack, amount: (g.amount as ValueExpr | undefined) ?? 1, ...(g.if ? { if: g.if } : {}) })) }
         : a.kind === "hits" ? { ...(a.if ? { if: a.if } : {}), ...(a.reading ? { reading: a.reading } : {}), ...(a.now ? { now: true } : {}), ...(a.world ? { world: true } : {}), kind: "hits", hits: normalizeHits(a.hits, { skillId, label: t.id, checkScale: (key, w) => checkValue(key, skillId, w), buffTick: t.on.event === "buffTick" }, where) }
         : a.kind === "choose" ? { ...a, options: a.options.map((o) => ({ weight: o.weight, do: normalize(o.do) })) }
+        : a.kind === "timeDilation" ? { ...a, ...dilationOf(where, a.buff, a.on) }
         : a,
       );
     const { cooldownClock: written, ...rest } = t;
@@ -1192,6 +1240,7 @@ function loadOperatorKit(data: KitData, file: string, kit: RawKit, options: KitL
   }
   return {
     operator: kit.operator,
+    skills: withHitStopHolds(skills, triggers),
     stacks: (kit.stacks ?? []).map((x) => {
       if (x.initial !== undefined) c.checkValue(x.initial, "", `${where0}: stack ${x.id} initial`);
       return { id: x.id, label: x.label, ...(x.visible !== undefined ? { visible: x.visible } : {}), max: x.max, ...(x.initial !== undefined ? { initial: x.initial } : {}) };
@@ -1209,8 +1258,27 @@ function loadOperatorKit(data: KitData, file: string, kit: RawKit, options: KitL
           }),
         }
       : {}),
-    skills,
   };
+}
+
+/**
+ * Each delayed hit (KitHit.enemyDelay) with the frames a hit-stop its cast makes at its landing holds the enemy before
+ * its damage (KitHit.enemyHeld): a timeDilation trigger on the skill's hits (no delay) that holds the target, with a hit
+ * of the skill that isn't a reaction landing at the delayed hit's frames. The log gives its damage that much later
+ * than enemyDelay (logcasts.ts loggedFrames): Typhoeus's 5th arrow, 10 + 8.
+ */
+function withHitStopHolds<S extends { readonly skillId: string; readonly hits: readonly KitHit[] }>(skills: readonly S[], triggers: readonly KitTrigger[]): S[] {
+  return skills.map((s) => {
+    const stops = triggers
+      .filter((t) => t.on.event === "hit" && t.on.skills?.includes(s.skillId) && !t.delay)
+      .flatMap((t) => allActions(t.do))
+      .filter((a): a is Extract<TriggerAction, { kind: "timeDilation" }> => a.kind === "timeDilation" && a.target);
+    if (stops.length === 0) return s;
+    const held = Math.max(...stops.map((a) => Math.round(a.scales.reduce((x, v) => x + Math.max(0, 1 - v), 0))));
+    const at = (h: KitHit) => JSON.stringify(h.frames ?? null);
+    const hits = s.hits.map((h) => (h.enemyDelay !== undefined && held > 0 && s.hits.some((k) => k !== h && k.reaction === undefined && k.enemyDelay === undefined && at(k) === at(h)) ? { ...h, enemyHeld: held } : h));
+    return { ...s, hits };
+  });
 }
 
 /**

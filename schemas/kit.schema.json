@@ -1771,6 +1771,35 @@
                 {
                   "type": "object",
                   "required": [
+                    "kind",
+                    "buff",
+                    "on"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "timeDilation"
+                    },
+                    "reading": { "$ref": "#/$defs/actionReading" },
+                    "buff": {
+                      "type": "string",
+                      "pattern": "^buff_",
+                      "description": "The BuffData buff whose one enabled TimeDilationAction this is (buff_chr_0034_typhoea_normal_skill_hitstop); the loader reads its curve and effectTargets."
+                    },
+                    "on": {
+                      "enum": ["self", "target"],
+                      "description": "On whom the event creates the buff (the CreateBuffAction's targetSettings: self, the owner; target, the enemy hit): its effectTargets' holder (targetSource 4)."
+                    },
+                    "if": {
+                      "$ref": "#/$defs/predicate",
+                      "description": "This action only in this situation (judged for the owner when it runs)."
+                    }
+                  },
+                  "description": "A hit-stop: the buff's time dilation held on whom its effectTargets name, the owner's own clock (its current action, hits on the way, delayed actions, the buffs only it holds) and the enemy's (its timers, statuses and debuffs, as a freeze), each by the frames its curve takes (timeline/clock.ts dilateClocks)."
+                },
+                {
+                  "type": "object",
+                  "required": [
                     "kind"
                   ],
                   "additionalProperties": false,
