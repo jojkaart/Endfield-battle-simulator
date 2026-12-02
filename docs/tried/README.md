@@ -152,3 +152,9 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-01-damage-clocks.diff](2026-12-01-damage-clocks.diff): an unlisted own buff's end read from its holder's
   hits' damage as a clock of the hidden holds (Rossi's combo crit buff); dropped: no development log better, 9d9b −13
   plain (another team's unlisted buffs bounding the holds).
+- [2026-12-02-window-reaction-first.diff](2026-12-02-window-reaction-first.diff): Arcane's WILL touch from her window's
+  first opener (engine reading `window-reaction` `first`); dropped: 489c and c627 (windows refreshed by a later
+  Cryst, the touch Cryst) worse, e30b −9.3 → −0.6%.
+- [2026-12-02-burst-stops-every.diff](2026-12-02-burst-stops-every.diff): an Arts Burst held by its own operator's
+  combo slow-down too (engine reading `burst-stops` `every`); dropped: one burst each way (2495 better, e82d worse),
+  2495's 48.83 s burst still before Liino's stop.

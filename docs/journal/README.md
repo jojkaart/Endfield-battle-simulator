@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-02: Round 31, Arcane: test 33's readings measured, 2495's burst, the INT weapon buffs that run once](2026-12-02-04-round-31-arcane-test-33-s-readings-measured-2495-s-burst-the.md)
 - [2026-12-02: Improvement round 29: commit-hunks checked, the holds in the measure, shared data](2026-12-02-01-improvement-round-29-commit-hunks-checked-the-holds-in-the.md)
 - [2026-12-01: Rossi's combo crit buff: her own slow-down doesn't hold what she creates in it; 8056 no pause](2026-12-01-13-rossi-s-combo-crit-buff-her-own-slow-down-doesn-t-hold-what.md)
 - [2026-12-01: Round 30, team buffs: Tangtang's dive that hit nothing, Xaihi's crystal before the log](2026-12-01-12-round-30-team-buffs-tangtang-s-dive-that-hit-nothing-xaihi-s.md)

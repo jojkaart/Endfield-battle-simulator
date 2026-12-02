@@ -211,11 +211,15 @@ function addHits(st: TimelineState, landed: readonly LandedHit[]): TimelineState
  * cast used (eventSource; 9a8097fcf351 at 2167 ms: the Corrosion's consumed Cryst, the enemy has none at the touch);
  * else, for a window the replay didn't see open (a logged cast), the enemy's current infliction, which every logged
  * touch where the enemy has one agrees with. An event before the cast that didn't open the window doesn't count
- * (1cd1657bc305: a Nature 1.6 s before a cast, while the replay's cooldown kept the window shut).
+ * (1cd1657bc305: a Nature 1.6 s before a cast, while the replay's cooldown kept the window shut). Under engine
+ * assumption `window-reaction` `press`, a cast that used a window with a source reads what opened or refreshed it last
+ * before the press, and no event after it (9a8097fcf351 1.67 / 1.83 s: her press before the Corrosion her battle skill
+ * forms, the touch Cryst).
  */
 function windowSourceAt(ctx: TimelineContext, st: TimelineState, hit: PendingHit): EventSource | undefined {
   const seen = st.comboTrigger[windowKey(ctx, hit.operator, hit.skillId)];
   const castFrame = hit.cast !== undefined ? st.casts[hit.cast.index]?.frame : undefined;
+  if (hit.eventSource && engineReading(ctx.scenario, "window-reaction") === "press") return hit.eventSource;
   if (seen && castFrame !== undefined && seen.frame >= castFrame) return seen.source;
   if (hit.eventSource) return hit.eventSource;
   const current = expireStatus(st.enemy, hit.frame).infliction;
