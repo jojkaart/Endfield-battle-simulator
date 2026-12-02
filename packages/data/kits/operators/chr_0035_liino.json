@@ -112,6 +112,7 @@
       "label": "Cosmovoice Stance at its finale's landing (team ATK and Electric and Nature Amp)",
       "target": "team",
       "duration": 0.167,
+      "categories": [],
       "modifiers": [
         {
           "zone": "atk",
@@ -138,7 +139,7 @@
           }
         }
       ],
-      "note": "Cosmovoice's ATK and Amp (cosmovoice_atk, cosmovoice_amp: the same values) for the 5 frames after the finale's landing where the replay's own clock had already ended them (the finale hit's `buffs`, only when cosmovoice_amp is off: never in a simulation, whose finale lands at frame 508 inside the stance). The stance's aura is the ultimate's CreateBuffAction 77–527 autoFinishByAction, 19 frames after the finale's launch at 508; the logs list it on every finale and up to 0.12 s after it (the finale's note). A kit buff of its own, with no game buff: an instance of cosmovoice_amp or _atk there would be a clock of the hidden holds against the log's listed run, and a hit that applies buff_chr_0035_liino_atkup would stand for her Vocalist Stance before the log (castsBeforeLogByNeeds: af7b7f865906's pre-fight stance went, 596 → 239 plain)."
+      "note": "Cosmovoice's ATK and Amp (cosmovoice_atk, cosmovoice_amp: the same values) for the 5 frames after the finale's landing where the replay's own clock had already ended them (the finale hit's `buffs`, only when cosmovoice_amp is off: never in a simulation, whose finale lands at frame 508 inside the stance). The stance's aura is the ultimate's CreateBuffAction 77–527 autoFinishByAction, 19 frames after the finale's launch at 508; the logs list it on every finale and up to 0.12 s after it (the finale's note). A kit buff of its own, with no game buff and no category (`categories: []`: the stance already gave its Amp at frame 77, so nothing new is gained here; as an amp it fired her usp02 set's team DMG again, 9090afbacec9 80.1–95 s, 115 hits off): an instance of cosmovoice_amp or _atk there would be a clock of the hidden holds against the log's listed run, and a hit that applies buff_chr_0035_liino_atkup would stand for her Vocalist Stance before the log (castsBeforeLogByNeeds: af7b7f865906's pre-fight stance went, 596 → 239 plain)."
     },
     {
       "id": "cosmovoice_song",

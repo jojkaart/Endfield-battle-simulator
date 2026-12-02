@@ -13,8 +13,12 @@ describe("Liino's finale lands inside Cosmovoice (the stance's aura ends at the 
     const fx = pending("9090afbacec9");
     const r = logBuffReplay(data, fx);
     const finale = fx.hits.find((h) => h.operator === LI && h.event === `${LI}_ultimate_skill_soundwave_02_projhit`);
-    const v = checkLog(data, fx, { replay: r }).find((x) => x.hit === finale);
+    const verdicts = checkLog(data, fx, { replay: r });
+    const v = verdicts.find((x) => x.hit === finale);
     expect(v?.kind === "match" && v.class).toBe("plain");
+    // Gaining nothing new, it fires no "Amp applied" trigger: her usp02 set's team DMG doesn't come again (80.14 s, Typhoeus).
+    const after = verdicts.find((x) => x.hit.t === 80137 && x.hit.operator === "chr_0034_typhoea");
+    expect(after?.kind === "match" && after.class).toBe("plain");
   });
 });
 
