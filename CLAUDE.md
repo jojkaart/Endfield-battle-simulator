@@ -540,7 +540,9 @@ shares one function as "may touch with a note", as it does logcasts.ts
 and buffreplay.ts) (and by family: replay, placement, check,
 holds, views, timeline), so a split by files sees where the causes
 tend to live; a brief lists files, never a family of them ("the replay
-modules": `node scripts/lead-files.ts --family <name>` prints one; `--split
+modules": `node scripts/lead-files.ts --family <name>` prints one;
+packages/logs/src/ultimateevent.ts belongs to the placement family, not
+yet in lead-files' lists: the round-33-typhoeus report point 3; `--split
 <agent>=<files|family:x>,…` flags a lead whose earlier fixes touched two
 agents' files: SHARED; it also prints per term the source files no agent
 holds: a question-first brief lists those as "may touch with a note" for
