@@ -192,20 +192,32 @@ stare), not the others'. No table gives the tag; the scenario's
 enemy from the logs with the evidence (packages/data/src/enemyFacts.ts:
 Chiliarch, the enemy Si); every other enemy freezes, bosses too (in-game
 test 104, the owner 2026-11-16: most bosses do; until then every Boss was
-immune) (clock.ts `controlImmune`, actions.ts `runTriggers`). The logs: on
+immune) (clock.ts `controlImmune`, `freezeEnemy`). The logs: on
 frozen enemies others' debuffs are held (b6aa: Xaihi's cryo_fragility under
 Si's freeze; 489c: Arcane's will_burst), on the two immune ones they aren't
 (4a64: holding Arcane's halves her plain matches; c3c7: Ardelia's Arts
 Susceptibility), while Si's Artful Intent ends fit only with hers held
 (abfd, c3c7, 0c14); Rhodagn's five logs with a freezer check the same
-either way; in-game tests 37 and 104.
+either way; in-game tests 37 and 104. The freeze holds its own control's end no
+longer than its duration. **A control ended early** (the kit action `endControl`:
+an aura's exit finishing its debuff when its entity jumps past the aura,
+Tangtang's OLDEN STARE at a dive, round 32) gives the enemy back the time its
+freeze still had to hold: the freeze keeps a record of what it held (status.ts
+`HeldFreeze`: the enemy's own timers at their held ends, the debuffs applied by
+its start, or the freezer's own on an immune enemy), whose times move with the
+enemy's clock, and clock.ts `endControl` runs those that much sooner (a timer
+refreshed or a debuff applied during the freeze keeps its end; another freeze
+still running keeps its own hold). Tangtang's stare freezes only under her kit
+assumption `tangtang-stare-freeze`'s reading `dive`: its default `none` holds no
+enemy timer, as the logs' spout Susceptibility ends show (9c13, 2495, c703; in-game
+test 37's Tangtang variant).
 
 ### Which clock each hold holds
 
 Round 22 (the barrage-array report point 2: whether a `world` hit is held by its caster's own combo slow-down took
 reading casting.ts, clock.ts and schedule.ts). Each scheduled item and timer runs on one clock (state.ts `Clock`:
 `"world"`, `"enemy"`, `{ operator }`); each hold shifts some clocks (clock.ts `slowDown`, `holdWorld`, `breakHold`;
-actions.ts's freeze). "held" means what is due after the hold's start comes that many frames later.
+clock.ts `freezeEnemy`). "held" means what is due after the hold's start comes that many frames later.
 
 | Clock (what runs on it) | Own combo slow-down | Own ultimate stop | A teammate's stop or slow-down | Hidden hold | Freeze | Stagger-break hold |
 | --- | --- | --- | --- | --- | --- | --- |

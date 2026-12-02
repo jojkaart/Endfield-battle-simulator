@@ -1490,7 +1490,7 @@ describe("timeline: delays under Haste, freezes with before-damage triggers", ()
     expect(expiry([{ id: "bd", on: { event: "control" }, by: "self", beforeDamage: true, do: [] }])).toBe(plain);
   });
 
-  it("a freeze holds every debuff on the enemy; on a control-immune one only the freezing operator's (actions.ts runTriggers)", () => {
+  it("a freeze holds every debuff on the enemy; on a control-immune one only the freezing operator's (clock.ts freezeEnemy)", () => {
     const debuff: KitBuff = { id: "debuff", label: "debuff", target: "enemy", duration: 5, modifiers: [] };
     const skills = kit.skills.map((s) => (s.skillId === L + "attack1" ? { ...s, hits: s.hits.map((h) => ({ ...h, applies: [{ kind: "control" as const, status: "immobilization", seconds: 1, freezes: true }], buffs: [{ buff: "debuff" }] })) } : s));
     const g: GameData = { ...data, kits: { ...data.kits, operators: { ...data.kits.operators, [op]: { ...kit, skills, buffs: [...kit.buffs, debuff] } } } };

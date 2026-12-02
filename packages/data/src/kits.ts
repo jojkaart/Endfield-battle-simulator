@@ -755,6 +755,9 @@ function kitChecker(scope: KitScope) {
         case "cancelHits":
         case "endAction":
           break;
+        case "endControl":
+          if (!a.status) throw new Error(`${where}: endControl names the control status it ends`);
+          break;
         case "castEvent":
           if (!a.skill.startsWith(`${scope.owner}_`)) throw new Error(`${where}: castEvent ${a.skill} isn't one of ${scope.owner}'s SkillData skills`);
           break;

@@ -480,17 +480,17 @@
   ]
  },
  "tangtang-whirlpools.scenario.json": {
-  "total": 712771.952,
+  "total": 712361.21,
   "hits": 124,
   "casts": 14,
   "perOperator": {
-   "chr_0027_tangtang": 712771.952
+   "chr_0027_tangtang": 712361.21
   },
-  "digest": "8a70c1cdfe6c",
+  "digest": "c158858da1f2",
   "windows": [
    "4cc46802d396",
    "f07dd3762b64",
-   "447f9c3252a0"
+   "1bded03ab25a"
   ]
  },
  "typhoeus-arcane-liino-kay-zero.scenario.json": {

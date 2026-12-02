@@ -313,6 +313,12 @@ export type TriggerActionKind =
    */
   | { readonly kind: "endBuff"; readonly buff: string; readonly layers?: number; readonly to?: "eventSubject" }
   /**
+   * End the enemy's control status `status` now, before its duration (an aura's actionWhenExitAura finishing its
+   * debuff when the aura's entity jumps past it: Tangtang's OLDEN STARE at a dive). If it froze the enemy, the time
+   * its freeze still had to hold is given back (timeline/clock.ts endControl). A control not running: nothing.
+   */
+  | { readonly kind: "endControl"; readonly status: string }
+  /**
    * Change the remaining cooldown of an operator's skills of a kind by
    * `seconds`, or by `fraction` of their full cooldown (SetSkillCdAtOnce
    * isPercentage; assumed, in-game test 36); negative cuts it. `set` starts

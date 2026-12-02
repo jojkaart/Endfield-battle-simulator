@@ -1289,21 +1289,26 @@ Combustion and bleed ticks after her Imprisonment come on their period
   combo's cooldown is 8 s, so a 2 s freeze per combo would stretch every
   enemy timer by about a quarter.
 - Tangtang (optional; batch 4, her U3): her ultimate (OLDEN STARE)
-  Immobilizes the enemy for 4 s; the engine stops the enemy's clock for
-  it, as for Si. On a dummy, her battle skill after one combo (two
+  Immobilizes the enemy for 4 s; the data stops the enemy's clock for
+  it, as for Si (the engine since round 32 doesn't: below). On a dummy, her battle skill after one combo (two
   Waterspouts: an Arts Susceptibility icon, 15 s). Start a stopwatch when
   the icon appears. Run A: do nothing more; the icon goes at about 15 s.
   Run B: her ultimate right after the battle skill, without diving.
-  Engine: about 21–22 s (her ultimate's 2.7 s time stop, test 18, plus
+  Engine (reading `none`): about 17–18 s; under `dive` (the data) about 21–22 s (her ultimate's 2.7 s time stop, test 18, plus
   the 4 s Immobilization); about 19 s if only the Immobilization stops the
   enemy's timers; about 17–18 s if only the time stop does; 15 s if
   neither.
-  The logs (round 31, 2026-12-02) answer the variant with a dive: where a
-  dive ends the stare early (9c13 at 41.75 s, 2495 at 42.21 s), the spout
-  Susceptibility's end fits the stare holding it at most the stare's time
-  to the dive (1.1–1.4 s), not its 4 s (the replay keeps it 4.4 and 12 s
-  past the log's ends): docs/open-problems.md "Tangtang's stare freeze".
-  Run B (no dive) is still open.
+  The logs (rounds 31 and 32, 2026-12-02) answer the variant with a dive on
+  three bosses: where a dive ends the stare after 1.2–1.4 s (9c13, 2495,
+  c703), the spout Susceptibility's logged ends allow a hold of at most
+  0.12, 0.51 and 0.43 s, so the stare held it not even to the dive. The
+  engine now takes it as holding nothing (Tangtang's kit assumption
+  `tangtang-stare-freeze`, default `none`; `dive` is the data's dilation,
+  ended at the dive). Run B (no dive, on a dummy) is still open and is
+  what decides it: about 17–18 s (only the time stop holds the icon) means
+  `none`; about 21–22 s means the stare holds the enemy's timers on an
+  enemy that can be frozen (then the bosses of those logs are immune). No
+  development log has a stare without a dive.
 
 ### 38. Two Arts Susceptibility sources (ready, if you have Gilberta and Ardelia, or Avywenna and Antal)
 

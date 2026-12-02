@@ -3,9 +3,9 @@
 import type { SkillTiming } from "../model.ts";
 import type { SkillType } from "../attributes.ts";
 import type { ActiveBuff } from "../buffs.ts";
-import { rampElapsed, type EnemyStatus } from "../status.ts";
+import { rampElapsed, type EnemyStatus, type HeldFreeze } from "../status.ts";
 import type { ChainStep, TimelineContext, TimelineState } from "./state.ts";
-import { targetEnemy } from "./targets.ts";
+import { everyTarget, targetEnemy, withTarget } from "./targets.ts";
 import { rebaseCooldowns } from "./resources.ts";
 import { onOperator, shiftClock } from "./schedule.ts";
 import { engineReading, readingOf } from "../assumptions.ts";
@@ -382,7 +382,7 @@ export function operatorClockDue(st: TimelineState, operator: string, from: numb
 
 /**
  * Whether the enemy's control-immune (the game's tag 188749032, which skips a control status's freeze: Tangtang's
- * OLDEN STARE, Si's Immobilization; the freezing operator's own debuffs on it are still held: actions.ts runTriggers).
+ * OLDEN STARE, Si's Immobilization; the freezing operator's own debuffs on it are still held: freezeEnemy).
  * No table gives the tag (only Tangtang's and Si's buff files carry it, no enemy): the scenario's target says, or else
  * the enemy's `controlImmune` (set from the logs per enemy: packages/data/src/enemyFacts.ts). Every other enemy
  * freezes, bosses too (in-game test 104, the owner 2026-11-16: most bosses do; until then every Boss was taken as
@@ -431,7 +431,7 @@ function shiftedStatuses(e: EnemyStatus, start: number, n: number): EnemyStatus 
   return {
     vulnerable: e.vulnerable ? { ...e.vulnerable, expiresAt: later(e.vulnerable.expiresAt) } : null,
     physical: e.physical.map((x) => ({ ...x, expiresAt: later(x.expiresAt) })),
-    controls: e.controls.map((x) => ({ ...x, expiresAt: later(x.expiresAt) })),
+    controls: e.controls.map((x) => ({ ...x, expiresAt: later(x.expiresAt), ...(x.freeze ? { freeze: { ...x.freeze, until: later(x.freeze.until), timers: x.freeze.timers.map((t) => ({ ...t, at: later(t.at) })) } } : {}) })),
     infliction: e.infliction ? { ...e.infliction, expiresAt: later(e.infliction.expiresAt) } : null,
     statuses: e.statuses.map((x) => ({
       ...x,
@@ -455,7 +455,7 @@ function shiftedStatuses(e: EnemyStatus, start: number, n: number): EnemyStatus 
 
 /**
  * The enemy after a freeze held its clock (shiftEnemy from `before`), with Corrosion's ramp as it was: a freeze holds
- * the ramp's end, not its steps (engine assumption freeze-ramp, reading `runs`: actions.ts runTriggers). The log's
+ * the ramp's end, not its steps (engine assumption freeze-ramp, reading `runs`: freezeEnemy). The log's
  * ramp steps run on across Si's Immobilization (f978430a083a 57.6 s: at most 0.51 s held of its 1.5 s, a7a7a40c97ed
  * 18.1 s 0.68 s) and Tangtang's stare (791020039384 47.8 s: about 0.7 s of 4 s), where the replay held the ramp the
  * freeze's whole length and read Ardelia's and Arcane's hits a step behind (scripts/probes/corrosion/freezeramp.ts).
@@ -490,7 +490,7 @@ function eachTarget(before: TimelineState, after: TimelineState, f: (before: Ene
 /**
  * The enemy after a freeze held its clock (shiftEnemy from `before`), with its Arts reaction statuses (Corrosion,
  * Combustion, Electrification, Solidification: the game's SpellAbnormal buffs) as they were: the freeze holds neither
- * their ends nor their timers (engine assumption freeze-ramp, reading `statuses`: actions.ts runTriggers). Corrosion's
+ * their ends nor their timers (engine assumption freeze-ramp, reading `statuses`: freezeEnemy). Corrosion's
  * ramp runs on (rampRunsOn's logs), and so does its end: zmdlogs-489c0be3e162's Corrosion from 13.13 s, listed to
  * 48.81 s, gone by 49.22 s, where Si's Immobilization at 43.6 s held the replay's to 49.47 s; the Vulnerable run, the
  * ramp's steps, Rossi's bleed and the Combustion ticks there agree on about 1 s of hidden hold, which the held end left
@@ -509,6 +509,127 @@ export function statusesRunOn(before: TimelineState, after: TimelineState): Time
 export function shiftDebuffs(st: TimelineState, start: number, n: number, owner?: string): TimelineState {
   if (n <= 0) return st;
   return { ...st, buffs: st.buffs.map((b) => (b.target === "enemy" && !b.runsThroughFreeze && (owner === undefined || b.owner === owner) ? shiftBuff(b, start, n) : b)) };
+}
+
+/**
+ * A control status that freezes the enemy (StatusEvent `control` with `freezes`, `frames` long from `frame`) stops its
+ * clock and every debuff on it (overlapping freezes count once). A control-immune enemy (controlImmune: listed per
+ * enemy from the logs) isn't frozen, but the freezing operator's own debuffs on it are still held (overlapping freezes
+ * of theirs count once). Frozen enemies: everyone's debuffs held fits the logs, b6aa15281db4 (Si's freeze ~37.8 s holds
+ * Xaihi's cryo_fragility: Si 89 plain, 77 with only hers held), 489c0be3e162 (Arcane's will_burst ~45.5 s: Arcane 132
+ * plain, 123 without), 791020039384 (Tangtang's stare: damage error −8.9%, −11.7% without). Immune ones: only the
+ * freezer's own, 4a64e58e75ad (eny_0134: Si's freeze holding Arcane's will_atk too halves Arcane's plain matches 64 →
+ * 32, Si 37 → 25), c3c735dbb022 (Chiliarch: holding Ardelia's Arts Susceptibility, Ardelia 139 → 122 plain), while
+ * Si's Artful Intent ends fit only with hers held (c3c7 0 / −4 / −15 ms against 0 / 971 / 949 unheld; 0c14fb3ce77d 1 /
+ * 5 against 834 / 39; abfd4b7478ec, Rhodagn, now frozen whole: −318 / +7 / −174 against 1318 / 393 / 1174).
+ * The control keeps what its freeze held (EnemyControl.freeze), so an early end gives it back (endControl).
+ */
+export function freezeEnemy(ctx: TimelineContext, st: TimelineState, e: { readonly frame: number; readonly operator: string; readonly status: string; readonly frames: number }): TimelineState {
+  const end = e.frame + e.frames;
+  if (!controlImmune(ctx)) {
+    const lost = Math.max(0, end - Math.max(e.frame, st.enemyFrozenUntil));
+    const frozen = shiftEnemy(st, e.frame, lost, false);
+    const ramp = engineReading(ctx.scenario, "freeze-ramp");
+    const after = ramp === "held" ? frozen : ramp === "runs" ? rampRunsOn(st, frozen) : statusesRunOn(st, frozen);
+    let out: TimelineState = { ...shiftDebuffs(after, e.frame, lost), enemyFrozenUntil: Math.max(st.enemyFrozenUntil, end) };
+    // The engine assumption `stagger-freeze` (test 110): whether the freeze holds a running Stagger's end too.
+    if (engineReading(ctx.scenario, "stagger-freeze") === "runs") out = { ...out, stagger: st.stagger };
+    return withHeld(st, out, e, { from: e.frame, until: out.enemyFrozenUntil, timers: heldTimers(st, out) });
+  }
+  const by = e.operator;
+  const lost = Math.max(0, end - Math.max(e.frame, st.enemyFrozenBy[by] ?? 0));
+  const out = { ...shiftDebuffs(st, e.frame, lost, by), enemyFrozenBy: { ...st.enemyFrozenBy, [by]: Math.max(st.enemyFrozenBy[by] ?? 0, end) } };
+  return withHeld(st, out, e, { from: e.frame, until: out.enemyFrozenBy[by] as number, owner: by, timers: [] });
+}
+
+/** The enemy's own timers (the current target's, and the Stagger's end) a freeze moved from `before` to `after`. */
+function heldTimers(before: TimelineState, after: TimelineState): HeldFreeze["timers"] {
+  const was = before.enemy;
+  const now = after.enemy;
+  const out: { what: string; at: number; ramp?: true }[] = [];
+  const note = (what: string, a: number | undefined, b: number | undefined, ramp = false) => {
+    if (a !== undefined && b !== undefined && b !== a) out.push({ what, at: b, ...(ramp ? { ramp: true as const } : {}) });
+  };
+  note("vulnerable", was.vulnerable?.expiresAt, now.vulnerable?.expiresAt);
+  note("infliction", was.infliction?.expiresAt, now.infliction?.expiresAt);
+  for (const x of now.physical) note(`physical:${x.status}`, was.physical.find((y) => y.status === x.status)?.expiresAt, x.expiresAt);
+  for (const x of now.statuses) {
+    const y = was.statuses.find((z) => z.status === x.status);
+    note(`status:${x.status}`, y?.expiresAt, x.expiresAt, y !== undefined && y.appliedAt !== x.appliedAt);
+  }
+  for (const x of now.controls) note(`control:${x.status}`, was.controls.find((y) => y.status === x.status)?.expiresAt, x.expiresAt);
+  note("stagger", before.stagger.until ?? undefined, after.stagger.until ?? undefined);
+  return out;
+}
+
+/** `after` with what the freeze held recorded on its control (the current target's, applied at its frame). */
+function withHeld(before: TimelineState, after: TimelineState, e: { readonly frame: number; readonly status: string }, held: HeldFreeze): TimelineState {
+  if (held.until <= e.frame) return after;
+  // The freeze's own control isn't held by it (its end is the freeze's), nor an earlier record on it.
+  const own = before.enemy.controls.find((x) => x.status === e.status && x.appliedAt === e.frame);
+  if (!own) return after;
+  const timers = held.timers.filter((t) => t.what !== `control:${e.status}`);
+  const controls = after.enemy.controls.map((x) => (x.status === e.status && x.appliedAt === e.frame ? { ...x, expiresAt: own.expiresAt, freeze: { ...held, timers } } : x));
+  return { ...after, enemy: { ...after.enemy, controls } };
+}
+
+/**
+ * The enemy's control status `status` ends at `frame`, before its time (TriggerAction endControl: an aura's
+ * actionWhenExitAura finishing its debuff when its entity jumps past the aura, Tangtang's OLDEN STARE at a dive). If it
+ * froze the enemy, the time its freeze still had to hold is given back from then: what it held (HeldFreeze; the
+ * timers since refreshed and the debuffs applied since weren't held) runs that much sooner, as if the freeze had been
+ * that long; another freeze running past it keeps its own hold. A control not on the enemy (ran out): nothing.
+ */
+export function endControl(st: TimelineState, status: string, frame: number): TimelineState {
+  const ids = st.targets ? [st.targets.current, ...Object.keys(st.targets.others).map(Number)] : [undefined];
+  for (const id of ids) {
+    const enemy = id === undefined ? st.enemy : targetEnemy(st, id);
+    const c = enemy.controls.find((x) => x.status === status && x.expiresAt > frame);
+    if (!c) continue;
+    const ended = { ...enemy, controls: enemy.controls.filter((x) => x !== c) };
+    const onIt = (s: TimelineState, f: (e: EnemyStatus) => EnemyStatus): TimelineState => withTarget(s, id, (t) => ({ ...t, enemy: f(t.enemy) }));
+    const out = onIt(st, () => ended);
+    return c.freeze ? giveBack(out, c.freeze, frame, onIt) : out;
+  }
+  return st;
+}
+
+/** The rest of a freeze's hold (HeldFreeze) given back at `frame` (endControl). */
+function giveBack(st: TimelineState, held: HeldFreeze, frame: number, onIt: (s: TimelineState, f: (e: EnemyStatus) => EnemyStatus) => TimelineState): TimelineState {
+  // Another freeze still running (its control's record) holds on to its own end.
+  const others = everyTarget(st).flatMap((t) => t.enemy.controls).filter((x) => x.freeze && x.freeze.owner === held.owner && x.freeze.until > frame);
+  const from = Math.max(frame, ...others.map((x) => (x.freeze as HeldFreeze).until));
+  const frozenUntil = held.owner === undefined ? st.enemyFrozenUntil : (st.enemyFrozenBy[held.owner] ?? 0);
+  const g = Math.min(held.until, frozenUntil) - from;
+  if (g <= 0) return st;
+  const sooner = moved(from, -g);
+  const timer = (what: string, at: number | undefined) => at !== undefined && held.timers.some((t) => t.what === what && t.at === at);
+  let out = held.owner === undefined
+    ? onIt(st, (e) => ({
+        ...e,
+        vulnerable: e.vulnerable && timer("vulnerable", e.vulnerable.expiresAt) ? { ...e.vulnerable, expiresAt: sooner(e.vulnerable.expiresAt) } : e.vulnerable,
+        infliction: e.infliction && timer("infliction", e.infliction.expiresAt) ? { ...e.infliction, expiresAt: sooner(e.infliction.expiresAt) } : e.infliction,
+        physical: e.physical.map((x) => (timer(`physical:${x.status}`, x.expiresAt) ? { ...x, expiresAt: sooner(x.expiresAt) } : x)),
+        controls: e.controls.map((x) => (timer(`control:${x.status}`, x.expiresAt) ? { ...x, expiresAt: sooner(x.expiresAt) } : x)),
+        statuses: e.statuses.map((x) => {
+          const t = held.timers.find((y) => y.what === `status:${x.status}` && y.at === x.expiresAt);
+          if (!t) return x;
+          return {
+            ...x,
+            expiresAt: sooner(x.expiresAt),
+            ...(x.nextTickAt !== undefined ? { nextTickAt: sooner(x.nextTickAt) } : {}),
+            // Its ramp, which the freeze held too (freeze-ramp `held`), resumes that much sooner.
+            ...(t.ramp ? { appliedAt: x.appliedAt - g, ...(x.rampHeld ? { rampHeld: { ...x.rampHeld, until: sooner(x.rampHeld.until) } } : {}) } : {}),
+          };
+        }),
+      }))
+    : st;
+  if (held.owner === undefined && out.stagger.until !== null && timer("stagger", out.stagger.until)) out = { ...out, stagger: { ...out.stagger, until: sooner(out.stagger.until) } };
+  // The enemy's delayed damage on its clock held by it (due at or after the freeze's end).
+  if (held.owner === undefined) out = { ...out, scheduled: shiftClock(out.scheduled, (c, x) => c === "enemy" && x.frame >= held.until, from, -g) };
+  const buffs = out.buffs.map((b) => (b.target === "enemy" && !b.runsThroughFreeze && b.appliedAt <= held.from && (held.owner === undefined || b.owner === held.owner) ? shiftBuff(b, from, -g) : b));
+  out = { ...out, buffs };
+  return held.owner === undefined ? { ...out, enemyFrozenUntil: frozenUntil - g } : { ...out, enemyFrozenBy: { ...out.enemyFrozenBy, [held.owner]: frozenUntil - g } };
 }
 
 function shiftBuff(b: ActiveBuff, start: number, n: number): ActiveBuff {
