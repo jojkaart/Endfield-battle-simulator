@@ -107,7 +107,13 @@ against the release windows; a log inside a window, or a fixture without a
 battle date, names it in `provenance.dataVersion`
 (tests/data-versions.test.ts checks every fixture, hold-outs as counts).
 What a patch changes in the compiled data: `efsim gamedata diff <old> <new>`
-(`--buffs` for every listed BuffData file).
+(`--buffs` for every listed BuffData file). What it changes in one file,
+guards and all (the compiled data may not keep an action's check): `efsim
+gamedata tree <id> --against <old>` (the newest's tree against `<old>`'s;
+`--version <v>` reads one version's file, for `who`, `find`, `handlers` and
+`curve` too; round 31: 1.7 replaced the freezes' control-immune tag check,
+188749032, with `countAsControlled` on the dilation, which only a hand diff
+of the two pins' JSON showed).
 
 ### Adding a version at a patch
 
@@ -121,7 +127,11 @@ What a patch changes in the compiled data: `efsim gamedata diff <old> <new>`
 2. `node scripts/fetch-data.ts` (fetches the new pins into the pins cache),
    then `efsim gamedata diff <old> <new>` says what the patch changes;
    adapt the loader where it no longer loads (a new node type in
-   `skillTypes.ts`, a dropped table key).
+   `skillTypes.ts`, a dropped table key). Then `efsim gamedata tree <id>
+   --against <old>` on each buff a kit's notes read a guard of (the
+   freezing controls' debuffs: buff_chr_0027_tangtang_ultskill_debuff,
+   buff_chr_0036_jsspsi_normal_skill_hitstop), and the notes say both
+   versions where it moved.
 3. Measure it as an ordinary change: `npm run measure -- --base main`
    (the old logs replay on their own version, so none should move; the
    examples and team-ab move only by what the patch changed for

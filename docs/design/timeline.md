@@ -183,8 +183,10 @@ burst, within its frame plus 1 s of the enemy's time).
 Tangtang's OLDEN STARE, Rossi's ultimate) stops the enemy's own clock (not its Arts reaction statuses: Corrosion's
 ramp and end, Combustion's ticks run on; assumption `freeze-ramp`, clock.ts `statusesRunOn`, `rampRunsOn`: on every
 target it held, with several targets' statuses the current one's, the others' left as they were) and every operator's
-debuffs on it, unless the enemy is control-immune (the
-data's tag 188749032, skipping the freeze). On a control-immune enemy it
+debuffs on it, unless the enemy is control-immune (game 1.6's
+tag 188749032, whose check skips the freeze; 1.7 drops the check and marks
+the dilation `countAsControlled`: `efsim gamedata tree <id> --against 1.6`).
+On a control-immune enemy it
 still holds the freezing operator's own debuffs (each buff's `owner`:
 Si's Artful Intent, Jade Vessel and her weapon's; Tangtang's for her
 stare), not the others'. No table gives the tag; the scenario's

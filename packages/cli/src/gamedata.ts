@@ -48,6 +48,8 @@ export const ENUMS: Readonly<Record<string, Readonly<Record<number, string>>>> =
     9: "a buff added to the holder",
     12: "takes damage?",
     13: "deals damage (a landing)",
+    21: "the holder's Stagger break",
+    22: "the holder's Stagger recovery",
     30: "casts a skill",
     40: "applies Knock Down?",
     43: "takes Critical DMG",

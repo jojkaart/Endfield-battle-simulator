@@ -1,7 +1,8 @@
 // efsim gamedata: BuffData / SkillData files as trees, and who names an id.
 
 import { command } from "../command.ts";
-import { isSkillFileListed, readSkillFile } from "@efsim/data";
+import { inVersion, isSkillFileListed, keptVersions, newestVersion, readSkillFile } from "@efsim/data";
+import { outputDiff } from "@efsim/logs";
 import type { GameData } from "@efsim/engine";
 import { enemyView, stagesView } from "../enemyview.ts";
 import { textView } from "../textview.ts";
@@ -36,7 +37,7 @@ function dilationsView(data: GameData, re: RegExp | undefined, dropped: boolean)
   return [...lines, `${lines.length} dilation(s)${why.size ? `; dropped: ${[...why].sort((a, b) => b[1] - a[1]).map(([w, n]) => `${n} ${w.replace(/^dropped: /, "")}`).join("; ")}` : ""}`].join("\n");
 }
 
-export default command({
+const gamedataCommand = command({
   name: "gamedata",
   usage: `  efsim gamedata tree <id>                A BuffData or SkillData file as an event → action → condition tree:
                                           presentation and defaults left out, value fields as "key k (default v)",
@@ -46,6 +47,11 @@ export default command({
                                           nothing but presentation says "(presentation only, left out: …)"
                                           An id with no file of its own (an ability entity's: abilityentity_…): the
                                           actions that name it with their fields, and the skill each spawn runs
+                [--version <v>]           The file as a kept game version has it (packages/data/versions.json; the
+                                          pins cache's), for tree, who, find, handlers and curve (default: the newest)
+                [--against <v>]           tree: the lines that differ between --version's file (the newest) and this
+                                          version's ("- " only in <v>, "+ " only in the other): a patch's change to one
+                                          buff, e.g. 1.7's countAsControlled in place of 1.6's tag check on the freezes
   efsim gamedata enemy <enemy id|fixture> An enemy's tables: its EnemyTable row (template, AI, born buffs), Max HP,
                                           ATK, DEF at the fight's level, resistances and rank, every stage naming it
                                           or its template with the stage's English name, description and features
@@ -92,10 +98,24 @@ export default command({
                 [--buffs]                 Every listed BuffData file too, as the buff reader normalises it
                 [--section <name>] [--top n]  Only that section, every key of it; else up to n keys a section (12)
 `,
-  options: { params: { type: "string" }, grep: { type: "string" }, depth: { type: "string" }, path: { type: "string" }, file: { type: "string" }, folder: { type: "string" }, enabled: { type: "boolean", default: false }, fields: { type: "string" }, count: { type: "string" }, dropped: { type: "boolean", default: false }, frame: { type: "string", multiple: true, default: [] }, buffs: { type: "boolean", default: false }, section: { type: "string" }, top: { type: "string" } },
+  options: { version: { type: "string" }, against: { type: "string" }, params: { type: "string" }, grep: { type: "string" }, depth: { type: "string" }, path: { type: "string" }, file: { type: "string" }, folder: { type: "string" }, enabled: { type: "boolean", default: false }, fields: { type: "string" }, count: { type: "string" }, dropped: { type: "boolean", default: false }, frame: { type: "string", multiple: true, default: [] }, buffs: { type: "boolean", default: false }, section: { type: "string" }, top: { type: "string" } },
   run: (ctx) => {
     const { values, args } = ctx;
     const [sub, id] = args;
+    // A kept version's files (round 31, the round-32-control-end report point 3: 1.7's change to Tangtang's and Si's
+    // freezes was found by a hand diff of two pins' JSON): --version reads them, tree --against compares two.
+    if (values.version !== undefined || values.against !== undefined) {
+      if (sub !== "tree" && sub !== "who" && sub !== "find" && sub !== "handlers" && sub !== "curve") throw new Error("--version and --against go with tree, who, find, handlers and curve");
+      if (values.against !== undefined && sub !== "tree") throw new Error("--against goes with tree: gamedata tree <id> --against <version> [--version <version>]");
+      const kept = keptVersions();
+      for (const v of [values.version, values.against]) if (v !== undefined && !kept.includes(v)) throw new Error(`no kept game version ${v} (packages/data/versions.json keeps ${kept.join(", ")})`);
+      const at = values.version ?? newestVersion();
+      const run = (v: string) => inVersion(v, () => gamedataCommand.run({ ...ctx, values: { ...values, version: undefined, against: undefined } }));
+      if (values.against === undefined) return `game ${at}:\n${String(run(at))}`;
+      const [was, now] = [String(run(values.against)), String(run(at))];
+      const lines = outputDiff(was, now);
+      return [`${id}: game ${values.against} against ${at} ("- " only in ${values.against}, "+ " only in ${at}; the tree's lines, so a moved block shows on both sides)`, ...(lines.length ? lines : ["  (the same in both)"])].join("\n");
+    }
     if (sub === "diff") {
       const other = args[2];
       if (args.length !== 3 || !id || !other) throw new Error("gamedata diff takes two kept game versions (packages/data/versions.json), e.g. gamedata diff 1.6 1.7");
@@ -134,3 +154,4 @@ export default command({
     return gamedataTree(id, { ...(values.grep !== undefined ? { grep: values.grep } : {}), ...(depth !== undefined ? { depth } : {}), ...(values.path !== undefined ? { path: values.path } : {}) });
   },
 });
+export default gamedataCommand;
