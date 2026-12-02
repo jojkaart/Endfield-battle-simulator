@@ -339,6 +339,11 @@ A log-only correction a kit applies from a hit gets a kit buff of its own
 category from a new hit changes the listing's cast inference, the hold
 clocks and category triggers (round 31: Liino's `cosmovoice_at_finale`).
 
+A kit trigger on a hit of a skill no kit casts (an ability entity's aura:
+Kay's `touch_salvage`) is a pickup: the log check fires it where the log
+lists a start of its buff that no cast of its owner explains (choices.ts
+`loggedPickups`); a simulation never does.
+
 ## Worktrees and sub-agents
 
 In a git worktree (sub-agents' `.claude/worktrees/…`), run
