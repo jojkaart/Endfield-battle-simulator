@@ -22,7 +22,7 @@ import { endedWithTick, loggedTick } from "./holdinputs.ts";
 import { breakHoldStarts } from "./holds.ts";
 import { fixtureStageSp } from "./stage.ts";
 import { fixtureData } from "./fixturedata.ts";
-import { loggedChoices } from "./choices.ts";
+import { loggedChoices, loggedPickupEvents } from "./choices.ts";
 import { valueFiringEvents } from "./valuefirings.ts";
 
 /** A logged cast the replay made against its kit (BuffReplay.castFlags). */
@@ -399,6 +399,14 @@ const TAIL_LANDED_FRAMES = 16;
 export const TAIL_CUT_ROUNDS = 8;
 
 /**
+ * Whether a cut of a tail no enemy was there for (tailCuts' no-enemy cut) is undone, as another cut is, where its
+ * replay loses a logged hit's landing (cutTails' `needed`). Off: such a tail's landings found no target, so nothing they
+ * set off can be in the log, and a landing its cut loses is another error the tail's replay-only landings made up for
+ * (543f9273c31e: Kay's 22.53 s bash; cut, Arcane's 35.46 s Nature burst loses its stack, her 32.18 s touch's element).
+ */
+const NO_ENEMY_NEEDED = false as boolean;
+
+/**
  * A cast with an unlogged tail that tailCuts kept whole, and the guard that kept it (round 18, the replay-only report
  * point 3: d774's 103.28 s battle skill had every condition of a cut but one, found by a stderr print in the guard):
  * TAILKEPT lines. `frame` is the tail's first landing (`rounds`: its last logged landing, where the cut would end it).
@@ -457,8 +465,8 @@ export function neededLossText(l: NeededLoss, fx: Pick<LogFixture, "hits">): str
 
 /**
  * tailCuts' guards, in the order it tries them: `variant` (a logged landing landed as another cast's), `fight-end`
- * (within TAIL_NEAR_MS of the log's last hit), `away` (the tail starts in an away stretch), `no-enemy` (no logged hit
- * after it), `landed` (a logged hit no cast holds stands for one of the tail's landings: its operator, one of the
+ * (within TAIL_NEAR_MS of the log's last hit), `away` (the tail starts in an away stretch), `landed` (a logged hit no
+ * cast holds stands for one of the tail's landings: its operator, one of the
  * landing's events, within TAIL_LANDED_FRAMES), `status` (a logged status hit of its operator stands for a status
  * landing the tail set off), `shown-free` (a logged hit of its operator's casts no cast holds, near the tail), `effect`
  * (a run the tail started that the log lists), `needed` (its cut tried, the replay lost a logged hit's landing:
@@ -466,8 +474,10 @@ export function neededLossText(l: NeededLoss, fx: Pick<LogFixture, "hits">): str
  * came before `shown-free`: the cast's
  * own last logged landing, logged a fraction of a ms past its frame's time, passed for another hit (143 of the
  * development logs' 217 TAILKEPT lines); what it kept that the log shows is what `landed` and `status` now read.
+ * Until round 32 a `no-enemy` guard (no logged hit of anyone within TAIL_NEAR_MS after the tail's first landing) kept
+ * the tail whole (31 TAILKEPT lines): such a tail is cut now, the frame before its first landing (tailCuts).
  */
-export const TAIL_GUARDS = ["variant", "fight-end", "away", "no-enemy", "landed", "status", "shown-free", "effect", "needed", "rounds"] as const;
+export const TAIL_GUARDS = ["variant", "fight-end", "away", "landed", "status", "shown-free", "effect", "needed", "rounds"] as const;
 export type TailGuard = (typeof TAIL_GUARDS)[number];
 
 /**
@@ -479,7 +489,7 @@ export type TailGuard = (typeof TAIL_GUARDS)[number];
  * last logged landing, at that landing's frame (ReplayCastOptions.endsAt). pending/zmdlogs-0c14fb3ce77d.json: Rossi's battle skill at
  * 35.40 s, its two charge hits logged, then neither her Lift at frame 35 nor the wolves and their bleed.
  */
-export function tailCuts(run: ReplayRun, fx: LogFixture, placement: Placement, reading: string, kept?: TailKept[], needed?: ReadonlyMap<ReplayedCast, NeededLoss>): Map<ReplayedCast, number> {
+export function tailCuts(run: ReplayRun, fx: LogFixture, placement: Placement, reading: string, kept?: TailKept[], needed?: ReadonlyMap<ReplayedCast, NeededLoss>, noEnemyCuts?: Set<ReplayedCast>): Map<ReplayedCast, number> {
   const out = new Map<ReplayedCast, number>();
   if (reading !== "cut" && reading !== "cut-all") return out;
   const kinds: ReadonlySet<SkillType> = new Set<SkillType>(reading === "cut-all" ? ["basic", "battle", "combo", "ultimate"] : ["battle", "combo", "ultimate"]);
@@ -514,10 +524,14 @@ export function tailCuts(run: ReplayRun, fx: LogFixture, placement: Placement, r
       keep("away", `its tail starts in an away stretch (${(awayAt.from / 1000).toFixed(2)}–${(awayAt.to / 1000).toFixed(2)} s: nothing lands there)`);
       continue;
     }
-    if (!fx.hits.some((h) => h.t >= from && h.t <= from + TAIL_NEAR_MS)) {
-      keep("no-enemy", `no logged hit of anyone within ${TAIL_NEAR_MS / 1000} s after its tail's first landing (the log doesn't show the enemy there)`);
-      continue;
-    }
+    // No logged hit of anyone after its tail's first landing: the enemy wasn't there to hit (the log records every
+    // landing that lands), so the tail's landings found no target and did nothing, while what the cast ran before them
+    // without a target stays. Cut the frame before the first of them, not at its last logged landing (543f9273c31e:
+    // Kay's battle skill at 22.53 s, its leap hit logged, its salvages at frames 3 / 9 / 15 listed (22.62, 22.83,
+    // 23.13 s), no logged hit 23.19–28.04 s; its bash at frame 48 kept its Hot Edgy Naives: the 30.02 s bash's value
+    // and Combustion need all three; until round 32 the tail was kept whole, TAILKEPT `no-enemy`, and its bash took them).
+    const noEnemy = !fx.hits.some((h) => h.t >= from && h.t <= from + TAIL_NEAR_MS);
+    const cutAt = noEnemy ? Math.max(lastLogged, first.frame - 1) : lastLogged;
     const end = (tail.at(-1) as LandedHit).frame + 1;
     const atTail = (f: number) => tail.some((h) => f >= h.frame && f <= h.frame + TAIL_EFFECT_FRAMES);
     const after = (h: LogHit) => Math.round((h.t - ms(lastLogged)) * 10) / 10;
@@ -591,7 +605,8 @@ export function tailCuts(run: ReplayRun, fx: LogFixture, placement: Placement, r
       keep("needed", `the replay with it cut lost the landing of a logged hit, ${h.event} of ${h.operator} at ${(h.t / 1000).toFixed(2)} s (${neededLossText(need, fx)}): what the tail set off (a buff, a status, SP or energy, a later cast) is in the log`, { hit: h, afterMs: after(h), lost: need });
       continue;
     }
-    out.set(c, lastLogged);
+    if (noEnemy) noEnemyCuts?.add(c);
+    out.set(c, cutAt);
   }
   return out;
 }
@@ -663,7 +678,8 @@ export function cutTails(first: ReplayRun, casts: readonly ReplayedCast[], rerun
   const cuts = new Map<ReplayedCast, number>();
   const needed = new Map<ReplayedCast, NeededLoss>();
   for (let round = 0; round < TAIL_CUT_ROUNDS; round++) {
-    const next = [...tailCuts(main, fx, placement, reading, undefined, needed)].sort((a, b) => a[1] - b[1])[0];
+    const noEnemy = new Set<ReplayedCast>();
+    const next = [...tailCuts(main, fx, placement, reading, undefined, needed, noEnemy)].sort((a, b) => a[1] - b[1])[0];
     if (!next) break;
     const [cast, frame] = next;
     const cut = { ...cast, cutAt: frame };
@@ -676,7 +692,7 @@ export function cutTails(first: ReplayRun, casts: readonly ReplayedCast[], rerun
     // batched Arcane attack-4 hits, the placement's twins, paired with the 47.23 s cast's unlogged landings at 47.50 and
     // 47.60 s, 13 frames on) says nothing of the tail. split:needed-after
     const lost = [...mainShown.keys()].filter((i) => !shown.has(i) && frameOf((fx.hits[i] as LogHit).t) > frame && (run.brokenAt === null || frameOf((fx.hits[i] as LogHit).t) < run.brokenAt)).sort((a, b) => a - b)[0];
-    if (lost !== undefined) {
+    if (lost !== undefined && (NO_ENEMY_NEEDED || !noEnemy.has(cast))) {
       needed.set(cast, neededLoss(fx, lost, main, mainShown, run, shown, cast));
       continue;
     }
@@ -1150,13 +1166,14 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
   // The log's whole-game pauses (LogFixture.pauses): every clock held there, the operators' own too (engine pauseHold).
   const pauses = (fx.pauses ?? []).map((p) => ({ frame: frameOf(p.at), frames: frameOf(p.ms) }));
   // And the decorated-hit triggers' firings the log shows by their hit's value alone (valuefirings.ts: Tangtang's early
-  // rogue wave after a dive that hit nothing), each a log-driven event only its trigger runs on.
+  // rogue wave after a dive that hit nothing), each a log-driven event only its trigger runs on; and the pickups the log
+  // shows by the buff they give (choices.ts loggedPickupEvents: Kay's touch salvages).
   // The number shields the team's hits broke (targets.ts shieldBreaks, read on the assignment of a fight read per
   // target against number-shielded targets, EnemyData.numberShield: Hard 33's slugs), each its team SP at the target's
   // first logged hit.
   const shield = data.enemies[fx.enemy.id]?.numberShield;
   const shieldSp = shield && opts.targets ? shieldBreaks(opts.targets.assignment).map((b) => shieldSpEvent(frameOf(b.t), b.target, shield)) : [];
-  const events = [...deaths, ...valueFiringEvents(data, fx, opts.assume), ...shieldSp];
+  const events = [...deaths, ...valueFiringEvents(data, fx, opts.assume), ...loggedPickupEvents(data, fx), ...shieldSp];
   const steps = replaySteps(input.stagger, pass.worldHolds, list, sampleFrames, breaks.filter((b) => b.from !== b.at).map((b) => b.from), events, pauses);
   const checkpoints: TimelineState[] = [st];
   const made: Made[] = [];

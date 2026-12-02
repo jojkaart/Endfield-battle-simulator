@@ -3,7 +3,7 @@
   "operator": "chr_0040_sweetpie",
   "sources": [
     "Kay (game 1.7), batch 5: docs/kit-batches/batch-5/chr_0040_sweetpie.md (the gap report: rows, G1–G3). rmxlinux 19d202b Json/SkillData chr_0040_sweetpie_* and the files they reach, Json/BuffData buff_chr_0040_sweetpie_*, SkillPatchTable, CharGrowthTable texts.",
-    "Weapons: 3 at the fight's start (passive_default's buffs: three buff_chr_0040_sweetpie_weapon_count), one thrown by each combo hit, salvaged back: by the battle skill (every thrown one, at its frames 3 / 9 / 15) or by the controlled operator touching it (G1: not modelled; only the battle skill salvages here). Each salvage: weapon_count +1, Hot Edgy Naives (buff_chr_0040_sweetpie_weapon_recycle_buff, at most 3) +1 and, with talent 1, a layer of Bottomless Arsenal on the team.",
+    "Weapons: 3 at the fight's start (passive_default's buffs: three buff_chr_0040_sweetpie_weapon_count), one thrown by each combo hit, salvaged back: by the battle skill (every thrown one, at its frames 3 / 9 / 15) or by the controlled operator touching it (G1: trigger touch_salvage, which only the log check's replay fires, where the log shows a touch; a simulation salvages only by the battle skill). Each salvage: weapon_count +1, Hot Edgy Naives (buff_chr_0040_sweetpie_weapon_recycle_buff, at most 3) +1 and, with talent 1, a layer of Bottomless Arsenal on the team.",
     "The nine screened 1.7 logs (2026-11-28; parser v60): of 37 salvages, 33 within 1.5 s of a battle-skill event; the combo lands 129–3743 ms after its cast event (median 554 ms, n 45), as combo_skill_projhit (30), _projhit_2 (14), _projhit_3 (1)."
   ],
   "element": "natural",
@@ -123,6 +123,17 @@
         { "kind": "gain", "gains": [{ "stack": "weapons", "amount": 1 }, { "stack": "naives", "amount": 1 }], "if": { "stack": "weapons", "below": 3 } }
       ],
       "note": "As salvage_1, the window at 15–30."
+    },
+    {
+      "id": "touch_salvage",
+      "on": { "event": "hit", "skills": ["chr_0040_sweetpie_combo_skill_weapon_leave_abilityrange"] },
+      "by": "anyone",
+      "skill": "chr_0040_sweetpie_normal_skill",
+      "do": [
+        { "kind": "buff", "buff": "arsenal", "if": { "all": [{ "talentAtLeast": [0, 2] }, { "stack": "weapons", "below": 3 }] } },
+        { "kind": "gain", "gains": [{ "stack": "weapons", "amount": 1 }, { "stack": "naives", "amount": 1 }], "if": { "stack": "weapons", "below": 3 } }
+      ],
+      "note": "G1, the touch: a thrown weapon (abilityentity_chr_0040_sweetpie_weapon_leave, from combo_skill_leaveweapon_projhit) runs chr_0040_sweetpie_combo_skill_weapon_leave_abilityrange, an AuraAction (radius 1.2 m, from its frame 9 for 300 s) whose actionInAura, on the controlled operator (CheckMainCharacterCondition), creates weapon_count and weapon_recycle_buff on Kay and (talent_1 > 0) combo_skill_atk_up on the team, then ends the weapon (FinishOwnerAction): no SP, no hit. When the player walks onto a weapon no log records but the layer's start, so this trigger listens to the aura's skill, which no cast lands: it never fires in a simulation (no touch: the battle skill salvages), and the log check's replay fires it where the log lists a Bottomless Arsenal layer starting with no battle skill of hers within 1.5 s (choices.ts loggedPickups: 24956b97f14e 9.95 s, 2ca3fd1b7041 37.69 and 50.09 s; scripts/probes/kay/touch-salvages.ts)."
     },
     {
       "id": "snacks",

@@ -1177,7 +1177,11 @@ candidate, and the test below asks exactly that. 2026-12-02, round 31: the logs 
 c627: windows refreshed by a later Cryo, the touch Cryo), and fit best "what last opened or refreshed the window
 before her press, a reaction giving the element it applied" (engine reading `window-reaction` `press`), all but one
 touch whose reaction landed in the same instant as her press; not the default yet. So the simpler case below is the
-one that decides: after a reaction, consumed or applied element.)
+one that decides: after a reaction, consumed or applied element. 2026-12-02, round 32: 543f asks one more thing, an
+event while her combo is on cooldown: the log needs Nature from her 32.18 s touch (her 35.46 s Nature burst), while
+the last event that opened her window was a Cryo at 11.73 s; the Nature-onto-Cryo Corrosion at 30.02 s came 1.5 s
+before her cooldown ended. The engine counts no event the cooldown kept out (1cd1 says so for a Nature 1.6 s before a
+press); if the touch took the latest event even then, 543f fits.)
 **How:** Will > Intellect. A teammate applies Cryo (opening the window),
 then a Heat hit consumes it (Solidification: the enemy now has none),
 then a third teammate applies Electric (a new infliction, which opens the

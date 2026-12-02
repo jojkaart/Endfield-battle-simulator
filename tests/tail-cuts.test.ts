@@ -37,7 +37,7 @@ describe("unlogged tails (0c14's Rossi)", () => {
     expect(kept.length).toBeGreaterThan(0);
     for (const k of kept) {
       expect(replay.tailCuts.some((c) => c.cast === k.cast)).toBe(false);
-      expect(k.why).toMatch(/logged hit|away stretch|last hit|another cast's|new run of|lost the landing/);
+      expect(k.why).toMatch(/logged hit|away stretch|last hit|another cast's|new run of|lost the landing|rounds \(one replay each\) were used/);
     }
     // Under `kept` the cut's rule doesn't run: no guard to report.
     expect(logBuffReplay(data, fx, undefined, { assume: { "unlogged-tails": "kept" } }).replay.tailsKept).toEqual([]);
@@ -52,7 +52,7 @@ describe("unlogged tails (0c14's Rossi)", () => {
     const at = (frame: number) => Math.abs(frame * (1000 / 30) - 20370) < 50;
     expect(r.tailCuts.some((x) => x.cast.operator === "chr_0016_laevat" && x.cast.skillId === "chr_0016_laevat_power_attack" && at(x.frame))).toBe(true);
     expect(r.hits.filter((h) => h.operator === "chr_0016_laevat" && h.skillId === "chr_0016_laevat_power_attack" && Math.abs(h.frame * (1000 / 30) - 21600) < 50)).toEqual([]);
-    for (const k of replay.tailsKept) expect(k.guard).toMatch(/^(variant|fight-end|away|no-enemy|landed|status|shown-free|effect|needed|rounds)$/);
+    for (const k of replay.tailsKept) expect(k.guard).toMatch(/^(variant|fight-end|away|landed|status|shown-free|effect|needed|rounds)$/);
   });
 
   // Round 21: a tail is kept where the log shows what it set off. c4f3: Pogranichnik's battle skill at 108.08 s, its

@@ -267,8 +267,11 @@ below ([review-2026-10.md](review-2026-10.md)).
   not built (in-game test 115: its length); done 2026-12-01 her combo's
   paths by distance (G3, `kay-combo-path`; the replay's by the landing) and
   the salvages judged when they run (development plain 82.4 → 83.1%, af7c's
-  Liino ×1.026 gone); next a rule search for her team, 2ca3's overlapping
-  ultimates and Sweet Deal counts, 543f's kept bash tail.
+  Liino ×1.026 gone); done 2026-12-02 (round 32) a tail with no enemy there
+  cut before its first landing (543f's bash), af7c's bash placed by its
+  Stagger, her touch salvages from the log, Sweet Deal's counts decided (the
+  cap); next a rule search for her team, 2ca3's overlapping ultimates,
+  543f's Nature chain (Arcane's touch, test 33).
 - **The owner's team's logs** (2026-11-28): Estella 6 fights, Akekuri 5 (four
   imports; a stage variant's rank, Akekuri's combo SP on its landings); next
   in-game test 112 (her flares at full SP), the towers 21–24 fights after a
@@ -299,7 +302,7 @@ below ([review-2026-10.md](review-2026-10.md)).
   control ended early gives its held time back (`endControl`), Tangtang's
   stare holds no enemy timer (`tangtang-stare-freeze` `none`: 2495, 9c13,
   c703 better; test 37's Run B decides it); next what a freeze holds, re-read
-  per log (Si's without it: development better, hold-out worse), Kay's touch salvages from the log, in-game
+  per log (Si's without it: development better, hold-out worse), in-game
   tests 118 (Solemn Phalanx's INT buffs run once in three INT logs) and 33, more
   1.7 logs for Estella, Arcane INT, Yvonne, then retire 1.6;
   a new version at each patch (`efsim gamedata diff`).

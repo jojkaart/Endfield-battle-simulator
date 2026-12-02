@@ -1,0 +1,30 @@
+No enemy needed (2026-12-02): a no-enemy tail cut undone by `needed`, as any other cut (round 32, Kay).
+
+Base: 76271c52016623d20e0ac982ea08ed661edfa6f6
+
+What it does: replayrun.ts cutTails undoes a tail cut tailCuts makes for a tail no enemy was there for (no logged hit
+of anyone within 1.5 s after its first landing) where the replay with it cut loses a logged hit's landing, as it
+does for every other cut.
+
+Measured (measure --variant replayrun.ts:NO_ENEMY_NEEDED=true at e51bdf4, its own effect against the plain tree):
+development plain 84.4 → 84.1%, mismatch 3.9 → 4.0%, mean |damage error| 1.6 → 1.5%; only 543f moved (its 22.53 s
+Kay bash kept again: plain 249 → 167); hold-outs unchanged.
+
+Why dropped: 543f's cut is right by the log (the 30.02 s bash's 60954, its Corrosion at 56329 and Combustion ticks
+need the three naives the kept bash took); the landing its cut loses (Arcane's 35.46 s Nature burst) needs a Nature
+stack at her 34.47 s battle skill that her 32.18 s WILL touch gives only with another element reading (test 33).
+What would make it work: nothing; a tail with no enemy there landed nothing, so nothing it set off is in the log.
+
+diff --git a/packages/logs/src/replayrun.ts b/packages/logs/src/replayrun.ts
+index 95dc9a0..13d147a 100644
+--- a/packages/logs/src/replayrun.ts
++++ b/packages/logs/src/replayrun.ts
+@@ -404,7 +404,7 @@ export const TAIL_CUT_ROUNDS = 8;
+  * set off can be in the log, and a landing its cut loses is another error the tail's replay-only landings made up for
+  * (543f9273c31e: Kay's 22.53 s bash; cut, Arcane's 35.46 s Nature burst loses its stack, her 32.18 s touch's element).
+  */
+-const NO_ENEMY_NEEDED = false as boolean;
++const NO_ENEMY_NEEDED = true as boolean;
+ 
+ /**
+  * A cast with an unlogged tail that tailCuts kept whole, and the guard that kept it (round 18, the replay-only report

@@ -1,7 +1,7 @@
 // Kay's salvages in each development log (round 31): the starts (`since`) of Bottomless Arsenal layers
 // (buff_chr_0040_sweetpie_combo_skill_atk_up, one per salvage), each against her nearest battle skill (cast event or
 // logged hit); "TOUCH?" where none is within 1.5 s: a salvage by the controlled operator touching a thrown weapon (G1,
-// which the kit doesn't model). Round 31: 2495 at 9.95 s, 2ca3 at 37.69 and 50.09 s; the rest are battle skills'.
+// modelled since round 32 as a log-driven pickup: choices.ts loggedPickups, the same rule). Round 31: 2495 at 9.95 s, 2ca3 at 37.69 and 50.09 s; the rest are battle skills'.
 // Run: node scripts/probes/kay/touch-salvages.ts (prints; writes nothing).
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";

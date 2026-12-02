@@ -9,8 +9,9 @@
 // giftbox's Yummy Dessert, a heal: no landing); an option that only gains a stack (Purrchena's ult_rolls: box_num) by
 // how many landings of the hits that stack gates the log shows (her Ambassador's Specials, `ult_red` at least k).
 
-import { allActions, computeStats, effectiveKit, FPS, type ChooseOption, type GameData, type KitHit, type KitTrigger, type Predicate, type TriggerAction } from "@efsim/engine";
+import { allActions, computeStats, effectiveKit, FPS, triggerSkillId, type ChooseOption, type GameData, type KitHit, type KitTrigger, type Predicate, type TriggerAction } from "@efsim/engine";
 import type { LogFixture } from "./zmdlogs.ts";
+import type { ReplayEventStep } from "./replaysteps.ts";
 import { cooldownMs } from "./logcasts.ts";
 import { entityEvent } from "./entityevents.ts";
 import { fixtureData } from "./fixturedata.ts";
@@ -149,4 +150,77 @@ export function loggedChoices(data: GameData, fx: LogFixture): LoggedChoice[] {
     }
   }
   return out;
+}
+
+// A logged fight's pickups (round 32, Kay's touch salvages, G1). A pickup is a kit trigger on the hit of a skill no kit
+// casts or fires (an ability entity's aura: Kay's thrown weapon runs chr_0040_sweetpie_combo_skill_weapon_leave_abilityrange,
+// whose AuraAction salvages it when the controlled operator walks onto it): it never fires in a simulation, and when the
+// player walked there no log records but by what the pickup gives. Each logged start (`since`) of a game buff its kit
+// buffs stand for that no cast of the owner's explains (a cast trigger of the owner making the same kit buff, its skill's
+// cast event or logged hit within PICKUP_CAST_MS: Kay's battle skill salvages at its frames 3 / 9 / 15) is a firing.
+
+/** A pickup the log shows by the start of a buff it gives. */
+export interface LoggedPickup {
+  readonly owner: string;
+  readonly trigger: KitTrigger;
+  /** The skill the trigger listens to (the event's). */
+  readonly skillId: string;
+  /** The logged start (ms). */
+  readonly at: number;
+  /** The game buff whose start shows it. */
+  readonly gameBuff: string;
+}
+
+/** How far (ms) from a cast of a skill whose own cast trigger makes the buff a logged start is that cast's (scripts/probes/kay/touch-salvages.ts: 33 of 37 salvages within 1.5 s of a battle skill). */
+const PICKUP_CAST_MS = 1500;
+
+/** The pickups (above), in time order. */
+export function loggedPickups(data: GameData, fx: LogFixture): LoggedPickup[] {
+  data = fixtureData(data, fx);
+  const kits = fx.team.flatMap((b) => {
+    const k = effectiveKit(data, b);
+    return k ? [k] : [];
+  });
+  const cast = new Set(kits.flatMap((k) => [...k.skills.map((s) => s.skillId), ...k.triggers.map((t) => triggerSkillId(k.operator, t))]));
+  const out: LoggedPickup[] = [];
+  for (const kit of kits) {
+    for (const t of kit.triggers) {
+      if (t.on.event !== "hit" || !t.on.skills?.length || t.on.skills.some((s) => cast.has(s))) continue;
+      const made = new Set(allActions(t.do).flatMap((a) => (a.kind === "buff" && a.buff !== undefined ? [a.buff] : [])));
+      for (const buff of made) {
+        const gameBuff = kit.buffs.find((b) => b.id === buff)?.gameBuff;
+        if (!gameBuff) continue;
+        // The owner's casts that make the buff themselves: their skills' cast events and logged hits.
+        const skills = new Set(kit.triggers.filter((x) => x !== t && x.on.event === "cast" && allActions(x.do).some((a) => a.kind === "buff" && a.buff === buff)).flatMap((x) => (x.on.event === "cast" ? (x.on.skills ?? []) : [])));
+        const keys = new Set(kit.skills.filter((s) => skills.has(s.skillId)).flatMap((s) => s.hits.flatMap((h) => h.events)));
+        const casts = [...(fx.casts ?? []).filter((c) => c.operator === kit.operator && skills.has(c.skill)).map((c) => c.t), ...fx.hits.filter((h) => h.operator === kit.operator && keys.has(h.event)).map((h) => h.t)];
+        const starts = new Set<number>();
+        for (const h of fx.hits) for (const e of h.effects) if (e.buff === gameBuff && e.since !== undefined) starts.add(e.since);
+        for (const at of starts) if (!casts.some((c) => Math.abs(c - at) <= PICKUP_CAST_MS)) out.push({ owner: kit.operator, trigger: t, skillId: t.on.skills[0] as string, at, gameBuff });
+      }
+    }
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+
+/**
+ * The replay's event steps for the pickups (replayrun.ts replayOnce, beside the targets' deaths and the value
+ * firings): at each logged start's frame a hit of the pickup's skill by the controlled operator (the one who walks onto
+ * it), only that trigger running on it.
+ */
+export function loggedPickupEvents(data: GameData, fx: LogFixture): { readonly frame: number; readonly event: ReplayEventStep }[] {
+  data = fixtureData(data, fx);
+  return loggedPickups(data, fx).map((p) => {
+    const frame = Math.max(0, Math.round((p.at * FPS) / 1000));
+    const why = `${p.owner}'s ${p.trigger.id}, shown by ${p.gameBuff} starting at ${(p.at / 1000).toFixed(2)} s with no cast of hers that makes it`;
+    const event: ReplayEventStep = {
+      words: `a pickup the log shows by its buff (${why})`,
+      why,
+      operators: [p.owner],
+      make: (st) => ({ type: "hit", frame, operator: st.controlled, skillId: p.skillId, kind: "none", element: "physical", finalStrike: false, finisher: false, controlled: true }),
+      landings: [],
+      only: (t) => t === p.trigger || t.id === p.trigger.id,
+    };
+    return { frame, event };
+  });
 }
