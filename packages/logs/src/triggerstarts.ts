@@ -5,7 +5,7 @@
 // buff's chain starts only, so a refreshed or layered buff (Positive Feedback's shared timer) or one listed per
 // application (Thermite Cutter, OBJ Edge) didn't show the count; scripts/probes/sp/spcap.ts did it for three triggers.
 
-import { allActions, computeStats, effectiveKit, FPS, resolveValue, SP, spAt, spMax, triggerSkillId, type GameData } from "@efsim/engine";
+import { allActions, computeStats, effectiveKit, FPS, kitBuffSeconds, SP, spAt, spMax, triggerSkillId, type GameData } from "@efsim/engine";
 import type { BuffReplay } from "./buffreplay.ts";
 import { tracesTrigger } from "./replayrecord.ts";
 import { operatorLabel, secondsText as s } from "./labels.ts";
@@ -100,10 +100,12 @@ export function triggerBuffDuration(data: GameData, fx: Pick<LogFixture, "team" 
   const panel = computeStats(data, build);
   const seconds = allActions(trigger.do).flatMap((a) => {
     if (a.kind !== "buff") return [];
-    const v = a.duration ?? kit.buffs.find((d) => d.id === a.buff)?.duration;
-    if (v === undefined) return [];
+    const def = kit.buffs.find((d) => d.id === a.buff);
+    if (!def) return [];
     try {
-      return [resolveValue(data, build, panel, triggerSkillId(owner, trigger), v)];
+      // The timeline's own resolution (engine buffs.ts kitBuffSeconds: the action's duration, else the buff's).
+      const x = kitBuffSeconds(data, build, panel, triggerSkillId(owner, trigger), def, a.duration);
+      return Number.isFinite(x) ? [x] : [];
     } catch {
       return [NaN];
     }
