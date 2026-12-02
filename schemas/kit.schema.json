@@ -1713,6 +1713,29 @@
                 {
                   "type": "object",
                   "required": [
+                    "kind",
+                    "status"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "endControl"
+                    },
+                    "status": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The control status (as a control application names it: immobilization)."
+                    },
+                    "if": {
+                      "$ref": "#/$defs/predicate",
+                      "description": "This action only in this situation (judged for the owner when it runs)."
+                    }
+                  },
+                  "description": "End the enemy's control status now, before its duration (an aura's actionWhenExitAura finishing its debuff when the aura's entity jumps past it: Tangtang's OLDEN STARE at a dive). If it froze the enemy, the time its freeze still had to hold is given back (timeline/clock.ts endControl)."
+                },
+                {
+                  "type": "object",
+                  "required": [
                     "kind"
                   ],
                   "additionalProperties": false,
