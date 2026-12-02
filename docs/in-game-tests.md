@@ -1172,7 +1172,11 @@ forming Corrosion, so no log tells the two apart by the reaction.
 of them, e30b, has two touches after the same kind of Corrosion: the first
 gave Cryo, the second Nature; the first's window also had a teammate's
 Cryo hit before the Corrosion. So "the window's first opener" is a third
-candidate, and the test below asks exactly that.)
+candidate, and the test below asks exactly that. 2026-12-02, round 31: the logs rule "the first opener" out (489c,
+c627: windows refreshed by a later Cryo, the touch Cryo), and fit best "what last opened or refreshed the window
+before her press, a reaction giving the element it applied" (engine reading `window-reaction` `press`), all but one
+touch whose reaction landed in the same instant as her press; not the default yet. So the simpler case below is the
+one that decides: after a reaction, consumed or applied element.)
 **How:** Will > Intellect. A teammate applies Cryo (opening the window),
 then a Heat hit consumes it (Solidification: the enemy now has none),
 then a third teammate applies Electric (a new infliction, which opens the
