@@ -1268,6 +1268,40 @@ ATK, the team's without it from 30.11 s). 9847 plain 304 → 413.
 **Shows:** the largest by-operator mean |damage error| (docs/accuracy.md "By operator"): 8.5% over 19 fights (5.6% since the round-21 tail cuts),
 median 3.1%, weighted by share 6.8%; every fight's error positive (the replay over), her share 0.9–6.5%.
 
+**Round 31 (2026-12-02): ranked by fight and cause** (at 63aa0c0: 28 fights, mean 17.4%, median 3.0%; her own
+error per fight from the snapshots' `operator`/`share own` keys, the one-sided by kind from `zmdlogs totals --all
+--json --operator Liino`, scratch sums as points of her own logged total):
+- **8bca +318.7% is 11.4 of the 17.4 points, and a stage's, not her kit's:** her matched +197 points is one hit,
+  her bomb at the Hard 11 break (69.84 s, 4,425 logged, 44,248 replayed: the ×0.1 phase's `to` exclusive, the
+  stages round's open item); her logged total there is tiny (0.8% of the fight), so her replay-only beats after the
+  break (71–79 s, four of 5,528, Typhoeus controlled: the reach) and her pre-fight stance (1.85 s: six projectiles,
+  a volley) weigh +200 points. With the phase ending at the replay's break her 8bca would read about +121% (mean
+  about −7 points): **for the lead / the stages question**, not built here.
+- **The rest, all one-sided** (her matched within ±1.5% but 9c13 −7.3%, 9c6e −4.0%, 9847 −2.8%, 92b4 −2.6%:
+  teammates' buffs, below): replay-only beats +206 points summed over the fights (2ca3 19.5, 1d91 13.8, 1cd1 11.6,
+  af7b 9.2, 9c6e 8.5, 8915 7.3, d9e5 6.3; the reach, follower-reach), replay-only volleys +70 (the opening and
+  two kit causes below), the battle skill's projectiles +69 (all but af7c's a stance pressed before the fight's
+  first logged hit: 1cd1, 8bca, 9847, 9c6e, 9d9b, c6d8), log-only beats −55 and volleys −28 (twins of the
+  replay's: the song's and the timer's clocks), first beats +13, finales +11.
+- **Fixed (docs/journal/2026-12-02-03-round-31-liino-s-own-damage-error-ranked-her-finale-inside.md):** af7c 49.16 s,
+  a Vocalist beat logged with her ultimate at its stop's end, made as a battle-skill press (af7c +22.7%, about 20 of
+  it); the finale after the replay's Cosmovoice had ended (2de9, 9090, 9c6e, 2ca3: ×1.37–1.66 low; the stance is
+  the ultimate's clip 77–527, the finale launched at 508); a volley due as the stance ends (4d60 154.13 s, its tick
+  24 frames before her ultimate: the launchers are child buffs of the volley timer, which ends with the stance).
+- **The opening (her first volley):** of the volley ticks before the fight's first logged hit, 5 of 12 landed (1d91,
+  4d60, 7910, 8bca, c6d8, each within 0.7 s of that hit), against 110 of 120 after it (scratch count, followUps over
+  every development log). The timer's tick checks CheckSquadInFight (buff spelllnfliction_extraattack) and her
+  battle skill's projectiles find a target within 15 m or fly to a point 6 m ahead (projhit_start's FindTarget):
+  both fit an enemy not yet engaged, but the first logged hit only bounds it. Held back again for the lead
+  (enginecheck.ts): docs/tried/2026-11-27-opening-away.diff, re-measured 2026-12-02 (its header).
+- **Beats and finales the log never shows:** a rule that leaves out a replay-only landing of a `followsControlled`
+  hit from the totals (the log decides each, as loggedChoices do a roll) is held back for the lead:
+  docs/tried/2026-12-02-follower-landings-from-log.diff (measured in its header; it needs a replay reading, and the
+  readings' registry was another agent's file this round).
+- **Teammates' kits, not hers:** 9c13 57.6–59.8 s and 2495 50.4–51.0 s, her ultimate ×1.10 / ×0.957: Tangtang's
+  spout susceptibility (log only) and Sweet Deal's ATK layers 6× against 3× (Kay); 2495 45.47 s her volley ×1.54 at
+  the stage's Shatter ("The 1.7 log refresh"); 4d60 101.7 s and 2de9's Arcane WILL buffs' values.
+
 **Found: none of it is in her matched hits; all one-sided** (`zmdlogs totals --all --json`, her parts per fight
 as % of her logged total). Her matched landings are within ±0.5% in every fight (1cd1 −0.2%, af7b −0.4%); the
 error is replay-only landings, in four kinds:
@@ -4733,10 +4767,12 @@ beats (4d60 91.2–95.0 s: a replay beat at 92.73 s before Perlica's ultimate
 stop, placed at 92.80 s from its hit, where the log has none until 95.01 s;
 9847 139.5–142.0 s); a pinned beat at the same frame as another's hit is
 ordered by operator id, not the log's order (9847 60.77 s: Gilberta's
-ultimate's Arts Susceptibility on the beat, ×1.5). Where the finale lands
-at its logged time, the replay's Cosmovoice has already ended (9090 79.82 s,
-8915 104.88 s, 4bfc 76.07 s: ×0.64–0.70 without its Amp): the replay holds
-Liino's buffs and her timeline differently across the stops in between.
+ultimate's Arts Susceptibility on the beat, ×1.5). Fixed 2026-12-02: the
+finale landing after the replay's Cosmovoice had ended (2de9, 9090, 9c6e,
+2ca3) — docs/journal/2026-12-02-03-round-31-liino-s-own-damage-error-ranked-her-finale-inside.md
+(still possible: the stance's end as the ultimate's frame 527 on the cast's
+own timeline, which the replay's own clock runs 0.2–0.8 s off; only the
+finale's own landing reads it now).
 Beats the log never shows (1d91's last Cosmovoice from 67.5 s, its
 projectiles logged; af7b's after 70.5 s; d774's two): an enemy out of reach.
 **Ruled out:** the values (test 6); nine beats; the log's ms running at
