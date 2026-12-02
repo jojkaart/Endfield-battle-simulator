@@ -12,10 +12,13 @@
 // Prints one line per file (at most --limit, default 50, per version and source) and a count; writes nothing. A file it
 // lists as not fetched is fetched by adding its glob to packages/data/tables.json (data/README.md "Adding a table").
 //
-//        node scripts/data-ls.ts --show <path> [--version <id>] [--source rmxlinux|555me]
+//        node scripts/data-ls.ts --show <path> [--version <id>] [--source rmxlinux|555me] [--local]
 //   One file's text at the version's pins (default the newest; source rmxlinux), fetched or not: `git cat-file` in its
 //   checkout (an unfetched blob is fetched from the source then: the network), on stdout, for `> scratch/t.json`. The
 //   worktree form of the README's `git -C data/… show HEAD:<path>`, which the worktree guard refuses.
+//   --local  never the network (GIT_NO_LAZY_FETCH=1): a blob not here fails with "not local" and the glob the lead
+//            adds to packages/data/tables.json (round 29, the round-30 stages report point 1: a round without network
+//            rights couldn't try a read safely).
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -34,6 +37,14 @@ export function pathMatches(path: string, pattern: string): boolean {
   return re.test(path);
 }
 
+/** The tables.json glob that would fetch a file: its folder and its name up to the first digit run's end (`Json/BuffData/buff_tower_023*`). */
+export function fetchGlob(path: string): string {
+  const at = path.lastIndexOf("/");
+  const [dir, name] = [path.slice(0, at + 1), path.slice(at + 1)];
+  const m = /^\D*\d+/.exec(name);
+  return `${dir}${m ? m[0] : name.replace(/\.[^.]+$/, "")}*`;
+}
+
 /** Every file path of a checkout's HEAD tree (git ls-tree; works on a blob-filtered sparse checkout), or null. */
 export function treeFiles(dir: string): string[] | null {
   const r = spawnSync("git", ["ls-tree", "-r", "--name-only", "HEAD"], { cwd: dir, encoding: "utf8", maxBuffer: 512 << 20 });
@@ -41,7 +52,7 @@ export function treeFiles(dir: string): string[] | null {
 }
 
 function main(argv: string[]): number {
-  const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { version: { type: "string" }, source: { type: "string" }, limit: { type: "string", default: "50" }, show: { type: "string" } } });
+  const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { version: { type: "string" }, source: { type: "string" }, limit: { type: "string", default: "50" }, show: { type: "string" }, local: { type: "boolean", default: false } } });
   if (values.show !== undefined) {
     const reg = parseRegistry(readFileSync(registryFile(ROOT), "utf8"));
     const v = reg.versions.find((x) => x.id === (values.version ?? reg.newest));
@@ -50,8 +61,12 @@ function main(argv: string[]): number {
     if (!(source in SOURCE_REPOS)) throw new Error(`data-ls: --source takes ${Object.keys(SOURCE_REPOS).join(" or ")}`);
     const dir = findPinsDir(v.pins, ROOT);
     if (!dir) throw new Error(`data-ls: ${v.id} isn't fetched (node scripts/fetch-data.ts in the main checkout)`);
-    const r = spawnSync("git", ["cat-file", "-p", `HEAD:${values.show}`], { cwd: join(dir, SOURCE_REPOS[source].repo), encoding: "utf8", maxBuffer: 512 << 20 });
-    if (r.status !== 0) throw new Error(`data-ls: ${v.id} ${source} has no ${values.show} (${r.stderr.trim()})`);
+    const cwd = join(dir, SOURCE_REPOS[source].repo);
+    const r = spawnSync("git", ["cat-file", "-p", `HEAD:${values.show}`], { cwd, encoding: "utf8", maxBuffer: 512 << 20, ...(values.local ? { env: { ...process.env, GIT_NO_LAZY_FETCH: "1" } } : {}) });
+    if (r.status !== 0) {
+      if (values.local && treeFiles(cwd)?.includes(values.show)) throw new Error(`data-ls: ${v.id} ${source} ${values.show} is in the source but not local (not fetched; --local reads no network): ask the lead to add ${fetchGlob(values.show)} to packages/data/tables.json and run node scripts/fetch-data.ts in the main checkout`);
+      throw new Error(`data-ls: ${v.id} ${source} has no ${values.show} (${r.stderr.trim()})`);
+    }
     process.stdout.write(r.stdout);
     return 0;
   }
@@ -90,5 +105,10 @@ function main(argv: string[]): number {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
-  process.exitCode = main(process.argv.slice(2));
+  try {
+    process.exitCode = main(process.argv.slice(2));
+  } catch (e) {
+    process.stderr.write(`${(e as Error).message}\n`);
+    process.exitCode = 1;
+  }
 }

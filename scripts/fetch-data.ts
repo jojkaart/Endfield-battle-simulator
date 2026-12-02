@@ -9,11 +9,17 @@
 // In a git worktree it fetches nothing into the worktree's own data/: only the kept versions no checkout holds, into
 // the pins cache in the main checkout (additive: never the main checkout's data/, which other runs read).
 //
+// After the main checkout's fetch it reads the node types of the SkillData and BuffData files tables.json covers and
+// prints those packages/data/src/skillTypes.ts doesn't list (and listed ones no file holds): list them in the commit
+// that adds the glob (round 29: buff_tower_* and the Hard 11 boss buffs each failed packages/data/test/skillTypes.test.ts
+// until a later commit listed their types). `--types` prints only that check.
+//
 // Usage: node scripts/fetch-data.ts               fetch what is missing (a line per folder)
 //        node scripts/fetch-data.ts --dry-run     say what it would do, change nothing
 //        node scripts/fetch-data.ts --pins <rmxlinux sha>,<555me sha>
 //                                                 one pins pair (another commit's gitlinks: scripts/at-commit.ts),
 //                                                 into the pins cache unless a checkout holds it; prints its folder
+//        node scripts/fetch-data.ts --types       only the node-type check against this checkout's data and tables.json
 //        node scripts/fetch-data.ts --cache-key   one line `key=data-<pins>-<inputs>` for CI's cache (>> $GITHUB_OUTPUT):
 //                                                 the submodules' pinned commits, the version registry, tables.json and
 //                                                 this script
@@ -24,6 +30,9 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:f
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mainCheckoutOf } from "../packages/data/src/checkout.ts";
+import { parseJsonExact } from "../packages/data/src/json.ts";
+import { collectNodeTypes, nodeTypeGaps } from "../packages/data/src/skillTypes.ts";
+import { sourceDir } from "../packages/data/src/sources.ts";
 import { findPinsDir, parseRegistry, pinsKey, pinsRoot, registryFile, SOURCE_REPOS, type Pins } from "../packages/data/src/versions.ts";
 import { printHelp } from "./usage.ts";
 
@@ -125,6 +134,32 @@ export function ensurePins(pins: Pins, root = ROOT, dryRun = false, update = fal
   return { dir, lines: fetchPinsInto(pins, dir, t(), dryRun, root) };
 }
 
+/**
+ * The node-type check (skillTypes.test.ts's) over the SkillData and BuffData files of a data folder that tables.json's
+ * globs cover: a line when every type is listed, else what to list in packages/data/src/skillTypes.ts (and what no
+ * longer occurs).
+ */
+export function nodeTypeLines(dataDir: string, t: TablesJson): string[] {
+  const found = new Map<string, string>();
+  let files = 0;
+  for (const dir of ["SkillData", "BuffData"]) {
+    const path = join(dataDir, "Json", dir);
+    if (!existsSync(path)) continue;
+    const res = (t.json[dir] ?? []).map((g) => new RegExp(`^${g.split("*").map((s) => s.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*")}\\.json$`));
+    for (const f of readdirSync(path).filter((x) => res.some((re) => re.test(x)))) {
+      files++;
+      collectNodeTypes(parseJsonExact(readFileSync(join(path, f), "utf8")), `${dir}/${f}`, found);
+    }
+  }
+  if (!files) return [`node types: no covered SkillData or BuffData file under ${dataDir}`];
+  const { unlisted, stale } = nodeTypeGaps(found);
+  if (!unlisted.length && !stale.length) return [`node types: every type of the ${files} covered SkillData and BuffData files is listed in packages/data/src/skillTypes.ts`];
+  return [
+    ...(unlisted.length ? [`node types not listed in packages/data/src/skillTypes.ts (packages/data/test/skillTypes.test.ts fails until they are; list them in the commit that adds the glob): ${unlisted.join(", ")}`] : []),
+    ...(stale.length ? [`node types skillTypes.ts lists that no covered file holds (a glob removed?): ${stale.join(", ")}`] : []),
+  ];
+}
+
 /** CI's cache key: the pinned commits of data/, then the registry, tables.json and this script (16 hex digits each). */
 export function cacheKey(): string {
   const h = (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 16);
@@ -135,6 +170,12 @@ export function main(argv: readonly string[]): number {
   if (argv.includes("--cache-key")) {
     process.stdout.write(cacheKey() + "\n");
     return 0;
+  }
+  if (argv.includes("--types")) {
+    // The data this checkout's loader reads (in a worktree, the main checkout's data/), against this tables.json.
+    const lines = nodeTypeLines(sourceDir("rmxlinux"), JSON.parse(readFileSync(TABLES, "utf8")) as TablesJson);
+    for (const l of lines) process.stdout.write(l + "\n");
+    return lines.length === 1 && lines[0]?.startsWith("node types: every") ? 0 : 1;
   }
   const dryRun = argv.includes("--dry-run");
   const pinsAt = argv.indexOf("--pins");
@@ -160,6 +201,7 @@ export function main(argv: readonly string[]): number {
     throw new Error(`packages/data/versions.json's newest (${registry.newest}) isn't what the gitlinks pin (rmxlinux ${own.rmxlinux.slice(0, 9)}, 555me ${own["555me"].slice(0, 9)}): make them agree`);
   }
   if (!worktree) for (const sub of SUBMODULES) process.stdout.write(fetchSource(sub, own[sub.source], join(ROOT, sub.path), t, dryRun) + "\n");
+  if (!worktree && !dryRun) for (const l of nodeTypeLines(join(ROOT, SUBMODULES[0].path), t)) process.stdout.write(l + "\n");
   for (const v of registry.versions) {
     const r = ensurePins(v.pins, ROOT, dryRun, !worktree);
     process.stdout.write(`game ${v.id}${v.id === registry.newest ? " (newest)" : ""}: ${r.lines.length ? r.lines.join("; ") : `at ${r.dir}`}\n`);

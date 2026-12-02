@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { globMatches, patternsOf } from "../scripts/fetch-data.ts";
+import { globMatches, nodeTypeLines, patternsOf } from "../scripts/fetch-data.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "efsim-fetch-data-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -27,5 +27,20 @@ describe("fetch-data", () => {
     expect(globMatches(dir, "/Json/BuffData/buff_*.json")).toBe(false);
     // A dot in the name is literal.
     expect(globMatches(dir, "/Json/SkillData/wpn_sword_01xjson")).toBe(false);
+  });
+
+  // Round 29 (the lead's 2026-12-01 episodes: buff_tower_* and the Hard 11 boss buffs each broke skillTypes.test.ts in
+  // every worktree): the fetch names the node types its covered files bring that skillTypes.ts doesn't list.
+  it("names the covered files' node types skillTypes.ts doesn't list, and only the covered files'", () => {
+    const data = join(dir, "types");
+    mkdirSync(join(data, "Json", "BuffData"), { recursive: true });
+    writeFileSync(join(data, "Json", "BuffData", "buff_tower_023_x.json"), JSON.stringify({ a: [{ $type: "Beyond.Gameplay.Actions.BrandNewAction, Assembly" }, { $type: "Beyond.X.DamageAction", isEnable: true }] }));
+    writeFileSync(join(data, "Json", "BuffData", "buff_other_x.json"), JSON.stringify({ a: { $type: "Beyond.Gameplay.Actions.OtherNewAction, Assembly" } }));
+    const lines = nodeTypeLines(data, { tables: [], json: { BuffData: ["buff_tower_*"] } });
+    expect(lines[0]).toContain("node types not listed in packages/data/src/skillTypes.ts");
+    expect(lines[0]).toContain("BrandNewAction (e.g. BuffData/buff_tower_023_x.json)");
+    expect(lines.join("\n")).not.toContain("OtherNewAction");
+    expect(lines[1]).toContain("no covered file holds");
+    expect(nodeTypeLines(data, { tables: [], json: { BuffData: ["buff_none_*"] } })).toEqual([`node types: no covered SkillData or BuffData file under ${data}`]);
   });
 });

@@ -54,13 +54,22 @@ scratch shell script because it wasn't fetched):
    tree, offline; `efsim gamedata who` searches only what is fetched). To
    look at one before it is fetched: `node scripts/data-ls.ts --show
    TableCfg/<Table>.json > scratch/t.json` (round 28: the old `git -C
-   data/… show` form is refused in a worktree).
+   data/… show` form is refused in a worktree); without network rights,
+   `--show <path> --local`, which reads only what is here and otherwise
+   says "not local" with the glob to ask for (round 29). A file the source
+   lacks is "not in the source", one it holds unfetched "not fetched":
+   never "no data" in a journal or a doc.
 2. **The lead (or an agent asked to)** adds the name to
    [`packages/data/tables.json`](../packages/data/tables.json) `tables` (or
    a glob under `json` for SkillData / BuffData files), then runs
    `node scripts/fetch-data.ts` in the main checkout: it extends the sparse
    paths at every kept version's pins (seconds; no other file changes).
-   Every worktree sees the file from then on.
+   Every worktree sees the file from then on. A SkillData or BuffData glob
+   can bring node types `packages/data/src/skillTypes.ts` doesn't list:
+   fetch-data prints them (`node scripts/fetch-data.ts --types` checks
+   again), and the commit that adds the glob lists them. A worktree's
+   skillTypes test reads only the files its own tables.json covers, so the
+   fetch breaks no worktree meanwhile (round 29).
 3. The loader that reads it goes in `packages/data/src/tables/`; the game-data
    cache rebuilds once (its key covers tables.json and the table files:
    `efsim cache` shows why), and `npm run measure` must say nothing moved

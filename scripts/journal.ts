@@ -335,7 +335,8 @@ function create(title: string): void {
     `## ${date}: ${title.trim()}`,
     "",
     `${PLACEHOLDER}: goal, what was done, decisions and why, dead ends or problems.`,
-    "Short; details belong in the docs the work produced. Then: npm run journal.)",
+    "Short; details belong in the docs the work produced. A game file you didn't read: \"not fetched\" (data-ls lists",
+    "it) or \"not in the source\", never \"no data\". Then: npm run journal.)",
     "",
   ].join("\n");
   writeFileSync(join(dir, file), text);
