@@ -39,7 +39,8 @@ base (identity at the final commit). `first`, `every` dropped to docs/tried/. Te
 consumed or applied after a reaction, now decides). The INT weapon lead isn't built: a once-per-fight rule fits three
 logs and breaks two, and what re-arms the listener no file says.
 
-**Scoreboard** (snapshots:update): SCOREBOARD_LINE
+**Scoreboard** (snapshots:update at the final code): every group unchanged, "No log's verdicts moved" (the default
+readings replay as at the base; no snapshot file changed).
 
 **Dead ends / problems:** the first measure queued behind other worktrees' runs for 20–40 min each; `zmdlogs
 replay --against-starts` shows only a buff's distinct since values, so a refresh the game skipped hides there (the
