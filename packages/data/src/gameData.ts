@@ -38,8 +38,8 @@ import { loadSkills } from "./tables/skills.ts";
 import { loadWeaponCurves, loadWeapons } from "./tables/weapons.ts";
 import { loadUseItems } from "./tables/useItems.ts";
 import { loadFoods } from "./foods.ts";
-import { CONTROL_IMMUNE_ENEMIES, LOGGED_RESISTANCES } from "./enemyFacts.ts";
-import { loadBreakPhases, loadStageBornBuffs } from "./stageRules.ts";
+import { CONTROL_IMMUNE_ENEMIES, LOGGED_RESISTANCES, NUMBER_SHIELD_ENEMIES } from "./enemyFacts.ts";
+import { loadBreakPhases, loadNumberShieldSp, loadStageBornBuffs } from "./stageRules.ts";
 
 // CharGrowthTable skillGroupType → the build's skill level that applies.
 const SKILL_GROUP_TYPES: Record<number, SkillType> = { 0: "basic", 1: "battle", 2: "ultimate", 3: "combo" };
@@ -283,6 +283,16 @@ function build(): GameData {
     const e = enemies[id];
     if (!e) throw new DataError(PRIMARY, `EnemyTable.${id}`, "born with a break phase, but no attributes");
     enemies[id] = { ...e, breakPhases: phases };
+  }
+  // A number shield's team SP at its count's 0 (stageRules.ts loadNumberShieldSp) on the enemies whose shield takes
+  // whole hits (enemyFacts.ts NUMBER_SHIELD_ENEMIES: Hard 33's slugs).
+  const shieldSp = loadNumberShieldSp(PRIMARY);
+  if (shieldSp) {
+    for (const id of Object.keys(NUMBER_SHIELD_ENEMIES)) {
+      const e = enemies[id];
+      if (!e) throw new DataError(PRIMARY, `enemyFacts.ts NUMBER_SHIELD_ENEMIES.${id}`, "no such enemy");
+      enemies[id] = { ...e, numberShield: shieldSp };
+    }
   }
   // Resistances the logs show where the tables give others (enemyFacts.ts LOGGED_RESISTANCES).
   for (const [id, fact] of Object.entries(LOGGED_RESISTANCES)) {

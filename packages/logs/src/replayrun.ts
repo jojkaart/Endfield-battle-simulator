@@ -11,9 +11,9 @@ import {
 } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { awayWindows, enemyAwaySpans, KILL_EDGE_MS, killGaps, lastLifeKilled, stageScaledKill } from "./enginecheck.ts";
-import { gapsWithTargetsLeft, keepsKillGaps, targetDeaths } from "./targets.ts";
+import { gapsWithTargetsLeft, keepsKillGaps, shieldBreaks, targetDeaths } from "./targets.ts";
 import { buttonVariants, excludes, loggedFrames, skillStops, type Placement } from "./logcasts.ts"; // split:event-variant
-import { deathEvent, replaySteps, runEventStep, stepWords, type LoggedStagger, type ReplayStep } from "./replaysteps.ts";
+import { deathEvent, replaySteps, runEventStep, shieldSpEvent, stepWords, type LoggedStagger, type ReplayStep } from "./replaysteps.ts";
 import { replayRecorder, type ReplayRecord } from "./replayrecord.ts";
 import type { ReplayOptions } from "./buffreplay.ts";
 import { type ReplayedCast, frameOf, keptPrevious } from "./castassembly.ts";
@@ -1151,7 +1151,12 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
   const pauses = (fx.pauses ?? []).map((p) => ({ frame: frameOf(p.at), frames: frameOf(p.ms) }));
   // And the decorated-hit triggers' firings the log shows by their hit's value alone (valuefirings.ts: Tangtang's early
   // rogue wave after a dive that hit nothing), each a log-driven event only its trigger runs on.
-  const events = [...deaths, ...valueFiringEvents(data, fx, opts.assume)];
+  // The number shields the team's hits broke (targets.ts shieldBreaks, read on the assignment of a fight read per
+  // target against number-shielded targets, EnemyData.numberShield: Hard 33's slugs), each its team SP at the target's
+  // first logged hit.
+  const shield = data.enemies[fx.enemy.id]?.numberShield;
+  const shieldSp = shield && opts.targets ? shieldBreaks(opts.targets.assignment).map((b) => shieldSpEvent(frameOf(b.t), b.target, shield)) : [];
+  const events = [...deaths, ...valueFiringEvents(data, fx, opts.assume), ...shieldSp];
   const steps = replaySteps(input.stagger, pass.worldHolds, list, sampleFrames, breaks.filter((b) => b.from !== b.at).map((b) => b.from), events, pauses);
   const checkpoints: TimelineState[] = [st];
   const made: Made[] = [];

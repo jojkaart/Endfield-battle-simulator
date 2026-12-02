@@ -321,3 +321,25 @@ export function loadBreakPhases(source: SourceName, aliases: Readonly<Record<str
   }
   return out;
 }
+
+/** The buff an enemy's number shield count reaching 0 creates (Hard 33's slugs, enemyFacts.ts NUMBER_SHIELD_ENEMIES). */
+const NUMBER_SHIELD_ZERO = "buff_common_enemy_numshield_zero";
+
+/**
+ * The team SP a number shield's count reaching 0 gives (round 32: buff_common_enemy_numshield_zero, timeline frame 3,
+ * one enabled ObtainCostAction of SP, a literal 20, on the team, targetSource 5; atbGainMethod 1 returned, else
+ * natural, as readTeamBuff reads Tower 24's), or undefined where this version has no such file. Its `_first` variant,
+ * the stage's own unshielding ("1 random Woodcraft Slug will lose all its shield stacks"), has no ObtainCostAction.
+ */
+export function loadNumberShieldSp(source: SourceName): { readonly zeroSp: number; readonly spKind: SpKind } | undefined {
+  const b = readBuff(source, NUMBER_SHIELD_ZERO);
+  if (!b) return undefined;
+  const where = `BuffData/${NUMBER_SHIELD_ZERO}`;
+  const grants = findAll(b, "ObtainCostAction").filter((c) => c["costType"] === 1);
+  if (grants.length !== 1) throw new DataError(source, where, `expected one SP grant, found ${grants.length}`);
+  const g = grants[0] as Obj;
+  const sp = literalOf(g["costValue"]);
+  if (sp === null || literalOf(g["coefficient"]) !== 1) throw new DataError(source, where, "the SP isn't a literal value × 1");
+  if ((g["target"] as Obj | undefined)?.["targetSource"] !== 5) throw new DataError(source, where, "the SP's target isn't the team (targetSource 5)");
+  return { zeroSp: sp as number, spKind: g["atbGainMethod"] === 1 ? "returned" : "natural" };
+}
