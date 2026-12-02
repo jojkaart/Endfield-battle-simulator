@@ -9,6 +9,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 ## 2026-12
 
 - [2026-12-02: Round 35, freezes: a layer-1 dilation holds no clock (the physical statuses, Last Rite's combo, the ultimates)](2026-12-02-21-round-35-freezes-a-layer-1-dilation-holds-no-clock-the.md)
+- [2026-12-02: Round 35 order: a tick's ATK from the tick before, its DMG bonus at the tick; no static order inside a logged ms](2026-12-02-20-round-35-order-a-tick-s-atk-from-the-tick-before-its-dmg.md)
 - [2026-12-02: Si's press after a carried death is no Initial Stroke](2026-12-02-19-si-s-press-after-a-carried-death-is-no-initial-stroke.md)
 - [2026-12-02: Round 34 (several targets): Yinglung's Edge in the slug fights, units by their latest instance](2026-12-02-18-round-34-several-targets-yinglung-s-edge-in-the-slug-fights.md)
 - [2026-12-02: Round 34: a hit-stop holds its hitter's clock (Typhoeus's 5th arrow, her next press)](2026-12-02-17-round-34-a-hit-stop-holds-its-hitter-s-clock-typhoeus-s-5th.md)

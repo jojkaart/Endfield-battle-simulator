@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 253 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 254 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -51,6 +51,63 @@ smoke, team-ab or snapshot change.
 the perfect dodge's layer-1 freeze of the dodger, which simulations hold (advance.ts enemyAct: shiftOperator by
 dodgerSlowdown) against this reading (not this branch's file); HitStopAction's attacker pauses (not a
 TimeDilationAction, not measured here).
+
+## 2026-12-02: Round 35 order: a tick's ATK from the tick before, its DMG bonus at the tick; no static order inside a logged ms
+
+**Goal:** accuracy round 35's order lead (base main 57931b9, beside the several-targets and freezes agents): (1) what
+happens first inside one logged ms where an infliction and a consumer meet (00ae 64.83 s, af7b 69.80 s, af7c 5.27 s),
+(2) what a status tick snapshots (2495's Combustion ticks ×1.060, a listing lag or the state one tick earlier).
+
+**Found (lead 2):**
+- **Not a listing lag: the game takes a tick's ATK at the tick before.** 2495's ticks each read Liino's Bedazzling
+  Night Debut layers as listed at the tick before (8 of 8) while Kay's own hits between read their own listing (59.16 s
+  has a layer her 58.57 s ultimate hit and 59.03 s burst, both plain, already lack). The engine had this since
+  2026-11-23 (combustion-snapshot `last-tick`), but the check read a buff the replay can't judge from the
+  application's hit (or the tick's own listing for a forced Combustion): one reading, two code paths.
+- **Only the ATK: the DMG bonus is the tick's own.** e989's ticks follow Camille's talent layers (attribute 51, Heat
+  DMG, named `atkup`) as each tick's own listing has them (×4, ×5, ×4), 8555 26.11 s the same; the ATK ones (Liino's,
+  Ardelia's potential in 0c14, Akekuri's in 458b) follow the tick before. As the bleed's takeAtkSnapshot, ATK alone.
+- **A buff that ends at a tick's ms is still in that tick's snapshot** (0c14: Ardelia's potential gone from the
+  32.64 s tick's listing, a boundary entry there, yet in the 34.09 s tick): the tick is taken inside the batch, the
+  statusTick step before buffExpiry.
+- **Rossi's bleed retakes its ATK each tick too** (`tick-snapshot` measured as a variant: 1b17 950 → 1000 plain, 8f32,
+  4a64, d572, 0c14 better, hold-outs 2 better, none worse; d572's ticks from 29.78 s lose Camille's weapon ATK that
+  ended before 27.79 s, the 27.79 s tick keeping it).
+- Over every log's moving ticks (attacker-side listing different from the tick before's;
+  scripts/probes/ticks/listing-snapshots.ts), before the zones: plain under the tick before only 34, the application
+  (or own) only 9, both 43, neither 65; on the six logs with an application-only win, under ATK-only zones: 12 against
+  1 (f978 41.87 s, 3.1 s after the logged tick before).
+
+**Found (lead 1):** no static order. For each frame where two operators' pinned landings at one logged ms act on the
+arts state and the bars don't order them, the fight was checked again with the other order
+(scripts/probes/order/flip-batches.ts, a ms moved by 1; scripts/probes/order/flip-rules.ts scores rules): of 377
+such frames 55 read better one way, the ID order 31 of them, the team slot 32, the log's listing 26, a forced
+reaction first 10 of 11 (3 against the ID: a lead, not built). The same pair goes both ways (1b17: Si's attack
+before Rossi's perfect combo hit at 6.57 s, after it at 128.53 s), as the Stagger bars' 60 pairs did in 2026-11-26:
+the game's order is the hits' frames inside the ~100 ms the log flushes as one ms. Reversing the ID order fixes 00ae
+and af7b (Typhoeus's consumption before Arcane's Nature
+both times) and measures neutral to worse (13 better, 19 worse; docs/tried/2026-12-02-batch-tiebreak-reverse.diff).
+00ae's consumption is a delayed hit's effect at its kit frame (unpinned, no logged ms), so no ms rule can reach it.
+af7c 5.27 s is plain since round 31.
+
+**Changed:** logcheck.ts tickSnapshotSource (the tick before of the same Combustion, its ended boundary buffs with it;
+the application's under `application`); enginecheck.ts primaryParts reads a tick's unjudged kit buffs from that
+listing too, by the zones; engine assumptions `combustion-snapshot-zones` (default `atk`: ATK from the snapshot, the
+rest at the tick; landing.ts eventDamage) and `tick-snapshot` (default `last-tick`: advance.ts' buffTick step retakes
+an atkSnapshot buff's ATK).
+
+**Measured** (`measure --base 57931b9 --variant combustion-snapshot-zones=atk --variant
+combustion-snapshot-zones=atk,tick-snapshot=last-tick`): the check's tick before alone (the plain tree, the whole
+attacker side) was mixed (5 better, 9 worse; hold-outs 1 better, 3 worse); with ATK-only zones, against the base: 14
+better, 0 worse, 3 mixed (each closer by the per-hit error), hold-outs 6 better, 1 worse by totals only; both readings
+together: development plain 86.0 → 86.5%, mismatch 3.7 → 3.6%, 17 better, 0 worse, 5 mixed (1b17 950 → 1000, 8f32
+437 → 448, 8056 518 → 527, 2495 376 → 380), hold-outs plain 76.1 → 76.3%, mismatch 10.4 → 10.3% (7 better, 1 mixed
+against the plain tree), verified 4e5e one worse (68.45 s: Camille's tick keeps her talent's fifth Heat DMG layer its
+own listing lacks: the one tick against the zones). SNAPSHOT_LINE
+
+**Left:** an order rule inside a ms (the frames are lost; a forced reaction first is the one lead); the tick before
+when the log shows none (f978 41.87 s); 4e5e 68.45 s; the status pairing reads a tick's fit at its own listing
+(buffreplay.ts asChecked).
 
 ## 2026-12-02: Si's press after a carried death is no Initial Stroke
 
@@ -360,57 +417,3 @@ buff the log stops listing: the game or the export?" → `clock --by-damage`.
 **Dead ends:** most of the round went to the data mechanism (event 155's handlers, the 130 maxTriggerCnt-1
 listeners, stages, gear, control spans, a slow `--against-lanes` loop over every Solemn Phalanx fight) before one
 damage check refuted the premise; the friction report's first point. No smoke, team-ab or snapshots: no code changed.
-
-## 2026-12-02: Round 33 (stages): Hard 11's phase start stays the log's, Hard 33's slug shield decides test 119
-
-**Goal:** the two questions round 32 left for want of game files
-(docs/journal/2026-12-02-06-round-32-stages-hard-11-s-phase-ends-at-the-break-hard-33-s.md), now fetched
-(docs/journal/2026-12-02-09-hard-11-s-boss-skills-and-hard-33-s-slug-shield-fetched.md): where Hard 11's ×0.1 phase
-starts, and which Hard 33 unshielding gives the 20 SP; then the Hard 11 leftovers (base eb6ed78).
-
-**Found (Hard 11):** buff_eny_0090_wgabyss_State_Cold_hdg010 has one creator, the boss's skill
-eny_0090_wgabyss_skill01_hdg010 at its frame 0 (skill01_end_hdg010 ends it and makes State_Normal); the skill is cast
-when the boss's AI decides, and aiconf_eny_0090_wgabyss_hdg010 is in neither source (`node scripts/data-ls.ts
-aiconf_eny_0090`: no file), nor do the logs record a boss action (the raw logs' lanes are the team's skills and buffs
-only). Ruled out as the start: a fixed time (8bca's phase starts after 12.398 s, c627's at or before it, c6d8's at
-14.46–15.75 s; the files are the same in 1.6, c6d8's version, and 1.7); State_Normal's HP_Aim (its HP at its start −
-0.15) for the first phase (the damage logged by each start is 157–174k, 157k and 238k of the fight's 2.48M, 6–10%); one
-damage threshold with a fixed lag (c627 0.7 s after 156.5k, c6d8 3.1 s or more after the same). So the fixtures'
-stageFactors `from` stays the log's (their `why` now name the skill).
-
-**Found (Hard 33, in-game test 119 decided by the data):** the slug's own buffs (buff_eny_0129_slwood_*):
-showhp_hdg033 creates the count numshield_hdg033 at 3 stacks; four is-hit paths take 1 each (the controlled operator's
-every hit, a teammate's skill once per cast id, Typhoeus's floating hits, an attacker's tag) and at 0 create
-buff_common_enemy_numshield_zero (20 SP, the −9999 buff ended); signal_hdg033 (a burrow) sets 3 again, so one slug can
-give the SP again. The stage's slug (noshield_hdg033) passes it on at its death by finishing another living slug's
-count, which creates no zero buff: no SP at the start or after that kill (the `_zero_first` variant round 32 named is
-the story slug's, eny_0129_slwood_first). The replay's rule (a target's first logged hit while another lives) is the
-data's chain in all three logs: 6339's and f574's "stage" targets are the chain exactly, and 7b54's first slug, with no
-capped kill, died no earlier than 37.19 s by the logged damage (n deaths need n slugs of 1.2 Max HP logged by then and
-at every capped kill after), after every other target's first hit, so its seven breaks stand.
-
-**Found (the leftovers):** at a Stagger break's ms the other hits read ×1 where the replay has them Staggered at 13
-logs' breaks (19 hits, −23.1%) and ×1.3 where it hasn't at others (12), the same operator and event either way (c627's
-and 7910's Tangtang ultimate hits, both listed after the breaking hit): neither the log's order nor the event tells, so
-the check's two-sided reading stays; no hit in the 600 ms after a break is off by ×1.3. State_Cold_hdg010's Stagger
-×1.5 stays unapplied (the replay follows the logged bars; a simulation of Hard 11 has no phase, its start being the
-AI's).
-
-**Done:** packages/data stageRules.ts `loadNumberShieldRules` and `NUMBER_SHIELD_BUFFS` (the slug's own buffs read and
-checked: a stage unshielding or a count's finish that made the zero buff, or a decrement without it, is refused);
-`gamedata enemy` prints them and a break phase's starting skill with its AI; targets.ts shieldBreaks' docstring
-corrected; tests/shield-sp.test.ts reads the rules; docs/in-game-tests.md test 119 answered by the data, off the
-queue; probes scripts/probes/stages/slug-chain.ts (the chain against shieldBreaks) and break-ms-hits.ts.
-
-**Measured:** no replay or compiled-data change (`node scripts/identity.ts --base eb6ed78`: 0 of 85 development
-logs' replays differ, hold-outs 0 of 21, compiled data and kits the same); snapshots:update: "No log's verdicts
-moved", every group unchanged (the fixtures' `why` text only). README's Status and Accuracy table unchanged.
-
-**Decisions:** the SP rule kept as it is: the data confirms both its readings, and the cases it could get wrong (a slug
-broken again after a burrow, +20; the stage's next picked among unhit slugs and first hit while a broken one lives)
-show in no log, and no logged cast is short of SP. The rules read as a check (a test and the view), not into
-EnemyData: nothing in the replay reads the stack count yet.
-
-**Dead ends / problems:** the boss's start can't come from the data without its AI. For the lead: tables.json glob
-`Json/SkillData/eny_0129_slwood_*` (the slug's burrow, skill05_hdg033: the re-breaks' timing); the AIConfig files of
-both bosses are in neither source.
