@@ -130,6 +130,15 @@ of 0.6–1.9 s, six of them first pressed inside another operator's stop or
 slow-down (scripts/probes/cooldowns/combo-slack.ts); next: a mechanism for
 those six, or a log with a combo-cooldown food named.
 
+Done 2026-12-02 (round 33, docs/journal/2026-12-02-13-round-33-typhoeus-her-5th-shot-s-hit-stop-and-xaihi-s.md):
+Typhoeus's 5th arrow's hit-stop (0.35 s at ×0.135 on her and the target, 7.6 frames held): her hover's end and
+the burst 8 frames later; the log gives the arrow anywhere inside the hit-stop, so the log check takes the cast's
+start from its burst where that is earlier (logcasts.ts `delayedStarts`); bb80's knife edge: Xaihi's hitless
+ultimate event at its stop's end, the stop a start there would make counted in world time (ultimateevent.ts). Next:
+a kit action that holds its own operator's clock (the hit-stop also holds her next press, which the engine doesn't:
+simulations play her 5th shot's follow-up 8 frames early), the Barrage Array tick the log drops inside the hit-stop,
+the basic chain after a combo by value (00ae, 9090, 2ca3: open-problems.md "As other kit hit").
+
 fc63's fight-wide stretch at 89.9–110.0 s (2026-11-28, docs/open-problems.md
 "Fight-wide factor stretches"): not a stage factor. Under `window-reaction`
 `consumed` a Corrosion level 2 the log has no reaction for; under `applied`

@@ -134,9 +134,11 @@ only from the player's casts, the Hail of Arrows window 20 s, her volley arrows'
 ultimate's stop fixed: +13.1 → +2.9%):** (1) fc63's and e30b's Corrosion
 readings, team-wide (test 33; Arcane's); (2) e30b's Xaihi Amp: fixed (Xaihi's battle skill before the log,
 docs/journal/2026-12-01-12-round-30-team-buffs-tangtang-s-dive-that-hit-nothing-xaihi-s.md; Typhoeus 53 → 72 plain of
-108; the rest of e30b's −9.3% is the 39–46 s Corrosion, (1)); (3) 9c6e's second slug (several targets); (4) her own: the 5th shot's burst without Hovering ATK in the
-replay (8 bursts, below), bb80's knife-edge hover (+0.7%, below), the basic chain one step off after a combo (10
-hits, "As other kit hit" below: a value-based step choice), 543f's Suffering's End (waits on a second log).
+108; the rest of e30b's −9.3% is the 39–46 s Corrosion, (1)); (3) 9c6e's second slug (several targets); (4) her own: the 5th shot's burst without Hovering ATK and bb80's
+knife-edge hover, both fixed (round 33: the 5th arrow's hit-stop; Xaihi's ultimate event at its stop's end —
+docs/journal/2026-12-02-13-round-33-typhoeus-her-5th-shot-s-hit-stop-and-xaihi-s.md), the basic chain one step off
+after a combo (10 hits, "As other kit hit" below: a value-based step choice), 543f's Suffering's End (waits on a
+second log).
 
 **The mismatches, by hits (damage share of her 602k mismatch error):**
 1. **fc63 87.8–110 s: 87 (55%; 63 team-wide, 12 fight-wide).** The replay's inflictions after Arcane's 80.40 s
@@ -170,22 +172,17 @@ hits, "As other kit hit" below: a value-based step choice), 543f's Suffering's E
 7. **1cd1: 2 (15%: one burst).** 40.12 s burst ×1.300, 92.6k (a Nature infliction the replay lacks: "Typhoeus's
    smaller misfits"), 12.70 s ×0.948. By damage the order is fc63 55%, 9c6e 25%, 1cd1 15%, 1d91 3%, d9e5 1%.
 
-**The 1.7 import's Typhoeus logs** (8bca, aff7, bb80, d7fb, e30b; measured after the merge, `measure --base main`):
-d7fb +1 plain, 8bca, aff7 and e30b unchanged; **bb80 worse in its total (+0.1 → +0.7%, no verdict moved)**, a knife
-edge: her battle skill (event 18.33 s) is placed at 18.27 s from its first arrow (18.44 s, frame 5), so her idle
-hover, held by Xaihi's and Arcane's ultimate stops from 20.27 s, ends at 22.33 s, one frame before her shot at 22.34 s
-(its hit 22.38 s at frame 1); missedCasts then infers a shot at 19.13 s and her 24.20 s shot (key
-floating_attack1_01_projhit, a floating combo after it) is made as the 5th. With four logged shots before the combo
-none can have hit nothing. **Ruled out (2026-12-01):** a battle skill floored at its own event as a general rule
-(docs/tried/2026-12-01-battle-skill-event-floor.diff: bb80 +0.7 → +0.1%, but d774 plain 409 → 395, 1cd1, 9090, 9c6e
-worse); the hover's end at floating_end's frame 14, the end of its FinishBuffAdvanced window
-(docs/tried/2026-12-01-typhoeus-land-at-14.diff: bb80 +0.7 → +0.1%, nothing else; but a window's instant action runs
-at its start: the 5th shot's, frames 15–18, ends the hover 0.46–0.52 s after its hit by the listings). **Still
-possible:** the shot's start a log batch (~3 frames) earlier than its landing's ms says (a
-missedCasts that first tries the need's cast within the grain), Xaihi's ultimate stop (placed from its event, no hit)
-a frame or two earlier, the arrows' landing at frame 4 / 9 (the log's grain can't split 4 from 5). The fa5 listing
-probe (below) puts the hover's end after a 5th shot 0.46–0.52 s past its hit without stops, frame 15 as the data
-says, so the end steps themselves read right there.
+**The 1.7 import's Typhoeus logs** (8bca, aff7, bb80, d7fb, e30b): **bb80's knife edge fixed (round 33): Xaihi's
+hitless ultimate event (20.255 s) is its stop's end**, not its press (packages/logs/src/ultimateevent.ts
+`ultimateEventRead`: the stop a start at the event would make counted in world time, Arcane's ultimate stop
+20.37–21.93 s holding the hits that show the team resumed; her stop 18.76–20.26 s, Xaihi's Cryo burst due 18.93 s
+then lands at 22.00 s against the log's 21.937 s, where read as the press it fell, replay-only, in 1.6 s of world time
+without a hit by anyone). Typhoeus's idle hover then lasts to 23.7 s: no shot that hit nothing, her shots 1–4 as
+logged (bb80 plain 161 → 169, +0.7 → +0.3%) — docs/journal/2026-12-02-13-round-33-typhoeus-her-5th-shot-s-hit-stop-and-xaihi-s.md.
+The same read moved 5082's Xaihi and Yvonne, 79cc's and 8555's Laevatain (whose events are at their stop's end in
+every log) to their stops' ends (d774 +17, 5082 +2, 79cc +1, 8555 −2 plain: its Link stack at 25.93 s; two hold-outs
+worse, plain −7, mismatch +15: aggregates only). Still possible there: the rule's reading where another's stop after
+the event is itself misplaced (a hitless one of its own, placed from its event).
 
 **aff7 (Hard 1): 74 mismatches, 67 team-wide** (`zmdlogs groups aff7 --operator Typhoeus`, before the Builds round):
 the enemy's own `buff_eny_0023_aghornb_hdg001_assult_atk_up` read as the team's and two Heavy Rams; fixed by the Builds
@@ -214,16 +211,29 @@ after a combo in the game whatever keepsChain says. Measured nothing (a rule tha
 way after any newer cast moved nothing: valueKept restored it).
 
 **Hovering ATK listed where the replay's hover had ended (about 60 hits):** 2ca3 30 (above, fixed); the 5th shot's burst
-(8 bursts: "Typhoeus, Arcane, Liino, Perlica" below, still open); her combo's last arrows at a floating start (fc63
+(8 bursts) fixed in round 33: the 5th arrow's hit-stop (below, and the journal entry named above); her combo's last arrows at a floating start (fc63
 37.61, 58.99, 81.81 s, 9c6e 27.75 s, af7c 51.30 s): the battle skill was placed 0.14 s after its press, its volley
 arrows' flight not counted (fixed: frames 5 and 10, the journal entry above). The 5th shot's listings
 (2026-12-01, every development log with Hovering ATK, 33 5th shots; scripts/probes/typhoeus/fifth-shot-hover.ts):
 her other hits list it to +0.29–0.72 s after the shot's hit and not from +0.52–1.71 s on (without a stop between: last
 listed +0.34–0.46 s, first unlisted +0.52–0.57 s: frame 15, as the data), while all 33 bursts after them list it,
 at +0.25–2.35 s (00ae 66.71 s +2.00 s across Arcane's ultimate stop, 9090 50.39 s +1.12 s by Perlica's combo): the
-bursts that read without it in the replay are the ones its own clock lands after frame 15. Still possible as before:
-a burst's damage at the shot's state (round 3 ruled out an ATK snapshot by bdf2's combo tick), the burst's landing
-on another clock than the hover's end.
+bursts that read without it in the replay are the ones its own clock lands after frame 15. **Fixed (round 33): the
+arrow's hit-stop.** floating_attack5_01_projhit creates buff_chr_0034_typhoea_normal_skill_hitstop when she's
+controlled: a 0.35 s layer-0 TimeDilationAction at ×0.135 on her and the target (7.6 frames held; `efsim gamedata curve
+buff_chr_0034_typhoea_normal_skill_hitstop`), the only one of her shots with one. scripts/probes/typhoeus/fifth-shot-hitstop.ts
+(44 5th shots): shots 1–4 come 0.63 s apart (held attack), the 5th's arrow 0.78–0.98 s after the 4th's (its window
+from frame 28) with its burst 0.60–0.72 s later, or 1.15–1.32 s after it with its burst 0.25–0.35 s later (1.01–1.11:
+0.44–0.50): the burst is 1.47–1.63 s after the 4th's arrow wherever the log gives the 5th's, and so is the hover's last
+listing (+0.1 s). So the hit-stop holds her clock and the burst's timer, and the log gives the arrow anywhere inside
+it. The kit: the hover ends at frame 15 + 8 when controlled (end_5; off-field 15), the burst enemyDelay 18; the
+placement takes the cast's start from the burst where that is more than 100 ms earlier than the arrow's (logcasts.ts
+`delayedStarts`: a log ms never precedes what it logs). Ruled out on the way: the hold as a world pause (her Barrage
+Array ticks keep their phase: one tick is missing inside the hit-stop, 0.0–0.3 s after the arrow's earliest time, not
+held). **Still possible:** what drops that Barrage Array tick (the enemy inside the hit-stop: a tick landing then
+unlogged or merged); whether the hit-stop holds her next action too (the kit holds only the hover's end and the burst;
+the next grounded attack comes 1.51–1.76 s after an early-logged arrow, 1.25–1.54 s after a late one: consistent
+with her clock held, which a simulation's next press doesn't wait for: the engine has no self-hold a kit can name).
 
 ## The 1.7 log refresh: the new logs' first checks (2026-12-01)
 
@@ -1833,7 +1843,7 @@ shares of the off error at that code):**
   the 15 s fits (4360 4 of 4 within 0.35 s, 00ae, 207f); fc63 12.37 s runs 18.6 s with no stop, which the placed holds
   take (check 30.70 s against the logged 30.99 s). Still possible: ultimates pressed together play their stops in turn.
 - **Typhoeus's Hovering ATK (0.7%): two placements.** The 5th shot's burst (9090 ×4, bdf2, fc63 16.00 and 47.16 s,
-  00ae 30.02 s; the open item under "Typhoeus, Arcane, Liino, Perlica") and her combo's last arrows at a floating start
+  00ae 30.02 s; fixed in round 33, the arrow's hit-stop: docs/journal/2026-12-02-13-round-33-typhoeus-her-5th-shot-s-hit-stop-and-xaihi-s.md) and her combo's last arrows at a floating start
   (fc63 37.61, 58.99, 81.81 s, 9c6e 27.75 s): the log's battle-skill press comes 0.14–0.18 s before the replay's
   start, made inside her combo's uncuttable frames (the kit allows it 0.2–0.7 s later); press → first arrow over 36
   presses 85–334 ms (one across a stop), about 105 or 215 ms (scripts/probes/kits/typhoeus-press.ts): a buffered press, at the log's batched ms.
@@ -2508,7 +2518,8 @@ hit 2.2%, twin like 2.3%, no cast 2.3% (no cast · Fixed DMG 1.0%: Si's bursts),
 no `twin uncounted` among them); for Typhoeus's 5th shot's burst (bdf2, 9090), an ATK or attacker-side snapshot at the
 arrow: bdf2's combo tick at the burst's ms (+706 ms) lists Hovering ATK too, while the hover's end varies from before
 +524 ms (9090 67.67 s, a combo tick without it) to after +706 ms (bdf2), every one past frame 15 (500 ms): the hover's
-end comes on her own clock, later than the data's frame 15 by a varying 0.03–0.2 s (hit-stop on a final strike?).
+end comes on her own clock, later than the data's frame 15 by a varying 0.03–0.2 s (hit-stop on a final strike?
+Yes: her 5th arrow's hit-stop, fixed in round 33, the arrow logged anywhere inside it).
 
 **Still possible / left (round 3; `zmdlogs totals --all --kinds`):**
 - **Cast tails** (development 1.9%, hold-outs 2.3%): many small basic-attack tails (Si's attack 4, Mi Fu's hit_2, Rossi's
@@ -5498,11 +5509,11 @@ From the kit check before simulating the team
     scratch/shot5.ts: bdf2's combo tick at the burst's ms, +706 ms, lists
     Hovering ATK too; the end varies from before +524 ms, 9090 67.67 s, to
     after +706 ms, bdf2 15.60 s, always past frame 15: her own clock, e.g.
-    hit-stop on the final strike, "Fight totals" round 3). Still possible: floatingmode ends later than
-    frame 15 after a controlled 5th shot; the 5th shot's burst isn't the
-    10-frame enemy delay of shots 1–4 (0.7 s logged, 0.33 s kit) and reads
-    the attacker's side at its arrow. Next: the five bursts' other zones
-    (a teammate buff starting between arrow and burst decides between them).
+    hit-stop on the final strike, "Fight totals" round 3). **Fixed (round 33):
+    the hit-stop it was** (her arrow's buff_chr_0034_typhoea_normal_skill_hitstop:
+    the hover ends at frame 15 + 8 and the burst 18 frames after the arrow; "Typhoeus:
+    her mismatches…" above,
+    docs/journal/2026-12-02-13-round-33-typhoeus-her-5th-shot-s-hit-stop-and-xaihi-s.md).
   - 9c6e: two targets in a single-target fixture (two hits per shot, and
     of Li Zhiyan's and Liino's skills). Since 2026-11-18 a landing logged
     at its cast's last landing's time, all of the cast's landings logged,
