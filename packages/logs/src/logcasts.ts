@@ -1571,7 +1571,7 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
       const g = groups.find((x) => x.id === c.group);
       const { beforeStop: _b, fromEvent: _f, ...rest } = c;
       return g ? { ...rest, ...startFor(g, h, slot) } : null;
-    }, realign, (c) => groups.find((x) => x.id === c.group)?.timing); // split:slot-paths
+    }, realign, (c) => groups.find((x) => x.id === c.group)?.timing, new Set(valueFirings(data, fx).map((f) => f.logged))); // split:slot-paths
     for (const [h, p] of placed) hits.set(h, p);
     casts.push(...new Set([...placed.values()].map((p) => p.cast)));
   }
@@ -1804,6 +1804,10 @@ const REALIGN_MS = 150;
  * (352,792 at 54.34 s, ×10 a stare's multiplier) placed on her eighth stare's slot by time, the wave replay-only.
  * Every slot an assignment gives is on the path of its first's (onPathFrom; `timingOf`, the cast's skill's timing):
  * a cast lands one path's slots, not one path's first and another's later ones. split:slot-paths
+ * A logged hit a kit trigger's firing shows by its value (`firings`: valuefirings.ts) is the trigger's, not one of the
+ * cast's slots, and is left out (9c13013fb2a7: Tangtang's early rogue wave at 41.91 s, ×18.6 her stare's, took the
+ * plain wave's slot and moved her three stares from 40.57 s to slots 5–7: the ultimate placed at 35.54 s, 2.2 s before
+ * its logged press, its first five stares replay-only).
  */
 function realignByValue(
   placed: Map<LogHit, PlacedHit>,
@@ -1813,10 +1817,11 @@ function realignByValue(
   restart: (c: LoggedCast, h: LogHit, slot: Slot) => LoggedCast | null,
   record: RealignRecord[] = [],
   timingOf: (c: LoggedCast) => SkillTiming | null | undefined = () => null,
+  firings: ReadonlySet<LogHit> = new Set(),
 ): void {
   const byCast = new Map<LoggedCast, Map<string, LogHit[]>>();
   for (const [h, p] of placed) {
-    if (p.sameAs) continue;
+    if (p.sameAs || firings.has(h)) continue;
     const keys = byCast.get(p.cast) ?? new Map<string, LogHit[]>();
     keys.set(h.event, [...(keys.get(h.event) ?? []), h]);
     byCast.set(p.cast, keys);
