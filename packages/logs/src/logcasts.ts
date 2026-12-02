@@ -1410,7 +1410,12 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
         // first tick; the 95.94 s empowered hit then made a battle skill at 92.48 s, before her final strike's Heat
         // absorption, with no empowered hit.
         const entityLate = cur?.slots !== null && cur?.slots !== undefined && cur.slots.slice(cur.index + 1).every((x) => x.hits.every(onEntityClock)) && worldMs(cur.first, h.t, stops.filter((x) => x.operator !== cur.cast.operator || x.skillId !== cur.cast.skillId)) > cur.span + CAST_SLACK_MS;
-        const toCome = cur?.slots && cur.index + 1 < cur.slots.length && elapsed <= cur.longest + CAST_SLACK_MS && !entityLate;
+        // An ability entity's landing to come (onEntityClock) waits out its operator's own ultimate stop too, a world stop
+        // (not her combos' slow-downs, whose ignore list spares what she spawned): 9c13013fb2a7 40.68 s, Tangtang's 33.57 s
+        // battle skill's twelfth Waterspout tick, 3.05 s after the eleventh across her 37.73 s ultimate's 2.73 s stop, was
+        // taken for a new battle skill's first, which used up her Whirlpool: her Riot Bringer spouts then came as one, not two.
+        const entityElapsed = cur && next?.hits.every(onEntityClock) ? worldMs(cur.first, h.t, stops.filter((x) => x.operator !== build.operator || x.kind === "ultimate")) : elapsed;
+        const toCome = cur?.slots && cur.index + 1 < cur.slots.length && entityElapsed <= cur.longest + CAST_SLACK_MS && !entityLate;
         // A variant's slot may never come (variantOrder): a logged press of a skill of the cast's kind since its first
         // landing starts a new cast (3aa6ab93bad4: a cast of two strikes doesn't take the next cast's seven; d774d0ce7bd3:
         // a battle skill's strikes 2.6 s apart, no press between, are one cast's).
