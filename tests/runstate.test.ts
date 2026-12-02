@@ -30,7 +30,7 @@ describe("runstate --where", () => {
       writeFileSync(join(dir, "premerge.json"), JSON.stringify({ ...run, job: "premerge", finished: "2026-12-02T01:00:00Z", result: "pass", argv: ["node", "scripts/premerge.ts"] }));
       writeFileSync(join(dir, "smoke.json"), JSON.stringify({ ...run, job: "smoke" }));
       expect(rerunLines("abc", dir)).toEqual(["node scripts/measure.ts --variant window-reaction=press --why 'a b' > /w/scratch/m1-rerun.log 2>&1", "# smoke: interrupted, recorded before runs kept their command line"]);
-      expect(rerunLines("def", dir)[0]).toMatch(/  # it ran at code abc; the code now is def$/);
+      expect(rerunLines("def", dir)[0]).toMatch(/ {2}# it ran at code abc; the code now is def$/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
