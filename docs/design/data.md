@@ -628,6 +628,16 @@ targets.ts):
   record onto an ink phantom (SpawnAbilityEntity inkphantom, linkline), an
   entity the kit doesn't model (not built); Zhuang Fangyi's, Seraph's and
   Yvonne's are in no several-targets fight.
+- **A pickup in the replay** (round 32, Kay's touch salvages; an event of
+  its own since round 31, the round-32-kay report point 2): a kit trigger
+  on the engine's `pickup` event (`{ "event": "pickup", "entity": <the
+  aura's skill or entity id> }`: Kay's thrown weapon, whose AuraAction on
+  the controlled operator salvages it) never fires in a simulation (no
+  player walks); the log check's replay fires it where the log shows what
+  it gives (choices.ts loggedPickups: a Bottomless Arsenal layer starting
+  with no battle skill of hers within 1.5 s), only that trigger running.
+  Before, the trigger listened to a hit of a skill no kit casts, a
+  convention nothing named.
 - **Statuses per target** (2026-11-27, replay assumption target-statuses,
   default `per-target`): the replay is made twice. The first, with one
   enemy, gives the assignment (assignTargets); enginecheck.ts

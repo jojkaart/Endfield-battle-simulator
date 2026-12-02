@@ -906,6 +906,24 @@
               {
                 "type": "object",
                 "required": [
+                  "event",
+                  "entity"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "event": {
+                    "const": "pickup"
+                  },
+                  "entity": {
+                    "type": "string",
+                    "description": "The skill or entity id whose aura gives the pickup (Kay's thrown weapon: chr_0040_sweetpie_combo_skill_weapon_leave_abilityrange)."
+                  }
+                },
+                "description": "The controlled operator walks onto what an entity left on the field (an AuraAction on the controlled operator: Kay's touch salvage). Only the log check's replay has one, where the log shows what the pickup gives (packages/logs choices.ts loggedPickups); a simulation has no player walking."
+              },
+              {
+                "type": "object",
+                "required": [
                   "event"
                 ],
                 "additionalProperties": false,

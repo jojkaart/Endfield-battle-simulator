@@ -94,6 +94,14 @@ export type BattleEvent =
    * one enemy lives to the fight's end.
    */
   | { readonly type: "targetDeath"; readonly frame: number; readonly operator: string }
+  /**
+   * The controlled operator (`operator`) walked onto something an entity left on the field, which its aura then gives
+   * (`entity`: the aura's skill or entity id; Kay's thrown weapon, chr_0040_sweetpie_combo_skill_weapon_leave_abilityrange,
+   * salvaged by touch). Only the log check's replay makes one, where the log shows what the pickup gives (packages/logs
+   * choices.ts loggedPickups): a simulation has no player walking (round 31, the round-32-kay report point 2: before, a
+   * pickup trigger listened to a hit of a skill no kit casts, a convention nothing named).
+   */
+  | { readonly type: "pickup"; readonly frame: number; readonly operator: string; readonly entity: string }
   /** An operator's own stacks were gained or used; `changed`: those whose count changed (a gain capped at the maximum changes none). */
   | { readonly type: "stacks"; readonly frame: number; readonly operator: string; readonly changed?: readonly string[] }
   /**
@@ -181,6 +189,8 @@ export type TriggerOn =
    * makes it at the logged landings of such a trigger's hits (packages/logs targets.ts deathMoves).
    */
   | { readonly event: "targetDeath" }
+  /** The controlled operator picks up what `entity` (an aura's skill or entity id) left (BattleEvent `pickup`): the log check's replay only. */
+  | { readonly event: "pickup"; readonly entity: string }
   /** Someone (`by`) perfectly dodges an enemy attack. */
   | { readonly event: "perfectDodge" }
   /**
@@ -534,6 +544,8 @@ export function eventMatches(on: TriggerOn, e: BattleEvent, owner: string, ownSt
       return e.type === "enemyCharge";
     case "targetDeath":
       return e.type === "targetDeath";
+    case "pickup":
+      return e.type === "pickup" && e.entity === on.entity;
     case "perfectDodge":
       return e.type === "perfectDodge";
     case "linkGained":
@@ -587,6 +599,8 @@ export function causeMatches(by: KitTrigger["by"], e: BattleEvent, owner: string
   if (by === "anyone") return true;
   if (by === "self") return e.operator === owner;
   if (by === "teammate") return e.operator !== owner;
+  // A pickup is the controlled operator's walk (BattleEvent `pickup`).
+  if (e.type === "pickup") return true;
   if (e.type === "hit" || e.type === "cast" || e.type === "attacked") return e.controlled;
   return false;
 }
