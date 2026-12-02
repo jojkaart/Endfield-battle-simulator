@@ -9,7 +9,9 @@
 // that list only the enemy's template, at other levels, read as the fight's and sent two agents after a false lead),
 // then the other stages naming the id or its template, each saying whether it lists the fight's exact id at its level.
 
-import { readTable, STAGE_SP_KEYS, STAGE_STATUS_BUFFS } from "@efsim/data";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { parseJsonExact, readTable, sourceDir, STAGE_SP_KEYS, STAGE_STATUS_BUFFS } from "@efsim/data";
 import { Attr, type GameData } from "@efsim/engine";
 import { fixtureStageOf, missingEnemyFacts, readDevFixture } from "@efsim/logs";
 import { filesNamed, whoMentions } from "./gamedata.ts";
@@ -40,6 +42,85 @@ export function fillParams(text: string, params: ReadonlyMap<string, number>): s
     const shown = (pct ? v * 100 : v).toFixed(decimals).replace(/^-/, "−");
     return `${shown}${pct ? "%" : ""} [${key} ${v}]`;
   });
+}
+
+/** A BuffData file's blackboard keys, each with whether it is dynamic (set by whoever creates the buff: a level, a skill). */
+export type Blackboard = readonly { readonly key: string; readonly dynamic: boolean }[];
+
+/** BuffData files made for an operator, a weapon, a gear set, an enemy or a common mechanic: never a stage's own buff. */
+const NOT_STAGE_BUFF = /^buff_(chr|wpn|equipsuit|common|eny|physical)_/;
+
+/**
+ * A stage's candidate buffs by their blackboard keys (round 29, the round-30 stages report point 2: DungeonTable names
+ * no team buff, and the stages round matched Tower 21's `atb`, Tower 22's `poise`/`cd` and Tower 25's four keys to
+ * buff_tower_* files by hand): the files outside operators', weapons', gear's, enemies' and common ones that share a
+ * key with the stage's paramList, those whose every key is one of the stage's first, then by how many of the stage's
+ * keys they hold. An inference: the level config that attaches them isn't in either source.
+ */
+export function stageBuffCandidates(keys: readonly string[], blackboards: ReadonlyMap<string, Blackboard>): { readonly buff: string; readonly keys: Blackboard; readonly within: boolean; readonly shared: number }[] {
+  const out: { buff: string; keys: Blackboard; within: boolean; shared: number }[] = [];
+  for (const [buff, bb] of blackboards) {
+    if (NOT_STAGE_BUFF.test(buff)) continue;
+    const shared = new Set(bb.filter((b) => keys.includes(b.key)).map((b) => b.key)).size;
+    if (shared) out.push({ buff, keys: bb, within: bb.every((b) => keys.includes(b.key)), shared });
+  }
+  return out.sort((a, b) => Number(b.within) - Number(a.within) || b.shared - a.shared || a.buff.localeCompare(b.buff));
+}
+
+let blackboardsRead: Map<string, Blackboard> | undefined;
+/** The fetched BuffData files' blackboards that could be a stage's (NOT_STAGE_BUFF left out), read once. */
+function stageBlackboards(): Map<string, Blackboard> {
+  if (blackboardsRead) return blackboardsRead;
+  const dir = join(sourceDir("rmxlinux"), "Json", "BuffData");
+  const out = new Map<string, Blackboard>();
+  let files: string[] = [];
+  try {
+    files = readdirSync(dir);
+  } catch {
+    files = [];
+  }
+  for (const f of files) {
+    if (!f.endsWith(".json") || NOT_STAGE_BUFF.test(f)) continue;
+    const j = parseJsonExact(readFileSync(join(dir, f), "utf8"));
+    const bb = isObj(j) && Array.isArray(j["blackboard"]) ? (j["blackboard"] as unknown[]) : [];
+    out.set(f.slice(0, -5), bb.flatMap((b) => (isObj(b) && typeof b["key"] === "string" ? [{ key: b["key"], dynamic: b["isDynamic"] === true }] : [])));
+  }
+  return (blackboardsRead = out);
+}
+
+/** The candidate line of a stage with params (at most `top` buffs), or none. */
+function candidateLine(params: ReadonlyMap<string, number>, top = 5): string[] {
+  const c = stageBuffCandidates([...params.keys()], stageBlackboards());
+  if (!c.length) return [];
+  const shown = c.slice(0, top).map((x) => `${x.buff} [${x.keys.map((k) => `${k.key}${k.dynamic ? "*" : ""}`).join(",")}]${x.within ? "" : " (keys beyond the stage's)"}`);
+  return [`      candidate stage buffs by their keys (an inference: no table links a stage to its buffs; * a dynamic key, set by its creator): ${shown.join(", ")}${c.length > top ? `, … ${c.length - top} more` : ""}`];
+}
+
+/**
+ * `efsim gamedata stages --params <key|text>`: every DungeonTable stage whose paramList has that key, or whose feature
+ * text names the text (case aside), with its values, the feature lines naming a matched key filled, and the keys the
+ * project reads marked (backlog after round 28 point 5, from the stages report point 2: Tower 25's `atb` isn't Tower 21's,
+ * seen across the tower in one command).
+ */
+export function stagesView(query: string): string {
+  const i18n = readTable("rmxlinux", "I18nTextTable_EN") as Record<string, unknown>;
+  const dungeons = readTable("rmxlinux", "DungeonTable") as Record<string, unknown>;
+  const q = query.toLowerCase();
+  const out: string[] = [];
+  let n = 0;
+  for (const [sid, s] of Object.entries(dungeons)) {
+    if (!isObj(s)) continue;
+    const params = stageParams(s);
+    const features = textOf(i18n, s["featureDesc"]).split("\n").map((x) => x.trim()).filter(Boolean);
+    // The text matched without its placeholders: `atb` finds the key atb, not every `{atb_max:…}` line.
+    const names = (f: string) => f.replace(/\{[^}]*\}/g, "").toLowerCase().includes(q);
+    const keys = [...params.keys()].filter((k) => k.toLowerCase() === q);
+    if (!keys.length && !features.some(names)) continue;
+    n++;
+    out.push(`${sid} "${textOf(i18n, s["dungeonName"])}": ${params.size ? [...params].map(([k, v]) => `${k} ${v}${READ_KEYS.has(k) ? ` (read: ${READ_KEYS.get(k)})` : ""}`).join(", ") : "no params"}`);
+    for (const f of features) if (keys.some((k) => f.includes(`{${k}:`)) || names(f)) out.push(`    ${fillParams(f, params)}`);
+  }
+  return [`Stages with the paramList key ${query} or a feature line naming "${query}" (DungeonTable; values filled into the text, the keys the project reads marked):`, ...out, "", `${n} stage(s).`].join("\n");
 }
 
 const RANKS: Readonly<Record<number, string>> = { 0: "Common", 1: "Elite", 2: "Boss", 3: "Advanced", 4: "Alpha" };
@@ -116,7 +197,7 @@ export function enemyView(data: GameData, arg: string): string {
       const t = textOf(i18n, s[key]);
       if (t) out.push(...t.split("\n").filter((x) => x.trim()).map((x, i) => `      ${i === 0 ? `${label}: ` : "  "}${fillParams(x.trim(), params)}`));
     }
-    if (params.size) out.push(`      params: ${[...params].map(([k, v]) => `${k} ${v}${READ_KEYS.has(k) ? ` (read: ${READ_KEYS.get(k)})` : ""}`).join(", ")}`);
+    if (params.size) out.push(`      params: ${[...params].map(([k, v]) => `${k} ${v}${READ_KEYS.has(k) ? ` (read: ${READ_KEYS.get(k)})` : ""}`).join(", ")}`, ...candidateLine(params));
   }
   for (const x of template !== id ? [id, template] : [id]) {
     const files = [...new Set(whoMentions(x).map((m) => `${m.folder}/${m.file}`))];

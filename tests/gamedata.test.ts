@@ -5,7 +5,7 @@ import { atJsonPath, buffCreators, curveView, dataTree, eventHandlers, findActio
 import { deadKitBuffs } from "../packages/cli/src/commands/kit-census.ts";
 import { loadGameData } from "@efsim/data";
 import type { GameData } from "@efsim/engine";
-import { enemyView, fillParams } from "../packages/cli/src/enemyview.ts";
+import { enemyView, fillParams, stageBuffCandidates, stagesView } from "../packages/cli/src/enemyview.ts";
 import { textView } from "../packages/cli/src/textview.ts";
 
 // Round 19 (the slug report point 1, the Camille report point 5): an enemy's tables and its stage's text; an id with no
@@ -33,6 +33,27 @@ describe("gamedata enemy and an ability entity's tree", () => {
     const v = enemyView(data, "c703");
     expect(v).toMatch(/recover 10 \[atb1 10\] SP/);
     expect(v).toMatch(/params: atb1 10 \(read: status rules of buff_tower_023_no_guard_on_consume_inflict_enemy, stageRules\.ts\)/);
+  });
+
+  // Round 29 (the round-30 stages report point 2; backlog after round 28 point 5): a stage's candidate buffs by their
+  // blackboard keys, and every stage with a paramList key.
+  it("ranks a stage's candidate buffs by their keys: those whose every key is the stage's first", () => {
+    const bb = new Map([
+      ["buff_tower_025_combo_cd_down_on_combo", [{ key: "cd", dynamic: false }, { key: "max_stack", dynamic: false }, { key: "dmg", dynamic: false }, { key: "atb", dynamic: false }]],
+      ["buff_tower_021_atb_gain_up", [{ key: "atb", dynamic: true }]],
+      ["buff_tower_eny_get_atb_and_art_intensity_mark", [{ key: "atb", dynamic: false }, { key: "art_intensity", dynamic: false }]],
+      ["buff_chr_0004_pelica_talent_1", [{ key: "atb", dynamic: false }]],
+    ]);
+    expect(stageBuffCandidates(["atb"], bb).map((c) => [c.buff, c.within])).toEqual([["buff_tower_021_atb_gain_up", true], ["buff_tower_025_combo_cd_down_on_combo", false], ["buff_tower_eny_get_atb_and_art_intensity_mark", false]]);
+    expect(stageBuffCandidates(["dmg", "cd", "max_stack", "atb"], bb)[0]?.buff).toBe("buff_tower_025_combo_cd_down_on_combo");
+    expect(enemyView(data, "802e")).toMatch(/candidate stage buffs by their keys \(an inference[^\n]*\): buff_tower_021_atb_gain_up \[atb\*\], /);
+  });
+
+  it("lists every stage with a paramList key, its feature lines filled (gamedata stages --params)", () => {
+    const v = stagesView("atb");
+    expect(v).toMatch(/^indie_battletower021_ex "[^"]+": atb -0\.3\n {4}- SP Regen Rate: −30% \[atb -0\.3\]\.$/m);
+    expect(v).toMatch(/^indie_battletower025_ex "[^"]+": dmg 0\.5, cd 0\.04, max_stack 40, atb 10$/m);
+    expect(v).not.toMatch(/atb_max/);
   });
 
   it("marks the stages that only list the enemy's template, at other levels, as not the fight's", () => {

@@ -3,7 +3,7 @@
 import { command } from "../command.ts";
 import { isSkillFileListed, readSkillFile } from "@efsim/data";
 import type { GameData } from "@efsim/engine";
-import { enemyView } from "../enemyview.ts";
+import { enemyView, stagesView } from "../enemyview.ts";
 import { textView } from "../textview.ts";
 import { gameDataDiff } from "../gamedatadiff.ts";
 import { curveView, eventHandlers, findActions, formatFound, formatHandlers, formatMentions, gamedataTree, heldFrames, whoMentions } from "../gamedata.ts";
@@ -50,7 +50,11 @@ export default command({
                                           ATK, DEF at the fight's level, resistances and rank, every stage naming it
                                           or its template with the stage's English name, description and features
                                           (I18nTextTable_EN: several targets, shields, phases are written there),
-                                          the files naming it; a fixture adds its logged total ÷ Max HP
+                                          the files naming it; a fixture adds its logged total ÷ Max HP; a stage
+                                          with params, its candidate buffs by their blackboard keys (an inference)
+  efsim gamedata stages --params <key|text>  Every stage whose paramList has that key or whose features name the
+                                          text: its params (the keys the project reads marked) and those feature
+                                          lines with the values filled in (Tower 21's atb against Tower 25's)
   efsim gamedata text <operator|id>       Every fetched table's row keyed by an operator, weapon or skill id (or a key
                                           starting with it) or naming it, each text resolved to English
                                           (I18nTextTable_EN: skill, talent and potential descriptions; round 26)
@@ -88,7 +92,7 @@ export default command({
                 [--buffs]                 Every listed BuffData file too, as the buff reader normalises it
                 [--section <name>] [--top n]  Only that section, every key of it; else up to n keys a section (12)
 `,
-  options: { grep: { type: "string" }, depth: { type: "string" }, path: { type: "string" }, file: { type: "string" }, folder: { type: "string" }, enabled: { type: "boolean", default: false }, fields: { type: "string" }, count: { type: "string" }, dropped: { type: "boolean", default: false }, frame: { type: "string", multiple: true, default: [] }, buffs: { type: "boolean", default: false }, section: { type: "string" }, top: { type: "string" } },
+  options: { params: { type: "string" }, grep: { type: "string" }, depth: { type: "string" }, path: { type: "string" }, file: { type: "string" }, folder: { type: "string" }, enabled: { type: "boolean", default: false }, fields: { type: "string" }, count: { type: "string" }, dropped: { type: "boolean", default: false }, frame: { type: "string", multiple: true, default: [] }, buffs: { type: "boolean", default: false }, section: { type: "string" }, top: { type: "string" } },
   run: (ctx) => {
     const { values, args } = ctx;
     const [sub, id] = args;
@@ -100,6 +104,10 @@ export default command({
       return gameDataDiff(id, other, { buffs: values.buffs, ...(top !== undefined ? { top } : {}), ...(values.section !== undefined ? { only: values.section } : {}) });
     }
     if (sub === "dilations") return dilationsView(ctx.data(), id === undefined ? undefined : new RegExp(id), values.dropped);
+    if (sub === "stages") {
+      if (values.params === undefined || args.length !== 1) throw new Error("gamedata stages takes --params <paramList key | feature text>, e.g. gamedata stages --params atb");
+      return stagesView(values.params);
+    }
     if (sub === "curve") {
       if (args.length !== 2 || !id) throw new Error("gamedata curve takes one BuffData or SkillData id (--path <json path>, --frame n…)");
       const frames = values.frame.map(Number);
