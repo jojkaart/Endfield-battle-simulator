@@ -667,7 +667,14 @@ CD timers move.
   −9.3 → −19.6%); plain 83.6 → 83.5%, mismatch 3.9 → 3.6%, mean |damage error| 1.5 → 1.7%; hold-out 1 better, 2 mixed
   (plain −77, per-hit error further in both), plain 73.3 → 72.5%, |damage error| 7.0 → 6.9%: not the default. The
   round's `first` (the window's first opener) and the plain `applied` measured worse
-  (docs/tried/2026-12-02-window-reaction-first.diff)
+  (docs/tried/2026-12-02-window-reaction-first.diff). Round 34 (Kay): a press the replay found its window shut at
+  reads the latest event the cooldown kept out within a window's length before it (543f 31.57 s: Kay's 30.03 s
+  Corrosion, 1.4 s before the cooldown ended, its Nature the stack of Arcane's 35.46 s burst and Kay's 41.81 s).
+  Measured against `press` without it: 1cd1 (−2.2 → +1.0%), 543f (plain 249 → 257, −5.2 → +1.4%) and one hold-out
+  (plain +37, mismatch −24) better, none worse; `press` against `consumed` now: development plain 85.9 → 86.0%,
+  mismatch 3.7 → 3.3%, |damage error| 1.4 → 1.5% (e30b −9.1 → −19.1%), hold-out plain 76.0 → 75.6%, mismatch 10.4 →
+  10.1%, |damage error| 6.8 → 6.4% (2 better, 2 mixed, plain −77 in those): still not the default. The same rule
+  under `consumed` loses 543f's chain (docs/tried/2026-12-02-window-shut-seen-consumed.diff)
 
 ## finisher-stagger
 

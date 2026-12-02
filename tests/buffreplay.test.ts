@@ -152,6 +152,18 @@ describe("replayCast: a logged cast at its logged frame", () => {
     expect(twice(true)).toEqual([["h1", 10], ["h2", 20], ["h1", 25], ["h2", 35]]);
   });
 
+  it("takes a kept cast's jumps on what it keeps: its hits past a jump come sooner, those it skips go", () => {
+    // The battle skill's jump at frame 37 (to 215) skips frame 100 and brings 250 to 72. The cast at 0, kept by the one at
+    // 15, isn't the operator's current cast when its jump is due (advance.ts runs a jump only then): before, it landed
+    // 100 and 250 as if it had no jump (543f9273c31e's 5.64 s Kay combo, kept by her attack 3 placed a frame later).
+    const skip = hit("skip", ["k3"], { frames: [100] });
+    const after = hit("after", ["k4"], { frames: [250] });
+    const g2 = withKit({ skills: [battle([h1, skip, after])] });
+    const ctx2 = createContext(g2, { team: [build], target, durationFrames: 15 * FPS, rotation: [], options: { crit: "never" } });
+    const st = advance(ctx2, replayCast(ctx2, replayCast(ctx2, init(ctx2), op, BATTLE, 0), op, BATTLE, 15, { keepPrevious: true }), 400);
+    expect(landed(st)).toEqual([["h1", 10], ["h1", 25], ["after", 72], ["after", 87]]);
+  });
+
   it("keeps a pinned landing at its logged frame across the skill's jumps, a detached one's launch with it", () => {
     // Frames 100 and 230 are past the jump at 37 (to 215): unpinned, the first is skipped and the second (a projectile
     // launched at 230) comes 178 frames sooner. The log's frames have the jump in already (4e5e1390085e: Rossi's wolves).

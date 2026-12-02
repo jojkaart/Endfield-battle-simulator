@@ -77,7 +77,10 @@ export type UnquantifiedReason =
    * its ramp isn't modelled for every log yet).
    */
   | "corrosion"
-  /** The fight's killing blow: its uncapped value is the log's overkill estimate. */
+  /**
+   * A last logged hit of a stage-scaled kill without an uncapped value, read above its value: one of them is the HP that
+   * was left (killingBlows).
+   */
   | "killingBlow"
   /** Fixed DMG a fight computes. */
   | "fixedDamage"
@@ -137,27 +140,24 @@ function findHits(data: GameData, build: Build, event: string): [{ skillId: stri
 
 
 /**
- * The fight's killing blow: its last logged hit, when the log gives it an
- * uncapped damage above its value. Its value is the HP that was left, and
- * its uncapped damage the log's overkill estimate
- * (fixtures/zmdlogs-4e5e1390085e.json 69142 ms: 39523 logged, 261745
- * "uncapped", ×13 the prediction), so it can't be judged. In a fight whose
- * total is a stage-scaled Max HP (stageScaledKill) the last logged hits
- * without an uncapped value too, as far as they read above their value
- * (`capOnly`): one of them is the HP that was left
- * (pending/zmdlogs-207fff414d82.json, Rossi's ultimate final ×0.931).
+ * The killing blows the check can't judge: in a fight whose total is a stage-scaled Max HP (stageScaledKill) and whose
+ * last logged hits give no uncapped value, those hits as far as they read above their value: one of them is the HP that
+ * was left (pending/zmdlogs-207fff414d82.json, Rossi's ultimate final ×0.931). A killing blow the log gives an uncapped
+ * value is judged by it as any other hit: that value is the hit's own damage (round 34, every development log's capped
+ * kill: 54 of the 63 single-target ones with a primary reading are plain at it, 4e5e's 261,745 among them, 3 more match
+ * by the log's listing; 2495's Kay bash ×1.543 is Hot Work's Nature DMG the default touch reading lacks, plain under
+ * `window-reaction` `press`; scripts/probes/kay/capped-kills.ts). Before, every capped kill that fit no reading was
+ * "unquantified", read as the log's overkill estimate.
  */
-function killingBlows(data: GameData, fx: LogFixture): ReadonlyMap<LogHit, { readonly capOnly: boolean }> {
+function killingBlows(data: GameData, fx: LogFixture): ReadonlySet<LogHit> {
   const last = Math.max(...fx.hits.map((h) => h.t));
-  const out = new Map<LogHit, { readonly capOnly: boolean }>(fx.hits.filter((h) => h.t === last && h.uncapped !== undefined && h.uncapped > h.value).map((h) => [h, { capOnly: false }] as const));
-  if (out.size === 0 && stageScaledKill(data, fx)) for (const h of fx.hits) if (h.t === last) out.set(h, { capOnly: true });
-  return out;
+  const capped = fx.hits.some((h) => h.t === last && h.uncapped !== undefined && h.uncapped > h.value);
+  return new Set(capped || !stageScaledKill(data, fx) ? [] : fx.hits.filter((h) => h.t === last));
 }
 
-/** Whether a killing blow can't be judged at the nearest reading: always with the log's overkill, else only above its value. */
-function unjudgedKill(killing: ReadonlyMap<LogHit, { readonly capOnly: boolean }>, hit: LogHit, nearest: number): boolean {
-  const k = killing.get(hit);
-  return k !== undefined && (!k.capOnly || nearest > hit.value);
+/** Whether a killing blow can't be judged at the nearest reading: one with no uncapped value read above its value. */
+function unjudgedKill(killing: ReadonlySet<LogHit>, hit: LogHit, nearest: number): boolean {
+  return killing.has(hit) && nearest > hit.value;
 }
 
 interface Candidate {
@@ -1072,7 +1072,7 @@ export function checkLog(data: GameData, fx: LogFixture, opts: CheckLogOptions =
           return { kind: "match", hit: logged, predicted: best.predicted, assumed: assumptions.map((a) => a.label), assumptions, class: "assumed", readings };
         }
         const near = closest(burst.readings).map((r) => r.predicted);
-        // The killing blow's uncapped value is the log's overkill estimate: a burst that fits no reading isn't a mismatch then.
+        // A stage-scaled kill's last hit without an uncapped value may be the HP left: above it, not a mismatch.
         if (unjudgedKill(killing, logged, near[0] as number)) return { kind: "unquantified", hit: logged, predicted: near[0] as number, reason: "killingBlow", readings };
         return { kind: "mismatch", hit: logged, predicted: [...new Set(near)].slice(0, 6), ratio: actual / (near[0] as number), readings };
       }
@@ -1100,7 +1100,7 @@ export function checkLog(data: GameData, fx: LogFixture, opts: CheckLogOptions =
       }
     }
     const nearest = predicted[0] ?? 0;
-    // The killing blow's value is the HP left and its uncapped damage the log's overkill estimate: it can't be judged.
+    // A stage-scaled kill's last hit without an uncapped value may be the HP left: above it, it can't be judged.
     if (unjudgedKill(killing, logged, nearest)) return { kind: "unquantified", hit: logged, predicted: nearest, reason: "killingBlow", readings };
     // Buffs the log lists without a value (not Corrosion) that no kit values: the prediction lacks them. Not a match, and
     // not a mismatch the kits are to blame for either (an unvalued verdict: a verified fixture has none).

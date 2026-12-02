@@ -1,0 +1,52 @@
+Window shut, seen under consumed (2026-12-02): a press the replay found its window shut reads the event the cooldown
+kept out, under the default `window-reaction` reading too (round 34, Kay).
+
+Base: fb731a1da1058618000bde0b6777d28b2af4c540
+
+What it does: landing.ts windowSourceAt: where the touch's cast has no window source (the replay found her window shut
+at the press: replayCast opens one counting 1) and no event since the cast, it reads the latest event her combo
+trigger saw (TimelineState.comboTrigger, recorded while the cooldown keeps the window shut) when it came at most a
+window's length (COMBO_WINDOW_FRAMES, 6 s) before the cast, instead of the enemy's current infliction. Under
+`press` the same rule is adopted (landing.ts, the `press` branch); this diff is it under the default `consumed`.
+
+Measured (measure --variant landing.ts:SHUT_SEEN=true on fb731a1 + this tree, its own effect against the plain tree):
+development 1 better (1cd1 plain 189 → 190, mismatch 3 → 2, −2.2 → +1.0%), 1 worse (543f plain 249 → 170, mismatch 6
+→ 15, −5.2 → −7.7%), plain 85.9 → 85.7%; hold-outs 1 better (plain +37, mismatch −24), plain 76.0 → 76.4%, mismatch
+10.4 → 10.1%, |damage error| 6.8 → 6.5%.
+
+Why dropped: under `consumed` 543f's 30.03 s Corrosion gives the touch Cryst (the infliction it consumed), and the
+replay then makes a Corrosion at 34.47 s the log hasn't, where the log has Arcane's 35.46 s Nature burst and Kay's
+41.81 s: the chain needs the touch's Nature, the reaction's applied element (`press`). Under `press` (variant 3) 543f
+is +8 plain and −5.2 → +1.4%, so the rule went into that reading. What would make it work: test 33 deciding
+`consumed`, with 543f's chain then explained otherwise.
+
+diff --git a/packages/engine/src/timeline/landing.ts b/packages/engine/src/timeline/landing.ts
+index d800dca..5d836e8 100644
+--- a/packages/engine/src/timeline/landing.ts
++++ b/packages/engine/src/timeline/landing.ts
+@@ -25,6 +25,7 @@ import { withStageRules } from "./stagerules.ts";
+ /** Whether a Stagger dealt broke the bar (dealPoise's `staggered` event). */
+ const broken = (r: { readonly events: readonly BattleEvent[] }) => r.events.some((e) => e.type === "staggered");
+ import { windowKey } from "./timing.ts";
++import { COMBO_WINDOW_FRAMES } from "./rules.ts";
+ import { engineReading } from "../assumptions.ts";
+ 
+ /** The modifiers a logged fight gives a kit hit's landing that no kit models (TimelineScenario.loggedModifiers): the nearest logged landing's within a frame, none without. */
+@@ -204,6 +205,9 @@ function addHits(st: TimelineState, landed: readonly LandedHit[]): TimelineState
+   return { ...st, buffs, hits: [...st.hits, ...landed] };
+ }
+ 
++/** A press the replay found shut reads the latest event the cooldown kept out within a window's length (round 34 trial). */
++const SHUT_SEEN = true as boolean;
++
+ /**
+  * What a hit's `element: "window"` reads (in-game test 33): the latest event its operator's combo-window trigger saw
+  * since the hit's cast began (TimelineState.comboTrigger: an opener landing in the cast's first frames, while the
+@@ -222,6 +226,7 @@ function windowSourceAt(ctx: TimelineContext, st: TimelineState, hit: PendingHit
+   if (hit.eventSource && engineReading(ctx.scenario, "window-reaction") === "press") return hit.eventSource;
+   if (seen && castFrame !== undefined && seen.frame >= castFrame) return seen.source;
+   if (hit.eventSource) return hit.eventSource;
++  if (SHUT_SEEN && seen && castFrame !== undefined && castFrame - seen.frame <= COMBO_WINDOW_FRAMES) return seen.source;
+   const current = expireStatus(st.enemy, hit.frame).infliction;
+   return current ? { kind: "infliction", element: current.element } : undefined;
+ }

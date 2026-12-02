@@ -174,3 +174,7 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-02-lastrite-combo-freeze-holds.diff](2026-12-02-lastrite-combo-freeze-holds.diff): Last Rite's combo's
   2 s enemy dilation (buff_chr_0026_lastrite_combo_skill_hitstop) as a timeDilation trigger holding the enemy's clock
   and debuffs: all four of her logs that move read worse (9555 plain 252 → 226); dropped (round 34's hit-stop branch).
+- [2026-12-02-window-shut-seen-consumed.diff](2026-12-02-window-shut-seen-consumed.diff): a press found its window
+  shut reads the event the cooldown kept out, under the default `window-reaction` `consumed` too (round 34; adopted
+  under `press`); dropped: 543f plain 249 → 170 (the touch Cryst, not the Nature its chain needs), though 1cd1 and one
+  hold-out (plain +37) better.

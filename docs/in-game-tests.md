@@ -1179,7 +1179,10 @@ one that decides: after a reaction, consumed or applied element. 2026-12-02, rou
 event while her combo is on cooldown: the log needs Nature from her 32.18 s touch (her 35.46 s Nature burst), while
 the last event that opened her window was a Cryo at 11.73 s; the Nature-onto-Cryo Corrosion at 30.02 s came 1.5 s
 before her cooldown ended. The engine counts no event the cooldown kept out (1cd1 says so for a Nature 1.6 s before a
-press); if the touch took the latest event even then, 543f fits.)
+press); if the touch took the latest event even then, 543f fits. 2026-12-02, round 34: it does fit, but only with the
+reaction's applied element: taking the latest event the cooldown kept out, 543f's touch gives Nature under `press`
+and its chain lands as logged, while under the consumed element it gives Cryo and the replay makes a Corrosion the log
+hasn't. One more fight for "applied", e30b's first touch still against it; the simpler case below decides.)
 **How:** Will > Intellect. A teammate applies Cryo (opening the window),
 then a Heat hit consumes it (Solidification: the enemy now has none),
 then a third teammate applies Electric (a new infliction, which opens the
