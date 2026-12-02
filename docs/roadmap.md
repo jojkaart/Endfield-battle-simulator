@@ -16,18 +16,17 @@ below ([review-2026-10.md](review-2026-10.md)).
   the design.md split (12–14, friction round 2); next the accuracy scoreboard (11),
   more open readings registered as kit assumptions (tests 101, 102, 108),
   and a cheaper basic-attack start for the rule driver (now most of a run).
-- **Friction rounds** ([friction/](friction/README.md)): rounds 1–28
-  done (round 28, 2026-12-01: the test lock's queue (short jobs between
-  premerge steps, quick ones first, `--status` in run order), a premerge
-  suite skipped at a tree it passed, snapshots staged, journal numbers
-  unique across branches, `fit-build --skill-levels`, skill buffs at
-  another level, the import's several-targets screen, `casts --joins`,
-  `away --casts`, `offsets --edges`, `scripts/data-ls.ts`, a stage's
-  params in its text, the ZMDLogs detail's shape); the backlog
-  ([2026-12-01-backlog-after-round-28.md](friction/2026-12-01-backlog-after-round-28.md):
-  the older zmdlogs views into modules, new globs for a held version, the
-  profile reader against a real list, a buff's carrier at import,
-  `gamedata stages --params`; its
+- **Friction rounds** ([friction/](friction/README.md)): rounds 1–29
+  done (round 29, 2026-12-02: commit-hunks applies hunks by the index's
+  lines and typechecks the staged file, measure's "hidden holds placed
+  again" per variant, a stale queued tree said, the lock's waits by what
+  ran, `clock --by-damage`, `gamedata stages --params` and a stage's
+  candidate buffs, `data-ls --show --local`, fetch-data naming unlisted
+  node types (the skillTypes test reads this checkout's globs only),
+  `lead-files --split`'s unheld replay files); the backlog
+  ([2026-12-02-backlog-after-round-29.md](friction/2026-12-02-backlog-after-round-29.md):
+  the older zmdlogs views into modules, new globs for a held version, a
+  buff's carrier at import, `holds --against`; its
   accuracy list round 25's
   and chance triggers from the log, a kept cast's pending jumps: the casts made before their cooldown (26) and the logged
   crits no landing takes (1027; done 2026-11-28: a landing takes its

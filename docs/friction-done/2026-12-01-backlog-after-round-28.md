@@ -100,6 +100,9 @@ A branch that closes a point adds a line under it: "Closed by <branch>, <commit>
 - **Needs:** packages/cli/src/enemyview.ts, packages/cli/src/gamedata.ts, packages/cli/src/commands/gamedata.ts.
 - **Why it helps:** a key read with the wrong meaning (Tower 25's `atb`) shows across the tower in one command.
 - **From:** docs/friction-done/2026-12-01-stages.md point 2 (the listing across stages).
+- Closed by worktree-agent-ab7f50afbe64f254f, cd4df92: `efsim gamedata stages --params <key|text>` (enemyview.ts
+  stagesView: every stage with the key, or a feature line naming the text without its placeholders, its params with
+  the keys read marked and those lines filled).
 
 ## Parked
 
@@ -361,3 +364,18 @@ Suggestions declined for good, with why: a later round doesn't rebuild them.
   fetched; the stages round hand-modelled the rule from the feature text (packages/data/src/stageRules.ts). The lead
   adds the glob to packages/data/tables.json and runs fetch-data in the main checkout; then the rule against the file
   (a data change: identity, measure).
+
+## Outcome (round 29)
+
+- 1 (One CLI module for thirty subcommands): carried (2026-12-02-backlog-after-round-29.md point 1)
+- 2 (New globs for a version a checkout already holds): carried (2026-12-02-backlog-after-round-29.md point 2)
+- 3 (The profile list reader is unchecked against a real list): parked (carried twice without a new report; it needs
+  the network: 2026-12-02-backlog-after-round-29.md "Parked")
+- 4 (A logged buff's carrier isn't kept at import): carried (2026-12-02-backlog-after-round-29.md point 3)
+- 5 (No listing of every stage with a paramList key): done (cd4df92): `gamedata stages --params <key|text>`;
+  `gamedata stages --params atb` gives Tower 21's −30% SP Regen beside Tower 25's +10 SP per combo, and no
+  `atb_max` line (the text matched without its placeholders).
+- Accuracy list: "8056's stretched basic strings" dropped (the own-buff holds round settled it: new casts,
+  docs/open-problems.md "8056 62–68 s is no pause"; round 29's `away --casts` now says "or a new cast" there); "Tower
+  24's born buff has BuffData upstream" dropped (fetched and read by the round-30 stages round,
+  docs/journal/2026-12-01-11-round-30-stages-tower-24-s-and-tower-21-s-rules-from-their.md).

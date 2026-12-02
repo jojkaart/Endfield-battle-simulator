@@ -52,3 +52,17 @@ branch of the worktree agent-aab2a0cabaaf6eddc on main at 36e4782.
 - lint:changed now ran the source-scan tests for me (the round's own change) and caught a lint error before premerge.
 - The tests over every development log (several-targets screen, listed skill levels) settled each tool's threshold in
   seconds: the screen flags exactly the five marked logs.
+
+## Outcome (round 29)
+
+- 1 (The lock's history attributes a wait to what was ahead at arrival only): done (89be955) another way than
+  suggested: the history already records each run's start and length, so `--history` now splits each wait over the
+  runs that held the lock meanwhile (testlock.ts waitOverlaps; a stretch with several runs split among them) without
+  recording more, and `--by-kind` prints the waiter kind × running kind table. Over the 24 h before round 29 it read "short
+  behind premerge 436 min, short behind short 284, short behind tests 162" (the `ahead` split had said short behind
+  short first).
+- 2 (A false failure's timing can't be reconstructed): done (89be955): snapshotCommit says on stderr when a dirty
+  tree's snapshot was taken and how many paths it took (those under tests/snapshots/ apart, counts only), and warns
+  when tests/snapshots/ is dirty while this worktree's snapshots run (scratch/runs/snapshots.json) is in flight.
+- 3 (Small edits with backticks need an edits file every time): proposed for the lead (CLAUDE.md is the lead's;
+  round 29's summary "For the lead").
