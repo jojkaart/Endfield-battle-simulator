@@ -395,19 +395,25 @@ the world's clock) and 9c13's battle-skill tick across the stop. What stays:
   controlled path (perfusion at frame 32, 16.53 s) and its perfusion fires a replay-only Mirage at 21.57 s (2 ×
   11,446). **Still possible:** a firing the log shows by its own landing as a log-driven event (as valuefirings.ts
   does for the dive), with the cast before it.
-- **Kay's touch salvages (G1)**: of 43 Bottomless Arsenal starts in her nine logs, three come with no battle skill
-  within 1.5 s (2495 9.95 s; 2ca3 37.69, 50.09 s): scripts/probes/kay/touch-salvages.ts. 2495's lists the layer on
-  every teammate 10.2–42.2 s (fit the log on 71 of Arcane's 76 hits, 50 of Tangtang's 104); the replay salvages only at
-  the battle skill. **Still possible:** a log-driven touch salvage at the layer's start (an event step as valuefirings'
-  with Kay's salvage trigger only); its naive and weapon would move her 32.26 s bash. Sweet Deal's listing in 2495
-  (spellup 2× against 1×, atkup 4–8× against 3×) fits the replay more often than the log (66 / 41, 66 / 3): the log's
-  twin lanes, as Arcane's will_dmg (round 30).
-- **Kay, 543f's 22.53 s bash** (TAILKEPT `no-enemy`: no logged hit 23.19–28.04 s): cut, the 30.02 s bash would have
-  its 3 naives, but cutting it moves 140 hits (`zmdlogs decisions 543f --why-kept`). Unchanged. The Arcane agent
-  (round 31) adds: 543f 33.17 s, the replay lacks Kay's Combustion; af7c, a Nature stack before Arcane's 4.28 s
-  battle skill the replay lacks (not looked into here). The Liino agent (round 31): 9c13 ×1.10 and 2495 ×0.957 on
-  Liino's ultimate; Kay's Sweet Deal ATK listed 6× against the replay's 3× in 2495 (above: the replay fits more of
-  those hits than the log's count does).
+- **Fixed: Kay's touch salvages (G1)**, log-driven since round 32
+  (docs/journal/2026-12-02-07-round-32-kay-a-bash-with-no-enemy-there-a-battle-skill.md: trigger `touch_salvage`,
+  choices.ts loggedPickups). **Still possible:** a simulation's touches (none: the owner's play notes, weapons picked
+  up only when not using the battle skill, after three combos; a reading would need a rule for when).
+- **Fixed: 543f's 22.53 s bash** (a tail with no enemy there is cut before its first landing; same entry). What its
+  kept replay-only landings had offset: 543f −5.2% (offset undone), Arcane's 35.46 s Nature burst, Kay's 41.81 s and
+  Typhoeus's 47.05 s log-only: the Nature stack at Arcane's 34.47 s battle skill. **Ruled out:** Kay's forced burst
+  leaving a Nature stack (2495: no burst from her 54.70 s bash after her 53.41 s forced burst). **Still possible:**
+  Arcane's 32.18 s WILL touch Nature (test 33; the replay's window last opened at 11.73 s on Cryst, the 30.03 s Cryst
+  and Kay's Corrosion kept out by her cooldown, ready 31.47 s, press 31.57 s): docs/tried/2026-12-02-no-enemy-needed.diff.
+  543f's 33.17 s Combustion (round 31's Arcane agent) came with it: the 30.02 s bash's ticks now match from 32.08 s.
+- **Fixed: af7c's Nature stack before Arcane's 4.28 s battle skill**: Kay's bash, logged at 1.72 s with Stagger 10,
+  was placed on her leap's slot (same entry). **Decided: Sweet Deal's counts** (ATK listed 4–8× against the replay's
+  3×, Arts DMG 2–5 instances against 1): the damage says the replay's cap. `zmdlogs hits 2495 2ca3 9c13 af7c --layers
+  chr_0040_sweetpie:wpn_lance_0017.atk`: listed 4, implied 3 on 357 of 392 hits; listed 5, 3 on 151 of 192; Arts DMG
+  over her nine logs, implied 1 on 368 of 432 hits at one instance listed, 693 of 840 at two. The log reading caps a
+  layered buff at its kit's maximum already (logeffects.ts countedInstances); only the `differences` lines show the
+  listing's count. The Liino agent's 9c13 ×1.10 on Kay's ultimate: Tangtang's weaker spout Susceptibility (0.10) the
+  replay lacks (the controls lead), 101,097 with it against the logged 103,304.
 
 ## Purrchena: what her round left (2026-12-01)
 
@@ -575,11 +581,11 @@ What her kit reads right: her basic attacks, the combo hit, the forced Nature Bu
 - **The attribute nodes are fitted, not known:** af7c's 0 fits 36 of 56 with one clean hit (her hits sit under listed
   layers the replay and the log count alike); a weapon level 80 fits 34. **Still possible:** a lower weapon level
   instead (Sweet Deal's skills [9, 9, 4] allow 80–90). **Next:** a Kay log whose player has her nodes.
-- **543f 30.02 s: the bash ×2.06 (logged 60954), its leap hit ×0.67.** The cast at 22.53 s has no logged bash: the
-  replay keeps its tail (TAILKEPT `no-enemy`: no logged hit of anyone within 1.5 s), so its bash at 24.13 s uses the 3
-  naives, and the 30.02 s bash has none; the log's value fits 3 naives at 30.02 s. **Ruled out:** a bash with no target
-  keeping its naives (the data's FinishBuffAdvanced at frame 48 is on both sides of its IfElse). **Still possible:**
-  the 22.53 s cast cut before its frame 48 (another press or a dodge): the replay's tail rule, not her kit.
+- **Fixed: 543f 30.02 s, the bash ×2.06**: a tail with no enemy there is cut before its first landing
+  (docs/journal/2026-12-02-07-round-32-kay-a-bash-with-no-enemy-there-a-battle-skill.md).
+  **Still possible** (why the game's bash kept them): no target at frame 48, the sequence stopped at its
+  InterruptAction (no `alwaysNext`, unlike the DamageAction and IfElseAction after it), or the cast cut before frame 48;
+  the replay's result is the same.
 - **Fixed: af7c's Liino ×1.026**: Sweet Deal's ATK layers the replay lacked, from the SP of the combos landed on the
   4–6 m path (docs/journal/2026-12-01-04-kay-s-combo-paths-by-distance-the-salvage-fix-applied-af7c-s.md; `zmdlogs
   offsets af7c`: Liino +0.0%, 92% tight). Its OFFSETS_EXPLAINED entry is gone (none at e1ffdf5; round 27 moved the
@@ -591,16 +597,18 @@ What her kit reads right: her basic attacks, the combo hit, the forced Nature Bu
   shows Sweet Deal's ATK on every operator 22.9–24.4 s that the log doesn't list (fit the log 24 of 24). From 35.8 s on
   the log lists 4–6 instances of it where the replay has 2–3 (fit the log 70 of 75 on Arcane, Liino, Typhoeus), while
   in af7c the same counts (log 4–5, replay 3) fit the replay 90 of 102 on Typhoeus. **Still possible:** the three
-  logged ultimate hits pinned to the wrong cast, the SP's landing; for the later counts, a source of Kay's natural SP
-  the replay lacks in 2ca3 (its 28.43 s combo event has no logged landing, so the replay makes no cast and no SP; its
-  touch salvages at 37 and 50 s give no SP), or the listing's instance count (af7c says no).
+  logged ultimate hits pinned to the wrong cast, the SP's landing. The later counts are decided (round 32, "Tangtang,
+  Last Rite and Kay: what round 31 left"): the damage implies the cap of 3 on most hits; 2ca3's 70 of 75 read the
+  log's listing without the cap or under its touch salvages' Arsenal layers (37.69, 50.09 s, log-driven since then).
 - **543f 19.40 s: a combo 1.50 s before the replay's cooldown had it ready** (COOLDOWN, since her 4–6 m landing at
   20.21 s makes the cast): the log's events at 15.03 and 19.65 s are 4.62 s apart against her 6 s (combo level 12).
   **Ruled out:** Si's ultimate (9.21 s) cutting it: its cooldown cut is slot 0's (Typhoeus). **Still possible:**
   Typhoeus's ultimate stops (15.03, 18.34 s) holding the log's clock but not the cooldown's, the combo's own slow-down
-  (`influenceSkillCdTime` 0.25) read otherwise.
-- **Touch salvages and Picnic Snacks** (G1): 4 of 37 logged salvages aren't at a battle skill (2ca3 37 and 50 s, no
-  battle skill at all in that fight); the kit salvages only at the battle skill. The snacks' and talent 2's waffles' SP
+  (`influenceSkillCdTime` 0.25) read otherwise. Round 32: unchanged (`zmdlogs cooldowns 543f`: 4.50 s between the
+  placed casts, 1.70 s of it ultimate stops; Kay is in slot 2 of the fixture's team, so Si's cut needs the log's team
+  order not to be the squad's).
+- **Touch salvages and Picnic Snacks** (G1): the touch salvages are log-driven since round 32 (trigger
+  `touch_salvage`, choices.ts loggedPickups; a simulation has none). The snacks' and talent 2's waffles' SP
   is kit assumption `kay-pickups` (in-game test 114, 2026-12-01: each gives SP when picked up; `none` the default,
   `all` the upper bound: the owner, 2026-12-01, a pickup is rare and a detour that pauses basic attacks; when they're
   eaten is the assumption; Kay's three logs don't tell `none` from `all`: no TOPUP line differs). **What a detour
