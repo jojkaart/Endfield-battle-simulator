@@ -295,7 +295,7 @@ export function delayBursts(ctx: TimelineContext, st: TimelineState, events: rea
   if (!events.some((e) => delay(e) > 0)) return { state: st, now };
   // Which stops and slow-downs hold its delay (engine assumption burst-stops).
   const reading = engineReading(ctx.scenario, "burst-stops");
-  const holds = (op: string) => (x: TimelineState["slowdowns"][number]) => (reading === "ultimates" ? x.ultimate === true : x.exempt !== op || (reading === "all" && x.ultimate === true));
+  const holds = (op: string) => (x: TimelineState["slowdowns"][number]) => reading === "every" || (reading === "ultimates" ? x.ultimate === true : x.exempt !== op || (reading === "all" && x.ultimate === true));
   const later = events.flatMap((e): PendingBurst[] => {
     if (e.kind !== "burst" || delay(e) === 0) return [];
     const { frame: at, ...rest } = e;
