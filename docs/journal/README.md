@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-02: Round 33: Typhoeus, her 5th shot's hit-stop and Xaihi's ultimate at its stop's end](2026-12-02-13-round-33-typhoeus-her-5th-shot-s-hit-stop-and-xaihi-s.md)
 - [2026-12-02: Round 33 Arcane: Solemn Phalanx's INT buffs don't run once, the export stops listing them](2026-12-02-12-round-33-arcane-solemn-phalanx-s-int-buffs-don-t-run-once.md)
 - [2026-12-02: Improvement round 31: the measure's base and queue, views that hid, action readings, a pickup event](2026-12-02-10-improvement-round-31-the-measure-s-base-and-queue-views-that.md)
 - [2026-12-02: Hard 11's boss skills and Hard 33's slug shield fetched](2026-12-02-09-hard-11-s-boss-skills-and-hard-33-s-slug-shield-fetched.md)
