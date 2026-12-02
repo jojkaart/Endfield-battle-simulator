@@ -152,6 +152,10 @@ branch) for several in one run
 instead of chained measures (each also against the same code without it;
 `--set <file>:<CONST>=<value>` for a constant's value, also as a variant),
 `--split files|commits|hunks` for which part of a batch moved which log
+(a variant run prints the logs whose hidden holds it placed again: a
+rule on one clock moves others' hits through them; a run queued from a
+tree that moved on says so at its start, `--live` keeps its place and
+reads the tree then)
 (`hunks`: each diff hunk alone, a `split:<name>` comment joining a rule's
 hunks; a part whose replay threw is "not measured alone"; the refs are
 pinned at queue time; its
@@ -190,7 +194,9 @@ damage), `replay <fixture> --targets` (each landing's target; a pass's
 landing-target entries no landing took), `node
 scripts/probes/rossi/combo-crit-holds.ts` (an unlisted own buff's windows
 read from its holder's crit hits' damage, against rules of which stops
-hold it: the template for another unlisted buff), `clocks`
+hold it: the template for another unlisted buff), `clock --kit-buff
+owner:id [fixture…] --by-damage` (an unlisted buff's end from its
+holder's damage, against the replay's; `--verbose` each hit), `clocks`
 (each clock's lateness by stop kind; `--fit`: per combo, per episode or
 a share; `--around break`; `--json`), `replay <fixture> --sp` (each SP
 grant's source, each spend; TOPUP: a cast the replay's SP couldn't pay),
@@ -254,7 +260,9 @@ cast's own landing), `node scripts/cli-ab.ts <ref> --hits-zones <fixture>`
 <fixture…|--all> --operator <op>` (a kit trigger's own landings against
 the events that fired them), `holds <fixture> --steps <from>-<to>` (the
 hidden holds' per-frame steps); `efsim gamedata enemy <enemy|fixture>`
-(an enemy's tables and its stage's text: read it first for a stage log),
+(an enemy's tables and its stage's text, with a stage's candidate buffs
+by their keys: read it first for a stage log), `efsim gamedata stages
+--params <key|text>` (every stage with that param, its line filled),
 `efsim gamedata diff <old> <new>` (what a patch changes in the compiled
 data; `--buffs`),
 `gamedata tree <abilityentity_…>` (an entity's spawns); every view
@@ -314,7 +322,11 @@ In a git worktree (sub-agents' `.claude/worktrees/…`), run
 links the worktree's own packages, which the CLI refuses to run without.
 Vitest does it itself; the game data is found in the main checkout. After
 a merge that changes the data gitlinks or `packages/data/versions.json`,
-the main checkout runs `node scripts/fetch-data.ts`. Before
+the main checkout runs `node scripts/fetch-data.ts`. A new SkillData or
+BuffData glob in tables.json goes in one commit with the node types
+fetch-data then prints for packages/data/src/skillTypes.ts (`node
+scripts/fetch-data.ts --types`); a stage round that imports a new boss
+asks for its `buff_eny_<template>_*` glob too. Before
 merging a branch into `main`, run `node scripts/premerge.ts`
 (`scripts/premerge.sh` is the same: one exec of it): about 15–20 min
 (more under load and the lock's queue), so run it in the background with a
@@ -341,7 +353,8 @@ complex to verify"):
   needs a file; tests/done-line.test.ts checks). Commit messages: write `scratch/msg.txt`
   with the Write tool, then `git commit -F scratch/msg.txt -- <paths>`
   (one function's hunks of a file alone: `node scripts/commit-hunks.ts
-  <file> --function <name> -F scratch/msg.txt`) (by pathspec; `git mv` / `git rm` stage on their own, but only the
+  <file> --function <name> -F scratch/msg.txt`: it applies the hunks by
+  the index's lines and refuses a staged file that doesn't typecheck) (by pathspec; `git mv` / `git rm` stage on their own, but only the
   index's text: move first, edit after, and commit by the pathspecs of
   both folders, `-- docs/friction docs/friction-done`). Commit in a
   call of its own once the checks passed, never chained after them (`…
@@ -355,7 +368,9 @@ complex to verify"):
   open-problems.md). Write the file with the Write tool, then run it with
   one plain command. A field of a fixture or of a `--json` line: `jq`
   (installed; `jq '.hits[0]' fixtures/pending/zmdlogs-0c14*.json`), not
-  inline Python. File edits with the Write/Edit tools; a batch of
+  inline Python. File edits with the Write/Edit tools; edits to
+  TypeScript (template literals, backticks) never through sed: Edit or
+  scripts/edit.ts (sed only for a plain identifier); a batch of
   replacements (backticks and all): write `scratch/edits-<n>.txt` with the
   Write tool, then `node scripts/edit.ts scratch/edits-<n>.txt` (exact,
   all or nothing, the format in its header: `@@@ <path>`, then
@@ -403,7 +418,8 @@ complex to verify"):
   measure and team-ab fix the code when queued: keep editing meanwhile. Minutes of CPU (seed
   tables, `gear --rules`): `node scripts/with-lock.ts --name <job>
   <command>` (`--history [hours]`: what the queue's waits were spent
-  behind; `--kind single` for a single-threaded job: up to three run
+  behind; `--by-kind`: by waiter kind and the kind running meanwhile;
+  `--kind single` for a single-threaded job: up to three run
   side by side), one job per wrap, never a batch script, never inside
   `timeout`: a queue behind premerges and test suites (measure and
   `--kind short` jobs run beside long ones), an estimated wait and a
@@ -425,7 +441,9 @@ complex to verify"):
   Game-data questions: `efsim gamedata tree <id>` (`--path` for one
   subtree), `who <id>`, `find <type>`; whether the source has a file at
   all, fetched or not: `node scripts/data-ls.ts <text|glob>` (`--show
-  <path>` prints one; never `git -C data/…`).
+  <path>` prints one; never `git -C data/…`). A file not fetched, without
+  network rights: `node scripts/data-ls.ts --show <path> --local` ("not
+  local" names the glob to ask for).
 
 Hold-out logs live in `fixtures/holdout/`: never open, list or grep it
 (`.ignore`, fixtures/.ignore and tests/snapshots/.ignore keep ripgrep
@@ -475,7 +493,9 @@ modules": `node scripts/lead-files.ts --family <name>` prints one; `--split
 <agent>=<files|family:x>,…` flags a lead whose earlier fixes touched two
 agents' files: SHARED; it also prints per term the source files no agent
 holds: a question-first brief lists those as "may touch with a note" for
-every agent; split it by question, or name the shared hot files,
+every agent, and `--split` also prints the replay and placement
+families' files no agent holds: every brief lists them as "may touch
+with a note" by default; split it by question, or name the shared hot files,
 logcasts.ts or buffreplay.ts, in both briefs as "may touch with a note":
 an edit there is one function, committed alone, its message naming the
 other agent); where
