@@ -537,7 +537,7 @@ export function controlSpans(data: GameData, fx: LogFixture, placement: Placemen
     const k = effectiveKit(data, b);
     return k ? [k] : [];
   });
-  const c = controlSwaps(placement, assembleCasts(data, fx, placement, kits));
+  const c = controlSwaps(placement, assembleCasts(data, fx, placement, kits), kits);
   if (!c) return [];
   const points = [{ at: -Infinity, operator: c.first, evidence: c.firstEvidence }, ...c.swaps];
   return points.map((p, i) => ({ operator: p.operator, from: Number.isFinite(p.at) ? p.at : 0, to: points[i + 1]?.at ?? null, evidence: p.evidence }));
