@@ -53,9 +53,9 @@ and hold-outs unchanged. The held-back diff: 7b54 plain 151 → 171, mismatch 46
 2.5 → −9.7% (offset undone); shielded-targets `casts` on top of it 7b54 −9.7 → −11.4%, so `none` stays. Scoreboard
 (snapshots:update, docs/accuracy.md): several targets plain 77.2 → 78.5%, matched 88.4 → 88.6%, mismatch 10.6 →
 10.3%, |damage error| 5.0 → 4.9% (9c6e mixed, aff7 better); all but the hold-outs plain 85.7 → 85.8%, |damage error|
-1.6 → 1.5%; development, verified, earlier and hold-outs unchanged. After merging main (round 34 Kay: a capped kill
-judged by its uncapped value), against main's: several targets plain 77.2 → 78.5%, mismatch 10.9 → 10.7%, |damage
-error| 5.0 → 4.9%; all but the hold-outs plain 85.7 → 85.8%. No smoke or team-ab: no engine timing or kit
+1.6 → 1.5%; development, verified, earlier and hold-outs unchanged. After merging main (round 34 Kay and hit-stop),
+against main's: several targets plain 77.2 → 78.5%, matched 88.4 → 88.6%, mismatch 10.9 → 10.7%, |damage error| 5.0
+→ 4.9%; every other group as main's (the hit-stop merge's own snapshots: no verdict of mine moved). No smoke or team-ab: no engine timing or kit
 behaviour changed (the kit edit is a note).
 
 **Left:** the 79.85 s pair's split (the assignment's tie-break is the target hit last, not its HP left) and an HP
