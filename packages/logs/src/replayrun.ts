@@ -465,8 +465,8 @@ export function neededLossText(l: NeededLoss, fx: Pick<LogFixture, "hits">): str
 
 /**
  * tailCuts' guards, in the order it tries them: `variant` (a logged landing landed as another cast's), `fight-end`
- * (within TAIL_NEAR_MS of the log's last hit), `away` (the tail starts in an away stretch), `no-enemy` (no logged hit
- * after it), `landed` (a logged hit no cast holds stands for one of the tail's landings: its operator, one of the
+ * (within TAIL_NEAR_MS of the log's last hit), `away` (the tail starts in an away stretch), `landed` (a logged hit no
+ * cast holds stands for one of the tail's landings: its operator, one of the
  * landing's events, within TAIL_LANDED_FRAMES), `status` (a logged status hit of its operator stands for a status
  * landing the tail set off), `shown-free` (a logged hit of its operator's casts no cast holds, near the tail), `effect`
  * (a run the tail started that the log lists), `needed` (its cut tried, the replay lost a logged hit's landing:
@@ -474,8 +474,10 @@ export function neededLossText(l: NeededLoss, fx: Pick<LogFixture, "hits">): str
  * came before `shown-free`: the cast's
  * own last logged landing, logged a fraction of a ms past its frame's time, passed for another hit (143 of the
  * development logs' 217 TAILKEPT lines); what it kept that the log shows is what `landed` and `status` now read.
+ * Until round 32 a `no-enemy` guard (no logged hit of anyone within TAIL_NEAR_MS after the tail's first landing) kept
+ * the tail whole (31 TAILKEPT lines): such a tail is cut now, the frame before its first landing (tailCuts).
  */
-export const TAIL_GUARDS = ["variant", "fight-end", "away", "no-enemy", "landed", "status", "shown-free", "effect", "needed", "rounds"] as const;
+export const TAIL_GUARDS = ["variant", "fight-end", "away", "landed", "status", "shown-free", "effect", "needed", "rounds"] as const;
 export type TailGuard = (typeof TAIL_GUARDS)[number];
 
 /**
