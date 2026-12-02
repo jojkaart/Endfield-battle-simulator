@@ -120,6 +120,24 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
     },
   },
   {
+    id: "tick-snapshot",
+    question: "When does a kit's ticking hit with an ATK snapshot (KitHit.atkSnapshot: DamageAction takeAtkSnapshot, Rossi's bleed) take its owner's ATK: at its buff's application only, or again at each tick for the next one, as a Combustion does (combustion-snapshot `last-tick`)?",
+    default: "last-tick",
+    readings: {
+      application: "at the ticking buff's application only (timeline/actions.ts addBuff; the engine until round 35)",
+      "last-tick": "at its application, then again at each tick for the next one (timeline/advance.ts, the buffTick step)",
+    },
+  },
+  {
+    id: "combustion-snapshot-zones",
+    question: "What of its applier's side does a Combustion's tick keep from its snapshot (combustion-snapshot), and what does it read at the tick: is its DamageAction takeAtkSnapshot ATK only, as a kit tick's (KitHit.atkSnapshot, effects.ts ATK_SNAPSHOT_ZONES)?",
+    default: "atk",
+    readings: {
+      attacker: "the whole attacker side from the snapshot: ATK, DMG bonus, Amp, crit, Arts Intensity (effects.ts SNAPSHOT_ZONES; the engine until round 35)",
+      atk: "ATK only (and the attributes behind it) from the snapshot; DMG bonus, Amp, crit and Arts Intensity at the tick",
+    },
+  },
+  {
     id: "battle-sub-skills",
     test: "29",
     question: "Does a battle-type sub-skill's cast (SkillData normalSkillSubType 1: Si's Initial and Final Stroke, Liino's End Stance, Camille's, Mi Fu's and Purrchena's follow-ups) count as a battle-skill cast for triggers that listen by skill type (CheckSkillType [2]: Type 50 Yinglung's Edge, talents on a battle-skill cast)?",

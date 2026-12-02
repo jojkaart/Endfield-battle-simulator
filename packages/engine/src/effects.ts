@@ -76,6 +76,11 @@ export const SNAPSHOT_ZONES: ReadonlySet<Zone> = new Set(["atk", "attribute", "d
  */
 export const ATK_SNAPSHOT_ZONES: ReadonlySet<Zone> = new Set(["atk", "attribute"]);
 
+/** The zones a Combustion's tick keeps from its snapshot under a reading of the engine assumption combustion-snapshot-zones (`atk`: ATK_SNAPSHOT_ZONES, `attacker`: SNAPSHOT_ZONES). */
+export function combustionTickZones(reading: string): ReadonlySet<Zone> {
+  return reading === "atk" ? ATK_SNAPSHOT_ZONES : SNAPSHOT_ZONES;
+}
+
 /** What kind of damage a hit is: its skill type, or a reaction kind for reaction damage. */
 /** `none`: a hit of no skill type (some triggered hits, e.g. from weapons or gear sets). */
 export type HitKind = SkillType | "none" | "burst" | "reaction" | "combustionTick" | "lift" | "knockdown" | "crush" | "breach" | "shatter";
