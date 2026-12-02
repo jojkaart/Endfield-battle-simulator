@@ -1,0 +1,35 @@
+Si's Immobilization holds nothing (2026-12-02): her battle skill's control status without `freezes`, so it stops no enemy timer.
+
+Base: 411849cfb1d4182caba7239671002cb7e7f3a29d
+
+What it does: round 32 (the control-end lead) found that Tangtang's OLDEN STARE holds no enemy timer in the three
+logs that decide it (kit assumption tangtang-stare-freeze, default `none`), and in game 1.7 both freezes' BuffData
+lost the control-immune tag check for `countAsControlled`. This asks the same of Si's freeze (1 s, 1.5 s at P1):
+her kit's control application chr_0036_jsspsi_normal_skill_1 without `freezes`.
+
+Measured (measure --variant-patch on 41b2e22, against the plain tree of the same code): development plain 84.1 →
+84.3%, |damage error| 1.5 → 1.5%, 9 better (b6aa 264 → 268, c83c 575 → 583, f4d7 758 → 779, 9c0b, 9a80, f978,
+94e2, 8056, ad7f), 2 worse (1b17 −0.7 → −1.1%, 489c), 2 mixed (543f, f00d 842 → 867 plain, 0 → −0.5%); earlier 6
+better, 1 worse (0c14); several targets 7b54 2.7 → 4.7% worse; hold-out plain 73.3 → 73.8%, |damage error| 7.0 →
+7.4% (3 better, 4 worse). Both 1.6 and 1.7 logs move, so it isn't the 1.7 data change.
+
+Why dropped: the hold-out's damage error rises, 7b54 and 1b17 get worse, and b6aa, the log that once showed Si's
+freeze holding Xaihi's cryo_fragility (clock.ts freezeEnemy's evidence), now fits better without it: the freeze's
+evidence is old (2026-11-13) and wants re-reading log by log before a rule moves. What would make it work: a
+per-enemy reading (which enemies a `countAsControlled` dilation stops) or a per-buff one (which debuffs a freeze
+holds), each checked against the hold-out; the logs' Si Artful Intent ends (c3c7, 0c14, abfd) are the other side.
+
+diff --git a/packages/data/kits/operators/chr_0036_jsspsi.json b/packages/data/kits/operators/chr_0036_jsspsi.json
+index 654783a..a255768 100644
+--- a/packages/data/kits/operators/chr_0036_jsspsi.json
++++ b/packages/data/kits/operators/chr_0036_jsspsi.json
+@@ -516,8 +516,7 @@
+             {
+               "kind": "control",
+               "status": "immobilization",
+-              "durationKey": "static_duration",
+-              "freezes": true
++              "durationKey": "static_duration"
+             }
+           ],
+           "note": "Entity abilityentity_chr_0036_jsspsi_normal_skill_1 spawned at frame 9, its DamageAction at entity frame 6. Description: \"Si deals Cryo DMG and applies Artful Intent, Immobilization, and Cryo Infliction (or Heat Infliction if a Heat element operator is in Team Position 01) on the target.\" SaveCharTypeIdToIntBySquadSlot slotIndex 0 → SpellInfliction type 2 (Heat) or 0 (Cryo), both enabled (zmdlogs-40d9a3c1da37, Laevatain first: the log's Heat bursts at 7550 and 7663 ms show Si's 6565 ms hit inflicted Heat). Immobilization: BuffData normal_skill_hitstop (enemy TimeDilation layer 1 for static_duration 1 s, +0.5 at P1; tag −1065936627, which Jade Vessel keys on). Artful Intent before the damage so this hit is recorded too (zmdlogs-0eef2474a26f needs it)."

@@ -13,7 +13,7 @@ import { FPS } from "../units.ts";
 import type { Clock, Origin, PendingHit, Stacks, TimelineContext, TimelineState } from "./state.ts";
 import { COMBO_WINDOW_FRAMES, LINK_FRAMES } from "./rules.ts";
 import { panelAt, skillCosts, timingOf } from "./context.ts";
-import { controlImmune, heldFromNow, holdNewStatuses, rampRunsOn, shiftDebuffs, shiftEnemy, spareOf, statusesRunOn } from "./clock.ts";
+import { endControl, freezeEnemy, heldFromNow, holdNewStatuses, spareOf } from "./clock.ts";
 import { engineReading } from "../assumptions.ts";
 import { cooldownEnd, gainEnergy, gainSp, maxEnergy, rateProgress, rateReady, rebaseCooldowns, spGrantOf } from "./resources.ts";
 import { actionFrame, ownWindowSkills, playheadOf } from "./timing.ts";
@@ -119,33 +119,9 @@ export function runTriggers(ctx: TimelineContext, state: TimelineState, initial:
     // The engine's own reactions to an event (freezes, Lift stagger) happen once: for a hit's own status events
     // after its damage, not in the before-damage run, so buffs the hit applies are frozen with the enemy too.
     const engine = reactOnInitial || !first.has(e);
-    // A control status that freezes the enemy stops its clock and every debuff on it (overlapping freezes count once).
-    // A control-immune enemy (clock.ts controlImmune: listed per enemy from the logs) isn't frozen, but the freezing
-    // operator's own debuffs on it are still held (overlapping freezes of theirs count once). Frozen enemies:
-    // everyone's debuffs held fits the logs, b6aa15281db4 (Si's freeze ~37.8 s holds Xaihi's cryo_fragility: Si 89
-    // plain, 77 with only hers held), 489c0be3e162 (Arcane's will_burst ~45.5 s: Arcane 132 plain, 123 without),
-    // 791020039384 (Tangtang's stare: damage error −8.9%, −11.7% without). Immune ones: only the freezer's own,
-    // 4a64e58e75ad (eny_0134: Si's freeze holding Arcane's will_atk too halves Arcane's plain matches 64 → 32, Si 37 →
-    // 25), c3c735dbb022 (Chiliarch: holding Ardelia's Arts Susceptibility, Ardelia 139 → 122 plain), while Si's Artful
-    // Intent ends fit only with hers held (c3c7 0 / −4 / −15 ms against 0 / 971 / 949 unheld; 0c14fb3ce77d 1 / 5
-    // against 834 / 39; abfd4b7478ec, Rhodagn, now frozen whole: −318 / +7 / −174 against 1318 / 393 / 1174).
-    if (engine && e.type === "status" && e.event.kind === "control" && e.event.freezes) {
-      const end = e.frame + e.event.frames;
-      if (!controlImmune(ctx)) {
-        const lost = Math.max(0, end - Math.max(e.frame, st.enemyFrozenUntil));
-        const stagger = st.stagger;
-        const frozen = shiftEnemy(st, e.frame, lost, false);
-        const ramp = engineReading(ctx.scenario, "freeze-ramp");
-        const after = ramp === "held" ? frozen : ramp === "runs" ? rampRunsOn(st, frozen) : statusesRunOn(st, frozen);
-        st = { ...shiftDebuffs(after, e.frame, lost), enemyFrozenUntil: Math.max(st.enemyFrozenUntil, end) };
-        // The engine assumption `stagger-freeze` (test 110): whether the freeze holds a running Stagger's end too.
-        if (engineReading(ctx.scenario, "stagger-freeze") === "runs") st = { ...st, stagger };
-      } else {
-        const by = e.event.operator;
-        const lost = Math.max(0, end - Math.max(e.frame, st.enemyFrozenBy[by] ?? 0));
-        st = { ...shiftDebuffs(st, e.frame, lost, by), enemyFrozenBy: { ...st.enemyFrozenBy, [by]: Math.max(st.enemyFrozenBy[by] ?? 0, end) } };
-      }
-    }
+    // A control status that freezes the enemy stops its clock and every debuff on it (clock.ts freezeEnemy: the
+    // control-immune, the evidence, the record an early end gives back from).
+    if (engine && e.type === "status" && e.event.kind === "control" && e.event.freezes) st = freezeEnemy(ctx, st, e.event);
     // Lift and Knock Down deal no Stagger of their own beside the hit that applies them: the logs list one event on
     // both, its value the hit's (155 of 156 cases in 40 logs, 2026-11-11; Rossi's Lifts at 5, below any
     // 10 × (1 + AI/200)). The one exception (4e5e1390085e at 12219 ms: Estella's Lift 10 apart from her ultimate's 24)
@@ -344,6 +320,9 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
         }
         break;
       }
+      case "endControl":
+        st = endControl(st, a.status, frame);
+        break;
       case "link": {
         const n = Math.max(0, Math.round(evaluate(a.count ?? 1, ec())));
         const until = frame + Math.round(evaluate(a.seconds ?? LINK_FRAMES / FPS, ec()) * FPS);

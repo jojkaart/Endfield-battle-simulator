@@ -298,8 +298,11 @@ below ([review-2026-10.md](review-2026-10.md)).
   52.07 s Corrosion; not the default: e30b), 2495's 48.83 s burst her
   array's held past Liino's stop; done 2026-12-02 (round 31) 94e2's Last
   Rite Mirage (control from its landing, −6.0 → +1.7%), Tangtang's
-  ultimates at their presses (9c13, c703); next her stare's freeze ending
-  at a dive (an engine action), in-game
+  ultimates at their presses (9c13, c703); done 2026-12-02 (round 32) a
+  control ended early gives its held time back (`endControl`), Tangtang's
+  stare holds no enemy timer (`tangtang-stare-freeze` `none`: 2495, 9c13,
+  c703 better; test 37's Run B decides it); next what a freeze holds, re-read
+  per log (Si's without it: development better, hold-out worse), in-game
   tests 118 (Solemn Phalanx's INT buffs run once in three INT logs) and 33, more
   1.7 logs for Estella, Arcane INT, Yvonne, then retire 1.6;
   a new version at each patch (`efsim gamedata diff`).

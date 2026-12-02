@@ -227,7 +227,37 @@ export interface EnemyStatus {
   /** At most one of each physical status. */
   readonly physical: readonly ActivePhysical[];
   /** Control statuses (Immobilization, …), at most one of each. */
-  readonly controls: readonly { readonly status: string; readonly appliedAt: number; readonly expiresAt: number; readonly operator: string }[];
+  readonly controls: readonly EnemyControl[];
+}
+
+/** A control status on the enemy (HitApplication `control`). */
+export interface EnemyControl {
+  readonly status: string;
+  readonly appliedAt: number;
+  readonly expiresAt: number;
+  readonly operator: string;
+  /** What its freeze held, when it froze the enemy (timeline/clock.ts freezeEnemy): an early end gives it back (endControl). */
+  readonly freeze?: HeldFreeze;
+}
+
+/**
+ * What a freeze held (timeline/clock.ts freezeEnemy), so that its control's end before its time (TriggerAction
+ * endControl: Tangtang's OLDEN STARE at a dive) gives the enemy the held time back from then (clock.ts endControl).
+ * Its times move with the enemy's clock (clock.ts shiftEnemy), as the timers it names do.
+ */
+export interface HeldFreeze {
+  /** The freeze's start: the enemy-target buffs applied by then were held (those applied later weren't). */
+  readonly from: number;
+  /** Its end. */
+  readonly until: number;
+  /** On a control-immune enemy: only this operator's debuffs were held, nothing of the enemy's own. */
+  readonly owner?: string;
+  /**
+   * The enemy's own timers it held, each by where it lives (`vulnerable`, `infliction`, `stagger`, `physical:<status>`,
+   * `status:<status>`, `control:<status>`) and its end after the hold: one whose end changed since (refreshed by a later
+   * application) is no longer the held one. `ramp`: a reaction status whose ramp (appliedAt) the freeze held too.
+   */
+  readonly timers: readonly { readonly what: string; readonly at: number; readonly ramp?: true }[];
 }
 
 export const NO_STATUS: EnemyStatus = { infliction: null, statuses: [], vulnerable: null, physical: [], controls: [] };
@@ -509,7 +539,7 @@ export function applyToEnemy(
   if (app.kind === "control") {
     const frames = Math.round((app.durationKey ? skillValue(app.durationKey) : (app.seconds ?? 0)) * FPS);
     if (frames <= 0) throw new EngineError(`control status ${app.status}: ${frames} frames`);
-    const c = { status: app.status, appliedAt: frame, expiresAt: frame + frames, operator };
+    const c: EnemyControl = { status: app.status, appliedAt: frame, expiresAt: frame + frames, operator };
     return {
       state: { ...s, controls: [...s.controls.filter((x) => x.status !== app.status), c] },
       events: [{ kind: "control", frame, operator, status: app.status, frames, freezes: app.freezes === true }],

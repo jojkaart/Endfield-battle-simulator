@@ -375,18 +375,10 @@ Round 31 (docs/journal/2026-12-02-02-round-31-tangtang-last-rite-and-kay-control
 Mirage (control from its landing), 9c13's and c703's ultimates (the early wave out of the realignment, the stares on
 the world's clock) and 9c13's battle-skill tick across the stop. What stays:
 
-- **Tangtang's stare freeze.** Her OLDEN STARE Immobilizes and (on an enemy that isn't control-immune) freezes the
-  enemy for its 4 s (`display_duration`); after a dive the game's entity jumps past its aura (to frame 128), so the
-  freeze ends at the dive, but the kit can't end a control early (no such action). Her spout Susceptibility shows it:
-  the replay keeps the 0.15 instance to 54.73 s in 2495 (log: to 49.42 s, a 0.10 from 50.31 s), to 57.87 s in 9c13
-  (log: to 45.53 s, a 0.10 from 45.65 s) and the 0.10 to 93.53 s in c703 (log: to 89.20 s, a 0.05 from 89.33 s);
-  `zmdlogs replay <fx> --trace-buff chr_0027_tangtang:spout_susceptibility_3` shows the 4 s (+120 frames) at the stare.
-  Without any freeze 9c13's end comes to 45.53 s exactly and 2495's to about 49.6 s; the freeze to the dive (1.35 s,
-  1.13 s) leaves 9c13 1.4 s and 2495 0.8 s long. **Still possible:** the freeze ending at the dive (an engine action
-  ending a control and giving the enemy's held timers back: model.ts, timeline/actions.ts, status.ts; not this
-  round's files); no freeze on these bosses at all (`control-immunity`: neither Tower boss is listed). The weaker
-  instances themselves are in the kit since round 31 (every Waterspout tick tries again while its cast has none:
-  normal_skill_water_projhit_1's limitSkillCastId check); they come once the stronger ends in time.
+- **Tangtang's stare freeze:** fixed in round 32
+  (docs/journal/2026-12-02-08-round-32-tangtang-a-control-ended-early-gives-its-held-time.md): an engine action ends a
+  control early and gives the held time back (`endControl`), and the stare holds no enemy timer by default (kit
+  assumption `tangtang-stare-freeze` `none`). Open points: "Freezes: what round 32 left" below.
 - **94e2's Riot Bringer spouts after 42.43 s** (8 replay-only, +1.8%) and its 44.40–45.47 s battle-skill pairs: the
   log has one spout of two from 42.43 s and none 43.0–43.7 s, Ruan Yi rushing (her guard, the boss leaving at 45.71 s);
   positions, no rule.
@@ -420,6 +412,35 @@ the world's clock) and 9c13's battle-skill tick across the stop. What stays:
   layered buff at its kit's maximum already (logeffects.ts countedInstances); only the `differences` lines show the
   listing's count. The Liino agent's 9c13 ×1.10 on Kay's ultimate: Tangtang's weaker spout Susceptibility (0.10) the
   replay lacks (the controls lead), 101,097 with it against the logged 103,304.
+
+## Freezes: what round 32 left (2026-12-02)
+
+Round 32 (docs/journal/2026-12-02-08-round-32-tangtang-a-control-ended-early-gives-its-held-time.md) built the end
+of a control before its time (`endControl`; clock.ts freezeEnemy records what a freeze held, endControl gives it
+back) and found that Tangtang's stare holds nothing in the logs that decide it.
+
+- **Ruled out:** the stare holding the enemy's timers its 4 s (the replay kept 9c13's 0.15 Susceptibility 12 s past
+  its logged end) and holding them until the dive (the data: the dive's jump past the first aura finishes the
+  debuff, the aura of entity frames 128–136 puts it on 8 frames more). From the spout Susceptibility's logged ends
+  (the last listing of the stronger instance and the weaker's first, `zmdlogs replay <fx> --trace-buff
+  chr_0027_tangtang:spout_susceptibility_3` for the replay's holds), the hold the stare can have had is 0–0.12 s in
+  9c13 (Tower 21; at its dive 1.35 s in), 0.19–0.51 s in 2495 (Tower 24; 1.33 s) and 0.30–0.43 s in c703's second
+  stare (Tower 24; 1.33 s): the dive reading's 1.4–1.6 s also keeps 9c13's stronger instance past the spout ticks, so
+  its weaker one never starts and the 54–58 s hits lose 0.10 (`measure --hits`). Every Tangtang stare of the
+  development logs ends with an early wave (a dive), 1.2–1.4 s after its first stare except 7910's and b7b3's (stops
+  between); none shows the no-dive case.
+- **Still possible:** (a) these bosses ignore the stare's dilation: game 1.7 replaced both freezes' control-immune
+  tag check (188749032, 1.6) with `countAsControlled` on the dilation (`diff` of the two pins' BuffData
+  buff_chr_0027_tangtang_ultskill_debuff and buff_chr_0036_jsspsi_normal_skill_hitstop), and all three deciding logs
+  are 1.7 bosses (rank 1 and 4); 7910 (1.6, Tower 15, the stare running its whole 4 s before Liino's stop) fits a
+  little better without the freeze too (damage 2.3 → 1.9%, plain −1); (b) a freeze holds the enemy's own timers but
+  not the operators' debuffs on it. Si's freeze measured without its hold
+  (docs/tried/2026-12-02-si-immobilization-holds-nothing.diff): 9 development logs better on 1.6 and 1.7 alike (b6aa, the log that once showed it holding
+  Xaihi's debuff, among them), but the hold-out's |damage error| 7.0 → 7.4% and 7b54, 1b17 worse: the freeze's
+  evidence (clock.ts freezeEnemy, 2026-11-13) wants re-reading per log before a rule moves. In-game test 37's
+  Tangtang Run B (no dive, a dummy) decides whether the stare holds anything on an enemy that can be frozen.
+- c627 (hdg011, 1.7) got 0.1 point worse without the stare's hold (−1.2 → −1.3% on main after the stages round, no
+  verdict moved).
 
 ## Purrchena: what her round left (2026-12-01)
 
