@@ -97,7 +97,10 @@ there first the test files naming the changed function, `rg -l '<name>'
 tests`, and `related` once before premerge), and `npm run
 lint:changed` (ESLint on the files changed since `main`, seconds, and the
 assumption registries' tests when a registry changed, the fakeReplay tests
-and the typecheck when BuffReplay or tests/helpers/replay.ts changed).
+and the typecheck when BuffReplay or tests/helpers/replay.ts changed, and
+a changed kit file's game buffs whose applying hits or triggers changed
+(scripts/kit-appliers.ts: the log check reads a game buff's appliers, so
+a log-only correction takes a kit buff of its own)).
 After a
 change to the engine's timing rules (packages/engine/src/timeline/, kit
 timing): `npm run smoke` (under 2 min: kit tests, loop searches, the
@@ -140,9 +143,14 @@ To try an idea, measure instead: `npm run measure [-- --with <op>]`
 (about a minute for every log, writes only `scratch/measure/`; a
 measure of at most three logs named with `--logs` runs at once, outside
 the test lock; a measure whose answers are kept (scripts/answer-cache.ts:
-by code, fixture, readings and job, every worktree's) skips the lock too,
+by code, fixture, readings and job, every worktree's; a change to
+scripts/measure-worker.ts: tests/answer-cache.test.ts says whether to
+bump scripts/measure-format.ts ANSWER_FORMAT (an answer computed
+differently) or not (a new describing extra)) skips the lock too,
 and a base measured before costs nothing (`--fresh` measures again); a
-`--variant-patch` of kit files only replays the logs with that kit; `--at
+`--variant-patch` of kit files only replays the logs with that kit, and a
+`--variant` of readings alone only the logs whose plain run read one of
+them (a reading never read runs the same replay); `--at
 <ref>` / `--base <ref>` for other commits' code, `--assume <id>=<r>` for
 an open reading, `--variant <id>=<r>` (repeatable; `--variant-patch
 <diff>`, repeatable, for several patches on one base, one base run;
@@ -202,7 +210,8 @@ a share; `--around break`; `--json`), `replay <fixture> --sp` (each SP
 grant's source, each spend; TOPUP: a cast the replay's SP couldn't pay),
 `replay <fixture> --windows <operator>` (a combo's windows: what opened
 or refreshed each and by what, an event its cooldown kept out, each
-press with the window it found), `decisions` (COOLDOWN: a cast before
+press with the window it found, the logged press and the hits at its
+ms), `decisions` (COOLDOWN: a cast before
 the replay's own cooldown had it ready; LOST: a logged crit or reaction
 level no landing took, a moved landing's lost facts), `casts <fixture>
 --passes` (each placement pass's casts and the stops pass 2 read), `casts
@@ -227,12 +236,16 @@ decide: measure names the moved logs whose rolls a change re-dealt),
 `totals --side log|replay --several` (the several-target fights' own
 ranking),
 `totals --all --side log|replay` (what is still one-sided), `efsim
-gamedata curve <id> --frame n` (a dilation's curve), `holds --dropped --all`, `away
+gamedata curve <id> --frame n` (a dilation's curve), `holds --dropped --all`,
+`holds <fixture> --against <id>=<r>` (which units and bounds a reading
+moved: the rule or the placement?), `away
 <fixture…|--all>` (an away stretch's clocks: a pause or a phase), `hits
 <fixture> --against-hit <s>` (a hit's zones against a neighbour's), `ends
 <fixture> [--at <s>]` (which listed buffs end at a moment, which go on),
 `stack <owner:stack> <fixture…|--all> [--at-cast <re>]` (a kit stack's
-value at each cast), `casts --choices` (a late join's rule, REALIGN),
+value at each cast), `casts --choices` (a late join's rule, REALIGN,
+and why a landing didn't join its key's running cast: "not joined to …",
+each failed condition),
 `replay` (TAILKEPT: a tail a guard kept), `decisions <fixture>
 --why-kept` (per kept tail, the replay with it cut: which logged hits
 lose their landing), `hits <fixture…> --layers <owner:id>` (a layered kit
@@ -245,8 +258,11 @@ buff: the log's count, the replay's, the value's), `statuses <fixture>
 operator's stops out), `clocks --breaks`, `casts --event-lags --all`
 (each operator's event lag by skill kind: check before calling a press
 late), `replay <fixture> --trace-trigger <spec> --against-starts <buff>`
-(a trigger's firings against the log's starts of its buff); which view
-answers a question: `zmdlogs which "<question>"`; `efsim gamedata handlers
+(a trigger's firings against the log's starts of its buff; a replay-only
+firing inside a logged run: "refresh fits" or "not kept"); which view
+answers a question: `zmdlogs which "<question>"`; `zmdlogs <view> --help`
+prints that view's lines; progress lines go to stderr, `--json` stdout is
+JSON lines only (`2>/dev/null` where a tool merges them); `efsim gamedata handlers
 abilityEvent <n>` (every listener of one event, ALL DISABLED where
 nothing runs),
 `hits <fixture> --same-listing <s>` (the nearest hits with the same
@@ -436,7 +452,9 @@ complex to verify"):
   scripts/runstate.ts` says which run was in flight, at which code, and
   whether it finished; `node scripts/runstate.ts --where` adds the
   branch, the commits beyond main, the uncommitted paths and each run's
-  output tail and EFSIM-DONE line, in one call.
+  output tail and EFSIM-DONE line, in one call; `--rerun` prints each
+  interrupted run's command line with a new output file, to start again
+  in background mode.
 - Timing claims: `npm run bench -- "<cmd A>" "<cmd B>"` (alternating runs,
   CPU seconds and load), never two runs at different times. Another
   commit's code beside this one: `node scripts/at-commit.ts <ref>
@@ -532,7 +550,10 @@ a snapshot key that only describes, when snapshots:update says "keys added
 only" and "No log's verdicts moved"; its summary names the keys. The new
 backlog: `node scripts/friction.ts carry <backlog> <n,…|none> --lists
 [--park <n,…>] [--unpark <words>]` (`--unpark`: a parked point a new report
-hits, its full text on stderr).
+hits, its full text on stderr). A round's commit messages name the
+report's point by its slug ("the round-31-arcane report point 2", "round
+29's own report point 1"): `friction.ts outcomes … --commits
+<base>..HEAD` fills the outcomes' "done (<hashes>)" from them.
 
 ## Data and reference code
 
