@@ -632,9 +632,10 @@ attack-4 twins).
 7b54's 47.18–48.06 s twins are Yinglung's Edge, 2 layers where the replay counts 3: Si's 33.15 s press, 0.2 s after
 the 32.94 s kill of the slug her 29.50 s Artful Intent was on, isn't an Initial Stroke (inkhurteffect at the death,
 no Inksoul yet: the ink phantom takes her linkline and the slot moves on to Final Stroke). Built as a `targetDeath`
-trigger giving her the Inksoul, held back for Si's kit (docs/tried/2026-12-02-si-death-linkline.diff: 7b54 plain
-151 → 171, mismatch 46 → 36, per-hit 5.70 → 4.70%, its total 2.5 → −9.7%, an offset undone: the shielded casts'
-replay-only 6.9 points no longer cancel its log-only landings). **Ruled out:** battle-sub-skills `main-only` (every
+trigger giving her the Inksoul (Si's `death_linkline`, applied after the merge:
+docs/journal/2026-12-02-19-si-s-press-after-a-carried-death-is-no-initial-stroke.md: 7b54 plain 151 → 160, mismatch 48
+→ 36, per-hit 5.70 → 4.95%, its total 2.7 → −9.5%, an offset undone: the shielded casts' replay-only points no longer
+cancel its log-only landings). **Ruled out:** battle-sub-skills `main-only` (every
 Si combo in the development logs, scripts/probes/edge/layer-combos.ts: it breaks 8 that fit, c83c 9.50, 36.25,
 82.80 s, 0c14 122.5, e989 7.39, c779 65.41, 8056 143.5, f4d7 116.9, and fixes only 7b54 47.18 s); a press past 20 s
 of her battle skill's hit as the ending press, no Initial Stroke (docs/tried/2026-12-02-pull-within-20s.diff: 7b54
@@ -680,7 +681,7 @@ assignment takes the target hit last, not its HP left), 6339's two 19.91 s Inkso
 11.31 s twins (+33,281 / −33,285), 29.26 / 35.70 s (∓12k), 7b54's
 and f574's larger ones; an HP check in the assignment (a fixture's per-target HP, or total over kills).
 
-**Next:** the held-back Si diff applied, then 7b54's log-only landings it uncovers; the HP check above; 7b54's 31.89 s
+**Next:** 7b54's log-only landings the Si trigger uncovered (−9.5%); the HP check above; 7b54's 31.89 s
 combo's Jade Vessel.
 
 ## Fight-wide factor stretches and element-less log buffs (2026-11-28)

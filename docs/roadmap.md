@@ -318,7 +318,8 @@ below ([review-2026-10.md](review-2026-10.md)).
   (6339 −4.5 → +0.2%, the row 6.1 → 5.0%) and the shielded slugs' casts a reading (shielded-targets, default `none`);
   done 2026-12-02 (round 34) a unit by its latest instance (9c6e per-hit 4.70 → 3.49%), each target's hits checked
   against its HP (scripts/probes/targets/target-hp.ts), 7b54's 47 s combo's Edge (a press after a carried death is no
-  Initial Stroke: held back for Si's kit, docs/tried/2026-12-02-si-death-linkline.diff); next that diff, an HP check in
+  Initial Stroke: Si's `death_linkline`, applied after the merge; 7b54 −9.5%, an offset undone); next 7b54's log-only
+  landings, an HP check in
   the assignment (9c6e's 79.85 s pair), 7b54's 31.89 s Jade Vessel.
 - **Standing lists** (details): log check leads, kit values from the data,
   engine, food, process.

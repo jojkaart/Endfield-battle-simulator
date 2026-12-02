@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-02: Si's press after a carried death is no Initial Stroke](2026-12-02-19-si-s-press-after-a-carried-death-is-no-initial-stroke.md)
 - [2026-12-02: Round 34 (several targets): Yinglung's Edge in the slug fights, units by their latest instance](2026-12-02-18-round-34-several-targets-yinglung-s-edge-in-the-slug-fights.md)
 - [2026-12-02: Round 34: a hit-stop holds its hitter's clock (Typhoeus's 5th arrow, her next press)](2026-12-02-17-round-34-a-hit-stop-holds-its-hitter-s-clock-typhoeus-s-5th.md)
 - [2026-12-02: Round 34, Kay: a capped kill judged by its uncapped value, a kept cast's jumps](2026-12-02-16-round-34-kay-a-capped-kill-judged-by-its-uncapped-value-a.md)
