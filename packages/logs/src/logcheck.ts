@@ -936,7 +936,7 @@ export function checkLog(data: GameData, fx: LogFixture, opts: CheckLogOptions =
      * Every reading of one version of the hit (the replay's, or the log's): the first that matches (its assumptions), and
      * how many readings gave a value and how many of them matched (all are tried, so a match's strength shows).
      */
-    const search = (version: LogHit, decided: ReadonlySet<string>, snapshotOf: LogHit | null): { first: { predicted: number; assumptions: Assumption[] } | null; tried: number; matching: number; corrosionBracket: () => boolean } => {
+    const search = (version: LogHit, decided: ReadonlySet<string>, snapshotOf: LogHit | null, zones = tickZones): { first: { predicted: number; assumptions: Assumption[] } | null; tried: number; matching: number; corrosionBracket: () => boolean } => {
       let first: { predicted: number; assumptions: Assumption[] } | null = null;
       let tried = 0;
       let matching = 0;
@@ -1049,7 +1049,7 @@ export function checkLog(data: GameData, fx: LogFixture, opts: CheckLogOptions =
       const readingsOf = (c: Candidate, variant: Variant): { assumptions: Assumption[]; r: { exact: number } }[] => {
         const loggedMods = (category: HitCategory) =>
           snapshotFrom
-            ? [...logModifiers(data, c.effects, category, caps).filter((m) => !tickZones.has(m.zone)), ...logModifiers(data, snapshotFrom.effects, category, caps).filter((m) => tickZones.has(m.zone))]
+            ? [...logModifiers(data, c.effects, category, caps).filter((m) => !zones.has(m.zone)), ...logModifiers(data, snapshotFrom.effects, category, caps).filter((m) => zones.has(m.zone))]
             : logModifiers(data, c.effects, category, caps);
         // Stagger as the log lists it (buff_common_poise_break_damage_taken_scale), through the pipeline's own Stagger
         // (DamageOptions.staggered: its multiplier and the modifiers limited to Staggered enemies), not the log's ×1.3 entry.
@@ -1142,6 +1142,15 @@ export function checkLog(data: GameData, fx: LogFixture, opts: CheckLogOptions =
         const buffs = [...setHere].sort();
         return fallback(byLog.first, readings, `${byEngineHit ? `${engineWhy}; ` : ""}replay: ${buffs.join(", ")}`, buffs);
       }
+    }
+    // A Combustion tick that fits the log's listing only with its whole attacker side from its snapshot (the other reading
+    // of combustion-snapshot-zones; 4e5e 68.45 s, Camille's tick with her talent's fifth Heat DMG layer, which its own
+    // listing lacks): the fallback, labelled with that reading.
+    const whole = combustionTickZones("attacker");
+    if (applied && whole !== tickZones) {
+      const bySide = search(hit, decided, snapshotOf(asReplayed, hit), whole);
+      readings = { tried: readings.tried + bySide.tried, matching: bySide.matching };
+      if (bySide.first) return fallback(bySide.first, readings, `${byEngineHit ? `${engineWhy}; ` : ""}a Combustion tick's whole attacker side from its snapshot (combustion-snapshot-zones attacker)`);
     }
     const nearest = predicted[0] ?? 0;
     // A stage-scaled kill's last hit without an uncapped value may be the HP left: above it, it can't be judged.

@@ -235,14 +235,18 @@ describe("Wulfgard's equipment kits", () => {
     const ticks = (s: TimelineState) => s.hits.filter((h) => h.operator === W && h.skillId === "reaction:combustionTick");
     const s = run(scenario({}, {}, true), [fluorite("normal_skill"), op("combo_skill")]);
     expect(ticks(s).length).toBeGreaterThan(0);
-    for (const t of ticks(s)) {
-      expect(from(t, "Rational Farewell").map((m) => m.value)).toEqual([expect.closeTo(0.448, 6)]);
-      expect(from(t, "Scorching Fangs").map((m) => m.value)).toEqual([expect.closeTo(0.3, 6)]);
-    }
-    // His ultimate's forced Combustion (a trigger's application, 45 frames in): Scorching Fangs, which it gives.
+    for (const t of ticks(s)) expect(from(t, "Rational Farewell").map((m) => m.value)).toEqual([expect.closeTo(0.448, 6)]);
+    // Scorching Fangs at every tick but the last, which comes as both end (its Heat DMG read at the tick; no log shows a
+    // last tick under it: c7790d76a4f0's ticks at 11.67 / 12.61 s and 23.9–32.1 s are earlier ones).
+    expect(ticks(s).flatMap((t, i) => (from(t, "Scorching Fangs").length ? [] : [i]))).toEqual([ticks(s).length - 1]);
+    // His ultimate's forced Combustion (a trigger's application, 45 frames in): Scorching Fangs, which it gives. Its
+    // Heat DMG is read at each tick (combustion-snapshot-zones `atk`): every tick while it lasts (10 s, as the
+    // Combustion: the last tick comes as both end); under `attacker`, kept from the snapshot to the last tick.
     const ult = run(scenario({}, full), [op("ultimate_skill")], 400);
     expect(ticks(ult).length).toBe(10);
-    for (const t of ticks(ult)) expect(from(t, "Scorching Fangs").map((m) => m.value)).toEqual([expect.closeTo(0.3, 6)]);
+    for (const t of ticks(ult).slice(0, -1)) expect(from(t, "Scorching Fangs").map((m) => m.value)).toEqual([expect.closeTo(0.3, 6)]);
+    const whole = run(scenario({}, { ...full, options: { ...example.options, assume: { "combustion-snapshot-zones": "attacker" } } }), [op("ultimate_skill")], 400);
+    for (const t of ticks(whole)) expect(from(t, "Scorching Fangs").map((m) => m.value)).toEqual([expect.closeTo(0.3, 6)]);
   });
 
   it("a Combustion's own hit takes the ATK its application gives (Rational Farewell), not the Heat DMG (Scorching Fangs) unless already active", () => {
