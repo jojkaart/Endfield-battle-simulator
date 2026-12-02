@@ -21,7 +21,10 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   [docs/roadmap-details.md](docs/roadmap-details.md)).
 - Keep [docs/open-problems.md](docs/open-problems.md) current: for each
   unexplained accuracy problem, what is ruled out and what is still possible.
-  Diagnosis briefs ask for both. A fixed item shrinks to one line naming
+  Diagnosis briefs ask for both. A buff the log stops listing is checked
+  by damage (`zmdlogs kit-lanes --kit-buff owner:id`, `listing`, `clock
+  --by-damage`) before a brief calls it absent in the game (round 33:
+  Solemn Phalanx's INT buffs were an export gap). A fixed item shrinks to one line naming
   its journal entry; its open points move to the round's "Still possible".
 - Before a session ends (or after a significant milestone), add a short
   journal entry: goal, what was done, decisions and why, dead ends or
@@ -73,12 +76,17 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   `docs/design/<topic>.md`. `node scripts/check-links.ts` (a test runs it)
   checks that relative doc links resolve.
 - A module split is a move: `node scripts/split-module.ts <file.ts> --to
-  <new.ts>=<name>,… [--dry-run]` (`--reexport` beside another agent's
+  <new.ts>=<name>,… [--dry-run]` (it adds the new files to their
+  source's lead-files families; `--reexport` beside another agent's
   files: no importer changes, the original re-exports the moved names
   until the merge), then `npm run measure -- --base HEAD`
   (no log moves). A quicker first check of any behaviour-preserving move:
   `node scripts/identity.ts --base HEAD` (the compiled data and every
-  log's replay record hashed at both, about 4 min, the hold-outs a count).
+  log's replay record hashed at both, about 4 min, the hold-outs a count;
+  `--assume <id>=<r>`: both sides under a reading; `--kit-readings
+  changed`: each changed kit's other readings on its logs; a differing
+  data line names the sections and kits, "notes only" where only notes
+  moved).
 
 ## Correctness
 
@@ -273,7 +281,14 @@ listing: check a listing lead there first), `boundaries` (a boundary
 rule's base rate), `replay --trace-stack owner:stack`, `replay <fixture> --trace-buff
 owner:id` (each change of a kit buff's expiry and the step that made
 it: a freeze's +frames), `replay --kit-buff
-<b> --against-lanes` (each pair's ends: ENDS DIFFER), `offsets --all
+<b> --against-lanes` (each pair's ends: ENDS DIFFER, with the disputed
+span by the holder's damage), `kit-lanes --kit-buff owner:id
+<fixture…|--all>` (the same over many fights), `listing
+<fixture…|--all>` (where a log's listing thins out: engine-only kit
+buffs on by damage), `casts --gaps <op> <fixture…|--all>` (each landing
+against its own cast and the previous one: which anchor is constant),
+`hits --at-breaks <ms>` (the hits at each break's ms and after it),
+`hits --help` (every `--json` field), `offsets --all
 --bound` (the factor interval that fits every clean hit within ±1),
 `decisions --all` (TAILKEPT by guard: `[shown-own]` a tail kept on the
 cast's own landing), `node scripts/cli-ab.ts <ref> --hits-zones <fixture>`
@@ -418,7 +433,11 @@ complex to verify"):
   Write tool, then `node scripts/edit.ts scratch/edits-<n>.txt` (exact,
   all or nothing, the format in its header: `@@@ <path>`, then
   `<<<<<<<` old `=======` new `>>>>>>>` blocks; `<<<<<<< end` appends,
-  closing at the next `@@@` line or the file's end).
+  closing at the next `@@@` line or the file's end). A kit's structure
+  (a trigger's action moved or merged, a member set or deleted): `node
+  scripts/kit-edit.ts <kit> <path> --set|--delete|--insert|--move` (a
+  jq-like path, `[id=…]`; only the changed node's lines rewritten, in the
+  file's style).
   `npm test` flags a doc with that damage's shapes (scripts/check-links.ts
   damagedText); `node scripts/bash-guard.ts --check '<cmd>'` says whether
   a command is one of the forbidden forms, and the same script runs as a
@@ -500,8 +519,11 @@ out from any root, several roots included; `grep -r` needs `--exclude-dir=holdou
 nor diff or open `tests/snapshots/log-verdicts-holdout.json` (their verdicts;
 `scripts/accuracy.ts --compare` gives the aggregates), nor list or open
 node_modules/.cache/efsim/zmdlogs/ (every cached battle's raw detail,
-the hold-outs' too: `efsim zmdlogs raw <fixture>` reads one development
-log's). Git names files too:
+the hold-outs' too: `efsim zmdlogs raw <fixture>` (`--lanes`: its lane
+types, sources and targets) reads one development log's;
+scripts/bash-guard.ts refuses a command naming that cache,
+fixtures/holdout or the verdict snapshot, but an excluding pathspec,
+`git add`, a quiet commit or a checkout). Git names files too:
 after a commit that touched `fixtures/holdout/`, no `git status`, `git
 diff --stat|--name-only`, `git show --stat`, `git log --stat` or `git
 merge` with its diffstat over it without `-- . ':!fixtures/holdout'` (or
@@ -540,9 +562,7 @@ shares one function as "may touch with a note", as it does logcasts.ts
 and buffreplay.ts) (and by family: replay, placement, check,
 holds, views, timeline), so a split by files sees where the causes
 tend to live; a brief lists files, never a family of them ("the replay
-modules": `node scripts/lead-files.ts --family <name>` prints one;
-packages/logs/src/ultimateevent.ts belongs to the placement family, not
-yet in lead-files' lists: the round-33-typhoeus report point 3; `--split
+modules": `node scripts/lead-files.ts --family <name>` prints one; `--split
 <agent>=<files|family:x>,…` flags a lead whose earlier fixes touched two
 agents' files: SHARED; it also prints per term the source files no agent
 holds: a question-first brief lists those as "may touch with a note" for
