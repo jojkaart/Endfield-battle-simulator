@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-02: Round 33 (stages): Hard 11's phase start stays the log's, Hard 33's slug shield decides test 119](2026-12-02-11-round-33-stages-hard-11-s-phase-start-stays-the-log-s-hard.md)
 - [2026-12-02: Improvement round 31: the measure's base and queue, views that hid, action readings, a pickup event](2026-12-02-10-improvement-round-31-the-measure-s-base-and-queue-views-that.md)
 - [2026-12-02: Hard 11's boss skills and Hard 33's slug shield fetched](2026-12-02-09-hard-11-s-boss-skills-and-hard-33-s-slug-shield-fetched.md)
 - [2026-12-02: Round 32, Tangtang: a control ended early gives its held time back; the stare holds no enemy timer](2026-12-02-08-round-32-tangtang-a-control-ended-early-gives-its-held-time.md)
