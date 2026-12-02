@@ -10,7 +10,7 @@
 //   (listed-paths.test.ts), the stab at 25.45 s (8,790) since a Lift's crit adds a Wolven Blood layer (2026-11-26).
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { checkLog, devFixtures, engineHits, engineReport, logBuffReplay } from "@efsim/logs";
+import { checkLog, controlSpans, devFixtures, engineHits, engineReport, logBuffReplay } from "@efsim/logs";
 
 const data = loadGameData();
 const ROSSI = "chr_0028_wulfa";
@@ -52,6 +52,25 @@ describe("totals-crits", () => {
     // status-hit-order `first`, 2026-11-28) its primary reading is the logged value, which both readings take.
     expect(read(ROSSI, 165486, 55903)).toBe(55903);
     expect(expected(ROSSI, 165486, 55903)).toBe(55903);
+  });
+});
+
+// Round 31: control shown by a controlled-only Final Strike trigger's landing (castassembly.ts controlSwaps). 94e2 logs
+// no Stagger (Ruan Yi's guard) and all four operators attack on their own: Last Rite's Mirage at 24.05 s (`_phantom`,
+// another holder's) shows Arcane's attack 5 at 23.73 s controlled; the Mirage fires in the replay and lands its two hits.
+describe("control from a Mirage's landing", () => {
+  it("makes Arcane controlled in 94e2 and lands Last Rite's 24.05 s Mirage", () => {
+    const fx = fixture("94e2");
+    const spans = controlSpans(data, fx);
+    expect(spans[0]?.operator).toBe("chr_0032_lizhiyan");
+    expect(spans[0]?.evidence?.t).toBe(23733);
+    const { replay } = logBuffReplay(data, fx);
+    const mirage = fx.hits.filter((h) => h.event === "buff_chr_0026_lastrite_normal_skill_phantom" && h.t === 24045);
+    expect(mirage).toHaveLength(2);
+    expect(mirage.map((h) => {
+      const l = replay.landing(h);
+      return "unknown" in l ? null : l.hitId;
+    }).sort()).toEqual(["mirage_1", "mirage_2"]);
   });
 });
 

@@ -522,8 +522,8 @@ export interface ControlSpan {
   readonly operator: string;
   readonly from: number;
   readonly to: number | null;
-  /** The logged basic hit with Stagger (controlled-only) that names the operator, and its event key. */
-  readonly evidence: { readonly t: number; readonly event: string } | null;
+  /** The logged basic hit with Stagger (controlled-only) that names the operator, and its event key; or a Final Strike a controlled-only trigger's logged landing shows (`by`: its key). */
+  readonly evidence: { readonly t: number; readonly event: string; readonly by?: string } | null;
 }
 
 /**
@@ -549,7 +549,7 @@ export function controlView(data: GameData, fx: LogFixture, opts: { readonly ope
   const placement = placeHits(data, fx);
   const spans = controlSpans(data, fx, placement);
   const at = (t: number) => spans.find((x) => x.from <= t && (x.to === null || t < x.to))?.operator;
-  const lines: { t: number; text: string }[] = spans.map((x) => ({ t: x.from, text: `CONTROL ${operatorLabel(data, x.operator)} ${s(x.from)}–${x.to === null ? "end" : s(x.to)}${x.evidence ? ` (shown by ${shortSkill(x.evidence.event)} with Stagger at ${s(x.evidence.t)})` : ""}` }));
+  const lines: { t: number; text: string }[] = spans.map((x) => ({ t: x.from, text: `CONTROL ${operatorLabel(data, x.operator)} ${s(x.from)}–${x.to === null ? "end" : s(x.to)}${x.evidence ? ` (shown by ${shortSkill(x.evidence.event)} ${x.evidence.by ? `firing ${shortSkill(x.evidence.by)}` : "with Stagger"} at ${s(x.evidence.t)})` : ""}` }));
   for (const i of loggedSkillInstances(data, fx, { placement })) {
     if (opts.operators?.length && !opts.operators.includes(i.operator)) continue;
     const who = at(i.start);

@@ -922,13 +922,13 @@ export function controlledFromLog(placement: Placement, casts: readonly Replayed
  * (`_phantom`, another holder's: frame 9) shows Arcane's attack 5 at 23.73 s controlled, where every operator's own
  * basic attacks (all four attack on their own) had made Si controlled then and the Mirage never fired.
  */
-export function controlSwaps(placement: Placement, casts: readonly ReplayedCast[], kits: readonly OperatorKit[] = []): { readonly first: string; readonly firstEvidence: { readonly t: number; readonly event: string }; readonly swaps: readonly { readonly at: number; readonly operator: string; readonly evidence: { readonly t: number; readonly event: string } }[] } | null {
+export function controlSwaps(placement: Placement, casts: readonly ReplayedCast[], kits: readonly OperatorKit[] = []): { readonly first: string; readonly firstEvidence: ControlEvidence; readonly swaps: readonly { readonly at: number; readonly operator: string; readonly evidence: ControlEvidence }[] } | null {
   const ofCast = (c: LoggedCast) => casts.find((d) => d.operator === c.operator && d.skillId === c.skillId && Math.abs(d.start - c.start) <= mergeMs(placement, c.skillId));
   const byStagger = [...placement.hits]
     .filter(([h, p]) => h.poise !== undefined && p.cast.kind === "basic" && p.hits.some((k) => k.poise !== undefined && k.poiseControlledOnly))
     .flatMap(([h, p]) => {
       const cast = ofCast(p.cast);
-      return cast ? [{ t: h.t, operator: h.operator, cast, event: h.event }] : [];
+      return cast ? [{ t: h.t, operator: h.operator, cast, event: h.event, by: undefined as string | undefined }] : [];
     });
   // The triggers only the controlled operator's Final Strike fires, by their groups (`trigger:<id>` of their owner).
   const controlledOnly = new Map<string, KitTrigger>(kits.flatMap((k) => k.triggers.filter((t) => t.by === "controlled" && t.on.event === "hit" && (t.on.finalStrike || t.on.decorations?.includes("finalStrike"))).map((t) => [`${k.operator}|trigger:${t.id}`, t] as const)));
@@ -941,21 +941,29 @@ export function controlSwaps(placement: Placement, casts: readonly ReplayedCast[
     let best: (typeof finalStrikes)[number] | undefined;
     for (const e of finalStrikes) if (Math.abs(e[0].t - fired) <= TRIGGER_EVIDENCE_MS && (!best || Math.abs(e[0].t - fired) < Math.abs(best[0].t - fired))) best = e;
     const cast = best && ofCast(best[1].cast);
-    return best && cast ? [{ t: best[0].t, operator: best[0].operator, cast, event: best[0].event }] : [];
+    return best && cast ? [{ t: best[0].t, operator: best[0].operator, cast, event: best[0].event, by: h.event }] : [];
   });
   const shown = [...byStagger, ...byTrigger.filter((e) => !byStagger.some((s) => s.t === e.t && s.operator === e.operator))].sort((a, b) => a.t - b.t);
   const first = shown[0];
   if (!first) return null;
-  const swaps: { at: number; operator: string; evidence: { t: number; event: string } }[] = [];
+  const evidence = (e: (typeof shown)[number]): ControlEvidence => ({ t: e.t, event: e.event, ...(e.by ? { by: e.by } : {}) });
+  const swaps: { at: number; operator: string; evidence: ControlEvidence }[] = [];
   for (const [i, e] of shown.entries()) {
     const prev = shown[i - 1];
     if (!prev || prev.operator === e.operator) continue;
     const own = casts.filter((c) => c.operator === e.operator && c.kind === "basic" && c.start > prev.t && c.start <= e.cast.start).sort((a, b) => b.start - a.start);
     let start = e.cast;
     for (const c of own) if (c !== start && start.start - c.lastHit <= RUN_GAP_MS) start = c;
-    swaps.push({ at: start.start, operator: e.operator, evidence: { t: e.t, event: e.event } });
+    swaps.push({ at: start.start, operator: e.operator, evidence: evidence(e) });
   }
-  return { first: first.operator, firstEvidence: { t: first.t, event: first.event }, swaps };
+  return { first: first.operator, firstEvidence: evidence(first), swaps };
+}
+
+/** The logged hit that shows an operator controlled (controlSwaps): a basic hit with Stagger, or a Final Strike whose controlled-only trigger's landing the log has (`by`: that landing's key). */
+export interface ControlEvidence {
+  readonly t: number;
+  readonly event: string;
+  readonly by?: string;
 }
 
 /** What the replay made of one of the log's cast events (loggedCastFates; `zmdlogs replay`'s EVENT lines). */
