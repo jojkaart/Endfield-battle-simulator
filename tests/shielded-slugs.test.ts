@@ -69,7 +69,6 @@ describe("shielded slugs and carried debuffs in the slug logs", () => {
     expect(none.counted).toBe(3);
   });
 
-
   // 6339: Si's 4.53 s Artful Intent was on the slug killed at 10.35 s, where the log shows the debuffs listed till then
   // purged; the game's ink phantom carries it on (CARRIED_PAST_DEATH), so her 10.91 s press is an Initial Stroke and
   // her Inksoul burst lands on the logged 19.91 s ink, with no burst at the kill.

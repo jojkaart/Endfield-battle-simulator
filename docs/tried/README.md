@@ -171,3 +171,11 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-02-solemn-int-once.diff](2026-12-02-solemn-int-once.diff): Solemn Phalanx's INT triggers once per fight
   (`maxCount` 1, round 31's reading of its listener's maxTriggerCnt 1); dropped: the three "once" fights worse too
   (00ae plain 705 → 574): their damage has the buffs, the export stops listing them; hold-out 6.8 → 7.9%.
+- [2026-12-02-pull-within-20s.diff](2026-12-02-pull-within-20s.diff): a Si press past 20 s of her battle skill's hit is
+  Artful Intent's ending press, no Initial Stroke (castassembly.ts PULL_WITHIN_MS, replayrun.ts replayedSkill's unseen
+  press); dropped: 7b54 2.7 → −17.8% (its 24.81 s stroke took the Link stack the 29.50 s hit lacks without it), 8056
+  plain 518 → 504 (strokes past 20 s across the boss's phase pause).
+- [2026-12-02-si-death-linkline.diff](2026-12-02-si-death-linkline.diff) (held back for the lead: Si's kit was the
+  hit-stop agent's file in round 34): the Inksoul at a death that carries her Artful Intent (inkhurteffect's linkline),
+  so the next press is no Initial Stroke; 7b54 plain 151 → 171, mismatch 46 → 36, its 47 s combo 2 layers; total
+  2.5 → −9.7% (an offset undone). Apply after the merge.
