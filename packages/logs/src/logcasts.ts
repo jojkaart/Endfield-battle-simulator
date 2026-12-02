@@ -26,8 +26,12 @@ const NOT_JOINED_NEAR_MS = 3000;
 
 /** A cast's next landing of a key logged this close to its slot's frame (from the key's first landing) is that landing (ms). */
 const ON_TIME_MS = 150;
-/** How much earlier than its first landing's a cast's delayed landing must put its start to move it (ms; delayedStarts). */
-const DELAYED_EARLY_MS = 40;
+/**
+ * How much earlier than its first landing's a cast's delayed landing must put its start to move it (ms; delayedStarts):
+ * past the log's flush grain, so that shots 1-4, whose bursts the log gives 0.26-0.46 s after their arrows (10 frames:
+ * 0.33 s), stay where their arrows put them (at 40 ms, 9c6e97486a9d 95.25 s moved by its burst's 0.30 s).
+ */
+const DELAYED_EARLY_MS = 100;
 
 /**
  * How far past its channel's end (KitHit.latestFrame) a tick may land and still be its cast's, with no logged press of
@@ -463,7 +467,7 @@ function inTurn(data: GameData, fx: LogFixture, placement: Placement): Placement
  * burst's timer 8 frames (enemyDelay 18), and the log gives the arrow anywhere in it (2026-12-02, 44 5th shots: the
  * burst 1.47-1.63 s after the 4th shot's arrow, the 5th's arrow 0.78-1.32 s after it; fc63a2001251 46.82 s: an arrow
  * logged 1.17 s after the 4th, its burst 0.34 s later, her hover's end, 23 frames from her cast's start, then
- * 0.3 s past the log's last listing of it). Only without a stop between (DELAYED_EARLY_MS: more than a frame).
+ * 0.3 s past the log's last listing of it). Only without a stop between, and past the log's grain (DELAYED_EARLY_MS).
  */
 function delayedStarts(data: GameData, placement: Placement): Placement {
   const earliest = new Map<LoggedCast, number>();
