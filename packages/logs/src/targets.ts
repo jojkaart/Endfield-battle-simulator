@@ -252,7 +252,15 @@ export function enemyUnit(m: Modifier, enemyKitBuffs: ReadonlySet<string>): stri
   return s ? `status:${(s[1] as string).toLowerCase()}` : null;
 }
 
-/** An enemy-side unit of a hit's reading as the replay has it at the landing: its earliest live instance's start and its latest end (frames). */
+/**
+ * An enemy-side unit of a hit's reading as the replay has it at the landing: its latest live instance's start and its
+ * latest end (frames). The latest, not the earliest (until round 34): a target read without an earlier instance (its
+ * application went to another target) may have a newer one, which the earliest's start hid as decided off. 9c6e:
+ * Arcane's 58.90 s Nature burst (on the slug killed at 63.34 s) made Detonation Unit's Arts DMG Taken from 58.97 to
+ * 80.20 s in the first replay; the 70–77 s slugs' hits read without it decided it off on both, so her 77.46 s bursts
+ * and Ardelia's 78.46 s sheep, ×1.225 with the 76.53 s instance, fitted no target, went to the one hit last, and the
+ * slug killed at 63.34 s was read as two targets (its hits sum to one HP only together: scripts/probes/targets/target-hp.ts).
+ */
 export interface TargetUnit {
   readonly key: string;
   readonly appliedAt: number;
@@ -265,7 +273,7 @@ export function unitsAt(st: TimelineState | null, frame: number, keys: readonly 
     const live = key.startsWith("status:")
       ? [...(st?.enemy.statuses ?? []), ...(st?.enemy.physical ?? [])].filter((x) => x.status === key.slice("status:".length) && x.expiresAt > frame)
       : (st?.buffs ?? []).filter((x) => x.target === "enemy" && `${x.owner}:${x.id}` === key && x.expiresAt > frame);
-    return { key, appliedAt: Math.min(frame, ...live.map((x) => x.appliedAt)), expiresAt: Math.max(frame + 1, ...live.map((x) => x.expiresAt)) };
+    return { key, appliedAt: Math.min(frame, live.length ? Math.max(...live.map((x) => x.appliedAt)) : frame), expiresAt: Math.max(frame + 1, ...live.map((x) => x.expiresAt)) };
   });
 }
 
