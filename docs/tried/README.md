@@ -171,3 +171,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-02-solemn-int-once.diff](2026-12-02-solemn-int-once.diff): Solemn Phalanx's INT triggers once per fight
   (`maxCount` 1, round 31's reading of its listener's maxTriggerCnt 1); dropped: the three "once" fights worse too
   (00ae plain 705 → 574): their damage has the buffs, the export stops listing them; hold-out 6.8 → 7.9%.
+- [2026-12-02-lastrite-combo-freeze-holds.diff](2026-12-02-lastrite-combo-freeze-holds.diff): Last Rite's combo's
+  2 s enemy dilation (buff_chr_0026_lastrite_combo_skill_hitstop) as a timeDilation trigger holding the enemy's clock
+  and debuffs: all four of her logs that move read worse (9555 plain 252 → 226); dropped (round 34's hit-stop branch).
