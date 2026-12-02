@@ -12,7 +12,7 @@ import { breakStops } from "./holds.ts";
 import { ultimateEventRead } from "./ultimateevent.ts";
 import { batchTargets, DEFAULT_AT_ONCE, readsTargets, type BatchHit } from "./targets.ts";
 import { fixtureData } from "./fixturedata.ts";
-import { valueFirings } from "./valuefirings.ts";
+import { triggerValueHits, valueFirings } from "./valuefirings.ts";
 
 /**
  * A logged cast whose next landing comes later than the key's landings span
@@ -1590,7 +1590,7 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
       const g = groups.find((x) => x.id === c.group);
       const { beforeStop: _b, fromEvent: _f, ...rest } = c;
       return g ? { ...rest, ...startFor(g, h, slot) } : null;
-    }, realign, (c) => groups.find((x) => x.id === c.group)?.timing, new Set(valueFirings(data, fx).map((f) => f.logged))); // split:slot-paths
+    }, realign, (c) => groups.find((x) => x.id === c.group)?.timing, triggerValueHits(data, fx)); // split:slot-paths
     for (const [h, p] of placed) hits.set(h, p);
     casts.push(...new Set([...placed.values()].map((p) => p.cast)));
   }
@@ -1823,8 +1823,8 @@ const REALIGN_MS = 150;
  * (352,792 at 54.34 s, ×10 a stare's multiplier) placed on her eighth stare's slot by time, the wave replay-only.
  * Every slot an assignment gives is on the path of its first's (onPathFrom; `timingOf`, the cast's skill's timing):
  * a cast lands one path's slots, not one path's first and another's later ones. split:slot-paths
- * A logged hit a kit trigger's firing shows by its value (`firings`: valuefirings.ts) is the trigger's, not one of the
- * cast's slots, and is left out (9c13013fb2a7: Tangtang's early rogue wave at 41.91 s, ×18.6 her stare's, took the
+ * A logged hit whose value says it is a decorated-hit trigger's (`firings`: valuefirings.ts triggerValueHits, whether a
+ * logged dive fired it or none did) is the trigger's, not one of the cast's slots, and is left out (9c13013fb2a7: Tangtang's early rogue wave at 41.91 s, ×18.6 her stare's, took the
  * plain wave's slot and moved her three stares from 40.57 s to slots 5–7: the ultimate placed at 35.54 s, 2.2 s before
  * its logged press, its first five stares replay-only).
  */

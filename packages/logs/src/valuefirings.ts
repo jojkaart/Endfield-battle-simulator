@@ -44,19 +44,36 @@ const DECORATED_MS = 1000;
  * trigger's `by` allows within DECORATED_MS before it.
  */
 export function valueFirings(data: GameData, fx: LogFixture): ValueFiring[] {
+  return found(data, fx).firings;
+}
+
+/**
+ * The logged hits whose value says they are a decorated-hit trigger's (as valueFirings reads them), whether a logged
+ * decorated hit fired it or the log shows no such hit (the firings): a trigger's landing, not a slot of the skill whose
+ * key it shares. The placement's realignment by value leaves them out (logcasts.ts realignByValue: c703bd6824e1's early
+ * rogue wave at 129.40 s after Arcane's logged dive at 129.29 s, taken for the plain wave's slot, put Tangtang's ultimate
+ * at 122.47 s, its press logged at 125.47 s: six stares replay-only).
+ */
+export function triggerValueHits(data: GameData, fx: LogFixture): ReadonlySet<LogHit> {
+  return found(data, fx).hits;
+}
+
+function found(data: GameData, fx: LogFixture): { readonly firings: ValueFiring[]; readonly hits: ReadonlySet<LogHit> } {
   data = fixtureData(data, fx);
   const known = cache.get(fx);
-  if (known?.data === data) return known.firings;
-  const firings = findFirings(data, fx);
-  cache.set(fx, { data, firings });
-  return firings;
+  if (known?.data === data) return known;
+  const all = findFirings(data, fx);
+  const entry = { data, firings: all.filter((f) => !f.decorated), hits: new Set(all.map((f) => f.logged)) };
+  cache.set(fx, entry);
+  return entry;
 }
 
 /** valueFirings per fixture object (the placement asks once per trigger group). */
-const cache = new WeakMap<LogFixture, { readonly data: GameData; readonly firings: ValueFiring[] }>();
+const cache = new WeakMap<LogFixture, { readonly data: GameData; readonly firings: ValueFiring[]; readonly hits: ReadonlySet<LogHit> }>();
 
-function findFirings(data: GameData, fx: LogFixture): ValueFiring[] {
-  const out: ValueFiring[] = [];
+/** Each value-fitted trigger hit, `decorated` where a logged decorated hit the trigger's `by` allows could have fired it. */
+function findFirings(data: GameData, fx: LogFixture): (ValueFiring & { readonly decorated: boolean })[] {
+  const out: (ValueFiring & { readonly decorated: boolean })[] = [];
   const decorated = (decorations: readonly string[]) => {
     const keys = new Set<string>();
     for (const b of fx.team) for (const s of effectiveKit(data, b)?.skills ?? []) {
@@ -82,13 +99,13 @@ function findFirings(data: GameData, fx: LogFixture): ValueFiring[] {
         const lead = (Math.min(...(h.frames ?? [0])) + (t.delay ?? 0)) * (1000 / FPS);
         const logged = fx.hits.filter((x) => x.operator === kit.operator && h.events.includes(x.event));
         for (const lh of logged) {
-          if (fired.some((d) => d.t <= lh.t && d.t >= lh.t - DECORATED_MS)) continue;
+          const decorated = fired.some((d) => d.t <= lh.t && d.t >= lh.t - DECORATED_MS);
           const peers = logged.filter((x) => x !== lh && Math.abs(x.t - lh.t) <= PEER_MS).map((x) => x.value);
           if (!peers.length) continue;
           const seen = lh.value / Math.min(...peers);
           const misfit = (scale: number) => Math.abs(Math.log(seen / (scale / low)));
           const best = Math.min(...others.map(misfit));
-          if (misfit(own) < Math.log(VALUE_FIT) && misfit(own) < best) out.push({ owner: kit.operator, trigger: t, hit: h, logged: lh, fired: lh.t - lead });
+          if (misfit(own) < Math.log(VALUE_FIT) && misfit(own) < best) out.push({ owner: kit.operator, trigger: t, hit: h, logged: lh, fired: lh.t - lead, decorated });
         }
       }
     }

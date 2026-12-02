@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { effectiveKit, FPS, type OperatorKit } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
-import { castFrames, castsBeforeLogByNeeds, castTimeStops, checkLog, logBuffReplay, placeHits, readLogFixture, replayedCasts, valueFirings, withLoggedCasts, type LogHit } from "@efsim/logs";
+import { castFrames, castsBeforeLogByNeeds, castTimeStops, checkLog, logBuffReplay, placeHits, readLogFixture, replayedCasts, triggerValueHits, valueFirings, withLoggedCasts, type LogHit } from "@efsim/logs";
 
 const data = loadGameData();
 const fixture = (id: string) => readLogFixture(new URL(`../fixtures/pending/zmdlogs-${id}.json`, import.meta.url).pathname);
@@ -48,6 +48,29 @@ describe("valueFirings: Tangtang's early rogue wave with no logged dive", () => 
     const after = r.hits.filter((h) => h.operator === T && (h.hitId === "stare" || h.hitId === "rogue_wave") && h.frame > Math.round(38.4 * FPS) && h.frame < 43 * FPS);
     expect(after.map((h) => h.hitId)).toEqual([]);
     expect(checkLog(data, fx).filter((v) => v.hit.operator === T && v.kind === "mismatch").length).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("Tangtang's ultimate placed from its stares (round 31)", () => {
+  const ultimates = (id: string) => placeHits(data, fixture(id)).casts.filter((c) => c.operator === T && c.group === "chr_0027_tangtang_ultimate_skill").map((c) => c.start);
+
+  it("takes a value-fitted early wave for the dive trigger's, not the plain wave's slot (logged dive or not)", () => {
+    const fx = fixture("c703bd6824e1");
+    const hits = triggerValueHits(data, fx);
+    expect([...hits].filter((h) => h.operator === T).map((h) => h.t)).toEqual([44791, 86934, 129396]);
+    // The third ultimate: press 125.47 s (its event at the stop's end, 128.20 s), not 122.47 s (stares moved to slots 5-7).
+    expect(ultimates("c703bd6824e1").filter((s) => s > 120000).map((s) => Math.round(s / 100))).toEqual([1255]);
+  });
+
+  it("places 9c13's ultimate at its press, its stares held by its own stop, and the battle skill's last spout tick as that cast's", () => {
+    // Logged at its press (37.73 s); the first stare at the stop's end + 0.11 s.
+    const starts = ultimates("9c13013fb2a7");
+    expect(starts.some((s) => Math.abs(s - 37733) <= 150)).toBe(true);
+    const fx = fixture("9c13013fb2a7");
+    const placement = placeHits(data, fx);
+    const tick = fx.hits.find((h) => h.operator === T && h.t === 40678) as LogHit;
+    expect(placement.hits.get(tick)?.cast.start).toBeLessThan(34000);
+    expect(placement.casts.filter((c) => c.operator === T && c.skillId === "chr_0027_tangtang_normal_skill" && c.start > 38000 && c.start < 41000)).toEqual([]);
   });
 });
 
