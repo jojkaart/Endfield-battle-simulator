@@ -50,3 +50,17 @@ of agent-aabfd5e8a2efc4e4b on main at 42654f4.
 - `measure --logs a,b,c --variant …` outside the lock checked the reading reach end to end in under a minute.
 - traceReadings already existed for the assumption-readers test, so the reading reach was a few lines in the worker.
 - tests/holdout-blindness.test.ts made the new measure line's classification a required step.
+
+## Outcome (round 31)
+
+- 1 (A kit buff's duration has no one resolver outside the timeline): done (351123c): engine buffs.ts
+  kitBuffSeconds(data, build, panel, skillId, buff, application?, situation?), the application's own duration else the
+  buff's; applyBuff takes it (the same expression) and triggerstarts.ts triggerBuffDuration reads it. Not built:
+  landing.ts and actions.ts keep their `{ ...def, duration }` application (a move of engine timing code for no reader),
+  and bufftiming.ts's sources have no build to resolve with. Structural, no command to rerun.
+- 2 (LandedHit.loggedCrit's three values aren't named where a view reads them): done (56787b9): state.ts documents the
+  three values; the LAND line says "crit unknown (the replay's: crit|no crit)" for null (views.ts loggedCritWords), and
+  critReading compares with the crit the landing took (loggedCritTaken). Rerun at the base: c703 111.20 s read "[crit
+  no: none; …]" with the log giving none.
+- 3 (`friction.ts outcomes --commits` matches a commit message's example text): done (3e502a2): commitsNaming reads a
+  message without its quoted text (unquoted: "…", “…”, backticks); tested.

@@ -66,3 +66,18 @@ Hard 33's shield-break 20 SP (6339, 7b54, f574), from the bosses' BuffData; the 
 - `replay --sp`'s TOPUP and SP lines showed the shortfall and then its fix directly, and measure's "sp short" line
   gave the per-log before → after.
 - `measure --split commits` told the Stagger-scale commit moved nothing on its own.
+
+## Outcome (round 31)
+
+- 1 (A stage factor's window was tested in five places, each with its own `[from, to)`): done (91f2b85):
+  tests/stage-factor-readers.test.ts refuses a search of LogFixture.stageFactors (.find, .filter, .some, a for … of)
+  in packages/*/src or scripts outside stage.ts. Nothing offended at the base (stageFactorAt was already the one test).
+- 2 (abilityEvent 21 and 22 (the Stagger break and its recovery) aren't in the enum map): done (af3e2f9): ENUMS and
+  docs/game-data-format.md with the evidence; `gamedata tree buff_common_armor_elite` prints "abilityEvent 21 (the
+  holder's Stagger break)". At the base it printed the number alone.
+- 3 (No view gives a several-targets fight's targets as spans): done (1a10371): `zmdlogs targets <fixture>` (the
+  check's assignment: per target first and last hit, kill, hits, who dealt them, shields broken), targets.ts
+  targetSpans (shieldBreaks reads it: the same spans). 6339: 8 targets, T2 and T7 broken.
+- 4 (Each locked run queued 18–20 minutes behind the other agents): done (c2f5e0c): `measure --enemy <id>` and, for a
+  long queue, the narrower form names the logs against the enemies a change's lines name (enemyReach); `with-lock
+  --status` ends with a measure's wait and run and this worktree's tickets.

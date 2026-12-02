@@ -92,3 +92,29 @@ OLDEN STARE at a dive; measured, and the stare found to hold nothing in the logs
   side on one plain tree; `measure --hits` named the exact hits (9c13's 54–58 s lost Susceptibility) behind a worse
   damage error.
 - `zmdlogs statuses --controls --all` listed every freeze in every log with whether it froze.
+
+## Outcome (round 31)
+
+- 1 (`measure --split commits` without `--base` compared HEAD with itself): done (bd56da5): a queued split with no
+  --base takes HEAD only when the tree has changes, the merge base with main when it is clean, and is refused on main's
+  commit (splitBaseDefault); main() refuses a base with the measured code's tree. Rerun at the base: pinRefs gave
+  `--base HEAD` whatever the tree.
+- 2 (A variant run's second patch measured the live tree, and the kit schema's error was a wall of text): done
+  (09215c7): (b) the kit loader's schema error names the field ("triggers[0].do[0] (kind openCombo): property `note`
+  isn't allowed here"; at the base 3,539 characters of oneOf errors). (a) Not reproduced as a live-tree read: the
+  rebuild line compares with the last entry any checkout wrote, so a snapshot tree's rebuild named the working tree's
+  edits; it now names both checkouts. Beside it: a code-and-kit patch's kits are checked against the patched schema at
+  queue time (the likelier cause: kitPatchProblem skipped a patch that edits code too), the worker refuses a tree whose
+  @efsim links leave it, and a later failure prints the finished variants' summaries first.
+- 3 (The 1.7 data dropped the freezes' control-immune check, and nothing said so): done (af3e2f9): `gamedata tree <id>
+  --version <v>` and `--against <v>` (Tangtang's debuff: 1.7's countAsControlled against 1.6's tag check at once);
+  data/README.md "Game versions" and the new-version steps; enemyFacts.ts, clock.ts, damage.ts, model.ts, timeline.md
+  and Si's kit note say both versions.
+- 4 (A kit reading gates whole triggers only): done (5f3c1b6, 02f8a7d): a trigger action's own `reading` (events.ts,
+  the schema, kits.ts checkReadings; the timeline marks another reading's action `off`, runActions skips it, the
+  others keep their places). Tangtang's olden_stare holds both applies, one per reading; olden_stare_dive_aura stays a
+  trigger, since as the dive trigger's last action it acted before the triggers that trigger's events set off (9c13's
+  47.67 s Combustion tick moved under `dive` until 02f8a7d put it back). Replays identical under both readings.
+- 5 (commit-hunks can't take a function's hunks with the import line they need): done (4a590f3): `--with-imports`
+  takes the import hunks that add a name the chosen hunks use (or drop one they stopped using); the typecheck still
+  decides.
