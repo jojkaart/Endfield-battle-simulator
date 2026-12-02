@@ -1292,6 +1292,12 @@ Combustion and bleed ticks after her Imprisonment come on their period
   the 4 s Immobilization); about 19 s if only the Immobilization stops the
   enemy's timers; about 17–18 s if only the time stop does; 15 s if
   neither.
+  The logs (round 31, 2026-12-02) answer the variant with a dive: where a
+  dive ends the stare early (9c13 at 41.75 s, 2495 at 42.21 s), the spout
+  Susceptibility's end fits the stare holding it at most the stare's time
+  to the dive (1.1–1.4 s), not its 4 s (the replay keeps it 4.4 and 12 s
+  past the log's ends): docs/open-problems.md "Tangtang's stare freeze".
+  Run B (no dive) is still open.
 
 ### 38. Two Arts Susceptibility sources (ready, if you have Gilberta and Ardelia, or Avywenna and Antal)
 
