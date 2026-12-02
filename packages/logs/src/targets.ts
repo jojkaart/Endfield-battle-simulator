@@ -500,6 +500,9 @@ function toAppliedTargets(inputs: readonly TargetHitInput[], of: Map<LogHit, Hit
     const own = targets.find((t) => t.id === at.target);
     const applied = (t: Target) => [...t.had].some(([k, decidedAt]) => k.startsWith(`${operator}:`) && k.endsWith(`@${frame}`) && decidedAt > frame);
     if (!own || applied(own)) continue;
+    // Its own target read without that instance afterwards (missed), not merely never decided.
+    const keys = new Set([...targets].flatMap((t) => [...t.had.keys()].filter((k) => k.startsWith(`${operator}:`) && k.endsWith(`@${frame}`)).map((k) => k.slice(0, k.lastIndexOf("@")))));
+    if (![...keys].some((k) => own.missed.get(k)?.has(frame))) continue;
     const holders = targets.filter((t) => t !== own && applied(t));
     const to = holders.length === 1 ? (holders[0] as Target) : undefined;
     if (!to) continue;
@@ -507,8 +510,10 @@ function toAppliedTargets(inputs: readonly TargetHitInput[], of: Map<LogHit, Hit
     // The buff's target opens with it: no hit of its before the applying hit, its first within APPLIER_OPENS_MS.
     const firstThere = Math.min(...inputs.filter((y) => y !== x && of.get(y.hit)?.target === to.id).map((y) => y.hit.t));
     if (!(firstThere >= x.hit.t && firstThere - x.hit.t <= APPLIER_OPENS_MS)) continue;
+    // A hit alone at its ms (no other logged hit of its key there: a hit on one target, not one of an area's).
+    if (inputs.some((y) => y !== x && y.hit.t === x.hit.t && y.hit.operator === x.hit.operator && y.hit.event === x.hit.event)) continue;
     if (twinThere || !x.fits(at.drop, to.id)) continue;
-    if (process.env.EFSIM_DEBUG_APPLIER) process.stderr.write(`APPLIER ${x.hit.t} ${x.hit.operator} ${x.hit.event} ${x.hit.value}: T${at.target} → T${to.id}\n`);
+    if (process.env.EFSIM_DEBUG_APPLIER) process.stderr.write(`APPLIER ${x.hit.t} ${x.hit.operator} ${x.hit.event} ${x.hit.value}: T${at.target} → T${to.id} ${[...to.had].filter(([k]) => k.startsWith(`${operator}:`) && k.endsWith(`@${frame}`)).map(([k, f]) => `${k} decided ${f}`).join(" ")}\n`);
     of.set(x.hit, { ...at, target: to.id });
     own.dealt -= x.hit.value;
     to.dealt += x.hit.value;
