@@ -182,9 +182,23 @@ export const OWN_STOP_SCALE = 0.05;
  * the latest teammate's hit before hit 1 is logged 0.79–1.8 s before it (median 1.0 s; 5 under 0.65 s where hits
  * overlap a log's start or another stop), and hit 2 (frame 33) follows it by 0.1–0.9 s (median 0.23 s), not 0.8 s;
  * placed at frame 9, her cast and its stop came 0.6 s late (d774d0ce7bd3 98.43 s: Zhuang Fangyi's Thunder Strikes ran on
- * 0.6 s into the hold the log shows from 97.9 s). A detached hit (on its way) isn't the cast's own landing.
+ * 0.6 s into the hold the log shows from 97.9 s). A detached hit (on its way) isn't the cast's own landing, but one on
+ * the world's clock from its launch (KitHit.world with `launch`: an ability entity's ticks) launched inside the stop
+ * waits for its end: it comes that many frames after the stop's end as it is after its launch. Tangtang's stares
+ * (entity chr_0027_tangtang_ultimate_skill_1, spawned at frame 76 inside her ultimate's 82-frame stop): in the six
+ * development logs with her ultimate the first stare is logged at the stop's end (0.00 s after an event logged there,
+ * 2.83–2.87 s after one logged at the press, the stop 2.73 s) and the second 0.41–0.58 s after it, a tick's 15 frames,
+ * not the 9 an unheld frame 91 would give (9c13013fb2a7 37.73 s: placed from frame 76, the cast came 0.31 s late).
  */
 export function ownStopLoggedFrame(timing: SkillTiming | null | undefined, hits: readonly KitHit[], frame: number): number {
+  const launch = hits[0]?.launch;
+  if (timing && launch !== undefined && hits.every((h) => h.world && h.launch === launch)) {
+    for (const d of timing.slowdowns) {
+      const i = launch - d.from;
+      if (i >= 0 && i < d.scales.length && (d.scales[i] as number) <= OWN_STOP_SCALE) return d.from + d.scales.findLastIndex((x) => x < 1) + 1 + (frame - launch);
+    }
+    return frame;
+  }
   if (!timing || hits.length === 0 || hits.some((h) => h.detached || h.launch !== undefined || h.enemyDelay !== undefined)) return frame;
   for (const d of timing.slowdowns) {
     const i = frame - d.from;
