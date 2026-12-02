@@ -23,6 +23,8 @@ const scenario = (b: Partial<Build> = {}, extra: Partial<TimelineScenario> = {})
 });
 /** Without talent 1 (Haste near a Whirlpool speeds up her own frames). */
 const noHaste = (b: Partial<Build> = {}) => scenario({ talents: [0, 2], ...b });
+/** noHaste under the kit assumption tangtang-stare-freeze's reading `dive`: the stare freezes the enemy until a dive. */
+const diveReading = () => ({ ...noHaste(), options: { ...example.options, assume: { ...example.options.assume, "tangtang-stare-freeze": "dive" } } });
 const run = (sc: TimelineScenario, rotation: readonly RotationAction[], until = sc.durationFrames, g: GameData = data): TimelineState => {
   const ctx = createContext(g, { ...sc, rotation });
   let s = init(ctx);
@@ -182,10 +184,10 @@ describe("Tangtang's kit: talents", () => {
     expect(run(noHaste(), opening, 30 * 3).buffs.some((b) => b.id === "haste" || b.id === "haste_tail")).toBe(false);
   });
 
-  it("OLDEN STARE: the enemy Immobilized for 4 s from frame 76 (a freeze)", () => {
-    const s = run(noHaste(), [op("ultimate_skill")], 30 * 8);
-    const ctl = s.reactions.filter((r) => r.kind === "control" && r.operator === T);
-    expect(ctl.map((r) => (r.kind === "control" ? [r.frame - castAt(s, "ultimate_skill"), r.status, r.frames, r.freezes] : null))).toEqual([[76, "immobilization", 120, true]]);
+  it("OLDEN STARE: the enemy Immobilized for 4 s from frame 76; a freeze only under tangtang-stare-freeze's reading `dive` (the default `none`: the logs' spout Susceptibility ends)", () => {
+    const ctl = (s: TimelineState) => s.reactions.filter((r) => r.kind === "control" && r.operator === T).map((r) => (r.kind === "control" ? [r.frame - castAt(s, "ultimate_skill"), r.status, r.frames, r.freezes] : null));
+    expect(ctl(run(noHaste(), [op("ultimate_skill")], 30 * 8))).toEqual([[76, "immobilization", 120, false]]);
+    expect(ctl(run(diveReading(), [op("ultimate_skill")], 30 * 8))).toEqual([[76, "immobilization", 120, true]]);
   });
 
   it("a dive by the controlled operator inside the stare ends it: no more DoT ticks or plain wave, the early wave 5 frames later at atk_scale_3", () => {
@@ -206,12 +208,12 @@ describe("Tangtang's kit: talents", () => {
 
   it("the dive ends the stare's Immobilization and its freeze (the aura's exit), the 8-frame aura of entity frames 128–136 freezes again: the enemy's held time comes back but those 8 frames", () => {
     const rotation = [op("ultimate_skill"), op("plunging_attack_end", 5 * 30)];
-    const s = run(noHaste(), rotation, 30 * 12);
+    const s = run(diveReading(), rotation, 30 * 12);
     const landing = mine(s).find((h) => h.skillId === P + "plunging_attack_end")?.frame ?? NaN;
     const ctl = s.reactions.filter((r) => r.kind === "control" && r.operator === T && r.status === "immobilization");
     expect(ctl.map((r) => (r.kind === "control" ? [r.frame - landing, r.frames, r.freezes] : null))).toEqual([[76 + castAt(s, "ultimate_skill") - landing, 120, true], [0, 8, true]]);
     // Its freeze ends 8 frames after the dive, not 4 s after the stare's start.
-    const ctx = createContext(data, { ...noHaste(), rotation });
+    const ctx = createContext(data, { ...diveReading(), rotation });
     let st = init(ctx);
     for (const a of rotation) st = apply(ctx, st, a);
     st = advance(ctx, st, landing + 1);
