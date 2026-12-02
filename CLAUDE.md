@@ -498,7 +498,10 @@ Hold-out logs live in `fixtures/holdout/`: never open, list or grep it
 out from any root, several roots included; `grep -r` needs `--exclude-dir=holdout
 --exclude='*holdout*'`),
 nor diff or open `tests/snapshots/log-verdicts-holdout.json` (their verdicts;
-`scripts/accuracy.ts --compare` gives the aggregates). Git names files too:
+`scripts/accuracy.ts --compare` gives the aggregates), nor list or open
+node_modules/.cache/efsim/zmdlogs/ (every cached battle's raw detail,
+the hold-outs' too: `efsim zmdlogs raw <fixture>` reads one development
+log's). Git names files too:
 after a commit that touched `fixtures/holdout/`, no `git status`, `git
 diff --stat|--name-only`, `git show --stat`, `git log --stat` or `git
 merge` with its diffstat over it without `-- . ':!fixtures/holdout'` (or

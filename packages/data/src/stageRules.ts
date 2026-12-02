@@ -328,8 +328,9 @@ const NUMBER_SHIELD_ZERO = "buff_common_enemy_numshield_zero";
 /**
  * The team SP a number shield's count reaching 0 gives (round 32: buff_common_enemy_numshield_zero, timeline frame 3,
  * one enabled ObtainCostAction of SP, a literal 20, on the team, targetSource 5; atbGainMethod 1 returned, else
- * natural, as readTeamBuff reads Tower 24's), or undefined where this version has no such file. Its `_first` variant,
- * the stage's own unshielding ("1 random Woodcraft Slug will lose all its shield stacks"), has no ObtainCostAction.
+ * natural, as readTeamBuff reads Tower 24's), or undefined where this version has no such file. Its `_first` variant
+ * (no ObtainCostAction) is the story slug's (buff_eny_0129_slwood_numshield_first, eny_0129_slwood_first), not Hard
+ * 33's: there the stage's own unshielding creates neither (loadNumberShieldRules, round 33).
  */
 export function loadNumberShieldSp(source: SourceName): { readonly zeroSp: number; readonly spKind: SpKind } | undefined {
   const b = readBuff(source, NUMBER_SHIELD_ZERO);
@@ -342,4 +343,91 @@ export function loadNumberShieldSp(source: SourceName): { readonly zeroSp: numbe
   if (sp === null || literalOf(g["coefficient"]) !== 1) throw new DataError(source, where, "the SP isn't a literal value × 1");
   if ((g["target"] as Obj | undefined)?.["targetSource"] !== 5) throw new DataError(source, where, "the SP's target isn't the team (targetSource 5)");
   return { zeroSp: sp as number, spKind: g["atbGainMethod"] === 1 ? "returned" : "natural" };
+}
+
+/** A number-shielded enemy's own shield buffs (loadNumberShieldRules), by its stage variant's id. */
+export interface NumberShieldBuffs {
+  /** The buff the stage gives each enemy, which creates `shield` with its count (`assignBlackboard`). */
+  readonly holder: string;
+  /** The count itself: each qualifying hit takes 1, at 0 it creates NUMBER_SHIELD_ZERO. */
+  readonly shield: string;
+  /** The buff whose arrival sets the count back (the burrow's signal). */
+  readonly restore: string;
+  /** The buff of the one enemy the stage unshields for good, which passes it on at that enemy's death. */
+  readonly stageUnshield: string;
+}
+
+export const NUMBER_SHIELD_BUFFS: Readonly<Record<string, NumberShieldBuffs>> = {
+  // Hard 33 (indie_hard033_s): the slug's own files (fetched 2026-12-02, Json/BuffData/buff_eny_0129_slwood_*).
+  eny_0129_slwood_hdg033: {
+    holder: "buff_eny_0129_slwood_showhp_hdg033",
+    shield: "buff_eny_0129_slwood_numshield_hdg033",
+    restore: "buff_eny_0129_slwood_signal_hdg033",
+    stageUnshield: "buff_eny_0129_slwood_noshield_hdg033",
+  },
+};
+
+/** What a number shield's own buffs say (loadNumberShieldRules). */
+export interface NumberShieldRules {
+  /** The count each enemy starts with (the holder's assignBlackboard of shield_num). */
+  readonly stacks: number;
+  /** The count the restore signal sets (a burrow: "restore all its shield stacks"). */
+  readonly restoredTo: number;
+  /** The is-hit paths that take 1 from the count, each creating NUMBER_SHIELD_ZERO at 0 (the team SP). */
+  readonly hitPaths: number;
+}
+
+/**
+ * A number shield's rules from its own buffs (round 33, Hard 33: in-game test 119 decided by the data). Each enemy's
+ * holder creates the count at `stacks`; the count's is-hit paths (abilityEvent 101: every hit of the controlled
+ * operator, a teammate's skill hit once per cast by its cast id, Typhoeus's floating hits, an attacker's tag) each take
+ * 1 and at 0 create buff_common_enemy_numshield_zero (20 team SP, which ends the −9999 buff); the restore signal sets
+ * the count back to `restoredTo` and the −9999 buff again, so one enemy's shield can give the SP more than once. The
+ * stage's own unshielding (`stageUnshield`'s abilityEvent 1, at the death of the enemy holding it: another's count
+ * finished, the buff passed on) finishes the count's buff and creates no numshield_zero, nor does the count's buff on
+ * its finish: no SP. A path that takes more than 1, a decrement without the zero buff, or a stage unshielding with it
+ * is refused (the replay's SP, packages/logs targets.ts shieldBreaks, reads these rules).
+ */
+export function loadNumberShieldRules(source: SourceName, buffs: NumberShieldBuffs): NumberShieldRules {
+  const read = (id: string): Obj => {
+    const b = readBuff(source, id);
+    if (!b) throw new DataError(source, `BuffData/${id}`, "a number shield's buff with no BuffData file");
+    return b;
+  };
+  const creates = (node: unknown, id: string): Obj[] => findAll(node, "CreateBuffAction").filter((c) => ((c["buffs"] ?? []) as Obj[]).some((x) => x["buffId"] === id));
+  const holder = read(buffs.holder);
+  const shield = read(buffs.shield);
+  const unshield = read(buffs.stageUnshield);
+  const fail = (id: string, why: string): never => {
+    throw new DataError(source, `BuffData/${id}`, why);
+  };
+  // The holder's creation of the count, with the count it assigns.
+  const made = creates(holder["buffEventAction"], buffs.shield).flatMap((c) => ((c["buffs"] ?? []) as Obj[]).filter((x) => x["buffId"] === buffs.shield));
+  const assigned = made.flatMap((x) => ((x["assignItems"] ?? []) as Obj[]).filter((a) => a["targetKey"] === "shield_num" && a["useDirectValue"] === true).map((a) => a["numericValue"]));
+  if (assigned.length !== 1 || typeof assigned[0] !== "number") fail(buffs.holder, `expected one creation of ${buffs.shield} assigning shield_num, found ${assigned.length}`);
+  const events = (Array.isArray(shield["abilityEventAction"]) ? shield["abilityEventAction"] : []) as Obj[];
+  // The restore: abilityEvent 9 (a buff added) checking the signal's id, setting shield_num to a literal.
+  const restores = events.filter((e) => e["abilityEvent"] === 9 && findAll(e, "CheckBuffIdInContext").some((c) => ((c["buffIdList"] ?? []) as Obj[]).some((x) => x["buffId"] === buffs.restore)));
+  const sets = restores.flatMap((e) => findAll(e, "ModifyDynamicBlackboard")).filter((m) => m["key"] === "shield_num" && m["operation"] === 0);
+  const restoredTo = sets.length === 1 ? literalOf(sets[0]?.["value"]) : null;
+  if (restoredTo === null) fail(buffs.shield, `expected one literal shield_num set on ${buffs.restore}'s arrival, found ${sets.length}`);
+  // The is-hit paths: each decrement is −1 and goes with the zero buff.
+  let hitPaths = 0;
+  for (const e of events.filter((x) => x["abilityEvent"] === 101)) {
+    for (const [i, path] of (((e["actions"] ?? []) as Obj[]).entries())) {
+      const calcs = findAll(path, "SimpleCalcBBAction").filter((c) => c["key"] === "shield_num");
+      if (calcs.length === 0) continue;
+      if (calcs.length !== 1 || calcs[0]?.["operation"] !== 1 || literalOf(calcs[0]?.["value2"]) !== -1) fail(buffs.shield, `is-hit path ${i}: not one shield_num − 1`);
+      if (creates(path, NUMBER_SHIELD_ZERO).length !== 1) fail(buffs.shield, `is-hit path ${i}: a decrement without ${NUMBER_SHIELD_ZERO}`);
+      hitPaths++;
+    }
+  }
+  if (hitPaths === 0) fail(buffs.shield, "no is-hit path takes from shield_num");
+  // The stage's unshielding finishes the count's buff and makes no zero buff, nor does the count's buff on finishing.
+  const passed = findAll(unshield["abilityEventAction"], "FinishBuffAdvanced").some((f) => (((f["buffSettings"] as Obj | undefined)?.["buffIdList"] ?? []) as unknown[]).includes(buffs.shield));
+  if (!passed) fail(buffs.stageUnshield, `doesn't finish ${buffs.shield}`);
+  if (creates(unshield, NUMBER_SHIELD_ZERO).length > 0) fail(buffs.stageUnshield, `creates ${NUMBER_SHIELD_ZERO}: the stage's unshielding would give SP`);
+  const onFinish = ((Array.isArray(shield["buffEventAction"]) ? shield["buffEventAction"] : []) as Obj[]).filter((x) => x["buffEvent"] === 2);
+  if (creates(onFinish, NUMBER_SHIELD_ZERO).length > 0) fail(buffs.shield, `creates ${NUMBER_SHIELD_ZERO} on finishing: the stage's unshielding would give SP`);
+  return { stacks: assigned[0] as number, restoredTo: restoredTo as number, hitPaths };
 }

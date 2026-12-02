@@ -289,8 +289,10 @@ below ([review-2026-10.md](review-2026-10.md)).
   Xaihi's crystal before the log (e30b); done 2026-12-02 (round 32) Hard
   11's ×0.1 phase from its boss's BuffData, ended at the Stagger break with
   the breaking hit inside (8bca +2.8 → +1.2%), Hard 33's shield-break 20 SP
-  (its three logs' SP shortfalls gone); next the phase's start and the
-  slug's shield files (tables.json globs), in-game test 119; 8bca's replay-only
+  (its three logs' SP shortfalls gone); done 2026-12-02 (round 33) the
+  phase's start stays the log's (its skill cast by an AI in neither source),
+  test 119 decided by the slug's own buffs (the replay's SP rule confirmed);
+  next the slug's burrow SkillData (re-breaks), 8bca's replay-only
   burst, in-game test 117; done 2026-12-02 (round 31, Arcane) test 33's
   "first opener" ruled out, `window-reaction` `press` registered (2495's
   52.07 s Corrosion; not the default: e30b), 2495's 48.83 s burst her

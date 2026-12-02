@@ -73,7 +73,6 @@ suggestions.
 | 10 | [112](#112-akekuris-ultimate-at-full-sp-do-its-flares-still-give-thermite-cutters-and-positive-feedbacks-layers-ready-if-you-have-akekuri-at-p1-higher-priority-the-owners-team) Akekuri's ultimate at full SP | Akekuri with Thermite Cutter | the log records no SP | `112: full 1 PF / 1 Thermite, empty 3 / 2` |
 | 11 | [115](#115-kays-picnic-snacks-what-a-pickup-costs-in-basic-attacks-ready-if-you-have-kay-higher-priority-the-owners-kay-team) what a snack pickup costs in basic attacks | Kay | positions aren't logged, and Kay's logs show no detour | `115: three snacks 3 s, one trip; waffle 2 s; when SP is low` |
 | 12 | [117](#117-tower-24s-boss-guarding-does-it-block-hits-from-behind-ready-if-you-play-tower-24-siege-file-heavy-armor-lower-priority-one-stage) Tower 24's boss guard from behind | anyone, on Tower 24 | positions aren't logged | `117: from behind full numbers, from the front small` |
-| 13 | [119](#119-hard-33s-slugs-which-shield-breaks-give-sp-ready-if-you-play-hard-33-critters-that-dig-agony-lower-priority-one-stage) Hard 33's shield breaks and SP | anyone, on Hard 33 | the log records no SP | `119: +20 when I break one; nothing at the start or after a kill` |
 
 Left out for now: swap tests (15 and parts of 97: the default search
 doesn't swap) and tests for operators the owner doesn't use.
@@ -3321,9 +3320,20 @@ cast it once more.
 only after the switch (or re-entering), that re-arms it.
 **Reply, e.g.:** `118: back every time` / `118: not back, back after switching`.
 
-### 119. Hard 33's slugs: which shield breaks give SP? (ready, if you play Hard 33, Critters That Dig: Agony; lower priority: one stage)
+### 119. Hard 33's slugs: which shield breaks give SP? (decided by the data, 2026-12-02: +20 SP each time the team's hits empty a slug's 3 stacks, again after a burrow restores them; none at the start or when the stage unshields the next slug; don't ask)
 
-**Why:** the game data gives the team 20 SP when a Woodcraft Slug's shield count reaches 0
+**Decided by the data (2026-12-02, round 33):** the slug's own buffs, fetched the same day (Json/BuffData/
+buff_eny_0129_slwood_*; packages/data stageRules.ts loadNumberShieldRules). Each slug's buff_eny_0129_slwood_showhp_hdg033
+creates its count (buff_eny_0129_slwood_numshield_hdg033) at 3; every hit of the controlled operator, a teammate's
+skill once per cast, Typhoeus's floating hits take 1, and at 0 it creates buff_common_enemy_numshield_zero (+20 SP,
+the −9999 buff ended). A burrow (buff_eny_0129_slwood_signal_hdg033) sets the count back to 3, so one slug can give the
+SP again. The stage's one unshielded slug (buff_eny_0129_slwood_noshield_hdg033) passes it on at its death by finishing
+another living slug's count, which creates no zero buff (the `_zero_first` variant is the story slug's, not Hard
+33's): no SP at the start or after that kill. The replay's place for the SP (a slug's first logged hit while another
+lives) fits the three logs (scripts/probes/stages/slug-chain.ts). What stays open there, the burrow's timing, is in
+the slug's SkillData (not fetched), not a question for the game.
+
+**Why (as asked):** the game data gives the team 20 SP when a Woodcraft Slug's shield count reaches 0
 (buff_common_enemy_numshield_zero); the stage's own unshielding (one random slug at the start, another when that one
 dies) uses a variant without SP (…_zero_first). The replay now grants the 20 SP where a slug starts taking damage while
 another slug is still being hit (round 32: each of the three Hard 33 logs' SP shortfalls is paid that way), but the
@@ -3344,6 +3354,9 @@ the stage unshields the next slug.
 - 2026-12-01 (the owner): 114 Kay's Picnic Snacks and talent 2's Picnic Waffle each give SP when picked up
   (`kay-pickups` default `all`, the waffle built; back to `none` the same day: the owner, rarely picked up at once,
   a detour that pauses basic attacks); how many are eaten and when wasn't answered.
+- 2026-12-02 (the data, round 33): 119 the team's hits emptying a Hard 33 slug's 3 stacks give 20 SP, again after a
+  burrow restores them; the stage's unshielding (at the start, and passed on at that slug's death) gives none (the
+  slug's own BuffData, stageRules.ts loadNumberShieldRules).
 - 2026-11-28 (the owner): 113 (a) battles generally start with 2 SP segments (200 of 300: `sp-start` `200`, the
   default, stays; `full` is no ordinary start); some special battles change what you start with, the maximum or both.
   The stage data says which: 79cc's tower stage (eny_0124_kltdcap_tower016) "After the battle begins, operators'
