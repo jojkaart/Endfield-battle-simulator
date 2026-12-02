@@ -39,7 +39,9 @@ checked: a stage unshielding or a count's finish that made the zero buff, or a d
 corrected; tests/shield-sp.test.ts reads the rules; docs/in-game-tests.md test 119 answered by the data, off the
 queue; probes scripts/probes/stages/slug-chain.ts (the chain against shieldBreaks) and break-ms-hits.ts.
 
-**Measured:** no replay or compiled-data change (identity at eb6ed78: SEE BELOW); snapshots:update: SEE BELOW.
+**Measured:** no replay or compiled-data change (`node scripts/identity.ts --base eb6ed78`: 0 of 85 development
+logs' replays differ, hold-outs 0 of 21, compiled data and kits the same); snapshots:update: "No log's verdicts
+moved", every group unchanged (the fixtures' `why` text only). README's Status and Accuracy table unchanged.
 
 **Decisions:** the SP rule kept as it is: the data confirms both its readings, and the cases it could get wrong (a slug
 broken again after a burrow, +20; the stage's next picked among unhit slugs and first hit while a broken one lives)
