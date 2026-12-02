@@ -73,8 +73,7 @@ suggestions.
 | 10 | [112](#112-akekuris-ultimate-at-full-sp-do-its-flares-still-give-thermite-cutters-and-positive-feedbacks-layers-ready-if-you-have-akekuri-at-p1-higher-priority-the-owners-team) Akekuri's ultimate at full SP | Akekuri with Thermite Cutter | the log records no SP | `112: full 1 PF / 1 Thermite, empty 3 / 2` |
 | 11 | [115](#115-kays-picnic-snacks-what-a-pickup-costs-in-basic-attacks-ready-if-you-have-kay-higher-priority-the-owners-kay-team) what a snack pickup costs in basic attacks | Kay | positions aren't logged, and Kay's logs show no detour | `115: three snacks 3 s, one trip; waffle 2 s; when SP is low` |
 | 12 | [117](#117-tower-24s-boss-guarding-does-it-block-hits-from-behind-ready-if-you-play-tower-24-siege-file-heavy-armor-lower-priority-one-stage) Tower 24's boss guard from behind | anyone, on Tower 24 | positions aren't logged | `117: from behind full numbers, from the front small` |
-| 13 | [118](#118-arcane-in-int-does-solemn-phalanxs-int-buff-come-back-ready-if-you-have-arcane-with-solemn-phalanx-higher-priority-her-int-fights-largest-runs) Solemn Phalanx's INT buff after it runs out | Arcane (INT) with Solemn Phalanx | the logs show it stop, not what re-arms it | `118: not back, back after switching` |
-| 14 | [119](#119-hard-33s-slugs-which-shield-breaks-give-sp-ready-if-you-play-hard-33-critters-that-dig-agony-lower-priority-one-stage) Hard 33's shield breaks and SP | anyone, on Hard 33 | the log records no SP | `119: +20 when I break one; nothing at the start or after a kill` |
+| 13 | [119](#119-hard-33s-slugs-which-shield-breaks-give-sp-ready-if-you-play-hard-33-critters-that-dig-agony-lower-priority-one-stage) Hard 33's shield breaks and SP | anyone, on Hard 33 | the log records no SP | `119: +20 when I break one; nothing at the start or after a kill` |
 
 Left out for now: swap tests (15 and parts of 97: the default search
 doesn't swap) and tests for operators the owner doesn't use.
@@ -3296,7 +3295,15 @@ blade and Arcane's attack ×1; 2495 3.49–3.72 s: Liino's and Arcane's hits ×0
 question stays the side.
 **Reply, e.g.:** `117: from behind full numbers, from the front small`.
 
-### 118. Arcane in INT: does Solemn Phalanx's INT buff come back? (ready, if you have Arcane with Solemn Phalanx; higher priority: her INT fights' largest runs)
+### 118. Arcane in INT: does Solemn Phalanx's INT buff come back? (decided by the logs, 2026-12-02: it comes back at every skill; don't ask)
+
+**Decided by the logs (round 33, 2026-12-02):** it does. Read from her hits' damage (`efsim zmdlogs clock
+--kit-buff chr_0032_lizhiyan:wpn_funnel_0016.int_arts <fixture> --by-damage`), both INT buffs are on at every later
+battle skill and combo in the three logs below (no hit fits without them; 00ae: 191 of her 237 hits plain with them),
+while the export stops listing them, and most other buffs, after the first run: a listing gap, not the game. The
+engine's reading (at every skill) stays; docs/open-problems.md "Arcane's remaining error" item 1.
+
+The question as it was asked:
 
 **Why:** in INT mode her weapon gives two buffs: Arts DMG up when she applies an Arts Infliction with a skill, and ATK
 up when she applies an Arts Susceptibility (20 s each). In three of the five INT logs (round 31, 2026-12-02:
@@ -3332,6 +3339,8 @@ the stage unshields the next slug.
 
 - 2026-11-16 (the owner): 103 (a) a press in Vocalist Stance ends it early (the engine's reading). 104: most bosses are frozen by Imprisonment; some rare ones ignore it. 18, 19, 101, 102: too hard to record by hand; to the logs where they can decide.
 - 2026-11-18 (the logs, the owner's queue): 110 a Stagger lasts PoiseRecTime and the stops plus about 2 s (the engine adds it); 108 the next tap is the Finisher, but not under an enhanced attack (Twilight, Yvonne's ultimate, Empyrean, hovering: the engine's enhancedBasic, generalised from the Talos Wiki's Stagger article the same day); 10 the final hit by stacks as the data; 8 Link only from the data's sources; 12 the data's value formula and 5 s; 107 buffs held for exactly the stops; 98 the stew's flat ATK before the attribute multiplier; 100 0–9 s after Rhodagn's HP falls below 70%. 106, 97, 54, 109 and the rest of 108, 100 and 98 need the game.
+- 2026-12-02 (the logs, round 33): 118 Solemn Phalanx's INT buffs come back at every skill (the damage has them
+  where the export stops listing them); the engine's reading stays.
 - 2026-12-01 (the owner): 114 Kay's Picnic Snacks and talent 2's Picnic Waffle each give SP when picked up
   (`kay-pickups` default `all`, the waffle built; back to `none` the same day: the owner, rarely picked up at once,
   a detour that pauses basic attacks); how many are eaten and when wasn't answered.

@@ -299,8 +299,10 @@ below ([review-2026-10.md](review-2026-10.md)).
   control ended early gives its held time back (`endControl`), Tangtang's
   stare holds no enemy timer (`tangtang-stare-freeze` `none`: 2495, 9c13,
   c703 better; test 37's Run B decides it); next what a freeze holds, re-read
-  per log (Si's without it: development better, hold-out worse), in-game
-  tests 118 (Solemn Phalanx's INT buffs run once in three INT logs) and 33, more
+  per log (Si's without it: development better, hold-out worse); done
+  2026-12-02 (round 33, Arcane) test 118 decided by the logs: Solemn Phalanx's INT buffs come back at every skill
+  (the export stops listing them; the damage has them), 00ae's ×0.86 run is item 4's ms order (Tide Surge); next
+  in-game test 33, 00ae 64.84 s's order, more
   1.7 logs for Estella, Arcane INT, Yvonne, then retire 1.6;
   a new version at each patch (`efsim gamedata diff`).
 - **Several targets** (2026-12-01, open-problems "Several targets: the one-sided landings ranked by cause"): kill twins
