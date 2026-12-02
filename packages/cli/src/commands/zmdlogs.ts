@@ -61,8 +61,6 @@ import {
   differencesCliReport,
   findScalesReport,
   fitBuildReport,
-  formatRaw,
-  rawLaneSummary,
   formatReactionCheck,
   groupsCliReport,
   assumedCliReport,
@@ -105,7 +103,7 @@ import { mergedOptions } from "./zmdlogs/subcommand.ts";
  * subcommand goes in one of the two (tests/zmdlogs-cli.test.ts checks every subcommand of the usage is in one).
  */
 export const REPLAYING = new Set(["hits", "check", "timing", "bursts", "statuses", "fit-build", "offsets", "replay", "stops", "totals", "stagger", "differences", "groups", "assumed", "boundaries", "clock", "ramp", "clocks", "worldtime", "away", "stack", "followups", ...SUBCOMMANDS.filter((s) => s.replaying).map((s) => s.name)]);
-export const NOT_REPLAYING = new Set(["list", "which", "raw", "screen", "import", "refresh", "reactions", "placement", "scales", "find-scales", "casts", "instances", "census", "buffs", "lanes", "ends", "control", "cadence", ...SUBCOMMANDS.filter((s) => !s.replaying).map((s) => s.name)]);
+export const NOT_REPLAYING = new Set(["list", "which", "screen", "import", "refresh", "reactions", "placement", "scales", "find-scales", "casts", "instances", "census", "buffs", "lanes", "ends", "control", "cadence", ...SUBCOMMANDS.filter((s) => !s.replaying).map((s) => s.name)]);
 
 export default command({
   name: "zmdlogs",
@@ -177,16 +175,7 @@ export default command({
                                           exact, scaleParts, zones, modifiers, reaction, base, enemy}
                 [--json] [--workers n]    JSON Lines; fixtures on n worker threads (default 1). With --operator only
                                           the logs whose team has one are read (an uncached --all takes ~8 s a log)
-  efsim zmdlogs raw <fixture | id>        A battle's raw detail as ZMDLogs recorded it: buff lanes (key, target,
-                                          source, start–end, effects) and events (key, value, the skill a Stagger is
-                                          credited to). A lane's end is a logged event's time near its last listed
-                                          hit, not the buff's expiry (zmdlogs lanes brackets it). From the
-                                          git-ignored cache (filled by import and refresh), else fetched once; never
-                                          a hold-out
-                [--buffs <regex>] [--events <regex>]  Only buff lanes / events whose key matches
-                [--lanes]                 Instead: per lane type its count, sources and targets (does the log
-                                          record an enemy's actions? an enemy lane?); never read the cache's files
-                                          (node_modules/.cache/efsim/zmdlogs/ holds the hold-outs' too)
+
   efsim zmdlogs screen <battle id…>       A candidate log against docs/accuracy-plan.md "Choosing logs" before an
                                           import: parser v59+, every operator level 90 with a kit, one target, the
                                           stage in DungeonTable, the enemy in the data and the facts it lacks (rank,
@@ -547,9 +536,7 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     kind: { type: "string" },
     operator: { type: "string", multiple: true, default: [] },
     workers: { type: "string" },
-    buffs: { type: "string" },
-    events: { type: "string" },
-    lanes: { type: "boolean", default: false },
+
     "enemy-level": { type: "string" },
     detail: { type: "string" },
     note: { type: "string", multiple: true, default: [] },
@@ -661,24 +648,7 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       const dirs = logDirs(values.dir);
       return formatLogList(data(), { withOperators: values.with, ...(dirs ? { dirs } : {}), json: values.json, ids: values.ids });
     }
-    if (sub === "raw") {
-      if (args.length !== 2 || !arg) throw new Error("zmdlogs raw takes one fixture file, fixture id or battle id (--buffs <regex>, --events <regex>)");
-      // A fixture's file or id (0c14, as every view takes it) first, then a battle id (round 25, the same-ms report
-      // point 4: `raw 2fd9` asked zmdlogs.com for btl_upload_2fd9).
-      const fixtureBattle = (() => {
-        if (arg.startsWith("btl_")) return undefined;
-        try {
-          return readDevFixture(arg).provenance.battleId;
-        } catch {
-          return undefined;
-        }
-      })();
-      const battleId = arg.endsWith(".json") ? readDevFixture(arg).provenance.battleId : (fixtureBattle ?? battleIdOf(arg));
-      const { detail, fetched } = await rawDetail(battleId);
-      if (fetched) process.stderr.write(`fetched ${battleId} once from zmdlogs.com; cached in ${rawDir()}\n`);
-      if (values.lanes) return rawLaneSummary(detail);
-      return formatRaw(detail, { ...(values.buffs !== undefined ? { buffs: values.buffs } : {}), ...(values.events !== undefined ? { events: values.events } : {}) });
-    }
+
     if (sub === "which") {
       // Round 22 (round 21's own report point 2): which view answers a question, before suggesting one.
       const question = args.slice(1).join(" ").trim();
