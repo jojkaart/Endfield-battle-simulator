@@ -39,7 +39,7 @@ its likelier cause (an unchecked code-and-kit patch) and the misleading rebuild 
 links now fail loudly.
 
 **Checked:** identity at 351123c: 0 of 85 development replays and 0 of 21 hold-outs differ (the compiled kits differ by
-their text and shapes, as intended); smoke passed; team-ab, snapshots:update and premerge in the round summary.
+their text and shapes, as intended); smoke passed; team-ab unchanged; snapshots:update: no verdict moved, the scoreboard unchanged (only the kits snapshot's digests of Tangtang and Kay).
 
 ## 2026-12-02: Hard 11's boss skills and Hard 33's slug shield fetched
 
