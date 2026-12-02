@@ -577,7 +577,7 @@ export function replayView(data: GameData, fx: LogFixture, f: ReplayViewFilter =
   // press with the window it found (round 24, the combo-windows report point 1).
   for (const op of f.windows ?? []) {
     const combos = (data.kits.operators[op]?.skills ?? []).filter((x) => x.kind === "combo").map((x) => x.skillId);
-    for (const l of windowLines(data, replay, op, combos, f)) lines.push({ t: l.t, order: 0, text: l.text });
+    for (const l of windowLines(data, replay, op, combos, f, fx)) lines.push({ t: l.t, order: 0, text: l.text });
   }
   // The slow-downs the replay's timeline applied against the stop list the log tools build for its casts (replayTimeStops).
   if (f.stops) for (const l of stopLines(data, fx, replay, f)) lines.push({ t: l.t, order: 0, text: l.text });
