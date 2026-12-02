@@ -225,8 +225,14 @@ export type StatusOn =
 /** The status events, the ones a trigger can run before its hit's damage (KitTrigger.beforeDamage). */
 export const STATUS_EVENTS: readonly StatusOn["event"][] = ["reaction", "inflictionConsumed", "inflictionApplied", "burst", "physicalStatus", "vulnerable", "shatter", "control", "statusConsumed"];
 
-/** What a trigger does; each action can have its own `if` (judged for the owner when it runs). */
-export type TriggerAction = TriggerActionKind & { readonly if?: Predicate };
+/**
+ * What a trigger does; each action can have its own `if` (judged for the owner when it runs) and its own `reading`
+ * (it runs only under that reading of one of its kit's open assumptions, as KitTrigger.reading does for a whole
+ * trigger: round 31, the round-32-control-end report point 4, Tangtang's stare freeze had taken a duplicated trigger
+ * whose copies could drift). Under another reading the timeline's kit marks it `off` (context.ts underReadings), so the
+ * other actions keep their places (triggerActionAt, a choose's logged outcome).
+ */
+export type TriggerAction = TriggerActionKind & { readonly if?: Predicate; readonly reading?: { readonly assumption: string; readonly reading: string }; readonly off?: true };
 
 export type TriggerActionKind =
   /**

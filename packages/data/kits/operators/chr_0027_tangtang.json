@@ -308,7 +308,6 @@
         ]
       },
       "by": "self",
-      "reading": { "assumption": "tangtang-stare-freeze", "reading": "none" },
       "skill": "chr_0027_tangtang_ultimate_skill",
       "delay": 76,
       "detached": true,
@@ -316,6 +315,7 @@
       "do": [
         {
           "kind": "apply",
+          "reading": { "assumption": "tangtang-stare-freeze", "reading": "none" },
           "applies": [
             {
               "kind": "control",
@@ -325,29 +325,8 @@
           ]
         },
         {
-          "kind": "buff",
-          "buff": "olden_stare"
-        }
-      ],
-      "note": "Ultimate frame 76: SpawnAbilityEntity chr_0027_tangtang_ultimate_skill_1, whose AuraAction (8 m, entity frames 0–121) puts buff_chr_0027_tangtang_ultskill_debuff on enemies inside: applyTags −1065936627 (Immobilization) and a layer-1 TimeDilationAction with an empty curve (scale 0) until the buff ends (1.6: unless the enemy has the control-immune tag 188749032; 1.7: no tag check, the dilation countAsControlled instead). \"applies temporary Immobilization\"; display_duration 4 s. Under the kit assumption tangtang-stare-freeze's default `none` the Immobilization holds no enemy timer: in the three development logs whose spout Susceptibility ends after a stare (9c13, 2495, c703, all game 1.7 Tower bosses) the stronger instance's logged end allows a hold of 0–0.12 s, 0.19–0.51 s and 0.30–0.43 s, not the 1.4–1.6 s to the dive the data's dilation gives (round 32; reading `dive`: olden_stare_frozen)."
-    },
-    {
-      "id": "olden_stare_frozen",
-      "on": {
-        "event": "cast",
-        "skills": [
-          "chr_0027_tangtang_ultimate_skill"
-        ]
-      },
-      "by": "self",
-      "reading": { "assumption": "tangtang-stare-freeze", "reading": "dive" },
-      "skill": "chr_0027_tangtang_ultimate_skill",
-      "delay": 76,
-      "detached": true,
-      "launch": 76,
-      "do": [
-        {
           "kind": "apply",
+          "reading": { "assumption": "tangtang-stare-freeze", "reading": "dive" },
           "applies": [
             {
               "kind": "control",
@@ -362,7 +341,7 @@
           "buff": "olden_stare"
         }
       ],
-      "note": "olden_stare under tangtang-stare-freeze's reading `dive`: the data's dilation, which stops the enemy's clock (its timers and the debuffs on it; scenario target controlImmune turns the freeze off) until a dive ends it (olden_stare_dive's endControl) or its 4 s run out."
+      "note": "Ultimate frame 76: SpawnAbilityEntity chr_0027_tangtang_ultimate_skill_1, whose AuraAction (8 m, entity frames 0–121) puts buff_chr_0027_tangtang_ultskill_debuff on enemies inside: applyTags −1065936627 (Immobilization) and a layer-1 TimeDilationAction with an empty curve (scale 0) until the buff ends (1.6: unless the enemy has the control-immune tag 188749032; 1.7: no tag check, the dilation countAsControlled instead). \"applies temporary Immobilization\"; display_duration 4 s. Under the kit assumption tangtang-stare-freeze's default `none` the Immobilization holds no enemy timer: in the three development logs whose spout Susceptibility ends after a stare (9c13, 2495, c703, all game 1.7 Tower bosses) the stronger instance's logged end allows a hold of 0–0.12 s, 0.19–0.51 s and 0.30–0.43 s, not the 1.4–1.6 s to the dive the data's dilation gives (round 32; reading `dive`: olden_stare_frozen). The two applies are one each per reading of tangtang-stare-freeze (action readings, round 31; the second was the trigger olden_stare_frozen): under `dive`, the data's dilation, which stops the enemy's clock (its timers and the debuffs on it; scenario target controlImmune turns the freeze off) until a dive ends it (olden_stare_dive's endControl) or its 4 s run out."
     },
     {
       "id": "olden_stare_dive",
@@ -809,36 +788,10 @@
               1
             ]
           }
-        }
-      ],
-      "note": "A dive attack's landing (decorate bit 1024) by the controlled operator, anyone's (b7b3: Arcane's), inside the stare's window. The game's listener (buff_chr_0027_tangtang_ultskill_buff) is abilityEvent 104 with CheckDamageDecorateMask 1024, its enemy check (CheckBuffStackNumAdvanced _ultskill_debuff) and its abilityEvent 13 handler (deals damage) switched off: a dive that hits nothing ends the stare too. Six development logs have an early wave with no logged dive (94e2 38.32 s, c703 86.93 s, 2495, 7910, 9c13, c627: ×17.5 the stare by value); the log check makes the event there (packages/logs valuefirings.ts). Then: the entity jumps to 128 (the remaining DoT ticks and the plain rogue wave don't land: olden_stare_over), the early wave 5 frames later. Talent 2 (Riot Bringer; CreateBuff buff_chr_0027_tangtang_ultskill_waterwake at 128 if talent2 ≥ 1): it wakes every Whirlpool within 50 m (water_ultskillwake → their jump to 1515, one layer each) and spawns ult_skill_abilityentitymove, whose frame 18 spawns 1 + n Waterspouts as the battle skill's mover does (n ≥ 2 → three) with talent2_ultskill 1: their damage adds dmg_up_water_ult (0.4 / 0.6, +0.8 at P5: 1.4 in b7b3) in NormalCalcZone, and they are Battle Skill DMG (mask 4352: \"treated as Battle Skill DMG\"; a trigger's hits with damageType battle). Their first tick inflicts Cryo (once per cast and target: the ultimate's cast is another cast than the battle skill's) and, for 2 or 3, applies the Arts Susceptibility. The Whirlpools' consumption as the battle skill's (Haste's tail, the Slow's 3 s; no SP: the ult mover has no ObtainCostAction). The Immobilization ends at the jump (endControl): the stare's first AuraAction (entity frames 0–121) stops, and its actionWhenExitAura finishes buff_chr_0027_tangtang_ultskill_debuff (FinishBuffAdvanced finishAll), so the enemy's held timers get the rest of the stare's 4 s back; entity frames 128–136 (timeline action 7, either branch of its potential-3 check) put the debuff on again with another AuraAction, finished when that aura ends 8 frames later (olden_stare_dive_aura, under tangtang-stare-freeze's reading `dive`). A rotation's dive (batch-1 S10: `plunging_attack_end` as a rotation action) sets it off."
-    },
-    {
-      "id": "olden_stare_dive_aura",
-      "on": {
-        "event": "hit",
-        "decorations": [
-          "dive"
-        ]
-      },
-      "by": "controlled",
-      "reading": { "assumption": "tangtang-stare-freeze", "reading": "dive" },
-      "if": {
-        "all": [
-          {
-            "buffActive": "olden_stare"
-          },
-          {
-            "not": {
-              "buffActive": "olden_stare_over"
-            }
-          }
-        ]
-      },
-      "skill": "chr_0027_tangtang_ultimate_skill",
-      "do": [
+        },
         {
           "kind": "apply",
+          "reading": { "assumption": "tangtang-stare-freeze", "reading": "dive" },
           "applies": [
             {
               "kind": "control",
@@ -849,7 +802,7 @@
           ]
         }
       ],
-      "note": "Under tangtang-stare-freeze's reading `dive`: the same dive as olden_stare_dive (judged on the situation at the event, before either acts; after it, so its endControl has run): entity frames 128–136 (timeline action 7, either branch of its potential-3 check) put buff_chr_0027_tangtang_ultskill_debuff on again with another AuraAction, finished when that aura ends 8 frames later, its dilation with it."
+      "note": "A dive attack's landing (decorate bit 1024) by the controlled operator, anyone's (b7b3: Arcane's), inside the stare's window. The game's listener (buff_chr_0027_tangtang_ultskill_buff) is abilityEvent 104 with CheckDamageDecorateMask 1024, its enemy check (CheckBuffStackNumAdvanced _ultskill_debuff) and its abilityEvent 13 handler (deals damage) switched off: a dive that hits nothing ends the stare too. Six development logs have an early wave with no logged dive (94e2 38.32 s, c703 86.93 s, 2495, 7910, 9c13, c627: ×17.5 the stare by value); the log check makes the event there (packages/logs valuefirings.ts). Then: the entity jumps to 128 (the remaining DoT ticks and the plain rogue wave don't land: olden_stare_over), the early wave 5 frames later. Talent 2 (Riot Bringer; CreateBuff buff_chr_0027_tangtang_ultskill_waterwake at 128 if talent2 ≥ 1): it wakes every Whirlpool within 50 m (water_ultskillwake → their jump to 1515, one layer each) and spawns ult_skill_abilityentitymove, whose frame 18 spawns 1 + n Waterspouts as the battle skill's mover does (n ≥ 2 → three) with talent2_ultskill 1: their damage adds dmg_up_water_ult (0.4 / 0.6, +0.8 at P5: 1.4 in b7b3) in NormalCalcZone, and they are Battle Skill DMG (mask 4352: \"treated as Battle Skill DMG\"; a trigger's hits with damageType battle). Their first tick inflicts Cryo (once per cast and target: the ultimate's cast is another cast than the battle skill's) and, for 2 or 3, applies the Arts Susceptibility. The Whirlpools' consumption as the battle skill's (Haste's tail, the Slow's 3 s; no SP: the ult mover has no ObtainCostAction). The Immobilization ends at the jump (endControl): the stare's first AuraAction (entity frames 0–121) stops, and its actionWhenExitAura finishes buff_chr_0027_tangtang_ultskill_debuff (FinishBuffAdvanced finishAll), so the enemy's held timers get the rest of the stare's 4 s back; entity frames 128–136 (timeline action 7, either branch of its potential-3 check) put the debuff on again with another AuraAction, finished when that aura ends 8 frames later (olden_stare_dive_aura, under tangtang-stare-freeze's reading `dive`). A rotation's dive (batch-1 S10: `plunging_attack_end` as a rotation action) sets it off. Its last action, under tangtang-stare-freeze's reading `dive` (an action reading, round 31; it was the trigger olden_stare_dive_aura): after the endControl above: entity frames 128–136 (timeline action 7, either branch of its potential-3 check) put buff_chr_0027_tangtang_ultskill_debuff on again with another AuraAction, finished when that aura ends 8 frames later, its dilation with it."
     }
   ],
   "assumptions": [

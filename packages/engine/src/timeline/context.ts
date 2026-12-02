@@ -5,7 +5,7 @@ import type { Build } from "../build.ts";
 import { EngineError } from "../errors.ts";
 import type { GameData, KitAssumption, KitSkill, OperatorKit, SkillTiming } from "../model.ts";
 import { effectiveKit } from "../triggers.ts";
-import { allActions } from "../events.ts";
+import { allActions, type TriggerAction } from "../events.ts";
 import { computeStats, DEFAULT_STAT_OPTIONS, foodOf, skillLevel, skillParam, type StatPanel } from "../stats.ts";
 import { ARTS_ELEMENTS } from "../status.ts";
 import type { ArtsElement } from "../reactions.ts";
@@ -74,17 +74,25 @@ function checkReadings(data: GameData, assume: Readonly<Record<string, string>> 
 }
 
 /**
- * A kit with only the triggers of the chosen readings (the default reading of each assumption not chosen), and its
+ * A kit with only the triggers of the chosen readings (the default reading of each assumption not chosen), its
+ * triggers' actions of other readings marked `off` (runActions skips them; the others keep their places), and its
  * skills' jumps of other readings marked `off` (not taken; the log check still decides them by landings).
  */
 function underReadings(data: GameData, kit: OperatorKit, assume: Readonly<Record<string, string>> | undefined): OperatorKit {
   const jumpReadings = kit.skills.some((s) => s.jumps?.some((j) => j.reading));
-  if (!kit.triggers.some((t) => t.reading) && !jumpReadings) return kit;
+  const actionReadings = kit.triggers.some((t) => allActions(t.do).some((a) => a.reading));
+  if (!kit.triggers.some((t) => t.reading) && !jumpReadings && !actionReadings) return kit;
   const known = kitAssumptions(data);
   const chosen = (id: string) => readingOf(assume, id, known);
   const under = (r: { readonly assumption: string; readonly reading: string } | undefined) => !r || chosen(r.assumption) === r.reading;
   const skills = jumpReadings ? kit.skills.map((s) => (s.jumps?.some((j) => j.reading) ? { ...s, jumps: s.jumps.map((j) => (under(j.reading) ? j : { ...j, off: true as const })) } : s)) : kit.skills;
-  return { ...kit, skills, triggers: kit.triggers.filter((t) => under(t.reading)) };
+  const actions = (list: readonly TriggerAction[]): TriggerAction[] =>
+    list.map((a) => {
+      const own = a.kind === "choose" ? { ...a, options: a.options.map((o) => ({ ...o, do: actions(o.do) })) } : a;
+      return under(a.reading) ? own : { ...own, off: true as const };
+    });
+  const triggers = kit.triggers.filter((t) => under(t.reading)).map((t) => (actionReadings && allActions(t.do).some((a) => a.reading) ? { ...t, do: actions(t.do) } : t));
+  return { ...kit, skills, triggers };
 }
 
 export function createContext(raw: GameData, scenario: TimelineScenario): TimelineContext {

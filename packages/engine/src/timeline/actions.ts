@@ -203,6 +203,8 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
   const work = t.do.map((a, i) => ({ a, place: [i] }));
   for (let next = work.shift(); next; next = work.shift()) {
     const { a, place } = next;
+    // An action of another reading of its kit's assumption (TriggerAction.reading: context.ts underReadings marks it).
+    if (a.off) continue;
     if (a.if && !decide(a.if, ec())) continue;
     switch (a.kind) {
       case "openCombo": {

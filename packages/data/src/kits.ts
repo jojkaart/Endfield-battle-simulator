@@ -84,8 +84,8 @@ function checkLandedCount(h: RawHit, count: ValueExpr, triggered: boolean, where
 
 type RawAction =
   | Exclude<TriggerAction, { kind: "hits" } | { kind: "choose" }>
-  | { kind: "hits"; hits: RawHit[]; if?: Predicate; now?: boolean; world?: boolean }
-  | { kind: "choose"; options: { weight: ValueExpr; do: RawAction[] }[]; if?: Predicate };
+  | { kind: "hits"; hits: RawHit[]; if?: Predicate; now?: boolean; world?: boolean; reading?: { assumption: string; reading: string } }
+  | { kind: "choose"; options: { weight: ValueExpr; do: RawAction[] }[]; if?: Predicate; reading?: { assumption: string; reading: string } };
 
 /**
  * A trigger's event as kits write it: also `buffApplied` by the game's buff tags (`tags`, any of them), which the
@@ -134,14 +134,19 @@ export function triggerOn(on: RawOn, where: string): TriggerOn {
   }
 }
 
-/** A kit's triggers tied to a reading (KitTrigger.reading) name one of its own assumptions and one of that one's readings. */
+/**
+ * A kit's triggers and trigger actions tied to a reading (KitTrigger.reading, TriggerAction.reading) name one of its
+ * own assumptions and one of that one's readings.
+ */
 function checkReadings(where: string, triggers: KitTrigger[], assumptions: readonly KitAssumption[] | undefined): KitTrigger[] {
   for (const a of assumptions ?? []) if (!(a.default in a.readings)) throw new Error(`${where}: assumption ${a.id}: its default ${a.default} isn't one of its readings`);
   for (const t of triggers) {
-    if (!t.reading) continue;
-    const a = (assumptions ?? []).find((x) => x.id === t.reading?.assumption);
-    if (!a) throw new Error(`${where}: trigger ${t.id}: the kit has no assumption ${t.reading.assumption}`);
-    if (!(t.reading.reading in a.readings)) throw new Error(`${where}: trigger ${t.id}: assumption ${a.id} has no reading ${t.reading.reading}`);
+    for (const [what, r] of [[`trigger ${t.id}`, t.reading], ...allActions(t.do).map((x, i) => [`trigger ${t.id}: action ${i} (${x.kind})`, x.reading] as const)] as const) {
+      if (!r) continue;
+      const a = (assumptions ?? []).find((x) => x.id === r.assumption);
+      if (!a) throw new Error(`${where}: ${what}: the kit has no assumption ${r.assumption}`);
+      if (!(r.reading in a.readings)) throw new Error(`${where}: ${what}: assumption ${a.id} has no reading ${r.reading}`);
+    }
   }
   return triggers;
 }
@@ -808,7 +813,7 @@ function kitChecker(scope: KitScope) {
     const normalize = (list: readonly RawAction[]): TriggerAction[] =>
       list.map((a) =>
         a.kind === "gain" ? { ...a, gains: a.gains.map((g) => ({ stack: g.stack, amount: (g.amount as ValueExpr | undefined) ?? 1, ...(g.if ? { if: g.if } : {}) })) }
-        : a.kind === "hits" ? { ...(a.if ? { if: a.if } : {}), ...(a.now ? { now: true } : {}), ...(a.world ? { world: true } : {}), kind: "hits", hits: normalizeHits(a.hits, { skillId, label: t.id, checkScale: (key, w) => checkValue(key, skillId, w), buffTick: t.on.event === "buffTick" }, where) }
+        : a.kind === "hits" ? { ...(a.if ? { if: a.if } : {}), ...(a.reading ? { reading: a.reading } : {}), ...(a.now ? { now: true } : {}), ...(a.world ? { world: true } : {}), kind: "hits", hits: normalizeHits(a.hits, { skillId, label: t.id, checkScale: (key, w) => checkValue(key, skillId, w), buffTick: t.on.event === "buffTick" }, where) }
         : a.kind === "choose" ? { ...a, options: a.options.map((o) => ({ weight: o.weight, do: normalize(o.do) })) }
         : a,
       );

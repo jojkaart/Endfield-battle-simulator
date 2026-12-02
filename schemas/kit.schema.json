@@ -1245,6 +1245,7 @@
                     "kind": {
                       "const": "openCombo"
                     },
+                    "reading": { "$ref": "#/$defs/actionReading" },
                     "skills": {
                       "type": "array",
                       "minItems": 1,
@@ -1276,6 +1277,7 @@
                     "kind": {
                       "const": "apply"
                     },
+                    "reading": { "$ref": "#/$defs/actionReading" },
                     "applies": {
                       "type": "array",
                       "items": {
@@ -1300,6 +1302,7 @@
                     "kind": {
                       "const": "gain"
                     },
+                    "reading": { "$ref": "#/$defs/actionReading" },
                     "gains": {
                       "type": "array",
                       "items": {
@@ -1340,6 +1343,7 @@
                     "kind": {
                       "const": "energy"
                     },
+                    "reading": { "$ref": "#/$defs/actionReading" },
                     "value": {
                       "$ref": "#/$defs/valueExpr"
                     },
@@ -1372,6 +1376,7 @@
                     "kind": {
                       "const": "sp"
                     },
+                    "reading": { "$ref": "#/$defs/actionReading" },
                     "value": {
                       "$ref": "#/$defs/valueExpr",
                       "description": "SP for the team."
@@ -1401,6 +1406,7 @@
                     "kind": {
                       "const": "buff"
                     },
+                    "reading": { "$ref": "#/$defs/actionReading" },
                     "buff": {
                       "type": "string"
                     },
@@ -1438,6 +1444,7 @@
                     "kind": {
                       "const": "endBuff"
                     },
+                    "reading": { "$ref": "#/$defs/actionReading" },
                     "buff": {
                       "type": "string"
                     },
@@ -1468,6 +1475,7 @@
                     "kind": {
                       "const": "cooldown"
                     },
+                    "reading": { "$ref": "#/$defs/actionReading" },
                     "who": {
                       "anyOf": [
                         {
@@ -1529,6 +1537,7 @@
                     "kind": {
                       "const": "hits"
                     },
+                    "reading": { "$ref": "#/$defs/actionReading" },
                     "hits": {
                       "type": "array",
                       "minItems": 1,
@@ -1563,6 +1572,7 @@
                     "kind": {
                       "const": "extendBuff"
                     },
+                    "reading": { "$ref": "#/$defs/actionReading" },
                     "buff": {
                       "type": "string"
                     },
@@ -1591,6 +1601,7 @@
                     "kind": {
                       "const": "heal"
                     },
+                    "reading": { "$ref": "#/$defs/actionReading" },
                     "target": {
                       "enum": [
                         "self",
@@ -1619,6 +1630,7 @@
                     "kind": {
                       "const": "clearEnergy"
                     },
+                    "reading": { "$ref": "#/$defs/actionReading" },
                     "if": {
                       "$ref": "#/$defs/predicate",
                       "description": "This action only in this situation (judged for the owner when it runs)."
@@ -1636,6 +1648,7 @@
                     "kind": {
                       "const": "cast"
                     },
+                    "reading": { "$ref": "#/$defs/actionReading" },
                     "skill": {
                       "type": "string",
                       "description": "One of the owner's kit skills, cast by itself (SkillData CastSkill): no control, cost or cooldown; it ends the owner's current skill."
@@ -1658,6 +1671,7 @@
                     "kind": {
                       "const": "castEvent"
                     },
+                    "reading": { "$ref": "#/$defs/actionReading" },
                     "skill": {
                       "type": "string",
                       "description": "The SkillData skill the owner's ability entity casts (CastSkill, a projectile's castSkillOnHit); it needn't be a kit skill."
@@ -1683,6 +1697,7 @@
                     "kind": {
                       "const": "cancelHits"
                     },
+                    "reading": { "$ref": "#/$defs/actionReading" },
                     "trigger": {
                       "type": "string",
                       "description": "One of this kit's triggers: the owner's hits from it still to land are dropped."
@@ -1703,6 +1718,7 @@
                     "kind": {
                       "const": "endAction"
                     },
+                    "reading": { "$ref": "#/$defs/actionReading" },
                     "if": {
                       "$ref": "#/$defs/predicate",
                       "description": "This action only in this situation (judged for the owner when it runs)."
@@ -1721,6 +1737,7 @@
                     "kind": {
                       "const": "endControl"
                     },
+                    "reading": { "$ref": "#/$defs/actionReading" },
                     "status": {
                       "type": "string",
                       "minLength": 1,
@@ -1743,6 +1760,7 @@
                     "kind": {
                       "const": "link"
                     },
+                    "reading": { "$ref": "#/$defs/actionReading" },
                     "count": {
                       "$ref": "#/$defs/valueExpr",
                       "description": "Link stacks given to the team (default 1)."
@@ -1764,6 +1782,7 @@
                   "additionalProperties": false,
                   "properties": {
                     "kind": { "const": "jump" },
+                    "reading": { "$ref": "#/$defs/actionReading" },
                     "skill": { "type": "string" },
                     "from": { "type": "integer", "minimum": 0 },
                     "until": { "type": "integer", "minimum": 1 },
@@ -1781,6 +1800,7 @@
                   "additionalProperties": false,
                   "properties": {
                     "kind": { "const": "choose" },
+                    "reading": { "$ref": "#/$defs/actionReading" },
                     "options": {
                       "type": "array",
                       "minItems": 2,
@@ -2068,6 +2088,13 @@
     }
   },
   "$defs": {
+    "actionReading": {
+      "type": "object",
+      "required": ["assumption", "reading"],
+      "additionalProperties": false,
+      "description": "The action runs only under this reading of one of the kit's open assumptions (assumptions); under another the trigger's other actions run without it (engine events.ts TriggerAction.reading).",
+      "properties": { "assumption": { "type": "string" }, "reading": { "type": "string" } }
+    },
     "visibleBuff": {
       "type": "object",
       "description": "A state the player sees without reading buff icons (on the character or its skill button), so rule lists may read it (rules.schema.json buff cue; docs/design/rules.md \"Rule-based rotations\"): `on` / `off` say it in the player's words after the operator's name, `why` says how it shows.",
