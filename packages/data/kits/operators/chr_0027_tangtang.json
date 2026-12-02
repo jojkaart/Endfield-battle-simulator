@@ -1197,12 +1197,13 @@
             "atk_scale_1"
           ],
           "launch": 76,
+          "world": true,
           "if": {
             "not": {
               "buffActive": "olden_stare_over"
             }
           },
-          "note": "Entity chr_0027_tangtang_ultimate_skill_1 (spawned at frame 76): ChannelingAction entity frames 0–120, one target every 0.5 s, at most 8: 8 × atk_scale_1 = \"DMG Over Time Total Multiplier\" 320% (×1.15 at P5). Ticks still to come when a dive ends the stare don't land (olden_stare_over; b7b3: 5 of 8)."
+          "note": "Entity chr_0027_tangtang_ultimate_skill_1 (spawned at frame 76): ChannelingAction entity frames 0–120, one target every 0.5 s, at most 8: 8 × atk_scale_1 = \"DMG Over Time Total Multiplier\" 320% (×1.15 at P5). Ticks still to come when a dive ends the stare don't land (olden_stare_over; b7b3: 5 of 8). On the world's clock from the spawn (world): her ultimate's own stop holds the entity, so the first stare comes at the stop's end (frame 82) and the rest 15 frames apart: in the six development logs with her ultimate the first is logged at the stop's end and the second 0.41–0.58 s after it, not the 0.3 s an unheld frame 91 would give (round 31; logcasts.ts ownStopLoggedFrame)."
         },
         {
           "id": "rogue_wave",
@@ -1210,6 +1211,7 @@
             "atk_scale_2"
           ],
           "launch": 76,
+          "world": true,
           "if": {
             "not": {
               "buffActive": "olden_stare_over"
