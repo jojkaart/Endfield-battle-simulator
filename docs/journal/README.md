@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-02: Round 34 (several targets): Yinglung's Edge in the slug fights, units by their latest instance](2026-12-02-18-round-34-several-targets-yinglung-s-edge-in-the-slug-fights.md)
 - [2026-12-02: Improvement round 32: a listing read by damage, hold-out guard, identity under readings](2026-12-02-15-improvement-round-32-a-listing-read-by-damage-hold-out-guard.md)
 - [2026-12-02: Hard 33's slug skills fetched](2026-12-02-14-hard-33-s-slug-skills-fetched.md)
 - [2026-12-02: Round 33: Typhoeus, her 5th shot's hit-stop and Xaihi's ultimate at its stop's end](2026-12-02-13-round-33-typhoeus-her-5th-shot-s-hit-stop-and-xaihi-s.md)

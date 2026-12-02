@@ -4,9 +4,60 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 248 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 249 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-02: Round 34 (several targets): Yinglung's Edge in the slug fights, units by their latest instance
+
+**Goal:** round 34's several-targets leads (docs/open-problems.md "Several targets: the one-sided landings ranked by
+cause", "Hard 33's Woodcraft Slugs"): (1) 7b54's Yinglung's Edge layers (3 at the 15.13 s combo, 1 implied at the
+31.89 s one where the replay counts 3; the 47 s twins), tested across every log with Si; (2) 9c6e's slug split after
+round 33's 5th-shot start (122/37 where it was 144/16). Base main b0fcc51, beside the hit-stop and Kay agents.
+
+**Found (Edge):**
+- Si's strokes count: battle-sub-skills `main-only` against the default over every development log
+  (scripts/probes/edge/layer-combos.ts on `zmdlogs hits --all --layers chr_0036_jsspsi:suit_atk02.edge`) breaks 8
+  combos that fit (c83c 9.50, 36.25, 82.80 s; 0c14 122.5; e989 7.39; c779 65.41; 8056 143.5; f4d7 116.9) and fixes
+  only 7b54 47.18 s.
+- 7b54 47.18 s has 2 layers: the third was Si's 33.15 s press made as Initial Stroke, 0.2 s after the kill (32.94 s)
+  of the slug her Artful Intent was on. The data (inkhurteffect at the death with no Inksoul yet: the ink phantom
+  takes her linkline, the slot moves on to Final Stroke) says it is none; 6339's 10.91 s press after its 10.35 s kill
+  is the same case. A `targetDeath` trigger in Si's kit giving her the Inksoul fits it (24 of 28 slashes plain).
+- 7b54 31.89 s stays open: 1 layer with Jade Vessel's next-combo DMG (on from the logged 29.50 s Immobilization) is
+  the same value as 3 without it. A press past 20 s of the battle skill's hit read as the ending press (the 2026-11-23
+  timing: Initial Strokes 1.6–19.4 s after the hit, mark-ending presses 20.6–33.7 s) was built and dropped: 7b54's
+  24.81 s stroke took the Link stack its 29.50 s battle skill lacks without it, and 8056's strokes past 20 s across the
+  boss's phase pause are real. Camille's move counted or not decides no verdict (7b54 2.7 → 2.5% without it): kept.
+
+**Found (9c6e):** neither split. Every target of a fight that ends in a kill dies of capped damage, so its hits sum to
+its HP (scripts/probes/targets/target-hp.ts; total over kills): nine Wanderers of 369,801; at b0fcc51 the "T10"
+(58.90–63.34 s, 78,903) and T4's hits before 58.90 s (290,277) are one target, and the pair killed at 79.85 s
+(505,590 / 230,830) should be ~369.8k each. Why 0.29 s moved it: the earlier 5th shot gave Arcane's 58.90 s burst its
+landing, so Detonation Unit's Arts DMG Taken ran 58.97–80.20 s in the first replay; the assignment named a unit by its
+earliest live instance, so the 70–77 s hits read without it decided it off on both slugs, and the 77.46 s bursts and
+78.46 s sheep, ×1.225 with the newer 76.53 s instance, fitted no target and went to the one hit last. 6339's two
+19.91 s Inksoul bursts (no landing the check reads) sat on one slug, +60,940 over its HP.
+
+**Done:** targets.ts unitsAt names a unit by its latest live instance (9c6e's 63.34 s slug one target again, −2,870 of
+its HP; tests/target-statuses.test.ts's bound back to 1); assignTargets puts unread twins (one key, ms and value, no
+landing) on two targets as a landing's twins are (6339's T3 and the next slug exact; it opens no target of its own
+where targets come and go: 9c6e 95.58 s); suit_atk02's note. Held back for Si's kit (the hit-stop agent's file):
+docs/tried/2026-12-02-si-death-linkline.diff. Dropped: docs/tried/2026-12-02-pull-within-20s.diff. Probes
+scripts/probes/edge/layer-combos.ts, scripts/probes/targets/target-hp.ts.
+
+**Measured** (`measure --split commits --base b0fcc51`, then `--several-targets` and `--logs 6339,7b54,f574`): unitsAt
+9c6e plain 313 → 318, per-hit 4.70 → 3.49%, total 4.7 → 4.8% (offset undone: replay-only bursts no longer offset its
+log-only), aff7 plain 259 → 269, mismatch 17 → 14, −1.9 → +1.1%; the unread twins no verdict; development, verified
+and hold-outs unchanged. The held-back diff: 7b54 plain 151 → 171, mismatch 46 → 36, per-hit 5.70 → 4.70%, total
+2.5 → −9.7% (offset undone); shielded-targets `casts` on top of it 7b54 −9.7 → −11.4%, so `none` stays. Scoreboard
+(snapshots:update, docs/accuracy.md): several targets plain 77.2 → 78.5%, matched 88.4 → 88.6%, mismatch 10.6 →
+10.3%, |damage error| 5.0 → 4.9% (9c6e mixed, aff7 better); all but the hold-outs plain 85.7 → 85.8%, |damage error|
+1.6 → 1.5%; development, verified, earlier and hold-outs unchanged. No smoke or team-ab: no engine timing or kit
+behaviour changed (the kit edit is a note).
+
+**Left:** the 79.85 s pair's split (the assignment's tie-break is the target hit last, not its HP left) and an HP
+check in the assignment; 7b54's 31.89 s Jade Vessel; the held-back diff, then 7b54's log-only landings it uncovers.
 
 ## 2026-12-02: Improvement round 32: a listing read by damage, hold-out guard, identity under readings
 
@@ -357,58 +408,3 @@ skill, after three combos: a reading would need a rule for when).
 
 **Dead ends / problems:** the first Stagger placement rule (Si's combo, 9a80 plain 294 → 282, 7b54, d572 and a
 hold-out worse); measures queued 7–25 min each behind the other agents'.
-
-## 2026-12-02: Round 32 (stages): Hard 11's phase ends at the break, Hard 33's shield SP
-
-**Goal:** two stage mechanics the replay got wrong (round 32's stages agent, base 94e5426): Hard 11's ×0.1 phase
-taking the breaking hit at ×1 (8bca's Liino bomb, 11.4 of Liino's 17.4 points of mean own error), and Hard 33's
-shield break SP the replay never made.
-
-**Found (the data):**
-- Hard 11's boss (eny_0090_wgabyss_hdg011) is born with buff_eny_0091_wgshoal_hdg010, whose abilityEvent 21 finishes
-  buff_eny_0090_wgabyss_State_Cold_hdg010 and whose 22 creates State_Normal. 21 is the Stagger break, 22 its recovery
-  (21 ends buff_common_armor_elite; Tower 22's Inklion passive hides on 21 and shows on 22). State_Cold_hdg010's
-  DamageTakenScalar attributes (4, 5, 6, 7, 48) are ×0.1 in formulaItem 8 (Multiply): the logs' ×0.1 on every
-  element (not Ether, 60); it also has PoiseDamageTakenScalar +0.5, and the born buff PoiseRecTimeScalar +0.8 (the
-  Stagger 10 → 18 s). Its start is the boss's skill (SkillData eny_0090_wgabyss_*, not fetched).
-- Every Hard 11 log's breaking hit (its first bar-0 hit) reads ×0.1 (8bca 69.84 s Liino 4,425 for 44,248; c627
-  59.23 s Arcane's seal 706 for 7,058; c6d8 75.59 s), the other hits of that ms ×1.3 (the Stagger's, before the log
-  lists it) or ×1, so the break ends the phase after its own hit. The other stage windows (8915, 94e2, f4d7) don't
-  end at a bar-0 hit.
-- Hard 33: buff_common_enemy_numshield_zero (a number shield's count at 0) gives the team 20 natural SP
-  (ObtainCostAction, atbGainMethod 0, targetSource 5); its `_first` variant (the stage's own unshielding) gives none.
-  The slug's own shield files (buff_eny_0129_slwood_numshield*) aren't fetched.
-
-**Done:**
-- packages/data stageRules.ts `loadBreakPhases` (EnemyData.breakPhases) and `loadNumberShieldSp`
-  (EnemyData.numberShield); gameData.ts applies the Hard 11 born buff's attribute scales as Tower 24's.
-- A stageFactors entry names its phase (`endsAtBreak`): `to` is the log's break, and a logged hit there listing a
-  Stagger bar is still inside (packages/logs stage.ts `stageFactorAt`, now the one window test of enginecheck.ts,
-  logcheck.ts, statuspairs.ts, views.ts, burstsview.ts). 8bca, c627, c6d8 name it (c6d8's `to` 75592 → 75591).
-  tests/stage-factors.test.ts checks the factor against the data and `to` against the log.
-- targets.ts `shieldBreaks`: a target's first logged hit while another the log has hit is alive (to its kill, or its
-  last hit with none) is a shield the hits broke; the per-target replay grants the 20 SP there (replaysteps.ts
-  `shieldSpEvent`, replayrun.ts). tests/shield-sp.test.ts.
-- `gamedata enemy` prints a break phase and a number shield; in-game test 119 (which unshielding gives the SP).
-
-**Measured:** the phase (measure --base 94e5426): 8bca better (plain 468 → 469, mismatch 19 → 18, damage 2.8 → 1.2%),
-c627 mixed (plain 448 → 449, mismatch 2 → 1, damage −0.9 → −1.2%: the 7,058 offset its deficit; per-hit |error| 1.94
-→ 1.76%), hold-outs unchanged. The shield SP and the Stagger scale (--base d6a4f2f --split commits): no verdict moved;
-the several-targets SP short 215 → 139 SP (6339 28 → 0, 7b54 18 → 0, f574 30 → 0); the Stagger scale moved nothing
-(the replay holds the log's Stagger).
-
-**Scoreboard** (snapshots:update from the final measure): development 1 better (8bca: plain 468 → 469, mismatch 19 →
-18, damage 2.8 → 1.2%), 1 mixed (c627: plain 448 → 449, mismatch 2 → 1, damage −0.9 → −1.2%), groups unchanged
-(plain 83.9%, mismatch 3.9%, mean |damage error| 1.4%; |matched| 1.39 → 1.37%); hold-outs unchanged. By operator,
-Liino's mean |damage error| 16.3 → 9.3% (8bca's share 11.3 → 4.3; her 8bca own error +316.2 → +119.1%).
-
-**Decisions:** the phase's end from the data, its start from the log (no file says when the boss enters it); the
-break located by the log's bars, which the replay follows, rather than the replay's own Stagger window (it starts
-after the break's 14-frame hold). The shield SP from the per-target assignment, a lower bound in shields (one broken
-and restored before any logged hit isn't seen; 7b54's seven may count one the stage made: its first slug's death is
-unlogged); not a registered reading: the data's grant is certain, and over-granted SP changes no logged damage.
-
-**Dead ends / problems:** the boss's other buffs (State_Normal / _Weak, skill01_01–03, skill03_coldfire) carry no
-damage-taken attribute: the Hard 11 bumps (c627 ×1.14 / ×1.39, c6d8 ×1.09) aren't theirs. Each measure queued 18 min
-behind the other agents' runs. For the lead: tables.json globs Json/SkillData/eny_0090_wgabyss_* (the phase's start)
-and Json/BuffData/buff_eny_0129_slwood_* (the slug's shield).
