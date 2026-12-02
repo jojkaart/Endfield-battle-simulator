@@ -404,7 +404,7 @@ export const TAIL_CUT_ROUNDS = 8;
  * set off can be in the log, and a landing its cut loses is another error the tail's replay-only landings made up for
  * (543f9273c31e: Kay's 22.53 s bash; cut, Arcane's 35.46 s Nature burst loses its stack, her 32.18 s touch's element).
  */
-const NO_ENEMY_NEEDED: boolean = false;
+const NO_ENEMY_NEEDED = false as boolean;
 
 /**
  * A cast with an unlogged tail that tailCuts kept whole, and the guard that kept it (round 18, the replay-only report
