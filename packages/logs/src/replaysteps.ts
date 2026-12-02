@@ -3,7 +3,7 @@
 // order the replay takes them at one frame (stepRank). Its own module (improvement round 8, round 5's parked point 12):
 // a new kind of step is an edit here and one branch in replayOnce.
 
-import { FPS, replayEvent, targetDies, type BattleEvent, type EventLanding, type KitTrigger, type TargetDeathOptions, type TimelineContext, type TimelineState } from "@efsim/engine";
+import { FPS, gainSp, replayEvent, targetDies, type BattleEvent, type EventLanding, type KitTrigger, type SpKind, type TargetDeathOptions, type TimelineContext, type TimelineState } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import type { ReplayedCast } from "./castassembly.ts";
 
@@ -154,6 +154,21 @@ export interface ReplayEventStep {
   readonly operators?: readonly string[];
   /** Only these triggers run on it (engine replayEvent `only`): an event the log shows by one trigger's hit (valuefirings.ts). */
   readonly only?: (t: KitTrigger) => boolean;
+  /** Team SP it gives instead of a battle event (a number shield the hits broke: shieldSpEvent), credited to `source`. */
+  readonly sp?: { readonly amount: number; readonly kind: SpKind; readonly source: string };
+}
+
+/** The SP grant's source in TimelineState.spGained for a number shield the team's hits broke (`replay --sp`). */
+export const SHIELD_SP_SOURCE = "number shield broken";
+
+/**
+ * A number shield the team's hits broke as a replay event (round 32, Hard 33: targets.ts shieldBreaks, EnemyData
+ * .numberShield): its team SP at `frame` (the target's first logged hit, the latest the break can be), no trigger run.
+ */
+export function shieldSpEvent(frame: number, target: number, sp: { readonly zeroSp: number; readonly spKind: SpKind }): { readonly frame: number; readonly event: ReplayEventStep } {
+  return { frame, event: { words: `a number shield broken (target ${target}'s first logged hit): ${sp.zeroSp} SP`, make: () => {
+        throw new Error("a number shield's SP step makes no battle event (runEventStep grants its SP)");
+      }, landings: [], sp: { amount: sp.zeroSp, kind: sp.spKind, source: SHIELD_SP_SOURCE } } };
 }
 
 /** A target's death as a replay event (targets.ts targetDeaths: its landings the moves' logged hits). */
@@ -163,6 +178,7 @@ export function deathEvent(frame: number, why: string, landings: readonly EventL
 
 /** Runs a log-driven event step at the state's frame: a death by targetDies (its options), any other by replayEvent. */
 export function runEventStep(ctx: TimelineContext, st: TimelineState, e: ReplayEventStep): TimelineState {
+  if (e.sp) return gainSp(st, e.sp.amount, st.frame, e.sp.kind, { operator: st.controlled, source: e.sp.source });
   return e.death ? targetDies(ctx, st, st.frame, e.landings, e.death) : replayEvent(ctx, st, st.frame, e.make, e.landings, e.only);
 }
 
