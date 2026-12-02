@@ -45,6 +45,8 @@ export const UNDECIDED_CONDITIONS: readonly string[] = [
   "CheckPoiseValue", "CheckProfession", "CheckProjectileIgnoreImmuneLevel", "CheckProjectileInPerfectDodgeCd", "CheckSkillCameraMotionFree", "CheckSkillHasHit", "CheckSkillId",
   "CheckSkillInterruptReason", "CheckSkillType", "CheckSpellInflictionType", "CheckSuperArmor", "CheckTargetAngle", "CheckTargetContains", "CheckTargetInScreen", "CheckTimedMarkerCondition",
   "CheckTwoDirectionAngle", "CheckUsp", "CompareDeckAttr", "CompareString", "CheckSkillGameplayTag",
+  // Hard 33's slug's shield (buff_eny_0129_slwood_*, fetched 2026-12-02): whether a damage's skill cast already hit it.
+  "CheckHasDamageSkillCastId",
 ];
 
 /** Walked without being interpreted (skillCompile.ts generic: their nested sequences are followed), by why. */
@@ -56,12 +58,14 @@ export const UNINTERPRETED_TYPES: Readonly<Record<string, readonly string[]>> = 
     "NotifyCharPassiveUIAction", "OverrideCameraFollowAction", "PlayAnimationAction", "PlayAnimationWithStep", "PlayPerfectDodgeAnim", "PlaySoundAction", "RayCastEffectAction",
     "RefreshHeadBarShowHideAction", "SetAnimTimeScaleAction", "SetAnimatorParamAction", "SetSkinEffectKeyAction", "ShakeCountShieldUIAction", "ShowComboRingQte", "ShowComboSkillUI",
     "ShowHideActorAction", "ShowTyphoeaHudHint", "TriggerLiinoUIEvent", "UltimateShowAction", "VoiceInterruptAction", "VoiceTriggerAction", "SetIgnoreGlobalTimeScaleAction",
+    "CountShieldUIAction", "EnemyWarningAction",
   ],
   "Movement and position (motion, colliders, teleports, knock-backs, turning, physics casts): one enemy at a fixed distance.": [
     "BlockMoveInterruptSkill", "BlowOffAction", "BlowOffCharacterAction", "BlowOffEnemyAction", "BreakInteractiveAction", "BreakPassingSmallSceneObject", "ChangeMoveGaitMultiplier",
     "ChangePushBackDistanceFactor", "ChangeSpecificLayerAction", "CustomRootMotionAction", "DisableMoveColliderAction", "DisableRootMotionAction", "EnableMoveColliderAction", "LaunchUpwardAction",
     "MoveGaitAction", "MoveToAction", "MoveToTargetAction", "PhysicsCastAction", "PullAction", "PushBackAction", "ReceiveMoveInputAction", "SelfRotateAction", "SetStrafeModeAction",
     "SnapToTargetWithRangeAction", "TeleportAction", "TeleportPosSelectAction", "TryToTeleportSquadAction", "SkillAIMoveAction", "TyphoeaArcheryGetPhantomPosAction",
+    "GetPatrolTeleportPos",
   ],
   "Targeting (finders, validators, sorters): one enemy, every hit lands on it.": [
     "Selector+AbilityEntityTargetFinder", "Selector+AllEnemyFinder", "Selector+CheckRaycastValidator", "Selector+CircularOrderSort", "Selector+ConvertToSlot", "Selector+CurHpRatioValidator",
@@ -71,6 +75,7 @@ export const UNINTERPRETED_TYPES: Readonly<Record<string, readonly string[]>> = 
     "Selector+PriorityFilter", "Selector+ProjectileFinder", "Selector+RandomPointFinder", "Selector+ReplacePartWithMainBody", "Selector+ShapeFinder", "Selector+ShuffleTarget",
     "Selector+SkillCastIdValidator", "Selector+SmartTargetFinder", "Selector+SnapPointFinder", "Selector+SourceFinder", "Selector+TagValidator", "Selector+TargetContainsValidator",
     "Selector+TyphoeaArcherySelectedFinder", "TyphoeaArcheryTargetSelect", "TyphoeaIsInShootingRangeAction", "PickTargetAction", "MergeTargetAction", "ConvertToTargetContext", "UpdateGlobalContextTarget", "ForceTargetInFightAction",
+    "Selector+BuffValidator",
   ],
   "Input and controls (dashes, buttons, combo prompts, mode switches): the rotation decides; skill timing comes from skillData.ts.": [
     "AttackClickListenerAction", "ChangeGeneralAbilityButton", "ChangeSkillType", "LockMainCharacterToggleAction", "MarkCanDash", "MarkInheritSkillCastIdOnNormalAttack", "OverrideMultiDashLimit",
@@ -81,7 +86,7 @@ export const UNINTERPRETED_TYPES: Readonly<Record<string, readonly string[]>> = 
     "CurveEvaluateFloat", "GetCharBySquadSlot", "GetTargetBuffBBAction", "GetTargetBuffBBAdvanced", "ModifyCollectedBuffBbValue", "RandomAction", "ReadSkillSettingData", "SaveAtbObtainValue",
     "SaveBuffLifeTime", "SaveBuffStackNum", "SaveBuffStackNumAdvanced", "SaveBuffStackNumByTag", "SaveCameraAngle", "SaveCharTypeId", "SaveCharTypeIdToIntBySquadSlot", "SaveCollectedBuffBbValue",
     "SaveDamageContext", "SaveMoveAxisAngle", "SaveTargetDistanceAction", "SaveTransferredSource", "SaveTwoDirectionAngle", "StoreAttributeValue", "StoreBuffCount", "StoreCurSkillExecuteFrame",
-    "StoreEntityProperty", "StoreSkillDamageType",
+    "StoreEntityProperty", "StoreSkillDamageType", "SaveValueFromAIBlackboard", "SaveDamageSkillCastId",
   ],
   "Damage, heal and stagger parts the compiler doesn't read: kits write crit and penetration bonuses, other bases (`base`) and heals by hand.": [
     "AttackCriticalRateProcessor", "AttackerPenProcessor", "InstantModifyAttributeForHeal", "InstantModifyAttributeForPoise", "ModifyCalcResult", "ModifyHealCalcResult",
@@ -102,6 +107,9 @@ export const UNINTERPRETED_TYPES: Readonly<Record<string, readonly string[]>> = 
     // Hard 11's bosses' buffs (buff_eny_0090_wgabyss_*, buff_eny_0091_wgshoal_*, fetched 2026-12-01): a damage-number
     // display and an infliction on a character, an enemy's attack on the team.
     "DamageTextProcessor", "SpellInflictionOnChar",
+    // Hard 11's boss's skills (SkillData eny_0090_wgabyss_*, fetched 2026-12-02, for its ×0.1 phase's start): the
+    // enemy's AI (its weak point, alerting its allies).
+    "SetWeaknessAction", "BroadcastAlertToCharactersAction",
   ],
 };
 
