@@ -12,7 +12,7 @@ import { breakStops } from "./holds.ts";
 import { ultimateEventRead } from "./ultimateevent.ts";
 import { batchTargets, DEFAULT_AT_ONCE, readsTargets, type BatchHit } from "./targets.ts";
 import { fixtureData } from "./fixturedata.ts";
-import { valueFirings } from "./valuefirings.ts";
+import { triggerValueHits, valueFirings } from "./valuefirings.ts";
 
 /**
  * A logged cast whose next landing comes later than the key's landings span
@@ -182,13 +182,24 @@ export const OWN_STOP_SCALE = 0.05;
  * the latest teammate's hit before hit 1 is logged 0.79–1.8 s before it (median 1.0 s; 5 under 0.65 s where hits
  * overlap a log's start or another stop), and hit 2 (frame 33) follows it by 0.1–0.9 s (median 0.23 s), not 0.8 s;
  * placed at frame 9, her cast and its stop came 0.6 s late (d774d0ce7bd3 98.43 s: Zhuang Fangyi's Thunder Strikes ran on
- * 0.6 s into the hold the log shows from 97.9 s). A detached hit (on its way) isn't the cast's own landing.
+ * 0.6 s into the hold the log shows from 97.9 s). A detached hit (on its way) isn't the cast's own landing, but one on
+ * the world's clock from its launch (KitHit.world with `launch`: an ability entity's ticks) launched inside the stop
+ * waits for its end: it comes that many frames after the stop's end as it is after its launch. Tangtang's stares
+ * (entity chr_0027_tangtang_ultimate_skill_1, spawned at frame 76 inside her ultimate's 82-frame stop): in the six
+ * development logs with her ultimate the first stare is logged at the stop's end (0.00 s after an event logged there,
+ * 2.83–2.87 s after one logged at the press, the stop 2.73 s) and the second 0.41–0.58 s after it, a tick's 15 frames,
+ * not the 9 an unheld frame 91 would give (9c13013fb2a7 37.73 s: placed from frame 76, the cast came 0.31 s late).
  */
 export function ownStopLoggedFrame(timing: SkillTiming | null | undefined, hits: readonly KitHit[], frame: number): number {
-  if (!timing || hits.length === 0 || hits.some((h) => h.detached || h.launch !== undefined || h.enemyDelay !== undefined)) return frame;
+  if (!timing || hits.length === 0) return frame;
+  const launch = hits[0]?.launch;
+  // A world-clock entity's hit: from its launch, that many frames after the stop's end; another detached one as it is.
+  const world = launch !== undefined && hits.every((h) => h.world && h.launch === launch);
+  if (!world && hits.some((h) => h.detached || h.launch !== undefined || h.enemyDelay !== undefined)) return frame;
+  const at = world ? (launch as number) : frame;
   for (const d of timing.slowdowns) {
-    const i = frame - d.from;
-    if (i >= 0 && i < d.scales.length && (d.scales[i] as number) <= OWN_STOP_SCALE) return d.from + d.scales.findLastIndex((x) => x < 1) + 1;
+    const i = at - d.from;
+    if (i >= 0 && i < d.scales.length && (d.scales[i] as number) <= OWN_STOP_SCALE) return d.from + d.scales.findLastIndex((x) => x < 1) + 1 + (frame - at);
   }
   return frame;
 }
@@ -1396,7 +1407,12 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
         // first tick; the 95.94 s empowered hit then made a battle skill at 92.48 s, before her final strike's Heat
         // absorption, with no empowered hit.
         const entityLate = cur?.slots !== null && cur?.slots !== undefined && cur.slots.slice(cur.index + 1).every((x) => x.hits.every(onEntityClock)) && worldMs(cur.first, h.t, stops.filter((x) => x.operator !== cur.cast.operator || x.skillId !== cur.cast.skillId)) > cur.span + CAST_SLACK_MS;
-        const toCome = cur?.slots && cur.index + 1 < cur.slots.length && elapsed <= cur.longest + CAST_SLACK_MS && !entityLate;
+        // An ability entity's landing to come (onEntityClock) waits out its operator's own ultimate stop too, a world stop
+        // (not her combos' slow-downs, whose ignore list spares what she spawned): 9c13013fb2a7 40.68 s, Tangtang's 33.57 s
+        // battle skill's twelfth Waterspout tick, 3.05 s after the eleventh across her 37.73 s ultimate's 2.73 s stop, was
+        // taken for a new battle skill's first, which used up her Whirlpool: her Riot Bringer spouts then came as one, not two.
+        const entityElapsed = cur && next?.hits.every(onEntityClock) ? worldMs(cur.first, h.t, stops.filter((x) => x.operator !== build.operator || x.kind === "ultimate")) : elapsed;
+        const toCome = cur?.slots && cur.index + 1 < cur.slots.length && entityElapsed <= cur.longest + CAST_SLACK_MS && !entityLate;
         // A variant's slot may never come (variantOrder): a logged press of a skill of the cast's kind since its first
         // landing starts a new cast (3aa6ab93bad4: a cast of two strikes doesn't take the next cast's seven; d774d0ce7bd3:
         // a battle skill's strikes 2.6 s apart, no press between, are one cast's).
@@ -1571,7 +1587,7 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
       const g = groups.find((x) => x.id === c.group);
       const { beforeStop: _b, fromEvent: _f, ...rest } = c;
       return g ? { ...rest, ...startFor(g, h, slot) } : null;
-    }, realign, (c) => groups.find((x) => x.id === c.group)?.timing); // split:slot-paths
+    }, realign, (c) => groups.find((x) => x.id === c.group)?.timing, triggerValueHits(data, fx)); // split:slot-paths
     for (const [h, p] of placed) hits.set(h, p);
     casts.push(...new Set([...placed.values()].map((p) => p.cast)));
   }
@@ -1804,6 +1820,10 @@ const REALIGN_MS = 150;
  * (352,792 at 54.34 s, ×10 a stare's multiplier) placed on her eighth stare's slot by time, the wave replay-only.
  * Every slot an assignment gives is on the path of its first's (onPathFrom; `timingOf`, the cast's skill's timing):
  * a cast lands one path's slots, not one path's first and another's later ones. split:slot-paths
+ * A logged hit whose value says it is a decorated-hit trigger's (`firings`: valuefirings.ts triggerValueHits, whether a
+ * logged dive fired it or none did) is the trigger's, not one of the cast's slots, and is left out (9c13013fb2a7: Tangtang's early rogue wave at 41.91 s, ×18.6 her stare's, took the
+ * plain wave's slot and moved her three stares from 40.57 s to slots 5–7: the ultimate placed at 35.54 s, 2.2 s before
+ * its logged press, its first five stares replay-only).
  */
 function realignByValue(
   placed: Map<LogHit, PlacedHit>,
@@ -1813,10 +1833,11 @@ function realignByValue(
   restart: (c: LoggedCast, h: LogHit, slot: Slot) => LoggedCast | null,
   record: RealignRecord[] = [],
   timingOf: (c: LoggedCast) => SkillTiming | null | undefined = () => null,
+  firings: ReadonlySet<LogHit> = new Set(),
 ): void {
   const byCast = new Map<LoggedCast, Map<string, LogHit[]>>();
   for (const [h, p] of placed) {
-    if (p.sameAs) continue;
+    if (p.sameAs || firings.has(h)) continue;
     const keys = byCast.get(p.cast) ?? new Map<string, LogHit[]>();
     keys.set(h.event, [...(keys.get(h.event) ?? []), h]);
     byCast.set(p.cast, keys);

@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 236 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 237 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -98,6 +98,64 @@ docs/tried/2026-12-02-follower-landings-from-log.diff (a replay-only landing of 
 of the totals, the log deciding its reach: development 9 better, 2 worse by offsets, mean 1.5 → 1.4%, hold-outs one
 each way; it fits the log by construction) and docs/tried/2026-11-27-opening-away.diff re-measured (now 7b54
 2.7 → −15.3%: stays held back).
+
+## 2026-12-02: Round 31, Tangtang, Last Rite and Kay: control from a Mirage, stares on the world's clock, the early wave out of the realignment
+
+**Goal:** accuracy round 31's lead "what round 30 left on Tangtang, Last Rite and Kay": 94e2's Last Rite (her Mirage
+never fired), Tangtang's one-sided error by fight and cause, Kay's 2495 values. Base main 63aa0c0, beside the Liino and
+Arcane agents.
+
+**Found:**
+- **94e2's Mirage: control, not her kit.** 94e2 is the only development log with no hit carrying Stagger (Ruan Yi's
+  guard), so the replay made every basic cast's operator controlled, and all four operators attack on their own: Si
+  was "controlled" at Arcane's 23.73 s attack 5, and the Mirage (`by: controlled`, on a Final Strike) never fired. The
+  log's Mirage at 24.05 s is `_phantom` (another holder's, frame 9): Arcane's attack 5 was the controlled Final Strike.
+  With it the Mirage lands, its Cryo makes the combo's 4 stacks (talent1_vul 0.16, the log's), and her set's and
+  weapon's Cryo buffs come: Last Rite 30 of 30 matched.
+- **Tangtang's one-sided error, ranked** (the snapshots' `share own one-sided`): 9c13 26%, c703 14%, 94e2 10%, 7910
+  4.5%, 2495 3.3%. 9c13's and c703's were placement: the early rogue wave (×17.5 a stare) joined her ultimate's cast and
+  the realignment by value took it for the plain wave's slot, putting the ultimate 2.2 s (9c13) and 3 s (c703 128.20 s)
+  before its press, its stares replay-only; and the stares themselves are held by her own stop (the entity spawns at
+  frame 76 inside the 82-frame stop: in six logs the first stare is logged at the stop's end, the second 0.41–0.58 s
+  later; scripts/probes/tangtang/stare-spacing.ts); and 9c13's battle skill's twelfth spout tick, across that stop,
+  opened a new battle skill that used up her Whirlpool (Riot Bringer spouts came as one, not two).
+- **2495's spout Susceptibility listing:** each Waterspout tick creates it while its cast has none on the target
+  (limitSkillCastId), so the weaker instance comes right after the stronger ends (9c13 45.65 s, 2495 50.31 s, c703
+  89.33 s); the replay's stronger instances run 4–12 s long because her stare's freeze holds them its 4 s where a dive
+  ended it after 1.1–1.4 s (`--trace-buff`: +120 frames at the stare). Ending a control early needs an engine action
+  (not this round's files): docs/open-problems.md "Tangtang, Last Rite and Kay: what round 31 left".
+- **Kay's 2495 values:** her Bottomless Arsenal layer from a touch salvage at 9.95 s (G1; three such in her nine logs:
+  scripts/probes/kay/touch-salvages.ts) on every teammate to 42 s; Sweet Deal's listing fits the replay more often
+  than the log (twin lanes); her 58.17 s burst is the Stages question's Nature chain.
+
+**Done:** castassembly.ts controlSwaps: in a log where no hit with Stagger names anyone, a logged landing of a kit
+trigger only the controlled operator's Final Strike fires names the Final Strike nearest its firing (four frames)
+controlled (`zmdlogs control` says which). logcasts.ts realignByValue leaves out the logged hits valuefirings.ts
+triggerValueHits takes for a decorated-hit trigger's (logged dive or not); ownStopLoggedFrame logs a world-clock entity
+hit launched inside its cast's stop after the stop's end; placeWith's toCome counts an entity landing's own operator's
+ultimate stop. Tangtang's kit: stares and plain wave `world` (from their launch), every spout tick tries the
+Susceptibility (moves nothing until the freeze ends early). Tests: control-path-and-crits (94e2's Mirage),
+value-firings (9c13's and c703's ultimates at their presses, 9c13's last tick its battle skill's).
+
+**Measured** (`measure --base 63aa0c0 --split commits`, at 2bde1af): development plain 83.6 → 83.9%, mean |damage
+error| 1.5 → 1.4%, as other kit hit 85 → 69; hold-out unchanged; 94e2 −6.0 → +1.7% (plain 300 → 349, mismatch 1 → 0);
+9c13 plain 388 → 404, mismatch 14 → 10, +0.1 → −1.5% (offset undone: its replay-only stares and spouts had offset
+Liino's −4.1% and Kay's −1.9% matched); c703 plain 683 → 697, −0.6 → −1.1%; 7910 +1.7 → +2.0% (the stares: Tangtang
++4.6 → +3.8%, Ardelia's matched +1.2 points through Arcane's t1_susceptibility at 65.23 s); 2495, c627 mixed by one or
+two hits. The scoreboard (snapshots:update at c837cd0, the same verdicts): development plain 83.6 → 83.9%, matched
+93.4 → 93.5%, mean |damage error| 1.5 → 1.4%, within 5% 48 → 49, as other kit hit 85 → 69, |matched| 1.6 → 1.4%;
+all but the hold-outs plain 84.1 → 84.3%, mean |damage error| 1.6 → 1.5%; Last Rite plain 67.2 → 71.5%, mean |own
+error| 4.2 → 1.4%, own matched 2.9 → 1.1%, own one-sided 2.4 → 1.4%; Tangtang plain 72.4 → 74.6%, as other kit hit
+14 → 0, mean |own error| 6.3 → 4.6%, own one-sided 8.6 → 3.9%; Kay unchanged but own matched 2.8 → 2.4%. team-ab:
+every team's own fight unchanged; smoke passed.
+
+**Decisions:** the trigger evidence first ran beside the Stagger evidence: Arcane's Gloompurger lasers (held by stops,
+off their firing's frame) and teammates' own Final Strikes named Kay, Ardelia and Arcane against it (2ca3, 5082, 9090,
+f4d7, f978 worse), so it applies only where no Stagger hit names anyone. Kay's touch salvages stay unmodelled: a
+log-driven salvage needs an event step for her salvage trigger alone (open-problems).
+
+**Dead ends:** the spout ticks' Susceptibility alone moves no log (the freeze keeps the stronger instance past the
+spouts). 543f's 22.53 s bash cut would give the 30.02 s bash its naives but moves 140 hits.
 
 ## 2026-12-02: Improvement round 29: commit-hunks checked, the holds in the measure, shared data
 
@@ -417,43 +475,3 @@ several-targets row rather than the development one, as 9c6e did.
 
 **For the others:** 8bca has aff7's roster: Kay at nodes 2 there goes 0 → 18 plain of 96 (Stages' fixture, not
 edited). c703 has 18 Cryst-burst twins at one ms (two-targets.ts).
-
-## 2026-12-01: Stages: Tower 24's status rules, Hard 11's and Ruan Yi's phase factors, Tower 24's guard (Tower 21's SP regeneration dropped)
-
-**Goal:** the stage mechanics the 1.7 logs expose (open-problems "The 1.7 log refresh" items 1–3): Tower 24's stage
-buff and c703's missing Crushes (the hold-outs' largest error kind), Hard 11's ×0.1 phase, Ruan Yi's ×0.05 stretches;
-base main 5c1e78e.
-
-**Done:**
-- **Tower 24's status rules** (the Siege File stages, born buff `buff_tower_023_no_guard_on_consume_inflict_enemy`,
-  no BuffData in either source, named only in EnemyTable): `EnemyData.statusRules`, read by packages/data
-  `stageRules.ts` from the stage text (written once per buff, tests/stage-rules.test.ts checks it) and the stages'
-  paramList (atb1, atb2: 10 SP each); engine `stage.ts` `applyStageRules` after every application to the enemy, the
-  timeline's hook `timeline/stagerules.ts` where landing.ts and actions.ts called applyToEnemy; the fight's first Arts
-  element as TimelineState `stageElement`. Each infliction stack a reaction consumes or a hit absorbs adds a
-  Vulnerable stack; each Vulnerable stack a Crush or Breach consumes applies the first element's infliction, one at a
-  time, by the consumer. c703: all 11 replayed Crushes now land where the log's do at the log's values (6 of them
-  were Vulnerable stacks of their own), the Endministrator's n − 1 Cryo bursts after each match the log's values,
-  its SP shortfall 501 → 0. 2495's 45.47 s Shatter (the stage's stacks on a fresh Solidification) at the log's value.
-- **stageFactors:** 8bca and c627 Hard 11's ×0.1 to its Stagger break (as c6d8's); 94e2 Ruan Yi's ×0.05 guard until
-  a mini Stagger break (her data's buff_common_mini_poise_break_ruanyi creates the weakness that ends it); f4d7 Tower
-  24's boss guarding, ×0.2 on the hits it blocks (three stretches, 6% of its total). Kay's attribute nodes 2 in 8bca
-  and c627 by fit-build (74 of 77, 38 of 40), exposed once the phase factor was in.
-- **Tower 21's SP regeneration −30%** (the Dominance File's "SP Regen Rate: {atb:0%}", read where the text says so):
-  measured and dropped (docs/tried/2026-12-01-tower21-sp-regen.diff): no verdict moved, the logged casts' SP
-  shortfall 96 → 229 SP, six fights newly short. The enemy view prints a stage's modelled status rules.
-- Measured (`measure --split commits`, base 5c1e78e): development mean |damage error| 5.9 → 2.1%, plain 75.0 → 80.0%,
-  mismatch 10.5 → 6.4%; the status rules alone 5.9 → 5.0% (c703 −48.6 → −2.3%, 2495 −7.2 → −6.3%) and one hold-out
-  better (hold-out |damage error| 8.3 → 7.4%, plain 73.1 → 73.3%); the fixtures 8bca +101.7 → +13.1%, c627 +61.3 →
-  −4.5%, f4d7 +8.4 → +1.4%, 94e2 +1.4 → −6.6% (an offset undone: Tangtang's 38.8–45.7 s hits ×1.11–1.18, open).
-  In-game test 117 made ready (Tower 24's guard from behind).
-
-**Decisions:** the rule follows the enemy's born buff, not a fixture, so a simulation against that enemy has it too;
-its numbers from the stage params (they agree across the three variants), its shape from the text, since the buff's
-data isn't in either source. The stage's SP as returned SP (open). f4d7's guard as stageFactors although a few hits
-inside read ×1 (a guard by where the hit comes from, which the replay can't place): the established form for a
-window every operator's hits share, its exceptions named; the other Tower 24 logs' 5–11 guarded hits left unwritten.
-
-**Dead ends / problems:** the submodule's unfetched BuffData can't be checked from a worktree (`git -C` into the
-main checkout's submodule is refused), so "no BuffData" rests on the fetched tree and `gamedata who`; readLogFixture
-renames chr_0003_endminf to chr_0002_endminm (a test's operator id). Friction: docs/friction/2026-12-01-stages.md.

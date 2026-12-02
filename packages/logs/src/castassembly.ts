@@ -909,6 +909,9 @@ export function castsFromTriggerHits(data: GameData, fx: LogFixture, kits: reado
 /** How far apart two basic casts of one operator may be (ms, the first's last hit to the next's start) to be one run of its attacks. */
 const RUN_GAP_MS = 1500;
 
+/** How far (ms) a logged Final Strike may be from the moment a controlled-only trigger's landing says it came (controlSwaps): the log's grain, four frames. */
+const TRIGGER_EVIDENCE_MS = (4 * 1000) / FPS;
+
 /**
  * Who the log shows controlled, and the basic casts of the others (`teammate`: teammates attack on their own, slower;
  * the owner, 2026-10-26). Every basic-attack hit with Stagger is controlled-only (a Final Strike's: KitHit
@@ -918,8 +921,8 @@ const RUN_GAP_MS = 1500;
  * start of the second one's run of basic casts (RUN_GAP_MS apart) that ends with it. Null when no hit names anyone (the
  * replay then makes each basic cast's operator the controlled one, as before).
  */
-export function controlledFromLog(placement: Placement, casts: readonly ReplayedCast[]): { readonly first: string; readonly casts: ReplayedCast[] } | null {
-  const c = controlSwaps(placement, casts);
+export function controlledFromLog(placement: Placement, casts: readonly ReplayedCast[], kits: readonly OperatorKit[] = []): { readonly first: string; readonly casts: ReplayedCast[] } | null {
+  const c = controlSwaps(placement, casts, kits);
   if (!c) return null;
   const controlledAt = (t: number) => c.swaps.filter((x) => x.at <= t).at(-1)?.operator ?? c.first;
   return { first: c.first, casts: casts.map((x) => (x.kind === "basic" && x.operator !== controlledAt(x.start) ? { ...x, teammate: true as const } : x)) };
@@ -929,28 +932,60 @@ export function controlledFromLog(placement: Placement, casts: readonly Replayed
  * The evidence of controlledFromLog: the first operator the log shows controlled (and the hit that shows it), and each
  * swap (at the start of the new operator's run of basic casts ending with the hit that shows it). Null when no hit
  * names anyone. Also read by `zmdlogs control` (query.ts controlSpans).
+ *
+ * A Final Strike that fired a kit trigger only the controlled operator's Final Strike fires (`by: "controlled"`, on a
+ * Final Strike hit) shows its operator controlled too, where the log has the trigger's own landing (its trigger group's,
+ * under the trigger's own key): the logged Final Strike nearest the landing less its frame and the trigger's delay,
+ * within TRIGGER_EVIDENCE_MS. 94e292004a54 logs no Stagger at all (Ruan Yi's guard): its Last Rite Mirage at 24.05 s
+ * (`_phantom`, another holder's: frame 9) shows Arcane's attack 5 at 23.73 s controlled, where every operator's own
+ * basic attacks (all four attack on their own) had made Si controlled then and the Mirage never fired. Only in a log
+ * where no hit with Stagger names anyone: the nearest Final Strike may be a teammate's own (its mask without control),
+ * and Arcane's Gloompurger lasers (ultimate_skill_laser, held by stops) land off their firing's frame; read beside the
+ * Stagger evidence, they named Kay (2ca3fd1b7041 31.99 s), Ardelia (5082ceaffad1 50.30 s) and Arcane (f4d7fbdda14a
+ * 43.18 s) against it, four logs worse (round 31's first measure).
  */
-export function controlSwaps(placement: Placement, casts: readonly ReplayedCast[]): { readonly first: string; readonly firstEvidence: { readonly t: number; readonly event: string }; readonly swaps: readonly { readonly at: number; readonly operator: string; readonly evidence: { readonly t: number; readonly event: string } }[] } | null {
+export function controlSwaps(placement: Placement, casts: readonly ReplayedCast[], kits: readonly OperatorKit[] = []): { readonly first: string; readonly firstEvidence: ControlEvidence; readonly swaps: readonly { readonly at: number; readonly operator: string; readonly evidence: ControlEvidence }[] } | null {
   const ofCast = (c: LoggedCast) => casts.find((d) => d.operator === c.operator && d.skillId === c.skillId && Math.abs(d.start - c.start) <= mergeMs(placement, c.skillId));
-  const shown = [...placement.hits]
+  const byStagger = [...placement.hits]
     .filter(([h, p]) => h.poise !== undefined && p.cast.kind === "basic" && p.hits.some((k) => k.poise !== undefined && k.poiseControlledOnly))
     .flatMap(([h, p]) => {
       const cast = ofCast(p.cast);
-      return cast ? [{ t: h.t, operator: h.operator, cast, event: h.event }] : [];
-    })
-    .sort((a, b) => a.t - b.t);
+      return cast ? [{ t: h.t, operator: h.operator, cast, event: h.event, by: undefined as string | undefined }] : [];
+    });
+  // The triggers only the controlled operator's Final Strike fires, by their groups (`trigger:<id>` of their owner).
+  const controlledOnly = new Map<string, KitTrigger>(kits.flatMap((k) => k.triggers.filter((t) => t.by === "controlled" && t.on.event === "hit" && (t.on.finalStrike || t.on.decorations?.includes("finalStrike"))).map((t) => [`${k.operator}|trigger:${t.id}`, t] as const)));
+  const finalStrikes = [...placement.hits].filter(([, p]) => p.cast.kind === "basic" && p.hits.some((k) => k.finalStrike));
+  const byTrigger = byStagger.length > 0 || controlledOnly.size === 0 ? [] : [...placement.hits].flatMap(([h, p]) => {
+    const t = controlledOnly.get(`${p.cast.operator}|${p.cast.group}`);
+    const hit = p.hits[0];
+    if (!t || !hit) return [];
+    const fired = h.t - ((Math.min(...(hit.frames ?? [0])) + (t.delay ?? 0)) * 1000) / FPS;
+    let best: (typeof finalStrikes)[number] | undefined;
+    for (const e of finalStrikes) if (Math.abs(e[0].t - fired) <= TRIGGER_EVIDENCE_MS && (!best || Math.abs(e[0].t - fired) < Math.abs(best[0].t - fired))) best = e;
+    const cast = best && ofCast(best[1].cast);
+    return best && cast ? [{ t: best[0].t, operator: best[0].operator, cast, event: best[0].event, by: h.event }] : [];
+  });
+  const shown = [...byStagger, ...byTrigger.filter((e) => !byStagger.some((s) => s.t === e.t && s.operator === e.operator))].sort((a, b) => a.t - b.t);
   const first = shown[0];
   if (!first) return null;
-  const swaps: { at: number; operator: string; evidence: { t: number; event: string } }[] = [];
+  const evidence = (e: (typeof shown)[number]): ControlEvidence => ({ t: e.t, event: e.event, ...(e.by ? { by: e.by } : {}) });
+  const swaps: { at: number; operator: string; evidence: ControlEvidence }[] = [];
   for (const [i, e] of shown.entries()) {
     const prev = shown[i - 1];
     if (!prev || prev.operator === e.operator) continue;
     const own = casts.filter((c) => c.operator === e.operator && c.kind === "basic" && c.start > prev.t && c.start <= e.cast.start).sort((a, b) => b.start - a.start);
     let start = e.cast;
     for (const c of own) if (c !== start && start.start - c.lastHit <= RUN_GAP_MS) start = c;
-    swaps.push({ at: start.start, operator: e.operator, evidence: { t: e.t, event: e.event } });
+    swaps.push({ at: start.start, operator: e.operator, evidence: evidence(e) });
   }
-  return { first: first.operator, firstEvidence: { t: first.t, event: first.event }, swaps };
+  return { first: first.operator, firstEvidence: evidence(first), swaps };
+}
+
+/** The logged hit that shows an operator controlled (controlSwaps): a basic hit with Stagger, or a Final Strike whose controlled-only trigger's landing the log has (`by`: that landing's key). */
+export interface ControlEvidence {
+  readonly t: number;
+  readonly event: string;
+  readonly by?: string;
 }
 
 /** What the replay made of one of the log's cast events (loggedCastFates; `zmdlogs replay`'s EVENT lines). */

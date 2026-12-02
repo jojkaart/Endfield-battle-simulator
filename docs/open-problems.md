@@ -326,13 +326,12 @@ logged total):
    as a battle skill: shots replay-only, spouts without dmg_up_water_ult, a Bonekrusha layer used up the game kept, so
    the 43.76 s battle skill has two layers) — docs/journal/2026-12-01-12-round-30-team-buffs-tangtang-s-dive-that-hit-nothing-xaihi-s.md.
    Not will_susc: the replay applies it; the log lists buff_wpn_funnel_0016_will_dmg twice per application (a lane with
-   effects 1 and one with effects 0), and the listing's reading counts one. **Left (Last Rite, not this lead's kits):**
-   her 23.53 s battle skill is made but its Mirage (trigger `mirage`, a Final Strike by the controlled operator under
-   her perfusion) never fires in the replay (Arcane's attack 5 at 23.73 s holds the perfusion; `--trace-trigger
-   chr_0026_lastrite:mirage` shows no firing), so her 24.05 s phantoms and 25.10 s burst are log-only (−2.2%) and the
-   Cryo infliction her set and weapon need (suit_burst01.arts, wpn_claym_0013.battle, listed 24.05–51.45 s) never
-   comes: her combos ×1.14–1.59 and ultimate ×1.238 low; Last Rite's talent1_vul 0.12 against the log's 0.16 (×1.03 on
-   every Cryo hit); Si's 37.24 s combo ×1.19 (×1.40 even by the listing).
+   effects 1 and one with effects 0), and the listing's reading counts one. Fixed (round 31, −6.0 → +1.7%): Last
+   Rite's Mirage never fired because the replay had Si controlled at Arcane's 23.73 s attack 5 (no hit with Stagger
+   in 94e2: every basic cast's operator was "controlled"); the Mirage's own landing now shows the controlled Final
+   Strike — docs/journal/2026-12-02-02-round-31-tangtang-last-rite-and-kay-control-from-a-mirage.md. Left: Tangtang's
+   replay-only Riot Bringer spouts after 42.43 s (+1.8%, Ruan Yi's rush; "Tangtang, Last Rite and Kay: what round 31
+   left").
 3. **2495 −6.3% → −4.5%** (plain 128 → 140): its early wave (42.37 s) and Riot Bringer spouts fixed with 94e2's (the
    spouts anchored in the world's time across Arcane's ultimate stop and Liino's combo slow-down, pinned). The
    +1.1% a first measure showed was the old battle-skill placement offsetting the statuses below. **Left, for the
@@ -342,16 +341,19 @@ logged total):
    24's conversions (a Vulnerable consumed gives the first element: the Shatter consumed one) are the first candidate,
    the touch's element (test 33) the second (round 31: the 48.83 s burst is her 44.07 s array's, held past Liino's
    stop, no conversion needed; the 52.07 s Corrosion needs the touch's Cryst, reading `press`: "Arcane's remaining
-   error" item 3); Kay's 58.17 s burst replay-only (+3.1%); Kay's arsenal and lance values
-   (`differences 2495`, 58 mismatches) and Tangtang's spout Susceptibility listed 50.31–64.28 s (×1.076 on 56 hits)
-   with no replay window there.
+   error" item 3); Kay's 58.17 s burst replay-only (+3.1%). Round 31: Kay's arsenal values are a touch salvage at
+   9.95 s (G1) and Sweet Deal's twin lanes; Tangtang's 50.31 s spout Susceptibility (×1.076 on 56 hits; the Arcane
+   agent's ×1.09 left on Arcane's and Kay's Nature hits at 57.5–64.2 s in 2495 and 9c13) comes once her 0.15 instance
+   ends, which the replay holds 4.4 s too long through her stare's freeze: both in "Tangtang, Last Rite and Kay: what
+   round 31 left".
 4. **c627 −4.5% → −0.7%:** fixed (the 61.2 s battle-skill shots were Riot Bringer spouts after a 60.46 s dive that hit
    nothing; the spouts detached: a finisher no longer ends their cast) — the same entry. Left: Arcane's 61.9–62.3 s
    lasers log-only (−0.9%); 34.61–34.96 s ×1.14 and 42.08–42.18 s ×1.39 inside the ×0.1 phase.
    Round 30 (Stages): the other Hard 11 logs have such bumps too, at other factors (c6d8 40.34–40.80 s ×1.09, 13
    hits, four operators; 8bca 5.76–5.98 s ×1.09, two), so no one constant; the boss's own buffs (above, unfetched) are
    the candidate. Its 59.23 s break ms as 8bca's 69.84 s (item 1).
-5. **c703 −2.3%:** the 132.58 s Crush (the fight's last hit, −2.3%: its cast the replay's tail); Tangtang 47
+5. **c703 −2.3%:** (round 31: Tangtang's ultimates now at their presses, plain 683 → 697: the 129.40 s early wave
+   had put the third at 122.47 s) the 132.58 s Crush (the fight's last hit, −2.3%: its cast the replay's tail); Tangtang 47
    mismatches (the 4.5–5.8 s guard, ×0.934 at 12.86 s); Perlica's 52.38 / 119.88 s Electrifications ×0.776. Its 18
    Cryst-burst twins at one ms (two-targets.ts, the Builds round) are the stage's n − 1 bursts after each Crush (two
    Crushes of 3 stacks and eight of 4: 1 + 1 + 8 × 2 same-ms pairs), the replay's at the log's values: one target.
@@ -360,6 +362,52 @@ logged total):
    guard (round 30: at 5.89 s one of two same-ms combo hits ×0.2, the other ×1; the guard a side, test 117).
 8. The screen refuses `chr_9000_endmin` as "no kit" where the importer reads it as the Endministrator (1b17 and c703
    were imported); a tooling point (docs/friction/2026-12-01-1-7-log-refresh.md).
+
+## Tangtang, Last Rite and Kay: what round 31 left (2026-12-02)
+
+Round 31 (docs/journal/2026-12-02-02-round-31-tangtang-last-rite-and-kay-control-from-a-mirage.md) fixed 94e2's
+Mirage (control from its landing), 9c13's and c703's ultimates (the early wave out of the realignment, the stares on
+the world's clock) and 9c13's battle-skill tick across the stop. What stays:
+
+- **Tangtang's stare freeze.** Her OLDEN STARE Immobilizes and (on an enemy that isn't control-immune) freezes the
+  enemy for its 4 s (`display_duration`); after a dive the game's entity jumps past its aura (to frame 128), so the
+  freeze ends at the dive, but the kit can't end a control early (no such action). Her spout Susceptibility shows it:
+  the replay keeps the 0.15 instance to 54.73 s in 2495 (log: to 49.42 s, a 0.10 from 50.31 s), to 57.87 s in 9c13
+  (log: to 45.53 s, a 0.10 from 45.65 s) and the 0.10 to 93.53 s in c703 (log: to 89.20 s, a 0.05 from 89.33 s);
+  `zmdlogs replay <fx> --trace-buff chr_0027_tangtang:spout_susceptibility_3` shows the 4 s (+120 frames) at the stare.
+  Without any freeze 9c13's end comes to 45.53 s exactly and 2495's to about 49.6 s; the freeze to the dive (1.35 s,
+  1.13 s) leaves 9c13 1.4 s and 2495 0.8 s long. **Still possible:** the freeze ending at the dive (an engine action
+  ending a control and giving the enemy's held timers back: model.ts, timeline/actions.ts, status.ts; not this
+  round's files); no freeze on these bosses at all (`control-immunity`: neither Tower boss is listed). The weaker
+  instances themselves are in the kit since round 31 (every Waterspout tick tries again while its cast has none:
+  normal_skill_water_projhit_1's limitSkillCastId check); they come once the stronger ends in time.
+- **94e2's Riot Bringer spouts after 42.43 s** (8 replay-only, +1.8%) and its 44.40–45.47 s battle-skill pairs: the
+  log has one spout of two from 42.43 s and none 43.0–43.7 s, Ruan Yi rushing (her guard, the boss leaving at 45.71 s);
+  positions, no rule.
+- **7910's battle-skill pairs at 18.70–19.73 s** replay-only beside pinned ones (a cast's 23 spout2 slots, the
+  logged ones held by Liino's and Tangtang's combo slow-downs, the unlogged ones at their kit frames).
+- **Last Rite, c3c7's Mirages at 8.61 and 66.49 s** come 1.0 and 1.1 s after Si's Final Strikes (7.59, 65.37 s), as
+  9 frames of world time across Ardelia's combo stop (the log has no hit 7.69–8.51 s) and Xaihi's (65.37–66.26 s):
+  the replay places those combos at 8.04 and 65.69 s from their projectiles, their stops after the Mirage's landing
+  (Ardelia's and Xaihi's combo placement, not her kit).
+- **Last Rite, 9555's first Mirage (16.26 s, `_phantom_main`)** is the log's first hit: her battle skill and the Final
+  Strike that fired it came before the log; the replay's inferred battle skill (castsFromTriggerHits) runs its
+  controlled path (perfusion at frame 32, 16.53 s) and its perfusion fires a replay-only Mirage at 21.57 s (2 ×
+  11,446). **Still possible:** a firing the log shows by its own landing as a log-driven event (as valuefirings.ts
+  does for the dive), with the cast before it.
+- **Kay's touch salvages (G1)**: of 43 Bottomless Arsenal starts in her nine logs, three come with no battle skill
+  within 1.5 s (2495 9.95 s; 2ca3 37.69, 50.09 s): scripts/probes/kay/touch-salvages.ts. 2495's lists the layer on
+  every teammate 10.2–42.2 s (fit the log on 71 of Arcane's 76 hits, 50 of Tangtang's 104); the replay salvages only at
+  the battle skill. **Still possible:** a log-driven touch salvage at the layer's start (an event step as valuefirings'
+  with Kay's salvage trigger only); its naive and weapon would move her 32.26 s bash. Sweet Deal's listing in 2495
+  (spellup 2× against 1×, atkup 4–8× against 3×) fits the replay more often than the log (66 / 41, 66 / 3): the log's
+  twin lanes, as Arcane's will_dmg (round 30).
+- **Kay, 543f's 22.53 s bash** (TAILKEPT `no-enemy`: no logged hit 23.19–28.04 s): cut, the 30.02 s bash would have
+  its 3 naives, but cutting it moves 140 hits (`zmdlogs decisions 543f --why-kept`). Unchanged. The Arcane agent
+  (round 31) adds: 543f 33.17 s, the replay lacks Kay's Combustion; af7c, a Nature stack before Arcane's 4.28 s
+  battle skill the replay lacks (not looked into here). The Liino agent (round 31): 9c13 ×1.10 and 2495 ×0.957 on
+  Liino's ultimate; Kay's Sweet Deal ATK listed 6× against the replay's 3× in 2495 (above: the replay fits more of
+  those hits than the log's count does).
 
 ## Purrchena: what her round left (2026-12-01)
 

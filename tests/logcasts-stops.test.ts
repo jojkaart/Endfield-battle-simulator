@@ -113,6 +113,11 @@ describe("ultimates pressed together play their time stops in turn (logcasts.ts 
       // since the wave is the dive trigger's (valuefirings.ts). Without it the finale is 4.7 s of world time after the
       // cast against its frame's 3.87 s: about 0.6 s of hidden holds the placement doesn't have.
       "7910 chr_0025_ardelia@55.1 chr_0035_liino@55.2",
+      // 7910 45.1 s (round 31): Tangtang's ultimate at its press, 45.05 s (her first stare logged at the stop's end, 47.78
+      // s, with her event: ownStopLoggedFrame's world-clock stares; 45.25 s before, which a third pass would have moved to
+      // 45.05 s too). Arcane's Gloompurge Arcana (its frame-58 hit at 47.99 s, held by Tangtang's stop) then needs a
+      // start of 42.80 s to play before it, 2.77 s from its own: past inTurn's reach, so it stays at 46.06 s over the stop.
+      "7910 chr_0027_tangtang@45.1 chr_0032_lizhiyan@46.1",
       // 94e2 (game 1.7, the 2026-12-01 refresh; Ruan Yi, ×0.05 stretches): Last Rite's and Si's ultimates 0.7 s apart
       // overlap as placed; not looked into yet (docs/open-problems.md "The 1.7 log refresh").
       "94e2 chr_0026_lastrite@30.9 chr_0036_jsspsi@31.6",

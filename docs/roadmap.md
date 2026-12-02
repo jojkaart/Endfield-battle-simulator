@@ -285,12 +285,15 @@ below ([review-2026-10.md](review-2026-10.md)).
   SP × 0.7), Tangtang's early rogue wave after a dive that hit nothing (six
   logs: valuefirings.ts; c627 −4.5 → −0.7%, 94e2 mismatch 28 → 1) and
   Xaihi's crystal before the log (e30b); next Hard 11's boss buffs (a
-  tables.json glob), its phase until the replay's break; 94e2's Last Rite
-  Mirage, 8bca's replay-only burst, in-game test 117; done 2026-12-02
-  (round 31, Arcane) test 33's "first opener" ruled out, `window-reaction`
-  `press` registered (2495's 52.07 s Corrosion; not the default: e30b), 2495's
-  48.83 s burst her array's held past Liino's stop; next in-game tests 118
-  (Solemn Phalanx's INT buffs run once in three INT logs) and 33, more
+  tables.json glob), its phase until the replay's break; 8bca's replay-only
+  burst, in-game test 117; done 2026-12-02 (round 31, Arcane) test 33's
+  "first opener" ruled out, `window-reaction` `press` registered (2495's
+  52.07 s Corrosion; not the default: e30b), 2495's 48.83 s burst her
+  array's held past Liino's stop; done 2026-12-02 (round 31) 94e2's Last
+  Rite Mirage (control from its landing, −6.0 → +1.7%), Tangtang's
+  ultimates at their presses (9c13, c703); next her stare's freeze ending
+  at a dive (an engine action), Kay's touch salvages from the log, in-game
+  tests 118 (Solemn Phalanx's INT buffs run once in three INT logs) and 33, more
   1.7 logs for Estella, Arcane INT, Yvonne, then retire 1.6;
   a new version at each patch (`efsim gamedata diff`).
 - **Several targets** (2026-12-01, open-problems "Several targets: the one-sided landings ranked by cause"): kill twins

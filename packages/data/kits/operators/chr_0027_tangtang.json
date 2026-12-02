@@ -559,7 +559,14 @@
               "events": [
                 "chr_0027_tangtang_normal_skill_water_projhit_1"
               ],
-              "damageType": "battle"
+              "damageType": "battle",
+              "buffs": [
+                {
+                  "buff": "spout_susceptibility_2",
+                  "if": { "not": { "any": [{ "buffActive": "spout_susceptibility_2" }, { "buffActive": "spout_susceptibility_3" }] } }
+                }
+              ],
+              "note": "Every tick tries the Susceptibility again while the cast has none on the target (as spout2's)."
             },
             {
               "id": "riot_spout3_first",
@@ -664,7 +671,14 @@
               "events": [
                 "chr_0027_tangtang_normal_skill_water_projhit_2"
               ],
-              "damageType": "battle"
+              "damageType": "battle",
+              "buffs": [
+                {
+                  "buff": "spout_susceptibility_3",
+                  "if": { "not": { "buffActive": "spout_susceptibility_3" } }
+                }
+              ],
+              "note": "Every tick tries the Susceptibility again while the cast has none on the target (as spout2's)."
             }
           ],
           "if": {
@@ -1085,8 +1099,14 @@
           "events": [
             "chr_0027_tangtang_normal_skill_water_projhit_1"
           ],
+          "buffs": [
+            {
+              "buff": "spout_susceptibility_2",
+              "if": { "not": { "any": [{ "buffActive": "spout_susceptibility_2" }, { "buffActive": "spout_susceptibility_3" }] } }
+            }
+          ],
           "dataOverride": { "scale": "Batch 4, Tangtang. Compiler limit (batch-4 D9e, Tangtang G3d, open), kit right: the Waterspouts' tornado_atk_scale01 is EntityBB_abilityentity_water01, which buff_chr_0027_tangtang_passive_0 sets to passive_0's normalskill_atk_scale01; the kit names that key (scaleValue)." },
-          "note": "The other ticks (every 0.26 s over 90 frames from the Waterspouts' spawn at frame 23, normal_skill_abilityentitymove's frame 12; all Waterspouts of a cast tick together): DamageAction mask 4352 (Battle Skill DMG), no infliction (the cast's marker buff_chr_0027_tangtang_comboskill_spelllnfliction is there)."
+          "note": "The other ticks (every 0.26 s over 90 frames from the Waterspouts' spawn at frame 23, normal_skill_abilityentitymove's frame 12; all Waterspouts of a cast tick together): DamageAction mask 4352 (Battle Skill DMG), no infliction (the cast's marker buff_chr_0027_tangtang_comboskill_spelllnfliction is there). Every tick tries the Susceptibility again (normal_skill_water_projhit_1's ChannelingAction: CheckBuffStackNumAdvanced limitSkillCastId, below hit_spellvulnerablemax → CreateBuff) while the cast has none on the target: a weaker instance is refused while a stronger acts (stackingType 1), so the next tick after the stronger one ends makes it. 9c13013fb2a7 45.65 s, 24956b97f14e 50.31 s (a 0.10 after a 0.15), c703bd6824e1 89.33 s (a 0.05 after a 0.10): each new instance's since a spout tick right after the stronger one's last listing (round 31)."
         },
         {
           "id": "spout3_first",
@@ -1180,6 +1200,12 @@
           "events": [
             "chr_0027_tangtang_normal_skill_water_projhit_2"
           ],
+          "buffs": [
+            {
+              "buff": "spout_susceptibility_3",
+              "if": { "not": { "buffActive": "spout_susceptibility_3" } }
+            }
+          ],
           "dataOverride": { "scale": "Batch 4, Tangtang. Compiler limit (batch-4 D9e, Tangtang G3d, open), kit right: the Waterspouts' tornado_atk_scale01 is EntityBB_abilityentity_water01, which buff_chr_0027_tangtang_passive_0 sets to passive_0's normalskill_atk_scale01; the kit names that key (scaleValue)." },
           "note": "The other ticks (every 0.26 s over 90 frames from the Waterspouts' spawn at frame 23, normal_skill_abilityentitymove's frame 12; all Waterspouts of a cast tick together): DamageAction mask 4352 (Battle Skill DMG), no infliction (the cast's marker buff_chr_0027_tangtang_comboskill_spelllnfliction is there)."
         }
@@ -1197,12 +1223,13 @@
             "atk_scale_1"
           ],
           "launch": 76,
+          "world": true,
           "if": {
             "not": {
               "buffActive": "olden_stare_over"
             }
           },
-          "note": "Entity chr_0027_tangtang_ultimate_skill_1 (spawned at frame 76): ChannelingAction entity frames 0–120, one target every 0.5 s, at most 8: 8 × atk_scale_1 = \"DMG Over Time Total Multiplier\" 320% (×1.15 at P5). Ticks still to come when a dive ends the stare don't land (olden_stare_over; b7b3: 5 of 8)."
+          "note": "Entity chr_0027_tangtang_ultimate_skill_1 (spawned at frame 76): ChannelingAction entity frames 0–120, one target every 0.5 s, at most 8: 8 × atk_scale_1 = \"DMG Over Time Total Multiplier\" 320% (×1.15 at P5). Ticks still to come when a dive ends the stare don't land (olden_stare_over; b7b3: 5 of 8). On the world's clock from the spawn (world): her ultimate's own stop holds the entity, so the first stare comes at the stop's end (frame 82) and the rest 15 frames apart: in the six development logs with her ultimate the first is logged at the stop's end and the second 0.41–0.58 s after it, not the 0.3 s an unheld frame 91 would give (round 31; logcasts.ts ownStopLoggedFrame)."
         },
         {
           "id": "rogue_wave",
@@ -1210,6 +1237,7 @@
             "atk_scale_2"
           ],
           "launch": 76,
+          "world": true,
           "if": {
             "not": {
               "buffActive": "olden_stare_over"
