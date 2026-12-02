@@ -169,6 +169,13 @@ export interface StageFactor {
   readonly to: number;
   readonly factor: number;
   readonly why: string;
+  /**
+   * The enemy's break phase this is (EnemyData.breakPhases: a buff its born buff ends at the Stagger break, Hard 11's
+   * buff_eny_0090_wgabyss_State_Cold_hdg010): `to` is then the log's Stagger break (the ms of the first hit at or after
+   * `from` whose bar reaches 0) and the hits there that list a Stagger bar, the breaking hit's, are still inside it
+   * (stage.ts stageFactorAt); `factor` is the phase's damage taken (tests/stage-factors.test.ts).
+   */
+  readonly endsAtBreak?: string;
 }
 
 /** Build fields a fixture sets over an exported build (LogFixture.buildOverrides): `weapon` only the fields it changes. */

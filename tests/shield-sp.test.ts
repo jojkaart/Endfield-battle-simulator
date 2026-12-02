@@ -1,0 +1,44 @@
+// Hard 33's number shields (round 32): a slug's shield count the team's hits take to 0 creates
+// buff_common_enemy_numshield_zero, whose ObtainCostAction gives the team 20 natural SP (EnemyData.numberShield;
+// packages/data stageRules.ts loadNumberShieldSp); the stage's own unshielding (the _first variant) gives none. The log
+// shows a break only as a target's first logged hit while another the log has hit is alive (targets.ts shieldBreaks),
+// and the replay of a fight read per target grants the SP there (replaysteps.ts shieldSpEvent). Its evidence: each Hard
+// 33 log's one TOPUP (6339 28.0, 7b54 17.6, f574 29.7 SP short) is paid by the breaks before it.
+import { describe, expect, it } from "vitest";
+import { loadGameData } from "@efsim/data";
+import { devFixtures, logBuffReplay, shieldBreaks, type HitTarget, type LogHit } from "@efsim/logs";
+
+const data = loadGameData();
+
+describe("a number shield's SP", () => {
+  it("is the slug's: 20 natural SP from buff_common_enemy_numshield_zero, on no other enemy", () => {
+    const shielded = Object.values(data.enemies).filter((e) => e.numberShield).map((e) => e.id);
+    expect(shielded).toEqual(["eny_0129_slwood_hdg033"]);
+    expect(data.enemies["eny_0129_slwood_hdg033"]?.numberShield).toEqual({ zeroSp: 20, spKind: "natural" });
+  });
+
+  it("is granted at a target's first hit while another hit target is alive, not at the stage's next after a death", () => {
+    const of = new Map<LogHit, HitTarget>();
+    const hit = (t: number, target: number, kills = false) => of.set({ t } as LogHit, { target, drop: new Set(), how: "fits", kills });
+    hit(1000, 0);
+    hit(5000, 0, true); // the stage's first slug, dead at 5 s
+    hit(5000, 1); // the stage's next, at that ms
+    hit(6000, 2); // hit while 1 lives: broken
+    hit(8000, 1, true);
+    hit(8000, 3, true); // killed by the hit that killed 1, its HP taken before: broken
+    hit(9000, 4); // after every death: the stage's next
+    hit(9500, 4);
+    hit(12000, 5); // 4 had no logged kill and no hit since 9.5 s: the stage's next
+    expect(shieldBreaks({ of })).toEqual([
+      { target: 2, t: 6000 },
+      { target: 3, t: 8000 },
+    ]);
+  });
+
+  it("pays each Hard 33 log's logged casts (no TOPUP left)", () => {
+    for (const { short, fx } of devFixtures({ ids: ["6339", "7b54", "f574"] })) {
+      const { replay } = logBuffReplay(data, fx);
+      expect(replay.spTopUps, short).toEqual([]);
+    }
+  }, 120_000);
+});

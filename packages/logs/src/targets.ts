@@ -528,3 +528,44 @@ export function gapsWithTargetsLeft<G extends { readonly from: number; readonly 
   const atOnce = s.atOnce ?? DEFAULT_AT_ONCE;
   return gaps.filter((g) => fx.hits.filter((h) => h.t <= g.from && killed(h)).length < atOnce);
 }
+
+/** A number shield the team's hits broke (shieldBreaks): its target and the ms of its first logged hit, by when it broke. */
+export interface ShieldBreak {
+  readonly target: number;
+  readonly t: number;
+}
+
+/**
+ * The number shields the team's hits broke in a fight against number-shielded targets (round 32, Hard 33's slugs:
+ * EnemyData.numberShield; the stage unshields one random slug at the start and another at each such slug's death,
+ * buff_common_enemy_numshield_zero_first, no SP; a count the team's hits take to 0 is buff_common_enemy_numshield_zero,
+ * 20 team SP). A shielded slug's hits deal 0 and aren't logged, so the break shows only as a target's first logged hit
+ * while another target the log has hit is still alive (its kill later, or none logged): the stage unshields one at a
+ * time, so that one's shield was the hits'. Each such target's first logged hit, in the assignment's targets (`of`); a
+ * target whose first hit is at the ms another dies is the stage's next. A lower bound: a shield broken whose slug
+ * then burrowed and restored it before any logged hit, or broken twice, isn't seen. The evidence: each Hard 33 log's
+ * one TOPUP (6339 Laevatain's 32.23 s battle skill 28.0 SP short, 7b54 Camille's 11.03 s 17.6, f574 Lifeng's 32.60 s
+ * 29.7) follows enough such breaks to pay it (6339 two by 29.37 s, 7b54 one at 11.00 s, f574 two by 20.70 s).
+ */
+export function shieldBreaks(assignment: Pick<TargetAssignment, "of">): ShieldBreak[] {
+  const spans = new Map<number, { first: number; last: number; kill: number }>();
+  for (const [h, x] of assignment.of) {
+    const s = spans.get(x.target) ?? { first: Infinity, last: -Infinity, kill: Infinity };
+    s.first = Math.min(s.first, h.t);
+    s.last = Math.max(s.last, h.t);
+    if (x.kills) s.kill = Math.min(s.kill, h.t);
+    spans.set(x.target, s);
+  }
+  // A target is open from its first logged hit to its kill, or, with no logged kill, to its last hit (it burrowed and
+  // its shield came back, or it died unlogged: 7b54's first slug, three hits at 5.27–14.50 s).
+  const end = (u: { last: number; kill: number }) => (Number.isFinite(u.kill) ? u.kill : u.last);
+  const order = [...spans.entries()].sort((a, b) => a[1].first - b[1].first || a[0] - b[0]);
+  const out: ShieldBreak[] = [];
+  for (const [i, [target, s]] of order.entries()) {
+    // At the ms another dies, a target is the stage's next unless that first hit kills it too (its HP was taken
+    // before, under the assignment's other target: 6339's two kills at 11.31 s by Si's one combo final).
+    const firstKills = s.kill === s.first;
+    if (order.slice(0, i).some(([, u]) => end(u) > s.first || (firstKills && end(u) === s.first))) out.push({ target, t: s.first });
+  }
+  return out;
+}

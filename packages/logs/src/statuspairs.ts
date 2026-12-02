@@ -9,6 +9,7 @@
 
 import { landingDamage, type LandedHit, type Modifier } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
+import { stageFactorAt } from "./stage.ts";
 
 /** How far (frames) a status landing may be from the logged hit it stands for, whatever its value (the old window). */
 export const STATUS_NEAR_FRAMES = 16;
@@ -169,7 +170,7 @@ export function statusValueFits(data: Parameters<typeof landingDamage>[0], fx: P
   const inputs = x.inputs;
   if (!inputs) return false;
   const target = { enemy: fx.enemy.id, level: fx.enemy.level };
-  const stage = modifiers ? 1 : (fx.stageFactors?.find((w) => hit.t >= w.from && hit.t < w.to)?.factor ?? 1);
+  const stage = modifiers ? 1 : (stageFactorAt(fx, hit)?.factor ?? 1);
   const logged = hit.uncapped ?? hit.value;
   const crits = hit.crit === null ? (["never", "always"] as const) : hit.crit ? (["always"] as const) : (["never"] as const);
   return crits.some((crit) => {

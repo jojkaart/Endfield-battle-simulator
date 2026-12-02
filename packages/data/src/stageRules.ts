@@ -10,7 +10,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ArtsElement, EnemyStatusRules, SpKind } from "@efsim/engine/core";
+import { Attr, ELEMENTS, Slot, type ArtsElement, type EnemyBreakPhase, type EnemyStatusRules, type Element, type SpKind } from "@efsim/engine/core";
 import { DataError } from "./errors.ts";
 import { arr, at, get, num, obj, str } from "./fields.ts";
 import { parseJsonExact } from "./json.ts";
@@ -232,4 +232,114 @@ export function loadStageBornBuffs(source: SourceName, aliases: Readonly<Record<
     };
   }
   return out;
+}
+
+/**
+ * abilityEvent 21: the holder's Stagger break (round 32: buff_common_armor_elite ends itself on it, Tower 22's
+ * buff_tower_022_extra_poise_on_skill_dmg_hit hides an Inklion's passive on it and shows it again on 22,
+ * buff_common_lower_superarmor_when_interrupted listens to both, and Hard 11's boss leaves its ×0.1 phase on it, which
+ * every Hard 11 log shows at its first Stagger bar at 0: c6d8 75.59 s, c627 59.23 s, 8bca 69.84 s). 22: its recovery.
+ */
+const STAGGER_BREAK_EVENT = 21;
+
+/** The damage-taken attributes (DamageTakenScalar per element: attributes.ts). */
+const DAMAGE_TAKEN: Readonly<Record<number, Element>> = {
+  [Attr.PhysicalDamageTakenScalar]: "physical",
+  [Attr.FireDamageTakenScalar]: "fire",
+  [Attr.PulseDamageTakenScalar]: "pulse",
+  [Attr.CrystDamageTakenScalar]: "cryst",
+  [Attr.NaturalDamageTakenScalar]: "natural",
+  [Attr.EtherDamageTakenScalar]: "ether",
+};
+
+/** What an enemy's born buff does at its Stagger break: the phases it ends there, and its own attribute scales. */
+export interface StageBreakPhases {
+  readonly phases: readonly EnemyBreakPhase[];
+  /** attributeType → factor on its value (formulaItem 1: × (1 + value)), as StageBornBuffEffects'. */
+  readonly attributeScales: Readonly<Record<number, number>>;
+}
+
+/** A buff's attribute modifiers (literal values only; `where` names it in an error). */
+function attributeModifiersOf(source: SourceName, id: string, b: Obj): { attr: number; slot: number; value: number }[] {
+  const where = `BuffData/${id}`;
+  const mods = ((b["attributeModifier"] as Obj | undefined)?.["attributeModifiers"] ?? []) as Obj[];
+  return mods.map((m, i) => {
+    const mc = { source, path: `${where}.attributeModifier.attributeModifiers[${i}]` };
+    if (get(m, "modifyAttributeType", mc, num) !== 0) throw new DataError(source, mc.path, "only an attribute as written is read");
+    const value = literalOf(m["param"]);
+    if (value === null) throw new DataError(source, mc.path, "a blackboard value");
+    // Float32 in the file (0.10000000149011612): to six places, as the stages' params.
+    return { attr: get(m, "attributeType", mc, num), slot: get(m, "formulaItem", mc, num), value: Math.round(value * 1e6) / 1e6 };
+  });
+}
+
+/**
+ * Every enemy id born with a buff that ends a damage phase at its Stagger break (round 32, Hard 11: born buff
+ * buff_eny_0091_wgshoal_hdg010's abilityEvent 21 finishes buff_eny_0090_wgabyss_State_Cold_hdg010, whose
+ * DamageTakenScalar attributes are ×0.1 for physical, Heat, Electric, Cryo and Nature: formulaItem 8, Multiply; its
+ * PoiseDamageTakenScalar +0.5), with the born buff's own attribute scales (Hard 11's PoiseRecTimeScalar +0.8). A
+ * finished buff without a DamageTakenScalar isn't a phase; a phase's other attributes, or a damage taken outside
+ * formulaItem 8, are refused (not read). The phase's start is the boss's skill (SkillData eny_0090_wgabyss_*, not
+ * fetched).
+ */
+export function loadBreakPhases(source: SourceName, aliases: Readonly<Record<string, EnemyAlias>>): Record<string, StageBreakPhases> {
+  const out: Record<string, StageBreakPhases> = {};
+  for (const alias of Object.values(aliases)) {
+    for (const bornId of alias.bornBuffs) {
+      if (bornId in STAGE_STATUS_BUFFS) continue;
+      const born = readBuff(source, bornId);
+      if (!born) continue;
+      const where = `BuffData/${bornId}`;
+      const events = (Array.isArray(born["abilityEventAction"]) ? born["abilityEventAction"] : []) as Obj[];
+      const finished = events.filter((e) => e["abilityEvent"] === STAGGER_BREAK_EVENT).flatMap((e) => findAll(e, "FinishBuffAdvanced").flatMap((f) => (((f["buffSettings"] as Obj | undefined)?.["buffIdList"] ?? []) as unknown[]).map(String)));
+      const phases: EnemyBreakPhase[] = [];
+      for (const id of finished) {
+        const b = readBuff(source, id);
+        if (!b) throw new DataError(source, where, `ends ${id} at its Stagger break, which has no BuffData`);
+        const mods = attributeModifiersOf(source, id, b);
+        if (!mods.some((m) => m.attr in DAMAGE_TAKEN)) continue;
+        const damageTaken = Object.fromEntries(ELEMENTS.map((e) => [e, 1])) as Record<Element, number>;
+        let poiseDamageTaken = 1;
+        for (const m of mods) {
+          const element = DAMAGE_TAKEN[m.attr];
+          if (element !== undefined && m.slot === Slot.Multiply) damageTaken[element] *= m.value;
+          else if (m.attr === Attr.PoiseDamageTakenScalar && m.slot === 1) poiseDamageTaken *= 1 + m.value;
+          else throw new DataError(source, `BuffData/${id}`, `a break phase's attribute ${m.attr} in formulaItem ${m.slot}: not read`);
+        }
+        phases.push({ buff: id, damageTaken, poiseDamageTaken });
+      }
+      if (phases.length === 0) continue;
+      if (out[alias.id]) throw new DataError(source, `EnemyTable.${alias.id}.bornBuffs`, "two born buffs with break phases: which comes first?");
+      const attributeScales: Record<number, number> = {};
+      for (const m of attributeModifiersOf(source, bornId, born)) {
+        // formulaItem 1 multiplies by 1 + its value, as readBornBuff reads Tower 24's.
+        if (m.slot !== 1) throw new DataError(source, where, `attribute ${m.attr} in formulaItem ${m.slot}: only formulaItem 1 is read`);
+        attributeScales[m.attr] = (attributeScales[m.attr] ?? 1) * (1 + m.value);
+      }
+      out[alias.id] = { phases, attributeScales };
+    }
+  }
+  return out;
+}
+
+/** The buff an enemy's number shield count reaching 0 creates (Hard 33's slugs, enemyFacts.ts NUMBER_SHIELD_ENEMIES). */
+const NUMBER_SHIELD_ZERO = "buff_common_enemy_numshield_zero";
+
+/**
+ * The team SP a number shield's count reaching 0 gives (round 32: buff_common_enemy_numshield_zero, timeline frame 3,
+ * one enabled ObtainCostAction of SP, a literal 20, on the team, targetSource 5; atbGainMethod 1 returned, else
+ * natural, as readTeamBuff reads Tower 24's), or undefined where this version has no such file. Its `_first` variant,
+ * the stage's own unshielding ("1 random Woodcraft Slug will lose all its shield stacks"), has no ObtainCostAction.
+ */
+export function loadNumberShieldSp(source: SourceName): { readonly zeroSp: number; readonly spKind: SpKind } | undefined {
+  const b = readBuff(source, NUMBER_SHIELD_ZERO);
+  if (!b) return undefined;
+  const where = `BuffData/${NUMBER_SHIELD_ZERO}`;
+  const grants = findAll(b, "ObtainCostAction").filter((c) => c["costType"] === 1);
+  if (grants.length !== 1) throw new DataError(source, where, `expected one SP grant, found ${grants.length}`);
+  const g = grants[0] as Obj;
+  const sp = literalOf(g["costValue"]);
+  if (sp === null || literalOf(g["coefficient"]) !== 1) throw new DataError(source, where, "the SP isn't a literal value × 1");
+  if ((g["target"] as Obj | undefined)?.["targetSource"] !== 5) throw new DataError(source, where, "the SP's target isn't the team (targetSource 5)");
+  return { zeroSp: sp as number, spKind: g["atbGainMethod"] === 1 ? "returned" : "natural" };
 }

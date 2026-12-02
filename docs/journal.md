@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 239 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 240 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -66,6 +66,61 @@ skill, after three combos: a reading would need a rule for when).
 
 **Dead ends / problems:** the first Stagger placement rule (Si's combo, 9a80 plain 294 → 282, 7b54, d572 and a
 hold-out worse); measures queued 7–25 min each behind the other agents'.
+
+## 2026-12-02: Round 32 (stages): Hard 11's phase ends at the break, Hard 33's shield SP
+
+**Goal:** two stage mechanics the replay got wrong (round 32's stages agent, base 94e5426): Hard 11's ×0.1 phase
+taking the breaking hit at ×1 (8bca's Liino bomb, 11.4 of Liino's 17.4 points of mean own error), and Hard 33's
+shield break SP the replay never made.
+
+**Found (the data):**
+- Hard 11's boss (eny_0090_wgabyss_hdg011) is born with buff_eny_0091_wgshoal_hdg010, whose abilityEvent 21 finishes
+  buff_eny_0090_wgabyss_State_Cold_hdg010 and whose 22 creates State_Normal. 21 is the Stagger break, 22 its recovery
+  (21 ends buff_common_armor_elite; Tower 22's Inklion passive hides on 21 and shows on 22). State_Cold_hdg010's
+  DamageTakenScalar attributes (4, 5, 6, 7, 48) are ×0.1 in formulaItem 8 (Multiply): the logs' ×0.1 on every
+  element (not Ether, 60); it also has PoiseDamageTakenScalar +0.5, and the born buff PoiseRecTimeScalar +0.8 (the
+  Stagger 10 → 18 s). Its start is the boss's skill (SkillData eny_0090_wgabyss_*, not fetched).
+- Every Hard 11 log's breaking hit (its first bar-0 hit) reads ×0.1 (8bca 69.84 s Liino 4,425 for 44,248; c627
+  59.23 s Arcane's seal 706 for 7,058; c6d8 75.59 s), the other hits of that ms ×1.3 (the Stagger's, before the log
+  lists it) or ×1, so the break ends the phase after its own hit. The other stage windows (8915, 94e2, f4d7) don't
+  end at a bar-0 hit.
+- Hard 33: buff_common_enemy_numshield_zero (a number shield's count at 0) gives the team 20 natural SP
+  (ObtainCostAction, atbGainMethod 0, targetSource 5); its `_first` variant (the stage's own unshielding) gives none.
+  The slug's own shield files (buff_eny_0129_slwood_numshield*) aren't fetched.
+
+**Done:**
+- packages/data stageRules.ts `loadBreakPhases` (EnemyData.breakPhases) and `loadNumberShieldSp`
+  (EnemyData.numberShield); gameData.ts applies the Hard 11 born buff's attribute scales as Tower 24's.
+- A stageFactors entry names its phase (`endsAtBreak`): `to` is the log's break, and a logged hit there listing a
+  Stagger bar is still inside (packages/logs stage.ts `stageFactorAt`, now the one window test of enginecheck.ts,
+  logcheck.ts, statuspairs.ts, views.ts, burstsview.ts). 8bca, c627, c6d8 name it (c6d8's `to` 75592 → 75591).
+  tests/stage-factors.test.ts checks the factor against the data and `to` against the log.
+- targets.ts `shieldBreaks`: a target's first logged hit while another the log has hit is alive (to its kill, or its
+  last hit with none) is a shield the hits broke; the per-target replay grants the 20 SP there (replaysteps.ts
+  `shieldSpEvent`, replayrun.ts). tests/shield-sp.test.ts.
+- `gamedata enemy` prints a break phase and a number shield; in-game test 119 (which unshielding gives the SP).
+
+**Measured:** the phase (measure --base 94e5426): 8bca better (plain 468 → 469, mismatch 19 → 18, damage 2.8 → 1.2%),
+c627 mixed (plain 448 → 449, mismatch 2 → 1, damage −0.9 → −1.2%: the 7,058 offset its deficit; per-hit |error| 1.94
+→ 1.76%), hold-outs unchanged. The shield SP and the Stagger scale (--base d6a4f2f --split commits): no verdict moved;
+the several-targets SP short 215 → 139 SP (6339 28 → 0, 7b54 18 → 0, f574 30 → 0); the Stagger scale moved nothing
+(the replay holds the log's Stagger).
+
+**Scoreboard** (snapshots:update from the final measure): development 1 better (8bca: plain 468 → 469, mismatch 19 →
+18, damage 2.8 → 1.2%), 1 mixed (c627: plain 448 → 449, mismatch 2 → 1, damage −0.9 → −1.2%), groups unchanged
+(plain 83.9%, mismatch 3.9%, mean |damage error| 1.4%; |matched| 1.39 → 1.37%); hold-outs unchanged. By operator,
+Liino's mean |damage error| 16.3 → 9.3% (8bca's share 11.3 → 4.3; her 8bca own error +316.2 → +119.1%).
+
+**Decisions:** the phase's end from the data, its start from the log (no file says when the boss enters it); the
+break located by the log's bars, which the replay follows, rather than the replay's own Stagger window (it starts
+after the break's 14-frame hold). The shield SP from the per-target assignment, a lower bound in shields (one broken
+and restored before any logged hit isn't seen; 7b54's seven may count one the stage made: its first slug's death is
+unlogged); not a registered reading: the data's grant is certain, and over-granted SP changes no logged damage.
+
+**Dead ends / problems:** the boss's other buffs (State_Normal / _Weak, skill01_01–03, skill03_coldfire) carry no
+damage-taken attribute: the Hard 11 bumps (c627 ×1.14 / ×1.39, c6d8 ×1.09) aren't theirs. Each measure queued 18 min
+behind the other agents' runs. For the lead: tables.json globs Json/SkillData/eny_0090_wgabyss_* (the phase's start)
+and Json/BuffData/buff_eny_0129_slwood_* (the slug's shield).
 
 ## 2026-12-02: Improvement round 30: the join stage's refusals, a reading's variant on the logs that read it, a view's own help
 
@@ -435,37 +490,3 @@ fetched (a tables.json glob for the lead; no network here).
 
 **Dead ends / problems:** the stages round's "no BuffData" for Hard 11's born buff meant "not fetched"
 (`data-ls`); a blob not local can't be read without the network (GIT_NO_LAZY_FETCH=1 says so).
-
-## 2026-12-01: Improvement round 28: the test lock's queue, builds and stages tools, placement joins and short pauses
-
-**Goal:** friction round 28 over four reports (round 27's own, the 1.7 builds, the stages, Typhoeus's hover pause) and
-round 27's backlog, every file free, on main at 36e4782; no network; no number may move.
-
-**Done** (summary and per-point outcomes: docs/friction-done/2026-12-01-round-28.md):
-- The test lock (the largest cost: 1117 min of waits in a day, half of them short jobs behind short jobs): a short job
-  queued ahead of a waiting premerge step, test suite or exclusive job goes first; a quick short job (3 min or less by
-  its history) counts as arriving 15 min earlier; the estimates and `with-lock --status` play the queue forward; a
-  premerge suite step that passed at the same clean tree isn't run again (`--no-reuse`); snapshots:update writes into
-  a staging directory and publishes by renames; lint:changed runs the source-scan tests.
-- Journal numbers: `journal:new` after every branch's and worktree's entries of the day; `npm run journal` renumbers a
-  collision (the merged-into side's entries keep theirs) and rewrites the citations; merge.ts passes HEAD^1 after a
-  clean merge.
-- Builds: `fit-build --skill-levels` (1b17's Endministrator at basic 9 in one command), skill buffs listed at another
-  level, the offsets screen's team-wide note naming `differences`, the import's several-targets screen (flags exactly
-  the five marked development logs).
-- Views: `casts --joins` (a join's inputs recorded on PlacedJoin), `away --casts` (the stretched-casts probe as a view),
-  `offsets --edges` (a stageFactors entry ready), `gamedata enemy` with a stage's params filled in,
-  `scripts/data-ls.ts` (the sources' files fetched or not; `--show`), the ZMDLogs detail's key shape
-  (scripts/zmdlogs-shapes.ts) with the synthetic builder held to it.
-
-**Decisions:** the lock keeps premerge's per-step tickets (a single ticket for a whole premerge would hold short jobs
-longer) and lets older short jobs in between; a quick job's head start ages like the kinds'. A premerge pass is reused
-only at the same clean tree (content, not commit), so docs-only changes still rerun the suites (docs are tested). Two
-entries of one day are renumbered at the merge, not historical ties already on main. A buff's carrier at import
-(builds point 3) changes every fixture: the backlog's point 4. missedCasts' trial over every step moves verdicts: the
-accuracy list, with two leads the new tools found (8056's stretched strings at 62–68 s, Tower 24's BuffData upstream
-unfetched).
-
-**Checks:** identity against 36e4782, snapshots:update and premerge: in the round's summary.
-
-**Dead ends:** none worth a docs/tried/ entry.
