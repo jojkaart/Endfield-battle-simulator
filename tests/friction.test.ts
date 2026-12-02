@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { carriedFrom, carry, carryLists, missingFiles, outcomeSkeleton, pairsOf, points, unparked, unparkedText, withoutNumbers, wrap, type Unparked } from "../scripts/friction.ts";
+import { carriedFrom, carry, carryLists, commitsNaming, missingFiles, outcomeSkeleton, pairsOf, points, unparked, unparkedText, withoutNumbers, wrap, type Unparked } from "../scripts/friction.ts";
 
 const report = ["# A report (2026-11-23)", "", "Task: x.", "", "## 1. First thing.", "", "- **What happened:** a.", "- **From:** round 4.", "", "## 2. Second", "- **What happened:** b.", "", "## What worked well", "", "Fine."].join("\n");
 
@@ -52,6 +52,19 @@ describe("friction.ts outcomes --backlog (round 10's own report point 2)", () =>
     expect([...carriedFrom("## 1. A\n- **From:** docs/friction-done/2026-11-26-backlog-after-round-14.md, point 1.", "docs/friction/2026-11-26-backlog-after-round-14.md")]).toEqual([[1, [{ k: 1 }]]]);
     // A backlog by the label carry writes for it, "backlog after round N" (round 19, round 18's own report point 2).
     expect([...carriedFrom("## 2. B\n- **From:** docs/friction-done/2026-11-27-away-statuses.md point 2; backlog after round 17, point 1.", "docs/friction/2026-11-27-backlog-after-round-17.md")]).toEqual([[1, [{ k: 2 }]]]);
+  });
+
+  // Round 30 (round 29's own report point 3): the commits whose messages name a report's points fill its outcomes.
+  it("fills `done (<hashes>)` from the commits that name a report's point by its slug or file", () => {
+    const log = [
+      { hash: "aaa1111", message: "measure: x\n\nThe round-31-arcane report point 2: …; round 29's own report point 1." },
+      { hash: "bbb2222", message: "views\n\nthe round-31-arcane report points 1 and 3, and the\nround-31-liino report point 2" },
+      { hash: "ccc3333", message: "docs: 2026-12-02-round-31-arcane.md point 3" },
+    ];
+    expect([...commitsNaming("docs/friction/2026-12-02-round-31-arcane.md", log)].sort((a, b) => a[0] - b[0])).toEqual([[1, ["bbb2222"]], [2, ["aaa1111"]], [3, ["bbb2222", "ccc3333"]]]);
+    expect([...commitsNaming("docs/friction/2026-12-02-round-29-friction.md", log)]).toEqual([[1, ["aaa1111"]]]);
+    expect([...commitsNaming("docs/friction/2026-12-02-round-31-liino.md", log)]).toEqual([[2, ["bbb2222"]]]);
+    expect(outcomeSkeleton("## 1. One\n## 2. Two", 30, undefined, new Map([[2, ["aaa1111"]]]))).toBe("## Outcome (round 30)\n\n- 1 (One): \n- 2 (Two): done (aaa1111): ");
   });
 });
 
