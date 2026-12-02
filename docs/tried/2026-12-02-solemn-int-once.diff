@@ -1,0 +1,38 @@
+solemn int once (2026-12-02): Solemn Phalanx's two INT triggers (Arts DMG, ATK) at most once per fight (`maxCount` 1).
+
+Base: eb6ed78d898931951390a96ee97c490cca369d87
+
+What it does: round 31's candidate for open-problems "Arcane's remaining error" item 1 (the INT buffs listed once in
+00ae, a7a7, d7fb): the listener buff_wpn_funnel_0016_wisd's maxTriggerCnt 1 read as one firing per handler per fight.
+
+Measured (round 33, `measure --variant-patch`, against the same code without it): development plain 85.9 → 84.3%,
+mismatch 3.7 → 4.7%, mean |damage error| 1.4 → 1.9%; 0 better, 4 worse (00ae plain 705 → 574, damage 1.4 → −12.4%;
+8915 666 → 444; af7c 396 → 325; d7fb 362 → 340), 1 mixed (7910, Ardelia's Solemn Phalanx); earlier a7a7 408 → 285;
+hold-out 1 worse (plain −27, mismatch +28), mean |damage error| 6.8 → 7.9%.
+
+Why dropped: the three "once" fights themselves get worse: their damage has both buffs at every later skill (`zmdlogs
+clock --kit-buff chr_0032_lizhiyan:wpn_funnel_0016.int_arts <fixture> --by-damage`: 0 hits off); the export stops
+listing them. And the WILL listener, built the same way (maxTriggerCnt 1, lifeType 1), is listed at every
+Susceptibility in every WILL fight (scripts/probes/arcane/susceptibility-firings.ts). What would make it work:
+nothing; maxTriggerCnt 1 on an ability-event listener isn't a per-fight cap.
+
+diff --git a/packages/data/kits/equipment/wpn_funnel_0016.json b/packages/data/kits/equipment/wpn_funnel_0016.json
+index 4618a9e..7e2a4cd 100644
+--- a/packages/data/kits/equipment/wpn_funnel_0016.json
++++ b/packages/data/kits/equipment/wpn_funnel_0016.json
+@@ -99,6 +99,7 @@
+       },
+       "beforeDamage": true,
+       "skill": "sk_wpn_funnel_0016",
++      "maxCount": 1,
+       "do": [
+         {
+           "kind": "buff",
+@@ -127,6 +128,7 @@
+         ]
+       },
+       "skill": "sk_wpn_funnel_0016",
++      "maxCount": 1,
+       "do": [
+         {
+           "kind": "buff",
