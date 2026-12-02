@@ -1,6 +1,6 @@
 // efsim gamedata: BuffData / SkillData files as trees, and who names an id.
 
-import { command } from "../command.ts";
+import { command, type Command } from "../command.ts";
 import { inVersion, isSkillFileListed, keptVersions, newestVersion, readSkillFile } from "@efsim/data";
 import { outputDiff } from "@efsim/logs";
 import type { GameData } from "@efsim/engine";
@@ -37,7 +37,7 @@ function dilationsView(data: GameData, re: RegExp | undefined, dropped: boolean)
   return [...lines, `${lines.length} dilation(s)${why.size ? `; dropped: ${[...why].sort((a, b) => b[1] - a[1]).map(([w, n]) => `${n} ${w.replace(/^dropped: /, "")}`).join("; ")}` : ""}`].join("\n");
 }
 
-const gamedataCommand = command({
+const gamedataCommand: Command = command({
   name: "gamedata",
   usage: `  efsim gamedata tree <id>                A BuffData or SkillData file as an event → action → condition tree:
                                           presentation and defaults left out, value fields as "key k (default v)",
@@ -99,7 +99,7 @@ const gamedataCommand = command({
                 [--section <name>] [--top n]  Only that section, every key of it; else up to n keys a section (12)
 `,
   options: { version: { type: "string" }, against: { type: "string" }, params: { type: "string" }, grep: { type: "string" }, depth: { type: "string" }, path: { type: "string" }, file: { type: "string" }, folder: { type: "string" }, enabled: { type: "boolean", default: false }, fields: { type: "string" }, count: { type: "string" }, dropped: { type: "boolean", default: false }, frame: { type: "string", multiple: true, default: [] }, buffs: { type: "boolean", default: false }, section: { type: "string" }, top: { type: "string" } },
-  run: (ctx) => {
+  run: (ctx): string | Promise<string> => {
     const { values, args } = ctx;
     const [sub, id] = args;
     // A kept version's files (round 31, the round-32-control-end report point 3: 1.7's change to Tangtang's and Si's
@@ -110,7 +110,7 @@ const gamedataCommand = command({
       const kept = keptVersions();
       for (const v of [values.version, values.against]) if (v !== undefined && !kept.includes(v)) throw new Error(`no kept game version ${v} (packages/data/versions.json keeps ${kept.join(", ")})`);
       const at = values.version ?? newestVersion();
-      const run = (v: string) => inVersion(v, () => gamedataCommand.run({ ...ctx, values: { ...values, version: undefined, against: undefined } }));
+      const run = (v: string): string | Promise<string> => inVersion(v, () => gamedataCommand.run({ ...ctx, values: { ...values, version: undefined, against: undefined } }));
       if (values.against === undefined) return `game ${at}:\n${String(run(at))}`;
       const [was, now] = [String(run(values.against)), String(run(at))];
       const lines = outputDiff(was, now);
