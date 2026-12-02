@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { compare, type Snapshots } from "../scripts/accuracy.ts";
+import { holdsMovedLines, staleLines, variantWorkLine } from "../scripts/measure.ts";
 import { defaultReference, exportedNames, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, offsetLines, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
 import { headerUsage, wantsHelp } from "../scripts/usage.ts";
 
@@ -424,5 +425,36 @@ describe("re-dealt rolls", () => {
     expect(lines.at(-1)).toBe("  hold-outs: 1 of the 2 moved with undecided rolls re-dealt (counts only)");
     expect(lines.join("\n")).not.toContain("h1");
     expect(rerolledLines([dev[3] as (typeof dev)[number]], [], "base x")).toEqual([]);
+  });
+});
+
+// Round 29 (the own-buff holds report point 1): the logs whose hidden holds a variant placed again.
+describe("hidden holds placed again", () => {
+  it("names the development logs whose holds moved, counts the hold-outs, sums the dropped bounds", () => {
+    const sig = (hash: string, dropped = 1, total = 1536) => ({ total, units: Math.round(total / 512), dropped, asks: dropped * 0.5, hash });
+    const [a, b, h] = ["pending/zmdlogs-aaaa11112222.json", "pending/zmdlogs-bbbb11112222.json", "holdout/zmdlogs-feed11112222.json"];
+    const ref = new Map([[a, sig("x")], [b, sig("y")], [h, sig("z")]]);
+    const now = new Map([[a, sig("w", 3, 2048)], [b, sig("y")], [h, sig("q")]]);
+    const lines = holdsMovedLines([a, b, h], ref, now, "variant 1 against the plain tree", (k) => k.startsWith("holdout/"));
+    expect(lines[0]).toContain("2 of 3 logs; dropped bounds over the run 3 → 5, asking 1.50 → 2.50 s; 1 hold-out(s) among them (a count)");
+    expect(lines[1]).toBe("  zmdlogs-aaaa11112222: total 1.54 → 2.05 s, 3 → 4 units (placed elsewhere), dropped bounds 1 → 3 (asking 0.50 → 1.50 s)");
+    expect(lines.join("\n")).not.toContain("feed");
+    expect(lines.join("\n")).not.toContain("bbbb");
+    expect(holdsMovedLines([b], ref, now, "x", () => false)).toEqual([]);
+    expect(holdsMovedLines([a], new Map(), now, "x", () => false)).toEqual([]);
+  });
+});
+
+// Round 29 (the round-30 team-buffs report point 5; the own-buff holds report point 3): a stale queued tree, a variant run's work.
+describe("measure's queue lines", () => {
+  it("says when the tree moved on since the run was queued", () => {
+    expect(staleLines([])).toEqual([]);
+    expect(staleLines(["packages/logs/src/logcasts.ts"])[0]).toMatch(/^the tree moved on since this run was queued: 1 code file\(s\) differ .*queue with --live/);
+  });
+
+  it("counts a variant run's replays and minutes", () => {
+    expect(variantWorkLine(["--logs", "a"], 300_000)).toEqual([]);
+    expect(variantWorkLine(["--variant", "a=b", "--variant", "c=d", "--variant", "a=b,c=d"], 15 * 60_000)[0]).toContain("3 variant(s) beside the plain tree: 4 replays of every selected log, ~15 min each (a plain measure's median), ~60 min of work");
+    expect(variantWorkLine(["--variant", "a=b", "--plain-from", "scratch/x"], undefined)[0]).toContain("1 variant(s): 1 replays of every selected log;");
   });
 });

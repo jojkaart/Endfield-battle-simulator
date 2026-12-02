@@ -4,19 +4,24 @@
 // index is read hunk by hunk with no context (git diff -U0); a hunk belongs to a function when its lines in the new
 // file fall inside the function's span (a declaration found by name with the TypeScript parser: a function, a
 // `const` holding one, a class or interface, a method); a deletion, when its place does. The chosen hunks are applied
-// to the index (git apply --cached --unidiff-zero); the working tree is left as it is, so the rest stays to commit
-// next. Hunks that straddle a function's edge are taken whole and named.
+// to the index's text here, by the index's own line numbers (round 29, the round-30 team-buffs report point 1: `git
+// apply --unidiff-zero` placed an insertion at its working-tree line, which a left-out hunk above it had shifted, and
+// a0ede44 didn't compile), and the result is written as the file's staged blob; the working tree is left as it is, so
+// the rest stays to commit next. Hunks that straddle a function's edge are taken whole and named. Before staging, all
+// the hunks applied to the index's text must give the working file (else the diff was misread: refused), and the
+// staged file is typechecked against the repository's tsconfig (the other files as they are in the working tree): an
+// error the working file doesn't have refuses the commit.
 //
-// Usage: node scripts/commit-hunks.ts <file.ts> --function <name>[,<name>…] [-F <message file>] [--dry-run]
-//   --function   the declarations whose hunks to take (repeatable, or comma-separated)
-//   -F           commit what is staged then, with this message (refused when anything else is staged)
-//   --dry-run    print the hunks it would take, stage nothing
+// Usage: node scripts/commit-hunks.ts <file.ts> --function <name>[,<name>…] [-F <message file>] [--dry-run] [--no-typecheck]
+//   --function       the declarations whose hunks to take (repeatable, or comma-separated)
+//   -F               commit what is staged then, with this message (refused when anything else is staged)
+//   --dry-run        print the hunks it would take, stage nothing
+//   --no-typecheck   skip the staged file's typecheck (a file outside the tsconfig's include, or a test repository)
 // One plain command, as CLAUDE.md's commit rule asks: `node scripts/commit-hunks.ts packages/logs/src/buffreplay.ts
 // --function replayKitBuffs -F scratch/msg.txt`.
 
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
@@ -74,6 +79,63 @@ export function declarationSpans(source: string, names: readonly string[], fileN
   return out;
 }
 
+/** A hunk's old-side lines: the first one it replaces (an insertion: the line it goes after, 0 at the top) and how many. */
+function oldSide(h: Hunk): { readonly at: number; readonly count: number } {
+  const m = /^@@ -(\d+)(?:,(\d+))? \+/.exec(h.header);
+  if (!m) throw new Error(`commit-hunks: an unreadable hunk header: ${h.header}`);
+  return { at: Number(m[1]), count: m[2] === undefined ? 1 : Number(m[2]) };
+}
+
+/**
+ * Some zero-context hunks of one diff applied to the old text, each by its old-side line numbers alone, so a hunk left
+ * out shifts nothing. Throws when a hunk's removed lines aren't the old text's lines there.
+ */
+export function applyHunks(old: string, hunks: readonly Hunk[]): string {
+  const lines = old.split("\n");
+  const out: string[] = [];
+  let next = 0; // the next old line (0-based) not yet copied
+  for (const h of [...hunks].sort((a, b) => oldSide(a).at - oldSide(b).at)) {
+    const { at, count } = oldSide(h);
+    const start = count === 0 ? at : at - 1; // 0-based index of the first replaced line, or where an insertion goes
+    if (start < next) throw new Error(`commit-hunks: overlapping hunks at ${h.header}`);
+    out.push(...lines.slice(next, start));
+    const body = h.text.split("\n").slice(1).filter((l) => !l.startsWith("\\"));
+    const removed = body.filter((l) => l.startsWith("-")).map((l) => l.slice(1));
+    const added = body.filter((l) => l.startsWith("+")).map((l) => l.slice(1));
+    const here = lines.slice(start, start + count);
+    if (removed.length !== count || removed.some((l, i) => l !== here[i])) throw new Error(`commit-hunks: ${h.header} doesn't match the index's lines ${start + 1}–${start + count}`);
+    out.push(...added);
+    next = start + count;
+  }
+  out.push(...lines.slice(next));
+  return out.join("\n");
+}
+
+/**
+ * The typecheck errors of one file of the repository with its text replaced (the rest as on disk), as printed lines.
+ * Read with the repository's tsconfig.json; none when there is no tsconfig or the file is outside its include.
+ */
+export function fileErrors(root: string, rel: string, text: string): string[] {
+  const configPath = join(root, "tsconfig.json");
+  if (!existsSync(configPath)) return [];
+  const config = ts.readConfigFile(configPath, ts.sys.readFile);
+  const parsed = ts.parseJsonConfigFileContent(config.config, ts.sys, root);
+  const abs = resolve(root, rel);
+  if (!parsed.fileNames.some((f) => resolve(f) === abs)) return [];
+  const host = ts.createCompilerHost(parsed.options);
+  const read = host.readFile.bind(host);
+  host.readFile = (f) => (resolve(f) === abs ? text : read(f));
+  const getSource = host.getSourceFile.bind(host);
+  host.getSourceFile = (f, v, onError, create) => (resolve(f) === abs ? ts.createSourceFile(f, text, v, true) : getSource(f, v, onError, create));
+  const program = ts.createProgram([abs], parsed.options, host);
+  const sf = program.getSourceFile(abs);
+  if (!sf) return [];
+  return [...program.getSyntacticDiagnostics(sf), ...program.getSemanticDiagnostics(sf)].map((d) => {
+    const at = d.start === undefined ? "" : `:${sf.getLineAndCharacterOfPosition(d.start).line + 1}`;
+    return `${rel}${at}: ${ts.flattenDiagnosticMessageText(d.messageText, "\n")}`;
+  });
+}
+
 /** The hunks inside (or crossing into) the spans; a deletion by its place. Each with whether it straddles an edge. */
 export function hunksIn(hunks: readonly Hunk[], spans: readonly { readonly from: number; readonly to: number }[]): { readonly hunk: Hunk; readonly straddles: boolean }[] {
   return hunks.flatMap((h) => {
@@ -93,6 +155,7 @@ function main(argv: string[]): number {
   const msgAt = argv.indexOf("-F");
   const message = msgAt >= 0 ? argv[msgAt + 1] : undefined;
   const dry = argv.includes("--dry-run");
+  const typecheck = !argv.includes("--no-typecheck");
   if (!file || !names.length || (msgAt >= 0 && !message)) {
     process.stderr.write("usage: node scripts/commit-hunks.ts <file.ts> --function <name>[,<name>…] [-F <message file>] [--dry-run]\n");
     return 2;
@@ -110,30 +173,49 @@ function main(argv: string[]): number {
     process.stderr.write(`commit-hunks: git diff: ${diff.stderr}`);
     return 1;
   }
-  const { head, hunks } = zeroContextHunks(diff.stdout);
+  const { hunks } = zeroContextHunks(diff.stdout);
   const chosen = hunksIn(hunks, [...spans.values()]);
   process.stdout.write(`commit-hunks: ${rel}: ${chosen.length} of ${hunks.length} hunk(s) inside ${names.map((n) => `${n} (lines ${spans.get(n)?.from}–${spans.get(n)?.to})`).join(", ")}\n`);
   for (const c of chosen) process.stdout.write(`  ${c.hunk.header}${c.straddles ? "  (straddles the edge: taken whole)" : ""}\n`);
   if (!chosen.length) return 1;
   if (dry) return 0;
-  const staged = git(["diff", "--cached", "--name-only"]).stdout.split("\n").filter(Boolean);
-  if (message && staged.some((f) => f !== rel)) {
-    process.stderr.write(`commit-hunks: other files are staged (${staged.filter((f) => f !== rel).length}): -F would commit them too; unstage them first\n`);
+  const others = git(["diff", "--cached", "--name-only"]).stdout.split("\n").filter(Boolean);
+  if (message && others.some((f) => f !== rel)) {
+    process.stderr.write(`commit-hunks: other files are staged (${others.filter((f) => f !== rel).length}): -F would commit them too; unstage them first\n`);
     return 1;
   }
-  const dir = mkdtempSync(join(tmpdir(), "commit-hunks-"));
+  const entry = /^(\d+) [0-9a-f]+ 0\t/.exec(git(["ls-files", "-s", "--", rel]).stdout);
+  const index = git(["show", `:${rel}`]);
+  if (!entry || index.status !== 0) {
+    process.stderr.write(`commit-hunks: ${rel} isn't in the index (a new file: git add it whole)\n`);
+    return 1;
+  }
+  let staged: string;
   try {
-    const patch = join(dir, "part.diff");
-    writeFileSync(patch, `${head}\n${chosen.map((c) => c.hunk.text).join("\n")}\n`);
-    const applied = git(["apply", "--cached", "--unidiff-zero", patch]);
-    if (applied.status !== 0) {
-      process.stderr.write(`commit-hunks: git apply --cached: ${applied.stderr}`);
+    if (applyHunks(index.stdout, hunks) !== source) {
+      process.stderr.write(`commit-hunks: the diff's hunks applied to the index's ${rel} don't give the working file: nothing staged\n`);
       return 1;
     }
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
+    staged = applyHunks(index.stdout, chosen.map((c) => c.hunk));
+  } catch (e) {
+    process.stderr.write(`${(e as Error).message}: nothing staged\n`);
+    return 1;
   }
-  process.stdout.write(`commit-hunks: staged; the rest of ${rel} stays in the working tree\n`);
+  if (typecheck) {
+    const before = new Set(fileErrors(ROOT, rel, source).map((l) => l.replace(/:\d+:/, ":")));
+    const fresh = fileErrors(ROOT, rel, staged).filter((l) => !before.has(l.replace(/:\d+:/, ":")));
+    if (fresh.length) {
+      process.stderr.write(`commit-hunks: the staged ${rel} has typecheck errors the working file doesn't (a hunk it needs left out?): nothing staged\n${fresh.map((l) => `  ${l}`).join("\n")}\n`);
+      return 1;
+    }
+  }
+  const blob = git(["hash-object", "-w", "--stdin"], staged);
+  const put = blob.status === 0 ? git(["update-index", "--cacheinfo", `${entry[1]},${blob.stdout.trim()},${rel}`]) : blob;
+  if (put.status !== 0) {
+    process.stderr.write(`commit-hunks: staging: ${put.stderr}`);
+    return 1;
+  }
+  process.stdout.write(`commit-hunks: staged${typecheck ? " (typechecks)" : ""}; the rest of ${rel} stays in the working tree\n`);
   if (!message) return 0;
   const c = git(["commit", "-q", "-F", message]);
   if (c.status !== 0) {

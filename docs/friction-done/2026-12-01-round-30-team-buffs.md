@@ -71,3 +71,24 @@ snapshot keeping its place in the queue.
 - `measure --logs a,b,c` (three logs, outside the lock) for every step: 30 s per try.
 - The log-driven event step (replaysteps.ts ReplayEventStep, engine replayEvent with `only`) took a new kind of logged
   event with a dozen lines, as round 20 intended.
+
+## Outcome (round 29)
+
+- 1 (commit-hunks put a hunk at its pre-edit line numbers (a broken commit)): done (414ff69): reproduced at the base
+  (an import hunk left out above a loop's insertion: the insertion landed after the loop's brace, `git apply
+  --unidiff-zero` placing it by its working-tree line); the chosen hunks are now applied here by the index's line
+  numbers alone (applyHunks), all hunks must rebuild the working file, and the staged file must typecheck with no
+  error the working file lacks (fileErrors, about a second; `--no-typecheck` skips it).
+- 2 (The brief's "may touch" list missed the unheld files the fixes live in): done (7bb0bf4): `lead-files --split`
+  ends with the replay and placement families' files no agent holds, "may touch with a note" by default; the brief
+  template's line is proposed for the lead (round 29's "For the lead").
+- 3 (A differences line read "engine [] log [x]" where the engine had x and the log listed it twice): done (785cea8):
+  an entry both sides have by other counts prints both, "log [damageTaken 0.096 +1 (2× against the replay's 1×)]"
+  (94e2 41.83 s). The effects-0 note isn't: the fixtures keep no such mark of the detail's lane, so the view can't
+  tell a zero-effect twin from a second application.
+- 4 (`zmdlogs hits --json` prints a non-JSON first line): already so: at the base `zmdlogs hits 94e2 --json
+  2>/dev/null | head -c 120` starts `{"fixture":…`; the `hits <path>` line is progress on stderr (a `2>&1`, or the
+  tool's merged output, shows it first). `| jq` reads stdout alone.
+- 5 (Two measures queued at a code that changed while they waited): done (89be955): a snapshot run says at its start
+  when the tree's code moved on since it was queued and that `--live` (which keeps the queue's place and reads the
+  tree at the start) measures the current tree. `--requeue-if-stale` not built: `--live` is that run.

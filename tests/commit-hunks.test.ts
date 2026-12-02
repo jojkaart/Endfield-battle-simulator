@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { declarationSpans, hunksIn, zeroContextHunks } from "../scripts/commit-hunks.ts";
+import { applyHunks, declarationSpans, fileErrors, hunksIn, zeroContextHunks } from "../scripts/commit-hunks.ts";
 
 const BASE = ["export function a(): number {", "  return 1;", "}", "", "export const b = (): number => {", "  return 2;", "};", "", "function c(): number {", "  return 3;", "}", ""].join("\n");
 
@@ -42,5 +42,46 @@ describe("one function's hunks (scripts/commit-hunks.ts)", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  // Round 29 (the round-30 team-buffs report point 1): an insertion left out above the chosen one (a new import) made
+  // git apply place the chosen insertion at its working-tree line numbers, outside its loop (a0ede44 didn't compile).
+  it("places a chosen insertion by the index's lines when an earlier hunk stays behind", () => {
+    const dir = mkdtempSync(join(tmpdir(), "commit-hunks-"));
+    const git = (...a: string[]) => execFileSync("git", a, { cwd: dir, encoding: "utf8" });
+    const base = ["import { x } from \"./x.ts\";", "", "export function c(xs: number[]): number {", "  let s = 0;", "  for (const r of xs) {", "    s += r;", "  }", "  return s + x;", "}", ""].join("\n");
+    const work = base.replace("import { x }", "import { y } from \"./y.ts\";\nimport { x }").replace("    s += r;", "    s += r;\n    s += r * 2;\n    s -= r;");
+    try {
+      git("init", "-q");
+      git("config", "user.email", "t@example.invalid");
+      git("config", "user.name", "t");
+      writeFileSync(join(dir, "x.ts"), base);
+      git("add", ".");
+      git("commit", "-q", "-m", "base");
+      writeFileSync(join(dir, "x.ts"), work);
+      writeFileSync(join(dir, "msg.txt"), "c alone\n");
+      const r = spawnSync("node", [resolve(import.meta.dirname, "../scripts/commit-hunks.ts"), "x.ts", "--function", "c", "-F", "msg.txt", "--no-typecheck"], { cwd: dir, encoding: "utf8" });
+      expect(r.status, r.stderr).toBe(0);
+      expect(git("show", "HEAD:x.ts")).toBe(base.replace("    s += r;", "    s += r;\n    s += r * 2;\n    s -= r;"));
+      expect(readFileSync(join(dir, "x.ts"), "utf8")).toBe(work);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("typechecks a file's staged text with the rest of the repository as it is", () => {
+    const root = resolve(import.meta.dirname, "..");
+    const text = readFileSync(join(root, "scripts/commit-hunks.ts"), "utf8");
+    expect(fileErrors(root, "scripts/commit-hunks.ts", text)).toEqual([]);
+    expect(fileErrors(root, "scripts/commit-hunks.ts", `${text}\nexport const broken: number = notDeclaredAnywhere;\n`).join("\n")).toContain("notDeclaredAnywhere");
+  });
+
+  it("applies zero-context hunks by the old file's lines alone", () => {
+    const old = ["a", "b", "c", "d"].join("\n");
+    const diff = ["@@ -0,0 +1 @@", "+top", "@@ -2 +3,2 @@", "-b", "+B", "+B2", "@@ -4 +5,0 @@", "-d"].join("\n");
+    const { hunks } = zeroContextHunks(diff);
+    expect(applyHunks(old, hunks)).toBe(["top", "a", "B", "B2", "c"].join("\n"));
+    expect(applyHunks(old, hunks.slice(1, 2))).toBe(["a", "B", "B2", "c", "d"].join("\n"));
+    expect(applyHunks(old, hunks.slice(2))).toBe(["a", "b", "c"].join("\n"));
   });
 });

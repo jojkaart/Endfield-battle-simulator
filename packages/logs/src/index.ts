@@ -50,6 +50,7 @@ export * from "./views.ts";
 export * from "./query.ts";
 export * from "./labels.ts";
 export * from "./clockview.ts";
+export * from "./damageclock.ts";
 export * from "./endsview.ts";
 export * from "./awayview.ts";
 export * from "./stackview.ts";

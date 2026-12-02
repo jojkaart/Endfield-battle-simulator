@@ -21,7 +21,10 @@
 //              follow-ups report point 1: the cause sat in logcasts.ts, the other agent's file): split that lead by
 //              question, or name the shared files in both briefs as "may touch with a note" (one function, its own
 //              commit naming the other agent); then per term the source files its fixes touched that no agent holds,
-//              for every brief's "may touch with a note" (round 26, the several-targets report point 2)
+//              for every brief's "may touch with a note" (round 26, the several-targets report point 2); last, the
+//              replay and placement families' files no agent holds, whatever the terms' history (round 29, the round-30
+//              team-buffs report point 2: both fixes of a lead landed in castassembly.ts, replayrun.ts and replaysteps.ts,
+//              which the brief's list from earlier fixes missed): "may touch with a note" in every brief by default
 // Each term also gets a line by family (FAMILIES: the replay's facts, the placement, the check, the holds, the views,
 // the timeline): how many of its earlier commits touched each (round 24, the combo-openers report point 3: a lead
 // briefed as a placement lead was fixed in the replay's makeCast, and the brief's files missed it).
@@ -162,6 +165,15 @@ export function unclaimedFiles(files: readonly (readonly [string, number])[], sp
   return files.filter(([f]) => f.startsWith("packages/") && !held.has(f)).map(([f, n]): [string, number] => [f, n]);
 }
 
+/** The families every split's briefs list as "may touch with a note" where no agent holds their files (unheldFamilyFiles). */
+export const ALWAYS_SHARED_FAMILIES = ["replay", "placement"] as const;
+
+/** The files of the always-shared families (ALWAYS_SHARED_FAMILIES) no agent of a split holds, in the families' order. */
+export function unheldFamilyFiles(split: readonly { readonly files: readonly string[] }[]): string[] {
+  const held = new Set(split.flatMap((s) => s.files));
+  return [...new Set(ALWAYS_SHARED_FAMILIES.flatMap((f) => FAMILIES[f] ?? []))].filter((f) => !held.has(f));
+}
+
 /** Per term, the agents of a split whose files its earlier fixes touched (with how many commits each), and whether it spans two or more. */
 export function splitSpans(found: ReadonlyMap<string, { readonly files: readonly [string, number][] }>, split: readonly { readonly agent: string; readonly files: readonly string[] }[]): Map<string, { readonly agents: [string, number][]; readonly shared: boolean }> {
   const out = new Map<string, { agents: [string, number][]; shared: boolean }>();
@@ -232,6 +244,8 @@ function main(argv: string[]): number {
       const free = unclaimedFiles(files, split);
       process.stdout.write(`  ${term}: ${free.length ? free.slice(0, Number(values.top)).map(([f, n]) => `${f.replace(/^packages\//, "")} ${n}`).join(", ") : "none"}${free.length > Number(values.top) ? `, … ${free.length - Number(values.top)} more` : ""}\n`);
     }
+    const unheld = unheldFamilyFiles(split);
+    if (unheld.length) process.stdout.write(`\nThe ${ALWAYS_SHARED_FAMILIES.join(" and ")} families' files no agent holds, whatever the terms' history (where a fix for "the log shows a cast or an event the replay lacks" lands): "may touch with a note" in every brief by default:\n  ${unheld.map((f) => f.replace(/^packages\//, "")).join(", ")}\n`);
   }
   return 0;
 }

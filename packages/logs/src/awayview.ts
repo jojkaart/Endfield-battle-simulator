@@ -93,6 +93,12 @@ export interface StretchedCast {
   /** Anyone's logged hits between, and the longest stretch without one (s). */
   readonly between: number;
   readonly longestGap: number;
+  /**
+   * When the second landing also fits a new cast of the same skill (its kit frame from a start after the first
+   * landing): that start (ms). The pairing put both into one cast; a restart is the other reading (round 29, the
+   * own-buff holds report point 4: 8056's two stretched basic pairs were new casts).
+   */
+  readonly restartAt?: number;
 }
 
 /** A pair stretched by at least this (s) is listed (the probe's default). */
@@ -145,7 +151,8 @@ export function stretchedCasts(data: GameData, fx: LogFixture, min = STRETCH_MIN
       if (extra < min) continue;
       const times = [p.l.ms, ...fx.hits.filter((h) => h.t > p.l.ms && h.t < q.l.ms).map((h) => h.t), q.l.ms].sort((a, b) => a - b);
       const longestGap = Math.max(0, ...times.slice(1).map((t, k) => t - (times[k] as number))) / 1000;
-      out.push({ operator: c.operator, skillId: c.skillId, basic: c.kind === "basic", from: p.l.ms, to: q.l.ms, fromHit: `${p.l.hitId}#${p.l.nth}`, toHit: `${q.l.hitId}#${q.l.nth}`, log, frames, stops: stopped, extra, between: times.length - 2, longestGap });
+      const restartAt = Math.round(q.l.ms - (q.kf * 1000) / FPS);
+      out.push({ operator: c.operator, skillId: c.skillId, basic: c.kind === "basic", from: p.l.ms, to: q.l.ms, fromHit: `${p.l.hitId}#${p.l.nth}`, toHit: `${q.l.hitId}#${q.l.nth}`, log, frames, stops: stopped, extra, between: times.length - 2, longestGap, ...(c.kind === "basic" && restartAt > p.l.ms ? { restartAt } : {}) });
     }
   }
   return out;
@@ -155,7 +162,7 @@ export function stretchedCasts(data: GameData, fx: LogFixture, min = STRETCH_MIN
 export function stretchedCastsView(data: GameData, logs: readonly DevFixture[], opts: { readonly min?: number; readonly progress?: (line: string) => void } = {}): string {
   const min = opts.min ?? STRETCH_MIN_S;
   const out = [
-    `Casts whose own landings are logged further apart than their kit frames, beyond the stops of others' casts between them, by ${min} s or more (an unlogged hold of the caster's clock): a non-basic cast's, or a basic one's across ${STRETCH_GAP_S} s or more without anyone's hit. Several operators' casts stretched by one length over one hitless stretch is a whole-game pause: the fixture's \`pauses\` (2ca3). Times in s:`,
+    `Casts whose own landings are logged further apart than their kit frames, beyond the stops of others' casts between them, by ${min} s or more (an unlogged hold of the caster's clock): a non-basic cast's, or a basic one's across ${STRETCH_GAP_S} s or more without anyone's hit. Several operators' casts stretched by one length over one hitless stretch is a whole-game pause: the fixture's \`pauses\` (2ca3). "Or a new cast": the pairing joined the two landings into one cast, but the second also fits a basic cast of the same skill started after the first landing (a restart, not a hold). Times in s:`,
   ];
   let n = 0;
   for (const d of logs) {
@@ -165,7 +172,8 @@ export function stretchedCastsView(data: GameData, logs: readonly DevFixture[], 
     const pauses = d.fx.pauses?.length ? ` (the fixture's pauses: ${d.fx.pauses.map((p) => `${s(p.at)} s for ${s(p.ms)} s`).join(", ")})` : "";
     for (const r of rows) {
       n++;
-      out.push(`${d.short} ${s(r.from)}–${s(r.to)} ${operatorLabel(fd, r.operator)} ${shortSkill(r.skillId)} ${r.fromHit} → ${r.toHit}: log ${r.log.toFixed(2)}, frames ${r.frames.toFixed(2)}, others' stops ${r.stops.toFixed(2)}, extra ${r.extra.toFixed(2)}; ${r.between} hit(s) between, the longest gap ${r.longestGap.toFixed(2)}${pauses}`);
+      const restart = r.restartAt !== undefined ? `; or a new cast from ${s(r.restartAt)} (the second landing fits its frames)` : "";
+      out.push(`${d.short} ${s(r.from)}–${s(r.to)} ${operatorLabel(fd, r.operator)} ${shortSkill(r.skillId)} ${r.fromHit} → ${r.toHit}: log ${r.log.toFixed(2)}, frames ${r.frames.toFixed(2)}, others' stops ${r.stops.toFixed(2)}, extra ${r.extra.toFixed(2)}; ${r.between} hit(s) between, the longest gap ${r.longestGap.toFixed(2)}${restart}${pauses}`);
     }
   }
   out.push("", `${n} stretched cast pair(s) in ${logs.length} log(s).`);

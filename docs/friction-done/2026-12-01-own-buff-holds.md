@@ -76,3 +76,23 @@ windows and early in others (802e −10.0%), which stops hold a self buff, check
 - The engine assumption registry: a reading per hypothesis, measured side by side, kept or dropped without code churn.
 - `zmdlogs clocks --all --json` answered "does Rossi's combo hold the enemy less?" in one jq line.
 - `node scripts/tried.ts new` plus `git revert -n` / `git add -N` kept a committed-then-dropped module as a diff cleanly.
+
+## Outcome (round 29)
+
+- 1 (A rule that shortens buffs moves every other clock through the hidden holds, and no view says so): done but the
+  holds view under two readings (carried: 2026-12-02-backlog-after-round-29.md point 4). Done (89be955): the measure
+  worker records each log's holds in brief (HoldsSig) and measure prints per variant the logs whose holds it placed
+  again, with the run's dropped bounds and their asks (hold-outs a count). `measure --logs 00ae,c703,9555 --variant
+  own-slowdown=spares` at round 29: "2 of 3 logs; dropped bounds over the run 25 → 27, asking 6.30 → 8.68 s", 00ae
+  4.60 → 6.22 s of holds (9 → 12 units, placed elsewhere), c703 dropped bounds 13 → 15.
+- 2 (No tool reads an unlisted buff's end from the damage): done (6e9cf87): `zmdlogs clock --kit-buff owner:id
+  [fixture…] --by-damage [--verbose]` (packages/logs damageclock.ts, the tried diff's damageSides as a view): 9a80's
+  6.83 s instance reads on to 24.99 s and off from 25.37 s, +2.23 s past the check's replay's end.
+- 3 (Variant measures take an hour and queue behind premerges): the reuse is already so: `--trust-plain` (round 23)
+  reuses an earlier plain tree across a code change, and the refusal at the base already says "(--trust-plain would
+  reuse it)". Done (89be955): a variant run says when queued "n variant(s) beside the plain tree: n+1 replays of every
+  selected log, ~m min each, ~… min of work" with the narrower forms.
+- 4 (Small view rough edges): the usage lines were already so at the base (`[--why <regex>]` and `[--around break]`
+  in `zmdlogs`' usage); done (785cea8): `holds --why` prints a bound as the record does (`bound: <tag> (a clock asking
+  … s): kept`), and `away --casts` names a basic pair whose second landing fits a new cast of the same skill ("or a new
+  cast from 66.59": both of 8056's pairs).

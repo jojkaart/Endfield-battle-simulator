@@ -1339,7 +1339,9 @@ function holdsWhy(data: GameData, fx: LogFixture, clocks: readonly ClockWhy[], h
     const inst = c.instance ? `${s(msOf(c.instance.start))}–${s(msOf(c.instance.end))}` : "every instance";
     const run = c.run ? `; the log's run ${c.run.name} ${s(c.run.since)}–${s(c.run.lastListed)}` : "";
     const tag = c.verdict.startsWith("bound: ") ? c.verdict.slice(7) : null;
-    const verdict = tag === null ? c.verdict : `a clock (asks ${(c.ask ?? 0).toFixed(2)} s): ${dropped.has(tag) ? "dropped by the placement as conflicting" : kept.has(tag) ? "kept" : "not placed"}`;
+    // The record's own word (`bound: <tag>`, as the holds view and the replay print it; round 29, the own-buff holds
+    // report point 4: a filter on the view's earlier "a clock (asks …)" found nothing in the others), then the placement's.
+    const verdict = tag === null ? c.verdict : `bound: ${tag} (a clock asking ${(c.ask ?? 0).toFixed(2)} s): ${dropped.has(tag) ? "dropped by the placement as conflicting" : kept.has(tag) ? "kept" : "not placed"}`;
     lines.push(`  ${named(c)} ${who} ${inst}${run}: ${verdict.replace(/chr_\d{4}_[a-z0-9]+/g, (op) => label(data, op))}`);
   }
   // The log-end side (heldToLoggedEnds): each instance that reached its expiry in the check's replay, kept to the log's end or not, and why.

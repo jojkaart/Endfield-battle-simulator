@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
-import { applyPatch, runInTree } from "../scripts/at-commit.ts";
+import { applyPatch, runInTree, snapshotLines } from "../scripts/at-commit.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "efsim-at-commit-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -45,5 +45,17 @@ describe("at-commit --patch", () => {
     writeFileSync(diff, ["diff --git a/src/view.ts b/src/view.ts", "--- a/src/view.ts", "+++ b/src/view.ts", "@@ -1,3 +1,3 @@", " one", "-TWO", "+2", " three", ""].join("\n"));
     expect(() => applyPatch(diff, repo, "HEAD", "0123456789abcdef")).toThrow(/the hunk\(s\) at src\/view\.ts at line 1 failed.*The diff touches src\/view\.ts/s);
     expect(readFileSync(join(repo, "src/view.ts"), "utf8")).toBe("one\ntwo\nthree\n");
+  });
+});
+
+// Round 29 (round 28's own report point 2): a snapshot says when it was taken and what it took, counts only.
+describe("snapshotCommit's lines", () => {
+  it("names the time and the paths taken, and warns of a snapshots run in flight when tests/snapshots/ is dirty", () => {
+    const at = "2026-12-02T00:00:00.000Z";
+    expect(snapshotLines("0123456789abcdef", at, 3, 0, "started x, pid 1")).toEqual([`at-commit: snapshot 012345678 of the working tree taken ${at}: 3 path(s) differ from HEAD`]);
+    const lines = snapshotLines("0123456789abcdef", at, 5, 2, "started x, pid 1");
+    expect(lines[0]).toBe(`at-commit: snapshot 012345678 of the working tree taken ${at}: 5 path(s) differ from HEAD, 2 under tests/snapshots/`);
+    expect(lines[1]).toMatch(/warning: tests\/snapshots\/ is dirty while a snapshots run is in flight \(started x, pid 1\)/);
+    expect(snapshotLines("0123456789abcdef", at, 5, 2, null)).toHaveLength(1);
   });
 });

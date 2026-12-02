@@ -36,6 +36,11 @@
 // Hit records (the `zmdlogs hits` numbers) for a tabulation: `await hitsOf(() => data, "0c14")` (@efsim/logs), this
 // code's cache or one check; never a scratch/hits-cache/ directory picked by readdir (it may be an older code's).
 //
+// A raw game table (DungeonTable, I18nTextTable…): `readTable("rmxlinux", "DungeonTable")` (@efsim/data), never
+// JSON.parse on the file: the tables' 64-bit ids (−1093930985638891526) lose precision there and a text lookup comes
+// back empty (round 29, the round-30 stages report point 3). A file the sparse checkout may not hold: `node
+// scripts/data-ls.ts --show <path> --local` (no network; "not local" names the glob the lead adds).
+//
 // A fixture edited by a script (a field added, a note): `rewriteFixture(file, (raw) => …)` (@efsim/logs), never
 // devFixtures' `fx` written back: that one has the buildOverrides applied (round 25 baked them into 76 teams).
 //

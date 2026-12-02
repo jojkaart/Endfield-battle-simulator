@@ -148,7 +148,7 @@ import { Worker } from "node:worker_threads";
 import { allLogs, compare, direction, GROUPS, groupOf, holdoutEntry, isHoldoutKey, operatorNames, pairKey, readSplit, render, snapshotsAt, SP_SHORT, splitPending, withSeveralTargets, type Entries, type Entry, type Snapshots, type Split } from "./accuracy.ts";
 import { atCommit, removeAtCommit, snapshotCommit, treeDataLine } from "./at-commit.ts";
 import { threwNote } from "./code-errors.ts";
-import type { HitRow, HoldUnit, MeasureAnswer, MeasureJob, NegativeCount, PartRow, PerHit, Rolls, ShareKind, Shares } from "./measure-worker.ts";
+import type { HitRow, HoldsSig, HoldUnit, MeasureAnswer, MeasureJob, NegativeCount, PartRow, PerHit, Rolls, ShareKind, Shares } from "./measure-worker.ts";
 type DecisionCounts = Readonly<Record<string, number>>;
 import { endRun, startRun } from "./runstate.ts";
 import { queueEstimate, runLockedAsync, testLockFile } from "./testlock.ts";
@@ -448,6 +448,16 @@ async function main(argv: string[]): Promise<number> {
   // The game data each side reads: its own commit's versions (at-commit.ts linkTreeData; the Kay report point 1: a pin
   // bump measured as "nothing moved" while both sides read the main checkout's data). Said first, in the summary too.
   const dataLines = [treeDataLine("measured", tree), ...(values.base && baseTree ? [treeDataLine(`at the base ${values.base}`, baseTree)] : [])];
+  // The tree as it is now against the snapshot measured (round 29, the round-30 team-buffs report point 5: two measures
+  // queued, the placement changed while they waited, and nothing said they would measure the code as queued).
+  if (values.snapshot !== undefined && values.at === undefined && !values.live) {
+    try {
+      const now = snapshotCommit(ROOT, { quiet: true }).commit;
+      dataLines.push(...staleLines(git(["diff", "--name-only", values.snapshot, now]).split("\n").filter((f) => f && !NOT_CODE(f) && !f.startsWith("fixtures/holdout/"))));
+    } catch {
+      // The tree couldn't be read (a git error): nothing said.
+    }
+  }
   const assume = parseReadings(values.assume);
   const snapshot = values.snapshot && !values.at ? values.snapshot : undefined;
   const code = values.at
@@ -522,6 +532,8 @@ async function main(argv: string[]): Promise<number> {
   // The logs whose replay threw a code error (MeasureAnswer.threw), per slot: a split part's means "not measured alone".
   const threwBy = new Map<string, Map<string, readonly string[]>>();
   const rollsBy = new Map<string, Map<string, Rolls>>();
+  // The placed hidden holds in brief, per slot (round 29): a variant's line of the logs whose holds it moved.
+  const holdsSigBy = new Map<string, Map<string, HoldsSig>>();
   // Per tree and readings (`slot`: a --variant's measurements of the same tree apart).
   const measureTree = async (t: string, label: string, which: readonly string[] = order, readings: Readonly<Record<string, string>> = t === tree ? assume : {}, slot = t) => {
     const got = new Map<string, Entry>();
@@ -541,6 +553,8 @@ async function main(argv: string[]): Promise<number> {
     threwBy.set(slot, threw);
     const rolled = rollsBy.get(slot) ?? new Map<string, Rolls>();
     rollsBy.set(slot, rolled);
+    const held = holdsSigBy.get(slot) ?? new Map<string, HoldsSig>();
+    holdsSigBy.set(slot, held);
     const start = performance.now();
     // A log new since that commit (an import on this branch): its code reads the measured tree's copy of the fixture.
     const fresh = new Set(t === tree ? [] : which.filter((k) => !existsSync(join(t, "fixtures", k))));
@@ -564,6 +578,7 @@ async function main(argv: string[]): Promise<number> {
       if (a.decisions) decided.set(a.key, a.decisions);
       // Absent where that code records no rolls (older code): nothing compared there.
       if (a.rolls) rolled.set(a.key, a.rolls);
+      if (a.holdsSig) held.set(a.key, a.holdsSig);
       if (a.threw?.length) threw.set(a.key, a.threw);
       say(`[${got.size}/${which.length}] ${label}${isHoldout(a.key) ? "a hold-out log" : `${a.key} ${a.seconds.toFixed(1)} s`}`);
     }, readings, cacheOf(t, readings));
@@ -623,13 +638,14 @@ async function main(argv: string[]): Promise<number> {
         say(`measure: ${plainNote}`);
         hitRows.set(slot, new Map(Object.entries(rec.hits ?? {})));
         decisionsBy.set(slot, new Map(Object.entries(rec.decisions ?? {})));
+        holdsSigBy.set(slot, new Map(Object.entries(rec.holds ?? {})));
         return new Map(Object.entries(rec.entries));
       }
       say(`measure: the plain tree measured again: ${r.why}${r.codeOnly ? " (--trust-plain would reuse it)" : ""}`);
     }
     const got = await measureTree(tree, "plain (no variant): ", order, assume, slot);
     if (code) {
-      const record: PlainRecord = { code, assume, keys: [...order].sort(), withHits: values.hits, entries: Object.fromEntries(got), hits: Object.fromEntries(hitRows.get(slot) ?? new Map()), decisions: Object.fromEntries(decisionsBy.get(slot) ?? new Map()) };
+      const record: PlainRecord = { code, assume, keys: [...order].sort(), withHits: values.hits, entries: Object.fromEntries(got), hits: Object.fromEntries(hitRows.get(slot) ?? new Map()), decisions: Object.fromEntries(decisionsBy.get(slot) ?? new Map()), holds: Object.fromEntries(holdsSigBy.get(slot) ?? new Map()) };
       writeFileSync(join(out, PLAIN_RECORD), JSON.stringify(record));
     }
     return got;
@@ -728,6 +744,10 @@ async function main(argv: string[]): Promise<number> {
     const rollSides = (k: string) => ({ key: k, ref: rollRef.get(k), now: rollNow.get(k) });
     const rerolled = rerolledLines(keys.filter((k) => !isHoldout(k) && movedNow(k)).map(rollSides), holdMoved.map(rollSides), plain ? "the plain tree" : baseTree ? `base ${values.base}` : `${refLabel}'s code`);
     const mixedLines = mixedPerHit(mixed, (refTree && perHit.get(refTree)) || new Map(), perHit.get(`${tree}#${vi}`) ?? new Map());
+    // The hidden holds a variant (against the plain tree) or the tree (against --base) moved: every clock of a fight
+    // is coupled through them, so a rule on one clock moves others' hits (round 29, the own-buff holds report point 1).
+    const holdsRef = plain ? holdsSigBy.get(`${tree}#plain`) : baseTree ? holdsSigBy.get(baseTree) : undefined;
+    const holdsMoved = holdsRef ? holdsMovedLines(keys, holdsRef, holdsSigBy.get(`${tree}#${vi}`) ?? new Map(), plain ? `variant ${vi + 1} against the plain tree` : `against base ${values.base}`, (k) => isHoldout(k)) : [];
     const hitLines = values.hits ? hitChanges(moved, (refTree && hitRows.get(refTree)) || new Map(), hitRows.get(`${tree}#${vi}`) ?? new Map()) : undefined;
     const holdLines = values.hits ? holdChanges(moved, (refTree && holdRows.get(refTree)) || new Map(), holdRows.get(`${tree}#${vi}`) ?? new Map()) : undefined;
     const partLines = values.hits ? partChanges(moved, (refTree && partRowsBy.get(refTree)) || new Map(), partRowsBy.get(`${tree}#${vi}`) ?? new Map()) : undefined;
@@ -756,6 +776,7 @@ async function main(argv: string[]): Promise<number> {
         : [`Accuracy of ${what}${v.text ? `, variant ${vi + 1} under ${v.text}` : ""} (${keys.length} logs measured${keys.length < logKeys(tree).length ? "; the rest as the reference has them" : ""}):`, ...compare(before, after)]),
       ...(plain ? [`Variant ${vi + 1} against the plain tree (the same code${values.assume.length ? ` under ${values.assume.join(", ")}` : ""}, no variant): the variant's own effect`, ...compare(plain, after).map((l) => `  ${l}`)] : []),
       ...mixedLines,
+      ...holdsMoved,
       ...(hitLines ? [...hitLines.summary, ...(hitLines.full.length ? [`  (every changed hit: ${join(dir, "hits.txt")})`] : [])] : []),
       // Round 23 (the break-combo report point 3: the hits a change moved were looked for in four views): say where they are.
       ...(!values.hits && keys.some((k) => !isHoldout(k) && JSON.stringify(entryOf(before as Snapshots, k)) !== JSON.stringify(entryOf(after, k))) ? ["(Which hits moved, and how their landings did: measure again with --hits, or `zmdlogs hits <fixture> --against <id>=<r>` for one log and a reading.)"] : []),
@@ -883,6 +904,30 @@ export function teamReaches(fixtureText: string, kits: readonly string[]): boole
   return kits.some((k) => new RegExp(`(^|[^a-z0-9])${k}([^a-z0-9]|$)`).test(team));
 }
 
+/**
+ * When the working tree's code moved on while a measure queued (the code files differing from its snapshot, hold-outs
+ * left out by the caller): a line saying the run measures the code as queued, and how to measure the tree instead.
+ */
+export function staleLines(changed: readonly string[]): string[] {
+  if (!changed.length) return [];
+  const shown = changed.slice(0, 5).join(", ");
+  return [`the tree moved on since this run was queued: ${changed.length} code file(s) differ from the snapshot measured (${shown}${changed.length > 5 ? ", …" : ""}); this run measures the code as queued. To measure the tree as it is when the run starts, queue with --live (it keeps no snapshot)`];
+}
+
+/**
+ * The work a --variant run queues (round 29, the own-buff holds report point 3: three variants ran ~50 min, planned as
+ * one measure): each variant and the plain tree replay every selected log, so about (variants + 1) × a plain measure's
+ * minutes (the lock history's median for `measure.ts`; the plain tree's part left out with --plain-from).
+ */
+export function variantWorkLine(argv: readonly string[], plainMs: number | undefined): string[] {
+  const n = argv.filter((a) => a === "--variant" || a.startsWith("--variant=") || a === "--variant-patch" || a.startsWith("--variant-patch=")).length;
+  if (!n) return [];
+  const reused = argv.some((a) => a === "--plain-from" || a.startsWith("--plain-from=")) || argv.includes("--no-plain");
+  const trees = n + (reused ? 0 : 1);
+  const per = plainMs !== undefined ? Math.max(1, Math.round(plainMs / 60_000)) : undefined;
+  return [`measure: ${n} variant(s)${reused ? "" : " beside the plain tree"}: ${trees} replays of every selected log${per !== undefined ? `, ~${per} min each (a plain measure's median), ~${trees * per} min of work` : ""}; a first look per variant: \`--logs a,b,c\` (at most ${SMALL_MEASURE_LOGS}, outside the lock), or \`--plain-from <an earlier variant run's out>\` to skip the plain tree`];
+}
+
 /** The estimated wait (ms) past which a measure queued for the lock offers its narrower form (narrowerLines). */
 export const LONG_WAIT_MS = 20 * 60_000;
 
@@ -1008,6 +1053,33 @@ export interface PlainRecord {
   readonly entries: Readonly<Record<string, Entry>>;
   readonly hits?: Readonly<Record<string, readonly HitRow[]>>;
   readonly decisions?: Readonly<Record<string, DecisionCounts>>;
+  /** The placed hidden holds in brief per log (from round 29 on). */
+  readonly holds?: Readonly<Record<string, HoldsSig>>;
+}
+
+/**
+ * The logs whose placed hidden holds differ between two runs (HoldsSig): development logs named, each with its total,
+ * units, dropped bounds and their asks on both sides; hold-outs as a count; and the run-wide sums of the dropped bounds
+ * and their asks (what the own-buff holds round's 70-minute scratch probe printed). Empty when nothing differs or a
+ * side recorded no holds (older code).
+ */
+export function holdsMovedLines(keys: readonly string[], ref: ReadonlyMap<string, HoldsSig>, now: ReadonlyMap<string, HoldsSig>, against: string, isHoldout: (k: string) => boolean): string[] {
+  if (!ref.size || !now.size) return [];
+  const both = keys.filter((k) => ref.has(k) && now.has(k));
+  const moved = both.filter((k) => (ref.get(k) as HoldsSig).hash !== (now.get(k) as HoldsSig).hash || (ref.get(k) as HoldsSig).dropped !== (now.get(k) as HoldsSig).dropped);
+  if (!moved.length) return [];
+  const sum = (m: ReadonlyMap<string, HoldsSig>, f: (h: HoldsSig) => number) => both.reduce((s, k) => s + f(m.get(k) as HoldsSig), 0);
+  const s = (ms: number) => (ms / 1000).toFixed(2);
+  const dev = moved.filter((k) => !isHoldout(k));
+  const out = [
+    `Hidden holds placed again (${against}; every clock of a fight is coupled through them, so a rule on one clock moves other operators' hits): ${moved.length} of ${both.length} logs; dropped bounds over the run ${sum(ref, (h) => h.dropped)} → ${sum(now, (h) => h.dropped)}, asking ${sum(ref, (h) => h.asks).toFixed(2)} → ${sum(now, (h) => h.asks).toFixed(2)} s${moved.length > dev.length ? `; ${moved.length - dev.length} hold-out(s) among them (a count)` : ""}`,
+  ];
+  for (const k of dev) {
+    const [a, b] = [ref.get(k) as HoldsSig, now.get(k) as HoldsSig];
+    out.push(`  ${idOf(k)}: total ${s(a.total)} → ${s(b.total)} s, ${a.units} → ${b.units} units${a.hash !== b.hash ? " (placed elsewhere)" : ""}, dropped bounds ${a.dropped} → ${b.dropped} (asking ${a.asks.toFixed(2)} → ${b.asks.toFixed(2)} s)`);
+  }
+  out.push(`  (which units and bounds: \`zmdlogs holds <fixture>\` under each side, or measure --hits; a hit that moved there may be the holds', not the rule's)`);
+  return out;
 }
 
 /** The measured code's identity for --plain-from: the commit and the git trees of the folders the measurement reads. */
@@ -2174,6 +2246,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       // A long queue: the narrower form said while waiting is still a choice (narrowerLines).
       try {
         const est = queueEstimate("short", measureLabel(args));
+        for (const l of variantWorkLine(args, queueEstimate("short", "measure.ts")?.runMs)) process.stderr.write(l + "\n");
         const code = opt("at") ?? opt("snapshot") ?? "HEAD";
         const base = opt("base") ?? (git(["merge-base", "main", code]) || "HEAD");
         const dev = logKeys(ROOT).filter((k) => !isHoldout(k)).map((key) => ({ key, text: readFileSync(join(ROOT, "fixtures", key), "utf8") }));

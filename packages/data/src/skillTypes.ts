@@ -105,6 +105,30 @@ export const UNINTERPRETED_TYPES: Readonly<Record<string, readonly string[]>> = 
   ],
 };
 
+/** Each enabled node type under a parsed SkillData or BuffData file's node, with the first file it's in (`out`). */
+export function collectNodeTypes(node: unknown, file: string, out: Map<string, string>): void {
+  if (Array.isArray(node)) {
+    for (const n of node) collectNodeTypes(n, file, out);
+    return;
+  }
+  if (typeof node !== "object" || node === null) return;
+  const o = node as Record<string, unknown>;
+  if (typeof o["$type"] === "string" && o["isEnable"] !== false) {
+    const t = nodeTypeName(o["$type"]);
+    if (!out.has(t)) out.set(t, file);
+  }
+  for (const v of Object.values(o)) collectNodeTypes(v, file, out);
+}
+
+/**
+ * The found types (collectNodeTypes) this module doesn't list, each with a file it's in, and the listed types none of
+ * the files holds: what skillTypes.test.ts fails on, for scripts/fetch-data.ts to print when a fetch brings new files.
+ */
+export function nodeTypeGaps(found: ReadonlyMap<string, string>): { readonly unlisted: readonly string[]; readonly stale: readonly string[] } {
+  const listed = listedNodeTypes();
+  return { unlisted: [...found].filter(([t]) => !listed.has(t)).map(([t, f]) => `${t} (e.g. ${f})`), stale: [...listed.keys()].filter((t) => !found.has(t)) };
+}
+
 /** Every listed type, with where it's listed (a type is listed once). */
 export function listedNodeTypes(): Map<string, string> {
   const out = new Map<string, string>();

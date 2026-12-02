@@ -69,6 +69,9 @@ describe("per-hit records of the log check", () => {
     const differing = records.filter((r) => r.differences?.length);
     expect(differing.length).toBeGreaterThan(0);
     expect(differing.every((r) => r.kind === "skill" && r.landing && r.differences?.every((d) => ["engine", "log", "values"].includes(d.kind)))).toBe(true);
+    // Round 29 (the round-30 team-buffs report point 3): an entry both sides have by other counts names both counts.
+    const entries = differing.flatMap((r) => (r.differences ?? []).flatMap((d) => [...d.engine, ...d.log]));
+    expect(entries.filter((e) => !/^(\w+ -?[\d.e-]+( ×\d+| \+\d+ \(\d+× against the (log|replay)'s \d+×\))?|Staggered|buff_common_poise_break_damage_taken_scale)$/.test(e))).toEqual([]);
   });
 
   // Round 20 (the Liino report point 3): a buff listed several times, each entry's lane start.

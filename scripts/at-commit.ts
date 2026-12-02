@@ -158,9 +158,14 @@ export function applyPatch(patch: string, dir: string, ref: string, commit: stri
  * a temporary index, so the real index, the files and the branch stay untouched; HEAD itself when nothing differs.
  * For a job that waits in the test lock's queue and should run the code of the moment it was queued (measure,
  * team-ab: round 5), not whatever is on disk when its turn comes.
+ *
+ * A dirty tree's snapshot says on stderr when it was taken and how many paths it took (those under tests/snapshots/
+ * apart), and warns when tests/snapshots/ is dirty while this worktree's snapshots run is in flight (round 29, round
+ * 28's own report point 2: a smoke failure's timing beside snapshots:update couldn't be reconstructed). `quiet`: no line.
  */
-export function snapshotCommit(root = ROOT): { readonly commit: string; readonly head: string; readonly dirty: boolean } {
+export function snapshotCommit(root = ROOT, opts: { readonly quiet?: boolean } = {}): { readonly commit: string; readonly head: string; readonly dirty: boolean; readonly taken: string; readonly paths: number; readonly snapshotPaths: number } {
   const head = git(["rev-parse", "HEAD"], root);
+  const taken = new Date().toISOString();
   const dir = mkdtempSync(join(tmpdir(), "efsim-snapshot-"));
   try {
     const env = { ...process.env, GIT_INDEX_FILE: join(dir, "index") };
@@ -172,10 +177,36 @@ export function snapshotCommit(root = ROOT): { readonly commit: string; readonly
     run(["read-tree", "HEAD"]);
     run(["add", "-A", "--", "."]);
     const tree = run(["write-tree"]);
-    if (tree === git(["rev-parse", "HEAD^{tree}"], root)) return { commit: head, head, dirty: false };
-    return { commit: run(["commit-tree", tree, "-p", head, "-m", "a snapshot of the working tree (scripts/at-commit.ts snapshotCommit)"]), head, dirty: true };
+    if (tree === git(["rev-parse", "HEAD^{tree}"], root)) return { commit: head, head, dirty: false, taken, paths: 0, snapshotPaths: 0 };
+    const changed = run(["diff", "--cached", "--name-only", "HEAD"]).split("\n").filter(Boolean);
+    const snapshotPaths = changed.filter((p) => p.startsWith("tests/snapshots/")).length;
+    const commit = run(["commit-tree", tree, "-p", head, "-m", "a snapshot of the working tree (scripts/at-commit.ts snapshotCommit)"]);
+    if (!opts.quiet) for (const l of snapshotLines(commit, taken, changed.length, snapshotPaths, snapshotsInFlight(root))) process.stderr.write(l + "\n");
+    return { commit, head, dirty: true, taken, paths: changed.length, snapshotPaths };
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** snapshotCommit's stderr lines: when and how much it took, and the concurrent-writer warning. Counts only (no path: a hold-out's could be among them). */
+export function snapshotLines(commit: string, taken: string, paths: number, snapshotPaths: number, inFlight: string | null): string[] {
+  return [
+    `at-commit: snapshot ${commit.slice(0, 9)} of the working tree taken ${taken}: ${paths} path(s) differ from HEAD${snapshotPaths ? `, ${snapshotPaths} under tests/snapshots/` : ""}`,
+    ...(snapshotPaths && inFlight ? [`at-commit: warning: tests/snapshots/ is dirty while a snapshots run is in flight (${inFlight}): this snapshot holds whatever that run had written by ${taken}`] : []),
+  ];
+}
+
+/** This worktree's snapshots run when one is in flight (scratch/runs/snapshots.json unfinished, its process alive this boot): its start and pid. */
+function snapshotsInFlight(root: string): string | null {
+  try {
+    const s = JSON.parse(readFileSync(join(root, "scratch", "runs", "snapshots.json"), "utf8")) as { started?: string; finished?: string; pid?: number; boot?: string };
+    if (s.finished !== undefined || typeof s.pid !== "number") return null;
+    const boot = existsSync("/proc/sys/kernel/random/boot_id") ? readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim() : "";
+    if (s.boot && boot && s.boot !== boot) return null;
+    process.kill(s.pid, 0);
+    return `started ${s.started ?? "?"}, pid ${s.pid}`;
+  } catch {
+    return null;
   }
 }
 

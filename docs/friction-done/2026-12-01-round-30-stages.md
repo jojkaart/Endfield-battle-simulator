@@ -51,3 +51,19 @@ worktree-agent-a135144743a0b9421.
 `data-ls` (and its "not fetched" mark), `gamedata tree` / `gamedata handlers abilityEvent <n>` (it showed at once
 that events 212/213 have one listener), `zmdlogs stagger` for the Stagger windows before and after, and `measure
 --split commits` with the answer cache (the base cost nothing).
+
+## Outcome (round 29)
+
+- 1 ("Not fetched" data can't be read in a round without the network, and the earlier round wrote it as "no data"):
+  (a) done (529e8b0): `node scripts/data-ls.ts --show <path> --local` reads with GIT_NO_LAZY_FETCH=1 and says "in the
+  source but not local … ask the lead to add Json/BuffData/buff_eny_0091* to packages/data/tables.json" (at the base
+  `--show` fetched from the source); (c) done (529e8b0): the journal template and data/README.md say "not fetched" or
+  "not in the source", never "no data"; (b) proposed for the lead (an enemy's own buffs into tables.json when a stage
+  round imports a boss: round 29's "For the lead"). The fetch for analysis itself stays carried
+  (2026-12-02-backlog-after-round-29.md point 2). Hard 11's boss buffs are fetched since (the lead, 2026-12-01).
+- 2 (No link from a stage to its team buffs, so which buff is which tower is inference): done (cd4df92): `gamedata
+  enemy` prints under a stage with params its candidate buffs by their blackboard keys (outside operators', weapons',
+  gear's, enemies' and common files; those whose every key is the stage's first; dynamic keys marked; an inference).
+  802e's Tower 21 leads with buff_tower_021_atb_gain_up [atb*], as the round matched by hand.
+- 3 (Small: the I18n table's ids lose precision in a plain JSON.parse): done (529e8b0): scripts/scratch-template.ts
+  names `readTable("rmxlinux", "DungeonTable")` for raw tables (and data-ls --show --local for a file not here).

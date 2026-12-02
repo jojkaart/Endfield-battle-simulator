@@ -1,0 +1,123 @@
+// `zmdlogs clock --kit-buff owner:id --by-damage` (round 29, the own-buff holds report point 2): an unlisted buff's end
+// read from its holder's hits' damage, beside the replay's end, as `clock --kit-buff` reads a listed one's from its
+// listing. The own-buff holds round wrote three scratch scripts (logged ÷ predicted against the crit zone, the applied
+// stops, the ends under each subset of stops) before its rule question could be asked; Rossi's, Kay's and Arcane's
+// unlisted own buffs ask the same. Per replayed instance: each of its holder's hits from its start to the next
+// instance's (at most half its life past its end) whose damage fits (±1) with the buff one way and not the other (the
+// primary reading with the buff's modifiers as the replay has them there, or as it valued them at its holder's nearest
+// landing with them), the last hit that fits only with it and the first after that which fits only without it. The
+// logic is docs/tried/2026-12-01-damage-clocks.diff's damageSides (dropped there as a clock of the hidden holds; here a
+// view, which moves nothing).
+
+import { FPS, landingDamage, readingDoesNotApply, roundDamage, type GameData, type Modifier } from "@efsim/engine";
+import { engineCheck, readingBasis, type EngineCheck, type HitPlace, type Reading } from "./enginecheck.ts";
+import { fixtureData } from "./fixturedata.ts";
+import { placeHits } from "./logcasts.ts";
+import { hitPlace, logBuffReplay } from "./logcheck.ts";
+import type { DevFixture } from "./logs.ts";
+import type { LogHit } from "./zmdlogs.ts";
+
+/** One hit's verdict on a buff: its damage fits only with the buff on, or only with it off. */
+export interface DamageSide {
+  readonly hit: LogHit;
+  readonly on: boolean;
+  /** Its damage with the buff and without it (rounded), and the logged value it was read against. */
+  readonly withIt: number;
+  readonly without: number;
+}
+
+/** One replayed instance with its damage sides: the last hit on, the first hit off after it (ms), and every side. */
+export interface DamageClock {
+  readonly start: number;
+  readonly end: number;
+  readonly expired: boolean;
+  readonly lastOn: number | null;
+  readonly firstOff: number | null;
+  readonly sides: readonly DamageSide[];
+}
+
+/** How far past an instance's end (a share of its life) its holder's hits are read. */
+export const DAMAGE_REACH_SHARE = 0.5;
+
+const keyOf = (m: Modifier) => (m.kitBuff ? `${m.kitBuff.owner}:${m.kitBuff.id}` : null);
+
+function damageOf(c: EngineCheck, r: Reading): number | null {
+  try {
+    return roundDamage(landingDamage(c.data, c.target, r.inputs, r.options, r.other).exact);
+  } catch (e) {
+    if (!readingDoesNotApply(e)) throw e;
+    return null;
+  }
+}
+
+/** Each replayed instance of a kit buff (`owner:id`) at its owner, with the hits whose damage decides it on or off. */
+export function damageClocks(c: EngineCheck, place: (hit: LogHit) => HitPlace, kitBuff: string): DamageClock[] {
+  const owner = kitBuff.slice(0, kitBuff.indexOf(":"));
+  const windows = c.replay.kitWindows(kitBuff, owner);
+  // Its values as the replay gave them at its holder's landings (frame ms, modifiers): for a hit read without it.
+  const valued = c.replay.hits.flatMap((l) => {
+    if (l.operator !== owner || !l.inputs) return [];
+    const mods = (l.inputs.options.modifiers ?? []).filter((m) => keyOf(m) === kitBuff);
+    return mods.length ? [{ t: (l.frame * 1000) / FPS, mods }] : [];
+  });
+  const hits = c.fx.hits.filter((h) => h.operator === owner);
+  return windows.map((w, i) => {
+    const next = windows[i + 1]?.start ?? Infinity;
+    const reach = Math.min(next, Number.isFinite(w.end) ? w.end + DAMAGE_REACH_SHARE * (w.end - w.start) : Infinity);
+    const sides: DamageSide[] = [];
+    for (const hit of hits) {
+      if (hit.t <= w.start || hit.t > reach) continue;
+      const basis = readingBasis(c, hit, place(hit));
+      if ("unknown" in basis.landing) continue;
+      const b = basis as Exclude<typeof basis, { readonly landing: { readonly unknown: string } }>;
+      const all = b.primary.options.modifiers ?? [];
+      const mine = all.filter((m) => keyOf(m) === kitBuff);
+      const others = all.filter((m) => keyOf(m) !== kitBuff);
+      const near = mine.length ? null : [...valued].sort((x, y) => Math.abs(x.t - hit.t) - Math.abs(y.t - hit.t))[0];
+      if (!mine.length && !near) continue;
+      const withMods = (mods: readonly Modifier[]): Reading => ({ ...b.primary, options: { ...b.primary.options, modifiers: [...others, ...mods] } });
+      const withIt = damageOf(c, withMods(mine.length ? mine : (near as { mods: Modifier[] }).mods));
+      const without = damageOf(c, withMods([]));
+      if (withIt === null || without === null || Math.abs(withIt - without) <= 2) continue;
+      const actual = hit.uncapped ?? hit.value;
+      const on = Math.abs(withIt - actual) <= 1;
+      const off = Math.abs(without - actual) <= 1;
+      if (on !== off) sides.push({ hit, on, withIt, without });
+    }
+    const ons = sides.filter((x) => x.on).map((x) => x.hit.t);
+    const lastOn = ons.length ? Math.max(...ons) : null;
+    const offs = sides.filter((x) => !x.on && (lastOn === null || x.hit.t > lastOn)).map((x) => x.hit.t);
+    return { start: w.start, end: w.end, expired: w.expired, lastOn, firstOff: offs.length ? Math.min(...offs) : null, sides };
+  });
+}
+
+const s = (ms: number | null) => (ms === null || !Number.isFinite(ms) ? "-" : (ms / 1000).toFixed(2));
+
+/** The view's lines over development logs (never a hold-out: DevFixture). `verbose`: every deciding hit. */
+export function damageClockView(data: GameData, logs: readonly DevFixture[], kitBuff: string, opts: { readonly assume?: Readonly<Record<string, string>>; readonly verbose?: boolean; readonly progress?: (line: string) => void } = {}): string {
+  const assume = opts.assume ?? {};
+  const out = [
+    `${kitBuff}: each replayed instance's end read from its holder's hits' damage (a hit that fits ±1 with the buff one way and not the other; read from its start to the next instance's, at most ${DAMAGE_REACH_SHARE} of its life past its end): the last hit on and the first hit off after it, against the end the check's replay gave it (its hidden holds in; times in s; late: the last hit on less the replay's end, early: the first hit off less it)${Object.keys(assume).length ? ` (under ${Object.entries(assume).map(([k, v]) => `${k}=${v}`).join(", ")})` : ""}`,
+  ];
+  let rows = 0;
+  for (const d of logs) {
+    opts.progress?.(`clock --by-damage ${d.short}`);
+    const fd = fixtureData(data, d.fx);
+    const placement = placeHits(fd, d.fx, assume);
+    const replay = logBuffReplay(fd, d.fx, placement, { assume });
+    const c = engineCheck(fd, d.fx, replay.replay);
+    const clocks = damageClocks(c, (h) => hitPlace(fd, d.fx, placement, replay, h), kitBuff);
+    if (!clocks.length) continue;
+    out.push(`  ${d.short}: ${clocks.length} instance(s)`);
+    for (const k of clocks) {
+      rows++;
+      const late = k.lastOn !== null && Number.isFinite(k.end) ? `, late ${k.lastOn - k.end >= 0 ? "+" : ""}${s(k.lastOn - k.end)}` : "";
+      const early = k.firstOff !== null && Number.isFinite(k.end) ? `, early ${k.firstOff - k.end >= 0 ? "+" : ""}${s(k.firstOff - k.end)}` : "";
+      const read = k.sides.length ? `last on ${s(k.lastOn)}, first off ${s(k.firstOff)}${late}${early} (${k.sides.filter((x) => x.on).length} on, ${k.sides.filter((x) => !x.on).length} off)` : "no hit decides it";
+      out.push(`    ${s(k.start).padStart(7)}–${s(k.end)}${k.expired ? "" : " (cut)"}: ${read}`);
+      if (opts.verbose) for (const x of k.sides) out.push(`      ${s(x.hit.t)} ${x.hit.event} logged ${x.hit.uncapped ?? x.hit.value}: with it ${x.withIt}, without ${x.without} → ${x.on ? "on" : "off"}`);
+    }
+  }
+  if (!rows) out.push("  no instance in these logs");
+  return out.join("\n");
+}
