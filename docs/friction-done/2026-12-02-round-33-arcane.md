@@ -58,3 +58,23 @@ damage at every skill; the export stops listing them. No model change.
   fit.
 - `zmdlogs clock --kit-buff … --by-damage`: decisive for an unlisted buff.
 - `measure --variant-patch` for a kit-only change, and `tried.ts new` for keeping it.
+
+## Outcome (round 32)
+
+- 1 (A lead built on a buff's listing, never checked against the damage): done (cd0b477): (a) `replay --kit-buff …
+  --against-lanes`' ENDS DIFFER line reads the disputed span by the holder's damage (damageclock.ts damageSideOf,
+  split out of damageClocks; the lane pairs moved to kitlanes.ts): 00ae's INT buff "damage over that span: 129 on, 0
+  off: on in the game, the export stopped listing it (a listing gap, not the game's end)"; (b) docs/open-problems.md's
+  header: a buff the log stops listing is checked by damage before it's called absent, with the three views. The
+  diagnosis-brief line of CLAUDE.md is the lead's (round 32's summary, "For the lead").
+- 2 (No view says where an export's listing thins out): done (cd0b477): `zmdlogs listing <fixture…|--all>`
+  (listinggaps.ts, from the hit records' cache): per log the engine-only kit buffs at hits read by damage (on, off,
+  undecided), the 10 s stretches where on outnumbers off, the buffs most often on, totals over the logs; `--what`,
+  `--operator`, `--verbose` a line per stretch. 00ae/a7a7/d7fb/1d91: 2960 on by damage against 95 off; a docs/design/
+  data.md question line.
+- 3 (`replay --against-lanes` one fixture at a time, ~30 s each): done (cd0b477): `zmdlogs kit-lanes --kit-buff
+  owner:id[@op] … <fixture…|--all>` (kitlanes.ts kitLanesView): one replay per fight for every buff, the logs without
+  a holder left out, per fight a count line and the differing or unpaired pairs (every pair with --verbose), totals
+  per buff; ~7 s a fight in one process (00ae, a7a7, d7fb in 25 s: 3 ends differ, 3 on by damage). Not on worker
+  threads: the replay views have no worker pool (the hit records' does); `listing --what` answers a cross-fight
+  question from the cache.

@@ -53,3 +53,20 @@ the 20 SP, then the Hard 11 leftovers (branch worktree-agent-a2db1bb5cd22be012, 
   minutes, and `who` named the one creator of State_Cold_hdg010 directly.
 - `node scripts/data-ls.ts --show <path> --local` said exactly which glob to ask for (the slug's SkillData).
 - `zmdlogs targets` (round 31) made the chain check a five-minute probe.
+
+## Outcome (round 32)
+
+- 1 (The raw battle detail read from the cache directory, beside the hold-outs'): done (9594738, d38edb1): (b)
+  scripts/bash-guard.ts holdoutRefusal refuses a command naming the raw-detail cache (`.cache/efsim/zmdlogs`,
+  `btl_upload`, a recursive listing or search of node_modules/.cache), `fixtures/holdout` or the hold-out verdict
+  snapshot, except an excluding pathspec (`':!fixtures/holdout'`, `:(exclude)`, `--exclude=`), `git add`, a quiet
+  commit, a checkout or restore (tests/edit-guard.test.ts); (c) `zmdlogs raw <fixture> --lanes` (per lane type its
+  count, sources and targets: "skill: 818; from chr_0034_typhoea 342, …"), the safe form the refusal names; `raw`
+  moved into zmdlogs/raw.ts. (a) CLAUDE.md's hold-out line is the lead's (round 32's summary, "For the lead"). Hold-outs'
+  raw details weren't moved apart: the guard covers the path and the import reads the cache by battle id.
+- 2 (A cross-log question about breaks needed an uncached hit-record pass): done (9594738): `zmdlogs hits
+  <fixture…|--all> --at-breaks <ms>` (breakhits.ts: the probe's breaks and hits from the hit records' cache, each hit's
+  listed bar, error shape ×1.3 / ×1/1.3 / fits, counts at the ms and after; several-targets fights left out, as the
+  probe did); the probe's header and its README line point to it; a docs/design/data.md question line.
+- 3 (`zmdlogs hits --json`'s `target` is an object, undocumented in the view's help): done (9594738): `zmdlogs hits
+  --help` names every field of the --json record, `target` as an object with `jq .target.index`.

@@ -16,14 +16,13 @@ below ([review-2026-10.md](review-2026-10.md)).
   the design.md split (12–14, friction round 2); next the accuracy scoreboard (11),
   more open readings registered as kit assumptions (tests 101, 102, 108),
   and a cheaper basic-attack start for the rule driver (now most of a run).
-- **Friction rounds** ([friction/](friction/README.md)): rounds 1–31
-  done (round 31, 2026-12-02: a clean tree's `--split` defaults to the
-  merge base with main, `measure --enemy`, the queue's total in `with-lock
-  --status`, kit schema errors in words, `zmdlogs targets`, `groups
-  --runs` by a capped kill's uncapped value, `--why-kept --top`, a trigger
-  action's own `reading`, a `pickup` event, `gamedata tree --version /
-  --against`, `commit-hunks --with-imports`); the backlog
-  ([2026-12-02-backlog-after-round-31.md](friction/2026-12-02-backlog-after-round-31.md):
+- **Friction rounds** ([friction/](friction/README.md)): rounds 1–32
+  done (round 32, 2026-12-02: ENDS DIFFER read by damage, `zmdlogs
+  kit-lanes`, `listing`, `casts --gaps`, `hits --at-breaks`, `raw
+  --lanes`, the guard on the raw cache and hold-out paths, identity's
+  `--assume` / `--kit-readings` and data parts per kit, `kit-edit.ts`, the
+  trigger queue's order written down, lead-files' families complete); the backlog
+  ([2026-12-02-backlog-after-round-32.md](friction/2026-12-02-backlog-after-round-32.md):
   the older zmdlogs views into modules and the per-view option parse; its
   accuracy list round 25's
   and chance triggers from the log, a kept cast's pending jumps: the casts made before their cooldown (26) and the logged
