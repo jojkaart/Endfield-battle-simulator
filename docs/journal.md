@@ -4,9 +4,57 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 235 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 236 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-02: Round 31, Arcane: test 33's readings measured, 2495's burst, the INT weapon buffs that run once
+
+**Goal:** accuracy round 31's Arcane lead (56 fights, plain 85.2%, mismatch 3.2%, own one-sided 7.3%): test 33's
+"first opener" reading, 2495's statuses at 45–53 s, her one-sided landings ranked. Base main 63aa0c0, beside the
+Liino and the Tangtang / Last Rite agents.
+
+**Found:**
+- **Test 33: `first` ruled out, `press` fits all but one touch.** `first` (the window's first opener, a reaction's
+  applied element) fixed e30b (−9.3 → −0.6%) but broke c627 (plain 451 → 265, −1.0 → −10.4%) and 489c: windows refreshed
+  by a later Cryst whose touch gave Cryst. 9a80 explained `applied`'s failure: its Corrosions land after her press and
+  counted through windowSourceAt's "since the cast began" branch. `press` (the latest event before the press, a
+  reaction's applied element, nothing after the press where a window was open) fits 9a80, fc63, e30b's second touch,
+  2495, c627 and 489c; e30b's first touch is against it because its Corrosion is at the logged press's ms and before
+  the replay's placed cast (0.14 s later).
+- **2495 45–53 s:** the 48.83 s Nature burst is her 44.07 s array's, held past Liino's 46.17 s ultimate stop (the game
+  took 1.30 s of world time, the replay 0.82 s, across three combo slow-downs): no Nature before her 46.01 s touch,
+  no Tower 24 conversion needed (none can happen there: no Vulnerable consumed). The 52.07 s Corrosion needs the touch's
+  Cryst (the 45.47 s Solidification, `press`), and Hot Work's Nature DMG on 27 hits follows from it.
+- **Solemn Phalanx's INT buffs run once** in 00ae, a7a7 and d7fb (each from its first firing for its 20 s, never
+  refreshed though the triggers keep firing), refreshed in af7c and 8915; the listener's maxTriggerCnt 1 and its
+  re-creation on abilityEvent 155 (unread) are the candidate. In-game test 118.
+- Ranked (open-problems "Arcane's remaining error"): beside those, bursts at one ms in another order (00ae 65.83 s),
+  Kay's missing Combustion (543f), a Nature stack before af7c's 4.28 s battle skill, her INT lasers (unchanged).
+
+**Done:** engine assumption `window-reaction` reading `press` (landing.ts windowSourceAt; actions.ts windowSourceOf
+gives a reaction's applied element under every reading but `consumed`), its evidence in docs/design/assumptions.md, a
+test (tests/buffreplay-fixtures.test.ts: 2495's 52.07 s Corrosion and 9a80's Cryst under `press`); in-game test 118;
+test 33's text; scripts/probes/arcane/listed-runs.ts.
+
+**Measured** (measure --base 63aa0c0 --variant): `press` development plain 83.6 → 83.5%, mismatch 3.9 → 3.6%, mean
+|damage error| 1.5 → 1.7% (2495 −4.2 → −2.8%, fc63 mismatch 179 → 94, e30b −9.3 → −19.6%); hold-out 1 better, 2 mixed
+(plain −77), plain 73.3 → 72.5%, |damage error| 7.0 → 6.9%. `applied`: as round 30 (e30b −19.6%, 9a80 worse, a hold-out
+plain −316). `first`: above. `burst-stops` `every` (her own combo slow-down holds her bursts): 2495 −4.2 → −3.1%, e82d
+plain 22 → 21, one hold-out better by totals.
+
+**Decisions:** no reading becomes the default: `press` explains the most touches, but e30b's first touch and two
+hold-outs say the placed cast's moment isn't the game's press where they tie (one ms); the default replays as at the
+base (identity at the final commit). `first`, `every` dropped to docs/tried/. Test 33 stays ready (its simpler case,
+consumed or applied after a reaction, now decides). The INT weapon lead isn't built: a once-per-fight rule fits three
+logs and breaks two, and what re-arms the listener no file says.
+
+**Scoreboard** (snapshots:update at the final code): every group unchanged, "No log's verdicts moved" (the default
+readings replay as at the base; no snapshot file changed).
+
+**Dead ends / problems:** the first measure queued behind other worktrees' runs for 20–40 min each; `zmdlogs
+replay --against-starts` shows only a buff's distinct since values, so a refresh the game skipped hides there (the
+listing's last hit, `--kit-buff … --against-lanes`, showed it).
 
 ## 2026-12-02: Round 31, Tangtang, Last Rite and Kay: control from a Mirage, stares on the world's clock, the early wave out of the realignment
 
@@ -424,35 +472,3 @@ window every operator's hits share, its exceptions named; the other Tower 24 log
 **Dead ends / problems:** the submodule's unfetched BuffData can't be checked from a worktree (`git -C` into the
 main checkout's submodule is refused), so "no BuffData" rests on the fetched tree and `gamedata who`; readLogFixture
 renames chr_0003_endminf to chr_0002_endminm (a test's operator id). Friction: docs/friction/2026-12-01-stages.md.
-
-## 2026-12-01: Improvement round 27: a log refresh as a checked sequence, ranked runs, replay targets
-
-**Goal:** friction round 27 over four reports (round 26's own, the shielded slugs, the 1.7 log refresh, Typhoeus's
-ranking) and round 26's backlog, every file free, on main at e1ffdf5; no network; no number may move.
-
-**Done** (summary and per-point outcomes: docs/friction-done/2026-12-01-round-27.md):
-- The log refresh as a sequence (docs/accuracy-plan.md "Choosing logs"): `zmdlogs candidates` (the profile lists
-  joined by battle, version, length, `--with`, the per-account limit, a budget against the exports screened, no
-  account named, a known log dropped unprinted), `zmdlogs screen --export` (the export stage; the virtual
-  Endministrator read as the importer reads it), one user agent, `zmdlogs import` from the cached detail and export
-  into fixtures/pending/ with the new log's offsets screen, `holdout-split.ts draw --seed` (CPython's random.sample,
-  pinned vectors; two counts printed), a fixture's `openOffsets` in place of code entries (the 1.7 refresh's ten and
-  04d4's moved), snapshots:update running the tests over every development log when one is new.
-- Views: `groups --runs` (an operator's non-plain hits as runs, by damage), `replay --targets` (each landing's
-  target, the passes, entries no landing took), `hits --cache-dir` with scratch/hits-cache/latest and `hitsOf`, a
-  records view's `--kind` refused when it isn't a hit kind; measure's "offset undone" lines (development logs only).
-- Messages and checks: the kit loader's factor message names frames written off the data's path; measure loads the
-  working tree's kit edits at queue time; identity.ts prints per-item progress.
-- A move: purgedByLog's `spare` rule (targets.ts carriedPastKill) in place of carriedPastKills' before/after diff.
-- Paperwork tools: friction.ts's "(carried whole: …)" From form, `carry --from-add` and `--close-part` (this round's
-  backlog used --from-add).
-
-**Decisions:** the profile list's and the export's field names are the docs' and guesses, read in order and counted
-when absent; checking them needs the network, so it is the new backlog's point 9. The draw follows Python's sample
-over the sorted ids, so earlier rounds' seeds reproduce if they sampled the sorted list. Typhoeus point 3 was already
-so (decisions' `--kind` refused unknown words since round 25); the round extended the check to the hit views.
-measure's offset lines leave hold-outs out entirely (a kind split of a hold-out's change).
-
-**Checks:** identity against e1ffdf5, snapshots:update and premerge: in the round's summary.
-
-**Dead ends:** none worth a docs/tried/ entry.

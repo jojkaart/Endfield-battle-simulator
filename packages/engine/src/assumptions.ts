@@ -248,6 +248,7 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
       others: "every one but its own operator's, as her clock",
       all: "every one, her own ultimate's stop too",
       ultimates: "the ultimates' time stops only, her own too",
+
     },
   },
   {
@@ -257,6 +258,7 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
     readings: {
       consumed: "the consumed infliction (round 6, 2026-11-12; round 5 ruled the applied element out on b74c, a multi-target log: Nature onto Cryst, then a Cryst burst)",
       applied: "the reaction's own element (2026-11-25)",
+      press: "what opened or refreshed the window last before her press, a reaction's own element; events after the press (her own battle skill's Corrosion landing in the combo's first frames) don't count where a window opened (round 31)",
     },
   },
   {

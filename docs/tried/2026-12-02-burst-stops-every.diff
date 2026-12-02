@@ -1,0 +1,61 @@
+burst-stops every (2026-12-02): an Arts Burst's delay held by its own operator's combo slow-down too (the world's clock).
+
+Base: 8ded80a038c15e189592320b540198491308fda3
+
+What it does: engine assumption burst-stops reading `every`: delayBursts' holds take every slow-down, and a slow-down's
+start shifts its caster's own pending bursts by the world's lost frames (clock.ts), as her own ultimate's stop does
+under `all`. The candidate for pending/zmdlogs-24956b97f14e 48.83 s: the game's Nature burst of Arcane's 44.07 s
+ultimate array came after Liino's 46.17 s ultimate stop (1.30 s of world time after the array), the replay's at 45.67 s
+(0.82 s of world time: her own 45.50 s combo slow-down didn't hold it).
+
+Measured (2026-12-02, measure --base 63aa0c0 --variant burst-stops=every): development 1 better (2495 plain 139 →
+140, −4.2 → −3.1%), earlier pending 1 worse (e82d plain 22 → 21: Arcane's 8.56 s burst, logged before Si's combo hit
+at that ms, lands 0.1 s late); hold-out 1 better (totals only).
+
+Why dropped: one burst each way, and 2495's still lands at 45.97 s, before Liino's stop (1.00 s of world time against
+the game's 1.30 s: the combos' excess hold, docs/open-problems.md "The enemy's clock"); with combo-operator-hold
+4f-episode too it lands at 46.10 s, two frames short. What would make it work: the game's hold across overlapping
+combo slow-downs; a burst inside one's own combo slow-down in more logs.
+
+diff --git a/packages/engine/src/assumptions.ts b/packages/engine/src/assumptions.ts
+index f01bd78..b1f19b8 100644
+--- a/packages/engine/src/assumptions.ts
++++ b/packages/engine/src/assumptions.ts
+@@ -248,6 +248,7 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
+       others: "every one but its own operator's, as her clock",
+       all: "every one, her own ultimate's stop too",
+       ultimates: "the ultimates' time stops only, her own too",
++      every: "every one, her own ultimate's stop and her own combo's slow-down too (the world's clock: round 31, 2495 48.83 s)",
+     },
+   },
+   {
+diff --git a/packages/engine/src/timeline/clock.ts b/packages/engine/src/timeline/clock.ts
+index 684aed6..bdf87fa 100644
+--- a/packages/engine/src/timeline/clock.ts
++++ b/packages/engine/src/timeline/clock.ts
+@@ -96,10 +96,10 @@ export function slowDown(ctx: TimelineContext, st: TimelineState, caster: string
+     const spare = !ultimate && spares ? caster : undefined;
+     s = { ...shiftWorld(s, start, world, spare), slowdowns: [...s.slowdowns, { start, scales: d.scales, exempt: caster, ...(ultimate ? { ultimate: true as const } : {}), ...(combo ? { combo: true as const } : {}), ...(d.priority !== undefined ? { priority: d.priority } : {}) }] };
+     // The Arts Bursts on their way: held as their operators' clocks are, or by ultimates' stops only (engine
+-    // assumption burst-stops), their caster's own included under `all` and `ultimates`.
++    // assumption burst-stops), their caster's own included under `all` and `ultimates` (any slow-down under `every`).
+     const bursts = burstStops !== "ultimates" || ultimate;
+     for (const [op, l] of by) s = shiftOperator(s, op, l.from, l.n > 0 ? l.n + extra : 0, bursts);
+-    if (ultimate && burstStops !== "others") s = { ...s, scheduled: shiftClock(s.scheduled, (c, x) => onOperator(c, caster) && x.kind === "burst", start, world) };
++    if ((ultimate && burstStops !== "others") || burstStops === "every") s ={ ...s, scheduled: shiftClock(s.scheduled, (c, x) => onOperator(c, caster) && x.kind === "burst", start, world) };
+   }
+   // Cooldowns run on through it, while the buffs on the world's clock (a recovery rate's among them) last longer.
+   return rebaseCooldowns(ctx, st, s, frame);
+diff --git a/packages/engine/src/timeline/landing.ts b/packages/engine/src/timeline/landing.ts
+index 08b35a3..c8f559b 100644
+--- a/packages/engine/src/timeline/landing.ts
++++ b/packages/engine/src/timeline/landing.ts
+@@ -295,7 +295,7 @@ export function delayBursts(ctx: TimelineContext, st: TimelineState, events: rea
+   if (!events.some((e) => delay(e) > 0)) return { state: st, now };
+   // Which stops and slow-downs hold its delay (engine assumption burst-stops).
+   const reading = engineReading(ctx.scenario, "burst-stops");
+-  const holds = (op: string) => (x: TimelineState["slowdowns"][number]) => (reading === "ultimates" ? x.ultimate === true : x.exempt !== op || (reading === "all" && x.ultimate === true));
++  const holds = (op: string) => (x: TimelineState["slowdowns"][number]) => reading === "every" || (reading === "ultimates" ? x.ultimate === true : x.exempt !== op || (reading === "all" && x.ultimate === true));
+   const later = events.flatMap((e): PendingBurst[] => {
+     if (e.kind !== "burst" || delay(e) === 0) return [];
+     const { frame: at, ...rest } = e;

@@ -655,6 +655,19 @@ CD timers move.
   80.40 s): Typhoeus's power shot at 84.13 s consumed a Nature stack (its burst ×1.303 the replay's,
   enchence_burst_damage_rate 1.3) and Arcane's array burst on nothing. Measured: fc63 plain 511 → 549, mismatch 179 →
   97, but 9a80 plain 227 → 217 and fc63's total 3.4 → 5.3%
+- `press`: (round 31, 2026-12-02): the window's latest event before her press, a reaction's applied element; an event
+  after the press (9a80 1.83 and 24.97 s: her own battle skill's Corrosion lands after the combo's cast, the touch gave
+  Cryst) counts only where no window was open with a source. It fits 9a80, fc63 81.47 s, e30b's second touch (39.37 s
+  burst Nature: the window opened by the 30.42 s Corrosion alone), 2495 (the 45.47 s Solidification's Cryst, so the
+  52.07 s Corrosion and Hot Work's Nature DMG after it), c627 32.17 s and 489c 104.07 s (windows refreshed by a later
+  Cryst); not e30b's first touch, whose Corrosion (11.248 s) lands at the ms of the logged press (11.25 s) and before
+  the replay's placed cast (11.39 s), so the touch takes its Nature where the game gave Cryst (Xaihi's 24.05 s Cryst
+  burst). Measured against `consumed` (measure --base 63aa0c0 --variant): development 2495 better (mismatch 110 → 105,
+  −4.2 → −2.8%), fc63 mixed (mismatch 179 → 94, its mean |per-hit error| 3.91 → 2.42%), e30b worse (plain 175 → 116,
+  −9.3 → −19.6%); plain 83.6 → 83.5%, mismatch 3.9 → 3.6%, mean |damage error| 1.5 → 1.7%; hold-out 1 better, 2 mixed
+  (plain −77, per-hit error further in both), plain 73.3 → 72.5%, |damage error| 7.0 → 6.9%: not the default. The
+  round's `first` (the window's first opener) and the plain `applied` measured worse
+  (docs/tried/2026-12-02-window-reaction-first.diff)
 
 ## finisher-stagger
 
