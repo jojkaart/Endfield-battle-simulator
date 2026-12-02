@@ -6,16 +6,29 @@
 // working tree as it is now and at --base, both in worktrees of their own; it prints the parts that differ per
 // development log, and the hold-outs as a count of logs that differ (never which, nor which part).
 //
-//   node scripts/identity.ts --base <ref> [--data] [--replay] [--logs <id,…>] [--workers n]
+//   node scripts/identity.ts --base <ref> [--data] [--replay] [--logs <id,…>] [--workers n] [--assume <id>=<r>]…
+//                            [--kit-readings changed|all|<operator,…>]
 //
 // --data: the compiled data only (seconds); --replay: the logs only; neither: both. --logs: these development logs
-// only (no hold-out then). Under the test lock as a short job (beside a rule search, not beside a premerge or a test
+// only (no hold-out then). --assume (repeatable): both sides' replays under these readings (the default readings
+// otherwise; round 32, round 31's own report point 1: a trigger merged under a non-default reading passed the default
+// check, and cli-ab per deciding log found the move). --kit-readings: then, per kit assumption and each of its readings
+// but the default, the development logs whose team has the kit hashed on both sides under it, a line each (`changed`:
+// the kits whose files differ between --base and the tree; `all`; or operators by id or name); never a hold-out.
+// When the compiled data differs, a line names the parts: a section (`game 1.7: skills`), or per kit its fields, and
+// "(notes only)" where only its notes moved (the "data-parts" job: development data, which names no log).
+// Under the test lock as a short job (beside a rule search, not beside a premerge or a test
 // suite), ending with `EFSIM-DONE identity same|differ|fail` on stdout; exit 0 when every hash is the same, 1 when one
 // differs. A difference is a lead, not a verdict: snapshots:update still decides what moved. On stderr a line when each
 // side starts and `[n/m] <side>: <log>` per item hashed, as measure prints (a hold-out as "a hold-out log"; round 27,
 // round 26's own report point 3: minutes of silence after the first side's total).
 
+import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { kitAssumptions } from "@efsim/engine";
+import { loadGameData, operatorId } from "@efsim/data";
+import { readLogFixture } from "@efsim/logs";
 import { cpus } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -42,6 +55,33 @@ export function differingParts(a: Readonly<Record<string, string>>, b: Readonly<
 }
 
 /**
+ * The compiled data's differing parts (the "data-parts" job's keys: `game <v>: <section>`, `game <v>: kits.<group>.<id>.
+ * <field>` and its `… sans notes` twin) in words: the sections, then per kit its fields, "(notes only)" where every
+ * field that moved is the same without its notes. One line, or none when nothing differs.
+ */
+export function dataPartsLine(parts: readonly string[]): string | null {
+  if (!parts.length) return null;
+  const sections = new Set<string>();
+  const kits = new Map<string, { fields: Set<string>; versions: Set<string>; substantive: boolean }>();
+  for (const p of parts) {
+    const m = /^(?:game ([^:]+): )?kits\.([a-z]+)\.([^.]+)\.(.+?)( sans notes)?$/.exec(p);
+    if (!m) {
+      sections.add(p);
+      continue;
+    }
+    const [, version, , id, field, sans] = m;
+    const name = id as string;
+    const k = kits.get(name) ?? { fields: new Set<string>(), versions: new Set<string>(), substantive: false };
+    k.fields.add(field as string);
+    if (version) k.versions.add(version);
+    if (sans) k.substantive = true;
+    kits.set(name, k);
+  }
+  const kitText = [...kits].sort((a, b) => a[0].localeCompare(b[0])).map(([id, k]) => `${id} (${[...k.fields].sort().join(", ")}${k.substantive ? "" : ": notes only"}${k.versions.size ? `; game ${[...k.versions].sort().join(", ")}` : ""})`);
+  return `  data parts that differ: ${[...[...sections].sort().map((x) => `section ${x}`), ...(kitText.length ? [`kits: ${kitText.join("; ")}`] : [])].join("; ")}`;
+}
+
+/**
  * The report: the data's verdict, then each development log whose parts differ (its key, the parts), the hold-outs as a
  * count only, and the totals. `holdout`: whether a key is a hold-out's.
  */
@@ -55,8 +95,13 @@ export function identityLines(base: string, sides: { readonly before: ReadonlyMa
     if (!d) same = false;
     // A part per kept game version (`game 1.7`), or `data` for a commit before the version registry.
     lines.push(`compiled data and kits: ${d ? "the same" : `DIFFER${parts.length ? ` (${parts.join(", ")})` : ""}`} (a sha1 of each version's loadGameData at ${base} and in the tree)`);
+    const [pa, pb] = [sides.before.get("data-parts"), sides.after.get("data-parts")];
+    if (!d && pa && pb) {
+      const line = dataPartsLine(differingParts(pa, pb));
+      if (line) lines.push(line);
+    }
   }
-  const keys = [...new Set([...sides.before.keys(), ...sides.after.keys()])].filter((k) => k !== "data").sort();
+  const keys = [...new Set([...sides.before.keys(), ...sides.after.keys()])].filter((k) => k !== "data" && k !== "data-parts").sort();
   if (keys.length) {
     const differ = keys.filter((k) => {
       const [x, y] = [sides.before.get(k), sides.after.get(k)];
@@ -84,8 +129,11 @@ async function main(argv: string[]): Promise<number> {
       logs: { type: "string", multiple: true, default: [] },
       workers: { type: "string", default: String(Math.min(3, Math.max(1, cpus().length - 1))) },
       tree: { type: "string" },
+      assume: { type: "string", multiple: true, default: [] },
+      "kit-readings": { type: "string" },
     },
   });
+  const assume = parseReadings(values.assume);
   if (!values.base) throw new Error("identity: --base <ref> (the commit the tree should behave as)");
   const workers = Number(values.workers);
   if (!(Number.isInteger(workers) && workers >= 1)) throw new Error("--workers must be a whole number ≥ 1");
@@ -102,12 +150,13 @@ async function main(argv: string[]): Promise<number> {
   const holdout = (k: string) => isHoldoutKey(k, split);
   const wanted = values.logs.flatMap((x) => x.split(",")).filter(Boolean);
   const keys = wantReplay ? logKeys(treeDir).filter((k) => !wanted.length || (!holdout(k) && wanted.some((w) => k.includes(w)))) : [];
-  if (wanted.length && !keys.length) throw new Error(`identity: --logs ${wanted.join(",")}: no development log of these ids`);
-  const jobs: MeasureJob[] = [...(wantData ? [{ key: "data", what: "data" as const }] : []), ...keys.map((key) => ({ key, what: "identity" as const }))];
-  const run = async (dir: string, label: string) => {
+  if (wanted.length && wantReplay && !keys.length) throw new Error(`identity: --logs ${wanted.join(",")}: no development log of these ids`);
+  const dataJobs: MeasureJob[] = wantData ? [{ key: "data", what: "data" }, { key: "data-parts", what: "data-parts" }] : [];
+  const replayJobs = (ks: readonly string[]): MeasureJob[] => ks.map((key) => ({ key, what: "identity" as const }));
+  const run = async (dir: string, label: string, jobs: readonly MeasureJob[] = [...dataJobs, ...replayJobs(keys)], readings: Readonly<Record<string, string>> = assume) => {
     const got = new Map<string, Readonly<Record<string, string>>>();
-    // The answers kept by code, job and fixture (round 25): a base hashed before costs nothing.
-    const cache = answerCache(dir, {});
+    // The answers kept by code, job, fixture and readings (round 25): a base hashed before costs nothing.
+    const cache = answerCache(dir, readings);
     process.stderr.write(`identity: ${label}: hashing ${jobs.length} item(s) on ${workers} worker(s)\n`);
     let hits = 0;
     await pool(dir, jobs, workers, (a: MeasureAnswer) => {
@@ -116,15 +165,68 @@ async function main(argv: string[]): Promise<number> {
       const fromCache = (cache?.stats.hits ?? 0) > hits;
       hits = cache?.stats.hits ?? 0;
       process.stderr.write(`${progressLine(got.size, jobs.length, label, a.key, holdout, fromCache)}\n`);
-    }, {}, cache);
+    }, readings, cache);
     process.stderr.write(`identity: ${label}: ${got.size} item(s) hashed${cache?.stats.hits ? ` (${cache.stats.hits} from the answer cache: scripts/answer-cache.ts)` : ""}\n`);
     return got;
   };
-  const before = await run(baseDir, `at ${values.base}`);
-  const after = await run(treeDir, "the tree");
+  const under = Object.keys(assume).length ? ` under ${Object.entries(assume).map(([k, v]) => `${k}=${v}`).join(", ")}` : "";
+  const before = await run(baseDir, `at ${values.base}${under}`);
+  const after = await run(treeDir, `the tree${under}`);
   const { lines, same } = identityLines(values.base, { before, after }, holdout);
-  process.stdout.write([...dataLines, ...lines, same ? "Everything hashed is the same: a move." : "Something differs: not a move (or a change the snapshots then say moved nothing)."].join("\n") + "\n");
-  return same ? 0 : 1;
+  if (under) lines.unshift(`readings: both sides${under}`);
+  // --kit-readings: each kit assumption's other readings on the development logs whose team has the kit.
+  let readingsSame = true;
+  if (values["kit-readings"] !== undefined) {
+    const devKeys = logKeys(treeDir).filter((k) => !holdout(k));
+    const teamOf = new Map(devKeys.map((k) => [k, new Set(readLogFixture(join(treeDir, "fixtures", k)).team.map((b) => b.operator))]));
+    const combos = kitReadingCombos(values["kit-readings"], values.base, treeDir);
+    if (!combos.length) lines.push(`kit readings (${values["kit-readings"]}): no kit assumption to read`);
+    for (const c of combos) {
+      const ks = devKeys.filter((k) => teamOf.get(k)?.has(c.operator) && (!wanted.length || wanted.some((w) => k.includes(w))));
+      if (!ks.length) {
+        lines.push(`kit reading ${c.id}=${c.reading} (${c.operator}): no development log has the kit`);
+        continue;
+      }
+      const readings = { ...assume, [c.id]: c.reading };
+      const [b, a] = [await run(baseDir, `at ${values.base} under ${c.id}=${c.reading}`, replayJobs(ks), readings), await run(treeDir, `the tree under ${c.id}=${c.reading}`, replayJobs(ks), readings)];
+      const r = identityLines(values.base, { before: b, after: a }, holdout);
+      if (!r.same) readingsSame = false;
+      lines.push(`kit reading ${c.id}=${c.reading} (${c.operator}): ${r.same ? `the same in ${ks.length} log(s)` : r.lines.map((l) => l.trim()).join("; ")}`);
+    }
+  }
+  const all = same && readingsSame;
+  process.stdout.write([...dataLines, ...lines, all ? "Everything hashed is the same: a move." : "Something differs: not a move (or a change the snapshots then say moved nothing)."].join("\n") + "\n");
+  return all ? 0 : 1;
+}
+
+/** `--assume id=reading` (repeatable) as a record; a malformed one throws. */
+export function parseReadings(xs: readonly string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const x of xs) {
+    const [id, r] = x.split("=");
+    if (!id || !r) throw new Error(`identity: --assume takes <id>=<reading> (got ${x})`);
+    out[id] = r;
+  }
+  return out;
+}
+
+/**
+ * The kit readings --kit-readings asks for: each kit assumption's readings but its default, of the kits named
+ * (`changed`: whose kit files differ between `base` and the tree's commit; `all`; or operators by id or name).
+ */
+function kitReadingCombos(spec: string, base: string, treeDir: string): { id: string; reading: string; operator: string }[] {
+  const data = loadGameData();
+  let ops: Set<string> | null;
+  if (spec === "all") ops = null;
+  else if (spec === "changed") {
+    const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: treeDir, encoding: "utf8" }).stdout.trim();
+    const diff = spawnSync("git", ["diff", "--name-only", base, head, "--", "packages/data/kits/operators"], { cwd: ROOT, encoding: "utf8" });
+    if (diff.status !== 0) throw new Error(`identity --kit-readings changed: git diff ${base} failed: ${diff.stderr.trim()}`);
+    ops = new Set(diff.stdout.split("\n").filter(Boolean).map((f) => f.replace(/^.*\//, "").replace(/\.json$/, "")));
+  } else ops = new Set(spec.split(",").filter(Boolean).map((x) => (/^chr_\d+_/.test(x) ? x : operatorId(data, x))));
+  return kitAssumptions(data)
+    .filter((a) => ops === null || ops.has(a.operator))
+    .flatMap((a) => Object.keys(a.readings).filter((r) => r !== a.default).map((reading) => ({ id: a.id, reading, operator: a.operator })));
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

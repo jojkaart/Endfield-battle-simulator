@@ -22,6 +22,7 @@ import { factorBoundLines, factorBounds, factorStretches, factorStretchLines, is
 import { loggedAsLines, loggedAsPairs } from "./loggedas.ts";
 import { assumedView } from "./assumedview.ts";
 import { hitOfRecord, listedEntryWords, sameListingLines } from "./listingview.ts";
+import { breakHitLines, breakHits, type BreakHit } from "./breakhits.ts";
 import { boundaryRows, boundaryView } from "./boundaryview.ts";
 import { hitRuns, runClasses, runsView } from "./runsview.ts";
 
@@ -95,7 +96,7 @@ export interface RecordFilter {
  * `listed`: only the hits listing a matching buff (effects or boundary), each text line with those entries' sources,
  * sinces and values (round 16, arcane-will report point 1).
  */
-export async function hitsReport(data: () => GameData, sel: LogSelection, opts: RecordFilter & { readonly workers: string | undefined; readonly json: boolean; readonly reading?: "primary" | "log"; readonly zones?: boolean; readonly cache?: boolean; readonly assume?: Readonly<Record<string, string>>; readonly against?: Readonly<Record<string, string>>; readonly sameListing?: number; readonly againstHit?: number; readonly listed?: RegExp; readonly layers?: string; readonly targets?: boolean; readonly progress: (line: string) => void }): Promise<string> {
+export async function hitsReport(data: () => GameData, sel: LogSelection, opts: RecordFilter & { readonly workers: string | undefined; readonly json: boolean; readonly reading?: "primary" | "log"; readonly zones?: boolean; readonly cache?: boolean; readonly assume?: Readonly<Record<string, string>>; readonly against?: Readonly<Record<string, string>>; readonly sameListing?: number; readonly againstHit?: number; readonly listed?: RegExp; readonly layers?: string; readonly targets?: boolean; readonly atBreaks?: number; readonly progress: (line: string) => void }): Promise<string> {
   // Another reading than the defaults: not from the cache (keyed by code and fixture only), nor into it.
   const assume = opts.assume ?? {};
   const under = Object.keys(assume).length > 0;
@@ -124,6 +125,22 @@ export async function hitsReport(data: () => GameData, sel: LogSelection, opts: 
   if (opts.against && Object.keys(opts.against).length) {
     const other = await collectRecords(data, files, opts.workers, opts, opts.progress, false, { ...assume, ...opts.against });
     return recordChanges(records, other).join("\n");
+  }
+  // --at-breaks: the hits at each logged break's ms and after it (breakhits.ts; round 32, the round-33-stages report point 2).
+  if (opts.atBreaks !== undefined) {
+    const rows: (BreakHit & { readonly short: string })[] = [];
+    const skipped: string[] = [];
+    for (const file of files) {
+      const fx = readLogFixture(file);
+      const short = shortId(basename(file, ".json"));
+      if (fx.severalTargets) {
+        skipped.push(short);
+        continue;
+      }
+      const mine = filterRecords(records, opts).filter((r) => r.fixture === file || basename(r.fixture) === basename(file));
+      rows.push(...breakHits(fx, mine, opts.atBreaks).map((b) => ({ ...b, short })));
+    }
+    return breakHitLines(rows, opts.atBreaks, skipped).join("\n");
   }
   // --layers: a kit buff's layers, the log's against the replay's and the value's (hitexport.ts layerRows).
   if (opts.layers) {

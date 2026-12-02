@@ -1787,6 +1787,23 @@ describe("batch 2 group 2: triggers on one event, hits now, enemy buffs by game 
     expect(run(withKit({ buffs: [...kit.buffs, mark], triggers: [...kit.triggers, ...triggers] }), [a1]).stacks[op]?.n).toBe(1);
   });
 
+  // Round 32 (round 31's own report point 2's companion, the round-31-friction report point 3): the events a trigger's
+  // actions emit wait at the queue's end, so they reach triggers after every trigger on the current event has acted;
+  // a trigger's `if` sees the state at the event, an action's `if` the state its trigger's earlier actions left
+  // (docs/design/timeline.md "Which triggers see a trigger's events").
+  it("a trigger's emitted events reach triggers after every trigger on its event has acted", () => {
+    const stacks = [{ id: "m", label: "m", max: 99 }, { id: "k", label: "k", max: 99 }];
+    const triggers: KitTrigger[] = [
+      { id: "a", on: { event: "cast", skills: [L + "attack1"] }, by: "self", do: [{ kind: "gain", gains: [{ stack: "n", amount: 1 }] }, { kind: "gain", gains: [{ stack: "k", amount: 1 }], if: { stack: "n", atLeast: 1 } }] },
+      { id: "b", on: { event: "cast", skills: [L + "attack1"] }, by: "self", if: { stack: "n", below: 1 }, do: [{ kind: "gain", gains: [{ stack: "n", amount: 10 }] }] },
+      // Both stacks events (a's and b's) are dispatched after b acted: n is 11 at each, so c fires twice.
+      { id: "c", on: { event: "stackAtLeast", stack: "n", atLeast: 11 }, by: "self", do: [{ kind: "gain", gains: [{ stack: "m", amount: 1 }] }] },
+    ];
+    const s = run(withKit({ stacks, triggers: [...kit.triggers, ...triggers] }), [a1]).stacks[op];
+    // b's `if` read n at the event (0), though a had raised it; a's second action read n as its first left it (1).
+    expect([s?.n, s?.k, s?.m]).toEqual([11, 1, 2]);
+  });
+
   it("a hits action with `now` lands its frame-0 hits before the trigger's next action", () => {
     const h = (kit.skills.find((s) => s.skillId === L + "attack1") as KitSkill).hits[0] as KitHit;
     const t = (now: boolean): KitTrigger => ({

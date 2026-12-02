@@ -16,7 +16,7 @@ import { codeErrors } from "./code-errors.ts";
 export interface MeasureJob {
   readonly key: string;
   /** A snapshot entry, a placement signature, or the negative control (a verified log scaled ×0.97 and ×1.03: tests/slow/negative-control.test.ts). */
-  readonly what: "entry" | "placement" | "negative" | "identity" | "data";
+  readonly what: "entry" | "placement" | "negative" | "identity" | "data" | "data-parts";
   /** With the negative control: the factors to scale by. */
   readonly factors?: readonly number[];
   /** With an entry: each hit's verdict too (measure --hits); with a placement: its casts (--changed placement). Never asked for a hold-out. */
@@ -390,8 +390,10 @@ const sha = (x: unknown) => createHash("sha1").update(JSON.stringify(x)).digest(
  * applied slow-downs, the hidden holds and what failed. A part the commit's code lacks hashes as "absent".
  */
 function identityOf(fx: any): Record<string, string> {
-  const p = logs.placeHits(data, fx);
-  const { replay } = logs.logBuffReplay(data, fx, p);
+  // Under readings (identity.ts --assume, --kit-readings; round 32, round 31's own report point 1) both calls take them;
+  // the default calls are as before, so the kept default answers stand.
+  const p = under ? logs.placeHits(data, fx, under.assume) : logs.placeHits(data, fx);
+  const { replay } = under ? logs.logBuffReplay(data, fx, p, under) : logs.logBuffReplay(data, fx, p);
   const part = (f: () => unknown) => {
     try {
       const v = f();
@@ -411,6 +413,37 @@ function identityOf(fx: any): Record<string, string> {
     failed: part(() => (replay.failed as any[] | undefined)?.map((f) => String(f.error))),
   };
 }
+
+/** A value with every `note` key left out (a kit's notes: prose, which no run reads). */
+function withoutNotes(x: unknown): unknown {
+  if (Array.isArray(x)) return x.map(withoutNotes);
+  if (x && typeof x === "object") return Object.fromEntries(Object.entries(x).filter(([k]) => k !== "note").map(([k, v]) => [k, withoutNotes(v)]));
+  return x;
+}
+
+/**
+ * scripts/identity.ts' "data-parts" job (round 32, round 31's own report point 1: "compiled data and kits: DIFFER"
+ * named no kit, nor whether only notes moved): per kept version, a hash per top-level section of the compiled data but
+ * the kits, and per kit (`kits.operators.<id>`, `kits.equipment.<id>`) a hash per field, with and without its notes
+ * (`<field> sans notes`), so a difference reads as a kit's fields, or its notes only.
+ */
+function dataPartsOf(d: any, prefix: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(d)) if (k !== "kits") out[`${prefix}${k}`] = sha(v);
+  for (const [group, kits] of Object.entries((d.kits ?? {}) as Record<string, unknown>)) {
+    if (!kits || typeof kits !== "object" || Array.isArray(kits)) {
+      out[`${prefix}kits.${group}`] = sha(kits);
+      continue;
+    }
+    for (const [id, kit] of Object.entries(kits as Record<string, Record<string, unknown>>)) {
+      for (const [field, v] of Object.entries(kit)) {
+        out[`${prefix}kits.${group}.${id}.${field}`] = sha(v);
+        out[`${prefix}kits.${group}.${id}.${field} sans notes`] = sha(field === "note" ? null : withoutNotes(v));
+      }
+    }
+  }
+  return out;
+}
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 parentPort?.on("message", (job: MeasureJob) => {
@@ -419,6 +452,12 @@ parentPort?.on("message", (job: MeasureJob) => {
     // Each kept game version's compiled data (docs/design/data.md#game-versions), or the one data before the registry.
     const versions: string[] | undefined = typeof dataPkg.keptVersions === "function" ? dataPkg.keptVersions() : undefined;
     const identity = versions ? Object.fromEntries(versions.map((v) => [`game ${v}`, sha(dataPkg.loadGameData(v))])) : { data: sha(data) };
+    parentPort?.postMessage({ key: job.key, identity, seconds: (performance.now() - start) / 1000 });
+    return;
+  }
+  if (job.what === "data-parts") {
+    const versions: string[] | undefined = typeof dataPkg.keptVersions === "function" ? dataPkg.keptVersions() : undefined;
+    const identity = versions ? Object.assign({}, ...versions.map((v) => dataPartsOf(dataPkg.loadGameData(v), `game ${v}: `))) : dataPartsOf(data, "");
     parentPort?.postMessage({ key: job.key, identity, seconds: (performance.now() - start) / 1000 });
     return;
   }

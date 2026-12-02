@@ -9,6 +9,9 @@
 //
 //   node scripts/probes/stages/break-ms-hits.ts [fixture ids…]        (every development log: under with-lock, ~10 min)
 //
+// Since round 32 (the round-33-stages report point 2) a view: `efsim zmdlogs hits <fixture…|--all> --at-breaks 600`
+// (packages/logs/src/breakhits.ts: the same breaks and hits, with counts by class and error shape, from the cache).
+//
 // Development logs only (devFixtures). Writes nothing.
 import { loadGameData } from "@efsim/data";
 import { devFixtures, hitsOf } from "@efsim/logs";

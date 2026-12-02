@@ -147,6 +147,27 @@ const str = (v: unknown) => (typeof v === "string" ? v : v === null || v === und
  * values them) and other events (time, lane, key, source → target, value, the Stagger's credited skill), filtered by
  * regular expressions on the key. No battle metadata (it names players).
  */
+/**
+ * A raw detail's lanes in a few lines (`zmdlogs raw <fixture> --lanes`; round 32, the round-33-stages report point 1:
+ * "does the log record the boss's actions?" took three jq calls over the cache's file): per lane type its count, its
+ * sources and its targets with their counts, most first.
+ */
+export function rawLaneSummary(detail: unknown): string {
+  const events = ((detail as { timelineEvents?: unknown[] }).timelineEvents ?? []) as Json[];
+  const by = new Map<string, { n: number; sources: Map<string, number>; targets: Map<string, number> }>();
+  const add = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
+  for (const e of events) {
+    const type = str(e["laneType"]);
+    const x = by.get(type) ?? { n: 0, sources: new Map<string, number>(), targets: new Map<string, number>() };
+    x.n++;
+    add(x.sources, str(e["sourceCharacterKey"] ?? "-"));
+    add(x.targets, str(e["targetEnemyKey"] ?? e["targetCharacterKey"] ?? "-"));
+    by.set(type, x);
+  }
+  const top = (m: Map<string, number>) => [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k, n]) => `${k} ${n}`).join(", ");
+  return [...by].sort((a, b) => b[1].n - a[1].n).map(([type, x]) => `${type}: ${x.n}; from ${top(x.sources)}; on ${top(x.targets)}`).join("\n");
+}
+
 export function formatRaw(detail: unknown, opts: { readonly buffs?: string; readonly events?: string } = {}): string {
   const events = ((detail as { timelineEvents?: unknown[] }).timelineEvents ?? []) as Json[];
   const buffRe = opts.buffs !== undefined ? new RegExp(opts.buffs) : undefined;

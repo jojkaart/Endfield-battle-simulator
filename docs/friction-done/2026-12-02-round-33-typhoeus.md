@@ -66,3 +66,22 @@ Hovering ATK, bb80's knife-edge hover, then her remaining items; branch worktree
 - `measure --split commits` separated the four commits' effects (the event read's hold-out cost apart from the kit's)
   in one queued run; `cli-ab <ref> -- zmdlogs replay <fx>` showed which ultimate events changed read.
 - `verify-at <base> --test … -t …` confirmed the new tests tell the change apart without leaving the tree.
+
+## Outcome (round 32)
+
+- 1 (PlacedHit.frame of a delayed landing is its logged frame, not its slot's frame): done (cd0b477): PlacedHit.frame
+  and Slot.frame say a delayed hit's frame is its logged one (loggedFrames) and that a start from it is `t −
+  msOf(frame)`; `zmdlogs casts` prints "frame 11 (logged: kit frame 1 + delay 10)". No rename: the field is read in
+  many placement rules, and the doc and the line say it where a rule's author reads.
+- 2 (A probe anchored to the wrong event hid the 5th shot's mechanism for three rounds): done (cd0b477): `zmdlogs
+  casts --gaps <op> <fixture…|--all>` (gapsview.ts): per landing key (cast, event, index, after which skill cast; a
+  trigger group is no press) its lag from its own cast's first landing and from the previous cast's, 10–90% range,
+  median and spread, the tighter anchor marked. fc63, bb80, 00ae: the 5th shot's burst at median 0.50 s from its own
+  arrow and 1.56 s from the 4th shot (tests/listing-gaps.test.ts pins fc63's ~1.5 s); a docs/design/data.md line.
+- 3 (ultimateevent.ts sits in no lead-files family): done (cd0b477): ultimateevent.ts and placementwords.ts in the
+  placement family, every file of packages/logs/src and the engine's timeline/ in a family (new `import` and `builds`
+  families) or NO_FAMILY with why (tests/lead-files.test.ts), and split-module.ts adds a split's new files to their
+  source's families (lead-files.ts withFamilyMembers). CLAUDE.md's stopgap sentence can go (round 32's summary, "For
+  the lead").
+- 4 (BuffReplay.instances answers null for a kit buff's game buff near its end): done (9594738): instances' doc and
+  tests/buffreplay.test.ts' header say to assert on kitWindows near a kit buff's end.

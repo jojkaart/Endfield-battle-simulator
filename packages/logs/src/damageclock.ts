@@ -12,10 +12,11 @@
 import { FPS, landingDamage, readingDoesNotApply, roundDamage, type GameData, type Modifier } from "@efsim/engine";
 import { engineCheck, readingBasis, type EngineCheck, type HitPlace, type Reading } from "./enginecheck.ts";
 import { fixtureData } from "./fixturedata.ts";
-import { placeHits } from "./logcasts.ts";
+import { placeHits, type Placement } from "./logcasts.ts";
 import { hitPlace, logBuffReplay } from "./logcheck.ts";
 import type { DevFixture } from "./logs.ts";
-import type { LogHit } from "./zmdlogs.ts";
+import type { LogFixture, LogHit } from "./zmdlogs.ts";
+import type { BuffReplay } from "./buffreplay.ts";
 
 /** One hit's verdict on a buff: its damage fits only with the buff on, or only with it off. */
 export interface DamageSide {
@@ -50,16 +51,61 @@ function damageOf(c: EngineCheck, r: Reading): number | null {
   }
 }
 
+/**
+ * A kit buff's (`owner:id`) damage side reader at one holder (default its owner): per hit of the holder, whether its
+ * damage fits (±1) only with the buff on or only with it off (null: no reading, the buff moves it by 2 or less, or both
+ * or neither fit). Its value at a hit the replay read without it is the one the replay gave it at the holder's nearest
+ * landing with it. damageClocks reads it per instance; the `--against-lanes` ENDS DIFFER line over the span the replay
+ * keeps a buff past the log's listing (round 32, the round-33-arcane report point 1).
+ */
+export function damageSideOf(c: EngineCheck, place: (hit: LogHit) => HitPlace, kitBuff: string, holder: string = kitBuff.slice(0, kitBuff.indexOf(":"))): (hit: LogHit) => DamageSide | null {
+  // Its values as the replay gave them at its holder's landings (frame ms, modifiers): for a hit read without it.
+  const valued = c.replay.hits.flatMap((l) => {
+    if (l.operator !== holder || !l.inputs) return [];
+    const mods = (l.inputs.options.modifiers ?? []).filter((m) => keyOf(m) === kitBuff);
+    return mods.length ? [{ t: (l.frame * 1000) / FPS, mods }] : [];
+  });
+  return (hit) => {
+    const basis = readingBasis(c, hit, place(hit));
+    if ("unknown" in basis.landing) return null;
+    const b = basis as Exclude<typeof basis, { readonly landing: { readonly unknown: string } }>;
+    const all = b.primary.options.modifiers ?? [];
+    const mine = all.filter((m) => keyOf(m) === kitBuff);
+    const others = all.filter((m) => keyOf(m) !== kitBuff);
+    const near = mine.length ? null : [...valued].sort((x, y) => Math.abs(x.t - hit.t) - Math.abs(y.t - hit.t))[0];
+    if (!mine.length && !near) return null;
+    const withMods = (mods: readonly Modifier[]): Reading => ({ ...b.primary, options: { ...b.primary.options, modifiers: [...others, ...mods] } });
+    const withIt = damageOf(c, withMods(mine.length ? mine : (near as { mods: Modifier[] }).mods));
+    const without = damageOf(c, withMods([]));
+    if (withIt === null || without === null || Math.abs(withIt - without) <= 2) return null;
+    const actual = hit.uncapped ?? hit.value;
+    const on = Math.abs(withIt - actual) <= 1;
+    const off = Math.abs(without - actual) <= 1;
+    return on !== off ? { hit, on, withIt, without } : null;
+  };
+}
+
+/** A kit buff's damage side reader at a holder (damageSideOf over one fight's EngineCheck). */
+export type DamageSides = (kitBuff: string, holder: string) => (hit: LogHit) => DamageSide | null;
+
+/**
+ * One fight's damage side readers (damageSideOf) over its check replay and placement, the EngineCheck made on first use
+ * (`replay --against-lanes`, `kit-lanes`: only a pair whose ends differ reads it).
+ */
+export function damageSides(data: GameData, fx: LogFixture, replay: BuffReplay, placement: Placement): DamageSides {
+  data = fixtureData(data, fx);
+  let c: EngineCheck | undefined;
+  return (kitBuff, holder) => {
+    c ??= engineCheck(data, fx, replay);
+    return damageSideOf(c, (h) => hitPlace(data, fx, placement, { replay }, h), kitBuff, holder);
+  };
+}
+
 /** Each replayed instance of a kit buff (`owner:id`) at its owner, with the hits whose damage decides it on or off. */
 export function damageClocks(c: EngineCheck, place: (hit: LogHit) => HitPlace, kitBuff: string): DamageClock[] {
   const owner = kitBuff.slice(0, kitBuff.indexOf(":"));
   const windows = c.replay.kitWindows(kitBuff, owner);
-  // Its values as the replay gave them at its holder's landings (frame ms, modifiers): for a hit read without it.
-  const valued = c.replay.hits.flatMap((l) => {
-    if (l.operator !== owner || !l.inputs) return [];
-    const mods = (l.inputs.options.modifiers ?? []).filter((m) => keyOf(m) === kitBuff);
-    return mods.length ? [{ t: (l.frame * 1000) / FPS, mods }] : [];
-  });
+  const sideOf = damageSideOf(c, place, kitBuff, owner);
   const hits = c.fx.hits.filter((h) => h.operator === owner);
   return windows.map((w, i) => {
     const next = windows[i + 1]?.start ?? Infinity;
@@ -67,22 +113,8 @@ export function damageClocks(c: EngineCheck, place: (hit: LogHit) => HitPlace, k
     const sides: DamageSide[] = [];
     for (const hit of hits) {
       if (hit.t <= w.start || hit.t > reach) continue;
-      const basis = readingBasis(c, hit, place(hit));
-      if ("unknown" in basis.landing) continue;
-      const b = basis as Exclude<typeof basis, { readonly landing: { readonly unknown: string } }>;
-      const all = b.primary.options.modifiers ?? [];
-      const mine = all.filter((m) => keyOf(m) === kitBuff);
-      const others = all.filter((m) => keyOf(m) !== kitBuff);
-      const near = mine.length ? null : [...valued].sort((x, y) => Math.abs(x.t - hit.t) - Math.abs(y.t - hit.t))[0];
-      if (!mine.length && !near) continue;
-      const withMods = (mods: readonly Modifier[]): Reading => ({ ...b.primary, options: { ...b.primary.options, modifiers: [...others, ...mods] } });
-      const withIt = damageOf(c, withMods(mine.length ? mine : (near as { mods: Modifier[] }).mods));
-      const without = damageOf(c, withMods([]));
-      if (withIt === null || without === null || Math.abs(withIt - without) <= 2) continue;
-      const actual = hit.uncapped ?? hit.value;
-      const on = Math.abs(withIt - actual) <= 1;
-      const off = Math.abs(without - actual) <= 1;
-      if (on !== off) sides.push({ hit, on, withIt, without });
+      const side = sideOf(hit);
+      if (side) sides.push(side);
     }
     const ons = sides.filter((x) => x.on).map((x) => x.hit.t);
     const lastOn = ons.length ? Math.max(...ons) : null;

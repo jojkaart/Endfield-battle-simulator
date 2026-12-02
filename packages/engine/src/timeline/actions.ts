@@ -133,6 +133,8 @@ export function runTriggers(ctx: TimelineContext, state: TimelineState, initial:
     }
     // Every trigger on this event judges its condition on the situation at the event, before any of them acts
     // (the game raises the event for all its listeners at once: an equipment set still sees what its owner's trigger consumes).
+    // Its match, cooldown and counts read the state as the earlier triggers left it; the events its actions emit go to
+    // the queue's end, after every trigger on this event (docs/design/timeline.md "Which triggers see a trigger's events").
     const atEvent = st;
     for (const b of ctx.scenario.team) {
       const owner = b.operator;

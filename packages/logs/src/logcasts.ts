@@ -558,6 +558,10 @@ interface Group {
 
 /** One landing slot of a key: the kit hits it can be (alternatives at one frame), the likeliest first. */
 interface Slot {
+  /**
+   * The frame the slot's landing is logged at in its cast (loggedFrames): the kit frame of its damage, and for a delayed
+   * hit (KitHit.enemyDelay: a burst its arrow's hit creates) that frame plus the delay, not the kit frame alone.
+   */
   readonly frame: number;
   readonly hits: readonly KitHit[];
   /** The slots follow one of the key's variants (variantOrder): a cast may make fewer of them. */
@@ -677,7 +681,12 @@ export interface PlacedHit {
   readonly index: number;
   /** The kit hits it can be (the slot's), the likeliest first. */
   readonly hits: readonly KitHit[];
-  /** The slot's frame in its cast (absent when the key's landing order is unknown). */
+  /**
+   * The slot's logged frame in its cast (Slot.frame, absent when the key's landing order is unknown): for a delayed
+   * hit (KitHit.enemyDelay) its landing's kit frame plus the delay, so a cast's start from it is `t − msOf(frame)`,
+   * never `t − msOf(frame + enemyDelay)` (round 33, Typhoeus: a pass that added the delay again moved every 5th shot
+   * 0.6 s early; `zmdlogs casts` prints such a frame as "frame 18 (logged: kit frame 0 + delay 18)").
+   */
   readonly frame?: number;
   /** The slot's hits of other variants at their own frames (Slot.at): where one of them is the cast's, it lands there. */
   readonly at?: ReadonlyMap<KitHit, number>;

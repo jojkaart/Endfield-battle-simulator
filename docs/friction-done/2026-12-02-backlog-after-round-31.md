@@ -316,3 +316,9 @@ Suggestions declined for good, with why: a later round doesn't rebuild them.
   9c13's capped kill reads +7.6% uncapped). Whether the log's uncapped value of that hit is the hit's (a modifier
   the replay lacks there) or the log's own (an overkill counted otherwise) is open: `zmdlogs hits 2495 --json` for
   the hit's `graded`, `differences` and listing. A fix moves verdicts: measure.
+
+## Outcome (round 32)
+
+- 1 (One CLI module for thirty subcommands): done in part (d38edb1): `raw` moved into zmdlogs/raw.ts, the new
+  `kit-lanes` and `listing` modules of their own; carried (2026-12-02-backlog-after-round-32.md point 1; hit again by
+  round 32's own work: `gaps` and `at-breaks` joined zmdlogs' one options object).

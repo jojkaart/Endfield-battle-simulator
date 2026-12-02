@@ -10,6 +10,7 @@ import {
   kitBuffKey,
   castsJson,
   eventLagsView,
+  castGapsView,
   stackView,
   followUpsView,
   awayView,
@@ -60,7 +61,6 @@ import {
   differencesCliReport,
   findScalesReport,
   fitBuildReport,
-  formatRaw,
   formatReactionCheck,
   groupsCliReport,
   assumedCliReport,
@@ -103,7 +103,7 @@ import { mergedOptions } from "./zmdlogs/subcommand.ts";
  * subcommand goes in one of the two (tests/zmdlogs-cli.test.ts checks every subcommand of the usage is in one).
  */
 export const REPLAYING = new Set(["hits", "check", "timing", "bursts", "statuses", "fit-build", "offsets", "replay", "stops", "totals", "stagger", "differences", "groups", "assumed", "boundaries", "clock", "ramp", "clocks", "worldtime", "away", "stack", "followups", ...SUBCOMMANDS.filter((s) => s.replaying).map((s) => s.name)]);
-export const NOT_REPLAYING = new Set(["list", "which", "raw", "screen", "import", "refresh", "reactions", "placement", "scales", "find-scales", "casts", "instances", "census", "buffs", "lanes", "ends", "control", "cadence", ...SUBCOMMANDS.filter((s) => !s.replaying).map((s) => s.name)]);
+export const NOT_REPLAYING = new Set(["list", "which", "screen", "import", "refresh", "reactions", "placement", "scales", "find-scales", "casts", "instances", "census", "buffs", "lanes", "ends", "control", "cadence", ...SUBCOMMANDS.filter((s) => !s.replaying).map((s) => s.name)]);
 
 export default command({
   name: "zmdlogs",
@@ -157,15 +157,25 @@ export default command({
                 [--zones]                 Text lines also give the primary reading's zones, the replay's crit and
                                           its source (log, shown, layers, values, none) and the modifiers; with
                                           scripts/cli-ab.ts <ref> --key '^(\\S+  t=\\d+  \\S+  \\S+)' which zone moved
+                [--at-breaks <ms>]        Instead: the hits at each logged Stagger break's ms (bar 0 after a bar
+                                          above 0) and within <ms> after it (0: the ms alone), each with its listed
+                                          bar, class, errors and the error's shape (×1.3, ×1/1.3, fits), then the
+                                          counts at the ms and after it (several-targets fights left out)
+                                          --json's record (packages/logs/src/hitexport.ts HitRecord; jq names):
+                                          fixture, t (ms), operator, event, kind, value, crit (null: unknown),
+                                          verdict, class, assumptions, predicted and error (the primary reading,
+                                          logged / it − 1), totalsPredicted, totalsCrit, verdictReading and
+                                          verdictError (what the verdict rests on), graded {logged, predicted,
+                                          error}, logReading and logError (every kit buff as listed), unknownFacts,
+                                          unknown (no landing: why) and dropped, target (an object: {index, how,
+                                          drop, kills, landing, replay, replays}; jq .target.index), replayCrit,
+                                          critSource, listed (game buffs), listedSinces, differences [{what, kind:
+                                          engine|log|values, engine, log}], counterfactuals [{what, kind,
+                                          reading}], landing {frame, cast, ref, fired, operator, skillId, hitId,
+                                          exact, scaleParts, zones, modifiers, reaction, base, enemy}
                 [--json] [--workers n]    JSON Lines; fixtures on n worker threads (default 1). With --operator only
                                           the logs whose team has one are read (an uncached --all takes ~8 s a log)
-  efsim zmdlogs raw <fixture | id>        A battle's raw detail as ZMDLogs recorded it: buff lanes (key, target,
-                                          source, start–end, effects) and events (key, value, the skill a Stagger is
-                                          credited to). A lane's end is a logged event's time near its last listed
-                                          hit, not the buff's expiry (zmdlogs lanes brackets it). From the
-                                          git-ignored cache (filled by import and refresh), else fetched once; never
-                                          a hold-out
-                [--buffs <regex>] [--events <regex>]  Only buff lanes / events whose key matches
+
   efsim zmdlogs screen <battle id…>       A candidate log against docs/accuracy-plan.md "Choosing logs" before an
                                           import: parser v59+, every operator level 90 with a kit, one target, the
                                           stage in DungeonTable, the enemy in the data and the facts it lacks (rank,
@@ -297,6 +307,12 @@ export default command({
                 [--json]                  Instead: a JSON line per line (castsRecords: kind, t, operator, skill,
                                           key, rule, the hit's cast and slot, its join, the text)
                 [--from s] [--to s]       Only this window (seconds); --operator: only these operators' hits, casts
+  efsim zmdlogs casts --gaps <op> <fixture…|--all>  An operator's placed casts across fights: per landing key (cast,
+                                          event, index, after which cast) its lag from its own cast's first landing
+                                          and from the operator's previous cast's first landing, each anchor's range
+                                          and spread, the tighter marked: a lag constant from the previous cast and
+                                          varying from its own is the log's grain (a hit-stop) moving the anchor
+                                          (--verbose each landing; keys with 2+ landings)
   efsim zmdlogs casts --event-lags <fixture…|--all>  Each operator's logged cast events against their casts' placed
                                           starts, per skill kind: n, median, 10–90%, min–max of the lag (log time;
                                           the median in world time too): a press's log time against a kit frame is
@@ -520,8 +536,7 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     kind: { type: "string" },
     operator: { type: "string", multiple: true, default: [] },
     workers: { type: "string" },
-    buffs: { type: "string" },
-    events: { type: "string" },
+
     "enemy-level": { type: "string" },
     detail: { type: "string" },
     note: { type: "string", multiple: true, default: [] },
@@ -547,6 +562,7 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     against: { type: "string", multiple: true, default: [] },
     "no-foods": { type: "boolean", default: false },
     "same-listing": { type: "string" },
+    "at-breaks": { type: "string" },
     "against-hit": { type: "string" },
     "against-lanes": { type: "boolean", default: false },
 
@@ -601,6 +617,7 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     period: { type: "string" },
     gap: { type: "string" },
     "event-lags": { type: "boolean", default: false },
+    gaps: { type: "string" },
     "against-starts": { type: "string" },
     targets: { type: "boolean", default: false },
     controls: { type: "boolean", default: false },
@@ -631,23 +648,7 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       const dirs = logDirs(values.dir);
       return formatLogList(data(), { withOperators: values.with, ...(dirs ? { dirs } : {}), json: values.json, ids: values.ids });
     }
-    if (sub === "raw") {
-      if (args.length !== 2 || !arg) throw new Error("zmdlogs raw takes one fixture file, fixture id or battle id (--buffs <regex>, --events <regex>)");
-      // A fixture's file or id (0c14, as every view takes it) first, then a battle id (round 25, the same-ms report
-      // point 4: `raw 2fd9` asked zmdlogs.com for btl_upload_2fd9).
-      const fixtureBattle = (() => {
-        if (arg.startsWith("btl_")) return undefined;
-        try {
-          return readDevFixture(arg).provenance.battleId;
-        } catch {
-          return undefined;
-        }
-      })();
-      const battleId = arg.endsWith(".json") ? readDevFixture(arg).provenance.battleId : (fixtureBattle ?? battleIdOf(arg));
-      const { detail, fetched } = await rawDetail(battleId);
-      if (fetched) process.stderr.write(`fetched ${battleId} once from zmdlogs.com; cached in ${rawDir()}\n`);
-      return formatRaw(detail, { ...(values.buffs !== undefined ? { buffs: values.buffs } : {}), ...(values.events !== undefined ? { events: values.events } : {}) });
-    }
+
     if (sub === "which") {
       // Round 22 (round 21's own report point 2): which view answers a question, before suggesting one.
       const question = args.slice(1).join(" ").trim();
@@ -872,6 +873,9 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       const sameAt = values["same-listing"] !== undefined ? Number(values["same-listing"]) * 1000 : undefined;
       if (sameAt !== undefined && !Number.isFinite(sameAt)) throw new Error("zmdlogs hits --same-listing takes seconds");
       if (sameAt !== undefined && (values.against.length || values.json || values.listed !== undefined)) throw new Error("zmdlogs hits --same-listing prints text lines alone (no --against, --json or --listed)");
+      const atBreaks = values["at-breaks"] !== undefined ? Number(values["at-breaks"]) : undefined;
+      if (atBreaks !== undefined && (!Number.isFinite(atBreaks) || atBreaks < 0)) throw new Error("zmdlogs hits --at-breaks takes the ms after each break to read (0: the break's ms alone)");
+      if (atBreaks !== undefined && (values.json || values.against.length)) throw new Error("zmdlogs hits --at-breaks prints text lines (no --json or --against)");
       const againstHit = values["against-hit"] !== undefined ? Number(values["against-hit"]) * 1000 : undefined;
       if (againstHit !== undefined && !Number.isFinite(againstHit)) throw new Error("zmdlogs hits --against-hit takes seconds");
       if (againstHit !== undefined && (sameAt !== undefined || values.against.length || values.json || values.listed !== undefined)) throw new Error("zmdlogs hits --against-hit prints text lines alone (no --same-listing, --against, --json or --listed)");
@@ -879,10 +883,18 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       const layers = values.layers !== undefined ? { layers: kitBuffKey(data(), values.layers) } : {};
       if (values.layers !== undefined && (values.json || values.against.length || sameAt !== undefined || againstHit !== undefined)) throw new Error("zmdlogs hits --layers prints text lines alone (no --json, --against, --same-listing or --against-hit)");
       if (values.targets && (values.json || values.against.length || sameAt !== undefined || againstHit !== undefined || values.layers !== undefined)) throw new Error("zmdlogs hits --targets prints text lines alone (no --json, --against, --same-listing, --against-hit or --layers)");
-      return hitsReport(data, selection, { targets: values.targets, ...layers, workers: values.workers, ...(values.kind !== undefined ? { kind: values.kind } : {}), operators, ...event, ...window, json: values.json, reading, zones: values.zones, cache: !values["no-cache"], assume, against, ...(sameAt !== undefined ? { sameListing: sameAt } : {}), ...(againstHit !== undefined ? { againstHit } : {}), ...(values.listed !== undefined ? { listed: new RegExp(values.listed) } : {}), progress });
+      return hitsReport(data, selection, { targets: values.targets, ...layers, workers: values.workers, ...(values.kind !== undefined ? { kind: values.kind } : {}), operators, ...event, ...window, json: values.json, reading, zones: values.zones, cache: !values["no-cache"], assume, against, ...(sameAt !== undefined ? { sameListing: sameAt } : {}), ...(againstHit !== undefined ? { againstHit } : {}), ...(values.listed !== undefined ? { listed: new RegExp(values.listed) } : {}), ...(atBreaks !== undefined ? { atBreaks } : {}), progress });
     }
     if (sub === "timing") {
       return timingReport(data, args.slice(1), { assumed: values.assumed, singles: values.singles, verbose: values.verbose, ...(values.top !== undefined ? { top: Number(values.top) } : {}), assume, progress });
+    }
+    if (sub === "casts" && values.gaps !== undefined) {
+      // Round 32 (the round-33-typhoeus report point 2): each landing against its own cast and the previous one.
+      const named = args.slice(1);
+      if (!named.length && !values.all) throw new Error("zmdlogs casts --gaps <operator> takes fixtures (ids such as fc63) or --all (every verified and pending development log with the operator)");
+      if (named.length && values.all) throw new Error("zmdlogs casts --gaps: fixtures or --all, not both");
+      const op = operatorNamed(data(), values.gaps);
+      return castGapsView(data(), devFixtures(named.length ? { ids: named } : { withOperators: [op] }), op, { verbose: values.verbose, progress });
     }
     if (sub === "casts" && values["event-lags"]) {
       // Round 22 (the barrage-array report point 3): the log's cast events against the placed starts, over logs.

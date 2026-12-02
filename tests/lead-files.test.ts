@@ -1,9 +1,9 @@
 // scripts/lead-files.ts (round 13, damage-factors report point 1): the code files of the commits naming a lead, for the
 // lead's file split. Pure: a synthetic history.
 import { describe, expect, it } from "vitest";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { changedFunctions, declaredIn, FAMILIES, familyCounts, isCode, leadFiles, parseSplit, splitSpans, unclaimedFiles, unheldFamilyFiles } from "../scripts/lead-files.ts";
+import { changedFunctions, declaredIn, FAMILIES, FAMILY_DIRS, NO_FAMILY, withFamilyMembers, familyCounts, isCode, leadFiles, parseSplit, splitSpans, unclaimedFiles, unheldFamilyFiles } from "../scripts/lead-files.ts";
 import { ROOT } from "./logverdicts.ts";
 
 describe("lead-files", () => {
@@ -24,6 +24,19 @@ describe("lead-files", () => {
   it("lists every family's files, each of which exists (--family; round 15)", () => {
     for (const [name, files] of Object.entries(FAMILIES)) for (const f of files) expect(existsSync(join(ROOT, f)), `${name}: ${f}`).toBe(true);
     expect(FAMILIES["replay"]).toContain("packages/logs/src/castassembly.ts");
+  });
+
+  // Round 32 (the round-33-typhoeus report point 3): ultimateevent.ts, split from castassembly.ts, sat in no family.
+  it("puts every file of the family directories in a family or in NO_FAMILY with why", () => {
+    const listed = new Set([...Object.values(FAMILIES).flat(), ...Object.keys(NO_FAMILY)]);
+    for (const dir of FAMILY_DIRS) for (const f of readdirSync(join(ROOT, dir)).filter((x) => x.endsWith(".ts"))) expect(listed.has(`${dir}/${f}`), `${dir}/${f}: add it to a family of scripts/lead-files.ts (or NO_FAMILY with why)`).toBe(true);
+    expect(FAMILIES["placement"]).toContain("packages/logs/src/ultimateevent.ts");
+  });
+
+  it("adds a split's new files to the families of its source (split-module.ts)", () => {
+    const text = `export const FAMILIES = {\n  a: ["x/one.ts", "x/two.ts"],\n  b: ["x/two.ts"],\n  c: ["x/three.ts"],\n};`;
+    expect(withFamilyMembers(text, "x/two.ts", ["x/new.ts"])).toBe(`export const FAMILIES = {\n  a: ["x/one.ts", "x/two.ts", "x/new.ts"],\n  b: ["x/two.ts", "x/new.ts"],\n  c: ["x/three.ts"],\n};`);
+    expect(withFamilyMembers(text, "x/none.ts", ["x/new.ts"])).toBeNull();
   });
 
   // Round 19 (the break follow-ups report point 1): a lead whose earlier fixes touched two agents' files is SHARED.

@@ -58,6 +58,30 @@ export function refusal(command: string): string | undefined {
   if (/(?:^|[\s;&|])sed\b[^\n|;]*\s-i\b[^\n|;]*'[^']*\d+\s*[aic]\\/.test(command)) return `a sed insertion (a, i or c with a backslash: the harness refuses it as too complex to verify). A line inserted or changed in a file: the Edit tool, or several at once: node scripts/edit.ts <edits file> (its header has the format)`;
   // Backtick substitution anywhere outside single quotes: in a message or a doc's text it runs the span as a command.
   if (liveBacktick(command)) return `a backtick the shell would run as a command (outside single quotes): Markdown code spans in an argument become their command's output. ${SAFE}`;
+  return holdoutRefusal(command);
+}
+
+/**
+ * The paths that hold the hold-outs or their raw details (round 32, the round-33-stages report point 1: `ls … | head`
+ * on node_modules/.cache/efsim/zmdlogs/ printed hold-out battle ids, and no guard knew the path): the raw-detail cache
+ * (every cached battle's detail, the hold-outs' too: btl_upload_<id>.json), the hold-out fixtures and their verdicts.
+ */
+const RAW_CACHE = /\.cache\/efsim\/zmdlogs|btl_upload/;
+const HOLDOUT_PATHS = /fixtures\/holdout|log-verdicts-holdout\.json/g;
+/** A recursive listing or search rooted at an ancestor of the raw cache (node_modules/.cache, node_modules/.cache/efsim). */
+const CACHE_ANCESTOR = /(?:^|[\s;&|(])(?:find|tree|ls\s+(?:-\w+\s+)*-\w*R\w*|grep\s+-\w*r\w*|rg)\b[^\n;&|]*\s['"]?(?:\S*\/)?(?:node_modules\/)?\.cache(?:\/efsim)?\/?['"]?(?=[\s;&|)]|$)/;
+
+/** Why a command naming a hold-out path is refused, or undefined (an excluding pathspec, `git add`, a quiet commit). */
+export function holdoutRefusal(command: string): string | undefined {
+  if (RAW_CACHE.test(command) || CACHE_ANCESTOR.test(command)) return `a command naming the raw-detail cache (node_modules/.cache/efsim/zmdlogs/: every cached battle's raw detail, the hold-outs' too; listing it prints hold-out battle ids). One development log's raw detail: efsim zmdlogs raw <fixture> (--buffs, --events, --lanes), never the cache's files. CLAUDE.md, the hold-out paragraph.`;
+  const quietGit = /^\s*git\s+(?:add\b|checkout\b|restore\b|commit\b(?=[^\n]*\s(?:-q|--quiet)\b))/.test(command) && !chained(command);
+  for (const m of command.matchAll(HOLDOUT_PATHS)) {
+    const before = command.slice(Math.max(0, m.index - 12), m.index);
+    // An excluding pathspec (':!fixtures/holdout', ':(exclude)fixtures/holdout') or an exclude option names it to leave it out.
+    if (/(?::!|:\(exclude\)|--exclude(?:-dir)?=)['"]?$/.test(before)) continue;
+    if (quietGit) continue;
+    return `a command naming a hold-out path (${m[0]}): hold-out logs are never opened, listed or grepped, nor their verdicts diffed or opened (CLAUDE.md, the hold-out paragraph). Leave it out with an excluding pathspec (-- . ':!fixtures/holdout'), read aggregates through scripts/accuracy.ts --compare, and stage or commit such a path only with git add or git commit -q (its own call).`;
+  }
   return undefined;
 }
 

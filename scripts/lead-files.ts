@@ -8,7 +8,11 @@
 //        node scripts/lead-files.ts --family <name>   a family's files, one per line, for a brief to list (never a
 //                                                     family's name: bursts-and-cooldowns report point 3, "the other
 //                                                     replay modules" left an agent guessing whether two files were
-//                                                     its); names: FAMILIES (replay, placement, check, holds, views, timeline)
+//                                                     its); names: FAMILIES (replay, placement, check, holds, views,
+//                                                     import, builds, assumptions, timeline); every file of
+//                                                     packages/logs/src and the engine's timeline/ is in one
+//                                                     (tests/lead-files.test.ts; split-module.ts adds a split's new
+//                                                     files to its source's families)
 //   --ref      the history searched (default main)
 //   --commits  how many commits back (default 400)
 //   --top      files shown per term (default 12)
@@ -52,14 +56,50 @@ export const isCode = (f: string) => /^(packages|scripts|tests)\//.test(f) && !f
  */
 export const FAMILIES: Readonly<Record<string, readonly string[]>> = {
   // Round 26 (the several-targets report point 2): the pairings, the logged choices and entity events, the targets.
-  replay: ["packages/logs/src/buffreplay.ts", "packages/logs/src/castassembly.ts", "packages/logs/src/replayrun.ts", "packages/logs/src/holdinputs.ts", "packages/logs/src/replaycrits.ts", "packages/logs/src/replayedhits.ts", "packages/logs/src/replayrecord.ts", "packages/logs/src/replaysteps.ts", "packages/logs/src/replaykeys.ts", "packages/logs/src/recordedburst.ts", "packages/logs/src/landingpairs.ts", "packages/logs/src/statuspairs.ts", "packages/logs/src/choices.ts", "packages/logs/src/entityevents.ts", "packages/logs/src/targets.ts", "packages/logs/src/replayclock.ts", "packages/logs/src/counterfactual.ts"],
-  placement: ["packages/logs/src/logcasts.ts", "packages/logs/src/castpairs.ts", "packages/logs/src/logeffects.ts"],
-  check: ["packages/logs/src/logcheck.ts", "packages/logs/src/enginecheck.ts", "packages/logs/src/assumptions.ts", "packages/logs/src/snapshotentry.ts", "packages/logs/src/onesided.ts", "packages/logs/src/reactioncheck.ts", "packages/logs/src/hitvalues.ts"],
+  replay: ["packages/logs/src/buffreplay.ts", "packages/logs/src/castassembly.ts", "packages/logs/src/replayrun.ts", "packages/logs/src/holdinputs.ts", "packages/logs/src/replaycrits.ts", "packages/logs/src/replayedhits.ts", "packages/logs/src/replayrecord.ts", "packages/logs/src/replaysteps.ts", "packages/logs/src/replaykeys.ts", "packages/logs/src/recordedburst.ts", "packages/logs/src/landingpairs.ts", "packages/logs/src/statuspairs.ts", "packages/logs/src/choices.ts", "packages/logs/src/entityevents.ts", "packages/logs/src/targets.ts", "packages/logs/src/replayclock.ts", "packages/logs/src/counterfactual.ts", "packages/logs/src/valuefirings.ts", "packages/logs/src/stage.ts", "packages/logs/src/lostfacts.ts"],
+  // Round 32 (the round-33-typhoeus report point 3): ultimateevent.ts, split from castassembly.ts for logcasts.ts to
+  // read, sat in no family, so a brief's list missed it; placementwords.ts holds the placement records' lines.
+  placement: ["packages/logs/src/logcasts.ts", "packages/logs/src/castpairs.ts", "packages/logs/src/logeffects.ts", "packages/logs/src/ultimateevent.ts", "packages/logs/src/placementwords.ts"],
+  check: ["packages/logs/src/logcheck.ts", "packages/logs/src/enginecheck.ts", "packages/logs/src/assumptions.ts", "packages/logs/src/snapshotentry.ts", "packages/logs/src/onesided.ts", "packages/logs/src/reactioncheck.ts", "packages/logs/src/hitvalues.ts", "packages/logs/src/enemyfacts.ts"],
   holds: ["packages/logs/src/holds.ts", "packages/logs/src/holdinputs.ts", "packages/logs/src/rampsteps.ts"],
-  views: ["packages/logs/src/views.ts", "packages/logs/src/query.ts", "packages/logs/src/reports.ts", "packages/logs/src/hitexport.ts", "packages/logs/src/clockview.ts", "packages/logs/src/clocksview.ts", "packages/logs/src/burstsview.ts", "packages/logs/src/decisionsview.ts", "packages/logs/src/assumedview.ts", "packages/logs/src/awayview.ts", "packages/logs/src/boundaryview.ts", "packages/logs/src/cooldownsview.ts", "packages/logs/src/endsview.ts", "packages/logs/src/eventlagsview.ts", "packages/logs/src/followupsview.ts", "packages/logs/src/listingview.ts", "packages/logs/src/passesview.ts", "packages/logs/src/recordview.ts", "packages/logs/src/spview.ts", "packages/logs/src/stackview.ts", "packages/logs/src/windowsview.ts", "packages/logs/src/worldclockview.ts", "packages/cli/src/commands/zmdlogs.ts"],
+  views: ["packages/logs/src/views.ts", "packages/logs/src/query.ts", "packages/logs/src/reports.ts", "packages/logs/src/hitexport.ts", "packages/logs/src/clockview.ts", "packages/logs/src/clocksview.ts", "packages/logs/src/burstsview.ts", "packages/logs/src/decisionsview.ts", "packages/logs/src/assumedview.ts", "packages/logs/src/awayview.ts", "packages/logs/src/boundaryview.ts", "packages/logs/src/cooldownsview.ts", "packages/logs/src/endsview.ts", "packages/logs/src/eventlagsview.ts", "packages/logs/src/followupsview.ts", "packages/logs/src/listingview.ts", "packages/logs/src/passesview.ts", "packages/logs/src/recordview.ts", "packages/logs/src/spview.ts", "packages/logs/src/stackview.ts", "packages/logs/src/windowsview.ts", "packages/logs/src/worldclockview.ts", "packages/cli/src/commands/zmdlogs.ts", "packages/logs/src/damageclock.ts", "packages/logs/src/kitlanes.ts", "packages/logs/src/listinggaps.ts", "packages/logs/src/gapsview.ts", "packages/logs/src/runsview.ts", "packages/logs/src/targetsview.ts", "packages/logs/src/triggerstarts.ts", "packages/logs/src/landingoffsets.ts", "packages/logs/src/landingmoves.ts", "packages/logs/src/bufftiming.ts", "packages/logs/src/labels.ts", "packages/logs/src/outputdiff.ts", "packages/logs/src/breakhits.ts"],
+  // The fixtures' import and screens (round 32): the raw cache, the import, the screens before it and the versions.
+  import: ["packages/logs/src/zmdlogs.ts", "packages/logs/src/zmdraw.ts", "packages/logs/src/logs.ts", "packages/logs/src/screen.ts", "packages/logs/src/candidates.ts", "packages/logs/src/severaltargets.ts", "packages/logs/src/gameversions.ts", "packages/logs/src/fixturedata.ts"],
+  // The build screens and fits (round 32).
+  builds: ["packages/logs/src/buildfit.ts", "packages/logs/src/buildoffsets.ts", "packages/logs/src/loggedas.ts"],
   assumptions: ["packages/engine/src/assumptions.ts", "packages/engine/src/replay-assumptions.ts", "packages/cli/src/commands/assumptions.ts"],
-  timeline: ["packages/engine/src/timeline/actions.ts", "packages/engine/src/timeline/advance.ts", "packages/engine/src/timeline/casting.ts", "packages/engine/src/timeline/clock.ts", "packages/engine/src/timeline/drivers.ts", "packages/engine/src/timeline/landing.ts", "packages/engine/src/timeline/paths.ts", "packages/engine/src/timeline/resources.ts", "packages/engine/src/timeline/timing.ts", "packages/engine/src/timeline/state.ts"],
+  timeline: ["packages/engine/src/timeline/actions.ts", "packages/engine/src/timeline/advance.ts", "packages/engine/src/timeline/casting.ts", "packages/engine/src/timeline/clock.ts", "packages/engine/src/timeline/drivers.ts", "packages/engine/src/timeline/landing.ts", "packages/engine/src/timeline/paths.ts", "packages/engine/src/timeline/resources.ts", "packages/engine/src/timeline/timing.ts", "packages/engine/src/timeline/state.ts", "packages/engine/src/timeline/buttons.ts", "packages/engine/src/timeline/context.ts", "packages/engine/src/timeline/curves.ts", "packages/engine/src/timeline/reach.ts", "packages/engine/src/timeline/rules.ts", "packages/engine/src/timeline/schedule.ts", "packages/engine/src/timeline/situation.ts", "packages/engine/src/timeline/stagerules.ts", "packages/engine/src/timeline/targets.ts", "packages/engine/src/timeline/teammates.ts", "packages/engine/src/timeline/wake.ts"],
 };
+
+/**
+ * The directories whose every file is in a family or here, with why (round 32, the round-33-typhoeus report point 3:
+ * a module split out of a family's file joined none, so tests/lead-files.test.ts holds these directories to it, and
+ * split-module.ts adds a new file to its source file's families).
+ */
+export const FAMILY_DIRS = ["packages/logs/src", "packages/engine/src/timeline"] as const;
+export const NO_FAMILY: Readonly<Record<string, string>> = {
+  "packages/logs/src/index.ts": "the package's exports",
+  "packages/logs/src/hitsworker.ts": "the worker threads' entry",
+};
+
+/**
+ * The lines of lead-files.ts' own source with `added` placed in every family that lists `source` (split-module.ts:
+ * a split's new files join the families of the file they came from), or null when no family lists it.
+ */
+export function withFamilyMembers(text: string, source: string, added: readonly string[]): string | null {
+  let hit = false;
+  const out = text
+    .split("\n")
+    .map((line) => {
+      const m = /^ {2}([a-z]+): \[(.*)\],$/.exec(line);
+      if (!m || !line.includes(`"${source}"`)) return line;
+      hit = true;
+      const more = added.filter((f) => !line.includes(`"${f}"`)).map((f) => `"${f}"`);
+      return more.length ? line.replace(/\],$/, `, ${more.join(", ")}],`) : line;
+    })
+    .join("\n");
+  return hit ? out : null;
+}
 
 /**
  * Per term, the code files of the commits (`log`: commit → message and files) whose message names it (case aside),

@@ -67,7 +67,9 @@ export interface BuffReplay {
    * Replayed instances of a decided game buff reaching a logged hit's operator (or on the enemy) at it; null where the
    * replay doesn't answer: near a change (REPLAY_EDGE_MS), after the replay broke, where a crit the log doesn't give
    * decides it, and for a game buff the replay doesn't decide (BuffReplay.undecided; a kit buff's windows: kitWindows).
-   * instancesWhy says which.
+   * instancesWhy says which. A test of a timing fix near a kit buff's end asserts on kitWindows' end against the hits'
+   * ms, not on this: within REPLAY_EDGE_MS of the end it is null by design (round 32, the round-33-typhoeus report
+   * point 4: a test of the hover's end at the 5th shot's burst read null, one 100 s run lost).
    */
   instances(hit: Pick<LogHit, "t" | "operator">, gameBuff: string): number | null;
   /** As instances, with why there is no answer in place of null (round 19, the Camille report point 3: a test read null at every hit of an undecided buff). */

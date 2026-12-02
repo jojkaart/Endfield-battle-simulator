@@ -4,9 +4,43 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 247 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 248 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-02: Improvement round 32: a listing read by damage, hold-out guard, identity under readings
+
+**Goal:** friction round 32 over round 31's own report, the round-33 Arcane, stages and Typhoeus reports and the
+backlog after round 31 (base main 7746d55, every file free, no network). Summary with each point's outcome:
+docs/friction-done/2026-12-02-round-32.md.
+
+**Done:**
+- A listing read by damage: `replay --against-lanes`' ENDS DIFFER line reads the disputed span by the holder's damage
+  (00ae's Solemn Phalanx INT buff: 129 on, 0 off past the listing); `zmdlogs kit-lanes --kit-buff owner:id
+  <fixture…|--all>` (the same over many fights, ~7 s a fight); `zmdlogs listing <fixture…|--all>` (engine-only kit
+  buffs at hits read by damage, the 10 s stretches where the export's listing thins); `zmdlogs casts --gaps <op>`
+  (each landing against its own cast and the previous one: fc63's 5th-shot burst at 1.56 s from the 4th shot);
+  docs/open-problems.md's header: check a buff by damage before calling it absent.
+- Hold-outs: scripts/bash-guard.ts refuses a command naming the raw-detail cache, fixtures/holdout or the verdict
+  snapshot (an excluding pathspec, `git add`, a quiet commit and a checkout pass); `zmdlogs raw --lanes`; `raw` in a
+  module.
+- Cross-log views: `zmdlogs hits --at-breaks <ms>` (the break-ms probe as a view, from the cache); `hits --help` names
+  the --json record's fields.
+- Checks: identity.ts `--assume`, `--kit-readings changed|all|<ops>` and a data line per section and kit ("notes
+  only"); scripts/kit-edit.ts (structural kit edits in the file's own style); docs/design/timeline.md "Which triggers
+  see a trigger's events" with a synthetic-kit test.
+- Names and lists: PlacedHit.frame / Slot.frame say a delayed hit's frame is its logged one (and `casts` prints the
+  sum); every packages/logs/src and timeline/ file is in a lead-files family (ultimateevent.ts in placement), and
+  split-module.ts adds a split's new files to their source's families; instances' null near an end documented.
+
+**Decisions:** no rename of PlacedHit.frame (many readers; the doc and the casts line say it where a rule's author
+reads); kit-lanes runs in one process, not on worker threads (the replay views have no pool; `listing --what` answers
+a cross-fight buff question from the hit records' cache); no canonical kit format (the kits' styles differ per file,
+so kit-edit keeps each node's own); the identity worker's default calls stay as they were, so ANSWER_FORMAT stays and
+the kept answers stand (the data parts are a new job). Round 31's moved Combustion tick under Tangtang's `dive` isn't
+traced to one of the two differences the new timeline paragraph names; it says so.
+
+**Checked:** see the summary's "How behaviour was checked" (identity, snapshots:update, premerge).
 
 ## 2026-12-02: Hard 33's slug skills fetched
 
@@ -378,33 +412,3 @@ unlogged); not a registered reading: the data's grant is certain, and over-grant
 damage-taken attribute: the Hard 11 bumps (c627 ×1.14 / ×1.39, c6d8 ×1.09) aren't theirs. Each measure queued 18 min
 behind the other agents' runs. For the lead: tables.json globs Json/SkillData/eny_0090_wgabyss_* (the phase's start)
 and Json/BuffData/buff_eny_0129_slwood_* (the slug's shield).
-
-## 2026-12-02: Improvement round 30: the join stage's refusals, a reading's variant on the logs that read it, a view's own help
-
-**Goal:** friction round 30 over the four open reports (round 29's own, round 31's Arcane, Liino and Tangtang / Last
-Rite / Kay) and round 29's backlog, on main at 42654f4, every file free, no network.
-
-**Done** (summary: docs/friction-done/2026-12-02-round-30.md):
-- Records the views print: why a landing opened a cast instead of joining its key's running cast (LoggedCast.notJoined,
-  `casts --choices`), where the replay's control comes from (`replay`'s header; `screen`'s control check), a LAND
-  line's other crit reading in a crit-unknown log, an EVENT line paired with its own skip (ReplayedCast.event),
-  `--against-starts`' refreshes the log kept or not, `--windows`' logged press and the hits at its ms.
-- Measure: a `--variant` of readings alone replays only the logs whose plain run read one of them (the worker traces
-  each run's reads, MeasureAnswer.read); the answer cache keyed by scripts/measure-format.ts ANSWER_FORMAT, not the
-  worker's text.
-- The CLI: `efsim zmdlogs <view> --help` prints that view's usage blocks, an unknown option's refusal names the
-  nearest ones, the unread warning names the views that take it; `holds` a module with `--against <id>=<r>`.
-- scripts/kit-appliers.ts (in lint:changed), `runstate --rerun`, `friction.ts outcomes --commits`.
-
-**Decisions:** the reading reach is automatic (no flag): it is exact, not a guess, as long as every reader goes through
-readingOf, which tests/assumption-readers.test.ts holds, and a test runs 6339 under an unread reading and gets the same
-entry. The answer format is bumped by hand, with a test pinning the worker's text that names the choice; the per-extra
-lazy fill wasn't built (an extra needs the replay, the costly part). The control's fallback and the crit reading are
-words on existing lines, not new records the check reads. The backlog's carrier at import is parked (its re-import may
-move verdicts: an accuracy round's).
-
-**Checked:** see the summary's "How behaviour was checked" (identity against 42654f4, snapshots:update, premerge).
-
-**Dead ends / problems:** three quoted commands had moved since their reports (round 31's own fixes); the structural
-causes were built anyway and their outcomes say what the base printed. `friction.ts outcomes --commits` also matched
-the convention's own example in its commit message (two outcomes corrected by hand).

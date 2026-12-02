@@ -57,3 +57,26 @@ of agent-af475bcb5f81dc553 on main at 5746a94.
 - scripts/edit.ts with `<<<<<<< end` for the five outcomes and every multi-block doc edit.
 - tests/holdout-blindness.test.ts made each new measure.ts export a decision, and `--status` / `runstate` kept the
   three locked runs (identity, smoke, team-ab) readable while queued.
+
+## Outcome (round 32)
+
+- 1 (The identity check covers the default readings only, and its data line names no kit): done (6969e31, 56d90cb):
+  `node scripts/identity.ts --base <ref> --assume <id>=<r>` (both sides' replays under the readings; measure-worker.ts
+  identityOf passes them, its default calls unchanged so ANSWER_FORMAT stays) and `--kit-readings
+  changed|all|<operator,…>` (per kit assumption and each reading but its default, the development logs whose team has
+  the kit, a line each); a "data-parts" job hashes each section and each kit's fields with and without notes, so the
+  DIFFER line is followed by "data parts that differ: kits: chr_0027_tangtang (triggers; game 1.6, 1.7); …: notes
+  only". Checked at the base: `identity.ts --base 5746a94 --data --kit-readings Tangtang --logs 9c13` named
+  Tangtang's, Typhoeus's and Sweetpie's changed kit fields and "tangtang-stare-freeze=dive (chr_0027_tangtang): the
+  same in 1 log(s)".
+- 2 (A kit file can't be edited by script without rewriting its format): done (56d90cb): `node scripts/kit-edit.ts
+  <file.json> <path> --set | --delete | --insert | --move <to-path> [--dry-run]`, a jq-like path with `[id=…]`; only
+  the changed node's lines are written (inline where it was inline, a moved node's text re-indented), and a result
+  that doesn't parse to the original with the edit made is refused. No canonical format (the kits' styles differ per
+  file: Tangtang's expands objects, Endministrator's keeps them inline). tests/kit-edit.test.ts parses every operator
+  kit's spans and pins a trigger action's move between triggers.
+- 3 (Which triggers see a trigger's events before the next trigger acts isn't written down): done (0925b7d):
+  docs/design/timeline.md "Which triggers see a trigger's events" (the queue, what each check reads, where emitted
+  events go, the three things that act inside an action); actions.ts' comment points there; tests/timeline.test.ts
+  "a trigger's emitted events reach triggers after every trigger on its event has acted". Round 31's moved
+  Combustion tick isn't traced to one of the two differences the paragraph names; it says so.
