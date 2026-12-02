@@ -528,16 +528,18 @@ export interface TimelineState {
    * Per operator with a combo trigger: the open combo window, if any; a
    * window of its own skills (an `openCombo` with `skills`) is under
    * `<operator>>skillId` (windowKey). `whileBuff`: open only while that
-   * buff of the operator is active.
+   * buff of the operator is active. `opener`: the first event with a source that opened or refreshed it since it was
+   * last shut, and its frame (engine assumption `window-reaction` `first`).
    */
-  readonly comboWindow: Readonly<Record<string, { readonly from: number; readonly until: number; readonly count: number; readonly source?: EventSource; readonly whileBuff?: string }>>;
+  readonly comboWindow: Readonly<Record<string, { readonly from: number; readonly until: number; readonly count: number; readonly source?: EventSource; readonly opener?: { readonly source: EventSource; readonly frame: number }; readonly whileBuff?: string }>>;
   /**
    * Per combo window (windowKey): what the latest event that ran its owner's `openCombo` was, and its frame, whether it
    * opened or refreshed the window or the combo's cooldown kept it shut (not the owner's own combo), kept after the
    * window closes. Applications with `element: "window"` read it (landing.ts windowSourceAt; the game's native
-   * EntityBB_consumed_type: Arcane's touch, in-game test 33).
+   * EntityBB_consumed_type: Arcane's touch, in-game test 33). `opener`: the latest window's (comboWindow `opener`),
+   * kept after the cast used it up (engine assumption `window-reaction` `first` reads it).
    */
-  readonly comboTrigger: Readonly<Record<string, { readonly source: EventSource; readonly frame: number }>>;
+  readonly comboTrigger: Readonly<Record<string, { readonly source: EventSource; readonly frame: number; readonly opener?: { readonly source: EventSource; readonly frame: number } }>>;
   /**
    * After a spend: SP.pauseAfterSpendFrames on. Under engine assumption `sp-regen` `pause` the frame until which SP
    * doesn't regenerate; under `ticks` (spTick set) the frame of the first regeneration tick after the spend, the
