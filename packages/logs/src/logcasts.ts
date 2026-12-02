@@ -21,6 +21,8 @@ import { triggerValueHits, valueFirings } from "./valuefirings.ts";
  * of the time between landings first (worldMs).
  */
 export const CAST_SLACK_MS = 1000;
+/** How far past a running cast's whole action a new cast of its key still records why it didn't join it (LoggedCast.notJoined): a record's reach only. */
+const NOT_JOINED_NEAR_MS = 3000;
 
 /** A cast's next landing of a key logged this close to its slot's frame (from the key's first landing) is that landing (ms). */
 const ON_TIME_MS = 150;
@@ -574,6 +576,31 @@ export interface LoggedCast {
    * between. split:channel-end
    */
   readonly pastChannel?: { readonly cast: number; readonly elapsed: number; readonly end: number; readonly by: "slack" | "press" };
+  /**
+   * Opened while the operator's running cast of its key still had slots to come, which its first landing didn't join
+   * (placeWith's join stage; a record for `zmdlogs casts --choices`, round 30, the round-31 Tangtang report point 1:
+   * 9c13's 40.68 s spout tick opened a battle skill, and why the join failed took a read of the join stage): NotJoined.
+   */
+  readonly notJoined?: NotJoined;
+}
+
+/**
+ * Why a landing opened a cast instead of joining its key's running cast (LoggedCast.notJoined): that cast, the world
+ * ms from its first landing as the join stage reads it (`elapsed`: held by every stop but the operator's own;
+ * `entityElapsed`: an ability entity's landing to come, which her own ultimate's stop holds too), its landings' span and the skill's
+ * whole action (ms), the slot it would have taken, and each join condition that failed, in words.
+ */
+export interface NotJoined {
+  readonly cast: number;
+  readonly skillId: string;
+  readonly elapsed: number;
+  readonly entityElapsed?: number;
+  readonly span: number;
+  readonly longest: number;
+  /** The running cast's slot it would have taken (its index) of how many. */
+  readonly slot: number;
+  readonly slots: number;
+  readonly failed: readonly string[];
 }
 
 /**
@@ -1551,7 +1578,34 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
         const paths = joined === null && s ? pathAlternatives(data, g, h, s, skillCasts, others) : [];
         const firstIndex = jumped?.index ?? 0;
         const first = s?.[firstIndex];
-        const cast: LoggedCast = joined ?? { operator: build.operator, key: h.event, group: g.id, skillId: g.skillId, kind: g.kind, ...(jumped ? { start: jumped.start } : startFor(g, h, first)), ...(g.anchor ? { anchor: g.anchor } : {}), ...(chosen ? { chosen } : {}), ...(paths.length ? { paths } : {}), ...(pastChannel && cur ? { pastChannel: { cast: cur.cast.start, elapsed: channelElapsed, end: channelEnd, by: pastSlack ? ("slack" as const) : ("press" as const) } } : {}) }; // split:channel-end
+        // Why it didn't join the running cast that still had slots to come, where that cast could still be running (within
+        // NOT_JOINED_NEAR_MS past its whole action): a record only, LoggedCast.notJoined.
+        const notJoined: NotJoined | null =
+          joined === null && cur && !used && cur.slots && cur.index + 1 < cur.slots.length && Math.min(elapsed, entityElapsed) <= cur.longest + NOT_JOINED_NEAR_MS
+            ? {
+                cast: cur.cast.start,
+                skillId: cur.cast.skillId,
+                elapsed,
+                ...(entityElapsed !== elapsed ? { entityElapsed } : {}),
+                span: cur.span,
+                longest: cur.longest,
+                slot: cur.index + 1,
+                slots: cur.slots.length,
+                failed: [
+                  ...(superseded && !valueKept
+                    ? [(() => {
+                        const n = [...opened.values()].flat().filter((c) => since(c) && (!rekeyed || candidates.some((x) => x.id === c.group))).sort((a, b) => a.start - b.start)[0];
+                        const by = n ? ` (${n.skillId.replace(/^chr_\d+_[a-z]+_/, "")}@${(n.start / 1000).toFixed(2)} s)` : "";
+                        return rekeyed ? `superseded: a newer cast of a skill with its key started${by}, overdue though on its way (rekeyed)` : `superseded: a newer cast of the operator's started${by}, the landing neither at its next slot's frame (onTime) nor on its way${starts !== null && next !== undefined ? ", nor kept by its value (keptByValue)" : ""}`;
+                      })()]
+                    : []),
+                  ...(pressed ? ["pressed: a logged press of a skill of its kind since its first landing (its next slot a variant's)"] : []),
+                  ...(pastChannel ? ["past its channel's end (pastChannel)"] : []),
+                  ...(!(elapsed <= cur.span + CAST_SLACK_MS || toCome || worldToCome || paced) ? [`not within its landings' span (elapsed ${elapsed} ms > span ${cur.span} + ${CAST_SLACK_MS} ms slack) nor to come (${entityLate ? "every landing to come an entity's, late on the world's clock (entityLate)" : `${entityElapsed !== elapsed ? "entity elapsed" : "elapsed"} ${entityElapsed} ms > the skill's whole action ${cur.longest} + ${CAST_SLACK_MS} ms slack`}; elapsed holds only the other operators' stops, her own run on${entityElapsed !== elapsed ? ", entity elapsed her own ultimate's too" : ""})${next?.hits.every((x) => x.detached) ? ", nor paced (its next slot's gap)" : ""}`] : []),
+                ],
+              }
+            : null;
+        const cast: LoggedCast = joined ?? { operator: build.operator, key: h.event, group: g.id, skillId: g.skillId, kind: g.kind, ...(jumped ? { start: jumped.start } : startFor(g, h, first)), ...(g.anchor ? { anchor: g.anchor } : {}), ...(chosen ? { chosen } : {}), ...(paths.length ? { paths } : {}), ...(pastChannel && cur ? { pastChannel: { cast: cur.cast.start, elapsed: channelElapsed, end: channelEnd, by: pastSlack ? ("slack" as const) : ("press" as const) } } : {}), ...(notJoined ? { notJoined } : {}) }; // split:channel-end
         if (!opened.get(g.id)?.includes(cast)) opened.set(g.id, [...(opened.get(g.id) ?? []), cast]);
         if (cast.kind !== null && !skillCasts.includes(cast)) skillCasts.push(cast);
         // The cast's slots are those of the path its first landing is on (pathSlots: a skill of several paths from a jump,

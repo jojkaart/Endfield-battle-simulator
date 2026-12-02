@@ -25,7 +25,7 @@ import { FACTOR_STRETCH, factorStretches } from "./buildoffsets.ts";
 import { clockAt, clockReaches, holdPins, loggedBreaks, statusLanes, type ClockWhy, type HoldBound, type PlacedHolds } from "./holds.ts";
 import type { AppliedStop, KitWindow, TracedStatus, TriggerTrace } from "./replayrecord.ts";
 import { CAST_SLACK_MS, castFrames, castTimeStops, distinctCasts, placeHits, settleCheck, ultimateOverlaps, type LoggedCast, type PlacedJoin, type PlacedTwin, type TimeStop } from "./logcasts.ts";
-import { choiceWords, inTurnWords, joinWords, lateJoin, pastChannelWords, pathsWords, twinWords } from "./placementwords.ts";
+import { choiceWords, inTurnWords, joinWords, lateJoin, notJoinedWords, pastChannelWords, pathsWords, twinWords } from "./placementwords.ts";
 import { buffLanes, castEventPlace, eventPlaceText, loggedStaggerSpans, replayTimeStops, tickReadNote, type BuffLane } from "./query.ts";
 import { checkLog, corrosionRamp, engineHits, engineReport, logBuffReplay } from "./logcheck.ts";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
@@ -129,7 +129,9 @@ export function castsRecords(data: GameData, fx: LogFixture, f: ViewFilter & { r
     // The first landing's other paths (LoggedCast.paths) and a past-channel opening (LoggedCast.pastChannel): placementwords.ts.
     const paths = f.rules && c.paths?.length ? `  [${pathsWords(c)}]` : "";
     const channel = f.rules && c.pastChannel ? `  [${pastChannelWords(c)}]` : "";
-    lines.push({ kind: "CAST", t: c.start, order: 1, operator: c.operator, name: label(data, c.operator), skill: c.group, castKind: c.kind, key: c.key, rule: c.chosen?.rule ?? "-", text: `CAST   ${label(data, c.operator)} ${shortSkill(c.group)}${c.kind ? ` (${c.kind})` : ""} key ${shortSkill(c.key)}${f.rules && c.chosen ? `  [${choiceWords(c.chosen)}]` : ""}${paths}${channel}` });
+    // Why its first landing didn't join the key's running cast (LoggedCast.notJoined; round 30, the round-31 Tangtang report point 1).
+    const refused = f.rules && c.notJoined ? `  [${notJoinedWords(c)}]` : "";
+    lines.push({ kind: "CAST", t: c.start, order: 1, operator: c.operator, name: label(data, c.operator), skill: c.group, castKind: c.kind, key: c.key, rule: c.chosen?.rule ?? "-", text: `CAST   ${label(data, c.operator)} ${shortSkill(c.group)}${c.kind ? ` (${c.kind})` : ""} key ${shortSkill(c.key)}${f.rules && c.chosen ? `  [${choiceWords(c.chosen)}]` : ""}${paths}${channel}${refused}` });
   }
   // What the realignment by value decided for a cast's key (Placement.realign, round 18): moved, or left and why.
   if (f.rules)
