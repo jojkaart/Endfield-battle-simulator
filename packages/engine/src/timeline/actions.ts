@@ -169,12 +169,13 @@ export function runTriggers(ctx: TimelineContext, state: TimelineState, initial:
         const heldNow = inStop !== "runs" ? heldFromNow(st, e.frame, inStop === "ultimates") : 0;
         st = { ...st, triggerState: { ...st.triggerState, [key]: { readyAt: e.frame + cooldown + heldNow, count: (ts?.count ?? 0) + 1, ...(world ? { world: true as const } : {}) } } };
         if (castKey) st = { ...st, triggerState: { ...st.triggerState, [castKey]: { readyAt: 0, count: (st.triggerState[castKey]?.count ?? 0) + 1 } } };
-        if (t.delay) {
+        // Delayed, or at the event's frame after that frame's hits (afterHits with delay 0).
+        if (t.delay || t.afterHits) {
           // A detached trigger's actions are the cast's own until their launch.
           const cast = e.type === "cast" && e.cast !== undefined && (!t.detached || t.launch !== undefined) ? { cast: { operator: e.operator, index: e.cast } } : undefined;
           const launch = t.detached && t.launch !== undefined && cast ? { detached: true as const, launchAt: e.frame + t.launch } : {};
           // On its cast's operator's clock (as the cast's hits), else its owner's.
-          st = schedule(st, [{ kind: "action", frame: e.frame + t.delay, clock: { operator: cast?.cast.operator ?? owner }, owner, trigger: t.id, event: e, origin, ...cast, ...launch, ...(t.awaited ? { awaited: true } : {}), ...(t.afterHits ? { afterHits: true } : {}) }]);
+          st = schedule(st, [{ kind: "action", frame: e.frame + (t.delay ?? 0), clock: { operator: cast?.cast.operator ?? owner }, owner, trigger: t.id, event: e, origin, ...cast, ...launch, ...(t.awaited ? { awaited: true } : {}), ...(t.afterHits ? { afterHits: true } : {}) }]);
           continue;
         }
         const r = runActions(ctx, st, t, owner, e, origin, atEvent);

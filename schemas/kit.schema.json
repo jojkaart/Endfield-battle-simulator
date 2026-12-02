@@ -1229,7 +1229,7 @@
           },
           "afterHits": {
             "type": "boolean",
-            "description": "With delay: at its frame the actions run after the hits landing then (default: before them). The game runs a skill's clips starting on one frame in file order: a clip listed after the damage clip it starts with takes this."
+            "description": "With delay: at its frame the actions run after the hits landing then (default: before them). The game runs a skill's clips starting on one frame in file order: a clip listed after the damage clip it starts with takes this. With delay 0: at the event's own frame, after its hits."
           },
           "detached": {
             "type": "boolean",

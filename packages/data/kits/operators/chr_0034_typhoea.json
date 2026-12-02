@@ -686,6 +686,8 @@
         "reaction": false
       },
       "by": "self",
+      "delay": 0,
+      "afterHits": true,
       "do": [
         {
           "kind": "timeDilation",
@@ -696,7 +698,7 @@
           }
         }
       ],
-      "note": "The 5th arrow's hit-stop: floating_attack5_01_projhit (timeline action 1, frame 0, after its damage at action 0) creates buff_chr_0034_typhoea_normal_skill_hitstop on her when she's controlled (CheckMainCharacterCondition), a 0.35 s TimeDilationAction (layer 0) at ×0.135 whose effectTargets are its source (her) and the context's target (the enemy hit): 10 frames, 7.6 held (efsim gamedata curve buff_chr_0034_typhoea_normal_skill_hitstop). It holds her own clock (the hover's end, frame 15 + 8: end_5; the shot's own end, so her next press) and the enemy's (the burst's 0.35 s timer on it, enemyDelay 10 + 8: the burst 0.60–0.72 s after an early-logged arrow). Off-field: no hit-stop (the plain arrow)."
+      "note": "The 5th arrow's hit-stop: floating_attack5_01_projhit (timeline action 1, frames 0–3, after its action 0 at frame 0: the burst's buff, the SP, the damage; afterHits with delay 0, so after the burst's landing at the arrow's frame, whose damage it holds) creates buff_chr_0034_typhoea_normal_skill_hitstop on her when she's controlled (CheckMainCharacterCondition), a 0.35 s TimeDilationAction (layer 0) at ×0.135 whose effectTargets are its source (her) and the context's target (the enemy hit): 10 frames, 7.6 held (efsim gamedata curve buff_chr_0034_typhoea_normal_skill_hitstop). It holds her own clock (the hover's end, frame 15 + 8: end_5; the shot's own end, so her next press) and the enemy's (the burst's 0.35 s timer on it, enemyDelay 10 + 8: the burst 0.60–0.72 s after an early-logged arrow). Off-field: no hit-stop (the plain arrow)."
     },
     {
       "id": "chain_start",

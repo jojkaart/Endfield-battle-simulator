@@ -462,7 +462,10 @@ export interface KitTrigger {
    * start on one frame in their file order, which differs by skill: a
    * FinishBuff clip listed after the damage clip it starts with (Yvonne's
    * end strike [28–60] then [28–31]) takes this; one listed before (Mi Fu's
-   * normalskill_2 [24–24]) doesn't.
+   * normalskill_2 [24–24]) doesn't. With `delay` 0: at the event's own frame,
+   * after the hits landing then (Typhoeus's 5th arrow's hit-stop, its
+   * projectile's clip [0–3] after the damage clip [0–0], after the Power
+   * Shot burst's landing at the arrow's frame).
    */
   readonly afterHits?: boolean;
   /** Delayed actions of a cast event happen even if the cast is cut short. */
