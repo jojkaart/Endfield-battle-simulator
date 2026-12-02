@@ -37,7 +37,7 @@ describe("unlogged tails (0c14's Rossi)", () => {
     expect(kept.length).toBeGreaterThan(0);
     for (const k of kept) {
       expect(replay.tailCuts.some((c) => c.cast === k.cast)).toBe(false);
-      expect(k.why).toMatch(/logged hit|away stretch|last hit|another cast's|new run of|lost the landing/);
+      expect(k.why).toMatch(/logged hit|away stretch|last hit|another cast's|new run of|lost the landing|rounds \(one replay each\) were used/);
     }
     // Under `kept` the cut's rule doesn't run: no guard to report.
     expect(logBuffReplay(data, fx, undefined, { assume: { "unlogged-tails": "kept" } }).replay.tailsKept).toEqual([]);
