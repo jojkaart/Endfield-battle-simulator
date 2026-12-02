@@ -10,6 +10,7 @@ import {
   kitBuffKey,
   castsJson,
   eventLagsView,
+  castGapsView,
   stackView,
   followUpsView,
   awayView,
@@ -297,6 +298,12 @@ export default command({
                 [--json]                  Instead: a JSON line per line (castsRecords: kind, t, operator, skill,
                                           key, rule, the hit's cast and slot, its join, the text)
                 [--from s] [--to s]       Only this window (seconds); --operator: only these operators' hits, casts
+  efsim zmdlogs casts --gaps <op> <fixture…|--all>  An operator's placed casts across fights: per landing key (cast,
+                                          event, index, after which cast) its lag from its own cast's first landing
+                                          and from the operator's previous cast's first landing, each anchor's range
+                                          and spread, the tighter marked: a lag constant from the previous cast and
+                                          varying from its own is the log's grain (a hit-stop) moving the anchor
+                                          (--verbose each landing; keys with 2+ landings)
   efsim zmdlogs casts --event-lags <fixture…|--all>  Each operator's logged cast events against their casts' placed
                                           starts, per skill kind: n, median, 10–90%, min–max of the lag (log time;
                                           the median in world time too): a press's log time against a kit frame is
@@ -601,6 +608,7 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     period: { type: "string" },
     gap: { type: "string" },
     "event-lags": { type: "boolean", default: false },
+    gaps: { type: "string" },
     "against-starts": { type: "string" },
     targets: { type: "boolean", default: false },
     controls: { type: "boolean", default: false },
@@ -883,6 +891,14 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     }
     if (sub === "timing") {
       return timingReport(data, args.slice(1), { assumed: values.assumed, singles: values.singles, verbose: values.verbose, ...(values.top !== undefined ? { top: Number(values.top) } : {}), assume, progress });
+    }
+    if (sub === "casts" && values.gaps !== undefined) {
+      // Round 32 (the round-33-typhoeus report point 2): each landing against its own cast and the previous one.
+      const named = args.slice(1);
+      if (!named.length && !values.all) throw new Error("zmdlogs casts --gaps <operator> takes fixtures (ids such as fc63) or --all (every verified and pending development log with the operator)");
+      if (named.length && values.all) throw new Error("zmdlogs casts --gaps: fixtures or --all, not both");
+      const op = operatorNamed(data(), values.gaps);
+      return castGapsView(data(), devFixtures(named.length ? { ids: named } : { withOperators: [op] }), op, { verbose: values.verbose, progress });
     }
     if (sub === "casts" && values["event-lags"]) {
       // Round 22 (the barrage-array report point 3): the log's cast events against the placed starts, over logs.

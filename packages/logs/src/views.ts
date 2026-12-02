@@ -23,14 +23,14 @@ import { batchOrder, loggedCastFates, loggedPoiseBatch, ultimateEventRead } from
 import type { HitRecord } from "./hitexport.ts";
 import { FACTOR_STRETCH, factorStretches } from "./buildoffsets.ts";
 import { clockAt, clockReaches, holdPins, loggedBreaks, statusLanes, type ClockWhy, type HoldBound, type PlacedHolds } from "./holds.ts";
-import type { AppliedStop, KitWindow, TracedStatus, TriggerTrace } from "./replayrecord.ts";
+import type { AppliedStop, TracedStatus, TriggerTrace } from "./replayrecord.ts";
 import { CAST_SLACK_MS, castFrames, castTimeStops, distinctCasts, placeHits, settleCheck, ultimateOverlaps, type LoggedCast, type PlacedJoin, type PlacedTwin, type TimeStop } from "./logcasts.ts";
 import { choiceWords, inTurnWords, joinWords, lateJoin, notJoinedWords, pastChannelWords, pathsWords, twinWords } from "./placementwords.ts";
-import { buffLanes, castEventPlace, controlSourceText, controlSpans, eventPlaceText, loggedStaggerSpans, replayTimeStops, tickReadNote, type BuffLane } from "./query.ts";
+import { castEventPlace, controlSourceText, controlSpans, eventPlaceText, loggedStaggerSpans, replayTimeStops, tickReadNote } from "./query.ts";
 import { checkLog, corrosionRamp, engineHits, engineReport, logBuffReplay } from "./logcheck.ts";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { stageFactorAt } from "./stage.ts";
-import { stageNote, teamBuffNames, type KillKind, type TotalsComparison, type TotalsCrit, type TotalsShares } from "./enginecheck.ts";
+import { stageNote, type KillKind, type TotalsComparison, type TotalsCrit, type TotalsShares } from "./enginecheck.ts";
 import { kindsAggregate, type KindShare } from "./onesided.ts";
 import { batchDecision, batchDisagreements, deathDecisions, decisionText, landingsOf, lostDecision, replayDecisions } from "./decisionsview.ts";
 import { lostFacts } from "./lostfacts.ts";
@@ -39,6 +39,8 @@ import { triggerStartLines } from "./triggerstarts.ts";
 import { spLines, topUpLines } from "./spview.ts";
 import { pressLogged, windowLines } from "./windowsview.ts";
 import { fixtureData } from "./fixturedata.ts";
+import { lanePairLines } from "./kitlanes.ts";
+import { damageSides } from "./damageclock.ts";
 
 /** A time window and operator filter of a view (ms; operator ids). */
 export interface ViewFilter {
@@ -163,7 +165,9 @@ export function castsRecords(data: GameData, fx: LogFixture, f: ViewFilter & { r
       continue;
     }
     const p = placement.hits.get(h);
-    const where = p ? `${shortSkill(p.cast.group)}@${s(p.cast.start)} #${p.index}${p.frame !== undefined ? ` frame ${p.frame}` : ""}${p.sameAs ? " (same landing as another enemy's)" : ""}` : parseReactionEvent(h.event) ? "a status event" : "unplaced";
+    // A delayed hit's slot frame is its logged one (PlacedHit.frame: the kit frame plus KitHit.enemyDelay; round 32).
+    const delay = p?.frame !== undefined && p.hits.length && p.hits.every((k) => k.enemyDelay !== undefined && k.enemyDelay === p.hits[0]?.enemyDelay) ? (p.hits[0]?.enemyDelay ?? 0) : 0;
+    const where = p ? `${shortSkill(p.cast.group)}@${s(p.cast.start)} #${p.index}${p.frame !== undefined ? ` frame ${p.frame}${delay ? ` (logged: kit frame ${p.frame - delay} + delay ${delay})` : ""}` : ""}${p.sameAs ? " (same landing as another enemy's)" : ""}` : parseReactionEvent(h.event) ? "a status event" : "unplaced";
     // Whose skill the log credits the hit's Stagger to (LogHit.poise.origin), where that isn't the hit's own key or cast:
     // a projectile's or an entity's skill (Si's bursts by the stroke or Inksoul behind them).
     const origin = h.poise?.origin;
@@ -626,7 +630,8 @@ export function replayView(data: GameData, fx: LogFixture, f: ReplayViewFilter =
   }
   // Each logged run of a kit buff beside the replay's nearest window start (round 16, slots-and-paths report point 2).
   const pairs = [
-    ...(f.againstLanes ? (f.buffs ?? []).flatMap((spec) => lanePairLines(data, fx, replay, spec, f)) : []),
+    // Where the ends differ, the holder's hits over the disputed span read by their damage (round 32).
+    ...(f.againstLanes ? (f.buffs ?? []).flatMap((spec) => lanePairLines(data, fx, replay, spec, f, damageSides(data, fx, replay, placement ?? placeHits(data, fx, f.assume ?? {})))) : []),
     // Round 22 (the Estella-Akekuri report point 3): a traced trigger's firings against the log's starts of a game buff.
     ...(f.againstStarts ? triggerStartLines(data, fx, replay, (f.trace ?? []).filter((x) => x.startsWith("trigger:")).map((x) => x.slice("trigger:".length)), f.againstStarts, f) : []),
   ];
@@ -643,111 +648,6 @@ export function replayView(data: GameData, fx: LogFixture, f: ReplayViewFilter =
   const control = controlSourceText(controlSpans(data, fx, placement ?? placeHits(data, fx)), fx);
   const head = `${fx.id}: the replay (buffreplay.ts); times in s. ${replay.brokenAt !== null ? `It stopped at ${s(msOf(replay.brokenAt))} s. ` : ""}${control}${flagged}${beforeCooldown}${lostText}${cutting}LAND its landings ([pinned]: at the logged frame its cast pinned it to, which no stop or hold moves; the others where the kit's frames and the stops put them; [twin: …]: its logged hit the placement took for another target's landing of its slot, and the rule), NOLAND logged hits without one (and the step that dropped the pinned landing), EVENT the log's cast events and what the replay made of each, SKIP the logged casts it didn't make and why, FAILED / MISSED casts it couldn't make / made without the log, INFER hitless presses and casts it made from the listing, MADE casts made as another skill than placed, PATH chance jumps the listing decided, JUMPDROP / BOTHPATHS a kit jump its landings contradicted / kept with landings in its skipped part, BATCH a batched ms landed in another order than the log's Stagger bars, TAILCUT casts it ended early (TAILKEPT: a cast with an unlogged tail a guard of the cut kept whole, and which guard), LINK the team's Link stacks gained in a cast's step and those a cast took (MADE also: two casts of one operator at one frame), OPENER a combo's window opened inside its own slow-down that its press took, COOLDOWN a cast made before the replay's own cooldown had it ready, LOST a logged crit or reaction level no landing took, DEATH each target's death the replay made (its record: a logged kill, a kit's move logged after one; the target that dies where the statuses are per target)${f.trace?.length ? ", TRACE each change of a traced kit buff's expiry (or an enemy status's, a kit trigger's firings and ready frame, a kit stack's value) and the step that made it, LANE the log's runs of a traced status" : ""}${f.windows?.length ? ", WINDOW an operator's combo windows (what opened or refreshed each and when, an event the cooldown kept out, each end, its combos' ready frames, each press with the window it found)" : ""}${f.stops ? ", STOP the slow-downs the timeline applied against the log tools' stop list" : ""}${replay.spTopUps.length ? ", TOPUP a logged cast the replay's own SP couldn't pay (raised to its cost)" : ""}${f.sp ? ", SP each grant's operator and source (TimelineState.spGained) and each cast's spend, the team's SP after" : ""}`;
   return [head, render(lines), ...pairs, ...(f.targets ? ["", ...targetPassLines(data, targetPasses ?? [])] : [])].join("\n");
-}
-
-/** How far apart (ms) a logged run's start and a replay window's may be and still pair (lanePairs). */
-export const LANE_PAIR_MS = 3000;
-
-/** A logged run of a kit buff paired with the replay's window (lanePairs): either side may be missing. */
-export interface LanePair {
-  /** The run's start as the log has it (since, else its first listed hit), ms; null: a replay window no run pairs. */
-  readonly logged: number | null;
-  /** The window's start, ms; null: a logged run no window pairs. */
-  readonly replay: number | null;
-}
-
-/**
- * The log's runs of a kit buff against the replay's windows of it, by start: each run's since (the log keeps a
- * refreshed run's since) with the nearest window that starts a chain (KitWindow.replaces unset) within LANE_PAIR_MS,
- * each once, in time order; the rest on their own. A kit trigger fix's first check (round 16, slots-and-paths report
- * point 2: Fervent Morale's starts lined up by hand from `raw --buffs` and `replay --kit-buff` over five logs).
- */
-export function lanePairs(runs: readonly number[], windows: readonly number[]): LanePair[] {
-  // The closest pairs first (a run between two windows takes the nearer, not the first in time).
-  const candidates = runs.flatMap((r, i) => windows.flatMap((w, j) => (Math.abs(w - r) <= LANE_PAIR_MS ? [{ i, j, d: Math.abs(w - r) }] : []))).sort((a, b) => a.d - b.d || a.i - b.i);
-  const [runOf, windowOf] = [new Map<number, number>(), new Set<number>()];
-  for (const c of candidates) {
-    if (runOf.has(c.i) || windowOf.has(c.j)) continue;
-    runOf.set(c.i, c.j);
-    windowOf.add(c.j);
-  }
-  const out: LanePair[] = runs.map((r, i) => ({ logged: r, replay: runOf.has(i) ? (windows[runOf.get(i) as number] as number) : null }));
-  for (const [j, w] of windows.entries()) if (!windowOf.has(j)) out.push({ logged: null, replay: w });
-  return out.sort((a, b) => (a.logged ?? a.replay ?? 0) - (b.logged ?? b.replay ?? 0));
-}
-
-/** `replay --kit-buff <spec> --against-lanes`: a kit buff's logged runs at an operator against the replay's windows. */
-function lanePairLines(data: GameData, fx: LogFixture, replay: BuffReplay, spec: string, f: ViewFilter): string[] {
-  const [buff, at] = spec.split("@") as [string, string | undefined];
-  const owner = buff.split(":")[0] ?? "";
-  const operator = at ?? owner;
-  const logged = new Set(teamBuffNames(data, fx).ofKitBuff.get(buff) ?? []);
-  // The runs of its logged names from its owner, on the operator's hits (a debuff: on anyone's).
-  const runs = buffLanes(fx).filter((l) => logged.has(l.buff) && (l.source === null || l.source === owner) && (l.hitters.includes(operator) || at === undefined));
-  const starts = [...new Set(runs.map((l) => l.since ?? l.firstListed))].filter((t) => inWindow(f, t));
-  const all = replay.kitWindows(buff, operator);
-  // A chain's start, or a refresh where the log starts a run of its own (a new since there: round 19).
-  const startsRun = (w: KitWindow) => w.replaces === undefined || starts.some((t) => Math.abs(t - w.start) <= LANE_END_MS);
-  const windows = all.filter((w) => startsRun(w) && inWindow(f, w.start)).map((w) => w.start);
-  const pairs = lanePairs(starts, windows);
-  const both = pairs.filter((p) => p.logged !== null && p.replay !== null).map((p) => (p.logged as number) - (p.replay as number)).sort((a, b) => a - b);
-  const mid = both.length ? both[Math.floor((both.length - 1) / 2)] : undefined;
-  const ends = pairs.map((p) => laneEnds(p, runs, all));
-  const differ = ends.filter((e) => e?.differ).length;
-  const endText = (e: LaneEnds | null) => {
-    if (!e) return "";
-    const log = e.log ? `log last listed ${s(e.log.last)}${e.log.unlisted !== null ? `, unlisted from ${s(e.log.unlisted)}` : ", listed to the fight's end"}` : "";
-    const rep = e.replay ? `replay to ${e.replay.end === Infinity ? "the end" : s(e.replay.end)} (${e.replay.why})` : "";
-    return `; ends: ${[log, rep].filter(Boolean).join("; ")}${e.differ ? `  ← ENDS DIFFER: ${e.differ}` : ""}`;
-  };
-  return [
-    "",
-    `${buff} at ${label(data, operator)}: the log's runs (since; its logged names ${[...logged].join(", ") || "none"}) against the replay's windows that start a chain (a refresh keeps the log's since; one where the log starts a run of its own starts one too), nearest start within ${LANE_PAIR_MS / 1000} s; ${both.length} paired${mid !== undefined ? `, median log − replay ${mid >= 0 ? "+" : ""}${s(mid)} s` : ""}, ${pairs.filter((p) => p.replay === null).length} log only, ${pairs.filter((p) => p.logged === null).length} replay only; each side's end (the log's last listing and its next hit without it, the replay chain's end and why), ${differ} pair(s) whose ends differ by more than ${LANE_END_MS} ms`,
-    ...pairs.map((p, i) => (p.logged !== null && p.replay !== null ? `  ${s(p.logged).padStart(7)}  log since ${s(p.logged)}, replay from ${s(p.replay)} (${p.logged - p.replay >= 0 ? "+" : ""}${s(p.logged - p.replay)} s)` : p.logged !== null ? `  ${s(p.logged).padStart(7)}  log since ${s(p.logged)}, no replay window near` : `  ${s(p.replay as number).padStart(7)}  replay from ${s(p.replay as number)}, no logged run near`) + endText(ends[i] ?? null)),
-  ];
-}
-
-/** How far (ms) the replay's end may fall outside the log's last listing and its next hit without the buff and still agree (laneEnds). */
-export const LANE_END_MS = 300;
-
-/** A lane pair's ends (laneEnds): the log's run (last listed hit, next hit without it) and the replay's chain (its last window's end, why). */
-export interface LaneEnds {
-  readonly log: { readonly last: number; readonly unlisted: number | null } | null;
-  readonly replay: { readonly end: number; readonly why: string } | null;
-  /** Why the two ends differ (the replay's end before the log's last listing, or past its next hit without it, by more than LANE_END_MS); absent: they agree or a side is missing. */
-  readonly differ?: string;
-}
-
-/**
- * Each side's end of a lane pair (round 19, the Camille report point 4: `--against-lanes` paired starts only, and the
- * question was where each run ends): the log's run with that since (its last listed hit, the next hit of its holder
- * without it), the replay's chain from that window (each refresh followed: KitWindow.replaces) to its last window's end
- * and why it ended (ran out; ended early: a purge, a use, a target loss or a cut; the fight's end).
- */
-export function laneEnds(p: LanePair, runs: readonly Pick<BuffLane, "since" | "firstListed" | "lastListed" | "nextUnlisted">[], windows: readonly KitWindow[]): LaneEnds | null {
-  const mine = p.logged === null ? [] : runs.filter((l) => (l.since ?? l.firstListed) === p.logged);
-  const last = mine.length ? mine.reduce((a, b) => (b.lastListed > a.lastListed ? b : a)) : null;
-  // A refresh the log shows as a run of its own (a new since there) ends this pair's chain.
-  const otherStarts = runs.map((l) => l.since ?? l.firstListed).filter((t) => t !== p.logged);
-  let w = p.replay === null ? undefined : windows.find((x) => x.start === p.replay);
-  let refreshed: number | undefined;
-  for (let next = w && windows.find((x) => x.replaces === w?.start); w && next; next = windows.find((x) => x.replaces === w?.start)) {
-    const at = next.start;
-    if (otherStarts.some((t) => Math.abs(t - at) <= LANE_END_MS)) {
-      refreshed = at;
-      break;
-    }
-    w = next;
-  }
-  const log = last ? { last: last.lastListed, unlisted: last.nextUnlisted } : null;
-  const rep = w ? { end: refreshed ?? w.end, why: refreshed !== undefined ? "refreshed where the log starts its next run" : w.end === Infinity ? "to the fight's end" : w.expired ? "ran out" : "ended early: a purge, a use, a target loss or a cut" } : null;
-  if (!log && !rep) return null;
-  let differ: string | undefined;
-  if (log && rep) {
-    if (rep.end < log.last - LANE_END_MS) differ = `the replay's end comes ${s(log.last - rep.end)} s before the log's last listing`;
-    else if (log.unlisted !== null && rep.end > log.unlisted + LANE_END_MS) differ = `the replay keeps it ${rep.end === Infinity ? "to the end" : `${s(rep.end - log.unlisted)} s`} past the log's next hit without it`;
-  }
-  return { log, replay: rep, ...(differ ? { differ } : {}) };
 }
 
 const isStaggered = (h: Pick<LogHit, "effects">) => h.effects.some((e) => /poise_break/.test(e.buff));

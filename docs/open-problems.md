@@ -29,6 +29,17 @@ doesn't hide a kit error; its fit goes into the fixture's
 and dropped keeps its diff in [docs/tried/](tried/README.md), named here
 with its measure, so it can be measured again later.
 
+A buff the log stops listing is checked by damage before it's called
+absent in the game: the export drops entries (round 33, Arcane: round 31
+ranked "Solemn Phalanx's INT buffs run once" as an item, wrote in-game
+test 118 and named a data mechanism, from the listing alone; the damage
+had them on in all three fights). `efsim zmdlogs kit-lanes --kit-buff
+owner:id <fixture…|--all>` reads each ENDS DIFFER span by the holder's
+damage ("on in the game, the export stopped listing it"), `zmdlogs
+listing <fixture…|--all>` where a log's listing thins out, `zmdlogs clock
+--kit-buff owner:id --by-damage` per instance. An item resting on a
+listing names that check under "ruled out" or "still possible".
+
 A "still possible" names the smallest state that differs between the
 log and the replay (a combo's window at the press, an operator's SP
 before a cast, a buff's end) beside the mechanism that might make it

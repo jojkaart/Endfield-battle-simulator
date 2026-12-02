@@ -81,7 +81,7 @@ describe("the replay's decisions", () => {
       { since: 8000, firstListed: 8000, lastListed: 9000, nextUnlisted: 9400 },
     ];
     const windows = [{ start: 1000, end: 3000, expired: false }, { start: 3000, end: 8000, expired: false, replaces: 1000 }, { start: 8000, end: 9200, expired: true, replaces: 3000 }];
-    expect(laneEnds({ logged: 1000, replay: 1000 }, runs, windows)).toEqual({ log: { last: 5000, unlisted: 5500 }, replay: { end: 8000, why: "refreshed where the log starts its next run" }, differ: expect.stringMatching(/keeps it 2\.50 s past the log's next hit without it/) as unknown as string });
+    expect(laneEnds({ logged: 1000, replay: 1000 }, runs, windows)).toEqual({ log: { last: 5000, unlisted: 5500 }, replay: { end: 8000, why: "refreshed where the log starts its next run" }, differ: expect.stringMatching(/keeps it 2\.50 s past the log's next hit without it/) as unknown as string, span: { from: 5499, to: 8000, kind: "past" } });
     expect(laneEnds({ logged: 8000, replay: 8000 }, runs, windows)).toEqual({ log: { last: 9000, unlisted: 9400 }, replay: { end: 9200, why: "ran out" } });
     expect(laneEnds({ logged: null, replay: 1000 }, runs, [{ start: 1000, end: 2000, expired: true }])?.differ).toBeUndefined();
   });
