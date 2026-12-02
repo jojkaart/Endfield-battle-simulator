@@ -139,8 +139,14 @@ ultimate event at its stop's end, the stop a start there would make counted in w
 hit-stop as a kit action (TriggerAction `timeDilation`, clock.ts `dilateClocks`: the BuffData buff's curve and
 effectTargets, the owner's clock and the target's held by the frames it takes), her 5th arrow's now holding her next
 press too (the logs: her next grounded attack never under 25 frames after the burst); Last Rite's combo freeze as a
-2 s enemy hold dropped (her logs worse). Next: the data's other targeted dilations (the physical statuses' attacker
-freezes, buff_physical_do_crushed and kin; ultimates' layer-1 self-dilations), the Barrage Array tick the log drops inside the hit-stop,
+2 s enemy hold dropped (her logs worse). Done 2026-12-02 (round 35,
+docs/journal/2026-12-02-21-round-35-freezes-a-layer-1-dilation-holds-no-clock-the.md): the data's other targeted
+dilations decided from the logs: a layer-1 dilation that isn't a control holds no clock (a Crush's, Breach's or
+Shatter's on the attacker and the enemy: as engine assumption `physical-freeze` both readings measured worse,
+docs/tried/2026-12-02-physical-freeze-holds.diff; Last Rite's combo's, Si's Immobilization's dilation without the
+control; Mi Fu's ×1.25 self speed-up plays nothing faster; the ultimates' frame-0 ones are resets to scale 1). Next:
+d4fb's three Breaches listed 1.5–3.5 s past the replay's end, the perfect dodge's layer-1 freeze of the dodger in
+simulations (advance.ts), the Barrage Array tick the log drops inside the hit-stop,
 the basic chain after a combo by value (00ae, 9090, 2ca3: open-problems.md "As other kit hit").
 
 fc63's fight-wide stretch at 89.9–110.0 s (2026-11-28, docs/open-problems.md

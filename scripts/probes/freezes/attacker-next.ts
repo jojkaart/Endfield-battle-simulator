@@ -8,7 +8,12 @@
 // stacks consumed: up to 15 frames), her next press could come no sooner than that much later than without it: the
 // lower edges of the two distributions are the test (players mash; the minimum is what the game allows).
 //   node scripts/probes/freezes/attacker-next.ts [--rows]
-// Writes nothing. Development logs only.
+// Writes nothing. Development logs only. 2026-12-02 (main 57931b9): no group's gaps with a status sit above its gaps
+// without (Pogranichnik's battle skill → combo 1142–1512 ms with a Breach, 1627–2404 without; Mi Fu's
+// normalskill_2 → attack 1 655–1387 with, 1156–2112 without). Against the kit: a27b 32.47 s Mi Fu's attack 1 655 ms
+// after a 4-stack Crush (her mangle at frame 24, the skill's window at 28, attack 1's hit at 9: 433 ms unheld, 900 ms
+// held 14 frames, 767 ms even with no window); d4fb 112.35 s the Endministrator's attack 4 595 ms after a 4-stack
+// Crush (attack 4's first hit at frame 7: held, no sooner than 700 ms): not held.
 import { loadGameData } from "@efsim/data";
 import { devFixtures, placeHits, replayTimeStops, worldMs, operatorLabel } from "@efsim/logs";
 

@@ -13,7 +13,7 @@ import { FPS } from "../units.ts";
 import type { Clock, Origin, PendingHit, Stacks, TimelineContext, TimelineState } from "./state.ts";
 import { COMBO_WINDOW_FRAMES, LINK_FRAMES } from "./rules.ts";
 import { panelAt, skillCosts, timingOf } from "./context.ts";
-import { dilateClocks, endControl, freezeEnemy, heldFromNow, holdNewStatuses, physicalFreeze, spareOf } from "./clock.ts";
+import { dilateClocks, endControl, freezeEnemy, heldFromNow, holdNewStatuses, spareOf } from "./clock.ts";
 import { engineReading } from "../assumptions.ts";
 import { cooldownEnd, gainEnergy, gainSp, maxEnergy, rateProgress, rateReady, rebaseCooldowns, spGrantOf } from "./resources.ts";
 import { actionFrame, ownWindowSkills, playheadOf } from "./timing.ts";
@@ -122,11 +122,6 @@ export function runTriggers(ctx: TimelineContext, state: TimelineState, initial:
     // A control status that freezes the enemy stops its clock and every debuff on it (clock.ts freezeEnemy: the
     // control-immune, the evidence, the record an early end gives back from).
     if (engine && e.type === "status" && e.event.kind === "control" && e.event.freezes) st = freezeEnemy(ctx, st, e.event);
-    // A Crush's, Breach's or Shatter's own dilation (engine assumption physical-freeze: clock.ts physicalFreeze).
-    if (engine && e.type === "status") {
-      const freeze = physicalFreeze(ctx, e.event);
-      if (freeze) st = dilateClocks(ctx, st, e.event.operator, e.event.frame, freeze);
-    }
     // Lift and Knock Down deal no Stagger of their own beside the hit that applies them: the logs list one event on
     // both, its value the hit's (155 of 156 cases in 40 logs, 2026-11-11; Rossi's Lifts at 5, below any
     // 10 × (1 + AI/200)). The one exception (4e5e1390085e at 12219 ms: Estella's Lift 10 apart from her ultimate's 24)

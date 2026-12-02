@@ -10,7 +10,10 @@
 // and the enemy's tick series (holds.ts HOLD_SERIES). The count: the replay's status record at the hit's frame
 // (Crush and Breach: stacks consumed; a Shatter: its level), `?` where none pairs.
 //   node scripts/probes/freezes/physical-freeze.ts [ms after the hit, default 1500] [fixture id] [--quiet]
-// Writes nothing. Development logs only.
+// Writes nothing. Development logs only. 2026-12-02 (main 57931b9): 107 status hits (41 Crush, 21 Breach, 46
+// Shatter); one attacker row (her cast's landings rarely span her status: it comes with her cast's last hit; see
+// attacker-next.ts), others' casts at 4 stacks n 14, median +23 ms; the enemy's ticks at 4 stacks n 17, median +24 ms
+// (Rossi's bleed and Combustion, which a freeze doesn't hold anyway: not a test of the enemy's debuffs).
 import { loadGameData } from "@efsim/data";
 import { FPS } from "@efsim/engine";
 import { devFixtures, hitsOf, placeHits, replayTimeStops, worldMs, HOLD_SERIES, operatorLabel } from "@efsim/logs";
