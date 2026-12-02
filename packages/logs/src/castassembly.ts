@@ -1065,7 +1065,7 @@ export function assembleCasts(data: GameData, logged: LogFixture, placement: Pla
   const followUps = new Set(kits.flatMap((k) => k.skills.filter((s) => s.followUpOnly).map((s) => `${k.operator}|${s.skillId}`)));
   // Engine assumption listed-casts: with `inferred`, the casts the log shows only by a buff one of their hits alone gives.
   const listedCasts = readingOf(assume, "listed-casts") === "inferred";
-  const paths = valuePaths(data, kits, fx, listedPaths(data, kits, fx, castsBeforeLog(kits, fx, placement, silentExits(kits, fx, exitPresses(kits, fx, pullingPresses(kits, placement, castsFromBuffEnds(kits, placement, castsFromTriggerHits(data, fx, kits, castsFromBuffLanes(data, fx, kits, withLoggedCasts(replayedCasts(placement, fx).filter((c) => !followUps.has(`${c.operator}|${c.skillId}`)), fx, kits, data, castTimeStops(data, placement.casts, castFrames(placement))))))))))));
+  const paths = valuePaths(data, kits, fx, listedPaths(data, kits, fx, castsBeforeLogByNeeds(kits, fx, castsBeforeLog(kits, fx, placement, silentExits(kits, fx, exitPresses(kits, fx, pullingPresses(kits, placement, castsFromBuffEnds(kits, placement, castsFromTriggerHits(data, fx, kits, castsFromBuffLanes(data, fx, kits, withLoggedCasts(replayedCasts(placement, fx).filter((c) => !followUps.has(`${c.operator}|${c.skillId}`)), fx, kits, data, castTimeStops(data, placement.casts, castFrames(placement)))))))))))));
   return listedCasts ? castsFromSpBuffs(kits, fx, castsFromHitBuffs(kits, fx, paths)) : paths;
 }
 
@@ -1119,6 +1119,53 @@ export function castsBeforeLog(kits: readonly OperatorKit[], fx: Pick<LogFixture
         start = Math.min(shown - delayMs - (def.tickOnApply ? 0 : (def.every as number) * 1000), before);
       }
       added.push({ operator: kit.operator, key: skill.skillId, group: skill.skillId, skillId: skill.skillId, kind: skill.kind, start: Math.round(start), lastHit: Math.round(start), keepPrevious: false, landings: [], beforeLog: true });
+    }
+  }
+  return added.length ? [...added, ...casts] : [...casts];
+}
+
+/**
+ * Casts made before the log began that a listed buff shows by the buff it needs: a kit buff the log lists from its
+ * owner, which only the owner's triggers needing another of its kit buffs (`buffActive`) apply, that one applied by one
+ * cast trigger on one skill, listed before any cast of that skill the replay has (placed, or a logged cast event). The
+ * skill was cast before the log (a logged fight records every cast event of its own: Xaihi's battle skill is a hitless
+ * event): its timeline run before the log so the needed buff is up at the log's start (the cast trigger's delay and a
+ * frame before 0), as castsBeforeLog's. e30ba5d3b63a: Xaihi's Auxiliary Crystal Amp listed on Arcane from 4.12 s (her
+ * Final Strike at 3.91 s) and on Typhoeus from 11.25 s, Xaihi's combo (the crystal used up) at 10.58 s, her battle
+ * skill's first cast event at 14.96 s; bb809d7281ec and c6274a5b458b log the battle skill before their first Amp.
+ */
+export function castsBeforeLogByNeeds(kits: readonly OperatorKit[], fx: Pick<LogFixture, "hits" | "provenance">, casts: readonly ReplayedCast[]): ReplayedCast[] {
+  const added: ReplayedCast[] = [];
+  const needsOf = (p: unknown, out: string[] = []): string[] => {
+    if (Array.isArray(p)) for (const x of p) needsOf(x, out);
+    else if (p && typeof p === "object") for (const [k, v] of Object.entries(p)) if (k === "buffActive" && typeof v === "string") out.push(v); else needsOf(v, out);
+    return out;
+  };
+  for (const kit of kits) {
+    for (const def of kit.buffs) {
+      if (!def.gameBuff) continue;
+      const appliers = kit.triggers.filter((t) => allActions(t.do).some((a) => a.kind === "buff" && a.buff === def.id));
+      if (!appliers.length || appliers.some((t) => t.on.event === "cast")) continue;
+      // The kit buff every applier needs.
+      const needs = [...new Set(needsOf(appliers[0]?.if))].filter((n) => n !== def.id && appliers.every((t) => needsOf(t.if).includes(n)));
+      for (const need of needs) {
+        const openers = kit.triggers.filter((t) => t.on.event === "cast" && t.by === "self" && allActions(t.do).some((a) => a.kind === "buff" && a.buff === need));
+        const skills = [...new Set(openers.flatMap((t) => (t.on.event === "cast" ? (t.on.skills ?? []) : [])))];
+        if (openers.length !== 1 || skills.length !== 1) continue;
+        const opener = openers[0] as KitTrigger;
+        const skill = kit.skills.find((s) => s.skillId === skills[0] && !s.followUpOnly);
+        if (!skill) continue;
+        // Listed under names no other kit buff of the owner's has (Arcane's Susceptibilities share
+        // buff_common_affixes_vulnerable_*: a listing is no one buff's).
+        const names = new Set(loggedNames(fx, def));
+        if (kit.buffs.some((o) => o !== def && loggedNames(fx, o).some((n) => names.has(n)))) continue;
+        const listed = fx.hits.flatMap((h) => h.effects.filter((e) => names.has(e.buff) && e.source === kit.operator).map((e) => e.since ?? h.t));
+        if (!listed.length) continue;
+        const first = Math.min(...listed);
+        if ([...casts, ...added].some((c) => c.operator === kit.operator && c.skillId === skill.skillId && c.start <= first)) continue;
+        const start = -(((opener.delay ?? 0) + 1) * 1000) / FPS;
+        added.push({ operator: kit.operator, key: skill.skillId, group: skill.skillId, skillId: skill.skillId, kind: skill.kind, start: Math.round(start), lastHit: Math.round(start), keepPrevious: false, landings: [], beforeLog: true });
+      }
     }
   }
   return added.length ? [...added, ...casts] : [...casts];

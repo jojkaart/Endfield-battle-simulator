@@ -12,6 +12,7 @@ import { breakStops } from "./holds.ts";
 import { ultimateEventRead } from "./ultimateevent.ts";
 import { batchTargets, DEFAULT_AT_ONCE, readsTargets, type BatchHit } from "./targets.ts";
 import { fixtureData } from "./fixturedata.ts";
+import { valueFirings } from "./valuefirings.ts";
 
 /**
  * A logged cast whose next landing comes later than the key's landings span
@@ -739,7 +740,10 @@ function groupsOf(data: GameData, build: Build, panel: StatPanel, fx: LogFixture
       if (hits.length === 0) return [];
       const anchor = t.on.event === "cast" && t.on.skills?.length ? { skills: t.on.skills, delay: t.delay ?? 0 } : null;
       const fired = t.on.event === "hit" && t.on.decorations?.length ? decoratedHits(data, fx, t.on.decorations, t.by === "self" ? build.operator : null) : t.on.event === "physicalStatus" ? statusHits(fx, t.on.statuses, t.by, build.operator) : undefined;
-      const firedAt = fired?.map((h) => h.t + msOf(t.delay ?? 0));
+      // And the firings the log shows by the trigger's hit's value alone (valuefirings.ts: Tangtang's early rogue wave
+      // after a dive that hit nothing).
+      const byValue = fired ? valueFirings(data, fx).filter((f) => f.owner === build.operator && f.trigger.id === t.id).map((f) => f.fired) : [];
+      const firedAt = fired ? [...fired.map((h) => h.t), ...byValue].sort((a, b) => a - b).map((ms) => ms + msOf(t.delay ?? 0)) : undefined;
       return [{ id: `trigger:${t.id}`, skillId, kind: null, anchor, ...(firedAt ? { firedAt } : {}), hits, scales: scales(skillId, hits), ranges: ranges(skillId, hits), bounds: bounds(skillId, hits) }];
     }),
   ];
@@ -2109,6 +2113,9 @@ function allHits(groups: readonly Group[], key: string): KitHit[] {
   return groups.flatMap((g) => g.hits.filter((h) => h.events.includes(key)));
 }
 
+/** How many frames before a trigger's logged firing its landing's start may be read (the log's ms grain: choose). */
+const FIRED_GRAIN_FRAMES = 4;
+
 /** How far a cast's start may be from its anchor's (a skill's own cast placed from another key, or the skill a trigger fires on). */
 const ANCHOR_MS = 1500;
 
@@ -2141,7 +2148,14 @@ function choose(candidates: readonly Group[], h: LogHit, starts: ReadonlyMap<str
     const own = !g.anchor && !g.firedAt;
     const refs = (g.anchor ? g.anchor.skills.flatMap((s) => (starts.get(s) ?? []).map((t) => t + msOf((g.anchor as { delay: number }).delay))) : (g.firedAt ?? starts.get(g.id) ?? [])).filter((r) => !own || !claimed(g, r));
     for (const r of refs) {
-      const d = Math.abs(start - r);
+      // A trigger fired by a logged event (`firedAt`) lands nothing before that event (94e292004a54: the stares before
+      // Tangtang's early rogue wave at 38.32 s are her ultimate's, not the dive trigger's), within the log's grain (a
+      // logged ms holds landings up to three frames apart: b7b3762d5da8's first Riot Bringer spout puts its firing 44 ms
+      // before Arcane's logged dive).
+      if (g.firedAt && start < r - msOf(FIRED_GRAIN_FRAMES)) continue;
+      // Its landings after the firing, in the world's time: the stops between held them (24956b97f14e: Tangtang's Riot
+      // Bringer Waterspouts 2.66 s after her 42.21 s dive, across Arcane's ultimate stop and Liino's combo slow-down).
+      const d = g.firedAt && start > r ? worldMs(r, start, stops) : Math.abs(start - r);
       if (d <= ANCHOR_MS && (!best || d < best.d)) best = { g, d, r };
     }
   }

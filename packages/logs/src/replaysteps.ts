@@ -3,7 +3,7 @@
 // order the replay takes them at one frame (stepRank). Its own module (improvement round 8, round 5's parked point 12):
 // a new kind of step is an edit here and one branch in replayOnce.
 
-import { FPS, replayEvent, targetDies, type BattleEvent, type EventLanding, type TargetDeathOptions, type TimelineContext, type TimelineState } from "@efsim/engine";
+import { FPS, replayEvent, targetDies, type BattleEvent, type EventLanding, type KitTrigger, type TargetDeathOptions, type TimelineContext, type TimelineState } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import type { ReplayedCast } from "./castassembly.ts";
 
@@ -152,6 +152,8 @@ export interface ReplayEventStep {
   /** A death's why (targets.ts TargetDeath.why: the logged kill or move it stands for) and its moves' operators, for BuffReplay.deaths. */
   readonly why?: string;
   readonly operators?: readonly string[];
+  /** Only these triggers run on it (engine replayEvent `only`): an event the log shows by one trigger's hit (valuefirings.ts). */
+  readonly only?: (t: KitTrigger) => boolean;
 }
 
 /** A target's death as a replay event (targets.ts targetDeaths: its landings the moves' logged hits). */
@@ -161,7 +163,7 @@ export function deathEvent(frame: number, why: string, landings: readonly EventL
 
 /** Runs a log-driven event step at the state's frame: a death by targetDies (its options), any other by replayEvent. */
 export function runEventStep(ctx: TimelineContext, st: TimelineState, e: ReplayEventStep): TimelineState {
-  return e.death ? targetDies(ctx, st, st.frame, e.landings, e.death) : replayEvent(ctx, st, st.frame, e.make, e.landings);
+  return e.death ? targetDies(ctx, st, st.frame, e.landings, e.death) : replayEvent(ctx, st, st.frame, e.make, e.landings, e.only);
 }
 
 /**

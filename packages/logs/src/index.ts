@@ -24,6 +24,7 @@ export * from "./replaycrits.ts";
 export * from "./castassembly.ts";
 export * from "./entityevents.ts";
 export * from "./choices.ts";
+export * from "./valuefirings.ts";
 export * from "./ultimateevent.ts";
 export * from "./holdinputs.ts";
 export * from "./replayrun.ts";

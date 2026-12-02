@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 232 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 233 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -44,6 +44,73 @@ stretches").
 
 **Left:** the early windows ask more hidden hold than the placement's least total gives (802e 4.33 s, 9a80 6.83 s), and
 why the listed own buffs created inside a combo don't show the same 0.4 s plainly (brackets as wide as the effect).
+
+## 2026-12-01: Round 30, team buffs: Tangtang's dive that hit nothing, Xaihi's crystal before the log
+
+**Goal:** accuracy round 30's "team buffs and Arts readings the 1.7 logs list and the replay lacks" (Arcane, Tangtang,
+Xaihi): 94e2's Tangtang (−6.6%), e30b's Xaihi Amp (−10.3% on Typhoeus), 2495's Nature at 45–53 s, c627's replay-only
+battle-skill shots, test 33's Corrosion readings. Base main 13c7fd2, beside the Holds and Stages agents.
+
+**Found:**
+- **Tangtang's early rogue wave after a dive that hit nothing (six logs).** 94e2's "ultimate first hit ×17.5 the
+  reading" at 38.32 s is the early rogue wave (700% against a stare tick's 40%), which the kit makes only after a dive
+  by the controlled operator; no dive is logged. The game's listener (buff_chr_0027_tangtang_ultskill_buff) is
+  abilityEvent 104 with decorate mask 1024 and its enemy check switched off (its abilityEvent 13 "deals damage"
+  handler is disabled): a dive that hits nothing ends the stare. Six development logs have such a wave with no logged
+  dive (2495, 7910, 94e2, 9c13, c627, c703; c703's carries the wave's Stagger 20), three log the dive (b7b3, c703 44.69
+  and 129.29 s). The replay ran the stare on (stares and the plain wave replay-only) and placed the Riot Bringer
+  Waterspouts as a battle skill: shots replay-only (c627's 61.2 s "cast gap", 94e2's 38.97 s), the spouts ×1.14–1.47
+  low (no dmg_up_water_ult), and a Bonekrusha layer used up that the game kept (94e2's 43.76 s battle skill has two
+  layers, ×1.176). The brief's will_susc lead was a misread: the replay applies it; the log lists will_dmg twice per
+  application (an effects-0 twin lane).
+- **Xaihi's crystal before the log (e30b).** Her Auxiliary Crystal Amp is listed on Arcane from 4.12 s (Arcane's Final
+  Strike at 3.91 s) and on Typhoeus from 11.25 s, her combo (the crystal used up) at 10.58 s, her first battle-skill
+  event at 14.96 s: she cast it before the log began. bb80 and c627 log the battle skill before their first Amp.
+- **Test 33 (fc63's and e30b's Corrosion):** `window-reaction` `applied` over every log: e30b −9.3 → −19.6%, 9a80
+  worse, fc63 mismatch 179 → 94, a hold-out much worse: not the default. e30b needs Cryst from its first touch and
+  Nature from its second, both after the same kind of Corrosion; the first's window also had Xaihi's Cryst hit before
+  the Corrosion, so "the window's first opener" is a candidate reading (open-problems, test 33's section).
+- **2495's Nature at 45–53 s** stays after the fix (the log's Nature on the enemy before Arcane's 46.01 s touch, a
+  non-Nature at 52.07 s): Tower 24's conversion after the Shatter is the first candidate, the Stages agent's question.
+
+**Done:** packages/logs valuefirings.ts (a decorated-hit trigger's firing the log shows by its hit's value: the hit
+under a skill's key whose value fits the trigger's multiplier over the key's lowest peer better than any skill hit's,
+no logged decorated hit before it): the placement fires the trigger group there (logcasts.ts groupsOf `firedAt`;
+choose: a fired group lands nothing before its firing, and its landings are measured from it in the world's time), the
+replay makes the event (a log-driven step only that trigger runs on, replaysteps.ts `only`; the group's placed landings
+pinned). The kit's Riot Bringer spouts are `detached` (Waterspout entities: a finisher no longer ends their cast in the
+placement). castassembly.ts castsBeforeLogByNeeds (a kit buff listed from its owner, only applied by triggers needing a
+buff one cast trigger of one skill applies, under names no other kit buff of the owner's has, before any cast of that
+skill: cast before the log). tests/value-firings.test.ts.
+
+**Measured** (`measure --base 13c7fd2`, the final code c4b9717): development plain 83.2 → 83.7%, mismatch 4.1 → 4.0%,
+mean |damage error| 1.8 → 1.7%, as other kit hit 200 → 85; 6 better (2495 −6.3 → −4.5%, 94e2 mismatch 28 → 1 and −6.6 →
+−6.0%, 9c13 −0.6 → +0.3%, c627 −4.5 → −0.7%, c703 −2.3 → −0.6% plain 661 → 699, e30b plain 140 → 175 −9.6 → −9.3%), 1
+mixed (7910 plain +25, −1.2 → +1.7%: an offset undone, a replay-only cast gap that offset its spouts' late landings);
+hold-out 1 worse (plain −15, assumed +12, fallback +3; mean |damage error| 7.4 → 7.4%, plain 73.3 → 73.2%; `--split
+commits`: the placement part, logcasts.ts groupsOf / choose). The scoreboard (snapshots:update): development matched
+93.2 → 93.4%, within 5% 46 → 47, |matched| 2.1 → 1.7%; all but the hold-outs plain 83.9 → 84.2%, mean |damage error|
+1.8 → 1.7%, as other kit hit 259 → 144; Tangtang plain 66.7 → 73.5%, mismatch 8.4 → 6.3%, as other kit hit 129 → 14,
+weighted by share 5.3 → 4.8%, own one-sided 14.0 → 8.6% (her mean |damage error| 5.3 → 6.3%: 2495's and 7910's
+totals, offsets undone). team-ab: every team's own fight unchanged; smoke passed. Premerge first failed on a b7b3
+regression (its first Riot Bringer spout read 44 ms before Arcane's logged dive: the "nothing before the firing" rule
+now allows the log's grain, four frames), 7910's Liino@55.2 overlap back (it had joined her 51.65 s ultimate only
+across a phantom stop of the early wave's: tests/logcasts-stops.test.ts) and skillTypes.ts missing the towers' stage
+action types (failing at the base: listed as uninterpreted).
+
+**After merging main** (the Stages and Holds rounds; snapshots:update against main's snapshots): development plain
+83.1 → 83.6%, mismatch 4.1 → 3.9%, mean |damage error| 1.6 → 1.5%, within 5% 47 → 48, as other kit hit 200 → 85;
+hold-out plain 73.5 → 73.3%, matched 85.7%, mismatch 11.4%, mean |damage error| 7.0% (unchanged but plain); all but
+the hold-outs plain 83.8 → 84.1%, mean |damage error| 1.7 → 1.6%; Tangtang plain 65.4 → 72.4%, as other kit hit 129 →
+14; 2495 −6.0 → −4.2%, c627 −4.7 → −1.0%, c703 plain 642 → 683.
+
+**Decisions:** the dive is a log-driven event, not an inferred press: a press would land a dive the log doesn't show
+and would fire every hit trigger. The first castsBeforeLogByNeeds fired on Arcane's Susceptibilities and Pogranichnik's
+Fervent Morale (game buffs shared by several kit buffs: eight logs worse); a listing no other kit buff of the owner's
+shares is its condition. 2495's total moved from −6.3 to −4.5% (a first measure, before the world-time anchor, showed
++1.1%: the misplaced battle skill offset the statuses' error); kept for the mechanism, plain +12.
+
+**Dead ends:** `window-reaction` `applied` as the default (above). commit-hunks misplaced a hunk (the friction report).
 
 ## 2026-12-01: Round 30 stages: Tower 24's and Tower 21's rules from their BuffData, Tower 24's Stagger doubled
 
@@ -403,56 +470,3 @@ Pogranichnik, Last Rite, Wulfgard 1 each. None for Estella, Yvonne, Da Pan, Catc
 
 **Dead ends:** the first snapshots:update failed on the offsets screen (9 min), queued again after the open entries.
 Friction: docs/friction/2026-12-01-1-7-log-refresh.md.
-
-## 2026-12-01: Hard 33's shielded slugs: Si's Artful Intent carried past its slug's death, shielded casts a reading
-
-**Goal:** the several-targets row's largest cause (docs/open-problems.md "Several targets: the one-sided landings
-ranked by cause", item 1: hits on Hard 33's number-shielded slugs, about 60 points over the four fights): what a
-shielded hit still does, the shielded stretch in the replay, 6339's skipped Si presses. Base main 2747fdf.
-
-**Found:**
-- **The shield, from the data:** buff_common_eny_numshield adds −9999 in the product zone (the hit deals 0), its
-  abilityEvent 101 only shakes the count's UI, and it carries none of the immunity tags buff_common_full_immune adds to
-  buff_common_damage_immune's (status and control immunity): only the damage is taken. The count at 0
-  (buff_common_enemy_numshield_zero) gives the team 20 SP and ends the slug's shield buffs. From the logs: a shielded
-  hit applies its debuff (6339: Camille's 13.63 s battle skill, no hit logged, her fire Susceptibility listed from
-  14.089 s on the next slug's hits) and its SP runs the buffs it gives (f574's Akekuri combo, castsFromSpBuffs).
-  Whether it inflicts no log decides (Camille's weapon Heat DMG, which needs an infliction, isn't listed at 14.09 s).
-- **6339's Si was not a shielded press:** the log shows a purge at the 10.35 s kill (her 4.53 s hit's slug), which
-  ended her Artful Intent in the replay (a burst mark at 10.83 s the log hasn't), so her 10.91 s press found no Artful
-  Intent and her logged 19.91 s Inksoul burst no landing. The data: inkhurteffect's abilityEvent 1 (owner's HP at 0)
-  saves the buff's lifetime into an ink phantom with her Inksoul's linkline and moves the slot to Final Stroke.
-- **7b54's twins are Yinglung's Edge:** `zmdlogs hits 7b54 --layers chr_0036_jsspsi:suit_atk02.edge` implies 3 layers
-  at the 15.13 s combo and exactly 1 at the 31.89 s one, where the replay counts 3 (Camille's 16.59 s move, Si's
-  24.80 s Initial Stroke, her 29.00 s battle skill).
-
-**Done:**
-- targets.ts CARRIED_PAST_DEATH / carriedPastKills, buffreplay.ts replayKitBuffs' purge step (a "may touch" edit,
-  committed alone): a purge at a logged kill of a fight read per target leaves Si's Artful Intent. 6339 −4.5 → +0.2%,
-  plain 124 → 123 (Frontiers' DMG on Si's 26.31 s attack 2), the Inksoul burst at the replay's record of every slug
-  (73,466 against 60,940 each).
-- @efsim/data NUMBER_SHIELD_ENEMIES (enemyFacts.ts, Hard 33's slugs), replay assumption shielded-targets (targets.ts
-  SHIELDED_TARGET, shieldedLandings; enginecheck.ts replayTargets and fightTotals' "shielded"): `casts` puts a cast none
-  of whose kit landings is logged on a shielded target in the replay with the statuses per target (its statuses there
-  its own; the entries kept from replay to replay, as Laevatain's 36.84 s combo hit's `if` fails there and would
-  otherwise come back on the target hit last); the totals leave it out. Default `none` (below).
-- tests/shielded-slugs.test.ts; docs/design/assumptions.md shielded-targets, data.md "Shielded targets".
-
-**Measured** (measure --at d8b59ed --base 2747fdf, variants; every row but several targets unchanged): the carry alone
-(shielded-targets `none`) the row's mean |damage error| 6.1 → 5.0%; `casts` 5.8% (7b54 +2.7 → −5.9%), `landings`
-7.3%; battle-sub-skills `main-only` on top of `casts` the row plain 73.9 → 76.6%, 7b54 plain 151 → 175 and +2.5%, but
-development plain 83.1 → 82.8% and the hold-outs 83.1 → 82.9%. Scoreboard (snapshots:update): the several-targets row plain 74.0 → 73.9%, mismatch 12.6%, mean |damage error|
-6.1 → 5.0%, replay-only 9.05 → 8.50%, log-only 12.97 → 11.52%; 6339 mixed (plain 124 → 123, −4.5 → +0.2%); every
-other row unchanged. tests/views.test.ts's trigger-landing NOLAND example moved from 6339's ink (which lands now) to
-9c6e's 47.49 s Liino volley.
-
-**Decisions:** shielded-targets defaults to `none`: `casts` is the mechanism, but in 7b54 the shielded casts' replay-only
-offset its 47–48 s twins, which fit no slug's state (Yinglung's Edge) and the twin gate leaves out; once they fit,
-`casts` is to be measured again. Si's Artful Intent alone is carried, not every debuff: no purge at a kill at all
-measured worse (docs/tried/2026-12-01-no-purge-at-kills.diff, 6339 +5.3%: the dead slug's statuses kept). The carried
-buff is a list in targets.ts with the data's evidence, read only where several targets die; a second would make it a
-kit field. The press inferred backwards (the brief's question 3) wasn't needed: the press was made once its buff was.
-
-**Left:** Yinglung's Edge's layers in 7b54 (which casts CheckSkillType [2] sees: tests 29, 106); the Inksoul burst's
-record per target; the shield break's 20 SP; the partial shielded casts (6339's 32.24 s battle skill) and trigger
-landings (7b54's 25.77 s Inksoul burst).

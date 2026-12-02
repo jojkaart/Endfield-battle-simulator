@@ -107,11 +107,15 @@ describe("ultimates pressed together play their time stops in turn (logcasts.ts 
       "4a64 chr_0036_jsspsi@23.1 chr_0013_aglina@24.9",
       "4a64 chr_0036_jsspsi@67.1 chr_0028_wulfa@67.3",
       "4a64 chr_0032_lizhiyan@62.0 chr_0013_aglina@63.5",
+      // 7910's Liino@55.2 is back (round 30): her finale at 59.03 s, frame 116, is her 51.65 s ultimate's (its projectiles
+      // logged to 58.81 s across Ardelia's stop), but it joined that cast (joinable, 1.98 s of world time) only across a
+      // phantom stop: Tangtang's early rogue wave at 54.34 s made a pass-1 ultimate at 51.81 s (stop 51.80–54.53 s), gone
+      // since the wave is the dive trigger's (valuefirings.ts). Without it the finale is 4.7 s of world time after the
+      // cast against its frame's 3.87 s: about 0.6 s of hidden holds the placement doesn't have.
+      "7910 chr_0025_ardelia@55.1 chr_0035_liino@55.2",
       // 94e2 (game 1.7, the 2026-12-01 refresh; Ruan Yi, ×0.05 stretches): Last Rite's and Si's ultimates 0.7 s apart
       // overlap as placed; not looked into yet (docs/open-problems.md "The 1.7 log refresh").
       "94e2 chr_0026_lastrite@30.9 chr_0036_jsspsi@31.6",
-      // 7910's Liino@55.2 is gone (2026-11-27, the placement-cases round's logcasts.ts rules): her finale at 59.03 s, frame 116, is her
-      // 51.65 s ultimate's, its projectiles logged to 58.81 s across Ardelia's stop, not a second ultimate of its own.
       "9c6e chr_0035_liino@71.2 chr_0032_lizhiyan@71.9",
       "a7a7 chr_0036_jsspsi@45.9 chr_0035_liino@46.9",
       "b6aa chr_0032_lizhiyan@35.4 chr_0036_jsspsi@35.5",

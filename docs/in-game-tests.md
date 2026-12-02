@@ -1166,7 +1166,12 @@ Electric (Corrosion), the enemy had Nature after her touch, not
 Electric; 9a80's touches fit the consumed element better. Engine
 assumption `window-reaction`. The simpler test below now decides it.
 2026-11-26: 9a80's and fc63's openers are the same kind, her own Nature
-forming Corrosion, so no log tells the two apart by the reaction.)
+forming Corrosion, so no log tells the two apart by the reaction.
+2026-12-01: the 13 game-1.7 logs with Arcane don't decide it either. One
+of them, e30b, has two touches after the same kind of Corrosion: the first
+gave Cryo, the second Nature; the first's window also had a teammate's
+Cryo hit before the Corrosion. So "the window's first opener" is a third
+candidate, and the test below asks exactly that.)
 **How:** Will > Intellect. A teammate applies Cryo (opening the window),
 then a Heat hit consumes it (Solidification: the enemy now has none),
 then a third teammate applies Electric (a new infliction, which opens the
