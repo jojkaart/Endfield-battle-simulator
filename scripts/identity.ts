@@ -62,7 +62,7 @@ export function differingParts(a: Readonly<Record<string, string>>, b: Readonly<
 export function dataPartsLine(parts: readonly string[]): string | null {
   if (!parts.length) return null;
   const sections = new Set<string>();
-  const kits = new Map<string, { fields: Set<string>; substantive: boolean }>();
+  const kits = new Map<string, { fields: Set<string>; versions: Set<string>; substantive: boolean }>();
   for (const p of parts) {
     const m = /^(?:game ([^:]+): )?kits\.([a-z]+)\.([^.]+)\.(.+?)( sans notes)?$/.exec(p);
     if (!m) {
@@ -70,13 +70,14 @@ export function dataPartsLine(parts: readonly string[]): string | null {
       continue;
     }
     const [, version, , id, field, sans] = m;
-    const name = `${id as string}${version ? ` (${version})` : ""}`;
-    const k = kits.get(name) ?? { fields: new Set<string>(), substantive: false };
+    const name = id as string;
+    const k = kits.get(name) ?? { fields: new Set<string>(), versions: new Set<string>(), substantive: false };
     k.fields.add(field as string);
+    if (version) k.versions.add(version);
     if (sans) k.substantive = true;
     kits.set(name, k);
   }
-  const kitText = [...kits].sort((a, b) => a[0].localeCompare(b[0])).map(([id, k]) => `${id} (${[...k.fields].sort().join(", ")}${k.substantive ? "" : ": notes only"})`);
+  const kitText = [...kits].sort((a, b) => a[0].localeCompare(b[0])).map(([id, k]) => `${id} (${[...k.fields].sort().join(", ")}${k.substantive ? "" : ": notes only"}${k.versions.size ? `; game ${[...k.versions].sort().join(", ")}` : ""})`);
   return `  data parts that differ: ${[...[...sections].sort().map((x) => `section ${x}`), ...(kitText.length ? [`kits: ${kitText.join("; ")}`] : [])].join("; ")}`;
 }
 
@@ -149,7 +150,7 @@ async function main(argv: string[]): Promise<number> {
   const holdout = (k: string) => isHoldoutKey(k, split);
   const wanted = values.logs.flatMap((x) => x.split(",")).filter(Boolean);
   const keys = wantReplay ? logKeys(treeDir).filter((k) => !wanted.length || (!holdout(k) && wanted.some((w) => k.includes(w)))) : [];
-  if (wanted.length && !keys.length) throw new Error(`identity: --logs ${wanted.join(",")}: no development log of these ids`);
+  if (wanted.length && wantReplay && !keys.length) throw new Error(`identity: --logs ${wanted.join(",")}: no development log of these ids`);
   const dataJobs: MeasureJob[] = wantData ? [{ key: "data", what: "data" }, { key: "data-parts", what: "data-parts" }] : [];
   const replayJobs = (ks: readonly string[]): MeasureJob[] => ks.map((key) => ({ key, what: "identity" as const }));
   const run = async (dir: string, label: string, jobs: readonly MeasureJob[] = [...dataJobs, ...replayJobs(keys)], readings: Readonly<Record<string, string>> = assume) => {

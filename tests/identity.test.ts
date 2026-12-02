@@ -13,7 +13,7 @@ describe("identity's data parts", () => {
       "game 1.7: kits.equipment.wpn_x.note",
       "game 1.7: kits.equipment.wpn_x.note sans notes",
     ];
-    expect(dataPartsLine(parts)).toBe("  data parts that differ: section game 1.7: skills; kits: chr_0027_tangtang (1.7) (triggers); chr_0040_sweetpie (1.7) (buffs: notes only); wpn_x (1.7) (note)");
+    expect(dataPartsLine([...parts, "game 1.6: kits.operators.chr_0027_tangtang.triggers", "game 1.6: kits.operators.chr_0027_tangtang.triggers sans notes"])).toBe("  data parts that differ: section game 1.7: skills; kits: chr_0027_tangtang (triggers; game 1.6, 1.7); chr_0040_sweetpie (buffs: notes only; game 1.7); wpn_x (note; game 1.7)");
     expect(dataPartsLine([])).toBeNull();
   });
 

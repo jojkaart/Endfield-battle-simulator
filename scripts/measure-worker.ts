@@ -438,7 +438,7 @@ function dataPartsOf(d: any, prefix: string): Record<string, string> {
     for (const [id, kit] of Object.entries(kits as Record<string, Record<string, unknown>>)) {
       for (const [field, v] of Object.entries(kit)) {
         out[`${prefix}kits.${group}.${id}.${field}`] = sha(v);
-        out[`${prefix}kits.${group}.${id}.${field} sans notes`] = sha(withoutNotes(v));
+        out[`${prefix}kits.${group}.${id}.${field} sans notes`] = sha(field === "note" ? null : withoutNotes(v));
       }
     }
   }
