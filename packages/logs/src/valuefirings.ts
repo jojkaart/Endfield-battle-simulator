@@ -44,6 +44,7 @@ const DECORATED_MS = 1000;
  * trigger's `by` allows within DECORATED_MS before it.
  */
 export function valueFirings(data: GameData, fx: LogFixture): ValueFiring[] {
+  data = fixtureData(data, fx);
   return found(data, fx).firings;
 }
 
@@ -55,6 +56,7 @@ export function valueFirings(data: GameData, fx: LogFixture): ValueFiring[] {
  * at 122.47 s, its press logged at 125.47 s: six stares replay-only).
  */
 export function triggerValueHits(data: GameData, fx: LogFixture): ReadonlySet<LogHit> {
+  data = fixtureData(data, fx);
   return found(data, fx).hits;
 }
 

@@ -191,18 +191,15 @@ export const OWN_STOP_SCALE = 0.05;
  * not the 9 an unheld frame 91 would give (9c13013fb2a7 37.73 s: placed from frame 76, the cast came 0.31 s late).
  */
 export function ownStopLoggedFrame(timing: SkillTiming | null | undefined, hits: readonly KitHit[], frame: number): number {
+  if (!timing || hits.length === 0) return frame;
   const launch = hits[0]?.launch;
-  if (timing && launch !== undefined && hits.every((h) => h.world && h.launch === launch)) {
-    for (const d of timing.slowdowns) {
-      const i = launch - d.from;
-      if (i >= 0 && i < d.scales.length && (d.scales[i] as number) <= OWN_STOP_SCALE) return d.from + d.scales.findLastIndex((x) => x < 1) + 1 + (frame - launch);
-    }
-    return frame;
-  }
-  if (!timing || hits.length === 0 || hits.some((h) => h.detached || h.launch !== undefined || h.enemyDelay !== undefined)) return frame;
+  // A world-clock entity's hit: from its launch, that many frames after the stop's end; another detached one as it is.
+  const world = launch !== undefined && hits.every((h) => h.world && h.launch === launch);
+  if (!world && hits.some((h) => h.detached || h.launch !== undefined || h.enemyDelay !== undefined)) return frame;
+  const at = world ? (launch as number) : frame;
   for (const d of timing.slowdowns) {
-    const i = frame - d.from;
-    if (i >= 0 && i < d.scales.length && (d.scales[i] as number) <= OWN_STOP_SCALE) return d.from + d.scales.findLastIndex((x) => x < 1) + 1;
+    const i = at - d.from;
+    if (i >= 0 && i < d.scales.length && (d.scales[i] as number) <= OWN_STOP_SCALE) return d.from + d.scales.findLastIndex((x) => x < 1) + 1 + (frame - at);
   }
   return frame;
 }
