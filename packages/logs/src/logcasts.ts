@@ -1576,7 +1576,13 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
         // The other paths' starts it had, as a record (the exposed-totals report point 3: 3f78's combo 3 at 49.59 s had
         // the late hit at 227 on the jumped path, 50.05 s, and nothing said so).
         const paths = joined === null && s ? pathAlternatives(data, g, h, s, skillCasts, others) : [];
-        const firstIndex = jumped?.index ?? 0;
+        // A new cast's first landing that carries the log's Stagger (LogHit.poise) is on a slot whose hit deals Stagger,
+        // not on an earlier slot of its key whose hits deal none (af7ca2c6337c: Kay's battle skill before the log's
+        // first hit, its frame-6 leap unlogged, its frame-48 bash logged at 1.72 s with Stagger 10 and the bash's value,
+        // ×4 the leap's: on the leap's slot the cast started 1.6 s late, her 2.73 s combo cut the bash, and with it the
+        // Nature Infliction Arcane's 4.28 s battle skill burst). split:staggered-first
+        const staggered = joined === null && !jumped && h.poise !== undefined && s && !(s[0]?.hits.some((k) => k.poise !== undefined) ?? true) ? s.findIndex((x) => x.hits.some((k) => k.poise !== undefined)) : -1;
+        const firstIndex = jumped?.index ?? (staggered > 0 ? staggered : 0);
         const first = s?.[firstIndex];
         // Why it didn't join the running cast that still had slots to come, where that cast could still be running (within
         // NOT_JOINED_NEAR_MS past its whole action): a record only, LoggedCast.notJoined.
