@@ -160,7 +160,8 @@ branch) for several in one run
 instead of chained measures (each also against the same code without it;
 `--set <file>:<CONST>=<value>` for a constant's value, also as a variant),
 `--split files|commits|hunks` for which part of a batch moved which log
-(a variant run prints the logs whose hidden holds it placed again: a
+(name its `--base <ref>`: without one the split's base is HEAD, HEAD
+against itself; a variant run prints the logs whose hidden holds it placed again: a
 rule on one clock moves others' hits through them; a run queued from a
 tree that moved on says so at its start, `--live` keeps its place and
 reads the tree then)
