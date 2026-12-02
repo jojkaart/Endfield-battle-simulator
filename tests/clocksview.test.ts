@@ -59,7 +59,9 @@ describe("a Stagger break inside a clock (PaceRow.breaks)", () => {
     // that row's 0.5 s is the break's hold, not lateness.
     const held = logClocks(data, log, { kinds: ["cast"], breaks: true }).rows.find((r) => r.what === yvonne?.what && r.a === yvonne?.a);
     expect(held?.held["break"]).toBeGreaterThan(400);
-    expect(Math.abs(held?.residual ?? Infinity)).toBeLessThan(150);
+    // Round 33: her ultimate's attacks pair otherwise since its hitless 38.16 s event is read at its stop's end (row
+    // 44.13–45.32 s: 724 ms, the break's 467 ms hold leaves 258); before, 0.5 s of which the hold left under 150.
+    expect(Math.abs(held?.residual ?? Infinity)).toBeLessThan((yvonne?.residual ?? 0) - 400);
   });
 });
 
@@ -130,12 +132,14 @@ describe("zmdlogs clocks --json and --fit (round 23, the combo-hold report point
 });
 
 describe("zmdlogs clocks --around break (round 23, the backlog after round 22's point 1)", () => {
-  it("pairs each clock across 5082's 44.43 s break, the breaker's cast marked, the holds taking the lateness out", () => {
-    const [log] = devFixtures({ ids: ["5082"] });
-    if (!log) throw new Error("5082 is a development log");
-    const rows = breakPairs(data, log).filter((r) => Math.abs(r.break - 44430) < 50);
+  // 5082's 44.43 s break (Yvonne's) until round 33, when her ultimate's attacks' pairing moved; 1a77's 79.32 s
+  // (Wulfgard's ultimate, +330 → +28 ms) since.
+  it("pairs each clock across 1a77's 79.32 s break, the breaker's cast marked, the holds taking the lateness out", () => {
+    const [log] = devFixtures({ ids: ["1a77"] });
+    if (!log) throw new Error("1a77 is a development log");
+    const rows = breakPairs(data, log).filter((r) => Math.abs(r.break - 79320) < 50);
     const yvonne = rows.find((r) => r.breaker && r.kind === "cast");
-    expect(yvonne?.what).toMatch(/^Yvonne /);
+    expect(yvonne?.what).toMatch(/^Wulfgard /);
     expect(yvonne?.residual).toBeGreaterThan(200);
     expect(Math.abs(yvonne?.withHolds ?? Infinity)).toBeLessThan(yvonne?.residual ?? 0);
     expect(rows.every((r) => r.a <= r.break && r.b > r.break)).toBe(true);

@@ -145,7 +145,10 @@ second log).
    buffs show as `values` differences, symptoms of the Corrosion level and Solemn Phalanx's refresh, not her kit. Not
    hers to fix; in-game test 33.
 2. **9c6e: 23 (25%: 52.5 s, a 5th shot's burst on the second slug, 139k; 73.9–79.3 s ×1.10–1.18, the second
-   target).** The several-targets work (its fixture is `severalTargets`), not her kit.
+   target).** The several-targets work (its fixture is `severalTargets`), not her kit. Round 33: the 52.49 s 5th
+   shot started from its burst made both 52.80 s bursts plain and gave Arcane's 58.90 s burst its landing, but the
+   fight's totals −1.2 → +4.7% and the third replay's target assignment numbers the 58.90–63.34 s slug T10 where the
+   replay ran on T9 (33 hits, all plain: tests/target-statuses.test.ts; logcheck.ts TARGET_REPLAYS leaves it).
 3. **1d91: 14 (3%).** 55.50 / 56.75 s bursts ×0.931: the fight-wide ×0.929 stretch on Arcane's strings (Liino's
    weapon ATK layers, the export lists none of Liino's or Ardelia's buffs); 29.9–32.4 s seven hits ×0.991, 10.72 s a
    combo arrow's twin ×0.711, 2.2 s ×0.965: the same listing gaps. Not her kit.
