@@ -283,6 +283,21 @@ describe("Arcane's WILL combo touch: the element of what opened her window (elem
     const burst = r.statusLanding(logged(fx, 3729, A, "buff_common_cryst_cryst_triggered"));
     expect("unknown" in burst ? burst.unknown : burst.element).toBe("cryst");
   });
+
+  it("window-reaction press: 2495's touch at 46.01 s takes the Solidification's Cryst (the window's latest event before her press), so her 52.07 s battle skill forms the logged Corrosion; 9a80's 2167 ms touch keeps Cryst (her own Corrosion lands after the press)", () => {
+    const corrosionAt = (f: string, from: number, to: number, assume: Record<string, string>) => {
+      const fx = readLogFixture(new URL(`../fixtures/${f}.json`, import.meta.url).pathname);
+      const r = logBuffReplay(data, fx, { assume }).replay;
+      return r.reactions.some((x) => x.kind === "reaction" && x.status === "corrosion" && x.operator === A && x.frame >= from * FPS && x.frame <= to * FPS);
+    };
+    expect(corrosionAt("pending/zmdlogs-24956b97f14e", 51.9, 52.3, {})).toBe(false);
+    expect(corrosionAt("pending/zmdlogs-24956b97f14e", 51.9, 52.3, { "window-reaction": "press" })).toBe(true);
+    const fx = readLogFixture(new URL("../fixtures/pending/zmdlogs-9a8097fcf351.json", import.meta.url).pathname);
+    const r = logBuffReplay(data, fx, { assume: { "window-reaction": "press" } }).replay;
+    const lift = frameOf(r.statusLanding(logged(fx, 7807, "chr_0028_wulfa", "buff_physical_airborne")));
+    const consumed = r.reactions.filter((x) => x.kind === "consumed" && x.operator === "chr_0028_wulfa" && x.frame === lift);
+    expect(consumed.map((x) => (x.kind === "consumed" ? x.element : null))).toEqual(["cryst"]);
+  });
 });
 
 describe("a7a7a40c97ed: Liino's battle-skill events in Vocalist Stance are its beats", () => {
