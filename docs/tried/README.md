@@ -189,3 +189,7 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   shut reads the event the cooldown kept out, under the default `window-reaction` `consumed` too (round 34; adopted
   under `press`); dropped: 543f plain 249 → 170 (the touch Cryst, not the Nature its chain needs), though 1cd1 and one
   hold-out (plain +37) better.
+- [2026-12-02-hp-check-assignment.diff](2026-12-02-hp-check-assignment.diff): the several-targets assignment holds
+  each target's damage to the fixture's HP (as a filter or a tie-break) and moves a buff's applying hit to the target
+  that had it (round 35); dropped: the sums near the HP but no verdict better (filter: f574 −15.7 → −18.7%; tie-break:
+  7b54's total by a replay-only burst).
