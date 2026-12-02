@@ -66,6 +66,16 @@ describe("friction.ts outcomes --backlog (round 10's own report point 2)", () =>
     expect([...commitsNaming("docs/friction/2026-12-02-round-31-liino.md", log)]).toEqual([[2, ["bbb2222"]]]);
     expect(outcomeSkeleton("## 1. One\n## 2. Two", 30, undefined, new Map([[2, ["aaa1111"]]]))).toBe("## Outcome (round 30)\n\n- 1 (One): \n- 2 (Two): done (aaa1111): ");
   });
+
+  // Round 31 (round 30's own report point 3): a quoted mention is an example of the convention, not a claim.
+  it("skips mentions inside quotation marks or backticks", () => {
+    const log = [
+      { hash: "ddd4444", message: 'friction.ts: commits name a point by its slug ("the round-31-arcane report point 2",\n`round 29\'s own report point 1`); round 30\'s own report point 3.' },
+    ];
+    expect([...commitsNaming("docs/friction/2026-12-02-round-31-arcane.md", log)]).toEqual([]);
+    expect([...commitsNaming("docs/friction/2026-12-02-round-29-friction.md", log)]).toEqual([]);
+    expect([...commitsNaming("docs/friction/2026-12-02-round-30-friction.md", log)]).toEqual([[3, ["ddd4444"]]]);
+  });
 });
 
 describe("friction.ts: a point carried whole, a source added, an entry closed in part (round 27, round 26's own report points 1, 2)", () => {

@@ -164,12 +164,21 @@ export function reportMention(report: string): RegExp {
   return new RegExp(`(?:${names.join("|")})(?:'s)?(?:\\s+report)?,?\\s+points?\\s+(\\d+(?:\\s*(?:,|and|&)\\s*\\d+)*)`, "gi");
 }
 
-/** Per point number, the commits (short hashes, in order) whose messages name the report's point (reportMention). */
+/**
+ * A commit message without its quoted text (`"…"`, `“…”` and backticks): a mention there is an example of the
+ * convention, not a claim (round 31, round 30's own report point 3: the commit that built --commits quoted "the
+ * round-31-arcane report point 2" and was credited with it).
+ */
+export function unquoted(message: string): string {
+  return message.replace(/\s+/g, " ").replace(/`[^`]*`|"[^"]*"|“[^”]*”/g, " ");
+}
+
+/** Per point number, the commits (short hashes, in order) whose messages name the report's point (reportMention), quotes aside (unquoted). */
 export function commitsNaming(report: string, log: readonly { readonly hash: string; readonly message: string }[]): Map<number, string[]> {
   const out = new Map<number, string[]>();
   const re = reportMention(report);
   for (const c of log) {
-    for (const m of c.message.replace(/\s+/g, " ").matchAll(re)) {
+    for (const m of unquoted(c.message).matchAll(re)) {
       for (const n of (m[1] as string).match(/\d+/g) ?? []) {
         const list = out.get(Number(n)) ?? [];
         if (!list.includes(c.hash)) out.set(Number(n), [...list, c.hash]);
