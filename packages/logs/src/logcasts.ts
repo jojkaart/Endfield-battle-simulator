@@ -952,9 +952,12 @@ export function landingFrames(h: KitHit): number[] | null {
   return frames;
 }
 
-/** The frames a hit's landings are logged at: its damage's, `enemyDelay` after a delayed hit's landing (KitHit.enemyDelay). */
+/**
+ * The frames a hit's landings are logged at: its damage's, `enemyDelay` after a delayed hit's landing (KitHit.enemyDelay),
+ * and the hit-stop its landing makes on the enemy on top (KitHit.enemyHeld: Typhoeus's 5th arrow, 10 + 8).
+ */
 export function loggedFrames(h: KitHit): number[] | null {
-  return landingFrames(h)?.map((f) => f + (h.enemyDelay ?? 0)) ?? null;
+  return landingFrames(h)?.map((f) => f + (h.enemyDelay ?? 0) + (h.enemyHeld ?? 0)) ?? null;
 }
 
 /**
