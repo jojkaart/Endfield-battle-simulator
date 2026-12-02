@@ -87,6 +87,7 @@ export const UNINTERPRETED_TYPES: Readonly<Record<string, readonly string[]>> = 
     "SaveBuffLifeTime", "SaveBuffStackNum", "SaveBuffStackNumAdvanced", "SaveBuffStackNumByTag", "SaveCameraAngle", "SaveCharTypeId", "SaveCharTypeIdToIntBySquadSlot", "SaveCollectedBuffBbValue",
     "SaveDamageContext", "SaveMoveAxisAngle", "SaveTargetDistanceAction", "SaveTransferredSource", "SaveTwoDirectionAngle", "StoreAttributeValue", "StoreBuffCount", "StoreCurSkillExecuteFrame",
     "StoreEntityProperty", "StoreSkillDamageType", "SaveValueFromAIBlackboard", "SaveDamageSkillCastId",
+    "GetAITransDataAction",
   ],
   "Damage, heal and stagger parts the compiler doesn't read: kits write crit and penetration bonuses, other bases (`base`) and heals by hand.": [
     "AttackCriticalRateProcessor", "AttackerPenProcessor", "InstantModifyAttributeForHeal", "InstantModifyAttributeForPoise", "ModifyCalcResult", "ModifyHealCalcResult",
@@ -110,6 +111,9 @@ export const UNINTERPRETED_TYPES: Readonly<Record<string, readonly string[]>> = 
     // Hard 11's boss's skills (SkillData eny_0090_wgabyss_*, fetched 2026-12-02, for its ×0.1 phase's start): the
     // enemy's AI (its weak point, alerting its allies).
     "SetWeaknessAction", "BroadcastAlertToCharactersAction",
+    // Hard 33's slug's skills (SkillData eny_0129_slwood_*, fetched 2026-12-02, for its burrow's re-shielding): the
+    // enemy's AI (its rage state's end).
+    "FinishAngryOnEnd",
   ],
 };
 
