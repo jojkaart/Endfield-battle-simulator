@@ -104,8 +104,8 @@ describe("the log check judges the burst", () => {
     expect(v).toMatchObject({ kind: "mismatch", predicted: [Math.round(0.2 * recorded), Math.round(0.2 * (recorded + 1000))], readings: { tried: 2, matching: 0 } });
   });
 
-  it("the killing blow that fits no reading stays unquantified (its uncapped value is the log's estimate)", () => {
-    expect(verdict(100, { uncapped: 99999 })).toMatchObject({ kind: "unquantified", reason: "killingBlow" });
+  it("a killing blow is judged by its uncapped value, the hit's own damage (round 34: logcheck.ts killingBlows)", () => {
+    expect(verdict(100, { uncapped: 99999 })).toMatchObject({ kind: "mismatch" });
     // One that fits is a match.
     expect(verdict(100, { uncapped: Math.round(0.2 * recorded) })).toMatchObject({ kind: "match", class: "assumed" });
   });
