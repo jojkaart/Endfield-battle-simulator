@@ -52,6 +52,7 @@ export interface ReplayedCast extends LoggedCast {
   readonly leadsTo?: string;
   /** The variant the press is made as while the slot holds it (pullingPresses: Si's first press after her battle skill is Initial Stroke). */
   readonly as?: string;
+
   /**
    * A slot cast's variants (skills of its kind, not cast near it) whose own keys the log shows within SLOT_SHOWS_MS
    * after the press: the press is the one of them its kit says the slot holds then (3aa6ab93bad4: Zhuang Fangyi's
@@ -650,6 +651,17 @@ export function castsFromBuffEnds(kits: readonly OperatorKit[], placement: Place
 }
 
 /**
+ * How long after the hit that applied the pulled-from buff (pullingPresses' A) a press may be the pulling variant, in
+ * log time (ms): Si's 52 Artful Intents with a logged burst (open-problems "Type 50 Yinglung's Edge", 2026-11-23) have
+ * their Initial Stroke 1.6–19.4 s after the battle skill's hit and their one mark-ending press 20.6–33.7 s after it
+ * (Artful Intent's 20 s; the replay's clock, with its holds, runs past both). A later press is A's ending press, no
+ * variant and no Type 50 Yinglung's Edge layer: 7b54dc249bcd's 24.81 s press, 21.4 s after her 3.40 s battle skill's
+ * hit on a shielded slug (its burst on that slug deals 0, unlogged), made as Initial Stroke, gave the 31.89 s combo a
+ * layer its damage hasn't.
+ */
+export const PULL_WITHIN_MS = 20_000;
+
+/**
  * Slot presses that are the variant pulling a buff: a skill castable only while one buff is on and another off (its
  * `available`: all of A, not B) whose cast gives B (a trigger on its cast with a `buff` of it): Si's Initial Stroke,
  * castable under Artful Intent before the Inksoul, which it pulls. The first slot press of its kind after each landed
@@ -660,10 +672,11 @@ export function castsFromBuffEnds(kits: readonly OperatorKit[], placement: Place
  * Artful Intent's end (inkmove_2) need it, and Type 50 Yinglung's Edge counts it (c83c75d02a85 35.8 and 82.3 s,
  * 0c14fb3ce77d 122.1, e9896c8d02be 53.0; open-problems "Type 50 Yinglung's Edge"). Her later presses under Artful
  * Intent (every ~3.3 s) leave nothing in the log: no hit, no end, her basic chain goes on (in-game test 16), no layer:
- * not made (replayedSkill), as before.
+ * not made (replayedSkill), as before. Only a press within PULL_WITHIN_MS of the applying cast's last hit.
  */
 export function pullingPresses(kits: readonly OperatorKit[], placement: Placement, casts: readonly ReplayedCast[]): ReplayedCast[] {
   const marks = new Map<number, string>();
+
   for (const kit of kits) {
     for (const v of kit.skills) {
       const all = v.available && "all" in v.available ? v.available.all : [];
@@ -688,7 +701,7 @@ export function pullingPresses(kits: readonly OperatorKit[], placement: Placemen
         const next = starts[k + 1]?.c;
         if (noPull.some((t) => t > c.lastHit && t <= (next?.lastHit ?? Infinity))) continue;
         const press = own.find(({ c: x }) => x.slot && x.kind === v.kind && x.start > c.lastHit && x.start < (next?.start ?? Infinity));
-        if (press && !marks.has(press.i)) marks.set(press.i, v.skillId);
+        if (press && press.c.start - c.lastHit <= PULL_WITHIN_MS && !marks.has(press.i)) marks.set(press.i, v.skillId);
       }
     }
   }
