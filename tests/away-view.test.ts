@@ -34,5 +34,15 @@ describe("zmdlogs away --casts", () => {
     const kay = stretchedCasts(data, d.fx).filter((r) => !r.basic);
     expect(kay.map((r) => [r.skillId.replace(/^chr_\d+_[a-z]+_/, ""), r.from, r.to, r.extra.toFixed(2), r.longestGap.toFixed(2)])).toEqual([["ultimate_skill", 18943, 23406, "3.64", "3.96"]]);
     expect(stretchedCastsView(data, [d])).toContain("(the fixture's pauses: 19.00 s for 3.64 s)");
+    expect(kay[0]?.restartAt).toBeUndefined();
+  });
+
+  // Round 29 (the own-buff holds report point 4): 8056's stretched basic pairs at 62–68 s each fit a new cast.
+  it("names a basic pair whose second landing fits a new cast of the same skill", () => {
+    const [d] = devFixtures({ ids: ["8056"] });
+    if (!d) throw new Error("8056 is a development log");
+    const basics = stretchedCasts(data, d.fx).filter((r) => r.basic && r.longestGap >= 2);
+    expect(basics.map((r) => [r.from, r.restartAt])).toEqual([[62550, 66590], [63957, 68170]].map(([a, b]) => [expect.closeTo(a as number, -2), expect.closeTo(b as number, -2)]));
+    expect(stretchedCastsView(data, [d])).toContain("; or a new cast from 66.59 (the second landing fits its frames)");
   });
 });

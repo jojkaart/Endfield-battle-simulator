@@ -722,10 +722,13 @@ export function logDifferences(c: EngineCheck, hit: LogHit, landing: LandedHit &
     const keys = [...new Set([...ei.keys(), ...li.keys()])];
     const engineOnly: string[] = [];
     const logOnlyHere: string[] = [];
+    // An entry both sides have, by other counts, says so (round 29, the round-30 team-buffs report point 3: 94e2's
+    // "engine [] log [damageTaken 0.096]" was the log's second listing of an entry the replay had once).
+    const more = (k: string, mine: number, theirs: number, side: string) => (theirs ? `${k} +${mine - theirs} (${mine}× against ${side} ${theirs}×)` : `${k}${mine > 1 ? ` ×${mine}` : ""}`);
     for (const k of keys) {
       const [a, b] = [ei.get(k)?.n ?? 0, li.get(k)?.n ?? 0];
-      if (a > b) engineOnly.push(`${k}${a - b > 1 ? ` ×${a - b}` : ""}`);
-      if (b > a) logOnlyHere.push(`${k}${b - a > 1 ? ` ×${b - a}` : ""}`);
+      if (a > b) engineOnly.push(more(k, a, b, "the log's"));
+      if (b > a) logOnlyHere.push(more(k, b, a, "the replay's"));
     }
     if (!engineOnly.length && !logOnlyHere.length) continue;
     const kind = !mine.length ? "log" : !logged.length ? "engine" : "values";
