@@ -27,8 +27,8 @@ In active development, data for game versions 1.6 and 1.7.
   - Damage and status systems: the full damage formula, Arts reactions and
     bursts, physical statuses, Stagger, buffs and debuffs with their stacking
     rules.
-  - Fight resources: SP, ultimate energy, Link, cooldowns, time stops and
-    slow-downs, enemy attacks and dodges, food.
+  - Fight resources: SP, ultimate energy, Link, cooldowns, time stops,
+    slow-downs and a kit's own hit-stops, enemy attacks and dodges, food.
   - Assumptions: mechanics the data and logs don't settle are named
     assumptions you can switch (`efsim assumptions`).
 - **Accuracy:** about 105 ZMDLogs battle logs replay against the engine,
@@ -45,7 +45,7 @@ compared with the engine's.
 | Logs | Fights | Hits matched | Mean fight-total error | Fights within ±5% |
 |---|---|---|---|---|
 | Development (debugged against) | 85 | 94.5% | 1.6% | 80 |
-| Hold-out (only ever measured) | 21 | 86.9% | 6.8% | 14 |
+| Hold-out (only ever measured) | 21 | 86.9% | 6.9% | 14 |
 
 - **Hold-outs:** these logs are never debugged, so their row is the honest
   estimate.
