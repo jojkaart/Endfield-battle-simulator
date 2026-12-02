@@ -363,6 +363,21 @@
           "buff": "olden_stare_over"
         },
         {
+          "kind": "endControl",
+          "status": "immobilization"
+        },
+        {
+          "kind": "apply",
+          "applies": [
+            {
+              "kind": "control",
+              "status": "immobilization",
+              "seconds": 0.26666667,
+              "freezes": true
+            }
+          ]
+        },
+        {
           "kind": "hits",
           "hits": [
             {
@@ -774,7 +789,7 @@
           }
         }
       ],
-      "note": "A dive attack's landing (decorate bit 1024) by the controlled operator, anyone's (b7b3: Arcane's), inside the stare's window. The game's listener (buff_chr_0027_tangtang_ultskill_buff) is abilityEvent 104 with CheckDamageDecorateMask 1024, its enemy check (CheckBuffStackNumAdvanced _ultskill_debuff) and its abilityEvent 13 handler (deals damage) switched off: a dive that hits nothing ends the stare too. Six development logs have an early wave with no logged dive (94e2 38.32 s, c703 86.93 s, 2495, 7910, 9c13, c627: ×17.5 the stare by value); the log check makes the event there (packages/logs valuefirings.ts). Then: the entity jumps to 128 (the remaining DoT ticks and the plain rogue wave don't land: olden_stare_over), the early wave 5 frames later. Talent 2 (Riot Bringer; CreateBuff buff_chr_0027_tangtang_ultskill_waterwake at 128 if talent2 ≥ 1): it wakes every Whirlpool within 50 m (water_ultskillwake → their jump to 1515, one layer each) and spawns ult_skill_abilityentitymove, whose frame 18 spawns 1 + n Waterspouts as the battle skill's mover does (n ≥ 2 → three) with talent2_ultskill 1: their damage adds dmg_up_water_ult (0.4 / 0.6, +0.8 at P5: 1.4 in b7b3) in NormalCalcZone, and they are Battle Skill DMG (mask 4352: \"treated as Battle Skill DMG\"; a trigger's hits with damageType battle). Their first tick inflicts Cryo (once per cast and target: the ultimate's cast is another cast than the battle skill's) and, for 2 or 3, applies the Arts Susceptibility. The Whirlpools' consumption as the battle skill's (Haste's tail, the Slow's 3 s; no SP: the ult mover has no ObtainCostAction). A rotation's dive (batch-1 S10: `plunging_attack_end` as a rotation action) sets it off."
+      "note": "A dive attack's landing (decorate bit 1024) by the controlled operator, anyone's (b7b3: Arcane's), inside the stare's window. The game's listener (buff_chr_0027_tangtang_ultskill_buff) is abilityEvent 104 with CheckDamageDecorateMask 1024, its enemy check (CheckBuffStackNumAdvanced _ultskill_debuff) and its abilityEvent 13 handler (deals damage) switched off: a dive that hits nothing ends the stare too. Six development logs have an early wave with no logged dive (94e2 38.32 s, c703 86.93 s, 2495, 7910, 9c13, c627: ×17.5 the stare by value); the log check makes the event there (packages/logs valuefirings.ts). Then: the entity jumps to 128 (the remaining DoT ticks and the plain rogue wave don't land: olden_stare_over), the early wave 5 frames later. Talent 2 (Riot Bringer; CreateBuff buff_chr_0027_tangtang_ultskill_waterwake at 128 if talent2 ≥ 1): it wakes every Whirlpool within 50 m (water_ultskillwake → their jump to 1515, one layer each) and spawns ult_skill_abilityentitymove, whose frame 18 spawns 1 + n Waterspouts as the battle skill's mover does (n ≥ 2 → three) with talent2_ultskill 1: their damage adds dmg_up_water_ult (0.4 / 0.6, +0.8 at P5: 1.4 in b7b3) in NormalCalcZone, and they are Battle Skill DMG (mask 4352: \"treated as Battle Skill DMG\"; a trigger's hits with damageType battle). Their first tick inflicts Cryo (once per cast and target: the ultimate's cast is another cast than the battle skill's) and, for 2 or 3, applies the Arts Susceptibility. The Whirlpools' consumption as the battle skill's (Haste's tail, the Slow's 3 s; no SP: the ult mover has no ObtainCostAction). The Immobilization ends at the jump (endControl): the stare's first AuraAction (entity frames 0–121) stops, and its actionWhenExitAura finishes buff_chr_0027_tangtang_ultskill_debuff (FinishBuffAdvanced finishAll), so the enemy's held timers get the rest of the stare's 4 s back; entity frames 128–136 (timeline action 7, either branch of its potential-3 check) put the debuff on again with another AuraAction, finished when that aura ends 8 frames later (the second control). A rotation's dive (batch-1 S10: `plunging_attack_end` as a rotation action) sets it off."
     }
   ],
   "skills": [
