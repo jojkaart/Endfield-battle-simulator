@@ -45,66 +45,19 @@ import { spawnSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { existsSync } from "node:fs";
+import { HOLDS_KEY, outputDiff } from "@efsim/logs";
 import { atCommit, outputInTree, removeAtCommit, treeDataLine } from "./at-commit.ts";
 import { printHelp } from "./usage.ts";
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+// The line diff and the holds view's keys live in packages/logs (outputdiff.ts) since round 30, where `zmdlogs holds
+// --against` reads them too; re-exported for this script's callers.
+export { HOLDS_KEY, outputDiff };
 
-/** zmdlogs holds --verbose's lines by what they are: the header, a unit by its middle, a kept bound by its tag, a dropped one. */
-export const HOLDS_KEY = String.raw`^(zmdlogs-[0-9a-f]+: |  unit [0-9.]+ s|  bound: .+?(?=: P\()|  dropped: .+?(?= \(asks))`;
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 /** An output of the other side with its worktree's root read as this checkout's (a path it prints compares as this side's). */
 export function withRoot(output: string, from: string, to: string): string {
   return from === to ? output : output.split(from).join(to);
-}
-
-/** The difference of two outputs as printed (see the file comment): `-`, `+`, `~` lines in this side's order, then the rest of the other's. */
-export function outputDiff(was: string, now: string, opts: { readonly key?: RegExp; readonly all?: boolean } = {}): string[] {
-  const [a, b] = [was.split("\n"), now.split("\n")];
-  const keyOf = (l: string) => {
-    if (!opts.key) return null;
-    const m = opts.key.exec(l);
-    return m ? (m[1] ?? m[0]) : null;
-  };
-  // Lines as multisets: a repeated line is shared as often as both sides have it.
-  const left = new Map<string, number>();
-  for (const l of a) left.set(l, (left.get(l) ?? 0) + 1);
-  const shared = b.map((l) => {
-    const n = left.get(l) ?? 0;
-    if (n > 0) left.set(l, n - 1);
-    return n > 0;
-  });
-  // The lines only `was` has, in its order (by index), queued by key for pairing.
-  const onlyA: number[] = [];
-  for (const [i, l] of a.entries()) {
-    const n = left.get(l) ?? 0;
-    if (n > 0) {
-      left.set(l, n - 1);
-      onlyA.push(i);
-    }
-  }
-  const byKey = new Map<string, number[]>();
-  for (const i of onlyA) {
-    const k = keyOf(a[i] as string);
-    if (k !== null) byKey.set(k, [...(byKey.get(k) ?? []), i]);
-  }
-  const paired = new Set<number>();
-  const out: string[] = [];
-  for (const [i, l] of b.entries()) {
-    if (shared[i]) {
-      if (opts.all) out.push(`  ${l}`);
-      continue;
-    }
-    const k = keyOf(l);
-    const j = k !== null ? byKey.get(k)?.shift() : undefined;
-    if (j === undefined) out.push(`+ ${l}`);
-    else {
-      paired.add(j);
-      out.push(`~ ${(k as string).trim()}`, `    was: ${(a[j] as string).trim()}`, `    now: ${l.trim()}`);
-    }
-  }
-  for (const i of onlyA) if (!paired.has(i)) out.push(`- ${a[i] as string}`);
-  return out;
 }
 
 /**

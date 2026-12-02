@@ -5,7 +5,8 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { operatorNamed } from "@efsim/logs";
+import { HOLDS_KEY, operatorNamed, outputDiff } from "@efsim/logs";
+import holds from "../packages/cli/src/commands/zmdlogs/holds.ts";
 import zmdlogs, { NOT_REPLAYING, REPLAYING } from "../packages/cli/src/commands/zmdlogs.ts";
 import { commandHelp, nearestNames, subcommandsWith, usageBlocks } from "../packages/cli/src/command.ts";
 
@@ -52,6 +53,18 @@ describe("zmdlogs' own surface", () => {
     const r = efsim("zmdlogs", "replay", "db87", "--trace");
     expect(r.status).not.toBe(0);
     expect(r.stderr).toMatch(/zmdlogs has no option --trace; did you mean --trace-buff, .*\? efsim zmdlogs replay --help lists its options/);
+  });
+});
+
+// Round 30 (the backlog after round 29 point 4): the hidden holds under two readings, the lines that differ.
+describe("zmdlogs holds --against", () => {
+  it("compares the view under the run's readings and with the other reading, keyed by unit and bound", async () => {
+    const data = loadGameData();
+    const run = (against: string[]) => holds.run({ values: { verbose: false, against, dropped: false, all: false }, args: ["6339"], data: () => data, assume: {}, operators: [], selection: {} as never, workers: undefined, cache: false, progress: () => undefined });
+    const same = String(await run(["follower-reach=full"]));
+    expect(same).toMatch(/^zmdlogs-63398339803e: the hidden holds under the default readings \("was"\) and with follower-reach=full \("now"\)/);
+    expect(same.split("\n")[1]).toBe("  the same: the reading moves no unit and no bound of the hidden holds");
+    expect(outputDiff("x: 1 s of hidden\n  unit 0.26 s: placed at 2", "x: 1 s of hidden\n  unit 0.26 s: placed at 3", { key: new RegExp(HOLDS_KEY) })).toEqual(["~ unit 0.26 s", "    was: unit 0.26 s: placed at 2", "    now: unit 0.26 s: placed at 3"]);
   });
 });
 

@@ -414,14 +414,22 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   `hits`, `split`) are separate jobs there, so each estimate is its own.
 - **Work a job needn't do** (round 25): measure and identity keep each
   log's answer by its code (git blob ids of packages/ and schemas/, the
-  worker, the game data), its fixture, the readings and the job, in the
+  worker's answer format, the game data), its fixture, the readings and the job, in the
   main checkout's node_modules/.cache/efsim/measure-answers/, shared by
   every worktree (scripts/answer-cache.ts; `--fresh` measures again): a
   base run any measure made before, the merge base with main for one,
   costs nothing, and a measure whose answers are all kept (or with at most
   20 s of work left: keptMeasure) runs at once, outside the lock. A
   `--variant-patch` of kit files only replays the logs whose team has the
-  kit (kitReach). snapshots:update keys the tree by content, not HEAD (a
+  kit (kitReach), and a `--variant` of readings alone only the logs whose
+  plain run read one of them (round 30: the worker records each run's
+  reads, MeasureAnswer.read; a reading never read runs the very same
+  replay and check). The worker's text isn't in the key (round 30, round
+  29's own report point 1): scripts/measure-format.ts ANSWER_FORMAT is,
+  bumped when an answer is computed differently; a new describing extra
+  keeps every kept answer (they lack it, as an older commit's would), and
+  tests/answer-cache.test.ts says which when the worker changes.
+  snapshots:update keys the tree by content, not HEAD (a
   commit of the same tree, a probe under scripts/probes/, a docs/tried/
   diff are no change) and checks it every 20 s while it waits, giving up
   the wait at the first change rather than after it.

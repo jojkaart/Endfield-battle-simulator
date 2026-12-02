@@ -12,7 +12,6 @@ import {
   eventLagsView,
   stackView,
   followUpsView,
-  holdsSteps,
   awayView,
   stretchedCastsView,
   battleIdOf,
@@ -21,7 +20,6 @@ import {
   CLOCK_KINDS,
   clocksView,
   breakPairsView,
-  droppedView,
   type ClockKind,
   placementView,
   cacheRawDetail,
@@ -57,7 +55,6 @@ import {
   replayTimeStops,
   logBuffReplay,
   placeHits,
-  holdsView,
   rampView,
   parseSelector,
   checkReactions,
@@ -108,7 +105,7 @@ import { mergedOptions } from "./zmdlogs/subcommand.ts";
  * code edit the moment after a measure). The others read the log or the placement only and refuse it. A new
  * subcommand goes in one of the two (tests/zmdlogs-cli.test.ts checks every subcommand of the usage is in one).
  */
-export const REPLAYING = new Set(["hits", "check", "timing", "bursts", "statuses", "fit-build", "offsets", "replay", "decisions", "stops", "totals", "stagger", "differences", "groups", "assumed", "boundaries", "clock", "holds", "ramp", "clocks", "worldtime", "away", "stack", "followups", ...SUBCOMMANDS.filter((s) => s.replaying).map((s) => s.name)]);
+export const REPLAYING = new Set(["hits", "check", "timing", "bursts", "statuses", "fit-build", "offsets", "replay", "decisions", "stops", "totals", "stagger", "differences", "groups", "assumed", "boundaries", "clock", "ramp", "clocks", "worldtime", "away", "stack", "followups", ...SUBCOMMANDS.filter((s) => s.replaying).map((s) => s.name)]);
 export const NOT_REPLAYING = new Set(["list", "which", "raw", "screen", "import", "refresh", "reactions", "placement", "scales", "find-scales", "casts", "instances", "census", "buffs", "lanes", "ends", "control", "cadence", ...SUBCOMMANDS.filter((s) => !s.replaying).map((s) => s.name)]);
 
 export default command({
@@ -513,19 +510,7 @@ The log itself (query.ts; no replay of buffs; every view takes ids such as 0c14 
                                           holder's hits' damage (the last hit that fits only with it, the first
                                           after that only without it) against the replay's end; --verbose each hit
                 [--assume <id>=<reading>] The check's replay under another reading
-  efsim zmdlogs holds <fixture>           The fight's hidden holds the replay places (hidden-holds placed): the
-                                          least total, each 0.512 s unit with its earliest and latest time and the
-                                          clocks spanning it, the bounds dropped; --verbose every bound
-                [--why <regex>]           Instead: each replayed instance of the matching kit buffs (owner:id) and
-                                          enemy statuses (status:<name>), the log's run paired with it, and why it
-                                          is a clock or not (the rule that skipped it), kept or dropped
-                [--steps <from>-<to>]     Instead: the holds' per-frame steps in that window (seconds), each with
-                                          the hold so far, beside the slow-downs applied there and the log's breaks
-                [--assume <id>=<reading>] Under another reading of an open assumption
-                                          Between two commits' code: node scripts/cli-ab.ts <ref> --holds <fixture>
-  efsim zmdlogs holds --dropped <fixture…|--all>  The placement's dropped bounds over the logs, grouped by bound kind
-                                          and what covers their span (the log's Stagger; the kinds of stops inside),
-                                          with the logs, the asks and how many of the group were kept; --verbose each
+
   efsim zmdlogs ramp <fixture>            Corrosion's ramp as the logged hits read it: per listed Corrosion, the
                                           hits whose fitting step differs from the replay's or whose placed hold
                                           falls outside what the steps allow (--verbose every hit)
@@ -785,21 +770,7 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       if (args.length !== 2 || !arg) throw new Error("zmdlogs ramp takes one fixture (a path or an id such as db87)");
       return rampView(data(), readDevFixture(arg), { verbose: values.verbose, why: values.held, assume });
     }
-    if (sub === "holds" && values.dropped) {
-      const named = args.slice(1);
-      if (!named.length && !values.all) throw new Error("zmdlogs holds --dropped takes fixtures (ids such as 0c14) or --all (every verified and pending development log)");
-      if (named.length && values.all) throw new Error("zmdlogs holds --dropped: fixtures or --all, not both");
-      return droppedView(data(), devFixtures(named.length ? { ids: named } : {}), { assume, verbose: values.verbose, progress });
-    }
-    if (sub === "holds" && values.steps !== undefined) {
-      const m = /^([\d.]+)-([\d.]+)$/.exec(values.steps);
-      if (args.length !== 2 || !arg || !m) throw new Error("zmdlogs holds --steps takes one fixture and a window in seconds: --steps 43-46");
-      return holdsSteps(data(), readDevFixture(arg), Number(m[1]) * 1000, Number(m[2]) * 1000, { assume });
-    }
-    if (sub === "holds") {
-      if (args.length !== 2 || !arg) throw new Error("zmdlogs holds takes one fixture (a path or an id such as 0c14); --dropped for several or --all");
-      return holdsView(data(), readDevFixture(arg), { verbose: values.verbose, ...(values.why !== undefined ? { why: new RegExp(values.why) } : {}), assume });
-    }
+
     if (sub === "clocks") {
       const named = args.slice(1);
       if (!named.length && !values.all) throw new Error("zmdlogs clocks takes fixtures (ids such as 0c14) or --all (every verified and pending development log; --clock tick,cast,burst, --by operator, --rows)");
