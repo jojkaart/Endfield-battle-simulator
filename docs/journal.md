@@ -47,8 +47,8 @@ olden_stare_dive_aura). Tests: control-end.test.ts, kit-tangtang (both readings,
 3.8%, |damage error| 1.4 → 1.4%; hold-out unchanged (no Tangtang); 2495 plain 140 → 187 (−4.2 → −2.6%), 9c13 404
 → 457 (−1.5 → −0.5%), c703 697 → 745 (mismatch 49 → 45), 7910 plain 500 → 499 (2.0 → 1.9%), c627 −0.9 → −1.0%. The
 dive reading alone (part 4): plain 83.9 → 84.1% but |damage error| 1.4 → 1.5% (9c13 −3.8%, 2495 −6.3% offset
-undone). The engine commits moved no log. The scoreboard (snapshots:update --from-measure, the same verdicts):
-development plain 83.9 → 84.4%, matched 93.5 → 93.6%, mismatch 3.9 → 3.8%, mean |damage error| 1.4% (unchanged),
+undone). The engine commits moved no log. The scoreboard (snapshots:update after merging main at 3582c64, the round-32
+stages branch; the same moves, c627 −1.2 → −1.3% there): development plain 83.9 → 84.4%, matched 93.5 → 93.7%, mismatch 3.9 → 3.8%, mean |damage error| 1.4% (unchanged),
 |matched| 1.4 → 1.3%; all but the hold-outs plain 84.3 → 84.7%; Tangtang plain 74.6 → 76.2%, mismatch 6.2 → 5.4%,
 mean |own error| 4.6 → 4.5%, own one-sided 3.9 → 3.6%; Kay plain 83.2 → 87.2%, Liino 81.9 → 83.4%, Perlica 87.1 →
 88.7%, Wulfgard 89.1 → 90.5%, Endministrator 89.3 → 90.3%. team-ab: every team's own fight unchanged. smoke: 729 of

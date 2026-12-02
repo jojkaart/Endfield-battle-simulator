@@ -433,7 +433,8 @@ back) and found that Tangtang's stare holds nothing in the logs that decide it.
   Xaihi's debuff, among them), but the hold-out's |damage error| 7.0 → 7.4% and 7b54, 1b17 worse: the freeze's
   evidence (clock.ts freezeEnemy, 2026-11-13) wants re-reading per log before a rule moves. In-game test 37's
   Tangtang Run B (no dive, a dummy) decides whether the stare holds anything on an enemy that can be frozen.
-- c627 (hdg011, 1.7) got 0.1 point worse without the stare's hold (−0.9 → −1.0%, no verdict moved).
+- c627 (hdg011, 1.7) got 0.1 point worse without the stare's hold (−1.2 → −1.3% on main after the stages round, no
+  verdict moved).
 
 ## Purrchena: what her round left (2026-12-01)
 
