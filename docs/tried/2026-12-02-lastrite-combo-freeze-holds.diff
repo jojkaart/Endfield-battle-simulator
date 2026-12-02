@@ -1,0 +1,42 @@
+Last Rite's combo freeze holds the enemy's clock 2 s (2026-12-02, round 34's hit-stop branch): her combo's buff_chr_0026_lastrite_combo_skill_hitstop as a timeDilation trigger.
+
+Base: 4d0e2eb3f22b82e42385b84d1436f67762e42a8a
+
+What it does: her combo's frame 2 (timeline action 5: CheckEntityNum, CreateBuffAction on her target group) creates
+buff_chr_0026_lastrite_combo_skill_hitstop, a layer-1 TimeDilationAction at scale 0 on its holder for the buff's 2 s
+(finishByAction, no countAsControlled); as a trigger `combo_freeze` (delay 2, timeDilation on the target), the enemy's
+own clock and the debuffs on it held 60 frames (timeline/clock.ts dilateClocks, as a freeze holds them).
+
+Measured (`measure --base HEAD --logs`, her five development logs): 9555 plain 252 → 226 (damage 2.8 → 4.7%), c3c7
+340 → 308 (2.2 → 2.4%), 94e2 349 → 344, b6aa mixed (plain 264 → 252, mismatch 2 → 0, damage −2.4 → −0.5%), b7b3
+unchanged. Hold-outs not measured (dropped on the development logs).
+
+Why dropped: every log with her combo reads worse with the enemy's timers and its debuffs held 2 s. Si's
+Immobilization (also a layer-1 dilation on the enemy, scale 0) holds them in the logs (clock.ts freezeEnemy's
+evidence), so either this buff's dilation ends at once (finishByAction with the buffEvent's own interval: a buff event
+5 "while enabled" action may finish as soon as it runs, its curve never sampled), or what it holds is the enemy's
+animation only (no countAsControlled: not a control, its timers not moved). What would make it work: a log whose
+enemy timer (an infliction's or a debuff's end) runs across her combo with nothing else between, read against both
+readings; until then the kit leaves it out (its "Left out" note).
+
+diff --git a/packages/data/kits/operators/chr_0026_lastrite.json b/packages/data/kits/operators/chr_0026_lastrite.json
+index fab0ed1..8afaf46 100644
+--- a/packages/data/kits/operators/chr_0026_lastrite.json
++++ b/packages/data/kits/operators/chr_0026_lastrite.json
+@@ -201,6 +201,16 @@
+       ],
+       "note": "Frame 13: SaveBuffStackNumByTag (Cryo Infliction, tag 1570888476) → infliction_num; ObtainCostAction usp_base, and (IfElse CheckHp > 0) usp × infliction_num, both with her tag: 40 + 15 × n. The frame-63 fallback (usp × min(n, 4) when recover_usp = 0, i.e. the target died at frame 13) isn't written."
+     },
++    {
++      "id": "combo_freeze",
++      "on": { "event": "cast", "skills": ["chr_0026_lastrite_combo_skill"] },
++      "by": "self",
++      "delay": 2,
++      "do": [
++        { "kind": "timeDilation", "buff": "buff_chr_0026_lastrite_combo_skill_hitstop", "on": "target" }
++      ],
++      "note": "Frame 2 (timeline action 5): IfElse CheckEntityNum (an enemy in her target group) → CreateBuffAction buff_chr_0026_lastrite_combo_skill_hitstop on it: a layer-1 TimeDilationAction at scale 0 on its holder for the buff's 2 s (finishByAction, no countAsControlled: not a control, so control-immune enemies too), ended by her next skill (finishWithNextSkillIfNotInherited), which can't come before frame 65 (her combo's window). The enemy's own clock and its debuffs held 60 frames, as a freeze (clock.ts dilateClocks)."
++    },
+     {
+       "id": "hypothermia",
+       "on": { "event": "inflictionConsumed" },

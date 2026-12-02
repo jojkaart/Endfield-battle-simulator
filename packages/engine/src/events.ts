@@ -335,6 +335,15 @@ export type TriggerActionKind =
    */
   | { readonly kind: "endControl"; readonly status: string }
   /**
+   * A hit-stop: the TimeDilationAction of the BuffData buff `buff` the event creates on `on` (`self`: the owner,
+   * `target`: the enemy it hit), held as it holds its effectTargets (timeline/clock.ts dilateClocks): `operator`, the
+   * owner's own clock (its current action, its hits on the way, its delayed actions, the buffs on it alone), and
+   * `target`, the enemy's (its timers, statuses and the debuffs on it, as a freeze holds them), each by the frames its
+   * per-frame `scales` take (Σ 1 − scale). The kit names the buff; the loader reads the curve and the targets
+   * (packages/data kits.ts dilationOf). Typhoeus's 5th arrow: buff_chr_0034_typhoea_normal_skill_hitstop.
+   */
+  | { readonly kind: "timeDilation"; readonly buff: string; readonly on: "self" | "target"; readonly scales: readonly number[]; readonly operator: boolean; readonly target: boolean }
+  /**
    * Change the remaining cooldown of an operator's skills of a kind by
    * `seconds`, or by `fraction` of their full cooldown (SetSkillCdAtOnce
    * isPercentage; assumed, in-game test 36); negative cuts it. `set` starts
@@ -453,7 +462,10 @@ export interface KitTrigger {
    * start on one frame in their file order, which differs by skill: a
    * FinishBuff clip listed after the damage clip it starts with (Yvonne's
    * end strike [28–60] then [28–31]) takes this; one listed before (Mi Fu's
-   * normalskill_2 [24–24]) doesn't.
+   * normalskill_2 [24–24]) doesn't. With `delay` 0: at the event's own frame,
+   * after the hits landing then (Typhoeus's 5th arrow's hit-stop, its
+   * projectile's clip [0–3] after the damage clip [0–0], after the Power
+   * Shot burst's landing at the arrow's frame).
    */
   readonly afterHits?: boolean;
   /** Delayed actions of a cast event happen even if the cast is cut short. */

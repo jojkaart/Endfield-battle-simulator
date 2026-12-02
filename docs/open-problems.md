@@ -244,9 +244,26 @@ placement takes the cast's start from the burst where that is more than 100 ms e
 `delayedStarts`: a log ms never precedes what it logs). Ruled out on the way: the hold as a world pause (her Barrage
 Array ticks keep their phase: one tick is missing inside the hit-stop, 0.0–0.3 s after the arrow's earliest time, not
 held). **Still possible:** what drops that Barrage Array tick (the enemy inside the hit-stop: a tick landing then
-unlogged or merged); whether the hit-stop holds her next action too (the kit holds only the hover's end and the burst;
-the next grounded attack comes 1.51–1.76 s after an early-logged arrow, 1.25–1.54 s after a late one: consistent
-with her clock held, which a simulation's next press doesn't wait for: the engine has no self-hold a kit can name).
+unlogged or merged). Her next press held too: fixed in round 34 (a hit-stop as a kit action holding the owner's clock
+and the target's, TriggerAction `timeDilation` — docs/journal/2026-12-02-17-round-34-a-hit-stop-holds-its-hitter-s-clock-typhoeus-s-5th.md).
+
+**The data's hit-stop buffs (round 34).** Three BuffData buffs are named hitstop; only Typhoeus's is a hit-stop on the
+hitter: buff_chr_0034_typhoea_normal_skill_hitstop (layer 0, 0.35 s at ×0.135, effectTargets her and her target),
+now the kit's `fifth_arrow_hitstop` (the hover's end, her shot's end and so her next press, the burst's timer on the
+enemy, each 8 frames). Si's (buff_chr_0036_jsspsi_normal_skill_hitstop) is her Immobilization, a layer-1 scale-0
+dilation of the enemy alone, modelled as a freeze since 2026-11-13. Last Rite's combo's
+(buff_chr_0026_lastrite_combo_skill_hitstop: layer 1, scale 0 on her target group for the buff's 2 s, no
+countAsControlled) read as a 2 s hold of the enemy's clock and debuffs made all four of her moving logs worse (9555
+plain 252 → 226, c3c7 340 → 308; docs/tried/2026-12-02-lastrite-combo-freeze-holds.diff). The logs on Typhoeus's
+next press (scripts/probes/hitstop/next-press.ts, 27 controlled 5th shots): her next grounded attack's first arrow
+25–36 frames after the burst in 15 of 19 (27–31 in nine), never under 25 (unheld it could come 18–22 after it, held
+26–30), and 45–53 frames after an early-logged arrow (unheld ≥ 40, held ≥ 48). **Ruled out:** Last Rite's combo
+dilation holding the enemy's timers its 2 s (above). **Still possible:** that dilation ending at once (finishByAction
+on a "while enabled" buff event: its action's own interval) or holding only the enemy's animation; the other
+targeted dilations the data has and the engine doesn't (the physical statuses' attacker freezes,
+buff_physical_do_crushed and kin: 0.1–0.65 s at scale 0 on the enemy and the source; most ultimates' layer-1
+self-dilation at their first frame; Avywenna's, Camille's, Purrchena's skill dilations); whether a layer-1 dilation
+on an operator holds her clock as Typhoeus's layer-0 one does.
 
 ## The 1.7 log refresh: the new logs' first checks (2026-12-01)
 

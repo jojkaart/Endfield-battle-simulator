@@ -4,9 +4,64 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 249 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 250 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-02: Round 34: a hit-stop holds its hitter's clock (Typhoeus's 5th arrow, her next press)
+
+**Goal:** round 34's hit-stop lead: model a kit's own hit-stop once (round 33 left "no kit action holds its own
+operator's clock": simulations played Typhoeus's follow-up to her 5th shot 8 frames early), across the data's three
+hitstop buffs. Base main b0fcc51, beside the Kay and several-targets agents.
+
+**Found:**
+- **Only Typhoeus's is a hit-stop on the hitter.** buff_chr_0034_typhoea_normal_skill_hitstop: created on her by
+  floating_attack5_01_projhit (clip [0–3], after the damage clip, controlled only), layer 0, 0.35 s at ×0.135 easing
+  to 1, effectTargets its source (her) and the context's target (10 frames, 7.6 held). Si's
+  (buff_chr_0036_jsspsi_normal_skill_hitstop) is her Immobilization: layer 1, scale 0, on the enemy alone, already the
+  freeze (clock.ts freezeEnemy). Last Rite's combo's (buff_chr_0026_lastrite_combo_skill_hitstop): layer 1, scale 0 on
+  her target group for the buff's 2 s, not a control; unmodelled.
+- **Her next press is held (the logs).** scripts/probes/hitstop/next-press.ts, 27 controlled 5th shots: her next
+  grounded attack's first arrow 25–36 frames after the burst in 15 of 19, 27–31 in nine, never under 25 (unheld it
+  could come 18–22 after it, held 26–30); 45–53 frames after an early-logged arrow (unheld ≥ 40, held ≥ 48).
+- The data has 105 enabled targeted dilations (scratch scan): most are layer-1 self-dilations at an ultimate's first
+  frame, and the physical statuses' attacker freezes (buff_physical_do_crushed and kin: 0.1–0.65 s at scale 0 on the
+  enemy and the source), none modelled.
+
+**Done:** TriggerAction `timeDilation` (events.ts): the kit names the buff and on whom it's created; the loader
+(kits.ts `dilationOf`) reads its one TimeDilationAction's curve (sampled mid-frame as a slow-down's) and its
+effectTargets (targetSource 4 the holder, 1 the source, 0 the target); clock.ts `dilateClocks` holds the owner's
+clock (shiftOperator: its current action, hits on the way, delayed actions; and the buffs only it holds; not its Arts
+Bursts), as a perfect dodge holds the dodger, and the enemy's (holdEnemy, freezeEnemy's body now shared: timers,
+statuses per freeze-ramp, debuffs, stagger-freeze), what a running freeze holds counted once, a control-immune enemy
+held too. Typhoeus: `fifth_arrow_hitstop` (on her 5th shot's arrow, controlled); end_5 back to the data's frame 15 (one
+trigger instead of two), the burst's enemyDelay back to 10. The trigger runs after the frame's hits (`afterHits` with
+`delay` 0, which the loader now allows): run at the arrow's hit it came before the burst's landing (a second hit of
+the skill at the same frame) and missed its damage. The log check's placement read enemyDelay as the logged delay,
+so a delayed hit carries the hit-stop's held frames (KitHit.enemyHeld, derived by the loader; logcasts.ts
+`loggedFrames` adds them): without it every late-logged 5th shot was placed 8 frames late (fc63 46.82 s).
+tests/timeline-hitstop.test.ts (a hand-made hit-stop on Laevatain: next press +8, the target's infliction +8; Typhoeus's
+curve, hover end 23, burst 18, off-field 15).
+
+**Measured** (`measure --base b0fcc51`): development plain 85.9 → 86.0%, as other kit hit 71 → 68, 4 better (543f
++5, 8bca +3, af7b +10, af7c +17 plain), 2 worse (1d91 mismatch 195 → 198: Li Zhiyan's 56.56 s attack 2 assumed →
+mismatch at the same ×0.930; fc63 −1 plain), 3 mixed (00ae, 2ca3, 9090): the moves are the hidden holds placed again,
+the enemy's 8-frame holds taking part of what they held (00ae 4.60 → 4.06 s, 9090 5.03 → 4.46 s, fc63 4.04 → 3.78 s);
+hold-outs 2 mixed (plain +12, aggregates only). Last Rite's combo freeze as a 2 s hold of the enemy's clock
+(`measure --logs`): 9555 plain 252 → 226, c3c7 340 → 308, 94e2 −5, b6aa mixed: dropped
+(docs/tried/2026-12-02-lastrite-combo-freeze-holds.diff). Scoreboard (snapshots:update, docs/accuracy.md): development
+plain 85.9 → 86.0% (matched 94.1%, mismatch 3.7%, |damage error| 1.4%); all but the hold-outs plain 85.7 → 85.8%
+(94.5%, 1.6%); hold-outs plain 76.0 → 76.1%, |damage error| 6.8 → 6.9% (matched 86.9%, mismatch 10.3%); after
+merging main (round 34 Kay) the same development move, all but the hold-outs 85.8%, 94.5%, 1.5%, hold-outs 76.1%,
+86.9%, 10.4%, 6.9%. team-ab
+(against b0fcc51, 32 seeds): the owner's team unchanged (its own fight the same); Typhoeus's team full −2.07% (57,604 →
+56,413, sd 1,741 / 2,224), zero −1.67% (58,351 → 57,376, sd 2,194 / 2,713), within one sd (her follow-ups 8 frames
+later). smoke: the three Typhoeus examples moved (snapshots regenerated), the rest passed.
+
+**Left:** Last Rite's dilation (ends at once? animation only?); the other targeted dilations (the physical statuses'
+attacker freezes, ultimates' layer-1 self-dilations); whether a layer-1 dilation on an operator holds her clock as
+this layer-0 one does; views.ts's slot-frame line still subtracts enemyDelay alone (a view, prints the 5th shot's
+burst slot 8 frames off; not this branch's file).
 
 ## 2026-12-02: Round 34, Kay: a capped kill judged by its uncapped value, a kept cast's jumps
 
@@ -349,65 +404,3 @@ its old evidence, among them) but the hold-out's |damage error| 7.0 → 7.4% and
 **Dead ends:** a measure `--split commits` without `--base` pinned its base to HEAD and compared HEAD with itself
 (nothing to split); the first variant run's second patch failed on the half-edited tree's kit (an action `note` the
 kit schema refuses).
-
-## 2026-12-02: Round 32, Kay: a bash with no enemy there, a battle skill placed by its Stagger, touch salvages from the log
-
-**Goal:** accuracy round 32's Kay lead (9 fights, plain 83.2%, own one-sided 6.4%): her touch salvages (G1), 543f's
-22.53 s bash and 19.40 s combo, af7c's missing Nature stack, Sweet Deal's counts. Base main 94e5426, beside the stages
-and controls agents.
-
-**Ranked:** `zmdlogs totals` puts most of her error in 543f (matched −2.6, replay-only +7.0, log-only −3.8 points of
-the fight) and 2495 (replay-only +3.1: a Nature burst at 58.17 s). `groups --runs`' top run (9c13 62.88 s, 41.8%) is a
-capped killing blow (uncapped +7.6%; friction report point 1).
-
-**Found:**
-- **543f's 22.53 s bash had no enemy to hit.** Its leap hit and three salvages are logged (22.62–23.13 s), then no
-  hit of anyone 23.19–28.04 s; the 30.02 s bash's 60954, its Corrosion (56329) and Combustion ticks need the three
-  naives, so the frame-48 bash took none (no target: the sequence's InterruptAction has no `alwaysNext`, or the cast
-  was cut; the replay's result is the same). The replay kept the tail (TAILKEPT `no-enemy`); cut at its last logged
-  landing it lost the salvages too, hence round 31's "140 hits move".
-- **af7c's Nature stack before Arcane's 4.28 s battle skill** is Kay's first bash: logged at 1.72 s with Stagger 10 and
-  ×4 the leap's value, placed on the leap's slot, so her 2.73 s combo cut it with its Nature Infliction. Kay's forced
-  burst leaving a stack is ruled out (2495: no burst from her 54.70 s bash after the 53.41 s forced burst).
-- **Touch salvages:** the thrown weapon's aura skill (combo_skill_weapon_leave_abilityrange) gives, on the controlled
-  operator, a weapon, a naive and an Arsenal layer, no SP. 2495's touch at 9.95 s is also what lets its 27.48 s combo
-  have a weapon.
-- **Sweet Deal's counts:** the damage implies the cap (ATK: listed 4, implied 3 on 357 of 392 hits; Arts DMG implied 1
-  on 368 of 432 at one listed instance); the log lists expired or duplicate instances; the log reading already caps.
-- **543f 19.40 s COOLDOWN:** unchanged, no new evidence. 9c13's ×1.10 on Kay's ultimate is Tangtang's weaker spout
-  Susceptibility (the controls lead).
-
-**Done:** replayrun.ts tailCuts cuts a tail with no logged hit of anyone within 1.5 s after its first landing the frame
-before that landing (not undone by `needed`: NO_ENEMY_NEEDED; the guard `no-enemy` is gone); logcasts.ts: a new cast's
-first landing with the log's Stagger takes the first slot that deals Stagger, when no other landing of its key follows
-within the skill's action (a first version without that moved Si's combo in 9a80); Kay's kit trigger `touch_salvage`
-on the aura skill's hit, which no cast lands, and choices.ts loggedPickups / loggedPickupEvents firing it where an
-Arsenal layer starts with no battle skill of hers within 1.5 s (2495 9.95 s; 2ca3 37.69, 50.09 s). Tests:
-tests/kit-kay-log.test.ts (split from kit-kay.test.ts), tail-cuts' guard list.
-
-**Measured:** the no-enemy cut (`measure --base 94e5426 --split commits`): development plain 83.9 → 84.3%, mean
-|damage error| 1.4 → 1.5%; hold-out plain 73.3 → 74.5%, mismatch 11.4 → 10.3%, |damage error| 7.0 → 6.8%; 543f plain
-167 → 249, mismatch 17 → 6, 0 → −5.2% (offset undone: the tail's replay-only reaction and ticks had offset the Nature
-chain's log-only bursts), 04d4 −0.3 → −1.3% (offset undone). The Stagger rule, restricted (`--base 43dba74 --split
-files`): af7c plain 354 → 396, −2.2 → −0.6%, one hold-out better, d572 plain 1058 → 1056. The touch salvages (`--base
-e51bdf4`): 2495 plain 140 → 329, −4.2 → −3.7%; 2ca3 plain 115 → 179, mismatch 5 → 0, +3.1 → +3.3% (per hit closer,
-6.80 → 6.04%); a hold-out plain +153, fallback −163.
-
-**Scoreboard** (snapshots:update at the final code): development plain 83.9 → 85.3%, matched 93.5 → 93.8%, mismatch
-3.9 → 3.8%, mean |damage error| 1.4 → 1.5%, within 5% 49 → 48 (543f), as other kit hit 69 → 70; hold-out plain 73.3 →
-76.0%, matched 85.7 → 87.0%, mismatch 11.4 → 10.2%, |damage error| 7.0 → 6.8%; all but the hold-outs plain 84.3 →
-85.3%, matched 94.1 → 94.4%, |damage error| 1.5 → 1.6%. Kay plain 83.2 → 86.8%, mismatch 4.5 → 4.0%, own matched 2.4
-→ 0.8%, own one-sided 6.4 → 2.5%, mean |own error| 2.0 → 2.4% (543f); Tangtang plain 74.6 → 81.2%, Arcane 85.2 →
-87.2%, Typhoeus 81.5 → 83.8%. After merging main at 53d2f28 (the stages and controls branches), against main:
-development plain 84.4 → 85.9%, matched 93.7 → 94.0%, mismatch 3.8 → 3.7%, mean |damage error| 1.4 → 1.4%, within 5%
-49 → 48; hold-out as above; Kay plain 87.2 → 90.8%, mismatch 2.8 → 2.3%, own matched 2.0 → 0.4%, own one-sided 6.5
-→ 2.5%, mean |own error| 2.1 → 2.6% (543f). team-ab: every team's own fight unchanged; smoke passed.
-
-**Decisions:** the no-enemy cut isn't undone by `needed` (docs/tried/2026-12-02-no-enemy-needed.diff: only 543f moves,
-back to plain 167): a tail with no enemy landed nothing, so the landing its cut loses (Arcane's 35.46 s burst) is
-another error, the Nature stack her 32.18 s WILL touch would give under another element reading (test 33). The touch
-is a log-driven pickup only; a simulation has none (the owner's notes: weapons picked up when not using the battle
-skill, after three combos: a reading would need a rule for when).
-
-**Dead ends / problems:** the first Stagger placement rule (Si's combo, 9a80 plain 294 → 282, 7b54, d572 and a
-hold-out worse); measures queued 7–25 min each behind the other agents'.

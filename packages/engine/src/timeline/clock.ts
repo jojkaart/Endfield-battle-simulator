@@ -529,18 +529,51 @@ export function freezeEnemy(ctx: TimelineContext, st: TimelineState, e: { readon
   const end = e.frame + e.frames;
   if (!controlImmune(ctx)) {
     const lost = Math.max(0, end - Math.max(e.frame, st.enemyFrozenUntil));
-    const frozen = shiftEnemy(st, e.frame, lost, false);
-    const ramp = engineReading(ctx.scenario, "freeze-ramp");
-    const after = ramp === "held" ? frozen : ramp === "runs" ? rampRunsOn(st, frozen) : statusesRunOn(st, frozen);
-    let out: TimelineState = { ...shiftDebuffs(after, e.frame, lost), enemyFrozenUntil: Math.max(st.enemyFrozenUntil, end) };
-    // The engine assumption `stagger-freeze` (test 110): whether the freeze holds a running Stagger's end too.
-    if (engineReading(ctx.scenario, "stagger-freeze") === "runs") out = { ...out, stagger: st.stagger };
+    const out: TimelineState = { ...holdEnemy(ctx, st, e.frame, lost), enemyFrozenUntil: Math.max(st.enemyFrozenUntil, end) };
     return withHeld(st, out, e, { from: e.frame, until: out.enemyFrozenUntil, timers: heldTimers(st, out) });
   }
   const by = e.operator;
   const lost = Math.max(0, end - Math.max(e.frame, st.enemyFrozenBy[by] ?? 0));
   const out = { ...shiftDebuffs(st, e.frame, lost, by), enemyFrozenBy: { ...st.enemyFrozenBy, [by]: Math.max(st.enemyFrozenBy[by] ?? 0, end) } };
   return withHeld(st, out, e, { from: e.frame, until: out.enemyFrozenBy[by] as number, owner: by, timers: [] });
+}
+
+/**
+ * A hit-stop (TriggerAction timeDilation): a TimeDilationAction on one entity's own time, `scales` per frame from
+ * `frame`, held as the frames it takes (Σ 1 − scale, rounded), as the engine holds a stop: what comes after it that
+ * much later, exact once it ends. `operator`: the owner's own clock (its current action and what it may press next,
+ * its hits on the way and delayed actions: shiftOperator, as a perfect dodge holds the dodger; not its Arts Bursts,
+ * which are the enemy's; the buffs only it holds, but those that run through a freeze). `target`: the enemy's own
+ * clock and the debuffs on it, as a freeze holds them (the current target's; engine assumptions `freeze-ramp` and
+ * `stagger-freeze` alike), what a freeze running then already holds counted once; not a control, so a control-immune
+ * enemy is held too (Typhoeus's burst comes 8 frames later on every enemy). The world's clock runs on: her Barrage
+ * Array keeps its phase through her 5th arrow's (round 33, scripts/probes/typhoeus/fifth-shot-hitstop.ts).
+ */
+export function dilateClocks(ctx: TimelineContext, st: TimelineState, operator: string, frame: number, d: { readonly scales: readonly number[]; readonly operator: boolean; readonly target: boolean }): TimelineState {
+  const held = (from: number) => Math.round(d.scales.reduce((t, s, k) => (frame + k >= from ? t + Math.max(0, 1 - s) : t), 0));
+  let out = st;
+  if (d.operator) {
+    const n = held(frame);
+    out = shiftOperator(out, operator, frame, n, false);
+    if (n > 0) out = { ...out, buffs: out.buffs.map((b) => (onlyOn(b, operator) && !b.runsThroughFreeze ? shiftBuff(b, frame, n) : b)) };
+  }
+  if (d.target) {
+    // From a running freeze's end (lowest scale: the freeze holds those frames already).
+    const from = controlImmune(ctx) ? frame : Math.max(frame, out.enemyFrozenUntil);
+    out = holdEnemy(ctx, out, from, held(from));
+  }
+  return out;
+}
+
+/** The current target's own clock and the debuffs on it held `n` frames from `frame` (freezeEnemy, dilateClocks). */
+function holdEnemy(ctx: TimelineContext, st: TimelineState, frame: number, n: number): TimelineState {
+  if (n <= 0) return st;
+  const frozen = shiftEnemy(st, frame, n, false);
+  const ramp = engineReading(ctx.scenario, "freeze-ramp");
+  const after = ramp === "held" ? frozen : ramp === "runs" ? rampRunsOn(st, frozen) : statusesRunOn(st, frozen);
+  const out = shiftDebuffs(after, frame, n);
+  // The engine assumption `stagger-freeze` (test 110): whether the freeze holds a running Stagger's end too.
+  return engineReading(ctx.scenario, "stagger-freeze") === "runs" ? { ...out, stagger: st.stagger } : out;
 }
 
 /** The enemy's own timers (the current target's, and the Stagger's end) a freeze moved from `before` to `after`. */

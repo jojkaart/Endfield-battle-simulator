@@ -13,7 +13,7 @@ import { FPS } from "../units.ts";
 import type { Clock, Origin, PendingHit, Stacks, TimelineContext, TimelineState } from "./state.ts";
 import { COMBO_WINDOW_FRAMES, LINK_FRAMES } from "./rules.ts";
 import { panelAt, skillCosts, timingOf } from "./context.ts";
-import { endControl, freezeEnemy, heldFromNow, holdNewStatuses, spareOf } from "./clock.ts";
+import { dilateClocks, endControl, freezeEnemy, heldFromNow, holdNewStatuses, spareOf } from "./clock.ts";
 import { engineReading } from "../assumptions.ts";
 import { cooldownEnd, gainEnergy, gainSp, maxEnergy, rateProgress, rateReady, rebaseCooldowns, spGrantOf } from "./resources.ts";
 import { actionFrame, ownWindowSkills, playheadOf } from "./timing.ts";
@@ -169,12 +169,13 @@ export function runTriggers(ctx: TimelineContext, state: TimelineState, initial:
         const heldNow = inStop !== "runs" ? heldFromNow(st, e.frame, inStop === "ultimates") : 0;
         st = { ...st, triggerState: { ...st.triggerState, [key]: { readyAt: e.frame + cooldown + heldNow, count: (ts?.count ?? 0) + 1, ...(world ? { world: true as const } : {}) } } };
         if (castKey) st = { ...st, triggerState: { ...st.triggerState, [castKey]: { readyAt: 0, count: (st.triggerState[castKey]?.count ?? 0) + 1 } } };
-        if (t.delay) {
+        // Delayed, or at the event's frame after that frame's hits (afterHits with delay 0).
+        if (t.delay || t.afterHits) {
           // A detached trigger's actions are the cast's own until their launch.
           const cast = e.type === "cast" && e.cast !== undefined && (!t.detached || t.launch !== undefined) ? { cast: { operator: e.operator, index: e.cast } } : undefined;
           const launch = t.detached && t.launch !== undefined && cast ? { detached: true as const, launchAt: e.frame + t.launch } : {};
           // On its cast's operator's clock (as the cast's hits), else its owner's.
-          st = schedule(st, [{ kind: "action", frame: e.frame + t.delay, clock: { operator: cast?.cast.operator ?? owner }, owner, trigger: t.id, event: e, origin, ...cast, ...launch, ...(t.awaited ? { awaited: true } : {}), ...(t.afterHits ? { afterHits: true } : {}) }]);
+          st = schedule(st, [{ kind: "action", frame: e.frame + (t.delay ?? 0), clock: { operator: cast?.cast.operator ?? owner }, owner, trigger: t.id, event: e, origin, ...cast, ...launch, ...(t.awaited ? { awaited: true } : {}), ...(t.afterHits ? { afterHits: true } : {}) }]);
           continue;
         }
         const r = runActions(ctx, st, t, owner, e, origin, atEvent);
@@ -326,6 +327,10 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
       }
       case "endControl":
         st = endControl(st, a.status, frame);
+        break;
+      case "timeDilation":
+        // A hit-stop on the owner's own clock and the enemy's (its effectTargets): clock.ts dilateClocks.
+        st = dilateClocks(ctx, st, owner, frame, a);
         break;
       case "link": {
         const n = Math.max(0, Math.round(evaluate(a.count ?? 1, ec())));

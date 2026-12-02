@@ -615,6 +615,13 @@ export interface KitHit {
    */
   readonly enemyDelay?: number;
   /**
+   * Of a delayed hit: the frames a hit-stop its cast makes at its landing holds the enemy's clock before its damage
+   * (a timeDilation trigger on the skill's hits holding the target), which the log gives on top of `enemyDelay`. The
+   * kit loader derives it (kits.ts withHitStopHolds); the engine holds the damage by the trigger itself. Typhoeus's
+   * Power Shot burst after her 5th arrow: 8.
+   */
+  readonly enemyHeld?: number;
+  /**
    * Fixed DMG: the hit deals exactly this value (no ATK, zones, crit, DEF,
    * RES or Staggered multiplier; SkillData damageType 8), and `scale` is
    * empty. A triggered hit's value is judged when its trigger fires.

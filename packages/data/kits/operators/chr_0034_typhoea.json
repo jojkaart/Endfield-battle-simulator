@@ -667,40 +667,38 @@
         ]
       },
       "by": "self",
-      "delay": 23,
+      "delay": 15,
       "do": [
         {
           "kind": "endBuff",
-          "buff": "hovering",
+          "buff": "hovering"
+        }
+      ],
+      "note": "The 5th shot ends floatingmode at frame 15 (timeline action 5: FinishBuffAdvanced, frames 15–18), on her own clock, which its arrow's hit-stop holds 8 frames when she's controlled (fifth_arrow_hitstop): frame 23 after the arrow at frame 0. The logs (2026-12-02, 44 5th shots, scripts/probes/typhoeus/fifth-shot-hitstop.ts): the shots before the 5th come 0.63 s apart (held attack) and the 5th's arrow 0.78–0.98 s after the 4th (its window 28–42), its burst then 0.60–0.72 s later (shots 1–4: 0.33) and the hover listed at that burst and gone 0.95–1.06 s after the arrow; where the arrow is logged later (1.15–1.29 s after the 4th, the rest of the hit-stop already past), its burst comes 0.25–0.35 s after it: burst and hover end keep their place after the 4th shot, only the arrow's logged ms moves. Off-field (no hit-stop): frame 15."
+    },
+    {
+      "id": "fifth_arrow_hitstop",
+      "on": {
+        "event": "hit",
+        "skills": [
+          "chr_0034_typhoea_floating_attack5"
+        ],
+        "reaction": false
+      },
+      "by": "self",
+      "delay": 0,
+      "afterHits": true,
+      "do": [
+        {
+          "kind": "timeDilation",
+          "buff": "buff_chr_0034_typhoea_normal_skill_hitstop",
+          "on": "self",
           "if": {
             "controlled": true
           }
         }
       ],
-      "note": "The 5th shot ends floatingmode at frame 15 (timeline action 5: FinishBuffAdvanced, frames 15–18), on her own clock, which its arrow's hit-stop holds when she's controlled: floating_attack5_01_projhit creates buff_chr_0034_typhoea_normal_skill_hitstop (CheckMainCharacterCondition), a 0.35 s TimeDilationAction (layer 0, effectTargets the source and the target) at ×0.135 that holds 7.6 frames (efsim gamedata curve buff_chr_0034_typhoea_normal_skill_hitstop): frame 15 + 8 after the arrow at frame 0. The logs (2026-12-02, 44 5th shots, scripts/probes/typhoeus/fifth-shot-hitstop.ts): the shots before the 5th come 0.63 s apart (held attack) and the 5th's arrow 0.78–0.98 s after the 4th (its window 28–42), its burst then 0.60–0.72 s later (shots 1–4: 0.33) and the hover listed at that burst and gone 0.95–1.06 s after the arrow; where the arrow is logged later (1.15–1.29 s after the 4th, the rest of the hit-stop already past), its burst comes 0.25–0.35 s after it: burst and hover end keep their place after the 4th shot, only the arrow's logged ms moves. Off-field (no hit-stop): frame 15 (end_5_offfield)."
-    },
-    {
-      "id": "end_5_offfield",
-      "on": {
-        "event": "cast",
-        "skills": [
-          "chr_0034_typhoea_floating_attack5"
-        ]
-      },
-      "by": "self",
-      "delay": 15,
-      "do": [
-        {
-          "kind": "endBuff",
-          "buff": "hovering",
-          "if": {
-            "not": {
-              "controlled": true
-            }
-          }
-        }
-      ],
-      "note": "Off-field, the 5th shot's arrow makes no hit-stop (its CreateBuffAction of normal_skill_hitstop is behind CheckMainCharacterCondition): floatingmode ends at frame 15 (end_5)."
+      "note": "The 5th arrow's hit-stop: floating_attack5_01_projhit (timeline action 1, frames 0–3, after its action 0 at frame 0: the burst's buff, the SP, the damage; afterHits with delay 0, so after the burst's landing at the arrow's frame, whose damage it holds) creates buff_chr_0034_typhoea_normal_skill_hitstop on her when she's controlled (CheckMainCharacterCondition), a 0.35 s TimeDilationAction (layer 0) at ×0.135 whose effectTargets are its source (her) and the context's target (the enemy hit): 10 frames, 7.6 held (efsim gamedata curve buff_chr_0034_typhoea_normal_skill_hitstop). It holds her own clock (the hover's end, frame 15 + 8: end_5; the shot's own end, so her next press) and the enemy's (the burst's 0.35 s timer on it, enemyDelay 10 + 8: the burst 0.60–0.72 s after an early-logged arrow). Off-field: no hit-stop (the plain arrow)."
     },
     {
       "id": "chain_start",
@@ -1699,7 +1697,7 @@
           "frames": [
             0
           ],
-          "enemyDelay": 18,
+          "enemyDelay": 10,
           "if": {
             "controlled": true
           },
@@ -1735,7 +1733,7 @@
               }
             }
           ],
-          "note": "As floating_attack1's burst, its 10 frames (triggerInterval 0.35 s on the enemy) held 8 more by the arrow's hit-stop (buff_chr_0034_typhoea_normal_skill_hitstop: effectTargets her and the target): enemyDelay 18. The logs (2026-12-02, scripts/probes/typhoeus/fifth-shot-hitstop.ts): the burst 0.60-0.72 s after an arrow logged 0.78-0.98 s after the 4th shot's (shots 1-4: 0.26-0.46 s), and 1.47-1.63 s after the 4th's arrow wherever the log gives the 5th's (0.78-1.32 s): an arrow logged later is logged inside the hit-stop, and the placement takes the cast's start from the burst then (logcasts.ts delayedStarts)."
+          "note": "As floating_attack1's burst, its 10 frames (triggerInterval 0.35 s on the enemy), which the arrow's hit-stop holds 8 more on the enemy's clock (fifth_arrow_hitstop: buff_chr_0034_typhoea_normal_skill_hitstop, effectTargets her and the target): 18 after the arrow. The logs (2026-12-02, scripts/probes/typhoeus/fifth-shot-hitstop.ts): the burst 0.60-0.72 s after an arrow logged 0.78-0.98 s after the 4th shot's (shots 1-4: 0.26-0.46 s), and 1.47-1.63 s after the 4th's arrow wherever the log gives the 5th's (0.78-1.32 s): an arrow logged later is logged inside the hit-stop, and the placement takes the cast's start from the burst then (logcasts.ts delayedStarts)."
         },
         {
           "id": "plain_shot",
