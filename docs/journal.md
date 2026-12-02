@@ -40,15 +40,15 @@ earliest live instance, so the 70–77 s hits read without it decided it off on 
 19.91 s Inksoul bursts (no landing the check reads) sat on one slug, +60,940 over its HP.
 
 **Done:** targets.ts unitsAt names a unit by its latest live instance (9c6e's 63.34 s slug one target again, −2,870 of
-its HP; tests/target-statuses.test.ts's bound back to 1); assignTargets puts unread twins (one key, ms and value, no
-landing) on two targets as a landing's twins are (6339's T3 and the next slug exact; it opens no target of its own
-where targets come and go: 9c6e 95.58 s); suit_atk02's note. Held back for Si's kit (the hit-stop agent's file):
-docs/tried/2026-12-02-si-death-linkline.diff. Dropped: docs/tried/2026-12-02-pull-within-20s.diff. Probes
+its HP; tests/target-statuses.test.ts's bound back to 1); suit_atk02's note. Held back for Si's kit (the hit-stop agent's file):
+docs/tried/2026-12-02-si-death-linkline.diff. Dropped: docs/tried/2026-12-02-pull-within-20s.diff and docs/tried/2026-12-02-unread-twins.diff (landing-less twins
+on two targets: 6339 exact to its HPs, no verdict, but the twin's new target took an id no landing names and 28 hits
+left their landing's target; found by premerge). Probes
 scripts/probes/edge/layer-combos.ts, scripts/probes/targets/target-hp.ts.
 
 **Measured** (`measure --split commits --base b0fcc51`, then `--several-targets` and `--logs 6339,7b54,f574`): unitsAt
 9c6e plain 313 → 318, per-hit 4.70 → 3.49%, total 4.7 → 4.8% (offset undone: replay-only bursts no longer offset its
-log-only), aff7 plain 259 → 269, mismatch 17 → 14, −1.9 → +1.1%; the unread twins no verdict; development, verified
+log-only), aff7 plain 259 → 269, mismatch 17 → 14, −1.9 → +1.1%; development, verified
 and hold-outs unchanged. The held-back diff: 7b54 plain 151 → 171, mismatch 46 → 36, per-hit 5.70 → 4.70%, total
 2.5 → −9.7% (offset undone); shielded-targets `casts` on top of it 7b54 −9.7 → −11.4%, so `none` stays. Scoreboard
 (snapshots:update, docs/accuracy.md): several targets plain 77.2 → 78.5%, matched 88.4 → 88.6%, mismatch 10.6 →

@@ -179,6 +179,9 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   hit-stop agent's file in round 34): the Inksoul at a death that carries her Artful Intent (inkhurteffect's linkline),
   so the next press is no Initial Stroke; 7b54 plain 151 → 171, mismatch 46 → 36, its 47 s combo 2 layers; total
   2.5 → −9.7% (an offset undone). Apply after the merge.
+- [2026-12-02-unread-twins.diff](2026-12-02-unread-twins.diff): landing-less hits of one key, ms and value on two
+  targets (6339's 19.91 s Inksoul bursts, one slug +60,940 over its HP); dropped: no verdict moved, and the twin's new
+  target takes an id no landing names, so 6339's next 28 hits leave their landing's target (tests/target-statuses).
 - [2026-12-02-window-shut-seen-consumed.diff](2026-12-02-window-shut-seen-consumed.diff): a press found its window
   shut reads the event the cooldown kept out, under the default `window-reaction` `consumed` too (round 34; adopted
   under `press`); dropped: 543f plain 249 → 170 (the touch Cryst, not the Nature its chain needs), though 1cd1 and one

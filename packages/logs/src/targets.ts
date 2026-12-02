@@ -365,21 +365,13 @@ export function assignTargets(fx: Pick<LogFixture, "severalTargets">, inputs: re
   const of = new Map<LogHit, HitTarget>();
   // The targets each landing's logged hits are on, per logged ms.
   const twins = new Map<LandedHit, Map<number, Set<number>>>();
-  // Logged hits without a landing (a Fixed DMG burst the check doesn't read) of one key at one ms and one value, per
-  // operator: twins as a landing's are (6339's two 60,940 Inksoul bursts at 19.91 s both on one slug, one HP over it).
-  const unread = new Map<string, Set<number>>();
   const order = inputs.map((x, i) => ({ x, i })).sort((a, b) => a.x.hit.t - b.x.hit.t || a.i - b.i);
   // With ids `landings`: past every id a landing names (the replay's targets), for a new target none of its landing's ids is free for.
   let unnamed = ids === "landings" ? Math.max(-1, ...inputs.flatMap((x) => landingIds(x.landing))) + 1 : 0;
   for (const { x } of order) {
     const { hit, landing, frame, units } = x;
-    const alike = `${hit.operator}|${hit.event}|${hit.t}|${hit.uncapped ?? hit.value}`;
+    const used = landing ? (twins.get(landing)?.get(hit.t) ?? new Set<number>()) : new Set<number>();
     const alive = targets.filter((t) => t.alive).sort((a, b) => b.last - a.last);
-    // An unread twin opens no target of its own where the fight's targets come and go (9c6e 95.58 s: Typhoeus's
-    // arrow-rain hits at the ms her burst killed one Wanderer, the other's hit last); with every target there from the
-    // start (fromStart) an unhit one is there for it.
-    const twinOf = unread.get(alike);
-    const used = landing ? (twins.get(landing)?.get(hit.t) ?? new Set<number>()) : twinOf && (fromStart || alive.some((t) => !twinOf.has(t.id))) ? twinOf : new Set<number>();
     const canNew = alive.length < atOnce && (!fromStart || targets.length < atOnce);
     const pinned = fixed?.get(hit);
     const newTarget = (id: number): Target => ({ id, alive: true, last: -1, got: new Map(), missed: new Map() });
@@ -446,7 +438,7 @@ export function assignTargets(fx: Pick<LogFixture, "severalTargets">, inputs: re
       const byMs = twins.get(landing) ?? new Map<number, Set<number>>();
       byMs.set(hit.t, new Set([...(byMs.get(hit.t) ?? []), t.id]));
       twins.set(landing, byMs);
-    } else unread.set(alike, new Set([...(unread.get(alike) ?? []), t.id]));
+    }
     const kills = killed(hit);
     if (kills) t.alive = false;
     of.set(hit, { target: t.id, drop: chosen.drop, how, kills });

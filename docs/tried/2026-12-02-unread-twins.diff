@@ -1,0 +1,54 @@
+unread twins (2026-12-02): logged hits without a landing of one key, ms and value on two targets, as a landing's twins.
+
+Base: 2c0f6b6cc (round 34's unitsAt change)
+
+What it does: targets.ts assignTargets keeps a `used` set per landing-less key (operator, event, ms, value) so the
+second such hit goes to another target (no new target for it where targets come and go: 9c6e 95.58 s). 6339's two
+19.91 s Inksoul bursts (60,940, Fixed DMG: no landing the check reads) sat on one slug, +60,940 over its HP
+(scripts/probes/targets/target-hp.ts); with it T3 and the next slug are exact to their HP.
+
+Measured (round 34, `measure --several-targets --base 9b9c050`): no log's verdicts moved, the several-targets totals
+unchanged.
+
+Why dropped: tests/target-statuses.test.ts fails: the twin's new target takes an id no landing names (the second
+assignment's ids are the replay's: AssignOptions.ids `landings`), and 6339's 20.60–24.02 s hits (28) then go to it
+while their landings are on the replay's T4. What would make it work: a target opened by a landing-less hit adopts the
+id the next landing names (renaming its earlier entries), or the rule only in the first assignment and the second
+keeping the first's ids for those hits.
+
+diff --git a/packages/logs/src/targets.ts b/packages/logs/src/targets.ts
+index 01ebf19..43e133c 100644
+--- a/packages/logs/src/targets.ts
++++ b/packages/logs/src/targets.ts
+@@ -365,13 +365,21 @@ export function assignTargets(fx: Pick<LogFixture, "severalTargets">, inputs: re
+   const of = new Map<LogHit, HitTarget>();
+   // The targets each landing's logged hits are on, per logged ms.
+   const twins = new Map<LandedHit, Map<number, Set<number>>>();
++  // Logged hits without a landing (a Fixed DMG burst the check doesn't read) of one key at one ms and one value, per
++  // operator: twins as a landing's are (6339's two 60,940 Inksoul bursts at 19.91 s both on one slug, one HP over it).
++  const unread = new Map<string, Set<number>>();
+   const order = inputs.map((x, i) => ({ x, i })).sort((a, b) => a.x.hit.t - b.x.hit.t || a.i - b.i);
+   // With ids `landings`: past every id a landing names (the replay's targets), for a new target none of its landing's ids is free for.
+   let unnamed = ids === "landings" ? Math.max(-1, ...inputs.flatMap((x) => landingIds(x.landing))) + 1 : 0;
+   for (const { x } of order) {
+     const { hit, landing, frame, units } = x;
+-    const used = landing ? (twins.get(landing)?.get(hit.t) ?? new Set<number>()) : new Set<number>();
++    const alike = `${hit.operator}|${hit.event}|${hit.t}|${hit.uncapped ?? hit.value}`;
+     const alive = targets.filter((t) => t.alive).sort((a, b) => b.last - a.last);
++    // An unread twin opens no target of its own where the fight's targets come and go (9c6e 95.58 s: Typhoeus's
++    // arrow-rain hits at the ms her burst killed one Wanderer, the other's hit last); with every target there from the
++    // start (fromStart) an unhit one is there for it.
++    const twinOf = unread.get(alike);
++    const used = landing ? (twins.get(landing)?.get(hit.t) ?? new Set<number>()) : twinOf && (fromStart || alive.some((t) => !twinOf.has(t.id))) ? twinOf : new Set<number>();
+     const canNew = alive.length < atOnce && (!fromStart || targets.length < atOnce);
+     const pinned = fixed?.get(hit);
+     const newTarget = (id: number): Target => ({ id, alive: true, last: -1, got: new Map(), missed: new Map() });
+@@ -438,7 +446,7 @@ export function assignTargets(fx: Pick<LogFixture, "severalTargets">, inputs: re
+       const byMs = twins.get(landing) ?? new Map<number, Set<number>>();
+       byMs.set(hit.t, new Set([...(byMs.get(hit.t) ?? []), t.id]));
+       twins.set(landing, byMs);
+-    }
++    } else unread.set(alike, new Set([...(unread.get(alike) ?? []), t.id]));
+     const kills = killed(hit);
+     if (kills) t.alive = false;
+     of.set(hit, { target: t.id, drop: chosen.drop, how, kills });

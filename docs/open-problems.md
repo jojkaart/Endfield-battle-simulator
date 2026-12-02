@@ -656,9 +656,11 @@ total over the kills): 9c6e nine Wanderers of 369,801, 6339 and f574 eight slugs
 58.90–63.34 s "T10" (78,903) and T4's hits before 58.90 s (290,277) were one target; 6339's two 19.91 s Inksoul bursts
 (Fixed DMG, no landing the check reads) both on T3, +60,940 over (T4 −60,937). Fixed in round 34: a unit by its latest
 live instance (targets.ts unitsAt; 9c6e's 63.34 s slug one target, −2,870; tests/target-statuses.test.ts's bound back
-to 1) and unread twins of one key, ms and value on two targets (6339's T3 and the next slug exact). **Still
-possible:** 9c6e's pair killed at 79.85 s (502,190 / 236,479 against 369,801 each: among equal fits the assignment
-takes the target hit last, not its HP left), 6339's 11.31 s twins (+33,281 / −33,285), 29.26 / 35.70 s (∓12k), 7b54's
+to 1). Tried and dropped: unread twins of one key, ms and value on two targets (docs/tried/2026-12-02-unread-twins.diff:
+6339's T3 and the next slug exact, no verdict, but the twin's new target breaks the second assignment's ids).
+**Still possible:** 9c6e's pair killed at 79.85 s (507,839 / 230,830 against 369,801 each: among equal fits the
+assignment takes the target hit last, not its HP left), 6339's two 19.91 s Inksoul bursts on one slug (+60,940), its
+11.31 s twins (+33,281 / −33,285), 29.26 / 35.70 s (∓12k), 7b54's
 and f574's larger ones; an HP check in the assignment (a fixture's per-target HP, or total over kills).
 
 **Next:** the held-back Si diff applied, then 7b54's log-only landings it uncovers; the HP check above; 7b54's 31.89 s
