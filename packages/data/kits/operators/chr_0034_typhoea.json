@@ -1699,7 +1699,7 @@
           "frames": [
             0
           ],
-          "enemyDelay": 10,
+          "enemyDelay": 18,
           "if": {
             "controlled": true
           },
@@ -1735,7 +1735,7 @@
               }
             }
           ],
-          "note": "As floating_attack1's burst."
+          "note": "As floating_attack1's burst, its 10 frames (triggerInterval 0.35 s on the enemy) held 8 more by the arrow's hit-stop (buff_chr_0034_typhoea_normal_skill_hitstop: effectTargets her and the target): enemyDelay 18. The logs (2026-12-02, scripts/probes/typhoeus/fifth-shot-hitstop.ts): the burst 0.60-0.72 s after an arrow logged 0.78-0.98 s after the 4th shot's (shots 1-4: 0.26-0.46 s), and 1.47-1.63 s after the 4th's arrow wherever the log gives the 5th's (0.78-1.32 s): an arrow logged later is logged inside the hit-stop, and the placement takes the cast's start from the burst then (logcasts.ts delayedStarts)."
         },
         {
           "id": "plain_shot",
