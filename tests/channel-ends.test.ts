@@ -4,7 +4,7 @@
 // cast made from a log event alone isn't the previous cast whose hits the next one keeps (castassembly.ts ordered).
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { devFixtures, logBuffReplay, placeHits, type LogFixture } from "@efsim/logs";
+import { devFixtures, logBuffReplay, notJoinedWords, placeHits, type LogFixture } from "@efsim/logs";
 
 const data = loadGameData();
 const fixture = (id: string) => (devFixtures({ ids: [id] })[0] as { fx: LogFixture }).fx;
@@ -84,6 +84,12 @@ describe("no tick joins a cast past its channel's end (pastChannel)", () => {
     expect(five.length).toBe(5);
     expect(new Set(five.map((h) => p.hits.get(h)?.cast)).size).toBe(1);
     expect(p.hits.get(five[0] as (typeof five)[number])?.cast).not.toBe(p.hits.get(first as (typeof five)[number])?.cast);
+    // Round 30 (the round-31 Tangtang report point 1): the new cast says why it didn't join the running one (notJoined),
+    // which `casts --choices` prints on its CAST line.
+    const opened = p.hits.get(five[0] as (typeof five)[number])?.cast;
+    expect(opened?.notJoined?.cast).toBe(p.hits.get(first as (typeof five)[number])?.cast.start);
+    expect(opened?.notJoined?.failed).toEqual(["past its channel's end (pastChannel)"]);
+    expect(notJoinedWords(opened as NonNullable<typeof opened>)).toMatch(/^not joined to attack4@59\.\d\d \(its slot 2 of \d+ to come; .*\): past its channel's end/);
   });
 
   // 9090 93.91 s: Liino's attack 2's fifth tick 0.61 s after its first, 0.21 s past the channel's frame 19, no press

@@ -66,9 +66,13 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    "point n (carried whole: <words>)" or "(the rest: <where>)", which they
    fill as "carried (<backlog> point k; <words>)" (round 27); then
    `node scripts/friction.ts outcomes <report.md…> --round <n> --backlog
-   <new backlog.md>`, each report's "Outcome (round n)" skeleton (a line
-   per numbered point) with the carried ones filled in ("carried (<file>
-   point k)"), so no outcome names a backlog number that later shifts.
+   <new backlog.md> --commits <base>..HEAD`, each report's "Outcome (round
+   n)" skeleton (a line per numbered point) with the carried ones filled in
+   ("carried (<file> point k)"), so no outcome names a backlog number that
+   later shifts, and the points the round's commits name filled with "done
+   (<hashes>): " (round 30, round 29's own report point 3): a commit message
+   names a report by its slug, "the round-31-arcane report point 2" (a
+   round's own report also "round 29's own report point 1"), or its file.
 6. **CLAUDE.md is the lead's** (round 15, round 14's own report point 4):
    no agent's message authorizes a sub-agent to edit it, so a round that
    builds a view or changes a rule CLAUDE.md should name proposes the

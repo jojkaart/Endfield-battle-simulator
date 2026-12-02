@@ -21,6 +21,11 @@
 //                                                by default) and its uncommitted ones: what a parallel agent is in
 //                                                (read-only; round 8: a refactor shrunk on a guess). Hold-out
 //                                                fixtures only as a count.
+//        node scripts/runstate.ts --rerun             the command line of each run a restart interrupted, one per line,
+//                                                with a new output file each: start each in the Bash tool's background
+//                                                mode with the 2 h limit and Monitor its EFSIM-DONE line (round 30, the
+//                                                round-31 Liino report point 3: re-queuing two measures, team-ab and
+//                                                smoke after a restart meant finding each one's options again)
 //        node scripts/runstate.ts --holdout-reach <ref> [base]   a branch's reach into the hold-outs as counts: the
 //                                                hold-out fixtures it changed since its merge base with base, and
 //                                                whether it changed their verdict file (round 26: the documented
@@ -48,7 +53,20 @@ export interface RunState {
   readonly result?: string;
   /** The file its stdout went to, where that was a regular file (a background run's redirect): `--where` tails it. */
   readonly out?: string;
+  /** Its command line (`node <script> <args…>`, the script relative to the checkout), for `--rerun`. */
+  readonly argv?: readonly string[];
 }
+
+/** This process's command line as `--rerun` prints it: node, the script relative to the checkout, its arguments. */
+function commandLine(): string[] {
+  const [script, ...args] = process.argv.slice(1);
+  if (!script) return [];
+  const rel = script.startsWith(`${ROOT}/`) ? script.slice(ROOT.length + 1) : script;
+  return ["node", rel, ...args];
+}
+
+/** A shell word, quoted where it needs it (a regex, a space). */
+const shellWord = (w: string) => (/^[\w@%+=:,./-]+$/.test(w) ? w : `'${w.replace(/'/g, "'\\''")}'`);
 
 /** The regular file a file descriptor of this process writes to (Linux /proc), else undefined (a pipe, a terminal). */
 function fdFile(fd: number): string | undefined {
@@ -75,7 +93,8 @@ const fileOf = (job: string) => join(RUNS_DIR, `${job.replace(/[^\w.-]/g, "_")}.
 export function startRun(job: string, note?: string, pid = process.pid): RunState {
   mkdirSync(RUNS_DIR, { recursive: true });
   const out = fdFile(1);
-  const s: RunState = { job, started: new Date().toISOString(), code: codeId(), pid, boot: boot(), ...(note ? { note } : {}), ...(out ? { out } : {}) };
+  const argv = pid === process.pid ? commandLine() : [];
+  const s: RunState = { job, started: new Date().toISOString(), code: codeId(), pid, boot: boot(), ...(note ? { note } : {}), ...(out ? { out } : {}), ...(argv.length ? { argv } : {}) };
   writeFileSync(fileOf(job), JSON.stringify(s, null, 1) + "\n");
   return s;
 }
@@ -109,6 +128,27 @@ export function describeRuns(now = codeId()): string[] {
     });
 }
 
+/**
+ * The runs a restart interrupted (their process gone, unfinished), each with its command line and a new output file
+ * beside the old one, ready to start again; a run recorded without its command line says so.
+ */
+export function rerunLines(now = codeId(), dir = RUNS_DIR): string[] {
+  if (!existsSync(dir)) return [];
+  const out: string[] = [];
+  for (const f of readdirSync(dir).filter((x) => x.endsWith(".json")).sort()) {
+    const s = JSON.parse(readFileSync(join(dir, f), "utf8")) as RunState;
+    if (s.finished || running(s)) continue;
+    const code = s.code === now ? "" : `  # it ran at code ${s.code}; the code now is ${now}`;
+    if (!s.argv?.length) {
+      out.push(`# ${s.job}: interrupted, recorded before runs kept their command line${s.note ? ` (${s.note})` : ""}`);
+      continue;
+    }
+    const file = s.out ? s.out.replace(/(\.[a-z]+)?$/, (ext) => `-rerun${ext || ".log"}`) : `scratch/${s.job.replace(/[^\w.-]/g, "_")}-rerun.log`;
+    out.push(`${s.argv.map(shellWord).join(" ")} > ${shellWord(file)} 2>&1${code}`);
+  }
+  return out;
+}
+
 /** A run's output file's last lines that aren't progress (`[n/m] …`), and its EFSIM-DONE line where it has one. */
 export function tailOf(text: string, n = 3): { readonly last: readonly string[]; readonly done: string | null } {
   const lines = text.split("\n").filter((l) => l.trim() && !/^\[\d+\/\d+\]/.test(l));
@@ -134,6 +174,8 @@ export function where(base = "main"): string[] {
       out.push(`  ${s.job}'s output ${s.out}: ${t.done ?? "no EFSIM-DONE line yet"}`, ...t.last.map((l) => `    ${l.slice(0, 200)}`));
     }
   }
+  const again = rerunLines();
+  if (again.length) out.push("interrupted runs to start again (each in the Bash tool's background mode, 2 h limit; Monitor its EFSIM-DONE line; --rerun prints these alone):", ...again.map((l) => `  ${l}`));
   const others = touching(base).filter((l) => !l.startsWith(" "));
   out.push(`other worktrees: ${others.join("; ")} (--touching names their files)`);
   return out;
@@ -193,6 +235,11 @@ function main(argv: string[]): number {
     process.stdout.write(touching(job).join("\n") + "\n");
     return 0;
   }
+  if (cmd === "--rerun") {
+    const lines = rerunLines();
+    process.stdout.write(lines.length ? `${lines.join("\n")}\n` : "no interrupted run (scratch/runs/): nothing to start again\n");
+    return 0;
+  }
   if (cmd === "--holdout-reach" && job) {
     process.stdout.write(holdoutReach(job, rest[0]) + "\n");
     return 0;
@@ -201,7 +248,7 @@ function main(argv: string[]): number {
   else if (cmd === "end" && job && rest[0]) endRun(job, rest[0]);
   else if (cmd === undefined) process.stdout.write(describeRuns().join("\n") + "\n");
   else {
-    process.stderr.write("usage: node scripts/runstate.ts [start <job> [note…] | end <job> <result> | --where [base] | --touching [base] | --holdout-reach <ref> [base]]\n");
+    process.stderr.write("usage: node scripts/runstate.ts [start <job> [note…] | end <job> <result> | --where [base] | --rerun | --touching [base] | --holdout-reach <ref> [base]]\n");
     return 2;
   }
   return 0;

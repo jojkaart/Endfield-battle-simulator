@@ -6,7 +6,7 @@
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { loadGameData, withKitFiles } from "@efsim/data";
-import { commandName, commandOptions, trackReads, unreadOptions, usageText, withDeclaredNegatives, type CommandContext } from "./command.ts";
+import { commandHelp, commandName, commandOptions, nearestNames, subcommandOptions, subcommandsWith, trackReads, unreadOptions, usageText, withDeclaredNegatives, type CommandContext } from "./command.ts";
 import { COMMANDS } from "./commands/index.ts";
 import { GLOBAL_NOTES, GLOBAL_OPTIONS } from "./commands/shared.ts";
 import { setWorkerKitFiles } from "./rulespool.ts";
@@ -25,13 +25,25 @@ async function main(argv: string[]): Promise<number> {
     // An option the command doesn't declare (names are per command): say whose it is, if another command's.
     const m = e instanceof Error ? /Unknown option '--?([^']+)'/.exec(e.message) : null;
     if (!m) throw e;
-    const owners = COMMANDS.filter((c) => m[1] !== undefined && m[1] in c.options).map((c) => c.name);
-    throw new Error(`${name ?? "efsim"} has no option --${m[1]}${owners.length ? ` (${owners.join(", ")} ${owners.length === 1 ? "has" : "have"} one)` : ""}; efsim --help lists each command's`, { cause: e });
+    const given = m[1] as string;
+    const owners = COMMANDS.filter((c) => given in c.options).map((c) => c.name);
+    // The nearest names (round 30, the round-31 Tangtang report point 3): the subcommand's own first (its usage
+    // lines' options), then the command's.
+    const sub = cmd ? commandName(argv.slice(argv.indexOf(cmd.name) + 1), {}) : undefined;
+    const own = cmd && sub ? subcommandOptions(cmd, sub).filter((o) => o in options) : [];
+    const near = [...new Set([...nearestNames(given, own, 3), ...nearestNames(given, Object.keys(options))])].slice(0, 4);
+    const help = cmd ? `efsim ${cmd.name}${sub && own.length ? ` ${sub}` : ""} --help lists its options` : "efsim --help lists each command's";
+    throw new Error(`${name ?? "efsim"} has no option --${given}${owners.length ? ` (${owners.join(", ")} ${owners.length === 1 ? "has" : "have"} one)` : ""}${near.length ? `; did you mean ${near.map((n) => `--${n}`).join(", ")}?` : ";"} ${help}`, { cause: e });
   }
   const { positionals, tokens } = parsed;
   // `--no-cache` and the like: the declared no- option, not allowNegative's negation of an undeclared one.
   const values = withDeclaredNegatives(parsed.values, tokens, options);
   const [command, ...args] = positionals;
+  if (values["help"] && command && cmd) {
+    // One command's lines, or one subcommand's (`efsim zmdlogs hits --help`; round 30, the round-31 Tangtang report point 3).
+    process.stdout.write(commandHelp(cmd, args[0]));
+    return 0;
+  }
   if (values["help"] || !command || !cmd) {
     process.stdout.write(USAGE);
     return command || values["help"] ? 0 : 1;
@@ -57,7 +69,12 @@ async function main(argv: string[]): Promise<number> {
   process.stdout.write(text + "\n");
   // On stderr, after the output: stdout stays the command's own (JSON a pipe reads).
   const unread = unreadOptions(tokens, tracked.read, GLOBAL_OPTIONS);
-  if (unread.length) process.stderr.write(`efsim: ${[command, ...args.slice(0, 1)].join(" ")} never read ${unread.map((n) => `--${n}`).join(", ")}: not an option of this command (another one's), so it did nothing; efsim --help lists each command's\n`);
+  // A subcommand's: which subcommands take it, from the usage lines (round 30).
+  const takers = (n: string) => {
+    const subs = args[0] !== undefined ? subcommandsWith(cmd, n).filter((x) => x !== args[0]) : [];
+    return subs.length ? ` (${subs.slice(0, 6).map((x) => `${command} ${x}`).join(", ")}${subs.length > 6 ? ", …" : ""} take${subs.length === 1 ? "s" : ""} it)` : "";
+  };
+  if (unread.length) process.stderr.write(`efsim: ${[command, ...args.slice(0, 1)].join(" ")} never read ${unread.map((n) => `--${n}${takers(n)}`).join(", ")}: not an option of this ${args[0] !== undefined ? "subcommand" : "command"}, so it did nothing; efsim ${command}${args[0] !== undefined ? ` ${args[0]}` : ""} --help lists its own\n`);
   return 0;
 }
 

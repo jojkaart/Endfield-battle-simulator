@@ -5,8 +5,10 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { operatorNamed } from "@efsim/logs";
+import { HOLDS_KEY, operatorNamed, outputDiff } from "@efsim/logs";
+import holds from "../packages/cli/src/commands/zmdlogs/holds.ts";
 import zmdlogs, { NOT_REPLAYING, REPLAYING } from "../packages/cli/src/commands/zmdlogs.ts";
+import { commandHelp, nearestNames, subcommandsWith, usageBlocks } from "../packages/cli/src/command.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 
@@ -23,6 +25,46 @@ describe("zmdlogs --assume", () => {
     const r = spawnSync(process.execPath, [join(ROOT, "packages/cli/src/main.ts"), "zmdlogs", "casts", "db87", "--assume", "hidden-holds=none"], { cwd: ROOT, encoding: "utf8" });
     expect(r.status).not.toBe(0);
     expect(r.stderr).toMatch(/zmdlogs casts doesn't replay the kits, so --assume changes nothing there; the subcommands that do: hits, check/);
+  });
+});
+
+// Round 30 (the round-31 Tangtang report point 3): a view's help is its own lines, and a mistyped option names the
+// nearest real ones, the view's first.
+describe("zmdlogs' own surface", () => {
+  const efsim = (...args: string[]) => spawnSync(process.execPath, [join(ROOT, "packages/cli/src/main.ts"), ...args], { cwd: ROOT, encoding: "utf8" });
+
+  it("prints one view's usage lines for `zmdlogs <view> --help`, with the shared notes", () => {
+    const blocks = usageBlocks(zmdlogs.usage, "zmdlogs");
+    expect(blocks.filter((b) => b.sub === "holds").length).toBeGreaterThanOrEqual(2);
+    const help = commandHelp(zmdlogs, "replay");
+    expect(help.split("\n").filter((l) => /^ {2}efsim zmdlogs /.test(l)).every((l) => l.startsWith("  efsim zmdlogs replay"))).toBe(true);
+    expect(help).toMatch(/--trace-buff/);
+    expect(help).toMatch(/^--assume <id>=<reading> \(repeatable\) goes with every subcommand/m);
+    expect(help.split("\n").length).toBeLessThan(zmdlogs.usage.split("\n").length / 4);
+    // A word that is no view: the whole command's lines.
+    expect(commandHelp(zmdlogs, "nosuchview")).toContain("efsim zmdlogs hits");
+  });
+
+  it("names the nearest options of a mistyped one", () => {
+    expect(nearestNames("trace-kit-buff", ["trace-buff", "kit-buff", "verbose", "from"]).slice(0, 2).sort()).toEqual(["kit-buff", "trace-buff"]);
+    expect(nearestNames("trace", ["trace-buff", "trace-trigger", "json"])).toEqual(["trace-buff", "trace-trigger"]);
+    expect(nearestNames("verbsoe", ["verbose", "json"])).toEqual(["verbose"]);
+    expect(subcommandsWith(zmdlogs, "against-starts")).toEqual(["replay"]);
+    const r = efsim("zmdlogs", "replay", "db87", "--trace");
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toMatch(/zmdlogs has no option --trace; did you mean --trace-buff, .*\? efsim zmdlogs replay --help lists its options/);
+  });
+});
+
+// Round 30 (the backlog after round 29 point 4): the hidden holds under two readings, the lines that differ.
+describe("zmdlogs holds --against", () => {
+  it("compares the view under the run's readings and with the other reading, keyed by unit and bound", async () => {
+    const data = loadGameData();
+    const run = (against: string[]) => holds.run({ values: { verbose: false, against, dropped: false, all: false }, args: ["6339"], data: () => data, assume: {}, operators: [], selection: {} as never, workers: undefined, cache: false, progress: () => undefined });
+    const same = String(await run(["follower-reach=full"]));
+    expect(same).toMatch(/^zmdlogs-63398339803e: the hidden holds under the default readings \("was"\) and with follower-reach=full \("now"\)/);
+    expect(same.split("\n")[1]).toBe("  the same: the reading moves no unit and no bound of the hidden holds");
+    expect(outputDiff("x: 1 s of hidden\n  unit 0.26 s: placed at 2", "x: 1 s of hidden\n  unit 0.26 s: placed at 3", { key: new RegExp(HOLDS_KEY) })).toEqual(["~ unit 0.26 s", "    was: unit 0.26 s: placed at 2", "    now: unit 0.26 s: placed at 3"]);
   });
 });
 

@@ -118,6 +118,78 @@ export function unreadOptions(tokens: readonly { readonly kind: string; readonly
   return [...given].filter((n) => !read.has(n) && !(n in global));
 }
 
+/**
+ * A command's usage lines as blocks: each `  efsim <command> <sub> …` line with the lines indented under it (`sub` its
+ * second word), and the lines at column 0 after them (`sub` undefined: notes every block shares, such as zmdlogs'
+ * --assume paragraph). Round 30 (the round-31 Tangtang report point 3): `efsim zmdlogs hits --help` printed all 700
+ * lines of the usage.
+ */
+export function usageBlocks(usage: string, command: string): { readonly sub: string | undefined; readonly text: string }[] {
+  const out: { sub: string | undefined; lines: string[] }[] = [];
+  const start = new RegExp(`^ {2}efsim ${command}(?: (\\S+))?`);
+  for (const line of usage.split("\n")) {
+    const m = start.exec(line);
+    if (m) out.push({ sub: m[1] ?? "", lines: [line] });
+    else if (/^\S/.test(line)) {
+      const last = out.at(-1);
+      if (last && last.sub === undefined) last.lines.push(line);
+      else out.push({ sub: undefined, lines: [line] });
+    } else if (line.trim() && out.length) (out.at(-1) as { lines: string[] }).lines.push(line);
+  }
+  return out.map((b) => ({ sub: b.sub === "" ? undefined : b.sub, text: b.lines.join("\n") }));
+}
+
+/**
+ * The help a command prints for `efsim <command> [<sub>] --help`: the blocks of that subcommand (`efsim zmdlogs hits
+ * --help`: hits' usage lines alone) with the shared notes, else the command's whole usage lines and notes; null for a
+ * command whose usage names no such subcommand and has nothing of its own (the caller prints the whole usage).
+ */
+export function commandHelp(c: Pick<Command, "name" | "usage" | "notes">, sub: string | undefined): string {
+  const blocks = usageBlocks(c.usage, c.name);
+  const own = sub === undefined ? [] : blocks.filter((b) => b.sub === sub);
+  const shared = blocks.filter((b) => b.sub === undefined && !b.text.startsWith("  "));
+  const body = own.length ? [...own, ...shared].map((b) => b.text).join("\n") : c.usage.trimEnd();
+  return `Usage:\n${body}\n${own.length ? "" : (c.notes ?? []).map((n) => `\n${n}`).join("")}`;
+}
+
+/** The option names a subcommand's usage blocks mention (`--name`), in their order. */
+export function subcommandOptions(c: Pick<Command, "name" | "usage">, sub: string): string[] {
+  const text = usageBlocks(c.usage, c.name).filter((b) => b.sub === sub).map((b) => b.text).join("\n");
+  return [...new Set([...text.matchAll(/--([a-z][a-z0-9-]*)/g)].map((m) => m[1] as string))];
+}
+
+/** The subcommands whose usage blocks mention an option, in usage order. */
+export function subcommandsWith(c: Pick<Command, "name" | "usage">, option: string): string[] {
+  const re = new RegExp(`--${option.replace(/[-]/g, "\\-")}(?![a-z0-9-])`);
+  return [...new Set(usageBlocks(c.usage, c.name).filter((b) => b.sub !== undefined && re.test(b.text)).map((b) => b.sub as string))];
+}
+
+/**
+ * The known names nearest a mistyped one, best first, at most `max`: a name that contains it or is contained in it,
+ * then one sharing a hyphen-separated part of four letters or more, then one within a small edit distance (round 30:
+ * `--trace-kit-buff` was refused without a word of `--trace-buff` or `--kit-buff`).
+ */
+export function nearestNames(given: string, names: readonly string[], max = 4): string[] {
+  const parts = (x: string) => x.split("-").filter((p) => p.length >= 4);
+  const dist = (a: string, b: string) => {
+    let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+      const row = [i];
+      for (let j = 1; j <= b.length; j++) row.push(Math.min((prev[j] as number) + 1, (row[j - 1] as number) + 1, (prev[j - 1] as number) + (a[i - 1] === b[j - 1] ? 0 : 1)));
+      prev = row;
+    }
+    return prev[b.length] as number;
+  };
+  const scored = names.flatMap((n) => {
+    if (n === given) return [];
+    const d = dist(given, n);
+    const shared = parts(given).filter((p) => parts(n).includes(p)).length;
+    const score = n.includes(given) || given.includes(n) ? 0 : shared ? 1 - shared / 10 : d <= Math.max(2, Math.floor(given.length / 4)) ? 2 : null;
+    return score === null ? [] : [{ n, score, d }];
+  });
+  return scored.sort((a, b) => a.score - b.score || a.d - b.d || (a.n < b.n ? -1 : 1)).slice(0, max).map((x) => x.n);
+}
+
 /** The usage text: the commands' lines in registry order, the global notes, then each command's notes once. */
 export function usageText(commands: readonly Command[], globalNotes: readonly string[]): string {
   const notes = [...new Set([...globalNotes, ...commands.flatMap((c) => c.notes ?? [])])];

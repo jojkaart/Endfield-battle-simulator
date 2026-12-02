@@ -31,6 +31,19 @@ sets they use), in phases that repeat until nothing is missing:
    the kit decides, a log that shows otherwise); the loader refuses an
    unmarked difference and a mark where nothing differs.
 
+**A kit buff's game buff is read by the log check too.** Which hits and
+triggers apply a `gameBuff` feeds the check's inferences from the listing
+(castsBeforeLogByNeeds: a cast before the log from the buff a listing
+shows; the hidden holds' clocks; the listing comparisons), which no kit
+test sees. A correction made for the log alone (a buff the replay's clock
+ended early, given again from a later hit) takes a kit buff of its own,
+with no game buff or one nothing else applies: round 31 gave Liino's finale
+her stance's `buff_chr_0035_liino_atkup` from a new hit, and af7b lost 357
+plain hits (its listed pre-fight stance no longer read as a battle skill),
+seen only in a measure. `npm run lint:changed` prints a changed kit file's
+game buffs whose appliers changed (`node scripts/kit-appliers.ts [base]`;
+`--show <kit file>` lists every game buff's appliers).
+
 ## Equipment is generic
 
 Any weapon or gear set can be put on any operator (owner, 2026-10-18), and

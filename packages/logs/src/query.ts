@@ -543,6 +543,18 @@ export function controlSpans(data: GameData, fx: LogFixture, placement: Placemen
   return points.map((p, i) => ({ operator: p.operator, from: Number.isFinite(p.at) ? p.at : 0, to: points[i + 1]?.at ?? null, evidence: p.evidence }));
 }
 
+/**
+ * Where the replay's control comes from, as a sentence for `zmdlogs replay`'s header (round 30, the round-31 Tangtang
+ * report point 4: 94e2, the only log without a hit with Stagger, fell back to every basic cast's operator controlled,
+ * which no view said): the log's evidence by kind, or the fallback.
+ */
+export function controlSourceText(spans: readonly ControlSpan[], fx: Pick<LogFixture, "hits">): string {
+  const staggered = fx.hits.some((h) => h.poise);
+  if (!spans.length) return `Control: no hit names the controlled operator (${staggered ? "no basic hit with Stagger" : "no hit with Stagger at all"}, no controlled-only trigger's landing): the replay takes each basic cast's operator as controlled, and its Final Strike triggers, SP and poise read so (zmdlogs control). `;
+  const byTrigger = spans.filter((x) => x.evidence?.by !== undefined).length;
+  return `Control: from the log, ${spans.length} span(s) (${spans.length - byTrigger} shown by a basic hit with Stagger${byTrigger ? `, ${byTrigger} by a controlled-only trigger's landing${staggered ? "" : ": the log has no hit with Stagger"}` : ""}; zmdlogs control). `;
+}
+
 /** `zmdlogs control`: the control spans, and every skill instance with the operator controlled at its start. */
 export function controlView(data: GameData, fx: LogFixture, opts: { readonly operators?: readonly string[] } = {}): string {
   data = fixtureData(data, fx);

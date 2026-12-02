@@ -65,3 +65,24 @@ one-sided error, Kay's 2495 values), base main 63aa0c0, worktree branch of agent
 - commit-hunks for one function of logcasts.ts at a time, and `measure --split commits` for the batch.
 - `--kit-buff <b> --against-lanes`'s ENDS DIFFER lines laid the spout Susceptibility's ends out across five logs in
   one loop.
+
+## Outcome (round 30)
+
+- 1 (No record says why a landing opened a new cast instead of joining the running one): done (fae7011):
+  LoggedCast.notJoined (placeWith's join stage, a record) and `casts --choices`' "not joined to …" on the CAST line:
+  the running cast, elapsed and entity elapsed against its span and whole action, and each condition that failed.
+  Rerun at the base first: 9c13's 40.68 s tick already joined the 33.57 s cast (round 31's entity-clock rule); the
+  record covers the next such case (c3c7 60.64 s in the test: "past its channel's end").
+- 2 (A LAND line's replayed value isn't the check's reading in a crit-unknown log): done (85a6cf6): where the logged
+  value is the landing's other crit reading (within 3%), the crit tag says so (94e2 33.90 s: "the logged value is its
+  crit reading (×1.50 the replay's, the operator's crit damage ×1.50): the check tries both").
+- 3 (Per-command help: `efsim zmdlogs hits --help` prints the whole CLI usage): done (ab80630): `efsim zmdlogs <view>
+  --help` prints that view's usage blocks (49 lines for replay, not 718), an unknown option's refusal names the
+  nearest options, the view's first, and the unread warning names the views that take it. Rerun at the base first:
+  `--trace-kit-buff` and `--trace` were refused on stderr ("zmdlogs has no option --trace"), not silently ignored;
+  the refusal named no option near it. The per-subcommand option parse stays the backlog's
+  (2026-12-02-backlog-after-round-30.md point 1).
+- 4 (Only one fixture lacks Stagger, and nothing says so): done (85a6cf6): `zmdlogs replay`'s header says where the
+  control comes from ("Control: from the log, 1 span(s) (0 shown by a basic hit with Stagger, 1 by a controlled-only
+  trigger's landing: the log has no hit with Stagger)" in 94e2, or the fallback), and `zmdlogs screen` flags a log
+  with no hit with Stagger (a preferred check).

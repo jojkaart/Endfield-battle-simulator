@@ -10,7 +10,8 @@
 // for the tests that fake a record through tests/helpers/replay.ts fakeReplay (its users are reached by `vitest related
 // buffreplay.ts` only among most of the suite, and a renamed BuffReplay member fails only the typecheck): a change to
 // BuffReplay's home, the decisions view or the helper runs them and the typecheck. Round 28: the source-scan tests
-// (fixture-data, assumption-readers, doc-links) the same way, for a change under the trees they scan.
+// (fixture-data, assumption-readers, doc-links) the same way, for a change under the trees they scan. Round 30: a kit
+// file changed prints the game buffs whose applying hits or triggers changed (scripts/kit-appliers.ts, a note).
 //
 // Usage: npm run lint:changed [-- <base-ref>]      (exit code: ESLint's, else the registry tests'; 0 when nothing changed)
 
@@ -18,6 +19,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { kitApplierReport } from "./kit-appliers.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -91,8 +93,15 @@ function changedAny(base: string): string[] {
 
 function main(argv: string[]): number {
   const lint = lintMain(argv);
-  const checks = registryChecks(changedAny(argv[0] ?? "main"));
+  const changed = changedAny(argv[0] ?? "main");
+  const checks = registryChecks(changed);
   let status = lint;
+  // Round 30 (the round-31 Liino report point 1): a kit file's game buffs that gained or lost an applier (a note: the
+  // log check reads a game buff's appliers, so a log-only correction takes a kit buff of its own).
+  if (changed.some((f) => f.startsWith("packages/data/kits/") && f.endsWith(".json"))) {
+    const report = kitApplierReport(argv[0] ?? "main");
+    process.stdout.write(report.length ? `${report.join("\n")}\n` : "lint:changed: kit files changed; no game buff's appliers did (scripts/kit-appliers.ts)\n");
+  }
   for (const c of checks) {
     process.stdout.write(`lint:changed: ${c.files.join(", ")} changed: ${c.test} -t "${c.names}"\n`);
     const r = spawnSync("npx", ["vitest", "run", c.test, "-t", c.names], { cwd: ROOT, stdio: "inherit" });

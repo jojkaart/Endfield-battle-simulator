@@ -61,6 +61,15 @@ export function pathsWords(c: LoggedCast): string {
   return c.paths?.length ? `paths: ${c.paths.map((p) => `${p.hitId}@${p.frame}${p.jump ? ` on ${p.jump.at}→${p.jump.to}` : " (no jump)"}: start ${s(p.start)}${p.allowed ? ", allowed" : ", not allowed"}${Math.abs(p.start - c.start) < 1 ? " (taken)" : ""}`).join("; ")}` : "";
 }
 
+/**
+ * Why a cast's first landing didn't join its key's running cast that still had slots to come (LoggedCast.notJoined:
+ * logcasts.ts placeWith's join stage) in words; "" without.
+ */
+export function notJoinedWords(c: LoggedCast): string {
+  const n = c.notJoined;
+  return n ? `not joined to ${shortSkill(n.skillId)}@${s(n.cast)} (its slot ${n.slot + 1} of ${n.slots} to come; ${s(n.elapsed)} s after its first landing${n.entityElapsed !== undefined ? `, ${s(n.entityElapsed)} s on the entity's clock` : ""}, span ${s(n.span)} s, whole action ${s(n.longest)} s): ${n.failed.join("; ") || "no condition recorded"}` : "";
+}
+
 /** A cast opened past the channel's end of the cast before (LoggedCast.pastChannel: logcasts.ts placeWith) in words; "" without. */
 export function pastChannelWords(c: LoggedCast): string {
   const pc = c.pastChannel;

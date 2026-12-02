@@ -33,6 +33,7 @@ export * from "./buffreplay.ts";
 export * from "./landingpairs.ts";
 export * from "./counterfactual.ts";
 export * from "./placementwords.ts";
+export * from "./outputdiff.ts";
 export * from "./replayedhits.ts";
 export * from "./recordedburst.ts";
 export * from "./reactioncheck.ts";

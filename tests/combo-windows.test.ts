@@ -4,7 +4,7 @@
 // MadeCast.early).
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { logBuffReplay, readLogFixture, windowLines } from "@efsim/logs";
+import { logBuffReplay, pressLogged, readLogFixture, windowLines } from "@efsim/logs";
 
 const data = loadGameData();
 const fixture = (name: string) => readLogFixture(new URL(`../fixtures/${name}`, import.meta.url).pathname);
@@ -32,5 +32,16 @@ describe("an operator's combo windows and cooldowns in the replay", () => {
     expect(lines).toContainEqual(expect.stringMatching(/^WINDOW combo_skill pressed at 19\.30 s: its window shut at the press .*; 0\.83 s before its cooldown \(COOLDOWN\)$/));
     const early = replay.made.filter((m) => m.early && m.cast.kind === "combo" && Math.abs(m.cast.start - 19300) < 300);
     expect(early.map((m) => [m.cast.operator, m.early ? m.early.readyAt - m.frame : null, m.early?.last])).toEqual([[ARCANE, 25, { frame: 64, cooldownFrames: 540 }]]);
+  });
+
+  // Round 30 (the round-31 Arcane report point 3): with the log, a press line names the logged press, how far the cast
+  // was placed from it, the window's last opening against it and the logged hits at its ms.
+  it("a press line's logged side: the logged press, the placed cast, the opening and the hits at its ms", () => {
+    const withLog = windowLines(data, replay, ARCANE, [`${ARCANE}_combo_skill`], {}, (m, openers) => pressLogged(data, fx, ARCANE, m, openers)).map((l) => l.text);
+    const first = withLog.find((l) => l.startsWith("WINDOW combo_skill pressed at 2.13 s"));
+    expect(first).toMatch(/; logged press \d+\.\d\d s, the cast placed [+−]\d+\.\d\d s from it; the window's last opening at 1\.33 s \(cryst infliction\), [+−]\d+\.\d\d s from the logged press/);
+    const ev = { t: 1000, operator: ARCANE, skill: `${ARCANE}_combo_skill` };
+    const words = pressLogged(data, { provenance: fx.provenance, casts: [ev], hits: [{ t: 1000, operator: ARCANE, event: "x_hit" } as never, { t: 1040, operator: ARCANE, event: "y_hit" } as never] }, ARCANE, { frame: 35, skillId: ev.skill, cast: { start: 1140, skillId: ev.skill } }, [{ frame: 29, source: "cryst infliction" }]);
+    expect(words).toBe("; logged press 1.00 s, the cast placed +0.14 s from it; the window's last opening at 0.97 s (cryst infliction), −0.03 s from the logged press; logged within 50 ms of it: Arcane x_hit 1.00 (same ms), Arcane y_hit 1.04");
   });
 });

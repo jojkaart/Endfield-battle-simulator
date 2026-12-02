@@ -53,3 +53,17 @@ on main at 6662aa0.
 - `measure --logs a,b,c --variant …` outside the lock checked the new holds line end to end in 30 s.
 - tests/holdout-blindness.test.ts forced each new measure export to be classified, so the hold-out side of the holds
   line was tested from the first run.
+
+## Outcome (round 30)
+
+- 1 (A change to the measure worker recomputes every cached answer, base included): done (0f34d46): the answer cache's
+  key reads scripts/measure-format.ts ANSWER_FORMAT in place of the worker's text; tests/answer-cache.test.ts pins
+  the worker's blob and says to bump the format for an answer computed differently, not for a new describing extra
+  (kept answers lack it, as an older commit's would; measure's lines skip such a log). The per-extra lazy fill wasn't
+  built: an extra needs the replay, the costly part, so a missing one is left absent instead.
+- 2 (The README's "rerun the quoted command at the base" has no cheap form for a report's piped command): done
+  (ab80630): zmdlogs' usage says progress lines go to stderr and --json's stdout is JSON lines only (`2>/dev/null`
+  where a tool merges them); a line for CLAUDE.md in the round's "For the lead".
+- 3 (Five reports' outcomes typed by hand with commit hashes): done (0b7df56): `friction.ts outcomes … --commits
+  <base>..HEAD` fills "done (<hashes>)" from the commits naming a report's points by its slug or file; this round's
+  outcomes came from it (a commit whose message quotes the convention as an example is matched too: checked by hand).

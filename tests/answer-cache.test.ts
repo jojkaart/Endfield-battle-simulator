@@ -1,11 +1,15 @@
 // Round 25: the measure workers' answers kept by code, job, fixture and readings (scripts/answer-cache.ts), and a
 // kit variant measured on the logs whose team has the kit (scripts/measure.ts kitReach, teamReaches).
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { answerCache, treeCodeKey } from "../scripts/answer-cache.ts";
-import { kitReach, LONG_WAIT_MS, narrowerLines, teamReaches } from "../scripts/measure.ts";
+import { loadGameData } from "@efsim/data";
+import { ENGINE_ASSUMPTIONS, traceReadings } from "@efsim/engine";
+import { readDevFixture, snapshotEntry } from "@efsim/logs";
+import { answerCache, blobId, treeCodeKey } from "../scripts/answer-cache.ts";
+import { ANSWER_FORMAT, WORKER_BLOB } from "../scripts/measure-format.ts";
+import { kitReach, LONG_WAIT_MS, narrowerLines, readingReachLine, teamReaches } from "../scripts/measure.ts";
 
 const dirs: string[] = [];
 const temp = (tag: string) => {
@@ -62,6 +66,15 @@ describe("the answer cache", () => {
     for (const code of readdirSync(dir)) expect(readdirSync(join(dir, code)).every((f) => /^[0-9a-f]{40}\.json$/.test(f))).toBe(true);
   });
 
+  // Round 30 (round 29's own report point 1): the key reads the worker's answer format, not its text.
+  it("knows the measure worker's text: a change to it decides ANSWER_FORMAT (scripts/measure-format.ts)", () => {
+    const now = blobId(readFileSync(new URL("../scripts/measure-worker.ts", import.meta.url)));
+    expect(
+      now,
+      `scripts/measure-worker.ts changed: bump ANSWER_FORMAT (now ${ANSWER_FORMAT}) in scripts/measure-format.ts if an answer is computed differently (the verdicts, identityOf, an extra's meaning); a new describing extra or a comment needs no bump (kept answers lack it, as an older commit's code would). Then set WORKER_BLOB to "${now}".`,
+    ).toBe(WORKER_BLOB);
+  });
+
   it("is off with EFSIM_NO_ANSWER_CACHE", () => {
     process.env["EFSIM_NO_ANSWER_CACHE"] = "1";
     try {
@@ -69,6 +82,28 @@ describe("the answer cache", () => {
     } finally {
       delete process.env["EFSIM_NO_ANSWER_CACHE"];
     }
+  });
+});
+
+// Round 30 (the round-31 Arcane report point 2): a variant of readings alone replays only the logs whose plain run read
+// one of them (MeasureAnswer.read), the rest the plain tree's. Sound only if a reading never read changes nothing.
+describe("a reading variant's logs", () => {
+  it("a reading the plain run never read gives the very same entry (6339)", () => {
+    const data = loadGameData();
+    const fx = readDevFixture("6339");
+    const read = new Set<string>();
+    const plain = traceReadings((r) => read.add(r.id), () => snapshotEntry(data, fx, {}));
+    expect(read.size).toBeGreaterThan(0);
+    const unread = ENGINE_ASSUMPTIONS.find((a) => !read.has(a.id) && Object.keys(a.readings).some((r) => r !== a.default));
+    expect(unread, "every engine assumption read in 6339: pick another log").toBeDefined();
+    const a = unread as (typeof ENGINE_ASSUMPTIONS)[number];
+    const other = Object.keys(a.readings).find((r) => r !== a.default) as string;
+    const under = snapshotEntry(data, fx, { assume: { [a.id]: other } });
+    expect({ counts: under.counts, totals: under.totals }).toEqual({ counts: plain.counts, totals: plain.totals });
+  });
+
+  it("says what it measured as counts and assumption ids", () => {
+    expect(readingReachLine(["window-reaction"], 106, 5, 1, 0)).toBe("its readings (window-reaction) are read by the plain run of 5 of 106 log(s): measured on those (1 of them hold-outs, counted only), the other 101 the plain tree's (a reading never read runs the very same replay and check)");
   });
 });
 

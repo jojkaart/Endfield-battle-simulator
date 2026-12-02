@@ -3,7 +3,8 @@
 // every agent on it, or the same --base twice in one task, the cooldowns report point 3). An answer (a log's snapshot
 // entry, its placement signature, its negative control, its identity hashes) depends only on
 //   - the code: every file under the measured tree's packages/ (node_modules and dot folders left out) and schemas/,
-//     this checkout's scripts/measure-worker.ts and scripts/code-errors.ts (the worker that computes it), the game
+//     the worker's answer format (scripts/measure-format.ts ANSWER_FORMAT, since round 30 in place of the worker's
+//     text: a describing extra added keeps every kept answer) and scripts/code-errors.ts, the game
 //     data the tree reads (its commit's gitlinks, and its packages/data/versions.json among the files: each tree reads
 //     its own commit's data, scripts/at-commit.ts linkTreeData; EFSIM_DATA_DIR when set) and Node's version;
 //   - the job: its kind and options (hits, factors), the fixture file's content, the readings (--assume, a variant's).
@@ -23,6 +24,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mainCheckoutOf } from "../packages/data/src/checkout.ts";
+import { ANSWER_FORMAT } from "./measure-format.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -67,9 +69,11 @@ const codePath = (p: string) => !p.split("/").some((part) => part === "node_modu
  * commit's gitlinks (`git ls-tree <commit> data/`; its registry, packages/data/versions.json, is among the files).
  */
 function keyOf(files: readonly (readonly [string, string])[], gitlinks: string): string {
-  const h = createHash("sha256").update(`efsim-measure-answers 3\0${process.version}\0`);
+  const h = createHash("sha256").update(`efsim-measure-answers 4\0${process.version}\0`);
   for (const [p, b] of files) h.update(`${p}\0${b}\0`);
-  for (const f of ["scripts/measure-worker.ts", "scripts/code-errors.ts"]) h.update(`${f}\0${blobId(readFileSync(join(ROOT, f)))}\0`);
+  // The worker by its answer format, not its text (scripts/measure-format.ts: a new describing extra keeps the key).
+  h.update(`answer format\0${ANSWER_FORMAT}\0`);
+  for (const f of ["scripts/code-errors.ts"]) h.update(`${f}\0${blobId(readFileSync(join(ROOT, f)))}\0`);
   h.update(`gitlinks\0${gitlinks}\0EFSIM_DATA_DIR\0${process.env["EFSIM_DATA_DIR"] ?? ""}\0`);
   return h.digest("hex").slice(0, 32);
 }

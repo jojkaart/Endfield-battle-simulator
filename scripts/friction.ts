@@ -1,6 +1,6 @@
 // The paperwork of an improvement round (docs/friction/README.md), which round 5 did with scratch Python:
 //
-//   node scripts/friction.ts outcomes <report.md…> [--round <n>] [--backlog <new backlog.md>]
+//   node scripts/friction.ts outcomes <report.md…> [--round <n>] [--backlog <new backlog.md>] [--commits <base>..HEAD]
 //     an "Outcome (round n)" skeleton per report: a line per `## N. title` heading ("- N (title): "), to fill in
 //     and append to the report before it moves to docs/friction-done/; with --backlog, each point a **From:** line of
 //     that backlog names ("<report's file> point(s) n") comes filled in: "carried (<backlog> point k)" (round 10's
@@ -10,7 +10,10 @@
 //     comes filled in as "done but its count (carried: <backlog> point k)" (round 16's own report point 2). A
 //     parenthesis that starts "carried whole" or "the rest" ("<file> point 1 (carried whole: the KEPTPAST line)",
 //     "(the rest: accuracy list)": nothing of the point done, its parts in several places) comes filled in as
-//     "carried (<backlog> point k; <its words>)" (round 27, round 26's own report point 1).
+//     "carried (<backlog> point k; <its words>)" (round 27, round 26's own report point 1). With --commits, each point a
+//     commit of the range names comes with "done (<hashes>): " (round 30, round 29's own report point 3): a commit
+//     names a report by its file name or its slug ("the round-31-arcane report point 2"; a round's own report also
+//     "round N's own report point k"), then "point(s)" and the numbers; write the round's commit messages so.
 //   node scripts/friction.ts carry <backlog.md> <n,…> [--start <k>] [--label "<this backlog's name>"]
 //                                  [--from-add <n>="<file> point k (…)"]…
 //                                  [--lists [--park <n,…>] [--drop <words>]… [--close-part "<words>"="<sentence>"]…]
@@ -33,6 +36,7 @@
 //
 // All print to stdout and write nothing.
 
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -126,12 +130,14 @@ export function carriedFrom(backlog: string, report: string): Map<number, Carrie
   return out;
 }
 
-export function outcomeSkeleton(text: string, round: number, backlog?: { readonly name: string; readonly carried: ReadonlyMap<number, readonly Carried[]> }): string {
+export function outcomeSkeleton(text: string, round: number, backlog?: { readonly name: string; readonly carried: ReadonlyMap<number, readonly Carried[]> }, commits?: ReadonlyMap<number, readonly string[]>): string {
   const ps = points(text);
   const lines = ps.map((p) => {
     const cs = backlog?.carried.get(p.n) ?? [];
     const whole = cs.filter((c) => c.part === undefined).map((c) => c.k);
+    const done = commits?.get(p.n) ?? [];
     const parts = [
+      ...(done.length ? [`done (${done.join(", ")}): `] : []),
       ...(whole.length ? [`carried (${backlog?.name} point${whole.length > 1 ? "s" : ""} ${whole.join(", ")})`] : []),
       ...cs.flatMap((c) => (c.part !== undefined && c.whole ? [`carried (${backlog?.name} point ${c.k}; ${c.part})`] : [])),
       ...cs.flatMap((c) => (c.part !== undefined && !c.whole ? [`done but ${c.part} (carried: ${backlog?.name} point ${c.k})`] : [])),
@@ -139,6 +145,48 @@ export function outcomeSkeleton(text: string, round: number, backlog?: { readonl
     return `- ${p.n} (${p.title.replace(/\.$/, "")}): ${parts.join("; ")}`;
   });
   return [`## Outcome (round ${round})`, "", ...(lines.length ? lines : ["- (no numbered points)"])].join("\n");
+}
+
+/**
+ * How commit messages name a report (round 30, round 29's own report point 3: every "done (<commit>)" of an outcome
+ * was a hash looked up by hand): by its file name, or by its slug, the file name without the date and `.md`, hyphens
+ * or spaces between its words ("the round-31-arcane report point 2", "round 31 arcane point 2"); a round's own report
+ * (`…-round-N-friction.md`) also as "round N's own report"; a backlog (`…-backlog-after-round-N.md`) also as "backlog
+ * after round N". Then "point(s)" and its numbers ("points 1 and 3", "points 2, 4").
+ */
+export function reportMention(report: string): RegExp {
+  const file = basename(report);
+  const slug = file.replace(/^\d{4}-\d{2}-\d{2}-/, "").replace(/\.md$/, "");
+  const esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const names = [esc(file), slug.split("-").map(esc).join("[- ]")];
+  const own = /^round-(\d+)-friction$/.exec(slug);
+  if (own) names.push(`round[- ]${own[1]}'s own`);
+  return new RegExp(`(?:${names.join("|")})(?:'s)?(?:\\s+report)?,?\\s+points?\\s+(\\d+(?:\\s*(?:,|and|&)\\s*\\d+)*)`, "gi");
+}
+
+/** Per point number, the commits (short hashes, in order) whose messages name the report's point (reportMention). */
+export function commitsNaming(report: string, log: readonly { readonly hash: string; readonly message: string }[]): Map<number, string[]> {
+  const out = new Map<number, string[]>();
+  const re = reportMention(report);
+  for (const c of log) {
+    for (const m of c.message.replace(/\s+/g, " ").matchAll(re)) {
+      for (const n of (m[1] as string).match(/\d+/g) ?? []) {
+        const list = out.get(Number(n)) ?? [];
+        if (!list.includes(c.hash)) out.set(Number(n), [...list, c.hash]);
+      }
+    }
+  }
+  return out;
+}
+
+/** The commits of a range (`git log <range>`), oldest first: short hash and message. */
+function commitLog(range: string): { hash: string; message: string }[] {
+  const r = spawnSync("git", ["log", "--reverse", "--format=%h%x00%B%x01", range], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20 });
+  if (r.status !== 0) throw new Error(`git log ${range}: ${r.stderr.trim()}`);
+  return r.stdout.split("\x01").flatMap((x) => {
+    const [hash, message] = x.replace(/^\n/, "").split("\0");
+    return hash && message !== undefined ? [{ hash, message }] : [];
+  });
 }
 
 /** A `## ` section's lines after its heading, up to the next `## ` heading (trailing blank lines dropped), or null. */
@@ -394,15 +442,16 @@ function main(argv: readonly string[]): number {
   const { values, positionals } = parseArgs({
     args: [...argv],
     allowPositionals: true,
-    options: { round: { type: "string" }, start: { type: "string" }, label: { type: "string" }, backlog: { type: "string" }, lists: { type: "boolean" }, park: { type: "string" }, drop: { type: "string", multiple: true }, unpark: { type: "string", multiple: true }, "from-add": { type: "string", multiple: true }, "close-part": { type: "string", multiple: true } },
+    options: { commits: { type: "string" }, round: { type: "string" }, start: { type: "string" }, label: { type: "string" }, backlog: { type: "string" }, lists: { type: "boolean" }, park: { type: "string" }, drop: { type: "string", multiple: true }, unpark: { type: "string", multiple: true }, "from-add": { type: "string", multiple: true }, "close-part": { type: "string", multiple: true } },
   });
   const [cmd, ...rest] = positionals;
   if (cmd === "outcomes" && rest.length) {
     const round = Number(values.round ?? NaN);
     const backlog = values.backlog !== undefined ? readFileSync(values.backlog, "utf8") : undefined;
+    const log = values.commits !== undefined ? commitLog(values.commits) : undefined;
     for (const f of rest) {
       const carried = backlog !== undefined ? { name: basename(values.backlog as string), carried: carriedFrom(backlog, f) } : undefined;
-      process.stdout.write(`${f}:\n\n${outcomeSkeleton(readFileSync(f, "utf8"), Number.isFinite(round) ? round : 0, carried)}\n\n`);
+      process.stdout.write(`${f}:\n\n${outcomeSkeleton(readFileSync(f, "utf8"), Number.isFinite(round) ? round : 0, carried, log ? commitsNaming(f, log) : undefined)}\n\n`);
     }
     return 0;
   }
@@ -437,7 +486,7 @@ function main(argv: readonly string[]): number {
     }
     return bad ? 1 : 0;
   }
-  process.stderr.write("usage: node scripts/friction.ts outcomes <report.md…> [--round n] [--backlog <new backlog.md>] | carry <backlog.md> <n,…> [--start k] [--label text] [--from-add n=text]… [--lists [--park n,…] [--drop text]… [--unpark text]… [--close-part words=sentence]…] | check <report.md…>\n");
+  process.stderr.write("usage: node scripts/friction.ts outcomes <report.md…> [--round n] [--backlog <new backlog.md>] [--commits <range>] | carry <backlog.md> <n,…> [--start k] [--label text] [--from-add n=text]… [--lists [--park n,…] [--drop text]… [--unpark text]… [--close-part words=sentence]…] | check <report.md…>\n");
   return 2;
 }
 

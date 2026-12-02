@@ -166,7 +166,9 @@ export function replayDecisions(data: GameData, replay: BuffReplay, fx?: LogFixt
   // The logged crits and reaction levels no landing took (round 24, the combo-openers report point 1).
   if (fx) for (const x of lostFacts(fx, replay)) out.push(lostDecision(data, x));
   out.push(...rollDecisions(data, replay));
-  for (const x of replay.skipped) out.push({ t: msOf(x.frame), kind: "SKIP", operator: x.cast.operator, text: `${who(x.cast.operator)} ${shortSkill(x.cast.skillId)} (logged at ${s(x.cast.start)}): ${x.why}` });
+  // Its own event's time where it was made from one at another start (ReplayedCast.event: a tick flushed with an ultimate).
+  const loggedAt = (c: (typeof replay.skipped)[number]["cast"]) => (c.event !== undefined && Math.abs(c.event - c.start) > 50 ? `logged at ${s(c.event)}, made at ${s(c.start)}` : `logged at ${s(c.start)}`);
+  for (const x of replay.skipped) out.push({ t: msOf(x.frame), kind: "SKIP", operator: x.cast.operator, text: `${who(x.cast.operator)} ${shortSkill(x.cast.skillId)} (${loggedAt(x.cast)}): ${x.why}` });
   for (const x of replay.tailCuts) out.push({ t: msOf(x.frame), kind: "TAILCUT", operator: x.cast.operator, text: `${who(x.cast.operator)} ${shortSkill(x.cast.skillId)} (placed at ${s(x.cast.start)}): ended after its last logged landing, none of its later ones in the log (unlogged-tails)` });
   // A tail the cut's guards kept (replayrun.ts tailCuts' `kept`): which guard, and what it found.
   for (const x of replay.tailsKept ?? []) out.push({ t: msOf(x.frame), kind: "TAILKEPT", operator: x.cast.operator, text: `${who(x.cast.operator)} ${shortSkill(x.cast.skillId)} (placed at ${s(x.cast.start)}): its unlogged tail kept [${x.guard}]: ${x.why}`, detail: x.guard });

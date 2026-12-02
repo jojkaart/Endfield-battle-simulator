@@ -58,3 +58,20 @@ one-sided landings ranked), branch worktree-agent-aae00a861948b5f86 on main 63aa
 - `zmdlogs hits <fixtures…> --against <id>=<r>` for a reading on the decisive logs in a minute; `zmdlogs bursts`
   with its world-time-before column found 2495's burst holding at once.
 - `measure --variant a --variant b` with both readings against one plain tree.
+
+## Outcome (round 30)
+
+- 1 (`--against-starts` hides a refresh the game skipped): done (ae47aeb): each replay-only firing inside a logged run
+  says "refresh fits" (the run lists as long as the refresh would last), "refresh not kept" (a later hit of the run's
+  holders shows it unlisted) or "refresh?", with the buff's duration resolved for the build; the STARTS line counts
+  them. Rerun at the base first: 00ae "1 both, 9 replay only", 8915 "3 both"; now 00ae "2 it doesn't", 8915 "2 the
+  run's listing fits".
+- 2 (A reading's measure waits behind every worktree's runs): done (0f34d46): the worker records the assumptions each
+  log's run reads (MeasureAnswer.read), and a `--variant` of readings alone is measured on the logs whose plain run
+  read one of them, the rest the plain tree's (readingReachLine; a test runs 6339 under an unread reading and gets
+  the same entry). The plain tree itself still covers every log (kept answers after the first run): a reading read in
+  every log with a combo window, as window-reaction is, still replays them all.
+- 3 (Same-ms order of a press and a reaction isn't visible in the windows view): done (ae47aeb): each `--windows` press
+  line names the logged press nearest the placed cast, how far the cast was placed from it, the window's last
+  opening against it and the logged hits within 50 ms, "same ms" where they tie (e30b 11.40 s: "logged press 11.25 s,
+  the cast placed +0.14 s from it; the window's last opening at 11.23 s (cryst infliction), −0.01 s").

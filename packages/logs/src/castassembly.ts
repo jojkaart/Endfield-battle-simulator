@@ -91,6 +91,13 @@ export interface ReplayedCast extends LoggedCast {
    * (its stance, its ticking buffs). The replay starts with it already made (withCastBeforeLog), not as a step.
    */
   readonly beforeLog?: true;
+  /**
+   * The log's cast event (ms) a cast made from the event alone stands for (withLoggedCasts), where its start isn't the
+   * event's (a tick flushed with its operator's ultimate starts a frame before that ultimate's press): a record for
+   * `zmdlogs replay`'s EVENT lines, which pair a skip or a made cast with its own event by it (round 30, the round-31
+   * Liino report point 2: af7c's 49.16 s beat named the 43.37 s skip, 6 s off, within the skill's 70 s duration).
+   */
+  readonly event?: number;
   /** The frame it ends at, its later landings none of them logged (tailCuts, engine assumption unlogged-tails `cut`). */
   readonly cutAt?: number;
   /**
@@ -542,7 +549,7 @@ export function withLoggedCasts(casts: readonly ReplayedCast[], fx: Pick<LogFixt
           return ev !== undefined && ev.t - c.start >= STOP_END_EVENT_MS && worldMs(c.start, ev.t, stops) <= FLUSH_EVENT_MS;
         });
     const start = flushedWith ? flushedWith.start - 1000 / FPS : shownElsewhere ? lc.t : loggedCastStart(data, lc, skill.kind, fx.hits, stops);
-    added.push({ operator: lc.operator, key: lc.skill, group: lc.skill, skillId: lc.skill, kind: skill.kind, start, lastHit: start, keepPrevious: false, landings: [], ...(shownElsewhere ? { slot: true as const } : {}), ...(shows.length ? { shows } : {}), ...(unseen ? { unseen: true as const } : {}), ...(beforeHits ? { beforeHits: true as const } : {}) });
+    added.push({ operator: lc.operator, key: lc.skill, group: lc.skill, skillId: lc.skill, kind: skill.kind, start, lastHit: start, keepPrevious: false, landings: [], ...(shownElsewhere ? { slot: true as const } : {}), ...(shows.length ? { shows } : {}), ...(unseen ? { unseen: true as const } : {}), ...(beforeHits ? { beforeHits: true as const } : {}), event: lc.t });
   }
   return added.length ? withKeptPrevious([...casts, ...added]) : [...casts];
 }
