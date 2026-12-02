@@ -440,7 +440,8 @@ the world's clock) and 9c13's battle-skill tick across the stop. What stays:
   up only when not using the battle skill, after three combos; a reading would need a rule for when).
 - **Fixed: 543f's 22.53 s bash** (a tail with no enemy there is cut before its first landing; same entry). What its
   kept replay-only landings had offset: 543f −5.2% (offset undone), Arcane's 35.46 s Nature burst, Kay's 41.81 s and
-  Typhoeus's 47.05 s log-only: the Nature stack at Arcane's 34.47 s battle skill. **Ruled out:** Kay's forced burst
+  Typhoeus's 47.05 s log-only: the Nature stack at Arcane's 34.47 s battle skill (round 34: Arcane's and Kay's land
+  under `window-reaction` `press`, "Kay: what round 34 left"). **Ruled out:** Kay's forced burst
   leaving a Nature stack (2495: no burst from her 54.70 s bash after her 53.41 s forced burst). **Still possible:**
   Arcane's 32.18 s WILL touch Nature (test 33; the replay's window last opened at 11.73 s on Cryst, the 30.03 s Cryst
   and Kay's Corrosion kept out by her cooldown, ready 31.47 s, press 31.57 s): docs/tried/2026-12-02-no-enemy-needed.diff.
@@ -453,6 +454,39 @@ the world's clock) and 9c13's battle-skill tick across the stop. What stays:
   layered buff at its kit's maximum already (logeffects.ts countedInstances); only the `differences` lines show the
   listing's count. The Liino agent's 9c13 ×1.10 on Kay's ultimate: Tangtang's weaker spout Susceptibility (0.10) the
   replay lacks (the controls lead), 101,097 with it against the logged 103,304.
+
+## Kay: what round 34 left (2026-12-02)
+
+Round 34 (docs/journal/2026-12-02-16-round-34-kay-a-capped-kill-judged-by-its-uncapped-value-a.md), her nine fights
+ranked with `zmdlogs groups 2495 2ca3 543f 8bca 9c13 af7c aff7 c627 d7fb --operator Kay --runs` (53 non-plain hits of
+576, Σ |logged − primary| 75,945):
+
+- **Fixed: a capped kill's uncapped value is the hit's own damage** (2495 64.18 s, 55.7% of that sum). Across every
+  development log's capped hits (scripts/probes/kay/capped-kills.ts) 54 of the 63 single-target killing blows with a
+  primary reading are plain at their uncapped value (4e5e's 261,745, which logcheck.ts called "×13 the prediction",
+  among them), 3 more match by the log's listing; the check now judges a capped kill by it (a mismatch where nothing
+  fits, no longer "unquantified"). 2495's Kay bash (×1.543) and Arcane's Nature burst at the same ms (×2.045, no
+  uncapped value) are Hot Work's Nature DMG after the 52.07 s Corrosion: both plain under `window-reaction` `press`,
+  with Arcane's ×1.325 hits 60.7–63.2 s. **Still possible:** nothing for the kill; the Corrosion is test 33's.
+- **Fixed: a kept cast's jumps** (casting.ts endCurrentSkill `keep` takes the kept cast's jumps and ends on its kept
+  items: keptJumps; d572 1.4 → 1.1%, nothing else moved: 543f's case was already drivers.ts's by its landings).
+- **543f's Nature chain: fits under `press`** (Arcane's 32.18 s touch must give Nature for her 35.46 s burst and Kay's
+  41.81 s). Her window was last opened at 11.73 s; the cooldown (ready 31.47 s) kept out the 30.03 s Cryst and Kay's
+  Corrosion; she pressed at 31.57 s. Reading the latest event the cooldown kept out, within a window's length before a
+  press the replay found shut, is now part of `press` (landing.ts windowSourceAt): the touch takes the Corrosion's
+  applied Nature, 543f plain 249 → 257, −5.2 → +1.4% under `press`. Under `consumed` the same rule gives Cryst and
+  measured worse (543f 249 → 170; docs/tried/2026-12-02-window-shut-seen-consumed.diff), so the default stays: test
+  33. **Ruled out:** "a window opens while the cooldown runs" as a general explanation of presses the replay finds
+  shut: of 143 such presses in the single-target development logs, 53 had an event kept out before them and 29 within
+  6 s, 90 none (scratch census, round 34).
+- **Kay's remaining runs are teammates'** (the 2495 kill aside): Liino's Bedazzling Night Debut ATK layers
+  (buff_wpn_lance_0014_damageup, 0.098 each): 2495's Combustion ticks ×1.060 / ×0.943 (36.77, 41.21, 46.01, 59.16 s)
+  and d7fb's 21.37 s burst (its kit buff wpn_lance_0014.atk at its boundary: 19,808 exact); Tangtang's spout
+  Susceptibility (9c13 58.25–59.25 s ×1.022, 51.64 s); Typhoeus's Barrage Array on 543f's 21.82 s burst (×0.935,
+  replay only); 2ca3's opening ultimates (23.41 s ×0.884, above). 2495's ticks: each tick's value has the layers the
+  log lists at the tick before it (8 of the 8 ticks with one before them in their Combustion, 36.77–63.10 s), its own
+  listing 4 of 8. **Still possible:** the export lists a tick's buffs after the tick, or the game takes a Combustion's
+  attacker side again at each tick for the next one. Not built (4 hits, Σ 3,600).
 
 ## Freezes: what round 32 left (2026-12-02)
 
@@ -3133,6 +3167,14 @@ press (11.25 s) and 0.16 s before the replay's placed cast (11.39 s; her combo's
 cast at its logged press (a placement question: e30b's touch lands 0.64 s after its event against the kit's 0.5 s);
 `consumed` (the default), for which only e30b's first touch and the hold-outs' mixed counts speak. Test 33's simpler
 case decides between them.
+
+**2026-12-02 (round 34, Kay): 543f under `press`.** Her 31.57 s press found the replay's window shut (opened last at
+11.73 s; the cooldown, ready 31.47 s, kept out the 30.03 s Cryst and Kay's Corrosion). `press` now reads the latest
+event the cooldown kept out, within a window's length before such a press: the Corrosion's Nature, the stack of her
+35.46 s burst and Kay's 41.81 s (543f −5.2 → +1.4%, 1cd1 and one hold-out better too). Under `consumed` the same rule
+gives Cryst and loses 543f (docs/tried/2026-12-02-window-shut-seen-consumed.diff). `press` against `consumed` now:
+development mismatch 3.7 → 3.3%, |damage error| 1.4 → 1.5% (e30b), hold-out plain 76.0 → 75.6%, |damage error| 6.8 →
+6.4%: still not the default, but one more fight (543f) needs the applied element.
 
 **2026-12-01 (round 30): the 1.7 logs don't decide it; e30b needs both readings in one fight.** Measured over every log
 (`measure --variant window-reaction=applied` on the round's code): development 1 better (2495 −4.5 → −3.3%), 2 worse
