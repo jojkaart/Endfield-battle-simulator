@@ -73,6 +73,7 @@ suggestions.
 | 10 | [112](#112-akekuris-ultimate-at-full-sp-do-its-flares-still-give-thermite-cutters-and-positive-feedbacks-layers-ready-if-you-have-akekuri-at-p1-higher-priority-the-owners-team) Akekuri's ultimate at full SP | Akekuri with Thermite Cutter | the log records no SP | `112: full 1 PF / 1 Thermite, empty 3 / 2` |
 | 11 | [115](#115-kays-picnic-snacks-what-a-pickup-costs-in-basic-attacks-ready-if-you-have-kay-higher-priority-the-owners-kay-team) what a snack pickup costs in basic attacks | Kay | positions aren't logged, and Kay's logs show no detour | `115: three snacks 3 s, one trip; waffle 2 s; when SP is low` |
 | 12 | [117](#117-tower-24s-boss-guarding-does-it-block-hits-from-behind-ready-if-you-play-tower-24-siege-file-heavy-armor-lower-priority-one-stage) Tower 24's boss guard from behind | anyone, on Tower 24 | positions aren't logged | `117: from behind full numbers, from the front small` |
+| 13 | [118](#118-arcane-in-int-does-solemn-phalanxs-int-buff-come-back-ready-if-you-have-arcane-with-solemn-phalanx-higher-priority-her-int-fights-largest-runs) Solemn Phalanx's INT buff after it runs out | Arcane (INT) with Solemn Phalanx | the logs show it stop, not what re-arms it | `118: not back, back after switching` |
 
 Left out for now: swap tests (15 and parts of 97: the default search
 doesn't swap) and tests for operators the owner doesn't use.
@@ -1171,7 +1172,11 @@ forming Corrosion, so no log tells the two apart by the reaction.
 of them, e30b, has two touches after the same kind of Corrosion: the first
 gave Cryo, the second Nature; the first's window also had a teammate's
 Cryo hit before the Corrosion. So "the window's first opener" is a third
-candidate, and the test below asks exactly that.)
+candidate, and the test below asks exactly that. 2026-12-02, round 31: the logs rule "the first opener" out (489c,
+c627: windows refreshed by a later Cryo, the touch Cryo), and fit best "what last opened or refreshed the window
+before her press, a reaction giving the element it applied" (engine reading `window-reaction` `press`), all but one
+touch whose reaction landed in the same instant as her press; not the default yet. So the simpler case below is the
+one that decides: after a reaction, consumed or applied element.)
 **How:** Will > Intellect. A teammate applies Cryo (opening the window),
 then a Heat hit consumes it (Solidification: the enemy now has none),
 then a third teammate applies Electric (a new infliction, which opens the
@@ -3274,6 +3279,24 @@ split both ways in three of the four fights (2de9 42.65 s: Zhuang Fangyi's sword
 blade and Arcane's attack ×1; 2495 3.49–3.72 s: Liino's and Arcane's hits ×0.2, Tangtang's water ×1), so the
 question stays the side.
 **Reply, e.g.:** `117: from behind full numbers, from the front small`.
+
+### 118. Arcane in INT: does Solemn Phalanx's INT buff come back? (ready, if you have Arcane with Solemn Phalanx; higher priority: her INT fights' largest runs)
+
+**Why:** in INT mode her weapon gives two buffs: Arts DMG up when she applies an Arts Infliction with a skill, and ATK
+up when she applies an Arts Susceptibility (20 s each). In three of the five INT logs (round 31, 2026-12-02:
+pending/zmdlogs-00ae0a364ad4, a7a7a40c97ed, d7fb7be24cbe) each buff starts at her first such skill, runs its 20 s and
+never appears again, although her later battle skills and combos apply inflictions and Susceptibilities every few
+seconds (00ae: the Arts DMG buff 7.42–27 s of a 108 s fight); in the other two (af7ca2c6337c, 891566c224f8) they are
+refreshed and come back after running out. The engine gives them at every skill, so her hits after the first 20 s
+read up to ×1.16 too high there. The weapon's listener buff may trigger only once (`maxTriggerCnt` 1) until something
+re-creates it (an unnamed game event, number 155, that also re-checks her INT ≥ Will); what that is, no log shows.
+**How:** Arcane with Intellect ≥ Will and Solemn Phalanx, on a dummy: cast her battle skill and watch her buff icons
+for the weapon's buff (and its timer). Wait about 25 s until it is gone. Cast the battle skill again: does the icon come
+back? If not: switch the controlled operator to someone else and back to Arcane (or leave and re-enter the fight), and
+cast it once more.
+**Predictions:** the engine: back after every battle skill. The three logs: not back after the first. If it comes back
+only after the switch (or re-entering), that re-arms it.
+**Reply, e.g.:** `118: back every time` / `118: not back, back after switching`.
 
 ## Results
 

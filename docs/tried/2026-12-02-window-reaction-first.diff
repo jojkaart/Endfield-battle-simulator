@@ -1,0 +1,133 @@
+window-reaction first (2026-12-02): Arcane's WILL touch takes the element of her window's first opener (a reaction's applied element), not the latest's.
+
+Base: 63aa0c02ecc29f0caf24d0122844a96f1ea34367
+
+What it does: engine assumption window-reaction reading `first`: the combo window keeps the first event with a source
+that opened it since it was last shut (comboWindow / comboTrigger `opener`, kept past the cast), and a hit's
+`element: "window"` of a cast that used a window with a source reads it (landing.ts windowSourceAt); a reaction gives
+its applied element (windowSourceOf). Round 30's candidate for e30b's two touches (open-problems "Arcane's WILL combo
+touch", 2026-12-01).
+
+Measured (2026-12-02, measure --base 63aa0c0 --variant window-reaction=first --variant window-reaction=applied):
+development 1 better (e30b plain 175 → 227, −9.3 → −0.6%), 2 worse (c627 plain 451 → 265, mismatch 2 → 38, −1.0 →
+−10.4%; 489c plain 748 → 744, mismatch 1 → 5, 0 → −1.8%), 1 mixed (fc63 plain 534 → 574, mismatch 179 → 94, 3.3 →
+3.6%, its mean |per-hit error| 3.91 → 2.42%); 9a80 and 2495 unchanged; hold-out 1 mixed (plain −10).
+
+Why dropped: 489c 103.57 s rules it out: Arcane's window opened at 92.30 s (Nature), was refreshed at 96.77 s and at
+102.43 s (Si's Cryst), and the touch gave Cryst (the logged Cryst bursts at 106.62 / 108.37 s, Rossi's Lift at 107.32 s
+consuming three Cryst). c627 32.17 s the same (window opened at 23.90 s by Kay's Corrosion, refreshed by Tangtang's
+Cryst at 29.83 s, two frames before its end; the touch gave Cryst, the 33.11 s Cryst burst). What would make it work:
+nothing the logs show; the round's `press` reading (the latest event up to the press, a reaction's applied element,
+events after the press not counted) replaces it.
+
+diff --git a/packages/engine/src/assumptions.ts b/packages/engine/src/assumptions.ts
+index 6473fe5..f01bd78 100644
+--- a/packages/engine/src/assumptions.ts
++++ b/packages/engine/src/assumptions.ts
+@@ -257,6 +257,7 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
+     readings: {
+       consumed: "the consumed infliction (round 6, 2026-11-12; round 5 ruled the applied element out on b74c, a multi-target log: Nature onto Cryst, then a Cryst burst)",
+       applied: "the reaction's own element (2026-11-25)",
++      first: "the window's first opener's element, not the latest's (events while it stays open don't change it), a reaction's own element (round 31, e30b's two touches)",
+     },
+   },
+   {
+diff --git a/packages/engine/src/timeline/actions.ts b/packages/engine/src/timeline/actions.ts
+index 8d12cf6..2a306ee 100644
+--- a/packages/engine/src/timeline/actions.ts
++++ b/packages/engine/src/timeline/actions.ts
+@@ -238,7 +238,7 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
+         // What the trigger saw, and when, whether the window opens or the cooldown keeps it shut (element "window").
+         // A reaction's element for the window: the infliction it consumed, or (engine assumption window-reaction) its own.
+         const seen = windowSourceOf(ctx, e);
+-        if (seen) for (const key of a.skills ? a.skills.map((id) => `${owner}>${id}`) : [owner]) st = { ...st, comboTrigger: { ...st.comboTrigger, [key]: { source: seen, frame } } };
++        if (seen) for (const key of a.skills ? a.skills.map((id) => `${owner}>${id}`) : [owner]) st = { ...st, comboTrigger: { ...st.comboTrigger, [key]: { ...st.comboTrigger[key], source: seen, frame } } };
+         if (combos.length > 0 && combos.every((s) => (st.readyAt[s.skillId] ?? 0) > frame)) break;
+         const until = frame + (a.seconds === undefined ? (a.whileBuff ? Infinity : COMBO_WINDOW_FRAMES) : Math.round(evaluate(a.seconds, ec()) * FPS));
+         for (const key of a.skills ? a.skills.map((id) => `${owner}>${id}`) : [owner]) {
+@@ -248,7 +248,11 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
+           const count = engineReading(ctx.scenario, "combo-window-count") === "latest" ? eventCountOf(e) : Math.max(eventCountOf(e), open && open.until >= frame ? open.count : 0);
+           // …and what the latest event that opened or refreshed it was (Antal's combo repeats it: assumed, the data overwrites it).
+           const source = seen ?? (open && open.until >= frame ? open.source : undefined);
+-          st = { ...st, comboWindow: { ...st.comboWindow, [key]: { from: frame, until, count, ...(source ? { source } : {}), ...(a.whileBuff ? { whileBuff: a.whileBuff } : {}) } } };
++          // …and the first such event since it was last shut (window-reaction `first`), kept past the cast's use of it.
++          const opener = open && open.until >= frame && open.opener ? open.opener : seen ? { source: seen, frame } : undefined;
++          st = { ...st, comboWindow: { ...st.comboWindow, [key]: { from: frame, until, count, ...(source ? { source } : {}), ...(opener ? { opener } : {}), ...(a.whileBuff ? { whileBuff: a.whileBuff } : {}) } } };
++          const trigger = st.comboTrigger[key];
++          if (opener && trigger) st = { ...st, comboTrigger: { ...st.comboTrigger, [key]: { ...trigger, opener } } };
+         }
+         break;
+       }
+@@ -463,11 +467,6 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
+   return { state: st, events };
+ }
+ 
+-/**
+- * What an event that opens a combo window gives `element: "window"` (Arcane's touch) and the window's repeated source
+- * (Antal's combo): eventSourceOf, with a reaction's own element instead of the one it consumed under engine
+- * assumption `window-reaction` `applied` (fc63a2001251 81.47 s; in-game test 33).
+- */
+ /** What a trigger fired on, for its landings' record (TriggerFiring.event): the event's type, operator and skill or status. */
+ export function firingLabel(e: BattleEvent): string {
+   if (e.type === "hit" || e.type === "cast") return `${e.type} ${e.operator} ${e.skillId}`;
+@@ -475,7 +474,12 @@ export function firingLabel(e: BattleEvent): string {
+   return "operator" in e && typeof e.operator === "string" ? `${e.type} ${e.operator}` : e.type;
+ }
+ 
++/**
++ * What an event that opens a combo window gives `element: "window"` (Arcane's touch) and the window's repeated source
++ * (Antal's combo): eventSourceOf, with a reaction's own element instead of the one it consumed under engine
++ * assumption `window-reaction` `applied` or `first` (fc63a2001251 81.47 s, e30b 39.37 s; in-game test 33).
++ */
+ function windowSourceOf(ctx: TimelineContext, e: BattleEvent): ReturnType<typeof eventSourceOf> {
+-  if (e.type === "status" && e.event.kind === "reaction" && e.event.consumed && engineReading(ctx.scenario, "window-reaction") === "applied") return { kind: "infliction", element: e.event.element };
++  if (e.type === "status" && e.event.kind === "reaction" && e.event.consumed && engineReading(ctx.scenario, "window-reaction") !== "consumed") return { kind: "infliction", element: e.event.element };
+   return eventSourceOf(e);
+ }
+diff --git a/packages/engine/src/timeline/landing.ts b/packages/engine/src/timeline/landing.ts
+index 170a2dc..08b35a3 100644
+--- a/packages/engine/src/timeline/landing.ts
++++ b/packages/engine/src/timeline/landing.ts
+@@ -211,11 +211,14 @@ function addHits(st: TimelineState, landed: readonly LandedHit[]): TimelineState
+  * cast used (eventSource; 9a8097fcf351 at 2167 ms: the Corrosion's consumed Cryst, the enemy has none at the touch);
+  * else, for a window the replay didn't see open (a logged cast), the enemy's current infliction, which every logged
+  * touch where the enemy has one agrees with. An event before the cast that didn't open the window doesn't count
+- * (1cd1657bc305: a Nature 1.6 s before a cast, while the replay's cooldown kept the window shut).
++ * (1cd1657bc305: a Nature 1.6 s before a cast, while the replay's cooldown kept the window shut). Under engine
++ * assumption `window-reaction` `first`, a cast that used a window with a source reads the window's first opener
++ * instead (comboWindow `opener`; e30b 11.25 s: Xaihi's Cryst at 10.70 s before the Corrosion at the press's ms).
+  */
+ function windowSourceAt(ctx: TimelineContext, st: TimelineState, hit: PendingHit): EventSource | undefined {
+   const seen = st.comboTrigger[windowKey(ctx, hit.operator, hit.skillId)];
+   const castFrame = hit.cast !== undefined ? st.casts[hit.cast.index]?.frame : undefined;
++  if (hit.eventSource && seen?.opener && castFrame !== undefined && seen.opener.frame <= castFrame && engineReading(ctx.scenario, "window-reaction") === "first") return seen.opener.source;
+   if (seen && castFrame !== undefined && seen.frame >= castFrame) return seen.source;
+   if (hit.eventSource) return hit.eventSource;
+   const current = expireStatus(st.enemy, hit.frame).infliction;
+diff --git a/packages/engine/src/timeline/state.ts b/packages/engine/src/timeline/state.ts
+index 03195d2..4f08c7c 100644
+--- a/packages/engine/src/timeline/state.ts
++++ b/packages/engine/src/timeline/state.ts
+@@ -528,16 +528,18 @@ export interface TimelineState {
+    * Per operator with a combo trigger: the open combo window, if any; a
+    * window of its own skills (an `openCombo` with `skills`) is under
+    * `<operator>>skillId` (windowKey). `whileBuff`: open only while that
+-   * buff of the operator is active.
++   * buff of the operator is active. `opener`: the first event with a source that opened or refreshed it since it was
++   * last shut, and its frame (engine assumption `window-reaction` `first`).
+    */
+-  readonly comboWindow: Readonly<Record<string, { readonly from: number; readonly until: number; readonly count: number; readonly source?: EventSource; readonly whileBuff?: string }>>;
++  readonly comboWindow: Readonly<Record<string, { readonly from: number; readonly until: number; readonly count: number; readonly source?: EventSource; readonly opener?: { readonly source: EventSource; readonly frame: number }; readonly whileBuff?: string }>>;
+   /**
+    * Per combo window (windowKey): what the latest event that ran its owner's `openCombo` was, and its frame, whether it
+    * opened or refreshed the window or the combo's cooldown kept it shut (not the owner's own combo), kept after the
+    * window closes. Applications with `element: "window"` read it (landing.ts windowSourceAt; the game's native
+-   * EntityBB_consumed_type: Arcane's touch, in-game test 33).
++   * EntityBB_consumed_type: Arcane's touch, in-game test 33). `opener`: the latest window's (comboWindow `opener`),
++   * kept after the cast used it up (engine assumption `window-reaction` `first` reads it).
+    */
+-  readonly comboTrigger: Readonly<Record<string, { readonly source: EventSource; readonly frame: number }>>;
++  readonly comboTrigger: Readonly<Record<string, { readonly source: EventSource; readonly frame: number; readonly opener?: { readonly source: EventSource; readonly frame: number } }>>;
+   /**
+    * After a spend: SP.pauseAfterSpendFrames on. Under engine assumption `sp-regen` `pause` the frame until which SP
+    * doesn't regenerate; under `ticks` (spTick set) the frame of the first regeneration tick after the spend, the

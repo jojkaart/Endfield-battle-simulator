@@ -156,3 +156,9 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   enginecheck.ts and the readings' registry were other agents' files): a replay-only landing of a followsControlled
   hit (Liino's beats and finale) left out of the totals, the log deciding its reach; development 9 better, 2 worse
   (offsets undone), mean |damage error| 1.5 → 1.4%, hold-outs 1 better, 1 worse; fits the log by construction.
+- [2026-12-02-window-reaction-first.diff](2026-12-02-window-reaction-first.diff): Arcane's WILL touch from her window's
+  first opener (engine reading `window-reaction` `first`); dropped: 489c and c627 (windows refreshed by a later
+  Cryst, the touch Cryst) worse, e30b −9.3 → −0.6%.
+- [2026-12-02-burst-stops-every.diff](2026-12-02-burst-stops-every.diff): an Arts Burst held by its own operator's
+  combo slow-down too (engine reading `burst-stops` `every`); dropped: one burst each way (2495 better, e82d worse),
+  2495's 48.83 s burst still before Liino's stop.

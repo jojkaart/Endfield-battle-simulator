@@ -80,6 +80,48 @@ Started 2026-11-11 (the owner: keeping a record of what hasn't been ruled
 out is necessary, not only of what has). Hold-out logs aren't debugged, so
 none appear here.
 
+## Arcane's remaining error: her one-sided landings and runs ranked (round 31, 2026-12-02)
+
+Base 63aa0c0 (docs/journal/2026-12-02-04-round-31-arcane-test-33-s-readings-measured-2495-s-burst-the.md). Her
+56 fights: plain 85.2%, mismatch 3.2%, own one-sided 7.3%. Ranked with `zmdlogs totals --all --operator Arcane --side
+log|replay` and `groups --operator Arcane --runs` (1197 non-plain hits in 289 runs, Σ |logged − primary| 2.06 M):
+
+1. **Solemn Phalanx's INT buffs run once (00ae, a7a7, d7fb).** In three of her five INT fights the weapon's two INT
+   buffs (buff_wpn_funnel_0016_wisd_natureup: Arts DMG on an infliction; _wisd_atkup: ATK on a Susceptibility; 20 s
+   each) start at her first such skill and are never refreshed or listed again (scripts/probes/arcane/listed-runs.ts; 00ae: Arts DMG 7.42 s, last listed
+   26.69 s of 108 s; ATK 6.04–25.63 s; a7a7 3.86–23.47 / 1.89–20.65 s; d7fb 19.09–36.63 / 14.75–33.77 s), though the
+   kit's triggers fire at her later battle skills and combos (`replay <fixture> --kit-buff
+   chr_0032_lizhiyan:wpn_funnel_0016.int_arts --against-lanes`: ENDS DIFFER, the replay keeps them 22–98 s past the
+   log). In af7c and 8915 they are refreshed and come back after running out (8915: new runs at 31.01 and 85.61 s, the
+   refresh at 46.27 s logged, the one at 109.93 s not). The runs it carries: 00ae 66.71–73.39 s (25 hits ×0.860,
+   10.0% of her runs' sum), 00ae 45.78 and 75.82 s; a7a7's 49.37 / 52.87 / 23.37 s runs list it too, with her lasers'
+   placement. **Ruled out:** a mode flip (00ae's lasers stay INT to 68.8 s; no WILL buff listed); the builds (all
+   five P0–P5 at level 90, the weapon's skill 3 at 4–9); the buff's stacking (stackingType 4, refreshed); away
+   stretches (none). **Still possible:** the listener buff_wpn_funnel_0016_wisd (lifeType 1, maxTriggerCnt 1, made by
+   sk_wpn_funnel_0016 at abilityEvent 6 "entering battle" and 155, which also re-checks INT ≥ WILL) triggering each
+   handler once until abilityEvent 155 re-creates it; what fires 155 isn't in the data (Arcane's WILL listener has
+   maxTriggerCnt 1 too and fires every burst, so 155 comes often there). In-game test 118.
+2. **Test 33 (the touch's element):** see "Arcane's WILL combo touch" (its round-31 paragraph): `press` (the latest
+   event before the press, a reaction's applied element) registered and measured, not the default; `first` ruled out.
+3. **2495 45–53 s:** the 48.83 s Nature burst is her 44.07 s ultimate array's, held past Liino's 46.17 s ultimate stop
+   (1.30 s of world time after the array against the replay's 0.82 s at 45.67 s: three combo slow-downs between, the
+   combos' excess hold of "The enemy's clock"; her own 45.50 s combo's slow-down holding it too, `burst-stops` `every`,
+   lands it at 45.97 s, still before the stop: docs/tried/2026-12-02-burst-stops-every.diff). So no Nature was on the
+   enemy before her 46.01 s touch (the touch's own burst would come at ≥ 49.57 s), and Tower 24's conversion isn't
+   needed for it: no Vulnerable is consumed at 45.47 s (the Shatter consumes the Solidification; Vulnerable 4 stays),
+   and a converted Cryst would have formed a reaction with the touch's Nature, leaving none for the 52.07 s Corrosion.
+   The 52.07 s Corrosion needs the touch's Cryst (`press`: the Solidification is the window's latest event before her
+   45.50 s press), and with it Hot Work's Nature DMG on her and Kay at 57.5–64.2 s (27 hits ×1.44, 19.4% of her runs'
+   sum; under `press` ×1.09 left: Tangtang's spout Susceptibility, Tangtang's lead).
+4. **Bursts the replay deals and the log doesn't (or later):** 00ae 65.83 s (her INT battle skill's Nature at 64.83 s
+   lands after Gilberta's stack in the replay's batch, before Typhoeus's consuming shot in the game's: one ms, the
+   order); 543f 33.17 s (her touch at 32.17 s on Kay's Nature: the game had Kay's Combustion, its ticks log-only from
+   32.08 s: Kay's lead); af7b 69.80 s (her touch and ultimate array at one ms, two bursts against the log's one); af7c
+   5.27 s log-only with Tide Surge's Arts DMG (suit_burst01, ≥ 2 stacks) log-only 4.28–21.27 s: the game had a Nature
+   stack before her 4.28 s battle skill that the replay lacks (Kay's 3.28 s combo is a forced burst, no stack in the
+   data: buff_common_natural_natural_triggered has no SpellInfliction).
+5. **Her INT lasers** (a7a7 50.01, 00ae 68.82, d7fb 21.62 s, 8915, c627): unchanged, "Log-only landings" below.
+
 ## Typhoeus: her mismatches and "as other kit hit" matches ranked by cause (2026-12-01)
 
 Base main 2747fdf: 15 fights, 2,531 hits, plain 79.1% (2,001), assumed 151, listing-only (fallback) 155, unquantified
@@ -298,7 +340,9 @@ logged total):
    at 48.83 s and her 52.07 s Corrosion, the replay her bursts at 45.67 s and 53.10 s (±3%): the game had a Nature
    on the enemy before her 46.01 s touch (the touch alone gives one stack) and a non-Nature element at 52.07 s. Tower
    24's conversions (a Vulnerable consumed gives the first element: the Shatter consumed one) are the first candidate,
-   the touch's element (test 33) the second; Kay's 58.17 s burst replay-only (+3.1%); Kay's arsenal and lance values
+   the touch's element (test 33) the second (round 31: the 48.83 s burst is her 44.07 s array's, held past Liino's
+   stop, no conversion needed; the 52.07 s Corrosion needs the touch's Cryst, reading `press`: "Arcane's remaining
+   error" item 3); Kay's 58.17 s burst replay-only (+3.1%); Kay's arsenal and lance values
    (`differences 2495`, 58 mismatches) and Tangtang's spout Susceptibility listed 50.31–64.28 s (×1.076 on 56 hits)
    with no replay window there.
 4. **c627 −4.5% → −0.7%:** fixed (the 61.2 s battle-skill shots were Riot Bringer spouts after a 60.46 s dive that hit
@@ -2932,6 +2976,23 @@ EntityBB_consumed_type) has all four elements, so the Pulse case isn't a default
 by the latest infliction event of any kind, not the opener's reaction (fc63's touch lands at the ms of Typhoeus's
 first combo arrow, Nature, which the kit applies no infliction with); the game's order of same-ms events. A log
 can't show which: test 33's simpler case (an icon) stays.
+
+**2026-12-02 (round 31): `first` ruled out, `press` registered (not the default).** `first` (the window's first
+opener, a reaction's applied element) fixed e30b (−9.3 → −0.6%) but 489c 103.57 s rules it out: her window opened at
+92.30 s (Nature), was refreshed at 96.77 s and at 102.43 s by Si's Cryst, and the touch gave Cryst (the Cryst bursts at
+106.62 / 108.37 s, Rossi's Lift at 107.32 s consuming three); c627 32.17 s the same (opened at 23.90 s by Kay's
+Corrosion, refreshed by Cryst at 29.83 s; c627 −1.0 → −10.4%; docs/tried/2026-12-02-window-reaction-first.diff).
+9a80 then says why `applied` failed there: both its Corrosions (1.83, 24.97 s) land after her press (1.67, 24.47 s),
+read by windowSourceAt's "since the cast began" branch. `press` (what opened or refreshed the window last before the
+press, a reaction's applied element, nothing after the press where a window was open) fits 9a80, fc63, e30b's second
+touch, 2495, c627 and 489c; only e30b's first touch is against it: its Corrosion (11.248 s) is at the ms of the logged
+press (11.25 s) and 0.16 s before the replay's placed cast (11.39 s; her combo's event lag is ±0.3 s,
+`casts --event-lags`), so the game's press came first and the replay's comes after. Measured (docs/design/assumptions.md
+`press`): 2495 better, fc63 closer, e30b −9.3 → −19.6%, hold-outs 1 better, 2 mixed (plain −77): not the default.
+**Ruled out:** `first`; `applied` with events after the press counting (9a80). **Still possible:** `press` with the
+cast at its logged press (a placement question: e30b's touch lands 0.64 s after its event against the kit's 0.5 s);
+`consumed` (the default), for which only e30b's first touch and the hold-outs' mixed counts speak. Test 33's simpler
+case decides between them.
 
 **2026-12-01 (round 30): the 1.7 logs don't decide it; e30b needs both readings in one fight.** Measured over every log
 (`measure --variant window-reaction=applied` on the round's code): development 1 better (2495 −4.5 → −3.3%), 2 worse
