@@ -1,7 +1,7 @@
 // `zmdlogs clock` (packages/logs/src/clockview.ts): a kit buff's own clock in the replay against the log's run.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { CHECK_PAIR_MS, clockView, devFixtures, kitBuffCandidates, kitBuffClock, kitBuffKey, laneOfInstance, pairInstances, type BuffLane } from "@efsim/logs";
+import { CHECK_PAIR_MS, clockView, damageClockView, devFixtures, kitBuffCandidates, kitBuffClock, kitBuffKey, laneOfInstance, pairInstances, type BuffLane } from "@efsim/logs";
 
 const data = loadGameData();
 const AMP = "chr_0036_jsspsi:ultimate_amp";
@@ -74,5 +74,14 @@ describe("kit buff keys by an owner's name (round 17, the away-statuses report p
     expect(kitBuffCandidates(names, "suit_expend_spell01:spell_dmg")).toEqual(["chr_0030_zhuangfy:suit_expend_spell01.spell_dmg"]);
     expect(kitBuffCandidates(names, "Arcane:suit_expend_spell01.spell_dmg")).toEqual(["chr_0030_zhuangfy:suit_expend_spell01.spell_dmg"]);
     expect(kitBuffCandidates(names, "x:nothing")).toEqual([]);
+  });
+});
+
+// Round 29 (the own-buff holds report point 2): an unlisted buff's end read from its holder's hits' damage.
+describe("zmdlogs clock --by-damage", () => {
+  it("reads Rossi's combo crit buff in 9a80 on to 24.99 s and off from 25.37 s, past the replay's end", () => {
+    const text = damageClockView(data, devFixtures({ ids: ["9a80"] }), "chr_0028_wulfa:combo_crit", { verbose: true });
+    expect(text).toMatch(/^ +6\.83–[\d.]+: last on 24\.99, first off 25\.37, late \+[\d.]+, early \+[\d.]+ \(\d+ on, \d+ off\)$/m);
+    expect(text).toMatch(/^ {6}24\.99 \S+ logged \d+: with it \d+, without \d+ → on$/m);
   });
 });

@@ -45,6 +45,7 @@ import {
   DECISION_KINDS,
   whyKeptView,
   clockView,
+  damageClockView,
   endsView,
   controlView,
   devFixtures,
@@ -508,6 +509,9 @@ The log itself (query.ts; no replay of buffs; every view takes ids such as 0c14 
                                           log's run of it (since, last listed, next unlisted hit) and the last
                                           listed hit's lateness past the own expiry (real and world time); default
                                           every development log with the owner, then the lateness's spread
+                [--by-damage]             Instead, for a buff no log lists: each instance's end read from its
+                                          holder's hits' damage (the last hit that fits only with it, the first
+                                          after that only without it) against the replay's end; --verbose each hit
                 [--assume <id>=<reading>] The check's replay under another reading
   efsim zmdlogs holds <fixture>           The fight's hidden holds the replay places (hidden-holds placed): the
                                           least total, each 0.512 s unit with its earliest and latest time and the
@@ -559,6 +563,7 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
     from: { type: "string" },
     to: { type: "string" },
     "kit-buff": { type: "string", multiple: true, default: [] },
+    "by-damage": { type: "boolean", default: false },
     target: { type: "string", multiple: true, default: [] },
     "trace-buff": { type: "string", multiple: true, default: [] },
     "trace-trigger": { type: "string", multiple: true, default: [] },
@@ -854,6 +859,7 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
       const kitBuff = kitBuffKey(data(), values["kit-buff"][0] as string);
       const named = args.slice(1);
       const logs = devFixtures({ ...(named.length ? { ids: named } : { withOperators: [kitBuff.split(":")[0] as string] }) });
+      if (values["by-damage"]) return damageClockView(data(), logs, kitBuff, { assume, verbose: values.verbose, progress });
       return clockView(data(), logs, kitBuff, assume);
     }
     if (sub === "census" || sub === "buffs" || sub === "cadence") {
