@@ -31,7 +31,7 @@ commit, and how many logs got better or worse.
 | Development (fixtures/pending, holdout.json `development`) | 51 | 27399 | 83.9% | 93.5% | 3.9% | 1.4% | 49 | 69 |
 | Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 21 | 9673 | 73.3% | 85.7% | 11.4% | 7.0% | 14 | 31 |
 | Earlier pending (imported before the hold-out split) | 23 | 11736 | 86.3% | 95.8% | 4.0% | 1.1% | 22 | 39 |
-| Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 5 | 1189 | 77.1% | 88.1% | 10.8% | 4.4% | 4 | 19 |
+| Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 5 | 1189 | 77.3% | 88.1% | 10.8% | 4.3% | 4 | 19 |
 | All but the hold-outs | 85 | 41128 | 84.3% | 94.1% | 4.1% | 1.5% | 81 | 128 |
 
 ## Where the total's error lives
@@ -44,10 +44,10 @@ over |matched|, so the error is in what lands, not in its scale.
 | Logs | Fights | \|Matched\| | Replay-only | Log-only | One-sided |
 |---|---|---|---|---|---|
 | Verified (fixtures/) | 6 | 1.4% | 0.2% | 0.0% | 1 |
-| Development (fixtures/pending, holdout.json `development`) | 51 | 1.4% | 1.3% | 0.7% | 32 |
+| Development (fixtures/pending, holdout.json `development`) | 51 | 1.4% | 1.2% | 0.7% | 32 |
 | Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 21 | 2.6% | 4.4% | 3.8% | 13 |
 | Earlier pending (imported before the hold-out split) | 23 | 1.1% | 0.8% | 0.4% | 13 |
-| Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 5 | 3.1% | 7.6% | 10.1% | 5 |
+| Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 5 | 3.0% | 7.6% | 10.1% | 5 |
 
 ## By operator (every log but the hold-outs)
 
@@ -82,17 +82,17 @@ total (the `share own … operator <id>` keys): a kit's error is matched, a log 
 | chr_0021_whiten (Estella) | 6 | 352 | 84.1% | 1.7% | 1 | 2.1% | 1.8% | 2.1% | 2.1% | 19.6% | ad7f 0.8 | 2.0% | 0.1% |
 | chr_0022_bounda (Fluorite) | 1 | 56 | 89.3% | 0.0% | 0 | 4.3% | 4.3% | 4.3% | 4.3% | 2.0% | abfd 4.3 | 0.5% | 4.8% |
 | chr_0024_deepfin (Alesh) | 5 | 234 | 93.2% | 0.0% | 0 | 2.7% | 0.6% | 2.2% | 2.7% | 5.4% | ad7f 1.9 | 0.9% | 2.0% |
-| chr_0025_ardelia (Ardelia) | 11 | 1470 | 83.7% | 10.0% | 2 | 2.3% | 1.5% | 2.7% | 2.3% | 8.0% | 1d91 0.8 | 1.7% | 0.8% |
+| chr_0025_ardelia (Ardelia) | 11 | 1470 | 83.7% | 10.0% | 2 | 2.5% | 1.5% | 2.7% | 2.5% | 8.0% | 1d91 0.8 | 1.8% | 0.8% |
 | chr_0026_lastrite (Last Rite) | 5 | 186 | 71.5% | 0.5% | 5 | 1.4% | 1.3% | 1.6% | 1.5% | 39.0% | 9555 0.7 | 1.1% | 1.4% |
 | chr_0027_tangtang (Tangtang) | 7 | 1447 | 74.6% | 6.2% | 0 | 4.6% | 3.8% | 3.5% | 4.6% | 35.7% | c703 1.7 | 2.1% | 3.9% |
 | chr_0028_wulfa (Rossi) | 13 | 3135 | 81.8% | 3.3% | 3 | 0.9% | 0.5% | 0.9% | 0.9% | 61.6% | 4e5e 0.5 | 1.0% | 0.8% |
 | chr_0029_pograni (Pogranichnik) | 6 | 834 | 85.4% | 0.5% | 13 | 0.8% | 0.7% | 0.8% | 0.8% | 11.6% | 1b17 0.3 | 0.6% | 8.4% |
-| chr_0030_zhuangfy (Zhuang Fangyi) | 7 | 1817 | 88.0% | 4.6% | 3 | 0.9% | 0.4% | 0.9% | 1.0% | 87.4% | 2de9 0.4 | 0.7% | 0.7% |
+| chr_0030_zhuangfy (Zhuang Fangyi) | 7 | 1817 | 88.1% | 4.6% | 3 | 0.9% | 0.4% | 0.9% | 0.9% | 87.4% | 2de9 0.3 | 0.7% | 0.7% |
 | chr_0031_mifu (Mi Fu) | 6 | 531 | 91.0% | 0.8% | 14 | 2.2% | 1.2% | 2.1% | 1.5% | 47.7% | f574 1.4 | 1.7% | 0.6% |
 | chr_0032_lizhiyan (Arcane) | 56 | 8066 | 85.2% | 3.2% | 36 | 4.4% | 1.7% | 3.7% | 4.1% | 10.3% | 2495 0.4 | 2.2% | 7.3% |
 | chr_0033_camille (Camille) | 14 | 1628 | 94.4% | 1.3% | 1 | 3.2% | 0.7% | 2.6% | 1.7% | 6.2% | 7b54 1.3 | 1.4% | 2.6% |
 | chr_0034_typhoea (Typhoeus) | 20 | 3249 | 81.5% | 5.2% | 22 | 1.6% | 0.8% | 1.7% | 1.6% | 74.6% | e30b 0.5 | 1.8% | 2.2% |
-| chr_0035_liino (Liino) | 28 | 1995 | 81.7% | 4.9% | 11 | 17.3% | 3.0% | 8.9% | 6.2% | 3.8% | 8bca 11.4 | 8.0% | 16.3% |
+| chr_0035_liino (Liino) | 28 | 1995 | 81.9% | 4.9% | 11 | 16.3% | 2.8% | 8.1% | 5.2% | 3.8% | 8bca 11.3 | 8.0% | 15.5% |
 | chr_0036_jsspsi (Si) | 39 | 4455 | 83.3% | 2.4% | 0 | 1.9% | 0.6% | 2.5% | 1.3% | 36.5% | 7b54 0.4 | 1.8% | 1.3% |
 | chr_0038_purrche (Purrchena) | 3 | 290 | 76.9% | 16.2% | 12 | 0.8% | 0.8% | 1.1% | 1.2% | 3.5% | 04d4 0.6 | 3.9% | 28.9% |
 | chr_0040_sweetpie (Kay) | 9 | 576 | 83.2% | 4.5% | 1 | 2.0% | 1.0% | 2.5% | 2.4% | 17.5% | 2495 0.7 | 2.4% | 6.4% |
