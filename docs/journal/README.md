@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-02: Round 32, Kay: a bash with no enemy there, a battle skill placed by its Stagger, touch salvages from the log](2026-12-02-07-round-32-kay-a-bash-with-no-enemy-there-a-battle-skill.md)
 - [2026-12-02: Improvement round 30: the join stage's refusals, a reading's variant on the logs that read it, a view's own help](2026-12-02-05-improvement-round-30-the-join-stage-s-refusals-a-reading-s.md)
 - [2026-12-02: Round 31, Arcane: test 33's readings measured, 2495's burst, the INT weapon buffs that run once](2026-12-02-04-round-31-arcane-test-33-s-readings-measured-2495-s-burst-the.md)
 - [2026-12-02: Round 31: Liino's own damage error ranked; her finale inside Cosmovoice, a beat flushed with her ultimate, a volley cut at the stance's end](2026-12-02-03-round-31-liino-s-own-damage-error-ranked-her-finale-inside.md)
