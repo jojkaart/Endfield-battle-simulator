@@ -162,3 +162,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-02-burst-stops-every.diff](2026-12-02-burst-stops-every.diff): an Arts Burst held by its own operator's
   combo slow-down too (engine reading `burst-stops` `every`); dropped: one burst each way (2495 better, e82d worse),
   2495's 48.83 s burst still before Liino's stop.
+- [2026-12-02-no-enemy-needed.diff](2026-12-02-no-enemy-needed.diff): a cut of a tail no enemy was there for undone
+  by `needed` (replayrun.ts NO_ENEMY_NEEDED true); dropped: only 543f moves, its right cut undone (plain 249 → 167),
+  the loss is Arcane's touch element (test 33).
