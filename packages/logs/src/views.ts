@@ -165,8 +165,11 @@ export function castsRecords(data: GameData, fx: LogFixture, f: ViewFilter & { r
       continue;
     }
     const p = placement.hits.get(h);
-    // A delayed hit's slot frame is its logged one (PlacedHit.frame: the kit frame plus KitHit.enemyDelay; round 32).
-    const delay = p?.frame !== undefined && p.hits.length && p.hits.every((k) => k.enemyDelay !== undefined && k.enemyDelay === p.hits[0]?.enemyDelay) ? (p.hits[0]?.enemyDelay ?? 0) : 0;
+    // A delayed hit's slot frame is its logged one (PlacedHit.frame: the kit frame plus KitHit.enemyDelay and the
+    // hit-stop its landing holds the enemy by, KitHit.enemyHeld; rounds 32 and 34).
+    const loggedDelay = (k: { readonly enemyDelay?: number; readonly enemyHeld?: number }): number | undefined => (k.enemyDelay === undefined ? undefined : k.enemyDelay + (k.enemyHeld ?? 0));
+    const first = p?.hits[0] ? loggedDelay(p.hits[0]) : undefined;
+    const delay = p?.frame !== undefined && p.hits.length && first !== undefined && p.hits.every((k) => loggedDelay(k) === first) ? first : 0;
     const where = p ? `${shortSkill(p.cast.group)}@${s(p.cast.start)} #${p.index}${p.frame !== undefined ? ` frame ${p.frame}${delay ? ` (logged: kit frame ${p.frame - delay} + delay ${delay})` : ""}` : ""}${p.sameAs ? " (same landing as another enemy's)" : ""}` : parseReactionEvent(h.event) ? "a status event" : "unplaced";
     // Whose skill the log credits the hit's Stagger to (LogHit.poise.origin), where that isn't the hit's own key or cast:
     // a projectile's or an entity's skill (Si's bursts by the stroke or Inksoul behind them).

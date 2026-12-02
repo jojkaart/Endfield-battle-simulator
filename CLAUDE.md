@@ -150,7 +150,9 @@ A reclassification apart from a change: `node scripts/accuracy.ts
 by `isHoldoutKey` (scripts/accuracy.ts), never by a key's prefix;
 tests/holdout-blindness.test.ts lists every export of accuracy.ts and
 measure.ts as a printer it runs or with why it prints no log.
-To try an idea, measure instead: `npm run measure [-- --with <op>]`
+To try an idea, measure instead (the touched test files first: a queued
+run keeps its code, a later fix means stopping it and queueing again):
+`npm run measure [-- --with <op>]`
 (about a minute for every log, writes only `scratch/measure/`; a
 measure of at most three logs named with `--logs` runs at once, outside
 the test lock; a measure whose answers are kept (scripts/answer-cache.ts:
@@ -374,6 +376,12 @@ A reading that changes one action of a trigger gives that action its own
 the others keep their places), not a duplicated trigger; an action that
 must act after the triggers its trigger's events set off stays a trigger
 of its own (Tangtang's olden_stare_dive_aura).
+
+A kit's own hit-stop (a BuffData TimeDilationAction on the hitter and/or
+its target) is a `timeDilation` trigger action naming the buff (clock.ts
+dilateClocks; Typhoeus's 5th arrow). A trigger on a hit acts before
+another hit of the same skill on the same frame lands, unless it uses
+`afterHits` with `delay: 0`.
 
 ## Worktrees and sub-agents
 
