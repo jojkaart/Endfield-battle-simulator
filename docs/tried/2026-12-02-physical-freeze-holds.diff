@@ -1,0 +1,109 @@
+physical freeze holds (2026-12-02, round 35's freezes branch): a Crush's, Breach's or Shatter's own layer-1 dilation holds the enemy's clock (and, under `both`, the attacker's), as engine assumption `physical-freeze`.
+
+Base: 57931b917
+
+What it does: buff_physical_do_crushed, buff_physical_do_fracture and buff_physical_handle_cryst_break each run, at
+their start, a layer-1 TimeDilationAction on the enemy and the status's source (effectTargets targetSource 4 and 1),
+curve interrupt_weakness (its inline keys: about 0 for most of it, up to 1 at its end), 0.1 / 0.1 / 0.25 / 0.5 /
+0.65 s by the count (the Vulnerable stacks consumed; a Shatter's Solidification level): 2 / 2 / 6 / 11 / 14 frames
+held. The prototype: an engine assumption `physical-freeze` (none, enemy, both), runTriggers (timeline/actions.ts)
+calling clock.ts dilateClocks at each Crush, Breach and Shatter status event with the curve's scales by its level
+(a table in clock.ts, sampled mid-frame from the inline keys; the data would have given them had it been kept).
+
+Measured (`measure --variant physical-freeze=enemy --variant physical-freeze=both`, at c406a35): `enemy`:
+development 1 better (8f32 +1 plain), 1 worse (2495 plain 376 → 374, mismatch 65 → 67), 4 mixed (1b17, a9d7, c4f3,
+c703 plain 745 → 751 but mismatch 45 → 49); earlier pending 3 worse (d572 plain 1056 → 1046, 2fd9 mismatch 2 → 9,
+99fb −1), d4fb mixed; hold-outs 1 better, 1 worse (aggregates: plain +6 / −2); scoreboard development plain 86.0 →
+86.0%, earlier 86.6 → 86.5%, hold-outs 76.1 → 76.2%. The hidden holds shrank where Crushes and Breaches are many
+(d4fb 7.90 → 5.72 s, de6a 6.05 → 5.28 s, 0c14 6.27 → 5.80 s) without the hits following. `both`: development 1
+better, 3 worse (a27b, c4f3 −3, 2495), 3 mixed; earlier pending 5 worse (d4fb 881 → 876, d572 1056 → 1045, 0c14,
+99fb), 2fd9 mixed.
+
+Why dropped: the logs say neither clock is held. The enemy's: d572's losses are Mi Fu's combo Susceptibility (a
+debuff on the enemy) held past its logged end by her own 4-stack Crushes (28.15, 72.46, 100.31, 156.79 s: the replay
+keeps +0.1 the log no longer lists). The attacker's: her next press comes as soon after a 4-stack Crush as the kit
+allows unheld (scripts/probes/freezes/attacker-next.ts: a27b 32.47 s Mi Fu's attack 1 655 ms after her mangle,
+held it could come no sooner than 767 ms (900 with her window); d4fb 112.35 s the Endministrator's attack 4 595 ms after her battle
+skill, held no sooner than 700 ms). The same slot and priority as the Stagger Node's dilation, which holds no
+clock either (scripts/probes/stagger/break-hold.ts NODES=1). What would make it work: nothing the logs show; the
+dilation reads as the enemy's and the attacker's animation only (a layer-1 dilation that isn't a control holds no
+clock: docs/design/timeline.md "Slow-downs").
+
+diff --git a/packages/engine/src/assumptions.ts b/packages/engine/src/assumptions.ts
+index 066c0f8..bd822ef 100644
+--- a/packages/engine/src/assumptions.ts
++++ b/packages/engine/src/assumptions.ts
+@@ -298,6 +298,16 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
+       runs: "runs on: the freeze holds the enemy's other timers, not its Stagger",
+     },
+   },
++  {
++    id: "physical-freeze",
++    question: "Does the layer-1 TimeDilationAction a Crush, a Breach or a Shatter runs at its start (buff_physical_do_crushed, buff_physical_do_fracture, buff_physical_handle_cryst_break: curve interrupt_weakness on the enemy and the status's source, 0.1 / 0.25 / 0.5 / 0.65 s by the stacks consumed, 2 / 6 / 11 / 14 frames held) hold a clock (timeline/actions.ts runTriggers, clock.ts dilateClocks)?",
++    default: "none",
++    readings: {
++      none: "no clock: the enemy's animation only, as the Stagger Node's dilation of the same slot and priority (buff_common_mini_poise_break) holds no clock the logs show; the attacker's next press comes as soon after a 4-stack Crush as without it (scripts/probes/freezes/attacker-next.ts)",
++      enemy: "the enemy's own clock and the debuffs on it, as a freeze holds them (not a control: control-immune enemies too)",
++      both: "the enemy's and the attacker's (her current action, her next press, her hits on the way), as Typhoeus's layer-0 hit-stop holds both",
++    },
++  },
+   {
+     id: "follower-reach",
+     question: "How often does a projectile an operator launches off the field, aimed by no press of hers (KitHit.followsControlled: Liino's song beats and finale), reach the enemy, as she follows the controlled operator (timeline/reach.ts)? TimelineOptions.reachShare, when set, takes the place of any reading.",
+diff --git a/packages/engine/src/timeline/actions.ts b/packages/engine/src/timeline/actions.ts
+index 37ddc50..2a8e018 100644
+--- a/packages/engine/src/timeline/actions.ts
++++ b/packages/engine/src/timeline/actions.ts
+@@ -13,7 +13,7 @@ import { FPS } from "../units.ts";
+ import type { Clock, Origin, PendingHit, Stacks, TimelineContext, TimelineState } from "./state.ts";
+ import { COMBO_WINDOW_FRAMES, LINK_FRAMES } from "./rules.ts";
+ import { panelAt, skillCosts, timingOf } from "./context.ts";
+-import { dilateClocks, endControl, freezeEnemy, heldFromNow, holdNewStatuses, spareOf } from "./clock.ts";
++import { dilateClocks, endControl, freezeEnemy, heldFromNow, holdNewStatuses, physicalFreeze, spareOf } from "./clock.ts";
+ import { engineReading } from "../assumptions.ts";
+ import { cooldownEnd, gainEnergy, gainSp, maxEnergy, rateProgress, rateReady, rebaseCooldowns, spGrantOf } from "./resources.ts";
+ import { actionFrame, ownWindowSkills, playheadOf } from "./timing.ts";
+@@ -122,6 +122,11 @@ export function runTriggers(ctx: TimelineContext, state: TimelineState, initial:
+     // A control status that freezes the enemy stops its clock and every debuff on it (clock.ts freezeEnemy: the
+     // control-immune, the evidence, the record an early end gives back from).
+     if (engine && e.type === "status" && e.event.kind === "control" && e.event.freezes) st = freezeEnemy(ctx, st, e.event);
++    // A Crush's, Breach's or Shatter's own dilation (engine assumption physical-freeze: clock.ts physicalFreeze).
++    if (engine && e.type === "status") {
++      const freeze = physicalFreeze(ctx, e.event);
++      if (freeze) st = dilateClocks(ctx, st, e.event.operator, e.event.frame, freeze);
++    }
+     // Lift and Knock Down deal no Stagger of their own beside the hit that applies them: the logs list one event on
+     // both, its value the hit's (155 of 156 cases in 40 logs, 2026-11-11; Rossi's Lifts at 5, below any
+     // 10 × (1 + AI/200)). The one exception (4e5e1390085e at 12219 ms: Estella's Lift 10 apart from her ultimate's 24)
+diff --git a/packages/engine/src/timeline/clock.ts b/packages/engine/src/timeline/clock.ts
+index 6dc9f7a..ebd6f8d 100644
+--- a/packages/engine/src/timeline/clock.ts
++++ b/packages/engine/src/timeline/clock.ts
+@@ -565,6 +565,27 @@ export function dilateClocks(ctx: TimelineContext, st: TimelineState, operator:
+   return out;
+ }
+ 
++/** PROTOTYPE: the interrupt_weakness curve's scales by count (0–4), sampled mid-frame (scratch/phys-curve.ts). */
++const PHYSICAL_FREEZE_SCALES: readonly (readonly number[])[] = [
++  [0.01, 0.14, 0.59],
++  [0.01, 0.14, 0.59],
++  [0.0, 0.01, 0.04, 0.09, 0.19, 0.34, 0.55, 0.83],
++  [0.0, 0.0, 0.01, 0.02, 0.03, 0.06, 0.09, 0.14, 0.19, 0.27, 0.36, 0.46, 0.59, 0.74, 0.91],
++  [0.0, 0.0, 0.01, 0.01, 0.02, 0.03, 0.05, 0.07, 0.1, 0.14, 0.18, 0.23, 0.3, 0.37, 0.46, 0.55, 0.66, 0.79, 0.93],
++];
++
++/**
++ * A Crush's, a Breach's or a Shatter's own dilation (engine assumption `physical-freeze`): what it holds, or null.
++ */
++export function physicalFreeze(ctx: TimelineContext, e: { readonly kind: string; readonly status?: string; readonly level?: number }): { readonly scales: readonly number[]; readonly operator: boolean; readonly target: boolean } | null {
++  const reading = engineReading(ctx.scenario, "physical-freeze");
++  if (reading === "none") return null;
++  const physical = e.kind === "physical" && (e.status === "crush" || e.status === "breach");
++  if (!physical && e.kind !== "shatter") return null;
++  const scales = PHYSICAL_FREEZE_SCALES[Math.max(0, Math.min(4, e.level ?? 0))] as readonly number[];
++  return { scales, operator: reading === "both", target: true };
++}
++
+ /** The current target's own clock and the debuffs on it held `n` frames from `frame` (freezeEnemy, dilateClocks). */
+ function holdEnemy(ctx: TimelineContext, st: TimelineState, frame: number, n: number): TimelineState {
+   if (n <= 0) return st;
