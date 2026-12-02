@@ -207,6 +207,33 @@
       "note": "SkillData normal_skill_2: CreateBuff xianjing_inkboom at frame 12, which ends Artful Intent (recording stops here: 335–699 ms before the logged bursts). Cut short before frame 12, it does nothing and Artful Intent runs to expiry."
     },
     {
+      "id": "death_linkline",
+      "on": {
+        "event": "targetDeath"
+      },
+      "by": "anyone",
+      "if": {
+        "all": [
+          {
+            "enemyBuff": "buff_chr_0036_jsspsi_xianjing_inkhurteffect"
+          },
+          {
+            "not": {
+              "buffActive": "inksoul"
+            }
+          }
+        ]
+      },
+      "skill": "chr_0036_jsspsi_normal_skill",
+      "do": [
+        {
+          "kind": "buff",
+          "buff": "inksoul"
+        }
+      ],
+      "note": "BuffData buff_chr_0036_jsspsi_xianjing_inkhurteffect, abilityEvent 1 (its target's HP reaches 0) with no Inksoul yet: the ink phantom spawned with Artful Intent's time left carries her linkline (the Inksoul) and the battle skill's slot moves on to Final Stroke (EntityBB_normal_skill_id 2), so her next press is no Initial Stroke. Read only where a target dies (the log check's replay; packages/logs targets.ts CARRIED_PAST_DEATH keeps the Artful Intent). pending/zmdlogs-63398339803e.json: the Inksoul burst at 19.91 s after the 10.35 s kill; pending/zmdlogs-7b54dc249bcd.json: the 33.15 s press after the 32.94 s kill gives the 47.18 s combo no Type 50 Yinglung's Edge layer (2, not 3)."
+    },
+    {
       "id": "artful_intent_end",
       "on": {
         "event": "buffEnded",
