@@ -94286,7 +94286,8 @@
    "from": 12398,
    "to": 59230,
    "factor": 0.1,
-   "why": "Hard 11's boss (indie_hard011_s, as c6d8's: its born buff buff_eny_0091_wgshoal_hdg010 has no BuffData; the stage text's \"When enhanced\"): every operator's hits at ×0.100 from 12.40 s (the ×1 hits to 11.69 s) to its Stagger break at 59.23 s (scripts/probes/stage/stage-factors.ts at 5c1e78e: 12.40–56.15 s, 263 of 313 hits within 2%, all four operators); from 59.23 s, the breaking hits and the log's first Staggered hit at 59.35 s, ×1. Two short team-wide stretches inside read higher (34.61–34.96 s ×0.114, 42.08–42.18 s ×0.139: a ×1.14 / ×1.39 the replay lacks, open)."
+   "why": "Hard 11's boss (indie_hard011_s, as c6d8's): its buff_eny_0090_wgabyss_State_Cold_hdg010 (×0.1 damage taken, every element but Ether), which its born buff buff_eny_0091_wgshoal_hdg010 ends at the Stagger break (abilityEvent 21; round 32; its start is the boss's skill, SkillData not fetched): every operator's hits at ×0.100 from 12.40 s (the ×1 hits to 11.69 s) to its Stagger break at 59.23 s (scripts/probes/stage/stage-factors.ts at 5c1e78e: 12.40–56.15 s, 263 of 313 hits within 2%, all four operators), the breaking hit included (Arcane's combo seal, bar 0: 706 for the replay's 7,058); the other hits of 59.23 s read ×1.3 (the Stagger's, from the break; Tangtang's four) and ×1 from the log's first Staggered hit at 59.35 s. Two short team-wide stretches inside read higher (34.61–34.96 s ×0.114, 42.08–42.18 s ×0.139: a ×1.14 / ×1.39 the replay lacks, open).",
+   "endsAtBreak": "buff_eny_0090_wgabyss_State_Cold_hdg010"
   }
  ],
  "buildOverrides": [

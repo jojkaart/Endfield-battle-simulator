@@ -307,6 +307,29 @@ export interface EnemyData {
    * the ordinary status rules (status.ts), as on every other enemy.
    */
   readonly statusRules?: EnemyStatusRules;
+  /**
+   * The phases its born buff ends at a Stagger break (packages/data stageRules.ts: Hard 11's buff_eny_0091_wgshoal_hdg010
+   * ends buff_eny_0090_wgabyss_State_Cold_hdg010, the boss's ×0.1 to every element but Ether, at abilityEvent 21). The
+   * phase's start is the boss's own skill (its SkillData, not read): a log fixture's stageFactors entry names the buff
+   * (`endsAtBreak`) and gives its start. Absent: none.
+   */
+  readonly breakPhases?: readonly EnemyBreakPhase[];
+  /**
+   * A number shield that takes whole hits (Hard 33's slugs: packages/data enemyFacts.ts NUMBER_SHIELD_ENEMIES) and the
+   * team SP its count reaching 0 gives (BuffData buff_common_enemy_numshield_zero's ObtainCostAction, of `spKind`; the
+   * stage's own unshielding is buff_common_enemy_numshield_zero_first, which gives none). Absent: no such shield.
+   */
+  readonly numberShield?: { readonly zeroSp: number; readonly spKind: SpKind };
+}
+
+/** A phase buff an enemy's born buff ends at its Stagger break (EnemyData.breakPhases), with what it changes. */
+export interface EnemyBreakPhase {
+  /** The phase's BuffData id. */
+  readonly buff: string;
+  /** Its damage-taken multiplier per element (the buff's DamageTakenScalar attributes, formulaItem 8; 1 where it has none). */
+  readonly damageTaken: Readonly<Record<Element, number>>;
+  /** Its Stagger-damage-taken factor (PoiseDamageTakenScalar, formulaItem 1: × (1 + value); 1 where it has none). */
+  readonly poiseDamageTaken: number;
 }
 
 /**

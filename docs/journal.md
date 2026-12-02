@@ -4,9 +4,64 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 238 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 239 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-02: Round 32 (stages): Hard 11's phase ends at the break, Hard 33's shield SP
+
+**Goal:** two stage mechanics the replay got wrong (round 32's stages agent, base 94e5426): Hard 11's ×0.1 phase
+taking the breaking hit at ×1 (8bca's Liino bomb, 11.4 of Liino's 17.4 points of mean own error), and Hard 33's
+shield break SP the replay never made.
+
+**Found (the data):**
+- Hard 11's boss (eny_0090_wgabyss_hdg011) is born with buff_eny_0091_wgshoal_hdg010, whose abilityEvent 21 finishes
+  buff_eny_0090_wgabyss_State_Cold_hdg010 and whose 22 creates State_Normal. 21 is the Stagger break, 22 its recovery
+  (21 ends buff_common_armor_elite; Tower 22's Inklion passive hides on 21 and shows on 22). State_Cold_hdg010's
+  DamageTakenScalar attributes (4, 5, 6, 7, 48) are ×0.1 in formulaItem 8 (Multiply): the logs' ×0.1 on every
+  element (not Ether, 60); it also has PoiseDamageTakenScalar +0.5, and the born buff PoiseRecTimeScalar +0.8 (the
+  Stagger 10 → 18 s). Its start is the boss's skill (SkillData eny_0090_wgabyss_*, not fetched).
+- Every Hard 11 log's breaking hit (its first bar-0 hit) reads ×0.1 (8bca 69.84 s Liino 4,425 for 44,248; c627
+  59.23 s Arcane's seal 706 for 7,058; c6d8 75.59 s), the other hits of that ms ×1.3 (the Stagger's, before the log
+  lists it) or ×1, so the break ends the phase after its own hit. The other stage windows (8915, 94e2, f4d7) don't
+  end at a bar-0 hit.
+- Hard 33: buff_common_enemy_numshield_zero (a number shield's count at 0) gives the team 20 natural SP
+  (ObtainCostAction, atbGainMethod 0, targetSource 5); its `_first` variant (the stage's own unshielding) gives none.
+  The slug's own shield files (buff_eny_0129_slwood_numshield*) aren't fetched.
+
+**Done:**
+- packages/data stageRules.ts `loadBreakPhases` (EnemyData.breakPhases) and `loadNumberShieldSp`
+  (EnemyData.numberShield); gameData.ts applies the Hard 11 born buff's attribute scales as Tower 24's.
+- A stageFactors entry names its phase (`endsAtBreak`): `to` is the log's break, and a logged hit there listing a
+  Stagger bar is still inside (packages/logs stage.ts `stageFactorAt`, now the one window test of enginecheck.ts,
+  logcheck.ts, statuspairs.ts, views.ts, burstsview.ts). 8bca, c627, c6d8 name it (c6d8's `to` 75592 → 75591).
+  tests/stage-factors.test.ts checks the factor against the data and `to` against the log.
+- targets.ts `shieldBreaks`: a target's first logged hit while another the log has hit is alive (to its kill, or its
+  last hit with none) is a shield the hits broke; the per-target replay grants the 20 SP there (replaysteps.ts
+  `shieldSpEvent`, replayrun.ts). tests/shield-sp.test.ts.
+- `gamedata enemy` prints a break phase and a number shield; in-game test 119 (which unshielding gives the SP).
+
+**Measured:** the phase (measure --base 94e5426): 8bca better (plain 468 → 469, mismatch 19 → 18, damage 2.8 → 1.2%),
+c627 mixed (plain 448 → 449, mismatch 2 → 1, damage −0.9 → −1.2%: the 7,058 offset its deficit; per-hit |error| 1.94
+→ 1.76%), hold-outs unchanged. The shield SP and the Stagger scale (--base d6a4f2f --split commits): no verdict moved;
+the several-targets SP short 215 → 139 SP (6339 28 → 0, 7b54 18 → 0, f574 30 → 0); the Stagger scale moved nothing
+(the replay holds the log's Stagger).
+
+**Scoreboard** (snapshots:update from the final measure): development 1 better (8bca: plain 468 → 469, mismatch 19 →
+18, damage 2.8 → 1.2%), 1 mixed (c627: plain 448 → 449, mismatch 2 → 1, damage −0.9 → −1.2%), groups unchanged
+(plain 83.9%, mismatch 3.9%, mean |damage error| 1.4%; |matched| 1.39 → 1.37%); hold-outs unchanged. By operator,
+Liino's mean |damage error| 16.3 → 9.3% (8bca's share 11.3 → 4.3; her 8bca own error +316.2 → +119.1%).
+
+**Decisions:** the phase's end from the data, its start from the log (no file says when the boss enters it); the
+break located by the log's bars, which the replay follows, rather than the replay's own Stagger window (it starts
+after the break's 14-frame hold). The shield SP from the per-target assignment, a lower bound in shields (one broken
+and restored before any logged hit isn't seen; 7b54's seven may count one the stage made: its first slug's death is
+unlogged); not a registered reading: the data's grant is certain, and over-granted SP changes no logged damage.
+
+**Dead ends / problems:** the boss's other buffs (State_Normal / _Weak, skill01_01–03, skill03_coldfire) carry no
+damage-taken attribute: the Hard 11 bumps (c627 ×1.14 / ×1.39, c6d8 ×1.09) aren't theirs. Each measure queued 18 min
+behind the other agents' runs. For the lead: tables.json globs Json/SkillData/eny_0090_wgabyss_* (the phase's start)
+and Json/BuffData/buff_eny_0129_slwood_* (the slug's shield).
 
 ## 2026-12-02: Improvement round 30: the join stage's refusals, a reading's variant on the logs that read it, a view's own help
 
@@ -410,53 +465,3 @@ unfetched).
 **Checks:** identity against 36e4782, snapshots:update and premerge: in the round's summary.
 
 **Dead ends:** none worth a docs/tried/ entry.
-
-## 2026-12-01: Typhoeus: 2ca3's hover was a pause (the fixtures' pauses), test 116 decided by the logs
-
-**Goal:** round 29's Typhoeus leads (open-problems "Typhoeus: her mismatches … ranked"): 2ca3's hover after an
-ultimate cast from the ground (two inferred shots that hit nothing made her 25.12 s shot the 5th), bb80's placement
-floor, the basic chain one step off after a combo, the 5th shot's burst's Hovering ATK, then aff7 and e30b. Base main
-5c1e78e, beside the Stages and Builds agents.
-
-**Found:** every ultimate of hers cast from the ground (00ae, 2ca3, 543f, 8bca, 9090, 9c6e, d9e5;
-scripts/probes/typhoeus/ultimate-hover.ts) has her first shot within the data's idle (about 2.07 s after the arrow
-rain's hit) or inside teammates' stops (543f across Arcane's ultimate, d9e5 inside Gilberta's and Arcane's), but
-2ca3. There nobody's hit is logged from 18.94 to 22.90 s, and Kay's ultimate hit and hit_2 (16 frames apart) come 4.46
-s apart where the four other logs with her ultimate have 0.58–0.75 s (scripts/probes/pauses/kay-ultimate-gaps.ts);
-Arcane's battle-skill event is 4.00 s before her cast (lag −0.48…+0.10 s in 89 casts) and Liino's beats are missing:
-every clock stopped for about 3.6 s, the casters' own timelines too, a whole-game pause too short for an away stretch.
-Over the development logs (scripts/probes/pauses/stretched-casts.ts) it is the only non-basic cast stretched over a
-hitless stretch.
-
-**Done:**
-- **LogFixture.pauses** (hand-written with evidence; schema): the replay holds every clock there, the world's and
-  every operator's own (a replay step, replaysteps.ts; engine `pauseHold`, timeline/clock.ts: a slow-down at scale 0
-  with no caster, as a break's hold; cooldowns run on). 2ca3: 19.0 s for 3.64 s. Her hover then lasts to her first
-  shot with no shot that hit nothing, her shots are 1–3, combo, 1–4 and the 5th as the keys say.
-  tests/replay-pauses.test.ts; docs/design/data.md, the fixture paragraphs.
-- In-game test 116 decided by the logs: the ultimate's hover idles as the battle skill's; the kit stands.
-- **8bca's 77.10 s replay-only burst** (the Stages round's top item, +7.2%; after merging main 03b363e): not a missed
-  shot. Her Barrage Array's ticks 15–18 (74.88–75.93 s) come after her own ultimate's stop (72.70–74.77 s); the
-  placement's "landings to come" measured world time without that stop (7.8 s from the first tick, past the array's
-  6.7 s) and opened a combo at 73.71 s the log has no event for, whose conversion gave four Hunting Arrows: her plain
-  76.78 s shot became a power shot with a burst. logcasts.ts `worldToCome`: a world-clock channel's landings to come
-  on the clock pastChannel already used (every stop, her own ultimate's included). measure --base 03b363e: 8bca plain
-  466 → 469, mismatch 21 → 19, damage +13.1 → +2.9%, nothing else moved, hold-outs unchanged.
-  tests/channel-ends.test.ts.
-- open-problems: Typhoeus's section ranked again; bb80's knife edge, the chain after a combo (her combo keeps the
-  chain in the data; the values say attack 1 after it), the 5th shot's listings (frame 15 holds for her other hits,
-  all 33 bursts list Hovering ATK), aff7's 67 team-wide mismatches (the enemy's own ATK buff, fixed by the Builds round merged after) and e30b's −10.3% (Xaihi's Auxiliary Crystal Amp
-  listed on her and not in the replay; Arcane's Corrosion): neither hers.
-
-**Measured:** the pause, measure --logs 2ca3,bb80,d9e5 --base 5c1e78e: 2ca3 plain 59 → 115, damage −8.5 → +3.3%, the
-others unchanged (development plain 75.0 → 75.2%, mean |damage error| 5.9 → 5.8%). A battle skill floored at its own
-cast event (bb80's lead), every log: bb80 +0.7 → +0.1%, 2de9 and 4d60 better, d774 plain 409 → 395 and 1cd1, 9090,
-9c6e worse: dropped (docs/tried/2026-12-01-battle-skill-event-floor.diff); her idle landing at floating_end frame 14: bb80 only, dropped (docs/tried/2026-12-01-typhoeus-land-at-14.diff). Scoreboard (snapshots:update after merging main 0813091): development plain 78.0 → 78.2%, mean |damage error| 6.0 → 5.8%, within 5% 42 → 43, hold-outs unchanged; Typhoeus row plain 75.2 → 76.1%, mean |damage error| 7.0 → 6.5%. After merging the Stages round (03b363e) and the 8bca fix (snapshots:update): development plain 83.0 → 83.2%, mean |damage error| 2.1 → 1.8%, within 5% 44 → 46, as other kit hit 201 → 200, hold-outs unchanged; Typhoeus row plain 79.9 → 80.9%, mean |damage error| 2.7 → 1.6%.
-
-**Decisions:** a fixture field, not a detector: one instance in the development logs, its evidence four clocks at once;
-a rule from one case would act on hold-outs unseen. The idle stand-in (docs/tried/2026-12-01-typhoeus-ultimate-idle.diff)
-stays dropped: the pause explains 2ca3 and no other log needs a longer idle.
-
-**Open:** bb80 (her hover ends one frame before her shot: floating_end's end frames 8–14, a shot's start within the
-log's batch, Xaihi's stop's start), the chain after a combo (a value-based step choice), the 5th shot's burst (8
-bursts), 543f's Suffering's End (a second log).

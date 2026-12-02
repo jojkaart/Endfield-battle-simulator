@@ -29,6 +29,7 @@ import { choiceWords, inTurnWords, joinWords, lateJoin, notJoinedWords, pastChan
 import { buffLanes, castEventPlace, controlSourceText, controlSpans, eventPlaceText, loggedStaggerSpans, replayTimeStops, tickReadNote, type BuffLane } from "./query.ts";
 import { checkLog, corrosionRamp, engineHits, engineReport, logBuffReplay } from "./logcheck.ts";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
+import { stageFactorAt } from "./stage.ts";
 import { stageNote, teamBuffNames, type KillKind, type TotalsComparison, type TotalsCrit, type TotalsShares } from "./enginecheck.ts";
 import { kindsAggregate, type KindShare } from "./onesided.ts";
 import { batchDecision, batchDisagreements, deathDecisions, decisionText, landingsOf, lostDecision, replayDecisions } from "./decisionsview.ts";
@@ -324,7 +325,7 @@ const CRIT_READING_SHARE = 0.03;
  * 94e2, without crit flags, every Last Rite and Tangtang LAND line read ×1.5 below its logged value though the check
  * matched them plain on that reading); else "".
  */
-export function critReading(data: GameData, fx: Pick<LogFixture, "team" | "stageFactors" | "provenance">): (l: { readonly operator: string; readonly damage: number; readonly loggedCrit?: boolean | null | undefined }, h: Pick<LogHit, "t" | "value">) => string {
+export function critReading(data: GameData, fx: Pick<LogFixture, "team" | "stageFactors" | "provenance">): (l: { readonly operator: string; readonly damage: number; readonly loggedCrit?: boolean | null | undefined }, h: Pick<LogHit, "t" | "value" | "poise">) => string {
   data = fixtureData(data, fx);
   const factors = new Map<string, number>();
   const factorOf = (op: string) => {
@@ -338,7 +339,7 @@ export function critReading(data: GameData, fx: Pick<LogFixture, "team" | "stage
   };
   return (l, h) => {
     const cf = factorOf(l.operator);
-    const stage = fx.stageFactors?.find((w) => h.t >= w.from && h.t < w.to)?.factor ?? 1;
+    const stage = stageFactorAt(fx, h)?.factor ?? 1;
     if (!cf || l.damage <= 0 || l.loggedCrit === undefined) return "";
     const ratio = h.value / (l.damage * stage);
     const want = l.loggedCrit ? 1 / cf : cf;
@@ -405,7 +406,7 @@ export function replayView(data: GameData, fx: LogFixture, f: ReplayViewFilter =
     const twin = h ? placement?.hits.get(h)?.twin : undefined;
     const what = h ? `= logged ${shortSkill(h.event)} ${h.value} at ${s(h.t)}${h.t !== Math.round(t) ? ` (${Math.round(h.t - t) > 0 ? "+" : ""}${Math.round(h.t - t)} ms)` : ""}${batched(h.t)}${bar(h)}${crit}${twin ? ` [${twinWords(twin)}]` : ""}` : "replay only";
     // The stage's factor there (LogFixture.stageFactors): the replay's own damage doesn't have it, the check's does.
-    const staged = stageNote(fx, l.damage, h?.t ?? t);
+    const staged = stageNote(fx, l.damage, h ?? t);
     // A pinned landing (its cast's `landings`: LandedHit.ref) sits at the logged frame, which no stop or hold moves (round 19).
     // --targets (round 27, the shielded-slugs report point 1): the target it landed on, and the others it reached.
     const on = f.targets && l.target !== undefined ? ` [${targetWord(l.target)}${l.otherTargets?.length ? ` + ${l.otherTargets.map((o) => targetWord(o.target)).join(", ")}` : ""}]` : "";
