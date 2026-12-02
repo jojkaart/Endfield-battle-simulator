@@ -74,6 +74,7 @@ suggestions.
 | 11 | [115](#115-kays-picnic-snacks-what-a-pickup-costs-in-basic-attacks-ready-if-you-have-kay-higher-priority-the-owners-kay-team) what a snack pickup costs in basic attacks | Kay | positions aren't logged, and Kay's logs show no detour | `115: three snacks 3 s, one trip; waffle 2 s; when SP is low` |
 | 12 | [117](#117-tower-24s-boss-guarding-does-it-block-hits-from-behind-ready-if-you-play-tower-24-siege-file-heavy-armor-lower-priority-one-stage) Tower 24's boss guard from behind | anyone, on Tower 24 | positions aren't logged | `117: from behind full numbers, from the front small` |
 | 13 | [118](#118-arcane-in-int-does-solemn-phalanxs-int-buff-come-back-ready-if-you-have-arcane-with-solemn-phalanx-higher-priority-her-int-fights-largest-runs) Solemn Phalanx's INT buff after it runs out | Arcane (INT) with Solemn Phalanx | the logs show it stop, not what re-arms it | `118: not back, back after switching` |
+| 14 | [119](#119-hard-33s-slugs-which-shield-breaks-give-sp-ready-if-you-play-hard-33-critters-that-dig-agony-lower-priority-one-stage) Hard 33's shield breaks and SP | anyone, on Hard 33 | the log records no SP | `119: +20 when I break one; nothing at the start or after a kill` |
 
 Left out for now: swap tests (15 and parts of 97: the default search
 doesn't swap) and tests for operators the owner doesn't use.
@@ -3308,6 +3309,20 @@ cast it once more.
 **Predictions:** the engine: back after every battle skill. The three logs: not back after the first. If it comes back
 only after the switch (or re-entering), that re-arms it.
 **Reply, e.g.:** `118: back every time` / `118: not back, back after switching`.
+
+### 119. Hard 33's slugs: which shield breaks give SP? (ready, if you play Hard 33, Critters That Dig: Agony; lower priority: one stage)
+
+**Why:** the game data gives the team 20 SP when a Woodcraft Slug's shield count reaches 0
+(buff_common_enemy_numshield_zero); the stage's own unshielding (one random slug at the start, another when that one
+dies) uses a variant without SP (…_zero_first). The replay now grants the 20 SP where a slug starts taking damage while
+another slug is still being hit (round 32: each of the three Hard 33 logs' SP shortfalls is paid that way), but the
+slug's own shield files aren't in the data the project reads, and the logs record no SP, so which unshielding gives the
+SP is a reading.
+**How:** in Hard 33, watch the SP bar (the skill points) at the fight's start, when you break a shielded slug's shield
+by hitting it, and when the first unshielded slug dies (another loses its shield by itself).
+**Predictions:** the replay: +20 SP (one segment's fifth) when your hits break a shield; nothing at the start or when
+the stage unshields the next slug.
+**Reply, e.g.:** `119: +20 when I break one; nothing at the start or after a kill`.
 
 ## Results
 

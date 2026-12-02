@@ -103,7 +103,8 @@
           "from": { "type": "number", "minimum": 0 },
           "to": { "type": "number" },
           "factor": { "type": "number", "exclusiveMinimum": 0 },
-          "why": { "type": "string" }
+          "why": { "type": "string" },
+          "endsAtBreak": { "type": "string", "pattern": "^buff_", "description": "The enemy's break phase (EnemyData.breakPhases: a buff its born buff ends at the Stagger break): `to` is then the log's Stagger break, and the hits at `to` that list a Stagger bar (the breaking hit's) are still inside it (enginecheck.ts stageFactorAt); `factor` is the phase's damage taken (tests/stage-factors.test.ts)." }
         }
       }
     },

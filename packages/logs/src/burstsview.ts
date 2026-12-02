@@ -162,7 +162,7 @@ export function burstRows(data: GameData, fx: LogFixture, opts: { readonly opera
     taken.add(l);
     const rc = replayCause(l);
     const from = Math.min(lc?.t ?? Infinity, rc?.t ?? Infinity);
-    const stage = stageNote(fx, l.damage, h.t);
+    const stage = stageNote(fx, l.damage, h);
     rows.push({ operator: h.operator, element: r.element, logged: { t: h.t, value: h.value, cause: lc }, replay: { t: msOf(l.frame), damage: l.damage, cause: rc, ...(stage ? { stage } : {}) }, stops: Number.isFinite(from) ? between(from, Math.max(h.t, msOf(l.frame))) : [] });
   }
   for (const l of landings) {

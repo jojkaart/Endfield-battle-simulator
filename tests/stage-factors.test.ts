@@ -3,7 +3,7 @@
 // buff marks; the fixture's window puts it into every reading and the fight's totals.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { devFixtures, hitRecords, stageFight, stageModifiers, stageNote } from "@efsim/logs";
+import { devFixtures, fixtureData, hitRecords, stageFactorAt, stageFight, stageModifiers, stageNote } from "@efsim/logs";
 import { readLogFixture } from "@efsim/cli";
 
 const data = loadGameData();
@@ -27,6 +27,48 @@ describe("stage factors", () => {
     expect(withIt.length).toBeGreaterThan(400);
     expect(plain(withIt)).toBeGreaterThan(0.75 * withIt.length);
     expect(plain(without)).toBeLessThan(0.05 * without.length);
+  });
+});
+
+describe("a break phase (round 32: Hard 11's ×0.1, ended by the Stagger break)", () => {
+  const COLD = "buff_eny_0090_wgabyss_State_Cold_hdg010";
+
+  it("is read from the boss's born buff: abilityEvent 21 ends State_Cold_hdg010, ×0.1 to every element but Ether", () => {
+    const withPhases = Object.values(data.enemies).filter((e) => e.breakPhases).map((e) => e.id).sort();
+    expect(withPhases).toEqual(["eny_0090_wgabyss_hdg011", "eny_0091_wgshoal_hdg010"]);
+    expect(data.enemies["eny_0090_wgabyss_hdg011"]?.breakPhases).toEqual([
+      { buff: COLD, damageTaken: { physical: 0.1, fire: 0.1, pulse: 0.1, cryst: 0.1, natural: 0.1, ether: 1 }, poiseDamageTaken: 1.5 },
+    ]);
+  });
+
+  it("covers the breaking hit at its end, not the other hits of that ms nor a replay moment there", () => {
+    const fx = { stageFactors: [{ from: 1000, to: 2000, factor: 0.1, why: "", endsAtBreak: COLD }] };
+    const breaking = { t: 2000, poise: { dealt: 30, bar: 0, origin: "x" } };
+    expect(stageFactorAt(fx, breaking)?.factor).toBe(0.1);
+    expect(stageFactorAt(fx, { t: 2000 })).toBeUndefined();
+    expect(stageFactorAt(fx, 2000)).toBeUndefined();
+    expect(stageFactorAt(fx, { t: 1999 })?.factor).toBe(0.1);
+    // An entry that isn't a break phase ends at its `to` for every hit.
+    expect(stageFactorAt({ stageFactors: [{ from: 1000, to: 2000, factor: 0.1, why: "" }] }, breaking)).toBeUndefined();
+  });
+
+  it("in every development log naming one: the enemy has it, the factor is its damage taken, `to` the log's break", () => {
+    const named = devFixtures().filter((d) => d.fx.stageFactors?.some((w) => w.endsAtBreak));
+    expect(named.map((d) => d.short).sort()).toEqual(["8bca", "c627", "c6d8"]);
+    for (const { short, fx } of named) {
+      const enemy = fixtureData(data, fx).enemies[fx.enemy.id];
+      for (const w of fx.stageFactors ?? []) {
+        if (!w.endsAtBreak) continue;
+        const phase = enemy?.breakPhases?.find((p) => p.buff === w.endsAtBreak);
+        expect(phase, short).toBeDefined();
+        const inside = fx.hits.filter((h) => stageFactorAt(fx, h) === w);
+        for (const el of new Set(inside.map((h) => h.element))) expect(phase?.damageTaken[el as keyof NonNullable<typeof phase>["damageTaken"]], `${short} ${el}`).toBe(w.factor);
+        // The log's Stagger break: the first hit at or after `from` whose bar reaches 0, alone at its ms with a bar.
+        const breaks = fx.hits.filter((h) => h.t >= w.from && h.poise?.bar === 0).sort((a, b) => a.t - b.t);
+        expect(breaks[0]?.t, short).toBe(w.to);
+        expect(fx.hits.filter((h) => h.t === w.to && h.poise).length, short).toBe(1);
+      }
+    }
   });
 });
 

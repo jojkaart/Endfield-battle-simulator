@@ -285,8 +285,11 @@ below ([review-2026-10.md](review-2026-10.md)).
   (Tower 24's rule, its SP natural, its Stagger 12 s; Tower 21's natural skill
   SP × 0.7), Tangtang's early rogue wave after a dive that hit nothing (six
   logs: valuefirings.ts; c627 −4.5 → −0.7%, 94e2 mismatch 28 → 1) and
-  Xaihi's crystal before the log (e30b); next Hard 11's boss buffs (a
-  tables.json glob), its phase until the replay's break; 8bca's replay-only
+  Xaihi's crystal before the log (e30b); done 2026-12-02 (round 32) Hard
+  11's ×0.1 phase from its boss's BuffData, ended at the Stagger break with
+  the breaking hit inside (8bca +2.8 → +1.2%), Hard 33's shield-break 20 SP
+  (its three logs' SP shortfalls gone); next the phase's start and the
+  slug's shield files (tables.json globs), in-game test 119; 8bca's replay-only
   burst, in-game test 117; done 2026-12-02 (round 31, Arcane) test 33's
   "first opener" ruled out, `window-reaction` `press` registered (2495's
   52.07 s Corrosion; not the default: e30b), 2495's 48.83 s burst her

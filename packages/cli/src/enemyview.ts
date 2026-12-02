@@ -165,6 +165,12 @@ export function enemyView(data: GameData, arg: string): string {
       ];
       out.push(`  stage status rules (modelled: packages/data stageRules.ts): ${parts.join("; ")}`);
     }
+    // Round 32: the phases its born buff ends at the Stagger break, and a number shield's SP (stageRules.ts).
+    for (const p of e.breakPhases ?? []) {
+      const taken = Object.entries(p.damageTaken).filter(([, v]) => v !== 1).map(([k, v]) => `${k} ×${v}`).join(", ");
+      out.push(`  break phase (stageRules.ts loadBreakPhases; a fixture's stageFactors entry names it, endsAtBreak, with its start): ${p.buff}, damage taken ${taken}${p.poiseDamageTaken !== 1 ? `, Stagger taken ×${p.poiseDamageTaken}` : ""}, ended at the Stagger break`);
+    }
+    if (e.numberShield) out.push(`  number shield: its count at 0 gives the team ${e.numberShield.zeroSp} ${e.numberShield.spKind} SP (the replay: at a target's first hit while another lives, packages/logs targets.ts shieldBreaks)`);
   }
   // Round 22 (the Estella-Akekuri report point 2): what kits or the engine read that the data lacks, said at once.
   const missing = missingEnemyFacts(data, id);

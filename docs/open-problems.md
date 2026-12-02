@@ -304,10 +304,11 @@ so c703's, 2495's and 2de9's guarded hits stay unwritten and f4d7's a factor; th
 holds stretch it; 9c13's shortfall (its Kay's natural SP × 0.7; 44 SP with `kay-pickups all`): an SP source the
 replay lacks there; the stage's Vulnerable stacks shattering a Solidified enemy (2495 45.47 s, one case) and the
 bursts' timing (the log's 1.0–2.3 s after a Crush, the replay's 1.0–2.1 s); Ruan Yi's guard from her data
-(buff_common_mini_poise_break_ruanyi's weakness buff, in neither source) and Hard 11's phase from its boss's own
-buffs: buff_eny_0091_wgshoal_hdg010 (its born buff), buff_eny_0090_wgabyss_State_Cold_hdg010 / _Normal_hdg010 /
-_Weak, _normaltag_hdg010 exist in rmxlinux but aren't fetched (a tables.json glob; "no BuffData" in the stages round
-meant not fetched).
+(buff_common_mini_poise_break_ruanyi's weakness buff, in neither source). Hard 11's phase from its boss's own buffs:
+fixed (round 32, docs/journal/2026-12-02-06-round-32-stages-hard-11-s-phase-ends-at-the-break-hard-33-s.md: the born
+buff ends State_Cold_hdg010, ×0.1, at the Stagger break); still open there: the phase's start (the boss's skill,
+SkillData eny_0090_wgabyss_*, not fetched: a tables.json glob for the lead) and State_Cold_hdg010's
+PoiseDamageTakenScalar ×1.5 (read, not applied: the replay follows the log's bars).
 
 **What these logs have left, by damage** (measured at 80f18c6, `zmdlogs totals <fixture> --kinds`, % of each fight's
 logged total):
@@ -315,12 +316,14 @@ logged total):
    placement made at 73.71 s from her Barrage Array's last four ticks after her ultimate's stop (not a missed shot):
    its conversion gave the Hunting Arrows her plain 76.78 s shot shows she hadn't — logcasts.ts `worldToCome`,
    docs/journal/2026-12-01-09-typhoeus-2ca3-s-hover-was-a-pause-the-fixtures-pauses-test.md. 68.53–69.72 s's ×1.56
-   is fixed at 13c7fd2 (Liino's ultimate amp and ATK, cosmovoice, now in the replay: the 28 hits match). Left
-   (round 30): 69.84 s is the Stagger break's ms, as c627's 59.23 s: the breaking hit ×0.1 (Liino's bomb, 4,425
-   logged, 44,248 replayed: the stageFactors' `to` is exclusive), the hits after it in that ms ×1.3 (the Combustion
-   tick exactly; Arcane's attack 1 ×1.43, a further ×1.1 open) before the log lists Staggered at 70.46 s, where the
-   replay's window starts at 70.33 s. **Still possible:** the phase factor ending at the replay's own break (a
-   stageFactors entry until the Stagger) with the break at its breaking hit; a ms bound can't split the ms.
+   is fixed at 13c7fd2 (Liino's ultimate amp and ATK, cosmovoice, now in the replay: the 28 hits match). The
+   breaking hit at 69.84 s (Liino's bomb, 4,425): fixed, round 32 (+2.8 → +1.2%;
+   docs/journal/2026-12-02-06-round-32-stages-hard-11-s-phase-ends-at-the-break-hard-33-s.md: the phase is the boss's
+   State_Cold_hdg010, ended at the break, the hit listing a Stagger bar there inside it). Left: the other hits of that
+   ms read ×1.3 (the Combustion tick exactly; Arcane's attack 1 ×1.43, a further ×1.1 open) before the log lists
+   Staggered at 70.46 s, where the replay's window starts at 70.33 s (after the break's 14-frame hold): the game's
+   Stagger multiplier is on from the break itself (c627's four Tangtang hits at 59.23 s read ×1.3 too, matched under
+   the `stagger` reading's other side); the ×1.1 is a kit's vs-Staggered bonus the replay's Stagger doesn't have there.
 2. **94e2 −6.6% → −6.0%** (mismatch 28 → 1): Tangtang's part fixed (round 30: her early rogue wave at 38.32 s, ×17.5 a
    stare tick, came from a dive that hit nothing; the replay ran the stare on and placed her Riot Bringer Waterspouts
    as a battle skill: shots replay-only, spouts without dmg_up_water_ult, a Bonekrusha layer used up the game kept, so
@@ -350,8 +353,11 @@ logged total):
    nothing; the spouts detached: a finisher no longer ends their cast) — the same entry. Left: Arcane's 61.9–62.3 s
    lasers log-only (−0.9%); 34.61–34.96 s ×1.14 and 42.08–42.18 s ×1.39 inside the ×0.1 phase.
    Round 30 (Stages): the other Hard 11 logs have such bumps too, at other factors (c6d8 40.34–40.80 s ×1.09, 13
-   hits, four operators; 8bca 5.76–5.98 s ×1.09, two), so no one constant; the boss's own buffs (above, unfetched) are
-   the candidate. Its 59.23 s break ms as 8bca's 69.84 s (item 1).
+   hits, four operators; 8bca 5.76–5.98 s ×1.09, two), so no one constant. **Ruled out** (round 32, the boss's
+   BuffData fetched): its own buffs (State_Cold_hdg010 a flat ×0.1; State_Normal / _Weak, skill01_01–03,
+   skill03_coldfire, normaltag carry no damage-taken attribute; 8bca's bump is before the phase). Its 59.23 s
+   breaking hit (Arcane's seal, 706 for 7,058): fixed with 8bca's (item 1; −0.9 → −1.2%, per-hit |error| 1.94 →
+   1.76%: the 7,058 had offset the deficit, now Arcane's 61.9–62.3 s lasers and the bumps).
 5. **c703 −2.3%:** (round 31: Tangtang's ultimates now at their presses, plain 683 → 697: the 129.40 s early wave
    had put the third at 122.47 s) the 132.58 s Crush (the fight's last hit, −2.3%: its cast the replay's tail); Tangtang 47
    mismatches (the 4.5–5.8 s guard, ×0.934 at 12.86 s); Perlica's 52.38 / 119.88 s Electrifications ×0.776. Its 18
@@ -529,8 +535,12 @@ plain 83.1 → 82.8% and the hold-outs 83.1 → 82.9% (c83c 576 → 545), and 63
 with the move counted (vesperwings-move-cast `none` 6339 plain 123 → 112): which casts CheckSkillType [2] sees is
 open (in-game tests 29, 106). Once the twins fit, shielded-targets `casts` should be measured again as the default.
 The recorded value of Si's Inksoul burst per target (the record of its slug, then the phantom's; the replay records
-every target's damage). Hard 33's shield break gives the team 20 SP (buff_common_enemy_numshield_zero), which the
-replay never makes (6339's SP short 9 → 28 with the Initial Stroke's 15).
+every target's damage). Hard 33's shield break's 20 SP: fixed (round 32,
+docs/journal/2026-12-02-06-round-32-stages-hard-11-s-phase-ends-at-the-break-hard-33-s.md: 6339 28 → 0, 7b54 18 → 0,
+f574 30 → 0 SP short, no verdict moved); still possible there: which unshielding gives it (the replay: a target first
+hit while another hit one lives; the stage's own `_first` variant none; the slug's shield files
+buff_eny_0129_slwood_numshield* aren't fetched: a tables.json glob for the lead; in-game test 119), and 7b54's seven
+breaks may count one the stage made (its first slug's death unlogged).
 
 **Ruled out** (2026-12-01): no purge at all at a logged kill in a fight read per target
 (docs/tried/2026-12-01-no-purge-at-kills.diff: 6339 −4.5 → +5.3%, the dead slug's statuses kept); every unlogged kit
@@ -1383,7 +1393,9 @@ median 3.1%, weighted by share 6.8%; every fight's error positive (the replay ov
 **Round 31 (2026-12-02): ranked by fight and cause** (at 63aa0c0: 28 fights, mean 17.4%, median 3.0%; her own
 error per fight from the snapshots' `operator`/`share own` keys, the one-sided by kind from `zmdlogs totals --all
 --json --operator Liino`, scratch sums as points of her own logged total):
-- **8bca +318.7% is 11.4 of the 17.4 points, and a stage's, not her kit's:** her matched +197 points is one hit,
+- **8bca's bomb: fixed (round 32, docs/journal/2026-12-02-06-round-32-stages-hard-11-s-phase-ends-at-the-break-hard-33-s.md:
+  her 8bca +316.2 → +119.1%, her mean 16.3 → 9.3%, 8bca's share 11.3 → 4.3 points; left there: the one-sided below).**
+  As it read: **8bca +318.7% is 11.4 of the 17.4 points, and a stage's, not her kit's:** her matched +197 points is one hit,
   her bomb at the Hard 11 break (69.84 s, 4,425 logged, 44,248 replayed: the ×0.1 phase's `to` exclusive, the
   stages round's open item); her logged total there is tiny (0.8% of the fight), so her replay-only beats after the
   break (71–79 s, four of 5,528, Typhoeus controlled: the reach) and her pre-fight stance (1.85 s: six projectiles,

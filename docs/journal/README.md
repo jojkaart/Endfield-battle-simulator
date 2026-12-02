@@ -9,6 +9,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 ## 2026-12
 
 - [2026-12-02: Round 32, Tangtang: a control ended early gives its held time back; the stare holds no enemy timer](2026-12-02-08-round-32-tangtang-a-control-ended-early-gives-its-held-time.md)
+- [2026-12-02: Round 32 (stages): Hard 11's phase ends at the break, Hard 33's shield SP](2026-12-02-06-round-32-stages-hard-11-s-phase-ends-at-the-break-hard-33-s.md)
 - [2026-12-02: Improvement round 30: the join stage's refusals, a reading's variant on the logs that read it, a view's own help](2026-12-02-05-improvement-round-30-the-join-stage-s-refusals-a-reading-s.md)
 - [2026-12-02: Round 31, Arcane: test 33's readings measured, 2495's burst, the INT weapon buffs that run once](2026-12-02-04-round-31-arcane-test-33-s-readings-measured-2495-s-burst-the.md)
 - [2026-12-02: Round 31: Liino's own damage error ranked; her finale inside Cosmovoice, a beat flushed with her ultimate, a volley cut at the stance's end](2026-12-02-03-round-31-liino-s-own-damage-error-ranked-her-finale-inside.md)

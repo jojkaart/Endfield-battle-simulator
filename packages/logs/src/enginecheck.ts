@@ -14,6 +14,7 @@ import {
 import { affixesAsChild } from "@efsim/data";
 import { fixtureData, readsIn, type RunVersion } from "./fixturedata.ts";
 import { type AbsentLanding, type LogEffect, type LogFixture, type LogHit } from "./zmdlogs.ts";
+import { stageFactorAt, type StageMoment } from "./stage.ts";
 import type { BuffReplay, Fact, ReplayCastFacts } from "./buffreplay.ts";
 import type { Assumption } from "./assumptions.ts";
 import { isRecordedBurst, recordedBurst, replayRecord } from "./recordedburst.ts";
@@ -186,8 +187,8 @@ export function landingOf(c: EngineCheck, hit: LogHit): (LandedHit & { readonly 
  * stage's shield phases scale every hit by one round factor (8915: ×0.5, ×0.05, ×0.2; c6d8: ×0.1) that no table the
  * project reads has and no buff the log lists marks; with it the check judges the rest of those hits.
  */
-export function stageModifiers(fx: Pick<LogFixture, "stageFactors">, t: number): Modifier[] {
-  const s = fx.stageFactors?.find((w) => t >= w.from && t < w.to);
+export function stageModifiers(fx: Pick<LogFixture, "stageFactors">, at: StageMoment): Modifier[] {
+  const s = stageFactorAt(fx, at);
   return s ? [{ zone: "multiplicative", value: s.factor - 1, source: `stage factor ×${s.factor}` }] : [];
 }
 
@@ -197,9 +198,9 @@ export function stageModifiers(fx: Pick<LogFixture, "stageFactors">, t: number):
  * logged 32458 the check matched plain): " (×0.5 stage: 33507)", or "" outside every stage factor. The views' one
  * place for it: `zmdlogs replay`'s LAND lines and `zmdlogs bursts`' rows (the totals' parts carry it already).
  */
-export function stageNote(fx: Pick<LogFixture, "stageFactors">, damage: number, t: number): string {
+export function stageNote(fx: Pick<LogFixture, "stageFactors">, damage: number, at: StageMoment): string {
   // The factor as the fixture has it (1 + (0.2 − 1) printed ×0.19999999999999996 before).
-  const w = fx.stageFactors?.find((x) => t >= x.from && t < x.to);
+  const w = stageFactorAt(fx, at);
   return w ? ` (×${w.factor} stage: ${Math.round(damage * w.factor)})` : "";
 }
 
@@ -359,7 +360,7 @@ export function primaryParts(c: CheckSide, unjudgedKitBuffs: ReadonlyMap<string,
       : logModifiers(c.data, effects, cat, c.caps);
   // The engine's modifiers (kit buffs, statuses, Link, the finisher), without kit buffs the replay can't judge: their
   // state is the log's; and the stage's factor at the hit (LogFixture.stageFactors), in every reading.
-  const engine = [...(inputs.options.modifiers?.filter((m) => !isLog(m)) ?? []), ...stageModifiers(c.fx, hit.t)];
+  const engine = [...(inputs.options.modifiers?.filter((m) => !isLog(m)) ?? []), ...stageModifiers(c.fx, hit)];
   const unjudged = (m: Modifier) => m.kitBuff !== undefined && unjudgedKitBuffs.has(`${m.kitBuff.owner}:${m.kitBuff.id}`);
   const judged = engine.filter((m) => !unjudged(m));
   const unjudgedNames = new Set([...unjudgedKitBuffs.keys()].flatMap((k) => c.names.ofKitBuff.get(k) ?? []));

@@ -427,6 +427,23 @@ on `zmdlogs hits --json`), and the `replay` view's LAND lines and the `bursts`
 rows show the staged damage beside the replay's own (enginecheck.ts
 `stageNote`). Not a fudge per hit: one factor per window, from all
 four operators' hits at once, as a build override is one input from many.
+Where the data shows the phase (round 32, Hard 11: the boss's born buff
+ends buff_eny_0090_wgabyss_State_Cold_hdg010, ×0.1 damage taken, at the
+Stagger break, abilityEvent 21; packages/data stageRules.ts
+`loadBreakPhases`, EnemyData.breakPhases), the entry names it
+(`endsAtBreak`): its factor is the phase's, its `to` the log's Stagger
+break (the first hit after `from` whose bar reaches 0), and the hits at
+`to` that list a Stagger bar, the breaking hit's, are still inside it
+(packages/logs stage.ts `stageFactorAt`, the one window test every
+reader takes); tests/stage-factors.test.ts checks all three against the
+data and the log. Its start stays the log's: the boss's skill that
+creates the phase isn't fetched (SkillData eny_0090_wgabyss_*).
+A number shield's SP (round 32, Hard 33: buff_common_enemy_numshield_zero's
+20 natural SP, EnemyData.numberShield) is granted by the replay of a fight
+read per target at each target's first logged hit while another the log
+has hit is still alive (targets.ts `shieldBreaks`, replaysteps.ts
+`shieldSpEvent`): a shielded slug's hits deal 0 and aren't logged, and the
+stage's own unshielding (the `_first` variant) gives none.
 A whole-game pause shorter than an away stretch (6 s without a logged hit),
 which the log's clock runs through while every clock of the game stops, the
 casters' own timelines too, is the fixture's hand-written `pauses`
