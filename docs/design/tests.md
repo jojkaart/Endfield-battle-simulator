@@ -131,7 +131,11 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   (scripts/at-commit.ts `snapshotCommit`: a commit made with a temporary
   index, tracked changes and new files, the branch and index untouched),
   in its own worktree under scratch/at/, removed after; so keep editing
-  while it waits. `--live` reads the tree when the run starts instead.
+  while it waits. `--live` reads the tree when the run starts instead
+  (keeping its place in the queue: queue with it when the code will
+  still change and the run should take the latest); a snapshot run says
+  at its start when the tree's code moved on since it was queued (round
+  29, the round-30 team-buffs report point 5).
   team-ab does the same. So queue a list of variants once the reading's
   code is settled, and try a reading on the few logs in question first
   with the views' `--assume` (`zmdlogs hits|bursts|replay --assume`):
@@ -228,7 +232,12 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   (the git trees of packages/, scripts/, fixtures/), the readings and the
   logs are the same, else measures it again and says why;
   `--trust-plain` reuses it across a code change (a new reading's
-  branch), each variant's own-effect lines saying so.
+  branch), each variant's own-effect lines saying so. A variant run says
+  its replays and minutes when queued, and prints per variant the logs
+  whose hidden holds it placed again (the plain tree's against the
+  variant's, the run's dropped bounds; hold-outs a count): a rule on one
+  clock moves the others' hits through the holds (round 29, the own-buff
+  holds report points 1 and 3).
 - **Two measures that change the same logs** (round 12, cooldown-clock
   report point 1: b7b3 better under each of two changes alone, mixed
   under both): each run writes `moved.json` (when it was queued, its code,
@@ -397,7 +406,10 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   scripts/with-lock.ts --history [hours]` reads the lock's history (each
   run's job, wait, start, worktree and the jobs ahead of it on arrival
   since round 25): per job its runs, median run, median and longest wait
-  and lock time, and the waits split over the jobs they were behind.
+  and lock time, and the waits split over the jobs they were behind;
+  since round 29 also what ran during each wait (from the run times:
+  `ahead` is only what was queued on arrival), `--by-kind` as a waiter
+  kind × running kind table.
   premerge's two steps and measure's shapes (`variants`, `some logs`,
   `hits`, `split`) are separate jobs there, so each estimate is its own.
 - **Work a job needn't do** (round 25): measure and identity keep each
