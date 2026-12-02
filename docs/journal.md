@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 244 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 245 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -36,6 +36,60 @@ buff the log stops listing: the game or the export?" → `clock --by-damage`.
 **Dead ends:** most of the round went to the data mechanism (event 155's handlers, the 130 maxTriggerCnt-1
 listeners, stages, gear, control spans, a slow `--against-lanes` loop over every Solemn Phalanx fight) before one
 damage check refuted the premise; the friction report's first point. No smoke, team-ab or snapshots: no code changed.
+
+## 2026-12-02: Round 33 (stages): Hard 11's phase start stays the log's, Hard 33's slug shield decides test 119
+
+**Goal:** the two questions round 32 left for want of game files
+(docs/journal/2026-12-02-06-round-32-stages-hard-11-s-phase-ends-at-the-break-hard-33-s.md), now fetched
+(docs/journal/2026-12-02-09-hard-11-s-boss-skills-and-hard-33-s-slug-shield-fetched.md): where Hard 11's ×0.1 phase
+starts, and which Hard 33 unshielding gives the 20 SP; then the Hard 11 leftovers (base eb6ed78).
+
+**Found (Hard 11):** buff_eny_0090_wgabyss_State_Cold_hdg010 has one creator, the boss's skill
+eny_0090_wgabyss_skill01_hdg010 at its frame 0 (skill01_end_hdg010 ends it and makes State_Normal); the skill is cast
+when the boss's AI decides, and aiconf_eny_0090_wgabyss_hdg010 is in neither source (`node scripts/data-ls.ts
+aiconf_eny_0090`: no file), nor do the logs record a boss action (the raw logs' lanes are the team's skills and buffs
+only). Ruled out as the start: a fixed time (8bca's phase starts after 12.398 s, c627's at or before it, c6d8's at
+14.46–15.75 s; the files are the same in 1.6, c6d8's version, and 1.7); State_Normal's HP_Aim (its HP at its start −
+0.15) for the first phase (the damage logged by each start is 157–174k, 157k and 238k of the fight's 2.48M, 6–10%); one
+damage threshold with a fixed lag (c627 0.7 s after 156.5k, c6d8 3.1 s or more after the same). So the fixtures'
+stageFactors `from` stays the log's (their `why` now name the skill).
+
+**Found (Hard 33, in-game test 119 decided by the data):** the slug's own buffs (buff_eny_0129_slwood_*):
+showhp_hdg033 creates the count numshield_hdg033 at 3 stacks; four is-hit paths take 1 each (the controlled operator's
+every hit, a teammate's skill once per cast id, Typhoeus's floating hits, an attacker's tag) and at 0 create
+buff_common_enemy_numshield_zero (20 SP, the −9999 buff ended); signal_hdg033 (a burrow) sets 3 again, so one slug can
+give the SP again. The stage's slug (noshield_hdg033) passes it on at its death by finishing another living slug's
+count, which creates no zero buff: no SP at the start or after that kill (the `_zero_first` variant round 32 named is
+the story slug's, eny_0129_slwood_first). The replay's rule (a target's first logged hit while another lives) is the
+data's chain in all three logs: 6339's and f574's "stage" targets are the chain exactly, and 7b54's first slug, with no
+capped kill, died no earlier than 37.19 s by the logged damage (n deaths need n slugs of 1.2 Max HP logged by then and
+at every capped kill after), after every other target's first hit, so its seven breaks stand.
+
+**Found (the leftovers):** at a Stagger break's ms the other hits read ×1 where the replay has them Staggered at 13
+logs' breaks (19 hits, −23.1%) and ×1.3 where it hasn't at others (12), the same operator and event either way (c627's
+and 7910's Tangtang ultimate hits, both listed after the breaking hit): neither the log's order nor the event tells, so
+the check's two-sided reading stays; no hit in the 600 ms after a break is off by ×1.3. State_Cold_hdg010's Stagger
+×1.5 stays unapplied (the replay follows the logged bars; a simulation of Hard 11 has no phase, its start being the
+AI's).
+
+**Done:** packages/data stageRules.ts `loadNumberShieldRules` and `NUMBER_SHIELD_BUFFS` (the slug's own buffs read and
+checked: a stage unshielding or a count's finish that made the zero buff, or a decrement without it, is refused);
+`gamedata enemy` prints them and a break phase's starting skill with its AI; targets.ts shieldBreaks' docstring
+corrected; tests/shield-sp.test.ts reads the rules; docs/in-game-tests.md test 119 answered by the data, off the
+queue; probes scripts/probes/stages/slug-chain.ts (the chain against shieldBreaks) and break-ms-hits.ts.
+
+**Measured:** no replay or compiled-data change (`node scripts/identity.ts --base eb6ed78`: 0 of 85 development
+logs' replays differ, hold-outs 0 of 21, compiled data and kits the same); snapshots:update: "No log's verdicts
+moved", every group unchanged (the fixtures' `why` text only). README's Status and Accuracy table unchanged.
+
+**Decisions:** the SP rule kept as it is: the data confirms both its readings, and the cases it could get wrong (a slug
+broken again after a burrow, +20; the stage's next picked among unhit slugs and first hit while a broken one lives)
+show in no log, and no logged cast is short of SP. The rules read as a check (a test and the view), not into
+EnemyData: nothing in the replay reads the stack count yet.
+
+**Dead ends / problems:** the boss's start can't come from the data without its AI. For the lead: tables.json glob
+`Json/SkillData/eny_0129_slwood_*` (the slug's burrow, skill05_hdg033: the re-breaks' timing); the AIConfig files of
+both bosses are in neither source.
 
 ## 2026-12-02: Improvement round 31: the measure's base and queue, views that hid, action readings, a pickup event
 
@@ -379,61 +433,3 @@ docs/tried/2026-12-02-follower-landings-from-log.diff (a replay-only landing of 
 of the totals, the log deciding its reach: development 9 better, 2 worse by offsets, mean 1.5 → 1.4%, hold-outs one
 each way; it fits the log by construction) and docs/tried/2026-11-27-opening-away.diff re-measured (now 7b54
 2.7 → −15.3%: stays held back).
-
-## 2026-12-02: Round 31, Tangtang, Last Rite and Kay: control from a Mirage, stares on the world's clock, the early wave out of the realignment
-
-**Goal:** accuracy round 31's lead "what round 30 left on Tangtang, Last Rite and Kay": 94e2's Last Rite (her Mirage
-never fired), Tangtang's one-sided error by fight and cause, Kay's 2495 values. Base main 63aa0c0, beside the Liino and
-Arcane agents.
-
-**Found:**
-- **94e2's Mirage: control, not her kit.** 94e2 is the only development log with no hit carrying Stagger (Ruan Yi's
-  guard), so the replay made every basic cast's operator controlled, and all four operators attack on their own: Si
-  was "controlled" at Arcane's 23.73 s attack 5, and the Mirage (`by: controlled`, on a Final Strike) never fired. The
-  log's Mirage at 24.05 s is `_phantom` (another holder's, frame 9): Arcane's attack 5 was the controlled Final Strike.
-  With it the Mirage lands, its Cryo makes the combo's 4 stacks (talent1_vul 0.16, the log's), and her set's and
-  weapon's Cryo buffs come: Last Rite 30 of 30 matched.
-- **Tangtang's one-sided error, ranked** (the snapshots' `share own one-sided`): 9c13 26%, c703 14%, 94e2 10%, 7910
-  4.5%, 2495 3.3%. 9c13's and c703's were placement: the early rogue wave (×17.5 a stare) joined her ultimate's cast and
-  the realignment by value took it for the plain wave's slot, putting the ultimate 2.2 s (9c13) and 3 s (c703 128.20 s)
-  before its press, its stares replay-only; and the stares themselves are held by her own stop (the entity spawns at
-  frame 76 inside the 82-frame stop: in six logs the first stare is logged at the stop's end, the second 0.41–0.58 s
-  later; scripts/probes/tangtang/stare-spacing.ts); and 9c13's battle skill's twelfth spout tick, across that stop,
-  opened a new battle skill that used up her Whirlpool (Riot Bringer spouts came as one, not two).
-- **2495's spout Susceptibility listing:** each Waterspout tick creates it while its cast has none on the target
-  (limitSkillCastId), so the weaker instance comes right after the stronger ends (9c13 45.65 s, 2495 50.31 s, c703
-  89.33 s); the replay's stronger instances run 4–12 s long because her stare's freeze holds them its 4 s where a dive
-  ended it after 1.1–1.4 s (`--trace-buff`: +120 frames at the stare). Ending a control early needs an engine action
-  (not this round's files): docs/open-problems.md "Tangtang, Last Rite and Kay: what round 31 left".
-- **Kay's 2495 values:** her Bottomless Arsenal layer from a touch salvage at 9.95 s (G1; three such in her nine logs:
-  scripts/probes/kay/touch-salvages.ts) on every teammate to 42 s; Sweet Deal's listing fits the replay more often
-  than the log (twin lanes); her 58.17 s burst is the Stages question's Nature chain.
-
-**Done:** castassembly.ts controlSwaps: in a log where no hit with Stagger names anyone, a logged landing of a kit
-trigger only the controlled operator's Final Strike fires names the Final Strike nearest its firing (four frames)
-controlled (`zmdlogs control` says which). logcasts.ts realignByValue leaves out the logged hits valuefirings.ts
-triggerValueHits takes for a decorated-hit trigger's (logged dive or not); ownStopLoggedFrame logs a world-clock entity
-hit launched inside its cast's stop after the stop's end; placeWith's toCome counts an entity landing's own operator's
-ultimate stop. Tangtang's kit: stares and plain wave `world` (from their launch), every spout tick tries the
-Susceptibility (moves nothing until the freeze ends early). Tests: control-path-and-crits (94e2's Mirage),
-value-firings (9c13's and c703's ultimates at their presses, 9c13's last tick its battle skill's).
-
-**Measured** (`measure --base 63aa0c0 --split commits`, at 2bde1af): development plain 83.6 → 83.9%, mean |damage
-error| 1.5 → 1.4%, as other kit hit 85 → 69; hold-out unchanged; 94e2 −6.0 → +1.7% (plain 300 → 349, mismatch 1 → 0);
-9c13 plain 388 → 404, mismatch 14 → 10, +0.1 → −1.5% (offset undone: its replay-only stares and spouts had offset
-Liino's −4.1% and Kay's −1.9% matched); c703 plain 683 → 697, −0.6 → −1.1%; 7910 +1.7 → +2.0% (the stares: Tangtang
-+4.6 → +3.8%, Ardelia's matched +1.2 points through Arcane's t1_susceptibility at 65.23 s); 2495, c627 mixed by one or
-two hits. The scoreboard (snapshots:update at c837cd0, the same verdicts): development plain 83.6 → 83.9%, matched
-93.4 → 93.5%, mean |damage error| 1.5 → 1.4%, within 5% 48 → 49, as other kit hit 85 → 69, |matched| 1.6 → 1.4%;
-all but the hold-outs plain 84.1 → 84.3%, mean |damage error| 1.6 → 1.5%; Last Rite plain 67.2 → 71.5%, mean |own
-error| 4.2 → 1.4%, own matched 2.9 → 1.1%, own one-sided 2.4 → 1.4%; Tangtang plain 72.4 → 74.6%, as other kit hit
-14 → 0, mean |own error| 6.3 → 4.6%, own one-sided 8.6 → 3.9%; Kay unchanged but own matched 2.8 → 2.4%. team-ab:
-every team's own fight unchanged; smoke passed.
-
-**Decisions:** the trigger evidence first ran beside the Stagger evidence: Arcane's Gloompurger lasers (held by stops,
-off their firing's frame) and teammates' own Final Strikes named Kay, Ardelia and Arcane against it (2ca3, 5082, 9090,
-f4d7, f978 worse), so it applies only where no Stagger hit names anyone. Kay's touch salvages stay unmodelled: a
-log-driven salvage needs an event step for her salvage trigger alone (open-problems).
-
-**Dead ends:** the spout ticks' Susceptibility alone moves no log (the freeze keeps the stronger instance past the
-spouts). 543f's 22.53 s bash cut would give the 30.02 s bash its naives but moves 140 hits.

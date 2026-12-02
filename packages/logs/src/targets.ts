@@ -565,15 +565,21 @@ export interface ShieldBreak {
 
 /**
  * The number shields the team's hits broke in a fight against number-shielded targets (round 32, Hard 33's slugs:
- * EnemyData.numberShield; the stage unshields one random slug at the start and another at each such slug's death,
- * buff_common_enemy_numshield_zero_first, no SP; a count the team's hits take to 0 is buff_common_enemy_numshield_zero,
- * 20 team SP). A shielded slug's hits deal 0 and aren't logged, so the break shows only as a target's first logged hit
- * while another target the log has hit is still alive (its kill later, or none logged): the stage unshields one at a
- * time, so that one's shield was the hits'. Each such target's first logged hit, in the assignment's targets (`of`); a
- * target whose first hit is at the ms another dies is the stage's next. A lower bound: a shield broken whose slug
- * then burrowed and restored it before any logged hit, or broken twice, isn't seen. The evidence: each Hard 33 log's
- * one TOPUP (6339 Laevatain's 32.23 s battle skill 28.0 SP short, 7b54 Camille's 11.03 s 17.6, f574 Lifeng's 32.60 s
- * 29.7) follows enough such breaks to pay it (6339 two by 29.37 s, 7b54 one at 11.00 s, f574 two by 20.70 s).
+ * EnemyData.numberShield). The slug's own buffs (round 33, packages/data stageRules.ts loadNumberShieldRules; in-game
+ * test 119 decided by the data): each slug starts with 3 stacks, the team's qualifying hits take 1 each, and at 0
+ * buff_common_enemy_numshield_zero gives 20 team SP; a burrow restores the 3; the stage unshields one random slug for
+ * good at the start and, at that slug's death only, another living slug (shielded or already broken), finishing its
+ * count with no SP. A shielded slug's hits deal 0 and aren't logged, so a break shows only as a target's first logged
+ * hit while another target the log has hit is still alive (its kill later, or none logged): the stage's one slug was
+ * that other, so this one's shield was the hits'. Each such target's first logged hit, in the assignment's targets
+ * (`of`); a target whose first hit is at the ms another dies is the stage's next. Two misses: a slug broken again after
+ * a burrow (the burrow's timing is the slug's SkillData, not fetched), and the stage's next picked among unhit slugs
+ * and first hit while a broken one lives (counted as a break). Neither shows in the three Hard 33 logs
+ * (scripts/probes/stages/slug-chain.ts: 6339's and f574's "stage" targets are the chain exactly; 7b54's first slug
+ * died no earlier than 37.19 s by the logged damage, after every other's first hit: seven breaks). The evidence for
+ * the SP's place: each Hard 33 log's one TOPUP (6339 Laevatain's 32.23 s battle skill 28.0 SP short, 7b54 Camille's
+ * 11.03 s 17.6, f574 Lifeng's 32.60 s 29.7) follows enough such breaks to pay it (6339 two by 29.37 s, 7b54 one at
+ * 11.00 s, f574 two by 20.70 s).
  */
 export function shieldBreaks(assignment: Pick<TargetAssignment, "of">): ShieldBreak[] {
   // A target is open from its first logged hit to its kill, or, with no logged kill, to its last hit (it burrowed and

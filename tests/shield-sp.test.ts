@@ -1,11 +1,12 @@
 // Hard 33's number shields (round 32): a slug's shield count the team's hits take to 0 creates
 // buff_common_enemy_numshield_zero, whose ObtainCostAction gives the team 20 natural SP (EnemyData.numberShield;
-// packages/data stageRules.ts loadNumberShieldSp); the stage's own unshielding (the _first variant) gives none. The log
-// shows a break only as a target's first logged hit while another the log has hit is alive (targets.ts shieldBreaks),
-// and the replay of a fight read per target grants the SP there (replaysteps.ts shieldSpEvent). Its evidence: each Hard
-// 33 log's one TOPUP (6339 28.0, 7b54 17.6, f574 29.7 SP short) is paid by the breaks before it.
+// packages/data stageRules.ts loadNumberShieldSp); the stage's own unshielding gives none (round 33: the slug's own
+// buffs, loadNumberShieldRules, decide in-game test 119). The log shows a break only as a target's first logged hit
+// while another the log has hit is alive (targets.ts shieldBreaks), and the replay of a fight read per target grants
+// the SP there (replaysteps.ts shieldSpEvent). Its evidence: each Hard 33 log's one TOPUP (6339 28.0, 7b54 17.6, f574
+// 29.7 SP short) is paid by the breaks before it.
 import { describe, expect, it } from "vitest";
-import { loadGameData } from "@efsim/data";
+import { loadGameData, loadNumberShieldRules, NUMBER_SHIELD_BUFFS, NUMBER_SHIELD_ENEMIES } from "@efsim/data";
 import { devFixtures, logBuffReplay, shieldBreaks, targetSpans, targetsView, type HitTarget, type LogHit } from "@efsim/logs";
 
 const data = loadGameData();
@@ -15,6 +16,14 @@ describe("a number shield's SP", () => {
     const shielded = Object.values(data.enemies).filter((e) => e.numberShield).map((e) => e.id);
     expect(shielded).toEqual(["eny_0129_slwood_hdg033"]);
     expect(data.enemies["eny_0129_slwood_hdg033"]?.numberShield).toEqual({ zeroSp: 20, spKind: "natural" });
+  });
+
+  it("comes from the hits' break only: the slug's own buffs give the stage's unshielding none (in-game test 119)", () => {
+    // Every number-shielded enemy names its own buffs; loadNumberShieldRules refuses a stage unshielding that makes the
+    // zero buff, or a hit path that takes from the count without it.
+    expect(Object.keys(NUMBER_SHIELD_BUFFS)).toEqual(Object.keys(NUMBER_SHIELD_ENEMIES));
+    const slug = NUMBER_SHIELD_BUFFS["eny_0129_slwood_hdg033"];
+    expect(slug && loadNumberShieldRules("rmxlinux", slug)).toEqual({ stacks: 3, restoredTo: 3, hitPaths: 4 });
   });
 
   it("is granted at a target's first hit while another hit target is alive, not at the stage's next after a death", () => {

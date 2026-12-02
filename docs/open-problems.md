@@ -305,9 +305,19 @@ replay lacks there; the stage's Vulnerable stacks shattering a Solidified enemy 
 bursts' timing (the log's 1.0–2.3 s after a Crush, the replay's 1.0–2.1 s); Ruan Yi's guard from her data
 (buff_common_mini_poise_break_ruanyi's weakness buff, in neither source). Hard 11's phase from its boss's own buffs:
 fixed (round 32, docs/journal/2026-12-02-06-round-32-stages-hard-11-s-phase-ends-at-the-break-hard-33-s.md: the born
-buff ends State_Cold_hdg010, ×0.1, at the Stagger break); still open there: the phase's start (the boss's skill,
-SkillData eny_0090_wgabyss_*, not fetched: a tables.json glob for the lead) and State_Cold_hdg010's
-PoiseDamageTakenScalar ×1.5 (read, not applied: the replay follows the log's bars).
+buff ends State_Cold_hdg010, ×0.1, at the Stagger break). **Its start stays the log's** (round 33,
+docs/journal/2026-12-02-11-round-33-stages-hard-11-s-phase-start-stays-the-log-s-hard.md): the boss's skill
+eny_0090_wgabyss_skill01_hdg010 creates State_Cold_hdg010 at its frame 0 (the only creator; skill01_end_hdg010 ends
+it), cast when its AI decides (aiconf_eny_0090_wgabyss_hdg010: in neither source, `node scripts/data-ls.ts
+aiconf_eny_0090`), and the logs record no boss action. Ruled out: a fixed time from the timer (8bca's phase starts
+after 12.398 s, c627's at or before it, c6d8's at 14.46–15.75 s; the three use the same skill and buff files in 1.6
+and 1.7); State_Normal's HP_Aim (its HP at the start − 0.15) as the first phase's trigger (the damage logged by each
+start, 157–174k, 157k and 238k, is 6–10% of the fight's 2.48M total, under 15% of any Max HP the boss can have);
+one damage threshold with a fixed lag (c627 started 0.7 s after its 156.5k, c6d8 3.1 s or more after the same).
+Still possible: the AI's own order of skills (its first skill01 after some opening action), a damage threshold
+checked only between the boss's actions; the AI file decides it if a source ever ships it. State_Cold_hdg010's
+PoiseDamageTakenScalar ×1.5: read, not applied (the replay follows the log's bars; a simulation of Hard 11 has no
+phase at all, its start being the AI's).
 
 **What these logs have left, by damage** (measured at 80f18c6, `zmdlogs totals <fixture> --kinds`, % of each fight's
 logged total):
@@ -323,6 +333,14 @@ logged total):
    Staggered at 70.46 s, where the replay's window starts at 70.33 s (after the break's 14-frame hold): the game's
    Stagger multiplier is on from the break itself (c627's four Tangtang hits at 59.23 s read ×1.3 too, matched under
    the `stagger` reading's other side); the ×1.1 is a kit's vs-Staggered bonus the replay's Stagger doesn't have there.
+   Round 33 (every development log's breaks, scripts/probes/stages/break-ms-hits.ts: the hits at a break's ms and in
+   the 600 ms after):
+   not every hit of the break's ms. At 13 logs' breaks the other hits of that ms read ×1 where the replay has them
+   Staggered (19 hits at −23.1%: 7910's Tangtang hits after Ardelia's breaking bomb, 2fd9, 8555, c83c, f879, …), at
+   others ×1.3 where it hasn't (c627, 8bca, 0c14, 1b17, c4f3, d572: 12), the same operator and event either way (c627's
+   and 7910's Tangtang ultimate hits, both listed after the breaking hit): neither the log's order in the ms nor the
+   event tells, so the check's two-sided reading stays; every hit in the hold after a break matches Staggered (none at
+   ×1.3 off). Still possible: the order within the game's frame (a hit's damage before or after the bar's break).
 2. **94e2 −6.6% → −6.0%** (mismatch 28 → 1): Tangtang's part fixed (round 30: her early rogue wave at 38.32 s, ×17.5 a
    stare tick, came from a dive that hit nothing; the replay ran the stare on and placed her Riot Bringer Waterspouts
    as a battle skill: shots replay-only, spouts without dmg_up_water_ult, a Bonekrusha layer used up the game kept, so
@@ -543,10 +561,19 @@ open (in-game tests 29, 106). Once the twins fit, shielded-targets `casts` shoul
 The recorded value of Si's Inksoul burst per target (the record of its slug, then the phantom's; the replay records
 every target's damage). Hard 33's shield break's 20 SP: fixed (round 32,
 docs/journal/2026-12-02-06-round-32-stages-hard-11-s-phase-ends-at-the-break-hard-33-s.md: 6339 28 → 0, 7b54 18 → 0,
-f574 30 → 0 SP short, no verdict moved); still possible there: which unshielding gives it (the replay: a target first
-hit while another hit one lives; the stage's own `_first` variant none; the slug's shield files
-buff_eny_0129_slwood_numshield* aren't fetched: a tables.json glob for the lead; in-game test 119), and 7b54's seven
-breaks may count one the stage made (its first slug's death unlogged).
+f574 30 → 0 SP short, no verdict moved); which unshielding gives it decided by the slug's own buffs (round 33,
+docs/journal/2026-12-02-11-round-33-stages-hard-11-s-phase-start-stays-the-log-s-hard.md, in-game test 119 closed:
+stageRules.ts loadNumberShieldRules): 3 stacks per slug, each qualifying hit takes 1 (the controlled operator's every
+hit, a teammate's skill once per cast, Typhoeus's floating hits), 20 SP at 0, a burrow restores 3; the stage's
+unshielding (one slug at the start, the next at that slug's death only, picked among the living, broken or not)
+gives none (the `_zero_first` variant is the story slug's). The replay's rule fits the data's chain in all three logs
+(scripts/probes/stages/slug-chain.ts: 6339's and f574's "stage" targets are the chain; 7b54's first slug died no
+earlier than 37.19 s by the logged damage, after every other's first hit, so its seven breaks stand). Still possible:
+re-breaks after a burrow (+20 each; 7b54 T3's 21.06 → 39.83 s and T7's 16.36 → 47.18 s gaps; the burrow's timing is
+the slug's SkillData, Json/SkillData/eny_0129_slwood_*, not fetched: a glob for the lead; no logged cast is short of
+SP, so no verdict waits on it); 7b54's T0 the slug Camille's 3.07 s and Si's 3.40 s battle skills and their 4.40 s
+burst broke (three qualifying hits, none logged: then the stage's slug was another and the count 6 or 7, either
+paying every logged cast).
 
 **Ruled out** (2026-12-01): no purge at all at a logged kill in a fight read per target
 (docs/tried/2026-12-01-no-purge-at-kills.diff: 6339 −4.5 → +5.3%, the dead slug's statuses kept); every unlogged kit
@@ -3355,8 +3382,9 @@ capped hit (scripts/probes/targets/slugs.ts). One event key at one ms with diffe
 dungeonDesc): "They are legion"; a slug burrows and restores its shield stacks, one random slug loses them for good
 and its death unshields another. The data's number shield (buff_common_eny_numshield) adds −9999 in the product zone
 (a shielded slug's hit deals 0, and the log has no zero hit), zero (buff_common_enemy_numshield_zero) gives 20 SP and
-ends the shield buffs by id; the slugs' own buffs (buff_eny_0129_slwood_numshield, its AI aiconf_eny_0129_slwood_hdg033)
-aren't in the data. ZMDLogs lists every slug's debuffs under the one id: 7b54's Laevatain attack 1 at 5.27 and
+ends the shield buffs by id; the slugs' own buffs (buff_eny_0129_slwood_*: fetched 2026-12-02, read in round 33 above,
+"Several targets: the one-sided landings ranked by cause") and their AI (aiconf_eny_0129_slwood_hdg033: in neither
+source) weren't in the data then. ZMDLogs lists every slug's debuffs under the one id: 7b54's Laevatain attack 1 at 5.27 and
 10.99 s, one listing (Jade Vessel 0.12, Camille's fire Susceptibility 0.07), 1,927 and 1,608 (×1.198 = 1.12 × 1.07:
 the second slug had neither). So "debuffs the engine keeps don't act" and the partial purges were other slugs'
 debuffs, and 6339's purges at 10.35 and 29.38 s are kills.

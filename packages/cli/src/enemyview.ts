@@ -11,7 +11,7 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseJsonExact, readTable, sourceDir, STAGE_SP_KEYS, STAGE_STATUS_BUFFS } from "@efsim/data";
+import { loadNumberShieldRules, NUMBER_SHIELD_BUFFS, parseJsonExact, readTable, sourceDir, STAGE_SP_KEYS, STAGE_STATUS_BUFFS } from "@efsim/data";
 import { Attr, type GameData } from "@efsim/engine";
 import { fixtureStageOf, missingEnemyFacts, readDevFixture } from "@efsim/logs";
 import { filesNamed, whoMentions } from "./gamedata.ts";
@@ -169,8 +169,20 @@ export function enemyView(data: GameData, arg: string): string {
     for (const p of e.breakPhases ?? []) {
       const taken = Object.entries(p.damageTaken).filter(([, v]) => v !== 1).map(([k, v]) => `${k} ×${v}`).join(", ");
       out.push(`  break phase (stageRules.ts loadBreakPhases; a fixture's stageFactors entry names it, endsAtBreak, with its start): ${p.buff}, damage taken ${taken}${p.poiseDamageTaken !== 1 ? `, Stagger taken ×${p.poiseDamageTaken}` : ""}, ended at the Stagger break`);
+      // Round 33: what starts it (Hard 11: eny_0090_wgabyss_skill01_hdg010 at frame 0), cast when the AI decides.
+      const starts = whoMentions(p.buff).filter((m) => m.folder === "SkillData" && m.action === "CreateBuffAction");
+      const ai = isObj(row) ? String(row["aiTemplateId"] || "") : "";
+      out.push(`    started by ${starts.length ? starts.map((m) => `${m.file} (${m.context ?? "?"})`).join(", ") : "no skill in the data"}, cast when its AI decides (${ai || "no AI template"}: in neither source on 2026-12-02, node scripts/data-ls.ts ${ai || "<ai>"}): the stageFactors entry's start stays the log's`);
     }
-    if (e.numberShield) out.push(`  number shield: its count at 0 gives the team ${e.numberShield.zeroSp} ${e.numberShield.spKind} SP (the replay: at a target's first hit while another lives, packages/logs targets.ts shieldBreaks)`);
+    if (e.numberShield) {
+      out.push(`  number shield: its count at 0 gives the team ${e.numberShield.zeroSp} ${e.numberShield.spKind} SP (the replay: at a target's first hit while another lives, packages/logs targets.ts shieldBreaks)`);
+      // Round 33 (in-game test 119 decided by the data): the shield's own buffs.
+      const buffs = NUMBER_SHIELD_BUFFS[id];
+      if (buffs) {
+        const r = loadNumberShieldRules("rmxlinux", buffs);
+        out.push(`    its own buffs (stageRules.ts loadNumberShieldRules): ${r.stacks} stacks from ${buffs.holder}, each qualifying hit takes 1 (${r.hitPaths} is-hit paths), restored to ${r.restoredTo} by ${buffs.restore} (a burrow: one enemy can give the SP again); the stage's unshielding (${buffs.stageUnshield}, passed on at its holder's death) gives none`);
+      }
+    }
   }
   // Round 22 (the Estella-Akekuri report point 2): what kits or the engine read that the data lacks, said at once.
   const missing = missingEnemyFacts(data, id);
