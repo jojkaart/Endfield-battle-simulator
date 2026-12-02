@@ -4,7 +4,7 @@
 // Blood extra at its ms shows the crit) is plain under `replay`, an assumed `crit` under `none`.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { checkLog, critReading, devFixtures, engineHits, logBuffReplay } from "@efsim/logs";
+import { checkLog, critReading, devFixtures, engineHits, logBuffReplay, loggedCritWords } from "@efsim/logs";
 
 const data = loadGameData();
 const ROSSI = "chr_0028_wulfa";
@@ -37,6 +37,14 @@ describe("a LAND line's other crit reading (views.ts critReading)", () => {
   it("names the crit reading of a logged value ×1.50 the replay's non-crit landing", () => {
     expect(of({ operator: "chr_0026_lastrite", damage: 100104, loggedCrit: null }, { t: 33910, value: 150157 })).toMatch(/the logged value is its crit reading \(×1\.50 the replay's, the operator's crit damage ×1\.50\)/);
     expect(of({ operator: "chr_0026_lastrite", damage: 150157, loggedCrit: true }, { t: 33910, value: 100104 })).toMatch(/its non-crit reading/);
+  });
+  // Round 31 (round 30's own report point 2): LandedHit.loggedCrit's null isn't the log's "no".
+  it("names loggedCrit's three values, null as the replay's own crit", () => {
+    expect([true, false].map((loggedCrit) => loggedCritWords({ loggedCrit }))).toEqual(["yes", "no"]);
+    expect(loggedCritWords({ loggedCrit: null, crit: true })).toBe("unknown (the replay's: crit)");
+    expect(loggedCritWords({ loggedCrit: null })).toBe("unknown (the replay's: no crit)");
+    expect(loggedCritWords({})).toBe("");
+    expect(of({ operator: "chr_0026_lastrite", damage: 150157, loggedCrit: null, crit: true }, { t: 33910, value: 100104 })).toMatch(/its non-crit reading/);
   });
   it("says nothing where the value is the landing's own", () => {
     expect(of({ operator: "chr_0026_lastrite", damage: 100104, loggedCrit: null }, { t: 33910, value: 100500 })).toBe("");

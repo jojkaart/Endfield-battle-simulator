@@ -315,6 +315,21 @@ export function kitKeys(data: GameData, fx: Pick<LogFixture, "team" | "provenanc
 /** What `zmdlogs replay` shows beside its landings (replayView): kit buffs' windows, traces, readings, stops, SP, combo windows. */
 export type ReplayViewFilter = ViewFilter & { readonly buffs?: readonly string[]; readonly trace?: readonly string[]; readonly assume?: Readonly<Record<string, string>>; readonly stops?: boolean; readonly sp?: boolean; readonly againstLanes?: boolean; readonly againstStarts?: RegExp; readonly windows?: readonly string[]; readonly targets?: boolean };
 
+/**
+ * LandedHit.loggedCrit's three values in words (round 31, round 30's own report point 2: every tag of 94e2 read "crit
+ * no" where the log gave no crit at all): true the log's crit, false the log's "no crit", null the log doesn't say (the
+ * replay's own crit stands: `unknown (the replay's: …)`); undefined (no logged crits replayed) gives "".
+ */
+export function loggedCritWords(l: { readonly loggedCrit?: boolean | null | undefined; readonly crit?: boolean | undefined }): string {
+  if (l.loggedCrit === undefined) return "";
+  return l.loggedCrit === true ? "yes" : l.loggedCrit === false ? "no" : `unknown (the replay's: ${l.crit ? "crit" : "no crit"})`;
+}
+
+/** Whether a landing took a crit: the log's where it says (LandedHit.loggedCrit), else the replay's own (LandedHit.crit). */
+export function loggedCritTaken(l: { readonly loggedCrit?: boolean | null | undefined; readonly crit?: boolean | undefined }): boolean {
+  return typeof l.loggedCrit === "boolean" ? l.loggedCrit : l.crit === true;
+}
+
 /** How close (a share) a logged value must be to the other crit reading of its landing's for a LAND line to name it. */
 const CRIT_READING_SHARE = 0.03;
 
@@ -325,7 +340,7 @@ const CRIT_READING_SHARE = 0.03;
  * 94e2, without crit flags, every Last Rite and Tangtang LAND line read ×1.5 below its logged value though the check
  * matched them plain on that reading); else "".
  */
-export function critReading(data: GameData, fx: Pick<LogFixture, "team" | "stageFactors" | "provenance">): (l: { readonly operator: string; readonly damage: number; readonly loggedCrit?: boolean | null | undefined }, h: Pick<LogHit, "t" | "value" | "poise">) => string {
+export function critReading(data: GameData, fx: Pick<LogFixture, "team" | "stageFactors" | "provenance">): (l: { readonly operator: string; readonly damage: number; readonly loggedCrit?: boolean | null | undefined; readonly crit?: boolean | undefined }, h: Pick<LogHit, "t" | "value" | "poise">) => string {
   data = fixtureData(data, fx);
   const factors = new Map<string, number>();
   const factorOf = (op: string) => {
@@ -342,9 +357,11 @@ export function critReading(data: GameData, fx: Pick<LogFixture, "team" | "stage
     const stage = stageFactorAt(fx, h)?.factor ?? 1;
     if (!cf || l.damage <= 0 || l.loggedCrit === undefined) return "";
     const ratio = h.value / (l.damage * stage);
-    const want = l.loggedCrit ? 1 / cf : cf;
+    // The crit the landing took: the log's (loggedCrit true or false), else (null: the log doesn't say) the replay's own.
+    const took = loggedCritTaken(l);
+    const want = took ? 1 / cf : cf;
     if (Math.abs(ratio / want - 1) > CRIT_READING_SHARE) return "";
-    return `; the logged value is its ${l.loggedCrit ? "non-crit" : "crit"} reading (×${ratio.toFixed(2)} the replay's, the operator's crit damage ×${cf.toFixed(2)}): the check tries both`;
+    return `; the logged value is its ${took ? "non-crit" : "crit"} reading (×${ratio.toFixed(2)} the replay's, the operator's crit damage ×${cf.toFixed(2)}): the check tries both`;
   };
 }
 
@@ -400,7 +417,7 @@ export function replayView(data: GameData, fx: LogFixture, f: ReplayViewFilter =
     const h = byLanding.get(l);
     // Where the log gives no crit: the crit the replay took and which inference gave it (BuffReplay.critSource), and
     // the other crit reading where the logged value is that one's (round 30, the round-31 Tangtang report point 2).
-    const crit = h && h.crit === null && l.loggedCrit !== undefined ? ` [crit ${l.loggedCrit ? "yes" : "no"}: ${replay.critSource(h)}${critOf(l, h)}]` : "";
+    const crit = h && h.crit === null && l.loggedCrit !== undefined ? ` [crit ${loggedCritWords(l)}: ${replay.critSource(h)}${critOf(l, h)}]` : "";
     // A logged hit the placement made another target's landing of its slot (PlacedHit.twin): the rule, as `casts --choices`
     // gives it (round 20, the several-targets report point 1: the placement's choice wasn't in the replay's lines).
     const twin = h ? placement?.hits.get(h)?.twin : undefined;

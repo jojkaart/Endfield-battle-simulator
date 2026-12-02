@@ -406,7 +406,12 @@ export interface LandedHit extends HitDamage {
    * them (landing.ts eventDamage).
    */
   readonly facts?: LandingFacts;
-  /** With TimelineScenario.loggedCrits: the crit the log gives this kit hit's landing, or null when the log doesn't say (not set otherwise). */
+  /**
+   * With TimelineScenario.loggedCrits: the crit the log gives this kit hit's landing. Three values, each its own
+   * meaning (round 31, round 30's own report point 2: a view collapsed null into "no"): `true` the log's crit, `false`
+   * the log's "no crit", `null` the log doesn't say (the landing's own `crit` is then the replay's roll or reading).
+   * Undefined: not a replay of logged crits. A view's words for them: @efsim/logs loggedCritWords.
+   */
   readonly loggedCrit?: boolean | null;
   /**
    * With TimelineScenario.loggedCrits (a replayed fight) or keepInputs: what its damage was computed from (landing.ts
