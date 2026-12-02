@@ -458,6 +458,39 @@ batch's start), so it can't tell this apart; the values can
 hits (not only `now` ones) measured mixed outside Rossi and wasn't
 adopted (docs/tried/2026-11-28-trigger-hits-at-once.diff).
 
+**Which triggers see a trigger's events.** `runTriggers` (actions.ts)
+takes events from a queue, first in first out. For each event, after the
+engine's own reactions (a freeze, a combo window closing with its buff),
+every trigger of the team on it is looked at in team order, then kit
+order: its event match, cause, cooldown and counts against the state as
+the earlier triggers on the event left it (a stack one used up no longer
+matches a `stackAtLeast`); its `if` against the state at the event; a
+`chance` draw; then a delayed trigger is scheduled, and any other's
+actions run at once, in kit order, each action's `if` and values reading
+the state as its trigger's earlier actions left it (a buff's values: the
+state at the event). The events its actions emit (a buff applied, stacks
+gained, statuses and reactions) go to the queue's end: they reach
+triggers only after every trigger on the current event has acted, and
+after the events queued before them. So an action moved from the
+event's next trigger into the end of an earlier trigger's list still acts
+before any trigger the earlier one's events set off; what changes is that
+its `if` reads the earlier actions' state where the next trigger's `if`
+read the state at the event, and that the moved action no longer has its
+own cooldown, count or match. Three things act inside an action, before
+the trigger's next action and the event's next triggers: a `hits` action
+marked `now` (above), a hit's statuses on a before-damage run (landing.ts
+landHit runs the triggers marked `beforeDamage` on them first), and an
+`apply` whose infliction makes a Combustion on a before-damage run
+(actions.ts: the triggers on that Combustion run at once, the
+`beforeDamage` ones, its damage, the others). Round 31's merge of
+Tangtang's dive action into its trigger moved 9c13's Combustion tick at
+47.67 s (8350 → 9603 under `tangtang-stare-freeze=dive`): the action's
+`if` reading the earlier actions' state, or this Combustion path, not
+traced. Before moving an action between triggers, `node
+scripts/identity.ts --base <ref> --kit-readings changed` hashes the
+kit's other readings too. `tests/timeline.test.ts` pins the queue's
+order on a synthetic kit.
+
 **A physical status's own damage first.** A Lift, Knockdown or Crush a
 hit applies deals its own damage, and the triggers that damage sets off
 run (a crit's layers, the status's listeners), before the hit's own
