@@ -86,21 +86,18 @@ Base 63aa0c0 (docs/journal/2026-12-02-04-round-31-arcane-test-33-s-readings-meas
 56 fights: plain 85.2%, mismatch 3.2%, own one-sided 7.3%. Ranked with `zmdlogs totals --all --operator Arcane --side
 log|replay` and `groups --operator Arcane --runs` (1197 non-plain hits in 289 runs, Σ |logged − primary| 2.06 M):
 
-1. **Solemn Phalanx's INT buffs run once (00ae, a7a7, d7fb).** In three of her five INT fights the weapon's two INT
-   buffs (buff_wpn_funnel_0016_wisd_natureup: Arts DMG on an infliction; _wisd_atkup: ATK on a Susceptibility; 20 s
-   each) start at her first such skill and are never refreshed or listed again (scripts/probes/arcane/listed-runs.ts; 00ae: Arts DMG 7.42 s, last listed
-   26.69 s of 108 s; ATK 6.04–25.63 s; a7a7 3.86–23.47 / 1.89–20.65 s; d7fb 19.09–36.63 / 14.75–33.77 s), though the
-   kit's triggers fire at her later battle skills and combos (`replay <fixture> --kit-buff
-   chr_0032_lizhiyan:wpn_funnel_0016.int_arts --against-lanes`: ENDS DIFFER, the replay keeps them 22–98 s past the
-   log). In af7c and 8915 they are refreshed and come back after running out (8915: new runs at 31.01 and 85.61 s, the
-   refresh at 46.27 s logged, the one at 109.93 s not). The runs it carries: 00ae 66.71–73.39 s (25 hits ×0.860,
-   10.0% of her runs' sum), 00ae 45.78 and 75.82 s; a7a7's 49.37 / 52.87 / 23.37 s runs list it too, with her lasers'
-   placement. **Ruled out:** a mode flip (00ae's lasers stay INT to 68.8 s; no WILL buff listed); the builds (all
-   five P0–P5 at level 90, the weapon's skill 3 at 4–9); the buff's stacking (stackingType 4, refreshed); away
-   stretches (none). **Still possible:** the listener buff_wpn_funnel_0016_wisd (lifeType 1, maxTriggerCnt 1, made by
-   sk_wpn_funnel_0016 at abilityEvent 6 "entering battle" and 155, which also re-checks INT ≥ WILL) triggering each
-   handler once until abilityEvent 155 re-creates it; what fires 155 isn't in the data (Arcane's WILL listener has
-   maxTriggerCnt 1 too and fires every burst, so 155 comes often there). In-game test 118.
+1. **Fixed (no change needed): Solemn Phalanx's INT buffs don't run once; the export stops listing them**
+   (docs/journal/2026-12-02-12-round-33-arcane-solemn-phalanx-s-int-buffs-don-t-run-once.md; test 118 answered by
+   the logs). Read from her hits' damage (`zmdlogs clock --kit-buff chr_0032_lizhiyan:wpn_funnel_0016.int_arts
+   <fixture> --by-damage`) both buffs are on at every later skill in 00ae, a7a7, d7fb and 8915 (0 hits off; 00ae 191 of
+   her 237 hits plain with them unlisted), as the kit fires them; at those hits the export lists few buffs at all
+   (a7a7 41.19 s: Si's weapon debuff and Hot Work unlisted too), as 1d91's lists no Solemn Phalanx buff while its
+   will_susc is on by damage (36 on, 0 off). A once-per-fight cap (`maxCount` 1 on both INT triggers) measured worse:
+   docs/tried/2026-12-02-solemn-int-once.diff. maxTriggerCnt 1 isn't a per-fight cap: the WILL listener, built the
+   same way, is listed at every Susceptibility in every WILL fight (scripts/probes/arcane/susceptibility-firings.ts).
+   What the item's runs were: 00ae 66.71–77.86 s ×0.860 (33 hits) is Tide Surge's Arts DMG the replay refreshes at
+   64.83 s and the game doesn't (without it the hits fit exactly): item 4's 00ae ms order; a7a7's 49.37 / 52.87 s runs
+   are her lasers' placement (item 5).
 2. **Test 33 (the touch's element):** see "Arcane's WILL combo touch" (its round-31 paragraph): `press` (the latest
    event before the press, a reaction's applied element) registered and measured, not the default; `first` ruled out.
 3. **2495 45–53 s:** the 48.83 s Nature burst is her 44.07 s ultimate array's, held past Liino's 46.17 s ultimate stop
@@ -115,7 +112,9 @@ log|replay` and `groups --operator Arcane --runs` (1197 non-plain hits in 289 ru
    sum; under `press` ×1.09 left: Tangtang's spout Susceptibility, Tangtang's lead).
 4. **Bursts the replay deals and the log doesn't (or later):** 00ae 65.83 s (her INT battle skill's Nature at 64.83 s
    lands after Gilberta's stack in the replay's batch, before Typhoeus's consuming shot in the game's: one ms, the
-   order); 543f 33.17 s (her touch at 32.17 s on Kay's Nature: the game had Kay's Combustion, its ticks log-only from
+   order; the same order refreshes her Tide Surge Arts DMG at 64.83 s in the replay only, which carries 00ae
+   66.71–77.86 s ×0.860, 33 hits, 75% of her non-plain error there: round 33, item 1; the log's listing at 64.837 ms
+   has Arcane's hits before Typhoeus's shot, so it isn't the listing's order); 543f 33.17 s (her touch at 32.17 s on Kay's Nature: the game had Kay's Combustion, its ticks log-only from
    32.08 s: Kay's lead); af7b 69.80 s (her touch and ultimate array at one ms, two bursts against the log's one); af7c
    5.27 s log-only with Tide Surge's Arts DMG (suit_burst01, ≥ 2 stacks) log-only 4.28–21.27 s: the game had a Nature
    stack before her 4.28 s battle skill that the replay lacks (Kay's 3.28 s combo is a forced burst, no stack in the

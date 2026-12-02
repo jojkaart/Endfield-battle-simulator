@@ -168,3 +168,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-02-si-immobilization-holds-nothing.diff](2026-12-02-si-immobilization-holds-nothing.diff): Si's
   Immobilization without its freeze (as Tangtang's stare, round 32); dropped: development plain +0.2 but the
   hold-out's |damage error| 7.0 → 7.4%, 7b54 and 1b17 worse.
+- [2026-12-02-solemn-int-once.diff](2026-12-02-solemn-int-once.diff): Solemn Phalanx's INT triggers once per fight
+  (`maxCount` 1, round 31's reading of its listener's maxTriggerCnt 1); dropped: the three "once" fights worse too
+  (00ae plain 705 → 574): their damage has the buffs, the export stops listing them; hold-out 6.8 → 7.9%.

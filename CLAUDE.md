@@ -321,7 +321,10 @@ buffs, Stagger bars); only what no log records (SP, energy, cooldowns,
 inputs, icons, the screen), after trying the logs. A log imported for any
 task is also checked against the "ready" tests whose question a log
 could answer (round 11: test 69 sat ready for a month on a question a
-later log, a27b, had decided).
+later log, a27b, had decided). A buff the log stops listing isn't absent
+until its holder's damage says so: `efsim zmdlogs clock --kit-buff
+owner:id <fixture> --by-damage` (round 33: Solemn Phalanx's INT buffs
+"ran once" only in the export's listing).
 
 ## Operator kits
 
