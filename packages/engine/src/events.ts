@@ -335,6 +335,15 @@ export type TriggerActionKind =
    */
   | { readonly kind: "endControl"; readonly status: string }
   /**
+   * A hit-stop: the TimeDilationAction of the BuffData buff `buff` the event creates on `on` (`self`: the owner,
+   * `target`: the enemy it hit), held as it holds its effectTargets (timeline/clock.ts dilateClocks): `operator`, the
+   * owner's own clock (its current action, its hits on the way, its delayed actions, the buffs on it alone), and
+   * `target`, the enemy's (its timers, statuses and the debuffs on it, as a freeze holds them), each by the frames its
+   * per-frame `scales` take (Σ 1 − scale). The kit names the buff; the loader reads the curve and the targets
+   * (packages/data kits.ts dilationOf). Typhoeus's 5th arrow: buff_chr_0034_typhoea_normal_skill_hitstop.
+   */
+  | { readonly kind: "timeDilation"; readonly buff: string; readonly on: "self" | "target"; readonly scales: readonly number[]; readonly operator: boolean; readonly target: boolean }
+  /**
    * Change the remaining cooldown of an operator's skills of a kind by
    * `seconds`, or by `fraction` of their full cooldown (SetSkillCdAtOnce
    * isPercentage; assumed, in-game test 36); negative cuts it. `set` starts
