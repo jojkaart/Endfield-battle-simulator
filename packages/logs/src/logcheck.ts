@@ -1011,7 +1011,7 @@ export function checkLog(data: GameData, fx: LogFixture, opts: CheckLogOptions =
         // (DamageOptions.staggered: its multiplier and the modifiers limited to Staggered enemies), not the log's ×1.3 entry.
         const staggered = c.effects.some((e) => STAGGER_BUFF.test(e.buff));
         const options = (category: HitCategory) => ({
-          crit: c.crit ? ("always" as const) : ("never" as const), staggered, modifiers: [...loggedMods(category).filter((m) => !STAGGER_BUFF.test(m.gameBuff ?? "")), ...c.extra, ...variant.modifiers, ...stageModifiers(fx, hit.t)],
+          crit: c.crit ? ("always" as const) : ("never" as const), staggered, modifiers: [...loggedMods(category).filter((m) => !STAGGER_BUFF.test(m.gameBuff ?? "")), ...c.extra, ...variant.modifiers, ...stageModifiers(fx, hit)],
         });
         const results: { assumptions: Assumption[]; r: { exact: number } }[] = reaction
           ? [{ assumptions: [], r: computeReaction(data, member.build, member.panel, target, { ...reaction, stacks: c.stacks }, options(reaction.kind)) }]

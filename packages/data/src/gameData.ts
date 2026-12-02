@@ -39,7 +39,7 @@ import { loadWeaponCurves, loadWeapons } from "./tables/weapons.ts";
 import { loadUseItems } from "./tables/useItems.ts";
 import { loadFoods } from "./foods.ts";
 import { CONTROL_IMMUNE_ENEMIES, LOGGED_RESISTANCES } from "./enemyFacts.ts";
-import { loadStageBornBuffs } from "./stageRules.ts";
+import { loadBreakPhases, loadStageBornBuffs } from "./stageRules.ts";
 
 // CharGrowthTable skillGroupType → the build's skill level that applies.
 const SKILL_GROUP_TYPES: Record<number, SkillType> = { 0: "basic", 1: "battle", 2: "ultimate", 3: "combo" };
@@ -277,6 +277,12 @@ function build(): GameData {
       staticAttrs[Number(attr)] = base * scale;
     }
     enemies[id] = { ...e, staticAttrs, statusRules };
+  }
+  // The phases a born buff ends at the enemy's Stagger break (stageRules.ts: Hard 11's ×0.1 State_Cold_hdg010).
+  for (const [id, { phases }] of Object.entries(loadBreakPhases(PRIMARY, enemyAliases))) {
+    const e = enemies[id];
+    if (!e) throw new DataError(PRIMARY, `EnemyTable.${id}`, "born with a break phase, but no attributes");
+    enemies[id] = { ...e, breakPhases: phases };
   }
   // Resistances the logs show where the tables give others (enemyFacts.ts LOGGED_RESISTANCES).
   for (const [id, fact] of Object.entries(LOGGED_RESISTANCES)) {

@@ -3,7 +3,7 @@
 // maximum or both"; the tower's Glaiver File starts at 700 SP of 700 and halves every gain).
 
 import type { GameData, StageSp } from "@efsim/engine";
-import type { LogFixture } from "./zmdlogs.ts";
+import type { LogFixture, LogHit, StageFactor } from "./zmdlogs.ts";
 import { fixtureData } from "./fixturedata.ts";
 
 /** The provenance note the importer writes (logs.ts importBattle: the log's dungeonContextId). */
@@ -41,4 +41,22 @@ export function fixtureStageSp(data: GameData, fx: Pick<LogFixture, "enemy" | "p
   data = fixtureData(data, fx);
   const stage = fixtureStage(data, fx);
   return stage !== undefined ? data.stageSp?.[stage] : undefined;
+}
+
+/** A logged hit (its ms and Stagger bar), or a moment of the replay (ms), for the stage's factor there (stageFactorAt). */
+export type StageMoment = number | Pick<LogHit, "t" | "poise">;
+
+/**
+ * The fixture's stage factor entry (LogFixture.stageFactors) at a logged hit or a replay moment (ms), or none: every
+ * entry covers [from, to); a break phase's (`endsAtBreak`: Hard 11's ×0.1, which its boss's born buff ends at the
+ * Stagger break, abilityEvent 21: packages/data stageRules.ts loadBreakPhases) covers its `to` too for a logged hit
+ * that lists a Stagger bar there: the breaking hit (c627 59.23 s, Arcane's seal 706 for the replay's 7,058; 8bca 69.84
+ * s, Liino's bomb 4,425 for 44,248; c6d8 75.59 s, Zhuang Fangyi's attack 5), not the hits of that ms that list none
+ * (c627's four Tangtang hits there read ×1.3, the Stagger's: after the break; 8bca's Arcane attack 1 and Combustion
+ * tick ×1). The enginecheck.ts readers and the views' take it from here, never their own window test.
+ */
+export function stageFactorAt(fx: Pick<LogFixture, "stageFactors">, at: StageMoment): StageFactor | undefined {
+  const t = typeof at === "number" ? at : at.t;
+  const breaking = typeof at !== "number" && at.poise !== undefined && at.poise !== null;
+  return fx.stageFactors?.find((w) => t >= w.from && (t < w.to || (w.endsAtBreak !== undefined && t === w.to && breaking)));
 }
