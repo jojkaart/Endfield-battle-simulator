@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { changedFunctions, declaredIn, FAMILIES, familyCounts, isCode, leadFiles, parseSplit, splitSpans, unclaimedFiles } from "../scripts/lead-files.ts";
+import { changedFunctions, declaredIn, FAMILIES, familyCounts, isCode, leadFiles, parseSplit, splitSpans, unclaimedFiles, unheldFamilyFiles } from "../scripts/lead-files.ts";
 import { ROOT } from "./logverdicts.ts";
 
 describe("lead-files", () => {
@@ -42,6 +42,13 @@ describe("lead-files", () => {
     const free = [["packages/logs/src/landingpairs.ts", 4], ["packages/logs/src/holds.ts", 3], ["tests/x.test.ts", 2], ["packages/logs/src/replayrun.ts", 1]] as [string, number][];
     expect(unclaimedFiles(free, split)).toEqual([["packages/logs/src/landingpairs.ts", 4], ["packages/logs/src/replayrun.ts", 1]]);
     expect(FAMILIES["replay"]).toContain("packages/logs/src/landingpairs.ts");
+    // Round 29 (the round-30 team-buffs report point 2): the replay and placement files nobody holds, whatever the history.
+    const unheld = unheldFamilyFiles([{ files: ["packages/logs/src/buffreplay.ts", "packages/logs/src/logcasts.ts"] }]);
+    expect(unheld).toContain("packages/logs/src/castassembly.ts");
+    expect(unheld).toContain("packages/logs/src/replaysteps.ts");
+    expect(unheld).not.toContain("packages/logs/src/buffreplay.ts");
+    expect(unheld).not.toContain("packages/logs/src/logcasts.ts");
+    expect(unheld).not.toContain("packages/logs/src/holds.ts");
   });
 });
 
