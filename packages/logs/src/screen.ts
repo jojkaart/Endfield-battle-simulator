@@ -13,7 +13,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { GameData } from "@efsim/engine";
 import { versionOfTime } from "@efsim/data";
-import { ENDMIN_VIRTUAL, enemiesHit, rosterOddities, rosterOperator } from "./zmdlogs.ts";
+import { ENDMIN_VIRTUAL, enemiesHit, rosterOddities, rosterOperator, zmdlogsHits } from "./zmdlogs.ts";
 import { missingEnemyFacts } from "./enemyfacts.ts";
 import { logFixtureFiles, refuseHoldout } from "./logs.ts";
 
@@ -88,6 +88,15 @@ function enemiesOf(detail: unknown): string[] {
   }
 }
 
+/** How many of a detail's damage events dealt Stagger (LogHit.poise), or null where its hits can't be read. */
+function staggerHitCount(detail: unknown): number | null {
+  try {
+    return zmdlogsHits(detail).filter((h) => h.poise !== undefined).length;
+  } catch {
+    return null;
+  }
+}
+
 /** The development fixture a battle already is (its dir and file name), or null. */
 export function existingFixture(battleId: string, root?: string): string | null {
   const id = `zmdlogs-${battleId.replace(/^btl_upload_/, "")}`;
@@ -124,6 +133,11 @@ export function screenDetail(data: GameData, battleId: string, detail: unknown, 
   const boss = typeof battle["bossKey"] === "string" ? battle["bossKey"] : null;
   const missing = boss ? missingEnemyFacts(data, boss) : ["no boss in the detail"];
   add("enemy", boss !== null && data.enemies[boss] !== undefined, boss === null ? "no boss in the detail" : missing.length ? `${boss}: ${missing.join("; ")}` : `${boss}: in the data, with rank, Stagger nodes and super armor`);
+  // Round 30 (the round-31 Tangtang report point 4): a log without a hit with Stagger (94e2: Ruan Yi's guard) names
+  // the controlled operator only by a controlled-only trigger's landing, else the replay falls back to every basic
+  // cast's operator controlled.
+  const staggered = staggerHitCount(detail);
+  add("control", staggered === null ? null : staggered > 0, staggered === null ? "the hits couldn't be read" : staggered > 0 ? `${staggered} hit(s) with Stagger (a basic one names the controlled operator)` : "no hit with Stagger (a guard?): the controlled operator only from a controlled-only trigger's landing, else every basic cast's operator taken as controlled (Final Strike triggers, SP, poise)", false);
   const ms = typeof battle["durationMs"] === "number" ? battle["durationMs"] : null;
   add("length", ms === null ? null : ms >= SCREEN_LENGTH_S[0] * 1000 && ms <= SCREEN_LENGTH_S[1] * 1000, ms === null ? "no length" : `${(ms / 1000).toFixed(1)} s (${SCREEN_LENGTH_S[0]}–${SCREEN_LENGTH_S[1]} s)`, false);
   add("clear", battle["clearFlag"] === true, battle["clearFlag"] === true ? "a clear" : "not a clear (the enemy's level from the stage only)", false);

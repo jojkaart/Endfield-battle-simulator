@@ -2,7 +2,7 @@
 // at its finale's landing, and a Vocalist beat logged with her ultimate at its stop's end.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { checkLog, logBuffReplay, readLogFixture } from "@efsim/cli";
+import { checkLog, logBuffReplay, readLogFixture, replayView } from "@efsim/cli";
 
 const data = loadGameData();
 const LI = "chr_0035_liino";
@@ -28,5 +28,16 @@ describe("A Vocalist beat logged at the ms of Liino's ultimate event, at that ul
     const at = (c: { readonly start: number }) => c.start > 46000 && c.start < 49500;
     expect(replay.made.filter((m) => m.cast.operator === LI && m.skillId === `${LI}_normal_skill` && at(m.cast))).toHaveLength(0);
     expect(replay.skipped.filter((x) => x.cast.operator === LI && x.cast.skillId === `${LI}_normal_skill` && at(x.cast))).toHaveLength(1);
+  });
+
+  // Round 30 (the round-31 Liino report point 2): the skip is that event's (ReplayedCast.event), so the EVENT line names
+  // it and not the 43.37 s event's skip, and the SKIP line says both times.
+  it("its skip carries its event's time, and the views pair them by it", () => {
+    const fx = pending("af7ca2c6337c");
+    const { replay } = logBuffReplay(data, fx);
+    const skip = replay.skipped.find((x) => x.cast.operator === LI && x.cast.skillId === `${LI}_normal_skill` && x.cast.start > 46000 && x.cast.start < 49500);
+    expect(skip?.cast.event).toBe(49158);
+    const text = replayView(data, fx, { from: 43000, to: 50000, operators: [LI] });
+    expect(text).toMatch(/SKIP {3}Liino normal_skill \(logged at 49\.16, made at 46\.60\)/);
   });
 });

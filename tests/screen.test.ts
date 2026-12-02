@@ -30,6 +30,14 @@ describe("zmdlogs screen (screen.ts screenDetail)", () => {
     expect(screenLines(bad).join("\n")).toMatch(/NO {2}levels +not level 90: Laevatain 80/);
   });
 
+  // Round 30 (the round-31 Tangtang report point 4): 94e2 has no hit with Stagger, and the replay's control fell back.
+  it("flags a log without a hit with Stagger (preferred, not required)", () => {
+    const row = screenDetail(data, "btl_upload_aaaaaaaaaaaa", candidate(), { uploads: new Map(), fixture: null });
+    expect(row.checks.find((c) => c.rule === "control")).toMatchObject({ ok: false, required: false });
+    expect(row.verdict).toBe("usable");
+    expect(screenLines(row).join("\n")).toMatch(/NO {2}control +no hit with Stagger \(a guard\?\): .*every basic cast's operator taken as controlled/);
+  });
+
   // Round 26 (the Purrchena report point 2): 99fb's Purrchena was exported at level 1 with the only weapon level set.
   it("flags a roster entry shaped unlike the others", () => {
     const entry = (op: string, level: number, weapon: Record<string, unknown>) => ({ characterKey: op, characterLevel: level, skills: [{ level: 9 }], weapon: { weaponTemplate: "wpn_sword_0006", ...weapon } });
