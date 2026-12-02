@@ -1580,8 +1580,12 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
         // not on an earlier slot of its key whose hits deal none (af7ca2c6337c: Kay's battle skill before the log's
         // first hit, its frame-6 leap unlogged, its frame-48 bash logged at 1.72 s with Stagger 10 and the bash's value,
         // ×4 the leap's: on the leap's slot the cast started 1.6 s late, her 2.73 s combo cut the bash, and with it the
-        // Nature Infliction Arcane's 4.28 s battle skill burst). split:staggered-first
-        const staggered = joined === null && !jumped && h.poise !== undefined && s && !(s[0]?.hits.some((k) => k.poise !== undefined) ?? true) ? s.findIndex((x) => x.hits.some((k) => k.poise !== undefined)) : -1;
+        // Nature Infliction Arcane's 4.28 s battle skill burst). Only a landing with no other of its operator's key within
+        // the skill's whole action after it: a cast whose later landings the log has shows its first slot by them, and
+        // the log's Stagger bar may stand on another hit of its ms (9a8097fcf351 34.94 s: Si's combo, its first slash
+        // logged with the bar, ten more after it). split:staggered-first
+        const alone = !fx.hits.some((x) => x !== h && x.operator === h.operator && x.event === h.event && x.t >= h.t && x.t - h.t <= msOf(data.skills[g.skillId]?.timing?.durationFrames ?? 0));
+        const staggered = joined === null && !jumped && g.kind !== null && alone && h.poise !== undefined && s && !(s[0]?.hits.some((k) => k.poise !== undefined) ?? true) ? s.findIndex((x) => x.hits.some((k) => k.poise !== undefined)) : -1;
         const firstIndex = jumped?.index ?? (staggered > 0 ? staggered : 0);
         const first = s?.[firstIndex];
         // Why it didn't join the running cast that still had slots to come, where that cast could still be running (within
