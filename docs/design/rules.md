@@ -722,8 +722,10 @@ id, test, question, default, readings }]` on the kit, and a trigger with
 action with one (round 31, the round-32-control-end report point 4: a
 reading that changes one action stays one line, not a duplicated trigger;
 under another reading the action is marked `off` and skipped, the others
-keep their places: Tangtang's stare, its freezing apply and the dive's
-8-frame aura). The scenario's
+keep their places: Tangtang's stare and its freezing apply; the dive's
+8-frame aura stays a trigger of its own, since a trigger's events set
+off other triggers before the next trigger of the same event acts, and
+as the dive trigger's last action it would act before them). The scenario's
 `options.assume` chooses readings (`createContext` keeps the triggers and
 actions of the chosen ones, each assumption's default otherwise). The first one is
 Si's `si-haste-every-end` (test 109): `data` (the default: the Haste only
