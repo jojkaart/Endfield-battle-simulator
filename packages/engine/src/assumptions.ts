@@ -299,6 +299,16 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
     },
   },
   {
+    id: "physical-freeze",
+    question: "Does the layer-1 TimeDilationAction a Crush, a Breach or a Shatter runs at its start (buff_physical_do_crushed, buff_physical_do_fracture, buff_physical_handle_cryst_break: curve interrupt_weakness on the enemy and the status's source, 0.1 / 0.25 / 0.5 / 0.65 s by the stacks consumed, 2 / 6 / 11 / 14 frames held) hold a clock (timeline/actions.ts runTriggers, clock.ts dilateClocks)?",
+    default: "none",
+    readings: {
+      none: "no clock: the enemy's animation only, as the Stagger Node's dilation of the same slot and priority (buff_common_mini_poise_break) holds no clock the logs show; the attacker's next press comes as soon after a 4-stack Crush as without it (scripts/probes/freezes/attacker-next.ts)",
+      enemy: "the enemy's own clock and the debuffs on it, as a freeze holds them (not a control: control-immune enemies too)",
+      both: "the enemy's and the attacker's (her current action, her next press, her hits on the way), as Typhoeus's layer-0 hit-stop holds both",
+    },
+  },
+  {
     id: "follower-reach",
     question: "How often does a projectile an operator launches off the field, aimed by no press of hers (KitHit.followsControlled: Liino's song beats and finale), reach the enemy, as she follows the controlled operator (timeline/reach.ts)? TimelineOptions.reachShare, when set, takes the place of any reading.",
     default: "logged",

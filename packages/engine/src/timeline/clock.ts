@@ -565,6 +565,27 @@ export function dilateClocks(ctx: TimelineContext, st: TimelineState, operator: 
   return out;
 }
 
+/** PROTOTYPE: the interrupt_weakness curve's scales by count (0–4), sampled mid-frame (scratch/phys-curve.ts). */
+const PHYSICAL_FREEZE_SCALES: readonly (readonly number[])[] = [
+  [0.01, 0.14, 0.59],
+  [0.01, 0.14, 0.59],
+  [0.0, 0.01, 0.04, 0.09, 0.19, 0.34, 0.55, 0.83],
+  [0.0, 0.0, 0.01, 0.02, 0.03, 0.06, 0.09, 0.14, 0.19, 0.27, 0.36, 0.46, 0.59, 0.74, 0.91],
+  [0.0, 0.0, 0.01, 0.01, 0.02, 0.03, 0.05, 0.07, 0.1, 0.14, 0.18, 0.23, 0.3, 0.37, 0.46, 0.55, 0.66, 0.79, 0.93],
+];
+
+/**
+ * A Crush's, a Breach's or a Shatter's own dilation (engine assumption `physical-freeze`): what it holds, or null.
+ */
+export function physicalFreeze(ctx: TimelineContext, e: { readonly kind: string; readonly status?: string; readonly level?: number }): { readonly scales: readonly number[]; readonly operator: boolean; readonly target: boolean } | null {
+  const reading = engineReading(ctx.scenario, "physical-freeze");
+  if (reading === "none") return null;
+  const physical = e.kind === "physical" && (e.status === "crush" || e.status === "breach");
+  if (!physical && e.kind !== "shatter") return null;
+  const scales = PHYSICAL_FREEZE_SCALES[Math.max(0, Math.min(4, e.level ?? 0))] as readonly number[];
+  return { scales, operator: reading === "both", target: true };
+}
+
 /** The current target's own clock and the debuffs on it held `n` frames from `frame` (freezeEnemy, dilateClocks). */
 function holdEnemy(ctx: TimelineContext, st: TimelineState, frame: number, n: number): TimelineState {
   if (n <= 0) return st;
