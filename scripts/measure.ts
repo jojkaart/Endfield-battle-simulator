@@ -22,6 +22,9 @@
 //   --base <ref>        measure <ref>'s code too, on the same logs, and compare the two measurements (A/B of two
 //                       commits' code, whatever their committed snapshots say)
 //   --with <operator>   only logs whose team has it (operator id, or part of the id or name; repeatable: any of them)
+//   --enemy <id>        only logs against that enemy (its id or part of it, e.g. hdg011 or eny_0090; repeatable: any
+//                       of them): a stage or enemy change's first answer (round 31, the round-32-stages report point
+//                       4); a long queue names it for a diff that names enemy ids (narrowerLines)
 //   --logs <id,…>       only these logs (ids or unique parts of them; never a hold-out)
 //   --several-targets   only the logs whose fixture is marked severalTargets (the several-targets row: 6339, 7b54,
 //                       9c6e at round 20), for a change gated on the mark; the final measure stays full (round 20,
@@ -310,6 +313,8 @@ function costs(tree: string, keys: readonly string[]): Map<string, number> {
 /** The teams of the logs (operator ids), read from the fixtures themselves. */
 const teamOf = (tree: string, key: string) => (JSON.parse(readFileSync(join(tree, "fixtures", key), "utf8")) as { team: { operator: string }[] }).team.map((b) => b.operator);
 /** Whether a log's fixture is marked severalTargets (measure --several-targets). */
+/** A fixture's enemy id (its `enemy.id`; "" without one). */
+const enemyOf = (tree: string, key: string) => (JSON.parse(readFileSync(join(tree, "fixtures", key), "utf8")) as { enemy?: { id?: string } }).enemy?.id ?? "";
 const severalTargetsOf = (tree: string, key: string) => (JSON.parse(readFileSync(join(tree, "fixtures", key), "utf8")) as { severalTargets?: unknown }).severalTargets !== undefined;
 
 /**
@@ -326,6 +331,7 @@ export function measureOptions(argv: readonly string[]) {
       "against-snapshots": { type: "boolean", default: false },
       base: { type: "string" },
       with: { type: "string", multiple: true, default: [] },
+      enemy: { type: "string", multiple: true, default: [] },
       logs: { type: "string", multiple: true, default: [] },
       "several-targets": { type: "boolean", default: false },
       changed: { type: "string" },
@@ -499,6 +505,7 @@ async function main(argv: string[]): Promise<number> {
     const matches = (op: string) => values.with.some((w) => op === w || op.includes(w) || (ops[op]?.name ?? "").toLowerCase().includes(w.toLowerCase()));
     keys = keys.filter((k) => teamOf(tree, k).some(matches));
   }
+  if (values.enemy.length) keys = keys.filter((k) => enemyMatches(enemyOf(tree, k), values.enemy));
   if (values.changed === "placement") {
     const other = baseTree ?? resolve(ROOT, "scratch/at", git(["rev-parse", "--short=9", "--verify", `${against}^{commit}`]));
     if (!baseTree) atCommit(against, other);
@@ -983,8 +990,18 @@ export const LONG_WAIT_MS = 20 * 60_000;
 export function narrowerLines(waitMs: number, argv: readonly string[], diff: string, logs: readonly { readonly key: string; readonly text: string }[]): string[] {
   if (waitMs < LONG_WAIT_MS) return [];
   const has = (name: string) => argv.some((a) => a === `--${name}` || a.startsWith(`--${name}=`));
-  if (has("logs") || has("with") || has("several-targets") || has("changed")) return [];
+  if (has("logs") || has("with") || has("enemy") || has("several-targets") || has("changed")) return [];
   const wait = `measure: the test lock's queue is estimated at ~${Math.round(waitMs / 60_000)} min`;
+  // A change that names enemies and no kit (a stage rule, an enemy fact; round 31, the round-32-stages report point 4):
+  // the development logs against those enemies.
+  const enemies = enemyReach(diff);
+  if (enemies.length && !kitReach(diff)) {
+    const reached = logs.filter((l) => enemyMatches((JSON.parse(l.text) as { enemy?: { id?: string } }).enemy?.id ?? "", enemies)).map((l) => idOf(l.key).replace(/^zmdlogs-/, "").slice(0, 4));
+    if (reached.length) {
+      const now = reached.length <= SMALL_MEASURE_LOGS ? "runs at once, outside the lock" : `${reached.length} logs: still queued, but a fraction of the run`;
+      return [`${wait}; the change names the enemies ${enemies.join(", ")}, fought in ${reached.length} development log(s): \`npm run measure -- --enemy ${enemies.join(" --enemy ")}\` (${now}; \`--logs ${reached.join(",")}\` for the development logs alone), then the full measure once at the end (the hold-outs)`];
+    }
+  }
   const kits = kitReach(diff);
   if (kits) {
     const reached = logs.filter((l) => teamReaches(l.text, kits)).map((l) => idOf(l.key).replace(/^zmdlogs-/, "").slice(0, 4));
@@ -996,6 +1013,21 @@ export function narrowerLines(waitMs: number, argv: readonly string[], diff: str
   return [`${wait}; a first look can run at once: \`--logs a,b,c\` (at most ${SMALL_MEASURE_LOGS} logs, outside the lock), or \`--changed placement\` (only the logs whose casts moved); the full measure once at the end`];
 }
 
+/** Whether an enemy id matches one of `wanted` (an id or part of one). */
+export function enemyMatches(id: string, wanted: readonly string[]): boolean {
+  return id !== "" && wanted.some((w) => id === w || id.includes(w));
+}
+
+/** The enemy ids (`eny_0090_wgabyss_hdg011`) a diff's changed lines name, sorted, without the BuffData prefix. */
+export function enemyReach(diff: string): string[] {
+  const ids = new Set<string>();
+  for (const line of diff.split("\n")) {
+    if (!/^[-+]/.test(line) || /^(?:---|\+\+\+) /.test(line)) continue;
+    for (const m of line.matchAll(/(?<![a-z0-9])eny_\d{4}_[a-z0-9]+(?:_[a-z]*\d+[a-z0-9]*)?/g)) ids.add(m[0]);
+  }
+  return [...ids].sort();
+}
+
 /**
  * A measure's job name in the test lock's history, by its shape (round 25: every measure shared one median, 4 to 22
  * min, so a variant run's wait estimate behind it was off by its size): `measure.ts` plus ` split`, ` variants`
@@ -1003,7 +1035,7 @@ export function narrowerLines(waitMs: number, argv: readonly string[], diff: str
  */
 export function measureLabel(argv: readonly string[]): string {
   const has = (name: string) => argv.some((a) => a === `--${name}` || a.startsWith(`--${name}=`));
-  return ["measure.ts", ...(has("split") ? ["split"] : []), ...(has("variant") || has("variant-patch") ? ["variants"] : []), ...(has("logs") || has("with") || has("several-targets") ? ["some logs"] : []), ...(has("hits") ? ["hits"] : [])].join(" ");
+  return ["measure.ts", ...(has("split") ? ["split"] : []), ...(has("variant") || has("variant-patch") ? ["variants"] : []), ...(has("logs") || has("with") || has("enemy") || has("several-targets") ? ["some logs"] : []), ...(has("hits") ? ["hits"] : [])].join(" ");
 }
 
 /** The most work (CPU seconds on one worker, by tests/slow/pending-costs.json) a measure may have left to run outside the lock. */
@@ -1019,7 +1051,7 @@ export const KEPT_MEASURE_SECONDS = 20;
  */
 export function keptMeasure(argv: readonly string[]): string | null {
   const has = (name: string) => argv.some((a) => a === `--${name}` || a.startsWith(`--${name}=`));
-  if (["variant", "variant-patch", "patch", "set", "split", "changed", "live", "with", "several-targets", "fresh"].some(has)) return null;
+  if (["variant", "variant-patch", "patch", "set", "split", "changed", "live", "with", "enemy", "several-targets", "fresh"].some(has)) return null;
   const { values } = measureOptions(argv);
   const code = values.at ?? values.snapshot;
   if (!code) return null;

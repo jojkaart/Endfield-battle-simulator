@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimateWait, expectedMs, FAIR_MS, historyReport, jobLabel, limitAdvice, mayGo, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, runSchedule, SINGLE_SLOTS, statusLines, waitingFor, waitOverlaps, type LockKind, type Ticket } from "../scripts/testlock.ts";
+import { estimateWait, expectedMs, FAIR_MS, historyReport, jobLabel, limitAdvice, mayGo, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, queueTotalLines, runSchedule, SINGLE_SLOTS, statusLines, waitingFor, waitOverlaps, type LockKind, type Ticket } from "../scripts/testlock.ts";
 import { batchWarning } from "../scripts/with-lock.ts";
 
 const MIN = 60_000;
@@ -212,5 +212,17 @@ describe("with-lock's batch warning", () => {
     expect(batchWarning(["bash", "-c", "sleep 1"])).toBe("");
     expect(batchWarning(["bash", "-c", "a; b"])).toMatch(/inline batch/);
     expect(batchWarning(["node", "scripts/measure.ts"])).toMatch(/takes the test lock itself/);
+  });
+});
+
+// Round 31 (the round-32-kay report point 4): --status ends with what a measure queued now waits, and this worktree's tickets.
+describe("the queue as a whole", () => {
+  it("says a measure's wait and run, and when this worktree queued several", () => {
+    const ts = [ticket(1, "short", 0, 0, { worktree: "me" }), ticket(2, "short", 1, undefined, { worktree: "me" }), ticket(3, "premerge", 2, undefined, { worktree: "other" })];
+    const [line] = queueTotalLines(ts, { waitMs: 12 * 60_000, runMs: 5 * 60_000 }, "me");
+    expect(line).toContain("A measure queued now: waits ~12 min, then runs ~5 min.");
+    expect(line).toContain("This worktree has 2 tickets queued");
+    expect(queueTotalLines(ts, { waitMs: 0, runMs: 60_000 }, "other")[0]).not.toContain("This worktree");
+    expect(queueTotalLines(ts, null, "me")).toEqual([]);
   });
 });
