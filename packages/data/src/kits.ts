@@ -15,6 +15,7 @@ import { attachedModifierBuffs, cooldownTimers, isSkillFileListed, projectileSki
 import { buffFilePath, isBuffFileListed, readBuffFile, skillAttachedEffects, type RawBuffFile } from "./buffData.ts";
 import { buffTagFilter, SHIELD_TAG } from "./buffTags.ts";
 import { versionCache } from "./versions.ts";
+import { schemaErrorText } from "./schemaErrors.ts";
 import { Attr, attrFeedsZone, attrModifier, buffAttrHasEffect, buffReach, type BuffCategory, type TriggerOn, type KitBuffModifier, ELEMENTS, isStatusEventKey, predicateRefs, predicateValues, valueRefs, allActions, STATUS_EVENTS, triggerSkillId, type KitHit, type Effect, valueKeys, type BuffApplication, type KitTrigger, type KitAssumption, type TriggerAction, type KitBuff, type Predicate, type ValueExpr, type KitApplication, type LandedCount, type FollowerShares, type StatusTweak, type StackDef, type StackRequirement, type Element, type EquipmentKit, type Kits, type OperatorKit, type SkillData, type SkillType, type Zone } from "@efsim/engine/core";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -1308,7 +1309,7 @@ let validatorCache: ReturnType<typeof validator> | undefined;
 export function loadOperatorKitFile(data: KitData, file: string, raw: unknown, options: KitLoadOptions = {}): OperatorKit[] {
   const v = (validatorCache ??= validator());
   if (!v.kit) throw new Error("kit schema not registered");
-  if (!v.kit(raw)) throw new Error(`kits/operators/${file}: ${v.ajv.errorsText(v.kit.errors)}`);
+  if (!v.kit(raw)) throw new Error(`kits/operators/${file}: ${schemaErrorText(v.kit.errors, raw)}`);
   const kit = raw as RawKit;
   return [loadOperatorKit(data, file, kit, options), ...(kit.variants ?? []).map((variant) => loadOperatorKit(data, `${variant.operator}.json`, variantOf(kit, variant), options))];
 }
@@ -1367,7 +1368,7 @@ export function loadKits(data: KitData, dir: string = KITS, olderVersion = false
   const edir = join(dir, "equipment");
   for (const file of existsSync(edir) ? readdirSync(edir).filter((f) => f.endsWith(".json")).sort() : []) {
     const raw = readJson(join(edir, file));
-    if (!v.equipment(raw)) throw new Error(`kits/equipment/${file}: ${v.ajv.errorsText(v.equipment.errors)}`);
+    if (!v.equipment(raw)) throw new Error(`kits/equipment/${file}: ${schemaErrorText(v.equipment.errors, raw)}`);
     const owner = (raw as RawEquipmentKit).equipment;
     if (olderVersion && !data.weapons[owner] && !data.gearSets[owner]) continue;
     const kit = loadEquipmentKit(data, file, raw as RawEquipmentKit);

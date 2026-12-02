@@ -18,6 +18,6 @@ import { printHelp } from "./usage.ts";
 export const ANSWER_FORMAT = 1;
 
 /** The git blob id of the scripts/measure-worker.ts this format was last checked against (tests/answer-cache.test.ts). */
-export const WORKER_BLOB = "10d4f8bd415017a18d13e8262d1426e75011e3d4";
+export const WORKER_BLOB = "e9a825a16ea033c540daf3fe876433a9d26ee7c7";
 
 if (process.argv[1]?.endsWith("measure-format.ts")) printHelp(process.argv.slice(2), import.meta.url);

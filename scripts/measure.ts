@@ -387,6 +387,15 @@ export function measureOptions(argv: readonly string[]) {
   return { values, workers };
 }
 
+/** The summaries written so far and the run's folder: what the entry point prints when a later part of the run fails. */
+let finished: { readonly lines: readonly string[]; readonly out: string } | undefined;
+
+/** The lines a failed run prints before its error: the summaries of the variants that finished (none: nothing). */
+export function finishedLines(lines: readonly string[], out: string): string[] {
+  if (!lines.length) return [];
+  return ["", `measure: a later part of the run failed (below); what finished before it (also in ${join(out, "summary.txt")}):`, "", ...lines, ""];
+}
+
 async function main(argv: string[]): Promise<number> {
   const { values, workers } = measureOptions(argv);
   const say = (l: string) => process.stdout.write(l + "\n");
@@ -630,6 +639,9 @@ async function main(argv: string[]): Promise<number> {
   let refTree = baseTree;
   let refLabel = values.base ?? against;
   const allLines: string[] = [];
+  // What a later failure prints first (round 31, the round-32-control-end report point 2: variant 1's results were
+  // left without a summary when variant 2's kit failed to load).
+  finished = { lines: allLines, out };
   // With --variant: the same code under --assume alone, each variant's summary also against it (placement-leads report
   // point 3: a first --variant run compared against the snapshots mixed the tree's own change into each variant's).
   let plain: Snapshots | undefined;
@@ -2088,13 +2100,16 @@ export async function treeKitProblem(files?: readonly string[]): Promise<string 
  * Why a --patch or --variant-patch of operator kit files fails the kit loader's checks, or null (round 26, round 25's
  * own report point 2: a Si kit variant was refused by the kit cross-check only after the plain tree's 2.5-min run):
  * the patched kits loaded and checked as `efsim --kit` loads one (@efsim/data withKitFiles), against the newest game
- * version, in seconds at queue time. `source(f)`: a kit file's text in the code measured. Other diffs (code, equipment
- * kits): null, checked when the run loads them.
+ * version, in seconds at queue time. `source(f)`: a kit file's text in the code measured. A diff that edits code beside
+ * operator kits (round 31, the round-32-control-end report point 2: a variant patch's kit action with a `note` failed
+ * after the first variant's run): the patched kits against the patched schema (schemaPatchProblem), the loader's own
+ * checks when the run loads them. Other diffs: null.
  */
 export async function kitPatchProblem(flag: string, file: string, source: (f: string) => string): Promise<string | null> {
   const diff = readFileSync(resolve(file), "utf8");
   const kits = kitReach(diff);
   const files = [...diff.matchAll(/^\+\+\+ (?:b\/)?(packages\/data\/kits\/operators\/\S+\.json)$/gm)].map((m) => m[1] as string);
+  if (!kits && files.length) return schemaPatchProblem(flag, file, files, source);
   if (!kits || !files.length) return null;
   const dir = mkdtempSync(join(tmpdir(), "efsim-kit-patch-"));
   try {
@@ -2111,6 +2126,44 @@ export async function kitPatchProblem(flag: string, file: string, source: (f: st
       return `measure: ${flag} ${file}: the patched kit fails the kit loader's checks (as \`efsim --kit\` loads it), so its run would fail after the plain tree's: ${e instanceof Error ? e.message : String(e)}`;
     }
     return null;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** The kit schema's file (schemas/kit.schema.json) and its id, which the patched kits are checked against. */
+const KIT_SCHEMA = "schemas/kit.schema.json";
+
+/**
+ * Why a patch's operator kit files fail the kit schema as the patch leaves it (schemas/kit.schema.json, patched where
+ * the patch edits it), or null: kitPatchProblem's check of a patch that edits code too, whose loader can't be run
+ * before the run builds that code. Errors in words (packages/data schemaErrors.ts).
+ */
+async function schemaPatchProblem(flag: string, file: string, files: readonly string[], source: (f: string) => string): Promise<string | null> {
+  const dir = mkdtempSync(join(tmpdir(), "efsim-kit-schema-"));
+  try {
+    for (const f of [...files, KIT_SCHEMA]) {
+      mkdirSync(dirname(join(dir, f)), { recursive: true });
+      let text = "";
+      try {
+        text = source(f);
+      } catch {
+        // a kit file new in the patch: it starts empty
+      }
+      writeFileSync(join(dir, f), text);
+    }
+    const applied = spawnSync("git", ["apply", "--include=packages/data/kits/operators/*", `--include=${KIT_SCHEMA}`, resolve(file)], { cwd: dir, encoding: "utf8" });
+    if (applied.status !== 0) return null; // patchProblem says why
+    const { Ajv2020 } = await import("ajv/dist/2020.js");
+    const { schemaErrorText } = await import("../packages/data/src/schemaErrors.ts");
+    const ajv = new Ajv2020({ allErrors: true, strict: true });
+    const check = ajv.compile(JSON.parse(readFileSync(join(dir, KIT_SCHEMA), "utf8")) as object);
+    const bad: string[] = [];
+    for (const f of files) {
+      const raw = JSON.parse(readFileSync(join(dir, f), "utf8")) as unknown;
+      if (!check(raw)) bad.push(`${f}: ${schemaErrorText(check.errors, raw)}`);
+    }
+    return bad.length ? `measure: ${flag} ${file}: the patched kit fails the kit schema (as the patch leaves it), so its run would fail after its start: ${bad.join("; ")}` : null;
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -2334,6 +2387,14 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         process.exitCode = code;
       },
       (e: unknown) => {
+        if (finished?.lines.length) {
+          try {
+            writeFileSync(join(finished.out, "summary.txt"), finished.lines.join("\n") + "\n");
+          } catch {
+            // the folder went: the lines are printed all the same
+          }
+          for (const l of finishedLines(finished.lines, finished.out)) process.stdout.write(l + "\n");
+        }
         process.stderr.write(`measure: ${e instanceof Error ? e.message : String(e)}\n`);
         endRun("measure", "fail");
         process.stdout.write("EFSIM-DONE measure fail\n");

@@ -7,6 +7,7 @@
 // commit with packages/logs, 2026-11-16 on).
 
 import { createHash } from "node:crypto";
+import { existsSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parentPort, workerData } from "node:worker_threads";
@@ -159,6 +160,15 @@ export interface NegativeCount {
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- the tree's own modules, of whatever commit: typed loosely */
 const { tree, assume } = workerData as { tree: string; assume?: Record<string, string> };
+// The tree's packages import each other through its node_modules/@efsim links: one missing or pointing elsewhere
+// reads another checkout's code (round 31, the round-32-control-end report point 2: a variant run was suspected of
+// reading the live tree; this makes that impossible to happen silently).
+for (const p of ["engine", "data", "logs"]) {
+  if (!existsSync(join(tree, "packages", p))) continue;
+  const link = join(tree, "node_modules", "@efsim", p);
+  const to = existsSync(link) ? realpathSync(link) : null;
+  if (to !== realpathSync(join(tree, "packages", p))) throw new Error(`${tree}: @efsim/${p} ${to ? `resolves to ${to}, another checkout's code` : "isn't linked, so it resolves to a parent checkout's code"}: run node scripts/setup-worktree.ts there (scripts/at-commit.ts does)`);
+}
 const logs: any = await import(pathToFileURL(join(tree, "packages/logs/src/index.ts")).href);
 const dataPkg: any = await import(pathToFileURL(join(tree, "packages/data/src/index.ts")).href);
 const data = dataPkg.loadGameData();
