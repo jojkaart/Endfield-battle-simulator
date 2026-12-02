@@ -131,17 +131,46 @@ frame 58 across Si's combo slow-down in 9a80).
 A later spend never shortens the pause after an earlier one.
 Curves: inline Unity curves are evaluated (Hermite); of the named ones only
 `ComboSkill` (0.01 for 40% of the duration, up to 1 at 93%, ramp taken as
-linear) and `RESETto1` are known. Not modelled yet: entity-layer
-dilation (Si's hit-stop on the enemy), hit-stop (attacker pauses of
-0.03–0.4 s on most basic attacks) and jumps (Ti3): their curves and
-target enums aren't in the data, or need in-game tests (18). One
-targeted layer-0 hit-stop is in a kit as frames: Typhoeus's 5th arrow
-(buff_chr_0034_typhoea_normal_skill_hitstop, effectTargets her and the
-target, 7.6 frames held) moves her hover's end and its burst 8 frames
-later (round 33; her next action isn't held: no kit action holds its
-own operator's clock). The log gives that arrow's ms anywhere inside
-the hit-stop; the log check takes its cast's start from the burst then
-(logcasts.ts `delayedStarts`).
+linear) and `RESETto1` are known. Not modelled yet: the attacker
+pauses of most basic attacks (HitStopAction, 0.03–0.4 s), the layer-1
+dilations a skill puts on its own caster (most ultimates' first frame,
+Avywenna's, Camille's, Purrchena's blocks) and on the hitter of a
+Crush, Fracture or shatter (buff_physical_do_crushed and kin: 0.1–0.65 s
+at scale 0 on the enemy and the source), and jumps (Ti3).
+**Hit-stops** (round 34; TriggerAction `timeDilation`, clock.ts
+`dilateClocks`): a kit names the BuffData buff a hit creates and on whom
+(`self` or `target`); the loader reads its one TimeDilationAction's curve
+(sampled mid-frame as a slow-down's) and its effectTargets (targetSource
+4 the holder, 1 the source, 0 the context's target), and the engine
+holds each clock it names by the frames the curve takes (Σ 1 − scale),
+as a stop is held (shifted at its start, exact once it ends): the
+owner's own clock (its current action, so its next press; its hits on
+the way, its delayed actions, the buffs it alone holds; not its Arts
+Bursts), as a perfect dodge holds the dodger, and the enemy's (its
+timers, statuses per `freeze-ramp`, the debuffs on it, `stagger-freeze`),
+as a freeze does, what a running freeze holds counted once; it isn't a
+control, so a control-immune enemy is held too. The world's clock runs
+on. Typhoeus's 5th arrow (buff_chr_0034_typhoea_normal_skill_hitstop,
+created on her: 0.35 s at ×0.135 on her and her target, 8 frames held)
+holds her hover's end (frame 15 + 8), her shot's end and so her next
+press, and its burst's timer on the enemy (10 + 8); the trigger runs
+after the frame's hits (`afterHits` with `delay` 0: the projectile's
+hit-stop clip comes after its damage clip, so after the burst's
+landing). The logs: her next grounded attack after a 5th shot comes 25–36
+frames after the burst, 27–31 in most (unheld it could come 18–22 after
+it; scripts/probes/hitstop/next-press.ts). A delayed hit whose cast's
+hit-stop holds the enemy at its landing carries the held frames
+(KitHit.enemyHeld, derived by the loader), which the log check adds to
+its logged frame (logcasts.ts `loggedFrames`). The log gives that
+arrow's ms anywhere inside the hit-stop; the log check takes its cast's
+start from the burst then (logcasts.ts `delayedStarts`). The data's
+other two "hitstop" buffs aren't this: Si's
+(buff_chr_0036_jsspsi_normal_skill_hitstop) is her Immobilization, a
+layer-1 scale-0 dilation of the enemy alone (a control: the freeze
+below), and Last Rite's combo's (buff_chr_0026_lastrite_combo_skill_hitstop,
+2 s at scale 0 on her target, not a control) read as a 2 s hold of the
+enemy's clock made all her logs worse (docs/tried/2026-12-02-lastrite-combo-freeze-holds.diff):
+left out.
 **Haste** (attribute 92, `KeywordSpeedUpScalar`, which the data's
 SpeedupAction raises: Si's talent, Tangtang's water) doesn't play casts
 faster (a cast's frames are its skill frames: casting.ts `castSkill`): in the logs (in-game test 19,
