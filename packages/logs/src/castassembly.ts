@@ -412,6 +412,10 @@ const SLOT_SHOWS_MS = 3000;
 
 /** How far from a slot press's first landing the log has no hit by anyone for the press to be `unseen` (ms). */
 const QUIET_MS = 1000;
+/** How close two cast events are to be one flush of the log, and the world time a stop's-end event may lie past its placed cast (ms; withLoggedCasts). */
+const FLUSH_EVENT_MS = 50;
+/** How much log time an ultimate's event must lie after its placed cast to be read as logged at its stop's end (ms; withLoggedCasts). */
+const STOP_END_EVENT_MS = 1000;
 
 /** How far inside a stretch without logged hits (awayWindows) a slot press's first landing must be due for the press to be `unseen` (ms; as far as the replay leaves its own landings out there, enginecheck.ts AWAY_EDGE_MS). */
 const AWAY_INSIDE_MS = 300;
@@ -523,7 +527,21 @@ export function withLoggedCasts(casts: readonly ReplayedCast[], fx: Pick<LogFixt
     const away = awayWindows(fx).some((w) => w.from < lc.t && landsAt - w.from > AWAY_INSIDE_MS && w.to - landsAt > AWAY_INSIDE_MS);
     const unseen = shownElsewhere && Number.isFinite(landsAt) && (away || !fx.hits.some((h) => Math.abs(h.t - landsAt) <= QUIET_MS));
     const beforeHits = unseen && fx.hits.every((h) => h.t > lc.t);
-    const start = shownElsewhere ? lc.t : loggedCastStart(data, lc, skill.kind, fx.hits, stops);
+    // A hitless event of a skill a kit buff of its operator ticks as (KitBuff.ticksLoggedAs), at the very ms of its own
+    // operator's ultimate event logged at that ultimate's stop's end (its placed cast that stop's length of log time
+    // before it, no world time between): the log flushed both there, so the tick came as the ultimate was pressed, a
+    // frame before it, while the stance the ultimate ends was still on (af7ca2c6337c 49.16 s: Liino's Vocalist beat,
+    // due 3.3 s after the one at 43.36 s, logged with her ultimate pressed at 46.64 s; read at the event, after the
+    // ultimate had ended the stance, it was made as a battle-skill press: six projectiles and a volley the log never
+    // shows, 20% of her total there).
+    const flushedWith = !kit?.buffs.some((d) => d.ticksLoggedAs === lc.skill)
+      ? undefined
+      : casts.find((c) => {
+          if (c.operator !== lc.operator || c.kind !== "ultimate" || c.landings.length === 0) return false;
+          const ev = (fx.casts ?? []).find((o) => o.operator === lc.operator && o.skill === c.skillId && Math.abs(o.t - lc.t) <= FLUSH_EVENT_MS && near(c, o, c.skillId));
+          return ev !== undefined && ev.t - c.start >= STOP_END_EVENT_MS && worldMs(c.start, ev.t, stops) <= FLUSH_EVENT_MS;
+        });
+    const start = flushedWith ? flushedWith.start - 1000 / FPS : shownElsewhere ? lc.t : loggedCastStart(data, lc, skill.kind, fx.hits, stops);
     added.push({ operator: lc.operator, key: lc.skill, group: lc.skill, skillId: lc.skill, kind: skill.kind, start, lastHit: start, keepPrevious: false, landings: [], ...(shownElsewhere ? { slot: true as const } : {}), ...(shows.length ? { shows } : {}), ...(unseen ? { unseen: true as const } : {}), ...(beforeHits ? { beforeHits: true as const } : {}) });
   }
   return added.length ? withKeptPrevious([...casts, ...added]) : [...casts];

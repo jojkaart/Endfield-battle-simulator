@@ -1,0 +1,45 @@
+Held back 2026-12-02 (accuracy round 31, the Liino lead; enginecheck.ts and the readings' registry were not this
+agent's files): a replay-only landing of a `followsControlled` hit (Liino's song beats, first beat, finale) is left
+out of the fight totals, "out of reach": the log decides each, as it decides a chance roll (loggedChoices).
+
+Base: 88cd40515d78c199af3b1c5559afaa6fbe0c6a4a
+
+What it does: enginecheck.ts fightTotals: a landing no logged hit stands for (not capped, not a fixed hit's) whose
+KitHit has followsControlled goes to `uncounted` as "out of reach". Off the field Liino follows the controlled
+operator, so her soundwaves reach the enemy only when she is near it; no log records where she was but by the
+landing itself (every landing that dealt damage is logged). Engine assumption follower-reach's shares stay what a
+simulation expects of them. Her replay-only beats are the largest one-sided kind of her own error (+206 points
+summed over 28 fights at 63aa0c0; docs/open-problems.md "Liino's own damage error", round 31).
+
+Measured (`npm run measure -- --base HEAD --variant-patch` at c8f4bb6, the variant's own effect): development 9
+better (1d91 2.4 → 1.8%, 2ca3 3.1 → 2.0, 8bca 2.8 → 1.9, af7b 1.1 → 0.5, 8915 6.6 → 6.3, 4d60, 9090, 9d9b, d7fb), 2
+worse (1cd1 −2.2 → −2.9%, 9847 −1.2 → −1.4%: offsets undone, her matched parts run low there), mean |damage
+error| 1.5 → 1.4%; earlier 1 better (d9e5), 1 worse (4bfc −0.2 → −0.3%); several targets 9c6e −1.2 → −1.9%
+(offset undone: its log-only teammate landings); hold-outs 1 better, 1 worse (aggregates). No verdict moves (totals
+only).
+
+Why held back: it fits the log by construction (the previous Liino round declined it so), it needs a replay
+reading of its own (follower landings `logged` / `all`) in packages/engine/src/replay-assumptions.ts, another
+agent's file this round, and it is the lead's call whether the totals should read a projectile's reach from the
+log. Re-measure: `npm run measure -- --base HEAD --patch docs/tried/2026-12-02-follower-landings-from-log.diff`.
+
+diff --git a/packages/logs/src/enginecheck.ts b/packages/logs/src/enginecheck.ts
+index 98bb5ae..016059c 100644
+--- a/packages/logs/src/enginecheck.ts
++++ b/packages/logs/src/enginecheck.ts
+@@ -1018,6 +1018,15 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
+       uncounted.set(l, "away");
+       continue;
+     }
++    // A projectile its operator launches from where she stands (KitHit.followsControlled: Liino's song beats and
++    // finale) that no logged hit stands for: off the field she follows the controlled operator and the projectile
++    // reaches the enemy only when she is near it, which no log records but by the landing itself (every landing
++    // that dealt damage is logged), so the log decides each one as it decides a chance roll (loggedChoices):
++    // engine assumption follower-reach's shares are what a simulation expects of them.
++    if (!m && !capped && !fixedHit.has(l) && l.inputs?.kind === "hit" && l.inputs.hit.followsControlled !== undefined) {
++      uncounted.set(l, "out of reach");
++      continue;
++    }
+     // The enemy leaves with an away stretch's first logged hit (its last before the stretch): a landing no logged hit
+     // stands for at that hit's frame found no one, as one after a kill (pending/zmdlogs-4a64e58e75ad.json 29.15 s, Si's
+     // first life's end: Rossi's ultimate slash2, whose Seething Blood extra at the slash's ms every other slash2 has).
