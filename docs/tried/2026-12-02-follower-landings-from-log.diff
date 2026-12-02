@@ -1,0 +1,30 @@
+follower landings from log (2026-12-02): <one line: what it does>.
+
+Base: 88cd40515d78c199af3b1c5559afaa6fbe0c6a4a
+
+What it does: <the rule, the function, the reading>.
+
+Measured: <the summary's lines, development and hold-out>.
+
+Why dropped: <…>. What would make it work: <…>.
+
+diff --git a/packages/logs/src/enginecheck.ts b/packages/logs/src/enginecheck.ts
+index 98bb5ae..016059c 100644
+--- a/packages/logs/src/enginecheck.ts
++++ b/packages/logs/src/enginecheck.ts
+@@ -1018,6 +1018,15 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
+       uncounted.set(l, "away");
+       continue;
+     }
++    // A projectile its operator launches from where she stands (KitHit.followsControlled: Liino's song beats and
++    // finale) that no logged hit stands for: off the field she follows the controlled operator and the projectile
++    // reaches the enemy only when she is near it, which no log records but by the landing itself (every landing
++    // that dealt damage is logged), so the log decides each one as it decides a chance roll (loggedChoices):
++    // engine assumption follower-reach's shares are what a simulation expects of them.
++    if (!m && !capped && !fixedHit.has(l) && l.inputs?.kind === "hit" && l.inputs.hit.followsControlled !== undefined) {
++      uncounted.set(l, "out of reach");
++      continue;
++    }
+     // The enemy leaves with an away stretch's first logged hit (its last before the stretch): a landing no logged hit
+     // stands for at that hit's frame found no one, as one after a kill (pending/zmdlogs-4a64e58e75ad.json 29.15 s, Si's
+     // first life's end: Rossi's ultimate slash2, whose Seething Blood extra at the slash's ms every other slash2 has).
