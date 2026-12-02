@@ -920,7 +920,11 @@ export function controlledFromLog(placement: Placement, casts: readonly Replayed
  * under the trigger's own key): the logged Final Strike nearest the landing less its frame and the trigger's delay,
  * within TRIGGER_EVIDENCE_MS. 94e292004a54 logs no Stagger at all (Ruan Yi's guard): its Last Rite Mirage at 24.05 s
  * (`_phantom`, another holder's: frame 9) shows Arcane's attack 5 at 23.73 s controlled, where every operator's own
- * basic attacks (all four attack on their own) had made Si controlled then and the Mirage never fired.
+ * basic attacks (all four attack on their own) had made Si controlled then and the Mirage never fired. Only in a log
+ * where no hit with Stagger names anyone: the nearest Final Strike may be a teammate's own (its mask without control),
+ * and Arcane's Gloompurger lasers (ultimate_skill_laser, held by stops) land off their firing's frame; read beside the
+ * Stagger evidence, they named Kay (2ca3fd1b7041 31.99 s), Ardelia (5082ceaffad1 50.30 s) and Arcane (f4d7fbdda14a
+ * 43.18 s) against it, four logs worse (round 31's first measure).
  */
 export function controlSwaps(placement: Placement, casts: readonly ReplayedCast[], kits: readonly OperatorKit[] = []): { readonly first: string; readonly firstEvidence: ControlEvidence; readonly swaps: readonly { readonly at: number; readonly operator: string; readonly evidence: ControlEvidence }[] } | null {
   const ofCast = (c: LoggedCast) => casts.find((d) => d.operator === c.operator && d.skillId === c.skillId && Math.abs(d.start - c.start) <= mergeMs(placement, c.skillId));
@@ -933,7 +937,7 @@ export function controlSwaps(placement: Placement, casts: readonly ReplayedCast[
   // The triggers only the controlled operator's Final Strike fires, by their groups (`trigger:<id>` of their owner).
   const controlledOnly = new Map<string, KitTrigger>(kits.flatMap((k) => k.triggers.filter((t) => t.by === "controlled" && t.on.event === "hit" && (t.on.finalStrike || t.on.decorations?.includes("finalStrike"))).map((t) => [`${k.operator}|trigger:${t.id}`, t] as const)));
   const finalStrikes = [...placement.hits].filter(([, p]) => p.cast.kind === "basic" && p.hits.some((k) => k.finalStrike));
-  const byTrigger = controlledOnly.size === 0 ? [] : [...placement.hits].flatMap(([h, p]) => {
+  const byTrigger = byStagger.length > 0 || controlledOnly.size === 0 ? [] : [...placement.hits].flatMap(([h, p]) => {
     const t = controlledOnly.get(`${p.cast.operator}|${p.cast.group}`);
     const hit = p.hits[0];
     if (!t || !hit) return [];
