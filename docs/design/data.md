@@ -873,7 +873,13 @@ detail):
   `bar + dealt` (replaysteps.ts `loggedPoiseBars`). It falls in the game's
   order inside a batched ms, the log's only record of that order
   (castassembly.ts `batchOrder`): read as rising, c4f3's bars at 7.05 s
-  put the wrong combo first.
+  put the wrong combo first. The bar and its `dealt` sit on one hit of
+  its operator's ms batch, not on the hit that dealt the Stagger (round
+  31, the round-32-kay report point 3: 9a80 34.94 s, Si's combo's first
+  slash is logged with the bar, the kit gives the Stagger to the final):
+  a rule reading `LogHit.poise` reads it as the batch's
+  (castassembly.ts `loggedPoiseBatch`), and `zmdlogs casts` marks such a
+  HIT "[Stagger n of its ms batch of k hits]".
 - **A hit's Stagger origin** (`LogHit.poise.origin`, imports and refreshes
   since 2026-11-16; 2026-11-23, Si's strokes): the skill whose cast the
   hit's Stagger is credited to, the skill id the hit's own skill inherits

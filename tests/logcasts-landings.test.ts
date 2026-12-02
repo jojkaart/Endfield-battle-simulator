@@ -96,6 +96,11 @@ describe("a later landing of a cast across time stops", () => {
     const C = "chr_0005_chen";
     const hit = (op: string, event: string) => fx.hits.find((h) => h.t === 7049 && h.operator === op && h.event === event) as LogHit;
     const order = batchOrder(fx.hits);
+    // Round 31 (the round-32-kay report point 3): a logged bar stands for its operator's ms batch, itself among them.
+    const { loggedPoiseBatch } = await import("@efsim/logs");
+    const batch = loggedPoiseBatch(fx.hits, hit(E, `${E}_combo_skill`));
+    expect(batch.length).toBe(fx.hits.filter((h) => h.t === 7049 && h.operator === E).length);
+    expect(batch.every((h) => h.t === 7049 && h.operator === E)).toBe(true);
     // Her combo 274 → 264, her ultimate 254 → 234, his combo and the Lifts 234 → 224.
     expect([order.get(hit(E, `${E}_combo_skill`)), order.get(hit(E, `${E}_ultimate_skill`)), order.get(hit(C, `${C}_combo_skill`))]).toEqual([0, 1, 2]);
     const r = logBuffReplay(data, fx).replay;

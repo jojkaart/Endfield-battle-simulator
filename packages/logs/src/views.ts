@@ -19,7 +19,7 @@ import { Attr, computeStats, effectiveKit, everyTarget, expireStatus, FPS, kitHi
 import { SHIELDED_TARGET } from "./targets.ts";
 import { NO_LANDING } from "./replaykeys.ts";
 import type { BuffReplay } from "./buffreplay.ts";
-import { batchOrder, loggedCastFates, ultimateEventRead } from "./castassembly.ts";
+import { batchOrder, loggedCastFates, loggedPoiseBatch, ultimateEventRead } from "./castassembly.ts";
 import type { HitRecord } from "./hitexport.ts";
 import { FACTOR_STRETCH, factorStretches } from "./buildoffsets.ts";
 import { clockAt, clockReaches, holdPins, loggedBreaks, statusLanes, type ClockWhy, type HoldBound, type PlacedHolds } from "./holds.ts";
@@ -86,7 +86,13 @@ function batchMark(fx: LogFixture): (t: number) => string {
  */
 function barMark(fx: LogFixture): (h: LogHit) => string {
   const order = batchOrder(fx.hits);
-  return (h) => (h.poise && order.has(h) ? ` [bar ${h.poise.bar + h.poise.dealt} → ${h.poise.bar}]` : "");
+  return (h) => {
+    const bar = h.poise && order.has(h) ? ` [bar ${h.poise.bar + h.poise.dealt} → ${h.poise.bar}]` : "";
+    // A logged Stagger on a hit of its operator's ms batch is the batch's (castassembly.ts loggedPoiseBatch; round 31,
+    // the round-32-kay report point 3): the hit that dealt it may be another of the batch.
+    const n = h.poise ? loggedPoiseBatch(fx.hits, h).length : 1;
+    return `${bar}${n > 1 ? ` [Stagger ${h.poise?.dealt} of its ms batch of ${n} hits: the kit hit that dealt it may be another]` : ""}`;
+  };
 }
 
 
