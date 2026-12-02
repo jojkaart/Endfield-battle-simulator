@@ -150,7 +150,9 @@ differently) or not (a new describing extra)) skips the lock too,
 and a base measured before costs nothing (`--fresh` measures again); a
 `--variant-patch` of kit files only replays the logs with that kit, and a
 `--variant` of readings alone only the logs whose plain run read one of
-them (a reading never read runs the same replay); `--at
+them (a reading never read runs the same replay); `--enemy <id>`
+measures the logs against an enemy (a stage or enemy change's first
+answer; a long queue names it for a diff naming enemy ids); `--at
 <ref>` / `--base <ref>` for other commits' code, `--assume <id>=<r>` for
 an open reading, `--variant <id>=<r>` (repeatable; `--variant-patch
 <diff>`, repeatable, for several patches on one base, one base run;
@@ -160,8 +162,8 @@ branch) for several in one run
 instead of chained measures (each also against the same code without it;
 `--set <file>:<CONST>=<value>` for a constant's value, also as a variant),
 `--split files|commits|hunks` for which part of a batch moved which log
-(name its `--base <ref>`: without one the split's base is HEAD, HEAD
-against itself; a variant run prints the logs whose hidden holds it placed again: a
+(no `--base`: HEAD for a working tree with changes, the merge base with
+main for a clean one, refused on main's commit; a variant run prints the logs whose hidden holds it placed again: a
 rule on one clock moves others' hits through them; a run queued from a
 tree that moved on says so at its start, `--live` keeps its place and
 reads the tree then)
@@ -249,7 +251,7 @@ and why a landing didn't join its key's running cast: "not joined to …",
 each failed condition),
 `replay` (TAILKEPT: a tail a guard kept), `decisions <fixture>
 --why-kept` (per kept tail, the replay with it cut: which logged hits
-lose their landing), `hits <fixture…> --layers <owner:id>` (a layered kit
+lose their landing, those first, LOST; `--top n`, 0 all), `hits <fixture…> --layers <owner:id>` (a layered kit
 buff: the log's count, the replay's, the value's), `statuses <fixture>
 --inflictions` (a stack's arrival per target), `statuses --controls
 <fixture…|--all>` (each control status, and whether it froze), `hits
@@ -280,7 +282,9 @@ cast's own landing), `node scripts/cli-ab.ts <ref> --hits-zones <fixture>`
 the events that fired them), `holds <fixture> --steps <from>-<to>` (the
 hidden holds' per-frame steps); `efsim gamedata enemy <enemy|fixture>`
 (an enemy's tables and its stage's text, with a stage's candidate buffs
-by their keys: read it first for a stage log), `efsim gamedata stages
+by their keys: read it first for a stage log), `zmdlogs targets
+<fixture>` (a several-targets fight's targets as spans: first and last
+hit, kill, hits and who dealt them, shields broken), `efsim gamedata stages
 --params <key|text>` (every stage with that param, its line filled),
 `efsim gamedata diff <old> <new>` (what a patch changes in the compiled
 data; `--buffs`),
@@ -339,10 +343,16 @@ A log-only correction a kit applies from a hit gets a kit buff of its own
 category from a new hit changes the listing's cast inference, the hold
 clocks and category triggers (round 31: Liino's `cosmovoice_at_finale`).
 
-A kit trigger on a hit of a skill no kit casts (an ability entity's aura:
-Kay's `touch_salvage`) is a pickup: the log check fires it where the log
-lists a start of its buff that no cast of its owner explains (choices.ts
+A kit trigger on the `pickup` event (`{ "event": "pickup", "entity":
+<aura skill or entity id> }`: Kay's touch salvage) fires only in the log
+check's replay, where the log shows what it gives (choices.ts
 `loggedPickups`); a simulation never does.
+
+A reading that changes one action of a trigger gives that action its own
+`reading` (TriggerAction.reading; under another reading it is skipped,
+the others keep their places), not a duplicated trigger; an action that
+must act after the triggers its trigger's events set off stays a trigger
+of its own (Tangtang's olden_stare_dive_aura).
 
 ## Worktrees and sub-agents
 
@@ -382,7 +392,8 @@ complex to verify"):
   needs a file; tests/done-line.test.ts checks). Commit messages: write `scratch/msg.txt`
   with the Write tool, then `git commit -F scratch/msg.txt -- <paths>`
   (one function's hunks of a file alone: `node scripts/commit-hunks.ts
-  <file> --function <name> -F scratch/msg.txt`: it applies the hunks by
+  <file> --function <name> -F scratch/msg.txt`, `--with-imports`: the
+  import hunks the function's hunks need: it applies the hunks by
   the index's lines and refuses a staged file that doesn't typecheck) (by pathspec; `git mv` / `git rm` stage on their own, but only the
   index's text: move first, edit after, and commit by the pathspecs of
   both folders, `-- docs/friction docs/friction-done`). Commit in a
@@ -452,7 +463,9 @@ complex to verify"):
   side by side), one job per wrap, never a batch script, never inside
   `timeout`: a queue behind premerges and test suites (measure and
   `--kind short` jobs run beside long ones), an estimated wait and a
-  heartbeat on stderr, `--status` shows it.
+  heartbeat on stderr, `--status` shows it (and what a measure queued
+  now waits, and how many tickets this worktree holds: one `--split
+  commits` waits once).
 - The container can restart and kill background jobs silently: commit work
   in progress before a long run, and after a restart `node
   scripts/runstate.ts` says which run was in flight, at which code, and
@@ -470,7 +483,8 @@ complex to verify"):
   script of this checkout against that commit's code: `--run <script> [--
   args]`. Never copy older source files over the tree for an A/B.
   Game-data questions: `efsim gamedata tree <id>` (`--path` for one
-  subtree), `who <id>`, `find <type>`; whether the source has a file at
+  subtree, `--version <v>` / `--against <v>`: a kept version's file, the
+  lines two versions' trees differ by), `who <id>`, `find <type>`; whether the source has a file at
   all, fetched or not: `node scripts/data-ls.ts <text|glob>` (`--show
   <path>` prints one; never `git -C data/…`). A file not fetched, without
   network rights: `node scripts/data-ls.ts --show <path> --local` ("not
