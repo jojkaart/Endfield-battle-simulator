@@ -13,6 +13,14 @@ error| 8.5 → 8.1% with the 6 s floor (1cd1 23.2 → 15.0%). The mechanism is t
 ways: for the lead to adopt (with a reading of engine assumption enemy-away, or its own) or not. Re-measure:
 `npm run measure -- --base HEAD --patch docs/tried/2026-11-27-opening-away.diff`.
 
+Re-measured 2026-12-02 (round 31, the Liino lead, at c8f4bb6, its own effect as a variant): development 3 better
+(8bca 2.8 → 2.5%, 9c0b 0.7 → 0.2, 9d9b), 3 worse (1cd1 −2.2 → −2.6, 9847 −1.2 → −1.3, db87 −2.1 → −2.2), earlier
+c6d8 mixed (plain 515 → 511, 0.6 → 0.2%), several targets 7b54 2.7 → −15.3% (plain 151 → 125) and 9c6e −1.2 →
+−1.6%, hold-outs unchanged. Still held back: 7b54 is now clearly worse. The game's side (round 31): the volley
+timer's tick checks CheckSquadInFight and her battle skill's projectiles find a target within 15 m or fly to a point
+6 m ahead; of the volley ticks before a fight's first logged hit 5 of 12 landed (each within 0.7 s of it), 110 of
+120 after it: the first logged hit only bounds the engagement.
+
 diff --git a/packages/logs/src/enginecheck.ts b/packages/logs/src/enginecheck.ts
 index a372b8e..f26416d 100644
 --- a/packages/logs/src/enginecheck.ts

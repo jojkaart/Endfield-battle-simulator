@@ -105,11 +105,11 @@
   "totals": {"damage":1,"operator chr_0036_jsspsi":-0.9,"operator chr_0028_wulfa":1,"operator chr_0032_lizhiyan":5.4,"operator chr_0013_aglina":-0.1,"kind basic":3.6,"kind battle":3.3,"kind combo":-1.7,"kind none":0.7,"kind status":-0.1,"kind ultimate":0.1,"hits":-0.2,"status hits":0,"staggered hits":-0.5,"last hit":0,"time to kill":-1,"crit share (points)":0,"share matched":1.1,"share replay-only":0.1,"share log-only":-0.2,"share operator chr_0036_jsspsi":29.8,"share operator chr_0028_wulfa":59.6,"share operator chr_0032_lizhiyan":8.2,"share operator chr_0013_aglina":2.3}
  },
  "holdout/zmdlogs-890bcadb4933.json": {
-  "chr_0030_zhuangfy": {"plain":173,"assumed":10,"fallback":9,"mismatch":17,"unvalued":0,"unquantified":0,"uncovered":0},
+  "chr_0030_zhuangfy": {"plain":174,"assumed":10,"fallback":8,"mismatch":17,"unvalued":0,"unquantified":0,"uncovered":0},
   "chr_0004_pelica": {"plain":51,"assumed":0,"fallback":2,"mismatch":1,"unvalued":0,"unquantified":0,"uncovered":0},
-  "chr_0035_liino": {"plain":74,"assumed":5,"fallback":4,"mismatch":0,"unvalued":0,"unquantified":0,"uncovered":0},
+  "chr_0035_liino": {"plain":75,"assumed":4,"fallback":4,"mismatch":0,"unvalued":0,"unquantified":0,"uncovered":0},
   "chr_0032_lizhiyan": {"plain":184,"assumed":9,"fallback":12,"mismatch":0,"unvalued":0,"unquantified":0,"uncovered":0},
-  "totals": {"damage":-2.4,"operator chr_0032_lizhiyan":-2.1,"operator chr_0004_pelica":-0.4,"operator chr_0035_liino":-0.7,"operator chr_0030_zhuangfy":-2.5,"kind basic":-2.5,"kind battle":-1.9,"kind combo":-4.3,"kind status":1.1,"kind ultimate":-7.8,"hits":0.4,"status hits":0,"staggered hits":-5.7,"last hit":0,"time to kill":null,"crit share (points)":-0.1,"share matched":-1.2,"share replay-only":0.4,"share log-only":-1.6,"share operator chr_0032_lizhiyan":6.3,"share operator chr_0004_pelica":1.2,"share operator chr_0035_liino":2.7,"share operator chr_0030_zhuangfy":89.8,"other-hit operator chr_0032_lizhiyan":5}
+  "totals": {"damage":-2,"operator chr_0032_lizhiyan":-2.1,"operator chr_0004_pelica":-0.4,"operator chr_0035_liino":1.5,"operator chr_0030_zhuangfy":-2.1,"kind basic":-0.9,"kind battle":-1.9,"kind combo":-4.3,"kind status":1.1,"kind ultimate":-5.1,"hits":0.4,"status hits":0,"staggered hits":-5.7,"last hit":0,"time to kill":null,"crit share (points)":-0.1,"share matched":-0.9,"share replay-only":0.4,"share log-only":-1.6,"share operator chr_0032_lizhiyan":6.3,"share operator chr_0004_pelica":1.2,"share operator chr_0035_liino":2.7,"share operator chr_0030_zhuangfy":89.8,"other-hit operator chr_0032_lizhiyan":5}
  },
  "holdout/zmdlogs-c421e6ed4a3b.json": {
   "chr_0016_laevat": {"plain":91,"assumed":3,"fallback":3,"mismatch":0,"unvalued":0,"unquantified":0,"uncovered":0},

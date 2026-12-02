@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 236 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 237 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -55,6 +55,49 @@ readings replay as at the base; no snapshot file changed).
 **Dead ends / problems:** the first measure queued behind other worktrees' runs for 20–40 min each; `zmdlogs
 replay --against-starts` shows only a buff's distinct since values, so a refresh the game skipped hides there (the
 listing's last hit, `--kit-buff … --against-lanes`, showed it).
+
+## 2026-12-02: Round 31: Liino's own damage error ranked; her finale inside Cosmovoice, a beat flushed with her ultimate, a volley cut at the stance's end
+
+**Goal:** accuracy round 31's Liino lead (base 63aa0c0): rank her own damage error (docs/accuracy.md "By operator":
+28 fights, mean 17.4%, the largest of any operator, one-sided 16.3%) by fight and cause and fix what has a mechanism.
+
+**Ranked** (docs/open-problems.md "Liino's own damage error", round 31): 8bca's +318.7% is 11.4 of the 17.4 points,
+and its matched part is one hit, her bomb at Hard 11's break taken ×1 where the log has ×0.1 (the stages question:
+the phase ending at the replay's own break, noted for the lead). The rest is one-sided: replay-only beats (+206
+points summed over the fights: the reach, follower-reach), the opening (her stance pressed before the fight's first
+logged hit: projectiles +69, the first volley; 5 of 12 such volley ticks landed against 110 of 120 after it),
+log-only twins of the song's and the timer's clocks. Her matched parts are within ±1.5% but where teammates' kits
+are off (9c13, 2495: Tangtang's spout susceptibility, Sweet Deal's layers).
+
+**Fixed:**
+- castassembly.ts withLoggedCasts (a may-touch file, one function): a hitless event of a ticked skill at the very ms
+  of its operator's ultimate event logged at that ultimate's stop's end starts a frame before the placed ultimate
+  (the log flushed both there): af7c 49.16 s's Vocalist beat was made as a battle-skill press after the ultimate
+  had ended the stance (six projectiles and a volley the log never shows; 4bfc 55.27 s read the same way now).
+- Her finale lands inside Cosmovoice: the stance's aura is the ultimate's clip 77–527, the finale launched at 508.
+  Every logged finale lists it (9 in 8 logs, scripts/probes/liino/finale-cosmovoice.ts); where the replay's own
+  clock had ended it (2de9, 9090, 9c6e, 2ca3: ×1.37–1.66 low) the landing gives kit buff cosmovoice_at_finale (the
+  same ATK and Amp, 5 frames, no game buff, no category). Two dead ends on the way, both caught only by a full
+  measure: re-applying cosmovoice_amp / _atk themselves made the ultimate a hit applying
+  buff_chr_0035_liino_atkup (castsBeforeLogByNeeds lost af7b's pre-fight stance, 596 → 239 plain; the short
+  instances became hold clocks, 4d60 986 → 560), and an amp-category buff fired her usp02 set's team DMG again
+  (9090, 115 hits).
+- A volley still to launch ends with her Vocalist Stance (its launchers are child buffs of the volley timer, which
+  ends with the stance's action; 4d60 154.13 s, its tick 24 frames before her ultimate).
+
+**Measured** (against 63aa0c0, the final code): development 4 better (2ca3 3.3 → 3.1%, 2de9 plain 492 → 494, 8bca
+2.9 → 2.8%, 9090 plain 1041 → 1042), 2 worse (af7c −1.8 → −2.2%: an offset undone, its replay-only projectiles
+had covered a log-only burst; 4360 0.0 → −0.1%), several targets 9c6e plain 312 → 314, hold-outs 1 better, none
+worse. team-ab: typhoeus-arcane-liino-perlica −0.01% (full), −0.00% (zero). Smoke passed. The scoreboard (snapshots:update
+at the merge with main d90cc3a): Liino's mean |own damage error| 17.4 → 16.4%, median 3.0 → 2.8%, weighted by
+share 9.0 → 8.2%, without stage fights 6.2 → 5.2%, own one-sided 16.3 → 15.5%, plain 81.7 → 81.9%; several targets
+plain 77.1 → 77.3%, |damage error| 4.4 → 4.3%; the other groups unchanged.
+
+**Held back for the lead** (enginecheck.ts and the readings' registry were not this agent's files):
+docs/tried/2026-12-02-follower-landings-from-log.diff (a replay-only landing of a followsControlled hit left out
+of the totals, the log deciding its reach: development 9 better, 2 worse by offsets, mean 1.5 → 1.4%, hold-outs one
+each way; it fits the log by construction) and docs/tried/2026-11-27-opening-away.diff re-measured (now 7b54
+2.7 → −15.3%: stays held back).
 
 ## 2026-12-02: Round 31, Tangtang, Last Rite and Kay: control from a Mirage, stares on the world's clock, the early wave out of the realignment
 
@@ -432,43 +475,3 @@ several-targets row rather than the development one, as 9c6e did.
 
 **For the others:** 8bca has aff7's roster: Kay at nodes 2 there goes 0 → 18 plain of 96 (Stages' fixture, not
 edited). c703 has 18 Cryst-burst twins at one ms (two-targets.ts).
-
-## 2026-12-01: Stages: Tower 24's status rules, Hard 11's and Ruan Yi's phase factors, Tower 24's guard (Tower 21's SP regeneration dropped)
-
-**Goal:** the stage mechanics the 1.7 logs expose (open-problems "The 1.7 log refresh" items 1–3): Tower 24's stage
-buff and c703's missing Crushes (the hold-outs' largest error kind), Hard 11's ×0.1 phase, Ruan Yi's ×0.05 stretches;
-base main 5c1e78e.
-
-**Done:**
-- **Tower 24's status rules** (the Siege File stages, born buff `buff_tower_023_no_guard_on_consume_inflict_enemy`,
-  no BuffData in either source, named only in EnemyTable): `EnemyData.statusRules`, read by packages/data
-  `stageRules.ts` from the stage text (written once per buff, tests/stage-rules.test.ts checks it) and the stages'
-  paramList (atb1, atb2: 10 SP each); engine `stage.ts` `applyStageRules` after every application to the enemy, the
-  timeline's hook `timeline/stagerules.ts` where landing.ts and actions.ts called applyToEnemy; the fight's first Arts
-  element as TimelineState `stageElement`. Each infliction stack a reaction consumes or a hit absorbs adds a
-  Vulnerable stack; each Vulnerable stack a Crush or Breach consumes applies the first element's infliction, one at a
-  time, by the consumer. c703: all 11 replayed Crushes now land where the log's do at the log's values (6 of them
-  were Vulnerable stacks of their own), the Endministrator's n − 1 Cryo bursts after each match the log's values,
-  its SP shortfall 501 → 0. 2495's 45.47 s Shatter (the stage's stacks on a fresh Solidification) at the log's value.
-- **stageFactors:** 8bca and c627 Hard 11's ×0.1 to its Stagger break (as c6d8's); 94e2 Ruan Yi's ×0.05 guard until
-  a mini Stagger break (her data's buff_common_mini_poise_break_ruanyi creates the weakness that ends it); f4d7 Tower
-  24's boss guarding, ×0.2 on the hits it blocks (three stretches, 6% of its total). Kay's attribute nodes 2 in 8bca
-  and c627 by fit-build (74 of 77, 38 of 40), exposed once the phase factor was in.
-- **Tower 21's SP regeneration −30%** (the Dominance File's "SP Regen Rate: {atb:0%}", read where the text says so):
-  measured and dropped (docs/tried/2026-12-01-tower21-sp-regen.diff): no verdict moved, the logged casts' SP
-  shortfall 96 → 229 SP, six fights newly short. The enemy view prints a stage's modelled status rules.
-- Measured (`measure --split commits`, base 5c1e78e): development mean |damage error| 5.9 → 2.1%, plain 75.0 → 80.0%,
-  mismatch 10.5 → 6.4%; the status rules alone 5.9 → 5.0% (c703 −48.6 → −2.3%, 2495 −7.2 → −6.3%) and one hold-out
-  better (hold-out |damage error| 8.3 → 7.4%, plain 73.1 → 73.3%); the fixtures 8bca +101.7 → +13.1%, c627 +61.3 →
-  −4.5%, f4d7 +8.4 → +1.4%, 94e2 +1.4 → −6.6% (an offset undone: Tangtang's 38.8–45.7 s hits ×1.11–1.18, open).
-  In-game test 117 made ready (Tower 24's guard from behind).
-
-**Decisions:** the rule follows the enemy's born buff, not a fixture, so a simulation against that enemy has it too;
-its numbers from the stage params (they agree across the three variants), its shape from the text, since the buff's
-data isn't in either source. The stage's SP as returned SP (open). f4d7's guard as stageFactors although a few hits
-inside read ×1 (a guard by where the hit comes from, which the replay can't place): the established form for a
-window every operator's hits share, its exceptions named; the other Tower 24 logs' 5–11 guarded hits left unwritten.
-
-**Dead ends / problems:** the submodule's unfetched BuffData can't be checked from a worktree (`git -C` into the
-main checkout's submodule is refused), so "no BuffData" rests on the fetched tree and `gamedata who`; readLogFixture
-renames chr_0003_endminf to chr_0002_endminm (a test's operator id). Friction: docs/friction/2026-12-01-stages.md.

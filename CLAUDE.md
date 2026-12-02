@@ -315,6 +315,11 @@ After a batch's kits are in, repeat the pattern review in
 (`efsim kit-census`; its last section names a kit buff only disabled
 create actions make).
 
+A log-only correction a kit applies from a hit gets a kit buff of its own
+(no `gameBuff`, `categories: []`): applying an existing game buff or
+category from a new hit changes the listing's cast inference, the hold
+clocks and category triggers (round 31: Liino's `cosmovoice_at_finale`).
+
 ## Worktrees and sub-agents
 
 In a git worktree (sub-agents' `.claude/worktrees/…`), run
