@@ -314,6 +314,12 @@ export interface EnemyData {
    * (`endsAtBreak`) and gives its start. Absent: none.
    */
   readonly breakPhases?: readonly EnemyBreakPhase[];
+  /**
+   * A number shield that takes whole hits (Hard 33's slugs: packages/data enemyFacts.ts NUMBER_SHIELD_ENEMIES) and the
+   * team SP its count reaching 0 gives (BuffData buff_common_enemy_numshield_zero's ObtainCostAction, of `spKind`; the
+   * stage's own unshielding is buff_common_enemy_numshield_zero_first, which gives none). Absent: no such shield.
+   */
+  readonly numberShield?: { readonly zeroSp: number; readonly spKind: SpKind };
 }
 
 /** A phase buff an enemy's born buff ends at its Stagger break (EnemyData.breakPhases), with what it changes. */
