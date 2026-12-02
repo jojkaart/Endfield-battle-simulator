@@ -25,6 +25,7 @@ import { withStageRules } from "./stagerules.ts";
 /** Whether a Stagger dealt broke the bar (dealPoise's `staggered` event). */
 const broken = (r: { readonly events: readonly BattleEvent[] }) => r.events.some((e) => e.type === "staggered");
 import { windowKey } from "./timing.ts";
+import { COMBO_WINDOW_FRAMES } from "./rules.ts";
 import { engineReading } from "../assumptions.ts";
 
 /** The modifiers a logged fight gives a kit hit's landing that no kit models (TimelineScenario.loggedModifiers): the nearest logged landing's within a frame, none without. */
@@ -214,14 +215,19 @@ function addHits(st: TimelineState, landed: readonly LandedHit[]): TimelineState
  * (1cd1657bc305: a Nature 1.6 s before a cast, while the replay's cooldown kept the window shut). Under engine
  * assumption `window-reaction` `press`, a cast that used a window with a source reads what opened or refreshed it last
  * before the press, and no event after it (9a8097fcf351 1.67 / 1.83 s: her press before the Corrosion her battle skill
- * forms, the touch Cryst).
+ * forms, the touch Cryst); and a cast the replay found its window shut at (no source, nothing since the cast) reads the
+ * latest event the cooldown kept out, within a window's length before the press, the latest event before it too
+ * (543f9273c31e 31.57 s: Kay's 30.03 s Corrosion 1.4 s before the cooldown ended, its Nature the 35.46 s burst's stack;
+ * round 34; under `consumed` the same rule measured worse: docs/tried/2026-12-02-window-shut-seen-consumed.diff).
  */
 function windowSourceAt(ctx: TimelineContext, st: TimelineState, hit: PendingHit): EventSource | undefined {
   const seen = st.comboTrigger[windowKey(ctx, hit.operator, hit.skillId)];
   const castFrame = hit.cast !== undefined ? st.casts[hit.cast.index]?.frame : undefined;
-  if (hit.eventSource && engineReading(ctx.scenario, "window-reaction") === "press") return hit.eventSource;
+  const press = engineReading(ctx.scenario, "window-reaction") === "press";
+  if (hit.eventSource && press) return hit.eventSource;
   if (seen && castFrame !== undefined && seen.frame >= castFrame) return seen.source;
   if (hit.eventSource) return hit.eventSource;
+  if (press && seen && castFrame !== undefined && castFrame - seen.frame <= COMBO_WINDOW_FRAMES) return seen.source;
   const current = expireStatus(st.enemy, hit.frame).infliction;
   return current ? { kind: "infliction", element: current.element } : undefined;
 }

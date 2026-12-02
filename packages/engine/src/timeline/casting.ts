@@ -17,7 +17,7 @@ import { engineReading } from "../assumptions.ts";
 import { castCooldowns, gainEnergy, rebaseCooldowns, skillSpGain, spAt, spCostAt, spGrantOf } from "./resources.ts";
 import { chainAfter, windowKey } from "./timing.ts";
 import { situationAt } from "./situation.ts";
-import { cancelCast, jumpCast, ofKind, schedule } from "./schedule.ts";
+import { cancelCast, jumpCast, ofCast, ofKind, schedule } from "./schedule.ts";
 import { teammateStart } from "./teammates.ts";
 import { draw } from "./landing.ts";
 
@@ -187,7 +187,25 @@ export function endCurrentSkill(advanced: TimelineState, operator: string, frame
     buffs: advanced.buffs.filter((b) => !endsNow.includes(b)).map((b) => (b.whileCasting && b.cast === prevCast && b.whileCasting.until > frame ? { ...b, whileCasting: { ...b.whileCasting, until: frame } } : b)),
   };
   const events: BattleEvent[] = buffEndedEvents(endsNow, frame, false);
-  return { state, events };
+  return { state: keep === false ? state : keptJumps(state, operator, prevCast), events };
+}
+
+/**
+ * A kept cast's jumps and ends to come, taken on its kept items now (endCurrentSkill with `keep`): a jump runs only
+ * while its cast is the operator's current one (advance.ts), so once another cast takes over, the kept cast's hits
+ * past a jump would land as if it didn't exist (543f9273c31e's 5.64 s Kay combo, kept by her attack 3 placed a frame
+ * later: its 4–6 m and under-4 m hits at 18.77 and 26.87 s past the far path's jump 184 → 504). In frame order, as
+ * plannedLandings foresees them at the cast; a jump in the part an earlier one skips goes with it.
+ */
+function keptJumps(st: TimelineState, operator: string, index: number): TimelineState {
+  let list = st.scheduled;
+  const mine = (l: readonly Scheduled[]) => ofKind(l, "jump").filter((j) => j.then === undefined && ofCast(j, operator, index));
+  for (let jumps = mine(list); jumps.length > 0; jumps = mine(list)) {
+    const j = jumps.reduce((a, b) => (b.frame < a.frame ? b : a));
+    list = list.filter((x) => x !== j);
+    list = j.end ? cancelCast(list, operator, index, j.frame) : jumpCast(list, operator, index, j.frame, j.to - j.from);
+  }
+  return list === st.scheduled ? st : { ...st, scheduled: list };
 }
 
 /**

@@ -179,3 +179,7 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   hit-stop agent's file in round 34): the Inksoul at a death that carries her Artful Intent (inkhurteffect's linkline),
   so the next press is no Initial Stroke; 7b54 plain 151 → 171, mismatch 46 → 36, its 47 s combo 2 layers; total
   2.5 → −9.7% (an offset undone). Apply after the merge.
+- [2026-12-02-window-shut-seen-consumed.diff](2026-12-02-window-shut-seen-consumed.diff): a press found its window
+  shut reads the event the cooldown kept out, under the default `window-reaction` `consumed` too (round 34; adopted
+  under `press`); dropped: 543f plain 249 → 170 (the touch Cryst, not the Nature its chain needs), though 1cd1 and one
+  hold-out (plain +37) better.

@@ -298,6 +298,16 @@ describe("Arcane's WILL combo touch: the element of what opened her window (elem
     const consumed = r.reactions.filter((x) => x.kind === "consumed" && x.operator === "chr_0028_wulfa" && x.frame === lift);
     expect(consumed.map((x) => (x.kind === "consumed" ? x.element : null))).toEqual(["cryst"]);
   });
+
+  it("window-reaction press: 543f's 31.57 s press, its window shut by the cooldown at Kay's 30.03 s Corrosion, takes that event's Nature, the stack for Arcane's 35.46 s Nature burst (round 34)", () => {
+    const fx = readLogFixture(new URL("../fixtures/pending/zmdlogs-543f9273c31e.json", import.meta.url).pathname);
+    const element = (assume: Record<string, string>) => {
+      const l = logBuffReplay(data, fx, { assume }).replay.statusLanding(logged(fx, 35460, A, "buff_common_natural_natural_triggered"));
+      return "unknown" in l ? "none" : l.element;
+    };
+    expect(element({})).toBe("none");
+    expect(element({ "window-reaction": "press" })).toBe("natural");
+  });
 });
 
 describe("a7a7a40c97ed: Liino's battle-skill events in Vocalist Stance are its beats", () => {

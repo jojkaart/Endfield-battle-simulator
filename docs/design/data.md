@@ -1317,9 +1317,13 @@ log lists without a value and no kit values: the prediction lacks it,
 so it neither verifies nor blames the kits); **unquantified** with a
 `reason`: under Corrosion whose damage no level fits but some reading's
 damage with the least and the most shred Corrosion can give brackets
-(outside every bracket Corrosion can't explain it: a mismatch), the
-killing blow, Fixed DMG a fight computes (where the log can't value it:
-below), a status hit of an operator without a kit; and **uncovered**.
+(outside every bracket Corrosion can't explain it: a mismatch), a
+stage-scaled kill's last hit without an uncapped value read above its
+value (it may be the HP left; a killing blow with an uncapped value is
+judged by it, the hit's own damage: 54 of 63 single-target capped kills
+plain at it, round 34), Fixed DMG a fight computes (where the log can't
+value it: below), a status hit of an operator without a kit; and
+**uncovered**.
 A recording buff's burst (Si's Artful Intent, `KitBuff.records`; since
 2026-11-14, `packages/logs/src/recordedburst.ts`) is Fixed DMG of what the
 buff recorded, which the log's own hits give: the buff's rate for the
@@ -1333,7 +1337,7 @@ logged time up to 1 s before the burst is a reading, and hits logged at
 the start's ms but before it are read both ways; a reading fits within
 ±1 and ±0.5 × rate per counted hit (each logged value is rounded). A fit
 is an **assumed** match (assumption `recordEnd`: the end's lag), none a
-mismatch, or unquantified on the killing blow; a multi-target log, or
+mismatch; a multi-target log, or
 one without the applying hit before the burst, leaves it unquantified
 (Fixed DMG). 34 of 40 single-target bursts fit (2026-11-14; misfits in
 docs/open-problems.md). The negative control leaves these matches out:

@@ -308,6 +308,8 @@ Suggestions declined for good, with why: a later round doesn't rebuild them.
   fight; fixed there only where the landings decide the path, drivers.ts). Running the kept cast's pending jumps on its
   kept items at once (jumpCast over the kept part, as castJumps' plannedLandings does), or dropping the items a pending
   jump skips, changes engine timing: smoke, team-ab, measure.
+  Closed by worktree-agent-a9c700d92186c7f67, c1062c3: endCurrentSkill with `keep` takes the kept cast's jumps and
+  ends on its kept items at once (casting.ts keptJumps); measured: d572 better (1.4 → 1.1%), nothing else moved.
 - **missedCasts' trials over every step** (docs/friction-done/2026-12-01-typhoeus-hover-pause.md point 3): a missed
   shot's trial (replayrun.ts missedCasts) makes only the cast steps between the operator's previous cast and the need,
   so a hidden hold, a break hold, a whole-game pause, a Stagger step or a battle event in that span doesn't hold its
@@ -319,3 +321,6 @@ Suggestions declined for good, with why: a later round doesn't rebuild them.
   9c13's capped kill reads +7.6% uncapped). Whether the log's uncapped value of that hit is the hit's (a modifier
   the replay lacks there) or the log's own (an overkill counted otherwise) is open: `zmdlogs hits 2495 --json` for
   the hit's `graded`, `differences` and listing. A fix moves verdicts: measure.
+  Closed by worktree-agent-a9c700d92186c7f67, fb731a1: the uncapped value is the hit's own (54 of 63 single-target
+  capped kills plain at it, scripts/probes/kay/capped-kills.ts); the check judges a capped kill by it; 2495's is Hot
+  Work's Nature DMG, plain under window-reaction `press` (test 33).
