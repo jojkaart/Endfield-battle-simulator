@@ -316,6 +316,9 @@ below ([review-2026-10.md](review-2026-10.md)).
   and twin landings fixed (the row's |damage error| 14.3 → 9.0%), casts from their SP grants' buffs applied
   (castsFromSpBuffs: f574 −27.4 → −15.7%, the row 9.0 → 6.1%); Si's Artful Intent carried past its slug's death
   (6339 −4.5 → +0.2%, the row 6.1 → 5.0%) and the shielded slugs' casts a reading (shielded-targets, default `none`);
-  next Yinglung's Edge's layers in 7b54 (its 47 s twins), then `casts` again.
+  done 2026-12-02 (round 34) a unit by its latest instance (9c6e per-hit 4.70 → 3.49%), each target's hits checked
+  against its HP (scripts/probes/targets/target-hp.ts), 7b54's 47 s combo's Edge (a press after a carried death is no
+  Initial Stroke: held back for Si's kit, docs/tried/2026-12-02-si-death-linkline.diff); next that diff, an HP check in
+  the assignment (9c6e's 79.85 s pair), 7b54's 31.89 s Jade Vessel.
 - **Standing lists** (details): log check leads, kit values from the data,
   engine, food, process.

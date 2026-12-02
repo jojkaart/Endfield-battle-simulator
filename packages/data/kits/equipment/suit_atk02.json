@@ -43,7 +43,7 @@
           "buff": "suit_atk02.edge"
         }
       ],
-      "note": "Any team member's battle-skill cast. Battle-skill sub-skills (Si's Initial and Final Stroke, normalSkillSubType 1) count here too: whether CheckSkillType [2] sees them is open (in-game tests 29, 106): the engine assumption battle-sub-skills (main-only: they don't; measured 2026-11-18, mixed: c83c and 9555 better, the hold-outs slightly worse, so the default stays)."
+      "note": "Any team member's battle-skill cast. Battle-skill sub-skills (Si's Initial and Final Stroke, normalSkillSubType 1) count here too: whether CheckSkillType [2] sees them is open (in-game tests 29, 106): the engine assumption battle-sub-skills (main-only: they don't; measured 2026-11-18, mixed: c83c and 9555 better, the hold-outs slightly worse, so the default stays). 2026-12-02 (round 34, every Si combo in the development logs, scratch over `zmdlogs hits --all --layers chr_0036_jsspsi:suit_atk02.edge`): main-only breaks 8 combos that fit (c83c 9.50, 36.25, 82.80; 0c14 122.52; e989 7.39; c779 65.41; 8056 143.54; f4d7 116.87) and fixes only 7b54 47.18, so the strokes count (scripts/probes/edge/layer-combos.ts). 7b54's 47.18 s combo has 2: Si's 33.15 s press after the kill that carried her Artful Intent is no Initial Stroke (the ink phantom takes her linkline and the slot moves on: docs/tried/2026-12-02-si-death-linkline.diff, held back for Si's kit); its 31.89 s combo stays open (3 layers without Jade Vessel's next-combo DMG, or 1 with it, docs/open-problems.md)."
     }
   ]
 }

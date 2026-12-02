@@ -1,0 +1,63 @@
+si death linkline (2026-12-02): held back for Si's kit (the hit-stop agent's file in round 34): at a death that carries her Artful Intent she gets the Inksoul, so her next press is no Initial Stroke.
+
+Base: d6a62b448d9347fc488398bca5581a16c5cbfa05 (Si's kit is the same at b0fcc51)
+
+What it does: a kit trigger `death_linkline` on `targetDeath` (by anyone, if the dying target has
+buff_chr_0036_jsspsi_xianjing_inkhurteffect and she has no Inksoul) that gives her the Inksoul. The data:
+inkhurteffect's abilityEvent 1 (its target's HP at 0) with no Inksoul yet spawns the ink phantom with Artful Intent's
+time left and her linkline on it, and moves the battle skill's slot on (EntityBB_normal_skill_id 2): the press after
+such a death is no Initial Stroke. 7b54: her 33.15 s press, 0.2 s after the 32.94 s kill of the slug her 29.50 s
+Artful Intent was on, made as Initial Stroke, gave the 47.18 s combo a third Yinglung's Edge layer; with the trigger
+its 28 slashes read with 2 (24 plain of 28: battle-sub-skills `main-only` fitted them the same way, but breaks 8 combos
+elsewhere). 6339: its 10.91 s press after the 10.35 s kill is skipped the same way, the Inksoul is the death's, and the
+19.07 s Final Stroke and 19.91 s Inksoul burst stay as they are.
+
+Measured (round 34, `measure --logs 6339,7b54,f574 --base b0fcc51 --variant-patch`, on the round's tree): 7b54 plain
+151 → 171, mismatch 46 → 36, per-hit |error| 5.70 → 4.70%, damage 2.5 → −9.7% (offset undone: the replay-only
+shielded casts' 6.9 points no longer offset its log-only landings); 6339 and f574 unchanged; the several-targets row
+plain 77.2 → 78.9%, mismatch 10.6 → 9.8%, |damage error| 5.0 → 6.4%. No other log has a death (several-targets
+fights only). On top of it shielded-targets `casts` (round 33's next step): 7b54 −9.7 → −11.4%, no verdict, so
+`none` stays.
+
+Why held back: Si's kit (packages/data/kits/operators/chr_0036_jsspsi.json) was the hit-stop agent's file this round.
+For the lead: apply after the merge (kit edit only), then `npm run snapshots:update`; the 7b54 total's offset undone
+is the next lead (its log-only "a landing the replay didn't land", "Several targets…" in docs/open-problems.md).
+
+diff --git a/packages/data/kits/operators/chr_0036_jsspsi.json b/packages/data/kits/operators/chr_0036_jsspsi.json
+index 9c50e1e..ae97a51 100644
+--- a/packages/data/kits/operators/chr_0036_jsspsi.json
++++ b/packages/data/kits/operators/chr_0036_jsspsi.json
+@@ -206,6 +206,33 @@
+       ],
+       "note": "SkillData normal_skill_2: CreateBuff xianjing_inkboom at frame 12, which ends Artful Intent (recording stops here: 335–699 ms before the logged bursts). Cut short before frame 12, it does nothing and Artful Intent runs to expiry."
+     },
++    {
++      "id": "death_linkline",
++      "on": {
++        "event": "targetDeath"
++      },
++      "by": "anyone",
++      "if": {
++        "all": [
++          {
++            "enemyBuff": "buff_chr_0036_jsspsi_xianjing_inkhurteffect"
++          },
++          {
++            "not": {
++              "buffActive": "inksoul"
++            }
++          }
++        ]
++      },
++      "skill": "chr_0036_jsspsi_normal_skill",
++      "do": [
++        {
++          "kind": "buff",
++          "buff": "inksoul"
++        }
++      ],
++      "note": "BuffData buff_chr_0036_jsspsi_xianjing_inkhurteffect, abilityEvent 1 (its target's HP reaches 0) with no Inksoul yet: the ink phantom spawned with Artful Intent's time left carries her linkline (the Inksoul) and the battle skill's slot moves on to Final Stroke (EntityBB_normal_skill_id 2), so her next press is no Initial Stroke. Read only where a target dies (the log check's replay; packages/logs targets.ts CARRIED_PAST_DEATH keeps the Artful Intent). pending/zmdlogs-63398339803e.json: the Inksoul burst at 19.91 s after the 10.35 s kill; pending/zmdlogs-7b54dc249bcd.json: the 33.15 s press after the 32.94 s kill gives the 47.18 s combo no Type 50 Yinglung's Edge layer (2, not 3)."
++    },
+     {
+       "id": "artful_intent_end",
+       "on": {

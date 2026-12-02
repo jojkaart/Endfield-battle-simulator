@@ -171,6 +171,17 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-02-solemn-int-once.diff](2026-12-02-solemn-int-once.diff): Solemn Phalanx's INT triggers once per fight
   (`maxCount` 1, round 31's reading of its listener's maxTriggerCnt 1); dropped: the three "once" fights worse too
   (00ae plain 705 → 574): their damage has the buffs, the export stops listing them; hold-out 6.8 → 7.9%.
+- [2026-12-02-pull-within-20s.diff](2026-12-02-pull-within-20s.diff): a Si press past 20 s of her battle skill's hit is
+  Artful Intent's ending press, no Initial Stroke (castassembly.ts PULL_WITHIN_MS, replayrun.ts replayedSkill's unseen
+  press); dropped: 7b54 2.7 → −17.8% (its 24.81 s stroke took the Link stack the 29.50 s hit lacks without it), 8056
+  plain 518 → 504 (strokes past 20 s across the boss's phase pause).
+- [2026-12-02-si-death-linkline.diff](2026-12-02-si-death-linkline.diff) (held back for the lead: Si's kit was the
+  hit-stop agent's file in round 34): the Inksoul at a death that carries her Artful Intent (inkhurteffect's linkline),
+  so the next press is no Initial Stroke; 7b54 plain 151 → 171, mismatch 46 → 36, its 47 s combo 2 layers; total
+  2.5 → −9.7% (an offset undone). Apply after the merge.
+- [2026-12-02-unread-twins.diff](2026-12-02-unread-twins.diff): landing-less hits of one key, ms and value on two
+  targets (6339's 19.91 s Inksoul bursts, one slug +60,940 over its HP); dropped: no verdict moved, and the twin's new
+  target takes an id no landing names, so 6339's next 28 hits leave their landing's target (tests/target-statuses).
 - [2026-12-02-lastrite-combo-freeze-holds.diff](2026-12-02-lastrite-combo-freeze-holds.diff): Last Rite's combo's
   2 s enemy dilation (buff_chr_0026_lastrite_combo_skill_hitstop) as a timeDilation trigger holding the enemy's clock
   and debuffs: all four of her logs that move read worse (9555 plain 252 → 226); dropped (round 34's hit-stop branch).

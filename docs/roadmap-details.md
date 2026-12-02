@@ -708,10 +708,15 @@ Applied 2026-12-01: castsFromSpBuffs (f574 −27.4 → −15.7%, the row 9.0 →
 10.35 s kill's purge of her Artful Intent, which her ink phantom carries (targets.ts carriedPastKill: 6339 −4.5 →
 +0.2%, the row 6.1 → 5.0%); the shielded slugs' whole unlogged casts on a shielded target in the replay, replay
 assumption shielded-targets `casts` (7b54's 2.67 / 2.90 s battle skills, its 36.84 s Laevatain combo), default
-`none` while they offset 7b54's gated 47–48 s twins (row 5.0 → 5.8% under `casts`). Next: Yinglung's Edge's layers
-at 7b54's combos (implied 3 at 15.13 s, 1 at 31.89 s; the replay counts Camille's move and Si's Initial Stroke:
-battle-sub-skills `main-only` fits 7b54, plain 151 → 175, but development −0.3 points plain), then `casts` again;
-the Inksoul burst's record per target; the shield break's 20 SP; 9c6e's 77.70 s Power Shot burst.
+`none` while they offset 7b54's gated 47–48 s twins (row 5.0 → 5.8% under `casts`). Done 2026-12-02 (round 34,
+docs/journal/2026-12-02-18-round-34-several-targets-yinglung-s-edge-in-the-slug-fights.md): `main-only` ruled out
+(breaks 8 Si combos); 7b54's 47 s combo's 2 layers from a press after a carried death being no Initial Stroke (held
+back for Si's kit: docs/tried/2026-12-02-si-death-linkline.diff, 7b54 plain 151 → 171, total 2.5 → −9.7%, an offset
+undone; `casts` on top −11.4%); a unit read by its latest instance (9c6e per-hit 4.70 → 3.49%);
+each target's hits against its HP (scripts/probes/targets/target-hp.ts). Next: the held-back diff, then
+7b54's log-only it uncovers; an HP check in the assignment (9c6e's 79.85 s pair 508k / 231k against 370k each);
+7b54's 31.89 s combo (1 layer with Jade Vessel or 3 without); the Inksoul burst's record per target; 9c6e's 77.70 s
+Power Shot burst.
 
 **Log check leads** (design/data.md "The log check's rule"; the report names
 them, largest first): Stagger the log has that no logged hit explains

@@ -1,0 +1,100 @@
+pull within 20 s (2026-12-02): a Si press past 20 s of her battle skill's hit is no Initial Stroke (the ending press).
+
+Base: b0fcc51ed
+
+What it does: castassembly.ts PULL_WITHIN_MS (20 s): pullingPresses marks a press as the pulling variant only within
+it of the applying cast's last hit, and replayrun.ts replayedSkill skips an unseen press whose variant needs a buff
+applied more than 20 s before (Si's Initial Stroke under an old Artful Intent). Evidence for it: the 52 Artful Intents
+with a logged burst (Initial Stroke 1.6–19.4 s after the hit, the mark-ending press 20.6–33.7 s), and 7b54's 31.89 s
+combo, one Yinglung's Edge layer with Jade Vessel on, where the 24.81 s press (21.4 s after the 3.40 s hit on a
+shielded slug) made a second.
+
+Measured (round 34, `measure --split commits --base b0fcc51`, its part alone): development 0 better, 1 worse (8056
+plain 518 → 504, mismatch 31 → 45, damage 1.1 → 2.4%); several targets 7b54 plain 151 → 136, mismatch 46 → 62, damage
+2.7 → −17.8%; hold-outs unchanged.
+
+Why dropped: 7b54: without the 24.81 s stroke the 29.00 s battle skill takes the Link stack the stroke took (its
+29.50 s hit 5911 → 7685 against 5857 logged: the stroke was a cast) and Laevatain's 34.47 s battle skill loses its
+empowered path (36.84 s, 87,261, log-only); 8056's 100.22 s (20.5 s on the replay's clock, across the boss's phase
+pause) and 134.02 s presses are Initial Strokes by its combos. So the 20 s cut isn't clean on the replay's clock, and
+7b54's 31.89 s says Jade Vessel's next-combo DMG is off there (3 layers), not that the press gave none. What would make
+it work: a log-time bound that leaves a pause out, and only where no Link stack or layer says the press was a cast.
+
+diff --git a/packages/logs/src/castassembly.ts b/packages/logs/src/castassembly.ts
+index c8a23c0..882748a 100644
+--- a/packages/logs/src/castassembly.ts
++++ b/packages/logs/src/castassembly.ts
+@@ -52,6 +52,7 @@ export interface ReplayedCast extends LoggedCast {
+   readonly leadsTo?: string;
+   /** The variant the press is made as while the slot holds it (pullingPresses: Si's first press after her battle skill is Initial Stroke). */
+   readonly as?: string;
++
+   /**
+    * A slot cast's variants (skills of its kind, not cast near it) whose own keys the log shows within SLOT_SHOWS_MS
+    * after the press: the press is the one of them its kit says the slot holds then (3aa6ab93bad4: Zhuang Fangyi's
+@@ -649,6 +650,17 @@ export function castsFromBuffEnds(kits: readonly OperatorKit[], placement: Place
+   });
+ }
+ 
++/**
++ * How long after the hit that applied the pulled-from buff (pullingPresses' A) a press may be the pulling variant, in
++ * log time (ms): Si's 52 Artful Intents with a logged burst (open-problems "Type 50 Yinglung's Edge", 2026-11-23) have
++ * their Initial Stroke 1.6–19.4 s after the battle skill's hit and their one mark-ending press 20.6–33.7 s after it
++ * (Artful Intent's 20 s; the replay's clock, with its holds, runs past both). A later press is A's ending press, no
++ * variant and no Type 50 Yinglung's Edge layer: 7b54dc249bcd's 24.81 s press, 21.4 s after her 3.40 s battle skill's
++ * hit on a shielded slug (its burst on that slug deals 0, unlogged), made as Initial Stroke, gave the 31.89 s combo a
++ * layer its damage hasn't.
++ */
++export const PULL_WITHIN_MS = 20_000;
++
+ /**
+  * Slot presses that are the variant pulling a buff: a skill castable only while one buff is on and another off (its
+  * `available`: all of A, not B) whose cast gives B (a trigger on its cast with a `buff` of it): Si's Initial Stroke,
+@@ -660,10 +672,11 @@ export function castsFromBuffEnds(kits: readonly OperatorKit[], placement: Place
+  * Artful Intent's end (inkmove_2) need it, and Type 50 Yinglung's Edge counts it (c83c75d02a85 35.8 and 82.3 s,
+  * 0c14fb3ce77d 122.1, e9896c8d02be 53.0; open-problems "Type 50 Yinglung's Edge"). Her later presses under Artful
+  * Intent (every ~3.3 s) leave nothing in the log: no hit, no end, her basic chain goes on (in-game test 16), no layer:
+- * not made (replayedSkill), as before.
++ * not made (replayedSkill), as before. Only a press within PULL_WITHIN_MS of the applying cast's last hit.
+  */
+ export function pullingPresses(kits: readonly OperatorKit[], placement: Placement, casts: readonly ReplayedCast[]): ReplayedCast[] {
+   const marks = new Map<number, string>();
++
+   for (const kit of kits) {
+     for (const v of kit.skills) {
+       const all = v.available && "all" in v.available ? v.available.all : [];
+@@ -688,7 +701,7 @@ export function pullingPresses(kits: readonly OperatorKit[], placement: Placemen
+         const next = starts[k + 1]?.c;
+         if (noPull.some((t) => t > c.lastHit && t <= (next?.lastHit ?? Infinity))) continue;
+         const press = own.find(({ c: x }) => x.slot && x.kind === v.kind && x.start > c.lastHit && x.start < (next?.start ?? Infinity));
+-        if (press && !marks.has(press.i)) marks.set(press.i, v.skillId);
++        if (press && press.c.start - c.lastHit <= PULL_WITHIN_MS && !marks.has(press.i)) marks.set(press.i, v.skillId);
+       }
+     }
+   }
+diff --git a/packages/logs/src/replayrun.ts b/packages/logs/src/replayrun.ts
+index b657151..87aa5ea 100644
+--- a/packages/logs/src/replayrun.ts
++++ b/packages/logs/src/replayrun.ts
+@@ -16,7 +16,7 @@ import { buttonVariants, excludes, loggedFrames, skillStops, type Placement } fr
+ import { deathEvent, replaySteps, runEventStep, shieldSpEvent, stepWords, type LoggedStagger, type ReplayStep } from "./replaysteps.ts";
+ import { replayRecorder, type ReplayRecord } from "./replayrecord.ts";
+ import type { ReplayOptions } from "./buffreplay.ts";
+-import { type ReplayedCast, frameOf, keptPrevious } from "./castassembly.ts";
++import { PULL_WITHIN_MS, type ReplayedCast, frameOf, keptPrevious } from "./castassembly.ts";
+ import { LANDING_NEAR_FRAMES, pairKitLandings } from "./landingpairs.ts";
+ import { endedWithTick, loggedTick } from "./holdinputs.ts";
+ import { breakHoldStarts } from "./holds.ts";
+@@ -268,6 +268,12 @@ function replayedSkill(ctx: TimelineContext, st: TimelineState, c: ReplayedCast,
+         const own = kit?.skills.find((k) => k.skillId === c.skillId);
+         const v = own && kit ? kit.skills.find((k) => k.skillId !== c.skillId && !k.followUpOnly && buttonVariants(kit, own, k) && skillAvailable(ctx, st, c.operator, k.skillId, f)) : undefined;
+         if (v === undefined) return skip(`a press whose hits had no one to land on: ${c.skillId} isn't available by its kit's state then`);
++        // A variant castable only under a buff whose instance came more than PULL_WITHIN_MS before: the press is that
++        // buff's ending press, not the variant (castassembly.ts PULL_WITHIN_MS; 7b54dc249bcd 24.81 s, 21.4 s after Si's
++        // battle skill's hit on a shielded slug: no Initial Stroke, no Type 50 Yinglung's Edge layer).
++        const needs = v.available && "all" in v.available ? v.available.all.flatMap((p) => ("buffActive" in p ? [p.buffActive] : [])) : [];
++        const stale = st.buffs.find((b) => needs.includes(b.id) && b.owner === c.operator && activeAt(b, f) && ((f - b.appliedAt) * 1000) / FPS > PULL_WITHIN_MS);
++        if (stale) return skip(`a press whose hits had no one to land on: ${stale.id} came ${((f - stale.appliedAt) / FPS).toFixed(1)} s before, past ${PULL_WITHIN_MS / 1000} s: its ending press, not ${v.skillId} (castassembly.ts PULL_WITHIN_MS)`);
+         const late = lateBy(v.skillId);
+         return late === null ? made(v.skillId) : skip(`a press whose hits had no one to land on, as the variant ${v.skillId}: ${late}`);
+       }

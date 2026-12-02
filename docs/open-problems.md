@@ -160,6 +160,9 @@ second log).
    shot started from its burst made both 52.80 s bursts plain and gave Arcane's 58.90 s burst its landing, but the
    fight's totals −1.2 → +4.7% and the third replay's target assignment numbers the 58.90–63.34 s slug T10 where the
    replay ran on T9 (33 hits, all plain: tests/target-statuses.test.ts; logcheck.ts TARGET_REPLAYS leaves it).
+   Fixed round 34 (docs/journal/2026-12-02-18-round-34-several-targets-yinglung-s-edge-in-the-slug-fights.md: a unit
+   read by its latest instance, targets.ts unitsAt): per-hit 4.70 → 3.49%, plain 313 → 318, the numbering one target
+   again; the 79.85 s pair's split stays open ("Several targets…", round 34's HP finding).
 3. **1d91: 14 (3%).** 55.50 / 56.75 s bursts ×0.931: the fight-wide ×0.929 stretch on Arcane's strings (Liino's
    weapon ATK layers, the export lists none of Liino's or Ardelia's buffs); 29.9–32.4 s seven hits ×0.991, 10.72 s a
    combo arrow's twin ×0.711, 2.2 s ×0.965: the same listing gaps. Not her kit.
@@ -625,14 +628,24 @@ moved a hold-out's total (aggregates).
 **Ruled out:** counting every twin (`targets-ungated`, above); the twin-landing rule in single-target fights (207f's
 attack-4 twins).
 
-**Still possible** (2026-12-01): 7b54's 47.18–48.06 s twins (item 3, the largest one-sided group now, 15.6 points)
-are Yinglung's Edge: `zmdlogs hits 7b54 --layers chr_0036_jsspsi:suit_atk02.edge` implies 3 layers at the 15.13 s
-combo (Camille's 2.67 and 10.88 s and Si's 2.90 s battle skills) and exactly 1 at the 31.89 s one, where the replay
-counts 3 (Camille's 16.59 s move, Si's 24.80 s Initial Stroke, her 29.00 s battle skill); battle-sub-skills
-`main-only` gives 7b54 plain 151 → 175, mismatch 46 → 20 and the twins fit (+2.5% with `casts`), but development
-plain 83.1 → 82.8% and the hold-outs 83.1 → 82.9% (c83c 576 → 545), and 6339's 28.39 s combo needs 3 layers only
-with the move counted (vesperwings-move-cast `none` 6339 plain 123 → 112): which casts CheckSkillType [2] sees is
-open (in-game tests 29, 106). Once the twins fit, shielded-targets `casts` should be measured again as the default.
+**Round 34 (2026-12-02, docs/journal/2026-12-02-18-round-34-several-targets-yinglung-s-edge-in-the-slug-fights.md):**
+7b54's 47.18–48.06 s twins are Yinglung's Edge, 2 layers where the replay counts 3: Si's 33.15 s press, 0.2 s after
+the 32.94 s kill of the slug her 29.50 s Artful Intent was on, isn't an Initial Stroke (inkhurteffect at the death,
+no Inksoul yet: the ink phantom takes her linkline and the slot moves on to Final Stroke). Built as a `targetDeath`
+trigger giving her the Inksoul, held back for Si's kit (docs/tried/2026-12-02-si-death-linkline.diff: 7b54 plain
+151 → 171, mismatch 46 → 36, per-hit 5.70 → 4.70%, its total 2.5 → −9.7%, an offset undone: the shielded casts'
+replay-only 6.9 points no longer cancel its log-only landings). **Ruled out:** battle-sub-skills `main-only` (every
+Si combo in the development logs, scripts/probes/edge/layer-combos.ts: it breaks 8 that fit, c83c 9.50, 36.25,
+82.80 s, 0c14 122.5, e989 7.39, c779 65.41, 8056 143.5, f4d7 116.9, and fixes only 7b54 47.18 s); a press past 20 s
+of her battle skill's hit as the ending press, no Initial Stroke (docs/tried/2026-12-02-pull-within-20s.diff: 7b54
+2.7 → −17.8%, its 24.81 s stroke took the Link stack the 29.50 s hit lacks without it; 8056 plain 518 → 504: strokes
+past 20 s across the boss's phase pause); shielded-targets `casts` as the default on top of the held-back diff (7b54
+−9.7 → −11.4%, no verdict). vesperwings-move-cast `none` against `battle`: no verdict moves (7b54 2.7 → 2.5%), so
+nothing decides it. **Still possible:** 7b54's 31.89 s combo: its damage is 1 layer with Jade Vessel's next-combo DMG
+or 3 without it (the replay has move, 24.81 s stroke and 29.00 s battle skill, and Jade Vessel on from the 29.50 s
+Immobilization, logged by the same trigger's enemyvul); what turns Jade Vessel's trigger off there (its
+normal_skill_trigger is created asChildBuff, the enemyvul not) or which of the three casts gives none is open
+(in-game tests 29, 106).
 The recorded value of Si's Inksoul burst per target (the record of its slug, then the phantom's; the replay records
 every target's damage). Hard 33's shield break's 20 SP: fixed (round 32,
 docs/journal/2026-12-02-06-round-32-stages-hard-11-s-phase-ends-at-the-break-hard-33-s.md: 6339 28 → 0, 7b54 18 → 0,
@@ -654,7 +667,21 @@ paying every logged cast).
 (docs/tried/2026-12-01-no-purge-at-kills.diff: 6339 −4.5 → +5.3%, the dead slug's statuses kept); every unlogged kit
 landing on a shielded target (shielded-targets `landings`: the row 5.0 → 7.3%).
 
-**Next:** Yinglung's Edge's layers in 7b54 (above), then shielded-targets `casts` again.
+**Found (round 34): each target's hits sum to its HP.** In a fight read per target that ends in a kill every target
+dies of capped damage, so the assignment's per-target sums check it (scripts/probes/targets/target-hp.ts, the HP the
+total over the kills): 9c6e nine Wanderers of 369,801, 6339 and f574 eight slugs of 132,072. At b0fcc51 9c6e's
+58.90–63.34 s "T10" (78,903) and T4's hits before 58.90 s (290,277) were one target; 6339's two 19.91 s Inksoul bursts
+(Fixed DMG, no landing the check reads) both on T3, +60,940 over (T4 −60,937). Fixed in round 34: a unit by its latest
+live instance (targets.ts unitsAt; 9c6e's 63.34 s slug one target, −2,870; tests/target-statuses.test.ts's bound back
+to 1). Tried and dropped: unread twins of one key, ms and value on two targets (docs/tried/2026-12-02-unread-twins.diff:
+6339's T3 and the next slug exact, no verdict, but the twin's new target breaks the second assignment's ids).
+**Still possible:** 9c6e's pair killed at 79.85 s (507,839 / 230,830 against 369,801 each: among equal fits the
+assignment takes the target hit last, not its HP left), 6339's two 19.91 s Inksoul bursts on one slug (+60,940), its
+11.31 s twins (+33,281 / −33,285), 29.26 / 35.70 s (∓12k), 7b54's
+and f574's larger ones; an HP check in the assignment (a fixture's per-target HP, or total over kills).
+
+**Next:** the held-back Si diff applied, then 7b54's log-only landings it uncovers; the HP check above; 7b54's 31.89 s
+combo's Jade Vessel.
 
 ## Fight-wide factor stretches and element-less log buffs (2026-11-28)
 
@@ -4238,6 +4265,14 @@ is a child of the caster's detector (aruadetect CreateBuffAction
 but 3f78 and 4a64 lose the wearer's own too ("others' layers only": 63 /
 1 / 4), so not a member leaving the aura. Not built; test 106 (e) asks
 about the phase change.
+
+**Round 34 (2026-12-02), every Si combo again** (scripts/probes/edge/layer-combos.ts on `zmdlogs hits --all
+--layers chr_0036_jsspsi:suit_atk02.edge`; the logs have grown, 1.7 ones among them): the replay's count against the
+implied one is off at b7b3 12.2 / 15.0 (2 vs 3), 3f78 47.3 and 4a64 54.3 (the phase pause, N1), 489c 14.3 (2 vs 3),
+7b54 31.9 (3 vs 1: "Several targets…" above), 8056 35.0 (1 vs 2) and 124.3 (3 vs 2), 8915 32.7, c779 44.2, f00d 98.4
+(3 vs 2), f00d 71.2 (1 vs 2), f4d7 58.0 (1 vs 0), 9555 39.7 (3 vs ~1.9); battle-sub-skills `main-only` breaks 8 that
+fit and fixes only 7b54 47.18 (the press after a carried death: docs/tried/2026-12-02-si-death-linkline.diff). Not
+diagnosed one by one.
 
 **Left (S + N1: 2 of 68; the engine: 5):** c779 43.7 fits 2 where every
 reading gives 3 (64.9 fits now); 0c14 166.7 (the unlogged battle skill
