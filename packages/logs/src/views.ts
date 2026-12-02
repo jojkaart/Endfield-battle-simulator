@@ -36,7 +36,7 @@ import { lostFacts } from "./lostfacts.ts";
 import { secondsText as s, shortSkill } from "./labels.ts";
 import { triggerStartLines } from "./triggerstarts.ts";
 import { spLines, topUpLines } from "./spview.ts";
-import { windowLines } from "./windowsview.ts";
+import { pressLogged, windowLines } from "./windowsview.ts";
 import { fixtureData } from "./fixturedata.ts";
 
 /** A time window and operator filter of a view (ms; operator ids). */
@@ -324,7 +324,8 @@ const CRIT_READING_SHARE = 0.03;
  * 94e2, without crit flags, every Last Rite and Tangtang LAND line read ×1.5 below its logged value though the check
  * matched them plain on that reading); else "".
  */
-export function critReading(data: GameData, fx: Pick<LogFixture, "team" | "stageFactors">): (l: { readonly operator: string; readonly damage: number; readonly loggedCrit?: boolean | null | undefined }, h: Pick<LogHit, "t" | "value">) => string {
+export function critReading(data: GameData, fx: Pick<LogFixture, "team" | "stageFactors" | "provenance">): (l: { readonly operator: string; readonly damage: number; readonly loggedCrit?: boolean | null | undefined }, h: Pick<LogHit, "t" | "value">) => string {
+  data = fixtureData(data, fx);
   const factors = new Map<string, number>();
   const factorOf = (op: string) => {
     let x = factors.get(op);
@@ -577,7 +578,7 @@ export function replayView(data: GameData, fx: LogFixture, f: ReplayViewFilter =
   // press with the window it found (round 24, the combo-windows report point 1).
   for (const op of f.windows ?? []) {
     const combos = (data.kits.operators[op]?.skills ?? []).filter((x) => x.kind === "combo").map((x) => x.skillId);
-    for (const l of windowLines(data, replay, op, combos, f, fx)) lines.push({ t: l.t, order: 0, text: l.text });
+    for (const l of windowLines(data, replay, op, combos, f, (m, openers) => pressLogged(data, fx, op, m, openers))) lines.push({ t: l.t, order: 0, text: l.text });
   }
   // The slow-downs the replay's timeline applied against the stop list the log tools build for its casts (replayTimeStops).
   if (f.stops) for (const l of stopLines(data, fx, replay, f)) lines.push({ t: l.t, order: 0, text: l.text });

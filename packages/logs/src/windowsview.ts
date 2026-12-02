@@ -12,6 +12,7 @@ import type { BuffReplay } from "./buffreplay.ts";
 import { operatorLabel, shortSkill, secondsText as s } from "./labels.ts";
 import type { TracedWindow } from "./replayrecord.ts";
 import type { LogFixture } from "./zmdlogs.ts";
+import { fixtureData } from "./fixturedata.ts";
 
 /** How far (ms) from a placed combo's start its logged cast event may be and stand for its press. */
 const PRESS_EVENT_MS = 3000;
@@ -34,7 +35,8 @@ export interface WindowLine {
  * it, the window's last opening or refresh before the press against it, and the logged hits within PRESS_NEAR_MS of
  * it ("same ms" where they tie). "" where no event of the skill is near.
  */
-export function pressLogged(data: GameData, fx: Pick<LogFixture, "casts" | "hits">, operator: string, m: { readonly frame: number; readonly skillId: string; readonly cast: { readonly start: number; readonly skillId: string } }, openers: readonly { readonly frame: number; readonly source: string }[]): string {
+export function pressLogged(data: GameData, fx: Pick<LogFixture, "casts" | "hits" | "provenance">, operator: string, m: PressedCast, openers: readonly PressOpener[]): string {
+  data = fixtureData(data, fx);
   const start = m.cast.start;
   const ev = (fx.casts ?? []).filter((c) => c.operator === operator && (c.skill === m.cast.skillId || c.skill === m.skillId) && Math.abs(c.t - start) <= PRESS_EVENT_MS).sort((a, b) => Math.abs(a.t - start) - Math.abs(b.t - start))[0];
   if (!ev) return "";
@@ -46,6 +48,20 @@ export function pressLogged(data: GameData, fx: Pick<LogFixture, "casts" | "hits
   return `; logged press ${s(ev.t)} s, the cast placed ${signed(start - ev.t)} from it${openerText}${nearText}`;
 }
 
+/** A press as a press line's note reads it: its frame, skill and placed cast. */
+export interface PressedCast {
+  readonly frame: number;
+  readonly skillId: string;
+  readonly cast: { readonly start: number; readonly skillId: string };
+}
+/** A window's opening or refresh (frame) and what made it. */
+export interface PressOpener {
+  readonly frame: number;
+  readonly source: string;
+}
+/** A press line's added words (windowLines' last argument: pressLogged with the log). */
+export type PressNote = (m: PressedCast, openers: readonly PressOpener[]) => string;
+
 /** A window in words: its count, source and end. */
 const windowWords = (w: TracedWindow) => `count ${w.count}, ${w.source ?? "no source"}, until ${w.whileBuff ? `its buff ${w.whileBuff} ends` : at(w.until)}`;
 
@@ -55,7 +71,7 @@ const windowWords = (w: TracedWindow) => `count ${w.count}, ${w.source ?? "no so
  * ready frames, and each press with the window it found. `combos`: the operator's combo skill IDs (the ready frames
  * shown). Within `f`'s window (ms).
  */
-export function windowLines(data: GameData, replay: Pick<BuffReplay, "windowTraces" | "made">, operator: string, combos: readonly string[], f: { readonly from?: number; readonly to?: number } = {}, logged?: Pick<LogFixture, "casts" | "hits">): WindowLine[] {
+export function windowLines(data: GameData, replay: Pick<BuffReplay, "windowTraces" | "made">, operator: string, combos: readonly string[], f: { readonly from?: number; readonly to?: number } = {}, pressNote?: PressNote): WindowLine[] {
   const out: WindowLine[] = [];
   const name = data.operators[operator]?.name ?? operator;
   const keyWords = (key: string) => (key === operator ? name : `${name}'s ${shortSkill(key.slice(operator.length + 1))}`);
@@ -106,7 +122,7 @@ export function windowLines(data: GameData, replay: Pick<BuffReplay, "windowTrac
   // Each press with the window it found (MadeCast.window: null, shut; replayCast then opens one counting 1).
   for (const m of casts) {
     const early = m.early ? `; ${s(msOf(m.early.readyAt - m.frame))} s before its cooldown (COOLDOWN)` : "";
-    out.push({ t: msOf(m.frame), text: `WINDOW ${shortSkill(m.skillId)} pressed at ${at(m.frame)}: ${m.window === null ? "its window shut at the press (the replay opens one counting 1 there: replayCast; see its INSIDE or OPENER line)" : `its window open, count ${m.window}`}${early}${logged ? pressLogged(data, logged, operator, m, openers) : ""}` });
+    out.push({ t: msOf(m.frame), text: `WINDOW ${shortSkill(m.skillId)} pressed at ${at(m.frame)}: ${m.window === null ? "its window shut at the press (the replay opens one counting 1 there: replayCast; see its INSIDE or OPENER line)" : `its window open, count ${m.window}`}${early}${pressNote ? pressNote(m, openers) : ""}` });
   }
   return out.filter((l) => l.t >= (f.from ?? -Infinity) && l.t <= (f.to ?? Infinity)).sort((a, b) => a.t - b.t);
 }

@@ -90,7 +90,8 @@ export function refreshWords(runs: readonly LoggedRun[], firing: number, duratio
  * it (actions.ts: the action's own duration, else the buff's; the trigger's skill's values), where they agree; else
  * null (none, or one the situation decides).
  */
-export function triggerBuffDuration(data: GameData, fx: Pick<LogFixture, "team">, key: string): number | null {
+export function triggerBuffDuration(data: GameData, fx: Pick<LogFixture, "team" | "provenance">, key: string): number | null {
+  data = fixtureData(data, fx);
   const [owner, id] = key.split(":", 2) as [string, string | undefined];
   const build = fx.team.find((b) => b.operator === owner);
   const kit = build ? effectiveKit(data, build) : undefined;
