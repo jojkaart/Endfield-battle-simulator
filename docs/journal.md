@@ -112,7 +112,10 @@ e51bdf4`): 2495 plain 140 → 329, −4.2 → −3.7%; 2ca3 plain 115 → 179, m
 76.0%, matched 85.7 → 87.0%, mismatch 11.4 → 10.2%, |damage error| 7.0 → 6.8%; all but the hold-outs plain 84.3 →
 85.3%, matched 94.1 → 94.4%, |damage error| 1.5 → 1.6%. Kay plain 83.2 → 86.8%, mismatch 4.5 → 4.0%, own matched 2.4
 → 0.8%, own one-sided 6.4 → 2.5%, mean |own error| 2.0 → 2.4% (543f); Tangtang plain 74.6 → 81.2%, Arcane 85.2 →
-87.2%, Typhoeus 81.5 → 83.8%. team-ab: every team's own fight unchanged; smoke passed.
+87.2%, Typhoeus 81.5 → 83.8%. After merging main at 53d2f28 (the stages and controls branches), against main:
+development plain 84.4 → 85.9%, matched 93.7 → 94.0%, mismatch 3.8 → 3.7%, mean |damage error| 1.4 → 1.4%, within 5%
+49 → 48; hold-out as above; Kay plain 87.2 → 90.8%, mismatch 2.8 → 2.3%, own matched 2.0 → 0.4%, own one-sided 6.5
+→ 2.5%, mean |own error| 2.1 → 2.6% (543f). team-ab: every team's own fight unchanged; smoke passed.
 
 **Decisions:** the no-enemy cut isn't undone by `needed` (docs/tried/2026-12-02-no-enemy-needed.diff: only 543f moves,
 back to plain 167): a tail with no enemy landed nothing, so the landing its cut loses (Arcane's 35.46 s burst) is
