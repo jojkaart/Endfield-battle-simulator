@@ -258,7 +258,7 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
     readings: {
       consumed: "the consumed infliction (round 6, 2026-11-12; round 5 ruled the applied element out on b74c, a multi-target log: Nature onto Cryst, then a Cryst burst)",
       applied: "the reaction's own element (2026-11-25)",
-      first: "the window's first opener's element, not the latest's (events while it stays open don't change it), a reaction's own element (round 31, e30b's two touches)",
+      press: "what opened or refreshed the window last before her press, a reaction's own element; events after the press (her own battle skill's Corrosion landing in the combo's first frames) don't count where a window opened (round 31)",
     },
   },
   {
