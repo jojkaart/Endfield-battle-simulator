@@ -8,8 +8,8 @@
 // replacing them: where they differ is reported (logDifferences). docs/design/data.md, "The log check's rule".
 
 import {
-  Attr, activeModifiers, corrosionModifier, effectiveKit, readingOf, FPS, kitBuffModifiers, kitHitEntries, landingDamage, linkValue, parseReactionEvent, readingDoesNotApply, roundDamage, SNAPSHOT_ZONES, statusModifiers, targetEnemy,
-  type CritMode, type DamageOptions, type DamageTarget, type GameData, type KitBuff, type KitHit, type LandedHit, type LandingInputs, type LandingTarget, type Modifier, type SkillType,
+  Attr, activeModifiers, corrosionModifier, effectiveKit, readingOf, FPS, kitBuffModifiers, kitHitEntries, landingDamage, linkValue, parseReactionEvent, readingDoesNotApply, roundDamage, SNAPSHOT_ZONES, combustionTickZones, statusModifiers, targetEnemy,
+  type CritMode, type DamageOptions, type DamageTarget, type GameData, type KitBuff, type KitHit, type LandedHit, type LandingInputs, type LandingTarget, type Modifier, type SkillType, type Zone,
 } from "@efsim/engine";
 import { affixesAsChild } from "@efsim/data";
 import { fixtureData, readsIn, type RunVersion } from "./fixturedata.ts";
@@ -350,13 +350,13 @@ export function checkSide(data: GameData, fx: LogFixture): CheckSide {
  * tick's attacker side from `snapshotOf`'s). The status pairing reads a pair's fit with them (BuffReplay.statusLanding:
  * statuspairs.ts statusValueFits) before the check has a replay to ask.
  */
-export function primaryParts(c: CheckSide, unjudgedKitBuffs: ReadonlyMap<string, string>, hit: LogHit, inputs: LandingInputs, snapshotOf: LogHit | null = null) {
+export function primaryParts(c: CheckSide, unjudgedKitBuffs: ReadonlyMap<string, string>, hit: LogHit, inputs: LandingInputs, snapshotOf: LogHit | null = null, zones: ReadonlySet<Zone> = SNAPSHOT_ZONES) {
   const category = categoryOf(inputs);
   const own = logOnly(c.data, c.fx, c.names, hit);
   const snapshotOwn = snapshotOf ? logOnly(c.data, c.fx, c.names, snapshotOf) : null;
   const logMods = (effects: readonly LogEffect[], cat: HitCategory) =>
     snapshotOwn
-      ? [...logModifiers(c.data, effects, cat, c.caps).filter((m) => !SNAPSHOT_ZONES.has(m.zone)), ...logModifiers(c.data, snapshotOwn.effects, cat, c.caps).filter((m) => SNAPSHOT_ZONES.has(m.zone))]
+      ? [...logModifiers(c.data, effects, cat, c.caps).filter((m) => !zones.has(m.zone)), ...logModifiers(c.data, snapshotOwn.effects, cat, c.caps).filter((m) => zones.has(m.zone))]
       : logModifiers(c.data, effects, cat, c.caps);
   // The engine's modifiers (kit buffs, statuses, Link, the finisher), without kit buffs the replay can't judge: their
   // state is the log's; and the stage's factor at the hit (LogFixture.stageFactors), in every reading.
@@ -364,7 +364,14 @@ export function primaryParts(c: CheckSide, unjudgedKitBuffs: ReadonlyMap<string,
   const unjudged = (m: Modifier) => m.kitBuff !== undefined && unjudgedKitBuffs.has(`${m.kitBuff.owner}:${m.kitBuff.id}`);
   const judged = engine.filter((m) => !unjudged(m));
   const unjudgedNames = new Set([...unjudgedKitBuffs.keys()].flatMap((k) => c.names.ofKitBuff.get(k) ?? []));
-  const withLog = (mods: readonly Modifier[], cat: HitCategory) => [...mods, ...logMods(own.effects, cat), ...loggedEntries(c, withoutOwnFood(c.data, c.fx, hit).effects, unjudgedNames, judged, cat)];
+  // The listed entries of kit buffs the replay can't judge: a Combustion tick's attacker side from its snapshot's listing too.
+  const entries = (cat: HitCategory) => {
+    const at = loggedEntries(c, withoutOwnFood(c.data, c.fx, hit).effects, unjudgedNames, judged, cat);
+    if (!snapshotOf) return at;
+    const then = loggedEntries(c, withoutOwnFood(c.data, c.fx, snapshotOf).effects, unjudgedNames, judged, cat);
+    return [...at.filter((m) => !zones.has(m.zone)), ...then.filter((m) => zones.has(m.zone))];
+  };
+  const withLog = (mods: readonly Modifier[], cat: HitCategory) => [...mods, ...logMods(own.effects, cat), ...entries(cat)];
   return { category, own, logMods, engine, judged, unjudgedNames, withLog, modifiers: withLog(judged, category) };
 }
 
@@ -517,7 +524,7 @@ export function readingBasis(c: EngineCheck, hit: LogHit, place: HitPlace): Read
   const landed = atItsTarget(c, landing, (parseReactionEvent(hit.event) ? c.replay.statusInputs?.(hit) : null) ?? landing.inputs, target?.target);
   const inputs = withoutUnits(c, landed, target?.drop ?? new Set());
   const op = hit.operator;
-  const { category, own, logMods, engine, judged, unjudgedNames, withLog } = primaryParts(c, c.replay.unjudgedKitBuffs, hit, inputs, place.snapshotOf);
+  const { category, own, logMods, engine, judged, unjudgedNames, withLog } = primaryParts(c, c.replay.unjudgedKitBuffs, hit, inputs, place.snapshotOf, combustionTickZones(readingOf(c.replay.assume, "combustion-snapshot-zones")));
   // Where the log doesn't give the crit: the crit the replay read from the log (engine assumption check-crits `replay`:
   // replaycrits.ts, BuffReplay.critSource), else none; the other reading is the assumption.
   const readCrit = hit.crit === null && primaryCritRead(c, hit);
