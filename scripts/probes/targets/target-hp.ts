@@ -3,9 +3,11 @@
 // HP (one value per enemy type: the fight's total over its kills where every target dies). The check's assignment
 // (packages/logs targets.ts assignTargets, `zmdlogs hits --json` target.index) reads hits by their state's fit and,
 // among equal fits, gives a hit to the target hit last, so its sums show where it went wrong: 9c6e (Hard 31's
-// Wanderers, nine targets of 369,801) has T3 +614 over, its T10 (58.90–63.34 s) 78,903, which with T4's 290,277 hits
-// before 58.90 s make 369,180 (one target, killed at 63.34 s), and T4's later 505,590 with T6's 230,830 the two killed
-// together at 79.85 s (736,420, two HPs).
+// Wanderers, nine targets of 369,801) at b0fcc51 had T3 +614 over, its T10 (58.90–63.34 s) 78,903, which with T4's
+// 290,277 hits before 58.90 s make 369,180 (one target, killed at 63.34 s), and T4's later 505,590 with T6's 230,830
+// the two killed together at 79.85 s (736,420, two HPs); with units read by their latest instance (round 34, targets.ts
+// unitsAt) T4 is the one killed at 63.34 s (366,931, −2,870) and the 79.85 s pair 507,839 / 230,830, still uneven.
+// 6339: its two 19.91 s Inksoul bursts (60,940, no landing the check reads: Fixed DMG) both on T3 (+60,940; T4 −60,937).
 //
 //   node scripts/probes/targets/target-hp.ts [fixture…]   (default: every development log marked severalTargets)
 //
