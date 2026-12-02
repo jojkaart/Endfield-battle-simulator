@@ -267,22 +267,26 @@ function build(): GameData {
   // team buff's BuffData), its SP from its stages' params, and the born buff's attribute modifiers (Tower 24's
   // PoiseRecTimeScalar +1: its Stagger lasts twice its 6 s), on the attribute's default where the enemy has none.
   const attributeDefaults = loadAttributeDefaults(PRIMARY);
-  for (const [id, { statusRules, attributeScales }] of Object.entries(loadStageBornBuffs(PRIMARY, enemyAliases))) {
-    const e = enemies[id];
-    if (!e) throw new DataError(PRIMARY, `EnemyTable.${id}`, "born with a stage status rule, but no attributes");
-    const staticAttrs = { ...e.staticAttrs };
-    for (const [attr, scale] of Object.entries(attributeScales)) {
+  const scaled = (id: string, attrs: Readonly<Record<number, number>>, scales: Readonly<Record<number, number>>) => {
+    const staticAttrs = { ...attrs };
+    for (const [attr, scale] of Object.entries(scales)) {
       const base = staticAttrs[Number(attr)] ?? attributeDefaults[Number(attr)];
       if (base === undefined) throw new DataError(PRIMARY, `EnemyTable.${id}`, `its born buff scales attribute ${attr}, which it lacks and has no default`);
       staticAttrs[Number(attr)] = base * scale;
     }
-    enemies[id] = { ...e, staticAttrs, statusRules };
+    return staticAttrs;
+  };
+  for (const [id, { statusRules, attributeScales }] of Object.entries(loadStageBornBuffs(PRIMARY, enemyAliases))) {
+    const e = enemies[id];
+    if (!e) throw new DataError(PRIMARY, `EnemyTable.${id}`, "born with a stage status rule, but no attributes");
+    enemies[id] = { ...e, staticAttrs: scaled(id, e.staticAttrs, attributeScales), statusRules };
   }
-  // The phases a born buff ends at the enemy's Stagger break (stageRules.ts: Hard 11's ×0.1 State_Cold_hdg010).
-  for (const [id, { phases }] of Object.entries(loadBreakPhases(PRIMARY, enemyAliases))) {
+  // The phases a born buff ends at the enemy's Stagger break (stageRules.ts: Hard 11's ×0.1 State_Cold_hdg010), and
+  // that born buff's attribute modifiers as Tower 24's (Hard 11's PoiseRecTimeScalar +0.8: its Stagger 10 s → 18 s).
+  for (const [id, { phases, attributeScales }] of Object.entries(loadBreakPhases(PRIMARY, enemyAliases))) {
     const e = enemies[id];
     if (!e) throw new DataError(PRIMARY, `EnemyTable.${id}`, "born with a break phase, but no attributes");
-    enemies[id] = { ...e, breakPhases: phases };
+    enemies[id] = { ...e, staticAttrs: scaled(id, e.staticAttrs, attributeScales), breakPhases: phases };
   }
   // A number shield's team SP at its count's 0 (stageRules.ts loadNumberShieldSp) on the enemies whose shield takes
   // whole hits (enemyFacts.ts NUMBER_SHIELD_ENEMIES: Hard 33's slugs).
