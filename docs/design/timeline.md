@@ -207,7 +207,10 @@ freeze still had to hold: the freeze keeps a record of what it held (status.ts
 its start, or the freezer's own on an immune enemy), whose times move with the
 enemy's clock, and clock.ts `endControl` runs those that much sooner (a timer
 refreshed or a debuff applied during the freeze keeps its end; another freeze
-still running keeps its own hold).
+still running keeps its own hold). Tangtang's stare freezes only under her kit
+assumption `tangtang-stare-freeze`'s reading `dive`: its default `none` holds no
+enemy timer, as the logs' spout Susceptibility ends show (9c13, 2495, c703; in-game
+test 37's Tangtang variant).
 
 ### Which clock each hold holds
 

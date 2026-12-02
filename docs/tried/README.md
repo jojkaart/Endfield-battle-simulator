@@ -162,3 +162,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-02-burst-stops-every.diff](2026-12-02-burst-stops-every.diff): an Arts Burst held by its own operator's
   combo slow-down too (engine reading `burst-stops` `every`); dropped: one burst each way (2495 better, e82d worse),
   2495's 48.83 s burst still before Liino's stop.
+- [2026-12-02-si-immobilization-holds-nothing.diff](2026-12-02-si-immobilization-holds-nothing.diff): Si's
+  Immobilization without its freeze (as Tangtang's stare, round 32); dropped: development plain +0.2 but the
+  hold-out's |damage error| 7.0 → 7.4%, 7b54 and 1b17 worse.
