@@ -132,11 +132,29 @@ A later spend never shortens the pause after an earlier one.
 Curves: inline Unity curves are evaluated (Hermite); of the named ones only
 `ComboSkill` (0.01 for 40% of the duration, up to 1 at 93%, ramp taken as
 linear) and `RESETto1` are known. Not modelled yet: the attacker
-pauses of most basic attacks (HitStopAction, 0.03–0.4 s), the layer-1
-dilations a skill puts on its own caster (most ultimates' first frame,
-Avywenna's, Camille's, Purrchena's blocks) and on the hitter of a
-Crush, Fracture or shatter (buff_physical_do_crushed and kin: 0.1–0.65 s
-at scale 0 on the enemy and the source), and jumps (Ti3).
+pauses of most basic attacks (HitStopAction, 0.03–0.4 s) and jumps (Ti3).
+**Layer-1 dilations that aren't a control hold no clock** (round 35,
+docs/journal/2026-12-02-21-round-35-freezes-a-layer-1-dilation-holds-no-clock-the.md):
+the data's layer-1 TimeDilationActions on an operator or on the enemy
+read as their animation only, and the engine leaves them out. On an
+operator: Mi Fu's Trail and Mangle runs one at ×1.25 on herself over its
+first 15 frames, and its mangle still comes at its kit frame (median 24.8
+after the flurry's 3, n 17; 21.6 if sped: scripts/probes/freezes/mifu-speedup.ts);
+a Crush's, Breach's or Shatter's own dilation (buff_physical_do_crushed,
+_do_fracture, _handle_cryst_break: curve interrupt_weakness on the enemy
+and the status's source, 2 / 6 / 11 / 14 frames by the stacks consumed)
+doesn't hold the attacker's next press (a27b 32.47 s, d4fb 112.35 s:
+scripts/probes/freezes/attacker-next.ts). On the enemy: that same
+dilation holds no debuff (d572's Mi Fu combo Susceptibility ends on time
+across her 4-stack Crushes; as a hold, docs/tried/2026-12-02-physical-freeze-holds.diff
+measured worse), nor does the Stagger Node's (buff_common_mini_poise_break,
+the same slot and priority: engine assumption `break-hold`'s evidence),
+nor Last Rite's combo's (below). The ultimates' layer-1 self-dilations at
+their frame 0 are RESETto1 (scale 1 for 1 s, priority -2059842104: they
+end the caster's own layer-1 dilations of that priority, the HitStopActions'),
+holding nothing. A layer-1 dilation on an ability entity does play its
+own timeline slower (Pogranichnik's harasses, frame 9 → 18), and the
+freezes below are controls.
 **Hit-stops** (round 34; TriggerAction `timeDilation`, clock.ts
 `dilateClocks`): a kit names the BuffData buff a hit creates and on whom
 (`self` or `target`); the loader reads its one TimeDilationAction's curve
@@ -170,7 +188,12 @@ layer-1 scale-0 dilation of the enemy alone (a control: the freeze
 below), and Last Rite's combo's (buff_chr_0026_lastrite_combo_skill_hitstop,
 2 s at scale 0 on her target, not a control) read as a 2 s hold of the
 enemy's clock made all her logs worse (docs/tried/2026-12-02-lastrite-combo-freeze-holds.diff):
-left out.
+left out. Its dilation is Si's Immobilization's to the field (buffEvent 5
+"while enabled", finishByAction, layer 1, scale 0, the same slot and
+priority -1742631616), so it can't be one that ends at once while Si's
+holds; what Si's has and hers lacks is the control (applyTags
+Immobilization, countAsControlled): the enemy stands still for her
+teleport and slash, its timers run on (round 35).
 **Haste** (attribute 92, `KeywordSpeedUpScalar`, which the data's
 SpeedupAction raises: Si's talent, Tangtang's water) doesn't play casts
 faster (a cast's frames are its skill frames: casting.ts `castSkill`): in the logs (in-game test 19,

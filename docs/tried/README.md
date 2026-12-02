@@ -193,3 +193,7 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   each target's damage to the fixture's HP (as a filter or a tie-break) and moves a buff's applying hit to the target
   that had it (round 35); dropped: the sums near the HP but no verdict better (filter: f574 −15.7 → −18.7%; tie-break:
   7b54's total by a replay-only burst).
+- [2026-12-02-physical-freeze-holds.diff](2026-12-02-physical-freeze-holds.diff): a Crush's, Breach's or Shatter's
+  own layer-1 dilation (2–14 frames by the stacks consumed) holding the enemy's clock (`enemy`) or the attacker's too
+  (`both`), as engine assumption `physical-freeze`: `enemy` mixed to worse (d572 plain 1056 → 1046: Mi Fu's combo
+  Susceptibility held past its logged end by her own Crushes), `both` worse; dropped (round 35's freezes branch).

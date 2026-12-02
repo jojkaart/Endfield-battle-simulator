@@ -63,8 +63,9 @@ below ([review-2026-10.md](review-2026-10.md)).
   hit-stop (the hover's end and its burst 8 frames later, the cast from its burst) and bb80's knife edge (Xaihi's
   hitless ultimate event read at its stop's end across Arcane's stop); done 2026-12-02 (round 34) a hit-stop as a
   kit action (`timeDilation`: her 5th arrow holds her clock, so her next press, and the enemy's); next the basic chain
-  after a combo by value, 543f's Suffering's End maxup end, the data's other targeted dilations (the physical
-  statuses' attacker freezes); the least converged search (beam 96, or seeded with
+  after a combo by value, 543f's Suffering's End maxup end; done 2026-12-02 (round 35) the data's other targeted
+  dilations: a layer-1 one that isn't a control holds no clock (the physical statuses', Last Rite's combo's, the
+  ultimates' resets; Mi Fu's speed-up); next d4fb's Breaches past their end; the least converged search (beam 96, or seeded with
   the found rotations); Liino's
   Medicant layers on Arcane in 1d91 (beats from 44.9 s give none: the
   soundwave's reach, not HP, 2026-11-27); Zhuang
