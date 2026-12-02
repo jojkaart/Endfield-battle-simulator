@@ -6,7 +6,9 @@
 //
 // A run: one log's hits of the classes asked, each within RUN_GAP_MS of the one before. Its damage: Σ |logged − the
 // primary reading| (the replay's own number, the one the totals count; the verdict's reading where the replay has
-// none), and its share of the operator's over every run shown.
+// none), and its share of the operator's over every run shown. A killing blow's logged value is the HP that was left:
+// its uncapped value is compared, as the check does (HitRecord.graded), and the run says so (round 31, the round-32-kay
+// report point 1: two of Kay's top three runs were capped kills, ranked at −75% where the uncapped hit was +7.6%).
 
 import type { HitRecord } from "./hitexport.ts";
 import { VERDICT_COUNTS, type VerdictCount } from "./logcheck.ts";
@@ -33,10 +35,15 @@ export interface HitRun {
   readonly events: readonly (readonly [string, number])[];
   /** The log-replay differences on its hits (their `what` and side) by count. */
   readonly differences: readonly (readonly [string, number])[];
+  /** Its killing blows whose logged value is capped at the HP left: the logged and the uncapped value compared. */
+  readonly capped: readonly { readonly logged: number; readonly uncapped: number }[];
 }
 
 /** The number a hit is read against: the primary reading, else the verdict's. */
 const readingOf = (r: HitRecord): number | null => (typeof r.predicted === "number" && r.predicted > 0 ? r.predicted : typeof r.verdictReading === "number" && r.verdictReading > 0 ? r.verdictReading : null);
+
+/** The logged value a hit is compared by: a capped killing blow's uncapped value (HitRecord.graded), else its value. */
+export const comparedValue = (r: HitRecord): number => (r.graded && r.graded.logged > r.value ? r.graded.logged : r.value);
 
 const counted = <K extends string>(keys: readonly K[]): (readonly [K, number])[] => {
   const n = new Map<K, number>();
@@ -77,10 +84,11 @@ export function hitRuns(records: readonly HitRecord[], operator: string, classes
         to: (cur.at(-1) as HitRecord).t,
         hits: cur,
         classes: Object.fromEntries(counted(cur.map((r) => r.class))),
-        ratio: median(withReading.map((r) => r.value / (readingOf(r) as number))),
-        error: withReading.reduce((sum, r) => sum + Math.abs(r.value - (readingOf(r) as number)), 0),
+        ratio: median(withReading.map((r) => comparedValue(r) / (readingOf(r) as number))),
+        error: withReading.reduce((sum, r) => sum + Math.abs(comparedValue(r) - (readingOf(r) as number)), 0),
         events: counted(cur.map((r) => shortSkill(r.event))),
         differences: counted(cur.flatMap((r) => (r.differences ?? []).map((d) => `${d.what} (${d.kind === "engine" ? "replay only" : d.kind === "log" ? "log only" : "other values"})`))),
+        capped: cur.filter((r) => comparedValue(r) !== r.value).map((r) => ({ logged: r.value, uncapped: comparedValue(r) })),
       });
       cur = [];
     };
@@ -102,14 +110,14 @@ export function runsView(runs: readonly HitRun[], operator: string, opts: { read
     for (const h of r.hits) {
       const c = perClass.get(h.class) ?? { hits: 0, error: 0 };
       const reading = readingOf(h);
-      perClass.set(h.class, { hits: c.hits + 1, error: c.error + (reading !== null ? Math.abs(h.value - reading) : 0) });
+      perClass.set(h.class, { hits: c.hits + 1, error: c.error + (reading !== null ? Math.abs(comparedValue(h) - reading) : 0) });
     }
   const pct = (x: number) => (total > 0 ? `${((100 * x) / total).toFixed(1)}%` : "-");
   const top = opts.top ?? 25;
   const shown = top > 0 ? runs.slice(0, top) : runs;
   const hits = runs.reduce((n, r) => n + r.hits.length, 0);
   const out = [
-    `${opts.name ?? operator}: ${hits} hits of ${(opts.classes ?? RUN_CLASSES).join(", ")}${opts.allHits !== undefined ? ` (of ${opts.allHits})` : ""} in ${runs.length} runs (one log's hits within ${RUN_GAP_MS / 1000} s of the one before), by damage: Σ |logged − the primary reading| (the verdict's where the replay has none) ${Math.round(total)}`,
+    `${opts.name ?? operator}: ${hits} hits of ${(opts.classes ?? RUN_CLASSES).join(", ")}${opts.allHits !== undefined ? ` (of ${opts.allHits})` : ""} in ${runs.length} runs (one log's hits within ${RUN_GAP_MS / 1000} s of the one before), by damage: Σ |logged − the primary reading| (the verdict's where the replay has none; a capped killing blow's uncapped value) ${Math.round(total)}`,
     `  by class: ${[...perClass].sort((a, b) => b[1].error - a[1].error).map(([c, v]) => `${c} ${v.hits} hits ${pct(v.error)}`).join(", ") || "none"}`,
     "  log      span (s)          n  classes                          ratio   |error|  share  events; differences",
   ];
@@ -117,7 +125,8 @@ export function runsView(runs: readonly HitRun[], operator: string, opts: { read
     const classes = Object.entries(r.classes).map(([c, n]) => `${c} ${n}`).join(", ");
     const events = r.events.slice(0, 3).map(([e, n]) => `${e} ×${n}`).join(", ");
     const diffs = r.differences.slice(0, 3).map(([d, n]) => `${d} ×${n}`).join(", ");
-    out.push(`  ${label(r.fixture).slice(0, 7).padEnd(7)}  ${`${s(r.from)}–${s(r.to)}`.padEnd(16)} ${String(r.hits.length).padStart(3)}  ${classes.slice(0, 31).padEnd(31)}  ${r.ratio !== null ? r.ratio.toFixed(3).padStart(6) : "     -"}  ${String(Math.round(r.error)).padStart(7)}  ${pct(r.error).padStart(5)}  ${events}${diffs ? `; ${diffs}` : ""}`);
+    const kill = r.capped.length ? `; kill, capped: ${r.capped.map((c) => `logged ${c.logged}, uncapped ${c.uncapped}`).join("; ")}` : "";
+    out.push(`  ${label(r.fixture).slice(0, 7).padEnd(7)}  ${`${s(r.from)}–${s(r.to)}`.padEnd(16)} ${String(r.hits.length).padStart(3)}  ${classes.slice(0, 31).padEnd(31)}  ${r.ratio !== null ? r.ratio.toFixed(3).padStart(6) : "     -"}  ${String(Math.round(r.error)).padStart(7)}  ${pct(r.error).padStart(5)}  ${events}${diffs ? `; ${diffs}` : ""}${kill}`);
   }
   if (shown.length < runs.length) out.push(`  … ${runs.length - shown.length} more (--top 0 for every run)`);
   return out.join("\n");

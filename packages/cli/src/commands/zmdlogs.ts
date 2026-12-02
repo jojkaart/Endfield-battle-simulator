@@ -360,7 +360,8 @@ export default command({
                                           the per-kind table alone
                 [--why-kept]              Instead (one fixture): per TAILKEPT line, the replay with that tail cut and
                                           the logged hits whose landing, class or primary reading moved, a count per
-                                          class change: what the kept tail stands for (one check per kept tail)
+                                          class change: what the kept tail stands for (one check per kept tail);
+                                          the hits that lose their landing first (LOST); --top n per tail (8; 0 all)
   efsim zmdlogs stops <fixture…|--all>    replay --stops' STOP lines over several logs (default: every verified and
                                           pending development log with --all), then a count per kind (as listed,
                                           covered, length, timeline only, list only) and how many logs have each
@@ -945,7 +946,7 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       // Round 21 (the tail-cut report point 2): the counterfactual per kept tail.
       if (values["why-kept"]) {
         if (named.length !== 1 || values.all) throw new Error("zmdlogs decisions --why-kept takes one fixture (an id such as 6339; --assume id=reading, --operator op)");
-        return whyKeptView(data(), readDevFixture(named[0] as string), { ...(Object.keys(assume).length ? { assume } : {}), operators, progress });
+        return whyKeptView(data(), readDevFixture(named[0] as string), { ...(Object.keys(assume).length ? { assume } : {}), operators, progress, ...(values.top !== undefined ? { top: Number(values.top) } : {}) });
       }
       if (!named.length && !values.all) throw new Error("zmdlogs decisions takes fixtures (ids such as 0c14) or --all (every verified and pending development log), with --assume <id>=<reading> (without it: every decision)");
       if (named.length && values.all) throw new Error("zmdlogs decisions: fixtures or --all, not both");

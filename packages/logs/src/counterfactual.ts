@@ -66,15 +66,28 @@ export function changeLine(data: GameData, c: HitChange): string {
   return `${s(c.hit.t).padStart(7)}  ${label(data, c.hit.operator)} ${shortSkill(c.hit.event)} logged ${c.hit.value}: ${side(c.before, moved)} → ${side(c.after, moved)}${moved ? "" : ` [${c.before.landing}]`}`;
 }
 
-/** How many changed hits a view prints per counterfactual before "… and n more". */
+/** How many changed hits a view prints per counterfactual before "… and n more" (`--top n`, 0 every one). */
 export const CHANGES_SHOWN = 8;
+
+/** Whether a change takes a logged hit's landing away (a landing before, none after). */
+const losesLanding = (c: HitChange) => !c.before.landing.startsWith("none") && c.after.landing.startsWith("none");
+
+/**
+ * The changes in the order a tail question reads them (round 31, the round-32-kay report point 5: 543f's kept tail moved
+ * 140 hits, the 3 that lost their landing, the `needed` guard's own evidence, weren't among the 8 shown): the hits that
+ * lose their landing first, then the rest, each in time order.
+ */
+export function changesShown(changes: readonly HitChange[]): HitChange[] {
+  return [...changes.filter(losesLanding), ...changes.filter((c) => !losesLanding(c))];
+}
 
 /**
  * `zmdlogs decisions --why-kept <fixture>`: per tail the replay kept (TAILKEPT: BuffReplay.tailsKept), the replay with
  * that tail cut (ReplayOptions.cutCasts) and the logged hits whose landing, class or primary reading moved, with a
- * count per class change: what the kept tail stands for in the log. One check per kept tail (seconds each).
+ * count per class change: what the kept tail stands for in the log. One check per kept tail (seconds each). The hits
+ * that lose their landing first (changesShown); `top` changes per tail (CHANGES_SHOWN; 0 every one).
  */
-export function whyKeptView(raw: GameData, fx: LogFixture, opts: Pick<ReplayOptions, "assume"> & { readonly operators?: readonly string[]; readonly progress?: (line: string) => void } = {}): string {
+export function whyKeptView(raw: GameData, fx: LogFixture, opts: Pick<ReplayOptions, "assume"> & { readonly operators?: readonly string[]; readonly progress?: (line: string) => void; readonly top?: number } = {}): string {
   raw = fixtureData(raw, fx);
   const base = composeCheck(raw, fx, opts.assume ? { assume: opts.assume } : {});
   const data = base.data;
@@ -89,11 +102,12 @@ export function whyKeptView(raw: GameData, fx: LogFixture, opts: Pick<ReplayOpti
     const changes = hitChanges(sides, hitSides(cut));
     const counts = new Map<string, number>();
     for (const c of changes) counts.set(`${c.before.class} → ${c.after.class}`, (counts.get(`${c.before.class} → ${c.after.class}`) ?? 0) + 1);
-    const lost = changes.filter((c) => !c.before.landing.startsWith("none") && c.after.landing.startsWith("none")).length;
+    const lost = changes.filter(losesLanding).length;
     const summary = changes.length ? `${changes.length} hit(s) move${lost ? `, ${lost} lose their landing` : ""}: ${[...counts].sort((a, b) => b[1] - a[1]).map(([x, n]) => `${x} ${n}`).join(", ")}` : "no logged hit moves: nothing in the log stands for the tail";
     out.push(`${s(msOf(k.frame)).padStart(7)}  TAILKEPT ${label(data, k.cast.operator)} ${shortSkill(k.cast.skillId)} (placed at ${s(k.cast.start)}) [${k.guard}], cut: ${summary}`);
-    for (const c of changes.slice(0, CHANGES_SHOWN)) out.push(`    ${changeLine(data, c)}`);
-    if (changes.length > CHANGES_SHOWN) out.push(`    … and ${changes.length - CHANGES_SHOWN} more`);
+    const top = opts.top === undefined ? CHANGES_SHOWN : opts.top > 0 ? opts.top : Infinity;
+    for (const c of changesShown(changes).slice(0, top)) out.push(`    ${losesLanding(c) ? "LOST " : ""}${changeLine(data, c)}`);
+    if (changes.length > top) out.push(`    … and ${changes.length - top} more (--top 0 for every one)`);
   }
   return out.join("\n");
 }
