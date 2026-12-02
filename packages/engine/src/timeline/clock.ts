@@ -382,7 +382,7 @@ export function operatorClockDue(st: TimelineState, operator: string, from: numb
 
 /**
  * Whether the enemy's control-immune (the game's tag 188749032, which skips a control status's freeze: Tangtang's
- * OLDEN STARE, Si's Immobilization; the freezing operator's own debuffs on it are still held: actions.ts runTriggers).
+ * OLDEN STARE, Si's Immobilization; the freezing operator's own debuffs on it are still held: freezeEnemy).
  * No table gives the tag (only Tangtang's and Si's buff files carry it, no enemy): the scenario's target says, or else
  * the enemy's `controlImmune` (set from the logs per enemy: packages/data/src/enemyFacts.ts). Every other enemy
  * freezes, bosses too (in-game test 104, the owner 2026-11-16: most bosses do; until then every Boss was taken as
@@ -455,7 +455,7 @@ function shiftedStatuses(e: EnemyStatus, start: number, n: number): EnemyStatus 
 
 /**
  * The enemy after a freeze held its clock (shiftEnemy from `before`), with Corrosion's ramp as it was: a freeze holds
- * the ramp's end, not its steps (engine assumption freeze-ramp, reading `runs`: actions.ts runTriggers). The log's
+ * the ramp's end, not its steps (engine assumption freeze-ramp, reading `runs`: freezeEnemy). The log's
  * ramp steps run on across Si's Immobilization (f978430a083a 57.6 s: at most 0.51 s held of its 1.5 s, a7a7a40c97ed
  * 18.1 s 0.68 s) and Tangtang's stare (791020039384 47.8 s: about 0.7 s of 4 s), where the replay held the ramp the
  * freeze's whole length and read Ardelia's and Arcane's hits a step behind (scripts/probes/corrosion/freezeramp.ts).
@@ -490,7 +490,7 @@ function eachTarget(before: TimelineState, after: TimelineState, f: (before: Ene
 /**
  * The enemy after a freeze held its clock (shiftEnemy from `before`), with its Arts reaction statuses (Corrosion,
  * Combustion, Electrification, Solidification: the game's SpellAbnormal buffs) as they were: the freeze holds neither
- * their ends nor their timers (engine assumption freeze-ramp, reading `statuses`: actions.ts runTriggers). Corrosion's
+ * their ends nor their timers (engine assumption freeze-ramp, reading `statuses`: freezeEnemy). Corrosion's
  * ramp runs on (rampRunsOn's logs), and so does its end: zmdlogs-489c0be3e162's Corrosion from 13.13 s, listed to
  * 48.81 s, gone by 49.22 s, where Si's Immobilization at 43.6 s held the replay's to 49.47 s; the Vulnerable run, the
  * ramp's steps, Rossi's bleed and the Combustion ticks there agree on about 1 s of hidden hold, which the held end left

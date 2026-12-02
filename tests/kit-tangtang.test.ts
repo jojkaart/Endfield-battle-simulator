@@ -204,6 +204,21 @@ describe("Tangtang's kit: talents", () => {
     expect(named(twice, "early_rogue_wave")).toHaveLength(1);
   });
 
+  it("the dive ends the stare's Immobilization and its freeze (the aura's exit), the 8-frame aura of entity frames 128–136 freezes again: the enemy's held time comes back but those 8 frames", () => {
+    const rotation = [op("ultimate_skill"), op("plunging_attack_end", 5 * 30)];
+    const s = run(noHaste(), rotation, 30 * 12);
+    const landing = mine(s).find((h) => h.skillId === P + "plunging_attack_end")?.frame ?? NaN;
+    const ctl = s.reactions.filter((r) => r.kind === "control" && r.operator === T && r.status === "immobilization");
+    expect(ctl.map((r) => (r.kind === "control" ? [r.frame - landing, r.frames, r.freezes] : null))).toEqual([[76 + castAt(s, "ultimate_skill") - landing, 120, true], [0, 8, true]]);
+    // Its freeze ends 8 frames after the dive, not 4 s after the stare's start.
+    const ctx = createContext(data, { ...noHaste(), rotation });
+    let st = init(ctx);
+    for (const a of rotation) st = apply(ctx, st, a);
+    st = advance(ctx, st, landing + 1);
+    expect(st.enemyFrozenUntil).toBe(landing + 8);
+    expect(st.enemy.controls.find((x) => x.status === "immobilization")?.expiresAt).toBe(landing + 8);
+  });
+
   it("a rotation's own dive (batch-1 S10) inside the stare sets off the early wave 5 frames after its landing", () => {
     const s = run(noHaste(), [op("ultimate_skill"), op("plunging_attack_end", 5 * 30)], 30 * 12);
     const landing = mine(s).find((h) => h.skillId === P + "plunging_attack_end")?.frame ?? NaN;
