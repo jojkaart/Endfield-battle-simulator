@@ -1,9 +1,12 @@
 // Enemy facts no game table gives, read from the logs, each with its evidence.
 //
 // Control immunity (EnemyData.controlImmune). A freezing control status (Si's Immobilization, Tangtang's OLDEN STARE)
-// runs a TimeDilationAction on the enemy only while it has no buff tagged 188749032 (BuffData
+// runs a TimeDilationAction on the enemy. In game 1.6 only while it has no buff tagged 188749032 (BuffData
 // buff_chr_0036_jsspsi_normal_skill_hitstop, buff_chr_0027_tangtang_ultskill_debuff: CheckBuffStackNumAdvanced on
-// that tag); no enemy file in the data carries the tag, so which enemies are immune comes from the logs. The owner
+// that tag before the dilation); 1.7 drops that check from both and marks the dilation `countAsControlled: true`
+// instead, so the immunity is whatever makes an enemy ignore a control (`efsim gamedata tree <id> --against 1.6`
+// shows the change). No enemy file in either version carries the tag or says which enemies ignore controls, so which
+// are immune comes from the logs, as before. The owner
 // (in-game test 104, 2026-11-16): most bosses do freeze, some rare ones ignore it. So an enemy freezes unless listed
 // here. A listed enemy's clock and teammates' debuffs run on through the freeze; the freezing operator's own debuffs
 // are still held (timeline/actions.ts runTriggers: Si's Artful Intent ends fit only so).

@@ -12,8 +12,11 @@
 // staged file is typechecked against the repository's tsconfig (the other files as they are in the working tree): an
 // error the working file doesn't have refuses the commit.
 //
-// Usage: node scripts/commit-hunks.ts <file.ts> --function <name>[,<name>…] [-F <message file>] [--dry-run] [--no-typecheck]
+// Usage: node scripts/commit-hunks.ts <file.ts> --function <name>[,<name>…] [--with-imports] [-F <message file>] [--dry-run] [--no-typecheck]
 //   --function       the declarations whose hunks to take (repeatable, or comma-separated)
+//   --with-imports   also the import lines' hunks the chosen ones need: an import hunk that adds a name the chosen
+//                    hunks' added lines use, or drops one their removed lines used (round 31, the round-32-control-end
+//                    report point 5: a function calling something new couldn't be committed alone, its import left out)
 //   -F               commit what is staged then, with this message (refused when anything else is staged)
 //   --dry-run        print the hunks it would take, stage nothing
 //   --no-typecheck   skip the staged file's typecheck (a file outside the tsconfig's include, or a test repository)
@@ -147,6 +150,36 @@ export function hunksIn(hunks: readonly Hunk[], spans: readonly { readonly from:
   });
 }
 
+/** The 1-based line spans of a source's import declarations. */
+export function importSpans(source: string, fileName = "x.ts"): { readonly from: number; readonly to: number }[] {
+  const sf = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true);
+  const line = (pos: number) => sf.getLineAndCharacterOfPosition(pos).line + 1;
+  return sf.statements.filter(ts.isImportDeclaration).map((s) => ({ from: line(s.getStart(sf, true)), to: line(s.getEnd()) }));
+}
+
+/** The identifiers on a hunk's added (`+`) or removed (`-`) lines. */
+function words(h: Hunk, sign: "+" | "-"): Set<string> {
+  const lines = h.text.split("\n").slice(1).filter((l) => l.startsWith(sign)).map((l) => l.slice(1));
+  return new Set(lines.flatMap((l) => l.match(/[A-Za-z_$][\w$]*/g) ?? []));
+}
+
+/**
+ * The import hunks (inside an import declaration of the new source, not already chosen) the chosen hunks need: one
+ * that adds a name (on its `+` lines, not its `-` lines) the chosen hunks' added lines use, or drops one their removed
+ * lines used. The staged file's typecheck still decides.
+ */
+export function importHunksFor(source: string, hunks: readonly Hunk[], chosen: readonly Hunk[], fileName = "x.ts"): Hunk[] {
+  const used = new Set(chosen.flatMap((h) => [...words(h, "+")]));
+  const unused = new Set(chosen.flatMap((h) => [...words(h, "-")]));
+  return hunksIn(hunks, importSpans(source, fileName))
+    .map((x) => x.hunk)
+    .filter((h) => !chosen.includes(h))
+    .filter((h) => {
+      const [plus, minus] = [words(h, "+"), words(h, "-")];
+      return [...plus].some((w) => !minus.has(w) && used.has(w)) || [...minus].some((w) => !plus.has(w) && unused.has(w));
+    });
+}
+
 const git = (args: readonly string[], input?: string) => spawnSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 256 << 20, ...(input !== undefined ? { input } : {}) });
 
 function main(argv: string[]): number {
@@ -157,7 +190,7 @@ function main(argv: string[]): number {
   const dry = argv.includes("--dry-run");
   const typecheck = !argv.includes("--no-typecheck");
   if (!file || !names.length || (msgAt >= 0 && !message)) {
-    process.stderr.write("usage: node scripts/commit-hunks.ts <file.ts> --function <name>[,<name>…] [-F <message file>] [--dry-run]\n");
+    process.stderr.write("usage: node scripts/commit-hunks.ts <file.ts> --function <name>[,<name>…] [--with-imports] [-F <message file>] [--dry-run]\n");
     return 2;
   }
   const rel = relative(ROOT, resolve(file));
@@ -174,9 +207,11 @@ function main(argv: string[]): number {
     return 1;
   }
   const { hunks } = zeroContextHunks(diff.stdout);
-  const chosen = hunksIn(hunks, [...spans.values()]);
-  process.stdout.write(`commit-hunks: ${rel}: ${chosen.length} of ${hunks.length} hunk(s) inside ${names.map((n) => `${n} (lines ${spans.get(n)?.from}–${spans.get(n)?.to})`).join(", ")}\n`);
-  for (const c of chosen) process.stdout.write(`  ${c.hunk.header}${c.straddles ? "  (straddles the edge: taken whole)" : ""}\n`);
+  const inside = hunksIn(hunks, [...spans.values()]);
+  const imports = argv.includes("--with-imports") ? importHunksFor(source, hunks, inside.map((c) => c.hunk), rel) : [];
+  const chosen = [...inside, ...imports.map((hunk) => ({ hunk, straddles: false, import: true }))];
+  process.stdout.write(`commit-hunks: ${rel}: ${inside.length} of ${hunks.length} hunk(s) inside ${names.map((n) => `${n} (lines ${spans.get(n)?.from}–${spans.get(n)?.to})`).join(", ")}${imports.length ? `, and ${imports.length} import hunk(s) they need` : ""}\n`);
+  for (const c of chosen) process.stdout.write(`  ${c.hunk.header}${c.straddles ? "  (straddles the edge: taken whole)" : ""}${"import" in c ? "  (an import they need: --with-imports)" : ""}\n`);
   if (!chosen.length) return 1;
   if (dry) return 0;
   const others = git(["diff", "--cached", "--name-only"]).stdout.split("\n").filter(Boolean);
@@ -205,7 +240,7 @@ function main(argv: string[]): number {
     const before = new Set(fileErrors(ROOT, rel, source).map((l) => l.replace(/:\d+:/, ":")));
     const fresh = fileErrors(ROOT, rel, staged).filter((l) => !before.has(l.replace(/:\d+:/, ":")));
     if (fresh.length) {
-      process.stderr.write(`commit-hunks: the staged ${rel} has typecheck errors the working file doesn't (a hunk it needs left out?): nothing staged\n${fresh.map((l) => `  ${l}`).join("\n")}\n`);
+      process.stderr.write(`commit-hunks: the staged ${rel} has typecheck errors the working file doesn't (a hunk it needs left out?${argv.includes("--with-imports") ? "" : " an import: --with-imports"}): nothing staged\n${fresh.map((l) => `  ${l}`).join("\n")}\n`);
       return 1;
     }
   }

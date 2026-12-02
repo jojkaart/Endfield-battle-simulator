@@ -210,6 +210,8 @@ here (and to `ENUMS`) when a kit decodes one; `efsim gamedata tree <id>
 | 9 | a buff added to the holder (OnAddedBuff) | Purrchena, Camille, Catcher, weapons |
 | 12 | takes damage? | Ember (one file) |
 | 13 | deals damage (a landing of the holder's) | Catcher P1, Da Pan |
+| 21 | the holder's Stagger break | round 32 (packages/data stageRules.ts STAGGER_BREAK_EVENT): buff_common_armor_elite ends itself on it; Tower 22's buff_tower_022_extra_poise_on_skill_dmg_hit hides an Inklion's passive on it and shows it again on 22; buff_common_lower_superarmor_when_interrupted listens to both; Hard 11's boss leaves its ×0.1 phase on it, which every Hard 11 log shows at its first Stagger bar at 0 (c6d8 75.59 s, c627 59.23 s, 8bca 69.84 s) |
+| 22 | the holder's Stagger recovery | round 32: the same files (Tower 22's passive shown again; Hard 11's boss creates its next state) |
 | 30 | casts a skill (with CheckSkillType) | Da Pan, weapons |
 | 40 | applies Knock Down? | Lifeng U1 (only file using it) |
 | 43 | the holder takes Critical DMG | gear |

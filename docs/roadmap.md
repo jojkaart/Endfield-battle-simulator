@@ -16,18 +16,15 @@ below ([review-2026-10.md](review-2026-10.md)).
   the design.md split (12–14, friction round 2); next the accuracy scoreboard (11),
   more open readings registered as kit assumptions (tests 101, 102, 108),
   and a cheaper basic-attack start for the rule driver (now most of a run).
-- **Friction rounds** ([friction/](friction/README.md)): rounds 1–30
-  done (round 30, 2026-12-02: `casts --choices` says why a landing didn't
-  join the running cast, a reading's variant replays only the logs that
-  read it, the answer cache keyed by the worker's format, a view's own
-  `--help` and the nearest options of a mistyped one, the replay's control
-  source, a LAND line's other crit reading, an EVENT line's own skip,
-  `--against-starts` refreshes kept or not, `--windows`' logged press,
-  `holds --against`, kit-appliers in lint:changed, `runstate --rerun`,
-  `friction.ts outcomes --commits`); the backlog
-  ([2026-12-02-backlog-after-round-30.md](friction/2026-12-02-backlog-after-round-30.md):
-  the older zmdlogs views into modules and the per-view option parse, new
-  globs for a held version; its
+- **Friction rounds** ([friction/](friction/README.md)): rounds 1–31
+  done (round 31, 2026-12-02: a clean tree's `--split` defaults to the
+  merge base with main, `measure --enemy`, the queue's total in `with-lock
+  --status`, kit schema errors in words, `zmdlogs targets`, `groups
+  --runs` by a capped kill's uncapped value, `--why-kept --top`, a trigger
+  action's own `reading`, a `pickup` event, `gamedata tree --version /
+  --against`, `commit-hunks --with-imports`); the backlog
+  ([2026-12-02-backlog-after-round-31.md](friction/2026-12-02-backlog-after-round-31.md):
+  the older zmdlogs views into modules and the per-view option parse; its
   accuracy list round 25's
   and chance triggers from the log, a kept cast's pending jumps: the casts made before their cooldown (26) and the logged
   crits no landing takes (1027; done 2026-11-28: a landing takes its

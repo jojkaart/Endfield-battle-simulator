@@ -6,7 +6,7 @@
 // 33 log's one TOPUP (6339 28.0, 7b54 17.6, f574 29.7 SP short) is paid by the breaks before it.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { devFixtures, logBuffReplay, shieldBreaks, type HitTarget, type LogHit } from "@efsim/logs";
+import { devFixtures, logBuffReplay, shieldBreaks, targetSpans, targetsView, type HitTarget, type LogHit } from "@efsim/logs";
 
 const data = loadGameData();
 
@@ -33,7 +33,17 @@ describe("a number shield's SP", () => {
       { target: 2, t: 6000 },
       { target: 3, t: 8000 },
     ]);
+    // Round 31 (the round-32-stages report point 3): the same targets as spans, which `zmdlogs targets` prints.
+    expect(targetSpans({ of }).find((x) => x.target === 0)).toEqual({ target: 0, first: 1000, last: 5000, kill: 5000, hits: 2 });
+    expect(targetSpans({ of }).find((x) => x.target === 4)).toEqual({ target: 4, first: 9000, last: 9500, kill: null, hits: 2 });
   });
+
+  it("prints 6339's targets as spans with the shields its hits broke (zmdlogs targets)", () => {
+    const fx = (devFixtures({ ids: ["6339"] })[0] as { fx: Parameters<typeof targetsView>[1] }).fx;
+    const text = targetsView(data, fx);
+    expect(text).toMatch(/^ {2}T0 +4\.53 +10\.35 +10\.35 +\d+ +stage /m);
+    expect(text.split("\n").filter((l) => / broken /.test(l)).length).toBe(shieldBreaks((logBuffReplay(data, fx).replay.targets as { assignment: Parameters<typeof shieldBreaks>[0] }).assignment).length);
+  }, 60_000);
 
   it("pays each Hard 33 log's logged casts (no TOPUP left)", () => {
     for (const { short, fx } of devFixtures({ ids: ["6339", "7b54", "f574"] })) {

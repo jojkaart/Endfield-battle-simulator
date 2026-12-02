@@ -1,11 +1,10 @@
-# Backlog after improvement round 30 (2026-12-02)
+# Backlog after improvement round 31 (2026-12-02)
 
-Task: the points of the reports round 30 read (docs/friction-done/2026-12-02-round-30.md lists them) that round 30
-didn't do. Round 29's backlog points 1 and 2 are carried (point 1 hit again by the round-31 Tangtang report point 3,
-whose part, a view's own help and the nearest options of a mistyped one, round 30 built; `holds` moved to a module);
-point 3, carried twice without a new report, is parked; point 4 was closed (`zmdlogs holds --against`). Every point of
-the four reports was done, so no point is new. The accuracy list and the Declined section are round 29's.
-Round 30 had every file to itself.
+Task: the points of the reports round 31 read (docs/friction-done/2026-12-02-round-31.md lists them) that round 31
+didn't do. Round 30's backlog point 1 is carried (no new report hit it; round 31 moved `decisions` into a module);
+point 2, carried twice without a new report, is parked. Every point of the five reports was done or closed, so no
+point is new. The accuracy list gains one entry (2495's capped killing blow, which `groups --runs` now ranks by its
+uncapped value); the Declined section is round 30's. Round 31 had every file to itself.
 
 A branch that closes a point adds a line under it: "Closed by <branch>, <commit>: how".
 
@@ -36,7 +35,7 @@ A branch that closes a point adds a line under it: "Closed by <branch>, <commit>
   older views' move); backlog after round 25, point 1;
   docs/friction-done/2026-11-28-round-25-friction.md point 3 (the per-subcommand parse: `--kind` means three things);
   hit again by round 27's own work (seven options added to zmdlogs' one options object; import's export file named
-  --export-file because screen's --export is a boolean); backlog after round 26, point 1; hit again by round 28's own work (four options added to zmdlogs' one options object: casts, edges, joins, skill-levels); backlog after round 27, point 1; hit again by round 29's own work (`--by-damage` and `gamedata`'s `--params` added to one options object each); backlog after round 28, point 1; docs/friction-done/2026-12-02-round-31-tangtang-last-rite-kay.md point 3 (a view's options and help: built in round 30; the per-subcommand parse is this point's); backlog after round 29, point 1.
+  --export-file because screen's --export is a boolean); backlog after round 26, point 1; hit again by round 28's own work (four options added to zmdlogs' one options object: casts, edges, joins, skill-levels); backlog after round 27, point 1; hit again by round 29's own work (`--by-damage` and `gamedata`'s `--params` added to one options object each); backlog after round 28, point 1; docs/friction-done/2026-12-02-round-31-tangtang-last-rite-kay.md point 3 (a view's options and help: built in round 30; the per-subcommand parse is this point's); backlog after round 29, point 1; backlog after round 30, point 1.
 - **Round 27:** `candidates` is a module (zmdlogs/candidates.ts); `--kind` is now checked where it is a hit kind
   (hitexport.ts HIT_RECORD_KINDS) and a skill kind (`instances`), beside `decisions`' line kinds, each by hand.
 - **Round 30:** `holds` is a module (zmdlogs/holds.ts, with `--against`); `efsim zmdlogs <view> --help` prints the
@@ -44,22 +43,18 @@ A branch that closes a point adds a line under it: "Closed by <branch>, <commit>
   the view's first (subcommandOptions), and the "never read" warning names the views that take it (subcommandsWith):
   all read from the usage text, so they work for the older views too. Left: the older views moved one per edit and
   the per-subcommand option parse (one name, two types in two views).
-
-## 2. New globs for a version a checkout already holds
-
-- **What happened:** Kay's SkillData wasn't fetched until her globs were in tables.json and fetch-data.ts ran, which
-  writes the main checkout's data/ in place (a running measure's data). The per-version round sends a new version's
-  pins to the pins cache; new globs for a version already held still extend only the main checkout's sparse paths
-  (data/README.md "Adding a table").
-- **Suggestion:** `node scripts/fetch-data.ts --into <dir> [--extra-glob <g>…]`: a separate sparse checkout (or an
-  overlay) for analysis, from the pins cache.
-- **Needs:** scripts/fetch-data.ts, data/README.md.
-- **Why it helps:** a new operator's analysis starts at once and can't disturb a running measure.
-- **From:** docs/friction-done/2026-11-28-game-1-7-data-and-kay.md point 3 (new globs for a held version); backlog after round 26, point 13; docs/friction-done/2026-12-01-stages.md point 1 (an unfetched file's text for analysis: new globs, as data-ls --show reads one file); backlog after round 27, point 8; docs/friction-done/2026-12-01-round-30-stages.md point 1 (Hard 11's boss buffs listed not fetched in a round without network; round 29's `data-ls --show --local` says so, the fetch stays the lead's); backlog after round 28, point 2; backlog after round 29, point 2.
+- **Round 31:** `decisions` is a module (zmdlogs/decisions.ts, with --why-kept, --kind, --counts: its usage text and
+  output the same, `cli-ab.ts 5746a94 -- zmdlogs decisions 6339` identical), and the new `targets` view one of its own;
+  `counts` and `why-kept` left zmdlogs' shared options object. Left: the older views moved one per edit and the
+  per-subcommand option parse.
 
 ## Parked
 
 A new report that hits one brings it back with its full text from there.
+
+Point 2 of docs/friction-done/2026-12-02-backlog-after-round-30.md (full text there under the same number), carried twice without a new report:
+
+- 2. New globs for a version a checkout already holds.
 
 Point 3 of docs/friction-done/2026-12-02-backlog-after-round-29.md (full text there under the same number), carried twice without a new report:
 
@@ -315,3 +310,9 @@ Suggestions declined for good, with why: a later round doesn't rebuild them.
   so a hidden hold, a break hold, a whole-game pause, a Stagger step or a battle event in that span doesn't hold its
   state (round 28 wrote it into the function's comment). One step function shared with replayOnce's loop and the
   trial run over `r.steps.slice(i + 1, j)` moves the missed shots where such a step lies between: measure.
+- **2495's capped killing blow** (round 31, the round-32-kay report point 1: `zmdlogs groups --operator Kay --runs`
+  now ranks a capped kill by its uncapped value, as the check grades it): 2495 64.18 s, Kay's battle skill, logged at
+  ×1.096 the primary reading but its uncapped value ×1.543 (|error| 42,324, 55.7% of Kay's non-plain damage error;
+  9c13's capped kill reads +7.6% uncapped). Whether the log's uncapped value of that hit is the hit's (a modifier
+  the replay lacks there) or the log's own (an overkill counted otherwise) is open: `zmdlogs hits 2495 --json` for
+  the hit's `graded`, `differences` and listing. A fix moves verdicts: measure.

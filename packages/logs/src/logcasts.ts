@@ -1583,7 +1583,8 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
         // Nature Infliction Arcane's 4.28 s battle skill burst). Only a landing with no other of its operator's key within
         // the skill's whole action after it: a cast whose later landings the log has shows its first slot by them, and
         // the log's Stagger bar may stand on another hit of its ms (9a8097fcf351 34.94 s: Si's combo, its first slash
-        // logged with the bar, ten more after it). split:staggered-first
+        // logged with the bar, ten more after it: castassembly.ts loggedPoiseBatch, the hits a bar may stand for).
+        // split:staggered-first
         const alone = !fx.hits.some((x) => x !== h && x.operator === h.operator && x.event === h.event && x.t >= h.t && x.t - h.t <= msOf(data.skills[g.skillId]?.timing?.durationFrames ?? 0));
         const staggered = joined === null && !jumped && g.kind !== null && alone && h.poise !== undefined && s && !(s[0]?.hits.some((k) => k.poise !== undefined) ?? true) ? s.findIndex((x) => x.hits.some((k) => k.poise !== undefined)) : -1;
         const firstIndex = jumped?.index ?? (staggered > 0 ? staggered : 0);

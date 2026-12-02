@@ -103,7 +103,9 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   minute), writes what the snapshot files and the scoreboard would become
   to `scratch/measure/<time>/` and prints the scoreboard's change and each
   log's direction against the snapshots committed at HEAD. Nothing tracked
-  is written; hold-outs only count. `--with <op>` / `--logs <ids>` measure
+  is written; hold-outs only count. `--with <op>` / `--enemy <id>` (the
+  logs against an enemy, its id or part of it: a stage or enemy change's
+  first answer, round 31) / `--logs <ids>` measure
   a selection (the rest keep the reference's entries; an id part matches
   an id's start first, as the docs' four-digit ids mean), `--changed
   placement` only the logs whose placed casts differ from the reference
@@ -200,9 +202,14 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   (scripts/code-errors.ts; the whole measure says so too, before its
   numbers), and at queue time a hunk that uses a name only another hunk
   declares is named (mark them with one `split:<name>`). `--at`,
-  `--base` and `--against` are pinned to their commits at queue time, a
-  `--split` without `--base` gets HEAD's: a commit made during the wait
-  doesn't reach the split, whose head line names both commits.
+  `--base` and `--against` are pinned to their commits at queue time: a
+  commit made during the wait doesn't reach the split, whose head line
+  names both commits. A `--split` without `--base` (round 31, the
+  round-32-control-end report point 1: a clean tree's split measured
+  HEAD against itself) gets HEAD when the working tree has changes (the
+  tree's change is split), the merge base with main when the tree is
+  clean (the branch's commits), and is refused on main's own commit; a
+  base with the measured code's own tree is refused at the start.
 - **A constant's value** (round 18, the status-pairing report point 2:
   a commit, an edit, a diff and a revert per value): `--set
   <file>:<CONST>=<value>` (repeatable) measures the code with that
@@ -376,7 +383,11 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   Waiting lines go to stderr: at the start and once a minute, who holds
   it, what is ahead and the estimated wait (the queue played forward from
   earlier runs' durations); `node scripts/with-lock.ts --status` lists the
-  tickets in the order the lanes are expected to start them. Wrap each job on
+  tickets in the order the lanes are expected to start them, then what a
+  measure queued now would wait and run, and this worktree's own tickets
+  (round 31, the round-32-kay report point 4: four measures queued at once
+  each waited for all the others; one `--split commits` or one `--variant`
+  run of several variants waits once). Wrap each job on
   its own, never a batch script, and never in `timeout` (the wait counts
   against it): background mode with the Bash tool's own limit.
 - **Limits** (round 5: runs killed in the queue before doing any work):
@@ -387,7 +398,9 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   queue is empty; the first waiting line gives the estimated wait plus run
   and warns when it passes 2 h. A kill in the queue ends with `EFSIM-DONE
   <job> killed (in the queue after N min: nothing ran)`: a resubmit, not a
-  failure. Narrow a measure (`--logs`, `--with`) when the queue is long.
+  failure. Narrow a measure (`--logs`, `--with`, `--enemy`) when the queue
+  is long: a long queue's first line names the narrower form (a kit
+  change's logs, a change naming enemy ids' logs: narrowerLines).
 - **Merging** (the lead): `npm run merge -- <branch>…` merges one branch
   or a batch in order (snapshot conflicts taken from our side and
   regenerated once: `--snapshots`), then saves the related tests of the

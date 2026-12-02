@@ -507,7 +507,20 @@ export function queueStatus(now = Date.now()): string {
   const history = readHistory(lock);
   const free = spawnSync("flock", ["-n", lock, "true"]).status === 0;
   const head = free ? "test lock: free" : order[0]?.claimed !== undefined ? "test lock: held" : "test lock: held by a process without a ticket (older scripts in another worktree)";
-  return [`${head}; ${order.length} ticket(s), in the order they are expected to start`, ...statusLines(order, history, now)].join("\n");
+  return [`${head}; ${order.length} ticket(s), in the order they are expected to start`, ...statusLines(order, history, now), ...queueTotalLines(order, queueEstimate("short", "measure.ts", now), basename(ROOT))].join("\n");
+}
+
+/**
+ * The queue as a whole (round 31, the round-32-kay report point 4: four measures queued in parallel each waited for all
+ * the others, 7 to 25 min): what a measure queued now would wait and run, and this worktree's own tickets, which a
+ * later run of its waits behind too (one `--split commits`, or one `--variant` run of several variants, in their place).
+ */
+export function queueTotalLines(order: readonly Ticket[], measure: { readonly waitMs: number; readonly runMs: number } | null, worktree: string): string[] {
+  if (!measure) return [];
+  const own = order.filter((t) => t.worktree === worktree).length;
+  return [
+    `A measure queued now: waits ~${minutes(measure.waitMs)}, then runs ~${minutes(measure.runMs)}.${own > 1 ? ` This worktree has ${own} tickets queued, each one behind the others: one \`measure --split commits\` (or one --variant run of every variant) in place of several measures waits once.` : ""}`,
+  ];
 }
 
 /** queueStatus's ticket lines: in the order the lanes are expected to start them (runSchedule), each with its state. */

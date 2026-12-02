@@ -2,7 +2,7 @@
 // cut (ReplayOptions.cutCasts) composed into the snapshots' check, compared hit by hit; `zmdlogs decisions --why-kept`.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { changeLine, devFixtures, hitChanges, landingWords, whyKeptView, type HitSide, type LogFixture, type LogHit } from "@efsim/logs";
+import { changeLine, changesShown, devFixtures, hitChanges, landingWords, whyKeptView, type HitSide, type LogFixture, type LogHit } from "@efsim/logs";
 
 const data = loadGameData();
 
@@ -18,6 +18,8 @@ describe("hitChanges", () => {
     expect(changeLine(data, changes[0] as (typeof changes)[number])).toMatch(/2\.00 +Laevatain attack1 logged 100: mismatch 90 → mismatch 91 \[attack1 hit1 @2\.00\]$/);
     expect(changeLine(data, changes[1] as (typeof changes)[number])).toMatch(/plain 100 \[attack1 hit1 @3\.00\] → mismatch - \[none/);
     expect(landingWords({ unknown: "x" })).toBe("none (x)");
+    // Round 31 (the round-32-kay report point 5): the hits that lose their landing first.
+    expect(changesShown(changes).map((x) => x.hit.t)).toEqual([3000, 2000]);
   });
 });
 
@@ -28,6 +30,6 @@ describe("zmdlogs decisions --why-kept (9847: Liino's 75.44 s battle skill, kept
     const line = text.split("\n").find((l) => /TAILKEPT Liino normal_skill \(placed at 75\.44\) \[needed\], cut:/.test(l));
     expect(line, text.slice(0, 2000)).toBeDefined();
     expect(line).toMatch(/\d+ lose their landing/);
-    expect(text).toMatch(/78\.36 +Liino normal_skill_projhit_hit logged 1099: plain 1099 \[normal_skill volley @78\.\d\d\] → mismatch - \[none/);
+    expect(text).toMatch(/78\.36 +(?:LOST )?Liino normal_skill_projhit_hit logged 1099: plain 1099 \[normal_skill volley @78\.\d\d\] → mismatch - \[none/);
   });
 });

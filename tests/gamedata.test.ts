@@ -7,6 +7,7 @@ import { loadGameData } from "@efsim/data";
 import type { GameData } from "@efsim/engine";
 import { enemyView, fillParams, stageBuffCandidates, stagesView } from "../packages/cli/src/enemyview.ts";
 import { textView } from "../packages/cli/src/textview.ts";
+import gamedataCommand from "../packages/cli/src/commands/gamedata.ts";
 
 // Round 19 (the slug report point 1, the Camille report point 5): an enemy's tables and its stage's text; an id with no
 // file of its own (an ability entity) answered by the actions that name it.
@@ -199,5 +200,18 @@ describe("gamedata text", () => {
     expect(text).toMatch(/skillGroupMap\.chr_0040_sweetpie_ComboSkill\.desc: COMBO TRIGGER: /);
     expect(text).toContain('"Really Kwik Smash"');
     expect(textView(data, "no_such_id_at_all")).toContain("(no row with a text names it)");
+  });
+});
+
+// Round 31 (the round-32-control-end report point 3): a kept version's file, and two versions' trees compared.
+describe("gamedata tree --version / --against", () => {
+  const run = (values: Record<string, unknown>, args: string[]) => String(gamedataCommand.run({ values: { frame: [], ...values }, args, data: () => loadGameData(), usage: "" } as never));
+  it("names 1.7's countAsControlled in place of 1.6's control-immune tag check on Tangtang's stare", () => {
+    const diff = run({ against: "1.6" }, ["tree", "buff_chr_0027_tangtang_ultskill_debuff"]);
+    expect(diff).toMatch(/^buff_chr_0027_tangtang_ultskill_debuff: game 1\.6 against 1\.7/);
+    expect(diff).toMatch(/^\+ .*TimeDilationAction .*countAsControlled true/m);
+    expect(diff).toMatch(/^- .*tagId 188749032/m);
+    expect(run({ version: "1.6" }, ["tree", "buff_chr_0027_tangtang_ultskill_debuff"])).toMatch(/^game 1\.6:\n/);
+    expect(() => run({ version: "0.9" }, ["tree", "x"])).toThrow(/no kept game version 0\.9/);
   });
 });

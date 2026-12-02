@@ -9,7 +9,7 @@ import { ENGINE_ASSUMPTIONS, traceReadings } from "@efsim/engine";
 import { readDevFixture, snapshotEntry } from "@efsim/logs";
 import { answerCache, blobId, treeCodeKey } from "../scripts/answer-cache.ts";
 import { ANSWER_FORMAT, WORKER_BLOB } from "../scripts/measure-format.ts";
-import { kitReach, LONG_WAIT_MS, narrowerLines, readingReachLine, teamReaches } from "../scripts/measure.ts";
+import { enemyMatches, enemyReach, kitReach, LONG_WAIT_MS, narrowerLines, readingReachLine, teamReaches } from "../scripts/measure.ts";
 
 const dirs: string[] = [];
 const temp = (tag: string) => {
@@ -140,5 +140,22 @@ describe("a kit variant's logs", () => {
     expect(line).toContain("--logs aaaa`");
     expect(line).toContain("runs at once");
     expect(narrowerLines(LONG_WAIT_MS, [], diff("packages/engine/src/timeline/actions.ts"), logs)[0]).toContain("--changed placement");
+  });
+
+  // Round 31 (the round-32-stages report point 4): a stage or enemy change names its enemies' logs.
+  it("offers the --enemy form of a change that names enemy ids", () => {
+    const logs = [
+      { key: "pending/zmdlogs-aaaa11112222.json", text: JSON.stringify({ team: [], enemy: { id: "eny_0090_wgabyss_hdg011" } }) },
+      { key: "pending/zmdlogs-bbbb11112222.json", text: JSON.stringify({ team: [], enemy: { id: "eny_0129_slwood_hdg033" } }) },
+      { key: "pending/zmdlogs-cccc11112222.json", text: JSON.stringify({ team: [], enemy: { id: "eny_0058_agdisk_hdg015" } }) },
+    ];
+    const stage = ["diff --git a/packages/data/src/stageRules.ts b/packages/data/src/stageRules.ts", "--- a/packages/data/src/stageRules.ts", "+++ b/packages/data/src/stageRules.ts", "@@ -1 +1,2 @@", " x", '+  "buff_eny_0129_slwood_numshield": 20, // eny_0090_wgabyss_hdg011'].join("\n");
+    expect(enemyReach(stage)).toEqual(["eny_0090_wgabyss_hdg011", "eny_0129_slwood"]);
+    expect(enemyMatches("eny_0129_slwood_hdg033", ["eny_0129_slwood"])).toBe(true);
+    expect(enemyMatches("eny_0129_slwood_hdg033", ["hdg011"])).toBe(false);
+    const [line] = narrowerLines(LONG_WAIT_MS, [], stage, logs);
+    expect(line).toContain("--enemy eny_0090_wgabyss_hdg011 --enemy eny_0129_slwood");
+    expect(line).toContain("--logs aaaa,bbbb");
+    expect(narrowerLines(LONG_WAIT_MS, ["--enemy", "hdg011"], stage, logs)).toEqual([]);
   });
 });

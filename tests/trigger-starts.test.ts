@@ -4,6 +4,7 @@
 // come at the SP cap (in-game test 112, open-problems "Akekuri: her SP grants").
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
+import { computeStats, kitBuffSeconds, type Build } from "@efsim/engine";
 import { devFixtures, loggedRuns, logBuffReplay, refreshWords, replayView, startPairs } from "@efsim/logs";
 
 const data = loadGameData();
@@ -26,6 +27,16 @@ describe("firings against a game buff's logged starts", () => {
     expect(refreshWords([{ since: 31010, last: 68890, holders: ["a"] }], 46270, 20000, hits)).toMatch(/^ {2}refresh fits: .* as long as this refresh \(to 66\.27/);
     expect(refreshWords(runs, 24730, 20000, [])).toMatch(/^ {2}refresh\? .*no hit of its holders/);
     expect(refreshWords(runs, 24730, null, hits)).toMatch(/^ {2}refresh\? .*\(its span 19\.27 s\)/);
+  });
+
+  // Round 31 (round 30's own report point 1): one resolver of a kit buff's duration, the timeline's (applyBuff takes it).
+  it("resolves a kit buff's duration as the timeline does: the application's, else the buff's, none Infinity", () => {
+    const fx = (devFixtures({ ids: ["8056"] })[0] as { fx: { team: readonly Build[] } }).fx;
+    const build = fx.team[0] as Build;
+    const panel = computeStats(data, build);
+    expect(kitBuffSeconds(data, build, panel, "x", { duration: 5 })).toBe(5);
+    expect(kitBuffSeconds(data, build, panel, "x", { duration: 5 }, 2)).toBe(2);
+    expect(kitBuffSeconds(data, build, panel, "x", {})).toBe(Infinity);
   });
 
   it("8056: Frontiers fires twice more at the SP cap than the log applies it in her first ultimate", () => {

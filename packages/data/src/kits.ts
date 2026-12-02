@@ -15,6 +15,7 @@ import { attachedModifierBuffs, cooldownTimers, isSkillFileListed, projectileSki
 import { buffFilePath, isBuffFileListed, readBuffFile, skillAttachedEffects, type RawBuffFile } from "./buffData.ts";
 import { buffTagFilter, SHIELD_TAG } from "./buffTags.ts";
 import { versionCache } from "./versions.ts";
+import { schemaErrorText } from "./schemaErrors.ts";
 import { Attr, attrFeedsZone, attrModifier, buffAttrHasEffect, buffReach, type BuffCategory, type TriggerOn, type KitBuffModifier, ELEMENTS, isStatusEventKey, predicateRefs, predicateValues, valueRefs, allActions, STATUS_EVENTS, triggerSkillId, type KitHit, type Effect, valueKeys, type BuffApplication, type KitTrigger, type KitAssumption, type TriggerAction, type KitBuff, type Predicate, type ValueExpr, type KitApplication, type LandedCount, type FollowerShares, type StatusTweak, type StackDef, type StackRequirement, type Element, type EquipmentKit, type Kits, type OperatorKit, type SkillData, type SkillType, type Zone } from "@efsim/engine/core";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -83,8 +84,8 @@ function checkLandedCount(h: RawHit, count: ValueExpr, triggered: boolean, where
 
 type RawAction =
   | Exclude<TriggerAction, { kind: "hits" } | { kind: "choose" }>
-  | { kind: "hits"; hits: RawHit[]; if?: Predicate; now?: boolean; world?: boolean }
-  | { kind: "choose"; options: { weight: ValueExpr; do: RawAction[] }[]; if?: Predicate };
+  | { kind: "hits"; hits: RawHit[]; if?: Predicate; now?: boolean; world?: boolean; reading?: { assumption: string; reading: string } }
+  | { kind: "choose"; options: { weight: ValueExpr; do: RawAction[] }[]; if?: Predicate; reading?: { assumption: string; reading: string } };
 
 /**
  * A trigger's event as kits write it: also `buffApplied` by the game's buff tags (`tags`, any of them), which the
@@ -133,14 +134,19 @@ export function triggerOn(on: RawOn, where: string): TriggerOn {
   }
 }
 
-/** A kit's triggers tied to a reading (KitTrigger.reading) name one of its own assumptions and one of that one's readings. */
+/**
+ * A kit's triggers and trigger actions tied to a reading (KitTrigger.reading, TriggerAction.reading) name one of its
+ * own assumptions and one of that one's readings.
+ */
 function checkReadings(where: string, triggers: KitTrigger[], assumptions: readonly KitAssumption[] | undefined): KitTrigger[] {
   for (const a of assumptions ?? []) if (!(a.default in a.readings)) throw new Error(`${where}: assumption ${a.id}: its default ${a.default} isn't one of its readings`);
   for (const t of triggers) {
-    if (!t.reading) continue;
-    const a = (assumptions ?? []).find((x) => x.id === t.reading?.assumption);
-    if (!a) throw new Error(`${where}: trigger ${t.id}: the kit has no assumption ${t.reading.assumption}`);
-    if (!(t.reading.reading in a.readings)) throw new Error(`${where}: trigger ${t.id}: assumption ${a.id} has no reading ${t.reading.reading}`);
+    for (const [what, r] of [[`trigger ${t.id}`, t.reading], ...allActions(t.do).map((x, i) => [`trigger ${t.id}: action ${i} (${x.kind})`, x.reading] as const)] as const) {
+      if (!r) continue;
+      const a = (assumptions ?? []).find((x) => x.id === r.assumption);
+      if (!a) throw new Error(`${where}: ${what}: the kit has no assumption ${r.assumption}`);
+      if (!(r.reading in a.readings)) throw new Error(`${where}: ${what}: assumption ${a.id} has no reading ${r.reading}`);
+    }
   }
   return triggers;
 }
@@ -807,7 +813,7 @@ function kitChecker(scope: KitScope) {
     const normalize = (list: readonly RawAction[]): TriggerAction[] =>
       list.map((a) =>
         a.kind === "gain" ? { ...a, gains: a.gains.map((g) => ({ stack: g.stack, amount: (g.amount as ValueExpr | undefined) ?? 1, ...(g.if ? { if: g.if } : {}) })) }
-        : a.kind === "hits" ? { ...(a.if ? { if: a.if } : {}), ...(a.now ? { now: true } : {}), ...(a.world ? { world: true } : {}), kind: "hits", hits: normalizeHits(a.hits, { skillId, label: t.id, checkScale: (key, w) => checkValue(key, skillId, w), buffTick: t.on.event === "buffTick" }, where) }
+        : a.kind === "hits" ? { ...(a.if ? { if: a.if } : {}), ...(a.reading ? { reading: a.reading } : {}), ...(a.now ? { now: true } : {}), ...(a.world ? { world: true } : {}), kind: "hits", hits: normalizeHits(a.hits, { skillId, label: t.id, checkScale: (key, w) => checkValue(key, skillId, w), buffTick: t.on.event === "buffTick" }, where) }
         : a.kind === "choose" ? { ...a, options: a.options.map((o) => ({ weight: o.weight, do: normalize(o.do) })) }
         : a,
       );
@@ -1308,7 +1314,7 @@ let validatorCache: ReturnType<typeof validator> | undefined;
 export function loadOperatorKitFile(data: KitData, file: string, raw: unknown, options: KitLoadOptions = {}): OperatorKit[] {
   const v = (validatorCache ??= validator());
   if (!v.kit) throw new Error("kit schema not registered");
-  if (!v.kit(raw)) throw new Error(`kits/operators/${file}: ${v.ajv.errorsText(v.kit.errors)}`);
+  if (!v.kit(raw)) throw new Error(`kits/operators/${file}: ${schemaErrorText(v.kit.errors, raw)}`);
   const kit = raw as RawKit;
   return [loadOperatorKit(data, file, kit, options), ...(kit.variants ?? []).map((variant) => loadOperatorKit(data, `${variant.operator}.json`, variantOf(kit, variant), options))];
 }
@@ -1367,7 +1373,7 @@ export function loadKits(data: KitData, dir: string = KITS, olderVersion = false
   const edir = join(dir, "equipment");
   for (const file of existsSync(edir) ? readdirSync(edir).filter((f) => f.endsWith(".json")).sort() : []) {
     const raw = readJson(join(edir, file));
-    if (!v.equipment(raw)) throw new Error(`kits/equipment/${file}: ${v.ajv.errorsText(v.equipment.errors)}`);
+    if (!v.equipment(raw)) throw new Error(`kits/equipment/${file}: ${schemaErrorText(v.equipment.errors, raw)}`);
     const owner = (raw as RawEquipmentKit).equipment;
     if (olderVersion && !data.weapons[owner] && !data.gearSets[owner]) continue;
     const kit = loadEquipmentKit(data, file, raw as RawEquipmentKit);

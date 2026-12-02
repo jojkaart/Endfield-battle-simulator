@@ -39,9 +39,6 @@ import {
   screenLines,
   cadenceView,
   census,
-  decisionsView,
-  DECISION_KINDS,
-  whyKeptView,
   clockView,
   damageClockView,
   endsView,
@@ -105,7 +102,7 @@ import { mergedOptions } from "./zmdlogs/subcommand.ts";
  * code edit the moment after a measure). The others read the log or the placement only and refuse it. A new
  * subcommand goes in one of the two (tests/zmdlogs-cli.test.ts checks every subcommand of the usage is in one).
  */
-export const REPLAYING = new Set(["hits", "check", "timing", "bursts", "statuses", "fit-build", "offsets", "replay", "decisions", "stops", "totals", "stagger", "differences", "groups", "assumed", "boundaries", "clock", "ramp", "clocks", "worldtime", "away", "stack", "followups", ...SUBCOMMANDS.filter((s) => s.replaying).map((s) => s.name)]);
+export const REPLAYING = new Set(["hits", "check", "timing", "bursts", "statuses", "fit-build", "offsets", "replay", "stops", "totals", "stagger", "differences", "groups", "assumed", "boundaries", "clock", "ramp", "clocks", "worldtime", "away", "stack", "followups", ...SUBCOMMANDS.filter((s) => s.replaying).map((s) => s.name)]);
 export const NOT_REPLAYING = new Set(["list", "which", "raw", "screen", "import", "refresh", "reactions", "placement", "scales", "find-scales", "casts", "instances", "census", "buffs", "lanes", "ends", "control", "cadence", ...SUBCOMMANDS.filter((s) => !s.replaying).map((s) => s.name)]);
 
 export default command({
@@ -348,19 +345,6 @@ export default command({
                                           couldn't pay, by how much
                 [--assume <id>=<reading>] Under another reading of an open assumption, as check's
                 [--from s] [--to s]       Only this window; --operator: only these operators
-  efsim zmdlogs decisions <fixture…|--all> --assume <id>=<reading>  The replay's decisions (SKIP, TAILCUT, FAILED,
-                                          MISSED, INFER, MADE, PATH, JUMPDROP, BOTHPATHS, BATCH, OPENER, FORCED, INSIDE, COOLDOWN (a cast before
-                                          the replay's own cooldown had it ready), CUTS, as replay prints
-                                          them) that differ between the default readings (-) and the given one (+), per log,
-                                          then a count per kind: a replay rule's false positives before a measure
-                                          (two replays per log, seconds each); without --assume every decision;
-                                          --operator: only these operators'; --all takes about 3 min, past the
-                                          2-minute foreground limit: run it in the background, output to a file
-                [--kind <K,…>] [--counts] Only these kinds' lines (COOLDOWN,LOST; the per-kind table stays whole) /
-                                          the per-kind table alone
-                [--why-kept]              Instead (one fixture): per TAILKEPT line, the replay with that tail cut and
-                                          the logged hits whose landing, class or primary reading moved, a count per
-                                          class change: what the kept tail stands for (one check per kept tail)
   efsim zmdlogs stops <fixture…|--all>    replay --stops' STOP lines over several logs (default: every verified and
                                           pending development log with --all), then a count per kind (as listed,
                                           covered, length, timeline only, list only) and how many logs have each
@@ -565,7 +549,7 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     "same-listing": { type: "string" },
     "against-hit": { type: "string" },
     "against-lanes": { type: "boolean", default: false },
-    "why-kept": { type: "boolean", default: false },
+
     inflictions: { type: "boolean", default: false },
     layers: { type: "string" },
     pairs: { type: "boolean", default: false },
@@ -632,7 +616,7 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     sp: { type: "boolean", default: false },
     fit: { type: "boolean", default: false },
     around: { type: "string" },
-    counts: { type: "boolean", default: false },
+
   }, SUBCOMMANDS),
   run: async (ctx) => {
     const { values, args } = ctx;
@@ -939,25 +923,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       if (named.length && values.all) throw new Error("zmdlogs stops: fixtures or --all, not both");
       const logs = devFixtures(named.length ? { ids: named } : {});
       return stopsView(data(), logs, { differ: values.differ, operators, assume, progress });
-    }
-    if (sub === "decisions") {
-      const named = args.slice(1);
-      // Round 21 (the tail-cut report point 2): the counterfactual per kept tail.
-      if (values["why-kept"]) {
-        if (named.length !== 1 || values.all) throw new Error("zmdlogs decisions --why-kept takes one fixture (an id such as 6339; --assume id=reading, --operator op)");
-        return whyKeptView(data(), readDevFixture(named[0] as string), { ...(Object.keys(assume).length ? { assume } : {}), operators, progress });
-      }
-      if (!named.length && !values.all) throw new Error("zmdlogs decisions takes fixtures (ids such as 0c14) or --all (every verified and pending development log), with --assume <id>=<reading> (without it: every decision)");
-      if (named.length && values.all) throw new Error("zmdlogs decisions: fixtures or --all, not both");
-      // With --operator, only the logs whose team has one of them.
-      const logs = devFixtures(named.length ? { ids: named } : {}).filter((d) => !operators.length || d.fx.team.some((b) => operators.includes(b.operator)));
-      // Round 21 (the tail-cut report point 4): a run past the foreground limit loses what was piped after it.
-      if (values.all) process.stderr.write(`zmdlogs decisions --all: ${logs.length} logs, about 3 s each: run it in the background with its output to a file\n`);
-      // --kind K,… (round 25): only those kinds' lines; --counts: the per-kind table alone.
-      const kinds = values.kind === undefined ? [] : values.kind.split(",").map((k) => k.trim().toUpperCase()).filter(Boolean);
-      const unknownKinds = kinds.filter((k) => !(DECISION_KINDS as readonly string[]).includes(k));
-      if (unknownKinds.length) throw new Error(`zmdlogs decisions --kind: no kind ${unknownKinds.join(", ")} (${DECISION_KINDS.join(", ")})`);
-      return decisionsView(data(), logs, { assume, operators, ...(kinds.length ? { kinds } : {}), counts: values.counts, progress });
     }
     if (sub === "placement") {
       const named = args.slice(1);

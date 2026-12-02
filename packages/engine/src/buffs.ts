@@ -153,13 +153,26 @@ export function resolveValue(data: GameData, build: Build, panel: StatPanel, ski
 }
 
 /**
+ * How long a kit buff lasts (s) as one application makes it, before any hold: the application's own duration (a
+ * trigger action's or a hit's `duration`, BuffApplication.duration), else the buff's, resolved for the build with
+ * `skillId` as the skill a plain value key names (a trigger's: events.ts triggerSkillId; a hit's: its skill);
+ * Infinity without one, 0 for a buff a potential unlocks below it. The one resolver (round 31, round 30's own report
+ * point 1: a view needing Solemn Phalanx's duration read actions.ts, buffs.ts and events.ts to find this path):
+ * applyBuff takes it, and so do the views (packages/logs triggerstarts.ts triggerBuffDuration).
+ */
+export function kitBuffSeconds(data: GameData, build: Build, panel: StatPanel, skillId: string, buff: Pick<KitBuff, "duration">, application?: ValueExpr, situation: Situation = {}): number {
+  const v = application ?? buff.duration;
+  return v === undefined ? Infinity : resolveValue(data, build, panel, skillId, v, situation);
+}
+
+/**
  * A kit buff applied at a frame by an operator's hit of `skillId`: values
  * and duration fixed at application. Null when its duration is 0 (a buff a
  * potential unlocks: below it, the game data has 0 s). `recipients` are the
  * team members a filtered team buff reaches.
  */
 export function applyBuff(data: GameData, build: Build, panel: StatPanel, skillId: string, buff: KitBuff, frame: number, situation: Situation = {}, recipients?: readonly string[]): ActiveBuff | null {
-  const seconds = buff.duration === undefined ? Infinity : resolveValue(data, build, panel, skillId, buff.duration, situation);
+  const seconds = kitBuffSeconds(data, build, panel, skillId, buff, undefined, situation);
   if (seconds === 0) return null;
   if (!(seconds > 0)) throw new EngineError(`${build.operator} buff ${buff.id}: duration ${seconds} s`);
   const source = `${build.operator} ${buff.label}`;

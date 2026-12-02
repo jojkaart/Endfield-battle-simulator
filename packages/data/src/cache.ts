@@ -219,26 +219,34 @@ export function changedInputs(before: readonly CacheInput[], now: readonly Cache
   return out;
 }
 
-/** Why a load rebuilds, in one line: the inputs changed since the last entry written, or that there is none. */
-export function rebuildReason(inputs: readonly CacheInput[], dir: string = cacheDir()): string {
-  let last: { inputs?: CacheInput[] } | undefined;
+/**
+ * Why a load rebuilds, in one line: the checkout whose files are built (`root`), and the inputs changed since the last
+ * entry written, with the checkout that wrote it, or that there is none. The labels are paths relative to each
+ * checkout, so a measure's snapshot tree that rebuilds after the agent's own working tree wrote the last entry names
+ * the agent's uncommitted files: the two checkouts say that the build read its own (round 31, the round-32-control-end
+ * report point 2: a variant run's rebuild line was read as the run reading the live tree).
+ */
+export function rebuildReason(inputs: readonly CacheInput[], dir: string = cacheDir(), root: string = REPO_ROOT): string {
+  let last: { inputs?: CacheInput[]; root?: string } | undefined;
   try {
-    last = JSON.parse(readFileSync(join(dir, LAST_INPUTS), "utf8")) as { inputs?: CacheInput[] };
+    last = JSON.parse(readFileSync(join(dir, LAST_INPUTS), "utf8")) as { inputs?: CacheInput[]; root?: string };
   } catch {
     last = undefined;
   }
-  if (!last?.inputs) return "no earlier entry to compare with";
+  const building = `the files of ${root}`;
+  if (!last?.inputs) return `${building}; no earlier entry to compare with`;
   const changed = changedInputs(last.inputs, inputs);
-  if (!changed.length) return "the last entry written has the same inputs (removed or unreadable since)";
+  if (!changed.length) return `${building}; the last entry written has the same inputs (removed or unreadable since)`;
   const shown = changed.slice(0, 6).join(", ");
-  return `inputs changed since the last entry written (in any checkout sharing the cache): ${shown}${changed.length > 6 ? `, and ${changed.length - 6} more` : ""}`;
+  const by = last.root === undefined ? "in any checkout sharing the cache" : last.root === root ? "by this checkout" : `by another checkout, ${last.root}: these are its files against this one's`;
+  return `${building}; inputs changed since the last entry written (${by}): ${shown}${changed.length > 6 ? `, and ${changed.length - 6} more` : ""}`;
 }
 
 function writeLastInputs(inputs: readonly CacheInput[], dir: string): void {
   const file = join(dir, LAST_INPUTS);
   const tmp = `${file}.${process.pid}-${threadId}.tmp`;
   try {
-    writeFileSync(tmp, JSON.stringify({ inputs }));
+    writeFileSync(tmp, JSON.stringify({ inputs, root: REPO_ROOT }));
     renameSync(tmp, file);
   } catch {
     // only the next rebuild's explanation is lost

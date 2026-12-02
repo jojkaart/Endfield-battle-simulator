@@ -8,5 +8,7 @@ import record from "./record.ts";
 import cooldowns from "./cooldowns.ts";
 import candidates from "./candidates.ts";
 import holds from "./holds.ts";
+import decisions from "./decisions.ts";
+import targets from "./targets.ts";
 
-export const SUBCOMMANDS: readonly Subcommand[] = [landings, counterfactuals, record, cooldowns, candidates, holds];
+export const SUBCOMMANDS: readonly Subcommand[] = [landings, counterfactuals, record, cooldowns, candidates, holds, targets, decisions];

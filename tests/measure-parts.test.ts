@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Snapshots } from "../scripts/accuracy.ts";
 import { codeErrors, threwNote } from "../scripts/code-errors.ts";
-import { applySets, combinedPatch, crossHunkNames, decisionLines, diffHunks, hunkParts, isSetEntry, measureOptions, MAX_HUNK_PARTS, overlay, parseSet, pinRefs, replacementDiff, setsProblem, splitLines } from "../scripts/measure.ts";
+import { applySets, combinedPatch, crossHunkNames, decisionLines, diffHunks, hunkParts, isSetEntry, kitPatchProblem, measureOptions, MAX_HUNK_PARTS, overlay, parseSet, pinRefs, replacementDiff, setsProblem, splitBaseDefault, splitLines } from "../scripts/measure.ts";
 
 const SOURCE = ["// a module", "import x from \"y\";", "", "/** The window. */", "export const WIDE = 60;", "const NARROW: number = 16; // frames", "", "export function f() {", "  return WIDE + NARROW;", "}", ""].join("\n");
 
@@ -164,6 +164,34 @@ describe("a split part that throws, and the refs fixed at queue time (round 21, 
     expect(r.said).toEqual(["--at HEAD is aaaaaaaaa", "--against main is bbbbbbbbb", "--split's base HEAD is aaaaaaaaa"]);
     // A full hash stays; a ref that doesn't resolve stays for main to refuse.
     expect(pinRefs(["--base", "a".repeat(40), "--at", "nope"], (x) => refs[x] ?? null).argv).toEqual(["--base", "a".repeat(40), "--at", "nope"]);
+  });
+
+  // Round 31 (the round-32-control-end report point 2): a patch editing code and a kit was checked only when its run loaded it.
+  it("checks a code-and-kit patch's kits against the schema at queue time, in words", async () => {
+    const kit = "packages/data/kits/operators/chr_0027_tangtang.json";
+    const kitHunk = (extra: string) => [`diff --git a/${kit} b/${kit}`, `--- a/${kit}`, `+++ b/${kit}`, "@@ -155,4 +155,4 @@", `       "do": [`, "         {", `-          "kind": "openCombo"`, `+          "kind": "openCombo"${extra}`, "         }"].join("\n");
+    const code = ["diff --git a/packages/engine/src/x.ts b/packages/engine/src/x.ts", "--- a/packages/engine/src/x.ts", "+++ b/packages/engine/src/x.ts", "@@ -1 +1 @@", "-a", "+b"].join("\n");
+    const dir = mkdtempSync(join(tmpdir(), "measure-kit-schema-"));
+    try {
+      const source = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+      writeFileSync(join(dir, "bad.diff"), `${code}\n${kitHunk(', "note": "x"')}\n`);
+      expect(await kitPatchProblem("--variant-patch", join(dir, "bad.diff"), source)).toMatch(/fails the kit schema .*triggers\[\d+\]\.do\[0\] \(kind openCombo\): property `note` isn't allowed here/);
+      writeFileSync(join(dir, "good.diff"), `${code}\n${kitHunk("")}\n`);
+      expect(await kitPatchProblem("--variant-patch", join(dir, "good.diff"), source)).toBeNull();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  // Round 31 (the round-32-control-end report point 1): a clean tree's split took HEAD, the measured code, as its base.
+  it("defaults a queued split's base by the tree: HEAD when changed, the merge base with main when clean, refused on main", () => {
+    const [head, base] = ["a".repeat(40), "b".repeat(40)];
+    expect(splitBaseDefault({ dirty: true, head, mainBase: base })).toMatchObject({ base: head });
+    const clean = splitBaseDefault({ dirty: false, head, mainBase: base });
+    expect(clean).toMatchObject({ base });
+    expect(pinRefs(["--split", "commits"], () => head, clean as { base: string; said: string }).argv).toEqual(["--split", "commits", "--base", base]);
+    expect(splitBaseDefault({ dirty: false, head, mainBase: head })).toHaveProperty("refuse");
+    expect(splitBaseDefault({ dirty: false, head, mainBase: null })).toHaveProperty("refuse");
   });
 
   it("names a hunk that uses a name only another hunk declares", () => {

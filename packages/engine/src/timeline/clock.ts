@@ -381,9 +381,10 @@ export function operatorClockDue(st: TimelineState, operator: string, from: numb
 }
 
 /**
- * Whether the enemy's control-immune (the game's tag 188749032, which skips a control status's freeze: Tangtang's
- * OLDEN STARE, Si's Immobilization; the freezing operator's own debuffs on it are still held: freezeEnemy).
- * No table gives the tag (only Tangtang's and Si's buff files carry it, no enemy): the scenario's target says, or else
+ * Whether the enemy's control-immune (in game 1.6 the tag 188749032, whose check skips a control status's freeze;
+ * in 1.7 no tag check, the dilation `countAsControlled` instead: Tangtang's OLDEN STARE, Si's Immobilization; the
+ * freezing operator's own debuffs on it are still held: freezeEnemy). No table says which enemies are immune (1.6's
+ * tag is in Tangtang's and Si's buff files only, no enemy's; packages/data/src/enemyFacts.ts): the scenario's target says, or else
  * the enemy's `controlImmune` (set from the logs per enemy: packages/data/src/enemyFacts.ts). Every other enemy
  * freezes, bosses too (in-game test 104, the owner 2026-11-16: most bosses do; until then every Boss was taken as
  * immune). Rhodagn's five logs with a freezer check the same either way. The engine assumption `control-immunity`

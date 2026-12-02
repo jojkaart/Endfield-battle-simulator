@@ -36,6 +36,16 @@ describe("groups --runs (runsview.ts)", () => {
     expect(() => runClasses("mismatch,bogus")).toThrow(/--classes bogus: a verdict class is one of/);
     expect(runClasses("plain,mismatch")).toEqual(["plain", "mismatch"]);
   });
+
+  // Round 31 (the round-32-kay report point 1): a killing blow is logged at the HP left; its uncapped value is compared.
+  it("ranks a capped killing blow by its uncapped value and marks it", () => {
+    const kill = rec("f3", 100, "unquantified", 80_554, 317_702, { graded: { logged: 341_781, predicted: 317_702, error: 0.0758 } });
+    const [run] = hitRuns([kill], "chr_a");
+    expect(Math.round(run?.error ?? 0)).toBe(341_781 - 317_702);
+    expect(run?.ratio).toBeCloseTo(341_781 / 317_702, 6);
+    expect(run?.capped).toEqual([{ logged: 80_554, uncapped: 341_781 }]);
+    expect(runsView([run as never], "chr_a")).toContain("kill, capped: logged 80554, uncapped 341781");
+  });
 });
 
 describe("a records view's --kind (round 27, the Typhoeus ranking report point 3)", () => {

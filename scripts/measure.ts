@@ -22,6 +22,9 @@
 //   --base <ref>        measure <ref>'s code too, on the same logs, and compare the two measurements (A/B of two
 //                       commits' code, whatever their committed snapshots say)
 //   --with <operator>   only logs whose team has it (operator id, or part of the id or name; repeatable: any of them)
+//   --enemy <id>        only logs against that enemy (its id or part of it, e.g. hdg011 or eny_0090; repeatable: any
+//                       of them): a stage or enemy change's first answer (round 31, the round-32-stages report point
+//                       4); a long queue names it for a diff that names enemy ids (narrowerLines)
 //   --logs <id,…>       only these logs (ids or unique parts of them; never a hold-out)
 //   --several-targets   only the logs whose fixture is marked severalTargets (the several-targets row: 6339, 7b54,
 //                       9c6e at round 20), for a change gated on the mark; the final measure stays full (round 20,
@@ -64,7 +67,8 @@
 //                       scratch/measure/patches/ for docs/tried/ and named in the summary. Not with --live. The value
 //                       is source text, pasted as it is: a string needs its quotes inside the argument,
 //                       `--set 'x.ts:MODE="any"'` (round 20, the break-placement report point 4)
-//   --split files|commits|hunks  after the whole change against --base (default HEAD: the working tree's change), the
+//   --split files|commits|hunks  after the whole change against --base (default: HEAD for a working tree with
+//                       changes, the merge base with main for a clean one; refused where that is the code itself), the
 //                       share of each part (round 11: "which change moved this log" took three more measures): files,
 //                       each changed file's diff alone on --base (`--group a,b` puts the files under these path
 //                       prefixes into one part; repeatable; `--only a,b` instead: those files one part and every
@@ -309,6 +313,8 @@ function costs(tree: string, keys: readonly string[]): Map<string, number> {
 /** The teams of the logs (operator ids), read from the fixtures themselves. */
 const teamOf = (tree: string, key: string) => (JSON.parse(readFileSync(join(tree, "fixtures", key), "utf8")) as { team: { operator: string }[] }).team.map((b) => b.operator);
 /** Whether a log's fixture is marked severalTargets (measure --several-targets). */
+/** A fixture's enemy id (its `enemy.id`; "" without one). */
+const enemyOf = (tree: string, key: string) => (JSON.parse(readFileSync(join(tree, "fixtures", key), "utf8")) as { enemy?: { id?: string } }).enemy?.id ?? "";
 const severalTargetsOf = (tree: string, key: string) => (JSON.parse(readFileSync(join(tree, "fixtures", key), "utf8")) as { severalTargets?: unknown }).severalTargets !== undefined;
 
 /**
@@ -325,6 +331,7 @@ export function measureOptions(argv: readonly string[]) {
       "against-snapshots": { type: "boolean", default: false },
       base: { type: "string" },
       with: { type: "string", multiple: true, default: [] },
+      enemy: { type: "string", multiple: true, default: [] },
       logs: { type: "string", multiple: true, default: [] },
       "several-targets": { type: "boolean", default: false },
       changed: { type: "string" },
@@ -386,6 +393,15 @@ export function measureOptions(argv: readonly string[]) {
   return { values, workers };
 }
 
+/** The summaries written so far and the run's folder: what the entry point prints when a later part of the run fails. */
+let finished: { readonly lines: readonly string[]; readonly out: string } | undefined;
+
+/** The lines a failed run prints before its error: the summaries of the variants that finished (none: nothing). */
+export function finishedLines(lines: readonly string[], out: string): string[] {
+  if (!lines.length) return [];
+  return ["", `measure: a later part of the run failed (below); what finished before it (also in ${join(out, "summary.txt")}):`, "", ...lines, ""];
+}
+
 async function main(argv: string[]): Promise<number> {
   const { values, workers } = measureOptions(argv);
   const say = (l: string) => process.stdout.write(l + "\n");
@@ -443,6 +459,10 @@ async function main(argv: string[]): Promise<number> {
     if (defaulted.base) values.base = short(defaulted.base);
   }
   const against = values.base ?? values.against ?? values.at ?? values["snapshot-head"] ?? "HEAD";
+  // A split whose base is the measured code's own tree splits nothing (the round-32-control-end report point 1).
+  if (values.split !== undefined && values.base !== undefined && git(["rev-parse", "--verify", `${values.base}^{tree}`]) === git(["rev-parse", "--verify", `${values.at ?? values.snapshot ?? "HEAD"}^{tree}`])) {
+    throw new Error(`--split: the base ${values.base} has the measured code's own tree, so there is nothing to split: name --base <ref> (the merge base with main is ${(spawnSync("git", ["merge-base", values.at ?? values.snapshot ?? "HEAD", "main"], { cwd: ROOT, encoding: "utf8" }).stdout ?? "").trim().slice(0, 9) || "none"})`);
+  }
   const baseTree = values.base ? resolve(ROOT, "scratch/at", git(["rev-parse", "--short=9", "--verify", `${values.base}^{commit}`])) : undefined;
   if (values.base && baseTree) atCommit(values.base, baseTree);
   // The game data each side reads: its own commit's versions (at-commit.ts linkTreeData; the Kay report point 1: a pin
@@ -485,6 +505,7 @@ async function main(argv: string[]): Promise<number> {
     const matches = (op: string) => values.with.some((w) => op === w || op.includes(w) || (ops[op]?.name ?? "").toLowerCase().includes(w.toLowerCase()));
     keys = keys.filter((k) => teamOf(tree, k).some(matches));
   }
+  if (values.enemy.length) keys = keys.filter((k) => enemyMatches(enemyOf(tree, k), values.enemy));
   if (values.changed === "placement") {
     const other = baseTree ?? resolve(ROOT, "scratch/at", git(["rev-parse", "--short=9", "--verify", `${against}^{commit}`]));
     if (!baseTree) atCommit(against, other);
@@ -625,6 +646,9 @@ async function main(argv: string[]): Promise<number> {
   let refTree = baseTree;
   let refLabel = values.base ?? against;
   const allLines: string[] = [];
+  // What a later failure prints first (round 31, the round-32-control-end report point 2: variant 1's results were
+  // left without a summary when variant 2's kit failed to load).
+  finished = { lines: allLines, out };
   // With --variant: the same code under --assume alone, each variant's summary also against it (placement-leads report
   // point 3: a first --variant run compared against the snapshots mixed the tree's own change into each variant's).
   let plain: Snapshots | undefined;
@@ -966,8 +990,18 @@ export const LONG_WAIT_MS = 20 * 60_000;
 export function narrowerLines(waitMs: number, argv: readonly string[], diff: string, logs: readonly { readonly key: string; readonly text: string }[]): string[] {
   if (waitMs < LONG_WAIT_MS) return [];
   const has = (name: string) => argv.some((a) => a === `--${name}` || a.startsWith(`--${name}=`));
-  if (has("logs") || has("with") || has("several-targets") || has("changed")) return [];
+  if (has("logs") || has("with") || has("enemy") || has("several-targets") || has("changed")) return [];
   const wait = `measure: the test lock's queue is estimated at ~${Math.round(waitMs / 60_000)} min`;
+  // A change that names enemies and no kit (a stage rule, an enemy fact; round 31, the round-32-stages report point 4):
+  // the development logs against those enemies.
+  const enemies = enemyReach(diff);
+  if (enemies.length && !kitReach(diff)) {
+    const reached = logs.filter((l) => enemyMatches((JSON.parse(l.text) as { enemy?: { id?: string } }).enemy?.id ?? "", enemies)).map((l) => idOf(l.key).replace(/^zmdlogs-/, "").slice(0, 4));
+    if (reached.length) {
+      const now = reached.length <= SMALL_MEASURE_LOGS ? "runs at once, outside the lock" : `${reached.length} logs: still queued, but a fraction of the run`;
+      return [`${wait}; the change names the enemies ${enemies.join(", ")}, fought in ${reached.length} development log(s): \`npm run measure -- --enemy ${enemies.join(" --enemy ")}\` (${now}; \`--logs ${reached.join(",")}\` for the development logs alone), then the full measure once at the end (the hold-outs)`];
+    }
+  }
   const kits = kitReach(diff);
   if (kits) {
     const reached = logs.filter((l) => teamReaches(l.text, kits)).map((l) => idOf(l.key).replace(/^zmdlogs-/, "").slice(0, 4));
@@ -979,6 +1013,21 @@ export function narrowerLines(waitMs: number, argv: readonly string[], diff: str
   return [`${wait}; a first look can run at once: \`--logs a,b,c\` (at most ${SMALL_MEASURE_LOGS} logs, outside the lock), or \`--changed placement\` (only the logs whose casts moved); the full measure once at the end`];
 }
 
+/** Whether an enemy id matches one of `wanted` (an id or part of one). */
+export function enemyMatches(id: string, wanted: readonly string[]): boolean {
+  return id !== "" && wanted.some((w) => id === w || id.includes(w));
+}
+
+/** The enemy ids (`eny_0090_wgabyss_hdg011`) a diff's changed lines name, sorted, without the BuffData prefix. */
+export function enemyReach(diff: string): string[] {
+  const ids = new Set<string>();
+  for (const line of diff.split("\n")) {
+    if (!/^[-+]/.test(line) || /^(?:---|\+\+\+) /.test(line)) continue;
+    for (const m of line.matchAll(/(?<![a-z0-9])eny_\d{4}_[a-z0-9]+(?:_[a-z]*\d+[a-z0-9]*)?/g)) ids.add(m[0]);
+  }
+  return [...ids].sort();
+}
+
 /**
  * A measure's job name in the test lock's history, by its shape (round 25: every measure shared one median, 4 to 22
  * min, so a variant run's wait estimate behind it was off by its size): `measure.ts` plus ` split`, ` variants`
@@ -986,7 +1035,7 @@ export function narrowerLines(waitMs: number, argv: readonly string[], diff: str
  */
 export function measureLabel(argv: readonly string[]): string {
   const has = (name: string) => argv.some((a) => a === `--${name}` || a.startsWith(`--${name}=`));
-  return ["measure.ts", ...(has("split") ? ["split"] : []), ...(has("variant") || has("variant-patch") ? ["variants"] : []), ...(has("logs") || has("with") || has("several-targets") ? ["some logs"] : []), ...(has("hits") ? ["hits"] : [])].join(" ");
+  return ["measure.ts", ...(has("split") ? ["split"] : []), ...(has("variant") || has("variant-patch") ? ["variants"] : []), ...(has("logs") || has("with") || has("enemy") || has("several-targets") ? ["some logs"] : []), ...(has("hits") ? ["hits"] : [])].join(" ");
 }
 
 /** The most work (CPU seconds on one worker, by tests/slow/pending-costs.json) a measure may have left to run outside the lock. */
@@ -1002,7 +1051,7 @@ export const KEPT_MEASURE_SECONDS = 20;
  */
 export function keptMeasure(argv: readonly string[]): string | null {
   const has = (name: string) => argv.some((a) => a === `--${name}` || a.startsWith(`--${name}=`));
-  if (["variant", "variant-patch", "patch", "set", "split", "changed", "live", "with", "several-targets", "fresh"].some(has)) return null;
+  if (["variant", "variant-patch", "patch", "set", "split", "changed", "live", "with", "enemy", "several-targets", "fresh"].some(has)) return null;
   const { values } = measureOptions(argv);
   const code = values.at ?? values.snapshot;
   if (!code) return null;
@@ -2083,13 +2132,16 @@ export async function treeKitProblem(files?: readonly string[]): Promise<string 
  * Why a --patch or --variant-patch of operator kit files fails the kit loader's checks, or null (round 26, round 25's
  * own report point 2: a Si kit variant was refused by the kit cross-check only after the plain tree's 2.5-min run):
  * the patched kits loaded and checked as `efsim --kit` loads one (@efsim/data withKitFiles), against the newest game
- * version, in seconds at queue time. `source(f)`: a kit file's text in the code measured. Other diffs (code, equipment
- * kits): null, checked when the run loads them.
+ * version, in seconds at queue time. `source(f)`: a kit file's text in the code measured. A diff that edits code beside
+ * operator kits (round 31, the round-32-control-end report point 2: a variant patch's kit action with a `note` failed
+ * after the first variant's run): the patched kits against the patched schema (schemaPatchProblem), the loader's own
+ * checks when the run loads them. Other diffs: null.
  */
 export async function kitPatchProblem(flag: string, file: string, source: (f: string) => string): Promise<string | null> {
   const diff = readFileSync(resolve(file), "utf8");
   const kits = kitReach(diff);
   const files = [...diff.matchAll(/^\+\+\+ (?:b\/)?(packages\/data\/kits\/operators\/\S+\.json)$/gm)].map((m) => m[1] as string);
+  if (!kits && files.length) return schemaPatchProblem(flag, file, files, source);
   if (!kits || !files.length) return null;
   const dir = mkdtempSync(join(tmpdir(), "efsim-kit-patch-"));
   try {
@@ -2111,13 +2163,52 @@ export async function kitPatchProblem(flag: string, file: string, source: (f: st
   }
 }
 
+/** The kit schema's file (schemas/kit.schema.json) and its id, which the patched kits are checked against. */
+const KIT_SCHEMA = "schemas/kit.schema.json";
+
+/**
+ * Why a patch's operator kit files fail the kit schema as the patch leaves it (schemas/kit.schema.json, patched where
+ * the patch edits it), or null: kitPatchProblem's check of a patch that edits code too, whose loader can't be run
+ * before the run builds that code. Errors in words (packages/data schemaErrors.ts).
+ */
+async function schemaPatchProblem(flag: string, file: string, files: readonly string[], source: (f: string) => string): Promise<string | null> {
+  const dir = mkdtempSync(join(tmpdir(), "efsim-kit-schema-"));
+  try {
+    for (const f of [...files, KIT_SCHEMA]) {
+      mkdirSync(dirname(join(dir, f)), { recursive: true });
+      let text = "";
+      try {
+        text = source(f);
+      } catch {
+        // a kit file new in the patch: it starts empty
+      }
+      writeFileSync(join(dir, f), text);
+    }
+    const applied = spawnSync("git", ["apply", "--include=packages/data/kits/operators/*", `--include=${KIT_SCHEMA}`, resolve(file)], { cwd: dir, encoding: "utf8" });
+    if (applied.status !== 0) return null; // patchProblem says why
+    const { Ajv2020 } = await import("ajv/dist/2020.js");
+    const { schemaErrorText } = await import("../packages/data/src/schemaErrors.ts");
+    const ajv = new Ajv2020({ allErrors: true, strict: true });
+    const check = ajv.compile(JSON.parse(readFileSync(join(dir, KIT_SCHEMA), "utf8")) as object);
+    const bad: string[] = [];
+    for (const f of files) {
+      const raw = JSON.parse(readFileSync(join(dir, f), "utf8")) as unknown;
+      if (!check(raw)) bad.push(`${f}: ${schemaErrorText(check.errors, raw)}`);
+    }
+    return bad.length ? `measure: ${flag} ${file}: the patched kit fails the kit schema (as the patch leaves it), so its run would fail after its start: ${bad.join("; ")}` : null;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 /**
  * The refs a queued run names (--at, --base, --against), pinned to their commits at queue time (round 21, the
  * interrupted-casts report point 2: `--at HEAD --split hunks` measured the whole change at the queued HEAD but split a
- * commit made during the wait). A --split without --base gets HEAD's commit as its base. A ref that doesn't resolve is
- * left as it is (main says so). Returns the new argv and a line per pinned ref.
+ * commit made during the wait). A --split without --base gets `splitBase` (splitBaseDefault) as its base: HEAD's commit
+ * when not given. A ref that doesn't resolve is left as it is (main says so). Returns the new argv and a line per pinned
+ * ref.
  */
-export function pinRefs(argv: readonly string[], resolveRef: (ref: string) => string | null): { argv: string[]; said: string[] } {
+export function pinRefs(argv: readonly string[], resolveRef: (ref: string) => string | null, splitBase?: { readonly base: string; readonly said: string }): { argv: string[]; said: string[] } {
   const out = [...argv];
   const said: string[] = [];
   for (const name of ["at", "base", "against"]) {
@@ -2136,12 +2227,28 @@ export function pinRefs(argv: readonly string[], resolveRef: (ref: string) => st
   }
   if (out.some((a) => a === "--split" || a.startsWith("--split=")) && !out.some((a) => a === "--base" || a.startsWith("--base="))) {
     const head = resolveRef("HEAD");
-    if (head) {
+    if (splitBase) {
+      out.push("--base", splitBase.base);
+      said.push(splitBase.said);
+    } else if (head) {
       out.push("--base", head);
       said.push(`--split's base HEAD is ${head.slice(0, 9)}`);
     }
   }
   return { argv: out, said };
+}
+
+/**
+ * A queued --split's base when none is named (round 31, the round-32-control-end report point 1: `--split commits` on a
+ * clean tree took HEAD as its base, measured HEAD against itself for 5 min plus the queue, and ended "nothing to
+ * split"). A working tree with changes: HEAD (the tree's change is split). A clean tree: the merge base with main (the
+ * branch's commits are the change split, as a plain measure defaults to it). A clean tree on main's commit (or no
+ * main): refused, since the split's base would be the measured code itself.
+ */
+export function splitBaseDefault(o: { readonly dirty: boolean; readonly head: string; readonly mainBase: string | null }): { readonly base: string; readonly said: string } | { readonly refuse: string } {
+  if (o.dirty) return { base: o.head, said: `--split's base is HEAD ${o.head.slice(0, 9)} (the working tree's change is split)` };
+  if (o.mainBase && o.mainBase !== o.head) return { base: o.mainBase, said: `--split's base is the merge base with main ${o.mainBase.slice(0, 9)} (the tree is clean: the branch's commits since main are the change split)` };
+  return { refuse: `measure: --split: the tree is clean and HEAD${o.mainBase ? " is the merge base with main" : " has no merge base with main"}, so the split's base would be the measured code itself: name --base <ref> (the commit the parts are split against)` };
 }
 
 /** A TypeScript name a line declares (const, let, var, function, class, interface, type, enum). */
@@ -2223,8 +2330,20 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       const r = spawnSync("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd: ROOT, encoding: "utf8" });
       return r.status === 0 ? r.stdout.trim() : null;
     };
-    // The refs as they are now (pinRefs): a commit made during the wait doesn't reach the run, its split included.
-    const pinned = pinRefs(argv, resolveRef);
+    // The refs as they are now (pinRefs): a commit made during the wait doesn't reach the run, its split included. A
+    // --split with no --base on the snapshot: splitBaseDefault (HEAD for a changed tree, else the merge base with main).
+    const snap = own ? undefined : snapshotCommit(ROOT);
+    let splitBase: { readonly base: string; readonly said: string } | undefined;
+    if (snap && argv.some((a) => a === "--split" || a.startsWith("--split=")) && !argv.some((a) => a === "--base" || a.startsWith("--base="))) {
+      const r = splitBaseDefault({ dirty: snap.dirty, head: snap.head, mainBase: resolveRef("main") ? git(["merge-base", snap.head, "main"]) || null : null });
+      if ("refuse" in r) {
+        process.stderr.write(r.refuse + "\n");
+        process.stdout.write("EFSIM-DONE measure fail\n");
+        process.exit(2);
+      }
+      splitBase = r;
+    }
+    const pinned = pinRefs(argv, resolveRef, splitBase);
     if (pinned.said.length) process.stderr.write(`measure: pinned at queue time: ${pinned.said.join(", ")}\n`);
     const args = pinned.argv;
     // A --patch file (and each --variant-patch, round 22) as it is now (edits during the wait don't reach the run),
@@ -2239,8 +2358,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       args[pi + 1] = copy;
     });
     args.push("--queued", new Date().toISOString());
-    if (!own) {
-      const snap = snapshotCommit(ROOT);
+    if (snap) {
       args.push("--snapshot", snap.commit.slice(0, 12), "--snapshot-head", snap.head.slice(0, 12));
       process.stderr.write(`measure: the code is fixed at queue time (${snap.dirty ? `a snapshot of the working tree, ${snap.commit.slice(0, 9)}` : `HEAD ${snap.head.slice(0, 9)}, the tree is clean`}): keep editing while it waits (--live reads the tree when the run starts)\n`);
     }
@@ -2301,6 +2419,14 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         process.exitCode = code;
       },
       (e: unknown) => {
+        if (finished?.lines.length) {
+          try {
+            writeFileSync(join(finished.out, "summary.txt"), finished.lines.join("\n") + "\n");
+          } catch {
+            // the folder went: the lines are printed all the same
+          }
+          for (const l of finishedLines(finished.lines, finished.out)) process.stdout.write(l + "\n");
+        }
         process.stderr.write(`measure: ${e instanceof Error ? e.message : String(e)}\n`);
         endRun("measure", "fail");
         process.stdout.write("EFSIM-DONE measure fail\n");

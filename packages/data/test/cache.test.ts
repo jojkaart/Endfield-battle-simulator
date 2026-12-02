@@ -163,11 +163,13 @@ describe("game-data cache", () => {
   it("says why it rebuilds: the inputs changed since the last entry written", () => {
     const dir = temp("cache");
     const inputs = gameDataCacheInputs();
-    expect(rebuildReason(inputs, dir)).toBe("no earlier entry to compare with");
+    expect(rebuildReason(inputs, dir)).toMatch(/^the files of .+; no earlier entry to compare with$/);
     writeGameDataCache(cacheKeyOf(inputs), { marker: 1 } as unknown as GameData, dir, inputs);
     const edited = inputs.map((i) => (i.label === "packages/data/src/kits.ts" ? { ...i, digest: "x" } : i)).filter((i) => i.label !== "packages/data/src/foods.ts");
     expect(changedInputs(inputs, [...edited, { label: "kit:operators/new.json", digest: "y" }])).toEqual(["packages/data/src/kits.ts", "kit:operators/new.json (new)", "packages/data/src/foods.ts (gone)"]);
-    expect(rebuildReason(edited, dir)).toContain("inputs changed since the last entry written (in any checkout sharing the cache): packages/data/src/kits.ts, packages/data/src/foods.ts (gone)");
+    expect(rebuildReason(edited, dir)).toContain("inputs changed since the last entry written (by this checkout): packages/data/src/kits.ts, packages/data/src/foods.ts (gone)");
+    // Another checkout's entry (a measure's snapshot tree after the working tree): both checkouts named.
+    expect(rebuildReason(edited, dir, "/elsewhere")).toContain("the files of /elsewhere; inputs changed since the last entry written (by another checkout, ");
     expect(cacheKeyOf(inputs)).toBe(gameDataCacheKey());
   });
 

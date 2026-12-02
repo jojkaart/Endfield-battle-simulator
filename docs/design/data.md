@@ -628,6 +628,16 @@ targets.ts):
   record onto an ink phantom (SpawnAbilityEntity inkphantom, linkline), an
   entity the kit doesn't model (not built); Zhuang Fangyi's, Seraph's and
   Yvonne's are in no several-targets fight.
+- **A pickup in the replay** (round 32, Kay's touch salvages; an event of
+  its own since round 31, the round-32-kay report point 2): a kit trigger
+  on the engine's `pickup` event (`{ "event": "pickup", "entity": <the
+  aura's skill or entity id> }`: Kay's thrown weapon, whose AuraAction on
+  the controlled operator salvages it) never fires in a simulation (no
+  player walks); the log check's replay fires it where the log shows what
+  it gives (choices.ts loggedPickups: a Bottomless Arsenal layer starting
+  with no battle skill of hers within 1.5 s), only that trigger running.
+  Before, the trigger listened to a hit of a skill no kit casts, a
+  convention nothing named.
 - **Statuses per target** (2026-11-27, replay assumption target-statuses,
   default `per-target`): the replay is made twice. The first, with one
   enemy, gives the assignment (assignTargets); enginecheck.ts
@@ -873,7 +883,14 @@ detail):
   `bar + dealt` (replaysteps.ts `loggedPoiseBars`). It falls in the game's
   order inside a batched ms, the log's only record of that order
   (castassembly.ts `batchOrder`): read as rising, c4f3's bars at 7.05 s
-  put the wrong combo first.
+  put the wrong combo first. The log lists a ms batch's Stagger (its
+  `dealt` and bar) on several of its operator's hits there, not only on
+  the hit that dealt it (round 31, the round-32-kay report point 3: 9a80
+  34.94 s, Si's combo's final and the next combo's first slash both list
+  dealt 10, bar 20.17 → 10.17; the kit gives the Stagger to the final):
+  a rule reading `LogHit.poise` reads it as the batch's
+  (castassembly.ts `loggedPoiseBatch`), and `zmdlogs casts` marks such a
+  HIT "[Stagger n listed on k hits of its ms batch]".
 - **A hit's Stagger origin** (`LogHit.poise.origin`, imports and refreshes
   since 2026-11-16; 2026-11-23, Si's strokes): the skill whose cast the
   hit's Stagger is credited to, the skill id the hit's own skill inherits
@@ -1157,6 +1174,7 @@ takes a fixture's path or its id, e.g. `0c14`, and operators by name):
 | How long after its event each of a kit trigger's own landings (an entity's follow-ups, harasses, lasers) lands, in the replay and in the log; the follow-ups one side has | `efsim zmdlogs followups <fixture…\|--all> --operator <op> [--trigger <re>]` (LandedHit.fired, a replay's record; takes `--kit`, `--assume`; round 19) |
 | What an ability entity (`abilityentity_…`, no file of its own in the export) does: the actions that spawn it and the skill it runs | `efsim gamedata tree <entity id>` (round 19) |
 | An enemy's tables and its stage's own text (several targets, shields, phases: read it first for a stage log), a fight's total in Max HPs | `efsim gamedata enemy <enemy id\|fixture>` (round 19: Hard 33's "They are legion") |
+| A several-targets fight's targets as spans in time: each target's first and last logged hit, its kill, its hits and who dealt them, the number shields its hits broke | `efsim zmdlogs targets <fixture>` (the check's assignment, not `replay --targets`' landing labels; round 31) |
 | The open assumptions `--assume` takes, their readings and their evidence | `efsim assumptions [<re>]` (evidence: [assumptions.md](assumptions.md)) |
 | Operator ids and weapon names of the logs | `efsim zmdlogs list --ids [--with <op>]` |
 | Where the placement put each hit and cast | `efsim zmdlogs casts <fixture> [--from --to]` |
