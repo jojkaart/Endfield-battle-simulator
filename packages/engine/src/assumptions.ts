@@ -248,7 +248,7 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
       others: "every one but its own operator's, as her clock",
       all: "every one, her own ultimate's stop too",
       ultimates: "the ultimates' time stops only, her own too",
-      every: "every one, her own ultimate's stop and her own combo's slow-down too (the world's clock: round 31, 2495 48.83 s)",
+
     },
   },
   {

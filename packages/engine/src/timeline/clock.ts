@@ -96,10 +96,10 @@ export function slowDown(ctx: TimelineContext, st: TimelineState, caster: string
     const spare = !ultimate && spares ? caster : undefined;
     s = { ...shiftWorld(s, start, world, spare), slowdowns: [...s.slowdowns, { start, scales: d.scales, exempt: caster, ...(ultimate ? { ultimate: true as const } : {}), ...(combo ? { combo: true as const } : {}), ...(d.priority !== undefined ? { priority: d.priority } : {}) }] };
     // The Arts Bursts on their way: held as their operators' clocks are, or by ultimates' stops only (engine
-    // assumption burst-stops), their caster's own included under `all` and `ultimates` (any slow-down under `every`).
+    // assumption burst-stops), their caster's own included under `all` and `ultimates`.
     const bursts = burstStops !== "ultimates" || ultimate;
     for (const [op, l] of by) s = shiftOperator(s, op, l.from, l.n > 0 ? l.n + extra : 0, bursts);
-    if ((ultimate && burstStops !== "others") || burstStops === "every") s ={ ...s, scheduled: shiftClock(s.scheduled, (c, x) => onOperator(c, caster) && x.kind === "burst", start, world) };
+    if (ultimate && burstStops !== "others") s = { ...s, scheduled: shiftClock(s.scheduled, (c, x) => onOperator(c, caster) && x.kind === "burst", start, world) };
   }
   // Cooldowns run on through it, while the buffs on the world's clock (a recovery rate's among them) last longer.
   return rebaseCooldowns(ctx, st, s, frame);
