@@ -311,29 +311,15 @@ export interface TargetAssignment {
   readonly count: number;
 }
 
-/**
- * How far (of the HP) a target's logged damage may run past its HP, and a kill's past what was left (severalTargets.hp):
- * the log rounds each hit (a target's sum over its kill within 3 of its HP where the assignment is right: 6339's first
- * slug +2, f574's −0 and −3, 9c6e's first Wanderer −1; scripts/probes/targets/target-hp.ts).
- */
-export const HP_SLACK = 0.005;
-/**
- * How the HP check weighs against a hit's fit by value (assignTargets): `filter`, a candidate the HP rules out is out
- * while another isn't; `tiebreak`, only among the candidates that fit its value equally well (then the one hit last).
- */
-export const HP_RULE: "filter" | "tiebreak" = "tiebreak";
-
 interface Target {
   readonly id: number;
   alive: boolean;
   last: number;
-  /** The logged damage of the hits put on it so far (capped hits at their value). */
-  dealt: number;
   /** Per unit, the latest instance it got and the frame its hit decided it. */
   readonly got: Map<string, { appliedAt: number; expiresAt: number; at: number }>;
   /** Per unit, the instances (appliedAt) a hit read it without, and the frame of that hit. */
   readonly missed: Map<string, Map<number, number>>;
-  /** Every instance a hit decided it got (`key@appliedAt`), with that hit's frame. */
+  /** Every instance a hit decided it got (`key@appliedAt`), with that hit's frame (appliedHitTargets). */
   readonly had: Map<string, number>;
 }
 
@@ -367,22 +353,17 @@ export function landingIds(l: Pick<LandedHit, "target" | "otherTargets"> | null)
  * the hit decides each open unit that is on in every fitting choice, or off in every one. The preference: a target
  * that fits with every open unit on, then one that fits by leaving some off, then a new target (while atOnce allows,
  * and with fromStart no more than atOnce in all); among equals the one hit last. Where nothing fits, the one hit last
- * (a new one if none is alive), read with what it is known to lack, decided by nothing. With the targets' HP
- * (severalTargets.hp, round 35), before any of that a target's damage is held to it: every target the fight kills dies
- * of a hit capped at its HP left, so a hit that doesn't kill goes only where it leaves HP (a target its value would
- * take past its HP is out while another candidate isn't), and a kill to the candidate whose HP left its value is (the
- * nearest, within HP_SLACK of it): among equal fits the target hit last had taken every hit, 9c6e's pair killed at
- * 79.85 s summing to 507,839 and 230,830 of 369,801 each. With `fixed` (the second replay
+ * (a new one if none is alive), read with what it is known to lack, decided by nothing. With `fixed` (the second replay
  * of the statuses per target: the first assignment's target of each hit, whose ids the replay's targets have), each hit
  * goes to that target, its units decided there as above, `none fits` where no choice of them fits. With ids `landings`
  * (the second replay's assignment, free), a new target takes the id of a target its landing reached in the replay
- * (AssignOptions.ids), so a candidate's id is the replay's target its statuses are read at.
+ * (AssignOptions.ids), so a candidate's id is the replay's target its statuses are read at. Then (not with `fixed`) a
+ * hit that applied an enemy-side kit buff goes to the target that had it (appliedHitTargets).
  */
 export function assignTargets(fx: Pick<LogFixture, "severalTargets">, inputs: readonly TargetHitInput[], opts: AssignOptions = {}): TargetAssignment {
   const { fixed, ids } = opts;
   const atOnce = fx.severalTargets?.atOnce ?? DEFAULT_AT_ONCE;
   const fromStart = fx.severalTargets?.fromStart === true;
-  const hp = HP_ON ? fx.severalTargets?.hp : undefined;
   const targets: Target[] = [];
   const of = new Map<LogHit, HitTarget>();
   // The targets each landing's logged hits are on, per logged ms.
@@ -396,7 +377,7 @@ export function assignTargets(fx: Pick<LogFixture, "severalTargets">, inputs: re
     const alive = targets.filter((t) => t.alive).sort((a, b) => b.last - a.last);
     const canNew = alive.length < atOnce && (!fromStart || targets.length < atOnce);
     const pinned = fixed?.get(hit);
-    const newTarget = (id: number): Target => ({ id, alive: true, last: -1, dealt: 0, got: new Map(), missed: new Map(), had: new Map() });
+    const newTarget = (id: number): Target => ({ id, alive: true, last: -1, got: new Map(), missed: new Map(), had: new Map() });
     // A new target: in order of first hit; with ids `landings`, one per id of its landing's targets no target has yet
     // (each a candidate, read at that target's statuses), else an id no landing names (a target the replay never hit).
     const held = new Set(targets.map((t) => t.id));
@@ -405,8 +386,6 @@ export function assignTargets(fx: Pick<LogFixture, "severalTargets">, inputs: re
     const fresh = freshOnes[0] as Target;
     const own = pinned !== undefined ? targets.find((t) => t.id === pinned) : undefined;
     const candidates = pinned !== undefined ? [own ?? fresh] : [...alive.filter((t) => !used.has(t.id)), ...(canNew ? freshOnes : [])];
-    const kills = killed(hit);
-    const pool = hp === undefined || pinned !== undefined ? candidates : byHp(candidates, hp, hit.value, kills);
     const state = (t: Target) => {
       const off: string[] = [];
       const open: string[] = [];
@@ -420,7 +399,7 @@ export function assignTargets(fx: Pick<LogFixture, "severalTargets">, inputs: re
       return { off, open };
     };
     let chosen: { t: Target; drop: Set<string>; decided: Map<string, boolean>; cost: number } | null = null;
-    for (const t of HP_RULE === "filter" ? pool : candidates) {
+    for (const t of candidates) {
       const { off, open } = state(t);
       const masks = 1 << open.length <= MAX_OPEN_SUBSETS ? Array.from({ length: 1 << open.length }, (_, m) => m) : [0, ...open.map((_, i) => 1 << i)];
       const fitting = masks.map((m) => new Set([...off, ...open.filter((_, i) => m & (1 << i))])).filter((d) => x.fits(d, t.id)).sort((a, b) => a.size - b.size);
@@ -432,13 +411,13 @@ export function assignTargets(fx: Pick<LogFixture, "severalTargets">, inputs: re
         if (n === 0) decided.set(k, true);
         else if (n === fitting.length) decided.set(k, false);
       }
-      const cost = 2 * ((freshOnes.includes(t) ? 2 : 0) + (best.size > off.length ? 1 : 0)) + (pool.includes(t) ? 0 : 1);
+      const cost = (freshOnes.includes(t) ? 2 : 0) + (best.size > off.length ? 1 : 0);
       if (!chosen || cost < chosen.cost) chosen = { t, drop: best, decided, cost };
     }
     let how: HitTarget["how"] = "fits";
     if (!chosen) {
       how = "none fits";
-      const t = candidates.length === 1 && pinned !== undefined ? (candidates[0] as Target) : (pool.find((y) => !freshOnes.includes(y)) ?? (canNew ? fresh : (alive[0] ?? fresh)));
+      const t = candidates.length === 1 && pinned !== undefined ? (candidates[0] as Target) : (alive.find((y) => !used.has(y.id)) ?? (canNew ? fresh : (alive[0] ?? fresh)));
       chosen = { t, drop: new Set(state(t).off), decided: new Map(), cost: Infinity };
     }
     const t = chosen.t;
@@ -459,81 +438,56 @@ export function assignTargets(fx: Pick<LogFixture, "severalTargets">, inputs: re
       }
     }
     t.last = frame;
-    t.dealt += hit.value;
     if (landing) {
       const byMs = twins.get(landing) ?? new Map<number, Set<number>>();
       byMs.set(hit.t, new Set([...(byMs.get(hit.t) ?? []), t.id]));
       twins.set(landing, byMs);
     }
+    const kills = killed(hit);
     if (kills) t.alive = false;
     of.set(hit, { target: t.id, drop: chosen.drop, how, kills });
   }
-  if (!fixed && APPLIER_RULE) toAppliedTargets(order.map((o) => o.x), of, targets);
+  if (!fixed) appliedHitTargets(order.map((o) => o.x), of, targets);
   return { of, count: new Set(targets.map((t) => t.id)).size };
 }
 
-/**
- * Whether a hit that applied an enemy-side kit buff goes to the target that had it (toAppliedTargets): round 35, 7b54's
- * 29.50 s Si battle skill.
- */
-export const APPLIER_RULE = true;
-export const HP_ON = false;
-/** The most a target's first other logged hit may come after the applying hit's ms for the move (APPLIER_RULE). */
-export const APPLIER_OPENS_MS = 1000;
+/** The most a target's first other logged hit may come after a buff's applying hit for that hit to move there (appliedHitTargets, ms). */
+export const APPLIED_OPENS_MS = 1000;
 
 /**
- * Each logged hit whose landing applied an instance of an enemy-side kit buff of its operator (the instance's start is
- * the landing's frame) that one other target was read with afterwards (Target.had) and its own target never was, moved
- * to that target where its value fits there as it did (a kill stays, as does a twin whose landing has a hit there): the
- * buff is on the hit's own target (Jade Vessel's DMG taken from Si's Immobilization, Camille's Vesperwings from her
- * battle skill's hit), and a hit is read before the later hits that decide whom the buff went to. 7b54: Si's 29.50 s
- * battle skill went to the slug hit last (T4) while its Jade Vessel instance was read on the one killed at 32.94 s
- * (the slug of her Artful Intent: Si's death_linkline), so the second replay put its Heat on T4 and Laevatain's
- * death_absorb found none at the 32.94 s kill: no fourth Melting Flame, her 34.47 s battle skill unempowered and its
- * 36.84 s extra hit (87,261) log-only.
+ * Round 35: a logged hit whose landing applied an enemy-side kit buff of its operator (an instance starting at the
+ * landing's frame) goes to the target the later hits show had that instance, where the assignment (which reads hits
+ * in time order, before the hits that decide whom the buff went to) put it on another: the buff is on the hit's own
+ * target (Jade Vessel's DMG taken on the target of Si's Immobilization). Only where the evidence is one-sided: its own
+ * target was read without that instance afterwards (Target.missed), exactly one other had it (Target.had), that other's
+ * first logged hit comes after it within APPLIED_OPENS_MS (the target it opened), no other logged hit of its key shares
+ * its ms (a hit on one target, not one of an area's: 9c6e's 57.96 s Arcane ultimate and her talent's Susceptibility,
+ * moved without this, wrecked the next slug's HP sum), it isn't a kill nor a twin whose landing has a hit there, and its
+ * value fits there as read. 7b54: Si's 29.50 s battle skill went to the slug hit last (T4) while its Jade Vessel
+ * instance was read on the slug killed at 32.94 s (the slug of her Artful Intent: Si's death_linkline), so the second
+ * replay put its Heat on T4; on its own slug Laevatain's 31.05 s Final Strike absorbs it as her fourth Melting Flame,
+ * her 34.47 s battle skill is the empowered one and its 36.84 s extra hit (87,261) lands, log-only before.
  */
-function toAppliedTargets(inputs: readonly TargetHitInput[], of: Map<LogHit, HitTarget>, targets: readonly Target[]): void {
+function appliedHitTargets(inputs: readonly TargetHitInput[], of: Map<LogHit, HitTarget>, targets: readonly Target[]): void {
   for (const x of inputs) {
     const at = of.get(x.hit);
     if (!x.landing || !at || at.kills) continue;
     const { frame, operator } = x.landing;
     const own = targets.find((t) => t.id === at.target);
-    const applied = (t: Target) => [...t.had].some(([k, decidedAt]) => k.startsWith(`${operator}:`) && k.endsWith(`@${frame}`) && decidedAt > frame);
-    if (!own || applied(own)) continue;
-    // Its own target read without that instance afterwards (missed), not merely never decided.
-    const keys = new Set([...targets].flatMap((t) => [...t.had.keys()].filter((k) => k.startsWith(`${operator}:`) && k.endsWith(`@${frame}`)).map((k) => k.slice(0, k.lastIndexOf("@")))));
-    if (![...keys].some((k) => own.missed.get(k)?.has(frame))) continue;
-    const holders = targets.filter((t) => t !== own && applied(t));
+    if (!own) continue;
+    // The instances it started: a kit buff of its operator whose instance starts at its frame, decided on by a later hit.
+    const started = (t: Target) => [...t.had].filter(([k, decidedAt]) => k.startsWith(`${operator}:`) && k.endsWith(`@${frame}`) && decidedAt > frame).map(([k]) => k.slice(0, k.lastIndexOf("@")));
+    if (started(own).length) continue;
+    const holders = targets.filter((t) => t !== own && started(t).length);
     const to = holders.length === 1 ? (holders[0] as Target) : undefined;
-    if (!to) continue;
-    const twinThere = inputs.some((y) => y !== x && y.landing === x.landing && y.hit.t === x.hit.t && of.get(y.hit)?.target === to.id);
-    // The buff's target opens with it: no hit of its before the applying hit, its first within APPLIER_OPENS_MS.
+    if (!to || !started(to).some((k) => own.missed.get(k)?.has(frame))) continue;
     const firstThere = Math.min(...inputs.filter((y) => y !== x && of.get(y.hit)?.target === to.id).map((y) => y.hit.t));
-    if (!(firstThere >= x.hit.t && firstThere - x.hit.t <= APPLIER_OPENS_MS)) continue;
-    // A hit alone at its ms (no other logged hit of its key there: a hit on one target, not one of an area's).
+    if (!(firstThere >= x.hit.t && firstThere - x.hit.t <= APPLIED_OPENS_MS)) continue;
     if (inputs.some((y) => y !== x && y.hit.t === x.hit.t && y.hit.operator === x.hit.operator && y.hit.event === x.hit.event)) continue;
-    if (twinThere || !x.fits(at.drop, to.id)) continue;
-    if (process.env.EFSIM_DEBUG_APPLIER) process.stderr.write(`APPLIER ${x.hit.t} ${x.hit.operator} ${x.hit.event} ${x.hit.value}: T${at.target} → T${to.id} ${[...to.had].filter(([k]) => k.startsWith(`${operator}:`) && k.endsWith(`@${frame}`)).map(([k, f]) => `${k} decided ${f}`).join(" ")}\n`);
+    if (inputs.some((y) => y !== x && y.landing === x.landing && y.hit.t === x.hit.t && of.get(y.hit)?.target === to.id)) continue;
+    if (!x.fits(at.drop, to.id)) continue;
     of.set(x.hit, { ...at, target: to.id });
-    own.dealt -= x.hit.value;
-    to.dealt += x.hit.value;
   }
-}
-
-/**
- * The candidates a hit of `value` may go to by the targets' HP (assignTargets, severalTargets.hp), in their order: a
- * kill to those whose HP left is nearest its value (within HP_SLACK of the nearest), a hit that doesn't kill to those
- * it leaves HP (within HP_SLACK), every candidate where none does (an earlier hit on the wrong target).
- */
-function byHp<T extends { readonly dealt: number }>(candidates: readonly T[], hp: number, value: number, kills: boolean): readonly T[] {
-  const slack = HP_SLACK * hp;
-  if (kills) {
-    const miss = (t: T) => Math.abs(t.dealt + value - hp);
-    const best = Math.min(...candidates.map(miss));
-    return candidates.filter((t) => miss(t) <= best + slack);
-  }
-  const room = candidates.filter((t) => t.dealt + value < hp + slack);
-  return room.length ? room : candidates;
 }
 
 /**
