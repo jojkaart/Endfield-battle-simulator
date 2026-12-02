@@ -41,16 +41,15 @@ describe("engine targetDies: Camille's Vesperwings move", () => {
     expect(stacks(303)).toBe(stacks(302) + 1);
   });
 
-  // Round 34: `none` is the default (the Hard 33 combos' layers: Camille's kit, the reading's text).
-  it("is a battle-skill cast for the team's cast triggers under vesperwings-move-cast battle: Si's Yinglung's Edge", () => {
+  it("is a battle-skill cast for the team's cast triggers (vesperwings-move-cast battle): Si's Yinglung's Edge", () => {
     const team = fx.team.filter((b) => b.operator === CAMILLE || b.operator === "chr_0036_jsspsi");
     const layers = (assume: Record<string, string>) => {
       const c = createContext(data, { ...sc, team, options: { crit: "never", assume } });
       const st = advance(c, targetDies(c, advance(c, replayCast(c, init(c), CAMILLE, BATTLE, 0), 60), 300), 310);
       return st.buffs.filter((b) => b.owner === "chr_0036_jsspsi" && b.id === "suit_atk02.edge").length;
     };
-    expect(layers({ "vesperwings-move-cast": "battle" })).toBe(2);
-    expect(layers({})).toBe(1);
+    expect(layers({})).toBe(2);
+    expect(layers({ "vesperwings-move-cast": "none" })).toBe(1);
   });
 
   it("pins the landing at a logged frame, and does nothing without the debuff", () => {
