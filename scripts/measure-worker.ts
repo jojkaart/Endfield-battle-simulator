@@ -114,6 +114,13 @@ export type MeasureAnswer =
        * moved other operators' hits in 00ae, c703 and 9555 through the holds, and no measure line said so).
        */
       readonly holdsSig?: HoldsSig;
+      /**
+       * The assumptions the log's run read (engine traceReadings: readingOf, engineReading; absent where the commit's
+       * engine has no tracer): a variant whose readings none of these is runs the very same replay and check, so measure
+       * takes the plain tree's entry for it (round 30, the round-31 Arcane report point 2: a reading's variant replayed
+       * every log behind every worktree's runs, where window-reaction moved 3–5 of 106). Ids only, never printed per log.
+       */
+      readonly read?: readonly string[];
       readonly seconds: number;
     }
   | { readonly key: string; readonly placement: string; readonly casts?: readonly string[]; readonly seconds: number }
@@ -156,9 +163,9 @@ const logs: any = await import(pathToFileURL(join(tree, "packages/logs/src/index
 const dataPkg: any = await import(pathToFileURL(join(tree, "packages/data/src/index.ts")).href);
 const data = dataPkg.loadGameData();
 const under = assume && Object.keys(assume).length ? { assume } : undefined;
+const engine: any = await import(pathToFileURL(join(tree, "packages/engine/src/index.ts")).href);
 if (under) {
   // Older commits' replays take no readings: refuse rather than measure the defaults under another name.
-  const engine: any = await import(pathToFileURL(join(tree, "packages/engine/src/index.ts")).href);
   if (typeof engine.allAssumptions !== "function") throw new Error("--assume: this commit's engine has no assumption registry (packages/engine/src/assumptions.ts)");
   const known = engine.allAssumptions(data) as { id: string; readings: Record<string, string> }[];
   for (const [id, r] of Object.entries(under.assume)) if (!known.some((a) => a.id === id && r in a.readings)) throw new Error(`--assume ${id}=${r}: no such reading (${known.map((a) => a.id).join(", ")})`);
@@ -410,7 +417,12 @@ parentPort?.on("message", (job: MeasureJob) => {
     const seconds = () => (performance.now() - start) / 1000;
     if (job.what === "negative") parentPort?.postMessage({ key: job.key, negative: negativeOf(fx, job.factors ?? [0.97, 1.03]), seconds: seconds() });
     else if (job.what === "identity") parentPort?.postMessage({ key: job.key, identity: identityOf(fx), seconds: seconds() });
-    else parentPort?.postMessage(job.what === "entry" ? { key: job.key, ...entryOf(fx, job.hits === true), ...(untimed(fx) ? { untimed: true } : {}), seconds: seconds() } : { key: job.key, ...placementOf(fx, job.hits === true), seconds: seconds() });
+    else if (job.what === "entry") {
+      // Every assumption the run reads (MeasureAnswer.read), where the commit's engine traces them.
+      const read = new Set<string>();
+      const entry = typeof engine.traceReadings === "function" ? engine.traceReadings((r: { id: string }) => read.add(r.id), () => entryOf(fx, job.hits === true)) : entryOf(fx, job.hits === true);
+      parentPort?.postMessage({ key: job.key, ...entry, ...(untimed(fx) ? { untimed: true } : {}), ...(typeof engine.traceReadings === "function" ? { read: [...read].sort() } : {}), seconds: seconds() });
+    } else parentPort?.postMessage({ key: job.key, ...placementOf(fx, job.hits === true), seconds: seconds() });
   } catch (e) {
     parentPort?.postMessage({ key: job.key, error: e instanceof Error ? `${e.message}\n${e.stack ?? ""}` : String(e) });
   }

@@ -534,6 +534,9 @@ async function main(argv: string[]): Promise<number> {
   const rollsBy = new Map<string, Map<string, Rolls>>();
   // The placed hidden holds in brief, per slot (round 29): a variant's line of the logs whose holds it moved.
   const holdsSigBy = new Map<string, Map<string, HoldsSig>>();
+  // The assumptions each log's run read, per slot (MeasureAnswer.read; round 30): a variant of readings alone replays
+  // only the logs whose plain run read one of them.
+  const readBy = new Map<string, Map<string, readonly string[]>>();
   // Per tree and readings (`slot`: a --variant's measurements of the same tree apart).
   const measureTree = async (t: string, label: string, which: readonly string[] = order, readings: Readonly<Record<string, string>> = t === tree ? assume : {}, slot = t) => {
     const got = new Map<string, Entry>();
@@ -555,6 +558,8 @@ async function main(argv: string[]): Promise<number> {
     rollsBy.set(slot, rolled);
     const held = holdsSigBy.get(slot) ?? new Map<string, HoldsSig>();
     holdsSigBy.set(slot, held);
+    const reads = readBy.get(slot) ?? new Map<string, readonly string[]>();
+    readBy.set(slot, reads);
     const start = performance.now();
     // A log new since that commit (an import on this branch): its code reads the measured tree's copy of the fixture.
     const fresh = new Set(t === tree ? [] : which.filter((k) => !existsSync(join(t, "fixtures", k))));
@@ -579,6 +584,7 @@ async function main(argv: string[]): Promise<number> {
       // Absent where that code records no rolls (older code): nothing compared there.
       if (a.rolls) rolled.set(a.key, a.rolls);
       if (a.holdsSig) held.set(a.key, a.holdsSig);
+      if (a.read) reads.set(a.key, a.read);
       if (a.threw?.length) threw.set(a.key, a.threw);
       say(`[${got.size}/${which.length}] ${label}${isHoldout(a.key) ? "a hold-out log" : `${a.key} ${a.seconds.toFixed(1)} s`}`);
     }, readings, cacheOf(t, readings));
@@ -639,13 +645,14 @@ async function main(argv: string[]): Promise<number> {
         hitRows.set(slot, new Map(Object.entries(rec.hits ?? {})));
         decisionsBy.set(slot, new Map(Object.entries(rec.decisions ?? {})));
         holdsSigBy.set(slot, new Map(Object.entries(rec.holds ?? {})));
+        readBy.set(slot, new Map(Object.entries(rec.reads ?? {})));
         return new Map(Object.entries(rec.entries));
       }
       say(`measure: the plain tree measured again: ${r.why}${r.codeOnly ? " (--trust-plain would reuse it)" : ""}`);
     }
     const got = await measureTree(tree, "plain (no variant): ", order, assume, slot);
     if (code) {
-      const record: PlainRecord = { code, assume, keys: [...order].sort(), withHits: values.hits, entries: Object.fromEntries(got), hits: Object.fromEntries(hitRows.get(slot) ?? new Map()), decisions: Object.fromEntries(decisionsBy.get(slot) ?? new Map()), holds: Object.fromEntries(holdsSigBy.get(slot) ?? new Map()) };
+      const record: PlainRecord = { code, assume, keys: [...order].sort(), withHits: values.hits, entries: Object.fromEntries(got), hits: Object.fromEntries(hitRows.get(slot) ?? new Map()), decisions: Object.fromEntries(decisionsBy.get(slot) ?? new Map()), holds: Object.fromEntries(holdsSigBy.get(slot) ?? new Map()), reads: Object.fromEntries(readBy.get(slot) ?? new Map()) };
       writeFileSync(join(out, PLAIN_RECORD), JSON.stringify(record));
     }
     return got;
@@ -667,14 +674,32 @@ async function main(argv: string[]): Promise<number> {
       const held = which.filter(isHoldout).length;
       say(`measure: ${label}its patch edits only the kits ${reach.join(", ")}: measured on the ${which.length} log(s) whose team has one (${held} of them hold-outs, counted only), the other ${order.length - which.length} the plain tree's (they can't move)`);
     }
+    // A variant of readings alone (round 30, the round-31 Arcane report point 2): measured on the logs whose plain run
+    // read one of the assumptions it changes (MeasureAnswer.read), the rest the plain tree's: a reading never read runs
+    // the very same replay and check (every reader goes through readingOf: tests/assumption-readers.test.ts).
+    const changedReadings = Object.keys(v.readings).filter((id) => v.readings[id] !== assume[id]);
+    let readingReach = false;
+    if (!reach && !v.sets.length && v.patch === undefined && values.plain && changedReadings.length) {
+      await plainOnce();
+      const reads = readBy.get(`${tree}#plain`) ?? new Map<string, readonly string[]>();
+      const reached = order.filter((k) => {
+        const r = reads.get(k);
+        return r === undefined || changedReadings.some((id) => r.includes(id));
+      });
+      if (reads.size && reached.length < order.length) {
+        readingReach = true;
+        which = reached;
+        say(`measure: ${label}${readingReachLine(changedReadings, order.length, reached.length, reached.filter(isHoldout).length, order.filter((k) => !reads.has(k)).length)}`);
+      }
+    }
     const slot = `${tree}#${vi}`;
     const measured = await measureTree(variantTree(v.sets, vi, v.patch), label, which, v.readings, slot);
-    if (reach && plainGot) {
+    if ((reach || readingReach) && plainGot) {
       const plainSlot = `${tree}#plain`;
       for (const k of order) {
         if (which.includes(k) || !plainGot.has(k)) continue;
         measured.set(k, plainGot.get(k) as Entry);
-        for (const m of [perHit, hitRows, holdRows, partRowsBy, sharesBy, decisionsBy, threwBy] as Map<string, Map<string, unknown>>[]) {
+        for (const m of [perHit, hitRows, holdRows, partRowsBy, sharesBy, decisionsBy, threwBy, rollsBy, holdsSigBy, readBy] as Map<string, Map<string, unknown>>[]) {
           const x = m.get(plainSlot)?.get(k);
           if (x !== undefined) m.get(slot)?.set(k, x);
         }
@@ -1055,6 +1080,16 @@ export interface PlainRecord {
   readonly decisions?: Readonly<Record<string, DecisionCounts>>;
   /** The placed hidden holds in brief per log (from round 29 on). */
   readonly holds?: Readonly<Record<string, HoldsSig>>;
+  /** The assumptions each log's plain run read (MeasureAnswer.read; from round 30 on): a variant of readings alone replays only the logs that read one. */
+  readonly reads?: Readonly<Record<string, readonly string[]>>;
+}
+
+/**
+ * The line saying a variant of readings alone is measured on the logs whose plain run read one of them (round 30):
+ * counts only (hold-outs among them a count), and how many logs had no record of what they read (measured anyway).
+ */
+export function readingReachLine(ids: readonly string[], all: number, reached: number, heldOut: number, unknown: number): string {
+  return `its readings (${ids.join(", ")}) are read by the plain run of ${reached - unknown} of ${all} log(s): measured on those${unknown ? ` and the ${unknown} without a record of what they read` : ""} (${heldOut} of them hold-outs, counted only), the other ${all - reached} the plain tree's (a reading never read runs the very same replay and check)`;
 }
 
 /**
