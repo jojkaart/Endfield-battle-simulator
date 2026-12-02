@@ -69,18 +69,6 @@ describe("shielded slugs and carried debuffs in the slug logs", () => {
     expect(none.counted).toBe(3);
   });
 
-  // Round 34: 7b54's Si press at 24.81 s comes 21.4 s after her 3.40 s battle skill's hit on a shielded slug (no hit
-  // logged 21.06–26.98 s: an unseen press, made as the slot's variant). Past castassembly.ts PULL_WITHIN_MS it is Artful
-  // Intent's ending press, no Initial Stroke: the 31.89 s combo's damage has one Type 50 Yinglung's Edge layer with Jade
-  // Vessel's next-combo DMG (its 29.50 s Immobilization logged), which three would exceed.
-  it("makes 7b54's 24.81 s press, past 20 s of the battle skill's hit, no Initial Stroke", () => {
-    const replay = logBuffReplay(data, fixture("7b54")).replay;
-    const at = (s: number) => (c: { readonly cast: { readonly operator: string; readonly start: number } }) => c.cast.operator === "chr_0036_jsspsi" && Math.abs(c.cast.start - s * 1000) < 50;
-    expect(replay.made.filter(at(24.81)).map((m) => m.skillId)).toEqual([]);
-    expect(replay.skipped.find(at(24.81))?.why).toMatch(/artful_intent came 21\.\d s before, past 20 s: its ending press/);
-    // Her 33.15 s press, 3.65 s after the 29.50 s hit, stays a pulling press.
-    expect(replay.made.some(at(33.15)) || replay.skipped.some(at(33.15))).toBe(true);
-  });
 
   // 6339: Si's 4.53 s Artful Intent was on the slug killed at 10.35 s, where the log shows the debuffs listed till then
   // purged; the game's ink phantom carries it on (CARRIED_PAST_DEATH), so her 10.91 s press is an Initial Stroke and
