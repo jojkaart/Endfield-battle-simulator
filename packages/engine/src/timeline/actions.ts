@@ -13,7 +13,7 @@ import { FPS } from "../units.ts";
 import type { Clock, Origin, PendingHit, Stacks, TimelineContext, TimelineState } from "./state.ts";
 import { COMBO_WINDOW_FRAMES, LINK_FRAMES } from "./rules.ts";
 import { panelAt, skillCosts, timingOf } from "./context.ts";
-import { endControl, freezeEnemy, heldFromNow, holdNewStatuses, spareOf } from "./clock.ts";
+import { dilateClocks, endControl, freezeEnemy, heldFromNow, holdNewStatuses, spareOf } from "./clock.ts";
 import { engineReading } from "../assumptions.ts";
 import { cooldownEnd, gainEnergy, gainSp, maxEnergy, rateProgress, rateReady, rebaseCooldowns, spGrantOf } from "./resources.ts";
 import { actionFrame, ownWindowSkills, playheadOf } from "./timing.ts";
@@ -326,6 +326,10 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
       }
       case "endControl":
         st = endControl(st, a.status, frame);
+        break;
+      case "timeDilation":
+        // A hit-stop on the owner's own clock and the enemy's (its effectTargets): clock.ts dilateClocks.
+        st = dilateClocks(ctx, st, owner, frame, a);
         break;
       case "link": {
         const n = Math.max(0, Math.round(evaluate(a.count ?? 1, ec())));
