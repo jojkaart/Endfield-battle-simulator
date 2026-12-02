@@ -51,7 +51,9 @@ hold-outs 2 mixed (plain +12, aggregates only). Last Rite's combo freeze as a 2 
 (`measure --logs`): 9555 plain 252 → 226, c3c7 340 → 308, 94e2 −5, b6aa mixed: dropped
 (docs/tried/2026-12-02-lastrite-combo-freeze-holds.diff). Scoreboard (snapshots:update, docs/accuracy.md): development
 plain 85.9 → 86.0% (matched 94.1%, mismatch 3.7%, |damage error| 1.4%); all but the hold-outs plain 85.7 → 85.8%
-(94.5%, 1.6%); hold-outs plain 76.0 → 76.1%, |damage error| 6.8 → 6.9% (matched 86.9%, mismatch 10.3%). team-ab
+(94.5%, 1.6%); hold-outs plain 76.0 → 76.1%, |damage error| 6.8 → 6.9% (matched 86.9%, mismatch 10.3%); after
+merging main (round 34 Kay) the same development move, all but the hold-outs 85.8%, 94.5%, 1.5%, hold-outs 76.1%,
+86.9%, 10.4%, 6.9%. team-ab
 (against b0fcc51, 32 seeds): the owner's team unchanged (its own fight the same); Typhoeus's team full −2.07% (57,604 →
 56,413, sd 1,741 / 2,224), zero −1.67% (58,351 → 57,376, sd 2,194 / 2,713), within one sd (her follow-ups 8 frames
 later). smoke: the three Typhoeus examples moved (snapshots regenerated), the rest passed.
