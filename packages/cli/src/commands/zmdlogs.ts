@@ -541,6 +541,8 @@ The log itself (query.ts; no replay of buffs; every view takes ids such as 0c14 
 ${SUBCOMMANDS.map((s) => s.usage).join("")}--assume <id>=<reading> (repeatable) goes with every subcommand that replays the kits (${[...REPLAYING].join(", ")}),
 under another reading of a kit's or the engine's open assumption; the others read the log or the placement only and
 refuse it. Their --operator takes ids or names, --from / --to seconds.
+Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own (with --json, JSON lines only; add
+2>/dev/null where a tool shows both streams together). efsim zmdlogs <view> --help prints that view's lines.
 `,
   options: mergedOptions({
     with: { type: "string", multiple: true, default: [] },
