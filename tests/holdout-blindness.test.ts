@@ -115,7 +115,7 @@ const NOT_PRINTERS: Record<string, string> = {
   splitGroups: "files", exportedNames: "names", importedNames: "names", importLinks: "files", negativeControl: "the verified logs' counts",
   mixedPerHit: "the development logs its caller passes", movedCasts: "the development logs its caller passes", hitChanges: "the development logs its caller passes",
   narrowerLines: "the development logs its caller passes (a kit's reach)", kitPatchProblem: "a patch's problem", treeKitProblem: "a kit file's problem",
-  holdChanges: "the development logs its caller passes", partChanges: "the development logs its caller passes", pinChange: "one unit", modifierChange: "one hit", patchProblem: "a patch's problem", pinRefs: "refs", crossHunkNames: "the parts its caller passes (the hold-out fixtures part left out)",
+  holdChanges: "the development logs its caller passes", partChanges: "the development logs its caller passes", pinChange: "one unit", modifierChange: "one hit", patchProblem: "a patch's problem", pinRefs: "refs", splitBaseDefault: "a commit", crossHunkNames: "the parts its caller passes (the hold-out fixtures part left out)",
 };
 
 describe("the hold-outs' blindness over every printing function (accuracy.ts, measure.ts)", () => {

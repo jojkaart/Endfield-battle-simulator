@@ -64,7 +64,8 @@
 //                       scratch/measure/patches/ for docs/tried/ and named in the summary. Not with --live. The value
 //                       is source text, pasted as it is: a string needs its quotes inside the argument,
 //                       `--set 'x.ts:MODE="any"'` (round 20, the break-placement report point 4)
-//   --split files|commits|hunks  after the whole change against --base (default HEAD: the working tree's change), the
+//   --split files|commits|hunks  after the whole change against --base (default: HEAD for a working tree with
+//                       changes, the merge base with main for a clean one; refused where that is the code itself), the
 //                       share of each part (round 11: "which change moved this log" took three more measures): files,
 //                       each changed file's diff alone on --base (`--group a,b` puts the files under these path
 //                       prefixes into one part; repeatable; `--only a,b` instead: those files one part and every
@@ -443,6 +444,10 @@ async function main(argv: string[]): Promise<number> {
     if (defaulted.base) values.base = short(defaulted.base);
   }
   const against = values.base ?? values.against ?? values.at ?? values["snapshot-head"] ?? "HEAD";
+  // A split whose base is the measured code's own tree splits nothing (the round-32-control-end report point 1).
+  if (values.split !== undefined && values.base !== undefined && git(["rev-parse", "--verify", `${values.base}^{tree}`]) === git(["rev-parse", "--verify", `${values.at ?? values.snapshot ?? "HEAD"}^{tree}`])) {
+    throw new Error(`--split: the base ${values.base} has the measured code's own tree, so there is nothing to split: name --base <ref> (the merge base with main is ${(spawnSync("git", ["merge-base", values.at ?? values.snapshot ?? "HEAD", "main"], { cwd: ROOT, encoding: "utf8" }).stdout ?? "").trim().slice(0, 9) || "none"})`);
+  }
   const baseTree = values.base ? resolve(ROOT, "scratch/at", git(["rev-parse", "--short=9", "--verify", `${values.base}^{commit}`])) : undefined;
   if (values.base && baseTree) atCommit(values.base, baseTree);
   // The game data each side reads: its own commit's versions (at-commit.ts linkTreeData; the Kay report point 1: a pin
@@ -2114,10 +2119,11 @@ export async function kitPatchProblem(flag: string, file: string, source: (f: st
 /**
  * The refs a queued run names (--at, --base, --against), pinned to their commits at queue time (round 21, the
  * interrupted-casts report point 2: `--at HEAD --split hunks` measured the whole change at the queued HEAD but split a
- * commit made during the wait). A --split without --base gets HEAD's commit as its base. A ref that doesn't resolve is
- * left as it is (main says so). Returns the new argv and a line per pinned ref.
+ * commit made during the wait). A --split without --base gets `splitBase` (splitBaseDefault) as its base: HEAD's commit
+ * when not given. A ref that doesn't resolve is left as it is (main says so). Returns the new argv and a line per pinned
+ * ref.
  */
-export function pinRefs(argv: readonly string[], resolveRef: (ref: string) => string | null): { argv: string[]; said: string[] } {
+export function pinRefs(argv: readonly string[], resolveRef: (ref: string) => string | null, splitBase?: { readonly base: string; readonly said: string }): { argv: string[]; said: string[] } {
   const out = [...argv];
   const said: string[] = [];
   for (const name of ["at", "base", "against"]) {
@@ -2136,12 +2142,28 @@ export function pinRefs(argv: readonly string[], resolveRef: (ref: string) => st
   }
   if (out.some((a) => a === "--split" || a.startsWith("--split=")) && !out.some((a) => a === "--base" || a.startsWith("--base="))) {
     const head = resolveRef("HEAD");
-    if (head) {
+    if (splitBase) {
+      out.push("--base", splitBase.base);
+      said.push(splitBase.said);
+    } else if (head) {
       out.push("--base", head);
       said.push(`--split's base HEAD is ${head.slice(0, 9)}`);
     }
   }
   return { argv: out, said };
+}
+
+/**
+ * A queued --split's base when none is named (round 31, the round-32-control-end report point 1: `--split commits` on a
+ * clean tree took HEAD as its base, measured HEAD against itself for 5 min plus the queue, and ended "nothing to
+ * split"). A working tree with changes: HEAD (the tree's change is split). A clean tree: the merge base with main (the
+ * branch's commits are the change split, as a plain measure defaults to it). A clean tree on main's commit (or no
+ * main): refused, since the split's base would be the measured code itself.
+ */
+export function splitBaseDefault(o: { readonly dirty: boolean; readonly head: string; readonly mainBase: string | null }): { readonly base: string; readonly said: string } | { readonly refuse: string } {
+  if (o.dirty) return { base: o.head, said: `--split's base is HEAD ${o.head.slice(0, 9)} (the working tree's change is split)` };
+  if (o.mainBase && o.mainBase !== o.head) return { base: o.mainBase, said: `--split's base is the merge base with main ${o.mainBase.slice(0, 9)} (the tree is clean: the branch's commits since main are the change split)` };
+  return { refuse: `measure: --split: the tree is clean and HEAD${o.mainBase ? " is the merge base with main" : " has no merge base with main"}, so the split's base would be the measured code itself: name --base <ref> (the commit the parts are split against)` };
 }
 
 /** A TypeScript name a line declares (const, let, var, function, class, interface, type, enum). */
@@ -2223,8 +2245,20 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       const r = spawnSync("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd: ROOT, encoding: "utf8" });
       return r.status === 0 ? r.stdout.trim() : null;
     };
-    // The refs as they are now (pinRefs): a commit made during the wait doesn't reach the run, its split included.
-    const pinned = pinRefs(argv, resolveRef);
+    // The refs as they are now (pinRefs): a commit made during the wait doesn't reach the run, its split included. A
+    // --split with no --base on the snapshot: splitBaseDefault (HEAD for a changed tree, else the merge base with main).
+    const snap = own ? undefined : snapshotCommit(ROOT);
+    let splitBase: { readonly base: string; readonly said: string } | undefined;
+    if (snap && argv.some((a) => a === "--split" || a.startsWith("--split=")) && !argv.some((a) => a === "--base" || a.startsWith("--base="))) {
+      const r = splitBaseDefault({ dirty: snap.dirty, head: snap.head, mainBase: resolveRef("main") ? git(["merge-base", snap.head, "main"]) || null : null });
+      if ("refuse" in r) {
+        process.stderr.write(r.refuse + "\n");
+        process.stdout.write("EFSIM-DONE measure fail\n");
+        process.exit(2);
+      }
+      splitBase = r;
+    }
+    const pinned = pinRefs(argv, resolveRef, splitBase);
     if (pinned.said.length) process.stderr.write(`measure: pinned at queue time: ${pinned.said.join(", ")}\n`);
     const args = pinned.argv;
     // A --patch file (and each --variant-patch, round 22) as it is now (edits during the wait don't reach the run),
@@ -2239,8 +2273,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       args[pi + 1] = copy;
     });
     args.push("--queued", new Date().toISOString());
-    if (!own) {
-      const snap = snapshotCommit(ROOT);
+    if (snap) {
       args.push("--snapshot", snap.commit.slice(0, 12), "--snapshot-head", snap.head.slice(0, 12));
       process.stderr.write(`measure: the code is fixed at queue time (${snap.dirty ? `a snapshot of the working tree, ${snap.commit.slice(0, 9)}` : `HEAD ${snap.head.slice(0, 9)}, the tree is clean`}): keep editing while it waits (--live reads the tree when the run starts)\n`);
     }

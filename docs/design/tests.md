@@ -200,9 +200,14 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   (scripts/code-errors.ts; the whole measure says so too, before its
   numbers), and at queue time a hunk that uses a name only another hunk
   declares is named (mark them with one `split:<name>`). `--at`,
-  `--base` and `--against` are pinned to their commits at queue time, a
-  `--split` without `--base` gets HEAD's: a commit made during the wait
-  doesn't reach the split, whose head line names both commits.
+  `--base` and `--against` are pinned to their commits at queue time: a
+  commit made during the wait doesn't reach the split, whose head line
+  names both commits. A `--split` without `--base` (round 31, the
+  round-32-control-end report point 1: a clean tree's split measured
+  HEAD against itself) gets HEAD when the working tree has changes (the
+  tree's change is split), the merge base with main when the tree is
+  clean (the branch's commits), and is refused on main's own commit; a
+  base with the measured code's own tree is refused at the start.
 - **A constant's value** (round 18, the status-pairing report point 2:
   a commit, an edit, a diff and a revert per value): `--set
   <file>:<CONST>=<value>` (repeatable) measures the code with that
