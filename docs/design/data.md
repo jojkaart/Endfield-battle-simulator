@@ -1240,6 +1240,8 @@ takes a fixture's path or its id, e.g. `0c14`, and operators by name):
 | A hitless ultimate's cast event: its press or its stop's end, as the cast assembly reads it | the replay's EVENT line (`the cast assembly reads it …`: ultimateevent.ts ultimateEventRead; round 23) |
 | Is a clock's lateness a constant per combo, per episode or a share of the held time | `efsim zmdlogs clocks <fixture…\|--all> --fit` (`--json`: a line per row with its combos and episodes; round 23) |
 | How late each clock runs across a Stagger break (pairs spanning it, no Stagger cut) | `efsim zmdlogs clocks <fixture…\|--all> --around break` (with and without the engine's break holds; round 23) |
+| Is the Stagger multiplier on for the hits at a break's ms, and after it? | `efsim zmdlogs hits <fixture…\|--all> --at-breaks <ms>` (breakhits.ts: each hit's bar, class, error shape ×1.3 / ×1/1.3, counts at the ms and after; from the hit records' cache; round 32) |
+| What a log's raw lanes are (an enemy lane? whose buffs?) | `efsim zmdlogs raw <fixture> --lanes` (per lane type: count, sources, targets; round 32); never the raw cache's files (they hold the hold-outs' too) |
 | A TimeDilationAction's curve (an entity's own slow-down): its mean scale, when an owner's frame comes | `efsim gamedata curve <id> [--path <json path>] [--frame n]` (round 23) |
 | What is still log-only (or replay-only) today, largest first | `efsim zmdlogs totals --all --side log\|replay [--top n]` (round 23) |
 | Is a lead already fixed (before a brief names it) | `node scripts/lead-status.ts <id@time \| id \| words>…` (docs/open-problems.md's mentions, fixed, open or both; round 23) |

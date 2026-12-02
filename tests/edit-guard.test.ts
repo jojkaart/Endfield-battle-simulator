@@ -131,6 +131,17 @@ describe("scripts/bash-guard.ts", () => {
     for (const c of ["python3 -I scratch/patch.py", "python3 -I -c \"print(1)\"", "node scratch/x.ts --flag", "node scripts/edit.ts scratch/e.txt", "git commit -F scratch/msg.txt -- docs", "npx vitest run tests/x.test.ts -t \"a << b\"".replace("<< b", "<<1"), "echo $((1 << 2))", "bash scratch/x.sh"]) expect(refusal(c), c).toBeUndefined();
   });
 
+  // Round 32 (the round-33-stages report point 1): `ls … | head` on the raw-detail cache printed hold-out battle ids.
+  it("refuses a command naming the raw-detail cache or a hold-out path, but not an excluding pathspec", () => {
+    const cache = "node_modules/.cache/efsim/zmdlogs";
+    const ho = ["fixtures", "holdout"].join("/");
+    const verdicts = "tests/snapshots/log-verdicts-holdout.json";
+    for (const c of [`ls ${cache} | head`, `jq '.x' ${cache}/btl_upload_1.json`, "find / -name 'btl_upload_*'", "ls -R node_modules/.cache", "find node_modules/.cache/efsim -name x", `ls ${ho}`, `git diff --stat -- ${ho}`, `cat ${verdicts}`, `git show HEAD:${verdicts}`, `git commit -F m.txt -- ${ho}`, `git add ${ho} && git commit -F m.txt`])
+      expect(refusal(c), c).toMatch(/raw-detail cache|hold-out path/);
+    for (const c of [`git status -- . ':!${ho}'`, `git diff --stat main -- . ':(exclude)${ho}'`, `git add ${ho}`, `git commit -q -F m.txt -- ${ho}`, `git checkout main -- ${verdicts}`, "ls node_modules/.cache/efsim/", "du -sh node_modules/.cache", "ls node_modules/.cache/efsim/pins/1.6", "grep -r --exclude-dir=holdout --exclude='*holdout*' x tests", "node scripts/accuracy.ts --compare main"])
+      expect(refusal(c), c).toBeUndefined();
+  });
+
   it("says a refused chained call ran nothing (round 16, round 15's own report point 1)", () => {
     const heredoc = "cat > a <<'EOF'\nx\nEOF";
     expect(chained(`node scripts/edit.ts e.txt && ${heredoc}`)).toBe(true);

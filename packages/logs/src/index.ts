@@ -51,6 +51,7 @@ export * from "./views.ts";
 export * from "./kitlanes.ts";
 export * from "./listinggaps.ts";
 export * from "./gapsview.ts";
+export * from "./breakhits.ts";
 export * from "./query.ts";
 export * from "./labels.ts";
 export * from "./clockview.ts";

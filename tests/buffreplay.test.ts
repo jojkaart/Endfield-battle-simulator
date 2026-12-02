@@ -4,6 +4,9 @@
 // Shown with a small hand-made change to Laevatain's kit and a synthetic log
 // whose numbers the engine computes itself, and on 4e5e1390085e, where the
 // log stops listing Camille's weapon buffs.
+//
+// Near a kit buff's end, assert on kitWindows' end against the hits' ms: BuffReplay.instances answers null within
+// REPLAY_EDGE_MS of a change (instancesWhy says so; round 32, the round-33-typhoeus report point 4).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { advance, computeHit, computeStats, createContext, effectiveKit, FPS, init, parseReactionEvent, replayCast, replayWindowCount, roundDamage, type ActiveBuff, type Build, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type Modifier, type OperatorKit, type TimelineState } from "@efsim/engine";

@@ -62,6 +62,7 @@ import {
   findScalesReport,
   fitBuildReport,
   formatRaw,
+  rawLaneSummary,
   formatReactionCheck,
   groupsCliReport,
   assumedCliReport,
@@ -158,6 +159,22 @@ export default command({
                 [--zones]                 Text lines also give the primary reading's zones, the replay's crit and
                                           its source (log, shown, layers, values, none) and the modifiers; with
                                           scripts/cli-ab.ts <ref> --key '^(\\S+  t=\\d+  \\S+  \\S+)' which zone moved
+                [--at-breaks <ms>]        Instead: the hits at each logged Stagger break's ms (bar 0 after a bar
+                                          above 0) and within <ms> after it (0: the ms alone), each with its listed
+                                          bar, class, errors and the error's shape (×1.3, ×1/1.3, fits), then the
+                                          counts at the ms and after it (several-targets fights left out)
+                                          --json's record (packages/logs/src/hitexport.ts HitRecord; jq names):
+                                          fixture, t (ms), operator, event, kind, value, crit (null: unknown),
+                                          verdict, class, assumptions, predicted and error (the primary reading,
+                                          logged / it − 1), totalsPredicted, totalsCrit, verdictReading and
+                                          verdictError (what the verdict rests on), graded {logged, predicted,
+                                          error}, logReading and logError (every kit buff as listed), unknownFacts,
+                                          unknown (no landing: why) and dropped, target (an object: {index, how,
+                                          drop, kills, landing, replay, replays}; jq .target.index), replayCrit,
+                                          critSource, listed (game buffs), listedSinces, differences [{what, kind:
+                                          engine|log|values, engine, log}], counterfactuals [{what, kind,
+                                          reading}], landing {frame, cast, ref, fired, operator, skillId, hitId,
+                                          exact, scaleParts, zones, modifiers, reaction, base, enemy}
                 [--json] [--workers n]    JSON Lines; fixtures on n worker threads (default 1). With --operator only
                                           the logs whose team has one are read (an uncached --all takes ~8 s a log)
   efsim zmdlogs raw <fixture | id>        A battle's raw detail as ZMDLogs recorded it: buff lanes (key, target,
@@ -167,6 +184,9 @@ export default command({
                                           git-ignored cache (filled by import and refresh), else fetched once; never
                                           a hold-out
                 [--buffs <regex>] [--events <regex>]  Only buff lanes / events whose key matches
+                [--lanes]                 Instead: per lane type its count, sources and targets (does the log
+                                          record an enemy's actions? an enemy lane?); never read the cache's files
+                                          (node_modules/.cache/efsim/zmdlogs/ holds the hold-outs' too)
   efsim zmdlogs screen <battle id…>       A candidate log against docs/accuracy-plan.md "Choosing logs" before an
                                           import: parser v59+, every operator level 90 with a kit, one target, the
                                           stage in DungeonTable, the enemy in the data and the facts it lacks (rank,
@@ -529,6 +549,7 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     workers: { type: "string" },
     buffs: { type: "string" },
     events: { type: "string" },
+    lanes: { type: "boolean", default: false },
     "enemy-level": { type: "string" },
     detail: { type: "string" },
     note: { type: "string", multiple: true, default: [] },
@@ -554,6 +575,7 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     against: { type: "string", multiple: true, default: [] },
     "no-foods": { type: "boolean", default: false },
     "same-listing": { type: "string" },
+    "at-breaks": { type: "string" },
     "against-hit": { type: "string" },
     "against-lanes": { type: "boolean", default: false },
 
@@ -654,6 +676,7 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       const battleId = arg.endsWith(".json") ? readDevFixture(arg).provenance.battleId : (fixtureBattle ?? battleIdOf(arg));
       const { detail, fetched } = await rawDetail(battleId);
       if (fetched) process.stderr.write(`fetched ${battleId} once from zmdlogs.com; cached in ${rawDir()}\n`);
+      if (values.lanes) return rawLaneSummary(detail);
       return formatRaw(detail, { ...(values.buffs !== undefined ? { buffs: values.buffs } : {}), ...(values.events !== undefined ? { events: values.events } : {}) });
     }
     if (sub === "which") {
@@ -880,6 +903,9 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       const sameAt = values["same-listing"] !== undefined ? Number(values["same-listing"]) * 1000 : undefined;
       if (sameAt !== undefined && !Number.isFinite(sameAt)) throw new Error("zmdlogs hits --same-listing takes seconds");
       if (sameAt !== undefined && (values.against.length || values.json || values.listed !== undefined)) throw new Error("zmdlogs hits --same-listing prints text lines alone (no --against, --json or --listed)");
+      const atBreaks = values["at-breaks"] !== undefined ? Number(values["at-breaks"]) : undefined;
+      if (atBreaks !== undefined && (!Number.isFinite(atBreaks) || atBreaks < 0)) throw new Error("zmdlogs hits --at-breaks takes the ms after each break to read (0: the break's ms alone)");
+      if (atBreaks !== undefined && (values.json || values.against.length)) throw new Error("zmdlogs hits --at-breaks prints text lines (no --json or --against)");
       const againstHit = values["against-hit"] !== undefined ? Number(values["against-hit"]) * 1000 : undefined;
       if (againstHit !== undefined && !Number.isFinite(againstHit)) throw new Error("zmdlogs hits --against-hit takes seconds");
       if (againstHit !== undefined && (sameAt !== undefined || values.against.length || values.json || values.listed !== undefined)) throw new Error("zmdlogs hits --against-hit prints text lines alone (no --same-listing, --against, --json or --listed)");
@@ -887,7 +913,7 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       const layers = values.layers !== undefined ? { layers: kitBuffKey(data(), values.layers) } : {};
       if (values.layers !== undefined && (values.json || values.against.length || sameAt !== undefined || againstHit !== undefined)) throw new Error("zmdlogs hits --layers prints text lines alone (no --json, --against, --same-listing or --against-hit)");
       if (values.targets && (values.json || values.against.length || sameAt !== undefined || againstHit !== undefined || values.layers !== undefined)) throw new Error("zmdlogs hits --targets prints text lines alone (no --json, --against, --same-listing, --against-hit or --layers)");
-      return hitsReport(data, selection, { targets: values.targets, ...layers, workers: values.workers, ...(values.kind !== undefined ? { kind: values.kind } : {}), operators, ...event, ...window, json: values.json, reading, zones: values.zones, cache: !values["no-cache"], assume, against, ...(sameAt !== undefined ? { sameListing: sameAt } : {}), ...(againstHit !== undefined ? { againstHit } : {}), ...(values.listed !== undefined ? { listed: new RegExp(values.listed) } : {}), progress });
+      return hitsReport(data, selection, { targets: values.targets, ...layers, workers: values.workers, ...(values.kind !== undefined ? { kind: values.kind } : {}), operators, ...event, ...window, json: values.json, reading, zones: values.zones, cache: !values["no-cache"], assume, against, ...(sameAt !== undefined ? { sameListing: sameAt } : {}), ...(againstHit !== undefined ? { againstHit } : {}), ...(values.listed !== undefined ? { listed: new RegExp(values.listed) } : {}), ...(atBreaks !== undefined ? { atBreaks } : {}), progress });
     }
     if (sub === "timing") {
       return timingReport(data, args.slice(1), { assumed: values.assumed, singles: values.singles, verbose: values.verbose, ...(values.top !== undefined ? { top: Number(values.top) } : {}), assume, progress });

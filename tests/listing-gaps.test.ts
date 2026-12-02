@@ -3,7 +3,7 @@
 // out (listinggaps.ts), and a cast's landings against the operator's previous cast (gapsview.ts).
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { castGaps, devFixtures, kitLanesView, listingGapLines, listingGaps, spanDamage, spanDamageWords, type HitRecord, type LogHit } from "@efsim/logs";
+import { breakHitLines, breakHits, castGaps, devFixtures, errorShape, kitLanesView, listingGapLines, listingGaps, loggedBreakMs, spanDamage, spanDamageWords, type HitRecord, type LogHit } from "@efsim/logs";
 
 const data = loadGameData();
 const INT_ARTS = "chr_0032_lizhiyan:wpn_funnel_0016.int_arts";
@@ -61,5 +61,22 @@ describe("a cast's landings against the previous cast (gapsview.ts)", () => {
     const prev = rows.map((r) => r.fromPrevious as number).sort((a, b) => a - b);
     expect(prev[Math.floor(prev.length / 2)]).toBeGreaterThan(1400);
     expect(prev[Math.floor(prev.length / 2)]).toBeLessThan(1700);
+  });
+});
+
+// Round 32 (the round-33-stages report point 2): the hits at a break's ms, as scripts/probes/stages/break-ms-hits.ts read them.
+describe("the hits at a Stagger break (breakhits.ts, hits --at-breaks)", () => {
+  const hit = (t: number, bar?: number) => ({ t, operator: "a", event: "e", value: t, ...(bar !== undefined ? { poise: { dealt: 1, bar } } : {}) }) as unknown as LogHit;
+  it("finds a break where a bar of 0 follows one above 0, and the records at its ms and after", () => {
+    const fx = { hits: [hit(100, 20), hit(200, 0), hit(250), hit(300, 0), hit(900, 5), hit(1000, 0)] };
+    expect(loggedBreakMs(fx)).toEqual([200, 1000]);
+    const rec = (t: number, error: number) => ({ fixture: "f", t, operator: "a", event: "e", value: t, class: "plain", error }) as unknown as HitRecord;
+    const rows = breakHits(fx, [rec(200, -0.2308), rec(250, 0), rec(1000, 0.3)], 100).map((b) => ({ ...b, short: "f" }));
+    expect(rows.map((r) => [r.at, r.after, r.bar])).toEqual([[200, 0, true], [200, 50, false], [1000, 0, true]]);
+    expect(breakHitLines(rows, 100, []).slice(-2)).toEqual([
+      "at the break's ms: 2 hit(s) in 1 log(s); by class plain 2; by error shape ×1/1.3 1, ×1.3 1; by listed bar bar 2",
+      "within 100 ms after it: 1 hit(s) in 1 log(s); by class plain 1; by error shape fits 1; by listed bar no bar 1",
+    ]);
+    expect([errorShape(null), errorShape(0.001), errorShape(0.05)]).toEqual(["-", "fits", "other"]);
   });
 });
