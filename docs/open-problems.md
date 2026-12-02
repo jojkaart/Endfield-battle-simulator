@@ -272,13 +272,26 @@ countAsControlled) read as a 2 s hold of the enemy's clock and debuffs made all 
 plain 252 → 226, c3c7 340 → 308; docs/tried/2026-12-02-lastrite-combo-freeze-holds.diff). The logs on Typhoeus's
 next press (scripts/probes/hitstop/next-press.ts, 27 controlled 5th shots): her next grounded attack's first arrow
 25–36 frames after the burst in 15 of 19 (27–31 in nine), never under 25 (unheld it could come 18–22 after it, held
-26–30), and 45–53 frames after an early-logged arrow (unheld ≥ 40, held ≥ 48). **Ruled out:** Last Rite's combo
-dilation holding the enemy's timers its 2 s (above). **Still possible:** that dilation ending at once (finishByAction
-on a "while enabled" buff event: its action's own interval) or holding only the enemy's animation; the other
-targeted dilations the data has and the engine doesn't (the physical statuses' attacker freezes,
-buff_physical_do_crushed and kin: 0.1–0.65 s at scale 0 on the enemy and the source; most ultimates' layer-1
-self-dilation at their first frame; Avywenna's, Camille's, Purrchena's skill dilations); whether a layer-1 dilation
-on an operator holds her clock as Typhoeus's layer-0 one does.
+26–30), and 45–53 frames after an early-logged arrow (unheld ≥ 40, held ≥ 48). The other targeted dilations, round
+35 (docs/journal/2026-12-02-21-round-35-freezes-a-layer-1-dilation-holds-no-clock-the.md): a layer-1 dilation that
+isn't a control holds no clock the logs show (docs/design/timeline.md "Slow-downs"). **Ruled out:** Last Rite's combo
+dilation holding the enemy's timers its 2 s (above), and its ending at once (it is Si's Immobilization's dilation to
+the field: buffEvent 5, finishByAction, layer 1, scale 0, slot and priority; hers lacks only the control, applyTags
+Immobilization and countAsControlled); the physical statuses' dilations (buff_physical_do_crushed, _do_fracture,
+_handle_cryst_break: curve interrupt_weakness from its inline keys, 2 / 6 / 11 / 14 frames held by the stacks
+consumed, on the enemy and the source) holding the attacker's next press (scripts/probes/freezes/attacker-next.ts:
+a27b 32.47 s Mi Fu's attack 1 655 ms after a 4-stack Crush, 767 ms at least if held; d4fb 112.35 s the
+Endministrator's attack 4 595 ms, 700 ms at least) or the enemy's debuffs (d572's Mi Fu combo Susceptibility ends on
+time across her 4-stack Crushes; measured as engine assumption `physical-freeze`: `enemy` mixed to worse, d572 plain
+1056 → 1046, `both` worse: docs/tried/2026-12-02-physical-freeze-holds.diff); a layer-1 dilation on an operator
+changing her skill clock (Mi Fu's ×1.25 over Trail and Mangle's first 15 frames: the mangle at median 24.8 frames
+after the flurry's 3, n 17, against 24 unsped and 21.6 sped: scripts/probes/freezes/mifu-speedup.ts; her kit's
+Ti1b decided: not sped). The ultimates' layer-1 self-dilations at their frame 0 are RESETto1 (scale 1, 1 s,
+priority -2059842104): they hold nothing. **Still possible:** the hidden holds placed where Crushes and Breaches are
+many shrink under an enemy hold (d4fb 7.90 → 5.72 s) without the hits following: d4fb's three Breaches run 1.5–3.5 s
+past the replay's end (`zmdlogs holds d4fb --why status:breach`), unexplained; the attacker pauses of HitStopAction
+(not a TimeDilationAction) and the perfect dodge's layer-1 freeze of the dodger, which simulations hold
+(advance.ts enemyAct: shiftOperator by dodgerSlowdown) against the reading above.
 
 ## The 1.7 log refresh: the new logs' first checks (2026-12-01)
 
@@ -555,6 +568,11 @@ back) and found that Tangtang's stare holds nothing in the logs that decide it.
   Tangtang Run B (no dive, a dummy) decides whether the stare holds anything on an enemy that can be frozen.
 - c627 (hdg011, 1.7) got 0.1 point worse without the stare's hold (−1.2 → −1.3% on main after the stages round, no
   verdict moved).
+- Round 35 (the freezes branch): Last Rite's combo dilation is Si's Immobilization's to the field without the
+  control (applyTags Immobilization, countAsControlled), and it holds nothing in her logs; layer-1 dilations that
+  aren't controls hold no clock (docs/design/timeline.md "Slow-downs"). So where a freeze does hold the enemy's
+  timers, the control holds them, not its dilation: a re-reading of Si's freeze per log reads her Immobilization's
+  control, and Tangtang's stare (a control too) still holds nothing in the three deciding logs.
 
 ## Purrchena: what her round left (2026-12-01)
 
