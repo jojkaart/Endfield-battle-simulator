@@ -171,3 +171,7 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-02-solemn-int-once.diff](2026-12-02-solemn-int-once.diff): Solemn Phalanx's INT triggers once per fight
   (`maxCount` 1, round 31's reading of its listener's maxTriggerCnt 1); dropped: the three "once" fights worse too
   (00ae plain 705 → 574): their damage has the buffs, the export stops listing them; hold-out 6.8 → 7.9%.
+- [2026-12-02-window-shut-seen-consumed.diff](2026-12-02-window-shut-seen-consumed.diff): a press found its window
+  shut reads the event the cooldown kept out, under the default `window-reaction` `consumed` too (round 34; adopted
+  under `press`); dropped: 543f plain 249 → 170 (the touch Cryst, not the Nature its chain needs), though 1cd1 and one
+  hold-out (plain +37) better.

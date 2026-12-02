@@ -267,8 +267,11 @@ below ([review-2026-10.md](review-2026-10.md)).
   Liino ×1.026 gone); done 2026-12-02 (round 32) a tail with no enemy there
   cut before its first landing (543f's bash), af7c's bash placed by its
   Stagger, her touch salvages from the log, Sweet Deal's counts decided (the
-  cap); next a rule search for her team, 2ca3's overlapping ultimates,
-  543f's Nature chain (Arcane's touch, test 33).
+  cap); done 2026-12-02 (round 34) a capped kill judged by its uncapped
+  value (the hit's own: 54 of 63 kills plain at it), a kept cast's jumps,
+  543f's Nature chain fitting under `window-reaction` `press` (test 33);
+  next a rule search for her team, 2ca3's overlapping ultimates, Liino's
+  weapon layers on her Combustion ticks.
 - **The owner's team's logs** (2026-11-28): Estella 6 fights, Akekuri 5 (four
   imports; a stage variant's rank, Akekuri's combo SP on its landings); next
   in-game test 112 (her flares at full SP), the towers 21–24 fights after a
