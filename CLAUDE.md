@@ -92,7 +92,10 @@ After that milestone, a `dev` branch takes over the role `main` has now.
 
 The tool is only useful if its numbers are right. Keep tests up to date and
 passing with every change. Follow the architectural principles in
-[docs/design.md](docs/design.md#architectural-principles).
+[docs/design.md](docs/design.md#architectural-principles). A verdict
+exemption (an `UnquantifiedReason`) cites an example; a round that
+touches it re-runs the example first (round 34: the killing-blow
+exemption's 4e5e example had fit exactly for months).
 
 Tests: `npm test` is the default suite; `npm run test:logs` (`tests/slow/`:
 pending logs, negative control, single tests of tens of seconds) and
@@ -550,7 +553,10 @@ scripts/holdout-split.ts draw --seed <date> <new fixtures…>` before any
 check is read (two counts), then `snapshots:update` (it runs the tests over
 every development log when one is new).
 
-The lead: name the base commit (or branch) in a sub-agent's brief (check
+The lead: at a round's start, run `npm run measure -- --at <base>` once
+(background mode), so every agent's first measure reads the base from
+the answer cache (round 34: 383 s of lock per agent otherwise). Name
+the base commit (or branch) in a sub-agent's brief (check
 each accuracy lead first: `node scripts/lead-status.ts <id@time|words>…`
 says whether docs/open-problems.md marks it fixed, open or both; a theme
 a friction brief adds beyond the reports names its episode), and
