@@ -311,10 +311,19 @@ export interface TargetAssignment {
   readonly count: number;
 }
 
+/**
+ * How far (of the HP) a target's logged damage may run past its HP, and a kill's past what was left (severalTargets.hp):
+ * the log rounds each hit (a target's sum over its kill within 3 of its HP where the assignment is right: 6339's first
+ * slug +2, f574's −0 and −3, 9c6e's first Wanderer −1; scripts/probes/targets/target-hp.ts).
+ */
+export const HP_SLACK = 0.005;
+
 interface Target {
   readonly id: number;
   alive: boolean;
   last: number;
+  /** The logged damage of the hits put on it so far (capped hits at their value). */
+  dealt: number;
   /** Per unit, the latest instance it got and the frame its hit decided it. */
   readonly got: Map<string, { appliedAt: number; expiresAt: number; at: number }>;
   /** Per unit, the instances (appliedAt) a hit read it without, and the frame of that hit. */
@@ -351,7 +360,12 @@ export function landingIds(l: Pick<LandedHit, "target" | "otherTargets"> | null)
  * the hit decides each open unit that is on in every fitting choice, or off in every one. The preference: a target
  * that fits with every open unit on, then one that fits by leaving some off, then a new target (while atOnce allows,
  * and with fromStart no more than atOnce in all); among equals the one hit last. Where nothing fits, the one hit last
- * (a new one if none is alive), read with what it is known to lack, decided by nothing. With `fixed` (the second replay
+ * (a new one if none is alive), read with what it is known to lack, decided by nothing. With the targets' HP
+ * (severalTargets.hp, round 35), before any of that a target's damage is held to it: every target the fight kills dies
+ * of a hit capped at its HP left, so a hit that doesn't kill goes only where it leaves HP (a target its value would
+ * take past its HP is out while another candidate isn't), and a kill to the candidate whose HP left its value is (the
+ * nearest, within HP_SLACK of it): among equal fits the target hit last had taken every hit, 9c6e's pair killed at
+ * 79.85 s summing to 507,839 and 230,830 of 369,801 each. With `fixed` (the second replay
  * of the statuses per target: the first assignment's target of each hit, whose ids the replay's targets have), each hit
  * goes to that target, its units decided there as above, `none fits` where no choice of them fits. With ids `landings`
  * (the second replay's assignment, free), a new target takes the id of a target its landing reached in the replay
@@ -361,6 +375,7 @@ export function assignTargets(fx: Pick<LogFixture, "severalTargets">, inputs: re
   const { fixed, ids } = opts;
   const atOnce = fx.severalTargets?.atOnce ?? DEFAULT_AT_ONCE;
   const fromStart = fx.severalTargets?.fromStart === true;
+  const hp = fx.severalTargets?.hp;
   const targets: Target[] = [];
   const of = new Map<LogHit, HitTarget>();
   // The targets each landing's logged hits are on, per logged ms.
@@ -374,7 +389,7 @@ export function assignTargets(fx: Pick<LogFixture, "severalTargets">, inputs: re
     const alive = targets.filter((t) => t.alive).sort((a, b) => b.last - a.last);
     const canNew = alive.length < atOnce && (!fromStart || targets.length < atOnce);
     const pinned = fixed?.get(hit);
-    const newTarget = (id: number): Target => ({ id, alive: true, last: -1, got: new Map(), missed: new Map() });
+    const newTarget = (id: number): Target => ({ id, alive: true, last: -1, dealt: 0, got: new Map(), missed: new Map() });
     // A new target: in order of first hit; with ids `landings`, one per id of its landing's targets no target has yet
     // (each a candidate, read at that target's statuses), else an id no landing names (a target the replay never hit).
     const held = new Set(targets.map((t) => t.id));
@@ -383,6 +398,8 @@ export function assignTargets(fx: Pick<LogFixture, "severalTargets">, inputs: re
     const fresh = freshOnes[0] as Target;
     const own = pinned !== undefined ? targets.find((t) => t.id === pinned) : undefined;
     const candidates = pinned !== undefined ? [own ?? fresh] : [...alive.filter((t) => !used.has(t.id)), ...(canNew ? freshOnes : [])];
+    const kills = killed(hit);
+    const pool = hp === undefined || pinned !== undefined ? candidates : byHp(candidates, hp, hit.value, kills);
     const state = (t: Target) => {
       const off: string[] = [];
       const open: string[] = [];
@@ -396,7 +413,7 @@ export function assignTargets(fx: Pick<LogFixture, "severalTargets">, inputs: re
       return { off, open };
     };
     let chosen: { t: Target; drop: Set<string>; decided: Map<string, boolean>; cost: number } | null = null;
-    for (const t of candidates) {
+    for (const t of pool) {
       const { off, open } = state(t);
       const masks = 1 << open.length <= MAX_OPEN_SUBSETS ? Array.from({ length: 1 << open.length }, (_, m) => m) : [0, ...open.map((_, i) => 1 << i)];
       const fitting = masks.map((m) => new Set([...off, ...open.filter((_, i) => m & (1 << i))])).filter((d) => x.fits(d, t.id)).sort((a, b) => a.size - b.size);
@@ -414,7 +431,7 @@ export function assignTargets(fx: Pick<LogFixture, "severalTargets">, inputs: re
     let how: HitTarget["how"] = "fits";
     if (!chosen) {
       how = "none fits";
-      const t = candidates.length === 1 && pinned !== undefined ? (candidates[0] as Target) : (alive.find((y) => !used.has(y.id)) ?? (canNew ? fresh : (alive[0] ?? fresh)));
+      const t = candidates.length === 1 && pinned !== undefined ? (candidates[0] as Target) : (pool.find((y) => !freshOnes.includes(y)) ?? (canNew ? fresh : (alive[0] ?? fresh)));
       chosen = { t, drop: new Set(state(t).off), decided: new Map(), cost: Infinity };
     }
     const t = chosen.t;
@@ -434,16 +451,32 @@ export function assignTargets(fx: Pick<LogFixture, "severalTargets">, inputs: re
       }
     }
     t.last = frame;
+    t.dealt += hit.value;
     if (landing) {
       const byMs = twins.get(landing) ?? new Map<number, Set<number>>();
       byMs.set(hit.t, new Set([...(byMs.get(hit.t) ?? []), t.id]));
       twins.set(landing, byMs);
     }
-    const kills = killed(hit);
     if (kills) t.alive = false;
     of.set(hit, { target: t.id, drop: chosen.drop, how, kills });
   }
   return { of, count: new Set(targets.map((t) => t.id)).size };
+}
+
+/**
+ * The candidates a hit of `value` may go to by the targets' HP (assignTargets, severalTargets.hp), in their order: a
+ * kill to those whose HP left is nearest its value (within HP_SLACK of the nearest), a hit that doesn't kill to those
+ * it leaves HP (within HP_SLACK), every candidate where none does (an earlier hit on the wrong target).
+ */
+function byHp<T extends { readonly dealt: number }>(candidates: readonly T[], hp: number, value: number, kills: boolean): readonly T[] {
+  const slack = HP_SLACK * hp;
+  if (kills) {
+    const miss = (t: T) => Math.abs(t.dealt + value - hp);
+    const best = Math.min(...candidates.map(miss));
+    return candidates.filter((t) => miss(t) <= best + slack);
+  }
+  const room = candidates.filter((t) => t.dealt + value < hp + slack);
+  return room.length ? room : candidates;
 }
 
 /**

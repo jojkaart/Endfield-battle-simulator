@@ -124,10 +124,11 @@ export interface LogFixture {
    * Hand-written: the fight is against several enemies of one template, which the log names by one enemy id (so the
    * import couldn't put it under fixtures/multi-target/), with the evidence. The check reads it per target (engine
    * assumption several-targets `targets`: targets.ts), `atOnce` the most alive at once (default 2), `fromStart` all of
-   * them there from the start (a kill leaves the others); the scoreboard keeps it out of the development and
-   * earlier-pending rows (scripts/accuracy.ts, its own row).
+   * them there from the start (a kill leaves the others), `hp` each target's HP (one enemy type; the assignment holds
+   * each target's logged damage to it: targets.ts assignTargets), with its evidence in `why`; the scoreboard keeps it
+   * out of the development and earlier-pending rows (scripts/accuracy.ts, its own row).
    */
-  readonly severalTargets?: { readonly why: string; readonly atOnce?: number; readonly fromStart?: true };
+  readonly severalTargets?: { readonly why: string; readonly atOnce?: number; readonly fromStart?: true; readonly hp?: number };
   /**
    * Hand-written: build-offset candidates (`zmdlogs offsets`) left open, each with why (a stage phase not yet a
    * stageFactors entry, a build input no round has fitted): the screen (buildoffsets.ts unexplainedOffsets) leaves

@@ -143,7 +143,8 @@
       "properties": {
         "why": { "type": "string" },
         "atOnce": { "type": "integer", "minimum": 2, "description": "The most targets alive at once (the stage's: Hard 33's eight slugs, Hard 31's two Wanderers); without it, two." },
-        "fromStart": { "const": true, "description": "Every target is there from the fight's start and none arrives later (Hard 33's slugs): a kill leaves atOnce minus the kills so far, so a kill gap then has targets left." }
+        "fromStart": { "const": true, "description": "Every target is there from the fight's start and none arrives later (Hard 33's slugs): a kill leaves atOnce minus the kills so far, so a kill gap then has targets left." },
+        "hp": { "type": "number", "exclusiveMinimum": 0, "description": "Each target's HP (one enemy type), its evidence in why (the fight's total over its kills where every target dies: scripts/probes/targets/target-hp.ts): every killed target dies of a hit capped at its HP left, so the assignment (packages/logs targets.ts assignTargets) holds each target's logged damage to it." }
       }
     },
     "absent": {
