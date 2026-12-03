@@ -91,6 +91,48 @@ Started 2026-11-11 (the owner: keeping a record of what hasn't been ruled
 out is necessary, not only of what has). Hold-out logs aren't debugged, so
 none appear here.
 
+## The hold-outs' one-sided kinds: cast tails and killing statuses (round 36, 2026-12-03)
+
+Base c7da3a3. measure's "One-sided landings by kind" table there (mean % of a fight's logged total): hold-out "cast
+tail · kit hit" 1.47% replay-only (development 0.09%, earlier 0.20%, several targets 3.36%), hold-out "no landing: a
+status the replay didn't deal near the logged hit (none within 5 s)" 1.04% log-only (development 0.08%). Hold-outs
+were read as these aggregates only; every instance below is a development log's (`zmdlogs totals --all --kinds
+--json`, `decisions --all --kind TAILKEPT`).
+
+1. **Fixed: a physical status that killed the enemy, its skill's own hit unlogged** (TODO-JOURNAL). All five
+   development instances of the status kind are a Lift, Knock Down, Crush or Breach at the log's last ms (or a
+   killGaps stretch's start) with no hit of the skill that dealt it: c703 132.58 s (the Endministrator's battle skill,
+   −2.29% of the total), 1b17 149.63 s (−0.66%), d572 158.90 s (Rossi's sequence 2, −0.16%), a9d7 275.51 s (with
+   Chen's Shatter, −0.39 / −0.09%). The status deals its damage first (hit order `first`), kills, and the game logs
+   nothing after it; where it didn't kill, the skill's hit is logged beside it (99fb, b657). castsFromKillingStatuses
+   (castassembly.ts) places the one kit skill whose first hit on its shortest path deals that status (an
+   unconditional applier first), the status at the logged ms. Measured: hold-out kind 1.04 → 0.12%, hold-out log-only
+   3.2 → 2.0%, mean |damage error| 6.4 → 5.3%; development kind 0.08 → 0.03% (1b17 −0.5 → 0.1%, a9d7 −1.4 → −0.9%; c703
+   −0.9 → +1.9%, an offset undone: its "no cast" +1.05% and Tangtang's replay-only landings stay). Earlier d572 1.1 →
+   1.3%. **Still possible:** the remaining hold-out 0.12% (a status of a skill the rule can't single out: two dealers
+   with the status first, or a dealer whose cast is already placed within 3 s); Da Pan and Antal (both deal physical
+   statuses) are in no development log (scripts/probes/onesided/roster.ts: 0 each; Catcher and Fluorite 1 each).
+   The instances: scripts/probes/onesided/killing-statuses.ts (2fd9 70.05 s and a27b 68.07 s, Mi Fu's Crush with no
+   own hit at the ms, were landed already: their casts are placed).
+2. **Fixed: a basic cast's Final Strike logged again on the second enemy** (several targets; TODO-JOURNAL). e2db
+   11.86 / 12.25 s and aff7 23.13 / 23.19 s: Typhoeus's Power Shot (floating_attack5, once per hover) logged twice at
+   one value, 0.06–0.39 s apart, no other cast of hers between; the placement opened a second cast for the second, and
+   its burst landed replay-only (e2db 5.5%, aff7 3.5% of the totals: most of the several-target row's cast tail).
+   placeWith's `finalAgain` takes it for a twin (rule `later`), assignTargets puts a landing's twins on distinct targets
+   across ms. Several-target cast tail 3.36 → 1.85%, replay-only 6.4 → 4.9%; |damage error| 4.8 → 6.0%, offsets undone
+   (measure: aff7 1.1 → −3.1%, e2db −4.6 → −10.1%). What they exposed is item 4. No hold-out moved.
+3. **The development cast tails are small and scattered** (0.09%): Zhuang Fangyi's final on a strike slot (9d9b 53.4
+   s, a count), tails kept by TAILKEPT `rounds` (8056, a9d7, 3aa6), by `fight-end` near a kill. Over all logs the
+   kept tails by guard: fight-end 79, rounds 64, effect 14, shown-free 6, variant 6, status 4, needed 2, landed 1.
+   **Ruled out** as the hold-outs' cast tail: `fight-end` (TAIL_END_MS 0 measured: development 1 better, hold-out 1
+   worse, earlier 92b4 −0.4 → −0.5%; the kind 1.46 → 1.46%). TODO-ROUNDS
+4. **Still possible:** the hold-outs' cast tail is several-target fights' twins of another shape than Power Shot's
+   (the several-target row's 1.85% left: e2db 32.73 s, the second Heavy Ram's burst 0.13 s after the killing one,
+   uncapped 110,432 against 167,325, so no twin by value; aff7 22.47 s, gated as "landing a teammate's hit's",
+   −2.94%); a kit whose tail the log never shows and no development log has (Da Pan, Antal); casts the placement ends
+   late (a missing interrupt: "Casts their operator's next press interrupts" below). **Next check:** the hold-out kind
+   table after each several-targets round; a Da Pan or Antal development log at the next refresh.
+
 ## Arcane's remaining error: her one-sided landings and runs ranked (round 31, 2026-12-02)
 
 Base 63aa0c0 (docs/journal/2026-12-02-04-round-31-arcane-test-33-s-readings-measured-2495-s-burst-the.md). Her
