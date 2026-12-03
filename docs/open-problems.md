@@ -435,7 +435,26 @@ a8fc 226 (−0.5%), e2db 167 (−4.6%); the other nine as above. What they show,
    (scripts/probes/stages/tower25-combo.ts: 615 of 797 at the replay's value; 6a02 Si slash ×1.500 at 5.78 s and
    ×1.06 at 30.24 s, c28e Si combo ×1.107 at 11.37 s with suit_atk02.edge and wpn_claym_0018.combo_ready replay-only,
    beff Typhoeus floating ×1.300 and Arcane boom ×1.108, cb92 Last Rite ×0.934, c77c Arcane's lasers ×0.24 / ×4.3, a
-   pairing).
+   pairing). **Round 37 (2026-12-03, stage agent):** c28e's over-prediction is engine assumption `window-reaction`:
+   under `press` the replay's status chain is the log's (Last Rite's 88.93 s Solidification; the replay-only 81.60 s
+   consumption and 91.93 s burst go), c28e plain 575 → 832, +5.6 → +1.7%; with "a reaction at the press's own
+   instant gives the infliction it consumed" (beff 68.85 s and e30b 11.25 s: Corrosion at the logged press's ms, the
+   touch Cryo; c28e's press 226 ms after its Corrosion, Nature) development plain 84.9 → 86.0%, hold-out mismatch 9.0
+   → 8.9%, |damage error| 4.1 → 3.7%: held back for the lead, tried: docs/tried/2026-12-03-window-reaction-same-instant.diff.
+   **c28e's SP:** the four TOPUPs (41.5 SP short) are one battle skill too many: Tangtang's 20.84 s shot, frame 36 of
+   her 18.82 s battle skill behind Arcane's 20.33 s combo stop, missed its join by 40 ms (channel end plus slack 800
+   ms) and opened a second battle skill at frame 34 of the first, inside its uncuttable frames (to 50), with no
+   Waterspout of its own in the log (the replay-only spout1 ×13 / shot ×4 tail of the error-kinds list):
+   **fixed** (logcasts.ts placeWith `ownUncuttable`: a battle skill's landing that would start a new cast inside the
+   running cast's uncuttable frames joins it; c28e TOPUPs 4 → 0, plain 575 → 578, +5.6 → +4.8%; development c703
+   better, cb92 mixed, plain +1, 1.7 → 1.8%; hold-out plain 75.9 → 76.0%, mismatch 9.0 → 8.9%, |damage error| 4.1 →
+   4.0%, 2 better, 0 worse). **The COOLDOWN pairs:** Tangtang's combo pairs 1.7 s (c28e 117.58 → 119.28 s, both jets 75,368)
+   and 2.0 s (6271 90.62 → 92.66 s) apart fit no recovery rate (her 12 s at 40 layers still 4.6 s): not a cap. Both
+   jets of each pair are real combos (each deals its Stagger 10; 6271's 101.5 s battle skill makes three Waterspouts,
+   which needs both pairs' Whirlpools); the log has no cast event of hers; no Si ultimate near either (her Proxy's
+   Patronage cut, the only kit change of the combo's cooldown, goes to squad slot 0: Arcane in c28e, Si in 6271).
+   Still possible: a reset the kit lacks (another squad-slot reading of Si's cut ruled out by the times), a charge.
+   cb92's Arcane cast placed at 122.17 s, 5.55 s of log time after its 116.63 s event, past a stop. Open.
 2. **e2db (Hard 1, two targets) −4.8%:** Typhoeus's 32.73 s Nature burst log-only (−10.1% of the fight) and her
    12.73 s floating attack 5's burst replay-only as a cast tail (+5.5%), her 26.19 s attack 1 log-only (−0.4%): the
    two Heavy Rams' assignment or her hover's tail. Still possible: the burst on the other target (`zmdlogs targets
@@ -945,7 +964,10 @@ are gone (several-targets per target, 2026-11-27); six were left in four logs. N
   log's Nature stacks went to Typhoeus's Power Shots instead (one consumed at 88.35 s, ×1.29 on its burst; the
   replay consumes at 88.03 and 88.70 s). `applied` measured again (2026-11-28, a variant): fc63 mismatch 179 → 95,
   9a80 15 → 27 (its touches, as on 2026-11-26), hold-outs unchanged: still not the default. Still possible: the applied element after a reaction (test 33), the order
-  of same-ms events at 84.13 s, the Power Shot's consumption timing.
+  of same-ms events at 84.13 s, the Power Shot's consumption timing. Round 37 (2026-12-03): the stretch is still the
+  only one `offsets --all` lists beside 6271's and 9847's; under `press` with the same-instant rule (held back:
+  docs/tried/2026-12-03-window-reaction-same-instant.diff) fc63 mismatch 180 → 91, plain 535 → 574, total 3.8 → 4.0%.
+  The boss's own BuffData (`Json/BuffData/buff_eny_0120_klbear*` and `buff_cc_eny_0120_klbear*`, none fetched: `node scripts/data-ls.ts klbear`) is unread.
 - **1d91 55.50–59.30 s ×0.929:** Arcane's own strings (the ×0.965 / ×0.929 / ×0.894 steps, "Arcane's mismatches
   after the stage factors": Liino's weapon ATK layers on her); the export lists no funnel_0016 buff, so the WILL
   buffs' counterfactuals fitting as well is a coincidence of size (0.096 Arts DMG Taken ≈ one ATK layer).

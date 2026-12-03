@@ -1185,7 +1185,12 @@ and its chain lands as logged, while under the consumed element it gives Cryo an
 hasn't. One more fight for "applied", e30b's first touch still against it; the simpler case below decides. 2026-12-03,
 round 36: the 15 logs of the 2026-12-03 refresh, Arcane in all of them, don't decide it either: `press` against the
 default reads c28e plain 549 → 739 but its total −2.3 → −5.6%, and beff plain 658 → 483, −1.5 → −7.0%; plain `applied`
-is worse in three (beff, 6a02, c7dd). Still ready.)
+is worse in three (beff, 6a02, c7dd). 2026-12-03, round 37: the three apart fit one rule, "the last opener before
+the press; a reaction gives the element it applied, but one at the press's own instant the infliction it consumed"
+(beff 68.85 s and e30b 11.25 s: Corrosion at the press's ms, the touch Cryo; c28e 80.13 s: its press 226 ms after the
+Corrosion, the touch Nature); measured over every log it is better (development plain 84.9 → 86.0%), held back for the
+lead (docs/tried/2026-12-03-window-reaction-same-instant.diff). The simpler case below still decides consumed against
+applied for a reaction well before the press. Still ready.)
 **How:** Will > Intellect. A teammate applies Cryo (opening the window),
 then a Heat hit consumes it (Solidification: the enemy now has none),
 then a third teammate applies Electric (a new infliction, which opens the
