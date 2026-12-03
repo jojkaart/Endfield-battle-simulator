@@ -202,3 +202,9 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   worse, 13 mixed (00ae plain 706 → 728, but 1b17 orders one pair both ways: no static order fits; round 35 order).
 - [2026-12-03-tail-end-zero.diff](2026-12-03-tail-end-zero.diff): tailCuts' `fight-end` guard off (TAIL_END_MS 0);
   dropped: the hold-outs' cast-tail kind unmoved, one hold-out and 92b4 worse (round 36 error kinds).
+- [2026-12-03-window-reaction-same-instant.diff](2026-12-03-window-reaction-same-instant.diff) (held back for the
+  lead: actions.ts and casting.ts were the one-sided agent's): `window-reaction` defaults to `press`, and a reaction at
+  the combo press's own instant (within 10 frames of the placed cast) gives the infliction it consumed; development
+  plain 84.9 → 86.0%, |damage error| 1.4 → 1.1% (c28e +5.6 → +1.7%, e30b −9.1 → −0.5%, beff −0.2 → +0.1%), hold-out
+  mismatch 9.0 → 8.9%, |damage error| 4.1 → 3.7%, plain 75.9 → 75.6% (2 better, 2 mixed). Apply after the merge
+  (round 37 stage).

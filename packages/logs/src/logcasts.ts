@@ -1603,7 +1603,15 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
         // 9a80's Si combo slashes 7.5 s after the one before, her cooldown cut by her own Proxy's Patronage, which the
         // placement doesn't run, joined that combo).
         const cooling = cur !== undefined && cur.cast.kind === "combo" && !used && toCome === true && !pressed && h.t - cur.cast.start < comboCooldownMs(cur.cast.skillId) && !(fx.casts ?? []).some((c) => c.operator === build.operator && c.t > cur.last.t && c.t <= h.t && groups.find((x) => x.id === c.skill)?.kind === "combo"); // split:cooldown-join
-        if (cur && !used && (sameUltimate || cooling || ((!superseded || valueKept) && !pressed && !pastChannel && (elapsed <= cur.span + CAST_SLACK_MS || toCome || worldToCome || paced)))) { // split:channel-end
+        // A battle skill isn't pressed again inside its own uncuttable frames (SkillTiming.exclusiveFrames: its next
+        // press's window opens after them): a landing of its key that would start a new cast there, while the running
+        // cast has landings of the key to come and no logged press of a skill of its kind came since, is the running
+        // cast's, past its channel's slack too (c28e9ea4f0fe 20.84 s: Tangtang's 5th shot, frame 36 of her 18.82 s battle
+        // skill, 0.84 s of world time after its first behind Arcane's combo stop, opened a second battle skill at frame 34
+        // of the first: 100 SP the team hadn't, four TOPUPs at 22.8-37.1 s, a replay-only Waterspout tail). split:own-uncuttable
+        const exclusive = cur?.cast.kind === "battle" ? data.skills[cur.cast.skillId]?.timing?.exclusiveFrames : undefined; // split:own-uncuttable
+        const ownUncuttable = cur !== undefined && exclusive !== undefined && head !== undefined && !used && toCome === true && !pressed && worldMs(cur.cast.start, h.t, stops) - msOf(head.frame) < msOf(exclusive); // split:own-uncuttable
+        if (cur && !used && (sameUltimate || cooling || ownUncuttable || ((!superseded || valueKept) && !pressed && !pastChannel && (elapsed <= cur.span + CAST_SLACK_MS || toCome || worldToCome || paced)))) { // split:channel-end
           cur.index++;
           cur.last = h;
           const s = cur.slots;

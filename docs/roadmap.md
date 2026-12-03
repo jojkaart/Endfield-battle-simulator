@@ -322,9 +322,12 @@ below ([review-2026-10.md](review-2026-10.md)).
   offsets fitted (round 36: Kay's nodes in four logs, two weapon levels,
   c28e's Arcane weapon skill 3); done (round 36, stage) Tower 25's stage
   buff (combo +0.5 DMG, 10 SP and a cooldown layer per combo: the six logs'
-  COOLDOWN 100 → 9; 6271's Kay nodes 1); next c28e's Si and Tangtang
-  over-prediction it uncovered, the late COOLDOWN pairs (open-problems
-  "The 2026-12-03 log refresh" item 1).
+  COOLDOWN 100 → 9; 6271's Kay nodes 1); round 37 (stage): c28e's
+  over-prediction is `window-reaction` (the `press` default with a
+  same-instant rule held back for the lead: development plain 84.9 → 86.0%),
+  its SP short by a placed second battle skill (fixed: own uncuttable frames),
+  Tower 19's shield stacks wait for `buff_eny_0127*`; next the late
+  COOLDOWN pairs (open-problems "The 2026-12-03 log refresh" item 1).
 - **Several targets** (2026-12-01, open-problems "Several targets: the one-sided landings ranked by cause"): kill twins
   and twin landings fixed (the row's |damage error| 14.3 → 9.0%), casts from their SP grants' buffs applied
   (castsFromSpBuffs: f574 −27.4 → −15.7%, the row 9.0 → 6.1%); Si's Artful Intent carried past its slug's death
