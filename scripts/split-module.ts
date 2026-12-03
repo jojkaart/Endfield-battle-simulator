@@ -8,7 +8,12 @@
 // multiset, `export` aside), and the prose citations "<file>.ts <name>" of a moved name in the docs (history aside) and
 // the sources follow it (scripts/check-links.ts staleCitations checks the rest).
 //
-// Usage: node scripts/split-module.ts <file.ts> --to <new.ts>=<name>,<name>… [--to …] [--reexport] [--dry-run]
+// Usage: node scripts/split-module.ts <file.ts> --to <new.ts>=<name>,<name>… [--to …] [--copy <name>,…] [--allow-cycle] [--reexport] [--dry-run]
+//   --copy: helpers the moved code reads that stay in the original and are copied into each new file that reads them
+//   (with what they read in turn), instead of exported from the original (round 33, round 32's own report point 2:
+//   moving the lane pairs out of views.ts exported three one-line helpers and made the two files import each other).
+//   --allow-cycle: write a split whose files import each other; without it such a split is refused (the dry run says
+//   which names make the cycle: --copy them, or move them to one side).
 //   --reexport: leave every importer as it is; the original re-exports the moved names it exported (`export { … }
 //   from "./<new.ts>"`), so a move beside another agent's files edits none of them (round 24, the placement-paths
 //   report point 3: moving ultimateEventRead rewrote views.ts, the parallel agent's); the lead drops the re-export after
@@ -62,13 +67,20 @@ export interface SplitPlan {
   /** Name → file it is declared in after the split; whether it is a type only. */
   readonly home: ReadonlyMap<string, string>;
   readonly isType: ReadonlyMap<string, boolean>;
+  /** Per new file, the --copy names copied into it (they stay in the original too). */
+  readonly copied: ReadonlyMap<string, readonly string[]>;
+  /** Each pair of files that import each other, as "a.ts and b.ts import each other (names / names)". */
+  readonly cycles: readonly string[];
+  /** --copy names nothing left in the original reads: moved in effect (lint would call them unused there). */
+  readonly unusedInSource: readonly string[];
 }
 
 /**
  * The split of `source` (its text, its file name) into `targets` (new file name → names): every new file's text and
- * the original's, as the file comment says. Throws on a name the source doesn't declare at its top level.
+ * the original's, as the file comment says. Throws on a name the source doesn't declare at its top level. `copies`:
+ * names that stay in the original and are copied into each new file that reads them (transitively), not exported.
  */
-export function splitPlan(sourceName: string, source: string, targets: Readonly<Record<string, readonly string[]>>): SplitPlan {
+export function splitPlan(sourceName: string, source: string, targets: Readonly<Record<string, readonly string[]>>, copies: readonly string[] = []): SplitPlan {
   const sf = ts.createSourceFile(sourceName, source, ts.ScriptTarget.Latest, true);
   const imports = sf.statements.filter(ts.isImportDeclaration);
   const stmts = sf.statements.filter((s) => !ts.isImportDeclaration(s));
@@ -83,6 +95,11 @@ export function splitPlan(sourceName: string, source: string, targets: Readonly<
     isType.set(n, typeOnly(s));
   }
   for (const n of wanted.keys()) if (!home.has(n)) throw new Error(`split-module: ${sourceName} declares no top-level ${n}`);
+  const copy = new Set(copies);
+  for (const n of copy) {
+    if (!home.has(n)) throw new Error(`split-module: ${sourceName} declares no top-level ${n} (--copy)`);
+    if (wanted.has(n)) throw new Error(`split-module: ${n} is both moved (--to) and copied (--copy)`);
+  }
   // A variable statement's names must go together.
   for (const s of stmts) {
     const files = new Set(namesOf(s).map((n) => home.get(n)));
@@ -90,7 +107,6 @@ export function splitPlan(sourceName: string, source: string, targets: Readonly<
   }
   const fileOfStmt = (s: ts.Statement) => home.get(namesOf(s)[0] ?? "") ?? sourceName;
   const refs = new Map<ts.Statement, Set<string>>();
-  const needExport = new Set<string>();
   for (const s of stmts) {
     const own = new Set(namesOf(s));
     const r = new Set<string>();
@@ -105,8 +121,33 @@ export function splitPlan(sourceName: string, source: string, targets: Readonly<
     };
     ts.forEachChild(s, visit);
     refs.set(s, r);
-    for (const x of r) if (home.get(x) !== fileOfStmt(s)) needExport.add(x);
   }
+  // The copies each new file takes: the copied names its statements read, and those the copies read in turn.
+  const stmtOf = new Map(stmts.flatMap((s) => namesOf(s).map((n) => [n, s] as const)));
+  const copyInto = new Map<string, Set<string>>();
+  for (const f of Object.keys(targets)) {
+    const take = new Set<string>();
+    const todo = stmts.filter((s) => fileOfStmt(s) === f).flatMap((s) => [...(refs.get(s) ?? [])]);
+    for (let x = todo.pop(); x !== undefined; x = todo.pop()) {
+      if (!copy.has(x) || take.has(x)) continue;
+      take.add(x);
+      todo.push(...(refs.get(stmtOf.get(x) as ts.Statement) ?? []));
+    }
+    copyInto.set(f, take);
+  }
+  const copiedIn = (f: string, x: string) => copyInto.get(f)?.has(x) === true;
+  // What each file's statements read from another file (a copy's references count for the file it's copied into).
+  const reads = new Map<string, Map<string, Set<string>>>();
+  const read = (f: string, x: string) => {
+    const g = home.get(x) as string;
+    if (g === f || copiedIn(f, x)) return;
+    const m = reads.get(f) ?? new Map<string, Set<string>>();
+    m.set(g, (m.get(g) ?? new Set()).add(x));
+    reads.set(f, m);
+  };
+  for (const s of stmts) for (const x of refs.get(s) ?? []) read(fileOfStmt(s), x);
+  for (const [f, take] of copyInto) for (const c of take) for (const x of refs.get(stmtOf.get(c) as ts.Statement) ?? []) read(f, x);
+  const needExport = new Set([...reads.values()].flatMap((m) => [...m.values()].flatMap((set) => [...set])));
   const files = [...Object.keys(targets), sourceName];
   const body = new Map(files.map((f) => [f, [] as string[]]));
   const sibling = new Map(files.map((f) => [f, new Map<string, Set<string>>()]));
@@ -120,12 +161,18 @@ export function splitPlan(sourceName: string, source: string, targets: Readonly<
       exportsAdded.push(...namesOf(s));
     }
     body.get(f)?.push(piece);
-    for (const x of refs.get(s) ?? []) {
-      const g = home.get(x) as string;
-      if (g === f) continue;
-      const m = sibling.get(f) as Map<string, Set<string>>;
-      m.set(g, (m.get(g) ?? new Set()).add(x));
-    }
+    // A copied statement, unexported (the original keeps what it exported), into each new file that takes it, in the
+    // original's order.
+    const copyText = () => {
+      const at = s.getStart() - s.getFullStart();
+      const text = source.slice(s.getFullStart(), s.getEnd());
+      return text.slice(at).startsWith("export ") ? `${text.slice(0, at)}${text.slice(at + 7)}` : text;
+    };
+    for (const [g, take] of copyInto) if (namesOf(s).some((n) => take.has(n))) body.get(g)?.push(copyText());
+  }
+  for (const [f, m] of reads) for (const [g, set] of m) {
+    const into = sibling.get(f) as Map<string, Set<string>>;
+    into.set(g, new Set([...(into.get(g) ?? []), ...set]));
   }
   const importLines = (f: string) =>
     [...(sibling.get(f) as Map<string, Set<string>>)].sort((a, b) => a[0].localeCompare(b[0])).map(([g, set]) => {
@@ -140,7 +187,12 @@ export function splitPlan(sourceName: string, source: string, targets: Readonly<
     texts.set(f, `${top ? `${top}\n\n` : ""}${block ? `${block}\n\n` : ""}${(body.get(f) as string[]).join("").replace(/^\n+/, "")}\n`);
   }
   const planFiles = new Map(files.map((f) => [f, { names: [...home].filter(([, g]) => g === f).map(([n]) => n), imports: new Map([...(sibling.get(f) as Map<string, Set<string>>)].map(([g, s]) => [g, [...s].sort()])) }]));
-  return { files: planFiles, exportsAdded, texts, home, isType };
+  const cycles: string[] = [];
+  for (const [f, p] of planFiles) for (const g of p.imports.keys()) if (f < g && planFiles.get(g)?.imports.has(f)) cycles.push(`${f} and ${g} import each other (${p.imports.get(g)?.join(", ")} / ${planFiles.get(g)?.imports.get(f)?.join(", ")})`);
+  const copied = new Map([...copyInto].filter(([, s]) => s.size).map(([f, s]) => [f, [...s].sort()]));
+  const readInSource = new Set(stmts.filter((s) => fileOfStmt(s) === sourceName && !namesOf(s).some((n) => copy.has(n))).flatMap((s) => [...(refs.get(s) ?? [])]));
+  const unusedInSource = [...copy].filter((n) => !readInSource.has(n) && !stmts.some((s) => namesOf(s).includes(n) && exported(s)));
+  return { files: planFiles, exportsAdded, texts, home, isType, copied, cycles, unusedInSource };
 }
 
 /** The top-level statements of some texts, `export` stripped, as a sorted list (the AST check of a move). */
@@ -213,9 +265,11 @@ function trackedFiles(pattern: string): string[] {
 
 function main(argv: readonly string[]): number {
   const source = argv[0];
-  if (!source || source.startsWith("--")) throw new Error("usage: node scripts/split-module.ts <file.ts> --to <new.ts>=<name>,<name>… [--to …] [--reexport] [--dry-run]");
+  if (!source || source.startsWith("--")) throw new Error("usage: node scripts/split-module.ts <file.ts> --to <new.ts>=<name>,<name>… [--to …] [--copy <name>,…] [--allow-cycle] [--reexport] [--dry-run]");
   const dry = argv.includes("--dry-run");
   const reexport = argv.includes("--reexport");
+  const allowCycle = argv.includes("--allow-cycle");
+  const copies = argv.flatMap((a, i) => (a === "--copy" ? (argv[i + 1] ?? "").split(",").filter(Boolean) : []));
   const targets: Record<string, string[]> = {};
   for (let i = 1; i < argv.length; i++) {
     if (argv[i] !== "--to") continue;
@@ -229,7 +283,7 @@ function main(argv: readonly string[]): number {
   const sourceFile = basename(sourcePath);
   for (const f of Object.keys(targets)) if (existsSync(join(dir, f))) throw new Error(`split-module: ${join(dir, f)} exists`);
   const original = readFileSync(sourcePath, "utf8");
-  const planned = splitPlan(sourceFile, original, targets);
+  const planned = splitPlan(sourceFile, original, targets, copies);
   const again = reexport ? reexportLines(sourceFile, original, targets, planned.isType) : [];
   // --reexport: the original's text ends with the re-exports of what it exported (its importers stay as they are).
   const plan: SplitPlan = again.length ? { ...planned, texts: new Map([...planned.texts].map(([f, t]) => [f, f === sourceFile ? `${t.trimEnd()}\n\n// Moved by scripts/split-module.ts --reexport: importers still import these from here (drop after the merge).\n${again.join("\n")}\n` : t])) } : planned;
@@ -237,8 +291,12 @@ function main(argv: readonly string[]): number {
   if (again.length) say(`re-exported from ${sourceFile}: ${again.join(" ")}`);
   for (const [f, p] of plan.files) say(`${f}: ${p.names.length} name(s)${p.imports.size ? `; imports ${[...p.imports].map(([g, ns]) => `${ns.join(", ")} from ${g}`).join("; ")}` : ""}`);
   say(`exports added: ${plan.exportsAdded.join(", ") || "none"}`);
-  // Two files reading each other: a cycle the loader takes (functions), but a top-level read of the other's const wouldn't.
-  for (const [f, p] of plan.files) for (const g of p.imports.keys()) if (f < g && plan.files.get(g)?.imports.has(f)) say(`warning: ${f} and ${g} import each other (${p.imports.get(g)?.join(", ")} / ${plan.files.get(g)?.imports.get(f)?.join(", ")}): move the shared names to one side unless only functions read them`);
+  for (const [f, names] of plan.copied) say(`copied into ${f}: ${names.join(", ")}`);
+  if (plan.unusedInSource.length) say(`warning: nothing left in ${sourceFile} reads ${plan.unusedInSource.join(", ")}: name them in --to instead of --copy`);
+  // Two files reading each other: a cycle the loader takes (functions), but a top-level read of the other's const
+  // wouldn't, and a move meant as one shouldn't leave it: refused unless --allow-cycle.
+  for (const c of plan.cycles) say(`${allowCycle || dry ? "warning" : "refused"}: ${c}: --copy the helpers, or move the shared names to one side${allowCycle ? "" : " (--allow-cycle writes it anyway)"}`);
+  if (plan.cycles.length && !allowCycle && !dry) return 1;
   // The importers.
   const importers = reexport ? [] : trackedFiles("*.ts").filter((f) => /^(packages|scripts|tests)\//.test(f) && resolve(ROOT, f) !== sourcePath);
   const rewritten = new Map<string, string>();
@@ -254,7 +312,11 @@ function main(argv: readonly string[]): number {
   for (const [p, t] of [...written, ...rewritten]) writeFileSync(p, t);
   pruneUnused([...written.map(([p]) => p), ...rewritten.keys()], { importsOnly: true });
   // The AST check: the files hold the original's statements, no more, no fewer.
-  const was = statementTexts([[sourceFile, original]]);
+  // A copy is the original's statement once more per file it's copied into.
+  const before = statementTexts([[sourceFile, original]]);
+  const declared = (s: string) => namesOf(ts.createSourceFile("x.ts", s, ts.ScriptTarget.Latest, true).statements[0] as ts.Statement);
+  const copyTexts = [...plan.copied.values()].flatMap((names) => before.filter((s) => declared(s).some((n) => names.includes(n))));
+  const was = [...before, ...copyTexts].sort();
   // The re-exports aren't the original's statements: left out of the check.
   const now = statementTexts(written.map(([p]) => [basename(p), readFileSync(p, "utf8")] as const)).filter((s) => !again.some((x) => x.replace(/^export /, "") === s));
   const missing = was.filter((s, i) => now[i] !== s);
