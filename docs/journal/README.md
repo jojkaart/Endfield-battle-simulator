@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-03: Round 37 one-sided: trigger series paired in order, combo slow-down twins](2026-12-03-08-round-37-one-sided-trigger-series-paired-in-order-combo-slow.md)
 - [2026-12-03: Round 37 stage: Tower 19's shield stacks and c28e's window reaction](2026-12-03-06-round-37-stage-tower-19-s-shield-stacks-and-c28e-s-window.md)
 - [2026-12-03: Improvement round 34](2026-12-03-05-improvement-round-34.md)
 - [2026-12-03: Round 36 (stage): Tower 25's team buff](2026-12-03-04-round-36-stage-tower-25-s-team-buff.md)

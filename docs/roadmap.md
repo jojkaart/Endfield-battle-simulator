@@ -342,5 +342,9 @@ below ([review-2026-10.md](review-2026-10.md)).
 - **The hold-outs' one-sided kinds** (round 36, open-problems "The hold-outs' one-sided kinds"): killing statuses
   cast (hold-out kind 1.04 → 0.12%), 16 tail-cut rounds; next the hold-outs' other cast tail (1.36%), unseen in the
   development logs: a Da Pan or Antal log at the next refresh.
+- **Replay-only and log-only trigger landings** (round 37, open-problems "Replay-only and log-only trigger
+  landings"): a trigger's series paired in order ("no landing" development 0.37 → 0.31%, hold-out 0.81 → 0.76%);
+  next the trigger and entity hits held into a combo's slow-down (65 of 73 twin-like pairs in a stop): entity hits
+  apart from cast landings in combo-hold/edges.ts.
 - **Standing lists** (details): log check leads, kit values from the data,
   engine, food, process.
