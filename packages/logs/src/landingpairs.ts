@@ -72,19 +72,72 @@ export function pairKitLandings(hits: readonly LandedHit[], fx: Pick<LogFixture,
   const recorded = new Set<string>(kits.flatMap((k) => kitHitEntries(k).filter((e) => isRecordedBurst(e.hit)).map((e) => `${k.operator}|${e.skillId}|${e.hit.id}`)));
   const free = hits.filter((h) => h.ref === undefined && (h.facts || recorded.has(`${h.operator}|${h.skillId}|${h.hitId}`)));
   const taken = new Set<LandedHit>();
-  for (const [i, h] of [...fx.hits.entries()].sort((a, b) => a[1].t - b[1].t)) {
+  // One assignment per operator and logged event, the most pairs and then the closest, in order (round 37: the
+  // nearest landing in the logged hits' time order took a series' next landing when the game's ran a few frames
+  // later than the replay's, and left its last logged hit with none: 00ae 47.07 s and c77c 33.17 s, Arcane's INT
+  // lasers 0.07–0.25 s behind the replay's, four lasers and the final each one-sided; within one window an
+  // order-kept assignment pairs as many as any).
+  const groups = new Map<string, { i: number; f: number }[]>();
+  for (const [i, h] of fx.hits.entries()) {
     if (landed.has(i) || twins.has(i)) continue;
-    const f = batchedFrame(casts, h) ?? frameOf(h.t);
-    let best: LandedHit | null = null;
-    for (const x of free) {
-      const k = `${x.operator}|${x.skillId}|${x.hitId}`;
-      if (taken.has(x) || x.operator !== h.operator || Math.abs(x.frame - f) > (recorded.has(k) ? RECORDED_NEAR_FRAMES : LANDING_NEAR_FRAMES) || !eventsOf.get(k)?.includes(h.event)) continue;
-      if (!best || Math.abs(x.frame - f) < Math.abs(best.frame - f)) best = x;
-    }
-    if (best) {
-      taken.add(best);
-      landed.set(i, best);
+    const g = `${h.operator}|${h.event}`;
+    groups.set(g, [...(groups.get(g) ?? []), { i, f: batchedFrame(casts, h) ?? frameOf(h.t) }]);
+  }
+  const keyOf = (x: LandedHit) => `${x.operator}|${x.skillId}|${x.hitId}`;
+  const firstFrame = (g: readonly { f: number }[]) => Math.min(...g.map((x) => x.f));
+  for (const [g, logged] of [...groups].sort((a, b) => firstFrame(a[1]) - firstFrame(b[1]))) {
+    const [operator, event] = [g.slice(0, g.indexOf("|")), g.slice(g.indexOf("|") + 1)];
+    const cands = free.filter((x) => !taken.has(x) && x.operator === operator && eventsOf.get(keyOf(x))?.includes(event)).sort((a, b) => a.frame - b.frame);
+    if (!cands.length) continue;
+    const L = [...logged].sort((a, b) => a.f - b.f || a.i - b.i);
+    const near = cands.map((x) => (recorded.has(keyOf(x)) ? RECORDED_NEAR_FRAMES : LANDING_NEAR_FRAMES));
+    for (const [a, b] of orderedPairs(L.map((x) => x.f), cands.map((x) => x.frame), near)) {
+      const [l, x] = [L[a], cands[b]];
+      if (!l || !x) continue;
+      taken.add(x);
+      landed.set(l.i, x);
     }
   }
   return landed;
+}
+
+/**
+ * An order-kept assignment of sorted logged frames `a` to sorted landing frames `b` (landing j within `near[j]` frames
+ * of its logged hit): the most pairs, then the least total distance; returns [index in a, index in b] pairs. Within one
+ * window a crossing pair uncrosses into two pairs as near (|a1 − b2| and |a2 − b1| stay within it), so keeping the
+ * order loses no pair.
+ */
+export function orderedPairs(a: readonly number[], b: readonly number[], near: readonly number[]): [number, number][] {
+  const n = a.length;
+  const m = b.length;
+  const w = m + 1;
+  // Over a[i..] and b[j..] (cell i * w + j): the most pairs, and their least total distance.
+  const pairs = new Float64Array((n + 1) * w);
+  const cost = new Float64Array((n + 1) * w);
+  const at = (arr: Float64Array, i: number, j: number) => arr[i * w + j] as number;
+  const dist = (i: number, j: number) => Math.abs((a[i] as number) - (b[j] as number));
+  const fits = (i: number, j: number) => dist(i, j) <= (near[j] as number);
+  for (let i = n - 1; i >= 0; i--)
+    for (let j = m - 1; j >= 0; j--) {
+      let p = at(pairs, i + 1, j);
+      let c = at(cost, i + 1, j);
+      const [sp, sc] = [at(pairs, i, j + 1), at(cost, i, j + 1)];
+      if (sp > p || (sp === p && sc < c)) [p, c] = [sp, sc];
+      if (fits(i, j)) {
+        const [mp, mc] = [at(pairs, i + 1, j + 1) + 1, at(cost, i + 1, j + 1) + dist(i, j)];
+        if (mp > p || (mp === p && mc < c)) [p, c] = [mp, mc];
+      }
+      pairs[i * w + j] = p;
+      cost[i * w + j] = c;
+    }
+  const out: [number, number][] = [];
+  for (let i = 0, j = 0; i < n && j < m; ) {
+    if (fits(i, j) && at(pairs, i, j) === at(pairs, i + 1, j + 1) + 1 && at(cost, i, j) === at(cost, i + 1, j + 1) + dist(i, j)) {
+      out.push([i, j]);
+      i++;
+      j++;
+    } else if (at(pairs, i, j) === at(pairs, i + 1, j) && at(cost, i, j) === at(cost, i + 1, j)) i++;
+    else j++;
+  }
+  return out;
 }

@@ -174,6 +174,48 @@ were read as these aggregates only; every instance below is a development log's 
    late (a missing interrupt: "Casts their operator's next press interrupts" below). **Next check:** the hold-out kind
    table after each several-targets round; a Da Pan or Antal development log at the next refresh.
 
+## Replay-only and log-only trigger landings: series out of order, hits held into combo slow-downs (round 37, 2026-12-03)
+
+Base 7d6f560. measure's kind table there: hold-out "no cast" 0.90% replay-only, "no landing: a landing the replay
+didn't land" 0.81% log-only (development 0.59 / 0.37%), "twin like" 0.69% (0.60%). The development rows ranked by key
+(`zmdlogs totals --all --json --skip several`; several-target fights and Tower 25's Si / Tangtang left to their
+rounds): "no cast" is trigger hits most (0.30 of 0.59%: Liino's beats 33 landings, Arcane's Cluster Strike lasers 39,
+her combo explosion 9, Tangtang's riot spouts 47, Rossi's bleed 16, Liino's volleys 71), then bursts one at a time.
+
+1. **Fixed: a trigger's series paired out of order** (docs/journal/2026-12-03-08-round-37-one-sided-trigger-series-paired-in-order-combo-slow.md).
+   pairKitLandings took, in the logged hits' time order, each one's nearest free landing: where the game's series ran
+   a few frames behind the replay's, a logged hit took the replay's next landing and the last logged hit had none (00ae
+   47.07 s and c77c 33.17 s, Arcane's INT lasers 0.07–0.25 s behind, a laser replay-only and the final log-only).
+   Now one order-kept assignment per operator and logged event, the most pairs and then the least distance
+   (landingpairs.ts orderedPairs). Measured: development 15 better, 2 worse (plain 84.9 → 85.0%; "no landing" 0.37 →
+   0.31%, "no cast" 0.59 → 0.57%, "twin like" 0.60 → 0.58%); hold-out 6 better, 2 worse (plain 75.9 → 76.0%, "no
+   landing" 0.81 → 0.76%, "no cast" 0.90 → 0.88%); verified b7b3 0.7 → 0.1%; earlier "twin like" 0.31 → 0.23%. c28e
+   (plain 575 → 573) is the hidden holds re-placed: its Corrosion ramp is read from the paired hits' damage.
+2. **Open: trigger and entity hits due just before a combo's slow-down are logged inside it.** Of the 73 development
+   twin-like log-side hits in or beside a replay stop, 65 are logged more than 0.3 s after their replay twin, 2
+   before (scripts/probes/onesided/stop-twins.ts, at the base): 69 in combo slow-downs; the replay's twin 0–1.3 s
+   before the stop's start, the logged hit 0.1–0.9 s after it, often at its end (the log's flush). They are trigger
+   and entity hits: Arcane's lasers and explosions, Liino's volleys and beats, Typhoeus's arrow rain, Rossi's bleed,
+   Tangtang's water, Pogranichnik's harasses. Arcane's combo explosion: 148 of 167 paired within ±0.05 s; the late ones
+   (2ffa 14.63 → 15.35 s, 4a64 13.30 → 14.11 s, 5082, 9555, ad7f, c28e +0.71–0.81 s, 9090 +0.91 / +1.26 s) all beside
+   Si's, Ardelia's or Perlica's combo slow-downs 0.10–0.30 s after the replay's explosion; beside Camille's (0.03 s),
+   Kay's and Last Rite's it is on time. In world time about 8 frames late (2ffa: Si's combo event "0.03 s of world
+   time apart, 0.47 s of log time"). Arcane's Cluster Strike lasers: no lead before the stop separates held from on
+   time (8915: a laser 0.36 s before the stop held; 25db: 0.13 s before, on time); their chain (inaura → death entity
+   → laser_target → laser buff → laser entities, inheritSourceTimeScale false) has no wait. **Ruled out:** a series
+   paired out of order (item 1 took those). **Not built:** a pairing window reaching back from a logged hit inside a
+   slow-down to the stop's start (it would pair them and hide the timing). **Still possible:** a combo's slow-down
+   reaching entities (projectiles, spawned abilities) some frames before its listed start, which the casts' own
+   landings don't show ("The enemy's clock": landings 0–200 ms before a stop's start on time); the combo's
+   window-opening event itself late (2ffa: Si's window opened by a Cryst infliction at 13.70 s). **Next check:**
+   scripts/probes/combo-hold/edges.ts split into entity hits and cast landings.
+3. **Single cases, open:** 2495 58.17 s, Kay's Nature burst from her bash at 54.70 s, held through her own
+   ultimate's stop (54.83–57.30 s; burst-stops `all`, b7b3's evidence): the log has none from that infliction (the next
+   at 59.03 s, from her 58.00 s hit). **Ruled out:** a newer infliction of the element replacing a pending burst (of
+   the 112 overlapping same-element pairs in the development logs, 102 have both logged,
+   10 a replay-only burst). 543f 47.05 s, Typhoeus's Power Shot burst lost: the cast made as floating_attack4
+   by the chain though its value (8758) is the Power Shot's.
+
 ## Arcane's remaining error: her one-sided landings and runs ranked (round 31, 2026-12-02)
 
 Base 63aa0c0 (docs/journal/2026-12-02-04-round-31-arcane-test-33-s-readings-measured-2495-s-burst-the.md). Her
