@@ -573,8 +573,15 @@ targets.ts):
   long, else the count an earlier batch of the cast read); a used-up
   combo's landing one flush (150 ms) after its last, of its value and with
   no cast event between, is its last landing on another target (7b54
-  16.48 s, a third slug's final). `zmdlogs casts --choices` names the rule
-  of each twin (`batch` with its targets, `later`, `value`, `used`).
+  16.48 s, a third slug's final); a used-up cast's delayed landing (a
+  timer each target runs: the Power Shot's burst) logged again before
+  another cast while an earlier landing of the cast reached more targets
+  is that landing on another target, whatever its value (round 37: e2db
+  32.73 s, 0.13 s after the first); a series' landing (the next slot the
+  same kit hit: a field's ticks) at its slot's ms is a twin by time
+  whatever its value (9c6e 54.63 s: Barrage Array ticks on two Wanderers,
+  554 and 785). `zmdlogs casts --choices` names the rule of each twin
+  (`batch` with its targets, `later`, `value`, `used`, `time`).
 - **Which target a logged hit is on**, in time order: two logged hits that
   one replay landing stands for (one hit's key at one ms, twice in the log)
   are on two targets while there are targets for both; a capped hit kills
@@ -608,11 +615,11 @@ targets.ts):
   records every hit that deals damage).
 - **The totals:** a replay landing counts once for each logged hit on
   another target that it stands for (9c6e's second Wanderer: "a landing a
-  teammate's hit's"), each at its own primary reading, where that hit's
-  value fits its target's state: a twin no state fits stays log-only
-  (`targets-ungated` counts it too: 7b54 −3.3 → +21.5%, its 47.2–48.1 s
-  combo read ×1.26 high on every slug, 9c6e −11.3 → +7.4%; the row's mean
-  8.3 → 13.1%, measured 2026-11-27 with the twins above).
+  teammate's hit's"), each at its own primary reading (a kill at no more
+  than its capped value), whether or not that hit's value fits its
+  target's state (round 37; `targets-gated`, the default until then,
+  counts only a twin that fits or killed its target: the row's log-only
+  1.9 → 6.5%).
 - **A firing the log shows by its hit's value** (2026-12-01,
   valuefirings.ts): a kit trigger on a decorated hit (a dive) whose hit the
   log keys like one of its operator's skill hits, logged where no
