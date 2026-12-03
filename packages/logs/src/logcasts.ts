@@ -1563,7 +1563,13 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
         // rule read the first two as one slug's two flurries, the 17.27 s pair as the mangle and its twin, and the 17.75 s
         // mangles opened a second cast: 50 SP spent twice).
         const timeDue = cur && next && cur.slots?.[cur.index] ? msOf(next.frame - (cur.slots[cur.index] as Slot).frame) : 0;
-        const byTime = several && cur !== undefined && !used && !byValue && h.t === cur.last.t && timeDue > ON_TIME_MS && ON_TIME_MS - worldMs(h.t - ON_TIME_MS, h.t, stops) < 1 && alikeValue(h, cur.last, critFactor);
+        // Of any value where the next slot is the same kit hit again (a series: a field's ticks), whose value can't tell
+        // the next slot from a twin, so the time alone does, and two targets' states may differ by more than
+        // SAME_VALUE_TOLERANCE (9c6e97486a9d 54.63 / 54.95 s: Typhoeus's Barrage Array's first two ticks on two
+        // Wanderers, 554 and 785, read as four slots: the array's 18 ticks ran out two early and its last two opened a
+        // combo 9.9 s before its cooldown, whose Sign conversion gave an arrow the game hadn't). split:series-twins
+        const series = cur?.slots?.[cur.index] !== undefined && next !== undefined && next.hits.every((k) => (cur.slots?.[cur.index] as Slot).hits.includes(k)); // split:series-twins
+        const byTime = several && cur !== undefined && !used && !byValue && h.t === cur.last.t && timeDue > ON_TIME_MS && ON_TIME_MS - worldMs(h.t - ON_TIME_MS, h.t, stops) < 1 && (alikeValue(h, cur.last, critFactor) || series); // split:series-twins
         const batch = several && cur && !used && !byValue && !byTime && h.t === cur.last.t && !nextDiffers(cur) ? twinInBatch(cur, h) : null;
         const later = several && cur && used && cur.cast.kind === "combo" && h.t > cur.last.t && h.t - cur.last.t <= TWIN_LATER_MS && !nextByValue(cur, h) && alikeValue(h, cur.last, critFactor) && !eventsOf(groups.find((x) => x.id === cur.cast.group) as Group).some((t) => t > cur.last.t && t <= h.t);
         // A used-up cast's landing one ms after its last is at its ms in such a fight: the log splits a batch across two ms
