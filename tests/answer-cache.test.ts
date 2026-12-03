@@ -9,7 +9,7 @@ import { ENGINE_ASSUMPTIONS, traceReadings } from "@efsim/engine";
 import { readDevFixture, snapshotEntry } from "@efsim/logs";
 import { answerCache, blobId, jobFormat, treeCodeKey } from "../scripts/answer-cache.ts";
 import { ANSWER_FORMAT, JOB_FORMATS, WORKER_BLOB } from "../scripts/measure-format.ts";
-import { enemyMatches, enemyReach, kitReach, lastMovedLogs, LONG_WAIT_MS, narrowerLines, readingReachLine, teamReaches } from "../scripts/measure.ts";
+import { enemyMatches, enemyReach, kitReach, lastMovedLogs, LONG_WAIT_MS, namedLogs, narrowerLines, readingReachLine, readVariantLines, readVariants, smallMeasure, teamReaches } from "../scripts/measure.ts";
 
 const dirs: string[] = [];
 const temp = (tag: string) => {
@@ -120,6 +120,24 @@ describe("a reading variant's logs", () => {
 
   it("says what it measured as counts and assumption ids", () => {
     expect(readingReachLine(["window-reaction"], 106, 5, 1, 0)).toBe("its readings (window-reaction) are read by the plain run of 5 of 106 log(s): measured on those (1 of them hold-outs, counted only), the other 101 the plain tree's (a reading never read runs the very same replay and check)");
+  });
+
+  // Round 33 (the round-35-several-targets report point 1): every other reading of what the named logs' plain run read.
+  it("--variants-read-by: a variant per other reading of each assumption read, from the run's own reading", () => {
+    const known = [
+      { id: "a-x", default: "one", readings: { one: "", two: "", three: "" } },
+      { id: "b-y", default: "on", readings: { on: "", off: "" } },
+      { id: "c-z", default: "p", readings: { p: "", q: "" } },
+    ];
+    const reads = new Map([["l1", ["b-y", "a-x"]], ["l2", ["a-x", "old-id"]]]);
+    expect(readVariants(reads, { "b-y": "off" }, known)).toEqual({ ids: ["a-x", "b-y", "old-id"], variants: ["a-x=three", "a-x=two", "b-y=on"], unregistered: ["old-id"] });
+    expect(readVariantLines([{ text: "a-x=two", moved: ["6339 better"] }, { text: "b-y=on", moved: [] }], ["6339"])).toEqual([
+      "Readings read by 6339, each other reading against the plain tree (--variants-read-by; a reading kept by an argument a later change broke moves a log here):",
+      "  a-x=two: 6339 better",
+      "  b-y=on: moves none of them",
+    ]);
+    expect(namedLogs({ logs: ["a,b"], "variants-read-by": ["c"] })).toEqual(["a", "b", "c"]);
+    expect(smallMeasure(["--variants-read-by", "6339,7b54"])).toContain("2 log(s)");
   });
 });
 

@@ -117,7 +117,7 @@ const NOT_PRINTERS: Record<string, string> = {
   narrowerLines: "the development logs its caller passes (a kit's reach)", kitPatchProblem: "a patch's problem", treeKitProblem: "a kit file's problem",
   holdChanges: "the development logs its caller passes", partChanges: "the development logs its caller passes", pinChange: "one unit", modifierChange: "one hit", patchProblem: "a patch's problem", pinRefs: "refs", splitBaseDefault: "a commit", enemyMatches: "a boolean", enemyReach: "enemy ids from a diff", finishedLines: "the summary lines its caller passes (written by the printers above)", crossHunkNames: "the parts its caller passes (the hold-out fixtures part left out)",
   dataPartsLine: "the compiled data's part names (sections and kits), no log", parseReadings: "readings",
-  lastMovedLogs: "development keys from moved.json (MovedRecord.moved: the hold-outs as a count)",
+  lastMovedLogs: "development keys from moved.json (MovedRecord.moved: the hold-outs as a count)", namedLogs: "options", readVariants: "assumption ids and readings, no key", readVariantLines: "the development logs its caller passes (--variants-read-by names development logs only: selectLogs refuses a hold-out)",
 };
 
 describe("the hold-outs' blindness over every printing function (accuracy.ts, measure.ts)", () => {
