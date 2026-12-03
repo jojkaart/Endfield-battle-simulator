@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { checkLog, engineHits, logBuffReplay, readLogFixture, verdictCounts } from "@efsim/cli";
-import { baseBreakdown, filterRecords, formatRecord, hitRecords, layerLines, layerRows, listedSincesOf, zoneDifference, type HitRecord } from "../packages/logs/src/hitexport.ts";
+import { baseBreakdown, filterRecords, formatRecord, hitRecords, layerCastLines, layerLines, layerRows, listedSincesOf, zoneDifference, type HitRecord } from "../packages/logs/src/hitexport.ts";
 import type { ActiveBuff, KitHit, LandingInputs } from "@efsim/engine";
 import { devFixtures, readDevFixture, resolveFixture, shortId } from "../packages/logs/src/logs.ts";
 import { ROOT } from "./logverdicts.ts";
@@ -206,5 +206,19 @@ describe("layerRows", () => {
     expect(rows.map((r) => [r.listed, r.replay, r.implied === null ? null : Number(r.implied.toFixed(2))])).toEqual([[9, 4, 5], [9, 4, 4]]);
     const lines = layerLines(rows, "o:w", "g");
     expect(lines.at(-1)).toBe("  listed  9:     2 hit(s), the replay's layers median 4, implied 4:1 5:1");
+  });
+
+  // Round 33 (the round-35-order report point 4; the round-34-several-targets report point 2).
+  it("says `listing n` where the check read an unjudged kit buff's layers from the listing, and groups by cast", () => {
+    const fromLog = (value: number): HitRecord => {
+      const r = record(value, 1200, 0, ["g ×4"]) as unknown as { landing: { modifiers: unknown[]; cast?: number } };
+      r.landing.modifiers = Array.from({ length: 4 }, () => ({ source: "log buff g", zone: "atk", value: 0.05 }));
+      r.landing.cast = 7;
+      return r as unknown as HitRecord;
+    };
+    const rows = layerRows([fromLog(1200), fromLog(1200)], "o:w", "g");
+    expect(rows.map((r) => [r.replay, r.listing])).toEqual([[0, 4], [0, 4]]);
+    expect(layerLines(rows, "o:w", "g")[2]).toContain("listing 4  implied 4.00");
+    expect(layerCastLines(rows, "o:w")[1]).toBe("zmdlogs-0eef2474a26f  t=1000  a  a_attack1 (cast 7)  2 hit(s)  listed 4  listing 4  implied 4.00  2 plain");
   });
 });
