@@ -20,13 +20,13 @@ const burst = (frame: number): Scheduled => ({ kind: "burst", frame, clock: "ene
 const enemyAction = (frame: number): Scheduled => ({ kind: "enemyAction", frame, clock: "enemy", act: "attack", target: "controlled", element: "physical" });
 
 /** The order a list's items run in (as advance picks them: the first by dueBefore, ties to the earlier in the list). */
-function runOrder(list: readonly Scheduled[]): Scheduled[] {
+function runOrder(list: readonly Scheduled[], orderAt?: Parameters<typeof dueBefore>[2]): Scheduled[] {
   const left = [...list];
   const out: Scheduled[] = [];
   while (left.length) {
     let i = 0;
     left.forEach((x, j) => {
-      if (dueBefore(x, left[i] as Scheduled)) i = j;
+      if (dueBefore(x, left[i] as Scheduled, orderAt)) i = j;
     });
     out.push(...left.splice(i, 1));
   }
@@ -50,6 +50,24 @@ describe("the order within a frame", () => {
     expect(runOrder([b1, a1, a2] as Scheduled[])).toEqual([a1, a2, b1]);
     const [x, y] = [action(5, { trigger: "x" }), action(5, { trigger: "y" })];
     expect(runOrder([y, x] as Scheduled[])).toEqual([y, x]);
+  });
+
+  // Round 35 (the backlog-after-round-34 point 2): a probe's order at a frame (TimelineScenario.orderAt).
+  it("puts a frame's listed operators first where a replay names an order there, after the logged ms and bars", () => {
+    const [b1, a1] = [hit(5, B, { hitId: "b1" }), hit(5, A, { hitId: "a1" })];
+    expect(runOrder([a1, b1], { 5: [B, A] })).toEqual([b1, a1]);
+    // Another frame's order, or none: the operator ID.
+    expect(runOrder([b1, a1], { 6: [B, A] })).toEqual([a1, b1]);
+    // An unlisted operator after the listed ones; actions and bursts by their owner and inflicter.
+    const c1 = hit(5, "op_c", { hitId: "c1" });
+    expect(runOrder([a1, b1, c1], { 5: ["op_c"] })).toEqual([c1, a1, b1]);
+    const [xa, xb] = [action(5, { owner: A, trigger: "x" }), action(5, { owner: B, trigger: "y" })];
+    expect(runOrder([xa, xb], { 5: [B] })).toEqual([xb, xa]);
+    // The logged ms and the bars still come first: an order at the frame doesn't undo the log's.
+    const [pa, pb] = [hit(5, A, { pinned: true, loggedMs: 160 }), hit(5, B, { pinned: true, loggedMs: 170 })];
+    expect(runOrder([pb, pa], { 5: [B, A] })).toEqual([pa, pb]);
+    const [qa, qb] = [hit(5, A, { pinned: true, loggedMs: 160, loggedOrder: 0 }), hit(5, B, { pinned: true, loggedMs: 160, loggedOrder: 1 })];
+    expect(runOrder([qb, qa], { 5: [B, A] })).toEqual([qa, qb]);
   });
 });
 

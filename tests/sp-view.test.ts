@@ -63,6 +63,13 @@ describe("zmdlogs replay: TOPUP and --sp (0eef's and 79cc's openings)", () => {
     expect(text).toMatch(/SP {5}−100\.0 Si normal_skill: the team's SP 600\.0 after/);
   });
 
+  it("c28e's Tower 25: the stage's 10 SP at each combo is a grant at the cast, no spend (the round-37-stage report point 3)", () => {
+    const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-c28e9ea4f0fe.json"));
+    const text = replayView(data, fx, { from: 2000, to: 3200, sp: true });
+    expect(text).toMatch(/2\.37 {2}SP {5}\+10\.0 stage grant at Tangtang's cast \(stage team buff, after the cast's spend\)/);
+    expect(text).not.toMatch(/SP {5}−\S+ \S+ combo_skill/);
+  });
+
   it("af7c: a pre-fight press (a cast at frame −30) is sampled at 0, not a step back (2026-12-01: --sp threw)", () => {
     const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-af7ca2c6337c.json"));
     const text = replayView(data, fx, { to: 6000, sp: true });

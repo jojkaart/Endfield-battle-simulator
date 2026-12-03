@@ -71,6 +71,16 @@ describe("a number shield's SP", () => {
     expect(text.split("\n").filter((l) => / broken /.test(l)).length).toBe(shieldBreaks((logBuffReplay(data, fx).replay.targets as { assignment: Parameters<typeof shieldBreaks>[0] }).assignment).length);
   }, 60_000);
 
+  it("names the hits the applier rule moved (HitTarget.applied: 7b54's 29.50 s Si battle skill; the backlog-after-round-34 point 3)", () => {
+    const fx = (devFixtures({ ids: ["7b54"] })[0] as { fx: Parameters<typeof targetsView>[1] }).fx;
+    const assignment = (logBuffReplay(data, fx).replay.targets as { assignment: { of: ReadonlyMap<LogHit, HitTarget> } }).assignment;
+    const moved = [...assignment.of].filter(([, x]) => x.applied);
+    expect(moved.map(([h, x]) => [h.t, h.operator, x.applied?.from !== x.target])).toEqual([[29499, "chr_0036_jsspsi", true]]);
+    const text = targetsView(data, fx);
+    expect(text).toMatch(/^1 hit\(s\) moved by the applier rule/m);
+    expect(text).toMatch(/^ {2}29\.50 {2}Si {2}chr_0036_jsspsi_normal_skill_abilityrange_1 {2}\d+ {2}T\d+ -> T\d+$/m);
+  }, 60_000);
+
   it("pays each Hard 33 log's logged casts (no TOPUP left)", () => {
     for (const { short, fx } of devFixtures({ ids: ["6339", "7b54", "f574"] })) {
       const { replay } = logBuffReplay(data, fx);

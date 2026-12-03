@@ -85,7 +85,10 @@ export function targetsAgainst(fx: LogFixture, a: TargetAssignment, b: TargetAss
     const hb = kb.get(k);
     const tb = hb !== undefined ? b.of.get(hb)?.target : undefined;
     if (ta === undefined || match.get(ta) === tb) continue;
-    moved.push(`  ${s(h.t)}  ${h.operator}  ${h.event}  ${h.value}  T${ta} -> ${tb !== undefined ? `T${tb}` : "none"}${tb !== undefined && [...match].some(([p, q]) => q === tb && p !== ta) ? ` (plain's T${[...match].find(([, q]) => q === tb)?.[0]})` : ""}`);
+    // Where targets.ts appliedHitTargets moved it, on either side (HitTarget.applied).
+    const [pa, pb] = [a.of.get(h)?.applied, hb !== undefined ? b.of.get(hb)?.applied : undefined];
+    const applied = [pa ? `plain: applied, from T${pa.from}` : "", pb ? `${label}: applied, from T${pb.from}` : ""].filter(Boolean).join("; ");
+    moved.push(`  ${s(h.t)}  ${h.operator}  ${h.event}  ${h.value}  T${ta} -> ${tb !== undefined ? `T${tb}` : "none"}${tb !== undefined && [...match].some(([p, q]) => q === tb && p !== ta) ? ` (plain's T${[...match].find(([, q]) => q === tb)?.[0]})` : ""}${applied ? ` [${applied}]` : ""}`);
   }
   out.push(`${moved.length} hit(s) on another target than their matched one${moved.length ? ":" : ""}`, ...moved);
   return out;
@@ -127,5 +130,9 @@ export function targetsView(data: GameData, fx: LogFixture, opts: { readonly ass
     const off = hp !== undefined ? `${`${sum - hp >= 0 ? "+" : ""}${Math.round(sum - hp)}`.padStart(8)}  ` : "";
     out.push(`  T${String(t.target).padEnd(5)}  ${s(t.first).padEnd(8)}  ${s(t.last).padEnd(8)}  ${kill.padEnd(16)}  ${String(t.hits).padStart(4)}  ${String(sum).padStart(6)}  ${off}${shield}${who}`);
   }
+  // The hits the applier rule moved (targets.ts appliedHitTargets, HitTarget.applied; the backlog-after-round-34 point 3).
+  const applied = [...assignment.of].filter(([, x]) => x.applied).sort(([p], [q]) => p.t - q.t);
+  out.push(`${applied.length} hit(s) moved by the applier rule (targets.ts appliedHitTargets: its landing applied an enemy-side kit buff the later hits show the other target had)${applied.length ? ":" : ""}`);
+  for (const [h, x] of applied) out.push(`  ${s(h.t)}  ${name(h.operator)}  ${h.event}  ${h.value}  T${x.applied?.from} -> T${x.target}`);
   return out.join("\n");
 }

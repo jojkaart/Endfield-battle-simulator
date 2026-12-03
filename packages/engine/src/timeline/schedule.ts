@@ -1,7 +1,7 @@
 // The scheduled list (TimelineState.scheduled): one pass each to shift a clock, end a cast and jump on a cast's
 // timeline, for every kind of item alike (docs/design/timeline.md "Order within a frame").
 
-import type { Clock, Scheduled, TimelineState } from "./state.ts";
+import type { Clock, Scheduled, TimelineScenario, TimelineState } from "./state.ts";
 
 /**
  * The order of what's due at one frame (docs/design/timeline.md "Order within a frame"): each step runs once everything before
@@ -22,9 +22,10 @@ import type { Clock, Scheduled, TimelineState } from "./state.ts";
  * 11. auto         teammates' own basic attacks (teammates.ts): once the frame's own casts' effects are in
  *
  * Within a step at one frame: a replay's pinned landings by their logged ms, then at one ms by the log's Stagger bars
- * (loggedOrder); hits (and teammates' attacks) by their operator's ID (an arbitrary order the game's isn't known to
- * follow: the logs' batches follow neither it nor the team's order nor the casts'; it keeps a hit's order apart from the
- * team's order), then everything in the order it was scheduled (`dueBefore`).
+ * (loggedOrder); then, where a replay names an order at that frame (TimelineScenario.orderAt: a probe's, never a
+ * simulation's), the operators it lists first; hits (and teammates' attacks) by their operator's ID (an arbitrary order
+ * the game's isn't known to follow: the logs' batches follow neither it nor the team's order nor the casts'; it keeps a
+ * hit's order apart from the team's order), then everything in the order it was scheduled (`dueBefore`).
  *
  * A trigger without a delay is no scheduled item: it acts inside the step of the event that fired it (a hit's trigger
  * after that hit, before the frame's later hits, a same-skill KitHit at the frame listed after it included);
@@ -40,10 +41,24 @@ export function stepOf(x: Scheduled): Step {
 }
 
 /**
- * Whether a scheduled item runs before another (both due): the earlier frame, else the earlier step (IN_FRAME), else
- * for two hits the lower operator ID; else neither does, and the one scheduled first (earlier in the list) runs first.
+ * An order a replay names per frame (TimelineScenario.orderAt): frame → the operators whose items of a step at that
+ * frame go first, in that order, before the operator ID decides (round 35, the backlog-after-round-34 point 2: a
+ * probe flipped a batch by rewriting the fixture's logged ms, which an unpinned landing hasn't).
  */
-export function dueBefore(a: Scheduled, b: Scheduled): boolean {
+export type OrderAt = NonNullable<TimelineScenario["orderAt"]>;
+
+/** Whose a scheduled item is, for OrderAt: a hit's, an energy grant's, a jump's or an attack's operator, an action's owner, a burst's inflicter. */
+function itemOperator(x: Scheduled): string | undefined {
+  return x.kind === "action" ? x.owner : x.kind === "burst" ? x.event.operator : x.kind === "enemyAction" ? undefined : x.operator;
+}
+
+/**
+ * Whether a scheduled item runs before another (both due): the earlier frame, else the earlier step (IN_FRAME), else
+ * pinned landings by their logged ms and Stagger bars, else by `orderAt` at the frame (its operators first, in its
+ * order), else for two hits the lower operator ID; else neither does, and the one scheduled first (earlier in the list)
+ * runs first. Without `orderAt` (every simulation, and the replay unless a probe names one), the order is as before.
+ */
+export function dueBefore(a: Scheduled, b: Scheduled, orderAt?: OrderAt): boolean {
   if (a.frame !== b.frame) return a.frame < b.frame;
   const ra = IN_FRAME_RANK[stepOf(a)];
   const rb = IN_FRAME_RANK[stepOf(b)];
@@ -54,6 +69,16 @@ export function dueBefore(a: Scheduled, b: Scheduled): boolean {
   // At one logged ms (a batch of hits up to ~100 ms apart), in the order the log's Stagger bars give (c4f307cd039a at
   // 7049 ms: Estella's combo shatters the Solidification before Chen Qianyu's combo, his ID lower).
   if (a.loggedOrder !== undefined && b.loggedOrder !== undefined && a.loggedOrder !== b.loggedOrder) return a.loggedOrder < b.loggedOrder;
+  // A probe's order at the frame (TimelineScenario.orderAt): the operators it lists first, in its order.
+  const first = orderAt?.[a.frame];
+  if (first) {
+    const rank = (x: Scheduled) => {
+      const i = first.indexOf(itemOperator(x) ?? "");
+      return i < 0 ? first.length : i;
+    };
+    const [ia, ib] = [rank(a), rank(b)];
+    if (ia !== ib) return ia < ib;
+  }
   // Hits, and teammates' attacks, by their operator's ID (not the team's order).
   return ((a.kind === "hit" && b.kind === "hit") || (a.kind === "auto" && b.kind === "auto")) && a.operator < b.operator;
 }

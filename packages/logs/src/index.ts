@@ -14,6 +14,7 @@ export * from "./logs.ts";
 export * from "./zmdraw.ts";
 export * from "./stage.ts";
 export * from "./logcasts.ts";
+export * from "./twins.ts";
 export * from "./logeffects.ts";
 export * from "./hitvalues.ts";
 export * from "./holds.ts";

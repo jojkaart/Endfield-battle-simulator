@@ -13,6 +13,7 @@ import { ultimateEventRead } from "./ultimateevent.ts";
 import { batchTargets, DEFAULT_AT_ONCE, readsTargets, type BatchHit } from "./targets.ts";
 import { fixtureData } from "./fixturedata.ts";
 import { triggerValueHits, valueFirings } from "./valuefirings.ts";
+import { alikeValue, critFree, twinMiss, twinRule, usedUp, type BatchPlace, type TwinContext, type TwinMiss } from "./twins.ts";
 
 /**
  * A logged cast whose next landing comes later than the key's landings span
@@ -25,7 +26,7 @@ export const CAST_SLACK_MS = 1000;
 const NOT_JOINED_NEAR_MS = 3000;
 
 /** A cast's next landing of a key logged this close to its slot's frame (from the key's first landing) is that landing (ms). */
-const ON_TIME_MS = 150;
+export const ON_TIME_MS = 150;
 /**
  * How much earlier than its first landing's a cast's delayed landing must put its start to move it (ms; delayedStarts):
  * past the log's flush grain, so that shots 1-4, whose bursts the log gives 0.26-0.46 s after their arrows (10 frames:
@@ -557,7 +558,7 @@ interface Group {
 }
 
 /** One landing slot of a key: the kit hits it can be (alternatives at one frame), the likeliest first. */
-interface Slot {
+export interface Slot {
   /**
    * The frame the slot's landing is logged at in its cast (loggedFrames): the kit frame of its damage, and for a delayed
    * hit (KitHit.enemyDelay: a burst its arrow's hit creates) that frame plus the delay, not the kit frame alone.
@@ -694,6 +695,11 @@ export interface PlacedHit {
   readonly sameAs?: LogHit;
   /** The rule that made it sameAs (PlacedTwin; `zmdlogs casts --choices` prints it). */
   readonly twin?: PlacedTwin;
+  /**
+   * A hit no twin rule took: the rules within its reach and the conditions that failed (twins.ts twinMiss). Only in a
+   * placement asked to explain its twins (placeHits' `explainTwins`: `zmdlogs casts --choices`), never the default.
+   */
+  readonly twinMiss?: TwinMiss;
   /** Why it joined a cast placed before it rather than open one (absent: it opened its cast, or the realignment moved it): PlacedJoin. */
   readonly joined?: PlacedJoin;
 }
@@ -1123,9 +1129,14 @@ function exactSlots(g: Group, key: string): boolean {
  *
  * ultimateOverlaps lists the ultimate stops still overlapping after pass 3 (tests/logcasts-stops.test.ts pins them).
  */
-export function placeHits(data: GameData, fx: LogFixture, assume?: Readings): Placement {
+export function placeHits(data: GameData, fx: LogFixture, assume?: Readings, options: PlacementOptions = {}): Placement {
   data = fixtureData(data, fx);
-  return placementPasses(data, fx, assume).placed;
+  return placementPasses(data, fx, assume, options).placed;
+}
+
+/** What a placement records beyond its decisions: `explainTwins`, each hit's twin miss (PlacedHit.twinMiss). */
+export interface PlacementOptions {
+  readonly explainTwins?: boolean;
 }
 
 /**
@@ -1133,13 +1144,13 @@ export function placeHits(data: GameData, fx: LogFixture, assume?: Readings): Pl
  * the rules over the settled one. `assume`: the run's readings (the holds at the log's Stagger breaks: engine
  * assumptions break-hold, break-hold-place), as the replay's.
  */
-export function placementPasses(data: GameData, fx: LogFixture, assume?: Readings): { readonly first: Placement; readonly second: Placement; readonly placed: Placement } {
+export function placementPasses(data: GameData, fx: LogFixture, assume?: Readings, options: PlacementOptions = {}): { readonly first: Placement; readonly second: Placement; readonly placed: Placement } {
   data = fixtureData(data, fx);
-  const firstPlacement = placeWith(data, fx, [], assume);
+  const firstPlacement = placeWith(data, fx, [], assume, options.explainTwins);
   // The placed casts' stops cut at their resets, and the unplaced cast events' stops as they are: an event's time is the
   // press, not the cast, so its reset is no time to cut at (1cd1657bc305: Arcane's combo event at 34.70 s, cast at
   // 35.70 s; cutting Typhoeus's combo at the event's frame 9 moved his basics there, plain 182 → 177: round 7's measure).
-  const second = placeWith(data, fx, passStops(data, fx, firstPlacement), assume);
+  const second = placeWith(data, fx, passStops(data, fx, firstPlacement), assume, options.explainTwins);
   const placed = delayedStarts(data, inTurn(data, fx, second));
   return { first: firstPlacement, second, placed: { ...placed, merge: ultimateMerge(data, placed.casts) } };
 }
@@ -1270,7 +1281,7 @@ function heldBreaks(fx: LogFixture, stops: readonly TimeStop[], others: readonly
   return breakStops(fx, stops, assume, others).filter((b) => !combos.some((s) => b.start >= s.start && b.start <= s.start + s.scales.findLastIndex((x) => x < 1)));
 }
 
-function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], assume: Readings | undefined): Placement {
+function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], assume: Readings | undefined, explain = false): Placement {
   const hits = new Map<LogHit, PlacedHit>();
   const casts: LoggedCast[] = [];
   const realign: RealignRecord[] = [];
@@ -1387,7 +1398,7 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
       //      joins never pays for it);
       //   2. the running cast `cur` and what ends it: elapsed, next, onTime, superseded (and valueKept, which asks
       //      openChoice), entityLate, toCome, pressed, the channel's end (pastChannel);
-      //   3. the same slot on another target (a twin: used, byValue, byTime, batch, later) and the join to `cur`
+      //   3. the same slot on another target (a twin: twins.ts twinRule) and the join to `cur`
       //      (sameUltimate, paced): `continue` when either takes the hit;
       //   4. a new cast or a join to one another key opened (openChoice's answer, joinable, jumpedFirst).
       // A new rule that compares staying with opening asks a memoized answer of a later stage as openChoice does,
@@ -1523,81 +1534,31 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
         const ultimateBetween = cur !== undefined && (fx.casts ?? []).some((c) => c.t > cur.last.t && c.t <= h.t && data.kits.operators[c.operator]?.skills.find((s) => s.skillId === c.skill)?.kind === "ultimate"); // split:channel-end
         const pastSlack = !onWorld && elapsed > channelEnd + CHANNEL_SLACK_MS; // split:channel-end
         const pastChannel = !ultimateBetween && (pastSlack || (pressedBetween && channelElapsed > channelEnd + ON_TIME_MS)); // split:channel-end
-        // Stage 3: the same slot on another target (a twin), else the join to the running cast.
-        // A cast whose landings of the key are all known (exactSlots) and all logged already: another is a new cast, however
-        // soon (Typhoeus's hover shots, 0.6 s apart under one key, were one cast with one landing: every second shot unlanded).
-        const used = cur?.exact === true && cur.slots !== null && cur.index + 1 >= cur.slots.length;
-        // Its landings all logged, another at its last one's time is that landing on a second enemy (9c6e97486a9d: two
-        // targets, two hits per Typhoeus shot, were two shots each, which ended her hovers early): the same slot. So is one
-        // at its last one's time whose value is that landing's and not the next slot's (sameByValue: 9c6e's Liino combo
-        // at 47.72 s, hit 1 on both enemies, 6368 and 6035, took the second for hit 2 and her 48.49 s hit 2 for a new
-        // combo's hit 1; 40d9a3c1da37's Si combo slashes, which the log batches at one ms, are alike in value, undecided).
-        // Not one whose value, both of known crit, is a next cast's first landing's and not the same landing's
-        // (nextByValue): 9a8097fcf351 34.94 s, Si's 25.00 s combo's final, 349,888, and her 32.51 s combo's first slash,
-        // 28,396; taken for the final on a second enemy, the slash's cast lost it.
-        // In a fight read per target (several-targets), where value can't tell a twin from the next slot (its multiplier
-        // alike: Si's combo slashes), the batch's targets do (twinInBatch: 7b54 15.60 s, 2 slashes × 4 slugs took eight of
-        // the ten slash slots, the final's slot two slugs' slashes, and a second combo was opened for the rest); a used-up
-        // combo's landing a flush after its last is its last landing on another target (7b54 16.48 s: the final on a third
-        // slug, 125 ms after two slugs' finals, opened a combo the log has no event for). Combos only: the log has an event
-        // for each, and a basic attack's, a battle skill's or a trigger's next landing a flush later is a new cast's (9c6e:
-        // Typhoeus's shots and arrows, Ardelia's attack 3, Liino's ultimate beats, taken for twins: with the batch rule on
-        // landing-long batches, plain 314 → 312, mismatch 33 → 44).
-        // In such a fight a slot's multipliers over event counts (nominalScales' ranges: Si's combo final) tell it too.
-        const byValue = cur !== undefined && h.t === cur.last.t && (sameByValue(cur, h) || (several && nextDiffers(cur) && alikeValue(h, cur.last, critFactor)));
-        // So do two kills of one key within a flush (TWIN_LATER_MS), of one value before the caps (at one known crit, or
-        // the crit the operator's crit factor above the other): a target dies once, so they are two targets, and one value
-        // is one landing's (63398339803e 11.31 s: Si's combo final, 121,248 on two slugs, capped at 117,149 and 98,788,
-        // the first had taken a slash's slot; 9c6e97486a9d 95.58 / 95.60 s: Typhoeus's burst, 89,124 and its crit 133,686
-        // on two Wanderers, the second a landing of its own the replay didn't land). split:kill-twins
-        const uncappedOf = (x: LogHit) => (x.uncapped !== undefined && x.uncapped !== null && x.uncapped > x.value ? x.uncapped : null); // split:kill-twins
-        const [ku, kl] = [uncappedOf(h), cur ? uncappedOf(cur.last) : null]; // split:kill-twins
-        const oneValue = ku !== null && kl !== null && h.crit !== null && cur?.last.crit !== null && cur !== undefined && (h.crit === cur.last.crit ? Math.abs(ku - kl) <= Math.max(1, 0.002 * Math.max(ku, kl)) : Math.abs(Math.log((h.crit ? ku / kl : kl / ku) / critFactor)) <= Math.log(1.02)); // split:kill-twins
-        const killTwin = several && cur !== undefined && !byValue && h.t >= cur.last.t && h.t - cur.last.t <= TWIN_LATER_MS && oneValue; // split:kill-twins
-        // Nor where the next slot is due later than the slot's landing by more than ON_TIME_MS (the log flushes its hits
-        // about every 100 ms and at a stop's end: castassembly.ts batchOrder) and no stop, the operator's own included,
-        // holds the world in the ON_TIME_MS before the ms (a stop ending there could have batched both landings at it):
-        // at the last landing's ms it is that landing on another target, alike in value (f57452bc1f02 16.98 s: Mi Fu's
-        // Trail and Mangle on two
-        // slugs, its flurries at frames 3 and 10 alike in value, 5181 twice at 16.98 s and twice at 17.27 s; the batch
-        // rule read the first two as one slug's two flurries, the 17.27 s pair as the mangle and its twin, and the 17.75 s
-        // mangles opened a second cast: 50 SP spent twice).
-        const timeDue = cur && next && cur.slots?.[cur.index] ? msOf(next.frame - (cur.slots[cur.index] as Slot).frame) : 0;
-        // Of any value where the next slot is the same kit hit again (a series: a field's ticks), whose value can't tell
-        // the next slot from a twin, so the time alone does, and two targets' states may differ by more than
-        // SAME_VALUE_TOLERANCE (9c6e97486a9d 54.63 / 54.95 s: Typhoeus's Barrage Array's first two ticks on two
-        // Wanderers, 554 and 785, read as four slots: the array's 18 ticks ran out two early and its last two opened a
-        // combo 9.9 s before its cooldown, whose Sign conversion gave an arrow the game hadn't). split:series-twins
-        const series = cur?.slots?.[cur.index] !== undefined && next !== undefined && next.hits.every((k) => (cur.slots?.[cur.index] as Slot).hits.includes(k)); // split:series-twins
-        const byTime = several && cur !== undefined && !used && !byValue && h.t === cur.last.t && timeDue > ON_TIME_MS && ON_TIME_MS - worldMs(h.t - ON_TIME_MS, h.t, stops) < 1 && (alikeValue(h, cur.last, critFactor) || series); // split:series-twins
-        const batch = several && cur && !used && !byValue && !byTime && h.t === cur.last.t && !nextDiffers(cur) ? twinInBatch(cur, h) : null;
-        const later = several && cur && used && cur.cast.kind === "combo" && h.t > cur.last.t && h.t - cur.last.t <= TWIN_LATER_MS && !nextByValue(cur, h) && alikeValue(h, cur.last, critFactor) && !eventsOf(groups.find((x) => x.id === cur.cast.group) as Group).some((t) => t > cur.last.t && t <= h.t);
-        // A used-up cast's landing one ms after its last is at its ms in such a fight: the log splits a batch across two ms
-        // (9c6e97486a9d 31.088 / 31.089 s: Typhoeus's burst on both Wanderers, the second a landing the replay didn't land). split:kill-twins
-        const usedNext = several && used && cur !== undefined && h.t === cur.last.t + 1 && !nextByValue(cur, h); // split:kill-twins
-        // A used-up basic cast's Final Strike landing again, alike in value, before any other cast of its operator: a Final
-        // Strike ends its chain, so a second one needs the chain's earlier steps first; it is the same strike reaching a
-        // second target, a projectile's later (e2dbb1c97dd6 11.86 / 12.25 s: Typhoeus's Power Shot on both Heavy Rams, its
-        // bursts on both at 12.56 s; aff7aade2f4a 23.13 / 23.19 s, the second killing its target, one burst; each opened a
-        // second floating_attack5, whose burst landed replay-only). split:final-twins
-        const finalAgain = several && used && cur !== undefined && cur.cast.kind === "basic" && h.t > cur.last.t && worldMs(cur.last.t, h.t, stops) <= CAST_SLACK_MS && (cur.slots?.[cur.index]?.hits ?? []).some((x) => x.finalStrike && x.events.includes(h.event)) && ![...opened.values()].flat().some(since) && alikeValue(h, cur.last, critFactor); // split:final-twins
-        // A used-up cast's delayed landing (a timer its hit starts on each target it reaches: KitHit.enemyDelay, the
-        // Power Shot's Nature burst) logged again before any other cast of its operator, while an earlier landing of the
-        // cast was logged on more targets than this slot so far: each target runs its own timer, so the landing comes
-        // once per target, not always at one ms, each at its own target's value (e2dbb1c97dd6 32.60 / 32.73 s: the 32.33 s
-        // Power Shot on both Heavy Rams, its burst killing one at 33,381 of 110,432 uncapped and 167,325 on the other 0.13
-        // s later, a landing the replay didn't land, 10.1% of the fight). split:delayed-twins
-        const perSlot = (c: LoggedCast) => { // split:delayed-twins
-          const n = new Map<string, number>(); // split:delayed-twins
-          for (const [x, p] of placed) if (p.cast === c) n.set(`${x.event}|${p.index}`, (n.get(`${x.event}|${p.index}`) ?? 0) + 1); // split:delayed-twins
-          return n; // split:delayed-twins
-        }; // split:delayed-twins
-        const delayedAgain = several && used && cur !== undefined && h.t > cur.last.t && worldMs(cur.last.t, h.t, stops) <= CAST_SLACK_MS && (cur.slots?.[cur.index]?.hits ?? []).some((x) => x.enemyDelay !== undefined && x.events.includes(h.event)) && ![...opened.values()].flat().some(since) && (perSlot(cur.cast).get(`${h.event}|${cur.index}`) ?? 0) < Math.max(0, ...perSlot(cur.cast).values()); // split:delayed-twins
-        if (cur && (((used && !nextByValue(cur, h)) || byValue) && h.t === cur.last.t || usedNext || killTwin || byTime || batch?.twin || later || finalAgain || delayedAgain)) {
-          const slot = cur.slots?.[cur.index];
-          const twin: PlacedTwin = (byValue || killTwin) && !usedNext ? { rule: "value" } : byTime ? { rule: "time", due: timeDue } : batch?.twin ? { rule: "batch", targets: batch.targets, batch: batch.size, by: batch.by } : later || finalAgain || delayedAgain ? { rule: "later" } : { rule: "used" };
-          placed.set(h, { cast: cur.cast, index: cur.index, hits: slot ? slot.hits : allHits(candidates, h.event), ...(slot ? { frame: slot.frame, ...(slot.at ? { at: slot.at } : {}) } : {}), sameAs: cur.last, twin });
-          continue;
+        // Stage 3: the same slot on another target (a twin: twins.ts twinRule, each rule's conditions and cases there),
+        // else the join to the running cast. `used`: the cast's landings of its key all known and all logged (usedUp).
+        const used = cur !== undefined && usedUp(cur);
+        // A hit no twin rule took: the rules within its reach and their failed conditions (`casts --choices`), when asked.
+        let missed: TwinMiss | null = null;
+        if (cur) {
+          let batch: BatchPlace | undefined;
+          const x: TwinContext = {
+            h,
+            cur,
+            several,
+            critFactor,
+            stops,
+            placed,
+            newerCast: () => [...opened.values()].flat().some(since),
+            castEvents: () => eventsOf(groups.find((g) => g.id === cur.cast.group) as Group),
+            inBatch: () => (batch ??= twinInBatch(cur, h)),
+          };
+          const { twin, held } = twinRule(x);
+          if (twin) {
+            const slot = cur.slots?.[cur.index];
+            placed.set(h, { cast: cur.cast, index: cur.index, hits: slot ? slot.hits : allHits(candidates, h.event), ...(slot ? { frame: slot.frame, ...(slot.at ? { at: slot.at } : {}) } : {}), sameAs: cur.last, twin });
+            continue;
+          }
+          if (explain) missed = twinMiss(x, held);
         }
         // An ultimate isn't cast again within its own action: a landing of its key within the skill's duration is the same
         // cast's while it has landings to come, whatever the operator did since (5082ceaffad1: Ardelia's sheep, which fly
@@ -1638,7 +1599,7 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
           const newer = superseded ? [...opened.values()].flat().filter(since).sort((a, b) => a.start - b.start)[0] : undefined;
           const inputs = { ...(newer ? { superseded: { skillId: newer.skillId, start: newer.start } } : {}), ...(overdue && next && head ? { overdue: elapsed - msOf(next.frame - head.frame) } : {}), ...(onItsWay ? { onItsWay: true as const } : {}) };
           const joined: PlacedJoin = { by: sameUltimate ? "same ultimate" : cooling && (superseded || pastChannel) && !valueKept ? "cooldown" : elapsed <= cur.span + CAST_SLACK_MS ? "span" : toCome ? "to come" : "paced", elapsed, ...(slot && head ? { due: msOf(slot.frame - head.frame) } : {}), ...(valueKept && !sameUltimate ? { value: true as const } : {}), ...inputs }; // split:value-bounds
-          placed.set(h, { cast: cur.cast, index: cur.index, hits: slot ? slot.hits : allHits(candidates, h.event), ...(slot ? { frame: slot.frame, ...(slot.at ? { at: slot.at } : {}) } : {}), joined });
+          placed.set(h, { cast: cur.cast, index: cur.index, hits: slot ? slot.hits : allHits(candidates, h.event), ...(slot ? { frame: slot.frame, ...(slot.at ? { at: slot.at } : {}) } : {}), joined, ...(missed ? { twinMiss: missed } : {}) });
           continue;
         }
         // Stage 4: a new cast, or a join to one another key opened.
@@ -1706,7 +1667,7 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
         current.set(h.event, { cast, first: h.t, last: h, index: firstIndex, head: firstIndex, span, longest, slots: onPath, exact: exactSlots(g, h.event), scales: g.scales, ranges: g.ranges });
         // A landing joined to a cast another key opened (joinDelayed, joinable): from the cast's start, against its frame.
         const via: PlacedJoin | undefined = joined === null ? undefined : { by: late ? "delayed" : "reach", elapsed: worldMs(cast.start, h.t, stops), ...(first ? { due: msOf(first.frame) } : {}) };
-        placed.set(h, { cast, index: firstIndex, hits: first ? first.hits : allHits(candidates, h.event), ...(first ? { frame: first.frame, ...(first.at ? { at: first.at } : {}) } : {}), ...(via ? { joined: via } : {}) });
+        placed.set(h, { cast, index: firstIndex, hits: first ? first.hits : allHits(candidates, h.event), ...(first ? { frame: first.frame, ...(first.at ? { at: first.at } : {}) } : {}), ...(via ? { joined: via } : {}), ...(missed ? { twinMiss: missed } : {}) });
       }
       return placed;
     };
@@ -1814,89 +1775,6 @@ function realignUltimates(placed: Map<LogHit, PlacedHit>, slotsOf: (c: LoggedCas
       placed.set(h, { ...rest, index: at[i] as number, hits: slot.hits, frame: slot.frame, ...(slot.at ? { at: slot.at } : {}) });
     });
   }
-}
-
-/**
- * Whether a landing logged at its cast's last landing's ms is that landing on a second enemy by its value (placeWith):
- * within SAME_VALUE_TOLERANCE of the last one's, and not within it of what the next slot's multiplier would make it
- * (nominalScale); crits and hits of unknown crit aside, and where a slot's multiplier is unknown, undecided (false).
- */
-function sameByValue(cur: { readonly last: LogHit; readonly index: number; readonly slots: readonly Slot[] | null; readonly scales: ReadonlyMap<KitHit, number> }, h: LogHit): boolean {
-  const here = cur.slots?.[cur.index];
-  const next = cur.slots?.[cur.index + 1];
-  if (h.t !== cur.last.t || h.crit !== false || cur.last.crit !== false || !here || !next) return false;
-  const a = here.hits.map((k) => cur.scales.get(k));
-  const b = next.hits.map((k) => cur.scales.get(k));
-  if ([...a, ...b].some((m) => m === undefined)) return false;
-  const r = Math.log((h.uncapped ?? h.value) / (cur.last.uncapped ?? cur.last.value));
-  const tolerance = Math.log(SAME_VALUE_TOLERANCE);
-  if (!Number.isFinite(r) || Math.abs(r) > tolerance) return false;
-  return !(b as number[]).some((y) => (a as number[]).some((x) => Math.abs(r - Math.log(y / x)) <= tolerance));
-}
-
-/**
- * A landing `h` at a used-up cast's last landing's ms whose value is a next cast's first landing's, not that landing's
- * again: both non-crits, the key's slot 0 and the last landing's slot differing in multiplier by more than
- * SAME_VALUE_TOLERANCE, and the two values in that ratio (within it), not alike (9a8097fcf351 34.94 s: Si's final and
- * her next combo's first slash, ×12 apart as their multipliers). Two enemies' values of one landing differ by their
- * debuffs, not by the slots' multipliers: 9c6e97486a9d's two targets, read by value alone (2026-11-27), lost 36 plain.
- */
-function nextByValue(cur: { readonly last: LogHit; readonly index: number; readonly slots: readonly Slot[] | null; readonly scales: ReadonlyMap<KitHit, number>; readonly ranges: ReadonlyMap<KitHit, readonly number[]> }, h: LogHit): boolean {
-  const here = cur.slots?.[cur.index];
-  const head = cur.slots?.[0];
-  if (h.crit !== false || cur.last.crit !== false || !here || !head || cur.index === 0) return false;
-  // Each hit's multipliers: its one nominal scale, else those of its value expression over event counts (nominalScales).
-  const of = (k: KitHit) => {
-    const one = cur.scales.get(k);
-    return one !== undefined ? [one] : cur.ranges.get(k);
-  };
-  const a = here.hits.map(of);
-  const b = head.hits.map(of);
-  if ([...a, ...b].some((m) => m === undefined)) return false;
-  const r = Math.log((h.uncapped ?? h.value) / (cur.last.uncapped ?? cur.last.value));
-  const tolerance = Math.log(SAME_VALUE_TOLERANCE);
-  if (!Number.isFinite(r) || Math.abs(r) <= tolerance) return false;
-  const [xs, ys] = [(a as (readonly number[])[]).flat(), (b as (readonly number[])[]).flat()];
-  return ys.some((y) => xs.some((x) => Math.abs(Math.log(y / x)) > tolerance && Math.abs(r - Math.log(y / x)) <= tolerance));
-}
-
-/** How close (×, either way) a second enemy's landing's value is to the first's (sameByValue): the enemies' own debuffs differ a little (9c6e ×0.95). */
-const SAME_VALUE_TOLERANCE = 1.25;
-
-/** How long after a used-up cast's last landing its landing on another target may be logged (placeWith's `later`: one log flush, about 100 ms; 7b54 16.48 s, 125 ms). */
-const TWIN_LATER_MS = 150;
-
-/**
- * Whether the cast's next slot's multipliers (its nominal scale, else those of its value expression over event counts,
- * as nextByValue reads them) are all known and none within SAME_VALUE_TOLERANCE of the current slot's: a hit's value
- * then tells a twin from the next slot, and placeWith's batch rule doesn't apply.
- */
-function nextDiffers(cur: { readonly index: number; readonly slots: readonly Slot[] | null; readonly scales: ReadonlyMap<KitHit, number>; readonly ranges: ReadonlyMap<KitHit, readonly number[]> }): boolean {
-  const here = cur.slots?.[cur.index];
-  const next = cur.slots?.[cur.index + 1];
-  if (!here || !next) return false;
-  const of = (k: KitHit) => {
-    const one = cur.scales.get(k);
-    return one !== undefined ? [one] : cur.ranges.get(k);
-  };
-  const a = here.hits.map(of);
-  const b = next.hits.map(of);
-  if ([...a, ...b].some((m) => m === undefined)) return false;
-  const tolerance = Math.log(SAME_VALUE_TOLERANCE);
-  const [xs, ys] = [(a as (readonly number[])[]).flat(), (b as (readonly number[])[]).flat()];
-  return !ys.some((y) => xs.some((x) => Math.abs(Math.log(y / x)) <= tolerance));
-}
-
-/** A logged hit's value with its crit taken out: one reading, or two for a hit of unknown crit (a crit's and a non-crit's). */
-function critFree(h: LogHit, critFactor: number): number[] {
-  const v = h.uncapped ?? h.value;
-  return h.crit === true ? [v / critFactor] : h.crit === false ? [v] : [v, v / critFactor];
-}
-
-/** Whether two logged hits' values are within SAME_VALUE_TOLERANCE of each other with their crits taken out (a hit of unknown crit either way). */
-function alikeValue(a: LogHit, b: LogHit, critFactor: number): boolean {
-  const tolerance = Math.log(SAME_VALUE_TOLERANCE);
-  return critFree(a, critFactor).some((x) => critFree(b, critFactor).some((y) => x > 0 && y > 0 && Math.abs(Math.log(x / y)) <= tolerance));
 }
 
 /**
