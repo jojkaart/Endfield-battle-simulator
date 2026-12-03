@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseTried, refreshTried, splitTried, touches, touchingText, TRIED_DIR, triedBase, triedDiffs } from "../scripts/tried.ts";
+import { newSource, parseTried, refreshTried, splitTried, touches, touchingText, TRIED_DIR, triedBase, triedDiffs } from "../scripts/tried.ts";
 
 describe("scripts/tried.ts", () => {
   const diffs = triedDiffs();
@@ -19,6 +19,16 @@ describe("scripts/tried.ts", () => {
     expect(touches(d, "replayrun.ts:placeWith")).toBeNull();
     expect(touches(d, "unlogged-tails")).toBe("its header");
     expect(touches(d, "logcasts.ts")).toBeNull();
+  });
+
+  // Round 33 (the round-35-freezes report point 3): a change already in a WIP commit, its Base the range's base.
+  it("takes a committed change with --commits <base>..<ref>, its Base the base", () => {
+    const ids: Record<string, string> = { HEAD: "h".repeat(40), abc: "a".repeat(40), def: "d".repeat(40) };
+    const r = (ref: string) => ids[ref] ?? `?${ref}`;
+    expect(newSource(undefined, r)).toEqual({ diffArgs: ["diff"], base: ids["HEAD"] });
+    expect(newSource("abc..def", r)).toEqual({ diffArgs: ["diff", ids["abc"], ids["def"]], base: ids["abc"] });
+    expect(newSource("abc..", r)).toEqual({ diffArgs: ["diff", ids["abc"], ids["HEAD"]], base: ids["abc"] });
+    expect(() => newSource("abc", r)).toThrow(/<base>\.\.<ref>/);
   });
 
   it("names round 19's tail diff for tailCuts (the episode)", () => {
