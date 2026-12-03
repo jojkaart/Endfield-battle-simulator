@@ -116,7 +116,7 @@ export const REPLAY_ASSUMPTIONS: readonly EngineAssumption[] = [
     default: "targets",
     readings: {
       one: "as one target: every target's debuffs on the replay's one enemy, a kill sheds them all (logged-purges `log-kills`), a kill gap holds the enemy away (the check until 2026-11-27)",
-      targets: "per target (packages/logs targets.ts): each logged hit on a target (a landing's twins on others, else the alive target its value fits), each its own debuffs and kill; the replay's enemy keeps the debuffs at kills and stays in a kill gap with targets left; a landing counts once per target its logged hits are on, each at its own reading (a kill at no more than its capped value), whether or not the hit's value fits its target's state (round 37)",
+      targets: "per target (packages/logs targets.ts): each logged hit on a target, each its own debuffs and kill; the replay's enemy keeps the debuffs at kills and stays in a kill gap with targets left; a landing counts once per target its logged hits are on (a kill at no more than its capped value), whatever their fit (round 37)",
       "targets-once": "as `targets`, but the totals count a landing once, as for one target (its logged hits on other targets log-only)",
       "targets-gaps-away": "as `targets`, but a kill gap holds the replay's enemy away whatever targets are left",
       "targets-gated": "as `targets`, but a landing counts on another target only where that logged hit's value fits its target's state or it killed its target (the default until round 37)",
