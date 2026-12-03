@@ -88,11 +88,12 @@ beside Si's, Ardelia's and Perlica's combos), the rule without a wider pairing w
 development 8 better, 7 worse, 3 mixed, plain 85.0 → 85.1%, mismatch 3.5 → 3.6%; hold-out 7 better, 3 worse, 3
 mixed, plain 76.1 → 76.3%, mismatch 8.9 → 9.0%; verified 40d9 better; earlier 9555 worse, abfd better. The worse:
 db87 (Laevatain's press before Si's combo now placed after it, a Yinglung Edge layer lost), 6a02 and c7dd (Corrosion
-a tick off near Si's combos), 802e, 2ffa, 8915, e989. Scoreboard (snapshots:update, docs/accuracy.md): development
-plain 85.0 → 85.1%, matched 93.4 → 93.2%, mismatch 3.5 → 3.6%, |damage error| 1.4%, within ±5% 62 → 61 (c28e 4.9 →
-5.7%, its plain 576 → 623); hold-out plain 76.1 → 76.3%, matched 88.7 → 88.6%, mismatch 8.9 → 9.0%, |damage error|
-4.1%, as other kit hit 68 → 65; verified as other kit hit 1 → 2; all but the hold-outs plain 85.2 → 85.3%, matched
-94.0 → 93.9%. smoke passed (advance.ts).
+a tick off near Si's combos), 802e, 2ffa, 8915, e989. Scoreboard (snapshots:update after merging main at c0e561e,
+the round's stages agent; docs/accuracy.md): development 10 better, 5 worse, 3 mixed, plain 85.0 → 85.1%, matched
+93.4 → 93.2%, mismatch 3.5 → 3.6%, |damage error| 1.3%, within ±5% 63 → 62 (c28e 4.9 → 5.7%, its plain 576 → 623);
+hold-out 6 better, 3 worse, 4 mixed, plain 76.1 → 76.3%, matched 88.7 → 88.6%, mismatch 8.9 → 9.0%, |damage error|
+4.0 → 4.1%, as other kit hit 68 → 65; verified |damage error| 1.5 → 1.4%, as other kit hit 1 → 2; all but the
+hold-outs plain 85.2 → 85.3%, matched 94.0 → 93.9%. smoke passed (advance.ts); team-ab: every team's fight unchanged.
 
 **Decisions:** kept the batch rule though seven development logs read worse: the later slashes, the explosion
 (ad7f) and the probe's −5 ms all say the old start was 8 frames late, and the losses read well only with the stop
