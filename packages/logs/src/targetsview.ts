@@ -9,17 +9,100 @@
 
 import type { GameData } from "@efsim/engine";
 import { logBuffReplay } from "./logcheck.ts";
-import { shieldBreaks, targetSpans } from "./targets.ts";
-import type { LogFixture } from "./zmdlogs.ts";
+import { shieldBreaks, targetSpans, type TargetAssignment, type TargetSpan } from "./targets.ts";
+import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { secondsText as s } from "./labels.ts";
 import { fixtureData } from "./fixturedata.ts";
 
-/** The lines of `zmdlogs targets` for one log. */
-export function targetsView(data: GameData, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>> } = {}): string {
+/**
+ * Two assignments' targets matched by what they are, not by their ids (round 33, the round-35-several-targets report
+ * point 2: the ids label one assignment, so one moved hit renumbered every target in a json diff): first by an equal
+ * logged kill, then the rest by the nearest first and last hit. Each of `a`'s targets to `b`'s, where one is left.
+ */
+export function matchTargets(a: readonly TargetSpan[], b: readonly TargetSpan[]): Map<number, number> {
+  const out = new Map<number, number>();
+  const taken = new Set<number>();
+  for (const x of a) {
+    const y = x.kill !== null ? b.find((t) => !taken.has(t.target) && t.kill === x.kill) : undefined;
+    if (y) {
+      out.set(x.target, y.target);
+      taken.add(y.target);
+    }
+  }
+  const far = (x: TargetSpan, y: TargetSpan) => Math.abs(x.first - y.first) + Math.abs(x.last - y.last);
+  for (const x of a) {
+    if (out.has(x.target)) continue;
+    const y = b.filter((t) => !taken.has(t.target)).sort((p, q) => far(x, p) - far(x, q))[0];
+    if (y) {
+      out.set(x.target, y.target);
+      taken.add(y.target);
+    }
+  }
+  return out;
+}
+
+/** A logged hit's key in a fight that two replays share (its time, operator, event and value, then its count among equals). */
+function hitKeys(of: ReadonlyMap<LogHit, unknown>): Map<string, LogHit> {
+  const seen = new Map<string, number>();
+  const out = new Map<string, LogHit>();
+  for (const h of [...of.keys()].sort((x, y) => x.t - y.t)) {
+    const base = `${h.t}|${h.operator}|${h.event}|${h.value}`;
+    const n = seen.get(base) ?? 0;
+    seen.set(base, n + 1);
+    out.set(`${base}#${n}`, h);
+  }
+  return out;
+}
+
+/**
+ * `zmdlogs targets <fixture> --against <id>=<r>`: the assignment under the reading against the plain one, matched by
+ * target (matchTargets): each matched pair, the hits whose matched target differs, and the targets whose logged
+ * damage moved (against severalTargets.hp where the fixture has it).
+ */
+export function targetsAgainst(fx: LogFixture, a: TargetAssignment, b: TargetAssignment, label: string): string[] {
+  const [sa, sb] = [targetSpans(a), targetSpans(b)];
+  const match = matchTargets(sa, sb);
+  const dealt = (x: TargetAssignment) => {
+    const m = new Map<number, number>();
+    for (const [h, t] of x.of) m.set(t.target, (m.get(t.target) ?? 0) + h.value);
+    return m;
+  };
+  const [da, db] = [dealt(a), dealt(b)];
+  const hp = fx.severalTargets?.hp;
+  const hp1 = (n: number) => (hp !== undefined ? ` (${n - hp >= 0 ? "+" : ""}${Math.round(n - hp)} against HP)` : "");
+  const out = [`${fx.id}: the check's targets, plain against ${label}, matched by a logged kill, else the nearest first and last hit (the ids label each assignment; matchTargets)`];
+  for (const x of sa) {
+    const y = match.get(x.target);
+    const before = Math.round(da.get(x.target) ?? 0);
+    const after = y !== undefined ? Math.round(db.get(y) ?? 0) : 0;
+    out.push(`  T${x.target} -> ${y !== undefined ? `T${y}` : "none"}  ${s(x.first)}-${s(x.last)}${x.kill !== null ? ` kill ${s(x.kill)}` : ""}  damage ${before}${hp1(before)}${after !== before ? ` -> ${after}${hp1(after)}` : " (same)"}`);
+  }
+  for (const y of sb) if (![...match.values()].includes(y.target)) out.push(`  none -> T${y.target}  ${s(y.first)}-${s(y.last)}  damage ${Math.round(db.get(y.target) ?? 0)}`);
+  const kb = hitKeys(b.of);
+  const moved: string[] = [];
+  for (const [k, h] of hitKeys(a.of)) {
+    const ta = a.of.get(h)?.target;
+    const hb = kb.get(k);
+    const tb = hb !== undefined ? b.of.get(hb)?.target : undefined;
+    if (ta === undefined || match.get(ta) === tb) continue;
+    moved.push(`  ${s(h.t)}  ${h.operator}  ${h.event}  ${h.value}  T${ta} -> ${tb !== undefined ? `T${tb}` : "none"}${tb !== undefined && [...match].some(([p, q]) => q === tb && p !== ta) ? ` (plain's T${[...match].find(([, q]) => q === tb)?.[0]})` : ""}`);
+  }
+  out.push(`${moved.length} hit(s) on another target than their matched one${moved.length ? ":" : ""}`, ...moved);
+  return out;
+}
+
+/** The lines of `zmdlogs targets` for one log (`against`: a reading's assignment against the plain one: targetsAgainst). */
+export function targetsView(data: GameData, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>>; readonly against?: Readonly<Record<string, string>> } = {}): string {
   data = fixtureData(data, fx);
   const { replay } = logBuffReplay(data, fx, Object.keys(opts.assume ?? {}).length ? { assume: opts.assume ?? {} } : undefined);
   const assignment = replay.targets?.assignment;
   if (!assignment) return `${fx.id}: the fight isn't read per target (no severalTargets mark, or a reading that reads one target): one target, the whole log`;
+  if (opts.against && Object.keys(opts.against).length) {
+    const other = logBuffReplay(data, fx, { assume: { ...(opts.assume ?? {}), ...opts.against } }).replay.targets?.assignment;
+    const label = Object.entries(opts.against).map(([k, v]) => `${k}=${v}`).join(", ");
+    if (!other) return `${fx.id}: under ${label} the fight isn't read per target`;
+    return targetsAgainst(fx, assignment, other, label).join("\n");
+  }
   const shielded = data.enemies[fx.enemy.id]?.numberShield !== undefined;
   const broke = new Map(shieldBreaks(assignment).map((b) => [b.target, b.t]));
   const name = (op: string) => data.operators[op]?.name ?? op.replace(/^chr_\d+_/, "");

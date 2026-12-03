@@ -2,6 +2,7 @@
 // report point 3; packages/logs/src/targetsview.ts).
 
 import { readDevFixture, targetsView } from "@efsim/logs";
+import { parseAssume } from "../../assume.ts";
 import { subcommand } from "./subcommand.ts";
 
 export default subcommand({
@@ -13,10 +14,15 @@ export default subcommand({
                                           how far off: a killed target's hits sum to its HP), who dealt them, and
                                           against number-shielded targets whether
                                           its first hit broke a shield (each 20 team SP in the replay)
+                [--against <id>=<r>]      Instead: the assignment under a reading against the plain one, its
+                                          targets matched by a logged kill, else the nearest first and last hit (the
+                                          ids label one assignment): each pair's damage, and the hits on another
+                                          target than their matched one; another commit: scripts/cli-ab.ts
 `,
-  options: {},
-  run: ({ args, data, assume }) => {
+  options: { against: { type: "string", multiple: true, default: [] } },
+  run: ({ args, data, assume, values }) => {
     if (args.length !== 1) throw new Error("zmdlogs targets takes one fixture (an id such as 6339; --assume id=reading)");
-    return targetsView(data(), readDevFixture(args[0] as string), { assume });
+    const against = values.against.length ? parseAssume(data(), values.against) : {};
+    return targetsView(data(), readDevFixture(args[0] as string), { assume, against });
   },
 });
