@@ -632,7 +632,8 @@ promotion. 50 loadouts may be screened (authorized 2026-11-08).
   4, level 80–90; skill 1 at 6 allows level 40–90). Prefer builds whose
   skills pin the stage; sub-max cases from logs best with another skill
   at 9 (Liino [9, 5, 4]). Fixtures note the allowed range; the offset
-  search stays within it. Weapon potential (duplicates) only raises the
+  search stays within it (`zmdlogs fit-build` reads the table since
+  round 34, @efsim/data weaponLevelBounds, and prints the levels tried). Weapon potential (duplicates) only raises the
   unique third skill (+1 per level, WeaponTalentTemplateTable); whether
   the export's skill level includes it (`weaponRefine`,
   `potentialLevel`) is decoded from the loadouts first.
@@ -647,7 +648,10 @@ promotion. 50 loadouts may be screened (authorized 2026-11-08).
   as checks: `efsim zmdlogs screen <battle id…> [--fetch]` (round 22).
 - **The sequence** (round 27, after the 1.7 refresh did most of it by
   hand; every step reads and fills the git-ignored raw cache, one user
-  agent, `NODE_USE_ENV_PROXY=1` behind a proxy):
+  agent, `NODE_USE_ENV_PROXY=1` behind a proxy). Every step prints and
+  takes a battle's bare 12-character hex id (round 34): the bash guard
+  refuses any command naming the raw cache's file prefix, so an id is
+  pasted as printed, never with that prefix:
   1. `efsim zmdlogs candidates --fetch --version <v> [--with <op>…]
      --budget <n> --since <the round's start>`: every operator's profile
      list (3.5 s apart, once), joined by battle; a version, 30–150 s, not
@@ -661,23 +665,32 @@ promotion. 50 loadouts may be screened (authorized 2026-11-08).
      the cached ones since `--since`).
   3. `efsim zmdlogs screen <id…> --fetch` on the usable ones: the
      detail's checks (one enemy id, the stage, the enemy's facts, clear,
-     the account's development logs).
+     the account's development logs, and "stage rules": a stage param
+     no reader takes is a stage round's work first, before any hit is
+     read; round 34, after Tower 25's combo +50%).
   4. `efsim zmdlogs import <id>` per usable log: from the cached detail
      and export (nothing fetched again), into fixtures/pending/
      (fixtures/multi-target/ for several enemy ids), then the new log's
      build-offset screen: a candidate the round doesn't fit goes on the
      fixture's `openOffsets` with why (no code edit; the log suites fail
-     on one nothing accounts for).
+     on one nothing accounts for). `efsim gamedata stages --census` lists
+     every development log's stage with its params NOT READ by any
+     reader; `zmdlogs fit-build` bounds a weapon's level by its skill
+     levels (WeaponBreakThroughTemplateTable, round 34); a fit or a
+     several-targets mark is written with `node scripts/fixture-fields.ts
+     <spec.json> --only buildOverrides,openOffsets,severalTargets`.
   5. `node scripts/holdout-split.ts draw --seed <the round's date>
      <new fixtures…>` before any check is read: a third (rounded) drawn as
      Python's `random.sample` over the sorted ids, moved to
      fixtures/holdout/, the rest registered as development; it prints two
      counts. Commit with `git add fixtures/holdout fixtures/pending`, no
      `git status` over fixtures/holdout.
-  6. The development logs' first checks, then `npm run snapshots:update`:
-     a new development log also runs the tests that pin a list over every
-     development log (snapshots.ts testsOverEveryLog), so their lists are
-     updated before premerge.
+  6. The development logs' first checks (`node scripts/first-checks.ts
+     <id…> [--from scratch/measure/<time>]`: the open-problems table's
+     rows), then `npm run snapshots:update`: a new development log also
+     runs the tests that pin a list over every development log
+     (snapshots.ts testsOverEveryLog: a `devFixtures({…})` without `ids:`
+     counts, round 34), so their lists are updated before premerge.
 - **After import:** a third of the new logs are a hold-out, only ever
   measured (before any change and after each round), never debugged:
   their errors are the honest accuracy. Hold-out fixtures live in
