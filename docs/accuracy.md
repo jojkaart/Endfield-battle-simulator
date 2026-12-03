@@ -28,11 +28,11 @@ commit, and how many logs got better or worse.
 | Logs | Fights | Hits | Plain | Matched | Mismatch | Mean \|damage error\| | Within 5% | As other kit hit |
 |---|---|---|---|---|---|---|---|---|
 | Verified (fixtures/) | 6 | 804 | 78.9% | 99.3% | 0.0% | 1.4% | 6 | 1 |
-| Development (fixtures/pending, holdout.json `development`) | 65 | 35714 | 84.9% | 93.3% | 3.6% | 1.4% | 61 | 96 |
-| Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 29 | 16851 | 75.9% | 88.5% | 9.0% | 4.1% | 23 | 77 |
+| Development (fixtures/pending, holdout.json `development`) | 65 | 35714 | 84.9% | 93.3% | 3.6% | 1.4% | 62 | 96 |
+| Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 29 | 16851 | 76.0% | 88.7% | 8.9% | 4.0% | 23 | 77 |
 | Earlier pending (imported before the hold-out split) | 23 | 11736 | 86.8% | 95.9% | 3.9% | 1.1% | 22 | 38 |
 | Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 6 | 1430 | 81.7% | 91.5% | 8.0% | 6.1% | 4 | 19 |
-| All but the hold-outs | 100 | 49684 | 85.2% | 94.0% | 3.7% | 1.6% | 93 | 154 |
+| All but the hold-outs | 100 | 49684 | 85.2% | 94.0% | 3.7% | 1.6% | 94 | 154 |
 
 ## Where the total's error lives
 
@@ -45,7 +45,7 @@ over |matched|, so the error is in what lands, not in its scale.
 |---|---|---|---|---|---|
 | Verified (fixtures/) | 6 | 1.3% | 0.2% | 0.0% | 1 |
 | Development (fixtures/pending, holdout.json `development`) | 65 | 1.1% | 1.2% | 0.9% | 40 |
-| Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 29 | 2.0% | 3.3% | 2.0% | 20 |
+| Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 29 | 1.9% | 3.1% | 1.9% | 20 |
 | Earlier pending (imported before the hold-out split) | 23 | 1.1% | 0.7% | 0.4% | 10 |
 | Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 6 | 2.4% | 4.7% | 7.9% | 6 |
 
@@ -84,7 +84,7 @@ total (the `share own … operator <id>` keys): a kit's error is matched, a log 
 | chr_0024_deepfin (Alesh) | 5 | 234 | 94.0% | 0.0% | 0 | 2.7% | 0.6% | 2.2% | 2.7% | 5.4% | ad7f 1.9 | 0.9% | 2.0% |
 | chr_0025_ardelia (Ardelia) | 11 | 1470 | 83.9% | 10.0% | 2 | 2.2% | 0.9% | 2.5% | 2.2% | 8.0% | 1d91 0.8 | 1.5% | 0.7% |
 | chr_0026_lastrite (Last Rite) | 10 | 456 | 72.1% | 1.1% | 5 | 1.5% | 1.0% | 1.6% | 1.5% | 34.6% | c28e 0.5 | 1.4% | 0.8% |
-| chr_0027_tangtang (Tangtang) | 10 | 2576 | 75.2% | 7.3% | 8 | 5.1% | 5.5% | 4.2% | 5.2% | 33.5% | c703 1.1 | 1.9% | 10.3% |
+| chr_0027_tangtang (Tangtang) | 10 | 2576 | 75.4% | 7.3% | 8 | 4.9% | 5.5% | 4.1% | 5.0% | 33.5% | c703 1.1 | 1.9% | 9.8% |
 | chr_0028_wulfa (Rossi) | 16 | 3658 | 83.0% | 2.7% | 5 | 0.8% | 0.3% | 0.8% | 0.8% | 61.6% | 4e5e 0.4 | 0.8% | 0.8% |
 | chr_0029_pograni (Pogranichnik) | 8 | 975 | 89.2% | 0.8% | 13 | 0.8% | 0.7% | 1.0% | 0.8% | 12.0% | a8fc 0.3 | 0.5% | 7.9% |
 | chr_0030_zhuangfy (Zhuang Fangyi) | 7 | 1817 | 88.1% | 4.6% | 3 | 0.8% | 0.4% | 0.8% | 0.9% | 87.4% | 2de9 0.3 | 0.7% | 0.7% |

@@ -53,6 +53,12 @@ then the census's other gaps and the fight-wide factors.
   `zmdlogs offsets --all`'s three stretches are known leads (6271 Tangtang's spout Susceptibility, 9847 Gilberta's
   Arts Susceptibility, fc63 `window-reaction` again).
 
+**Scoreboard** (snapshots:update at the final code, docs/accuracy.md, against 7d6f560): development plain 84.9%,
+mismatch 3.6%, |damage error| 1.4% (unchanged), within 5% 61 → 62; hold-out plain 75.9 → 76.0%, matched 88.5 →
+88.7%, mismatch 9.0 → 8.9%, |damage error| 4.1 → 4.0%; all but the hold-outs within 5% 93 → 94. Per operator,
+Tangtang's |damage error| 5.1 → 4.9%. Smoke and team-ab not run: no engine, timing or kit change (the placement is
+the log check's only).
+
 **Decisions:** nothing modelled for Tower 19 without its buff file (two logs contradict any count by cast; a guessed
 rule would move four logs on a reading the data states). The same-instant rule touches actions.ts, casting.ts and
 state.ts (the one-sided agent's files) and the reading's default: kept as a held-back diff for the lead,
