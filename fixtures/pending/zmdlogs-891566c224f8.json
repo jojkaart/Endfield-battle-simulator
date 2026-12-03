@@ -255,19 +255,19 @@
    "from": 0,
    "to": 38445,
    "factor": 0.5,
-   "why": "The stage's shields (indie_hard018_s): every operator's hits at ×0.500 to 37.71 s (scripts/probes/stage/stage-factors.ts at 7e6c12f: 228 of the 261 hits from 2.50 to 37.71 s within 2% of it, all four operators); the next window from its first hit."
+   "why": "The stage's shields (indie_hard018_s): every operator's hits at ×0.500 to 37.71 s (scripts/probes/stage/stage-factors.ts at 7e6c12f: 228 of the 261 hits from 2.50 to 37.71 s within 2% of it, all four operators); the next window from its first hit. BuffData buff_eny_0082_hsbear_hdg018_shield: ×0.5 on damage taken (attributes 4–7, 48, formulaItem 8), no event of its own ends it (the replay's two Corrosions in it, 6.80 and 31.00 s, don't), so the boss's skill does (SkillData eny_0082*, not fetched; round 38, scripts/probes/stages/hard18-shield.ts)."
   },
   {
    "from": 38445,
    "to": 41013,
    "factor": 0.05,
-   "why": "×0.050 on every hit from 38.45 to 39.72 s (15 of 15, Arcane, Si, Liino); the next window from its first hit (41.01 s)."
+   "why": "×0.050 on every hit from 38.45 to 39.72 s (15 of 15, Arcane, Si, Liino); the next window from its first hit (41.01 s). Round 38: the ×0.5 shield beside buff_eny_0082_hsbear_skill06's ratio_damagetaken −0.9 (the product zone, ×0.1) while the boss absorbs its Vortices: 0.5 × 0.1."
   },
   {
    "from": 41013,
    "to": 86768,
    "factor": 0.2,
-   "why": "×0.200 on every hit from 41.01 to 85.93 s (274 of the 285 to 85.50 s within 2%, all four operators); from 86.77 s the hits read ×1 (the shields gone)."
+   "why": "×0.200 on every hit from 41.01 to 85.93 s (274 of the 285 to 85.50 s within 2%, all four operators); from 86.77 s the hits read ×1 (the shields gone). Round 38, its end is the data's rule: buff_eny_0082_hsbear_skill06_hdg018 starts with counts = 5 + its phase's stacks (0 the first time) and creates _skill06_hdg018_shield (×0.2) and that many layers of _count; each Arts Reaction or Physical Status added to the boss (abilityEvent 205, tags 1474064594 and −6380412) finishes a layer, the last one ends the shield. The replay's 5th in the window is Liino's forced Electrification at 86.77 s (Si's Combustion 54.17, Wulfgard's 63.33, Arcane's Corrosions 81.57 and 85.60 s): scripts/probes/stages/hard18-shield.ts. Its start is the boss's skill (SkillData eny_0082*, not fetched), so the window stays the log's."
   }
  ],
  "hits": [

@@ -327,7 +327,9 @@ below ([review-2026-10.md](review-2026-10.md)).
   over-prediction is `window-reaction` (the `press` default with a
   same-instant rule held back for the lead: development plain 84.9 → 86.0%),
   its SP short by a placed second battle skill (fixed: own uncuttable frames),
-  Tower 19's shield stacks wait for `buff_eny_0127*`; next the late
+  Tower 19's shield stacks wait for `buff_eny_0127*`; done round 38 (stages) the bigents' opening number shield
+  (`EnemyData.openingShield`: 0 damage and 20 SP to the first logged hit) and recorded bursts valued as the totals
+  count their records (8915 +6.5 → +1.1%); next Hard 18's windows from SkillData eny_0082* (not fetched), the late
   COOLDOWN pairs (open-problems "The 2026-12-03 log refresh" item 1).
 - **Several targets** (2026-12-01, open-problems "Several targets: the one-sided landings ranked by cause"): kill twins
   and twin landings fixed (the row's |damage error| 14.3 → 9.0%), casts from their SP grants' buffs applied

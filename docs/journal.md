@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 266 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 267 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -57,6 +57,55 @@ worsening and fc63's mismatches, and Tangtang's combo pairs 1.7–2.0 s apart.
 - The test lock's queue: team-ab waited over half an hour behind the other agents' suites.
 - No logged press time on a replayed cast, so the logged-press variant needed its own plumbing.
 - `hits --against` reports 0 changed hits when only replay-only landings move (6271).
+
+## 2026-12-03: Round 38 stages: recorded bursts valued as counted, the bigents' opening number shield, Hard 18's shield from its data
+
+Goal: round 38's stage leads (base 778220a): Hard 18's +6.5% (8915), Tower 19's shield stacks and the bigents'
+openers, Hard 32, and the stages that err one way (dung01_bossrush01_04, dung02_minibossrush01_02, Tower 15).
+
+Done:
+
+- **Recorded bursts in the totals** (enginecheck.ts recordedBurstRuns): Si's Artful Intent burst is rate × what her
+  record holds, and the replay's record sums its landings' own damage, which has neither the fixture's stage factors
+  nor the log-only buffs. 8915's error was there, not in Hard 18's shield: her three bursts, recorded under the ×0.5
+  and ×0.2 windows, read 81,675 / 118,373 / 43,206 against the log's 39,395 / 44,641 / 8,182. The totals now value
+  such a burst from its record's landings as they count them (the per-operator shift reads the same values). 8915
+  +6.5 → +1.1%, f4d7 +1.5 → +0.1%, b6aa −2.4 → −1.7%; worse by an offset undone 0eef +1.1 → +2.1% (its burst
+  closer) and 9555 +2.8 → +3.7% (its 53.10 s burst now carries Last Rite's and Si's matched over-predictions); over
+  the six moved logs' 12 bursts |error| 232k → 62k, 9 closer (scripts/probes/stages/recorded-bursts.ts). Hold-outs:
+  3 better, 0 worse (measure at aedadec against 778220a).
+- **The bigents' opening number shield** (`EnemyData.openingShield`, stageRules.ts loadOpeningShields): from the born
+  buff (showhp*), the count buff that creates buff_common_eny_numshield (−9999 in the product zone), its stacks
+  (Gloomwald's Rage 5, Tower 19 3, Hard 32 4: Tower 19's `shieldstack 3` read at last, the census's one unread param)
+  and its zero buff's 20 SP. The log check counts the replay's landings before the log's first hit as dealing 0
+  ("shielded") and gives the SP there (replayrun.ts). 9c0b +0.7 → +0.2%, b657 +0.4 → +0.3% (its SP shortfall 32 → 12); 9847, db87, 1cd1 0.1–0.4%
+  more under (offsets undone: the replay-only openers had offset their errors). Hold-outs unchanged (measure at 09b52f9 against aedadec).
+- **Hard 18's shield from its data** (scripts/probes/stages/hard18-shield.ts, 8915's stageFactors `why`): the ×0.2
+  window ends after 5 + phase Arts Reactions or Physical Statuses on the boss (buff_eny_0082_hsbear_skill06_hdg018's
+  layers; 8915's 5th, Liino's forced Electrification at 86.77 s, is the window's end), the ×0.05 window is the ×0.5
+  shield beside skill06's ratio_damagetaken −0.9. The starts are the boss's skills (SkillData eny_0082*, not fetched),
+  so the stand-in stays.
+- Hard 32, the boss rush, the miniboss rush and Tower 15: each fight's error is its kits (open-problems "Stages that
+  err one way"); no stage factor or buff explains a one-way error.
+
+Scoreboard (snapshots:update at e081ea2): development mean |damage error| 1.4 → 1.3%, within 5% 62 → 63; hold-out
+4.1 → 4.0% (3 better, 0 worse); verified 1.3 → 1.5% (0eef, above); earlier pending 1.1 → 1.2%; all but the hold-outs
+within 5% 93 → 94; plain and mismatch unchanged everywhere. Tower 19's `shieldstack 3` left the By-stage table's
+unread params.
+
+Decisions:
+
+- The shield ends at the log's first hit, not by a count of casts: db87 and 9c0b show fewer casts than stacks before
+  it (Final Strikes the export doesn't list, or the boss's spawn), so the log can't count it. The simulation doesn't
+  read `openingShield` yet.
+- docs/tried/2026-11-27-opening-away.diff (every fight's opening as an away stretch) stays held back: the rule now
+  applies only where the data has a number shield.
+- 489c's SKIPped Si presses before its first hit: the same SKIP lines come at 38.30 and 67.27 s with no shield, so no
+  shield rule in castassembly.ts.
+
+Problems: the measure queue (26 min and 30 min of lock waits for two measures). An enemy reader that throws on an
+unknown path shape stopped the data build (the slug's numshield, eny_0129_slwood: Final Strike and basic masks):
+loadOpeningShields now returns what it didn't read.
 
 ## 2026-12-03: Improvement round 35, agent A and the round's paperwork
 
@@ -433,45 +482,3 @@ What stays open (docs/open-problems.md "The hold-outs' one-sided kinds"):
   (scripts/probes/onesided/roster.ts).
 
 Scoreboard (docs/accuracy.md, snapshots:update against main e71ab66): hold-out mean |damage error| 6.4 → 5.2%, plain 72.0 → 72.1%, within 5% 18 → 20 of 29; development plain 82.7 → 82.9% (a9d7 345 → 395), |damage error| 1.6%; earlier 1.1%; several targets 4.8 → 6.1% (aff7, e2db: offsets undone). Smoke and team-ab not run: the changes are the log check's alone (castassembly, placement, targets, the tail cuts), no engine timing or kit file.
-
-## 2026-12-03: Round 36 refresh: the 2026-12-03 logs' build offsets and first checks, Tower 25's combo buff
-
-**Goal:** the 2026-12-03 log refresh's first checks (docs/accuracy-plan.md "Choosing logs" steps 4 and 6): the 15
-development logs' ten unaccounted build offsets, each log's first check ranked by cause, the ready in-game tests
-against the new logs, snapshots and README (base main c7da3a3, beside the error-kinds agent).
-
-**Done:**
-- **The ten offsets are build inputs** (`buildOverrides`, each with its fit): Kay's attribute nodes in e2db (0), c77c
-  (1), 25db (2), a1aa (2); Arcane's weapon at level 80 in a8fc (79 of 83, 17 of 17 clean); Xaihi's at level 80 in
-  25db (35 of 39, 11 of 11); c28e's four operators at +4.0% were Arcane's wpn_funnel_0008 skill 3, exported 4, listed
-  at level 7 (plain 6 → 549 of 970). Kay is not a shared cause: her potential-5 logs (2495, 9c13, d7fb) fit every node,
-  and the four ratios are her Strength nodes' steps, each fit at a median ×1.000.
-- **Tower 24's twins aren't several targets** (85b2, 2ffa, a8fc): each totals 9.500 × Max HP as c703 does, and the
-  twins are c703's same-ms Cryst bursts after Crushes.
-- **First checks** (docs/open-problems.md "The 2026-12-03 log refresh"): seven logs within ±2%, 2ffa +3.2%, e2db −4.8% (two
-  targets), the six Tower 25 logs −1.5 to −7.1% with plain 49–81%. **Tower 25's stage buff isn't modelled** (buff_tower_025_combo_cd_down_on_combo,
-  found through c28e's combo seals at ×1.500): 589 of 798 non-crit combo hits in the six fit exactly +0.5 in the
-  DMG-bonus zone, none ×1 (scripts/probes/stages/tower25-combo.ts); 99 of 190 combo pairs come before the replay's
-  cooldown (3 of 62 in the other nine); the team SP runs short (c28e 152). Every Tower 25 fight-wide factor but 6271's
-  spout Susceptibility is it.
-- The error-kinds agent's kinds listed by fixture and time: cast tails in seven logs (e2db's Typhoeus 12.73 s +5.5% the
-  largest), no logged physical status the replay never deals.
-- In-game tests: none decided by the new logs. Test 33 (`window-reaction`) measured on the 15: `press` mixed (c28e
-  plain 549 → 739 but −2.3 → −5.6%, beff worse), `applied` worse in three; Rossi's (86), Arcane's P5 cut (36) and
-  Tangtang's stare (37) have no case in them (6a02's early Rossi combos are Tower 25's cooldown layers).
-- tests/logcasts-stops.test.ts: four new overlapping ultimate pairs (2ffa, b657, cb92 ×2), not looked into.
-
-**Decisions:** Tower 25's buff is no file of this round (stageRules.ts, tables/enemies.ts, the engine's combo
-cooldowns): documented with its evidence as the refresh's first lead for a stage round, not fitted (a stageFactors
-entry can't single out combo hits, and a fit would hide the cooldown and SP halves). The weapon-level fits rest on
-docs/accuracy-plan.md's breakthrough bounds: WeaponBreakThroughTemplateTable is not fetched.
-
-**Measured** (`measure --base c7da3a3`): the fits' logs c28e better (plain 6 → 549, −6.1 → −2.3%), 25db better, a1aa,
-a8fc, c77c, e2db mixed with their per-hit error closer (c77c and e2db totals 0.9 and 0.2 points worse: offsets undone);
-nothing else moved. Scoreboard (snapshots:update, docs/accuracy.md): development 51 → 65 fights, plain 86.5 → 82.7%,
-mismatch 3.6 → 5.2%, |damage error| 1.4 → 1.6%; all but the hold-outs 85 → 100 fights, matched 94.7 → 92.2%; hold-out
-21 → 29 fights, plain 76.3 → 72.0%, mismatch 10.3 → 12.6%, |damage error| 6.9 → 6.4%; several targets 5 → 6. No
-kit or engine change: no smoke or team-ab.
-
-**Left:** Tower 25's stage buff; 6271's Kay (likely one node, under the combo bonus); e2db's Typhoeus burst between
-the two Heavy Rams; cb92's Si record ending 2.4 s early; 2ffa's Endministrator ultimate hits in cast gaps.
