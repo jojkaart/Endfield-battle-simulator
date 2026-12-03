@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { newSource, parseTried, refreshTried, setsDiff, splitTried, touches, touchingText, TRIED_DIR, triedBase, triedDiffs } from "../scripts/tried.ts";
+import { editsAt, newSource, parseTried, refreshTried, setsDiff, splitTried, touches, touchingText, TRIED_DIR, triedBase, triedDiffs } from "../scripts/tried.ts";
 
 describe("scripts/tried.ts", () => {
   const diffs = triedDiffs();
@@ -38,6 +38,22 @@ describe("scripts/tried.ts", () => {
     expect(d).toMatch(/^-export const TAIL_CUT_ROUNDS = \d+;$/m);
     expect(d).toMatch(/^\+export const TAIL_CUT_ROUNDS = 32;$/m);
     expect(() => setsDiff(["packages/logs/src/replayrun.ts:NO_SUCH_CONSTANT=1"], "HEAD")).toThrow(/no one-line declaration/);
+  });
+
+  // Round 35 (the round-37-stage report point 2): an edits file's diff on a ref's files, the tree untouched.
+  it("makes an edits file's diff on a ref's files (--edits)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "tried-edits-"));
+    try {
+      const f = join(dir, "edits-1.txt");
+      writeFileSync(f, "@@@ packages/logs/src/replayrun.ts\n<<<<<<<\nexport const TAIL_CUT_ROUNDS = \n=======\nexport const TAIL_CUT_ROUNDS = 1 + \n>>>>>>>\n");
+      const d = editsAt([f], "HEAD");
+      expect(d).toMatch(/^diff --git a\/packages\/logs\/src\/replayrun\.ts b\/packages\/logs\/src\/replayrun\.ts\n--- a\//);
+      expect(d).toMatch(/^\+export const TAIL_CUT_ROUNDS = 1 \+ \d+;$/m);
+      writeFileSync(f, "@@@ packages/logs/src/replayrun.ts\n<<<<<<<\nno such text\n=======\nx\n>>>>>>>\n");
+      expect(() => editsAt([f], "HEAD")).toThrow(/doesn't match/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("names round 19's tail diff for tailCuts (the episode)", () => {

@@ -102,6 +102,11 @@
 //                       as queued): one half of a change, or the old reading of a log tool's rule, without editing
 //                       and reverting the tree (round 8). The diff is copied at queue time; with --base HEAD the
 //                       patch's own effect. Not with --live
+//   --patch-edits <file>, --variant-edits <file>  --patch / --variant-patch with the diff a scripts/edit.ts edits file
+//                       makes over the code measured (--at's files, else the working tree's), written under
+//                       scratch/measure/patches/ at queue time, nothing in the tree edited (round 35, the round-37-stage
+//                       report point 2: a held-back change in another agent's files without copies of them); keep one
+//                       with `node scripts/tried.ts new <slug> --edits <file>`
 //   --no-negative       skip the negative control (by default the verified logs measured are also checked with
 //                       every value ×0.97 and ×1.03, as tests/slow/negative-control.test.ts does, and a count over
 //                       its bound is flagged: a reading fitted to the data it is judged on shows at the first
@@ -167,6 +172,7 @@ import { Worker } from "node:worker_threads";
 import { allLogs, compare, direction, GROUPS, groupOf, holdoutEntry, isHoldoutKey, operatorNames, pairKey, readSplit, render, snapshotsAt, SP_SHORT, splitPending, withSeveralTargets, type Entries, type Entry, type Snapshots, type Split } from "./accuracy.ts";
 import { atCommit, removeAtCommit, snapshotCommit, treeDataLine } from "./at-commit.ts";
 import { threwNote } from "./code-errors.ts";
+import { editsDiff } from "./edit.ts";
 import type { HitRow, HoldsSig, HoldUnit, MeasureAnswer, MeasureJob, NegativeCount, PartRow, PerHit, Rolls, ShareKind, Shares } from "./measure-worker.ts";
 type DecisionCounts = Readonly<Record<string, number>>;
 import { endRun, startRun } from "./runstate.ts";
@@ -2241,6 +2247,36 @@ function gitShow(ref: string, file: string): string {
 }
 
 /**
+ * --patch-edits / --variant-edits (round 35, the round-37-stage report point 2: a variant in another agent's files was
+ * built from copies of them and a hand-made `diff -u`): each scripts/edit.ts file made a diff over the code measured
+ * (`read`: a file's text at --at, else in the working tree; edit.ts editsDiff), written to `dir`, and the option
+ * replaced by --patch / --variant-patch with that diff, so everything after reads a patch. Nothing in the tree is
+ * edited. Throws where an edit block doesn't apply (before the queue).
+ */
+export function editsArgs(argv: readonly string[], read: (path: string) => string | undefined, dir: string): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i] as string;
+    const m = /^--(patch|variant)-edits(?:=(.*))?$/.exec(a);
+    if (!m) {
+      out.push(a);
+      continue;
+    }
+    const file = m[2] ?? argv[++i];
+    if (file === undefined || file.startsWith("-")) throw new Error(`--${m[1]}-edits takes an edits file (scripts/edit.ts's format)`);
+    if (!existsSync(resolve(file))) throw new Error(`--${m[1]}-edits ${file}: no such file`);
+    const r = editsDiff(readFileSync(resolve(file), "utf8"), read);
+    if (r.errors.length) throw new Error(`--${m[1]}-edits ${file}: ${r.errors.join("; ")}`);
+    if (!r.diff) throw new Error(`--${m[1]}-edits ${file}: its edits change nothing in the code measured`);
+    mkdirSync(dir, { recursive: true });
+    const diff = join(dir, `${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}-${process.pid}-${i}-${basename(file).replace(/\.[^.]*$/, "")}.diff`);
+    writeFileSync(diff, r.diff);
+    out.push(m[1] === "patch" ? "--patch" : "--variant-patch", diff);
+  }
+  return out;
+}
+
+/**
  * A `--patch` without `--at` goes on top of the tree as queued, which holds the working tree's changes: a diff that is
  * one of those changes doesn't apply there (physical-statuses report point 1: a split of one batch's effect failed so
  * after waiting in the queue). Refused before queueing, with the form that measures it alone; null when fine.
@@ -2439,12 +2475,23 @@ export function crossHunkNames(parts: readonly { readonly label: string; readonl
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const argv = process.argv.slice(2);
+  let argv = process.argv.slice(2);
   // The options before anything else: --help prints the header's usage, a bad option fails in a second, not after the
   // queue's wait (round 13). Inside the lock (no lock file) main parses them again.
   if (printHelp(argv, import.meta.url)) process.exit(0);
   let problem: string | null = null;
   try {
+    // An edits file is a diff from here on (editsArgs), made now over the code measured.
+    if (argv.some((a) => /^--(patch|variant)-edits(=|$)/.test(a))) {
+      const atRef = argv.find((a, i) => argv[i - 1] === "--at") ?? argv.find((a) => a.startsWith("--at="))?.slice("--at=".length);
+      const read = (f: string) => {
+        if (!atRef) return existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f), "utf8") : undefined;
+        const r = spawnSync("git", ["show", `${atRef}:${f}`], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20 });
+        return r.status === 0 ? r.stdout : undefined;
+      };
+      argv = editsArgs(argv, read, join(ROOT, "scratch/measure/patches"));
+      process.stderr.write(`measure: the edits file(s) made diffs over ${atRef ?? "the working tree"}: ${argv.filter((a, i) => argv[i - 1] === "--patch" || argv[i - 1] === "--variant-patch").map((p) => relative(ROOT, p)).join(", ")}\n`);
+    }
     measureOptions(argv);
   } catch (e) {
     problem = `measure: ${e instanceof Error ? e.message : String(e)} (npm run measure -- --help for the options)`;
