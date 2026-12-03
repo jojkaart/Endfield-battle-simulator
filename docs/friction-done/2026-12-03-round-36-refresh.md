@@ -99,3 +99,29 @@ Branch worktree-agent-a8ca1c829cc75c87d, base main c7da3a3.
 - The answer cache made the base and the 15-log variant measures cost a minute; `zmdlogs totals --json` gave every
   one-sided landing of 15 logs as jq lines for the other agent's list.
 - `zmdlogs cooldowns` across logs gave Tower 25's cooldown evidence (99 of 190 pairs early) in one call.
+
+## Outcome (round 34)
+
+- 1 (Nothing says a stage's features aren't modelled: Tower 25 surfaced only from a ×1.500 mismatch): done (f8878fb,
+  a0ddf1d): packages/logs/src/stagereads.ts names each stage param's reader (stage SP, the SP gain modifier, the
+  team buff, a resistance the enemy's attributes already hold, the status rules); `efsim gamedata enemy` marks the
+  fight's params "read: …" or "NOT READ" with a "NOT MODELLED" line; `efsim gamedata stages --census` lists every
+  unread param over the development logs; `zmdlogs screen` has a "stage rules" check; accuracy-plan.md's sequence
+  names them. The census's one finding, Tower 19's `shieldstack` 3 in four logs, is on the new backlog's accuracy
+  list.
+- 2 (Writing a refresh's fixture fields needs a scratch script each time): done (d509e7e): `node
+  scripts/fixture-fields.ts <fixture> <spec.json> [--only …] [--allow …] [--append] [--dry-run]` writes the
+  hand-written fields (HAND_FIELDS) of a development fixture, refusing other fields and hold-outs.
+- 3 (The first-checks table is assembled by hand from the verdict JSON): done (ae94c50): `node
+  scripts/first-checks.ts [--from <measure dir>] <fixture…>` prints the table (stage, team, plain/assumed/fallback,
+  largest kinds, off by more than 5%), development logs only (isHoldoutKey).
+- 4 (A fitted weapon level can't be checked against the breakthrough bounds): done (e04bf52) but the --pairs
+  search's bound (carried: 2026-12-03-backlog-after-round-34.md point 4): @efsim/data weaponLevelBounds reads
+  WeaponBreakThroughTemplateTable (via WeaponBasicTable.breakthroughTemplateId); fit-build tries only the levels a
+  stage holding every logged skill level allows (and the exported one) and says so ("weapon levels tried: 80–90
+  (skill levels 9/9/4 allow breakthrough stage 4 …)"). buildChanges (`--pairs`) builds its own list: carried.
+- 5 (The worktree started at the commit before the brief's base): done (b4d5e35): setup-worktree.ts prints the
+  worktree's commit, main's and how far behind or beyond main it is, with the `git merge --ff-only <base>` hint.
+- 6 (snapshots:update's tests over every development log miss a test that passes devFixtures options): done
+  (77cabb1): testsOverEveryLog also takes a `devFixtures({…})` whose argument names no `ids:`
+  (tests/premerge.test.ts: stage-sp, hitexport's withOperators, an ids case left out).

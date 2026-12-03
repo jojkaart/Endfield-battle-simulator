@@ -84,3 +84,26 @@ rest in docs/open-problems.md. Branch worktree-agent-aaa493a6b8b011bc0.
   reached the hold-outs' kind. Its "offset undone" lines explained e2db and aff7 at once.
 - `node scripts/runstate.ts --where` after the restart showed the lost run, its command and the commits in one call.
 - `verify-at <base> --test` confirmed the new test tells the change apart, without leaving the tree.
+
+## Outcome (round 34)
+
+- 1 (A constant's variant replays every log, though only a few can move): done (bfd97e8): `npm run measure --
+  --variant … --only-decided <KIND[:detail]>,…` replays the variant only on the logs whose plain run has those
+  decisions (the worker's answer carries each decision's detail, a describing extra: WORKER_BLOB, no format bump);
+  its line counts the logs reached, hold-outs as a count (holdout-blindness classifies decidedIn and
+  decidedReachLine).
+- 2 (Views take no `--set`: counting a constant's effect meant editing the source): done (cbb7cff): `node
+  scripts/tried.ts new <slug> --set <file>:<CONST>=<value> [--at ref]` keeps a constant's value as a tried diff, and
+  `tried.ts run [<diff>] --set … -- <efsim args>` runs any view under it at a worktree of its base (checked:
+  `tried.ts run --set packages/logs/src/replayrun.ts:TAIL_CUT_ROUNDS=32 -- zmdlogs decisions 0c14 --kind TAILKEPT`).
+- 3 (No shared helper for a skill's paths and the frames on each): done (5ab3936): the engine's timeline/paths.ts
+  `skillPaths(timing)` (each path with `frameOn(f)`, from playedSpans); pathElapsed reads it and
+  castsFromKillingStatuses uses it in place of its own enumeration (measure of c703, 1b17, d572: unchanged; the
+  round's identity check and team-ab: the same). KitSkill.jumps' `to` was left as it is: the helper reads the data's
+  timing.
+- 4 (The brief's kind numbers weren't the base's): a line for the lead's paragraph of CLAUDE.md, in the round's
+  summary ("For the lead"): a brief quotes the kind table from the lead's `measure --at <base>` run, naming it.
+- 5 (The fixtureData rule surfaced only in premerge): already so: scripts/lint-changed.ts has run
+  tests/fixture-data.test.ts for any change under packages/logs/src/ since round 28 (its REGISTRY_CHECKS entry,
+  "the source-scan tests import no changed module"); the round's own `npm run lint:changed` ran it. The episode
+  was a premerge run without `lint:changed` first, which CLAUDE.md already lists.
