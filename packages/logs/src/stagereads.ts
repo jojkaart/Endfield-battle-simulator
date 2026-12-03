@@ -7,6 +7,8 @@
 //   - the stage's status rules (STAGE_STATUS_BUFFS → EnemyData.statusRules): the born buff's keys;
 //   - the stage's team SP (enemies.ts loadStageSp → GameData.stageSp: atb_max, get_atb_reduce) and its SP gain
 //     modifier (stageGainModifier → StageSp.filteredGain: the key whose 1 + value is the scale);
+//   - the opening number shield (stageRules.ts loadOpeningShields → EnemyData.openingShield): a key naming a shield
+//     whose value is its stacks;
 //   - the enemy's own attributes: a resistance key whose value one of its resistances already has (the stage variant's
 //     attribute template).
 // Every other key is NOT READ: a stage round first (`efsim gamedata enemy <fixture>`), before any hit is read. A key a
@@ -65,6 +67,10 @@ export function stageParamReads(data: GameData, stage: string, enemy: string): S
     const reader = "stage status rules (stageRules.ts loadStageBornBuffs)";
     for (const v of [r.inflictionConsumed?.sp, r.vulnerableConsumed?.sp]) if (v !== undefined) byValue(v, reader);
   }
+  // The opening number shield's stacks (round 38: Tower 19's shieldstack 3 is buff_eny_0127_bigents_showhp_tower019's
+  // assignment of shield_num), by a key naming a shield.
+  const s = e?.openingShield;
+  if (s) for (const [k, v] of params) if (!readers.has(k) && /shield/.test(k) && near(v, s.stacks)) readers.set(k, `opening number shield ${s.buff} (stageRules.ts loadOpeningShields)`);
   return [...params].map(([key, value]) => ({ key, value, reader: readers.get(key) ?? null }));
 }
 

@@ -321,6 +321,16 @@ export interface EnemyData {
    */
   readonly numberShield?: { readonly zeroSp: number; readonly spKind: SpKind };
   /**
+   * A number shield it is born with (packages/data stageRules.ts loadOpeningShields, round 38: Gloomwald's Rage, whose
+   * born buff creates buff_eny_0127_bigents_numshield with 5 stacks, 3 on Tower 19, 4 on Hard 32): while it holds,
+   * buff_common_eny_numshield's −9999 product zone makes every hit deal 0 (its effects still apply); each battle, combo
+   * or ultimate cast whose hit reaches it takes a stack (once per cast id), as does each Final Strike of the controlled
+   * operator; the last stack's hit deals 0 too, and the count's 0 gives the team `zeroSp` SP of `spKind`. The log check
+   * reads it (packages/logs enginecheck.ts fightTotals: the replay's landings before the log's first hit dealt 0); a
+   * simulation doesn't (its opening deals in full). Absent: none.
+   */
+  readonly openingShield?: { readonly buff: string; readonly stacks: number; readonly zeroSp: number; readonly spKind: SpKind };
+  /**
    * A stage's buff on the team, for the whole fight on every stage listing this enemy (packages/data stageRules.ts
    * STAGE_TEAM_BUFFS: Tower 25's buff_tower_025_combo_cd_down_on_combo, its numbers the stages' params; the engine's
    * timeline/stagerules.ts applies it). Absent: none.

@@ -62,8 +62,9 @@ const gamedataCommand: Command = command({
                                           text: its params (the keys the project reads marked) and those feature
                                           lines with the values filled in (Tower 21's atb against Tower 25's)
   efsim gamedata stages --census           Every development log's stage: its paramList keys by the reader that
-                                          models them (stage team buff, status rules, stage SP) or NOT READ, the
-                                          stages with an unread key first (a refresh's first look; round 34)
+                                          models them (stage team buff, status rules, stage SP, opening shield)
+                                          or NOT READ, the stages with an unread key first (a refresh's first
+                                          look; round 34)
   efsim gamedata text <operator|id>       Every fetched table's row keyed by an operator, weapon or skill id (or a key
                                           starting with it) or naming it, each text resolved to English
                                           (I18nTextTable_EN: skill, talent and potential descriptions; round 26)
