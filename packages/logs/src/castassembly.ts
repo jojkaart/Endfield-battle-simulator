@@ -5,11 +5,11 @@
 // controlled (controlledFromLog, controlSwaps), each logged cast event's fate (loggedCastFates) and the stops the
 // replay's casts hold (replayedCastStops). Split from buffreplay.ts (improvement round 14).
 
-import { allActions, applyBuff, chanceJumpsOf, hitLandingFrames, pathTwin, skippedHits, takenPathLandings, computeStats, readingOf, kitHitEntries, readingDoesNotApply, triggerSkillId, effectiveKit, FPS, type GameData, type KitBuff, type KitHit, type KitTrigger, type OperatorKit, type SkillType } from "@efsim/engine";
+import { allActions, applyBuff, chanceJumpsOf, hitLandingFrames, pathTwin, skippedHits, takenPathLandings, computeStats, readingOf, kitHitEntries, readingDoesNotApply, triggerSkillId, effectiveKit, parseReactionEvent, FPS, type GameData, type KitBuff, type KitHit, type KitTrigger, type OperatorKit, type SkillType } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
-import { awayWindows, loggedNames } from "./enginecheck.ts";
+import { awayWindows, killGaps, loggedNames } from "./enginecheck.ts";
 import { deathMoves, moveEvent } from "./targets.ts";
-import { buttonVariants, castFrames, excludes, neededBuffs, nominalScale, castTimeStops, distinctCasts, loggedFrames, mergeMs, placeHits, skillStops, withResets, worldMs, type LoggedCast, type Placement, type TimeStop } from "./logcasts.ts";
+import { buttonVariants, castFrames, excludes, neededBuffs, nominalScale, castTimeStops, distinctCasts, loggedFrames, mergeMs, ownStopLoggedFrame, placeHits, skillStops, withResets, worldMs, type LoggedCast, type Placement, type TimeStop } from "./logcasts.ts";
 import { ultimateEventRead } from "./ultimateevent.ts";
 import { fixtureData, type RunVersion } from "./fixturedata.ts";
 import { entityEvent } from "./entityevents.ts";
@@ -913,6 +913,78 @@ export function castsFromTriggerHits(data: GameData, fx: LogFixture, kits: reado
   return added.length ? withKeptPrevious([...casts, ...added]) : [...casts];
 }
 
+/** How long before a killing status a cast of its operator that could deal it rules the inference out (castsFromKillingStatuses; ms). */
+const KILLING_STATUS_CAST_MS = 3000;
+
+/**
+ * Casts the log shows only by the physical status that killed the enemy: a logged Lift, Knock Down, Crush or Breach at
+ * a kill's ms (the log's last, or a kill gap's start: enginecheck.ts killGaps) whose operator has no cast placed within
+ * KILLING_STATUS_CAST_MS before it of a skill that applies it. A status runs its own damage before the skill hit's that
+ * applied it (engine assumption status-hit-order `first`), so when the status kills, the skill's hit lands on no one
+ * and the log shows the status alone (pending/zmdlogs-c703… 132.58 s: the Endministrator's Crush, 179,843, and her
+ * crystals' shatter, no battle-skill hit; 1b17 149.63 s her Crush capped at 42,258 of 187,435; d572 158.90 s Rossi's
+ * Lift capped at 12,515 of 13,379, no combo hit; a9d7 275.51 s Fluorite's Lift with Chen's Shatter). Where the status
+ * didn't kill, the skill's hit is logged beside it and placed (99fb 59.98 s, Rossi's sequence 2 hit beside its Lift; b657
+ * 39.50 s, the hit capped). The cast is the operator's skill whose first hit (no hit of the skill at an earlier frame)
+ * applies that status, unconditionally if one does, else the one that does at all; none or several: no cast. It starts
+ * that hit's frame before the logged ms (the replay judges whether it can be made then, and its path).
+ */
+export function castsFromKillingStatuses(data: GameData, fx: LogFixture, kits: readonly OperatorKit[], casts: readonly ReplayedCast[]): ReplayedCast[] {
+  const added: ReplayedCast[] = [];
+  const last = fx.hits.reduce((m, h) => Math.max(m, h.t), -Infinity);
+  const kills = new Set([last, ...killGaps(fx).map((k) => k.from)]);
+  const PHYSICAL = new Set(["lift", "knockdown", "crush", "breach"]);
+  const applies = (h: KitHit, status: string, unconditional: boolean) => (h.applies ?? []).some((a) => a.kind === "physicalStatus" && (a.status === status || (!unconditional && a.status === "event")) && (!unconditional || a.if === undefined));
+  const appliers = (s: OperatorKit["skills"][number], status: string) => s.hits.filter((h) => applies(h, status, false));
+  // The frame its first applying hit lands at on each of its paths (none taken, or one of its kit jumps), where no other
+  // hit of that path lands sooner; the latest of them (the shortest path), so a cast whose replay takes a longer path
+  // lands its status past the logged ms, not before it with a skill hit the log lacks (d572: Rossi's sequence 2 late,
+  // its hit at frame 227 past the jump 0 → 212: 15 frames on, against the perfect hit's 29).
+  const firstOnPaths = (s: OperatorKit["skills"][number], status: string): { frame: number; unconditional: boolean } | null => {
+    const timing = data.skills[s.skillId]?.timing;
+    const always = (timing?.jumps ?? []).filter((j) => !j.conditional && j.to > j.at);
+    const paths = [always, ...(timing?.jumps ?? []).filter((j) => j.conditional && j.to > j.at).map((j) => [...always, j])];
+    let best: { frame: number; unconditional: boolean } | null = null;
+    for (const p of paths) {
+      // A frame on the path: skipped inside a taken jump, sooner by each taken jump before it.
+      const onPath = (f: number) => (p.some((j) => f >= j.at && f < j.to) ? null : f - p.filter((j) => f >= j.to).reduce((n, j) => n + j.to - j.at, 0));
+      const frames = (h: KitHit) => hitLandingFrames(h).flatMap((f) => (h.detached ? [] : [onPath(f)])).filter((f): f is number => f !== null);
+      const first = (h: KitHit) => Math.min(...frames(h));
+      const own = appliers(s, status).filter((h) => frames(h).length > 0);
+      if (!own.length) continue;
+      const frame = Math.min(...own.map(first));
+      if (s.hits.some((h) => frames(h).length > 0 && first(h) < frame)) continue;
+      const hit = own.find((h) => first(h) === frame) as KitHit;
+      const unconditional = own.some((h) => first(h) === frame && applies(h, status, true));
+      // Inside the cast's own stop the log has it at the stop's end (logcasts.ts ownStopLoggedFrame), on the kit's frames.
+      const kitFrame = hitLandingFrames(hit).find((f) => onPath(f) === frame) as number;
+      const logged = ownStopLoggedFrame(timing, [hit], kitFrame) - (kitFrame - frame);
+      if (!best || logged < best.frame) best = { frame: logged, unconditional };
+    }
+    return best;
+  };
+  for (const h of fx.hits) {
+    if (!kills.has(h.t)) continue;
+    const r = parseReactionEvent(h.event);
+    if (!r || !PHYSICAL.has(r.kind)) continue;
+    const kit = kits.find((k) => k.operator === h.operator);
+    if (!kit) continue;
+    const dealers = kit.skills.filter((s) => !s.followUpOnly && s.kind !== null && s.kind !== "basic" && appliers(s, r.kind).length > 0);
+    if ([...casts, ...added].some((c) => c.operator === h.operator && c.start <= h.t && c.start >= h.t - KILLING_STATUS_CAST_MS && dealers.some((s) => s.skillId === c.skillId))) continue;
+    const firsts = dealers.flatMap((s) => {
+      const first = firstOnPaths(s, r.kind);
+      return first ? [{ s, ...first }] : [];
+    });
+    const sure = firsts.filter((x) => x.unconditional);
+    const pick = sure.length ? sure : firsts;
+    if (pick.length !== 1) continue;
+    const { s, frame } = pick[0] as (typeof pick)[number];
+    const at = Math.max(0, h.t - (frame * 1000) / FPS);
+    added.push({ operator: h.operator, key: s.skillId, group: s.skillId, skillId: s.skillId, kind: s.kind, start: at, lastHit: at, keepPrevious: false, landings: [] });
+  }
+  return added.length ? withKeptPrevious([...casts, ...added]) : [...casts];
+}
+
 /** How far apart two basic casts of one operator may be (ms, the first's last hit to the next's start) to be one run of its attacks. */
 const RUN_GAP_MS = 1500;
 
@@ -1125,7 +1197,7 @@ export function assembleCasts(data: GameData, logged: LogFixture, placement: Pla
   const followUps = new Set(kits.flatMap((k) => k.skills.filter((s) => s.followUpOnly).map((s) => `${k.operator}|${s.skillId}`)));
   // Engine assumption listed-casts: with `inferred`, the casts the log shows only by a buff one of their hits alone gives.
   const listedCasts = readingOf(assume, "listed-casts") === "inferred";
-  const paths = valuePaths(data, kits, fx, listedPaths(data, kits, fx, castsBeforeLogByNeeds(kits, fx, castsBeforeLog(kits, fx, placement, silentExits(kits, fx, exitPresses(kits, fx, pullingPresses(kits, placement, castsFromBuffEnds(kits, placement, castsFromTriggerHits(data, fx, kits, castsFromBuffLanes(data, fx, kits, withLoggedCasts(replayedCasts(placement, fx).filter((c) => !followUps.has(`${c.operator}|${c.skillId}`)), fx, kits, data, castTimeStops(data, placement.casts, castFrames(placement)))))))))))));
+  const paths = valuePaths(data, kits, fx, listedPaths(data, kits, fx, castsBeforeLogByNeeds(kits, fx, castsBeforeLog(kits, fx, placement, silentExits(kits, fx, exitPresses(kits, fx, pullingPresses(kits, placement, castsFromBuffEnds(kits, placement, castsFromKillingStatuses(data, fx, kits, castsFromTriggerHits(data, fx, kits, castsFromBuffLanes(data, fx, kits, withLoggedCasts(replayedCasts(placement, fx).filter((c) => !followUps.has(`${c.operator}|${c.skillId}`)), fx, kits, data, castTimeStops(data, placement.casts, castFrames(placement))))))))))))));
   return listedCasts ? castsFromSpBuffs(kits, fx, castsFromHitBuffs(kits, fx, paths)) : paths;
 }
 
