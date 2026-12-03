@@ -21,8 +21,9 @@ describe("an operator's combo windows and cooldowns in the replay", () => {
       expect.stringMatching(/^WINDOW Arcane: refreshed \(the one from 0\.93 s still open\) at 1\.33 s/),
       "WINDOW combo_skill ready at 20.13 s: its cast at 2.13 s set its cooldown (18.00 s)",
       "WINDOW Arcane: the window from 1.33 s used by combo_skill made at 2.13 s",
-      // Round 35 (the round-37-stage report point 4): the opening's distance from the press and its event.
-      "WINDOW combo_skill pressed at 2.13 s: its window open, count 1; opened 24 frames before the press by cryst infliction (a corrosion reaction there consumed cryst infliction, its own element natural)",
+      // Round 35 (the round-37-stage report point 4): the opening's distance from the press and its event (under
+      // `window-reaction` `press`, the default from round 38, a reaction's window source is the element it applied).
+      "WINDOW combo_skill pressed at 2.13 s: its window open, count 1; opened 24 frames before the press by natural infliction (a corrosion reaction there consumed cryst infliction, its own element natural)",
     ]);
   });
 
@@ -30,7 +31,7 @@ describe("an operator's combo windows and cooldowns in the replay", () => {
     const e30b = fixture("pending/zmdlogs-e30ba5d3b63a.json");
     const r = logBuffReplay(data, e30b, undefined, { trace: [`window:${ARCANE}`] }).replay;
     const text = windowLines(data, r, ARCANE, [`${ARCANE}_combo_skill`]).map((l) => l.text);
-    expect(text).toContain("WINDOW combo_skill pressed at 11.40 s: its window open, count 1; opened 5 frames before the press by cryst infliction (a corrosion reaction there consumed cryst infliction, its own element natural)");
+    expect(text).toContain("WINDOW combo_skill pressed at 11.40 s: its window open, count 1; opened 5 frames before the press by natural infliction (a corrosion reaction there consumed cryst infliction, its own element natural)");
   });
 
   it("3f78's Arcane combo at 19.30 s: the event the cooldown kept out, the press 0.83 s early (a live lead: fails when it is fixed)", () => {
@@ -47,7 +48,7 @@ describe("an operator's combo windows and cooldowns in the replay", () => {
   it("a press line's logged side: the logged press, the placed cast, the opening and the hits at its ms", () => {
     const withLog = windowLines(data, replay, ARCANE, [`${ARCANE}_combo_skill`], {}, (m, openers) => pressLogged(data, fx, ARCANE, m, openers)).map((l) => l.text);
     const first = withLog.find((l) => l.startsWith("WINDOW combo_skill pressed at 2.13 s"));
-    expect(first).toMatch(/; logged press \d+\.\d\d s, the cast placed [+−]\d+\.\d\d s from it; the window's last opening at 1\.33 s \(cryst infliction\), [+−]\d+\.\d\d s from the logged press/);
+    expect(first).toMatch(/; logged press \d+\.\d\d s, the cast placed [+−]\d+\.\d\d s from it; the window's last opening at 1\.33 s \(natural infliction\), [+−]\d+\.\d\d s from the logged press/);
     const ev = { t: 1000, operator: ARCANE, skill: `${ARCANE}_combo_skill` };
     const words = pressLogged(data, { provenance: fx.provenance, casts: [ev], hits: [{ t: 1000, operator: ARCANE, event: "x_hit" } as never, { t: 1040, operator: ARCANE, event: "y_hit" } as never] }, ARCANE, { frame: 35, skillId: ev.skill, cast: { start: 1140, skillId: ev.skill } }, [{ frame: 29, source: "cryst infliction" }]);
     expect(words).toBe("; logged press 1.00 s, the cast placed +0.14 s from it; the window's last opening at 0.97 s (cryst infliction), −0.03 s from the logged press; logged within 50 ms of it: Arcane x_hit 1.00 (same ms), Arcane y_hit 1.04");

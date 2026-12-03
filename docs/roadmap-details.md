@@ -156,7 +156,13 @@ a replay-only Nature burst of Arcane's at 88.53 s keeps her WILL burst buff
 (Solemn Phalanx) past the log's 93.72 s end, 108 of 119 off hits exact
 without it, where the game's Nature stacks fed Typhoeus's Power Shots. Next:
 the reaction order there (the Power Shot's consumption against the burst;
-the applied element, test 33), the agent on reactions.
+the applied element, test 33), the agent on reactions. Round 38 (2026-12-03): `press` with the same-instant rule is
+the default (a reaction within 10 frames of the placed combo gives the infliction it consumed: beff, e30b's first
+touch, 6a02; further back its own element: c28e, fc63, e30b's second); fc63's touch now Nature (mismatch 180 → 91),
+and what is left is the 84.13 s ms: the replay lands Arcane's array before Typhoeus's power shot, so the array's
+Nature stacks onto the touch's into the 88.53 s replay-only burst (the log: the shot consumed first, the array found
+none). Next: that ms's order (round 35's flip probes found no static rule), 2495's Solidification (the one log
+against the rule), test 33's two cases (docs/in-game-tests.md).
 
 Typhoeus's own row (2026-12-01, docs/journal/2026-12-01-07-typhoeus-her-mismatches-ranked-umbra-s-battle-skill-buffs.md;
 the ranking in open-problems "Typhoeus: her mismatches … ranked by cause"): of her 149 mismatches fc63 89–110 s has

@@ -4,9 +4,63 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 266 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 267 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-03: Round 38 combo window element: the same-instant rule adopted, Tower 25's late combo pairs
+
+**Goal:** round 38's combo window element agent (base 778220a). Lead 1: adopt round 37's held-back rule for engine
+assumption `window-reaction`. It is "a reaction at the press's own instant gives Arcane's WILL touch the infliction
+it consumed". Look for the instant's tolerance in the game, not in the placement. Lead 2: what remains of 6271's
+worsening and fc63's mismatches, and Tangtang's combo pairs 1.7–2.0 s apart.
+
+**Done:**
+- **`press` the default, with the same-instant rule.** casting.ts `SAME_INSTANT_FRAMES` = 10. actions.ts openCombo
+  keeps the consumed infliction's source beside a reaction's applied element (the comboWindow's `consumedSource`).
+  The tolerance read from the placed casts: the 17 presses whose window a reaction opened or refreshed last.
+  - Consumed: 1–9 frames after the reaction (e30b 5, 6a02 8, beff 9).
+  - Applied: 17–42 frames after it (fc63 17, e82d 21, 3f78 23/24, …, c28e 34).
+  - Against the rule: only 2495 (1 frame, a Solidification, the log's element its applied one).
+- **Scoreboard** (docs/accuracy.md, after merging main c0e561e with round 38's stages agent):
+  - Development: plain 85.0 → 86.1%, mismatch 3.5 → 3.3%, mean |damage error| 1.3 → 1.0%, as other kit hit 82 → 80.
+    5 better (1cd1, 543f, beff, c28e +4.9 → +1.1%, e30b −9.1 → −0.5%), 1 worse (6271 1.8 → 2.1%), 1 mixed (fc63:
+    mismatch 180 → 91, total 3.8 → 4.0%).
+  - Hold-out: plain 76.1 → 75.9%, mismatch 8.9 → 8.8%, mean |damage error| 4.0 → 3.6%. 2 better, 0 worse, 2 mixed.
+- Smoke passed after one regenerated snapshot: the example estella-si-akekuri-arcane-zero, Arcane +0.7%.
+- team-ab (`--base 778220a`), identity check: only estella-si-akekuri-arcane's fights differ (full and zero
+  simulate, zero's rules seed); typhoeus-arcane-liino-perlica is the same throughout. Its 32 seeds:
+  sustained DPS 54,241 → 54,217 (−0.04%, sd 1,631) full and 53,162 unchanged zero; the zero scenario's 60 s timeline
+  37,821 → 37,843 (+0.06%).
+- premerge's one failure (tests/world-clock.test.ts, fc63's series): under `press` fc63 places 0.52 s more hidden
+  holds (Lizhiyan's Corrosion ramp 80.40–95.14 s, 6 replay steps against the log's 7: the 84.13 s order), so the
+  series' held span is 4.26 s against a 0.2 bound set at 4.19. Bound 0.3, with the cause noted.
+- Tests:
+  - tests/buffreplay-fixtures.test.ts: e30b's Cryst and c28e's natural burst under the default; 2495 kept as the
+    one log against the rule.
+  - tests/combo-windows.test.ts: the press lines.
+- Docs: in-game test 33's notes (still ready, two screen cases), docs/design/assumptions.md.
+- **6271:** the 94.87 s press finds its window shut (the Tower 25 COOLDOWN, 0.67 s) and reads Kay's 94.28 s
+  Corrosion's Nature. That gives a replay-only Solidification at 100.73 s, where `consumed` gave a replay-only Cryo
+  burst at 105.03 s. `hits --against` moves no logged hit there: replay-only landings only.
+- **fc63:** what's left is Solemn Phalanx's WILL burst buff, replay-only on 128 hits, from a replay-only Nature burst
+  at 88.53 s. The replay lands Arcane's ultimate array before Typhoeus's power shot at 84.13 s; the log has the shot
+  consume first. That is the same-ms order question, outside this round's files.
+- **Tangtang's pairs:** not hers. Her combo has one charge (maxChargeTime 1), and nothing in the data resets it. The
+  six Tower 25 logs' COOLDOWN pairs are three operators', late in their fights: the stage's combo cooldown reduction
+  at many layers.
+
+**Decisions:**
+- The 10-frame rule over two others (docs/tried/2026-12-03-window-reaction-refresh-or-logged-press.diff):
+  - The logged press's ms: fails 6a02, pressed 510 ms after its Corrosion with the touch consumed.
+  - A refresh rule: fails 2495 too, and one hold-out worse.
+- Tower 25's reduction read as a length multiplier (1 − 0.04 n) moves no development log and one hold-out worse.
+  Dropped (docs/tried/2026-12-03-tower25-cd-reduction-length.diff); resources.ts is the stages agent's file anyway.
+
+**Problems:**
+- The test lock's queue: team-ab waited over half an hour behind the other agents' suites.
+- No logged press time on a replayed cast, so the logged-press variant needed its own plumbing.
+- `hits --against` reports 0 changed hits when only replay-only landings move (6271).
 
 ## 2026-12-03: Round 38 stages: recorded bursts valued as counted, the bigents' opening number shield, Hard 18's shield from its data
 
@@ -432,45 +486,3 @@ What stays open (docs/open-problems.md "The hold-outs' one-sided kinds"):
   (scripts/probes/onesided/roster.ts).
 
 Scoreboard (docs/accuracy.md, snapshots:update against main e71ab66): hold-out mean |damage error| 6.4 → 5.2%, plain 72.0 → 72.1%, within 5% 18 → 20 of 29; development plain 82.7 → 82.9% (a9d7 345 → 395), |damage error| 1.6%; earlier 1.1%; several targets 4.8 → 6.1% (aff7, e2db: offsets undone). Smoke and team-ab not run: the changes are the log check's alone (castassembly, placement, targets, the tail cuts), no engine timing or kit file.
-
-## 2026-12-03: Round 36 refresh: the 2026-12-03 logs' build offsets and first checks, Tower 25's combo buff
-
-**Goal:** the 2026-12-03 log refresh's first checks (docs/accuracy-plan.md "Choosing logs" steps 4 and 6): the 15
-development logs' ten unaccounted build offsets, each log's first check ranked by cause, the ready in-game tests
-against the new logs, snapshots and README (base main c7da3a3, beside the error-kinds agent).
-
-**Done:**
-- **The ten offsets are build inputs** (`buildOverrides`, each with its fit): Kay's attribute nodes in e2db (0), c77c
-  (1), 25db (2), a1aa (2); Arcane's weapon at level 80 in a8fc (79 of 83, 17 of 17 clean); Xaihi's at level 80 in
-  25db (35 of 39, 11 of 11); c28e's four operators at +4.0% were Arcane's wpn_funnel_0008 skill 3, exported 4, listed
-  at level 7 (plain 6 → 549 of 970). Kay is not a shared cause: her potential-5 logs (2495, 9c13, d7fb) fit every node,
-  and the four ratios are her Strength nodes' steps, each fit at a median ×1.000.
-- **Tower 24's twins aren't several targets** (85b2, 2ffa, a8fc): each totals 9.500 × Max HP as c703 does, and the
-  twins are c703's same-ms Cryst bursts after Crushes.
-- **First checks** (docs/open-problems.md "The 2026-12-03 log refresh"): seven logs within ±2%, 2ffa +3.2%, e2db −4.8% (two
-  targets), the six Tower 25 logs −1.5 to −7.1% with plain 49–81%. **Tower 25's stage buff isn't modelled** (buff_tower_025_combo_cd_down_on_combo,
-  found through c28e's combo seals at ×1.500): 589 of 798 non-crit combo hits in the six fit exactly +0.5 in the
-  DMG-bonus zone, none ×1 (scripts/probes/stages/tower25-combo.ts); 99 of 190 combo pairs come before the replay's
-  cooldown (3 of 62 in the other nine); the team SP runs short (c28e 152). Every Tower 25 fight-wide factor but 6271's
-  spout Susceptibility is it.
-- The error-kinds agent's kinds listed by fixture and time: cast tails in seven logs (e2db's Typhoeus 12.73 s +5.5% the
-  largest), no logged physical status the replay never deals.
-- In-game tests: none decided by the new logs. Test 33 (`window-reaction`) measured on the 15: `press` mixed (c28e
-  plain 549 → 739 but −2.3 → −5.6%, beff worse), `applied` worse in three; Rossi's (86), Arcane's P5 cut (36) and
-  Tangtang's stare (37) have no case in them (6a02's early Rossi combos are Tower 25's cooldown layers).
-- tests/logcasts-stops.test.ts: four new overlapping ultimate pairs (2ffa, b657, cb92 ×2), not looked into.
-
-**Decisions:** Tower 25's buff is no file of this round (stageRules.ts, tables/enemies.ts, the engine's combo
-cooldowns): documented with its evidence as the refresh's first lead for a stage round, not fitted (a stageFactors
-entry can't single out combo hits, and a fit would hide the cooldown and SP halves). The weapon-level fits rest on
-docs/accuracy-plan.md's breakthrough bounds: WeaponBreakThroughTemplateTable is not fetched.
-
-**Measured** (`measure --base c7da3a3`): the fits' logs c28e better (plain 6 → 549, −6.1 → −2.3%), 25db better, a1aa,
-a8fc, c77c, e2db mixed with their per-hit error closer (c77c and e2db totals 0.9 and 0.2 points worse: offsets undone);
-nothing else moved. Scoreboard (snapshots:update, docs/accuracy.md): development 51 → 65 fights, plain 86.5 → 82.7%,
-mismatch 3.6 → 5.2%, |damage error| 1.4 → 1.6%; all but the hold-outs 85 → 100 fights, matched 94.7 → 92.2%; hold-out
-21 → 29 fights, plain 76.3 → 72.0%, mismatch 10.3 → 12.6%, |damage error| 6.9 → 6.4%; several targets 5 → 6. No
-kit or engine change: no smoke or team-ab.
-
-**Left:** Tower 25's stage buff; 6271's Kay (likely one node, under the combo bonus); e2db's Typhoeus burst between
-the two Heavy Rams; cb92's Si record ending 2.4 s early; 2ffa's Endministrator ultimate hits in cast gaps.

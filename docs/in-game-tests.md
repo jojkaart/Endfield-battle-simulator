@@ -1189,8 +1189,13 @@ is worse in three (beff, 6a02, c7dd). 2026-12-03, round 37: the three apart fit 
 the press; a reaction gives the element it applied, but one at the press's own instant the infliction it consumed"
 (beff 68.85 s and e30b 11.25 s: Corrosion at the press's ms, the touch Cryo; c28e 80.13 s: its press 226 ms after the
 Corrosion, the touch Nature); measured over every log it is better (development plain 84.9 → 86.0%), held back for the
-lead (docs/tried/2026-12-03-window-reaction-same-instant.diff). The simpler case below still decides consumed against
-applied for a reaction well before the press. Still ready.)
+lead (docs/tried/2026-12-03-window-reaction-same-instant.diff). 2026-12-03, round 38: adopted as the engine's default
+(`window-reaction` `press`, a reaction within 10 frames of the placed cast giving the infliction it consumed). The
+instant's bound isn't the press's logged ms: 6a02's touch gave Cryo with her press logged 510 ms after the Corrosion,
+2495's its own Cryo with the press at the Solidification's ms; 17 presses in 15 logs sit 1–9 frames (consumed) or
+17–42 frames (applied) after their reaction, by the replay's placement from the touch. Two things only the screen
+shows would settle it: the simpler case below (a reaction well before the press: applied, the engine says), and the
+same with her combo pressed the instant the reaction's number shows (consumed, the engine says). Still ready.)
 **How:** Will > Intellect. A teammate applies Cryo (opening the window),
 then a Heat hit consumes it (Solidification: the enemy now has none),
 then a third teammate applies Electric (a new infliction, which opens the

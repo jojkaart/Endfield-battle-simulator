@@ -206,5 +206,13 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   lead: actions.ts and casting.ts were the one-sided agent's): `window-reaction` defaults to `press`, and a reaction at
   the combo press's own instant (within 10 frames of the placed cast) gives the infliction it consumed; development
   plain 84.9 → 86.0%, |damage error| 1.4 → 1.1% (c28e +5.6 → +1.7%, e30b −9.1 → −0.5%, beff −0.2 → +0.1%), hold-out
-  mismatch 9.0 → 8.9%, |damage error| 4.1 → 3.7%, plain 75.9 → 75.6% (2 better, 2 mixed). Apply after the merge
-  (round 37 stage).
+  mismatch 9.0 → 8.9%, |damage error| 4.1 → 3.7%, plain 75.9 → 75.6% (2 better, 2 mixed). Applied in round 38
+  (combo window element): the default since.
+- [2026-12-03-window-reaction-refresh-or-logged-press.diff](2026-12-03-window-reaction-refresh-or-logged-press.diff):
+  the same-instant rule's bound from the game's side: a reaction refreshing an open window, or one at the combo's
+  logged press; dropped: "refresh" ties the 10 frames on the development logs and one hold-out is worse, "logged"
+  loses 6a02 (its press logged 510 ms after the Corrosion, the touch Cryst) (round 38 combo window element).
+- [2026-12-03-tower25-cd-reduction-length.diff](2026-12-03-tower25-cd-reduction-length.diff): Tower 25's combo
+  cooldown reduction as a length multiplier (1 − 0.04 n, none from 25 layers) in place of the 1 + 0.04 n recovery
+  rate; dropped: the six development Tower 25 logs unmoved (the late COOLDOWN pairs are records only), one hold-out
+  worse (round 38 combo window element, lead 2; resources.ts is the stages agent's file).
