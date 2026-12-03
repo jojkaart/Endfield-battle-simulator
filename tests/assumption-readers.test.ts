@@ -13,7 +13,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { readingOf, traceReadings } from "@efsim/engine";
+import { readingOf, SIMULATION_ASSUMPTIONS, traceReadings } from "@efsim/engine";
+import { checkSide, readerLines, readingSites, siteName, sitesIn } from "../packages/cli/src/readingsites.ts";
 import { defaultedReads, readSite } from "./helpers/readings.ts";
 
 const data = loadGameData();
@@ -45,6 +46,23 @@ describe("assumption readers", () => {
     const { defaulted, reads } = defaultedReads(data, "6339");
     expect(reads).toBeGreaterThan(0);
     expect(defaulted, "read at their defaults though the run gave every reading: a reader not handed the run's `assume`").toEqual([]);
+  });
+
+  // Round 33 (the round-35-order report point 1): a simulation reading the check reads too names its check readers,
+  // both ways, so one reading's two code paths are listed beside it (`efsim assumptions --readers`).
+  it("name every log-check reader of a simulation reading in its checkReaders, and each one reads it", () => {
+    const sites = readingSites();
+    expect(sitesIn("x.ts", 'export function f() {\n  return readingOf(\n    a, "b-c");\n}\nconst g = () => engineReading(s, "d");\n').map((s) => `${s.id} ${s.fn} ${s.line}`)).toEqual(["b-c f 2", "d g 5"]);
+    const problems = SIMULATION_ASSUMPTIONS.flatMap((a) => {
+      const check = new Set(sites.filter((s) => s.id === a.id && checkSide(s)).map(siteName));
+      const listed = a.checkReaders ?? [];
+      return [
+        ...[...check].filter((s) => !listed.includes(s)).map((s) => `${a.id}: ${s} reads it in the log check: add it to the assumption's checkReaders (packages/engine/src/assumptions.ts)`),
+        ...listed.filter((s) => !check.has(s)).map((s) => `${a.id}: checkReaders names ${s}, which doesn't read it (readingOf(…, "${a.id}"))`),
+      ];
+    });
+    expect(problems).toEqual([]);
+    expect(readerLines("combustion-snapshot", sites)).toEqual(["  read by the simulation: advance.ts advanceFrom", "  read by the log check: logcheck.ts tickSnapshotSource"]);
   });
 
   // Round 20 (the break-placement report point 1): a defaulted read names its caller, not only its id.

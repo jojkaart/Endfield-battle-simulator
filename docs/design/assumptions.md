@@ -22,7 +22,16 @@ In short, for a new reading (round 23, the combo-hold report point 4: both rules
   characters (tests/engine-assumptions.test.ts); the measures, logs and dates go here;
 - a note after the readings (a closing remark, a list of your own) is a line after its readings that isn't one: put
   it in the question's paragraph, or inside the reading it is about, indented two spaces (round 25, the stage-SP
-  report point 6: a list item after `sp-start`'s readings failed a 66-minute premerge).
+  report point 6: a list item after `sp-start`'s readings failed a 66-minute premerge);
+- a simulation reading whose fact the log check also reads from the listing (a tick's snapshot, a zone) is read by
+  the check too, and the registry entry names those functions in `checkReaders` (`<file> <function>`):
+  tests/assumption-readers.test.ts holds every check-side read of a simulation reading to that list and back, and
+  `efsim assumptions <id> --readers` prints every reader of a reading, both sides (round 33, the round-35-order
+  report point 1: combustion-snapshot `last-tick` ran ten days in the engine while the check read the application's
+  buffs);
+- before relying on a reading's "measured" claim after another change landed, `npm run measure --
+  --variants-read-by <logs>` measures every other reading of what those logs read, against the plain tree (round 33,
+  the round-35-several-targets report point 1: vesperwings-move-cast `battle` kept by a claim a later commit broke).
 
 Check this file in seconds, before a premerge: `npm run lint:changed` runs the form's tests whenever this file
 changed (scripts/lint-changed.ts REGISTRY_CHECKS: tests/engine-assumptions.test.ts and `efsim assumptions`' view in
