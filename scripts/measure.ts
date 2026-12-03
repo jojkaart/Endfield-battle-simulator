@@ -169,7 +169,7 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { Worker } from "node:worker_threads";
-import { allLogs, compare, direction, GROUPS, groupOf, holdoutEntry, isHoldoutKey, operatorNames, pairKey, readSplit, render, snapshotsAt, SP_SHORT, splitPending, withSeveralTargets, type Entries, type Entry, type Snapshots, type Split } from "./accuracy.ts";
+import { allLogs, compare, direction, GROUPS, groupOf, holdoutEntry, isHoldoutKey, operatorNames, pairKey, readSplit, render, snapshotsAt, stageLabels, SP_SHORT, splitPending, withSeveralTargets, type Entries, type Entry, type Snapshots, type Split } from "./accuracy.ts";
 import { atCommit, removeAtCommit, snapshotCommit, treeDataLine } from "./at-commit.ts";
 import { threwNote } from "./code-errors.ts";
 import { editsDiff } from "./edit.ts";
@@ -879,7 +879,7 @@ async function main(argv: string[]): Promise<number> {
     const files = splitPending(after.pending);
     writeFileSync(join(dir, PENDING), formatSnapshot(files.pending, true));
     writeFileSync(join(dir, HOLDOUT), formatSnapshot(files.holdout, true));
-    writeFileSync(join(dir, "accuracy.md"), render(after, await operatorNames()));
+    writeFileSync(join(dir, "accuracy.md"), render(after, await operatorNames(), await stageLabels(after)));
     const lines = [
       ...(vi === 0 ? [...dataLines, ...referenceLine] : []),
       // A code error caught per cast reads as lost landings (round 21): said before the numbers it makes.

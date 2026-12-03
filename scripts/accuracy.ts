@@ -21,7 +21,8 @@
 //               numbers the journal needed)
 //
 // No engine: the snapshots hold every number, so this takes a fraction of a second; the game data (its cache) gives
-// the by-operator table's display names only (operatorNames; --compare reads none).
+// the by-operator table's display names only (operatorNames; --compare reads none), and the development fixtures
+// their stages for the by-stage table (stageLabels: a few seconds, the hold-outs never read).
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -525,8 +526,85 @@ export async function operatorNames(): Promise<OperatorNames> {
 /** A by-operator row's label: the id and, where known, its display name ("chr_0032_lizhiyan (Arcane)"). */
 export const operatorLabel = (op: string, names: OperatorNames) => (names.has(op) ? `${op} (${names.get(op)})` : op);
 
-/** The scoreboard's text (docs/accuracy.md); `names` labels the by-operator table (operatorNames). */
-export function render(s: Snapshots, names: OperatorNames = new Map()): string {
+/**
+ * Each development log's stage (allLogs' key → the fixture's stage, fixtureStageOf: its `stage` field, a provenance
+ * note or its enemy's one stage; else its enemy id) and its stage's paramList keys no reader models (stagereads.ts
+ * unreadStageParams; "" where every key is read or the stage is an enemy id). The hold-outs are never read.
+ */
+export type StageLabels = ReadonlyMap<string, { readonly stage: string; readonly unread: string }>;
+
+const stageCache = new Map<string, { readonly stage: string; readonly unread: string }>();
+
+/**
+ * The by-stage table's labels for a snapshot's development logs, read from their fixtures under fixtures/ (round 35,
+ * the lead's point: which stage the error lives on). A log whose fixture is gone is left out; a hold-out is never
+ * opened (isHoldoutKey). Kept per process: measure renders a scoreboard per variant.
+ */
+export async function stageLabels(s: Snapshots): Promise<StageLabels> {
+  const keys = [...allLogs(s)].filter(([k, l]) => l.group !== "holdout" && !isHoldoutKey(k, s.split)).map(([k]) => k);
+  const todo = keys.filter((k) => !stageCache.has(k) && existsSync(join(ROOT, "fixtures", k)));
+  if (todo.length) {
+    const [{ loadGameData }, logs] = await Promise.all([import("@efsim/data"), import("@efsim/logs")]);
+    const data = loadGameData();
+    for (const k of todo) {
+      const fx = JSON.parse(readFileSync(join(ROOT, "fixtures", k), "utf8")) as Parameters<typeof logs.fixtureStageOf>[1];
+      const stage = logs.fixtureStageOf(data, fx)?.stage;
+      stageCache.set(k, { stage: stage ?? fx.enemy.id, unread: stage ? logs.unreadStageParams(logs.stageParamReads(data, stage, fx.enemy.id)) : "" });
+    }
+  }
+  return new Map(keys.flatMap((k) => (stageCache.has(k) ? [[k, stageCache.get(k) as { stage: string; unread: string }]] : [])));
+}
+
+/** A by-stage row: its fights, the mean |total error| and the signed mean over those with one, the worst fight (|error|), the unread params. */
+export interface StageAggregate {
+  readonly stage: string;
+  readonly fights: number;
+  readonly meanAbs: number | null;
+  readonly meanSigned: number | null;
+  readonly worst: { readonly log: string; readonly error: number } | null;
+  readonly unread: string;
+}
+
+/** The development logs' totals by stage (render's "By stage"): a hold-out never counted, a log without a label left out; by mean |error|, largest first. */
+export function stageAggregates(s: Snapshots, stages: StageLabels): StageAggregate[] {
+  const rows = new Map<string, { fights: number; errors: { log: string; error: number }[]; unread: string }>();
+  for (const [k, l] of allLogs(s)) {
+    const label = stages.get(k);
+    if (!label || l.group === "holdout" || isHoldoutKey(k, s.split)) continue;
+    const row = rows.get(label.stage) ?? { fights: 0, errors: [], unread: label.unread };
+    row.fights++;
+    const d = l.entry[TOTALS]?.["damage"];
+    if (typeof d === "number") row.errors.push({ log: /zmdlogs-([0-9a-f]{4})/.exec(k)?.[1] ?? k, error: d });
+    rows.set(label.stage, row);
+  }
+  const mean = (xs: readonly number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+  return [...rows]
+    .map(([stage, r]) => ({ stage, fights: r.fights, meanAbs: mean(r.errors.map((x) => Math.abs(x.error))), meanSigned: mean(r.errors.map((x) => x.error)), worst: r.errors.reduce<{ log: string; error: number } | null>((w, x) => (!w || Math.abs(x.error) > Math.abs(w.error) ? x : w), null), unread: r.unread }))
+    .sort((a, b) => (b.meanAbs ?? -1) - (a.meanAbs ?? -1) || b.fights - a.fights || a.stage.localeCompare(b.stage));
+}
+
+/** The scoreboard's "By stage" table (empty without labels). */
+function stageTable(s: Snapshots, stages: StageLabels): string[] {
+  const rows = stageAggregates(s, stages);
+  if (!rows.length) return [];
+  const signed = (x: number | null) => (x === null ? "-" : `${x >= 0 ? "+" : ""}${x.toFixed(1)}%`);
+  return [
+    "## By stage (every log but the hold-outs)",
+    "",
+    "Each fight's stage (the fixture's `stage`, a provenance note or its enemy's one stage: packages/logs stage.ts",
+    "fixtureStageOf; else its enemy id): its fights, the mean |damage error| and the signed mean over them, the fight",
+    "furthest off, and the stage's paramList keys no reader models (packages/logs stagereads.ts; `efsim gamedata",
+    "stages --census`), largest mean first.",
+    "",
+    "| Stage | Fights | Mean \\|damage error\\| | Signed mean | Worst fight | Unread params |",
+    "|---|---|---|---|---|---|",
+    ...rows.map((r) => `| ${r.stage} | ${r.fights} | ${err(r.meanAbs)} | ${signed(r.meanSigned)} | ${r.worst ? `${r.worst.log} ${signed(r.worst.error)}` : "-"} | ${r.unread || "-"} |`),
+    "",
+  ];
+}
+
+/** The scoreboard's text (docs/accuracy.md); `names` labels the by-operator table (operatorNames), `stages` gives the by-stage table (stageLabels). */
+export function render(s: Snapshots, names: OperatorNames = new Map(), stages: StageLabels = new Map()): string {
   const groups = groupAggregates(s);
   const shown = [...allLogs(s)].filter(([, l]) => l.group !== "holdout");
   const visible = shown.map(([, l]) => l.entry);
@@ -586,6 +664,7 @@ export function render(s: Snapshots, names: OperatorNames = new Map()): string {
     "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ...[...perOperator(visible, visibleLabels)].map(([op, a]) => `| ${operatorLabel(op, names)} | ${a.logs} | ${a.hits} | ${pct(a.plain, a.hits)} | ${pct(a.mismatch, a.hits)} | ${a.otherHit} | ${err(a.meanDamageError)} | ${err(a.medianDamageError)} | ${err(a.weightedDamageError)} | ${err(a.meanWithoutStage)} | ${a.meanShare === null ? "-" : `${a.meanShare.toFixed(1)}%`} | ${a.largest ? `${a.largest.log} ${a.largest.points.toFixed(1)}` : "-"} | ${err(a.ownMatched)} | ${err(a.ownOneSided)} |`),
     "",
+    ...stageTable(s, stages),
   ];
   return lines.join("\n");
 }
@@ -757,7 +836,7 @@ export function snapshotsAt(ref: string): Snapshots {
 
 async function main(argv: readonly string[]): Promise<number> {
   const now = readSnapshots();
-  const text = render(now, argv[0] === "--compare" ? new Map() : await operatorNames());
+  const text = argv[0] === "--compare" ? "" : render(now, await operatorNames(), await stageLabels(now));
   const file = join(ROOT, SCOREBOARD);
   if (argv[0] === "--write") {
     writeFileSync(file, text);
