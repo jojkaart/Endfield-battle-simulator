@@ -31,9 +31,15 @@ export function landingPerTarget(fx: Pick<LogFixture, "severalTargets">, assume:
   return readsTargets(fx, assume) && readingOf(assume, "several-targets") !== "targets-once";
 }
 
-/** Whether the totals count a landing for a twin on another target whose value fits no target's state (several-targets `targets-ungated`). */
+/**
+ * Whether the totals count a landing for a twin on another target whose value fits no target's state (several-targets
+ * `targets` since round 37; not `targets-gated`, the default until then): the landing reached that target, and its
+ * reading there is the replay's estimate of what it dealt, however that target's state differs (aff7 22.47 s and 9c6e
+ * 94.32 s: Typhoeus's burst on the second enemy ×1.17 and ×1.30 below the reading, a debuff or the infliction it
+ * consumed on the first enemy only; f574 20.70 s, Chen Qianyu's battle skill on three slugs, each its own state).
+ */
 export function landingPerTargetUngated(fx: Pick<LogFixture, "severalTargets">, assume: Readonly<Record<string, string>> | undefined): boolean {
-  return landingPerTarget(fx, assume) && readingOf(assume, "several-targets") === "targets-ungated";
+  return landingPerTarget(fx, assume) && readingOf(assume, "several-targets") !== "targets-gated";
 }
 
 /** Whether the replay keeps the enemy's statuses per target (target-statuses `per-target`, in a fight read per target): a second pass (logcheck.ts logBuffReplay). */

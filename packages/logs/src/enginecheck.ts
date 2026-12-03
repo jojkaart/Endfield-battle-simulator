@@ -923,14 +923,19 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
   const sim = { damage: 0, perOperator: {} as Record<string, number>, perKind: {} as Record<string, number>, hits: 0, statusHits: 0, crits: 0, known: 0, staggered: 0, last: 0 };
   const matched = new Map([...primary].map(([h, p]) => [p.landing, { hit: h, predicted: p.predicted }]));
   // In a fight read per target (fightTargets), a landing stands for one logged hit on each target it reached: those
-  // on other targets than the matched one's count it again, each at its own reading (9c6e's second Wanderer), where
-  // that hit's value fits its target's state (`fits`): one no state fits stays log-only, a pairing the placement may
-  // have made wrong not counted once more per target (7b54 15.80 s: Si's combo final paired with two slugs' slashes,
-  // its slots used up by the slashes' twins).
-  // A twin that killed its target with the landing's own uncapped value and crit counts whatever its state's fit: one
-  // value before two targets' caps is one landing's for sure, and each target's damage is its capped value (9c6e 79.85 s:
-  // Typhoeus's burst, 412,733 uncapped, 143,320 and 33,858 on two Wanderers; the first log-only).
-  const killedBySame = (a: LogHit, b: LogHit) => a.uncapped !== undefined && a.uncapped !== null && a.uncapped > a.value && b.uncapped === a.uncapped && a.uncapped > b.value && a.crit !== null && a.crit === b.crit;
+  // on other targets than the matched one's count it again, each at its own reading (9c6e's second Wanderer), whether
+  // or not that hit's value fits its target's state (several-targets `targets`, round 37: the twins log-only under
+  // `targets-gated` were real landings on a second target whose state the replay's one enemy doesn't hold, aff7
+  // 22.47 s, 9c6e 94.32 s; the wrong pairing that gated them in round 20, 7b54 15.80 s, Si's combo final paired with
+  // two slugs' slashes, is gone). Under `targets-gated` only where it fits (`fits`), or it killed (below).
+  // A twin that killed its target counts whatever its state's fit, at no more than its capped value (the count below:
+  // the least of its reading and the logged value): the target had that much left and the landing took it, so a state
+  // the assignment got wrong moves nothing but the cap, and a wrong pairing counts no more than the log has (round 37:
+  // f574 20.70 s, Chen Qianyu's battle skill on three slugs, 37,294 and two kills of 43,285 and 45,286 uncapped capped
+  // at 17,210 and 11,406, against a reading of 35,698; 7b54 48.06 s, Si's combo final killing two slugs at one state a
+  // crit apart, 88,488 and 132,733 uncapped, ×1.33 over the reading; until round 37 only a kill of the matched hit's
+  // uncapped value and crit counted: 9c6e 79.85 s, Typhoeus's burst, 412,733 uncapped, 143,320 and 33,858).
+  const killedThere = (a: LogHit) => a.uncapped !== undefined && a.uncapped !== null && a.uncapped > a.value;
   const targets = fightTargets(c);
   const onOthers = new Map<LandedHit, { hit: LogHit; predicted: number }[]>();
   if (targets && landingPerTarget(fx, c.replay.assume)) {
@@ -938,7 +943,7 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
     for (const [h, p] of primary) {
       const first = matched.get(p.landing);
       const seen = [first, ...(onOthers.get(p.landing) ?? [])].map((x) => (x ? targets.of.get(x.hit)?.target : undefined));
-      if (first && first.hit !== h && (ungated || targets.of.get(h)?.how === "fits" || killedBySame(h, first.hit)) && !seen.includes(targets.of.get(h)?.target)) onOthers.set(p.landing, [...(onOthers.get(p.landing) ?? []), { hit: h, predicted: p.predicted }]);
+      if (first && first.hit !== h && (ungated || targets.of.get(h)?.how === "fits" || killedThere(h)) && !seen.includes(targets.of.get(h)?.target)) onOthers.set(p.landing, [...(onOthers.get(p.landing) ?? []), { hit: h, predicted: p.predicted }]);
     }
   }
   // Landings of logged hits without a reading (Fixed DMG: Si's Artful Intent burst) are still that hit's: a hit the log

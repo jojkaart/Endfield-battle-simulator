@@ -1563,7 +1563,13 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
         // rule read the first two as one slug's two flurries, the 17.27 s pair as the mangle and its twin, and the 17.75 s
         // mangles opened a second cast: 50 SP spent twice).
         const timeDue = cur && next && cur.slots?.[cur.index] ? msOf(next.frame - (cur.slots[cur.index] as Slot).frame) : 0;
-        const byTime = several && cur !== undefined && !used && !byValue && h.t === cur.last.t && timeDue > ON_TIME_MS && ON_TIME_MS - worldMs(h.t - ON_TIME_MS, h.t, stops) < 1 && alikeValue(h, cur.last, critFactor);
+        // Of any value where the next slot is the same kit hit again (a series: a field's ticks), whose value can't tell
+        // the next slot from a twin, so the time alone does, and two targets' states may differ by more than
+        // SAME_VALUE_TOLERANCE (9c6e97486a9d 54.63 / 54.95 s: Typhoeus's Barrage Array's first two ticks on two
+        // Wanderers, 554 and 785, read as four slots: the array's 18 ticks ran out two early and its last two opened a
+        // combo 9.9 s before its cooldown, whose Sign conversion gave an arrow the game hadn't). split:series-twins
+        const series = cur?.slots?.[cur.index] !== undefined && next !== undefined && next.hits.every((k) => (cur.slots?.[cur.index] as Slot).hits.includes(k)); // split:series-twins
+        const byTime = several && cur !== undefined && !used && !byValue && h.t === cur.last.t && timeDue > ON_TIME_MS && ON_TIME_MS - worldMs(h.t - ON_TIME_MS, h.t, stops) < 1 && (alikeValue(h, cur.last, critFactor) || series); // split:series-twins
         const batch = several && cur && !used && !byValue && !byTime && h.t === cur.last.t && !nextDiffers(cur) ? twinInBatch(cur, h) : null;
         const later = several && cur && used && cur.cast.kind === "combo" && h.t > cur.last.t && h.t - cur.last.t <= TWIN_LATER_MS && !nextByValue(cur, h) && alikeValue(h, cur.last, critFactor) && !eventsOf(groups.find((x) => x.id === cur.cast.group) as Group).some((t) => t > cur.last.t && t <= h.t);
         // A used-up cast's landing one ms after its last is at its ms in such a fight: the log splits a batch across two ms
@@ -1575,9 +1581,21 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
         // bursts on both at 12.56 s; aff7aade2f4a 23.13 / 23.19 s, the second killing its target, one burst; each opened a
         // second floating_attack5, whose burst landed replay-only). split:final-twins
         const finalAgain = several && used && cur !== undefined && cur.cast.kind === "basic" && h.t > cur.last.t && worldMs(cur.last.t, h.t, stops) <= CAST_SLACK_MS && (cur.slots?.[cur.index]?.hits ?? []).some((x) => x.finalStrike && x.events.includes(h.event)) && ![...opened.values()].flat().some(since) && alikeValue(h, cur.last, critFactor); // split:final-twins
-        if (cur && (((used && !nextByValue(cur, h)) || byValue) && h.t === cur.last.t || usedNext || killTwin || byTime || batch?.twin || later || finalAgain)) {
+        // A used-up cast's delayed landing (a timer its hit starts on each target it reaches: KitHit.enemyDelay, the
+        // Power Shot's Nature burst) logged again before any other cast of its operator, while an earlier landing of the
+        // cast was logged on more targets than this slot so far: each target runs its own timer, so the landing comes
+        // once per target, not always at one ms, each at its own target's value (e2dbb1c97dd6 32.60 / 32.73 s: the 32.33 s
+        // Power Shot on both Heavy Rams, its burst killing one at 33,381 of 110,432 uncapped and 167,325 on the other 0.13
+        // s later, a landing the replay didn't land, 10.1% of the fight). split:delayed-twins
+        const perSlot = (c: LoggedCast) => { // split:delayed-twins
+          const n = new Map<string, number>(); // split:delayed-twins
+          for (const [x, p] of placed) if (p.cast === c) n.set(`${x.event}|${p.index}`, (n.get(`${x.event}|${p.index}`) ?? 0) + 1); // split:delayed-twins
+          return n; // split:delayed-twins
+        }; // split:delayed-twins
+        const delayedAgain = several && used && cur !== undefined && h.t > cur.last.t && worldMs(cur.last.t, h.t, stops) <= CAST_SLACK_MS && (cur.slots?.[cur.index]?.hits ?? []).some((x) => x.enemyDelay !== undefined && x.events.includes(h.event)) && ![...opened.values()].flat().some(since) && (perSlot(cur.cast).get(`${h.event}|${cur.index}`) ?? 0) < Math.max(0, ...perSlot(cur.cast).values()); // split:delayed-twins
+        if (cur && (((used && !nextByValue(cur, h)) || byValue) && h.t === cur.last.t || usedNext || killTwin || byTime || batch?.twin || later || finalAgain || delayedAgain)) {
           const slot = cur.slots?.[cur.index];
-          const twin: PlacedTwin = (byValue || killTwin) && !usedNext ? { rule: "value" } : byTime ? { rule: "time", due: timeDue } : batch?.twin ? { rule: "batch", targets: batch.targets, batch: batch.size, by: batch.by } : later || finalAgain ? { rule: "later" } : { rule: "used" };
+          const twin: PlacedTwin = (byValue || killTwin) && !usedNext ? { rule: "value" } : byTime ? { rule: "time", due: timeDue } : batch?.twin ? { rule: "batch", targets: batch.targets, batch: batch.size, by: batch.by } : later || finalAgain || delayedAgain ? { rule: "later" } : { rule: "used" };
           placed.set(h, { cast: cur.cast, index: cur.index, hits: slot ? slot.hits : allHits(candidates, h.event), ...(slot ? { frame: slot.frame, ...(slot.at ? { at: slot.at } : {}) } : {}), sameAs: cur.last, twin });
           continue;
         }

@@ -464,10 +464,20 @@ tree against `one` as variants), the several-targets row only, every other row a
 - `targets-gaps-away`: 6339 plain 116, −12.6% against `targets`' 115, −10.3% (Camille's 14.09 s landing on a
   shielded slug, unlogged: with the enemy there it gives the next slug her Vesperwings, as the log lists from 14.089 s,
   and her weapon's Heat DMG, which the log doesn't: a shielded slug takes no infliction); 7b54 and 9c6e unchanged
-- `targets-ungated`: (2026-11-27, with the placement's twins on several targets, logcasts.ts placeWith `batch` /
-  `later`) every twin on another target counted, fitting or not: the row's mean |damage error| 8.3 → 13.1% (7b54
-  −3.3 → +21.5%: its 47.2–48.1 s combo reads ×1.26 high on every slug, so each copy adds the error once more; 9c6e
-  −11.3 → +7.4%), plain unchanged; not the default
+- `targets-gated`: (the default until round 37, 2026-12-03) as `targets`, but a twin on another target counts only
+  where its value fits its target's state or it killed its target (at no more than its capped value). Its history: on
+  2026-11-27 (with the placement's twins on several targets, logcasts.ts placeWith `batch` / `later`) the ungated
+  count, then a reading `targets-ungated`, counted every twin, fitting or not: the row's mean |damage error| 8.3 →
+  13.1% (7b54 −3.3 → +21.5%: its 47.2–48.1 s combo reads ×1.26 high on every slug, so each copy adds the error once
+  more; 9c6e −11.3 → +7.4%), plain unchanged; not the default then. Round 37 made the ungated count `targets`.
+  Measured at 7d6f560 with the round's twin rules and killing twins (scratch measure 2026-12-03, `--variant
+  several-targets=targets-ungated`, the ungated count against this one): the row's mean |damage error| 5.1 → 4.9%,
+  log-only 6.5 → 1.9% (aff7 −3.1 → +1.8%, f574 −14.1 → −7.8%; 9c6e +4.4 → +10.6%, an offset undone: its 77.70 s
+  replay-only Power Shot burst, 9.7% of the fight, docs/open-problems.md round 37); every other row and the hold-outs
+  unchanged. The twins it counts are real landings on a second target whose state the replay's one enemy doesn't
+  hold (aff7 22.47 s and 9c6e 94.32 s: Typhoeus's burst ×1.17 and ×1.30 under the reading, a debuff or the infliction
+  consumed on the first enemy only); round 20's wrong pairing (7b54 15.80 s) is gone, and 7b54's 47.2–48.1 s twins
+  fit since round 34.
 
 ## target-deaths
 

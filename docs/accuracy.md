@@ -31,8 +31,8 @@ commit, and how many logs got better or worse.
 | Development (fixtures/pending, holdout.json `development`) | 65 | 35714 | 85.0% | 93.4% | 3.5% | 1.4% | 62 | 82 |
 | Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 29 | 16851 | 76.1% | 88.7% | 8.9% | 4.1% | 23 | 68 |
 | Earlier pending (imported before the hold-out split) | 23 | 11736 | 86.8% | 95.9% | 3.9% | 1.1% | 22 | 33 |
-| Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 6 | 1430 | 81.7% | 91.5% | 8.0% | 6.1% | 4 | 19 |
-| All but the hold-outs | 100 | 49684 | 85.2% | 94.0% | 3.7% | 1.6% | 94 | 135 |
+| Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 6 | 1430 | 81.8% | 91.5% | 7.9% | 4.9% | 3 | 19 |
+| All but the hold-outs | 100 | 49684 | 85.2% | 94.0% | 3.7% | 1.5% | 93 | 135 |
 
 ## Where the total's error lives
 
@@ -47,7 +47,7 @@ over |matched|, so the error is in what lands, not in its scale.
 | Development (fixtures/pending, holdout.json `development`) | 65 | 1.1% | 1.2% | 0.8% | 40 |
 | Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 29 | 1.9% | 3.1% | 1.9% | 20 |
 | Earlier pending (imported before the hold-out split) | 23 | 1.1% | 0.6% | 0.4% | 9 |
-| Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 6 | 2.4% | 4.7% | 7.9% | 6 |
+| Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 6 | 2.6% | 4.6% | 1.9% | 4 |
 
 ## By operator (every log but the hold-outs)
 
@@ -66,7 +66,7 @@ total (the `share own … operator <id>` keys): a kit's error is matched, a log 
 | chr_0002_endminm (Endministrator) | 3 | 590 | 90.8% | 0.3% | 0 | 1.0% | 0.1% | 1.3% | 1.0% | 36.3% | c703 1.0 | 1.4% | 0.3% |
 | chr_0003_endminf (Endministrator) | 5 | 392 | 87.0% | 1.8% | 0 | 2.1% | 1.2% | 2.6% | 2.1% | 36.3% | 2ffa 1.3 | 1.1% | 1.0% |
 | chr_0004_pelica (Perlica) | 14 | 1385 | 88.7% | 4.8% | 0 | 2.2% | 0.7% | 2.4% | 2.3% | 7.6% | d774 0.9 | 2.2% | 0.0% |
-| chr_0005_chen (Chen Qianyu) | 7 | 836 | 76.8% | 4.8% | 0 | 4.3% | 0.4% | 4.8% | 0.4% | 37.0% | f574 3.9 | 1.2% | 3.5% |
+| chr_0005_chen (Chen Qianyu) | 7 | 836 | 76.8% | 4.8% | 0 | 1.6% | 0.4% | 1.8% | 0.4% | 37.0% | f574 1.2 | 1.6% | 0.4% |
 | chr_0006_wolfgd (Wulfgard) | 10 | 1244 | 91.6% | 2.4% | 0 | 1.4% | 0.9% | 1.0% | 1.6% | 14.0% | 1a77 0.6 | 0.6% | 3.7% |
 | chr_0007_ikut (Arclight) | 3 | 339 | 94.4% | 0.0% | 0 | 0.8% | 0.2% | 0.9% | 0.8% | 3.0% | 3aa6 0.7 | 0.1% | 0.8% |
 | chr_0009_azrila (Ember) | 4 | 388 | 73.5% | 0.8% | 1 | 2.3% | 1.9% | 2.4% | 3.5% | 27.6% | 7e19 1.4 | 2.2% | 0.2% |
@@ -88,11 +88,11 @@ total (the `share own … operator <id>` keys): a kit's error is matched, a log 
 | chr_0028_wulfa (Rossi) | 16 | 3658 | 83.0% | 2.7% | 5 | 0.8% | 0.3% | 0.8% | 0.8% | 61.6% | 4e5e 0.4 | 0.8% | 0.8% |
 | chr_0029_pograni (Pogranichnik) | 8 | 975 | 89.2% | 0.8% | 13 | 0.8% | 0.7% | 1.0% | 0.8% | 12.0% | a8fc 0.3 | 0.5% | 7.9% |
 | chr_0030_zhuangfy (Zhuang Fangyi) | 7 | 1817 | 88.1% | 4.6% | 3 | 0.8% | 0.4% | 0.8% | 0.9% | 87.4% | 2de9 0.3 | 0.7% | 0.7% |
-| chr_0031_mifu (Mi Fu) | 6 | 531 | 91.0% | 0.8% | 14 | 2.1% | 1.2% | 2.0% | 1.3% | 47.7% | f574 1.4 | 1.8% | 0.3% |
+| chr_0031_mifu (Mi Fu) | 6 | 531 | 91.0% | 0.8% | 14 | 2.1% | 1.2% | 1.9% | 1.3% | 47.7% | f574 1.3 | 1.8% | 0.2% |
 | chr_0032_lizhiyan (Arcane) | 71 | 10746 | 86.8% | 3.0% | 32 | 3.4% | 1.5% | 2.5% | 2.9% | 11.0% | c627 0.4 | 1.7% | 6.3% |
 | chr_0033_camille (Camille) | 14 | 1628 | 94.3% | 1.2% | 1 | 2.5% | 0.7% | 2.0% | 1.7% | 6.2% | 40d9 0.9 | 1.4% | 1.7% |
-| chr_0034_typhoea (Typhoeus) | 25 | 4368 | 84.9% | 4.0% | 28 | 2.3% | 0.6% | 2.5% | 2.4% | 74.4% | e2db 0.5 | 1.4% | 2.1% |
+| chr_0034_typhoea (Typhoeus) | 25 | 4368 | 85.0% | 4.0% | 28 | 2.1% | 0.5% | 2.2% | 2.2% | 74.4% | 9c6e 0.5 | 1.4% | 1.1% |
 | chr_0035_liino (Liino) | 31 | 2187 | 84.9% | 3.7% | 11 | 8.5% | 2.6% | 6.1% | 4.8% | 3.7% | 8bca 3.8 | 0.8% | 14.8% |
-| chr_0036_jsspsi (Si) | 48 | 5826 | 82.2% | 2.1% | 0 | 1.7% | 0.7% | 1.9% | 1.5% | 35.9% | e82d 0.2 | 1.7% | 1.4% |
+| chr_0036_jsspsi (Si) | 48 | 5826 | 82.2% | 2.1% | 0 | 1.7% | 0.7% | 1.9% | 1.5% | 35.9% | e82d 0.2 | 1.7% | 1.2% |
 | chr_0038_purrche (Purrchena) | 3 | 290 | 77.2% | 16.2% | 11 | 0.9% | 0.9% | 1.2% | 1.3% | 3.5% | 04d4 0.7 | 3.9% | 28.6% |
 | chr_0040_sweetpie (Kay) | 14 | 1070 | 91.3% | 2.0% | 0 | 2.5% | 1.1% | 3.4% | 2.8% | 15.0% | 2495 0.7 | 0.8% | 2.6% |
