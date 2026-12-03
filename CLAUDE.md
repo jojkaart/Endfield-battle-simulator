@@ -156,7 +156,8 @@ the scoreboard's change and which logs got better or worse; it reads the
 working tree and fails when the code's content changed since it was
 queued, checked every 20 s while it waits too; docs, `*.md`, docs/tried/
 and scripts/probes/ may change, and a commit of the same tree is no
-change). On a merge
+change; a test file is code to it: commit the test before measuring).
+On a merge
 conflict in any of them, take either side and run it; never merge them by
 hand. Quote the scoreboard's numbers, not scratch sums, in the journal.
 A reclassification apart from a change: `node scripts/accuracy.ts
