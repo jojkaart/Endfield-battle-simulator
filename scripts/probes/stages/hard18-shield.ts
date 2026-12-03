@@ -1,5 +1,5 @@
 // Hard 18's enraged shield (round 38, the stages agent): per stageFactors window of a Skydrummer fight
-// (eny_0082_hsbear*), the replay's Arts Reactions and Physical Statuses on the enemy inside it, numbered, with the
+// (eny_0082_hsbear*) holding one, the replay's Arts Reactions and Physical Statuses on the enemy inside it, numbered, with the
 // window's end. BuffData: buff_eny_0082_hsbear_skill06_hdg018 starts with counts = 5 + the stack count of
 // buff_eny_0082_hsbear_hdg018_phase (0 the first time) and creates buff_eny_0082_hsbear_skill06_hdg018_shield (×0.2 on
 // damage taken, attributes 4–7 and 48, formulaItem 8) and that many layers of _count; the shield's abilityEvent 205
@@ -10,11 +10,11 @@
 //
 //   node scripts/probes/stages/hard18-shield.ts [fixture…]
 //
-// Read with `efsim gamedata enemy <fixture>` and docs/open-problems.md "Hard 18's shield (round 38)". Development logs
+// Read with `efsim gamedata enemy <fixture>` and docs/open-problems.md "Stages that err one way" (Hard 18). Development logs
 // only (devFixtures).
 
 import { loadGameData } from "@efsim/data";
-import { devFixtures, logBuffReplay } from "@efsim/logs";
+import { devFixtures, logBuffReplay, stageFactorAt, type StageFactor } from "@efsim/logs";
 import { secondsOf } from "@efsim/engine";
 
 if (process.argv.includes("--help")) {
@@ -31,8 +31,12 @@ for (const { short, fx } of devFixtures(ids.length ? { ids } : {})) {
   const removers = events.filter((e) => e.kind === "reaction" || (e.kind === "physical" && ["lift", "knockdown", "crush", "breach"].includes(e.status)));
   const name = (op: string) => data.operators[op]?.name ?? op;
   process.stdout.write(`${short} (${fx.stage ?? "?"}, ${fx.enemy.id}): ${removers.length} Arts Reaction(s) and Physical Status(es) in the replay\n`);
-  for (const w of fx.stageFactors ?? []) {
-    const inside = removers.filter((e) => secondsOf(e.frame) * 1000 >= w.from && secondsOf(e.frame) * 1000 <= w.to + 100);
+  const windows = new Map<StageFactor, typeof removers>();
+  for (const e of removers) {
+    const w = stageFactorAt(fx, secondsOf(e.frame) * 1000);
+    if (w) windows.set(w, [...(windows.get(w) ?? []), e]);
+  }
+  for (const [w, inside] of windows) {
     process.stdout.write(`  ×${w.factor} ${(w.from / 1000).toFixed(2)}–${(w.to / 1000).toFixed(2)} s: ${inside.length} inside\n`);
     inside.forEach((e, i) => {
       const what = e.kind === "reaction" ? `${e.status} L${e.level}${e.consumed === null ? " (forced)" : ""}` : `${e.kind === "physical" ? e.status : e.kind}`;
