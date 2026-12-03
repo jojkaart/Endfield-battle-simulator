@@ -91,6 +91,40 @@ Started 2026-11-11 (the owner: keeping a record of what hasn't been ruled
 out is necessary, not only of what has). Hold-out logs aren't debugged, so
 none appear here.
 
+## Tower 19's shield stacks: the bigents' zero-damage opening (round 37, 2026-12-03)
+
+**The question** (the census's one unread stage param, improvement round 34): indie_battletower019_ex ("Construct
+File: Geist - Brutal", eny_0127_bigents_tower019; 489c, 9847, 9c0b, db87) says "Gloomwald's Rage starts with 3
+[shieldstack 3] shield stack(s)"; no reader takes `shieldstack`.
+
+**What the logs show** (scripts/probes/stages/bigents-opening.ts, every development log against a bigents): each fight
+opens with skill hits the log never records, then everything is logged. 489c: Si's battle-skill presses at 2.47, 5.13
+and 5.53 s have no hit, yet her Jade Vessel debuff (applied by her Immobilization) is listed on the enemy since 3.06 s,
+and her Artful Intent burst at 5.96 s (inkmove_2, the damage her team dealt during the record × a rate) is logged at
+**1**: her hits reached the enemy, applied their effects and dealt nothing. 9847: Liino's battle skill and volleys
+(2.53–4.73 s) and Perlica's 6.30 s combo unlogged, the first hit 6.85 s. 9c0b: Si's whole ultimate (9.13–10.37 s) and
+Camille's combo's first hit (12.93 s) unlogged, its second (13.37 s) logged. db87: Camille's ultimate's seven `hit`
+landings (9.13–9.43 s) unlogged, its `hit_2` (10.11 s) logged; every Camille ultimate in the 14 other logs with one has all seven.
+Nobody basic-attacks before the first logged hit in any of the four. The replay keeps these landings (one-sided: 9c0b
++0.53%, 9847 +0.11%, db87 +0.10% of the logged total; 489c none, its presses SKIPped, so Jade Vessel is missing from
+5.96 to 8.67 s: 25 hits ×1.12, matched only through the listing).
+
+**Ruled out:** a factor on logged hits (the four fights' offsets are tight at ×1.000, `zmdlogs offsets`; no
+fight-wide factor); an SP effect the replay lacks (`replay --sp --summary`: 0 short in all four); Tower 19's text alone
+as the cause: the base bigents (b657, dung02_minibossrush03_02, no shield text: Si's 2.35 s battle skill unlogged, her
+Jade Vessel listed from 2.84 s) and Hard 32's (1cd1: Liino's opening unlogged) open the same way.
+
+**Still possible:** the number shield's rule (BuffData buff_eny_0127_bigents_numshield, _numshield_destory,
+_numshield_hdg032, _showhp_tower019: **not fetched**, the glob `Json/BuffData/buff_eny_0127*` for the lead; the slug's
+analogue, buff_eny_0129_slwood_numshield, takes a stack per battle/combo/ultimate cast id and per controlled Final
+Strike, its −9999 product zone from buff_common_eny_numshield; at 0, buff_common_mini_poise_break_bigents interrupts the
+boss for 6.7 s). Counted by cast the four don't agree (489c three Si casts, db87 one Camille ultimate whose later hits
+are logged), so either the stacks fall by another count or part of each opening is the boss's spawn
+(buff_eny_0127_bigents_skill_spawn, not fetched); the base bigents' own stack count. **Not modelled:** a simulation
+against eny_0127_bigents* deals its opening in full. **Next:** with the BuffData fetched, a stage-rule reader
+(stageRules.ts, beside loadNumberShieldRules) and, for the log check, the opening's landings at 0 with their effects
+(docs/tried/2026-11-27-opening-away.diff did the totals' half as an away stretch, held back then).
+
 ## The hold-outs' one-sided kinds: cast tails and killing statuses (round 36, 2026-12-03)
 
 Base c7da3a3. measure's "One-sided landings by kind" table there (mean % of a fight's logged total): hold-out "cast
