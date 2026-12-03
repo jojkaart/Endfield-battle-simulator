@@ -6,7 +6,7 @@
 // engine's source, which the game-data cache keys on).
 
 import { readFileSync } from "node:fs";
-import { allAssumptions, ENGINE_ASSUMPTIONS, REPLAY_ASSUMPTIONS, type GameData } from "@efsim/engine";
+import { allAssumptions, engineAssumption, REPLAY_ASSUMPTIONS, type GameData } from "@efsim/engine";
 import { command } from "../command.ts";
 import { readerLines, readingSites, type ReadingSite } from "../readingsites.ts";
 
@@ -53,7 +53,7 @@ export function assumptionNotes(text: string = readFileSync(ASSUMPTION_NOTES, "u
 export function assumptionsList(data: GameData, filter?: RegExp, sites?: readonly ReadingSite[]): string {
   const notes = assumptionNotes();
   const replay = new Set(REPLAY_ASSUMPTIONS.map((a) => a.id));
-  const checkReaders = new Map(ENGINE_ASSUMPTIONS.map((e) => [e.id, e.checkReaders ?? []]));
+
   const all = allAssumptions(data).filter((a) => !filter || filter.test(a.id) || filter.test(a.question) || filter.test(a.operator ?? "engine") || filter.test(data.operators[a.operator ?? ""]?.name ?? ""));
   const owner = (a: { id: string; operator?: string }) =>
     a.operator ? `${data.operators[a.operator]?.name ?? a.operator}'s kit (${a.operator})` : replay.has(a.id) ? "the log replay (engine replay-assumptions.ts)" : "the engine (assumptions.ts)";
@@ -65,7 +65,7 @@ export function assumptionsList(data: GameData, filter?: RegExp, sites?: readonl
       ...(note?.question ? [`      ${note.question}`] : []),
       ...Object.entries(a.readings).flatMap(([r, what]) => [`  ${r === a.default ? "*" : " "} ${r}: ${what}`, ...(note?.readings.has(r) ? [`      ${note.readings.get(r)}`] : [])]),
       ...(sites && !a.operator ? readerLines(a.id, sites) : []),
-      ...(sites && !a.operator && (checkReaders.get(a.id) ?? []).length > 0 ? [`  the log check follows it in: ${(checkReaders.get(a.id) ?? []).join(", ")} (checkReaders)`] : []),
+      ...(sites && !a.operator && (engineAssumption(a.id)?.checkReaders ?? []).length > 0 ? [`  the log check follows it in: ${(engineAssumption(a.id)?.checkReaders ?? []).join(", ")} (checkReaders)`] : []),
     ];
   });
   return [`${all.length} open assumption(s)${filter ? ` matching /${filter.source}/` : ""}; * marks the default reading, an indented line the evidence (docs/design/assumptions.md). Another reading: --assume <id>=<reading> (repeatable).`, "", ...lines].join("\n");

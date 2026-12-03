@@ -39,7 +39,7 @@ describe("assumption readers", () => {
           .filter(({ line }) => byHand.test(line) && !/^\s*(\/\/|\*)/.test(line))
           .map(({ i, line }) => `${f}:${i + 1}: ${line.trim().slice(0, 120)}`),
       );
-    expect(offenders).toEqual([]);
+    expect(offenders, "a run's reading goes through readingOf / engineReading; a registry entry's metadata (question, readings, checkReaders) through engineAssumption(id)").toEqual([]);
   });
 
   it("take the run's readings through a log's whole check (6339)", () => {
