@@ -3,7 +3,7 @@
 // unlike any other development log's (docs/open-problems.md "Hard 27"); the fixture's buildOverrides is this fit.
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadGameData } from "@efsim/data";
+import { loadGameData, weaponLevelBounds } from "@efsim/data";
 import { buildChanges, fitBuild, readLogFixtureRaw, withEndminVariant } from "@efsim/logs";
 import { ROOT } from "./logverdicts.ts";
 
@@ -46,5 +46,17 @@ describe("the build fitter's levels", () => {
     const base = exported("99fb3c35fda2").team.find((b) => b.operator === "chr_0038_purrche");
     const c = buildChanges(data, base as NonNullable<typeof base>, 2.4794);
     expect(c.pairs.map((p) => p.what)).toContain("level 90 promotion 4 + attributeNodes 1");
+  });
+});
+
+// Round 34 (the round-36-refresh report point 4): a weapon level the breakthrough stages rule out is never fitted.
+describe("the weapon levels its skill levels allow (WeaponBreakThroughTemplateTable)", () => {
+  it("bounds the level by the stages whose skill bounds hold every logged skill level", () => {
+    const levels = (skills: number[]) => weaponLevelBounds("rmxlinux", "wpn_funnel_0016", skills);
+    expect(levels([9, 9, 4])).toMatchObject({ template: "weapon_breakthrough_456star_E_3", stages: [4] });
+    expect(levels([9, 9, 4])?.levels).toEqual(Array.from({ length: 11 }, (_, i) => 80 + i));
+    expect(levels([1, 1, 1])?.levels).toEqual(Array.from({ length: 20 }, (_, i) => 1 + i));
+    expect(levels([3, 3, 1])?.stages).toEqual([0, 1, 2, 3, 4]);
+    expect(weaponLevelBounds("rmxlinux", "wpn_no_such_weapon", [1])).toBeUndefined();
   });
 });

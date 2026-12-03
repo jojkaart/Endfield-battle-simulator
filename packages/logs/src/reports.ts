@@ -691,6 +691,18 @@ export function operatorNamed(data: GameData, operator: string): string {
   }
 }
 
+/** Sorted levels as ranges: "20–40, 60–90" ("none" for none). */
+function levelRanges(levels: readonly number[]): string {
+  const out: string[] = [];
+  for (let i = 0; i < levels.length; ) {
+    let j = i;
+    while (j + 1 < levels.length && (levels[j + 1] as number) === (levels[j] as number) + 1) j++;
+    out.push(i === j ? `${levels[i]}` : `${levels[i]}–${levels[j]}`);
+    i = j + 1;
+  }
+  return out.join(", ") || "none";
+}
+
 /** `efsim zmdlogs fit-build`: an operator's attribute nodes, weapon level and food fitted to its clean hits (buildfit.ts). */
 export function fitBuildReport(data: GameData, fx: LogFixture, operator: string, opts: { readonly top?: number; readonly foods?: boolean; readonly assume?: Readonly<Record<string, string>>; readonly pairs?: boolean; readonly levels?: boolean; readonly skillLevels?: boolean } = {}): string {
   data = fixtureData(data, fx);
@@ -713,6 +725,8 @@ export function fitBuildReport(data: GameData, fx: LogFixture, operator: string,
   return [
     `${fx.id} ${data.operators[id]?.name ?? id}: ${fit.landed} landed kit hits, ${fit.clean} clean (the log and the replay agree on their modifiers); fits within ±1 of the primary reading`,
     ...(overrides.length ? [`  (the build as read: the fixture's overrides ${overrides.map((o) => JSON.stringify(o.set)).join(", ")} applied)`] : []),
+    // Round 34 (the round-36-refresh report point 4): the weapon levels tried, bounded by its skill levels.
+    ...(fit.weaponLevels ? [`  weapon levels tried: ${levelRanges(fit.weaponLevels.levels)} (skill levels ${fit.weaponLevels.skillLevels.join("/")} allow breakthrough stage${fit.weaponLevels.stages.length === 1 ? "" : "s"} ${fit.weaponLevels.stages.join(", ") || "none"}: WeaponBreakThroughTemplateTable ${fit.weaponLevels.template}; the exported level always scored)`] : []),
     line(fit.exported),
     "best:",
     ...fit.best.map(line),
