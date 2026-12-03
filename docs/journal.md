@@ -33,8 +33,10 @@ Done:
   whose burst landed replay-only (e2db +5.5%, the refresh's largest new cast tail).
   - Several-targets cast tail 3.36 → 1.85%, replay-only 6.4 → 4.9%.
   - Its |damage error| went 4.8 → 6.0%: two offsets undone (aff7 −3.1%, e2db −10.1%; open-problems item 4).
-- **TAIL_CUT_ROUNDS 8 → 32** (replayrun.ts). Over every log, 64 tails had been kept only because the cut's rounds ran
-  out. 12, 16 and 32 rounds measured alike; 32 also took d572 1.3 → 0.8%.
+- **TAIL_CUT_ROUNDS 8 → 16** (replayrun.ts). Over every log, 64 tails had been kept only because the cut's rounds ran
+  out. 12, 16 and 32 rounds measured alike. 32 also took d572 1.3 → 0.8%, but it doubled d572's replay (24.5 → 50.9
+  s) and its tick test timed out, so 16 (every log's replay sum +2%). That test, two d572 replays (75 s), moved to
+  tests/slow/log-cases.test.ts.
   - Hold-out cast tail 1.46 → 1.36%, |damage error| 5.3 → 5.2%.
   - Earlier 1.2 → 1.1%. a9d7 plain 347 → 395.
   - Round 21 had measured 16 worse; the code has moved since.

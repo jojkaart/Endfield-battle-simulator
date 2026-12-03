@@ -100,9 +100,11 @@ describe("c703bd6824e1 (Tower 24): the replay's Crushes are the log's", () => {
   it("every logged Crush is a Crush in the replay, on the Vulnerable the stage's conversions left", () => {
     const logged = fx.hits.filter((h) => h.event === "buff_physical_do_crushed").map((h) => (h.t / 1000).toFixed(1));
     expect(logged).toHaveLength(12);
-    // The last, 132.58 s, is the fight's last hit, its cast the replay's tail (before the stage rules, 6 of the 12 were
-    // Vulnerable stacks of their own: 4.60, 35.60, 58.60, 76.70, 98.50, 123.30 s).
-    expect(crushes.map((c) => c.split(" ")[0])).toEqual(logged.slice(0, 11));
+    // The last, 132.58 s, is the fight's last hit: the Crush killed before its battle skill's own hit, which the log
+    // never shows; since round 36 its cast is placed from it (castassembly.ts castsFromKillingStatuses; before, 11 of
+    // the 12). Before the stage rules, 6 of the 12 were Vulnerable stacks of their own: 4.60, 35.60, 58.60, 76.70,
+    // 98.50, 123.30 s.
+    expect(crushes.map((c) => c.split(" ")[0])).toEqual(logged);
     // 4.60 s: the stack Wulfgard's 3.50 s Combustion left (one Cryo consumed); 27.07 s: his 24.00 s Combustion's three.
     expect(crushes.slice(0, 2)).toEqual(["4.6 L1", "27.1 L3"]);
   });

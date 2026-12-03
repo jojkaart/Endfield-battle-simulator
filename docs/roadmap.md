@@ -334,7 +334,7 @@ below ([review-2026-10.md](review-2026-10.md)).
   logged again on the second enemy a twin (e2db, aff7: the row's cast tail 3.36 → 1.85%, offsets undone); next 7b54's
   48.06 s final and 25.77 s Inksoul burst, an assignment that searches (9c6e's 79.85 s pair), e2db's 32.73 s burst.
 - **The hold-outs' one-sided kinds** (round 36, open-problems "The hold-outs' one-sided kinds"): killing statuses
-  cast (hold-out kind 1.04 → 0.12%), 32 tail-cut rounds; next the hold-outs' other cast tail (1.36%), unseen in the
+  cast (hold-out kind 1.04 → 0.12%), 16 tail-cut rounds; next the hold-outs' other cast tail (1.36%), unseen in the
   development logs: a Da Pan or Antal log at the next refresh.
 - **Standing lists** (details): log check leads, kit values from the data,
   engine, food, process.
