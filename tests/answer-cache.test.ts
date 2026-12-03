@@ -9,7 +9,7 @@ import { ENGINE_ASSUMPTIONS, traceReadings } from "@efsim/engine";
 import { readDevFixture, snapshotEntry } from "@efsim/logs";
 import { answerCache, blobId, jobFormat, treeCodeKey } from "../scripts/answer-cache.ts";
 import { ANSWER_FORMAT, JOB_FORMATS, WORKER_BLOB } from "../scripts/measure-format.ts";
-import { enemyMatches, enemyReach, kitReach, LONG_WAIT_MS, narrowerLines, readingReachLine, teamReaches } from "../scripts/measure.ts";
+import { enemyMatches, enemyReach, kitReach, lastMovedLogs, LONG_WAIT_MS, narrowerLines, readingReachLine, teamReaches } from "../scripts/measure.ts";
 
 const dirs: string[] = [];
 const temp = (tag: string) => {
@@ -156,6 +156,14 @@ describe("a kit variant's logs", () => {
     expect(line).toContain("--logs aaaa`");
     expect(line).toContain("runs at once");
     expect(narrowerLines(LONG_WAIT_MS, [], diff("packages/engine/src/timeline/actions.ts"), logs)[0]).toContain("--changed placement");
+    // Round 33 (the round-35-freezes report point 4): the logs this worktree's last measure moved, named.
+    expect(narrowerLines(LONG_WAIT_MS, [], diff("packages/engine/src/timeline/actions.ts"), logs, ["aaaa", "bbbb"])[0]).toContain("`--logs aaaa,bbbb` (the logs this worktree's last measure moved");
+    const scratchRoot = temp("moved");
+    mkdirSync(join(scratchRoot, "2026-12-01T00-00-00"), { recursive: true });
+    mkdirSync(join(scratchRoot, "2026-12-02T00-00-00"), { recursive: true });
+    writeFileSync(join(scratchRoot, "2026-12-01T00-00-00/moved.json"), JSON.stringify({ moved: ["zmdlogs-1111aaaa.json"] }));
+    writeFileSync(join(scratchRoot, "2026-12-02T00-00-00/moved.json"), JSON.stringify({ moved: [] }));
+    expect(lastMovedLogs(scratchRoot)).toEqual(["1111"]);
   });
 
   // Round 31 (the round-32-stages report point 4): a stage or enemy change names its enemies' logs.

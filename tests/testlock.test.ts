@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimateWait, expectedMs, FAIR_MS, historyReport, jobLabel, limitAdvice, mayGo, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, queueTotalLines, runSchedule, SINGLE_SLOTS, statusLines, waitingFor, waitOverlaps, type LockKind, type Ticket } from "../scripts/testlock.ts";
+import { claimSlot, estimateWait, lockChain, OVERRUN_MIN_MS, overrunning, expectedMs, FAIR_MS, historyReport, jobLabel, limitAdvice, mayGo, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, queueTotalLines, runSchedule, SINGLE_SLOTS, statusLines, waitingFor, waitOverlaps, type LockKind, type Ticket } from "../scripts/testlock.ts";
 import { batchWarning } from "../scripts/with-lock.ts";
 
 const MIN = 60_000;
@@ -62,6 +62,31 @@ describe("the short lane", () => {
     expect(goes([ticket(1, "job", 0, 1, { exclusive: true }), ticket(2, "short", 5 * MIN)], 2)).toBe(false);
     expect(goes([ticket(1, "job", 0, 1), ticket(3, "short", 1 * MIN, 2 * MIN), ticket(2, "short", 5 * MIN)], 2)).toBe(false);
     expect(goes([ticket(2, "short", 5 * MIN)], 2)).toBe(true);
+  });
+
+  // Round 33 (the round-35-several-targets report point 3): a short job far past its expected time opens a second slot.
+  it("lets a short job start beside an overrunning short job (with the time), never beside two", () => {
+    const at = (ts: Ticket[], pid: number, now: number) => mayGo(queueOrder(ts), ts.find((t) => t.pid === pid) as Ticket, now);
+    const probe = ticket(3, "short", 1 * MIN, 2 * MIN, { expected: 2 * MIN });
+    expect(overrunning(probe, 7 * MIN)).toBe(false); // 5 min: under OVERRUN_MIN_MS
+    expect(overrunning(probe, 2 * MIN + OVERRUN_MIN_MS + 1)).toBe(true);
+    const ts = [ticket(1, "job", 0, 1), probe, ticket(2, "short", 5 * MIN)];
+    expect(at(ts, 2, 6 * MIN)).toBe(false);
+    expect(at(ts, 2, 9 * MIN)).toBe(true);
+    // Without the time (a caller that doesn't pass it): never beside another short job.
+    expect(goes(ts, 2)).toBe(false);
+    // The second slot: its own flock, and the slot of the one beside it decides.
+    expect(claimSlot(queueOrder(ts), ts[2] as Ticket)).toBe(2);
+    expect(claimSlot(queueOrder([{ ...probe, slot: 2 }, ts[2] as Ticket]), ts[2] as Ticket)).toBeUndefined();
+    expect(lockChain("L", "short", false, 2, ["x"])).toEqual(["flock", "L.short2", "x"]);
+    expect(lockChain("L", "premerge", false, undefined, ["x"])).toEqual(["flock", "L.short", "flock", "L.short2", "flock", "L", "x"]);
+    // Two short jobs running: a third waits, overrun or not.
+    const two = [ticket(1, "job", 0, 1), probe, ticket(4, "short", 3 * MIN, 9 * MIN, { slot: 2, expected: 1 }), ticket(2, "short", 5 * MIN)];
+    expect(at(two, 2, 60 * MIN)).toBe(false);
+    // Beside a premerge never.
+    expect(at([ticket(1, "premerge", 0, 1), probe, ticket(2, "short", 5 * MIN)], 2, 60 * MIN)).toBe(false);
+    // --status names it.
+    expect(statusLines(queueOrder(ts), [], 9 * MIN).join("\n")).toContain("overrunning");
   });
 
   it("keeps short jobs in their order, and the main lane ignores a running short job", () => {

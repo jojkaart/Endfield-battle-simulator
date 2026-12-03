@@ -15,7 +15,8 @@
 // Usage: node scripts/with-lock.ts [--kind job|short|single|tests|premerge] [--exclusive] [--name <job>] [--batch] <command> [args…]
 //          e.g. node scripts/with-lock.ts --name rules-a node packages/cli/src/main.ts rules examples/x.scenario.json x.rules.json
 //        --kind short    a job of a few minutes at most: runs in the side lane, beside a long job (not beside a premerge,
-//                        a test suite or another short job)
+//                        a test suite or another short job, unless that one runs past 3× its expected time: round 33,
+//                        a second side-lane slot); a probe of unknown length is --kind single or a plain job
 //        --kind single   a single-threaded job (a probe, a seed loop, `efsim rules`/`search` without workers): runs
 //                        beside other single-threaded jobs, up to the cores but one at once (round 26: one agent's
 //                        independent probes queued one behind another); not beside a premerge, a test suite or a long job

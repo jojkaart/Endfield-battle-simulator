@@ -368,6 +368,11 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   --kind short`: minutes) have a side lane: they run beside a long job,
   never beside a premerge, a test suite, another short job or a
   `--exclusive` job (timing runs: `with-lock --exclusive npm run bench`).
+  Round 33 (a probe queued as short held the side lane 15 min, expected
+  2): a short job running past 3× its expected time (and 6 min) lets the
+  next short job start beside it in a second slot (`<lock>.short2`, which
+  premerge, test suites and exclusive jobs take too; a worktree on older
+  scripts doesn't), never a third; `--status` names the overrun.
   Round 28 (half a day's waits were short jobs behind short jobs, and a
   short job waited out every premerge step queued since): a short job
   queued ahead of a waiting premerge step, test suite or exclusive job

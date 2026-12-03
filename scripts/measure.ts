@@ -977,8 +977,32 @@ export function variantWorkLine(argv: readonly string[], plainMs: number | undef
   return [`measure: ${n} variant(s)${reused ? "" : " beside the plain tree"}: ${trees} replays of every selected log${per !== undefined ? `, ~${per} min each (a plain measure's median), ~${trees * per} min of work` : ""}; a first look per variant: \`--logs a,b,c\` (at most ${SMALL_MEASURE_LOGS}, outside the lock), or \`--plain-from <an earlier variant run's out>\` to skip the plain tree`];
 }
 
-/** The estimated wait (ms) past which a measure queued for the lock offers its narrower form (narrowerLines). */
-export const LONG_WAIT_MS = 20 * 60_000;
+/**
+ * The estimated wait (ms) past which a measure queued for the lock offers its narrower form (narrowerLines); 10 min
+ * since round 33 (the round-35-freezes report point 4: a three-variant measure waited 27 min, and the `--logs` first
+ * look gave the direction in 3).
+ */
+export const LONG_WAIT_MS = 10 * 60_000;
+
+/**
+ * The development logs this worktree's latest measure moved (its newest moved.json under scratch/measure/ with any),
+ * at most SMALL_MEASURE_LOGS, by their short ids: the general narrower form's `--logs` (round 33). Never a hold-out
+ * (moved.json lists development logs only).
+ */
+export function lastMovedLogs(root = join(ROOT, "scratch/measure")): string[] {
+  if (!existsSync(root)) return [];
+  for (const d of readdirSync(root).sort().reverse()) {
+    const f = join(root, d, "moved.json");
+    if (!existsSync(f)) continue;
+    try {
+      const moved = (JSON.parse(readFileSync(f, "utf8")) as { moved?: string[] }).moved ?? [];
+      if (moved.length) return moved.slice(0, SMALL_MEASURE_LOGS).map((k) => idOf(k).replace(/^zmdlogs-/, "").slice(0, 4));
+    } catch {
+      // being written: the next older one
+    }
+  }
+  return [];
+}
 
 /**
  * What a measure facing a long queue could run instead (round 26, backlog after round 25 point 11 and the game-1.7
@@ -987,7 +1011,7 @@ export const LONG_WAIT_MS = 20 * 60_000;
  * as a `--logs` form (outside the lock at SMALL_MEASURE_LOGS or fewer); else the general narrower forms. `logs`: the
  * development fixtures (key, text); a hold-out is never named. Empty when the wait is short or the run already narrow.
  */
-export function narrowerLines(waitMs: number, argv: readonly string[], diff: string, logs: readonly { readonly key: string; readonly text: string }[]): string[] {
+export function narrowerLines(waitMs: number, argv: readonly string[], diff: string, logs: readonly { readonly key: string; readonly text: string }[], recent: readonly string[] = []): string[] {
   if (waitMs < LONG_WAIT_MS) return [];
   const has = (name: string) => argv.some((a) => a === `--${name}` || a.startsWith(`--${name}=`));
   if (has("logs") || has("with") || has("enemy") || has("several-targets") || has("changed")) return [];
@@ -1010,7 +1034,8 @@ export function narrowerLines(waitMs: number, argv: readonly string[], diff: str
       return [`${wait}; the change edits only the kit(s) ${kits.join(", ")}, which act in ${reached.length} development log(s): \`npm run measure -- --logs ${reached.join(",")}\` (${now}), then the full measure once at the end (the hold-outs)`];
     }
   }
-  return [`${wait}; a first look can run at once: \`--logs a,b,c\` (at most ${SMALL_MEASURE_LOGS} logs, outside the lock), or \`--changed placement\` (only the logs whose casts moved); the full measure once at the end`];
+  const named = recent.length ? `\`--logs ${recent.join(",")}\` (the logs this worktree's last measure moved; at most ${SMALL_MEASURE_LOGS} logs run outside the lock)` : `\`--logs a,b,c\` (at most ${SMALL_MEASURE_LOGS} logs, outside the lock)`;
+  return [`${wait}; a first look can run at once: ${named}, or \`--changed placement\` (only the logs whose casts moved); the full measure once at the end`];
 }
 
 /** Whether an enemy id matches one of `wanted` (an id or part of one). */
@@ -2403,7 +2428,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         const code = opt("at") ?? opt("snapshot") ?? "HEAD";
         const base = opt("base") ?? (git(["merge-base", "main", code]) || "HEAD");
         const dev = logKeys(ROOT).filter((k) => !isHoldout(k)).map((key) => ({ key, text: readFileSync(join(ROOT, "fixtures", key), "utf8") }));
-        const lines = est ? narrowerLines(est.waitMs, args, execFileSync("git", ["diff", base, code], { cwd: ROOT, encoding: "utf8", maxBuffer: 256 << 20 }), dev) : [];
+        const lines = est ? narrowerLines(est.waitMs, args, execFileSync("git", ["diff", base, code], { cwd: ROOT, encoding: "utf8", maxBuffer: 256 << 20 }), dev, lastMovedLogs()) : [];
         for (const l of lines) process.stderr.write(l + "\n");
       } catch (e) {
         process.stderr.write(`measure: the narrower form wasn't worked out (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
