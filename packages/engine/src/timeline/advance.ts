@@ -17,7 +17,7 @@ import { engineReading } from "../assumptions.ts";
 import { runActions, runTriggers } from "./actions.ts";
 import { asEvents, draw, landBurst, landHit, recordStatus, type StatusCrits } from "./landing.ts";
 import { castSkill, endCurrentSkill, settleCastBuffs, takeJump } from "./casting.ts";
-import { dueBefore, IN_FRAME_RANK, ofCast, schedule, stepOf, unschedule } from "./schedule.ts";
+import { dueBefore, IN_FRAME_RANK, ofCast, schedule, stepOf, unschedule, type OrderAt } from "./schedule.ts";
 import { teammateAttack } from "./teammates.ts";
 import { otherTargetTick, withTarget } from "./targets.ts";
 
@@ -109,9 +109,9 @@ type Due =
  * The first thing due by a frame, in the in-frame order (schedule.ts IN_FRAME, dueBefore): of what's scheduled, and of
  * what the state's own times make due (the enemy's status ticks, buffs' ends and periodic ticks); null when nothing is.
  */
-function nextDue(st: TimelineState, frame: number): Due | null {
+function nextDue(st: TimelineState, frame: number, orderAt?: OrderAt): Due | null {
   let item: Scheduled | null = null;
-  for (const x of st.scheduled) if (x.frame <= frame && (!item || dueBefore(x, item))) item = x;
+  for (const x of st.scheduled) if (x.frame <= frame && (!item || dueBefore(x, item, orderAt))) item = x;
   let due: Due | null = item ? { step: "scheduled", frame: item.frame, item } : null;
   const rank = (d: Due) => IN_FRAME_RANK[d.step === "scheduled" ? stepOf(d.item) : d.step];
   const consider = (d: Due) => {
@@ -151,7 +151,8 @@ export function nextEventAfter(st: TimelineState, frame: number): number | null 
 function advanceFrom(ctx: TimelineContext, state: TimelineState, frame: number): TimelineState {
   if (frame < state.frame) throw new EngineError(`can't go back from frame ${state.frame} to ${frame}`);
   let st = state;
-  for (let due = nextDue(st, frame); due; due = nextDue(st, frame)) {
+  const orderAt = ctx.scenario.orderAt;
+  for (let due = nextDue(st, frame, orderAt); due; due = nextDue(st, frame, orderAt)) {
     const at = due.frame;
     switch (due.step) {
       case "statusTick": {

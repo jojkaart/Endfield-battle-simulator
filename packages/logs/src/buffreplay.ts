@@ -364,6 +364,13 @@ export interface ReplayOptions {
    * first replay's assignment (logcheck.ts logBuffReplay's second pass; enginecheck.ts replayTargets). Absent: one enemy.
    */
   readonly targets?: ReplayTargets;
+  /**
+   * A probe's order inside frames (TimelineScenario.orderAt, schedule.ts dueBefore): frame → the operators whose items
+   * of a step there go first, in that order, after the pinned landings' logged ms and Stagger bars and before the
+   * operator ID, unpinned landings included (round 35, the backlog-after-round-34 point 2:
+   * scripts/probes/order/flip-batches.ts rewrote the fixture's logged ms instead). Absent: the order as always.
+   */
+  readonly orderAt?: Readonly<Record<number, readonly string[]>>;
 }
 
 /**

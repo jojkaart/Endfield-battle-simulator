@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-03: Improvement round 35, agent B: twin rules, view facts, a probe's order](2026-12-03-09-improvement-round-35-agent-b-twin-rules-view-facts-a-probe-s.md)
 - [2026-12-03: Round 37 one-sided: trigger series paired in order, combo slow-down twins](2026-12-03-08-round-37-one-sided-trigger-series-paired-in-order-combo-slow.md)
 - [2026-12-03: Round 37 (several targets): delayed and series twins, every twin counted](2026-12-03-07-round-37-several-targets-delayed-and-series-twins-every-twin.md)
 - [2026-12-03: Round 37 stage: Tower 19's shield stacks and c28e's window reaction](2026-12-03-06-round-37-stage-tower-19-s-shield-stacks-and-c28e-s-window.md)

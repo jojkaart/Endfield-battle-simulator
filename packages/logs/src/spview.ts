@@ -3,7 +3,7 @@
 // change: the operator and source, `hit <skill> <hit>`, `kit:<trigger>`, `dodge`) and each cast's spend, with the team's
 // SP after. Round 23 (the team-SP report points 1 and 3): the shortfall was visible only to a probe replaying every log,
 // and where the replay's SP came from took a frame-by-frame scan (scripts/probes/sp/grants.ts) and a wrong patch.
-import { secondsOf, spAt, type GameData, type TimelineState } from "@efsim/engine";
+import { secondsOf, spAt, STAGE_CAST_SP_SOURCE, type GameData, type TimelineState } from "@efsim/engine";
 import type { BuffReplay } from "./buffreplay.ts";
 import { shortSkill } from "./labels.ts";
 
@@ -40,7 +40,10 @@ export function spGrants(before: Pick<TimelineState, "spGained">, after: Pick<Ti
 /**
  * `zmdlogs replay --sp`: each SP grant (at the landing or cast frame it was seen by: the replay's states sampled at
  * every landing and cast) with its operator and source, and each cast with what it spent and the team's SP after;
- * regeneration is the rest (8/s unless paused, engine assumption sp-regen).
+ * regeneration is the rest (8/s unless paused, engine assumption sp-regen). A stage's grant at a cast (STAGE_CAST_SP_SOURCE:
+ * Tower 25's 10 per combo, stagerules.ts withStageCast on the cast's event) comes after the cast's record (Cast.spAfter),
+ * so it is a grant line of its own ("stage grant at its cast") and no part of the cast's spend (round 35, the
+ * round-37-stage report point 3: c28e's combos read "−10.0", a stage rule taking SP that isn't there).
  */
 export function spLines(data: GameData, replay: Pick<BuffReplay, "stateAt" | "hits" | "spTopUps">, f: { readonly from?: number; readonly to?: number; readonly operators?: readonly string[] } = {}): SpLine[] {
   const end = Math.max(0, ...replay.hits.map((h) => h.frame));
@@ -58,8 +61,10 @@ export function spLines(data: GameData, replay: Pick<BuffReplay, "stateAt" | "hi
     if (t >= (f.from ?? -Infinity) && t <= (f.to ?? Infinity)) {
       const grants = spGrants(prev, st);
       const sp = spAt(st, fr);
-      for (const g of grants) if (mine(g.operator)) out.push({ t, text: `SP     +${g.sp.toFixed(1)} from ${label(data, g.operator)} ${g.source.replace(/chr_\d+_[a-z0-9]+_/g, "")}: the team's SP ${sp.toFixed(1)}` });
-      const granted = grants.reduce((a, g) => a + g.sp, 0);
+      const atCast = (g: { readonly operator: string; readonly source: string }) => g.source === STAGE_CAST_SP_SOURCE && st.casts.some((c) => Math.max(0, c.frame) === fr && c.operator === g.operator);
+      for (const g of grants) if (mine(g.operator)) out.push({ t, text: atCast(g) ? `SP     +${g.sp.toFixed(1)} stage grant at ${label(data, g.operator)}'s cast (${g.source}, after the cast's spend): the team's SP ${sp.toFixed(1)}` : `SP     +${g.sp.toFixed(1)} from ${label(data, g.operator)} ${g.source.replace(/chr_\d+_[a-z0-9]+_/g, "")}: the team's SP ${sp.toFixed(1)}` });
+      // The grants before the casts' records: a stage's grant at a cast comes after (withStageCast on the cast's event).
+      const granted = grants.filter((g) => !atCast(g)).reduce((a, g) => a + g.sp, 0);
       for (const c of st.casts) {
         if (Math.max(0, c.frame) !== fr || !mine(c.operator)) continue;
         // A cast the replay topped up (TOPUP) spent its whole cost: the top-up came first.

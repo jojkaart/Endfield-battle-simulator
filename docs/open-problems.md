@@ -3152,7 +3152,7 @@ Stagger is on the 42–46 s ones and the log's ×1.3 is on top); 7910's ×1.099 
   for every key alone by the time cost moved 7910's stares a slot each (Liino's stops between hold her stares less
   than the stop list says), hence the clean-landings rule. **9c6e's Liino combo on two enemies** (round 5's left
   item): a landing at its cast's last landing's ms whose value is that landing's (within ×1.25) and not the next
-  slot's is the same landing on a second enemy (logcasts.ts `sameByValue`): her 47.72 s hit 1 (6368 and 6035) one
+  slot's is the same landing on a second enemy (twins.ts `sameByValue`): her 47.72 s hit 1 (6368 and 6035) one
   slot, the 48.49 s hit 2 (10,743, ×1.69: hit2's 3.15 ÷ 1.89) the same cast's. 40d9's Si combo slashes, batched at one
   ms, are unchanged (no placement there moved); 7b54's Camille combo at 16.34 s (three hit-2 landings, its 17.04 s
   hit 3 the same cast's) moved too.

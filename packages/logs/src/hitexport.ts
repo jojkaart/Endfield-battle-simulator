@@ -98,9 +98,10 @@ export interface HitRecord {
    * `landing`: the targets the replay's landing was on (LandedHit.target, then its otherTargets: a landing logged on
    * several; target-statuses `per-target`, the second replay's ids from the first assignment), where it has them; the
    * text line flags a hit whose target isn't among them (`≠ landing T<m>`: the check read the hit at another target's
-   * statuses than the replay landed it on; round 21, the statuses-per-target report point 2).
+   * statuses than the replay landed it on; round 21, the statuses-per-target report point 2). `applied`: the target the
+   * assignment had put it on before targets.ts appliedHitTargets moved it (HitTarget.applied; text `applied from T<m>`).
    */
-  readonly target?: { readonly index: number; readonly how: string; readonly drop: readonly string[]; readonly kills: boolean; readonly landing?: readonly number[]; readonly replay?: number; readonly replays?: number };
+  readonly target?: { readonly index: number; readonly how: string; readonly drop: readonly string[]; readonly kills: boolean; readonly applied?: number; readonly landing?: readonly number[]; readonly replay?: number; readonly replays?: number };
   /** The crit the replay's landing took (LandedHit.crit; null where the hit can't crit), with a landing. */
   readonly replayCrit?: boolean | null;
   /** Where that crit comes from (replaycrits.ts CritSource: the log, an inference from the log, or none). */
@@ -246,7 +247,7 @@ export function hitRecords(raw: GameData, fx: LogFixture, fixture: string = fx.i
       ...listedSincesOf(hit.effects),
       critSource: replay.replay.critSource(hit),
       ...(facts.get(hit.operator) ? { unknownFacts: facts.get(hit.operator) as readonly string[] } : {}),
-      ...(tg ? { target: { index: tg.target, how: tg.how, drop: [...tg.drop].sort(), kills: tg.kills, ...landingTarget(byHit.get(hit)?.landing), ...replayTarget(replay, hit) } } : {}),
+      ...(tg ? { target: { index: tg.target, how: tg.how, drop: [...tg.drop].sort(), kills: tg.kills, ...(tg.applied ? { applied: tg.applied.from } : {}), ...landingTarget(byHit.get(hit)?.landing), ...replayTarget(replay, hit) } } : {}),
     };
     const e = byHit.get(hit);
     const predicted = e?.primary ?? null;
@@ -460,7 +461,7 @@ export function formatRecord(r: HitRecord, json: boolean, reading: "primary" | "
   // A status hit's stacks (consumed: a Crush's, a Breach's; round 33, the round-35-freezes report point 2: the count
   // was found only as the record's landing.hitId, `physical:4`).
   const stacks = r.landing?.reaction ? `  ${r.landing.reaction.kind} stacks ${r.landing.reaction.stacks}` : "";
-  const target = r.target ? `  T${r.target.index}${r.target.how === "fits" ? "" : ` (${r.target.how})`}${r.target.replay !== undefined && r.target.replay !== r.target.index ? ` ≠ replay T${r.target.replay}` : ""}${r.target.landing !== undefined && !r.target.landing.includes(r.target.index) ? ` ≠ landing ${r.target.landing.map((t) => `T${t}`).join("+")}` : ""}${r.target.drop.length ? ` without ${r.target.drop.join(", ")}` : ""}${r.target.kills ? " killed" : ""}` : "";
+  const target = r.target ? `  T${r.target.index}${r.target.how === "fits" ? "" : ` (${r.target.how})`}${r.target.applied !== undefined ? ` (applied from T${r.target.applied})` : ""}${r.target.replay !== undefined && r.target.replay !== r.target.index ? ` ≠ replay T${r.target.replay}` : ""}${r.target.landing !== undefined && !r.target.landing.includes(r.target.index) ? ` ≠ landing ${r.target.landing.map((t) => `T${t}`).join("+")}` : ""}${r.target.drop.length ? ` without ${r.target.drop.join(", ")}` : ""}${r.target.kills ? " killed" : ""}` : "";
   return `${basename(r.fixture).replace(/\.json$/, "")}  t=${r.t}${target}  ${r.operator}  ${r.event}  ${r.class}  logged ${r.value}  predicted ${r.predicted ?? "-"}  ${pct(r.error)}${stacks}${log}${r.unknown ? `  (${r.unknown})` : ""}${z}`;
 }
 

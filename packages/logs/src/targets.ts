@@ -309,6 +309,12 @@ export interface HitTarget {
   readonly how: "fits" | "none fits";
   /** It killed its target (a capped hit). */
   readonly kills: boolean;
+  /**
+   * The target the assignment put it on before appliedHitTargets moved it here (its landing applied an enemy-side kit
+   * buff the later hits show this target had): a record only, `zmdlogs targets` and `hits --targets` print it (round
+   * 35, the backlog-after-round-34 point 3: what the applier rule moved took an env-gated stderr line inside it).
+   */
+  readonly applied?: { readonly from: number };
 }
 
 export interface TargetAssignment {
@@ -495,7 +501,7 @@ function appliedHitTargets(inputs: readonly TargetHitInput[], of: Map<LogHit, Hi
     if (inputs.some((y) => y !== x && y.hit.t === x.hit.t && y.hit.operator === x.hit.operator && y.hit.event === x.hit.event)) continue;
     if (inputs.some((y) => y !== x && y.landing === x.landing && y.hit.t === x.hit.t && of.get(y.hit)?.target === to.id)) continue;
     if (!x.fits(at.drop, to.id)) continue;
-    of.set(x.hit, { ...at, target: to.id });
+    of.set(x.hit, { ...at, target: to.id, applied: { from: at.target } });
   }
 }
 

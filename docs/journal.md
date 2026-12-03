@@ -4,9 +4,68 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 263 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 264 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-03: Improvement round 35, agent B: twin rules, view facts, a probe's order
+
+Goal: agent B's half of improvement round 35 (base 60404b2), beside agent A
+(scripts/, the CLI's structure, the paperwork). Six points from the
+round-37 reports and the backlog after round 34. None of them may move a
+number.
+
+Done:
+
+- **Twin rules** (the round-37-several-targets report point 1). The twin
+  stage of logcasts.ts placeWith moved to packages/logs/src/twins.ts, as
+  ten `TwinRule`s, each a list of named conditions, in `TWIN_RULES`
+  order. `placeHits(…, { explainTwins: true })` records a hit's
+  `twinMiss`: the rules whose "reach" conditions held, and the conditions
+  that failed. `zmdlogs casts --choices` prints it as "not a twin of the
+  X s landing: rule (failed: …)". `node scripts/identity.ts --base
+  60404b2` reported "a move" (0 of 100 development logs differ; hold-outs
+  0 of 29, a count). tests/twins.test.ts.
+- **One-sided rows' stop** (the round-37-one-sided report point 2). A
+  stop-flagged row gets `stop {start, end, owner, kind, skill?, at}`, and
+  its twin gets `stopAt`.
+- **spview** (the round-37-stage report point 3). A stage's SP grant at a
+  cast prints as a grant line, after the cast's spend.
+- **Windows view** (the round-37-stage report point 4). A press line says
+  "opened N frames before the press by <event>", plus the reaction's
+  consumed infliction and its element where there was one.
+- **HitTarget.applied** (the backlog-after-round-34 point 3). The hits
+  the applier rule moved are now printed by `zmdlogs targets` and marked
+  by `--against` and the hit export. This is its own field because
+  enginecheck.ts reads `how === "fits"`.
+- **orderAt** (the backlog-after-round-34 point 2). `ReplayOptions.orderAt`
+  is passed on to `TimelineScenario.orderAt`. schedule.ts dueBefore reads
+  it after the logged ms and the bars, and before the operator ID.
+  scripts/probes/order/flip-batches.ts now flips with it, unpinned
+  landings included, on worker threads. On 00ae, frame 801, the flipped
+  order really changes which landing comes first. With the field unset:
+  - smoke passed;
+  - team-ab against 60404b2 was "unchanged";
+  - identity was the same.
+
+Checks: `snapshots:update` reported "No log's verdicts moved", and the
+scoreboard is unchanged.
+
+Decisions:
+
+- The twin miss lists only the rules whose reach conditions held:
+  - at its ms / within a flush / within the slack;
+  - used or not used;
+  - both kills.
+
+  Without this filter, every hit within a second listed all ten rules.
+- The logcasts↔twins import cycle is allowed (`--allow-cycle`), as
+  holds.ts already does, because only function bodies read the shared
+  names.
+
+Problems: a probe field runs through four files' `Pick`s. split-module
+edits scripts/lead-files.ts, which this brief kept out of bounds. Both
+are in docs/friction/2026-12-03-round-35-friction-b.md.
 
 ## 2026-12-03: Round 37 one-sided: trigger series paired in order, combo slow-down twins
 
@@ -408,47 +467,3 @@ hold-outs unchanged. team-ab: unchanged (every team's own fight the same). smoke
 fits) and Si's 25.77 s Inksoul burst (3.7% replay-only, a shielded hit's Artful Intent); an assignment that searches,
 judged by the second replay's statuses (9c6e's pair). Camille's kit and replay-assumptions.ts were no agent's files
 this round (two reading defaults, each committed alone).
-
-## 2026-12-02: Round 35, freezes: a layer-1 dilation holds no clock (the physical statuses, Last Rite's combo, the ultimates)
-
-**Goal:** round 35's freezes lead (base main 57931b9, beside the several-targets and order agents): the data's
-targeted dilations round 34 left unmodelled. (1) The Crush / Breach / Shatter freezes, (2) Last Rite's combo
-dilation, (3) whether a layer-1 dilation on an operator holds her clock as Typhoeus's layer-0 hit-stop does.
-
-**Found:**
-- **The data.** A scan of every enabled TimeDilationAction with effectTargets: 45 in BuffData (44 layer 1), 60 in
-  SkillData (57 layer 1). buff_physical_do_crushed, _do_fracture and _handle_cryst_break run one at their start on the
-  enemy and the status's source (targetSource 4 and 1), layer 1, curve interrupt_weakness (a named curve whose
-  inline keys the files carry: about 0 for most of it, up to 1 at its end), 0.1 / 0.1 / 0.25 / 0.5 / 0.65 s by the
-  count (Vulnerable stacks consumed; a Shatter's Solidification level): 2 / 2 / 6 / 11 / 14 frames held. The same
-  slot and the count-0 priority as buff_common_interrupted's and the Stagger Node's (buff_common_mini_poise_break),
-  which holds no clock the logs show (break-hold's evidence). The ultimates' frame-0 layer-1 self-dilations are
-  RESETto1 (scale 1 for 1 s, priority -2059842104): resets, holding nothing. Last Rite's combo dilation is Si's
-  Immobilization's to the field (buffEvent 5, finishByAction, layer 1, scale 0, slot, priority), less the control
-  (applyTags Immobilization, countAsControlled).
-- **The attacker isn't held** (scripts/probes/freezes/attacker-next.ts): a27b 32.47 s Mi Fu's attack 1 655 ms after a
-  4-stack Crush (held, at least 767 ms), d4fb 112.35 s the Endministrator's attack 4 595 ms after hers (held, at least
-  700 ms); no applying hit's gaps to the next press sit higher with a status than without. Spanning casts are few
-  (scripts/probes/freezes/physical-freeze.ts: the status mostly comes with its cast's last hit).
-- **An operator's own layer-1 dilation doesn't change her skill clock** (scripts/probes/freezes/mifu-speedup.ts): Mi
-  Fu's Trail and Mangle runs ×1.25 on herself over frames 0–15; its mangle comes at median 24.8 frames after the
-  flurry's 3 (n 17, 21.1–26.5), against 24 unsped and 21.6 sped. Her kit's Ti1b decided (not sped).
-- **The enemy's debuffs aren't held:** as engine assumption `physical-freeze` (prototype: runTriggers calling
-  dilateClocks at each Crush, Breach and Shatter; `measure --variant physical-freeze=enemy --variant
-  physical-freeze=both`): `enemy` development 1 better, 1 worse (2495), 4 mixed, earlier pending 3 worse (d572 plain
-  1056 → 1046: Mi Fu's combo Susceptibility held past its logged end by her own Crushes, at 28.15, 72.46, 100.31,
-  156.79 s; 2fd9 mismatch 2 → 9), hold-outs 1 better, 1 worse (aggregates); development plain 86.0 → 86.0%, earlier
-  86.6 → 86.5%, hold-outs 76.1 → 76.2%. `both`: worse (d4fb 881 → 876, d572 −11, c4f3 −3). The hidden holds shrank
-  where Crushes and Breaches are many (d4fb 7.90 → 5.72 s, de6a 6.05 → 5.28 s) without the hits following.
-
-**Decided:** a layer-1 dilation that isn't a control holds no clock the logs show; the engine leaves them out
-(docs/design/timeline.md "Slow-downs"). `physical-freeze` dropped, not registered: the logs decide it
-(docs/tried/2026-12-02-physical-freeze-holds.diff). Last Rite's combo dilation stays left out, its kit note giving the
-reason: an "ends at once" reading would end Si's identical dilation too, so where Si's freeze holds, its control
-holds, not the dilation (open-problems "Freezes: what round 32 left"). No engine or kit behaviour changed, so no
-smoke, team-ab or snapshot change.
-
-**Left:** d4fb's three Breaches listed 1.5–3.5 s past the replay's end (`zmdlogs holds d4fb --why status:breach`);
-the perfect dodge's layer-1 freeze of the dodger, which simulations hold (advance.ts enemyAct: shiftOperator by
-dodgerSlowdown) against this reading (not this branch's file); HitStopAction's attacker pauses (not a
-TimeDilationAction, not measured here).

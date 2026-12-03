@@ -52,6 +52,22 @@ describe("one-sided landings by kind", () => {
     expect(sum("log")).toBeCloseTo(s.logOnly, 6);
     expect(totals.oneSided.every((x) => x.context !== "?")).toBe(true);
   });
+
+  it("gives a stop-flagged row its slow-down and its twin its place against it (c28e)", () => {
+    const { totals } = totalsOf(fixture("c28e9ea4f0fe"));
+    // A `stop`-flagged row carries its slow-down (OneSided.stop) and its twin its place against it (round 35, the
+    // round-37-one-sided report point 2); an unflagged row none.
+    const flagged = totals.oneSided.filter((x) => x.flags.includes("stop"));
+    expect(flagged.length).toBeGreaterThan(0);
+    for (const x of flagged) {
+      const st = x.stop as NonNullable<OneSided["stop"]>;
+      expect(st.at).toBe(Math.round(x.t - st.start));
+      expect(st.start <= Math.round(x.t) && Math.round(x.t) <= st.end).toBe(true);
+      expect(typeof st.kind).toBe("string");
+      if (x.twin) expect(x.twin.stopAt).toBe(Math.round(x.twin.t - st.start));
+    }
+    expect(totals.oneSided.filter((x) => !x.flags.includes("stop")).every((x) => x.stop === undefined && x.twin?.stopAt === undefined)).toBe(true);
+  });
 });
 
 describe("the rules the kinds led to", () => {

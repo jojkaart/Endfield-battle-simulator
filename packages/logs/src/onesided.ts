@@ -61,8 +61,27 @@ export interface OneSided {
    * logged hit; round 18, the replay-only report point 4: 9c6e's and 6339's mid-fight kills showed only in a jq dump).
    */
   readonly flags: readonly string[];
-  /** Its twin's time and key (twin contexts). */
-  readonly twin?: { readonly t: number; readonly key: string; readonly damage: number };
+  /** Its twin's time and key (twin contexts); `stopAt`: where the row has a `stop`, the twin's place against it (ms from its start, − before). */
+  readonly twin?: { readonly t: number; readonly key: string; readonly damage: number; readonly stopAt?: number };
+  /** The slow-down it sits in, where it is flagged `stop` (OneSidedStop). */
+  readonly stop?: OneSidedStop;
+}
+
+/**
+ * The slow-down a `stop`-flagged one-sided landing sits in (round 35, the round-37-one-sided report point 2: a probe
+ * replayed every log to learn that 65 of 73 twin-like logged hits come 0.1–0.9 s into a combo slow-down): its start and
+ * end (ms), the operator it doesn't hold (`owner`: its caster, null for none), the kind of the skill that made it
+ * (`ultimate`, `combo`, … from the owner's latest cast at or before its start; `slow-down` where none is known), that
+ * skill (`skill`), and the row's place in it (`at`, ms from its start). A describing field: the totals' JSON rows
+ * (`zmdlogs totals --all --json`, development logs only) carry it; no share or snapshot key reads it.
+ */
+export interface OneSidedStop {
+  readonly start: number;
+  readonly end: number;
+  readonly owner: string | null;
+  readonly kind: string;
+  readonly skill?: string;
+  readonly at: number;
 }
 
 /** A part of the simulated total with its landing (fightTotals' own), as the classification reads it. */
@@ -132,6 +151,17 @@ export function oneSidedLandings(
   const logCasts = fx.casts ?? [];
   const stops = replay.appliedStops;
   const inStop = (t: number) => stops.some((s) => msOf(s.start) <= t && t < msOf(s.start + s.scales.length) && s.scales.some((x) => x < 1));
+  // The stop a row sits in (the latest-starting one that holds it), described (OneSidedStop).
+  let made: readonly { readonly frame: number; readonly operator: string; readonly skill: string }[] | undefined;
+  const castsMade = () => (made ??= replay.stateAt(Math.max(0, ...replay.hits.map((h) => h.frame)))?.casts ?? []);
+  const stopOf = (t: number): Omit<OneSidedStop, "at"> | undefined => {
+    const s = stops.filter((x) => msOf(x.start) <= t && t < msOf(x.start + x.scales.length) && x.scales.some((v) => v < 1)).sort((a, b) => b.start - a.start)[0];
+    if (!s) return undefined;
+    const cast = s.operator === null ? undefined : castsMade().filter((c) => c.operator === s.operator && c.frame <= s.start).sort((a, b) => b.frame - a.frame)[0];
+    const build = cast ? fx.team.find((b) => b.operator === cast.operator) : undefined;
+    const kind = s.ultimate ? "ultimate" : cast && build ? (effectiveKit(data, build)?.skills.find((k) => k.skillId === cast.skill)?.kind ?? "slow-down") : "slow-down";
+    return { start: Math.round(msOf(s.start)), end: Math.round(msOf(s.start + s.scales.length)), owner: s.operator, kind, ...(cast ? { skill: cast.skill } : {}) };
+  };
   const nearCut = (op: string, t: number) => replay.castFlags.some((x) => x.kind !== "forced" && x.cast.operator === op && msOf(x.frame) <= t && t - msOf(x.frame) <= CUT_MS);
   const items: { side: "replay" | "log"; operator: string; t: number; damage: number; key: string; skill: string; nature: OneSidedNature; context?: string; flags: string[]; twin?: OneSided["twin"]; landing?: LandedHit; hit?: LogHit }[] = [];
   for (const p of counted) {
@@ -235,7 +265,11 @@ export function oneSidedLandings(
         : ONE_SIDED.castGap;
     }
   }
-  return items.map(({ landing: _l, hit: _h, context, twin, ...x }) => ({ ...x, context: context ?? "?", ...(twin ? { twin } : {}) }));
+  return items.map(({ landing: _l, hit: _h, context, twin, ...x }) => {
+    const stop = x.flags.includes("stop") ? stopOf(x.t) : undefined;
+    const twinAt = twin && stop ? { ...twin, stopAt: Math.round(twin.t - stop.start) } : twin;
+    return { ...x, context: context ?? "?", ...(twinAt ? { twin: twinAt } : {}), ...(stop ? { stop: { ...stop, at: Math.round(x.t - stop.start) } } : {}) };
+  });
 }
 
 /** One kind's share of a fight's logged total (TotalsShares.kinds): replay-only (+), log-only (−), and the landings. */

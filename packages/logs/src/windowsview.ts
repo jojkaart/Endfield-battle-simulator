@@ -68,10 +68,13 @@ const windowWords = (w: TracedWindow) => `count ${w.count}, ${w.source ?? "no so
 /**
  * The WINDOW lines of `operator` in a replay traced with `window:<operator>` (replayrecord.ts WindowTrace) and its made
  * combos: openings, refreshes, a trigger the cooldown kept out, ends (used, ran out, its buff's end), the combo skills'
- * ready frames, and each press with the window it found. `combos`: the operator's combo skill IDs (the ready frames
- * shown). Within `f`'s window (ms).
+ * ready frames, and each press with the window it found: an open one with how many frames before the press its last
+ * opening or refresh came and by what, and where a reaction made that event (BuffReplay.reactions at its frame), the
+ * element it consumed beside its own (round 35, the round-37-stage report point 4: a "same instant" tolerance for
+ * the window-reaction rule took a trace per log, the replay placing a combo from its touch 5–34 frames after the
+ * Corrosion it should read). `combos`: the operator's combo skill IDs (the ready frames shown). Within `f`'s window (ms).
  */
-export function windowLines(data: GameData, replay: Pick<BuffReplay, "windowTraces" | "made">, operator: string, combos: readonly string[], f: { readonly from?: number; readonly to?: number } = {}, pressNote?: PressNote): WindowLine[] {
+export function windowLines(data: GameData, replay: Pick<BuffReplay, "windowTraces" | "made"> & Partial<Pick<BuffReplay, "reactions">>, operator: string, combos: readonly string[], f: { readonly from?: number; readonly to?: number } = {}, pressNote?: PressNote): WindowLine[] {
   const out: WindowLine[] = [];
   const name = data.operators[operator]?.name ?? operator;
   const keyWords = (key: string) => (key === operator ? name : `${name}'s ${shortSkill(key.slice(operator.length + 1))}`);
@@ -119,10 +122,18 @@ export function windowLines(data: GameData, replay: Pick<BuffReplay, "windowTrac
     }
   }
   for (const key of [...open.keys()]) expire(key, Infinity);
-  // Each press with the window it found (MadeCast.window: null, shut; replayCast then opens one counting 1).
+  // Each press with the window it found (MadeCast.window: null, shut; replayCast then opens one counting 1), and for an
+  // open one its last opening's distance and event.
+  const opening = (frame: number) => {
+    const o = openers.filter((x) => x.frame <= frame).at(-1);
+    if (!o) return "";
+    const reactions = (replay.reactions ?? []).filter((r) => r.kind === "reaction" && r.frame === o.frame && r.consumed !== null);
+    const consumed = reactions.map((r) => (r.kind === "reaction" ? `a ${r.status} reaction there consumed ${r.consumed} infliction, its own element ${r.element}` : "")).join("; ");
+    return `; opened ${frame - o.frame} frames before the press by ${o.source}${consumed ? ` (${consumed})` : ""}`;
+  };
   for (const m of casts) {
     const early = m.early ? `; ${s(msOf(m.early.readyAt - m.frame))} s before its cooldown (COOLDOWN)` : "";
-    out.push({ t: msOf(m.frame), text: `WINDOW ${shortSkill(m.skillId)} pressed at ${at(m.frame)}: ${m.window === null ? "its window shut at the press (the replay opens one counting 1 there: replayCast; see its INSIDE or OPENER line)" : `its window open, count ${m.window}`}${early}${pressNote ? pressNote(m, openers) : ""}` });
+    out.push({ t: msOf(m.frame), text: `WINDOW ${shortSkill(m.skillId)} pressed at ${at(m.frame)}: ${m.window === null ? "its window shut at the press (the replay opens one counting 1 there: replayCast; see its INSIDE or OPENER line)" : `its window open, count ${m.window}${opening(m.frame)}`}${early}${pressNote ? pressNote(m, openers) : ""}` });
   }
   return out.filter((l) => l.t >= (f.from ?? -Infinity) && l.t <= (f.to ?? Infinity)).sort((a, b) => a.t - b.t);
 }
