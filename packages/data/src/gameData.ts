@@ -39,7 +39,7 @@ import { loadWeaponCurves, loadWeapons } from "./tables/weapons.ts";
 import { loadUseItems } from "./tables/useItems.ts";
 import { loadFoods } from "./foods.ts";
 import { CONTROL_IMMUNE_ENEMIES, LOGGED_RESISTANCES, NUMBER_SHIELD_ENEMIES } from "./enemyFacts.ts";
-import { loadBreakPhases, loadNumberShieldSp, loadStageBornBuffs } from "./stageRules.ts";
+import { loadBreakPhases, loadNumberShieldSp, loadStageBornBuffs, loadStageTeamBuffs } from "./stageRules.ts";
 
 // CharGrowthTable skillGroupType → the build's skill level that applies.
 const SKILL_GROUP_TYPES: Record<number, SkillType> = { 0: "basic", 1: "battle", 2: "ultimate", 3: "combo" };
@@ -287,6 +287,13 @@ function build(): GameData {
     const e = enemies[id];
     if (!e) throw new DataError(PRIMARY, `EnemyTable.${id}`, "born with a break phase, but no attributes");
     enemies[id] = { ...e, staticAttrs: scaled(id, e.staticAttrs, attributeScales), breakPhases: phases };
+  }
+  // A stage's buff on the team (stageRules.ts STAGE_TEAM_BUFFS: Tower 25's combo DMG, SP and cooldown layers), on the
+  // enemy only its stages list, its numbers their params.
+  for (const [id, teamBuff] of Object.entries(loadStageTeamBuffs(PRIMARY, enemyAliases))) {
+    const e = enemies[id];
+    if (!e) throw new DataError(PRIMARY, `EnemyTable.${id}`, "listed by a stage with a team buff, but no attributes");
+    enemies[id] = { ...e, teamBuff };
   }
   // A number shield's team SP at its count's 0 (stageRules.ts loadNumberShieldSp) on the enemies whose shield takes
   // whole hits (enemyFacts.ts NUMBER_SHIELD_ENEMIES: Hard 33's slugs).
