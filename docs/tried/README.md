@@ -193,3 +193,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   own layer-1 dilation (2–14 frames by the stacks consumed) holding the enemy's clock (`enemy`) or the attacker's too
   (`both`), as engine assumption `physical-freeze`: `enemy` mixed to worse (d572 plain 1056 → 1046: Mi Fu's combo
   Susceptibility held past its logged end by her own Crushes), `both` worse; dropped (round 35's freezes branch).
+- [2026-12-02-batch-tiebreak-reverse.diff](2026-12-02-batch-tiebreak-reverse.diff): two operators' hits at one logged
+  ms the Stagger bars don't order land the higher operator ID first (schedule.ts TIEBREAK); dropped: 13 better, 19
+  worse, 13 mixed (00ae plain 706 → 728, but 1b17 orders one pair both ways: no static order fits; round 35 order).

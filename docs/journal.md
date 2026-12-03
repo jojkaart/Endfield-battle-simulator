@@ -110,6 +110,12 @@ mismatch 3.7 → 3.6%, |damage error| 1.4%; hold-outs plain 76.1 → 76.3%, matc
 verified unchanged; Rossi 81.7 → 84.6% plain, Wulfgard 90.5 → 91.6%, Laevatain 87.8 → 88.6%. team-ab (32 seeds,
 against 57931b9): the owner's team ±0.00% (full 54,241, zero 53,163 → 53,162), Typhoeus's unchanged. smoke: the eight
 Combustion examples moved (snapshots regenerated), kit-wulfgard's Scorching Fangs test updated, the rest passed.
+The first premerge then failed: batch4-values' V2 engine tests were written for the whole attacker side (now named
+with `combustion-snapshot-zones` `attacker`, beside a new test of the `atk` default), and the log-only check
+(`buffs: "log"`, tests/slow/log-cases.test.ts) lost 4e5e's 67.45 and 68.45 s ticks: the listing of the tick before
+lacks Lustrous Carmine's DMG up, which only the 65.10 s application lists. A last fallback, the whole side from the
+application (the other reading of combustion-snapshot), matches them; measured against the branch: no log's verdicts
+moved.
 
 **Left:** an order rule inside a ms (the frames are lost; a forced reaction first is the one lead); the tick before
 when the log shows none (f978 41.87 s); 4e5e 68.45 s; the status pairing reads a tick's fit at its own listing

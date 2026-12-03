@@ -1152,6 +1152,15 @@ export function checkLog(data: GameData, fx: LogFixture, opts: CheckLogOptions =
       readings = { tried: readings.tried + bySide.tried, matching: bySide.matching };
       if (bySide.first) return fallback(bySide.first, readings, `${byEngineHit ? `${engineWhy}; ` : ""}a Combustion tick's whole attacker side from its snapshot (combustion-snapshot-zones attacker)`);
     }
+    // ... or from its application (the other reading of combustion-snapshot), where the tick before's listing lacks a buff
+    // the application's lists: 4e5e 67.45 and 68.45 s in the log's listing alone (`buffs: "log"`), Lustrous Carmine's DMG
+    // up listed at the 65.10 s application and at neither tick before (×1.044, ×1.063 without it).
+    const source = applied && !applied.application ? combustionSource(fx, logged) : null;
+    if (source) {
+      const byApplication = search(hit, decided, snapshotHit(asReplayed(source), hit), whole);
+      readings = { tried: readings.tried + byApplication.tried, matching: byApplication.matching };
+      if (byApplication.first) return fallback(byApplication.first, readings, `${byEngineHit ? `${engineWhy}; ` : ""}a Combustion tick's whole attacker side from its application (combustion-snapshot application)`);
+    }
     const nearest = predicted[0] ?? 0;
     // A stage-scaled kill's last hit without an uncapped value may be the HP left: above it, it can't be judged.
     if (unjudgedKill(killing, logged, nearest)) return { kind: "unquantified", hit: logged, predicted: nearest, reason: "killingBlow", readings };
