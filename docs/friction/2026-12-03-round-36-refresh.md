@@ -78,6 +78,20 @@ Branch worktree-agent-a8ca1c829cc75c87d, base main c7da3a3.
 - **Files:** CLAUDE.md (the lead's brief lines) or the lead's worktree creation.
 - **Why it helps:** a minute here, but an agent that didn't check would have screened the wrong fixture set.
 
+## 6. snapshots:update's tests over every development log miss a test that passes devFixtures options
+
+- **What happened:** snapshots:update ran the tests over every development log for the new logs and I fixed the one
+  it failed (logcasts-stops.test.ts's overlap list); premerge then failed 18 minutes in on tests/stage-sp.test.ts,
+  whose list of development fixtures with a stage SP setting lacked the four new Tower 21 logs.
+- **Cause:** scripts/snapshots.ts testsOverEveryLog matches `devFixtures()` with no arguments (or the words "over
+  every development log"); stage-sp.test.ts calls `devFixtures({ dirs: ["verified", "pending"] })`.
+- **Suggestion:** match `devFixtures(` with any argument that has no `ids:` (or every `devFixtures(` call, the few
+  `ids:` ones being cheap), and add a test in tests/ that every test file listing fixture short ids in an
+  `toEqual([...])` over devFixtures is caught by the matcher.
+- **Files:** scripts/snapshots.ts (testsOverEveryLog), tests/snapshots-script.test.ts (or wherever it's tested).
+- **Why it helps:** the refresh's snapshots run is meant to surface every list a new log changes before premerge;
+  a miss costs a premerge (about 20 minutes) per refresh.
+
 ## What worked well
 
 - The offsets screen's own hints were right and enough: "4 of 4 operators off: first zmdlogs differences" and the
