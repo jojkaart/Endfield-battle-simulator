@@ -3372,6 +3372,15 @@ the boss; then one ultimate; then basic-attack until a Final Strike. Note each d
 the other basic attacks. If an ultimate takes several, the shield counts hits, not casts.
 **Answered (the owner, 2026-12-03):** of the basic attacks, only the Final Strike takes a stack (the data's
 reading). Still open: whether a battle skill, combo or ultimate takes one stack per cast or one per hit.
+**The owner's memory (2026-12-03), not yet against this boss:** Typhoeus's hovering arrows (after his battle skill)
+take one stack per arrow, five with a full set. Gloomwald's Rage's data has no path for them: an aerial shot is an
+enhanced basic attack (decorate 128, not the skills' 8960) and no Final Strike, so by the data it takes none. Only the
+slugs' shields (buff_eny_0129_slwood_numshield, _first, _hdg033) have a Typhoeus path: per hit, in hovering mode
+(buff_chr_0034_typhoea_floatingmode), not a Final Strike, with buff_chr_0034_typhoea_selfstory_markbuff on him, a
+buff no fetched file gives (his story's?). So the memory may be a slug's (Hard 33 or his story). The one Gloomwald's
+Rage log with Typhoeus (1cd1, Hard 32) doesn't decide it: he only starts basic attacks after the first logged hit.
+**Next time against Gloomwald's Rage with Typhoeus:** open with his battle skill and the hovering arrows only, and
+note the shield number after each arrow.
 **Reply, e.g.:** `120: battle skill −1, ultimate −1, Final Strike −1`.
 
 ## Results

@@ -105,7 +105,10 @@ and loses one stack per cast id of a battle skill, combo or ultimate that hits (
 Strike of the controlled operator (2097152); at 0, buff_common_enemy_numshield_zero gives 20 natural SP and
 buff_common_mini_poise_break_bigents interrupts the boss. The owner confirmed the basic attacks' part in game
 (in-game test 120, 2026-12-03): of the basic attacks, only the Final Strike takes a stack. Per cast or per hit for a
-skill is still the test's open half.
+skill is still the test's open half. The owner remembers Typhoeus's hovering arrows taking one stack each (five
+with a full set); this boss's data has no path for them (enhanced basic attacks, decorate 128), only the slugs'
+shields do (per hit, gated on buff_chr_0034_typhoea_selfstory_markbuff, which no fetched file gives): test 120's
+notes; 1cd1 doesn't decide it.
 
 **Still possible:**
 
