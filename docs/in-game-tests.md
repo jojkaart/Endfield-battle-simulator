@@ -1182,7 +1182,10 @@ before her cooldown ended. The engine counts no event the cooldown kept out (1cd
 press); if the touch took the latest event even then, 543f fits. 2026-12-02, round 34: it does fit, but only with the
 reaction's applied element: taking the latest event the cooldown kept out, 543f's touch gives Nature under `press`
 and its chain lands as logged, while under the consumed element it gives Cryo and the replay makes a Corrosion the log
-hasn't. One more fight for "applied", e30b's first touch still against it; the simpler case below decides.)
+hasn't. One more fight for "applied", e30b's first touch still against it; the simpler case below decides. 2026-12-03,
+round 36: the 15 logs of the 2026-12-03 refresh, Arcane in all of them, don't decide it either: `press` against the
+default reads c28e plain 549 → 739 but its total −2.3 → −5.6%, and beff plain 658 → 483, −1.5 → −7.0%; plain `applied`
+is worse in three (beff, 6a02, c7dd). Still ready.)
 **How:** Will > Intellect. A teammate applies Cryo (opening the window),
 then a Heat hit consumes it (Solidification: the enemy now has none),
 then a third teammate applies Electric (a new infliction, which opens the

@@ -162506,5 +162506,14 @@
    "operator": "chr_0035_liino",
    "skill": "chr_0035_liino_ultimate_skill"
   }
+ ],
+ "buildOverrides": [
+  {
+   "operator": "chr_0040_sweetpie",
+   "set": {
+    "attributeNodes": 2
+   },
+   "why": "efsim zmdlogs fit-build (2026-12-03, round 36): as exported (every node) 0 of 78 landed kit hits within ±1 (×0.9599); attribute nodes 2 alone fits 74 of 78, 1 of 1 clean (median ×0.9999); the next fit takes three inputs (66). Potential 5 here, but low gear artifice ([0, 0, 3] lines): the nodes' materials, not the potential, decide (2495, 9c13 and d7fb, potential 5, fit every node). Not a shared cause: see e2dbb1c97dd6's entry. The export (parser v60) has no attribute nodes."
+  }
  ]
 }

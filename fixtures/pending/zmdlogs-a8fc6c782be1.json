@@ -46057,5 +46057,16 @@
    "operator": "chr_0032_lizhiyan",
    "skill": "chr_0032_lizhiyan_combo_skill"
   }
+ ],
+ "buildOverrides": [
+  {
+   "operator": "chr_0032_lizhiyan",
+   "set": {
+    "weapon": {
+     "level": 80
+    }
+   },
+   "why": "efsim zmdlogs fit-build (2026-12-03, round 36): as exported 0 of 83 landed kit hits within ±1 (×0.9393 on every kit hit); weapon level 80 alone fits 79 of 83, 17 of 17 clean (median ×1.0004); the next fit takes three inputs (nodes 0, level 85 and a food: 78). wpn_funnel_0008's skills [4, 9, 6]: skill 2 at 9 needs breakthrough stage 4, levels 80–90 (docs/accuracy-plan.md), so 80 is the stage's floor, a weapon broken through but not levelled."
+  }
  ]
 }

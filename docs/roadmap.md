@@ -316,7 +316,12 @@ below ([review-2026-10.md](review-2026-10.md)).
   (the export stops listing them; the damage has them), 00ae's ×0.86 run is item 4's ms order (Tide Surge); next
   in-game test 33, 00ae 64.84 s's order, more
   1.7 logs for Estella, Arcane INT, Yvonne, then retire 1.6;
-  a new version at each patch (`efsim gamedata diff`).
+  a new version at each patch (`efsim gamedata diff`). 2026-12-03 the
+  second 1.7 refresh: 23 logs (15 development, 8 hold-outs), its ten build
+  offsets fitted (round 36: Kay's nodes in four logs, two weapon levels,
+  c28e's Arcane weapon skill 3); **next Tower 25's stage buff** (six new
+  logs: combo DMG +50% in the DMG-bonus zone, combo cooldown layers, 10 SP
+  per combo; open-problems "The 2026-12-03 log refresh").
 - **Several targets** (2026-12-01, open-problems "Several targets: the one-sided landings ranked by cause"): kill twins
   and twin landings fixed (the row's |damage error| 14.3 → 9.0%), casts from their SP grants' buffs applied
   (castsFromSpBuffs: f574 −27.4 → −15.7%, the row 9.0 → 6.1%); Si's Artful Intent carried past its slug's death

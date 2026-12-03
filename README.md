@@ -31,8 +31,8 @@ In active development, data for game versions 1.6 and 1.7.
     slow-downs and a kit's own hit-stops, enemy attacks and dodges, food.
   - Assumptions: mechanics the data and logs don't settle are named
     assumptions you can switch (`efsim assumptions`).
-- **Accuracy:** about 105 ZMDLogs battle logs replay against the engine,
-  28 of them from game 1.7 (imported December 2026, being debugged). The
+- **Accuracy:** 129 ZMDLogs battle logs replay against the engine, 51 of
+  them from game 1.7 (two refreshes in December 2026, being debugged). The
   current numbers are in [docs/accuracy.md](docs/accuracy.md) (Accuracy below).
 - **Next steps:** [docs/roadmap.md](docs/roadmap.md). What was done and why:
   [docs/journal.md](docs/journal.md).
@@ -44,8 +44,8 @@ compared with the engine's.
 
 | Logs | Fights | Hits matched | Mean fight-total error | Fights within ±5% |
 |---|---|---|---|---|
-| Development (debugged against) | 85 | 94.7% | 1.5% | 80 |
-| Hold-out (only ever measured) | 21 | 87.0% | 6.9% | 14 |
+| Development (debugged against) | 100 | 92.2% | 1.7% | 92 |
+| Hold-out (only ever measured) | 29 | 84.3% | 6.4% | 18 |
 
 - **Hold-outs:** these logs are never debugged, so their row is the honest
   estimate.
@@ -53,7 +53,10 @@ compared with the engine's.
   and builds to fit; their builds are fitted (three misread or missing skill
   levels, two operators' nodes), and Tower 24's Vulnerability conversions and
   the bosses' phase and guard factors are modelled (2026-12-01); what these
-  logs have left is in [docs/open-problems.md](docs/open-problems.md).
+  logs have left is in [docs/open-problems.md](docs/open-problems.md). The
+  second 1.7 refresh (2026-12-03, 23 logs) brought a new stage, Tower 25,
+  whose combo damage bonus, combo cooldown layers and SP aren't modelled
+  yet (six of its 15 development logs: their combos read 13–25% low).
 - **In-game checks:** one Laevatain build matches the game exactly on 10
   stat-panel values and 25 hits.
 - **Open questions:** questions no log can answer go to the owner as in-game
