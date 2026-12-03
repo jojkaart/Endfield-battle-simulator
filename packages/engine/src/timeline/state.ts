@@ -145,6 +145,13 @@ export interface TimelineScenario {
    */
   readonly landingTargets?: readonly LandingTarget[];
   /**
+   * An order inside a frame a probe names (the log check's replay only, never a simulation: packages/logs ReplayOptions
+   * `orderAt`): frame → the operators whose items of a step at that frame go first, in that order, after the pinned
+   * landings' logged ms and Stagger bars and before the operator ID (schedule.ts dueBefore). Absent: the order as
+   * always (scripts/probes/order/flip-batches.ts flips one batch with it, unpinned landings included).
+   */
+  readonly orderAt?: Readonly<Record<number, readonly string[]>>;
+  /**
    * The fight's stage's own team-SP settings (GameData.stageSp; the log check's replay sets them from the fixture's
    * stage, packages/logs fixtureStageSp): its start, Max SP and regeneration and grant scales, in place of the ordinary
    * rules' (rules.ts SP). Absent: an ordinary stage, as every simulated fight.

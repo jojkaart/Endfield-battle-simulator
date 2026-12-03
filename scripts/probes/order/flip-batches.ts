@@ -1,22 +1,25 @@
-// Which order the game took inside a logged ms where two operators' landings act on the enemy's arts state (round 35,
+// Which order the game took inside a frame where two operators' landings act on the enemy's arts state (round 35,
 // the order agent's lead 1). The replay lands pinned landings of one logged ms in the Stagger bars' order where they
 // give one, else by operator ID (schedule.ts dueBefore): the ID order is arbitrary. For each such frame (two
 // operators acting there: a landing whose kit hit applies something, KitHit.applies, or a consumption or reaction the
-// replay recorded at the frame, a delayed burst's consumption at its shot; their pinned landings at one logged ms, no
-// bars' order between them) the fight is replayed again with the later operator's logged hits at that ms put 1 ms
-// earlier (dueBefore then lands them first) and checked: each hit's verdict against the plain replay's. A frame's
-// verdict: `replay` (the ID order reads more hits plain), `flipped` (the other order does), `same`. Each frame's
-// features: both landings' skills, kit hits, applications, projectile (a `projhit` key) or not, trigger-made, team slots.
-// Run (a check per frame, ~10 s each; in the background):
-// node scripts/with-lock.ts --name flip-batches node scripts/probes/order/flip-batches.ts [--ids a,b] > out.jsonl
+// replay recorded at the frame; their pinned landings at one logged ms or unpinned, no bars' order between them) the
+// fight is replayed again with the two operators' order at that frame flipped (ReplayOptions.orderAt: the team's IDs
+// in order with the two swapped, so a third operator keeps its place; improvement round 35, the backlog-after-round-34
+// point 2: the probe used to put the later operator's logged hits 1 ms earlier in a rewritten fixture, which an
+// unpinned landing, a delayed hit's effect at its kit frame, hasn't) and checked: each hit's verdict against the plain
+// replay's. A frame's verdict: `replay` (the ID order reads more hits plain), `flipped` (the other order does),
+// `same`. Each frame's features: both landings' skills, kit hits, applications, projectile (a `projhit` key) or not,
+// trigger-made, team slots, and the landings that are unpinned.
+// Run (a check per frame, ~10 s each; fixtures on --workers threads, default 3; in the background):
+// node scripts/with-lock.ts --name flip-batches node scripts/probes/order/flip-batches.ts [--ids a,b] [--workers n] > out.jsonl
 // stdout: a JSON line per frame, then a tally line; stderr: progress.
+import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 import { loadGameData } from "@efsim/data";
 import { effectiveKit, secondsOf, FPS } from "@efsim/engine";
-import { batchOrder, checkLog, devFixtures, logBuffReplay, type HitVerdict, type LogFixture, type LogHit } from "@efsim/logs";
+import { batchOrder, checkLog, devFixtures, logBuffReplay, type HitVerdict, type LogHit } from "@efsim/logs";
 
-const data = loadGameData();
 const argv = process.argv.slice(2);
-const ids = argv.includes("--ids") ? (argv[argv.indexOf("--ids") + 1] ?? "").split(",") : undefined;
+const opt = (name: string) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined);
 
 /** Every hit object in a kit with its applications, by `skill|hit` and by `hit` alone (a trigger's hits). */
 function appliesOf(kit: unknown): Map<string, string[]> {
@@ -47,48 +50,47 @@ function errorOf(v: HitVerdict | undefined): number {
 }
 const isPlain = (v: HitVerdict | undefined) => v?.kind === "match" && v.class === "plain";
 
-const tally = { frames: 0, replay: 0, flipped: 0, same: 0, unflippable: 0 };
-for (const { short, fx } of devFixtures(ids ? { ids } : {})) {
-  if (fx.severalTargets) continue;
+type Verdict = "replay" | "flipped" | "same";
+interface Tally { frames: number; replay: number; flipped: number; same: number; unpinned: number }
+
+/** One fixture's frames, each line through `out`; its tally. */
+function flipFixture(short: string, out: (line: string) => void): Tally {
+  const data = loadGameData();
+  const tally: Tally = { frames: 0, replay: 0, flipped: 0, same: 0, unpinned: 0 };
+  const found = devFixtures({ ids: [short] })[0];
+  if (!found || found.fx.severalTargets) return tally;
+  const fx = found.fx;
   const base = logBuffReplay(data, fx);
   const r = base.replay;
   const verdicts = checkLog(data, fx, { replay: base });
   const order = batchOrder(fx.hits);
   const slot = new Map(fx.team.map((b, i) => [b.operator, i]));
+  const ids = fx.team.map((b) => b.operator).sort();
   const applies = new Map(fx.team.map((b) => [b.operator, appliesOf(effectiveKit(data, b))]));
   const byFrame = new Map<number, typeof r.hits>();
   for (const h of r.hits) if (!h.skillId.startsWith("reaction:")) byFrame.set(h.frame, [...(byFrame.get(h.frame) ?? []), h]);
   const consumers = new Map<number, Set<string>>();
   for (const e of r.reactions) if (e.kind === "consumed" || e.kind === "reaction") consumers.set(e.frame, new Set([...(consumers.get(e.frame) ?? []), e.operator]));
   for (const [frame, hs] of byFrame) {
-    // Only pinned landings can be flipped by their logged ms (an unpinned one, a delayed hit's effects at its kit frame
-    // among them, has none: dueBefore orders it by ID whatever the ms).
     const acting = hs.filter((h) => (applies.get(h.operator)?.get(`${h.skillId}|${h.hitId}`) ?? applies.get(h.operator)?.get(h.hitId) ?? []).length > 0);
-    const actingOps = new Set(acting.filter((h) => h.ref !== undefined).map((h) => h.operator));
+    const actingOps = new Set(acting.map((h) => h.operator));
     if (actingOps.size !== 2) continue;
-    if (acting.some((h) => h.ref === undefined) || [...(consumers.get(frame) ?? [])].some((op) => !actingOps.has(op))) {
-      tally.unflippable++;
-      process.stdout.write(JSON.stringify({ fixture: short, s: +secondsOf(frame).toFixed(2), verdict: "unflippable", operators: [...new Set(acting.map((h) => data.operators[h.operator]?.name ?? h.operator))], unpinned: acting.filter((h) => h.ref === undefined).map((h) => `${data.operators[h.operator]?.name ?? h.operator} ${h.skillId.replace(/^chr_\d+_[a-z0-9]+_/, "")} ${h.hitId}`) }) + "\n");
-      continue;
-    }
     const [a, b] = [...actingOps].sort() as [string, string];
-    const pinned = (op: string) => hs.filter((h) => h.operator === op && h.ref !== undefined).map((h) => ({ h, logged: fx.hits[Number(h.ref)] as LogHit }));
-    const pa = pinned(a);
-    const pb = pinned(b);
-    if (!pa.length || !pb.length) continue;
-    const ms = new Set([...pa, ...pb].map((x) => x.logged.t));
-    if (ms.size !== 1) continue;
-    const t = [...ms][0] as number;
-    if (pa.some((x) => order.has(x.logged)) && pb.some((x) => order.has(x.logged))) continue; // the bars order them
-    // The later operator (b, the higher ID) first: its logged hits at that ms 1 ms earlier.
-    const moved = new Set(fx.hits.filter((h) => h.t === t && h.operator === b));
-    const flippedFx: LogFixture = { ...fx, hits: fx.hits.map((h) => (moved.has(h) ? { ...h, t: h.t - 1 } : h)) };
+    const logged = (h: (typeof hs)[number]) => (h.ref !== undefined ? (fx.hits[Number(h.ref)] as LogHit) : null);
+    const pinnedOf = (op: string) => acting.filter((h) => h.operator === op && h.ref !== undefined).map((h) => logged(h) as LogHit);
+    const [pa, pb] = [pinnedOf(a), pinnedOf(b)];
+    // Pinned landings of both at different logged ms: the log orders them (dueBefore's loggedMs, before orderAt).
+    if (pa.length && pb.length && new Set([...pa, ...pb].map((x) => x.t)).size !== 1) continue;
+    if (pa.some((x) => order.has(x)) && pb.some((x) => order.has(x))) continue; // the bars order them
+    const unpinned = acting.filter((h) => h.ref === undefined);
+    // b first at this frame, every other operator in the ID order as before.
+    const flippedOrder = ids.map((op) => (op === a ? b : op === b ? a : op));
     let flipped: HitVerdict[];
     try {
-      const rep = logBuffReplay(data, flippedFx);
-      flipped = checkLog(data, flippedFx, { replay: rep });
+      const rep = logBuffReplay(data, fx, { orderAt: { [frame]: flippedOrder } });
+      flipped = checkLog(data, fx, { replay: rep });
     } catch (e) {
-      process.stderr.write(`${short} ${t}: ${(e as Error).message}\n`);
+      process.stderr.write(`${short} ${frame}: ${(e as Error).message}\n`);
       continue;
     }
     let dPlain = 0;
@@ -103,17 +105,18 @@ for (const { short, fx } of devFixtures(ids ? { ids } : {})) {
       dPlain += p;
       dErr += e;
     });
-    const verdict = dPlain > 0 || (dPlain === 0 && dErr < -1e-6) ? "flipped" : dPlain < 0 || dErr > 1e-6 ? "replay" : "same";
+    const verdict: Verdict = dPlain > 0 || (dPlain === 0 && dErr < -1e-6) ? "flipped" : dPlain < 0 || dErr > 1e-6 ? "replay" : "same";
     tally.frames++;
     tally[verdict]++;
-    const side = (op: string, xs: typeof pa) => ({
+    if (unpinned.length) tally.unpinned++;
+    const side = (op: string, xs: readonly LogHit[]) => ({
       operator: data.operators[op]?.name ?? op,
       id: op,
       slot: slot.get(op) ?? -1,
       landings: hs
         .filter((h) => h.operator === op)
         .map((h) => {
-          const lh = h.ref !== undefined ? (fx.hits[Number(h.ref)] as LogHit) : null;
+          const lh = logged(h);
           return {
             skill: h.skillId.replace(/^chr_\d+_[a-z0-9]+_/, ""),
             hit: h.hitId,
@@ -121,15 +124,45 @@ for (const { short, fx } of devFixtures(ids ? { ids } : {})) {
             logged: lh ? lh.event.replace(/^chr_\d+_[a-z0-9]+_/, "") : null,
             projectile: lh ? /projhit/.test(lh.event) : null,
             trigger: h.cast === undefined,
+            pinned: h.ref !== undefined,
           };
         }),
       consumes: consumers.get(frame)?.has(op) ?? false,
       pinned: xs.length,
     });
-    process.stdout.write(
-      JSON.stringify({ fixture: short, t: +(t / 1000).toFixed(3), frame, s: +secondsOf(frame).toFixed(2), verdict, dPlain, dErr: +dErr.toFixed(3), changed: [...new Set(changed)].slice(0, 12).map((x) => +(x / 1000).toFixed(2)), first: side(a, pa), second: side(b, pb) }) + "\n",
-    );
+    const t = [...pa, ...pb][0]?.t;
+    out(JSON.stringify({ fixture: short, ...(t !== undefined ? { t: +(t / 1000).toFixed(3) } : {}), frame, s: +secondsOf(frame).toFixed(2), verdict, dPlain, dErr: +dErr.toFixed(3), changed: [...new Set(changed)].slice(0, 12).map((x) => +(x / 1000).toFixed(2)), unpinned: unpinned.map((h) => `${data.operators[h.operator]?.name ?? h.operator} ${h.skillId.replace(/^chr_\d+_[a-z0-9]+_/, "")} ${h.hitId}`), first: side(a, pa), second: side(b, pb) }));
   }
-  process.stderr.write(`${short} `);
+  return tally;
 }
-process.stdout.write(`TALLY ${tally.frames} frames: the ID order reads better ${tally.replay}, the other order ${tally.flipped}, the same ${tally.same}; ${tally.unflippable} with an unpinned landing acting (frames at ${FPS} a second)\n`);
+
+if (!isMainThread) {
+  for (const short of workerData.ids as string[]) {
+    const t = flipFixture(short, (line) => parentPort?.postMessage({ line }));
+    parentPort?.postMessage({ done: short, tally: t });
+  }
+} else {
+  const ids = opt("--ids")?.split(",");
+  const shorts = devFixtures(ids ? { ids } : {}).filter((d) => !d.fx.severalTargets).map((d) => d.short);
+  const n = Math.max(1, Math.min(shorts.length, Number(opt("--workers") ?? 3)));
+  const total: Tally = { frames: 0, replay: 0, flipped: 0, same: 0, unpinned: 0 };
+  const parts = Array.from({ length: n }, (_, i) => shorts.filter((_, j) => j % n === i));
+  await Promise.all(
+    parts.map(
+      (part) =>
+        new Promise<void>((done, fail) => {
+          const w = new Worker(new URL(import.meta.url), { workerData: { ids: part } });
+          w.on("message", (m: { line?: string; done?: string; tally?: Tally }) => {
+            if (m.line) process.stdout.write(`${m.line}\n`);
+            if (m.done && m.tally) {
+              for (const k of Object.keys(total) as (keyof Tally)[]) total[k] += m.tally[k];
+              process.stderr.write(`${m.done} `);
+            }
+          });
+          w.on("error", fail);
+          w.on("exit", () => done());
+        }),
+    ),
+  );
+  process.stdout.write(`TALLY ${total.frames} frames: the ID order reads better ${total.replay}, the other order ${total.flipped}, the same ${total.same}; ${total.unpinned} with an unpinned landing acting, flipped by ReplayOptions.orderAt (frames at ${FPS} a second)\n`);
+}
