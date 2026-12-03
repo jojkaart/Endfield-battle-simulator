@@ -110,8 +110,12 @@
       "buff_chr_0040_sweetpie*",
       "buff_delay_trigger_chr_0040_sweetpie*",
       "buff_tower_*",
+      "buff_eny_0082_hsbear_*",
       "buff_eny_0090_wgabyss_*",
       "buff_eny_0091_wgshoal_*",
+      "buff_eny_0120_klbear_*",
+      "buff_cc_eny_0120_klbear_*",
+      "buff_eny_0127_bigents_*",
       "buff_eny_0129_slwood_*"
     ]
   }
