@@ -103,7 +103,9 @@ docs/journal/2026-12-03-12-round-38-stages-recorded-bursts-valued-as-counted-the
 showhp_tower019, _numshield_hdg032) creates buff_common_eny_numshield (−9999 in the product zone: every hit deals 0)
 and loses one stack per cast id of a battle skill, combo or ultimate that hits (decorate mask 8960) and per Final
 Strike of the controlled operator (2097152); at 0, buff_common_enemy_numshield_zero gives 20 natural SP and
-buff_common_mini_poise_break_bigents interrupts the boss.
+buff_common_mini_poise_break_bigents interrupts the boss. The owner confirmed the basic attacks' part in game
+(in-game test 120, 2026-12-03): of the basic attacks, only the Final Strike takes a stack. Per cast or per hit for a
+skill is still the test's open half.
 
 **Still possible:**
 

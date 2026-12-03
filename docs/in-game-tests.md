@@ -3356,7 +3356,7 @@ by hitting it, and when the first unshielded slug dies (another loses its shield
 the stage unshields the next slug.
 **Reply, e.g.:** `119: +20 when I break one; nothing at the start or after a kill`.
 
-### 120. Gloomwald's Rage's opening shield: what takes a stack? (ready, if you play Tower 19, Construct File: Geist - Brutal, or Hard 32; lower priority: one boss)
+### 120. Gloomwald's Rage's opening shield: what takes a stack? (partly answered 2026-12-03: basic attacks; the rest ready, if you play Tower 19, Construct File: Geist - Brutal, or Hard 32; lower priority: one boss)
 
 **Why:** the boss (eny_0127_bigents) starts every fight behind a number shield: 3 stacks in Tower 19 (the stage text's
 "3 shield stack(s)"), 4 in Hard 32, 5 elsewhere, and while it holds every hit deals 0. The game data
@@ -3370,6 +3370,8 @@ the rule.
 the boss; then one ultimate; then basic-attack until a Final Strike. Note each drop.
 **Predictions:** the data: one stack per cast (an ultimate's many hits take one), one per Final Strike, nothing for
 the other basic attacks. If an ultimate takes several, the shield counts hits, not casts.
+**Answered (the owner, 2026-12-03):** of the basic attacks, only the Final Strike takes a stack (the data's
+reading). Still open: whether a battle skill, combo or ultimate takes one stack per cast or one per hit.
 **Reply, e.g.:** `120: battle skill −1, ultimate −1, Final Strike −1`.
 
 ## Results
@@ -3381,6 +3383,8 @@ the other basic attacks. If an ultimate takes several, the shield counts hits, n
 - 2026-12-01 (the owner): 114 Kay's Picnic Snacks and talent 2's Picnic Waffle each give SP when picked up
   (`kay-pickups` default `all`, the waffle built; back to `none` the same day: the owner, rarely picked up at once,
   a detour that pauses basic attacks); how many are eaten and when wasn't answered.
+- 2026-12-03 (the owner): 120, in part: of the basic attacks, only the Final Strike takes a stack of Gloomwald's
+  Rage's opening shield (the data's decorate mask 2097152); whether a skill takes one per cast or per hit is open.
 - 2026-12-02 (the data, round 33): 119 the team's hits emptying a Hard 33 slug's 3 stacks give 20 SP, again after a
   burrow restores them; the stage's unshielding (at the start, and passed on at that slug's death) gives none (the
   slug's own BuffData, stageRules.ts loadNumberShieldRules).
