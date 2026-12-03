@@ -381,7 +381,9 @@ ${usageOf("fit-build")}  efsim zmdlogs offsets <fixture…|--all>  The build-off
                                           skill kind) per group, then by operator and key (hold-outs: measure's
                                           summary, by kind only)
                 [--json]                  Instead: every one-sided landing, a JSON line each (fight, group, side,
-                                          operator, t, damage, key, skill, nature, context, flags, twin; share: %
+                                          operator, t, damage, key, skill, nature, context, flags, twin (its
+                                          stopAt: ms from the stop's start), stop (the slow-down a row flagged
+                                          stop sits in); share: %
                                           of the fight's logged total; logged, fightError, stage, severalTargets:
                                           the fight's), cached with the shares: a new ranking question is a jq
                                           line, not a replay of every log
