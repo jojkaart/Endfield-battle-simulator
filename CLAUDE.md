@@ -103,7 +103,10 @@ exemption (an `UnquantifiedReason`) cites an example;
 tests/exemption-examples.test.ts re-runs each example (a new reason
 adds its own); a round that
 touches it re-runs the example first (round 34: the killing-blow
-exemption's 4e5e example had fit exactly for months).
+exemption's 4e5e example had fit exactly for months). A fight-wide
+modifier added in createContext goes into logcheck.ts checkLog's
+readings for the listing too (round 36: `stageTeamModifiers`); measure
+both.
 
 Tests: `npm test` is the default suite; `npm run test:logs` (`tests/slow/`:
 pending logs, negative control, single tests of tens of seconds) and
@@ -413,6 +416,11 @@ its target) is a `timeDilation` trigger action naming the buff (clock.ts
 dilateClocks; Typhoeus's 5th arrow). A trigger on a hit acts before
 another hit of the same skill on the same frame lands, unless it uses
 `afterHits` with `delay: 0`.
+
+A stage buff no table links to its stage (Tower 25's) is a
+stageRules.ts `STAGE_TEAM_BUFFS` entry (buff id → stage prefix and the
+text it must read), its numbers from the stages' params, not the
+buff's blackboard; `gamedata enemy` then says "modelled".
 
 ## Worktrees and sub-agents
 
