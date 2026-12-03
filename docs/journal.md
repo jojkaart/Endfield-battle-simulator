@@ -24,7 +24,7 @@ development 0.59% of a fight's logged total) and the logged landings the replay 
   (00ae 47.07 s, c77c 33.17 s: Arcane's INT lasers; tests/landing-pairs.test.ts). measure against 7d6f560:
   development 15 better, 2 worse, plain 84.9 → 85.0%, "no landing" 0.37 → 0.31%; hold-out 6 better, 2 worse, plain
   75.9 → 76.0%, "no landing" 0.81 → 0.76%, "no cast" 0.90 → 0.88%; verified b7b3 0.7 → 0.1%. c28e −2 plain: its
-  hidden holds re-placed (the Corrosion ramp is read from the paired hits' damage). Scoreboard (docs/accuracy.md): development plain 84.9 → 85.0%, mismatch 3.6 → 3.5%, as other kit hit 96 → 82; hold-out plain 75.9 → 76.0%, as other kit hit 77 → 68; verified |damage error| 1.4 → 1.3%; the README's rows unchanged.
+  hidden holds re-placed (the Corrosion ramp is read from the paired hits' damage). Scoreboard (docs/accuracy.md, after merging main with the round-37 stage agent): development plain 84.9 → 85.0%, mismatch 3.6 → 3.5%, as other kit hit 96 → 82; hold-out plain 76.0 → 76.1%, mean |damage error| 4.0 → 4.1% (rounding: its replay-only and log-only shares fell), as other kit hit 77 → 68; verified |damage error| 1.4 → 1.3%.
 - **Found, open:** trigger and entity hits due just before a combo's slow-down are logged inside it: 65 of the 73
   development twin-like log-side hits in or beside a replay stop come more than 0.3 s after their replay twin, 69 of
   73 in combo slow-downs (scripts/probes/onesided/stop-twins.ts); Arcane's explosion late only beside Si's, Ardelia's
