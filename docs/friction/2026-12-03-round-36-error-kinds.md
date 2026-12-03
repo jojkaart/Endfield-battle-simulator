@@ -64,6 +64,20 @@ rest in docs/open-problems.md. Branch worktree-agent-aaa493a6b8b011bc0.
 - **Files:** CLAUDE.md (the lead paragraph; the lead's).
 - **Why it helps:** the agent's first measure checks against the brief's numbers directly.
 
+## 5. The fixtureData rule surfaced only in premerge
+
+- **What happened:** the new exported castsFromKillingStatuses(data, fx, …) didn't begin with `data =
+  fixtureData(data, fx)`. Nothing caught it until tests/fixture-data.test.ts failed in the first premerge, which cost
+  about 15 minutes plus the rerun. The rule is in CLAUDE.md, but `npm run lint:changed` and `vitest related` on the
+  changed file don't run that test: it reads source text and imports nothing from castassembly.ts.
+- **Cause:** a test that checks source text is invisible to `vitest related`, and lint:changed's extra tests don't
+  include it.
+- **Suggestion:** lint:changed runs tests/fixture-data.test.ts whenever a packages/logs/src file changed (it takes
+  5 s), or an ESLint rule flags an exported function with (data: GameData, fx: LogFixture) that doesn't start with
+  the call.
+- **Files:** scripts/lint-changed.ts (or eslint.config.js), tests/fixture-data.test.ts.
+- **Why it helps:** the miss shows up in seconds instead of at premerge.
+
 ## What worked well
 
 - measure's per-group "One-sided landings by kind" table, with the hold-out means, told me directly whether a fix
