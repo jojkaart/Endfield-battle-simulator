@@ -23,7 +23,7 @@ unlogged`. Its three-way verdict (landed, whiff, undecided) as the owner defined
 **Why it helps.** The whiff question comes back every round that meets a cast tail (round 36's hold-out kinds,
 Liino's beats this round); a column makes the split a number, not an afternoon.
 
-**Files:** packages/logs/src/onesided.ts, packages/logs/src/enginecheck.ts (fightTotals' parts), packages/cli
+- **Files:** packages/logs/src/onesided.ts, packages/logs/src/enginecheck.ts (fightTotals' parts), packages/cli
 zmdlogs totals.
 
 ## 2. The test lock's queue: 40+ minutes for two short measures
@@ -40,7 +40,7 @@ most three logs does (this one touched six logs: the six several-targets fights)
 
 **Why it helps.** A change gated on the fixture mark touches six logs; it should cost a minute, not an hour.
 
-**Files:** scripts/measure.ts, scripts/with-lock.ts.
+- **Files:** scripts/measure.ts, scripts/with-lock.ts.
 
 ## 3. Which target holds an enemy-side kit buff is nowhere
 
@@ -57,7 +57,7 @@ per enemy-side kit buff instance the targets of its applying landing, in ReplayT
 **Why it helps.** Si's Inksoul and her record (7b54's 3.7% burst) and any later death or record trigger on a debuff
 need it.
 
-**Files:** packages/logs/src/targets.ts, packages/engine/src/timeline/drivers.ts (targetDies).
+- **Files:** packages/logs/src/targets.ts, packages/engine/src/timeline/drivers.ts (targetDies).
 
 ## What worked well
 
