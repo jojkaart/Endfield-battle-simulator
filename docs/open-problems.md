@@ -91,6 +91,58 @@ Started 2026-11-11 (the owner: keeping a record of what hasn't been ruled
 out is necessary, not only of what has). Hold-out logs aren't debugged, so
 none appear here.
 
+## Several targets, round 38: Power Shots without a burst, recorded bursts on two slugs, the per-hit whiff test (2026-12-03)
+
+Base 778220a; the six several-targets fights (6339, 7b54, 9c6e, f574, aff7, e2db). Journal:
+docs/journal/2026-12-03-13-round-38-several-targets-missed-shots-for-spent-arrows-a.md.
+
+- **9c6e 77.36 s Typhoeus Power Shot burst (9.7% of the fight): fixed** (the journal entry): her 2nd and 3rd shots
+  in the 63.34–67.64 s kill gap hit nothing and used their Hunting Arrows (replayrun.ts spentNeed, missed casts for a
+  spent stack; 9c6e damage 10.7 → 0.3%). Her other logs: scripts/probes/typhoeus/power-without-burst.ts lists every
+  Power Shot whose burst the log lacks; the one left is 543f 46.73 s (below).
+- **6339 19.91 s Si Inksoul burst twin (5.8%): fixed** (the journal entry): one recorded burst on two slugs takes one
+  landing (landingpairs.ts recordedTwins) and counts per logged hit (enginecheck.ts fightTotals). 6339's damage 0.2 →
+  7.2%: the log-only twin had offset the replay-only landings below.
+- **The per-hit whiff test** (the owner, 2026-12-03: a replay-only hit is a whiff only when the effects its kit
+  attaches to it are absent from the log; present, it landed and only its damage line is missing; no testable effect
+  of its own, undecided). Over the five fights' replay-only rows after both fixes (scratch tabulation of `zmdlogs
+  totals --json`, the kit's own effects per hit, the logged Stagger bars and listings near it): **whiff 0** in every
+  fight; landed 7b54 1 row (0.65%: Laevatain's 46.47 s Final Strike, whose 18 Stagger shows on two slugs' bars, 60 →
+  42 before Si's 48.06 s kills) and 9c6e 1 row (0.04%: Liino's 4.13 s battle-skill hit, her ATK buff listed since
+  4.159 s); undecided 6339 14 rows (6.25%), 7b54 6 (6.18%), 9c6e 43 (2.29%), aff7 13 (0.56%), e2db 17 (2.01%); f574
+  none. Most have no own effect (Typhoeus's arrow waves and volleys, Laevatain's dots, Camille's explosions), or only
+  SP or energy (unlogged), or Stagger on a fight that logs no bar on any target they could be on (6339 after 32.16 s:
+  not even the 35.70 s empowered hit carries one). So no hit supports a whiff exemption (an UnquantifiedReason): the
+  landed ones match Hard 33's number shields (a shielded slug takes the hit's effects at 0 damage, unlogged; Tower 19's
+  bigents above: an Artful Intent burst logged at 1), the replay assumption shielded-targets' case, not a miss.
+
+**Ruled out:** a whiff reason for the slug fights' replay-only hits (above: none passes the test); 7b54 25.77 s Inksoul
+burst (3.7%) as an Inksoul from the 16.36 s kills alone: with it gone (docs/tried/2026-12-03-debuff-reader-death-target.diff)
+the 24.81 s hitless press is Move 2, which pulls the Inksoul anyway, and 6339's logged burst was lost.
+
+**Still possible:**
+- 7b54 25.77 s: Si's 3.40 s hit marked shielded slugs; the record (damage those marked slugs took during the Artful
+  Intent) was then 0 and the 0 burst isn't logged. The replay sums the one enemy's. Needs the Artful Intent per marked
+  target and its record summed over those targets (6339's record, 304,700 by its logged 60,940 ÷ 0.2, is about two
+  slugs' hits: one area hit marks every slug it reaches). The smallest differing state: the record at the burst.
+- 6339 32.97 s Laevatain's battle-skill explosion and its ten dots (4.3%), her 35.70 s empowered hit logged: every
+  other empowered hit in 29 logs has its explosion and dots logged before it (scratch laev-emp tabulation); a shielded
+  slug under the entity or the 31.62 s kill leaving nothing under it. Undecided by the whiff test.
+- 6339 10.93 / 11.03 s Si combo slashes (1.4%), 29.73 s Camille explosion (0.5%): no own effect.
+- 7b54 39.23–42.53 s Combustion ticks (2.05%) on the slug hit at 37.75 s; 33.90 s Camille explosion (0.42%).
+- 9c6e 78.88–94.97 s: Typhoeus's hits read 11–18% low, the log listing her weapon's Arts DMG
+  (buff_wpn_funnel_0019_spelldmgup, a stack per burst while Windform holds) 5× against the replay's 1× and her set's
+  Arts Intensity 3× against 1× (`zmdlogs hits 9c6e --from 78.87 --to 78.88 --json`, `differences`); the 77.36 s burst
+  the replay no longer deals had given one more (plain 318 → 311). The smallest differing state: her Windform stack
+  at her bursts since 49 s.
+- The replay's Signs short of 8 at some of Typhoeus's combos (9c6e 53.47 s 7, 77.70 s 6; 543f 43.17 s 7): fractional
+  arrows (543f 46.73 s: replay plain shot, log Power Shot).
+- aff7 / e2db: the assignment puts the first Ram's early hits (T0, 2.75–44.72 s, no kill) apart from the second's
+  after the 23.19 s kill (T2), where two Rams make T0 and T2 one; fromStart read 233 plain against 259. An assignment
+  that searches over the kill's two choices is not built.
+- 9c6e 76.40 s battle-skill cancel: Typhoeus's attack-4 volleys after it (5 × 0.09%) land as detached hits without
+  `launch`: an engine question (casting), not a several-targets one.
+
 ## Tower 19's shield stacks: the bigents' zero-damage opening (round 37, 2026-12-03)
 
 **The question** (the census's one unread stage param, improvement round 34): indie_battletower019_ex ("Construct

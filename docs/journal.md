@@ -4,9 +4,47 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 265 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 266 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-03: Round 38 several targets: missed shots for spent arrows, a recorded burst on two slugs, the per-hit whiff test
+
+**Goal.** Round 38's several-targets leads (base 778220a; fights 6339, 7b54, 9c6e, f574, aff7, e2db): 9c6e's 77.70 s
+Power Shot burst, Si's Inksoul twin and burst, the two Rams' assignment, the cast tails (with the owner's per-hit whiff
+test), 6339's Laevatain cast head.
+
+**Done.**
+- **Power Shots that hit nothing for a spent stack** (replayrun.ts spentNeed, 6053210): a logged basic cast whose kit
+  hit consumes a stack the replay still holds, while that hit's own follow-up (the burst, its own event) is absent from
+  a log that goes on, makes the missed-cast search look for shots that hit nothing over the operator's last eight
+  casts until the stack is spent. 9c6e: her 2nd and 3rd shots in the 63.34–67.64 s kill gap flew at nothing, so the
+  77.36 s shot is plain. Measured against 778220a: 9c6e damage 10.7 → 0.3%, plain 318 → 311 (mixed: the removed burst
+  had given a stack of her weapon's Arts DMG, which the log lists 5× and the replay 1×, an older shortfall it offset);
+  the several-targets row's mean |damage error| 4.9 → 3.1%, its cast-tail kind 1.91 → 0.29%; every other group and the
+  hold-outs unchanged. Probe: scripts/probes/typhoeus/power-without-burst.ts (every Power Shot whose burst the log
+  lacks, over her logs).
+- **A recorded burst logged twice at one ms with one value** (landingpairs.ts recordedTwins, buffreplay.ts;
+  enginecheck.ts fightTotals `fixedAgain`, 1a3c605): one landing on two slugs, counted per logged hit. 6339 19.91 s, the
+  Inksoul's 60,940 on two slugs (the only such pair in the development logs). Measured (`--logs 6339,7b54,9c6e`
+  against 6053210): 6339 damage 0.2 → 7.2%, plain unchanged: the log-only twin (−5.8%) had offset the fight's
+  replay-only landings (Laevatain's 32.97 s explosion and dots 4.3%, Si's 10.93 s slashes 1.4%, the record itself
+  73,466 against 60,940). Kept: the log has both hits, and the shielded-slug landings that now show are open-problems'
+  next item.
+- **The per-hit whiff test** (the owner's two notes): over the five fights' replay-only rows after both changes, whiff
+  0, landed 2 rows (7b54's 46.47 s Final Strike, its 18 Stagger on two slugs' bars, 60 → 42; 9c6e's 4.13 s Liino hit,
+  her ATK buff listed since 4.159 s), undecided the rest (6339 6.25%, 7b54 6.18%, 9c6e 2.29%, aff7 0.56%, e2db 2.01% of
+  each fight; f574 none). No exemption proposed: no hit passes the test, and the landed ones fit Hard 33's number
+  shields (effects applied at 0 damage), the shielded-targets reading's case. Split (a)/(b) of the lead's 1.91% cast
+  tails: (a) model error 1.62 points (9c6e's burst, fixed), (b) whiff 0; the 0.29% left undecided.
+
+**Dropped.** docs/tried/2026-12-03-debuff-reader-death-target.diff: Si's Inksoul only at the death of the slug her last
+logged applying hit is on. 7b54's 25.77 s burst stays (its 24.81 s hitless press is Move 2, which pulls the Inksoul
+anyway) and 6339's logged burst is lost: one area hit marks every slug it reaches. The likely cause of 7b54's 3.7%: the
+record is the damage the marked slugs took, 0 on shielded ones, and a 0 burst isn't logged.
+
+**Not done.** aff7/e2db's assignment search (T0 and T2 one Ram; fromStart read worse in round 37), 6339's 29.26 s
+Laevatain combo `if`. All in docs/open-problems.md's round 38 section.
 
 ## 2026-12-03: Improvement round 35, agent A and the round's paperwork
 
@@ -425,41 +463,3 @@ kit or engine change: no smoke or team-ab.
 
 **Left:** Tower 25's stage buff; 6271's Kay (likely one node, under the combo bonus); e2db's Typhoeus burst between
 the two Heavy Rams; cb92's Si record ending 2.4 s early; 2ffa's Endministrator ultimate hits in cast gaps.
-
-## 2026-12-03: Friction round 33: the lock's second slot, readings' readers, data readers, records that say what they cover
-
-**Goal:** friction round 33 over round 32's own report, the round-34 hitstop, Kay and several-targets reports, the
-round-35 freezes, order and several-targets reports and the backlog after round 32 (base main bdb2683, every file
-free, no network). Summary with each point's outcome: docs/friction-done/2026-12-03-round-33.md.
-
-**Done:**
-- The lock and the queue: a second side-lane slot (testlock.ts `short2`): a short job runs beside one short job past
-  3× its estimate and 6 minutes, never beside two (601 of 1754 minutes of recorded waits were short behind short);
-  measure names a narrower form after 10 minutes, with the last measure's moved logs.
-- Readings: `npm run measure -- --variants-read-by <logs>` (every other reading of what those logs' plain run read,
-  one plain run; 6339's run: 46 readings, 86 variants); EngineAssumption.checkReaders and `efsim assumptions
-  --readers` (the four simulation readings the check reads on its own path), held both ways by
-  tests/assumption-readers.test.ts; tests/exemption-examples.test.ts re-runs each verdict exemption's example.
-- Data readers: JOB_FORMATS (an answer format per job kind); buffData.ts actionsOfType / buffActions; `gamedata curve`
-  reading an unknown named curve's inline keys, `gamedata dilations --targeted` (105 targeted dilations); `zmdlogs
-  hits`' `<kind> stacks n`; `zmdlogs buffs`' "reads:" and "data:" lines (Camille's talent1_atkup: attribute 51,
-  damageBonus fire).
-- Records: model.ts loggedDelay; `hits --layers`' "listing n" (2495's ticks: listing 4, implied 4.00) and `--by-cast`;
-  MadeCast.rule on the MADE lines (Si's strokes `as`, Typhoeus's hover attacks `chain-state`); `zmdlogs targets
-  --against <id>=<r>` (targets matched by kill and span); the traced fields' and BuffReplay.landing's docs; IN_FRAME's
-  comment on a trigger inside its event's step.
-- Tools: split-module.ts `--copy` and a cycle refused without `--allow-cycle`; `tried.ts new --commits`; the
-  `cli-ab … --trace-trigger` check in timeline.md and kit-process.md; `buffs` in a zmdlogs module.
-
-**Decisions:** the round-35-order report's `orderAt` tie-break is carried: it reads in every dueBefore call, an engine
-timing change that wants its own smoke and team-ab, where the round kept to behaviour-preserving tools. HitTarget's
-`how: "applied"` is carried too (it changes the check's assignment record); `targets --against` covers the
-question's rest. JOB_FORMATS keys a job by its format only above 1, so every kept answer stands. The lock's second
-slot waits on an estimate (3×, 6 min floor) instead of a kind of its own: a probe of unknown length can't declare one.
-`zmdlogs buffs` prints the zones rather than the `hits --json` listed entries carrying them: one call answers.
-
-**Problems:** one shell `for` loop slipped into a command early on (refused forms are listed in CLAUDE.md); the
---variants-read-by test run on 6339 read `break-hold=12f`, `break-hold=none` and `totals-crits=expected` better:
-one log's verdicts, on the backlog's accuracy list for a run over every log.
-
-**Checked:** see the summary's "How behaviour was checked" (identity, team-ab, snapshots:update, premerge).
