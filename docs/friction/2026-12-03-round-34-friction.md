@@ -22,7 +22,7 @@ branch is the round's worktree branch.
 ## 2. A `--all` view replays every log outside the test lock and slows the locked jobs beside it
 
 - **What happened:** to check the new `zmdlogs replay --all --sp --summary` I ran it in the background (a replay per
-  development log, about 15 minutes of one core). The identity check queued after it took about three times its
+  development log, about 18 minutes). The identity check queued after it took about three times its
   estimate (its 131 replays shared the cores), and `npm run smoke` waited behind identity in the lock for the whole
   time, its "~4 min" estimate going stale.
 - **Cause:** the views that replay every log (`statuses --controls --all`, `stops --all`, `replay --sp --summary

@@ -37,8 +37,9 @@ skill's ends, where castassembly's enumeration didn't: identity says no log move
 9c0b, db87): on the backlog's accuracy list. The error-kinds report point 5 was already so (lint:changed runs
 tests/fixture-data.test.ts since round 28).
 
-**Checks:** identity and team-ab against 9f02f5c the same; smoke, snapshots:update (unchanged) and premerge: the
-round summary's last section.
+**Checks:** identity (0 of 100 development logs and 0 of 29 hold-outs differ, compiled data the same) and team-ab
+against 9f02f5c the same; smoke passed; snapshots:update: no verdict moved, docs/accuracy.md unchanged. The new
+`replay --all --sp --summary`: 22 casts short in 12 of 100 fights, 374.9 SP.
 
 ## 2026-12-03: Round 36 (stage): Tower 25's team buff
 
