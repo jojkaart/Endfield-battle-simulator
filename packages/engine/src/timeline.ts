@@ -23,6 +23,7 @@ export { COMBO_CURVE, COMBO_CURVES, curveReadingOf, curveScales, withCurveReadin
 export { exclusiveUntil, earliestStart, enhancedBasic, ownHitsLanded, skillAvailable, startGateWords } from "./timeline/timing.ts";
 export { landingDamage, nextRandom, recomputeHit } from "./timeline/landing.ts";
 export { TEAMMATE_PAUSE_FRAMES } from "./timeline/teammates.ts";
+export { STAGE_CAST_SP_SOURCE, withStageCast } from "./timeline/stagerules.ts";
 export { FAR_CAST_DISTANCE, followerShare, reachClass } from "./timeline/reach.ts";
 export { advance, memoised } from "./timeline/advance.ts";
 export { init, apply, canStartAt, pinAt, pinLanding, replayCast, replayEvent, replayStates, replayWindowCount, simulate, simulateRuns, startsNow, targetDies } from "./timeline/drivers.ts";

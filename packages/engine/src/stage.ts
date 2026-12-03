@@ -8,7 +8,8 @@
 // status rules").
 
 import type { ArtsElement } from "./reactions.ts";
-import type { EnemyStatusRules } from "./model.ts";
+import type { EnemyData, EnemyStatusRules } from "./model.ts";
+import type { Modifier } from "./effects.ts";
 import { applyToEnemy, type EnemyStatus, type StatusEvent } from "./status.ts";
 
 /** What a stage's status rules made of one application's result (applyStageRules). */
@@ -64,4 +65,15 @@ export function applyStageRules(
   };
   for (const e of r.events) follow(e, 0);
   return { state, events, sp, first };
+}
+
+/**
+ * A stage team buff's DMG bonus (EnemyData.teamBuff.damage, round 36: Tower 25's combo DMG +0.5, its DamageScaleProcessor
+ * in NormalCalcZone on decorate mask 8192) as the modifier every team member's hits carry for the whole fight, or none.
+ * The timeline adds it to each member's modifiers (timeline/context.ts createContext), so a simulation against the
+ * stage's enemy and the log check's replay both have it.
+ */
+export function stageTeamModifiers(enemy: Pick<EnemyData, "teamBuff">): Modifier[] {
+  const b = enemy.teamBuff;
+  return b?.damage ? [{ zone: "damageBonus", value: b.damage.value, skillType: b.damage.skillType, source: `stage ${b.buff}` }] : [];
 }
