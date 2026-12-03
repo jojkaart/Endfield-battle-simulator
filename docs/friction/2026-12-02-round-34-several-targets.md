@@ -64,3 +64,15 @@ CheckSkillType [2] sees, across every log with Si), then 9c6e's slug split after
 - `zmdlogs hits --layers` itself (implied layers per hit), `replay --trace-buff` for the layer creations, and
   `cli-ab.ts <ref> -- zmdlogs targets|hits|replay` for "what did round 33 change": each answered in one call.
 - `scripts/at-commit.ts` for a full trace at the older commit beside cli-ab's diff-only output.
+
+## Outcome (round 33)
+
+- 1 (A slot press made in one place, explained in another): done (051998a): replayedSkill's branches name their rule
+  (replayrun.ts MadeRule, MADE_RULES), carried on MadeCast.rule; the MADE line prints `[<rule>: <words>]`, the EVENT
+  line "(MADE, by <rule>)".
+- 2 (Per-combo layer counts need a hand-written grouping): done (a3344e9): `zmdlogs hits --layers <owner:id>
+  --by-cast` (layerCastLines), and --layers reads only the fights whose team has the owner.
+- 3 (Nothing checks a several-targets assignment against the targets' HP): already so: round 35 added each target's
+  damage and its difference from severalTargets.hp to `zmdlogs targets`.
+- 4 (The test lock's queue): no suggestion; round 33's lock work (98e8b60: a second short slot beside an overrunning
+  short job, LONG_WAIT_MS 10 min naming the last moved logs) shortens such waits.

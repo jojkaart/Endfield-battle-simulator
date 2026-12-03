@@ -56,3 +56,16 @@ of agent-a1c0d89392e0dda9f on main at 7746d55.
 - `zmdlogs which` showed at once that no listing view existed, and the hit records' differences and counterfactuals
   made `zmdlogs listing` a pure function of the cache.
 - `friction.ts carry` and `outcomes --commits` produced the backlog and the outcome skeletons from the commit messages.
+
+## Outcome (round 33)
+
+- 1 (The answer cache has one format for every job kind): done (4141673): measure-format.ts JOB_FORMATS, one format
+  per job kind (answer-cache.ts jobFormat; a kind at 1 keeps its keys); tests/answer-cache.test.ts checks every
+  MeasureJob kind has one and its WORKER_BLOB message names JOB_FORMATS.
+- 2 (split-module.ts writes a split that imports both ways): done (6c7e0b3): `--copy <name>,…` copies a helper the
+  moved code reads into each new file (unexported, the copies' own reads too) instead of exporting it; a split whose
+  files import each other is refused unless `--allow-cycle`; a copied helper nothing left in the original reads is
+  named.
+- 3 (A behaviour claim in a report couldn't be checked cheaply): done (41256ab): timeline.md and kit-process.md name
+  `cli-ab.ts <ref> -- zmdlogs replay <fixture> --trace-trigger <owner:id>` as the first step for an action moved
+  between triggers.

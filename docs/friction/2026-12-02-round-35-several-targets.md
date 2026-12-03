@@ -62,3 +62,14 @@ Task: round 35's several-targets leads (an HP check in the target assignment, 7b
 - `zmdlogs replay --trace-stack` and `zmdlogs stack` found the missing Melting Flame in two commands, and
   `statuses --inflictions` showed on which target the Heat went.
 - scripts/probes/edge/layer-combos.ts with two `--layers` files compared a reading's effect on every combo at once.
+
+## Outcome (round 33)
+
+- 1 (A reading's evidence went stale when another change landed, and nothing said so): done (b9a4ee5): `npm run
+  measure -- --variants-read-by <logs>` measures every other reading of each reading the named logs' plain runs read,
+  one plain run, and ends with one line per reading (better / worse / none); assumptions.md's checklist names it.
+- 2 (The second assignment renumbers every target when the first one moves one hit): done (4291463): `zmdlogs targets
+  <fixture> --against <id>=<r>` matches the two assignments' targets by kill, else span, and prints each pair's damage
+  and the hits that moved; done but its HitTarget.how (carried: 2026-12-03-backlog-after-round-33.md point 3).
+- 3 (The test lock's "short" lane held for 15 minutes by another agent's probe): done (98e8b60): the second short slot
+  beside an overrunning short job; `with-lock --status` marks an overrun.
