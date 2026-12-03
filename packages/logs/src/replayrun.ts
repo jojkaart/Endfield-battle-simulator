@@ -217,7 +217,7 @@ function expiredAt(st: TimelineState, c: ReplayedCast, f: number): TimelineState
  * the replay's SKIP lines; backlog after round 11 point 3: 9c0b's Si ultimate at 7.02 s took a debug print to read
  * "needs 68 ultimate energy").
  */
-function replayedSkill(ctx: TimelineContext, st: TimelineState, c: ReplayedCast, f: number): { readonly skill: string | null; readonly why?: string } {
+function replayedSkill(ctx: TimelineContext, st: TimelineState, c: ReplayedCast, f: number): { readonly skill: string | null; readonly why?: string; readonly rule?: MadeRule } {
   const at = (frame: number) => `${((frame * 1000) / FPS / 1000).toFixed(2)} s`;
   /** Why `skill` doesn't start by the cast's frame (earliestStart's error, or its earliest frame), or null when it does. */
   const lateBy = (skill: string): string | null => {
@@ -227,7 +227,7 @@ function replayedSkill(ctx: TimelineContext, st: TimelineState, c: ReplayedCast,
   };
   const startsBy = (skill: string) => lateBy(skill) === null;
   const skip = (why: string) => ({ skill: null, why });
-  const made = (skill: string | null) => ({ skill });
+  const made = (skill: string | null, rule: MadeRule) => ({ skill, rule });
   const kit = ctx.kits.get(c.operator);
   const w = c.whileBuff;
   if (w && !st.buffs.some((b) => (b.id === w.buff || (w.or ?? []).includes(b.id)) && b.owner === c.operator && activeAt(b, f) && b.expiresAt > Math.round((w.endsAt * FPS) / 1000) + EXPIRY_MARGIN_FRAMES)) return skip(`its buff ${[w.buff, ...(w.or ?? [])].join(" / ")} isn't on past the log's end of it then (ReplayedCast.whileBuff)`);
@@ -244,12 +244,12 @@ function replayedSkill(ctx: TimelineContext, st: TimelineState, c: ReplayedCast,
       return "error" in r ? r.error : `${skill} is available`;
     };
     // The variant pulling a buff (pullingPresses): made as it while the slot holds it.
-    if (c.as) return available(c.as) ? made(c.as) : skip(`a press pulling a buff, as the variant ${c.as}: ${unavailable(c.as)}`);
+    if (c.as) return available(c.as) ? made(c.as, "as") : skip(`a press pulling a buff, as the variant ${c.as}: ${unavailable(c.as)}`);
     // A press the log shows as a variant by its own keys: the variant the kit says the slot holds then.
     if (!c.leadsTo && c.shows?.length) {
       if (skillAvailable(ctx, st, c.operator, c.skillId, f)) return skip(`the log shows it as ${c.shows.join(" / ")} by its keys, but the slot holds ${c.skillId} itself then`);
       const v = c.shows.find((s) => skillAvailable(ctx, st, c.operator, s, f));
-      return v ? made(v) : skip(`the log shows it as ${c.shows.join(" / ")} by its keys; the slot holds none of them then (nor ${c.skillId})`);
+      return v ? made(v, "shows") : skip(`the log shows it as ${c.shows.join(" / ")} by its keys; the slot holds none of them then (nor ${c.skillId})`);
     }
     // A press whose hits had no one to land on (`unseen`) is its own skill while the slot holds it (d774d0ce7bd3: Liino's
     // battle skill at 49863 ms, with no enemy from 30.6 to 54.6 s; its stance's ATK is on the team from then to 115.9 s).
@@ -269,25 +269,25 @@ function replayedSkill(ctx: TimelineContext, st: TimelineState, c: ReplayedCast,
         const v = own && kit ? kit.skills.find((k) => k.skillId !== c.skillId && !k.followUpOnly && buttonVariants(kit, own, k) && skillAvailable(ctx, st, c.operator, k.skillId, f)) : undefined;
         if (v === undefined) return skip(`a press whose hits had no one to land on: ${c.skillId} isn't available by its kit's state then`);
         const late = lateBy(v.skillId);
-        return late === null ? made(v.skillId) : skip(`a press whose hits had no one to land on, as the variant ${v.skillId}: ${late}`);
+        return late === null ? made(v.skillId, "unseen-variant") : skip(`a press whose hits had no one to land on, as the variant ${v.skillId}: ${late}`);
       }
-      if (c.beforeHits === true && c.kind === "ultimate") return made(c.skillId);
+      if (c.beforeHits === true && c.kind === "ultimate") return made(c.skillId, "unseen-ultimate");
       const late = lateBy(c.skillId);
-      return late === null ? made(c.skillId) : skip(`a press whose hits had no one to land on: ${late}`);
+      return late === null ? made(c.skillId, "unseen") : skip(`a press whose hits had no one to land on: ${late}`);
     }
     // A step before the inferred cast, never that cast again (the inferred one is timed by the log's buff end:
     // e9896c8d02be's press at 67244 ms, under the Inksoul, isn't the Final Stroke whose burst comes at 69192 ms).
     if (available(c.skillId)) return skip(`a step before the inferred ${c.leadsTo}: the slot holds ${c.skillId} itself then, made as the inferred cast`);
     const other = kit?.skills.find((k) => k.skillId !== c.skillId && k.skillId !== c.leadsTo && k.kind === c.kind && !k.followUpOnly && available(k.skillId))?.skillId;
-    return other !== undefined ? made(other) : skip(`a step before the inferred ${c.leadsTo}: no other ${c.kind} skill of the operator is available then`);
+    return other !== undefined ? made(other, "leadsTo") : skip(`a step before the inferred ${c.leadsTo}: no other ${c.kind} skill of the operator is available then`);
   }
   // A skill of a slot that holds one of two variants with the same keys (Typhoeus's combo while hovering, her hovering
   // combo otherwise): the one its kit says is available then.
   if (c.kind !== "basic") {
-    if (skillAvailable(ctx, st, c.operator, c.skillId, f)) return made(c.skillId);
+    if (skillAvailable(ctx, st, c.operator, c.skillId, f)) return made(c.skillId, "available");
     const keys = new Set((kit?.skills.find((k) => k.skillId === c.skillId)?.hits ?? []).flatMap((h) => h.events));
     const variant = kit?.skills.find((k) => k.skillId !== c.skillId && k.kind === c.kind && !k.followUpOnly && k.hits.some((h) => h.events.some((e) => keys.has(e))) && skillAvailable(ctx, st, c.operator, k.skillId, f));
-    if (variant) return made(variant.skillId);
+    if (variant) return made(variant.skillId, "same-keys");
     // A cast event alone (no landing of its own) logged under the button's skill while the kit's state holds the slot's
     // other variant (complementary availability, logcasts.ts excludes), whose hits the log doesn't show then: a press
     // that found nothing to cast on, not made. 04d401ad257e: Purrchena's presses in the 10 s her battle skill readies
@@ -298,22 +298,46 @@ function replayedSkill(ctx: TimelineContext, st: TimelineState, c: ReplayedCast,
     // split:event-variant
     const own = kit?.skills.find((k) => k.skillId === c.skillId);
     const other = own && c.landings.length === 0 ? kit?.skills.find((k) => k.skillId !== c.skillId && k.kind === c.kind && !k.followUpOnly && (excludes(own.available, k.available) || excludes(k.available, own.available)) && skillAvailable(ctx, st, c.operator, k.skillId, f)) : undefined;
-    return other ? skip(`a press logged as ${c.skillId} while its kit holds the slot's other variant ${other.skillId}, of which the log shows no hit then: it found nothing to cast on`) : made(c.skillId);
+    return other ? skip(`a press logged as ${c.skillId} while its kit holds the slot's other variant ${other.skillId}, of which the log shows no hit then: it found nothing to cast on`) : made(c.skillId, "event");
   }
-  if (startsBy(c.skillId)) return made(c.skillId);
+  if (startsBy(c.skillId)) return made(c.skillId, "starts");
   const hasKey = (skill: string) => (kit?.skills.find((k) => k.skillId === skill)?.hits ?? []).some((h) => h.events.includes(c.key));
   // The chain's next steps first, then any basic attack of the operator with the key (steps gated by the kit's own
   // state, Typhoeus's ABATK attempts: her hover attacks aren't a chain of windows).
   const chain = st.chainNext[c.operator];
   const steps = [...(chain ? [chain, ...(chain.alternatives ?? [])].filter((x) => x.until >= f).map((x) => x.skill) : []), ...(kit?.skills.filter((k) => k.kind === "basic").map((k) => k.skillId) ?? [])];
-  for (const skill of steps) if (skill !== c.skillId && hasKey(skill) && startsBy(skill)) return made(skill);
+  for (const skill of steps) if (skill !== c.skillId && hasKey(skill) && startsBy(skill)) return made(skill, "chain");
   // None can start by the logged frame by the kit's timing (the log's casts come a few frames sooner than its windows:
   // 9090afbacec9's shots at 91455 and 92002 ms, 16 frames apart, where shot 2's window for shot 3 opens at 18): the one
   // the kit's state allows then (its `available`: the attempt index), not the placed one, whose index is the placement's
   // guess (the placed shot 1 there made the next logged shot the 5th, which ended her hover before the logged 5th).
-  if (!skillAvailable(ctx, st, c.operator, c.skillId, f)) for (const skill of steps) if (skill !== c.skillId && hasKey(skill) && skillAvailable(ctx, st, c.operator, skill, f)) return made(skill);
-  return made(c.skillId);
+  if (!skillAvailable(ctx, st, c.operator, c.skillId, f)) for (const skill of steps) if (skill !== c.skillId && hasKey(skill) && skillAvailable(ctx, st, c.operator, skill, f)) return made(skill, "chain-state");
+  return made(c.skillId, "logged");
 }
+
+/**
+ * The branch of replayedSkill that chose a made cast's skill (MadeCast.rule; the MADE lines print it). Round 33, the
+ * round-34-several-targets report point 1: 7b54's 24.81 s press was made by the `unseen` branch, and three edits went to
+ * castassembly.ts pullingPresses (`as`) first, since the MADE line named no rule.
+ */
+export type MadeRule = "as" | "shows" | "unseen" | "unseen-variant" | "unseen-ultimate" | "leadsTo" | "available" | "same-keys" | "event" | "starts" | "chain" | "chain-state" | "logged";
+
+/** Each MadeRule as words, with what sets it (the function or ReplayedCast field to change). */
+export const MADE_RULES: Readonly<Record<MadeRule, string>> = {
+  as: "a press pulling a buff, made as that variant (ReplayedCast.as: castassembly.ts pullingPresses)",
+  shows: "the variant the log shows by its keys and the slot holds (ReplayedCast.shows)",
+  unseen: "a press whose hits had no one to land on, its own skill (ReplayedCast.unseen)",
+  "unseen-variant": "a press whose hits had no one to land on, the button's other variant the slot holds (ReplayedCast.unseen, buttonVariants)",
+  "unseen-ultimate": "an ultimate pressed before the log's first hit (ReplayedCast.unseen and beforeHits)",
+  leadsTo: "a step before an inferred cast: another skill of its kind (ReplayedCast.leadsTo)",
+  available: "its own skill, available by its kit's state",
+  "same-keys": "the variant with the same hit keys that its kit holds then",
+  event: "its own skill: no other variant held the slot",
+  starts: "its own skill, which starts by the logged frame",
+  chain: "the chain's next step, or a basic attack with the key, that starts by the logged frame (TimelineState.chainNext)",
+  "chain-state": "the step with the key that its kit's state allows then (none starts by the logged frame)",
+  logged: "its own skill as placed (nothing else fits)",
+};
 
 /** How soon after a hitless press's landing the log's next hit must come for its listing to show what the press gave (ms; inferredPress). */
 const INFERRED_PRESS_MS = 1500;
@@ -921,7 +945,7 @@ function castFlag(ctx: TimelineContext, st: TimelineState, c: ReplayedCast, skil
  * REPLAY_EDGE_MS either side of it.
  */
 /** A logged cast as one replay made it (replayOnce): its frame, skill, the states either side, and what it found. */
-type Made = { c: ReplayedCast; f: number; skillId: string; pre: TimelineState; post: TimelineState; index: number; link: number; windowCount: number | null; consumed: ConsumedBuffs; inferred?: string; dropped?: readonly JumpDrop[]; keptSkipped?: readonly JumpDrop[]; openers?: readonly WindowOpener[]; early?: EarlyCast };
+type Made = { c: ReplayedCast; f: number; skillId: string; pre: TimelineState; post: TimelineState; index: number; link: number; windowCount: number | null; consumed: ConsumedBuffs; inferred?: string; rule?: MadeRule; dropped?: readonly JumpDrop[]; keptSkipped?: readonly JumpDrop[]; openers?: readonly WindowOpener[]; early?: EarlyCast };
 
 /**
  * The window a combo's press took from the opener logged inside its own slow-down (openerAhead): the frame the replay
@@ -988,7 +1012,7 @@ export function makeCast(ctx: TimelineContext, st0: TimelineState, c: ReplayedCa
   if (tick) return { st: tick, skillId: null, pre, windowCount, why: "a tick of a kit buff (KitBuff.ticksLoggedAs): the buff's tick moved to the event" };
   if (!c.missed && endedWithTick(ctx, st0, c, f)) return { st, skillId: null, pre, windowCount, why: "a tick of a kit buff (KitBuff.ticksLoggedAs) that ended on this very frame: its last tick" };
   if (c.expires) return { st: expiredAt(st, c, f), skillId: null, pre, windowCount, why: "not a cast: the log's end of its buff (ReplayedCast.expires)" };
-  let chosen: { readonly skill: string | null; readonly why?: string } = c.missed ? { skill: missedStep(ctx, st, c.operator, f), why: "no basic-attack step the kit allows then (a cast that hits nothing)" } : replayedSkill(ctx, st, c, f);
+  let chosen: { readonly skill: string | null; readonly why?: string; readonly rule?: MadeRule } = c.missed ? { skill: missedStep(ctx, st, c.operator, f), why: "no basic-attack step the kit allows then (a cast that hits nothing)" } : replayedSkill(ctx, st, c, f);
   // A hitless press the log's listing shows (engine assumption hitless-presses `inferred`).
   const inferred = chosen.skill === null && ev ? inferredPress(ctx, st, c, f, ev) : null;
   if (inferred) chosen = inferred;
@@ -1002,7 +1026,7 @@ export function makeCast(ctx: TimelineContext, st0: TimelineState, c: ReplayedCa
   st = replayCast(ctx, st, c.operator, skillId, f, { keepPrevious: c.keepPrevious || c.slot === true, landings: c.landings, ...(c.teammate ? { teammate: true } : {}), ...(c.missed ? { missed: true } : {}), ...(c.cutAt !== undefined ? { endsAt: c.cutAt } : {}), ...(c.chanceJumps ? { chanceJumps: c.chanceJumps } : {}), ...(c.kitJumps ? { kitJumps: c.kitJumps } : {}), dropped: (j, landings) => dropped.push({ ...j, landings }), keptSkipped: (j, landings) => keptSkipped.push({ ...j, landings }) });
   // A cast made from the listing alone (castsFromHitBuffs): recorded as an inferred one, its landings dealt nothing.
   const why = inferred?.why ?? (c.listed ? `a cast the log shows only by a buff its hit alone gives, made (listed-casts inferred): ${c.listed.buff} listed from ${(c.listed.since / 1000).toFixed(2)} s` : undefined);
-  return { st, skillId, pre, windowCount, ...openers, ...(flag ? { flag } : {}), ...(early ? { early } : {}), ...(why !== undefined ? { inferred: why } : {}), ...(dropped.length ? { dropped } : {}), ...(keptSkipped.length ? { keptSkipped } : {}) };
+  return { st, skillId, pre, windowCount, ...openers, ...(flag ? { flag } : {}), ...(early ? { early } : {}), ...(why !== undefined ? { inferred: why } : {}), ...(chosen.rule !== undefined ? { rule: chosen.rule } : {}), ...(dropped.length ? { dropped } : {}), ...(keptSkipped.length ? { keptSkipped } : {}) };
 }
 
 /** What every replay of a fight (replayOnce) reads that its passes share: the fight, the options, the log's Stagger steps and crits. */
@@ -1207,7 +1231,7 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
         const index = st.casts.findLastIndex((x) => x.frame === f && x.operator === c.operator && x.skill === skillId);
         const carried = st.buffs.filter((b) => b.cast === index && b.id !== "link");
         const consumed: ConsumedBuffs = { buffs: carried.map((b) => b.id).sort(), modifiers: buffModifiers(carried, c.operator, f, index) };
-        made.push({ c, f, skillId, pre: r.pre, post: st, index, link: st.casts[index]?.link ?? 0, windowCount: r.windowCount, consumed, ...("inferred" in r && r.inferred ? { inferred: r.inferred } : {}), ...("dropped" in r && r.dropped ? { dropped: r.dropped } : {}), ...("keptSkipped" in r && r.keptSkipped ? { keptSkipped: r.keptSkipped } : {}), ...("openers" in r && r.openers ? { openers: r.openers } : {}), ...("early" in r && r.early ? { early: r.early } : {}) });
+        made.push({ c, f, skillId, pre: r.pre, post: st, index, link: st.casts[index]?.link ?? 0, windowCount: r.windowCount, consumed, ...("inferred" in r && r.inferred ? { inferred: r.inferred } : {}), ...("rule" in r && r.rule ? { rule: r.rule } : {}), ...("dropped" in r && r.dropped ? { dropped: r.dropped } : {}), ...("keptSkipped" in r && r.keptSkipped ? { keptSkipped: r.keptSkipped } : {}), ...("openers" in r && r.openers ? { openers: r.openers } : {}), ...("early" in r && r.early ? { early: r.early } : {}) });
       } catch (e) {
         castErrors.push({ cast: c, error: e instanceof Error ? e.message : String(e) });
       }

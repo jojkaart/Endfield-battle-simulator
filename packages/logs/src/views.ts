@@ -492,7 +492,7 @@ export function replayView(data: GameData, fx: LogFixture, f: ReplayViewFilter =
     const mine = ofEvent(e);
     const made = nearest(replay.made.filter((m) => !m.cast.missed && mine(m.cast)), (m) => m.cast.start, e.t);
     if (made?.inferred !== undefined) return `the replay made it at ${s(msOf(made.frame))} as ${shortSkill(made.skillId)}, a hitless press from the listing (INFER)`;
-    if (made && made.skillId !== made.cast.skillId) return `the replay made it at ${s(msOf(made.frame))} as ${shortSkill(made.skillId)} (MADE)`;
+    if (made && made.skillId !== made.cast.skillId) return `the replay made it at ${s(msOf(made.frame))} as ${shortSkill(made.skillId)} (MADE${made.rule !== undefined ? `, by ${made.rule}` : ""})`;
     if (made) return e.fate === "placed" ? null : `the replay made it at ${s(msOf(made.frame))}`;
     const skip = nearest(replay.skipped.filter((x) => mine(x.cast)), (x) => x.cast.start, e.t);
     if (skip) return `the replay skipped it (SKIP)`;

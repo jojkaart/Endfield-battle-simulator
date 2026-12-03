@@ -15,7 +15,7 @@ import type { BuffReplay, MadeCast } from "./buffreplay.ts";
 
 import { batchOrder } from "./castassembly.ts";
 import { logBuffReplay } from "./logcheck.ts";
-import { MISSED_ROUNDS, type EarlyCast } from "./replayrun.ts";
+import { MADE_RULES, MISSED_ROUNDS, type EarlyCast } from "./replayrun.ts";
 import { lostFacts, type LostFact } from "./lostfacts.ts";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { secondsText as s, shortSkill } from "./labels.ts";
@@ -185,7 +185,7 @@ export function replayDecisions(data: GameData, replay: BuffReplay, fx?: LogFixt
     if (m.cast.kitJumps?.length) out.push({ t: msOf(m.frame), kind: "PATH", operator: m.cast.operator, text: `${who(m.cast.operator)} ${shortSkill(m.skillId)} (made at ${s(msOf(m.frame))}): ${taken.length ? `its jump ${taken.map((j) => `${j.at} → ${j.to}`).join(", ")} taken` : `no jump from frame ${[...new Set(m.cast.kitJumps.map((j) => j.at))].join(", ")} taken`}: its landings' values fit that path's hits only (valuePaths)` });
     if (m.inferred !== undefined && m.cast.listed) out.push({ t: msOf(m.frame), kind: "INFER", operator: m.cast.operator, text: `${who(m.cast.operator)} ${shortSkill(m.skillId)} (no logged hit or cast event): ${m.inferred}` });
     else if (m.inferred !== undefined) out.push({ t: msOf(m.frame), kind: "INFER", operator: m.cast.operator, text: `${who(m.cast.operator)} ${shortSkill(m.skillId)} (logged at ${s(m.cast.start)}): a hitless press made from the listing (hitless-presses inferred): ${m.inferred}` });
-    else if (m.skillId !== m.cast.skillId) out.push({ t: msOf(m.frame), kind: "MADE", operator: m.cast.operator, text: `${who(m.cast.operator)} ${shortSkill(m.cast.skillId)} (placed at ${s(m.cast.start)}) made as ${shortSkill(m.skillId)}` });
+    else if (m.skillId !== m.cast.skillId) out.push({ t: msOf(m.frame), kind: "MADE", operator: m.cast.operator, text: `${who(m.cast.operator)} ${shortSkill(m.cast.skillId)} (placed at ${s(m.cast.start)}) made as ${shortSkill(m.skillId)}${m.rule !== undefined ? ` [${m.rule}: ${MADE_RULES[m.rule]}]` : ""}` });
     // Two casts of one operator at one frame (totals-off report point 1: db87's forced normal_skill beside the placed
     // normal_skill_during_ult, one press, the phantom taking the Link): each says so.
     const beside = replay.made.filter((o) => o !== m && !o.cast.missed && o.cast.operator === m.cast.operator && Math.abs(o.frame - m.frame) <= 1);
