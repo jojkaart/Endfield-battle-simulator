@@ -21,8 +21,16 @@ describe("an operator's combo windows and cooldowns in the replay", () => {
       expect.stringMatching(/^WINDOW Arcane: refreshed \(the one from 0\.93 s still open\) at 1\.33 s/),
       "WINDOW combo_skill ready at 20.13 s: its cast at 2.13 s set its cooldown (18.00 s)",
       "WINDOW Arcane: the window from 1.33 s used by combo_skill made at 2.13 s",
-      "WINDOW combo_skill pressed at 2.13 s: its window open, count 1",
+      // Round 35 (the round-37-stage report point 4): the opening's distance from the press and its event.
+      "WINDOW combo_skill pressed at 2.13 s: its window open, count 1; opened 24 frames before the press by cryst infliction (a corrosion reaction there consumed cryst infliction, its own element natural)",
     ]);
+  });
+
+  it("names the element a reaction consumed where a reaction opened the press's window (e30b 11.40 s: a Corrosion, 5 frames before)", () => {
+    const e30b = fixture("pending/zmdlogs-e30ba5d3b63a.json");
+    const r = logBuffReplay(data, e30b, undefined, { trace: [`window:${ARCANE}`] }).replay;
+    const text = windowLines(data, r, ARCANE, [`${ARCANE}_combo_skill`]).map((l) => l.text);
+    expect(text).toContain("WINDOW combo_skill pressed at 11.40 s: its window open, count 1; opened 5 frames before the press by cryst infliction (a corrosion reaction there consumed cryst infliction, its own element natural)");
   });
 
   it("3f78's Arcane combo at 19.30 s: the event the cooldown kept out, the press 0.83 s early (a live lead: fails when it is fixed)", () => {
