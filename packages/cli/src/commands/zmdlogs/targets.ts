@@ -9,7 +9,9 @@ export default subcommand({
   replaying: true,
   usage: `  efsim zmdlogs targets <fixture>         A fight read per target (several targets) as spans: per target of the
                                           check's assignment its first and last logged hit, its kill or none logged,
-                                          its hits and who dealt them, and against number-shielded targets whether
+                                          its hits, their logged damage (and against the fixture's severalTargets.hp
+                                          how far off: a killed target's hits sum to its HP), who dealt them, and
+                                          against number-shielded targets whether
                                           its first hit broke a shield (each 20 team SP in the replay)
 `,
   options: {},

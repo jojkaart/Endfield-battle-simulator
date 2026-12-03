@@ -719,10 +719,16 @@ docs/journal/2026-12-02-18-round-34-several-targets-yinglung-s-edge-in-the-slug-
 (breaks 8 Si combos); 7b54's 47 s combo's 2 layers from a press after a carried death being no Initial Stroke (held
 back for Si's kit: docs/tried/2026-12-02-si-death-linkline.diff, 7b54 plain 151 → 171, total 2.5 → −9.7%, an offset
 undone; `casts` on top −11.4%); a unit read by its latest instance (9c6e per-hit 4.70 → 3.49%);
-each target's hits against its HP (scripts/probes/targets/target-hp.ts). Next: the held-back diff, then
-7b54's log-only it uncovers; an HP check in the assignment (9c6e's 79.85 s pair 508k / 231k against 370k each);
-7b54's 31.89 s combo (1 layer with Jade Vessel or 3 without); the Inksoul burst's record per target; 9c6e's 77.70 s
-Power Shot burst.
+each target's hits against its HP (scripts/probes/targets/target-hp.ts). Done 2026-12-02 (round 35,
+docs/journal/2026-12-02-22-round-35-several-targets-a-buff-s-applying-hit-camille-s.md): a buff's applying hit on the
+target that had it (targets.ts appliedHitTargets: 7b54's 29.50 s Immobilization, then Laevatain's empowered 34.47 s
+battle skill), shielded-targets `casts` the default, Camille's move no battle-skill cast (vesperwings-move-cast
+`none`: 7b54's 31.89 s combo, 1 Edge layer with Jade Vessel); 7b54 plain 160 → 187, mismatch 36 → 19, −9.5 → +2.3%;
+`zmdlogs targets` prints each target's damage against the fixture's severalTargets.hp. Dropped: the HP check inside
+the greedy assignment (docs/tried/2026-12-02-hp-check-assignment.diff: sums nearer the HP, no verdict better). Next:
+7b54's 48.06 s final (×1.328, a twin no state fits) and 25.77 s Inksoul burst (a shielded hit's Artful Intent); an
+assignment that searches, judged by the second replay's statuses (9c6e's 79.85 s pair 398k / 340k against 370k each
+with the HP as a tie-break); the Inksoul burst's record per target; 9c6e's 77.70 s Power Shot burst.
 
 **Log check leads** (design/data.md "The log check's rule"; the report names
 them, largest first): Stagger the log has that no logged hit explains

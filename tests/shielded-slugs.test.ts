@@ -50,7 +50,8 @@ describe("targets.ts shielded targets and deaths", () => {
 
 describe("shielded slugs and carried debuffs in the slug logs", () => {
   // 7b54's battle skills pressed at 2.67 and 2.90 s, before any logged hit, land on a shielded target with the burst
-  // their inflictions make there, uncounted (shielded-targets `casts`); under `none` (the default) they are replay-only.
+  // their inflictions make there, uncounted (shielded-targets `casts`, the default since round 35); under `none` they
+  // are replay-only.
   it("puts 7b54's unlogged opening battle skills on a shielded target, uncounted", async () => {
     const { engineReport } = await import("../packages/logs/src/logcheck.ts");
     const fx = fixture("7b54");
@@ -60,11 +61,11 @@ describe("shielded slugs and carried debuffs in the slug logs", () => {
       const early = replay.replay.hits.filter((l) => l.frame < 5 * 30 && (l.operator === "chr_0033_camille" || l.operator === "chr_0036_jsspsi"));
       return { early, counted: parts.filter((p) => p.frame < 5 * 30).length };
     };
-    const shielded = opening({ "shielded-targets": "casts" });
+    const shielded = opening({});
     expect(shielded.early.map((l) => `${l.skillId}/${l.hitId}`)).toEqual(["chr_0033_camille_normal_skill/abilityrange_first", "chr_0036_jsspsi_normal_skill/hit", "reaction:burst/fire:1"]);
     expect(shielded.early.every((l) => l.target === SHIELDED_TARGET)).toBe(true);
     expect(shielded.counted).toBe(0);
-    const none = opening({});
+    const none = opening({ "shielded-targets": "none" });
     expect(none.early.some((l) => l.target === SHIELDED_TARGET)).toBe(false);
     expect(none.counted).toBe(3);
   });
