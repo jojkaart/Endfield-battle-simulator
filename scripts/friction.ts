@@ -136,11 +136,14 @@ export function outcomeSkeleton(text: string, round: number, backlog?: { readonl
     const cs = backlog?.carried.get(p.n) ?? [];
     const whole = cs.filter((c) => c.part === undefined).map((c) => c.k);
     const done = commits?.get(p.n) ?? [];
+    const butParts = cs.filter((c) => c.part !== undefined && !c.whole).map((c) => `${c.part} (carried: ${backlog?.name} point ${c.k})`);
+    // Round 34 (round 33's own report point 2): a point done by commits with a part carried reads as one sentence,
+    // "done (<hashes>) but <part> (carried: …): ", not "done (…): ; done but …".
     const parts = [
-      ...(done.length ? [`done (${done.join(", ")}): `] : []),
+      ...(done.length ? [`done (${done.join(", ")})${butParts.length ? ` but ${butParts.join(" and ")}` : ""}: `] : []),
       ...(whole.length ? [`carried (${backlog?.name} point${whole.length > 1 ? "s" : ""} ${whole.join(", ")})`] : []),
       ...cs.flatMap((c) => (c.part !== undefined && c.whole ? [`carried (${backlog?.name} point ${c.k}; ${c.part})`] : [])),
-      ...cs.flatMap((c) => (c.part !== undefined && !c.whole ? [`done but ${c.part} (carried: ${backlog?.name} point ${c.k})`] : [])),
+      ...(done.length ? [] : butParts.map((b) => `done but ${b}`)),
     ];
     return `- ${p.n} (${p.title.replace(/\.$/, "")}): ${parts.join("; ")}`;
   });
