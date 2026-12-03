@@ -1,0 +1,42 @@
+// Hard 18's enraged shield (round 38, the stages agent): per stageFactors window of a Skydrummer fight
+// (eny_0082_hsbear*), the replay's Arts Reactions and Physical Statuses on the enemy inside it, numbered, with the
+// window's end. BuffData: buff_eny_0082_hsbear_skill06_hdg018 starts with counts = 5 + the stack count of
+// buff_eny_0082_hsbear_hdg018_phase (0 the first time) and creates buff_eny_0082_hsbear_skill06_hdg018_shield (×0.2 on
+// damage taken, attributes 4–7 and 48, formulaItem 8) and that many layers of _count; the shield's abilityEvent 205
+// with CheckBuffIdInContextAdvanced tags 1474064594 (an Arts Reaction's buff: the reaction statuses' parent tag) or
+// −6380412 (a Physical Status's: buff_equipsuit_physuit_01 reads it so) finishes one layer, and the last layer's
+// finish ends skill06_hdg018, its shield child with it. Its start is the boss's skill (SkillData eny_0082*, not
+// fetched): the window's start stays the log's.
+//
+//   node scripts/probes/stages/hard18-shield.ts [fixture…]
+//
+// Read with `efsim gamedata enemy <fixture>` and docs/open-problems.md "Hard 18's shield (round 38)". Development logs
+// only (devFixtures).
+
+import { loadGameData } from "@efsim/data";
+import { devFixtures, logBuffReplay } from "@efsim/logs";
+import { secondsOf } from "@efsim/engine";
+
+if (process.argv.includes("--help")) {
+  process.stdout.write("node scripts/probes/stages/hard18-shield.ts [fixture…]: each Skydrummer log's stage factor windows with the replay's Arts Reactions and Physical Statuses inside them, numbered\n");
+  process.exit(0);
+}
+const data = loadGameData();
+const ids = process.argv.slice(2);
+for (const { short, fx } of devFixtures(ids.length ? { ids } : {})) {
+  if (!fx.enemy?.id.startsWith("eny_0082_hsbear")) continue;
+  const replay = logBuffReplay(data, fx).replay;
+  const end = Math.max(0, ...replay.hits.map((h) => h.frame));
+  const events = replay.stateAt(end)?.reactions ?? [];
+  const removers = events.filter((e) => e.kind === "reaction" || (e.kind === "physical" && ["lift", "knockdown", "crush", "breach"].includes(e.status)));
+  const name = (op: string) => data.operators[op]?.name ?? op;
+  process.stdout.write(`${short} (${fx.stage ?? "?"}, ${fx.enemy.id}): ${removers.length} Arts Reaction(s) and Physical Status(es) in the replay\n`);
+  for (const w of fx.stageFactors ?? []) {
+    const inside = removers.filter((e) => secondsOf(e.frame) * 1000 >= w.from && secondsOf(e.frame) * 1000 <= w.to + 100);
+    process.stdout.write(`  ×${w.factor} ${(w.from / 1000).toFixed(2)}–${(w.to / 1000).toFixed(2)} s: ${inside.length} inside\n`);
+    inside.forEach((e, i) => {
+      const what = e.kind === "reaction" ? `${e.status} L${e.level}${e.consumed === null ? " (forced)" : ""}` : `${e.kind === "physical" ? e.status : e.kind}`;
+      process.stdout.write(`    ${i + 1}. ${secondsOf(e.frame).toFixed(2)} s ${name(e.operator)} ${what}\n`);
+    });
+  }
+}
