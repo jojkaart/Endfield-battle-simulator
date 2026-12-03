@@ -12,7 +12,7 @@ import { panelAt, timingOf } from "./context.ts";
 import { shiftOperator, slowDown } from "./clock.ts";
 import { gainEnergy, gainSp, rebaseCooldowns, refillPoise, spAt } from "./resources.ts";
 import { actionFrame, counters } from "./timing.ts";
-import { retakeTickSnapshots, situationAt } from "./situation.ts";
+import { attackerSide, retakeTickSnapshots, situationAt } from "./situation.ts";
 import { engineReading } from "../assumptions.ts";
 import { runActions, runTriggers } from "./actions.ts";
 import { asEvents, draw, landBurst, landHit, recordStatus, type StatusCrits } from "./landing.ts";
@@ -185,6 +185,11 @@ function advanceFrom(ctx: TimelineContext, state: TimelineState, frame: number):
         const every = b.every as number;
         st = { ...st, buffs: st.buffs.map((x) => (x === b ? { ...b, nextTick: at + every } : x)) };
         st = runTriggers(ctx, st, [{ type: "buffTick", frame: at, operator: b.owner, buff: b.id, ...(b.snapshot ? { snapshot: b.snapshot } : {}), ...(at === b.appliedAt ? { first: true as const } : {}) }], null);
+        // A tick hit with an ATK snapshot takes its owner's ATK again for the next tick (engine assumption tick-snapshot).
+        if (b.snapshot && engineReading(ctx.scenario, "tick-snapshot") === "last-tick") {
+          const side = attackerSide(st, b.owner, at);
+          st = { ...st, buffs: st.buffs.map((x) => (x.id === b.id && x.owner === b.owner && x.appliedAt === b.appliedAt && x.snapshot ? { ...x, snapshot: side } : x)) };
+        }
         break;
       }
       case "scheduled":

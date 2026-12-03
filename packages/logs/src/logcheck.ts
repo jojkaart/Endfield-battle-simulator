@@ -26,7 +26,7 @@ import {
   parseReactionEvent,
   roundDamage,
   skillValue,
-  SNAPSHOT_ZONES,
+  combustionTickZones,
   STATUS_FRAMES,
   type GameData,
   type HitDamage,
@@ -430,6 +430,46 @@ function combustionSource(fx: LogFixture, tick: LogHit): LogHit | null {
     if (h.operator === tick.operator && r?.kind === "reaction" && r.element === "fire" && h.t <= tick.t && tick.t - h.t <= ms && (!found || h.t >= found.t)) found = h;
   }
   return found;
+}
+
+/**
+ * The logged hit a Combustion tick's snapshot reads the log's listing at (its zones: combustion-snapshot-zones), under the
+ * engine's reading of combustion-snapshot: `application`, its application's hit (combustionSource, as snapshotHit
+ * reads it); `last-tick`, the timeline's own (situation.ts retakeTickSnapshots), the tick before it of the same
+ * Combustion where the log has one (its operator's latest logged tick after the Combustion's application: the
+ * replay's, else the logged application hit), else the application's. 2495 (Kay's forced Combustions, Liino's Bedazzling
+ * Night Debut layers): each tick's value has the layers the log lists at the tick before it, 8 of 8, while Kay's own
+ * hits between read the tick's own listing (58.57 s, 59.03 s: one layer gone before the 59.16 s tick, which still has
+ * it); scripts/probes/ticks/listing-snapshots.ts counts every log's. Null: the tick's own listing (a forced
+ * Combustion's first tick). Several-targets fights keep the application's (another target's tick may sit before it).
+ */
+export function tickSnapshotSource(fx: LogFixture, tick: LogHit, replay: Pick<BuffReplay, "assume" | "reactions"> | null): { readonly hit: LogHit; readonly application: boolean } | null {
+  const source = combustionSource(fx, tick);
+  if (readingOf(replay?.assume ?? {}, "combustion-snapshot") !== "last-tick" || fx.severalTargets) return source ? { hit: source, application: true } : null;
+  const tickFrame = Math.round((tick.t / 1000) * FPS);
+  let applied = source?.t ?? -Infinity;
+  for (const r of replay?.reactions ?? []) {
+    if (r.kind === "reaction" && r.status === "combustion" && r.operator === tick.operator && r.frame <= tickFrame) applied = Math.max(applied, (r.frame / FPS) * 1000);
+  }
+  let before: LogHit | null = null;
+  for (const h of fx.hits) {
+    if (h.operator !== tick.operator || h.t >= tick.t || h.t <= applied || parseReactionEvent(h.event)?.kind !== "combustionTick") continue;
+    if (!before || h.t > before.t) before = h;
+  }
+  if (before) return { hit: tickTaken(before), application: false };
+  return source ? { hit: source, application: true } : null;
+}
+
+/**
+ * A tick's listing as the snapshot it took reads it: with the buffs that ended at its ms (boundary entries since before
+ * it, whose buff it no longer lists), which the tick, taken inside the batch the log flushes at that ms, still saw.
+ * 0c14: Ardelia's potential ATK (buff_chr_0024_deepfin_potential_3) is listed to 32.53 s and gone from the 32.64 s tick's
+ * listing (a boundary entry there), yet the 34.09 s tick has it (4592) and the 35.08 s one hasn't (4234).
+ */
+function tickTaken(tick: LogHit): LogHit {
+  const listed = new Set(tick.effects.map((e) => e.buff));
+  const ended = collapseRepeats(tick.boundaryEffects.filter((e) => e.since !== undefined && e.since < tick.t && !listed.has(e.buff)));
+  return ended.length ? { ...tick, effects: [...tick.effects, ...ended], boundaryEffects: tick.boundaryEffects.filter((e) => !ended.includes(e)) } : tick;
 }
 
 /**
@@ -845,6 +885,8 @@ export function checkLog(data: GameData, fx: LogFixture, opts: CheckLogOptions =
   const asReplayed = (h: LogHit) => replayed?.hits.get(h) ?? h;
   const noneDecided: ReadonlySet<string> = new Set();
   const killing = killingBlows(data, fx);
+  // What a Combustion tick keeps from its snapshot (combustion-snapshot-zones).
+  const tickZones = combustionTickZones(readingOf(replay?.replay.assume ?? {}, "combustion-snapshot-zones"));
   const ownBuffs = new Map([...panels].map(([op, m]) => [op, unloggedOwnBuffs(data, fx, m.build, m.panel)]));
   const fromKits = new Map<string, Variant[] | null>();
   const valued = (u: LogHit["unquantified"][number]) => {
@@ -863,8 +905,10 @@ export function checkLog(data: GameData, fx: LogFixture, opts: CheckLogOptions =
     if (!member || (found.length === 0 && !reaction)) return { kind: "uncovered", hit: logged };
     const actual = hit.uncapped ?? hit.value;
     const stackOptions = reaction && reaction.kind !== "burst" ? [1, 2, 3, 4] : [1];
-    // A Combustion tick's attacker side is its application's (takeAtkSnapshot; fixtures/zmdlogs-4e5e1390085e.json 66004–68449 ms).
-    const applied = reaction?.kind === "combustionTick" ? combustionSource(fx, logged) : null;
+    // A Combustion tick's attacker side is its application's or the tick's before it (takeAtkSnapshot, combustion-snapshot;
+    // fixtures/zmdlogs-4e5e1390085e.json 66004–68449 ms): tickSnapshotSource.
+    const applied = reaction?.kind === "combustionTick" ? tickSnapshotSource(fx, logged, replay?.replay ?? null) : null;
+    const snapshotOf = (version: (h: LogHit) => LogHit, tick: LogHit) => (applied ? (applied.application ? snapshotHit(version(applied.hit), tick) : version(applied.hit)) : null);
     const predicted: number[] = [];
     // What the log never lists (batch 4 L3): the operator's own unlogged buffs and crit parts, and Link on a battle skill's or
     // ultimate's hits (the replay's, or tried where it can't say), each tried after every reading without them.
@@ -892,7 +936,7 @@ export function checkLog(data: GameData, fx: LogFixture, opts: CheckLogOptions =
      * Every reading of one version of the hit (the replay's, or the log's): the first that matches (its assumptions), and
      * how many readings gave a value and how many of them matched (all are tried, so a match's strength shows).
      */
-    const search = (version: LogHit, decided: ReadonlySet<string>, snapshotOf: LogHit | null): { first: { predicted: number; assumptions: Assumption[] } | null; tried: number; matching: number; corrosionBracket: () => boolean } => {
+    const search = (version: LogHit, decided: ReadonlySet<string>, snapshotOf: LogHit | null, zones = tickZones): { first: { predicted: number; assumptions: Assumption[] } | null; tried: number; matching: number; corrosionBracket: () => boolean } => {
       let first: { predicted: number; assumptions: Assumption[] } | null = null;
       let tried = 0;
       let matching = 0;
@@ -1005,7 +1049,7 @@ export function checkLog(data: GameData, fx: LogFixture, opts: CheckLogOptions =
       const readingsOf = (c: Candidate, variant: Variant): { assumptions: Assumption[]; r: { exact: number } }[] => {
         const loggedMods = (category: HitCategory) =>
           snapshotFrom
-            ? [...logModifiers(data, c.effects, category, caps).filter((m) => !SNAPSHOT_ZONES.has(m.zone)), ...logModifiers(data, snapshotFrom.effects, category, caps).filter((m) => SNAPSHOT_ZONES.has(m.zone))]
+            ? [...logModifiers(data, c.effects, category, caps).filter((m) => !zones.has(m.zone)), ...logModifiers(data, snapshotFrom.effects, category, caps).filter((m) => zones.has(m.zone))]
             : logModifiers(data, c.effects, category, caps);
         // Stagger as the log lists it (buff_common_poise_break_damage_taken_scale), through the pipeline's own Stagger
         // (DamageOptions.staggered: its multiplier and the modifiers limited to Staggered enemies), not the log's ×1.3 entry.
@@ -1083,7 +1127,7 @@ export function checkLog(data: GameData, fx: LogFixture, opts: CheckLogOptions =
       !byEngineHit && buffs.length === 0
         ? match(first, readings)
         : match({ ...first, assumptions: [...first.assumptions, { kind: "logListing", label: `${LOG_LISTING} (${why})`, ...(buffs.length ? { buffs } : {}) }] }, readings);
-    const byReplay = search(hit, decided, applied ? snapshotHit(asReplayed(applied), hit) : null);
+    const byReplay = search(hit, decided, snapshotOf(asReplayed, hit));
     if (byReplay.first) return fallback(byReplay.first, { tried: engineReadingsTried + byReplay.tried, matching: byReplay.matching }, engineWhy);
     let readings: Readings = { tried: engineReadingsTried + byReplay.tried, matching: 0 };
     let byLog: ReturnType<typeof search> | null = null;
@@ -1092,12 +1136,30 @@ export function checkLog(data: GameData, fx: LogFixture, opts: CheckLogOptions =
     const setHere = replayed?.decidedAt.get(logged) ?? noneDecided;
     if (setHere.size > 0) {
       // The log's listing, with the layers the replay gives a buff both have on (not tried: layerVariants).
-      byLog = search(atLayers(logged, layersHere), new Set(layersHere.keys()), applied ? snapshotHit(applied, logged) : null);
+      byLog = search(atLayers(logged, layersHere), new Set(layersHere.keys()), snapshotOf((h) => h, logged));
       readings = { tried: engineReadingsTried + byReplay.tried + byLog.tried, matching: byLog.matching };
       if (byLog.first) {
         const buffs = [...setHere].sort();
         return fallback(byLog.first, readings, `${byEngineHit ? `${engineWhy}; ` : ""}replay: ${buffs.join(", ")}`, buffs);
       }
+    }
+    // A Combustion tick that fits the log's listing only with its whole attacker side from its snapshot (the other reading
+    // of combustion-snapshot-zones; 4e5e 68.45 s, Camille's tick with her talent's fifth Heat DMG layer, which its own
+    // listing lacks): the fallback, labelled with that reading.
+    const whole = combustionTickZones("attacker");
+    if (applied && whole !== tickZones) {
+      const bySide = search(hit, decided, snapshotOf(asReplayed, hit), whole);
+      readings = { tried: readings.tried + bySide.tried, matching: bySide.matching };
+      if (bySide.first) return fallback(bySide.first, readings, `${byEngineHit ? `${engineWhy}; ` : ""}a Combustion tick's whole attacker side from its snapshot (combustion-snapshot-zones attacker)`);
+    }
+    // ... or from its application (the other reading of combustion-snapshot), where the tick before's listing lacks a buff
+    // the application's lists: 4e5e 67.45 and 68.45 s in the log's listing alone (`buffs: "log"`), Lustrous Carmine's DMG
+    // up listed at the 65.10 s application and at neither tick before (×1.044, ×1.063 without it).
+    const source = applied && !applied.application ? combustionSource(fx, logged) : null;
+    if (source) {
+      const byApplication = search(hit, decided, snapshotHit(asReplayed(source), hit), whole);
+      readings = { tried: readings.tried + byApplication.tried, matching: byApplication.matching };
+      if (byApplication.first) return fallback(byApplication.first, readings, `${byEngineHit ? `${engineWhy}; ` : ""}a Combustion tick's whole attacker side from its application (combustion-snapshot application)`);
     }
     const nearest = predicted[0] ?? 0;
     // A stage-scaled kill's last hit without an uncapped value may be the HP left: above it, it can't be judged.
@@ -1579,8 +1641,8 @@ export function hitPlace(data: GameData, fx: LogFixture, placement: Placement, r
   const kit = build ? effectiveKit(data, build) : undefined;
   const placed = placement.hits.get(logged);
   const kind = placed ? placed.cast.kind : (kit?.skills.find((s) => found.some(([f]) => f.skillId === s.skillId))?.kind ?? null);
-  const source = reaction?.kind === "combustionTick" ? combustionSource(fx, logged) : null;
-  return { found, kind, castFacts: castFactsOf(replay, placed?.cast), snapshotOf: source ? snapshotHit(source, logged) : null };
+  const source = reaction?.kind === "combustionTick" ? tickSnapshotSource(fx, logged, replay?.replay ?? null) : null;
+  return { found, kind, castFacts: castFactsOf(replay, placed?.cast), snapshotOf: source ? (source.application ? snapshotHit(source.hit, logged) : source.hit) : null };
 }
 
 /** The simulation's report: per operator, the logged hits it lands, how many within ±1, and the median ratio of logged to simulated damage. */

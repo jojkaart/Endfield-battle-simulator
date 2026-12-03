@@ -132,7 +132,37 @@ The enemy's side is read at each tick either way (timeline/advance.ts, the statu
 
 - `last-tick`: a tick deals with its owner's side as it was at the tick before (pending/zmdlogs-458b03609665.json,
   Wulfgard's Combustions: 85.70 s ×1.3 only, though Akekuri's ATK came at 84.37 s, then 86.69 s with it; 230.62 s with
-  Akekuri's potential ATK the tick before lists, gone from its own listing; 232.58 s without) (2026-11-23)
+  Akekuri's potential ATK the tick before lists, gone from its own listing; 232.58 s without) (2026-11-23). Round 35:
+  the check reads the same way where the log lists a buff the replay can't judge (logcheck.ts tickSnapshotSource: the
+  listing at the tick before of the same Combustion, with the buffs that ended at that tick's ms). 2495's Combustion
+  ticks (Kay's, Liino's Bedazzling Night Debut layers) each read the layers listed at the tick before them while Kay's
+  own hits between read their own (59.16 s: a layer gone by her 58.57 s ultimate hit, still in the tick); 0c14 34.09 s
+  (Ardelia's potential ATK listed to 32.53 s, gone from the 32.64 s tick's listing, still in the 34.09 s tick, gone from
+  the 35.08 s one).
+
+## tick-snapshot
+
+Rossi's bleed (Razor Clawmark, the only kit tick hit with KitHit.atkSnapshot): its ATK from the bleed's application
+(effects.ts ATK_SNAPSHOT_ZONES' evidence, d572), or retaken at each tick for the next one as a Combustion's is.
+
+- `last-tick`: round 35, measured as a variant (`measure --variant tick-snapshot=last-tick`): 1b17 plain 950 → 1000
+  (mismatch 14 → 3), 8f32 437 → 448, 4a64 211 → 213, d572 1052 → 1060, 0c14 594 → 601, 3f78 and 802e mixed (closer
+  by the per-hit error), hold-outs 2 better, none worse (aggregates only). d572's case for `application` (the 27.79 s
+  tick unchanged though Camille's weapon ATK +0.096 ended between 26.73 and 27.79 s) holds under it too, the tick
+  keeping the tick before's ATK; the ticks from 29.78 s on lack it (×1/1.06, five fallbacks under `application`, plain
+  under `last-tick`); 28.83 s lacks it too, which the replay's end of the weapon buff, after 27.79 s, misses.
+
+## combustion-snapshot-zones
+
+What a tick keeps from its snapshot and what it reads live (round 35; scripts/probes/ticks/listing-snapshots.ts).
+The ATK evidence above holds for `atk` too; the DMG bonus follows the tick itself: e989 57.37 / 58.74 / 59.71 s,
+Laevatain's ticks read Camille's talent layers (buff_chr_0033_camille_talent1_atkup: attribute 51, Heat DMG, not ATK)
+×4, ×5, ×4 as each tick's own listing has them, not the tick before's; 8555 26.11 s the same layers from 25.81 s. As
+the bleed's takeAtkSnapshot (effects.ts ATK_SNAPSHOT_ZONES, d572), the game's flag names ATK.
+
+- `attacker`: the engine until round 35 (c7790d76a4f0's Combustions read ATK and DMG bonus created by their own
+  application either way: those buffs are on at the ticks).
+- `atk`: round 35: e989's, 8555's, 2495's and 0c14's ticks all plain under it with `last-tick` (12, 30, 10 and 10).
 
 ## battle-sub-skills
 

@@ -121,7 +121,19 @@ log|replay` and `groups --operator Arcane --runs` (1197 non-plain hits in 289 ru
    The 52.07 s Corrosion needs the touch's Cryst (`press`: the Solidification is the window's latest event before her
    45.50 s press), and with it Hot Work's Nature DMG on her and Kay at 57.5–64.2 s (27 hits ×1.44, 19.4% of her runs'
    sum; under `press` ×1.09 left: Tangtang's spout Susceptibility, Tangtang's lead).
-4. **Bursts the replay deals and the log doesn't (or later):** 00ae 65.83 s (her INT battle skill's Nature at 64.83 s
+4. **Round 35 (the order inside one logged ms; docs/journal/2026-12-02-20-round-35-order-a-tick-s-atk-from-the-tick-before-its-dmg.md):
+   no static order.** Over the development logs' 377 frames where two operators' pinned landings at one ms act on the
+   arts state and the bars don't order them (scripts/probes/order/flip-batches.ts: the fight checked again with the
+   other order), 55 read better one way: the ID order 31 of them, the team slot's 32, the listing's 26; the same pair
+   goes both ways (1b17: Si's attack before Rossi's perfect combo hit at 6.57 s, after it at 128.53 s). Reversing the
+   ID order fixes 00ae 64.83 s and af7b 68.27 s (Typhoeus's consumption first both times) and measures neutral to
+   worse (docs/tried/2026-12-02-batch-tiebreak-reverse.diff). **Ruled out:** the operator ID or its reverse, the team
+   slot, the log's listing order (26 of 55), a consumer first (6 of 10). **Still possible:** the hits' frames inside
+   the ~100 ms the log flushes as one ms (lost); a forced reaction first (10 of 11 decided frames, 3 of them against
+   the ID order: Perlica's arrows, Ardelia's bomb; not built: a scheduled hit carries no applications to order by).
+   00ae's consumption is a delayed hit's effect at its kit frame (Power Shot's burst: unpinned, no logged ms), which no
+   ms rule reaches. af7c 5.27 s is plain since round 31.
+   Before round 35: **Bursts the replay deals and the log doesn't (or later):** 00ae 65.83 s (her INT battle skill's Nature at 64.83 s
    lands after Gilberta's stack in the replay's batch, before Typhoeus's consuming shot in the game's: one ms, the
    order; the same order refreshes her Tide Surge Arts DMG at 64.83 s in the replay only, which carries 00ae
    66.71–77.86 s ×0.860, 33 hits, 75% of her non-plain error there: round 33, item 1; the log's listing at 64.837 ms
@@ -516,10 +528,17 @@ ranked with `zmdlogs groups 2495 2ca3 543f 8bca 9c13 af7c aff7 c627 d7fb --opera
   (buff_wpn_lance_0014_damageup, 0.098 each): 2495's Combustion ticks ×1.060 / ×0.943 (36.77, 41.21, 46.01, 59.16 s)
   and d7fb's 21.37 s burst (its kit buff wpn_lance_0014.atk at its boundary: 19,808 exact); Tangtang's spout
   Susceptibility (9c13 58.25–59.25 s ×1.022, 51.64 s); Typhoeus's Barrage Array on 543f's 21.82 s burst (×0.935,
-  replay only); 2ca3's opening ultimates (23.41 s ×0.884, above). 2495's ticks: each tick's value has the layers the
-  log lists at the tick before it (8 of the 8 ticks with one before them in their Combustion, 36.77–63.10 s), its own
-  listing 4 of 8. **Still possible:** the export lists a tick's buffs after the tick, or the game takes a Combustion's
-  attacker side again at each tick for the next one. Not built (4 hits, Σ 3,600).
+  replay only); 2ca3's opening ultimates (23.41 s ×0.884, above). **Fixed: 2495's ticks** (round 35,
+  docs/journal/2026-12-02-20-round-35-order-a-tick-s-atk-from-the-tick-before-its-dmg.md): the game takes a
+  Combustion's ATK again at each tick for the next one (combustion-snapshot `last-tick`, the engine's already) and the
+  check now reads a buff the replay can't judge that way too (logcheck.ts tickSnapshotSource); its DMG bonus comes from
+  the tick itself (combustion-snapshot-zones). Not a listing lag: Kay's own hits between ticks read their own listing.
+  Rossi's bleed retakes its ATK each tick too (tick-snapshot). **Ruled out:** a listing lag (Kay's 58.57 s ultimate
+  hit and 59.03 s burst read the listing without the layer, the 59.16 s tick has it); the whole attacker side from the
+  snapshot (e989's ticks follow Camille's Heat DMG layers at the tick itself). **Still possible:** 4e5e 68.45 s,
+  Camille's own tick keeps her talent's fifth Heat DMG layer its listing lacks (the one tick against the zones); the
+  tick before where the log shows none (f978 41.87 s, 3.1 s after the logged one: unlogged ticks between, or none);
+  the status pairing reads a tick's fit at its own listing (buffreplay.ts pairStatuses' asChecked).
 
 ## Freezes: what round 32 left (2026-12-02)
 

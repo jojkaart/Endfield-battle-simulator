@@ -26,3 +26,38 @@ describe("458b03609665: Wulfgard's Combustion ticks take the attacker side of th
     expect(last.filter((v) => v.kind === "match" && v.class === "plain").length).toBeGreaterThan(application.filter((v) => v.kind === "match" && v.class === "plain").length + 5);
   });
 });
+
+/** The plain verdicts of a fight's hits of one event, under readings (the defaults with none). */
+function plainAt(id: string, event: RegExp, assume: Record<string, string> = {}): Map<number, boolean> {
+  const fx = readLogFixture(new URL(`../fixtures/pending/zmdlogs-${id}.json`, import.meta.url).pathname);
+  const vs = checkLog(data, fx, { replay: logBuffReplay(data, fx, placeHits(data, fx), { assume }) }).filter((v) => event.test(v.hit.event));
+  return new Map(vs.map((v) => [v.hit.t, v.kind === "match" && v.class === "plain"]));
+}
+
+// Round 35 (the order agent's lead 2): the check reads a buff the replay can't judge at the tick before, as the engine
+// does (logcheck.ts tickSnapshotSource), and a tick keeps its ATK alone from that snapshot (combustion-snapshot-zones).
+describe("a Combustion tick's ATK from the tick before, its DMG bonus at the tick", () => {
+  it("2495: Kay's ticks read Liino's Bedazzling Night Debut layers the log lists at the tick before", () => {
+    // 36.78 s: 13785 with the four layers listed at 35.69 s (three at itself); 59.16 s: 20050 with the layer gone by
+    // Kay's 58.57 s ultimate hit; 41.21 s: 13000 with the three of 36.78 s (four at itself).
+    const plain = plainAt("24956b97f14e", /^buff_common_burning_status$/);
+    expect([...plain.values()].every(Boolean)).toBe(true);
+    expect(plain.size).toBe(10);
+  });
+
+  it("e989: Laevatain's ticks read Camille's Heat DMG layers at the tick itself, not the tick before", () => {
+    const atk = plainAt("e9896c8d02be", /^buff_common_burning_status$/);
+    for (const t of [57373, 58737, 59713]) expect(atk.get(t)).toBe(true);
+    const attacker = plainAt("e9896c8d02be", /^buff_common_burning_status$/, { "combustion-snapshot-zones": "attacker" });
+    expect([58737, 59713].filter((t) => attacker.get(t))).toEqual([]);
+  });
+});
+
+describe("Rossi's bleed takes its ATK again at each tick (tick-snapshot)", () => {
+  it("d572: the ticks after Camille's weapon ATK ended lack it from the tick after the next", () => {
+    const last = plainAt("d5720d9ceb94", /^buff_chr_0028_wulfa_normal_bleed$/);
+    for (const t of [27792, 29782, 30739, 31732, 32788, 33829]) expect(last.get(t)).toBe(true);
+    const application = plainAt("d5720d9ceb94", /^buff_chr_0028_wulfa_normal_bleed$/, { "tick-snapshot": "application" });
+    expect([29782, 30739, 31732, 32788, 33829].filter((t) => application.get(t))).toEqual([]);
+  });
+});

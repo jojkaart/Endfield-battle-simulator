@@ -4,7 +4,7 @@ import type { Element, SkillType } from "../attributes.ts";
 import { reactionEventKeys } from "../reactions.ts";
 import type { Build } from "../build.ts";
 import { computeHit, computeReaction, decide, finisherModifier, type DamageOptions, type DamageTarget, evalContext, fixedHit, type HitDamage, hitDecorations, type Situation, skillValue } from "../damage.ts";
-import { ATK_SNAPSHOT_ZONES, type Modifier } from "../effects.ts";
+import { ATK_SNAPSHOT_ZONES, combustionTickZones, type Modifier } from "../effects.ts";
 import { EngineError } from "../errors.ts";
 import { type EventSource, type GameData, type KitHit, type KitSkill, landedCountsAt, resolveApplication } from "../model.ts";
 import { type BattleEvent, causeMatches, eventMatches, type KitTrigger, triggerActionAt } from "../events.ts";
@@ -170,15 +170,17 @@ function eventDamage(ctx: TimelineContext, e: StatusEvent, enemy: EnemyStatus, s
   // the earlier Breach, 0.27–0.31, on every physical hit up to 0.1–0.9 s before).
   enemy = ownHitEnemy(e, enemy, prior);
   const build = ctx.builds.get(e.operator) as Build;
-  // A Combustion tick keeps its applier's attacker side from the application (ActiveStatus.snapshot).
+  // A Combustion tick keeps its applier's attacker side from the application (ActiveStatus.snapshot): all of it, or its
+  // ATK alone (engine assumption combustion-snapshot-zones).
   const snapshot = e.kind === "combustionTick" ? e.snapshot : side;
+  const zones = e.kind === "combustionTick" ? combustionTickZones(engineReading(ctx.scenario, "combustion-snapshot-zones")) : undefined;
   const scale = e.kind === "combustionTick" ? e.damageScale : e.kind === "physical" && e.multiplier !== undefined ? { key: "multiplier", value: e.multiplier } : undefined;
   // A replayed fight's logged crit for its hit (TimelineScenario.loggedCrits, under any key its kind is logged as), which decides it.
   const loggedCrit = loggedCritAt(ctx, e.operator, reactionEventKeys(reaction.kind, reaction.element), e.frame, { skillId: `reaction:${reaction.kind}`, hitId: reaction.element });
   const inputs: LandingInputs = {
     kind: "status", operator: e.operator, build, panel: panelAt(ctx, e.operator, e.frame), reaction,
     options: {
-      ...damageOptions(ctx, st, e.operator, enemy, e.frame, undefined, snapshot),
+      ...damageOptions(ctx, st, e.operator, enemy, e.frame, undefined, snapshot, zones),
       ...(typeof loggedCrit === "boolean" ? { crit: loggedCrit ? ("always" as const) : ("never" as const) } : critRoll !== undefined ? { critRoll } : {}),
     },
     ...(scale ? { scale } : {}),

@@ -1,0 +1,40 @@
+Batch tie-break reversed (2026-12-02, round 35 order lead 1): two operators' hits at one logged ms that the Stagger bars
+don't order land the higher operator ID first.
+
+Base: 57931b917
+
+What it does: schedule.ts dueBefore: with TIEBREAK "reverse" (measure --variant
+'packages/engine/src/timeline/schedule.ts:TIEBREAK="reverse"'), the last tie-break between two hits goes to the higher
+operator ID. 00ae 64.83 s (Typhoeus's consuming shot before Arcane's INT battle skill's Nature) and af7b 68.27 s
+(Typhoeus's plain shot before Arcane's touch) both read right under it: 00ae's replay-only 65.83 s burst and af7b's
+second 69.80 s burst go, 00ae's 66.71–77.86 s Tide Surge run turns plain (plain 706 → 728, 1.5 → −0.2%).
+
+Measured (its own effect against the plain tree, 106 logs): development plain 86.0 → 86.0%, mismatch 3.7 → 3.8%,
+|damage error| 1.4 → 1.3%; 13 better, 19 worse, 13 mixed; hold-outs 6 better, 6 worse, 6 mixed (aggregates only).
+
+Why dropped: no static order fits the logs' batches: the same pair goes both ways (1b17: Si's attack before Rossi's
+perfect combo hit at 6.57 s, after it at 128.53 s), and scripts/probes/order/flip-batches.ts's decided frames follow
+neither the ID nor its reverse (scripts/probes/order/flip-rules.ts). The ID order stays: arbitrary, but kept apart
+from the team's order.
+
+What would make it work: the hits' real frames inside the ~100 ms the log flushes at one ms.
+
+diff --git a/packages/engine/src/timeline/schedule.ts b/packages/engine/src/timeline/schedule.ts
+index 2edbfec..4777b4a 100644
+--- a/packages/engine/src/timeline/schedule.ts
++++ b/packages/engine/src/timeline/schedule.ts
+@@ -26,6 +26,7 @@ import type { Clock, Scheduled, TimelineState } from "./state.ts";
+  * follow: the logs' batches follow neither it nor the team's order nor the casts'; it keeps a hit's order apart from the
+  * team's order), then everything in the order it was scheduled (`dueBefore`).
+  */
++const TIEBREAK: string = "id";
+ export const IN_FRAME = ["burst", "statusTick", "buffExpiry", "action", "energy", "enemyAction", "buffTick", "hit", "afterHits", "jump", "auto"] as const;
+ export type Step = (typeof IN_FRAME)[number];
+ export const IN_FRAME_RANK = Object.fromEntries(IN_FRAME.map((s, i) => [s, i])) as Readonly<Record<Step, number>>;
+@@ -51,6 +52,7 @@ export function dueBefore(a: Scheduled, b: Scheduled): boolean {
+   // 7049 ms: Estella's combo shatters the Solidification before Chen Qianyu's combo, his ID lower).
+   if (a.loggedOrder !== undefined && b.loggedOrder !== undefined && a.loggedOrder !== b.loggedOrder) return a.loggedOrder < b.loggedOrder;
+   // Hits, and teammates' attacks, by their operator's ID (not the team's order).
++  if (TIEBREAK === "reverse" && a.kind === "hit" && b.kind === "hit") return a.operator > b.operator;
+   return ((a.kind === "hit" && b.kind === "hit") || (a.kind === "auto" && b.kind === "auto")) && a.operator < b.operator;
+ }
