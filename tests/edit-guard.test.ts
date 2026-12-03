@@ -149,6 +149,12 @@ describe("scripts/bash-guard.ts", () => {
     // A sed insertion the harness's worktree check refuses (round 15): the refusal names the Edit tool first.
     expect(refusal("sed -i '288a\\ a new line' packages/logs/src/x.ts")).toMatch(/a sed insertion .*the Edit tool/);
     expect(refusal("sed -i 's/a/b/' packages/logs/src/x.ts")).toBeUndefined();
+    // Round 35 (the round-34-friction report point 3): beside another expression with a `|`, at $ or a /regex/.
+    expect(refusal("sed -i -e '8s|a|b|' -e '108a\\  expect(1);' tests/kit-kay.test.ts")).toMatch(/a sed insertion/);
+    expect(refusal("sed -i '$a\\ last' a.ts")).toMatch(/a sed insertion/);
+    expect(refusal("sed -i '/^import/i\\ first' a.ts")).toMatch(/a sed insertion/);
+    expect(refusal("sed -i 's/x/a\\/b/; s|c|d|' a.ts")).toBeUndefined();
+    expect(refusal("sed -n '8,12p' a.ts")).toBeUndefined();
   });
 
   it("lets a backtick in single quotes or escaped through", () => {

@@ -62,6 +62,10 @@ describe("the engine's assumptions", () => {
     // Round 28: a log source runs only the source-scan tests (round 27's own report point 3), never the registries'.
     expect(registryChecks(["packages/logs/src/views.ts"]).map((x) => x.test)).toEqual(["tests/fixture-data.test.ts", "tests/assumption-readers.test.ts", "tests/doc-links.test.ts"]);
     expect(registryChecks(["tests/x.test.ts"])).toEqual([]);
+    // Round 35 (the round-34-friction report point 4): a file added under a lead-files family directory, the family test.
+    expect(registryChecks(["packages/logs/src/new.ts"], ["packages/logs/src/new.ts"]).map((x) => x.test)).toContain("tests/lead-files.test.ts");
+    expect(registryChecks(["packages/engine/src/timeline/x.ts"], ["packages/engine/src/timeline/x.ts"]).map((x) => x.test)).toContain("tests/lead-files.test.ts");
+    expect(registryChecks(["packages/logs/src/views.ts"], ["packages/cli/src/new.ts"]).map((x) => x.test)).not.toContain("tests/lead-files.test.ts");
   });
 
   it("run under their defaults unless a scenario chooses", () => {

@@ -43,6 +43,16 @@ export function liveBacktick(command: string): boolean {
   return false;
 }
 
+/**
+ * Whether the command is a `sed -i` whose script (any quoted argument: `-e '108a\…'` beside `-e '8s|a|b|'`, round 35,
+ * the round-34-friction report point 3: a `|` in the other expression hid it from the one-expression test) holds an
+ * insert, append or change command with a backslash, at a line, `$`, a /regex/ address or none.
+ */
+export function sedInsertion(command: string): boolean {
+  if (!/(?:^|[\s;&|(])sed\b[^\n]*\s-i/.test(command)) return false;
+  return [...command.matchAll(/'([^']*)'|"([^"]*)"/g)].some((m) => /(?:^|[;\s{}])(?:\d+(?:,\d+)?|\$|\/(?:\\.|[^/])*\/)?\s*[aic]\\/.test(m[1] ?? m[2] ?? ""));
+}
+
 /** Why the command is refused, or undefined. */
 export function refusal(command: string): string | undefined {
   // Text inside single quotes can hold "<<" harmlessly only as data; a heredoc there is rare enough to refuse too.
@@ -55,7 +65,7 @@ export function refusal(command: string): string | undefined {
   if (/(?:^|[\s;&|])git\s+commit\b[^\n]*\s-[a-zA-Z]*m\b/.test(command) && command.includes("\n")) return `a multi-line commit message in the command (CLAUDE.md: write scratch/msg.txt with the Write tool, then git commit -F scratch/msg.txt -- <paths>)`;
   // sed's insert, append or change commands (`sed -i '288a\ …'`): the harness's worktree check refuses them as "too
   // complex to verify" (alesh-rare-fin report point 4), so say the way that works before that refusal does.
-  if (/(?:^|[\s;&|])sed\b[^\n|;]*\s-i\b[^\n|;]*'[^']*\d+\s*[aic]\\/.test(command)) return `a sed insertion (a, i or c with a backslash: the harness refuses it as too complex to verify). A line inserted or changed in a file: the Edit tool, or several at once: node scripts/edit.ts <edits file> (its header has the format)`;
+  if (sedInsertion(command)) return `a sed insertion (a, i or c with a backslash: the harness refuses it as too complex to verify). A line inserted or changed in a file: the Edit tool, or several at once: node scripts/edit.ts <edits file> (its header has the format)`;
   // Backtick substitution anywhere outside single quotes: in a message or a doc's text it runs the span as a command.
   if (liveBacktick(command)) return `a backtick the shell would run as a command (outside single quotes): Markdown code spans in an argument become their command's output. ${SAFE}`;
   return holdoutRefusal(command);
