@@ -930,6 +930,7 @@ const KILLING_STATUS_CAST_MS = 3000;
  * that hit's frame before the logged ms (the replay judges whether it can be made then, and its path).
  */
 export function castsFromKillingStatuses(data: GameData, fx: LogFixture, kits: readonly OperatorKit[], casts: readonly ReplayedCast[]): ReplayedCast[] {
+  data = fixtureData(data, fx);
   const added: ReplayedCast[] = [];
   const last = fx.hits.reduce((m, h) => Math.max(m, h.t), -Infinity);
   const kills = new Set([last, ...killGaps(fx).map((k) => k.from)]);
