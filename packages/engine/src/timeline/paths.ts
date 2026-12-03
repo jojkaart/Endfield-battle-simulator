@@ -155,15 +155,42 @@ export function playedSpans(timing: Pick<SkillTiming, "jumps" | "ends" | "durati
  * 413 → 504): its 4–6 m landing at frame 209 comes 24 frames after the press, its < 4 m one at 436 22 after.
  */
 export function pathElapsed(timing: Pick<SkillTiming, "jumps" | "ends" | "durationFrames">, frame: number): { readonly elapsed: number; readonly jump: DataJump | null } | undefined {
-  const paths: (DataJump | null)[] = [null, ...timing.jumps.filter((j) => j.conditional && j.to > j.at)];
-  for (const p of paths) {
-    let elapsed = 0;
-    for (const s of playedSpans(timing, p ? [p] : [])) {
-      if (frame >= s.from && frame < s.to) return { elapsed: elapsed + frame - s.from, jump: p };
-      elapsed += s.to - s.from;
-    }
+  for (const p of skillPaths(timing)) {
+    const elapsed = p.frameOn(frame);
+    if (elapsed !== null) return { elapsed, jump: p.jump };
   }
   return undefined;
+}
+
+/** One path a cast of a skill can play (skillPaths): the conditional jump it takes (null: none), and a skill frame's place on it. */
+export interface SkillPath {
+  readonly jump: DataJump | null;
+  /** The frames from the cast's start to skill frame `f` on this path (playedSpans), null where the path doesn't play it. */
+  readonly frameOn: (f: number) => number | null;
+}
+
+/**
+ * A skill's paths: its own (no conditional jump: the unconditional ones only) first, then one per conditional jump,
+ * each with its frames' places (round 34, the round-36-error-kinds report point 3: castassembly.ts
+ * castsFromKillingStatuses enumerated the paths and shifted the frames by hand, and its first version, which ignored
+ * them, placed d572's Rossi 0.47 s early). pathElapsed is the first path that plays a frame.
+ */
+export function skillPaths(timing: Pick<SkillTiming, "jumps" | "ends" | "durationFrames">): SkillPath[] {
+  const paths: (DataJump | null)[] = [null, ...timing.jumps.filter((j) => j.conditional && j.to > j.at)];
+  return paths.map((jump) => {
+    const spans = playedSpans(timing, jump ? [jump] : []);
+    return {
+      jump,
+      frameOn: (f: number) => {
+        let elapsed = 0;
+        for (const s of spans) {
+          if (f >= s.from && f < s.to) return elapsed + f - s.from;
+          elapsed += s.to - s.from;
+        }
+        return null;
+      },
+    };
+  });
 }
 
 /**

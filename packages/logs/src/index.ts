@@ -68,6 +68,7 @@ export * from "./replayclock.ts";
 export * from "./worldclockview.ts";
 export * from "./eventlagsview.ts";
 export * from "./screen.ts";
+export * from "./stagereads.ts";
 export * from "./candidates.ts";
 export * from "./runsview.ts";
 export * from "./enemyfacts.ts";

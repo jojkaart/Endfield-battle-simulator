@@ -16,7 +16,12 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    [docs/friction-done/](../friction-done/README.md), adding a line per point
    saying what was done (or why not), leaves a summary of the round there,
    and writes its own journal entry. This folder only holds what still needs
-   doing. Each theme the lead's brief adds beyond the reports names its
+   doing. More than about six reports and a backlog are two rounds: the
+   lead splits them by the reports' **Files:** lines (`node
+   scripts/lead-files.ts --split`), one agent each, one of them writing the
+   backlog and the other's carried points going into it on merge (round
+   34, round 33's own report point 1: seven reports and a backlog ran one
+   agent's context out after its eleventh commit). Each theme the lead's brief adds beyond the reports names its
    episode in one line (a journal file, a commit, a command that failed),
    or goes in as a report of the lead's own (round 23, round 22's own
    report point 3: a theme without one was built as a guess). A brief that

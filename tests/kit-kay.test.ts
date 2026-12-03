@@ -5,7 +5,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { advance, apply, createContext, init, landingPathJumps, pathElapsed, replayCast } from "@efsim/engine";
+import { advance, apply, createContext, init, landingPathJumps, pathElapsed, replayCast, skillPaths } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { logBuffReplay, readLogFixture } from "@efsim/logs";
 
@@ -106,6 +106,10 @@ describe("Kay's combo paths by distance (G3, kay-combo-path)", () => {
     expect(pathElapsed(timing, 436)).toEqual({ elapsed: 22, jump: { at: 0, to: 414, conditional: true } });
     // Past the far path's 184 → 504: its tail, 184 + 6 frames after the press.
     expect(pathElapsed(timing, 510)).toEqual({ elapsed: 190, jump: null });
+    // skillPaths (round 34, the round-36-error-kinds report point 3): each path and a frame's place on it.
+    const paths = skillPaths(timing);
+    expect(paths.map((p) => p.jump?.to ?? null)).toEqual([null, 185, 414]);
+    expect(paths.map((p) => p.frameOn(209))).toEqual([null, 24, null]);
   });
 });
 

@@ -17,10 +17,11 @@ import zmdlogs from "./zmdlogs.ts";
 import gamedata from "./gamedata.ts";
 import kit from "./kit.ts";
 import repair from "./repair.ts";
+import examples from "./examples.ts";
 import assumptions from "./assumptions.ts";
 import kitDraft from "./kit-draft.ts";
 import kitCensus from "./kit-census.ts";
 import kitTrim from "./kit-trim.ts";
 import cache from "./cache.ts";
 
-export const COMMANDS: readonly Command[] = [find, template, calc, compare, edge, simulate, search, rules, payoffs, diagnose, gear, repair, assumptions, zmdlogs, gamedata, kit, kitDraft, kitCensus, kitTrim, cache];
+export const COMMANDS: readonly Command[] = [find, template, calc, compare, edge, simulate, search, rules, payoffs, diagnose, gear, repair, examples, assumptions, zmdlogs, gamedata, kit, kitDraft, kitCensus, kitTrim, cache];

@@ -13,16 +13,18 @@
 // point 2: 04d4's Ember fit exactly at weapon skill 1 level 9, which only `--pairs` named, unscored), with its panel's
 // lines only (a weapon skill's or a potential's kit buff isn't replayed again); `--pairs` (buildChanges, round 16)
 // counts the single changes and pairs of that wider space whose ATK gives the
-// operator's offset, so "one constant, many explanations" shows before an override is written. The weapon's level isn't
-// bounded by its logged skill levels yet (WeaponBreakThroughTemplateTable's skillLevelBounds aren't loaded): check a
-// fitted level against them by hand.
+// operator's offset, so "one constant, many explanations" shows before an override is written. The weapon's level is
+// bounded by its logged skill levels (round 34, the round-36-refresh report point 4: @efsim/data weaponLevelBounds,
+// WeaponBreakThroughTemplateTable's skillLevelBounds per breakthrough stage): only the levels a stage holding every
+// skill level allows are tried (and the exported one), and the report says which.
 
+import { weaponLevelBounds, type WeaponLevelBounds } from "@efsim/data";
 import { computeStats, DEFAULT_STAT_OPTIONS, foodOf, landingDamage, readingDoesNotApply, roundDamage, SKILL_TYPES, type Build, type GameData, type SkillType, type StatPanel } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { engineCheck, logDifferences, readingBasis, type Reading } from "./enginecheck.ts";
 import { placeHits } from "./logcasts.ts";
 import { hitPlace, logBuffReplay } from "./logcheck.ts";
-import { fixtureData } from "./fixturedata.ts";
+import { fixtureData, readsIn } from "./fixturedata.ts";
 
 /** One landed kit hit: its primary reading, which a candidate panel is put into; clean when the log and the engine agree on its modifiers. */
 interface FitHit {
@@ -68,6 +70,8 @@ export interface BuildFit {
   readonly exported: BuildCandidate;
   /** The best candidates, most fitting hits first (fewest changed fields on a tie; one that a food or a level doesn't change is left out). */
   readonly best: readonly BuildCandidate[];
+  /** The weapon levels its logged skill levels allow (weaponLevelBounds), where the tables have its template; only those were tried. */
+  readonly weaponLevels?: WeaponLevelBounds & { readonly skillLevels: readonly number[] };
 }
 
 const median = (xs: readonly number[]) => {
@@ -162,7 +166,10 @@ export function fitBuild(data: GameData, fx: LogFixture, operator: string, opts:
   }
   const allNodes = nodeCounts[nodeCounts.length - 1];
   const weapon = base.weapon;
-  const levels = weapon ? Array.from({ length: 90 }, (_, i) => i + 1).filter((l) => data.weapons[weapon.id]?.baseAtk[l - 1] !== undefined) : [];
+  // The levels the weapon's skill levels allow (its breakthrough stages), the exported level kept beside them.
+  const bounds = weapon ? readsIn(fx, () => weaponLevelBounds("rmxlinux", weapon.id, weapon.skillLevels)) : undefined;
+  const allowed = (l: number) => !bounds || !bounds.levels.length || bounds.levels.includes(l) || l === weapon?.level;
+  const levels = weapon ? Array.from({ length: 90 }, (_, i) => i + 1).filter((l) => data.weapons[weapon.id]?.baseAtk[l - 1] !== undefined && allowed(l)) : [];
   const foods: (string | null)[] = [null, ...(opts.foods === false ? [] : Object.keys(data.foods ?? {}))];
   if (base.food !== undefined && !foods.includes(base.food)) foods.push(base.food);
 
@@ -250,7 +257,7 @@ export function fitBuild(data: GameData, fx: LogFixture, operator: string, opts:
     seen.add(key);
     return true;
   });
-  return { operator, landed: hits.length, clean: hits.filter((h) => h.clean).length, exported, best: best.slice(0, opts.top ?? 8) };
+  return { operator, landed: hits.length, clean: hits.filter((h) => h.clean).length, exported, best: best.slice(0, opts.top ?? 8), ...(bounds && weapon ? { weaponLevels: { ...bounds, skillLevels: weapon.skillLevels } } : {}) };
 }
 
 /** A pair search's ATK ratio within this of the target is a candidate (buildChanges; the probe's ±0.001). */

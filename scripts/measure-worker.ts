@@ -99,6 +99,12 @@ export type MeasureAnswer =
        */
       readonly decisions?: Readonly<Record<string, number>>;
       /**
+       * The replay's decision lines with a sub-kind (DecisionLine.detail: TAILKEPT's guard, MISSED's, COOLDOWN's skill
+       * kind) counted by `<KIND>:<detail>` (round 34, the round-36-error-kinds report point 1): measure's
+       * `--only-decided` measures a variant only on the logs whose plain run has such a line. Never printed per log.
+       */
+      readonly decisionDetails?: Readonly<Record<string, number>>;
+      /**
        * The replay's draws on the chance stream the log doesn't decide (BuffReplay.rolls without `logged`; where the
        * commit's code records them): how many, and a hash of their sequence (frame, owner, trigger, kind, outcome), so
        * measure can say a change re-dealt them (round 26, the Purrchena report point 1) without a roll on the record.
@@ -182,11 +188,15 @@ if (under) {
 }
 
 /** The replay's decision lines by kind (MeasureAnswer.decisions), or undefined where the commit's code lacks them. */
-function decisionsOf(fx: any, replay: any): Record<string, number> | undefined {
+function decisionsOf(fx: any, replay: any): { decisions: Record<string, number>; details: Record<string, number> } | undefined {
   if (typeof logs.replayDecisions !== "function" || !replay?.replay) return undefined;
-  const out: Record<string, number> = {};
-  for (const d of logs.replayDecisions(data, replay.replay, fx) as { kind: string }[]) out[d.kind] = (out[d.kind] ?? 0) + 1;
-  return out;
+  const decisions: Record<string, number> = {};
+  const details: Record<string, number> = {};
+  for (const d of logs.replayDecisions(data, replay.replay, fx) as { kind: string; detail?: string }[]) {
+    decisions[d.kind] = (decisions[d.kind] ?? 0) + 1;
+    if (d.detail !== undefined) details[`${d.kind}:${d.detail}`] = (details[`${d.kind}:${d.detail}`] ?? 0) + 1;
+  }
+  return { decisions, details };
 }
 
 /** The replay's undecided rolls (MeasureAnswer.rolls), or undefined where the commit's code doesn't record them. */
@@ -197,7 +207,7 @@ function rollsOf(replay: any): Rolls | undefined {
   return { n: open.length, hash: sha(open) };
 }
 
-function entryOf(fx: any, withHits = false): { entry: Record<string, Record<string, number | null>>; perHit: PerHit; hits?: HitRow[]; holds?: HoldUnit[]; parts?: PartRow[]; shares?: Shares; decisions?: Record<string, number>; rolls?: Rolls; holdsSig?: HoldsSig } {
+function entryOf(fx: any, withHits = false): { entry: Record<string, Record<string, number | null>>; perHit: PerHit; hits?: HitRow[]; holds?: HoldUnit[]; parts?: PartRow[]; shares?: Shares; decisions?: Record<string, number>; decisionDetails?: Record<string, number>; rolls?: Rolls; holdsSig?: HoldsSig } {
   // The snapshots' own computation (packages/logs/src/snapshotentry.ts) where the commit has it; before it, its five calls.
   const own = typeof logs.snapshotEntry === "function" ? logs.snapshotEntry(data, fx, under ?? {}) : undefined;
   const replay = own?.replay ?? (under ? logs.logBuffReplay(data, fx, logs.placeHits(data, fx), under) : logs.logBuffReplay(data, fx));
@@ -212,11 +222,11 @@ function entryOf(fx: any, withHits = false): { entry: Record<string, Record<stri
   });
   const perHit = { n: errors.length, meanAbs: errors.length ? errors.reduce((s, x) => s + x, 0) / errors.length : 0 };
   const shares = sharesOf(fx, own, replay, byHit, verdicts);
-  const decisions = decisionsOf(fx, replay);
+  const decided = decisionsOf(fx, replay);
   const threw = codeErrors(((replay?.replay?.failed ?? []) as { error?: unknown }[]).map((f) => String(f.error ?? "")));
   const rolls = rollsOf(replay);
   const holdsSig = holdsSigOf(replay.replay?.hiddenHolds);
-  const extra = { ...(shares ? { shares } : {}), ...(decisions ? { decisions } : {}), ...(rolls ? { rolls } : {}), ...(threw.length ? { threw } : {}), ...(holdsSig ? { holdsSig } : {}) };
+  const extra = { ...(shares ? { shares } : {}), ...(decided ? { decisions: decided.decisions, decisionDetails: decided.details } : {}), ...(rolls ? { rolls } : {}), ...(threw.length ? { threw } : {}), ...(holdsSig ? { holdsSig } : {}) };
   if (!withHits) return { entry: { ...counts, totals }, perHit, ...extra };
   // The primary reading's modifiers at each landing, where the commit's code has the calls (round 3 on).
   const modsOf = modifiersAt(fx, replay);

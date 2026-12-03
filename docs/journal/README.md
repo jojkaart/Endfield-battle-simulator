@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-03: Improvement round 34](2026-12-03-05-improvement-round-34.md)
 - [2026-12-03: Round 36 (stage): Tower 25's team buff](2026-12-03-04-round-36-stage-tower-25-s-team-buff.md)
 - [2026-12-03: Round 36 error kinds: killing statuses, final-strike twins, tail-cut rounds](2026-12-03-03-round-36-error-kinds-killing-statuses-final-strike-twins.md)
 - [2026-12-03: Round 36 refresh: the 2026-12-03 logs' build offsets and first checks, Tower 25's combo buff](2026-12-03-02-round-36-refresh-the-2026-12-03-logs-build-offsets-and-first.md)

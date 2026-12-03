@@ -5,7 +5,7 @@
 // controlled (controlledFromLog, controlSwaps), each logged cast event's fate (loggedCastFates) and the stops the
 // replay's casts hold (replayedCastStops). Split from buffreplay.ts (improvement round 14).
 
-import { allActions, applyBuff, chanceJumpsOf, hitLandingFrames, pathTwin, skippedHits, takenPathLandings, computeStats, readingOf, kitHitEntries, readingDoesNotApply, triggerSkillId, effectiveKit, parseReactionEvent, FPS, type GameData, type KitBuff, type KitHit, type KitTrigger, type OperatorKit, type SkillType } from "@efsim/engine";
+import { allActions, applyBuff, chanceJumpsOf, hitLandingFrames, pathTwin, skillPaths, skippedHits, takenPathLandings, computeStats, readingOf, kitHitEntries, readingDoesNotApply, triggerSkillId, effectiveKit, parseReactionEvent, FPS, type GameData, type KitBuff, type KitHit, type KitTrigger, type OperatorKit, type SkillType } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { awayWindows, killGaps, loggedNames } from "./enginecheck.ts";
 import { deathMoves, moveEvent } from "./targets.ts";
@@ -943,12 +943,12 @@ export function castsFromKillingStatuses(data: GameData, fx: LogFixture, kits: r
   // its hit at frame 227 past the jump 0 → 212: 15 frames on, against the perfect hit's 29).
   const firstOnPaths = (s: OperatorKit["skills"][number], status: string): { frame: number; unconditional: boolean } | null => {
     const timing = data.skills[s.skillId]?.timing;
-    const always = (timing?.jumps ?? []).filter((j) => !j.conditional && j.to > j.at);
-    const paths = [always, ...(timing?.jumps ?? []).filter((j) => j.conditional && j.to > j.at).map((j) => [...always, j])];
+    // Its paths and a frame's place on each (the engine's paths.ts skillPaths: skipped inside a taken jump, sooner by
+    // each taken jump before it).
+    const paths = timing ? skillPaths(timing) : [{ frameOn: (f: number): number | null => f }];
     let best: { frame: number; unconditional: boolean } | null = null;
     for (const p of paths) {
-      // A frame on the path: skipped inside a taken jump, sooner by each taken jump before it.
-      const onPath = (f: number) => (p.some((j) => f >= j.at && f < j.to) ? null : f - p.filter((j) => f >= j.to).reduce((n, j) => n + j.to - j.at, 0));
+      const onPath = p.frameOn;
       const frames = (h: KitHit) => hitLandingFrames(h).flatMap((f) => (h.detached ? [] : [onPath(f)])).filter((f): f is number => f !== null);
       const first = (h: KitHit) => Math.min(...frames(h));
       const own = appliers(s, status).filter((h) => frames(h).length > 0);

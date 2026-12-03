@@ -52,3 +52,16 @@ summary is docs/friction-done/2026-12-03-round-33.md.
 - scripts/edit.ts for every multi-block change (25 edit files, all or nothing each).
 - `friction.ts carry` and `outcomes --commits` wrote the backlog skeleton and the outcome hashes from the commit
   messages.
+
+## Outcome (round 34)
+
+- 1 (Seven reports and a backlog in one agent's context): done (2f2026f): docs/friction/README.md step 2 says more
+  than about six reports and a backlog are two rounds, split by the reports' Files lines (`lead-files.ts --split`),
+  one agent writing the backlog; the CLAUDE.md line is in the round's summary, "For the lead" (process step 6).
+  There is no `friction.ts check` to list the Files lines; lead-files.ts --split does the split.
+- 2 (`friction.ts outcomes` joins "done (…)" and "done but … (carried)" into one malformed line): done (9d01f66):
+  a point with done commits and a carried part reads "done (<hashes>) but <part> (carried: <backlog> point k): ",
+  one sentence (tests/friction.test.ts); this round's own outcomes used it (the round-36-refresh report point 4).
+- 3 (The readers test forbids a registry metadata lookup as if it were a reading): done (f12279f): assumptions.ts
+  `engineAssumption(id)` (a registry entry, metadata only); `efsim assumptions` uses it in place of its own Map;
+  tests/assumption-readers.test.ts's failure message names it for metadata.

@@ -7,7 +7,8 @@
 // cooldown had them ready (`zmdlogs decisions --kind COOLDOWN`), 9 with the layers.
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { advance, apply, Attr, createContext, init, STAGE_CAST_SP_SOURCE, withStageCast, type TimelineScenario } from "@efsim/engine";
+import { advance, apply, Attr, createContext, fightModifiers, init, STAGE_CAST_SP_SOURCE, withStageCast, type TimelineScenario } from "@efsim/engine";
+import { devFixtures, unlistedModifiers, type LogFixture } from "@efsim/logs";
 import { loadGameData, readTable, STAGE_TEAM_BUFFS } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 import { enemyView } from "../packages/cli/src/enemyview.ts";
@@ -68,6 +69,16 @@ describe("a simulation against the stage's enemy", () => {
     const plain = createContext(data, base);
     for (const b of scenario.team) expect(plain.modifiers.get(b.operator)?.some((m) => m.source.startsWith("stage "))).toBe(false);
     expect(plain.comboRates).toBeUndefined();
+  });
+
+  // Round 34 (the round-36-stage report point 1): one assembly of the fight-wide modifiers, read by the timeline and
+  // by the log check's listing readings (enginecheck.ts unlistedModifiers), so a new one reaches both.
+  it("gives the timeline and the listing's readings the same fight-wide modifiers (stage.ts fightModifiers)", () => {
+    for (const b of scenario.team) expect(ctx.modifiers.get(b.operator)).toEqual(fightModifiers(data.enemies[ENEMY], scenario.options));
+    const fx = (devFixtures({ ids: ["6271"] })[0] as { fx: LogFixture }).fx;
+    expect(fx.enemy.id).toBe(ENEMY);
+    expect(unlistedModifiers(fx, data.enemies[fx.enemy.id], 1000)).toEqual([...fightModifiers(data.enemies[ENEMY])]);
+    expect(unlistedModifiers(fx, data.enemies[fx.enemy.id], 1000)).toContainEqual({ zone: "damageBonus", value: 0.5, skillType: "combo", source: "stage buff_tower_025_combo_cd_down_on_combo" });
   });
 
   it("gives 10 natural SP at each combo cast, credited to the caster", () => {

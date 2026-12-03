@@ -5,7 +5,6 @@
 
 import {
   applyBuff,
-  stageTeamModifiers,
   readingOf,
   withCurveReading,
   computeHit,
@@ -45,7 +44,7 @@ import {
 } from "@efsim/engine";
 import type { LogEffect, LogFixture, LogHit } from "./zmdlogs.ts";
 import { assumeValues, valueAssumptions, valueReads } from "./hitvalues.ts";
-import { engineCheck, engineReadings, fightTotals, logDifferences, replayTargets, stageModifiers, stageScaledKill, totalsErrors, type HitPlace, type LogDifference, type TotalsComparison } from "./enginecheck.ts";
+import { engineCheck, engineReadings, fightTotals, logDifferences, replayTargets, stageScaledKill, totalsErrors, unlistedModifiers, type HitPlace, type LogDifference, type TotalsComparison } from "./enginecheck.ts";
 import { statusesPerTarget, type TargetAssignment } from "./targets.ts";
 import { boundarySubsets, buffFile, collapseRepeats, isCorrosionBuff, kitBuffSource, kitStackCaps, logModifiers, teamPanels, withoutOwnFood, type HitCategory, type StackCap } from "./logeffects.ts";
 import { placeHits, type LoggedCast, type Placement } from "./logcasts.ts";
@@ -881,10 +880,10 @@ export function checkLog(data: GameData, fx: LogFixture, opts: CheckLogOptions =
   const caps = kitStackCaps(data, panels);
   const auras = unloggedEnemyAuras(data, fx, panels);
   const finisher = finisherModifier(data, fx.enemy.id);
-  // A stage team buff's DMG bonus (EnemyData.teamBuff: Tower 25's combo DMG), which no log lists: the listing's
-  // readings take it as the replay's do (its landing's modifiers carry it from timeline/context.ts).
+  // The fight-wide modifiers no log lists (a stage team buff's DMG bonus, Tower 25's combo DMG): the listing's readings
+  // take them as the replay's do (its landing's modifiers carry them from timeline/context.ts), both through engine
+  // stage.ts fightModifiers (enginecheck.ts unlistedModifiers).
   const enemyData = data.enemies[fx.enemy.id];
-  const stageTeam = enemyData ? stageTeamModifiers(enemyData) : [];
   // The replay's own placement where only the replay is given (LogBuffReplay.placement): one placement of the fight.
   const placement = opts.placement ?? opts.replay?.placement ?? placeHits(data, fx);
   // The hits as the replay decides their kit buffs; with `buffs: "log"`, as logged.
@@ -1064,7 +1063,7 @@ export function checkLog(data: GameData, fx: LogFixture, opts: CheckLogOptions =
         // (DamageOptions.staggered: its multiplier and the modifiers limited to Staggered enemies), not the log's ×1.3 entry.
         const staggered = c.effects.some((e) => STAGGER_BUFF.test(e.buff));
         const options = (category: HitCategory) => ({
-          crit: c.crit ? ("always" as const) : ("never" as const), staggered, modifiers: [...loggedMods(category).filter((m) => !STAGGER_BUFF.test(m.gameBuff ?? "")), ...c.extra, ...variant.modifiers, ...stageModifiers(fx, hit), ...stageTeam],
+          crit: c.crit ? ("always" as const) : ("never" as const), staggered, modifiers: [...loggedMods(category).filter((m) => !STAGGER_BUFF.test(m.gameBuff ?? "")), ...c.extra, ...variant.modifiers, ...unlistedModifiers(fx, enemyData, hit)],
         });
         const results: { assumptions: Assumption[]; r: { exact: number } }[] = reaction
           ? [{ assumptions: [], r: computeReaction(data, member.build, member.panel, target, { ...reaction, stacks: c.stacks }, options(reaction.kind)) }]

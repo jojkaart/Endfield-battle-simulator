@@ -351,6 +351,16 @@ export const ENGINE_ASSUMPTIONS: readonly EngineAssumption[] = [...SIMULATION_AS
 
 const BY_ID = new Map(ENGINE_ASSUMPTIONS.map((a) => [a.id, a]));
 
+/**
+ * The registry's entry of engine assumption `id` (its question, readings, default, checkReaders), or undefined: its
+ * metadata only, for a tool that lists readings (round 34, round 33's own report point 1: `efsim assumptions
+ * --readers` spelled a Map past tests/assumption-readers.test.ts). Never a run's reading: that is readingOf /
+ * engineReading, with the run's `assume`.
+ */
+export function engineAssumption(id: string): EngineAssumption | undefined {
+  return BY_ID.get(id);
+}
+
 /** A read of an assumption (traceReadings): its id, the reading, and whether the run's readings gave it (false: the default). */
 export interface ReadingRead {
   readonly id: string;

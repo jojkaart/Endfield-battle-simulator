@@ -13,7 +13,7 @@
 // hold-out is dropped before anything is printed of it, counted together ("already logs") so no hold-out is told apart.
 
 import { versionOfTime } from "@efsim/data";
-import { existingFixture, isHoldout } from "./screen.ts";
+import { existingFixture, isHoldout, shownBattleId } from "./screen.ts";
 
 type Json = Record<string, unknown>;
 const obj = (v: unknown): Json => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Json) : {});
@@ -188,7 +188,7 @@ export function chooseCandidates(all: readonly Candidate[], f: CandidateFilter):
 export function candidateLines(kept: readonly Candidate[], counts: CandidateCounts, opts: { readonly names?: (op: string) => string; readonly unread?: number; readonly lists?: number; readonly accountsUnknown?: boolean } = {}): string[] {
   const name = opts.names ?? ((op: string) => op);
   const out = [`${kept.length} candidate(s), most needed first (the operators seen in its profile lists: part of the team; the export has the rest). Next: zmdlogs screen --export <id…> --fetch, then zmdlogs screen <id…> --fetch on the usable ones.`];
-  for (const c of kept) out.push(`  ${c.battleId}  ${(c.boss ?? "?").slice(0, 28).padEnd(28)} ${(c.version ?? "?").padEnd(4)} ${c.durationMs !== null ? `${(c.durationMs / 1000).toFixed(0).padStart(4)} s` : "     ?"}  ${c.seen.map(name).join(", ")}`);
+  for (const c of kept) out.push(`  ${shownBattleId(c.battleId)}  ${(c.boss ?? "?").slice(0, 28).padEnd(28)} ${(c.version ?? "?").padEnd(4)} ${c.durationMs !== null ? `${(c.durationMs / 1000).toFixed(0).padStart(4)} s` : "     ?"}  ${c.seen.map(name).join(", ")}`);
   out.push(
     "",
     `From ${opts.lists ?? "?"} profile list(s): ${counts.listed} listed battle(s); left out: ${counts.known} already logs (development or hold-out), ${counts.version} another game version or undated, ${counts.length} outside the length window or without one, ${counts.with} without every --with operator, ${counts.account} over the per-account limit, ${counts.budget} over the budget.`,

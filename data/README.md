@@ -79,6 +79,18 @@ A branch that adds a table to tables.json needs step 2 in the main checkout
 before it's merged (a listed table that isn't fetched fails the load): the
 merge note says so.
 
+### Game file node types
+
+A SkillData or BuffData node's `$type` comes in two shapes: a nested data
+class, `Beyond.Gameplay.Actions.CreateBuffAction+Data, Gameplay.Beyond`
+(actions, conditions, finders), and a plain class,
+`Beyond.Gameplay.Core.DamageScaleProcessor, Gameplay.Beyond` (damage
+processors, among others). A reader matches a node by its short name,
+`nodeType(t)` / `isNodeType(node, "DamageScaleProcessor")`
+(`packages/data/src/nodeType.ts`), which reads both; never a regular
+expression or an `includes` of its own (round 34: a stage reader's first
+load failed on a matcher that knew only the `+Data` shape).
+
 ## Game versions
 
 Each log replays with the data of the game version it was played on;

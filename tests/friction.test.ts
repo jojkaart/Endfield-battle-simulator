@@ -65,6 +65,9 @@ describe("friction.ts outcomes --backlog (round 10's own report point 2)", () =>
     expect([...commitsNaming("docs/friction/2026-12-02-round-29-friction.md", log)]).toEqual([[1, ["aaa1111"]]]);
     expect([...commitsNaming("docs/friction/2026-12-02-round-31-liino.md", log)]).toEqual([[2, ["bbb2222"]]]);
     expect(outcomeSkeleton("## 1. One\n## 2. Two", 30, undefined, new Map([[2, ["aaa1111"]]]))).toBe("## Outcome (round 30)\n\n- 1 (One): \n- 2 (Two): done (aaa1111): ");
+    // Round 34 (round 33's own report point 2): done by a commit with a part carried, one sentence.
+    const carried = new Map([[2, [{ k: 3, part: "its HitTarget.how" }]]]);
+    expect(outcomeSkeleton("## 1. One\n## 2. Two", 34, { name: "b.md", carried }, new Map([[2, ["4291463"]]]))).toBe("## Outcome (round 34)\n\n- 1 (One): \n- 2 (Two): done (4291463) but its HitTarget.how (carried: b.md point 3): ");
   });
 
   // Round 31 (round 30's own report point 3): a quoted mention is an example of the convention, not a claim.

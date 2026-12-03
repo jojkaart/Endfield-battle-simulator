@@ -60,7 +60,8 @@ describe("zmdlogs candidates (candidates.ts)", () => {
     const { candidates } = joinProfiles(lists);
     const r = chooseCandidates(candidates, { version: "1.7", known: () => false });
     const text = candidateLines(r.kept, r.counts, { names: (op) => (op === LAEV ? "Laevatain" : "Si"), lists: 2 }).join("\n");
-    expect(text).toMatch(/btl_upload_aaaaaaaaaaaa {2}boss_a +1\.7 +90 s {2}Laevatain, Si/);
+    // Round 34 (the lead's note): the bare hex id, which screen and import take, and the bash guard doesn't refuse.
+    expect(text).toMatch(/^ {2}aaaaaaaaaaaa {2}boss_a +1\.7 +90 s {2}Laevatain, Si/m);
     expect(text).toMatch(/left out: 0 already logs \(development or hold-out\), 1 another game version/);
     expect(text).not.toMatch(/u1|u2|u3/);
   });

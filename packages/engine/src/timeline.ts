@@ -28,7 +28,7 @@ export { FAR_CAST_DISTANCE, followerShare, reachClass } from "./timeline/reach.t
 export { advance, memoised } from "./timeline/advance.ts";
 export { init, apply, canStartAt, pinAt, pinLanding, replayCast, replayEvent, replayStates, replayWindowCount, simulate, simulateRuns, startsNow, targetDies } from "./timeline/drivers.ts";
 export type { RotationStates } from "./timeline/drivers.ts";
-export { chanceJumpsOf, hitLandingFrames, landingPathJumps, pathElapsed, pathLandings, pathTwin, skippedHits, takenPathLandings } from "./timeline/paths.ts";
+export { chanceJumpsOf, hitLandingFrames, landingPathJumps, pathElapsed, pathLandings, pathTwin, skillPaths, skippedHits, takenPathLandings, type SkillPath } from "./timeline/paths.ts";
 export { SKILL_BUTTONS, buttonShows, buttonSkill, buttonSkills, diveOf, nextBasics, type SkillButton } from "./timeline/buttons.ts";
 export type { EventLanding, PinAt, ReplayCastOptions, TargetDeathOptions, TimelineResult, RunSpread } from "./timeline/drivers.ts";
 

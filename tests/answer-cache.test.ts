@@ -9,7 +9,7 @@ import { ENGINE_ASSUMPTIONS, traceReadings } from "@efsim/engine";
 import { readDevFixture, snapshotEntry } from "@efsim/logs";
 import { answerCache, blobId, jobFormat, treeCodeKey } from "../scripts/answer-cache.ts";
 import { ANSWER_FORMAT, JOB_FORMATS, WORKER_BLOB } from "../scripts/measure-format.ts";
-import { enemyMatches, enemyReach, kitReach, lastMovedLogs, LONG_WAIT_MS, namedLogs, narrowerLines, readingReachLine, readVariantLines, readVariants, smallMeasure, teamReaches } from "../scripts/measure.ts";
+import { decidedIn, decidedReachLine, enemyMatches, enemyReach, kitReach, lastMovedLogs, LONG_WAIT_MS, namedLogs, narrowerLines, readingReachLine, readVariantLines, readVariants, smallMeasure, teamReaches } from "../scripts/measure.ts";
 
 const dirs: string[] = [];
 const temp = (tag: string) => {
@@ -120,6 +120,16 @@ describe("a reading variant's logs", () => {
 
   it("says what it measured as counts and assumption ids", () => {
     expect(readingReachLine(["window-reaction"], 106, 5, 1, 0)).toBe("its readings (window-reaction) are read by the plain run of 5 of 106 log(s): measured on those (1 of them hold-outs, counted only), the other 101 the plain tree's (a reading never read runs the very same replay and check)");
+  });
+
+  // Round 34 (the round-36-error-kinds report point 1): a constant's variant on the logs with the decisions it guards.
+  it("--only-decided: a log is measured where its plain run has such a line, or no record of it", () => {
+    expect(decidedIn({ TAILKEPT: 2 }, { "TAILKEPT:fight-end": 2 }, ["TAILKEPT:rounds"])).toBe(false);
+    expect(decidedIn({ TAILKEPT: 2 }, { "TAILKEPT:rounds": 1, "TAILKEPT:fight-end": 1 }, ["TAILKEPT:rounds"])).toBe(true);
+    expect(decidedIn({ TAILKEPT: 2 }, undefined, ["TAILKEPT:rounds"])).toBe(true);
+    expect(decidedIn({ SKIP: 1 }, {}, ["TAILKEPT"])).toBe(false);
+    expect(decidedIn({ SKIP: 1 }, {}, ["TAILKEPT", "SKIP"])).toBe(true);
+    expect(decidedReachLine(["TAILKEPT:rounds"], 129, 12, 2, 0)).toBe("--only-decided TAILKEPT:rounds: measured on the 12 of 129 log(s) whose plain run has such a decision line (2 of them hold-outs, counted only), the other 117 the plain tree's: the variant's code is assumed to act only through those decisions (a constant read elsewhere is under-measured)");
   });
 
   // Round 33 (the round-35-several-targets report point 1): every other reading of what the named logs' plain run read.

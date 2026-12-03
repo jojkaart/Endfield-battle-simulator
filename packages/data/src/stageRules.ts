@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { Attr, ELEMENTS, Slot, type ArtsElement, type EnemyBreakPhase, type EnemyStatusRules, type Element, type SkillType, type SpKind, type StageTeamBuff } from "@efsim/engine/core";
 import { DataError } from "./errors.ts";
 import { DECORATE_BITS } from "./skillCompile.ts";
+import { isNodeType, nodeType } from "./nodeType.ts";
 import { arr, at, get, num, obj, str } from "./fields.ts";
 import { parseJsonExact } from "./json.ts";
 import { readTable, sourceDir, type SourceName } from "./sources.ts";
@@ -54,7 +55,7 @@ export interface StageBornBuffEffects {
 }
 
 type Obj = Record<string, unknown>;
-const typeOf = (o: Obj): string => /\.([A-Za-z]+)\+/.exec(String(o["$type"] ?? ""))?.[1] ?? "";
+const typeOf = (o: Obj): string => nodeType(o["$type"]);
 
 function readBuff(source: SourceName, id: string): Obj | undefined {
   const file = join(sourceDir("rmxlinux"), "Json", "BuffData", `${id}.json`);
@@ -395,7 +396,7 @@ export function loadStageTeamBuffs(source: SourceName, aliases: Readonly<Record<
       const procs = ((dm["damageProcessors"] ?? []) as Obj[]).filter((p) => p["isEnable"] !== false);
       const mask = masks[0];
       const proc = procs[0];
-      if (masks.length !== 1 || !mask || mask["checkType"] !== 2 || procs.length !== 1 || !proc || !String(proc["$type"]).includes(".DamageScaleProcessor,") || proc["zoneName"] !== "NormalCalcZone" || proc["side"] !== 0) fail("its damage modifier isn't one DamageScaleProcessor (NormalCalcZone, side 0) on one decorate mask (checkType 2)");
+      if (masks.length !== 1 || !mask || mask["checkType"] !== 2 || procs.length !== 1 || !proc || !isNodeType(proc, "DamageScaleProcessor") || proc["zoneName"] !== "NormalCalcZone" || proc["side"] !== 0) fail("its damage modifier isn't one DamageScaleProcessor (NormalCalcZone, side 0) on one decorate mask (checkType 2)");
       const skillType = (Object.entries(DECORATE_BITS) as [string, number][]).find(([k, bit]) => k !== "finalStrike" && bit === (mask as Obj)["mask"])?.[0] as SkillType | undefined;
       if (skillType === undefined) fail(`decorate mask ${String((mask as Obj)["mask"])}: not one skill type's bit`);
       damage = { skillType: skillType as SkillType, value: param(keyOf((proc as Obj)["addition"]), "the DMG bonus") };
