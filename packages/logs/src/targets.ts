@@ -373,7 +373,10 @@ export function assignTargets(fx: Pick<LogFixture, "severalTargets">, inputs: re
   let unnamed = ids === "landings" ? Math.max(-1, ...inputs.flatMap((x) => landingIds(x.landing))) + 1 : 0;
   for (const { x } of order) {
     const { hit, landing, frame, units } = x;
-    const used = landing ? (twins.get(landing)?.get(hit.t) ?? new Set<number>()) : new Set<number>();
+    // A landing reaches each target once: its logged hits at other ms too (a twin the placement took a flush or a
+    // projectile's flight later: logcasts.ts placeWith `later`; e2dbb1c97dd6 11.86 / 12.25 s, Typhoeus's Power Shot on
+    // both Heavy Rams, both read on one).
+    const used = landing ? new Set([...(twins.get(landing)?.values() ?? [])].flatMap((s) => [...s])) : new Set<number>();
     const alive = targets.filter((t) => t.alive).sort((a, b) => b.last - a.last);
     const canNew = alive.length < atOnce && (!fromStart || targets.length < atOnce);
     const pinned = fixed?.get(hit);

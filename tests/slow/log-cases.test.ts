@@ -3,8 +3,9 @@
 // suite's wall time and ran near the timeout under load. `npm run test:logs` runs them.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { checkLog, readLogFixture } from "@efsim/cli";
+import { checkLog, logBuffReplay, readLogFixture } from "@efsim/cli";
 import { loggedCastFates, replayView } from "@efsim/logs";
+import { placeHits } from "../../packages/logs/src/logcasts.ts";
 
 const data = loadGameData();
 const fixtureFile = (path: string) => readLogFixture(new URL(`../../fixtures/${path}`, import.meta.url).pathname);
@@ -86,5 +87,22 @@ describe("V2: periodic damage keeps its applier's attacker side (takeAtkSnapshot
     const quantified = { ...fx, hits: fx.hits.map((h) => (h.t >= 49418 && !h.effects.some((e) => e.buff === atk.buff) ? { ...h, effects: [...h.effects, atk] } : h)) };
     const ticks = checkLog(data, quantified, { buffs: "log" }).filter((v) => v.hit.event === "buff_common_burning_status");
     expect(ticks.map((v) => [v.hit.t, v.kind])).toEqual([[66004, "match"], [67447, "match"], [68449, "match"]]);
+  });
+});
+
+// From tests/combustion-ticks.test.ts (round 36: two d572 replays, 75 s once tailCuts took 16 rounds).
+describe("Rossi's bleed takes its ATK again at each tick (tick-snapshot)", () => {
+  /** The plain verdicts of a fight's hits of one event, under readings (the defaults with none). */
+  const plainAt = (path: string, event: RegExp, assume: Record<string, string> = {}): Map<number, boolean> => {
+    const fx = fixtureFile(path);
+    const vs = checkLog(data, fx, { replay: logBuffReplay(data, fx, placeHits(data, fx), { assume }) }).filter((v) => event.test(v.hit.event));
+    return new Map(vs.map((v) => [v.hit.t, v.kind === "match" && v.class === "plain"]));
+  };
+
+  it("d572: the ticks after Camille's weapon ATK ended lack it from the tick after the next", () => {
+    const last = plainAt("pending/zmdlogs-d5720d9ceb94.json", /^buff_chr_0028_wulfa_normal_bleed$/);
+    for (const t of [27792, 29782, 30739, 31732, 32788, 33829]) expect(last.get(t)).toBe(true);
+    const application = plainAt("pending/zmdlogs-d5720d9ceb94.json", /^buff_chr_0028_wulfa_normal_bleed$/, { "tick-snapshot": "application" });
+    expect([29782, 30739, 31732, 32788, 33829].filter((t) => application.get(t))).toEqual([]);
   });
 });

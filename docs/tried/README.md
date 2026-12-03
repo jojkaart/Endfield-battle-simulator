@@ -200,3 +200,5 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-02-batch-tiebreak-reverse.diff](2026-12-02-batch-tiebreak-reverse.diff): two operators' hits at one logged
   ms the Stagger bars don't order land the higher operator ID first (schedule.ts TIEBREAK); dropped: 13 better, 19
   worse, 13 mixed (00ae plain 706 → 728, but 1b17 orders one pair both ways: no static order fits; round 35 order).
+- [2026-12-03-tail-end-zero.diff](2026-12-03-tail-end-zero.diff): tailCuts' `fight-end` guard off (TAIL_END_MS 0);
+  dropped: the hold-outs' cast-tail kind unmoved, one hold-out and 92b4 worse (round 36 error kinds).

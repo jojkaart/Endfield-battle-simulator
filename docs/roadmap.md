@@ -330,7 +330,11 @@ below ([review-2026-10.md](review-2026-10.md)).
   against its HP (scripts/probes/targets/target-hp.ts), 7b54's 47 s combo's Edge (a press after a carried death is no
   Initial Stroke: Si's `death_linkline`, applied after the merge; 7b54 −9.5%, an offset undone); done round 35 a
   buff's applying hit on the target that had it, shielded-targets `casts` and Camille's move no battle cast (7b54 plain
-  160 → 187, −9.5 → +2.3%; the HP check in the greedy assignment dropped); next 7b54's 48.06 s final and 25.77 s
-  Inksoul burst, an assignment that searches (9c6e's 79.85 s pair).
+  160 → 187, −9.5 → +2.3%; the HP check in the greedy assignment dropped); done round 36 a basic cast's Final Strike
+  logged again on the second enemy a twin (e2db, aff7: the row's cast tail 3.36 → 1.85%, offsets undone); next 7b54's
+  48.06 s final and 25.77 s Inksoul burst, an assignment that searches (9c6e's 79.85 s pair), e2db's 32.73 s burst.
+- **The hold-outs' one-sided kinds** (round 36, open-problems "The hold-outs' one-sided kinds"): killing statuses
+  cast (hold-out kind 1.04 → 0.12%), 16 tail-cut rounds; next the hold-outs' other cast tail (1.36%), unseen in the
+  development logs: a Da Pan or Antal log at the next refresh.
 - **Standing lists** (details): log check leads, kit values from the data,
   engine, food, process.
