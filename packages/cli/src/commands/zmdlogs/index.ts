@@ -12,6 +12,7 @@ import decisions from "./decisions.ts";
 import kitLanes from "./kitlanes.ts";
 import listing from "./listing.ts";
 import raw from "./raw.ts";
+import buffs from "./buffs.ts";
 import targets from "./targets.ts";
 
-export const SUBCOMMANDS: readonly Subcommand[] = [landings, counterfactuals, record, cooldowns, candidates, holds, targets, decisions, kitLanes, listing, raw];
+export const SUBCOMMANDS: readonly Subcommand[] = [landings, counterfactuals, record, cooldowns, candidates, holds, targets, decisions, kitLanes, listing, raw, buffs];

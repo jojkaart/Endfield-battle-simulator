@@ -16,7 +16,6 @@ import {
   awayView,
   stretchedCastsView,
   battleIdOf,
-  buffsView,
   burstsView,
   CLOCK_KINDS,
   clocksView,
@@ -103,7 +102,7 @@ import { mergedOptions } from "./zmdlogs/subcommand.ts";
  * subcommand goes in one of the two (tests/zmdlogs-cli.test.ts checks every subcommand of the usage is in one).
  */
 export const REPLAYING = new Set(["hits", "check", "timing", "bursts", "statuses", "fit-build", "offsets", "replay", "stops", "totals", "stagger", "differences", "groups", "assumed", "boundaries", "clock", "ramp", "clocks", "worldtime", "away", "stack", "followups", ...SUBCOMMANDS.filter((s) => s.replaying).map((s) => s.name)]);
-export const NOT_REPLAYING = new Set(["list", "which", "screen", "import", "refresh", "reactions", "placement", "scales", "find-scales", "casts", "instances", "census", "buffs", "lanes", "ends", "control", "cadence", ...SUBCOMMANDS.filter((s) => !s.replaying).map((s) => s.name)]);
+export const NOT_REPLAYING = new Set(["list", "which", "screen", "import", "refresh", "reactions", "placement", "scales", "find-scales", "casts", "instances", "census", "lanes", "ends", "control", "cadence", ...SUBCOMMANDS.filter((s) => !s.replaying).map((s) => s.name)]);
 
 export default command({
   name: "zmdlogs",
@@ -448,11 +447,7 @@ The log itself (query.ts; no replay of buffs; every view takes ids such as 0c14 
                                           only after)
                 [--list]                  Each item with its nearest near item
                 [--fixtures-from <file>] [--dir multi]  Logs listed in a file; the multi-target logs instead
-  efsim zmdlogs buffs [fixture…]          Every listed game buff over the logs (default: every verified and pending
-                                          development log) with the team kit buffs it stands for (gameBuff, loggedAs,
-                                          affixes; or an engine status; or none), its sources, whose hits list it
-                                          ("only on its source's own hits": a weapon's team buff), values
-                [--buff <regex>] [--operator <op>]  Only buffs matching; only buffs from or of these operators
+
   efsim zmdlogs lanes <fixture> [--buff <regex>]  Each run of a listed buff (one per source and since): since,
                                           first and last listed hit, the next hit of its hitters that doesn't list
                                           it, values (since is the lane's start as logged: a refresh may move it)
@@ -826,17 +821,14 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       if (values["by-damage"]) return damageClockView(data(), logs, kitBuff, { assume, verbose: values.verbose, progress });
       return clockView(data(), logs, kitBuff, assume);
     }
-    if (sub === "census" || sub === "buffs" || sub === "cadence") {
+    if (sub === "census" || sub === "cadence") {
       const named = args.slice(1);
       const ids = [...named, ...(values["fixtures-from"] !== undefined ? readFileSync(values["fixtures-from"], "utf8").split("\n").map((l) => l.replace(/#.*/, "").trim()).filter(Boolean) : [])];
       const dirs = logDirs(values.dir);
       const withOps = sub === "cadence" ? operators : [];
       const logs = devFixtures({ ...(ids.length ? { ids } : {}), ...(dirs ? { dirs } : {}), ...(withOps.length ? { withOperators: withOps } : {}) });
       const which = ids.length ? logs.map((d) => d.short).join(" ") : `every ${dirs ? dirs.join(" and ") : "verified and pending"} development log`;
-      if (sub === "buffs") {
-        if (values.buff.length > 1) throw new Error("zmdlogs buffs takes one --buff <regex>");
-        return buffsView(data(), logs, { ...(values.buff[0] !== undefined ? { buff: new RegExp(values.buff[0]) } : {}), operators });
-      }
+
       if (sub === "cadence") {
         if (operators.length !== 1 || values.event === undefined) throw new Error("zmdlogs cadence takes one --operator <op> and --event <regex>");
         return cadenceView(data(), logs, operators[0] as string, new RegExp(values.event));
