@@ -28,7 +28,10 @@ describe("00ae's 47.07 s INT lasers", () => {
   it("gives each of the five logged hits a landing, the final the replay's final", () => {
     const logged = fx.hits.flatMap((h, i) => (h.event === "buff_chr_0032_lizhiyan_combo_skill_seal_finisher_wisd" && h.t > 47000 && h.t < 47800 ? [{ h, i }] : []));
     expect(logged.length).toBe(5);
-    const hits = logged.map(({ h }) => replay.landing(h)?.hitId);
+    const hits = logged.map(({ h }) => {
+      const x = replay.landing(h);
+      return x && "hitId" in x ? x.hitId : undefined;
+    });
     expect(hits).toEqual(["laser", "laser", "laser", "laser", "laser_final"]);
   });
 });
