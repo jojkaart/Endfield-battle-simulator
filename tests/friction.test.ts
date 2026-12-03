@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { carriedFrom, carry, carryLists, commitsNaming, missingFiles, outcomeSkeleton, pairsOf, points, unparked, unparkedText, withoutNumbers, wrap, type Unparked } from "../scripts/friction.ts";
+import { carriedFrom, carry, carryLists, commitsNaming, filesOf, missingFiles, outcomeSkeleton, pairsOf, points, sizeReport, SPLIT_POINTS, unparked, unparkedText, withoutNumbers, wrap, type Unparked } from "../scripts/friction.ts";
 
 const report = ["# A report (2026-11-23)", "", "Task: x.", "", "## 1. First thing.", "", "- **What happened:** a.", "- **From:** round 4.", "", "## 2. Second", "- **What happened:** b.", "", "## What worked well", "", "Fine."].join("\n");
 
@@ -180,6 +180,22 @@ describe("friction.ts carry --lists (round 16's own report point 1)", () => {
     expect(withoutNumbers("Round 9's points 1 and 3 (full", [2])).toBeNull();
     const three = backlog.replace("Round 9's points:", "Round 9's points 2 and 3 (full text in x.md):").replace("- 2. A kit value.", "- 2. A kit value.\n- 3. No twin test.");
     expect(carryLists(three, "docs/friction-done/b.md", [], [], ["A kit value"])).toContain("Round 9's point 3 (full text in x.md):");
+  });
+});
+
+// Round 35 (the round-34-friction report point 1): the split rule counts numbered points, not reports.
+describe("friction.ts size", () => {
+  it("counts each report's points, totals them and says one round or two", () => {
+    const wrapped = ["## 1. A", "- **Files:** scripts/a.ts,", "  scripts/b.ts.", "- **Why it helps:** x.", "## 2. B", "- **Needs:** packages/logs."].join("\n");
+    expect(filesOf(points(wrapped)[0] as ReturnType<typeof points>[number])).toBe("scripts/a.ts, scripts/b.ts.");
+    expect(filesOf(points(report)[0] as ReturnType<typeof points>[number])).toBe("");
+    const out = sizeReport([{ name: "r.md", text: report }, { name: "b.md", text: wrapped }], true);
+    expect(out).toContain("  2 points  r.md");
+    expect(out).toContain("      1. A\n         Files: scripts/a.ts, scripts/b.ts.");
+    expect(out).toContain("Files: (none)");
+    expect(out).toContain("  4 points in all: at most 15, one round");
+    const many = Array.from({ length: SPLIT_POINTS + 1 }, (_, i) => `## ${i + 1}. P\n- **Files:** x.`).join("\n");
+    expect(sizeReport([{ name: "m.md", text: many }])).toContain("16 points in all: more than 15, two rounds");
   });
 });
 

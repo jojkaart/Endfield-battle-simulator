@@ -33,12 +33,18 @@
 //   node scripts/friction.ts check <report.md…>
 //     the numbered points without a `**Files:**` line (a backlog's: `**Needs:**`), which the lead splits a round by
 //     (round 13's own report point 1); exit 1 when any. tests/friction.test.ts runs it over docs/friction/.
+//   node scripts/friction.ts size [<report.md…>] [--files]
+//     a round's size in numbered points (round 35, the round-34-friction report point 1: four reports of nineteen
+//     points ran one context out): each report's and backlog's count (default every open one in docs/friction/), the
+//     total, and whether it is one round or two (more than SPLIT_POINTS points: split by the Files lines, `node
+//     scripts/lead-files.ts --split`); --files adds each point's title and its **Files:** (a backlog's **Needs:**)
+//     line, for the split.
 //
 // All print to stdout and write nothing.
 
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { basename, dirname, resolve } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { printHelp } from "./usage.ts";
@@ -450,11 +456,40 @@ export function missingFiles(text: string): number[] {
   return points(text).filter((p) => !p.body.some((l) => /^- \*\*(Files|Needs):\*\* \S/.test(l))).map((p) => p.n);
 }
 
+/** More numbered points than this (the open reports' and the backlog's) are two rounds (docs/friction/README.md step 2). */
+export const SPLIT_POINTS = 15;
+
+/** A point's `**Files:**` (a backlog's `**Needs:**`) text, its wrapped lines joined; "" without one. */
+export function filesOf(p: Point): string {
+  const at = p.body.findIndex((l) => /^- \*\*(Files|Needs):\*\*/.test(l));
+  if (at < 0) return "";
+  const out = [(p.body[at] as string).replace(/^- \*\*(Files|Needs):\*\*\s*/, "")];
+  for (const l of p.body.slice(at + 1)) {
+    if (!/^\s+\S/.test(l)) break;
+    out.push(l.trim());
+  }
+  return out.join(" ");
+}
+
+/** `size`: each file's point count, the total, and one round or two (more than SPLIT_POINTS); `files`: each point's Files line. */
+export function sizeReport(reports: readonly { readonly name: string; readonly text: string }[], files = false): string {
+  const lines: string[] = [];
+  let total = 0;
+  for (const r of reports) {
+    const ps = points(r.text);
+    total += ps.length;
+    lines.push(`${String(ps.length).padStart(3)} point${ps.length === 1 ? " " : "s"}  ${r.name}`);
+    if (files) for (const p of ps) lines.push(`      ${p.n}. ${p.title}\n         Files: ${filesOf(p) || "(none)"}`);
+  }
+  lines.push(`${String(total).padStart(3)} points in all: ${total > SPLIT_POINTS ? `more than ${SPLIT_POINTS}, two rounds: split them by the Files lines (node scripts/lead-files.ts --split; --files lists them), one agent each, one writing the backlog` : `at most ${SPLIT_POINTS}, one round`} (docs/friction/README.md step 2)`);
+  return lines.join("\n");
+}
+
 function main(argv: readonly string[]): number {
   const { values, positionals } = parseArgs({
     args: [...argv],
     allowPositionals: true,
-    options: { commits: { type: "string" }, round: { type: "string" }, start: { type: "string" }, label: { type: "string" }, backlog: { type: "string" }, lists: { type: "boolean" }, park: { type: "string" }, drop: { type: "string", multiple: true }, unpark: { type: "string", multiple: true }, "from-add": { type: "string", multiple: true }, "close-part": { type: "string", multiple: true } },
+    options: { files: { type: "boolean" }, commits: { type: "string" }, round: { type: "string" }, start: { type: "string" }, label: { type: "string" }, backlog: { type: "string" }, lists: { type: "boolean" }, park: { type: "string" }, drop: { type: "string", multiple: true }, unpark: { type: "string", multiple: true }, "from-add": { type: "string", multiple: true }, "close-part": { type: "string", multiple: true } },
   });
   const [cmd, ...rest] = positionals;
   if (cmd === "outcomes" && rest.length) {
@@ -498,7 +533,13 @@ function main(argv: readonly string[]): number {
     }
     return bad ? 1 : 0;
   }
-  process.stderr.write("usage: node scripts/friction.ts outcomes <report.md…> [--round n] [--backlog <new backlog.md>] [--commits <range>] | carry <backlog.md> <n,…> [--start k] [--label text] [--from-add n=text]… [--lists [--park n,…] [--drop text]… [--unpark text]… [--close-part words=sentence]…] | check <report.md…>\n");
+  if (cmd === "size") {
+    const dir = resolve(ROOT, "docs/friction");
+    const files = rest.length ? rest : readdirSync(dir).filter((f) => f.endsWith(".md") && f !== "README.md").sort().map((f) => join(dir, f));
+    process.stdout.write(`${sizeReport(files.map((f) => ({ name: basename(f), text: readFileSync(f, "utf8") })), values.files === true)}\n`);
+    return 0;
+  }
+  process.stderr.write("usage: node scripts/friction.ts outcomes <report.md…> [--round n] [--backlog <new backlog.md>] [--commits <range>] | carry <backlog.md> <n,…> [--start k] [--label text] [--from-add n=text]… [--lists [--park n,…] [--drop text]… [--unpark text]… [--close-part words=sentence]…] | check <report.md…> | size [<report.md…>] [--files]\n");
   return 2;
 }
 
