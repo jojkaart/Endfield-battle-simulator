@@ -72,7 +72,8 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   (tests/assumption-readers.test.ts). A simulation reading the log
   check reads on its own path names those functions
   (EngineAssumption.checkReaders; `efsim assumptions --readers` lists
-  every site).
+  every site); a registry entry's metadata: `engineAssumption(id)`,
+  never a reading.
 - `packages/logs` (`@efsim/logs`): log import and the log check.
 - `packages/cli`: one module per command in `src/commands/<name>.ts`
   (usage lines, options, run), listed in `src/commands/index.ts`.
@@ -127,7 +128,9 @@ After a
 change to the engine's timing rules (packages/engine/src/timeline/, kit
 timing): `npm run smoke` (under 2 min: kit tests, loop searches, the
 owner's rules check, the examples) before premerge; an example that stops
-playing: `npm run -s efsim -- repair examples/<file> --write`. A kit or
+playing: `npm run -s efsim -- repair examples/<file> --write`; a fight
+against one enemy for a stage or enemy test: `efsim examples --against
+<enemy> [--count combo]`. A kit or
 engine change's team numbers: `node scripts/team-ab.ts --base <ref>` (an
 identity check first: the 32-seed runs only when a team's own fight
 changed; it prints the table). A
@@ -187,7 +190,9 @@ those logs' plain run read, one plain run, a line per reading at the
 end: a default kept by an argument a later change broke moves a log
 there) for several in one run
 instead of chained measures (each also against the same code without it;
-`--set <file>:<CONST>=<value>` for a constant's value, also as a variant),
+`--set <file>:<CONST>=<value>` for a constant's value, also as a variant;
+`--only-decided <KIND[:detail]>,…`: the variant only on the logs whose
+plain run has those decisions),
 `--split files|commits|hunks` for which part of a batch moved which log
 (no `--base`: HEAD for a working tree with changes, the merge base with
 main for a clean one, refused on main's commit; a variant run prints the logs whose hidden holds it placed again: a
@@ -216,7 +221,8 @@ before measuring a rule change, `node scripts/tried.ts --touching
 scripts/tried.ts new <slug> -- <files>` keeps one (its `Base:` line;
 `--commits <base>..<ref>`: a committed change, its Base the base; `node
 scripts/tried.ts run <diff> [--with <view.diff>] -- <efsim args>` runs a
-view on that base), never `git diff >` over
+view on that base; `new <slug> --set <file>:<CONST>=<v>` and `run --set
+…`: a constant's value as the diff, no edit of the tree), never `git diff >` over
 an existing name; a stale one: `node scripts/tried.ts refresh <diff>`
 makes it again on HEAD or names the conflicting files),
 and run `snapshots:update` once for the final commit (`-- --costs` only
@@ -238,7 +244,9 @@ owner:id [fixture…] --by-damage` (an unlisted buff's end from its
 holder's damage, against the replay's; `--verbose` each hit), `clocks`
 (each clock's lateness by stop kind; `--fit`: per combo, per episode or
 a share; `--around break`; `--json`), `replay <fixture> --sp` (each SP
-grant's source, each spend; TOPUP: a cast the replay's SP couldn't pay),
+grant's source, each spend; TOPUP: a cast the replay's SP couldn't pay;
+`--sp --summary` over fixtures or `--all`: per fight, the TOPUP casts and
+SP),
 `replay <fixture> --windows <operator>` (a combo's windows: what opened
 or refreshed each and by what, an event its cooldown kept out, each
 press with the window it found, the logged press and the hits at its
@@ -330,7 +338,9 @@ cast's own landing), `node scripts/cli-ab.ts <ref> --hits-zones <fixture>`
 the events that fired them), `holds <fixture> --steps <from>-<to>` (the
 hidden holds' per-frame steps); `efsim gamedata enemy <enemy|fixture>`
 (an enemy's tables and its stage's text, with a stage's candidate buffs
-by their keys: read it first for a stage log), `zmdlogs targets
+by their keys: read it first for a stage log; each stage param "read"
+by its reader or NOT READ; `gamedata stages --census`: every unread
+param over the development logs), `zmdlogs targets
 <fixture>` (a several-targets fight's targets as spans: first and last
 hit, kill, hits and who dealt them, shields broken; `--against
 <id>=<r>`: two assignments matched by kill and span, the hits that
@@ -425,7 +435,9 @@ buff's blackboard; `gamedata enemy` then says "modelled".
 ## Worktrees and sub-agents
 
 In a git worktree (sub-agents' `.claude/worktrees/…`), run
-`node scripts/setup-worktree.ts` once (no `source`, no `EFSIM_DATA_DIR`): it
+`node scripts/setup-worktree.ts` once (no `source`, no `EFSIM_DATA_DIR`;
+it prints the worktree's commit against main's: a worktree behind its
+brief's base merges `--ff-only <base>` first): it
 links the worktree's own packages, which the CLI refuses to run without.
 Vitest does it itself; the game data is found in the main checkout. After
 a merge that changes the data gitlinks or `packages/data/versions.json`,
@@ -596,7 +608,10 @@ fixtures/pending/, then its several-targets screen (a kill short of the
 end beside status twins or a total over Max HP: mark the fixture
 `severalTargets` before any check is read) and its offsets screen: a
 candidate the round doesn't fit goes on the fixture's `openOffsets` with
-why, no code edit), `node
+why, no code edit; the fixture's hand-written fields: `node
+scripts/fixture-fields.ts <fixture> <spec.json>`; the first-checks
+table: `node scripts/first-checks.ts [--from <measure dir>]
+<fixture…>`), `node
 scripts/holdout-split.ts draw --seed <date> <new fixtures…>` before any
 check is read (two counts), then `snapshots:update` (it runs the tests over
 every development log when one is new).
@@ -650,7 +665,10 @@ that slowed it down, and how to make future agents' work easier, written to
 are there). When about five unprocessed reports have collected, launch one
 sub-agent to read them, deduce the overall improvements and implement them,
 then move the reports to [docs/friction-done/](docs/friction-done/README.md)
-(docs/friction/ only holds what still needs doing). A tooling round may add
+(docs/friction/ only holds what still needs doing). More than about six
+reports and a backlog are two rounds: split them by the reports' Files
+lines (`node scripts/lead-files.ts --split`), one agent each, one of
+them writing the backlog. A tooling round may add
 a snapshot key that only describes, when snapshots:update says "keys added
 only" and "No log's verdicts moved"; its summary names the keys. The new
 backlog: `node scripts/friction.ts carry <backlog> <n,…|none> --lists
@@ -662,7 +680,8 @@ report's point by its slug ("the round-31-arcane report point 2", "round
 
 ## Data and reference code
 
-- Game data comes from the submodules under `data/`; see
+- Game data comes from the submodules under `data/` (a node's `$type`
+  by `nodeType` / `isNodeType`, @efsim/data: both shapes); see
   [data/README.md](data/README.md). Don't copy their data into this repo.
   The submodules pin the newest kept version; older kept versions sit in
   the pins cache (node_modules/.cache/efsim/pins/), fetched by `node
