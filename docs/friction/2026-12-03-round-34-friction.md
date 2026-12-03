@@ -48,6 +48,21 @@ branch is the round's worktree branch.
 - **Files:** scripts/bash-guard.ts, CLAUDE.md (the lead's).
 - **Why it helps:** the refused form is named before it's tried.
 
+## 4. A new packages/logs/src file's lead-files family surfaced only in premerge
+
+- **What happened:** the round's first premerge (25 minutes) failed on one test: tests/lead-files.test.ts "puts
+  every file of the family directories in a family or in NO_FAMILY with why", for the new
+  packages/logs/src/stagereads.ts. `npm run lint:changed` and the touched tests had passed; the fix was one entry in
+  scripts/lead-files.ts's `views` family, then a second premerge.
+- **Cause:** the test scans the source directories (no import of the new file), so `vitest related` never finds it,
+  and lint:changed's REGISTRY_CHECKS run tests/fixture-data.test.ts and assumption-readers for packages/logs/src/
+  but not lead-files. The same shape as round 28's fixture-data miss.
+- **Suggestion:** lint:changed runs tests/lead-files.test.ts (about a second) whenever a file was added under a
+  family directory (`git diff --diff-filter=A` against main); or every source-scan test is listed once with the
+  trees it scans, and lint:changed reads that list.
+- **Files:** scripts/lint-changed.ts (REGISTRY_CHECKS), tests/lead-files.test.ts.
+- **Why it helps:** the miss shows up in seconds instead of after a 25-minute premerge.
+
 ## What worked well
 
 - `measure --logs <three>` outside the lock answered "did castassembly's skillPaths move the logs it places" in a
