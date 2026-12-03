@@ -2,7 +2,8 @@
 
 Task: round 38's lead 1 (trigger and entity hits held into a combo's slow-down) and lead 2 (Liino's one-sided share),
 on branch worktree-agent-aa8d8de9303f4ba6a from 778220a. Found Si's combo starts 8 frames late (batched slashes),
-fixed with logcasts.ts ownSlowdownBatchFrame; added engine assumption fight-opening; one advance.ts fix.
+the fix held back (docs/tried/2026-12-03-si-batched-combo-starts.diff); added engine assumption fight-opening; one
+advance.ts fix.
 
 ## 1. A worse log's cause took one cli-ab run each, by hand, for seven logs
 

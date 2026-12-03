@@ -585,7 +585,7 @@ reading resamples it for the timeline (createContext) and the log tools' stop li
 withCurveReading). Simulations read it too.
 
 - `middle`: measured again 2026-12-03 (round 38, with Si's combo starts from their batched slashes:
-  logcasts.ts ownSlowdownBatchFrame; scratch/measure/2026-12-03T19-35-45's variant 1) against `guess`: verified plain
+  docs/tried/2026-12-03-si-batched-combo-starts.diff; scratch/measure/2026-12-03T19-35-45's variant 1) against `guess`: verified plain
   78.9 → 76.7%, development 85.1 → 84.0% (13 better, 24 worse), hold-out 76.3 → 75.4%. Si's casts 8 frames earlier
   didn't make a later ramp fit, though db87's Laevatain (pressed 0.12 s before Si's combo at 40.90 s, her frame-13 hit
   logged at 42.00 s) and 6a02's Corrosion (a tick ahead at Si's slashes) ask for the world held longer there
@@ -601,7 +601,7 @@ first half, not after its end nor before its start (scripts/probes/combo-hold/ed
   earlier pending 67.3 → 66.4%
 - `plateau-0.6`: (the world keeps combo-curve's: 0.01 to 40%); about 2.4 frames more on a 24-frame combo, in
   proportion to its length
-- `4f`: measured again 2026-12-03 (round 38, Si's combo starts from their batched slashes;
+- `4f`: measured again 2026-12-03 (round 38, on Si's combo starts from their batched slashes, docs/tried/2026-12-03-si-batched-combo-starts.diff;
   scratch/measure/2026-12-03T19-35-45's variant 2) against `none`: verified plain 78.9 → 78.1%, development 85.1 →
   85.0% (6 better, 14 worse), hold-out 76.3 → 76.2%, earlier pending 86.8 → 85.6%
 - `plateau-0.7`: measured 2026-12-03 (the same run's variant 3) against `none`: verified plain 78.9 → 78.6%,

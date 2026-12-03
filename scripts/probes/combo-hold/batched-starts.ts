@@ -6,7 +6,7 @@
 // landings after the slow-down's end give (their median, the reference), for casts whose first landing the log batches
 // with the cast's next landing of its key (one ms) and for the others; and the placed start against the reference.
 // A batch inside the slow-down dated by its first slot puts the cast late (Si's combo: slashes at frames 14, 17, 20,
-// 23 at one ms, "300 200 100 0"); logcasts.ts ownSlowdownBatchFrame dates it by its latest slot.
+// 23 at one ms, "300 200 100 0"); docs/tried/2026-12-03-si-batched-combo-starts.diff dates it by its latest slot.
 import { loadGameData } from "@efsim/data";
 import { FPS } from "@efsim/engine";
 import { castTimeStops, devFixtures, placeHits } from "@efsim/logs";

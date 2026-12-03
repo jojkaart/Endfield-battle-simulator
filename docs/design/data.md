@@ -922,7 +922,8 @@ detail):
   resumes, at the batch's latest landing (round 38: Si's slashes at frames
   14–23 at one ms in 53 of her 60 isolated combos, and her combo's cast
   event with them, +0.67 s median); placed from the batch's first slot her
-  casts came 8 frames late (logcasts.ts `ownSlowdownBatchFrame`).
+  casts came 8 frames late (docs/tried/2026-12-03-si-batched-combo-starts.diff:
+  held back until the world's hold at her combo fits).
   World time between two moments: `efsim zmdlogs worldtime`. The spacing
   at one moment (the gap to the moments before and after it): `zmdlogs
   lanes` beside each end, `zmdlogs ends` per moment (round 16).

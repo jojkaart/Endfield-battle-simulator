@@ -234,27 +234,29 @@ her combo explosion 9, Tangtang's riot spouts 47, Rossi's bleed 16, Liino's voll
    docs/journal/2026-12-03-11-round-38-slow-downs-si-s-batched-combo-slashes-the-fight-s.md): Si's combos were placed
    8 frames late.** Her slashes at frames 14, 17, 20 and 23 land inside her 24-frame slow-down and the log writes
    them at one ms as the world resumes (53 of her 60 isolated development combos; her cast event with them, +0.67 s
-   median lag), and the placement dated the batch by its first slot. Dated by its latest (logcasts.ts
-   ownSlowdownBatchFrame): batched first − reference 273 → −5 ms (scripts/probes/combo-hold/batched-starts.ts; the
-   later slashes fit: c83c 82.13 s, frame 23 at 82.94 s, before the old stop's end). ad7f's explosion pairs (11.30 s
-   against 11.49 s); 2ffa's is still 1–2 frames before her stop. Measured with the round's advance.ts fix (a tail
-   cut's detached landing a hold moved past it): development 8 better, 7 worse, 3 mixed (plain 85.0 → 85.1%);
-   hold-out 7 better, 3 worse, 3 mixed (plain 76.1 → 76.3%). **Ruled out:** a series paired out of order (item 1);
+   median lag), and the placement dates the batch by its first slot. **Held back** (tried:
+   docs/tried/2026-12-03-si-batched-combo-starts.diff): dated by its latest slot, batched first − reference 273 → −5 ms
+   (scripts/probes/combo-hold/batched-starts.ts; the later slashes fit: c83c 82.13 s, frame 23 at 82.94 s, before the
+   old stop's end), ad7f's explosion pairs (11.30 s against 11.49 s; 2ffa's is still 1–2 frames before her stop); but
+   on main at f3b624c development plain 86.1 → 86.0%, hold-out mismatch 8.8 → 8.9%, |damage error| 3.6 → 3.7%: its
+   losses (below) read well only with the late stop. Kept from it: advance.ts drops a tail cut's detached landing a
+   hold moved past the cut (c83c's Si final). **Ruled out:** a series paired out of order (item 1);
    the deep phase as a pause of the log only (other operators' logged hits in an isolated combo's deep phase: Kay 8
    of 37 stops, Wulfgard 7 of 19, the others next to none: scratch count over `castTimeStops`); a later combo curve
-   or a longer operator hold for every combo, re-measured on Si's corrected starts (combo-curve `middle`,
+   or a longer operator hold for every combo, re-measured on top of the held-back rule (combo-curve `middle`,
    combo-operator-hold `4f`, `plateau-0.7`: each worse, docs/design/assumptions.md). **Not built:** a pairing window
    reaching back from a logged hit inside a slow-down to the stop's start (it would pair them and hide the timing).
-   **Still possible:** the world held longer at Si's combo than the curve says (db87 41.04 s: Laevatain's battle skill
-   pressed at 40.78 s, before Si's combo at 40.90 s, its frame-13 hit logged at 42.00 s, which the curve fits only
-   from 41.53 s, so her Yinglung Edge layer is lost, 11 slashes plain → ×0.945; 6a02's and c7dd's Corrosion a tick
-   ahead or behind at hits near Si's combos; both read well with the old late stop); Arcane's lasers beside Si's and
+   **Still possible:** the world held longer at Si's combo than the curve says (under the held-back rule, db87 41.04
+   s: Laevatain's battle skill pressed at 40.78 s, before Si's combo at 40.90 s, its frame-13 hit logged at 42.00 s,
+   which the curve fits only from 41.53 s, so her Yinglung Edge layer is lost, 11 slashes plain → ×0.945; 6a02's and
+   c7dd's Corrosion a tick ahead or behind at hits near Si's combos; both read well with the late stop); Arcane's lasers beside Si's and
    Ardelia's combos 0.37–0.63 s before the log (f978 50.68 s; Ardelia's projectile at frame 20 batched with other
    operators' hits); Kay's combo stops hold 18 of the 68 stop twins (a travel time of her frame-16 hit?); a combo's
    slow-down reaching entities some frames before its listed start ("The enemy's clock": landings 0–200 ms before a
    stop's start on time); the combo's window-opening event itself late (2ffa: Si's window opened by a Cryst
-   infliction at 13.70 s). **Next check:** a Si-only curve (her 24-frame slow-down) against db87 and 6a02, and
-   scripts/probes/combo-hold/edges.ts split into entity hits and cast landings.
+   infliction at 13.70 s). **Next check:** a Si-only curve (her 24-frame slow-down) against db87 and 6a02 with the
+   tried diff applied (`measure --patch`), and scripts/probes/combo-hold/edges.ts split into entity hits and cast
+   landings.
 3. **Single cases, open:** 2495 58.17 s, Kay's Nature burst from her bash at 54.70 s, held through her own
    ultimate's stop (54.83–57.30 s; burst-stops `all`, b7b3's evidence): the log has none from that infliction (the next
    at 59.03 s, from her 58.00 s hit). **Ruled out:** a newer infliction of the element replacing a pending burst (of
@@ -1937,7 +1939,7 @@ projectiles before the fight's first logged hit). 2ca3, 8bca, 1cd1, 1d91 and af7
 beats: 30 of 38 behind Typhoeus (Σ 3.58), 3 behind Arcane, 3 behind Zhuang Fangyi, 1 behind Perlica; her twin-like
 beats (4 replay-only, 4 log-only behind Typhoeus, ±0.5) are timing, not reach. Round 38's lead 1 (hits held into a
 combo's slow-down) explains little of it: 11 of the 73 stop twins are hers (8 volleys, 3 beats, held into Kay's,
-Liino's own, Typhoeus's and Avywenna's combos: scripts/probes/onesided/stop-twins.ts), and round 38's rule (Si's
+Liino's own, Typhoeus's and Avywenna's combos: scripts/probes/onesided/stop-twins.ts), and round 38's held-back rule (Si's
 batched combo starts) moves none of them. **Weighed, not
 built: an exemption** for a follower's projectile out of reach (the owner: her distance to the enemy, which no log
 records), as the general reason "a replay-only hit whose effects the log also lacks" (the several-targets agent's
