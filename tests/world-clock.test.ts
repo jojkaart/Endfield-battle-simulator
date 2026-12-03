@@ -54,7 +54,10 @@ describe("zmdlogs worldtime with the replay's clock (fc63)", () => {
     expect(row).toBeDefined();
     const [w, own, held] = (/world ([\d.]+) \| ([\d.]+) \| ([\d.]+)/.exec(row as string) as RegExpExecArray).slice(1).map(Number) as [number, number, number];
     expect(own - w).toBeGreaterThan(1.5);
-    expect(Math.abs(held - 4)).toBeLessThan(0.2);
+    // Round 38: under `window-reaction` press (the default) 0.52 s more hidden holds are placed (Lizhiyan's Corrosion
+    // ramp 80.40–95.14 s, 6 replay steps against the log's 7, drops this series as a bound: the 84.13 s same-ms
+    // order), held 4.19 → 4.26 s.
+    expect(Math.abs(held - 4)).toBeLessThan(0.3);
     expect(() => seriesClockView(data, fx, replay, { event: /no_such_event/ })).toThrow(/no a tick series of holds\.ts HOLD_SERIES/);
   });
 

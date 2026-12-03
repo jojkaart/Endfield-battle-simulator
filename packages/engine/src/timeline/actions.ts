@@ -232,7 +232,11 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
           const count = engineReading(ctx.scenario, "combo-window-count") === "latest" ? eventCountOf(e) : Math.max(eventCountOf(e), open && open.until >= frame ? open.count : 0);
           // …and what the latest event that opened or refreshed it was (Antal's combo repeats it: assumed, the data overwrites it).
           const source = seen ?? (open && open.until >= frame ? open.source : undefined);
-          st = { ...st, comboWindow: { ...st.comboWindow, [key]: { from: frame, until, count, ...(source ? { source } : {}), ...(a.whileBuff ? { whileBuff: a.whileBuff } : {}) } } };
+          // …and, where that event was a reaction read by its own element, the infliction it consumed (casting.ts: a
+          // press at the reaction's instant reads that one).
+          const consumedSource = seen ? eventSourceOf(e) : undefined;
+          const differs = consumedSource !== undefined && JSON.stringify(consumedSource) !== JSON.stringify(seen);
+          st = { ...st, comboWindow: { ...st.comboWindow, [key]: { from: frame, until, count, ...(source ? { source } : {}), ...(differs ? { consumedSource } : {}), ...(a.whileBuff ? { whileBuff: a.whileBuff } : {}) } } };
         }
         break;
       }

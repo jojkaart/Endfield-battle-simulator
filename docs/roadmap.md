@@ -92,6 +92,9 @@ below ([review-2026-10.md](review-2026-10.md)).
   89–110 s stretch (2026-11-28: no stage factor; the Nature stacks after
   Arcane's 80.40 s Corrosion went to Typhoeus's Power Shots in the game, to
   a replay-only Arcane burst refreshing her WILL buff in the replay); done
+  2026-12-03 (round 38) `window-reaction` `press` the default with the same-instant rule (development |damage
+  error| 1.4 → 1.1%; c28e +4.9 → +1.1%); next fc63's 84.13 s same-ms order (her array before Typhoeus's power
+  shot), 2495's Solidification, test 33; done
   2026-11-28: Liino's song beats by the controlled operator's reach
   (`follower-reach` `logged`: 0.84 ranged, 0.51 far as Typhoeus, 0.91 close
   play; `reachShare` the user's own); next a log of Liino beside a melee

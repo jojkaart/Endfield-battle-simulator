@@ -1189,8 +1189,13 @@ is worse in three (beff, 6a02, c7dd). 2026-12-03, round 37: the three apart fit 
 the press; a reaction gives the element it applied, but one at the press's own instant the infliction it consumed"
 (beff 68.85 s and e30b 11.25 s: Corrosion at the press's ms, the touch Cryo; c28e 80.13 s: its press 226 ms after the
 Corrosion, the touch Nature); measured over every log it is better (development plain 84.9 → 86.0%), held back for the
-lead (docs/tried/2026-12-03-window-reaction-same-instant.diff). The simpler case below still decides consumed against
-applied for a reaction well before the press. Still ready.)
+lead (docs/tried/2026-12-03-window-reaction-same-instant.diff). 2026-12-03, round 38: adopted as the engine's default
+(`window-reaction` `press`, a reaction within 10 frames of the placed cast giving the infliction it consumed). The
+instant's bound isn't the press's logged ms: 6a02's touch gave Cryo with her press logged 510 ms after the Corrosion,
+2495's its own Cryo with the press at the Solidification's ms; 17 presses in 15 logs sit 1–9 frames (consumed) or
+17–42 frames (applied) after their reaction, by the replay's placement from the touch. Two things only the screen
+shows would settle it: the simpler case below (a reaction well before the press: applied, the engine says), and the
+same with her combo pressed the instant the reaction's number shows (consumed, the engine says). Still ready.)
 **How:** Will > Intellect. A teammate applies Cryo (opening the window),
 then a Heat hit consumes it (Solidification: the enemy now has none),
 then a third teammate applies Electric (a new infliction, which opens the
@@ -3356,7 +3361,7 @@ by hitting it, and when the first unshielded slug dies (another loses its shield
 the stage unshields the next slug.
 **Reply, e.g.:** `119: +20 when I break one; nothing at the start or after a kill`.
 
-### 120. Gloomwald's Rage's opening shield: what takes a stack? (ready, if you play Tower 19, Construct File: Geist - Brutal, or Hard 32; lower priority: one boss)
+### 120. Gloomwald's Rage's opening shield: what takes a stack? (partly answered 2026-12-03: basic attacks; the rest ready, if you play Tower 19, Construct File: Geist - Brutal, or Hard 32; lower priority: one boss)
 
 **Why:** the boss (eny_0127_bigents) starts every fight behind a number shield: 3 stacks in Tower 19 (the stage text's
 "3 shield stack(s)"), 4 in Hard 32, 5 elsewhere, and while it holds every hit deals 0. The game data
@@ -3370,6 +3375,17 @@ the rule.
 the boss; then one ultimate; then basic-attack until a Final Strike. Note each drop.
 **Predictions:** the data: one stack per cast (an ultimate's many hits take one), one per Final Strike, nothing for
 the other basic attacks. If an ultimate takes several, the shield counts hits, not casts.
+**Answered (the owner, 2026-12-03):** of the basic attacks, only the Final Strike takes a stack (the data's
+reading). Still open: whether a battle skill, combo or ultimate takes one stack per cast or one per hit.
+**The owner's memory (2026-12-03), not yet against this boss:** Typhoeus's hovering arrows (after his battle skill)
+take one stack per arrow, five with a full set. Gloomwald's Rage's data has no path for them: an aerial shot is an
+enhanced basic attack (decorate 128, not the skills' 8960) and no Final Strike, so by the data it takes none. Only the
+slugs' shields (buff_eny_0129_slwood_numshield, _first, _hdg033) have a Typhoeus path: per hit, in hovering mode
+(buff_chr_0034_typhoea_floatingmode), not a Final Strike, with buff_chr_0034_typhoea_selfstory_markbuff on him, a
+buff no fetched file gives (his story's?). So the memory may be a slug's (Hard 33 or his story). The one Gloomwald's
+Rage log with Typhoeus (1cd1, Hard 32) doesn't decide it: he only starts basic attacks after the first logged hit.
+**Next time against Gloomwald's Rage with Typhoeus:** open with his battle skill and the hovering arrows only, and
+note the shield number after each arrow.
 **Reply, e.g.:** `120: battle skill −1, ultimate −1, Final Strike −1`.
 
 ## Results
@@ -3381,6 +3397,8 @@ the other basic attacks. If an ultimate takes several, the shield counts hits, n
 - 2026-12-01 (the owner): 114 Kay's Picnic Snacks and talent 2's Picnic Waffle each give SP when picked up
   (`kay-pickups` default `all`, the waffle built; back to `none` the same day: the owner, rarely picked up at once,
   a detour that pauses basic attacks); how many are eaten and when wasn't answered.
+- 2026-12-03 (the owner): 120, in part: of the basic attacks, only the Final Strike takes a stack of Gloomwald's
+  Rage's opening shield (the data's decorate mask 2097152); whether a skill takes one per cast or per hit is open.
 - 2026-12-02 (the data, round 33): 119 the team's hits emptying a Hard 33 slug's 3 stacks give 20 SP, again after a
   burrow restores them; the stage's unshielding (at the start, and passed on at that slug's death) gives none (the
   slug's own BuffData, stageRules.ts loadNumberShieldRules).
