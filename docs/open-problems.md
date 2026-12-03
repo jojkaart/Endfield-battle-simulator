@@ -382,6 +382,9 @@ a8fc 226 (−0.5%), e2db 167 (−4.6%); the other nine as above. What they show,
    ("Tangtang, Last Rite and Kay: what round 31 left").
 7. **Arcane's 25db ultimate lasers** at 53.03 s replay-only against 54.83 s log-only (±0.4%), beff 120.27 s and c77c
    73.42 s combo seals log-only (−0.3, −0.7%): placements.
+8. **Four new overlapping ultimate pairs as placed** (tests/logcasts-stops.test.ts's list): 2ffa Arcane 55.7 s /
+   Last Rite 56.4 s, b657 Rossi 30.8 s / Gilberta 31.2 s, cb92 Last Rite 119.5 s / Tangtang 119.8 s and Tangtang
+   60.4 s / Arcane 61.2 s; not looked into (scripts/probes/placement/ult-overlap.ts prints each pair's evidence).
 
 **For the error-kinds agent's question (listed, not sent):** replay-only **cast tails**: e2db 12.73 s Typhoeus
 floating_attack5 burst (+5.51%) and 21.60 s attack3 wave2 (+0.28%); c28e 21.00–23.87 s Tangtang's battle skill (spout1
