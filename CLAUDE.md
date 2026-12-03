@@ -68,7 +68,10 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   docs/design/assumptions.md (no cache rebuild, no team-ab for its
   prose). Every reader takes the run's readings through `readingOf`
   (`@efsim/engine`), never a default of its own
-  (tests/assumption-readers.test.ts).
+  (tests/assumption-readers.test.ts). A simulation reading the log
+  check reads on its own path names those functions
+  (EngineAssumption.checkReaders; `efsim assumptions --readers` lists
+  every site).
 - `packages/logs` (`@efsim/logs`): log import and the log check.
 - `packages/cli`: one module per command in `src/commands/<name>.ts`
   (usage lines, options, run), listed in `src/commands/index.ts`.
@@ -76,7 +79,9 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   `docs/design/<topic>.md`. `node scripts/check-links.ts` (a test runs it)
   checks that relative doc links resolve.
 - A module split is a move: `node scripts/split-module.ts <file.ts> --to
-  <new.ts>=<name>,… [--dry-run]` (it adds the new files to their
+  <new.ts>=<name>,… [--dry-run]` (`--copy <name>,…`: a helper the moved
+  code reads, copied instead of exported; a split whose files import
+  each other is refused unless `--allow-cycle`; it adds the new files to their
   source's lead-files families; `--reexport` beside another agent's
   files: no importer changes, the original re-exports the moved names
   until the merge), then `npm run measure -- --base HEAD`
@@ -93,7 +98,9 @@ After that milestone, a `dev` branch takes over the role `main` has now.
 The tool is only useful if its numbers are right. Keep tests up to date and
 passing with every change. Follow the architectural principles in
 [docs/design.md](docs/design.md#architectural-principles). A verdict
-exemption (an `UnquantifiedReason`) cites an example; a round that
+exemption (an `UnquantifiedReason`) cites an example;
+tests/exemption-examples.test.ts re-runs each example (a new reason
+adds its own); a round that
 touches it re-runs the example first (round 34: the killing-blow
 exemption's 4e5e example had fit exactly for months).
 
@@ -171,7 +178,10 @@ an open reading, `--variant <id>=<r>` (repeatable; `--variant-patch
 <diff>`, repeatable, for several patches on one base, one base run;
 `--plain-from <dir>` reuses an earlier variant run's plain tree for the
 same code, readings and logs, `--trust-plain` across a new reading's
-branch) for several in one run
+branch; `--variants-read-by <logs>`: every other reading of each reading
+those logs' plain run read, one plain run, a line per reading at the
+end: a default kept by an argument a later change broke moves a log
+there) for several in one run
 instead of chained measures (each also against the same code without it;
 `--set <file>:<CONST>=<value>` for a constant's value, also as a variant),
 `--split files|commits|hunks` for which part of a batch moved which log
@@ -199,7 +209,8 @@ replay's rolls: where the log decides them they come from it (choices.ts,
 before dropping it;
 before measuring a rule change, `node scripts/tried.ts --touching
 <file>[:<function>]` lists the tried diffs that touch it, and `node
-scripts/tried.ts new <slug> -- <files>` keeps one (its `Base:` line; `node
+scripts/tried.ts new <slug> -- <files>` keeps one (its `Base:` line;
+`--commits <base>..<ref>`: a committed change, its Base the base; `node
 scripts/tried.ts run <diff> [--with <view.diff>] -- <efsim args>` runs a
 view on that base), never `git diff >` over
 an existing name; a stale one: `node scripts/tried.ts refresh <diff>`
@@ -246,13 +257,17 @@ replay's landings against their logged hits by kind, `--firings
 counterfactual explains a window's off hits), `record <fixture>` (a
 recording buff's bursts hit by hit), `cooldowns <fixture…|--all>` (each
 pair of a skill's casts with its slack), `decisions --kind K,…` /
-`--counts`, `decisions --kind ROLL` (the chance draws the log doesn't
+`--counts` (a MADE line names the replayedSkill rule that chose the
+skill), `decisions --kind ROLL` (the chance draws the log doesn't
 decide: measure names the moved logs whose rolls a change re-dealt),
 `efsim gamedata text <operator|id>` (an entry's texts in English),
 `totals --side log|replay --several` (the several-target fights' own
 ranking),
 `totals --all --side log|replay` (what is still one-sided), `efsim
-gamedata curve <id> --frame n` (a dilation's curve), `holds --dropped --all`,
+gamedata curve <id> --frame n` (a dilation's curve), `gamedata dilations
+--targeted` (every BuffData TimeDilationAction with its targets),
+`zmdlogs buffs --buff <re>` (each listed buff's kit buffs, their zones
+and its own BuffData attributes), `holds --dropped --all`,
 `holds <fixture> --against <id>=<r>` (which units and bounds a reading
 moved: the rule or the placement?), `away
 <fixture…|--all>` (an away stretch's clocks: a pause or a phase), `hits
@@ -265,7 +280,8 @@ each failed condition),
 `replay` (TAILKEPT: a tail a guard kept), `decisions <fixture>
 --why-kept` (per kept tail, the replay with it cut: which logged hits
 lose their landing, those first, LOST; `--top n`, 0 all), `hits <fixture…> --layers <owner:id>` (a layered kit
-buff: the log's count, the replay's, the value's), `statuses <fixture>
+buff: the log's count, the replay's, the value's; `--by-cast`: per
+consuming cast; "listing n": read from the listing), `statuses <fixture>
 --inflictions` (a stack's arrival per target), `statuses --controls
 <fixture…|--all>` (each control status, and whether it froze), `hits
 <fixture…> --targets` (the check's target against the replay's),
@@ -312,7 +328,9 @@ hidden holds' per-frame steps); `efsim gamedata enemy <enemy|fixture>`
 (an enemy's tables and its stage's text, with a stage's candidate buffs
 by their keys: read it first for a stage log), `zmdlogs targets
 <fixture>` (a several-targets fight's targets as spans: first and last
-hit, kill, hits and who dealt them, shields broken, each target's logged
+hit, kill, hits and who dealt them, shields broken; `--against
+<id>=<r>`: two assignments matched by kill and span, the hits that
+moved; each target's logged
 damage against the fixture's `severalTargets.hp`: a pair off by + and −
 the same amount had hits swapped between them; without an `hp`, `node
 scripts/probes/targets/target-hp.ts [fixture…]`, a killed target's sum
@@ -505,7 +523,8 @@ complex to verify"):
   <command>` (`--history [hours]`: what the queue's waits were spent
   behind; `--by-kind`: by waiter kind and the kind running meanwhile;
   `--kind single` for a single-threaded job: up to three run
-  side by side), one job per wrap, never a batch script, never inside
+  side by side; a short job runs beside one other short job only once
+  that one is past 3× its estimate), one job per wrap, never a batch script, never inside
   `timeout`: a queue behind premerges and test suites (measure and
   `--kind short` jobs run beside long ones), an estimated wait and a
   heartbeat on stderr, `--status` shows it (and what a measure queued
