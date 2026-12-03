@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { advance, apply, Attr, createContext, init, STAGE_CAST_SP_SOURCE, withStageCast, type TimelineScenario } from "@efsim/engine";
 import { loadGameData, readTable, STAGE_TEAM_BUFFS } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
+import { enemyView } from "../packages/cli/src/enemyview.ts";
 
 const data = loadGameData();
 const ENEMY = "eny_0048_hvybow_tower025";
@@ -41,6 +42,10 @@ describe("the stage team buffs in the data", () => {
       }
     }
     expect(Object.entries(stages).filter(([, s]) => s.enemyIds.includes(ENEMY)).map(([id]) => id).sort()).toEqual(tower25);
+  });
+
+  it("`gamedata enemy` says it is modelled, with its numbers (the round-36-refresh report point 1)", () => {
+    expect(enemyView(data, ENEMY)).toContain("  stage team buff (modelled: packages/data stageRules.ts loadStageTeamBuffs): buff_tower_025_combo_cd_down_on_combo: combo DMG +0.5 (damageBonus zone, engine stage.ts stageTeamModifiers); each combo cast: 10 natural SP, a layer of buff_tower_025_combo_cd_down on the team (attribute 100 +0.04, at most 40)");
   });
 });
 
