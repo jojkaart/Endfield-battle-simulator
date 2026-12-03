@@ -457,8 +457,11 @@ export function formatRecord(r: HitRecord, json: boolean, reading: "primary" | "
   const pct = (e: number | null | undefined) => (e === null || e === undefined ? "-" : `${(100 * e).toFixed(1)}%`);
   const log = reading === "log" ? `  log reading ${r.logReading ?? "-"}  ${pct(r.logError)}` : "";
   const z = zones && r.landing ? `  ${zoneWords(r)}` : "";
+  // A status hit's stacks (consumed: a Crush's, a Breach's; round 33, the round-35-freezes report point 2: the count
+  // was found only as the record's landing.hitId, `physical:4`).
+  const stacks = r.landing?.reaction ? `  ${r.landing.reaction.kind} stacks ${r.landing.reaction.stacks}` : "";
   const target = r.target ? `  T${r.target.index}${r.target.how === "fits" ? "" : ` (${r.target.how})`}${r.target.replay !== undefined && r.target.replay !== r.target.index ? ` ≠ replay T${r.target.replay}` : ""}${r.target.landing !== undefined && !r.target.landing.includes(r.target.index) ? ` ≠ landing ${r.target.landing.map((t) => `T${t}`).join("+")}` : ""}${r.target.drop.length ? ` without ${r.target.drop.join(", ")}` : ""}${r.target.kills ? " killed" : ""}` : "";
-  return `${basename(r.fixture).replace(/\.json$/, "")}  t=${r.t}${target}  ${r.operator}  ${r.event}  ${r.class}  logged ${r.value}  predicted ${r.predicted ?? "-"}  ${pct(r.error)}${log}${r.unknown ? `  (${r.unknown})` : ""}${z}`;
+  return `${basename(r.fixture).replace(/\.json$/, "")}  t=${r.t}${target}  ${r.operator}  ${r.event}  ${r.class}  logged ${r.value}  predicted ${r.predicted ?? "-"}  ${pct(r.error)}${stacks}${log}${r.unknown ? `  (${r.unknown})` : ""}${z}`;
 }
 
 /**

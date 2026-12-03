@@ -53,7 +53,10 @@
 // report point 5): `node scripts/typecheck-scratch.ts scratch/x.ts` (the repository's compiler options, the file's own
 // errors) before trusting its numbers. logBuffReplay returns { replay, replayed, runs } (LogBuffReplay; the BuffReplay is
 // `.replay`), and takes its options as one object: `logBuffReplay(data, fx, { assume: { "hidden-holds": "none" } })`
-// (`placement` among them when you have one).
+// (`placement` among them when you have one). Its traced fields (traces, statusTraces, triggerTraces, stackTraces,
+// windowTraces) are empty unless asked for: `trace: ["window:<operator>", "buff:<owner:id>", …]` (round 33, the
+// round-34-kay report point 2). `replay.landing(hit)` covers placed hits only: a status hit's landing (its stacks
+// consumed) is in `hitsOf`'s records (round 33, the round-35-freezes report point 2).
 
 import { loadGameData } from "@efsim/data";
 import { checkLog, devFixtures, engineHits, logBuffReplay, loggedSkillInstances } from "@efsim/logs";

@@ -89,7 +89,13 @@ export interface BuffReplay {
   optionsAt(operator: string, frame: number): ReturnType<typeof runOptionsAt> | null;
   /** What the replay knows of a logged cast (placed: logcasts.ts), or why it knows nothing. */
   castFacts(cast: Pick<LoggedCast, "operator" | "skillId" | "start" | "kind">): ReplayCastFacts | { readonly unknown: string };
-  /** A logged hit's landing in the replay (its damage, modifiers and LandingFacts), or why there is none. */
+  /**
+   * A logged hit's landing in the replay (its damage, modifiers and LandingFacts), or why there is none. The
+   * placement's hits only: a status hit (a reaction, a Crush, a Breach, a Combustion tick) is paired with the replay's
+   * status event by statuspairs.ts, not placed, so it reads "a hit the placement doesn't place" here; its landing is
+   * the hit record's (`hitsOf(data, fixture)`'s `landing`, its `reaction.stacks` the stacks consumed; `zmdlogs hits
+   * --kind crush` prints them; round 33, the round-35-freezes report point 2).
+   */
   landing(hit: LogHit): LandedHit | { readonly unknown: string };
   /**
    * Why a logged hit's pinned landing never landed (landingWatch: the step that dropped it and its likeliest cause, or
@@ -180,7 +186,12 @@ export interface BuffReplay {
   readonly triggerTraces: readonly TriggerTrace[];
   /** With ReplayOptions.trace `stack:<owner:stack>`: each change of a kit stack's value, step by step (`zmdlogs replay --trace-stack`). */
   readonly stackTraces: readonly StackTrace[];
-  /** With ReplayOptions.trace `window:<operator>`: each change of its combo windows, their triggers and its skills' ready frames, step by step (`zmdlogs replay --windows`). */
+  /**
+   * With ReplayOptions.trace `window:<operator>`: each change of its combo windows, their triggers and its skills' ready
+   * frames, step by step (`zmdlogs replay --windows`). Empty without that trace, as every traced field here is (round
+   * 33, the round-34-kay report point 2: a census read it untraced and found "no kept-out event" everywhere): pass
+   * `trace: team.map((b) => \`window:${b.operator}\`)`.
+   */
   readonly windowTraces: readonly WindowTrace[];
   /**
    * The slow-downs the replay's timeline applied (frames; a reset's cut and a path's ends and jumps in them), beside the
