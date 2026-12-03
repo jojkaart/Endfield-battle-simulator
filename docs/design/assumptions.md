@@ -375,6 +375,19 @@ not by simulations.
   −20.6%, plain 202 → 200; 6339 −10.4 → −14.1%, plain 113 → 114: both fights under-predicted, their log-only −38% and
   −26% the other side's; the landings gone had cancelled part of it)
 
+## fight-opening
+
+Read only by the log check's replay and totals (packages/logs enginecheck.ts openingAway: the replay's
+TimelineScenario.enemyAway, fightTotals' left-out landings), not by simulations (round 38, 2026-12-03).
+
+- `there`: (the replay until 2026-12-03) the development logs' replay-only landings before their fight's first logged
+  hit: 64, Σ 1.83% of their fights' logged totals (scratch count over `zmdlogs totals --all --json`), Liino's most
+  (her battle skill's projectiles 24 landings 0.72%, her stance's first volley 20 landings 0.24%: 9847, 1cd1, 8bca,
+  9d9b, d7fb), then Si's ultimate in 9c0b (0.50%, pressed before its first hit at 13.27 s) and casts placed early
+  (db87's Camille ultimate, "cast head")
+- `absent`: the log records every hit that lands, and Liino's volley tick checks CheckSquadInFight before it launches
+  (buff_chr_0035_liino_normalskill_spelllnfliction_extraattack); measured below
+
 ## status-pairing
 
 The game's bursts and ticks land 0.55–0.85 s later than the replay's about half the time (a stop starting 0–300 ms

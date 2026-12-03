@@ -82,6 +82,15 @@ export const REPLAY_ASSUMPTIONS: readonly EngineAssumption[] = [
     },
   },
   {
+    id: "fight-opening",
+    question: "Is the enemy there before the log's first hit (casts pressed as the fight opens, their landings due before anything is logged)?",
+    default: "there",
+    readings: {
+      there: "yes: every replay landing from frame 0 counts (the replay until 2026-12-03)",
+      absent: "no: up to 0.15 s before the first logged hit (enginecheck.ts KILL_EDGE_MS) the replay's enemy is away and the totals leave its landings there out, as in an enemy-away stretch under `absent` (the log records every hit that lands; Liino's stance volley checks CheckSquadInFight)",
+    },
+  },
+  {
     id: "status-pairing",
     question: "Which of the replay's status landings (Arts Bursts, reactions, Combustion ticks, physical statuses) stands for a logged status hit?",
     default: "check",

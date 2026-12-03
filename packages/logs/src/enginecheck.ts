@@ -998,7 +998,10 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
   const keptGaps = keepsKillGaps(fx, c.replay.assume) ? gapsWithTargetsLeft(fx, killGaps(fx)) : [];
   // Against number-shielded targets, the landings the replay put on a shielded one are left out (shielded-targets).
   const shielded = shieldedTargets(fx, c.replay.assume) !== null;
+  // Before the fight opens (replay assumption fight-opening `absent`): no landing there dealt damage.
+  const opening = openingAway(fx, readingOf(c.replay.assume, "fight-opening"));
   const isAway = (frame: number) =>
+    (opening !== null && frame <= opening.to) ||
     away.some((w) => (awayEdge === 0 ? frame > Math.round((w.from * 30) / 1000) && frame < Math.round((w.to * 30) / 1000) : (frame * 1000) / 30 > w.from + awayEdge && (frame * 1000) / 30 < w.to - awayEdge)) ||
     keptGaps.some((w) => (frame * 1000) / 30 > w.from + KILL_EDGE_MS && (frame * 1000) / 30 < w.to - KILL_EDGE_MS);
   // With the replay's enemy away too (enemy-away `absent`), the frames the enemy leaves at: each stretch's first hit's.
@@ -1207,6 +1210,21 @@ export function stageScaledKill(data: GameData, fx: LogFixture): boolean {
   const total = fx.hits.reduce((s, h) => s + h.value, 0);
   const factor = Math.round((total / max) * 100) / 100;
   return factor >= 1 && Math.abs(total - factor * max) <= STAGE_KILL_NEAR * total;
+}
+
+/**
+ * The frames before the fight opens where the replay's enemy is away (replay assumption fight-opening `absent`): from
+ * frame 0 to KILL_EDGE_MS before the log's first hit (a landing logged with it may come a few frames sooner in the
+ * replay); null under `there` or where that leaves no frame. The log records every hit that lands, so a landing due
+ * before its first hit found no one: pending/zmdlogs-984748cfa662.json, Liino's battle skill pressed at 2.13 s, its
+ * projectiles due 2.53–2.67 s and its stance's first volley at 4.43 s, the first logged hit Gilberta's at 6.85 s
+ * (her volley's tick checks CheckSquadInFight first: buff_chr_0035_liino_normalskill_spelllnfliction_extraattack).
+ */
+export function openingAway(fx: Pick<LogFixture, "hits">, reading: string | undefined): { readonly from: number; readonly to: number } | null {
+  if (reading !== "absent" || fx.hits.length === 0) return null;
+  const first = Math.min(...fx.hits.map((h) => h.t));
+  const to = Math.round(((first - KILL_EDGE_MS) * FPS) / 1000);
+  return to >= 0 ? { from: 0, to } : null;
 }
 
 /** Whether a reading of engine assumption enemy-away leaves the away stretches' landings out of the totals. */
