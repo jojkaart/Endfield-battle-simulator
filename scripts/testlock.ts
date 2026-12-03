@@ -28,6 +28,11 @@
 // queued meanwhile waited for every step of every premerge in the queue); a quick short job (expected QUICK_MS or less
 // by the history: team-ab's identity check, smoke, a merge's related tests) counts as arriving QUICK_HEAD_START
 // earlier; `--status` lists the tickets in the order the lanes are expected to start them (runSchedule).
+// Round 33 (the round-35-several-targets report point 3: a probe queued as `short`, expected 2 min, held the side lane
+// 15 min while three measures waited behind it; the history's 601 of 1754 min of waits were short jobs behind short
+// jobs): a short job running past OVERRUN_FACTOR × its expected time (and OVERRUN_MIN_MS) lets the next short job start
+// beside it in a second side-lane slot (its own flock, <lock>.short2, which premerge, test suites and exclusive jobs
+// take too); never more than two short jobs at once. `--status` names the overrun.
 // Tickets of dead processes (or of an earlier boot: a container restart) are pruned by whoever reads the queue.
 // While waiting, a heartbeat line on stderr every HEARTBEAT_MS says who holds the lock and for how long, how many are
 // ahead and the estimated wait (from the durations of earlier runs of the same jobs: <lock>.history.jsonl).
@@ -81,6 +86,19 @@ export interface Ticket {
   readonly exclusive?: true;
   /** Its expected run time when queued (expectedMs, ms): a quick short job goes ahead of longer ones (QUICK_MS). */
   readonly expected?: number;
+  /** A short job's side-lane slot once claimed: 2 beside an overrunning short job (shortLock2), else absent (the first). */
+  readonly slot?: 2;
+}
+
+/** A short job past this many times its expected run time lets another start beside it (round 33). */
+export const OVERRUN_FACTOR = 3;
+/** …and past this long at least (ms): a two-minute measure that takes six is no overrun worth a second slot. */
+export const OVERRUN_MIN_MS = 6 * 60_000;
+
+/** Whether a running short job has run past its expected time enough to let another short job start beside it. */
+export function overrunning(t: Ticket, now: number): boolean {
+  if (t.kind !== "short" || t.claimed === undefined) return false;
+  return now - t.claimed > Math.max(OVERRUN_FACTOR * (t.expected ?? DEFAULT_MS.short), OVERRUN_MIN_MS);
 }
 
 /**
@@ -142,9 +160,10 @@ const singleSlots = (order: readonly Ticket[]) => (order.some((t) => !mainLane(t
  * the main lane (short jobs left out: one running holds only the side lane, which premerge and test suites then wait
  * for); a single-threaded job when only single-threaded jobs are ahead of it in the main lane, fewer than its slots
  * (singleSlots); a short job when it is the first short job, none is running, and the main lane's head is a long job, a
- * single-threaded one with at most one running (or none).
+ * single-threaded one with at most one running (or none). With `now` (the waiters and runSchedule pass it), a short job
+ * may also start beside one running short job that is overrunning (round 33); without, never beside another.
  */
-export function mayGo(order: readonly Ticket[], mine: Ticket): boolean {
+export function mayGo(order: readonly Ticket[], mine: Ticket, now?: number): boolean {
   if (mine.kind === "single") {
     const mains = order.filter(mainLane);
     const at = mains.findIndex((t) => same(t, mine));
@@ -158,7 +177,8 @@ export function mayGo(order: readonly Ticket[], mine: Ticket): boolean {
     return !takesSideLane(mine) || !order.slice(0, order.findIndex((t) => same(t, mine))).some((t) => !mainLane(t) && t.claimed === undefined);
   }
   const shorts = order.filter((t) => !mainLane(t));
-  if (shorts.some((t) => t.claimed !== undefined && !same(t, mine))) return false;
+  const running = shorts.filter((t) => t.claimed !== undefined && !same(t, mine));
+  if (running.length > 1 || (running.length === 1 && (now === undefined || !overrunning(running[0] as Ticket, now)))) return false;
   const first = shorts.find((t) => t.claimed === undefined) ?? shorts[0];
   if (!first || !same(first, mine)) return false;
   if (order.some((t) => mainLane(t) && t.claimed !== undefined && !shortMayJoin(t, order))) return false;
@@ -218,7 +238,7 @@ export function runSchedule(order: readonly Ticket[], history: readonly Past[], 
       started = false;
       const q = queueOrder(tickets);
       for (const t of q) {
-        if (t.claimed !== undefined || !mayGo(q, t)) continue;
+        if (t.claimed !== undefined || !mayGo(q, t, now + clock)) continue;
         const claimed = { ...t, claimed: now + clock };
         original.set(claimed, original.get(t) as Ticket);
         // A premerge, test suite or exclusive job that heads the main lane while a short job runs holds it, but its
@@ -421,6 +441,14 @@ export function testLockFile(): string | undefined {
 export const queueDir = (lock: string) => `${lock}.queue`;
 /** The side lane's flock beside a lock file (short jobs; premerge, test suites and exclusive jobs take it too). */
 export const shortLock = (lock: string) => `${lock}.short`;
+/** The side lane's second slot (a short job beside an overrunning one, round 33; premerge, test suites and exclusive jobs take it too). */
+export const shortLock2 = (lock: string) => `${lock}.short2`;
+
+/** The side-lane slot a short job claims now: the second while another short job runs (it is overrunning: mayGo), else the first. */
+export function claimSlot(order: readonly Ticket[], mine: Ticket): 2 | undefined {
+  const other = order.find((t) => t.kind === "short" && t.claimed !== undefined && !same(t, mine));
+  return other === undefined ? undefined : other.slot === 2 ? undefined : 2;
+}
 
 const bootId = (() => {
   let id: string | undefined;
@@ -534,7 +562,7 @@ export function statusLines(order: readonly Ticket[], history: readonly Past[], 
       const start = at(t);
       const state =
         t.claimed !== undefined
-          ? `holding for ${minutes(now - t.claimed)} (expected ~${minutes(expectedMs(history, t))})`
+          ? `holding for ${minutes(now - t.claimed)} (expected ~${minutes(expectedMs(history, t))})${t.slot === 2 ? ", in the second side-lane slot" : ""}${overrunning(t, now) ? `; overrunning (past ${OVERRUN_FACTOR}× its expected time): the next short job may start beside it` : ""}`
           : `waiting for ${minutes(now - t.arrival)}, ${start === Infinity ? "start not foreseen" : `starts in ~${minutes(start)}`}`;
       return `  ${i + 1}. ${describeTicket(t)}, ${lane}, ${state}, pid ${t.pid}`;
     });
@@ -600,8 +628,10 @@ class Waiter {
     if (!order.some((t) => same(t, this.mine))) writeFileSync(this.file, JSON.stringify(this.mine)); // pruned by mistake (a clock or boot oddity): back in
     const now = Date.now();
     this.aheadAtArrival ??= waitingFor(order, this.mine).map(keyOf);
-    if (mayGo(order, this.mine)) {
-      writeFileSync(this.file, JSON.stringify({ ...this.mine, claimed: now }));
+    if (mayGo(order, this.mine, now)) {
+      const slot = this.opts.kind === "short" ? claimSlot(order, this.mine) : undefined;
+      this.slot = slot;
+      writeFileSync(this.file, JSON.stringify({ ...this.mine, claimed: now, ...(slot !== undefined ? { slot } : {}) }));
       if (this.announced) say(`${this.opts.who}: the test lock's turn came after ${minutes(now - this.mine.arrival)}`);
       return true;
     }
@@ -622,13 +652,12 @@ class Waiter {
     return false;
   }
 
-  /** The flock chain for this ticket's lane: short jobs the side lane's; single-threaded jobs the main lane's, shared; premerge, test suites and exclusive jobs both. */
+  /** The side-lane slot it claimed (claimSlot): 2 beside an overrunning short job. */
+  slot: 2 | undefined;
+
+  /** The flock chain for this ticket's lane: short jobs their side-lane slot's; single-threaded jobs the main lane's, shared; premerge, test suites and exclusive jobs all three. */
   chain(command: readonly string[]): string[] {
-    const k = this.opts.kind;
-    if (k === "short") return ["flock", shortLock(this.lock), ...command];
-    if (k === "single") return ["flock", "--shared", this.lock, ...command];
-    if (k === "job" && !this.opts.exclusive) return ["flock", this.lock, ...command];
-    return ["flock", shortLock(this.lock), "flock", this.lock, ...command];
+    return lockChain(this.lock, this.opts.kind, this.opts.exclusive === true, this.slot, command);
   }
 
   /** Records the run's duration (from its claim) and removes the ticket. */
@@ -642,6 +671,14 @@ class Waiter {
       // the history is only for estimates
     }
   }
+}
+
+/** A ticket's flock chain (Waiter.chain): a short job its slot's side-lane flock; a premerge, test suite or exclusive job both slots' and the main lane's. */
+export function lockChain(lock: string, kind: LockKind, exclusive: boolean, slot: 2 | undefined, command: readonly string[]): string[] {
+  if (kind === "short") return ["flock", slot === 2 ? shortLock2(lock) : shortLock(lock), ...command];
+  if (kind === "single") return ["flock", "--shared", lock, ...command];
+  if (kind === "job" && !exclusive) return ["flock", lock, ...command];
+  return ["flock", shortLock(lock), "flock", shortLock2(lock), "flock", lock, ...command];
 }
 
 const SIGNALS = { SIGINT: 2, SIGTERM: 15, SIGHUP: 1 } as const;

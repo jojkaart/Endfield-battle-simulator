@@ -16,7 +16,6 @@ import {
   awayView,
   stretchedCastsView,
   battleIdOf,
-  buffsView,
   burstsView,
   CLOCK_KINDS,
   clocksView,
@@ -103,7 +102,7 @@ import { mergedOptions } from "./zmdlogs/subcommand.ts";
  * subcommand goes in one of the two (tests/zmdlogs-cli.test.ts checks every subcommand of the usage is in one).
  */
 export const REPLAYING = new Set(["hits", "check", "timing", "bursts", "statuses", "fit-build", "offsets", "replay", "stops", "totals", "stagger", "differences", "groups", "assumed", "boundaries", "clock", "ramp", "clocks", "worldtime", "away", "stack", "followups", ...SUBCOMMANDS.filter((s) => s.replaying).map((s) => s.name)]);
-export const NOT_REPLAYING = new Set(["list", "which", "screen", "import", "refresh", "reactions", "placement", "scales", "find-scales", "casts", "instances", "census", "buffs", "lanes", "ends", "control", "cadence", ...SUBCOMMANDS.filter((s) => !s.replaying).map((s) => s.name)]);
+export const NOT_REPLAYING = new Set(["list", "which", "screen", "import", "refresh", "reactions", "placement", "scales", "find-scales", "casts", "instances", "census", "lanes", "ends", "control", "cadence", ...SUBCOMMANDS.filter((s) => !s.replaying).map((s) => s.name)]);
 
 export default command({
   name: "zmdlogs",
@@ -138,7 +137,12 @@ export default command({
                 [--fixtures-from <file>]  Also the fixtures listed in a file, one per line (# comments)
                 [--layers <owner:id>]     Instead: a layered kit buff per hit, the log's entries of its game buff
                                           (their lane starts), the replay's layers (its modifiers in the primary
-                                          reading) and the layers the logged value implies, then by the log's count
+                                          reading; "listing n" where the check read them from the log's listing, a
+                                          kit buff the replay can't judge) and the layers the logged value implies,
+                                          then by the log's count; reads only the fights whose team has the owner
+                                          (--operator narrows the fights read further)
+                [--by-cast]               With --layers: one line per consuming cast instead (its hits' medians:
+                                          the log's count, the layers read, the implied ones, the plain hits)
                 [--targets]               Instead: per fight read per target, how many replays it took and the hits
                                           whose check target, the replay's own (the assignment it was made on: ≠
                                           replay) and the landing's (≠ landing) disagree
@@ -443,11 +447,7 @@ The log itself (query.ts; no replay of buffs; every view takes ids such as 0c14 
                                           only after)
                 [--list]                  Each item with its nearest near item
                 [--fixtures-from <file>] [--dir multi]  Logs listed in a file; the multi-target logs instead
-  efsim zmdlogs buffs [fixture…]          Every listed game buff over the logs (default: every verified and pending
-                                          development log) with the team kit buffs it stands for (gameBuff, loggedAs,
-                                          affixes; or an engine status; or none), its sources, whose hits list it
-                                          ("only on its source's own hits": a weapon's team buff), values
-                [--buff <regex>] [--operator <op>]  Only buffs matching; only buffs from or of these operators
+
   efsim zmdlogs lanes <fixture> [--buff <regex>]  Each run of a listed buff (one per source and since): since,
                                           first and last listed hit, the next hit of its hitters that doesn't list
                                           it, values (since is the lane's start as logged: a refresh may move it)
@@ -568,6 +568,7 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
 
     inflictions: { type: "boolean", default: false },
     layers: { type: "string" },
+    "by-cast": { type: "boolean", default: false },
     pairs: { type: "boolean", default: false },
     levels: { type: "boolean", default: false },
     "skill-levels": { type: "boolean", default: false },
@@ -820,17 +821,14 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       if (values["by-damage"]) return damageClockView(data(), logs, kitBuff, { assume, verbose: values.verbose, progress });
       return clockView(data(), logs, kitBuff, assume);
     }
-    if (sub === "census" || sub === "buffs" || sub === "cadence") {
+    if (sub === "census" || sub === "cadence") {
       const named = args.slice(1);
       const ids = [...named, ...(values["fixtures-from"] !== undefined ? readFileSync(values["fixtures-from"], "utf8").split("\n").map((l) => l.replace(/#.*/, "").trim()).filter(Boolean) : [])];
       const dirs = logDirs(values.dir);
       const withOps = sub === "cadence" ? operators : [];
       const logs = devFixtures({ ...(ids.length ? { ids } : {}), ...(dirs ? { dirs } : {}), ...(withOps.length ? { withOperators: withOps } : {}) });
       const which = ids.length ? logs.map((d) => d.short).join(" ") : `every ${dirs ? dirs.join(" and ") : "verified and pending"} development log`;
-      if (sub === "buffs") {
-        if (values.buff.length > 1) throw new Error("zmdlogs buffs takes one --buff <regex>");
-        return buffsView(data(), logs, { ...(values.buff[0] !== undefined ? { buff: new RegExp(values.buff[0]) } : {}), operators });
-      }
+
       if (sub === "cadence") {
         if (operators.length !== 1 || values.event === undefined) throw new Error("zmdlogs cadence takes one --operator <op> and --event <regex>");
         return cadenceView(data(), logs, operators[0] as string, new RegExp(values.event));
@@ -883,7 +881,8 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       const layers = values.layers !== undefined ? { layers: kitBuffKey(data(), values.layers) } : {};
       if (values.layers !== undefined && (values.json || values.against.length || sameAt !== undefined || againstHit !== undefined)) throw new Error("zmdlogs hits --layers prints text lines alone (no --json, --against, --same-listing or --against-hit)");
       if (values.targets && (values.json || values.against.length || sameAt !== undefined || againstHit !== undefined || values.layers !== undefined)) throw new Error("zmdlogs hits --targets prints text lines alone (no --json, --against, --same-listing, --against-hit or --layers)");
-      return hitsReport(data, selection, { targets: values.targets, ...layers, workers: values.workers, ...(values.kind !== undefined ? { kind: values.kind } : {}), operators, ...event, ...window, json: values.json, reading, zones: values.zones, cache: !values["no-cache"], assume, against, ...(sameAt !== undefined ? { sameListing: sameAt } : {}), ...(againstHit !== undefined ? { againstHit } : {}), ...(values.listed !== undefined ? { listed: new RegExp(values.listed) } : {}), ...(atBreaks !== undefined ? { atBreaks } : {}), progress });
+      if (values["by-cast"] && values.layers === undefined) throw new Error("zmdlogs hits --by-cast goes with --layers <owner:id>");
+      return hitsReport(data, selection, { targets: values.targets, ...layers, byCast: values["by-cast"] === true, workers: values.workers, ...(values.kind !== undefined ? { kind: values.kind } : {}), operators, ...event, ...window, json: values.json, reading, zones: values.zones, cache: !values["no-cache"], assume, against, ...(sameAt !== undefined ? { sameListing: sameAt } : {}), ...(againstHit !== undefined ? { againstHit } : {}), ...(values.listed !== undefined ? { listed: new RegExp(values.listed) } : {}), ...(atBreaks !== undefined ? { atBreaks } : {}), progress });
     }
     if (sub === "timing") {
       return timingReport(data, args.slice(1), { assumed: values.assumed, singles: values.singles, verbose: values.verbose, ...(values.top !== undefined ? { top: Number(values.top) } : {}), assume, progress });

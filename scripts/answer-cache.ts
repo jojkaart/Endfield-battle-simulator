@@ -7,7 +7,8 @@
 //     text: a describing extra added keeps every kept answer) and scripts/code-errors.ts, the game
 //     data the tree reads (its commit's gitlinks, and its packages/data/versions.json among the files: each tree reads
 //     its own commit's data, scripts/at-commit.ts linkTreeData; EFSIM_DATA_DIR when set) and Node's version;
-//   - the job: its kind and options (hits, factors), the fixture file's content, the readings (--assume, a variant's).
+//   - the job: its kind and options (hits, factors), the kind's own format (measure-format.ts JOB_FORMATS, round 33:
+//     one kind reworked keeps the others' answers), the fixture file's content, the readings (--assume, a variant's).
 // The replay is deterministic in these (scripts/identity.ts rests on it), so a kept answer is the run's exact result.
 // Kept under the main checkout's node_modules/.cache/efsim/measure-answers/<code key>/<job key>.json, shared by every
 // worktree; file names are hashes, so a listing names no log (a hold-out's entry is kept like the others, its key
@@ -24,7 +25,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mainCheckoutOf } from "../packages/data/src/checkout.ts";
-import { ANSWER_FORMAT } from "./measure-format.ts";
+import { ANSWER_FORMAT, JOB_FORMATS } from "./measure-format.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -157,6 +158,11 @@ export function commitAnswerCache(commit: string, assume: Readonly<Record<string
 }
 
 
+/** A job kind's own answer format (measure-format.ts JOB_FORMATS; 1 for a kind not listed). */
+export function jobFormat(what: string, formats: Readonly<Record<string, number>> = JOB_FORMATS): number {
+  return formats[what] ?? 1;
+}
+
 function cacheAt(code: string, assume: Readonly<Record<string, string>>, fixtureOf: (job: CacheableJob) => string, dir: string): AnswerCache {
   const folder = join(dir, code);
   const readings = Object.entries(assume).sort(([a], [b]) => (a < b ? -1 : 1));
@@ -164,7 +170,9 @@ function cacheAt(code: string, assume: Readonly<Record<string, string>>, fixture
     const fx = fixtureOf(job);
     const { fixtures: _f, ...rest } = job;
     const options = Object.entries(rest).sort(([a], [b]) => (a < b ? -1 : 1));
-    return createHash("sha256").update(JSON.stringify([options, fx, readings])).digest("hex").slice(0, 40);
+    // The kind's own format (measure-format.ts JOB_FORMATS, round 33): at 1 the key is the one before it existed.
+    const format = jobFormat(job.what);
+    return createHash("sha256").update(JSON.stringify(format > 1 ? [options, fx, readings, format] : [options, fx, readings])).digest("hex").slice(0, 40);
   };
   const stats = { hits: 0, writes: 0 };
   let touched = false;

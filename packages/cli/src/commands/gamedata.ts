@@ -7,7 +7,7 @@ import type { GameData } from "@efsim/engine";
 import { enemyView, stagesView } from "../enemyview.ts";
 import { textView } from "../textview.ts";
 import { gameDataDiff } from "../gamedatadiff.ts";
-import { curveView, eventHandlers, findActions, formatFound, formatHandlers, formatMentions, gamedataTree, heldFrames, whoMentions } from "../gamedata.ts";
+import { curveView, eventHandlers, findActions, formatFound, formatHandlers, formatMentions, formatTargetedDilations, gamedataTree, heldFrames, targetedDilations, whoMentions } from "../gamedata.ts";
 
 /** `gamedata dilations`: each skill's time-dilation actions and what the compiler made of them (RawSkillFile.dilations). */
 function dilationsView(data: GameData, re: RegExp | undefined, dropped: boolean): string {
@@ -84,10 +84,17 @@ const gamedataCommand: Command = command({
                                           or dropped and why (a layer other than the world's, an unknown curve,
                                           switched off); the dropped ones counted by why
                 [--dropped]               Only the dropped ones
+                [--targeted]              Instead: every enabled TimeDilationAction with effectTargets in BuffData
+                                          and SkillData (any layer: hit-stops, the statuses' attacker freezes, the
+                                          ultimates' self-dilations), counted by layer, one line each (file and
+                                          path, layer, frames, curve, frames held and lowest scale, on whom:
+                                          holder, source or context target, priority, slot, countAsControlled);
+                                          the regex selects files; --folder BuffData|SkillData one folder
   efsim gamedata curve <id>               Each TimeDilationAction of a BuffData or SkillData file (any layer: an
                                           entity's own slow-down too) evaluated as the compiler reads its curve (its
-                                          keys, Hermite, or a named one): length, mean scale, the owner's time it
-                                          lets pass, its scale at a few points
+                                          keys, Hermite, or a named one; a named one the compiler doesn't know from
+                                          the inline keys beside it, marked so): length, mean scale, the owner's
+                                          time it lets pass, its scale at a few points
                 [--path <json path>]      Only the one there (as \`who\` and \`tree --path\` print paths)
                 [--frame n]               When the owner's frame n (from the action's start) comes in real frames;
                                           repeatable
@@ -98,7 +105,7 @@ const gamedataCommand: Command = command({
                 [--buffs]                 Every listed BuffData file too, as the buff reader normalises it
                 [--section <name>] [--top n]  Only that section, every key of it; else up to n keys a section (12)
 `,
-  options: { version: { type: "string" }, against: { type: "string" }, params: { type: "string" }, grep: { type: "string" }, depth: { type: "string" }, path: { type: "string" }, file: { type: "string" }, folder: { type: "string" }, enabled: { type: "boolean", default: false }, fields: { type: "string" }, count: { type: "string" }, dropped: { type: "boolean", default: false }, frame: { type: "string", multiple: true, default: [] }, buffs: { type: "boolean", default: false }, section: { type: "string" }, top: { type: "string" } },
+  options: { version: { type: "string" }, against: { type: "string" }, params: { type: "string" }, grep: { type: "string" }, depth: { type: "string" }, path: { type: "string" }, file: { type: "string" }, folder: { type: "string" }, enabled: { type: "boolean", default: false }, fields: { type: "string" }, count: { type: "string" }, dropped: { type: "boolean", default: false }, targeted: { type: "boolean", default: false }, frame: { type: "string", multiple: true, default: [] }, buffs: { type: "boolean", default: false }, section: { type: "string" }, top: { type: "string" } },
   run: (ctx): string | Promise<string> => {
     const { values, args } = ctx;
     const [sub, id] = args;
@@ -122,6 +129,10 @@ const gamedataCommand: Command = command({
       const top = values.top === undefined ? undefined : Number(values.top);
       if (top !== undefined && !(Number.isInteger(top) && top >= 1)) throw new Error("--top takes a whole number ≥ 1");
       return gameDataDiff(id, other, { buffs: values.buffs, ...(top !== undefined ? { top } : {}), ...(values.section !== undefined ? { only: values.section } : {}) });
+    }
+    if (sub === "dilations" && values.targeted) {
+      if (values.folder !== undefined && values.folder !== "BuffData" && values.folder !== "SkillData") throw new Error("--folder takes BuffData or SkillData");
+      return formatTargetedDilations(targetedDilations({ ...(id !== undefined ? { file: new RegExp(id) } : {}), ...(values.folder !== undefined ? { folder: values.folder } : {}) }));
     }
     if (sub === "dilations") return dilationsView(ctx.data(), id === undefined ? undefined : new RegExp(id), values.dropped);
     if (sub === "stages") {

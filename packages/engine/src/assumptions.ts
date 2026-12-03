@@ -25,8 +25,22 @@ import type { KitAssumption } from "./model.ts";
 import { REPLAY_ASSUMPTIONS } from "./replay-assumptions.ts";
 import type { TimelineScenario } from "./timeline/state.ts";
 
-/** An engine reading: like a kit's (id, the in-game test that decides it, question, default, readings), with no operator. */
-export type EngineAssumption = KitAssumption;
+/**
+ * An engine reading: like a kit's (id, the in-game test that decides it, question, default, readings), with no
+ * operator; a simulation reading the log check must follow too names the check's readers (round 33, the round-35-order
+ * report point 1: combustion-snapshot's `last-tick` ran ten days in the engine while the check read a Combustion tick's
+ * buffs from its application).
+ */
+export type EngineAssumption = KitAssumption & {
+  /**
+   * The log check's functions (packages/logs) that read this simulation reading, as `<file> <top-level function>`
+   * (logcheck.ts tickSnapshotSource): each must read it (readingOf), and every check-side read of it must be listed
+   * (tests/assumption-readers.test.ts, from packages/cli/src/readingsites.ts); `efsim assumptions --readers` prints
+   * every reader. A new simulation reading asks whether the check reads the same fact from the listing: if so, that
+   * reader reads the reading and is named here.
+   */
+  readonly checkReaders?: readonly string[];
+};
 
 /** Readings of open assumptions by id (TimelineOptions.assume; an id absent: its default). */
 export type Readings = Readonly<Record<string, string>>;
@@ -112,6 +126,7 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
   },
   {
     id: "combustion-snapshot",
+    checkReaders: ["logcheck.ts tickSnapshotSource"],
     question: "When does a Combustion take the attacker side its ticks deal with (DamageAction takeAtkSnapshot: ATK, DMG bonus, Amp; status.ts ActiveStatus.snapshot)?",
     default: "last-tick",
     readings: {
@@ -130,6 +145,7 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
   },
   {
     id: "combustion-snapshot-zones",
+    checkReaders: ["enginecheck.ts readingBasis", "logcheck.ts checkLog"],
     question: "What of its applier's side does a Combustion's tick keep from its snapshot (combustion-snapshot), and what does it read at the tick: is its DamageAction takeAtkSnapshot ATK only, as a kit tick's (KitHit.atkSnapshot, effects.ts ATK_SNAPSHOT_ZONES)?",
     default: "atk",
     readings: {
@@ -202,6 +218,7 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
   },
   {
     id: "break-hold-combo",
+    checkReaders: ["holds.ts breakStops"],
     question: "How does a Stagger break's hold combine with a combo's slow-down running at the break (timeline/clock.ts breakHold)?",
     default: "added",
     readings: {
@@ -222,6 +239,7 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
   },
   {
     id: "combo-curve",
+    checkReaders: ["logcheck.ts logBuffReplay"],
     question: "What is the ComboSkill time-dilation curve every combo's global slow-down follows (TimeDilationAction useCurveKey ComboSkill: an asset the game data names but doesn't hold)?",
     default: "guess",
     readings: {

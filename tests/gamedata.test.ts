@@ -1,9 +1,9 @@
 // `efsim gamedata tree / who` (packages/cli/src/gamedata.ts): the compact tree of a raw data file and the reverse
 // index of who names a buff.
 import { describe, expect, it } from "vitest";
-import { atJsonPath, buffCreators, curveView, dataTree, eventHandlers, findActions, formatFound, formatHandlers, gamedataTree, parseJsonPath, renderTree, shortType, whoMentions } from "../packages/cli/src/gamedata.ts";
+import { atJsonPath, buffCreators, curveView, dataTree, eventHandlers, findActions, formatFound, formatHandlers, formatTargetedDilations, gamedataTree, parseJsonPath, renderTree, shortType, targetedDilations, whoMentions } from "../packages/cli/src/gamedata.ts";
 import { deadKitBuffs } from "../packages/cli/src/commands/kit-census.ts";
-import { loadGameData } from "@efsim/data";
+import { actionsOfType, buffActions, dilationCurve, loadGameData } from "@efsim/data";
 import type { GameData } from "@efsim/engine";
 import { enemyView, fillParams, stageBuffCandidates, stagesView } from "../packages/cli/src/enemyview.ts";
 import { textView } from "../packages/cli/src/textview.ts";
@@ -188,6 +188,33 @@ describe("gamedata curve (round 23, the placement-cases report point 5)", () => 
     expect(text).toMatch(/layer 1, at the timeline's frame 0: its own curve \(3 keys, Hermite\), 12 frames \(0\.40 s\); mean scale 0\.\d{4}/);
     expect(text).toMatch(/the owner's frame 25 comes at real frame 3\d\.\d\d \(\+\d\.\d\d frames\)/);
     expect(curveView("chr_0029_pograni_ultimate_skill_abilityentity_finish4", { path: ".nothing" })).toMatch(/no TimeDilationAction at \.nothing \(they are at /);
+  });
+
+  // Round 33 (the round-35-freezes report point 1): a named curve the compiler doesn't know, from its inline keys.
+  it("reads an unknown named curve from the inline keys beside it, marked so; the compiler still doesn't", () => {
+    const text = curveView("buff_physical_do_crushed");
+    expect(text).toContain("the inline keys of the named curve interrupt_weakness");
+    expect(text).not.toContain("unknown curve");
+    const crushed = (buffActions("buff_physical_do_crushed", "TimeDilationAction")?.actions ?? [])[0]?.action ?? {};
+    expect(dilationCurve(crushed)).toBeNull();
+    expect(dilationCurve(crushed, Infinity, { inlineKeys: true })?.frames).toBe(3);
+  });
+});
+
+describe("gamedata dilations --targeted (round 33, the round-35-freezes report point 1)", () => {
+  it("lists every enabled targeted dilation with its layer, frames held and targets", () => {
+    const rows = targetedDilations({ file: /^buff_(physical_do_crushed|chr_0034_typhoea_normal_skill_hitstop)$/ });
+    expect(rows.filter((r) => r.file === "buff_physical_do_crushed").map((r) => [r.layer, r.frames, r.targets])).toHaveLength(5);
+    const hitstop = rows.find((r) => r.file === "buff_chr_0034_typhoea_normal_skill_hitstop");
+    expect(hitstop?.targets).toEqual([1, 0]);
+    expect(hitstop?.held).toBeGreaterThan(7);
+    expect(formatTargetedDilations(rows).split("\n")[0]).toMatch(/^6 enabled targeted TimeDilationAction\(s\): 1 layer 0 \(BuffData\), 5 layer 1 \(BuffData\)/);
+  });
+
+  it("actionsOfType skips a disabled subtree unless asked to walk all", () => {
+    const json = { a: { $type: "X.TimeDilationAction", isEnable: true }, b: { isEnable: false, c: { $type: "TimeDilationAction" } } };
+    expect(actionsOfType(json, "TimeDilationAction").map((f) => f.path)).toEqual([".a"]);
+    expect(actionsOfType(json, "TimeDilationAction", { subtrees: "all" }).map((f) => f.path)).toEqual([".a", ".b.c"]);
   });
 });
 

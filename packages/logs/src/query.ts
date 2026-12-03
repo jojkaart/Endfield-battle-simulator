@@ -15,7 +15,8 @@
 // - controlSpans: who the log shows controlled when (castassembly.ts controlledFromLog's evidence), with each cast.
 // - cadence: one event key's hit groups across logs with the world-time gaps between them (time stops taken out).
 
-import { effectiveKit, FPS, type GameData, type SkillType } from "@efsim/engine";
+import { attrModifier, attrName, effectiveKit, FPS, READ_ATTRS, type GameData, type KitBuffModifier, type SkillType } from "@efsim/engine";
+import { readBuffFile } from "@efsim/data";
 import type { BuffReplay } from "./buffreplay.ts";
 import { assembleCasts, controlSwaps, replayStops, type ReplayTimeStop } from "./castassembly.ts";
 import { ENGINE_STATUS_BUFF, teamBuffNames } from "./enginecheck.ts";
@@ -360,8 +361,11 @@ export interface ListedBuff {
   readonly sources: readonly string[];
   readonly hitters: readonly string[];
   readonly values: readonly number[];
-  /** The team's kit buffs a log's entries under it stand for (`owner:id` and label: KitBuff.gameBuff, loggedAs, their affixes). */
-  readonly kitBuffs: readonly { readonly key: string; readonly label: string }[];
+  /**
+   * The team's kit buffs a log's entries under it stand for (`owner:id` and label: KitBuff.gameBuff, loggedAs, their
+   * affixes), with the zones their modifiers feed (modifierZones).
+   */
+  readonly kitBuffs: readonly { readonly key: string; readonly label: string; readonly zones: string }[];
   /** One of the engine's own statuses (reactions, physical statuses, Stagger, Link): ENGINE_STATUS_BUFF. */
   readonly engineStatus: boolean;
 }
@@ -381,26 +385,64 @@ export function listedGameBuffs(data: GameData, fx: LogFixture, buff?: RegExp): 
       sources: [...new Set(ls.flatMap((l) => (l.source ? [l.source] : [])))],
       hitters: [...new Set(ls.flatMap((l) => l.hitters))],
       values: [...new Set(ls.flatMap((l) => l.values))].sort((x, y) => x - y),
-      kitBuffs: (names.byGameBuff.get(b) ?? []).map((key) => ({ key, label: names.defs.get(key)?.label ?? "" })),
+      kitBuffs: (names.byGameBuff.get(b) ?? []).map((key) => ({ key, label: names.defs.get(key)?.label ?? "", zones: modifierZones(names.defs.get(key)?.modifiers ?? []) })),
       engineStatus: ENGINE_STATUS_BUFF.test(b),
     }))
     .sort((a, b) => b.hits - a.hits || a.buff.localeCompare(b.buff));
 }
 
+/** A filtered zone as words: `damageBonus (fire, combo)`. */
+function zoneWords(zone: string, filters: readonly (string | undefined)[]): string {
+  const f = filters.filter((x): x is string => x !== undefined);
+  return f.length ? `${zone} (${f.join(", ")})` : zone;
+}
+
+/**
+ * The zones a kit buff's modifiers feed, as words (an attribute named with its number and the zone it maps to:
+ * effects.ts attrModifier), or "no modifiers". Round 33, the round-35-order report point 3: Camille's
+ * `talent1_atkup` reads "ATK" by its name and is attribute 51 (Heat DMG) in the data.
+ */
+export function modifierZones(mods: readonly KitBuffModifier[]): string {
+  if (!mods.length) return "no modifiers";
+  const words = mods.map((m) => {
+    const filters = [m.elements?.join("/"), m.skillType, m.onlyKinds ? `kinds ${m.onlyKinds.join("/")}` : undefined, m.if ? "conditional" : undefined];
+    if (m.zone !== undefined) return zoneWords(m.zone, filters);
+    if (m.attr === undefined) return "?";
+    const z = attrModifier(m.attr, 0, "");
+    const into = z ? zoneWords(z.zone, [z.element, z.skillType, z.staggeredOnly ? "staggered" : undefined, ...filters]) : READ_ATTRS.has(m.attr) ? "read by the engine, no zone" : "no zone";
+    return `attribute ${m.attr} ${attrName(m.attr)}${m.percent ? " (percent)" : ""} -> ${into}`;
+  });
+  return [...new Set(words)].join("; ");
+}
+
+/** A game buff's own attribute modifiers as the data writes them (readBuffFile), with the zone each maps to; null without a file or modifiers. */
+export function dataAttributes(buffId: string): string | null {
+  const f = readBuffFile(buffId);
+  if (!f?.attributeModifiers.length) return null;
+  return [...new Set(f.attributeModifiers.map((m) => {
+    const z = attrModifier(m.attr, 0, "");
+    const into = z ? zoneWords(z.zone, [z.element, z.skillType, z.staggeredOnly ? "staggered" : undefined]) : READ_ATTRS.has(m.attr) ? "read by the engine, no zone" : "no zone";
+    return `attribute ${m.attr} ${attrName(m.attr)} -> ${into}`;
+  }))].join("; ");
+}
+
 /** `zmdlogs buffs`: per listed game buff over some logs, what it stands for and whose hits list it. */
 export function buffsView(data: GameData, logs: readonly DevFixture[], opts: { readonly buff?: RegExp; readonly operators?: readonly string[] } = {}): string {
-  const rows = new Map<string, { hits: number; logs: Set<string>; lanes: number; sources: Set<string>; hitters: Set<string>; values: Set<number>; kit: Map<string, string>; status: boolean }>();
+  const rows = new Map<string, { hits: number; logs: Set<string>; lanes: number; sources: Set<string>; hitters: Set<string>; values: Set<number>; kit: Map<string, string>; zones: Map<string, string>; status: boolean }>();
   for (const d of logs) {
     for (const b of listedGameBuffs(fixtureData(data, d.fx), d.fx, opts.buff)) {
       if (opts.operators?.length && !b.sources.some((x) => opts.operators?.includes(x)) && !b.kitBuffs.some((k) => opts.operators?.includes(k.key.split(":")[0] as string))) continue;
-      const r = rows.get(b.buff) ?? { hits: 0, logs: new Set<string>(), lanes: 0, sources: new Set<string>(), hitters: new Set<string>(), values: new Set<number>(), kit: new Map<string, string>(), status: b.engineStatus };
+      const r = rows.get(b.buff) ?? { hits: 0, logs: new Set<string>(), lanes: 0, sources: new Set<string>(), hitters: new Set<string>(), values: new Set<number>(), kit: new Map<string, string>(), zones: new Map<string, string>(), status: b.engineStatus };
       r.hits += b.hits;
       r.logs.add(d.short);
       r.lanes += b.lanes;
       for (const x of b.sources) r.sources.add(x);
       for (const x of b.hitters) r.hitters.add(x);
       for (const x of b.values) r.values.add(x);
-      for (const k of b.kitBuffs) r.kit.set(k.key, k.label);
+      for (const k of b.kitBuffs) {
+        r.kit.set(k.key, k.label);
+        r.zones.set(k.key, k.zones);
+      }
       rows.set(b.buff, r);
     }
   }
@@ -409,9 +451,14 @@ export function buffsView(data: GameData, logs: readonly DevFixture[], opts: { r
     const what = r.kit.size ? [...r.kit].map(([k, l]) => `${k}${l ? ` "${l}"` : ""}`).join("; ") : r.status ? "an engine status (reaction, physical status, Stagger or Link)" : "no kit buff (the log check adds its entries as listed)";
     const onlySource = r.sources.size > 0 && [...r.hitters].every((h) => r.sources.has(h)) ? " (only on its source's own hits)" : "";
     const vals = [...r.values].sort((x, y) => x - y);
-    return `  ${b}\n      = ${what}\n      ${r.hits} listed hit(s) in ${r.logs.size} log(s), ${r.lanes} run(s); from ${[...r.sources].map(name).join(", ") || "?"}; on hits of ${[...r.hitters].map(name).join(", ")}${onlySource}; value(s) ${vals.slice(0, 6).join(", ")}${vals.length > 6 ? ", …" : ""}`;
+    // What the check reads it in (round 33, the round-35-order report point 3): the kit buffs' zones, and the game
+    // buff's own attributes as the data writes them (a name can say ATK where the data says Heat DMG).
+    const reads = [...r.zones].map(([k, z]) => `${r.zones.size > 1 ? `${k}: ` : ""}${z}`).join(" | ");
+    const own = dataAttributes(b);
+    const zoneLines = `${reads ? `\n      reads: ${reads}` : ""}${own ? `\n      data: ${own}` : ""}`;
+    return `  ${b}\n      = ${what}${zoneLines}\n      ${r.hits} listed hit(s) in ${r.logs.size} log(s), ${r.lanes} run(s); from ${[...r.sources].map(name).join(", ") || "?"}; on hits of ${[...r.hitters].map(name).join(", ")}${onlySource}; value(s) ${vals.slice(0, 6).join(", ")}${vals.length > 6 ? ", …" : ""}`;
   });
-  return [`${rows.size} listed game buff(s) over ${logs.length} log(s)${opts.buff ? ` matching /${opts.buff.source}/` : ""}, each with the team kit buffs it stands for (enginecheck.ts teamBuffNames: KitBuff.gameBuff, loggedAs and their affixes)`, ...lines].join("\n");
+  return [`${rows.size} listed game buff(s) over ${logs.length} log(s)${opts.buff ? ` matching /${opts.buff.source}/` : ""}, each with the team kit buffs it stands for (enginecheck.ts teamBuffNames: KitBuff.gameBuff, loggedAs and their affixes); "reads": the zones the kit buffs' modifiers feed, "data": the game buff's own attributes (BuffData) and their zones`, ...lines].join("\n");
 }
 
 /** A census selector: casts of a skill, hits of an event key (grouped: a gap over GROUP_GAP_MS starts a new group), or runs of a listed buff. */

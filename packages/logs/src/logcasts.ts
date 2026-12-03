@@ -5,7 +5,7 @@
 // hit. The reaction replay applies the landing's own applications (L1) and
 // the casts' time stops (L5); the log check counts Link sources (L3).
 
-import { Attr, computeStats, cutAtResets, effectiveKit, evalContext, evaluate, FPS, hitAvailable, hitDecorations, parseReactionEvent, pathElapsed, pathSlowdowns, pathTwin, skillParam, skillValue, triggerSkillId, allActions, type Build, type HitDecoration, type GameData, type KitHit, type OperatorKit, type Predicate, readingOf, type Readings, type SkillTiming, type SkillType, type StatPanel } from "@efsim/engine";
+import { Attr, computeStats, cutAtResets, effectiveKit, evalContext, evaluate, FPS, hitAvailable, hitDecorations, loggedDelay, parseReactionEvent, pathElapsed, pathSlowdowns, pathTwin, skillParam, skillValue, triggerSkillId, allActions, type Build, type HitDecoration, type GameData, type KitHit, type OperatorKit, type Predicate, readingOf, type Readings, type SkillTiming, type SkillType, type StatPanel } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { pairCasts } from "./castpairs.ts";
 import { breakStops } from "./holds.ts";
@@ -957,7 +957,7 @@ export function landingFrames(h: KitHit): number[] | null {
  * and the hit-stop its landing makes on the enemy on top (KitHit.enemyHeld: Typhoeus's 5th arrow, 10 + 8).
  */
 export function loggedFrames(h: KitHit): number[] | null {
-  return landingFrames(h)?.map((f) => f + (h.enemyDelay ?? 0) + (h.enemyHeld ?? 0)) ?? null;
+  return landingFrames(h)?.map((f) => f + (loggedDelay(h) ?? 0)) ?? null;
 }
 
 /**

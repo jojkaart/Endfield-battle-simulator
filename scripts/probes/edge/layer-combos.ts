@@ -9,7 +9,9 @@
 //   npm run -s efsim -- zmdlogs hits --all --layers chr_0036_jsspsi:suit_atk02.edge --operator Si --assume battle-sub-skills=main-only > scratch/b.txt
 //   node scripts/probes/edge/layer-combos.ts scratch/a.txt [scratch/b.txt]
 //
-// Writes nothing.
+// Writes nothing. Since round 33 `zmdlogs hits --all --layers <owner:id> --by-cast` prints the per-cast table itself
+// (one line per replayed cast, its hits' medians; the owner's fights only); this probe stays for the two-file
+// comparison of two readings.
 import { readFileSync } from "node:fs";
 
 interface Combo { fx: string; t0: number; replay: number[]; implied: number[]; verdicts: string[] }

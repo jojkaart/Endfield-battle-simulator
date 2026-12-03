@@ -15,7 +15,7 @@
 //   whether a teammate mismatches at the same ratio nearby (team-wide, so not this operator's kit).
 // The last two read hit records (hitexport.ts), so they run on worker threads with --workers like `zmdlogs hits`.
 
-import { Attr, computeStats, effectiveKit, everyTarget, expireStatus, FPS, kitHitEntries, parseReactionEvent, targetEnemy, type EnemyStatus, type GameData, type LandingTarget, type ReactionRecord } from "@efsim/engine";
+import { Attr, computeStats, effectiveKit, everyTarget, expireStatus, FPS, kitHitEntries, loggedDelay, parseReactionEvent, targetEnemy, type EnemyStatus, type GameData, type LandingTarget, type ReactionRecord } from "@efsim/engine";
 import { SHIELDED_TARGET } from "./targets.ts";
 import { NO_LANDING } from "./replaykeys.ts";
 import type { BuffReplay } from "./buffreplay.ts";
@@ -165,9 +165,8 @@ export function castsRecords(data: GameData, fx: LogFixture, f: ViewFilter & { r
       continue;
     }
     const p = placement.hits.get(h);
-    // A delayed hit's slot frame is its logged one (PlacedHit.frame: the kit frame plus KitHit.enemyDelay and the
-    // hit-stop its landing holds the enemy by, KitHit.enemyHeld; rounds 32 and 34).
-    const loggedDelay = (k: { readonly enemyDelay?: number; readonly enemyHeld?: number }): number | undefined => (k.enemyDelay === undefined ? undefined : k.enemyDelay + (k.enemyHeld ?? 0));
+    // A delayed hit's slot frame is its logged one (PlacedHit.frame: the kit frame plus the engine's loggedDelay,
+    // KitHit.enemyDelay and the hit-stop its landing holds the enemy by; rounds 32, 34 and 33's friction round).
     const first = p?.hits[0] ? loggedDelay(p.hits[0]) : undefined;
     const delay = p?.frame !== undefined && p.hits.length && first !== undefined && p.hits.every((k) => loggedDelay(k) === first) ? first : 0;
     const where = p ? `${shortSkill(p.cast.group)}@${s(p.cast.start)} #${p.index}${p.frame !== undefined ? ` frame ${p.frame}${delay ? ` (logged: kit frame ${p.frame - delay} + delay ${delay})` : ""}` : ""}${p.sameAs ? " (same landing as another enemy's)" : ""}` : parseReactionEvent(h.event) ? "a status event" : "unplaced";
@@ -493,7 +492,7 @@ export function replayView(data: GameData, fx: LogFixture, f: ReplayViewFilter =
     const mine = ofEvent(e);
     const made = nearest(replay.made.filter((m) => !m.cast.missed && mine(m.cast)), (m) => m.cast.start, e.t);
     if (made?.inferred !== undefined) return `the replay made it at ${s(msOf(made.frame))} as ${shortSkill(made.skillId)}, a hitless press from the listing (INFER)`;
-    if (made && made.skillId !== made.cast.skillId) return `the replay made it at ${s(msOf(made.frame))} as ${shortSkill(made.skillId)} (MADE)`;
+    if (made && made.skillId !== made.cast.skillId) return `the replay made it at ${s(msOf(made.frame))} as ${shortSkill(made.skillId)} (MADE${made.rule !== undefined ? `, by ${made.rule}` : ""})`;
     if (made) return e.fate === "placed" ? null : `the replay made it at ${s(msOf(made.frame))}`;
     const skip = nearest(replay.skipped.filter((x) => mine(x.cast)), (x) => x.cast.start, e.t);
     if (skip) return `the replay skipped it (SKIP)`;

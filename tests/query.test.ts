@@ -8,6 +8,8 @@ import {
   assembleCasts,
   buffLanes,
   buffsView,
+  dataAttributes,
+  modifierZones,
   cadenceView,
   census,
   controlledFromLog,
@@ -81,6 +83,13 @@ describe("listed buffs", () => {
     expect(mapped.length).toBeGreaterThan(0);
     for (const l of mapped) expect(l.kitBuffs.map((k) => k.key)).toContain(kitGameBuffs.get(l.buff));
     expect(buffsView(data, [b])).toMatch(/= chr_\d+_\w+:\w+/);
+  });
+
+  it("names the zones a listed buff is read in: its kit buffs' and its own attributes' (round 33, the round-35-order report point 3)", () => {
+    expect(modifierZones([{ attr: 51, value: 0.04 }])).toBe("attribute 51 FireDamageIncrease -> damageBonus (fire)");
+    expect(modifierZones([{ zone: "amp", elements: ["fire"], value: 0.1 }])).toBe("amp (fire)");
+    expect(modifierZones([])).toBe("no modifiers");
+    expect(dataAttributes("buff_chr_0033_camille_talent1_atkup")).toBe("attribute 51 FireDamageIncrease -> damageBonus (fire)");
   });
 });
 

@@ -6,8 +6,9 @@
 // engine's source, which the game-data cache keys on).
 
 import { readFileSync } from "node:fs";
-import { allAssumptions, REPLAY_ASSUMPTIONS, type GameData } from "@efsim/engine";
+import { allAssumptions, ENGINE_ASSUMPTIONS, REPLAY_ASSUMPTIONS, type GameData } from "@efsim/engine";
 import { command } from "../command.ts";
+import { readerLines, readingSites, type ReadingSite } from "../readingsites.ts";
 
 /** docs/design/assumptions.md: the evidence of the engine's readings. */
 export const ASSUMPTION_NOTES = new URL("../../../../docs/design/assumptions.md", import.meta.url);
@@ -48,10 +49,11 @@ export function assumptionNotes(text: string = readFileSync(ASSUMPTION_NOTES, "u
   return out;
 }
 
-/** The text of `efsim assumptions` (`filter`: only ids, operators or questions matching it). */
-export function assumptionsList(data: GameData, filter?: RegExp): string {
+/** The text of `efsim assumptions` (`filter`: only ids, operators or questions matching it; `sites`: --readers, each engine reading's read sites). */
+export function assumptionsList(data: GameData, filter?: RegExp, sites?: readonly ReadingSite[]): string {
   const notes = assumptionNotes();
   const replay = new Set(REPLAY_ASSUMPTIONS.map((a) => a.id));
+  const checkReaders = new Map(ENGINE_ASSUMPTIONS.map((e) => [e.id, e.checkReaders ?? []]));
   const all = allAssumptions(data).filter((a) => !filter || filter.test(a.id) || filter.test(a.question) || filter.test(a.operator ?? "engine") || filter.test(data.operators[a.operator ?? ""]?.name ?? ""));
   const owner = (a: { id: string; operator?: string }) =>
     a.operator ? `${data.operators[a.operator]?.name ?? a.operator}'s kit (${a.operator})` : replay.has(a.id) ? "the log replay (engine replay-assumptions.ts)" : "the engine (assumptions.ts)";
@@ -62,6 +64,8 @@ export function assumptionsList(data: GameData, filter?: RegExp): string {
       `  ${a.question}`,
       ...(note?.question ? [`      ${note.question}`] : []),
       ...Object.entries(a.readings).flatMap(([r, what]) => [`  ${r === a.default ? "*" : " "} ${r}: ${what}`, ...(note?.readings.has(r) ? [`      ${note.readings.get(r)}`] : [])]),
+      ...(sites && !a.operator ? readerLines(a.id, sites) : []),
+      ...(sites && !a.operator && (checkReaders.get(a.id) ?? []).length > 0 ? [`  the log check follows it in: ${(checkReaders.get(a.id) ?? []).join(", ")} (checkReaders)`] : []),
     ];
   });
   return [`${all.length} open assumption(s)${filter ? ` matching /${filter.source}/` : ""}; * marks the default reading, an indented line the evidence (docs/design/assumptions.md). Another reading: --assume <id>=<reading> (repeatable).`, "", ...lines].join("\n");
@@ -73,10 +77,14 @@ export default command({
                                           the in-game test it waits on, the question, its readings (* the default),
                                           the engine's evidence (docs/design/assumptions.md); only those whose id,
                                           question or operator matches the regex
+                [--readers]               Also each engine reading's readers in the source (every readingOf /
+                                          engineReading call: the simulation's, the log check's, the tools') and
+                                          the check's functions that must follow it (checkReaders): one reading's
+                                          two code paths side by side (round 33)
 `,
-  options: {},
+  options: { readers: { type: "boolean", default: false } },
   run: (ctx) => {
     if (ctx.args.length > 1) throw new Error("efsim assumptions takes at most one regex");
-    return assumptionsList(ctx.data(), ctx.args[0] !== undefined ? new RegExp(ctx.args[0], "i") : undefined);
+    return assumptionsList(ctx.data(), ctx.args[0] !== undefined ? new RegExp(ctx.args[0], "i") : undefined, ctx.values.readers === true ? readingSites() : undefined);
   },
 });

@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync,
 import { basename, dirname, join, resolve } from "node:path";
 import { effectiveKit, type GameData } from "@efsim/engine";
 import { fixtureTiming, formatTimingReport } from "./bufftiming.ts";
-import { exportHits, exportHitsParallel, filterRecords, formatRecord, layerLines, layerRows, recordChanges, targetDisagreements, zoneDifference, type HitRecord } from "./hitexport.ts";
+import { exportHits, exportHitsParallel, filterRecords, formatRecord, layerCastLines, layerLines, layerRows, recordChanges, targetDisagreements, zoneDifference, type HitRecord } from "./hitexport.ts";
 import { checkLog, engineHits, engineReport, findScales, formatLogCheck, formatSimulatedLog, impliedScales, logBuffReplay, offsetExplanations, simulateLog } from "./logcheck.ts";
 import { allVersionsCacheKey, mainCheckoutOf, operatorId, REPO_ROOT } from "@efsim/data";
 import { fixtureData } from "./fixturedata.ts";
@@ -96,11 +96,16 @@ export interface RecordFilter {
  * `listed`: only the hits listing a matching buff (effects or boundary), each text line with those entries' sources,
  * sinces and values (round 16, arcane-will report point 1).
  */
-export async function hitsReport(data: () => GameData, sel: LogSelection, opts: RecordFilter & { readonly workers: string | undefined; readonly json: boolean; readonly reading?: "primary" | "log"; readonly zones?: boolean; readonly cache?: boolean; readonly assume?: Readonly<Record<string, string>>; readonly against?: Readonly<Record<string, string>>; readonly sameListing?: number; readonly againstHit?: number; readonly listed?: RegExp; readonly layers?: string; readonly targets?: boolean; readonly atBreaks?: number; readonly progress: (line: string) => void }): Promise<string> {
+export async function hitsReport(data: () => GameData, sel: LogSelection, opts: RecordFilter & { readonly workers: string | undefined; readonly json: boolean; readonly reading?: "primary" | "log"; readonly zones?: boolean; readonly cache?: boolean; readonly assume?: Readonly<Record<string, string>>; readonly against?: Readonly<Record<string, string>>; readonly sameListing?: number; readonly againstHit?: number; readonly listed?: RegExp; readonly layers?: string; readonly byCast?: boolean; readonly targets?: boolean; readonly atBreaks?: number; readonly progress: (line: string) => void }): Promise<string> {
   // Another reading than the defaults: not from the cache (keyed by code and fixture only), nor into it.
   const assume = opts.assume ?? {};
   const under = Object.keys(assume).length > 0;
-  const files = withOperatorsOnly(selectedFiles(sel, "hits"), opts.operators, opts.progress);
+  const selected = withOperatorsOnly(selectedFiles(sel, "hits"), opts.operators, opts.progress);
+  // --layers reads only the fights whose team has the kit buff's owner (round 33, the round-34-several-targets report
+  // point 2: `--all --layers` read every development log, 12 min, where 45 had the owner).
+  const owner = opts.layers?.split(":", 2)[0];
+  const files = owner ? selected.filter((f) => readLogFixture(f).team.some((b) => b.operator === owner)) : selected;
+  if (owner && files.length < selected.length) opts.progress(`zmdlogs hits --layers: ${selected.length - files.length} of ${selected.length} fight(s) without ${owner} not read`);
   if (opts.sameListing !== undefined) {
     const [file] = files;
     if (files.length !== 1 || file === undefined) throw new Error("zmdlogs hits --same-listing <s> takes one fixture (--operator, --event, --kind pick the hit at that moment)");
@@ -150,7 +155,8 @@ export async function hitsReport(data: () => GameData, sel: LogSelection, opts: 
     const def = builds.length ? effectiveKit(data(), builds[0] as (typeof builds)[number])?.buffs.find((d) => d.id === id) : undefined;
     if (!def) throw new Error(`zmdlogs hits --layers ${opts.layers}: no kit buff ${id} of ${owner} in the selected fights' teams (owner:id, efsim kit <operator>)`);
     const gameBuff = def.gameBuff ?? null;
-    return layerLines(layerRows(filterRecords(records, opts), opts.layers, gameBuff), opts.layers, gameBuff).join("\n");
+    const rows = layerRows(filterRecords(records, opts), opts.layers, gameBuff);
+    return (opts.byCast ? layerCastLines(rows, opts.layers) : layerLines(rows, opts.layers, gameBuff)).join("\n");
   }
   // --targets: the hits whose check target, replay target and landing disagree, with each fight's replay count.
   if (opts.targets) {

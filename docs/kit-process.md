@@ -44,6 +44,14 @@ seen only in a measure. `npm run lint:changed` prints a changed kit file's
 game buffs whose appliers changed (`node scripts/kit-appliers.ts [base]`;
 `--show <kit file>` lists every game buff's appliers).
 
+**A trigger's actions moved or merged.** Which firings moved is a trace at
+both commits, before the measured number is read: `node scripts/cli-ab.ts
+<ref> -- zmdlogs replay <fixture> --trace-trigger <owner:id> [--assume
+<id>=<r>]` prints the lines that differ (the mechanism: docs/design/timeline.md
+"Which triggers see a trigger's events"; round 33, round 32's own report
+point 3: round 31's merged dive action moved a tick, and which of two paths
+moved it was left "not traced").
+
 ## Equipment is generic
 
 Any weapon or gear set can be put on any operator (owner, 2026-10-18), and

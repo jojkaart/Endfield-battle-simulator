@@ -469,7 +469,14 @@ ones, and what it does may add to any step still to come:
 Steps 2, 3 and 7 come from their own state (the enemy's statuses, the
 buffs); the rest are scheduled items, compared by one function
 (`dueBefore`): frame, step, then for two hits (or two teammates' attacks) the operator ID, then the
-order they were scheduled in. This is the order the engine had (its ten
+order they were scheduled in. A trigger without a delay is no scheduled
+item: it acts inside the step of the event that fired it, so a hit's
+trigger acts after that hit and before the frame's later hits, a second
+KitHit of the same skill at the same frame included (round 34: Typhoeus's
+5th-arrow hit-stop shifted the enemy's clock before the Power Shot burst
+listed after it landed); `afterHits` with `delay: 0` runs its actions in
+step 9, after the frame's hits; which hits share a frame is the kit's
+own order of the skill's hits. This is the order the engine had (its ten
 "next due" scans encoded it, 2026-10-25); none of it is from the game,
 whose order isn't in the data. Hits of different operators at one frame
 go by operator ID, an arbitrary order that keeps them apart from the
@@ -541,7 +548,10 @@ Tangtang's dive action into its trigger moved 9c13's Combustion tick at
 traced. Before moving an action between triggers, `node
 scripts/identity.ts --base <ref> --kit-readings changed` hashes the
 kit's other readings too. `tests/timeline.test.ts` pins the queue's
-order on a synthetic kit.
+order on a synthetic kit. Which firings an action's move changed: `node
+scripts/cli-ab.ts <ref> -- zmdlogs replay <fixture> --trace-trigger
+<owner:id> [--assume <id>=<r>]` (the trigger's firings at both commits,
+the lines that differ), the first step of a claim about trigger order.
 
 **A physical status's own damage first.** A Lift, Knockdown or Crush a
 hit applies deals its own damage, and the triggers that damage sets off

@@ -749,6 +749,17 @@ export function landingFrames(hit: Pick<KitHit, "id" | "frames" | "framesEvery">
   return Array.from({ length: n }, (_, i) => (i < frames.length ? (frames[i] as number) : last + (i - Math.max(0, frames.length - 1)) * (hit.framesEvery ?? 0)));
 }
 
+/**
+ * How many frames after its landing a delayed hit's damage is logged (KitHit.enemyDelay plus the hit-stop its landing
+ * holds the enemy by, KitHit.enemyHeld), or undefined for a hit that isn't delayed. The one reading of the fact the
+ * log check's placement (logcasts.ts loggedFrames) and its views (views.ts's slot frame) share (round 33, the
+ * round-34-hitstop report point 2: the hit-stop round moved 8 of the burst's frames into enemyHeld and the placement
+ * and the views read the raw field apart).
+ */
+export function loggedDelay(h: Pick<KitHit, "enemyDelay" | "enemyHeld">): number | undefined {
+  return h.enemyDelay === undefined ? undefined : h.enemyDelay + (h.enemyHeld ?? 0);
+}
+
 /** How an operator's kit changes the statuses it applies (Arcane's talent: Corrosion lasts longer and shreds more). */
 export interface StatusTweak {
   readonly status: ReactionStatus;

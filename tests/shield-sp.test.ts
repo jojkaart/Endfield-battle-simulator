@@ -7,7 +7,7 @@
 // 29.7 SP short) is paid by the breaks before it.
 import { describe, expect, it } from "vitest";
 import { loadGameData, loadNumberShieldRules, NUMBER_SHIELD_BUFFS, NUMBER_SHIELD_ENEMIES } from "@efsim/data";
-import { devFixtures, logBuffReplay, shieldBreaks, targetSpans, targetsView, type HitTarget, type LogHit } from "@efsim/logs";
+import { devFixtures, logBuffReplay, shieldBreaks, matchTargets, targetSpans, targetsAgainst, targetsView, type HitTarget, type LogHit } from "@efsim/logs";
 
 const data = loadGameData();
 
@@ -45,6 +45,21 @@ describe("a number shield's SP", () => {
     // Round 31 (the round-32-stages report point 3): the same targets as spans, which `zmdlogs targets` prints.
     expect(targetSpans({ of }).find((x) => x.target === 0)).toEqual({ target: 0, first: 1000, last: 5000, kill: 5000, hits: 2 });
     expect(targetSpans({ of }).find((x) => x.target === 4)).toEqual({ target: 4, first: 9000, last: 9500, kill: null, hits: 2 });
+  });
+
+  it("matches two assignments' targets by what they are, not their ids (zmdlogs targets --against; round 33, the round-35-several-targets report point 2)", () => {
+    const assign = (rows: readonly [number, number, boolean][]) => {
+      const of = new Map<LogHit, HitTarget>();
+      for (const [t, target, kills] of rows) of.set({ t, operator: "op", event: "e", value: 10 } as LogHit, { target, drop: new Set(), how: "fits", kills });
+      return { of, count: new Set(rows.map((r) => r[1])).size };
+    };
+    // The second assignment numbers the same targets the other way round and moves one hit (6 s) to the other target.
+    const a = assign([[1000, 0, false], [6000, 0, false], [8000, 0, true], [2000, 1, false], [9000, 1, false]]);
+    const b = assign([[1000, 1, false], [6000, 0, false], [8000, 1, true], [2000, 0, false], [9000, 0, false]]);
+    expect(matchTargets(targetSpans(a), targetSpans(b))).toEqual(new Map([[0, 1], [1, 0]]));
+    const lines = targetsAgainst({ id: "x" } as Parameters<typeof targetsAgainst>[0], a, b, "r=x");
+    expect(lines.at(-2)).toBe("1 hit(s) on another target than their matched one:");
+    expect(lines.at(-1)).toMatch(/^ {2}6\.00 +op +e +10 +T0 -> T0 \(plain's T1\)$/);
   });
 
   it("prints 6339's targets as spans with the shields its hits broke (zmdlogs targets)", () => {

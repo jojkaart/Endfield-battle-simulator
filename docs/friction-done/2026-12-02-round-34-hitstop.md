@@ -66,3 +66,15 @@ hand-written 5th-shot offsets with it, check Si's and Last Rite's "hitstop" buff
   on whom, its curve) in minutes; skillData.ts `dilationCurve` was reusable as-is.
 - `npm run measure -- --base HEAD --logs a,b,c` outside the lock gave the Last Rite answer in a minute.
 - The perfect dodge's `shiftOperator` self-hold was the precedent the operator half needed.
+
+## Outcome (round 33)
+
+- 1 (A hit's trigger runs before the same frame's other landings of its cast): done (41256ab): schedule.ts IN_FRAME's
+  comment and timeline.md "Order within a frame" say it, and that `afterHits` with `delay: 0` runs after the frame's
+  hits. The optional `efsim kit` listing of same-frame hits is not done (the doc says the kit's order decides).
+- 2 (`KitHit.enemyDelay` is read as the logged delay by the placement): done (56eca46): model.ts `loggedDelay(h)`
+  (enemyHeld's delay or none), read by logcasts.ts loggedFrames and views.ts.
+- 3 (No helper reads a BuffData file's actions of a type): done (b4cf396): buffData.ts `actionsOfType` /
+  `buffActions` (paths, disabled subtrees skipped or not), read by kits.ts dilationOf and perfectDodgeData.
+- 4 (A queued measure can't take a later fix): already so: CLAUDE.md's measure paragraph says "the touched test files
+  first: a queued run keeps its code" (and `--live`).

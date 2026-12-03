@@ -44,6 +44,13 @@
 //                       <file>:<CONST>=<value> is a --set of that variant alone (its own patched worktree): a
 //                       constant's values side by side, `--variant x.ts:WIDE=30 --variant x.ts:WIDE=60`. The plain
 //                       tree's verdicts go into <out>/plain.json
+//   --variants-read-by <id,…>  the named logs (as --logs: at most SMALL_MEASURE_LOGS run outside the lock), their
+//                       plain run first, then every other reading of each assumption (a kit's or the engine's) that
+//                       plain run read, as a --variant each against the plain tree (round 33, the round-35-several-
+//                       targets report point 1: Camille's vesperwings-move-cast `battle` was kept by an argument a later
+//                       commit had broken; one `--variant …=none` showed it). Ends with a line per reading: the named
+//                       logs it moves against the plain tree, better or worse. Run it after a rule or kit change that
+//                       moved a log, on the logs it moved. Not with --variant, --variant-patch, --split or --no-plain
 //   --plain-from <dir>  with --variant: take the plain tree from an earlier --variant run's <dir>/plain.json instead of
 //                       measuring it again, where its code (the git trees of packages/, scripts/, fixtures/), --assume
 //                       readings, logs and --hits match; else it is measured again and the summary says why (round 23,
@@ -334,6 +341,7 @@ export function measureOptions(argv: readonly string[]) {
       enemy: { type: "string", multiple: true, default: [] },
       logs: { type: "string", multiple: true, default: [] },
       "several-targets": { type: "boolean", default: false },
+      "variants-read-by": { type: "string", multiple: true, default: [] },
       changed: { type: "string" },
       assume: { type: "string", multiple: true, default: [] },
       workers: { type: "string", default: String(Math.min(3, Math.max(1, cpus().length - 1))) },
@@ -359,6 +367,7 @@ export function measureOptions(argv: readonly string[]) {
     allowNegative: true,
   });
   if (values.changed !== undefined && values.changed !== "placement") throw new Error("--changed takes placement");
+  if (values["variants-read-by"].length && (values.variant.length || values["variant-patch"].length || values.split !== undefined || !values.plain)) throw new Error("--variants-read-by makes its own variants against the plain tree: not with --variant, --variant-patch, --split or --no-plain");
   // --variant-patch: a variant of its own each (`patch:<file>`, isPatchEntry), after the --variant ones.
   for (const p of values["variant-patch"]) {
     if (!existsSync(resolve(p))) throw new Error(`--variant-patch ${p}: no such file`);
@@ -496,7 +505,8 @@ async function main(argv: string[]): Promise<number> {
   // The selection.
   const split = readSplit(readFileSync(join(tree, "fixtures/holdout/holdout.json"), "utf8"));
   let keys = logKeys(tree);
-  if (values.logs.length) keys = selectLogs(keys, values.logs.flatMap((x) => x.split(",")).filter(Boolean), split.holdout);
+  const named = namedLogs(values);
+  if (named.length) keys = [...new Set(selectLogs(keys, named, split.holdout))];
   // --several-targets: the fixtures marked severalTargets (never a hold-out: the mark is read from development fixtures only).
   if (values["several-targets"]) keys = keys.filter((k) => !isHoldout(k) && severalTargetsOf(tree, k));
   if (values.with.length) {
@@ -626,7 +636,8 @@ async function main(argv: string[]): Promise<number> {
     say(`measure: ${label}negative control on ${counts.size} verified log(s)`);
     return negativeControl(counts);
   };
-  const variants = values.variant.length ? values.variant.map((v) => ({ text: v, readings: { ...assume, ...parseReadings(v.split(",").filter((x) => !isSetEntry(x) && !isPatchEntry(x))) }, sets: v.split(",").filter(isSetEntry), patch: v.split(",").find(isPatchEntry)?.slice("patch:".length) })) : [{ text: "", readings: assume, sets: [] as string[], patch: undefined }];
+  const variantsOf = (list: readonly string[]) => (list.length ? list.map((v) => ({ text: v, readings: { ...assume, ...parseReadings(v.split(",").filter((x) => !isSetEntry(x) && !isPatchEntry(x))) }, sets: v.split(",").filter(isSetEntry), patch: v.split(",").find(isPatchEntry)?.slice("patch:".length) })) : [{ text: "", readings: assume, sets: [] as string[], patch: undefined }]);
+  let variants = variantsOf(values.variant);
   // A variant with --set entries or a --variant-patch: the measured code with them, in a worktree of its own (removed after).
   const variantPatches = new Map<number, string>();
   const variantTree = (sets: readonly string[], vi: number, diff?: string): string => {
@@ -683,6 +694,17 @@ async function main(argv: string[]): Promise<number> {
   };
   let plainGot: Map<string, Entry> | undefined;
   const plainOnce = async () => (plainGot ??= await plainTree());
+  // --variants-read-by: the plain run first, then a variant per other reading of each assumption it read (round 33).
+  const readByMode = values["variants-read-by"].length > 0;
+  const ownMoves: { readonly text: string; readonly moved: readonly string[] }[] = [];
+  if (readByMode) {
+    await plainOnce();
+    const [{ loadGameData }, { allAssumptions }] = await Promise.all([import("@efsim/data"), import("@efsim/engine")]);
+    const made = readVariants(readBy.get(`${tree}#plain`) ?? new Map(), assume, allAssumptions(loadGameData()));
+    say(`measure: --variants-read-by: the plain run of ${keys.length} log(s) read ${made.ids.length} assumption(s)${made.ids.length ? ` (${made.ids.join(", ")})` : ""}: ${made.variants.length} other reading(s) measured as variants${made.unregistered.length ? `; read but not registered here: ${made.unregistered.join(", ")}` : ""}`);
+    values.variant.push(...made.variants);
+    variants = variantsOf(values.variant);
+  }
   for (const [vi, v] of variants.entries()) {
     const label = variants.length > 1 || values.variant.length ? `variant ${vi + 1} (${v.text}): ` : "";
     const dir = variants.length > 1 ? join(out, `variant-${vi + 1}`) : out;
@@ -732,6 +754,13 @@ async function main(argv: string[]): Promise<number> {
     before ??= baseTree ? overlay(reference, await measureTree(baseTree, `base ${values.base}: `)) : reference;
     if (values.variant.length && values.plain && !plain) plain = overlay(before, await plainOnce(), split);
     const after = overlay(before, measured, split);
+    if (readByMode && plain) {
+      const p = plain;
+      ownMoves.push({ text: v.text, moved: keys.filter((k) => !isHoldout(k)).flatMap((k) => {
+        const [a, b] = [entryOf(p, k), entryOf(after, k)];
+        return a !== undefined && b !== undefined && direction(a, b) !== "same" ? [`${idOf(k).replace(/^zmdlogs-/, "").slice(0, 4)} ${direction(a, b)}`] : [];
+      }) });
+    }
     whole ??= after;
     // The mixed logs' per-hit fit on both sides (the reference's code measured for them alone when it wasn't already).
     const mixed = keys.filter((k) => {
@@ -882,7 +911,8 @@ async function main(argv: string[]): Promise<number> {
     writeFileSync(join(out, "summary.txt"), [...allLines, "", ...lines].join("\n") + "\n");
     allLines.push("", ...lines);
   }
-  if (variants.length > 1) writeFileSync(join(out, "summary.txt"), allLines.join("\n") + "\n");
+  if (readByMode) allLines.push("", ...readVariantLines(ownMoves, keys.filter((k) => !isHoldout(k)).map((k) => idOf(k).replace(/^zmdlogs-/, "").slice(0, 4))));
+  if (variants.length > 1 || readByMode) writeFileSync(join(out, "summary.txt"), allLines.join("\n") + "\n");
   say("");
   for (const l of allLines) say(l);
   return 0;
@@ -920,7 +950,7 @@ export const SMALL_MEASURE_LOGS = 3;
  * seconds of CPU per run, base and variants included, beside whatever holds the lock.
  */
 export function smallMeasure(argv: readonly string[]): string | null {
-  const named = argv.flatMap((a, i) => (a === "--logs" ? (argv[i + 1] ?? "").split(",") : a.startsWith("--logs=") ? a.slice("--logs=".length).split(",") : [])).filter(Boolean);
+  const named = argv.flatMap((a, i) => (a === "--logs" || a === "--variants-read-by" ? (argv[i + 1] ?? "").split(",") : a.startsWith("--logs=") ? a.slice("--logs=".length).split(",") : a.startsWith("--variants-read-by=") ? a.slice("--variants-read-by=".length).split(",") : [])).filter(Boolean);
   if (!named.length || named.length > SMALL_MEASURE_LOGS) return null;
   if (argv.some((a) => a === "--with" || a.startsWith("--with=") || a === "--split" || a.startsWith("--split=") || a === "--several-targets")) return null;
   return `${named.length} log(s) named with --logs (at most ${SMALL_MEASURE_LOGS}: SMALL_MEASURE_LOGS), seconds of CPU`;
@@ -977,8 +1007,32 @@ export function variantWorkLine(argv: readonly string[], plainMs: number | undef
   return [`measure: ${n} variant(s)${reused ? "" : " beside the plain tree"}: ${trees} replays of every selected log${per !== undefined ? `, ~${per} min each (a plain measure's median), ~${trees * per} min of work` : ""}; a first look per variant: \`--logs a,b,c\` (at most ${SMALL_MEASURE_LOGS}, outside the lock), or \`--plain-from <an earlier variant run's out>\` to skip the plain tree`];
 }
 
-/** The estimated wait (ms) past which a measure queued for the lock offers its narrower form (narrowerLines). */
-export const LONG_WAIT_MS = 20 * 60_000;
+/**
+ * The estimated wait (ms) past which a measure queued for the lock offers its narrower form (narrowerLines); 10 min
+ * since round 33 (the round-35-freezes report point 4: a three-variant measure waited 27 min, and the `--logs` first
+ * look gave the direction in 3).
+ */
+export const LONG_WAIT_MS = 10 * 60_000;
+
+/**
+ * The development logs this worktree's latest measure moved (its newest moved.json under scratch/measure/ with any),
+ * at most SMALL_MEASURE_LOGS, by their short ids: the general narrower form's `--logs` (round 33). Never a hold-out
+ * (moved.json lists development logs only).
+ */
+export function lastMovedLogs(root = join(ROOT, "scratch/measure")): string[] {
+  if (!existsSync(root)) return [];
+  for (const d of readdirSync(root).sort().reverse()) {
+    const f = join(root, d, "moved.json");
+    if (!existsSync(f)) continue;
+    try {
+      const moved = (JSON.parse(readFileSync(f, "utf8")) as { moved?: string[] }).moved ?? [];
+      if (moved.length) return moved.slice(0, SMALL_MEASURE_LOGS).map((k) => idOf(k).replace(/^zmdlogs-/, "").slice(0, 4));
+    } catch {
+      // being written: the next older one
+    }
+  }
+  return [];
+}
 
 /**
  * What a measure facing a long queue could run instead (round 26, backlog after round 25 point 11 and the game-1.7
@@ -987,10 +1041,10 @@ export const LONG_WAIT_MS = 20 * 60_000;
  * as a `--logs` form (outside the lock at SMALL_MEASURE_LOGS or fewer); else the general narrower forms. `logs`: the
  * development fixtures (key, text); a hold-out is never named. Empty when the wait is short or the run already narrow.
  */
-export function narrowerLines(waitMs: number, argv: readonly string[], diff: string, logs: readonly { readonly key: string; readonly text: string }[]): string[] {
+export function narrowerLines(waitMs: number, argv: readonly string[], diff: string, logs: readonly { readonly key: string; readonly text: string }[], recent: readonly string[] = []): string[] {
   if (waitMs < LONG_WAIT_MS) return [];
   const has = (name: string) => argv.some((a) => a === `--${name}` || a.startsWith(`--${name}=`));
-  if (has("logs") || has("with") || has("enemy") || has("several-targets") || has("changed")) return [];
+  if (has("logs") || has("with") || has("enemy") || has("several-targets") || has("changed") || has("variants-read-by")) return [];
   const wait = `measure: the test lock's queue is estimated at ~${Math.round(waitMs / 60_000)} min`;
   // A change that names enemies and no kit (a stage rule, an enemy fact; round 31, the round-32-stages report point 4):
   // the development logs against those enemies.
@@ -1010,7 +1064,8 @@ export function narrowerLines(waitMs: number, argv: readonly string[], diff: str
       return [`${wait}; the change edits only the kit(s) ${kits.join(", ")}, which act in ${reached.length} development log(s): \`npm run measure -- --logs ${reached.join(",")}\` (${now}), then the full measure once at the end (the hold-outs)`];
     }
   }
-  return [`${wait}; a first look can run at once: \`--logs a,b,c\` (at most ${SMALL_MEASURE_LOGS} logs, outside the lock), or \`--changed placement\` (only the logs whose casts moved); the full measure once at the end`];
+  const named = recent.length ? `\`--logs ${recent.join(",")}\` (the logs this worktree's last measure moved; at most ${SMALL_MEASURE_LOGS} logs run outside the lock)` : `\`--logs a,b,c\` (at most ${SMALL_MEASURE_LOGS} logs, outside the lock)`;
+  return [`${wait}; a first look can run at once: ${named}, or \`--changed placement\` (only the logs whose casts moved); the full measure once at the end`];
 }
 
 /** Whether an enemy id matches one of `wanted` (an id or part of one). */
@@ -1035,7 +1090,7 @@ export function enemyReach(diff: string): string[] {
  */
 export function measureLabel(argv: readonly string[]): string {
   const has = (name: string) => argv.some((a) => a === `--${name}` || a.startsWith(`--${name}=`));
-  return ["measure.ts", ...(has("split") ? ["split"] : []), ...(has("variant") || has("variant-patch") ? ["variants"] : []), ...(has("logs") || has("with") || has("enemy") || has("several-targets") ? ["some logs"] : []), ...(has("hits") ? ["hits"] : [])].join(" ");
+  return ["measure.ts", ...(has("split") ? ["split"] : []), ...(has("variant") || has("variant-patch") || has("variants-read-by") ? ["variants"] : []), ...(has("logs") || has("with") || has("enemy") || has("several-targets") || has("variants-read-by") ? ["some logs"] : []), ...(has("hits") ? ["hits"] : [])].join(" ");
 }
 
 /** The most work (CPU seconds on one worker, by tests/slow/pending-costs.json) a measure may have left to run outside the lock. */
@@ -1051,7 +1106,7 @@ export const KEPT_MEASURE_SECONDS = 20;
  */
 export function keptMeasure(argv: readonly string[]): string | null {
   const has = (name: string) => argv.some((a) => a === `--${name}` || a.startsWith(`--${name}=`));
-  if (["variant", "variant-patch", "patch", "set", "split", "changed", "live", "with", "enemy", "several-targets", "fresh"].some(has)) return null;
+  if (["variant", "variant-patch", "variants-read-by", "patch", "set", "split", "changed", "live", "with", "enemy", "several-targets", "fresh"].some(has)) return null;
   const { values } = measureOptions(argv);
   const code = values.at ?? values.snapshot;
   if (!code) return null;
@@ -1065,7 +1120,7 @@ export function keptMeasure(argv: readonly string[]): string | null {
   if (values.hits && base === undefined) return null;
   const split = readSplit(readFileSync(join(ROOT, "fixtures/holdout/holdout.json"), "utf8"));
   let keys = logKeys(ROOT);
-  if (values.logs.length) keys = selectLogs(keys, values.logs.flatMap((x) => x.split(",")).filter(Boolean), split.holdout);
+  if (namedLogs(values).length) keys = [...new Set(selectLogs(keys, namedLogs(values), split.holdout))];
   const assume = parseReadings(values.assume);
   const codeBlobs = commitBlobs(sha(code), ["fixtures"]);
   const cost = costs(ROOT, keys);
@@ -1137,6 +1192,38 @@ export interface PlainRecord {
  * The line saying a variant of readings alone is measured on the logs whose plain run read one of them (round 30):
  * counts only (hold-outs among them a count), and how many logs had no record of what they read (measured anyway).
  */
+/** The logs a measure names (--logs and --variants-read-by), split at commas. */
+export function namedLogs(values: { readonly logs: readonly string[]; readonly "variants-read-by"?: readonly string[] }): string[] {
+  return [...values.logs, ...(values["variants-read-by"] ?? [])].flatMap((x) => x.split(",")).filter(Boolean);
+}
+
+/**
+ * --variants-read-by's variants (round 33): every other reading of each assumption the plain run read (`reads`: per
+ * log, the assumption ids it read), against the reading the run is under (`assume`, else the assumption's default),
+ * sorted by id; `unregistered`: ids read that no registered assumption has (an older tree's).
+ */
+export function readVariants(reads: ReadonlyMap<string, readonly string[]>, assume: Readonly<Record<string, string>>, known: readonly { readonly id: string; readonly default: string; readonly readings: Readonly<Record<string, unknown>> }[]): { readonly ids: readonly string[]; readonly variants: readonly string[]; readonly unregistered: readonly string[] } {
+  const ids = [...new Set([...reads.values()].flat())].sort();
+  const variants: string[] = [];
+  const unregistered: string[] = [];
+  for (const id of ids) {
+    const a = known.find((x) => x.id === id);
+    if (!a) {
+      unregistered.push(id);
+      continue;
+    }
+    const current = assume[id] ?? a.default;
+    for (const r of Object.keys(a.readings).sort()) if (r !== current) variants.push(`${id}=${r}`);
+  }
+  return { ids, variants, unregistered };
+}
+
+/** --variants-read-by's last lines: per reading, the named logs it moves against the plain tree (development logs only). */
+export function readVariantLines(moves: readonly { readonly text: string; readonly moved: readonly string[] }[], logs: readonly string[]): string[] {
+  if (!moves.length) return [`Readings read by ${logs.join(", ")}: none has another reading (--variants-read-by measured no variant).`];
+  return [`Readings read by ${logs.join(", ")}, each other reading against the plain tree (--variants-read-by; a reading kept by an argument a later change broke moves a log here):`, ...moves.map((m) => `  ${m.text}: ${m.moved.length ? m.moved.join(", ") : "moves none of them"}`)];
+}
+
 export function readingReachLine(ids: readonly string[], all: number, reached: number, heldOut: number, unknown: number): string {
   return `its readings (${ids.join(", ")}) are read by the plain run of ${reached - unknown} of ${all} log(s): measured on those${unknown ? ` and the ${unknown} without a record of what they read` : ""} (${heldOut} of them hold-outs, counted only), the other ${all - reached} the plain tree's (a reading never read runs the very same replay and check)`;
 }
@@ -2403,7 +2490,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         const code = opt("at") ?? opt("snapshot") ?? "HEAD";
         const base = opt("base") ?? (git(["merge-base", "main", code]) || "HEAD");
         const dev = logKeys(ROOT).filter((k) => !isHoldout(k)).map((key) => ({ key, text: readFileSync(join(ROOT, "fixtures", key), "utf8") }));
-        const lines = est ? narrowerLines(est.waitMs, args, execFileSync("git", ["diff", base, code], { cwd: ROOT, encoding: "utf8", maxBuffer: 256 << 20 }), dev) : [];
+        const lines = est ? narrowerLines(est.waitMs, args, execFileSync("git", ["diff", base, code], { cwd: ROOT, encoding: "utf8", maxBuffer: 256 << 20 }), dev, lastMovedLogs()) : [];
         for (const l of lines) process.stderr.write(l + "\n");
       } catch (e) {
         process.stderr.write(`measure: the narrower form wasn't worked out (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);

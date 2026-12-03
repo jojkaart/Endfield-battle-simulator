@@ -112,18 +112,21 @@ export function slowdownOf(o: Record<string, unknown>, intervalFrames: number): 
  * action's own interval with finishByAction) and its scale at normalised time t in [0, 1] (its own timeScaleCurve,
  * Hermite: curveAt; or a named curve: NAMED_CURVES), and which; null without a length or a known curve. `efsim
  * gamedata curve` evaluates it (round 23, the placement-cases report point 5: an entity's slow-down took a probe
- * with its keys copied by hand).
+ * with its keys copied by hand). `inlineKeys` (the views only, never the compiler): a named curve the compiler doesn't
+ * know is read from the inline keys the action carries beside its curveKey, marked so (round 33, the round-35-freezes
+ * report point 1: the physical statuses' interrupt_weakness dilations were "unknown" though each file holds its keys).
  */
-export function dilationCurve(o: Record<string, unknown>, intervalFrames = Infinity): { readonly frames: number; readonly at: (t: number) => number; readonly source: string } | null {
+export function dilationCurve(o: Record<string, unknown>, intervalFrames = Infinity, opts: { readonly inlineKeys?: boolean } = {}): { readonly frames: number; readonly at: (t: number) => number; readonly source: string } | null {
   const dur = o["duration"] as { value?: number } | undefined;
   let frames = Math.round((typeof dur?.value === "number" ? dur.value : 0) * 30);
   if (o["finishByAction"] === true) frames = Math.min(frames, intervalFrames);
   if (frames <= 0) return null;
+  const keys = ((o["timeScaleCurve"] as { keys?: CurveKey[] } | undefined)?.keys ?? []) as CurveKey[];
   if (o["useCurveKey"] === true) {
     const named = NAMED_CURVES[String(o["curveKey"])];
-    return named ? { frames, at: named, source: `the named curve ${String(o["curveKey"])}` } : null;
+    if (named) return { frames, at: named, source: `the named curve ${String(o["curveKey"])}` };
+    return opts.inlineKeys && keys.length ? { frames, at: (t) => curveAt(keys, t), source: `the inline keys of the named curve ${String(o["curveKey"])} (${keys.length} keys, Hermite; the compiler doesn't read them)` } : null;
   }
-  const keys = ((o["timeScaleCurve"] as { keys?: CurveKey[] } | undefined)?.keys ?? []) as CurveKey[];
   return keys.length ? { frames, at: (t) => curveAt(keys, t), source: `its own curve (${keys.length} keys, Hermite)` } : null;
 }
 

@@ -25,6 +25,10 @@ import type { Clock, Scheduled, TimelineState } from "./state.ts";
  * (loggedOrder); hits (and teammates' attacks) by their operator's ID (an arbitrary order the game's isn't known to
  * follow: the logs' batches follow neither it nor the team's order nor the casts'; it keeps a hit's order apart from the
  * team's order), then everything in the order it was scheduled (`dueBefore`).
+ *
+ * A trigger without a delay is no scheduled item: it acts inside the step of the event that fired it (a hit's trigger
+ * after that hit, before the frame's later hits, a same-skill KitHit at the frame listed after it included);
+ * `afterHits` with `delay: 0` runs its actions in step 9, after them (round 34: Typhoeus's 5th-arrow hit-stop).
  */
 export const IN_FRAME = ["burst", "statusTick", "buffExpiry", "action", "energy", "enemyAction", "buffTick", "hit", "afterHits", "jump", "auto"] as const;
 export type Step = (typeof IN_FRAME)[number];

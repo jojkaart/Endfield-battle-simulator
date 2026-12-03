@@ -70,19 +70,23 @@ export interface Readings {
 /** A match's class: no assumption, assumptions, or only with the log's buff listing (the replay's reading fitting nothing). */
 export type MatchClass = "plain" | "assumed" | "fallback";
 
-/** Why a covered hit can't be judged (an unquantified verdict). */
+/**
+ * Why a covered hit can't be judged (an unquantified verdict: neither verified nor a mismatch). Each reason's example is re-run by
+ * tests/exemption-examples.test.ts (round 33, the round-34-kay report point 1: killingBlows' example had fit exactly
+ * for months while the exemption it justified hid real errors); a new reason cites one there.
+ */
 export type UnquantifiedReason =
   /**
    * Under Corrosion, whose level no reading fits but whose least and most shred bracket the damage (corrosionBounds:
-   * its ramp isn't modelled for every log yet).
+   * its ramp isn't modelled for every log yet). Example: 0eef 7.94 s, Typhoeus's combo.
    */
   | "corrosion"
   /**
    * A last logged hit of a stage-scaled kill without an uncapped value, read above its value: one of them is the HP that
-   * was left (killingBlows).
+   * was left (killingBlows). Example: 802e 59.40 s, Wulfa's bleed tick (1,066 logged, ~5,087 predicted).
    */
   | "killingBlow"
-  /** Fixed DMG a fight computes. */
+  /** Fixed DMG a fight computes. Example: 0c14 181.42 s, Si's Inkmove. */
   | "fixedDamage"
   /** A status hit of an operator without a kit. */
   | "noKit";

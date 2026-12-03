@@ -7,9 +7,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { ENGINE_ASSUMPTIONS, traceReadings } from "@efsim/engine";
 import { readDevFixture, snapshotEntry } from "@efsim/logs";
-import { answerCache, blobId, treeCodeKey } from "../scripts/answer-cache.ts";
-import { ANSWER_FORMAT, WORKER_BLOB } from "../scripts/measure-format.ts";
-import { enemyMatches, enemyReach, kitReach, LONG_WAIT_MS, narrowerLines, readingReachLine, teamReaches } from "../scripts/measure.ts";
+import { answerCache, blobId, jobFormat, treeCodeKey } from "../scripts/answer-cache.ts";
+import { ANSWER_FORMAT, JOB_FORMATS, WORKER_BLOB } from "../scripts/measure-format.ts";
+import { enemyMatches, enemyReach, kitReach, lastMovedLogs, LONG_WAIT_MS, namedLogs, narrowerLines, readingReachLine, readVariantLines, readVariants, smallMeasure, teamReaches } from "../scripts/measure.ts";
 
 const dirs: string[] = [];
 const temp = (tag: string) => {
@@ -71,8 +71,24 @@ describe("the answer cache", () => {
     const now = blobId(readFileSync(new URL("../scripts/measure-worker.ts", import.meta.url)));
     expect(
       now,
-      `scripts/measure-worker.ts changed: bump ANSWER_FORMAT (now ${ANSWER_FORMAT}) in scripts/measure-format.ts if an answer is computed differently (the verdicts, identityOf, an extra's meaning); a new describing extra or a comment needs no bump (kept answers lack it, as an older commit's code would). Then set WORKER_BLOB to "${now}".`,
+      `scripts/measure-worker.ts changed: bump ANSWER_FORMAT (now ${ANSWER_FORMAT}) in scripts/measure-format.ts if every kind's answer is computed differently (the verdicts, an extra's meaning); only one job kind's (${Object.entries(JOB_FORMATS).map(([k, v]) => `${k} ${v}`).join(", ")}): bump its JOB_FORMATS entry alone; a new describing extra or a comment needs no bump (kept answers lack it, as an older commit's code would). Then set WORKER_BLOB to "${now}".`,
     ).toBe(WORKER_BLOB);
+  });
+
+  // Round 33 (round 32's own report point 1): a kind's own format, so reworking one job kind keeps the others' answers.
+  it("keys a job by its kind's own format: a kind at 1 keys as before, a bumped kind apart", () => {
+    const dir = temp("formats");
+    const t = tree("export const A = 1;\n");
+    const job = { key: "f.json", what: "entry" };
+    answerCache(t, {}, dir)?.put(job, { kept: true });
+    expect(jobFormat("entry")).toBe(1);
+    expect(jobFormat("no-such-kind")).toBe(1);
+    expect(jobFormat("data-parts", { "data-parts": 2 })).toBe(2);
+    // Every worker job kind is listed (a new kind gets its entry at 1).
+    const kinds = /readonly what: ([^;]+);/.exec(readFileSync(new URL("../scripts/measure-worker.ts", import.meta.url), "utf8"))?.[1]?.match(/"[^"]+"/g)?.map((s) => s.slice(1, -1)) ?? [];
+    expect(kinds.length).toBeGreaterThan(0);
+    expect(kinds.filter((k) => !(k in JOB_FORMATS)), "a MeasureJob kind without its JOB_FORMATS entry").toEqual([]);
+    expect(answerCache(t, {}, dir)?.get(job)).toEqual({ kept: true });
   });
 
   it("is off with EFSIM_NO_ANSWER_CACHE", () => {
@@ -104,6 +120,24 @@ describe("a reading variant's logs", () => {
 
   it("says what it measured as counts and assumption ids", () => {
     expect(readingReachLine(["window-reaction"], 106, 5, 1, 0)).toBe("its readings (window-reaction) are read by the plain run of 5 of 106 log(s): measured on those (1 of them hold-outs, counted only), the other 101 the plain tree's (a reading never read runs the very same replay and check)");
+  });
+
+  // Round 33 (the round-35-several-targets report point 1): every other reading of what the named logs' plain run read.
+  it("--variants-read-by: a variant per other reading of each assumption read, from the run's own reading", () => {
+    const known = [
+      { id: "a-x", default: "one", readings: { one: "", two: "", three: "" } },
+      { id: "b-y", default: "on", readings: { on: "", off: "" } },
+      { id: "c-z", default: "p", readings: { p: "", q: "" } },
+    ];
+    const reads = new Map([["l1", ["b-y", "a-x"]], ["l2", ["a-x", "old-id"]]]);
+    expect(readVariants(reads, { "b-y": "off" }, known)).toEqual({ ids: ["a-x", "b-y", "old-id"], variants: ["a-x=three", "a-x=two", "b-y=on"], unregistered: ["old-id"] });
+    expect(readVariantLines([{ text: "a-x=two", moved: ["6339 better"] }, { text: "b-y=on", moved: [] }], ["6339"])).toEqual([
+      "Readings read by 6339, each other reading against the plain tree (--variants-read-by; a reading kept by an argument a later change broke moves a log here):",
+      "  a-x=two: 6339 better",
+      "  b-y=on: moves none of them",
+    ]);
+    expect(namedLogs({ logs: ["a,b"], "variants-read-by": ["c"] })).toEqual(["a", "b", "c"]);
+    expect(smallMeasure(["--variants-read-by", "6339,7b54"])).toContain("2 log(s)");
   });
 });
 
@@ -140,6 +174,14 @@ describe("a kit variant's logs", () => {
     expect(line).toContain("--logs aaaa`");
     expect(line).toContain("runs at once");
     expect(narrowerLines(LONG_WAIT_MS, [], diff("packages/engine/src/timeline/actions.ts"), logs)[0]).toContain("--changed placement");
+    // Round 33 (the round-35-freezes report point 4): the logs this worktree's last measure moved, named.
+    expect(narrowerLines(LONG_WAIT_MS, [], diff("packages/engine/src/timeline/actions.ts"), logs, ["aaaa", "bbbb"])[0]).toContain("`--logs aaaa,bbbb` (the logs this worktree's last measure moved");
+    const scratchRoot = temp("moved");
+    mkdirSync(join(scratchRoot, "2026-12-01T00-00-00"), { recursive: true });
+    mkdirSync(join(scratchRoot, "2026-12-02T00-00-00"), { recursive: true });
+    writeFileSync(join(scratchRoot, "2026-12-01T00-00-00/moved.json"), JSON.stringify({ moved: ["zmdlogs-1111aaaa.json"] }));
+    writeFileSync(join(scratchRoot, "2026-12-02T00-00-00/moved.json"), JSON.stringify({ moved: [] }));
+    expect(lastMovedLogs(scratchRoot)).toEqual(["1111"]);
   });
 
   // Round 31 (the round-32-stages report point 4): a stage or enemy change names its enemies' logs.

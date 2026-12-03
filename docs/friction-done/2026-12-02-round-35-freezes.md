@@ -69,3 +69,16 @@ self-dilations hold a clock; model what the logs support; round 35's freezes bra
   one call: the evidence that decided the enemy reading.
 - measure's "hidden holds placed again" lines showed at once that the enemy hold replaced hidden holds in d4fb
   without the hits following.
+
+## Outcome (round 33)
+
+- 1 (No command lists BuffData's targeted dilations, and `gamedata curve` refuses a named curve with inline keys):
+  done (b4cf396): `efsim gamedata dilations --targeted [--folder]` (every TimeDilationAction with its targets and
+  curve), and `gamedata curve` reads an unknown named curve's inline keys (skillData.ts dilationCurve `inlineKeys`,
+  marked; the compiler unchanged).
+- 2 (A logged status hit's count (stacks consumed) has no direct reader): done (902bf42): `zmdlogs hits` prints
+  `<kind> stacks n` per status hit; BuffReplay.landing's doc says status hits are paired by statuspairs.ts.
+- 3 (`tried.ts new` diffs the working tree against the index only): done (757ee99): `tried.ts new <slug> --commits
+  <base>..<ref> -- <paths>`; an empty diff over a clean tree names it.
+- 4 (A three-variant measure waited 27 minutes for the lock): done (98e8b60): a short job may take a second short slot
+  beside one short job past 3× its estimate (and 6 min); never beside two.

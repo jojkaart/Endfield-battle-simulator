@@ -42,6 +42,24 @@ describe("split-module", () => {
     // A move: the same statements, export aside.
     expect(statementTexts(plan.texts)).toEqual(statementTexts([["buffreplay.ts", SOURCE]]));
     expect(() => splitPlan("buffreplay.ts", SOURCE, { "x.ts": ["nothing"] })).toThrow(/declares no top-level nothing/);
+    // The two now import each other: a cycle main refuses without --allow-cycle.
+    expect(plan.cycles).toEqual(["buffreplay.ts and replaycrits.ts import each other (shownCrits / msOf)"]);
+  });
+
+  it("copies a helper the moved code reads instead of exporting it, so no cycle is left (round 33, round 32's own report point 2)", () => {
+    const copied = splitPlan("buffreplay.ts", SOURCE, { "replaycrits.ts": ["Crit", "shownCrits"] }, ["msOf"]);
+    const crits = copied.texts.get("replaycrits.ts") as string;
+    const main = copied.texts.get("buffreplay.ts") as string;
+    expect(crits).toContain("const msOf = (f: number) => (f * 1000) / FPS;");
+    expect(crits).not.toContain("./buffreplay.ts");
+    expect(main).toContain("const msOf");
+    expect(main).not.toContain("export const msOf");
+    expect(copied.exportsAdded).toEqual([]);
+    expect(copied.cycles).toEqual([]);
+    expect(copied.copied).toEqual(new Map([["replaycrits.ts", ["msOf"]]]));
+    // Nothing left in buffreplay.ts reads msOf: the dry run says to move it instead.
+    expect(copied.unusedInSource).toEqual(["msOf"]);
+    expect(() => splitPlan("buffreplay.ts", SOURCE, { "replaycrits.ts": ["shownCrits"] }, ["shownCrits"])).toThrow(/both moved/);
   });
 
   it("rewrites an importer by where each name went, and an index's export * gains the new file", () => {

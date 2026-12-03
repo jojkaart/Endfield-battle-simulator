@@ -158,6 +158,41 @@ export function buffFilePath(buffId: string): string {
   return join(sourceDir("rmxlinux"), "Json", "BuffData", `${buffId}.json`);
 }
 
+/** One action found in a game JSON tree (actionsOfType): its JSON path (as `gamedata who` prints paths) and the action. */
+export interface FoundAction {
+  readonly path: string;
+  readonly action: Record<string, unknown>;
+}
+
+/**
+ * The enabled actions whose `$type` contains `type` in a BuffData or SkillData file's JSON (round 33, the
+ * round-34-hitstop report point 3: kits.ts dilationOf, perfectDodgeData and a scratch scan each walked a buff for its
+ * TimeDilationActions). `subtrees` "skip-disabled" (default): a disabled node and everything under it left out, as
+ * the game runs them; "all": every node walked, only the action's own isEnable read.
+ */
+export function actionsOfType(json: unknown, type: string, opts: { readonly subtrees?: "skip-disabled" | "all" } = {}): FoundAction[] {
+  const out: FoundAction[] = [];
+  const all = opts.subtrees === "all";
+  const walk = (node: unknown, path: string): void => {
+    if (Array.isArray(node)) return node.forEach((x, i) => walk(x, `${path}[${i}]`));
+    if (typeof node !== "object" || node === null) return;
+    const o = node as Record<string, unknown>;
+    if (!all && o["isEnable"] === false) return;
+    if (typeof o["$type"] === "string" && o["$type"].includes(type) && o["isEnable"] !== false) out.push({ path, action: o });
+    for (const [k, v] of Object.entries(o)) walk(v, `${path}.${k}`);
+  };
+  walk(json, "");
+  return out;
+}
+
+/** The enabled actions of a type in a BuffData file (actionsOfType), with the file's JSON; null when it isn't fetched. */
+export function buffActions(buffId: string, type: string, opts: { readonly subtrees?: "skip-disabled" | "all" } = {}): { readonly json: Record<string, unknown>; readonly actions: FoundAction[] } | null {
+  const file = buffFilePath(buffId);
+  if (!existsSync(file)) return null;
+  const json = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
+  return { json, actions: actionsOfType(json, type, opts) };
+}
+
 /** Reads a buff file, or returns null when the game has none for this ID. */
 export function readBuffFile(buffId: string): RawBuffFile | null {
   if (!isBuffFileListed(buffId)) {
@@ -490,15 +525,7 @@ export function perfectDodgeData(): PerfectDodge | null {
   const sp = ((listener["blackboard"] ?? []) as { key?: unknown; valueDouble?: unknown }[]).find((b) => b.key === "atb")?.valueDouble;
   // The melee listener (the first: abilityEvent 101); the projectile one (161) differs only in its slow-downs' lengths.
   const melee = ((listener["abilityEventAction"] ?? []) as Record<string, unknown>[])[0];
-  const dilations: Record<string, unknown>[] = [];
-  const walk = (node: unknown): void => {
-    if (Array.isArray(node)) return node.forEach(walk);
-    if (typeof node !== "object" || node === null) return;
-    const o = node as Record<string, unknown>;
-    if (typeof o["$type"] === "string" && o["$type"].includes("TimeDilationAction") && o["isEnable"] !== false) dilations.push(o);
-    for (const v of Object.values(o)) walk(v);
-  };
-  walk(melee);
+  const dilations = actionsOfType(melee, "TimeDilationAction", { subtrees: "all" }).map((f) => f.action);
   const layer = (n: number) => {
     const o = dilations.find((d) => d["layer"] === n);
     return o ? (slowdownOf(o, Infinity) ?? []) : [];
