@@ -293,6 +293,14 @@ span by the holder's damage), `kit-lanes --kit-buff owner:id
 buffs on by damage), `casts --gaps <op> <fixture…|--all>` (each landing
 against its own cast and the previous one: which anchor is constant),
 `hits --at-breaks <ms>` (the hits at each break's ms and after it),
+`node scripts/probes/order/flip-batches.ts` and `flip-rules.ts` (a
+batch-order question: each decided pair's frames inside one logged ms,
+which static rule fits them; `batch-interactions.ts` the batches where
+an infliction meets a consumer), `node
+scripts/probes/ticks/listing-snapshots.ts` (each log's ticks that fit
+the tick before against the application; the check's tick snapshot
+follows the run's `tick-snapshot` and `combustion-snapshot-zones`
+readings, logcheck.ts `tickSnapshotSource`),
 `hits --help` (every `--json` field), `offsets --all
 --bound` (the factor interval that fits every clean hit within ±1),
 `decisions --all` (TAILKEPT by guard: `[shown-own]` a tail kept on the
