@@ -21,6 +21,9 @@ import { cancelCast, jumpCast, ofCast, ofKind, schedule } from "./schedule.ts";
 import { teammateStart } from "./teammates.ts";
 import { draw } from "./landing.ts";
 
+/** A window opener this many frames before a combo press or less is at the press's instant (casting.ts windowSource). */
+const SAME_INSTANT_FRAMES = 10;
+
 /**
  * Which of a cast's landings its jumps and ends decided at the cast leave (the planned ones), in frame order: the
  * cast's scheduled items run through jumpCast and cancelCast as takeJump and the cast's end will (events and
@@ -244,7 +247,12 @@ export function castSkill(ctx: TimelineContext, advanced: TimelineState, operato
   // A combo's window (its own, or its operator's; none for one cast without it): what opened it, and it's used up.
   const windowOf = costs.kind === "combo" && skill.comboWindow !== false ? windowKey(ctx, operator, skillId) : undefined;
   const windowCount = windowOf !== undefined ? s.comboWindow[windowOf]?.count : undefined;
-  const windowSource = windowOf !== undefined ? s.comboWindow[windowOf]?.source : undefined;
+  // Under engine assumption `window-reaction` `press`, a reaction that opened or refreshed the window at the press's own
+  // instant (within SAME_INSTANT_FRAMES: the logged press at the reaction's ms, the cast placed from its touch up to 9 frames later) gives the infliction it consumed, as
+  // the default reads every reaction (beff 68.85 s, e30b 11.25 s: Corrosion at the press, the touch Cryo; c28e 80.13 s:
+  // 7 frames after its Corrosion, the touch Nature).
+  const open = windowOf !== undefined ? s.comboWindow[windowOf] : undefined;
+  const windowSource = open?.consumedSource && frame - open.from <= SAME_INSTANT_FRAMES && engineReading(ctx.scenario, "window-reaction") === "press" ? open.consumedSource : open?.source;
   const inRange = (r: StackRequirement) => {
     const n = own[r.stack] ?? 0;
     return (r.atLeast === undefined || n >= r.atLeast) && (r.below === undefined || n < r.below);

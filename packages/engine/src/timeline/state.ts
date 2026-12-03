@@ -540,9 +540,10 @@ export interface TimelineState {
    * Per operator with a combo trigger: the open combo window, if any; a
    * window of its own skills (an `openCombo` with `skills`) is under
    * `<operator>>skillId` (windowKey). `whileBuff`: open only while that
-   * buff of the operator is active.
+   * buff of the operator is active. `consumedSource`: under engine assumption `window-reaction` `press`, where the
+   * latest opener was a reaction, the infliction it consumed (a press at that opener's instant reads it: casting.ts).
    */
-  readonly comboWindow: Readonly<Record<string, { readonly from: number; readonly until: number; readonly count: number; readonly source?: EventSource; readonly whileBuff?: string }>>;
+  readonly comboWindow: Readonly<Record<string, { readonly from: number; readonly until: number; readonly count: number; readonly source?: EventSource; readonly consumedSource?: EventSource; readonly whileBuff?: string }>>;
   /**
    * Per combo window (windowKey): what the latest event that ran its owner's `openCombo` was, and its frame, whether it
    * opened or refreshed the window or the combo's cooldown kept it shut (not the owner's own combo), kept after the

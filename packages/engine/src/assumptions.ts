@@ -290,7 +290,7 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
   {
     id: "window-reaction",
     question: "Which element does an `element: \"window\"` application (Arcane's WILL combo touch, in-game test 33) take when the event that opened the window was an Arts reaction: the infliction the reaction consumed, or the element it applied?",
-    default: "consumed",
+    default: "press",
     readings: {
       consumed: "the consumed infliction (round 6, 2026-11-12; round 5 ruled the applied element out on b74c, a multi-target log: Nature onto Cryst, then a Cryst burst)",
       applied: "the reaction's own element (2026-11-25)",
