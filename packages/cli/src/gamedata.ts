@@ -278,7 +278,7 @@ export function curveView(id: string, opts: { readonly path?: string; readonly f
   if (!picked.length) return `${id} (${f}): ${found.length ? `no TimeDilationAction at ${opts.path} (they are at ${found.map((x) => x.path).join(", ")})` : "no TimeDilationAction"}`;
   const out = [`${id} (${f}): ${picked.length} TimeDilationAction(s); scale by the curve's normalised time, sampled mid-frame as the compiler samples a global one (skillData.ts slowdownOf)`];
   for (const x of picked) {
-    const c = dilationCurve(x.o, x.interval);
+    const c = dilationCurve(x.o, x.interval, { inlineKeys: true });
     const layer = typeof x.o["layer"] === "number" ? `layer ${x.o["layer"]}` : "no layer";
     const head = `${x.path}: ${layer}${x.from !== null ? `, at the timeline's frame ${x.from}` : ""}${x.o["isEnable"] === false ? ", switched off (isEnable false)" : ""}`;
     if (!c) {
@@ -306,6 +306,91 @@ export function curveView(id: string, opts: { readonly path?: string; readonly f
     }
   }
   return out.join("\n");
+}
+
+/** One enabled targeted TimeDilationAction (targetedDilations): where, its layer, length, curve and what it holds. */
+export interface TargetedDilation {
+  readonly folder: DataFolder;
+  readonly file: string;
+  readonly path: string;
+  readonly layer: number | null;
+  /** Its length in frames (its duration, cut to its timeline action with finishByAction), or null without one. */
+  readonly frames: number | null;
+  readonly finishByAction: boolean;
+  /** dilationCurve's source (the inline keys of an unknown named curve included), or why none. */
+  readonly curve: string;
+  /** Σ(1 − scale) over its frames and its lowest scale (null without a curve). */
+  readonly held: number | null;
+  readonly lowest: number | null;
+  /** effectTargets' targetSource values (4 the buff's holder, 1 its source, 0 the context's target). */
+  readonly targets: readonly number[];
+  readonly priority: number | null;
+  readonly slot: number | null;
+  readonly countAsControlled: boolean;
+}
+
+/**
+ * Every enabled TimeDilationAction with effectTargets in the BuffData and SkillData files (a disabled node switches
+ * off what's under it, as `gamedata find --enabled`): round 33, the round-35-freezes report point 1 (the scan of the
+ * data's 105 targeted dilations was written in two rounds running). `file`: only files matching; `folder`: one folder.
+ */
+export function targetedDilations(opts: { readonly file?: RegExp; readonly folder?: DataFolder } = {}): TargetedDilation[] {
+  const out: TargetedDilation[] = [];
+  for (const f of opts.folder ? [opts.folder] : (["BuffData", "SkillData"] as const)) {
+    const dir = folder(f);
+    for (const name of readdirSync(dir).sort()) {
+      if (!name.endsWith(".json")) continue;
+      const file = name.replace(/\.json$/, "");
+      if (opts.file && !opts.file.test(file)) continue;
+      const text = readFileSync(join(dir, name), "utf8");
+      if (!text.includes("TimeDilationAction")) continue;
+      const visit = (v: unknown, path: string, interval: number) => {
+        if (Array.isArray(v)) return v.forEach((x, i) => visit(x, `${path}[${i}]`, interval));
+        if (!isObj(v) || v["isEnable"] === false) return;
+        const start = typeof v["_startFrame"] === "number" ? v["_startFrame"] : null;
+        const iv = start !== null ? (typeof v["_endFrame"] === "number" ? v["_endFrame"] - start : Infinity) : interval;
+        const targets = Array.isArray(v["effectTargets"]) ? (v["effectTargets"] as { targetSource?: unknown }[]).map((t) => (typeof t.targetSource === "number" ? t.targetSource : 0)) : [];
+        if (typeof v["$type"] === "string" && v["$type"].includes("TimeDilationAction") && targets.length) {
+          const c = dilationCurve(v, iv, { inlineKeys: true });
+          const scales = c ? Array.from({ length: c.frames }, (_, k) => Math.max(0, Math.min(1, c.at((k + 0.5) / c.frames)))) : null;
+          const dur = (v["duration"] as { value?: unknown } | undefined)?.value;
+          const tag = (k: string) => {
+            const t = (v[k] as { tagId?: unknown } | undefined)?.tagId;
+            return typeof t === "number" && t !== 0 ? t : null;
+          };
+          out.push({
+            folder: f,
+            file,
+            path,
+            layer: typeof v["layer"] === "number" ? v["layer"] : null,
+            frames: c ? c.frames : typeof dur === "number" && dur > 0 ? Math.round(dur * 30) : null,
+            finishByAction: v["finishByAction"] === true,
+            curve: c ? c.source : v["useCurveKey"] === true ? `the named curve ${String(v["curveKey"])}, no inline keys` : "no length or no keys",
+            held: scales ? scales.reduce((a, s) => a + (1 - s), 0) : null,
+            lowest: scales && scales.length ? Math.min(...scales) : null,
+            targets,
+            priority: tag("timeDilationPriority"),
+            slot: tag("slot"),
+            countAsControlled: v["countAsControlled"] === true,
+          });
+        }
+        for (const [k, x] of Object.entries(v)) visit(x, `${path}.${k}`, iv);
+      };
+      visit(parseJsonExact(text), "", Infinity);
+    }
+  }
+  return out;
+}
+
+/** `efsim gamedata dilations --targeted`'s text: the counts by layer and folder, then a line per dilation. */
+export function formatTargetedDilations(rows: readonly TargetedDilation[]): string {
+  const byLayer = new Map<string, number>();
+  for (const r of rows) byLayer.set(`layer ${r.layer ?? "none"} (${r.folder})`, (byLayer.get(`layer ${r.layer ?? "none"} (${r.folder})`) ?? 0) + 1);
+  const who = (t: number) => (t === 4 ? "holder" : t === 1 ? "source" : t === 0 ? "context target" : `targetSource ${t}`);
+  return [
+    `${rows.length} enabled targeted TimeDilationAction(s): ${[...byLayer].sort().map(([k, n]) => `${n} ${k}`).join(", ") || "none"}; held: Σ(1 − scale) over its frames, sampled mid-frame (efsim gamedata curve <file> --path <path> for one)`,
+    ...rows.map((r) => `${r.folder}/${r.file}${r.path}: layer ${r.layer ?? "none"}, ${r.frames !== null ? `${r.frames} frames` : "no length"}${r.finishByAction ? " (finishByAction)" : ""}, ${r.curve}${r.held !== null ? `, holds ${r.held.toFixed(1)} frames (lowest ×${Number((r.lowest ?? 1).toPrecision(2))})` : ""}, on ${r.targets.map(who).join(" + ")}${r.priority !== null ? `, priority ${r.priority}` : ""}${r.slot !== null ? `, slot ${r.slot}` : ""}${r.countAsControlled ? ", countAsControlled" : ""}`),
+  ].join("\n");
 }
 
 /** `efsim gamedata tree <id>`. */

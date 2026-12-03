@@ -12,7 +12,7 @@ import { damageSites, operatorSkillFiles } from "./skillGraph.ts";
 import { compileEquipmentSkill, compileOperatorSkill, dataEnergyBlockSeconds, dataTeamEnergy, hitFacts, kitEnergyBlock, matchSkill, spPlaced, type CompileData, type CastAction, type DataField, type Disagreement, type HitFacts } from "./kitMatch.ts";
 import type { CompiledSkill, CompiledValue } from "./skillCompile.ts";
 import { attachedModifierBuffs, cooldownTimers, dilationCurve, isSkillFileListed, projectileSkills, skillFilePath } from "./skillData.ts";
-import { buffFilePath, isBuffFileListed, readBuffFile, skillAttachedEffects, type RawBuffFile } from "./buffData.ts";
+import { buffActions, buffFilePath, isBuffFileListed, readBuffFile, skillAttachedEffects, type RawBuffFile } from "./buffData.ts";
 import { buffTagFilter, SHIELD_TAG } from "./buffTags.ts";
 import { versionCache } from "./versions.ts";
 import { schemaErrorText } from "./schemaErrors.ts";
@@ -278,17 +278,10 @@ function gameBuffFile(file: string, buffId: string, gameBuff: string): RawBuffFi
  */
 function dilationOf(where: string, buff: string, on: "self" | "target"): { scales: number[]; operator: boolean; target: boolean } {
   if (!isBuffFileListed(buff) || !existsSync(buffFilePath(buff))) throw new Error(`${where}: timeDilation: ${buff} is no fetched BuffData file`);
-  const j = JSON.parse(readFileSync(buffFilePath(buff), "utf8")) as Record<string, unknown>;
-  const found: Record<string, unknown>[] = [];
-  const walk = (node: unknown): void => {
-    if (Array.isArray(node)) return node.forEach(walk);
-    if (typeof node !== "object" || node === null) return;
-    const o = node as Record<string, unknown>;
-    if (o["isEnable"] === false) return;
-    if (typeof o["$type"] === "string" && o["$type"].includes("TimeDilationAction")) found.push(o);
-    for (const v of Object.values(o)) walk(v);
-  };
-  walk(j);
+  const read = buffActions(buff, "TimeDilationAction");
+  if (!read) throw new Error(`${where}: timeDilation: ${buff} is no fetched BuffData file`);
+  const j = read.json;
+  const found = read.actions.map((f) => f.action);
   if (found.length !== 1) throw new Error(`${where}: timeDilation: ${buff} has ${found.length} enabled TimeDilationActions (one is read)`);
   const o = found[0] as Record<string, unknown>;
   const own = (o["duration"] as { value?: unknown } | undefined)?.value;
