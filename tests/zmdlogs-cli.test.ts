@@ -91,7 +91,7 @@ describe("zmdlogs' views under the test lock", () => {
 describe("zmdlogs holds --against", () => {
   it("compares the view under the run's readings and with the other reading, keyed by unit and bound", async () => {
     const data = loadGameData();
-    const run = (against: string[]) => holds.run({ values: { verbose: false, against, dropped: false, all: false }, args: ["6339"], data: () => data, assume: {}, operators: [], selection: {} as never, workers: undefined, cache: false, progress: () => undefined });
+    const run = (against: string[]) => holds.run({ values: { verbose: false, against, dropped: false, all: false }, args: ["6339"], data: () => data, assume: {}, operators: [], selection: {} as never, workers: undefined, cache: false, progress: () => undefined, usage: "" });
     const same = String(await run(["follower-reach=full"]));
     expect(same).toMatch(/^zmdlogs-63398339803e: the hidden holds under the default readings \("was"\) and with follower-reach=full \("now"\)/);
     expect(same.split("\n")[1]).toBe("  the same: the reading moves no unit and no bound of the hidden holds");

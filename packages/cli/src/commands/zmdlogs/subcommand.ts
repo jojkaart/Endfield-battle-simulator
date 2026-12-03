@@ -33,6 +33,8 @@ export interface SubcommandContext<V> {
   readonly cache: boolean;
   /** A line on stderr. */
   readonly progress: (line: string) => void;
+  /** The whole usage text (efsim's; `which` reads zmdlogs' entries in it). */
+  readonly usage: string;
 }
 
 export interface Subcommand {
