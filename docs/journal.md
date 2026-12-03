@@ -4,9 +4,58 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 265 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 266 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-03: Round 38 stages: recorded bursts valued as counted, the bigents' opening number shield, Hard 18's shield from its data
+
+Goal: round 38's stage leads (base 778220a): Hard 18's +6.5% (8915), Tower 19's shield stacks and the bigents'
+openers, Hard 32, and the stages that err one way (dung01_bossrush01_04, dung02_minibossrush01_02, Tower 15).
+
+Done:
+
+- **Recorded bursts in the totals** (enginecheck.ts recordedBurstRuns): Si's Artful Intent burst is rate × what her
+  record holds, and the replay's record sums its landings' own damage, which has neither the fixture's stage factors
+  nor the log-only buffs. 8915's error was there, not in Hard 18's shield: her three bursts, recorded under the ×0.5
+  and ×0.2 windows, read 81,675 / 118,373 / 43,206 against the log's 39,395 / 44,641 / 8,182. The totals now value
+  such a burst from its record's landings as they count them (the per-operator shift reads the same values). 8915
+  +6.5 → +1.1%, f4d7 +1.5 → +0.1%, b6aa −2.4 → −1.7%; worse by an offset undone 0eef +1.1 → +2.1% (its burst
+  closer) and 9555 +2.8 → +3.7% (its 53.10 s burst now carries Last Rite's and Si's matched over-predictions); over
+  the six moved logs' 12 bursts |error| 232k → 62k, 9 closer (scripts/probes/stages/recorded-bursts.ts). Hold-outs:
+  3 better, 0 worse (measure at aedadec against 778220a).
+- **The bigents' opening number shield** (`EnemyData.openingShield`, stageRules.ts loadOpeningShields): from the born
+  buff (showhp*), the count buff that creates buff_common_eny_numshield (−9999 in the product zone), its stacks
+  (Gloomwald's Rage 5, Tower 19 3, Hard 32 4: Tower 19's `shieldstack 3` read at last, the census's one unread param)
+  and its zero buff's 20 SP. The log check counts the replay's landings before the log's first hit as dealing 0
+  ("shielded") and gives the SP there (replayrun.ts). 9c0b +0.7 → +0.2%, b657 +0.4 → +0.3% (its SP shortfall 32 → 12); 9847, db87, 1cd1 0.1–0.4%
+  more under (offsets undone: the replay-only openers had offset their errors). Hold-outs unchanged (measure at 09b52f9 against aedadec).
+- **Hard 18's shield from its data** (scripts/probes/stages/hard18-shield.ts, 8915's stageFactors `why`): the ×0.2
+  window ends after 5 + phase Arts Reactions or Physical Statuses on the boss (buff_eny_0082_hsbear_skill06_hdg018's
+  layers; 8915's 5th, Liino's forced Electrification at 86.77 s, is the window's end), the ×0.05 window is the ×0.5
+  shield beside skill06's ratio_damagetaken −0.9. The starts are the boss's skills (SkillData eny_0082*, not fetched),
+  so the stand-in stays.
+- Hard 32, the boss rush, the miniboss rush and Tower 15: each fight's error is its kits (open-problems "Stages that
+  err one way"); no stage factor or buff explains a one-way error.
+
+Scoreboard (snapshots:update at e081ea2): development mean |damage error| 1.4 → 1.3%, within 5% 62 → 63; hold-out
+4.1 → 4.0% (3 better, 0 worse); verified 1.3 → 1.5% (0eef, above); earlier pending 1.1 → 1.2%; all but the hold-outs
+within 5% 93 → 94; plain and mismatch unchanged everywhere. Tower 19's `shieldstack 3` left the By-stage table's
+unread params.
+
+Decisions:
+
+- The shield ends at the log's first hit, not by a count of casts: db87 and 9c0b show fewer casts than stacks before
+  it (Final Strikes the export doesn't list, or the boss's spawn), so the log can't count it. The simulation doesn't
+  read `openingShield` yet.
+- docs/tried/2026-11-27-opening-away.diff (every fight's opening as an away stretch) stays held back: the rule now
+  applies only where the data has a number shield.
+- 489c's SKIPped Si presses before its first hit: the same SKIP lines come at 38.30 and 67.27 s with no shield, so no
+  shield rule in castassembly.ts.
+
+Problems: the measure queue (26 min and 30 min of lock waits for two measures). An enemy reader that throws on an
+unknown path shape stopped the data build (the slug's numshield, eny_0129_slwood: Final Strike and basic masks):
+loadOpeningShields now returns what it didn't read.
 
 ## 2026-12-03: Improvement round 35, agent A and the round's paperwork
 
@@ -425,41 +474,3 @@ kit or engine change: no smoke or team-ab.
 
 **Left:** Tower 25's stage buff; 6271's Kay (likely one node, under the combo bonus); e2db's Typhoeus burst between
 the two Heavy Rams; cb92's Si record ending 2.4 s early; 2ffa's Endministrator ultimate hits in cast gaps.
-
-## 2026-12-03: Friction round 33: the lock's second slot, readings' readers, data readers, records that say what they cover
-
-**Goal:** friction round 33 over round 32's own report, the round-34 hitstop, Kay and several-targets reports, the
-round-35 freezes, order and several-targets reports and the backlog after round 32 (base main bdb2683, every file
-free, no network). Summary with each point's outcome: docs/friction-done/2026-12-03-round-33.md.
-
-**Done:**
-- The lock and the queue: a second side-lane slot (testlock.ts `short2`): a short job runs beside one short job past
-  3× its estimate and 6 minutes, never beside two (601 of 1754 minutes of recorded waits were short behind short);
-  measure names a narrower form after 10 minutes, with the last measure's moved logs.
-- Readings: `npm run measure -- --variants-read-by <logs>` (every other reading of what those logs' plain run read,
-  one plain run; 6339's run: 46 readings, 86 variants); EngineAssumption.checkReaders and `efsim assumptions
-  --readers` (the four simulation readings the check reads on its own path), held both ways by
-  tests/assumption-readers.test.ts; tests/exemption-examples.test.ts re-runs each verdict exemption's example.
-- Data readers: JOB_FORMATS (an answer format per job kind); buffData.ts actionsOfType / buffActions; `gamedata curve`
-  reading an unknown named curve's inline keys, `gamedata dilations --targeted` (105 targeted dilations); `zmdlogs
-  hits`' `<kind> stacks n`; `zmdlogs buffs`' "reads:" and "data:" lines (Camille's talent1_atkup: attribute 51,
-  damageBonus fire).
-- Records: model.ts loggedDelay; `hits --layers`' "listing n" (2495's ticks: listing 4, implied 4.00) and `--by-cast`;
-  MadeCast.rule on the MADE lines (Si's strokes `as`, Typhoeus's hover attacks `chain-state`); `zmdlogs targets
-  --against <id>=<r>` (targets matched by kill and span); the traced fields' and BuffReplay.landing's docs; IN_FRAME's
-  comment on a trigger inside its event's step.
-- Tools: split-module.ts `--copy` and a cycle refused without `--allow-cycle`; `tried.ts new --commits`; the
-  `cli-ab … --trace-trigger` check in timeline.md and kit-process.md; `buffs` in a zmdlogs module.
-
-**Decisions:** the round-35-order report's `orderAt` tie-break is carried: it reads in every dueBefore call, an engine
-timing change that wants its own smoke and team-ab, where the round kept to behaviour-preserving tools. HitTarget's
-`how: "applied"` is carried too (it changes the check's assignment record); `targets --against` covers the
-question's rest. JOB_FORMATS keys a job by its format only above 1, so every kept answer stands. The lock's second
-slot waits on an estimate (3×, 6 min floor) instead of a kind of its own: a probe of unknown length can't declare one.
-`zmdlogs buffs` prints the zones rather than the `hits --json` listed entries carrying them: one call answers.
-
-**Problems:** one shell `for` loop slipped into a command early on (refused forms are listed in CLAUDE.md); the
---variants-read-by test run on 6339 read `break-hold=12f`, `break-hold=none` and `totals-crits=expected` better:
-one log's verdicts, on the backlog's accuracy list for a run over every log.
-
-**Checked:** see the summary's "How behaviour was checked" (identity, team-ab, snapshots:update, premerge).
