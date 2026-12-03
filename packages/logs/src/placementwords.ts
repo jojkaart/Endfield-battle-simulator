@@ -6,6 +6,7 @@
 
 import { CAST_SLACK_MS, type CastChoice, type InTurnRecord, type LoggedCast, type PlacedJoin, type PlacedTwin } from "./logcasts.ts";
 import { secondsText as s, shortSkill } from "./labels.ts";
+import type { TwinMiss } from "./twins.ts";
 
 /**
  * Whether a join is one the casts view prints: later than its slot's frame by more than CAST_SLACK_MS (where the slot's
@@ -20,6 +21,15 @@ export function twinWords(t: PlacedTwin): string {
   if (t.rule === "time") return `twin: time, at its slot's landing's ms with the next slot due ${s(t.due ?? 0)} s later, no stop between`;
   if (t.rule === "used") return "twin: used, the cast's landings of its key all logged";
   return "twin: value, its value the slot's again, not the next slot's";
+}
+
+/**
+ * A hit no twin rule took (PlacedHit.twinMiss: twins.ts twinMiss) in words: each rule within its reach and the
+ * conditions that failed (round 35, the round-37-several-targets report point 1: "why not a twin" took reading
+ * placeWith's one-line conditions beside the view).
+ */
+export function twinMissWords(m: TwinMiss): string {
+  return `not a twin of the ${s(m.last)} s landing: ${m.rules.map((r) => `${r.rule} (failed: ${r.failed.join(", ") || "none"})`).join("; ")}`;
 }
 
 /** A late join (PlacedHit.joined) in words: the rule and the times. */

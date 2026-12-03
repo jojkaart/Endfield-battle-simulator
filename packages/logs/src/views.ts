@@ -25,7 +25,8 @@ import { FACTOR_STRETCH, factorStretches } from "./buildoffsets.ts";
 import { clockAt, clockReaches, holdPins, loggedBreaks, statusLanes, type ClockWhy, type HoldBound, type PlacedHolds } from "./holds.ts";
 import type { AppliedStop, TracedStatus, TriggerTrace } from "./replayrecord.ts";
 import { CAST_SLACK_MS, castFrames, castTimeStops, distinctCasts, placeHits, settleCheck, ultimateOverlaps, type LoggedCast, type PlacedJoin, type PlacedTwin, type TimeStop } from "./logcasts.ts";
-import { choiceWords, inTurnWords, joinWords, lateJoin, notJoinedWords, pastChannelWords, pathsWords, twinWords } from "./placementwords.ts";
+import type { TwinMiss } from "./twins.ts";
+import { choiceWords, inTurnWords, joinWords, lateJoin, notJoinedWords, pastChannelWords, pathsWords, twinMissWords, twinWords } from "./placementwords.ts";
 import { castEventPlace, controlSourceText, controlSpans, eventPlaceText, loggedStaggerSpans, replayTimeStops, tickReadNote } from "./query.ts";
 import { checkLog, corrosionRamp, engineHits, engineReport, logBuffReplay } from "./logcheck.ts";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
@@ -124,13 +125,16 @@ export interface CastsRecord {
   readonly cast?: { readonly skill: string; readonly start: number; readonly index: number; readonly frame?: number; readonly sameAs?: boolean; readonly twin?: PlacedTwin };
   /** HIT: why it joined a cast placed before it (PlacedHit.joined), where it did. */
   readonly joined?: PlacedJoin;
+  /** HIT, with `--choices`: the twin rules within its reach that didn't take it, and their failed conditions (PlacedHit.twinMiss). */
+  readonly twinMiss?: TwinMiss;
   readonly text: string;
 }
 
 /** `zmdlogs casts`' lines as records, in time order (castsView's text, CastsRecord), and the view's header line. */
 export function castsRecords(data: GameData, fx: LogFixture, f: ViewFilter & { readonly rules?: boolean; readonly joins?: boolean } = {}): { readonly header: string; readonly records: CastsRecord[] } {
   data = fixtureData(data, fx);
-  const placement = placeHits(data, fx);
+  // With the rules, each hit's twin miss too (PlacedHit.twinMiss): the placement's decisions are the same.
+  const placement = placeHits(data, fx, undefined, f.rules ? { explainTwins: true } : {});
   const lines: (CastsRecord & { readonly order: number })[] = [];
   const batched = batchMark(fx);
   const bar = barMark(fx, { batch: true });
@@ -175,9 +179,9 @@ export function castsRecords(data: GameData, fx: LogFixture, f: ViewFilter & { r
     const origin = h.poise?.origin;
     const credited = origin !== undefined && origin !== h.event && !h.event.startsWith(origin) && origin !== p?.cast.skillId ? ` (origin ${shortSkill(origin)})` : "";
     const joined = (f.rules && p?.joined && lateJoin(p.joined)) || (f.joins && p?.joined) ? `  [${joinWords(p.joined)}]` : "";
-    const twin = f.rules && p?.twin ? `  [${twinWords(p.twin)}]` : "";
+    const twin = f.rules && p?.twin ? `  [${twinWords(p.twin)}]` : f.rules && p?.twinMiss ? `  [${twinMissWords(p.twinMiss)}]` : "";
     const cast = p ? { skill: p.cast.group, start: p.cast.start, index: p.index, ...(p.frame !== undefined ? { frame: p.frame } : {}), ...(p.sameAs ? { sameAs: true } : {}), ...(p.twin ? { twin: p.twin } : {}) } : undefined;
-    lines.push({ kind: "HIT", t: h.t, order: 3, operator: h.operator, name: label(data, h.operator), skill: h.event, value: h.value, ...(cast ? { cast } : {}), ...(p?.joined ? { joined: p.joined } : {}), text: `HIT    ${label(data, h.operator)} ${shortSkill(h.event)} ${h.value} → ${where}${credited}${batched(h.t)}${bar(h)}${joined}${twin}` });
+    lines.push({ kind: "HIT", t: h.t, order: 3, operator: h.operator, name: label(data, h.operator), skill: h.event, value: h.value, ...(cast ? { cast } : {}), ...(p?.joined ? { joined: p.joined } : {}), ...(f.rules && p?.twinMiss ? { twinMiss: p.twinMiss } : {}), text: `HIT    ${label(data, h.operator)} ${shortSkill(h.event)} ${h.value} → ${where}${credited}${batched(h.t)}${bar(h)}${joined}${twin}` });
   }
   const header = `${fx.id}: placement (logcasts.ts placeHits); times in s, EVENT the log's cast events, CAST the casts as placed (start = first landing less its frame)${f.rules ? `; [the rule that chose the skill among those sharing its key: logcasts.ts choose, LoggedCast.chosen]; a HIT's [joined: …] where it joined its cast more than ${CAST_SLACK_MS / 1000} s after its slot's frame (PlacedHit.joined: the rule and the times); REALIGN what the realignment by value did with a cast's key` : ""}`;
   const records = lines.sort((a, b) => a.t - b.t || a.order - b.order).map(({ order: _o, ...r }) => r);
