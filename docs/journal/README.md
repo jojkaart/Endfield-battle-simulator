@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-03: Friction round 33: the lock's second slot, readings' readers, data readers, records that say what they cover](2026-12-03-01-friction-round-33-the-lock-s-second-slot-readings-readers.md)
 - [2026-12-02: Round 35 (several targets): a buff's applying hit, Camille's move no battle cast](2026-12-02-22-round-35-several-targets-a-buff-s-applying-hit-camille-s.md)
 - [2026-12-02: Round 35, freezes: a layer-1 dilation holds no clock (the physical statuses, Last Rite's combo, the ultimates)](2026-12-02-21-round-35-freezes-a-layer-1-dilation-holds-no-clock-the.md)
 - [2026-12-02: Round 35 order: a tick's ATK from the tick before, its DMG bonus at the tick; no static order inside a logged ms](2026-12-02-20-round-35-order-a-tick-s-atk-from-the-tick-before-its-dmg.md)
