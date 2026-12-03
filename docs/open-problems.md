@@ -129,7 +129,8 @@ were read as these aggregates only; every instance below is a development log's 
    docs/tried/2026-12-03-tail-end-zero.diff). **Fixed in part: the round limit** (TAIL_CUT_ROUNDS 8 → 32, the same
    entry): 12, 16 and 32 measured alike (hold-out cast tail 1.46 → 1.36%, |damage error| 5.3 → 5.2%, earlier 1.2 →
    1.1%, development plain 80.1 → 80.2%: a9d7 347 → 395, though its damage −0.9 → −1.4%; 8056 1.1 → 0.3%; 8f32 −0.1 →
-   −0.2%), 32 also d572 1.3 → 0.8%. The hold-outs' other 1.36% isn't the round limit.
+   −0.2%), 32 also d572 1.3 → 0.8%; at 32 no development or earlier log keeps a tail by `rounds` (`decisions --all
+   --kind TAILKEPT`). The hold-outs' other 1.36% isn't the round limit.
 4. **Still possible:** the hold-outs' cast tail is several-target fights' twins of another shape than Power Shot's
    (the several-target row's 1.85% left: e2db 32.73 s, the second Heavy Ram's burst 0.13 s after the killing one,
    uncapped 110,432 against 167,325, so no twin by value; aff7 22.47 s, gated as "landing a teammate's hit's",
