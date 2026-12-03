@@ -209,7 +209,9 @@ own: `--base HEAD` is then this tree's change alone),
 several-targets logs; the final measure stays full; `--set`'s value is
 source text: `--set 'x.ts:MODE="any"'`; a fight worse only because a
 right rule removed what offset another error shows as measure's "offset
-undone" line),
+undone" line; the several-targets totals count every twin, `targets`;
+`targets-gated` counts only a twin that fits its target's state or
+killed it, the default until round 37),
 `--patch <diff>` for a change that is none:
 [docs/design/tests.md](docs/design/tests.md#measuring-a-change); a change
 measured and dropped keeps its diff in [docs/tried/](docs/tried/README.md);
