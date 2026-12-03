@@ -25,6 +25,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Slot, type Element, type PhysicalStatus, type Predicate, type Zone } from "@efsim/engine/core";
+import { nodeType } from "./nodeType.ts";
 import { parseJsonExact } from "./json.ts";
 import { sourceDir } from "./sources.ts";
 import { versionCache } from "./versions.ts";
@@ -296,12 +297,7 @@ export interface CompileOptions {
   readonly valueGates?: ReadonlyMap<string, { readonly pred: Predicate; readonly min: number; readonly max: number }>;
 }
 
-const shortType = (t: unknown): string => {
-  if (typeof t !== "string") return "";
-  const name = t.split(",")[0] ?? "";
-  const last = name.split(".").pop() ?? "";
-  return last.split("+")[0] ?? last;
-};
+const shortType = nodeType;
 const isConditionType = (t: unknown): boolean => {
   if (typeof t !== "string") return false;
   const s = shortType(t);
