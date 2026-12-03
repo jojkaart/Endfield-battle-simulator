@@ -793,10 +793,12 @@ export function missedCasts(r: MissedSearch, need: Need, make: (st: TimelineStat
     const prev = earlier.at(-1);
     return prev ? missedAfter(r, need, prev, make, hold, hits) : [];
   }
-  // A spent stack (spentNeed): the casts that hit nothing come after any of the operator's last SPENT_PREVS casts, the
-  // latest that has room for them first (9c6e97486a9d: after the 63.30 s shot, not the 76.40 s battle skill before the
-  // need).
-  for (const prev of earlier.slice(-SPENT_PREVS).reverse()) {
+  // A spent stack (spentNeed): the casts that hit nothing come after any of the operator's last SPENT_PREVS casts before
+  // the away stretch's end, the latest that has room for them first (9c6e97486a9d: after the 63.30 s shot, not the
+  // 76.40 s battle skill before the need).
+  const awayTo = need.spent.awayTo;
+  const before = awayTo === undefined ? earlier : earlier.filter((m) => m.f <= awayTo);
+  for (const prev of before.slice(-SPENT_PREVS).reverse()) {
     const shots = missedAfter(r, need, prev, make, hold, hits);
     if (shots.length) return shots;
   }
@@ -998,7 +1000,8 @@ export interface JumpDrop {
  * with `spent`, one the kit allows whose stack-gated hit the log shows the game didn't have (spentNeed): met where the
  * operator's stack is below `atLeast` at the cast.
  */
-type Need = { c: ReplayedCast; f: number; spent?: { readonly stack: string; readonly atLeast: number } };
+/** `spent.awayTo`: the frame the enemy-away stretch the shots flew in ends (replayOnce awaySince). */
+type Need = { c: ReplayedCast; f: number; spent?: { readonly stack: string; readonly atLeast: number; readonly awayTo?: number } };
 
 /**
  * A logged basic attack made as a skill whose hit gated on a stack the cast uses up (KitHit.requires with atLeast and
@@ -1011,7 +1014,9 @@ type Need = { c: ReplayedCast; f: number; spent?: { readonly stack: string; read
  * Wanderers, the plain shot's value exactly (×0.74 the Power Shot's), and no burst; her 63.30 s shot killed the last
  * Wanderer there, the next came at 67.64 s, and the hover's shots 2–4 after the kill used the arrows the 53.47 s combo
  * gave (the 4.3 s stretch without a target: kill-gaps). Of the 369 shots the development logs' replays make, it is the
- * only one (scripts/probes/typhoeus/power-without-burst.ts).
+ * only one (scripts/probes/typhoeus/power-without-burst.ts). Read only after an enemy-away stretch (replayOnce
+ * awaySince): under kill-gaps `there` the target stays, no shot hits nothing, and the search (each of the last
+ * SPENT_PREVS casts' trials) cost 9c6e's replay ×4.6.
  */
 function spentNeed(ctx: TimelineContext, pre: TimelineState, c: ReplayedCast, skillId: string | null, hits: readonly LogHit[]): Need["spent"] | undefined {
   if (skillId === null || c.missed || c.slot || c.kind !== "basic" || c.landings.length === 0) return undefined;
@@ -1199,6 +1204,14 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
       return to >= from ? [{ from, to }] : [];
     }),
   ];
+  // A spent stack's shots that hit nothing (spentNeed) flew while no enemy was there: an enemy-away stretch (a kill
+  // gap under kill-gaps `absent`) ends between the operator's SPENT_PREVS-th cast before this one and its frame.
+  const awaySince = (c: ReplayedCast, f: number): number | undefined => {
+    const prior = list.filter((x) => x.operator === c.operator && x.start < c.start).slice(-SPENT_PREVS)[0];
+    if (prior === undefined) return undefined;
+    const from = Math.round((prior.start * FPS) / 1000);
+    return enemyAway.filter((w) => w.to <= f && w.to >= from).at(-1)?.to;
+  };
   const breaks = breakHoldStarts(fx, breakHoldFrames(opts.assume), opts.assume);
   const scenario: TimelineScenario = {
     team: fx.team,
@@ -1286,8 +1299,9 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
         const r = makeCast(ctx, st, c, f, list, pressEvidence);
         if (crit === "never" && unmet(ctx, r.pre, c, f)) needs.push({ c, f });
         else if (crit === "never") {
-          const spent = spentNeed(ctx, r.pre, c, r.skillId, fx.hits);
-          if (spent) needs.push({ c, f, spent });
+          const awayTo = awaySince(c, f);
+          const spent = awayTo === undefined ? undefined : spentNeed(ctx, r.pre, c, r.skillId, fx.hits);
+          if (spent && awayTo !== undefined) needs.push({ c, f, spent: { ...spent, awayTo } });
         }
         if ("flag" in r && r.flag) flags.push(r.flag);
         st = r.st;
