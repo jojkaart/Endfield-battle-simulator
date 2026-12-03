@@ -128,6 +128,12 @@ the 24.81 s hitless press is Move 2, which pulls the Inksoul anyway, and 6339's 
 - 6339 32.97 s Laevatain's battle-skill explosion and its ten dots (4.3%), her 35.70 s empowered hit logged: every
   other empowered hit in 29 logs has its explosion and dots logged before it (scratch laev-emp tabulation); a shielded
   slug under the entity or the 31.62 s kill leaving nothing under it. Undecided by the whiff test.
+- 6339 29.26 s Laevatain's combo hit (log-only 1.9%, the killing blow, 77,475 uncapped): its kit `if` (Combustion or
+  Corrosion on its target) fails on T5, the slug it kills. The replay's only Combustion before it is the 24.02 s
+  empowered hit's forced one on T4, which dies at that ms (`zmdlogs statuses 6339`). That hit is logged once (the
+  kill); an area hit that also reached a shielded T5 would put Combustion there at 0 damage, unlogged. The smallest
+  differing state: T5's Combustion at 29.26 s. Mechanism: a landing's statuses on every target it reaches, shielded
+  ones included (the shielded-targets reading's per-target half).
 - 6339 10.93 / 11.03 s Si combo slashes (1.4%), 29.73 s Camille explosion (0.5%): no own effect.
 - 7b54 39.23–42.53 s Combustion ticks (2.05%) on the slug hit at 37.75 s; 33.90 s Camille explosion (0.42%).
 - 9c6e 78.88–94.97 s: Typhoeus's hits read 11–18% low, the log listing her weapon's Arts DMG

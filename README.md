@@ -64,7 +64,9 @@ compared with the engine's.
 - **Several targets:** fights against several enemies of one id (slugs, two
   Heavy Rams) are logged once per target a landing reached; every such twin
   now counts as a landing on its own target (2026-12-03: these six fights'
-  mean fight-total error 6.1 → 4.9%, their log-only share 7.9 → 1.9%).
+  mean fight-total error 6.1 → 4.9%, their log-only share 7.9 → 1.9%);
+  shots that hit nothing between targets now use their arrows, and a
+  burst logged on two slugs counts on both (4.9 → 4.3%).
 - **In-game checks:** one Laevatain build matches the game exactly on 10
   stat-panel values and 25 hits.
 - **Open questions:** questions no log can answer go to the owner as in-game

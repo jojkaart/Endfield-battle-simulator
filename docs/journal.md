@@ -38,6 +38,11 @@ test), 6339's Laevatain cast head.
   shields (effects applied at 0 damage), the shielded-targets reading's case. Split (a)/(b) of the lead's 1.91% cast
   tails: (a) model error 1.62 points (9c6e's burst, fixed), (b) whiff 0; the 0.29% left undecided.
 
+**Scoreboard** (snapshots:update at 65cd791, docs/accuracy.md): several targets plain 81.8 → 81.3%, mismatch 7.9 →
+8.0%, mean |damage error| 4.9 → 4.3% (6339 worse 0.2 → 7.2%, "offset undone": its one-sided gross 13.9 → 8.2%; 9c6e
+mixed); replay-only 4.62 → 3.00%, log-only 1.92 → 0.97%. Verified, development, hold-out and earlier rows unchanged.
+No smoke or team-ab: both changes are in the log check (packages/logs), no kit or timeline file.
+
 **Dropped.** docs/tried/2026-12-03-debuff-reader-death-target.diff: Si's Inksoul only at the death of the slug her last
 logged applying hit is on. 7b54's 25.77 s burst stays (its 24.81 s hitless press is Move 2, which pulls the Inksoul
 anyway) and 6339's logged burst is lost: one area hit marks every slug it reaches. The likely cause of 7b54's 3.7%: the
