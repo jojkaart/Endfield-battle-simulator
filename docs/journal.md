@@ -103,7 +103,13 @@ better, 0 worse, 3 mixed (each closer by the per-hit error), hold-outs 6 better,
 together: development plain 86.0 → 86.5%, mismatch 3.7 → 3.6%, 17 better, 0 worse, 5 mixed (1b17 950 → 1000, 8f32
 437 → 448, 8056 518 → 527, 2495 376 → 380), hold-outs plain 76.1 → 76.3%, mismatch 10.4 → 10.3% (7 better, 1 mixed
 against the plain tree), verified 4e5e one worse (68.45 s: Camille's tick keeps her talent's fifth Heat DMG layer its
-own listing lacks: the one tick against the zones). SNAPSHOT_LINE
+own listing lacks: the one tick against the zones; a fallback under the other reading now, as at the base). Scoreboard
+(snapshots:update after merging main, docs/accuracy.md): development plain 86.0 → 86.5%, matched 94.1 → 94.2%,
+mismatch 3.7 → 3.6%, |damage error| 1.4%; hold-outs plain 76.1 → 76.3%, matched 86.9 → 87.0%, mismatch 10.4 →
+10.3%, 6.9% (8 better, 1 worse by totals only); all but the hold-outs plain 85.9 → 86.2%, mismatch 3.9 → 3.8%;
+verified unchanged; Rossi 81.7 → 84.6% plain, Wulfgard 90.5 → 91.6%, Laevatain 87.8 → 88.6%. team-ab (32 seeds,
+against 57931b9): the owner's team ±0.00% (full 54,241, zero 53,163 → 53,162), Typhoeus's unchanged. smoke: the eight
+Combustion examples moved (snapshots regenerated), kit-wulfgard's Scorching Fangs test updated, the rest passed.
 
 **Left:** an order rule inside a ms (the frames are lost; a forced reaction first is the one lead); the tick before
 when the log shows none (f978 41.87 s); 4e5e 68.45 s; the status pairing reads a tick's fit at its own listing
