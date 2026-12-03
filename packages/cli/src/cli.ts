@@ -6,7 +6,7 @@
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { loadGameData, withKitFiles } from "@efsim/data";
-import { commandHelp, commandName, commandOptions, nearestNames, subcommandOptions, subcommandsWith, trackReads, unreadOptions, usageText, withDeclaredNegatives, type CommandContext } from "./command.ts";
+import { CommandDone, commandHelp, commandName, commandOptions, nearestNames, subcommandOptions, subcommandsWith, trackReads, unreadOptions, usageText, withDeclaredNegatives, type CommandContext } from "./command.ts";
 import { COMMANDS } from "./commands/index.ts";
 import { GLOBAL_NOTES, GLOBAL_OPTIONS } from "./commands/shared.ts";
 import { setWorkerKitFiles } from "./rulespool.ts";
@@ -83,6 +83,10 @@ main(process.argv.slice(2)).then(
     process.exitCode = code;
   },
   (error: unknown) => {
+    if (error instanceof CommandDone) {
+      process.exitCode = error.code;
+      return;
+    }
     process.stderr.write(`efsim: ${error instanceof Error ? error.message : String(error)}\n`);
     process.exitCode = 1;
   },

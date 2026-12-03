@@ -92,7 +92,8 @@ import { readFileSync } from "node:fs";
 import { withCurveReading } from "@efsim/engine";
 import { parseAssume } from "../assume.ts";
 import { whichView } from "../which.ts";
-import { command } from "../command.ts";
+import { command, CommandDone } from "../command.ts";
+import { lockedRerun, viewLockKind } from "../viewlock.ts";
 import { formatLogList, logDirs } from "../logtools.ts";
 import { SUBCOMMANDS } from "./zmdlogs/index.ts";
 import { mergedOptions } from "./zmdlogs/subcommand.ts";
@@ -730,6 +731,12 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     const operators = values.operator.map((o) => operatorNamed(data(), o));
     const selection = { named: args.slice(1), all: values.all, ...(values["fixtures-from"] !== undefined ? { fixturesFrom: values["fixtures-from"] } : {}) };
     const event = values.event !== undefined ? { event: new RegExp(values.event) } : {};
+    // A replay per log over --all or many fixtures: the run again under the test lock (viewlock.ts, round 35).
+    const lockKind = sub !== undefined ? viewLockKind({ sub, replaying: REPLAYING.has(sub), all: values.all, named: args.length - 1, cache: !values["no-cache"], workers: values.workers }) : null;
+    if (sub !== undefined && lockKind) {
+      const code = await lockedRerun(lockKind, sub, process.argv.slice(2));
+      if (code !== null) throw new CommandDone(code);
+    }
     // A subcommand of its own module (zmdlogs/): its run with what every view reads.
     const own = SUBCOMMANDS.find((s) => s.name === sub);
     if (own) return own.run({ values: values as Record<string, unknown>, args: args.slice(1), data, assume, operators, selection, workers: values.workers, cache: !values["no-cache"], progress });

@@ -9,6 +9,7 @@ import { HOLDS_KEY, operatorNamed, outputDiff } from "@efsim/logs";
 import holds from "../packages/cli/src/commands/zmdlogs/holds.ts";
 import zmdlogs, { NOT_REPLAYING, REPLAYING } from "../packages/cli/src/commands/zmdlogs.ts";
 import { commandHelp, nearestNames, subcommandsWith, usageBlocks } from "../packages/cli/src/command.ts";
+import { CACHED_VIEWS, LOCK_FIXTURES, viewLockKind } from "../packages/cli/src/viewlock.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 
@@ -53,6 +54,22 @@ describe("zmdlogs' own surface", () => {
     const r = efsim("zmdlogs", "replay", "db87", "--trace");
     expect(r.status).not.toBe(0);
     expect(r.stderr).toMatch(/zmdlogs has no option --trace; did you mean --trace-buff, .*\? efsim zmdlogs replay --help lists its options/);
+  });
+});
+
+// Round 35 (the round-34-friction report point 2): a replaying view over --all or many fixtures takes the test lock.
+describe("zmdlogs' views under the test lock", () => {
+  it("takes it for a replaying view's --all or more than LOCK_FIXTURES fixtures, not from the hit cache or inside the lock", () => {
+    const o = { sub: "stops", replaying: true, all: true, named: 0, cache: true, workers: undefined, env: {} };
+    expect(viewLockKind(o)).toBe("single");
+    expect(viewLockKind({ ...o, all: false, named: LOCK_FIXTURES })).toBeNull();
+    expect(viewLockKind({ ...o, all: false, named: LOCK_FIXTURES + 1 })).toBe("single");
+    expect(viewLockKind({ ...o, replaying: false })).toBeNull();
+    expect(viewLockKind({ ...o, sub: "totals" })).toBeNull();
+    expect(viewLockKind({ ...o, sub: "totals", cache: false, workers: "3" })).toBe("job");
+    expect(viewLockKind({ ...o, env: { EFSIM_TEST_LOCK_HELD: "1" } })).toBeNull();
+    expect(viewLockKind({ ...o, env: { EFSIM_NO_TEST_LOCK: "1" } })).toBeNull();
+    for (const s of CACHED_VIEWS) expect(REPLAYING.has(s), s).toBe(true);
   });
 });
 

@@ -38,6 +38,17 @@ export interface Command {
   readonly run: (ctx: CommandContext<Record<string, unknown>>) => string | Promise<string>;
 }
 
+/**
+ * Thrown by a run whose output is already written by another process (a zmdlogs view run again under the test lock:
+ * viewlock.ts): cli.ts exits with `code`, printing nothing more.
+ */
+export class CommandDone {
+  readonly code: number;
+  constructor(code: number) {
+    this.code = code;
+  }
+}
+
 /** A command, its `run` seeing its own options' values typed. */
 export function command<const O extends ParseArgsOptionsConfig>(c: {
   readonly name: string;
