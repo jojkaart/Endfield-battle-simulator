@@ -1059,7 +1059,9 @@ are gone (several-targets per target, 2026-11-27); six were left in four logs. N
   the log's shot consumed the Nature first and the array found none (its listing order: the shot, then the array;
   Arcane's array holds the only Stagger bar there, so the bars don't order them). Still possible: the same-ms order
   at 84.13 s (round 35's flip probes: no static order fits every log), the power shots' consumption times (88.03 and
-  88.70 s against the log's 88.35 s).
+  88.70 s against the log's 88.35 s). The same order shows in the hidden holds: Lizhiyan's Corrosion ramp
+  80.40–95.14 s has 6 replay steps against the log's 7, and under `press` it drops Typhoeus's 87.91 s combo tick series
+  as a bound (`holds fc63 --against window-reaction=consumed`: 3.78 → 4.30 s of holds; tests/world-clock.test.ts).
   The boss's own BuffData (`Json/BuffData/buff_eny_0120_klbear*` and `buff_cc_eny_0120_klbear*`, none fetched: `node scripts/data-ls.ts klbear`) is unread.
 - **1d91 55.50–59.30 s ×0.929:** Arcane's own strings (the ×0.965 / ×0.929 / ×0.894 steps, "Arcane's mismatches
   after the stage factors": Liino's weapon ATK layers on her); the export lists no funnel_0016 buff, so the WILL
