@@ -351,6 +351,9 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   timeline and examples tests: what engine timing changes broke far from
   their own tests) between the change's tests and premerge; `efsim repair
   <scenario> --write` for an example that stops playing.
+- **A fight against one enemy** (a stage or enemy test): `efsim examples
+  --against <enemy> [--count combo]` plays every example retargeted at it
+  and lists which play, their totals and casts per skill type (round 34).
 - **Team numbers:** `node scripts/team-ab.ts --base <ref>` compares each team
   page's example (every hit of its timeline, one 300 s rules seed, full
   energy and from zero) at the base code and here, as a short job (the
