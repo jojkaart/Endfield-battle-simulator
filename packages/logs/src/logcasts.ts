@@ -1569,9 +1569,15 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
         // A used-up cast's landing one ms after its last is at its ms in such a fight: the log splits a batch across two ms
         // (9c6e97486a9d 31.088 / 31.089 s: Typhoeus's burst on both Wanderers, the second a landing the replay didn't land). split:kill-twins
         const usedNext = several && used && cur !== undefined && h.t === cur.last.t + 1 && !nextByValue(cur, h); // split:kill-twins
-        if (cur && (((used && !nextByValue(cur, h)) || byValue) && h.t === cur.last.t || usedNext || killTwin || byTime || batch?.twin || later)) {
+        // A used-up basic cast's Final Strike landing again, alike in value, before any other cast of its operator: a Final
+        // Strike ends its chain, so a second one needs the chain's earlier steps first; it is the same strike reaching a
+        // second target, a projectile's later (e2dbb1c97dd6 11.86 / 12.25 s: Typhoeus's Power Shot on both Heavy Rams, its
+        // bursts on both at 12.56 s; aff7aade2f4a 23.13 / 23.19 s, the second killing its target, one burst; each opened a
+        // second floating_attack5, whose burst landed replay-only). split:final-twins
+        const finalAgain = several && used && cur !== undefined && cur.cast.kind === "basic" && h.t > cur.last.t && worldMs(cur.last.t, h.t, stops) <= CAST_SLACK_MS && (cur.slots?.[cur.index]?.hits ?? []).some((x) => x.finalStrike && x.events.includes(h.event)) && ![...opened.values()].flat().some(since) && alikeValue(h, cur.last, critFactor); // split:final-twins
+        if (cur && (((used && !nextByValue(cur, h)) || byValue) && h.t === cur.last.t || usedNext || killTwin || byTime || batch?.twin || later || finalAgain)) {
           const slot = cur.slots?.[cur.index];
-          const twin: PlacedTwin = (byValue || killTwin) && !usedNext ? { rule: "value" } : byTime ? { rule: "time", due: timeDue } : batch?.twin ? { rule: "batch", targets: batch.targets, batch: batch.size, by: batch.by } : later ? { rule: "later" } : { rule: "used" };
+          const twin: PlacedTwin = (byValue || killTwin) && !usedNext ? { rule: "value" } : byTime ? { rule: "time", due: timeDue } : batch?.twin ? { rule: "batch", targets: batch.targets, batch: batch.size, by: batch.by } : later || finalAgain ? { rule: "later" } : { rule: "used" };
           placed.set(h, { cast: cur.cast, index: cur.index, hits: slot ? slot.hits : allHits(candidates, h.event), ...(slot ? { frame: slot.frame, ...(slot.at ? { at: slot.at } : {}) } : {}), sameAs: cur.last, twin });
           continue;
         }

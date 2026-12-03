@@ -53,11 +53,4 @@ describe("a Combustion tick's ATK from the tick before, its DMG bonus at the tic
   });
 });
 
-describe("Rossi's bleed takes its ATK again at each tick (tick-snapshot)", () => {
-  it("d572: the ticks after Camille's weapon ATK ended lack it from the tick after the next", () => {
-    const last = plainAt("d5720d9ceb94", /^buff_chr_0028_wulfa_normal_bleed$/);
-    for (const t of [27792, 29782, 30739, 31732, 32788, 33829]) expect(last.get(t)).toBe(true);
-    const application = plainAt("d5720d9ceb94", /^buff_chr_0028_wulfa_normal_bleed$/, { "tick-snapshot": "application" });
-    expect([29782, 30739, 31732, 32788, 33829].filter((t) => application.get(t))).toEqual([]);
-  });
-});
+// Rossi's bleed ticks (d572, two whole replays, 75 s since round 36's 16 tail-cut rounds): tests/slow/log-cases.test.ts.
