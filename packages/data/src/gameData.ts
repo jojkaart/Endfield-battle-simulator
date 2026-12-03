@@ -39,7 +39,7 @@ import { loadWeaponCurves, loadWeapons } from "./tables/weapons.ts";
 import { loadUseItems } from "./tables/useItems.ts";
 import { loadFoods } from "./foods.ts";
 import { CONTROL_IMMUNE_ENEMIES, LOGGED_RESISTANCES, NUMBER_SHIELD_ENEMIES } from "./enemyFacts.ts";
-import { loadBreakPhases, loadNumberShieldSp, loadStageBornBuffs, loadStageTeamBuffs } from "./stageRules.ts";
+import { loadBreakPhases, loadNumberShieldSp, loadOpeningShields, loadStageBornBuffs, loadStageTeamBuffs } from "./stageRules.ts";
 
 // CharGrowthTable skillGroupType → the build's skill level that applies.
 const SKILL_GROUP_TYPES: Record<number, SkillType> = { 0: "basic", 1: "battle", 2: "ultimate", 3: "combo" };
@@ -303,6 +303,12 @@ function build(): GameData {
       const e = enemies[id];
       if (!e) throw new DataError(PRIMARY, `enemyFacts.ts NUMBER_SHIELD_ENEMIES.${id}`, "no such enemy");
       enemies[id] = { ...e, numberShield: shieldSp };
+    }
+    // A number shield an enemy is born with (stageRules.ts loadOpeningShields: Gloomwald's Rage's openings), with that SP.
+    for (const [id, rules] of Object.entries(loadOpeningShields(PRIMARY, enemyAliases).shields)) {
+      const e = enemies[id];
+      if (!e) throw new DataError(PRIMARY, `EnemyTable.${id}`, "born with a number shield, but no attributes");
+      enemies[id] = { ...e, openingShield: { ...rules, ...shieldSp } };
     }
   }
   // Resistances the logs show where the tables give others (enemyFacts.ts LOGGED_RESISTANCES).
