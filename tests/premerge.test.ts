@@ -107,8 +107,12 @@ describe("snapshots' knock-on tests (misprediction-stats report point 6)", () =>
       { path: "tests/kit-si.test.ts", text: 'devFixtures({ ids: ["d774"] })' },
       { path: "tests/logtools.test.ts", text: "expect(logs.length).toBe(logFixtureFiles().length);" },
       { path: "tests/marked.test.ts", text: "// a count over every development log" },
+      // Round 34 (the round-36-refresh report point 6): a selection without ids still reads every log of its kind.
+      { path: "tests/stage-sp.test.ts", text: 'devFixtures({ dirs: ["verified", "pending"] }).filter(({ fx }) => f(fx))' },
+      { path: "tests/hitexport.test.ts", text: "devFixtures({ withOperators: [op] }).every((d) => g(d))" },
+      { path: "tests/two.test.ts", text: 'devFixtures({ ids: ["6339", "7b54"] }); devFixtures({ ids: [id] })' },
     ];
-    expect(testsOverEveryLog(files)).toEqual(["tests/logcasts-stops.test.ts", "tests/logtools.test.ts", "tests/marked.test.ts"]);
+    expect(testsOverEveryLog(files)).toEqual(["tests/logcasts-stops.test.ts", "tests/logtools.test.ts", "tests/marked.test.ts", "tests/stage-sp.test.ts", "tests/hitexport.test.ts"]);
   });
 });
 

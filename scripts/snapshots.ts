@@ -82,11 +82,27 @@ export function testsNaming(logs: readonly string[], files: readonly { readonly 
 
 /**
  * The test files that pin a property over every development log (a list or a count a new log can extend): those that
- * call `devFixtures()`, `logFixtureFiles()` or `listLogs()` with no selection, or say `over every development log` in a
- * comment. An import's new log can fail them though it changes no other log's verdict (round 27).
+ * call `devFixtures()`, `logFixtureFiles()` or `listLogs()` with no selection, `devFixtures({…})` with a selection
+ * that names no `ids:` (round 34, the round-36-refresh report point 6: tests/stage-sp.test.ts's `devFixtures({ dirs:
+ * [...] })` over every log of a stage wasn't run and failed only at premerge), or say `over every development log` in
+ * a comment. An import's new log can fail them though it changes no other log's verdict (round 27).
  */
 export function testsOverEveryLog(files: readonly { readonly path: string; readonly text: string }[]): string[] {
-  return files.filter((f) => /\b(devFixtures|logFixtureFiles|listLogs)\(\)|over every development log/.test(f.text)).map((f) => f.path);
+  return files.filter((f) => /\b(devFixtures|logFixtureFiles|listLogs)\(\)|over every development log/.test(f.text) || devFixturesArgs(f.text).some((a) => !/\bids\s*:/.test(a))).map((f) => f.path);
+}
+
+/** The argument text of each `devFixtures(…)` call with an argument (balanced parentheses; strings aren't parsed). */
+function devFixturesArgs(text: string): string[] {
+  const out: string[] = [];
+  for (const m of text.matchAll(/\bdevFixtures\(/g)) {
+    const from = (m.index ?? 0) + m[0].length;
+    let depth = 1;
+    let i = from;
+    for (; i < text.length && depth > 0; i++) depth += text[i] === "(" ? 1 : text[i] === ")" ? -1 : 0;
+    const arg = text.slice(from, i - 1).trim();
+    if (arg) out.push(arg);
+  }
+  return out;
 }
 
 /** The paths this run writes itself, left out of codeKey. */
