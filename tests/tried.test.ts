@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { newSource, parseTried, refreshTried, splitTried, touches, touchingText, TRIED_DIR, triedBase, triedDiffs } from "../scripts/tried.ts";
+import { newSource, parseTried, refreshTried, setsDiff, splitTried, touches, touchingText, TRIED_DIR, triedBase, triedDiffs } from "../scripts/tried.ts";
 
 describe("scripts/tried.ts", () => {
   const diffs = triedDiffs();
@@ -29,6 +29,15 @@ describe("scripts/tried.ts", () => {
     expect(newSource("abc..def", r)).toEqual({ diffArgs: ["diff", ids["abc"], ids["def"]], base: ids["abc"] });
     expect(newSource("abc..", r)).toEqual({ diffArgs: ["diff", ids["abc"], ids["HEAD"]], base: ids["abc"] });
     expect(() => newSource("abc", r)).toThrow(/<base>\.\.<ref>/);
+  });
+
+  // Round 34 (the round-36-error-kinds report point 2): a constant's value as a diff, without editing the tree.
+  it("makes a --set constant's diff on a ref's file, as measure's --set does", () => {
+    const d = setsDiff(["packages/logs/src/replayrun.ts:TAIL_CUT_ROUNDS=32"], "HEAD");
+    expect(d).toMatch(/^diff --git a\/packages\/logs\/src\/replayrun\.ts b\/packages\/logs\/src\/replayrun\.ts/);
+    expect(d).toMatch(/^-export const TAIL_CUT_ROUNDS = \d+;$/m);
+    expect(d).toMatch(/^\+export const TAIL_CUT_ROUNDS = 32;$/m);
+    expect(() => setsDiff(["packages/logs/src/replayrun.ts:NO_SUCH_CONSTANT=1"], "HEAD")).toThrow(/no one-line declaration/);
   });
 
   it("names round 19's tail diff for tailCuts (the episode)", () => {

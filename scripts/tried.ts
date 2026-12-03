@@ -18,10 +18,21 @@
 //     the same from `git diff <base> <ref> -- <path…>` (a change already in a WIP commit, as the rules ask before a
 //     long measure), with `Base: <base>` (round 33, the round-35-freezes report point 3: the prototype was committed,
 //     so `new` found nothing, and its Base line would have named the commit holding the change).
-//   node scripts/tried.ts run <docs/tried/x.diff> [--with <view.diff>]… [--at <ref>] -- <efsim args…>
+//   node scripts/tried.ts new <slug> --set <file>:<CONST>=<value>… [--at <ref>]
+//     the diff of a constant's value, made as measure's --set makes it (each one-line declaration `[export] const
+//     CONST = …;` set on <ref>'s file, default HEAD), `Base: <ref>`: a dropped value kept without editing the tree
+//     (round 34, the round-36-error-kinds report point 2: TAIL_END_MS 0 was kept by edit, `new`, revert, while
+//     background jobs read the tree).
+//   node scripts/tried.ts run <docs/tried/x.diff> [--with <view.diff>]… [--set <file>:<CONST>=<value>]… [--at <ref>] -- <efsim args…>
 //     the diff on its own base (its Base line; --at for another, HEAD for a diff without one), then each --with diff
 //     (a view built after it was dropped), in a worktree of their own: `efsim <args>` there, its output printed. The
 //     check that a tool built for a dropped rule's failure catches the episode that motivated it.
+//   node scripts/tried.ts run --set <file>:<CONST>=<value>… [--with <view.diff>]… [--at <ref>] -- <efsim args…>
+//     no diff: any view at <ref>'s code (default HEAD) with the constants set, in a worktree of its own (round 34,
+//     the round-36-error-kinds report point 2: whether 32 tail-cut rounds leave a tail kept by `rounds` took an edit
+//     of replayrun.ts and `zmdlogs decisions --all` under with-lock, reading the tree when its turn came). The
+//     views run in-process, so `efsim` itself takes no --set; `node scripts/cli-ab.ts <ref> --patch <diff>` compares
+//     the two sides (`tried.ts new … --set` writes the diff).
 //   node scripts/tried.ts refresh <docs/tried/x.diff> [--at <ref>]
 //     the diff made again on <ref>'s code (default HEAD): applied with `git apply -3` in a scratch worktree, the
 //     result written back under the same header, or the files whose hunks conflict named and nothing written (round
@@ -32,10 +43,11 @@
 // over an existing file loses it) and a line in docs/tried/README.md.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { atCommit, removeAtCommit } from "./at-commit.ts";
+import { combinedPatch, parseSet } from "./measure.ts";
 import { headerUsage } from "./usage.ts";
 import { printHelp } from "./usage.ts";
 
@@ -154,16 +166,34 @@ export function triedBase(text: string): string | undefined {
   return /^Base: ([0-9a-f]{7,40})\s*$/m.exec(splitTried(text).header)?.[1];
 }
 
-/** `tried.ts run`: the diff and the --with diffs on `base` in a worktree of their own, `efsim <args>` there; its exit status. */
-function runTried(file: string, withs: readonly string[], base: string, args: readonly string[]): number {
+/**
+ * The diff of --set entries (`<file>:<CONST>=<value>`) on `ref`'s files, as measure's --set makes it (measure.ts
+ * combinedPatch: each one-line declaration set to the value, exactly one per name).
+ */
+export function setsDiff(sets: readonly string[], ref: string, root = ROOT): string {
+  return combinedPatch("", sets.map(parseSet), (f) => {
+    const r = spawnSync("git", ["show", `${ref}:${f}`], { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 });
+    if (r.status !== 0) throw new Error(`--set: no ${f} at ${ref}`);
+    return r.stdout;
+  });
+}
+
+/** The values of a repeatable option before the `--` separator. */
+const optionValues = (before: readonly string[], name: string) => before.flatMap((a, i) => (a === name && before[i + 1] !== undefined ? [before[i + 1] as string] : []));
+
+/** `tried.ts run`: the diff (if any), the --set diff and the --with diffs on `base` in a worktree of their own, `efsim <args>` there; its exit status. */
+function runTried(file: string | undefined, withs: readonly string[], base: string, args: readonly string[], sets: readonly string[] = []): number {
   const dir = join(ROOT, "scratch", "at", `tried-${process.pid}`);
+  const setFile = join(ROOT, "scratch", `tried-sets-${process.pid}.diff`);
   try {
-    atCommit(base, dir, [file, ...withs]);
-    process.stderr.write(`tried run: ${file}${withs.length ? ` with ${withs.join(", ")}` : ""} on ${base}, in ${dir}: efsim ${args.join(" ")}\n`);
+    if (sets.length) writeFileSync(setFile, setsDiff(sets, base));
+    atCommit(base, dir, [...(file !== undefined ? [file] : []), ...(sets.length ? [setFile] : []), ...withs]);
+    process.stderr.write(`tried run: ${[...(file !== undefined ? [file] : []), ...sets.map((s) => `--set ${s}`)].join(" and ")}${withs.length ? ` with ${withs.join(", ")}` : ""} on ${base}, in ${dir}: efsim ${args.join(" ")}\n`);
     const r = spawnSync(process.execPath, [join(dir, "packages/cli/src/main.ts"), ...args], { cwd: dir, stdio: "inherit" });
     return r.status ?? 1;
   } finally {
     if (existsSync(dir)) removeAtCommit(dir);
+    if (existsSync(setFile)) rmSync(setFile);
   }
 }
 
@@ -220,7 +250,9 @@ function main(argv: readonly string[]): number {
     const paths = sep >= 0 ? argv.slice(sep + 1) : [];
     const before = sep >= 0 ? argv.slice(2, sep) : argv.slice(2);
     const ci = before.indexOf("--commits");
-    if (!slug || slug.startsWith("-") || !/^[a-z0-9-]+$/.test(slug) || !paths.length || (ci >= 0 && before[ci + 1] === undefined)) throw new Error("usage: node scripts/tried.ts new <slug> [--commits <base>..<ref>] -- <path…> (a slug of a-z, 0-9 and -)");
+    const sets = optionValues(before, "--set");
+    if (!slug || slug.startsWith("-") || !/^[a-z0-9-]+$/.test(slug) || (!paths.length && !sets.length) || (ci >= 0 && before[ci + 1] === undefined)) throw new Error("usage: node scripts/tried.ts new <slug> [--commits <base>..<ref>] -- <path…> | new <slug> --set <file>:<CONST>=<value>… [--at <ref>] (a slug of a-z, 0-9 and -)");
+    if (sets.length && (paths.length || ci >= 0)) throw new Error("tried new --set writes the constants' diff on its own: not with --commits or paths");
     const date = new Date().toISOString().slice(0, 10);
     const file = join(TRIED_DIR, `${date}-${slug}.diff`);
     if (existsSync(file)) throw new Error(`docs/tried/${date}-${slug}.diff exists (another round's?): pick another slug; never overwrite a tried diff`);
@@ -229,6 +261,12 @@ function main(argv: readonly string[]): number {
       if (x.status !== 0) throw new Error(`no commit ${ref}`);
       return x.stdout.trim();
     };
+    if (sets.length) {
+      const base = resolveRef(optionValues(before, "--at")[0] ?? "HEAD");
+      writeFileSync(file, headerSkeleton(slug, date, base) + setsDiff(sets, base), { flag: "wx" });
+      process.stdout.write(`wrote docs/tried/${date}-${slug}.diff (${sets.join(", ")} on ${base.slice(0, 7)}): fill in its header, add its line to docs/tried/README.md, name it in its open-problems.md paragraph\n`);
+      return 0;
+    }
     const src = newSource(ci >= 0 ? before[ci + 1] : undefined, resolveRef);
     const r = spawnSync("git", [...src.diffArgs, "--", ...paths], { cwd: ROOT, encoding: "utf8" });
     if (r.status !== 0) throw new Error(`git diff failed: ${r.stderr}`);
@@ -241,14 +279,15 @@ function main(argv: readonly string[]): number {
     return 0;
   }
   if (argv[0] === "run") {
-    const file = argv[1];
     const sep = argv.indexOf("--");
-    if (!file || file.startsWith("-") || sep < 0 || sep === argv.length - 1) throw new Error("usage: node scripts/tried.ts run <docs/tried/x.diff> [--with <view.diff>]… [--at <ref>] -- <efsim args…>");
-    const before = argv.slice(0, sep);
-    const withs = before.flatMap((a, i) => (a === "--with" && before[i + 1] !== undefined ? [resolve(before[i + 1] as string)] : []));
-    const at = before.indexOf("--at") >= 0 ? before[before.indexOf("--at") + 1] : undefined;
-    const base = at ?? triedBase(readFileSync(resolve(file), "utf8")) ?? "HEAD";
-    return runTried(resolve(file), withs, base, argv.slice(sep + 1));
+    const before = sep >= 0 ? argv.slice(0, sep) : argv;
+    const sets = optionValues(before, "--set");
+    const file = argv[1] !== undefined && !argv[1].startsWith("-") ? argv[1] : undefined;
+    if ((file === undefined && !sets.length) || sep < 0 || sep === argv.length - 1) throw new Error("usage: node scripts/tried.ts run <docs/tried/x.diff> [--with <view.diff>]… [--set <file>:<CONST>=<value>]… [--at <ref>] -- <efsim args…> (or --set alone, no diff)");
+    const withs = optionValues(before, "--with").map((w) => resolve(w));
+    const at = optionValues(before, "--at")[0];
+    const base = at ?? (file !== undefined ? triedBase(readFileSync(resolve(file), "utf8")) : undefined) ?? "HEAD";
+    return runTried(file !== undefined ? resolve(file) : undefined, withs, base, argv.slice(sep + 1), sets);
   }
   if (argv[0] === "refresh") {
     const file = argv[1];
