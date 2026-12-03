@@ -1049,6 +1049,14 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
   // A recorded burst counts what its record's landings dealt as counted here (recordedBurstRuns), each landing's first count.
   const runs = recordedBurstRuns(c);
   const valued = new Map<LandedHit, number>();
+  // An enemy born with a number shield (EnemyData.openingShield, round 38: Gloomwald's Rage, 3 to 5 stacks): every hit
+  // deals 0 until its count reaches 0, the last stack's hit too, and the log records no hit of 0, so its first hit
+  // is the latest the shield can have broken. The count's own end isn't in the log (a stack per cast whose hit reaches
+  // it, and per Final Strike of the controlled operator, whose basic attacks are unlogged when they deal 0): the
+  // replay's landings before the first logged hit dealt 0 (their effects did apply: 489c's Jade Vessel listed from
+  // 3.06 s, 2.9 s before its first hit). The six development logs' casts before it never exceed the stacks
+  // (scripts/probes/stages/bigents-opening.ts).
+  const shieldedUntil = data.enemies[fx.enemy.id]?.openingShield && fx.hits.length ? Math.round((Math.min(...fx.hits.map((h) => h.t)) * 30) / 1000) : null;
   for (const l of [...c.replay.hits].sort((a, b) => a.frame - b.frame)) {
     const m = matched.get(l);
     const capped = cappedHit.get(l);
@@ -1066,6 +1074,10 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
     // A landing on a shielded target (replay assumption shielded-targets: targets.ts shieldedLandings), or a status of
     // that target's: it dealt 0, which the log doesn't record.
     if (!m && !capped && shielded && l.target === SHIELDED_TARGET) {
+      uncounted.set(l, "shielded");
+      continue;
+    }
+    if (!m && !capped && shieldedUntil !== null && l.frame < shieldedUntil) {
       uncounted.set(l, "shielded");
       continue;
     }
