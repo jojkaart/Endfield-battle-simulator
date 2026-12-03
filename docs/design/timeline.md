@@ -421,7 +421,7 @@ stepping API as `@efsim/engine` exports it) is split by concern under
 | `situation.ts` | what predicates, values and damage see at a frame |
 | `actions.ts` | triggers (`runTriggers`) and their actions, kit buffs and stacks |
 | `landing.ts` | a hit or burst landing, status damage, the random streams |
-| `stagerules.ts` | the hook for a stage's status rules (`withStageRules`: engine `stage.ts` after every application to the enemy, landing.ts's and actions.ts's; the fight's first Arts element `stageElement`, the stage's SP); nothing against an enemy without `statusRules` ([data.md](data.md), "A stage's status rules") |
+| `stagerules.ts` | the hook for a stage's status rules (`withStageRules`: engine `stage.ts` after every application to the enemy, landing.ts's and actions.ts's; the fight's first Arts element `stageElement`, the stage's SP); nothing against an enemy without `statusRules` ([data.md](data.md), "A stage's status rules"); a stage team buff's cast listener (`withStageCast`, run by `runTriggers` before the kits' triggers on a cast: its SP and cooldown layer; [data.md](data.md), "A stage's team buff") |
 | `casting.ts` | casting a skill, ending one, jumps, a dive's jump |
 | `advance.ts` | `advance`: everything due up to a frame, in order; enemy actions and perfect dodges; `memoised` |
 | `drivers.ts` | `init`, `apply`, `replayCast`, `simulate`, `simulateRuns`, `startsNow` |

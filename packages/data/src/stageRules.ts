@@ -10,8 +10,9 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Attr, ELEMENTS, Slot, type ArtsElement, type EnemyBreakPhase, type EnemyStatusRules, type Element, type SpKind } from "@efsim/engine/core";
+import { Attr, ELEMENTS, Slot, type ArtsElement, type EnemyBreakPhase, type EnemyStatusRules, type Element, type SkillType, type SpKind, type StageTeamBuff } from "@efsim/engine/core";
 import { DataError } from "./errors.ts";
+import { DECORATE_BITS } from "./skillCompile.ts";
 import { arr, at, get, num, obj, str } from "./fields.ts";
 import { parseJsonExact } from "./json.ts";
 import { readTable, sourceDir, type SourceName } from "./sources.ts";
@@ -183,21 +184,7 @@ function readTeamBuff(source: SourceName, id: string, b: Obj, born: string, firs
  * blackboard value, and at least one must list it. An enemy whose born buff has no BuffData at this version gets none.
  */
 export function loadStageBornBuffs(source: SourceName, aliases: Readonly<Record<string, EnemyAlias>>): Record<string, StageBornBuffEffects> {
-  const stages: { id: string; enemies: string[]; params: Map<string, number> }[] = [];
-  for (const [id, r, c] of records(readTable(source, "DungeonTable"), { source, path: "DungeonTable" })) {
-    const enemies = get(r, "enemyIds", c, arr).map((e, i) => str(e, at(at(c, "enemyIds"), i)));
-    const raw = r["paramList"];
-    const params = new Map<string, number>();
-    if (Array.isArray(raw)) {
-      raw.forEach((p, i) => {
-        const pc = at(at(c, "paramList"), i);
-        const o = obj(p, pc);
-        // Float32 in the table (0.30000001192092896): to six places.
-        params.set(get(o, "key", pc, str), Math.round(get(o, "value", pc, num) * 1e6) / 1e6);
-      });
-    }
-    stages.push({ id, enemies, params });
-  }
+  const stages = stageParams(source);
   const out: Record<string, StageBornBuffEffects> = {};
   for (const alias of Object.values(aliases)) {
     const buffs = alias.bornBuffs.filter((b) => b in STAGE_STATUS_BUFFS);
@@ -317,6 +304,155 @@ export function loadBreakPhases(source: SourceName, aliases: Readonly<Record<str
         attributeScales[m.attr] = (attributeScales[m.attr] ?? 1) * (1 + m.value);
       }
       out[alias.id] = { phases, attributeScales };
+    }
+  }
+  return out;
+}
+
+/**
+ * A stage's buff on the team (engine StageTeamBuff) the engine models, by its BuffData id: the stages it stands for
+ * (DungeonTable ids starting with `stages`) and the lines of their feature text it is (placeholders as the table writes
+ * them: a cross-check, tests/stage-team-buffs.test.ts). No table links a stage to it: the link is the stage's number in
+ * the buff's id, the stage's paramList keys being the buff's (and its child's) blackboard keys, and the text
+ * (`efsim gamedata enemy` lists such candidates by their keys).
+ */
+export interface StageTeamBuffSpec {
+  readonly stages: string;
+  readonly text: readonly string[];
+}
+
+export const STAGE_TEAM_BUFFS: Readonly<Record<string, StageTeamBuffSpec>> = {
+  // Tower 25, the Pierced File stages (indie_battletower025, _s, _ex: Bonekrusher Ballista, eny_0048_hvybow_tower025;
+  // round 36). Its blackboard's own numbers (dmg 1, cd 0.06, max_stack 30) aren't the stages' (0.5, 0.04, 40): the six
+  // development logs' combo hits fit +0.5 (scripts/probes/stages/tower25-combo.ts), so the stage's params count.
+  buff_tower_025_combo_cd_down_on_combo: {
+    stages: "indie_battletower025",
+    text: [
+      "Combo Skill DMG Dealt +{dmg:0%}.",
+      "When casting a combo skill, the entire team gains Combo Skill Cooldown Reduction +{cd:0%} (max stacks of this effect: {max_stack:0}) and recovers {atb:0} SP.",
+    ],
+  },
+};
+
+/** CheckSkillType's skillTypeList numbers (the kits' notes: [0] basic attack, [2] battle skill, [6] combo, [7] ultimate). */
+const CHECK_SKILL_TYPES: Readonly<Record<number, SkillType>> = { 0: "basic", 2: "battle", 6: "combo", 7: "ultimate" };
+
+/** Every stage's paramList (DungeonTable), with the enemy ids it lists: Float32 values (0.30000001192092896) to six places. */
+function stageParams(source: SourceName): { id: string; enemies: string[]; params: Map<string, number> }[] {
+  const stages: { id: string; enemies: string[]; params: Map<string, number> }[] = [];
+  for (const [id, r, c] of records(readTable(source, "DungeonTable"), { source, path: "DungeonTable" })) {
+    const enemies = get(r, "enemyIds", c, arr).map((e, i) => str(e, at(at(c, "enemyIds"), i)));
+    const raw = r["paramList"];
+    const params = new Map<string, number>();
+    if (Array.isArray(raw)) {
+      raw.forEach((p, i) => {
+        const pc = at(at(c, "paramList"), i);
+        const o = obj(p, pc);
+        params.set(get(o, "key", pc, str), Math.round(get(o, "value", pc, num) * 1e6) / 1e6);
+      });
+    }
+    stages.push({ id, enemies, params });
+  }
+  return stages;
+}
+
+/**
+ * Every enemy id the stages of a STAGE_TEAM_BUFFS entry list (and no other stage does) with what the buff gives the
+ * team (round 36, Tower 25), read from the buff's BuffData and its child's, the numbers the stages' params (which must
+ * agree across them): a DamageScaleProcessor in NormalCalcZone (the additive DMG-bonus zone) on a decorate mask
+ * (CheckDamageDecorateMask checkType 2: 128 basic, 256 battle, 512 ultimate, 8192 combo) adding a key; abilityEvent 30 (a
+ * skill cast by the holder) with CheckSkillType of one type: a CreateBuffAction of its child on the team
+ * (CharacterTeamFinder, targetSource 3), whose one attribute modifier (formulaItem 8, a key) is per layer (stackingType 2,
+ * its maximum a key, no duration: each layer for the rest of the fight), and an ObtainCostAction of SP (a key ×
+ * 1; atbGainMethod 1 returned, else natural). Anything else in the buff is refused (not read). A buff with no BuffData at
+ * this version gives none.
+ */
+export function loadStageTeamBuffs(source: SourceName, aliases: Readonly<Record<string, EnemyAlias>>): Record<string, StageTeamBuff> {
+  const stages = stageParams(source);
+  const out: Record<string, StageTeamBuff> = {};
+  for (const [id, spec] of Object.entries(STAGE_TEAM_BUFFS)) {
+    const b = readBuff(source, id);
+    if (!b) continue;
+    const where = `BuffData/${id}`;
+    const fail = (why: string, at = where): never => {
+      throw new DataError(source, at, why);
+    };
+    const own = stages.filter((s) => s.id.startsWith(spec.stages));
+    if (own.length === 0) fail(`no stage ${spec.stages}*: no numbers for it`);
+    const param = (key: string | null, what: string): number => {
+      if (key === null) return fail(`${what} isn't a blackboard key`);
+      const values = [...new Set(own.map((s) => s.params.get(key)))];
+      if (values.length !== 1 || values[0] === undefined) return fail(`${what}'s key ${key}: ${values.join(" / ")} across ${own.map((s) => s.id).join(", ")}`, `DungeonTable.${own.map((s) => s.id).join(",")}`);
+      return values[0];
+    };
+    // The DMG bonus.
+    let damage: StageTeamBuff["damage"];
+    const dms = (Array.isArray(b["damageModifier"]) ? b["damageModifier"] : []) as Obj[];
+    if (dms.length > 1) fail(`${dms.length} damage modifiers, one is read`);
+    if (dms.length === 1) {
+      const dm = dms[0] as Obj;
+      const masks = findAll(dm["condition"], "CheckDamageDecorateMask");
+      const procs = ((dm["damageProcessors"] ?? []) as Obj[]).filter((p) => p["isEnable"] !== false);
+      const mask = masks[0];
+      const proc = procs[0];
+      if (masks.length !== 1 || !mask || mask["checkType"] !== 2 || procs.length !== 1 || !proc || !String(proc["$type"]).includes(".DamageScaleProcessor,") || proc["zoneName"] !== "NormalCalcZone" || proc["side"] !== 0) fail("its damage modifier isn't one DamageScaleProcessor (NormalCalcZone, side 0) on one decorate mask (checkType 2)");
+      const skillType = (Object.entries(DECORATE_BITS) as [string, number][]).find(([k, bit]) => k !== "finalStrike" && bit === (mask as Obj)["mask"])?.[0] as SkillType | undefined;
+      if (skillType === undefined) fail(`decorate mask ${String((mask as Obj)["mask"])}: not one skill type's bit`);
+      damage = { skillType: skillType as SkillType, value: param(keyOf((proc as Obj)["addition"]), "the DMG bonus") };
+    }
+    // The cast listener.
+    let onCast: StageTeamBuff["onCast"];
+    const events = (Array.isArray(b["abilityEventAction"]) ? b["abilityEventAction"] : []) as Obj[];
+    if (events.length > 1 || events.some((e) => e["abilityEvent"] !== 30)) fail(`ability events ${events.map((e) => String(e["abilityEvent"])).join(", ")}: one cast listener (30) is read`);
+    if (events.length === 1) {
+      const e = events[0] as Obj;
+      const checks = findAll(e, "CheckSkillType");
+      const types = checks.flatMap((c) => (Array.isArray(c["skillTypeList"]) ? c["skillTypeList"] : []) as unknown[]);
+      const skillType = types.length === 1 ? CHECK_SKILL_TYPES[types[0] as number] : undefined;
+      if (checks.length !== 1 || skillType === undefined) fail(`the cast listener's CheckSkillType ${JSON.stringify(types)}: one known skill type is read`);
+      const known = new Set(["CheckSkillType", "CreateBuffAction", "ObtainCostAction"]);
+      const acts = (((e["actions"] ?? []) as Obj[]).flatMap((a) => ((a["actionData"] ?? []) as Obj[]))).filter((a) => a["isEnable"] !== false);
+      const other = acts.filter((a) => !known.has(typeOf(a)));
+      if (other.length) fail(`the cast listener's ${other.map(typeOf).join(", ")}: not read`);
+      const costs = acts.filter((a) => typeOf(a) === "ObtainCostAction");
+      const cost = costs[0];
+      if (costs.length !== 1 || !cost || cost["costType"] !== 1 || literalOf(cost["coefficient"]) !== 1) fail("the cast listener's SP isn't one ObtainCostAction of SP × 1");
+      const sp = param(keyOf((cost as Obj)["costValue"]), "the SP");
+      const spKind: SpKind = (cost as Obj)["atbGainMethod"] === 1 ? "returned" : "natural";
+      const creates = acts.filter((a) => typeOf(a) === "CreateBuffAction");
+      if (creates.length > 1) fail(`${creates.length} CreateBuffActions, one is read`);
+      let layer: NonNullable<StageTeamBuff["onCast"]>["layer"];
+      if (creates.length === 1) {
+        const c = creates[0] as Obj;
+        const ts = (c["targetSettings"] ?? {}) as Obj;
+        const finder = String((((ts["selectorData"] ?? {}) as Obj)["finderData"] as Obj | null)?.["$type"] ?? "");
+        if (ts["targetSource"] !== 3 || !finder.includes("CharacterTeamFinder")) fail("the cast listener's buff isn't on the team (targetSource 3, CharacterTeamFinder)");
+        const made = (c["buffs"] ?? []) as Obj[];
+        if (made.length !== 1) fail(`the cast listener creates ${made.length} buffs, one is read`);
+        const child = String((made[0] as Obj)["buffId"]);
+        const assigned = new Map(((((made[0] as Obj)["assignItems"] ?? []) as Obj[]).filter((x) => x["useDirectValue"] !== true)).map((x) => [String(x["targetKey"]), String(x["inputValueKey"])]));
+        const cb = readBuff(source, child);
+        if (!cb) return fail(`its child ${child} has no BuffData`);
+        const cw = `BuffData/${child}`;
+        const mods = ((cb["attributeModifier"] as Obj | undefined)?.["attributeModifiers"] ?? []) as Obj[];
+        const m = mods[0];
+        if (mods.length !== 1 || !m || m["formulaItem"] !== 8 || m["modifyAttributeType"] !== 0) fail("its one attribute modifier isn't formulaItem 8 on the attribute as written", cw);
+        const st = (cb["stackingSettings"] ?? {}) as Obj;
+        if (st["stackingType"] !== 2 || st["useMaxStackCntKey"] !== true || typeof st["maxStackCntKey"] !== "string") fail("not layered (stackingType 2) with its maximum a key", cw);
+        if ("duration" in Object.fromEntries(blackboard(cb))) fail("a duration: each layer's own timer isn't read", cw);
+        const childKey = (k: string | null, what: string) => (k === null ? fail(`${what} isn't a blackboard key`, cw) : param(assigned.get(k) ?? fail(`${what}'s key ${k} isn't assigned by ${id}`), what));
+        layer = { buff: child, attr: Number((m as Obj)["attributeType"]), value: childKey(keyOf((m as Obj)["param"]), "the layer's value"), maxLayers: childKey(st["maxStackCntKey"] as string, "the layers' maximum") };
+      }
+      onCast = { skillType: skillType as SkillType, sp, spKind, ...(layer ? { layer } : {}) };
+    }
+    const buff: StageTeamBuff = { buff: id, ...(damage ? { damage } : {}), ...(onCast ? { onCast } : {}) };
+    const enemies = new Set(own.flatMap((s) => s.enemies));
+    for (const e of enemies) {
+      // An enemy another stage lists too isn't the stage's alone (its template's other stages: eny_0048_hvybow).
+      if (stages.some((s) => !s.id.startsWith(spec.stages) && s.enemies.includes(e))) continue;
+      if (!(e in aliases)) continue;
+      if (out[e]) fail(`${e}: two stage team buffs`);
+      out[e] = buff;
     }
   }
   return out;

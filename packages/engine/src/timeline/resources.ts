@@ -84,23 +84,32 @@ export function spCostAt(ctx: TimelineContext, st: TimelineState, operator: stri
   return extra === 0 ? costs.spCost : Math.max(0, costs.spCost + extra);
 }
 
+/** The attributes that set a combo cooldown's recovery rate (comboRate): a buff with one of them rebases running cooldowns. */
+const RATE_ATTRS: readonly number[] = [Attr.ComboSkillCooldownRecoveryScalar, Attr.ComboSkillCooldownReduction];
+
 /**
  * An operator's combo cooldown recovery rate at a frame (attribute 93,
- * ComboSkillCooldownRecoveryScalar, default 1, with its buffs): a combo
- * cooldown runs this many frames per frame.
+ * ComboSkillCooldownRecoveryScalar, default 1, with its buffs), times
+ * attribute 100's (ComboSkillCooldownReduction, default 1: Tower 25's stage
+ * layers, each adding its value): a combo cooldown runs this many frames
+ * per frame.
  */
 function comboRate(ctx: TimelineContext, buffs: readonly ActiveBuff[], operator: string, frame: number): number {
   const panel = panelAt(ctx, operator, frame);
-  const line = panel.attrs[Attr.ComboSkillCooldownRecoveryScalar];
-  const base = attrTotal(ctx, panel, Attr.ComboSkillCooldownRecoveryScalar);
-  return clampAttr(ctx.data, Attr.ComboSkillCooldownRecoveryScalar, base + buffAttr(buffs, operator, frame, Attr.ComboSkillCooldownRecoveryScalar, line ?? { base, add: 0, multiply: 1 }));
+  const total = (attr: number) => {
+    const line = panel.attrs[attr];
+    const base = attrTotal(ctx, panel, attr);
+    return clampAttr(ctx.data, attr, base + buffAttr(buffs, operator, frame, attr, line ?? { base, add: 0, multiply: 1 }));
+  };
+  const reduction = buffs.some((b) => b.attrs?.some((a) => a.attr === Attr.ComboSkillCooldownReduction)) ? total(Attr.ComboSkillCooldownReduction) : 1;
+  return total(Attr.ComboSkillCooldownRecoveryScalar) * reduction;
 }
 
 /** The combo cooldown rate from a frame on, in constant pieces (by the rate buffs' starts and ends): each piece's first frame and rate. */
 function rateSegments(ctx: TimelineContext, buffs: readonly ActiveBuff[], operator: string, from: number): { readonly start: number; readonly rate: number }[] {
   const points = new Set([from]);
   for (const b of buffs) {
-    if (!b.attrs?.some((a) => a.attr === Attr.ComboSkillCooldownRecoveryScalar) || !reaches(b, operator)) continue;
+    if (!b.attrs?.some((a) => RATE_ATTRS.includes(a.attr)) || !reaches(b, operator)) continue;
     for (const p of [b.appliedAt, b.expiresAt]) if (p > from && Number.isFinite(p)) points.add(p);
   }
   return [...points].sort((a, b) => a - b).map((start) => ({ start, rate: comboRate(ctx, buffs, operator, start) }));
@@ -146,13 +155,13 @@ export function cooldownEnd(ctx: TimelineContext, buffs: readonly ActiveBuff[], 
 
 /**
  * Combo cooldowns when the buffs that set their rate change at a frame
- * (attribute 93): each running one keeps the progress it made and runs the
+ * (attributes 93 and 100, RATE_ATTRS): each running one keeps the progress it made and runs the
  * rest at the new rates. The engine calls it wherever buffs change other
  * than by running out (the expiry was already counted).
  */
 export function rebaseCooldowns(ctx: TimelineContext, before: TimelineState, after: TimelineState, frame: number): TimelineState {
   if (!ctx.comboRates || before.buffs === after.buffs) return after;
-  const sig = (buffs: readonly ActiveBuff[], op: string) => JSON.stringify(buffs.filter((b) => b.attrs?.some((a) => a.attr === Attr.ComboSkillCooldownRecoveryScalar) && reaches(b, op) && b.cast === undefined && !b.consumedBy).map((b) => [b.owner, b.id, b.appliedAt, b.expiresAt, b.attrs]));
+  const sig = (buffs: readonly ActiveBuff[], op: string) => JSON.stringify(buffs.filter((b) => b.attrs?.some((a) => RATE_ATTRS.includes(a.attr)) && reaches(b, op) && b.cast === undefined && !b.consumedBy).map((b) => [b.owner, b.id, b.appliedAt, b.expiresAt, b.attrs]));
   let readyAt = after.readyAt;
   for (const m of ctx.scenario.team) {
     const op = m.operator;

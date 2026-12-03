@@ -1,20 +1,22 @@
 // Tower 25 ("Pierced File: Ballista", indie_battletower025*): its feature text's "Combo Skill DMG Dealt +50% [dmg
 // 0.5]" is buff_tower_025_combo_cd_down_on_combo's DamageScaleProcessor (CheckDamageDecorateMask 8192, zone
-// NormalCalcZone, addition from the blackboard key dmg), which no table links to the stage and the engine doesn't
-// model (round 36, 2026-12-03). Per development log on the stage, its combo-skill hits with a landing (non-crit,
+// NormalCalcZone, addition from the blackboard key dmg), which no table links to the stage (round 36, 2026-12-03; the
+// engine models it since the round's stage agent: EnemyData.teamBuff, so the replay's landings carry it and `dmg` 0, the
+// default since, asks what is left). Per development log on the stage, its combo-skill hits with a landing (non-crit,
 // the landing's skill a combo skill): logged ÷ the landing's exact value, against (damageBonus + dmg) ÷ damageBonus,
 // the factor a +dmg in the additive DMG-bonus zone gives; a hit "fits" within 1% of it, "plain" within 1% of ×1.
 // Round 36: every Tower 25 log's combo hits fit +0.5 (Xaihi's combo ×1.500 at damageBonus 1, Arcane's touch ×1.368 at
-// 1.36), none of them plain: the stage's combo bonus in the DMG-bonus zone.
+// 1.36), none of them plain: the stage's combo bonus in the DMG-bonus zone. With it modelled (and 6271's Kay at
+// attribute nodes 1), `dmg` 0: 615 of 797 at the replay's value.
 //
-//   node scripts/probes/stages/tower25-combo.ts [dmg (default 0.5)] [ids…]
+//   node scripts/probes/stages/tower25-combo.ts [dmg (default 0: the bonus is the replay's)] [ids…]
 //
 // Development logs only (devFixtures); the hit records come from hitsOf (this code's cache or one check). Writes nothing.
 import { loadGameData } from "@efsim/data";
 import { devFixtures, hitsOf } from "@efsim/logs";
 
 const args = process.argv.slice(2);
-const dmg = args[0] !== undefined && /^[0-9.]+$/.test(args[0]) ? Number(args.shift()) : 0.5;
+const dmg = args[0] !== undefined && /^[0-9.]+$/.test(args[0]) ? Number(args.shift()) : 0;
 const data = await loadGameData();
 const logs = devFixtures(args.length ? { ids: args } : {}).filter(({ fx }) => /^indie_battletower025/.test(String(fx.stage ?? "")));
 let allFit = 0, allPlain = 0, allN = 0;

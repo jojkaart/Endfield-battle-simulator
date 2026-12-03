@@ -390858,5 +390858,14 @@
    "operator": "chr_0032_lizhiyan",
    "skill": "chr_0032_lizhiyan_combo_skill"
   }
+ ],
+ "buildOverrides": [
+  {
+   "operator": "chr_0040_sweetpie",
+   "set": {
+    "attributeNodes": 1
+   },
+   "why": "efsim zmdlogs fit-build (2026-12-03, round 36, once Tower 25's combo DMG +0.5 was modelled: EnemyData.teamBuff): as exported (every node) 0 of 83 landed kit hits within ±1 (×0.9487); attribute nodes 1 alone fits 70 of 83, 1 of 1 clean (median ×1.0001); nodes 3 needs a weapon level 79 and a food beside it (67 of 83). The refresh's +15.7% 'no candidate' was this node under the stage's bonus (her combo hits ×1.229–1.246 against +0.5's ×1.296–1.314). Not a shared cause: see e2dbb1c97dd6's entry (her node counts differ by log, each at ×1.000). The export (parser v60) has no attribute nodes."
+  }
  ]
 }

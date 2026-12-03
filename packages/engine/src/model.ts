@@ -320,6 +320,32 @@ export interface EnemyData {
    * stage's own unshielding is buff_common_enemy_numshield_zero_first, which gives none). Absent: no such shield.
    */
   readonly numberShield?: { readonly zeroSp: number; readonly spKind: SpKind };
+  /**
+   * A stage's buff on the team, for the whole fight on every stage listing this enemy (packages/data stageRules.ts
+   * STAGE_TEAM_BUFFS: Tower 25's buff_tower_025_combo_cd_down_on_combo, its numbers the stages' params; the engine's
+   * timeline/stagerules.ts applies it). Absent: none.
+   */
+  readonly teamBuff?: StageTeamBuff;
+}
+
+/**
+ * What a stage's team buff does (EnemyData.teamBuff): Tower 25's "Combo Skill DMG Dealt +50% [dmg 0.5]. When casting a
+ * combo skill, the entire team gains Combo Skill Cooldown Reduction +4% [cd 0.04] (max stacks of this effect: 40
+ * [max_stack 40]) and recovers 10 [atb 10] SP."
+ */
+export interface StageTeamBuff {
+  /** The buff's BuffData id (the holder's: its damage modifier and its cast listener). */
+  readonly buff: string;
+  /** Its DMG bonus (the additive DMG-bonus zone, DamageScaleProcessor in NormalCalcZone) on hits counting as this skill type. */
+  readonly damage?: { readonly skillType: SkillType; readonly value: number };
+  /** At every cast of this skill type by a team member (abilityEvent 30 with CheckSkillType): team SP of `spKind`, and a layer. */
+  readonly onCast?: {
+    readonly skillType: SkillType;
+    readonly sp: number;
+    readonly spKind: SpKind;
+    /** A layer of a team buff that adds `value` to `attr`, each layer for the rest of the fight, at most `maxLayers` (the oldest goes). */
+    readonly layer?: { readonly buff: string; readonly attr: AttrType; readonly value: number; readonly maxLayers: number };
+  };
 }
 
 /** A phase buff an enemy's born buff ends at its Stagger break (EnemyData.breakPhases), with what it changes. */

@@ -165,6 +165,15 @@ export function enemyView(data: GameData, arg: string): string {
       ];
       out.push(`  stage status rules (modelled: packages/data stageRules.ts): ${parts.join("; ")}`);
     }
+    // Round 36 (stage): a stage team buff no table links (stageRules.ts STAGE_TEAM_BUFFS), from the stage's params.
+    const t = e.teamBuff;
+    if (t) {
+      const parts = [
+        ...(t.damage ? [`${t.damage.skillType} DMG +${t.damage.value} (damageBonus zone, engine stage.ts stageTeamModifiers)`] : []),
+        ...(t.onCast ? [`each ${t.onCast.skillType} cast: ${t.onCast.sp} ${t.onCast.spKind} SP${t.onCast.layer ? `, a layer of ${t.onCast.layer.buff} on the team (attribute ${t.onCast.layer.attr} +${t.onCast.layer.value}, at most ${t.onCast.layer.maxLayers})` : ""} (timeline/stagerules.ts withStageCast)`] : []),
+      ];
+      out.push(`  stage team buff (modelled: packages/data stageRules.ts loadStageTeamBuffs): ${t.buff}: ${parts.join("; ")}`);
+    }
     // Round 32: the phases its born buff ends at the Stagger break, and a number shield's SP (stageRules.ts).
     for (const p of e.breakPhases ?? []) {
       const taken = Object.entries(p.damageTaken).filter(([, v]) => v !== 1).map(([k, v]) => `${k} ×${v}`).join(", ");
