@@ -309,9 +309,8 @@ screen's listedSkillLevels line; Arcane 58 → 200 hits read, the fight-wide ×1
 shared cause.** Her potential-5 logs (2495, 9c13, d7fb) fit every node as exported; the four ratios (×0.935, 0.947,
 0.960, 0.960) are her Strength nodes' steps (+10, +15, +15, +20 by break stage), each fit at a median ×1.000, as
 af7c, 543f (0), 2ca3, aff7, 8bca, c627 (2) before. **Ruled out** for Kay: a talent, potential or attribute the kit
-misses (one constant would show in the potential-5 logs and give one ratio). **Still possible:** 6271's Kay (+15.7%,
-30% tight, no candidate) has fewer nodes too, hidden under Tower 25's combo bonus (her combo hits ×1.229–1.246 where
-+0.5 alone gives ×1.296–1.314: nodes 1 fits that). **Tower 24's twins** (85b2, 2ffa, a8fc): not several targets. Each
+misses (one constant would show in the potential-5 logs and give one ratio). 6271's Kay: attribute nodes 1 once Tower 25's
+combo bonus is in (70 of 83, median ×1.0001; docs/journal/2026-12-03-04-round-36-stage-tower-25-s-team-buff.md). **Tower 24's twins** (85b2, 2ffa, a8fc): not several targets. Each
 log totals exactly 9.500 × the boss's Max HP, as c703 does (the stage's "Enemies have better stats"), and the twins
 are triples of same-ms Cryst bursts after Crushes, c703's shape (the stage's n − 1 bursts per Crush; item 5 of the
 2026-12-01 section): `efsim gamedata enemy <fixture>`, scripts/probes/targets/two-targets.ts.
@@ -340,29 +339,21 @@ total shown at 5% or more; kinds: each kind's own damage error):
 Before the fits (the base c7da3a3): c28e plain 6 of 970 (−6.1%), c77c 445 (−4.3%), a1aa 330 (−0.3%), 25db 213 (+0.2%),
 a8fc 226 (−0.5%), e2db 167 (−4.6%); the other nine as above. What they show, ranked by cause:
 
-1. **Tower 25's stage buff, not modelled (six logs, every combo).** Its feature text: "Combo Skill DMG Dealt +50% [dmg
-   0.5]. When casting a combo skill, the entire team gains Combo Skill Cooldown Reduction +4% [cd 0.04] (max stacks
-   40) and recovers 10 [atb 10] SP." The data: buff_tower_025_combo_cd_down_on_combo (no table links it to the stage;
-   `gamedata enemy` names it by its keys), a DamageScaleProcessor on CheckDamageDecorateMask 8192 in NormalCalcZone
-   (the additive DMG-bonus zone), adding `dmg`; on ability event 30 with CheckSkillType [6] (a combo cast) it creates
-   buff_tower_025_combo_cd_down on the team (stackingType 2, max `max_stack`; attributeType 100, formulaItem 8, `cd`
-   per layer: an attribute the engine's list (attributes.ts, up to 93) doesn't name) and an ObtainCostAction of `atb`
-   SP (atbGainMethod 0, natural). **The damage half is shown:** scripts/probes/stages/tower25-combo.ts, 589 of 798
-   non-crit combo hits in the six logs at exactly (damageBonus + 0.5) ÷ damageBonus of the replay, none at ×1 (Xaihi's
-   beff 8.69 s combo ×1.500 at damage bonus 1, Arcane's touch ×1.368 at 1.36); the other 209 are still open (6271's
-   Kay combo hits fit +0.5 with one node, above; Si's combo slashes ×1.19–1.69 against ×1.12–1.14; c77c's Arcane
-   lasers ×0.29 / ×5.2, a pairing). It is every Tower 25
-   fight-wide factor the screen lists but 6271's (c77c's five stretches at ×1.23–1.28, cb92 87.00–88.62 s: Last
-   Rite's and Si's combo hits; c28e 60.53–63.93 s was the skill level), the combo kind's −13 to −25% and most of the
-   six fights' mismatches (c77c Typhoeus: 101 combo_persistentdamage at ×1.249). **The cooldown half is shown too:**
-   `zmdlogs cooldowns` on the six, 99 of 190 consecutive combo pairs come before the replay's cooldown had the combo
-   ready (Arcane to −15.27 s, Tangtang −10.30 s, Typhoeus −7.13 s), against 3 of 62 in the other nine logs. **The SP
-   half:** the replay's team SP runs short at logged casts in c28e (152), 6271 (59), c77c (38). **Next:** a stage
-   round (packages/data stageRules.ts and tables/enemies.ts, the engine's damage modifiers and combo cooldowns; no
-   agent's files this round): the team buff from the stage's number (as stageGainModifier reads Tower 21's), its
-   combo DMG in the damageBonus zone, the layers' cooldown attribute (what formulaItem 8 on attribute 100 does to a
-   cooldown: the logged combo spacings decide between a recovery rate and a duration scale) and the SP. Measure with
-   `--enemy hvybow`.
+1. **Tower 25's stage buff: modelled** (docs/journal/2026-12-03-04-round-36-stage-tower-25-s-team-buff.md: combo
+   +0.5 DMG, 10 SP and a cooldown layer per combo, attribute 100 read as a second recovery rate; after it, mismatches and totals: 6271 187, +1.8%; 6a02 9, +1.7%; beff
+   4, −0.2%; c28e 7, +5.6%; c77c 17, −2.0%; cb92 19, +1.7%). **Still possible**
+   in the six, ranked by damage: **c28e +5.6%** (an offset undone: its total is exactly 17 × Max HP, a capped kill;
+   Si +4.1% matched, her listing-fallback attacks at ×0.968 and ultimates ×0.847 of the replay, Tangtang +3.3%: both
+   over-predict where the missing bonus hid it; the listing's readings take the bonus too, logcheck.ts checkLog:
+   mismatches 12 → 7); **the COOLDOWN pairs left** (100 → 9 in the six: c28e Tangtang 118.40 s −3.4 s and Arcane 117.20 s
+   −1.43 s, cb92 Arcane 124.90 s −4.8 s, 6271 Tangtang 91.80 s −2.0 s, the rest under 0.7 s: late in the fights, where
+   a layer the replay drops or counts later shifts every combo after it; the cap of 40 is across the team, an owner's
+   own cap or a per-caster count still possible); **c28e's SP** (41 short over 4 casts at 22.8–37.1 s: Last Rite's,
+   Arcane's and Si's battle skills; the other five logs and the hold-outs 0); **the combo hits off the +0.5**
+   (scripts/probes/stages/tower25-combo.ts: 615 of 797 at the replay's value; 6a02 Si slash ×1.500 at 5.78 s and
+   ×1.06 at 30.24 s, c28e Si combo ×1.107 at 11.37 s with suit_atk02.edge and wpn_claym_0018.combo_ready replay-only,
+   beff Typhoeus floating ×1.300 and Arcane boom ×1.108, cb92 Last Rite ×0.934, c77c Arcane's lasers ×0.24 / ×4.3, a
+   pairing).
 2. **e2db (Hard 1, two targets) −4.8%:** Typhoeus's 32.73 s Nature burst log-only (−10.1% of the fight) and her
    12.73 s floating attack 5's burst replay-only as a cast tail (+5.5%), her 26.19 s attack 1 log-only (−0.4%): the
    two Heavy Rams' assignment or her hover's tail. Still possible: the burst on the other target (`zmdlogs targets

@@ -4,9 +4,66 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 257 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 258 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-03: Round 36 (stage): Tower 25's team buff
+
+**Goal:** model Tower 25's stage buff (buff_tower_025_combo_cd_down_on_combo, the refresh's first lead,
+docs/journal/2026-12-03-02-round-36-refresh-the-2026-12-03-logs-build-offsets-and-first.md) in the stage-rule
+machinery, so a simulation against eny_0048_hvybow_tower025 gets it too; then rank what is left in the six logs (6271,
+6a02, beff, c28e, c77c, cb92) and fit 6271's Kay (base main e71ab66, beside the error-kinds agent).
+
+**Done:**
+- **The link:** no table ties the stage to the buff; its id carries the stage number, and its feature text and param
+  keys (dmg, cd, max_stack, atb) are the three indie_battletower025 stages'. A registry, stageRules.ts
+  `STAGE_TEAM_BUFFS` (buff id → stage id prefix and the text it must read), names it; `loadStageTeamBuffs` reads the
+  BuffData strictly (one DamageScaleProcessor on decorate mask 8192, one event 30 with CheckSkillType [6], only a
+  CreateBuffAction and an ObtainCostAction; the child buff formulaItem 8, layered, no duration) and puts the numbers
+  from the stages' params (they must agree; the buff's own blackboard, dmg 1 / cd 0.06 / max 30, is not what the logs
+  fit) on `EnemyData.teamBuff` of the enemies only those stages list.
+- **The engine:** the damage half is a static per-operator modifier (createContext, `stageTeamModifiers` in stage.ts:
+  combo +0.5 in the damageBonus zone); the cast half is `withStageCast` (timeline/stagerules.ts, from runTriggers
+  before the kits' triggers): 10 natural SP to the caster's team and one layer of buff_tower_025_combo_cd_down (no end,
+  attribute 100 at 0.04, at most 40 across the team, the oldest dropped), then `rebaseCooldowns`.
+- **The log check:** the primary reading's landings carry the bonus through createContext; the listing's readings
+  (logcheck.ts checkLog, outside both agents' lists, one function committed alone) add `stageTeamModifiers` too
+  (measured on its own: development 5 better, mismatches 6a02 32 → 9, c77c 49 → 17; hold-out 5 better; no total moves).
+- **Attribute 100** named `ComboSkillCooldownReduction` (the name is ours; AttributeMetaTable: default 1, a lower bound,
+  the combo-cooldown icon). Read as a second recovery rate beside attribute 93 (resources.ts `RATE_ATTRS`): rate =
+  attr 93 × (1 + 0.04 n). The logged combo spacings decide it against a duration scale: c28e's tight pairs (Arcane
+  81.03 → 90.43 s needs 9.18 s at the reading's rate against a 9.40 s gap, Tangtang 51.50 → 59.27 s 7.5 s against
+  7.77 s); after the change 9 pairs sit within 0.5 s of slack.
+- **6271's Kay:** `fit-build --operator chr_0040_sweetpie` gives attribute nodes 1 (70 of 83 hits, 1 of 1 clean,
+  median ×1.0001; 0 of 83 as exported): the fixture's `buildOverrides`.
+- tests/stage-team-buffs.test.ts (the data, the text in all three stages, the modifier, the SP, the layers and their
+  cap, the rate); docs/design/data.md "A stage's team buff".
+
+**Measured** (`measure --base e71ab66`, before the listing's readings): the six logs' COOLDOWN decisions 100 → 9; the SP the replay ran short at
+logged casts 249 over 10 casts in 3 logs → 41 over 4 in c28e alone; scripts/probes/stages/tower25-combo.ts: 615 of 797
+non-crit combo hits at the replay's value. Development 4 better (6a02, beff, c77c, cb92), 0 worse, 2 mixed (6271:
+plain 436 → 604, −1.7 → +1.8%, per-hit error 4.60 → 1.49%; c28e: plain 549 → 575, −2.3 → +5.6%, per-hit 5.94 →
+4.45%); hold-out 7 better, 0 worse (its moved logs' COOLDOWN −75). c28e's +5.6% is an offset undone: its total is
+exactly 17 × Max HP (a capped kill), and Si (+4.1% matched; her listing-fallback attacks ×0.968, ultimates ×0.847)
+and Tangtang (+3.3%) over-predict, which the missing combo bonus hid.
+
+Scoreboard (snapshots:update, docs/accuracy.md, both changes): development plain 82.7 → 84.8%, mismatch 5.2 →
+3.6%, |damage error| 1.6 → 1.4%, as other kit hit 94 → 97 (6271 mismatches 269 → 187, 6a02 62 → 9, beff 64 → 4,
+c28e 45 → 7, c77c 251 → 17, cb92 149 → 19); all but the hold-outs matched 92.2 → 94.0%, within 5% 92 → 94; hold-out
+plain 72.0 → 75.9%, mismatch 12.6 → 9.1%, |damage error| 6.4 → 5.4% (7 better, 0 worse). Per operator, Tangtang's
+|damage error| 3.9 → 5.1% (c28e's offset). Smoke passed; team-ab: every team's own fight the same (neither faces
+this enemy).
+
+**Decisions:** the stage's params, not the buff's blackboard (the logs fit +0.5; Tower 21's stageGainModifier reads
+its stage the same way). A registry by buff id rather than matching any `buff_tower_<n>_*` by number: one stage buff
+known, and the strict reader refuses a reshaped one instead of guessing. The layers are an ordinary ActiveBuff on the
+team, so `zmdlogs` views and the rate's segments read them like any other attribute buff.
+
+**Left** (docs/open-problems.md, the round 36 section): the 9 COOLDOWN pairs left (late: c28e Tangtang 118.40 s
+−3.4 s, cb92 Arcane 124.90 s −4.8 s); c28e's 41 SP short at 22.8–37.1 s; Si's and Tangtang's over-prediction in c28e;
+the probe's residuals (6a02 Si slashes ×1.500 / ×1.06, beff Typhoeus floating ×1.300, cb92 Last Rite ×0.934, c77c
+Arcane's lasers a pairing).
 
 ## 2026-12-03: Round 36 refresh: the 2026-12-03 logs' build offsets and first checks, Tower 25's combo buff
 
@@ -425,37 +482,3 @@ the hits it turns into mismatches were wrong before too.
 
 **Left:** test 33 (now also 543f's and 2495's kill); Liino's weapon layers on Kay's ticks (a listing lag on ticks, or
 a snapshot retaken each tick); 543f's 19.40 s combo before the cooldown; 2ca3's opening ultimates.
-
-## 2026-12-02: Improvement round 32: a listing read by damage, hold-out guard, identity under readings
-
-**Goal:** friction round 32 over round 31's own report, the round-33 Arcane, stages and Typhoeus reports and the
-backlog after round 31 (base main 7746d55, every file free, no network). Summary with each point's outcome:
-docs/friction-done/2026-12-02-round-32.md.
-
-**Done:**
-- A listing read by damage: `replay --against-lanes`' ENDS DIFFER line reads the disputed span by the holder's damage
-  (00ae's Solemn Phalanx INT buff: 129 on, 0 off past the listing); `zmdlogs kit-lanes --kit-buff owner:id
-  <fixture…|--all>` (the same over many fights, ~7 s a fight); `zmdlogs listing <fixture…|--all>` (engine-only kit
-  buffs at hits read by damage, the 10 s stretches where the export's listing thins); `zmdlogs casts --gaps <op>`
-  (each landing against its own cast and the previous one: fc63's 5th-shot burst at 1.56 s from the 4th shot);
-  docs/open-problems.md's header: check a buff by damage before calling it absent.
-- Hold-outs: scripts/bash-guard.ts refuses a command naming the raw-detail cache, fixtures/holdout or the verdict
-  snapshot (an excluding pathspec, `git add`, a quiet commit and a checkout pass); `zmdlogs raw --lanes`; `raw` in a
-  module.
-- Cross-log views: `zmdlogs hits --at-breaks <ms>` (the break-ms probe as a view, from the cache); `hits --help` names
-  the --json record's fields.
-- Checks: identity.ts `--assume`, `--kit-readings changed|all|<ops>` and a data line per section and kit ("notes
-  only"); scripts/kit-edit.ts (structural kit edits in the file's own style); docs/design/timeline.md "Which triggers
-  see a trigger's events" with a synthetic-kit test.
-- Names and lists: PlacedHit.frame / Slot.frame say a delayed hit's frame is its logged one (and `casts` prints the
-  sum); every packages/logs/src and timeline/ file is in a lead-files family (ultimateevent.ts in placement), and
-  split-module.ts adds a split's new files to their source's families; instances' null near an end documented.
-
-**Decisions:** no rename of PlacedHit.frame (many readers; the doc and the casts line say it where a rule's author
-reads); kit-lanes runs in one process, not on worker threads (the replay views have no pool; `listing --what` answers
-a cross-fight buff question from the hit records' cache); no canonical kit format (the kits' styles differ per file,
-so kit-edit keeps each node's own); the identity worker's default calls stay as they were, so ANSWER_FORMAT stays and
-the kept answers stand (the data parts are a new job). Round 31's moved Combustion tick under Tangtang's `dive` isn't
-traced to one of the two differences the new timeline paragraph names; it says so.
-
-**Checked:** see the summary's "How behaviour was checked" (identity, snapshots:update, premerge).

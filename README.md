@@ -44,8 +44,8 @@ compared with the engine's.
 
 | Logs | Fights | Hits matched | Mean fight-total error | Fights within ±5% |
 |---|---|---|---|---|
-| Development (debugged against) | 100 | 92.2% | 1.7% | 92 |
-| Hold-out (only ever measured) | 29 | 84.3% | 6.4% | 18 |
+| Development (debugged against) | 100 | 94.0% | 1.6% | 94 |
+| Hold-out (only ever measured) | 29 | 88.5% | 5.4% | 21 |
 
 - **Hold-outs:** these logs are never debugged, so their row is the honest
   estimate.
@@ -55,8 +55,8 @@ compared with the engine's.
   the bosses' phase and guard factors are modelled (2026-12-01); what these
   logs have left is in [docs/open-problems.md](docs/open-problems.md). The
   second 1.7 refresh (2026-12-03, 23 logs) brought a new stage, Tower 25,
-  whose combo damage bonus, combo cooldown layers and SP aren't modelled
-  yet (six of its 15 development logs: their combos read 13–25% low).
+  whose team buff (combo damage +50%, and per combo a cooldown layer and
+  10 SP) is now modelled for simulations and the log check alike.
 - **In-game checks:** one Laevatain build matches the game exactly on 10
   stat-panel values and 25 hits.
 - **Open questions:** questions no log can answer go to the owner as in-game

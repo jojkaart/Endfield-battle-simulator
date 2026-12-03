@@ -319,9 +319,11 @@ below ([review-2026-10.md](review-2026-10.md)).
   a new version at each patch (`efsim gamedata diff`). 2026-12-03 the
   second 1.7 refresh: 23 logs (15 development, 8 hold-outs), its ten build
   offsets fitted (round 36: Kay's nodes in four logs, two weapon levels,
-  c28e's Arcane weapon skill 3); **next Tower 25's stage buff** (six new
-  logs: combo DMG +50% in the DMG-bonus zone, combo cooldown layers, 10 SP
-  per combo; open-problems "The 2026-12-03 log refresh").
+  c28e's Arcane weapon skill 3); done (round 36, stage) Tower 25's stage
+  buff (combo +0.5 DMG, 10 SP and a cooldown layer per combo: the six logs'
+  COOLDOWN 100 → 9; 6271's Kay nodes 1); next c28e's Si and Tangtang
+  over-prediction it uncovered, the late COOLDOWN pairs (open-problems
+  "The 2026-12-03 log refresh" item 1).
 - **Several targets** (2026-12-01, open-problems "Several targets: the one-sided landings ranked by cause"): kill twins
   and twin landings fixed (the row's |damage error| 14.3 → 9.0%), casts from their SP grants' buffs applied
   (castsFromSpBuffs: f574 −27.4 → −15.7%, the row 9.0 → 6.1%); Si's Artful Intent carried past its slug's death
