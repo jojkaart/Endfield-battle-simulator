@@ -48,12 +48,12 @@ plain 436 → 604, −1.7 → +1.8%, per-hit error 4.60 → 1.49%; c28e: plain 5
 exactly 17 × Max HP (a capped kill), and Si (+4.1% matched; her listing-fallback attacks ×0.968, ultimates ×0.847)
 and Tangtang (+3.3%) over-predict, which the missing combo bonus hid.
 
-Scoreboard (snapshots:update, docs/accuracy.md, both changes): development plain 82.7 → 84.8%, mismatch 5.2 →
-3.6%, |damage error| 1.6 → 1.4%, as other kit hit 94 → 97 (6271 mismatches 269 → 187, 6a02 62 → 9, beff 64 → 4,
-c28e 45 → 7, c77c 251 → 17, cb92 149 → 19); all but the hold-outs matched 92.2 → 94.0%, within 5% 92 → 94; hold-out
-plain 72.0 → 75.9%, mismatch 12.6 → 9.1%, |damage error| 6.4 → 5.4% (7 better, 0 worse). Per operator, Tangtang's
-|damage error| 3.9 → 5.1% (c28e's offset). Smoke passed; team-ab: every team's own fight the same (neither faces
-this enemy).
+Scoreboard after merging main 9e311a7 (the error-kinds round; snapshots:update, docs/accuracy.md, both changes,
+against 9e311a7): development plain 82.9 → 84.9%, mismatch 5.2 → 3.6%, |damage error| 1.6 → 1.4%, as other kit hit
+93 → 96 (6271 mismatches 269 → 187, 6a02 62 → 9, beff 64 → 4, c28e 45 → 7, c77c 251 → 17, cb92 149 → 19); hold-out
+plain 72.1 → 75.9%, mismatch 12.6 → 9.0%, |damage error| 5.2 → 4.1% (7 better, 0 worse); all but the hold-outs
+matched 94.0%, within 5% 93 of 100. Per operator, Tangtang's |damage error| 3.9 → 5.1% (c28e's offset). Smoke
+passed; team-ab: every team's own fight the same (neither faces this enemy).
 
 **Decisions:** the stage's params, not the buff's blackboard (the logs fit +0.5; Tower 21's stageGainModifier reads
 its stage the same way). A registry by buff id rather than matching any `buff_tower_<n>_*` by number: one stage buff
