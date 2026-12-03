@@ -153,6 +153,19 @@ describe("several targets in the slug logs", () => {
     for (const h of twins) expect(parts.filter((p) => p.logged === h).map((p) => p.damage)).toEqual([h.value]);
   });
 
+  // f574 20.70 s (round 37): Chen Qianyu's battle skill on three slugs, 37,294 and two kills (43,285 and 45,286
+  // uncapped, capped at 17,210 and 11,406), against one reading of 35,698: no value fits a target's state, and the kills'
+  // uncapped values aren't the matched hit's, but a twin that killed its target counts at no more than its capped value.
+  it("counts f574's 20.70 s killing twins at their capped values, whatever their fit", async () => {
+    const { engineReport } = await import("../packages/logs/src/logcheck.ts");
+    const fx = fixture("f574");
+    const replay = logBuffReplay(data, fx);
+    const parts = engineReport(data, fx, replay, engineHits(data, fx, replay)).totals.parts;
+    const kills = fx.hits.filter((h) => h.t === 20697 && h.event === "chr_0005_chen_normal_skill" && h.uncapped);
+    expect(kills.map((h) => h.value).sort((a, b) => a - b)).toEqual([11406, 17210]);
+    for (const h of kills) expect(parts.filter((p) => p.logged === h).map((p) => p.damage)).toEqual([h.value]);
+  });
+
   // 7b54 29.50 s: Si's battle skill on the slug her Jade Vessel DMG taken (and her Artful Intent) went to, killed at
   // 32.94 s, not the one hit last: its Heat then is Laevatain's fourth Melting Flame (her 31.05 s Final Strike on that
   // slug absorbs it), so her 34.47 s battle skill is the empowered one and its 36.84 s extra hit (87,261) lands.
