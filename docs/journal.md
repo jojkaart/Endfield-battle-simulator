@@ -73,9 +73,9 @@ rules alone: |damage error| 6.1 → 4.6% (e2db, 9c6e better); with killing twins
 undone: its replay-only 6.8%, Si's 25.77 s Inksoul burst and Laevatain's ticks). The scoreboard (snapshots:update):
 Verified, Development, Hold-out and Earlier pending unchanged; "Several targets under one enemy id: fights 6 → 6,
 plain 81.7% → 81.8%, mismatch 8.0% → 7.9%, mean |damage error| 6.1% → 4.9%", 3 better, 2 worse (7b54 2.3 → 8.6%,
-9c6e 4.8 → 10.6%: offsets undone, 9c6e's 77.70 s replay-only Power Shot burst, 9.7%), better aff7 −3.1 → 1.8%, e2db
+9c6e 4.9 → 10.7%: offsets undone, 9c6e's 77.70 s replay-only Power Shot burst, 9.7%), better aff7 −3.1 → 1.8%, e2db
 plain 199 → 200, mismatch 16 → 15, −10.3 → −0.2%, f574 −15.7 → −7.8%; the shares "|matched| 2.37 → 2.58%,
-replay-only 4.70 → 4.62%, log-only 7.88 → 1.93%, one-sided 6 → 4". All but the hold-outs (against main after the stage merge): within ±5% 94 → 93, mean 1.6 → 1.5%.
+replay-only 4.70 → 4.62%, log-only 7.88 → 1.92%, one-sided 6 → 4" (against main after the stage and one-sided merges). All but the hold-outs: within ±5% 94 → 93, mean 1.6 → 1.5%.
 
 **Decisions:** the twins counted whatever their fit though the row's |damage error| would be lower gated (4.6%): a
 landing the log shows on a second target dealt damage there, and its reading is closer to that hit than nothing in
