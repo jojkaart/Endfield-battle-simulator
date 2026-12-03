@@ -21,7 +21,15 @@ import { cancelCast, jumpCast, ofCast, ofKind, schedule } from "./schedule.ts";
 import { teammateStart } from "./teammates.ts";
 import { draw } from "./landing.ts";
 
-/** A window opener this many frames before a combo press or less is at the press's instant (casting.ts windowSource). */
+/**
+ * A reaction that opened or refreshed a combo's window this many frames before its press or less is at the press's
+ * instant (castSkill's windowSource, engine assumption `window-reaction` `press`). The log replay places a combo from
+ * its landings, here Arcane's touch at frame 15: 1 to 9 frames after the reaction in the logs whose touch took the
+ * consumed infliction (e30b 5, 6a02 8, beff 9; 2495's Solidification 1, which took its own Cryo), 17 and more where it
+ * took the applied one (fc63 17, e30b 25, c28e 34). Round 38: neither the press's logged ms (6a02: 510 ms after the
+ * Corrosion, consumed; 2495: the same ms, applied) nor "a reaction refreshing an open window" (the same seven logs,
+ * one hold-out worse) fits better: docs/tried/2026-12-03-window-reaction-refresh-or-logged-press.diff.
+ */
 const SAME_INSTANT_FRAMES = 10;
 
 /**
@@ -248,9 +256,8 @@ export function castSkill(ctx: TimelineContext, advanced: TimelineState, operato
   const windowOf = costs.kind === "combo" && skill.comboWindow !== false ? windowKey(ctx, operator, skillId) : undefined;
   const windowCount = windowOf !== undefined ? s.comboWindow[windowOf]?.count : undefined;
   // Under engine assumption `window-reaction` `press`, a reaction that opened or refreshed the window at the press's own
-  // instant (within SAME_INSTANT_FRAMES: the logged press at the reaction's ms, the cast placed from its touch up to 9 frames later) gives the infliction it consumed, as
-  // the default reads every reaction (beff 68.85 s, e30b 11.25 s: Corrosion at the press, the touch Cryo; c28e 80.13 s:
-  // 7 frames after its Corrosion, the touch Nature).
+  // instant (within SAME_INSTANT_FRAMES) gives the infliction it consumed, as `consumed` reads every reaction (beff
+  // 68.85 s, e30b 11.25 s: a Corrosion at the press, the touch Cryo; c28e 80.13 s: 34 frames, the touch Nature).
   const open = windowOf !== undefined ? s.comboWindow[windowOf] : undefined;
   const windowSource = open?.consumedSource && frame - open.from <= SAME_INSTANT_FRAMES && engineReading(ctx.scenario, "window-reaction") === "press" ? open.consumedSource : open?.source;
   const inRange = (r: StackRequirement) => {

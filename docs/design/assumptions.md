@@ -729,7 +729,17 @@ CD timers move.
   (plain +37, mismatch −24) better, none worse; `press` against `consumed` now: development plain 85.9 → 86.0%,
   mismatch 3.7 → 3.3%, |damage error| 1.4 → 1.5% (e30b −9.1 → −19.1%), hold-out plain 76.0 → 75.6%, mismatch 10.4 →
   10.1%, |damage error| 6.8 → 6.4% (2 better, 2 mixed, plain −77 in those): still not the default. The same rule
-  under `consumed` loses 543f's chain (docs/tried/2026-12-02-window-shut-seen-consumed.diff)
+  under `consumed` loses 543f's chain (docs/tried/2026-12-02-window-shut-seen-consumed.diff). **The default from round
+  38**, with round 37's same-instant rule: a reaction that opened or refreshed the window within 10 frames of the
+  placed cast (casting.ts SAME_INSTANT_FRAMES) gives the infliction it consumed (beff 68.83 s 9 frames, e30b 11.23 s
+  5, 6a02 77.60 s 8: Corrosion, the touch Cryo; c28e 79.90 s 34, e30b 30.40 s 25, fc63 80.40 s 17: the touch Nature).
+  Measured against `consumed` (round 38, measure on 26bc745 against 778220a): development plain 85.0 → 86.1%, mismatch
+  3.5 → 3.3%, |damage error| 1.4 → 1.1% (better 1cd1, 543f, beff, c28e +4.9 → +1.1%, e30b −9.1 → −0.5%; worse 6271
+  1.8 → 2.1%; mixed fc63, mismatch 180 → 91, 3.8 → 4.0%); hold-out plain 76.1 → 75.9%, mismatch 8.9 → 8.8%, |damage
+  error| 4.1 → 3.7% (2 better, 0 worse, 2 mixed). The bound's values: 0 loses beff, e30b and 6a02 (2495 better: its
+  Solidification 1 frame before the cast gave its own Cryo, the one log against the rule), 20 and 33 lose fc63
+  (mismatch 91 → 180); the game-side readings of the bound (the press's logged ms, a reaction refreshing an open
+  window) fit no better: docs/tried/2026-12-03-window-reaction-refresh-or-logged-press.diff
 
 ## finisher-stagger
 

@@ -1,0 +1,167 @@
+window reaction refresh or logged press (2026-12-03): the same-instant rule's bound read from the game's side: a reaction that refreshed an open window ("refresh"), or one at the combo's logged press ("logged").
+
+Base: 26bc7450aa59a16343fd71793091a47659272bcf
+
+What it does: on top of the adopted `window-reaction` `press` default with its same-instant rule (casting.ts
+SAME_INSTANT_FRAMES 10: a reaction opener within 10 frames of the placed cast gives the infliction it consumed),
+casting.ts WINDOW_REACTION_RULE picks which reaction openers give the consumed infliction: "instant" (the adopted
+bound), "refresh" (as written here: a reaction that refreshed a window already open, actions.ts openCombo
+`refreshed`), "either", or "logged" (the opener at or after the combo's logged press, less PRESS_GRAIN_FRAMES 1: the
+press's own cast event, castassembly.ts assembleCasts ReplayedCast.pressedAt, passed through replayCast `pressedAt`
+to castSkill). Round 38 (combo window element): the 17 development presses whose window a reaction opened last
+(`zmdlogs replay <f> --windows Arcane`, the "opened N frames before the press" line) fall into consumed (beff 68.83 s
+refresh, same logged ms, 9 placed frames; e30b 11.23 s refresh, same ms, 5; 6a02 77.60 s refresh, +510 ms, 8) and
+applied (c28e 79.90 s opened, +226 ms, 34; e30b 30.40 s opened, +800 ms, 25; fc63 80.40 s opened, +930 ms, 17), with
+2495 45.47 s (a Solidification refreshing, the same logged ms, 1 placed frame) applied, against every rule here.
+
+Measured (measure --variant --set, against the plain tree with the adopted 10 frames, 26bc745):
+  "refresh": development unchanged (the same seven logs move against the base as with 10 frames); hold-out plain 75.9
+  → 76.3%, mismatch 8.8% → 8.8%, |damage error| 3.7 → 3.8%, 0 better, 1 worse, 1 mixed. "either": the same.
+  "logged" (measure --logs beff,e30b,6a02): 6a02 worse (plain 585 → 553, 1.7 → 3.1%: its press logged 510 ms after
+  the Corrosion, the touch Cryst); beff, e30b as with 10 frames.
+  The bound's own values (--set SAME_INSTANT_FRAMES): 0 loses beff (−5.7%), e30b (−19.1%) and 6a02 (3.1%), wins 2495
+  (plain 380 → 410, mismatch 61 → 31); 20 and 33 lose fc63's (mismatch 91 → 180; 33 e30b's second touch too), hold-out
+  as "refresh".
+
+Why dropped: "logged" fails 6a02 (the cast event lags the press by ±0.3 s: `casts --event-lags`), "refresh" fits the
+development logs as the frame bound does and one hold-out is worse. What would make it work: in-game test 33's
+simpler case and a press-and-reaction case (two touches: a Corrosion just before her press and well before it), or
+more Solidification and Combustion openers (2495 is the only refresh by a non-Corrosion reaction).
+
+diff --git a/packages/engine/src/timeline/actions.ts b/packages/engine/src/timeline/actions.ts
+index 36ddda4..6c6540b 100644
+--- a/packages/engine/src/timeline/actions.ts
++++ b/packages/engine/src/timeline/actions.ts
+@@ -236,7 +236,8 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
+           // press at the reaction's instant reads that one).
+           const consumedSource = seen ? eventSourceOf(e) : undefined;
+           const differs = consumedSource !== undefined && JSON.stringify(consumedSource) !== JSON.stringify(seen);
+-          st = { ...st, comboWindow: { ...st.comboWindow, [key]: { from: frame, until, count, ...(source ? { source } : {}), ...(differs ? { consumedSource } : {}), ...(a.whileBuff ? { whileBuff: a.whileBuff } : {}) } } };
++          const refreshed = open !== undefined && open.until >= frame;
++          st = { ...st, comboWindow: { ...st.comboWindow, [key]: { from: frame, until, count, ...(source ? { source } : {}), ...(differs ? { consumedSource } : {}), ...(differs && refreshed ? { refreshed } : {}), ...(a.whileBuff ? { whileBuff: a.whileBuff } : {}) } } };
+         }
+         break;
+       }
+diff --git a/packages/engine/src/timeline/casting.ts b/packages/engine/src/timeline/casting.ts
+index 38fd777..fcc4d1b 100644
+--- a/packages/engine/src/timeline/casting.ts
++++ b/packages/engine/src/timeline/casting.ts
+@@ -23,6 +23,10 @@ import { draw } from "./landing.ts";
+ 
+ /** A window opener this many frames before a combo press or less is at the press's instant (casting.ts windowSource). */
+ const SAME_INSTANT_FRAMES = 10;
++/** Which reaction openers give the infliction they consumed: "instant" (SAME_INSTANT_FRAMES), "refresh" (one that refreshed an open window), "either". */
++const WINDOW_REACTION_RULE = "refresh" as "instant" | "refresh" | "either" | "logged";
++/** Rule "logged": an opener this many frames before the press (the log replay's logged press, else the cast) or later is at its instant. */
++const PRESS_GRAIN_FRAMES = 1;
+ 
+ /**
+  * Which of a cast's landings its jumps and ends decided at the cast leave (the planned ones), in frame order: the
+@@ -218,7 +222,7 @@ function keptJumps(st: TimelineState, operator: string, index: number): Timeline
+  * cast (`followUp`: a skill casting another, CastSkill) costs nothing and
+  * starts no cooldown.
+  */
+-export function castSkill(ctx: TimelineContext, advanced: TimelineState, operator: string, skillId: string, frame: number, followUp: boolean, keepPrevious: boolean | "uncast" = false): { state: TimelineState; events: BattleEvent[]; origin: Origin } {
++export function castSkill(ctx: TimelineContext, advanced: TimelineState, operator: string, skillId: string, frame: number, followUp: boolean, keepPrevious: boolean | "uncast" = false, pressedAt?: number): { state: TimelineState; events: BattleEvent[]; origin: Origin } {
+   const skill = kitSkill(ctx, operator, skillId);
+   // Starting a skill ends the operator's current one, unless it runs beside it (KitSkill.beside).
+   const beside = skill.beside !== undefined && decide(skill.beside, evalContext(ctx.data, ctx.builds.get(operator) as Build, panelAt(ctx, operator, frame), skillId, situationAt(ctx, operator, advanced, frame)));
+@@ -252,7 +256,8 @@ export function castSkill(ctx: TimelineContext, advanced: TimelineState, operato
+   // the default reads every reaction (beff 68.85 s, e30b 11.25 s: Corrosion at the press, the touch Cryo; c28e 80.13 s:
+   // 7 frames after its Corrosion, the touch Nature).
+   const open = windowOf !== undefined ? s.comboWindow[windowOf] : undefined;
+-  const windowSource = open?.consumedSource && frame - open.from <= SAME_INSTANT_FRAMES && engineReading(ctx.scenario, "window-reaction") === "press" ? open.consumedSource : open?.source;
++  const sameInstant = WINDOW_REACTION_RULE === "logged" ? (open?.from ?? -Infinity) >= (pressedAt ?? frame) - PRESS_GRAIN_FRAMES : WINDOW_REACTION_RULE === "instant" ? frame - (open?.from ?? 0) <= SAME_INSTANT_FRAMES : WINDOW_REACTION_RULE === "refresh" ? open?.refreshed === true : open?.refreshed === true || frame - (open?.from ?? 0) <= SAME_INSTANT_FRAMES;
++  const windowSource = open?.consumedSource && sameInstant && engineReading(ctx.scenario, "window-reaction") === "press" ? open.consumedSource : open?.source;
+   const inRange = (r: StackRequirement) => {
+     const n = own[r.stack] ?? 0;
+     return (r.atLeast === undefined || n >= r.atLeast) && (r.below === undefined || n < r.below);
+diff --git a/packages/engine/src/timeline/drivers.ts b/packages/engine/src/timeline/drivers.ts
+index 84cba4a..4a5e089 100644
+--- a/packages/engine/src/timeline/drivers.ts
++++ b/packages/engine/src/timeline/drivers.ts
+@@ -147,7 +147,7 @@ export function replayCast(ctx: TimelineContext, state: TimelineState, operator:
+   // timeline would cast (bdf223db8e49: Typhoeus's shot 3 cuts the loop shot 2 started, whose landing at its frame 27 would
+   // end her hover).
+   const keepPrevious = afterCantCast(ctx, advanced, operator, frame, costs.kind) > frame ? true : opts.keepPrevious === true ? ("uncast" as const) : false;
+-  const r = castSkill(ctx, advanced, operator, skillId, frame, false, keepPrevious);
++  const r = castSkill(ctx, advanced, operator, skillId, frame, false, keepPrevious, opts.pressedAt);
+   let st = r.state;
+   // A cast that hit nothing: its own hits never land, so nothing they do happens (damage, Stagger, SP, inflictions, the
+   // stacks and energy they give, the triggers on them); what the cast does as it starts still does (its costs, the stacks
+@@ -442,6 +442,12 @@ export interface ReplayCastOptions {
+    * where the replay's Vulnerable count consumed differs from the game's).
+    */
+   readonly kitJumps?: readonly { readonly at: number; readonly to: number; readonly taken: boolean }[];
++  /**
++   * The frame of the cast's logged press, where the log shows it apart from the cast's placed frame (packages/logs
++   * castassembly.ts ReplayedCast.pressedAt: a combo's cast event): what the press reads at its own instant (castSkill:
++   * a reaction opening its window there gives the infliction it consumed, engine assumption `window-reaction`).
++   */
++  readonly pressedAt?: number;
+ }
+ 
+ /** The count of the combo window a replayed combo would use at a frame (the state advanced to it), or null when none is open (replayCast then opens one, counting 1). */
+diff --git a/packages/engine/src/timeline/state.ts b/packages/engine/src/timeline/state.ts
+index 898110a..aba4d8a 100644
+--- a/packages/engine/src/timeline/state.ts
++++ b/packages/engine/src/timeline/state.ts
+@@ -543,7 +543,7 @@ export interface TimelineState {
+    * buff of the operator is active. `consumedSource`: under engine assumption `window-reaction` `press`, where the
+    * latest opener was a reaction, the infliction it consumed (a press at that opener's instant reads it: casting.ts).
+    */
+-  readonly comboWindow: Readonly<Record<string, { readonly from: number; readonly until: number; readonly count: number; readonly source?: EventSource; readonly consumedSource?: EventSource; readonly whileBuff?: string }>>;
++  readonly comboWindow: Readonly<Record<string, { readonly from: number; readonly until: number; readonly count: number; readonly source?: EventSource; readonly consumedSource?: EventSource; readonly refreshed?: boolean; readonly whileBuff?: string }>>;
+   /**
+    * Per combo window (windowKey): what the latest event that ran its owner's `openCombo` was, and its frame, whether it
+    * opened or refreshed the window or the combo's cooldown kept it shut (not the owner's own combo), kept after the
+diff --git a/packages/logs/src/castassembly.ts b/packages/logs/src/castassembly.ts
+index 4ec54e6..85a90ee 100644
+--- a/packages/logs/src/castassembly.ts
++++ b/packages/logs/src/castassembly.ts
+@@ -98,6 +98,12 @@ export interface ReplayedCast extends LoggedCast {
+    * Liino report point 2: af7c's 49.16 s beat named the 43.37 s skip, 6 s off, within the skill's 70 s duration).
+    */
+   readonly event?: number;
++  /**
++   * A combo's logged press (ms): its own cast event nearest its start, within PRESS_EVENT_MS (assembleCasts). The
++   * replay's cast is placed from its landings, up to 0.9 s from it (replayCast `pressedAt`: what the press read at its
++   * own instant, the window's element; round 38).
++   */
++  readonly pressedAt?: number;
+   /** The frame it ends at, its later landings none of them logged (tailCuts, engine assumption unlogged-tails `cut`). */
+   readonly cutAt?: number;
+   /**
+@@ -1199,9 +1205,18 @@ export function assembleCasts(data: GameData, logged: LogFixture, placement: Pla
+   // Engine assumption listed-casts: with `inferred`, the casts the log shows only by a buff one of their hits alone gives.
+   const listedCasts = readingOf(assume, "listed-casts") === "inferred";
+   const paths = valuePaths(data, kits, fx, listedPaths(data, kits, fx, castsBeforeLogByNeeds(kits, fx, castsBeforeLog(kits, fx, placement, silentExits(kits, fx, exitPresses(kits, fx, pullingPresses(kits, placement, castsFromBuffEnds(kits, placement, castsFromKillingStatuses(data, fx, kits, castsFromTriggerHits(data, fx, kits, castsFromBuffLanes(data, fx, kits, withLoggedCasts(replayedCasts(placement, fx).filter((c) => !followUps.has(`${c.operator}|${c.skillId}`)), fx, kits, data, castTimeStops(data, placement.casts, castFrames(placement))))))))))))));
+-  return listedCasts ? castsFromSpBuffs(kits, fx, castsFromHitBuffs(kits, fx, paths)) : paths;
++  const assembled = listedCasts ? castsFromSpBuffs(kits, fx, castsFromHitBuffs(kits, fx, paths)) : paths;
++  // A combo's logged press: its own cast event nearest its start (ReplayedCast.pressedAt).
++  return assembled.map((c) => {
++    if (c.kind !== "combo") return c;
++    const ev = (fx.casts ?? []).filter((e) => e.operator === c.operator && e.skill === c.skillId && Math.abs(e.t - c.start) <= PRESS_EVENT_MS).sort((a, b) => Math.abs(a.t - c.start) - Math.abs(b.t - c.start))[0];
++    return ev ? { ...c, pressedAt: ev.t } : c;
++  });
+ }
+ 
++/** How far (ms) from a placed combo's start its own cast event may be and stand for its press (ReplayedCast.pressedAt). */
++const PRESS_EVENT_MS = 1500;
++
+ /**
+  * Casts made before the log began: a buff a cast opens (a trigger on the cast's skill, `delay` frames on, with a `buff`
+  * action) whose ticks the log shows by their hits (KitBuff.ticksShownByHits), its first shown tick before any cast of
+diff --git a/packages/logs/src/replayrun.ts b/packages/logs/src/replayrun.ts
+index 5c43e54..17ed35f 100644
+--- a/packages/logs/src/replayrun.ts
++++ b/packages/logs/src/replayrun.ts
+@@ -1028,7 +1028,7 @@ export function makeCast(ctx: TimelineContext, st0: TimelineState, c: ReplayedCa
+   // A slot cast the log shows only by its press (Si's Initial Stroke during her combo) keeps the running cast's hits.
+   const dropped: JumpDrop[] = [];
+   const keptSkipped: JumpDrop[] = [];
+-  st = replayCast(ctx, st, c.operator, skillId, f, { keepPrevious: c.keepPrevious || c.slot === true, landings: c.landings, ...(c.teammate ? { teammate: true } : {}), ...(c.missed ? { missed: true } : {}), ...(c.cutAt !== undefined ? { endsAt: c.cutAt } : {}), ...(c.chanceJumps ? { chanceJumps: c.chanceJumps } : {}), ...(c.kitJumps ? { kitJumps: c.kitJumps } : {}), dropped: (j, landings) => dropped.push({ ...j, landings }), keptSkipped: (j, landings) => keptSkipped.push({ ...j, landings }) });
++  st = replayCast(ctx, st, c.operator, skillId, f, { keepPrevious: c.keepPrevious || c.slot === true, landings: c.landings, ...(c.teammate ? { teammate: true } : {}), ...(c.missed ? { missed: true } : {}), ...(c.cutAt !== undefined ? { endsAt: c.cutAt } : {}), ...(c.chanceJumps ? { chanceJumps: c.chanceJumps } : {}), ...(c.kitJumps ? { kitJumps: c.kitJumps } : {}), ...(c.pressedAt !== undefined ? { pressedAt: frameOf(c.pressedAt) } : {}), dropped: (j, landings) => dropped.push({ ...j, landings }), keptSkipped: (j, landings) => keptSkipped.push({ ...j, landings }) });
+   // A cast made from the listing alone (castsFromHitBuffs): recorded as an inferred one, its landings dealt nothing.
+   const why = inferred?.why ?? (c.listed ? `a cast the log shows only by a buff its hit alone gives, made (listed-casts inferred): ${c.listed.buff} listed from ${(c.listed.since / 1000).toFixed(2)} s` : undefined);
+   return { st, skillId, pre, windowCount, ...openers, ...(flag ? { flag } : {}), ...(early ? { early } : {}), ...(why !== undefined ? { inferred: why } : {}), ...(chosen.rule !== undefined ? { rule: chosen.rule } : {}), ...(dropped.length ? { dropped } : {}), ...(keptSkipped.length ? { keptSkipped } : {}) };
