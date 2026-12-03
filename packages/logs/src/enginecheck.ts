@@ -923,10 +923,11 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
   const sim = { damage: 0, perOperator: {} as Record<string, number>, perKind: {} as Record<string, number>, hits: 0, statusHits: 0, crits: 0, known: 0, staggered: 0, last: 0 };
   const matched = new Map([...primary].map(([h, p]) => [p.landing, { hit: h, predicted: p.predicted }]));
   // In a fight read per target (fightTargets), a landing stands for one logged hit on each target it reached: those
-  // on other targets than the matched one's count it again, each at its own reading (9c6e's second Wanderer), where
-  // that hit's value fits its target's state (`fits`): one no state fits stays log-only, a pairing the placement may
-  // have made wrong not counted once more per target (7b54 15.80 s: Si's combo final paired with two slugs' slashes,
-  // its slots used up by the slashes' twins).
+  // on other targets than the matched one's count it again, each at its own reading (9c6e's second Wanderer), whether
+  // or not that hit's value fits its target's state (several-targets `targets`, round 37: the twins log-only under
+  // `targets-gated` were real landings on a second target whose state the replay's one enemy doesn't hold, aff7
+  // 22.47 s, 9c6e 94.32 s; the wrong pairing that gated them in round 20, 7b54 15.80 s, Si's combo final paired with
+  // two slugs' slashes, is gone). Under `targets-gated` only where it fits (`fits`), or it killed (below).
   // A twin that killed its target counts whatever its state's fit, at no more than its capped value (the count below:
   // the least of its reading and the logged value): the target had that much left and the landing took it, so a state
   // the assignment got wrong moves nothing but the cap, and a wrong pairing counts no more than the log has (round 37:
