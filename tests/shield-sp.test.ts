@@ -50,7 +50,9 @@ describe("a number shield's SP", () => {
   it("prints 6339's targets as spans with the shields its hits broke (zmdlogs targets)", () => {
     const fx = (devFixtures({ ids: ["6339"] })[0] as { fx: Parameters<typeof targetsView>[1] }).fx;
     const text = targetsView(data, fx);
-    expect(text).toMatch(/^ {2}T0 +4\.53 +10\.35 +10\.35 +\d+ +stage /m);
+    // Round 35: each target's logged damage and its difference from the fixture's severalTargets.hp (T0's 29 hits sum to 132,072 within rounding).
+    expect(text).toMatch(/^ {2}T0 +4\.53 +10\.35 +10\.35 +\d+ +\d+ +[+-]\d+ +stage /m);
+    expect(text).toMatch(/^ {2}T0 .* \+3 +stage /m);
     expect(text.split("\n").filter((l) => / broken /.test(l)).length).toBe(shieldBreaks((logBuffReplay(data, fx).replay.targets as { assignment: Parameters<typeof shieldBreaks>[0] }).assignment).length);
   }, 60_000);
 
