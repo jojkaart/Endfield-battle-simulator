@@ -8,7 +8,7 @@ import { loadGameData } from "@efsim/data";
 import { HOLDS_KEY, operatorNamed, outputDiff } from "@efsim/logs";
 import holds from "../packages/cli/src/commands/zmdlogs/holds.ts";
 import zmdlogs, { NOT_REPLAYING, REPLAYING } from "../packages/cli/src/commands/zmdlogs.ts";
-import { commandHelp, nearestNames, subcommandsWith, usageBlocks } from "../packages/cli/src/command.ts";
+import { commandHelp, commandOptions, nearestNames, optionOwners, subcommandsWith, usageBlocks } from "../packages/cli/src/command.ts";
 import { CACHED_VIEWS, LOCK_FIXTURES, viewLockKind } from "../packages/cli/src/viewlock.ts";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -44,6 +44,20 @@ describe("zmdlogs' own surface", () => {
     expect(help.split("\n").length).toBeLessThan(zmdlogs.usage.split("\n").length / 4);
     // A word that is no view: the whole command's lines.
     expect(commandHelp(zmdlogs, "nosuchview")).toContain("efsim zmdlogs hits");
+  });
+
+  // Round 35 (the backlog-after-round-34 point 1): a view's arguments parse with zmdlogs' shared options and its own.
+  it("parses a module's view with its own options only, so two views may give one name two types", () => {
+    const c = { name: "z", options: { from: { type: "string" as const } }, subcommands: [{ name: "a", options: { kind: { type: "string" as const } } }, { name: "b", options: { kind: { type: "boolean" as const } } }] };
+    expect(commandOptions(c, { help: { type: "boolean" } }, "a")).toEqual({ help: { type: "boolean" }, from: { type: "string" }, kind: { type: "string" } });
+    expect(commandOptions(c, {}, "b")["kind"]).toEqual({ type: "boolean" });
+    expect(commandOptions(c, {}, "other")).toEqual({ from: { type: "string" } });
+    expect(() => commandOptions(c, { kind: { type: "string" } }, "b")).toThrow(/z b declares it unlike the global option/);
+    expect(optionOwners([c], "kind")).toEqual(["z a", "z b"]);
+    expect(optionOwners([zmdlogs], "why-kept")).toEqual(["zmdlogs decisions"]);
+    const r = spawnSync(process.execPath, [join(ROOT, "packages/cli/src/main.ts"), "zmdlogs", "hits", "04d4", "--why-kept"], { cwd: ROOT, encoding: "utf8" });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/zmdlogs has no option --why-kept \(zmdlogs decisions has one\)/);
   });
 
   it("names the nearest options of a mistyped one", () => {

@@ -3,8 +3,9 @@
 
 // The logic is @efsim/logs' (reports.ts and the modules it calls); this module checks the arguments and calls it.
 // Since round 25 a new view is a module of its own under zmdlogs/ (zmdlogs/subcommand.ts: its usage lines, options,
-// whether it replays, its run; listed in zmdlogs/index.ts): this module appends their usage, merges their options and
-// hands them the arguments. The views below are still branches here; each moves there on its own.
+// whether it replays, its run; listed in zmdlogs/index.ts): this module places their usage, lists them as its
+// subcommands (cli.ts parses a view with the shared options and its own) and hands them the arguments. The views
+// below are still branches here; each moves there on its own.
 
 import {
   kitBuffKey,
@@ -96,7 +97,7 @@ import { command, CommandDone } from "../command.ts";
 import { lockedRerun, viewLockKind } from "../viewlock.ts";
 import { formatLogList, logDirs } from "../logtools.ts";
 import { SUBCOMMANDS } from "./zmdlogs/index.ts";
-import { mergedOptions } from "./zmdlogs/subcommand.ts";
+import { sharedOptions } from "./zmdlogs/subcommand.ts";
 
 /**
  * The subcommands that replay the kits (logBuffReplay), so `--assume <id>=<reading>` changes what they show; every one
@@ -534,7 +535,7 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
 Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own (with --json, JSON lines only; add
 2>/dev/null where a tool shows both streams together). efsim zmdlogs <view> --help prints that view's lines.
 `,
-  options: mergedOptions({
+  options: sharedOptions({
     with: { type: "string", multiple: true, default: [] },
     dir: { type: "string", multiple: true, default: [] },
     json: { type: "boolean", default: false },
@@ -642,6 +643,8 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     around: { type: "string" },
 
   }, SUBCOMMANDS),
+  // Each module's own options join the parse of its view alone (cli.ts; round 35).
+  subcommands: SUBCOMMANDS,
   run: async (ctx) => {
     const { values, args } = ctx;
     const [sub, arg, op] = args;

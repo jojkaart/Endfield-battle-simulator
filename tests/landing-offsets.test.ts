@@ -3,7 +3,7 @@
 // option merge (packages/cli/src/commands/zmdlogs/subcommand.ts).
 import { describe, expect, it } from "vitest";
 import { counterfactualTally, landingFiringLines, landingOffsetLines, landingRows, type HitRecord } from "@efsim/logs";
-import { mergedOptions, subcommand } from "../packages/cli/src/commands/zmdlogs/subcommand.ts";
+import { sharedOptions, subcommand } from "../packages/cli/src/commands/zmdlogs/subcommand.ts";
 
 const data = { operators: { op_a: { name: "A" } } } as never;
 
@@ -54,9 +54,10 @@ describe("the counterfactual tally", () => {
 describe("zmdlogs subcommand modules' options", () => {
   const sub = (name: string, options: Record<string, { type: "string" | "boolean" }>) => subcommand({ name, replaying: false, usage: "", options, run: () => "" });
 
-  it("merges a subcommand's options, the same declaration again allowed, another one refused", () => {
-    expect(mergedOptions({ from: { type: "string" } }, [sub("a", { from: { type: "string" }, firings: { type: "string" } })])).toEqual({ from: { type: "string" }, firings: { type: "string" } });
-    expect(() => mergedOptions({ from: { type: "string" } }, [sub("a", { from: { type: "boolean" } })])).toThrow(/zmdlogs a: option --from is declared unlike zmdlogs's/);
-    expect(() => mergedOptions({}, [sub("a", { x: { type: "string" } }), sub("b", { x: { type: "boolean" } })])).toThrow(/zmdlogs b: option --x is declared unlike zmdlogs a's/);
+  it("checks a subcommand's options against the shared ones: the same declaration allowed, another refused", () => {
+    expect(sharedOptions({ from: { type: "string" } }, [sub("a", { from: { type: "string" }, firings: { type: "string" } })])).toEqual({ from: { type: "string" } });
+    expect(() => sharedOptions({ from: { type: "string" } }, [sub("a", { from: { type: "boolean" } })])).toThrow(/zmdlogs a: option --from is declared unlike zmdlogs's shared one/);
+    // Round 35 (the backlog-after-round-34 point 1): two views' options of one name may differ, each parsed with its own.
+    expect(sharedOptions({}, [sub("a", { x: { type: "string" } }), sub("b", { x: { type: "boolean" } })])).toEqual({});
   });
 });

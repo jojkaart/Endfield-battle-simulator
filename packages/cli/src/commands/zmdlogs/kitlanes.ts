@@ -16,7 +16,7 @@ export default subcommand({
                                           export's gap, not the game's end); then the totals per buff (--verbose
                                           every pair; ~15 s a fight)
 `,
-  // Declared as zmdlogs' own (mergedOptions refuses a name declared otherwise).
+  // Declared as zmdlogs' shared one (sharedOptions refuses a name declared otherwise).
   options: { "kit-buff": { type: "string", multiple: true, default: [] }, verbose: { type: "boolean", default: false } },
   run: ({ values: v, data, selection, assume, progress }) => {
     const specs = v["kit-buff"].map((x) => {

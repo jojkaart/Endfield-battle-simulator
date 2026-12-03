@@ -35,6 +35,12 @@ export interface Command {
   /** Sections after the list of commands (e.g. options shared by calc and compare); the same text is printed once. */
   readonly notes?: readonly string[];
   readonly options: ParseArgsOptionsConfig;
+  /**
+   * Subcommands with options of their own (zmdlogs' modules, zmdlogs/subcommand.ts): the parse takes the global
+   * options, the command's and the named subcommand's only, so two subcommands may give one name two types (round 35,
+   * the backlog-after-round-34 point 1).
+   */
+  readonly subcommands?: readonly { readonly name: string; readonly options: ParseArgsOptionsConfig }[];
   readonly run: (ctx: CommandContext<Record<string, unknown>>) => string | Promise<string>;
 }
 
@@ -55,6 +61,7 @@ export function command<const O extends ParseArgsOptionsConfig>(c: {
   readonly usage: string;
   readonly notes?: readonly string[];
   readonly options: O;
+  readonly subcommands?: Command["subcommands"];
   readonly run: (ctx: CommandContext<ValuesOf<O>>) => string | Promise<string>;
 }): Command {
   return c as unknown as Command;
@@ -64,13 +71,21 @@ export function command<const O extends ParseArgsOptionsConfig>(c: {
  * One command's options for its parse (cli.ts): the global ones and its own. Names are per command (round 14; combo
  * hold report point 4: `--why` was a regex in `holds` and `--rules` a file in `gear`, so a view's boolean couldn't take
  * either while every command shared one parse); only a global name can't be redeclared otherwise (throws, naming it).
+ * With `sub`, the subcommand's own options too (Command.subcommands; round 35: per subcommand, so `--kind` may be a
+ * string in one view and a boolean in another), which go over the command's.
  */
-export function commandOptions(c: Pick<Command, "name" | "options">, global: ParseArgsOptionsConfig): ParseArgsOptionsConfig {
-  for (const [name, def] of Object.entries(c.options)) {
+export function commandOptions(c: Pick<Command, "name" | "options" | "subcommands">, global: ParseArgsOptionsConfig, sub?: string): ParseArgsOptionsConfig {
+  const own = sub !== undefined ? c.subcommands?.find((s) => s.name === sub) : undefined;
+  for (const [name, def] of [...Object.entries(c.options), ...Object.entries(own?.options ?? {})]) {
     const g = global[name];
-    if (g && JSON.stringify(g) !== JSON.stringify(def)) throw new Error(`option --${name}: ${c.name} declares it unlike the global option (${JSON.stringify(def)} vs ${JSON.stringify(g)})`);
+    if (g && JSON.stringify(g) !== JSON.stringify(def)) throw new Error(`option --${name}: ${c.name}${own ? ` ${own.name}` : ""} declares it unlike the global option (${JSON.stringify(def)} vs ${JSON.stringify(g)})`);
   }
-  return { ...global, ...c.options };
+  return { ...global, ...c.options, ...own?.options };
+}
+
+/** The commands and subcommands that declare an option ("zmdlogs decisions"), for an unknown option's refusal. */
+export function optionOwners(commands: readonly Pick<Command, "name" | "options" | "subcommands">[], option: string): string[] {
+  return commands.flatMap((c) => [...(option in c.options ? [c.name] : []), ...(c.subcommands ?? []).filter((s) => option in s.options).map((s) => `${c.name} ${s.name}`)]);
 }
 
 /**
