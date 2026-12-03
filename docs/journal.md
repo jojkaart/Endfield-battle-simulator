@@ -4,9 +4,59 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 265 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 266 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-03: Round 38 combo window element: the same-instant rule adopted, Tower 25's late combo pairs
+
+**Goal:** round 38's combo window element agent (base 778220a). Lead 1: adopt round 37's held-back rule for engine
+assumption `window-reaction`. It is "a reaction at the press's own instant gives Arcane's WILL touch the infliction
+it consumed". Look for the instant's tolerance in the game, not in the placement. Lead 2: what remains of 6271's
+worsening and fc63's mismatches, and Tangtang's combo pairs 1.7–2.0 s apart.
+
+**Done:**
+- **`press` the default, with the same-instant rule.** casting.ts `SAME_INSTANT_FRAMES` = 10. actions.ts openCombo
+  keeps the consumed infliction's source beside a reaction's applied element (the comboWindow's `consumedSource`).
+  The tolerance read from the placed casts: the 17 presses whose window a reaction opened or refreshed last.
+  - Consumed: 1–9 frames after the reaction (e30b 5, 6a02 8, beff 9).
+  - Applied: 17–42 frames after it (fc63 17, e82d 21, 3f78 23/24, …, c28e 34).
+  - Against the rule: only 2495 (1 frame, a Solidification, the log's element its applied one).
+- **Scoreboard** (docs/accuracy.md):
+  - Development: plain 85.0 → 86.1%, mismatch 3.5 → 3.3%, mean |damage error| 1.4 → 1.1%, as other kit hit 82 → 80.
+    5 better (1cd1, 543f, beff, c28e +4.9 → +1.1%, e30b −9.1 → −0.5%), 1 worse (6271 1.8 → 2.1%), 1 mixed (fc63:
+    mismatch 180 → 91, total 3.8 → 4.0%).
+  - Hold-out: plain 76.1 → 75.9%, mismatch 8.9 → 8.8%, mean |damage error| 4.1 → 3.7%. 2 better, 0 worse, 2 mixed.
+- Smoke passed after one regenerated snapshot: the example estella-si-akekuri-arcane-zero, Arcane +0.7%.
+- team-ab (`--base 778220a`), identity check: only estella-si-akekuri-arcane's fights differ (full and zero
+  simulate, zero's rules seed); typhoeus-arcane-liino-perlica is the same throughout. The 32-seed table is in the
+  round's handback, because the lock's queue held its seed runs past this commit.
+- Tests:
+  - tests/buffreplay-fixtures.test.ts: e30b's Cryst and c28e's natural burst under the default; 2495 kept as the
+    one log against the rule.
+  - tests/combo-windows.test.ts: the press lines.
+- Docs: in-game test 33's notes (still ready, two screen cases), docs/design/assumptions.md.
+- **6271:** the 94.87 s press finds its window shut (the Tower 25 COOLDOWN, 0.67 s) and reads Kay's 94.28 s
+  Corrosion's Nature. That gives a replay-only Solidification at 100.73 s, where `consumed` gave a replay-only Cryo
+  burst at 105.03 s. `hits --against` moves no logged hit there: replay-only landings only.
+- **fc63:** what's left is Solemn Phalanx's WILL burst buff, replay-only on 128 hits, from a replay-only Nature burst
+  at 88.53 s. The replay lands Arcane's ultimate array before Typhoeus's power shot at 84.13 s; the log has the shot
+  consume first. That is the same-ms order question, outside this round's files.
+- **Tangtang's pairs:** not hers. Her combo has one charge (maxChargeTime 1), and nothing in the data resets it. The
+  six Tower 25 logs' COOLDOWN pairs are three operators', late in their fights: the stage's combo cooldown reduction
+  at many layers.
+
+**Decisions:**
+- The 10-frame rule over two others (docs/tried/2026-12-03-window-reaction-refresh-or-logged-press.diff):
+  - The logged press's ms: fails 6a02, pressed 510 ms after its Corrosion with the touch consumed.
+  - A refresh rule: fails 2495 too, and one hold-out worse.
+- Tower 25's reduction read as a length multiplier (1 − 0.04 n) moves no development log and one hold-out worse.
+  Dropped (docs/tried/2026-12-03-tower25-cd-reduction-length.diff); resources.ts is the stages agent's file anyway.
+
+**Problems:**
+- The test lock's queue: team-ab waited over half an hour behind the other agents' suites.
+- No logged press time on a replayed cast, so the logged-press variant needed its own plumbing.
+- `hits --against` reports 0 changed hits when only replay-only landings move (6271).
 
 ## 2026-12-03: Improvement round 35, agent A and the round's paperwork
 
@@ -425,41 +475,3 @@ kit or engine change: no smoke or team-ab.
 
 **Left:** Tower 25's stage buff; 6271's Kay (likely one node, under the combo bonus); e2db's Typhoeus burst between
 the two Heavy Rams; cb92's Si record ending 2.4 s early; 2ffa's Endministrator ultimate hits in cast gaps.
-
-## 2026-12-03: Friction round 33: the lock's second slot, readings' readers, data readers, records that say what they cover
-
-**Goal:** friction round 33 over round 32's own report, the round-34 hitstop, Kay and several-targets reports, the
-round-35 freezes, order and several-targets reports and the backlog after round 32 (base main bdb2683, every file
-free, no network). Summary with each point's outcome: docs/friction-done/2026-12-03-round-33.md.
-
-**Done:**
-- The lock and the queue: a second side-lane slot (testlock.ts `short2`): a short job runs beside one short job past
-  3× its estimate and 6 minutes, never beside two (601 of 1754 minutes of recorded waits were short behind short);
-  measure names a narrower form after 10 minutes, with the last measure's moved logs.
-- Readings: `npm run measure -- --variants-read-by <logs>` (every other reading of what those logs' plain run read,
-  one plain run; 6339's run: 46 readings, 86 variants); EngineAssumption.checkReaders and `efsim assumptions
-  --readers` (the four simulation readings the check reads on its own path), held both ways by
-  tests/assumption-readers.test.ts; tests/exemption-examples.test.ts re-runs each verdict exemption's example.
-- Data readers: JOB_FORMATS (an answer format per job kind); buffData.ts actionsOfType / buffActions; `gamedata curve`
-  reading an unknown named curve's inline keys, `gamedata dilations --targeted` (105 targeted dilations); `zmdlogs
-  hits`' `<kind> stacks n`; `zmdlogs buffs`' "reads:" and "data:" lines (Camille's talent1_atkup: attribute 51,
-  damageBonus fire).
-- Records: model.ts loggedDelay; `hits --layers`' "listing n" (2495's ticks: listing 4, implied 4.00) and `--by-cast`;
-  MadeCast.rule on the MADE lines (Si's strokes `as`, Typhoeus's hover attacks `chain-state`); `zmdlogs targets
-  --against <id>=<r>` (targets matched by kill and span); the traced fields' and BuffReplay.landing's docs; IN_FRAME's
-  comment on a trigger inside its event's step.
-- Tools: split-module.ts `--copy` and a cycle refused without `--allow-cycle`; `tried.ts new --commits`; the
-  `cli-ab … --trace-trigger` check in timeline.md and kit-process.md; `buffs` in a zmdlogs module.
-
-**Decisions:** the round-35-order report's `orderAt` tie-break is carried: it reads in every dueBefore call, an engine
-timing change that wants its own smoke and team-ab, where the round kept to behaviour-preserving tools. HitTarget's
-`how: "applied"` is carried too (it changes the check's assignment record); `targets --against` covers the
-question's rest. JOB_FORMATS keys a job by its format only above 1, so every kept answer stands. The lock's second
-slot waits on an estimate (3×, 6 min floor) instead of a kind of its own: a probe of unknown length can't declare one.
-`zmdlogs buffs` prints the zones rather than the `hits --json` listed entries carrying them: one call answers.
-
-**Problems:** one shell `for` loop slipped into a command early on (refused forms are listed in CLAUDE.md); the
---variants-read-by test run on 6339 read `break-hold=12f`, `break-hold=none` and `totals-crits=expected` better:
-one log's verdicts, on the backlog's accuracy list for a run over every log.
-
-**Checked:** see the summary's "How behaviour was checked" (identity, team-ab, snapshots:update, premerge).

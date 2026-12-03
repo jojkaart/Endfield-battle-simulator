@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-03: Round 38 combo window element: the same-instant rule adopted, Tower 25's late combo pairs](2026-12-03-14-round-38-combo-window-element-the-same-instant-rule-adopted.md)
 - [2026-12-03: Improvement round 35, agent A and the round's paperwork](2026-12-03-10-improvement-round-35-agent-a-and-the-round-s-paperwork.md)
 - [2026-12-03: Improvement round 35, agent B: twin rules, view facts, a probe's order](2026-12-03-09-improvement-round-35-agent-b-twin-rules-view-facts-a-probe-s.md)
 - [2026-12-03: Round 37 one-sided: trigger series paired in order, combo slow-down twins](2026-12-03-08-round-37-one-sided-trigger-series-paired-in-order-combo-slow.md)
