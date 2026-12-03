@@ -70,3 +70,16 @@ branch is the round's worktree branch.
 - `friction.ts carry --lists` and `outcomes --commits` filled the backlog and every "done (<hashes>)" from the
   commit messages; this round's fix for the "done … but" sentence came out right in its own outcomes.
 - scripts/edit.ts's `<<<<<<< end` appended four outcome sections in one call.
+
+## Outcome (round 35)
+
+- 1 (Four reports with twenty points still ran one context out): done (c8147aa): docs/friction/README.md step 2
+  splits a round at more than about 15 numbered points, not six reports; `node scripts/friction.ts size [--files]`
+  counts the open reports' and the backlog's points (this round's: 16, two agents) and lists each point's Files line.
+- 2 (A `--all` view replays every log outside the test lock and slows the locked jobs beside it): done (7be2344): a
+  replaying zmdlogs view over --all or more than ten fixtures runs itself again under the test lock, kind "single"
+  (packages/cli/src/viewlock.ts), with a background-mode hint; not from the hit cache, nor inside the lock.
+- 3 (A shell edit that inserts a line was refused as "too complex" for the worktree): done (05786a0): bash-guard
+  names a `sed -i` insertion (`a\`, `i\`, `c\`) anywhere in its expression and gives the Edit / edit.ts form.
+- 4 (A new packages/logs/src file's lead-files family surfaced only in premerge): done (05786a0): lint:changed runs
+  tests/lead-files.test.ts when a file is added under a family directory (lead-files.ts FAMILY_DIRS).
