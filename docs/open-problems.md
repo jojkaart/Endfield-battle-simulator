@@ -133,9 +133,10 @@ were read as these aggregates only; every instance below is a development log's 
    --all --kind TAILKEPT`), but doubled d572's replay (24.5 → 50.9 s; 16: 36.8 s, every log's sum +2%), so 16. The
    hold-outs' other 1.36% isn't the round limit.
 4. **Still possible:** the hold-outs' cast tail is several-target fights' twins of another shape than Power Shot's
-   (the several-target row's 1.85% left: e2db 32.73 s, the second Heavy Ram's burst 0.13 s after the killing one,
-   uncapped 110,432 against 167,325, so no twin by value; aff7 22.47 s, gated as "landing a teammate's hit's",
-   −2.94%); a kit whose tail the log never shows and no development log has (Da Pan, Antal); casts the placement ends
+   (e2db 32.73 s and aff7 22.47 s: fixed in round 37,
+   docs/journal/2026-12-03-07-round-37-several-targets-delayed-and-series-twins-every-twin.md; the several-target
+   row's cast tail left is 9c6e's 77.70 s burst); a kit whose tail the log never shows and no development log has (Da
+   Pan, Antal); casts the placement ends
    late (a missing interrupt: "Casts their operator's next press interrupts" below). **Next check:** the hold-out kind
    table after each several-targets round; a Da Pan or Antal development log at the next refresh.
 
@@ -885,8 +886,42 @@ and f574's larger ones (each target against its HP: `zmdlogs targets`, the fixtu
 - **Still possible:** an assignment that searches (pairs of targets alive together, hits that fit both equally moved
   to meet each target's HP and each kill's capped value), judged by the second replay's statuses, not the sums.
 
-**Next:** 7b54's 48.06 s final (×1.328) and 25.77 s Inksoul burst on the shielded slug; an assignment that searches
-(9c6e's 79.85 s pair).
+**Round 37 (2026-12-03, docs/journal/2026-12-03-07-round-37-several-targets-delayed-and-series-twins-every-twin.md):**
+base 7d6f560's kind table (mean % of a fight's logged total, the six fights) had log-only "landing a teammate's
+hit's" 5.20% and "a landing the replay didn't land" 2.31%; ranked (`zmdlogs totals --all --side log --several`):
+e2db 32.73 s 10.1%, 7b54 48.06 s 6.9%, 6339 19.91 s 5.8%, f574 20.70 s 3.5 + 1.6%, f574 35.68 s 3.1%, aff7 22.47 s
+2.9%, 9c6e 94.32 s 2.7%.
+- **Fixed: a delayed landing on the second target** (placeWith `delayedAgain`): e2db's 32.33 s Power Shot reached both
+  Heavy Rams (its arrow logged twice), its burst killed one at 32.60 s and came on the other 0.13 s later (167,325, the
+  replay's value exactly), which no twin rule took: the burst slot was used up. e2db −10.3 → −2.2%.
+- **Fixed: a series' twin by time** (placeWith `byTime` without the alike value where the next slot is the same kit
+  hit): 9c6e's Barrage Array ticks on two Wanderers at 54.63 / 54.95 s (554 and 785) were four slots; the array ran out
+  two ticks early and its last two opened a combo 9.9 s inside its cooldown (COOLDOWN gone, its four replay-only
+  arrows and its Sign conversion too). 9c6e 4.8 → 4.4%.
+- **Fixed: every twin counted** (several-targets `targets` now counts a landing on each target its logged hits are on,
+  a kill at no more than its capped value; the old gate is `targets-gated`): 7b54 48.06 s (Si's final killing two
+  slugs at one state a crit apart), f574 20.70 s (three slugs, each its own state) and 35.68 s, aff7 22.47 s and 9c6e
+  94.32 s (Typhoeus's burst ×1.17 and ×1.30 under the reading on the second enemy: a debuff, or the infliction its
+  Power Shot consumed, on the first only). Row log-only 7.9 → 1.9%; offsets undone: 7b54 2.3 → 8.6% (its replay-only
+  6.8%), 9c6e 4.4 → 10.6% (below).
+- **Ruled out:** 9c6e 77.70 s's replay-only burst (9.7%) as Arcane's 77.46 s Nature bursts taking the Power Shot's
+  burst away (the round-34 lead): of 20 floating-shot arrows with a teammate's Nature burst logged before her own, 17
+  have her burst logged (scripts/probes/typhoeus/power-shot-bursts.ts). The stage's HP restoration after a kill (Hard
+  1, aff7 / e2db: "the remaining enemies … gain ATK and HP restoration") as the cause of their log-only: every logged
+  hit is counted at its landing, so restored HP moves only the second Ram's kill time and its HP sum, not the totals;
+  their log-only was the twins above.
+- **Still possible, ranked** (after the round): 9c6e 77.70 s burst replay-only 9.7% (the 77.36 s shots, 17,822 on both
+  Wanderers, ×0.74 the Power Shot reading, may be plain: a Hunting Arrow the game didn't have; the replay's arrows
+  3.5 from its 53.47 s combo at 7 Signs, `zmdlogs stack chr_0034_typhoea:arrows 9c6e`; the 63.34 s shot's burst is
+  missing because the shot killed its slug; with two targets her Signs come per target, which the replay's one enemy
+  doesn't give: the kit's question); 6339 19.91 s Si's second Inksoul burst 5.8% (Fixed DMG, no reading: the replay's
+  record is every slug's, 73,466 against 60,940 each); 7b54 25.77 s Inksoul burst 3.7% replay-only; 6339 32.97 s
+  Laevatain's battle-skill head 2.2%; 6339 29.26 s Laevatain's combo hit's `if` 1.9%. The assignment: aff7 and e2db
+  make three and four targets of two Rams (a none-fits hit goes to the target hit last, and Arcane's WILL debuffs,
+  one instance in the replay, are decided on both Rams), so a Ram's state flips between its hits; `zmdlogs targets`.
+
+**Next:** 9c6e's Hunting Arrows at 77.36 s (a Typhoeus kit question: her Signs per target); an assignment that
+searches (9c6e's 79.85 s pair, aff7's and e2db's two Rams).
 
 ## Fight-wide factor stretches and element-less log buffs (2026-11-28)
 

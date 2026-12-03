@@ -44,7 +44,7 @@ compared with the engine's.
 
 | Logs | Fights | Hits matched | Mean fight-total error | Fights within ±5% |
 |---|---|---|---|---|
-| Development (debugged against) | 100 | 94.0% | 1.6% | 93 |
+| Development (debugged against) | 100 | 94.0% | 1.6% | 92 |
 | Hold-out (only ever measured) | 29 | 88.5% | 4.1% | 23 |
 
 - **Hold-outs:** these logs are never debugged, so their row is the honest
@@ -61,6 +61,10 @@ compared with the engine's.
   hit from the log; the check now places that cast from the status
   (2026-12-03: the hold-outs' mean fight-total error 6.4 → 5.2%, with more
   unlogged cast tails cut).
+- **Several targets:** fights against several enemies of one id (slugs, two
+  Heavy Rams) are logged once per target a landing reached; every such twin
+  now counts as a landing on its own target (2026-12-03: these six fights'
+  mean fight-total error 6.1 → 4.9%, their log-only share 7.9 → 1.9%).
 - **In-game checks:** one Laevatain build matches the game exactly on 10
   stat-panel values and 25 hits.
 - **Open questions:** questions no log can answer go to the owner as in-game
