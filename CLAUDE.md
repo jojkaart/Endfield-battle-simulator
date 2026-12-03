@@ -304,9 +304,11 @@ hidden holds' per-frame steps); `efsim gamedata enemy <enemy|fixture>`
 (an enemy's tables and its stage's text, with a stage's candidate buffs
 by their keys: read it first for a stage log), `zmdlogs targets
 <fixture>` (a several-targets fight's targets as spans: first and last
-hit, kill, hits and who dealt them, shields broken; each target's hits
-against one HP: `node scripts/probes/targets/target-hp.ts [fixture…]`,
-a killed target's sum is its HP), `efsim gamedata stages
+hit, kill, hits and who dealt them, shields broken, each target's logged
+damage against the fixture's `severalTargets.hp`: a pair off by + and −
+the same amount had hits swapped between them; without an `hp`, `node
+scripts/probes/targets/target-hp.ts [fixture…]`, a killed target's sum
+is its HP), `efsim gamedata stages
 --params <key|text>` (every stage with that param, its line filled),
 `efsim gamedata diff <old> <new>` (what a patch changes in the compiled
 data; `--buffs`),
