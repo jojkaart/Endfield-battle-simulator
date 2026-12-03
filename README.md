@@ -44,8 +44,8 @@ compared with the engine's.
 
 | Logs | Fights | Hits matched | Mean fight-total error | Fights within ±5% |
 |---|---|---|---|---|
-| Development (debugged against) | 100 | 92.2% | 1.7% | 92 |
-| Hold-out (only ever measured) | 29 | 84.3% | 6.4% | 18 |
+| Development (debugged against) | 100 | 92.2% | 1.7% | 91 |
+| Hold-out (only ever measured) | 29 | 84.3% | 5.2% | 20 |
 
 - **Hold-outs:** these logs are never debugged, so their row is the honest
   estimate.
@@ -57,6 +57,10 @@ compared with the engine's.
   second 1.7 refresh (2026-12-03, 23 logs) brought a new stage, Tower 25,
   whose combo damage bonus, combo cooldown layers and SP aren't modelled
   yet (six of its 15 development logs: their combos read 13–25% low).
+- **Kills:** a physical status that kills the enemy hides its skill's own
+  hit from the log; the check now places that cast from the status
+  (2026-12-03: the hold-outs' mean fight-total error 6.4 → 5.2%, with more
+  unlogged cast tails cut).
 - **In-game checks:** one Laevatain build matches the game exactly on 10
   stat-panel values and 25 hits.
 - **Open questions:** questions no log can answer go to the owner as in-game

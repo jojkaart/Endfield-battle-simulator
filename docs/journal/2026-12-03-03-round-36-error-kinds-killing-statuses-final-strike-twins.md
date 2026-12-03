@@ -42,4 +42,4 @@ What stays open (docs/open-problems.md "The hold-outs' one-sided kinds"):
 - Da Pan and Antal, both physical-status dealers, are in no development log
   (scripts/probes/onesided/roster.ts).
 
-Scoreboard: TODO-SCOREBOARD.
+Scoreboard (docs/accuracy.md, snapshots:update against main e71ab66): hold-out mean |damage error| 6.4 → 5.2%, plain 72.0 → 72.1%, within 5% 18 → 20 of 29; development plain 82.7 → 82.9% (a9d7 345 → 395), |damage error| 1.6%; earlier 1.1%; several targets 4.8 → 6.1% (aff7, e2db: offsets undone). Smoke and team-ab not run: the changes are the log check's alone (castassembly, placement, targets, the tail cuts), no engine timing or kit file.
