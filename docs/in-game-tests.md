@@ -3356,6 +3356,22 @@ by hitting it, and when the first unshielded slug dies (another loses its shield
 the stage unshields the next slug.
 **Reply, e.g.:** `119: +20 when I break one; nothing at the start or after a kill`.
 
+### 120. Gloomwald's Rage's opening shield: what takes a stack? (ready, if you play Tower 19, Construct File: Geist - Brutal, or Hard 32; lower priority: one boss)
+
+**Why:** the boss (eny_0127_bigents) starts every fight behind a number shield: 3 stacks in Tower 19 (the stage text's
+"3 shield stack(s)"), 4 in Hard 32, 5 elsewhere, and while it holds every hit deals 0. The game data
+(buff_eny_0127_bigents_numshield*, round 38) takes one stack per battle skill, combo or ultimate cast that hits it
+(the whole cast once) and one per Final Strike of the controlled operator; at 0 the team gets 20 SP. The logs leave
+out the hits that dealt 0, so they can't count it, and two Tower 19 logs disagree with the count: in one, a single
+Camille ultimate comes before the first logged hit (its seven hits unlogged, its last hit logged), in another two
+casts (Si's ultimate, Camille's combo). The replay now ends the shield at the log's first hit; a simulation would need
+the rule.
+**How:** in Tower 19, open with skills only (no basic attacks): cast one battle skill and watch the shield number on
+the boss; then one ultimate; then basic-attack until a Final Strike. Note each drop.
+**Predictions:** the data: one stack per cast (an ultimate's many hits take one), one per Final Strike, nothing for
+the other basic attacks. If an ultimate takes several, the shield counts hits, not casts.
+**Reply, e.g.:** `120: battle skill −1, ultimate −1, Final Strike −1`.
+
 ## Results
 
 - 2026-11-16 (the owner): 103 (a) a press in Vocalist Stance ends it early (the engine's reading). 104: most bosses are frozen by Imprisonment; some rare ones ignore it. 18, 19, 101, 102: too hard to record by hand; to the logs where they can decide.

@@ -17,15 +17,20 @@ describe("a stage's params by their readers", () => {
     expect(reader("indie_battletower007_ex", "eny_0082_hsbear_race007")).toEqual({ resist_enhance: "the enemy's own attributes" });
   });
 
-  it("says NOT READ for a key no reader takes (Tower 19's shield stacks), in the census and the screen", () => {
-    const reads = stageParamReads(data, "indie_battletower019_ex", "eny_0127_bigents_tower019");
+  it("says NOT READ for a key no reader takes, in the census and the screen (Tower 19's shield stacks, read since round 38, under data whose shield holds 5)", () => {
+    expect(unreadStageParams(stageParamReads(data, "indie_battletower019_ex", "eny_0127_bigents_tower019"))).toBe("");
+    const id = "eny_0127_bigents_tower019";
+    const enemy = data.enemies[id];
+    if (!enemy?.openingShield) throw new Error(`${id}: no opening shield`);
+    const other = { ...data, enemies: { ...data.enemies, [id]: { ...enemy, openingShield: { ...enemy.openingShield, stacks: 5 } } } };
+    const reads = stageParamReads(other, "indie_battletower019_ex", id);
     expect(unreadStageParams(reads)).toBe("shieldstack 3");
+    // The census reads each log with its own version's data, so it takes the real data: Tower 19 modelled now.
     const census = stageCensusView(data);
-    expect(census).toMatch(/^NOT MODELLED indie_battletower019_ex .* against eny_0127_bigents_tower019 \(\d+ log\(s\): /m);
-    expect(census).toContain("    params: shieldstack 3 (NOT READ)");
+    expect(census).not.toMatch(/^NOT MODELLED indie_battletower019_ex/m);
     expect(census).not.toMatch(/^NOT MODELLED indie_battletower025_ex/m);
     const detail = { battle: { id: "x", dungeonContextId: "indie_battletower019_ex", bossKey: "eny_0127_bigents_tower019" } };
-    const check = screenDetail(data, "x", detail).checks.find((c) => c.rule === "stage rules");
+    const check = screenDetail(other, "x", detail).checks.find((c) => c.rule === "stage rules");
     expect(check).toMatchObject({ ok: false, required: false });
     expect(check?.text).toContain("shieldstack 3");
   });

@@ -147,4 +147,16 @@ describe("replayRecord: the replay's record behind its burst, by hitter (the per
     const sum = Object.values(t.simulated.perOperator).reduce((a, b) => a + b, 0);
     expect(sum - (t.recordedShifts[0]?.amount ?? NaN)).toBeCloseTo(t.simulated.damage, 3);
   });
+
+  it("891566c224f8: a burst counts what its record's landings dealt as the totals count them (Hard 18's shield, round 38)", async () => {
+    // The replay's own record (81,675 at 27.23 s) sums its landings' damage without the fixture's ×0.5 stage factor;
+    // the totals count those landings at the factor, and the burst at rate × them: the log's 39,395.
+    const { engineHits, engineReport, logBuffReplay } = await import("@efsim/cli");
+    const fx = readLogFixture(new URL("../fixtures/pending/zmdlogs-891566c224f8.json", import.meta.url).pathname);
+    const replay = logBuffReplay(data, fx);
+    const t = engineReport(data, fx, replay, engineHits(data, fx, replay)).totals;
+    const burst = t.parts.find((p) => p.logged?.event === MARK && p.logged.t === 27110);
+    expect(burst?.logged?.value).toBe(39395);
+    expect(Math.abs((burst?.damage ?? 0) / 39395 - 1)).toBeLessThan(0.03);
+  });
 });

@@ -149,39 +149,62 @@ the 24.81 s hitless press is Move 2, which pulls the Inksoul anyway, and 6339's 
 - 9c6e 76.40 s battle-skill cancel: Typhoeus's attack-4 volleys after it (5 × 0.09%) land as detached hits without
   `launch`: an engine question (casting), not a several-targets one.
 
-## Tower 19's shield stacks: the bigents' zero-damage opening (round 37, 2026-12-03)
+## The bigents' opening number shield: what round 38 left (2026-12-03)
 
-**The question** (the census's one unread stage param, improvement round 34): indie_battletower019_ex ("Construct
-File: Geist - Brutal", eny_0127_bigents_tower019; 489c, 9847, 9c0b, db87) says "Gloomwald's Rage starts with 3
-[shieldstack 3] shield stack(s)"; no reader takes `shieldstack`.
+Fixed for the log check: the opening's landings deal 0 and the shield's 20 SP come at the log's first hit
+(`EnemyData.openingShield` from the born buff, stageRules.ts loadOpeningShields: Gloomwald's Rage 5 stacks, Tower 19's
+showhp_tower019 3 (its `shieldstack 3` now read), Hard 32's showhp_hdg032 4; 9c0b +0.7 → +0.2%, b657 +0.4 → +0.3% (its SP shortfall 32 → 12);
+9847, db87 and 1cd1 0.1–0.4% more under, the replay-only openers having offset their errors) —
+docs/journal/2026-12-03-12-round-38-stages-recorded-bursts-valued-as-counted-the.md.
 
-**What the logs show** (scripts/probes/stages/bigents-opening.ts, every development log against a bigents): each fight
-opens with skill hits the log never records, then everything is logged. 489c: Si's battle-skill presses at 2.47, 5.13
-and 5.53 s have no hit, yet her Jade Vessel debuff (applied by her Immobilization) is listed on the enemy since 3.06 s,
-and her Artful Intent burst at 5.96 s (inkmove_2, the damage her team dealt during the record × a rate) is logged at
-**1**: her hits reached the enemy, applied their effects and dealt nothing. 9847: Liino's battle skill and volleys
-(2.53–4.73 s) and Perlica's 6.30 s combo unlogged, the first hit 6.85 s. 9c0b: Si's whole ultimate (9.13–10.37 s) and
-Camille's combo's first hit (12.93 s) unlogged, its second (13.37 s) logged. db87: Camille's ultimate's seven `hit`
-landings (9.13–9.43 s) unlogged, its `hit_2` (10.11 s) logged; every Camille ultimate in the 14 other logs with one has all seven.
-Nobody basic-attacks before the first logged hit in any of the four. The replay keeps these landings (one-sided: 9c0b
-+0.53%, 9847 +0.11%, db87 +0.10% of the logged total; 489c none, its presses SKIPped, so Jade Vessel is missing from
-5.96 to 8.67 s: 25 hits ×1.12, matched only through the listing).
+**The rule (BuffData buff_eny_0127*, fetched for round 38 in 60404b2):** the count buff (buff_eny_0127_bigents_numshield, _numshield via
+showhp_tower019, _numshield_hdg032) creates buff_common_eny_numshield (−9999 in the product zone: every hit deals 0)
+and loses one stack per cast id of a battle skill, combo or ultimate that hits (decorate mask 8960) and per Final
+Strike of the controlled operator (2097152); at 0, buff_common_enemy_numshield_zero gives 20 natural SP and
+buff_common_mini_poise_break_bigents interrupts the boss.
 
-**Ruled out:** a factor on logged hits (the four fights' offsets are tight at ×1.000, `zmdlogs offsets`; no
-fight-wide factor); an SP effect the replay lacks (`replay --sp --summary`: 0 short in all four); Tower 19's text alone
-as the cause: the base bigents (b657, dung02_minibossrush03_02, no shield text: Si's 2.35 s battle skill unlogged, her
-Jade Vessel listed from 2.84 s) and Hard 32's (1cd1: Liino's opening unlogged) open the same way.
+**Still possible:**
 
-**Still possible:** the number shield's rule (BuffData buff_eny_0127_bigents_numshield, _numshield_destory,
-_numshield_hdg032, _showhp_tower019: **not fetched**, the glob `Json/BuffData/buff_eny_0127*` for the lead; the slug's
-analogue, buff_eny_0129_slwood_numshield, takes a stack per battle/combo/ultimate cast id and per controlled Final
-Strike, its −9999 product zone from buff_common_eny_numshield; at 0, buff_common_mini_poise_break_bigents interrupts the
-boss for 6.7 s). Counted by cast the four don't agree (489c three Si casts, db87 one Camille ultimate whose later hits
-are logged), so either the stacks fall by another count or part of each opening is the boss's spawn
-(buff_eny_0127_bigents_skill_spawn, not fetched); the base bigents' own stack count. **Not modelled:** a simulation
-against eny_0127_bigents* deals its opening in full. **Next:** with the BuffData fetched, a stage-rule reader
-(stageRules.ts, beside loadNumberShieldRules) and, for the log check, the opening's landings at 0 with their effects
-(docs/tried/2026-11-27-opening-away.diff did the totals' half as an away stretch, held back then).
+1. The shield's end inside the log. The log check ends it at the log's first hit, since the log can't count it: db87
+   (one Camille ultimate before it) and 9c0b (Si's ultimate, Camille's combo: two) show fewer casts than stacks, so
+   the rest are Final Strikes the export never lists (a Final Strike's hit at 0 isn't logged), or the boss's spawn
+   skill (buff_eny_0127_bigents_skill_spawn) holds the opening apart. Next: a simulation's count (casts and Final
+   Strikes) against the four fights' first logged hit.
+2. 489c: Si's battle-skill presses at 5.13 and 5.53 s stay SKIPped (`decisions --kind SKIP`: "its buff artful_intent
+   isn't on past the log's end of it", "a press the log shows nothing of"), so Jade Vessel is missing from 5.96 to
+   8.67 s; her presses at 38.30 and 67.27 s are SKIPped the same way with no shield, so the shield isn't the cause by
+   itself (castassembly.ts `unseen`).
+3. buff_common_mini_poise_break_bigents: a 6.7 s interrupt and a combo time dilation at 0, not modelled.
+4. **Not modelled:** a simulation against eny_0127_bigents* deals its opening in full (the simulation doesn't read
+   `openingShield`). The charging phases' shields: SkillData eny_0127* and BuffData buff_abilityentity_eny_0127*, not
+   fetched.
+
+## Stages that err one way: what round 38 found (2026-12-03)
+
+The stage leads of round 38 (the stages agent), each fight against its stage's data (`efsim gamedata enemy
+<fixture>`):
+
+- **Hard 18 (8915, +6.5 → +1.1%):** fixed — the error was Si's three recorded bursts (Artful Intent: rate × what her
+  record holds) valued from the replay's own damage, which has no stage factor (×0.5 and ×0.2 shields), not the
+  shield: the totals now value a recorded burst from its record's landings as counted
+  (docs/journal/2026-12-03-12-round-38-stages-recorded-bursts-valued-as-counted-the.md; f4d7 +1.5 → +0.1%; 0eef
+  +1.1 → +2.1%, its burst closer, an offset undone; 9555 +2.8 → +3.7%, its 53.10 s burst carrying the matched
+  over-predictions below; the six moved logs' 12 bursts: |error| 232k → 62k, 9 closer:
+  scripts/probes/stages/recorded-bursts.ts). The shield's windows: the ×0.2 window's end is the data's rule
+  (buff_eny_0082_hsbear_skill06_hdg018 ends after 5 + phase Arts Reactions or Physical Statuses on the boss; 8915's
+  5th is the window's end, scripts/probes/stages/hard18-shield.ts), the ×0.05 window is the ×0.5 shield beside
+  skill06's ratio_damagetaken −0.9. **Still possible:** the windows' starts from the boss's skills (SkillData eny_0082*, not fetched: the glob for
+  the lead), so the stageFactors stay the log's; the stand-in can go once a stage rule starts and ends them.
+- **Hard 32 (1cd1 −2.6%, 9555 +3.7%):** kit errors, no stage mechanism: 1cd1's is Typhoeus's burst at 40.12 s (logged
+  401,332, predicted 308,717; Liino's cosmovoice differs there); 9555's are Last Rite's combo bonus (87,039 against
+  116,052) and Si's combo final (123,630 against 150,243), now carried into Si's burst. Its opening shield: above.
+- **dung01_bossrush01_04 (11 fights, signed −1.2%):** three fights carry it: e82d −8.7% (Si's combo crit), 543f −5.2%
+  (log-only Power Shot, Kay), 4e5e −3.3% (Rossi); the other eight within ±2.2%, no stage text. **Still possible:** a
+  Rhodagn buff (BuffData buff_eny_0051*, SkillData eny_0051*: not fetched).
+- **dung02_minibossrush01_02:** dbae −3.0% and 2ca3 +3.2%, opposite signs, no fight-wide factor (`zmdlogs offsets`).
+- **Tower 15 (mostly +0.7 to +1.9%, fc63 +3.8%):** born buffs buff_eny_klcommon_mech (no file in either source) and
+  buff_eny_0120_klbear_born_fx; the errors are each fight's kits (Tangtang replay-only landings,
+  matched over-predictions). **Still possible:** the mech buff, unexported.
 
 ## The hold-outs' one-sided kinds: cast tails and killing statuses (round 36, 2026-12-03)
 

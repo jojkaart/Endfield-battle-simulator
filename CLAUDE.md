@@ -111,7 +111,10 @@ touches it re-runs the example first (round 34: the killing-blow
 exemption's 4e5e example had fit exactly for months). A fight-wide
 modifier added in createContext goes into logcheck.ts checkLog's
 readings for the listing too (round 36: `stageTeamModifiers`); measure
-both.
+both. Anything derived from damage (a recorded burst, an HP threshold)
+reads the log check's value of a landing, not `LandedHit.exact`,
+wherever the check adds stageFactors or log-only buffs (round 38:
+8915's bursts).
 
 Tests: `npm test` is the default suite; `npm run test:logs` (`tests/slow/`:
 pending logs, negative control, single tests of tens of seconds) and

@@ -28,6 +28,6 @@ export * from "./skillCompile.ts";
 export * from "./nodeType.ts";
 export * from "./buffTags.ts";
 export { NUMBER_SHIELD_ENEMIES } from "./enemyFacts.ts";
-export { loadNumberShieldRules, NUMBER_SHIELD_BUFFS, STAGE_STATUS_BUFFS, STAGE_TEAM_BUFFS, type NumberShieldBuffs, type NumberShieldRules, type StageTeamBuffSpec } from "./stageRules.ts";
+export { loadNumberShieldRules, loadOpeningShields, NUMBER_SHIELD_BUFFS, STAGE_STATUS_BUFFS, STAGE_TEAM_BUFFS, type NumberShieldBuffs, type NumberShieldRules, type OpeningShieldRules, type StageTeamBuffSpec } from "./stageRules.ts";
 export * from "./kitMatch.ts";
 export * from "./skillTypes.ts";
