@@ -23,6 +23,10 @@
 //     CONST = …;` set on <ref>'s file, default HEAD), `Base: <ref>`: a dropped value kept without editing the tree
 //     (round 34, the round-36-error-kinds report point 2: TAIL_END_MS 0 was kept by edit, `new`, revert, while
 //     background jobs read the tree).
+//   node scripts/tried.ts new <slug> --edits <scratch/edits-n.txt>… [--at <ref>]
+//     the diff a scripts/edit.ts edits file makes on <ref>'s files (default HEAD), `Base: <ref>`, the tree untouched:
+//     a held-back change in another agent's files, as `measure --variant-edits` measured it (round 35, the
+//     round-37-stage report point 2).
 //   node scripts/tried.ts run <docs/tried/x.diff> [--with <view.diff>]… [--set <file>:<CONST>=<value>]… [--at <ref>] -- <efsim args…>
 //     the diff on its own base (its Base line; --at for another, HEAD for a diff without one), then each --with diff
 //     (a view built after it was dropped), in a worktree of their own: `efsim <args>` there, its output printed. The
@@ -47,6 +51,7 @@ import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "no
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { atCommit, removeAtCommit } from "./at-commit.ts";
+import { editsDiff } from "./edit.ts";
 import { combinedPatch, parseSet } from "./measure.ts";
 import { headerUsage } from "./usage.ts";
 import { printHelp } from "./usage.ts";
@@ -178,6 +183,22 @@ export function setsDiff(sets: readonly string[], ref: string, root = ROOT): str
   });
 }
 
+/**
+ * The diff of scripts/edit.ts edits files on `ref`'s files (edit.ts editsDiff, as `measure --variant-edits` makes it),
+ * the files applied one after another (round 35, the round-37-stage report point 2).
+ */
+export function editsAt(files: readonly string[], ref: string, root = ROOT): string {
+  const show = (f: string) => {
+    const r = spawnSync("git", ["show", `${ref}:${f}`], { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 });
+    return r.status === 0 ? r.stdout : undefined;
+  };
+  const text = files.map((f) => readFileSync(resolve(f), "utf8")).join("\n");
+  const r = editsDiff(text, show, root);
+  if (r.errors.length) throw new Error(`--edits on ${ref}: ${r.errors.join("; ")}`);
+  if (!r.diff) throw new Error(`--edits ${files.join(", ")}: no change on ${ref}`);
+  return r.diff;
+}
+
 /** The values of a repeatable option before the `--` separator. */
 const optionValues = (before: readonly string[], name: string) => before.flatMap((a, i) => (a === name && before[i + 1] !== undefined ? [before[i + 1] as string] : []));
 
@@ -251,8 +272,10 @@ function main(argv: readonly string[]): number {
     const before = sep >= 0 ? argv.slice(2, sep) : argv.slice(2);
     const ci = before.indexOf("--commits");
     const sets = optionValues(before, "--set");
-    if (!slug || slug.startsWith("-") || !/^[a-z0-9-]+$/.test(slug) || (!paths.length && !sets.length) || (ci >= 0 && before[ci + 1] === undefined)) throw new Error("usage: node scripts/tried.ts new <slug> [--commits <base>..<ref>] -- <path…> | new <slug> --set <file>:<CONST>=<value>… [--at <ref>] (a slug of a-z, 0-9 and -)");
-    if (sets.length && (paths.length || ci >= 0)) throw new Error("tried new --set writes the constants' diff on its own: not with --commits or paths");
+    const edits = optionValues(before, "--edits");
+    if (!slug || slug.startsWith("-") || !/^[a-z0-9-]+$/.test(slug) || (!paths.length && !sets.length && !edits.length) || (ci >= 0 && before[ci + 1] === undefined)) throw new Error("usage: node scripts/tried.ts new <slug> [--commits <base>..<ref>] -- <path…> | new <slug> --set <file>:<CONST>=<value>… [--at <ref>] | new <slug> --edits <file>… [--at <ref>] (a slug of a-z, 0-9 and -)");
+    if (sets.length && (paths.length || ci >= 0 || edits.length)) throw new Error("tried new --set writes the constants' diff on its own: not with --commits, --edits or paths");
+    if (edits.length && (paths.length || ci >= 0)) throw new Error("tried new --edits writes the edits file's diff on its own: not with --commits or paths");
     const date = new Date().toISOString().slice(0, 10);
     const file = join(TRIED_DIR, `${date}-${slug}.diff`);
     if (existsSync(file)) throw new Error(`docs/tried/${date}-${slug}.diff exists (another round's?): pick another slug; never overwrite a tried diff`);
@@ -261,6 +284,12 @@ function main(argv: readonly string[]): number {
       if (x.status !== 0) throw new Error(`no commit ${ref}`);
       return x.stdout.trim();
     };
+    if (edits.length) {
+      const base = resolveRef(optionValues(before, "--at")[0] ?? "HEAD");
+      writeFileSync(file, headerSkeleton(slug, date, base) + editsAt(edits, base), { flag: "wx" });
+      process.stdout.write(`wrote docs/tried/${date}-${slug}.diff (${edits.join(", ")} on ${base.slice(0, 7)}): fill in its header, add its line to docs/tried/README.md, name it in its open-problems.md paragraph\n`);
+      return 0;
+    }
     if (sets.length) {
       const base = resolveRef(optionValues(before, "--at")[0] ?? "HEAD");
       writeFileSync(file, headerSkeleton(slug, date, base) + setsDiff(sets, base), { flag: "wx" });

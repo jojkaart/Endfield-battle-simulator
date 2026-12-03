@@ -102,6 +102,11 @@
 //                       as queued): one half of a change, or the old reading of a log tool's rule, without editing
 //                       and reverting the tree (round 8). The diff is copied at queue time; with --base HEAD the
 //                       patch's own effect. Not with --live
+//   --patch-edits <file>, --variant-edits <file>  --patch / --variant-patch with the diff a scripts/edit.ts edits file
+//                       makes over the code measured (--at's files, else the working tree's), written under
+//                       scratch/measure/patches/ at queue time, nothing in the tree edited (round 35, the round-37-stage
+//                       report point 2: a held-back change in another agent's files without copies of them); keep one
+//                       with `node scripts/tried.ts new <slug> --edits <file>`
 //   --no-negative       skip the negative control (by default the verified logs measured are also checked with
 //                       every value ×0.97 and ×1.03, as tests/slow/negative-control.test.ts does, and a count over
 //                       its bound is flagged: a reading fitted to the data it is judged on shows at the first
@@ -164,9 +169,10 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { Worker } from "node:worker_threads";
-import { allLogs, compare, direction, GROUPS, groupOf, holdoutEntry, isHoldoutKey, operatorNames, pairKey, readSplit, render, snapshotsAt, SP_SHORT, splitPending, withSeveralTargets, type Entries, type Entry, type Snapshots, type Split } from "./accuracy.ts";
+import { allLogs, compare, direction, GROUPS, groupOf, holdoutEntry, isHoldoutKey, operatorNames, pairKey, readSplit, render, snapshotsAt, stageLabels, SP_SHORT, splitPending, withSeveralTargets, type Entries, type Entry, type Snapshots, type Split } from "./accuracy.ts";
 import { atCommit, removeAtCommit, snapshotCommit, treeDataLine } from "./at-commit.ts";
 import { threwNote } from "./code-errors.ts";
+import { editsDiff } from "./edit.ts";
 import type { HitRow, HoldsSig, HoldUnit, MeasureAnswer, MeasureJob, NegativeCount, PartRow, PerHit, Rolls, ShareKind, Shares } from "./measure-worker.ts";
 type DecisionCounts = Readonly<Record<string, number>>;
 import { endRun, startRun } from "./runstate.ts";
@@ -873,7 +879,7 @@ async function main(argv: string[]): Promise<number> {
     const files = splitPending(after.pending);
     writeFileSync(join(dir, PENDING), formatSnapshot(files.pending, true));
     writeFileSync(join(dir, HOLDOUT), formatSnapshot(files.holdout, true));
-    writeFileSync(join(dir, "accuracy.md"), render(after, await operatorNames()));
+    writeFileSync(join(dir, "accuracy.md"), render(after, await operatorNames(), await stageLabels(after)));
     const lines = [
       ...(vi === 0 ? [...dataLines, ...referenceLine] : []),
       // A code error caught per cast reads as lost landings (round 21): said before the numbers it makes.
@@ -1405,7 +1411,8 @@ export const OFFSET_UNDONE_POINTS = 0.1;
  * The development fights whose |total error| rose while their one-sided gross (replay-only + |log-only|) fell (round
  * 27, the shielded-slugs report point 3: 7b54's +2.7 → −5.9% was its shielded replay-only landings, rightly uncounted,
  * no longer offsetting its log-only twins, found by hand sums of `totals --json`): per such fight the replay-only kind
- * that fell most and the log-only kind it had offset (the largest left), from the two runs' one-sided kinds. A rule
+ * that fell most and the log-only kind it had offset (the largest left), from the two runs' one-sided kinds (where a
+ * side has none, the snapshots' share keys: the replay-only and log-only totals, snapshots.ts's caller). A rule
  * that is right but exposes another error reads as "worse" otherwise. Development logs only: a hold-out's kinds are a
  * split of its change by mechanism (docs/design/tests.md "What a hold-out output may say"), so none is printed.
  */
@@ -1420,14 +1427,24 @@ export function offsetLines(after: ReadonlyMap<string, Shares>, split: Split, be
   for (const [key, a] of after) {
     if (isHoldoutKey(key, split)) continue;
     const b = before.get(key);
-    if (!b?.kinds || !a.kinds) continue;
+    if (!b) continue;
     const gross = (x: Shares) => x.replayOnly - x.logOnly;
     if (!(Math.abs(a.error) > Math.abs(b.error) + OFFSET_UNDONE_POINTS && gross(a) < gross(b) - OFFSET_UNDONE_POINTS)) continue;
+    const head = `  ${key}: |error| ${Math.abs(b.error).toFixed(1)} → ${Math.abs(a.error).toFixed(1)}% while its one-sided gross fell ${gross(b).toFixed(1)} → ${gross(a).toFixed(1)}%: offset undone`;
+    // Without kinds (the snapshots' share keys: scripts/snapshots.ts, round 35, the round-37-several-targets report
+    // point 2): the sides' totals, the side that shrank most no longer offsetting the other (7b54's log-only twins
+    // counted, −8.2 → −1.4%, its replay-only 6.8% left).
+    if (!b.kinds || !a.kinds) {
+      const [replayFell, logFell] = [b.replayOnly - a.replayOnly, a.logOnly - b.logOnly];
+      if (replayFell >= logFell && replayFell > OFFSET_UNDONE_POINTS && a.logOnly < -OFFSET_UNDONE_POINTS) out.push(`${head}: replay-only ${b.replayOnly.toFixed(1)} → ${a.replayOnly.toFixed(1)}% no longer offsets log-only ${a.logOnly.toFixed(1)}%`);
+      else if (logFell > replayFell && logFell > OFFSET_UNDONE_POINTS && a.replayOnly > OFFSET_UNDONE_POINTS) out.push(`${head}: log-only ${b.logOnly.toFixed(1)} → ${a.logOnly.toFixed(1)}% no longer offsets replay-only ${a.replayOnly.toFixed(1)}%`);
+      continue;
+    }
     const [rb, ra] = [sum(b.kinds, "replay"), sum(a.kinds, "replay")];
     const fell = [...rb].map(([k, v]) => [k, (ra.get(k) ?? 0) - v] as const).sort((x, y) => x[1] - y[1])[0];
     const logged = [...sum(a.kinds, "log")].sort((x, y) => x[1] - y[1])[0];
     if (!fell || fell[1] >= 0 || !logged || logged[1] >= 0) continue;
-    out.push(`  ${key}: |error| ${Math.abs(b.error).toFixed(1)} → ${Math.abs(a.error).toFixed(1)}% while its one-sided gross fell ${gross(b).toFixed(1)} → ${gross(a).toFixed(1)}%: offset undone: replay-only ${fell[0]} ${fell[1].toFixed(2)} points no longer offsets log-only ${logged[0]} ${logged[1].toFixed(2)}`);
+    out.push(`${head}: replay-only ${fell[0]} ${fell[1].toFixed(2)} points no longer offsets log-only ${logged[0]} ${logged[1].toFixed(2)}`);
   }
   return out.length ? [`Fights worse only by an offset undone (|total error| up, one-sided gross down; development logs only: a rule that is right can expose another error):`, ...out] : [];
 }
@@ -2230,6 +2247,36 @@ function gitShow(ref: string, file: string): string {
 }
 
 /**
+ * --patch-edits / --variant-edits (round 35, the round-37-stage report point 2: a variant in another agent's files was
+ * built from copies of them and a hand-made `diff -u`): each scripts/edit.ts file made a diff over the code measured
+ * (`read`: a file's text at --at, else in the working tree; edit.ts editsDiff), written to `dir`, and the option
+ * replaced by --patch / --variant-patch with that diff, so everything after reads a patch. Nothing in the tree is
+ * edited. Throws where an edit block doesn't apply (before the queue).
+ */
+export function editsArgs(argv: readonly string[], read: (path: string) => string | undefined, dir: string): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i] as string;
+    const m = /^--(patch|variant)-edits(?:=(.*))?$/.exec(a);
+    if (!m) {
+      out.push(a);
+      continue;
+    }
+    const file = m[2] ?? argv[++i];
+    if (file === undefined || file.startsWith("-")) throw new Error(`--${m[1]}-edits takes an edits file (scripts/edit.ts's format)`);
+    if (!existsSync(resolve(file))) throw new Error(`--${m[1]}-edits ${file}: no such file`);
+    const r = editsDiff(readFileSync(resolve(file), "utf8"), read);
+    if (r.errors.length) throw new Error(`--${m[1]}-edits ${file}: ${r.errors.join("; ")}`);
+    if (!r.diff) throw new Error(`--${m[1]}-edits ${file}: its edits change nothing in the code measured`);
+    mkdirSync(dir, { recursive: true });
+    const diff = join(dir, `${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}-${process.pid}-${i}-${basename(file).replace(/\.[^.]*$/, "")}.diff`);
+    writeFileSync(diff, r.diff);
+    out.push(m[1] === "patch" ? "--patch" : "--variant-patch", diff);
+  }
+  return out;
+}
+
+/**
  * A `--patch` without `--at` goes on top of the tree as queued, which holds the working tree's changes: a diff that is
  * one of those changes doesn't apply there (physical-statuses report point 1: a split of one batch's effect failed so
  * after waiting in the queue). Refused before queueing, with the form that measures it alone; null when fine.
@@ -2428,12 +2475,23 @@ export function crossHunkNames(parts: readonly { readonly label: string; readonl
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const argv = process.argv.slice(2);
+  let argv = process.argv.slice(2);
   // The options before anything else: --help prints the header's usage, a bad option fails in a second, not after the
   // queue's wait (round 13). Inside the lock (no lock file) main parses them again.
   if (printHelp(argv, import.meta.url)) process.exit(0);
   let problem: string | null = null;
   try {
+    // An edits file is a diff from here on (editsArgs), made now over the code measured.
+    if (argv.some((a) => /^--(patch|variant)-edits(=|$)/.test(a))) {
+      const atRef = argv.find((a, i) => argv[i - 1] === "--at") ?? argv.find((a) => a.startsWith("--at="))?.slice("--at=".length);
+      const read = (f: string) => {
+        if (!atRef) return existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f), "utf8") : undefined;
+        const r = spawnSync("git", ["show", `${atRef}:${f}`], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20 });
+        return r.status === 0 ? r.stdout : undefined;
+      };
+      argv = editsArgs(argv, read, join(ROOT, "scratch/measure/patches"));
+      process.stderr.write(`measure: the edits file(s) made diffs over ${atRef ?? "the working tree"}: ${argv.filter((a, i) => argv[i - 1] === "--patch" || argv[i - 1] === "--variant-patch").map((p) => relative(ROOT, p)).join(", ")}\n`);
+    }
     measureOptions(argv);
   } catch (e) {
     problem = `measure: ${e instanceof Error ? e.message : String(e)} (npm run measure -- --help for the options)`;

@@ -31,8 +31,14 @@
 // left it, or nothing is written and each miss is reported with the file's nearest line. After writing, each edited
 // Markdown file is checked for shell-substitution damage (scripts/check-links.ts damagedText: an empty code span, a
 // double space or "()" in prose, a space before a comma or full stop), which `npm test` checks over every doc too.
+//
+// An edits file never applied to the tree (round 35, the round-37-stage report point 2: a held-back change in another
+// agent's files): `npm run measure -- --variant-edits <file>` (or `--patch-edits <file>`) measures it as a diff over the
+// code measured, and `node scripts/tried.ts new <slug> --edits <file>` keeps it as a diff over HEAD (editsDiff).
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { damagedText } from "./check-links.ts";
@@ -175,6 +181,42 @@ export function applyEdits(files: readonly FileEdits[], read: (path: string) => 
     texts.set(f.path, s);
   }
   return { texts, errors };
+}
+
+/**
+ * An edits file as a unified diff over some code, nothing written to the tree (round 35, the round-37-stage report
+ * point 2: a variant in another agent's files was built from hand copies and `diff -u`): `measure --variant-edits` /
+ * `--patch-edits` and `tried.ts new --edits` take it. `read(path)` gives a file's text in the code the diff goes on (a
+ * path relative to the repository root; undefined: no such file); an absolute path in the edits file is taken relative
+ * to `root`. The diff is git's (`git diff --no-index` per file, its headers rewritten to `a/<path>` / `b/<path>`), so
+ * `git apply` takes it. `errors`: applyEdits' misses (no diff then).
+ */
+export function editsDiff(text: string, read: (path: string) => string | undefined, root = ROOT): { readonly diff: string; readonly files: readonly string[]; readonly errors: readonly string[] } {
+  const files = parseEdits(text).map((f) => ({ ...f, path: isAbsolute(f.path) ? relative(root, f.path) : f.path }));
+  if (!files.length) return { diff: "", files: [], errors: ['no file named ("@@@ <path>" lines)'] };
+  const outside = files.filter((f) => f.path.startsWith("..")).map((f) => `${f.path}: outside the repository`);
+  if (outside.length) return { diff: "", files: [], errors: outside };
+  const { texts, errors } = applyEdits(files, read);
+  if (errors.length) return { diff: "", files: [], errors };
+  const dir = mkdtempSync(join(tmpdir(), "efsim-edits-diff-"));
+  try {
+    let diff = "";
+    for (const [path, now] of texts) {
+      const was = read(path);
+      if (was === now) continue;
+      const [a, b] = [join(dir, "a"), join(dir, "b")];
+      writeFileSync(b, now);
+      if (was !== undefined) writeFileSync(a, was);
+      const r = spawnSync("git", ["diff", "--no-index", "--no-color", "--no-ext-diff", "--", was === undefined ? "/dev/null" : a, b], { cwd: dir, encoding: "utf8", maxBuffer: 256 << 20 });
+      if (r.status !== 1) throw new Error(`git diff --no-index for ${path}: ${r.stderr.trim() || `exit ${r.status}`}`);
+      const at = r.stdout.search(/^@@ /m);
+      const head = [`diff --git a/${path} b/${path}`, ...(was === undefined ? ["new file mode 100644", "--- /dev/null"] : [`--- a/${path}`]), `+++ b/${path}`];
+      diff += `${head.join("\n")}\n${r.stdout.slice(at)}`;
+    }
+    return { diff, files: [...texts.keys()], errors: [] };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 function main(argv: readonly string[]): number {

@@ -4,9 +4,50 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 264 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 265 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-03: Improvement round 35, agent A and the round's paperwork
+
+Goal: agent A's half of improvement round 35 (base 60404b2, beside agent B:
+docs/journal/2026-12-03-09-improvement-round-35-agent-b-twin-rules-view-facts-a-probe-s.md), and the round's
+paperwork after B's merge. Four reports and round 34's backlog, 16 numbered points, plus the lead's By-stage table.
+None of it may move a number.
+
+Done (the round summary: docs/friction-done/2026-12-03-round-35.md):
+
+- **snapshots:update** (the round-37-one-sided report point 1, the round-37-several-targets report point 2): a test
+  file under tests/ (not tests/helpers/) no longer refuses `--from-measure`; the update prints measure's offsetLines
+  on the snapshots' own shares (accuracy.ts snapshotShares), so a fight worse only by an offset undone says so.
+- **measure --variant-edits / --patch-edits** (the round-37-stage report point 2): an edits file applied to a copy
+  as a diff (edit.ts editsDiff); `tried.ts new <slug> --edits <file>`.
+- **The test lock for a view** (the round-34-friction report point 2): a replaying zmdlogs view over --all or more
+  than ten fixtures runs again under the lock (viewlock.ts, kind "single").
+- **Guards** (points 3, 4): bash-guard names a `sed -i` insertion; lint:changed runs the lead-files test when a
+  family directory gains a file.
+- **gamedata enemy's unfetched files** (the round-37-stage report point 1): packages/data/src/sourcetree.ts.
+- **fit-build --pairs** bounded by the breakthrough table (the backlog's point 4).
+- **friction.ts size** and the split by points (the round-34-friction report point 1).
+- **The scoreboard's By-stage table** (the lead's point): development fixtures only.
+- **The per-subcommand option parse and seven views in modules** (the backlog's point 1): Command.subcommands;
+  which, list, fit-build, ends, followups, away, ramp; their usage placed where it stood (usageOf).
+
+Checks: identity at 60404b2 "a move" (0 of 100 development logs differ; hold-outs 0 of 29, a count); `efsim
+zmdlogs --help` byte for byte the same after the moves; cli-ab on eight invocations identical; snapshots:update
+after the merge with B: "No log's verdicts moved".
+
+Decisions:
+
+- The view lock is kind "single", not "short": an 18-minute `--all` view would hold the short side lane.
+- The By-stage table reads the fixtures (the snapshots hold numbers only), so a fixture's `stage` edit needs `npm
+  run accuracy`; a hold-out fixture is never opened (isHoldoutKey), and render leaves out one labelled anyway.
+- A moved view keeps its name in REPLAYING / NOT_REPLAYING, so the lists print in the same order.
+- Another view's option is now refused naming its owner, where it was accepted with an "unread" warning.
+
+Problems: the view move had no tool; two scratch scripts (a usage cut, the readers of each shared option) made it
+minutes per view: docs/friction/2026-12-03-round-35-tools.md point 1. The harness asked for a hand-back before the
+lead's merge message, so the paperwork came in a second resume.
 
 ## 2026-12-03: Improvement round 35, agent B: twin rules, view facts, a probe's order
 
@@ -422,48 +463,3 @@ slot waits on an estimate (3×, 6 min floor) instead of a kind of its own: a pro
 one log's verdicts, on the backlog's accuracy list for a run over every log.
 
 **Checked:** see the summary's "How behaviour was checked" (identity, team-ab, snapshots:update, premerge).
-
-## 2026-12-02: Round 35 (several targets): a buff's applying hit, Camille's move no battle cast
-
-**Goal:** round 35's several-targets leads (docs/open-problems.md "Several targets…", round 34's paragraphs): (1) an
-HP check in the target assignment, (2) 7b54's log-only landings that Si's `death_linkline` uncovered, (3) what turns
-Jade Vessel off at 7b54's 31.89 s combo, (4) an HP column in `zmdlogs targets`. Base main 57931b9, beside the order
-and freezes agents.
-
-**Found:**
-- **7b54's largest log-only, Laevatain's 36.84 s extra hit (87,261, 8.26%), is the target assignment.** Her 34.47 s
-  battle skill had Melting Flame 3, not 4 (`zmdlogs stack chr_0016_laevat:melting_flame 7b54`): the missing one is
-  the Heat of Si's 29.50 s battle skill, which the assignment put on the slug hit last (T4) while the same hit's Jade
-  Vessel DMG taken was read on the slug killed at 32.94 s (her Artful Intent's: `death_linkline`); the second replay
-  put the Heat on T4, so Laevatain's 31.05 s Final Strike on the other slug absorbed none.
-- **7b54's 31.89 s combo: nothing turns Jade Vessel off.** It reads 1 Yinglung's Edge layer with Jade Vessel on; the
-  replay's second layer was Camille's 16.59 s Vesperwings move (vesperwings-move-cast `battle`). Every Si combo in a
-  fight with a move fits `none` (scripts/probes/edge/layer-combos.ts): 7b54 31.89 s 0 → 11 of 11 plain, 6339's
-  28.39 s (the old evidence for `battle`) has its 3 layers without the move since `death_linkline`.
-- **The HP check doesn't help inside the greedy assignment.** Every Hard 33 log totals eight slugs of 132,072, 9c6e
-  nine Wanderers of 369,801 (now each fixture's severalTargets.hp). Held to it, the targets' sums come near their HP
-  (9c6e's 79.85 s pair +138,038 / −138,971 → +28,576 / −29,509; 6339's 19.91 s bursts exact), but as a filter f574
-  −15.7 → −18.7% (its 35.68 s lift lost on its slug) and as a tie-break only 7b54's total moved, by a replay-only burst.
-
-**Done:**
-- targets.ts appliedHitTargets: a hit whose landing applied an enemy-side kit buff instance goes to the target the
-  later hits show had it, where its own target was read without it, one other had it and opened with it within 1 s,
-  and no other hit of its key shares its ms (without those guards 9c6e's 57.96 s Arcane ultimate moved and the next
-  Wanderer's sum went −308k). Tests in tests/several-targets.test.ts (a synthetic case, 7b54's 29.50 s and 36.84 s).
-- shielded-targets `casts` the default: with the empowered battle skill, Laevatain's 36.84 s combo (its event only)
-  finds Combustion and lands 72k replay-only; `casts`, the mechanism round 33 built, puts it on a shielded slug.
-- Camille's vesperwings-move-cast `none` the default; notes in suit_atk02 and Jade Vessel.
-- `zmdlogs targets`: each target's logged damage and its difference from severalTargets.hp (the round-34
-  several-targets report point 3). Dropped: docs/tried/2026-12-02-hp-check-assignment.diff.
-
-**Measured** (`measure --split commits --base 57931b9`): the rule 7b54 plain 160 → 176, mismatch 36 → 19, −9.5 →
-+11.2% (the combo); `casts` +11.2 → +2.5%; `none` plain 176 → 187, +2.3%; nothing else moved (16 logs read the
-Camille reading, 2 of them hold-outs: unchanged). Scoreboard (snapshots:update, docs/accuracy.md): several targets
-plain 79.2 → 81.5%, matched 89.7 → 91.1%, mismatch 9.7 → 8.2%, mean |damage error| 6.3 → 4.8%, within 5% 3 → 4; all but
-the hold-outs mismatch 3.9 → 3.8%, |damage error| 1.6 → 1.5%, within 5% 79 → 80; development, verified, earlier and
-hold-outs unchanged. team-ab: unchanged (every team's own fight the same). smoke passed.
-
-**Left:** 7b54's 48.06 s final on the second slug (72,464 log-only, both finals ×1.328 the reading, a twin no state
-fits) and Si's 25.77 s Inksoul burst (3.7% replay-only, a shielded hit's Artful Intent); an assignment that searches,
-judged by the second replay's statuses (9c6e's pair). Camille's kit and replay-assumptions.ts were no agent's files
-this round (two reading defaults, each committed alone).

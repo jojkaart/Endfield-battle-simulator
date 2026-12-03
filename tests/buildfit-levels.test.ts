@@ -4,7 +4,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData, weaponLevelBounds } from "@efsim/data";
-import { buildChanges, fitBuild, readLogFixtureRaw, withEndminVariant } from "@efsim/logs";
+import { buildChanges, fitBuild, readLogFixtureRaw, weaponLevelsAllowed, withEndminVariant } from "@efsim/logs";
 import { ROOT } from "./logverdicts.ts";
 
 const data = loadGameData();
@@ -46,6 +46,33 @@ describe("the build fitter's levels", () => {
     const base = exported("99fb3c35fda2").team.find((b) => b.operator === "chr_0038_purrche");
     const c = buildChanges(data, base as NonNullable<typeof base>, 2.4794);
     expect(c.pairs.map((p) => p.what)).toContain("level 90 promotion 4 + attributeNodes 1");
+  });
+
+  // Round 35 (the backlog-after-round-34 point 4): `--pairs` drops a weapon level its skill levels, as the change leaves
+  // them, rule out. 04d4's Snowshine's 4/3/6 allow no stage (so a level alone isn't judged); a skill level change with a
+  // level change is.
+  it("drops a pair whose weapon level the changed skill levels' breakthrough stages rule out (buildChanges)", () => {
+    const fx = exported("04d401ad257e");
+    const base = fx.team.find((b) => b.operator === "chr_0014_aurora") as NonNullable<(typeof fx.team)[number]>;
+    const weapon = base.weapon as NonNullable<typeof base.weapon>;
+    const allowed = weaponLevelsAllowed(fx, weapon.id);
+    const free = buildChanges(data, base, 0.9624);
+    const bounded = buildChanges(data, base, 0.9624, undefined, allowed);
+    expect(free.dropped).toEqual({ singles: 0, pairs: 0 });
+    expect(bounded.dropped.singles).toBe(0);
+    expect(bounded.dropped.pairs).toBeGreaterThan(0);
+    expect(bounded.tried).toEqual(free.tried);
+    for (const p of bounded.pairs) expect(free.pairs.map((x) => x.what)).toContain(p.what);
+    for (const p of bounded.pairs) {
+      const skill = /weapon skill (\d) level (\d)/.exec(p.what);
+      const level = /weapon level (\d+)/.exec(p.what);
+      if (!skill || !level) continue;
+      const skills = weapon.skillLevels.map((x, i) => (i === Number(skill[1]) - 1 ? Number(skill[2]) : x));
+      const levels = allowed(skills);
+      if (levels?.length) expect(levels).toContain(Number(level[1]));
+    }
+    // A single weapon level change stays: the skill levels as read allow no stage, so nothing bounds it.
+    expect(allowed(weapon.skillLevels)).toEqual([]);
   });
 });
 

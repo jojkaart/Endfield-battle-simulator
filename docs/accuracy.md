@@ -96,3 +96,39 @@ total (the `share own … operator <id>` keys): a kit's error is matched, a log 
 | chr_0036_jsspsi (Si) | 48 | 5826 | 82.2% | 2.1% | 0 | 1.7% | 0.7% | 1.9% | 1.5% | 35.9% | e82d 0.2 | 1.7% | 1.2% |
 | chr_0038_purrche (Purrchena) | 3 | 290 | 77.2% | 16.2% | 11 | 0.9% | 0.9% | 1.2% | 1.3% | 3.5% | 04d4 0.7 | 3.9% | 28.6% |
 | chr_0040_sweetpie (Kay) | 14 | 1070 | 91.3% | 2.0% | 0 | 2.5% | 1.1% | 3.4% | 2.8% | 15.0% | 2495 0.7 | 0.8% | 2.6% |
+
+## By stage (every log but the hold-outs)
+
+Each fight's stage (the fixture's `stage`, a provenance note or its enemy's one stage: packages/logs stage.ts
+fixtureStageOf; else its enemy id): its fights, the mean |damage error| and the signed mean over them, the fight
+furthest off, and the stage's paramList keys no reader models (packages/logs stagereads.ts; `efsim gamedata
+stages --census`), largest mean first.
+
+| Stage | Fights | Mean \|damage error\| | Signed mean | Worst fight | Unread params |
+|---|---|---|---|---|---|
+| indie_hard031_s | 1 | 10.7% | +10.7% | 9c6e +10.7% | - |
+| indie_hard018_s | 1 | 6.5% | +6.5% | 8915 +6.5% | - |
+| indie_hard033_s | 3 | 5.5% | +0.3% | 7b54 +8.6% | - |
+| dung02_minibossrush01_02 | 2 | 3.1% | +0.1% | 2ca3 +3.2% | - |
+| indie_hard032_s | 2 | 2.5% | +0.3% | 9555 +2.8% | - |
+| dung01_bossrush01_04 | 11 | 2.2% | -1.2% | e82d -8.7% | - |
+| indie_battletower025_ex | 6 | 2.1% | +1.3% | c28e +4.9% | - |
+| dung02_bossrush03_02 | 1 | 2.0% | +2.0% | c3c7 +2.0% | - |
+| indie_battletower024_ex | 7 | 1.9% | -0.0% | 2ffa +3.2% | - |
+| dung02_bossrush01_03 | 1 | 1.7% | +1.7% | 94e2 +1.7% | - |
+| dung02_bossrush03_03 | 2 | 1.4% | +0.3% | 8555 +1.7% | - |
+| indie_battletower004_ex | 1 | 1.3% | +1.3% | ad7f +1.3% | - |
+| indie_hard021_s | 1 | 1.1% | +1.1% | 0eef +1.1% | - |
+| indie_battletower019_ex | 4 | 1.1% | -0.7% | db87 -2.2% | shieldstack 3 |
+| indie_battletower015_ex | 17 | 1.0% | +0.7% | fc63 +3.8% | - |
+| indie_hard011_s | 3 | 1.0% | +0.2% | c627 -1.3% | - |
+| indie_hard001_s | 2 | 1.0% | +0.8% | aff7 +1.8% | - |
+| indie_battletower016_ex | 4 | 1.0% | +0.8% | 1d91 +2.4% | - |
+| indie_battletower021_ex | 13 | 0.9% | -0.8% | e30b -9.1% | - |
+| indie_hard027_s | 3 | 0.5% | -0.1% | 2fd9 -0.9% | - |
+| dung02_bossrush04_03 | 9 | 0.5% | +0.0% | a9d7 -1.4% | - |
+| dung02_minibossrush03_02 | 1 | 0.4% | +0.4% | b657 +0.4% | - |
+| indie_hard002_s | 1 | 0.4% | -0.4% | 92b4 -0.4% | - |
+| indie_battletower007_ex | 1 | 0.2% | -0.2% | 8f32 -0.2% | - |
+| indie_hard015_s | 2 | 0.1% | +0.1% | 4e36 +0.2% | - |
+| indie_hard016_s | 1 | 0.1% | -0.1% | bdf2 -0.1% | - |

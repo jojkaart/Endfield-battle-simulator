@@ -3,8 +3,9 @@
 
 // The logic is @efsim/logs' (reports.ts and the modules it calls); this module checks the arguments and calls it.
 // Since round 25 a new view is a module of its own under zmdlogs/ (zmdlogs/subcommand.ts: its usage lines, options,
-// whether it replays, its run; listed in zmdlogs/index.ts): this module appends their usage, merges their options and
-// hands them the arguments. The views below are still branches here; each moves there on its own.
+// whether it replays, its run; listed in zmdlogs/index.ts): this module places their usage, lists them as its
+// subcommands (cli.ts parses a view with the shared options and its own) and hands them the arguments. The views
+// below are still branches here; each moves there on its own.
 
 import {
   kitBuffKey,
@@ -12,9 +13,6 @@ import {
   eventLagsView,
   castGapsView,
   stackView,
-  followUpsView,
-  awayView,
-  stretchedCastsView,
   battleIdOf,
   shownBattleId,
   burstsView,
@@ -42,7 +40,6 @@ import {
   census,
   clockView,
   damageClockView,
-  endsView,
   controlView,
   devFixtures,
   instancesView,
@@ -53,14 +50,12 @@ import {
   replayTimeStops,
   logBuffReplay,
   placeHits,
-  rampView,
   parseSelector,
   checkReactions,
   castsReport,
   checkReport,
   differencesCliReport,
   findScalesReport,
-  fitBuildReport,
   formatReactionCheck,
   groupsCliReport,
   assumedCliReport,
@@ -91,32 +86,37 @@ import {
 import { readFileSync } from "node:fs";
 import { withCurveReading } from "@efsim/engine";
 import { parseAssume } from "../assume.ts";
-import { whichView } from "../which.ts";
-import { command } from "../command.ts";
-import { formatLogList, logDirs } from "../logtools.ts";
+import { command, CommandDone } from "../command.ts";
+import { lockedRerun, viewLockKind } from "../viewlock.ts";
+import { logDirs } from "../logtools.ts";
 import { SUBCOMMANDS } from "./zmdlogs/index.ts";
-import { mergedOptions } from "./zmdlogs/subcommand.ts";
+import { sharedOptions } from "./zmdlogs/subcommand.ts";
 
 /**
  * The subcommands that replay the kits (logBuffReplay), so `--assume <id>=<reading>` changes what they show; every one
  * takes it (holds-and-placement report point 2: holds, ramp, bursts, stops and differences didn't, and each needed a
  * code edit the moment after a measure). The others read the log or the placement only and refuse it. A new
- * subcommand goes in one of the two (tests/zmdlogs-cli.test.ts checks every subcommand of the usage is in one).
+ * subcommand goes in one of the two (tests/zmdlogs-cli.test.ts checks every subcommand of the usage is in one). A
+ * view moved into a module keeps its name here, so the lists print in the same order (a Set keeps the first place).
  */
 export const REPLAYING = new Set(["hits", "check", "timing", "bursts", "statuses", "fit-build", "offsets", "replay", "stops", "totals", "stagger", "differences", "groups", "assumed", "boundaries", "clock", "ramp", "clocks", "worldtime", "away", "stack", "followups", ...SUBCOMMANDS.filter((s) => s.replaying).map((s) => s.name)]);
 export const NOT_REPLAYING = new Set(["list", "which", "screen", "import", "refresh", "reactions", "placement", "scales", "find-scales", "casts", "instances", "census", "lanes", "ends", "control", "cadence", ...SUBCOMMANDS.filter((s) => !s.replaying).map((s) => s.name)]);
 
+/**
+ * The usage lines of a module's view placed where the view's lines stood before it moved (round 35, the
+ * backlog-after-round-34 point 1: the usage text the same); the modules not placed so follow zmdlogs' own lines.
+ */
+const PLACED = new Set<string>();
+function usageOf(name: string): string {
+  const s = SUBCOMMANDS.find((x) => x.name === name);
+  if (!s) throw new Error(`zmdlogs: no subcommand module ${name}`);
+  PLACED.add(name);
+  return s.usage;
+}
+
 export default command({
   name: "zmdlogs",
-  usage: `  efsim zmdlogs which "<question>"        Which view answers a question: its words against docs/design/data.md's
-                                          question table and these usage entries, the closest few with their
-                                          commands (--top n): before suggesting a view, or writing a probe
-  efsim zmdlogs list                      The development logs (never a hold-out): file, team with potentials,
-                                          enemy, hits, casts, length; the safe start of any scan over the logs
-                [--with <operator>]       Only logs whose team has it (id or part of the name; repeatable: all of them)
-                [--dir <dir>] [--json]    Only verified, pending or multi (repeatable); everything as JSON
-                [--ids]                   Each operator's id and weapon name too (efsim find <name> for one)
-  efsim zmdlogs hits <fixture…|--all>     The log check's numbers per logged hit, one line each (fixtures: paths or
+  usage: `${usageOf("which")}${usageOf("list")}  efsim zmdlogs hits <fixture…|--all>     The log check's numbers per logged hit, one line each (fixtures: paths or
                                           ids such as 0c14; --all every verified and pending development log; never
                                           a hold-out): logged value, verdict and class, the engine's primary reading
                                           and its error; with --json a JSON line with its scale parts, zones,
@@ -266,20 +266,7 @@ export default command({
                                           buff effects' giver and start): from the raw cache, else fetched
                                           once; writes nothing when the detail's hits differ from the fixture's
                 [--detail file]           Use an already downloaded /api/battles/<id> response
-  efsim zmdlogs fit-build <fixture> --operator <op>  The build inputs the export omits or may have wrong, fitted:
-                                          every attribute-node count, weapon level and food (or none) scored by the
-                                          operator's clean hits (log and replay agree) within ±1; the evidence for a
-                                          fixture's buildOverrides
-                [--top n] [--no-foods]    Candidates shown (default 8); without trying foods
-                [--pairs]                 Also the wider space as single changes and pairs (potential, weapon skill
-                                          levels, levels, gear swaps within the worn set, nodes) whose ATK gives
-                                          the offset, with how many do: one constant, many explanations?
-                [--levels]                Also the operator's level (each level row with its promotion) with every
-                                          node count and weapon level: an export whose level is in doubt (99fb's
-                                          Purrchena at level 1)
-                [--skill-levels]          Also each skill group's level 1–12 as a single change (a roster entry
-                                          without skill levels: the virtual Endministrator's assumed 12s, 1b17)
-  efsim zmdlogs offsets <fixture…|--all>  The build-offset screen: per log and operator, the median of logged ÷ the
+${usageOf("fit-build")}  efsim zmdlogs offsets <fixture…|--all>  The build-offset screen: per log and operator, the median of logged ÷ the
                                           primary reading over non-crit kit hits and the share within 1% of it; a
                                           tight median off by 0.3% and 2 damage or more (*) is one factor all fight
                                           (a food, a node, a weapon level; the check's ±1 makes it cost every hit):
@@ -394,7 +381,9 @@ export default command({
                                           skill kind) per group, then by operator and key (hold-outs: measure's
                                           summary, by kind only)
                 [--json]                  Instead: every one-sided landing, a JSON line each (fight, group, side,
-                                          operator, t, damage, key, skill, nature, context, flags, twin; share: %
+                                          operator, t, damage, key, skill, nature, context, flags, twin (its
+                                          stopAt: ms from the stop's start), stop (the slow-down a row flagged
+                                          stop sits in); share: %
                                           of the fight's logged total; logged, fightError, stage, severalTargets:
                                           the fight's), cached with the shares: a new ranking question is a jq
                                           line, not a replay of every log
@@ -459,37 +448,13 @@ The log itself (query.ts; no replay of buffs; every view takes ids such as 0c14 
                                           taken out: placed, from cast events, inferred)
                                           Beside each end: the log's moment spacing there and the cast events
                                           within it (an end within one grain of an event has no order)
-  efsim zmdlogs ends <fixture>            Per logged moment, the runs of the listed buffs that end there together
-                                          (a debuff's affixes once), how many of that side's runs go on across it
-                                          ("all": a purge's shape; PURGE: loggedPurges' reading) and the moment
-                                          spacing: did a buff end alone or with everything else?
-                [--min n] [--side enemy|team]  Moments where at least n runs end (default 2); one side only
-                [--at s]                  Instead: that moment's runs ending (each with its next unlisted moment),
-                                          going on and starting, and the cast events within its grain
-                [--from s] [--to s] [--operator <op>]  This window; runs from these sources only
-  efsim zmdlogs stack <owner:stack> <fixture…|--all>  A kit stack's value at each cast the replay made (its
+${usageOf("ends")}  efsim zmdlogs stack <owner:stack> <fixture…|--all>  A kit stack's value at each cast the replay made (its
                                           owner's): before the cast's frame → just before the owner's next cast,
                                           with the changes between and their steps; then a count per skill and
                                           value before (--all: every development log with the owner)
                 [--at-cast <regex>]       Instead: the casts whose made skill matches, any operator's (the casts
                                           that read or spend it: a combo's conversion)
-  efsim zmdlogs followups <fixture…|--all> --operator <op>  An operator's kit triggers' own landings (an entity's
-                                          follow-ups, harasses, lasers) against the events that fired them: each
-                                          landing's delay after its event, the logged hit it stands for (Δ) and
-                                          the log's delay after the event's logged hit; the triggers' log-only
-                                          hits with the nearest replay-only landing; per trigger the counts and
-                                          medians (--all: every development log with the operator; --kit, --assume)
-                [--trigger <regex>]       Only the triggers whose id matches
-  efsim zmdlogs away <fixture…|--all>     Per away stretch (no logged hit for 6 s or more): the hold placement's
-                                          clocks listed on both sides of it (team and enemy) with their asks, the
-                                          hold placed inside it, each operator's basic step across it, and a
-                                          verdict (pause: the clocks ask half its length or more; runs on: about
-                                          nothing); a count over the logs (--assume: under another reading)
-                [--casts] [--min s]       Instead: the casts whose own landings are logged further apart than their
-                                          kit frames beyond others' stops between (default 0.8 s; a basic one's only
-                                          across 2 s without a hit): a pause shorter than an away stretch shows as
-                                          several operators' casts stretched by one length (2ca3; the fixture's pauses)
-  efsim zmdlogs worldtime <fixture> <from s> <to s>  The world's time between two log moments under the time
+${usageOf("followups")}${usageOf("away")}  efsim zmdlogs worldtime <fixture> <from s> <to s>  The world's time between two log moments under the time
                                           stops of the replay's casts (placed, from cast events, inferred), and the
                                           stops between (operator, skill, frames, lowest scale): the hold
                                           placement's own list, so an event the replay read as a buff's tick is a
@@ -515,26 +480,21 @@ The log itself (query.ts; no replay of buffs; every view takes ids such as 0c14 
                                           after that only without it) against the replay's end; --verbose each hit
                 [--assume <id>=<reading>] The check's replay under another reading
 
-  efsim zmdlogs ramp <fixture>            Corrosion's ramp as the logged hits read it: per listed Corrosion, the
-                                          hits whose fitting step differs from the replay's or whose placed hold
-                                          falls outside what the steps allow (--verbose every hit)
-                [--held]                  Each reading with what held the replay's ramp since its application:
-                                          each time stop's share, the placed hidden holds, the rest
-  efsim zmdlogs control <fixture>         Who the log shows controlled when (a basic hit with Stagger is the
+${usageOf("ramp")}  efsim zmdlogs control <fixture>         Who the log shows controlled when (a basic hit with Stagger is the
                                           controlled operator's: controlledFromLog) and every cast, logged or
                                           inferred from hits, with who was controlled at its start; --operator
   efsim zmdlogs cadence --operator <op> --event <regex> [fixture…]  The operator's hit groups of matching keys
                                           in each log (default: every verified and pending development log with the
                                           operator), with world-time gaps (time stops taken out), the stops between
                                           and the nearest cast event; the gaps' spread (timer, cooldown or event?)
-${SUBCOMMANDS.map((s) => s.usage).join("")}--assume <id>=<reading> (repeatable) goes with every subcommand that replays the kits (${[...REPLAYING].join(", ")}),
+${SUBCOMMANDS.filter((s) => !PLACED.has(s.name)).map((s) => s.usage).join("")}--assume <id>=<reading> (repeatable) goes with every subcommand that replays the kits (${[...REPLAYING].join(", ")}),
 under another reading of a kit's or the engine's open assumption; the others read the log or the placement only and
 refuse it. Their --operator takes ids or names, --from / --to seconds.
 Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own (with --json, JSON lines only; add
 2>/dev/null where a tool shows both streams together). efsim zmdlogs <view> --help prints that view's lines.
 `,
-  options: mergedOptions({
-    with: { type: "string", multiple: true, default: [] },
+  options: sharedOptions({
+
     dir: { type: "string", multiple: true, default: [] },
     json: { type: "boolean", default: false },
     kind: { type: "string" },
@@ -557,14 +517,14 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     target: { type: "string", multiple: true, default: [] },
     "trace-buff": { type: "string", multiple: true, default: [] },
     "trace-trigger": { type: "string", multiple: true, default: [] },
-    trigger: { type: "string" },
+
     steps: { type: "string" },
     "trace-stack": { type: "string", multiple: true, default: [] },
     what: { type: "string" },
     hits: { type: "boolean", default: false },
     assume: { type: "string", multiple: true, default: [] },
     against: { type: "string", multiple: true, default: [] },
-    "no-foods": { type: "boolean", default: false },
+
     "same-listing": { type: "string" },
     "at-breaks": { type: "string" },
     "against-hit": { type: "string" },
@@ -573,16 +533,14 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     inflictions: { type: "boolean", default: false },
     layers: { type: "string" },
     "by-cast": { type: "boolean", default: false },
-    pairs: { type: "boolean", default: false },
-    levels: { type: "boolean", default: false },
-    "skill-levels": { type: "boolean", default: false },
+
     listed: { type: "string" },
     all: { type: "boolean", default: false },
     event: { type: "string" },
     "fixtures-from": { type: "string" },
     reading: { type: "string" },
     "no-cache": { type: "boolean", default: false },
-    ids: { type: "boolean", default: false },
+
     select: { type: "string" },
     near: { type: "string" },
     "near-operator": { type: "string", multiple: true, default: [] },
@@ -592,7 +550,7 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     buff: { type: "string", multiple: true, default: [] },
     world: { type: "boolean", default: false },
     why: { type: "string" },
-    held: { type: "boolean", default: false },
+
     stops: { type: "boolean", default: false },
     windows: { type: "string", multiple: true, default: [] },
     zones: { type: "boolean", default: false },
@@ -609,11 +567,8 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     "against-holds": { type: "boolean", default: false },
     dropped: { type: "boolean", default: false },
     clusters: { type: "boolean", default: false },
-    at: { type: "string" },
     "at-cast": { type: "string" },
     side: { type: "string" },
-    min: { type: "string" },
-    casts: { type: "boolean", default: false },
     edges: { type: "boolean", default: false },
     bound: { type: "boolean", default: false },
     holds: { type: "boolean", default: false },
@@ -641,6 +596,8 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     around: { type: "string" },
 
   }, SUBCOMMANDS),
+  // Each module's own options join the parse of its view alone (cli.ts; round 35).
+  subcommands: SUBCOMMANDS,
   run: async (ctx) => {
     const { values, args } = ctx;
     const [sub, arg, op] = args;
@@ -649,18 +606,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     const assume = values.assume.length ? parseAssume(ctx.data(), values.assume) : {};
     // Engine assumption combo-curve: every view's stop lists on the reading's curve, as its replay's timeline.
     const data = () => withCurveReading(ctx.data(), assume);
-    if (sub === "list") {
-      if (args.length !== 1) throw new Error("zmdlogs list takes no argument (--with <operator>, --dir <dir>, --json, --ids)");
-      const dirs = logDirs(values.dir);
-      return formatLogList(data(), { withOperators: values.with, ...(dirs ? { dirs } : {}), json: values.json, ids: values.ids });
-    }
-
-    if (sub === "which") {
-      // Round 22 (round 21's own report point 2): which view answers a question, before suggesting one.
-      const question = args.slice(1).join(" ").trim();
-      if (!question) throw new Error('zmdlogs which takes a question in words: zmdlogs which "a buff\'s applications per cast" (--top n)');
-      return whichView(question, ctx.usage, values.top !== undefined ? { top: Number(values.top) } : {});
-    }
     if (sub === "screen") {
       // Round 22 (the Estella-Akekuri report point 1): docs/accuracy-plan.md "Choosing logs" as checks, before import.
       const ids = args.slice(1);
@@ -730,9 +675,15 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     const operators = values.operator.map((o) => operatorNamed(data(), o));
     const selection = { named: args.slice(1), all: values.all, ...(values["fixtures-from"] !== undefined ? { fixturesFrom: values["fixtures-from"] } : {}) };
     const event = values.event !== undefined ? { event: new RegExp(values.event) } : {};
+    // A replay per log over --all or many fixtures: the run again under the test lock (viewlock.ts, round 35).
+    const lockKind = sub !== undefined ? viewLockKind({ sub, replaying: REPLAYING.has(sub), all: values.all, named: args.length - 1, cache: !values["no-cache"], workers: values.workers }) : null;
+    if (sub !== undefined && lockKind) {
+      const code = await lockedRerun(lockKind, sub, process.argv.slice(2));
+      if (code !== null) throw new CommandDone(code);
+    }
     // A subcommand of its own module (zmdlogs/): its run with what every view reads.
     const own = SUBCOMMANDS.find((s) => s.name === sub);
-    if (own) return own.run({ values: values as Record<string, unknown>, args: args.slice(1), data, assume, operators, selection, workers: values.workers, cache: !values["no-cache"], progress });
+    if (own) return own.run({ values: values as Record<string, unknown>, args: args.slice(1), data, assume, operators, selection, workers: values.workers, cache: !values["no-cache"], progress, usage: ctx.usage });
     if (sub === "worldtime") {
       const period = values.period !== undefined ? Number(values.period) : undefined;
       if (period !== undefined && !(period > 0)) throw new Error("zmdlogs worldtime --period takes ms (a tick series' period)");
@@ -757,10 +708,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       const without = values.without !== undefined ? { without: operatorNamed(data(), values.without) } : {};
       return [text, ...worldClockLines(data(), from * 1000, to * 1000, replayTimeStops(data(), fx, placement, replay), replay, { ...without, holds: values.holds })].join("\n");
     }
-    if (sub === "ramp") {
-      if (args.length !== 2 || !arg) throw new Error("zmdlogs ramp takes one fixture (a path or an id such as db87)");
-      return rampView(data(), readDevFixture(arg), { verbose: values.verbose, why: values.held, assume });
-    }
 
     if (sub === "clocks") {
       const named = args.slice(1);
@@ -774,15 +721,7 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       if (values.around === "break") return breakPairsView(data(), devFixtures(named.length ? { ids: named } : {}), { assume, progress });
       return clocksView(data(), devFixtures(named.length ? { ids: named } : {}), { kinds: kinds as ClockKind[], ...(values.by === "operator" ? { by: "operator" as const } : {}), rows: values.rows, json: values.json, fit: values.fit, assume, breaks: values.breaks, progress });
     }
-    if (sub === "followups") {
-      const named = args.slice(1);
-      if (values.operator.length !== 1) throw new Error("zmdlogs followups takes one --operator <op> (an id, its name or part of the id), then fixtures or --all (--trigger <regex>, --assume id=reading, --kit)");
-      if (!named.length && !values.all) throw new Error("zmdlogs followups takes fixtures (ids such as d4fb) or --all");
-      if (named.length && values.all) throw new Error("zmdlogs followups: fixtures or --all, not both");
-      const op = operatorNamed(data(), values.operator[0] as string);
-      const logs = devFixtures(named.length ? { ids: named } : { withOperators: [op] });
-      return followUpsView(data(), logs, op, { ...(values.trigger !== undefined ? { trigger: new RegExp(values.trigger) } : {}), assume, progress });
-    }
+
     if (sub === "stack") {
       const [spec, ...named] = args.slice(1);
       if (spec === undefined || (!named.length && !values.all)) throw new Error("zmdlogs stack takes owner:stack (efsim kit <operator> lists its stacks), then fixtures or --all (--at-cast <regex>, --assume id=reading)");
@@ -791,25 +730,7 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       const logs = devFixtures(named.length ? { ids: named } : { withOperators: [owner] });
       return stackView(data(), logs, owner, stack, { ...(values["at-cast"] !== undefined ? { skill: new RegExp(values["at-cast"]) } : {}), assume, progress });
     }
-    if (sub === "away") {
-      const named = args.slice(1);
-      if (!named.length && !values.all) throw new Error("zmdlogs away takes fixtures (ids such as 4d60) or --all (every verified and pending development log; --assume id=reading)");
-      if (named.length && values.all) throw new Error("zmdlogs away: fixtures or --all, not both");
-      if (values.casts) return stretchedCastsView(data(), devFixtures(named.length ? { ids: named } : {}), { ...(values.min !== undefined ? { min: Number(values.min) } : {}), progress });
-      return awayView(data(), devFixtures(named.length ? { ids: named } : {}), { assume, progress });
-    }
-    if (sub === "ends") {
-      if (args.length !== 2 || !arg) throw new Error("zmdlogs ends takes one fixture (a path or an id such as 6339; --at s, --min n, --side enemy|team, --from s, --to s, --operator op)");
-      if (values.side !== undefined && values.side !== "enemy" && values.side !== "team") throw new Error("zmdlogs ends --side takes enemy or team");
-      const num = (v: string | undefined, name: string, scale = 1) => {
-        if (v === undefined) return undefined;
-        const x = Number(v);
-        if (!Number.isFinite(x)) throw new Error(`zmdlogs ends --${name} takes a number`);
-        return x * scale;
-      };
-      const [at, min, from, to] = [num(values.at, "at", 1000), num(values.min, "min"), num(values.from, "from", 1000), num(values.to, "to", 1000)];
-      return endsView(data(), readDevFixture(arg), { operators, ...(at !== undefined ? { at } : {}), ...(min !== undefined ? { min } : {}), ...(from !== undefined ? { from } : {}), ...(to !== undefined ? { to } : {}), ...(values.side !== undefined ? { side: values.side as "enemy" | "team" } : {}) });
-    }
+
     if (sub === "instances" || sub === "control" || sub === "lanes") {
       if (args.length !== 2 || !arg) throw new Error(`zmdlogs ${sub} takes one fixture (a path or an id such as 0c14)`);
       const fx = readDevFixture(arg);
@@ -995,10 +916,7 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       return assumedCliReport(data, values.operator[0] as string, selection, { workers: values.workers, ...(values.kind !== undefined ? { kind: values.kind } : {}), ...(values.top !== undefined ? { top: Number(values.top) } : {}), cache: !values["no-cache"], assume, progress });
     }
     if (sub === "offsets") return offsetsReport(data, selection, { workers: values.workers, operators, ...(values.top !== undefined ? { top: Number(values.top) } : {}), cache: !values["no-cache"], assume, bound: values.bound, edges: values.edges, progress });
-    if (sub === "fit-build") {
-      if (args.length !== 2 || !arg || values.operator.length !== 1) throw new Error("zmdlogs fit-build takes one fixture file and one --operator <op> (--top n, --no-foods)");
-      return fitBuildReport(data(), readDevFixture(arg), values.operator[0] as string, { ...(values.top !== undefined ? { top: Number(values.top) } : {}), foods: !values["no-foods"], assume, pairs: values.pairs, levels: values.levels, skillLevels: values["skill-levels"] });
-    }
+
     if ((sub === "scales" || sub === "find-scales") && arg && op) {
       const fx = readDevFixture(arg);
       return sub === "scales" ? scalesReport(data(), fx, op) : findScalesReport(data(), fx, op);

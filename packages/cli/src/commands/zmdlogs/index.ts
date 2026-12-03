@@ -14,5 +14,14 @@ import listing from "./listing.ts";
 import raw from "./raw.ts";
 import buffs from "./buffs.ts";
 import targets from "./targets.ts";
+import which from "./which.ts";
+import list from "./list.ts";
+import fitBuild from "./fitbuild.ts";
+import ends from "./ends.ts";
+import followups from "./followups.ts";
+import away from "./away.ts";
+import ramp from "./ramp.ts";
 
-export const SUBCOMMANDS: readonly Subcommand[] = [landings, counterfactuals, record, cooldowns, candidates, holds, targets, decisions, kitLanes, listing, raw, buffs];
+// Round 35 (the backlog-after-round-34 point 1): the views moved from zmdlogs.ts since are placed in its usage where
+// they stood (zmdlogs.ts usageOf), so their place in this list doesn't move the usage text.
+export const SUBCOMMANDS: readonly Subcommand[] = [landings, counterfactuals, record, cooldowns, candidates, holds, targets, decisions, kitLanes, listing, raw, buffs, which, list, fitBuild, ends, followups, away, ramp];

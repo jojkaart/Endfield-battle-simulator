@@ -48,9 +48,14 @@ function texts(x: unknown): string[] {
 const shares = (s: Snapshots): Map<string, Shares> =>
   new Map(Object.entries(s.pending).map(([k, x]) => [k, { error: x["totals"]?.["damage"] ?? 0, matched: 1, replayOnly: 2, logOnly: -1, kinds: [{ context: "inside a cast", nature: "replay", skill: "battle", replay: 1, log: 0 }] } as Shares]));
 
+// Round 35 (the lead's point): stage labels for every key of a case, the hold-out's in both forms too, as a caller
+// that labelled it would pass them; render and stageAggregates must leave it out by isHoldoutKey.
+const stages = (s: Snapshots): accuracy.StageLabels => new Map([...Object.keys(s.pending), ...Object.keys(s.pending).map(accuracy.pairKey)].map((k) => [k, { stage: k.includes(HOLD) ? `stage_${HOLD}` : "stage_dev", unread: k.includes(HOLD) ? `param_${HOLD} 1` : "" }]));
+
 /** The printers this test runs: each gives its lines for a case. */
 const PRINTERS: Record<string, (c: { before: Snapshots; after: Snapshots }) => unknown> = {
-  render: (c) => [accuracy.render(c.before), accuracy.render(c.after)],
+  render: (c) => [accuracy.render(c.before), accuracy.render(c.after), accuracy.render(c.before, new Map(), stages(c.before)), accuracy.render(c.after, new Map(), stages(c.after))],
+  stageAggregates: (c) => [accuracy.stageAggregates(c.before, stages(c.before)), accuracy.stageAggregates(c.after, stages(c.after))],
   compare: (c) => [accuracy.compare(c.before, c.after), accuracy.compare(c.after, c.before)],
   directionSummary: (c) => accuracy.directionSummary(c.before, c.after),
   changedLogs: (c) => accuracy.changedLogs(c.before, c.after),
@@ -90,6 +95,8 @@ PRINTERS["offsetLines"] = (c) => {
   const side = (s: Snapshots, error: number, replay: number) => new Map(Object.keys(s.pending).map((k) => [k, { error, matched: 1, replayOnly: replay, logOnly: -2, kinds: [{ context: "inside a cast", nature: "replay", skill: "battle", replay, log: 0 }, { context: "after a kill", nature: "log", skill: "combo", replay: 0, log: -2 }] } as Shares]));
   return measure.offsetLines(side(c.after, -6, 0.5), split, side(c.before, 2, 3));
 };
+// Round 35 (the round-37-several-targets report point 2): the snapshots' shares, and offsetLines on them as snapshots.ts runs it.
+PRINTERS["snapshotShares"] = (c) => [accuracy.snapshotShares(c.before), accuracy.snapshotShares(c.after), measure.offsetLines(accuracy.snapshotShares(c.after), split, accuracy.snapshotShares(c.before))];
 // Round 29 (the own-buff holds report point 1): the logs whose hidden holds moved, every log of the case moved there.
 PRINTERS["holdsMovedLines"] = (c) => {
   const keys = Object.keys(c.after.pending);
@@ -106,11 +113,11 @@ const NOT_PRINTERS: Record<string, string> = {
   fitChange: "one entry's change, no key", fieldChange: "one entry's change", formatFieldChange: "one entry's change (`blind` for a hold-out)",
   sumFieldChanges: "numbers", perOperator: "by operator", readSnapshots: "reads", splitPending: "entries", allLogs: "entries",
   groupAggregates: "numbers", sharesAggregate: "numbers", operatorNames: "names", operatorLabel: "an operator", addsKeysOnly: "a boolean",
-  snapshotsAt: "reads a ref", isDescribingKey: "a boolean", pairKey: "a key", isHoldoutKey: "the test itself",
+  snapshotsAt: "reads a ref", stageLabels: "the development logs' stages from their fixtures (a hold-out never opened: isHoldoutKey; render and stageAggregates leave a labelled one out too)", isDescribingKey: "a boolean", pairKey: "a key", isHoldoutKey: "the test itself",
   logKeys: "keys for the caller, which filters them", interactLines: "development keys from moved.json (MovedRecord.moved: the hold-outs as a count)",
   isHoldoutOmittedKey: "a boolean", withoutHoldoutOmitted: "a totals record", holdoutEntry: "an entry",
   selectLogs: "refuses a hold-out", measureOptions: "options", decisionLines: "kinds and counts, no key", isSetEntry: "a boolean", isPatchEntry: "a boolean", plainReuse: "a reuse verdict: folders, never a log", movedCount: "a count", variantUndoNote: "two counts in words, no key", smallMeasure: "options in words, no key", kitReach: "kit names from a diff", teamReaches: "a boolean", readingReachLine: "assumption ids and counts, no key", decidedIn: "a boolean", decidedReachLine: "decision kinds and counts, no key", keptMeasure: "counts of answers in words, no key", measureLabel: "options in words, no key",
-  parseSet: "a constant", applySets: "a source", replacementDiff: "a diff", combinedPatch: "a diff", setsProblem: "a constant's problem",
+  parseSet: "a constant", editsArgs: "options and a diff's path", applySets: "a source", replacementDiff: "a diff", combinedPatch: "a diff", setsProblem: "a constant's problem",
   diffHunks: "a diff", hunkParts: "a diff", readingsProblem: "an assumption's problem", defaultReference: "a commit", referenceNote: "a commit",
   splitGroups: "files", exportedNames: "names", importedNames: "names", importLinks: "files", negativeControl: "the verified logs' counts",
   mixedPerHit: "the development logs its caller passes", movedCasts: "the development logs its caller passes", hitChanges: "the development logs its caller passes",

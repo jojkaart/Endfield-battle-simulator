@@ -1,10 +1,10 @@
-# Backlog after improvement round 34 (2026-12-03)
+# Backlog after improvement round 35 (2026-12-03)
 
-Task: the points of the reports round 34 read (docs/friction-done/2026-12-03-round-34.md lists them) that round 34
-didn't do. Round 33's backlog points 1–3 are carried (point 1 hit again by round 34's own `replay --sp --summary`,
-three edits in zmdlogs.ts). New: the round-36-refresh report point 4's `--pairs` half (point 4 here). The parked
-list and the Declined section are round 33's; the accuracy list adds one entry (Tower 19's shield stacks, from the
-new `gamedata stages --census`). Round 34 had every file to itself.
+Task: the points of the reports round 35 read (docs/friction-done/2026-12-03-round-35.md lists them) that round 35
+didn't do. Round 35 ran as two agents (A: scripts/, the CLI's structure, the paperwork; B: packages/logs views and
+the replay) and closed the backlog-after-round-34's points 2, 3 and 4 and every point of the four reports; only
+point 1's rest is carried (the older views' move). The parked list, the Declined section and the accuracy list are
+round 34's.
 
 A branch that closes a point adds a line under it: "Closed by <branch>, <commit>: how".
 
@@ -35,7 +35,7 @@ A branch that closes a point adds a line under it: "Closed by <branch>, <commit>
   older views' move); backlog after round 25, point 1;
   docs/friction-done/2026-11-28-round-25-friction.md point 3 (the per-subcommand parse: `--kind` means three things);
   hit again by round 27's own work (seven options added to zmdlogs' one options object; import's export file named
-  --export-file because screen's --export is a boolean); backlog after round 26, point 1; hit again by round 28's own work (four options added to zmdlogs' one options object: casts, edges, joins, skill-levels); backlog after round 27, point 1; hit again by round 29's own work (`--by-damage` and `gamedata`'s `--params` added to one options object each); backlog after round 28, point 1; docs/friction-done/2026-12-02-round-31-tangtang-last-rite-kay.md point 3 (a view's options and help: built in round 30; the per-subcommand parse is this point's); backlog after round 29, point 1; backlog after round 30, point 1; hit again by round 32's own work (casts --gaps and hits --at-breaks added to zmdlogs' one options object); backlog after round 31 point 1; hit again by round 33's own work (by-cast added to zmdlogs' one options object; round 33 moved buffs into a module); backlog after round 32 point 1; hit again by round 34 (zmdlogs replay --sp --summary: the usage string, the options object and a branch of zmdlogs.ts run); backlog after round 33, point 1.
+  --export-file because screen's --export is a boolean); backlog after round 26, point 1; hit again by round 28's own work (four options added to zmdlogs' one options object: casts, edges, joins, skill-levels); backlog after round 27, point 1; hit again by round 29's own work (`--by-damage` and `gamedata`'s `--params` added to one options object each); backlog after round 28, point 1; docs/friction-done/2026-12-02-round-31-tangtang-last-rite-kay.md point 3 (a view's options and help: built in round 30; the per-subcommand parse is this point's); backlog after round 29, point 1; backlog after round 30, point 1; hit again by round 32's own work (casts --gaps and hits --at-breaks added to zmdlogs' one options object); backlog after round 31 point 1; hit again by round 33's own work (by-cast added to zmdlogs' one options object; round 33 moved buffs into a module); backlog after round 32 point 1; hit again by round 34 (zmdlogs replay --sp --summary: the usage string, the options object and a branch of zmdlogs.ts run); backlog after round 33, point 1; backlog after round 34, point 1.
 - **Round 27:** `candidates` is a module (zmdlogs/candidates.ts); `--kind` is now checked where it is a hit kind
   (hitexport.ts HIT_RECORD_KINDS) and a skill kind (`instances`), beside `decisions`' line kinds, each by hand.
 - **Round 30:** `holds` is a module (zmdlogs/holds.ts, with `--against`); `efsim zmdlogs <view> --help` prints the
@@ -54,56 +54,15 @@ A branch that closes a point adds a line under it: "Closed by <branch>, <commit>
 - **Round 33:** `buffs` is a module (zmdlogs/buffs.ts, its usage and output the same, with the new reads/data
   lines); `by-cast` (hits --layers) joined the shared options object. Left: the older views moved one per edit and
   the per-subcommand option parse.
-
-## 2. No way to flip one batch's order in the replay
-
-- **What happened:** to find which order the game took inside a logged ms, scripts/probes/order/flip-batches.ts
-  rewrote the fixture (one operator's logged hits 1 ms earlier) and checked the fight again per frame: about an hour
-  over the development logs. An unpinned landing (a delayed hit's effect at its kit frame: Typhoeus's consumption in
-  00ae) has no logged ms, so it can't be flipped at all.
-- **Cause:** schedule.ts dueBefore's order (logged ms, the bars' loggedOrder, then the operator ID) has no override a
-  probe can reach.
-- **Suggestion:** a ReplayOptions field `orderAt?: ReadonlyMap<number, readonly string[]>` (frame → operators first)
-  passed to the timeline's dueBefore as a tie-break before the ID, so a probe flips one frame without touching the
-  fixture, unpinned landings included; flip-batches then a measure-like worker job.
-- **Needs:** packages/engine/src/timeline/schedule.ts, packages/logs/src/buffreplay.ts (ReplayOptions),
-  scripts/probes/order/flip-batches.ts; an engine timing change: `npm run smoke` and `node scripts/team-ab.ts --base
-  <ref>` (no change without the field).
-- **Why it helps:** an order question becomes a census in minutes.
-- **Round 33:** not done: the round kept to behaviour-preserving tools; a field the timeline reads in every
-  dueBefore call wants its own smoke and team-ab run.
-- **From:** docs/friction-done/2026-12-02-round-35-order.md point 2; backlog after round 33, point 2.
-
-## 3. A hit's target rule on its record (HitTarget.how "applied")
-
-- **What happened:** to learn what the applier rule moved in 7b54's assignment, round 35 added a temporary
-  env-gated stderr line inside the rule.
-- **Cause:** HitTarget.how says only `fits` / `none fits`; a hit appliedHitTargets moved carries nothing of it.
-- **Suggestion:** `how: "applied"` (or a `by` field) on HitTarget for a hit appliedHitTargets placed, printed by
-  `zmdlogs targets --against` and `hits --targets`. It changes the check's assignment record (the snapshots read the
-  assignment's targets, not `how`, but a describing field there wants a snapshots:update that shows "keys added
-  only").
-- **Needs:** packages/logs/src/targets.ts (HitTarget, assignTargets, appliedHitTargets), packages/logs/src/targetsview.ts.
-- **Why it helps:** an assignment rule's effect per hit without a debugging line.
-- **Round 33:** `zmdlogs targets --against <id>=<r>` matches two assignments' targets by kill and span and prints the
-  hits that moved (targetsview.ts matchTargets, targetsAgainst): the rest of the point.
-- **From:** docs/friction-done/2026-12-02-round-35-several-targets.md point 2 (its HitTarget.how); backlog after round 33, point 3.
-
-## 4. fit-build --pairs isn't bounded by the breakthrough table
-
-- **What happened:** the refresh round fitted a weapon level that its logged skill levels rule out (a weapon whose
-  skill levels 9/9/4 need breakthrough stage 4, levels 80–90). Round 34 bounded fit-build's own level search by
-  WeaponBreakThroughTemplateTable (@efsim/data weaponLevelBounds; the report prints "weapon levels tried: 80–90
-  (…)"), but `--pairs` (buildfit.ts buildChanges) still lists every fifth weapon level and the levels within 5 of the
-  exported one, and its weapon skill level changes don't move the bound.
-- **Cause:** buildChanges builds its own change list (round 16) apart from fitBuild's searched levels.
-- **Suggestion:** buildChanges takes the weapon level bound (weaponLevelBounds for the weapon's skill levels as each
-  change leaves them) and drops a weapon level change, or a pair of a level and a skill level change, that no stage
-  allows; the report's pairs line says how many it dropped so.
-- **Files:** packages/logs/src/buildfit.ts (buildChanges), packages/logs/src/reports.ts (fitBuildReport's pair
-  lines), tests/buildfit-levels.test.ts.
-- **Why it helps:** "one constant, many explanations" counts only builds the game allows.
-- **From:** docs/friction-done/2026-12-03-round-36-refresh.md point 4 (the --pairs search's bound).
+- **Round 35:** the per-subcommand option parse is in (command.ts Command.subcommands, commandOptions(c, global,
+  sub); a module's view parses with zmdlogs' shared options and its own, subcommand.ts sharedOptions checking only
+  against the shared ones; another view's option is refused naming its owner), and `which`, `list`, `fit-build`,
+  `ends`, `followups`, `away` and `ramp` are modules, each placed in the usage where it stood (zmdlogs.ts usageOf:
+  `efsim zmdlogs --help` byte for byte the same) and its name kept in REPLAYING / NOT_REPLAYING (their order).
+  Left: the other views (stack, clock, clocks, census, cadence, worldtime, instances, control, lanes, stops,
+  placement, statuses, bursts, stagger, differences, groups, boundaries, assumed, offsets, scales, find-scales,
+  refresh, reactions, check, import, screen, hits, timing, totals, replay, casts), a batch per round with the tools
+  docs/friction/2026-12-03-round-35-tools.md point 1 suggests (a usage cut and a per-option reader list).
 
 ## Parked
 

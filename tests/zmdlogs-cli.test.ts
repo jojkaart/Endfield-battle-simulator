@@ -8,7 +8,8 @@ import { loadGameData } from "@efsim/data";
 import { HOLDS_KEY, operatorNamed, outputDiff } from "@efsim/logs";
 import holds from "../packages/cli/src/commands/zmdlogs/holds.ts";
 import zmdlogs, { NOT_REPLAYING, REPLAYING } from "../packages/cli/src/commands/zmdlogs.ts";
-import { commandHelp, nearestNames, subcommandsWith, usageBlocks } from "../packages/cli/src/command.ts";
+import { commandHelp, commandOptions, nearestNames, optionOwners, subcommandsWith, usageBlocks } from "../packages/cli/src/command.ts";
+import { CACHED_VIEWS, LOCK_FIXTURES, viewLockKind } from "../packages/cli/src/viewlock.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 
@@ -45,6 +46,20 @@ describe("zmdlogs' own surface", () => {
     expect(commandHelp(zmdlogs, "nosuchview")).toContain("efsim zmdlogs hits");
   });
 
+  // Round 35 (the backlog-after-round-34 point 1): a view's arguments parse with zmdlogs' shared options and its own.
+  it("parses a module's view with its own options only, so two views may give one name two types", () => {
+    const c = { name: "z", options: { from: { type: "string" as const } }, subcommands: [{ name: "a", options: { kind: { type: "string" as const } } }, { name: "b", options: { kind: { type: "boolean" as const } } }] };
+    expect(commandOptions(c, { help: { type: "boolean" } }, "a")).toEqual({ help: { type: "boolean" }, from: { type: "string" }, kind: { type: "string" } });
+    expect(commandOptions(c, {}, "b")["kind"]).toEqual({ type: "boolean" });
+    expect(commandOptions(c, {}, "other")).toEqual({ from: { type: "string" } });
+    expect(() => commandOptions(c, { kind: { type: "string" } }, "b")).toThrow(/z b declares it unlike the global option/);
+    expect(optionOwners([c], "kind")).toEqual(["z a", "z b"]);
+    expect(optionOwners([zmdlogs], "why-kept")).toEqual(["zmdlogs decisions"]);
+    const r = spawnSync(process.execPath, [join(ROOT, "packages/cli/src/main.ts"), "zmdlogs", "hits", "04d4", "--why-kept"], { cwd: ROOT, encoding: "utf8" });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/zmdlogs has no option --why-kept \(zmdlogs decisions has one\)/);
+  });
+
   it("names the nearest options of a mistyped one", () => {
     expect(nearestNames("trace-kit-buff", ["trace-buff", "kit-buff", "verbose", "from"]).slice(0, 2).sort()).toEqual(["kit-buff", "trace-buff"]);
     expect(nearestNames("trace", ["trace-buff", "trace-trigger", "json"])).toEqual(["trace-buff", "trace-trigger"]);
@@ -56,11 +71,27 @@ describe("zmdlogs' own surface", () => {
   });
 });
 
+// Round 35 (the round-34-friction report point 2): a replaying view over --all or many fixtures takes the test lock.
+describe("zmdlogs' views under the test lock", () => {
+  it("takes it for a replaying view's --all or more than LOCK_FIXTURES fixtures, not from the hit cache or inside the lock", () => {
+    const o = { sub: "stops", replaying: true, all: true, named: 0, cache: true, workers: undefined, env: {} };
+    expect(viewLockKind(o)).toBe("single");
+    expect(viewLockKind({ ...o, all: false, named: LOCK_FIXTURES })).toBeNull();
+    expect(viewLockKind({ ...o, all: false, named: LOCK_FIXTURES + 1 })).toBe("single");
+    expect(viewLockKind({ ...o, replaying: false })).toBeNull();
+    expect(viewLockKind({ ...o, sub: "totals" })).toBeNull();
+    expect(viewLockKind({ ...o, sub: "totals", cache: false, workers: "3" })).toBe("job");
+    expect(viewLockKind({ ...o, env: { EFSIM_TEST_LOCK_HELD: "1" } })).toBeNull();
+    expect(viewLockKind({ ...o, env: { EFSIM_NO_TEST_LOCK: "1" } })).toBeNull();
+    for (const s of CACHED_VIEWS) expect(REPLAYING.has(s), s).toBe(true);
+  });
+});
+
 // Round 30 (the backlog after round 29 point 4): the hidden holds under two readings, the lines that differ.
 describe("zmdlogs holds --against", () => {
   it("compares the view under the run's readings and with the other reading, keyed by unit and bound", async () => {
     const data = loadGameData();
-    const run = (against: string[]) => holds.run({ values: { verbose: false, against, dropped: false, all: false }, args: ["6339"], data: () => data, assume: {}, operators: [], selection: {} as never, workers: undefined, cache: false, progress: () => undefined });
+    const run = (against: string[]) => holds.run({ values: { verbose: false, against, dropped: false, all: false }, args: ["6339"], data: () => data, assume: {}, operators: [], selection: {} as never, workers: undefined, cache: false, progress: () => undefined, usage: "" });
     const same = String(await run(["follower-reach=full"]));
     expect(same).toMatch(/^zmdlogs-63398339803e: the hidden holds under the default readings \("was"\) and with follower-reach=full \("now"\)/);
     expect(same.split("\n")[1]).toBe("  the same: the reading moves no unit and no bound of the hidden holds");

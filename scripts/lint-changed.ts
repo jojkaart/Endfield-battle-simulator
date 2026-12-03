@@ -11,7 +11,8 @@
 // buffreplay.ts` only among most of the suite, and a renamed BuffReplay member fails only the typecheck): a change to
 // BuffReplay's home, the decisions view or the helper runs them and the typecheck. Round 28: the source-scan tests
 // (fixture-data, assumption-readers, doc-links) the same way, for a change under the trees they scan. Round 30: a kit
-// file changed prints the game buffs whose applying hits or triggers changed (scripts/kit-appliers.ts, a note).
+// file changed prints the game buffs whose applying hits or triggers changed (scripts/kit-appliers.ts, a note). Round
+// 35: a file added under a lead-files family directory runs tests/lead-files.test.ts's family check.
 //
 // Usage: npm run lint:changed [-- <base-ref>]      (exit code: ESLint's, else the registry tests'; 0 when nothing changed)
 
@@ -20,6 +21,7 @@ import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { kitApplierReport } from "./kit-appliers.ts";
+import { FAMILY_DIRS } from "./lead-files.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -41,7 +43,7 @@ export function changedFiles(base: string): string[] {
  * Registry checks a change to one of these files must pass, run by lint:changed: the files (repository-relative
  * prefixes), the test file and the tests' names (vitest -t, a regular expression).
  */
-export const REGISTRY_CHECKS: readonly { readonly files: readonly string[]; readonly test: string; readonly names: string; readonly typecheck?: true }[] = [
+export const REGISTRY_CHECKS: readonly { readonly files: readonly string[]; readonly test: string; readonly names: string; readonly typecheck?: true; readonly added?: true }[] = [
   {
     files: ["packages/engine/src/assumptions.ts", "packages/engine/src/replay-assumptions.ts", "docs/design/assumptions.md"],
     test: "tests/engine-assumptions.test.ts",
@@ -78,11 +80,22 @@ export const REGISTRY_CHECKS: readonly { readonly files: readonly string[]; read
     test: "tests/doc-links.test.ts",
     names: ".",
   },
+  // Round 35 (the round-34-friction report point 4): a new file under a lead-files family directory (FAMILY_DIRS)
+  // must join a family; the test scans the directories, so `vitest related` never finds it (a 25-minute premerge).
+  {
+    files: FAMILY_DIRS.map((d) => `${d}/`),
+    test: "tests/lead-files.test.ts",
+    names: "puts every file of the family directories",
+    added: true,
+  },
 ];
 
-/** The registry checks the changed files call for (REGISTRY_CHECKS), each once. */
-export function registryChecks(changed: readonly string[]): (typeof REGISTRY_CHECKS)[number][] {
-  return REGISTRY_CHECKS.filter((c) => changed.some((f) => c.files.some((p) => f === p || f.startsWith(p))));
+/**
+ * The registry checks the changed files call for (REGISTRY_CHECKS), each once; a check marked `added` only for a file
+ * added (`added`: the files new since the merge base, untracked ones included).
+ */
+export function registryChecks(changed: readonly string[], added: readonly string[] = []): (typeof REGISTRY_CHECKS)[number][] {
+  return REGISTRY_CHECKS.filter((c) => (c.added ? added : changed).some((f) => c.files.some((p) => f === p || f.startsWith(p))));
 }
 
 /** Every file changed since the merge base with `base` (any kind), and the untracked ones. */
@@ -91,10 +104,16 @@ function changedAny(base: string): string[] {
   return [...git("diff", "--name-only", "--diff-filter=d", from).split("\n"), ...git("ls-files", "--others", "--exclude-standard").split("\n")].map((l) => l.trim()).filter(Boolean);
 }
 
+/** The files added since the merge base with `base` (committed or not), and the untracked ones. */
+function addedFiles(base: string): string[] {
+  const from = git("merge-base", base, "HEAD").trim();
+  return [...git("diff", "--name-only", "--diff-filter=A", from).split("\n"), ...git("ls-files", "--others", "--exclude-standard").split("\n")].map((l) => l.trim()).filter(Boolean);
+}
+
 function main(argv: string[]): number {
   const lint = lintMain(argv);
   const changed = changedAny(argv[0] ?? "main");
-  const checks = registryChecks(changed);
+  const checks = registryChecks(changed, addedFiles(argv[0] ?? "main"));
   let status = lint;
   // Round 30 (the round-31 Liino report point 1): a kit file's game buffs that gained or lost an applier (a note: the
   // log check reads a game buff's appliers, so a log-only correction takes a kit buff of its own).

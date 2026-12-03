@@ -52,3 +52,12 @@ placeWith, killing twins in enginecheck.ts fightTotals, and the several-targets 
   against the answer cache's base.
 - `zmdlogs totals --all --side log --several` ranked the instances directly. `zmdlogs targets` and `casts --choices`
   showed the assignment and the twin rules per hit.
+
+## Outcome (round 35)
+
+- 1 (The twin rules are one-line conditions inside placeWith, a shared hot file): done (73c93e5, 0e1227b): agent B:
+  packages/logs/src/twins.ts, ten TwinRules of named conditions; `zmdlogs casts --choices` prints a hit's twin miss
+  (the rules whose reach held, the conditions that failed); identity "a move".
+- 2 (snapshots:update calls a fight worse without saying it was only an offset undone): done (e41aaea):
+  snapshots:update prints measure's offsetLines on the snapshots' own shares (accuracy.ts snapshotShares, the
+  development logs only); offsetLines words it without kinds too.

@@ -1,10 +1,12 @@
 // A zmdlogs subcommand in a module of its own (round 25, the backlog's point 1 carried since round 22: every view of
 // `efsim zmdlogs` meant three edits in commands/zmdlogs.ts, a usage block, an entry in the one options object and a
 // branch of its one `run`). A subcommand module declares its usage lines, its options, whether it replays the kits
-// (REPLAYING: --assume goes to its replay) and its run; zmdlogs/index.ts lists them, and commands/zmdlogs.ts appends
-// their usage, merges their options (one declared unlike another's of the same name throws when the CLI loads, so
-// two views can't share a name silently) and hands them the arguments. The older views are still branches of
-// zmdlogs.ts; each moves here on its own, its usage and output the same (tests/zmdlogs-cli.test.ts).
+// (REPLAYING: --assume goes to its replay) and its run; zmdlogs/index.ts lists them, and commands/zmdlogs.ts places
+// their usage, lists them as its Command.subcommands (cli.ts parses a view's arguments with zmdlogs' shared options
+// and that view's own: since round 35, the backlog-after-round-34 point 1, two views may give one name two types;
+// one declared unlike zmdlogs' shared option of that name throws when the CLI loads) and hands them the arguments.
+// The older views are still branches of zmdlogs.ts; each moves here on its own, its usage and output the same
+// (tests/zmdlogs-cli.test.ts).
 
 import type { ParseArgsOptionsConfig } from "node:util";
 import type { GameData } from "@efsim/engine";
@@ -13,7 +15,7 @@ import type { ValuesOf } from "../../command.ts";
 
 /** What a subcommand's run gets: its own options' values, and what zmdlogs.ts has read for every view already. */
 export interface SubcommandContext<V> {
-  /** The subcommand's options' values (typed from its declaration; zmdlogs' other options are there too, untyped). */
+  /** The subcommand's options' values (typed from its declaration; zmdlogs' shared options are there too, untyped). */
   readonly values: V;
   /** The positionals after the subcommand's name (fixtures, ids). */
   readonly args: readonly string[];
@@ -31,6 +33,8 @@ export interface SubcommandContext<V> {
   readonly cache: boolean;
   /** A line on stderr. */
   readonly progress: (line: string) => void;
+  /** The whole usage text (efsim's; `which` reads zmdlogs' entries in it). */
+  readonly usage: string;
 }
 
 export interface Subcommand {
@@ -55,20 +59,17 @@ export function subcommand<const O extends ParseArgsOptionsConfig>(c: {
 }
 
 /**
- * zmdlogs' options with the subcommands' merged in: a name declared again must be declared the same (the shared
- * --operator, --from), else this throws naming both, when the CLI loads (tests/zmdlogs-cli.test.ts loads it).
+ * zmdlogs' shared options, checked against the subcommands': a subcommand's option of a shared name must be declared
+ * the same (--operator, --from: zmdlogs.ts reads some for every view before its run), else this throws naming both,
+ * when the CLI loads (tests/zmdlogs-cli.test.ts loads it). Two subcommands' options of one name may differ: each view
+ * is parsed with its own (Command.subcommands, round 35).
  */
-export function mergedOptions<const O extends ParseArgsOptionsConfig>(base: O, subs: readonly Subcommand[]): O {
-  const out: ParseArgsOptionsConfig = { ...base };
-  const owner = new Map<string, string>(Object.keys(base).map((k) => [k, "zmdlogs"]));
+export function sharedOptions<const O extends ParseArgsOptionsConfig>(base: O, subs: readonly Subcommand[]): O {
   for (const s of subs) {
     for (const [name, def] of Object.entries(s.options)) {
-      const was = out[name];
-      if (was && JSON.stringify(was) !== JSON.stringify(def)) throw new Error(`zmdlogs ${s.name}: option --${name} is declared unlike ${owner.get(name)}'s (${JSON.stringify(def)} vs ${JSON.stringify(was)}): pick another name`);
-      out[name] = def;
-      if (!owner.has(name)) owner.set(name, `zmdlogs ${s.name}`);
+      const was = base[name];
+      if (was && JSON.stringify(was) !== JSON.stringify(def)) throw new Error(`zmdlogs ${s.name}: option --${name} is declared unlike zmdlogs's shared one (${JSON.stringify(def)} vs ${JSON.stringify(was)}): pick another name`);
     }
   }
-  // The subcommands' own options are typed in their modules; zmdlogs.ts' run sees its own.
-  return out as O;
+  return base;
 }

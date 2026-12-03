@@ -38,7 +38,7 @@
 //             (scratch/measure/<time>/: every log, no --assume, --variant, --patch, --set or --live; it writes
 //             measured-code.json, the code's key as codeKeyAt gives it), skipping the pending logs' step, most of the
 //             run (round 26, backlog after round 25 point 5). Refused at once when the tree's code isn't the
-//             measure's; the examples, kits and verified logs' suites still run, and the verified logs' file they write
+//             measure's, test files aside (tests/**/*.test.ts, not tests/helpers/: notMeasured, round 35); the examples, kits and verified logs' suites still run, and the verified logs' file they write
 //             must equal the measure's byte for byte. `npm run snapshots:update -- --from-measure scratch/measure/<time>`
 
 import { createHash } from "node:crypto";
@@ -47,7 +47,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFile
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { addedKeysOnly, allLogs, changedLogs, readSnapshots, snapshotsAt } from "./accuracy.ts";
+import { addedKeysOnly, allLogs, changedLogs, readSnapshots, snapshotShares, snapshotsAt } from "./accuracy.ts";
 import { doneJob, type Runner } from "./done-line.ts";
 import { GAVE_UP, runLockedAsync, testLockFile } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
@@ -175,6 +175,24 @@ const WATCH_MS = 20_000;
 
 /** The file holding the queued code's key, passed to the run under the lock (too long for an environment variable). */
 const QUEUED_ENV = "EFSIM_SNAPSHOTS_CODE_FILE";
+
+/**
+ * The paths --from-measure's comparison leaves out (round 35, the round-37-one-sided report point 1: committing the test
+ * that pins a measured case refused the measure, and a full run went through the queue again): a test file
+ * (`tests/**\/*.test.ts`) changes nothing a measure computes, which is the replay's, from packages/ and fixtures/.
+ * tests/helpers/ and the other non-test files under tests/ (logverdicts.ts, snapshot.ts, slow/pending.ts: what the
+ * snapshot tests import) still count; the verified logs' file the suites write is compared with the measure's byte for
+ * byte anyway.
+ */
+export const notMeasured = (p: string) => /^tests\/(?!helpers\/).*\.test\.ts$/.test(p);
+/** notMeasured's paths in words, for the refusal. */
+const NOT_MEASURED_WORDS = "test files (tests/**/*.test.ts, not tests/helpers/)";
+
+/** The paths whose code differs between a measure's code and the tree's, notMeasured's left out (codeMoved's form). */
+export function measureMoved(measured: Pick<ReturnType<typeof codeKey>, "paths">, now: Pick<ReturnType<typeof codeKey>, "paths">): string[] {
+  const kept = (m: ReadonlyMap<string, string>) => new Map([...m].filter(([p]) => !notMeasured(p)));
+  return codeMoved({ paths: kept(measured.paths) }, { paths: kept(now.paths) });
+}
 
 /** The record a complete measure leaves beside its snapshot files (measure.ts writes it): the code it measured, as codeKeyAt gives it. */
 export const MEASURED_CODE = "measured-code.json";
@@ -313,6 +331,11 @@ async function regenerate(costs: boolean, ref: string, run: Runner, onKill: (f: 
   await run(["node", "scripts/accuracy.ts", "--compare", ref]);
 
   const [before, after] = [snapshotsAt(ref), readSnapshots()];
+  // A "worse:" fight that is only an offset undone says so (round 35, the round-37-several-targets report point 2:
+  // 7b54 and 9c6e read as regressions until an earlier measure's line was found): measure's offsetLines on the
+  // snapshots' share keys, development logs only (snapshotShares). Imported here: measure.ts imports this module.
+  const { offsetLines } = await import("./measure.ts");
+  for (const l of offsetLines(snapshotShares(after), after.split, snapshotShares(before))) process.stdout.write(`${l}\n`);
   // Entries that only gained totals keys (a describing key: round 16's `share operator <id>`), no value moved.
   const added = addedKeysOnly(before, after);
   if (added.logs) process.stdout.write(`snapshots: keys added only in ${added.logs} log(s), no existing value moved there: ${[...added.kinds].map(([k, n]) => `${k} ×${n}`).join(", ")}\n`);
@@ -360,11 +383,13 @@ async function main(argv: string[]): Promise<number> {
       return 2;
     }
     const now = codeKey();
-    if (now.key !== m.key) {
-      process.stderr.write(`snapshots: --from-measure: the measure's code (${m.commit.slice(0, 9)}) isn't the tree's (${codeMoved(m, now).join(", ")}): measure this tree, or run snapshots:update without it\n`);
+    const moved = now.key === m.key ? [] : measureMoved(m, now);
+    if (moved.length) {
+      process.stderr.write(`snapshots: --from-measure: the measure's code (${m.commit.slice(0, 9)}) isn't the tree's (${moved.join(", ")}; ${NOT_MEASURED_WORDS} don't count): measure this tree, or run snapshots:update without it\n`);
       process.stdout.write("EFSIM-DONE snapshots fail\n");
       return 2;
     }
+    if (now.key !== m.key) process.stderr.write(`snapshots: --from-measure: the tree differs from the measure's code only in ${NOT_MEASURED_WORDS}: taken\n`);
     if (testLockFile()) process.stderr.write(`snapshots: --from-measure ${relative(ROOT, measured)}: the measure's code is this tree's; the pending logs' step skipped (its files from the measure)\n`);
   }
   // The whole run under the lock, once: this script again, with EFSIM_TEST_LOCK_HELD=1 (testLockFile is then undefined).

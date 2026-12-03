@@ -277,8 +277,13 @@ export interface BuildChange {
  * median of logged ÷ reading). How many land within BUILD_PAIR_TOLERANCE says whether one constant has many
  * explanations (04d4's Snowshine ×0.9624: 46 pairs), decided or not by the logs. ATK only: a change that moves a crit
  * or DMG line reads as no change here.
+ *
+ * `weaponLevels` (round 35, the backlog-after-round-34 point 4): the weapon levels a set of weapon skill levels allows
+ * (weaponLevelsAllowed: the breakthrough table's stages). A single or a pair that changes the weapon and leaves it at a
+ * level its skill levels as the change leaves them don't allow is dropped, and counted in `dropped`; a change that
+ * leaves the weapon alone never is, nor one whose skill levels no table bounds.
  */
-export function buildChanges(data: GameData, base: Build, target: number, tolerance = BUILD_PAIR_TOLERANCE): { readonly singles: readonly BuildChange[]; readonly pairs: readonly BuildChange[]; readonly tried: { readonly singles: number; readonly pairs: number } } {
+export function buildChanges(data: GameData, base: Build, target: number, tolerance = BUILD_PAIR_TOLERANCE, weaponLevels?: (skillLevels: readonly number[]) => readonly number[] | undefined): { readonly singles: readonly BuildChange[]; readonly pairs: readonly BuildChange[]; readonly tried: { readonly singles: number; readonly pairs: number }; readonly dropped: { readonly singles: number; readonly pairs: number } } {
   const atk = (b: Build) => computeStats(data, b).atk.total;
   const a0 = atk(base);
   type Change = { what: string; apply: (b: Build) => Build };
@@ -308,11 +313,26 @@ export function buildChanges(data: GameData, base: Build, target: number, tolera
     }
   };
   const near = (r: number | null): r is number => r !== null && Math.abs(r - target) <= tolerance;
+  const allowed = new Map<string, readonly number[] | undefined>();
+  // A changed weapon at a level its skill levels' stages rule out (the build as read is never judged).
+  const ruledOut = (b: Build): boolean => {
+    if (!weaponLevels || !b.weapon || b.weapon === base.weapon) return false;
+    const key = b.weapon.skillLevels.join("/");
+    if (!allowed.has(key)) allowed.set(key, weaponLevels(b.weapon.skillLevels));
+    const levels = allowed.get(key);
+    return levels !== undefined && levels.length > 0 && !levels.includes(b.weapon.level);
+  };
   const singles: BuildChange[] = [];
   const pairs: BuildChange[] = [];
   let tried = 0;
+  const dropped = { singles: 0, pairs: 0 };
   for (const c of changes) {
-    const r = ratioOf(c.apply(base));
+    const b = c.apply(base);
+    if (ruledOut(b)) {
+      dropped.singles++;
+      continue;
+    }
+    const r = ratioOf(b);
     if (near(r)) singles.push({ what: c.what, ratio: r });
   }
   for (let i = 0; i < changes.length; i++) {
@@ -322,10 +342,20 @@ export function buildChanges(data: GameData, base: Build, target: number, tolera
       const field = (what: string) => (what.startsWith("level ") ? "level" : what.replace(/ \S+$/, ""));
       if (field(x.what) === field(y.what) || (x.what.startsWith("gear ") && x.what.split(" ")[1] === y.what.split(" ")[1])) continue;
       tried++;
-      const r = ratioOf(y.apply(x.apply(base)));
+      const b = y.apply(x.apply(base));
+      if (ruledOut(b)) {
+        dropped.pairs++;
+        continue;
+      }
+      const r = ratioOf(b);
       if (near(r)) pairs.push({ what: `${x.what} + ${y.what}`, ratio: r });
     }
   }
   const byFit = (a: BuildChange, b: BuildChange) => Math.abs(a.ratio - target) - Math.abs(b.ratio - target);
-  return { singles: singles.sort(byFit), pairs: pairs.sort(byFit), tried: { singles: changes.length, pairs: tried } };
+  return { singles: singles.sort(byFit), pairs: pairs.sort(byFit), tried: { singles: changes.length, pairs: tried }, dropped };
+}
+
+/** The weapon levels a weapon's skill levels allow in a fixture's game version (weaponLevelBounds; buildChanges's `weaponLevels`). */
+export function weaponLevelsAllowed(fx: LogFixture, weaponId: string): (skillLevels: readonly number[]) => readonly number[] | undefined {
+  return (skillLevels) => readsIn(fx, () => weaponLevelBounds("rmxlinux", weaponId, skillLevels))?.levels;
 }

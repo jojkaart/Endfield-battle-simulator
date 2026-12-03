@@ -45,3 +45,12 @@ Task: rank the replay-only "no cast" and log-only "no landing" landings by cause
 - `zmdlogs followups --all --operator <op> --trigger <id>` gave each trigger landing against its event, enough to see
   the explosions' and lasers' lateness by neighbouring stop.
 - The measure's answer cache made the base free.
+
+## Outcome (round 35)
+
+- 1 (snapshots:update --from-measure refused after a commit that only added a test): done (e41aaea): a test file
+  under tests/ (not tests/helpers/) no longer counts as code for --from-measure's check (snapshots.ts measureMoved);
+  the refusal names the exempt paths.
+- 2 (A one-sided row says "stop" but not where the stop lies against it and its twin): done (a99a25c): agent B: a
+  stop-flagged row carries `stop {start, end, owner, kind, skill?, at}` and its twin `stopAt`; the totals --json
+  usage names them (agent A).

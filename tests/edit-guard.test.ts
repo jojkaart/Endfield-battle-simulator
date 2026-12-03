@@ -4,12 +4,13 @@
 // a doc) and scripts/bash-guard.ts (the hook that refuses the forms).
 import { describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chained, commitMessageFile, refusal, refusalText, staleMessage } from "../scripts/bash-guard.ts";
 import { damagedDocs, damagedText } from "../scripts/check-links.ts";
-import { applyEdits, parseEdits } from "../scripts/edit.ts";
+import { applyEdits, editsDiff, parseEdits } from "../scripts/edit.ts";
+import { editsArgs } from "../scripts/measure.ts";
 
 const B = "`";
 
@@ -85,6 +86,34 @@ describe("scripts/edit.ts", () => {
     // A replacing block still needs its closer.
     expect(() => parseEdits("@@@ a.md\n<<<<<<<\nx\n=======\ny\n@@@ b.md")).toThrow(/inside the block/);
   });
+
+  // Round 35 (the round-37-stage report point 2): an edits file as a diff, nothing written; measure's options take it.
+  it("makes a diff git apply takes from an edits file, a new file included, the files read untouched", () => {
+    const dir = mkdtempSync(join(tmpdir(), "edits-diff-"));
+    const files: Record<string, string> = { "src/a.ts": "const A = 1;\nconst B = `x`;\n", "src/c.ts": "keep\n" };
+    const read = (p: string) => files[p];
+    const edits = ["@@@ src/a.ts", "<<<<<<<", "const B = `x`;", "=======", "const B = `y`;", "const C = 3;", ">>>>>>>", "@@@ new src/n.ts", "<<<<<<< end", "new file", ""].join("\n");
+    const r = editsDiff(edits, read, dir);
+    expect(r.errors).toEqual([]);
+    expect(r.diff).toMatch(/^diff --git a\/src\/a\.ts b\/src\/a\.ts\n--- a\/src\/a\.ts\n\+\+\+ b\/src\/a\.ts\n@@ /);
+    expect(r.diff).toContain("diff --git a/src/n.ts b/src/n.ts\nnew file mode 100644\n--- /dev/null\n+++ b/src/n.ts\n");
+    for (const [p, t] of Object.entries(files)) {
+      mkdirSync(join(dir, "src"), { recursive: true });
+      writeFileSync(join(dir, p), t);
+    }
+    writeFileSync(join(dir, "x.diff"), r.diff);
+    expect(spawnSync("git", ["apply", "x.diff"], { cwd: dir, encoding: "utf8" }).stderr).toBe("");
+    expect([readFileSync(join(dir, "src/a.ts"), "utf8"), readFileSync(join(dir, "src/n.ts"), "utf8")]).toEqual(["const A = 1;\nconst B = `y`;\nconst C = 3;\n", "new file\n"]);
+    expect(editsDiff("@@@ src/a.ts\n<<<<<<<\nnot there\n=======\ny\n>>>>>>>\n", read, dir).errors[0]).toMatch(/doesn't match/);
+    // measure --variant-edits / --patch-edits: the option becomes --variant-patch / --patch with the diff's path.
+    const ef = join(dir, "edits-1.txt");
+    writeFileSync(ef, edits);
+    const out = editsArgs(["--logs", "c28e", "--variant-edits", ef, `--patch-edits=${ef}`], read, join(dir, "patches"));
+    expect(out.slice(0, 3)).toEqual(["--logs", "c28e", "--variant-patch"]);
+    expect(out[4]).toBe("--patch");
+    expect(readFileSync(out[3] as string, "utf8")).toBe(r.diff);
+    expect(() => editsArgs(["--patch-edits"], read, dir)).toThrow(/takes an edits file/);
+  });
 });
 
 describe("a shell substitution's damage in a doc", () => {
@@ -120,6 +149,12 @@ describe("scripts/bash-guard.ts", () => {
     // A sed insertion the harness's worktree check refuses (round 15): the refusal names the Edit tool first.
     expect(refusal("sed -i '288a\\ a new line' packages/logs/src/x.ts")).toMatch(/a sed insertion .*the Edit tool/);
     expect(refusal("sed -i 's/a/b/' packages/logs/src/x.ts")).toBeUndefined();
+    // Round 35 (the round-34-friction report point 3): beside another expression with a `|`, at $ or a /regex/.
+    expect(refusal("sed -i -e '8s|a|b|' -e '108a\\  expect(1);' tests/kit-kay.test.ts")).toMatch(/a sed insertion/);
+    expect(refusal("sed -i '$a\\ last' a.ts")).toMatch(/a sed insertion/);
+    expect(refusal("sed -i '/^import/i\\ first' a.ts")).toMatch(/a sed insertion/);
+    expect(refusal("sed -i 's/x/a\\/b/; s|c|d|' a.ts")).toBeUndefined();
+    expect(refusal("sed -n '8,12p' a.ts")).toBeUndefined();
   });
 
   it("lets a backtick in single quotes or escaped through", () => {

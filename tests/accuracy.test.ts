@@ -4,7 +4,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { addedKeysOnly, addsKeysOnly, changedLogs, compare, direction, directionSummary, fieldChange, formatFieldChange, groupOf, operatorNames, perOperator, readSnapshots, readSplit, regrouped, render, ROOT, SCOREBOARD, sharesCompare, type Entry, type Snapshots } from "../scripts/accuracy.ts";
+import { addedKeysOnly, addsKeysOnly, changedLogs, compare, direction, directionSummary, fieldChange, formatFieldChange, groupOf, operatorNames, perOperator, readSnapshots, readSplit, regrouped, render, ROOT, SCOREBOARD, sharesCompare, stageAggregates, stageLabels, type Entry, type Snapshots } from "../scripts/accuracy.ts";
 
 // Round 18 (the status-pairing report points 1 and 4): a reclassification apart from a code change, the shares' change
 // per group, and a group read from the entry's describing key.
@@ -34,7 +34,8 @@ describe("accuracy --compare --regroup and the shares' change", () => {
 
 describe("accuracy scoreboard", () => {
   it("is what the log verdict snapshots give (after a snapshot change: npm run accuracy, or npm run snapshots:update)", async () => {
-    expect(readFileSync(join(ROOT, SCOREBOARD), "utf8")).toBe(render(readSnapshots(), await operatorNames()));
+    const s = readSnapshots();
+    expect(readFileSync(join(ROOT, SCOREBOARD), "utf8")).toBe(render(s, await operatorNames(), await stageLabels(s)));
   });
 
   it("puts every pending log in one group: development, hold-out, or imported before the split", () => {
@@ -81,6 +82,28 @@ describe("the fit measure (direction)", () => {
     const text = render({ verified: {}, pending: { "pending/zmdlogs-d.json": e(-2, 5, -1), "holdout/zmdlogs-h.json": e(1, 0.5, 0) }, split });
     expect(text).toMatch(/^\| Development \(.*\) \| 1 \| 2\.0% \| 5\.0% \| 1\.0% \| 1 \|$/m);
     expect(text).toMatch(/^\| Hold-out \(.*\) \| 1 \| 1\.0% \| 0\.5% \| 0\.0% \| 0 \|$/m);
+  });
+
+  // Round 35 (the lead's point): the development logs by stage; a hold-out, even labelled, never counted.
+  it("tables the development logs by stage: fights, mean |error|, signed mean, the worst fight, the unread params", () => {
+    const split = { development: new Set(["zmdlogs-aaaa01", "zmdlogs-bbbb02", "zmdlogs-cccc03"]), holdout: new Set(["zmdlogs-dddd04"]) };
+    const e = (damage: number): Entry => ({ op: counts(1, 0), totals: { damage } });
+    const s: Snapshots = { verified: {}, pending: { "pending/zmdlogs-aaaa01.json": e(4), "pending/zmdlogs-bbbb02.json": e(-6), "pending/zmdlogs-cccc03.json": e(1), "holdout/zmdlogs-dddd04.json": e(50) }, split };
+    const stages = new Map([
+      ["pending/zmdlogs-aaaa01.json", { stage: "tower", unread: "shieldstack 3" }],
+      ["pending/zmdlogs-bbbb02.json", { stage: "tower", unread: "shieldstack 3" }],
+      ["pending/zmdlogs-cccc03.json", { stage: "eny_x", unread: "" }],
+      ["pending/zmdlogs-dddd04.json", { stage: "tower", unread: "shieldstack 3" }],
+    ]);
+    expect(stageAggregates(s, stages)).toEqual([
+      { stage: "tower", fights: 2, meanAbs: 5, meanSigned: -1, worst: { log: "bbbb", error: -6 }, unread: "shieldstack 3" },
+      { stage: "eny_x", fights: 1, meanAbs: 1, meanSigned: 1, worst: { log: "cccc", error: 1 }, unread: "" },
+    ]);
+    const text = render(s, new Map(), stages);
+    expect(text).toContain("| tower | 2 | 5.0% | -1.0% | bbbb -6.0% | shieldstack 3 |");
+    expect(text).toContain("| eny_x | 1 | 1.0% | +1.0% | cccc +1.0% | - |");
+    expect(text).not.toContain("dddd");
+    expect(render(s)).not.toContain("## By stage");
   });
 
   it("counts hold-out logs only by group, and names the others", () => {

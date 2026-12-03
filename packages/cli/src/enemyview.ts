@@ -11,7 +11,7 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { loadNumberShieldRules, NUMBER_SHIELD_BUFFS, parseJsonExact, readTable, sourceDir, STAGE_SP_KEYS, STAGE_STATUS_BUFFS } from "@efsim/data";
+import { loadNumberShieldRules, NUMBER_SHIELD_BUFFS, parseJsonExact, readTable, sourceDir, sourceFilesNamed, STAGE_SP_KEYS, STAGE_STATUS_BUFFS } from "@efsim/data";
 import { Attr, type GameData } from "@efsim/engine";
 import { devFixtures, fixtureStageOf, missingEnemyFacts, readDevFixture, stageParamReads, unreadStageParams, type LogFixture } from "@efsim/logs";
 import { filesNamed, whoMentions } from "./gamedata.ts";
@@ -279,6 +279,10 @@ export function enemyView(data: GameData, arg: string): string {
   if (short) {
     const named = filesNamed(short);
     out.push(`  ${named.length} file(s) with "${short}" in their name${named.length ? `: ${named.slice(0, 12).join(", ")}${named.length > 12 ? ", …" : ""}` : ""}`);
+    // Round 35 (the round-37-stage report point 1): the source's files of that name not fetched, counted from its
+    // tree (none of the counts above sees them), with the tables.json globs that fetch them.
+    const source = sourceFilesNamed(short);
+    if (source?.unfetched.length) out.push(`  ${source.unfetched.length} more in the source, not fetched (no count above reads them): ${source.globs.slice(0, 6).join(", ")}${source.globs.length > 6 ? `, … ${source.globs.length - 6} more glob(s)` : ""} (packages/data/tables.json, data/README.md "Adding a table"; node scripts/data-ls.ts ${short} lists them): a stage lead that needs them asks for the glob first`);
   }
   return out.join("\n");
 }

@@ -6,7 +6,7 @@
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { loadGameData, withKitFiles } from "@efsim/data";
-import { commandHelp, commandName, commandOptions, nearestNames, subcommandOptions, subcommandsWith, trackReads, unreadOptions, usageText, withDeclaredNegatives, type CommandContext } from "./command.ts";
+import { CommandDone, commandHelp, commandName, commandOptions, nearestNames, optionOwners, subcommandOptions, subcommandsWith, trackReads, unreadOptions, usageText, withDeclaredNegatives, type CommandContext } from "./command.ts";
 import { COMMANDS } from "./commands/index.ts";
 import { GLOBAL_NOTES, GLOBAL_OPTIONS } from "./commands/shared.ts";
 import { setWorkerKitFiles } from "./rulespool.ts";
@@ -18,7 +18,9 @@ async function main(argv: string[]): Promise<number> {
   const cmd = COMMANDS.find((c) => c.name === name);
   if (name !== undefined && !cmd) throw new Error(`unknown command ${name}\n\n${USAGE}`);
   let parsed: ReturnType<typeof parseArgs<{ args: string[]; allowPositionals: true; allowNegative: true; options: typeof GLOBAL_OPTIONS; tokens: true }>>;
-  const options = cmd ? commandOptions(cmd, GLOBAL_OPTIONS) : GLOBAL_OPTIONS;
+  // The subcommand named after the command's name (`efsim zmdlogs hits …`): its own options join the parse.
+  const sub = cmd ? commandName(argv.slice(argv.indexOf(cmd.name) + 1), {}) : undefined;
+  const options = cmd ? commandOptions(cmd, GLOBAL_OPTIONS, sub) : GLOBAL_OPTIONS;
   try {
     parsed = parseArgs({ args: argv, allowPositionals: true, allowNegative: true, options, tokens: true }) as typeof parsed;
   } catch (e) {
@@ -26,10 +28,9 @@ async function main(argv: string[]): Promise<number> {
     const m = e instanceof Error ? /Unknown option '--?([^']+)'/.exec(e.message) : null;
     if (!m) throw e;
     const given = m[1] as string;
-    const owners = COMMANDS.filter((c) => given in c.options).map((c) => c.name);
+    const owners = optionOwners(COMMANDS, given).filter((o) => o !== `${name} ${sub}`);
     // The nearest names (round 30, the round-31 Tangtang report point 3): the subcommand's own first (its usage
     // lines' options), then the command's.
-    const sub = cmd ? commandName(argv.slice(argv.indexOf(cmd.name) + 1), {}) : undefined;
     const own = cmd && sub ? subcommandOptions(cmd, sub).filter((o) => o in options) : [];
     const near = [...new Set([...nearestNames(given, own, 3), ...nearestNames(given, Object.keys(options))])].slice(0, 4);
     const help = cmd ? `efsim ${cmd.name}${sub && own.length ? ` ${sub}` : ""} --help lists its options` : "efsim --help lists each command's";
@@ -83,6 +84,10 @@ main(process.argv.slice(2)).then(
     process.exitCode = code;
   },
   (error: unknown) => {
+    if (error instanceof CommandDone) {
+      process.exitCode = error.code;
+      return;
+    }
     process.stderr.write(`efsim: ${error instanceof Error ? error.message : String(error)}\n`);
     process.exitCode = 1;
   },
