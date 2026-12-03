@@ -38,10 +38,15 @@ test), 6339's Laevatain cast head.
   shields (effects applied at 0 damage), the shielded-targets reading's case. Split (a)/(b) of the lead's 1.91% cast
   tails: (a) model error 1.62 points (9c6e's burst, fixed), (b) whiff 0; the 0.29% left undecided.
 
-**Scoreboard** (snapshots:update at 65cd791, docs/accuracy.md): several targets plain 81.8 → 81.3%, mismatch 7.9 →
-8.0%, mean |damage error| 4.9 → 4.3% (6339 worse 0.2 → 7.2%, "offset undone": its one-sided gross 13.9 → 8.2%; 9c6e
-mixed); replay-only 4.62 → 3.00%, log-only 1.92 → 0.97%. Verified, development, hold-out and earlier rows unchanged.
-No smoke or team-ab: both changes are in the log check (packages/logs), no kit or timeline file.
+**Scoreboard** (snapshots:update after merging main c0e561e, the stages agent's record values in, docs/accuracy.md):
+several targets plain 81.8 → 81.3%, mismatch 7.9 → 8.0%, mean |damage error| 4.9 → 4.1% (6339 worse −0.3 → +6.1%,
+"offset undone": its one-sided gross 13.9 → 8.2%; 9c6e mixed); replay-only 4.62 → 3.00%, log-only 1.92 → 0.97%.
+Verified, development, hold-out and earlier rows unchanged. No smoke or team-ab: both changes are in the log check
+(packages/logs), no kit or timeline file.
+
+**Speed.** The spent-stack search first ran on every Power Shot without a burst and found nothing under kill-gaps
+`there` (9c6e's replay 14.7 → 68.7 s; premerge's 9c6e tests timed out): it now runs only after an enemy-away stretch
+and from the casts before its end (9c6e 18.7 s against main's 11.6 s).
 
 **Dropped.** docs/tried/2026-12-03-debuff-reader-death-target.diff: Si's Inksoul only at the death of the slug her last
 logged applying hit is on. 7b54's 25.77 s burst stays (its 24.81 s hitless press is Move 2, which pulls the Inksoul

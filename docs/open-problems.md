@@ -101,8 +101,8 @@ docs/journal/2026-12-03-13-round-38-several-targets-missed-shots-for-spent-arrow
   spent stack; 9c6e damage 10.7 → 0.3%). Her other logs: scripts/probes/typhoeus/power-without-burst.ts lists every
   Power Shot whose burst the log lacks; the one left is 543f 46.73 s (below).
 - **6339 19.91 s Si Inksoul burst twin (5.8%): fixed** (the journal entry): one recorded burst on two slugs takes one
-  landing (landingpairs.ts recordedTwins) and counts per logged hit (enginecheck.ts fightTotals). 6339's damage 0.2 →
-  7.2%: the log-only twin had offset the replay-only landings below.
+  landing (landingpairs.ts recordedTwins) and counts per logged hit (enginecheck.ts fightTotals). 6339's damage −0.3 →
+  +6.1% (with main's round-38 record values): the log-only twin had offset the replay-only landings below.
 - **The per-hit whiff test** (the owner, 2026-12-03: a replay-only hit is a whiff only when the effects its kit
   attaches to it are absent from the log; present, it landed and only its damage line is missing; no testable effect
   of its own, undecided). Over the five fights' replay-only rows after both fixes (scratch tabulation of `zmdlogs
