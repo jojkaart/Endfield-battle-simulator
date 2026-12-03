@@ -99,7 +99,7 @@ status the replay didn't deal near the logged hit (none within 5 s)" 1.04% log-o
 were read as these aggregates only; every instance below is a development log's (`zmdlogs totals --all --kinds
 --json`, `decisions --all --kind TAILKEPT`).
 
-1. **Fixed: a physical status that killed the enemy, its skill's own hit unlogged** (TODO-JOURNAL). All five
+1. **Fixed: a physical status that killed the enemy, its skill's own hit unlogged** (docs/journal/2026-12-03-03-round-36-error-kinds-killing-statuses-final-strike-twins.md). All five
    development instances of the status kind are a Lift, Knock Down, Crush or Breach at the log's last ms (or a
    killGaps stretch's start) with no hit of the skill that dealt it: c703 132.58 s (the Endministrator's battle skill,
    −2.29% of the total), 1b17 149.63 s (−0.66%), d572 158.90 s (Rossi's sequence 2, −0.16%), a9d7 275.51 s (with
@@ -114,7 +114,7 @@ were read as these aggregates only; every instance below is a development log's 
    statuses) are in no development log (scripts/probes/onesided/roster.ts: 0 each; Catcher and Fluorite 1 each).
    The instances: scripts/probes/onesided/killing-statuses.ts (2fd9 70.05 s and a27b 68.07 s, Mi Fu's Crush with no
    own hit at the ms, were landed already: their casts are placed).
-2. **Fixed: a basic cast's Final Strike logged again on the second enemy** (several targets; TODO-JOURNAL). e2db
+2. **Fixed: a basic cast's Final Strike logged again on the second enemy** (several targets; the same entry). e2db
    11.86 / 12.25 s and aff7 23.13 / 23.19 s: Typhoeus's Power Shot (floating_attack5, once per hover) logged twice at
    one value, 0.06–0.39 s apart, no other cast of hers between; the placement opened a second cast for the second, and
    its burst landed replay-only (e2db 5.5%, aff7 3.5% of the totals: most of the several-target row's cast tail).
@@ -125,7 +125,11 @@ were read as these aggregates only; every instance below is a development log's 
    s, a count), tails kept by TAILKEPT `rounds` (8056, a9d7, 3aa6), by `fight-end` near a kill. Over all logs the
    kept tails by guard: fight-end 79, rounds 64, effect 14, shown-free 6, variant 6, status 4, needed 2, landed 1.
    **Ruled out** as the hold-outs' cast tail: `fight-end` (TAIL_END_MS 0 measured: development 1 better, hold-out 1
-   worse, earlier 92b4 −0.4 → −0.5%; the kind 1.46 → 1.46%). TODO-ROUNDS
+   worse, earlier 92b4 −0.4 → −0.5%; the kind 1.46 → 1.46%; kept as
+   docs/tried/2026-12-03-tail-end-zero.diff). **Fixed in part: the round limit** (TAIL_CUT_ROUNDS 8 → 32, the same
+   entry): 12, 16 and 32 measured alike (hold-out cast tail 1.46 → 1.36%, |damage error| 5.3 → 5.2%, earlier 1.2 →
+   1.1%, development plain 80.1 → 80.2%: a9d7 347 → 395, though its damage −0.9 → −1.4%; 8056 1.1 → 0.3%; 8f32 −0.1 →
+   −0.2%), 32 also d572 1.3 → 0.8%. The hold-outs' other 1.36% isn't the round limit.
 4. **Still possible:** the hold-outs' cast tail is several-target fights' twins of another shape than Power Shot's
    (the several-target row's 1.85% left: e2db 32.73 s, the second Heavy Ram's burst 0.13 s after the killing one,
    uncapped 110,432 against 167,325, so no twin by value; aff7 22.47 s, gated as "landing a teammate's hit's",
@@ -1534,8 +1538,9 @@ a gap's length alone).
   shape ("Casts their operator's next press interrupts" below). abfd 64.10 s fixed there (a channel's end).
 - Tail cuts the round limit leaves (TAILKEPT `rounds`, round 21): 45 casts in 10 development and earlier logs (d4fb
   11, d572 9, 458b 7) after all 8 of TAIL_CUT_ROUNDS; 16 rounds measured: development |damage error| 1.2 → 1.3%, no
-  plain change, 135 s against 115 s for every log; kept at 8. Still possible: cutting several independent tails per
-  replay.
+  plain change, 135 s against 115 s for every log; kept at 8. Fixed in round 36: 32 rounds (64 tails kept by
+  `rounds` over every log; "The hold-outs' one-sided kinds" above, item 3). Still possible: cutting several
+  independent tails per replay (the cost: one replay per cut).
 - What `needed` (cutTails) can't see: a tail whose effect only changes later hits' values (a kit stack, a buff the
   log doesn't list), not whether a logged hit has a landing. Since round 22 its landing test is the check's own
   pairing (landingpairs.ts pairKitLandings; the statuses' half its own) and only a logged hit after the cut counts:
