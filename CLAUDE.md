@@ -291,7 +291,8 @@ moved: the rule or the placement?), `away
 `stack <owner:stack> <fixture…|--all> [--at-cast <re>]` (a kit stack's
 value at each cast), `casts --choices` (a late join's rule, REALIGN,
 and why a landing didn't join its key's running cast: "not joined to …",
-each failed condition),
+each failed condition; a landing no twin rule took, each rule that came
+close and its failed conditions: packages/logs/src/twins.ts `TWIN_RULES`),
 `replay` (TAILKEPT: a tail a guard kept), `decisions <fixture>
 --why-kept` (per kept tail, the replay with it cut: which logged hits
 lose their landing, those first, LOST; `--top n`, 0 all), `hits <fixture…> --layers <owner:id>` (a layered kit
@@ -326,6 +327,8 @@ against its own cast and the previous one: which anchor is constant),
 `hits --at-breaks <ms>` (the hits at each break's ms and after it),
 `node scripts/probes/order/flip-batches.ts` and `flip-rules.ts` (a
 batch-order question: each decided pair's frames inside one logged ms,
+flipped by ReplayOptions `orderAt`, unpinned landings included, a
+probe's order only;
 which static rule fits them; `batch-interactions.ts` the batches where
 an infliction meets a consumer), `node
 scripts/probes/ticks/listing-snapshots.ts` (each log's ticks that fit
