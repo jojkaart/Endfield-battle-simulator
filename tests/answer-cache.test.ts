@@ -7,8 +7,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { ENGINE_ASSUMPTIONS, traceReadings } from "@efsim/engine";
 import { readDevFixture, snapshotEntry } from "@efsim/logs";
-import { answerCache, blobId, treeCodeKey } from "../scripts/answer-cache.ts";
-import { ANSWER_FORMAT, WORKER_BLOB } from "../scripts/measure-format.ts";
+import { answerCache, blobId, jobFormat, treeCodeKey } from "../scripts/answer-cache.ts";
+import { ANSWER_FORMAT, JOB_FORMATS, WORKER_BLOB } from "../scripts/measure-format.ts";
 import { enemyMatches, enemyReach, kitReach, LONG_WAIT_MS, narrowerLines, readingReachLine, teamReaches } from "../scripts/measure.ts";
 
 const dirs: string[] = [];
@@ -71,8 +71,24 @@ describe("the answer cache", () => {
     const now = blobId(readFileSync(new URL("../scripts/measure-worker.ts", import.meta.url)));
     expect(
       now,
-      `scripts/measure-worker.ts changed: bump ANSWER_FORMAT (now ${ANSWER_FORMAT}) in scripts/measure-format.ts if an answer is computed differently (the verdicts, identityOf, an extra's meaning); a new describing extra or a comment needs no bump (kept answers lack it, as an older commit's code would). Then set WORKER_BLOB to "${now}".`,
+      `scripts/measure-worker.ts changed: bump ANSWER_FORMAT (now ${ANSWER_FORMAT}) in scripts/measure-format.ts if every kind's answer is computed differently (the verdicts, an extra's meaning); only one job kind's (${Object.entries(JOB_FORMATS).map(([k, v]) => `${k} ${v}`).join(", ")}): bump its JOB_FORMATS entry alone; a new describing extra or a comment needs no bump (kept answers lack it, as an older commit's code would). Then set WORKER_BLOB to "${now}".`,
     ).toBe(WORKER_BLOB);
+  });
+
+  // Round 33 (round 32's own report point 1): a kind's own format, so reworking one job kind keeps the others' answers.
+  it("keys a job by its kind's own format: a kind at 1 keys as before, a bumped kind apart", () => {
+    const dir = temp("formats");
+    const t = tree("export const A = 1;\n");
+    const job = { key: "f.json", what: "entry" };
+    answerCache(t, {}, dir)?.put(job, { kept: true });
+    expect(jobFormat("entry")).toBe(1);
+    expect(jobFormat("no-such-kind")).toBe(1);
+    expect(jobFormat("data-parts", { "data-parts": 2 })).toBe(2);
+    // Every worker job kind is listed (a new kind gets its entry at 1).
+    const kinds = /readonly what: ([^;]+);/.exec(readFileSync(new URL("../scripts/measure-worker.ts", import.meta.url), "utf8"))?.[1]?.match(/"[^"]+"/g)?.map((s) => s.slice(1, -1)) ?? [];
+    expect(kinds.length).toBeGreaterThan(0);
+    expect(kinds.filter((k) => !(k in JOB_FORMATS)), "a MeasureJob kind without its JOB_FORMATS entry").toEqual([]);
+    expect(answerCache(t, {}, dir)?.get(job)).toEqual({ kept: true });
   });
 
   it("is off with EFSIM_NO_ANSWER_CACHE", () => {
