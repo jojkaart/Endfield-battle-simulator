@@ -335,6 +335,112 @@ past the replay's end (`zmdlogs holds d4fb --why status:breach`), unexplained; t
 (not a TimeDilationAction) and the perfect dodge's layer-1 freeze of the dodger, which simulations hold
 (advance.ts enemyAct: shiftOperator by dodgerSlowdown) against the reading above.
 
+## The 2026-12-03 log refresh: the new logs' first checks (round 36)
+
+The refresh (docs/accuracy-plan.md "Choosing logs"): 23 game-1.7 logs, 8 hold-outs (seed 20261203), 15 development.
+New stage: **Tower 25** ("Pierced File: Ballista-B", indie_battletower025_ex, Bonekrusher Ballista) in six of them
+(6271, 6a02, beff, c28e, c77c, cb92); Tower 21 in four (25db, a1aa, c7dd, d469), Tower 24 in three (2ffa, 85b2, a8fc),
+dungeon 2's rush 3 (b657, eny_0127_bigents), Hard 1 (e2db, severalTargets as aff7). Arcane is in all 15.
+
+**The import's flags, settled before any check was read.** The build-offset screen's ten candidates are build inputs,
+each a `buildOverrides` entry with its fit
+(docs/journal/2026-12-03-02-round-36-refresh-the-2026-12-03-logs-build-offsets-and-first.md): Kay's attribute nodes in
+e2db (0), c77c (1), 25db (2), a1aa (2); Arcane's weapon at level 80 in a8fc (17 of 17 clean); Xaihi's at level 80 in 25db
+(11 of 11); c28e's team-wide +4.0% was Arcane's wpn_funnel_0008 skill 3, exported 4, listed at level 7's 0.198 (the
+screen's listedSkillLevels line; Arcane 58 → 200 hits read, the fight-wide ×1.20 at 60.5–63.9 s gone). **Kay: not a
+shared cause.** Her potential-5 logs (2495, 9c13, d7fb) fit every node as exported; the four ratios (×0.935, 0.947,
+0.960, 0.960) are her Strength nodes' steps (+10, +15, +15, +20 by break stage), each fit at a median ×1.000, as
+af7c, 543f (0), 2ca3, aff7, 8bca, c627 (2) before. **Ruled out** for Kay: a talent, potential or attribute the kit
+misses (one constant would show in the potential-5 logs and give one ratio). **Still possible:** 6271's Kay (+15.7%,
+30% tight, no candidate) has fewer nodes too, hidden under Tower 25's combo bonus (her combo hits ×1.229–1.246 where
++0.5 alone gives ×1.296–1.314: nodes 1 fits that). **Tower 24's twins** (85b2, 2ffa, a8fc): not several targets. Each
+log totals exactly 9.500 × the boss's Max HP, as c703 does (the stage's "Enemies have better stats"), and the twins
+are triples of same-ms Cryst bursts after Crushes, c703's shape (the stage's n − 1 bursts per Crush; item 5 of the
+2026-12-01 section): `efsim gamedata enemy <fixture>`, scripts/probes/targets/two-targets.ts.
+
+The first checks after the fits (`npm run measure`, round 36; plain of hits and mismatches per operator; an operator's
+total shown at 5% or more; kinds: each kind's own damage error):
+
+| Log | Stage | Plain (mism.) | Total | Per operator (plain/hits, mismatches) | Kinds off |
+|---|---|---|---|---|---|
+| 25db | Tower 21 | 89.2% (3) | +0.0% | Arcane 175/197, 3; Xaihi 37/40, 0; Kay 82/89, 0; Gilberta 38/46, 0 | |
+| 2ffa | Tower 24 | 79.0% (11) | +3.2% | Si 99/114, 0; Last Rite 34/44, 0; Arcane 174/228, 11; Endministrator 59/77, 0 (+6.7%) | ultimate +11.6% |
+| 6271 | Tower 25 | 48.7% (269) | −1.7% | Si 108/228, 59 (−8.1%); Tangtang 200/348, 118; Kay 0/121, 46; Arcane 128/198, 46 (−10.5%) | combo −17.4% |
+| 6a02 | Tower 25 | 61.6% (62) | −5.1% | Si 26/147, 31 (−8.8%); Rossi 155/244, 27; Arcane 224/291, 1; Gilberta 61/75, 3 (−9.9%) | combo −13.2% |
+| 85b2 | Tower 24 | 91.7% (8) | −1.7% | Endministrator 53/72, 7; Pogranichnik 74/74, 0; Last Rite 29/34, 1; Arcane 164/169, 0 | ultimate −10.5% |
+| a1aa | Tower 21 | 92.9% (3) | −0.5% | Typhoeus 166/177, 3; Arcane 122/131, 0; Liino 42/49, 0; Kay 90/95, 0 | |
+| a8fc | Tower 24 | 87.0% (15) | −0.6% | Si 134/154, 9; Last Rite 38/45, 1; Pogranichnik 54/67, 5; Arcane 82/88, 0 | |
+| b657 | rush 3 (bigents) | 74.1% (0) | +0.4% | Si 22/31, 0 (+6.3%); Arcane 34/42, 0; Rossi 75/108, 0; Gilberta 18/20, 0 | |
+| beff | Tower 25 | 80.9% (64) | −1.5% | Arcane 194/238, 4 (−7.1%); Typhoeus 254/338, 59; Xaihi 63/79, 1 (−15.0%); Gilberta 147/158, 0 | combo −24.9% |
+| c28e | Tower 25 | 56.6% (45) | −2.3% | Arcane 147/243, 12; Si 135/265, 12 (−6.5%); Tangtang 235/386, 13; Last Rite 32/76, 8 | combo −13.5% |
+| c77c | Tower 25 | 57.8% (251) | −5.2% | Typhoeus 163/426, 210 (−5.3%); Arcane 194/283, 25; Kay 115/156, 10 (−5.2%); Liino 96/118, 6 (−6.7%) | combo −14.7% |
+| c7dd | Tower 21 | 80.0% (3) | −0.0% | Si 91/109, 2; Rossi 108/171, 1; Arcane 162/178, 0; Gilberta 43/47, 0 | |
+| cb92 | Tower 25 | 70.4% (149) | −7.1% | Si 167/284, 80 (−14.2%); Last Rite 36/71, 25 (−6.0%); Arcane 202/253, 16 (−7.1%); Tangtang 301/395, 28 | combo −16.8% |
+| d469 | Tower 21 | 89.4% (0) | −0.4% | Typhoeus 62/74, 0; Arcane 60/62, 0; Xaihi 21/23, 0; Si 34/39, 0 | ultimate −10.9% (a small share) |
+| e2db | Hard 1 (two targets) | 82.6% (16) | −4.8% | Typhoeus 89/104, 7 (−5.2%); Kay 32/33, 1; Arcane 63/79, 8; Liino 15/25, 0 | basic −6.5%, combo +14.9% |
+
+Before the fits (the base c7da3a3): c28e plain 6 of 970 (−6.1%), c77c 445 (−4.3%), a1aa 330 (−0.3%), 25db 213 (+0.2%),
+a8fc 226 (−0.5%), e2db 167 (−4.6%); the other nine as above. What they show, ranked by cause:
+
+1. **Tower 25's stage buff, not modelled (six logs, every combo).** Its feature text: "Combo Skill DMG Dealt +50% [dmg
+   0.5]. When casting a combo skill, the entire team gains Combo Skill Cooldown Reduction +4% [cd 0.04] (max stacks
+   40) and recovers 10 [atb 10] SP." The data: buff_tower_025_combo_cd_down_on_combo (no table links it to the stage;
+   `gamedata enemy` names it by its keys), a DamageScaleProcessor on CheckDamageDecorateMask 8192 in NormalCalcZone
+   (the additive DMG-bonus zone), adding `dmg`; on ability event 30 with CheckSkillType [6] (a combo cast) it creates
+   buff_tower_025_combo_cd_down on the team (stackingType 2, max `max_stack`; attributeType 100, formulaItem 8, `cd`
+   per layer: an attribute the engine's list (attributes.ts, up to 93) doesn't name) and an ObtainCostAction of `atb`
+   SP (atbGainMethod 0, natural). **The damage half is shown:** scripts/probes/stages/tower25-combo.ts, 589 of 798
+   non-crit combo hits in the six logs at exactly (damageBonus + 0.5) ÷ damageBonus of the replay, none at ×1 (Xaihi's
+   beff 8.69 s combo ×1.500 at damage bonus 1, Arcane's touch ×1.368 at 1.36); the other 209 are still open (6271's
+   Kay combo hits fit +0.5 with one node, above; Si's combo slashes ×1.19–1.69 against ×1.12–1.14; c77c's Arcane
+   lasers ×0.29 / ×5.2, a pairing). It is every Tower 25
+   fight-wide factor the screen lists but 6271's (c77c's five stretches at ×1.23–1.28, cb92 87.00–88.62 s: Last
+   Rite's and Si's combo hits; c28e 60.53–63.93 s was the skill level), the combo kind's −13 to −25% and most of the
+   six fights' mismatches (c77c Typhoeus: 101 combo_persistentdamage at ×1.249). **The cooldown half is shown too:**
+   `zmdlogs cooldowns` on the six, 99 of 190 consecutive combo pairs come before the replay's cooldown had the combo
+   ready (Arcane to −15.27 s, Tangtang −10.30 s, Typhoeus −7.13 s), against 3 of 62 in the other nine logs. **The SP
+   half:** the replay's team SP runs short at logged casts in c28e (152), 6271 (59), c77c (38). **Next:** a stage
+   round (packages/data stageRules.ts and tables/enemies.ts, the engine's damage modifiers and combo cooldowns; no
+   agent's files this round): the team buff from the stage's number (as stageGainModifier reads Tower 21's), its
+   combo DMG in the damageBonus zone, the layers' cooldown attribute (what formulaItem 8 on attribute 100 does to a
+   cooldown: the logged combo spacings decide between a recovery rate and a duration scale) and the SP. Measure with
+   `--enemy hvybow`.
+2. **e2db (Hard 1, two targets) −4.8%:** Typhoeus's 32.73 s Nature burst log-only (−10.1% of the fight) and her
+   12.73 s floating attack 5's burst replay-only as a cast tail (+5.5%), her 26.19 s attack 1 log-only (−0.4%): the
+   two Heavy Rams' assignment or her hover's tail. Still possible: the burst on the other target (`zmdlogs targets
+   e2db`), the hover's 5th shot cut by its end.
+3. **cb92's Si −14.2%** (beside Tower 25's combos): her Artful Intent burst at 100.56 s log-only (inkmark_projhit,
+   −4.4%), the replay's mark burst at 98.13 s (+3.4%): the record's end 2.4 s early; her 52.10 s Final Strike hit 4
+   replay-only in a cast gap (+0.7%).
+4. **2ffa's Endministrator +6.7%:** her ultimate's 13.70 s and 36.87 s hits replay-only in cast gaps (+0.3, +0.5,
+   +0.7%; the ultimate kind +11.6%); 85b2's ultimate kind −10.5% (her −1.3% matched). Still possible: the virtual
+   id's skill levels (2ffa exports 9 for every group), her ultimate's hit count on the guarded boss (Tower 24's guard,
+   test 117).
+5. **Tower 25's other one-sided bursts:** Tangtang's and Kay's Cryst / Nature bursts as twin pairs (6271 87.3 / 88.0
+   s ±0.55%, c28e 116.53 / 117.48 s ±0.43%) and replay-only bursts with no cast (6271 70.3 s, cb92 123.5 s, +0.4%
+   each): a burst's timing on the enemy's clock, under combos the replay holds at other moments (item 1's cooldown).
+6. **The fight-wide factor left:** 6271 84.19–94.41 s ×1.039 and 95.61–99.56 s ×1.183: Tangtang's spout
+   Susceptibility (counterfactual values: spout_susceptibility_2 + _3, 72 and 8 hits), as 2495's and 9c13's
+   ("Tangtang, Last Rite and Kay: what round 31 left").
+7. **Arcane's 25db ultimate lasers** at 53.03 s replay-only against 54.83 s log-only (±0.4%), beff 120.27 s and c77c
+   73.42 s combo seals log-only (−0.3, −0.7%): placements.
+8. **Four new overlapping ultimate pairs as placed** (tests/logcasts-stops.test.ts's list): 2ffa Arcane 55.7 s /
+   Last Rite 56.4 s, b657 Rossi 30.8 s / Gilberta 31.2 s, cb92 Last Rite 119.5 s / Tangtang 119.8 s and Tangtang
+   60.4 s / Arcane 61.2 s; not looked into (scripts/probes/placement/ult-overlap.ts prints each pair's evidence).
+
+**For the error-kinds agent's question (listed, not sent):** replay-only **cast tails**: e2db 12.73 s Typhoeus
+floating_attack5 burst (+5.51%) and 21.60 s attack3 wave2 (+0.28%); c28e 21.00–23.87 s Tangtang's battle skill (spout1
+×13, shot ×4: +0.03–0.05% each, 0.65% together); a1aa 32.93 s Typhoeus attack4 volley (+0.05%); beff 115.97 and
+116.03 s Gilberta attack4 projhit_2 (+0.06% each); 25db 19.23 s Arcane attack3 (+0.04%); b657 14.17 s Si attack4
+(+0.01%); c77c 98.47 s Typhoeus combo (floating) area (+0.003%). **Logged statuses the replay never deals (none within 5
+s): no physical status** in the 15 (6a02's 86.80 s Rossi Lift is replay-only, no cast, +0.28%). The Arts ones: 6271
+101.59 s Tangtang Cryst-onto-Nature reaction (−0.30%); 6a02 85.19 s Gilberta's Nature reaction (−0.17%); beff 100.95 s
+Arcane's Nature burst (−0.21%); c28e 88.94 s Last Rite's Cryst-onto-Nature reaction (−0.20%); c77c 120.25, 124.41,
+125.42, 128.90 s Kay's Combustion ticks (−0.06 to −0.10%). Dealt within 5 s (a status's timing): a8fc 41.33 s
+Pogranichnik's four Cryst bursts (−2.1% together, the replay's at 37.97 s), c77c 93.47 s Kay's Nature burst (−0.59%,
+the replay's at 91.03 s), c28e 99.28 s Tangtang's Cryst burst, d469 21.32 s Arcane's, 6271 58.79 and 67.70 s Kay's
+ticks, c77c 119.27 s.
+
 ## The 1.7 log refresh: the new logs' first checks (2026-12-01)
 
 The round's import (docs/accuracy-plan.md, round 28): 25 game-1.7 logs, 8 of them hold-outs, 17 development in

@@ -63228,5 +63228,23 @@
    "operator": "chr_0032_lizhiyan",
    "skill": "chr_0032_lizhiyan_normal_skill"
   }
+ ],
+ "buildOverrides": [
+  {
+   "operator": "chr_0040_sweetpie",
+   "set": {
+    "attributeNodes": 2
+   },
+   "why": "efsim zmdlogs fit-build (2026-12-03, round 36): as exported (every node) 0 of 85 landed kit hits within ±1 (×0.9594); attribute nodes 2 alone fits 78 of 85 (median ×0.9998); weapon level 77 with a food fits the same 78 but is below Sweet Deal's [9, 9, 4] stage-4 floor of 80. With Xaihi's weapon level below, the screen's fight-wide ×0.959 over 23.07–30.58 s (Kay and Xaihi) is gone. Not a shared cause: see e2dbb1c97dd6's entry. The export (parser v60) has no attribute nodes."
+  },
+  {
+   "operator": "chr_0011_seraph",
+   "set": {
+    "weapon": {
+     "level": 80
+    }
+   },
+   "why": "efsim zmdlogs fit-build (2026-12-03, round 36): as exported 0 of 39 landed kit hits within ±1 (×0.9368 on every kit hit); weapon level 80 alone fits 35 of 39, 11 of 11 clean (median ×1.0000); the next fit takes two inputs (nodes 3, level 84: 31). wpn_funnel_0010's skills [3, 2, 9] don't pin its breakthrough stage (only a skill 1 or 2 at 9 needs stage 4): level 80 is stage 3's cap, a weapon not taken through its last breakthrough (WeaponBreakThroughTemplateTable isn't fetched; the bound is docs/accuracy-plan.md's)."
+  }
  ]
 }

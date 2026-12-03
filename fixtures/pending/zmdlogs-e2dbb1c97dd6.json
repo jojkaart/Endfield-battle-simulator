@@ -74628,5 +74628,14 @@
  "severalTargets": {
   "atOnce": 2,
   "why": "Hard 1 \"Rampaging Shields: Agony\" (as aff7): two Heavy Rams under the one id (eny_0023_aghornb_hdg001_assult; the stage's text: \"When an enemy is defeated, the remaining enemies become harder to interrupt, and continuously gain ATK and HP restoration\"). The import's several-targets screen (2026-12-03): a kill (a hit capped at the HP left) at 32.60 s at 1.457 Max HP of damage with hits going on, the fight's total 2.009 Max HP (two Rams), and Typhoeus's Nature burst logged twice at one ms at 12.56 s (scripts/probes/targets/two-targets.ts). Marked before any check was read."
- }
+ },
+ "buildOverrides": [
+  {
+   "operator": "chr_0040_sweetpie",
+   "set": {
+    "attributeNodes": 0
+   },
+   "why": "efsim zmdlogs fit-build (2026-12-03, round 36): as exported (every node) 0 of 23 landed kit hits within ±1 (×0.9345 on every kit hit); attribute nodes 0 alone fits 22 of 23 (median ×0.9997); the next fits take two or three inputs (weapon level 73 is below Sweet Deal's [9, 9, 4] stage-4 floor of 80). Not a shared cause: Kay's potential-5 logs (2495, 9c13, d7fb) fit every node as exported, and this round's four low Kay logs land on four node counts (e2db 0, c77c 1, 25db 2, a1aa 2), each at a median ×1.000 (her nodes are Strength +10, +15, +15, +20 by break stage). The export (parser v60) has no attribute nodes."
+  }
+ ]
 }

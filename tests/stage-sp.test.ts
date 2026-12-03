@@ -54,7 +54,7 @@ describe("a fixture's stage", () => {
 
   it("the development fixtures with a stage SP setting: the four Glaiver File fights and the Dominance File's", () => {
     const withSp = devFixtures({ dirs: ["verified", "pending"] }).filter(({ fx }) => fixtureStageSp(data, fx)).map(({ short }) => short).sort();
-    expect(withSp).toEqual(["1b17", "1d91", "4360", "79cc", "802e", "9c13", "9d9b", "af7b", "af7c", "bb80", "d7fb", "e30b", "f00d"]);
+    expect(withSp).toEqual(["1b17", "1d91", "25db", "4360", "79cc", "802e", "9c13", "9d9b", "a1aa", "af7b", "af7c", "bb80", "c7dd", "d469", "d7fb", "e30b", "f00d"]);
   });
 });
 

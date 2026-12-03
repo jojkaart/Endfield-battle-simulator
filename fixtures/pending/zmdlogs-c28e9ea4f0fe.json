@@ -109842,5 +109842,20 @@
    "operator": "chr_0032_lizhiyan",
    "skill": "chr_0032_lizhiyan_combo_skill"
   }
+ ],
+ "buildOverrides": [
+  {
+   "operator": "chr_0032_lizhiyan",
+   "set": {
+    "weapon": {
+     "skillLevels": [
+      9,
+      9,
+      7
+     ]
+    }
+   },
+   "why": "efsim zmdlogs offsets (2026-12-03, round 36): the log lists her weapon's buff_wpn_funnel_0008_magic_damage_taken_up at 0.198, sk_wpn_funnel_0008's spell_damage_taken_up at skill 3 level 7 (exported [9, 9, 4]). As exported every operator read +4.0% (Arcane +5.5%), the screen's four candidates and its fight-wide ×1.20 at 60.53–63.93 s; zmdlogs differences put 716 hits under wpn_funnel_0008.arts_taken at ratio 1.040. Skill 3 at 7 brings all four to +0.0% (Arcane's n 58 → 200) and the fight-wide factor is gone (as 9d9b's Arclight: a third skill exported below the level the log lists)."
+  }
  ]
 }

@@ -326531,5 +326531,14 @@
    "operator": "chr_0034_typhoea",
    "skill": "chr_0034_typhoea_combo_skill"
   }
+ ],
+ "buildOverrides": [
+  {
+   "operator": "chr_0040_sweetpie",
+   "set": {
+    "attributeNodes": 1
+   },
+   "why": "efsim zmdlogs fit-build (2026-12-03, round 36): as exported (every node) 0 of 102 landed kit hits within ±1 (×0.9473); attribute nodes 1 alone fits 69 of 102, 11 of 15 clean (median ×1.0000); nodes 0 needs a weapon level 88 and a food beside it (63 of 102), nodes 2 a level 81 and a food (57). The fight's other misses are Tower 25's (combo DMG +50%, not modelled). Not a shared cause: see e2dbb1c97dd6's entry (four logs, four node counts, each at ×1.000; her potential-5 logs fit every node). The export (parser v60) has no attribute nodes."
+  }
  ]
 }
