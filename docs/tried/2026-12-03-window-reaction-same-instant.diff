@@ -27,9 +27,10 @@ the reading's text (assumptions.ts `press`, docs/design/assumptions.md) and in-g
 team-ab (Arcane's combo in a simulation reads the window too).
 
 diff --git a/packages/engine/src/assumptions.ts b/packages/engine/src/assumptions.ts
+index 3e06843..67bfd96 100644
 --- a/packages/engine/src/assumptions.ts
 +++ b/packages/engine/src/assumptions.ts
-@@ -290,7 +290,7 @@
+@@ -290,7 +290,7 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
    {
      id: "window-reaction",
      question: "Which element does an `element: \"window\"` application (Arcane's WILL combo touch, in-game test 33) take when the event that opened the window was an Arts reaction: the infliction the reaction consumed, or the element it applied?",
@@ -38,26 +39,11 @@ diff --git a/packages/engine/src/assumptions.ts b/packages/engine/src/assumption
      readings: {
        consumed: "the consumed infliction (round 6, 2026-11-12; round 5 ruled the applied element out on b74c, a multi-target log: Nature onto Cryst, then a Cryst burst)",
        applied: "the reaction's own element (2026-11-25)",
-diff --git a/packages/engine/src/timeline/state.ts b/packages/engine/src/timeline/state.ts
---- a/packages/engine/src/timeline/state.ts
-+++ b/packages/engine/src/timeline/state.ts
-@@ -533,9 +533,10 @@
-    * Per operator with a combo trigger: the open combo window, if any; a
-    * window of its own skills (an `openCombo` with `skills`) is under
-    * `<operator>>skillId` (windowKey). `whileBuff`: open only while that
--   * buff of the operator is active.
-+   * buff of the operator is active. `consumedSource`: under engine assumption `window-reaction` `press`, where the
-+   * latest opener was a reaction, the infliction it consumed (a press at that opener's instant reads it: casting.ts).
-    */
--  readonly comboWindow: Readonly<Record<string, { readonly from: number; readonly until: number; readonly count: number; readonly source?: EventSource; readonly whileBuff?: string }>>;
-+  readonly comboWindow: Readonly<Record<string, { readonly from: number; readonly until: number; readonly count: number; readonly source?: EventSource; readonly consumedSource?: EventSource; readonly whileBuff?: string }>>;
-   /**
-    * Per combo window (windowKey): what the latest event that ran its owner's `openCombo` was, and its frame, whether it
-    * opened or refreshed the window or the combo's cooldown kept it shut (not the owner's own combo), kept after the
 diff --git a/packages/engine/src/timeline/actions.ts b/packages/engine/src/timeline/actions.ts
+index 0bf06e7..36ddda4 100644
 --- a/packages/engine/src/timeline/actions.ts
 +++ b/packages/engine/src/timeline/actions.ts
-@@ -232,7 +232,11 @@
+@@ -232,7 +232,11 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
            const count = engineReading(ctx.scenario, "combo-window-count") === "latest" ? eventCountOf(e) : Math.max(eventCountOf(e), open && open.until >= frame ? open.count : 0);
            // …and what the latest event that opened or refreshed it was (Antal's combo repeats it: assumed, the data overwrites it).
            const source = seen ?? (open && open.until >= frame ? open.source : undefined);
@@ -71,9 +57,10 @@ diff --git a/packages/engine/src/timeline/actions.ts b/packages/engine/src/timel
          break;
        }
 diff --git a/packages/engine/src/timeline/casting.ts b/packages/engine/src/timeline/casting.ts
+index ddbeb40..38fd777 100644
 --- a/packages/engine/src/timeline/casting.ts
 +++ b/packages/engine/src/timeline/casting.ts
-@@ -21,6 +21,9 @@
+@@ -21,6 +21,9 @@ import { cancelCast, jumpCast, ofCast, ofKind, schedule } from "./schedule.ts";
  import { teammateStart } from "./teammates.ts";
  import { draw } from "./landing.ts";
  
@@ -83,7 +70,7 @@ diff --git a/packages/engine/src/timeline/casting.ts b/packages/engine/src/timel
  /**
   * Which of a cast's landings its jumps and ends decided at the cast leave (the planned ones), in frame order: the
   * cast's scheduled items run through jumpCast and cancelCast as takeJump and the cast's end will (events and
-@@ -244,7 +247,12 @@
+@@ -244,7 +247,12 @@ export function castSkill(ctx: TimelineContext, advanced: TimelineState, operato
    // A combo's window (its own, or its operator's; none for one cast without it): what opened it, and it's used up.
    const windowOf = costs.kind === "combo" && skill.comboWindow !== false ? windowKey(ctx, operator, skillId) : undefined;
    const windowCount = windowOf !== undefined ? s.comboWindow[windowOf]?.count : undefined;
@@ -97,3 +84,20 @@ diff --git a/packages/engine/src/timeline/casting.ts b/packages/engine/src/timel
    const inRange = (r: StackRequirement) => {
      const n = own[r.stack] ?? 0;
      return (r.atLeast === undefined || n >= r.atLeast) && (r.below === undefined || n < r.below);
+diff --git a/packages/engine/src/timeline/state.ts b/packages/engine/src/timeline/state.ts
+index bfd2ff9..898110a 100644
+--- a/packages/engine/src/timeline/state.ts
++++ b/packages/engine/src/timeline/state.ts
+@@ -540,9 +540,10 @@ export interface TimelineState {
+    * Per operator with a combo trigger: the open combo window, if any; a
+    * window of its own skills (an `openCombo` with `skills`) is under
+    * `<operator>>skillId` (windowKey). `whileBuff`: open only while that
+-   * buff of the operator is active.
++   * buff of the operator is active. `consumedSource`: under engine assumption `window-reaction` `press`, where the
++   * latest opener was a reaction, the infliction it consumed (a press at that opener's instant reads it: casting.ts).
+    */
+-  readonly comboWindow: Readonly<Record<string, { readonly from: number; readonly until: number; readonly count: number; readonly source?: EventSource; readonly whileBuff?: string }>>;
++  readonly comboWindow: Readonly<Record<string, { readonly from: number; readonly until: number; readonly count: number; readonly source?: EventSource; readonly consumedSource?: EventSource; readonly whileBuff?: string }>>;
+   /**
+    * Per combo window (windowKey): what the latest event that ran its owner's `openCombo` was, and its frame, whether it
+    * opened or refreshed the window or the combo's cooldown kept it shut (not the owner's own combo), kept after the

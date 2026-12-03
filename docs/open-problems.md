@@ -161,7 +161,12 @@ docs/journal/2026-12-03-12-round-38-stages-recorded-bursts-valued-as-counted-the
 showhp_tower019, _numshield_hdg032) creates buff_common_eny_numshield (−9999 in the product zone: every hit deals 0)
 and loses one stack per cast id of a battle skill, combo or ultimate that hits (decorate mask 8960) and per Final
 Strike of the controlled operator (2097152); at 0, buff_common_enemy_numshield_zero gives 20 natural SP and
-buff_common_mini_poise_break_bigents interrupts the boss.
+buff_common_mini_poise_break_bigents interrupts the boss. The owner confirmed the basic attacks' part in game
+(in-game test 120, 2026-12-03): of the basic attacks, only the Final Strike takes a stack. Per cast or per hit for a
+skill is still the test's open half. The owner remembers Typhoeus's hovering arrows taking one stack each (five
+with a full set); this boss's data has no path for them (enhanced basic attacks, decorate 128), only the slugs'
+shields do (per hit, gated on buff_chr_0034_typhoea_selfstory_markbuff, which no fetched file gives): test 120's
+notes; 1cd1 doesn't decide it.
 
 **Still possible:**
 
@@ -559,12 +564,9 @@ a8fc 226 (−0.5%), e2db 167 (−4.6%); the other nine as above. What they show,
    (scripts/probes/stages/tower25-combo.ts: 615 of 797 at the replay's value; 6a02 Si slash ×1.500 at 5.78 s and
    ×1.06 at 30.24 s, c28e Si combo ×1.107 at 11.37 s with suit_atk02.edge and wpn_claym_0018.combo_ready replay-only,
    beff Typhoeus floating ×1.300 and Arcane boom ×1.108, cb92 Last Rite ×0.934, c77c Arcane's lasers ×0.24 / ×4.3, a
-   pairing). **Round 37 (2026-12-03, stage agent):** c28e's over-prediction is engine assumption `window-reaction`:
-   under `press` the replay's status chain is the log's (Last Rite's 88.93 s Solidification; the replay-only 81.60 s
-   consumption and 91.93 s burst go), c28e plain 575 → 832, +5.6 → +1.7%; with "a reaction at the press's own
-   instant gives the infliction it consumed" (beff 68.85 s and e30b 11.25 s: Corrosion at the logged press's ms, the
-   touch Cryo; c28e's press 226 ms after its Corrosion, Nature) development plain 84.9 → 86.0%, hold-out mismatch 9.0
-   → 8.9%, |damage error| 4.1 → 3.7%: held back for the lead, tried: docs/tried/2026-12-03-window-reaction-same-instant.diff.
+   pairing). **Round 37 (2026-12-03, stage agent):** c28e's over-prediction was engine assumption `window-reaction`:
+   fixed in round 38 (`press` the default with the same-instant rule; c28e plain 576 → 833, +4.9 → +1.1%:
+   docs/journal/2026-12-03-14-round-38-combo-window-element-the-same-instant-rule-adopted.md).
    **c28e's SP:** the four TOPUPs (41.5 SP short) are one battle skill too many: Tangtang's 20.84 s shot, frame 36 of
    her 18.82 s battle skill behind Arcane's 20.33 s combo stop, missed its join by 40 ms (channel end plus slack 800
    ms) and opened a second battle skill at frame 34 of the first, inside its uncuttable frames (to 50), with no
@@ -577,8 +579,18 @@ a8fc 226 (−0.5%), e2db 167 (−4.6%); the other nine as above. What they show,
    jets of each pair are real combos (each deals its Stagger 10; 6271's 101.5 s battle skill makes three Waterspouts,
    which needs both pairs' Whirlpools); the log has no cast event of hers; no Si ultimate near either (her Proxy's
    Patronage cut, the only kit change of the combo's cooldown, goes to squad slot 0: Arcane in c28e, Si in 6271).
-   Still possible: a reset the kit lacks (another squad-slot reading of Si's cut ruled out by the times), a charge.
-   cb92's Arcane cast placed at 122.17 s, 5.55 s of log time after its 116.63 s event, past a stop. Open.
+   **Round 38 (combo window element):** not Tangtang's alone, and not her kit's. Her combo has one charge (castData
+   maxChargeTime 1) and nothing in the data resets it (`gamedata who chr_0027_tangtang_combo_skill`: only her
+   ultimate's ComboCacheAction, an input cache); the replay's COOLDOWN pairs in the six Tower 25 logs (`zmdlogs
+   cooldowns c28e 6271 cb92 beff 6a02 c77c --within 0.5`) are all late in their fights and three operators': cb92
+   Arcane 122.17 → 124.90 s (slack −4.80), c28e Tangtang (−3.40), 6271 Tangtang (−2.00), c28e Arcane (−1.43), 6271
+   Arcane (−0.67), c77c Kay (−0.50): the stage's cooldown reduction at many layers. Read as a length multiplier
+   (1 − 0.04 n, none from 25 layers; attribute 100's minimum is 0) it moves no development log (the replay casts the
+   logged combos either way) and one hold-out worse: dropped, docs/tried/2026-12-03-tower25-cd-reduction-length.diff.
+   **Ruled out:** a charge, a reset in Tangtang's kit. **Still possible:** attribute 100's formula (formulaItem 8 on a
+   stacking buff; the rate 1 + 0.04 n leaves 4.6 s at 40 layers, the pairs need under 1.7 s), a simulation question
+   more than a replay one. cb92's Arcane cast placed at 122.17 s, 5.55 s of log time after its 116.63 s event, past a
+   stop. Open.
 2. **e2db (Hard 1, two targets) −4.8%:** Typhoeus's 32.73 s Nature burst log-only (−10.1% of the fight) and her
    12.73 s floating attack 5's burst replay-only as a cast tail (+5.5%), her 26.19 s attack 1 log-only (−0.4%): the
    two Heavy Rams' assignment or her hover's tail. Still possible: the burst on the other target (`zmdlogs targets
@@ -1123,8 +1135,19 @@ are gone (several-targets per target, 2026-11-27); six were left in four logs. N
   replay consumes at 88.03 and 88.70 s). `applied` measured again (2026-11-28, a variant): fc63 mismatch 179 → 95,
   9a80 15 → 27 (its touches, as on 2026-11-26), hold-outs unchanged: still not the default. Still possible: the applied element after a reaction (test 33), the order
   of same-ms events at 84.13 s, the Power Shot's consumption timing. Round 37 (2026-12-03): the stretch is still the
-  only one `offsets --all` lists beside 6271's and 9847's; under `press` with the same-instant rule (held back:
-  docs/tried/2026-12-03-window-reaction-same-instant.diff) fc63 mismatch 180 → 91, plain 535 → 574, total 3.8 → 4.0%.
+  only one `offsets --all` lists beside 6271's and 9847's. Round 38: `press` with the same-instant rule is the default
+  (fc63 mismatch 180 → 91, plain 535 → 574, total 3.8 → 4.0%; its touch 17 placed frames after the Corrosion, Nature).
+  What is left (`zmdlogs differences fc63`): Solemn Phalanx's WILL burst buff (wpn_funnel_0016.will_burst) replay-only
+  on 128 hits (78 mismatches, ×0.92) and its Susceptibility (will_susc) off on 89: the replay's 88.53 s instance
+  (`clock --kit-buff chr_0032_lizhiyan:wpn_funnel_0016.will_burst fc63 --by-damage`: 5 on, 42 off) comes from a
+  replay-only Nature burst of Arcane's, the stack her ultimate array added at 84.13 s onto the touch's Nature (`zmdlogs
+  statuses fc63 --inflictions --from 80 --to 90`): the replay lands the array before Typhoeus's power shot at that ms,
+  the log's shot consumed the Nature first and the array found none (its listing order: the shot, then the array;
+  Arcane's array holds the only Stagger bar there, so the bars don't order them). Still possible: the same-ms order
+  at 84.13 s (round 35's flip probes: no static order fits every log), the power shots' consumption times (88.03 and
+  88.70 s against the log's 88.35 s). The same order shows in the hidden holds: Lizhiyan's Corrosion ramp
+  80.40–95.14 s has 6 replay steps against the log's 7, and under `press` it drops Typhoeus's 87.91 s combo tick series
+  as a bound (`holds fc63 --against window-reaction=consumed`: 3.78 → 4.30 s of holds; tests/world-clock.test.ts).
   The boss's own BuffData (`Json/BuffData/buff_eny_0120_klbear*` and `buff_cc_eny_0120_klbear*`, none fetched: `node scripts/data-ls.ts klbear`) is unread.
 - **1d91 55.50–59.30 s ×0.929:** Arcane's own strings (the ×0.965 / ×0.929 / ×0.894 steps, "Arcane's mismatches
   after the stage factors": Liino's weapon ATK layers on her); the export lists no funnel_0016 buff, so the WILL
@@ -3553,6 +3576,24 @@ consumed counts; every stop and freeze in 9a80 from 6.8 to 25 s against
 d572's (where the window matches).
 
 ## Arcane's WILL combo touch: which element (in-game test 33)
+
+**Round 38 (2026-12-03, docs/journal/2026-12-03-14-round-38-combo-window-element-the-same-instant-rule-adopted.md):
+`press` with the same-instant rule is the default** (a reaction within 10 frames of the placed cast gives the
+infliction it consumed; casting.ts SAME_INSTANT_FRAMES). The 17 development presses whose window a reaction opened or
+refreshed last (`zmdlogs replay <f> --windows Arcane`): 1–9 placed frames after the reaction in the touches that took
+the consumed infliction (e30b 11.23 s 5, 6a02 77.60 s 8, beff 68.83 s 9), 17–42 in those that took the applied one
+(fc63 17, e82d 21, 3f78, 4a64, e30b 30.40 s 25, 489c, b657, 207f, c28e 34). **Ruled out** as the bound's game side: the
+press's logged ms (6a02: logged 510 ms after its Corrosion, consumed; 2495: the same ms as its Solidification, applied;
+the cast event lags the press by ±0.3 s); "a reaction refreshing an open window gives the consumed one" ties the
+frames on the development logs (beff, e30b's first touch, 6a02 refreshes; c28e, fc63, e30b's second fresh openings),
+one hold-out worse (docs/tried/2026-12-03-window-reaction-refresh-or-logged-press.diff). **Against the rule:** 2495
+45.47 s (a Solidification refreshing the window 1 frame before the cast: its own Cryo; the bound 0 fits it and loses
+beff, e30b and 6a02). **Still possible:** the reaction kind (2495's is the only non-Corrosion case), a game-side
+delay before a reaction's own element replaces what it consumed (the touch lands 15 frames into the cast, so the
+cases split at 24 against 32 frames between reaction and touch), and the simpler case of test 33 for a reaction well
+before the press (the engine says applied). 6271's +0.3% (1.8 → 2.1%): its 94.87 s press, the replay's window shut by
+Tower 25's cooldown (COOLDOWN 0.67 s), reads Kay's 94.28 s Corrosion's Nature, and Tangtang's 100.73 s Cryo then forms
+a replay-only Solidification; under `consumed` a replay-only Cryo burst at 105.03 s instead: neither reading fits.
 
 **Found (round 6, 2026-11-12, implemented):** the touch applies the
 element of what opened her window (`element: "window"`: the latest event

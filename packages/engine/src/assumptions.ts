@@ -290,11 +290,11 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
   {
     id: "window-reaction",
     question: "Which element does an `element: \"window\"` application (Arcane's WILL combo touch, in-game test 33) take when the event that opened the window was an Arts reaction: the infliction the reaction consumed, or the element it applied?",
-    default: "consumed",
+    default: "press",
     readings: {
       consumed: "the consumed infliction (round 6, 2026-11-12; round 5 ruled the applied element out on b74c, a multi-target log: Nature onto Cryst, then a Cryst burst)",
       applied: "the reaction's own element (2026-11-25)",
-      press: "what opened or refreshed the window last before her press, a reaction's own element; events after the press (her own battle skill's Corrosion landing in the combo's first frames) don't count where a window opened (round 31)",
+      press: "what opened or refreshed the window last before her press, a reaction's own element, but one within 10 frames of the press the infliction it consumed (casting.ts SAME_INSTANT_FRAMES; the default from round 38); events after the press don't count where a window opened (round 31)",
     },
   },
   {

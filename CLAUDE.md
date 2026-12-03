@@ -124,7 +124,10 @@ working, run only what a change touches: `npx vitest run tests/<file>.test.ts`
 <changed source files>` (every test file that imports them; a change to a
 view or report of packages/logs touches most of the suite that way, so
 there first the test files naming the changed function, `rg -l '<name>'
-tests`, and `related` once before premerge), and `npm run
+tests`, and `related` once before premerge; a changed default reading,
+an assumptions.ts `default`, moves view tests that read a fixture's
+replay: `npx vitest related --run packages/engine/src/assumptions.ts`
+before premerge, round 38's tests/world-clock.test.ts), and `npm run
 lint:changed` (ESLint on the files changed since `main`, seconds, and the
 assumption registries' tests when a registry changed, the fakeReplay tests
 and the typecheck when BuffReplay or tests/helpers/replay.ts changed, and

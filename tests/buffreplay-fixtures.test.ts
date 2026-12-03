@@ -290,8 +290,11 @@ describe("Arcane's WILL combo touch: the element of what opened her window (elem
       const r = logBuffReplay(data, fx, { assume }).replay;
       return r.reactions.some((x) => x.kind === "reaction" && x.status === "corrosion" && x.operator === A && x.frame >= from * FPS && x.frame <= to * FPS);
     };
-    expect(corrosionAt("pending/zmdlogs-24956b97f14e", 51.9, 52.3, {})).toBe(false);
-    expect(corrosionAt("pending/zmdlogs-24956b97f14e", 51.9, 52.3, { "window-reaction": "press" })).toBe(true);
+    expect(corrosionAt("pending/zmdlogs-24956b97f14e", 51.9, 52.3, { "window-reaction": "consumed" })).toBe(false);
+    // Round 38: the Solidification 1 frame before her placed cast is at the press's instant (casting.ts
+    // SAME_INSTANT_FRAMES), so the touch takes the Nature it consumed and the logged Corrosion stays unmade: the one
+    // log against the same-instant rule (a live lead: docs/open-problems.md "Arcane's combo touch after a reaction").
+    expect(corrosionAt("pending/zmdlogs-24956b97f14e", 51.9, 52.3, { "window-reaction": "press" })).toBe(false);
     const fx = readLogFixture(new URL("../fixtures/pending/zmdlogs-9a8097fcf351.json", import.meta.url).pathname);
     const r = logBuffReplay(data, fx, { assume: { "window-reaction": "press" } }).replay;
     const lift = frameOf(r.statusLanding(logged(fx, 7807, "chr_0028_wulfa", "buff_physical_airborne")));
@@ -305,8 +308,24 @@ describe("Arcane's WILL combo touch: the element of what opened her window (elem
       const l = logBuffReplay(data, fx, { assume }).replay.statusLanding(logged(fx, 35460, A, "buff_common_natural_natural_triggered"));
       return "unknown" in l ? "none" : l.element;
     };
-    expect(element({})).toBe("none");
+    expect(element({ "window-reaction": "consumed" })).toBe("none");
     expect(element({ "window-reaction": "press" })).toBe("natural");
+  });
+
+  it("window-reaction press (the default from round 38): a reaction at the press's instant gives the infliction it consumed, one well before it the element it applied", () => {
+    const burst = (f: string, t: number, operator: string, event: string, assume: Record<string, string>) => {
+      const fx = readLogFixture(new URL(`../fixtures/${f}.json`, import.meta.url).pathname);
+      const l = logBuffReplay(data, fx, { assume }).replay.statusLanding(logged(fx, t, operator, event));
+      return "unknown" in l ? "none" : l.element;
+    };
+    // e30b: the Corrosion 5 frames before her placed cast (11.23 s, at the logged press's ms): the touch Cryo, the
+    // second stack of Xaihi's 24.05 s Cryo burst; under `applied` the touch is Nature and the burst goes.
+    expect(burst("pending/zmdlogs-e30ba5d3b63a", 24053, "chr_0011_seraph", "buff_common_cryst_cryst_triggered", {})).toBe("cryst");
+    expect(burst("pending/zmdlogs-e30ba5d3b63a", 24053, "chr_0011_seraph", "buff_common_cryst_cryst_triggered", { "window-reaction": "applied" })).toBe("none");
+    // c28e: the Corrosion 34 frames before (79.90 s, 226 ms before the logged press): the touch Nature, which Last
+    // Rite's 88.94 s Cryo turns into the logged Solidification; under `consumed` the touch is Cryo and it goes.
+    expect(burst("pending/zmdlogs-c28e9ea4f0fe", 88939, "chr_0026_lastrite", "buff_common_cryst_natural_triggered", {})).not.toBe("none");
+    expect(burst("pending/zmdlogs-c28e9ea4f0fe", 88939, "chr_0026_lastrite", "buff_common_cryst_natural_triggered", { "window-reaction": "consumed" })).toBe("none");
   });
 });
 

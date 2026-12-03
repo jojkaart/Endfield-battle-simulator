@@ -1,0 +1,39 @@
+tower25 cd reduction length (2026-12-03): Tower 25's combo cooldown reduction read as a length multiplier (1 − 0.04 n), none from 25 layers.
+
+Base: 26bc7450aa59a16343fd71793091a47659272bcf
+
+What it does: resources.ts comboRate reads buff_tower_025_combo_cd_down's attribute 100 (1 + 0.04 n, n ≤ 40) as the
+cooldown's length × max(0, 1 − 0.04 n) (attribute 100's AttributeMetaTable minimum is 0) instead of a second recovery
+rate 1 + 0.04 n: a combo's cooldown is gone from 25 layers on. Round 38 (combo window element, lead 2): the COOLDOWN
+pairs the rate leaves are all late in Tower 25 fights and not Tangtang's alone (`zmdlogs cooldowns c28e 6271 cb92
+beff 6a02 c77c --within 0.5`: cb92 Arcane 122.17 → 124.90 s slack −4.80, c28e Tangtang 116.70 → 118.40 s −3.40, 6271
+Tangtang 89.77 → 91.80 s −2.00, c28e Arcane −1.43, 6271 Arcane −0.67, c77c Kay −0.50); Tangtang's combo has one charge
+(castData maxChargeTime 1, cooldownTime 10) and nothing in her trees resets it (`gamedata who
+chr_0027_tangtang_combo_skill`: only her ultimate's ComboCacheAction, an input cache).
+
+Measured (measure --enemy hvybow_tower025 --variant-patch, against the round-38 tree with the same-instant rule): the
+six development Tower 25 logs unchanged (the replay casts the logged combos either way: the COOLDOWN lines are
+records); hold-out 0 better, 1 worse (aggregates: plain 76.1%, mismatch 8.9%, |damage error| 4.1% unchanged at
+one decimal).
+
+Why dropped: no development log moves and one hold-out is worse. What would make it work: a log where a Tower 25
+combo's cooldown decides something the log shows (a window kept shut, an element), or the stage buff's own BuffData
+formula for attribute 100 (formulaItem 8) read from a game-side example; a simulation question more than a replay one.
+
+diff --git a/packages/engine/src/timeline/resources.ts b/packages/engine/src/timeline/resources.ts
+--- a/packages/engine/src/timeline/resources.ts
++++ b/packages/engine/src/timeline/resources.ts
+@@ -101,8 +101,11 @@ function comboRate(ctx: TimelineContext, buffs: readonly ActiveBuff[], operator:
+     const base = attrTotal(ctx, panel, attr);
+     return clampAttr(ctx.data, attr, base + buffAttr(buffs, operator, frame, attr, line ?? { base, add: 0, multiply: 1 }));
+   };
+-  const reduction = buffs.some((b) => b.attrs?.some((a) => a.attr === Attr.ComboSkillCooldownReduction)) ? total(Attr.ComboSkillCooldownReduction) : 1;
+-  return total(Attr.ComboSkillCooldownRecoveryScalar) * reduction;
++  // Tower 25's "Combo Skill Cooldown Reduction +4%" a layer read as the cooldown's length × (1 − 0.04 n), none left
++  // from 25 layers on (attribute 100's minimum 0): a recovery rate of 1 / (1 − 0.04 n).
++  const layers = buffs.some((b) => b.attrs?.some((a) => a.attr === Attr.ComboSkillCooldownReduction)) ? total(Attr.ComboSkillCooldownReduction) - 1 : 0;
++  const left = Math.max(0, 1 - layers);
++  return total(Attr.ComboSkillCooldownRecoveryScalar) * (left > 0 ? 1 / left : Infinity);
+ }
+ 
+ /** The combo cooldown rate from a frame on, in constant pieces (by the rate buffs' starts and ends): each piece's first frame and rate. */
