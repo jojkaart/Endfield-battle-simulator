@@ -76,7 +76,11 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   never a reading.
 - `packages/logs` (`@efsim/logs`): log import and the log check.
 - `packages/cli`: one module per command in `src/commands/<name>.ts`
-  (usage lines, options, run), listed in `src/commands/index.ts`.
+  (usage lines, options, run), listed in `src/commands/index.ts`. A
+  zmdlogs view's options are its module's own (Command.subcommands;
+  another view's option is refused naming its owner); a view moved out
+  of zmdlogs.ts keeps its usage place (usageOf) and its name in
+  REPLAYING / NOT_REPLAYING.
 - `docs/design.md`: the principles and an index; each subsystem is in
   `docs/design/<topic>.md`. `node scripts/check-links.ts` (a test runs it)
   checks that relative doc links resolve.
@@ -156,7 +160,10 @@ the scoreboard's change and which logs got better or worse; it reads the
 working tree and fails when the code's content changed since it was
 queued, checked every 20 s while it waits too; docs, `*.md`, docs/tried/
 and scripts/probes/ may change, and a commit of the same tree is no
-change; a test file is code to it: commit the test before measuring).
+change; a test file under tests/, not tests/helpers/, doesn't count; it
+prints measure's "offset undone" line on the snapshots' own shares;
+docs/accuracy.md's By-stage table reads the development fixtures, so a
+fixture's `stage` edit needs `npm run accuracy`).
 On a merge
 conflict in any of them, take either side and run it; never merge them by
 hand. Quote the scoreboard's numbers, not scratch sums, in the journal.
@@ -212,6 +219,10 @@ right rule removed what offset another error shows as measure's "offset
 undone" line; the several-targets totals count every twin, `targets`;
 `targets-gated` counts only a twin that fits its target's state or
 killed it, the default until round 37),
+`--variant-edits <edits file>` / `--patch-edits <edits file>`: an
+edits file (scripts/edit.ts format) measured as a patch over a copy,
+never the tree, and `node scripts/tried.ts new <slug> --edits <file>`
+keeps one: the way to measure a change in another agent's files;
 `--patch <diff>` for a change that is none:
 [docs/design/tests.md](docs/design/tests.md#measuring-a-change); a change
 measured and dropped keeps its diff in [docs/tried/](docs/tried/README.md);
@@ -544,7 +555,9 @@ complex to verify"):
   line; never `| tail` a background test run, give it
   `--reporter=./scripts/vitest-progress.ts` and a file). Every job that takes the
   test lock (measure too) runs this way from the start, with the 2 h limit:
-  the queue's wait counts against it ([limits](docs/design/tests.md#measuring-a-change)).
+  the queue's wait counts against it ([limits](docs/design/tests.md#measuring-a-change));
+  a zmdlogs view replaying `--all` or more than ten fixtures takes the
+  lock itself (viewlock.ts): the same background mode.
   measure and team-ab fix the code when queued: keep editing meanwhile. Minutes of CPU (seed
   tables, `gear --rules`): `node scripts/with-lock.ts --name <job>
   <command>` (`--history [hours]`: what the queue's waits were spent
@@ -578,7 +591,8 @@ complex to verify"):
   lines two versions' trees differ by), `who <id>`, `find <type>`; whether the source has a file at
   all, fetched or not: `node scripts/data-ls.ts <text|glob>` (`--show
   <path>` prints one; never `git -C data/…`). A file not fetched, without
-  network rights: `node scripts/data-ls.ts --show <path> --local` ("not
+  network rights (`efsim gamedata enemy` counts an enemy's unfetched
+  files and names their globs): `node scripts/data-ls.ts --show <path> --local` ("not
   local" names the glob to ask for).
 
 Hold-out logs live in `fixtures/holdout/`: never open, list or grep it
@@ -673,8 +687,9 @@ that slowed it down, and how to make future agents' work easier, written to
 are there). When about five unprocessed reports have collected, launch one
 sub-agent to read them, deduce the overall improvements and implement them,
 then move the reports to [docs/friction-done/](docs/friction-done/README.md)
-(docs/friction/ only holds what still needs doing). More than about six
-reports and a backlog are two rounds: split them by the reports' Files
+(docs/friction/ only holds what still needs doing). More than about 15
+numbered points, the reports' and the backlog's (`node scripts/friction.ts
+size`), are two rounds: split them by the reports' Files
 lines (`node scripts/lead-files.ts --split`), one agent each, one of
 them writing the backlog. A tooling round may add
 a snapshot key that only describes, when snapshots:update says "keys added
