@@ -51,6 +51,14 @@
 //                       commit had broken; one `--variant …=none` showed it). Ends with a line per reading: the named
 //                       logs it moves against the plain tree, better or worse. Run it after a rule or kit change that
 //                       moved a log, on the logs it moved. Not with --variant, --variant-patch, --split or --no-plain
+//   --only-decided <KIND[:detail]>,…  with --variant (a --set constant's or a --variant-patch's, beside the plain
+//                       tree): measure each variant only on the logs whose plain run has a decision line of one of these
+//                       kinds (`zmdlogs decisions`' kinds; `:detail` its sub-kind, TAILKEPT:rounds, MISSED:made), the
+//                       rest the plain tree's (round 34, the round-36-error-kinds report point 1: TAIL_CUT_ROUNDS at
+//                       12, 16 and 32 replayed all 129 logs each, though only the logs with a tail kept by `rounds`
+//                       could move). A log without that record (an answer kept from before it) is measured. The
+//                       constant must act only through those decisions: one read elsewhere is under-measured, so the
+//                       run's first line says what it restricted
 //   --plain-from <dir>  with --variant: take the plain tree from an earlier --variant run's <dir>/plain.json instead of
 //                       measuring it again, where its code (the git trees of packages/, scripts/, fixtures/), --assume
 //                       readings, logs and --hits match; else it is measured again and the summary says why (round 23,
@@ -359,6 +367,7 @@ export function measureOptions(argv: readonly string[]) {
       plain: { type: "boolean", default: true },
       "plain-from": { type: "string" },
       "trust-plain": { type: "boolean", default: false },
+      "only-decided": { type: "string", multiple: true, default: [] },
       split: { type: "string" },
       group: { type: "string", multiple: true, default: [] },
       only: { type: "string" },
@@ -393,6 +402,13 @@ export function measureOptions(argv: readonly string[]) {
   for (const s of [...values.set, ...variantSets]) parseSet(s);
   parseReadings([...values.assume, ...values.variant.flatMap((x) => x.split(",")).filter((x) => !isSetEntry(x) && !isPatchEntry(x))]);
   if (values.patch !== undefined && !existsSync(resolve(values.patch))) throw new Error(`--patch ${values.patch}: no such file`);
+  const onlyDecided = values["only-decided"].flatMap((x) => x.split(",")).map((x) => x.trim()).filter(Boolean);
+  if (onlyDecided.length) {
+    if (!values.variant.length || values["variants-read-by"].length) throw new Error("--only-decided restricts a --variant (a --set constant's or a --variant-patch's) to the logs with such decisions: it goes with --variant");
+    if (!values.plain) throw new Error("--only-decided reads the plain run's decisions: not with --no-plain");
+    // The kinds as `zmdlogs decisions` prints them (decisionsview.ts DECISION_KINDS; not imported: options are checked before the code is read).
+    for (const d of onlyDecided) if (!/^[A-Z]+(:\S+)?$/.test(d)) throw new Error(`--only-decided ${d}: a decision kind as zmdlogs decisions prints it (TAILKEPT), or KIND:detail (TAILKEPT:rounds)`);
+  }
   if (values["plain-from"] !== undefined) {
     if (!values.variant.length) throw new Error("--plain-from reuses a --variant run's plain tree: it goes with --variant");
     if (!values.plain) throw new Error("--plain-from and --no-plain: one or the other");
@@ -560,6 +576,8 @@ async function main(argv: string[]): Promise<number> {
   const partRowsBy = new Map<string, Map<string, readonly PartRow[]>>();
   const sharesBy = new Map<string, Map<string, Shares>>();
   const decisionsBy = new Map<string, Map<string, DecisionCounts>>();
+  // The decision lines by sub-kind (MeasureAnswer.decisionDetails, `<KIND>:<detail>`), per slot: --only-decided's reach.
+  const detailsBy = new Map<string, Map<string, DecisionCounts>>();
   // The logs whose replay threw a code error (MeasureAnswer.threw), per slot: a split part's means "not measured alone".
   const threwBy = new Map<string, Map<string, readonly string[]>>();
   const rollsBy = new Map<string, Map<string, Rolls>>();
@@ -583,6 +601,8 @@ async function main(argv: string[]): Promise<number> {
     sharesBy.set(slot, shares);
     const decided = decisionsBy.get(slot) ?? new Map<string, DecisionCounts>();
     decisionsBy.set(slot, decided);
+    const detailed = detailsBy.get(slot) ?? new Map<string, DecisionCounts>();
+    detailsBy.set(slot, detailed);
     const threw = threwBy.get(slot) ?? new Map<string, readonly string[]>();
     threwBy.set(slot, threw);
     const rolled = rollsBy.get(slot) ?? new Map<string, Rolls>();
@@ -612,6 +632,7 @@ async function main(argv: string[]): Promise<number> {
       if (a.parts) parts.set(a.key, a.parts);
       if (a.shares) shares.set(a.key, a.shares);
       if (a.decisions) decided.set(a.key, a.decisions);
+      if (a.decisionDetails) detailed.set(a.key, a.decisionDetails);
       // Absent where that code records no rolls (older code): nothing compared there.
       if (a.rolls) rolled.set(a.key, a.rolls);
       if (a.holdsSig) held.set(a.key, a.holdsSig);
@@ -679,6 +700,7 @@ async function main(argv: string[]): Promise<number> {
         say(`measure: ${plainNote}`);
         hitRows.set(slot, new Map(Object.entries(rec.hits ?? {})));
         decisionsBy.set(slot, new Map(Object.entries(rec.decisions ?? {})));
+        detailsBy.set(slot, new Map(Object.entries(rec.decisionDetails ?? {})));
         holdsSigBy.set(slot, new Map(Object.entries(rec.holds ?? {})));
         readBy.set(slot, new Map(Object.entries(rec.reads ?? {})));
         return new Map(Object.entries(rec.entries));
@@ -687,7 +709,7 @@ async function main(argv: string[]): Promise<number> {
     }
     const got = await measureTree(tree, "plain (no variant): ", order, assume, slot);
     if (code) {
-      const record: PlainRecord = { code, assume, keys: [...order].sort(), withHits: values.hits, entries: Object.fromEntries(got), hits: Object.fromEntries(hitRows.get(slot) ?? new Map()), decisions: Object.fromEntries(decisionsBy.get(slot) ?? new Map()), holds: Object.fromEntries(holdsSigBy.get(slot) ?? new Map()), reads: Object.fromEntries(readBy.get(slot) ?? new Map()) };
+      const record: PlainRecord = { code, assume, keys: [...order].sort(), withHits: values.hits, entries: Object.fromEntries(got), hits: Object.fromEntries(hitRows.get(slot) ?? new Map()), decisions: Object.fromEntries(decisionsBy.get(slot) ?? new Map()), decisionDetails: Object.fromEntries(detailsBy.get(slot) ?? new Map()), holds: Object.fromEntries(holdsSigBy.get(slot) ?? new Map()), reads: Object.fromEntries(readBy.get(slot) ?? new Map()) };
       writeFileSync(join(out, PLAIN_RECORD), JSON.stringify(record));
     }
     return got;
@@ -738,14 +760,26 @@ async function main(argv: string[]): Promise<number> {
         say(`measure: ${label}${readingReachLine(changedReadings, order.length, reached.length, reached.filter(isHoldout).length, order.filter((k) => !reads.has(k)).length)}`);
       }
     }
+    // --only-decided (round 34, the round-36-error-kinds report point 1): a constant's or a patch's variant measured on
+    // the logs whose plain run has a decision line of the named kinds, the rest the plain tree's.
+    let decidedReach = false;
+    const onlyDecided = values["only-decided"].flatMap((x) => x.split(",")).map((x) => x.trim()).filter(Boolean);
+    if (onlyDecided.length && !readingReach) {
+      await plainOnce();
+      const slotPlain = `${tree}#plain`;
+      const reached = order.filter((k) => decidedIn(decisionsBy.get(slotPlain)?.get(k), detailsBy.get(slotPlain)?.get(k), onlyDecided));
+      decidedReach = true;
+      which = which.filter((k) => reached.includes(k));
+      say(`measure: ${label}${decidedReachLine(onlyDecided, order.length, which.length, which.filter(isHoldout).length, order.filter((k) => !detailsBy.get(slotPlain)?.has(k)).length)}`);
+    }
     const slot = `${tree}#${vi}`;
     const measured = await measureTree(variantTree(v.sets, vi, v.patch), label, which, v.readings, slot);
-    if ((reach || readingReach) && plainGot) {
+    if ((reach || readingReach || decidedReach) && plainGot) {
       const plainSlot = `${tree}#plain`;
       for (const k of order) {
         if (which.includes(k) || !plainGot.has(k)) continue;
         measured.set(k, plainGot.get(k) as Entry);
-        for (const m of [perHit, hitRows, holdRows, partRowsBy, sharesBy, decisionsBy, threwBy, rollsBy, holdsSigBy, readBy] as Map<string, Map<string, unknown>>[]) {
+        for (const m of [perHit, hitRows, holdRows, partRowsBy, sharesBy, decisionsBy, detailsBy, threwBy, rollsBy, holdsSigBy, readBy] as Map<string, Map<string, unknown>>[]) {
           const x = m.get(plainSlot)?.get(k);
           if (x !== undefined) m.get(slot)?.set(k, x);
         }
@@ -1182,6 +1216,8 @@ export interface PlainRecord {
   readonly entries: Readonly<Record<string, Entry>>;
   readonly hits?: Readonly<Record<string, readonly HitRow[]>>;
   readonly decisions?: Readonly<Record<string, DecisionCounts>>;
+  /** The decision lines by sub-kind per log (MeasureAnswer.decisionDetails; from round 34 on): --only-decided's reach. */
+  readonly decisionDetails?: Readonly<Record<string, DecisionCounts>>;
   /** The placed hidden holds in brief per log (from round 29 on). */
   readonly holds?: Readonly<Record<string, HoldsSig>>;
   /** The assumptions each log's plain run read (MeasureAnswer.read; from round 30 on): a variant of readings alone replays only the logs that read one. */
@@ -1222,6 +1258,22 @@ export function readVariants(reads: ReadonlyMap<string, readonly string[]>, assu
 export function readVariantLines(moves: readonly { readonly text: string; readonly moved: readonly string[] }[], logs: readonly string[]): string[] {
   if (!moves.length) return [`Readings read by ${logs.join(", ")}: none has another reading (--variants-read-by measured no variant).`];
   return [`Readings read by ${logs.join(", ")}, each other reading against the plain tree (--variants-read-by; a reading kept by an argument a later change broke moves a log here):`, ...moves.map((m) => `  ${m.text}: ${m.moved.length ? m.moved.join(", ") : "moves none of them"}`)];
+}
+
+/**
+ * Whether a log's plain run has a decision line of one of `wanted` (`KIND`, or `KIND:detail`): true where its record
+ * lacks what the entry asks (an answer kept from before decisionDetails, or code without decisions), so it is measured.
+ */
+export function decidedIn(decisions: DecisionCounts | undefined, details: DecisionCounts | undefined, wanted: readonly string[]): boolean {
+  return wanted.some((w) => {
+    const counts = w.includes(":") ? details : decisions;
+    return counts === undefined || (counts[w] ?? 0) > 0;
+  });
+}
+
+/** The line saying a variant is measured on the logs whose plain run has the --only-decided decisions (round 34). */
+export function decidedReachLine(wanted: readonly string[], all: number, reached: number, heldOut: number, unknown: number): string {
+  return `--only-decided ${wanted.join(",")}: measured on the ${reached} of ${all} log(s) whose plain run has such a decision line${unknown ? ` (the ${unknown} without a record of their decision details among them)` : ""} (${heldOut} of them hold-outs, counted only), the other ${all - reached} the plain tree's: the variant's code is assumed to act only through those decisions (a constant read elsewhere is under-measured)`;
 }
 
 export function readingReachLine(ids: readonly string[], all: number, reached: number, heldOut: number, unknown: number): string {
