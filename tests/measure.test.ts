@@ -106,6 +106,9 @@ describe("measure's totals by where the error lives", () => {
     expect(lines[1]).toBe("  pending/zmdlogs-bbbb11112222.json: |error| 2.7 → 5.9% while its one-sided gross fell 13.0 → 5.0%: offset undone: replay-only shielded · kit hit -8.00 points no longer offsets log-only twin like · kit hit -5.00");
     expect(lines.join("\n")).not.toMatch(/cccc/);
     expect(offsetLines(before, split, before)).toEqual([]);
+    // Round 35 (the round-37-several-targets report point 2): the snapshots' share keys, no kinds (snapshots:update).
+    const bare = (m: typeof before) => new Map([...m].map(([key, { kinds: _, ...x }]) => [key, x]));
+    expect(offsetLines(bare(after), split, bare(before))).toEqual([lines[0], "  pending/zmdlogs-bbbb11112222.json: |error| 2.7 → 5.9% while its one-sided gross fell 13.0 → 5.0%: offset undone: replay-only 8.0 → 0.0% no longer offsets log-only -5.0%"]);
   });
 });
 

@@ -490,6 +490,22 @@ export function sharesAggregate(entries: readonly Entry[]): SharesAggregate | nu
   return { fights: xs.length, matched: mean((x) => Math.abs(x.m)), replayOnly: mean((x) => x.r), logOnly: mean((x) => -x.l), oneSided: xs.filter((x) => x.r - x.l > Math.abs(x.m)).length };
 }
 
+/**
+ * The development logs' totals by where the error lives, as measure's Shares (scripts/measure-worker.ts: error,
+ * matched, replay-only, log-only, no kinds) from the snapshots' share keys (round 35, the round-37-several-targets
+ * report point 2: snapshots:update runs measure's offsetLines on them). Hold-outs and logs without the keys left out.
+ */
+export function snapshotShares(s: Snapshots): Map<string, { readonly error: number; readonly matched: number; readonly replayOnly: number; readonly logOnly: number }> {
+  const out = new Map<string, { error: number; matched: number; replayOnly: number; logOnly: number }>();
+  for (const [k, l] of allLogs(s)) {
+    if (l.group === "holdout" || isHoldoutKey(k, s.split)) continue;
+    const t = l.entry[TOTALS];
+    const [error, matched, replayOnly, logOnly] = [t?.["damage"], t?.[SHARES.matched], t?.[SHARES.replayOnly], t?.[SHARES.logOnly]];
+    if (typeof error === "number" && typeof matched === "number" && typeof replayOnly === "number" && typeof logOnly === "number") out.set(k, { error, matched, replayOnly, logOnly });
+  }
+  return out;
+}
+
 const pct = (n: number, of: number) => (of ? `${((100 * n) / of).toFixed(1)}%` : "-");
 const err = (x: number | null) => (x === null ? "-" : `${x.toFixed(1)}%`);
 

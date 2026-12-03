@@ -90,6 +90,8 @@ PRINTERS["offsetLines"] = (c) => {
   const side = (s: Snapshots, error: number, replay: number) => new Map(Object.keys(s.pending).map((k) => [k, { error, matched: 1, replayOnly: replay, logOnly: -2, kinds: [{ context: "inside a cast", nature: "replay", skill: "battle", replay, log: 0 }, { context: "after a kill", nature: "log", skill: "combo", replay: 0, log: -2 }] } as Shares]));
   return measure.offsetLines(side(c.after, -6, 0.5), split, side(c.before, 2, 3));
 };
+// Round 35 (the round-37-several-targets report point 2): the snapshots' shares, and offsetLines on them as snapshots.ts runs it.
+PRINTERS["snapshotShares"] = (c) => [accuracy.snapshotShares(c.before), accuracy.snapshotShares(c.after), measure.offsetLines(accuracy.snapshotShares(c.after), split, accuracy.snapshotShares(c.before))];
 // Round 29 (the own-buff holds report point 1): the logs whose hidden holds moved, every log of the case moved there.
 PRINTERS["holdsMovedLines"] = (c) => {
   const keys = Object.keys(c.after.pending);

@@ -1405,7 +1405,8 @@ export const OFFSET_UNDONE_POINTS = 0.1;
  * The development fights whose |total error| rose while their one-sided gross (replay-only + |log-only|) fell (round
  * 27, the shielded-slugs report point 3: 7b54's +2.7 → −5.9% was its shielded replay-only landings, rightly uncounted,
  * no longer offsetting its log-only twins, found by hand sums of `totals --json`): per such fight the replay-only kind
- * that fell most and the log-only kind it had offset (the largest left), from the two runs' one-sided kinds. A rule
+ * that fell most and the log-only kind it had offset (the largest left), from the two runs' one-sided kinds (where a
+ * side has none, the snapshots' share keys: the replay-only and log-only totals, snapshots.ts's caller). A rule
  * that is right but exposes another error reads as "worse" otherwise. Development logs only: a hold-out's kinds are a
  * split of its change by mechanism (docs/design/tests.md "What a hold-out output may say"), so none is printed.
  */
@@ -1420,14 +1421,24 @@ export function offsetLines(after: ReadonlyMap<string, Shares>, split: Split, be
   for (const [key, a] of after) {
     if (isHoldoutKey(key, split)) continue;
     const b = before.get(key);
-    if (!b?.kinds || !a.kinds) continue;
+    if (!b) continue;
     const gross = (x: Shares) => x.replayOnly - x.logOnly;
     if (!(Math.abs(a.error) > Math.abs(b.error) + OFFSET_UNDONE_POINTS && gross(a) < gross(b) - OFFSET_UNDONE_POINTS)) continue;
+    const head = `  ${key}: |error| ${Math.abs(b.error).toFixed(1)} → ${Math.abs(a.error).toFixed(1)}% while its one-sided gross fell ${gross(b).toFixed(1)} → ${gross(a).toFixed(1)}%: offset undone`;
+    // Without kinds (the snapshots' share keys: scripts/snapshots.ts, round 35, the round-37-several-targets report
+    // point 2): the sides' totals, the side that shrank most no longer offsetting the other (7b54's log-only twins
+    // counted, −8.2 → −1.4%, its replay-only 6.8% left).
+    if (!b.kinds || !a.kinds) {
+      const [replayFell, logFell] = [b.replayOnly - a.replayOnly, a.logOnly - b.logOnly];
+      if (replayFell >= logFell && replayFell > OFFSET_UNDONE_POINTS && a.logOnly < -OFFSET_UNDONE_POINTS) out.push(`${head}: replay-only ${b.replayOnly.toFixed(1)} → ${a.replayOnly.toFixed(1)}% no longer offsets log-only ${a.logOnly.toFixed(1)}%`);
+      else if (logFell > replayFell && logFell > OFFSET_UNDONE_POINTS && a.replayOnly > OFFSET_UNDONE_POINTS) out.push(`${head}: log-only ${b.logOnly.toFixed(1)} → ${a.logOnly.toFixed(1)}% no longer offsets replay-only ${a.replayOnly.toFixed(1)}%`);
+      continue;
+    }
     const [rb, ra] = [sum(b.kinds, "replay"), sum(a.kinds, "replay")];
     const fell = [...rb].map(([k, v]) => [k, (ra.get(k) ?? 0) - v] as const).sort((x, y) => x[1] - y[1])[0];
     const logged = [...sum(a.kinds, "log")].sort((x, y) => x[1] - y[1])[0];
     if (!fell || fell[1] >= 0 || !logged || logged[1] >= 0) continue;
-    out.push(`  ${key}: |error| ${Math.abs(b.error).toFixed(1)} → ${Math.abs(a.error).toFixed(1)}% while its one-sided gross fell ${gross(b).toFixed(1)} → ${gross(a).toFixed(1)}%: offset undone: replay-only ${fell[0]} ${fell[1].toFixed(2)} points no longer offsets log-only ${logged[0]} ${logged[1].toFixed(2)}`);
+    out.push(`${head}: replay-only ${fell[0]} ${fell[1].toFixed(2)} points no longer offsets log-only ${logged[0]} ${logged[1].toFixed(2)}`);
   }
   return out.length ? [`Fights worse only by an offset undone (|total error| up, one-sided gross down; development logs only: a rule that is right can expose another error):`, ...out] : [];
 }

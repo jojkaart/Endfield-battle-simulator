@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { findPass, GATES, locked, missingJournal, recordPass, REUSED, slowest, STEPS, table, timeoutOnlyFiles, type VitestReport } from "../scripts/premerge.ts";
-import { codeKey, codeKeyAt, codeMoved, MEASURED_CODE, measuredCode, publishStaged, testsNaming, testsOverEveryLog } from "../scripts/snapshots.ts";
+import { codeKey, codeKeyAt, codeMoved, MEASURED_CODE, measuredCode, measureMoved, notMeasured, publishStaged, testsNaming, testsOverEveryLog } from "../scripts/snapshots.ts";
 
 const file = (name: string, results: { status: string; failureMessages?: string[] }[], status = results.some((r) => r.status === "failed") ? "failed" : "passed", message = ""): VitestReport["testResults"][number] => ({
   name,
@@ -177,6 +177,15 @@ describe("snapshots:update --from-measure", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  // Round 35 (the round-37-one-sided report point 1): a test committed after the measure doesn't refuse it; a helper does.
+  it("leaves test files out of the comparison with the measure's code, not tests/helpers/", () => {
+    const m = { paths: new Map([["packages/a.ts", "1"], ["tests/x.test.ts", "2"], ["tests/helpers/h.ts", "3"]]) };
+    expect(measureMoved(m, { paths: new Map([...m.paths, ["tests/new.test.ts", "4"], ["tests/slow/y.test.ts", "5"]]) })).toEqual([]);
+    expect(measureMoved(m, { paths: new Map([...m.paths, ["tests/helpers/h.ts", "9"], ["tests/logverdicts.ts", "6"]]) })).toEqual(["tests/helpers/h.ts", "tests/logverdicts.ts"]);
+    expect(measureMoved(m, { paths: new Map([...m.paths, ["packages/a.ts", "8"]]) })).toEqual(["packages/a.ts"]);
+    expect([notMeasured("tests/a.test.ts"), notMeasured("tests/helpers/b.test.ts"), notMeasured("tests/helpers/c.ts")]).toEqual([true, false, false]);
   });
 });
 
