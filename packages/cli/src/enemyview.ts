@@ -124,7 +124,7 @@ export function stageCensusView(data: GameData, logs: readonly { readonly short:
     return { stage, ...r, reads, unread: unreadStageParams(reads) };
   });
   rows.sort((a, b) => Number(!a.unread) - Number(!b.unread) || a.stage.localeCompare(b.stage));
-  const out = [`Every development log's stage (${logs.length} log(s), ${rows.length} stage(s) by enemy${unknown ? `, ${unknown} log(s) whose stage isn't known` : ""}): its paramList keys by the reader that models them (stagereads.ts: stage team buff, status rules, stage SP), NOT READ where none does; the stages with an unread key first:`];
+  const out = [`Every development log's stage (${logs.length} log(s), ${rows.length} stage(s) by enemy${unknown ? `, ${unknown} log(s) whose stage isn't known` : ""}): its paramList keys by the reader that models them (stagereads.ts: stage team buff, status rules, stage SP, opening shield), NOT READ where none does; the stages with an unread key first:`];
   for (const r of rows) {
     const s = dungeons[r.stage];
     out.push(`${r.unread ? "NOT MODELLED " : ""}${r.stage} "${isObj(s) ? textOf(i18n, s["dungeonName"]) : "?"}" against ${r.enemy} (${r.shorts.length} log(s): ${r.shorts.join(", ")})`);
@@ -232,6 +232,11 @@ export function enemyView(data: GameData, arg: string): string {
         out.push(`    its own buffs (stageRules.ts loadNumberShieldRules): ${r.stacks} stacks from ${buffs.holder}, each qualifying hit takes 1 (${r.hitPaths} is-hit paths), restored to ${r.restoredTo} by ${buffs.restore} (a burrow: one enemy can give the SP again); the stage's unshielding (${buffs.stageUnshield}, passed on at its holder's death) gives none`);
       }
     }
+    // Round 38: a number shield it is born with (Gloomwald's Rage's openings).
+    if (e.openingShield) {
+      const s = e.openingShield;
+      out.push(`  opening number shield (modelled: stageRules.ts loadOpeningShields): ${s.buff} from its born buff, ${s.stacks} stacks; every hit deals 0 while it holds (buff_common_eny_numshield), a battle, combo or ultimate cast's hit takes a stack once per cast, the controlled operator's Final Strike one; at 0 the team gets ${s.zeroSp} ${s.spKind} SP (the log check: the replay's landings before the log's first hit dealt 0, the SP at that hit; a simulation deals its opening in full)`);
+    }
   }
   // Round 22 (the Estella-Akekuri report point 2): what kits or the engine read that the data lacks, said at once.
   const missing = missingEnemyFacts(data, id);
@@ -268,7 +273,7 @@ export function enemyView(data: GameData, arg: string): string {
     // enemy (stagereads.ts), and a line naming the keys none took; the other stages by the keys' names (READ_KEYS).
     const reads = sid === fight?.stage ? stageParamReads(data, sid, id) : undefined;
     const unread = reads ? unreadStageParams(reads) : "";
-    if (params.size) out.push(`      params: ${[...params].map(([k, v]) => `${k} ${v}${reads ? ` (${reads.find((r) => r.key === k)?.reader ? `read: ${reads.find((r) => r.key === k)?.reader}` : "NOT READ"})` : READ_KEYS.has(k) ? ` (read: ${READ_KEYS.get(k)})` : ""}`).join(", ")}`, ...(unread ? [`      NOT MODELLED: ${unread}: no reader takes these keys for ${id} (stage team buff, status rules, stage SP): a stage round first, before reading hits (the candidates below name the buff files; efsim gamedata stages --census)`] : []), ...candidateLine(params));
+    if (params.size) out.push(`      params: ${[...params].map(([k, v]) => `${k} ${v}${reads ? ` (${reads.find((r) => r.key === k)?.reader ? `read: ${reads.find((r) => r.key === k)?.reader}` : "NOT READ"})` : READ_KEYS.has(k) ? ` (read: ${READ_KEYS.get(k)})` : ""}`).join(", ")}`, ...(unread ? [`      NOT MODELLED: ${unread}: no reader takes these keys for ${id} (stage team buff, status rules, stage SP, opening shield): a stage round first, before reading hits (the candidates below name the buff files; efsim gamedata stages --census)`] : []), ...candidateLine(params));
   }
   for (const x of template !== id ? [id, template] : [id]) {
     const files = [...new Set(whoMentions(x).map((m) => `${m.folder}/${m.file}`))];

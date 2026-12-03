@@ -17,7 +17,7 @@ import { type AbsentLanding, type LogEffect, type LogFixture, type LogHit } from
 import { stageFactorAt, type StageMoment } from "./stage.ts";
 import type { BuffReplay, Fact, ReplayCastFacts } from "./buffreplay.ts";
 import type { Assumption } from "./assumptions.ts";
-import { isRecordedBurst, recordedBurst, replayRecord } from "./recordedburst.ts";
+import { isRecordedBurst, recordedBurst, replayRecordRun, type RecordedBurstReading } from "./recordedburst.ts";
 import { kindShares, oneSidedLandings, type CountedLanding, type KeyShare, type KindShare, type OneSided } from "./onesided.ts";
 import { boundarySubsets, buffFile, isCorrosionBuff, kitStackCaps, logModifiers, teamPanels, withoutOwnFood, type HitCategory, type StackCap } from "./logeffects.ts";
 import { assignTargets, enemyUnit, gapsWithTargetsLeft, isStatusModifier, keepsKillGaps, landingPerTarget, landingPerTargetUngated, readsTargets, SHIELDED_TARGET, shieldedLandings, shieldedTargets, unitsAt, type ReplayTargets, type TargetAssignment, type TargetHitInput } from "./targets.ts";
@@ -849,13 +849,44 @@ export interface RecordedShift {
  * carries every teammate's replay error into its operator's total (489c, 9a80: Rossi's replayed hits short of the
  * log's). For the per-operator totals its operator is charged only for its own share: the teammates' share of its
  * record is the log's (the log's window as the hit's verdict reads it, its reading nearest the logged burst:
- * recordedburst.ts), its own the replay's. Not for a capped (killing) burst, nor where the replay's record can't be
- * told from its landings (replayRecord).
+ * recordedburst.ts), its own the replay's (as the totals value its record's landings: recordedBurstRuns). Not for a
+ * capped (killing) burst, nor where the replay's record can't be told from its landings (replayRecordRun).
  */
-function recordedBurstShifts(c: EngineCheck, counted: ReadonlySet<LandedHit>): RecordedShift[] {
+function recordedBurstShifts(runs: ReadonlyMap<LandedHit, RecordedBurstRun>, counted: ReadonlySet<LandedHit>, valued: ReadonlyMap<LandedHit, number>): RecordedShift[] {
+  const out: RecordedShift[] = [];
+  for (const [l, run] of runs) {
+    if (!counted.has(l) || !run.reading) continue;
+    const replayed: Record<string, number> = {};
+    for (const x of run.landings) replayed[x.operator] = (replayed[x.operator] ?? 0) + (valued.get(x) ?? 0);
+    let amount = 0;
+    for (const op of new Set([...Object.keys(run.reading.byOperator), ...Object.keys(replayed)])) if (op !== run.hit.operator) amount += run.rate * ((run.reading.byOperator[op] ?? 0) - (replayed[op] ?? 0));
+    out.push({ operator: run.hit.operator, t: run.hit.t, amount });
+  }
+  return out;
+}
+
+/** A logged recorded burst's landing in the replay with its record (recordedBurstRuns). */
+interface RecordedBurstRun {
+  readonly hit: LogHit;
+  readonly rate: number;
+  /** The replay's landings its record holds (replayRecordRun). */
+  readonly landings: readonly LandedHit[];
+  /** The log's reading of its record nearest the logged burst (recordedburst.ts), if one. */
+  readonly reading?: RecordedBurstReading;
+}
+
+/**
+ * Every logged recorded burst's landing (Si's Artful Intent, not a capped one) with the run of the replay's landings
+ * its record holds. The totals value such a landing at rate × what those landings dealt as the totals count them
+ * (round 38, stages: the replay's record sums its own damage, which has neither the fixture's stage factors nor the
+ * log-only buffs the check reads; 8915's 27.11 s burst, recorded from hits at ×0.5 under Hard 18's shield, read 81,675
+ * against the log's 39,395, and Si's three bursts there put the fight +4.1% over; 94e2's 95.53 s burst missed Ruan
+ * Yi's ×1.5 weakness on its last 8 s of hits).
+ */
+function recordedBurstRuns(c: EngineCheck): Map<LandedHit, RecordedBurstRun> {
   const { data, fx } = c;
   const team = teamPanels(data, fx);
-  const out: RecordedShift[] = [];
+  const out = new Map<LandedHit, RecordedBurstRun>();
   for (const b of fx.team) {
     const kit = effectiveKit(data, b);
     const events = new Set(kit ? kitHitEntries(kit).filter((e) => isRecordedBurst(e.hit)).flatMap((e) => e.hit.events) : []);
@@ -863,17 +894,15 @@ function recordedBurstShifts(c: EngineCheck, counted: ReadonlySet<LandedHit>): R
       if (h.operator !== b.operator || !events.has(h.event) || h.uncapped !== undefined) continue;
       const l = c.replay.landing(h);
       const member = team.at(h.operator, h.t);
-      if ("unknown" in l || !counted.has(l) || !member) continue;
+      if ("unknown" in l || !member || out.has(l)) continue;
       const burst = recordedBurst(data, fx, member, h);
       if ("unknown" in burst) continue;
       const reading = [...burst.readings].sort((x, y) => Math.abs(x.predicted - h.value) - Math.abs(y.predicted - h.value))[0];
       const start = c.replay.landing(burst.start);
-      if (!reading || "unknown" in start) continue;
-      const replayed = replayRecord(c.replay.hits, l, burst.rate, start.frame);
-      if (!replayed) continue;
-      let amount = 0;
-      for (const op of new Set([...Object.keys(reading.byOperator), ...Object.keys(replayed)])) if (op !== h.operator) amount += burst.rate * ((reading.byOperator[op] ?? 0) - (replayed[op] ?? 0));
-      out.push({ operator: h.operator, t: h.t, amount });
+      if ("unknown" in start) continue;
+      const run = replayRecordRun(c.replay.hits, l, burst.rate, start.frame);
+      if (!run) continue;
+      out.set(l, { hit: h, rate: burst.rate, landings: run.landings, ...(reading ? { reading } : {}) });
     }
   }
   return out;
@@ -1020,6 +1049,17 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
   const parts: TotalPart[] = [];
   const countedLandings: CountedLanding[] = [];
   const uncounted = new Map<LandedHit, string>();
+  // A recorded burst counts what its record's landings dealt as counted here (recordedBurstRuns), each landing's first count.
+  const runs = recordedBurstRuns(c);
+  const valued = new Map<LandedHit, number>();
+  // An enemy born with a number shield (EnemyData.openingShield, round 38: Gloomwald's Rage, 3 to 5 stacks): every hit
+  // deals 0 until its count reaches 0, the last stack's hit too, and the log records no hit of 0, so its first hit
+  // is the latest the shield can have broken. The count's own end isn't in the log (a stack per cast whose hit reaches
+  // it, and per Final Strike of the controlled operator, whose basic attacks are unlogged when they deal 0): the
+  // replay's landings before the first logged hit dealt 0 (their effects did apply: 489c's Jade Vessel listed from
+  // 3.06 s, 2.9 s before its first hit). The six development logs' casts before it never exceed the stacks
+  // (scripts/probes/stages/bigents-opening.ts).
+  const shieldedUntil = data.enemies[fx.enemy.id]?.openingShield && fx.hits.length ? Math.round((Math.min(...fx.hits.map((h) => h.t)) * 30) / 1000) : null;
   for (const l of [...c.replay.hits].sort((a, b) => a.frame - b.frame)) {
     const m = matched.get(l);
     const capped = cappedHit.get(l);
@@ -1037,6 +1077,10 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
     // A landing on a shielded target (replay assumption shielded-targets: targets.ts shieldedLandings), or a status of
     // that target's: it dealt 0, which the log doesn't record.
     if (!m && !capped && shielded && l.target === SHIELDED_TARGET) {
+      uncounted.set(l, "shielded");
+      continue;
+    }
+    if (!m && !capped && shieldedUntil !== null && l.frame < shieldedUntil) {
       uncounted.set(l, "shielded");
       continue;
     }
@@ -1063,8 +1107,11 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
     if (m) damage = Math.min(m.predicted, m.hit.uncapped !== undefined || killing.has(m.hit) ? m.hit.value : Infinity);
     else if (l.inputs) damage = landingDamage(data, c.target, l.inputs, { ...l.inputs.options, crit: "expected", modifiers: [...(l.inputs.options.modifiers ?? []), ...stageModifiers(fx, (l.frame * 1000) / 30)] }).exact;
     else damage = l.exact;
+    const run = runs.get(l);
+    if (run) damage = run.rate * run.landings.reduce((s, x) => s + (valued.get(x) ?? 0), 0);
     if (capped) damage = Math.min(damage, capped.value);
     counted.add(l);
+    if (!valued.has(l)) valued.set(l, damage);
     // `read`: a logged hit's reading counted it (its crit is the sim's too).
     const count = (damage: number, of: LogHit | undefined, read: LogHit | undefined) => {
       parts.push({ operator: l.operator, skillId: l.skillId, hitId: l.hitId, frame: l.frame, damage, ...(of ? { logged: of } : {}) });
@@ -1086,7 +1133,7 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
     // The same landing on the other targets its logged hits are on (fightTargets).
     for (const o of m ? (onOthers.get(l) ?? []) : []) count(Math.min(o.predicted, o.hit.uncapped !== undefined || killing.has(o.hit) ? o.hit.value : Infinity), o.hit, o.hit);
   }
-  const recordedShifts = recordedBurstShifts(c, counted);
+  const recordedShifts = recordedBurstShifts(runs, counted, valued);
   for (const s of recordedShifts) add(sim.perOperator, s.operator, s.amount);
   const totals = (x: typeof logged, killMs: number | null): FightTotals => ({
     damage: x.damage, perOperator: x.perOperator, perKind: x.perKind, hits: x.hits, statusHits: x.statusHits, critShare: x.known ? x.crits / x.known : 0, staggeredHits: x.staggered, lastHitMs: x.last, killMs,

@@ -568,3 +568,82 @@ export function loadNumberShieldRules(source: SourceName, buffs: NumberShieldBuf
   if (creates(onFinish, NUMBER_SHIELD_ZERO).length > 0) fail(buffs.shield, `creates ${NUMBER_SHIELD_ZERO} on finishing: the stage's unshielding would give SP`);
   return { stacks: assigned[0] as number, restoredTo: restoredTo as number, hitPaths };
 }
+
+
+/** The −9999 product-zone buff a number shield keeps on its holder while its count lasts (EnemyData.numberShield). */
+const COMMON_NUMBER_SHIELD = "buff_common_eny_numshield";
+/** The decorate bits of a battle, combo or ultimate hit (8960: a cast's hit, counted once per cast id). */
+const CAST_DECORATE = DECORATE_BITS.battle | DECORATE_BITS.combo | DECORATE_BITS.ultimate;
+
+/** What an enemy's opening number shield is (engine EnemyData.openingShield) besides its zero buff's SP. */
+export interface OpeningShieldRules {
+  /** The count's BuffData id (the born buff creates it). */
+  readonly buff: string;
+  /** Its stacks at the start: the born buff's assignBlackboard of shield_num, else the count's own shield_num. */
+  readonly stacks: number;
+}
+
+/**
+ * The number shields enemies are born with (round 38, the bigents' openings): an EnemyTable born buff that creates,
+ * when it starts, a count buff which creates buff_common_eny_numshield (the −9999 product zone: every hit deals 0) as
+ * its child and takes 1 from shield_num on its is-hit paths (abilityEvent 101), each creating
+ * buff_common_enemy_numshield_zero at 0 (its team SP, loadNumberShieldSp). Gloomwald's Rage: buff_eny_0127_bigents_showhp
+ * creates buff_eny_0127_bigents_numshield at its own 5 stacks, _showhp_tower019 at 3 (Tower 19's `shieldstack 3`),
+ * _showhp_hdg032 creates _numshield_hdg032 at 4. Two paths are read and no other is accepted: a battle, combo or
+ * ultimate hit (CheckDamageDecorateMask 8960) once per cast id (CheckHasDamageSkillCastId, SaveDamageSkillCastId), and
+ * a Final Strike (mask 2097152) of the controlled operator (CheckMainCharacterCondition). By enemy id; `notRead`: a
+ * born count with other paths (the story slug's eny_0129_slwood: every hit of the controlled operator, Typhoeus's
+ * floating hits; Hard 33's slugs are enemyFacts.ts NUMBER_SHIELD_ENEMIES), with why.
+ */
+export function loadOpeningShields(source: SourceName, aliases: Readonly<Record<string, EnemyAlias>>): { readonly shields: Record<string, OpeningShieldRules>; readonly notRead: Record<string, string> } {
+  const out: Record<string, OpeningShieldRules> = {};
+  const notRead: Record<string, string> = {};
+  const creations = (node: unknown): Obj[] => findAll(node, "CreateBuffAction").flatMap((c) => (c["buffs"] ?? []) as Obj[]);
+  for (const alias of Object.values(aliases)) {
+    for (const bornId of alias.bornBuffs) {
+      const born = readBuff(source, bornId);
+      if (!born) continue;
+      const onStart = ((Array.isArray(born["buffEventAction"]) ? born["buffEventAction"] : []) as Obj[]).filter((x) => x["buffEvent"] === 0);
+      for (const made of creations(onStart)) {
+        const id = String(made["buffId"]);
+        const shield = readBuff(source, id);
+        if (!shield) continue;
+        const shieldStart = ((Array.isArray(shield["buffEventAction"]) ? shield["buffEventAction"] : []) as Obj[]).filter((x) => x["buffEvent"] === 0);
+        if (!creations(shieldStart).some((x) => x["buffId"] === COMMON_NUMBER_SHIELD)) continue;
+        const where = `BuffData/${id}`;
+        const fail = (why: string): never => {
+          throw new DataError(source, where, why);
+        };
+        if (out[alias.id]) throw new DataError(source, `EnemyTable.${alias.id}.bornBuffs`, "two opening number shields");
+        const assigned = ((made["assignItems"] ?? []) as Obj[]).filter((a) => a["targetKey"] === "shield_num" && a["useDirectValue"] === true).map((a) => a["numericValue"]);
+        const own = blackboard(shield).get("shield_num");
+        const stacks = assigned.length ? assigned[0] : own;
+        if (assigned.length > 1 || typeof stacks !== "number" || stacks < 1) fail(`its stacks: ${assigned.length} assignment(s) by ${bornId}, its own shield_num ${String(own)}`);
+        let castPaths = 0;
+        let finalStrikePaths = 0;
+        const other: string[] = [];
+        const events = ((Array.isArray(shield["abilityEventAction"]) ? shield["abilityEventAction"] : []) as Obj[]).filter((x) => x["abilityEvent"] === 101);
+        for (const e of events) {
+          for (const [i, path] of ((e["actions"] ?? []) as Obj[]).entries()) {
+            const calcs = findAll(path, "SimpleCalcBBAction").filter((c) => c["key"] === "shield_num");
+            if (calcs.length === 0) continue;
+            if (calcs.length !== 1 || calcs[0]?.["operation"] !== 1 || literalOf(calcs[0]?.["value2"]) !== -1) fail(`is-hit path ${i}: not one shield_num − 1`);
+            if (!creations(path).some((x) => x["buffId"] === NUMBER_SHIELD_ZERO)) fail(`is-hit path ${i}: a decrement without ${NUMBER_SHIELD_ZERO}`);
+            const masks = findAll(path, "CheckDamageDecorateMask").map((m) => m["mask"]);
+            const once = findAll(path, "CheckHasDamageSkillCastId").length === 1 && findAll(path, "SaveDamageSkillCastId").length === 1;
+            const controlled = findAll(path, "CheckMainCharacterCondition").length === 1;
+            if (masks.length === 1 && masks[0] === CAST_DECORATE && once && !controlled) castPaths++;
+            else if (masks.length === 1 && masks[0] === DECORATE_BITS.finalStrike && controlled && !once) finalStrikePaths++;
+            else other.push(`is-hit path ${i} (masks ${masks.join(", ") || "none"})`);
+          }
+        }
+        if (other.length || castPaths !== 1 || finalStrikePaths !== 1) {
+          notRead[alias.id] = `${id}: ${castPaths} cast path(s), ${finalStrikePaths} Final Strike path(s)${other.length ? `, others: ${other.join("; ")}` : ""}`;
+          continue;
+        }
+        out[alias.id] = { buff: id, stacks: stacks as number };
+      }
+    }
+  }
+  return { shields: out, notRead };
+}

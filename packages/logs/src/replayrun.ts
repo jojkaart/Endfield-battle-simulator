@@ -1139,9 +1139,9 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
   const kept = new Set(keepsKillGaps(fx, opts.assume) ? gapsWithTargetsLeft(fx, gaps) : []);
   const killed = killReading === "absent" || killReading === "tight" ? gaps.filter((g) => !kept.has(g)) : [];
   // Replay assumption fight-opening `absent`: the frames before the log's first hit too (enginecheck.ts openingAway).
-  const opening = openingAway(fx, readingOf(opts.assume, "fight-opening"));
+  const openingSpan = openingAway(fx, readingOf(opts.assume, "fight-opening"));
   const enemyAway = [
-    ...(opening ? [opening] : []),
+    ...(openingSpan ? [openingSpan] : []),
     ...enemyAwaySpans(fx, readingOf(opts.assume, "enemy-away")),
     ...killed.flatMap((w) => {
       const [from, to] = [Math.round(((w.from + killStart) * FPS) / 1000), Math.round(((w.to - killEnd) * FPS) / 1000)];
@@ -1207,6 +1207,10 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
   // first logged hit.
   const shield = data.enemies[fx.enemy.id]?.numberShield;
   const shieldSp = shield && opts.targets ? shieldBreaks(opts.targets.assignment).map((b) => shieldSpEvent(frameOf(b.t), b.target, shield)) : [];
+  // A number shield the enemy is born with (EnemyData.openingShield: Gloomwald's Rage): its team SP at the log's first
+  // hit, the latest its count can have reached 0 (enginecheck.ts fightTotals leaves the landings before it out).
+  const opening = data.enemies[fx.enemy.id]?.openingShield;
+  if (opening && fx.hits.length) shieldSp.push(shieldSpEvent(frameOf(Math.min(...fx.hits.map((h) => h.t))), 0, opening));
   const events = [...deaths, ...valueFiringEvents(data, fx, opts.assume), ...loggedPickupEvents(data, fx), ...shieldSp];
   const steps = replaySteps(input.stagger, pass.worldHolds, list, sampleFrames, breaks.filter((b) => b.from !== b.at).map((b) => b.from), events, pauses);
   const checkpoints: TimelineState[] = [st];

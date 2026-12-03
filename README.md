@@ -44,8 +44,8 @@ compared with the engine's.
 
 | Logs | Fights | Hits matched | Mean fight-total error | Fights within ±5% |
 |---|---|---|---|---|
-| Development (debugged against) | 100 | 93.9% | 1.5% | 92 |
-| Hold-out (only ever measured) | 29 | 88.6% | 4.1% | 23 |
+| Development (debugged against) | 100 | 94.0% | 1.5% | 94 |
+| Hold-out (only ever measured) | 29 | 88.7% | 4.0% | 23 |
 
 - **Hold-outs:** these logs are never debugged, so their row is the honest
   estimate.
@@ -65,6 +65,11 @@ compared with the engine's.
   Heavy Rams) are logged once per target a landing reached; every such twin
   now counts as a landing on its own target (2026-12-03: these six fights'
   mean fight-total error 6.1 → 4.9%, their log-only share 7.9 → 1.9%).
+- **Stage shields:** a boss whose opening number shield makes every hit
+  deal 0 (Gloomwald's Rage, Tower 19, Hard 32) is read from its data for the
+  log check, and a damage-recording burst counts the stage's shield factors
+  in its record (2026-12-03: Hard 18's fight +6.5 → +1.1%); simulations
+  don't model the opening shield yet.
 - **In-game checks:** one Laevatain build matches the game exactly on 10
   stat-panel values and 25 hits.
 - **Open questions:** questions no log can answer go to the owner as in-game
