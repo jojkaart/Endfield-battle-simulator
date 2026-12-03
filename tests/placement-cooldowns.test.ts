@@ -47,3 +47,18 @@ describe("a combo's landings within its cooldown stay its cast's (placeWith cool
     for (const h of slashes) expect(Math.abs((p.hits.get(h)?.cast.start ?? 0) - 32510)).toBeLessThan(100);
   });
 });
+
+// A battle skill isn't pressed again inside its own uncuttable frames (logcasts.ts placeWith `ownUncuttable`): its next
+// press's window opens after them, so a landing of its key that would start a new cast there is the running cast's.
+describe("a battle skill's landings inside its own uncuttable frames stay its cast's (placeWith ownUncuttable)", () => {
+  // c28e 18.82 s: Tangtang's battle skill, shots at frames 27-36; its 5th at 20.84 s, behind Arcane's 20.33 s combo
+  // stop, was 0.84 s of world time after the first (past the channel's 0.40 s and its 0.40 s slack) and opened a second
+  // battle skill at 19.94 s, frame 34 of the first (uncuttable to 50): 100 SP the replay's team hadn't (four TOPUPs).
+  it("Tangtang's 5th shot stays her 18.82 s battle skill's (c28e 20.84 s)", () => {
+    const fx = fixture("c28e");
+    const { p, casts } = castsOf(fx, "chr_0027_tangtang_normal_skill", 18000, 21000);
+    expect(casts.length).toBe(1);
+    const shot = fx.hits.find((h) => h.event === "chr_0027_tangtang_normal_skill" && Math.abs(h.t - 20840) < 20);
+    expect(p.hits.get(shot as NonNullable<typeof shot>)?.index).toBe(4);
+  });
+});
