@@ -191,7 +191,7 @@ her combo explosion 9, Tangtang's riot spouts 47, Rossi's bleed 16, Liino's voll
    0.31%, "no cast" 0.59 → 0.57%, "twin like" 0.60 → 0.58%); hold-out 6 better, 2 worse (plain 75.9 → 76.0%, "no
    landing" 0.81 → 0.76%, "no cast" 0.90 → 0.88%); verified b7b3 0.7 → 0.1%; earlier "twin like" 0.31 → 0.23%. c28e
    (plain 575 → 573) is the hidden holds re-placed: its Corrosion ramp is read from the paired hits' damage.
-2. **Open: trigger and entity hits due just before a combo's slow-down are logged inside it.** Of the 73 development
+2. **Open, in part found (round 38): trigger and entity hits due just before a combo's slow-down are logged inside it.** Of the 73 development
    twin-like log-side hits in or beside a replay stop, 65 are logged more than 0.3 s after their replay twin, 2
    before (scripts/probes/onesided/stop-twins.ts, at the base): 69 in combo slow-downs; the replay's twin 0–1.3 s
    before the stop's start, the logged hit 0.1–0.9 s after it, often at its end (the log's flush). They are trigger
@@ -202,12 +202,30 @@ her combo explosion 9, Tangtang's riot spouts 47, Rossi's bleed 16, Liino's voll
    Kay's and Last Rite's it is on time. In world time about 8 frames late (2ffa: Si's combo event "0.03 s of world
    time apart, 0.47 s of log time"). Arcane's Cluster Strike lasers: no lead before the stop separates held from on
    time (8915: a laser 0.36 s before the stop held; 25db: 0.13 s before, on time); their chain (inaura → death entity
-   → laser_target → laser buff → laser entities, inheritSourceTimeScale false) has no wait. **Ruled out:** a series
-   paired out of order (item 1 took those). **Not built:** a pairing window reaching back from a logged hit inside a
-   slow-down to the stop's start (it would pair them and hide the timing). **Still possible:** a combo's slow-down
-   reaching entities (projectiles, spawned abilities) some frames before its listed start, which the casts' own
-   landings don't show ("The enemy's clock": landings 0–200 ms before a stop's start on time); the combo's
-   window-opening event itself late (2ffa: Si's window opened by a Cryst infliction at 13.70 s). **Next check:**
+   → laser_target → laser buff → laser entities, inheritSourceTimeScale false) has no wait. **Found (round 38,
+   docs/journal/2026-12-03-11-round-38-slow-downs-si-s-batched-combo-slashes-the-fight-s.md): Si's combos were placed
+   8 frames late.** Her slashes at frames 14, 17, 20 and 23 land inside her 24-frame slow-down and the log writes
+   them at one ms as the world resumes (53 of her 60 isolated development combos; her cast event with them, +0.67 s
+   median lag), and the placement dated the batch by its first slot. Dated by its latest (logcasts.ts
+   ownSlowdownBatchFrame): batched first − reference 273 → −5 ms (scripts/probes/combo-hold/batched-starts.ts; the
+   later slashes fit: c83c 82.13 s, frame 23 at 82.94 s, before the old stop's end). ad7f's explosion pairs (11.30 s
+   against 11.49 s); 2ffa's is still 1–2 frames before her stop. Measured with the round's advance.ts fix (a tail
+   cut's detached landing a hold moved past it): development 8 better, 7 worse, 3 mixed (plain 85.0 → 85.1%);
+   hold-out 7 better, 3 worse, 3 mixed (plain 76.1 → 76.3%). **Ruled out:** a series paired out of order (item 1);
+   the deep phase as a pause of the log only (other operators' logged hits in an isolated combo's deep phase: Kay 8
+   of 37 stops, Wulfgard 7 of 19, the others next to none: scratch count over `castTimeStops`); a later combo curve
+   or a longer operator hold for every combo, re-measured on Si's corrected starts (combo-curve `middle`,
+   combo-operator-hold `4f`, `plateau-0.7`: each worse, docs/design/assumptions.md). **Not built:** a pairing window
+   reaching back from a logged hit inside a slow-down to the stop's start (it would pair them and hide the timing).
+   **Still possible:** the world held longer at Si's combo than the curve says (db87 41.04 s: Laevatain's battle skill
+   pressed at 40.78 s, before Si's combo at 40.90 s, its frame-13 hit logged at 42.00 s, which the curve fits only
+   from 41.53 s, so her Yinglung Edge layer is lost, 11 slashes plain → ×0.945; 6a02's and c7dd's Corrosion a tick
+   ahead or behind at hits near Si's combos; both read well with the old late stop); Arcane's lasers beside Si's and
+   Ardelia's combos 0.37–0.63 s before the log (f978 50.68 s; Ardelia's projectile at frame 20 batched with other
+   operators' hits); Kay's combo stops hold 18 of the 68 stop twins (a travel time of her frame-16 hit?); a combo's
+   slow-down reaching entities some frames before its listed start ("The enemy's clock": landings 0–200 ms before a
+   stop's start on time); the combo's window-opening event itself late (2ffa: Si's window opened by a Cryst
+   infliction at 13.70 s). **Next check:** a Si-only curve (her 24-frame slow-down) against db87 and 6a02, and
    scripts/probes/combo-hold/edges.ts split into entity hits and cast landings.
 3. **Single cases, open:** 2495 58.17 s, Kay's Nature burst from her bash at 54.70 s, held through her own
    ultimate's stop (54.83–57.30 s; burst-stops `all`, b7b3's evidence): the log has none from that infliction (the next
@@ -1865,6 +1883,26 @@ ATK, the team's without it from 30.11 s). 9847 plain 304 → 413.
 
 **Shows:** the largest by-operator mean |damage error| (docs/accuracy.md "By operator"): 8.5% over 19 fights (5.6% since the round-21 tail cuts),
 median 3.1%, weighted by share 6.8%; every fight's error positive (the replay over), her share 0.9–6.5%.
+
+**Round 38 (2026-12-03): her one-sided share split** (scripts/probes/onesided/liino-split.ts at 778220a, the 18
+development fights with a one-sided row of hers, as points of each fight's logged total, summed): beats and finale
+net +3.71 (+4.94 replay-only, −1.23 log-only), volleys +0.91 (+1.77 / −0.87), the rest +0.91 (her battle skill's
+projectiles before the fight's first logged hit). 2ca3, 8bca, 1cd1, 1d91 and af7b lead. Her replay-only "no cast"
+beats: 30 of 38 behind Typhoeus (Σ 3.58), 3 behind Arcane, 3 behind Zhuang Fangyi, 1 behind Perlica; her twin-like
+beats (4 replay-only, 4 log-only behind Typhoeus, ±0.5) are timing, not reach. Round 38's lead 1 (hits held into a
+combo's slow-down) explains little of it: 11 of the 73 stop twins are hers (8 volleys, 3 beats, held into Kay's,
+Liino's own, Typhoeus's and Avywenna's combos: scripts/probes/onesided/stop-twins.ts), and round 38's rule (Si's
+batched combo starts) moves none of them. **Weighed, not
+built: an exemption** for a follower's projectile out of reach (the owner: her distance to the enemy, which no log
+records), as the general reason "a replay-only hit whose effects the log also lacks" (the several-targets agent's
+cast tails are the same reason), judged per hit by the effects the kit attaches to that hit: a beat's are its damage
+alone (pulse element, no infliction, no Stagger), so the log can't tell a beat that whiffed from one the replay put
+at the wrong time; every beat is undecided, never a whiff, and an exemption over them would hide the twin-like
+timing errors too. UnquantifiedReason exempts a logged hit's verdict; these are replay-only totals (the exemption
+needs its own place in fightTotals, one for both agents' kinds). **The opening:** engine assumption `fight-opening`
+(round 38, docs/design/assumptions.md): `absent` (the enemy away until 0.15 s before the first logged hit) measured
+mixed, so the default stays `there`. **Still possible** (leads): the volleys' timer and the beats' song clock (their
+twins), the opening's projectiles (its SP and statuses are in the log where its damage isn't: a totals-only reading).
 
 **Round 31 (2026-12-02): ranked by fight and cause** (at 63aa0c0: 28 fights, mean 17.4%, median 3.0%; her own
 error per fight from the snapshots' `operator`/`share own` keys, the one-sided by kind from `zmdlogs totals --all

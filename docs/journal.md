@@ -4,9 +4,53 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 265 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 266 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-03: Round 38 slow-downs: Si's batched combo slashes, the fight's opening, Liino's one-sided split
+
+**Goal:** round 38's slow-downs agent (base 778220a): lead 1, the trigger and entity hits held into a combo's
+slow-down (round 37: 65 of 73 development twin-like log-side hits in or beside a stop, Arcane's explosion late only
+beside Si's, Ardelia's and Perlica's combos), the rule without a wider pairing window; lead 2, Liino's one-sided share
+(development |damage error| 8.5%), how much lead 1 explains and what remains.
+
+**Done:**
+- **Si's combo starts from their batched slashes** (logcasts.ts ownSlowdownBatchFrame, in placeHits' startFor): a
+  cast's first landing inside its own slow-down that the log batches with its next landings of the key is dated by
+  the batch's latest slot. Her slashes at frames 14–23 land in her 24-frame slow-down and are logged at one ms in 53 of
+  60 isolated combos; placed from frame 14 her casts and their stops came 8 frames (273 ms) late, −5 ms now
+  (scripts/probes/combo-hold/batched-starts.ts; tests/logcasts-stops.test.ts: a8fc, 2ffa, 0c14 alone).
+- **A tail cut drops a detached landing a hold moved past it** (advance.ts, the jump case: one function, committed
+  alone): c83c's Si combo final, due at 56.44 s when the earlier cast was made, inside the 56.70 s cut, was held to
+  56.90 s and landed (374k replay only); the base's later start had dropped it by coincidence. tests/tail-cuts.test.ts
+  already pinned the case.
+- **Engine assumption `fight-opening`** (replay-assumptions.ts, enginecheck.ts openingAway, replayrun.ts): `absent`
+  makes the enemy away until 0.15 s before the first logged hit (Liino's volley checks CheckSquadInFight; 64
+  replay-only development landings before their fight's first hit, Σ 1.83%). Measured mixed (development 3 better, 4
+  worse; b657 and 7b54 lose plain hits with their opening landings' SP), so the default stays `there`.
+- Re-measured on Si's corrected starts: combo-curve `middle`, combo-operator-hold `4f` and `plateau-0.7`, each worse
+  (docs/design/assumptions.md).
+- **Liino** (scripts/probes/onesided/liino-split.ts): beats and finale net +3.71 points summed over 18 fights
+  (+4.94 replay-only, −1.23 log-only), volleys +0.91, the rest (the opening) +0.91; 30 of 38 replay-only no-cast beats
+  behind Typhoeus (Σ 3.58). Lead 1 moves none of her 11 stop twins.
+
+**Measured** (scratch/measure/2026-12-03T19-35-45, the final code but a registry string, against 778220a):
+development 8 better, 7 worse, 3 mixed, plain 85.0 → 85.1%, mismatch 3.5 → 3.6%; hold-out 7 better, 3 worse, 3
+mixed, plain 76.1 → 76.3%, mismatch 8.9 → 9.0%; verified 40d9 better; earlier 9555 worse, abfd better. The worse:
+db87 (Laevatain's press before Si's combo now placed after it, a Yinglung Edge layer lost), 6a02 and c7dd (Corrosion
+a tick off near Si's combos), 802e, 2ffa, 8915, e989. Scoreboard: SCOREBOARD.
+
+**Decisions:** kept the batch rule though seven development logs read worse: the later slashes, the explosion
+(ad7f) and the probe's −5 ms all say the old start was 8 frames late, and the losses read well only with the stop
+in the wrong place (open-problems item 2, round 37's entry: the world held longer at Si's combo than the curve says
+is the lead, a Si-only curve the next check). No exemption for Liino's beats: judged per hit by the effects the kit
+attaches to it, a beat has its damage alone, so every one is undecided, never a whiff; an exemption over them would
+hide the twin-like timing errors, and replay-only totals have no UnquantifiedReason place (open-problems "Liino's
+own damage error", round 38).
+
+**Dead ends:** a bound "the batch ends by the slow-down's end" rejected a8fc (mid-frame sampling puts the 24-frame
+curve's last frame below 1 at 21, the batch runs to 23). The global curve and hold readings (above).
 
 ## 2026-12-03: Improvement round 35, agent A and the round's paperwork
 
@@ -425,41 +469,3 @@ kit or engine change: no smoke or team-ab.
 
 **Left:** Tower 25's stage buff; 6271's Kay (likely one node, under the combo bonus); e2db's Typhoeus burst between
 the two Heavy Rams; cb92's Si record ending 2.4 s early; 2ffa's Endministrator ultimate hits in cast gaps.
-
-## 2026-12-03: Friction round 33: the lock's second slot, readings' readers, data readers, records that say what they cover
-
-**Goal:** friction round 33 over round 32's own report, the round-34 hitstop, Kay and several-targets reports, the
-round-35 freezes, order and several-targets reports and the backlog after round 32 (base main bdb2683, every file
-free, no network). Summary with each point's outcome: docs/friction-done/2026-12-03-round-33.md.
-
-**Done:**
-- The lock and the queue: a second side-lane slot (testlock.ts `short2`): a short job runs beside one short job past
-  3× its estimate and 6 minutes, never beside two (601 of 1754 minutes of recorded waits were short behind short);
-  measure names a narrower form after 10 minutes, with the last measure's moved logs.
-- Readings: `npm run measure -- --variants-read-by <logs>` (every other reading of what those logs' plain run read,
-  one plain run; 6339's run: 46 readings, 86 variants); EngineAssumption.checkReaders and `efsim assumptions
-  --readers` (the four simulation readings the check reads on its own path), held both ways by
-  tests/assumption-readers.test.ts; tests/exemption-examples.test.ts re-runs each verdict exemption's example.
-- Data readers: JOB_FORMATS (an answer format per job kind); buffData.ts actionsOfType / buffActions; `gamedata curve`
-  reading an unknown named curve's inline keys, `gamedata dilations --targeted` (105 targeted dilations); `zmdlogs
-  hits`' `<kind> stacks n`; `zmdlogs buffs`' "reads:" and "data:" lines (Camille's talent1_atkup: attribute 51,
-  damageBonus fire).
-- Records: model.ts loggedDelay; `hits --layers`' "listing n" (2495's ticks: listing 4, implied 4.00) and `--by-cast`;
-  MadeCast.rule on the MADE lines (Si's strokes `as`, Typhoeus's hover attacks `chain-state`); `zmdlogs targets
-  --against <id>=<r>` (targets matched by kill and span); the traced fields' and BuffReplay.landing's docs; IN_FRAME's
-  comment on a trigger inside its event's step.
-- Tools: split-module.ts `--copy` and a cycle refused without `--allow-cycle`; `tried.ts new --commits`; the
-  `cli-ab … --trace-trigger` check in timeline.md and kit-process.md; `buffs` in a zmdlogs module.
-
-**Decisions:** the round-35-order report's `orderAt` tie-break is carried: it reads in every dueBefore call, an engine
-timing change that wants its own smoke and team-ab, where the round kept to behaviour-preserving tools. HitTarget's
-`how: "applied"` is carried too (it changes the check's assignment record); `targets --against` covers the
-question's rest. JOB_FORMATS keys a job by its format only above 1, so every kept answer stands. The lock's second
-slot waits on an estimate (3×, 6 min floor) instead of a kind of its own: a probe of unknown length can't declare one.
-`zmdlogs buffs` prints the zones rather than the `hits --json` listed entries carrying them: one call answers.
-
-**Problems:** one shell `for` loop slipped into a command early on (refused forms are listed in CLAUDE.md); the
---variants-read-by test run on 6339 read `break-hold=12f`, `break-hold=none` and `totals-crits=expected` better:
-one log's verdicts, on the backlog's accuracy list for a run over every log.
-
-**Checked:** see the summary's "How behaviour was checked" (identity, team-ab, snapshots:update, premerge).

@@ -918,6 +918,11 @@ detail):
   log flushes in steps of about 100 ms and at a stop's end, so a residual
   under ~0.2 s, or one at a ms many hits share, isn't timing evidence;
   "uneven batches" of a periodic hit may be the log's, not the game's.
+  What lands inside a combo's own slow-down is flushed as the world
+  resumes, at the batch's latest landing (round 38: Si's slashes at frames
+  14–23 at one ms in 53 of her 60 isolated combos, and her combo's cast
+  event with them, +0.67 s median); placed from the batch's first slot her
+  casts came 8 frames late (logcasts.ts `ownSlowdownBatchFrame`).
   World time between two moments: `efsim zmdlogs worldtime`. The spacing
   at one moment (the gap to the moments before and after it): `zmdlogs
   lanes` beside each end, `zmdlogs ends` per moment (round 16).
