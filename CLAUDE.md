@@ -59,7 +59,8 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   (pins, release windows, newest). A log replays with its version's data
   (`versionOf`: its battle's start), simulations with the newest. Every
   packages/logs function taking the data and a fixture starts with
-  `fixtureData` (tests/fixture-data.test.ts). Adding or retiring a version
+  `fixtureData` (tests/fixture-data.test.ts: it reads source text, so
+  `vitest related` misses it; run it after adding one). Adding or retiring a version
   (the owner, 2026-11-30: few versions, the logs refreshed each patch):
   data/README.md "Game versions".
 - The engine's open readings: `packages/engine/src/assumptions.ts` (the
@@ -594,7 +595,10 @@ every development log when one is new).
 
 The lead: at a round's start, run `npm run measure -- --at <base>` once
 (background mode), so every agent's first measure reads the base from
-the answer cache (round 34: 383 s of lock per agent otherwise). Name
+the answer cache (round 34: 383 s of lock per agent otherwise); a brief
+quoting measure's tables quotes that run's (round 36: a brief's kind
+shares were older code's). Check a worktree's first commit is the
+base (round 36: one came up before it). Name
 the base commit (or branch) in a sub-agent's brief (check
 each accuracy lead first: `node scripts/lead-status.ts <id@time|words>…`
 says whether docs/open-problems.md marks it fixed, open or both; a theme
