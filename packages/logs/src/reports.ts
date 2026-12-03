@@ -17,7 +17,7 @@ import { stageFight, type TotalsShares } from "./enginecheck.ts";
 import type { OneSided } from "./onesided.ts";
 import { snapshotEntry } from "./snapshotentry.ts";
 import type { LogFixture } from "./zmdlogs.ts";
-import { BUILD_PAIR_TOLERANCE, buildChanges, fitBuild, type BuildCandidate } from "./buildfit.ts";
+import { BUILD_PAIR_TOLERANCE, buildChanges, fitBuild, weaponLevelsAllowed, type BuildCandidate } from "./buildfit.ts";
 import { factorBoundLines, factorBounds, factorStretches, factorStretchLines, isOffsetCandidate, offsetHitsOfRecords, offsetsView, screenOffsets } from "./buildoffsets.ts";
 import { loggedAsLines, loggedAsPairs } from "./loggedas.ts";
 import { assumedView } from "./assumedview.ts";
@@ -714,10 +714,12 @@ export function fitBuildReport(data: GameData, fx: LogFixture, operator: string,
     const base = fx.team.find((b) => b.operator === id);
     const target = fit.exported.median;
     if (!base || !Number.isFinite(target)) return [];
-    const c = buildChanges(data, base, target);
+    const c = buildChanges(data, base, target, BUILD_PAIR_TOLERANCE, base.weapon ? weaponLevelsAllowed(fx, base.weapon.id) : undefined);
+    // Round 35 (the backlog-after-round-34 point 4): a weapon level its skill levels' breakthrough stages rule out is no candidate.
+    const dropped = c.dropped.singles + c.dropped.pairs ? `; ${c.dropped.singles} single change${c.dropped.singles === 1 ? "" : "s"} and ${c.dropped.pairs} pair${c.dropped.pairs === 1 ? "" : "s"} dropped first: a weapon level the weapon's skill levels, as each leaves them, don't allow (WeaponBreakThroughTemplateTable)` : "";
     const show = (xs: readonly { what: string; ratio: number }[]) => xs.slice(0, opts.top ?? 8).map((x) => `  ×${x.ratio.toFixed(4)}  ${x.what}`);
     return [
-      `the wider space (buildChanges; ATK only, within ±${BUILD_PAIR_TOLERANCE} of the offset ×${target.toFixed(4)}): ${c.singles.length} of ${c.tried.singles} single changes and ${c.pairs.length} of ${c.tried.pairs} pairs give it (${new Set([...c.singles, ...c.pairs].map((x) => x.ratio.toFixed(6))).size} distinct ATK values: changes the panel's ATK doesn't tell apart count once there)${c.singles.length + c.pairs.length > 3 ? ": one constant, many explanations; the logs don't decide it alone" : ""}`,
+      `the wider space (buildChanges; ATK only, within ±${BUILD_PAIR_TOLERANCE} of the offset ×${target.toFixed(4)}): ${c.singles.length} of ${c.tried.singles} single changes and ${c.pairs.length} of ${c.tried.pairs} pairs give it (${new Set([...c.singles, ...c.pairs].map((x) => x.ratio.toFixed(6))).size} distinct ATK values: changes the panel's ATK doesn't tell apart count once there)${c.singles.length + c.pairs.length > 3 ? ": one constant, many explanations; the logs don't decide it alone" : ""}${dropped}`,
       ...(c.singles.length ? ["singles:", ...show(c.singles)] : []),
       ...(c.pairs.length ? ["pairs:", ...show(c.pairs)] : []),
     ];
