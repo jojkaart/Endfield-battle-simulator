@@ -8,7 +8,7 @@ import { effectiveKit } from "../triggers.ts";
 import { allActions, type TriggerAction } from "../events.ts";
 import { computeStats, DEFAULT_STAT_OPTIONS, foodOf, skillLevel, skillParam, type StatPanel } from "../stats.ts";
 import { ARTS_ELEMENTS } from "../status.ts";
-import { stageTeamModifiers } from "../stage.ts";
+import { fightModifiers } from "../stage.ts";
 import type { ArtsElement } from "../reactions.ts";
 import { FPS } from "../units.ts";
 import type { EnemyAction, TimelineContext, TimelineScenario } from "./state.ts";
@@ -109,10 +109,10 @@ export function createContext(raw: GameData, scenario: TimelineScenario): Timeli
     const food = foodOf(data, b);
     return food ? [[b.operator, { frame: Math.round(food.duration * FPS), panel: computeStats(data, b, { ...DEFAULT_STAT_OPTIONS, withoutFood: true }) }] as const] : [];
   }));
-  // The stage team buff's DMG bonus (EnemyData.teamBuff: Tower 25's combo DMG) on every member's hits, all fight long.
-  const target = data.enemies[scenario.target.enemy];
-  const stageMods = target ? stageTeamModifiers(target) : [];
-  const modifiers = new Map(scenario.team.map((b) => [b.operator, stageMods.length ? [...(scenario.options.modifiers ?? []), ...stageMods] : (scenario.options.modifiers ?? [])]));
+  // The fight-wide modifiers (stage.ts fightModifiers: the scenario's own and the stage team buff's DMG bonus, Tower
+  // 25's combo DMG) on every member's hits, all fight long; the log check's listing readings take the same list.
+  const fightMods = fightModifiers(data.enemies[scenario.target.enemy], scenario.options);
+  const modifiers = new Map(scenario.team.map((b) => [b.operator, fightMods]));
   const kits = new Map(scenario.team.flatMap((b) => {
     const kit = effectiveKit(data, b);
     return kit ? [[b.operator, underReadings(data, kit, scenario.options.assume)] as const] : [];

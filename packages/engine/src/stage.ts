@@ -77,3 +77,16 @@ export function stageTeamModifiers(enemy: Pick<EnemyData, "teamBuff">): Modifier
   const b = enemy.teamBuff;
   return b?.damage ? [{ zone: "damageBonus", value: b.damage.value, skillType: b.damage.skillType, source: `stage ${b.buff}` }] : [];
 }
+
+/**
+ * The modifiers every hit of a fight takes that no log lists (round 34, the round-36-stage report point 1): the
+ * scenario's own (TimelineOptions.modifiers) and the stage team buff's (stageTeamModifiers). One assembly for both
+ * readers: the timeline's per-member modifiers (timeline/context.ts createContext), which the replay's landings carry,
+ * and the log check's listing readings (packages/logs logcheck.ts, through unlistedFightModifiers), which build their
+ * modifiers from the log's list and would otherwise miss a fight-wide one added here (Tower 25's combo +0.5 did, at
+ * first). A new fight-wide modifier goes here, and both readings take it.
+ */
+export function fightModifiers(enemy: Pick<EnemyData, "teamBuff"> | undefined, options?: { readonly modifiers?: readonly Modifier[] }): readonly Modifier[] {
+  const stage = enemy ? stageTeamModifiers(enemy) : [];
+  return stage.length ? [...(options?.modifiers ?? []), ...stage] : (options?.modifiers ?? []);
+}

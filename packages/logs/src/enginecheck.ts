@@ -8,8 +8,8 @@
 // replacing them: where they differ is reported (logDifferences). docs/design/data.md, "The log check's rule".
 
 import {
-  Attr, activeModifiers, corrosionModifier, effectiveKit, readingOf, FPS, kitBuffModifiers, kitHitEntries, landingDamage, linkValue, parseReactionEvent, readingDoesNotApply, roundDamage, SNAPSHOT_ZONES, combustionTickZones, statusModifiers, targetEnemy,
-  type CritMode, type DamageOptions, type DamageTarget, type GameData, type KitBuff, type KitHit, type LandedHit, type LandingInputs, type LandingTarget, type Modifier, type SkillType, type Zone,
+  Attr, activeModifiers, corrosionModifier, effectiveKit, fightModifiers, readingOf, FPS, kitBuffModifiers, kitHitEntries, landingDamage, linkValue, parseReactionEvent, readingDoesNotApply, roundDamage, SNAPSHOT_ZONES, combustionTickZones, statusModifiers, targetEnemy,
+  type CritMode, type DamageOptions, type DamageTarget, type EnemyData, type GameData, type KitBuff, type KitHit, type LandedHit, type LandingInputs, type LandingTarget, type Modifier, type SkillType, type Zone,
 } from "@efsim/engine";
 import { affixesAsChild } from "@efsim/data";
 import { fixtureData, readsIn, type RunVersion } from "./fixturedata.ts";
@@ -190,6 +190,17 @@ export function landingOf(c: EngineCheck, hit: LogHit): (LandedHit & { readonly 
 export function stageModifiers(fx: Pick<LogFixture, "stageFactors">, at: StageMoment): Modifier[] {
   const s = stageFactorAt(fx, at);
   return s ? [{ zone: "multiplicative", value: s.factor - 1, source: `stage factor ×${s.factor}` }] : [];
+}
+
+/**
+ * The modifiers a hit at `at` takes that the log doesn't list, as the listing's readings (logcheck.ts checkLog) add
+ * them to the logged ones: the fixture's stage factor (stageModifiers) and the fight-wide ones the timeline gives every
+ * member's hits (engine stage.ts fightModifiers, of the fight's `enemy`: a stage team buff's DMG bonus). Round 34 (the
+ * round-36-stage report point 1): the listing's readings built this list beside createContext's and missed Tower 25's
+ * combo +0.5 at first; both now read fightModifiers.
+ */
+export function unlistedModifiers(fx: Pick<LogFixture, "stageFactors">, enemy: Pick<EnemyData, "teamBuff"> | undefined, at: StageMoment): Modifier[] {
+  return [...stageModifiers(fx, at), ...fightModifiers(enemy)];
 }
 
 /**
