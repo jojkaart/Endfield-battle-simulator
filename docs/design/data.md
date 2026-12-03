@@ -528,7 +528,10 @@ targets.ts):
   at once (the stage's: Hard 33's eight slugs, Hard 31's two Wanderers),
   and `fromStart`, all of them there from the fight's start (the slugs:
   none arrives later, so a kill leaves the others); without them, two at
-  once, arriving as others die.
+  once, arriving as others die. `hp`, each target's HP with its evidence
+  (a killed target's hits sum to it): `zmdlogs targets` holds each
+  target of the assignment against it (round 35; the assignment itself
+  doesn't read it: docs/tried/2026-12-02-hp-check-assignment.diff).
 - **Which logged hits one landing stands for** (the placement's twins,
   logcasts.ts placeWith, 2026-11-27): ZMDLogs logs a landing once per
   target it reached, a stop's batched landings one after another, each
@@ -551,7 +554,11 @@ targets.ts):
   last first, a new one (while `atOnce` allows) only when none fits, and
   where none fits at all, the one hit last. The log has no target per hit
   and lists every target's debuffs under the one id, so the values are the
-  one evidence, as they are for a crit the log leaves out.
+  one evidence, as they are for a crit the log leaves out. Then a hit that
+  applied an enemy-side kit buff goes to the target the later hits show
+  had that instance, where its own target was read without it and the
+  other opened with it (targets.ts appliedHitTargets, round 35: 7b54's
+  29.50 s Immobilization and its Jade Vessel DMG taken).
 - **Which debuffs each target carries:** the units of a hit's primary
   reading that sit on the enemy (each kit buff with `target: "enemy"`,
   and the enemy's Corrosion, Electrification and Breach), each an

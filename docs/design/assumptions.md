@@ -496,11 +496,17 @@ the zero buff gives the team 20 SP more, which the replay doesn't make. Measured
 --base 2747fdf, variants; with Si's Artful Intent carried past its slug's death, targets.ts carriedPastKill, in
 every run): every row but several targets unchanged.
 
-- `none`: (default) the row plain 73.9%, mean |damage error| 5.0% (6339 +0.2%, 7b54 +2.7%: its replay-only Laevatain
-  combo at 38.20 s, 6.9 points, and Camille's and Si's opening battle skills offset its 47.18–48.06 s combo twins
-  that fit no slug's state, −15.6 points log-only, which the twin gate leaves out). The default while that gate leaves
-  them out: `casts` is the mechanism, measured worse only by what it no longer offsets
-- `casts`: the row 5.0 → 5.8% (7b54 +2.7 → −5.9%: Camille's 3.07 s and Si's 3.40 s landings and the 4.40 s Heat burst
+- `none`: (the default to round 35) the row plain 73.9%, mean |damage error| 5.0% (6339 +0.2%, 7b54 +2.7%: its
+  replay-only Laevatain combo at 38.20 s, 6.9 points, and Camille's and Si's opening battle skills offset its
+  47.18–48.06 s combo twins that fit no slug's state, −15.6 points log-only, which the twin gate leaves out). The
+  default while that gate left them out: `casts` is the mechanism, measured worse only by what it no longer offset
+- `casts`: (default since round 35, docs/journal/2026-12-02-22-round-35-several-targets-a-buff-s-applying-hit-camille-s.md)
+  with Si's 29.50 s battle skill on the slug of its Jade Vessel (targets.ts appliedHitTargets), Laevatain's 34.47 s
+  battle skill is the empowered one, so her 36.84 s combo's kit hit finds Combustion on the hit target and lands 72k
+  replay-only at 38.20 s under `none`, where its extra hit (87,261) is now matched: measured 2026-12-02 (`measure --base
+  57931b9 --variant shielded-targets=casts`, on top of appliedHitTargets) 7b54 +11.2 → +2.5%, the several-targets row
+  |damage error| 6.6 → 4.9%, plain unchanged, no other log moved (6339 and f574 read it, no hold-out does). Measured
+  2026-12-01 before that: the row 5.0 → 5.8% (7b54 +2.7 → −5.9%: Camille's 3.07 s and Si's 3.40 s landings and the 4.40 s Heat burst
   they make there uncounted, and Laevatain's 36.84 s combo lands nothing, its kit hit's `if` finding no Combustion or
   Corrosion on the shielded target; 6339's 14.03 s Camille landing, uncounted before as in a kill gap, now shielded);
   plain unchanged. With battle-sub-skills `main-only` on top 7b54 +2.5% (its 47 s twins then fit and count; that

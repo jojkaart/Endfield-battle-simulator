@@ -77,6 +77,20 @@ describe("targets.ts assignTargets", () => {
     expect([a, b, c, d].map((h) => o.of.get(h)?.target)).toEqual([0, 1, 2, 0]);
   });
 
+  it("moves a hit that applied an enemy-side buff to the target that had it (7b54's 29.50 s Si battle skill)", () => {
+    // hA (frame 30) applies op:b; the target it went to (hit last) is read without that instance at 33, a new target
+    // opening 0.2 s after it with it at 36: hA was on the new one. Not when another hit of its key shares its ms.
+    const unit = (key: string) => ({ key, appliedAt: 30, expiresAt: 900 });
+    const at = (h: LogHit, frame: number, units: { key: string; appliedAt: number; expiresAt: number }[], fitsWithout: string[][]): TargetHitInput => ({ ...input(h, landing(frame), [], fitsWithout), units });
+    const [h0, hA, h1, h2] = [hit(500, 1), hit(1000, 2), hit(1100, 3), hit(1200, 4)];
+    const fx = { severalTargets: { why: "", atOnce: 8, fromStart: true as const } };
+    const t = assignTargets(fx, [at(h0, 15, [], [[]]), at(hA, 30, [], [[]]), at(h1, 33, [unit("op:b")], [["op:b"]]), at(h2, 36, [unit("op:b")], [[]])]);
+    expect([h0, hA, h1, h2].map((h) => t.of.get(h)?.target)).toEqual([0, 1, 0, 1]);
+    const hB = hit(1000, 2);
+    const two = assignTargets(fx, [at(h0, 15, [], [[]]), at(hA, 30, [], [[]]), at(hB, 30, [], [[]]), at(h1, 33, [unit("op:b")], [["op:b"]]), at(h2, 36, [unit("op:b")], [[]])]);
+    expect(two.of.get(hA)?.target).toBe(0);
+  });
+
   it("puts a landing's third logged hit on a target its twins have when atOnce allows no third", () => {
     const l = landing(30);
     const hs = [hit(1000, 1), hit(1000, 1), hit(1000, 1)];
@@ -137,6 +151,21 @@ describe("several targets in the slug logs", () => {
     const twins = fx.hits.filter((h) => h.t === 79852 && h.event === "buff_common_natural_natural_triggered_typhoea");
     expect(twins.map((h) => h.value).sort((a, b) => a - b)).toEqual([33858, 143320]);
     for (const h of twins) expect(parts.filter((p) => p.logged === h).map((p) => p.damage)).toEqual([h.value]);
+  });
+
+  // 7b54 29.50 s: Si's battle skill on the slug her Jade Vessel DMG taken (and her Artful Intent) went to, killed at
+  // 32.94 s, not the one hit last: its Heat then is Laevatain's fourth Melting Flame (her 31.05 s Final Strike on that
+  // slug absorbs it), so her 34.47 s battle skill is the empowered one and its 36.84 s extra hit (87,261) lands.
+  it("puts 7b54's 29.50 s Immobilization on the slug that had its Jade Vessel, and lands Laevatain's 36.84 s extra hit", () => {
+    const fx = fixture("7b54");
+    const replay = logBuffReplay(data, fx).replay;
+    const si = fx.hits.find((h) => h.t === 29_499 && h.operator === "chr_0036_jsspsi") as LogHit;
+    const kill = fx.hits.find((h) => h.t === 32_944 && h.operator === "chr_0036_jsspsi") as LogHit;
+    const of = replay.targets?.assignment.of;
+    expect(of?.get(si)?.target).toBe(of?.get(kill)?.target);
+    const extra = fx.hits.find((h) => h.t === 36_844 && h.event === "chr_0016_laevat_normal_skill") as LogHit;
+    const l = replay.landing(extra);
+    expect("unknown" in l ? l.unknown : l.hitId).toBe("empowered_extra");
   });
 
   // 6339 11.31 s: the second slug's final, the placement's twin of the first's, took the unlogged slot-9 slash 8 frames

@@ -319,6 +319,8 @@ interface Target {
   readonly got: Map<string, { appliedAt: number; expiresAt: number; at: number }>;
   /** Per unit, the instances (appliedAt) a hit read it without, and the frame of that hit. */
   readonly missed: Map<string, Map<number, number>>;
+  /** Every instance a hit decided it got (`key@appliedAt`), with that hit's frame (appliedHitTargets). */
+  readonly had: Map<string, number>;
 }
 
 const killed = (h: LogHit) => h.uncapped !== undefined && h.uncapped !== null && h.uncapped > h.value;
@@ -355,7 +357,8 @@ export function landingIds(l: Pick<LandedHit, "target" | "otherTargets"> | null)
  * of the statuses per target: the first assignment's target of each hit, whose ids the replay's targets have), each hit
  * goes to that target, its units decided there as above, `none fits` where no choice of them fits. With ids `landings`
  * (the second replay's assignment, free), a new target takes the id of a target its landing reached in the replay
- * (AssignOptions.ids), so a candidate's id is the replay's target its statuses are read at.
+ * (AssignOptions.ids), so a candidate's id is the replay's target its statuses are read at. Then (not with `fixed`) a
+ * hit that applied an enemy-side kit buff goes to the target that had it (appliedHitTargets).
  */
 export function assignTargets(fx: Pick<LogFixture, "severalTargets">, inputs: readonly TargetHitInput[], opts: AssignOptions = {}): TargetAssignment {
   const { fixed, ids } = opts;
@@ -374,7 +377,7 @@ export function assignTargets(fx: Pick<LogFixture, "severalTargets">, inputs: re
     const alive = targets.filter((t) => t.alive).sort((a, b) => b.last - a.last);
     const canNew = alive.length < atOnce && (!fromStart || targets.length < atOnce);
     const pinned = fixed?.get(hit);
-    const newTarget = (id: number): Target => ({ id, alive: true, last: -1, got: new Map(), missed: new Map() });
+    const newTarget = (id: number): Target => ({ id, alive: true, last: -1, got: new Map(), missed: new Map(), had: new Map() });
     // A new target: in order of first hit; with ids `landings`, one per id of its landing's targets no target has yet
     // (each a candidate, read at that target's statuses), else an id no landing names (a target the replay never hit).
     const held = new Set(targets.map((t) => t.id));
@@ -427,6 +430,7 @@ export function assignTargets(fx: Pick<LogFixture, "severalTargets">, inputs: re
       if (d === true) {
         const g = t.got.get(u.key);
         t.got.set(u.key, g && g.appliedAt === u.appliedAt ? { ...g, expiresAt: Math.max(g.expiresAt, u.expiresAt) } : { appliedAt: u.appliedAt, expiresAt: u.expiresAt, at: frame });
+        if (!t.had.has(`${u.key}@${u.appliedAt}`)) t.had.set(`${u.key}@${u.appliedAt}`, frame);
       } else if (d === false) {
         const m = t.missed.get(u.key) ?? new Map<number, number>();
         if (!m.has(u.appliedAt)) m.set(u.appliedAt, frame);
@@ -443,7 +447,47 @@ export function assignTargets(fx: Pick<LogFixture, "severalTargets">, inputs: re
     if (kills) t.alive = false;
     of.set(hit, { target: t.id, drop: chosen.drop, how, kills });
   }
+  if (!fixed) appliedHitTargets(order.map((o) => o.x), of, targets);
   return { of, count: new Set(targets.map((t) => t.id)).size };
+}
+
+/** The most a target's first other logged hit may come after a buff's applying hit for that hit to move there (appliedHitTargets, ms). */
+export const APPLIED_OPENS_MS = 1000;
+
+/**
+ * Round 35: a logged hit whose landing applied an enemy-side kit buff of its operator (an instance starting at the
+ * landing's frame) goes to the target the later hits show had that instance, where the assignment (which reads hits
+ * in time order, before the hits that decide whom the buff went to) put it on another: the buff is on the hit's own
+ * target (Jade Vessel's DMG taken on the target of Si's Immobilization). Only where the evidence is one-sided: its own
+ * target was read without that instance afterwards (Target.missed), exactly one other had it (Target.had), that other's
+ * first logged hit comes after it within APPLIED_OPENS_MS (the target it opened), no other logged hit of its key shares
+ * its ms (a hit on one target, not one of an area's: 9c6e's 57.96 s Arcane ultimate and her talent's Susceptibility,
+ * moved without this, wrecked the next slug's HP sum), it isn't a kill nor a twin whose landing has a hit there, and its
+ * value fits there as read. 7b54: Si's 29.50 s battle skill went to the slug hit last (T4) while its Jade Vessel
+ * instance was read on the slug killed at 32.94 s (the slug of her Artful Intent: Si's death_linkline), so the second
+ * replay put its Heat on T4; on its own slug Laevatain's 31.05 s Final Strike absorbs it as her fourth Melting Flame,
+ * her 34.47 s battle skill is the empowered one and its 36.84 s extra hit (87,261) lands, log-only before.
+ */
+function appliedHitTargets(inputs: readonly TargetHitInput[], of: Map<LogHit, HitTarget>, targets: readonly Target[]): void {
+  for (const x of inputs) {
+    const at = of.get(x.hit);
+    if (!x.landing || !at || at.kills) continue;
+    const { frame, operator } = x.landing;
+    const own = targets.find((t) => t.id === at.target);
+    if (!own) continue;
+    // The instances it started: a kit buff of its operator whose instance starts at its frame, decided on by a later hit.
+    const started = (t: Target) => [...t.had].filter(([k, decidedAt]) => k.startsWith(`${operator}:`) && k.endsWith(`@${frame}`) && decidedAt > frame).map(([k]) => k.slice(0, k.lastIndexOf("@")));
+    if (started(own).length) continue;
+    const holders = targets.filter((t) => t !== own && started(t).length);
+    const to = holders.length === 1 ? (holders[0] as Target) : undefined;
+    if (!to || !started(to).some((k) => own.missed.get(k)?.has(frame))) continue;
+    const firstThere = Math.min(...inputs.filter((y) => y !== x && of.get(y.hit)?.target === to.id).map((y) => y.hit.t));
+    if (!(firstThere >= x.hit.t && firstThere - x.hit.t <= APPLIED_OPENS_MS)) continue;
+    if (inputs.some((y) => y !== x && y.hit.t === x.hit.t && y.hit.operator === x.hit.operator && y.hit.event === x.hit.event)) continue;
+    if (inputs.some((y) => y !== x && y.landing === x.landing && y.hit.t === x.hit.t && of.get(y.hit)?.target === to.id)) continue;
+    if (!x.fits(at.drop, to.id)) continue;
+    of.set(x.hit, { ...at, target: to.id });
+  }
 }
 
 /**

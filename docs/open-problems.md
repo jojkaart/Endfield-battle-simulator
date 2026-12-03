@@ -678,12 +678,8 @@ Si combo in the development logs, scripts/probes/edge/layer-combos.ts: it breaks
 of her battle skill's hit as the ending press, no Initial Stroke (docs/tried/2026-12-02-pull-within-20s.diff: 7b54
 2.7 → −17.8%, its 24.81 s stroke took the Link stack the 29.50 s hit lacks without it; 8056 plain 518 → 504: strokes
 past 20 s across the boss's phase pause); shielded-targets `casts` as the default on top of the held-back diff (7b54
-−9.7 → −11.4%, no verdict). vesperwings-move-cast `none` against `battle`: no verdict moves (7b54 2.7 → 2.5%), so
-nothing decides it. **Still possible:** 7b54's 31.89 s combo: its damage is 1 layer with Jade Vessel's next-combo DMG
-or 3 without it (the replay has move, 24.81 s stroke and 29.00 s battle skill, and Jade Vessel on from the 29.50 s
-Immobilization, logged by the same trigger's enemyvul); what turns Jade Vessel's trigger off there (its
-normal_skill_trigger is created asChildBuff, the enemyvul not) or which of the three casts gives none is open
-(in-game tests 29, 106).
+−9.7 → −11.4%, no verdict; the default since round 35, below). 7b54's 31.89 s combo: fixed round 35 (below:
+Camille's move no battle-skill cast, Jade Vessel on).
 The recorded value of Si's Inksoul burst per target (the record of its slug, then the phantom's; the replay records
 every target's damage). Hard 33's shield break's 20 SP: fixed (round 32,
 docs/journal/2026-12-02-06-round-32-stages-hard-11-s-phase-ends-at-the-break-hard-33-s.md: 6339 28 → 0, 7b54 18 → 0,
@@ -716,10 +712,36 @@ to 1). Tried and dropped: unread twins of one key, ms and value on two targets (
 **Still possible:** 9c6e's pair killed at 79.85 s (507,839 / 230,830 against 369,801 each: among equal fits the
 assignment takes the target hit last, not its HP left), 6339's two 19.91 s Inksoul bursts on one slug (+60,940), its
 11.31 s twins (+33,281 / −33,285), 29.26 / 35.70 s (∓12k), 7b54's
-and f574's larger ones; an HP check in the assignment (a fixture's per-target HP, or total over kills).
+and f574's larger ones (each target against its HP: `zmdlogs targets`, the fixture's severalTargets.hp since round 35).
 
-**Next:** 7b54's log-only landings the Si trigger uncovered (−9.5%); the HP check above; 7b54's 31.89 s
-combo's Jade Vessel.
+**Round 35 (2026-12-02, docs/journal/2026-12-02-22-round-35-several-targets-a-buff-s-applying-hit-camille-s.md):**
+- **Fixed: 7b54's 36.84 s Laevatain extra hit (8.26% log-only) and 31.89 s Si combo.** Si's 29.50 s battle skill
+  went to the slug hit last while its Jade Vessel DMG taken was read on the slug killed at 32.94 s (her Artful
+  Intent's); the second replay put its Heat on the wrong slug, so Laevatain's 31.05 s Final Strike absorbed none and
+  her 34.47 s battle skill (Melting Flame 3, not 4) wasn't the empowered one. targets.ts appliedHitTargets moves a
+  buff's applying hit to the target that had the instance where the evidence is one-sided. With it her 36.84 s combo
+  (its event only) finds Combustion and lands 72k replay-only, which shielded-targets `casts` (now the default) puts
+  on a shielded slug. The 31.89 s combo fits 1 Yinglung's Edge layer with Jade Vessel on: Camille's 16.59 s move is no
+  battle-skill cast (vesperwings-move-cast `none`, the default; 6339's 28.39 s combo, the old evidence for `battle`,
+  has its 3 layers without it since Si's death_linkline). 7b54 plain 160 → 187, mismatch 36 → 19, −9.5 → +2.3%.
+- **Ruled out:** the HP check inside the greedy assignment (docs/tried/2026-12-02-hp-check-assignment.diff): as a
+  filter the sums come near the HP (9c6e's pair +138,038 / −138,971 → +28,576 / −29,509, 6339's 19.91 s bursts exact)
+  but f574 −15.7 → −18.7% (its 35.68 s lift lost); as a tie-break among equal fits only 7b54's total moved, by a
+  replay-only burst. The applier rule without its guards (9c6e's 57.96 s Arcane ultimate and her talent
+  Susceptibility moved: the next slug's sum −308k). What Jade Vessel's asChildBuff / finishWithNextSkillIfNotInherited
+  do at 31.89 s: nothing (the trigger is on).
+- **7b54's remaining one-sided, ranked** (`zmdlogs totals 7b54 --kinds`, after the round): its 48.06 s combo final on
+  the second slug, 72,464 log-only (6.9%): both finals at 48.06 s are kills of one state (uncapped 88,488 and 132,733,
+  the crit factor apart), ×1.328 above the reading (66,628), so a twin no target's state fits (item 3; the slashes
+  before it are plain with 2 Edge layers: what the final alone has is open); Si's 25.77 s Inksoul burst, 3.7%
+  replay-only (the Artful Intent of her shielded 3.40 s hit: its burst on the shielded slug would deal 0, but a
+  trigger's landing isn't a cast's for `casts`); Laevatain's 39.23–42.53 s Combustion ticks (2.0%, on the slug hit at
+  37.75 s); Arcane's 47.39 s Heat burst log-only (0.8; the replay's 46.70 s one is gone with the per-target statuses moved), Laevatain's 46.47 s attack-5 tail (0.7).
+- **Still possible:** an assignment that searches (pairs of targets alive together, hits that fit both equally moved
+  to meet each target's HP and each kill's capped value), judged by the second replay's statuses, not the sums.
+
+**Next:** 7b54's 48.06 s final (×1.328) and 25.77 s Inksoul burst on the shielded slug; an assignment that searches
+(9c6e's 79.85 s pair).
 
 ## Fight-wide factor stretches and element-less log buffs (2026-11-28)
 
