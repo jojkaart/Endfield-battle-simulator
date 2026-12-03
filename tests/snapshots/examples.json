@@ -177,20 +177,20 @@
   ]
  },
  "estella-si-akekuri-arcane-zero.scenario.json": {
-  "total": 2269230.963,
+  "total": 2270560.553,
   "hits": 360,
   "casts": 192,
   "perOperator": {
    "chr_0019_karin": 190863.272,
    "chr_0036_jsspsi": 841060.13,
    "chr_0021_whiten": 1058332.906,
-   "chr_0032_lizhiyan": 178974.656
+   "chr_0032_lizhiyan": 180304.245
   },
-  "digest": "28d2598f0f17",
+  "digest": "0f5f671f3c52",
   "windows": [
    "910de1000795",
    "d5c5e0583711",
-   "670c98803b04",
+   "f696b8d707ab",
    "fb9871772438",
    "c95a586e03bd",
    "f46094bf9357",
