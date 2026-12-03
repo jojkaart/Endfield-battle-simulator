@@ -503,6 +503,35 @@ before them left (6 were his own Vulnerable stacks before), each followed
 by its n − 1 Cryo bursts credited to him at the replay's values, and its
 team SP shortfall at logged casts goes from 501 to 0; 2495's 45.47 s
 Shatter, credited to Arcane, at the Solidification's own ms.
+
+**A stage's team buff** (2026-12-03, round 36): a stage buff on the team
+that no table links to its stage (no born buff names it) is a
+`STAGE_TEAM_BUFFS` entry (packages/data `stageRules.ts`): the stages it
+stands for by their id's prefix (the link is the stage's number in the
+buff's id, its paramList keys being the buff's and its child's blackboard
+keys, and its feature text, a cross-check in
+tests/stage-team-buffs.test.ts; `efsim gamedata enemy` lists such
+candidates by their keys). `loadStageTeamBuffs` reads its BuffData: a
+DamageScaleProcessor in NormalCalcZone on one decorate mask (the DMG bonus
+for that skill type), and abilityEvent 30 with one CheckSkillType (a cast
+of that type) creating a layered child on the team (one attribute
+modifier, stackingType 2, its maximum a key, no duration) and an
+ObtainCostAction of SP; anything else throws. Its numbers are the stages'
+params, not the buff's own blackboard (Tower 25's says dmg 1, cd 0.06,
+max_stack 30, the stages 0.5, 0.04, 40: the logs' combo hits fit +0.5). It
+goes on `EnemyData.teamBuff` of every enemy only those stages list, so a
+simulation against that enemy has it as the log check's replay does: the
+DMG bonus in every member's modifiers (engine `stage.ts`
+`stageTeamModifiers`, added by timeline `context.ts`), and at each cast the
+team SP and a layer for the rest of the fight (timeline `stagerules.ts`
+`withStageCast`, before the kits' triggers on the cast; at most 40 on a
+holder, the oldest going). Tower 25's Pierced File stages
+(indie_battletower025*, buff_tower_025_combo_cd_down_on_combo): combo DMG
++0.5, and per combo 10 natural SP and a layer of attribute 100 (named
+`ComboSkillCooldownReduction`, ours) +0.04, which the engine reads as a
+second rate of a combo cooldown's recovery beside attribute 93 (1 + 0.04
+a layer; timeline `resources.ts` comboRate): the six logs' COOLDOWN lines
+go from 100 to 9 and their tightest combo pairs sit at 0–0.5 s of slack.
 A fight against several enemies of one template, which the log names by one
 enemy id (so the import couldn't put it under fixtures/multi-target/), is
 the fixture's hand-written `severalTargets` with its evidence (2026-11-27,
