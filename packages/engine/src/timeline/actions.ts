@@ -21,7 +21,7 @@ import { artsIntensity, attackerSide, eventCountOf, eventSourceOf, healEvents, r
 import { asEvents, delayBursts, draw, landHit, recordStatus, type StatusCrits, withLoggedReactionLevel } from "./landing.ts";
 import { castSkill, endCurrentSkill, takeJump } from "./casting.ts";
 import { schedule } from "./schedule.ts";
-import { withStageRules } from "./stagerules.ts";
+import { withStageCast, withStageRules } from "./stagerules.ts";
 
 /**
  * A kit buff applied: what it is for triggers on buff categories (buffReach: categories and the elements each
@@ -131,6 +131,9 @@ export function runTriggers(ctx: TimelineContext, state: TimelineState, initial:
       const prefix = `${e.operator}>`;
       st = { ...st, comboWindow: Object.fromEntries(Object.entries(st.comboWindow).filter(([k, w]) => !(w.whileBuff === e.buff && (k === e.operator || k.startsWith(prefix))))) };
     }
+    // A stage team buff's listener on casts (EnemyData.teamBuff.onCast: Tower 25's SP and cooldown layer per combo),
+    // before the kits' triggers on the cast.
+    if (e.type === "cast") st = withStageCast(ctx, st, e);
     // Every trigger on this event judges its condition on the situation at the event, before any of them acts
     // (the game raises the event for all its listeners at once: an equipment set still sees what its owner's trigger consumes).
     // Its match, cooldown and counts read the state as the earlier triggers left it; the events its actions emit go to
