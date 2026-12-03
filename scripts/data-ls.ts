@@ -19,37 +19,20 @@
 //   --local  never the network (GIT_NO_LAZY_FETCH=1): a blob not here fails with "not local" and the glob the lead
 //            adds to packages/data/tables.json (round 29, the round-30 stages report point 1: a round without network
 //            rights couldn't try a read safely).
+//
+// Its tree helpers (pathMatches, fetchGlob, treeFiles) live in packages/data/src/sourcetree.ts since round 35, where
+// `efsim gamedata enemy` counts an enemy's files not fetched (the round-37-stage report point 1).
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { fetchGlob, pathMatches, treeFiles } from "../packages/data/src/sourcetree.ts";
 import { findPinsDir, parseRegistry, registryFile, SOURCE_REPOS } from "../packages/data/src/versions.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-
-/** Whether a path matches a pattern: a glob with `*` against the whole path, else a case-insensitive substring. */
-export function pathMatches(path: string, pattern: string): boolean {
-  if (!pattern.includes("*")) return path.toLowerCase().includes(pattern.toLowerCase());
-  const re = new RegExp(`^${pattern.split("*").map((s) => s.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`, "i");
-  return re.test(path);
-}
-
-/** The tables.json glob that would fetch a file: its folder and its name up to the first digit run's end (`Json/BuffData/buff_tower_023*`). */
-export function fetchGlob(path: string): string {
-  const at = path.lastIndexOf("/");
-  const [dir, name] = [path.slice(0, at + 1), path.slice(at + 1)];
-  const m = /^\D*\d+/.exec(name);
-  return `${dir}${m ? m[0] : name.replace(/\.[^.]+$/, "")}*`;
-}
-
-/** Every file path of a checkout's HEAD tree (git ls-tree; works on a blob-filtered sparse checkout), or null. */
-export function treeFiles(dir: string): string[] | null {
-  const r = spawnSync("git", ["ls-tree", "-r", "--name-only", "HEAD"], { cwd: dir, encoding: "utf8", maxBuffer: 512 << 20 });
-  return r.status === 0 ? r.stdout.split("\n").filter(Boolean) : null;
-}
 
 function main(argv: string[]): number {
   const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { version: { type: "string" }, source: { type: "string" }, limit: { type: "string", default: "50" }, show: { type: "string" }, local: { type: "boolean", default: false } } });

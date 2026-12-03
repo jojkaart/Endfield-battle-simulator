@@ -3,6 +3,7 @@ export * from "./json.ts";
 export * from "./checkout.ts";
 export * from "./versions.ts";
 export * from "./sources.ts";
+export * from "./sourcetree.ts";
 export * from "./cache.ts";
 export * from "./crossCheck.ts";
 export * from "./names.ts";
