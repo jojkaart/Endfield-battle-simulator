@@ -313,6 +313,29 @@ export function stopsView(data: GameData, logs: readonly { readonly short: strin
   return out.join("\n");
 }
 
+/**
+ * `zmdlogs replay <fixture…|--all> --sp --summary`: per fight, the logged casts the replay's own SP couldn't pay (TOPUP,
+ * BuffReplay.spTopUps) and the SP they lacked, then a total line (round 34, the round-36-stage report point 4: the SP
+ * half of a stage SP change took a scratch script counting TOPUP lines over six fixtures).
+ */
+export function spSummaryView(data: GameData, logs: readonly { readonly short: string; readonly fx: LogFixture }[], opts: { readonly operators?: readonly string[]; readonly assume?: Readonly<Record<string, string>>; readonly progress?: (line: string) => void } = {}): string {
+  const out = [`The logged casts each replay's own SP couldn't pay (TOPUP: drivers.ts replayCast raises it to the cost) and the SP they lacked, per fight${opts.operators?.length ? "; these operators' casts only" : ""}:`];
+  let casts = 0;
+  let sp = 0;
+  let short = 0;
+  for (const log of logs) {
+    opts.progress?.(`sp ${log.short}`);
+    const { replay } = logBuffReplay(fixtureData(data, log.fx), log.fx, undefined, underReadings(opts.assume));
+    const ups = replay.spTopUps.filter((x) => !opts.operators?.length || opts.operators.includes(x.operator));
+    const lacked = ups.reduce((a, x) => a + x.sp, 0);
+    casts += ups.length;
+    sp += lacked;
+    if (ups.length) short += 1;
+    out.push(`  ${log.short}  ${String(ups.length).padStart(3)} cast(s)  ${lacked.toFixed(1).padStart(7)} SP`);
+  }
+  out.push(`Over ${logs.length} fight(s): ${casts} cast(s) short in ${short}, ${sp.toFixed(1)} SP in all (each cast's lines: zmdlogs replay <fixture>)`);
+  return out.join("\n");
+}
 
 /** Every log key the team's kits list: their skills' and triggers' hits' events (kitHitEntries). */
 export function kitKeys(data: GameData, fx: Pick<LogFixture, "team" | "provenance">): Set<string> {

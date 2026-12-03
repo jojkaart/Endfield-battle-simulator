@@ -80,6 +80,7 @@ import {
   scalesReport,
   staggerReport,
   stopsView,
+  spSummaryView,
   timingReport,
   totalsAllReport,
   totalsView,
@@ -364,6 +365,8 @@ export default command({
                                           a kit trigger, a dodge: TimelineState.spGained) and each cast's spend,
                                           the SP after; TOPUP lines (always) the logged casts the replay's own SP
                                           couldn't pay, by how much
+                [--sp --summary]          Over fixtures (ids) or --all instead: per fight, the TOPUP casts and the
+                                          SP they lacked, and a total line
                 [--assume <id>=<reading>] Under another reading of an open assumption, as check's
                 [--from s] [--to s]       Only this window; --operator: only these operators
   efsim zmdlogs stops <fixture…|--all>    replay --stops' STOP lines over several logs (default: every verified and
@@ -633,6 +636,7 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     classes: { type: "string" },
     breaks: { type: "boolean", default: false },
     sp: { type: "boolean", default: false },
+    summary: { type: "boolean", default: false },
     fit: { type: "boolean", default: false },
     around: { type: "string" },
 
@@ -905,6 +909,14 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       // Round 24 (the overlap-clock report point 3): the event against the start unheld and held by teammates' stops.
       if (values["against-holds"]) return eventsAgainstHoldsView(data(), logs, { operators, verbose: values.verbose });
       return eventLagsView(data(), logs, { operators, verbose: values.verbose });
+    }
+    if (sub === "replay" && values.summary) {
+      // Round 34 (the round-36-stage report point 4): the SP a change left short, summed per fight over several logs.
+      if (!values.sp) throw new Error("zmdlogs replay --summary goes with --sp (per fight, the TOPUP casts and the SP they lacked)");
+      const named = args.slice(1);
+      if (!named.length && !values.all) throw new Error("zmdlogs replay --sp --summary takes fixtures (ids such as 6339) or --all (every verified and pending development log; --operator op, --assume id=reading)");
+      if (named.length && values.all) throw new Error("zmdlogs replay --sp --summary: fixtures or --all, not both");
+      return spSummaryView(data(), devFixtures(named.length ? { ids: named } : {}), { operators, assume, progress });
     }
     if (sub === "casts" || sub === "replay") {
       if (args.length !== 2 || !arg) throw new Error(`zmdlogs ${sub} takes one fixture file (--from s, --to s, --operator op${sub === "replay" ? ", --kit-buff owner:id[@op], --assume id=reading" : ""})`);
