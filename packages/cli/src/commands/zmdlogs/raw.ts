@@ -2,7 +2,7 @@
 // out of commands/zmdlogs.ts in round 32 (the backlog's point 1: the older views one per edit, their usage and output
 // the same), with `--lanes` (round 32, the round-33-stages report point 1).
 
-import { battleIdOf, formatRaw, rawDetail, rawDir, rawLaneSummary, readDevFixture } from "@efsim/logs";
+import { battleIdOf, formatRaw, rawDetail, rawDir, rawLaneSummary, readDevFixture, shownBattleId } from "@efsim/logs";
 import { subcommand } from "./subcommand.ts";
 
 export default subcommand({
@@ -35,7 +35,7 @@ export default subcommand({
     })();
     const battleId = arg.endsWith(".json") ? readDevFixture(arg).provenance.battleId : (fixtureBattle ?? battleIdOf(arg));
     const { detail, fetched } = await rawDetail(battleId);
-    if (fetched) progress(`fetched ${battleId} once from zmdlogs.com; cached in ${rawDir()}`);
+    if (fetched) progress(`fetched ${shownBattleId(battleId)} once from zmdlogs.com; cached in ${rawDir()}`);
     if (values.lanes) return rawLaneSummary(detail);
     return formatRaw(detail, { ...(values.buffs !== undefined ? { buffs: values.buffs } : {}), ...(values.events !== undefined ? { events: values.events } : {}) });
   },

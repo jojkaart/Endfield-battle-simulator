@@ -98,6 +98,15 @@ function staggerHitCount(detail: unknown): number | null {
   }
 }
 
+/**
+ * A battle id as the screens, candidates and fetch lines print it: the bare hex id, which screen, import and raw take
+ * as they take the full one (round 34, the lead's note: scripts/bash-guard.ts refuses any command naming the full
+ * prefix, the raw cache's file names, so a printed id pasted into the next step's command was refused).
+ */
+export function shownBattleId(battleId: string): string {
+  return battleId.replace(/^btl_upload_/, "");
+}
+
 /** The development fixture a battle already is (its dir and file name), or null. */
 export function existingFixture(battleId: string, root?: string): string | null {
   const id = `zmdlogs-${battleId.replace(/^btl_upload_/, "")}`;
@@ -234,6 +243,6 @@ export function screenExport(data: GameData, battleId: string, exported: unknown
 /** A screen row as text lines: the verdict, then each rule (✓ passes, ✗ fails, ? can't say; "preferred" for the soft ones). */
 export function screenLines(r: ScreenRow): string[] {
   const mark = (c: ScreenCheck) => (c.info ? " - " : c.ok === true ? "ok " : c.ok === false ? "NO " : " ? ");
-  const head = r.stage === "export" ? `${r.battleId}: ${r.verdict} at the export${r.verdict === "usable" ? " (the detail's checks next: zmdlogs screen <id> --fetch)" : ""}` : `${r.battleId}: ${r.verdict}`;
+  const head = r.stage === "export" ? `${shownBattleId(r.battleId)}: ${r.verdict} at the export${r.verdict === "usable" ? " (the detail's checks next: zmdlogs screen <id> --fetch)" : ""}` : `${shownBattleId(r.battleId)}: ${r.verdict}`;
   return [head, ...r.checks.map((c) => `  ${mark(c)} ${c.rule.padEnd(8)} ${c.text}${c.required || c.info ? "" : " (preferred)"}`)];
 }

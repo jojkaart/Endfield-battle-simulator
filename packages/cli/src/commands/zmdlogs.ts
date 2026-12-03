@@ -16,6 +16,7 @@ import {
   awayView,
   stretchedCastsView,
   battleIdOf,
+  shownBattleId,
   burstsView,
   CLOCK_KINDS,
   clocksView,
@@ -671,17 +672,17 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
         for (const arg of ids) {
           const battleId = battleIdOf(arg);
           if (isHoldout(battleId)) {
-            out.push(`${battleId}: hold-out (refused, not read)`);
+            out.push(`${shownBattleId(battleId)}: hold-out (refused, not read)`);
             continue;
           }
           let exported = cachedRawExport(battleId);
           if (exported === null && values.fetch) {
             if (fetched++) await new Promise((r) => setTimeout(r, ZMDLOGS_GAP_MS));
             exported = (await rawExport(battleId)).exported;
-            process.stderr.write(`fetched ${battleId}'s export once from zmdlogs.com; cached in ${rawDir()}/exports\n`);
+            process.stderr.write(`fetched ${shownBattleId(battleId)}'s export once from zmdlogs.com; cached in ${rawDir()}/exports\n`);
           }
           if (exported === null) {
-            out.push(`${battleId}: no export (not in ${rawDir()}/exports: --fetch downloads it, 3.5 s apart)`);
+            out.push(`${shownBattleId(battleId)}: no export (not in ${rawDir()}/exports: --fetch downloads it, 3.5 s apart)`);
             continue;
           }
           const row = screenExport(data(), battleId, exported, { fixture: existingFixture(battleId), ...(values.version !== undefined ? { version: values.version } : {}) });
@@ -694,7 +695,7 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       for (const arg of ids) {
         const battleId = battleIdOf(arg);
         if (isHoldout(battleId)) {
-          out.push(`${battleId}: hold-out (refused, not read)`);
+          out.push(`${shownBattleId(battleId)}: hold-out (refused, not read)`);
           continue;
         }
         let detail: unknown = values.detail !== undefined ? (JSON.parse(readFileSync(values.detail, "utf8")) as unknown) : cachedRawDetail(battleId);
@@ -702,10 +703,10 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
           // The documented gap between requests (docs/accuracy-plan.md "Choosing logs": 3 s or more).
           if (fetched++) await new Promise((r) => setTimeout(r, 4000));
           detail = (await rawDetail(battleId)).detail;
-          process.stderr.write(`fetched ${battleId} once from zmdlogs.com; cached in ${rawDir()}\n`);
+          process.stderr.write(`fetched ${shownBattleId(battleId)} once from zmdlogs.com; cached in ${rawDir()}\n`);
         }
         if (detail === null) {
-          out.push(`${battleId}: no detail (not in ${rawDir()}: --fetch downloads it, 4 s apart; --detail <file> reads one)`);
+          out.push(`${shownBattleId(battleId)}: no detail (not in ${rawDir()}: --fetch downloads it, 4 s apart; --detail <file> reads one)`);
           continue;
         }
         if (values.detail !== undefined) cacheRawDetail(battleId, detail);
