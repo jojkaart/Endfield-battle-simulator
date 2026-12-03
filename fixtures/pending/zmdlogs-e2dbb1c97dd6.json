@@ -74624,5 +74624,9 @@
    "operator": "chr_0035_liino",
    "skill": "chr_0035_liino_normal_skill"
   }
- ]
+ ],
+ "severalTargets": {
+  "atOnce": 2,
+  "why": "Hard 1 \"Rampaging Shields: Agony\" (as aff7): two Heavy Rams under the one id (eny_0023_aghornb_hdg001_assult; the stage's text: \"When an enemy is defeated, the remaining enemies become harder to interrupt, and continuously gain ATK and HP restoration\"). The import's several-targets screen (2026-12-03): a kill (a hit capped at the HP left) at 32.60 s at 1.457 Max HP of damage with hits going on, the fight's total 2.009 Max HP (two Rams), and Typhoeus's Nature burst logged twice at one ms at 12.56 s (scripts/probes/targets/two-targets.ts). Marked before any check was read."
+ }
 }
