@@ -13,7 +13,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadNumberShieldRules, NUMBER_SHIELD_BUFFS, parseJsonExact, readTable, sourceDir, STAGE_SP_KEYS, STAGE_STATUS_BUFFS } from "@efsim/data";
 import { Attr, type GameData } from "@efsim/engine";
-import { fixtureStageOf, missingEnemyFacts, readDevFixture } from "@efsim/logs";
+import { devFixtures, fixtureStageOf, missingEnemyFacts, readDevFixture, stageParamReads, unreadStageParams, type LogFixture } from "@efsim/logs";
 import { filesNamed, whoMentions } from "./gamedata.ts";
 
 /** EnemyTemplateDisplayInfoTable's displayType, as 555me's DisplayEnemyTypeTable names it (EnemyData.rank). */
@@ -94,6 +94,46 @@ function candidateLine(params: ReadonlyMap<string, number>, top = 5): string[] {
   if (!c.length) return [];
   const shown = c.slice(0, top).map((x) => `${x.buff} [${x.keys.map((k) => `${k.key}${k.dynamic ? "*" : ""}`).join(",")}]${x.within ? "" : " (keys beyond the stage's)"}`);
   return [`      candidate stage buffs by their keys (an inference: no table links a stage to its buffs; * a dynamic key, set by its creator): ${shown.join(", ")}${c.length > top ? `, … ${c.length - top} more` : ""}`];
+}
+
+/**
+ * `efsim gamedata stages --census`: every development log's stage (its fixture's stage, fixtureStageOf) with its
+ * enemy, the fixtures on it, its feature lines and each paramList key with the reader that models it or NOT READ
+ * (stagereads.ts), the stages with an unread key first (round 34, the round-36-refresh report point 1: a refresh's six
+ * Tower 25 logs had an unmodelled stage rule nothing flagged). Development logs only.
+ */
+export function stageCensusView(data: GameData, logs: readonly { readonly short: string; readonly fx: LogFixture }[] = devFixtures()): string {
+  const i18n = readTable("rmxlinux", "I18nTextTable_EN") as Record<string, unknown>;
+  const dungeons = readTable("rmxlinux", "DungeonTable") as Record<string, unknown>;
+  const byStage = new Map<string, { enemy: string; shorts: string[] }>();
+  let unknown = 0;
+  for (const { short, fx } of logs) {
+    const s = fixtureStageOf(data, fx);
+    if (!s) {
+      unknown++;
+      continue;
+    }
+    const key = `${s.stage}\u0000${fx.enemy.id}`;
+    const row = byStage.get(key) ?? { enemy: fx.enemy.id, shorts: [] };
+    row.shorts.push(short);
+    byStage.set(key, row);
+  }
+  const rows = [...byStage].map(([key, r]) => {
+    const stage = key.split("\u0000")[0] as string;
+    const reads = stageParamReads(data, stage, r.enemy);
+    return { stage, ...r, reads, unread: unreadStageParams(reads) };
+  });
+  rows.sort((a, b) => Number(!a.unread) - Number(!b.unread) || a.stage.localeCompare(b.stage));
+  const out = [`Every development log's stage (${logs.length} log(s), ${rows.length} stage(s) by enemy${unknown ? `, ${unknown} log(s) whose stage isn't known` : ""}): its paramList keys by the reader that models them (stagereads.ts: stage team buff, status rules, stage SP), NOT READ where none does; the stages with an unread key first:`];
+  for (const r of rows) {
+    const s = dungeons[r.stage];
+    out.push(`${r.unread ? "NOT MODELLED " : ""}${r.stage} "${isObj(s) ? textOf(i18n, s["dungeonName"]) : "?"}" against ${r.enemy} (${r.shorts.length} log(s): ${r.shorts.join(", ")})`);
+    out.push(`    params: ${r.reads.length ? r.reads.map((x) => `${x.key} ${x.value} (${x.reader ?? "NOT READ"})`).join(", ") : "none"}`);
+    const features = isObj(s) ? textOf(i18n, s["featureDesc"]).split("\n").map((x) => x.trim()).filter(Boolean) : [];
+    for (const f of features) out.push(`    ${fillParams(f, isObj(s) ? stageParams(s) : new Map())}`);
+  }
+  out.push("", "A stage with a feature but no params (\"Enemies have better stats\", \"SP Recovery is faster\") has nothing to mark: its text is the only record (docs/open-problems.md \"Team SP\").");
+  return out.join("\n");
 }
 
 /**
@@ -224,7 +264,11 @@ export function enemyView(data: GameData, arg: string): string {
       const t = textOf(i18n, s[key]);
       if (t) out.push(...t.split("\n").filter((x) => x.trim()).map((x, i) => `      ${i === 0 ? `${label}: ` : "  "}${fillParams(x.trim(), params)}`));
     }
-    if (params.size) out.push(`      params: ${[...params].map(([k, v]) => `${k} ${v}${READ_KEYS.has(k) ? ` (read: ${READ_KEYS.get(k)})` : ""}`).join(", ")}`, ...candidateLine(params));
+    // Round 34 (the round-36-refresh report point 1): the fight's stage's keys by the reader that took them for this
+    // enemy (stagereads.ts), and a line naming the keys none took; the other stages by the keys' names (READ_KEYS).
+    const reads = sid === fight?.stage ? stageParamReads(data, sid, id) : undefined;
+    const unread = reads ? unreadStageParams(reads) : "";
+    if (params.size) out.push(`      params: ${[...params].map(([k, v]) => `${k} ${v}${reads ? ` (${reads.find((r) => r.key === k)?.reader ? `read: ${reads.find((r) => r.key === k)?.reader}` : "NOT READ"})` : READ_KEYS.has(k) ? ` (read: ${READ_KEYS.get(k)})` : ""}`).join(", ")}`, ...(unread ? [`      NOT MODELLED: ${unread}: no reader takes these keys for ${id} (stage team buff, status rules, stage SP): a stage round first, before reading hits (the candidates below name the buff files; efsim gamedata stages --census)`] : []), ...candidateLine(params));
   }
   for (const x of template !== id ? [id, template] : [id]) {
     const files = [...new Set(whoMentions(x).map((m) => `${m.folder}/${m.file}`))];

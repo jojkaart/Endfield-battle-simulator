@@ -1,0 +1,32 @@
+// Which of a stage's paramList keys a reader models (packages/logs stagereads.ts; round 34, the round-36-refresh report
+// point 1: Tower 25's combo +50% was found from a ×1.500 mismatch, 40 minutes into a refresh's first checks).
+import { describe, expect, it } from "vitest";
+import { loadGameData } from "@efsim/data";
+import { screenDetail, stageParamReads, unreadStageParams } from "@efsim/logs";
+import { stageCensusView } from "../packages/cli/src/enemyview.ts";
+
+const data = loadGameData();
+
+describe("a stage's params by their readers", () => {
+  it("names the reader of each modelled key: team buff, status rules, team SP, SP gain modifier, the enemy's attributes", () => {
+    const reader = (stage: string, enemy: string) => Object.fromEntries(stageParamReads(data, stage, enemy).map((r) => [r.key, r.reader?.split(" (")[0] ?? null]));
+    expect(reader("indie_battletower025_ex", "eny_0048_hvybow_tower025")).toEqual({ dmg: "stage team buff buff_tower_025_combo_cd_down_on_combo", cd: "stage team buff buff_tower_025_combo_cd_down_on_combo", max_stack: "stage team buff buff_tower_025_combo_cd_down_on_combo", atb: "stage team buff buff_tower_025_combo_cd_down_on_combo" });
+    expect(reader("indie_battletower024_ex", "eny_0075_lbroshan_tower024")).toEqual({ atb1: "stage status rules", atb2: "stage status rules" });
+    expect(reader("indie_battletower016_ex", "eny_0124_kltdcap_tower016")).toEqual({ atb_max: "stage SP", get_atb_reduce: "stage SP" });
+    expect(reader("indie_battletower021_ex", "eny_0114_jzmking_tower021")).toEqual({ atb: "stage SP gain modifier" });
+    expect(reader("indie_battletower007_ex", "eny_0082_hsbear_race007")).toEqual({ resist_enhance: "the enemy's own attributes" });
+  });
+
+  it("says NOT READ for a key no reader takes (Tower 19's shield stacks), in the census and the screen", () => {
+    const reads = stageParamReads(data, "indie_battletower019_ex", "eny_0127_bigents_tower019");
+    expect(unreadStageParams(reads)).toBe("shieldstack 3");
+    const census = stageCensusView(data);
+    expect(census).toMatch(/^NOT MODELLED indie_battletower019_ex .* against eny_0127_bigents_tower019 \(\d+ log\(s\): /m);
+    expect(census).toContain("    params: shieldstack 3 (NOT READ)");
+    expect(census).not.toMatch(/^NOT MODELLED indie_battletower025_ex/m);
+    const detail = { battle: { id: "x", dungeonContextId: "indie_battletower019_ex", bossKey: "eny_0127_bigents_tower019" } };
+    const check = screenDetail(data, "x", detail).checks.find((c) => c.rule === "stage rules");
+    expect(check).toMatchObject({ ok: false, required: false });
+    expect(check?.text).toContain("shieldstack 3");
+  });
+});

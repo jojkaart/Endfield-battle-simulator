@@ -16,6 +16,7 @@ import { versionOfTime } from "@efsim/data";
 import { ENDMIN_VIRTUAL, enemiesHit, rosterOddities, rosterOperator, zmdlogsHits } from "./zmdlogs.ts";
 import { missingEnemyFacts } from "./enemyfacts.ts";
 import { logFixtureFiles, refuseHoldout } from "./logs.ts";
+import { stageParamReads, unreadStageParams } from "./stagereads.ts";
 
 /** One rule's verdict on a candidate (ok null: can't say from what was read). */
 export interface ScreenCheck {
@@ -133,6 +134,12 @@ export function screenDetail(data: GameData, battleId: string, detail: unknown, 
   const boss = typeof battle["bossKey"] === "string" ? battle["bossKey"] : null;
   const missing = boss ? missingEnemyFacts(data, boss) : ["no boss in the detail"];
   add("enemy", boss !== null && data.enemies[boss] !== undefined, boss === null ? "no boss in the detail" : missing.length ? `${boss}: ${missing.join("; ")}` : `${boss}: in the data, with rank, Stagger nodes and super armor`);
+  // Round 34 (the round-36-refresh report point 1): a stage param no reader takes (stagereads.ts) is a stage round's
+  // work before any hit is read (Tower 25's combo +50% surfaced as a ×1.500 mismatch).
+  if (stageKnown && stage !== null && boss !== null) {
+    const unread = unreadStageParams(stageParamReads(data, stage, boss));
+    add("stage rules", !unread, unread ? `the stage has params no reader takes (${unread}): a stage round first (efsim gamedata enemy <fixture>, gamedata stages --census)` : "every stage param is read (or the stage has none)", false);
+  }
   // Round 30 (the round-31 Tangtang report point 4): a log without a hit with Stagger (94e2: Ruan Yi's guard) names
   // the controlled operator only by a controlled-only trigger's landing, else the replay falls back to every basic
   // cast's operator controlled.

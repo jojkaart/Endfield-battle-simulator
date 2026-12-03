@@ -4,7 +4,7 @@ import { command, type Command } from "../command.ts";
 import { inVersion, isSkillFileListed, keptVersions, newestVersion, readSkillFile } from "@efsim/data";
 import { outputDiff } from "@efsim/logs";
 import type { GameData } from "@efsim/engine";
-import { enemyView, stagesView } from "../enemyview.ts";
+import { enemyView, stageCensusView, stagesView } from "../enemyview.ts";
 import { textView } from "../textview.ts";
 import { gameDataDiff } from "../gamedatadiff.ts";
 import { curveView, eventHandlers, findActions, formatFound, formatHandlers, formatMentions, formatTargetedDilations, gamedataTree, heldFrames, targetedDilations, whoMentions } from "../gamedata.ts";
@@ -61,6 +61,9 @@ const gamedataCommand: Command = command({
   efsim gamedata stages --params <key|text>  Every stage whose paramList has that key or whose features name the
                                           text: its params (the keys the project reads marked) and those feature
                                           lines with the values filled in (Tower 21's atb against Tower 25's)
+  efsim gamedata stages --census           Every development log's stage: its paramList keys by the reader that
+                                          models them (stage team buff, status rules, stage SP) or NOT READ, the
+                                          stages with an unread key first (a refresh's first look; round 34)
   efsim gamedata text <operator|id>       Every fetched table's row keyed by an operator, weapon or skill id (or a key
                                           starting with it) or naming it, each text resolved to English
                                           (I18nTextTable_EN: skill, talent and potential descriptions; round 26)
@@ -105,7 +108,7 @@ const gamedataCommand: Command = command({
                 [--buffs]                 Every listed BuffData file too, as the buff reader normalises it
                 [--section <name>] [--top n]  Only that section, every key of it; else up to n keys a section (12)
 `,
-  options: { version: { type: "string" }, against: { type: "string" }, params: { type: "string" }, grep: { type: "string" }, depth: { type: "string" }, path: { type: "string" }, file: { type: "string" }, folder: { type: "string" }, enabled: { type: "boolean", default: false }, fields: { type: "string" }, count: { type: "string" }, dropped: { type: "boolean", default: false }, targeted: { type: "boolean", default: false }, frame: { type: "string", multiple: true, default: [] }, buffs: { type: "boolean", default: false }, section: { type: "string" }, top: { type: "string" } },
+  options: { version: { type: "string" }, against: { type: "string" }, params: { type: "string" }, grep: { type: "string" }, depth: { type: "string" }, path: { type: "string" }, file: { type: "string" }, folder: { type: "string" }, enabled: { type: "boolean", default: false }, fields: { type: "string" }, count: { type: "string" }, dropped: { type: "boolean", default: false }, targeted: { type: "boolean", default: false }, census: { type: "boolean", default: false }, frame: { type: "string", multiple: true, default: [] }, buffs: { type: "boolean", default: false }, section: { type: "string" }, top: { type: "string" } },
   run: (ctx): string | Promise<string> => {
     const { values, args } = ctx;
     const [sub, id] = args;
@@ -136,7 +139,8 @@ const gamedataCommand: Command = command({
     }
     if (sub === "dilations") return dilationsView(ctx.data(), id === undefined ? undefined : new RegExp(id), values.dropped);
     if (sub === "stages") {
-      if (values.params === undefined || args.length !== 1) throw new Error("gamedata stages takes --params <paramList key | feature text>, e.g. gamedata stages --params atb");
+      if (values.census && args.length === 1) return stageCensusView(ctx.data());
+      if (values.params === undefined || args.length !== 1) throw new Error("gamedata stages takes --params <paramList key | feature text>, e.g. gamedata stages --params atb, or --census");
       return stagesView(values.params);
     }
     if (sub === "curve") {
