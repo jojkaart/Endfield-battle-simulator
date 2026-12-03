@@ -419,8 +419,12 @@ const TAIL_EFFECT_FRAMES = 1;
  * landings the replay pairs with logged hits it didn't pin).
  */
 const TAIL_LANDED_FRAMES = 16;
-/** The most casts tailCuts ends in one fight, one replay each. */
-export const TAIL_CUT_ROUNDS = 8;
+/**
+ * The most casts tailCuts ends in one fight, one replay each. 8 until round 36 (2026-12-03), which measured 12, 16 and
+ * 32 alike on the aggregates (hold-out |damage error| 5.3 → 5.2%, its cast-tail kind 1.46 → 1.36%, earlier 1.2 →
+ * 1.1%, development plain 80.1 → 80.2%; a9d7 plain 347 → 395); 32 also d572 1.3 → 0.8%. Round 21 had measured 16 worse.
+ */
+export const TAIL_CUT_ROUNDS = 32;
 
 /**
  * Whether a cut of a tail no enemy was there for (tailCuts' no-enemy cut) is undone, as another cut is, where its
