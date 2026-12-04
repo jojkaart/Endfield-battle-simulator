@@ -1,10 +1,11 @@
 // A stage's damage factor (LogFixture.stageFactors; packages/logs enginecheck.ts stageModifiers): c6d8's stage
 // (indie_hard011_s) scales every hit from 15.75 to 75.59 s by ×0.1, which no table the project reads has and no listed
 // buff marks; the fixture's window puts it into every reading and the fight's totals.
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { devFixtures, fixtureData, hitRecords, logBuffReplay, stageFactorAt, stageFactorsOf, stageFight, stageModifiers, stageNote } from "@efsim/logs";
-import { enrageEnd, enrageWindows, framesOf, type EnemyData } from "@efsim/engine";
+import { createContext, enrageEnd, enrageModifiers, enrageWindows, framesOf, init, simulate, type Build, type EnemyData, type RotationAction, type TimelineResult, type TimelineScenario, type TimelineState } from "@efsim/engine";
 import { readLogFixture } from "@efsim/cli";
 
 const data = loadGameData();
@@ -124,6 +125,51 @@ describe("a boss's enrage (round 39: Hard 18's Skydrummer, its shields from its 
     // Within a frame: the log's ms against the replay's frame (86.768 s: frame 2603).
     expect(end).toBeDefined();
     expect(Math.abs(((end ?? 0) * 1000) / 30 - (entry?.to ?? 0))).toBeLessThan(1000 / 30);
+  });
+});
+
+describe("a boss's enrage in a simulation (round 39: an enemy action `enrage`, stagerules.ts enrageModifiers)", () => {
+  const build = JSON.parse(readFileSync(new URL("../examples/laevatain-forgeborn.json", import.meta.url), "utf8")) as Build;
+  const chain = [1, 2, 3, 4, 5].map((n): RotationAction => ({ operator: build.operator, skill: `chr_0016_laevat_attack${n}` }));
+  const scenario = (enemyActions?: TimelineScenario["enemyActions"]): TimelineScenario => ({
+    team: [build],
+    target: { enemy: "eny_0082_hsbear_hdg018", level: 90, controlImmune: false },
+    durationFrames: 30 * 20,
+    rotation: [...chain, ...chain, ...chain, ...chain],
+    options: { crit: "never", assume: {} },
+    ...(enemyActions ? { enemyActions } : {}),
+  });
+  const factorOf = (h: TimelineResult["hits"][number]) => h.modifiers.filter((m) => m.source.startsWith("enrage ")).reduce((f, m) => f * (1 + m.value), 1);
+
+  it("holds the calm shield until the cast's switch, ×0.05 over the absorb frames, then ×0.2; none without the action", () => {
+    const CAST = 90;
+    const hits = simulate(data, scenario([{ kind: "enrage", at: [CAST] }])).hits;
+    expect(hits.length).toBeGreaterThan(10);
+    for (const h of hits) {
+      const want = h.frame < CAST + 15 ? 0.5 : h.frame < CAST + 74 ? 0.05 : h.frame < CAST + 112 ? 0.5 : 0.2;
+      expect(factorOf(h), `frame ${h.frame}`).toBeCloseTo(want, 9);
+    }
+    expect(hits.some((h) => h.frame >= CAST + 112)).toBe(true);
+    expect(simulate(data, scenario()).hits.every((h) => factorOf(h) === 1)).toBe(true);
+    // An enemy without an enrage refuses the action.
+    expect(() => simulate(data, { ...scenario([{ kind: "enrage", at: [CAST] }]), target: { enemy: "eny_0051_rodin", level: 90, controlImmune: false } })).toThrow(/has no enrage skill/);
+  });
+
+  it("ends the enraged shield at its count's last layer or at a Stagger break after the switch", () => {
+    const e = data.enemies["eny_0082_hsbear_hdg018"]?.enrage as NonNullable<EnemyData["enrage"]>;
+    const ctx = createContext(data, scenario([{ kind: "enrage", at: [0] }]));
+    const base = init(ctx);
+    const reaction = (frame: number) => ({ kind: "reaction", frame, status: "combustion", level: 1, element: "fire", operator: build.operator }) as unknown as TimelineState["reactions"][number];
+    const st = (reactions: number[], breaks: number[]): TimelineState => ({ ...base, reactions: reactions.map(reaction), enrage: { casts: [0], breaks } });
+    const at = (s: TimelineState, frame: number) => enrageModifiers(ctx, s, frame).find((m) => m.element === "physical")?.value ?? 0;
+    // Five reactions after the switch end it at the fifth; one before the switch doesn't count.
+    const five = st([100, 120, 130, 140, 150, 160], []);
+    expect(at(five, 159)).toBeCloseTo(-0.8, 9);
+    expect(at(five, 160)).toBe(0);
+    expect(enrageEnd(e, 0, five.reactions)).toBe(160);
+    // A break ends it sooner; a break before the switch doesn't.
+    expect(at(st([], [50, 300]), 299)).toBeCloseTo(-0.8, 9);
+    expect(at(st([], [50, 300]), 300)).toBe(0);
   });
 });
 

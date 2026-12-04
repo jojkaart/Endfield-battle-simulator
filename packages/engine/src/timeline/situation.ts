@@ -14,6 +14,7 @@ import type { TimelineContext, TimelineState } from "./state.ts";
 import { DODGE, JUMP } from "./rules.ts";
 import { enemyHpAt, kitSkill, panelAt, timingOf } from "./context.ts";
 import { isStaggered } from "./resources.ts";
+import { enrageModifiers } from "./stagerules.ts";
 import { actionFrame } from "./timing.ts";
 
 /**
@@ -76,6 +77,8 @@ export function damageOptions(ctx: TimelineContext, st: TimelineState, operator:
     modifiers: [
       ...(ctx.modifiers.get(operator) ?? []),
       ...statusModifiers(enemy, frame),
+      // A boss's enrage shields (EnemyData.enrage) where the scenario casts it: every damage the enemy takes then.
+      ...enrageModifiers(ctx, st, frame),
       ...(snapshot ? [...buffs.filter((m) => !zones.has(m.zone)), ...snapshot.filter((m) => zones.has(m.zone))] : buffs),
     ],
   };
