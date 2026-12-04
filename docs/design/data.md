@@ -438,6 +438,17 @@ break (the first hit after `from` whose bar reaches 0), and the hits at
 reader takes); tests/stage-factors.test.ts checks all three against the
 data and the log. Its start stays the log's: the boss's skill that
 creates the phase isn't fetched (SkillData eny_0090_wgabyss_*).
+Where a boss's own skill trades its shields (round 39, Hard 18: SkillData
+eny_0082_hsbear_skill06_hdg018; packages/data stageRules.ts
+`loadEnrageShields`, EnemyData.enrage), the entry names the skill
+(`skill`, no `factor`): `from` is the cast, `to` the enraged shield's end,
+the two moments the boss's AI decides, and packages/logs stage.ts
+`stageFactorsOf` expands it into the data's windows (the calm shield from
+the fight's start, the skill's absorb frames, the enraged shield from its
+switch frame; engine stage.ts `enrageWindows`); tests/stage-factors.test.ts
+checks 8915's `to` against the replay's count (engine stage.ts
+`enrageEnd`). A simulation casts it with an enemy action `enrage`
+(timeline/stagerules.ts `enrageModifiers`).
 A number shield's SP (round 32, Hard 33: buff_common_enemy_numshield_zero's
 20 natural SP, EnemyData.numberShield) is granted by the replay of a fight
 read per target at each target's first logged hit while another the log

@@ -331,8 +331,10 @@ below ([review-2026-10.md](review-2026-10.md)).
   its SP short by a placed second battle skill (fixed: own uncuttable frames),
   Tower 19's shield stacks wait for `buff_eny_0127*`; done round 38 (stages) the bigents' opening number shield
   (`EnemyData.openingShield`: 0 damage and 20 SP to the first logged hit) and recorded bursts valued as the totals
-  count their records (8915 +6.5 → +1.1%); next Hard 18's windows from SkillData eny_0082* (not fetched), the late
-  COOLDOWN pairs (open-problems "The 2026-12-03 log refresh" item 1).
+  count their records (8915 +6.5 → +1.1%); done round 39 (stages) Hard 18's windows from its enrage skill
+  (`EnemyData.enrage`; a fixture's stageFactors entry names the skill with the log's cast and end; a simulation's
+  enemy action `enrage`), Rhodagn's poise rules read (test 100: his phase-change move); next a simulation reading
+  the bigents' opening shield, the late COOLDOWN pairs (open-problems "The 2026-12-03 log refresh" item 1).
 - **Several targets** (2026-12-01, open-problems "Several targets: the one-sided landings ranked by cause"): kill twins
   and twin landings fixed (the row's |damage error| 14.3 → 9.0%), casts from their SP grants' buffs applied
   (castsFromSpBuffs: f574 −27.4 → −15.7%, the row 9.0 → 6.1%); Si's Artful Intent carried past its slug's death
