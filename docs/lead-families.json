@@ -133,7 +133,8 @@
       "packages/cli/src/commands/zmdlogs/control.ts",
       "packages/cli/src/commands/zmdlogs/lanes.ts",
       "packages/cli/src/commands/zmdlogs/cadence.ts",
-      "packages/cli/src/commands/zmdlogs/census.ts"
+      "packages/cli/src/commands/zmdlogs/census.ts",
+      "packages/cli/src/commands/zmdlogs/casts.ts"
     ],
     "import": [
       "packages/logs/src/zmdlogs.ts",

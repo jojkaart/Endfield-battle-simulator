@@ -511,7 +511,7 @@ export function movePlan(src: string, view: string, stem: string, others: readon
   // The module's const, unless an import takes the name (census: @efsim/logs' census): then `<name>View`.
   const ident = moduleIds.has(identOf(view)) ? `${identOf(view)}View` : identOf(view);
   const module = [
-    `// \`efsim zmdlogs ${view}\`: moved from commands/zmdlogs.ts (round 36, the backlog-after-round-35 point 1, by scripts/zmdlogs-move.ts), its usage and output the same.`,
+    `// \`efsim zmdlogs ${view}\`: moved from commands/zmdlogs.ts by scripts/zmdlogs-move.ts (the backlog-after-round-36 point 1), its usage and output the same.`,
     "",
     ...importLines,
     `import { subcommand } from "./subcommand.ts";`,

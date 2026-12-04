@@ -9,9 +9,6 @@
 
 import {
   kitBuffKey,
-  castsJson,
-  eventLagsView,
-  castGapsView,
   battleIdOf,
   cacheRawDetail,
   cachedRawDetail,
@@ -20,7 +17,6 @@ import {
   missingEnemyFacts,
   devFixtures,
   checkReactions,
-  castsReport,
   checkReport,
   findScalesReport,
   formatReactionCheck,
@@ -32,8 +28,6 @@ import {
   refreshFromDetail,
   replayReport,
   windowPressesJson,
-  passesView,
-  eventsAgainstHoldsView,
   scalesReport,
   spSummaryView,
   totalsAllReport,
@@ -104,40 +98,7 @@ ${usageOf("clocks")}${usageOf("placement")}${usageOf("statuses")}${usageOf("burs
                 [--detail file]           Use an already downloaded /api/battles/<id> response
 ${usageOf("fit-build")}${usageOf("offsets")}  efsim zmdlogs scales <fixture> <op>     Multiplier each logged hit of an operator implies
   efsim zmdlogs find-scales <fixture> <op> Skill values (keys) that explain each logged event
-  efsim zmdlogs casts <fixture>           The placement in time order: each logged hit with the cast, slot and
-                                          frame it was placed at, the log's cast events, the placed casts and their
-                                          time stops
-                [--choices]               On each CAST line, the rule that chose its skill among those sharing its
-                                          key (logcasts.ts choose: anchor, alike, window, restart, first, late);
-                                          on a HIT that joined its cast over 1 s past its slot's frame, the join's
-                                          rule and times (span, to come, paced, same ultimate, delayed, reach);
-                                          on a HIT that is another target's landing of its slot, the twin rule
-                                          (value, used; several targets: batch with its targets per landing,
-                                          later); REALIGN lines: what the realignment by value did with a cast's key
-                [--joins]                 On every HIT that joined a cast placed before it, the join's rule, times
-                                          and inputs (the newer cast that superseded it, how far past its next
-                                          slot's frame, on its way), not only the late ones --choices prints
-                [--passes]                Instead: each placement pass's casts (CAST, DISTINCT) and the stops the
-                                          second pass read (STOP: pass 1's casts' and the unplaced cast events'),
-                                          beside the final placement's own: what a rule reading stops read
-                [--json]                  Instead: a JSON line per line (castsRecords: kind, t, operator, skill,
-                                          key, rule, the hit's cast and slot, its join, the text)
-                [--from s] [--to s]       Only this window (seconds); --operator: only these operators' hits, casts
-  efsim zmdlogs casts --gaps <op> <fixture…|--all>  An operator's placed casts across fights: per landing key (cast,
-                                          event, index, after which cast) its lag from its own cast's first landing
-                                          and from the operator's previous cast's first landing, each anchor's range
-                                          and spread, the tighter marked: a lag constant from the previous cast and
-                                          varying from its own is the log's grain (a hit-stop) moving the anchor
-                                          (--verbose each landing; keys with 2+ landings)
-  efsim zmdlogs casts --event-lags <fixture…|--all>  Each operator's logged cast events against their casts' placed
-                                          starts, per skill kind: n, median, 10–90%, min–max of the lag (log time;
-                                          the median in world time too): a press's log time against a kit frame is
-                                          off by this before anything is wrong (--operator op, --verbose each cast)
-                [--against-holds]         Instead: per cast whose first landing has teammates' stops before it, the
-                                          event's world lag from the start unheld and held by them (the event is
-                                          on the world's clock: the right start gives the plain lag), per
-                                          operator and kind (--verbose each cast with its stops)
-  efsim zmdlogs replay <fixture>        The replay in time order: its landings with the logged hit each stands for
+${usageOf("casts")}  efsim zmdlogs replay <fixture>        The replay in time order: its landings with the logged hit each stands for
                                           (or "replay only"), logged hits without a landing and why, casts it
                                           couldn't make or made without the log, its Stagger windows
                 [--kit-buff owner:id[@op]] Also a kit buff's windows at an operator (default its owner; repeatable),
@@ -241,7 +202,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     "log-buffs": { type: "boolean", default: false },
     simulate: { type: "boolean", default: false },
     top: { type: "string" },
-    verbose: { type: "boolean", default: false },
     from: { type: "string" },
     to: { type: "string" },
     "kit-buff": { type: "string", multiple: true, default: [] },
@@ -269,14 +229,8 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     whiffs: { type: "boolean", default: false },
     skip: { type: "string", multiple: true, default: [] },
     several: { type: "boolean", default: false },
-    choices: { type: "boolean", default: false },
-    passes: { type: "boolean", default: false },
-    joins: { type: "boolean", default: false },
-    "against-holds": { type: "boolean", default: false },
     dropped: { type: "boolean", default: false },
     side: { type: "string" },
-    "event-lags": { type: "boolean", default: false },
-    gaps: { type: "string" },
     "against-starts": { type: "string" },
     targets: { type: "boolean", default: false },
     "export-file": { type: "string" },
@@ -320,24 +274,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       if (!Number.isFinite(x)) throw new Error(`--${name} takes seconds`);
       return { [name]: x * 1000 };
     };
-    if (sub === "casts" && values.gaps !== undefined) {
-      // Round 32 (the round-33-typhoeus report point 2): each landing against its own cast and the previous one.
-      const named = args.slice(1);
-      if (!named.length && !values.all) throw new Error("zmdlogs casts --gaps <operator> takes fixtures (ids such as fc63) or --all (every verified and pending development log with the operator)");
-      if (named.length && values.all) throw new Error("zmdlogs casts --gaps: fixtures or --all, not both");
-      const op = operatorNamed(data(), values.gaps);
-      return castGapsView(data(), devFixtures(named.length ? { ids: named } : { withOperators: [op] }), op, { verbose: values.verbose, progress });
-    }
-    if (sub === "casts" && values["event-lags"]) {
-      // Round 22 (the barrage-array report point 3): the log's cast events against the placed starts, over logs.
-      const named = args.slice(1);
-      if (!named.length && !values.all) throw new Error("zmdlogs casts --event-lags takes fixtures (ids such as fc63) or --all (every verified and pending development log; --operator op, --verbose)");
-      if (named.length && values.all) throw new Error("zmdlogs casts --event-lags: fixtures or --all, not both");
-      const logs = devFixtures(named.length ? { ids: named } : {}).filter((d) => !operators.length || d.fx.team.some((b) => operators.includes(b.operator)));
-      // Round 24 (the overlap-clock report point 3): the event against the start unheld and held by teammates' stops.
-      if (values["against-holds"]) return eventsAgainstHoldsView(data(), logs, { operators, verbose: values.verbose });
-      return eventLagsView(data(), logs, { operators, verbose: values.verbose });
-    }
     if (sub === "replay" && values.summary) {
       // Round 34 (the round-36-stage report point 4): the SP a change left short, summed per fight over several logs.
       if (!values.sp) throw new Error("zmdlogs replay --summary goes with --sp (per fight, the TOPUP casts and the SP they lacked)");
@@ -345,16 +281,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       if (!named.length && !values.all) throw new Error("zmdlogs replay --sp --summary takes fixtures (ids such as 6339) or --all (every verified and pending development log; --operator op, --assume id=reading)");
       if (named.length && values.all) throw new Error("zmdlogs replay --sp --summary: fixtures or --all, not both");
       return spSummaryView(data(), devFixtures(named.length ? { ids: named } : {}), { operators, assume, progress });
-    }
-    if (sub === "casts") {
-      if (args.length !== 2 || !arg) throw new Error(`zmdlogs casts takes one fixture file (--from s, --to s, --operator op)`);
-      const filter = { ...seconds(values.from, "from"), ...seconds(values.to, "to"), operators };
-      const fx = readDevFixture(arg);
-      if (values.json) return castsJson(data(), fx, { ...filter, rules: values.choices });
-      // Round 24 (the placement-paths report point 1): the passes and the stops each read.
-      if (values.passes) return passesView(data(), fx, { ...filter, ...(Object.keys(assume).length ? { assume } : {}) });
-      if (values["against-starts"] !== undefined) throw new Error("zmdlogs replay --against-starts <regex> goes with --trace-trigger <owner:id> (the trigger whose firings make the game buff)");
-      return castsReport(data(), fx, { ...filter, rules: values.choices, joins: values.joins });
     }
     if (sub === "replay") {
       // Round 36 of the friction rounds (the round-38-window-element report point 1): each press as a record, over logs.
