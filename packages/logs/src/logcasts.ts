@@ -492,6 +492,16 @@ function delayedStarts(data: GameData, placement: Placement): Placement {
  * LoggedCast.beforeStop). `breaks`: the holds at the log's Stagger breaks the cast ran through (engine assumption
  * break-held-starts `held`; empty under `unheld`, the default).
  */
+/** How far (ms) from a placed cast's start its own cast event may be and stand for its press (LoggedCast.pressedAt). */
+const PRESS_EVENT_MS = 1500;
+
+/** A cast's logged press: of its own cast events (ms), the nearest its start within PRESS_EVENT_MS, else null. */
+export function pressOf(events: readonly number[], start: number): number | null {
+  let best: number | null = null;
+  for (const e of events) if (Math.abs(e - start) <= PRESS_EVENT_MS && (best === null || Math.abs(e - start) < Math.abs(best - start))) best = e;
+  return best;
+}
+
 function newCastStart(t: number, frame: number, stops: readonly TimeStop[], events: readonly number[], breaks: readonly TimeStop[]): Pick<LoggedCast, "start" | "beforeStop"> {
   const early = beforeStopStart(t, frame, stops, events);
   return early === null ? { start: castStart(t, frame, stops, events, breaks) } : { start: early, beforeStop: t };
@@ -597,6 +607,13 @@ export interface LoggedCast {
    * (beforeStopStart: the cast starts at its event): they land at their kit frames from the start, not at this ms.
    */
   readonly beforeStop?: number;
+  /**
+   * Its logged press (ms): the operator's own cast event of its skill nearest its start, within PRESS_EVENT_MS
+   * (pressOf), where the log has one. The cast is placed from its landings, so it can sit up to about a second from its
+   * press; the replay hands it to castSkill (CastSkillOptions.pressedAt), which reads nothing of it yet (round 36 of the
+   * friction rounds, the round-38-window-element report point 2).
+   */
+  readonly pressedAt?: number;
   /** Placed from its cast event at an edge of its stop (eventStopStart), not from its landing's frame. */
   readonly fromEvent?: true;
   /** Which rule chose its skill among the several its first key's candidates were (choose; `zmdlogs casts --choices`). */
@@ -1349,7 +1366,12 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
       const byReading = j ? (kitSkill.get(g.skillId)?.jumps ?? []).some((k) => k.reading !== undefined && k.at === j.at && (k.to === undefined || k.to === j.to)) : false;
       return jumped && byReading ? jumped.elapsed : frame;
     };
-    const startFor = (g: Group, h: LogHit, first: Slot | undefined): Pick<LoggedCast, "start" | "beforeStop" | "fromEvent"> => {
+    const startFor = (g: Group, h: LogHit, first: Slot | undefined): Pick<LoggedCast, "start" | "beforeStop" | "fromEvent" | "pressedAt"> => {
+      const at = startAt(g, h, first);
+      const press = pressOf(eventsOf(g), at.start);
+      return press === null ? at : { ...at, pressedAt: press };
+    };
+    const startAt = (g: Group, h: LogHit, first: Slot | undefined): Pick<LoggedCast, "start" | "beforeStop" | "fromEvent"> => {
       const timing = data.skills[g.skillId]?.timing;
       const frame = first ? pressedFrame(g, first.frame) : 0;
       const fromEvent = g.kind === "ultimate" && first && first.hits.every((x) => x.travels || x.detached || x.landedCount !== undefined) ? eventStopStart(timing, build.operator, h.t, frame, others, eventsOf(g), sorted, !first.hits.every((x) => x.travels)) : null;
