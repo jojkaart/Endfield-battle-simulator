@@ -4,15 +4,16 @@
 // short shows as a smallest slack that stays well above zero over many presses. Per logged cast, against the same
 // operator's previous cast in the replay (both on the replay's own clocks: an operator's stops and slow-downs held as
 // the timeline holds them):
-//   - the lock: the frame the previous cast's own action let this skill start from (timing.ts startGateWords: its end,
-//     its uncuttable frames, a window of it listing the skill, a priority over it; a cantCastSkill channel), and for a
-//     basic-attack chain step the chain's window for it too (TimelineState.chainNext);
+//   - the lock: the frame the previous cast's own action let this skill start from (BuffReplay.gateAt, timing.ts
+//     lockOnSkill on the path the cast will play: its end, its uncuttable frames, a window of it listing the skill, a
+//     priority over it; a cantCastSkill channel), and for a basic-attack chain step the chain's window for it too
+//     (TimelineState.chainNext);
 //   - the cooldown: the frame the replay's cooldown had the skill ready from (TimelineState.readyAt), where the skill
 //     was cast before;
 //   - a combo's window at its press (MadeCast.window: null where the replay had it shut).
 // The view adds the combo windows the replay opened that no logged press of the operator's combo used (window traces).
 
-import { FPS, secondsOf, startGateWords, type GameData, type TimelineContext, type TimelineState } from "@efsim/engine";
+import { FPS, secondsOf, type GameData } from "@efsim/engine";
 import type { BuffReplay, MadeCast } from "./buffreplay.ts";
 import { logBuffReplay } from "./logcheck.ts";
 import type { LogFixture } from "./zmdlogs.ts";
@@ -60,51 +61,25 @@ export interface GateRows {
   readonly windows: readonly GateWindow[];
 }
 
-/** The fields of a TimelineContext startGateWords reads without an `until` (the data, the kits, the readings). */
-function timingContext(data: GameData, fx: LogFixture, assume: Readonly<Record<string, string>> | undefined): TimelineContext {
-  const kits = new Map(fx.team.flatMap((b) => (data.kits.operators[b.operator] ? [[b.operator, data.kits.operators[b.operator]] as const] : [])));
-  return { data, kits, scenario: { options: { ...(assume ? { assume } : {}) } } } as unknown as TimelineContext;
-}
-
-/** Rounds of following a previous cast's action through the holds that moved it (lockOf). */
-const LOCK_ROUNDS = 6;
-
 /**
- * The frame a's action let b's skill start from, read on the state where a's action stood last before b (a hold on
- * its operator's clock moves its frames: followed from just after a, a few rounds), or undefined where a's action
- * isn't the operator's running action just after a (replaced at once, a teammate's own attack).
+ * The frame a's action let b's skill start from (BuffReplay.gateAt: on the path a's cast will play, followed through
+ * the holds that moved it up to b), or undefined where a's action isn't the operator's running action just after a
+ * (replaced at once, a teammate's own attack).
  */
-function lockOf(ctx: TimelineContext, replay: BuffReplay, a: MadeCast, b: MadeCast & { readonly skillId: string }): { frame: number; words: string; chainFrom?: number } | undefined {
+function lockOf(replay: BuffReplay, a: MadeCast, b: MadeCast & { readonly skillId: string }): { frame: number; words: string; chainFrom?: number } | undefined {
   const op = b.cast.operator;
-  const same = (st: TimelineState | null) => {
-    const cur = st?.acting[op];
-    return cur && !cur.auto && cur.skill === a.skillId && (cur.cast === undefined || cur.cast === a.index) ? cur : undefined;
-  };
-  let st = replay.stateAt(a.frame + 1);
-  if (!st || !same(st)) return undefined;
-  let gate: { frame: number; words: string } | undefined;
-  for (let i = 0; i < LOCK_ROUNDS; i++) {
-    let g: { frame: number; words: string };
-    try {
-      g = startGateWords(ctx, st as TimelineState, op, b.skillId, a.frame);
-    } catch {
-      return undefined;
-    }
-    gate = g;
-    const probe = Math.min(g.frame, b.frame) - 1;
-    if (probe <= st.frame) break;
-    // Followed while a's action still runs there and has moved since (a hold shifted it, a jump skipped frames).
-    const later = replay.stateAt(probe);
-    const [cur, was] = [same(later), same(st)];
-    if (!cur || (cur.frame === was?.frame && (cur.skips?.length ?? 0) === (was?.skips?.length ?? 0))) break;
-    st = later as TimelineState;
+  let gate: ReturnType<NonNullable<BuffReplay["gateAt"]>> | undefined;
+  try {
+    gate = replay.gateAt?.(op, b.skillId, a.frame, b.frame);
+  } catch {
+    return undefined;
   }
-  if (!gate) return undefined;
+  if (!gate || gate.skill !== a.skillId || (gate.cast !== undefined && gate.cast !== a.index)) return undefined;
   // A basic-attack chain step: the chain's window for it, as the state just before b has it.
   const before = replay.stateAt(b.frame - 1);
   const chain = before?.chainNext[op];
   const step = chain ? [chain, ...(chain.alternatives ?? [])].find((c) => c.skill === b.skillId) : undefined;
-  return { ...gate, ...(step && b.cast.kind === "basic" ? { chainFrom: step.from } : {}) };
+  return { frame: gate.frame, words: gate.words, ...(step && b.cast.kind === "basic" ? { chainFrom: step.from } : {}) };
 }
 
 /** A log's gate rows (and its combo windows with `windows`: a second replay with window traces). */
@@ -113,14 +88,13 @@ export function gateRows(data: GameData, log: string, fx: LogFixture, opts: { re
   const assume = opts.assume && Object.keys(opts.assume).length ? opts.assume : undefined;
   const ops = fx.team.map((b) => b.operator);
   const replay = opts.replay && !opts.windows ? opts.replay : logBuffReplay(data, fx, { ...(assume ? { assume } : {}), ...(opts.windows ? { trace: ops.map((op) => `window:${op}`) } : {}) }).replay;
-  const ctx = timingContext(data, fx, assume);
   const made = replay.made.filter((m): m is MadeCast & { readonly skillId: string } => m.skillId !== null);
   const rows: GateRow[] = [];
   for (let i = 0; i < made.length; i++) {
     const b = made[i] as MadeCast & { readonly skillId: string };
     if (b.cast.unlogged) continue;
     const a = made.slice(0, i).findLast((x) => x.cast.operator === b.cast.operator);
-    const lock = a && !a.cast.unlogged ? lockOf(ctx, replay, a, b) : undefined;
+    const lock = a && !a.cast.unlogged ? lockOf(replay, a, b) : undefined;
     const gate = lock ? Math.max(lock.frame, lock.chainFrom ?? -Infinity) : undefined;
     const castBefore = made.slice(0, i).some((x) => x.cast.operator === b.cast.operator && x.skillId === b.skillId);
     const ready = castBefore && b.cast.kind !== "basic" ? replay.stateAt(b.frame - 1)?.readyAt[b.skillId] : undefined;
