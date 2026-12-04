@@ -32,7 +32,7 @@ import { checkLog, corrosionRamp, engineHits, engineReport, logBuffReplay } from
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { stageFactorAt } from "./stage.ts";
 import { stageNote, type KillKind, type TotalsComparison, type TotalsCrit, type TotalsShares } from "./enginecheck.ts";
-import { kindsAggregate, type KindShare } from "./onesided.ts";
+import { kindsAggregate, whiffsFightView, type KindShare } from "./onesided.ts";
 import { batchDecision, batchDisagreements, deathDecisions, decisionText, landingsOf, lostDecision, replayDecisions } from "./decisionsview.ts";
 import { lostFacts } from "./lostfacts.ts";
 import { secondsText as s, shortSkill } from "./labels.ts";
@@ -1409,11 +1409,12 @@ export function rampView(data: GameData, fx: LogFixture, opts: { readonly verbos
  * Intent). A total that moves while the per-hit views improve is a compensating error: its other side shows here
  * (round 8: 458b's Laevatain, 9.0 → 11.3% from two replay-only finisher landings, found by hand from a replay dump).
  */
-export function totalsView(data: GameData, fx: LogFixture, f: { readonly operators?: readonly string[]; readonly top?: number; readonly assume?: Readonly<Record<string, string>>; readonly byEvent?: boolean; readonly byCrit?: boolean; readonly kinds?: boolean } = {}): string {
+export function totalsView(data: GameData, fx: LogFixture, f: { readonly operators?: readonly string[]; readonly top?: number; readonly assume?: Readonly<Record<string, string>>; readonly byEvent?: boolean; readonly byCrit?: boolean; readonly kinds?: boolean; readonly whiffs?: boolean } = {}): string {
   data = fixtureData(data, fx);
   const replay = f.assume && Object.keys(f.assume).length ? logBuffReplay(data, fx, undefined, { assume: f.assume }) : logBuffReplay(data, fx);
   const byHit = engineHits(data, fx, replay);
   const t = engineReport(data, fx, replay, byHit, checkLog(data, fx, { replay, engineHits: byHit })).totals;
+  if (f.whiffs) return whiffsFightView(data, fx, t.oneSided.filter((x) => !f.operators?.length || f.operators.includes(x.operator)), t.logged.damage, f.top);
   if (f.byEvent) return totalsByEvent(data, fx, t, f);
   if (f.byCrit) return totalsByCrit(data, fx, t, (h) => byHit.get(h)?.totalsCrit ?? "known", f);
   if (f.kinds) return totalsOneSided(data, fx, t, f);

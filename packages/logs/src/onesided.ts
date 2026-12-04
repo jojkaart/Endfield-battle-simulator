@@ -12,6 +12,10 @@ import type { BuffReplay } from "./buffreplay.ts";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { ONE_SIDED } from "./replaykeys.ts";
 import { fixtureData } from "./fixturedata.ts";
+import type { TeamBuffNames } from "./enginecheck.ts";
+import { ownEffects, type OwnEffects } from "./owneffects.ts";
+// The own-effects module's names reach @efsim/logs through this one (index.ts exports onesided.ts).
+export * from "./owneffects.ts";
 
 /** How near (ms) a replay-only landing and a log-only hit of one operator pair as twins: one hit, keyed or placed apart. */
 export const TWIN_MS = 1500;
@@ -65,6 +69,12 @@ export interface OneSided {
   readonly twin?: { readonly t: number; readonly key: string; readonly damage: number; readonly stopAt?: number };
   /** The slow-down it sits in, where it is flagged `stop` (OneSidedStop). */
   readonly stop?: OneSidedStop;
+  /**
+   * A replay-only row's own kit effects, what the log shows of each and the owner's whiff verdict (owneffects.ts; round
+   * 36 of the friction rounds, the round-38-several-targets report point 1): `zmdlogs totals --whiffs`. A describing
+   * field: no share or snapshot key reads it.
+   */
+  readonly own?: OwnEffects;
 }
 
 /**
@@ -123,7 +133,8 @@ function loggedKind(data: GameData, fx: LogFixture, h: LogHit): { skill: string;
 /**
  * Every one-sided landing of a fight's totals, classified (OneSided): `counted` the simulated total's parts with their
  * landings, `uncounted` the replay's landings the totals left out and why (absent, away, after the kill, past the log's
- * end), `away` the away stretches (ms).
+ * end), `away` the away stretches (ms); `names` (the check's TeamBuffNames): each replay-only row's own effects
+ * (OneSided.own).
  */
 export function oneSidedLandings(
   data: GameData,
@@ -133,6 +144,7 @@ export function oneSidedLandings(
   away: readonly { readonly from: number; readonly to: number }[],
   uncounted: ReadonlyMap<LandedHit, string>,
   kills: readonly { readonly from: number; readonly to: number }[] = [],
+  names?: TeamBuffNames,
 ): OneSided[] {
   data = fixtureData(data, fx);
   const standsFor = new Set(counted.flatMap((p) => (p.logged ? [p.logged] : [])));
@@ -265,10 +277,11 @@ export function oneSidedLandings(
         : ONE_SIDED.castGap;
     }
   }
-  return items.map(({ landing: _l, hit: _h, context, twin, ...x }) => {
+  return items.map(({ landing, hit: _h, context, twin, ...x }) => {
     const stop = x.flags.includes("stop") ? stopOf(x.t) : undefined;
     const twinAt = twin && stop ? { ...twin, stopAt: Math.round(twin.t - stop.start) } : twin;
-    return { ...x, context: context ?? "?", ...(twinAt ? { twin: twinAt } : {}), ...(stop ? { stop: { ...stop, at: Math.round(x.t - stop.start) } } : {}) };
+    const own = names && landing && x.side === "replay" ? ownEffects(data, fx, names, landing) : undefined;
+    return { ...x, context: context ?? "?", ...(twinAt ? { twin: twinAt } : {}), ...(stop ? { stop: { ...stop, at: Math.round(x.t - stop.start) } } : {}), ...(own ? { own } : {}) };
   });
 }
 
