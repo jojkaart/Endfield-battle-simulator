@@ -257,6 +257,8 @@ export function enemyView(data: GameData, arg: string): string {
       const f = (taken: Readonly<Record<string, number>>) => Object.entries(taken).filter(([, v]) => v !== 1).map(([k, v]) => `${k} ×${v}`).join(", ");
       out.push(`  enrage (modelled: stageRules.ts loadEnrageShields): ${g.skill}; the calm shield ${g.calm.buff} (${f(g.calm.damageTaken)}) from the fight's start; the cast's ${g.absorb.buff} ×${g.absorb.factor} on every damage over its frames ${g.absorb.from}–${g.absorb.to - 1}; at frame ${g.switchFrame} the calm shield ends and ${g.enraged.shield} (${f(g.enraged.damageTaken)}) holds ${g.enraged.baseLayers} + ${g.enraged.phaseBuff} stacks + Vortices layers, each Arts Reaction or Physical Status taking one${g.enraged.endsAtBreak ? ", or to the Stagger break" : ""}; its end restarts the ${g.cooldownFrames / 30} s cooldown. Cast when its AI decides (not in the data): a fixture's stageFactors entry names the skill with the log's cast and end, a scenario an enemy action \`enrage\``);
     }
+    // Round 45: a life's end the level answers with full ultimate bars (the Si boss's bossturn).
+    if (e.revival) out.push(`  revival (modelled: stageRules.ts loadRevivals): ${e.revival.skill} sends the level \`${e.revival.signal}\` when a hit takes its HP to 1, and it comes back at full HP; the level gives every operator a full ultimate bar (the logs; its LevelScriptData isn't fetched): the log check's replay by the boss's return after its first life (packages/logs revivals.ts fixtureRevivals), a scenario an enemy action \`revival\``);
   }
   // Round 22 (the Estella-Akekuri report point 2): what kits or the engine read that the data lacks, said at once.
   const missing = missingEnemyFacts(data, id);
@@ -283,6 +285,9 @@ export function enemyView(data: GameData, arg: string): string {
     if (fx && n === (fight && stages[0]?.[0] === fight.stage ? 1 : 0) && stages.length > (fight && stages[0]?.[0] === fight.stage ? 1 : 0)) out.push(`    other stages naming ${id}${template !== id ? ` or its template` : ""}:`);
     const exact = fx ? ` ${ids.some((x, i) => x === id && levels[i] === fx.enemy.level) ? `lists ${id} at ${fx.enemy.level}` : `doesn't list ${id} at ${fx.enemy.level}: not this fight's`};` : "";
     out.push(`    ${sid === fight?.stage ? "THE FIGHT'S STAGE " : ""}${sid} "${textOf(i18n, s["dungeonName"])}" (level ${at.join(", ") || "?"};${exact} ${ids.length} enemy id(s) listed: ${ids.join(", ")})`);
+    // Round 45: the team's ultimate energy at the start (GameData.stageEnergy), else 0.
+    const energy = data.stageEnergy?.[sid];
+    if (energy) out.push(`      start energy: ${energy.start} (modelled: tables/enemies.ts loadStageEnergy: ${energy.why})`);
     // Round 28 (the stages report point 2): the paramList's values filled into the text naming them, and the keys the
     // project reads marked (Tower 25's `atb` isn't Tower 21's).
     const params = stageParams(s);
