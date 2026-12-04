@@ -209,7 +209,10 @@ files whose inputs changed since one passed, `--no-reuse` all, and
 snapshots:update puts back a kept run whose inputs match, `--fresh`
 regenerates), and `npm run
 lint:changed` (ESLint on the files changed since `main`, seconds, and the
-assumption registries' tests when a registry changed, the fakeReplay tests
+assumption registries' tests when a registry changed, holdout-blindness
+for a change to accuracy.ts, measure.ts or identity.ts,
+landing-value-readers for an added `.exact` line, the WORKER_BLOB check
+for a measure-worker.ts change, the fakeReplay tests
 and the typecheck when BuffReplay or tests/helpers/replay.ts changed, and
 a changed kit file's game buffs whose applying hits or triggers changed
 (scripts/kit-appliers.ts: the log check reads a game buff's appliers, so
@@ -226,7 +229,9 @@ identity check first: the 32-seed runs only when a team's own fight
 changed, as a short slot when one or two teams changed; it prints the
 table). A
 background test run: add `--reporter=default
---reporter=./scripts/vitest-progress.ts` (a line per finished file); a plain
+--reporter=./scripts/vitest-progress.ts` (a line per finished file, a FAIL
+line's failed tests and first error lines, and `EFSIM-DONE vitest
+pass|fail <passed>/<files>` at the end to wait on); a plain
 `npx vitest run` reads the tree as it goes: don't edit meanwhile, or run it
 at a snapshot, `node scripts/verify-at.ts --snapshot --files <a,b>` (smoke
 fixes its code at queue time too). A test file
@@ -268,7 +273,8 @@ the test lock; a measure whose answers are kept (scripts/answer-cache.ts:
 by code, fixture, readings and job, every worktree's; a change to
 scripts/measure-worker.ts: tests/answer-cache.test.ts says whether to
 bump scripts/measure-format.ts ANSWER_FORMAT (an answer computed
-differently) or not (a new describing extra)) skips the lock too,
+differently) or not (a new describing extra); `node scripts/answer-cache.ts
+--worker-blob --write` sets WORKER_BLOB, the bump left to you) skips the lock too,
 and a base measured before costs nothing (`--fresh` measures again); a
 `--variant-patch` of kit files only replays the logs with that kit, and a
 `--variant` of readings alone only the logs whose plain run read one of
@@ -371,7 +377,11 @@ SP), `resources <fixture…|--all>` (per caster the TOPUP casts and SP;
 per operator each later ultimate's bar against its cost: the short
 presses, and the least ratio of bar plus lost energy over cost, a
 gain's upper bound; `--json` a record per fight;
-`scripts/probes/resources/ultimates.ts` one log's detail),
+`scripts/probes/resources/ultimates.ts` one log's detail; this view,
+`gates` and the bias probe read a log's record from measure's answers
+at this code and readings, no replay: after `npm run measure`, `--all`
+takes seconds and no lock; `--fresh` replays every log; gates' combo
+windows from the replayed logs only; scripts/measured-records.ts),
 `replay <fixture> --windows <operator>` (a combo's windows: what opened
 or refreshed each and by what, an event its cooldown kept out, each
 press with the window it found, the logged press and the hits at its
@@ -868,7 +878,8 @@ then move the reports to [docs/friction-done/](docs/friction-done/README.md)
 numbered points, the reports' and the backlog's (`node scripts/friction.ts
 size`), are two rounds: split them by the reports' Files
 lines (`node scripts/lead-files.ts --split`), one agent each, one of
-them writing the backlog. A tooling round may add
+them writing the backlog (that one takes about two points fewer: the
+paperwork; every agent commits each point before the next). A tooling round may add
 a snapshot key that only describes, when snapshots:update says "keys added
 only" and "No log's verdicts moved"; its summary names the keys. The new
 backlog: `node scripts/friction.ts carry <backlog> <n,…|none> --lists
