@@ -27,8 +27,11 @@
 //                                                   test lock: run in the background, wait for EFSIM-DONE merge-tests
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, dirname, join, relative, resolve } from "node:path";
+import { cleanTree, type VitestReport } from "./premerge.ts";
+import { inputKeys, recordFilePasses, testFilePassesFile, treeAt } from "./test-inputs.ts";
 import { fileURLToPath } from "node:url";
 import { doneJob } from "./done-line.ts";
 import { queueEstimate, runLockedAsync } from "./testlock.ts";
@@ -199,10 +202,28 @@ async function runSavedTests(root: string, named: readonly string[]): Promise<nu
     return 0;
   }
   return doneJob("merge-tests", files.join(" "), async () => {
-    const status = await runLockedAsync(["npx", "vitest", "related", "--run", ...files], { kind: "tests", who: "merge-tests", label: "vitest related", cwd: root });
+    // Round 36 (the lead's lock theme): each passed file is kept at its inputs (scripts/test-inputs.ts), so an agent's
+    // premerge after merging this main runs only the files its own change reaches.
+    const tree = cleanTree(root);
+    const report = join(mkdtempSync(join(tmpdir(), "efsim-merge-tests-")), "report.json");
+    const status = await runLockedAsync(["npx", "vitest", "related", "--run", "--reporter=default", "--reporter=json", `--outputFile.json=${report}`, ...files], { kind: "tests", who: "merge-tests", label: "vitest related", cwd: root });
     process.stdout.write(status === 0 ? "merge: the related tests passed\n" : "merge: the related tests FAILED on the merged code: the branches break each other; fix before pushing\n");
+    if (tree && cleanTree(root) === tree && existsSync(report)) keepPassedFiles(root, JSON.parse(readFileSync(report, "utf8")) as VitestReport);
+    rmSync(dirname(report), { recursive: true, force: true });
     return status;
   });
+}
+
+/** Keeps every passed file of a vitest report at its inputs at HEAD (scripts/test-inputs.ts), for premerge's reuse. */
+export function keepPassedFiles(root: string, report: VitestReport): void {
+  const passed = report.testResults.filter((f) => f.status === "passed").map((f) => relative(root, f.name));
+  if (!passed.length) return;
+  try {
+    const t = treeAt("HEAD", root);
+    recordFilePasses(testFilePassesFile(root), inputKeys(t, passed.filter((f) => t.blobs.has(f))).map((k) => ({ file: k.file, key: k.key, at: Date.now(), worktree: basename(root) })));
+  } catch {
+    // only a shortcut for later runs
+  }
 }
 
 async function main(argv: readonly string[]): Promise<number> {

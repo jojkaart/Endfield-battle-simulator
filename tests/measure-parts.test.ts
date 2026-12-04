@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Snapshots } from "../scripts/accuracy.ts";
 import { codeErrors, threwNote } from "../scripts/code-errors.ts";
-import { applySets, combinedPatch, crossHunkNames, decisionLines, diffHunks, hunkParts, isSetEntry, kitPatchProblem, measureOptions, MAX_HUNK_PARTS, overlay, parseSet, pinRefs, replacementDiff, setsProblem, splitBaseDefault, splitLines } from "../scripts/measure.ts";
+import { applySets, combinedPatch, crossHunkNames, decisionLines, diffHunks, hunkParts, isSetEntry, kitPatchProblem, measureOptions, MAX_HUNK_PARTS, overlay, parseSet, pinRefs, replacementDiff, setsProblem, splitBaseDefault, splitLines, stackedLines } from "../scripts/measure.ts";
 
 const SOURCE = ["// a module", "import x from \"y\";", "", "/** The window. */", "export const WIDE = 60;", "const NARROW: number = 16; // frames", "", "export function f() {", "  return WIDE + NARROW;", "}", ""].join("\n");
 
@@ -205,5 +205,21 @@ describe("a split part that throws, and the refs fixed at queue time (round 21, 
     expect(crossHunkNames(parts, base)).toEqual(["  drivers.ts:40 uses pastChannel (declared in logcasts.ts:10), turned (declared in drivers.ts:90): it can't run alone; mark it and those hunks with one `split:<name>` comment"]);
     // A name the base already has isn't the other hunk's.
     expect(crossHunkNames(parts, () => "let turned; const pastChannel = 1;")).toEqual([]);
+  });
+});
+
+describe("measure: a stacked measure of this worktree's (round 36, the round-38-stages report point 2)", () => {
+  const tickets = [
+    { worktree: "w1", command: "node /x/scripts/measure.ts --base aaaa111 --snapshot bbbb222 --snapshot-head cccc", arrival: 0 },
+    { worktree: "w2", command: "node /x/scripts/measure.ts --snapshot bbbb222", arrival: 0 },
+    { worktree: "w1", command: "node /x/scripts/snapshots.ts", arrival: 0 },
+  ];
+  it("names --split commits for this worktree's waiting measure of an ancestor, never another worktree's", () => {
+    const lines = stackedLines(tickets, "w1", "dddd333", (a, b) => a === "bbbb222" && b === "dddd333", 10 * 60_000);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("--split commits --base aaaa111");
+    expect(lines[0]).toContain("queued 10 min ago");
+    expect(stackedLines(tickets, "w1", "dddd333", () => false)).toEqual([]);
+    expect(stackedLines(tickets, "w1", "bbbb222", () => true)).toEqual([]);
   });
 });

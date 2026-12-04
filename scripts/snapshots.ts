@@ -380,8 +380,7 @@ async function regenerated(ref: string, run: Runner, locked = false): Promise<nu
 const INPUTS_ENV = "EFSIM_SNAPSHOTS_INPUTS";
 /** The test files a run regenerates the snapshots with: the suites and the pending logs' step. */
 const inputFiles = (blobs: ReadonlyMap<string, string>) => [...SUITES, ...[...blobs.keys()].filter((p) => p.startsWith("tests/slow/logs-pending") && p.endsWith(".test.ts")).sort()];
-/** A run's own outputs, left out of its input key. */
-const outputRead = (d: string) => OWN_OUTPUTS.some((o) => d === o || d.startsWith(`${o}/`));
+
 /** The files a kept run's record holds (the snapshot files and the scoreboard), by path. */
 const keptPaths = () => [...readdirSync(SNAPSHOTS).filter((f) => f.endsWith(".json")).map((f) => `tests/snapshots/${f}`), "docs/accuracy.md"];
 
@@ -395,7 +394,7 @@ export function snapshotInputs(root = ROOT): string | undefined {
     if (codeKey(root).key !== codeKeyAt("HEAD", root).key) return undefined;
     const tree = treeAt("HEAD", root);
     const graph = new ImportGraph(tree);
-    const keys = inputKeys(tree, inputFiles(tree.blobs), graph, [...OWN_OUTPUTS, ...[...graph.folders([...SUITES].flatMap((f) => [...graph.closure(f)]))].filter(outputRead)]);
+    const keys = inputKeys(tree, inputFiles(tree.blobs), graph, OWN_OUTPUTS);
     const h = createHash("sha256");
     for (const k of keys) h.update(`${k.file} ${k.key}\n`);
     return h.digest("hex").slice(0, 32);

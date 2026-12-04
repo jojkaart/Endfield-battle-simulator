@@ -372,7 +372,7 @@ export function inputKeys(tree: Tree, files: readonly string[], graph = new Impo
   return files.map((file) => {
     const closure = [...graph.closure(file)].sort();
     // A folder (its tree id) or one file in it (its blob id); `leftOut`: a run's own outputs (snapshots.ts).
-    const folders = graph.folders(closure).filter((d) => !leftOut.includes(d));
+    const folders = graph.folders(closure).filter((d) => !leftOut.some((o) => d === o || d.startsWith(`${o}/`)));
     const h = createHash("sha256");
     h.update("test-inputs v1\n");
     for (const f of closure) h.update(`${f}:${graph.tree.blobs.get(f) ?? "none"}\n`);
