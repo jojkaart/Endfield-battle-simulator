@@ -77,6 +77,7 @@ export * from "./triggerstarts.ts";
 export * from "./castpairs.ts";
 export * from "./loggedas.ts";
 export * from "./snapshotentry.ts";
+export * from "./bias.ts";
 export * from "./decisionsview.ts";
 export * from "./assumedview.ts";
 export * from "./landingmoves.ts";

@@ -12,6 +12,7 @@ import { placeHits, type Placement } from "./logcasts.ts";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { engineCheck, readingBasis, stageFight, totalsShares, type EngineCheck, type TotalsComparison, type TotalsShares } from "./enginecheck.ts";
 import { fixtureData } from "./fixturedata.ts";
+import { biasPct, operatorBias } from "./bias.ts";
 
 /** One fight's check, composed once (composeCheck): what the snapshots and the hit records both read. */
 export interface CheckComposition {
@@ -83,6 +84,15 @@ export const operatorShareKey = (operator: string) => `share operator ${operator
  * isHoldoutOmittedKey, applied where hold-out entries are recorded: tests/slow/pending.ts, measure).
  */
 export const operatorOwnKeys = (operator: string) => ({ matched: `share own matched operator ${operator}`, oneSided: `share own one-sided operator ${operator}` }) as const;
+
+/**
+ * The totals key of an operator's signed bias on the hits it matches (bias.ts operatorBias: counted ÷ logged − 1 over
+ * its own matched hits the check can value, %, to 0.1; round 43): the scoreboard's by-operator mean, median and spread
+ * across fights, which the unsigned |damage error| and own matched share can't tell from noise. It describes, never a
+ * verdict (scripts/accuracy.ts isDescribingKey); a hold-out's entry never carries it (isHoldoutOmittedKey): measure
+ * prints the hold-outs' bias as one aggregate.
+ */
+export const operatorBiasKey = (operator: string) => `bias operator ${operator}`;
 
 /**
  * The totals key of an operator's hits that matched only as their event's other kit hit (a match whose reading took
@@ -163,6 +173,12 @@ export function snapshotEntry(raw: GameData, fx: LogFixture, opts: Pick<ReplayOp
       ];
     }),
   );
-  const totals = { ...report.errors, [SHARE_KEYS.matched]: r1(shares.matched), [SHARE_KEYS.replayOnly]: r1(shares.replayOnly), [SHARE_KEYS.logOnly]: r1(shares.logOnly), ...operatorShares, ...own, ...otherHits, ...(stageFight(fx) !== null ? { [STAGE_KEY]: 1 } : {}), ...(fx.severalTargets ? { [SEVERAL_TARGETS_KEY]: 1 } : {}), ...spShortKeys(replay.replay.spTopUps) };
+  const bias = Object.fromEntries(
+    Object.entries(operatorBias(data, fx, report.totals, (h) => byHit.get(h)?.totalsCrit)).flatMap(([op, b]) => {
+      const p = biasPct(b.all);
+      return p === null ? [] : [[operatorBiasKey(op), r1(p)]];
+    }),
+  );
+  const totals = { ...report.errors, [SHARE_KEYS.matched]: r1(shares.matched), [SHARE_KEYS.replayOnly]: r1(shares.replayOnly), [SHARE_KEYS.logOnly]: r1(shares.logOnly), ...operatorShares, ...own, ...bias, ...otherHits, ...(stageFight(fx) !== null ? { [STAGE_KEY]: 1 } : {}), ...(fx.severalTargets ? { [SEVERAL_TARGETS_KEY]: 1 } : {}), ...spShortKeys(replay.replay.spTopUps) };
   return { entry: { ...counts, [SNAPSHOT_TOTALS_KEY]: totals }, counts, totals, shares, oneSided: report.totals.oneSided, replay, byHit, verdicts };
 }
