@@ -16,12 +16,17 @@
 // Run (a check per frame, ~10 s each; fixtures on --workers threads, default 3; in the background):
 // node scripts/with-lock.ts --name flip-batches node scripts/probes/order/flip-batches.ts [--ids a,b] [--workers n] > out.jsonl
 // stdout: a JSON line per frame, then a tally line; stderr: progress.
+import { readFileSync } from "node:fs";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 import { loadGameData } from "@efsim/data";
 import { effectiveKit, secondsOf, FPS } from "@efsim/engine";
 import { batchOrder, checkLog, devFixtures, logBuffReplay, type HitVerdict, type LogHit } from "@efsim/logs";
 
 const argv = process.argv.slice(2);
+if (isMainThread && (argv.includes("--help") || argv.includes("-h"))) {
+  process.stdout.write(`${readFileSync(new URL(import.meta.url), "utf8").split("\n").filter((l) => l.startsWith("//")).map((l) => l.slice(3)).join("\n")}\n`);
+  process.exit(0);
+}
 const opt = (name: string) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined);
 
 /** Every hit object in a kit with its applications, by `skill|hit` and by `hit` alone (a trigger's hits). */
