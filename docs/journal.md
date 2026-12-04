@@ -4,9 +4,68 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 271 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 272 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-04: Round 39 several targets: a record on its carriers, shots that hit a target the log left out
+
+**Goal.** Round 39's several-targets leads (base 4283614, beside the combo-hold and stages agents): (1) statuses on
+shielded targets (6339 29.26 s, Laevatain's combo `if` on T5) and Si's Inksoul record per marked target (7b54
+25.77 s, 6339); (2) 9c6e Typhoeus's Windform stacks (her 78.88–94.97 s hits 11–18% low), then the fractional arrows;
+(3) fc63's same-ms order at 84.13 s; (4) aff7/e2db's assignment search, only if time.
+
+**Done.**
+- **A recorded burst's record on its carriers** (targets.ts onRecordCarriers, enginecheck.ts recordedBurstRuns;
+  afc3ff2, 3d1e2cb): in a fight read per target, the record holds only the landings on the targets the Artful
+  Intent's applying landing reached (enemyBuffCarriers), moving at each carrier's death to the next landing's first
+  live target; a replay-only burst (found by its kit hit, its mark the latest instance before it) is valued too.
+  7b54 25.77 s: Si's 3.40 s hit marked shielded slugs, the record 0, the burst counted 0 (`zmdlogs totals`). Measured
+  against 4283614: 7b54 damage +8.6 → +4.9%, nothing else moved, hold-outs unchanged.
+- **Shots in a kill gap with a target left land** (targets.ts gapsWithTargetsLeft with the assignment, 8c8b4a1;
+  enginecheck.ts keptGaps, 9a561c6; replayrun.ts spent `landed`, 5b4c36a): a kill gap a target of the second
+  replay's assignment spans (hit before the kill and at or after the gap's end, no kill inside) is kept, and the
+  spent-stack search's shots there land, each at its first frame, the hover's remaining shots after them (HOVER_MAX
+  5); the totals leave them out with the gap. The evidence: her weapon's Arts DMG layers listed from 64.71, 65.65,
+  66.28 and 67.53 s, inside 9c6e's 63.34–67.64 s gap (the owner's per-hit rule: her effects present, so the shots
+  landed). 73.95 s now reads four layers, the 77.70 s combo 8 Signs (6). Measured against 3d1e2cb: 9c6e plain 311 →
+  356, mismatch 39 → 19, mean |per-hit error| 3.96 → 2.14%, damage +0.3 → +1.6%, an offset undone (her low hits had
+  offset the 94.32 s burst on T7, counted 115,862 against 89,125: its ×1.3 consumption bonus where T7 had no Nature;
+  found with a scratch ranking of the totals' parts); the row plain 81.3 → 84.5%, mismatch 8.0 → 6.6%; the other
+  groups and the hold-outs unchanged.
+- **An operator consuming an infliction first in a frame's hits** (schedule.ts consumerOperators, advance.ts nextDue;
+  see the commit after 5b4c36a): after the logged ms, the bars and a probe's order, the hits of an operator with a
+  hit there that consumes an infliction run before other operators', then the ID. fc63 84.13 s: Typhoeus's Power
+  Shot consumed the touch's Nature before Arcane's array, whose infliction of the enemy's element then found none;
+  by ID the array came first and burst at 88.53 s, refreshing Solemn Phalanx's WILL buff (128 hits). A hit-level
+  first form measured as a variant: fc63 plain 574 → 685, mismatch 91 → 16, damage +4.0 → +0.8%; 00ae and af7b (round
+  35's two flips, Typhoeus before Arcane both times), 2de9, 0c14 better; hold-outs 2 better, 0 worse; but 4bfc lost
+  6 plain (Zhuang Fangyi's combo moved before her own ultimate's final through a third operator's hit: a
+  non-transitive comparison), so the rule is by operator (4bfc identical by `cli-ab … zmdlogs hits 4bfc`). Measured
+  against 5b4c36a: development plain 86.1 → 86.5%, mismatch 3.3 → 3.1%, |damage error| 1.0 → 0.9%; 5 better (fc63
+  plain 574 → 685, mismatch 91 → 16, damage +4.0 → +0.7%; 00ae, af7b, 2de9, 2ffa), 3 worse by one plain or 0.1% (1d91,
+  af7c, c77c), 0c14 better; hold-outs 2 better, 0 worse (|damage error| 3.6 → 3.5%). team-ab: Typhoeus's team
+  −0.04% (full) and −0.13% (zero), inside a seed's sd; smoke: only the three Typhoeus examples' snapshots moved.
+
+**Not built.**
+- 6339 29.26 s: a Combustion on the shielded T5. Against it: 6339 logs no Combustion tick at all, while T5 was hit
+  24.55–29.26 s; Burning snapshots ATK only, so a shield reads at the tick and a 0 tick isn't logged. Possible only as
+  one whose ticks the shield zeroed; the slugs' data (`buff_eny_0128_babyents*`, `buff_cc_eny_0128_babyents*`, SkillData
+  `eny_0128*`) is not fetched.
+- The fractional arrows: 9c6e 53.47 s and 543f 43.17 s still have 7 Signs.
+- Lead 4 (aff7/e2db's assignment search): no time.
+
+**Scoreboard.** (filled from snapshots:update after merging main)
+
+**Probe.** scripts/probes/order/flip-batches.ts re-run over the development logs at 5b4c36a (before the order rule),
+its first run with unpinned frames: 439 frames, the ID order better at 36, the other at 26; flip-rules: consumer first
+6 right and 6 wrong, forced reaction first 13 of 16. So the consumer rule is no proven static order (round 35's
+bar): it was kept on the measure, which fc63's frame (not among the probe's) carries; forced reaction first is the
+next rule to measure.
+
+**Speed.** The first form built the frame's consumers on every nextDue call; the full measure read 9c6e's replay at
+43.7 s against 16.9 s (under the probe's load too). Read lazily and cached per item: CPU ×1.03 on the 9c6e and fc63
+replays (`npm run bench`).
 
 ## 2026-12-04: Friction round 36, agent A: the lock's queue, the CLI split, the round's paperwork
 
@@ -423,50 +482,3 @@ engine timing, so no smoke or team-ab (simulations don't read landingpairs.ts).
 
 **Problems:** the test lock's queue (21 min before the measure ran); snapshots:update --from-measure refused once
 the pinning test was committed (friction report point 1), so a full run.
-
-## 2026-12-03: Round 37 (several targets): delayed and series twins, every twin counted
-
-**Goal** (the lead's brief, base main 7d6f560): the several-targets fights' log-only landings (7b54, 6339, f574, 9c6e,
-aff7, e2db). The base kind table (mean % of a fight's logged total): log-only "landing a teammate's hit's" 5.20%, "a
-landing the replay didn't land" 2.31%; the row's mean |damage error| 6.1%.
-
-**Ranked** (`zmdlogs totals --all --side log --several`): e2db 32.73 s 10.1% (no landing), 7b54 48.06 s 6.9%, 6339
-19.91 s 5.8%, f574 20.70 s 3.5 + 1.6%, f574 35.68 s 3.1%, aff7 22.47 s 2.9%, 9c6e 94.32 s 2.7% (teammate's hit's).
-
-**Done:**
-- **A delayed landing on the second target** (logcasts.ts placeWith `delayedAgain`, rule `later`): a used-up cast's
-  landing on a timer each target runs (KitHit.enemyDelay: the Power Shot's burst) logged again before another cast of
-  its operator, while an earlier landing of the cast was logged on more targets. e2db 32.60 / 32.73 s: the 32.33 s
-  Power Shot's arrow on both Heavy Rams, its burst killing one and 167,325 (the replay's value) on the other 0.13 s
-  later. e2db −10.3 → −2.2%.
-- **A series' twin by time** (placeWith `byTime`): where the next slot is the same kit hit (a field's ticks), the
-  value can't tell a twin from the next slot, so the alike-value condition (×1.25) is dropped there. 9c6e 54.63 /
-  54.95 s, Barrage Array ticks on two Wanderers (554 and 785) were four slots: the array's 18 ticks ran out two early
-  and its last two opened a combo 9.9 s inside its cooldown. 9c6e 4.8 → 4.4%.
-- **Killing twins** (enginecheck.ts fightTotals `killedThere`): a twin that killed its target counts at no more than
-  its capped value whatever its fit (it was only a kill of the matched hit's own uncapped value and crit).
-- **Every twin counted** (several-targets `targets` now; the gated count is `targets-gated`, the default until now):
-  the twins the gate left log-only were real landings on a second target whose state the replay's one enemy doesn't
-  hold (aff7 22.47 s and 9c6e 94.32 s: Typhoeus's burst ×1.17 and ×1.30 under the reading; f574 20.70 s, three slugs);
-  round 20's reason for the gate (7b54 15.80 s, a wrong pairing) is gone.
-- scripts/probes/typhoeus/power-shot-bursts.ts.
-
-**Measured** (against 7d6f560, every log): only the several-targets row moved; the hold-outs unchanged. The twin
-rules alone: |damage error| 6.1 → 4.6% (e2db, 9c6e better); with killing twins 5.1% (7b54 2.3 → 8.6%, an offset
-undone: its replay-only 6.8%, Si's 25.77 s Inksoul burst and Laevatain's ticks). The scoreboard (snapshots:update):
-Verified, Development, Hold-out and Earlier pending unchanged; "Several targets under one enemy id: fights 6 → 6,
-plain 81.7% → 81.8%, mismatch 8.0% → 7.9%, mean |damage error| 6.1% → 4.9%", 3 better, 2 worse (7b54 2.3 → 8.6%,
-9c6e 4.9 → 10.7%: offsets undone, 9c6e's 77.70 s replay-only Power Shot burst, 9.7%), better aff7 −3.1 → 1.8%, e2db
-plain 199 → 200, mismatch 16 → 15, −10.3 → −0.2%, f574 −15.7 → −7.8%; the shares "|matched| 2.37 → 2.58%,
-replay-only 4.70 → 4.62%, log-only 7.88 → 1.92%, one-sided 6 → 4" (against main after the stage and one-sided merges). All but the hold-outs: within ±5% 94 → 93, mean 1.6 → 1.5%.
-
-**Decisions:** the twins counted whatever their fit though the row's |damage error| would be lower gated (4.6%): a
-landing the log shows on a second target dealt damage there, and its reading is closer to that hit than nothing in
-every instance; what the gate hid is named (9c6e's 77.70 s burst, 7b54's replay-only). PlacedTwin keeps four rules:
-the delayed twin is a `later` (a projectile's or a timer's later landing). The stage's HP restoration after a kill
-(Hard 1, the lead's hint) moves no total: every logged hit is counted at its landing.
-
-**Ruled out:** Arcane's 77.46 s Nature bursts taking 9c6e's Power Shot burst away (17 of 20 arrows with a
-teammate's burst before hers keep hers: the probe). **Left** (docs/open-problems.md, the round-37 paragraph): 9c6e's
-Hunting Arrows on two targets (its 77.36 s shots ×0.74 the Power Shot reading, no burst logged), 6339's Fixed DMG
-Inksoul twin (5.8%), 7b54's 25.77 s Inksoul burst, aff7's and e2db's two Rams read as three and four targets.

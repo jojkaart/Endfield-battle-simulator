@@ -124,10 +124,11 @@ burst (3.7%) as an Inksoul from the 16.36 s kills alone: with it gone (docs/trie
 the 24.81 s hitless press is Move 2, which pulls the Inksoul anyway, and 6339's logged burst was lost.
 
 **Still possible:**
-- 7b54 25.77 s: Si's 3.40 s hit marked shielded slugs; the record (damage those marked slugs took during the Artful
-  Intent) was then 0 and the 0 burst isn't logged. The replay sums the one enemy's. Needs the Artful Intent per marked
-  target and its record summed over those targets (6339's record, 304,700 by its logged 60,940 ÷ 0.2, is about two
-  slugs' hits: one area hit marks every slug it reaches). The smallest differing state: the record at the burst.
+- Fixed (round 39, docs/journal/2026-12-04-05-round-39-several-targets-a-record-on-its-carriers-shots-that.md): 7b54
+  25.77 s Si's Inksoul burst, its record read on the Artful Intent's carriers (targets.ts onRecordCarriers; 7b54
+  +8.6 → +4.9%). Still possible: 6339's counted burst (about 67.8k against the logged 60,940): its record moves T0 →
+  T1 → T3 at each carrier's death (T3's logged hits 312,552 against the 304,700 the burst implies), the hand-over
+  target at a death a guess (the next landing's first live target).
 - 6339 32.97 s Laevatain's battle-skill explosion and its ten dots (4.3%), her 35.70 s empowered hit logged: every
   other empowered hit in 29 logs has its explosion and dots logged before it (scratch laev-emp tabulation); a shielded
   slug under the entity or the 31.62 s kill leaving nothing under it. Undecided by the whiff test.
@@ -136,16 +137,27 @@ the 24.81 s hitless press is Move 2, which pulls the Inksoul anyway, and 6339's 
   empowered hit's forced one on T4, which dies at that ms (`zmdlogs statuses 6339`). That hit is logged once (the
   kill); an area hit that also reached a shielded T5 would put Combustion there at 0 damage, unlogged. The smallest
   differing state: T5's Combustion at 29.26 s. Mechanism: a landing's statuses on every target it reaches, shielded
-  ones included (the shielded-targets reading's per-target half).
+  ones included (the shielded-targets reading's per-target half). Round 39, against it: 6339 logs no Combustion tick
+  at all (scratch tabulation of burning ticks after each empowered hit, every log: 7b54's forced Combustion ticked
+  once and stopped), while T5 was hit from 24.55 to 29.26 s, where a Combustion would tick about 7 times at P5;
+  Burning's BuffData snapshots ATK only (takeAtkSnapshot), so a shield reads at the tick, and a 0 tick isn't logged.
+  So a Combustion on T5 is possible only as one whose ticks the shield zeroed; a Corrosion there has no log trace
+  either. The slugs' own data (`Json/BuffData/buff_eny_0128_babyents*` and `buff_cc_eny_0128_babyents*`, the SkillData `eny_0128*`, not fetched: `node
+  scripts/data-ls.ts eny_0128`) is unread. Not built.
 - 6339 10.93 / 11.03 s Si combo slashes (1.4%), 29.73 s Camille explosion (0.5%): no own effect.
 - 7b54 39.23–42.53 s Combustion ticks (2.05%) on the slug hit at 37.75 s; 33.90 s Camille explosion (0.42%).
-- 9c6e 78.88–94.97 s: Typhoeus's hits read 11–18% low, the log listing her weapon's Arts DMG
-  (buff_wpn_funnel_0019_spelldmgup, a stack per burst while Windform holds) 5× against the replay's 1× and her set's
-  Arts Intensity 3× against 1× (`zmdlogs hits 9c6e --from 78.87 --to 78.88 --json`, `differences`); the 77.36 s burst
-  the replay no longer deals had given one more (plain 318 → 311). The smallest differing state: her Windform stack
-  at her bursts since 49 s.
-- The replay's Signs short of 8 at some of Typhoeus's combos (9c6e 53.47 s 7, 77.70 s 6; 543f 43.17 s 7): fractional
-  arrows (543f 46.73 s: replay plain shot, log Power Shot).
+- Fixed (round 39, the journal entry above): 9c6e 78.88–94.97 s, Typhoeus's hits 11–18% low. Her hover's shots in
+  the 63.34–67.64 s kill gap hit the Wanderer left there (targets.ts gapsWithTargetsLeft with the assignment;
+  replayrun.ts spent `landed`): their bursts gave the four Arts DMG layers the log lists from 64.71 s and her Signs
+  (73.95 s four layers; the 77.70 s combo 6 → 8 Signs). 9c6e plain 311 → 356, mismatch 39 → 19, mean |per-hit error|
+  3.96 → 2.14%, damage +0.3 → +1.6%: an offset undone, the low hits had offset the 94.32 s burst on T7 (counted
+  115,862, logged 89,125, ×1/1.3: its arrow's ×1.3 when it consumed a Nature stack, which T7 didn't have and T8 did;
+  per-target consumption, still possible) and Ardelia's 75.10 s bomb (+6.0k).
+- 9c6e 94.32 s Typhoeus's burst on T7 (+26.7k, 0.8% of the fight): its ×1.3 consumption bonus (enchence_burst_damage_rate)
+  on a target without Nature. The replay keeps one enemy's infliction stacks; a consumption per target it reached is
+  not built (the per-target replay reads statuses, not inflictions).
+- The replay's Signs short of 8 at 9c6e's 53.47 s combo (7) and 543f's 43.17 s (7): fractional arrows (543f 46.73 s:
+  replay plain shot, log Power Shot). Round 39's landed shots moved only 9c6e's 77.70 s (6 → 8).
 - aff7 / e2db: the assignment puts the first Ram's early hits (T0, 2.75–44.72 s, no kill) apart from the second's
   after the 23.19 s kill (T2), where two Rams make T0 and T2 one; fromStart read 233 plain against 259. An assignment
   that searches over the kill's two choices is not built.
@@ -1166,9 +1178,16 @@ are gone (several-targets per target, 2026-11-27); six were left in four logs. N
   replay-only Nature burst of Arcane's, the stack her ultimate array added at 84.13 s onto the touch's Nature (`zmdlogs
   statuses fc63 --inflictions --from 80 --to 90`): the replay lands the array before Typhoeus's power shot at that ms,
   the log's shot consumed the Nature first and the array found none (its listing order: the shot, then the array;
-  Arcane's array holds the only Stagger bar there, so the bars don't order them). Still possible: the same-ms order
-  at 84.13 s (round 35's flip probes: no static order fits every log), the power shots' consumption times (88.03 and
-  88.70 s against the log's 88.35 s). The same order shows in the hidden holds: Lizhiyan's Corrosion ramp
+  Arcane's array holds the only Stagger bar there, so the bars don't order them). Fixed in round 39 (docs/journal/2026-12-04-05-round-39-several-targets-a-record-on-its-carriers-shots-that.md):
+  within a frame's hits, an operator consuming an infliction there goes before the others (schedule.ts
+  consumerOperators; by operator, so her own hits keep their order): fc63 plain 574 → 685, mismatch 91 → 16, damage
+  +4.0 → +0.7%, 00ae and af7b (round 35's two flips) better too. Still possible: the power shots' consumption times
+  (88.03 and 88.70 s against the log's 88.35 s); whether the game's order is the consumer's or the frames' inside the
+  logged ms. The per-frame flips don't single the rule out: scripts/probes/order/flip-batches.ts at 5b4c36a (before
+  it; 439 frames, orderAt with the unpinned ones) scores consumer first 6 right, 6 wrong of 62 decided frames (1b17's
+  Rossi before Si at 6.57 s, after at 128.53 s), forced reaction first 13 of 16, the ID 36 of 62; it lists no frame at
+  fc63 84.13 s. The rule was kept on the measure (development 5 better, 3 worse by one plain or 0.1%, hold-outs 2
+  better, 0 worse), not as the game's order: a forced-reaction-first rule is the next one to measure. The same order shows in the hidden holds: Lizhiyan's Corrosion ramp
   80.40–95.14 s has 6 replay steps against the log's 7, and under `press` it drops Typhoeus's 87.91 s combo tick series
   as a bound (`holds fc63 --against window-reaction=consumed`: 3.78 → 4.30 s of holds; tests/world-clock.test.ts).
   The boss's own BuffData (`Json/BuffData/buff_eny_0120_klbear*` and `buff_cc_eny_0120_klbear*`, none fetched: `node scripts/data-ls.ts klbear`) is unread.
