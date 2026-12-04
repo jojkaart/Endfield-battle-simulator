@@ -864,8 +864,22 @@ export interface TotalPart {
   readonly frame: number;
   readonly damage: number;
   readonly logged?: LogHit;
+  /**
+   * How the totals took its logged hit's crit, where a logged hit's reading counted it (engineReadings' totalsCrit:
+   * "expected" a fallback without a logged crit); absent for a part no reading counted (a capped or Fixed DMG hit's
+   * landing at the replay's own damage, a landing no logged hit stands for). Round 44 (the round-43-bias report point
+   * 3: each reader joined it back by logged hit).
+   */
+  readonly totalsCrit?: TotalsCrit;
   /** The landing's target in a fight read per target (LandedHit.target; `zmdlogs totals --parts`). */
   readonly target?: number;
+  /**
+   * A part of a landing the totals count more than once: on each other target its logged hits are on (a fight read per
+   * target: fightTargets), or a recorded burst logged again on another target (recordedTwins); every part of such a
+   * landing is marked. Round 44 (the round-43-bias report point 1): bias.ts still infers its `twin` from the landing
+   * key (its numbers kept; the backlog's accuracy list has the difference).
+   */
+  readonly twin?: true;
 }
 
 /** One recorded burst's move in its operator's simulated total (TotalsComparison.recordedShifts). */
@@ -1022,7 +1036,7 @@ function kindOf(data: GameData, fx: LogFixture, operator: string, skillId: strin
  * hit at the engine's primary reading (its crit and log-only effects: engineReadings), the others at the replay's own
  * damage with expected crits.
  */
-export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { readonly landing: LandedHit; readonly predicted: number }>): TotalsComparison {
+export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { readonly landing: LandedHit; readonly predicted: number; readonly totalsCrit?: TotalsCrit }>): TotalsComparison {
   const { data, fx } = c;
   const add = (o: Record<string, number>, k: string, v: number) => (o[k] = (o[k] ?? 0) + v);
   const logged = { damage: 0, perOperator: {} as Record<string, number>, perKind: {} as Record<string, number>, hits: 0, statusHits: 0, crits: 0, known: 0, staggered: 0, last: 0 };
@@ -1223,7 +1237,8 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
     if (!valued.has(l)) valued.set(l, damage);
     // `read`: a logged hit's reading counted it (its crit is the sim's too).
     const count = (damage: number, of: LogHit | undefined, read: LogHit | undefined) => {
-      parts.push({ operator: l.operator, skillId: l.skillId, hitId: l.hitId, frame: l.frame, damage, ...(of ? { logged: of } : {}), ...(l.target !== undefined ? { target: l.target } : {}) });
+      const crit = read ? primary.get(read)?.totalsCrit : undefined;
+      parts.push({ operator: l.operator, skillId: l.skillId, hitId: l.hitId, frame: l.frame, damage, ...(of ? { logged: of } : {}), ...(crit !== undefined ? { totalsCrit: crit } : {}), ...(l.target !== undefined ? { target: l.target } : {}) });
       countedLandings.push({ landing: l, damage, ...(of ? { logged: of } : {}) });
       sim.damage += damage;
       if (kill !== null && simKill === null && sim.damage >= kill) simKill = (l.frame * 1000) / 30;
@@ -1238,10 +1253,14 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
       if (l.inputs?.options.staggered) sim.staggered++;
       if (l.frame <= end) sim.last = Math.max(sim.last, (l.frame * 1000) / 30);
     };
+    const first = parts.length;
     count(damage, m?.hit ?? capped ?? fixedHit.get(l), m?.hit);
     for (const o of !m && !capped && fixedPerTarget ? (fixedAgain.get(l) ?? []) : []) count(damage, o, undefined);
     // The same landing on the other targets its logged hits are on (fightTargets).
     for (const o of m ? (onOthers.get(l) ?? []) : []) count(Math.min(o.predicted, o.hit.uncapped !== undefined || killing.has(o.hit) ? o.hit.value : Infinity), o.hit, o.hit);
+    // A landing counted more than once (on the other targets its logged hits are on, or a recorded burst logged again
+    // on another target): each of its parts is a twin (TotalPart.twin).
+    if (parts.length - first > 1) for (let i = first; i < parts.length; i++) parts[i] = { ...(parts[i] as TotalPart), twin: true };
   }
   const recordedShifts = recordedBurstShifts(runs, counted, valued);
   for (const s of recordedShifts) add(sim.perOperator, s.operator, s.amount);

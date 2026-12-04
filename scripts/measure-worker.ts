@@ -499,14 +499,18 @@ const sha = (x: unknown) => createHash("sha1").update(JSON.stringify(x)).digest(
 /**
  * scripts/identity.ts (round 22, round 21's own report point 1): a move's identity check without the snapshots. Per
  * part of the default replay's record: the placement (placeHits' casts and each hit's cast, slot and frame), the casts
- * made, the tail cuts, the landings (frame, operator, skill, hit, ref, exact damage, target), the status record, the
- * applied slow-downs, the hidden holds and what failed. A part the commit's code lacks hashes as "absent".
+ * made, the tail cuts, the landings (frame, operator, skill, hit, ref, exact damage, target, its other targets'
+ * records), the status record, the applied slow-downs, the hidden holds, what failed, and the log check's verdict per
+ * logged hit (kind, class or reason, prediction) on the same replay. A part the commit's code lacks hashes as "absent".
+ * Round 44 (the round-42-structure report point 2, by agent B with a note to agent A, whose file this is): a move that
+ * changed a landing's per-target record (LandedHit.otherTargets) or a verdict read "the same" here.
  */
 function identityOf(fx: any): Record<string, string> {
   // Under readings (identity.ts --assume, --kit-readings; round 32, round 31's own report point 1) both calls take them;
   // the default calls are as before, so the kept default answers stand.
   const p = under ? logs.placeHits(data, fx, under.assume) : logs.placeHits(data, fx);
-  const { replay } = under ? logs.logBuffReplay(data, fx, p, under) : logs.logBuffReplay(data, fx, p);
+  const lb = under ? logs.logBuffReplay(data, fx, p, under) : logs.logBuffReplay(data, fx, p);
+  const { replay } = lb;
   const part = (f: () => unknown) => {
     try {
       const v = f();
@@ -519,11 +523,13 @@ function identityOf(fx: any): Record<string, string> {
     placement: placementOf(fx).placement,
     made: part(() => (replay.made as any[] | undefined)?.map((m) => [m.cast?.operator, m.cast?.skillId, m.cast?.start, m.skillId ?? m.made ?? null, m.frame ?? null])),
     cuts: part(() => (replay.tailCuts as any[] | undefined)?.map((c) => [c.cast?.operator, c.cast?.skillId, c.cast?.start, c.frame])),
-    hits: part(() => (replay.hits as any[]).map((h) => [h.frame, h.operator, h.skillId, h.hitId, h.ref ?? null, h.exact, h.target ?? null])),
+    hits: part(() => (replay.hits as any[]).map((h) => [h.frame, h.operator, h.skillId, h.hitId, h.ref ?? null, h.exact, h.target ?? null, h.otherTargets ?? null])),
     statuses: part(() => replay.reactions),
     stops: part(() => replay.appliedStops),
     holds: part(() => replay.hiddenHolds?.holds),
     failed: part(() => (replay.failed as any[] | undefined)?.map((f) => String(f.error))),
+    // The log check on this replay (composeCheck's calls): each logged hit's verdict.
+    check: part(() => (typeof logs.engineHits === "function" ? (logs.checkLog(data, fx, { replay: lb, engineHits: logs.engineHits(data, fx, lb, p), placement: p }) as any[]).map((v) => [fx.hits.indexOf(v.hit), v.kind, v.class ?? v.reason ?? null, v.predicted ?? null]) : undefined)),
   };
 }
 

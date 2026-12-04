@@ -25,9 +25,9 @@ export const ANSWER_FORMAT = 1;
  * Each job kind's own format (MeasureJob.what): bumped when only that kind's answer is computed differently. A kind at
  * 1 keys as it did before the field existed (answer-cache.ts jobKey), so adding a kind here invalidates nothing.
  */
-export const JOB_FORMATS: Readonly<Record<string, number>> = { entry: 1, placement: 1, negative: 1, identity: 1, data: 1, "data-parts": 1 };
+export const JOB_FORMATS: Readonly<Record<string, number>> = { entry: 1, placement: 1, negative: 1, identity: 2, data: 1, "data-parts": 1 };
 
 /** The git blob id of the scripts/measure-worker.ts this format was last checked against (tests/answer-cache.test.ts). */
-export const WORKER_BLOB = "b3d8fb154ed1602ae1fed56fec8475c1c7f21e61";
+export const WORKER_BLOB = "883d7dc66b43ef219f19425981e96405c457762f";
 
 if (process.argv[1]?.endsWith("measure-format.ts")) printHelp(process.argv.slice(2), import.meta.url);

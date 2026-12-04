@@ -103,4 +103,19 @@ describe("cli-ab --placement (round 17, the Zhuang Fangyi and Liino report point
     const text = [`zmdlogs-ab12: placement (logcasts.ts placeHits); times in s`, `   2.40  CAST   Zhuang Fangyi attack2 (basic) key attack2_abilityrange  [anchor: x]`, `   2.50  HIT    Zhuang Fangyi attack2_abilityrange 4899 → attack2@2.40 #0 frame 15`, `   5.00  CAST   Zhuang Fangyi attack4 (basic) key attack2_abilityrange  [first: x]`].join("\n");
     expect(placementOutputsDiff(text, same)).toEqual(["the placement of every log (1) is the same"]);
   });
+
+  // Round 44 (the round-42-structure report point 1): a join-rule refactor moved every combo join's rule and the
+  // summary said "the same"; --joins compares a HIT's join (rule and window) and a CAST's refusing join rules.
+  it("--joins: a HIT whose join changed rule differs and is counted by join; a CAST's refusing rules differ", () => {
+    const head = JSON.stringify({ log: "zmdlogs-ab12", kind: "HEADER", text: "zmdlogs-ab12: placement (logcasts.ts placeHits); times in s" });
+    const castR = (notJoined?: object) => JSON.stringify({ log: "zmdlogs-ab12", kind: "CAST", t: 2400, operator: "op", name: "Zhuang Fangyi", skill: "combo", castKind: "combo", key: "combo", rule: "-", ...(notJoined ? { notJoined } : {}), text: "CAST   Zhuang Fangyi combo (combo) key combo" });
+    const hitR = (rule: string) => JSON.stringify({ log: "zmdlogs-ab12", kind: "HIT", t: 2500, operator: "op", name: "Zhuang Fangyi", skill: "chr_combo", value: 4899, cast: { skill: "combo", start: 2400, index: 0, frame: 15 }, joined: { by: "span", rule, elapsed: 100 }, text: "HIT    Zhuang Fangyi combo 4899 → combo@2.40 #0 frame 15" });
+    const was = [head, castR({ failed: ["past its span"] }), hitR("cooling")].join("\n");
+    const now = [head, castR({ failed: [], rules: [{ rule: "cooldown", failed: ["x"] }] }), hitR("channel")].join("\n");
+    expect(placementOutputsDiff(was, now, { summary: true })).toEqual(["the placement of every log (1) is the same"]);
+    const out = placementOutputsDiff(was, now, { summary: true, joins: true });
+    expect(out).toContain("  ab12  1 cast(s), 1 HIT line(s) differ");
+    expect(out).toContain("     1  channel by span ← cooling by span");
+    expect(out).toContain("     1  - ← - (same skill)");
+  });
 });

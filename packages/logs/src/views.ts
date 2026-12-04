@@ -24,7 +24,7 @@ import type { HitRecord } from "./hitexport.ts";
 import { FACTOR_STRETCH, factorStretches } from "./buildoffsets.ts";
 import { clockAt, clockReaches, holdPins, loggedBreaks, statusLanes, type ClockWhy, type HoldBound, type PlacedHolds } from "./holds.ts";
 import type { AppliedStop, TracedStatus, TriggerTrace } from "./replayrecord.ts";
-import { CAST_SLACK_MS, castFrames, castTimeStops, distinctCasts, placeHits, settleCheck, ultimateOverlaps, type LoggedCast, type PlacedJoin, type PlacedTwin, type TimeStop } from "./logcasts.ts";
+import { CAST_SLACK_MS, castFrames, castTimeStops, distinctCasts, placeHits, settleCheck, ultimateOverlaps, type LoggedCast, type NotJoined, type PlacedJoin, type PlacedTwin, type TimeStop } from "./logcasts.ts";
 import type { TwinMiss } from "./twins.ts";
 import { choiceWords, inTurnWords, joinWords, lateJoin, notJoinedWords, pastChannelWords, pathsWords, twinMissWords, twinWords } from "./placementwords.ts";
 import { castEventPlace, controlSourceText, controlSpans, eventPlaceText, loggedStaggerSpans, replayTimeStops, tickReadNote } from "./query.ts";
@@ -38,6 +38,7 @@ import { lostFacts } from "./lostfacts.ts";
 import { secondsText as s, shortSkill } from "./labels.ts";
 import { triggerStartLines } from "./triggerstarts.ts";
 import { spLines, topUpLines } from "./spview.ts";
+import { energyLines } from "./energyview.ts";
 import { pressLogged, windowLines } from "./windowsview.ts";
 import { fixtureData } from "./fixturedata.ts";
 import { lanePairLines } from "./kitlanes.ts";
@@ -127,6 +128,12 @@ export interface CastsRecord {
   readonly joined?: PlacedJoin;
   /** HIT, with `--choices`: the twin rules within its reach that didn't take it, and their failed conditions (PlacedHit.twinMiss). */
   readonly twinMiss?: TwinMiss;
+  /**
+   * CAST: why its first landing didn't join its key's running cast (LoggedCast.notJoined: the channel rule's failed
+   * conditions, and with `--choices` each other join rule within reach), where a running cast was near. Round 44 (the
+   * round-42-structure report point 1): cli-ab --placement --joins compares its rule ids.
+   */
+  readonly notJoined?: NotJoined;
   readonly text: string;
 }
 
@@ -147,7 +154,7 @@ export function castsRecords(data: GameData, fx: LogFixture, f: CastsFilter = {}
     const channel = f.rules && c.pastChannel ? `  [${pastChannelWords(c)}]` : "";
     // Why its first landing didn't join the key's running cast (LoggedCast.notJoined; round 30, the round-31 Tangtang report point 1).
     const refused = f.rules && c.notJoined ? `  [${notJoinedWords(c)}]` : "";
-    lines.push({ kind: "CAST", t: c.start, order: 1, operator: c.operator, name: label(data, c.operator), skill: c.group, castKind: c.kind, key: c.key, rule: c.chosen?.rule ?? "-", text: `CAST   ${label(data, c.operator)} ${shortSkill(c.group)}${c.kind ? ` (${c.kind})` : ""} key ${shortSkill(c.key)}${f.rules && c.chosen ? `  [${choiceWords(c.chosen)}]` : ""}${paths}${channel}${refused}` });
+    lines.push({ kind: "CAST", t: c.start, order: 1, operator: c.operator, name: label(data, c.operator), skill: c.group, castKind: c.kind, key: c.key, rule: c.chosen?.rule ?? "-", ...(c.notJoined ? { notJoined: c.notJoined } : {}), text: `CAST   ${label(data, c.operator)} ${shortSkill(c.group)}${c.kind ? ` (${c.kind})` : ""} key ${shortSkill(c.key)}${f.rules && c.chosen ? `  [${choiceWords(c.chosen)}]` : ""}${paths}${channel}${refused}` });
   }
   // What the realignment by value decided for a cast's key (Placement.realign, round 18): moved, or left and why.
   if (f.rules)
@@ -358,7 +365,7 @@ export function kitKeys(data: GameData, fx: Pick<LogFixture, "team" | "provenanc
  * with `assume` (as `zmdlogs check --assume`).
  */
 /** What `zmdlogs replay` shows beside its landings (replayView): kit buffs' windows, traces, readings, stops, SP, combo windows. */
-export type ReplayViewFilter = ViewFilter & { readonly buffs?: readonly string[]; readonly trace?: readonly string[]; readonly assume?: Readonly<Record<string, string>>; readonly stops?: boolean; readonly sp?: boolean; readonly againstLanes?: boolean; readonly againstStarts?: RegExp; readonly windows?: readonly string[]; readonly targets?: boolean };
+export type ReplayViewFilter = ViewFilter & { readonly buffs?: readonly string[]; readonly trace?: readonly string[]; readonly assume?: Readonly<Record<string, string>>; readonly stops?: boolean; readonly sp?: boolean; readonly energy?: boolean; readonly againstLanes?: boolean; readonly againstStarts?: RegExp; readonly windows?: readonly string[]; readonly targets?: boolean };
 
 /**
  * LandedHit.loggedCrit's three values in words (round 31, round 30's own report point 2: every tag of 94e2 read "crit
@@ -648,6 +655,8 @@ export function replayView(data: GameData, fx: LogFixture, f: ReplayViewFilter =
   // The SP a logged cast lacked (TOPUP, always) and, with --sp, each grant's source and each cast's spend (spview.ts).
   for (const l of topUpLines(data, replay, f)) lines.push({ t: l.t, order: 1, text: l.text });
   if (f.sp) for (const l of spLines(data, replay, f)) lines.push({ t: l.t, order: 2, text: l.text });
+  // With --energy, each energy grant's source, each blocked grant and each spend (energyview.ts).
+  if (f.energy) for (const l of energyLines(data, replay, f)) lines.push({ t: l.t, order: 2, text: l.text });
   for (const w of replay.staggerSpans) {
     const [a, z] = [msOf(w.start), msOf(w.end)];
     if (z >= (f.from ?? -Infinity) && a <= (f.to ?? Infinity)) lines.push({ t: a, order: 0, text: `STAGGER the replay's window ${s(a)}–${s(z)} s` });
@@ -679,7 +688,7 @@ export function replayView(data: GameData, fx: LogFixture, f: ReplayViewFilter =
   const cutting = cuts ? `${cuts} cast(s) CUTS the running cast's pending hits (a legal interrupt). ` : "";
   // Where the control comes from (round 30, the round-31 Tangtang report point 4): the log's evidence or the fallback.
   const control = controlSourceText(controlSpans(data, fx, placement ?? placeHits(data, fx)), fx);
-  const head = `${fx.id}: the replay (buffreplay.ts); times in s. ${replay.brokenAt !== null ? `It stopped at ${s(msOf(replay.brokenAt))} s. ` : ""}${control}${flagged}${beforeCooldown}${lostText}${cutting}LAND its landings ([pinned]: at the logged frame its cast pinned it to, which no stop or hold moves; the others where the kit's frames and the stops put them; [twin: …]: its logged hit the placement took for another target's landing of its slot, and the rule), NOLAND logged hits without one (and the step that dropped the pinned landing), EVENT the log's cast events and what the replay made of each, SKIP the logged casts it didn't make and why, FAILED / MISSED casts it couldn't make / made without the log, INFER hitless presses and casts it made from the listing, MADE casts made as another skill than placed, PATH chance jumps the listing decided, JUMPDROP / BOTHPATHS a kit jump its landings contradicted / kept with landings in its skipped part, BATCH a batched ms landed in another order than the log's Stagger bars, TAILCUT casts it ended early (TAILKEPT: a cast with an unlogged tail a guard of the cut kept whole, and which guard), LINK the team's Link stacks gained in a cast's step and those a cast took (MADE also: two casts of one operator at one frame), OPENER a combo's window opened inside its own slow-down that its press took, COOLDOWN a cast made before the replay's own cooldown had it ready, LOST a logged crit or reaction level no landing took, DEATH each target's death the replay made (its record: a logged kill, a kit's move logged after one; the target that dies where the statuses are per target)${f.trace?.length ? ", TRACE each change of a traced kit buff's expiry (or an enemy status's, a kit trigger's firings and ready frame, a kit stack's value) and the step that made it, LANE the log's runs of a traced status" : ""}${f.windows?.length ? ", WINDOW an operator's combo windows (what opened or refreshed each and when, an event the cooldown kept out, each end, its combos' ready frames, each press with the window it found)" : ""}${f.stops ? ", STOP the slow-downs the timeline applied against the log tools' stop list" : ""}${replay.spTopUps.length ? ", TOPUP a logged cast the replay's own SP couldn't pay (raised to its cost)" : ""}${f.sp ? ", SP each grant's operator and source (TimelineState.spGained) and each cast's spend, the team's SP after" : ""}`;
+  const head = `${fx.id}: the replay (buffreplay.ts); times in s. ${replay.brokenAt !== null ? `It stopped at ${s(msOf(replay.brokenAt))} s. ` : ""}${control}${flagged}${beforeCooldown}${lostText}${cutting}LAND its landings ([pinned]: at the logged frame its cast pinned it to, which no stop or hold moves; the others where the kit's frames and the stops put them; [twin: …]: its logged hit the placement took for another target's landing of its slot, and the rule), NOLAND logged hits without one (and the step that dropped the pinned landing), EVENT the log's cast events and what the replay made of each, SKIP the logged casts it didn't make and why, FAILED / MISSED casts it couldn't make / made without the log, INFER hitless presses and casts it made from the listing, MADE casts made as another skill than placed, PATH chance jumps the listing decided, JUMPDROP / BOTHPATHS a kit jump its landings contradicted / kept with landings in its skipped part, BATCH a batched ms landed in another order than the log's Stagger bars, TAILCUT casts it ended early (TAILKEPT: a cast with an unlogged tail a guard of the cut kept whole, and which guard), LINK the team's Link stacks gained in a cast's step and those a cast took (MADE also: two casts of one operator at one frame), OPENER a combo's window opened inside its own slow-down that its press took, COOLDOWN a cast made before the replay's own cooldown had it ready, LOST a logged crit or reaction level no landing took, DEATH each target's death the replay made (its record: a logged kill, a kit's move logged after one; the target that dies where the statuses are per target)${f.trace?.length ? ", TRACE each change of a traced kit buff's expiry (or an enemy status's, a kit trigger's firings and ready frame, a kit stack's value) and the step that made it, LANE the log's runs of a traced status" : ""}${f.windows?.length ? ", WINDOW an operator's combo windows (what opened or refreshed each and when, an event the cooldown kept out, each end, its combos' ready frames, each press with the window it found)" : ""}${f.stops ? ", STOP the slow-downs the timeline applied against the log tools' stop list" : ""}${replay.spTopUps.length ? ", TOPUP a logged cast the replay's own SP couldn't pay (raised to its cost)" : ""}${f.sp ? ", SP each grant's operator and source (TimelineState.spGained) and each cast's spend, the team's SP after" : ""}${f.energy ? ", ENERGY each ultimate energy grant's operator and source (TimelineState.energyGained) with the bar after, each grant a block dropped (energyBlocked) and the block, each spend (an ultimate's, short where the bar lacked its cost; a kit action emptying the bar)" : ""}`;
   return [head, render(lines), ...pairs, ...(f.targets ? ["", ...targetPassLines(data, targetPasses ?? [])] : [])].join("\n");
 }
 

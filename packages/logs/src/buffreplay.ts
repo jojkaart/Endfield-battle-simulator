@@ -21,7 +21,7 @@
 // file is the one named here.
 
 import {
-  activeAt, advance, readingOf, LINK_FRAMES, skillCosts, spAt, spCostAt, parseReactionEvent, effectiveKit, FPS, reaches,
+  activeAt, advance, readingOf, LINK_FRAMES, lockOnSkill, maxEnergy, skillCosts, spAt, spCostAt, parseReactionEvent, effectiveKit, FPS, reaches,
   type EventLanding, type GameData, type LandedHit, type LandingInputs, type Modifier, type OperatorKit, type ReactionRecord, type RollRecord, type SkillType, type TargetDeathOptions, type TimelineScenario, type TimelineState,
 } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
@@ -223,6 +223,17 @@ export interface BuffReplay {
    * above (resourcesview.ts). Absent: no run (or a fake).
    */
   readonly ultimates?: readonly UltimateEnergy[];
+  /** An operator's ultimate energy bar (resources.ts maxEnergy: its highest ultimate cost) in the replay's context; absent on a fake (energyview.ts then prints no cap). */
+  energyCap?(operator: string): number;
+  /**
+   * The lock the operator's action running just after `from` puts on a start of `skillId`, on the path its cast will
+   * play (timing.ts lockOnSkill: its jumps and ends still due taken), followed through the holds the replay applied up
+   * to `until` (a press: the state re-read where the lock or the press comes, while that action still runs and has
+   * moved since), with the replay's own context; null where no action of its own runs then (a teammate's own attack,
+   * none). `skill` and `cast` name the action read (Acting.skill, Acting.cast). Round 44 (the round-43-time-gates report
+   * point 1): gatesview.ts lockOf rebuilt it from states with a stand-in context. Absent on a fake.
+   */
+  gateAt?(operator: string, skillId: string, from: number, until: number): ReplayGate | null;
   /** The reaction levels the log shows that this replay was made with (ReplayOptions.reactionLevels; lostfacts.ts reads them). */
   readonly reactionLevels: NonNullable<TimelineScenario["loggedReactionLevels"]>;
   /** The landings' crits the check's pairing gave the final run (critPairs; TimelineScenario.pairedCrits; lostfacts.ts reads a status landing's there). */
@@ -244,6 +255,42 @@ export interface ReplayDeath {
   /** The landings its triggers' hits were pinned at (the moves' logged hits: their refs, their ms), and their operators. */
   readonly landings: readonly EventLanding[];
   readonly operators: readonly string[];
+}
+
+/** The lock a running action puts on a skill's start (BuffReplay.gateAt). */
+export interface ReplayGate {
+  readonly frame: number;
+  readonly words: string;
+  /** The action read: its skill and its cast's index (Acting.cast). */
+  readonly skill: string;
+  readonly cast?: number;
+}
+
+/** Rounds of following a running action through the holds that moved it (BuffReplay.gateAt). */
+const GATE_ROUNDS = 6;
+
+/** BuffReplay.gateAt over a run (its states at checkpoints, its context). */
+function replayGate(run: Pick<ReplayRun, "ctx" | "checkpoints">, operator: string, skillId: string, from: number, until: number): ReplayGate | null {
+  const first = runStateAt(run, from + 1);
+  const action = first.acting[operator];
+  if (!action || action.auto) return null;
+  const same = (st: TimelineState) => {
+    const cur = st.acting[operator];
+    return cur && !cur.auto && cur.skill === action.skill && cur.cast === action.cast ? cur : undefined;
+  };
+  let st = first;
+  let gate: { frame: number; words: string } | undefined;
+  for (let i = 0; i < GATE_ROUNDS; i++) {
+    gate = lockOnSkill(run.ctx, st, operator, skillId, from);
+    const probe = Math.min(gate.frame, until) - 1;
+    if (probe <= st.frame) break;
+    // Followed while the action still runs there and has moved since (a hold shifted it, a jump skipped frames).
+    const later = runStateAt(run, probe);
+    const [cur, was] = [same(later), same(st)];
+    if (!cur || (cur.frame === was?.frame && (cur.skips?.length ?? 0) === (was?.skips?.length ?? 0))) break;
+    st = later;
+  }
+  return gate ? { ...gate, skill: action.skill, ...(action.cast !== undefined ? { cast: action.cast } : {}) } : null;
 }
 
 /** An ultimate the replay made and its operator's energy then (BuffReplay.ultimates). */
@@ -886,7 +933,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
       const lack = spCostAt(main.ctx, m.pre, m.c.operator, skillCosts(main.ctx, m.c.operator, m.skillId, m.f), m.f) - spAt(m.pre, m.f);
       return lack > 1e-6 ? [{ frame: m.f, operator: m.c.operator, skillId: m.skillId, sp: lack }] : [];
     }) : [],
-    ...(main ? { ultimates: ultimateEnergies(main) } : {}),
+    ...(main ? { ultimates: ultimateEnergies(main), energyCap: (operator: string) => maxEnergy(main.ctx, operator), gateAt: (operator: string, skillId: string, from: number, until: number) => replayGate(main, operator, skillId, from, until) } : {}),
     brokenAt,
     statusInputs(hit) {
       return statusRead.get(hit) ?? null;

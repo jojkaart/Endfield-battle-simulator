@@ -293,6 +293,54 @@ export function startGateWords(ctx: TimelineContext, state: TimelineState, opera
 }
 
 /**
+ * The operator's running action on the path its cast will play (views only; round 44, the round-43-time-gates report
+ * point 1): the jumps it took (Acting.skips) and those still due on its cast (state.scheduled's PendingJump, in frame
+ * order; one inside an earlier planned jump's skipped part is never reached, as skippedByJumps and drivers.ts
+ * replayCast have it); an end, or a jump to a follow-up (`then`: a dive's), ends it there, as a skip to its last
+ * frame. A later jump moves sooner by what the planned ones before it skip (jumpCast), a pinned one stays; a pinned end
+ * (the log replay's tail cut) is left out. A hold not applied yet still moves its frames later: the state doesn't know it.
+ */
+export function plannedAction(ctx: TimelineContext, state: TimelineState, operator: string): Acting | undefined {
+  const cur = state.acting[operator];
+  if (!cur || cur.auto) return cur;
+  const cast = cur.cast ?? state.casts.findLastIndex((c) => c.operator === operator);
+  const due = ofKind(state.scheduled, "jump").filter((j) => ofCast(j, operator, cast)).sort((a, b) => a.frame - b.frame);
+  if (!due.length) return cur;
+  const duration = timingOf(ctx, cur.skill).durationFrames;
+  const taken = cur.skips ?? [];
+  const skips = [...taken];
+  let shift = 0;
+  for (const j of due) {
+    // A pinned end is the log replay's tail cut (drivers.ts replayCast `endsAt`: after the cast's last logged landing),
+    // not the kit's path: the lock stays the kit's, as the press after it may be what cut it.
+    if (j.end && j.pinned) continue;
+    const at = j.pinned ? j.frame : j.frame - shift;
+    if (j.end || j.then !== undefined) {
+      const p = playheadOf({ ...cur, skips }, at);
+      if (p < duration) skips.push({ from: p, to: duration, at, length: duration - p });
+      break;
+    }
+    if (skips.slice(taken.length).some((k) => j.from > k.from && j.from < k.to)) continue;
+    skips.push({ from: j.from, to: j.to, at, length: j.to - j.from });
+    shift += j.to - j.from;
+  }
+  return skips.length === taken.length ? cur : { ...cur, skips };
+}
+
+/**
+ * The lock an operator's running action puts on a start of `skillId` from `frame`, on the path its cast will play
+ * (plannedAction: its jumps and ends still due taken), in words (startGateWords): the one rule a view asks "was this
+ * press early" with (round 44, the round-43-time-gates report point 1: gatesview.ts rebuilt it from states with a
+ * stand-in context, and a jump taken only after the press read as no jump). BuffReplay.gateAt follows it through the
+ * holds the replay applied later.
+ */
+export function lockOnSkill(ctx: TimelineContext, state: TimelineState, operator: string, skillId: string, frame: number): { readonly frame: number; readonly words: string } {
+  const planned = plannedAction(ctx, state, operator);
+  const st = planned && planned !== state.acting[operator] ? { ...state, acting: { ...state.acting, [operator]: planned } } : state;
+  return startGateWords(ctx, st, operator, skillId, frame);
+}
+
+/**
  * What a shut combo window last saw, for startGateWords (views only; the combo-windows task, 2026-11-28): the window's
  * last opening and its end, the skill's last cast, and the latest event its trigger saw (TimelineState.comboTrigger:
  * only those with an element or a physical status), and whether the cooldown kept it shut: one past the last opening

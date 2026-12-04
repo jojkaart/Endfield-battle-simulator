@@ -189,7 +189,7 @@ export function snapshotEntry(raw: GameData, fx: LogFixture, opts: Pick<ReplayOp
     }),
   );
   const bias = Object.fromEntries(
-    Object.entries(operatorBias(data, fx, report.totals, (h) => byHit.get(h)?.totalsCrit)).flatMap(([op, b]) => {
+    Object.entries(operatorBias(data, fx, report.totals)).flatMap(([op, b]) => {
       const p = biasPct(b.all);
       return p === null ? [] : [[operatorBiasKey(op), r1(p)]];
     }),
