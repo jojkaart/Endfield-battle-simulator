@@ -117,7 +117,7 @@ scripts/probes/combo-hold/overlap-events.ts); left 11.37 s (6 frames:
 Gilberta's combo after her own slow-down ended) and 102.33 s (a break).
 Done 2026-11-28 (casts made before their cooldown, docs/open-problems.md of
 that name): of the 26 COOLDOWN lines, 4 were one combo placed twice, now
-one cast (logcasts.ts placeWith `cooling`: a combo's landings within its
+one cast (joins.ts `cooldownRule`: a combo's landings within its
 cooldown join its last cast while it has landings of the key to come:
 Arclight ×3, Lifeng; d4fb plain 871 → 879). Measured and dropped: the same
 past the last slot (docs/tried/2026-11-28-cooling-series.diff, 9a80 −12)

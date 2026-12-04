@@ -5,9 +5,9 @@
 // target's statuses, and the views read the replay's record (DEATH lines, `zmdlogs statuses`).
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { advance, createContext, effectiveKit, init, NO_STATUS, replayCast, targetDies, targetEnemy, type ActiveStatus, type EnemyStatus, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, createContext, TARGET_SITUATION_KEYS, effectiveKit, init, NO_STATUS, replayCast, targetDies, targetEnemy, type ActiveStatus, type EnemyStatus, type TimelineScenario, type TimelineState } from "@efsim/engine";
 import { rampRunsOn, shiftEnemy, statusesRunOn } from "../packages/engine/src/timeline/clock.ts";
-import { deathDecisions, devFixtures, formatRecord, hitRecords, logBuffReplay, statusesView, targetDisagreements, targetMismatches, type LogFixture } from "@efsim/logs";
+import { atTargetSituation, deathDecisions, devFixtures, formatRecord, hitRecords, logBuffReplay, statusesView, targetDisagreements, targetMismatches, type LogFixture } from "@efsim/logs";
 
 const data = loadGameData();
 const fixture = (id: string) => (devFixtures({ ids: [id] })[0] as { fx: LogFixture }).fx;
@@ -83,6 +83,19 @@ describe("the second replay of a fight read per target (target-statuses `per-tar
     const burst = per.hits.find((h) => h.operator === "chr_0034_typhoea" && h.hitId === "burst" && h.frame === 2830);
     expect(burst?.otherTargets?.length).toBe(1);
     expect([burst?.facts?.consumed, burst?.otherTargets?.[0]?.consumed].sort()).toEqual([0, 1]);
+  });
+
+  it("the check reads a twin's hit with its target's TargetSituation (atTargetSituation: each per-target field in one place)", () => {
+    // Round 42 (the round-41-several-targets report point 2): every field the target records replaces the first target's
+    // in situation and modifierSituation, the statuses go in as modifiers, and the situation's `enemy` stays the first
+    // target's (its predicates: docs/tried/2026-12-04-target-situation-enemy.diff, held back).
+    const first: EnemyStatus = { ...NO_STATUS, vulnerable: { stacks: 2, expiresAt: 900 } };
+    const options = { crit: "expected" as const, staggered: false, situation: { enemy: first, consumed: 2, staggered: false }, modifierSituation: { enemy: first, consumed: 2 }, modifiers: [] };
+    const out = atTargetSituation(options, { enemy: NO_STATUS, consumed: 0, staggered: true, enemyHp: 0.4 }, 30);
+    expect(out.situation).toEqual({ enemy: first, consumed: 0, staggered: true, enemyHp: 0.4 });
+    expect(out.modifierSituation).toEqual({ enemy: first, consumed: 0, staggered: true, enemyHp: 0.4 });
+    expect(atTargetSituation(options, { enemy: NO_STATUS }, 30).situation).toBe(options.situation);
+    expect(TARGET_SITUATION_KEYS).toEqual(["enemy", "consumed", "staggered", "enemyHp"]);
   });
 
   it("each logged kill is its target's death (DEATH lines from the replay's record)", () => {

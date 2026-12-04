@@ -8,7 +8,8 @@ import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { readLogFixture, type LogHit } from "@efsim/logs";
 import { placeHits } from "../packages/logs/src/logcasts.ts";
-import { joinWords } from "../packages/logs/src/placementwords.ts";
+import { joinWords, notJoinedWords } from "../packages/logs/src/placementwords.ts";
+import { JOIN_RULES } from "../packages/logs/src/joins.ts";
 
 const data = loadGameData();
 const fixture = (path: string) => readLogFixture(new URL(`../fixtures/${path}.json`, import.meta.url).pathname);
@@ -22,6 +23,7 @@ describe("a detached series' remainder joins its running cast (PlacedJoin.by rem
     const placed = p.hits.get(spout);
     expect(placed?.cast.group).toBe("trigger:olden_stare_dive");
     expect(placed?.joined?.by).toBe("remainder");
+    expect(placed?.joined?.rule).toBe("remainder");
     expect(placed?.joined && joinWords(placed.joined)).toMatch(/^joined: remainder, a detached series' remainder/);
     const battle = p.casts.filter((c) => c.operator === T && c.skillId === `${T}_normal_skill` && c.start >= 66000 && c.start <= 74000);
     expect(battle.map((c) => Math.round(c.start / 100) / 10)).toEqual([72.1]);
@@ -50,5 +52,24 @@ describe("a detached series' remainder joins its running cast (PlacedJoin.by rem
     expect(placed?.cast.skillId).toBe(`${T}_normal_skill`);
     expect(Math.round((placed?.cast.start ?? 0) / 100) / 10).toBe(112.3);
     expect(p.casts.some((c) => c.operator === T && c.skillId === `${T}_normal_skill` && c.start >= 120000 && c.start <= 123000)).toBe(false);
+  });
+});
+
+// Round 42 (the round-41-tangtang report point 2): the join rules are a list (joins.ts JOIN_RULES), the first that holds
+// taking the landing; a cast that opened records the channel's failed conditions, and when explaining, every other rule
+// within its reach with its own (NotJoined.rules), as the twin rules' misses are.
+describe("the join rules as a list (joins.ts JOIN_RULES)", () => {
+  it("in their order: the ultimate's first (its own record), the channel's, the exceptions where it fails, the remainder last", () => {
+    expect(JOIN_RULES.map((r) => r.id)).toEqual(["same ultimate", "channel", "cooldown", "cooling", "own uncuttable", "remainder"]);
+  });
+  it("6271's 86.33 s battle skill: not joined to the 82.39 s one, its own-uncuttable rule's failed condition when explaining", () => {
+    const fx = fixture("pending/zmdlogs-62715798beb4");
+    const at = (explain: boolean) => placeHits(data, fx, undefined, explain ? { explainTwins: true } : {}).casts.find((c) => c.operator === T && c.notJoined?.cast !== undefined && Math.round(c.notJoined.cast / 10) === 8239);
+    const plain = at(false)?.notJoined;
+    expect(plain?.failed.some((w) => /^past its channel's end/.test(w))).toBe(true);
+    expect(plain?.rules).toBeUndefined();
+    const explained = at(true);
+    expect(explained?.notJoined?.rules).toEqual([{ rule: "own uncuttable", failed: ["inside its uncuttable frames (world ms into its action, every stop held)"] }]);
+    expect(explained && notJoinedWords(explained)).toMatch(/; other rules: own uncuttable \(failed: inside its uncuttable frames/);
   });
 });

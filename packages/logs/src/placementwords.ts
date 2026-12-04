@@ -43,7 +43,9 @@ export function joinWords(j: PlacedJoin): string {
     j.overdue !== undefined ? `${s(j.overdue)} s past its next slot's frame` : "",
     j.onItsWay ? "that slot on its way (a projectile or detached hit)" : "",
   ].filter(Boolean);
-  return `joined: ${j.by}, ${rule}: ${s(j.elapsed)} s after ${from}${j.due !== undefined ? `, its slot's frame at ${s(j.due)} s` : ""}${value}${inputs.length ? `; ${inputs.join(", ")}` : ""}`;
+  // Round 42 (the round-41-tangtang report point 2): the join rule, where `by` is its window (joins.ts JOIN_RULES).
+  const by = j.rule === "cooling" || j.rule === "own uncuttable" ? `${j.by} (${j.rule} rule)` : j.by;
+  return `joined: ${by}, ${rule}: ${s(j.elapsed)} s after ${from}${j.due !== undefined ? `, its slot's frame at ${s(j.due)} s` : ""}${value}${inputs.length ? `; ${inputs.join(", ")}` : ""}`;
 }
 
 /** A cast's choice (LoggedCast.chosen) in words: the rule, what decided it and the candidates. */
@@ -77,7 +79,9 @@ export function pathsWords(c: LoggedCast): string {
  */
 export function notJoinedWords(c: LoggedCast): string {
   const n = c.notJoined;
-  return n ? `not joined to ${shortSkill(n.skillId)}@${s(n.cast)} (its slot ${n.slot + 1} of ${n.slots} to come; ${s(n.elapsed)} s after its first landing${n.entityElapsed !== undefined ? `, ${s(n.entityElapsed)} s on the entity's clock` : ""}, span ${s(n.span)} s, whole action ${s(n.longest)} s): ${n.failed.join("; ") || "no condition recorded"}` : "";
+  // Round 42 (the round-41-tangtang report point 2): each other join rule within its reach, as twinMissWords prints the twin rules.
+  const rules = n?.rules?.length ? `; other rules: ${n.rules.map((r) => `${r.rule} (failed: ${r.failed.join(", ") || "none"})`).join("; ")}` : "";
+  return n ? `not joined to ${shortSkill(n.skillId)}@${s(n.cast)} (its slot ${n.slot + 1} of ${n.slots} to come; ${s(n.elapsed)} s after its first landing${n.entityElapsed !== undefined ? `, ${s(n.entityElapsed)} s on the entity's clock` : ""}, span ${s(n.span)} s, whole action ${s(n.longest)} s): ${n.failed.join("; ") || "no condition recorded"}${rules}` : "";
 }
 
 /** A cast opened past the channel's end of the cast before (LoggedCast.pastChannel: logcasts.ts placeWith) in words; "" without. */
