@@ -29,7 +29,7 @@ import { activeVersion, defaultVersionForbidden, gameVersion, inVersion, newestV
 import { loadAttributeDefaults, loadAttributeLimits } from "./tables/attributeMeta.ts";
 import { loadBattleConst } from "./tables/battleConst.ts";
 import type { RawAttrModifier } from "./tables/common.ts";
-import { loadEnemies, loadEnemyAliases, loadStageEnemies, loadStageSp } from "./tables/enemies.ts";
+import { loadEnemies, loadEnemyAliases, loadStageEnemies, loadStageEnergy, loadStageSp } from "./tables/enemies.ts";
 import { loadGear, loadGearSets } from "./tables/equip.ts";
 import { loadGrowth } from "./tables/growth.ts";
 import { loadOperators } from "./tables/operators.ts";
@@ -39,7 +39,7 @@ import { loadWeaponCurves, loadWeapons } from "./tables/weapons.ts";
 import { loadUseItems } from "./tables/useItems.ts";
 import { loadFoods } from "./foods.ts";
 import { CONTROL_IMMUNE_ENEMIES, LOGGED_RESISTANCES, NUMBER_SHIELD_ENEMIES } from "./enemyFacts.ts";
-import { loadBreakPhases, loadEnrageShields, loadNumberShieldSp, loadOpeningShields, loadStageBornBuffs, loadStageTeamBuffs } from "./stageRules.ts";
+import { loadBreakPhases, loadEnrageShields, loadNumberShieldSp, loadOpeningShields, loadRevivals, loadStageBornBuffs, loadStageTeamBuffs } from "./stageRules.ts";
 
 // CharGrowthTable skillGroupType → the build's skill level that applies.
 const SKILL_GROUP_TYPES: Record<number, SkillType> = { 0: "basic", 1: "battle", 2: "ultimate", 3: "combo" };
@@ -319,6 +319,12 @@ function build(): GameData {
     if (!e) throw new DataError(PRIMARY, `EnemyTable.${id}`, "an enrage skill, but no attributes");
     enemies[id] = { ...e, enrage };
   }
+  // A boss's life's end the level answers with full ultimate bars (stageRules.ts loadRevivals: the Si boss's bossturn).
+  for (const [id, revival] of Object.entries(loadRevivals(PRIMARY, enemyAliases).rules)) {
+    const e = enemies[id];
+    if (!e) throw new DataError(PRIMARY, `EnemyTable.${id}`, "a revival, but no attributes");
+    enemies[id] = { ...e, revival };
+  }
   // Resistances the logs show where the tables give others (enemyFacts.ts LOGGED_RESISTANCES).
   for (const [id, fact] of Object.entries(LOGGED_RESISTANCES)) {
     const e = enemies[id];
@@ -352,6 +358,7 @@ function build(): GameData {
     enemies,
     stages: loadStageEnemies(PRIMARY),
     stageSp: loadStageSp(PRIMARY),
+    stageEnergy: loadStageEnergy(PRIMARY),
     foods,
     notFoods,
     kits,

@@ -7,7 +7,7 @@ import { DataError } from "../errors.ts";
 import { arr, at, get, int, num, obj, str, type Ctx } from "../fields.ts";
 import { parseJsonExact } from "../json.ts";
 import { readTable, sourceDir, type SourceName } from "../sources.ts";
-import type { StageSp } from "@efsim/engine/core";
+import type { StageEnergy, StageSp } from "@efsim/engine/core";
 import { records } from "./common.ts";
 
 export interface RawEnemy {
@@ -216,6 +216,31 @@ function stageGainModifier(source: SourceName, stage: string, params: ReadonlyMa
     }
   }
   return found;
+}
+
+/** DungeonTable's dungeonCategory of the boss-rush stages ("Crisis …" and "Fragment …" Protocol Spaces). */
+export const BOSS_RUSH_CATEGORY = "dungeon_bossrush";
+
+/**
+ * The stages whose feature text alone gives the team a full ultimate bar at the start (no param says so): Tower 19's
+ * Construct File ("Operators enter battle with max Ultimate Energy"; tests/stage-energy.test.ts checks the text).
+ */
+export const FULL_ENERGY_TEXT_STAGES = ["indie_battletower019"] as const;
+
+/**
+ * DungeonTable: the stages whose team starts with a full ultimate bar (engine StageEnergy, round 45): every boss-rush
+ * stage (dungeonCategory BOSS_RUSH_CATEGORY), which no table field marks: the logs (98 of the 105 first ultimates of
+ * the development boss-rush fights came before the gain since the start paid them, many at 0 in the first seconds;
+ * the tower and Hard stages' presses fit a start at 0), and FULL_ENERGY_TEXT_STAGES by their text.
+ */
+export function loadStageEnergy(source: SourceName): Record<string, StageEnergy> {
+  const out: Record<string, StageEnergy> = {};
+  for (const [id, r, c] of records(readTable(source, "DungeonTable"), { source, path: "DungeonTable" })) {
+    const category = r["dungeonCategory"] === undefined ? undefined : get(r, "dungeonCategory", c, str);
+    if (category === BOSS_RUSH_CATEGORY) out[id] = { start: "full", why: `a boss-rush stage (dungeonCategory ${BOSS_RUSH_CATEGORY}): the logs` };
+    else if (FULL_ENERGY_TEXT_STAGES.some((p) => id.startsWith(p))) out[id] = { start: "full", why: "its feature text: \"Operators enter battle with max Ultimate Energy\"" };
+  }
+  return out;
 }
 
 /** DungeonTable: each stage's enemies and their levels (stages whose two lists differ in length are left out). */
