@@ -279,7 +279,7 @@
       "blocksEnergy": true,
       "modifiers": [],
       "gameBuff": "buff_chr_0032_lizhiyan_ultimate_skill_listener",
-      "note": "buff_…_ultimate_skill_listener: ChangeSkillAction 10 s (lifeTimeType 2; the buff's own default 30 s isn't assigned). Whether casting ult 2 ends it: test 32."
+      "note": "buff_…_ultimate_skill_listener: ChangeSkillAction 10 s (lifeTimeType 2; the buff's own default 30 s isn't assigned). Casting ult 2 ends it (its FinishBuffAdvanced at frame 0: ult2_ends_arcana; test 32, decided 2026-12-04)."
     },
     {
       "id": "int_amp",
@@ -1017,6 +1017,22 @@
         }
       ],
       "note": "listener ends: layer counter reset, energy −999."
+    },
+    {
+      "id": "ult2_ends_arcana",
+      "on": {
+        "event": "cast",
+        "skills": ["chr_0032_lizhiyan_ultimate_skill2"]
+      },
+      "by": "self",
+      "skill": "chr_0032_lizhiyan_ultimate_skill2",
+      "do": [
+        {
+          "kind": "endBuff",
+          "buff": "gloompurge_arcana"
+        }
+      ],
+      "note": "ultimate_skill2 frame 0–3: FinishBuffAdvanced finishAll on buff_…_ultimate_skill_listener and _layer: the cast ends Gloompurge Arcana (gloompurge_end: its energy block, its clear, the strikes' reset), so her bar refills from the cast on (in-game test 32, decided by the data). Round 43 (resources): kept to its 10 s, it blocked her gains after the cast; 11 of her later ultimates were short in the replay."
     },
     {
       "id": "ult2_amp",

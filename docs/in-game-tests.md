@@ -1134,7 +1134,17 @@ beyond the enemy's finisher SP (a data default no action reads; her kit
 now gives none). 8 SP is a fortieth of the bar, about 1 s of regen per
 stagger, too small to see.
 
-### <a id="test-32"></a>32. Gloompurge Arcana window (ready, if you have Arcane)
+### <a id="test-32"></a>32. Gloompurge Arcana window (done: answered by the data and the logs, 2026-12-04)
+
+**Answered (round 43, resources):** ultimate_skill2's frames 0–3 run
+FinishBuffAdvanced (finishAll) on buff_chr_0032_lizhiyan_ultimate_skill_listener
+and its _layer: casting the second ultimate ends the window, its energy
+block and its clear at once, and her bar refills from the cast (the kit's
+`ult2_ends_arcana`). The logs agree: with the window kept its 10 s, 11 of
+her later ultimates were short in the replay (fc63 82.57 s at 56.6 of 100);
+with it ended at the cast fc63's has 100.4 and 6a02's 74.50 s 104.1, the
+players pressing at a full bar. The button's 10 s without a cast stays the
+data's ChangeSkillAction.
 
 **Why:** after her second Cluster Strike, her second ultimate is castable
 in a 10 s window. The engine keeps it 10 s. Whether casting it early ends

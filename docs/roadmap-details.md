@@ -7,6 +7,23 @@ to the [journal](journal.md) and the docs it produced. Moved here from the
 roadmap on 2026-11-16 unchanged; the dates are when each item was last
 updated.
 
+## Resources (2026-12-04)
+
+Round 43 asked whether the engine's SP and ultimate energy allow the casts the players made, and no
+more. The measure: `efsim zmdlogs resources <fixture…|--all>`, measure's "Ultimate energy the replay
+lacked" line (the describing `energy short` keys), `scripts/probes/resources/ultimates.ts`. After
+Arcane's fix (Gloompurge Arcana ends at her second ultimate's cast): 13 of 222 later ultimates short
+by 475 energy over the development logs; SP 17 casts / 290 SP, unchanged ("Team SP"). The players'
+presses at 1.00–1.05 of the replay's bar for most operators bound the gains from above. Next:
+
+- the Si boss's revival (dung02_bossrush04_03; 3f78, 4a64 short team-wide after it): fetch
+  `Json/BuffData/buff_eny_0134*` and `Json/SkillData/eny_0134*` and read its revival for an energy grant;
+- the start bar: 132 of 327 first ultimates short, many at 0 in the first seconds; Tower 19's "enter
+  battle with max Ultimate Energy" (text only) unread; a simulation's opening reads both;
+- Wulfgard's least ratio 1.18 over six presses: more logs.
+
+Details: [open-problems.md](open-problems.md) "Resources".
+
 ## Rule-based rotations
 
 **Rule-based rotations (2026-11-16, phases 1 and 2 done: design/rules.md

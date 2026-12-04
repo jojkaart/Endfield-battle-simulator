@@ -4,9 +4,58 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 281 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 282 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-04: Round 43 resources: the replay's SP and ultimate energy against the logged casts, Arcane's bar after Gloompurge Arcana
+
+**Goal.** Round 43, agent "resources" (base 7a4a1cb, beside the operator-bias and cast-length agents): do the
+engine's resource rules allow the casts players made, and no more? A rule that gives too little keeps a simulated
+team from what players cast; one that gives too much lets it cast more often than the game. First a measure per
+operator over the development logs, then the largest lacks by mechanism, then the upper bound.
+
+**Done.**
+- **The measure.** BuffReplay.ultimates (buffreplay.ts ultimateEnergies): each made ultimate's bar at the press, the
+  overflow a full bar lost since its operator's previous ultimate, and the gain by source (`sp` the team's 0.065 per
+  natural SP, `hits`, `kit:<trigger>`) from the state's energyGained. `efsim zmdlogs resources <fixture…|--all>`
+  (resourcesview.ts): the TOPUP casts per caster and skill kind, the SP income by source, a row per operator (later
+  ultimates, short, lacked, least and median ratio of bar plus overflow over the cost, first ultimates apart), the
+  short presses, the energy SKIPs and forced casts; `--json` a record per fight. Snapshot keys `energy short` /
+  `energy short casts` (describing: accuracy.ts isDescribingKey) and measure's "Ultimate energy the replay lacked"
+  line beside the SP one, hold-outs as sums. The probe scripts/probes/resources/ultimates.ts gives one log's detail.
+- **Arcane's bar after her second ultimate** (chr_0032_lizhiyan.json `ult2_ends_arcana`): ultimate_skill2's
+  FinishBuffAdvanced (finishAll) at frames 0–3 ends buff_chr_0032_lizhiyan_ultimate_skill_listener and its layer, so
+  the cast ends Gloompurge Arcana and its energy block; the kit kept the window 10 s, so her gains after the cast
+  were lost. fc63's 82.57 s ultimate 56.6 → 100.4 of 100, 6a02's 74.50 s 66.2 → 104.1. In-game test 32 is answered
+  by it. tests/resources-arcane.test.ts pins fc63's.
+
+**Numbers.** `zmdlogs resources --all` (100 development fights): later ultimates short 22 / 222 by 672 energy → 13
+by 475; Arcane 11 → 2. SP unchanged: 17 TOPUP casts, 290 SP in 11 fights. Measure at 4ad0d94 against 7a4a1cb: no
+log's verdicts moved in any group; the energy line (new key, so from 0): development 7 logs / 13 casts / 474,
+hold-outs 3 logs / 6 casts / 300. The Arcane commit alone (b7c3263 against 4220696): no verdict moved; energy short development 14
+logs / 21 casts / 641 → 7 / 13 / 474, earlier 1 / 1 / 30 → 0, hold-outs 6 logs / 10 casts / 405 → 3 / 6 / 300. team-ab
+(the two Arcane teams moved): estella-si-akekuri-arcane sustained +2.25% (full energy) / +3.93% (zero), Arcane's
+share 7.0 → 7.8% / 7.5 → 6.9% at seed 1001; typhoeus-arcane-liino-perlica +0.65% / −0.79% (within one sd), its bot
+at full energy −8.09% (the bot's own rotation over Arcane's earlier refill; not looked into further); the scenarios' fixed
+60 s timelines +0.00%. smoke passed.
+
+**Decisions.**
+- A lack counts only at a later ultimate: a first one's start bar is unknown (132 of 327 first ultimates short,
+  many pressed at 0 in the first seconds: players start with energy). The upper bound reads the later presses too:
+  a first press's ratio bounds nothing while the start is unknown.
+- The ratio adds the overflow a full bar lost: a press long after full reads above 1 rather than capped at 1.
+- The helpers (energyLack, laterUltimate, ENERGY_LACK_MARGIN 0.5) live beside BuffReplay in buffreplay.ts, so
+  snapshotentry.ts and the view read one definition without an import cycle.
+
+**Open.** open-problems "Resources": the Si boss's revival (3f78, 4a64: the whole team short after the ~21 s gap;
+the boss's files not fetched), f00d's Laevatain inside Twilight's block, 2ffa's Endministrator (placement),
+Wulfgard's least ratio 1.18 (six presses), the start bar and Tower 19's max-energy start (text only, unread). The
+team rate is ruled out as generally off: most operators' least ratio is 1.00–1.05.
+
+**Dead ends and problems.** `zmdlogs resources --all` replays every fight (about 40 min under the lock's queue); a
+run started before the kit change was stopped and run again at HEAD. The boss's data needs a network fetch, which
+this round had none of.
 
 ## 2026-12-04: Round 42 friction agent A: the lock's workers and repoint, record summary, probes checked
 
@@ -385,43 +434,3 @@ beats carry no effect of their own (the owner's whiff rule), and no clock moves 
 placement reads combo-operator-hold (the placement under a hold reading read through `hits --assume`).
 
 **Scoreboard:** no verdict moved (probes, docs and the refreshed diff only).
-
-## 2026-12-04: Round 39 stages: Hard 18's shields from the enrage skill
-
-**Goal (round 39, the stages agent, base 4283614):** Hard 18's shield windows from the newly fetched boss skills in
-place of 8915's fitted stageFactors; the boss rush's Rhodagn; Gloomwald's Rage's later phases.
-
-**Hard 18 (8915).** SkillData eny_0082_hsbear_skill06_hdg018 is the Skydrummer's enrage: over its frames 15–73
-buff_eny_0082_hsbear_skill06 scales every damage ×0.1 (ratio_damagetaken −0.9, the product zone) beside the calm
-shield buff_eny_0082_hsbear_hdg018_shield (×0.5 from the fight's start: the level's, no fetched file creates it); at
-frame 112 it finishes the calm shield and creates buff_eny_0082_hsbear_skill06_hdg018, whose ×0.2 shield holds
-5 + phase stacks + Vortices layers, each Arts Reaction or Physical Status on the boss taking one, or to the Stagger
-break; its end restarts the 30 s cooldown. packages/data stageRules.ts loadEnrageShields reads it into
-EnemyData.enrage (refusing another shape); engine stage.ts enrageWindows / enrageEnd give the windows and the count's
-end. A fixture's stageFactors entry may now name the skill (`from` the cast, `to` the enraged shield's end: the two
-moments the AI decides, aiconf_eny_0082_hsbear_hdg018 in neither source), expanded by packages/logs stage.ts
-stageFactorsOf, which stageFactorAt reads. 8915's three fitted windows became one entry: the cast at 37.267 s
-(bounded by its hits to (37.253, 37.280] s under the data's frames), the end at 86.768 s, which a test checks is the
-replay's 5th counted event after the switch (Si's Combustion 54.17 s, Wulfgard's 63.33, Arcane's Corrosions 81.57
-and 85.60, Liino's forced Electrification 86.77: 0 Vortices). Every hit takes the factor it took before: 669 of 777
-plain with the rule, the same with the fitted windows, 158 with none (damage +61.3% then, +1.1% with it). A
-simulation reads it too: an enemy action `enrage` (TimelineState.enrage, timeline/stagerules.ts enrageModifiers in
-damageOptions; a break recorded by dealPoise), gated on the scenario casting it, so no team run or replay moves.
-8f32 (Tower 7's variant) never enrages: its stage text says so, and its skill trades no shield.
-
-**The boss rush (lead 2).** Rhodagn's nine fetched buffs change no damage on either side (skill13_dungeon's team
-aura is MoveSpeed −0.5); his poise rules are buff_eny_0051_rodin_recoverpoise (below 70% HP a hit on an empty bar
-ends the Stagger) and SkillData eny_0051_rodin_changemodel (his second phase: the bar back to full), both of which the
-replay follows from the log's bars. The stage's errors stay the three fights' kit errors (e82d, 543f, 4e5e). In-game
-test 100: the snap is the phase-change move, timed by his AI; ready: does it come with his change of look.
-
-**Gloomwald's Rage (lead 3).** skill11 re-creates the number shield mid-fight (Hard 32: 8 or 16 stacks), AI-timed;
-none of the seven development fights shows one (scripts/probes/stages/bigents-gaps.ts: their stretches over 3 s are
-ultimates' stops). A simulation still deals the opening in full (`openingShield` unread there): not built.
-
-**Measured:** snapshots:update: "No log's verdicts moved" (every group unchanged, the hold-outs too); `measure
---logs 8915` against 4283614: unchanged. team-ab: every team's own fight the same (identity). smoke: pass (742
-tests).
-
-**Problems:** the hold-outs gain nothing (the cast moment must be in the fixture, and no hold-out names it); the
-first schema draft's `oneOf` needed `type` and `properties` beside `required` for ajv's strict mode.
