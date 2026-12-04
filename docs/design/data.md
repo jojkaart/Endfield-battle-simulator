@@ -455,6 +455,27 @@ read per target at each target's first logged hit while another the log
 has hit is still alive (targets.ts `shieldBreaks`, replaysteps.ts
 `shieldSpEvent`): a shielded slug's hits deal 0 and aren't logged, and the
 stage's own unshielding (the `_first` variant) gives none.
+A stage's start energy (round 45, GameData.stageEnergy, packages/data
+tables/enemies.ts `loadStageEnergy`): every operator's ultimate bar full at
+the fight's start on every boss-rush stage (DungeonTable dungeonCategory
+`dungeon_bossrush`; no field says so: the logs' first ultimates, 98 of 103
+short at a start at 0, 16 pressed at under 5% of the cost) and on Tower 19
+(its feature text); 0 elsewhere. The log check's replay sets the
+scenario's `startEnergy` from the fixture's stage (packages/logs stage.ts
+`fixtureStartEnergy`); a simulation's scenario names it. A boss's revival
+(round 45, the Si boss: its passive's CheckHp ≤ 1 sends the level
+`bossturn`; packages/data stageRules.ts `loadRevivals`,
+EnemyData.revival) gives every operator a full ultimate bar: the level's
+script isn't fetched (LevelScriptData), the logs show it (every later
+ultimate of the nine Si fights affordable with it, 7 short by 250 energy
+without). The replay grants it as a log event at the frame before the
+boss's first hit after the away stretch where its damage reaches its Max
+HP (packages/logs revivals.ts `fixtureRevivals`, replaysteps.ts): an
+enemy action there would run on the enemy's clock, which the team's
+stops hold (10 s late in 3f78), and a grant at the life's end is emptied
+by a bar cleared inside the stretch (4a64's Arcane's Gloompurger Array).
+A simulation's scenario casts it with an enemy action `revival` (engine
+resources.ts `reviveTeam`).
 A whole-game pause shorter than an away stretch (6 s without a logged hit),
 which the log's clock runs through while every clock of the game stops, the
 casters' own timelines too, is the fixture's hand-written `pauses`
