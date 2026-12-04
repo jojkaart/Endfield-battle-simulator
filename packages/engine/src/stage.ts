@@ -8,8 +8,10 @@
 // status rules").
 
 import type { ArtsElement } from "./reactions.ts";
-import type { EnemyData, EnemyStatusRules } from "./model.ts";
+import type { EnemyData, EnemyEnrage, EnemyStatusRules } from "./model.ts";
 import type { Modifier } from "./effects.ts";
+import { ELEMENTS, type Element } from "./attributes.ts";
+import { EngineError } from "./errors.ts";
 import { applyToEnemy, type EnemyStatus, type StatusEvent } from "./status.ts";
 
 /** What a stage's status rules made of one application's result (applyStageRules). */
@@ -89,4 +91,60 @@ export function stageTeamModifiers(enemy: Pick<EnemyData, "teamBuff">): Modifier
 export function fightModifiers(enemy: Pick<EnemyData, "teamBuff"> | undefined, options?: { readonly modifiers?: readonly Modifier[] }): readonly Modifier[] {
   const stage = enemy ? stageTeamModifiers(enemy) : [];
   return stage.length ? [...(options?.modifiers ?? []), ...stage] : (options?.modifiers ?? []);
+}
+
+/** One damage-taken window of a boss's enrage (enrageWindows): [from, to) frames, its factor on every element but Ether. */
+export interface EnrageWindow {
+  readonly from: number;
+  readonly to: number;
+  readonly factor: number;
+  /** Which shield it is: the calm one, the calm one with the skill's absorb, the enraged one. */
+  readonly part: "calm" | "absorb" | "enraged";
+}
+
+/**
+ * A damage-taken table's one factor (EnemyEnrage's shields: every element but Ether alike, as Hard 18's attributes 4–7
+ * and 48); an error where they differ. Ether stays the table's (a shield without attribute 60 doesn't take it).
+ */
+export function shieldFactor(damageTaken: Readonly<Record<Element, number>>, what: string): number {
+  const factors = new Set(ELEMENTS.filter((e) => e !== "ether").map((e) => damageTaken[e]));
+  if (factors.size !== 1) throw new EngineError(`${what}: its damage taken differs between elements (${[...factors].join(", ")}): a window has one factor`);
+  return [...factors][0] as number;
+}
+
+/**
+ * A boss's enrage (EnemyData.enrage) as damage-taken windows, frames from the fight's start: the calm shield from the
+ * fight's start to the cast's switch frame, with the skill's absorb factor on top over its own frames, then the enraged
+ * shield from the switch to `end` (its last layer taken, or its Stagger break: the caller's; a frame at or before the
+ * switch gives none). Hard 18 (8915): ×0.5 to 37.27 + 0.50 s, ×0.05 to + 2.47 s, ×0.5 to + 3.73 s, ×0.2 to the
+ * enraged shield's end.
+ */
+export function enrageWindows(e: EnemyEnrage, cast: number, end: number): EnrageWindow[] {
+  const calm = shieldFactor(e.calm.damageTaken, e.calm.buff);
+  const enraged = shieldFactor(e.enraged.damageTaken, e.enraged.shield);
+  const out: EnrageWindow[] = [
+    { from: 0, to: cast + e.absorb.from, factor: calm, part: "calm" },
+    { from: cast + e.absorb.from, to: cast + e.absorb.to, factor: Math.round(calm * e.absorb.factor * 1e6) / 1e6, part: "absorb" },
+    { from: cast + e.absorb.to, to: cast + e.switchFrame, factor: calm, part: "calm" },
+  ];
+  if (end > cast + e.switchFrame) out.push({ from: cast + e.switchFrame, to: end, factor: enraged, part: "enraged" });
+  return out.filter((w) => w.to > w.from);
+}
+
+/** Whether a status event adds what the enraged shield counts: an Arts Reaction's buff (a forced one too) or a Physical Status's. */
+export function takesEnrageLayer(ev: Pick<StatusEvent, "kind">): boolean {
+  return ev.kind === "reaction" || ev.kind === "physical";
+}
+
+/**
+ * The frame the enraged shield of an enrage cast at `cast` ends by its count (EnemyEnrage.enraged): the
+ * (baseLayers + phase + vortices)th Arts Reaction or Physical Status added to the boss at or after the switch frame
+ * (takesEnrageLayer; events in frame order), or undefined while it holds. `phase`: the enrages before it; `vortices`:
+ * those it absorbed (the calm boss's hits on the controlled operator, which no log records). Its Stagger break ends it
+ * too: the caller's.
+ */
+export function enrageEnd(e: EnemyEnrage, cast: number, events: readonly Pick<StatusEvent, "kind" | "frame">[], phase = 0, vortices = 0): number | undefined {
+  const layers = e.enraged.baseLayers + phase + vortices;
+  const counted = events.filter((ev) => ev.frame >= cast + e.switchFrame && takesEnrageLayer(ev));
+  return counted[layers - 1]?.frame;
 }

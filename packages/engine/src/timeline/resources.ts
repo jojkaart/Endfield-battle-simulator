@@ -330,7 +330,9 @@ export function dealPoise(ctx: TimelineContext, st: TimelineState, operator: str
     .map((node) => ({ type: "staggerNode", frame, operator, node }));
   if (poise > 0) return { state: { ...st, stagger: { poise, until: null, finisherUsed: false } }, events: nodes };
   const until = frame + staggerFrames(ctx);
-  return { state: { ...st, stagger: { poise: 0, until, finisherUsed: false } }, events: [...nodes, { type: "staggered", frame, operator }] };
+  // A boss's enraged shield ends at its Stagger break (EnemyData.enrage: stagerules.ts enrageModifiers reads it).
+  const enrage = st.enrage ? { enrage: { ...st.enrage, breaks: [...st.enrage.breaks, frame] } } : {};
+  return { state: { ...st, ...enrage, stagger: { poise: 0, until, finisherUsed: false } }, events: [...nodes, { type: "staggered", frame, operator }] };
 }
 
 /** Cooldowns after a cast: the skill's own, and every member of its cooldown group on its own cooldown (`buffs`: for a combo's recovery rate). */

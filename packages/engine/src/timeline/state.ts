@@ -182,9 +182,11 @@ export interface EnemyActionSpec {
   /**
    * `attack`: it hits `target`; `charge`: it starts charging a skill (Catcher's combo trigger); `recover`: its Stagger
    * bar refills and a Stagger ends (refillPoise: a boss's own move, e.g. Rhodagn's 29.5 s into 4e5e1390085e, 33.2 s
-   * into 7e19489ae503; what sets it off isn't in the data).
+   * into 7e19489ae503; what sets it off isn't in the data); `enrage`: it casts its enrage skill (EnemyData.enrage:
+   * Hard 18's Skydrummer, stagerules.ts enrageModifiers), which its AI times (not in the data). A scenario with an
+   * `enrage` holds the calm shield from the fight's start.
    */
-  readonly kind: "attack" | "charge" | "recover";
+  readonly kind: "attack" | "charge" | "recover" | "enrage";
   readonly at?: readonly number[];
   readonly every?: number;
   readonly from?: number;
@@ -591,6 +593,11 @@ export interface TimelineState {
   readonly enemyFrozenBy: Readonly<Record<string, number>>;
   /** The enemy's stagger: its stagger HP left, until when it's Staggered, and whether this stagger's finisher is used. */
   readonly stagger: { readonly poise: number; readonly until: number | null; readonly finisherUsed: boolean };
+  /**
+   * A boss's enrage casts so far (enemy actions `enrage`: EnemyData.enrage) and its Stagger breaks since the first
+   * (each ends an enraged shield: stagerules.ts enrageModifiers). Absent: no enrage cast yet.
+   */
+  readonly enrage?: { readonly casts: readonly number[]; readonly breaks: readonly number[] };
   /**
    * Global time slow-downs (an ultimate's time stop, a combo's slow-down) still running or to come: per frame from
    * `start`, all but `exempt` (the caster). `ultimate`: an ultimate's (its caster isn't held by another ultimate's while

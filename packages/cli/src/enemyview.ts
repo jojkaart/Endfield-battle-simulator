@@ -251,6 +251,12 @@ export function enemyView(data: GameData, arg: string): string {
       const s = e.openingShield;
       out.push(`  opening number shield (modelled: stageRules.ts loadOpeningShields): ${s.buff} from its born buff, ${s.stacks} stacks; every hit deals 0 while it holds (buff_common_eny_numshield), a battle, combo or ultimate cast's hit takes a stack once per cast, the controlled operator's Final Strike one; at 0 the team gets ${s.zeroSp} ${s.spKind} SP (the log check: the replay's landings before the log's first hit dealt 0, the SP at that hit; a simulation deals its opening in full)`);
     }
+    // Round 39: an enrage skill trading a calm shield for an enraged one (Hard 18's Skydrummer).
+    if (e.enrage) {
+      const g = e.enrage;
+      const f = (taken: Readonly<Record<string, number>>) => Object.entries(taken).filter(([, v]) => v !== 1).map(([k, v]) => `${k} ×${v}`).join(", ");
+      out.push(`  enrage (modelled: stageRules.ts loadEnrageShields): ${g.skill}; the calm shield ${g.calm.buff} (${f(g.calm.damageTaken)}) from the fight's start; the cast's ${g.absorb.buff} ×${g.absorb.factor} on every damage over its frames ${g.absorb.from}–${g.absorb.to - 1}; at frame ${g.switchFrame} the calm shield ends and ${g.enraged.shield} (${f(g.enraged.damageTaken)}) holds ${g.enraged.baseLayers} + ${g.enraged.phaseBuff} stacks + Vortices layers, each Arts Reaction or Physical Status taking one${g.enraged.endsAtBreak ? ", or to the Stagger break" : ""}; its end restarts the ${g.cooldownFrames / 30} s cooldown. Cast when its AI decides (not in the data): a fixture's stageFactors entry names the skill with the log's cast and end, a scenario an enemy action \`enrage\``);
+    }
   }
   // Round 22 (the Estella-Akekuri report point 2): what kits or the engine read that the data lacks, said at once.
   const missing = missingEnemyFacts(data, id);

@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 272 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 273 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -44,6 +44,46 @@ beats carry no effect of their own (the owner's whiff rule), and no clock moves 
 placement reads combo-operator-hold (the placement under a hold reading read through `hits --assume`).
 
 **Scoreboard:** no verdict moved (probes, docs and the refreshed diff only).
+
+## 2026-12-04: Round 39 stages: Hard 18's shields from the enrage skill
+
+**Goal (round 39, the stages agent, base 4283614):** Hard 18's shield windows from the newly fetched boss skills in
+place of 8915's fitted stageFactors; the boss rush's Rhodagn; Gloomwald's Rage's later phases.
+
+**Hard 18 (8915).** SkillData eny_0082_hsbear_skill06_hdg018 is the Skydrummer's enrage: over its frames 15–73
+buff_eny_0082_hsbear_skill06 scales every damage ×0.1 (ratio_damagetaken −0.9, the product zone) beside the calm
+shield buff_eny_0082_hsbear_hdg018_shield (×0.5 from the fight's start: the level's, no fetched file creates it); at
+frame 112 it finishes the calm shield and creates buff_eny_0082_hsbear_skill06_hdg018, whose ×0.2 shield holds
+5 + phase stacks + Vortices layers, each Arts Reaction or Physical Status on the boss taking one, or to the Stagger
+break; its end restarts the 30 s cooldown. packages/data stageRules.ts loadEnrageShields reads it into
+EnemyData.enrage (refusing another shape); engine stage.ts enrageWindows / enrageEnd give the windows and the count's
+end. A fixture's stageFactors entry may now name the skill (`from` the cast, `to` the enraged shield's end: the two
+moments the AI decides, aiconf_eny_0082_hsbear_hdg018 in neither source), expanded by packages/logs stage.ts
+stageFactorsOf, which stageFactorAt reads. 8915's three fitted windows became one entry: the cast at 37.267 s
+(bounded by its hits to (37.253, 37.280] s under the data's frames), the end at 86.768 s, which a test checks is the
+replay's 5th counted event after the switch (Si's Combustion 54.17 s, Wulfgard's 63.33, Arcane's Corrosions 81.57
+and 85.60, Liino's forced Electrification 86.77: 0 Vortices). Every hit takes the factor it took before: 669 of 777
+plain with the rule, the same with the fitted windows, 158 with none (damage +61.3% then, +1.1% with it). A
+simulation reads it too: an enemy action `enrage` (TimelineState.enrage, timeline/stagerules.ts enrageModifiers in
+damageOptions; a break recorded by dealPoise), gated on the scenario casting it, so no team run or replay moves.
+8f32 (Tower 7's variant) never enrages: its stage text says so, and its skill trades no shield.
+
+**The boss rush (lead 2).** Rhodagn's nine fetched buffs change no damage on either side (skill13_dungeon's team
+aura is MoveSpeed −0.5); his poise rules are buff_eny_0051_rodin_recoverpoise (below 70% HP a hit on an empty bar
+ends the Stagger) and SkillData eny_0051_rodin_changemodel (his second phase: the bar back to full), both of which the
+replay follows from the log's bars. The stage's errors stay the three fights' kit errors (e82d, 543f, 4e5e). In-game
+test 100: the snap is the phase-change move, timed by his AI; ready: does it come with his change of look.
+
+**Gloomwald's Rage (lead 3).** skill11 re-creates the number shield mid-fight (Hard 32: 8 or 16 stacks), AI-timed;
+none of the seven development fights shows one (scripts/probes/stages/bigents-gaps.ts: their stretches over 3 s are
+ultimates' stops). A simulation still deals the opening in full (`openingShield` unread there): not built.
+
+**Measured:** snapshots:update: "No log's verdicts moved" (every group unchanged, the hold-outs too); `measure
+--logs 8915` against 4283614: unchanged. team-ab: every team's own fight the same (identity). smoke: pass (742
+tests).
+
+**Problems:** the hold-outs gain nothing (the cast moment must be in the fixture, and no hold-out names it); the
+first schema draft's `oneOf` needed `type` and `properties` beside `required` for ajv's strict mode.
 
 ## 2026-12-04: Friction round 36, agent A: the lock's queue, the CLI split, the round's paperwork
 
@@ -427,36 +467,3 @@ Decisions:
 Problems: a probe field runs through four files' `Pick`s. split-module
 edits scripts/lead-files.ts, which this brief kept out of bounds. Both
 are in docs/friction/2026-12-03-round-35-friction-b.md.
-
-## 2026-12-03: Round 37 one-sided: trigger series paired in order, combo slow-down twins
-
-**Goal:** round 37's one-sided agent (base main 7d6f560): the replay-only landings with no cast (hold-out 0.90%,
-development 0.59% of a fight's logged total) and the logged landings the replay never lands (0.81% / 0.37%), with
-"cast gap" and "twin like" beside them; several-target fights and Tower 25's Si / Tangtang to the other agents.
-
-**Done:**
-- Ranked the development rows by key (`zmdlogs totals --all --json --skip several`): "no cast" is trigger hits most
-  (0.30 of 0.59%: Liino's beats, Arcane's Cluster Strike lasers and combo explosion, Tangtang's riot spouts, Rossi's
-  bleed, Liino's volleys), then bursts one at a time; "no landing" trigger hits 0.26 of 0.37%.
-- **Trigger landings paired in order** (landingpairs.ts pairKitLandings, orderedPairs): one order-kept assignment
-  per operator and logged event, the most pairs and then the least distance, in place of each logged hit's nearest
-  free landing in time order, which left a series' last logged hit with none when the game's ran a few frames behind
-  (00ae 47.07 s, c77c 33.17 s: Arcane's INT lasers; tests/landing-pairs.test.ts). measure against 7d6f560:
-  development 15 better, 2 worse, plain 84.9 → 85.0%, "no landing" 0.37 → 0.31%; hold-out 6 better, 2 worse, plain
-  75.9 → 76.0%, "no landing" 0.81 → 0.76%, "no cast" 0.90 → 0.88%; verified b7b3 0.7 → 0.1%. c28e −2 plain: its
-  hidden holds re-placed (the Corrosion ramp is read from the paired hits' damage). Scoreboard (docs/accuracy.md, after merging main with the round-37 stage agent): development plain 84.9 → 85.0%, mismatch 3.6 → 3.5%, as other kit hit 96 → 82; hold-out plain 76.0 → 76.1%, mean |damage error| 4.0 → 4.1% (rounding: its replay-only and log-only shares fell), as other kit hit 77 → 68; verified |damage error| 1.4 → 1.3%.
-- **Found, open:** trigger and entity hits due just before a combo's slow-down are logged inside it: 65 of the 73
-  development twin-like log-side hits in or beside a replay stop come more than 0.3 s after their replay twin, 69 of
-  73 in combo slow-downs (scripts/probes/onesided/stop-twins.ts); Arcane's explosion late only beside Si's, Ardelia's
-  and Perlica's combos (8 frames of world time), her lasers with no lead threshold. open-problems.md's new round-37
-  entry, item 2, next to "The enemy's clock".
-- Single cases noted there: 2495 58.17 s (Kay's burst held through her own ultimate, none logged; a newer infliction
-  replacing a pending burst ruled out, scripts/probes/onesided/overlapping-bursts.ts), 543f 47.05 s (Power Shot made
-  as floating_attack4).
-
-**Decisions:** no wider pairing window for logged hits inside a slow-down: it would pair the twins and hide a timing
-error the replay has. The pairing change stays in the log check (which landing stands for which logged hit), no
-engine timing, so no smoke or team-ab (simulations don't read landingpairs.ts).
-
-**Problems:** the test lock's queue (21 min before the measure ran); snapshots:update --from-measure refused once
-the pinning test was committed (friction report point 1), so a full run.
