@@ -4,8 +4,8 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { logBuffReplay, readLogFixture, replayView, spGrants, spShortKeys, SP_SHORT_KEYS } from "@efsim/logs";
-import { SP_SHORT, type Snapshots } from "../scripts/accuracy.ts";
+import { energyShortKeys, ENERGY_SHORT_KEYS, logBuffReplay, readLogFixture, replayView, spGrants, spShortKeys, SP_SHORT_KEYS } from "@efsim/logs";
+import { ENERGY_SHORT, isDescribingKey, SP_SHORT, type Snapshots } from "../scripts/accuracy.ts";
 import { spShortLines } from "../scripts/measure.ts";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -29,6 +29,21 @@ describe("the SP keys and measure's lines", () => {
     expect(lines[2]).toBe("  holdout: 1 log(s), 1 cast(s), 50 SP → 1 log(s), 1 cast(s), 20 SP");
     expect(lines.join("\n")).not.toContain("cccc");
     expect(spShortLines(s(), s(), keys, split)).toEqual([]);
+  });
+
+  it("round 43: the energy keys count the later ultimates only (an operator's first starts from an energy the log doesn't give), describe, and get measure's line", () => {
+    expect(ENERGY_SHORT).toEqual(ENERGY_SHORT_KEYS);
+    for (const k of Object.values(ENERGY_SHORT)) expect(isDescribingKey(k)).toBe(true);
+    const u = (energy: number, first = false, beforeHits = false) => ({ cost: 100, energy, first, beforeHits });
+    expect(energyShortKeys([u(99.8), u(10, true), u(0, false, true)])).toEqual({});
+    expect(energyShortKeys([u(80), u(92.6), u(100)])).toEqual({ "energy short": 27, "energy short casts": 2 });
+    const split = { development: new Set(["zmdlogs-aaaa11112222"]), holdout: new Set(["zmdlogs-cccc11112222"]) };
+    const t = (e?: number) => ({ totals: { damage: 0, ...(e ? { "energy short": e, "energy short casts": 1 } : {}) } });
+    const s = (a?: number, c?: number): Snapshots => ({ verified: {}, split, pending: { "pending/zmdlogs-aaaa11112222.json": t(a), "holdout/zmdlogs-cccc11112222.json": t(c) } });
+    const lines = spShortLines(s(30, 5), s(10, 5), ["pending/zmdlogs-aaaa11112222.json", "holdout/zmdlogs-cccc11112222.json"], split);
+    expect(lines[0]).toMatch(/^Ultimate energy the replay lacked/);
+    expect(lines[1]).toBe("  development: 1 log(s), 1 cast(s), 30 energy → 1 log(s), 1 cast(s), 10 energy; moved: aaaa 30 → 10");
+    expect(lines[2]).toBe("  holdout: 1 log(s), 1 cast(s), 5 energy → 1 log(s), 1 cast(s), 5 energy");
   });
 });
 
