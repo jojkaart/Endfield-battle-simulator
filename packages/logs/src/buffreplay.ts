@@ -794,7 +794,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
     undecided,
     failed,
     unjudgedKitBuffs,
-    missed: (main?.made ?? []).flatMap((m) => (m.c.missed ? [{ operator: m.c.operator, skillId: m.skillId, start: m.c.start, need: { skillId: m.c.missed.skill, start: m.c.missed.at } }] : [])),
+    missed: (main?.made ?? []).flatMap((m) => (m.c.missed ? [{ operator: m.c.operator, skillId: m.skillId, start: m.c.start, need: { skillId: m.c.missed.skill, start: m.c.missed.at }, ...(m.c.missed.landed ? { landed: true as const } : {}) }] : [])),
     ...(missedUnsearched.length ? { missedUnsearched } : {}),
     hits: main?.st.hits ?? [],
     reactions: main?.st.reactions ?? [],

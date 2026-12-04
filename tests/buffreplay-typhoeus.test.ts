@@ -71,16 +71,22 @@ describe("Typhoeus's shots that hit nothing (2026-11-15)", () => {
     expect(r.instances(later, "buff_chr_0034_typhoea_potential_atkup")).toBe(1);
   });
 
-  it("9c6e97486a9d: Power Shots that hit nothing in the kill gap (63.34–67.64 s) use the arrows, so the 77.36 s shot, whose burst the log never shows, is a plain one (replayrun.ts spentNeed, round 38)", () => {
+  it("9c6e97486a9d: Power Shots in the kill gap (63.34–67.64 s) use the arrows, so the 77.36 s shot, whose burst the log never shows, is a plain one (replayrun.ts spentNeed, round 38); they hit the target left (round 39)", () => {
     const fx = readLogFixture(new URL("../fixtures/pending/zmdlogs-9c6e97486a9d.json", import.meta.url).pathname);
     const r = logBuffReplay(data, fx).replay;
-    // No hit at all between the kill at 63.34 s and the next target's first hit at 67.64 s: her 2nd and 3rd shots
-    // flew at no target, each using a Hunting Arrow (floating_attack1 frame 1). Without them the replay had an arrow
-    // left at 77.36 s and dealt a 9.7% Nature burst the log doesn't have.
-    expect(r.missed.map((m) => [m.skillId, Math.round(m.start / 100) / 10])).toEqual([
-      [`${T}_floating_attack2`, 63.9],
-      [`${T}_floating_attack3`, 65.5],
+    // No hit at all between the kill at 63.34 s and the next logged hit at 67.64 s: her hover's shots 2–5 there each
+    // used a Hunting Arrow (floating_attack1 frame 1). Without them the replay had an arrow left at 77.36 s and dealt a
+    // 9.7% Nature burst the log doesn't have. Round 39: a target was left (gapsWithTargetsLeft), so they hit it at
+    // their first frames (`landed`), the hover's every shot: her weapon lists four burst layers from 64.71 to 67.53 s.
+    expect(r.missed.map((m) => [m.skillId, Math.round(m.start / 100) / 10, m.landed])).toEqual([
+      [`${T}_floating_attack2`, 63.6, true],
+      [`${T}_floating_attack3`, 64.2, true],
+      [`${T}_floating_attack4`, 64.8, true],
+      [`${T}_floating_attack5`, 65.8, true],
     ]);
+    // Their bursts gave the weapon's Arts DMG layers: 73.95 s reads all four (with shots that hit nothing, three).
+    const at7395 = fx.hits.find((h) => h.operator === T && h.t === 73949) as LogHit;
+    expect(r.instances(at7395, "buff_wpn_funnel_0019_spelldmgup")).toBe(4);
     for (const h of fx.hits.filter((x) => x.operator === T && x.t === 77358)) {
       const l = r.landing(h);
       expect("unknown" in l ? l.unknown : l.hitId).toBe("plain_shot");

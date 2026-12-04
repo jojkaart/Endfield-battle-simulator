@@ -62,6 +62,8 @@ export interface MissedCast {
   readonly start: number;
   /** The logged cast that needs it: its placed skill and start (ms). */
   readonly need: { readonly skillId: string; readonly start: number };
+  /** It hit a target the log left out (a kill gap with a target left, gapsWithTargetsLeft): its hits land. */
+  readonly landed?: true;
 }
 
 /** The kit buffs a cast consumed (ActiveBuff with `cast`: they act on its hits only): their IDs (an ID per instance) and their modifiers on the caster's hits (buffModifiers). */
@@ -756,6 +758,8 @@ function unmet(ctx: TimelineContext, st: TimelineState, c: ReplayedCast, f: numb
 
 /** The most casts that hit nothing added before one logged cast (Typhoeus's hover takes at most 4 shots before the 5th, which ends it). */
 const MISSED_MAX = 4;
+/** The most shots that landed in a kill gap missedCasts adds for one spent need (a hover's five, its first logged). */
+const HOVER_MAX = 5;
 
 /** How many times missedCasts looks again for a shot's first frame from a later state (a stop held the earlier one). */
 const FIRST_TRIES = 3;
@@ -779,6 +783,12 @@ interface MissedSearch {
  * no hit by anyone from 57.9 to 60.6 s, a shot at 60630 ms that needs her hover, which idles out 1.9 s after a shot). Each
  * candidate is judged by making the casts from the previous one's state to the need's frame (`make`: the replay's own
  * cast making, the others' casts in between included).
+ *
+ * A spent need whose stretch is a kill gap with a target left (spent `landed`, targets.ts gapsWithTargetsLeft) gets shots
+ * that hit that target, which the log leaves out: inside the gap, each at its first frame, and the hover's remaining
+ * shots after them up to HOVER_MAX (she holds attack); their hits land (ReplayedCast.missed `landed`) and the totals
+ * leave them out with the gap (round 39: 9c6e's weapon lists four burst layers from 64.71 to 67.53 s, which shots that
+ * hit nothing never gave; with them 73.95 s reads its four layers and the 77.70 s combo its eight Signs).
  *
  * Only the cast steps between are made again (`hold`: the logged ticks, purges, lane ends and target losses as the
  * replay applies them at each frame); the other steps of that span are not (round 28, the hover report point 3): a
@@ -817,7 +827,7 @@ function missedAfter(r: MissedSearch, need: Need, prev: MissedSearch["made"][num
   const between = r.steps.slice(i + 1, j).flatMap((s) => (s.cast ? [{ frame: s.frame, cast: s.cast }] : []));
   const shot = (t: number): ReplayedCast => {
     const start = (t * 1000) / FPS;
-    return keptPrevious({ operator: op, key: "", group: "", skillId: need.c.skillId, kind: "basic", start, lastHit: start, keepPrevious: false, landings: [], missed: { skill: need.c.skillId, at: need.c.start } }, prev.c);
+    return keptPrevious({ operator: op, key: "", group: "", skillId: need.c.skillId, kind: "basic", start, lastHit: start, keepPrevious: false, landings: [], missed: { skill: need.c.skillId, at: need.c.start, ...(need.spent?.landed ? { landed: true as const } : {}) } }, prev.c);
   };
   /** The casts from the previous one's state with these shots, to `until`: the skills the shots were made as (null: not every shot was), and the state then. */
   const tried = new Map<string, { skills: string[] | null; st: TimelineState }>();
@@ -853,6 +863,8 @@ function missedAfter(r: MissedSearch, need: Need, prev: MissedSearch["made"][num
     if (need.spent) return (t.st.stacks[op]?.[need.spent.stack] ?? 0) < need.spent.atLeast && !unmet(ctx, t.st, need.c, need.f);
     return !unmet(ctx, t.st, need.c, need.f);
   };
+  // Shots that landed in a kill gap with a target left (spent `landed`) start inside it: after it the log shows the hits.
+  const reach = need.spent?.landed && need.spent.awayTo !== undefined ? Math.min(need.f, need.spent.awayTo + 1) : need.f;
   /** The skill a shot at `t` after `times` is made as, or null. */
   const madeAs = (times: readonly number[], t: number) => trial([...times, t], t).skills?.at(-1) ?? null;
   /**
@@ -863,13 +875,13 @@ function missedAfter(r: MissedSearch, need: Need, prev: MissedSearch["made"][num
    */
   const first = (times: readonly number[]): { t: number; skill: string } | null => {
     let from = (times.at(-1) ?? prev.f) + 1;
-    for (let tries = 0; tries < FIRST_TRIES && from < need.f; tries++) {
+    for (let tries = 0; tries < FIRST_TRIES && from < reach; tries++) {
       const st = trial(times, from).st;
       const at = from;
       const starts = attackSteps(ctx, op).flatMap((skill) => {
         if (!skillAvailable(ctx, st, op, skill, at)) return [];
         const e = earliestStart(ctx, st, { operator: op, skill });
-        return "error" in e || e.frame >= need.f ? [] : [e.frame];
+        return "error" in e || e.frame >= reach ? [] : [e.frame];
       });
       const sorted = [...new Set(starts)].sort((a, b) => a - b);
       for (const t of sorted) {
@@ -887,7 +899,7 @@ function missedAfter(r: MissedSearch, need: Need, prev: MissedSearch["made"][num
    */
   const last = (times: readonly number[], from: { t: number; skill: string }): number => {
     const same = (t: number) => madeAs(times, t) === from.skill;
-    let [lo, hi] = [from.t, need.f - 1];
+    let [lo, hi] = [from.t, reach - 1];
     if (same(hi)) return hi;
     while (hi - lo > 1) {
       const mid = Math.floor((lo + hi) / 2);
@@ -906,8 +918,16 @@ function missedAfter(r: MissedSearch, need: Need, prev: MissedSearch["made"][num
   for (let k = 1; k <= MISSED_MAX; k++) {
     const a = k === 1 ? opening : first(times);
     if (a === null) return [];
-    times.push(last(times, a));
+    // Inside a kill gap (spent `landed`) each at its first: the gap, not the hover, bounds them.
+    times.push(need.spent?.landed ? a.t : last(times, a));
     if (!ok(times)) continue;
+    if (need.spent?.landed) {
+      // She holds attack while she hovers (the owner, 2026-11-15): the rest of the hover's shots fire too, each at its
+      // first, inside the gap (9c6e: four of her weapon's burst layers listed from 64.71 to 67.53 s).
+      const hover = (skill: string) => ctx.kits.get(op)?.skills.find((k) => k.skillId === skill)?.available !== undefined;
+      for (let a = first(times); a && times.length < HOVER_MAX && hover(a.skill); a = first(times)) times.push(a.t);
+      return times.map(shot);
+    }
     // The earliest that still meet it: the latest shot first, each as early as it can be with the later ones where they are.
     for (let n = times.length - 1; n >= 0; n--) {
       let [lo, hi] = [first(times.slice(0, n))?.t ?? (times[n] as number), times[n] as number];
@@ -1001,7 +1021,8 @@ export interface JumpDrop {
  * operator's stack is below `atLeast` at the cast.
  */
 /** `spent.awayTo`: the frame the enemy-away stretch the shots flew in ends (replayOnce awaySince). */
-type Need = { c: ReplayedCast; f: number; spent?: { readonly stack: string; readonly atLeast: number; readonly awayTo?: number } };
+/** `spent.landed`: the stretch was a kill gap with a target left (targets.ts gapsWithTargetsLeft): the shots landed there, at no damage the log records. */
+type Need = { c: ReplayedCast; f: number; spent?: { readonly stack: string; readonly atLeast: number; readonly awayTo?: number; readonly landed?: true } };
 
 /**
  * A logged basic attack made as a skill whose hit gated on a stack the cast uses up (KitHit.requires with atLeast and
@@ -1013,7 +1034,8 @@ type Need = { c: ReplayedCast; f: number; spent?: { readonly stack: string; read
  * she hovers, she keeps shooting when the shots hit nothing). 9c6e97486a9d 77.36 s: her shots there 17,822 on two
  * Wanderers, the plain shot's value exactly (×0.74 the Power Shot's), and no burst; her 63.30 s shot killed the last
  * Wanderer there, the next came at 67.64 s, and the hover's shots 2–4 after the kill used the arrows the 53.47 s combo
- * gave (the 4.3 s stretch without a target: kill-gaps). Of the 369 shots the development logs' replays make, it is the
+ * gave (the 4.3 s stretch without a logged hit: kill-gaps; round 39: a target was left, and those shots hit it, spent
+ * `landed`). Of the 369 shots the development logs' replays make, it is the
  * only one (scripts/probes/typhoeus/power-without-burst.ts). Read only after an enemy-away stretch (replayOnce
  * awaySince): under kill-gaps `there` the target stays, no shot hits nothing, and the search (each of the last
  * SPENT_PREVS casts' trials) cost 9c6e's replay ×4.6.
@@ -1087,7 +1109,7 @@ export function makeCast(ctx: TimelineContext, st0: TimelineState, c: ReplayedCa
   // A slot cast the log shows only by its press (Si's Initial Stroke during her combo) keeps the running cast's hits.
   const dropped: JumpDrop[] = [];
   const keptSkipped: JumpDrop[] = [];
-  st = replayCast(ctx, st, c.operator, skillId, f, { keepPrevious: c.keepPrevious || c.slot === true, landings: c.landings, ...(c.teammate ? { teammate: true } : {}), ...(c.missed ? { missed: true } : {}), ...(c.cutAt !== undefined ? { endsAt: c.cutAt } : {}), ...(c.chanceJumps ? { chanceJumps: c.chanceJumps } : {}), ...(c.kitJumps ? { kitJumps: c.kitJumps } : {}), ...(c.pressedAt !== undefined ? { pressedAt: frameOf(c.pressedAt) } : {}), dropped: (j, landings) => dropped.push({ ...j, landings }), keptSkipped: (j, landings) => keptSkipped.push({ ...j, landings }) });
+  st = replayCast(ctx, st, c.operator, skillId, f, { keepPrevious: c.keepPrevious || c.slot === true, landings: c.landings, ...(c.teammate ? { teammate: true } : {}), ...(c.missed && !c.missed.landed ? { missed: true } : {}), ...(c.cutAt !== undefined ? { endsAt: c.cutAt } : {}), ...(c.chanceJumps ? { chanceJumps: c.chanceJumps } : {}), ...(c.kitJumps ? { kitJumps: c.kitJumps } : {}), ...(c.pressedAt !== undefined ? { pressedAt: frameOf(c.pressedAt) } : {}), dropped: (j, landings) => dropped.push({ ...j, landings }), keptSkipped: (j, landings) => keptSkipped.push({ ...j, landings }) });
   // A cast made from the listing alone (castsFromHitBuffs): recorded as an inferred one, its landings dealt nothing.
   const why = inferred?.why ?? (c.listed ? `a cast the log shows only by a buff its hit alone gives, made (listed-casts inferred): ${c.listed.buff} listed from ${(c.listed.since / 1000).toFixed(2)} s` : undefined);
   return { st, skillId, pre, windowCount, ...openers, ...(flag ? { flag } : {}), ...(early ? { early } : {}), ...(why !== undefined ? { inferred: why } : {}), ...(chosen.rule !== undefined ? { rule: chosen.rule } : {}), ...(dropped.length ? { dropped } : {}), ...(keptSkipped.length ? { keptSkipped } : {}) };
@@ -1195,7 +1217,7 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
   // Engine assumption several-targets `targets`: not where targets are left (targets.ts gapsWithTargetsLeft), whom the
   // landings there reach unlogged (a shielded slug's hit deals 0) with their debuffs.
   const gaps = killGaps(fx);
-  const kept = new Set(keepsKillGaps(fx, opts.assume) ? gapsWithTargetsLeft(fx, gaps) : []);
+  const kept = new Set(keepsKillGaps(fx, opts.assume) ? gapsWithTargetsLeft(fx, gaps, opts.targets?.assignment) : []);
   const killed = killReading === "absent" || killReading === "tight" ? gaps.filter((g) => !kept.has(g)) : [];
   // Replay assumption fight-opening `absent`: the frames before the log's first hit too (enginecheck.ts openingAway).
   const openingSpan = openingAway(fx, readingOf(opts.assume, "fight-opening"));
@@ -1209,11 +1231,13 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
   ];
   // A spent stack's shots that hit nothing (spentNeed) flew while no enemy was there: an enemy-away stretch (a kill
   // gap under kill-gaps `absent`) ends between the operator's SPENT_PREVS-th cast before this one and its frame.
-  const awaySince = (c: ReplayedCast, f: number): number | undefined => {
+  // Round 39: or a kill gap with a target left (kept), where they landed at no damage the log records.
+  const keptSpans = [...kept].map((w) => ({ from: Math.round(((w.from + killStart) * FPS) / 1000), to: Math.round(((w.to - killEnd) * FPS) / 1000), landed: true as const })).filter((w) => w.to >= w.from);
+  const awaySince = (c: ReplayedCast, f: number): { readonly to: number; readonly landed?: true } | undefined => {
     const prior = list.filter((x) => x.operator === c.operator && x.start < c.start).slice(-SPENT_PREVS)[0];
     if (prior === undefined) return undefined;
     const from = Math.round((prior.start * FPS) / 1000);
-    return enemyAway.filter((w) => w.to <= f && w.to >= from).at(-1)?.to;
+    return [...enemyAway, ...keptSpans].filter((w) => w.to <= f && w.to >= from).sort((a, b) => a.to - b.to).at(-1);
   };
   const breaks = breakHoldStarts(fx, breakHoldFrames(opts.assume), opts.assume);
   const scenario: TimelineScenario = {
@@ -1302,9 +1326,10 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
         const r = makeCast(ctx, st, c, f, list, pressEvidence);
         if (crit === "never" && unmet(ctx, r.pre, c, f)) needs.push({ c, f });
         else if (crit === "never") {
-          const awayTo = awaySince(c, f);
-          const spent = awayTo === undefined ? undefined : spentNeed(ctx, r.pre, c, r.skillId, fx.hits);
-          if (spent && awayTo !== undefined) needs.push({ c, f, spent: { ...spent, awayTo } });
+          const away = awaySince(c, f);
+          const spent = away === undefined ? undefined : spentNeed(ctx, r.pre, c, r.skillId, fx.hits);
+
+          if (spent && away !== undefined) needs.push({ c, f, spent: { ...spent, awayTo: away.to, ...(away.landed ? { landed: true as const } : {}) } });
         }
         if ("flag" in r && r.flag) flags.push(r.flag);
         st = r.st;
