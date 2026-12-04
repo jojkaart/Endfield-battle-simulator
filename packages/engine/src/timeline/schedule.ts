@@ -55,6 +55,13 @@ function itemOperator(x: Scheduled): string | undefined {
 
 /** Per kit, whether a hit (`operator|skillId|hitId`) consumes an infliction (KitHit.applies consumeInfliction). */
 const consumingHits = new WeakMap<TimelineContext["kits"], Map<string, boolean>>();
+/** The same per scheduled item (an item is never changed in place: a change is a new item). */
+const consumingItems = new WeakMap<Scheduled, boolean>();
+
+/** What dueBefore reads of consumerOperators: the operators per frame (a Map, or a lazy reader of one). */
+export interface ConsumerOperators {
+  get(frame: number): ReadonlySet<string> | undefined;
+}
 
 /**
  * The operators that have a hit due at a frame up to `frame` which consumes an infliction (KitHit.applies
@@ -71,12 +78,16 @@ export function consumerOperators(ctx: Pick<TimelineContext, "kits">, scheduled:
   const out = new Map<number, Set<string>>();
   for (const x of scheduled) {
     if (x.kind !== "hit" || x.frame > frame) continue;
-    const key = `${x.operator}|${x.skillId}|${x.hitId}`;
-    let consumes = known.get(key);
+    let consumes = consumingItems.get(x);
     if (consumes === undefined) {
-      const hit = ctx.kits.get(x.operator)?.skills.find((k) => k.skillId === x.skillId)?.hits.find((h) => h.id === x.hitId);
-      consumes = (hit?.applies ?? []).some((p) => p.kind === "consumeInfliction");
-      known.set(key, consumes);
+      const key = `${x.operator}|${x.skillId}|${x.hitId}`;
+      consumes = known.get(key);
+      if (consumes === undefined) {
+        const hit = ctx.kits.get(x.operator)?.skills.find((k) => k.skillId === x.skillId)?.hits.find((h) => h.id === x.hitId);
+        consumes = (hit?.applies ?? []).some((p) => p.kind === "consumeInfliction");
+        known.set(key, consumes);
+      }
+      consumingItems.set(x, consumes);
     }
     if (!consumes) continue;
     const ops = out.get(x.frame) ?? new Set<string>();
@@ -92,7 +103,7 @@ export function consumerOperators(ctx: Pick<TimelineContext, "kits">, scheduled:
  * order), else for two hits the one whose operator consumes an infliction there (`consumers`: consumerOperators),
  * else the lower operator ID; else neither does, and the one scheduled first (earlier in the list) runs first.
  */
-export function dueBefore(a: Scheduled, b: Scheduled, orderAt?: OrderAt, consumers?: ReadonlyMap<number, ReadonlySet<string>>): boolean {
+export function dueBefore(a: Scheduled, b: Scheduled, orderAt?: OrderAt, consumers?: ConsumerOperators): boolean {
   if (a.frame !== b.frame) return a.frame < b.frame;
   const ra = IN_FRAME_RANK[stepOf(a)];
   const rb = IN_FRAME_RANK[stepOf(b)];
@@ -114,7 +125,7 @@ export function dueBefore(a: Scheduled, b: Scheduled, orderAt?: OrderAt, consume
     if (ia !== ib) return ia < ib;
   }
   // Hits of an operator consuming an infliction at the frame before other operators' (consumerOperators).
-  const there = consumers?.get(a.frame);
+  const there = a.kind === "hit" && b.kind === "hit" && a.operator !== b.operator ? consumers?.get(a.frame) : undefined;
   if (there && a.kind === "hit" && b.kind === "hit") {
     const [ca, cb] = [there.has(a.operator), there.has(b.operator)];
     if (ca !== cb) return ca;

@@ -111,7 +111,9 @@ type Due =
  */
 function nextDue(ctx: TimelineContext, st: TimelineState, frame: number, orderAt?: OrderAt): Due | null {
   let item: Scheduled | null = null;
-  const consumers = consumerOperators(ctx, st.scheduled, frame);
+  // Read only where two operators' hits at one frame are compared (dueBefore), built once per call then.
+  let byFrame: ReturnType<typeof consumerOperators> | undefined;
+  const consumers = { get: (f: number) => (byFrame ??= consumerOperators(ctx, st.scheduled, frame)).get(f) };
   for (const x of st.scheduled) if (x.frame <= frame && (!item || dueBefore(x, item, orderAt, consumers))) item = x;
   let due: Due | null = item ? { step: "scheduled", frame: item.frame, item } : null;
   const rank = (d: Due) => IN_FRAME_RANK[d.step === "scheduled" ? stepOf(d.item) : d.step];
