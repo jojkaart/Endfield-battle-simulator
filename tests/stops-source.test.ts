@@ -14,8 +14,8 @@ const SRC = new URL("../packages/logs/src/", import.meta.url).pathname;
 /** The reads of `.slowdowns` / `.resets` allowed per file (code lines, comments aside), and why each isn't a stop list. */
 const ALLOWED: Readonly<Record<string, { readonly n: number; readonly why: string }>> = {
   "logcasts.ts": {
-    n: 8,
-    why: "skillStops (the builder: its resets; its slow-downs come from the engine's pathSlowdowns), withResets (its parts' resets), ownStopLoggedFrame (where a cast's own stop ends, for its logged frame), ownSlowdownBatchFrame (whether a cast's first landing lies inside its own slow-down), unplacedCastStops (whether a skill has any), placeWith (whether a teammate's cast stops the world, and whether a combo's slow-down has the combo curve, for clock.ts operatorHeldStops: round 36 of the friction rounds) and fullStopFrames (the length of an ultimate's full stop from its frame 0, for eventStopStart and inTurnStart)",
+    n: 7,
+    why: "skillStops (the builder: its resets; its slow-downs come from the engine's pathSlowdowns), withResets (its parts' resets), ownStopLoggedFrame (where a cast's own stop ends, for its logged frame), unplacedCastStops (whether a skill has any), placeWith (whether a teammate's cast stops the world, and whether a combo's slow-down has the combo curve, for clock.ts operatorHeldStops: round 36 of the friction rounds) and fullStopFrames (the length of an ultimate's full stop from its frame 0, for eventStopStart and inTurnStart)",
   },
   "ultimateevent.ts": { n: 1, why: "ultimateEventRead: the length of an ultimate's full stop from its frame 0 (the cast assembly's and the placement's reading of a hitless ultimate's event)" },
   "query.ts": { n: 1, why: "castEventPlace: the length of a skill's full stop, to say where its cast event sits (round 11)" },

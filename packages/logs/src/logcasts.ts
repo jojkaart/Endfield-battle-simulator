@@ -213,30 +213,6 @@ export function ownStopLoggedFrame(timing: SkillTiming | null | undefined, hits:
   return frame;
 }
 
-/**
- * The frame a cast's first landing's ms dates when the log batches it with the cast's next landings of its key and it
- * lands inside the cast's own slow-down (a frame its SkillTiming.slowdowns scale below 1): the batch's latest slot, as
- * the log can't have that one before it happened; null where no such batch is. The log writes little while the world
- * crawls, and what lands then is flushed together as it resumes: Si's combo slashes (frames 14, 17, 20 inside her
- * 24-frame slow-down, back to 1 at frame 22, and 23) are logged at one ms in 53 of her 60 isolated combos in the
- * development logs, the slash at frame 26 one 100 ms step later (btl_upload_a8fc 9.99 s: four slashes at one ms, then 10.09, 10.20,
- * 10.30 s); placed from the frame-14 slash, her cast and its slow-down came 0.27 s (8 frames) late, and the trigger
- * hits due in those frames (Arcane's Imprisonment explosion, 2ffa 14.63 s) landed before her slow-down, where the log
- * has them held into it (scripts/probes/combo-hold/batched-starts.ts). A lone first landing in its own slow-down stays
- * at its frame (0c14's Si combos log each slash at its own frame); a frozen one is ownStopLoggedFrame's.
- */
-export function ownSlowdownBatchFrame(timing: SkillTiming | null | undefined, slots: readonly Slot[] | null, first: Slot, batched: number): number | null {
-  if (!timing || !slots || batched < 2) return null;
-  const i = slots.indexOf(first);
-  const last = i < 0 ? undefined : slots[Math.min(i + batched - 1, slots.length - 1)];
-  if (!last || last.frame <= first.frame) return null;
-  for (const d of timing.slowdowns) {
-    const k = first.frame - d.from;
-    if (k >= 0 && k < d.scales.length && (d.scales[k] as number) < 1) return last.frame;
-  }
-  return null;
-}
-
 /** How far before a cast's held start (heldStart) the log's cast event of its skill may be and still be its (ms). */
 const HELD_EVENT_MS = 2000;
 
@@ -1399,8 +1375,7 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
       const timing = data.skills[g.skillId]?.timing;
       const frame = first ? pressedFrame(g, first.frame) : 0;
       const fromEvent = g.kind === "ultimate" && first && first.hits.every((x) => x.travels || x.detached || x.landedCount !== undefined) ? eventStopStart(timing, build.operator, h.t, frame, others, eventsOf(g), sorted, !first.hits.every((x) => x.travels)) : null;
-      const logged = first && g.kind !== null ? (several ? null : ownSlowdownBatchFrame(timing, slots(g, h.event), first, mine.filter((x) => x.t === h.t && x.event === h.event).length)) ?? ownStopLoggedFrame(timing, first.hits, first.frame) : null;
-      return fromEvent !== null ? { start: fromEvent, fromEvent: true } : newCastStart(h.t, first ? (logged === null ? frame : logged - (first.frame - frame)) : 0, g.kind === "combo" ? heldOthers.filter((x) => x.kind !== "combo") : heldOthers, eventsOf(g), breaks);
+      return fromEvent !== null ? { start: fromEvent, fromEvent: true } : newCastStart(h.t, first ? (g.kind === null ? frame : ownStopLoggedFrame(timing, first.hits, first.frame) - (first.frame - frame)) : 0, g.kind === "combo" ? heldOthers.filter((x) => x.kind !== "combo") : heldOthers, eventsOf(g), breaks);
     };
     /** One pass over the operator's logged hits; `starts` (by skill) picks among groups sharing a key. */
     const pass = (starts: ReadonlyMap<string, readonly number[]> | null) => {
