@@ -16,7 +16,6 @@ import {
   missingEnemyFacts,
   checkReactions,
   checkReport,
-  findScalesReport,
   formatReactionCheck,
   importBattle,
   offsetsReport,
@@ -87,8 +86,7 @@ ${usageOf("clocks")}${usageOf("placement")}${usageOf("statuses")}${usageOf("burs
                                           buff effects' giver and start): from the raw cache, else fetched
                                           once; writes nothing when the detail's hits differ from the fixture's
                 [--detail file]           Use an already downloaded /api/battles/<id> response
-${usageOf("fit-build")}${usageOf("offsets")}${usageOf("scales")}  efsim zmdlogs find-scales <fixture> <op> Skill values (keys) that explain each logged event
-${usageOf("casts")}${usageOf("replay")}${usageOf("stops")}${usageOf("totals")}${usageOf("stagger")}${usageOf("differences")}${usageOf("groups")}${usageOf("assumed")}${usageOf("boundaries")}The log itself (query.ts; no replay of buffs; every view takes ids such as 0c14 and operators by name):
+${usageOf("fit-build")}${usageOf("offsets")}${usageOf("scales")}${usageOf("find-scales")}${usageOf("casts")}${usageOf("replay")}${usageOf("stops")}${usageOf("totals")}${usageOf("stagger")}${usageOf("differences")}${usageOf("groups")}${usageOf("assumed")}${usageOf("boundaries")}The log itself (query.ts; no replay of buffs; every view takes ids such as 0c14 and operators by name):
 ${usageOf("instances")}${usageOf("census")}
 ${usageOf("lanes")}${usageOf("ends")}${usageOf("stack")}${usageOf("followups")}${usageOf("away")}${usageOf("worldtime")}${usageOf("clock")}
 ${usageOf("ramp")}${usageOf("control")}${usageOf("cadence")}${SUBCOMMANDS.filter((s) => !PLACED.has(s.name)).map((s) => s.usage).join("")}--assume <id>=<reading> (repeatable) goes with every subcommand that replays the kits (${[...REPLAYING].join(", ")}),
@@ -130,7 +128,7 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
   subcommands: SUBCOMMANDS,
   run: async (ctx) => {
     const { values, args } = ctx;
-    const [sub, arg, op] = args;
+    const [sub, arg] = args;
     if (sub !== undefined && values.assume.length && !REPLAYING.has(sub)) throw new Error(`zmdlogs ${sub} doesn't replay the kits, so --assume changes nothing there; the subcommands that do: ${[...REPLAYING].join(", ")}`);
     // The readings every replaying view runs under (none: the default replay, the very same call).
     const assume = values.assume.length ? parseAssume(ctx.data(), values.assume) : {};
@@ -153,11 +151,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     // The run's last refusal: an unknown view, and each view below given too few arguments (round 40: each view its
     // own branch, so the move tool takes each).
     const refusal = `zmdlogs takes import <battle id>, check <file>, reactions <file>, refresh <file>, scales <file> <op> or find-scales <file> <op>\n\n${ctx.usage}`;
-    if (sub === "find-scales") {
-      if (!arg || !op) throw new Error(refusal);
-      const fx = readDevFixture(arg);
-      return findScalesReport(data(), fx, op);
-    }
     if (sub === "refresh") {
       if (args.length !== 2 || !arg) throw new Error(refusal);
       const r = await refreshFromDetail(arg, values.detail !== undefined ? { detailFile: values.detail } : {});
