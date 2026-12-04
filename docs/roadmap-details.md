@@ -518,6 +518,17 @@ game; the battle skill's SP and the Crush/Breach gear set's layers follow it), d
 
 ## Engine accuracy
 
+**Time gates (round 43, 2026-12-04, [journal](journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md)):**
+does a simulated operator act as soon as the game does? `efsim zmdlogs gates` (per logged cast the lock its previous
+cast set, the cooldown's slack, the combo's window; per operator the windows opened and used) and measure's "Time
+gates" line (early/judged per group, hold-outs one aggregate); scripts/probes/timing/chain-slack.ts per pair. The
+chain-step windows fit (median slack −1…+2 frames for every operator); a combo inside its own ultimate before the
+window is the placement's (Arcane's and Estella's ultimates forbid casting until then). Next, by what a simulation
+reads (open-problems "Time gates"): Laevatain's combo → basic gaps peak at 45 frames against its exclusive frame
+57 (0.4 s per combo; her combo's slow-down hold is 11.8 frames, but other combos don't show theirs); Si's Final
+Stroke's window listing no skill (does an empty allowedSkillIdList allow every skill?); castData.startCdFrame unread
+(Lifeng, Meurs, Rossi: 9–12 frames); the windows opened and never used (Liino, Rossi, Gilberta, Perlica).
+
 **Fight totals (2026-11-23, [journal](journal/2026-11-23-10-fight-totals-the-enemy-away-the-endministrator-s-shatters.md)):**
 the large total errors were landings on one side only, not matched scale: replay landings while the enemy is away
 (engine assumption `enemy-away`, read by the totals only), the Endministrator's crystal shatters placed as ultimates

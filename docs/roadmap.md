@@ -17,6 +17,10 @@ only where it hides such a mechanism.
 
 ## Next steps
 
+- **Time gates** (round 43, 2026-12-04): `zmdlogs gates` and measure's
+  "Time gates" line; the chain windows match the logs; next Laevatain's
+  combo lock (gaps of 45 frames against its 57), Si's Final Stroke's
+  empty window, the unread startCdFrame (open-problems "Time gates").
 - **Architecture review** ([architecture-review.md](architecture-review.md),
   2026-11-16): the quick wins 1–7 first; the button model, one start
   check, event stepping, run checks, visible states in kits and assumption
