@@ -750,7 +750,7 @@ export interface PlacedTwin {
 
 export interface PlacedJoin {
   /** `cooldown`: kept on a combo that a newer cast had superseded (or whose channel had ended) because its skill was still cooling down (placeWith's `cooling`). */
-  readonly by: "span" | "to come" | "paced" | "same ultimate" | "delayed" | "reach" | "cooldown";
+  readonly by: "span" | "to come" | "paced" | "same ultimate" | "delayed" | "reach" | "cooldown" | "remainder";
   readonly elapsed: number;
   readonly due?: number;
   /**
@@ -1615,7 +1615,38 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
         // of the first: 100 SP the team hadn't, four TOPUPs at 22.8-37.1 s, a replay-only Waterspout tail). split:own-uncuttable
         const exclusive = cur?.cast.kind === "battle" ? data.skills[cur.cast.skillId]?.timing?.exclusiveFrames : undefined; // split:own-uncuttable
         const ownUncuttable = cur !== undefined && exclusive !== undefined && head !== undefined && !used && toCome === true && !pressed && worldMs(cur.cast.start, h.t, stops) - msOf(head.frame) < msOf(exclusive); // split:own-uncuttable
-        if (cur && !used && (sameUltimate || cooling || ownUncuttable || ((!superseded || valueKept) && !pressed && !pastChannel && (elapsed <= cur.span + CAST_SLACK_MS || toCome || worldToCome || paced)))) { // split:channel-end
+        // A detached series' remainder: a landing of its key that would open a new cast the log shows nothing else of (no
+        // landing of the new cast's own hits of its other keys, those on its operator's timeline: Tangtang's battle-skill
+        // shots), while the running cast has at least as many detached slots to come as the log has landings of the key
+        // within the new cast's span of them, is the series' next. The world held the series longer than the stops the
+        // placement has there (the log's silences, every operator quiet): 62715798beb4 69.16 s, the twelfth Riot Bringer
+        // spout 1.24 s after the eleventh (no logged hit 68.03–69.16 s), made a battle skill at 68.40 s whose shots the log
+        // hasn't, which took her Whirlpool, so her 72.13 s battle skill made two Waterspouts where the log has three;
+        // cb929151487d's 112.28 s battle skill's last 14 spouts, logged at 122.49–124.78 s across Si's, Last Rite's and
+        // her own ultimates (no logged hit 116.63–122.49 s), made one at 121.72 s with five shots the log hasn't.
+        // split:series-remainder
+        const remainder = (): boolean => {
+          if (!cur?.slots || used || pressed) return false;
+          const rest = cur.slots.slice(cur.index + 1);
+          if (rest.length === 0 || !rest.every((x) => x.hits.every((k) => k.detached === true))) return false;
+          const o = openChoice();
+          if (o.late || !o.choice) return false;
+          const g = o.choice.g;
+          const s = slots(g, h.event);
+          if (!s?.length) return false;
+          const start = h.t - msOf(s[0]?.frame ?? 0);
+          const own = g.hits.filter((k) => k.detached !== true && !k.poiseOnly && !k.events.includes(h.event));
+          if (own.length === 0) return false;
+          const ownEnd = Math.max(...own.map((k) => k.latestFrame ?? Math.max(0, ...(landingFrames(k) ?? []))));
+          const ownKeys = new Set(own.flatMap((k) => k.events));
+          if (fx.hits.some((x) => x.operator === build.operator && ownKeys.has(x.event) && x.t >= start && x.t <= start + msOf(ownEnd) + CAST_SLACK_MS)) return false;
+          const reach = msOf((s.at(-1)?.frame ?? 0) - (s[0]?.frame ?? 0)) + CAST_SLACK_MS;
+          // The key's logged landings still to place, this one with them (c28e9ea4f0fe 60.14 s: six at one ms).
+          const ahead = fx.hits.filter((x) => x.operator === build.operator && x.event === h.event && x.t >= h.t && x.t <= h.t + reach && !placed.has(x)).length;
+          return ahead <= rest.length;
+        }; // split:series-remainder
+        const seriesRest = cur !== undefined && !sameUltimate && !cooling && !ownUncuttable && !((!superseded || valueKept) && !pressed && !pastChannel && (elapsed <= cur.span + CAST_SLACK_MS || toCome || worldToCome || paced)) && remainder(); // split:series-remainder
+        if (cur && !used && (sameUltimate || cooling || ownUncuttable || seriesRest || ((!superseded || valueKept) && !pressed && !pastChannel && (elapsed <= cur.span + CAST_SLACK_MS || toCome || worldToCome || paced)))) { // split:channel-end
           cur.index++;
           cur.last = h;
           const s = cur.slots;
@@ -1623,7 +1654,7 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
           // The decision's inputs, recorded only (round 28): which newer cast superseded it, how overdue, on its way.
           const newer = superseded ? [...opened.values()].flat().filter(since).sort((a, b) => a.start - b.start)[0] : undefined;
           const inputs = { ...(newer ? { superseded: { skillId: newer.skillId, start: newer.start } } : {}), ...(overdue && next && head ? { overdue: elapsed - msOf(next.frame - head.frame) } : {}), ...(onItsWay ? { onItsWay: true as const } : {}) };
-          const joined: PlacedJoin = { by: sameUltimate ? "same ultimate" : cooling && (superseded || pastChannel) && !valueKept ? "cooldown" : elapsed <= cur.span + CAST_SLACK_MS ? "span" : toCome ? "to come" : "paced", elapsed, ...(slot && head ? { due: msOf(slot.frame - head.frame) } : {}), ...(valueKept && !sameUltimate ? { value: true as const } : {}), ...inputs }; // split:value-bounds
+          const joined: PlacedJoin = { by: sameUltimate ? "same ultimate" : cooling && (superseded || pastChannel) && !valueKept ? "cooldown" : seriesRest ? "remainder" : elapsed <= cur.span + CAST_SLACK_MS ? "span" : toCome ? "to come" : "paced", elapsed, ...(slot && head ? { due: msOf(slot.frame - head.frame) } : {}), ...(valueKept && !sameUltimate ? { value: true as const } : {}), ...inputs }; // split:value-bounds
           placed.set(h, { cast: cur.cast, index: cur.index, hits: slot ? slot.hits : allHits(candidates, h.event), ...(slot ? { frame: slot.frame, ...(slot.at ? { at: slot.at } : {}) } : {}), joined, ...(missed ? { twinMiss: missed } : {}) });
           continue;
         }
