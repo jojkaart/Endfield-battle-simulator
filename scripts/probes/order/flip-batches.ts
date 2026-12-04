@@ -1,8 +1,11 @@
 // Which order the game took inside a frame where two operators' landings act on the enemy's arts state (round 35,
 // the order agent's lead 1). The replay lands pinned landings of one logged ms in the Stagger bars' order where they
 // give one, else by operator ID (schedule.ts dueBefore): the ID order is arbitrary. For each such frame (two
-// operators acting there: a landing whose kit hit applies something, KitHit.applies, or a consumption or reaction the
-// replay recorded at the frame; their pinned landings at one logged ms or unpinned, no bars' order between them) the
+// operators acting there: a landing whose kit hit applies something, KitHit.applies, or, for an operator without one
+// there, its landings where the replay's status record (BuffReplay.reactions) names it at the frame: a consumption a
+// trigger action makes, a conditional element's infliction; improvement round 40, the round-39-several-targets report
+// point 4: until then the record only described a side, and fc63 84.13 s's Power Shot against Arcane's array was
+// missed; their pinned landings at one logged ms or unpinned, no bars' order between them) the
 // fight is replayed again with the two operators' order at that frame flipped (ReplayProbe.orderAt: the team's IDs
 // in order with the two swapped, so a third operator keeps its place; improvement round 35, the backlog-after-round-34
 // point 2: the probe used to put the later operator's logged hits 1 ms earlier in a rewritten fixture, which an
@@ -71,8 +74,18 @@ function flipFixture(short: string, out: (line: string) => void): Tally {
   for (const h of r.hits) if (!h.skillId.startsWith("reaction:")) byFrame.set(h.frame, [...(byFrame.get(h.frame) ?? []), h]);
   const consumers = new Map<number, Set<string>>();
   for (const e of r.reactions) if (e.kind === "consumed" || e.kind === "reaction") consumers.set(e.frame, new Set([...(consumers.get(e.frame) ?? []), e.operator]));
+  const recorded = new Map<number, Map<string, string[]>>();
+  for (const e of r.reactions as readonly { readonly kind: string; readonly frame: number; readonly operator: string; readonly element?: string; readonly status?: string }[]) {
+    const m = recorded.get(e.frame) ?? new Map<string, string[]>();
+    m.set(e.operator, [...new Set([...(m.get(e.operator) ?? []), `recorded ${e.kind}${e.element ? ` ${e.element}` : ""}${e.status ? ` ${e.status}` : ""}`])]);
+    recorded.set(e.frame, m);
+  }
   for (const [frame, hs] of byFrame) {
-    const acting = hs.filter((h) => (applies.get(h.operator)?.get(`${h.skillId}|${h.hitId}`) ?? applies.get(h.operator)?.get(h.hitId) ?? []).length > 0);
+    const kitApplies = (h: (typeof hs)[number]) => applies.get(h.operator)?.get(`${h.skillId}|${h.hitId}`) ?? applies.get(h.operator)?.get(h.hitId) ?? [];
+    const withKit = new Set(hs.filter((h) => kitApplies(h).length > 0).map((h) => h.operator));
+    const rec = recorded.get(frame);
+    const appliesAt = (h: (typeof hs)[number]) => (kitApplies(h).length > 0 ? kitApplies(h) : withKit.has(h.operator) ? [] : (rec?.get(h.operator) ?? []));
+    const acting = hs.filter((h) => appliesAt(h).length > 0);
     const actingOps = new Set(acting.map((h) => h.operator));
     if (actingOps.size !== 2) continue;
     const [a, b] = [...actingOps].sort() as [string, string];
@@ -120,7 +133,7 @@ function flipFixture(short: string, out: (line: string) => void): Tally {
           return {
             skill: h.skillId.replace(/^chr_\d+_[a-z0-9]+_/, ""),
             hit: h.hitId,
-            applies: applies.get(op)?.get(`${h.skillId}|${h.hitId}`) ?? applies.get(op)?.get(h.hitId) ?? [],
+            applies: appliesAt(h),
             logged: lh ? lh.event.replace(/^chr_\d+_[a-z0-9]+_/, "") : null,
             projectile: lh ? /projhit/.test(lh.event) : null,
             trigger: h.cast === undefined,
