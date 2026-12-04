@@ -1,5 +1,5 @@
-// A replay-only landing's own kit effects and the owner's whiff verdict (packages/logs/src/owneffects.ts; round 36 of
-// the friction rounds, the round-38-several-targets report point 1): Stagger read from its target's logged bar steps,
+// A replay-only landing's own kit effects and the owner's whiff verdict (packages/logs/src/onesided.ts ownEffects;
+// round 36 of the friction rounds, the round-38-several-targets report point 1): Stagger read from its target's logged bar steps,
 // a buff from its listed lane's start, the rest unlogged; landed if any is seen, whiff if one is not seen and none is,
 // undecided otherwise.
 import { describe, expect, it } from "vitest";
