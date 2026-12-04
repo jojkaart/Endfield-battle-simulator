@@ -1,0 +1,26 @@
+funnel 0014 combo burst before damage (2026-12-04): OBJ Arts Identifier's team Heat/Electric DMG on a combo burst (abilityEvent 127) before that burst's damage, as round 43 made wpn_funnel_0008's, 0016's and 0020's.
+
+Base: f49aeb43b437761b76c0a491afe4120d3431f0ba
+
+What it does: `beforeDamage` on the trigger wpn_funnel_0014.combo_burst, so the bursting hit of the wielder's
+combo has the team buff.
+
+Measured (round 43's measure-v1 variant 3, together with wpn_funnel_0020's on_burst, which was kept): no
+development or hold-out log has the weapon; the only moved log, 543f, was 0020's.
+
+Why dropped: no log decides it, and the buff's own note reads the other way ("the hit that caused it doesn't have
+it"). What would make it work: a log with the weapon whose wielder's first combo burst reads with the buff (`zmdlogs
+hits <fixture> --operator <wielder>`: the burst hit "assumed … as the log lists it" or off by the buff's value).
+
+diff --git a/packages/data/kits/equipment/wpn_funnel_0014.json b/packages/data/kits/equipment/wpn_funnel_0014.json
+index 0a098ac..4b44750 100644
+--- a/packages/data/kits/equipment/wpn_funnel_0014.json
++++ b/packages/data/kits/equipment/wpn_funnel_0014.json
+@@ -25,6 +25,7 @@
+       "id": "wpn_funnel_0014.combo_burst",
+       "on": { "event": "burst", "fromKinds": ["combo"] },
+       "by": "self",
++      "beforeDamage": true,
+       "skill": "sk_wpn_funnel_0014",
+       "do": [{ "kind": "buff", "buff": "wpn_funnel_0014.heat_electric" }],
+       "note": "abilityEvent 127 + CheckOriginSkillType [6]: an Arts Burst from the wielder's combo skill."
