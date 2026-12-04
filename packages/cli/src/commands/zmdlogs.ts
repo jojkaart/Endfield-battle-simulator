@@ -20,7 +20,6 @@ import {
   missingEnemyFacts,
   cadenceView,
   census,
-  controlView,
   devFixtures,
   lanesView,
   parseSelector,
@@ -239,10 +238,7 @@ ${usageOf("instances")}  efsim zmdlogs census [fixture…] --select <sel>  How m
                                           Beside each end: the log's moment spacing there and the cast events
                                           within it (an end within one grain of an event has no order)
 ${usageOf("ends")}${usageOf("stack")}${usageOf("followups")}${usageOf("away")}${usageOf("worldtime")}${usageOf("clock")}
-${usageOf("ramp")}  efsim zmdlogs control <fixture>         Who the log shows controlled when (a basic hit with Stagger is the
-                                          controlled operator's: controlledFromLog) and every cast, logged or
-                                          inferred from hits, with who was controlled at its start; --operator
-  efsim zmdlogs cadence --operator <op> --event <regex> [fixture…]  The operator's hit groups of matching keys
+${usageOf("ramp")}${usageOf("control")}  efsim zmdlogs cadence --operator <op> --event <regex> [fixture…]  The operator's hit groups of matching keys
                                           in each log (default: every verified and pending development log with the
                                           operator), with world-time gaps (time stops taken out), the stops between
                                           and the nearest cast event; the gaps' spread (timer, cooldown or event?)
@@ -345,11 +341,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     // A subcommand of its own module (zmdlogs/): its run with what every view reads.
     const own = SUBCOMMANDS.find((s) => s.name === sub);
     if (own) return own.run({ values: values as Record<string, unknown>, args: args.slice(1), data, assume, operators, selection, workers: values.workers, cache: !values["no-cache"], progress, usage: ctx.usage });
-    if (sub === "control") {
-      if (args.length !== 2 || !arg) throw new Error(`zmdlogs ${sub} takes one fixture (a path or an id such as 0c14)`);
-      const fx = readDevFixture(arg);
-      return controlView(data(), fx, { operators });
-    }
     if (sub === "lanes") {
       if (args.length !== 2 || !arg) throw new Error(`zmdlogs ${sub} takes one fixture (a path or an id such as 0c14)`);
       const fx = readDevFixture(arg);
