@@ -4,9 +4,51 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 276 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 277 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-04: Round 41: Tangtang, a detached series' remainder joins its cast
+
+**Goal.** Round 41's Tangtang and Pogranichnik leads (base d8505f7): Tangtang's one-sided landings (own one-sided
+9.1%, matched 1.6%, ten fights), Pogranichnik's (7.9%, matched 0.5%), Arcane's if time was left.
+
+**Done.**
+
+- **A detached series' remainder joins its running cast** (logcasts.ts placeWith, PlacedJoin `remainder`;
+  placementwords.ts; tests/placement-remainder.test.ts). A logged landing past its running cast's span, where that
+  cast has only detached slots left, joins it instead of opening a new cast of its key when:
+  - the new cast's own (not detached) landings are unlogged around it;
+  - the running cast's slots to come hold the key's logged landings still to place;
+  - its value fits the running cast's next slot against the cast's last landing (fitsNextSlot, keptByValue's first
+    test).
+
+  The cases: 6271's twelfth riot spout at 69.16 s (no hit 68.03–69.16 s) had opened a battle skill at 68.40 s with no
+  logged shot, which spent her Whirlpool, so the 72.13 s battle skill made spout2 where the log has projhit_2; cb92's
+  112.28 s battle skill's last 14 spouts, logged at 122.49–124.78 s across three ultimates' stops, had opened one at
+  121.72 s; c28e's twelve riot spouts after her combo's stop (60.14–60.76 s) had taken the battle skill's spout2
+  slots, a path it never took. The value test came after a first version also joined Laevatain's Magma Fragment
+  explosions (6339 31.62 s, 8555 133.12 s: ×11 the tick before) to earlier casts as ticks.
+- **Measured** (snapshots:update against d8505f7):
+  - development plain 86.5 → 87.0%, mismatch 3.1 → 2.6%, |damage error| 0.9% unchanged;
+  - 3 better, 0 worse: 6271 plain 604 → 761 and mismatch 187 → 24, c28e 833 → 839, cb92 823 → 836 and mismatch 19 → 5;
+  - hold-out, earlier and several-targets unchanged; `cli-ab --placement`: only those three logs' placements moved.
+- **Tangtang** on the scoreboard: own one-sided 9.1 → 4.2%, mismatch 7.3 → 3.1%.
+
+**Not changed, and why.**
+
+- **Riot spouts after a logged dive** land at their kit frames, 0.3–5 s before the log's (6271, c703, c28e). These are
+  the combo slow-down hold of trigger hits (round 37 item 2, the hold agents' files). Pinning them as valuefirings.ts
+  pins a value firing's would hide the timing.
+- **Pogranichnik's Decisive Assault**, 0.4–0.7 s late: nothing new in the data. A frame of 11 or 18 is a fit with no
+  mechanism, so the variant measure was stopped unread and nothing went to docs/tried/. His early harass twins are the
+  same hold.
+- **a8fc's Cryst bursts**, held past his ultimate's stop: the ultimate's start, a placement question in the hold
+  agents' files.
+- **Arcane** (lead 3): her largest rows in eight of her logs are bursts beside stops (2495), the same hold question.
+  No change.
+
+Open points: docs/open-problems.md "Tangtang's and Pogranichnik's one-sided landings: what round 41 left".
 
 ## 2026-12-04: Round 40 friction agent A: measure's answers carry over, refusals compared, the paperwork
 
@@ -404,52 +446,3 @@ record is the damage the marked slugs took, 0 on shielded ones, and a 0 burst is
 
 **Not done.** aff7/e2db's assignment search (T0 and T2 one Ram; fromStart read worse in round 37), 6339's 29.26 s
 Laevatain combo `if`. All in docs/open-problems.md's round 38 section.
-
-## 2026-12-03: Round 38 stages: recorded bursts valued as counted, the bigents' opening number shield, Hard 18's shield from its data
-
-Goal: round 38's stage leads (base 778220a): Hard 18's +6.5% (8915), Tower 19's shield stacks and the bigents'
-openers, Hard 32, and the stages that err one way (dung01_bossrush01_04, dung02_minibossrush01_02, Tower 15).
-
-Done:
-
-- **Recorded bursts in the totals** (enginecheck.ts recordedBurstRuns): Si's Artful Intent burst is rate × what her
-  record holds, and the replay's record sums its landings' own damage, which has neither the fixture's stage factors
-  nor the log-only buffs. 8915's error was there, not in Hard 18's shield: her three bursts, recorded under the ×0.5
-  and ×0.2 windows, read 81,675 / 118,373 / 43,206 against the log's 39,395 / 44,641 / 8,182. The totals now value
-  such a burst from its record's landings as they count them (the per-operator shift reads the same values). 8915
-  +6.5 → +1.1%, f4d7 +1.5 → +0.1%, b6aa −2.4 → −1.7%; worse by an offset undone 0eef +1.1 → +2.1% (its burst
-  closer) and 9555 +2.8 → +3.7% (its 53.10 s burst now carries Last Rite's and Si's matched over-predictions); over
-  the six moved logs' 12 bursts |error| 232k → 62k, 9 closer (scripts/probes/stages/recorded-bursts.ts). Hold-outs:
-  3 better, 0 worse (measure at aedadec against 778220a).
-- **The bigents' opening number shield** (`EnemyData.openingShield`, stageRules.ts loadOpeningShields): from the born
-  buff (showhp*), the count buff that creates buff_common_eny_numshield (−9999 in the product zone), its stacks
-  (Gloomwald's Rage 5, Tower 19 3, Hard 32 4: Tower 19's `shieldstack 3` read at last, the census's one unread param)
-  and its zero buff's 20 SP. The log check counts the replay's landings before the log's first hit as dealing 0
-  ("shielded") and gives the SP there (replayrun.ts). 9c0b +0.7 → +0.2%, b657 +0.4 → +0.3% (its SP shortfall 32 → 12); 9847, db87, 1cd1 0.1–0.4%
-  more under (offsets undone: the replay-only openers had offset their errors). Hold-outs unchanged (measure at 09b52f9 against aedadec).
-- **Hard 18's shield from its data** (scripts/probes/stages/hard18-shield.ts, 8915's stageFactors `why`): the ×0.2
-  window ends after 5 + phase Arts Reactions or Physical Statuses on the boss (buff_eny_0082_hsbear_skill06_hdg018's
-  layers; 8915's 5th, Liino's forced Electrification at 86.77 s, is the window's end), the ×0.05 window is the ×0.5
-  shield beside skill06's ratio_damagetaken −0.9. The starts are the boss's skills (SkillData eny_0082*, not fetched),
-  so the stand-in stays.
-- Hard 32, the boss rush, the miniboss rush and Tower 15: each fight's error is its kits (open-problems "Stages that
-  err one way"); no stage factor or buff explains a one-way error.
-
-Scoreboard (snapshots:update at e081ea2): development mean |damage error| 1.4 → 1.3%, within 5% 62 → 63; hold-out
-4.1 → 4.0% (3 better, 0 worse); verified 1.3 → 1.5% (0eef, above); earlier pending 1.1 → 1.2%; all but the hold-outs
-within 5% 93 → 94; plain and mismatch unchanged everywhere. Tower 19's `shieldstack 3` left the By-stage table's
-unread params.
-
-Decisions:
-
-- The shield ends at the log's first hit, not by a count of casts: db87 and 9c0b show fewer casts than stacks before
-  it (Final Strikes the export doesn't list, or the boss's spawn), so the log can't count it. The simulation doesn't
-  read `openingShield` yet.
-- docs/tried/2026-11-27-opening-away.diff (every fight's opening as an away stretch) stays held back: the rule now
-  applies only where the data has a number shield.
-- 489c's SKIPped Si presses before its first hit: the same SKIP lines come at 38.30 and 67.27 s with no shield, so no
-  shield rule in castassembly.ts.
-
-Problems: the measure queue (26 min and 30 min of lock waits for two measures). An enemy reader that throws on an
-unknown path shape stopped the data build (the slug's numshield, eny_0129_slwood: Final Strike and basic masks):
-loadOpeningShields now returns what it didn't read.

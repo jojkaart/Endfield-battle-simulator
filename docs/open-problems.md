@@ -94,6 +94,42 @@ Started 2026-11-11 (the owner: keeping a record of what hasn't been ruled
 out is necessary, not only of what has). Hold-out logs aren't debugged, so
 none appear here.
 
+## Tangtang's and Pogranichnik's one-sided landings: what round 41 left (2026-12-04)
+
+Base d8505f7; Tangtang's ten fights (b7b3, 2495, 6271, 7910, 94e2, 9c13, c28e, c627, c703, cb92) and Pogranichnik's.
+Journal: docs/journal/2026-12-04-08-round-41-tangtang-a-detached-series-remainder-joins-its-cast.md.
+
+- **Fixed: a detached series' remainder opened a new cast** (the journal entry; logcasts.ts placeWith, PlacedJoin
+  `remainder`, its value fitting the cast's next slot: fitsNextSlot): 6271's twelfth riot spout at 69.16 s made a battle skill at 68.40 s with no logged shot, which spent
+  her Whirlpool; cb92's 112.28 s battle skill's last 14 spouts (122.49–124.78 s, across three ultimates' stops) made
+  one at 121.72 s; c28e's twelve riot spouts after her combo's stop (60.14–60.76 s) took the battle skill's spout2
+  slots, a path it never took. Tangtang's one-sided shares over the ten fights (`zmdlogs totals --json`, summed): 25.8
+  → 11.7%; the scoreboard's own one-sided 9.1 → 4.2%; 6271 plain 604 → 761, mismatch 187 → 24.
+- **Open: riot spouts after a logged dive land at their kit frames, the log's 0.3–5 s later.** 6271 62.33–63.10 s
+  replay-only against 67.46–69.16 s log-only (Si's dive at 59.80 s), 6271 100.73–102.96 s against 104.61–105.09 s,
+  c703 45.56–47.76 s against 48.84–49.58 s (her and the Endministrator's combo stops 47.67–48.83 s; Perlica's dive at
+  44.69 s), c703 130.43–130.66 s, c28e 59.03–59.53 s against 60.14–60.76 s (her own combo's stop 59.27–60.13 s, its
+  spouts now on the trigger). The firings the log shows only by value (valuefirings.ts) pin their trigger's placed
+  landings and fit; a logged dive's firing runs the trigger unpinned. **Ruled out:** the placement (each is joined to
+  the trigger now). **Still possible:** the combo slow-down hold of trigger and entity hits (round 37 item 2, the hold
+  agents'); pinning a logged dive's firing's placed landings as valuefirings.ts does (it would hide the timing and
+  needs the firing's trigger landings pinned in the replay's own event flow, drivers.ts). **Next check:** after the
+  hold round, the same rows (`zmdlogs totals <the ten> --json`, context "no cast" / "no landing").
+- **Positions, no rule:** 94e2 42.40–43.20 s (one logged spout of each pair, Ruan Yi rushing) and 7910 18.70–19.73 s
+  (round 31's notes) stay undecided by the whiff rule (their only effect, the spout Susceptibility, a lane running
+  from before); the battle-skill shots the replay lands with no bar step in the log (2495 1.43, 6271 83.36, 7910
+  26.63, c627 4.70 and 54.96, c703 12.06 s) are whiffs by the rule.
+- **Pogranichnik's Decisive Assault** (twin like, the replay 0.4–0.7 s late: a9d7 26.70 / 211.07, c4f3 74.33, d4fb
+  90.43 s): as "The placement cases the one-sided rounds left" says; nothing new in the data. A frame of 11 or 18 on
+  the world's clock (scratch variants of the three oath_final triggers) is a fit with no mechanism, not measured as a
+  change. His harasses' early twins (7e19, 1b17, a9d7) are the combo slow-down hold (round 37 item 2); a9d7's 97.97 /
+  99.78 s log-only harasses follow an unlogged second ultimate (castassembly.ts castsFromTriggerHits infers only
+  `beside` casts). **Open: a8fc's four Cryst bursts** (−2.1%): inflicted by his battle skill at 36.98 s, due 37.98 s,
+  logged at 41.33 s after his ultimate's stop (placed 38.57–41.07 s from its hit at frame 76; Si's attack 4 string
+  logged at 37.98 then 40.58 s, so the world stopped about 0.6 s before the placed start); the replay's at 37.97 s.
+  **Still possible:** the ultimate's stop starting at its press (a placement of the ultimate's start, the hold
+  agents' files), the burst held by it; then 0.75 s after the world resumes is still unexplained.
+
 ## Several targets, round 38: Power Shots without a burst, recorded bursts on two slugs, the per-hit whiff test (2026-12-03)
 
 Base 778220a; the six several-targets fights (6339, 7b54, 9c6e, f574, aff7, e2db). Journal:

@@ -361,6 +361,8 @@ below ([review-2026-10.md](review-2026-10.md)).
   (docs/tried/2026-12-03-si-batched-combo-starts.diff); round 39: no hold of Si's own (her teammates run as late
   after her combo as after any), db87 wants the operators' excess hold, which as a global reading (`6f`) costs more;
   next which casts that excess holds, then the rule again; Kay's combo stops' twins, Arcane's lasers beside Si's and
-  Ardelia's. Liino's beats behind Typhoeus: no clock (round 39), the reach.
+  Ardelia's. Liino's beats behind Typhoeus: no clock (round 39), the reach. Round 41 (Tangtang): a detached
+  series' remainder joins its running cast (6271 plain 604 → 761); next the riot spouts after a logged dive (the
+  same hold), Pogranichnik's Assault and a8fc's Cryst bursts past his ultimate's stop.
 - **Standing lists** (details): log check leads, kit values from the data,
   engine, food, process.
