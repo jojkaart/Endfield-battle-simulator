@@ -22,7 +22,6 @@ import {
   census,
   controlView,
   devFixtures,
-  instancesView,
   lanesView,
   parseSelector,
   checkReactions,
@@ -218,11 +217,7 @@ ${usageOf("stops")}  efsim zmdlogs totals <fixture>          The simulated total
                 [--skip <id|stage|several>,…]  Leave these fights out of the table, --kinds and --json: short ids,
                                           every stage fight, every fight against several targets under one id
 ${usageOf("stagger")}${usageOf("differences")}${usageOf("groups")}${usageOf("assumed")}${usageOf("boundaries")}The log itself (query.ts; no replay of buffs; every view takes ids such as 0c14 and operators by name):
-  efsim zmdlogs instances <fixture>       Every real cast as the log means it (loggedSkillInstances): placed from its
-                                          hits (combos log no cast event), with the log's cast events of it (an
-                                          ultimate's repeat every ~3.5 s), or a cast event alone with no hit of it
-                                          (Si's periodic battle-button events); --operator, --kind <k>
-  efsim zmdlogs census [fixture…] --select <sel>  How many items a selection picks per log (default: every
+${usageOf("instances")}  efsim zmdlogs census [fixture…] --select <sel>  How many items a selection picks per log (default: every
                                           verified and pending development log); the output's first lines record the
                                           selection and the command that reruns it: cite them with a claim.
                                           <sel>: cast:<regex> (skill instances), event:<regex> (hit groups of a logged
@@ -261,7 +256,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
 
     dir: { type: "string", multiple: true, default: [] },
     json: { type: "boolean", default: false },
-    kind: { type: "string" },
     operator: { type: "string", multiple: true, default: [] },
     workers: { type: "string" },
 
@@ -351,12 +345,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     // A subcommand of its own module (zmdlogs/): its run with what every view reads.
     const own = SUBCOMMANDS.find((s) => s.name === sub);
     if (own) return own.run({ values: values as Record<string, unknown>, args: args.slice(1), data, assume, operators, selection, workers: values.workers, cache: !values["no-cache"], progress, usage: ctx.usage });
-
-    if (sub === "instances") {
-      if (args.length !== 2 || !arg) throw new Error(`zmdlogs ${sub} takes one fixture (a path or an id such as 0c14)`);
-      const fx = readDevFixture(arg);
-      return instancesView(data(), fx, { operators, ...(values.kind !== undefined ? { kind: values.kind } : {}) });
-    }
     if (sub === "control") {
       if (args.length !== 2 || !arg) throw new Error(`zmdlogs ${sub} takes one fixture (a path or an id such as 0c14)`);
       const fx = readDevFixture(arg);

@@ -128,7 +128,8 @@
       "packages/cli/src/commands/zmdlogs/targets.ts",
       "packages/cli/src/commands/zmdlogs/timing.ts",
       "packages/cli/src/commands/zmdlogs/which.ts",
-      "packages/cli/src/commands/zmdlogs/worldtime.ts"
+      "packages/cli/src/commands/zmdlogs/worldtime.ts",
+      "packages/cli/src/commands/zmdlogs/instances.ts"
     ],
     "import": [
       "packages/logs/src/zmdlogs.ts",
