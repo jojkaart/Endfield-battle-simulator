@@ -2,7 +2,7 @@
 // runs it: what agents otherwise read through a scratch script over createContext (round-4 friction: Si's attack-5 and
 // battle-skill hit frames for a log's gaps took three attempts). Kit files have no frames; they come from SkillData.
 
-import { FPS, priorityOf, type GameData, type KitApplication, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type TriggerAction } from "@efsim/engine";
+import { ENERGY, FPS, priorityOf, type GameData, type KitApplication, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type TriggerAction } from "@efsim/engine";
 import { isSkillFileListed, readSkillFile } from "@efsim/data";
 import { landingFrames, operatorNamed } from "@efsim/logs";
 import { command } from "../command.ts";
@@ -10,6 +10,45 @@ import { heldFrames } from "../gamedata.ts";
 
 const sec = (frames: number) => `${(frames / FPS).toFixed(2)} s`;
 const pred = (p: unknown) => (p === undefined ? "" : JSON.stringify(p));
+const valueWords = (v: unknown) => (typeof v === "number" ? `${v}` : JSON.stringify(v));
+
+/** A trigger's `energy` action in words: its amount (a share of the bar with percentOfMax), and what it ignores. */
+function energyActionWords(a: Extract<TriggerAction, { kind: "energy" }>): string {
+  return `${a.percentOfMax ? `${valueWords(a.value)} × the bar` : valueWords(a.value)}${a.ignoreEfficiency ? ", not scaled by Ultimate Gain Efficiency" : ""}${a.ignoreBlock ? ", given through a block" : ""}${a.if !== undefined ? ` if ${pred(a.if)}` : ""}`;
+}
+
+/** The energy actions of a list (a `choose`'s options' too). */
+function energyActions(actions: readonly TriggerAction[]): TriggerAction[] {
+  return actions.flatMap((a) => (a.kind === "choose" ? a.options.flatMap((o) => energyActions(o.do)) : a.kind === "energy" || a.kind === "clearEnergy" ? [a] : []));
+}
+
+/**
+ * A skill's ultimate energy in one line (round 44, the round-43-resources report point 2: Arcane's bar took the kit
+ * JSON and a grep for `blocksEnergy` / `"kind": "energy"`): its hits' own grants (KitHit.energy, scaled by Ultimate Gain
+ * Efficiency), the team energy its SP cost's natural part gives (ENERGY.perNaturalSp each teammate, at the cast or at
+ * KitSkill.teamEnergy's frames), its block (energyBlockSeconds), and the kit triggers that grant or clear energy on it
+ * (KitTrigger.skill, or a `skills` event naming it; source `kit:<trigger>` in TimelineState.energyGained). The buffs
+ * that block their owner's gain say so on their own line.
+ */
+export function energyLine(data: GameData, s: KitSkill, kit: OperatorKit): string[] {
+  const parts: string[] = [];
+  const hits = s.hits.filter((h) => h.energy !== undefined);
+  // A key's value at level 12 (or the last), as costLines reads its levels: a build's level and potentials apply in a run.
+  const ls = data.skills[s.skillId]?.levels ?? [];
+  const top = ls.find((l) => l.level === 12) ?? ls.at(-1);
+  const keyed = (v: unknown) => (typeof v === "string" && top?.blackboard[v] !== undefined ? `${v} (${top.blackboard[v]} at level ${top.level})` : valueWords(v));
+  if (hits.length) parts.push(`its hits ${hits.map((h) => `${h.id} ${keyed(h.energy)}`).join(", ")} (source \`hits\`, scaled by Ultimate Gain Efficiency)`);
+  const spCost = data.skills[s.skillId]?.levels.some((l) => l.costType === 1 && l.costValue > 0);
+  if (spCost) parts.push(`its SP cost's natural part ×${ENERGY.perNaturalSp} to each teammate${s.teamEnergy ? ` at frame ${s.teamEnergy.map((p) => `${p.frame} (×${p.ratio}${p.detached ? ", detached" : ""}${p.if !== undefined ? ` if ${pred(p.if)}` : ""})`).join(", ")}` : " at the cast"} (source \`sp\`)`);
+  if (s.energyBlockSeconds) parts.push(`blocks its operator's gain for ${s.energyBlockSeconds} s after the cast (energyBlockSeconds)`);
+  const triggers = kit.triggers.flatMap((t) => {
+    const on = t.on as { readonly skills?: readonly string[] };
+    if (t.skill !== s.skillId && !on.skills?.includes(s.skillId)) return [];
+    return energyActions(t.do).map((a) => `trigger ${t.id} ${a.kind === "energy" ? `+${energyActionWords(a)}` : `clears the bar${a.if !== undefined ? ` if ${pred(a.if)}` : ""}`}`);
+  });
+  parts.push(...triggers);
+  return parts.length ? [`      energy: ${parts.join("; ")}`] : [];
+}
 
 /** One application of a hit (KitHit.applies): kind, element or status, stacks or level, condition (rule-objective report: "which button inflicts which element"). */
 function application(a: KitApplication): string {
@@ -28,6 +67,8 @@ function hitLine(h: KitHit, indent = "      "): string {
     ...(h.events.length ? [`keys ${h.events.join(", ")}`] : []),
     // Round 26 (the Kay combo-paths report point 2: a jumped path's first hit was dropped, and with it the skill's SP).
     ...(h.sp !== undefined ? [`sp ${typeof h.sp === "number" ? h.sp : JSON.stringify(h.sp)}${h.spBeforeDamage ? " (before its damage)" : ""}`] : []),
+    // Round 44 (the round-43-resources report point 2: Arcane's combo energy was only in the kit file).
+    ...(h.energy !== undefined ? [`energy ${valueWords(h.energy)}`] : []),
     ...(h.poise !== undefined ? [`poise ${JSON.stringify(h.poise)}${h.poiseControlledOnly ? " (controlled only)" : ""}`] : []),
     ...(h.enemyDelay !== undefined ? [`lands ${h.enemyDelay} frames after (enemyDelay)`] : []),
     ...(h.detached ? ["detached"] : []),
@@ -164,6 +205,7 @@ function skillLines(data: GameData, operator: string, s: KitSkill, kit: Operator
   return [
     `  ${s.skillId} (${kind}) "${s.label}": ${timing}`,
     ...costLines(data, operator, s, levels),
+    ...energyLine(data, s, kit),
     ...(dilations.length ? [`      time dilations: ${dilations.join("; ")}`] : []),
     ...(paths.length ? [`      paths: ${paths.join("; ")}`] : []),
     ...(s.available !== undefined ? [`      available if ${pred(s.available)}`] : []),
@@ -193,15 +235,18 @@ export function kitView(data: GameData, operator: string, skill?: RegExp, levels
   return out.join("\n");
 }
 
-/** A kit buff on one line: its target, duration, the game buff it is logged as, its ticks, whether it ends with its cast. */
+/** A kit buff on one line: its target, duration, the game buff it is logged as, its ticks, whether it ends with its cast, whether it blocks its owner's energy gain. */
 function buffLine(b: KitBuff): string {
-  return `  ${b.id} "${b.label}": ${b.target}${b.duration !== undefined ? `, duration ${JSON.stringify(b.duration)}` : ""}${b.gameBuff ? `, logged as ${b.gameBuff}` : ""}${b.loggedAs?.length ? ` / ${b.loggedAs.join(", ")}` : ""}${b.every !== undefined ? `, ticks every ${JSON.stringify(b.every)}` : ""}${b.endsWithCast ? ", ends with its cast" : ""}`;
+  return `  ${b.id} "${b.label}": ${b.target}${b.duration !== undefined ? `, duration ${JSON.stringify(b.duration)}` : ""}${b.gameBuff ? `, logged as ${b.gameBuff}` : ""}${b.loggedAs?.length ? ` / ${b.loggedAs.join(", ")}` : ""}${b.every !== undefined ? `, ticks every ${JSON.stringify(b.every)}` : ""}${b.endsWithCast ? ", ends with its cast" : ""}${b.blocksEnergy ? ", blocks its owner's energy gain while active (blocksEnergy)" : ""}`;
 }
 
 export default command({
   name: "kit",
   usage: `  efsim kit <operator>                    An operator's compiled kit (id, name or part of the id): skills with their
                                           cooldown and cost (and the kit triggers that change the cooldown),
+                                          ultimate energy (its hits' grants, its SP's team energy, its block,
+                                          the triggers granting or clearing it on the skill; a buff that blocks
+                                          energy says so),
                                           duration, uncuttable frames, windows and slow-downs, paths (the data's
                                           jumps and ends, the kit's and the triggers' jumps), skill group when it
                                           isn't the kind (an enhanced basic attack), each hit's frames, keys,

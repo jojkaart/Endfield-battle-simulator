@@ -46,4 +46,17 @@ describe("time gates", () => {
     expect(r?.prevDropped).toBe(true);
     expect(r?.lock?.slack).toBeLessThan(-60);
   });
+
+  // Round 44 (the round-43-time-gates report point 1): the lock is read on the path the cast will play (timing.ts
+  // lockOnSkill: its jumps still due), with the replay's own context (BuffReplay.gateAt). 4e36's Ardelia ultimate
+  // (P<3) jumps 171 → 201, which ends her action a second sooner; read before the jump, the old lockOf never saw it
+  // (the action had ended by its probe) and called her attack 1 at 59.50 s 1.80 s early.
+  it("reads the lock on the path the cast will play: 4e36's Ardelia attack 1 after her ultimate's 171 → 201 jump", () => {
+    const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-4e3651100056.json"));
+    const { rows } = gateRows(data, "4e36", fx);
+    const r = rows.find((x) => x.operator === "chr_0025_ardelia" && Math.abs(x.frame - Math.round(59.5 * 30)) <= 1);
+    expect(r?.prev?.skillId).toBe("chr_0025_ardelia_ultimate_skill");
+    expect(r?.lock?.slack).toBe(-24);
+    expect(r?.lock?.words).toMatch(/uncuttable frames to its frame 223/);
+  });
 });

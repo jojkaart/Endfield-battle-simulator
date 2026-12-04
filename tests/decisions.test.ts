@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { withCurveReading } from "@efsim/engine";
 import type { LandedHit } from "@efsim/engine";
-import { decisionsDiff, decisionsView, laneEnds, lanePairs, linkGains, logBuffReplay, readLogFixture, recordChanges, replayDecisions, replayView, totalsView, withOperatorsOnly, type DecisionLine, type HitRecord, type LogHit } from "@efsim/logs";
+import { decisionsDiff, decisionsView, pathWords, laneEnds, lanePairs, linkGains, logBuffReplay, readLogFixture, recordChanges, replayDecisions, replayView, totalsView, withOperatorsOnly, type DecisionLine, type HitRecord, type LogHit } from "@efsim/logs";
 import { ROOT } from "./logverdicts.ts";
 import { fakeReplay } from "./helpers/replay.ts";
 import { registryChecks } from "../scripts/lint-changed.ts";
@@ -59,6 +59,20 @@ describe("the replay's decisions", () => {
     const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-489c0be3e162.json"));
     const drops = replayDecisions(data, logBuffReplay(data, fx).replay).filter((x) => x.kind === "JUMPDROP" && x.t < 20000);
     expect(drops.map((x) => x.text)).toEqual([expect.stringMatching(/^Rossi combo_3_skill \(made at 18\.77\): its jump 0 → 212 dropped, the logged landing\(s\) perfect@19\.73/)]);
+  });
+
+  // Round 44 (the round-43-time-gates report point 2): a JUMPDROP line names the cast's other planned jumps and what
+  // became of each, so a dropped jump behind another path reads as such without a SkillData dig.
+  it("f879's Laevatain battle skill at 18.27 s: each JUMPDROP line names the cast's path (the other jumps, dropped or kept)", () => {
+    const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-f8793bc8aea2.json"));
+    const drops = replayDecisions(data, logBuffReplay(data, fx).replay).filter((x) => x.kind === "JUMPDROP" && x.t > 19000 && x.t < 20000);
+    expect(drops.map((x) => x.text)).toEqual([
+      expect.stringMatching(/its jump 30 → 80 dropped, .*; the cast's path: 37 → 215 dropped, 214 → 231 kept$/),
+      expect.stringMatching(/its jump 37 → 215 dropped, .*; the cast's path: 30 → 80 dropped, 214 → 231 kept$/),
+    ]);
+    expect(pathWords(undefined)).toBe("");
+    expect(pathWords([])).toBe("; the cast's path: no other planned jump");
+    expect(pathWords([{ frame: 400, from: 117, to: 247, fate: "unreached", why: "in the part an earlier kept jump skips" }, { frame: 314, from: 31, to: 118, fate: "kept" }])).toBe("; the cast's path: 117 → 247 unreached (in the part an earlier kept jump skips), 31 → 118 kept");
   });
 
 

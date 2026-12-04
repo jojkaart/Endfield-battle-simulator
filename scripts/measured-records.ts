@@ -91,6 +91,8 @@ export function recordsOf(mods: { readonly logs: any; readonly engine: any }, ra
       const report = logs.engineReport(data, fx, check.replay, check.byHit, check.verdicts);
       const logged = report.totals.logged;
       const byHit = check.byHit as Map<unknown, { totalsCrit?: unknown }>;
+      // A part carries its crit reading since round 44 (TotalPart.totalsCrit, three arguments); the fourth, the
+      // reading by logged hit, is what an older commit's operatorBias reads instead.
       const bias = logs.operatorBias(data, fx, report.totals, (h: unknown) => byHit.get(h)?.totalsCrit) as Record<string, OperatorBias>;
       return Object.entries(bias).map(([operator, b]): BiasRow => ({ fx: short, operator, share: logged.damage ? (100 * (logged.perOperator[operator] ?? 0)) / logged.damage : 0, several: !!fx.severalTargets, ...b }));
     });

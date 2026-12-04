@@ -339,7 +339,9 @@ that never changes the run). A separate command rather than a section of
   before the cap; by source: SP spent, own hits, each kit trigger),
   spent, wasted at the cap and held at the end (start + gained = spent +
   wasted + end; engine statistics `energyGained`, `energySpent`,
-  `energyOverflow`, read by nothing in the fight); ultimates per minute
+  `energyOverflow`, read by nothing in the fight; `energyBlocked`, the
+  grants an ultimate's block or a `blocksEnergy` buff kept out, by source,
+  round 44, read by `zmdlogs replay --energy`); ultimates per minute
   and seconds ready but not cast, by why: within a rule's reaction delay,
   behind other presses (the rule's cue was seen: another rule came first,
   a skill still acting, a sequence playing), held by the rule's condition

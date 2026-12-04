@@ -87,6 +87,7 @@ export * from "./cooldownsview.ts";
 export * from "./gatesview.ts";
 export * from "./targetsview.ts";
 export * from "./spview.ts";
+export * from "./energyview.ts";
 export * from "./resourcesview.ts";
 export * from "./windowsview.ts";
 export * from "./lostfacts.ts";

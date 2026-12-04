@@ -17,7 +17,7 @@
 //                                                     each bound's placement before and after, the bounds that pin
 //                                                     each unit (holds.ts holdPins) and what each dropped bound
 //                                                     conflicted with
-//   node scripts/cli-ab.ts <ref> --placement [<fixture id>…] [--operator <name>] [--summary]
+//   node scripts/cli-ab.ts <ref> --placement [<fixture id>…] [--operator <name>] [--summary] [--joins]
 //                                                     every development log's placement with its rules (`zmdlogs
 //                                                     casts <fixture> --choices`, scripts/placement-lines.ts, one
 //                                                     process per side): per log the CAST and HIT lines that
@@ -25,7 +25,14 @@
 //                                                     operator, then counts per log, per rule (this tree's ← the
 //                                                     ref's) and per operator; --summary only the counts, --operator
 //                                                     only its lines (round 17, the Zhuang Fangyi and Liino report
-//                                                     point 2: a placement rule's false positives before a measure)
+//                                                     point 2: a placement rule's false positives before a measure);
+//                                                     --joins: each HIT's join too (its rule and window: PlacedJoin
+//                                                     rule and by) and each CAST's join rules that refused it
+//                                                     (LoggedCast.notJoined), with a count per join change (this
+//                                                     tree's ← the ref's): a join-rule refactor's check in one run
+//                                                     (round 44, the round-42-structure report point 1: a reorder
+//                                                     credited every combo join to the cooling rule, the summary
+//                                                     "the same")
 //   node scripts/cli-ab.ts <ref> --hits-zones <fixture> [--assume <id>=<r>]
 //                                                     `zmdlogs hits <fixture> --json` on both sides, paired by hit:
 //                                                     for each hit whose verdict class or primary reading moved, its
@@ -124,8 +131,15 @@ interface PlacementRecord {
   readonly rule?: string;
   readonly value?: number;
   readonly cast?: { readonly skill: string; readonly start: number; readonly index: number; readonly frame?: number; readonly sameAs?: boolean };
+  /** HIT: its join (PlacedJoin: the rule and the window `by`), where it joined a running cast. */
+  readonly joined?: { readonly by: string; readonly rule?: string };
+  /** CAST: why its first landing didn't join (NotJoined: the channel rule's failed conditions, the other rules within reach). */
+  readonly notJoined?: { readonly failed: readonly string[]; readonly rules?: readonly { readonly rule: string }[] };
   readonly text: string;
 }
+
+/** A CAST record's join rules that refused its first landing (`channel` when the channel rule's conditions failed), for --joins. */
+const refusedBy = (r: PlacementRecord): string[] => (r.notJoined ? [...(r.notJoined.failed.length ? ["channel"] : []), ...(r.notJoined.rules ?? []).map((x) => x.rule).filter((x) => x !== "channel")] : []);
 
 /** The fields of a `zmdlogs hits --json` record --hits-zones reads. */
 interface HitZonesRecord {
@@ -194,9 +208,11 @@ function parseRecords(output: string): PlacementRecord[] | null {
 /**
  * Records as the text placementDiff pairs (round 18, round 17's own report point 2): a CAST and a HIT line each built
  * from the record's fields, never from the view's wording, so a new note on a line (a HIT's [joined: …]) or a changed
- * word moves nothing; `display` maps each built line back to the view's own text for printing.
+ * word moves nothing; `display` maps each built line back to the view's own text for printing. `joins` (--joins): a
+ * HIT line names its join (`[joined: <rule> by <window>]`) and a CAST line the join rules that refused its first
+ * landing (`not joined: <rules>`), so a join that changes rule or window differs.
  */
-export function recordsAsLines(records: readonly PlacementRecord[]): { readonly text: string; readonly display: ReadonlyMap<string, string> } {
+export function recordsAsLines(records: readonly PlacementRecord[], joins = false): { readonly text: string; readonly display: ReadonlyMap<string, string> } {
   const out: string[] = [];
   const display = new Map<string, string>();
   for (const r of records) {
@@ -206,10 +222,10 @@ export function recordsAsLines(records: readonly PlacementRecord[]): { readonly 
     }
     if (r.t === undefined) continue;
     let line: string | undefined;
-    if (r.kind === "CAST") line = `${timeText(r.t)}  CAST   ${r.name} ${short(r.skill ?? "")} (${r.castKind ?? "none"}) key ${short(r.key ?? "")}  [${r.rule ?? "-"}]`;
+    if (r.kind === "CAST") line = `${timeText(r.t)}  CAST   ${r.name} ${short(r.skill ?? "")} (${r.castKind ?? "none"}) key ${short(r.key ?? "")}  [${r.rule ?? "-"}]${joins && r.notJoined ? `  not joined: ${refusedBy(r).join(", ") || "-"}` : ""}`;
     else if (r.kind === "HIT") {
       const c = r.cast;
-      line = `${timeText(r.t)}  HIT    ${r.name} ${short(r.skill ?? "")} ${r.value} → ${c ? `${short(c.skill)}@${(c.start / 1000).toFixed(2)} #${c.index}${c.frame !== undefined ? ` frame ${c.frame}` : ""}${c.sameAs ? " (same landing)" : ""}` : "unplaced"}`;
+      line = `${timeText(r.t)}  HIT    ${r.name} ${short(r.skill ?? "")} ${r.value} → ${c ? `${short(c.skill)}@${(c.start / 1000).toFixed(2)} #${c.index}${c.frame !== undefined ? ` frame ${c.frame}` : ""}${c.sameAs ? " (same landing)" : ""}` : "unplaced"}${joins && r.joined ? `  [joined: ${r.joined.rule ?? "-"} by ${r.joined.by}]` : ""}`;
     }
     if (line === undefined) continue;
     out.push(line);
@@ -230,10 +246,14 @@ export function recordsAsView(records: readonly PlacementRecord[]): string {
  * placementDiff over two placement-lines outputs: by the records' fields where both are records (the built lines,
  * printed as the view's text), else by the text (a side before castsRecords: the records side as the view prints it).
  */
-export function placementOutputsDiff(was: string, now: string, opts: { readonly summary?: boolean; readonly operator?: string } = {}): string[] {
+export function placementOutputsDiff(was: string, now: string, opts: { readonly summary?: boolean; readonly operator?: string; readonly joins?: boolean } = {}): string[] {
   const [a, b] = [parseRecords(was), parseRecords(now)];
-  if (!a || !b) return placementDiff(a ? recordsAsView(a) : was, b ? recordsAsView(b) : now, opts);
-  const [x, y] = [recordsAsLines(a), recordsAsLines(b)];
+  // A side before castsRecords has no join fields: the text pairing compares no join (a view's late-join note isn't one).
+  if (!a || !b) return placementDiff(a ? recordsAsView(a) : was, b ? recordsAsView(b) : now, { ...opts, joins: false });
+  // A ref before round 44 records no CAST's notJoined: its refusing rules are compared only where both sides record some.
+  const refusals = (rs: readonly PlacementRecord[]) => rs.some((r) => r.notJoined);
+  const [ra, rb] = refusals(a) === refusals(b) ? [a, b] : [a, b].map((rs) => rs.map(({ notJoined: _, ...r }) => r));
+  const [x, y] = [recordsAsLines(ra as PlacementRecord[], opts.joins), recordsAsLines(rb as PlacementRecord[], opts.joins)];
   // A diff line's text as the view has it: `~` / `+` / `now:` from this tree's records, `-` / `was:` from the ref's.
   return placementDiff(x.text, y.text, opts).map((l) => {
     const m = /^(~ |\+ |- | {4}was: | {4}now: )(.*)$/.exec(l);
@@ -254,16 +274,21 @@ function castFacts(line: string): { readonly rule: string; readonly operator: st
 /** A HIT line's operator (the words before its event id). */
 const hitOperator = (line: string) => /^\s*[0-9.]+\s+HIT\s+(.+?) \S+ \d+ → /.exec(line)?.[1]?.trim() ?? "?";
 
+/** A built HIT line's join (`[joined: <rule> by <window>]`, --joins), or null: it joined no running cast. */
+const hitJoin = (line: string | undefined) => (line ? (/ {2}\[joined: ([^\]]*)\]$/.exec(line)?.[1] ?? null) : null);
+
 /**
  * cli-ab --placement's report: per log the placement lines that differ (outputDiff by PLACEMENT_KEY), then the counts
  * per log, per rule of a CAST that differs (this tree's ← the ref's, "new"/"gone" for an unpaired one) and per operator.
  */
-export function placementDiff(was: string, now: string, opts: { readonly summary?: boolean; readonly operator?: string } = {}): string[] {
+export function placementDiff(was: string, now: string, opts: { readonly summary?: boolean; readonly operator?: string; readonly joins?: boolean } = {}): string[] {
   const [a, b] = [placementLogs(was), placementLogs(now)];
   const key = new RegExp(PLACEMENT_KEY);
   const perLog: string[] = [];
   const detail: string[] = [];
   const rules = new Map<string, number>();
+  // A HIT whose join changed (--joins: the built lines name it): this tree's join ← the ref's.
+  const joins = new Map<string, number>();
   const ops = new Map<string, { casts: number; hits: number }>();
   const op = (name: string) => ops.get(name) ?? (ops.set(name, { casts: 0, hits: 0 }).get(name) as { casts: number; hits: number });
   for (const [id, text] of b) {
@@ -293,6 +318,8 @@ export function placementDiff(was: string, now: string, opts: { readonly summary
         hits++;
         const l = (g.find((x) => /^ {4}now: |^\+ /.test(x)) ?? g.find((x) => /^ {4}was: |^- /.test(x)) ?? "").replace(/^ {4}(was|now): |^[-+] /, "   ");
         op(hitOperator(l)).hits++;
+        const [jw, jn] = opts.joins ? [hitJoin(g.find((x) => /^ {4}was: |^- /.test(x))), hitJoin(g.find((x) => /^ {4}now: |^\+ /.test(x)))] : [null, null];
+        if (jw !== jn) joins.set(`${jn ?? "no join"} ← ${jw ?? "no join"}`, (joins.get(`${jn ?? "no join"} ← ${jw ?? "no join"}`) ?? 0) + 1);
       }
     }
     // A cast gone at one start and new at another, of one operator and skill: one cast moved.
@@ -320,6 +347,7 @@ export function placementDiff(was: string, now: string, opts: { readonly summary
     ...perLog,
     "By rule (a cast that differs, paired by its start or as one operator's same skill gone at one start and new at another: this tree's rule ← the ref's; new / gone: on one side only; `-`: no rule, the key names one skill):",
     ...sorted(rules).map(([k, n]) => `  ${String(n).padStart(4)}  ${k}`),
+    ...(joins.size ? ["By join (a HIT whose join's rule or window differs, --joins: this tree's ← the ref's; `-`: no rule, stage 4's delayed or reach):", ...sorted(joins).map(([k, n]) => `  ${String(n).padStart(4)}  ${k}`)] : []),
     "By operator (casts and HIT lines that differ):",
     ...[...ops].sort((x, y) => y[1].casts + y[1].hits - (x[1].casts + x[1].hits)).map(([name, c]) => `  ${name.padEnd(16)} ${String(c.casts).padStart(4)} casts ${String(c.hits).padStart(5)} hits`),
     ...(opts.summary ? [] : ["", ...detail]),
@@ -348,7 +376,7 @@ function main(argv: string[]): number {
     efsim = ["zmdlogs", "hits", hitsZones, "--json", ...(assume !== undefined ? ["--assume", assume] : [])];
   }
   if (!ref || ref.startsWith("--") || (efsim.length === 0 && !placement)) {
-    process.stderr.write("usage: node scripts/cli-ab.ts <ref> [--key <regex>] [--all] [--raw] [--allow-fail] [--ignore-times] [--ignore <regex>]… [--patch <diff>] -- <efsim args…> | <ref> [--patch <diff>] --holds <fixture> | <ref> --placement [<fixture id>…] [--operator <name>] [--summary] | <ref> [--patch <diff>] --hits-zones <fixture> [--assume <id>=<r>]\n");
+    process.stderr.write("usage: node scripts/cli-ab.ts <ref> [--key <regex>] [--all] [--raw] [--allow-fail] [--ignore-times] [--ignore <regex>]… [--patch <diff>] -- <efsim args…> | <ref> [--patch <diff>] --holds <fixture> | <ref> --placement [<fixture id>…] [--operator <name>] [--summary] [--joins] | <ref> [--patch <diff>] --hits-zones <fixture> [--assume <id>=<r>]\n");
     return 2;
   }
   const short = spawnSync("git", ["rev-parse", "--short=9", "--verify", `${ref}^{commit}`], { cwd: ROOT, encoding: "utf8" });
@@ -372,9 +400,10 @@ function main(argv: string[]): number {
     if (now.status !== 0) throw new Error(`cli-ab: placement-lines failed in this tree: ${(now.stderr || now.stdout).trim().split("\n").slice(-5).join("\n")}`);
     const was = outputInTree(tree, script, ids);
     const fields = parseRecords(was) !== null && parseRecords(now.stdout) !== null;
-    process.stdout.write(`cli-ab --placement: zmdlogs casts --choices for ${ids.length ? ids.join(", ") : "every development log"}: ${ref} (${short.stdout.trim()}, -) against this tree (+), lines paired by a HIT's logged hit and a CAST's start and operator (~)${fields ? ", compared by their records' fields (a cast's skill, kind, key and rule; a hit's cast and slot)" : ", compared by their text (a side's code is older than castsRecords)"}\n`);
+    const joins = own.includes("--joins");
+    process.stdout.write(`cli-ab --placement: zmdlogs casts --choices for ${ids.length ? ids.join(", ") : "every development log"}: ${ref} (${short.stdout.trim()}, -) against this tree (+), lines paired by a HIT's logged hit and a CAST's start and operator (~)${fields ? `, compared by their records' fields (a cast's skill, kind, key and rule; a hit's cast and slot${joins ? "; a hit's join, its rule and window; a cast's join rules that refused it" : ""})` : ", compared by their text (a side's code is older than castsRecords)"}\n`);
     const operator = opt("--operator");
-    for (const l of placementOutputsDiff(was, now.stdout, { summary: own.includes("--summary"), ...(operator !== undefined ? { operator } : {}) })) process.stdout.write(l + "\n");
+    for (const l of placementOutputsDiff(was, now.stdout, { summary: own.includes("--summary"), joins, ...(operator !== undefined ? { operator } : {}) })) process.stdout.write(l + "\n");
     return 0;
   }
   const allowFail = own.includes("--allow-fail");

@@ -540,6 +540,12 @@ export interface TimelineState {
    * trigger's grant). A statistic for the rules' diagnosis (policydiag.ts); nothing in the fight reads it.
    */
   readonly energyGained: Readonly<Record<string, Readonly<Record<string, number>>>>;
+  /**
+   * Per operator: ultimate energy its grants would have given while its gain was blocked (resources.ts energyBlockedAt:
+   * an ultimate's block or a `blocksEnergy` buff), after its efficiency, by source as energyGained. A statistic, as
+   * energyGained: `zmdlogs replay --energy` prints each blocked grant (round 44, the round-43-resources report point 1).
+   */
+  readonly energyBlocked: Readonly<Record<string, Readonly<Record<string, number>>>>;
   /** Per operator: ultimate energy taken from its bar so far (ultimates' costs, kit actions that empty it). A statistic, as energyGained. */
   readonly energySpent: Readonly<Record<string, number>>;
   /** Team SP granted past the cap so far (regeneration at the cap aside). A statistic, as energyGained. */
