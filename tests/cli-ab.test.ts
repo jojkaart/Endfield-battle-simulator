@@ -1,7 +1,23 @@
 // scripts/cli-ab.ts outputDiff: two outputs of one efsim command (another commit's code and this tree's), the lines
 // only one side has, and with a key the lines that changed paired up (zmdlogs holds --verbose: a bound by its tag).
 import { describe, expect, it } from "vitest";
-import { HOLDS_KEY, hitsZonesDiff, outputDiff, placementDiff, placementLogs, placementOutputsDiff, withRoot } from "../scripts/cli-ab.ts";
+import { HOLDS_KEY, hitsZonesDiff, outputDiff, placementDiff, placementLogs, placementOutputsDiff, RUN_TIME_PATTERNS, sideText, withIgnored, withRoot } from "../scripts/cli-ab.ts";
+
+// Round 40 (the round-36-agent-a report point 1): a refusal compared, a view's own run time ignored.
+describe("cli-ab --allow-fail and --ignore-times", () => {
+  it("compares a failed side by its exit status and its efsim error line", () => {
+    expect(sideText({ status: 0, stdout: "a\nb\n", stderr: "progress\n" })).toBe("a\nb");
+    expect(sideText({ status: 1, stdout: "", stderr: "loading…\nefsim: zmdlogs stack takes owner:stack\n" })).toBe("[exit 1] efsim: zmdlogs stack takes owner:stack");
+    expect(sideText({ status: 2, stdout: "partial\n", stderr: "Error: boom\n  at x\n" })).toBe("partial\n[exit 2]   at x");
+  });
+
+  it("replaces the run-time forms only, never a game time", () => {
+    const r = withIgnored('1 log(s), 28.0 s: 193 hits read\ncast 82.4 s, done in 12 s (3 s)\n{"secondsTaken":1.25}', RUN_TIME_PATTERNS);
+    expect(r.text).toBe('1 log(s), <ignored>: 193 hits read\ncast 82.4 s, done in <ignored> (<ignored>)\n{"secondsTaken":<ignored>}');
+    expect(r.n).toBe(4);
+    expect(withIgnored("at 41.04 s", [/\d+\.\d+/]).text).toBe("at <ignored> s");
+  });
+});
 
 // Round 20 (the Vesperwings report point 3): which kit buff moved a hit, from two `zmdlogs hits --json` outputs.
 describe("hitsZonesDiff (cli-ab --hits-zones)", () => {
