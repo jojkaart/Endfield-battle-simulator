@@ -58,7 +58,6 @@ import {
   eventsAgainstHoldsView,
   statusesView,
   scalesReport,
-  stopsView,
   spSummaryView,
   totalsAllReport,
   totalsView,
@@ -250,11 +249,7 @@ ${usageOf("fit-build")}  efsim zmdlogs offsets <fixture…|--all>  The build-off
                                           SP they lacked, and a total line
                 [--assume <id>=<reading>] Under another reading of an open assumption, as check's
                 [--from s] [--to s]       Only this window; --operator: only these operators
-  efsim zmdlogs stops <fixture…|--all>    replay --stops' STOP lines over several logs (default: every verified and
-                                          pending development log with --all), then a count per kind (as listed,
-                                          covered, length, timeline only, list only) and how many logs have each
-                [--differ] [--operator <op>]  Only the lines that differ (not as listed, not covered); these operators
-  efsim zmdlogs totals <fixture>          The simulated total's parts per operator: the landings standing for
+${usageOf("stops")}  efsim zmdlogs totals <fixture>          The simulated total's parts per operator: the landings standing for
                                           logged hits (predicted vs logged), the replay-only landings (largest
                                           first) and the logged hits without a counted landing: which side moved a
                                           total (with scripts/cli-ab.ts: between two commits)
@@ -403,7 +398,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     stops: { type: "boolean", default: false },
     windows: { type: "string", multiple: true, default: [] },
     by: { type: "string" },
-    differ: { type: "boolean", default: false },
     kinds: { type: "boolean", default: false },
     skip: { type: "string", multiple: true, default: [] },
     several: { type: "boolean", default: false },
@@ -616,13 +610,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       if (args.length !== 2 || !arg) throw new Error("zmdlogs totals takes one fixture file (--operator op, --top n, --by event|crit, --kinds, --assume id=reading), or several / --all for the table of every fight (--workers n, --kinds)");
       if (values.by !== undefined && values.by !== "event" && values.by !== "crit") throw new Error("zmdlogs totals --by takes event or crit");
       return totalsView(data(), readDevFixture(arg), { operators, ...top, assume, byEvent: values.by === "event", byCrit: values.by === "crit", kinds: values.kinds });
-    }
-    if (sub === "stops") {
-      const named = args.slice(1);
-      if (!named.length && !values.all) throw new Error("zmdlogs stops takes fixtures (ids such as 0c14) or --all (every verified and pending development log; --differ, --operator op)");
-      if (named.length && values.all) throw new Error("zmdlogs stops: fixtures or --all, not both");
-      const logs = devFixtures(named.length ? { ids: named } : {});
-      return stopsView(data(), logs, { differ: values.differ, operators, assume, progress });
     }
     if (sub === "placement") {
       const named = args.slice(1);
