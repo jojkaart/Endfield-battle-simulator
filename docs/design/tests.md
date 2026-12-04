@@ -540,7 +540,14 @@ snapshots:update's summary) may print:
   undecided) and the totals' damage-only leave-outs per reason (a
   reading's span, such as fight-opening `damage`): their means and
   counts over the hold-outs (measure's whiffLines and leftOutLines,
-  round 40), never per log.
+  round 40), never per log;
+- the operators' signed bias on the hits they match (packages/logs
+  bias.ts), as one aggregate over every hold-out operator-fight: their
+  count, mean, mean |bias| and how many lie beyond ±2% (measure's
+  biasLines from Shares.bias, a fight's operators summed without their
+  ids, round 43), never per operator or per log; a hold-out's snapshot
+  entry carries no `bias operator <id>` key (accuracy.ts
+  isHoldoutOmittedKey).
 
 measure's `--hits` landing moves (round 23) and `--plain-from`'s reuse
 verdict name development logs or folders only: the hold-outs' hit rows

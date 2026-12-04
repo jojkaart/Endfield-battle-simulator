@@ -154,6 +154,19 @@ describe("the by-operator table and describing keys (round 16, totals-off report
     expect(perOperator([e(3, 5)]).get("chr_a")).toMatchObject({ largest: null, ownMatched: null, ownOneSided: null });
   });
 
+  // Round 43 (operator bias): the signed bias across fights tells a bias the same way every time from noise around 0.
+  it("gives an operator's signed bias across its fights: mean, median, spread and the fights beyond ±2%", () => {
+    const b = (bias: number | undefined): Entry => ({ chr_a: { plain: 1 }, totals: { damage: 1, "operator chr_a": 1, ...(bias !== undefined ? { "bias operator chr_a": bias } : {}) } });
+    const a = perOperator([b(2.5), b(1.5), b(-0.5), b(undefined)]).get("chr_a");
+    expect(a?.bias?.fights).toBe(3);
+    expect(a?.bias?.mean).toBeCloseTo(3.5 / 3, 6);
+    expect(a?.bias?.median).toBe(1.5);
+    expect(a?.bias?.spread).toBeCloseTo(Math.sqrt(((2.5 - 3.5 / 3) ** 2 + (1.5 - 3.5 / 3) ** 2 + (-0.5 - 3.5 / 3) ** 2) / 2), 6);
+    expect(a?.bias?.beyond2).toBe(1);
+    expect(perOperator([b(undefined)]).get("chr_a")?.bias).toBeNull();
+    expect(perOperator([b(4)]).get("chr_a")?.bias).toMatchObject({ fights: 1, spread: null, beyond2: 1 });
+  });
+
   it("tells an entry that only gained totals keys from one whose values moved, naming kinds, never ids", () => {
     expect(addsKeysOnly(e(3, undefined), e(3, 20))).toBe(true);
     expect(addsKeysOnly(e(3, undefined), e(4, 20))).toBe(false);

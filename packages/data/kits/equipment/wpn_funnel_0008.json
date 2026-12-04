@@ -4,7 +4,7 @@
   "sources": [
     "Detonation Unit (6-star Arts Unit), skill 3 \"Detonate: Imposing Champion\": \"When the wielder applies an Arts Burst, target enemy suffers Arts DMG Taken +{spell_damage_taken_up} for {duration}s.\" SkillPatchTable sk_wpn_funnel_0008: spell_damage_taken_up 0.09 (L1) to 0.252 (L9), duration 15, lv.",
     "rmxlinux Json/SkillData sk_wpn_funnel_0008 passiveEventActions: abilityEvent 127 (the wielder applies an Arts Burst) → CreateBuff buff_wpn_funnel_0008_magic_damage_taken_up on the target (spell_damage_taken_up, duration, lv). BuffData: damageModifier CheckDamageTypeMask 92 (Heat, Electric, Cryo, Nature) with DamageScaleProcessor side 1 (the target's side: DMG Taken) NormalCalcZone; stackingType 1 priority lv (two wielders' copies don't add).",
-    "The main-attribute, Arts Intensity and secondary-attribute + second_attr_up lines (cardAttributeModifier) are in the stat panel; toggleBuffs names buff_wpn_passive_spirit_01, which has no BuffData file (inert). Created on the burst event, so the bursting hit itself doesn't have it. Ardelia never bursts (she inflicts nothing): it fits an operator whose own hits burst. docs/kit-batches/batch-4/chr_0025_ardelia.md W4–W5."
+    "The main-attribute, Arts Intensity and secondary-attribute + second_attr_up lines (cardAttributeModifier) are in the stat panel; toggleBuffs names buff_wpn_passive_spirit_01, which has no BuffData file (inert). Created on the burst event before that burst's damage, so the bursting hit has it (round 43; as wpn_funnel_0019's, the trigger's note). Ardelia never bursts (she inflicts nothing): it fits an operator whose own hits burst. docs/kit-batches/batch-4/chr_0025_ardelia.md W4–W5."
   ],
   "buffs": [
     {
@@ -21,9 +21,10 @@
       "id": "wpn_funnel_0008.burst",
       "on": { "event": "burst" },
       "by": "self",
+      "beforeDamage": true,
       "skill": "sk_wpn_funnel_0008",
       "do": [{ "kind": "buff", "buff": "wpn_funnel_0008.arts_taken" }],
-      "note": "abilityEvent 127: any Arts Burst the wielder applies (no skill-type check)."
+      "note": "abilityEvent 127: any Arts Burst the wielder applies (no skill-type check), before that burst's damage (round 43): the wielder's first burst of a fight, or one after the debuff ran out, reads with it (d774 6.24, 59.16, 78.25 s ×1.144 at skill level 4; 85b2 25.58, 49.02 s and 1cd1 17.78 s ×1.252 at level 9; 92b4 5.18 s, a8fc 27.66 s, c28e 112.12 s), its next hits too; 85b2 7.64 s reads plain without it (Last Rite's Perfusion and the Endministrator's crystals engine-only there)."
     }
   ]
 }

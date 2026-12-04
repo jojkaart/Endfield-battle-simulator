@@ -533,6 +533,18 @@ the Vulnerable stacks a Breach consumed from the next combo's path (c4f3 13.07 s
 game; the battle skill's SP and the Crush/Breach gear set's layers follow it), d4fb 86.67 s (the bank 0.3 s late),
 7910's early rogue wave without a logged dive.
 
+## Operator bias (round 43)
+
+The measure (packages/logs bias.ts): per operator and fight, counted ÷ logged − 1 over its matched landings, leaving
+out a crit the log doesn't give, a capped kill and a several-targets twin (counted per operator). The snapshots keep
+it as the describing key `bias operator <id>` (never in a hold-out's entry); docs/accuracy.md's By operator table
+gives its mean, median, spread and the fights beyond ±2%; measure prints each group's aggregate and the development
+operators whose mean moved; `node scripts/probes/bias/operator-bias.ts --fights` the per-kind split, ranked by
+|mean| × share. Done: the burst-made weapon debuffs before the burst's damage (wpn_funnel_0008, 0016, 0020). Next
+(docs/open-problems.md "Operator bias"): the hold-outs' mean (+1.6% against development's −0.2%), Ember's talent
+layers the totals take from the listing where the verdict assumes more, Chen's Swordmancer hit before her talent's
+layer, the other burst buff triggers' order (wpn_lance_0017, 0018).
+
 ## Engine accuracy
 
 **Time gates (round 43, 2026-12-04, [journal](journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md)):**

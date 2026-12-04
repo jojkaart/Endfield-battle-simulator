@@ -94,6 +94,72 @@ Started 2026-11-11 (the owner: keeping a record of what hasn't been ruled
 out is necessary, not only of what has). Hold-out logs aren't debugged, so
 none appear here.
 
+## Operator bias: the signed error of each operator's matched landings (round 43, 2026-12-04)
+
+Base 7a4a1cb. The measure: per operator and fight, its matched landings' counted ÷ logged − 1 (packages/logs
+bias.ts `operatorBias`; a crit the log doesn't give, a capped kill and a several-targets twin left out, counted per
+operator), the snapshot's describing key `bias operator <id>`, docs/accuracy.md's By operator columns (mean, median,
+spread, beyond ±2%), measure's "Operator bias" lines (hold-outs: one aggregate) and the per-kind probe
+`node scripts/probes/bias/operator-bias.ts --fights` (ranked by |mean| × the operator's mean share of its fights).
+At the base: development 260 operator-fights, mean −0.16%, mean |bias| 1.01%, 34 beyond ±2%; **the hold-outs 116
+operator-fights, mean +1.60%, mean |bias| 2.58%, 21 beyond ±2%** (measure of 8dde3f2, which moved no log).
+Journal: docs/journal/2026-12-04-13-round-43-operator-bias-the-signed-bias-measure-and-what-it.md.
+
+- **Fixed: Arcane's burst-made weapon debuffs missed the bursting hit** (her status kind −2.19%, pooled −2.09%; her
+  battle kind pooled −2.16%) — the journal entry: wpn_funnel_0008's (Detonation Unit), wpn_funnel_0016's WILL
+  burst and wpn_funnel_0020's triggers on abilityEvent 127 act before the burst's damage (`beforeDamage`, as
+  wpn_funnel_0019's already did). Arcane's mean bias −1.20 → −0.4% (median −0.4 → +0.0%, beyond ±2% 15 → 6 of 71 fights). **Still possible:** the other burst
+  buff triggers without `beforeDamage` acting before the damage too: wpn_lance_0017's and wpn_lance_0018's team
+  elemental DMG (Kay's, nine development logs; 6271's bursts read plain with the buff already up, none decides it;
+  the operator kits' burst triggers open combo windows or give resources, no buff); wpn_funnel_0014's (no log has it: tried:
+  docs/tried/2026-12-04-funnel-0014-combo-burst-before-damage.diff); 85b2 7.64 s, her first burst there, reads plain
+  without the debuff (Last Rite's Perfusion and the Endministrator's crystals engine-only at it): the one counter-case;
+  7b54 (several targets) further with 0016's (damage 4.9 → 6.8%). Her 2495 ×1.325 stretch (−19.1%) stays round 31's
+  item 3 and Tower 24's.
+- **Avywenna (−1.51%, two fights): 9847's Medicant stretches.** 9847 (−3.07%): at 63.0–66.3 s her lances read
+  ×1.033–×1.043 under Liino's wpn_lance_0014.atk (`zmdlogs hits 9847 --layers chr_0035_liino:wpn_lance_0014.atk`:
+  listing 3, the value implying 3.71 layers; Perlica's and Gilberta's hits beside them imply 3.3–3.4 against a
+  listing of 4): no whole layer fits every hit, so not the layer count alone. 4360 reads +0.06%. **Ruled out:** a
+  kit value of hers (4360, same kit). **Still possible:** a second buff ending or starting in the stretch (`zmdlogs
+  ends 9847 --at 64.7`), the lance hits' own multiplier at those layers. **Next check:** `zmdlogs differences 9847`
+  over 63–67 s.
+- **Ember (−2.23%, median −1.75%, basic −2.4%): ferric_atk's layers.** Her talent's stacks come from being hit by
+  the enemy (an event the log doesn't record). The log lists buff_chr_0009_azrila_talent_2_buff once whatever its
+  layers, the replay can't judge it, so the verdict assumes the layers that fit (04d4 126.7–129.6 s: ×3, "assumed")
+  while the totals count the listing's one (`zmdlogs hits 04d4 7e19 --layers chr_0009_azrila:ferric_atk`: 54 hits
+  at 1, 65 off it; 7e19 −5.4%, 04d4 −1.3%). **Ruled out:** her basic attack's multipliers (2fd9 0.00%, the hits at
+  one layer plain). **Still possible:** the totals taking the verdict's assumed layers for a kit buff the replay
+  can't judge (a log-check change, not her kit); a simulation's number rests on the enemy's attack rate. No kit
+  change: the layers come from the enemy's hits.
+- **Endministrator c703 (−3.96%, status −4.23%):** his crush (Physical) bursts at 35.59, 50.25, 91.63, 98.51 s read
+  only with the enemy Staggered ("assumed": the replay's Stagger changes within 500 ms of the hit); his other fights
+  read −0.16% and 0.00%. A Stagger timing question (the hold and placement agents'), not his kit.
+- **Typhoeus c77c (−4.41%), dbae (−3.52%), e2db (−4.27%, several targets):** her medians are 0.0% (`zmdlogs offsets
+  c77c`: tight 88%); c77c's off hits read wpn_funnel_0019.spelldmgup's stacks and, after 105 s, hovering_atk and
+  wpn_funnel_0019.intensityup listed but not replayed (Tower 25, "The 2026-12-03 log refresh"'s c77c row).
+  **Still possible:** the weapon's stack count at her enhanced attacks. Not a kit-wide bias: her 25 fights' median
+  −0.02%.
+- **Purrchena 04d4 (battle −5.1% over two fights):** her ultimate hits at ×1.0010, the rest fit `zmdlogs fit-build
+  04d4 --operator Purrchena` (attribute nodes 2, weapon level 87: 220 of 236 hits): a build offset, the fixture's,
+  left for the build round.
+- **Chen Qianyu (−1.23%, median −0.36%):** f574 (several targets, −7.0%: two combo hits at −21.6%) carries it; the
+  other six fights −0.92 to +0.35%. The several-targets items above.
+- **Chen Qianyu's trigger kind (+4.2% mean over three fights, 11 hits): the Swordmancer hit with Slashing Edge.**
+  suit_phy01's hit (buff_equipsuit_physuit_01) on a Lift reads ×1.056–×1.080 in d4fb 38.37, 78.34, 143.79 s and
+  de6a 8.31, 33.04 s ("assumed"; `zmdlogs differences`: chr_0005_chen:slashing_edge engine-only): the replay gives
+  it the layer her skill hit's landing makes, the game's hit comes before it (the Lift before its hit's damage,
+  `status-hit-order`); at 173.67 and 196.89 s it reads plain. **Still possible:** the Swordmancer hit dealt at the
+  status, before the skill hit's damage and so before the talent's layer (an order rule in the engine's status
+  handling, not the gear's values); a layer the log's listing drops. 1% of her matched damage: not taken this round.
+- **No consistent bias** (median within ±0.5%, the mean from one or two fights): Laevatain +0.22% (status mean
+  +14.6% from 7b54 alone; basic median +0.27%), Perlica −0.49% (d774), Estella +0.64% (median −0.43%), Yvonne −0.33%,
+  Ardelia +1.33% (median +0.23%; 7910 and 5082), Zhuang Fangyi −0.17% (basic −0.30 / battle −0.31%, per fight
+  −1.5 to +1.5%), Si +0.40% (median +0.06%). The brief's candidates came from the share key `share own matched`,
+  which counts crit-expected hits and mismatches.
+- **The hold-outs' +1.60% mean** (21 of 116 beyond ±2%) against development's −0.16%: the aggregate only (never by
+  operator). **Still possible:** the operators the hold-outs weigh more; the several-targets and stage hold-outs.
+  **Next check:** the aggregate after each round (measure's "Operator bias" lines).
+
 ## Time gates: cast locks, chain steps, cooldowns and combo windows against the logs (round 43, 2026-12-04)
 
 The question: do the kits' time rules let a simulated operator act as soon as the game does, and no sooner. The

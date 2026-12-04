@@ -51,14 +51,16 @@ const STAGE = "stage";
 const SEVERAL = "several targets";
 /** The totals keys of the SP the replay's own SP lacked at logged casts (snapshotentry.ts SP_SHORT_KEYS: round 23). */
 export const SP_SHORT = { sp: "sp short", casts: "sp short casts" } as const;
+/** The totals key of an operator's signed bias on the hits it matches (snapshotentry.ts operatorBiasKey: round 43). */
+export const BIAS = "bias operator ";
 /** The totals keys of the ultimate energy the replay lacked at logged later ultimates (snapshotentry.ts ENERGY_SHORT_KEYS: round 43). */
 export const ENERGY_SHORT = { energy: "energy short", casts: "energy short casts" } as const;
 /**
  * A totals key that describes, never a verdict: the shares (where the error lives, an operator's share), an operator's
- * hits matched as another kit hit, a stage fight, several targets, the SP the replay lacked. `direction` leaves them
- * out; a round may add one (docs/friction/README.md step 3).
+ * hits matched as another kit hit, a stage fight, several targets, the SP the replay lacked, an operator's signed bias.
+ * `direction` leaves them out; a round may add one (docs/friction/README.md step 3).
  */
-export const isDescribingKey = (k: string) => isShareKey(k) || k.startsWith(OTHER_HIT) || k === STAGE || k === SEVERAL || k === SP_SHORT.sp || k === SP_SHORT.casts || k === ENERGY_SHORT.energy || k === ENERGY_SHORT.casts;
+export const isDescribingKey = (k: string) => isShareKey(k) || k.startsWith(OTHER_HIT) || k.startsWith(BIAS) || k === STAGE || k === SEVERAL || k === SP_SHORT.sp || k === SP_SHORT.casts || k === ENERGY_SHORT.energy || k === ENERGY_SHORT.casts;
 /** An entry without the describing keys: what `direction` compares. */
 const verdictPart = (e: Entry): Entry => (e[TOTALS] ? { ...e, [TOTALS]: Object.fromEntries(Object.entries(e[TOTALS]).filter(([k]) => !isDescribingKey(k))) } : e);
 
@@ -349,6 +351,24 @@ export interface OperatorAggregate {
    */
   readonly ownMatched: number | null;
   readonly ownOneSided: number | null;
+  /**
+   * Its signed bias on the hits it matches (the `bias operator <id>` key: counted ÷ logged − 1 over its own matched hits
+   * the check can value, packages/logs bias.ts) across its fights: the mean, the median, the spread (the standard
+   * deviation; null below two fights) and the fights beyond ±2% (round 43): a bias the same way in every fight skews a
+   * team comparison, a spread around 0 is noise. null where no fight has the key.
+   */
+  readonly bias: { readonly fights: number; readonly mean: number; readonly median: number; readonly spread: number | null; readonly beyond2: number } | null;
+}
+
+/** How far (%) an operator-fight's signed bias lies before it counts as off (OperatorAggregate.bias.beyond2, measure's bias line). */
+export const BIAS_OFF = 2;
+
+/** The mean, median, spread (sd) and count beyond ±BIAS_OFF of some signed biases (null: none). */
+export function biasSummary(xs: readonly number[]): OperatorAggregate["bias"] {
+  if (!xs.length) return null;
+  const mean = xs.reduce((s, x) => s + x, 0) / xs.length;
+  const spread = xs.length > 1 ? Math.sqrt(xs.reduce((s, x) => s + (x - mean) ** 2, 0) / (xs.length - 1)) : null;
+  return { fights: xs.length, mean, median: median(xs) as number, spread, beyond2: xs.filter((x) => Math.abs(x) > BIAS_OFF).length };
 }
 
 /** The median of some numbers (null: none). */
@@ -364,10 +384,15 @@ const ownKeys = (op: string) => ({ matched: `share own matched operator ${op}`, 
 
 /**
  * The totals keys a hold-out's entry never carries (round 20, the lead): an operator's own matched / one-sided split,
- * `share own … operator <id>`, written for the other groups only. A hold-out's moved keys are printed summed by kind,
- * and this pair would split the hold-outs' change by where each operator's error lives.
+ * `share own … operator <id>`, and its signed bias, `bias operator <id>` (round 43), written for the other groups only.
+ * A hold-out's moved keys are printed summed by kind, and these would split the hold-outs' change by operator; measure
+ * prints the hold-outs' bias as one aggregate (biasLines).
  */
-export const isHoldoutOmittedKey = (k: string) => k.startsWith("share own ");
+export const isHoldoutOmittedKey = (k: string) => k.startsWith("share own ") || k.startsWith(BIAS);
+
+/** The signed biases (`bias operator <id>` keys) of an entry's operators, as one list without the operators: an aggregate's input. */
+export const entryBiases = (e: Entry): number[] =>
+  Object.entries(e[TOTALS] ?? {}).flatMap(([k, v]) => (k.startsWith(BIAS) && typeof v === "number" ? [v] : []));
 
 /** A totals record without the keys a hold-out's entry never carries (isHoldoutOmittedKey). */
 export function withoutHoldoutOmitted<T>(totals: Readonly<Record<string, T>>): Record<string, T> {
@@ -384,10 +409,12 @@ export function holdoutEntry(e: Entry): Entry {
  * of the fight), its own split, and with `labels` (one per entry) the fight carrying most of its mean.
  */
 export function perOperator(entries: readonly Entry[], labels?: readonly string[]): Map<string, OperatorAggregate> {
-  const acc = new Map<string, { logs: number; hits: number; plain: number; mismatch: number; otherHit: number; errors: number[]; unstaged: number[]; weighted: number; weights: number; shares: number[]; largest: { log: string; err: number } | null; matched: number[]; oneSided: number[] }>();
+  const acc = new Map<string, { logs: number; hits: number; plain: number; mismatch: number; otherHit: number; errors: number[]; unstaged: number[]; weighted: number; weights: number; shares: number[]; largest: { log: string; err: number } | null; matched: number[]; oneSided: number[]; bias: number[] }>();
   for (const [i, e] of entries.entries()) {
     for (const [op, c] of operators(e)) {
-      const a = acc.get(op) ?? { logs: 0, hits: 0, plain: 0, mismatch: 0, otherHit: 0, errors: [], unstaged: [], weighted: 0, weights: 0, shares: [], largest: null, matched: [], oneSided: [] };
+      const a = acc.get(op) ?? { logs: 0, hits: 0, plain: 0, mismatch: 0, otherHit: 0, errors: [], unstaged: [], weighted: 0, weights: 0, shares: [], largest: null, matched: [], oneSided: [], bias: [] };
+      const b = e[TOTALS]?.[`${BIAS}${op}`];
+      if (b !== undefined && b !== null) a.bias.push(b);
       a.logs++;
       a.hits += allHits(c);
       a.plain += sum(c, "plain");
@@ -431,6 +458,7 @@ export function perOperator(entries: readonly Entry[], labels?: readonly string[
           largest: a.largest && a.errors.length ? { log: a.largest.log, points: a.largest.err / a.errors.length } : null,
           ownMatched: a.matched.length ? a.matched.reduce((s, x) => s + x, 0) / a.matched.length : null,
           ownOneSided: a.oneSided.length ? a.oneSided.reduce((s, x) => s + x, 0) / a.oneSided.length : null,
+          bias: biasSummary(a.bias),
         },
       ]),
   );
@@ -511,6 +539,16 @@ export function snapshotShares(s: Snapshots): Map<string, { readonly error: numb
 
 const pct = (n: number, of: number) => (of ? `${((100 * n) / of).toFixed(1)}%` : "-");
 const err = (x: number | null) => (x === null ? "-" : `${x.toFixed(1)}%`);
+/** A signed percentage to 0.1 (+ for over), "-" for none. */
+const signedPct = (x: number | null) => (x === null ? "-" : `${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(1)}%`);
+
+/** The by-operator table's closing line: every operator-fight's signed bias together (its entries' `bias operator` keys). */
+function biasTotalLine(entries: readonly Entry[]): string[] {
+  const s = biasSummary(entries.flatMap(entryBiases));
+  if (!s) return [];
+  const abs = entries.flatMap(entryBiases).reduce((a, x) => a + Math.abs(x), 0) / s.fights;
+  return [`Every operator-fight's bias together: ${s.fights} operator-fights, mean ${signedPct(s.mean)}, median ${signedPct(s.median)}, mean |bias| ${abs.toFixed(1)}%, beyond ±${BIAS_OFF}%: ${s.beyond2}.`, ""];
+}
 
 /** Operator ids → display names, for the by-operator table (operatorNames). */
 export type OperatorNames = ReadonlyMap<string, string>;
@@ -661,11 +699,16 @@ export function render(s: Snapshots, names: OperatorNames = new Map(), stages: S
     "carrying the most of the mean and the points of it that fight is; **Own matched / one-sided**: the means of its",
     "matched landings' |error| and of its one-sided landings (replay-only and log-only), each as % of its own logged",
     "total (the `share own … operator <id>` keys): a kit's error is matched, a log check rule's one-sided.",
+    "**Bias**: its signed error on the hits it matches (the `bias operator <id>` key: counted ÷ logged − 1 over its own",
+    "matched hits, without those the check can't value: a crit the log doesn't give, a capped kill, a twin; packages/logs",
+    "bias.ts) across its fights: the mean, the median, the spread (standard deviation) and the fights beyond ±2%. A bias",
+    "the same way in every fight skews a team comparison; per skill kind: scripts/probes/bias/operator-bias.ts.",
     "",
-    "| Operator | Fights | Hits | Plain | Mismatch | As other kit hit | Mean \\|damage error\\| | Median | Weighted by share | Without stage fights | Share | Largest | Own matched | Own one-sided |",
-    "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
-    ...[...perOperator(visible, visibleLabels)].map(([op, a]) => `| ${operatorLabel(op, names)} | ${a.logs} | ${a.hits} | ${pct(a.plain, a.hits)} | ${pct(a.mismatch, a.hits)} | ${a.otherHit} | ${err(a.meanDamageError)} | ${err(a.medianDamageError)} | ${err(a.weightedDamageError)} | ${err(a.meanWithoutStage)} | ${a.meanShare === null ? "-" : `${a.meanShare.toFixed(1)}%`} | ${a.largest ? `${a.largest.log} ${a.largest.points.toFixed(1)}` : "-"} | ${err(a.ownMatched)} | ${err(a.ownOneSided)} |`),
+    "| Operator | Fights | Hits | Plain | Mismatch | As other kit hit | Mean \\|damage error\\| | Median | Weighted by share | Without stage fights | Share | Largest | Own matched | Own one-sided | Bias mean | Bias median | Bias spread | Beyond ±2% |",
+    "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+    ...[...perOperator(visible, visibleLabels)].map(([op, a]) => `| ${operatorLabel(op, names)} | ${a.logs} | ${a.hits} | ${pct(a.plain, a.hits)} | ${pct(a.mismatch, a.hits)} | ${a.otherHit} | ${err(a.meanDamageError)} | ${err(a.medianDamageError)} | ${err(a.weightedDamageError)} | ${err(a.meanWithoutStage)} | ${a.meanShare === null ? "-" : `${a.meanShare.toFixed(1)}%`} | ${a.largest ? `${a.largest.log} ${a.largest.points.toFixed(1)}` : "-"} | ${err(a.ownMatched)} | ${err(a.ownOneSided)} | ${signedPct(a.bias?.mean ?? null)} | ${signedPct(a.bias?.median ?? null)} | ${err(a.bias?.spread ?? null)} | ${a.bias ? `${a.bias.beyond2} of ${a.bias.fights}` : "-"} |`),
     "",
+    ...biasTotalLine(visible),
     ...stageTable(s, stages),
   ];
   return lines.join("\n");

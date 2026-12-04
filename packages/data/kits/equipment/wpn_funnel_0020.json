@@ -30,13 +30,14 @@
       "id": "wpn_funnel_0020.on_burst",
       "on": { "event": "burst" },
       "by": "self",
+      "beforeDamage": true,
       "cooldown": 0.1,
       "skill": "sk_wpn_funnel_0020",
       "do": [
         { "kind": "buff", "buff": "wpn_funnel_0020.layer" },
         { "kind": "buff", "buff": "wpn_funnel_0020.max", "if": { "buffLayers": "wpn_funnel_0020.layer", "atLeast": 4 } }
       ],
-      "note": "Any Arts Burst the wielder applies (no CheckOriginSkillType: from any of the wielder's hits)."
+      "note": "Any Arts Burst the wielder applies (no CheckOriginSkillType: from any of the wielder's hits), before that burst's damage (round 43, as wpn_funnel_0008's, 0016's and 0019's: 543f's Nature bursts read plain with the layer they make, 4.93 s the first with one, the log's listing a layer behind)."
     },
     {
       "id": "wpn_funnel_0020.layer_end",

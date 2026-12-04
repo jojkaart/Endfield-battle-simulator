@@ -86,6 +86,11 @@ const PRINTERS: Record<string, (c: { before: Snapshots; after: Snapshots }) => u
     const l = (s: Snapshots) => new Map([...shares(s)].map(([k, x]) => [k, { ...x, leftOut: [{ reason: "opening", landings: 2, share: JSON.stringify(s.pending[k]).length / 100 }] }]));
     return measure.leftOutLines(l(c.after), split, l(c.before), "base");
   },
+  // Round 43: the operators' bias, the hold-out's as the group's aggregate, the development operators by name.
+  biasLines: (c) => {
+    const b = (s: Snapshots) => new Map([...shares(s)].map(([k, x]) => [k, { ...x, bias: { n: 2, sum: JSON.stringify(s.pending[k]).length / 100, abs: 3, beyond: 1 } }]));
+    return measure.biasLines(b(c.after), split, b(c.before), "base", { before: withBias(c.before, 1), after: withBias(c.after, 2) });
+  },
   // Round 23: the SP shortfall's keys, each log short by its plain count (the hold-out's moves with it); round 43 the
   // energy shortfall's the same way.
   spShortLines: (c) => {
@@ -100,6 +105,11 @@ const PRINTERS: Record<string, (c: { before: Snapshots; after: Snapshots }) => u
     return measure.rerolledLines(keys.filter((k) => !accuracy.isHoldoutKey(k, split)).map(sides), keys.filter((k) => accuracy.isHoldoutKey(k, split)).map(sides), "base");
   },
 };
+
+/** A case's snapshots with a `bias operator` key on each entry's operator, and on an operator only the hold-out has (round 43). */
+function withBias(s: Snapshots, by: number): Snapshots {
+  return snap(Object.fromEntries(Object.entries(s.pending).map(([k, x]) => [k, { ...x, totals: { ...x["totals"], "bias operator chr_0001_x": by + (x["chr_0001_x"]?.["plain"] ?? 0) / 10, ...(k === HK ? { [`bias operator chr_9999_${HOLD.slice(8, 16)}`]: 5 * by } : {}) } }])));
+}
 
 /** Exported functions that print no log key, or print only the development keys their callers pass (filtered by isHoldoutKey). */
 /** A case's entries as identity.ts hashes (round 22): one part per log, its entry's text. */
@@ -130,7 +140,7 @@ const NOT_PRINTERS: Record<string, string> = {
   groupAggregates: "numbers", sharesAggregate: "numbers", operatorNames: "names", operatorLabel: "an operator", addsKeysOnly: "a boolean",
   snapshotsAt: "reads a ref", stageLabels: "the development logs' stages from their fixtures (a hold-out never opened: isHoldoutKey; render and stageAggregates leave a labelled one out too)", isDescribingKey: "a boolean", pairKey: "a key", isHoldoutKey: "the test itself",
   logKeys: "keys for the caller, which filters them", interactLines: "development keys from moved.json (MovedRecord.moved: the hold-outs as a count)",
-  isHoldoutOmittedKey: "a boolean", withoutHoldoutOmitted: "a totals record", holdoutEntry: "an entry",
+  isHoldoutOmittedKey: "a boolean", withoutHoldoutOmitted: "a totals record", holdoutEntry: "an entry", biasSummary: "numbers", entryBiases: "one entry's numbers, no operator",
   selectLogs: "refuses a hold-out", measureOptions: "options", decisionLines: "kinds and counts, no key", isSetEntry: "a boolean", isPatchEntry: "a boolean", plainReuse: "a reuse verdict: folders, never a log", movedCount: "a count", variantUndoNote: "two counts in words, no key", smallMeasure: "options in words, no key", kitReach: "kit names from a diff", teamReaches: "a boolean", readingReachLine: "assumption ids and counts, no key", decidedIn: "a boolean", decidedReachLine: "decision kinds and counts, no key", keptMeasure: "counts of answers in words, no key", cacheCoverageLine: "counts of kept answers per tree, no key", measureLabel: "options in words, no key",
   parseSet: "a constant", editsArgs: "options and a diff's path", applySets: "a source", replacementDiff: "a diff", combinedPatch: "a diff", setsProblem: "a constant's problem",
   diffHunks: "a diff", hunkParts: "a diff", readingsProblem: "an assumption's problem", defaultReference: "a commit", referenceNote: "a commit",
@@ -178,15 +188,16 @@ describe("the hold-outs' blindness over every printing function (accuracy.ts, me
 
   // Round 20 (the lead): a hold-out's entry carries no operator's own matched / one-sided split, which its moved keys'
   // summed kinds would print as a split of the hold-outs' change.
-  it("a hold-out entry carries neither `share own matched operator` nor `share own one-sided operator` keys", () => {
-    const own: Entry = { chr_0001_x: { plain: 1 }, totals: { damage: 1, "share operator chr_0001_x": 50, "share own matched operator chr_0001_x": 0.4, "share own one-sided operator chr_0001_x": 2 } };
+  // Round 43: nor an operator's signed bias (`bias operator <id>`), which measure prints for them as one aggregate.
+  it("a hold-out entry carries neither `share own matched operator` nor `share own one-sided operator` keys, nor `bias operator`", () => {
+    const own: Entry = { chr_0001_x: { plain: 1 }, totals: { damage: 1, "share operator chr_0001_x": 50, "share own matched operator chr_0001_x": 0.4, "share own one-sided operator chr_0001_x": 2, "bias operator chr_0001_x": 1.5 } };
     expect(Object.keys(accuracy.holdoutEntry(own).totals ?? {}).sort()).toEqual(["damage", "share operator chr_0001_x"]);
-    expect(accuracy.withoutHoldoutOmitted({ a: 1, "share own matched operator x": 2 })).toEqual({ a: 1 });
+    expect(accuracy.withoutHoldoutOmitted({ a: 1, "share own matched operator x": 2, "bias operator x": 3 })).toEqual({ a: 1 });
     // The committed hold-out snapshot: counted, never printed.
     const stored = accuracy.readSnapshots();
     const holdouts = Object.entries(stored.pending).filter(([k]) => accuracy.isHoldoutKey(k, stored.split));
     expect(holdouts.length).toBeGreaterThan(0);
-    const carrying = holdouts.filter(([, x]) => Object.keys(x.totals ?? {}).some((k) => k.startsWith("share own matched operator ") || k.startsWith("share own one-sided operator "))).length;
+    const carrying = holdouts.filter(([, x]) => Object.keys(x.totals ?? {}).some((k) => k.startsWith("share own matched operator ") || k.startsWith("share own one-sided operator ") || k.startsWith("bias operator "))).length;
     expect(carrying, "hold-out entries carrying an operator's own split: npm run snapshots:update").toBe(0);
     const dev = Object.entries(stored.pending).filter(([k]) => !accuracy.isHoldoutKey(k, stored.split));
     expect(dev.some(([, x]) => Object.keys(x.totals ?? {}).some((k) => k.startsWith("share own one-sided operator ")))).toBe(true);

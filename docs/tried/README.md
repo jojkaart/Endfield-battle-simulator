@@ -246,6 +246,9 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-04-first-in-frame-consumer-forced.diff](2026-12-04-first-in-frame-consumer-forced.diff): round 41 several
   targets, lead 3: the consumer first, then a forced reaction; development 86.5 → 86.4%, 7 / 8, hold-out level: not
   better than the consumer rule alone.
+- [2026-12-04-funnel-0014-combo-burst-before-damage.diff](2026-12-04-funnel-0014-combo-burst-before-damage.diff): round
+  43 operator bias: OBJ Arts Identifier's combo-burst team buff before the burst's damage, as wpn_funnel_0008's,
+  0016's and 0020's were made; no log has the weapon, and its buff's note reads the other way.
 - [2026-12-04-detached-hit-keeps-jump.diff](2026-12-04-detached-hit-keeps-jump.diff): round 43 (time gates): a
   detached hit launched before a kit jump doesn't drop it (replayCast's JUMPDROP check); development unchanged
   (f879's Laevatain lock only), hold-out 1 worse (plain 75.9 → 75.7%).

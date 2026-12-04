@@ -1,0 +1,165 @@
+// Round 43 ("operator bias"): per operator, the signed error of its matched landings over the development logs, in
+// total and per skill kind (packages/logs bias.ts operatorBias: counted ÷ logged − 1 over its own matched hits the check
+// can value; the snapshots' `bias operator <id>` key is the total), with the hits left out (a crit the log doesn't
+// give, a capped kill, a twin) per operator. Never a hold-out (devFixtures); the hold-outs' bias is measure's one
+// aggregate line.
+//
+//   node scripts/probes/bias/operator-bias.ts [--workers 4] [--operator <op>]… [--fights] [--from <rows.jsonl>] [ids…]
+//
+//   --workers n     fixtures on n worker threads (default 4); run under the lock for every log:
+//                   node scripts/with-lock.ts --name bias node scripts/probes/bias/operator-bias.ts
+//   --operator op   only the logs whose team has it, and only its lines (id or name; repeatable)
+//   --fights        per operator also each fight's bias (short id, total, per kind)
+//   --from file     no replay: the rows an earlier run wrote (scratch/bias/rows.jsonl), summarised again
+//   ids             only these development logs
+//
+// Prints per operator, ranked by |mean bias| × its mean share of a fight's logged total (what its bias weighs in a team
+// comparison): fights, hits valued, left out (crit / cap / twin), share, the bias's mean, median, spread (sd) and fights
+// beyond ±2%, then per skill kind (basic, battle, combo, ultimate, trigger, status, other) the mean over the fights with
+// that kind and the pooled bias (Σcounted ÷ Σlogged − 1). Writes scratch/bias/rows.jsonl (one row per operator-fight).
+// Ends with `EFSIM-DONE bias pass|fail` on stdout.
+
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { isMainThread, parentPort, Worker } from "node:worker_threads";
+import { loadGameData, operatorId } from "@efsim/data";
+import { BIAS_KINDS, biasPct, composeCheck, devFixtures, engineReport, operatorBias, readLogFixture, shortId, type BiasCell, type OperatorBias } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+/** One operator in one fight: its bias, its share of the fight's logged total (%), and whether the fight is several targets. */
+interface Row extends OperatorBias {
+  readonly fx: string;
+  readonly operator: string;
+  readonly share: number;
+  readonly several: boolean;
+}
+
+let gameData: ReturnType<typeof loadGameData> | undefined;
+
+function fixtureRows(file: string): Row[] {
+  const data = (gameData ??= loadGameData());
+  const fx = readLogFixture(file);
+  const c = composeCheck(data, fx);
+  const report = engineReport(c.data, fx, c.replay, c.byHit, c.verdicts);
+  const logged = report.totals.logged;
+  const bias = operatorBias(c.data, fx, report.totals, (h) => c.byHit.get(h)?.totalsCrit);
+  return Object.entries(bias).map(([operator, b]) => ({ fx: shortId(fx.id), operator, share: logged.damage ? (100 * (logged.perOperator[operator] ?? 0)) / logged.damage : 0, several: !!fx.severalTargets, ...b }));
+}
+
+const mean = (xs: readonly number[]) => (xs.length ? xs.reduce((a, x) => a + x, 0) / xs.length : null);
+const median = (xs: readonly number[]) => {
+  if (!xs.length) return null;
+  const v = [...xs].sort((a, b) => a - b);
+  const m = Math.floor(v.length / 2);
+  return v.length % 2 ? (v[m] as number) : ((v[m - 1] as number) + (v[m] as number)) / 2;
+};
+const sd = (xs: readonly number[]) => {
+  const m = mean(xs);
+  return m === null || xs.length < 2 ? null : Math.sqrt(xs.reduce((a, x) => a + (x - m) ** 2, 0) / (xs.length - 1));
+};
+const sgn = (x: number | null) => (x === null ? "-" : `${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(2)}%`);
+const pooled = (cells: readonly BiasCell[]) => {
+  const c = cells.reduce((a, x) => a + x.counted, 0);
+  const l = cells.reduce((a, x) => a + x.logged, 0);
+  return l > 0 ? 100 * (c / l - 1) : null;
+};
+
+function summary(rows: readonly Row[], names: (op: string) => string, opts: { readonly operators: readonly string[]; readonly fights: boolean }): string[] {
+  const byOp = new Map<string, Row[]>();
+  for (const r of rows) if (r.all.hits > 0 && (!opts.operators.length || opts.operators.includes(r.operator))) byOp.set(r.operator, [...(byOp.get(r.operator) ?? []), r]);
+  const ranked = [...byOp].map(([op, rs]) => {
+    const biases = rs.flatMap((r) => (biasPct(r.all) === null ? [] : [biasPct(r.all) as number]));
+    const share = mean(rs.map((r) => r.share)) ?? 0;
+    const m = mean(biases) ?? 0;
+    return { op, rs, biases, share, m, score: (Math.abs(m) * share) / 100 };
+  });
+  ranked.sort((a, b) => b.score - a.score);
+  const out = [
+    "Per operator over the development logs, ranked by |mean bias| × mean share (points of a fight's total its bias moves): the signed error of its matched landings (counted ÷ logged − 1; packages/logs bias.ts), the hits left out (crit the log doesn't give / capped kill / twin), then per skill kind the mean over the fights with it and the pooled bias.",
+    "",
+  ];
+  for (const { op, rs, biases, share, score } of ranked) {
+    const hits = rs.reduce((a, r) => a + r.all.hits, 0);
+    const left = (k: "crit" | "cap" | "twin") => rs.reduce((a, r) => a + r.leftOut[k], 0);
+    out.push(
+      `${names(op)}  score ${score.toFixed(2)}  fights ${rs.length}  hits ${hits}  left out ${left("crit")}/${left("cap")}/${left("twin")}  share ${share.toFixed(1)}%  bias mean ${sgn(mean(biases))} median ${sgn(median(biases))} sd ${sd(biases)?.toFixed(2) ?? "-"}  beyond ±2%: ${biases.filter((x) => Math.abs(x) > 2).length}  pooled ${sgn(pooled(rs.map((r) => r.all)))}`,
+    );
+    for (const k of BIAS_KINDS) {
+      const cells = rs.flatMap((r) => (r.kinds[k] ? [r.kinds[k] as BiasCell] : []));
+      if (!cells.length) continue;
+      const ks = cells.flatMap((c) => (biasPct(c) === null ? [] : [biasPct(c) as number]));
+      const kshare = cells.reduce((a, c) => a + c.logged, 0) / Math.max(1, rs.reduce((a, r) => a + r.all.logged, 0));
+      out.push(`    ${k.padEnd(8)} fights ${String(cells.length).padStart(3)}  hits ${String(cells.reduce((a, c) => a + c.hits, 0)).padStart(5)}  of its matched ${(100 * kshare).toFixed(0).padStart(3)}%  mean ${sgn(mean(ks)).padStart(8)}  median ${sgn(median(ks)).padStart(8)}  sd ${(sd(ks)?.toFixed(2) ?? "-").padStart(5)}  pooled ${sgn(pooled(cells)).padStart(8)}`);
+    }
+    if (opts.fights)
+      for (const r of [...rs].sort((a, b) => (biasPct(a.all) ?? 0) - (biasPct(b.all) ?? 0)))
+        out.push(`      ${r.fx}${r.several ? " (several targets)" : ""}  ${sgn(biasPct(r.all))}  share ${r.share.toFixed(1)}%  ${BIAS_KINDS.flatMap((k) => (r.kinds[k] ? [`${k} ${sgn(biasPct(r.kinds[k] as BiasCell))} (${(r.kinds[k] as BiasCell).hits})`] : [])).join("  ")}`);
+  }
+  const every = rows.filter((r) => r.all.hits > 0).flatMap((r) => (biasPct(r.all) === null ? [] : [biasPct(r.all) as number]));
+  out.push("", `Every operator-fight: ${every.length}, mean ${sgn(mean(every))}, median ${sgn(median(every))}, mean |bias| ${(mean(every.map(Math.abs)) ?? 0).toFixed(2)}%, beyond ±2%: ${every.filter((x) => Math.abs(x) > 2).length}`);
+  return out;
+}
+
+if (!isMainThread) {
+  parentPort?.on("message", (file: string) => {
+    try {
+      parentPort?.postMessage({ file, rows: fixtureRows(file) });
+    } catch (e) {
+      parentPort?.postMessage({ file, error: e instanceof Error ? `${e.message}\n${e.stack ?? ""}` : String(e) });
+    }
+  });
+} else if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
+  const args = process.argv.slice(2);
+  const valued = new Set(["--workers", "--operator", "--from"]);
+  const values = (flag: string) => args.flatMap((a, i) => (a === flag && args[i + 1] !== undefined ? [args[i + 1] as string] : []));
+  const workers = Number(values("--workers")[0] ?? 4);
+  const data = loadGameData();
+  const operators = values("--operator").map((op) => (/^chr_\d+_/.test(op) ? op : operatorId(data, op)));
+  const ids = args.filter((a, i) => !a.startsWith("--") && !valued.has(args[i - 1] ?? ""));
+  const names = (op: string) => `${data.operators[op]?.name ?? op} (${op})`;
+  const from = values("--from")[0];
+  let rows: Row[] = [];
+  let failed = 0;
+  if (from) rows = readFileSync(from, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as Row);
+  else {
+    const files = devFixtures({ ...(ids.length ? { ids } : {}), ...(operators.length ? { withOperators: operators } : {}) }).filter((f) => f.dir !== "multi").map((f) => f.file);
+    const queue = [...files];
+    const one = () =>
+      new Promise<void>((done) => {
+        const w = new Worker(new URL(import.meta.url));
+        const next = () => {
+          const f = queue.shift();
+          if (f === undefined) {
+            void w.terminate().then(() => done());
+            return;
+          }
+          w.postMessage(f);
+        };
+        w.on("message", (m: { file: string; error?: string; rows?: Row[] }) => {
+          if (m.error) {
+            failed++;
+            process.stderr.write(`${m.file}: ${m.error}\n`);
+          } else {
+            rows.push(...(m.rows ?? []));
+            process.stderr.write(`done ${m.file} (${files.length - queue.length}/${files.length})\n`);
+          }
+          next();
+        });
+        w.on("error", (e) => {
+          process.stderr.write(`worker: ${String(e)}\n`);
+          failed++;
+          done();
+        });
+        next();
+      });
+    await Promise.all(Array.from({ length: Math.max(1, Math.min(workers, files.length)) }, one));
+    rows = rows.sort((a, b) => a.fx.localeCompare(b.fx) || a.operator.localeCompare(b.operator));
+    const OUT = join(process.cwd(), "scratch", "bias");
+    mkdirSync(OUT, { recursive: true });
+    writeFileSync(join(OUT, "rows.jsonl"), rows.map((r) => JSON.stringify(r)).join("\n") + "\n");
+  }
+  process.stdout.write(summary(rows, names, { operators, fights: args.includes("--fights") }).join("\n") + "\n");
+  process.stdout.write(`EFSIM-DONE bias ${failed ? "fail" : "pass"}\n`);
+}

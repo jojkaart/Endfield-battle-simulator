@@ -44,7 +44,7 @@ compared with the engine's.
 
 | Logs | Fights | Hits matched | Mean fight-total error | Fights within ±5% |
 |---|---|---|---|---|
-| Development (debugged against) | 100 | 95.0% | 1.1% | 98 |
+| Development (debugged against) | 100 | 95.0% | 1.1% | 97 |
 | Hold-out (only ever measured) | 29 | 88.3% | 3.5% | 25 |
 
 - **Hold-outs:** these logs are never debugged, so their row is the honest
@@ -85,6 +85,12 @@ compared with the engine's.
   log check, and a damage-recording burst counts the stage's shield factors
   in its record (2026-12-03: Hard 18's fight +6.5 → +1.1%); simulations
   don't model the opening shield yet.
+- **Operator bias:** each operator's signed error on the hits it matches,
+  per fight (the scoreboard's Bias columns), so an operator the engine gets
+  high or low every time shows apart from noise; Arcane's burst-made weapon
+  debuffs now count on the burst's own hit (2026-12-04: her mean −1.2 →
+  −0.4%, every operator-fight's −0.3 → −0.1%, beyond ±2% 68 → 58; one
+  several-targets fight went outside ±5%).
 - **Combo windows:** Arcane's combo touch takes the element of the reaction
   that opened her window, unless she presses it at the reaction's own instant
   (within 10 frames), when it takes the infliction the reaction consumed
