@@ -225,22 +225,39 @@ export function replayCast(ctx: TimelineContext, state: TimelineState, operator:
     // battle skill on a Combusted enemy, its 31 → 118 jump past the plain path's 117 → 247, whose extra shot isn't
     // evidence against a jump the cast never plays: c7790d76a4f0's four JUMPDROP lines).
     const kept: PendingJump[] = [];
+    // The cast's planned jumps and what became of each (ReplayedJump.path: round 44, the round-43-time-gates report
+    // point 2: a JUMPDROP line said nothing of the path the cast took), and the records told after (record only).
+    const path: PlannedJump[] = [];
+    const told: { readonly to: "dropped" | "keptSkipped"; readonly j: PendingJump; readonly landings: readonly { readonly hitId: string; readonly frame: number }[] }[] = [];
     const contradicted = ofKind(st.scheduled, "jump").filter((j) => !j.end && ofCast(j, operator, index)).sort((a, b) => a.frame - b.frame).filter((j) => {
-      if (kept.some((k) => j.frame > k.frame && j.frame < k.frame + (k.to - k.from))) return false;
+      const plan = { frame: j.frame, from: j.from, to: j.to };
+      if (kept.some((k) => j.frame > k.frame && j.frame < k.frame + (k.to - k.from))) {
+        path.push({ ...plan, fate: "unreached", why: "in the part an earlier kept jump skips" });
+        return false;
+      }
       // A jump in the part a taken chance jump skips is never reached: the landings past it are that path's; as one in
       // the part a jump the landings took skips (landingPathJumps: Kay's 184 → 504 behind her combo's 0 → 185).
-      if ([...decided, ...byLanding].some((c) => c.taken && j.frame - frame >= c.at && j.frame - frame < c.to)) return false;
+      if ([...decided, ...byLanding].some((c) => c.taken && j.frame - frame >= c.at && j.frame - frame < c.to)) {
+        path.push({ ...plan, fate: "unreached", why: "in the part a taken chance or landing-path jump skips" });
+        return false;
+      }
       const target = j.frame + (j.to - j.from);
       const skipped = [...moved.keys()].filter((h) => h.frame >= j.frame && h.frame < target);
       const drop = skipped.length > 0 && skipped.every((h) => !(own.get(h.hitId) ?? []).some((x) => x.frame >= target));
       // Record only (the log check's JUMPDROP lines): which jump went, and the logged landings it would have skipped.
       const at = () => skipped.map((h) => ({ hitId: h.hitId, frame: (moved.get(h) as { frame: number }).frame }));
-      if (drop && opts.dropped) opts.dropped({ frame: j.frame, from: j.from, to: j.to }, at());
+      if (drop && opts.dropped) told.push({ to: "dropped", j, landings: at() });
       // Record only (BOTHPATHS lines): a jump kept with pinned landings in the part it skips, which land all the same.
-      if (!drop && skipped.length > 0 && opts.keptSkipped) opts.keptSkipped({ frame: j.frame, from: j.from, to: j.to }, at());
+      if (!drop && skipped.length > 0 && opts.keptSkipped) told.push({ to: "keptSkipped", j, landings: at() });
+      path.push({ ...plan, fate: drop ? "dropped" : "kept" });
       if (!drop) kept.push(j);
       return drop;
     });
+    // Each record with the cast's other planned jumps, in the order they were judged.
+    for (const x of told) {
+      const others = path.filter((p) => p.frame !== x.j.frame || p.from !== x.j.from || p.to !== x.j.to);
+      opts[x.to]?.({ frame: x.j.frame, from: x.j.from, to: x.j.to, path: others }, x.landings);
+    }
     const jumpedTo = new Set(contradicted.flatMap((j) => [...own.values()].flat().filter((h) => !moved.has(h) && h.frame >= j.frame + (j.to - j.from))));
     // A path the landings decided (landingPathJumps): the other paths' hits never come, though the cast's jumps that
     // would skip them don't run once another cast of the operator takes over and the cast keeps what's to come
@@ -401,6 +418,27 @@ function eventJumps(ctx: TimelineContext, st: TimelineState, operator: string, s
 }
 
 /** How a logged cast is replayed (replayCast). */
+/**
+ * A kit jump planned on a replayed cast and what became of it (replayCast): `kept` (taken on the way), `dropped` (its
+ * logged landings contradicted it: JUMPDROP), `unreached` (in the part an earlier kept jump, or a taken chance or
+ * landing-path jump, skips: never played, so no landing judges it; `why` says which).
+ */
+export interface PlannedJump {
+  readonly frame: number;
+  readonly from: number;
+  readonly to: number;
+  readonly fate: "kept" | "dropped" | "unreached";
+  readonly why?: string;
+}
+
+/** A jump replayCast tells of (ReplayCastOptions.dropped, keptSkipped): its frame, from and to, and the cast's other planned jumps (`path`). */
+export interface ReplayedJump {
+  readonly frame: number;
+  readonly from: number;
+  readonly to: number;
+  readonly path: readonly PlannedJump[];
+}
+
 export interface ReplayCastOptions {
   /** The operator's current skill keeps its hits still to come (the log shows them landing after this cast started). */
   readonly keepPrevious?: boolean;
@@ -429,14 +467,14 @@ export interface ReplayCastOptions {
    * frames). Record only: nothing the cast does depends on it (0c14-and-operator-curve report point 2: a shared key's
    * path read off an operator's odd ratio, the jump's drop silent).
    */
-  readonly dropped?: (jump: { readonly frame: number; readonly from: number; readonly to: number }, landings: readonly { readonly hitId: string; readonly frame: number }[]) => void;
+  readonly dropped?: (jump: ReplayedJump, landings: readonly { readonly hitId: string; readonly frame: number }[]) => void;
   /**
    * Told of each kit jump the cast keeps although pinned landings lie in the part it skips (their kit frames there):
    * pinned landings survive a jump (schedule.ts jumpCast), so they land beside the path the jump goes to, both paths'
    * hits in one cast (round 16, the slots-and-paths report point 1: Pogranichnik's combo landed six slashes, its bank
    * both paths' SP). Record only, as `dropped`.
    */
-  readonly keptSkipped?: (jump: { readonly frame: number; readonly from: number; readonly to: number }, landings: readonly { readonly hitId: string; readonly frame: number }[]) => void;
+  readonly keptSkipped?: (jump: ReplayedJump, landings: readonly { readonly hitId: string; readonly frame: number }[]) => void;
   /**
    * The outcome of the cast's chance jumps the log shows (chanceJumpsOf: by trigger id, taken or not), instead of a
    * roll: a taken one jumps at its frame, and the logged landings go to its path's hits (chancePathLandings). The log

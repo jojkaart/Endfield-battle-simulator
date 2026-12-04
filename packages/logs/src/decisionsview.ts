@@ -10,7 +10,7 @@
 // default readings and another (`--assume`), over one log or every one: a new replay rule's false positives in one
 // list before its first measure.
 
-import { FPS, parseReactionEvent, withCurveReading, type GameData, type LandedHit } from "@efsim/engine";
+import { FPS, parseReactionEvent, withCurveReading, type GameData, type LandedHit, type PlannedJump } from "@efsim/engine";
 import type { BuffReplay, MadeCast } from "./buffreplay.ts";
 
 import { batchOrder } from "./castassembly.ts";
@@ -196,7 +196,7 @@ export function replayDecisions(data: GameData, replay: BuffReplay, fx?: LogFixt
     // A kit jump the logged landings contradicted (drivers.ts replayCast `dropped`): the path the cast took is the log's.
     for (const j of m.dropped ?? []) {
       const at = j.landings.map((l) => `${l.hitId}@${s(msOf(l.frame))}`).join(", ");
-      out.push({ t: msOf(j.frame), kind: "JUMPDROP", operator: m.cast.operator, text: `${who(m.cast.operator)} ${shortSkill(m.skillId)} (made at ${s(msOf(m.frame))}): its jump ${j.from} → ${j.to} dropped, the logged landing(s) ${at} in the part it skips (a shared key's other path, or its condition read otherwise in the game)` });
+      out.push({ t: msOf(j.frame), kind: "JUMPDROP", operator: m.cast.operator, text: `${who(m.cast.operator)} ${shortSkill(m.skillId)} (made at ${s(msOf(m.frame))}): its jump ${j.from} → ${j.to} dropped, the logged landing(s) ${at} in the part it skips (a shared key's other path, or its condition read otherwise in the game)${pathWords(j.path)}` });
     }
     // A combo whose window an opener logged inside its own slow-down opened (replayrun.ts openerAhead).
     for (const o of m.openers ?? []) out.push({ t: msOf(m.frame), kind: "OPENER", operator: m.cast.operator, text: `${who(m.cast.operator)} ${shortSkill(m.skillId)} (made at ${s(msOf(m.frame))}): its combo window shut at the press, opened at ${s(msOf(o.frame))} inside its own slow-down: the press took that window (count ${o.count}${o.source ? `, ${o.source}` : ", no source"}; openerAhead)` });
@@ -208,7 +208,7 @@ export function replayDecisions(data: GameData, replay: BuffReplay, fx?: LogFixt
     // same, beside the path the jump goes to (round 16, slots-and-paths report point 1: six slashes for one combo).
     for (const j of m.keptSkipped ?? []) {
       const at = j.landings.map((l) => `${l.hitId}@${s(msOf(l.frame))}`).join(", ");
-      out.push({ t: msOf(j.frame), kind: "BOTHPATHS", operator: m.cast.operator, text: `${who(m.cast.operator)} ${shortSkill(m.skillId)} (made at ${s(msOf(m.frame))}): its jump ${j.from} → ${j.to} kept, yet the pinned landing(s) ${at} are in the part it skips and land too: both paths' hits in one cast (their SP, stacks and triggers twice)?` });
+      out.push({ t: msOf(j.frame), kind: "BOTHPATHS", operator: m.cast.operator, text: `${who(m.cast.operator)} ${shortSkill(m.skillId)} (made at ${s(msOf(m.frame))}): its jump ${j.from} → ${j.to} kept, yet the pinned landing(s) ${at} are in the part it skips and land too: both paths' hits in one cast (their SP, stacks and triggers twice)?${pathWords(j.path)}` });
     }
   }
   for (const x of replay.castFlags) {
@@ -216,6 +216,18 @@ export function replayDecisions(data: GameData, replay: BuffReplay, fx?: LogFixt
     out.push({ t: msOf(x.frame), kind, operator: x.cast.operator, text: x.kind === "cuts" ? `${who(x.cast.operator)} ${shortSkill(x.skillId)}: ${x.why}` : `${who(x.cast.operator)} ${shortSkill(x.skillId)} made against its kit: ${x.why}` });
   }
   return out.sort((a, b) => a.t - b.t || DECISION_KINDS.indexOf(a.kind) - DECISION_KINDS.indexOf(b.kind));
+}
+
+/**
+ * A JUMPDROP / BOTHPATHS line's path: the cast's other planned jumps and what became of each (drivers.ts PlannedJump:
+ * kept, dropped, unreached and why), "; the path: none other" where it had none. Round 44 (the round-43-time-gates
+ * report point 2: Wulfgard's dropped 117 → 247 sat behind the Combusted path's kept 31 → 118, found in the SkillData
+ * tree). Empty for a record from before it.
+ */
+export function pathWords(path: readonly PlannedJump[] | undefined): string {
+  if (!path) return "";
+  if (!path.length) return "; the cast's path: no other planned jump";
+  return `; the cast's path: ${path.map((p) => `${p.from} → ${p.to} ${p.fate}${p.why ? ` (${p.why})` : ""}`).join(", ")}`;
 }
 
 /** A decision line as `zmdlogs replay` and `zmdlogs decisions` print it (the tag padded to the views' column). */

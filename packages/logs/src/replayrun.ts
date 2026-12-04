@@ -7,7 +7,7 @@
 
 import {
   activeAt, advance, allActions, damageOptions, breakHold, breakHoldFrames, readingOf, holdWorld, pauseHold, ownHitsLanded, earliestStart, exclusiveUntil, startGateWords, Attr, setPoise, holdStagger, isStaggered, buffModifiers, createContext, refillPoise, skillAvailable, skillCosts, staggerFrames, FPS, init, replayCast, replayWindowCount, windowKey, kitHitEntries, parseReactionEvent,
-  type ActiveBuff, type GameData, type LandedHit, type Modifier, type SkillType, type TimelineContext, type TimelineScenario, type TimelineState,
+  type ActiveBuff, type GameData, type PlannedJump, type LandedHit, type Modifier, type SkillType, type TimelineContext, type TimelineScenario, type TimelineState,
 } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { awayWindows, enemyAwaySpans, KILL_EDGE_MS, killGaps, lastLifeKilled, openingAway, stageScaledKill } from "./enginecheck.ts";
@@ -1014,13 +1014,15 @@ export interface WindowOpener {
 /**
  * A kit jump of a replayed cast that its logged landings contradicted, which the engine dropped (drivers.ts replayCast
  * `dropped`): the jump (its frame, from and to on the cast's timeline) and the pinned landings in the part it would have
- * skipped. JUMPDROP lines (`zmdlogs replay`, `zmdlogs decisions`).
+ * skipped. JUMPDROP lines (`zmdlogs replay`, `zmdlogs decisions`). `path`: the cast's other planned jumps and what became
+ * of each (drivers.ts PlannedJump; round 44, the round-43-time-gates report point 2).
  */
 export interface JumpDrop {
   readonly frame: number;
   readonly from: number;
   readonly to: number;
   readonly landings: readonly { readonly hitId: string; readonly frame: number }[];
+  readonly path?: readonly PlannedJump[];
 }
 /**
  * A logged cast the kit allows none of its skills for at its frame in the replay (unloggedCasts), and the state before it;

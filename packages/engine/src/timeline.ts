@@ -20,7 +20,7 @@ export type { EnergyGrantOptions } from "./timeline/resources.ts";
 export { setPoise, refillPoise, holdStagger, staggerFrames } from "./timeline/resources.ts";
 export { breakHold, breakHoldFrames, comboExtraHold, comboOperatorCurveOf, comboOperatorHoldOf, cutAtResets, holdWorld, operatorHeldStops, pathSlowdowns, pauseHold } from "./timeline/clock.ts";
 export { COMBO_CURVE, COMBO_CURVES, curveReadingOf, curveScales, withCurveReading } from "./timeline/curves.ts";
-export { exclusiveUntil, earliestStart, enhancedBasic, ownHitsLanded, skillAvailable, startGateWords } from "./timeline/timing.ts";
+export { exclusiveUntil, earliestStart, enhancedBasic, lockOnSkill, ownHitsLanded, plannedAction, skillAvailable, startGateWords } from "./timeline/timing.ts";
 export { landingDamage, nextRandom, recomputeHit } from "./timeline/landing.ts";
 export { TEAMMATE_PAUSE_FRAMES } from "./timeline/teammates.ts";
 export { enrageModifiers, STAGE_CAST_SP_SOURCE, withStageCast } from "./timeline/stagerules.ts";
@@ -30,7 +30,7 @@ export { init, apply, canStartAt, pinAt, pinLanding, replayCast, replayEvent, re
 export type { RotationStates } from "./timeline/drivers.ts";
 export { chanceJumpsOf, hitLandingFrames, landingPathJumps, pathElapsed, pathLandings, pathTwin, skillPaths, skippedHits, takenPathLandings, type SkillPath } from "./timeline/paths.ts";
 export { SKILL_BUTTONS, buttonShows, buttonSkill, buttonSkills, diveOf, nextBasics, type SkillButton } from "./timeline/buttons.ts";
-export type { EventLanding, PinAt, ReplayCastOptions, TargetDeathOptions, TimelineResult, RunSpread } from "./timeline/drivers.ts";
+export type { EventLanding, PinAt, PlannedJump, ReplayCastOptions, ReplayedJump, TargetDeathOptions, TimelineResult, RunSpread } from "./timeline/drivers.ts";
 
 // State queries: read-only questions about a context or a state that drivers, reports and scratch scripts may ask
 // (what a skill costs, the team's SP at a frame, an operator's energy cap, combo windows, Stagger, a kit skill), so
