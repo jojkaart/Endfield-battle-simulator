@@ -4,9 +4,46 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 279 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 280 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-04: Round 42 agent B: per-target landing facts, join rules as a list, the own-stop rule named
+
+**Goal.** Friction round 42, agent B ("structure", base 3abe499, beside agent A, who does the round's paperwork):
+the round-41-several-targets report points 1–2, the round-41-tangtang report point 2 and the round-41-si-record
+report point 3. Every change had to preserve behaviour.
+
+**Done.**
+- **A landing's per-target facts in one record** (landing.ts, state.ts, damage.ts, enginecheck.ts). landHit's
+  other-target loop is now `landOnOthers`, which returns a `TargetLanding` per target (its statuses before the
+  hit's applications, what they consumed there). `withOtherTargets` joins them to the landing's record by its index in
+  TimelineState.hits, which replaces the lookup by identity. damage.ts `TARGET_SITUATION_KEYS` / `TargetSituation`
+  name a Situation's per-target fields. enginecheck.ts `atTargetSituation` applies a target's part in one place.
+  landHit's doc and docs/design/timeline.md "A landing's phases" list the phases in order.
+- **placeWith's join rules as a list** (joins.ts `JOIN_RULES`, modelled on twins.ts): same ultimate, channel,
+  cooldown, cooling, own uncuttable, remainder, and the first that holds takes the landing. PlacedJoin.rule names the
+  rule and `by` is unchanged. With `--choices`, a cast that opened records the channel rule's failed conditions
+  (NotJoined.failed, the same words as before) and every other rule within its reach (NotJoined.rules, "other rules: …").
+- **The own-stop rule named** (logcasts.ts heldStart, clock.ts slowDown's comment, tests/placement-cases.test.ts).
+  heldStart's doc names how the placement and the timeline disagree. heldStart's new `own` argument gives the
+  timeline's answer, but no caller passes it. The test pins both answers at dbae (5.03 s against the replay's
+  5.70 s) and the in-turn moves at e82d, fc63 and 1d91.
+
+**Checks.** `identity.ts --base 3abe499`: everything the same, the hold-outs included (a count). `cli-ab 3abe499
+--placement --summary`: the placement of every log (100) is the same. team-ab: every team's own fight is the same.
+Smoke passed. snapshots:update: "No log's verdicts moved", and the snapshots and docs/accuracy.md didn't change.
+
+**Decisions.** The report's `landOnOthers` before the record would change the order of phases. The other targets
+read buffs and stacks that the first target's late phase leaves. So the loop keeps its place, and the record is
+completed at its index. The join rules' order puts the channel's rule before the exceptions (cooling, own uncuttable).
+With cooling first, every ordinary combo join was credited to the cooling rule while `by` stayed the same, and the
+placement summary didn't show it (only `cli-ab -- zmdlogs casts c28e --joins` did).
+
+**Held back.** The situation's `enemy` per target too (the report's wholesale form). On the six several-targets
+logs no verdict moved. It is an accuracy change: docs/tried/2026-12-04-target-situation-enemy.diff. One rule for the
+placement and the timeline moves the placement, so it goes on the next backlog's accuracy list (round 41's try:
+docs/tried/2026-12-04-ultimate-event-press-over-hit.diff).
 
 ## 2026-12-04: Round 41 several targets: f574's slots, kill twin and other targets' triggers; a consumption per target
 
@@ -375,48 +412,3 @@ move made again. cli-ab can't compare two refusals or a view printing its run ti
 
 Checks: `node scripts/identity.ts --base b5f93e4`: a move (0 of 100 development logs, hold-outs 0 of 29, a count).
 After the merge of main (098b5d4): snapshots:update and premerge, results in the hand-back.
-
-## 2026-12-04: Friction round 36, agent B: log-check readers and placement records
-
-**Goal.** Agent B of friction round 36 (base b5f93e4; agent A did scripts, the queue and the paperwork). Ten
-points from round 35-friction-b and the round-38 several-targets, slow-downs, stages and window-element reports.
-Every change had to be behaviour-preserving.
-
-**Done.**
-
-- **Whiff verdict.** onesided.ts ownEffects / whiffVerdict, shown by `zmdlogs totals --whiffs` (round 38's hand
-  tabulation reproduced). The view reads:
-  - a several-targets fight's Stagger against a fresh target's full bar;
-  - an untestable "not seen".
-- **Check value.** One accessor for a landing's check value, enginecheck.ts landingCheckValue, plus
-  `TotalsComparison.recordedValues`. `zmdlogs record` prints a burst's totals value. tests/landing-value-readers.test.ts
-  allowlists every `.exact` reader.
-- **Leave-out.** A damage-only leave-out: fight-opening reading `damage`, totalsLeaveOuts, `TotalsComparison.leftOut`.
-- **Probe options.** ReplayOptions.probe (ReplayProbe: cutCasts, orderAt), forwarded whole.
-- **Held start.** The placement's held start reads combo-operator-hold through clock.ts operatorHeldStops (a
-  checkReaders entry). It leaves the default unchanged.
-- **Logged press.** LoggedCast.pressedAt flows to castSkill's CastSkillOptions, which reads nothing of it yet.
-- **Windows view.** `replay --windows <op> --json|--all` gives windowsview.ts WindowPress records.
-- **Buff carriers.** targets.ts enemyBuffCarriers, shown by `zmdlogs targets --carriers`.
-- **Stage loaders.** The stageRules.ts loaders return StageLoad { rules, notRead } through readEach. A refused entry
-  is left out, so the build goes on, and `gamedata enemy` and the census print it.
-- **Test builder.** tests/helpers/placement.ts twinContext, whose defaults hold no rule.
-
-**Checks.**
-
-- Identity at b5f93e4: the same (100 development logs, the hold-outs a count, the compiled data).
-- `npm run smoke`: pass.
-- team-ab: every team's own fight the same.
-- snapshots:update: no log's verdicts moved.
-
-**Decisions.**
-
-- owneffects.ts became the tail of onesided.ts. A new module needs a family in scripts/lead-files.ts, agent A's file
-  this round; see this round's friction report b.
-- The CLI options went in one hunk per branch, as agent A's backlog point 1 asks.
-
-**Left for the accuracy list.** Each is a measure, not done here:
-
-- the fight-opening `damage` reading;
-- the combo-operator-hold readings now that the placement reads them;
-- a "logged press" window rule over CastSkillOptions.pressedAt.
