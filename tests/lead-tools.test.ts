@@ -3,9 +3,24 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { oneSidedRanking, type OneSided } from "@efsim/logs";
-import { leadMentions, leadVerdict } from "../scripts/lead-status.ts";
+import { leadMentions, leadTests, leadVerdict } from "../scripts/lead-status.ts";
 
 describe("scripts/lead-status.ts", () => {
+  it("names the test lines citing a lead, those marked a live lead first (round 36, the round-38-stages report point 4)", () => {
+    const files = [
+      { path: "tests/a.test.ts", text: ["it(\"reads quillstack\", () => {", "  expect(read).toBe(\"quillstack 3\");", "});"].join("\n") },
+      { path: "tests/b.test.ts", text: ["  // a live lead: quillstack (fails when it is fixed)", "  expect(x).toContain(\"quillstack\");", "  it(\"c0de's combo at 19.30 s\", () => {});"].join("\n") },
+    ];
+    expect(leadTests(files, "quillstack").map((t) => [t.file, t.line, t.live])).toEqual([
+      ["tests/b.test.ts", 1, true],
+      ["tests/b.test.ts", 2, true],
+      ["tests/a.test.ts", 1, false],
+      ["tests/a.test.ts", 2, false],
+    ]);
+    expect(leadTests(files, "c0de@19.30").map((t) => t.line)).toEqual([3]);
+    expect(leadTests(files, "c0de@19.3")).toEqual([]);
+  });
+
   const doc = [
     "# Open problems",
     "",

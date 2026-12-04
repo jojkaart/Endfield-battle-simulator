@@ -49,10 +49,13 @@ combo-openers report point 3: a lead read as "re-place the landing" was
 fixed in the replay's makeCast; `node scripts/lead-files.ts <term>`
 counts a theme's earlier fixes by family). A test that pins a view's
 words on a live lead names it in a comment ("a live lead: fails when it
-is fixed", with its fixture and time), so `rg -l '<fixture> <time>'
-tests` finds it before a fix's premerge (round 24, the combo-windows
-report point 5); a wording test takes a settled or a synthetic case
-where it can.
+is fixed", with its fixture and time, or a lead with neither, a stage
+param or a game id, by its key: "a live lead: shieldstack"), so `node
+scripts/lead-status.ts <lead>` names it (its "tests citing it" lines,
+LIVE first) before a fix's premerge (round 24, the combo-windows report
+point 5; round 36, the round-38-stages report point 4: a stage param's
+test was found only by `vitest related`); a wording test takes a settled
+or a synthetic case where it can.
 
 A candidate about the log's listing ("the log lists X five times, the
 engine has two") names the neighbour hit that would rule it out, and is

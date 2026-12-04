@@ -10,10 +10,13 @@
 //   open": round 24, the placement-paths report point 4, `8f32@38.50` read "fixed" off "Diagnosed, not fixed"), BOTH
 //   where it says both (a fixed case with a "Still possible" part: the sentences that say each are printed), then one
 //   verdict: open in every mention, fixed in every one, or both (a section left stale: shrink it to one line naming the
-//   journal entry, as CLAUDE.md asks). Reads only that file.
+//   journal entry, as CLAUDE.md asks). Then the tests under tests/ (not tests/snapshots/) whose lines cite the lead,
+//   the same matcher per line, LIVE where the line or one beside it says "a live lead" (round 36, the round-38-stages
+//   report point 4: tests/stage-reads.test.ts pinned Tower 19's `shieldstack 3`, the lead itself, and only a 20-minute
+//   `vitest related` found it once the lead was fixed): the tests a fix of it will break, before its first run.
 
-import { readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { printHelp } from "./usage.ts";
 
@@ -98,12 +101,54 @@ export function leadVerdict(mentions: readonly LeadMention[]): string {
   return `BOTH: ${fixed} of ${mentions.length} mention(s) say fixed${both ? `, ${both} say fixed with a part still open (a "Still possible", a "not fixed")` : ""} and ${mentions.length - fixed - both} don't: a stale section, or a case with an open part; read them before briefing`;
 }
 
+/** A test line citing a lead: its file, line number and text; `live` where it or a line beside it says "a live lead". */
+export interface LeadTestLine {
+  readonly file: string;
+  readonly line: number;
+  readonly text: string;
+  readonly live: boolean;
+}
+
+/** The lines of `files` (path → text) a lead names, by leadMatcher per line, the LIVE ones first. */
+export function leadTests(files: readonly { readonly path: string; readonly text: string }[], lead: string): LeadTestLine[] {
+  const matches = leadMatcher(lead);
+  const out: LeadTestLine[] = [];
+  for (const f of files) {
+    const lines = f.text.split("\n");
+    lines.forEach((l, i) => {
+      if (!matches(l)) return;
+      const live = lines.slice(Math.max(0, i - 1), i + 2).some((x) => /\blive lead\b/i.test(x));
+      out.push({ file: f.path, line: i + 1, text: l.trim(), live });
+    });
+  }
+  return [...out.filter((t) => t.live), ...out.filter((t) => !t.live)];
+}
+
+/** The test files under tests/ (tests/snapshots/ aside: generated), relative to the root, with their text. */
+function testFiles(): { path: string; text: string }[] {
+  const out: { path: string; text: string }[] = [];
+  const walk = (dir: string) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const p = join(dir, e.name);
+      if (e.isDirectory()) {
+        if (e.name !== "snapshots") walk(p);
+      } else if (e.name.endsWith(".ts")) out.push({ path: relative(ROOT, p), text: readFileSync(p, "utf8") });
+    }
+  };
+  walk(join(ROOT, "tests"));
+  return out.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+/** How many test lines a lead's report prints (the LIVE ones first; the count says how many more). */
+const TEST_LINES_SHOWN = 10;
+
 function main(argv: readonly string[]): number {
   if (!argv.length) {
     process.stderr.write("usage: node scripts/lead-status.ts <lead>…   (f879@95.10, f879, or words; the header has more)\n");
     return 2;
   }
   const text = readFileSync(OPEN_PROBLEMS, "utf8");
+  const tests = testFiles();
   for (const lead of argv) {
     const ms = leadMentions(text, lead);
     process.stdout.write(`${lead}: ${leadVerdict(ms)}\n`);
@@ -111,6 +156,11 @@ function main(argv: readonly string[]): number {
       process.stdout.write(`  ${m.state === "fixed" ? "FIXED" : m.state === "both" ? "BOTH " : "OPEN "} line ${m.line} (${m.section}): ${m.text.slice(0, 220)}${m.text.length > 220 ? "…" : ""}\n`);
       if (m.openPart) process.stdout.write(`        open part: ${m.openPart.slice(0, 220)}${m.openPart.length > 220 ? "…" : ""}\n`);
     }
+    const cited = leadTests(tests, lead);
+    const live = cited.filter((t) => t.live).length;
+    process.stdout.write(`  tests citing it: ${cited.length ? `${cited.length} line(s) in ${new Set(cited.map((t) => t.file)).size} file(s), ${live} marked "a live lead" (a fix of the lead breaks those: update them in its commit)` : "none"}\n`);
+    for (const t of cited.slice(0, TEST_LINES_SHOWN)) process.stdout.write(`    ${t.live ? "LIVE " : "     "}${t.file}:${t.line}: ${t.text.slice(0, 160)}${t.text.length > 160 ? "…" : ""}\n`);
+    if (cited.length > TEST_LINES_SHOWN) process.stdout.write(`    … ${cited.length - TEST_LINES_SHOWN} more\n`);
   }
   return 0;
 }
