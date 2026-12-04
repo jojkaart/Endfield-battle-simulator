@@ -21,7 +21,7 @@
 // file is the one named here.
 
 import {
-  activeAt, advance, readingOf, LINK_FRAMES, skillCosts, spAt, spCostAt, parseReactionEvent, effectiveKit, FPS, reaches,
+  activeAt, advance, readingOf, LINK_FRAMES, maxEnergy, skillCosts, spAt, spCostAt, parseReactionEvent, effectiveKit, FPS, reaches,
   type EventLanding, type GameData, type LandedHit, type LandingInputs, type Modifier, type OperatorKit, type ReactionRecord, type RollRecord, type SkillType, type TargetDeathOptions, type TimelineScenario, type TimelineState,
 } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
@@ -223,6 +223,8 @@ export interface BuffReplay {
    * above (resourcesview.ts). Absent: no run (or a fake).
    */
   readonly ultimates?: readonly UltimateEnergy[];
+  /** An operator's ultimate energy bar (resources.ts maxEnergy: its highest ultimate cost) in the replay's context; absent on a fake (energyview.ts then prints no cap). */
+  energyCap?(operator: string): number;
   /** The reaction levels the log shows that this replay was made with (ReplayOptions.reactionLevels; lostfacts.ts reads them). */
   readonly reactionLevels: NonNullable<TimelineScenario["loggedReactionLevels"]>;
   /** The landings' crits the check's pairing gave the final run (critPairs; TimelineScenario.pairedCrits; lostfacts.ts reads a status landing's there). */
@@ -886,7 +888,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
       const lack = spCostAt(main.ctx, m.pre, m.c.operator, skillCosts(main.ctx, m.c.operator, m.skillId, m.f), m.f) - spAt(m.pre, m.f);
       return lack > 1e-6 ? [{ frame: m.f, operator: m.c.operator, skillId: m.skillId, sp: lack }] : [];
     }) : [],
-    ...(main ? { ultimates: ultimateEnergies(main) } : {}),
+    ...(main ? { ultimates: ultimateEnergies(main), energyCap: (operator: string) => maxEnergy(main.ctx, operator) } : {}),
     brokenAt,
     statusInputs(hit) {
       return statusRead.get(hit) ?? null;

@@ -48,11 +48,17 @@ const replay = subcommand({
                                           couldn't pay, by how much
                 [--sp --summary]          Over fixtures (ids) or --all instead: per fight, the TOPUP casts and the
                                           SP they lacked, and a total line
+                [--energy]                Ultimate energy (ENERGY lines): each grant with its operator and source
+                                          (the team's natural SP spent, its own hits, a kit trigger:
+                                          TimelineState.energyGained), the bar after and what a full bar lost; each
+                                          grant a block dropped (an ultimate's block, a blocksEnergy buff: which);
+                                          each spend (an ultimate's, "short by" where the bar lacked its cost; a kit
+                                          action emptying the bar)
                 [--assume <id>=<reading>] Under another reading of an open assumption, as check's
                 [--from s] [--to s]       Only this window; --operator: only these operators
 `,
   // --all, --json as zmdlogs' shared ones (other views read them too).
-  options: { "against-lanes": { type: "boolean", default: false }, "against-starts": { type: "string" }, all: { type: "boolean", default: false }, from: { type: "string" }, json: { type: "boolean", default: false }, "kit-buff": { type: "string", multiple: true, default: [] }, sp: { type: "boolean", default: false }, stops: { type: "boolean", default: false }, summary: { type: "boolean", default: false }, targets: { type: "boolean", default: false }, to: { type: "string" }, "trace-buff": { type: "string", multiple: true, default: [] }, "trace-stack": { type: "string", multiple: true, default: [] }, "trace-trigger": { type: "string", multiple: true, default: [] }, windows: { type: "string", multiple: true, default: [] } },
+  options: { "against-lanes": { type: "boolean", default: false }, "against-starts": { type: "string" }, all: { type: "boolean", default: false }, from: { type: "string" }, json: { type: "boolean", default: false }, "kit-buff": { type: "string", multiple: true, default: [] }, energy: { type: "boolean", default: false }, sp: { type: "boolean", default: false }, stops: { type: "boolean", default: false }, summary: { type: "boolean", default: false }, targets: { type: "boolean", default: false }, to: { type: "string" }, "trace-buff": { type: "string", multiple: true, default: [] }, "trace-stack": { type: "string", multiple: true, default: [] }, "trace-trigger": { type: "string", multiple: true, default: [] }, windows: { type: "string", multiple: true, default: [] } },
   run: ({ values, args, data, assume, operators, progress }) => {
     const [arg] = args;
     // `--trace-stack owner:stack`, the owner by id or name.
@@ -88,7 +94,7 @@ const replay = subcommand({
     // An owner given by its name ("Zhuang Fangyi:suit_expend_spell01.spell_dmg"): its id (clockview.ts kitBuffKey).
     const keyed = (xs: readonly string[]) => xs.map((x) => kitBuffKey(data(), x));
     if (values["against-starts"] !== undefined && !values["trace-trigger"].length) throw new Error("zmdlogs replay --against-starts <regex> goes with --trace-trigger <owner:id> (the trigger whose firings make the game buff)");
-    return replayReport(data(), fx, { ...filter, ...(values["against-starts"] !== undefined ? { againstStarts: new RegExp(values["against-starts"]) } : {}), buffs: keyed(values["kit-buff"]), trace: [...keyed(values["trace-buff"]), ...values["trace-trigger"].map((x) => `trigger:${x}`), ...values["trace-stack"].map((x) => `stack:${stackSpec(x)}`)], assume, stops: values.stops, sp: values.sp, againstLanes: values["against-lanes"], windows: values.windows.map((o) => operatorNamed(data(), o)), targets: values.targets });
+    return replayReport(data(), fx, { ...filter, ...(values["against-starts"] !== undefined ? { againstStarts: new RegExp(values["against-starts"]) } : {}), buffs: keyed(values["kit-buff"]), trace: [...keyed(values["trace-buff"]), ...values["trace-trigger"].map((x) => `trigger:${x}`), ...values["trace-stack"].map((x) => `stack:${stackSpec(x)}`)], assume, stops: values.stops, sp: values.sp, energy: values.energy, againstLanes: values["against-lanes"], windows: values.windows.map((o) => operatorNamed(data(), o)), targets: values.targets });
   },
 });
 

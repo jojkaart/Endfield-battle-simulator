@@ -48,6 +48,7 @@ function initialState(ctx: TimelineContext): TimelineState {
     energyBlockedUntil: {},
     energyOverflow: {},
     energyGained: {},
+    energyBlocked: {},
     energySpent: {},
     spOverflow: 0,
     spGained: {},

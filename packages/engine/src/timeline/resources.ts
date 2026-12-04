@@ -189,19 +189,38 @@ export interface EnergyGrantOptions {
   readonly ignoreEfficiency?: boolean;
   /** useUspRecoverTag: given even while the operator's energy gain is blocked. */
   readonly ignoreBlock?: boolean;
-  /** Where it comes from, for the statistic TimelineState.energyGained (default `kit`). */
+  /** Where it comes from, for the statistics TimelineState.energyGained and energyBlocked (default `kit`). */
   readonly source?: string;
 }
 
+/**
+ * Whether an operator's energy gain is blocked at a frame (gainEnergy): an ultimate's block (TimelineState
+ * energyBlockedUntil, `> frame`) or a buff of its own that `blocksEnergy` (Arcane's gloompurge_arcana).
+ */
+export function energyBlockedAt(st: Pick<TimelineState, "energyBlockedUntil" | "buffs">, operator: string, frame: number): boolean {
+  return (st.energyBlockedUntil[operator] ?? -1) > frame || st.buffs.some((b) => b.blocksEnergy && b.owner === operator && activeAt(b, frame));
+}
+
+/**
+ * Grant an operator ultimate energy: scaled by its Ultimate Gain Efficiency (unless ignoreEfficiency), capped at its
+ * bar (the rest is TimelineState.energyOverflow), counted by source (energyGained). A grant while its gain is blocked
+ * (energyBlockedAt, unless ignoreBlock) gives nothing and is counted, as it would have reached the bar, in
+ * energyBlocked (round 44, the round-43-resources report point 1: a block that runs too long showed only as a gain
+ * missing from a probe's sums).
+ */
 export function gainEnergy(ctx: TimelineContext, st: TimelineState, operator: string, amount: number, frame: number, opts: EnergyGrantOptions = {}): TimelineState {
-  const blocked = (st.energyBlockedUntil[operator] ?? -1) > frame || st.buffs.some((b) => b.blocksEnergy && b.owner === operator && activeAt(b, frame));
-  if (amount <= 0 || (!opts.ignoreBlock && blocked)) return st;
+  if (amount <= 0) return st;
+  const blocked = !opts.ignoreBlock && energyBlockedAt(st, operator, frame);
   const panel = panelAt(ctx, operator, frame);
   const efficiency = opts.ignoreEfficiency ? 1 : attrTotal(ctx, panel, Attr.UltimateSpGainScalar) + buffAttr(st.buffs, operator, frame, Attr.UltimateSpGainScalar, panel.attrs[Attr.UltimateSpGainScalar]);
+  const source = opts.source ?? "kit";
+  if (blocked) {
+    const was = st.energyBlocked[operator] ?? {};
+    return { ...st, energyBlocked: { ...st.energyBlocked, [operator]: { ...was, [source]: (was[source] ?? 0) + amount * efficiency } } };
+  }
   const now = st.energy[operator] ?? 0;
   const cap = maxEnergy(ctx, operator);
   const lost = now + amount * efficiency - cap;
-  const source = opts.source ?? "kit";
   const own = st.energyGained[operator] ?? {};
   const next = { ...st, energy: { ...st.energy, [operator]: Math.min(cap, now + amount * efficiency) }, energyGained: { ...st.energyGained, [operator]: { ...own, [source]: (own[source] ?? 0) + amount * efficiency } } };
   return lost > 0 ? { ...next, energyOverflow: { ...st.energyOverflow, [operator]: (st.energyOverflow[operator] ?? 0) + lost } } : next;

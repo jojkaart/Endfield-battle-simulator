@@ -111,3 +111,16 @@ describe("efsim kit: costs (round 24)", () => {
     expect(kitView(data, "Si", /attack5$/)).not.toMatch(/costs at level/);
   });
 });
+
+describe("efsim kit: energy (round 44)", () => {
+  // The round-43-resources report point 2: Arcane's bar took the kit JSON and a grep for blocksEnergy.
+  it("prints a skill's energy grants, its team energy and block, the triggers on it, and the buffs that block energy", () => {
+    expect(kitView(data, "Arcane", /combo_skill$/)).toMatch(/^ {6}energy: its hits touch usp \(10 at level 12\) \(source `hits`/m);
+    expect(kitView(data, "Arcane", /combo_skill$/)).toMatch(/touch .*; energy "usp"/);
+    expect(kitView(data, "Arcane", /normal_skill$/)).toMatch(/^ {6}energy: its SP cost's natural part ×0\.065 to each teammate/m);
+    expect(kitView(data, "Arcane", /ultimate_skill$/)).toMatch(/energy: blocks its operator's gain for [\d.]+ s after the cast \(energyBlockSeconds\); trigger cluster_strike \+0\.5 × the bar, not scaled by Ultimate Gain Efficiency, given through a block/);
+    expect(kitView(data, "Arcane")).toMatch(/^ {2}gloompurge_arcana .*, blocks its owner's energy gain while active \(blocksEnergy\)$/m);
+    // A basic attack gives no energy of its own.
+    expect(kitView(data, "Si", /attack5$/)).not.toMatch(/ {6}energy:/);
+  });
+});

@@ -721,6 +721,7 @@ const STATE_KEY: KeyRules<TimelineState> = {
   energyBlockedUntil: (e, env) => entries(e, (f) => f > env.frame),
   energyOverflow: "a statistic (energy lost to a full bar): nothing in the fight reads it",
   energyGained: "a statistic (energy gained by source, for the rules' diagnosis): nothing in the fight reads it",
+  energyBlocked: "a statistic (energy a blocked gain would have given, for the log replay's views): nothing in the fight reads it",
   energySpent: "a statistic (energy taken from the bar): nothing in the fight reads it",
   spOverflow: "a statistic (SP granted past the cap): nothing in the fight reads it",
   spGained: "a statistic (SP granted by operator and source, for the log replay's views): nothing in the fight reads it",
