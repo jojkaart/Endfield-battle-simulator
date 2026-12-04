@@ -44,7 +44,7 @@ compared with the engine's.
 
 | Logs | Fights | Hits matched | Mean fight-total error | Fights within ±5% |
 |---|---|---|---|---|
-| Development (debugged against) | 100 | 95.0% | 1.1% | 97 |
+| Development (debugged against) | 100 | 95.5% | 1.1% | 97 |
 | Hold-out (only ever measured) | 29 | 88.3% | 3.5% | 25 |
 
 - **Hold-outs:** these logs are never debugged, so their row is the honest
