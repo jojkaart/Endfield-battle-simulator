@@ -4,15 +4,63 @@
 // without such rules: nothing changes, and the state keeps no first element. Its team buff (EnemyData.teamBuff, round
 // 36: Tower 25's): a DMG bonus for one skill type in every hit's modifiers (stage.ts stageTeamModifiers, added by
 // context.ts createContext), and at every cast
-// of a skill type the team SP and a cooldown layer (actions.ts runTriggers, before the kits' triggers on the cast).
+// of a skill type the team SP and a cooldown layer (actions.ts runTriggers, before the kits' triggers on the cast). Its
+// enrage (EnemyData.enrage, round 39: Hard 18's Skydrummer): where the scenario casts it (an enemy action `enrage`),
+// the calm shield from the fight's start, the skill's absorb window and the enraged shield to its count's end or a
+// Stagger break, as a multiplicative modifier on every damage it takes (situation.ts damageOptions; the log check's
+// replay casts none: the fixture's stageFactors entry gives its windows, packages/logs stage.ts stageFactorsOf).
 
 import type { ArtsElement } from "../reactions.ts";
 import type { EnemyStatus, StatusEvent } from "../status.ts";
 import type { BattleEvent } from "../events.ts";
 import type { ActiveBuff } from "../buffs.ts";
-import { applyStageRules } from "../stage.ts";
+import { applyStageRules, enrageEnd } from "../stage.ts";
+import { ELEMENTS } from "../attributes.ts";
+import type { Modifier } from "../effects.ts";
+import { EngineError } from "../errors.ts";
 import type { TimelineContext, TimelineState } from "./state.ts";
 import { gainSp, rebaseCooldowns } from "./resources.ts";
+
+/** Whether the scenario casts the enemy's enrage (an enemy action `enrage`): the calm shield holds from the start then. */
+function castsEnrage(ctx: TimelineContext): boolean {
+  return (ctx.scenario.enemyActions ?? []).some((a) => a.kind === "enrage");
+}
+
+/** The enemy casting its enrage skill at a frame (an enemy action `enrage`); an enemy without one is an error. */
+export function enrageCast(ctx: TimelineContext, st: TimelineState, frame: number): TimelineState {
+  if (!ctx.enemy.enrage) throw new EngineError(`${ctx.enemy.id} has no enrage skill (EnemyData.enrage): an enemy action \`enrage\` needs one`);
+  return { ...st, enrage: { casts: [...(st.enrage?.casts ?? []), frame], breaks: st.enrage?.breaks ?? [] } };
+}
+
+/**
+ * The damage-taken factor of a boss's enrage at a frame (EnemyData.enrage), as multiplicative modifiers per element
+ * its shields cover (every one but Ether on Hard 18), or none where the scenario casts no enrage. The calm shield from
+ * the fight's start to the first cast's switch frame; each cast's absorb factor over its frames; each cast's enraged
+ * shield from its switch to its count's end (engine stage.ts enrageEnd over the reactions so far, the phase the casts
+ * before it: no Vortex, which only the boss's hits on the controlled operator make) or the first Stagger break after
+ * its switch. The calm shield doesn't come back (8915's hits read ×1 after the enraged shield's end).
+ */
+export function enrageModifiers(ctx: TimelineContext, st: TimelineState, frame: number): Modifier[] {
+  const e = ctx.enemy.enrage;
+  if (!e || !castsEnrage(ctx)) return [];
+  const casts = st.enrage?.casts ?? [];
+  const factors = Object.fromEntries(ELEMENTS.map((el) => [el, 1])) as Record<(typeof ELEMENTS)[number], number>;
+  const times = (taken: Readonly<Record<(typeof ELEMENTS)[number], number>>) => {
+    for (const el of ELEMENTS) factors[el] *= taken[el];
+  };
+  const first = casts[0];
+  if (first === undefined || frame < first + e.switchFrame) times(e.calm.damageTaken);
+  casts.forEach((c, i) => {
+    // The absorb buff's product-zone scale takes every damage (no element condition).
+    if (frame >= c + e.absorb.from && frame < c + e.absorb.to) for (const el of ELEMENTS) factors[el] *= e.absorb.factor;
+    if (frame < c + e.switchFrame) return;
+    const counted = enrageEnd(e, c, st.reactions, i);
+    const broken = e.enraged.endsAtBreak ? (st.enrage?.breaks ?? []).find((b) => b >= c + e.switchFrame) : undefined;
+    const end = Math.min(counted ?? Infinity, broken ?? Infinity);
+    if (frame < end) times(e.enraged.damageTaken);
+  });
+  return ELEMENTS.filter((el) => factors[el] !== 1).map((el) => ({ zone: "multiplicative", value: factors[el] - 1, element: el, source: `enrage ${e.skill} ×${Math.round(factors[el] * 1e6) / 1e6}` }));
+}
 
 /** The SP grant's source in TimelineState.spGained (the log replay's `replay --sp` view). */
 export const STAGE_SP_SOURCE = "stage status rules";
