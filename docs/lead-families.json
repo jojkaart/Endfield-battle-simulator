@@ -138,7 +138,8 @@
       "packages/cli/src/commands/zmdlogs/replay.ts",
       "packages/cli/src/commands/zmdlogs/totals.ts",
       "packages/cli/src/commands/zmdlogs/scales.ts",
-      "packages/cli/src/commands/zmdlogs/findscales.ts"
+      "packages/cli/src/commands/zmdlogs/findscales.ts",
+      "packages/cli/src/commands/zmdlogs/refresh.ts"
     ],
     "import": [
       "packages/logs/src/zmdlogs.ts",

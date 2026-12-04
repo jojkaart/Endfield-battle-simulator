@@ -22,7 +22,6 @@ import {
   operatorNamed,
   rawDir,
   readDevFixture,
-  refreshFromDetail,
   readLogFixture,
   severalTargetsLines,
   severalTargetsScreen,
@@ -81,12 +80,7 @@ ${usageOf("screen")}  efsim zmdlogs import <battle id>        Turn a ZMDLogs bat
                                           (e.g. control-immunity=bosses; repeatable; scripts/measure.ts --assume for
                                           every log)
 ${usageOf("timing")}  efsim zmdlogs reactions <fixture.json>  Replay the kits' inflictions; compare bursts and reactions
-${usageOf("clocks")}${usageOf("placement")}${usageOf("statuses")}${usageOf("bursts")}  efsim zmdlogs refresh <fixture.json>    Add what the battle's detail records that an older import lacks
-                                          (casts without damage, each hit's Stagger and its credited skill,
-                                          buff effects' giver and start): from the raw cache, else fetched
-                                          once; writes nothing when the detail's hits differ from the fixture's
-                [--detail file]           Use an already downloaded /api/battles/<id> response
-${usageOf("fit-build")}${usageOf("offsets")}${usageOf("scales")}${usageOf("find-scales")}${usageOf("casts")}${usageOf("replay")}${usageOf("stops")}${usageOf("totals")}${usageOf("stagger")}${usageOf("differences")}${usageOf("groups")}${usageOf("assumed")}${usageOf("boundaries")}The log itself (query.ts; no replay of buffs; every view takes ids such as 0c14 and operators by name):
+${usageOf("clocks")}${usageOf("placement")}${usageOf("statuses")}${usageOf("bursts")}${usageOf("refresh")}${usageOf("fit-build")}${usageOf("offsets")}${usageOf("scales")}${usageOf("find-scales")}${usageOf("casts")}${usageOf("replay")}${usageOf("stops")}${usageOf("totals")}${usageOf("stagger")}${usageOf("differences")}${usageOf("groups")}${usageOf("assumed")}${usageOf("boundaries")}The log itself (query.ts; no replay of buffs; every view takes ids such as 0c14 and operators by name):
 ${usageOf("instances")}${usageOf("census")}
 ${usageOf("lanes")}${usageOf("ends")}${usageOf("stack")}${usageOf("followups")}${usageOf("away")}${usageOf("worldtime")}${usageOf("clock")}
 ${usageOf("ramp")}${usageOf("control")}${usageOf("cadence")}${SUBCOMMANDS.filter((s) => !PLACED.has(s.name)).map((s) => s.usage).join("")}--assume <id>=<reading> (repeatable) goes with every subcommand that replays the kits (${[...REPLAYING].join(", ")}),
@@ -151,14 +145,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     // The run's last refusal: an unknown view, and each view below given too few arguments (round 40: each view its
     // own branch, so the move tool takes each).
     const refusal = `zmdlogs takes import <battle id>, check <file>, reactions <file>, refresh <file>, scales <file> <op> or find-scales <file> <op>\n\n${ctx.usage}`;
-    if (sub === "refresh") {
-      if (args.length !== 2 || !arg) throw new Error(refusal);
-      const r = await refreshFromDetail(arg, values.detail !== undefined ? { detailFile: values.detail } : {});
-      if (r.fetched) process.stderr.write(`fetched the detail once from zmdlogs.com; cached in ${rawDir()}\n`);
-      const parser = r.parserVersion !== undefined ? `; ZMDLogs now parses it with ${r.parserVersion}` : "";
-      const kept = r.keptUnquantified ? `; ${r.keptUnquantified} hit(s) keep their unquantified listing (the detail no longer marks it unvalued)` : "";
-      return `${arg}: ${r.casts} cast(s), ${r.poise} hit(s) with Stagger; added ${r.added.length ? r.added.join(", ") : "nothing"}${parser}${kept}`;
-    }
     if (sub === "reactions") {
       if (args.length !== 2 || !arg) throw new Error(refusal);
       const fx = readDevFixture(arg);
