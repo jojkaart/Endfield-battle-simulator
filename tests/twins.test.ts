@@ -3,44 +3,33 @@
 // its reach with their failed conditions (PlacedHit.twinMiss), printed by `zmdlogs casts --choices` only.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import type { KitHit } from "@efsim/engine";
-import { castsView, devFixtures, placeHits, TWIN_RULES, twinMiss, twinRule, type LogFixture, type LogHit, type TwinCast, type TwinContext } from "@efsim/logs";
+import { castsView, devFixtures, placeHits, TWIN_RULES, twinMiss, twinRule, type LogFixture } from "@efsim/logs";
+import { logHit as hit, twinContext } from "./helpers/placement.ts";
 
 const data = loadGameData();
 const fixture = (id: string) => (devFixtures({ ids: [id] })[0] as { fx: LogFixture }).fx;
-
-const hit = (t: number, value: number, more: Partial<LogHit> = {}): LogHit => ({ t, operator: "op", event: "key", value, crit: false, ...more }) as LogHit;
-// One kit hit in every slot, of one multiplier: a twin value can't tell from the next slot (nextDiffers false).
-const KIT = { id: "k" } as unknown as KitHit;
-const slot = (frame: number) => ({ frame, hits: [KIT] });
-const context = (h: LogHit, cur: Partial<TwinCast>, several = true): TwinContext => ({
-  h,
-  cur: { cast: { kind: "combo" } as TwinCast["cast"], last: hit(1000, 500), index: 0, slots: [slot(0), slot(30)], exact: true, scales: new Map([[KIT, 1]]), ranges: new Map(), ...cur } as TwinCast,
-  several,
-  critFactor: 1.5,
-  stops: [],
-  placed: new Map(),
-  newerCast: () => false,
-  castEvents: () => [],
-  inBatch: () => ({ twin: false, targets: 1, size: 1, by: "one" }),
-});
 
 describe("twins.ts twinRule", () => {
   it("lists each rule once, in placeWith's order", () => {
     expect(TWIN_RULES.map((r) => r.id)).toEqual(["used", "sameValue", "valuePerTarget", "killTwin", "byTime", "batch", "later", "usedNext", "finalAgain", "delayedAgain"]);
   });
 
+  it("holds no rule at tests/helpers/placement.ts twinContext's defaults, the hit at its cast's last landing's ms", () => {
+    expect(twinRule(twinContext({ hit: hit(1000, 480) })).twin).toBeNull();
+    expect(twinRule(twinContext({ hit: hit(1000, 480), several: true })).twin).toBeNull();
+  });
+
   it("takes a used-up cast's landing at its last one's ms (used), not a non-twin's, and names the rules a miss had in reach", () => {
-    const usedUp = { index: 1 };
-    expect(twinRule(context(hit(1000, 480), usedUp, false)).twin).toEqual({ rule: "used" });
+    const cur = { index: 1 };
+    expect(twinRule(twinContext({ hit: hit(1000, 480), cur })).twin).toEqual({ rule: "used" });
     // A used-up combo's landing a flush later, alike: later (several targets only).
-    expect(twinRule(context(hit(1100, 480), usedUp)).twin).toEqual({ rule: "later" });
-    const lone = context(hit(1100, 480), usedUp, false);
+    expect(twinRule(twinContext({ hit: hit(1100, 480), cur, several: true })).twin).toEqual({ rule: "later" });
+    const lone = twinContext({ hit: hit(1100, 480), cur });
     const { twin, held } = twinRule(lone);
     expect(twin).toBeNull();
     expect(twinMiss(lone, held)).toBeNull();
     // Several targets, a cast event of the combo between: later fails on that condition alone.
-    const pressed = { ...context(hit(1100, 480), usedUp), castEvents: () => [1050] };
+    const pressed = twinContext({ hit: hit(1100, 480), cur, several: true, castEvents: () => [1050] });
     const r = twinRule(pressed);
     expect(r.twin).toBeNull();
     expect(twinMiss(pressed, r.held)?.rules.find((x) => x.rule === "later")?.failed).toEqual(["no cast event of its skill between"]);
@@ -48,7 +37,7 @@ describe("twins.ts twinRule", () => {
 
   it("asks the batch rule's batch only where its other conditions hold", () => {
     let asked = 0;
-    const x = { ...context(hit(1000, 480), { exact: false, slots: [slot(0), slot(3)] }), inBatch: () => (asked++, { twin: true, targets: 2, size: 4, by: "values" }) };
+    const x = twinContext({ hit: hit(1000, 480), several: true, cur: { exact: false }, inBatch: () => (asked++, { twin: true, targets: 2, size: 4, by: "values" }) });
     expect(twinRule(x).twin).toEqual({ rule: "batch", targets: 2, batch: 4, by: "values" });
     expect(asked).toBeGreaterThan(0);
     asked = 0;
