@@ -43,7 +43,7 @@ function fixtureRows(file: string): Row[] {
   const c = composeCheck(data, fx);
   const report = engineReport(c.data, fx, c.replay, c.byHit, c.verdicts);
   const logged = report.totals.logged;
-  const bias = operatorBias(c.data, fx, report.totals, (h) => c.byHit.get(h)?.totalsCrit);
+  const bias = operatorBias(c.data, fx, report.totals);
   return Object.entries(bias).map(([operator, b]) => ({ fx: shortId(fx.id), operator, share: logged.damage ? (100 * (logged.perOperator[operator] ?? 0)) / logged.damage : 0, several: !!fx.severalTargets, ...b }));
 }
 

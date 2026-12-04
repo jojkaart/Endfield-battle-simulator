@@ -44,7 +44,7 @@ import {
 } from "@efsim/engine";
 import type { LogEffect, LogFixture, LogHit } from "./zmdlogs.ts";
 import { assumeValues, valueAssumptions, valueReads } from "./hitvalues.ts";
-import { engineCheck, engineReadings, fightTotals, logDifferences, replayTargets, stageScaledKill, totalsErrors, unlistedModifiers, type HitPlace, type LogDifference, type TotalsComparison } from "./enginecheck.ts";
+import { engineCheck, engineReadings, fightTotals, logDifferences, replayTargets, stageScaledKill, totalsErrors, unlistedModifiers, type HitPlace, type LogDifference, type TotalsComparison, type TotalsCrit } from "./enginecheck.ts";
 import { statusesPerTarget, type TargetAssignment } from "./targets.ts";
 import { boundarySubsets, buffFile, collapseRepeats, isCorrosionBuff, kitBuffSource, kitStackCaps, logModifiers, teamPanels, withoutOwnFood, type HitCategory, type StackCap } from "./logeffects.ts";
 import { placeHits, type LoggedCast, type Placement } from "./logcasts.ts";
@@ -1331,11 +1331,11 @@ export function engineReport(data: GameData, fx: LogFixture, replay: LogBuffRepl
   const c = engineCheck(data, fx, replay.replay);
   const verdictOf = new Map(verdicts.map((v) => [v.hit, v]));
   const runs = new Map<string, { what: string; kind: LogDifference["kind"]; operator: string; from: number; to: number; hits: number; fits: { engine: number; log: number; neither: number }; example: Pick<LogDifference, "engine" | "log"> }>();
-  const primary = new Map<LogHit, { landing: LandedHit; predicted: number }>();
+  const primary = new Map<LogHit, { landing: LandedHit; predicted: number; totalsCrit?: TotalsCrit }>();
   for (const h of fx.hits) {
     const r = byHit.get(h);
     if (!r || "unknown" in r.landing) continue;
-    if (r.primary !== null) primary.set(h, { landing: r.landing, predicted: r.expected ?? r.primary });
+    if (r.primary !== null) primary.set(h, { landing: r.landing, predicted: r.expected ?? r.primary, ...(r.totalsCrit !== undefined ? { totalsCrit: r.totalsCrit } : {}) });
     for (const d of logDifferences(c, h, r.landing as Parameters<typeof logDifferences>[2])) {
       const k = `${d.what}|${d.kind}|${h.operator}`;
       const run = runs.get(k) ?? { what: d.what, kind: d.kind, operator: h.operator, from: h.t, to: h.t, hits: 0, fits: { engine: 0, log: 0, neither: 0 }, example: { engine: d.engine, log: d.log } };

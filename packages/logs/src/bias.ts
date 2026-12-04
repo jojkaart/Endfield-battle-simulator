@@ -6,16 +6,19 @@
 // entry), measure prints the hold-outs' aggregate, and scripts/probes/bias/operator-bias.ts the per-kind split.
 //
 // What the log check can't value is left out, and counted per operator (OperatorBias.leftOut):
-// - `crit`: a hit whose crit the log doesn't give and whose value names neither reading (enginecheck.ts TotalsCrit
+// - `crit`: a hit whose crit the log doesn't give and whose value names neither reading (the part's TotalPart.totalsCrit
 //   "expected": the totals take expected crits, so its error is partly the fight's crit luck);
 // - `cap`: a killing hit the log caps (LogHit.uncapped above its value: the enemy had that much left);
-// - `twin`: a landing the totals count on several targets (a fight read per target: each target's own reading), and a
-//   logged hit two parts stand for.
+// - `twin`: a landing key on several targets (a fight read per target: TotalPart.target), and a logged hit two parts
+//   stand for. The totals' own mark of a landing counted on several targets (TotalPart.twin, round 44) differs: it
+//   adds the landings counted again on their logged hits' other targets and leaves out distinct landings sharing a key
+//   (9c6e: 24 inferred, 96 marked, 2 both); reading it moves several-targets fights' `bias operator` keys, so the
+//   inference stays until a round that may move them (the backlog's accuracy list).
 // A recorded burst (Si's Artful Intent) counts at its own share, its teammates' part of the record as logged
 // (TotalsComparison.recordedShifts, as the per-operator totals take it).
 
 import { effectiveKit, parseReactionEvent, type GameData } from "@efsim/engine";
-import type { TotalsComparison, TotalsCrit } from "./enginecheck.ts";
+import type { TotalsComparison } from "./enginecheck.ts";
 import { fixtureData } from "./fixturedata.ts";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 
@@ -58,10 +61,10 @@ export function biasKindOf(data: GameData, fx: LogFixture, hit: Pick<LogHit, "op
 
 /**
  * Per operator, the bias of its matched landings in one fight (the totals' parts with a logged hit): counted ÷ logged
- * over the hits the check can value, per skill kind, and the hits left out by why. `critOf`: how the totals took a
- * logged hit's crit (engineReadings' totalsCrit; "known" where it has none).
+ * over the hits the check can value, per skill kind, and the hits left out by why. A part's crit reading is its own
+ * (TotalPart.totalsCrit; round 44, the round-43-bias report point 3: each caller joined it back by logged hit).
  */
-export function operatorBias(data: GameData, fx: LogFixture, totals: Pick<TotalsComparison, "parts" | "recordedShifts">, critOf: (h: LogHit) => TotalsCrit | undefined): Record<string, OperatorBias> {
+export function operatorBias(data: GameData, fx: LogFixture, totals: Pick<TotalsComparison, "parts" | "recordedShifts">): Record<string, OperatorBias> {
   data = fixtureData(data, fx);
   const landingKey = (p: TotalsComparison["parts"][number]) => `${p.operator}|${p.skillId}|${p.hitId}|${p.frame}`;
   // A landing's targets: a key on two is one landing counted per target (a volley's projectiles share a key on one).
@@ -82,7 +85,7 @@ export function operatorBias(data: GameData, fx: LogFixture, totals: Pick<Totals
     const h = p.logged;
     if (!h) continue;
     const a = out.get(h.operator) ?? (out.set(h.operator, { all: { counted: 0, logged: 0, hits: 0 }, kinds: {}, leftOut: { crit: 0, cap: 0, twin: 0 } }).get(h.operator) as Acc);
-    const why: BiasLeftOut | null = (perLanding.get(landingKey(p))?.size ?? 0) > 1 || (perHit.get(h) ?? 0) > 1 ? "twin" : h.uncapped !== undefined && h.uncapped !== null && h.uncapped > h.value ? "cap" : critOf(h) === "expected" ? "crit" : null;
+    const why: BiasLeftOut | null = (perLanding.get(landingKey(p))?.size ?? 0) > 1 || (perHit.get(h) ?? 0) > 1 ? "twin" : h.uncapped !== undefined && h.uncapped !== null && h.uncapped > h.value ? "cap" : p.totalsCrit === "expected" ? "crit" : null;
     if (why) {
       a.leftOut[why]++;
       continue;
