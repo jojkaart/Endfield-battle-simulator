@@ -59,6 +59,7 @@ export const UNINTERPRETED_TYPES: Readonly<Record<string, readonly string[]>> = 
     "RefreshHeadBarShowHideAction", "SetAnimTimeScaleAction", "SetAnimatorParamAction", "SetSkinEffectKeyAction", "ShakeCountShieldUIAction", "ShowComboRingQte", "ShowComboSkillUI",
     "ShowHideActorAction", "ShowTyphoeaHudHint", "TriggerLiinoUIEvent", "UltimateShowAction", "VoiceInterruptAction", "VoiceTriggerAction", "SetIgnoreGlobalTimeScaleAction",
     "CountShieldUIAction", "EnemyWarningAction",
+    "HideDashInfo", "LockLODAction", "HideEffectOnTargetExceptTagAction",
   ],
   "Movement and position (motion, colliders, teleports, knock-backs, turning, physics casts): one enemy at a fixed distance.": [
     "BlockMoveInterruptSkill", "BlowOffAction", "BlowOffCharacterAction", "BlowOffEnemyAction", "BreakInteractiveAction", "BreakPassingSmallSceneObject", "ChangeMoveGaitMultiplier",
@@ -92,6 +93,7 @@ export const UNINTERPRETED_TYPES: Readonly<Record<string, readonly string[]>> = 
   "Damage, heal and stagger parts the compiler doesn't read: kits write crit and penetration bonuses, other bases (`base`) and heals by hand.": [
     "AttackCriticalRateProcessor", "AttackerPenProcessor", "InstantModifyAttributeForHeal", "InstantModifyAttributeForPoise", "ModifyCalcResult", "ModifyHealCalcResult",
     "MultiplyAttributeCalculation", "PrimaryAttrCalculation",
+    "DamageIndependentHealthProcessor",
   ],
   "Mechanics the compiler doesn't model: kits hand-write them (buffs, triggers, Link, cooldowns), the engine has its own rule, or they're outside a one-enemy fight.": [
     "AddAIMarkerAction", "AddGlobalCDTimer", "AddTagAction", "AddTagToEntities", "BombClearAction", "BombTouchLayerAction", "ClearProjectileAction", "ComboAction", "CreateAdditionalBattleShape",
@@ -120,6 +122,11 @@ export const UNINTERPRETED_TYPES: Readonly<Record<string, readonly string[]>> = 
     "ToggleMeshAction", "JumpToTargetAction", "CommandToCharactersAction", "EliteBackSwingBeHit", "EffectFindTargetAction",
     "AchieveSpecialGameEventAction", "SpawnEnemyAction", "CharFollowAction", "RecoverFromPoiseBreak",
     "SetMultiTimesWeakness",
+    // The Si boss's skills and buffs (SkillData eny_0134_jsspsi_*, BuffData buff_eny_0134_jsspsi_*,
+    // buff_eny_inkcommon_mech_jsspsi, fetched 2026-12-04 for round 43's resources lead: every operator short of
+    // energy after its ~21 s gap in 3f78 and 4a64): its battle shape, its own tick loop and a teleport that
+    // drops the team's pending combos; read by stage rules only where named.
+    "SetBattleShapeAction", "TickIntervalActionV2", "RemoveAllPendingComboSkill",
   ],
 };
 
