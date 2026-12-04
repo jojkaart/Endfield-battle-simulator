@@ -2,9 +2,12 @@
 // scratch sha1 of loadGameData at two commits, a keepPrevious unification by a scratch script over every log, a pairing
 // move by cli-ab on two logs; the full answer came from the 10-minute snapshots:update.) The compiled game data and
 // kits, and each log's default replay record (the placement, the casts made, the tail cuts, the landings with their
-// frames, refs and damage, the status record, the applied slow-downs, the hidden holds, what failed), hashed at the
-// working tree as it is now and at --base, both in worktrees of their own; it prints the parts that differ per
-// development log, and the hold-outs as a count of logs that differ (never which, nor which part).
+// frames, refs, damage, target and other targets' records, the status record, the applied slow-downs, the hidden holds,
+// what failed, and the log check's verdict per logged hit: parts placement, made, cuts, hits, statuses, stops, holds,
+// failed, check), hashed at the working tree as it is now and at --base, both in worktrees of their own; it prints the
+// parts that differ per development log, and the hold-outs as a count of logs that differ (never which, nor which
+// part). Round 44 (the round-42-structure report point 2): `hits` takes LandedHit.otherTargets and `check` is new, so a
+// move of a several-targets fight's per-target facts or of a verdict no longer reads "a move".
 //
 //   node scripts/identity.ts --base <ref> [--data] [--replay] [--logs <id,…>] [--workers n] [--assume <id>=<r>]…
 //                            [--kit-readings changed|all|<operator,…>]
