@@ -30,7 +30,7 @@ commit, and how many logs got better or worse.
 | Verified (fixtures/) | 6 | 804 | 78.9% | 99.3% | 0.0% | 1.5% | 6 | 1 |
 | Development (fixtures/pending, holdout.json `development`) | 65 | 35714 | 86.1% | 93.9% | 3.3% | 1.0% | 65 | 80 |
 | Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 29 | 16851 | 75.9% | 88.3% | 8.8% | 3.6% | 24 | 67 |
-| Earlier pending (imported before the hold-out split) | 23 | 11736 | 86.8% | 95.9% | 3.9% | 1.2% | 22 | 33 |
+| Earlier pending (imported before the hold-out split) | 23 | 11736 | 86.8% | 95.9% | 3.9% | 1.1% | 22 | 33 |
 | Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 6 | 1430 | 81.3% | 91.3% | 8.0% | 4.1% | 3 | 17 |
 | All but the hold-outs | 100 | 49684 | 86.0% | 94.4% | 3.5% | 1.3% | 96 | 131 |
 
@@ -75,7 +75,7 @@ total (the `share own … operator <id>` keys): a kit's error is matched, a log 
 | chr_0013_aglina (Gilberta) | 22 | 1631 | 90.9% | 2.6% | 0 | 2.1% | 0.9% | 1.8% | 2.2% | 4.2% | 40d9 0.7 | 1.5% | 0.7% |
 | chr_0014_aurora (Snowshine) | 2 | 250 | 9.6% | 88.8% | 0 | 2.5% | 2.5% | 4.5% | 4.7% | 3.3% | 04d4 2.4 | 2.3% | 0.2% |
 | chr_0015_lifeng (Lifeng) | 3 | 287 | 93.4% | 0.3% | 0 | 1.5% | 0.3% | 1.4% | 0.2% | 11.8% | f574 1.3 | 1.5% | 0.0% |
-| chr_0016_laevat (Laevatain) | 18 | 2476 | 89.3% | 0.8% | 1 | 3.2% | 1.3% | 2.0% | 1.3% | 55.4% | 7b54 1.6 | 2.0% | 2.1% |
+| chr_0016_laevat (Laevatain) | 18 | 2476 | 89.3% | 0.8% | 1 | 3.2% | 1.3% | 2.0% | 1.2% | 55.4% | 7b54 1.6 | 2.0% | 2.1% |
 | chr_0017_yvonne (Yvonne) | 2 | 323 | 72.1% | 0.0% | 1 | 2.5% | 2.5% | 1.8% | 2.5% | 63.4% | abfd 2.0 | 2.0% | 4.8% |
 | chr_0019_karin (Akekuri) | 5 | 329 | 96.4% | 2.7% | 0 | 3.7% | 0.4% | 4.5% | 2.0% | 1.8% | f574 2.2 | 2.3% | 1.4% |
 | chr_0020_meurs (Catcher) | 1 | 252 | 92.5% | 4.4% | 0 | 0.6% | 0.6% | 0.6% | 0.6% | 5.2% | 04d4 0.6 | 0.1% | 0.4% |
@@ -93,7 +93,7 @@ total (the `share own … operator <id>` keys): a kit's error is matched, a log 
 | chr_0033_camille (Camille) | 14 | 1628 | 94.3% | 1.2% | 1 | 2.5% | 0.8% | 2.0% | 1.7% | 6.2% | 40d9 0.9 | 1.4% | 1.6% |
 | chr_0034_typhoea (Typhoeus) | 25 | 4368 | 86.1% | 3.1% | 24 | 0.9% | 0.4% | 0.9% | 0.9% | 74.4% | c77c 0.2 | 0.9% | 0.5% |
 | chr_0035_liino (Liino) | 31 | 2187 | 84.9% | 3.7% | 11 | 8.2% | 2.6% | 5.6% | 4.4% | 3.7% | 8bca 3.8 | 0.8% | 14.5% |
-| chr_0036_jsspsi (Si) | 48 | 5826 | 83.5% | 2.1% | 0 | 1.5% | 0.6% | 1.8% | 1.4% | 35.9% | e82d 0.2 | 1.3% | 0.9% |
+| chr_0036_jsspsi (Si) | 48 | 5826 | 83.5% | 2.1% | 0 | 1.4% | 0.6% | 1.7% | 1.4% | 35.9% | e82d 0.2 | 1.3% | 0.9% |
 | chr_0038_purrche (Purrchena) | 3 | 290 | 77.2% | 16.2% | 11 | 0.9% | 0.9% | 1.2% | 1.3% | 3.5% | 04d4 0.7 | 3.9% | 28.6% |
 | chr_0040_sweetpie (Kay) | 14 | 1070 | 91.3% | 2.0% | 0 | 1.9% | 0.9% | 2.5% | 2.1% | 15.0% | 2495 0.7 | 0.8% | 1.9% |
 
@@ -111,17 +111,17 @@ stages --census`), largest mean first.
 | indie_hard032_s | 2 | 2.1% | +2.1% | 9555 +3.7% | - |
 | indie_hard021_s | 1 | 2.1% | +2.1% | 0eef +2.1% | - |
 | dung02_bossrush03_02 | 1 | 2.0% | +2.0% | c3c7 +2.0% | - |
-| dung01_bossrush01_04 | 11 | 1.9% | -0.6% | e82d -8.7% | - |
 | dung02_bossrush01_03 | 1 | 1.8% | +1.8% | 94e2 +1.8% | - |
+| dung01_bossrush01_04 | 11 | 1.8% | -0.7% | e82d -8.7% | - |
 | indie_battletower024_ex | 7 | 1.7% | -0.2% | 2ffa +3.2% | - |
 | indie_battletower025_ex | 6 | 1.5% | +0.8% | 6271 +2.1% | - |
-| dung02_bossrush03_03 | 2 | 1.4% | +0.4% | 8555 +1.8% | - |
+| dung02_bossrush03_03 | 2 | 1.4% | +0.3% | 8555 +1.7% | - |
 | indie_battletower004_ex | 1 | 1.2% | +1.2% | ad7f +1.2% | - |
 | indie_hard018_s | 1 | 1.1% | +1.1% | 8915 +1.1% | - |
 | indie_battletower015_ex | 17 | 1.1% | +0.7% | fc63 +4.0% | - |
 | indie_hard011_s | 3 | 1.0% | +0.2% | c627 -1.3% | - |
-| indie_battletower019_ex | 4 | 1.0% | -0.9% | db87 -2.3% | - |
 | indie_hard001_s | 2 | 1.0% | +0.8% | aff7 +1.8% | - |
+| indie_battletower019_ex | 4 | 0.9% | -0.9% | db87 -2.3% | - |
 | indie_battletower016_ex | 4 | 0.9% | +0.8% | 1d91 +2.4% | - |
 | indie_hard027_s | 3 | 0.6% | -0.0% | 2fd9 -0.9% | - |
 | dung02_bossrush04_03 | 9 | 0.5% | +0.0% | a9d7 -1.4% | - |

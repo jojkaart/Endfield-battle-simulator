@@ -33,7 +33,7 @@ with the stop in the wrong place, so the world is held longer at Si's combo than
   (+4.94 replay-only, −1.23 log-only), volleys +0.91, the rest (the opening) +0.91; 30 of 38 replay-only no-cast beats
   behind Typhoeus (Σ 3.58). Lead 1 moves none of her 11 stop twins.
 
-**Scoreboard:** the groups unchanged against main (snapshots:update after merging f3b624c): development 3 better
+**Scoreboard:** the groups unchanged against main (snapshots:update after merging f3b624c, again after 572a1b2): development 3 better
 (8056, 8555, 9c0b |damage error| 0.1–0.2 points), hold-out 1 better, earlier abfd 2.2 → 1.3%, verified 40d9 0.1 → 0.2%
 (the tail-cut fix and fight-opening's wiring; plain and mismatch the same in every group, verified |damage error| 1.4 → 1.5%). smoke passed
 (advance.ts); team-ab: every team's fight unchanged.
