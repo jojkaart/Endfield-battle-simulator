@@ -77,3 +77,10 @@ mismatches and Tangtang's late combo pairs. Branch worktree-agent-afd8f94cfaa23b
   rule question in a few minutes.
 - `zmdlogs cooldowns … --within` put the Tower 25 COOLDOWN pairs of three operators side by side, which settled
   Tangtang's pairs as the stage's and not her kit's.
+
+## Outcome (round 36)
+
+- 1 (The tolerance question had no view: a press's distance from its window's last opener, over every log): done (24ff58d, f255c7b): windowPresses records, `zmdlogs replay --windows <op> --json / --all` (agent B).
+- 2 (A replayed cast has no logged press time, so a "logged press" rule needed its own plumbing): done (43569e2): LoggedCast.pressedAt reaches castSkill as CastSkillOptions.pressedAt, read by nothing yet (agent B); the rule is the accuracy list's.
+- 3 (`hits --against` says "0 hits changed" when a reading only moves replay-only landings): done (45a306b): after the logged hits, per fight the replay-only landings one side has alone or whose damage moved (replayedhits.ts replayOnlyChanges); 6271 under window-reaction=consumed names its two.
+- 4 (The lock queue: team-ab waited over half an hour, smoke and snapshots each about as long): done (986f637): team-ab's seed runs take a short slot when one or two teams changed (seedsKind).

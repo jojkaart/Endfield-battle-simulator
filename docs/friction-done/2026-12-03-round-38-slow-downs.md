@@ -64,3 +64,9 @@ advance.ts fix.
 - `zmdlogs casts --passes` and `casts --event-lags --all` settled in minutes that the placement, not the replay, put
   Laevatain late, and that Si's combo cast event is batched (+0.67 s median).
 - The existing tail-cuts test already pinned c83c's final at its frame range, so the advance.ts fix had a test.
+
+## Outcome (round 36)
+
+- 1 (A worse log's cause took one cli-ab run each, by hand, for seven logs): done (0ab0a59): `measure --explain-worse`, per worse or mixed development log one digest from the rows --hits keeps: the moved hits by verdict change, the modifiers that differ tallied by kit buff and zone, the landings' moves, the totals' landings that moved most.
+- 2 (The placement's held start doesn't read the hold readings the replay reads): done (0a50c44, 2389ac8): clock.ts operatorHeldStops, read by logcasts.ts placeWith (agent B); the readings' new measure is the new backlog's accuracy list.
+- 3 ("Enemy away" removes a landing's effects with its damage; the totals have no damage-only leave-out): done (436a8c8): enginecheck.ts totalsLeaveOuts, fight-opening's `damage` reading its first producer (agent B); its measure is the accuracy list's, its kind line the new backlog's point 2.

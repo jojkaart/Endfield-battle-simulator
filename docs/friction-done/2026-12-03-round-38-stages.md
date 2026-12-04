@@ -67,3 +67,10 @@ stages that err one way), base 778220a, branch worktree-agent-a1247e28b81e2dcee.
 - `efsim gamedata enemy <fixture>` and `gamedata tree`: the born buff → count → numshield chain read in minutes.
 - measure's "offset undone" lines and the per-log better/worse lists made the two changes' trade-offs plain.
 - `scripts/fixture-fields.ts --only stageFactors` for the fixture's `why` texts.
+
+## Outcome (round 36)
+
+- 1 (A landing has two damage values, and what derives from replay damage reads the wrong one): done (c96ce76): a landing's check value as one accessor, its readers of LandedHit.exact listed (agent B).
+- 2 (Two measures of stacked commits waited 26 and 71 minutes in the lock's queue): done (986f637, 0bd8311): a measure queued behind this worktree's own of an ancestor commit says `--split commits` at queue time (stackedLines); `with-lock --status` names each measure ticket's commits.
+- 3 (A stage-rule loader that throws on an unknown shape stops the whole data build): done (362df5a, e60ab90): the entry left out with why, said by `gamedata enemy` and the census (agent B).
+- 4 (A test pinned the lead as its example, found only by a related run): done (ccaaeae): `lead-status.ts <lead>` also lists the test lines citing it, those marked "a live lead" first; docs/open-problems.md's rule paragraph asks for "a live lead: <key>" on a lead with no fixture and time.

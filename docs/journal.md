@@ -4,9 +4,46 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 270 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 271 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-04: Friction round 36, agent A: the lock's queue, the CLI split, the round's paperwork
+
+Goal: agent A's half of friction round 36 (base b5f93e4, beside agent B:
+docs/journal/2026-12-04-01-friction-round-36-agent-b-log-check-readers-and-placement.md), and the round's paperwork
+after B's merge. Six reports and round 35's backlog, 20 numbered points, plus the lead's theme: the lock's queue.
+None of it may move a number.
+
+Done (the round summary: docs/friction-done/2026-12-04-round-36.md):
+
+- **The lock's queue.** `with-lock --history 24 --by-kind` first: 1585 min of waits, premerge's vitest 412 min and
+  the snapshots suites 310 min the largest, team-ab 72 min of wait for a 3-min run. scripts/test-inputs.ts keys each
+  test file by its inputs (imports name by name through the barrels, folder and file literals, the shared configs);
+  premerge runs only the files whose key changed since a pass, snapshots:update puts back a kept run with the same
+  inputs (`--fresh`), `merge --tests` records its passes. team-ab's seeds take a short slot for one or two teams; a
+  stacked measure says `--split commits` at queue time; `--several-targets` reuses a kept measure; `with-lock
+  --status` names a measure ticket's commits.
+- **The CLI split.** scripts/zmdlogs-move.ts moves one view (usage where it stood, its own options, helpers, imports,
+  index, the views family; `--help` byte for byte, tsc, eslint); 22 views moved, each checked with cli-ab at the
+  commit before. zmdlogs.ts 985 → 417 lines.
+- `hits --against` prints the replay-only landings a reading moved (6271's two); `measure --explain-worse`, one
+  digest per worse or mixed log; lead-status lists the tests citing a lead; the lead-files families are data
+  (docs/lead-families.json).
+- The paperwork for both agents: docs/friction/2026-12-04-backlog-after-round-36.md (point 1's rest, B's two measure
+  points, B's three readings on the accuracy list, Tower 19's shield stacks dropped: fixed in round 38).
+
+Decisions: the By-stage labels (the round-35-tools report point 2) closed as is: 2.2 s, a stale stage already fails
+tests/accuracy.test.ts. Per-file reuse helps docs-only and narrow branches (31 of 288 files), not a merge where both
+sides changed core code (round 38's four merges: 277 of 277): the lead's merges are the lever, so the "For the lead"
+lines ask for one batch merge and one merge of main per agent, at its end.
+
+Dead ends: the move tool's first runs copied consts declared after a branch or shadowed inside it (screen) and named
+a module after an import (census); each was caught by the tool's own help and lint check, fixed in the tool, and the
+move made again. cli-ab can't compare two refusals or a view printing its run time (my friction report).
+
+Checks: `node scripts/identity.ts --base b5f93e4`: a move (0 of 100 development logs, hold-outs 0 of 29, a count).
+After the merge of main (098b5d4): snapshots:update and premerge, results in the hand-back.
 
 ## 2026-12-04: Friction round 36, agent B: log-check readers and placement records
 
@@ -433,63 +470,3 @@ the delayed twin is a `later` (a projectile's or a timer's later landing). The s
 teammate's burst before hers keep hers: the probe). **Left** (docs/open-problems.md, the round-37 paragraph): 9c6e's
 Hunting Arrows on two targets (its 77.36 s shots ×0.74 the Power Shot reading, no burst logged), 6339's Fixed DMG
 Inksoul twin (5.8%), 7b54's 25.77 s Inksoul burst, aff7's and e2db's two Rams read as three and four targets.
-
-## 2026-12-03: Round 37 stage: Tower 19's shield stacks and c28e's window reaction
-
-**Goal:** round 37's stage lead (base main 7d6f560): Tower 19's unread `shieldstack` 3 (489c, 9847, 9c0b, db87);
-c28e's Si (+4.1%) and Tangtang (+3.3%) over-prediction left after Tower 25's combo bonus, its COOLDOWN pairs and SP;
-then the census's other gaps and the fight-wide factors.
-
-**Done:**
-- **Tower 19's shield stacks: read from the logs, not modelled.** scripts/probes/stages/bigents-opening.ts prints
-  every bigents log's first logged hit, the replay's landings before it and the enemy debuffs listed since earlier.
-  All six bigents logs open with skill hits that dealt nothing but applied their effects (489c: Si's Jade Vessel
-  listed from 3.06 s, her Artful Intent burst at value 1, first logged hit 5.96 s; b657 from 2.84 s; one-sided 9c0b
-  +0.53%, 1cd1 +0.41%, 9847 +0.11%, db87 +0.10%), the base bigents (b657) and Hard 32 (1cd1) too, which name no
-  shield in their text. Counted by cast, 489c (three of Si's casts) and db87 (one Camille ultimate, seven hits) don't
-  agree on one rule. The boss's BuffData (`Json/BuffData/buff_eny_0127*`) is in the source but not fetched, and no
-  network here: the count rule waits for it (docs/open-problems.md "Tower 19's shield stacks").
-- **c28e's error is `window-reaction`.** Under `press` its status chain is the log's (Last Rite's 88.93 s
-  Solidification appears; the replay-only 81.60 s consumption and 91.93 s burst go): c28e plain 575 → 832, +5.6 →
-  +1.7%. The full measure of `press` alone against the default: development plain 84.9 → 85.0%, mismatch 3.6 →
-  3.2%, |damage error| 1.4 → 1.5%; hold-out plain 75.9 → 75.6%, mismatch 9.0 → 8.9%, |damage error| 4.1 → 3.7%;
-  better 1cd1, 2495, 543f, c28e; worse beff (−0.2 → −5.7%), e30b (−9.1 → −19.1%), 6a02, 6271. beff's and e30b's
-  touches gave Cryo after a Corrosion at the logged press's own ms; c28e's press came 226 ms after its Corrosion and
-  gave Nature: **a reaction at the press's instant gives the infliction it consumed**. With that rule
-  (SAME_INSTANT_FRAMES 10: the replay places the cast from its touch, 5–9 frames after the reaction in beff and e30b,
-  34 in c28e) beff reads plain 522 → 769, +0.1%, e30b 116 → 229, −0.5%, c28e as under `press`.
-  The `press` default with that rule against the default (full measure, a variant patch): development plain 84.9 →
-  86.0%, mismatch 3.6 → 3.3%, |damage error| 1.4 → 1.1% (5 better: 1cd1, 543f, beff, c28e, e30b; 6271 worse, 1.8 →
-  2.1%; fc63 mixed, mismatch 180 → 91, 3.8 → 4.0%); hold-out plain 75.9 → 75.6%, mismatch 9.0 → 8.9%, |damage error|
-  4.1 → 3.7% (2 better, 0 worse, 2 mixed).
-- **c28e's SP: fixed.** The four TOPUPs (Last Rite 22.83 s 13.9 SP, Arcane 26.30 s 6.3, Last Rite 34.10 s 11.6, Si
-  37.13 s 9.7: 41.5 short) were one battle skill too many: Tangtang's 20.84 s shot, frame 36 of her 18.82 s battle
-  skill (shots at frames 27–36) behind Arcane's 20.33 s combo stop, missed its join by 40 ms (channel end 400 ms plus
-  slack 400) and opened a second battle skill at frame 34 of the first, which is uncuttable to frame 50; the log has
-  no Waterspout of a second cast. logcasts.ts placeWith `ownUncuttable` (one function, committed alone): a battle
-  skill's landing that would start a new cast inside the running cast's uncuttable frames joins it. c28e TOPUPs 4 →
-  0, plain 575 → 578, +5.6 → +4.8%; development c703 better, cb92 mixed (plain +1, 1.7 → 1.8%); hold-out plain 75.9
-  → 76.0%, mismatch 9.0 → 8.9%, |damage error| 4.1 → 4.0% (2 better, 0 worse). tests/placement-cooldowns.test.ts.
-- **The COOLDOWN pairs: open.** Tangtang's combo pairs 1.7 s apart (c28e 117.58 → 119.28 s) and 2.0 s (6271 90.62 →
-  92.66 s) fit no recovery rate (40 layers still need 4.6 s): not a cap. Both jets of each pair are real combos (each
-  deals Stagger 10; 6271's 101.5 s battle skill makes three Waterspouts, which needs both Whirlpools); no Si ultimate
-  near either (her Proxy's Patronage cut goes to squad slot 0). cb92's Arcane: the placement put the cast at 122.17 s,
-  5.55 s of log time after its 116.63 s event, past a stop.
-- **The census and the fight-wide factors:** `gamedata stages --census` has Tower 19 as the only unread stage;
-  `zmdlogs offsets --all`'s three stretches are known leads (6271 Tangtang's spout Susceptibility, 9847 Gilberta's
-  Arts Susceptibility, fc63 `window-reaction` again).
-
-**Scoreboard** (snapshots:update at the final code, docs/accuracy.md, against 7d6f560): development plain 84.9%,
-mismatch 3.6%, |damage error| 1.4% (unchanged), within 5% 61 → 62; hold-out plain 75.9 → 76.0%, matched 88.5 →
-88.7%, mismatch 9.0 → 8.9%, |damage error| 4.1 → 4.0%; all but the hold-outs within 5% 93 → 94. Per operator,
-Tangtang's |damage error| 5.1 → 4.9%. Smoke and team-ab not run: no engine, timing or kit change (the placement is
-the log check's only).
-
-**Decisions:** nothing modelled for Tower 19 without its buff file (two logs contradict any count by cast; a guessed
-rule would move four logs on a reading the data states). The same-instant rule touches actions.ts, casting.ts and
-state.ts (the one-sided agent's files) and the reading's default: kept as a held-back diff for the lead,
-docs/tried/2026-12-03-window-reaction-same-instant.diff, not applied.
-
-**Dead ends:** SAME_INSTANT_FRAMES 3 moved nothing (the replay's cast is placed from its touch, frames after the
-logged press). spview's "−10 combo" line in c28e is the stage's +10 SP granted after the cast's record, counted as a
-spend (friction report point 3), not a stage rule.
