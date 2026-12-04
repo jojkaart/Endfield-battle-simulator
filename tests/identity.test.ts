@@ -1,7 +1,7 @@
 // scripts/identity.ts' words (round 32, round 31's own report point 1): which part of the compiled data differs, and
 // the readings both sides replay under. The hold-outs' side is tests/holdout-blindness.test.ts'.
 import { describe, expect, it } from "vitest";
-import { dataPartsLine, parseReadings } from "../scripts/identity.ts";
+import { dataPartsLine, engineSourcesLine, parseReadings } from "../scripts/identity.ts";
 
 describe("identity's data parts", () => {
   it("names the sections and, per kit, its fields, saying where only the notes moved", () => {
@@ -20,5 +20,15 @@ describe("identity's data parts", () => {
   it("reads --assume's readings and refuses a malformed one", () => {
     expect(parseReadings(["a=x", "b=y"])).toEqual({ a: "x", b: "y" });
     expect(() => parseReadings(["a"])).toThrow(/<id>=<reading>/);
+  });
+});
+
+// Round 42 (the backlog-after-round-40 point 5): "the same" names the engine sources whose pinned unit tests to run.
+describe("identity's engine sources line", () => {
+  it("names the changed engine files and the related tests' command, nothing when none changed", () => {
+    expect(engineSourcesLine([])).toBeNull();
+    expect(engineSourcesLine(["packages/engine/src/timeline/buffs.ts", "packages/engine/src/core.ts"])).toBe(
+      "engine sources changed (2): unit tests pin event and state shapes identity doesn't hash; run node scripts/test-inputs.ts --related packages/engine/src/timeline/buffs.ts packages/engine/src/core.ts",
+    );
   });
 });

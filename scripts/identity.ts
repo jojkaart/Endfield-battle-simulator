@@ -22,6 +22,10 @@
 // differs. A difference is a lead, not a verdict: snapshots:update still decides what moved. On stderr a line when each
 // side starts and `[n/m] <side>: <log>` per item hashed, as measure prints (a hold-out as "a hold-out log"; round 27,
 // round 26's own report point 3: minutes of silence after the first side's total).
+// After "Everything hashed is the same", when packages/engine/src differs between --base and the tree, a line names
+// those files with the command for their unit tests: tests pin the engine's event and state shapes, which identity
+// doesn't hash (round 42, the backlog-after-round-40 point 5: a new buffEnded field read as "a move", and a
+// toEqual in tests/timeline.test.ts failed only in a 7-minute smoke run).
 
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -195,8 +199,26 @@ async function main(argv: string[]): Promise<number> {
     }
   }
   const all = same && readingsSame;
-  process.stdout.write([...dataLines, ...lines, all ? "Everything hashed is the same: a move." : "Something differs: not a move (or a change the snapshots then say moved nothing)."].join("\n") + "\n");
+  const engine = all ? engineSourcesLine(changedBetween(values.base, treeDir, "packages/engine/src")) : null;
+  process.stdout.write([...dataLines, ...lines, all ? "Everything hashed is the same: a move." : "Something differs: not a move (or a change the snapshots then say moved nothing).", ...(engine ? [engine] : [])].join("\n") + "\n");
   return all ? 0 : 1;
+}
+
+/** The files under `path` that differ between `base` and the tree side's commit (its worktree's HEAD). */
+function changedBetween(base: string, treeDir: string, path: string): string[] {
+  const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: treeDir, encoding: "utf8" }).stdout.trim();
+  const diff = spawnSync("git", ["diff", "--name-only", base, head, "--", path], { cwd: ROOT, encoding: "utf8" });
+  if (diff.status !== 0) throw new Error(`identity: git diff ${base} failed: ${diff.stderr.trim()}`);
+  return diff.stdout.split("\n").filter(Boolean);
+}
+
+/**
+ * After "the same": the engine sources that changed, with the command for the unit tests that pin what identity
+ * doesn't hash (the engine's event and state shapes), or null when none changed (round 42, the backlog-after-round-40
+ * point 5).
+ */
+export function engineSourcesLine(files: readonly string[]): string | null {
+  return files.length ? `engine sources changed (${files.length}): unit tests pin event and state shapes identity doesn't hash; run node scripts/test-inputs.ts --related ${files.join(" ")}` : null;
 }
 
 /** `--assume id=reading` (repeatable) as a record; a malformed one throws. */
