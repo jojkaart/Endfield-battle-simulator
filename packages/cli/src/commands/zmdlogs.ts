@@ -61,7 +61,6 @@ import {
   staggerReport,
   stopsView,
   spSummaryView,
-  timingReport,
   totalsAllReport,
   totalsView,
   readLogFixture,
@@ -134,14 +133,7 @@ export default command({
                 [--assume <id>=<reading>] Replay under another reading of a kit's or the engine's open assumption
                                           (e.g. control-immunity=bosses; repeatable; scripts/measure.ts --assume for
                                           every log)
-  efsim zmdlogs timing [fixture…]         Buff timing report (a diagnostic, never scored): which kit buff's
-                                          window, shifted, fits the hits the check doesn't (fallback, mismatch),
-                                          as patterns across logs with mechanism candidates (default: every
-                                          development log; hold-out logs are skipped)
-                [--assumed]               Assumed matches too
-                [--singles]               No pairs of toggles
-                [--top n] [--verbose]     Patterns shown (default 20); every run, and each hit's best fit
-  efsim zmdlogs reactions <fixture.json>  Replay the kits' inflictions; compare bursts and reactions
+${usageOf("timing")}  efsim zmdlogs reactions <fixture.json>  Replay the kits' inflictions; compare bursts and reactions
 ${usageOf("clocks")}  efsim zmdlogs placement <fixture…|--all> What the placement's passes leave: ultimates whose time stops still
                                           overlap after the in-turn rule, and the casts a third pass would move
                                           (the placement isn't a fixed point there: logcasts.ts placeHits)
@@ -378,8 +370,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     note: { type: "string", multiple: true, default: [] },
     "log-buffs": { type: "boolean", default: false },
     simulate: { type: "boolean", default: false },
-    assumed: { type: "boolean", default: false },
-    singles: { type: "boolean", default: false },
     top: { type: "string" },
     verbose: { type: "boolean", default: false },
     from: { type: "string" },
@@ -583,9 +573,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       if (!Number.isFinite(x)) throw new Error(`--${name} takes seconds`);
       return { [name]: x * 1000 };
     };
-    if (sub === "timing") {
-      return timingReport(data, args.slice(1), { assumed: values.assumed, singles: values.singles, verbose: values.verbose, ...(values.top !== undefined ? { top: Number(values.top) } : {}), assume, progress });
-    }
     if (sub === "casts" && values.gaps !== undefined) {
       // Round 32 (the round-33-typhoeus report point 2): each landing against its own cast and the previous one.
       const named = args.slice(1);
