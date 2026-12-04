@@ -101,13 +101,20 @@ describe("targets.ts assignTargets", () => {
 });
 
 describe("several targets in the slug logs", () => {
-  it("keeps 6339's kill gaps with slugs left (fromStart), not 9c6e's", () => {
+  it("keeps 6339's kill gaps with slugs left (fromStart), and 9c6e's only by its assignment's spans", () => {
     const fx = fixture("6339");
     expect(fx.severalTargets).toMatchObject({ atOnce: 8, fromStart: true });
     // Kills at 10.35, 11.31 (two), 20.37, 24.02, 29.38 s and so on: every gap before the eighth kill has slugs left.
     expect(gapsWithTargetsLeft(fx, killGaps(fx)).map((g) => g.from)).toEqual(killGaps(fx).map((g) => g.from));
     const two = fixture("9c6e");
     expect(gapsWithTargetsLeft(two, killGaps(two))).toEqual([]);
+    // Round 39: with the second replay's assignment, each gap a target spans (hit before its kill and at or after its
+    // end, no kill inside): 63.34–67.64 s, the Wanderer hit from 58.90 s to its kill at 79.85 s; not 12.76–27.32 s.
+    const assignment = logBuffReplay(data, two).replay.targets?.assignment;
+    expect(assignment).toBeDefined();
+    const kept = gapsWithTargetsLeft(two, killGaps(two), assignment).map((g) => g.from);
+    expect(kept).toContain(63337);
+    expect(kept).not.toContain(12758);
   });
 
   // 6339 23.04 s: Laevatain's battle skill on the slug after the 20.37 s kill, which had Camille's Vesperwings from
@@ -209,5 +216,19 @@ describe("several targets in the slug logs", () => {
     const counted = parts.filter((p) => twins.includes(p.logged as LogHit));
     expect(counted.map((p) => p.hitId)).toEqual(["burst_inksoul", "burst_inksoul"]);
     expect(counted[0]?.damage).toBe(counted[1]?.damage);
+  });
+
+  // 7b54 25.77 s (round 39): Si's 2.90 s battle skill shows no hit (its landings on a shielded slug: shielded-targets
+  // `casts`), so its Artful Intent marked a shielded slug, which took 0 while it recorded: the burst dealt 0 and isn't
+  // logged. The replay's record sums every landing (39,090); the totals count only its carrier's (enginecheck.ts
+  // recordedBurstRuns, targets.ts onRecordCarriers).
+  it("counts 7b54's replay-only 25.77 s Inksoul burst at what its shielded carrier took: 0", async () => {
+    const { engineReport } = await import("../packages/logs/src/logcheck.ts");
+    const fx = fixture("7b54");
+    const replay = logBuffReplay(data, fx);
+    const burst = replay.replay.hits.find((l) => l.operator === "chr_0036_jsspsi" && l.hitId === "burst_inksoul" && Math.abs(l.frame - 773) <= 3);
+    expect(burst?.exact).toBeGreaterThan(30_000);
+    const parts = engineReport(data, fx, replay, engineHits(data, fx, replay)).totals.parts;
+    expect(parts.find((p) => p.frame === burst?.frame && p.hitId === "burst_inksoul")?.damage).toBe(0);
   });
 });

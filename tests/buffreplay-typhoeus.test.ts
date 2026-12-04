@@ -71,16 +71,22 @@ describe("Typhoeus's shots that hit nothing (2026-11-15)", () => {
     expect(r.instances(later, "buff_chr_0034_typhoea_potential_atkup")).toBe(1);
   });
 
-  it("9c6e97486a9d: Power Shots that hit nothing in the kill gap (63.34–67.64 s) use the arrows, so the 77.36 s shot, whose burst the log never shows, is a plain one (replayrun.ts spentNeed, round 38)", () => {
+  it("9c6e97486a9d: Power Shots in the kill gap (63.34–67.64 s) use the arrows, so the 77.36 s shot, whose burst the log never shows, is a plain one (replayrun.ts spentNeed, round 38); they hit the target left (round 39)", () => {
     const fx = readLogFixture(new URL("../fixtures/pending/zmdlogs-9c6e97486a9d.json", import.meta.url).pathname);
     const r = logBuffReplay(data, fx).replay;
-    // No hit at all between the kill at 63.34 s and the next target's first hit at 67.64 s: her 2nd and 3rd shots
-    // flew at no target, each using a Hunting Arrow (floating_attack1 frame 1). Without them the replay had an arrow
-    // left at 77.36 s and dealt a 9.7% Nature burst the log doesn't have.
-    expect(r.missed.map((m) => [m.skillId, Math.round(m.start / 100) / 10])).toEqual([
-      [`${T}_floating_attack2`, 63.9],
-      [`${T}_floating_attack3`, 65.5],
+    // No hit at all between the kill at 63.34 s and the next logged hit at 67.64 s: her hover's shots 2–5 there each
+    // used a Hunting Arrow (floating_attack1 frame 1). Without them the replay had an arrow left at 77.36 s and dealt a
+    // 9.7% Nature burst the log doesn't have. Round 39: a target was left (gapsWithTargetsLeft), so they hit it at
+    // their first frames (`landed`), the hover's every shot: her weapon lists four burst layers from 64.71 to 67.53 s.
+    expect(r.missed.map((m) => [m.skillId, Math.round(m.start / 100) / 10, m.landed])).toEqual([
+      [`${T}_floating_attack2`, 63.6, true],
+      [`${T}_floating_attack3`, 64.2, true],
+      [`${T}_floating_attack4`, 64.8, true],
+      [`${T}_floating_attack5`, 65.8, true],
     ]);
+    // Their bursts gave the weapon's Arts DMG layers: 73.95 s reads all four (with shots that hit nothing, three).
+    const at7395 = fx.hits.find((h) => h.operator === T && h.t === 73949) as LogHit;
+    expect(r.instances(at7395, "buff_wpn_funnel_0019_spelldmgup")).toBe(4);
     for (const h of fx.hits.filter((x) => x.operator === T && x.t === 77358)) {
       const l = r.landing(h);
       expect("unknown" in l ? l.unknown : l.hitId).toBe("plain_shot");
@@ -99,6 +105,16 @@ describe("Typhoeus's 5th shot: its arrow's hit-stop holds her hover's end and it
   const r = logBuffReplay(data, fx).replay;
   // The hover's window around a moment (ms), as the replay ran it.
   const hover = (t: number) => r.kitWindows(`${T}:hovering`, T).find((w) => w.start <= t && w.end > t - 2000);
+
+  // Round 39 (schedule.ts consumerOperators): at 84.13 s her Power Shot and Arcane's ultimate array land at one logged
+  // ms; her shot consumed the touch's Nature first, and the array's infliction of the enemy's element found none (the
+  // log lists no Nature burst of Arcane's after it). By operator ID the array came first: a Nature burst at 88.53 s.
+  it("fc63a2001251 84.13 s: her Power Shot's consumption before Arcane's array at one ms, no Nature burst of Arcane's at 88.53 s", () => {
+    const at = (s: number) => Math.round(s * 30);
+    const consumed = r.reactions.find((x) => x.kind === "consumed" && x.operator === T && x.frame >= at(84.1) && x.frame <= at(84.2));
+    expect(consumed).toBeDefined();
+    expect(r.reactions.filter((x) => x.kind === "burst" && x.operator === "chr_0032_lizhiyan" && x.frame >= at(88) && x.frame <= at(89))).toEqual([]);
+  });
 
   it("fc63a2001251 15.28 s: an arrow logged at its earliest (0.78 s after the 4th's), its burst at 16.00 s (0.72 s after it) lists Hovering ATK, her Barrage Array tick at 16.35 s doesn't: the hover ends 23 frames from the cast", () => {
     const w = hover(16003);

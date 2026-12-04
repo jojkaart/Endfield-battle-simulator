@@ -18,7 +18,7 @@ import { engineReading } from "../assumptions.ts";
 import { runActions, runTriggers } from "./actions.ts";
 import { asEvents, draw, landBurst, landHit, recordStatus, type StatusCrits } from "./landing.ts";
 import { castSkill, endCurrentSkill, settleCastBuffs, takeJump } from "./casting.ts";
-import { dueBefore, IN_FRAME_RANK, ofCast, schedule, stepOf, unschedule, type OrderAt } from "./schedule.ts";
+import { consumerOperators, dueBefore, IN_FRAME_RANK, ofCast, schedule, stepOf, unschedule, type OrderAt } from "./schedule.ts";
 import { teammateAttack } from "./teammates.ts";
 import { otherTargetTick, withTarget } from "./targets.ts";
 
@@ -111,9 +111,12 @@ type Due =
  * The first thing due by a frame, in the in-frame order (schedule.ts IN_FRAME, dueBefore): of what's scheduled, and of
  * what the state's own times make due (the enemy's status ticks, buffs' ends and periodic ticks); null when nothing is.
  */
-function nextDue(st: TimelineState, frame: number, orderAt?: OrderAt): Due | null {
+function nextDue(ctx: TimelineContext, st: TimelineState, frame: number, orderAt?: OrderAt): Due | null {
   let item: Scheduled | null = null;
-  for (const x of st.scheduled) if (x.frame <= frame && (!item || dueBefore(x, item, orderAt))) item = x;
+  // Read only where two operators' hits at one frame are compared (dueBefore), built once per call then.
+  let byFrame: ReturnType<typeof consumerOperators> | undefined;
+  const consumers = { get: (f: number) => (byFrame ??= consumerOperators(ctx, st.scheduled, frame)).get(f) };
+  for (const x of st.scheduled) if (x.frame <= frame && (!item || dueBefore(x, item, orderAt, consumers))) item = x;
   let due: Due | null = item ? { step: "scheduled", frame: item.frame, item } : null;
   const rank = (d: Due) => IN_FRAME_RANK[d.step === "scheduled" ? stepOf(d.item) : d.step];
   const consider = (d: Due) => {
@@ -154,7 +157,7 @@ function advanceFrom(ctx: TimelineContext, state: TimelineState, frame: number):
   if (frame < state.frame) throw new EngineError(`can't go back from frame ${state.frame} to ${frame}`);
   let st = state;
   const orderAt = ctx.scenario.orderAt;
-  for (let due = nextDue(st, frame, orderAt); due; due = nextDue(st, frame, orderAt)) {
+  for (let due = nextDue(ctx, st, frame, orderAt); due; due = nextDue(ctx, st, frame, orderAt)) {
     const at = due.frame;
     switch (due.step) {
       case "statusTick": {

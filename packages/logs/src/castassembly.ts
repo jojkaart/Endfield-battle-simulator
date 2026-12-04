@@ -85,7 +85,7 @@ export interface ReplayedCast extends LoggedCast {
    * A cast that hit nothing, which the log can't show (missedCasts): added only before a logged cast of its operator that
    * the kit allows only with it, `skill` at `at` ms. Its skill is the step the kit allows at its frame (missedStep).
    */
-  readonly missed?: { readonly skill: string; readonly at: number };
+  readonly missed?: { readonly skill: string; readonly at: number; readonly landed?: true };
   /**
    * A cast before the log began (castsBeforeLog; `start` < 0): none of its hits are in the log, what it left running is
    * (its stance, its ticking buffs). The replay starts with it already made (withCastBeforeLog), not as a step.

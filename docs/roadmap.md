@@ -347,9 +347,11 @@ below ([review-2026-10.md](review-2026-10.md)).
   logged again on the second enemy a twin (e2db, aff7: the row's cast tail 3.36 → 1.85%, offsets undone); done round
   37 delayed and series twins and every twin counted (`targets`; the row's log-only 7.9 → 1.9%, e2db −10.3 → −0.2%);
   done round 38 missed shots for a spent stack (9c6e 10.7 → 0.3%, the row's cast tail 1.91 → 0.29%) and a recorded
-  burst on two slugs (6339, an offset undone), the per-hit whiff test (no whiff: no exemption); next the Artful Intent
-  per marked slug and its record (7b54's 25.77 s burst), an assignment that searches (9c6e's 79.85 s pair, aff7's and
-  e2db's two Rams), Typhoeus's weapon stacks in 9c6e.
+  burst on two slugs (6339, an offset undone), the per-hit whiff test (no whiff: no exemption); done round 39 a
+  record on its Artful Intent's carriers (7b54 +8.6 → +4.9%), shots in a kill gap with a target left land (9c6e
+  plain 311 → 356, an offset undone), an operator consuming an infliction first in a frame's hits (fc63 plain
+  574 → 685); next a consumption per target (9c6e's 94.32 s burst on T7), an assignment that searches (9c6e's 79.85 s
+  pair, aff7's and e2db's two Rams), the fractional arrows (9c6e 53.47 s, 543f 43.17 s).
 - **The hold-outs' one-sided kinds** (round 36, open-problems "The hold-outs' one-sided kinds"): killing statuses
   cast (hold-out kind 1.04 → 0.12%), 16 tail-cut rounds; next the hold-outs' other cast tail (1.36%), unseen in the
   development logs: a Da Pan or Antal log at the next refresh.

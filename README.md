@@ -44,8 +44,8 @@ compared with the engine's.
 
 | Logs | Fights | Hits matched | Mean fight-total error | Fights within ±5% |
 |---|---|---|---|---|
-| Development (debugged against) | 100 | 94.4% | 1.3% | 96 |
-| Hold-out (only ever measured) | 29 | 88.3% | 3.6% | 24 |
+| Development (debugged against) | 100 | 94.6% | 1.2% | 97 |
+| Hold-out (only ever measured) | 29 | 88.3% | 3.5% | 25 |
 
 - **Hold-outs:** these logs are never debugged, so their row is the honest
   estimate.
@@ -66,7 +66,14 @@ compared with the engine's.
   now counts as a landing on its own target (2026-12-03: these six fights'
   mean fight-total error 6.1 → 4.9%, their log-only share 7.9 → 1.9%);
   shots that hit nothing between targets now use their arrows, and a
-  burst logged on two slugs counts on both (4.9 → 4.1%).
+  burst logged on two slugs counts on both (4.9 → 4.1%); a damage-recording
+  burst records only the targets its mark is on, and shots into a gap
+  where a target was left hit it (2026-12-04: 4.1 → 3.7%, hits matched
+  91.3 → 92.8%).
+- **Same-instant order:** within one frame, an operator whose hit consumes
+  an Arts infliction lands before the others (2026-12-04: one Typhoeus and
+  Arcane fight 4.0 → 0.7%, the hold-outs' mean fight-total error 3.6 →
+  3.5%); a rule that fits the logs, not a known game order.
 - **Stage shields:** a boss whose opening number shield makes every hit
   deal 0 (Gloomwald's Rage, Tower 19, Hard 32) is read from its data for the
   log check, and a damage-recording burst counts the stage's shield factors

@@ -20,7 +20,7 @@ import type { Assumption } from "./assumptions.ts";
 import { isRecordedBurst, recordedBurst, replayRecordRun, type RecordedBurstReading } from "./recordedburst.ts";
 import { kindShares, oneSidedLandings, type CountedLanding, type KeyShare, type KindShare, type OneSided } from "./onesided.ts";
 import { boundarySubsets, buffFile, isCorrosionBuff, kitStackCaps, logModifiers, teamPanels, withoutOwnFood, type HitCategory, type StackCap } from "./logeffects.ts";
-import { assignTargets, enemyUnit, gapsWithTargetsLeft, isStatusModifier, keepsKillGaps, landingPerTarget, landingPerTargetUngated, readsTargets, SHIELDED_TARGET, shieldedLandings, shieldedTargets, unitsAt, type ReplayTargets, type TargetAssignment, type TargetHitInput } from "./targets.ts";
+import { assignTargets, enemyBuffCarriers, enemyUnit, gapsWithTargetsLeft, isStatusModifier, keepsKillGaps, landingPerTarget, landingPerTargetUngated, onRecordCarriers, readsTargets, SHIELDED_TARGET, shieldedLandings, shieldedTargets, unitsAt, type BuffCarrier, type ReplayTargets, type TargetAssignment, type TargetHitInput } from "./targets.ts";
 
 /**
  * The game buffs a battle log lists a kit buff's effects under: its gameBuff, its loggedAs, and the affix buffs those
@@ -867,15 +867,19 @@ function recordedBurstShifts(runs: ReadonlyMap<LandedHit, RecordedBurstRun>, cou
     const replayed: Record<string, number> = {};
     for (const x of run.landings) replayed[x.operator] = (replayed[x.operator] ?? 0) + (valued.get(x) ?? 0);
     let amount = 0;
-    for (const op of new Set([...Object.keys(run.reading.byOperator), ...Object.keys(replayed)])) if (op !== run.hit.operator) amount += run.rate * ((run.reading.byOperator[op] ?? 0) - (replayed[op] ?? 0));
-    out.push({ operator: run.hit.operator, t: run.hit.t, amount });
+    for (const op of new Set([...Object.keys(run.reading.byOperator), ...Object.keys(replayed)])) if (op !== run.operator) amount += run.rate * ((run.reading.byOperator[op] ?? 0) - (replayed[op] ?? 0));
+    out.push({ operator: run.operator, t: run.t, amount });
   }
   return out;
 }
 
-/** A logged recorded burst's landing in the replay with its record (recordedBurstRuns). */
+/** A recorded burst's landing in the replay with its record (recordedBurstRuns): a logged one's, or a replay-only one's in a fight read per target. */
 interface RecordedBurstRun {
-  readonly hit: LogHit;
+  /** The logged burst, or none: a replay-only burst. */
+  readonly hit?: LogHit;
+  readonly operator: string;
+  /** The logged burst's ms, else the landing's. */
+  readonly t: number;
   readonly rate: number;
   /** The replay's landings its record holds (replayRecordRun). */
   readonly landings: readonly LandedHit[];
@@ -895,12 +899,28 @@ function recordedBurstRuns(c: EngineCheck): Map<LandedHit, RecordedBurstRun> {
   const { data, fx } = c;
   const team = teamPanels(data, fx);
   const out = new Map<LandedHit, RecordedBurstRun>();
+  // Round 39: in a fight read per target, a record holds only what its carriers took (targets.ts onRecordCarriers), a
+  // replay-only burst's too (7b54's 25.77 s, its mark on a shielded slug).
+  const perTarget = readsTargets(fx, c.replay.assume) && c.replay.targets !== undefined;
+  let carriers: BuffCarrier[] | null = null;
+  const onCarriers = (l: LandedHit, landings: readonly LandedHit[], from: number): readonly LandedHit[] => {
+    if (!perTarget) return landings;
+    carriers ??= enemyBuffCarriers(c.replay);
+    const mark = carriers.filter((x) => x.buff.startsWith(`${l.operator}:`) && x.appliedAt <= l.frame && x.landing && c.names.defs.get(x.buff)?.records).sort((x, y) => Math.abs(x.appliedAt - from) - Math.abs(y.appliedAt - from))[0];
+    return mark ? onRecordCarriers(landings, mark.targets, c.replay.deaths.map((d) => ({ frame: d.frame, ...(d.death.target !== undefined ? { target: d.death.target } : {}) }))) : landings;
+  };
+  const logged = new Set<LandedHit>();
+  // Each recorded burst's kit hit, `operator|skillId|hitId` (a replay-only one's landing may carry no inputs).
+  const bursts = new Set<string>();
   for (const b of fx.team) {
     const kit = effectiveKit(data, b);
+    for (const e of kitHitEntries(kit)) if (isRecordedBurst(e.hit)) bursts.add(`${b.operator}|${e.skillId}|${e.hit.id}`);
     const events = new Set(kit ? kitHitEntries(kit).filter((e) => isRecordedBurst(e.hit)).flatMap((e) => e.hit.events) : []);
     for (const h of fx.hits) {
-      if (h.operator !== b.operator || !events.has(h.event) || h.uncapped !== undefined) continue;
+      if (h.operator !== b.operator || !events.has(h.event)) continue;
       const l = c.replay.landing(h);
+      if (!("unknown" in l)) logged.add(l);
+      if (h.uncapped !== undefined) continue;
       const member = team.at(h.operator, h.t);
       if ("unknown" in l || !member || out.has(l)) continue;
       const burst = recordedBurst(data, fx, member, h);
@@ -910,8 +930,19 @@ function recordedBurstRuns(c: EngineCheck): Map<LandedHit, RecordedBurstRun> {
       if ("unknown" in start) continue;
       const run = replayRecordRun(c.replay.hits, l, burst.rate, start.frame);
       if (!run) continue;
-      out.set(l, { hit: h, rate: burst.rate, landings: run.landings, ...(reading ? { reading } : {}) });
+      out.set(l, { hit: h, operator: h.operator, t: h.t, rate: burst.rate, landings: onCarriers(l, run.landings, start.frame), ...(reading ? { reading } : {}) });
     }
+  }
+  if (!perTarget) return out;
+  for (const l of c.replay.hits) {
+    if (logged.has(l) || out.has(l) || !bursts.has(`${l.operator}|${l.skillId}|${l.hitId}`)) continue;
+    // Its recording buff: the owner's latest instance applied before it, its rate as the replay last had it.
+    carriers ??= enemyBuffCarriers(c.replay);
+    const mark = carriers.filter((x) => x.buff.startsWith(`${l.operator}:`) && x.appliedAt <= l.frame && c.names.defs.get(x.buff)?.records).sort((x, y) => y.appliedAt - x.appliedAt)[0];
+    const rec = mark ? c.replay.stateAt(Math.min(l.frame, mark.expiresAt) - 1)?.buffs.find((b) => `${b.owner}:${b.id}` === mark.buff && b.appliedAt === mark.appliedAt) : undefined;
+    if (!mark || !rec?.records) continue;
+    const run = replayRecordRun(c.replay.hits, l, rec.records.rate, mark.appliedAt);
+    if (run) out.set(l, { operator: l.operator, t: (l.frame * 1000) / FPS, rate: rec.records.rate, landings: onCarriers(l, run.landings, mark.appliedAt) });
   }
   return out;
 }
@@ -1062,7 +1093,7 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
   const awayEdge = readingOf(c.replay.assume, "enemy-away") === "absent" ? 0 : AWAY_EDGE_MS;
   // In a fight read per target, a kill gap with targets left (targets.ts gapsWithTargetsLeft) too, KILL_EDGE_MS inside
   // its ends: the replay's enemy stays there for the debuffs its landings apply, but no landing of it dealt damage.
-  const keptGaps = keepsKillGaps(fx, c.replay.assume) ? gapsWithTargetsLeft(fx, killGaps(fx)) : [];
+  const keptGaps = keepsKillGaps(fx, c.replay.assume) ? gapsWithTargetsLeft(fx, killGaps(fx), c.replay.targets?.assignment) : [];
   // Against number-shielded targets, the landings the replay put on a shielded one are left out (shielded-targets).
   const shielded = shieldedTargets(fx, c.replay.assume) !== null;
   // Before the fight opens (replay assumption fight-opening `absent`): no landing there dealt damage.
@@ -1160,7 +1191,7 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
     const run = runs.get(l);
     if (run) damage = run.rate * run.landings.reduce((s, x) => s + (valued.get(x) ?? 0), 0);
     if (capped) damage = Math.min(damage, capped.value);
-    if (run && !valued.has(l)) recordedValues.push({ operator: run.hit.operator, t: run.hit.t, counted: damage, own: l.exact });
+    if (run?.hit && !valued.has(l)) recordedValues.push({ operator: run.operator, t: run.t, counted: damage, own: l.exact });
     counted.add(l);
     if (!valued.has(l)) valued.set(l, damage);
     // `read`: a logged hit's reading counted it (its crit is the sim's too).
