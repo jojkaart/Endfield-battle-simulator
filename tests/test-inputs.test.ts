@@ -90,6 +90,18 @@ describe("test-inputs: the folders and the key", () => {
     expect(mergeLine("0123456789ab", both)).toBe("012345678: 2 of 2 again (2 setup: both sides changed the setup file's closure); the setup closure changed on both sides in packages/x");
   });
 
+  // Round 40 (the round-36-friction-b report point 2): a test that reads a tree's sources as text.
+  it("relates a source-scan test to any file under its tree, and keys it by the tree", () => {
+    const files = { ...LIB, "tests/scan.test.ts": 'const LOGS = "packages/x/src";\n', "tests/one.test.ts": 'import { x } from "../packages/x/src/index.ts";\n' };
+    const scans = new Map([["tests/scan.test.ts", ["packages/x/src/"]]]);
+    const t = tree(files);
+    const g = new ImportGraph(t);
+    expect(relatedTests(g, ["tests/scan.test.ts", "tests/one.test.ts"], ["packages/x/src/new.ts"], true, scans)).toEqual(["tests/scan.test.ts"]);
+    expect(relatedTests(g, ["tests/scan.test.ts", "tests/one.test.ts"], ["packages/x/src/new.ts"], true, new Map())).toEqual([]);
+    const key = (ids: Record<string, string>) => inputKeys({ ...t, blobOf: (p) => ids[p] ?? "none" }, ["tests/scan.test.ts"], undefined, [], scans)[0]?.key;
+    expect(key({ "packages/x/src": "tree1" })).not.toBe(key({ "packages/x/src": "tree2" }));
+  });
+
   it("picks the suites' files as the vitest configs do", () => {
     const t = tree({ "tests/a.test.ts": "", "tests/slow/b.test.ts": "", "packages/cli/test/c.test.ts": "", "tests/helpers/d.ts": "" });
     expect(suiteFiles(t, "test")).toEqual(["packages/cli/test/c.test.ts", "tests/a.test.ts"]);
