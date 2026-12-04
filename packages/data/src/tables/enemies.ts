@@ -229,9 +229,10 @@ export const FULL_ENERGY_TEXT_STAGES = ["indie_battletower019"] as const;
 
 /**
  * DungeonTable: the stages whose team starts with a full ultimate bar (engine StageEnergy, round 45): every boss-rush
- * stage (dungeonCategory BOSS_RUSH_CATEGORY), which no table field marks: the logs (98 of the 105 first ultimates of
- * the development boss-rush fights came before the gain since the start paid them, many at 0 in the first seconds;
- * the tower and Hard stages' presses fit a start at 0), and FULL_ENERGY_TEXT_STAGES by their text.
+ * stage (dungeonCategory BOSS_RUSH_CATEGORY), which no table field marks: the logs (98 of the 103 first ultimates of
+ * the development boss-rush fights came before the gain since the start paid them, 16 at under 5% of the cost; the
+ * other tower and Hard stages' presses fit a start at 0: engine model.ts StageEnergy), and FULL_ENERGY_TEXT_STAGES by
+ * their text.
  */
 export function loadStageEnergy(source: SourceName): Record<string, StageEnergy> {
   const out: Record<string, StageEnergy> = {};

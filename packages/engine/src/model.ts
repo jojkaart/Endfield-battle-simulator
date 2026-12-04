@@ -363,11 +363,11 @@ export interface EnemyRevival {
 /**
  * A stage's ultimate energy at the fight's start (GameData.stageEnergy, packages/data tables/enemies.ts
  * loadStageEnergy, round 45): every operator's bar full. The boss-rush stages (DungeonTable dungeonCategory
- * `dungeon_bossrush`), from the logs: 98 of their 105 first ultimates in the development logs came before the gain
- * since the start paid them, many at 0 in the first seconds (a9d7's Pogranichnik at 2.83 s); Tower 19 by its feature
- * text ("Operators enter battle with max Ultimate Energy"). Every other stage starts at 0: of the 222 first ultimates
- * in the tower and Hard stages' development logs, 39 came short, all but Tower 19's and the two Endministrators' of
- * Tower 24 by under a third of the cost.
+ * `dungeon_bossrush`), from the logs: 98 of their 103 first ultimates in the development logs came before the gain
+ * since the start paid them, 16 at under 5% of the cost (a9d7's Pogranichnik at 2.83 s); Tower 19 by its feature
+ * text ("Operators enter battle with max Ultimate Energy"; 15 of its 16 short at 0). Every other stage starts at 0:
+ * of the other 208 first ultimates of the tower and Hard stages' development logs, 21 came short, all but the two
+ * Endministrators' of Tower 24 (2ffa, c703: an open question) by under a third of the cost.
  */
 export interface StageEnergy {
   readonly start: "full";
