@@ -220,7 +220,10 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   batched inside its own slow-down date its start by the batch's latest slot (Si's combos 8 frames earlier, −5 ms
   against their later slashes); dropped: on main at f3b624c development plain 86.1 → 86.0%, hold-out mismatch 8.8 →
   8.9%, |damage error| 3.6 → 3.7% (db87's Laevatain press, 6a02's and c7dd's Corrosion read well only with the late
-  stop: the world held longer at Si's combo than the curve says) (round 38 slow-downs, lead 1).
+  stop: the world held longer at Si's combo than the curve says) (round 38 slow-downs, lead 1). Refreshed on 4283614
+  and measured again by round 39's combo-hold agent: the same groups; no hold of Si's own (her teammates' excess after
+  her combo is every combo's), db87 wants combo-operator-hold `6f`, which costs more elsewhere, 6a02, c7dd and 802e
+  are the hidden holds re-placed.
 - [2026-12-03-debuff-reader-death-target.diff](2026-12-03-debuff-reader-death-target.diff): Si's Inksoul (a
   targetDeath trigger reading her Artful Intent on the enemy) only at the death of the target her last logged applying
   hit is on; not measured, dropped from the replay view: 7b54's 25.77 s burst stays (the 24.81 s press pulls the

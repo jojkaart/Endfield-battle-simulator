@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 272 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 274 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -66,6 +66,83 @@ next rule to measure.
 **Speed.** The first form built the frame's consumers on every nextDue call; the full measure read 9c6e's replay at
 43.7 s against 16.9 s (under the probe's load too). Read lazily and cached per item: CPU ×1.03 on the 9c6e and fc63
 replays (`npm run bench`).
+
+## 2026-12-04: Round 39 combo hold: Si's hold is every combo's, Liino's beats behind Typhoeus are the reach
+
+**Goal:** round 39's combo-hold agent (base 4283614): lead 1, the world held at Si's combo (round 38's held-back
+docs/tried/2026-12-03-si-batched-combo-starts.diff lost db87, 6a02, c7dd, 802e, 2ffa, which read well only with her
+stop 8 frames late: a hold of her own?); lead 2, Liino's replay-only beats behind Typhoeus (30 of 38 no-cast beats,
+Σ 3.58 points): a clock or trigger rule?
+
+**Found: no hold of Si's own.** Her combo's TimeDilationAction is the ComboSkill curve for 0.8 s (as Ardelia's;
+Perlica's 0.833 s, Laevatain's and Camille's 0.6 s), ignoring herself and her spawned objects. Under the batch rule
+the teammates' landings after her stop run 232 ms late within 0.8 s of its end, as after Camille's (191), Laevatain's
+(179), Arcane's 9-frame combo (210), Liino's (263), Tangtang's (245) (scripts/probes/combo-hold/edges.ts --by-op):
+the operators' excess every combo shows ("The enemy's clock"), a constant a combo. The rule re-measured against
+4283614 (`measure --explain-worse`, scratch/measure/2026-12-04T04-01-02): the same groups as round 38 (development
+8 better, 5 worse, 3 mixed, plain 86.1 → 86.0%, mismatch 3.3 → 3.4%; hold-out 6 better, 3 worse, 4 mixed (closer),
+plain 75.9 → 76.0%, mismatch 8.8 → 8.9%, |damage error| 3.6 → 3.7%). db87's loss is that excess (combo-operator-hold
+`6f` puts it back, 224 → 234 plain); 6a02's, c7dd's and 802e's are the Corrosion ramp a step off both ways, far from
+Si's combos too, the hidden holds placed again. `6f`, `6f-episode` and `flat` on top of the rule: each development 7–8
+better, 17–18 worse (b7b3 verified 49 → 43, 2de9 494 → 478), docs/design/assumptions.md. Found on the way, not built:
+under an extra-hold reading clock.ts operatorHeldStops adds the frames to a combo inside the caster's own ultimate stop,
+which the timeline's ownStop doesn't (b7b3's Si ultimate under `6f`); no default reading has extra frames.
+
+**Found: Liino's beats behind Typhoeus are no clock's** (scripts/probes/onesided/liino-songs.ts). Of her 26
+replay-only no-cast beats behind Typhoeus none comes within 1 s after Typhoeus's combo or 0.5 s after her 5th arrow
+(the logged beats: 2 and 2 of 47); 10 sit in songs with no logged beat at all; 40 of the 45 replay-only beats lie
+between the song's cast events (the log writes one every ~3.3 s while it runs). Her songs behind Typhoeus log 3.1
+beats of 10, behind the ranged operators about 5: the reach (`follower-reach` far, 0.51), undecided per hit.
+
+**Decisions:** the batch rule stays held back (its diff refreshed on 4283614 under its old name, the round-39 measures
+in its header): the hold-outs' mismatch and |damage error| still rise, and its one loss with a cause in its reach
+(db87) needs the operators' excess hold, which as a global reading costs more than it gives. No Liino change: the
+beats carry no effect of their own (the owner's whiff rule), and no clock moves them. Lead 3 not started.
+
+**Dead ends:** a Si-only curve (nothing for it in the data or the clocks). `zmdlogs casts` refuses `--assume` though the
+placement reads combo-operator-hold (the placement under a hold reading read through `hits --assume`).
+
+**Scoreboard:** no verdict moved (probes, docs and the refreshed diff only).
+
+## 2026-12-04: Round 39 stages: Hard 18's shields from the enrage skill
+
+**Goal (round 39, the stages agent, base 4283614):** Hard 18's shield windows from the newly fetched boss skills in
+place of 8915's fitted stageFactors; the boss rush's Rhodagn; Gloomwald's Rage's later phases.
+
+**Hard 18 (8915).** SkillData eny_0082_hsbear_skill06_hdg018 is the Skydrummer's enrage: over its frames 15–73
+buff_eny_0082_hsbear_skill06 scales every damage ×0.1 (ratio_damagetaken −0.9, the product zone) beside the calm
+shield buff_eny_0082_hsbear_hdg018_shield (×0.5 from the fight's start: the level's, no fetched file creates it); at
+frame 112 it finishes the calm shield and creates buff_eny_0082_hsbear_skill06_hdg018, whose ×0.2 shield holds
+5 + phase stacks + Vortices layers, each Arts Reaction or Physical Status on the boss taking one, or to the Stagger
+break; its end restarts the 30 s cooldown. packages/data stageRules.ts loadEnrageShields reads it into
+EnemyData.enrage (refusing another shape); engine stage.ts enrageWindows / enrageEnd give the windows and the count's
+end. A fixture's stageFactors entry may now name the skill (`from` the cast, `to` the enraged shield's end: the two
+moments the AI decides, aiconf_eny_0082_hsbear_hdg018 in neither source), expanded by packages/logs stage.ts
+stageFactorsOf, which stageFactorAt reads. 8915's three fitted windows became one entry: the cast at 37.267 s
+(bounded by its hits to (37.253, 37.280] s under the data's frames), the end at 86.768 s, which a test checks is the
+replay's 5th counted event after the switch (Si's Combustion 54.17 s, Wulfgard's 63.33, Arcane's Corrosions 81.57
+and 85.60, Liino's forced Electrification 86.77: 0 Vortices). Every hit takes the factor it took before: 669 of 777
+plain with the rule, the same with the fitted windows, 158 with none (damage +61.3% then, +1.1% with it). A
+simulation reads it too: an enemy action `enrage` (TimelineState.enrage, timeline/stagerules.ts enrageModifiers in
+damageOptions; a break recorded by dealPoise), gated on the scenario casting it, so no team run or replay moves.
+8f32 (Tower 7's variant) never enrages: its stage text says so, and its skill trades no shield.
+
+**The boss rush (lead 2).** Rhodagn's nine fetched buffs change no damage on either side (skill13_dungeon's team
+aura is MoveSpeed −0.5); his poise rules are buff_eny_0051_rodin_recoverpoise (below 70% HP a hit on an empty bar
+ends the Stagger) and SkillData eny_0051_rodin_changemodel (his second phase: the bar back to full), both of which the
+replay follows from the log's bars. The stage's errors stay the three fights' kit errors (e82d, 543f, 4e5e). In-game
+test 100: the snap is the phase-change move, timed by his AI; ready: does it come with his change of look.
+
+**Gloomwald's Rage (lead 3).** skill11 re-creates the number shield mid-fight (Hard 32: 8 or 16 stacks), AI-timed;
+none of the seven development fights shows one (scripts/probes/stages/bigents-gaps.ts: their stretches over 3 s are
+ultimates' stops). A simulation still deals the opening in full (`openingShield` unread there): not built.
+
+**Measured:** snapshots:update: "No log's verdicts moved" (every group unchanged, the hold-outs too); `measure
+--logs 8915` against 4283614: unchanged. team-ab: every team's own fight the same (identity). smoke: pass (742
+tests).
+
+**Problems:** the hold-outs gain nothing (the cast moment must be in the fixture, and no hold-out names it); the
+first schema draft's `oneOf` needed `type` and `properties` beside `required` for ajv's strict mode.
 
 ## 2026-12-04: Friction round 36, agent A: the lock's queue, the CLI split, the round's paperwork
 
@@ -390,95 +467,3 @@ Decisions:
 Problems: the view move had no tool; two scratch scripts (a usage cut, the readers of each shared option) made it
 minutes per view: docs/friction/2026-12-03-round-35-tools.md point 1. The harness asked for a hand-back before the
 lead's merge message, so the paperwork came in a second resume.
-
-## 2026-12-03: Improvement round 35, agent B: twin rules, view facts, a probe's order
-
-Goal: agent B's half of improvement round 35 (base 60404b2), beside agent A
-(scripts/, the CLI's structure, the paperwork). Six points from the
-round-37 reports and the backlog after round 34. None of them may move a
-number.
-
-Done:
-
-- **Twin rules** (the round-37-several-targets report point 1). The twin
-  stage of logcasts.ts placeWith moved to packages/logs/src/twins.ts, as
-  ten `TwinRule`s, each a list of named conditions, in `TWIN_RULES`
-  order. `placeHits(…, { explainTwins: true })` records a hit's
-  `twinMiss`: the rules whose "reach" conditions held, and the conditions
-  that failed. `zmdlogs casts --choices` prints it as "not a twin of the
-  X s landing: rule (failed: …)". `node scripts/identity.ts --base
-  60404b2` reported "a move" (0 of 100 development logs differ; hold-outs
-  0 of 29, a count). tests/twins.test.ts.
-- **One-sided rows' stop** (the round-37-one-sided report point 2). A
-  stop-flagged row gets `stop {start, end, owner, kind, skill?, at}`, and
-  its twin gets `stopAt`.
-- **spview** (the round-37-stage report point 3). A stage's SP grant at a
-  cast prints as a grant line, after the cast's spend.
-- **Windows view** (the round-37-stage report point 4). A press line says
-  "opened N frames before the press by <event>", plus the reaction's
-  consumed infliction and its element where there was one.
-- **HitTarget.applied** (the backlog-after-round-34 point 3). The hits
-  the applier rule moved are now printed by `zmdlogs targets` and marked
-  by `--against` and the hit export. This is its own field because
-  enginecheck.ts reads `how === "fits"`.
-- **orderAt** (the backlog-after-round-34 point 2). `ReplayOptions.orderAt`
-  is passed on to `TimelineScenario.orderAt`. schedule.ts dueBefore reads
-  it after the logged ms and the bars, and before the operator ID.
-  scripts/probes/order/flip-batches.ts now flips with it, unpinned
-  landings included, on worker threads. On 00ae, frame 801, the flipped
-  order really changes which landing comes first. With the field unset:
-  - smoke passed;
-  - team-ab against 60404b2 was "unchanged";
-  - identity was the same.
-
-Checks: `snapshots:update` reported "No log's verdicts moved", and the
-scoreboard is unchanged.
-
-Decisions:
-
-- The twin miss lists only the rules whose reach conditions held:
-  - at its ms / within a flush / within the slack;
-  - used or not used;
-  - both kills.
-
-  Without this filter, every hit within a second listed all ten rules.
-- The logcasts↔twins import cycle is allowed (`--allow-cycle`), as
-  holds.ts already does, because only function bodies read the shared
-  names.
-
-Problems: a probe field runs through four files' `Pick`s. split-module
-edits scripts/lead-files.ts, which this brief kept out of bounds. Both
-are in docs/friction/2026-12-03-round-35-friction-b.md.
-
-## 2026-12-03: Round 37 one-sided: trigger series paired in order, combo slow-down twins
-
-**Goal:** round 37's one-sided agent (base main 7d6f560): the replay-only landings with no cast (hold-out 0.90%,
-development 0.59% of a fight's logged total) and the logged landings the replay never lands (0.81% / 0.37%), with
-"cast gap" and "twin like" beside them; several-target fights and Tower 25's Si / Tangtang to the other agents.
-
-**Done:**
-- Ranked the development rows by key (`zmdlogs totals --all --json --skip several`): "no cast" is trigger hits most
-  (0.30 of 0.59%: Liino's beats, Arcane's Cluster Strike lasers and combo explosion, Tangtang's riot spouts, Rossi's
-  bleed, Liino's volleys), then bursts one at a time; "no landing" trigger hits 0.26 of 0.37%.
-- **Trigger landings paired in order** (landingpairs.ts pairKitLandings, orderedPairs): one order-kept assignment
-  per operator and logged event, the most pairs and then the least distance, in place of each logged hit's nearest
-  free landing in time order, which left a series' last logged hit with none when the game's ran a few frames behind
-  (00ae 47.07 s, c77c 33.17 s: Arcane's INT lasers; tests/landing-pairs.test.ts). measure against 7d6f560:
-  development 15 better, 2 worse, plain 84.9 → 85.0%, "no landing" 0.37 → 0.31%; hold-out 6 better, 2 worse, plain
-  75.9 → 76.0%, "no landing" 0.81 → 0.76%, "no cast" 0.90 → 0.88%; verified b7b3 0.7 → 0.1%. c28e −2 plain: its
-  hidden holds re-placed (the Corrosion ramp is read from the paired hits' damage). Scoreboard (docs/accuracy.md, after merging main with the round-37 stage agent): development plain 84.9 → 85.0%, mismatch 3.6 → 3.5%, as other kit hit 96 → 82; hold-out plain 76.0 → 76.1%, mean |damage error| 4.0 → 4.1% (rounding: its replay-only and log-only shares fell), as other kit hit 77 → 68; verified |damage error| 1.4 → 1.3%.
-- **Found, open:** trigger and entity hits due just before a combo's slow-down are logged inside it: 65 of the 73
-  development twin-like log-side hits in or beside a replay stop come more than 0.3 s after their replay twin, 69 of
-  73 in combo slow-downs (scripts/probes/onesided/stop-twins.ts); Arcane's explosion late only beside Si's, Ardelia's
-  and Perlica's combos (8 frames of world time), her lasers with no lead threshold. open-problems.md's new round-37
-  entry, item 2, next to "The enemy's clock".
-- Single cases noted there: 2495 58.17 s (Kay's burst held through her own ultimate, none logged; a newer infliction
-  replacing a pending burst ruled out, scripts/probes/onesided/overlapping-bursts.ts), 543f 47.05 s (Power Shot made
-  as floating_attack4).
-
-**Decisions:** no wider pairing window for logged hits inside a slow-down: it would pair the twins and hide a timing
-error the replay has. The pairing change stays in the log check (which landing stands for which logged hit), no
-engine timing, so no smoke or team-ab (simulations don't read landingpairs.ts).
-
-**Problems:** the test lock's queue (21 min before the measure ran); snapshots:update --from-measure refused once
-the pinning test was committed (friction report point 1), so a full run.

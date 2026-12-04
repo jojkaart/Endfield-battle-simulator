@@ -1,6 +1,7 @@
 // Probe (scripts/probes/README.md): the combo-hold round (2026-11-26), docs/open-problems.md "The enemy's clock".
-// node scripts/probes/combo-hold/edges.ts [--op=<id part>] [--rows]; KIND=ultimate for ultimates' stops; reads the
-// development logs, writes nothing.
+// node scripts/probes/combo-hold/edges.ts [--op=<id part>] [--rows] [--by-op]; KIND=ultimate for ultimates' stops;
+// reads the development logs, writes nothing. --by-op (round 39): the after-the-end residual per stop operator and
+// length (Si's 24-frame combo against the others': is her hold her own?).
 // Where in a combo's stop the operators' extra hold sits: (1) the density of the other operators' logged landings by
 // frame offset from each isolated combo stop's listed start and end (an extra frozen window shows as a dearth of
 // landings: just before the start if the hold begins early, just after the end if the clocks resume late; but combos
@@ -88,3 +89,17 @@ for (let lo = 0; lo < 1; lo += 0.1) {
   if (sel.length) process.stdout.write(`inside the stop at ${lo.toFixed(1)}–${(lo + 0.1).toFixed(1)} of it: ${sel.length} landings, residual median ${med(sel.map((p) => p.r)).toFixed(0)} ms, listed scale median ${med(sel.map((p) => p.scale)).toFixed(2)}\n`);
 }
 if (process.argv.includes("--rows")) for (const p of pts.sort((x, y) => x.delta - y.delta)) process.stdout.write(`${p.side} ${p.delta.toFixed(0)} r ${p.r.toFixed(0)} held ${p.held.toFixed(0)} ${p.tag}\n`);
+if (process.argv.includes("--by-op")) {
+  const by = new Map<string, Pt[]>();
+  for (const p of pts) {
+    if (p.side !== "after") continue;
+    const m = /\[(\w+):(\d+)f\]/.exec(p.tag);
+    const k = m ? `${m[1]}:${m[2]}f` : "?";
+    by.set(k, [...(by.get(k) ?? []), p]);
+  }
+  process.stdout.write("\nafter-the-end residual per combo operator:length\n");
+  for (const [k, xs] of [...by].sort()) {
+    const near = xs.filter((p) => p.delta < 800);
+    process.stdout.write(`  ${k.padEnd(14)} n ${String(xs.length).padStart(3)} residual median ${med(xs.map((p) => p.r)).toFixed(0).padStart(4)} (within 0.8 s of the end: n ${near.length} ${med(near.map((p) => p.r)).toFixed(0)}) held median ${med(xs.map((p) => p.held)).toFixed(0)}\n`);
+  }
+}

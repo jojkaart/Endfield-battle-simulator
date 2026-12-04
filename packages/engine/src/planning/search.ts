@@ -757,6 +757,8 @@ const STATE_KEY: KeyRules<TimelineState> = {
   enemyFrozenBy: (e, env) => entries(e, (f) => f > env.frame),
   // Staggered while `until > frame`; once it's over the bar counts as full (dealPoise); finisherUsed is read only while Staggered.
   stagger: (s, env) => (s.until !== null && s.until > env.frame ? s : { poise: s.until !== null ? env.scenario.maxPoise : s.poise }),
+  // Read by every later damage against an enemy with an enrage (stagerules.ts enrageModifiers): its casts and breaks so far.
+  enrage: true,
   // Read only from their start to their end (clock.ts slowDown, which drops the ended ones).
   slowdowns: (d, env) => d.filter((x) => x.start + x.scales.length > env.frame),
   // Read only before their frame (clock.ts slowDown, which drops the past ones).

@@ -336,6 +336,48 @@ export interface EnemyData {
    * timeline/stagerules.ts applies it). Absent: none.
    */
   readonly teamBuff?: StageTeamBuff;
+  /**
+   * A boss skill that trades its calm shield for an enraged one (packages/data stageRules.ts loadEnrageShields, round
+   * 39: Hard 18's Skydrummer, eny_0082_hsbear_skill06_hdg018). Its cast is the boss's AI's (not in the data): a log
+   * fixture's stageFactors entry names the skill and gives the cast's ms and the enraged shield's end (packages/logs
+   * stage.ts stageFactorsOf, through stage.ts enrageWindows). Absent: none.
+   */
+  readonly enrage?: EnemyEnrage;
+}
+
+/**
+ * What a boss's enrage skill does to the damage it takes (EnemyData.enrage), its frames from the cast's start. Hard 18:
+ * the calm shield (buff_eny_0082_hsbear_hdg018_shield, ×0.5) holds from the fight's start; the skill's own buff
+ * (buff_eny_0082_hsbear_skill06, ratio_damagetaken −0.9 in the product zone) adds ×0.1 over frames 15 to 73; at frame 112
+ * it ends the calm shield and starts buff_eny_0082_hsbear_skill06_hdg018, whose child shield (×0.2) holds for a count
+ * of layers (5 + the phase buff's stacks + the Vortices it absorbed) that each Arts Reaction or Physical Status added
+ * to it takes one of, or until its Stagger break; at its end the phase buff gains a stack and the skill's cooldown
+ * restarts.
+ */
+export interface EnemyEnrage {
+  /** The enrage skill's SkillData id. */
+  readonly skill: string;
+  /** The shield it holds before the skill (from the fight's start), with its damage taken per element. */
+  readonly calm: { readonly buff: string; readonly damageTaken: Readonly<Record<Element, number>> };
+  /** The skill's own damage-taken factor (the product zone) over [from, to) frames of the cast, on top of the calm shield. */
+  readonly absorb: { readonly buff: string; readonly from: number; readonly to: number; readonly factor: number };
+  /** The cast's frame at which the calm shield ends and the enraged one starts. */
+  readonly switchFrame: number;
+  /** The enraged shield: its holder buff, its child shield's damage taken, the layers it starts with, what takes one. */
+  readonly enraged: {
+    readonly buff: string;
+    readonly shield: string;
+    readonly damageTaken: Readonly<Record<Element, number>>;
+    /** Its layers' literal base (5); the phase buff's stacks and the absorbed Vortices add to it. */
+    readonly baseLayers: number;
+    readonly phaseBuff: string;
+    /** Each Arts Reaction (tag 1474064594) or Physical Status (−6380412) added to the boss takes a layer. */
+    readonly countedTags: readonly number[];
+    /** It also ends at the boss's Stagger break (abilityEvent 21). */
+    readonly endsAtBreak: boolean;
+  };
+  /** The skill's cooldown (frames), restarted at the enraged shield's end. */
+  readonly cooldownFrames: number;
 }
 
 /**

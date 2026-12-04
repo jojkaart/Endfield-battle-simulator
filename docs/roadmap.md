@@ -331,8 +331,10 @@ below ([review-2026-10.md](review-2026-10.md)).
   its SP short by a placed second battle skill (fixed: own uncuttable frames),
   Tower 19's shield stacks wait for `buff_eny_0127*`; done round 38 (stages) the bigents' opening number shield
   (`EnemyData.openingShield`: 0 damage and 20 SP to the first logged hit) and recorded bursts valued as the totals
-  count their records (8915 +6.5 → +1.1%); next Hard 18's windows from SkillData eny_0082* (not fetched), the late
-  COOLDOWN pairs (open-problems "The 2026-12-03 log refresh" item 1).
+  count their records (8915 +6.5 → +1.1%); done round 39 (stages) Hard 18's windows from its enrage skill
+  (`EnemyData.enrage`; a fixture's stageFactors entry names the skill with the log's cast and end; a simulation's
+  enemy action `enrage`), Rhodagn's poise rules read (test 100: his phase-change move); next a simulation reading
+  the bigents' opening shield, the late COOLDOWN pairs (open-problems "The 2026-12-03 log refresh" item 1).
 - **Several targets** (2026-12-01, open-problems "Several targets: the one-sided landings ranked by cause"): kill twins
   and twin landings fixed (the row's |damage error| 14.3 → 9.0%), casts from their SP grants' buffs applied
   (castsFromSpBuffs: f574 −27.4 → −15.7%, the row 9.0 → 6.1%); Si's Artful Intent carried past its slug's death
@@ -356,7 +358,9 @@ below ([review-2026-10.md](review-2026-10.md)).
 - **Replay-only and log-only trigger landings** (round 37, open-problems "Replay-only and log-only trigger
   landings"): a trigger's series paired in order ("no landing" development 0.37 → 0.31%, hold-out 0.81 → 0.76%);
   round 38: Si's combo starts are 8 frames late (her slashes batched in her slow-down), the fix held back
-  (docs/tried/2026-12-03-si-batched-combo-starts.diff) until the world's hold at her combo fits (db87's Laevatain,
-  6a02's Corrosion: a Si-only curve next); then Kay's combo stops' twins, Arcane's lasers beside Si's and Ardelia's.
+  (docs/tried/2026-12-03-si-batched-combo-starts.diff); round 39: no hold of Si's own (her teammates run as late
+  after her combo as after any), db87 wants the operators' excess hold, which as a global reading (`6f`) costs more;
+  next which casts that excess holds, then the rule again; Kay's combo stops' twins, Arcane's lasers beside Si's and
+  Ardelia's. Liino's beats behind Typhoeus: no clock (round 39), the reach.
 - **Standing lists** (details): log check leads, kit values from the data,
   engine, food, process.

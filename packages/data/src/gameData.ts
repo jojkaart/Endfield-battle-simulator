@@ -39,7 +39,7 @@ import { loadWeaponCurves, loadWeapons } from "./tables/weapons.ts";
 import { loadUseItems } from "./tables/useItems.ts";
 import { loadFoods } from "./foods.ts";
 import { CONTROL_IMMUNE_ENEMIES, LOGGED_RESISTANCES, NUMBER_SHIELD_ENEMIES } from "./enemyFacts.ts";
-import { loadBreakPhases, loadNumberShieldSp, loadOpeningShields, loadStageBornBuffs, loadStageTeamBuffs } from "./stageRules.ts";
+import { loadBreakPhases, loadEnrageShields, loadNumberShieldSp, loadOpeningShields, loadStageBornBuffs, loadStageTeamBuffs } from "./stageRules.ts";
 
 // CharGrowthTable skillGroupType → the build's skill level that applies.
 const SKILL_GROUP_TYPES: Record<number, SkillType> = { 0: "basic", 1: "battle", 2: "ultimate", 3: "combo" };
@@ -312,6 +312,12 @@ function build(): GameData {
       if (!e) throw new DataError(PRIMARY, `EnemyTable.${id}`, "born with a number shield, but no attributes");
       enemies[id] = { ...e, openingShield: { ...rules, ...shieldSp } };
     }
+  }
+  // A boss skill trading its calm shield for an enraged one (stageRules.ts loadEnrageShields: Hard 18's Skydrummer).
+  for (const [id, enrage] of Object.entries(loadEnrageShields(PRIMARY, enemyAliases).rules)) {
+    const e = enemies[id];
+    if (!e) throw new DataError(PRIMARY, `EnemyTable.${id}`, "an enrage skill, but no attributes");
+    enemies[id] = { ...e, enrage };
   }
   // Resistances the logs show where the tables give others (enemyFacts.ts LOGGED_RESISTANCES).
   for (const [id, fact] of Object.entries(LOGGED_RESISTANCES)) {

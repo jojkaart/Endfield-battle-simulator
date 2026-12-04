@@ -196,8 +196,15 @@ notes; 1cd1 doesn't decide it.
    itself (castassembly.ts `unseen`).
 3. buff_common_mini_poise_break_bigents: a 6.7 s interrupt and a combo time dilation at 0, not modelled.
 4. **Not modelled:** a simulation against eny_0127_bigents* deals its opening in full (the simulation doesn't read
-   `openingShield`). The charging phases' shields: SkillData eny_0127* and BuffData buff_abilityentity_eny_0127*, not
-   fetched.
+   `openingShield`). The charging phases' shields (round 39): SkillData eny_0127_bigents_skill11 re-creates the
+   number shield mid-fight (Hard 32's skill11_hdg032: 8 or 16 stacks, with global_buff_dung_atb_recoverspeed_hdg028),
+   cast when the AI decides (aiconf_eny_0127*: in neither source), each zero giving the 20 SP and
+   mini_poise_break_bigents again. The log check reads none, and none of the seven development fights shows one: a
+   later shield's hits deal 0 and go unlogged, and their only hitless stretches over 3 s after the first hit are
+   ultimates' stops (1cd1 34.39–37.97 s and 9847 50.47–53.53 s Liino's, 9555 69.59–72.69 s Last Rite's:
+   scripts/probes/stages/bigents-gaps.ts). BuffData
+   buff_abilityentity_eny_0127_bigents_skill05(_1) (fetched): skill05's spawned entities, each with its own HP (a
+   share of Max HP) and a 3-stack shield, separate targets rather than a factor on the boss (not read).
 
 ## Stages that err one way: what round 38 found (2026-12-03)
 
@@ -213,14 +220,23 @@ The stage leads of round 38 (the stages agent), each fight against its stage's d
   scripts/probes/stages/recorded-bursts.ts). The shield's windows: the ×0.2 window's end is the data's rule
   (buff_eny_0082_hsbear_skill06_hdg018 ends after 5 + phase Arts Reactions or Physical Statuses on the boss; 8915's
   5th is the window's end, scripts/probes/stages/hard18-shield.ts), the ×0.05 window is the ×0.5 shield beside
-  skill06's ratio_damagetaken −0.9. **Still possible:** the windows' starts from the boss's skills (SkillData eny_0082*, not fetched: the glob for
-  the lead), so the stageFactors stay the log's; the stand-in can go once a stage rule starts and ends them.
+  skill06's ratio_damagetaken −0.9. The windows are the enrage skill's since round 39
+  (docs/journal/2026-12-04-03-round-39-stages-hard-18-s-shields-from-the-enrage-skill.md). **Still possible:** the
+  cast's moment from the AI (aiconf_eny_0082_hsbear_hdg018, LevelScriptData indie_hdg018: in neither source), so a
+  fixture's entry keeps the log's cast and end; a hold-out against this boss reads no enrage (none named); a second
+  enrage after the 30 s cooldown (8915 ends first); the Vortices' layers (0 in 8915).
 - **Hard 32 (1cd1 −2.6%, 9555 +3.7%):** kit errors, no stage mechanism: 1cd1's is Typhoeus's burst at 40.12 s (logged
   401,332, predicted 308,717; Liino's cosmovoice differs there); 9555's are Last Rite's combo bonus (87,039 against
   116,052) and Si's combo final (123,630 against 150,243), now carried into Si's burst. Its opening shield: above.
 - **dung01_bossrush01_04 (11 fights, signed −1.2%):** three fights carry it: e82d −8.7% (Si's combo crit), 543f −5.2%
-  (log-only Power Shot, Kay), 4e5e −3.3% (Rossi); the other eight within ±2.2%, no stage text. **Still possible:** a
-  Rhodagn buff (BuffData buff_eny_0051*, SkillData eny_0051*: not fetched).
+  (log-only Power Shot, Kay), 4e5e −3.3% (Rossi); the other eight within ±2.2%, no stage text. **Ruled out (round
+  39):** a Rhodagn damage factor: his nine buffs (buff_eny_0051_rodin_*, fetched) change no damage on either side
+  (skill13_dungeon's team aura is MoveSpeed −0.5, attributes 13 and 91; passiveskill a BGM signal below 10% HP;
+  skill09 his own damage ticks); and a poise rule the replay lacks: recoverpoise ends a Stagger on any damage once
+  his HP is at most 70% (RecoverFromPoiseBreak), SkillData eny_0051_rodin_changemodel refills the bar (BattlePhase2,
+  RecoverPoiseAction) and ends recoverpoise, both of which the replay follows from the log's bars. **Still
+  possible:** the three fights' kit errors above (not this lead's); changemodel's moment from his AI (aiconf_eny_0051:
+  in neither source; in-game test 100), which only a simulation to the kill would read.
 - **dung02_minibossrush01_02:** dbae −3.0% and 2ca3 +3.2%, opposite signs, no fight-wide factor (`zmdlogs offsets`).
 - **Tower 15 (mostly +0.7 to +1.9%, fc63 +3.8%):** born buffs buff_eny_klcommon_mech (no file in either source) and
   buff_eny_0120_klbear_born_fx; the errors are each fight's kits (Tangtang replay-only landings,
@@ -319,17 +335,32 @@ her combo explosion 9, Tangtang's riot spouts 47, Rossi's bleed 16, Liino's voll
    or a longer operator hold for every combo, re-measured on top of the held-back rule (combo-curve `middle`,
    combo-operator-hold `4f`, `plateau-0.7`: each worse, docs/design/assumptions.md). **Not built:** a pairing window
    reaching back from a logged hit inside a slow-down to the stop's start (it would pair them and hide the timing).
-   **Still possible:** the world held longer at Si's combo than the curve says (under the held-back rule, db87 41.04
-   s: Laevatain's battle skill pressed at 40.78 s, before Si's combo at 40.90 s, its frame-13 hit logged at 42.00 s,
-   which the curve fits only from 41.53 s, so her Yinglung Edge layer is lost, 11 slashes plain → ×0.945; 6a02's and
-   c7dd's Corrosion a tick ahead or behind at hits near Si's combos; both read well with the late stop); Arcane's lasers beside Si's and
-   Ardelia's combos 0.37–0.63 s before the log (f978 50.68 s; Ardelia's projectile at frame 20 batched with other
+   **Round 39 (2026-12-04, the combo-hold agent, base 4283614; docs/journal/2026-12-04-04-round-39-combo-hold-si-s-hold-is-every-combo-s-liino-s-beats.md):
+   no hold of Si's own.** Her combo's TimeDilationAction is the ComboSkill curve for 0.8 s (SkillData clip 0–21,
+   ignoring herself and her spawned objects), as Ardelia's (0.8 s) and near Perlica's (0.833 s); under the held-back
+   rule the teammates' landings after her stop run 232 ms late within 0.8 s of its end (12; 226 ms over 17), as after
+   Camille's 191, Laevatain's 179, Arcane's 9-frame combo's 210, Liino's 263, Tangtang's 245 ms
+   (scripts/probes/combo-hold/edges.ts --by-op): the operators' excess every combo shows ("The enemy's clock"), Si's no
+   larger. The rule re-measured against 4283614 (docs/tried/2026-12-03-si-batched-combo-starts.diff, refreshed there):
+   the same groups as round 38 (development plain 86.1 → 86.0%, hold-out |damage error| 3.6 → 3.7%). Its losses split
+   in two: db87's 41.04 s asks for that excess (combo-operator-hold `6f` puts it back, 224 → 234 plain), and 6a02,
+   c7dd and 802e are the Corrosion ramp a step off both ways (c7dd gains 6 such hits and loses 14), at hits far from
+   Si's combos too, with the hidden holds placed again (6a02 3.23 → 2.99 s): no hold of hers asked for. **Ruled out
+   (round 39):** a Si-only curve or hold (above); combo-operator-hold `6f`, `6f-episode` and `flat` on top of the rule
+   (development 8 / 7 / 7 better, 18 / 17 / 18 worse each against the rule alone; b7b3 verified 49 → 43 under `6f`, Si's
+   ultimate Amp ending early, 2de9 494 → 478, Zhuang Fangyi's strike stack's `if`). **Found, not built:** the placement's
+   held start under an extra-hold reading (clock.ts operatorHeldStops) adds the frames to a combo inside the caster's
+   own ultimate stop, which the timeline doesn't hold her by (slowDown's ownStop): b7b3's Si ultimate at 2.67 s, with
+   Tangtang's combo at 4.27 s inside her stop, placed 6 frames early under `6f`; no default reading has extra frames.
+   **Still possible:** the operators' excess hold acting on some casts and not others (which: not Zhuang Fangyi's
+   strike stack, not Si's ultimate in b7b3; db87's Laevatain and Arcane yes), then the batch rule again; Arcane's
+   lasers beside Si's and Ardelia's combos 0.37–0.63 s before the log (f978 50.68 s: Si's combo pressed inside
+   Ardelia's slow-down, its slashes logged one at a time; Ardelia's projectile at frame 20 batched with other
    operators' hits); Kay's combo stops hold 18 of the 68 stop twins (a travel time of her frame-16 hit?); a combo's
    slow-down reaching entities some frames before its listed start ("The enemy's clock": landings 0–200 ms before a
    stop's start on time); the combo's window-opening event itself late (2ffa: Si's window opened by a Cryst
-   infliction at 13.70 s). **Next check:** a Si-only curve (her 24-frame slow-down) against db87 and 6a02 with the
-   tried diff applied (`measure --patch`), and scripts/probes/combo-hold/edges.ts split into entity hits and cast
-   landings.
+   infliction at 13.70 s). **Next check:** per cast kind (basic string, battle skill, ultimate, trigger), the excess
+   after a combo's end (edges.ts --rows by the cast's skill kind), against the casts `6f` made worse.
 3. **Single cases, open:** 2495 58.17 s, Kay's Nature burst from her bash at 54.70 s, held through her own
    ultimate's stop (54.83–57.30 s; burst-stops `all`, b7b3's evidence): the log has none from that infliction (the next
    at 59.03 s, from her 58.00 s hit). **Ruled out:** a newer infliction of the element replacing a pending burst (of
@@ -2011,6 +2042,23 @@ ATK, the team's without it from 30.11 s). 9847 plain 304 → 413.
 
 **Shows:** the largest by-operator mean |damage error| (docs/accuracy.md "By operator"): 8.5% over 19 fights (5.6% since the round-21 tail cuts),
 median 3.1%, weighted by share 6.8%; every fight's error positive (the replay over), her share 0.9–6.5%.
+
+**Round 39 (2026-12-04): her beats behind Typhoeus are no clock's** (scripts/probes/onesided/liino-songs.ts, the
+development rows at the batch rule's code, several-target fights out). Behind Typhoeus her songs log 3.1 beats of 10
+(15 songs), behind Zhuang Fangyi 5.6, Arcane 5.2, Perlica 4.8; the replay-only beat rows behind her are 31 (Σ 3.93%),
+26 of them "no cast". Of those 26, none comes within 1 s after Typhoeus's combo's cast event and none within 0.5 s
+after her 5th arrow (her hit-stop, clock.ts dilateClocks, which holds only her and her target), against 2 and 2 of the
+47 logged beats behind her; 10 sit in songs with no logged beat at all (1cd1 37.95 s, 1d91 64.22 s, af7b 75.07 s);
+their time after her last logged hit spreads as her string does (quartiles 57, 241, 612 ms). **Ruled out:** her
+hit-stop or her combo's slow-down holding the song's clock; a window the log shows closed (the log writes her
+ultimate's cast event every ~3.3 s while the song runs, stretched by the stops between: of the 45 development
+replay-only beats, 40 sit between two of them or at the first (the gaps up to 5.6 s), 4 within 1.9 s after a song's
+last (af7b's 75.47–76.97 s beats and finale after its event at 75.07 s, the song held about 4 s by Ardelia's and
+Arcane's ultimates; 4d60 172.47 s at the fight's end), and only 9d9b 93.50 s, 3.94 s after its song's last event,
+may be past its end: scratch count over the rows, each event's side within 3.6 s). So it is the reach (`follower-reach`'s far class,
+0.51): judged per hit the beats stay undecided (no effect of their own). The twin-like pairs (4 replay-only, 4
+log-only behind her) are a beat logged with a stop's flush (2ca3 26.20 s inside Typhoeus's combo slow-down, 8bca
+80.24 s at her ultimate's arrows).
 
 **Round 38 (2026-12-03): her one-sided share split** (scripts/probes/onesided/liino-split.ts at 778220a, the 18
 development fights with a one-sided row of hers, as points of each fight's logged total, summed): beats and finale
