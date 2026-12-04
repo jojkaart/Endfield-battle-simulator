@@ -624,6 +624,57 @@ export function targetSpans(assignment: Pick<TargetAssignment, "of">): TargetSpa
   return [...spans.entries()].sort((a, b) => a[1].first - b[1].first || a[0] - b[0]).map(([target, s]) => ({ target, first: s.first, last: s.last, kill: Number.isFinite(s.kill) ? s.kill : null, hits: s.hits }));
 }
 
+/**
+ * An enemy-side kit buff instance and the targets that carry it (enemyBuffCarriers): those its applying landing
+ * reached. The replay keeps one enemy, its debuffs on it through a target's death (drivers.ts TargetDeathOptions:
+ * which target carries them is the log check's to read); this is that reading.
+ */
+export interface BuffCarrier {
+  /** `owner:id`. */
+  readonly buff: string;
+  readonly appliedAt: number;
+  /** Its expiry as the replay last had it (frames; Infinity: none). */
+  readonly expiresAt: number;
+  /** The landing at its application (the buff's owner's first, else any), or null: none at that frame (a trigger's own). */
+  readonly landing: { readonly operator: string; readonly frame: number; readonly ref?: string } | null;
+  /** The targets that landing reached in the replay (landingIds: with the statuses per target, the second replay's ids), its own first. */
+  readonly targets: readonly number[];
+  /** The targets of the logged hits that landing stands for (ReplayTargets.landings: the first assignment's), its own hit's first. */
+  readonly logged: readonly number[];
+}
+
+/**
+ * Every enemy-side kit buff instance (an ActiveBuff whose target is the enemy) of a replay, with the targets that
+ * carry it (BuffCarrier), by application (round 36 of the friction rounds, the round-38-several-targets report point
+ * 3: a rule reading "the dying target carries the Artful Intent" had to guess the carrier from the last logged
+ * applying hit, docs/tried/2026-12-03-debuff-reader-death-target.diff). The instances are read from the replay's state
+ * at each landing's frame and the next one. A reader only: nothing decides from it.
+ */
+export function enemyBuffCarriers(replay: { readonly hits: readonly LandedHit[]; stateAt(frame: number): TimelineState | null; readonly targets?: { readonly landings: readonly LandingTarget[] } }): BuffCarrier[] {
+  const seen = new Map<string, { buff: string; appliedAt: number; expiresAt: number }>();
+  const frames = [...new Set(replay.hits.flatMap((l) => [l.frame, l.frame + 1]))].sort((a, b) => a - b);
+  for (const f of frames) {
+    for (const b of replay.stateAt(f)?.buffs ?? []) {
+      if (b.target !== "enemy") continue;
+      const buff = `${b.owner}:${b.id}`;
+      // The latest frame's expiry (frames run forward).
+      seen.set(`${buff}@${b.appliedAt}`, { buff, appliedAt: b.appliedAt, expiresAt: b.expiresAt });
+    }
+  }
+  const atFrame = new Map<number, LandedHit[]>();
+  for (const l of replay.hits) atFrame.set(l.frame, [...(atFrame.get(l.frame) ?? []), l]);
+  const logged = replay.targets?.landings ?? [];
+  return [...seen.values()]
+    .sort((a, b) => a.appliedAt - b.appliedAt || a.buff.localeCompare(b.buff))
+    .map((x) => {
+      const owner = x.buff.slice(0, x.buff.indexOf(":"));
+      const here = atFrame.get(x.appliedAt) ?? [];
+      const l = here.find((h) => h.operator === owner) ?? here[0] ?? null;
+      const entry = l ? logged.find((e) => e.operator === l.operator && e.frame === l.frame && (l.ref === undefined || e.ref === l.ref)) : undefined;
+      return { ...x, landing: l ? { operator: l.operator, frame: l.frame, ...(l.ref !== undefined ? { ref: l.ref } : {}) } : null, targets: landingIds(l), logged: entry ? entry.targets : [] };
+    });
+}
+
 /** A number shield the team's hits broke (shieldBreaks): its target and the ms of its first logged hit, by when it broke. */
 export interface ShieldBreak {
   readonly target: number;

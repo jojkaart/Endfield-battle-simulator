@@ -333,7 +333,9 @@ export interface TargetDeathOptions {
   /**
    * The dead target's statuses end with it (after its triggers, which read them: Laevatain's absorption of its Heat):
    * the replay's enemy's infliction, reactions, physical statuses, Vulnerable and controls, and the Arts Bursts still
-   * due on it. Its debuffs (kit buffs on the enemy) stay: which target carries those is the log check's to read.
+   * due on it. Its debuffs (kit buffs on the enemy) stay: which target carries those is the log check's to read
+   * (packages/logs targets.ts enemyBuffCarriers: the targets each instance's applying landing reached; `zmdlogs targets
+   * <fixture> --carriers`).
    */
   readonly endsStatuses?: boolean;
   /**
@@ -348,8 +350,8 @@ export interface TargetDeathOptions {
  * One of several targets dies at `frame` (the log check's replay: a fight against several targets under one enemy id,
  * packages/logs targets.ts targetDeaths): the team's `targetDeath` triggers run (Camille's Vesperwings moving to the
  * next target, Laevatain absorbing its Heat), by replayEvent, but those `opts.except` names. The replay's one enemy
- * stays, its debuffs with it (which target carries what is the log check's to read); with `opts.endsStatuses` its
- * statuses are the next target's, none. `landings`: the hits the triggers schedule at their logged frames, as
+ * stays, its debuffs with it (which target carries what is the log check's to read: targets.ts enemyBuffCarriers);
+ * with `opts.endsStatuses` its statuses are the next target's, none. `landings`: the hits the triggers schedule at their logged frames, as
  * replayCast's (pinned: the log's time has the travel the data doesn't give in it).
  */
 export function targetDies(ctx: TimelineContext, state: TimelineState, frame: number, landings: readonly EventLanding[] = [], opts: TargetDeathOptions = {}): TimelineState {
