@@ -9,7 +9,7 @@
 
 import {
   Attr, activeModifiers, corrosionModifier, effectiveKit, fightModifiers, readingOf, FPS, kitBuffModifiers, kitHitEntries, landingDamage, linkValue, parseReactionEvent, readingDoesNotApply, roundDamage, SNAPSHOT_ZONES, combustionTickZones, statusModifiers, targetEnemy,
-  type CritMode, type DamageOptions, type DamageTarget, type EnemyData, type GameData, type KitBuff, type KitHit, type LandedHit, type LandingInputs, type LandingTarget, type Modifier, type SkillType, type Zone,
+  type CritMode, type DamageOptions, type DamageTarget, type EnemyData, type GameData, type KitBuff, type KitHit, type LandedHit, type LandingInputs, type LandingTarget, type Modifier, type SkillType, type TargetSituation, type Zone,
 } from "@efsim/engine";
 import { affixesAsChild } from "@efsim/data";
 import { fixtureData, readsIn, type RunVersion } from "./fixturedata.ts";
@@ -411,15 +411,29 @@ function atItsTarget(c: EngineCheck, landing: LandedHit, inputs: LandingInputs, 
   if (t === undefined || c.replay.targets === undefined || landing.target === undefined || landing.target === t) return inputs;
   const recorded = landing.otherTargets?.find((x) => x.target === t);
   const st = recorded ? null : c.replay.stateAt(landing.frame);
-  const enemy = recorded?.enemy ?? (st ? targetEnemy(st, t) : null);
-  if (!enemy) return inputs;
-  const kept = (inputs.options.modifiers ?? []).filter((m) => !isStatusModifier(m));
-  const consumed = recorded?.consumed;
-  const at = <S extends { consumed?: number }>(s: S): S => (consumed === undefined ? s : { ...s, consumed });
-  const options = { ...inputs.options, modifiers: [...kept, ...statusModifiers(enemy, landing.frame)] };
-  if (consumed !== undefined && options.situation) options.situation = at(options.situation);
-  if (consumed !== undefined && options.modifierSituation) options.modifierSituation = at(options.modifierSituation);
-  return { ...inputs, options };
+  const there: TargetSituation | null = recorded ?? (st ? { enemy: targetEnemy(st, t) } : null);
+  if (!there?.enemy) return inputs;
+  return { ...inputs, options: atTargetSituation(inputs.options, there, landing.frame) };
+}
+
+/**
+ * A landing's damage options with another target's part of its Situation (engine TargetSituation, round 42: the
+ * round-41-several-targets report point 2), each per-target field in one place. The enemy's statuses as modifiers: its
+ * status modifiers (engine statusModifiers: Corrosion, Electrification, Breach at their levels) in place of the first
+ * target's; the situation's `enemy` itself, which the hit's predicates read (KitHit.if, an extra scale's status
+ * conditions), stays the first target's (to change it moves the check: the new backlog's accuracy list). Every other
+ * field the target records (what the hit consumed there; a Stagger or an HP fraction once the engine keeps one per
+ * target) replaces the first target's in `situation` and `modifierSituation`.
+ */
+export function atTargetSituation(options: DamageOptions, there: TargetSituation, frame: number): DamageOptions {
+  const { enemy, ...fields } = there;
+  const set = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) as Omit<TargetSituation, "enemy">;
+  const out: { -readonly [K in keyof DamageOptions]: DamageOptions[K] } = enemy ? { ...options, modifiers: [...(options.modifiers ?? []).filter((m) => !isStatusModifier(m)), ...statusModifiers(enemy, frame)] } : { ...options };
+  if (Object.keys(set).length) {
+    if (out.situation) out.situation = { ...out.situation, ...set };
+    if (out.modifierSituation) out.modifierSituation = { ...out.modifierSituation, ...set };
+  }
+  return out;
 }
 
 /**

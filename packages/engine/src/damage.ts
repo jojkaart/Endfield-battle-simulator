@@ -43,6 +43,20 @@ export interface DamageOptions {
 /** The parts of an EvalContext that describe the moment rather than the build. */
 export type Situation = Partial<Pick<EvalContext, "team" | "enemy" | "stacks" | "buffActive" | "buffLayers" | "consumed" | "eventCount" | "eventRemaining" | "eventRecorded" | "attrBonus" | "enemyGameBuffs" | "operatorModifiers" | "operatorBuffs" | "castLink" | "currentAction" | "enemySuperArmor" | "enemyRank" | "controlled" | "staggered" | "enemyHp" | "enemyModifiers" | "owner" | "eventOperator">>;
 
+/**
+ * The fields of a Situation that are its target's own (round 42, the round-41-several-targets report point 2): a landing
+ * on several targets (TimelineScenario.landingTargets) has one Situation, its first target's, and these per other target
+ * (state.ts TargetLanding, LandedHit.otherTargets); the log check reads a twin's hit with its own target's
+ * (packages/logs enginecheck.ts atTargetSituation). The enemy's statuses and what the hit consumed there are recorded
+ * per target; the Stagger and the HP fraction are one per fight in the engine (a Staggered enemy, TimelineScenario.enemyHp),
+ * so no target records its own yet. The enemy-side kit buffs (enemyModifiers' kit units) are per target in the check
+ * by another path (targets.ts enemyUnit).
+ */
+export const TARGET_SITUATION_KEYS = ["enemy", "consumed", "staggered", "enemyHp"] as const satisfies readonly (keyof Situation)[];
+
+/** A Situation's per-target part (TARGET_SITUATION_KEYS). */
+export type TargetSituation = Pick<Situation, (typeof TARGET_SITUATION_KEYS)[number]>;
+
 /** The context kit predicates and values are evaluated in, for a build's skill. */
 export function evalContext(data: GameData, build: Build, panel: StatPanel, skillId: string, situation: Situation = {}): EvalContext {
   return { data, build, panel, skillId, ...situation, skillValue: (s, k) => skillValue(data, panel, build, s, k) };

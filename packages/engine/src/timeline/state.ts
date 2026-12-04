@@ -2,7 +2,7 @@
 
 import type { Element, SkillType } from "../attributes.ts";
 import type { Build } from "../build.ts";
-import type { CritMode, DamageOptions, DamageTarget, HitDamage } from "../damage.ts";
+import type { CritMode, DamageOptions, DamageTarget, HitDamage, TargetSituation } from "../damage.ts";
 import type { Modifier } from "../effects.ts";
 import type { EnemyData, EventSource, GameData, KitHit, KitSkill, OperatorKit, SpKind, StageSp } from "../model.ts";
 import type { BattleEvent, KitTrigger } from "../events.ts";
@@ -442,14 +442,20 @@ export interface LandedHit extends HitDamage {
   readonly landed?: { readonly cast: number; readonly of: number; readonly counts: readonly number[]; readonly scale: number };
   /** With TimelineScenario.landingTargets: the target it landed on (record only). */
   readonly target?: number;
-  /**
-   * With TimelineScenario.landingTargets: a kit hit's other targets (a landing logged on several), each with its
-   * statuses before the hit's applications (record only: the log check reads a twin's hit on one of them at them) and
-   * the infliction stacks the hit consumed there (its own, not the first target's: a Power Shot's burst on a target
-   * without Nature lacks the consumption bonus; round 41, pending/zmdlogs-9c6e97486a9d 94.32 s).
-   */
-  readonly otherTargets?: readonly { readonly target: number; readonly enemy: EnemyStatus; readonly consumed?: number }[];
+  /** With TimelineScenario.landingTargets: a kit hit's other targets (a landing logged on several), each with its own facts (TargetLanding). */
+  readonly otherTargets?: readonly TargetLanding[];
 }
+
+/**
+ * A kit hit's landing on one of its other targets (LandedHit.otherTargets; record only: the log check reads a twin's
+ * hit on that target with these, packages/logs enginecheck.ts atTargetSituation): the per-target part of its Situation
+ * (damage.ts TargetSituation). Built in one place (landing.ts landOnOthers' result) once the hit's applications ran
+ * there: its statuses before them, and the infliction stacks they consumed there (its own, not the first target's: a
+ * Power Shot's burst on a target without Nature lacks the consumption bonus; round 41,
+ * pending/zmdlogs-9c6e97486a9d 94.32 s). A delayed hit's damage takes its landing's (PendingHit.deferred.others).
+ * Staggered and the HP fraction stay unset (one per fight in the engine).
+ */
+export type TargetLanding = { readonly target: number; readonly enemy: EnemyStatus } & TargetSituation;
 
 /**
  * The damage path's arguments of a landing (LandedHit.inputs): a kit hit's (computeHit) or a status event's
