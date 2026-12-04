@@ -60,9 +60,10 @@ export type BattleEvent =
   /**
    * `remaining`: frames it had left when it ended (0 when it ran out); `recorded`: what a recording buff recorded;
    * `consumed`: an action ended it before it ran out (an `endBuff`, a cast consuming it), not its expiry;
-   * `gameBuff`: the BuffData buff it stands for.
+   * `gameBuff`: the BuffData buff it stands for; `recordedFrom`, with `recorded`: the frame the (first) recording
+   * instance was applied at, which a replay's firing on it records (TriggerFiring.fromBuff; nothing reads it to decide).
    */
-  | { readonly type: "buffEnded"; readonly frame: number; readonly operator: string; readonly buff: string; readonly remaining: number; readonly recorded?: number; readonly consumed?: boolean; readonly gameBuff?: string }
+  | { readonly type: "buffEnded"; readonly frame: number; readonly operator: string; readonly buff: string; readonly remaining: number; readonly recorded?: number; readonly recordedFrom?: number; readonly consumed?: boolean; readonly gameBuff?: string }
   /**
    * A periodic tick of one of the operator's kit buffs (KitBuff.every); `snapshot`: the attacker side it took when
    * applied, for tick hits with an ATK snapshot; `first`: the tick at its application (KitBuff.tickOnApply), whose hits

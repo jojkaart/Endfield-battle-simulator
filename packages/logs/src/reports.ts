@@ -12,7 +12,7 @@ import { checkLog, engineHits, engineReport, findScales, formatLogCheck, formatS
 import { allVersionsCacheKey, mainCheckoutOf, operatorId, REPO_ROOT } from "@efsim/data";
 import { fixtureData } from "./fixturedata.ts";
 import { isMultiTarget, listLogs, LOG_DIRS, logFixtureFiles, readLogFixture, readLogSplit, resolveFixture, resolveFixtures, shortId } from "./logs.ts";
-import { castsView, differencesReport, groupsReport, replayView, staggerRuns, staggerSummary, staggerView, totalsAllView, totalsKindsView, type ReplayViewFilter, type TotalsGroup, type ViewFilter } from "./views.ts";
+import { castsView, differencesReport, groupsReport, replayView, staggerRuns, staggerSummary, staggerView, totalsAllView, totalsKindsView, type CastsFilter, type ReplayViewFilter, type TotalsGroup } from "./views.ts";
 import { stageFight, type TotalsShares } from "./enginecheck.ts";
 import type { OneSided } from "./onesided.ts";
 import { snapshotEntry } from "./snapshotentry.ts";
@@ -346,7 +346,7 @@ async function collectRecords(data: () => GameData, files: readonly string[], wo
 const fixtureLabel = (f: string) => basename(f).replace(/\.json$/, "");
 
 /** `efsim zmdlogs casts`: the placement view of one log. */
-export function castsReport(data: GameData, fx: LogFixture, filter: ViewFilter & { readonly rules?: boolean; readonly joins?: boolean }): string {
+export function castsReport(data: GameData, fx: LogFixture, filter: CastsFilter): string {
   data = fixtureData(data, fx);
   return castsView(data, fx, filter);
 }

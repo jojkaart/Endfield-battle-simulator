@@ -5,9 +5,9 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { HOLDS_KEY, operatorNamed, outputDiff } from "@efsim/logs";
+import { castsRecords, HOLDS_KEY, operatorNamed, outputDiff, readDevFixture } from "@efsim/logs";
 import holds from "../packages/cli/src/commands/zmdlogs/holds.ts";
-import zmdlogs, { NOT_REPLAYING, REPLAYING } from "../packages/cli/src/commands/zmdlogs.ts";
+import zmdlogs, { NOT_REPLAYING, PLACING, REPLAYING } from "../packages/cli/src/commands/zmdlogs.ts";
 import { commandHelp, commandOptions, nearestNames, optionOwners, subcommandsWith, usageBlocks } from "../packages/cli/src/command.ts";
 import { CACHED_VIEWS, LOCK_FIXTURES, viewLockKind } from "../packages/cli/src/viewlock.ts";
 
@@ -23,9 +23,24 @@ describe("zmdlogs --assume", () => {
   });
 
   it("refuses --assume on a view that doesn't replay, naming those that do", () => {
+    const r = spawnSync(process.execPath, [join(ROOT, "packages/cli/src/main.ts"), "zmdlogs", "placement", "db87", "--assume", "hidden-holds=none"], { cwd: ROOT, encoding: "utf8" });
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toMatch(/zmdlogs placement doesn't replay the kits, so --assume changes nothing there; the subcommands that do: hits, check/);
+  });
+
+  // Round 40 (the round-39-combo-hold report point 3): casts places under the readings its placement reads.
+  it("takes on casts the readings the placement reads, refusing one its run didn't read and naming those it did", () => {
+    expect([...PLACING]).toEqual(["casts"]);
+    for (const s of PLACING) expect(NOT_REPLAYING.has(s)).toBe(true);
+    const data = loadGameData();
+    const fx = readDevFixture("db87");
+    const start = (assume?: Record<string, string>) => castsRecords(data, fx, { from: 40500, to: 42200, ...(assume ? { assume } : {}) }).records.find((r) => r.kind === "CAST" && r.skill.includes("normal_skill_during_ult"))?.t;
+    // db87's Laevatain press (logged 40.78 s): held by Si's combo under `6f`, as the replay places it.
+    expect(Math.round(start() ?? 0)).toBe(41035);
+    expect(start({ "combo-operator-hold": "6f" })).toBeLessThan(40900);
     const r = spawnSync(process.execPath, [join(ROOT, "packages/cli/src/main.ts"), "zmdlogs", "casts", "db87", "--assume", "hidden-holds=none"], { cwd: ROOT, encoding: "utf8" });
     expect(r.status).not.toBe(0);
-    expect(r.stderr).toMatch(/zmdlogs casts doesn't replay the kits, so --assume changes nothing there; the subcommands that do: hits, check/);
+    expect(r.stderr).toMatch(/zmdlogs casts --assume hidden-holds=none: its run read no such reading, so it changes nothing there; the readings it read: [^(]*combo-operator-hold/);
   });
 });
 

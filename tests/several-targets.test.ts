@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import type { LandedHit } from "@efsim/engine";
-import { assignTargets, checkLog, devFixtures, engineHits, gapsWithTargetsLeft, killGaps, logBuffReplay, type LogFixture, type LogHit, type TargetHitInput } from "@efsim/logs";
+import { assignTargets, checkLog, devFixtures, enemyBuffCarriers, engineHits, gapsWithTargetsLeft, killGaps, logBuffReplay, type LogFixture, type LogHit, type TargetHitInput } from "@efsim/logs";
 
 const data = loadGameData();
 const fixture = (id: string) => (devFixtures({ ids: [id] })[0] as { fx: LogFixture }).fx;
@@ -228,6 +228,11 @@ describe("several targets in the slug logs", () => {
     const replay = logBuffReplay(data, fx);
     const burst = replay.replay.hits.find((l) => l.operator === "chr_0036_jsspsi" && l.hitId === "burst_inksoul" && Math.abs(l.frame - 773) <= 3);
     expect(burst?.exact).toBeGreaterThan(30_000);
+    // Round 40 (the round-39-several-targets report point 2): the burst names the Artful Intent instance whose end
+    // fired it (TriggerFiring.fromBuff), the one its carriers come from: no nearest-instance search.
+    const from = burst?.fired?.fromBuff;
+    expect(from?.buff).toBe("chr_0036_jsspsi:artful_intent");
+    expect(enemyBuffCarriers(replay.replay).some((x) => x.buff === from?.buff && x.appliedAt === from?.appliedAt && x.appliedAt <= (burst?.frame ?? 0))).toBe(true);
     const parts = engineReport(data, fx, replay, engineHits(data, fx, replay)).totals.parts;
     expect(parts.find((p) => p.frame === burst?.frame && p.hitId === "burst_inksoul")?.damage).toBe(0);
   });

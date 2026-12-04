@@ -35,7 +35,7 @@ describe("2ca3fd1b7041: the log's pause (19.0 s for 3.64 s)", () => {
     const r = logBuffReplay(data, fx).replay;
     // Before (no pause): two shots that hit nothing at 19.60 and 21.20 s, the 25.12 s shot made as the 5th against its
     // key (floating_attack1_01_projhit, the 5th's is its own, at 31.55 s) and value, the hover ended at 25.6 s.
-    expect(r.missed).toEqual([]);
+    expect(r.unlogged).toEqual([]);
     const at = (t: number, event: string) => fx.hits.find((h) => h.operator === T && h.t === t && h.event === `${T}_${event}`) as LogHit;
     const third = r.landing(at(25149, "floating_attack1_01_projhit"));
     expect("unknown" in third ? third.unknown : third.skillId).toBe(`${T}_floating_attack3`);

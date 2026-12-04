@@ -710,6 +710,7 @@ function triggerStateKey(ts: TimelineState["triggerState"], env: KeyEnv): Record
   return out;
 }
 
+/** Every TimelineState field's rule (KeyRule); a field added to timeline/state.ts TimelineState goes here too (tests/state-key.test.ts). */
 const STATE_KEY: KeyRules<TimelineState> = {
   frame: true,
   rng: true,

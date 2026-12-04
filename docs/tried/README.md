@@ -229,3 +229,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   hit is on; not measured, dropped from the replay view: 7b54's 25.77 s burst stays (the 24.81 s press pulls the
   Inksoul), 6339's logged 19.91 s burst is lost (the assignment puts her 4.53 s hit on another slug: one hit marks every
   slug it reaches). Needs the Artful Intent per target and its record per marked slug (round 38 several targets).
+- [2026-12-04-probes-unlogged-rename.diff](2026-12-04-probes-unlogged-rename.diff): held back for the lead (round 40,
+  agent B: scripts/ was agent A's): three probes' `m.cast.missed` as `m.cast.unlogged`, the rename of the
+  round-39-several-targets report point 3; scripts/probes isn't typechecked, so the stale field reads as undefined.

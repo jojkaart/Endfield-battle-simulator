@@ -16,12 +16,18 @@
 //   - the imports each side needs (unused ones dropped from zmdlogs.ts), the module listed in zmdlogs/index.ts; its
 //     name stays in REPLAYING / NOT_REPLAYING (the lists' order); the module joins zmdlogs.ts' families in
 //     docs/lead-families.json (the views).
-// A view whose branch is shared with another (`sub === "a" || sub === "b"`) or that has no unconditional branch is
-// refused: split it by hand first. With --check (the default unless --dry-run), `efsim zmdlogs --help` before and after
-// are compared and the two files typechecked; a difference undoes nothing: `git checkout` the three files.
+// A view whose branch is shared with another (`sub === "a" || sub === "b"`) is refused: --split-shared splits such a
+// branch into one copy per view first (round 40, the round-36-agent-a report point 2). One with no unconditional
+// branch (scales: `… && arg && op`, falling to the run's last refusal) is refused: give it one by hand first. With
+// --check (the default unless --dry-run), `efsim zmdlogs --help` before and after are compared and the two files
+// typechecked; a difference undoes nothing: `git checkout` the three files.
 //
 // Usage: node scripts/zmdlogs-move.ts <view> [<file stem>] [--dry-run] [--no-check]
 //          the stem defaults to the view's name without dashes (fit-build → fitbuild.ts)
+//        node scripts/zmdlogs-move.ts --split-shared <view> [--dry-run]   each run statement whose condition starts
+//          `sub === "<view>" || sub === "<other>"` becomes one copy per view it names, in its place, each with `sub`
+//          its name and the comparisons of it folded (the arms another view's name decides dropped); --help, tsc and
+//          eslint checked as a move; then cli-ab each view split and move each
 //        node scripts/zmdlogs-move.ts --options <view>   each option the view's branches read, and the other branches
 //          and modules that read it (move, declare the same, or leave)
 //        node scripts/zmdlogs-move.ts --list   the views still branches of zmdlogs.ts, and which can move as they are
@@ -111,7 +117,7 @@ export function branchesOf(p: Parsed, view: string): { readonly conditional: { r
     if (!ts.isIfStatement(s) || s.elseStatement) return { problem: `"${view}" is named outside a plain if (sub === …): move by hand` };
     const c = s.expression;
     if (isSub(c, view)) last = s;
-    else if (ts.isBinaryExpression(c) && c.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken && isSub(c.left, view)) conditional.push({ stmt: s, cond: c.right });
+    else if (ts.isBinaryExpression(c) && c.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken && isSub(c.left, view)) conditional.push({ stmt: s, cond: ts.isParenthesizedExpression(c.right) ? c.right.expression : c.right });
     else return { problem: `"${view}" shares a branch with another view (${c.getText().slice(0, 80)}): split it by hand first` };
     all.push(s);
   }
@@ -119,14 +125,164 @@ export function branchesOf(p: Parsed, view: string): { readonly conditional: { r
   return { conditional, last, all };
 }
 
+/**
+ * Whether an expression is constant once `sub` is `view`: `sub === "x"` / `sub !== "x"`, and the `&&`, `||`, `!` and
+ * parentheses over them; undefined where it isn't.
+ */
+function constOf(e: ts.Expression, view: string): boolean | undefined {
+  if (ts.isParenthesizedExpression(e)) return constOf(e.expression, view);
+  if (e.kind === ts.SyntaxKind.TrueKeyword) return true;
+  if (e.kind === ts.SyntaxKind.FalseKeyword) return false;
+  if (ts.isPrefixUnaryExpression(e) && e.operator === ts.SyntaxKind.ExclamationToken) {
+    const c = constOf(e.operand, view);
+    return c === undefined ? undefined : !c;
+  }
+  if (!ts.isBinaryExpression(e)) return undefined;
+  const op = e.operatorToken.kind;
+  if ((op === ts.SyntaxKind.EqualsEqualsEqualsToken || op === ts.SyntaxKind.ExclamationEqualsEqualsToken) && ts.isIdentifier(e.left) && e.left.text === "sub" && ts.isStringLiteral(e.right)) return (e.right.text === view) === (op === ts.SyntaxKind.EqualsEqualsEqualsToken);
+  const [l, r] = [constOf(e.left, view), constOf(e.right, view)];
+  if (op === ts.SyntaxKind.AmpersandAmpersandToken) return l === false || r === false ? false : l === true && r === true ? true : undefined;
+  if (op === ts.SyntaxKind.BarBarToken) return l === true || r === true ? true : l === false && r === false ? false : undefined;
+  return undefined;
+}
+
+/** A node's text as one view's copy: `sub` the view's name, every comparison of it folded (constOf) and what it decides dropped. */
+function specialized(n: ts.Node, view: string): string {
+  const text = n.getSourceFile().text;
+  const generic = (node: ts.Node): string => {
+    let out = "";
+    let pos = node.getStart();
+    ts.forEachChild(node, (c) => {
+      out += text.slice(pos, c.getStart()) + specialized(c, view);
+      pos = c.end;
+    });
+    return out + text.slice(pos, node.end);
+  };
+  if (ts.isParenthesizedExpression(n) || ts.isBinaryExpression(n) || ts.isPrefixUnaryExpression(n)) {
+    const c = constOf(n, view);
+    if (c !== undefined) return String(c);
+  }
+  if (ts.isParenthesizedExpression(n)) {
+    // Parentheses left around one operand of a folded chain go.
+    const inner = specialized(n.expression, view);
+    const top = (ts.createSourceFile("x.ts", inner, ts.ScriptTarget.Latest, true).statements[0] as ts.ExpressionStatement | undefined)?.expression;
+    if (inner !== n.expression.getText() && top && !ts.isBinaryExpression(top) && !ts.isConditionalExpression(top) && !ts.isArrowFunction(top)) return inner;
+  }
+  if (ts.isBinaryExpression(n) && (n.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken || n.operatorToken.kind === ts.SyntaxKind.BarBarToken)) {
+    const neutral = n.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken;
+    if (constOf(n.left, view) === neutral) return specialized(n.right, view);
+    if (constOf(n.right, view) === neutral) return specialized(n.left, view);
+  }
+  if (ts.isConditionalExpression(n)) {
+    const c = constOf(n.condition, view);
+    if (c !== undefined) return specialized(c ? n.whenTrue : n.whenFalse, view);
+  }
+  if (ts.isIfStatement(n)) {
+    const c = constOf(n.expression, view);
+    if (c === true) return specialized(n.thenStatement, view);
+    if (c === false) return n.elseStatement ? specialized(n.elseStatement, view) : "";
+  }
+  if (ts.isIdentifier(n) && n.text === "sub" && !(ts.isPropertyAccessExpression(n.parent) && n.parent.name === n)) return JSON.stringify(view);
+  if (ts.isTemplateExpression(n)) {
+    // A span that became a string literal joins the template's text (`${sub}` → the view's name).
+    const raw = (t: string, from: number, to: number) => t.slice(from, t.length - to);
+    let out = "`" + raw(n.head.getText(), 1, 2);
+    for (const s of n.templateSpans) {
+      const e = specialized(s.expression, view);
+      const lit = /^"(?:[^"\\]|\\.)*"$/.test(e) ? (JSON.parse(e) as string).replace(/[\\`]|\$\{/g, (m) => `\\${m}`) : undefined;
+      out += (lit ?? "${" + e + "}") + raw(s.literal.getText(), 1, ts.isTemplateTail(s.literal) ? 1 : 2);
+    }
+    return out + "`";
+  }
+  if (ts.isBlock(n)) {
+    // A statement the view's copy drops goes with the comment lines above it.
+    let out = "{";
+    let pos = n.getStart() + 1;
+    for (const s of n.statements) {
+      const r = specialized(s, view);
+      if (r) out += text.slice(pos, s.getStart()) + r;
+      pos = s.end;
+    }
+    return out + text.slice(pos, n.end);
+  }
+  return generic(n);
+}
+
+/** A copy's text without the consts of its block it no longer reads (the arm that read them dropped), their comment lines with them. */
+function withoutUnread(text: string): string {
+  for (;;) {
+    const sf = ts.createSourceFile("x.ts", text, ts.ScriptTarget.Latest, true);
+    const stmt = sf.statements[0];
+    if (!stmt || !ts.isIfStatement(stmt) || !ts.isBlock(stmt.thenStatement)) return text;
+    const block = stmt.thenStatement;
+    const unread = block.statements.find((s) => {
+      if (!ts.isVariableStatement(s)) return false;
+      const names = s.declarationList.declarations.flatMap((d) => (ts.isIdentifier(d.name) ? [d.name.text] : []));
+      const elsewhere = new Set<string>();
+      for (const o of block.statements) if (o !== s) identifiers(o, elsewhere);
+      return names.length > 0 && names.every((n) => !elsewhere.has(n));
+    });
+    if (!unread) return text;
+    // From the end of the statement before it (its comment lines and newline) to its own end.
+    const k = block.statements.indexOf(unread);
+    const from = k > 0 ? (block.statements[k - 1] as ts.Statement).end : block.getStart() + 1;
+    text = text.slice(0, from) + text.slice(unread.end);
+  }
+}
+
+/** The views a statement's condition names in a leading `sub === "a" || sub === "b"` (alone or the first of an `&&` chain), or none. */
+function sharedViews(cond: ts.Expression): string[] {
+  let lead: ts.Expression = cond;
+  while (ts.isBinaryExpression(lead) && lead.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) lead = lead.left;
+  while (ts.isParenthesizedExpression(lead)) lead = lead.expression;
+  const out: string[] = [];
+  const walk = (e: ts.Expression): boolean => {
+    if (ts.isParenthesizedExpression(e)) return walk(e.expression);
+    if (ts.isBinaryExpression(e) && e.operatorToken.kind === ts.SyntaxKind.BarBarToken) return walk(e.left) && walk(e.right);
+    if (ts.isBinaryExpression(e) && e.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken && ts.isIdentifier(e.left) && e.left.text === "sub" && ts.isStringLiteral(e.right)) return out.push(e.right.text) > 0;
+    return false;
+  };
+  return walk(lead) && out.length > 1 ? out : [];
+}
+
+/**
+ * zmdlogs.ts with each run statement shared by `view` and other views (`if (sub === "a" || sub === "b") …`, or that
+ * disjunction first in an `&&` chain) split into one copy per view it names, in its place: `if (sub === "a" && <the
+ * rest>) …`, each copy's body specialized (`sub` its name, `sub === "b"` folded and the arms it decides dropped:
+ * specialized). The round-36-agent-a report point 2: casts / replay and scales / find-scales were split by hand.
+ */
+export function splitShared(src: string, view: string): { readonly zmdlogs: string; readonly split: number } | { readonly problem: string } {
+  const p = parse(src);
+  const edits: { from: number; to: number; by: string }[] = [];
+  for (const s of p.body.statements) {
+    if (!ts.isIfStatement(s) || s.elseStatement) continue;
+    const views = sharedViews(s.expression);
+    if (!views.includes(view)) continue;
+    const indent = /^( *)/.exec(src.slice(src.lastIndexOf("\n", s.getStart()) + 1))?.[1] ?? "";
+    const copies = views.map((v) => {
+      const rest = constOf(s.expression, v) === true ? "" : specialized(s.expression, v);
+      const top = rest ? (ts.createSourceFile("x.ts", rest, ts.ScriptTarget.Latest, true).statements[0] as ts.ExpressionStatement | undefined)?.expression : undefined;
+      // A chain in parentheses, so the move reads one condition after `sub === v &&` (branchesOf).
+      const wrap = top && ((ts.isBinaryExpression(top) && [ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken, ts.SyntaxKind.AmpersandAmpersandToken].includes(top.operatorToken.kind)) || ts.isConditionalExpression(top));
+      return withoutUnread(`if (sub === ${JSON.stringify(v)}${rest ? ` && ${wrap ? `(${rest})` : rest}` : ""}) ${specialized(s.thenStatement, v)}`);
+    });
+    edits.push({ from: s.getStart(), to: s.end, by: copies.join(`\n${indent}`) });
+  }
+  if (!edits.length) return { problem: `no run statement shares "${view}" with another view as \`sub === "${view}" || sub === …\`` };
+  let out = src;
+  for (const e of edits.sort((a, b) => b.from - a.from)) out = out.slice(0, e.from) + e.by + out.slice(e.to);
+  return { zmdlogs: out, split: edits.length };
+}
+
 /** Identifiers (not property names) used in a node. */
-function identifiers(n: ts.Node, out = new Set<string>()): Set<string> {
+function identifiers(n: ts.Node, out = new Set<string>(), skip?: ts.Node): Set<string> {
+  if (n === skip) return out;
   if (ts.isIdentifier(n)) {
     const parent = n.parent;
     const isProp = parent && ((ts.isPropertyAccessExpression(parent) && parent.name === n) || (ts.isPropertyAssignment(parent) && parent.name === n) || (ts.isShorthandPropertyAssignment(parent) && false));
     if (!isProp) out.add(n.text);
   }
-  ts.forEachChild(n, (c) => void identifiers(c, out));
+  ts.forEachChild(n, (c) => void identifiers(c, out, skip));
   return out;
 }
 
@@ -205,9 +361,11 @@ const reindent = (text: string, delta: number) =>
 
 /** A module identifier from a view's name (fit-build → fitBuild). */
 const identOf = (view: string) => view.replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
+/** Names a module's const can't take. */
+const RESERVED = new Set(["import", "export", "default", "delete", "new", "in", "do", "for", "if", "switch", "case", "class", "const", "return", "function", "var", "with", "while", "try", "catch", "throw", "typeof", "void", "yield", "enum", "super", "this", "null", "true", "false", "break", "continue", "debugger", "else", "extends", "finally", "instanceof", "let", "static", "await"]);
 
 /** The module file's text for a view, and what zmdlogs.ts becomes. */
-export function movePlan(src: string, view: string, stem: string, others: readonly { readonly name: string; readonly text: string }[], replaying: boolean): { readonly module: string; readonly zmdlogs: string; readonly lines: string[] } | { readonly problem: string } {
+export function movePlan(src: string, view: string, stem: string, others: readonly { readonly name: string; readonly text: string }[], replaying: boolean): { readonly module: string; readonly zmdlogs: string; readonly lines: string[]; readonly ident: string } | { readonly problem: string } {
   const p = parse(src);
   const usageStart = p.usage.getStart() + 1;
   const rawUsage = src.slice(usageStart, p.usage.end - 1);
@@ -310,13 +468,32 @@ export function movePlan(src: string, view: string, stem: string, others: readon
     const lineStart = next.lastIndexOf("\n", at) + 1;
     const lineEnd = next.indexOf("\n", at + text.length);
     if (next.slice(lineStart, at).trim() || next.slice(at + text.length, lineEnd).trim()) continue;
-    const without = next.slice(0, lineStart) + next.slice(lineEnd + 1);
+    // Its comment lines go with it (round 40: replay's stackSpec left its comment behind).
+    let from = lineStart;
+    while (from > 0 && /^\s*\/\//.test(next.slice(next.lastIndexOf("\n", from - 2) + 1, from - 1))) from = next.lastIndexOf("\n", from - 2) + 1;
+    const without = next.slice(0, from) + next.slice(lineEnd + 1);
     const left = new Set<string>();
     for (const s of ts.createSourceFile("zmdlogs.ts", without, ts.ScriptTarget.Latest, true).statements) if (!ts.isImportDeclaration(s)) identifiers(s, left);
     const names = h.declarationList.declarations.flatMap((d) => (ts.isIdentifier(d.name) ? [d.name.text] : []));
     if (names.every((n) => !left.has(n))) {
       next = without;
       warnings.push(`${names.join(", ")}: zmdlogs.ts' run read it only in ${view}'s branch(es): moved, not copied`);
+    }
+  }
+
+  // The run's positionals (`const [sub, arg, op] = args`) lose their trailing names nothing reads any more (round 40:
+  // find-scales was the last reader of `op`).
+  {
+    const { sf, body: run } = parse(next);
+    const decl = run.statements.find((s): s is ts.VariableStatement => ts.isVariableStatement(s) && s.declarationList.declarations.some((d) => ts.isArrayBindingPattern(d.name) && d.initializer !== undefined && ts.isIdentifier(d.initializer) && d.initializer.text === "args"));
+    const pattern = decl?.declarationList.declarations[0]?.name;
+    if (decl && pattern && ts.isArrayBindingPattern(pattern)) {
+      const read = new Set<string>();
+      for (const s of sf.statements) if (!ts.isImportDeclaration(s)) identifiers(s, read, decl);
+      const names = pattern.elements.map((e) => (ts.isBindingElement(e) && ts.isIdentifier(e.name) ? e.name.text : ""));
+      let keep = names.length;
+      while (keep > 1 && !read.has(names[keep - 1] as string)) keep--;
+      if (keep < names.length) next = next.slice(0, pattern.getStart()) + `[${names.slice(0, keep).join(", ")}]` + next.slice(pattern.end);
     }
   }
 
@@ -353,10 +530,11 @@ export function movePlan(src: string, view: string, stem: string, others: readon
     const prop = decl.get(o) as ts.PropertyAssignment;
     return `${prop.name.getText()}: ${prop.initializer.getText()}`;
   });
-  // The module's const, unless an import takes the name (census: @efsim/logs' census): then `<name>View`.
-  const ident = moduleIds.has(identOf(view)) ? `${identOf(view)}View` : identOf(view);
+  // The module's const, unless an import takes the name (census: @efsim/logs' census) or it is a reserved word
+  // (round 40: import): then `<name>View`.
+  const ident = moduleIds.has(identOf(view)) || RESERVED.has(identOf(view)) ? `${identOf(view)}View` : identOf(view);
   const module = [
-    `// \`efsim zmdlogs ${view}\`: moved from commands/zmdlogs.ts (round 36, the backlog-after-round-35 point 1, by scripts/zmdlogs-move.ts), its usage and output the same.`,
+    `// \`efsim zmdlogs ${view}\`: moved from commands/zmdlogs.ts by scripts/zmdlogs-move.ts (the backlog-after-round-36 point 1), its usage and output the same.`,
     "",
     ...importLines,
     `import { subcommand } from "./subcommand.ts";`,
@@ -380,7 +558,7 @@ export function movePlan(src: string, view: string, stem: string, others: readon
     `zmdlogs-move: options read: ${[...read].sort().map((o) => (moved.includes(o) ? `--${o} (moved)` : `--${o}`)).join(", ") || "none"}; the others stay zmdlogs' shared ones (another branch or module reads them)`,
     ...[...new Set(warnings)].map((w) => `zmdlogs-move: check: ${w}`),
   ];
-  return { module, zmdlogs: next, lines };
+  return { module, zmdlogs: next, lines, ident };
 }
 
 /** zmdlogs/index.ts with a module added (its import after the last, its name at the end of SUBCOMMANDS). */
@@ -399,10 +577,39 @@ function main(argv: readonly string[]): number {
   const replayingOf = (view: string) => new RegExp(`REPLAYING = new Set\\(\\[[^\\]]*"${view}"`).test(src.split("NOT_REPLAYING")[0] as string);
   if (argv[0] === "--list") {
     const views = [...src.matchAll(/sub === "([\w-]+)"/g)].map((m) => m[1] as string);
+    if (!views.length) process.stdout.write("  none left: every view is a module of commands/zmdlogs/ (round 40)\n");
     for (const v of [...new Set(views)]) {
       const plan = movePlan(src, v, v.replace(/-/g, ""), moduleFiles, replayingOf(v));
-      process.stdout.write(`  ${v.padEnd(14)} ${"problem" in plan ? `by hand: ${plan.problem}` : "moves as it is"}\n`);
+      const split = "problem" in plan ? splitShared(src, v) : undefined;
+      const then = split && !("problem" in split) ? movePlan(split.zmdlogs, v, v.replace(/-/g, ""), moduleFiles, replayingOf(v)) : undefined;
+      const how = !("problem" in plan) ? "moves as it is" : then && !("problem" in then) ? "--split-shared first, then moves" : then && "problem" in then ? `--split-shared first, then by hand: ${then.problem}` : `by hand: ${plan.problem}`;
+      process.stdout.write(`  ${v.padEnd(14)} ${how}\n`);
     }
+    return 0;
+  }
+  if (argv[0] === "--split-shared") {
+    const view = argv[1];
+    if (!view) throw new Error("--split-shared takes a view");
+    const r = splitShared(src, view);
+    if ("problem" in r) throw new Error(r.problem);
+    if (argv.includes("--dry-run")) {
+      process.stdout.write(r.zmdlogs);
+      return 0;
+    }
+    const before = efsim(["zmdlogs", "--help"]).stdout;
+    writeFileSync(ZMD, r.zmdlogs);
+    const after = efsim(["zmdlogs", "--help"]);
+    if (after.stdout !== before || after.status !== 0) {
+      process.stderr.write(`zmdlogs-move: \`efsim zmdlogs --help\` differs after the split (or failed: ${after.stderr.split("\n")[0]}): look, then \`git checkout\` zmdlogs.ts to undo\n`);
+      return 1;
+    }
+    const tsc = spawnSync("npx", ["tsc", "--noEmit", "-p", "."], { cwd: ROOT, encoding: "utf8" });
+    const lint = spawnSync("npx", ["eslint", ZMD], { cwd: ROOT, encoding: "utf8" });
+    if (tsc.status !== 0 || lint.status !== 0) {
+      process.stderr.write(`zmdlogs-move: the split's ${tsc.status !== 0 ? "typecheck" : "lint"} fails:\n${(tsc.status !== 0 ? tsc.stdout : lint.stdout).split("\n").slice(0, 20).join("\n")}\n`);
+      return 1;
+    }
+    process.stdout.write(`zmdlogs-move: ${r.split} shared statement(s) split per view; \`efsim zmdlogs --help\` the same, typecheck and lint pass; next: \`node scripts/cli-ab.ts HEAD -- zmdlogs ${view} …\` on each view split, then move each\n`);
     return 0;
   }
   if (argv[0] === "--options") {
@@ -437,7 +644,7 @@ function main(argv: readonly string[]): number {
   writeFileSync(file, plan.module);
   writeFileSync(ZMD, plan.zmdlogs);
   const indexFile = join(DIR, "index.ts");
-  writeFileSync(indexFile, withModule(readFileSync(indexFile, "utf8"), identOf(view), stem));
+  writeFileSync(indexFile, withModule(readFileSync(indexFile, "utf8"), plan.ident, stem));
   // The module joins zmdlogs.ts' families (the views) in docs/lead-families.json, as split-module.ts does.
   const familiesFile = join(ROOT, FAMILIES_FILE);
   const families = withFamilyMembers(readFileSync(familiesFile, "utf8"), "packages/cli/src/commands/zmdlogs.ts", [`packages/cli/src/commands/zmdlogs/${stem}.ts`]);

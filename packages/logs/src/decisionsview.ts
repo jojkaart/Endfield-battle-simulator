@@ -15,7 +15,7 @@ import type { BuffReplay, MadeCast } from "./buffreplay.ts";
 
 import { batchOrder } from "./castassembly.ts";
 import { logBuffReplay } from "./logcheck.ts";
-import { MADE_RULES, MISSED_ROUNDS, type EarlyCast } from "./replayrun.ts";
+import { MADE_RULES, UNLOGGED_ROUNDS, type EarlyCast } from "./replayrun.ts";
 import { lostFacts, type LostFact } from "./lostfacts.ts";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { secondsText as s, shortSkill } from "./labels.ts";
@@ -173,11 +173,11 @@ export function replayDecisions(data: GameData, replay: BuffReplay, fx?: LogFixt
   // A tail the cut's guards kept (replayrun.ts tailCuts' `kept`): which guard, and what it found.
   for (const x of replay.tailsKept ?? []) out.push({ t: msOf(x.frame), kind: "TAILKEPT", operator: x.cast.operator, text: `${who(x.cast.operator)} ${shortSkill(x.cast.skillId)} (placed at ${s(x.cast.start)}): its unlogged tail kept [${x.guard}]: ${x.why}`, detail: x.guard });
   for (const x of replay.failed) out.push({ t: x.cast.start, kind: "FAILED", operator: x.cast.operator, text: `${who(x.cast.operator)} ${shortSkill(x.cast.skillId)}: ${x.error}` });
-  for (const m of replay.missed) out.push({ t: m.start, kind: "MISSED", operator: m.operator, text: `${who(m.operator)} ${shortSkill(m.skillId)} made for ${shortSkill(m.need.skillId)}@${s(m.need.start)} (a cast that hits nothing, which the log can't show)`, detail: "made" });
-  // A need the search's round limit left alone (BuffReplay.missedUnsearched; round 21).
-  for (const m of replay.missedUnsearched ?? []) out.push({ t: m.start, kind: "MISSED", operator: m.operator, text: `${who(m.operator)} ${shortSkill(m.skillId)} (logged at ${s(m.start)}): the kit allows it only after casts that hit nothing, not searched: the ${MISSED_ROUNDS} rounds (MISSED_ROUNDS, one replay each) were used`, detail: "rounds" });
+  for (const m of replay.unlogged) out.push({ t: m.start, kind: "MISSED", operator: m.operator, text: `${who(m.operator)} ${shortSkill(m.skillId)} made for ${shortSkill(m.need.skillId)}@${s(m.need.start)} (a cast that hits nothing, which the log can't show)`, detail: "made" });
+  // A need the search's round limit left alone (BuffReplay.unloggedUnsearched; round 21).
+  for (const m of replay.unloggedUnsearched ?? []) out.push({ t: m.start, kind: "MISSED", operator: m.operator, text: `${who(m.operator)} ${shortSkill(m.skillId)} (logged at ${s(m.start)}): the kit allows it only after casts that hit nothing, not searched: the ${UNLOGGED_ROUNDS} rounds (UNLOGGED_ROUNDS, one replay each) were used`, detail: "rounds" });
   for (const m of replay.made) {
-    if (m.cast.missed) continue;
+    if (m.cast.unlogged) continue;
     // A chance jump the listing decided (castassembly.ts listedPaths, castsFromHitBuffs: ReplayedCast.chanceJumps).
     for (const [trigger, taken] of Object.entries(m.cast.chanceJumps ?? {})) out.push({ t: msOf(m.frame), kind: "PATH", operator: m.cast.operator, text: `${who(m.cast.operator)} ${shortSkill(m.skillId)} (made at ${s(msOf(m.frame))}): its chance jump ${trigger} ${taken ? "taken: a buff only that path gives starts a run at its hit's landing" : "not taken: a buff only that path gives starts no run at its hit's landing, nor runs on as its refresh would"} (listedPaths)` });
     // A kit jump on the cast's state its landings' values decided (castassembly.ts valuePaths: ReplayedCast.kitJumps).
@@ -188,7 +188,7 @@ export function replayDecisions(data: GameData, replay: BuffReplay, fx?: LogFixt
     else if (m.skillId !== m.cast.skillId) out.push({ t: msOf(m.frame), kind: "MADE", operator: m.cast.operator, text: `${who(m.cast.operator)} ${shortSkill(m.cast.skillId)} (placed at ${s(m.cast.start)}) made as ${shortSkill(m.skillId)}${m.rule !== undefined ? ` [${m.rule}: ${MADE_RULES[m.rule]}]` : ""}` });
     // Two casts of one operator at one frame (totals-off report point 1: db87's forced normal_skill beside the placed
     // normal_skill_during_ult, one press, the phantom taking the Link): each says so.
-    const beside = replay.made.filter((o) => o !== m && !o.cast.missed && o.cast.operator === m.cast.operator && Math.abs(o.frame - m.frame) <= 1);
+    const beside = replay.made.filter((o) => o !== m && !o.cast.unlogged && o.cast.operator === m.cast.operator && Math.abs(o.frame - m.frame) <= 1);
     if (beside.length) out.push({ t: msOf(m.frame), kind: "MADE", operator: m.cast.operator, text: `${who(m.cast.operator)} ${shortSkill(m.skillId)} (${m.cast.landings.length ? "placed" : "logged"} at ${s(m.cast.start)}) made at the frame of ${beside.map((o) => `${shortSkill(o.skillId)} (${o.cast.landings.length ? "placed" : "logged"} at ${s(o.cast.start)})`).join(", ")} too: two casts for one press?` });
     // Link: the stacks the team gained in its step (by expiry less LINK_FRAMES), and those the cast took (Cast.link).
     for (const g of m.linkGained ?? []) out.push({ t: msOf(g.frame), kind: "LINK", operator: m.cast.operator, text: `+${g.n} Link stack(s) for the team at ${s(msOf(g.frame))}, in the step of ${who(m.cast.operator)} ${shortSkill(m.skillId)} (made at ${s(msOf(m.frame))})` });

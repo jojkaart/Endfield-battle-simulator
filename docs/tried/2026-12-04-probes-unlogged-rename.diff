@@ -1,0 +1,51 @@
+probes unlogged rename (2026-12-04): three probes' `m.cast.missed` read as `m.cast.unlogged`, held back for the lead.
+
+Base: 0c5652e29accf4fbe84952346933fb4d0065beb4
+
+What it does: round 40 (agent B, the round-39-several-targets report point 3) renamed ReplayedCast.missed to
+ReplayedCast.unlogged (an object, `hits: "none" | "landed"`); three probes under scripts/probes read MadeCast.cast's
+old field, so `!m.cast.missed` is now always true there (scripts/probes aren't in tsconfig's include, so no typecheck
+says so). Same meaning as before: any cast the log doesn't show, whatever its hits.
+
+Measured: no replay change (probes only; the probes' output the same as at the base).
+
+Why held back: scripts/ other than zmdlogs-move.ts was agent A's this round. Apply after the merge.
+
+diff --git a/scripts/probes/placement/combo-cooldowns.ts b/scripts/probes/placement/combo-cooldowns.ts
+--- a/scripts/probes/placement/combo-cooldowns.ts
++++ b/scripts/probes/placement/combo-cooldowns.ts
+@@ -12,7 +12,7 @@ const data = loadGameData();
+ const kinds = new Set((process.argv[2] ?? "combo").split(","));
+ for (const { short, fx } of devFixtures({})) {
+   const { replay } = logBuffReplay(data, fx);
+-  const made = replay.made.filter((m) => m.skillId !== null && !m.cast.missed);
++  const made = replay.made.filter((m) => m.skillId !== null && !m.cast.unlogged);
+   for (let i = 0; i < made.length; i++) {
+     const b = made[i]!;
+     if (!kinds.has(String(b.cast.kind))) continue;
+diff --git a/scripts/probes/cooldowns/combo-slack.ts b/scripts/probes/cooldowns/combo-slack.ts
+--- a/scripts/probes/cooldowns/combo-slack.ts
++++ b/scripts/probes/cooldowns/combo-slack.ts
+@@ -17,7 +17,7 @@ const rows: Row[] = [];
+ for (const { short, fx } of devFixtures({})) {
+   const { replay } = logBuffReplay(data, fx);
+   const stops = passStops(data, fx, placeHits(data, fx));
+-  const made = replay.made.filter((m) => m.skillId !== null && !m.cast.missed && m.cast.kind === "combo");
++  const made = replay.made.filter((m) => m.skillId !== null && !m.cast.unlogged && m.cast.kind === "combo");
+   for (let i = 0; i < made.length; i++) {
+     const b = made[i]!;
+     const a = made.slice(0, i).findLast((x) => x.cast.operator === b.cast.operator && x.skillId === b.skillId);
+diff --git a/scripts/probes/typhoeus/power-without-burst.ts b/scripts/probes/typhoeus/power-without-burst.ts
+--- a/scripts/probes/typhoeus/power-without-burst.ts
++++ b/scripts/probes/typhoeus/power-without-burst.ts
+@@ -30,8 +30,8 @@ for (const { fx, short } of devFixtures({ withOperators: ["Typhoeus"], ...(only
+       const h = fx.hits[Number(l.ref)];
+       return h !== undefined && h.uncapped !== undefined && h.uncapped !== null && h.uncapped > h.value;
+     });
+-    const power = !m.cast.missed && before >= 1;
+-    const flag = m.cast.missed ? " MISSED (a cast that hits nothing)" : power && !ids.includes("burst") ? (kill ? " no burst logged (a kill)" : " <== no burst logged") : "";
++    const power = !m.cast.unlogged && before >= 1;
++    const flag = m.cast.unlogged ? " MISSED (a cast that hits nothing)" : power && !ids.includes("burst") ? (kill ? " no burst logged (a kill)" : " <== no burst logged") : "";
+     if (flag.includes("<==")) flagged++;
+     process.stdout.write(`${short} ${(m.frame / 30).toFixed(2)} ${m.skillId.replace(`${TY}_`, "")} arrows ${before} → ${after} landings ${ids.join(",") || "-"}${flag}\n`);
+   }

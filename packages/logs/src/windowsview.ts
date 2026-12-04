@@ -126,7 +126,7 @@ export function windowPresses(replay: Pick<BuffReplay, "windowTraces" | "made" |
     if (!("unknown" in l)) logged.set(l, h);
   }
   return replay.made
-    .filter((m) => m.cast.operator === operator && !m.cast.missed && m.window !== undefined)
+    .filter((m) => m.cast.operator === operator && !m.cast.unlogged && m.window !== undefined)
     .map((m): WindowPress => {
       const o = openers.filter((x) => x.frame <= m.frame).at(-1);
       const reaction = o ? replay.reactions.find((r) => r.kind === "reaction" && r.frame === o.frame && r.consumed !== null) : undefined;
@@ -184,7 +184,7 @@ export function windowLines(data: GameData, replay: Pick<BuffReplay, "windowTrac
   const out: WindowLine[] = [];
   const name = data.operators[operator]?.name ?? operator;
   const keyWords = (key: string) => (key === operator ? name : `${name}'s ${shortSkill(key.slice(operator.length + 1))}`);
-  const casts = replay.made.filter((m) => m.cast.operator === operator && !m.cast.missed && m.window !== undefined);
+  const casts = replay.made.filter((m) => m.cast.operator === operator && !m.cast.unlogged && m.window !== undefined);
   // The latest ready frame per combo skill as the traces go, for the trigger a cooldown kept out.
   const ready = new Map<string, number>();
   // Each key's open window, for its expiry between traces.

@@ -77,6 +77,14 @@ describe("the replay's record", () => {
     const text = totalsView(data, b7b3);
     expect(text).toMatch(/ {2}team: [\d,]+ vs [\d,]+ \([+-]\d+\.\d%\)/);
     expect(text).toMatch(/ {2}Arcane: [\d,]+ vs [\d,]+ \([+-]?\d+\.\d%\): matched [\d,]+ vs [\d,]+ \([+-]?\d+\.\d%, \d+ landing\(s\)\); simulated \+ replay only [\d,]+ \(\d+ landing\(s\)\)/);
+    // Round 40 (the round-39-several-targets report point 1): `--parts`, the matched parts by |counted − logged|.
+    const parts = totalsView(data, b7b3, { parts: true, top: 3 }).split("\n");
+    expect(parts[1]).toMatch(/^ {2}\S.*: matched [\d,]+ vs [\d,]+ \([+-][\d,]+, [+-]\d+\.\d% of the logged total; \d+ part\(s\)\)$/);
+    const largest = parts.slice(parts.indexOf("") + 1);
+    expect(largest).toHaveLength(3);
+    for (const l of largest) expect(l).toMatch(/ s {2}\S.* {2}(plain|assumed|fallback|mismatch|unvalued|unquantified|uncovered|-) {2}[\d,]+ vs [\d,]+ {2}[+-][\d,]+ \([+-]?\d+\.\d%\)$/);
+    const size = (l: string) => Number(/ {2}[+-]([\d,]+) \(/.exec(l)?.[1]?.replace(/,/g, ""));
+    expect(size(largest[0] as string)).toBeGreaterThanOrEqual(size(largest[2] as string));
   });
 
   it("places the holds without the stop of a cast event read as a buff's tick (4d60: the Empyrean's end at 106.47 s)", () => {
