@@ -58,7 +58,6 @@ import {
   eventsAgainstHoldsView,
   statusesView,
   scalesReport,
-  staggerReport,
   stopsView,
   spSummaryView,
   totalsAllReport,
@@ -288,10 +287,7 @@ ${usageOf("fit-build")}  efsim zmdlogs offsets <fixture…|--all>  The build-off
                 [--several]               With --side: the several-target fights' own ranking instead (their row)
                 [--skip <id|stage|several>,…]  Leave these fights out of the table, --kinds and --json: short ids,
                                           every stage fight, every fight against several targets under one id
-  efsim zmdlogs stagger [fixture…]        Each logged Stagger run (first to last Staggered hit) against the replay's
-                                          windows and where the engine's own would have ended; with several logs
-                                          (default: every development log) a summary of the shortfalls
-  efsim zmdlogs differences <fixture…|--all>  Where the log's listing and the replay disagree (a kit buff,
+${usageOf("stagger")}  efsim zmdlogs differences <fixture…|--all>  Where the log's listing and the replay disagree (a kit buff,
                                           Stagger), grouped, with the logged value ÷ the engine's reading per group:
                                           does the damage side with the log or the replay?
                 [--what <regex>] [--hits] Only differences about this; each hit too. --operator, --event, --workers n,
@@ -621,7 +617,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       if (values.by !== undefined && values.by !== "event" && values.by !== "crit") throw new Error("zmdlogs totals --by takes event or crit");
       return totalsView(data(), readDevFixture(arg), { operators, ...top, assume, byEvent: values.by === "event", byCrit: values.by === "crit", kinds: values.kinds });
     }
-    if (sub === "stagger") return staggerReport(data(), args.slice(1), progress, assume);
     if (sub === "stops") {
       const named = args.slice(1);
       if (!named.length && !values.all) throw new Error("zmdlogs stops takes fixtures (ids such as 0c14) or --all (every verified and pending development log; --differ, --operator op)");

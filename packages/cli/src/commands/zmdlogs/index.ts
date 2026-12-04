@@ -27,7 +27,8 @@ import clocks from "./clocks.ts";
 import stack from "./stack.ts";
 import clock from "./clock.ts";
 import timing from "./timing.ts";
+import stagger from "./stagger.ts";
 
 // Round 35 (the backlog-after-round-34 point 1): the views moved from zmdlogs.ts since are placed in its usage where
 // they stood (zmdlogs.ts usageOf), so their place in this list doesn't move the usage text.
-export const SUBCOMMANDS: readonly Subcommand[] = [landings, counterfactuals, record, cooldowns, candidates, holds, targets, decisions, kitLanes, listing, raw, buffs, which, list, fitBuild, ends, followups, away, ramp, hits, worldtime, clocks, stack, clock, timing];
+export const SUBCOMMANDS: readonly Subcommand[] = [landings, counterfactuals, record, cooldowns, candidates, holds, targets, decisions, kitLanes, listing, raw, buffs, which, list, fitBuild, ends, followups, away, ramp, hits, worldtime, clocks, stack, clock, timing, stagger];
