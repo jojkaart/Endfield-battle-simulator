@@ -1,0 +1,110 @@
+si batched combo starts (2026-12-03): a combo's first landings batched inside its own slow-down date its start by the batch's latest slot (round 38, the slow-downs agent).
+
+Base: 778220aef760665094559079d5ff9d1309102d6e
+
+What it does: logcasts.ts ownSlowdownBatchFrame, read in placeHits' startFor before ownStopLoggedFrame: a cast's
+first landing inside its own slow-down (a frame below scale 1) that the log batches with the cast's next landings of
+its key is dated by the batch's latest slot. Si's combo slashes at frames 14–23 land in her 24-frame slow-down and are
+logged at one ms in 53 of her 60 isolated development combos; placed from frame 14 her casts came 8 frames (273 ms)
+late, −5 ms with it (scripts/probes/combo-hold/batched-starts.ts); the later slashes fit (c83c 82.13 s: frame 23 at
+82.94 s, before the old stop's end), ad7f's Imprisonment explosion pairs. Needs advance.ts's tail-cut fix (round 38,
+kept: a detached landing a hold moved past the cut), or c83c's Si final lands.
+
+Measured: against 778220a (with the advance.ts fix): development 8 better, 7 worse, 3 mixed, plain 85.0 → 85.1%,
+mismatch 3.5 → 3.6%; hold-out 7 better, 3 worse, 3 mixed, plain 76.1 → 76.3%, mismatch 8.9 → 9.0%. On main at
+f3b624c (round 38's window agent merged), snapshots:update: development 11 better, 5 worse, 2 mixed, plain 86.1 →
+86.0%, matched 93.9 → 93.7%, mismatch 3.3 → 3.4%; hold-out 6 better, 3 worse, 4 mixed, plain 75.9 → 76.0%, mismatch
+8.8 → 8.9%, mean |damage error| 3.6 → 3.7%. Worse: db87 (plain 234 → 224: Laevatain's battle skill pressed at 40.78
+s, before Si's combo at 40.90 s, placed at 41.53 s after it, her Yinglung Edge layer lost, 11 slashes ×0.945), 6a02
+(585 → 568) and c7dd (404 → 395): Corrosion a tick ahead or behind near Si's combos; 802e, 2ffa.
+
+Why dropped: development plain down and the hold-outs' mismatch and |damage error| up on the current code. The
+losses read well only with Si's stop 8 frames late: the world (teammates' clocks, the enemy's Corrosion) is held
+longer at Si's combo than the ComboSkill guess says. What would make it work: that hold first (a Si-only curve, or
+the placement's held start reading combo-operator-hold: combo-curve `middle`, combo-operator-hold `4f` and
+`plateau-0.7` measured worse for every combo on top of this rule); then this rule again.
+
+diff --git a/packages/logs/src/logcasts.ts b/packages/logs/src/logcasts.ts
+index 01465bb..d42c05c 100644
+--- a/packages/logs/src/logcasts.ts
++++ b/packages/logs/src/logcasts.ts
+@@ -213,6 +213,30 @@ export function ownStopLoggedFrame(timing: SkillTiming | null | undefined, hits:
+   return frame;
+ }
+ 
++/**
++ * The frame a cast's first landing's ms dates when the log batches it with the cast's next landings of its key and it
++ * lands inside the cast's own slow-down (a frame its SkillTiming.slowdowns scale below 1): the batch's latest slot, as
++ * the log can't have that one before it happened; null where no such batch is. The log writes little while the world
++ * crawls, and what lands then is flushed together as it resumes: Si's combo slashes (frames 14, 17, 20 inside her
++ * 24-frame slow-down, back to 1 at frame 22, and 23) are logged at one ms in 53 of her 60 isolated combos in the
++ * development logs, the slash at frame 26 one 100 ms step later (btl_upload_a8fc 9.99 s: four slashes at one ms, then 10.09, 10.20,
++ * 10.30 s); placed from the frame-14 slash, her cast and its slow-down came 0.27 s (8 frames) late, and the trigger
++ * hits due in those frames (Arcane's Imprisonment explosion, 2ffa 14.63 s) landed before her slow-down, where the log
++ * has them held into it (scripts/probes/combo-hold/batched-starts.ts). A lone first landing in its own slow-down stays
++ * at its frame (0c14's Si combos log each slash at its own frame); a frozen one is ownStopLoggedFrame's.
++ */
++export function ownSlowdownBatchFrame(timing: SkillTiming | null | undefined, slots: readonly Slot[] | null, first: Slot, batched: number): number | null {
++  if (!timing || !slots || batched < 2) return null;
++  const i = slots.indexOf(first);
++  const last = i < 0 ? undefined : slots[Math.min(i + batched - 1, slots.length - 1)];
++  if (!last || last.frame <= first.frame) return null;
++  for (const d of timing.slowdowns) {
++    const k = first.frame - d.from;
++    if (k >= 0 && k < d.scales.length && (d.scales[k] as number) < 1) return last.frame;
++  }
++  return null;
++}
++
+ /** How far before a cast's held start (heldStart) the log's cast event of its skill may be and still be its (ms). */
+ const HELD_EVENT_MS = 2000;
+ 
+@@ -1350,7 +1374,8 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
+       const timing = data.skills[g.skillId]?.timing;
+       const frame = first ? pressedFrame(g, first.frame) : 0;
+       const fromEvent = g.kind === "ultimate" && first && first.hits.every((x) => x.travels || x.detached || x.landedCount !== undefined) ? eventStopStart(timing, build.operator, h.t, frame, others, eventsOf(g), sorted, !first.hits.every((x) => x.travels)) : null;
+-      return fromEvent !== null ? { start: fromEvent, fromEvent: true } : newCastStart(h.t, first ? (g.kind === null ? frame : ownStopLoggedFrame(timing, first.hits, first.frame) - (first.frame - frame)) : 0, g.kind === "combo" ? others.filter((x) => x.kind !== "combo") : others, eventsOf(g), breaks);
++      const logged = first && g.kind !== null ? (several ? null : ownSlowdownBatchFrame(timing, slots(g, h.event), first, mine.filter((x) => x.t === h.t && x.event === h.event).length)) ?? ownStopLoggedFrame(timing, first.hits, first.frame) : null;
++      return fromEvent !== null ? { start: fromEvent, fromEvent: true } : newCastStart(h.t, first ? (logged === null ? frame : logged - (first.frame - frame)) : 0, g.kind === "combo" ? others.filter((x) => x.kind !== "combo") : others, eventsOf(g), breaks);
+     };
+     /** One pass over the operator's logged hits; `starts` (by skill) picks among groups sharing a key. */
+     const pass = (starts: ReadonlyMap<string, readonly number[]> | null) => {
+diff --git a/tests/logcasts-stops.test.ts b/tests/logcasts-stops.test.ts
+index a95302b..9196bc8 100644
+--- a/tests/logcasts-stops.test.ts
++++ b/tests/logcasts-stops.test.ts
+@@ -137,6 +137,19 @@ describe("ultimates pressed together play their time stops in turn (logcasts.ts
+   });
+ });
+ 
++describe("a combo's first landings batched inside its own slow-down (logcasts.ts ownSlowdownBatchFrame, round 38)", () => {
++  const J = "chr_0036_jsspsi";
++  it("dates Si's combo by the batch's latest slash, not its first", () => {
++    // a8fc 9.99 s: slashes at frames 14, 17, 20, 23 at one ms, the frame-26 one at 10.09 s; from frame 14 the cast came at 9.52 s.
++    expect(Math.abs(startOf("pending/zmdlogs-a8fc6c782be1.json", J, `${J}_combo_skill`, 9300) - (9987 - (23 * 1000) / 30))).toBeLessThan(20);
++    // 2ffa 15.35 s: three slashes (frames 14, 17, 20) at one ms; Arcane's Imprisonment explosion is logged with them.
++    expect(Math.abs(startOf("pending/zmdlogs-2ffae48e7d0a.json", J, `${J}_combo_skill`, 14700) - 14683)).toBeLessThan(20);
++  });
++  it("leaves a first slash logged alone at its frame (0c14's)", () => {
++    expect(Math.abs(startOf("pending/zmdlogs-0c14fb3ce77d.json", J, `${J}_combo_skill`, 12480) - 12480)).toBeLessThan(40);
++  });
++});
++
+ describe("the placement's passes (logcasts.ts placeHits: settleCheck)", () => {
+   it("names the casts a third pass would move: 4a64's Rossi and Si, the in-turn pair at 21–25 s", () => {
+     const [d] = devFixtures({ ids: ["4a64"] });
+diff --git a/tests/stops-source.test.ts b/tests/stops-source.test.ts
+index 22fa1db..9eeeedd 100644
+--- a/tests/stops-source.test.ts
++++ b/tests/stops-source.test.ts
+@@ -14,8 +14,8 @@ const SRC = new URL("../packages/logs/src/", import.meta.url).pathname;
+ /** The reads of `.slowdowns` / `.resets` allowed per file (code lines, comments aside), and why each isn't a stop list. */
+ const ALLOWED: Readonly<Record<string, { readonly n: number; readonly why: string }>> = {
+   "logcasts.ts": {
+-    n: 6,
+-    why: "skillStops (the builder: its resets; its slow-downs come from the engine's pathSlowdowns), withResets (its parts' resets), ownStopLoggedFrame (where a cast's own stop ends, for its logged frame), unplacedCastStops (whether a skill has any), placeWith (whether a teammate's cast stops the world) and fullStopFrames (the length of an ultimate's full stop from its frame 0, for eventStopStart and inTurnStart)",
++    n: 7,
++    why: "skillStops (the builder: its resets; its slow-downs come from the engine's pathSlowdowns), withResets (its parts' resets), ownStopLoggedFrame (where a cast's own stop ends, for its logged frame), ownSlowdownBatchFrame (whether a cast's first landing lies inside its own slow-down), unplacedCastStops (whether a skill has any), placeWith (whether a teammate's cast stops the world) and fullStopFrames (the length of an ultimate's full stop from its frame 0, for eventStopStart and inTurnStart)",
+   },
+   "ultimateevent.ts": { n: 1, why: "ultimateEventRead: the length of an ultimate's full stop from its frame 0 (the cast assembly's and the placement's reading of a hitless ultimate's event)" },
+   "query.ts": { n: 1, why: "castEventPlace: the length of a skill's full stop, to say where its cast event sits (round 11)" },

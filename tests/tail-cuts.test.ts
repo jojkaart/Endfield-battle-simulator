@@ -24,6 +24,9 @@ describe("unlogged tails (0c14's Rossi)", () => {
 
   // c83c75d02a85: Si's combo final at 56.73 s comes a frame after her last logged slash (56.70 s); an end at the frame
   // after that slash ran after the frame's hits (schedule.ts IN_FRAME) and let the final land (374k, 5.0% of the fight).
+  // Round 38: her combo placed at 54.81 s from its batched slashes (docs/tried/2026-12-03-si-batched-combo-starts.diff),
+  // the final was due at 56.44 s when cast, inside the
+  // cut, and a hold moved it to 56.90 s: the end drops the cast's detached landings still due past it (advance.ts).
   it("cuts a tail landing the frame after the last logged one (c83c's Si combo final)", () => {
     const c83c = (devFixtures({ ids: ["c83c"] })[0] as { fx: Parameters<typeof logBuffReplay>[1] }).fx;
     const r = logBuffReplay(data, c83c).replay;

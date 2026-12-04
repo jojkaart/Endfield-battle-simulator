@@ -10,7 +10,7 @@ import {
   type ActiveBuff, type GameData, type LandedHit, type Modifier, type SkillType, type TimelineContext, type TimelineScenario, type TimelineState,
 } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
-import { awayWindows, enemyAwaySpans, KILL_EDGE_MS, killGaps, lastLifeKilled, stageScaledKill } from "./enginecheck.ts";
+import { awayWindows, enemyAwaySpans, KILL_EDGE_MS, killGaps, lastLifeKilled, openingAway, stageScaledKill } from "./enginecheck.ts";
 import { gapsWithTargetsLeft, keepsKillGaps, shieldBreaks, targetDeaths } from "./targets.ts";
 import { buttonVariants, excludes, loggedFrames, skillStops, type Placement } from "./logcasts.ts"; // split:event-variant
 import { deathEvent, replaySteps, runEventStep, shieldSpEvent, stepWords, type LoggedStagger, type ReplayStep } from "./replaysteps.ts";
@@ -1197,7 +1197,10 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
   const gaps = killGaps(fx);
   const kept = new Set(keepsKillGaps(fx, opts.assume) ? gapsWithTargetsLeft(fx, gaps) : []);
   const killed = killReading === "absent" || killReading === "tight" ? gaps.filter((g) => !kept.has(g)) : [];
+  // Replay assumption fight-opening `absent`: the frames before the log's first hit too (enginecheck.ts openingAway).
+  const openingSpan = openingAway(fx, readingOf(opts.assume, "fight-opening"));
   const enemyAway = [
+    ...(openingSpan ? [openingSpan] : []),
     ...enemyAwaySpans(fx, readingOf(opts.assume, "enemy-away")),
     ...killed.flatMap((w) => {
       const [from, to] = [Math.round(((w.from + killStart) * FPS) / 1000), Math.round(((w.to - killEnd) * FPS) / 1000)];

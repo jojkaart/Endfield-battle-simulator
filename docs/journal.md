@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 268 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 269 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -158,6 +158,56 @@ Decisions:
 Problems: the measure queue (26 min and 30 min of lock waits for two measures). An enemy reader that throws on an
 unknown path shape stopped the data build (the slug's numshield, eny_0129_slwood: Final Strike and basic masks):
 loadOpeningShields now returns what it didn't read.
+
+## 2026-12-03: Round 38 slow-downs: Si's batched combo slashes, the fight's opening, Liino's one-sided split
+
+**Goal:** round 38's slow-downs agent (base 778220a): lead 1, the trigger and entity hits held into a combo's
+slow-down (round 37: 65 of 73 development twin-like log-side hits in or beside a stop, Arcane's explosion late only
+beside Si's, Ardelia's and Perlica's combos), the rule without a wider pairing window; lead 2, Liino's one-sided share
+(development |damage error| 8.5%), how much lead 1 explains and what remains.
+
+**Found, held back: Si's combos are placed 8 frames late.** Her slashes at frames 14–23 land in her 24-frame
+slow-down and are logged at one ms in 53 of 60 isolated combos (her cast event with them, +0.67 s median); the
+placement dates the batch by its first slot, so her casts and their stops come 273 ms late
+(scripts/probes/combo-hold/batched-starts.ts). Dated by the batch's latest slot (logcasts.ts ownSlowdownBatchFrame,
+docs/tried/2026-12-03-si-batched-combo-starts.diff): −5 ms, the later slashes fit, ad7f's explosion pairs. Measured
+against 778220a (scratch/measure/2026-12-03T19-35-45): development 8 better, 7 worse, 3 mixed, plain 85.0 → 85.1%,
+mismatch 3.5 → 3.6%; hold-out 7 better, 3 worse, 3 mixed, plain 76.1 → 76.3%, mismatch 8.9 → 9.0%. On main after
+the round's window agent (f3b624c), snapshots:update: development 11 better, 5 worse, 2 mixed but plain 86.1 →
+86.0%, matched 93.9 → 93.7%, mismatch 3.3 → 3.4%; hold-out plain 75.9 → 76.0%, mismatch 8.8 → 8.9%, |damage error|
+3.6 → 3.7%. The worse: db87 (Laevatain's press at 40.78 s, before Si's combo at 40.90 s, placed at 41.53 s after it,
+a Yinglung Edge layer lost), 6a02 and c7dd (Corrosion a tick off near Si's combos), 802e, 2ffa: they read well only
+with the stop in the wrong place, so the world is held longer at Si's combo than the ComboSkill guess says. Combo-curve
+`middle`, combo-operator-hold `4f` and `plateau-0.7` measured on top of the rule, each worse for every combo
+(docs/design/assumptions.md); a Si-only curve is the next check (open-problems, round 37's entry, item 2).
+
+**Done (kept):**
+- **A tail cut drops a detached landing a hold moved past it** (advance.ts, the jump case: one function, committed
+  alone): under the batch rule c83c's Si combo final, due at 56.44 s when cast, inside the 56.70 s cut, was held to
+  56.90 s and landed (374k replay only); the old placement had dropped it by coincidence (tests/tail-cuts.test.ts
+  pinned the case). No verdict moves without the rule.
+- **Engine assumption `fight-opening`** (replay-assumptions.ts, enginecheck.ts openingAway, replayrun.ts): `absent`
+  makes the enemy away until 0.15 s before the first logged hit (Liino's volley checks CheckSquadInFight; 64
+  replay-only development landings before their fight's first hit, Σ 1.83%). Measured mixed (development 3 better, 4
+  worse; b657 and 7b54 lose plain hits with their opening landings' SP), so the default stays `there`.
+- **Liino** (scripts/probes/onesided/liino-split.ts): beats and finale net +3.71 points summed over 18 fights
+  (+4.94 replay-only, −1.23 log-only), volleys +0.91, the rest (the opening) +0.91; 30 of 38 replay-only no-cast beats
+  behind Typhoeus (Σ 3.58). Lead 1 moves none of her 11 stop twins.
+
+**Scoreboard:** the groups unchanged against main (snapshots:update after merging f3b624c, again after 572a1b2): development 3 better
+(8056, 8555, 9c0b |damage error| 0.1–0.2 points), hold-out 1 better, earlier abfd 2.2 → 1.3%, verified 40d9 0.1 → 0.2%
+(the tail-cut fix and fight-opening's wiring; plain and mismatch the same in every group, verified |damage error| 1.4 → 1.5%). smoke passed
+(advance.ts); team-ab: every team's fight unchanged.
+
+**Decisions:** the batch rule dropped to docs/tried though its mechanism is shown: on the current code it costs
+development plain and the hold-outs' mismatch and |damage error|, and its losses name the next error (the hold at Si's
+combo), not a flaw of the rule. No exemption for Liino's beats: judged per hit by the effects the kit attaches to it,
+a beat has its damage alone, so every one is undecided, never a whiff; an exemption over them would hide the
+twin-like timing errors, and replay-only totals have no UnquantifiedReason place (open-problems "Liino's own damage
+error", round 38).
+
+**Dead ends:** a bound "the batch ends by the slow-down's end" rejected a8fc (mid-frame sampling puts the 24-frame
+curve's last frame below 1 at 21, the batch runs to 23). The global curve and hold readings (above).
 
 ## 2026-12-03: Improvement round 35, agent A and the round's paperwork
 
@@ -431,60 +481,3 @@ tests/fixture-data.test.ts since round 28).
 **Checks:** identity (0 of 100 development logs and 0 of 29 hold-outs differ, compiled data the same) and team-ab
 against 9f02f5c the same; smoke passed; snapshots:update: no verdict moved, docs/accuracy.md unchanged. The new
 `replay --all --sp --summary`: 22 casts short in 12 of 100 fights, 374.9 SP.
-
-## 2026-12-03: Round 36 (stage): Tower 25's team buff
-
-**Goal:** model Tower 25's stage buff (buff_tower_025_combo_cd_down_on_combo, the refresh's first lead,
-docs/journal/2026-12-03-02-round-36-refresh-the-2026-12-03-logs-build-offsets-and-first.md) in the stage-rule
-machinery, so a simulation against eny_0048_hvybow_tower025 gets it too; then rank what is left in the six logs (6271,
-6a02, beff, c28e, c77c, cb92) and fit 6271's Kay (base main e71ab66, beside the error-kinds agent).
-
-**Done:**
-- **The link:** no table ties the stage to the buff; its id carries the stage number, and its feature text and param
-  keys (dmg, cd, max_stack, atb) are the three indie_battletower025 stages'. A registry, stageRules.ts
-  `STAGE_TEAM_BUFFS` (buff id → stage id prefix and the text it must read), names it; `loadStageTeamBuffs` reads the
-  BuffData strictly (one DamageScaleProcessor on decorate mask 8192, one event 30 with CheckSkillType [6], only a
-  CreateBuffAction and an ObtainCostAction; the child buff formulaItem 8, layered, no duration) and puts the numbers
-  from the stages' params (they must agree; the buff's own blackboard, dmg 1 / cd 0.06 / max 30, is not what the logs
-  fit) on `EnemyData.teamBuff` of the enemies only those stages list.
-- **The engine:** the damage half is a static per-operator modifier (createContext, `stageTeamModifiers` in stage.ts:
-  combo +0.5 in the damageBonus zone); the cast half is `withStageCast` (timeline/stagerules.ts, from runTriggers
-  before the kits' triggers): 10 natural SP to the caster's team and one layer of buff_tower_025_combo_cd_down (no end,
-  attribute 100 at 0.04, at most 40 across the team, the oldest dropped), then `rebaseCooldowns`.
-- **The log check:** the primary reading's landings carry the bonus through createContext; the listing's readings
-  (logcheck.ts checkLog, outside both agents' lists, one function committed alone) add `stageTeamModifiers` too
-  (measured on its own: development 5 better, mismatches 6a02 32 → 9, c77c 49 → 17; hold-out 5 better; no total moves).
-- **Attribute 100** named `ComboSkillCooldownReduction` (the name is ours; AttributeMetaTable: default 1, a lower bound,
-  the combo-cooldown icon). Read as a second recovery rate beside attribute 93 (resources.ts `RATE_ATTRS`): rate =
-  attr 93 × (1 + 0.04 n). The logged combo spacings decide it against a duration scale: c28e's tight pairs (Arcane
-  81.03 → 90.43 s needs 9.18 s at the reading's rate against a 9.40 s gap, Tangtang 51.50 → 59.27 s 7.5 s against
-  7.77 s); after the change 9 pairs sit within 0.5 s of slack.
-- **6271's Kay:** `fit-build --operator chr_0040_sweetpie` gives attribute nodes 1 (70 of 83 hits, 1 of 1 clean,
-  median ×1.0001; 0 of 83 as exported): the fixture's `buildOverrides`.
-- tests/stage-team-buffs.test.ts (the data, the text in all three stages, the modifier, the SP, the layers and their
-  cap, the rate); docs/design/data.md "A stage's team buff".
-
-**Measured** (`measure --base e71ab66`, before the listing's readings): the six logs' COOLDOWN decisions 100 → 9; the SP the replay ran short at
-logged casts 249 over 10 casts in 3 logs → 41 over 4 in c28e alone; scripts/probes/stages/tower25-combo.ts: 615 of 797
-non-crit combo hits at the replay's value. Development 4 better (6a02, beff, c77c, cb92), 0 worse, 2 mixed (6271:
-plain 436 → 604, −1.7 → +1.8%, per-hit error 4.60 → 1.49%; c28e: plain 549 → 575, −2.3 → +5.6%, per-hit 5.94 →
-4.45%); hold-out 7 better, 0 worse (its moved logs' COOLDOWN −75). c28e's +5.6% is an offset undone: its total is
-exactly 17 × Max HP (a capped kill), and Si (+4.1% matched; her listing-fallback attacks ×0.968, ultimates ×0.847)
-and Tangtang (+3.3%) over-predict, which the missing combo bonus hid.
-
-Scoreboard after merging main 9e311a7 (the error-kinds round; snapshots:update, docs/accuracy.md, both changes,
-against 9e311a7): development plain 82.9 → 84.9%, mismatch 5.2 → 3.6%, |damage error| 1.6 → 1.4%, as other kit hit
-93 → 96 (6271 mismatches 269 → 187, 6a02 62 → 9, beff 64 → 4, c28e 45 → 7, c77c 251 → 17, cb92 149 → 19); hold-out
-plain 72.1 → 75.9%, mismatch 12.6 → 9.0%, |damage error| 5.2 → 4.1% (7 better, 0 worse); all but the hold-outs
-matched 94.0%, within 5% 93 of 100. Per operator, Tangtang's |damage error| 3.9 → 5.1% (c28e's offset). Smoke
-passed; team-ab: every team's own fight the same (neither faces this enemy).
-
-**Decisions:** the stage's params, not the buff's blackboard (the logs fit +0.5; Tower 21's stageGainModifier reads
-its stage the same way). A registry by buff id rather than matching any `buff_tower_<n>_*` by number: one stage buff
-known, and the strict reader refuses a reshaped one instead of guessing. The layers are an ordinary ActiveBuff on the
-team, so `zmdlogs` views and the rate's segments read them like any other attribute buff.
-
-**Left** (docs/open-problems.md, the round 36 section): the 9 COOLDOWN pairs left (late: c28e Tangtang 118.40 s
-−3.4 s, cb92 Arcane 124.90 s −4.8 s); c28e's 41 SP short at 22.8–37.1 s; Si's and Tangtang's over-prediction in c28e;
-the probe's residuals (6a02 Si slashes ×1.500 / ×1.06, beff Typhoeus floating ×1.300, cb92 Last Rite ×0.934, c77c
-Arcane's lasers a pairing).

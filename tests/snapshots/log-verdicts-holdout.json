@@ -46,7 +46,7 @@
   "chr_0028_wulfa": {"plain":104,"assumed":0,"fallback":1,"mismatch":4,"unvalued":0,"unquantified":1,"uncovered":0},
   "chr_0032_lizhiyan": {"plain":131,"assumed":4,"fallback":1,"mismatch":8,"unvalued":0,"unquantified":6,"uncovered":0},
   "chr_0013_aglina": {"plain":29,"assumed":4,"fallback":1,"mismatch":0,"unvalued":0,"unquantified":1,"uncovered":0},
-  "totals": {"damage":3.3,"operator chr_0032_lizhiyan":0.3,"operator chr_0013_aglina":2.7,"operator chr_0036_jsspsi":0.7,"operator chr_0028_wulfa":5,"kind basic":1,"kind battle":15.2,"kind combo":2.6,"kind none":1.2,"kind status":-0.4,"kind ultimate":0.2,"hits":2.9,"status hits":0,"staggered hits":5,"last hit":0,"time to kill":0,"crit share (points)":-0.4,"share matched":0.3,"share replay-only":3.3,"share log-only":-0.4,"share operator chr_0032_lizhiyan":3.7,"share operator chr_0013_aglina":1.2,"share operator chr_0036_jsspsi":35.6,"share operator chr_0028_wulfa":59.5}
+  "totals": {"damage":3.2,"operator chr_0032_lizhiyan":0.3,"operator chr_0013_aglina":2.7,"operator chr_0036_jsspsi":0.7,"operator chr_0028_wulfa":4.9,"kind basic":1,"kind battle":15.2,"kind combo":2.3,"kind none":1.2,"kind status":-0.4,"kind ultimate":0.2,"hits":2.3,"status hits":0,"staggered hits":5,"last hit":0,"time to kill":0,"crit share (points)":-0.4,"share matched":0.3,"share replay-only":3.2,"share log-only":-0.4,"share operator chr_0032_lizhiyan":3.7,"share operator chr_0013_aglina":1.2,"share operator chr_0036_jsspsi":35.6,"share operator chr_0028_wulfa":59.5}
  },
  "holdout/zmdlogs-262b2c8c20c8.json": {
   "chr_0034_typhoea": {"plain":124,"assumed":4,"fallback":2,"mismatch":2,"unvalued":0,"unquantified":2,"uncovered":0},
@@ -186,7 +186,7 @@
   "chr_0036_jsspsi": {"plain":12,"assumed":23,"fallback":21,"mismatch":9,"unvalued":0,"unquantified":2,"uncovered":0},
   "chr_0032_lizhiyan": {"plain":18,"assumed":17,"fallback":51,"mismatch":11,"unvalued":0,"unquantified":0,"uncovered":0},
   "chr_0006_wolfgd": {"plain":0,"assumed":0,"fallback":0,"mismatch":68,"unvalued":0,"unquantified":0,"uncovered":0},
-  "totals": {"damage":13.5,"operator chr_0006_wolfgd":69.5,"operator chr_0016_laevat":11.7,"operator chr_0036_jsspsi":14.9,"operator chr_0032_lizhiyan":8.9,"kind basic":14.3,"kind battle":5.7,"kind combo":0.9,"kind status":173.6,"kind ultimate":35.2,"hits":4.9,"status hits":95,"staggered hits":0,"last hit":0,"time to kill":-5.9,"crit share (points)":0.4,"share matched":6.2,"share replay-only":14,"share log-only":-6.6,"share operator chr_0006_wolfgd":1.5,"share operator chr_0016_laevat":62.2,"share operator chr_0036_jsspsi":32.8,"share operator chr_0032_lizhiyan":3.5,"other-hit operator chr_0016_laevat":3}
+  "totals": {"damage":13.5,"operator chr_0006_wolfgd":69.5,"operator chr_0016_laevat":11.6,"operator chr_0036_jsspsi":14.9,"operator chr_0032_lizhiyan":8.9,"kind basic":14.3,"kind battle":5.5,"kind combo":0.9,"kind status":173.6,"kind ultimate":35.2,"hits":4.7,"status hits":95,"staggered hits":0,"last hit":0,"time to kill":-5.9,"crit share (points)":0.4,"share matched":6.2,"share replay-only":13.9,"share log-only":-6.6,"share operator chr_0006_wolfgd":1.5,"share operator chr_0016_laevat":62.2,"share operator chr_0036_jsspsi":32.8,"share operator chr_0032_lizhiyan":3.5,"other-hit operator chr_0016_laevat":3}
  },
  "holdout/zmdlogs-f8611f8b9486.json": {
   "chr_0032_lizhiyan": {"plain":119,"assumed":1,"fallback":1,"mismatch":0,"unvalued":0,"unquantified":7,"uncovered":0},

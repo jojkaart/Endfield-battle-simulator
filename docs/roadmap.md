@@ -351,7 +351,8 @@ below ([review-2026-10.md](review-2026-10.md)).
   development logs: a Da Pan or Antal log at the next refresh.
 - **Replay-only and log-only trigger landings** (round 37, open-problems "Replay-only and log-only trigger
   landings"): a trigger's series paired in order ("no landing" development 0.37 → 0.31%, hold-out 0.81 → 0.76%);
-  next the trigger and entity hits held into a combo's slow-down (65 of 73 twin-like pairs in a stop): entity hits
-  apart from cast landings in combo-hold/edges.ts.
+  round 38: Si's combo starts are 8 frames late (her slashes batched in her slow-down), the fix held back
+  (docs/tried/2026-12-03-si-batched-combo-starts.diff) until the world's hold at her combo fits (db87's Laevatain,
+  6a02's Corrosion: a Si-only curve next); then Kay's combo stops' twins, Arcane's lasers beside Si's and Ardelia's.
 - **Standing lists** (details): log check leads, kit values from the data,
   engine, food, process.

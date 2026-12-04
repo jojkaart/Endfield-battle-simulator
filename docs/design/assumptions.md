@@ -375,6 +375,24 @@ not by simulations.
   −20.6%, plain 202 → 200; 6339 −10.4 → −14.1%, plain 113 → 114: both fights under-predicted, their log-only −38% and
   −26% the other side's; the landings gone had cancelled part of it)
 
+## fight-opening
+
+Read only by the log check's replay and totals (packages/logs enginecheck.ts openingAway: the replay's
+TimelineScenario.enemyAway, fightTotals' left-out landings), not by simulations (round 38, 2026-12-03).
+
+- `there`: (the replay until 2026-12-03) the development logs' replay-only landings before their fight's first logged
+  hit: 64, Σ 1.83% of their fights' logged totals (scratch count over `zmdlogs totals --all --json`), Liino's most
+  (her battle skill's projectiles 24 landings 0.72%, her stance's first volley 20 landings 0.24%: 9847, 1cd1, 8bca,
+  9d9b, d7fb), then Si's ultimate in 9c0b (0.50%, pressed before its first hit at 13.27 s) and casts placed early
+  (db87's Camille ultimate, "cast head")
+- `absent`: the log records every hit that lands, and Liino's volley tick checks CheckSquadInFight before it launches
+  (buff_chr_0035_liino_normalskill_spelllnfliction_extraattack). Measured 2026-12-03 against `there` (round 38,
+  scratch/measure/2026-12-03T18-45-59's variant): development 3 better, 4 worse, 1 mixed (plain 85.1 → 85.0%: b657
+  plain 149 → 134, its opening landings' SP gone, 32 → 117 SP topped up; 1cd1, 9847, af7c, db87 |damage| +0.1–0.4
+  points, their matched parts low: an offset undone; 8bca, 9c0b, 9d9b better), hold-out unchanged, earlier c6d8 mixed,
+  several targets 7b54 plain 187 → 149 (damage 8.6 → 4.3%) and 9c6e better. Not the default: what the opening's
+  landings set off (SP, statuses) is in the log where their damage isn't
+
 ## status-pairing
 
 The game's bursts and ticks land 0.55–0.85 s later than the replay's about half the time (a stop starting 0–300 ms
@@ -566,6 +584,12 @@ The compiler samples the guess (packages/data skillData.ts slowdownOf) and keeps
 reading resamples it for the timeline (createContext) and the log tools' stop lists (timeline/curves.ts
 withCurveReading). Simulations read it too.
 
+- `middle`: measured again 2026-12-03 (round 38, with Si's combo starts from their batched slashes:
+  docs/tried/2026-12-03-si-batched-combo-starts.diff; scratch/measure/2026-12-03T19-35-45's variant 1) against `guess`: verified plain
+  78.9 → 76.7%, development 85.1 → 84.0% (13 better, 24 worse), hold-out 76.3 → 75.4%. Si's casts 8 frames earlier
+  didn't make a later ramp fit, though db87's Laevatain (pressed 0.12 s before Si's combo at 40.90 s, her frame-13 hit
+  logged at 42.00 s) and 6a02's Corrosion (a tick ahead at Si's slashes) ask for the world held longer there
+
 ## combo-operator-hold
 
 Across a combo's stop an operator's own cast runs late by about 140 ms (4.2 frames) a combo, the enemy's ticks by 57
@@ -577,6 +601,11 @@ first half, not after its end nor before its start (scripts/probes/combo-hold/ed
   earlier pending 67.3 → 66.4%
 - `plateau-0.6`: (the world keeps combo-curve's: 0.01 to 40%); about 2.4 frames more on a 24-frame combo, in
   proportion to its length
+- `4f`: measured again 2026-12-03 (round 38, on Si's combo starts from their batched slashes, docs/tried/2026-12-03-si-batched-combo-starts.diff;
+  scratch/measure/2026-12-03T19-35-45's variant 2) against `none`: verified plain 78.9 → 78.1%, development 85.1 →
+  85.0% (6 better, 14 worse), hold-out 76.3 → 76.2%, earlier pending 86.8 → 85.6%
+- `plateau-0.7`: measured 2026-12-03 (the same run's variant 3) against `none`: verified plain 78.9 → 78.6%,
+  development 85.1 → 85.0% (6 better, 12 worse), hold-out 76.3 → 76.2%, earlier pending 86.8 → 86.1%
 - `4f-episode`: (2026-11-28) the frames once per episode, at a slow-down that starts while none runs
   (scripts/probes/combo-hold/episodes.ts: a cast across one combo is 212–285 ms late whatever its hold, 291–615 ms;
   across two pressed together about as late; `5f-episode`, `6f-episode` the same with 5 and 6 frames, earlier pending

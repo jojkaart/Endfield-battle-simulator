@@ -24,11 +24,13 @@ describe("a logged kill's gap (kill-gaps `absent`)", () => {
   });
 
   // 63.34 s: Typhoeus's shot capped at 8,037 of 17,127 (a target killed); nothing is logged until 67.64 s, where the
-  // replay landed her Power Shot's burst (160k).
-  it("lands none of Typhoeus's hits inside it; under `there` her burst comes back", () => {
+  // replay landed her Power Shot's burst (160k). Round 38: under `there` the unlogged tail's cut (no logged hit after
+  // it) drops the burst too, a detached landing a hold moved past the cut (advance.ts); with the tail kept it comes back.
+  it("lands none of Typhoeus's hits inside it; under `there` with the tail kept her burst comes back", () => {
     const inGap = (hits: readonly { operator: string; hitId: string; frame: number }[]) => hits.filter((h) => h.operator === T && h.frame >= frameOf(63337 + 150) && h.frame <= frameOf(67635 - 150)).map((h) => h.hitId);
     expect(inGap(logBuffReplay(data, fx).replay.hits)).toEqual([]);
-    const there = logBuffReplay(data, fx, { assume: { "kill-gaps": "there" } });
+    expect(inGap(logBuffReplay(data, fx, { assume: { "kill-gaps": "there" } }).replay.hits)).toEqual([]);
+    const there = logBuffReplay(data, fx, { assume: { "kill-gaps": "there", "unlogged-tails": "kept" } });
     expect(inGap(there.replay.hits)).toContain("burst");
     // Round 18 (the replay-only report point 4): the totals' one-sided landings inside a kill gap carry the `kill` flag.
     const oneSided = engineReport(data, fx, there, engineHits(data, fx, there)).totals.oneSided;
