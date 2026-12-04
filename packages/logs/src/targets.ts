@@ -675,6 +675,49 @@ export function enemyBuffCarriers(replay: { readonly hits: readonly LandedHit[];
     });
 }
 
+/**
+ * Round 39: the landings of a recorded burst's record (recordedburst.ts replayRecordRun's run, in landing order) that
+ * its recording buff's carrier took, in a fight read per target (the replay's record sums every landing: one enemy).
+ * The game records per carrier: Si's Artful Intent (BuffData xianjing_inkhurteffect, abilityEvent 12 on the buff's
+ * owner) adds the damage its own target takes to Si's EntityBB_ink_damage, one sum for every target that carries it
+ * (6339's 19.91 s burst logged on two slugs at one value). Its first carriers are the targets its applying landing
+ * reached (`carriers`: enemyBuffCarriers' `targets`); when every one has died, the mark moves on to one living enemy
+ * (at the carrier's death the ink phantom spawns, and xianjing_linkline then creates xianjing_inkhurteffect on the
+ * nearest enemy, soul_target1, maxNum 1, for the time left): read as the target of the first landing after the death
+ * on a living target the log hits (not SHIELDED_TARGET: which shielded slug is nearest, the log can't say). A shielded
+ * carrier (SHIELDED_TARGET) never dies here, and its landings deal 0: 7b54's 3.40 s mark on a shielded slug gives the
+ * 25.77 s burst nothing, which the log, recording only hits that deal damage, doesn't show. 6339: the mark on T0 (4.53 s,
+ * its kill at 10.35 s), then T1 (10.91 s, killed at 11.31 s), then T3 (14.57 s): the log's hits on those three up to
+ * the record's end sum to 312,552 against the burst's 304,700 (60,940 ÷ 0.2), the log's window over every target 461,576.
+ * Unchanged without carriers (a run whose applying landing the replay doesn't show).
+ */
+export function onRecordCarriers(run: readonly LandedHit[], carriers: readonly number[], deaths: readonly { readonly frame: number; readonly target?: number }[]): LandedHit[] {
+  if (carriers.length === 0) return [...run];
+  let on = new Set(carriers);
+  const dead = new Set<number>();
+  const byFrame = [...deaths].filter((d) => d.target !== undefined).sort((a, b) => a.frame - b.frame);
+  let next = 0;
+  let moving = false;
+  const out: LandedHit[] = [];
+  for (const l of run) {
+    // A death at a landing's own frame comes after it (the killing landing is the carrier's).
+    while (next < byFrame.length && (byFrame[next] as { frame: number }).frame < l.frame) {
+      dead.add(byFrame[next]?.target as number);
+      next++;
+    }
+    if (!moving && [...on].every((t) => dead.has(t))) moving = true;
+    const ids = landingIds(l);
+    if (moving) {
+      const to = ids.find((t) => t !== SHIELDED_TARGET && !dead.has(t));
+      if (to === undefined) continue;
+      on = new Set([to]);
+      moving = false;
+    }
+    if (ids.some((t) => on.has(t))) out.push(l);
+  }
+  return out;
+}
+
 /** A number shield the team's hits broke (shieldBreaks): its target and the ms of its first logged hit, by when it broke. */
 export interface ShieldBreak {
   readonly target: number;
