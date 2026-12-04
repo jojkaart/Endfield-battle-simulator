@@ -280,21 +280,44 @@ export function fitThroughZero(xs: readonly number[], ys: readonly number[]): { 
  * with its rms (ms), over the rows within PACE_TRIM_MS: "a constant or a share" in one command (round 23, the
  * combo-hold report point 3: scratch/rows-fit.ts parsed `--rows` back).
  */
-export function clockFits(rows: readonly PaceRow[], kinds: readonly ClockKind[]): string[] {
+export function clockFits(rows: readonly PaceRow[], kinds: readonly ClockKind[], byOperator?: (op: string) => string): string[] {
   const out: string[] = [];
+  const fitLine = (label: string, sel: readonly PaceRow[]) => {
+    const ys = sel.map((r) => r.residual);
+    const fits = ([["per combo", sel.map((r) => r.combos), "ms"], ["per episode", sel.map((r) => r.episodes), "ms"], ["share of the held time", sel.map(total), "×"]] as const).map(([name, xs, unit]) => {
+      const f = fitThroughZero(xs, ys);
+      return f ? `${name} ${unit === "ms" ? `${f.c.toFixed(0)} ms` : `${f.c.toFixed(3)} ×`} (rms ${f.rms.toFixed(0)} ms)` : `${name} -`;
+    });
+    return `  ${label} (${sel.length} rows): ${fits.join("; ")}`;
+  };
   for (const k of kinds) {
     for (const g of ["combos only", "an ultimate", "other stops only"] as const) {
       const sel = rows.filter((r) => r.kind === k && heldBy(r) === g && Math.abs(r.residual) < PACE_TRIM_MS);
-      if (!sel.length) continue;
-      const ys = sel.map((r) => r.residual);
-      const fits = ([["per combo", sel.map((r) => r.combos), "ms"], ["per episode", sel.map((r) => r.episodes), "ms"], ["share of the held time", sel.map(total), "×"]] as const).map(([name, xs, unit]) => {
-        const f = fitThroughZero(xs, ys);
-        return f ? `${name} ${unit === "ms" ? `${f.c.toFixed(0)} ms` : `${f.c.toFixed(3)} ×`} (rms ${f.rms.toFixed(0)} ms)` : `${name} -`;
-      });
-      out.push(`  ${k}, ${g} (${sel.length} rows): ${fits.join("; ")}`);
+      if (sel.length) out.push(fitLine(`${k}, ${g}`, sel));
     }
+    // `--by operator` (round 40, the round-39-combo-hold report point 4: "is this operator's hold its own"): the same
+    // fits per combo operator, over the rows held by that one operator's combos only.
+    if (byOperator) for (const [op, sel] of oneOperatorRows(rows.filter((r) => r.kind === k && Math.abs(r.residual) < PACE_TRIM_MS))) out.push(fitLine(`${k}, ${byOperator(op)}'s combos only`, sel));
   }
   return out;
+}
+
+/** The rows held by one operator's combos only (no other stop), by that operator, the most rows first. */
+function oneOperatorRows(rows: readonly PaceRow[]): [string, PaceRow[]][] {
+  const byOp = new Map<string, PaceRow[]>();
+  for (const r of rows) {
+    const ops = Object.keys(r.heldByOperator).filter((x) => x.endsWith("|combo"));
+    if (heldBy(r) !== "combos only" || ops.length !== 1) continue;
+    const op = (ops[0] as string).split("|")[0] as string;
+    byOp.set(op, [...(byOp.get(op) ?? []), r]);
+  }
+  return [...byOp].sort((x, y) => y[1].length - x[1].length);
+}
+
+/** An operator's name, with its id where two ids share it (the Endministrator's), over these operators. */
+function operatorNames(data: GameData, ops: readonly string[]): (op: string) => string {
+  const names = ops.map((op) => operatorLabel(data, op));
+  return (op: string) => (names.filter((n) => n === operatorLabel(data, op)).length > 1 ? `${operatorLabel(data, op)} (${op})` : operatorLabel(data, op));
 }
 
 /** A row in full (`rows`). */
@@ -322,7 +345,10 @@ export function clocksView(data: GameData, logs: readonly { readonly short: stri
   }
   // A line per row (round 23, the combo-hold report point 3: the rows were parsed back from text for a fit).
   if (opts.json) return all.map((r) => JSON.stringify(r)).join("\n");
-  if (opts.fit) return [`How each clock's lateness fits, per clock kind and what holds it (clocksview.ts clockFits; ${kinds.join(", ")}; ${logs.length} logs; rows off by ${PACE_TRIM_MS / 1000} s or more left out): residual ≈ c × the combos inside, c × their episodes (overlapping combo stops one), or c × the held time (a share), each through 0 with its rms:`, ...clockFits(all, kinds)].join("\n");
+  if (opts.fit) {
+    const byOperator = opts.by === "operator" ? operatorNames(data, oneOperatorRows(all).map(([op]) => op)) : undefined;
+    return [`How each clock's lateness fits, per clock kind and what holds it${byOperator ? " (and per combo operator, the rows held by one operator's combos only)" : ""} (clocksview.ts clockFits; ${kinds.join(", ")}; ${logs.length} logs; rows off by ${PACE_TRIM_MS / 1000} s or more left out): residual ≈ c × the combos inside, c × their episodes (overlapping combo stops one), or c × the held time (a share), each through 0 with its rms:`, ...clockFits(all, kinds, byOperator)].join("\n");
+  }
   const out = [
     `How late each clock runs across the time stops inside it (clocksview.ts; ${kinds.join(", ")}; ${logs.length} logs): residual = its world time under the replay's casts' stops (replayTimeStops${opts.breaks ? ", and the engine's holds at the log's Stagger breaks: kind break" : ""}; tick: every stop, cast and burst: other operators') less what it should take; held = real less world time of the stops inside; the sums leave out rows off by ${PACE_TRIM_MS / 1000} s or more. ${straddled} row(s) left out: a stop straddles an end (its time would split between rows).`,
   ];
@@ -340,18 +366,11 @@ export function clocksView(data: GameData, logs: readonly { readonly short: stri
     const broken = mine.filter((r) => r.breaks.length);
     if (broken.length) out.push(summaryLine("a Stagger break inside", broken), summaryLine("no Stagger break inside", mine.filter((r) => !r.breaks.length)));
     if (opts.by === "operator") {
-      const byOp = new Map<string, PaceRow[]>();
-      for (const r of mine) {
-        const ops = Object.keys(r.heldByOperator).filter((x) => x.endsWith("|combo"));
-        if (heldBy(r) !== "combos only" || ops.length !== 1) continue;
-        const op = (ops[0] as string).split("|")[0] as string;
-        byOp.set(op, [...(byOp.get(op) ?? []), r]);
-      }
-      if (byOp.size) out.push("  one operator's combos only:");
+      const byOp = oneOperatorRows(mine);
+      if (byOp.length) out.push("  one operator's combos only:");
       // Two ids of one name (the Endministrator's) apart by id.
-      const names = [...byOp.keys()].map((op) => operatorLabel(data, op));
-      const named = (op: string) => (names.filter((n) => n === operatorLabel(data, op)).length > 1 ? `${operatorLabel(data, op)} (${op})` : operatorLabel(data, op));
-      for (const [op, rs] of [...byOp].sort((x, y) => y[1].length - x[1].length)) out.push(summaryLine(`  ${named(op)}`, rs));
+      const named = operatorNames(data, byOp.map(([op]) => op));
+      for (const [op, rs] of byOp) out.push(summaryLine(`  ${named(op)}`, rs));
     }
   }
   if (opts.rows) out.push("", "Each row (times in s):", ...all.map((r) => rowLine(data, r)));
