@@ -421,7 +421,8 @@ function atItsTarget(c: EngineCheck, landing: LandedHit, inputs: LandingInputs, 
  * round-41-several-targets report point 2), each per-target field in one place. The enemy's statuses as modifiers: its
  * status modifiers (engine statusModifiers: Corrosion, Electrification, Breach at their levels) in place of the first
  * target's; the situation's `enemy` itself, which the hit's predicates read (KitHit.if, an extra scale's status
- * conditions), stays the first target's (to change it moves the check: the new backlog's accuracy list). Every other
+ * conditions), stays the first target's (to change it is an accuracy change, held back: docs/tried/2026-12-04-target-situation-enemy.diff,
+ * no development verdict moved on the several-targets logs). Every other
  * field the target records (what the hit consumed there; a Stagger or an HP fraction once the engine keeps one per
  * target) replaces the first target's in `situation` and `modifierSituation`.
  */

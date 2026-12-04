@@ -88,7 +88,7 @@ describe("the second replay of a fight read per target (target-statuses `per-tar
   it("the check reads a twin's hit with its target's TargetSituation (atTargetSituation: each per-target field in one place)", () => {
     // Round 42 (the round-41-several-targets report point 2): every field the target records replaces the first target's
     // in situation and modifierSituation, the statuses go in as modifiers, and the situation's `enemy` stays the first
-    // target's (its predicates: to change it moves the check, the backlog's accuracy list).
+    // target's (its predicates: docs/tried/2026-12-04-target-situation-enemy.diff, held back).
     const first: EnemyStatus = { ...NO_STATUS, vulnerable: { stacks: 2, expiresAt: 900 } };
     const options = { crit: "expected" as const, staggered: false, situation: { enemy: first, consumed: 2, staggered: false }, modifierSituation: { enemy: first, consumed: 2 }, modifiers: [] };
     const out = atTargetSituation(options, { enemy: NO_STATUS, consumed: 0, staggered: true, enemyHp: 0.4 }, 30);
