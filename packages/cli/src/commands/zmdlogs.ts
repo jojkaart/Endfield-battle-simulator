@@ -99,8 +99,8 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       // A placement view: the readings its run read (traced), a given one it didn't read refused.
       const read = new Set<string>();
       const out = await traceReadings((r) => void read.add(r.id), run);
-      const unread = Object.keys(assume).filter((id) => !read.has(id));
-      if (unread.length) throw new Error(`zmdlogs ${own.name} --assume ${unread.map((id) => `${id}=${assume[id]}`).join(", ")}: its run read no such reading, so it changes nothing there; the readings it read: ${[...read].sort().join(", ") || "none"} (the subcommands that replay the kits take every one: ${[...REPLAYING].join(", ")})`);
+      const unread = Object.entries(assume).filter(([id]) => !read.has(id));
+      if (unread.length) throw new Error(`zmdlogs ${own.name} --assume ${unread.map(([id, r]) => `${id}=${r}`).join(", ")}: its run read no such reading, so it changes nothing there; the readings it read: ${[...read].sort().join(", ") || "none"} (the subcommands that replay the kits take every one: ${[...REPLAYING].join(", ")})`);
       return out as string;
     }
     if (own) return run() as string | Promise<string>;
