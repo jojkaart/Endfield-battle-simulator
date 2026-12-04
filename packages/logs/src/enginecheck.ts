@@ -290,6 +290,12 @@ export function engineReadings(c: EngineCheck, hit: LogHit, place: HitPlace): { 
       if (!readingDoesNotApply(e)) throw e;
     }
   }
+  // A layered kit buff the replay can't judge, which the log lists once whatever its layers (unjudgedLayered: Ember's Pay
+  // the Ferric Price, its layers made by enemy hits the log doesn't record): the totals take the layer count the logged
+  // value is nearest, as the verdict's reading does, where the log gives the crit. Round 45 (operator bias): at the
+  // listing's one layer Ember's matched hits read −5.4% in 7e19 and −1.3% in 04d4, a bias of the log's gap, not her kit.
+  const layered = hit.crit !== null && primaryDamage !== null ? nearestLayers(readings, hit.value, primaryDamage) : null;
+  if (layered !== null) return { readings, primary: primaryDamage, expected: layered, landing };
   // A hit whose crit the log doesn't give: the primary reading at expected crits, for the fight's totals (the readings try
   // both; counting such hits as non-crits biased the totals low: e82d −31%, 0c14 −24%; accuracy plan A3).
   if (hit.crit === null && primaryDamage !== null) {
@@ -312,6 +318,16 @@ export function engineReadings(c: EngineCheck, hit: LogHit, place: HitPlace): { 
     }
   }
   return { readings, primary: primaryDamage, landing };
+}
+
+/** The reading of only `layers` assumptions (unjudgedLayered) nearest a logged value, where nearer than the primary's. */
+function nearestLayers(readings: readonly EngineReading[], value: number, primary: number): number | null {
+  let best: number | null = null;
+  for (const r of readings) {
+    if (!r.assumptions.length || r.assumptions.some((a) => a.kind !== "layers")) continue;
+    if (Math.abs(r.predicted - value) < Math.abs((best ?? primary) - value)) best = r.predicted;
+  }
+  return best;
 }
 
 /**

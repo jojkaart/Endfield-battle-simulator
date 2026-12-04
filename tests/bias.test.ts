@@ -47,3 +47,18 @@ describe("the totals parts' own facts (round 44)", () => {
     for (const t of twins) expect(twins.filter((x) => key(x) === key(t)).length).toBeGreaterThan(1);
   });
 });
+
+describe("the totals' reading of a layered kit buff the replay can't judge (round 45)", () => {
+  // 7e19 28.60 s: Ember's combo under Pay the Ferric Price, which the log lists once whatever its layers (its layers
+  // come from enemy hits the log doesn't record): the primary reading counts the listing's one layer (30,833), the
+  // verdict assumes the layers that fit; the totals take those (32,241, the logged value), not the one.
+  it("7e19 28.60 s: Ember's combo counted at the layer count nearest the logged value", () => {
+    const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-7e19489ae503.json"));
+    const c = composeCheck(data, fx);
+    const hit = fx.hits.find((h) => h.t === 28603 && h.event === "chr_0009_azrila_combo_skill") as LogHit;
+    const r = c.byHit.get(hit);
+    expect(r?.primary).toBe(30833);
+    expect(r?.expected).toBe(32241);
+    expect(r?.readings.find((x) => x.predicted === 32241)?.assumptions.map((a) => a.kind)).toEqual(["layers"]);
+  });
+});
