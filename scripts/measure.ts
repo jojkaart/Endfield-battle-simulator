@@ -126,7 +126,10 @@
 //                       landing moved, counted by how (`landings:` lost it, with the replay view's NOLAND reason;
 //                       gained one; took another logged hit's landing, a slot shift; round 23, the combo-hold report
 //                       point 1: a reading that moves only what the replay doesn't pin). With --variant, also each variant's own
-//                       changed hits: against the plain tree (the same code without it), for the logs it moved there
+//                       changed hits: against the plain tree (the same code without it), for the logs it moved there.
+//                       A second pass (round 40, the round-39-combo-hold report point 1): every log is measured plain
+//                       first, so a plain measure's kept answers (the lead's base run) serve it, then the moved
+//                       development logs' rows on both sides; the queue line says how many plain answers are kept
 //   --explain-worse     --hits, and then per worse or mixed development log one digest of why (round 36, the
 //                       round-38-slow-downs report point 1: seven logs' causes took a cli-ab run each, most of an
 //                       hour): the hits whose verdict or primary reading moved, counted by verdict change; the
@@ -601,7 +604,13 @@ async function main(argv: string[]): Promise<number> {
   // The assumptions each log's run read, per slot (MeasureAnswer.read; round 30): a variant of readings alone replays
   // only the logs whose plain run read one of them.
   const readBy = new Map<string, Map<string, readonly string[]>>();
-  // Per tree and readings (`slot`: a --variant's measurements of the same tree apart).
+  // Each slot's tree, readings and label, for the --hits pass on its moved logs (hitsPass).
+  const slotSource = new Map<string, { readonly t: string; readonly label: string; readonly readings: Readonly<Record<string, string>>; readonly measured: Set<string> }>();
+  // A log's job on a tree: a log new since that commit (an import on this branch) is read from the measured tree's copy.
+  const entryJob = (t: string, key: string, hits: boolean): MeasureJob => ({ key, what: "entry", ...(hits ? { hits: true } : {}), ...(t !== tree && !existsSync(join(t, "fixtures", key)) ? { fixtures: join(tree, "fixtures") } : {}) });
+  // Per tree and readings (`slot`: a --variant's measurements of the same tree apart). Plain entries only: --hits' rows
+  // are a second pass over the logs that moved (hitsPass; round 40, the round-39-combo-hold report point 1: a hits job
+  // keyed apart from the plain one, so the lead's plain base measure served no --hits or --explain-worse run).
   const measureTree = async (t: string, label: string, which: readonly string[] = order, readings: Readonly<Record<string, string>> = t === tree ? assume : {}, slot = t) => {
     const got = new Map<string, Entry>();
     const fits = perHit.get(slot) ?? new Map<string, PerHit>();
@@ -626,11 +635,13 @@ async function main(argv: string[]): Promise<number> {
     holdsSigBy.set(slot, held);
     const reads = readBy.get(slot) ?? new Map<string, readonly string[]>();
     readBy.set(slot, reads);
+    const measured = new Set([...(slotSource.get(slot)?.measured ?? [])]);
+    slotSource.set(slot, { t, label, readings, measured });
     const start = performance.now();
     // A log new since that commit (an import on this branch): its code reads the measured tree's copy of the fixture.
     const fresh = new Set(t === tree ? [] : which.filter((k) => !existsSync(join(t, "fixtures", k))));
     if (fresh.size) say(`measure: ${label}${fresh.size} log(s) new since that commit, read from the measured tree: ${[...fresh].map((k) => (isHoldout(k) ? "a hold-out log" : k)).join(", ")}`);
-    await pool(t, which.map((key) => ({ key, what: "entry" as const, ...(values.hits && !isHoldout(key) ? { hits: true } : {}), ...(fresh.has(key) ? { fixtures: join(tree, "fixtures") } : {}) })), workers, (a) => {
+    await pool(t, which.map((key) => entryJob(t, key, false)), workers, (a) => {
       if ("error" in a && fresh.has(a.key)) {
         // The older code can't read a newer fixture (its schema, say): the log stays "new" on that side.
         say(`measure: ${label}${isHoldout(a.key) ? "a hold-out log" : a.key} not measured (new since that commit and its code can't read it: ${a.error.split("\n")[0]})`);
@@ -640,6 +651,7 @@ async function main(argv: string[]): Promise<number> {
       if (!("entry" in a)) return;
       // A hold-out's entry as its snapshot holds it (accuracy.ts holdoutEntry: no operator's own split).
       got.set(a.key, isHoldout(a.key) ? holdoutEntry(a.entry) : a.entry);
+      measured.add(a.key);
       if (a.untimed) untimed.add(a.key);
       if (a.perHit) fits.set(a.key, a.perHit);
       if (a.hits) rows.set(a.key, a.hits);
@@ -658,6 +670,26 @@ async function main(argv: string[]): Promise<number> {
     const kept = cacheOf(t, readings)?.stats;
     say(`measure: ${label || "measured "}${got.size} logs in ${((performance.now() - start) / 1000).toFixed(0)} s${kept?.hits ? ` (${kept.hits} answer(s) so far from the answer cache: this code, fixture and readings measured before; --fresh measures them again)` : ""}`);
     return got;
+  };
+  // --hits: the rows (hits, holds' units, counted landings) of a slot's development logs that lack them, a hits job each
+  // on the slot's own tree and readings; nothing else of the answer is taken (its entry is the plain one's).
+  const hitsPass = async (slot: string | undefined, wanted: readonly string[]) => {
+    const src = slot === undefined ? undefined : slotSource.get(slot);
+    if (!src || slot === undefined) return;
+    const rows = hitRows.get(slot) as Map<string, readonly HitRow[]>;
+    const which = [...new Set(wanted)].filter((k) => !isHoldout(k) && src.measured.has(k) && !rows.has(k));
+    if (!which.length) return;
+    const start = performance.now();
+    let n = 0;
+    await pool(src.t, which.map((key) => entryJob(src.t, key, true)), workers, (a) => {
+      if ("error" in a) throw new Error(`${a.key} (--hits): ${a.error}`);
+      if (!("entry" in a)) return;
+      if (a.hits) rows.set(a.key, a.hits);
+      if (a.holds) holdRows.get(slot)?.set(a.key, a.holds);
+      if (a.parts) partRowsBy.get(slot)?.set(a.key, a.parts);
+      say(`[${++n}/${which.length}] ${src.label}hits: ${a.key} ${a.seconds.toFixed(1)} s`);
+    }, src.readings, cacheOf(src.t, src.readings));
+    say(`measure: ${src.label || "measured "}hit rows of ${which.length} moved log(s) in ${((performance.now() - start) / 1000).toFixed(0)} s`);
   };
   // The negative control (tests/slow/negative-control.test.ts) on the verified logs measured: a reading fitted to the
   // data it is judged on shows here at the first measure, not at premerge's test:logs (hold-clocks report point 4).
@@ -709,11 +741,15 @@ async function main(argv: string[]): Promise<number> {
     if (values["plain-from"] !== undefined) {
       const from = resolve(values["plain-from"]);
       const rec = JSON.parse(readFileSync(join(from, PLAIN_RECORD), "utf8")) as PlainRecord;
-      const r = plainReuse(rec, { code, assume, keys: order, withHits: values.hits });
+      const r = plainReuse(rec, { code, assume, keys: order });
       if (r.ok || (r.codeOnly && values["trust-plain"])) {
         plainNote = r.ok ? `The plain tree is ${from}'s (the same code, readings and logs: not measured again).` : `The plain tree is ${from}'s, not measured again (--trust-plain) though ${r.why}: each variant's own effect assumes the default readings replay as they did there (scripts/identity.ts checks that).`;
         say(`measure: ${plainNote}`);
         hitRows.set(slot, new Map(Object.entries(rec.hits ?? {})));
+        holdRows.set(slot, new Map());
+        partRowsBy.set(slot, new Map());
+        // A later --hits pass fills the rows it lacks on this tree (hitsPass).
+        slotSource.set(slot, { t: tree, label: "plain (no variant): ", readings: assume, measured: new Set(Object.keys(rec.entries)) });
         decisionsBy.set(slot, new Map(Object.entries(rec.decisions ?? {})));
         detailsBy.set(slot, new Map(Object.entries(rec.decisionDetails ?? {})));
         holdsSigBy.set(slot, new Map(Object.entries(rec.holds ?? {})));
@@ -724,7 +760,7 @@ async function main(argv: string[]): Promise<number> {
     }
     const got = await measureTree(tree, "plain (no variant): ", order, assume, slot);
     if (code) {
-      const record: PlainRecord = { code, assume, keys: [...order].sort(), withHits: values.hits, entries: Object.fromEntries(got), hits: Object.fromEntries(hitRows.get(slot) ?? new Map()), decisions: Object.fromEntries(decisionsBy.get(slot) ?? new Map()), decisionDetails: Object.fromEntries(detailsBy.get(slot) ?? new Map()), holds: Object.fromEntries(holdsSigBy.get(slot) ?? new Map()), reads: Object.fromEntries(readBy.get(slot) ?? new Map()) };
+      const record: PlainRecord = { code, assume, keys: [...order].sort(), entries: Object.fromEntries(got), hits: Object.fromEntries(hitRows.get(slot) ?? new Map()), decisions: Object.fromEntries(decisionsBy.get(slot) ?? new Map()), decisionDetails: Object.fromEntries(detailsBy.get(slot) ?? new Map()), holds: Object.fromEntries(holdsSigBy.get(slot) ?? new Map()), reads: Object.fromEntries(readBy.get(slot) ?? new Map()) };
       writeFileSync(join(out, PLAIN_RECORD), JSON.stringify(record));
     }
     return got;
@@ -794,6 +830,8 @@ async function main(argv: string[]): Promise<number> {
       for (const k of order) {
         if (which.includes(k) || !plainGot.has(k)) continue;
         measured.set(k, plainGot.get(k) as Entry);
+        // Its --hits rows, when asked for, from the variant's own tree (the same replay: it can't differ there).
+        slotSource.get(slot)?.measured.add(k);
         for (const m of [perHit, hitRows, holdRows, partRowsBy, sharesBy, decisionsBy, detailsBy, threwBy, rollsBy, holdsSigBy, readBy] as Map<string, Map<string, unknown>>[]) {
           const x = m.get(plainSlot)?.get(k);
           if (x !== undefined) m.get(slot)?.set(k, x);
@@ -875,12 +913,18 @@ async function main(argv: string[]): Promise<number> {
     // is coupled through them, so a rule on one clock moves others' hits (round 29, the own-buff holds report point 1).
     const holdsRef = plain ? holdsSigBy.get(`${tree}#plain`) : baseTree ? holdsSigBy.get(baseTree) : undefined;
     const holdsMoved = holdsRef ? holdsMovedLines(keys, holdsRef, holdsSigBy.get(`${tree}#${vi}`) ?? new Map(), plain ? `variant ${vi + 1} against the plain tree` : `against base ${values.base}`, (k) => isHoldout(k)) : [];
+    // The second pass (hitsPass): the moved logs' rows on both sides, and on the plain tree's for a variant's own.
+    const ownMoved = values.hits && plain ? keys.filter((k) => !isHoldout(k) && JSON.stringify(entryOf(plain as Snapshots, k)) !== JSON.stringify(entryOf(after, k))) : [];
+    if (values.hits) {
+      await hitsPass(refTree, moved);
+      await hitsPass(`${tree}#${vi}`, [...moved, ...ownMoved]);
+      if (plain) await hitsPass(`${tree}#plain`, ownMoved);
+    }
     const hitLines = values.hits ? hitChanges(moved, (refTree && hitRows.get(refTree)) || new Map(), hitRows.get(`${tree}#${vi}`) ?? new Map()) : undefined;
     const holdLines = values.hits ? holdChanges(moved, (refTree && holdRows.get(refTree)) || new Map(), holdRows.get(`${tree}#${vi}`) ?? new Map()) : undefined;
     const partLines = values.hits ? partChanges(moved, (refTree && partRowsBy.get(refTree)) || new Map(), partRowsBy.get(`${tree}#${vi}`) ?? new Map()) : undefined;
     // A variant's own hits (round 13, holds-and-placement report point 3: which hits a reading moved took two `zmdlogs
     // hits` runs and a diff per log): against the plain tree, the same code without the variant, measured beside it.
-    const ownMoved = values.hits && plain ? keys.filter((k) => !isHoldout(k) && JSON.stringify(entryOf(plain as Snapshots, k)) !== JSON.stringify(entryOf(after, k))) : [];
     const ownLines = values.hits && plain ? hitChanges(ownMoved, hitRows.get(`${tree}#plain`) ?? new Map(), hitRows.get(`${tree}#${vi}`) ?? new Map()) : undefined;
     // --explain-worse (round 36, the round-38-slow-downs report point 1): per worse or mixed development log, why.
     const worseLogs = values["explain-worse"] ? moved.filter((k) => ["worse", "mixed"].includes(direction(entryOf(before as Snapshots, k) as Entry, entryOf(after, k) as Entry))) : [];
@@ -1178,17 +1222,11 @@ export function measureLabel(argv: readonly string[]): string {
 export const KEPT_MEASURE_SECONDS = 60;
 
 /**
- * Why a measure runs outside the test lock because its answers are kept already, or null (round 25): with no
- * variant, patch, --set, split, --changed, --live or --with (whose code or logs aren't known here; --several-targets
- * since round 36: the working tree's marked development fixtures),
- * and --hits only with --base, the trees it measures are the code (--at, else the snapshot taken at queue time) and
- * the --base (or the merge base main would default to); the jobs are each log's entry on both and the negative control
- * on the code's verified logs. Each is looked up in the answer cache by git alone (commitAnswerCache); what is left,
- * at most KEPT_MEASURE_SECONDS of work, runs at once.
+ * A run's trees as the answer cache sees them at queue time, by git alone (commitAnswerCache): the code (--at, else the
+ * snapshot taken at queue time) under --assume and the --base (or the merge base main would default to) under no
+ * readings (as measureTree reads it), the logs it measures and a lookup per tree; null where the code isn't a commit.
  */
-export function keptMeasure(argv: readonly string[]): string | null {
-  const has = (name: string) => argv.some((a) => a === `--${name}` || a.startsWith(`--${name}=`));
-  if (["variant", "variant-patch", "variants-read-by", "patch", "set", "split", "changed", "live", "with", "enemy", "fresh"].some(has)) return null;
+function cachePlan(argv: readonly string[]) {
   const { values } = measureOptions(argv);
   const code = values.at ?? values.snapshot;
   if (!code) return null;
@@ -1199,33 +1237,80 @@ export function keptMeasure(argv: readonly string[]): string | null {
     const writer = snapshotWriter(ref);
     base = defaultReference(ref, writer, writer.changed ? mainBase(ref, writer.commit) : null).base;
   }
-  if (values.hits && base === undefined) return null;
   const split = readSplit(readFileSync(join(ROOT, "fixtures/holdout/holdout.json"), "utf8"));
   let keys = logKeys(ROOT);
   if (namedLogs(values).length) keys = [...new Set(selectLogs(keys, namedLogs(values), split.holdout))];
   if (values["several-targets"]) keys = keys.filter((k) => !isHoldout(k) && severalTargetsOf(ROOT, k));
   const assume = parseReadings(values.assume);
-  const codeBlobs = commitBlobs(sha(code), ["fixtures"]);
+  const codeSha = sha(code);
+  const codeBlobs = commitBlobs(codeSha, ["fixtures"]);
+  const cacheFor = (commit: string, readings: Readonly<Record<string, string>>): AnswerCache => {
+    const blobs = commit === codeSha ? codeBlobs : commitBlobs(commit, ["fixtures"]);
+    const cache = commitAnswerCache(commit, readings, (j) => blobs.get(`fixtures/${j.key}`) ?? codeBlobs.get(`fixtures/${j.key}`) ?? "none");
+    if (!cache) throw new Error("the answer cache is off");
+    return cache;
+  };
+  const codeCache = cacheFor(codeSha, assume);
+  const baseCache = base === undefined ? undefined : cacheFor(sha(base), {});
+  return { values, keys, code, base, codeCache, baseCache, entries: keys.map((key): MeasureJob => ({ key, what: "entry" })) };
+}
+
+/**
+ * Why a measure runs outside the test lock because its answers are kept already, or null (round 25): with no
+ * variant, patch, --set, split, --changed, --live or --with (whose code or logs aren't known here; --several-targets
+ * since round 36: the working tree's marked development fixtures),
+ * and --hits only with --base, the trees it measures are cachePlan's; the jobs are each log's entry on both and the
+ * negative control on the code's verified logs, and with --hits (a second pass since round 40) the moved development
+ * logs' hits jobs on both, the moved ones read from the kept entries (any entry not kept: queued). What is left, at
+ * most KEPT_MEASURE_SECONDS of work, runs at once.
+ */
+export function keptMeasure(argv: readonly string[]): string | null {
+  const has = (name: string) => argv.some((a) => a === `--${name}` || a.startsWith(`--${name}=`));
+  if (["variant", "variant-patch", "variants-read-by", "patch", "set", "split", "changed", "live", "with", "enemy", "fresh"].some(has)) return null;
+  const plan = cachePlan(argv);
+  if (!plan) return null;
+  const { values, keys, codeCache, baseCache, entries } = plan;
+  if (values.hits && baseCache === undefined) return null;
   const cost = costs(ROOT, keys);
   let left = 0;
   let jobs = 0;
   let found = 0;
-  const look = (commit: string, list: readonly MeasureJob[], factor = 1) => {
-    const blobs = commit === sha(code) ? codeBlobs : commitBlobs(commit, ["fixtures"]);
-    const cache = commitAnswerCache(commit, assume, (j) => blobs.get(`fixtures/${j.key}`) ?? codeBlobs.get(`fixtures/${j.key}`) ?? "none");
-    if (!cache) throw new Error("the answer cache is off");
+  const look = (cache: AnswerCache, list: readonly MeasureJob[], factor = 1) => {
     for (const j of list) {
       jobs++;
       if (cache.has(j)) found++;
       else left += (cost.get(j.key) ?? 5) * factor;
     }
   };
-  const entries = keys.map((key): MeasureJob => ({ key, what: "entry", ...(values.hits && !isHoldout(key) ? { hits: true } : {}) }));
-  look(sha(code), entries);
-  if (base !== undefined) look(sha(base), entries);
-  if (values.negative) look(sha(code), keys.filter((k) => !k.includes("/")).map((key): MeasureJob => ({ key, what: "negative", factors: NEGATIVE_FACTORS })), NEGATIVE_FACTORS.length);
+  look(codeCache, entries);
+  if (baseCache) look(baseCache, entries);
+  if (values.negative) look(codeCache, keys.filter((k) => !k.includes("/")).map((key): MeasureJob => ({ key, what: "negative", factors: NEGATIVE_FACTORS })), NEGATIVE_FACTORS.length);
+  if (values.hits && baseCache) {
+    if (found < jobs) return null;
+    const entryOf = (cache: AnswerCache, key: string) => JSON.stringify((cache.get({ key, what: "entry" }) as { entry?: unknown } | undefined)?.entry);
+    const moved = keys.filter((k) => !isHoldout(k) && entryOf(codeCache, k) !== entryOf(baseCache, k)).map((key): MeasureJob => ({ key, what: "entry", hits: true }));
+    look(codeCache, moved);
+    look(baseCache, moved);
+  }
   if (left > KEPT_MEASURE_SECONDS) return null;
   return `${found} of its ${jobs} answers kept in the answer cache (this code, fixture and readings measured before), ~${Math.round(left)} s of work left (at most ${KEPT_MEASURE_SECONDS}: KEPT_MEASURE_SECONDS)`;
+}
+
+/**
+ * The queue line of how many of a run's plain entries the answer cache holds already, per tree cachePlan knows (round
+ * 40, the round-39-combo-hold report point 1: "29 answer(s) from the answer cache" was said only after the queue's
+ * wait), or nothing where the code isn't a commit (--live, --patch, --set: their code exists only at the run). Counts
+ * only, hold-outs among them.
+ */
+export function cacheCoverageLine(argv: readonly string[]): string[] {
+  const has = (name: string) => argv.some((a) => a === `--${name}` || a.startsWith(`--${name}=`));
+  if (["patch", "set", "live", "fresh", "changed", "with", "enemy"].some(has)) return [];
+  const plan = cachePlan(argv);
+  if (!plan) return [];
+  const count = (cache: AnswerCache) => plan.entries.filter((j) => cache.has(j)).length;
+  const sides = [`${count(plan.codeCache)} of ${plan.keys.length} at the code (${git(["rev-parse", "--short=9", plan.code]).trim()})`, ...(plan.baseCache ? [`${count(plan.baseCache)} of ${plan.keys.length} at base ${plan.base}`] : [])];
+  const extra = [...(plan.values.hits ? ["--hits' rows are a second pass over the moved development logs"] : []), ...(plan.values.variant.length || has("variant-patch") || has("variants-read-by") ? ["the variants' own runs not counted"] : [])];
+  return [`measure: the answer cache holds ${sides.join(" and ")} of the plain entries${extra.length ? ` (${extra.join("; ")})` : ""}`];
 }
 
 /** How many logs' entries differ between two snapshot sets (the keys of either). */
@@ -1261,8 +1346,10 @@ export interface PlainRecord {
   readonly code: Readonly<Record<string, string>>;
   readonly assume: Readonly<Record<string, string>>;
   readonly keys: readonly string[];
-  readonly withHits: boolean;
+  /** Whether the run had --hits (records before round 40; read by nothing since: hitsPass fills the rows a run lacks). */
+  readonly withHits?: boolean;
   readonly entries: Readonly<Record<string, Entry>>;
+  /** The --hits rows the run had when the record was written (a reuse's hitsPass measures the moved logs' others). */
   readonly hits?: Readonly<Record<string, readonly HitRow[]>>;
   readonly decisions?: Readonly<Record<string, DecisionCounts>>;
   /** The decision lines by sub-kind per log (MeasureAnswer.decisionDetails; from round 34 on): --only-decided's reach. */
@@ -1362,15 +1449,15 @@ function codeOf(commit: string): Record<string, string> {
 
 /**
  * Whether an earlier run's plain tree stands for this run's (--plain-from): the same code (packages/, scripts/,
- * fixtures/ trees), readings, logs and, with --hits, rows of hits. `codeOnly`: only the code differs (--trust-plain may
+ * fixtures/ trees), readings and logs (--hits' rows a second pass fills, round 40). `codeOnly`: only the code differs (--trust-plain may
  * reuse it); `why` says what differs, folders only (a fixture's name never: hold-outs are among them).
  */
-export function plainReuse(rec: PlainRecord, now: { readonly code: Readonly<Record<string, string>> | null; readonly assume: Readonly<Record<string, string>>; readonly keys: readonly string[]; readonly withHits: boolean }): { readonly ok: boolean; readonly codeOnly: boolean; readonly why: string } {
+export function plainReuse(rec: PlainRecord, now: { readonly code: Readonly<Record<string, string>> | null; readonly assume: Readonly<Record<string, string>>; readonly keys: readonly string[] }): { readonly ok: boolean; readonly codeOnly: boolean; readonly why: string } {
   const same = (a: Readonly<Record<string, string>>, b: Readonly<Record<string, string>>) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
   const other: string[] = [];
   if (!same(rec.assume, now.assume)) other.push("other --assume readings");
   if (JSON.stringify([...rec.keys].sort()) !== JSON.stringify([...now.keys].sort())) other.push("other logs");
-  if (now.withHits && !rec.withHits) other.push("no --hits rows there");
+
   if (now.code === null) other.push("the measured code isn't a commit (--live)");
   const code = now.code ? ["packages", "scripts", "fixtures"].filter((d) => rec.code[d] !== now.code?.[d]) : [];
   if (code.includes("fixtures")) other.push("the fixtures differ");
@@ -2694,6 +2781,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       try {
         const est = queueEstimate("short", measureLabel(args));
         for (const l of variantWorkLine(args, queueEstimate("short", "measure.ts")?.runMs)) process.stderr.write(l + "\n");
+        try {
+          for (const l of cacheCoverageLine(args)) process.stderr.write(l + "\n");
+        } catch (e) {
+          process.stderr.write(`measure: the answer cache wasn't counted at queue time (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
+        }
         const code = opt("at") ?? opt("snapshot") ?? "HEAD";
         const base = opt("base") ?? (git(["merge-base", "main", code]) || "HEAD");
         const dev = logKeys(ROOT).filter((k) => !isHoldout(k)).map((key) => ({ key, text: readFileSync(join(ROOT, "fixtures", key), "utf8") }));

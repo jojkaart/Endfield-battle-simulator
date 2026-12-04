@@ -373,14 +373,14 @@ describe("measure's options before the queue (round 13, damage-factors report po
 
 describe("measure --plain-from", () => {
   const code = { commit: "c1", packages: "p1", scripts: "s1", fixtures: "f1" };
-  const rec = { code, assume: { a: "x" }, keys: ["pending/b.json", "pending/a.json"], withHits: false, entries: {} };
+  const rec = { code, assume: { a: "x" }, keys: ["pending/b.json", "pending/a.json"], entries: {} };
   it("reuses an earlier run's plain tree only for the same code, readings and logs", () => {
-    expect(plainReuse(rec, { code: { ...code, commit: "c2" }, assume: { a: "x" }, keys: ["pending/a.json", "pending/b.json"], withHits: false })).toEqual({ ok: true, codeOnly: false, why: "the same code, readings and logs" });
-    const code2 = plainReuse(rec, { code: { ...code, packages: "p2" }, assume: { a: "x" }, keys: rec.keys, withHits: false });
+    expect(plainReuse(rec, { code: { ...code, commit: "c2" }, assume: { a: "x" }, keys: ["pending/a.json", "pending/b.json"] })).toEqual({ ok: true, codeOnly: false, why: "the same code, readings and logs" });
+    const code2 = plainReuse(rec, { code: { ...code, packages: "p2" }, assume: { a: "x" }, keys: rec.keys });
     expect(code2).toEqual({ ok: false, codeOnly: true, why: "the code in packages/ differs from that run's (c1)" });
-    const other = plainReuse(rec, { code: { ...code, fixtures: "f2" }, assume: {}, keys: rec.keys, withHits: true });
+    const other = plainReuse(rec, { code: { ...code, fixtures: "f2" }, assume: {}, keys: rec.keys });
     expect(other.ok || other.codeOnly).toBe(false);
-    expect(other.why).toBe("other --assume readings; no --hits rows there; the fixtures differ");
+    expect(other.why).toBe("other --assume readings; the fixtures differ");
     expect(() => measureOptions(["--plain-from", "scratch"])).toThrow(/goes with --variant/);
     expect(() => measureOptions(["--trust-plain"])).toThrow(/goes with --plain-from/);
   });
