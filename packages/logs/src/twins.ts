@@ -74,7 +74,7 @@ export interface TwinCondition {
   readonly test: (x: TwinContext, held: Held) => boolean;
 }
 
-export type TwinRuleId = "used" | "sameValue" | "valuePerTarget" | "killTwin" | "byTime" | "batch" | "later" | "usedNext" | "finalAgain" | "delayedAgain";
+export type TwinRuleId = "used" | "sameValue" | "valuePerTarget" | "killTwin" | "byTime" | "batch" | "later" | "killLater" | "usedNext" | "finalAgain" | "delayedAgain";
 
 /** A twin rule: its id (placeWith's former local), whether it applies only in a fight read per target, its conditions. */
 export interface TwinRule {
@@ -239,6 +239,27 @@ export const laterRule: TwinRule = {
 };
 
 /**
+ * `killLater`: a used-up cast's landing a flush after its last, that last landing a kill, and its value nearer that
+ * landing's than a next cast's first landing's (by the slots' multipliers: nearerLast): the landing reached a second
+ * target, logged after the kill on the first (f57452bc1f02 31.64 / 31.75 s: Mi Fu's attack 3 Final hit killing a
+ * Staggered slug, 8,326 uncapped, then 6,405 on the stage's next slug, unstaggered, ×1/1.30; the ×0.34 first hit of a
+ * new attack 3 would read 3,156: taken for one, the cast opened its later hits replay-only). The `later` rule's
+ * combos-only guard is about a basic attack's next cast a flush later (9c6e); a kill ends the first target, so the
+ * flush is the log's, not a new cast's. split:kill-later
+ */
+export const killLaterRule: TwinRule = {
+  id: "killLater",
+  several: true,
+  conditions: [
+    used,
+    { name: "its last landing a kill (uncapped above the value)", reach: true, test: ({ cur }) => uncappedOf(cur.last) !== null },
+    withinFlush,
+    notNextCast,
+    { name: "its value nearer its last landing's than a next cast's first's (nearerLast)", test: ({ cur, h }) => nearerLast(cur, h) },
+  ],
+};
+
+/**
  * `usedNext`: a used-up cast's landing one ms after its last is at its ms in such a fight: the log splits a batch
  * across two ms (9c6e97486a9d 31.088 / 31.089 s: Typhoeus's burst on both Wanderers, the second a landing the replay
  * didn't land). split:kill-twins
@@ -292,7 +313,7 @@ export const delayedAgainRule: TwinRule = {
 };
 
 /** The twin rules in placeWith's order of evaluation (a later rule's "not a value twin" reads the ones before it). */
-export const TWIN_RULES: readonly TwinRule[] = [usedRule, sameValueRule, valuePerTargetRule, killTwinRule, byTimeRule, batchRule, laterRule, usedNextRule, finalAgainRule, delayedAgainRule];
+export const TWIN_RULES: readonly TwinRule[] = [usedRule, sameValueRule, valuePerTargetRule, killTwinRule, byTimeRule, batchRule, laterRule, killLaterRule, usedNextRule, finalAgainRule, delayedAgainRule];
 
 /** Whether a rule holds for a hit (its conditions in order, each asked only while the ones before hold). */
 export function twinHolds(rule: TwinRule, x: TwinContext, held: Held = {}): boolean {
@@ -308,10 +329,10 @@ export function twinRule(x: TwinContext): { readonly twin: PlacedTwin | null; re
   const held: Partial<Record<TwinRuleId, boolean>> = {};
   for (const r of TWIN_RULES) held[r.id] = twinHolds(r, x, held);
   const byValue = held.sameValue === true || held.valuePerTarget === true;
-  const taken = held.used || byValue || held.usedNext || held.killTwin || held.byTime || held.batch || held.later || held.finalAgain || held.delayedAgain;
+  const taken = held.used || byValue || held.usedNext || held.killTwin || held.byTime || held.batch || held.later || held.killLater || held.finalAgain || held.delayedAgain;
   if (!taken) return { twin: null, held };
   const b = held.batch ? x.inBatch() : null;
-  const twin: PlacedTwin = (byValue || held.killTwin) && !held.usedNext ? { rule: "value" } : held.byTime ? { rule: "time", due: timeDue(x.cur) } : b ? { rule: "batch", targets: b.targets, batch: b.size, by: b.by } : held.later || held.finalAgain || held.delayedAgain ? { rule: "later" } : { rule: "used" };
+  const twin: PlacedTwin = (byValue || held.killTwin) && !held.usedNext ? { rule: "value" } : held.byTime ? { rule: "time", due: timeDue(x.cur) } : b ? { rule: "batch", targets: b.targets, batch: b.size, by: b.by } : held.later || held.killLater || held.finalAgain || held.delayedAgain ? { rule: "later" } : { rule: "used" };
   return { twin, held };
 }
 
@@ -383,6 +404,30 @@ export function nextByValue(cur: { readonly last: LogHit; readonly index: number
   if (!Number.isFinite(r) || Math.abs(r) <= tolerance) return false;
   const [xs, ys] = [(a as (readonly number[])[]).flat(), (b as (readonly number[])[]).flat()];
   return ys.some((y) => xs.some((x) => Math.abs(Math.log(y / x)) > tolerance && Math.abs(r - Math.log(y / x)) <= tolerance));
+}
+
+/**
+ * Whether a landing's value is nearer its cast's last landing's (uncapped) than what a next cast's first landing would
+ * make it (the last's value × slot 0's multiplier over the last slot's, nominalScale or its ranges): both non-crits,
+ * every multiplier known, the slots' multipliers differing (else the value can't tell them apart: false).
+ */
+export function nearerLast(cur: { readonly last: LogHit; readonly index: number; readonly slots: readonly Slot[] | null; readonly scales: ReadonlyMap<KitHit, number>; readonly ranges: ReadonlyMap<KitHit, readonly number[]> }, h: LogHit): boolean {
+  const here = cur.slots?.[cur.index];
+  const head = cur.slots?.[0];
+  if (h.crit !== false || cur.last.crit !== false || !here || !head || cur.index === 0) return false;
+  const of = (k: KitHit) => {
+    const one = cur.scales.get(k);
+    return one !== undefined ? [one] : cur.ranges.get(k);
+  };
+  const a = here.hits.map(of);
+  const b = head.hits.map(of);
+  if ([...a, ...b].some((m) => m === undefined)) return false;
+  const [xs, ys] = [(a as (readonly number[])[]).flat(), (b as (readonly number[])[]).flat()];
+  const r = Math.log((h.uncapped ?? h.value) / (cur.last.uncapped ?? cur.last.value));
+  if (!Number.isFinite(r)) return false;
+  const toNext = Math.min(...ys.flatMap((y) => xs.map((x) => Math.abs(r - Math.log(y / x)))));
+  const apart = Math.min(...ys.flatMap((y) => xs.map((x) => Math.abs(Math.log(y / x)))));
+  return apart > Math.log(SAME_VALUE_TOLERANCE) && Math.abs(r) < toNext;
 }
 
 /** How close (×, either way) a second enemy's landing's value is to the first's (sameByValue): the enemies' own debuffs differ a little (9c6e ×0.95). */

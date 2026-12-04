@@ -3,15 +3,30 @@
 // its reach with their failed conditions (PlacedHit.twinMiss), printed by `zmdlogs casts --choices` only.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { castsView, devFixtures, placeHits, TWIN_RULES, twinMiss, twinRule, type LogFixture } from "@efsim/logs";
-import { logHit as hit, twinContext } from "./helpers/placement.ts";
+import { castsView, devFixtures, placeHits, TWIN_RULES, twinMiss, twinRule, type LogFixture, type LoggedCast } from "@efsim/logs";
+import type { KitHit } from "@efsim/engine";
+import { kitSlot, logHit as hit, twinContext } from "./helpers/placement.ts";
 
 const data = loadGameData();
 const fixture = (id: string) => (devFixtures({ ids: [id] })[0] as { fx: LogFixture }).fx;
 
 describe("twins.ts twinRule", () => {
   it("lists each rule once, in placeWith's order", () => {
-    expect(TWIN_RULES.map((r) => r.id)).toEqual(["used", "sameValue", "valuePerTarget", "killTwin", "byTime", "batch", "later", "usedNext", "finalAgain", "delayedAgain"]);
+    expect(TWIN_RULES.map((r) => r.id)).toEqual(["used", "sameValue", "valuePerTarget", "killTwin", "byTime", "batch", "later", "killLater", "usedNext", "finalAgain", "delayedAgain"]);
+  });
+
+  it("takes a basic cast's landing a flush after its last one's kill, nearer its value than a new cast's first hit's (killLater; f574 31.75 s)", () => {
+    // f574: Mi Fu's attack 3, its ×0.69 final killing a Staggered slug (8,326 uncapped), then 6,405 on the next slug 104 ms
+    // later; a new attack 3's ×0.34 first hit would read about 4,100.
+    const first = { id: "hit" } as unknown as KitHit;
+    const fin = { id: "hit_2" } as unknown as KitHit;
+    const cur = { cast: { kind: "basic" } as LoggedCast, index: 1, last: hit(31641, 3573, { uncapped: 8326 }), scales: new Map([[first, 0.34], [fin, 0.69]]) };
+    const slots = [kitSlot(10, [first]), kitSlot(30, [fin])];
+    expect(twinRule(twinContext({ hit: hit(31745, 6405), cur, slots, several: true })).twin).toEqual({ rule: "later" });
+    // Not without the kill, not at the next cast's first hit's value, not in a fight read as one target.
+    expect(twinRule(twinContext({ hit: hit(31745, 6405), cur: { ...cur, last: hit(31641, 8326) }, slots, several: true })).twin).toBeNull();
+    expect(twinRule(twinContext({ hit: hit(31745, 4100), cur, slots, several: true })).twin).toBeNull();
+    expect(twinRule(twinContext({ hit: hit(31745, 6405), cur, slots })).twin).toBeNull();
   });
 
   it("holds no rule at tests/helpers/placement.ts twinContext's defaults, the hit at its cast's last landing's ms", () => {
