@@ -40,7 +40,6 @@ import {
   checkReport,
   findScalesReport,
   formatReactionCheck,
-  assumedCliReport,
   importBattle,
   offsetsReport,
   operatorNamed,
@@ -254,11 +253,7 @@ ${usageOf("stops")}  efsim zmdlogs totals <fixture>          The simulated total
                 [--several]               With --side: the several-target fights' own ranking instead (their row)
                 [--skip <id|stage|several>,…]  Leave these fights out of the table, --kinds and --json: short ids,
                                           every stage fight, every fight against several targets under one id
-${usageOf("stagger")}${usageOf("differences")}${usageOf("groups")}  efsim zmdlogs assumed --operator <op> [fixture…]  What the operator's non-plain matches assume (the verdict's
-                                          first fitting reading): by kind, kind set, event and kind, folded label
-                                          (default: every development log with it; cached as hits; --workers n)
-                [--kind <set>]            The hits of one kind set (crit, boundary+logListing, …); --top n rows
-${usageOf("boundaries")}The log itself (query.ts; no replay of buffs; every view takes ids such as 0c14 and operators by name):
+${usageOf("stagger")}${usageOf("differences")}${usageOf("groups")}${usageOf("assumed")}${usageOf("boundaries")}The log itself (query.ts; no replay of buffs; every view takes ids such as 0c14 and operators by name):
   efsim zmdlogs instances <fixture>       Every real cast as the log means it (loggedSkillInstances): placed from its
                                           hits (combos log no cast event), with the log's cast events of it (an
                                           ultimate's repeat every ~3.5 s), or a cast event alone with no hit of it
@@ -551,10 +546,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       if (args.length !== 2 || !arg) throw new Error("zmdlogs totals takes one fixture file (--operator op, --top n, --by event|crit, --kinds, --assume id=reading), or several / --all for the table of every fight (--workers n, --kinds)");
       if (values.by !== undefined && values.by !== "event" && values.by !== "crit") throw new Error("zmdlogs totals --by takes event or crit");
       return totalsView(data(), readDevFixture(arg), { operators, ...top, assume, byEvent: values.by === "event", byCrit: values.by === "crit", kinds: values.kinds });
-    }
-    if (sub === "assumed") {
-      if (values.operator.length !== 1) throw new Error("zmdlogs assumed takes one --operator <op> (an id, its name or part of the id) and optional fixtures (--kind <set>, --top n)");
-      return assumedCliReport(data, values.operator[0] as string, selection, { workers: values.workers, ...(values.kind !== undefined ? { kind: values.kind } : {}), ...(values.top !== undefined ? { top: Number(values.top) } : {}), cache: !values["no-cache"], assume, progress });
     }
     if (sub === "offsets") return offsetsReport(data, selection, { workers: values.workers, operators, ...(values.top !== undefined ? { top: Number(values.top) } : {}), cache: !values["no-cache"], assume, bound: values.bound, edges: values.edges, progress });
 
