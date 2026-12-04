@@ -137,7 +137,13 @@ combo-curve: a hold reading's measure moves the replay, not the
 placement. Before dropping a placement change, `node scripts/cli-ab.ts
 <ref> --hits-zones <fixture>` on each worse log: a loss that reads well
 only with the old misplaced stop names the next error (round 38: Si's
-batched combo starts, the hold at her combo).
+batched combo starts, the hold at her combo). A tie rule in schedule.ts
+`dueBefore` ranks by operator, never by hit beside the operator id: a
+per-hit rule isn't one order (round 39: 4bfc's Zhuang Fangyi reordered
+through a third operator's hit). In a fight read per target, a kill gap
+a target of the assignment spans is kept (targets.ts
+`gapsWithTargetsLeft`): the replay's shots there land and the totals
+leave them out (round 39, 9c6e).
 
 Tests: `npm test` is the default suite; `npm run test:logs` (`tests/slow/`:
 pending logs, negative control, single tests of tens of seconds) and
