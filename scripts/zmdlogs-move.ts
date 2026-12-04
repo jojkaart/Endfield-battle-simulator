@@ -353,7 +353,8 @@ export function movePlan(src: string, view: string, stem: string, others: readon
     const prop = decl.get(o) as ts.PropertyAssignment;
     return `${prop.name.getText()}: ${prop.initializer.getText()}`;
   });
-  const ident = identOf(view);
+  // The module's const, unless an import takes the name (census: @efsim/logs' census): then `<name>View`.
+  const ident = moduleIds.has(identOf(view)) ? `${identOf(view)}View` : identOf(view);
   const module = [
     `// \`efsim zmdlogs ${view}\`: moved from commands/zmdlogs.ts (round 36, the backlog-after-round-35 point 1, by scripts/zmdlogs-move.ts), its usage and output the same.`,
     "",
