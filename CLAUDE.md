@@ -157,7 +157,15 @@ only with the old misplaced stop names the next error (round 38: Si's
 batched combo starts, the hold at her combo). A tie rule in schedule.ts
 `dueBefore` ranks by operator, never by hit beside the operator id: a
 per-hit rule isn't one order (round 39: 4bfc's Zhuang Fangyi reordered
-through a third operator's hit). In a fight read per target, a kill gap
+through a third operator's hit). A join to a running cast is a joins.ts
+`JOIN_RULES` entry (its place in the order is its negation of the rules
+before it); `cli-ab --placement --summary` compares no join's rule, so a
+join-rule change also runs `node scripts/cli-ab.ts <ref> -- zmdlogs
+casts <fixture> --joins` on a log it touches (round 42: a reorder
+credited every combo join to the cooling rule, the summary unchanged).
+heldStart walks back through every stop; the timeline's own-stop rule
+(clock.ts slowDown `ownStop`) is heldStart's `own`, which no caller
+passes (tests/placement-cases.test.ts "the own-stop rule" pins both). In a fight read per target, a kill gap
 a target of the assignment spans is kept (targets.ts
 `gapsWithTargetsLeft`): the replay's shots there land and the totals
 leave them out (round 39, 9c6e). There a hit's per-target facts are
