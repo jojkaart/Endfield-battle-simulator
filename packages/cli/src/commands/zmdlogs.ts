@@ -9,7 +9,7 @@
 // arguments. A new view: a module there.
 
 import { operatorNamed } from "@efsim/logs";
-import { withCurveReading } from "@efsim/engine";
+import { traceReadings, withCurveReading } from "@efsim/engine";
 import { parseAssume } from "../assume.ts";
 import { command, CommandDone } from "../command.ts";
 import { lockedRerun, viewLockKind } from "../viewlock.ts";
@@ -19,13 +19,19 @@ import { sharedOptions } from "./zmdlogs/subcommand.ts";
 /**
  * The subcommands that replay the kits (logBuffReplay), so `--assume <id>=<reading>` changes what they show; every one
  * takes it (holds-and-placement report point 2: holds, ramp, bursts, stops and differences didn't, and each needed a
- * code edit the moment after a measure). The others read the log or the placement only and refuse it. A new
+ * code edit the moment after a measure). The others refuse it, but PLACING. A new
  * subcommand goes in one of the two (tests/zmdlogs-cli.test.ts checks every subcommand of the usage is in one): its
  * module's `replaying` puts it there. The names written here are the views moved from this module's branches, kept
  * so the lists print in the same order (a Set keeps the first place).
  */
 export const REPLAYING = new Set(["hits", "check", "timing", "bursts", "statuses", "fit-build", "offsets", "replay", "stops", "totals", "stagger", "differences", "groups", "assumed", "boundaries", "clock", "ramp", "clocks", "worldtime", "away", "stack", "followups", ...SUBCOMMANDS.filter((s) => s.replaying).map((s) => s.name)]);
 export const NOT_REPLAYING = new Set(["list", "which", "screen", "import", "refresh", "reactions", "placement", "scales", "find-scales", "casts", "instances", "census", "lanes", "ends", "control", "cadence", ...SUBCOMMANDS.filter((s) => !s.replaying).map((s) => s.name)]);
+/**
+ * Of NOT_REPLAYING, the views that place the casts and take --assume for the readings their placement reads
+ * (Subcommand.placement; round 40, the round-39-combo-hold report point 3: casts refused combo-operator-hold, which
+ * logcasts.ts placeWith reads).
+ */
+export const PLACING = new Set(SUBCOMMANDS.filter((s) => s.placement && !s.replaying).map((s) => s.name));
 
 /**
  * The usage lines of a module's view placed where the view's lines stood before it moved (round 35, the
@@ -46,8 +52,9 @@ ${usageOf("screen")}${usageOf("import")}${usageOf("check")}${usageOf("timing")}$
 ${usageOf("instances")}${usageOf("census")}
 ${usageOf("lanes")}${usageOf("ends")}${usageOf("stack")}${usageOf("followups")}${usageOf("away")}${usageOf("worldtime")}${usageOf("clock")}
 ${usageOf("ramp")}${usageOf("control")}${usageOf("cadence")}${SUBCOMMANDS.filter((s) => !PLACED.has(s.name)).map((s) => s.usage).join("")}--assume <id>=<reading> (repeatable) goes with every subcommand that replays the kits (${[...REPLAYING].join(", ")}),
-under another reading of a kit's or the engine's open assumption; the others read the log or the placement only and
-refuse it. Their --operator takes ids or names, --from / --to seconds.
+under another reading of a kit's or the engine's open assumption; ${[...PLACING].join(", ")} only the readings the
+placement reads (one the run didn't read refused); the others read the log only and refuse it. Their --operator takes
+ids or names, --from / --to seconds.
 Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own (with --json, JSON lines only; add
 2>/dev/null where a tool shows both streams together). efsim zmdlogs <view> --help prints that view's lines.
 `,
@@ -70,7 +77,7 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
   run: async (ctx) => {
     const { values, args } = ctx;
     const [sub] = args;
-    if (sub !== undefined && values.assume.length && !REPLAYING.has(sub)) throw new Error(`zmdlogs ${sub} doesn't replay the kits, so --assume changes nothing there; the subcommands that do: ${[...REPLAYING].join(", ")}`);
+    if (sub !== undefined && values.assume.length && !REPLAYING.has(sub) && !PLACING.has(sub)) throw new Error(`zmdlogs ${sub} doesn't replay the kits, so --assume changes nothing there; the subcommands that do: ${[...REPLAYING].join(", ")} (and ${[...PLACING].join(", ")}: the readings the placement reads)`);
     // The readings every replaying view runs under (none: the default replay, the very same call).
     const assume = values.assume.length ? parseAssume(ctx.data(), values.assume) : {};
     // Engine assumption combo-curve: every view's stop lists on the reading's curve, as its replay's timeline.
@@ -87,7 +94,16 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     }
     // A subcommand of its own module (zmdlogs/): its run with what every view reads.
     const own = SUBCOMMANDS.find((s) => s.name === sub);
-    if (own) return own.run({ values: values as Record<string, unknown>, args: args.slice(1), data, assume, operators, selection, workers: values.workers, cache: !values["no-cache"], progress, usage: ctx.usage });
+    const run = () => own?.run({ values: values as Record<string, unknown>, args: args.slice(1), data, assume, operators, selection, workers: values.workers, cache: !values["no-cache"], progress, usage: ctx.usage });
+    if (own && PLACING.has(own.name) && Object.keys(assume).length) {
+      // A placement view: the readings its run read (traced), a given one it didn't read refused.
+      const read = new Set<string>();
+      const out = await traceReadings((r) => void read.add(r.id), run);
+      const unread = Object.keys(assume).filter((id) => !read.has(id));
+      if (unread.length) throw new Error(`zmdlogs ${own.name} --assume ${unread.map((id) => `${id}=${assume[id]}`).join(", ")}: its run read no such reading, so it changes nothing there; the readings it read: ${[...read].sort().join(", ") || "none"} (the subcommands that replay the kits take every one: ${[...REPLAYING].join(", ")})`);
+      return out as string;
+    }
+    if (own) return run() as string | Promise<string>;
     // No view or an unknown one: the refusal scales, find-scales, refresh, reactions, check and import repeat for too
     // few arguments (each module's `refusal`; the text the run's last branch printed before round 40).
     throw new Error(`zmdlogs takes import <battle id>, check <file>, reactions <file>, refresh <file>, scales <file> <op> or find-scales <file> <op>\n\n${ctx.usage}`);

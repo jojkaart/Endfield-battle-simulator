@@ -131,10 +131,11 @@ export interface CastsRecord {
 }
 
 /** `zmdlogs casts`' lines as records, in time order (castsView's text, CastsRecord), and the view's header line. */
-export function castsRecords(data: GameData, fx: LogFixture, f: ViewFilter & { readonly rules?: boolean; readonly joins?: boolean } = {}): { readonly header: string; readonly records: CastsRecord[] } {
+export function castsRecords(data: GameData, fx: LogFixture, f: CastsFilter = {}): { readonly header: string; readonly records: CastsRecord[] } {
   data = fixtureData(data, fx);
-  // With the rules, each hit's twin miss too (PlacedHit.twinMiss): the placement's decisions are the same.
-  const placement = placeHits(data, fx, undefined, f.rules ? { explainTwins: true } : {});
+  // With the rules, each hit's twin miss too (PlacedHit.twinMiss): the placement's decisions are the same. Under the
+  // run's readings (`zmdlogs casts --assume`, round 40: the placement reads combo-operator-hold and the break holds).
+  const placement = placeHits(data, fx, f.assume, f.rules ? { explainTwins: true } : {});
   const lines: (CastsRecord & { readonly order: number })[] = [];
   const batched = batchMark(fx);
   const bar = barMark(fx, { batch: true });
@@ -188,15 +189,18 @@ export function castsRecords(data: GameData, fx: LogFixture, f: ViewFilter & { r
   return { header, records };
 }
 
+/** `zmdlogs casts`' filter: the window and operators, the rules' and joins' words, the placement's readings. */
+export type CastsFilter = ViewFilter & { readonly rules?: boolean; readonly joins?: boolean; readonly assume?: Readonly<Record<string, string>> };
+
 /** `zmdlogs casts`: the placement of a fight in time order (hits, cast events, placed casts, time stops). */
-export function castsView(data: GameData, fx: LogFixture, f: ViewFilter & { readonly rules?: boolean; readonly joins?: boolean } = {}): string {
+export function castsView(data: GameData, fx: LogFixture, f: CastsFilter = {}): string {
   data = fixtureData(data, fx);
   const { header, records } = castsRecords(data, fx, f);
   return [header, records.map((l) => `${s(l.t).padStart(7)}  ${l.text}`).join("\n")].join("\n");
 }
 
 /** `zmdlogs casts --json`: one JSON line per record (CastsRecord), each with its fixture's id. */
-export function castsJson(data: GameData, fx: LogFixture, f: ViewFilter & { readonly rules?: boolean } = {}): string {
+export function castsJson(data: GameData, fx: LogFixture, f: CastsFilter = {}): string {
   data = fixtureData(data, fx);
   return castsRecords(data, fx, f).records.map((r) => JSON.stringify({ log: fx.id, ...r })).join("\n");
 }

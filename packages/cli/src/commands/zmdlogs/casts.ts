@@ -1,11 +1,14 @@
 // `efsim zmdlogs casts`: moved from commands/zmdlogs.ts by scripts/zmdlogs-move.ts (the backlog-after-round-36 point 1), its usage and output the same.
 
-import { castsJson, eventLagsView, castGapsView, devFixtures, castsReport, operatorNamed, readDevFixture, passesView, eventsAgainstHoldsView } from "@efsim/logs";
+import { castsJson, eventLagsView, castGapsView, devFixtures, castsReport, operatorNamed, readDevFixture, passesView, eventsAgainstHoldsView, underReadings } from "@efsim/logs";
 import { subcommand } from "./subcommand.ts";
 
 const casts = subcommand({
   name: "casts",
   replaying: false,
+  // Round 40 (the round-39-combo-hold report point 3): the readings its placement reads (combo-operator-hold, the
+  // break holds, combo-curve's stop lists) under --assume; one it doesn't read refused.
+  placement: true,
   usage: `  efsim zmdlogs casts <fixture>           The placement in time order: each logged hit with the cast, slot and
                                           frame it was placed at, the log's cast events, the placed casts and their
                                           time stops
@@ -25,6 +28,10 @@ const casts = subcommand({
                 [--json]                  Instead: a JSON line per line (castsRecords: kind, t, operator, skill,
                                           key, rule, the hit's cast and slot, its join, the text)
                 [--from s] [--to s]       Only this window (seconds); --operator: only these operators' hits, casts
+                [--assume <id>=<reading>] The placement under a reading it reads (logcasts.ts placeWith:
+                                          combo-operator-hold, break-held-starts and the break holds; combo-curve's
+                                          stop lists): where the casts go; a reading the run didn't read is refused,
+                                          naming those it did
   efsim zmdlogs casts --gaps <op> <fixture…|--all>  An operator's placed casts across fights: per landing key (cast,
                                           event, index, after which cast) its lag from its own cast's first landing
                                           and from the operator's previous cast's first landing, each anchor's range
@@ -71,11 +78,11 @@ const casts = subcommand({
     if (args.length !== 1 || !arg) throw new Error(`zmdlogs casts takes one fixture file (--from s, --to s, --operator op)`);
     const filter = { ...seconds(values.from, "from"), ...seconds(values.to, "to"), operators };
     const fx = readDevFixture(arg);
-    if (values.json) return castsJson(data(), fx, { ...filter, rules: values.choices });
+    if (values.json) return castsJson(data(), fx, { ...filter, rules: values.choices, ...underReadings(assume) });
     // Round 24 (the placement-paths report point 1): the passes and the stops each read.
     if (values.passes) return passesView(data(), fx, { ...filter, ...(Object.keys(assume).length ? { assume } : {}) });
     if (values["against-starts"] !== undefined) throw new Error("zmdlogs replay --against-starts <regex> goes with --trace-trigger <owner:id> (the trigger whose firings make the game buff)");
-    return castsReport(data(), fx, { ...filter, rules: values.choices, joins: values.joins });
+    return castsReport(data(), fx, { ...filter, rules: values.choices, joins: values.joins, ...underReadings(assume) });
   },
 });
 
