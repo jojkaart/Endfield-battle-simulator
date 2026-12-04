@@ -54,6 +54,20 @@ the development logs, rank the gaps by what they change in a simulated rotation,
 - **Why it helps:** the per-operator table of a just-measured change costs seconds instead of a second replay of
   every log; the hold-outs stay counts (the rows written only for development logs).
 
+## 4. A measure-worker.ts change fails premerge on a hash nothing earlier checks
+
+- **What happened:** adding the `gates` describing extra to scripts/measure-worker.ts passed `npm run
+  lint:changed`, the touched test files (measure, holdout-blindness, decisions, gates-view) and smoke, then failed
+  premerge 36 minutes in on tests/answer-cache.test.ts ("set WORKER_BLOB to …" in scripts/measure-format.ts): a
+  one-line fix, and a second premerge queued behind other agents' runs.
+- **Cause:** lint:changed runs extra tests for registries, BuffReplay and kit files, not for measure-worker.ts;
+  `test-inputs.ts --related` lists answer-cache among 280 files, so it doesn't stand out.
+- **Suggestion:** lint:changed runs tests/answer-cache.test.ts when scripts/measure-worker.ts changed (as it runs
+  the registries' tests when a registry changed), so the WORKER_BLOB line comes back in seconds.
+- **Files:** scripts/lint-changed.ts, tests/answer-cache.test.ts.
+- **Why it helps:** a describing extra is the round-by-round pattern; its one mandatory paperwork step is caught
+  before the premerge queue instead of after.
+
 ## What worked well
 
 - `efsim kit <op>` prints each combo's slow-down and its hold in world frames: the 11.8-frame match for Laevatain
