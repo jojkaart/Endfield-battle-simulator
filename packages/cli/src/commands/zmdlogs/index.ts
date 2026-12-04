@@ -6,6 +6,7 @@ import landings from "./landings.ts";
 import counterfactuals from "./counterfactuals.ts";
 import record from "./record.ts";
 import cooldowns from "./cooldowns.ts";
+import gates from "./gates.ts";
 import candidates from "./candidates.ts";
 import holds from "./holds.ts";
 import decisions from "./decisions.ts";
@@ -55,4 +56,4 @@ import importView from "./import.ts";
 
 // Round 35 (the backlog-after-round-34 point 1): the views moved from zmdlogs.ts since are placed in its usage where
 // they stood (zmdlogs.ts usageOf), so their place in this list doesn't move the usage text.
-export const SUBCOMMANDS: readonly Subcommand[] = [landings, counterfactuals, record, cooldowns, candidates, holds, targets, decisions, kitLanes, listing, raw, buffs, which, list, fitBuild, ends, followups, away, ramp, hits, worldtime, clocks, stack, clock, timing, stagger, stops, placement, statuses, bursts, differences, groups, boundaries, assumed, offsets, screen, instances, control, lanes, cadence, census, casts, replay, totals, scales, findScales, refresh, reactions, check, importView];
+export const SUBCOMMANDS: readonly Subcommand[] = [landings, counterfactuals, record, cooldowns, gates, candidates, holds, targets, decisions, kitLanes, listing, raw, buffs, which, list, fitBuild, ends, followups, away, ramp, hits, worldtime, clocks, stack, clock, timing, stagger, stops, placement, statuses, bursts, differences, groups, boundaries, assumed, offsets, screen, instances, control, lanes, cadence, census, casts, replay, totals, scales, findScales, refresh, reactions, check, importView];
