@@ -53,17 +53,7 @@ export function ultimateEventRead(data: GameData | undefined, lc: { readonly t: 
   // Liino's song beats at 158.66 and 160.03 s, which a stop of 2.6 s from the event would have held). It starts a frame
   // after the covering stop does, so that one's caster runs on to its own stop's end (clock.ts slowDown).
   const atEnd = covering.find((x) => Math.abs(((x.start + x.scales.length) * 1000) / FPS - lc.t) <= EDGE_MS);
-  if (atEnd) return { start: Math.max(Math.round(from), Math.round(((atEnd.start + 1) * 1000) / FPS)), rule: `at the end of ${atEnd.operator}'s ${atEnd.skillId} stop, which covers its own: pressed inside it, started a frame after it` };
-  // Round 41: a press at the event would stop the world past the covering stops' end over another operator's logged hit
-  // (its own stop runs on its caster's clock, which the covering stop doesn't hold), which says the world ran there: the event is its stop's end, pressed inside the covering stop (dbaee23b801d: Xaihi's
-  // at 7.61 s inside Liino's stop to 8.27 s, Arcane's touch at 8.50 s and Typhoeus's Power Shot at 8.61 s inside the
-  // 7.61–9.11 s a press would hold; her Amp, frame 58, listed from 8.61 s, came 9.93 s from the press, 1.32 s late, and
-  // the shot and its burst at 9.86 s read ×1.40 low without it).
-  const coverEnd = Math.max(...covering.map((x) => ((x.start + x.scales.length) * 1000) / FPS));
-  const overHit = hits.find((h) => h.operator !== lc.operator && h.t > Math.max(coverEnd, lc.t) + EDGE_MS && h.t < lc.t + length - EDGE_MS);
-  const coverStart = Math.min(...covering.map((x) => x.start));
-  if (overHit) return { start: Math.max(Math.round(from), Math.round(((coverStart + 1) * 1000) / FPS)), rule: `inside another operator's stop that covers half of its own, a press there would stop the world over another's hit at ${(overHit.t / 1000).toFixed(2)} s: at its stop's end, pressed inside that stop` };
-  return at("inside another operator's stop that covers half of its own: its event is its press");
+  return atEnd ? { start: Math.max(Math.round(from), Math.round(((atEnd.start + 1) * 1000) / FPS)), rule: `at the end of ${atEnd.operator}'s ${atEnd.skillId} stop, which covers its own: pressed inside it, started a frame after it` } : at("inside another operator's stop that covers half of its own: its event is its press");
 }
 
 /** How close to a window's edges a logged hit may be and still not count as inside it (ms; loggedCastStart). */
