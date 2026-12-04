@@ -612,7 +612,11 @@ export function landHit(ctx: TimelineContext, state: TimelineState, hit: Pending
   if (lateEvents.length) st = recordStatus(ctx, st, lateEvents, st.enemy, undefined, beforeLateTriggers, crits);
   // Its applications on its other targets (a landing logged on several): each swapped in, both phases (its damage there
   // is the log check's to read), what they set off recorded on it, the first target current again. Their status events
-  // go to its triggers with the rest; the applications' own before-damage triggers don't run for them.
+  // go to its triggers with the rest; the before-damage triggers on them run there, on that target (its damage is the
+  // check's, so they act on what comes after: round 41, f57452bc1f02 34.69 s, Lifeng's battle-skill slam on two slugs,
+  // its Knock Down on the fresh one a first Vulnerable stack, whose before-damage turbid_susceptibility the game ran:
+  // the log lists his Physical Susceptibility and his set's DMG Dealt from 34.687 s, Mi Fu's 35.06 s attack 2 on that
+  // slug ×1.12 her other one's; until then only the first target's ran them, which had a stack already).
   const otherEvents: StatusEvent[] = [];
   for (const k of others) {
     const first = st.targets?.current as number;
@@ -623,6 +627,7 @@ export function landHit(ctx: TimelineContext, state: TimelineState, hit: Pending
     const evs = [...applyPhase(false), ...applyPhase(true)];
     st = retakeCombustionSnapshots(st, evs);
     st = recordStatus(ctx, st, evs, st.enemy, prior, undefined, crits);
+    if (ctx.beforeDamage && evs.length) st = runTriggers(ctx, st, asEvents(evs, kind, castIndex, crits), { operator: hit.operator, kind }, (t) => t.beforeDamage === true, false);
     st = onTarget(st, first);
     consumed = kept;
     otherEvents.push(...evs);
