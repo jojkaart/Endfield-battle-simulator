@@ -20,7 +20,8 @@ import { type ReplayedCast, frameOf, keptPrevious } from "./castassembly.ts";
 import { LANDING_NEAR_FRAMES, pairKitLandings } from "./landingpairs.ts";
 import { endedWithTick, loggedTick } from "./holdinputs.ts";
 import { breakHoldStarts } from "./holds.ts";
-import { fixtureStageSp } from "./stage.ts";
+import { fixtureStageSp, fixtureStartEnergy } from "./stage.ts";
+import { fixtureRevivals, revivalEvent } from "./revivals.ts";
 import { fixtureData } from "./fixturedata.ts";
 import { loggedChoices, loggedPickupEvents } from "./choices.ts";
 import { valueFiringEvents } from "./valuefirings.ts";
@@ -1280,6 +1281,8 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
     ...(opts.probe?.orderAt ? { orderAt: opts.probe.orderAt } : {}),
     // The stage's own team SP (stage.ts fixtureStageSp: the Glaiver File's 700 start and max, gains halved).
     ...((sp) => (sp ? { stageSp: sp } : {}))(fixtureStageSp(data, fx)),
+    // The stage's ultimate energy at the start (stage.ts fixtureStartEnergy: full on the boss-rush stages and Tower 19).
+    ...((energy) => (energy ? { startEnergy: energy } : {}))(fixtureStartEnergy(data, fx)),
     // The chance outcomes the log shows (choices.ts: Purrchena's giftbox items and Prezzies), the rolls drawn as before.
     ...((choices) => (choices.length ? { loggedChoices: choices } : {}))(loggedChoices(data, fx)),
   };
@@ -1311,7 +1314,13 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
   // hit, the latest its count can have reached 0 (enginecheck.ts fightTotals leaves the landings before it out).
   const opening = data.enemies[fx.enemy.id]?.openingShield;
   if (opening && fx.hits.length) shieldSp.push(shieldSpEvent(frameOf(Math.min(...fx.hits.map((h) => h.t))), 0, opening));
-  const events = [...deaths, ...valueFiringEvents(data, fx, opts.assume), ...loggedPickupEvents(data, fx), ...shieldSp];
+  // A boss's revival (revivals.ts fixtureRevivals: the Si boss's life's end): the level's full ultimate bars (engine
+  // resources.ts reviveTeam) by the boss's return, the frame before its first logged hit after the stretch, at the
+  // log's frame (an enemy action of the scenario's would run on the enemy's clock, which the stops before it hold
+  // again). Not at the life's end: 4a64's Arcane's Gloompurger Array runs out inside the stretch (46.17 s) and empties
+  // her bar (RefrainObtainUsp clearUspOnEnd), and her press at 62.03 s is 49.5 short without a full bar after it.
+  const revivals = fixtureRevivals(data, fx).map((r) => revivalEvent(frameOf(r.back) - 1));
+  const events = [...deaths, ...valueFiringEvents(data, fx, opts.assume), ...loggedPickupEvents(data, fx), ...shieldSp, ...revivals];
   const steps = replaySteps(input.stagger, pass.worldHolds, list, sampleFrames, breaks.filter((b) => b.from !== b.at).map((b) => b.from), events, pauses);
   const checkpoints: TimelineState[] = [st];
   const made: Made[] = [];
