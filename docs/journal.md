@@ -4,9 +4,53 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 276 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 277 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-04: Round 41 several targets: f574's slots, kill twin and other targets' triggers; a consumption per target
+
+**Goal.** Round 41's several-targets leads (base d8505f7, beside the Si's record and Tangtang / Pogranichnik agents):
+(1) f574 (−7.8%, the worst development fight): kill caps, shields or weakness behind the counted values; (2) 6339's
+Combustion on the shielded slug (29.26 s, Laevatain's combo `if` on T5); (3) the batch order's next rule ("forced
+reaction first"), kept only if it beats round 39's consumer rule on the development and hold-out aggregates; (4)
+9c6e's 94.32 s burst on T7, if time allows.
+
+**Done.**
+- **f574: three causes, none a cap or a shield.** Its enemy is Woodcraft Slugs (eny_0129_slwood_hdg033), not the
+  babyents the brief named. (a) A landing's other targets run the before-damage triggers of the statuses it put there
+  (timeline/landing.ts, 28d7d72): 34.69 s, Lifeng's slam's Knock Down on a fresh slug is a first Vulnerable stack, and
+  its turbid_susceptibility, which the log lists from 34.687 s, ran only on the first target (which had a stack). f574
+  −7.8 → −6.2%, plain 72 → 83. (b) A cast's lone landing of a key takes the slot its value fits against the group's
+  other casts (logcasts.ts realignByValue's lone-landing pass, f16b913): Mi Fu's attack 4 on its first slot (×0.35)
+  for the second's. −6.2 → −3.5%. (c) A used-up cast's landing a flush after its last landing's kill, nearer that
+  landing's value than a new cast's first hit's, is the same landing on the next target (twins.ts killLaterRule,
+  7e5f229): 31.75 s, Mi Fu's attack 3 after its final killed a slug. −3.5 → −3.0%.
+- **A consumption per target** (lead 4; landing.ts 68aef6c, enginecheck.ts atItsTarget 21d0bed): a landing on several
+  targets records what its applications consumed on each other target (a delayed hit's damage through
+  PendingHit.deferred.others), and the check reads a twin's hit with its own target's. 9c6e 94.32 s: the Power Shot's
+  burst on the Wanderer without Nature, 89,125 against its twin's 115,862 (the ×1.3 of the consumption), plain; 9c6e
+  +1.6 → +0.8%. e2db −0.2 → −2.6%, an offset undone: the assignment opens a third target at the 32.60 s kill for the
+  Ram it called T1 until then, and the replay's "T2" has no Nature (open-problems).
+- **Forced reaction first: measured, dropped** (lead 3; schedule.ts FIRST_IN_FRAME, ec0525e, the consumer rule the
+  default). The flip probe at d8505f7 (466 frames, 57 decided): forced reaction first right 11, wrong 3. As variants
+  (measure --set): `forced` development plain 86.5 → 86.1%, 9 better / 13 worse (fc63 685 → 574: round 39's fix
+  undone); `forced-consumer` 9 / 11; `consumer-forced` 86.4%, 7 / 8; the hold-outs level each time.
+  docs/tried/2026-12-04-first-in-frame-forced.diff, …-consumer-forced.diff.
+- The order probes answer `--help` (6b09142): flip-batches.ts started a full run on it.
+- Measured, the batch (`--split commits --base d8505f7`): only the several-targets row moved, plain 84.5 → 85.4%,
+  mean |damage error| 3.7 → 3.2%; f574 better, 9c6e better, e2db worse; every other group and the hold-outs unchanged.
+  Smoke passed.
+
+**Decisions.** Lead 2 isn't decidable from the local data: the slug number shield's buff (buff_common_eny_numshield)
+has a −9999 ProdCalcZone damage modifier and seven applyTags whose meaning is in
+Json/GameplayConfig/GameplayTagPredefineTable and ForbidByGameplayTagTable (not fetched). The per-target consumption
+is kept with e2db's loss: 9c6e's two bursts are the mechanism's direct evidence (each target's value its own arrow's),
+and e2db's loss is the assignment's third target (T1 350,773 with no kill, then T2 from the kill on, one Ram).
+`fromStart` on e2db would fix it (+2.1%) but costs aff7 plain 270 → 148, so it isn't the rule; not kept.
+
+**Dead ends.** e2db/aff7 `fromStart` (above). Chen's f574 hits ×0.94 from 39.9 s: the replay holds Slashing Edge and
+Æthertech layers the listing doesn't show; `clock --by-damage` decides no end (open-problems).
 
 ## 2026-12-04: Round 40 friction agent A: measure's answers carry over, refusals compared, the paperwork
 
@@ -404,52 +448,3 @@ record is the damage the marked slugs took, 0 on shielded ones, and a 0 burst is
 
 **Not done.** aff7/e2db's assignment search (T0 and T2 one Ram; fromStart read worse in round 37), 6339's 29.26 s
 Laevatain combo `if`. All in docs/open-problems.md's round 38 section.
-
-## 2026-12-03: Round 38 stages: recorded bursts valued as counted, the bigents' opening number shield, Hard 18's shield from its data
-
-Goal: round 38's stage leads (base 778220a): Hard 18's +6.5% (8915), Tower 19's shield stacks and the bigents'
-openers, Hard 32, and the stages that err one way (dung01_bossrush01_04, dung02_minibossrush01_02, Tower 15).
-
-Done:
-
-- **Recorded bursts in the totals** (enginecheck.ts recordedBurstRuns): Si's Artful Intent burst is rate × what her
-  record holds, and the replay's record sums its landings' own damage, which has neither the fixture's stage factors
-  nor the log-only buffs. 8915's error was there, not in Hard 18's shield: her three bursts, recorded under the ×0.5
-  and ×0.2 windows, read 81,675 / 118,373 / 43,206 against the log's 39,395 / 44,641 / 8,182. The totals now value
-  such a burst from its record's landings as they count them (the per-operator shift reads the same values). 8915
-  +6.5 → +1.1%, f4d7 +1.5 → +0.1%, b6aa −2.4 → −1.7%; worse by an offset undone 0eef +1.1 → +2.1% (its burst
-  closer) and 9555 +2.8 → +3.7% (its 53.10 s burst now carries Last Rite's and Si's matched over-predictions); over
-  the six moved logs' 12 bursts |error| 232k → 62k, 9 closer (scripts/probes/stages/recorded-bursts.ts). Hold-outs:
-  3 better, 0 worse (measure at aedadec against 778220a).
-- **The bigents' opening number shield** (`EnemyData.openingShield`, stageRules.ts loadOpeningShields): from the born
-  buff (showhp*), the count buff that creates buff_common_eny_numshield (−9999 in the product zone), its stacks
-  (Gloomwald's Rage 5, Tower 19 3, Hard 32 4: Tower 19's `shieldstack 3` read at last, the census's one unread param)
-  and its zero buff's 20 SP. The log check counts the replay's landings before the log's first hit as dealing 0
-  ("shielded") and gives the SP there (replayrun.ts). 9c0b +0.7 → +0.2%, b657 +0.4 → +0.3% (its SP shortfall 32 → 12); 9847, db87, 1cd1 0.1–0.4%
-  more under (offsets undone: the replay-only openers had offset their errors). Hold-outs unchanged (measure at 09b52f9 against aedadec).
-- **Hard 18's shield from its data** (scripts/probes/stages/hard18-shield.ts, 8915's stageFactors `why`): the ×0.2
-  window ends after 5 + phase Arts Reactions or Physical Statuses on the boss (buff_eny_0082_hsbear_skill06_hdg018's
-  layers; 8915's 5th, Liino's forced Electrification at 86.77 s, is the window's end), the ×0.05 window is the ×0.5
-  shield beside skill06's ratio_damagetaken −0.9. The starts are the boss's skills (SkillData eny_0082*, not fetched),
-  so the stand-in stays.
-- Hard 32, the boss rush, the miniboss rush and Tower 15: each fight's error is its kits (open-problems "Stages that
-  err one way"); no stage factor or buff explains a one-way error.
-
-Scoreboard (snapshots:update at e081ea2): development mean |damage error| 1.4 → 1.3%, within 5% 62 → 63; hold-out
-4.1 → 4.0% (3 better, 0 worse); verified 1.3 → 1.5% (0eef, above); earlier pending 1.1 → 1.2%; all but the hold-outs
-within 5% 93 → 94; plain and mismatch unchanged everywhere. Tower 19's `shieldstack 3` left the By-stage table's
-unread params.
-
-Decisions:
-
-- The shield ends at the log's first hit, not by a count of casts: db87 and 9c0b show fewer casts than stacks before
-  it (Final Strikes the export doesn't list, or the boss's spawn), so the log can't count it. The simulation doesn't
-  read `openingShield` yet.
-- docs/tried/2026-11-27-opening-away.diff (every fight's opening as an away stretch) stays held back: the rule now
-  applies only where the data has a number shield.
-- 489c's SKIPped Si presses before its first hit: the same SKIP lines come at 38.30 and 67.27 s with no shield, so no
-  shield rule in castassembly.ts.
-
-Problems: the measure queue (26 min and 30 min of lock waits for two measures). An enemy reader that throws on an
-unknown path shape stopped the data build (the slug's numshield, eny_0129_slwood: Final Strike and basic masks):
-loadOpeningShields now returns what it didn't read.
