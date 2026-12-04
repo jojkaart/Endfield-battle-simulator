@@ -81,7 +81,10 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   zmdlogs view's options are its module's own (Command.subcommands;
   another view's option is refused naming its owner); a view moved out
   of zmdlogs.ts keeps its usage place (usageOf) and its name in
-  REPLAYING / NOT_REPLAYING.
+  REPLAYING / NOT_REPLAYING: `node scripts/zmdlogs-move.ts <view>`
+  (`--list`: the views still there and which move as they are; it
+  checks `--help` byte for byte, tsc and eslint; then cli-ab at HEAD and
+  a commit). The lead-files families are data in docs/lead-families.json.
 - `docs/design.md`: the principles and an index; each subsystem is in
   `docs/design/<topic>.md`. `node scripts/check-links.ts` (a test runs it)
   checks that relative doc links resolve.
@@ -147,7 +150,13 @@ there first the test files naming the changed function, `rg -l '<name>'
 tests`, and `related` once before premerge; a changed default reading,
 an assumptions.ts `default`, moves view tests that read a fixture's
 replay: `npx vitest related --run packages/engine/src/assumptions.ts`
-before premerge, round 38's tests/world-clock.test.ts), and `npm run
+before premerge, round 38's tests/world-clock.test.ts; `node
+scripts/test-inputs.ts --related <files>` is a narrower related, name by
+name through the barrels, and `--changed <a> <b>` names the test files
+premerge at b runs again after a pass at a: premerge runs only the
+files whose inputs changed since one passed, `--no-reuse` all, and
+snapshots:update puts back a kept run whose inputs match, `--fresh`
+regenerates), and `npm run
 lint:changed` (ESLint on the files changed since `main`, seconds, and the
 assumption registries' tests when a registry changed, the fakeReplay tests
 and the typecheck when BuffReplay or tests/helpers/replay.ts changed, and
@@ -163,7 +172,8 @@ against one enemy for a stage or enemy test: `efsim examples --against
 <enemy> [--count combo]`. A kit or
 engine change's team numbers: `node scripts/team-ab.ts --base <ref>` (an
 identity check first: the 32-seed runs only when a team's own fight
-changed; it prints the table). A
+changed, as a short slot when one or two teams changed; it prints the
+table). A
 background test run: add `--reporter=default
 --reporter=./scripts/vitest-progress.ts` (a line per finished file); a plain
 `npx vitest run` reads the tree as it goes: don't edit meanwhile, or run it
@@ -272,7 +282,10 @@ snapshots it measures against the merge base with main (`--against-snapshots`
 keeps the snapshots). Which hits a change moved and how their landings
 did (lost, with the NOLAND reason; a shift onto another logged hit's):
 `npm run measure -- --hits` or `zmdlogs hits <fixture> --against
-<id>=<r>`. Diagnosis views: `efsim zmdlogs
+<id>=<r>` (the replay-only landings a reading moved too); per worse or
+mixed development log, one digest (the moved hits, the modifiers that
+differ, the landings, the totals): `npm run measure -- --explain-worse`.
+Diagnosis views: `efsim zmdlogs
 groups|differences|casts|replay|stagger|bursts|holds --why`, `groups
 --operator <op> --runs` (an operator's non-plain hits as runs in time, by
 damage), `replay <fixture> --targets` (each landing's target; a pass's
@@ -601,7 +614,7 @@ complex to verify"):
   `--kind short` jobs run beside long ones), an estimated wait and a
   heartbeat on stderr, `--status` shows it (and what a measure queued
   now waits, and how many tickets this worktree holds: one `--split
-  commits` waits once).
+  commits` waits once; each measure ticket's commits).
 - The container can restart and kill background jobs silently: commit work
   in progress before a long run, and after a restart `node
   scripts/runstate.ts` says which run was in flight, at which code, and
@@ -678,7 +691,8 @@ BuffData isn't fetched (`node scripts/data-ls.ts <short name>`) names
 the glob in the brief, fetched first (round 37: Tower 19's boss). Name
 the base commit (or branch) in a sub-agent's brief (check
 each accuracy lead first: `node scripts/lead-status.ts <id@time|words>…`
-says whether docs/open-problems.md marks it fixed, open or both; a theme
+says whether docs/open-problems.md marks it fixed, open or both, and the
+tests citing it, "a live lead" first; a theme
 a friction brief adds beyond the reports names its episode), and
 the files each parallel agent is expected to edit (`node scripts/runstate.ts
 --touching` lists what other worktrees' branches changed so far; `node
@@ -704,7 +718,13 @@ back", for the lead to apply after the merge), and
 merge with `npm run merge -- <branch>…` (one or a batch; rebuilds the
 journal, saves the tests related to code both sides changed for `npm run
 merge -- --tests` (background mode, 2 h, `EFSIM-DONE merge-tests`), says when
-snapshots need `npm run snapshots:update`: once per batch). Once a
+snapshots need `npm run snapshots:update`: once per batch). A round's
+branches merge as one batch once each passed its premerge, and an agent
+merges main once, at its end, right before its final snapshots:update
+and premerge (round 36: 1585 min of lock waits in 24 h, mostly premerge
+and snapshots suites run again after each merge of main; a merge where
+both sides changed engine or data code runs every test file again).
+Once a
 branch's merge is committed and tested (its premerge passed, the merge's
 related tests passed, pushed), remove its worktree and the `scratch/at/`
 copies inside it (`git worktree remove`; the branch stays), so finished
