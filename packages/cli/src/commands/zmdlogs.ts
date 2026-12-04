@@ -346,24 +346,31 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       if (named.length && values.all) throw new Error("zmdlogs replay --sp --summary: fixtures or --all, not both");
       return spSummaryView(data(), devFixtures(named.length ? { ids: named } : {}), { operators, assume, progress });
     }
-    if (sub === "casts" || sub === "replay") {
+    if (sub === "casts") {
+      if (args.length !== 2 || !arg) throw new Error(`zmdlogs casts takes one fixture file (--from s, --to s, --operator op)`);
+      const filter = { ...seconds(values.from, "from"), ...seconds(values.to, "to"), operators };
+      const fx = readDevFixture(arg);
+      if (values.json) return castsJson(data(), fx, { ...filter, rules: values.choices });
+      // Round 24 (the placement-paths report point 1): the passes and the stops each read.
+      if (values.passes) return passesView(data(), fx, { ...filter, ...(Object.keys(assume).length ? { assume } : {}) });
+      if (values["against-starts"] !== undefined) throw new Error("zmdlogs replay --against-starts <regex> goes with --trace-trigger <owner:id> (the trigger whose firings make the game buff)");
+      return castsReport(data(), fx, { ...filter, rules: values.choices, joins: values.joins });
+    }
+    if (sub === "replay") {
       // Round 36 of the friction rounds (the round-38-window-element report point 1): each press as a record, over logs.
-      if (sub === "replay" && values.windows.length && (values.json || values.all || args.length > 2)) {
+      if (values.windows.length && (values.json || values.all || args.length > 2)) {
         if (values.windows.length > 1) throw new Error("zmdlogs replay --windows <operator> --json: one operator");
         if (args.length === 1 && !values.all) throw new Error("zmdlogs replay --windows <operator> --json: name fixtures or --all");
         if (args.length > 1 && values.all) throw new Error("zmdlogs replay --windows --json: fixtures or --all, not both");
         return windowPressesJson(data(), devFixtures(args.length > 1 ? { ids: args.slice(1) } : {}), operatorNamed(data(), values.windows[0] ?? ""), { assume, progress });
       }
-      if (args.length !== 2 || !arg) throw new Error(`zmdlogs ${sub} takes one fixture file (--from s, --to s, --operator op${sub === "replay" ? ", --kit-buff owner:id[@op], --assume id=reading" : ""})`);
+      if (args.length !== 2 || !arg) throw new Error(`zmdlogs replay takes one fixture file (--from s, --to s, --operator op, --kit-buff owner:id[@op], --assume id=reading)`);
       const filter = { ...seconds(values.from, "from"), ...seconds(values.to, "to"), operators };
       const fx = readDevFixture(arg);
       // An owner given by its name ("Zhuang Fangyi:suit_expend_spell01.spell_dmg"): its id (clockview.ts kitBuffKey).
       const keyed = (xs: readonly string[]) => xs.map((x) => kitBuffKey(data(), x));
-      if (sub === "casts" && values.json) return castsJson(data(), fx, { ...filter, rules: values.choices });
-      // Round 24 (the placement-paths report point 1): the passes and the stops each read.
-      if (sub === "casts" && values.passes) return passesView(data(), fx, { ...filter, ...(Object.keys(assume).length ? { assume } : {}) });
-      if (values["against-starts"] !== undefined && (sub !== "replay" || !values["trace-trigger"].length)) throw new Error("zmdlogs replay --against-starts <regex> goes with --trace-trigger <owner:id> (the trigger whose firings make the game buff)");
-      return sub === "casts" ? castsReport(data(), fx, { ...filter, rules: values.choices, joins: values.joins }) : replayReport(data(), fx, { ...filter, ...(values["against-starts"] !== undefined ? { againstStarts: new RegExp(values["against-starts"]) } : {}), buffs: keyed(values["kit-buff"]), trace: [...keyed(values["trace-buff"]), ...values["trace-trigger"].map((x) => `trigger:${x}`), ...values["trace-stack"].map((x) => `stack:${stackSpec(x)}`)], assume, stops: values.stops, sp: values.sp, againstLanes: values["against-lanes"], windows: values.windows.map((o) => operatorNamed(data(), o)), targets: values.targets });
+      if (values["against-starts"] !== undefined && !values["trace-trigger"].length) throw new Error("zmdlogs replay --against-starts <regex> goes with --trace-trigger <owner:id> (the trigger whose firings make the game buff)");
+      return replayReport(data(), fx, { ...filter, ...(values["against-starts"] !== undefined ? { againstStarts: new RegExp(values["against-starts"]) } : {}), buffs: keyed(values["kit-buff"]), trace: [...keyed(values["trace-buff"]), ...values["trace-trigger"].map((x) => `trigger:${x}`), ...values["trace-stack"].map((x) => `stack:${stackSpec(x)}`)], assume, stops: values.stops, sp: values.sp, againstLanes: values["against-lanes"], windows: values.windows.map((o) => operatorNamed(data(), o)), targets: values.targets });
     }
     if (sub === "totals") {
       const top = values.top !== undefined ? { top: Number(values.top) } : {};
