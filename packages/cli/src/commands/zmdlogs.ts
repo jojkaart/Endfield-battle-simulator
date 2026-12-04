@@ -352,26 +352,37 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     const own = SUBCOMMANDS.find((s) => s.name === sub);
     if (own) return own.run({ values: values as Record<string, unknown>, args: args.slice(1), data, assume, operators, selection, workers: values.workers, cache: !values["no-cache"], progress, usage: ctx.usage });
 
-    if (sub === "instances" || sub === "control" || sub === "lanes") {
+    if (sub === "instances") {
       if (args.length !== 2 || !arg) throw new Error(`zmdlogs ${sub} takes one fixture (a path or an id such as 0c14)`);
       const fx = readDevFixture(arg);
-      if (sub === "instances") return instancesView(data(), fx, { operators, ...(values.kind !== undefined ? { kind: values.kind } : {}) });
-      if (sub === "control") return controlView(data(), fx, { operators });
+      return instancesView(data(), fx, { operators, ...(values.kind !== undefined ? { kind: values.kind } : {}) });
+    }
+    if (sub === "control") {
+      if (args.length !== 2 || !arg) throw new Error(`zmdlogs ${sub} takes one fixture (a path or an id such as 0c14)`);
+      const fx = readDevFixture(arg);
+      return controlView(data(), fx, { operators });
+    }
+    if (sub === "lanes") {
+      if (args.length !== 2 || !arg) throw new Error(`zmdlogs ${sub} takes one fixture (a path or an id such as 0c14)`);
+      const fx = readDevFixture(arg);
       if (values.buff.length > 1) throw new Error("zmdlogs lanes takes one --buff <regex>");
       return lanesView(data(), fx, values.buff[0] !== undefined ? new RegExp(values.buff[0]) : undefined, { world: values.world });
     }
-    if (sub === "census" || sub === "cadence") {
+    if (sub === "cadence") {
       const named = args.slice(1);
       const ids = [...named, ...(values["fixtures-from"] !== undefined ? readFileSync(values["fixtures-from"], "utf8").split("\n").map((l) => l.replace(/#.*/, "").trim()).filter(Boolean) : [])];
       const dirs = logDirs(values.dir);
-      const withOps = sub === "cadence" ? operators : [];
+      const withOps = operators;
       const logs = devFixtures({ ...(ids.length ? { ids } : {}), ...(dirs ? { dirs } : {}), ...(withOps.length ? { withOperators: withOps } : {}) });
+      if (operators.length !== 1 || values.event === undefined) throw new Error("zmdlogs cadence takes one --operator <op> and --event <regex>");
+      return cadenceView(data(), logs, operators[0] as string, new RegExp(values.event));
+    }
+    if (sub === "census") {
+      const named = args.slice(1);
+      const ids = [...named, ...(values["fixtures-from"] !== undefined ? readFileSync(values["fixtures-from"], "utf8").split("\n").map((l) => l.replace(/#.*/, "").trim()).filter(Boolean) : [])];
+      const dirs = logDirs(values.dir);
+      const logs = devFixtures({ ...(ids.length ? { ids } : {}), ...(dirs ? { dirs } : {}) });
       const which = ids.length ? logs.map((d) => d.short).join(" ") : `every ${dirs ? dirs.join(" and ") : "verified and pending"} development log`;
-
-      if (sub === "cadence") {
-        if (operators.length !== 1 || values.event === undefined) throw new Error("zmdlogs cadence takes one --operator <op> and --event <regex>");
-        return cadenceView(data(), logs, operators[0] as string, new RegExp(values.event));
-      }
       if (values.select === undefined) throw new Error("zmdlogs census takes --select <cast:|event:|buff:|origin:regex>");
       const window = values.window !== undefined ? values.window.split(",").map(Number) : values.within !== undefined ? [-Number(values.within), Number(values.within)] : [-1000, 1000];
       if (window.length !== 2 || window.some((x) => !Number.isFinite(x))) throw new Error("--within takes ms, --window from,to (ms)");
