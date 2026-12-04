@@ -213,6 +213,16 @@ export interface BuffReplay {
    * cost silently: docs/open-problems.md "Team SP"), for the casts that lacked any.
    */
   readonly spTopUps: readonly { readonly frame: number; readonly operator: string; readonly skillId: string; readonly sp: number }[];
+  /**
+   * Every ultimate the replay made, with its operator's ultimate energy in the replay: the bar at the press (`energy`,
+   * the state advanced to its frame; replayCast spends it without the check, the game allowed the cast) against its
+   * cost, and the energy the operator gained since its previous made ultimate or the fight's start (`gained`:
+   * TimelineState.energyGained, before the cap, while not blocked), `first` the operator's first ultimate of the fight
+   * (the energy it started with isn't in the log, the replay starts at 0). Round 43 (resources): a `gained` below the
+   * cost after an earlier ultimate is a gain the kits miss; one far above it at every log's press bounds a gain from
+   * above (resourcesview.ts). Absent: no run (or a fake).
+   */
+  readonly ultimates?: readonly UltimateEnergy[];
   /** The reaction levels the log shows that this replay was made with (ReplayOptions.reactionLevels; lostfacts.ts reads them). */
   readonly reactionLevels: NonNullable<TimelineScenario["loggedReactionLevels"]>;
   /** The landings' crits the check's pairing gave the final run (critPairs; TimelineScenario.pairedCrits; lostfacts.ts reads a status landing's there). */
@@ -235,6 +245,40 @@ export interface ReplayDeath {
   readonly landings: readonly EventLanding[];
   readonly operators: readonly string[];
 }
+
+/** An ultimate the replay made and its operator's energy then (BuffReplay.ultimates). */
+export interface UltimateEnergy {
+  readonly frame: number;
+  readonly operator: string;
+  readonly skillId: string;
+  /** Its energy cost (skillCosts). */
+  readonly cost: number;
+  /** The operator's bar at the press. */
+  readonly energy: number;
+  /**
+   * Energy lost to its full bar since its previous made ultimate (TimelineState.energyOverflow): `energy + overflow` is
+   * what an uncapped bar would hold, the upper bound's measure (not `gained`: a kit's clearEnergy, Arcane's array end,
+   * takes energy from the bar that `gained` still counts).
+   */
+  readonly overflow: number;
+  /** Energy gained since the operator's previous made ultimate (after it), or since the fight's start. */
+  readonly gained: number;
+  /** `gained` by its source (TimelineState.energyGained's: `sp` the team's spent natural SP, `kit` a kit's grant, …). */
+  readonly sources: Readonly<Record<string, number>>;
+  /** The operator's first made ultimate of the fight. */
+  readonly first: boolean;
+  /** Pressed before the log's first hit (ReplayedCast.beforeHits: made without the energy check). */
+  readonly beforeHits: boolean;
+}
+
+/** An ultimate whose bar was short of its cost by more than this (energy points): a lack (the bar's rounding aside). */
+export const ENERGY_LACK_MARGIN = 0.5;
+
+/** The energy a made ultimate lacked: its cost less its operator's bar at the press (0 where it had enough). */
+export const energyLack = (u: Pick<UltimateEnergy, "cost" | "energy">): number => Math.max(0, u.cost - u.energy);
+
+/** Whether an ultimate's lack reads as a gain the kits miss: not its operator's first (start energy unknown), not before the log's first hit. */
+export const laterUltimate = (u: Pick<UltimateEnergy, "first" | "beforeHits">): boolean => !u.first && !u.beforeHits;
 
 /** A cast the replay made (BuffReplay.made). */
 export interface MadeCast {
@@ -842,6 +886,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
       const lack = spCostAt(main.ctx, m.pre, m.c.operator, skillCosts(main.ctx, m.c.operator, m.skillId, m.f), m.f) - spAt(m.pre, m.f);
       return lack > 1e-6 ? [{ frame: m.f, operator: m.c.operator, skillId: m.skillId, sp: lack }] : [];
     }) : [],
+    ...(main ? { ultimates: ultimateEnergies(main) } : {}),
     brokenAt,
     statusInputs(hit) {
       return statusRead.get(hit) ?? null;
@@ -901,4 +946,26 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
       return { unknown: NO_LANDING.notLanded };
     },
   };
+}
+
+/** BuffReplay.ultimates: each made ultimate (its skill group), the operator's bar at the press and its gain since its previous one. */
+function ultimateEnergies(run: Pick<ReplayRun, "ctx" | "made">): UltimateEnergy[] {
+  const since = new Map<string, Readonly<Record<string, number>>>();
+  const overflowSince = new Map<string, number>();
+  const out: UltimateEnergy[] = [];
+  for (const m of run.made) {
+    const op = m.c.operator;
+    if (m.c.unlogged || run.ctx.data.operators[op]?.skillGroups[m.skillId] !== "ultimate") continue;
+    const cost = skillCosts(run.ctx, op, m.skillId, m.f).energyCost;
+    if (cost <= 0) continue;
+    const was = since.get(op) ?? {};
+    const sources: Record<string, number> = {};
+    for (const [k, v] of Object.entries(m.pre.energyGained[op] ?? {})) if (v - (was[k] ?? 0) > 1e-9) sources[k] = v - (was[k] ?? 0);
+    const gained = Object.values(sources).reduce((a, x) => a + x, 0);
+    const overflow = Math.max(0, (m.pre.energyOverflow[op] ?? 0) - (overflowSince.get(op) ?? 0));
+    out.push({ frame: m.f, operator: op, skillId: m.skillId, cost: Math.round(cost * 1000) / 1000, energy: m.pre.energy[op] ?? 0, overflow, gained, sources, first: !since.has(op), beforeHits: m.c.beforeHits === true });
+    since.set(op, m.post.energyGained[op] ?? {});
+    overflowSince.set(op, m.post.energyOverflow[op] ?? 0);
+  }
+  return out;
 }

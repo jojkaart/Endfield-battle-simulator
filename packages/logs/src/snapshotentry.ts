@@ -6,7 +6,7 @@
 // over the records read the same reading (backlog after round 13 point 3).
 
 import { withCurveReading, type GameData } from "@efsim/engine";
-import type { ReplayOptions } from "./buffreplay.ts";
+import { ENERGY_LACK_MARGIN, energyLack, laterUltimate, type ReplayOptions, type UltimateEnergy } from "./buffreplay.ts";
 import { checkLog, engineHits, engineReport, hitPlace, logBuffReplay, verdictCounts, type EngineHits, type HitVerdict, type LogBuffReplay } from "./logcheck.ts";
 import { placeHits, type Placement } from "./logcasts.ts";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
@@ -126,6 +126,21 @@ export function spShortKeys(topUps: readonly { readonly sp: number }[]): Record<
   return sp > 0.5 ? { [SP_SHORT_KEYS.sp]: Math.round(sp), [SP_SHORT_KEYS.casts]: topUps.length } : {};
 }
 
+/**
+ * The totals keys of the ultimate energy the replay's own energy lacked at the logged ultimates after each operator's
+ * first (BuffReplay.ultimates, buffreplay.ts laterUltimate and energyLack: replayCast spends the bar without the
+ * check), whole energy and casts, present only where any is short (round 43, resources: the energy half of the SP
+ * keys). They describe, never a verdict (scripts/accuracy.ts isDescribingKey).
+ */
+export const ENERGY_SHORT_KEYS = { energy: "energy short", casts: "energy short casts" } as const;
+
+/** A replay's later ultimates' energy shortfall as the totals' ENERGY_SHORT_KEYS (none where none lacked more than ENERGY_LACK_MARGIN). */
+export function energyShortKeys(ultimates: readonly Pick<UltimateEnergy, "cost" | "energy" | "first" | "beforeHits">[]): Record<string, number> {
+  const short = ultimates.filter((u) => laterUltimate(u) && energyLack(u) > ENERGY_LACK_MARGIN);
+  const lack = short.reduce((a, u) => a + energyLack(u), 0);
+  return short.length ? { [ENERGY_SHORT_KEYS.energy]: Math.round(lack), [ENERGY_SHORT_KEYS.casts]: short.length } : {};
+}
+
 /** Per operator, its hits that matched only as their event's other kit hit (otherHitKey), the operators with none left out. */
 export function otherKitHitCounts(verdicts: readonly HitVerdict[]): Record<string, number> {
   const out: Record<string, number> = {};
@@ -179,6 +194,6 @@ export function snapshotEntry(raw: GameData, fx: LogFixture, opts: Pick<ReplayOp
       return p === null ? [] : [[operatorBiasKey(op), r1(p)]];
     }),
   );
-  const totals = { ...report.errors, [SHARE_KEYS.matched]: r1(shares.matched), [SHARE_KEYS.replayOnly]: r1(shares.replayOnly), [SHARE_KEYS.logOnly]: r1(shares.logOnly), ...operatorShares, ...own, ...bias, ...otherHits, ...(stageFight(fx) !== null ? { [STAGE_KEY]: 1 } : {}), ...(fx.severalTargets ? { [SEVERAL_TARGETS_KEY]: 1 } : {}), ...spShortKeys(replay.replay.spTopUps) };
+  const totals = { ...report.errors, [SHARE_KEYS.matched]: r1(shares.matched), [SHARE_KEYS.replayOnly]: r1(shares.replayOnly), [SHARE_KEYS.logOnly]: r1(shares.logOnly), ...operatorShares, ...own, ...bias, ...otherHits, ...(stageFight(fx) !== null ? { [STAGE_KEY]: 1 } : {}), ...(fx.severalTargets ? { [SEVERAL_TARGETS_KEY]: 1 } : {}), ...spShortKeys(replay.replay.spTopUps), ...energyShortKeys(replay.replay.ultimates ?? []) };
   return { entry: { ...counts, [SNAPSHOT_TOTALS_KEY]: totals }, counts, totals, shares, oneSided: report.totals.oneSided, replay, byHit, verdicts };
 }

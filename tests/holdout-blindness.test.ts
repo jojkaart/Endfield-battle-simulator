@@ -86,9 +86,10 @@ const PRINTERS: Record<string, (c: { before: Snapshots; after: Snapshots }) => u
     const b = (s: Snapshots) => new Map([...shares(s)].map(([k, x]) => [k, { ...x, bias: { n: 2, sum: JSON.stringify(s.pending[k]).length / 100, abs: 3, beyond: 1 } }]));
     return measure.biasLines(b(c.after), split, b(c.before), "base", { before: withBias(c.before, 1), after: withBias(c.after, 2) });
   },
-  // Round 23: the SP shortfall's keys, each log short by its plain count (the hold-out's moves with it).
+  // Round 23: the SP shortfall's keys, each log short by its plain count (the hold-out's moves with it); round 43 the
+  // energy shortfall's the same way.
   spShortLines: (c) => {
-    const sp = (s: Snapshots) => snap(Object.fromEntries(Object.entries(s.pending).map(([k, x]) => [k, { ...x, totals: { ...x["totals"], "sp short": x["chr_0001_x"]?.["plain"] ?? 0, "sp short casts": 1 } }])));
+    const sp = (s: Snapshots) => snap(Object.fromEntries(Object.entries(s.pending).map(([k, x]) => [k, { ...x, totals: { ...x["totals"], "sp short": x["chr_0001_x"]?.["plain"] ?? 0, "sp short casts": 1, "energy short": x["chr_0001_x"]?.["plain"] ?? 0, "energy short casts": 1 } }])));
     return measure.spShortLines(sp(c.before), sp(c.after), [DK, OK, HK], split);
   },
   overlay: (c) => accuracy.compare(c.before, measure.overlay(c.before, new Map(Object.entries(c.after.pending)))),

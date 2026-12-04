@@ -4,9 +4,58 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 282 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 283 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-04: Round 43 resources: the replay's SP and ultimate energy against the logged casts, Arcane's bar after Gloompurge Arcana
+
+**Goal.** Round 43, agent "resources" (base 7a4a1cb, beside the operator-bias and cast-length agents): do the
+engine's resource rules allow the casts players made, and no more? A rule that gives too little keeps a simulated
+team from what players cast; one that gives too much lets it cast more often than the game. First a measure per
+operator over the development logs, then the largest lacks by mechanism, then the upper bound.
+
+**Done.**
+- **The measure.** BuffReplay.ultimates (buffreplay.ts ultimateEnergies): each made ultimate's bar at the press, the
+  overflow a full bar lost since its operator's previous ultimate, and the gain by source (`sp` the team's 0.065 per
+  natural SP, `hits`, `kit:<trigger>`) from the state's energyGained. `efsim zmdlogs resources <fixture…|--all>`
+  (resourcesview.ts): the TOPUP casts per caster and skill kind, the SP income by source, a row per operator (later
+  ultimates, short, lacked, least and median ratio of bar plus overflow over the cost, first ultimates apart), the
+  short presses, the energy SKIPs and forced casts; `--json` a record per fight. Snapshot keys `energy short` /
+  `energy short casts` (describing: accuracy.ts isDescribingKey) and measure's "Ultimate energy the replay lacked"
+  line beside the SP one, hold-outs as sums. The probe scripts/probes/resources/ultimates.ts gives one log's detail.
+- **Arcane's bar after her second ultimate** (chr_0032_lizhiyan.json `ult2_ends_arcana`): ultimate_skill2's
+  FinishBuffAdvanced (finishAll) at frames 0–3 ends buff_chr_0032_lizhiyan_ultimate_skill_listener and its layer, so
+  the cast ends Gloompurge Arcana and its energy block; the kit kept the window 10 s, so her gains after the cast
+  were lost. fc63's 82.57 s ultimate 56.6 → 100.4 of 100, 6a02's 74.50 s 66.2 → 104.1. In-game test 32 is answered
+  by it. tests/resources-arcane.test.ts pins fc63's.
+
+**Numbers.** `zmdlogs resources --all` (100 development fights): later ultimates short 22 / 222 by 672 energy → 13
+by 475; Arcane 11 → 2. SP unchanged: 17 TOPUP casts, 290 SP in 11 fights. Measure at 4ad0d94 against 7a4a1cb: no
+log's verdicts moved in any group; the energy line (new key, so from 0): development 7 logs / 13 casts / 474,
+hold-outs 3 logs / 6 casts / 300. The Arcane commit alone (b7c3263 against 4220696): no verdict moved; energy short development 14
+logs / 21 casts / 641 → 7 / 13 / 474, earlier 1 / 1 / 30 → 0, hold-outs 6 logs / 10 casts / 405 → 3 / 6 / 300. team-ab
+(the two Arcane teams moved): estella-si-akekuri-arcane sustained +2.25% (full energy) / +3.93% (zero), Arcane's
+share 7.0 → 7.8% / 7.5 → 6.9% at seed 1001; typhoeus-arcane-liino-perlica +0.65% / −0.79% (within one sd), its bot
+at full energy −8.09% (the bot's own rotation over Arcane's earlier refill; not looked into further); the scenarios' fixed
+60 s timelines +0.00%. smoke passed.
+
+**Decisions.**
+- A lack counts only at a later ultimate: a first one's start bar is unknown (132 of 327 first ultimates short,
+  many pressed at 0 in the first seconds: players start with energy). The upper bound reads the later presses too:
+  a first press's ratio bounds nothing while the start is unknown.
+- The ratio adds the overflow a full bar lost: a press long after full reads above 1 rather than capped at 1.
+- The helpers (energyLack, laterUltimate, ENERGY_LACK_MARGIN 0.5) live beside BuffReplay in buffreplay.ts, so
+  snapshotentry.ts and the view read one definition without an import cycle.
+
+**Open.** open-problems "Resources": the Si boss's revival (3f78, 4a64: the whole team short after the ~21 s gap;
+the boss's files not fetched), f00d's Laevatain inside Twilight's block, 2ffa's Endministrator (placement),
+Wulfgard's least ratio 1.18 (six presses), the start bar and Tower 19's max-energy start (text only, unread). The
+team rate is ruled out as generally off: most operators' least ratio is 1.00–1.05.
+
+**Dead ends and problems.** `zmdlogs resources --all` replays every fight (about 40 min under the lock's queue); a
+run started before the kit change was stopped and run again at HEAD. The boss's data needs a network fetch, which
+this round had none of.
 
 ## 2026-12-04: Round 43 operator bias: the signed bias measure and what it ranks
 
@@ -404,40 +453,3 @@ next rule to measure.
 **Speed.** The first form built the frame's consumers on every nextDue call; the full measure read 9c6e's replay at
 43.7 s against 16.9 s (under the probe's load too). Read lazily and cached per item: CPU ×1.03 on the 9c6e and fc63
 replays (`npm run bench`).
-
-## 2026-12-04: Round 39 combo hold: Si's hold is every combo's, Liino's beats behind Typhoeus are the reach
-
-**Goal:** round 39's combo-hold agent (base 4283614): lead 1, the world held at Si's combo (round 38's held-back
-docs/tried/2026-12-03-si-batched-combo-starts.diff lost db87, 6a02, c7dd, 802e, 2ffa, which read well only with her
-stop 8 frames late: a hold of her own?); lead 2, Liino's replay-only beats behind Typhoeus (30 of 38 no-cast beats,
-Σ 3.58 points): a clock or trigger rule?
-
-**Found: no hold of Si's own.** Her combo's TimeDilationAction is the ComboSkill curve for 0.8 s (as Ardelia's;
-Perlica's 0.833 s, Laevatain's and Camille's 0.6 s), ignoring herself and her spawned objects. Under the batch rule
-the teammates' landings after her stop run 232 ms late within 0.8 s of its end, as after Camille's (191), Laevatain's
-(179), Arcane's 9-frame combo (210), Liino's (263), Tangtang's (245) (scripts/probes/combo-hold/edges.ts --by-op):
-the operators' excess every combo shows ("The enemy's clock"), a constant a combo. The rule re-measured against
-4283614 (`measure --explain-worse`, scratch/measure/2026-12-04T04-01-02): the same groups as round 38 (development
-8 better, 5 worse, 3 mixed, plain 86.1 → 86.0%, mismatch 3.3 → 3.4%; hold-out 6 better, 3 worse, 4 mixed (closer),
-plain 75.9 → 76.0%, mismatch 8.8 → 8.9%, |damage error| 3.6 → 3.7%). db87's loss is that excess (combo-operator-hold
-`6f` puts it back, 224 → 234 plain); 6a02's, c7dd's and 802e's are the Corrosion ramp a step off both ways, far from
-Si's combos too, the hidden holds placed again. `6f`, `6f-episode` and `flat` on top of the rule: each development 7–8
-better, 17–18 worse (b7b3 verified 49 → 43, 2de9 494 → 478), docs/design/assumptions.md. Found on the way, not built:
-under an extra-hold reading clock.ts operatorHeldStops adds the frames to a combo inside the caster's own ultimate stop,
-which the timeline's ownStop doesn't (b7b3's Si ultimate under `6f`); no default reading has extra frames.
-
-**Found: Liino's beats behind Typhoeus are no clock's** (scripts/probes/onesided/liino-songs.ts). Of her 26
-replay-only no-cast beats behind Typhoeus none comes within 1 s after Typhoeus's combo or 0.5 s after her 5th arrow
-(the logged beats: 2 and 2 of 47); 10 sit in songs with no logged beat at all; 40 of the 45 replay-only beats lie
-between the song's cast events (the log writes one every ~3.3 s while it runs). Her songs behind Typhoeus log 3.1
-beats of 10, behind the ranged operators about 5: the reach (`follower-reach` far, 0.51), undecided per hit.
-
-**Decisions:** the batch rule stays held back (its diff refreshed on 4283614 under its old name, the round-39 measures
-in its header): the hold-outs' mismatch and |damage error| still rise, and its one loss with a cause in its reach
-(db87) needs the operators' excess hold, which as a global reading costs more than it gives. No Liino change: the
-beats carry no effect of their own (the owner's whiff rule), and no clock moves them. Lead 3 not started.
-
-**Dead ends:** a Si-only curve (nothing for it in the data or the clocks). `zmdlogs casts` refuses `--assume` though the
-placement reads combo-operator-hold (the placement under a hold reading read through `hits --assume`).
-
-**Scoreboard:** no verdict moved (probes, docs and the refreshed diff only).

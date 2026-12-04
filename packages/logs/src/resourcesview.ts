@@ -1,0 +1,140 @@
+// `efsim zmdlogs resources`: do the engine's resource rules allow the casts the players made, and no more? Per
+// operator over the development logs (round 43, resources): SP, the logged casts the replay's own team SP couldn't pay
+// (TOPUP: BuffReplay.spTopUps) by the caster and skill kind, and the team's SP income by source; ultimate energy, each
+// made ultimate's gain since the operator's previous one against its cost (BuffReplay.ultimates): a gain short of the
+// cost is energy the kits miss (a lower bound the log proves: the game allowed the press), and the least ratio of gain to
+// cost over every press an upper bound on a gain (players press within moments of a full bar often enough that a gain
+// much higher would show as every press late); the first ultimate of each operator apart (the energy it starts with
+// isn't in the log); the presses skipped for want of energy (SKIP) and the casts made against the kit's state ("forced"
+// CastFlags: a stack or stance the kit says wasn't there). A simulation casts whenever its resources allow, so a rule
+// giving too little stops a team casting what players cast, one giving too much lets it cast more than the game does:
+// both bias team comparisons.
+
+import { secondsOf, type GameData } from "@efsim/engine";
+import { logBuffReplay } from "./logcheck.ts";
+import { ENERGY_LACK_MARGIN, energyLack, laterUltimate, type UltimateEnergy } from "./buffreplay.ts";
+import type { LogFixture } from "./zmdlogs.ts";
+import { fixtureData } from "./fixturedata.ts";
+import { underReadings } from "./views.ts";
+import { shortSkill } from "./labels.ts";
+
+/** One fight's resource record (resourceRecord). */
+export interface ResourceRecord {
+  readonly log: string;
+  readonly team: readonly string[];
+  /** The logged casts the replay's SP couldn't pay: the caster, its skill and kind, the SP lacked. */
+  readonly spShort: readonly { readonly frame: number; readonly operator: string; readonly skillId: string; readonly kind: string; readonly sp: number }[];
+  /** The team's SP income by its operator and source kind (`hit` a landing's own SP, `kit` a trigger's, `dodge`, other), over the fight. */
+  readonly spIncome: Readonly<Record<string, Readonly<Record<string, number>>>>;
+  readonly ultimates: readonly UltimateEnergy[];
+  /** The logged ultimates the replay skipped for want of energy (SKIP lines naming ultimate energy). */
+  readonly energySkips: readonly { readonly frame: number; readonly operator: string; readonly why: string }[];
+  /** The casts made against the kit's state (CastFlag `forced`). */
+  readonly forced: readonly { readonly frame: number; readonly operator: string; readonly skillId: string; readonly why: string }[];
+}
+
+const sourceKind = (s: string) => (s.startsWith("hit ") ? "hit" : s.startsWith("kit:") ? "kit" : s === "dodge" ? "dodge" : "other");
+
+/** A fight's resource record, from its replay (`assume`: under these readings). */
+export function resourceRecord(data: GameData, log: string, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>> } = {}): ResourceRecord {
+  data = fixtureData(data, fx);
+  const { replay } = logBuffReplay(data, fx, undefined, underReadings(opts.assume));
+  const group = (op: string, skill: string) => data.operators[op]?.skillGroups[skill] ?? "?";
+  const end = replay.stateAt(Math.max(0, ...replay.hits.map((h) => h.frame)));
+  const spIncome: Record<string, Record<string, number>> = {};
+  for (const [op, by] of Object.entries(end?.spGained ?? {}))
+    for (const [source, v] of Object.entries(by)) {
+      const k = sourceKind(source);
+      (spIncome[op] ??= {})[k] = (spIncome[op]?.[k] ?? 0) + v;
+    }
+  return {
+    log,
+    team: fx.team.map((b) => b.operator),
+    spShort: replay.spTopUps.map((x) => ({ ...x, kind: group(x.operator, x.skillId) })),
+    spIncome,
+    ultimates: replay.ultimates ?? [],
+    energySkips: replay.skipped.filter((s) => /ultimate energy/.test(s.why)).map((s) => ({ frame: s.frame, operator: s.cast.operator, why: s.why })),
+    forced: replay.castFlags.filter((x) => x.kind === "forced").map((x) => ({ frame: x.frame, operator: x.cast.operator, skillId: x.skillId, why: x.why })),
+  };
+}
+
+
+const median = (xs: readonly number[]) => {
+  const s = [...xs].sort((a, b) => a - b);
+  return s.length ? (s.length % 2 ? (s[(s.length - 1) / 2] as number) : ((s[s.length / 2 - 1] as number) + (s[s.length / 2] as number)) / 2) : NaN;
+};
+
+/** The view over fights' records: per operator SP lacks, ultimate energy lacks and ratios, the short presses, other gates. */
+export function resourcesView(data: GameData, records: readonly ResourceRecord[], opts: { readonly operators?: readonly string[]; readonly top?: number } = {}): string {
+  // Two operators of one name (the Endministrator's two ids) apart by their id.
+  const named = new Map<string, number>();
+  for (const id of Object.keys(data.operators)) named.set(data.operators[id]?.name ?? id, (named.get(data.operators[id]?.name ?? id) ?? 0) + 1);
+  const name = (op: string) => {
+    const n = data.operators[op]?.name ?? op;
+    return (named.get(n) ?? 0) > 1 ? `${n} (${op.replace(/^chr_\d+_/, "")})` : n;
+  };
+  const mine = (op: string) => !opts.operators?.length || opts.operators.includes(op);
+  const top = opts.top ?? 20;
+  const out: string[] = [`Resources over ${records.length} fight(s) (zmdlogs resources; round 43): whether the replay's own SP and ultimate energy allow the logged casts.`];
+
+  // SP: per caster and skill kind.
+  const sp = new Map<string, { casts: number; sp: number; logs: Set<string> }>();
+  for (const r of records)
+    for (const x of r.spShort) {
+      if (!mine(x.operator)) continue;
+      const k = `${name(x.operator)} ${x.kind}`;
+      const a = sp.get(k) ?? { casts: 0, sp: 0, logs: new Set<string>() };
+      sp.set(k, a);
+      a.casts += 1;
+      a.sp += x.sp;
+      a.logs.add(r.log);
+    }
+  const spCasts = [...sp.values()].reduce((a, x) => a + x.casts, 0);
+  const spSum = [...sp.values()].reduce((a, x) => a + x.sp, 0);
+  out.push("", `SP: the logged casts the replay's team SP couldn't pay (TOPUP), by caster and skill kind: ${spCasts} cast(s), ${spSum.toFixed(0)} SP in ${records.filter((r) => r.spShort.some((x) => mine(x.operator))).length} fight(s)`);
+  for (const [k, a] of [...sp].sort((x, y) => y[1].sp - x[1].sp)) out.push(`  ${k.padEnd(30)} ${String(a.casts).padStart(3)} cast(s) ${a.sp.toFixed(0).padStart(5)} SP  (${[...a.logs].join(", ")})`);
+  const income = new Map<string, number>();
+  for (const r of records) for (const [op, by] of Object.entries(r.spIncome)) if (mine(op)) for (const [k, v] of Object.entries(by)) income.set(`${name(op)} ${k}`, (income.get(`${name(op)} ${k}`) ?? 0) + v);
+  if (income.size) out.push(`  The team's SP income by operator and source (regeneration aside), over the fights: ${[...income].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(", ")}`);
+
+  // Ultimate energy, per operator.
+  const ults = records.flatMap((r) => r.ultimates.filter((u) => mine(u.operator)).map((u) => ({ ...u, log: r.log })));
+  const ops = [...new Set(ults.map((u) => u.operator))];
+  out.push("", `Ultimate energy: each made ultimate's gain since its operator's previous one (BuffReplay.ultimates) against its cost. Later = not its operator's first in the fight nor before the log's first hit: a lack there is a gain the kits miss. The ratio: the bar at the press plus what a full bar lost since (energy + overflow), over the cost; its least over the later presses bounds a gain from above (1.00: some press came right at a full bar).`);
+  out.push(`  ${"operator".padEnd(22)} ${"later".padStart(5)} ${"short".padStart(5)} ${"lacked".padStart(7)}  ${"least".padStart(5)} ${"median".padStart(6)} ${"≤1.1".padStart(4)}   first: ${"n".padStart(3)} ${"short".padStart(5)} ${"lacked".padStart(7)}  logs`);
+  const rows = ops.map((op) => {
+    const mineU = ults.filter((u) => u.operator === op);
+    const later = mineU.filter(laterUltimate);
+    const first = mineU.filter((u) => !laterUltimate(u));
+    const short = (xs: typeof mineU) => xs.filter((u) => energyLack(u) > ENERGY_LACK_MARGIN);
+    const ratios = later.map((u) => (u.energy + u.overflow) / u.cost);
+    return { op, later, first, shortLater: short(later), shortFirst: short(first), ratios, lacked: short(later).reduce((a, u) => a + energyLack(u), 0), lackedFirst: short(first).reduce((a, u) => a + energyLack(u), 0), logs: new Set(mineU.map((u) => u.log)).size };
+  });
+  for (const x of rows.sort((a, b) => b.lacked - a.lacked || b.lackedFirst - a.lackedFirst || a.op.localeCompare(b.op))) {
+    const least = x.ratios.length ? Math.min(...x.ratios).toFixed(2) : "-";
+    const med = x.ratios.length ? median(x.ratios).toFixed(2) : "-";
+    out.push(`  ${name(x.op).padEnd(22)} ${String(x.later.length).padStart(5)} ${String(x.shortLater.length).padStart(5)} ${x.lacked.toFixed(0).padStart(7)}  ${least.padStart(5)} ${med.padStart(6)} ${String(x.ratios.filter((q) => q <= 1.1).length).padStart(4)}          ${String(x.first.length).padStart(3)} ${String(x.shortFirst.length).padStart(5)} ${x.lackedFirst.toFixed(0).padStart(7)}  ${x.logs}`);
+  }
+  const allLater = rows.flatMap((x) => x.later);
+  const lackLater = rows.reduce((a, x) => a + x.lacked, 0);
+  out.push(`  In all: ${allLater.length} later ultimate(s), ${rows.reduce((a, x) => a + x.shortLater.length, 0)} short by ${lackLater.toFixed(0)} energy; ${rows.reduce((a, x) => a + x.first.length, 0)} first, ${rows.reduce((a, x) => a + x.shortFirst.length, 0)} short by ${rows.reduce((a, x) => a + x.lackedFirst, 0).toFixed(0)}`);
+  const early = rows.filter((x) => x.ratios.length >= 5 && Math.min(...x.ratios) > 1.15);
+  if (early.length) out.push(`  Full long before every press (≥5 later presses, least ratio above 1.15: a gain up to that much too high is possible, or players hold it): ${early.map((x) => `${name(x.op)} ${Math.min(...x.ratios).toFixed(2)}`).join(", ")}`);
+
+  // The short presses, largest lack first.
+  const shortOnes = ults.filter((u) => energyLack(u) > ENERGY_LACK_MARGIN).sort((a, b) => Number(laterUltimate(b)) - Number(laterUltimate(a)) || energyLack(b) - energyLack(a));
+  if (shortOnes.length) {
+    out.push("", `The short ultimates (later ones first, largest lack first; the gain by source: sp the team's spent natural SP, hits a landing's own, kit:<trigger>):`);
+    for (const u of shortOnes.slice(0, top)) out.push(`  ${u.log} ${secondsOf(u.frame).toFixed(2).padStart(7)} s  ${name(u.operator)} ${shortSkill(u.skillId)}${laterUltimate(u) ? "" : u.beforeHits ? " (before the first hit)" : " (first)"}: ${u.energy.toFixed(1)} of ${u.cost}, gained ${u.gained.toFixed(1)} (${Object.entries(u.sources).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(", ") || "nothing"})`);
+    if (shortOnes.length > top) out.push(`  … ${shortOnes.length - top} more (--top n)`);
+  }
+
+  // Other gates.
+  const skips = records.flatMap((r) => r.energySkips.filter((s) => mine(s.operator)).map((s) => ({ ...s, log: r.log })));
+  const forced = records.flatMap((r) => r.forced.filter((s) => mine(s.operator)).map((s) => ({ ...s, log: r.log })));
+  out.push("", `Presses skipped for want of energy (SKIP): ${skips.length}${skips.length ? `: ${skips.slice(0, 8).map((s) => `${s.log} ${secondsOf(s.frame).toFixed(2)} s ${name(s.operator)}`).join(", ")}` : ""}`);
+  const byOp = new Map<string, number>();
+  for (const f of forced) byOp.set(name(f.operator), (byOp.get(name(f.operator)) ?? 0) + 1);
+  out.push(`Casts made against the kit's state (CastFlag forced: a stack or stance the kit says wasn't there): ${forced.length}${byOp.size ? ` (${[...byOp].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(", ")})` : ""}`);
+  return out.join("\n");
+}

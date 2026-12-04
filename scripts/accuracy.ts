@@ -53,12 +53,14 @@ const SEVERAL = "several targets";
 export const SP_SHORT = { sp: "sp short", casts: "sp short casts" } as const;
 /** The totals key of an operator's signed bias on the hits it matches (snapshotentry.ts operatorBiasKey: round 43). */
 export const BIAS = "bias operator ";
+/** The totals keys of the ultimate energy the replay lacked at logged later ultimates (snapshotentry.ts ENERGY_SHORT_KEYS: round 43). */
+export const ENERGY_SHORT = { energy: "energy short", casts: "energy short casts" } as const;
 /**
  * A totals key that describes, never a verdict: the shares (where the error lives, an operator's share), an operator's
  * hits matched as another kit hit, a stage fight, several targets, the SP the replay lacked, an operator's signed bias.
  * `direction` leaves them out; a round may add one (docs/friction/README.md step 3).
  */
-export const isDescribingKey = (k: string) => isShareKey(k) || k.startsWith(OTHER_HIT) || k.startsWith(BIAS) || k === STAGE || k === SEVERAL || k === SP_SHORT.sp || k === SP_SHORT.casts;
+export const isDescribingKey = (k: string) => isShareKey(k) || k.startsWith(OTHER_HIT) || k.startsWith(BIAS) || k === STAGE || k === SEVERAL || k === SP_SHORT.sp || k === SP_SHORT.casts || k === ENERGY_SHORT.energy || k === ENERGY_SHORT.casts;
 /** An entry without the describing keys: what `direction` compares. */
 const verdictPart = (e: Entry): Entry => (e[TOTALS] ? { ...e, [TOTALS]: Object.fromEntries(Object.entries(e[TOTALS]).filter(([k]) => !isDescribingKey(k))) } : e);
 
