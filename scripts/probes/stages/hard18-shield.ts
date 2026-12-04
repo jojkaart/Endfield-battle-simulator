@@ -5,8 +5,10 @@
 // damage taken, attributes 4–7 and 48, formulaItem 8) and that many layers of _count; the shield's abilityEvent 205
 // with CheckBuffIdInContextAdvanced tags 1474064594 (an Arts Reaction's buff: the reaction statuses' parent tag) or
 // −6380412 (a Physical Status's: buff_equipsuit_physuit_01 reads it so) finishes one layer, and the last layer's
-// finish ends skill06_hdg018, its shield child with it. Its start is the boss's skill (SkillData eny_0082*, not
-// fetched): the window's start stays the log's.
+// finish ends skill06_hdg018, its shield child with it. Since round 39 the windows come from the enrage skill (SkillData
+// eny_0082_hsbear_skill06_hdg018: EnemyData.enrage, engine stage.ts enrageWindows) around the fixture entry's cast;
+// its AI times the cast, so the cast and the end stay the log's (tests/stage-factors.test.ts checks the end against
+// the replay's count, engine stage.ts enrageEnd).
 //
 //   node scripts/probes/stages/hard18-shield.ts [fixture…]
 //
