@@ -378,7 +378,7 @@ ${usageOf("fit-build")}  efsim zmdlogs offsets <fixture…|--all>  The build-off
                                           its kind (onesided.ts: where it sits, nature, skill kind, flags) and twin
                 [--whiffs]                Instead: each replay-only landing's own kit effects (Stagger, buffs,
                                           inflictions, stacks, SP, energy), whether the log shows each at its time
-                                          and the owner's verdict: landed, whiff, undecided (owneffects.ts)
+                                          and the owner's verdict: landed, whiff, undecided (onesided.ts ownEffects)
   efsim zmdlogs totals --all | <fixture…>  Every fight's total error split into matched / replay-only / log-only
                                           shares of its logged total, largest |error| first, with the operators
                                           carrying it and each group's means (hold-outs: measure's summary only)
