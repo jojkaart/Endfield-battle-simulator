@@ -275,13 +275,14 @@ export function splitShared(src: string, view: string): { readonly zmdlogs: stri
 }
 
 /** Identifiers (not property names) used in a node. */
-function identifiers(n: ts.Node, out = new Set<string>()): Set<string> {
+function identifiers(n: ts.Node, out = new Set<string>(), skip?: ts.Node): Set<string> {
+  if (n === skip) return out;
   if (ts.isIdentifier(n)) {
     const parent = n.parent;
     const isProp = parent && ((ts.isPropertyAccessExpression(parent) && parent.name === n) || (ts.isPropertyAssignment(parent) && parent.name === n) || (ts.isShorthandPropertyAssignment(parent) && false));
     if (!isProp) out.add(n.text);
   }
-  ts.forEachChild(n, (c) => void identifiers(c, out));
+  ts.forEachChild(n, (c) => void identifiers(c, out, skip));
   return out;
 }
 
@@ -475,6 +476,22 @@ export function movePlan(src: string, view: string, stem: string, others: readon
     if (names.every((n) => !left.has(n))) {
       next = without;
       warnings.push(`${names.join(", ")}: zmdlogs.ts' run read it only in ${view}'s branch(es): moved, not copied`);
+    }
+  }
+
+  // The run's positionals (`const [sub, arg, op] = args`) lose their trailing names nothing reads any more (round 40:
+  // find-scales was the last reader of `op`).
+  {
+    const { sf, body: run } = parse(next);
+    const decl = run.statements.find((s): s is ts.VariableStatement => ts.isVariableStatement(s) && s.declarationList.declarations.some((d) => ts.isArrayBindingPattern(d.name) && d.initializer !== undefined && ts.isIdentifier(d.initializer) && d.initializer.text === "args"));
+    const pattern = decl?.declarationList.declarations[0]?.name;
+    if (decl && pattern && ts.isArrayBindingPattern(pattern)) {
+      const read = new Set<string>();
+      for (const s of sf.statements) if (!ts.isImportDeclaration(s)) identifiers(s, read, decl);
+      const names = pattern.elements.map((e) => (ts.isBindingElement(e) && ts.isIdentifier(e.name) ? e.name.text : ""));
+      let keep = names.length;
+      while (keep > 1 && !read.has(names[keep - 1] as string)) keep--;
+      if (keep < names.length) next = next.slice(0, pattern.getStart()) + `[${names.slice(0, keep).join(", ")}]` + next.slice(pattern.end);
     }
   }
 
