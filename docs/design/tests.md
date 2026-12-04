@@ -253,6 +253,24 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   logs this run moved that a measure queued in the 12 hours before it
   moved too. Where both moved a log, measure one on top of the other
   (`--patch` the other's diff, or `--base`).
+- **What a mixed log's digest names, and a kept answer's age** (round 42,
+  the backlog-after-round-40 points 1 and 2): `--explain-worse` names,
+  per worse or mixed development log, the three matched parts by
+  |counted − logged| with each one's value before the change (round 39's
+  9c6e "mixed" needed `zmdlogs totals --parts` at both commits for it).
+  The worker's answers name the describing extras they computed
+  (measure-worker.ts WORKER_EXTRAS); a kept answer from a worker before
+  one prints "N of M answers predate …: --fresh" instead of reading as
+  "nothing to say" (counts only, hold-outs among them).
+- **An order rule's reach** (round 42, the round-41-several-targets
+  report point 5): the plain run's decisions carry `ORDER:meets` (a frame
+  where two operators' acting landings meet, unordered by the logged ms
+  and the bars: flip-batches' candidates) and `ORDER:tiered` (a
+  consumption or forced reaction among them; scripts/order-meets.ts), so
+  an order rule's variant runs with `--only-decided ORDER:tiered` on
+  about half the development logs instead of all (10 of 20 sampled at
+  3abe499: probes/order/meets-sample.ts); a kept answer without the
+  detail counts as reached.
 - **The reference's own code:** the summary's first line says when the
   snapshots compared against were written by an older commit's code (the
   comparison then holds every code commit since): `--base HEAD` measures
