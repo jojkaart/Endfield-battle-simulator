@@ -876,8 +876,7 @@ export interface TotalPart {
   /**
    * A part of a landing the totals count more than once: on each other target its logged hits are on (a fight read per
    * target: fightTargets), or a recorded burst logged again on another target (recordedTwins); every part of such a
-   * landing is marked. Round 44 (the round-43-bias report point 1): bias.ts still infers its `twin` from the landing
-   * key (its numbers kept; the backlog's accuracy list has the difference).
+   * landing is marked (round 44); bias.ts operatorBias leaves these out as `twin` (round 45).
    */
   readonly twin?: true;
 }
