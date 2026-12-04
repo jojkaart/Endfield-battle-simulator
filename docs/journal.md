@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 278 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 279 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -83,6 +83,48 @@ Done, all findings, no engine change kept:
 Problems: the test lock's queue cost about 55 min per locked job (a scratch survey, a measure and a view sweep each
 waited behind another agent's flip-batches probe). A scratch survey matched the burst's logged hit by the
 operator and ms only and took a combo slash at 458b's 131.44 s; `zmdlogs record` was right.
+
+## 2026-12-04: Round 41: Tangtang, a detached series' remainder joins its cast
+
+**Goal.** Round 41's Tangtang and Pogranichnik leads (base d8505f7): Tangtang's one-sided landings (own one-sided
+9.1%, matched 1.6%, ten fights), Pogranichnik's (7.9%, matched 0.5%), Arcane's if time was left.
+
+**Done.**
+
+- **A detached series' remainder joins its running cast** (logcasts.ts placeWith, PlacedJoin `remainder`;
+  placementwords.ts; tests/placement-remainder.test.ts). A logged landing past its running cast's span, where that
+  cast has only detached slots left, joins it instead of opening a new cast of its key when:
+  - the new cast's own (not detached) landings are unlogged around it;
+  - the running cast's slots to come hold the key's logged landings still to place;
+  - its value fits the running cast's next slot against the cast's last landing (fitsNextSlot, keptByValue's first
+    test).
+
+  The cases: 6271's twelfth riot spout at 69.16 s (no hit 68.03–69.16 s) had opened a battle skill at 68.40 s with no
+  logged shot, which spent her Whirlpool, so the 72.13 s battle skill made spout2 where the log has projhit_2; cb92's
+  112.28 s battle skill's last 14 spouts, logged at 122.49–124.78 s across three ultimates' stops, had opened one at
+  121.72 s; c28e's twelve riot spouts after her combo's stop (60.14–60.76 s) had taken the battle skill's spout2
+  slots, a path it never took. The value test came after a first version also joined Laevatain's Magma Fragment
+  explosions (6339 31.62 s, 8555 133.12 s: ×11 the tick before) to earlier casts as ticks.
+- **Measured** (snapshots:update against d8505f7):
+  - development plain 86.5 → 87.0%, mismatch 3.1 → 2.6%, |damage error| 0.9% unchanged;
+  - 3 better, 0 worse: 6271 plain 604 → 761 and mismatch 187 → 24, c28e 833 → 839, cb92 823 → 836 and mismatch 19 → 5;
+  - hold-out, earlier and several-targets unchanged; `cli-ab --placement`: only those three logs' placements moved.
+- **Tangtang** on the scoreboard: own one-sided 9.1 → 4.2%, mismatch 7.3 → 3.1%.
+
+**Not changed, and why.**
+
+- **Riot spouts after a logged dive** land at their kit frames, 0.3–5 s before the log's (6271, c703, c28e). These are
+  the combo slow-down hold of trigger hits (round 37 item 2, the hold agents' files). Pinning them as valuefirings.ts
+  pins a value firing's would hide the timing.
+- **Pogranichnik's Decisive Assault**, 0.4–0.7 s late: nothing new in the data. A frame of 11 or 18 is a fit with no
+  mechanism, so the variant measure was stopped unread and nothing went to docs/tried/. His early harass twins are the
+  same hold.
+- **a8fc's Cryst bursts**, held past his ultimate's stop: the ultimate's start, a placement question in the hold
+  agents' files.
+- **Arcane** (lead 3): her largest rows in eight of her logs are bursts beside stops (2495), the same hold question.
+  No change.
+
+Open points: docs/open-problems.md "Tangtang's and Pogranichnik's one-sided landings: what round 41 left".
 
 ## 2026-12-04: Round 40 friction agent A: measure's answers carry over, refusals compared, the paperwork
 
@@ -378,57 +420,3 @@ Every change had to be behaviour-preserving.
 - the fight-opening `damage` reading;
 - the combo-operator-hold readings now that the placement reads them;
 - a "logged press" window rule over CastSkillOptions.pressedAt.
-
-## 2026-12-03: Round 38 combo window element: the same-instant rule adopted, Tower 25's late combo pairs
-
-**Goal:** round 38's combo window element agent (base 778220a). Lead 1: adopt round 37's held-back rule for engine
-assumption `window-reaction`. It is "a reaction at the press's own instant gives Arcane's WILL touch the infliction
-it consumed". Look for the instant's tolerance in the game, not in the placement. Lead 2: what remains of 6271's
-worsening and fc63's mismatches, and Tangtang's combo pairs 1.7–2.0 s apart.
-
-**Done:**
-- **`press` the default, with the same-instant rule.** casting.ts `SAME_INSTANT_FRAMES` = 10. actions.ts openCombo
-  keeps the consumed infliction's source beside a reaction's applied element (the comboWindow's `consumedSource`).
-  The tolerance read from the placed casts: the 17 presses whose window a reaction opened or refreshed last.
-  - Consumed: 1–9 frames after the reaction (e30b 5, 6a02 8, beff 9).
-  - Applied: 17–42 frames after it (fc63 17, e82d 21, 3f78 23/24, …, c28e 34).
-  - Against the rule: only 2495 (1 frame, a Solidification, the log's element its applied one).
-- **Scoreboard** (docs/accuracy.md, after merging main c0e561e with round 38's stages agent):
-  - Development: plain 85.0 → 86.1%, mismatch 3.5 → 3.3%, mean |damage error| 1.3 → 1.0%, as other kit hit 82 → 80.
-    5 better (1cd1, 543f, beff, c28e +4.9 → +1.1%, e30b −9.1 → −0.5%), 1 worse (6271 1.8 → 2.1%), 1 mixed (fc63:
-    mismatch 180 → 91, total 3.8 → 4.0%).
-  - Hold-out: plain 76.1 → 75.9%, mismatch 8.9 → 8.8%, mean |damage error| 4.0 → 3.6%. 2 better, 0 worse, 2 mixed.
-- Smoke passed after one regenerated snapshot: the example estella-si-akekuri-arcane-zero, Arcane +0.7%.
-- team-ab (`--base 778220a`), identity check: only estella-si-akekuri-arcane's fights differ (full and zero
-  simulate, zero's rules seed); typhoeus-arcane-liino-perlica is the same throughout. Its 32 seeds:
-  sustained DPS 54,241 → 54,217 (−0.04%, sd 1,631) full and 53,162 unchanged zero; the zero scenario's 60 s timeline
-  37,821 → 37,843 (+0.06%).
-- premerge's one failure (tests/world-clock.test.ts, fc63's series): under `press` fc63 places 0.52 s more hidden
-  holds (Lizhiyan's Corrosion ramp 80.40–95.14 s, 6 replay steps against the log's 7: the 84.13 s order), so the
-  series' held span is 4.26 s against a 0.2 bound set at 4.19. Bound 0.3, with the cause noted.
-- Tests:
-  - tests/buffreplay-fixtures.test.ts: e30b's Cryst and c28e's natural burst under the default; 2495 kept as the
-    one log against the rule.
-  - tests/combo-windows.test.ts: the press lines.
-- Docs: in-game test 33's notes (still ready, two screen cases), docs/design/assumptions.md.
-- **6271:** the 94.87 s press finds its window shut (the Tower 25 COOLDOWN, 0.67 s) and reads Kay's 94.28 s
-  Corrosion's Nature. That gives a replay-only Solidification at 100.73 s, where `consumed` gave a replay-only Cryo
-  burst at 105.03 s. `hits --against` moves no logged hit there: replay-only landings only.
-- **fc63:** what's left is Solemn Phalanx's WILL burst buff, replay-only on 128 hits, from a replay-only Nature burst
-  at 88.53 s. The replay lands Arcane's ultimate array before Typhoeus's power shot at 84.13 s; the log has the shot
-  consume first. That is the same-ms order question, outside this round's files.
-- **Tangtang's pairs:** not hers. Her combo has one charge (maxChargeTime 1), and nothing in the data resets it. The
-  six Tower 25 logs' COOLDOWN pairs are three operators', late in their fights: the stage's combo cooldown reduction
-  at many layers.
-
-**Decisions:**
-- The 10-frame rule over two others (docs/tried/2026-12-03-window-reaction-refresh-or-logged-press.diff):
-  - The logged press's ms: fails 6a02, pressed 510 ms after its Corrosion with the touch consumed.
-  - A refresh rule: fails 2495 too, and one hold-out worse.
-- Tower 25's reduction read as a length multiplier (1 − 0.04 n) moves no development log and one hold-out worse.
-  Dropped (docs/tried/2026-12-03-tower25-cd-reduction-length.diff); resources.ts is the stages agent's file anyway.
-
-**Problems:**
-- The test lock's queue: team-ab waited over half an hour behind the other agents' suites.
-- No logged press time on a replayed cast, so the logged-press variant needed its own plumbing.
-- `hits --against` reports 0 changed hits when only replay-only landings move (6271).

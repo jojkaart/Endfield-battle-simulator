@@ -35,7 +35,7 @@ export function twinMissWords(m: TwinMiss): string {
 /** A late join (PlacedHit.joined) in words: the rule and the times. */
 export function joinWords(j: PlacedJoin): string {
   const from = j.by === "delayed" || j.by === "reach" ? "its cast's start" : "the cast's first landing";
-  const rule = j.by === "span" ? "within the cast's landings' span" : j.by === "to come" ? "slots to come within the skill's action" : j.by === "paced" ? "a detached series at its pace" : j.by === "same ultimate" ? "within the ultimate's action" : j.by === "delayed" ? "a delayed hit's landing (joinDelayed)" : j.by === "cooldown" ? "its combo still cooling down (a new cast had superseded it)" : "within an earlier cast's reach (joinable)";
+  const rule = j.by === "span" ? "within the cast's landings' span" : j.by === "to come" ? "slots to come within the skill's action" : j.by === "paced" ? "a detached series at its pace" : j.by === "same ultimate" ? "within the ultimate's action" : j.by === "delayed" ? "a delayed hit's landing (joinDelayed)" : j.by === "cooldown" ? "its combo still cooling down (a new cast had superseded it)" : j.by === "remainder" ? "a detached series' remainder (the new cast's own landings unlogged, its slots to come enough for the key's logged landings)" : "within an earlier cast's reach (joinable)";
   const value = j.value ? "; kept against a newer cast by its value (the next slot's multiplier fits it, the other group's can't: keptByValue)" : "";
   // Round 28 (the hover report point 1): the decision's inputs placeWith recorded.
   const inputs = [

@@ -44,7 +44,7 @@ compared with the engine's.
 
 | Logs | Fights | Hits matched | Mean fight-total error | Fights within ±5% |
 |---|---|---|---|---|
-| Development (debugged against) | 100 | 94.6% | 1.1% | 98 |
+| Development (debugged against) | 100 | 95.0% | 1.1% | 98 |
 | Hold-out (only ever measured) | 29 | 88.3% | 3.5% | 25 |
 
 - **Hold-outs:** these logs are never debugged, so their row is the honest
@@ -76,6 +76,10 @@ compared with the engine's.
   an Arts infliction lands before the others (2026-12-04: one Typhoeus and
   Arcane fight 4.0 → 0.7%, the hold-outs' mean fight-total error 3.6 →
   3.5%); a rule that fits the logs, not a known game order.
+- **A series' late remainder:** a projectile series whose last hits are
+  logged after a long stretch of stops now stays on the cast it belongs to,
+  where the check used to invent a new cast for it (2026-12-04: Tangtang's
+  one-sided share 9.1 → 4.2%, development mismatch 3.1 → 2.6%).
 - **Stage shields:** a boss whose opening number shield makes every hit
   deal 0 (Gloomwald's Rage, Tower 19, Hard 32) is read from its data for the
   log check, and a damage-recording burst counts the stage's shield factors

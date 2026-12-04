@@ -10,6 +10,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 - [2026-12-04: Round 41 several targets: f574's slots, kill twin and other targets' triggers; a consumption per target](2026-12-04-10-round-41-several-targets-f574-s-slots-kill-twin-and-other.md)
 - [2026-12-04: Round 41: Si's record (e82d's final, the combo excess by cast kind)](2026-12-04-09-round-41-si-s-record-e82d-s-final-the-combo-excess-by-cast.md)
+- [2026-12-04: Round 41: Tangtang, a detached series' remainder joins its cast](2026-12-04-08-round-41-tangtang-a-detached-series-remainder-joins-its-cast.md)
 - [2026-12-04: Round 40 friction agent A: measure's answers carry over, refusals compared, the paperwork](2026-12-04-07-round-40-friction-agent-a-measure-s-answers-carry-over.md)
 - [2026-12-04: Round 40 friction agent B: every zmdlogs view a module, casts --assume, totals --parts](2026-12-04-06-round-40-friction-agent-b-every-zmdlogs-view-a-module-casts.md)
 - [2026-12-04: Round 39 several targets: a record on its carriers, shots that hit a target the log left out](2026-12-04-05-round-39-several-targets-a-record-on-its-carriers-shots-that.md)

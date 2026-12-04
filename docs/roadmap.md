@@ -365,6 +365,8 @@ below ([review-2026-10.md](review-2026-10.md)).
   round 41: every cast kind runs late after a combo (basic, battle, combo, trigger alike; controlled or not), so no
   rule per kind; next whether the excess is the landings' only; Si's recorded bursts follow the record rule (76 of
   88 within 0.2% in the log's own windows), 8056's Artful Intent 0.46 s short a hidden-hold bound to try; Kay's combo stops' twins, Arcane's lasers beside Si's and
-  Ardelia's. Liino's beats behind Typhoeus: no clock (round 39), the reach.
+  Ardelia's. Liino's beats behind Typhoeus: no clock (round 39), the reach. Round 41 (Tangtang): a detached
+  series' remainder joins its running cast (6271 plain 604 → 761); next the riot spouts after a logged dive (the
+  same hold), Pogranichnik's Assault and a8fc's Cryst bursts past his ultimate's stop.
 - **Standing lists** (details): log check leads, kit values from the data,
   engine, food, process.
