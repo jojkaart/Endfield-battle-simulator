@@ -25,9 +25,6 @@ import {
   readDevFixture,
   refreshFromDetail,
   scalesReport,
-  totalsAllReport,
-  totalsView,
-  whiffsAllView,
   readLogFixture,
   severalTargetsLines,
   severalTargetsScreen,
@@ -93,45 +90,7 @@ ${usageOf("clocks")}${usageOf("placement")}${usageOf("statuses")}${usageOf("burs
                 [--detail file]           Use an already downloaded /api/battles/<id> response
 ${usageOf("fit-build")}${usageOf("offsets")}  efsim zmdlogs scales <fixture> <op>     Multiplier each logged hit of an operator implies
   efsim zmdlogs find-scales <fixture> <op> Skill values (keys) that explain each logged event
-${usageOf("casts")}${usageOf("replay")}${usageOf("stops")}  efsim zmdlogs totals <fixture>          The simulated total's parts per operator: the landings standing for
-                                          logged hits (predicted vs logged), the replay-only landings (largest
-                                          first) and the logged hits without a counted landing: which side moved a
-                                          total (with scripts/cli-ab.ts: between two commits)
-                [--operator <op>] [--top n] [--assume <id>=<reading>]  Only these operators; landings listed
-                                          (default 10)
-                [--by event]              Instead: the parts per operator and logged event (matched, replay-only
-                                          by skill and hit, log-only), largest |share| first
-                [--by crit]               Instead: the matched parts per operator by how the totals took each crit
-                                          (known, exact, read from the value, expected crits): the model or the dice?
-                [--kinds]                 Instead: every replay-only landing and log-only hit, largest first, with
-                                          its kind (onesided.ts: where it sits, nature, skill kind, flags) and twin
-                [--whiffs]                Instead: each replay-only landing's own kit effects (Stagger, buffs,
-                                          inflictions, stacks, SP, energy), whether the log shows each at its time
-                                          and the owner's verdict: landed, whiff, undecided (onesided.ts ownEffects)
-  efsim zmdlogs totals --all | <fixture…>  Every fight's total error split into matched / replay-only / log-only
-                                          shares of its logged total, largest |error| first, with the operators
-                                          carrying it and each group's means (hold-outs: measure's summary only)
-                [--workers n] [--operator <op>] [--top n] [--no-cache]  Threads; only fights with these operators;
-                                          operators per row (default 3); recompute what scratch/hits-cache holds
-                [--kinds]                 Instead: the one-sided landings ranked by kind (where they sit, nature,
-                                          skill kind) per group, then by operator and key (hold-outs: measure's
-                                          summary, by kind only)
-                [--whiffs]                Instead: per fight the replay-only landings by the owner's whiff verdict
-                                          (landed, whiff, undecided) as shares, then by operator and skill kind
-                [--json]                  Instead: every one-sided landing, a JSON line each (fight, group, side,
-                                          operator, t, damage, key, skill, nature, context, flags, twin (its
-                                          stopAt: ms from the stop's start), stop (the slow-down a row flagged
-                                          stop sits in); share: %
-                                          of the fight's logged total; logged, fightError, stage, severalTargets:
-                                          the fight's), cached with the shares: a new ranking question is a jq
-                                          line, not a replay of every log
-                [--side log|replay]       Instead: that side's largest one-sided landings across the fights by
-                                          share of the fight's logged total (--top n, default 20; several-target
-                                          fights left out): what is still log-only (or replay-only) today
-                [--several]               With --side: the several-target fights' own ranking instead (their row)
-                [--skip <id|stage|several>,…]  Leave these fights out of the table, --kinds and --json: short ids,
-                                          every stage fight, every fight against several targets under one id
-${usageOf("stagger")}${usageOf("differences")}${usageOf("groups")}${usageOf("assumed")}${usageOf("boundaries")}The log itself (query.ts; no replay of buffs; every view takes ids such as 0c14 and operators by name):
+${usageOf("casts")}${usageOf("replay")}${usageOf("stops")}${usageOf("totals")}${usageOf("stagger")}${usageOf("differences")}${usageOf("groups")}${usageOf("assumed")}${usageOf("boundaries")}The log itself (query.ts; no replay of buffs; every view takes ids such as 0c14 and operators by name):
 ${usageOf("instances")}${usageOf("census")}
 ${usageOf("lanes")}${usageOf("ends")}${usageOf("stack")}${usageOf("followups")}${usageOf("away")}${usageOf("worldtime")}${usageOf("clock")}
 ${usageOf("ramp")}${usageOf("control")}${usageOf("cadence")}${SUBCOMMANDS.filter((s) => !PLACED.has(s.name)).map((s) => s.usage).join("")}--assume <id>=<reading> (repeatable) goes with every subcommand that replays the kits (${[...REPLAYING].join(", ")}),
@@ -143,7 +102,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
   options: sharedOptions({
 
     dir: { type: "string", multiple: true, default: [] },
-    json: { type: "boolean", default: false },
     operator: { type: "string", multiple: true, default: [] },
     workers: { type: "string" },
 
@@ -152,7 +110,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     note: { type: "string", multiple: true, default: [] },
     "log-buffs": { type: "boolean", default: false },
     simulate: { type: "boolean", default: false },
-    top: { type: "string" },
 
     steps: { type: "string" },
     assume: { type: "string", multiple: true, default: [] },
@@ -166,13 +123,7 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
 
     why: { type: "string" },
 
-    by: { type: "string" },
-    kinds: { type: "boolean", default: false },
-    whiffs: { type: "boolean", default: false },
-    skip: { type: "string", multiple: true, default: [] },
-    several: { type: "boolean", default: false },
     dropped: { type: "boolean", default: false },
-    side: { type: "string" },
     "export-file": { type: "string" },
     "no-offsets": { type: "boolean", default: false },
 
@@ -201,28 +152,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     // A subcommand of its own module (zmdlogs/): its run with what every view reads.
     const own = SUBCOMMANDS.find((s) => s.name === sub);
     if (own) return own.run({ values: values as Record<string, unknown>, args: args.slice(1), data, assume, operators, selection, workers: values.workers, cache: !values["no-cache"], progress, usage: ctx.usage });
-    if (sub === "totals") {
-      const top = values.top !== undefined ? { top: Number(values.top) } : {};
-      if (values.side !== undefined && values.side !== "log" && values.side !== "replay") throw new Error("zmdlogs totals --side takes log or replay (with --all or several fixtures)");
-      if (values.several && values.side === undefined) throw new Error("zmdlogs totals --several goes with --side log|replay");
-      if (values.whiffs && (values.all || args.length > 2 || values["fixtures-from"] !== undefined)) {
-        // The `--json` rows carry each replay-only row's own effects (OneSided.own): grouped by fight here.
-        const lines = (await totalsAllReport(data, selection, { workers: values.workers, operators, cache: !values["no-cache"], assume, json: true, skip: values.skip, progress })).split("\n").filter(Boolean);
-        const fights = new Map<string, { fight: string; group: string; logged: number; rows: Parameters<typeof whiffsAllView>[1][number]["rows"][number][] }>();
-        for (const row of lines.map((x) => JSON.parse(x) as Parameters<typeof whiffsAllView>[1][number]["rows"][number] & { fight: string; group: string; logged?: number })) {
-          if (!row.logged) continue;
-          const f = fights.get(row.fight) ?? { fight: row.fight, group: row.group, logged: row.logged, rows: [] };
-          fights.set(row.fight, f);
-          f.rows.push(row);
-        }
-        return whiffsAllView(data(), [...fights.values()]);
-      }
-      if (values.all || args.length > 2 || values["fixtures-from"] !== undefined) return totalsAllReport(data, selection, { workers: values.workers, operators, ...top, cache: !values["no-cache"], assume, kinds: values.kinds, json: values.json, ...(values.side !== undefined ? { side: values.side as "log" | "replay" } : {}), several: values.several, skip: values.skip, progress });
-      if (values.skip.length) throw new Error("zmdlogs totals --skip goes with several fixtures or --all");
-      if (args.length !== 2 || !arg) throw new Error("zmdlogs totals takes one fixture file (--operator op, --top n, --by event|crit, --kinds, --assume id=reading), or several / --all for the table of every fight (--workers n, --kinds)");
-      if (values.by !== undefined && values.by !== "event" && values.by !== "crit") throw new Error("zmdlogs totals --by takes event or crit");
-      return totalsView(data(), readDevFixture(arg), { operators, ...top, assume, byEvent: values.by === "event", byCrit: values.by === "crit", kinds: values.kinds, whiffs: values.whiffs });
-    }
 
     if ((sub === "scales" || sub === "find-scales") && arg && op) {
       const fx = readDevFixture(arg);
