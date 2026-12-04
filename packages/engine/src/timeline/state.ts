@@ -503,7 +503,13 @@ export interface RollRecord {
   readonly logged?: true;
 }
 
-/** The whole simulation state: plain data, cheap to copy for branching. */
+/**
+ * The whole simulation state: plain data, cheap to copy for branching. A new field needs its rule in
+ * planning/search.ts STATE_KEY (KeyRule: `true`, all of it counts; a string, why none of it does; a function, the part
+ * that counts), which decides whether the rotation search may merge two states that differ in it
+ * (tests/state-key.test.ts names a field without one before the typecheck's mapped-type error does; round 40, the
+ * round-39-stages report point 2).
+ */
 export interface TimelineState {
   readonly frame: number;
   /** The random streams' states, one per source (`crit`…), all from TimelineOptions.seed: a draw advances its own stream only. */
