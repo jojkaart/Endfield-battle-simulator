@@ -1093,7 +1093,7 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
   const awayEdge = readingOf(c.replay.assume, "enemy-away") === "absent" ? 0 : AWAY_EDGE_MS;
   // In a fight read per target, a kill gap with targets left (targets.ts gapsWithTargetsLeft) too, KILL_EDGE_MS inside
   // its ends: the replay's enemy stays there for the debuffs its landings apply, but no landing of it dealt damage.
-  const keptGaps = keepsKillGaps(fx, c.replay.assume) ? gapsWithTargetsLeft(fx, killGaps(fx)) : [];
+  const keptGaps = keepsKillGaps(fx, c.replay.assume) ? gapsWithTargetsLeft(fx, killGaps(fx), c.replay.targets?.assignment) : [];
   // Against number-shielded targets, the landings the replay put on a shielded one are left out (shielded-targets).
   const shielded = shieldedTargets(fx, c.replay.assume) !== null;
   // Before the fight opens (replay assumption fight-opening `absent`): no landing there dealt damage.
