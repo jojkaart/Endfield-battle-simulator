@@ -3,7 +3,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { checkLog, engineHits, engineReport, logBuffReplay, readLogFixture, recordView } from "@efsim/logs";
+import { checkLog, engineHits, engineReport, hasRecordingKit, logBuffReplay, readLogFixture, recordRows, recordSummaryLines, recordView } from "@efsim/logs";
 import { ROOT } from "./logverdicts.ts";
 
 describe("zmdlogs record", () => {
@@ -29,5 +29,23 @@ describe("zmdlogs record", () => {
     const first = values.find((v) => Math.abs(v.t - 27_110) < 50);
     expect(first).toBeDefined();
     expect((first?.counted ?? 0) / (first?.own ?? 1)).toBeLessThan(0.6);
+  });
+});
+
+// Round 42 (the round-41-si-record report point 1): every recorded burst as a row, the logged hit's own landing.
+describe("zmdlogs record --summary / --json (recordRows)", () => {
+  it("gives c3c7's three bursts with the log's record, the landing of the logged hit itself and the totals' value", () => {
+    const data = loadGameData();
+    const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-c3c735dbb022.json"));
+    expect(hasRecordingKit(data, fx)).toBe(true);
+    const rows = recordRows(data, fx);
+    expect(rows.map((r) => r.t)).toEqual([33_733, 62_504, 100_084].map((t) => expect.closeTo(t, -2)));
+    const r = rows[1];
+    expect(r).toMatchObject({ fixture: "c3c7", operator: "chr_0036_jsspsi", logged: 20_256, record: { value: 20_259, from: 41_084, hits: 114 } });
+    expect(r?.landing?.t).toBe((r?.t ?? 0) + (r?.dt ?? NaN));
+    expect(r?.counted).toBeGreaterThan(0);
+    const lines = recordSummaryLines(data, rows);
+    expect(lines[1]).toMatch(/^ {2}c3c7 +33\.73 s Si: logged 297,885; the log's record 297,887 \(19\.73–32\.34 s, 1397 ms before, 63 hits\); the replay's landing [\d,]+ at 33\.73 s \(dt [+-]\d+ ms\); totals [\d,]+ \([+-][\d.]+%\)$/);
+    expect(lines.at(-1)).toMatch(/of 3 counted bursts off the logged value by more than 1%/);
   });
 });
