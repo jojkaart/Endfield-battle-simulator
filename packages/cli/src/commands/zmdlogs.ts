@@ -41,7 +41,6 @@ import {
   findScalesReport,
   formatReactionCheck,
   assumedCliReport,
-  boundariesCliReport,
   importBattle,
   offsetsReport,
   operatorNamed,
@@ -259,12 +258,7 @@ ${usageOf("stagger")}${usageOf("differences")}${usageOf("groups")}  efsim zmdlog
                                           first fitting reading): by kind, kind set, event and kind, folded label
                                           (default: every development log with it; cached as hits; --workers n)
                 [--kind <set>]            The hits of one kind set (crit, boundary+logListing, …); --top n rows
-  efsim zmdlogs boundaries <fixture…|--all>  Kit buffs listed at a hit's boundary (the log can't say whether they
-                                          applied): per kit buff and side (the run's start or its end), how many
-                                          hits read with it, without it, both, neither: a boundary rule's base rate
-                                          before a measure (cached as hits; --operator: their hits; --workers n)
-                [--kit-buff <regex>]      Only the kit buffs (owner:id) matching
-The log itself (query.ts; no replay of buffs; every view takes ids such as 0c14 and operators by name):
+${usageOf("boundaries")}The log itself (query.ts; no replay of buffs; every view takes ids such as 0c14 and operators by name):
   efsim zmdlogs instances <fixture>       Every real cast as the log means it (loggedSkillInstances): placed from its
                                           hits (combos log no cast event), with the log's cast events of it (an
                                           ultimate's repeat every ~3.5 s), or a cast event alone with no hit of it
@@ -557,10 +551,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       if (args.length !== 2 || !arg) throw new Error("zmdlogs totals takes one fixture file (--operator op, --top n, --by event|crit, --kinds, --assume id=reading), or several / --all for the table of every fight (--workers n, --kinds)");
       if (values.by !== undefined && values.by !== "event" && values.by !== "crit") throw new Error("zmdlogs totals --by takes event or crit");
       return totalsView(data(), readDevFixture(arg), { operators, ...top, assume, byEvent: values.by === "event", byCrit: values.by === "crit", kinds: values.kinds });
-    }
-    if (sub === "boundaries") {
-      if (values["kit-buff"].length > 1) throw new Error("zmdlogs boundaries takes one --kit-buff <regex>");
-      return boundariesCliReport(data, selection, { workers: values.workers, operators, ...(values["kit-buff"][0] !== undefined ? { kitBuff: new RegExp(values["kit-buff"][0]) } : {}), cache: !values["no-cache"], assume, progress });
     }
     if (sub === "assumed") {
       if (values.operator.length !== 1) throw new Error("zmdlogs assumed takes one --operator <op> (an id, its name or part of the id) and optional fixtures (--kind <set>, --top n)");
