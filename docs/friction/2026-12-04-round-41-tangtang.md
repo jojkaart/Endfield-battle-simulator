@@ -21,7 +21,7 @@ result never mixes two snapshots.
 **Why it helps.** A placement or kit agent often finds its next fix while reading the first measure's queue lines.
 The lock is the round's scarcest resource (round 36's 1585 min of waits).
 
-**Files:** scripts/measure.ts, scripts/with-lock.ts, scripts/testlock.ts (the ticket store).
+- **Files:** scripts/measure.ts, scripts/with-lock.ts, scripts/testlock.ts (the ticket store).
 
 ## 2. A new join rule in placeWith has to negate a 200-character condition
 
@@ -41,7 +41,7 @@ worldToCome || paced)`. I copied that negated sub-expression into `seriesRest`, 
 **Why it helps.** A new rule becomes one entry. Its order against the others is explicit. Its "why not" lines come
 for free, and `--split hunks` keeps one hunk per rule.
 
-**Files:** packages/logs/src/logcasts.ts (placeWith stage 3), packages/logs/src/placementwords.ts,
+- **Files:** packages/logs/src/logcasts.ts (placeWith stage 3), packages/logs/src/placementwords.ts,
 packages/logs/src/twins.ts (the pattern to copy).
 
 ## 3. A placement rule's reach over other operators: the check exists, but I found it last
@@ -62,7 +62,7 @@ a measure".
 **Why it helps.** It takes a minute and needs no lock. A false positive found before the measure saves a queue wait
 (point 1).
 
-**Files:** CLAUDE.md.
+- **Files:** CLAUDE.md.
 
 ## What worked well
 
