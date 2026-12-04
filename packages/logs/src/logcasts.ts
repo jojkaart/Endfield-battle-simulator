@@ -1629,6 +1629,7 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
           if (!cur?.slots || used || pressed) return false;
           const rest = cur.slots.slice(cur.index + 1);
           if (rest.length === 0 || !rest.every((x) => x.hits.every((k) => k.detached === true))) return false;
+          if (!fitsNextSlot(cur, h, critFactor, groups.find((x) => x.id === cur.cast.group))) return false;
           const o = openChoice();
           if (o.late || !o.choice) return false;
           const g = o.choice.g;
@@ -1878,6 +1879,31 @@ function keptByValue(
   if (theirs.some((m) => m === undefined)) return false;
   const intervals = (theirs as (readonly (readonly [number, number])[])[]).flat();
   return rs.every((r) => xs.every((x) => intervals.every(([lo, hi]) => r * x < lo / VALUE_TOLERANCE || r * x > hi * VALUE_TOLERANCE)));
+}
+
+/**
+ * Whether a landing `h`'s value fits its open cast's next slot: against the cast's last landing (crits taken out:
+ * critFree), the next slot's multiplier by the current slot's within VALUE_TOLERANCE, as keptByValue's first test; true
+ * where either slot has no single multiplier per hit (the value can't tell). The series-remainder join asks it
+ * (placeWith): 63398339803e 31.62 s, Laevatain's Magma Fragment explosion (20,366, ×11 the 1,842 tick before it) is a
+ * new battle skill's first landing, not her 22.31 s cast's eighth tick. split:series-remainder
+ */
+function fitsNextSlot(
+  cur: { readonly last: LogHit; readonly index: number; readonly slots: readonly Slot[] | null },
+  h: LogHit,
+  critFactor: number,
+  own: Group | undefined,
+): boolean {
+  const here = cur.slots?.[cur.index];
+  const next = cur.slots?.[cur.index + 1];
+  if (!own || !here || !next) return true;
+  const points = (s: Slot) => s.hits.map((k) => multipliersOf(own, k));
+  const [a, b] = [points(here), points(next)];
+  if ([...a, ...b].some((m) => m === undefined || m.some(([lo, hi]) => lo !== hi))) return true;
+  const [xs, ys] = [(a as (readonly (readonly [number, number])[])[]).flat().map(([v]) => v), (b as (readonly (readonly [number, number])[])[]).flat().map(([v]) => v)];
+  const rs = critFree(h, critFactor).flatMap((v) => critFree(cur.last, critFactor).map((w) => v / w)).filter((r) => Number.isFinite(r) && r > 0);
+  const tolerance = Math.log(VALUE_TOLERANCE);
+  return rs.some((r) => xs.some((x) => ys.some((y) => Math.abs(Math.log((r * x) / y)) <= tolerance)));
 }
 
 /** How much better (ms, summed over the landings) a realigned ultimate's slots must fit than the turn order (realignUltimates). */
