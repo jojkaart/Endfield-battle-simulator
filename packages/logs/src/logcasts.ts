@@ -5,7 +5,7 @@
 // hit. The reaction replay applies the landing's own applications (L1) and
 // the casts' time stops (L5); the log check counts Link sources (L3).
 
-import { Attr, computeStats, cutAtResets, effectiveKit, evalContext, evaluate, FPS, hitAvailable, hitDecorations, loggedDelay, parseReactionEvent, pathElapsed, pathSlowdowns, pathTwin, skillParam, skillValue, triggerSkillId, allActions, type Build, type HitDecoration, type GameData, type KitHit, type OperatorKit, type Predicate, readingOf, type Readings, type SkillTiming, type SkillType, type StatPanel } from "@efsim/engine";
+import { Attr, COMBO_CURVE, computeStats, cutAtResets, effectiveKit, evalContext, evaluate, FPS, hitAvailable, hitDecorations, loggedDelay, operatorHeldStops, parseReactionEvent, pathElapsed, pathSlowdowns, pathTwin, skillParam, skillValue, triggerSkillId, allActions, type Build, type HitDecoration, type GameData, type KitHit, type OperatorKit, type Predicate, readingOf, type Readings, type SkillTiming, type SkillType, type StatPanel } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { pairCasts } from "./castpairs.ts";
 import { breakStops } from "./holds.ts";
@@ -1293,6 +1293,9 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
     if (groups.length === 0) continue;
     const mine = sorted.filter((h) => h.operator === build.operator);
     const others = stops.filter((x) => x.operator !== build.operator);
+    // Their combos as they hold this operator under engine assumption combo-operator-hold (clock.ts operatorHeldStops,
+    // the timeline's extra-frames rule): a new cast's held start reads them (newCastStart). `others` itself under `none`.
+    const heldOthers = operatorHeldStops(others, readingOf(assume, "combo-operator-hold"), (s) => s.kind === "combo", (s) => (data.skills[s.skillId]?.timing?.slowdowns.some((d) => d.curve === COMBO_CURVE) ? COMBO_CURVE : undefined));
     // In a fight read per target, the log's hits of one landing on its targets (targets.ts batchTargets): the crit factor
     // that tells one target's crit from another target's non-crit.
     const several = readsTargets(fx, assume);
@@ -1350,7 +1353,7 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
       const timing = data.skills[g.skillId]?.timing;
       const frame = first ? pressedFrame(g, first.frame) : 0;
       const fromEvent = g.kind === "ultimate" && first && first.hits.every((x) => x.travels || x.detached || x.landedCount !== undefined) ? eventStopStart(timing, build.operator, h.t, frame, others, eventsOf(g), sorted, !first.hits.every((x) => x.travels)) : null;
-      return fromEvent !== null ? { start: fromEvent, fromEvent: true } : newCastStart(h.t, first ? (g.kind === null ? frame : ownStopLoggedFrame(timing, first.hits, first.frame) - (first.frame - frame)) : 0, g.kind === "combo" ? others.filter((x) => x.kind !== "combo") : others, eventsOf(g), breaks);
+      return fromEvent !== null ? { start: fromEvent, fromEvent: true } : newCastStart(h.t, first ? (g.kind === null ? frame : ownStopLoggedFrame(timing, first.hits, first.frame) - (first.frame - frame)) : 0, g.kind === "combo" ? heldOthers.filter((x) => x.kind !== "combo") : heldOthers, eventsOf(g), breaks);
     };
     /** One pass over the operator's logged hits; `starts` (by skill) picks among groups sharing a key. */
     const pass = (starts: ReadonlyMap<string, readonly number[]> | null) => {

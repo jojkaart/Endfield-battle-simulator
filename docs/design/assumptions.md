@@ -598,7 +598,10 @@ withCurveReading). Simulations read it too.
 Across a combo's stop an operator's own cast runs late by about 140 ms (4.2 frames) a combo, the enemy's ticks by 57
 ms (1.7 frames), bursts 181 ms (docs/open-problems.md "The enemy's clock"); the operators' excess sits in the stop's
 first half, not after its end nor before its start (scripts/probes/combo-hold/edges.ts). Simulations read it too
-(timeline/clock.ts slowDown).
+(timeline/clock.ts slowDown), and since round 36 of the friction rounds the log placement's held starts (logcasts.ts
+placeWith, clock.ts operatorHeldStops: the same extra-frames rule, comboExtraHold): the readings' measures below are
+from before, when a variant moved only the replay's clocks (db87's 41.04 s Laevatain press, logged at 40.78 s, places
+at 40.90 s under `4f` and `plateau-0.7`, 40.78 s under `flat`).
 
 - `3f`: measured 2026-11-26 against `none`: verified plain 78.0 → 77.4%, development 69.0%, hold-out 80.6 → 80.5%,
   earlier pending 67.3 → 66.4%

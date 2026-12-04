@@ -265,6 +265,7 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
       "plateau-0.5": "the same to 50% (about 1.2 frames more on a 24-frame combo)",
       flat: "the operators held at 0.01 for the whole combo slow-down (the world's curve unchanged)",
     },
+    checkReaders: ["logcasts.ts placeWith"],
   },
   {
     id: "trigger-cooldowns",
