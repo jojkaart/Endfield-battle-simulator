@@ -4,12 +4,7 @@
 // edits file is written with the Write tool, so its text never passes through a shell: backticks, `$`, quotes and
 // newlines are taken as they are.
 //
-// Usage: node scripts/edit.ts <edits file> [--dry-run]
-//        node scripts/edit.ts <edits file> --status   per block whether the tree has it: `applied` (its new text there,
-//                                                    its old text gone, or inside the new), `pending` (its old text
-//                                                    there as it needs), or `neither`; nothing written (round 40, the
-//                                                    round-36-friction-b report point 3: after a restart or a
-//                                                    compaction, which edits files were applied took a diff read)
+// Usage: node scripts/edit.ts <edits file> [--dry-run | --status]
 //
 // The edits file: a `@@@ <path>` line names the file (relative to the repository root, or absolute) for the blocks
 // after it; each block replaces one exact text with another:
@@ -40,6 +35,11 @@
 // An edits file never applied to the tree (round 35, the round-37-stage report point 2: a held-back change in another
 // agent's files): `npm run measure -- --variant-edits <file>` (or `--patch-edits <file>`) measures it as a diff over the
 // code measured, and `node scripts/tried.ts new <slug> --edits <file>` keeps it as a diff over HEAD (editsDiff).
+//
+// After a restart or a summary-continued session (round 40, the round-36-friction-b report point 3: which edits files
+// were applied took a diff read):
+//   --status   per block whether the tree has it: `applied` (its new text there, its old text gone or inside the
+//              new), `pending` (its old text there as it needs) or `neither`; nothing written (editStatus)
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
