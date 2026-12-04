@@ -60,7 +60,7 @@ export function ultimateEventRead(data: GameData | undefined, lc: { readonly t: 
   // 7.61–9.11 s a press would hold; her Amp, frame 58, listed from 8.61 s, came 9.93 s from the press, 1.32 s late, and
   // the shot and its burst at 9.86 s read ×1.40 low without it).
   const coverEnd = Math.max(...covering.map((x) => ((x.start + x.scales.length) * 1000) / FPS));
-  const overHit = hits.find((h) => h.operator !== lc.operator && h.t > coverEnd + EDGE_MS && h.t < lc.t + length - EDGE_MS);
+  const overHit = hits.find((h) => h.operator !== lc.operator && h.t > Math.max(coverEnd, lc.t) + EDGE_MS && h.t < lc.t + length - EDGE_MS);
   const coverStart = Math.min(...covering.map((x) => x.start));
   if (overHit) return { start: Math.max(Math.round(from), Math.round(((coverStart + 1) * 1000) / FPS)), rule: `inside another operator's stop that covers half of its own, a press there would stop the world over another's hit at ${(overHit.t / 1000).toFixed(2)} s: at its stop's end, pressed inside that stop` };
   return at("inside another operator's stop that covers half of its own: its event is its press");
