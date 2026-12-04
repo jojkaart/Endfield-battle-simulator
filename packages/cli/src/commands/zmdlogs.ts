@@ -38,7 +38,6 @@ import {
   checkReactions,
   castsReport,
   checkReport,
-  differencesCliReport,
   findScalesReport,
   formatReactionCheck,
   groupsCliReport,
@@ -257,14 +256,7 @@ ${usageOf("stops")}  efsim zmdlogs totals <fixture>          The simulated total
                 [--several]               With --side: the several-target fights' own ranking instead (their row)
                 [--skip <id|stage|several>,…]  Leave these fights out of the table, --kinds and --json: short ids,
                                           every stage fight, every fight against several targets under one id
-${usageOf("stagger")}  efsim zmdlogs differences <fixture…|--all>  Where the log's listing and the replay disagree (a kit buff,
-                                          Stagger), grouped, with the logged value ÷ the engine's reading per group:
-                                          does the damage side with the log or the replay?
-                [--what <regex>] [--hits] Only differences about this; each hit too. --operator, --event, --workers n,
-                                          --fixtures-from, --no-cache as hits
-                [--clusters]              Each group's ratios in clusters (×1.023 n=26, ×1.085 n=21, …): equal steps
-                                          are a layered buff the log lists once (with --operator: one operator's)
-  efsim zmdlogs groups --operator <op> [fixture…]  An operator's mismatches sorted into causes: team-wide (a
+${usageOf("stagger")}${usageOf("differences")}  efsim zmdlogs groups --operator <op> [fixture…]  An operator's mismatches sorted into causes: team-wide (a
                                           teammate mismatches at the same ratio nearby), no landing, own by skill
                                           event and by what the log and replay disagree on (default: every
                                           development log with it; --verbose each mismatch; --workers n); and
@@ -346,8 +338,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
 
     steps: { type: "string" },
     "trace-stack": { type: "string", multiple: true, default: [] },
-    what: { type: "string" },
-    hits: { type: "boolean", default: false },
     assume: { type: "string", multiple: true, default: [] },
 
     "against-lanes": { type: "boolean", default: false },
@@ -379,7 +369,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     joins: { type: "boolean", default: false },
     "against-holds": { type: "boolean", default: false },
     dropped: { type: "boolean", default: false },
-    clusters: { type: "boolean", default: false },
     side: { type: "string" },
     edges: { type: "boolean", default: false },
     bound: { type: "boolean", default: false },
@@ -476,7 +465,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     // Operators by id, name or part of the id (operatorNamed), in every view.
     const operators = values.operator.map((o) => operatorNamed(data(), o));
     const selection = { named: args.slice(1), all: values.all, ...(values["fixtures-from"] !== undefined ? { fixturesFrom: values["fixtures-from"] } : {}) };
-    const event = values.event !== undefined ? { event: new RegExp(values.event) } : {};
     // A replay per log over --all or many fixtures: the run again under the test lock (viewlock.ts, round 35).
     const lockKind = sub !== undefined ? viewLockKind({ sub, replaying: REPLAYING.has(sub), all: values.all, named: args.length - 1, cache: !values["no-cache"], workers: values.workers }) : null;
     if (sub !== undefined && lockKind) {
@@ -583,7 +571,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       if (values.by !== undefined && values.by !== "event" && values.by !== "crit") throw new Error("zmdlogs totals --by takes event or crit");
       return totalsView(data(), readDevFixture(arg), { operators, ...top, assume, byEvent: values.by === "event", byCrit: values.by === "crit", kinds: values.kinds });
     }
-    if (sub === "differences") return differencesCliReport(data, selection, { workers: values.workers, operators, ...event, ...(values.what !== undefined ? { what: values.what } : {}), hits: values.hits, clusters: values.clusters, cache: !values["no-cache"], assume, progress });
     if (sub === "groups") {
       if (values.operator.length !== 1) throw new Error("zmdlogs groups takes one --operator <op> (an id, its name or part of the id) and optional fixtures");
       return groupsCliReport(data, values.operator[0] as string, selection, { workers: values.workers, verbose: values.verbose, cache: !values["no-cache"], assume, runs: values.runs, ...(values.classes !== undefined ? { classes: values.classes } : {}), ...(values.top !== undefined ? { top: Number(values.top) } : {}), progress });
