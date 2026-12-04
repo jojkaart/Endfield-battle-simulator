@@ -279,7 +279,7 @@
       "blocksEnergy": true,
       "modifiers": [],
       "gameBuff": "buff_chr_0032_lizhiyan_ultimate_skill_listener",
-      "note": "buff_…_ultimate_skill_listener: ChangeSkillAction 10 s (lifeTimeType 2; the buff's own default 30 s isn't assigned). Whether casting ult 2 ends it: test 32."
+      "note": "buff_…_ultimate_skill_listener: ChangeSkillAction 10 s (lifeTimeType 2; the buff's own default 30 s isn't assigned). Casting ult 2 ends it (its FinishBuffAdvanced at frame 0: ult2_ends_arcana; test 32, decided 2026-12-04)."
     },
     {
       "id": "int_amp",
