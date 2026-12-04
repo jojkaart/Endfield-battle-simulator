@@ -367,9 +367,11 @@ interface PressEvidence {
  * not one the kit or the slot reads as another skill); its skill can start then; the first logged hit after its
  * landing comes within INFERRED_PRESS_MS; that hit lists a run of a decided game buff that starts after the hit before
  * the landing; and the replay with the press has an instance of its kit buff applied between the press and that hit,
- * the replay without it none. Null: not made so.
+ * the replay without it none; and no other placed cast of the same operator and skill starts between the press and
+ * that hit (it gives the buff itself: verified dbae's Liino, pressed at 2.95 s and placed at 5.70 s from her landings,
+ * the 5.89 s run hers; made twice once a boss rush's start bar paid the press, round 45). Null: not made so.
  */
-function inferredPress(ctx: TimelineContext, st: TimelineState, c: ReplayedCast, f: number, ev: PressEvidence): { readonly skill: string; readonly why: string } | null {
+function inferredPress(ctx: TimelineContext, st: TimelineState, c: ReplayedCast, f: number, ev: PressEvidence, list: readonly ReplayedCast[]): { readonly skill: string; readonly why: string } | null {
   if (!c.slot || c.leadsTo || c.unseen || c.as || c.shows?.length || c.unlogged) return null;
   const skill = ctx.kits.get(c.operator)?.skills.find((k) => k.skillId === c.skillId);
   const first = Math.min(...(skill?.hits ?? []).flatMap((h) => loggedFrames(h) ?? []));
@@ -385,6 +387,7 @@ function inferredPress(ctx: TimelineContext, st: TimelineState, c: ReplayedCast,
   const candidates = ev.kitIds.filter((k) => fresh.has(k.g));
   if (!candidates.length) return null;
   const to = frameOf(next.t);
+  if (list.some((o) => o !== c && o.operator === c.operator && o.skillId === c.skillId && frameOf(o.start) >= f && frameOf(o.start) <= to)) return null;
   const withIt = advance(ctx, replayCast(ctx, st, c.operator, c.skillId, f, { keepPrevious: true }), to);
   const without = advance(ctx, st, to);
   const gave = (x: TimelineState, k: { owner: string; id: string }) => x.buffs.some((b) => b.owner === k.owner && b.id === k.id && b.appliedAt >= f && b.appliedAt <= to);
@@ -1110,7 +1113,7 @@ export function makeCast(ctx: TimelineContext, st0: TimelineState, c: ReplayedCa
   if (c.expires) return { st: expiredAt(st, c, f), skillId: null, pre, windowCount, why: "not a cast: the log's end of its buff (ReplayedCast.expires)" };
   let chosen: { readonly skill: string | null; readonly why?: string; readonly rule?: MadeRule } = c.unlogged ? { skill: unloggedStep(ctx, st, c.operator, f), why: "no basic-attack step the kit allows then (a cast that hits nothing)" } : replayedSkill(ctx, st, c, f);
   // A hitless press the log's listing shows (engine assumption hitless-presses `inferred`).
-  const inferred = chosen.skill === null && ev ? inferredPress(ctx, st, c, f, ev) : null;
+  const inferred = chosen.skill === null && ev ? inferredPress(ctx, st, c, f, ev, list) : null;
   if (inferred) chosen = inferred;
   const skillId = chosen.skill;
   if (skillId === null) return { st, skillId, pre, windowCount, ...(chosen.why !== undefined ? { why: chosen.why } : {}) };
