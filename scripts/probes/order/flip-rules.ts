@@ -7,16 +7,14 @@
 // Run: node scripts/probes/order/flip-rules.ts <flip-batches output>
 import { readFileSync } from "node:fs";
 import { devFixtures } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
 
 interface Landing { skill: string; hit: string; applies: string[]; projectile: boolean | null; trigger: boolean }
 interface Side { operator: string; id: string; slot: number; landings: Landing[] }
 interface Frame { fixture: string; t: number; s: number; verdict: string; dPlain: number; first: Side; second: Side }
 
 const file = process.argv[2];
-if (file === "--help" || file === "-h") {
-  process.stdout.write(`${readFileSync(new URL(import.meta.url), "utf8").split("\n").filter((l) => l.startsWith("//")).map((l) => l.slice(3)).join("\n")}\n`);
-  process.exit(0);
-}
+if (printHelp(process.argv.slice(2, 3), import.meta.url)) process.exit(0);
 if (!file) throw new Error("usage: node scripts/probes/order/flip-rules.ts <flip-batches output>");
 const frames = readFileSync(file, "utf8").split("\n").filter((l) => l.startsWith("{")).map((l) => JSON.parse(l) as Frame).filter((f) => f.verdict === "replay" || f.verdict === "flipped");
 const has = (s: Side, p: (l: Landing) => boolean) => s.landings.some(p);
