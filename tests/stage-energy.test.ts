@@ -41,6 +41,15 @@ describe("a stage's start energy in the data", () => {
     expect(of("9c0b").energy).toBeDefined();
     expect(of("00ae").energy).toBeUndefined();
   });
+
+  it("verified dbae (a mini boss rush, full from the start): Liino's 2.95 s press isn't inferred beside her 5.70 s placed ultimate", () => {
+    const [d] = devFixtures({ ids: ["dbae"] });
+    if (!d) throw new Error("dbae is a development log");
+    expect(fixtureStartEnergy(data, d.fx)).toBeDefined();
+    const { replay } = logBuffReplay(fixtureData(data, d.fx), d.fx);
+    // replayrun.ts inferredPress: a placed cast of the same skill before the evidence hit gives the buff itself.
+    expect([...replay.inferred.values()].filter((why) => why.includes("liino"))).toEqual([]);
+  });
 });
 
 describe("the Si boss's revival", () => {
