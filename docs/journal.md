@@ -4,9 +4,55 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 278 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 279 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-04: Round 41 several targets: f574's slots, kill twin and other targets' triggers; a consumption per target
+
+**Goal.** Round 41's several-targets leads (base d8505f7, beside the Si's record and Tangtang / Pogranichnik agents):
+(1) f574 (−7.8%, the worst development fight): kill caps, shields or weakness behind the counted values; (2) 6339's
+Combustion on the shielded slug (29.26 s, Laevatain's combo `if` on T5); (3) the batch order's next rule ("forced
+reaction first"), kept only if it beats round 39's consumer rule on the development and hold-out aggregates; (4)
+9c6e's 94.32 s burst on T7, if time allows.
+
+**Done.**
+- **f574: three causes, none a cap or a shield.** Its enemy is Woodcraft Slugs (eny_0129_slwood_hdg033), not the
+  babyents the brief named. (a) A landing's other targets run the before-damage triggers of the statuses it put there
+  (timeline/landing.ts, 28d7d72): 34.69 s, Lifeng's slam's Knock Down on a fresh slug is a first Vulnerable stack, and
+  its turbid_susceptibility, which the log lists from 34.687 s, ran only on the first target (which had a stack). f574
+  −7.8 → −6.2%, plain 72 → 83. (b) A cast's lone landing of a key takes the slot its value fits against the group's
+  other casts (logcasts.ts realignByValue's lone-landing pass, f16b913): Mi Fu's attack 4 on its first slot (×0.35)
+  for the second's. −6.2 → −3.5%. (c) A used-up cast's landing a flush after its last landing's kill, nearer that
+  landing's value than a new cast's first hit's, is the same landing on the next target (twins.ts killLaterRule,
+  7e5f229): 31.75 s, Mi Fu's attack 3 after its final killed a slug. −3.5 → −3.0%.
+- **A consumption per target** (lead 4; landing.ts 68aef6c, enginecheck.ts atItsTarget 21d0bed): a landing on several
+  targets records what its applications consumed on each other target (a delayed hit's damage through
+  PendingHit.deferred.others), and the check reads a twin's hit with its own target's. 9c6e 94.32 s: the Power Shot's
+  burst on the Wanderer without Nature, 89,125 against its twin's 115,862 (the ×1.3 of the consumption), plain; 9c6e
+  +1.6 → +0.8%. e2db −0.2 → −2.6%, an offset undone: the assignment opens a third target at the 32.60 s kill for the
+  Ram it called T1 until then, and the replay's "T2" has no Nature (open-problems).
+- **Forced reaction first: measured, dropped** (lead 3; schedule.ts FIRST_IN_FRAME, ec0525e, the consumer rule the
+  default). The flip probe at d8505f7 (466 frames, 57 decided): forced reaction first right 11, wrong 3. As variants
+  (measure --set): `forced` development plain 86.5 → 86.1%, 9 better / 13 worse (fc63 685 → 574: round 39's fix
+  undone); `forced-consumer` 9 / 11; `consumer-forced` 86.4%, 7 / 8; the hold-outs level each time.
+  docs/tried/2026-12-04-first-in-frame-forced.diff, …-consumer-forced.diff.
+- The order probes answer `--help` (6b09142): flip-batches.ts started a full run on it.
+- Measured, the batch (`--split commits --base d8505f7`): only the several-targets row moved, plain 84.5 → 85.4%,
+  mean |damage error| 3.7 → 3.2%; f574 better, 9c6e better, e2db worse; every other group and the hold-outs unchanged.
+  The scoreboard (docs/accuracy.md): the several-targets row plain 84.5 → 85.4%, mean |damage error| 3.7 → 3.2%,
+  within ±5% 4 → 5, as other kit hit 17 → 14; all but the hold-outs mean |damage error| 1.2 → 1.1%, within ±5% 97 →
+  98. Smoke passed; team-ab: every team's own fight the same as at d8505f7.
+
+**Decisions.** Lead 2 isn't decidable from the local data: the slug number shield's buff (buff_common_eny_numshield)
+has a −9999 ProdCalcZone damage modifier and seven applyTags whose meaning is in
+Json/GameplayConfig/GameplayTagPredefineTable and ForbidByGameplayTagTable (not fetched). The per-target consumption
+is kept with e2db's loss: 9c6e's two bursts are the mechanism's direct evidence (each target's value its own arrow's),
+and e2db's loss is the assignment's third target (T1 350,773 with no kill, then T2 from the kill on, one Ram).
+`fromStart` on e2db would fix it (+2.1%) but costs aff7 plain 270 → 148, so it isn't the rule; not kept.
+
+**Dead ends.** e2db/aff7 `fromStart` (above). Chen's f574 hits ×0.94 from 39.9 s: the replay holds Slashing Edge and
+Æthertech layers the listing doesn't show; `clock --by-damage` decides no end (open-problems).
 
 ## 2026-12-04: Round 41: Si's record (e82d's final, the combo excess by cast kind)
 
@@ -374,57 +420,3 @@ Every change had to be behaviour-preserving.
 - the fight-opening `damage` reading;
 - the combo-operator-hold readings now that the placement reads them;
 - a "logged press" window rule over CastSkillOptions.pressedAt.
-
-## 2026-12-03: Round 38 combo window element: the same-instant rule adopted, Tower 25's late combo pairs
-
-**Goal:** round 38's combo window element agent (base 778220a). Lead 1: adopt round 37's held-back rule for engine
-assumption `window-reaction`. It is "a reaction at the press's own instant gives Arcane's WILL touch the infliction
-it consumed". Look for the instant's tolerance in the game, not in the placement. Lead 2: what remains of 6271's
-worsening and fc63's mismatches, and Tangtang's combo pairs 1.7–2.0 s apart.
-
-**Done:**
-- **`press` the default, with the same-instant rule.** casting.ts `SAME_INSTANT_FRAMES` = 10. actions.ts openCombo
-  keeps the consumed infliction's source beside a reaction's applied element (the comboWindow's `consumedSource`).
-  The tolerance read from the placed casts: the 17 presses whose window a reaction opened or refreshed last.
-  - Consumed: 1–9 frames after the reaction (e30b 5, 6a02 8, beff 9).
-  - Applied: 17–42 frames after it (fc63 17, e82d 21, 3f78 23/24, …, c28e 34).
-  - Against the rule: only 2495 (1 frame, a Solidification, the log's element its applied one).
-- **Scoreboard** (docs/accuracy.md, after merging main c0e561e with round 38's stages agent):
-  - Development: plain 85.0 → 86.1%, mismatch 3.5 → 3.3%, mean |damage error| 1.3 → 1.0%, as other kit hit 82 → 80.
-    5 better (1cd1, 543f, beff, c28e +4.9 → +1.1%, e30b −9.1 → −0.5%), 1 worse (6271 1.8 → 2.1%), 1 mixed (fc63:
-    mismatch 180 → 91, total 3.8 → 4.0%).
-  - Hold-out: plain 76.1 → 75.9%, mismatch 8.9 → 8.8%, mean |damage error| 4.0 → 3.6%. 2 better, 0 worse, 2 mixed.
-- Smoke passed after one regenerated snapshot: the example estella-si-akekuri-arcane-zero, Arcane +0.7%.
-- team-ab (`--base 778220a`), identity check: only estella-si-akekuri-arcane's fights differ (full and zero
-  simulate, zero's rules seed); typhoeus-arcane-liino-perlica is the same throughout. Its 32 seeds:
-  sustained DPS 54,241 → 54,217 (−0.04%, sd 1,631) full and 53,162 unchanged zero; the zero scenario's 60 s timeline
-  37,821 → 37,843 (+0.06%).
-- premerge's one failure (tests/world-clock.test.ts, fc63's series): under `press` fc63 places 0.52 s more hidden
-  holds (Lizhiyan's Corrosion ramp 80.40–95.14 s, 6 replay steps against the log's 7: the 84.13 s order), so the
-  series' held span is 4.26 s against a 0.2 bound set at 4.19. Bound 0.3, with the cause noted.
-- Tests:
-  - tests/buffreplay-fixtures.test.ts: e30b's Cryst and c28e's natural burst under the default; 2495 kept as the
-    one log against the rule.
-  - tests/combo-windows.test.ts: the press lines.
-- Docs: in-game test 33's notes (still ready, two screen cases), docs/design/assumptions.md.
-- **6271:** the 94.87 s press finds its window shut (the Tower 25 COOLDOWN, 0.67 s) and reads Kay's 94.28 s
-  Corrosion's Nature. That gives a replay-only Solidification at 100.73 s, where `consumed` gave a replay-only Cryo
-  burst at 105.03 s. `hits --against` moves no logged hit there: replay-only landings only.
-- **fc63:** what's left is Solemn Phalanx's WILL burst buff, replay-only on 128 hits, from a replay-only Nature burst
-  at 88.53 s. The replay lands Arcane's ultimate array before Typhoeus's power shot at 84.13 s; the log has the shot
-  consume first. That is the same-ms order question, outside this round's files.
-- **Tangtang's pairs:** not hers. Her combo has one charge (maxChargeTime 1), and nothing in the data resets it. The
-  six Tower 25 logs' COOLDOWN pairs are three operators', late in their fights: the stage's combo cooldown reduction
-  at many layers.
-
-**Decisions:**
-- The 10-frame rule over two others (docs/tried/2026-12-03-window-reaction-refresh-or-logged-press.diff):
-  - The logged press's ms: fails 6a02, pressed 510 ms after its Corrosion with the touch consumed.
-  - A refresh rule: fails 2495 too, and one hold-out worse.
-- Tower 25's reduction read as a length multiplier (1 − 0.04 n) moves no development log and one hold-out worse.
-  Dropped (docs/tried/2026-12-03-tower25-cd-reduction-length.diff); resources.ts is the stages agent's file anyway.
-
-**Problems:**
-- The test lock's queue: team-ab waited over half an hour behind the other agents' suites.
-- No logged press time on a replayed cast, so the logged-press variant needed its own plumbing.
-- `hits --against` reports 0 changed hits when only replay-only landings move (6271).

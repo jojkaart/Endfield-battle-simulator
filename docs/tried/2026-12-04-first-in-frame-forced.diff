@@ -1,0 +1,36 @@
+first in frame forced (2026-12-04): an operator whose landing forces a reaction goes first in a frame's hits, in place of round 39's consumer.
+
+Base: 6b09142bece2b2c6e67a878663163f2c2250a750
+
+What it does: schedule.ts FIRST_IN_FRAME `forced` (consumerOperators' tier from what the operator's hits in that frame
+do: a forced reaction first, every other operator by ID). Round 41 several targets, lead 3. Its evidence: the flip
+probe at d8505f7 (scripts/probes/order/flip-batches.ts then flip-rules.ts, 466 frames, 57 decided): "forced reaction
+first" right 11, wrong 3, abstaining 43; "projectile first" right 10, wrong 1; the consumer rule's residue right 1,
+wrong 3.
+
+Measured (measure --variant at ec0525e, against the same code under `consumer`): development plain 86.5 → 86.1%,
+mismatch 3.1 → 3.3%, mean |damage error| 0.9 → 1.0%, 9 better / 13 worse (fc63 plain 685 → 574, mismatch 16 → 91:
+round 39's Power Shot against Arcane's array undone; 00ae 731 → 709); hold-out plain 75.9 → 75.9%, mismatch 8.8 →
+8.7%, mean |damage error| 3.5 → 3.6%, 5 better / 5 worse. The two-tier orders: `forced-consumer` development 86.5 →
+86.1%, 9 / 11, hold-out 3.5 → 3.5%, 5 / 4 (not kept as a diff: the same constant, value "forced-consumer");
+`consumer-forced` docs/tried/2026-12-04-first-in-frame-consumer-forced.diff.
+
+Why dropped: worse on development, no better on the hold-outs. The probe's 14 decided frames are one-at-a-time flips;
+as a static rule forced-first moves every frame where a forced reaction meets a consumer or an inflicter. What would
+make it work: a rule that keeps round 39's consumer first where a consumer meets a forced reaction (fc63's loss is
+there) and orders a forced reaction only against a plain inflicter; consumer-forced is that order and still measured
+worse on development (7 / 8), so the probe's forced frames (most of them Perlica's projectile electrification, which
+"projectile first" decides as well) don't generalise as a rule by what the hit does.
+
+diff --git a/packages/engine/src/timeline/schedule.ts b/packages/engine/src/timeline/schedule.ts
+--- a/packages/engine/src/timeline/schedule.ts
++++ b/packages/engine/src/timeline/schedule.ts
+@@ -59,7 +59,7 @@
+  * `forced-consumer` and `consumer-forced`, both in two tiers, the first named first. Round 41 measured the others as
+  * variants (docs/tried/).
+  */
+-export const FIRST_IN_FRAME: "consumer" | "forced" | "forced-consumer" | "consumer-forced" = "consumer";
++export const FIRST_IN_FRAME: "consumer" | "forced" | "forced-consumer" | "consumer-forced" = "forced";
+ 
+ /** What a hit does that FIRST_IN_FRAME reads: consumes an infliction (bit 1), forces a reaction (bit 2). */
+ type HitOrderKind = number;

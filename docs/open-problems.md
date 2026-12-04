@@ -130,6 +130,59 @@ Journal: docs/journal/2026-12-04-08-round-41-tangtang-a-detached-series-remainde
   **Still possible:** the ultimate's stop starting at its press (a placement of the ultimate's start, the hold
   agents' files), the burst held by it; then 0.75 s after the world resumes is still unexplained.
 
+## Several targets, round 41: f574's slots, kill twin and other target's triggers; a consumption per target (2026-12-04)
+
+Base d8505f7; the six several-targets fights. Journal:
+docs/journal/2026-12-04-10-round-41-several-targets-f574-s-slots-kill-twin-and-other.md.
+
+- **f574 (−7.8%, the worst development fight): three causes fixed.** Its enemy is Woodcraft Slugs
+  (eny_0129_slwood_hdg033, Hard 33's "Critters That Dig: Agony"), not the babyents the brief named (`efsim gamedata
+  enemy f574`). Not a kill cap, shield or weakness behind the counted values: the counted values side with the log
+  wherever the replay's cast and buffs are right. (1) 34.69 s, Lifeng's battle-skill slam on two slugs: its Knock Down
+  on the fresh slug is a first Vulnerable stack, whose before-damage turbid_susceptibility the game ran there (the log
+  lists his Physical Susceptibility and his set's DMG Dealt from 34.687 s); the replay ran before-damage triggers only
+  on the first target (landing.ts, the other targets' loop). (2) Mi Fu's lone attack-4 landing on its cast's wrong slot
+  (a cast whose key lands once: logcasts.ts realignByValue's lone-landing pass, the slot its value fits against the
+  group's other casts' units). (3) 31.75 s, Mi Fu's attack 3 a flush after its final's kill on the next slug: a twin
+  (twins.ts killLaterRule). f574 at ec0525e: plain 72 → 85, mismatch 25 → 23, damage −7.8 → −3.0%.
+- **9c6e 94.32 s Typhoeus's burst on T7 (+26.7k): fixed.** Her Power Shot's arrow found Nature on one Wanderer and none
+  on the other; each target's burst takes its own arrow's consumption (LandedHit.otherTargets `consumed`, read by
+  enginecheck.ts atItsTarget): both bursts plain, 9c6e damage +1.6 → +0.8%. It costs e2db −0.2 → −2.6% (plain 200 →
+  199), an offset undone: the 32.33 s Power Shot's arrow hit both Rams (logged on T0 and T1), and its bursts are logged
+  at 32.60 s on T0 (the kill, capped) and at 32.73 s with the consumption's ×1.3 (167,325) on the target the assignment
+  calls T2, a third target it opened at the kill (Arcane's 32.60 s attack-4 hits fit no live target's units) for the
+  Ram it called T1 until 32.58 s (T1 350,773 with no kill, then T2 from 32.60 s to its 33.88 s kill, 452,273). The
+  replay's T2 has no Nature, so its burst reads without the bonus; until now it read T0's consumption.
+- **The batch order's next rule (forced reaction first): measured, dropped.** The flip probe at d8505f7 (466 frames, 57
+  decided): forced reaction first right 11, wrong 3; as FIRST_IN_FRAME variants each was worse on the development logs
+  and level on the hold-outs (docs/tried/2026-12-04-first-in-frame-forced.diff, …-consumer-forced.diff).
+
+**Ruled out:** f574's error as a kill cap or a number shield behind the counted values (above: each fixed part was a
+placement or a trigger); a static forced-reaction tier in a frame's order (above).
+
+**Still possible:**
+- f574 22.03 s, Chen's combo and its Lift on T1 ×1.209 / ×1.101 above the replay (fallback): Shadowless (P1, DMG Dealt
+  +0.2 below half HP) read per target would give about ×1.107 (replayrun.ts loggedEnemyHp is one HP fraction for the
+  fight); the rest (×1.09) unexplained.
+- f574 35.68 s, Chen's combo on the slug its Lift kills: ×1.3 on the breaking hit (Stagger read at the break) against
+  4,348 on the other (capped).
+- f574 30.71 s, Lifeng's ultimate entity and talent 2 on T4 ×1.30: unexplained (the check drops his Physical
+  Susceptibility there, the listing thins out).
+- f574 33.30–42.84 s, Chen's hits ×0.98 then ×0.94: the replay holds Slashing Edge 3–4 layers and Æthertech 4 where the
+  listing has none (`zmdlogs hits f574 --layers chr_0005_chen:slashing_edge`: implied 2.6–2.9; `suit_poise01.dmg`:
+  implied 2.4–3.5); `clock --kit-buff … --by-damage` decides no end (the layers' refresh, in-game test 62).
+- e2db's third target at the 32.60 s kill (above): the assignment opens a target for Arcane's attack-4 hits that fit
+  no live target's units (T1 read without wpn_funnel_0016's will_burst and will_susc from its earlier hits). Ruled
+  out as a fixture field: `fromStart` (no more than two targets in all, the stage's two Rams) gives e2db plain 199 →
+  203, −2.6 → +2.1%, but aff7 plain 270 → 148 (scratch measure --logs aff7,e2db, round 41), so it isn't the rule.
+  Next: why T1's units were decided off (`zmdlogs targets e2db`, `casts --choices`), an assignment that searches.
+- f574's assignment: each slug's sum against `severalTargets.hp` (132,072) is off for several targets; it hardly moves
+  the counted values, but could constrain the assignment (targets.ts assignTargets reads no HP).
+- 6339 29.26 s Laevatain's combo `if` on T5 (lead 2, unchanged): the slug number shield's
+  buff_common_eny_numshield has a −9999 ProdCalcZone modifier and 7 applyTags whose meaning the local data doesn't
+  give: which statuses a shielded slug takes needs `Json/GameplayConfig/GameplayTagPredefineTable*` and
+  `Json/GameplayConfig/ForbidByGameplayTagTable*` (not fetched; `node scripts/data-ls.ts --show <path> --local`).
+
 ## Several targets, round 38: Power Shots without a burst, recorded bursts on two slugs, the per-hit whiff test (2026-12-03)
 
 Base 778220a; the six several-targets fights (6339, 7b54, 9c6e, f574, aff7, e2db). Journal:
@@ -189,9 +242,7 @@ the 24.81 s hitless press is Move 2, which pulls the Inksoul anyway, and 6339's 
   3.96 → 2.14%, damage +0.3 → +1.6%: an offset undone, the low hits had offset the 94.32 s burst on T7 (counted
   115,862, logged 89,125, ×1/1.3: its arrow's ×1.3 when it consumed a Nature stack, which T7 didn't have and T8 did;
   per-target consumption, still possible) and Ardelia's 75.10 s bomb (+6.0k).
-- 9c6e 94.32 s Typhoeus's burst on T7 (+26.7k, 0.8% of the fight): its ×1.3 consumption bonus (enchence_burst_damage_rate)
-  on a target without Nature. The replay keeps one enemy's infliction stacks; a consumption per target it reached is
-  not built (the per-target replay reads statuses, not inflictions).
+- Fixed: 9c6e 94.32 s Typhoeus's burst on T7, a consumption per target (round 41 several targets above).
 - The replay's Signs short of 8 at 9c6e's 53.47 s combo (7) and 543f's 43.17 s (7): fractional arrows (543f 46.73 s:
   replay plain shot, log Power Shot). Round 39's landed shots moved only 9c6e's 77.70 s (6 → 8).
 - aff7 / e2db: the assignment puts the first Ram's early hits (T0, 2.75–44.72 s, no kill) apart from the second's

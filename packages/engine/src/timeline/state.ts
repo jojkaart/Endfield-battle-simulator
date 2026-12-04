@@ -294,7 +294,7 @@ export interface PendingHit extends ScheduledHeader {
   /** A replayed landing's reference (replayCast `landings`): its LandedHit carries it, with the facts it was computed on. */
   readonly ref?: string;
   /** A delayed hit's damage (KitHit.enemyDelay), due on the enemy's clock: what its landing consumed, which the damage reads. */
-  readonly deferred?: { readonly consumed: number };
+  readonly deferred?: { readonly consumed: number; readonly others?: readonly { readonly target: number; readonly consumed: number }[] };
   /** A replayed delayed hit (KitHit.enemyDelay): its damage's logged frame, where the damage is pinned. */
   readonly damageFrame?: number;
   /** A landing of a random landed count (KitHit.landedCount) at its expected count: the cast's planned landings of the hit, L (its damage and Stagger × E[N] / L). */
@@ -444,9 +444,11 @@ export interface LandedHit extends HitDamage {
   readonly target?: number;
   /**
    * With TimelineScenario.landingTargets: a kit hit's other targets (a landing logged on several), each with its
-   * statuses before the hit's applications (record only: the log check reads a twin's hit on one of them at them).
+   * statuses before the hit's applications (record only: the log check reads a twin's hit on one of them at them) and
+   * the infliction stacks the hit consumed there (its own, not the first target's: a Power Shot's burst on a target
+   * without Nature lacks the consumption bonus; round 41, pending/zmdlogs-9c6e97486a9d 94.32 s).
    */
-  readonly otherTargets?: readonly { readonly target: number; readonly enemy: EnemyStatus }[];
+  readonly otherTargets?: readonly { readonly target: number; readonly enemy: EnemyStatus; readonly consumed?: number }[];
 }
 
 /**

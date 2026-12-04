@@ -1,0 +1,29 @@
+first in frame consumer-forced (2026-12-04): a frame's hits in two tiers, an operator consuming an infliction first, then one forcing a reaction, then the rest by ID.
+
+Base: 6b09142bece2b2c6e67a878663163f2c2250a750
+
+What it does: schedule.ts FIRST_IN_FRAME `consumer-forced` (round 41 several targets, lead 3): round 39's consumer rule
+kept, the flip probe's "forced reaction first" (right 11, wrong 3 of 57 decided frames at d8505f7) added as a second
+tier. The probe and the other orders: docs/tried/2026-12-04-first-in-frame-forced.diff.
+
+Measured (measure --variant at ec0525e, against the same code under `consumer`): development plain 86.5 → 86.4%,
+mismatch 3.1 → 3.1%, mean |damage error| 0.9 → 0.9%, 7 better / 8 worse / 2 other; hold-out plain 75.9 → 75.9%,
+mismatch 8.8 → 8.7%, mean |damage error| 3.5 → 3.5%, 5 better / 4 worse; earlier 0 / 1 worse / 1 mixed.
+
+Why dropped: the brief's bar was to beat the consumer rule on the development and hold-out aggregates; it doesn't
+(development a little worse, hold-out level). What would make it work: the 8 worse development logs' frames read one
+by one (`measure --explain-worse` under this value) for what tells a forced reaction that goes first from one that
+doesn't.
+
+diff --git a/packages/engine/src/timeline/schedule.ts b/packages/engine/src/timeline/schedule.ts
+--- a/packages/engine/src/timeline/schedule.ts
++++ b/packages/engine/src/timeline/schedule.ts
+@@ -59,7 +59,7 @@
+  * `forced-consumer` and `consumer-forced`, both in two tiers, the first named first. Round 41 measured the others as
+  * variants (docs/tried/).
+  */
+-export const FIRST_IN_FRAME: "consumer" | "forced" | "forced-consumer" | "consumer-forced" = "consumer";
++export const FIRST_IN_FRAME: "consumer" | "forced" | "forced-consumer" | "consumer-forced" = "consumer-forced";
+ 
+ /** What a hit does that FIRST_IN_FRAME reads: consumes an infliction (bit 1), forces a reaction (bit 2). */
+ type HitOrderKind = number;

@@ -2061,6 +2061,67 @@ function realignByValue(
       }
     }
   }
+  // A cast's lone landing (its only key, one landing, two or more slots whose multipliers differ by more than
+  // VALUE_TOLERANCE²) takes the slot its value fits against the scale its group's other casts of the key read, each a
+  // landing of a known non-crit value on its slot (casts with two or more of the key: their slots their values decided
+  // above), where its own slot is off it and another's fits (round 41, f57452bc1f02 24.97 and 33.40 s: Mi Fu's attack 4,
+  // 14,946 each, placed on its frame-7 hit, ×0.11, read 1,144 and 1,021; her other attack 4s read 9,618–9,745 a
+  // multiplier unit, so 14,946 is the frame-30 Final Strike's, ×1.61, its first hit unlogged).
+  const byKey = new Map<LoggedCast, Map<string, LogHit[]>>();
+  for (const [h, p] of placed) {
+    if (p.sameAs || firings.has(h)) continue;
+    const keys = byKey.get(p.cast) ?? new Map<string, LogHit[]>();
+    keys.set(h.event, [...(keys.get(h.event) ?? []), h]);
+    byKey.set(p.cast, keys);
+  }
+  const loneValue = (h: LogHit) => (h.crit === false ? (h.uncapped ?? h.value) : null);
+  const units = new Map<string, number[]>();
+  const lone: { cast: LoggedCast; key: string; h: LogHit; s: readonly Slot[] }[] = [];
+  for (const [cast, keys] of byKey) {
+    for (const [key, hits] of keys) {
+      const s = slotsOf(cast, key);
+      if (!s || s.length < 2) continue;
+      if (hits.length === 1) {
+        if (keys.size === 1) lone.push({ cast, key, h: hits[0] as LogHit, s });
+        continue;
+      }
+      const scales = scalesOf(cast);
+      for (const h of hits) {
+        const v = loneValue(h);
+        const ms = (s[(placed.get(h) as PlacedHit).index]?.hits ?? []).flatMap((k) => scales(k) ?? []);
+        if (v === null || v <= 0 || ms.length === 0 || Math.max(...ms) / Math.min(...ms) > 1.01) continue;
+        const k = `${cast.group}|${key}`;
+        units.set(k, [...(units.get(k) ?? []), v / (ms[0] as number)]);
+      }
+    }
+  }
+  for (const { cast, key, h, s } of lone) {
+    const v = loneValue(h);
+    const us = [...(units.get(`${cast.group}|${key}`) ?? [])].sort((a, b) => a - b);
+    if (v === null || v <= 0 || us.length < 2) continue;
+    const unit = us[Math.floor(us.length / 2)] as number;
+    const scales = scalesOf(cast);
+    const ms = s.map((x) => x.hits.flatMap((k) => scales(k) ?? []));
+    const all = ms.flat();
+    if (ms.some((m) => m.length === 0) || Math.max(...all) / Math.min(...all) <= VALUE_TOLERANCE * VALUE_TOLERANCE) continue;
+    const miss = (j: number) => Math.min(...(ms[j] as number[]).map((m) => Math.abs(Math.log(v / (m * unit)))));
+    const now = (placed.get(h) as PlacedHit).index;
+    if (miss(now) <= tolerance) continue;
+    const fits = s.map((_x, j) => j).filter((j) => j !== now && miss(j) <= tolerance).sort((a, b) => miss(a) - miss(b));
+    const to = fits[0];
+    if (to === undefined) continue;
+    const moved = restart(cast, h, s[to] as Slot);
+    if (moved === null) {
+      record.push({ cast, key, landings: 1, why: `its lone landing's value fits slot ${to}, which its group can't start from`, realigned: false });
+      continue;
+    }
+    record.push({ cast: moved, key, landings: 1, why: `its lone landing's value off slot ${now} against its group's other casts (${Math.round(unit)} a multiplier unit): slot ${now} → ${to}, the cast restarted`, realigned: true });
+    const p = placed.get(h) as PlacedHit;
+    const slot = s[to] as Slot;
+    const { at: _at, joined: _joined, ...rest } = p;
+    placed.set(h, { ...rest, cast: moved, index: to, hits: slot.hits, frame: slot.frame, ...(slot.at ? { at: slot.at } : {}) });
+    for (const [x, q] of placed) if (q.sameAs === h && q.cast === cast) placed.set(x, { ...(placed.get(h) as PlacedHit), sameAs: h });
+  }
 }
 
 /**
