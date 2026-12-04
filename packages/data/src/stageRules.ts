@@ -198,14 +198,17 @@ export function readEach<A, T>(entries: Iterable<readonly [string, A]>, read: (i
   const rules: Record<string, T> = {};
   const notRead: Record<string, string> = {};
   for (const [id, a] of entries) {
-    const before = new Set(Object.keys(rules));
+    // The entry writes its own keys over the rules so far (it reads them too: a stage team buff's "two for one
+    // enemy"), kept only once it read.
+    const own = Object.create(rules) as Record<string, T>;
     try {
-      read(id, a, rules);
+      read(id, a, own);
     } catch (e) {
       if (!(e instanceof DataError)) throw e;
-      for (const k of Object.keys(rules)) if (!before.has(k)) delete rules[k];
       notRead[id] = `${e.path}: ${e.message.slice(`${e.source}: ${e.path}: `.length)}`;
+      continue;
     }
+    Object.assign(rules, own);
   }
   return { rules, notRead };
 }
