@@ -392,6 +392,9 @@ TimelineScenario.enemyAway, fightTotals' left-out landings), not by simulations 
   points, their matched parts low: an offset undone; 8bca, 9c0b, 9d9b better), hold-out unchanged, earlier c6d8 mixed,
   several targets 7b54 plain 187 → 149 (damage 8.6 → 4.3%) and 9c6e better. Not the default: what the opening's
   landings set off (SP, statuses) is in the log where their damage isn't
+- `damage`: (round 36 of the friction rounds, the round-38-slow-downs report point 3) `absent`'s totals with `there`'s
+  replay: the opening's landings keep their SP and statuses, the totals leave out only their damage (enginecheck.ts
+  totalsLeaveOuts, `zmdlogs totals`' "left out by their damage alone" line). Not measured yet: the accuracy list's
 
 ## status-pairing
 
