@@ -55,7 +55,6 @@ import {
   replayReport,
   passesView,
   eventsAgainstHoldsView,
-  statusesView,
   scalesReport,
   spSummaryView,
   totalsAllReport,
@@ -131,18 +130,7 @@ export default command({
                                           (e.g. control-immunity=bosses; repeatable; scripts/measure.ts --assume for
                                           every log)
 ${usageOf("timing")}  efsim zmdlogs reactions <fixture.json>  Replay the kits' inflictions; compare bursts and reactions
-${usageOf("clocks")}${usageOf("placement")}  efsim zmdlogs statuses <fixture>        The replay's status record: each burst, reaction, consumption, physical
-                                          status and Combustion tick with its operator, its target (in a fight
-                                          read per target), its damage and the target's statuses after it; the
-                                          replay's deaths between
-                [--target n] [--operator <op>] [--from s] [--to s]  Only these targets (repeatable), operators, window
-                [--inflictions]           Also each target's infliction (element×stacks) where a frame of kit
-                                          landings changed it, with those landings (a stack's arrival)
-  efsim zmdlogs statuses --controls <fixture…|--all>  Each control status the replay applied, whether it froze the
-                                          enemy and to when (none on a control-immune one), every target's statuses
-                                          at it, a count per fight: is there a freeze in these fights? (--all: a
-                                          replay per log, minutes: in the background)
-  efsim zmdlogs bursts <fixture…|--all>   Each Arts Burst, logged against the check's replay (paired as the check
+${usageOf("clocks")}${usageOf("placement")}${usageOf("statuses")}  efsim zmdlogs bursts <fixture…|--all>   Each Arts Burst, logged against the check's replay (paired as the check
                                           pairs them, the offset; log only with the reason; replay only), each
                                           side's likely cause (the operator's latest inflicting hit at least the
                                           burst delay of world time before) and the time stops between; counts per
@@ -360,7 +348,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     from: { type: "string" },
     to: { type: "string" },
     "kit-buff": { type: "string", multiple: true, default: [] },
-    target: { type: "string", multiple: true, default: [] },
     "trace-buff": { type: "string", multiple: true, default: [] },
     "trace-trigger": { type: "string", multiple: true, default: [] },
 
@@ -372,7 +359,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
 
     "against-lanes": { type: "boolean", default: false },
 
-    inflictions: { type: "boolean", default: false },
 
     all: { type: "boolean", default: false },
     event: { type: "string" },
@@ -408,7 +394,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     gaps: { type: "string" },
     "against-starts": { type: "string" },
     targets: { type: "boolean", default: false },
-    controls: { type: "boolean", default: false },
     fetch: { type: "boolean", default: false },
     export: { type: "boolean", default: false },
     "export-file": { type: "string" },
@@ -604,25 +589,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       if (args.length !== 2 || !arg) throw new Error("zmdlogs totals takes one fixture file (--operator op, --top n, --by event|crit, --kinds, --assume id=reading), or several / --all for the table of every fight (--workers n, --kinds)");
       if (values.by !== undefined && values.by !== "event" && values.by !== "crit") throw new Error("zmdlogs totals --by takes event or crit");
       return totalsView(data(), readDevFixture(arg), { operators, ...top, assume, byEvent: values.by === "event", byCrit: values.by === "crit", kinds: values.kinds });
-    }
-    if (sub === "statuses" && values.controls) {
-      // Round 22 (the check-targets report point 2): is there a freeze in these fights? Over logs, one replay each.
-      const named = args.slice(1);
-      if (!named.length && !values.all) throw new Error("zmdlogs statuses --controls takes fixtures (ids such as 6339) or --all (every verified and pending development log; --operator op, --from s, --to s, --assume id=reading)");
-      if (named.length && values.all) throw new Error("zmdlogs statuses --controls: fixtures or --all, not both");
-      if (values.inflictions || values.target.length) throw new Error("zmdlogs statuses --controls lists the control statuses alone (no --inflictions, --target)");
-      const logs = devFixtures(named.length ? { ids: named } : {}).filter((d) => !operators.length || d.fx.team.some((b) => operators.includes(b.operator)));
-      if (values.all) process.stderr.write(`zmdlogs statuses --controls --all: ${logs.length} logs, a replay each (about 3 s): run it in the background with its output to a file\n`);
-      return logs.map((d) => statusesView(data(), d.fx, { ...seconds(values.from, "from"), ...seconds(values.to, "to"), operators, assume, controls: true })).join("\n");
-    }
-    if (sub === "statuses") {
-      if (args.length !== 2 || !arg) throw new Error("zmdlogs statuses takes one fixture file (--target n, --operator op, --from s, --to s, --assume id=reading; --controls: several or --all)");
-      const targets = values.target.map((x) => {
-        const n = Number(x);
-        if (!Number.isInteger(n) || n < 0) throw new Error(`zmdlogs statuses --target ${x}: a target number (0, 1, …: the T<n> of its lines)`);
-        return n;
-      });
-      return statusesView(data(), readDevFixture(arg), { ...seconds(values.from, "from"), ...seconds(values.to, "to"), operators, assume, targets, inflictions: values.inflictions });
     }
     if (sub === "bursts") {
       const named = args.slice(1);
