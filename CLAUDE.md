@@ -729,7 +729,11 @@ quoting measure's tables quotes that run's (round 36: a brief's kind
 shares were older code's). Check a worktree's first commit is the
 base (round 36: one came up before it). A stage lead whose enemy's
 BuffData isn't fetched (`node scripts/data-ls.ts <short name>`) names
-the glob in the brief, fetched first (round 37: Tower 19's boss). Name
+the glob in the brief, fetched first (round 37: Tower 19's boss). A
+brief that calls a logged hit a recorded burst checks it with `efsim
+zmdlogs record <fixture>` first (round 41: e82d's 9.12 s final was a
+fallback at the expected crit; the recorded burst was the capped
+11.11 s killing blow). Name
 the base commit (or branch) in a sub-agent's brief (check
 each accuracy lead first: `node scripts/lead-status.ts <id@time|words>…`
 says whether docs/open-problems.md marks it fixed, open or both, and the
