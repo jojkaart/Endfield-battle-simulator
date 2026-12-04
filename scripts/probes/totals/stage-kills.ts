@@ -5,6 +5,9 @@
 import { loadGameData } from "@efsim/data";
 import { Attr } from "@efsim/engine";
 import { devFixtures, lastLifeKilled } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 for (const { short, fx } of devFixtures()) {

@@ -16,6 +16,9 @@
 // Crush (attack 4's first hit at frame 7: held, no sooner than 700 ms): not held.
 import { loadGameData } from "@efsim/data";
 import { devFixtures, placeHits, replayTimeStops, worldMs, operatorLabel } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const rowsOut = process.argv.includes("--rows");

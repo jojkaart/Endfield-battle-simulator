@@ -12,6 +12,9 @@
 import { loadGameData, operatorId } from "@efsim/data";
 import { devFixtures, logBuffReplay } from "@efsim/logs";
 import { FPS } from "@efsim/engine";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const args = process.argv.slice(2);
@@ -36,7 +39,7 @@ for (const { short, fx } of devFixtures({ withOperators: [A], ...(ids ? { ids } 
   const logged = fx.hits.filter((h) => h.operator === A && /^buff_common_([a-z]+)_\1_triggered$/.test(h.event)).map((h) => ({ t: h.t, element: (/^buff_common_([a-z]+)_/.exec(h.event) as RegExpExecArray)[1] as string }));
   if (!logged.length) continue;
   const { replay } = logBuffReplay(data, fx, undefined, { assume });
-  const bursts = replay.reactions.filter((r) => r.kind === "burst" && r.operator === A).map((r) => ({ t: ms(r.frame), element: r.element as string, used: false }));
+  const bursts = replay.reactions.filter((r) => r.kind === "burst" && r.operator === A).map((r) => ({ t: ms(r.frame), element: (r as { readonly element?: string }).element as string, used: false }));
   const notes: string[] = [];
   for (const l of logged) {
     const cands = bursts.filter((b) => !b.used && b.element === l.element).sort((x, y) => Math.abs(x.t - l.t) - Math.abs(y.t - l.t));

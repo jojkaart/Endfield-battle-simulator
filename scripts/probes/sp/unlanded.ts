@@ -8,6 +8,9 @@
 import { loadGameData } from "@efsim/data";
 import { framesOf, secondsOf } from "@efsim/engine";
 import { devFixtures, logBuffReplay, placeHits } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const ids = process.argv.slice(2).filter((a) => !a.startsWith("--"));

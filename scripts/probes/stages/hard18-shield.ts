@@ -18,6 +18,9 @@
 import { loadGameData } from "@efsim/data";
 import { devFixtures, logBuffReplay, stageFactorAt, type StageFactor } from "@efsim/logs";
 import { secondsOf } from "@efsim/engine";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 if (process.argv.includes("--help")) {
   process.stdout.write("node scripts/probes/stages/hard18-shield.ts [fixture…]: each Skydrummer log's stage factor windows with the replay's Arts Reactions and Physical Statuses inside them, numbered\n");

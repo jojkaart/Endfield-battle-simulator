@@ -9,6 +9,9 @@
 // Development logs only (devFixtures). Prints one line per group and level; writes nothing.
 import { loadGameData } from "@efsim/data";
 import { checkLog, devFixtures, engineHits, logBuffReplay, verdictCounts } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const id = process.argv[2] ?? "1b17";

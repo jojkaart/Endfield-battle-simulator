@@ -4,6 +4,9 @@
 // one line per run on stdout.
 import { loadGameData } from "@efsim/data";
 import { buffLanes, devFixtures, replayTimeStops, worldMs } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const ARC = "chr_0032_lizhiyan";
@@ -34,7 +37,7 @@ for (const { short, fx } of devFixtures({ withOperators: [ARC] })) {
     const siCombo = hits.filter((h) => h.operator === SI && /combo_skill_abilityrange/.test(h.event) && h.t >= since - 2000 && h.t <= (end ?? l.lastListed) + 1500);
     const siFinal = siCombo.filter((h) => h.value > 3 * Math.min(...siCombo.map((x) => x.value)));
     process.stdout.write(
-      `${short} since ${(since / 1000).toFixed(2)} last ${(l.lastListed / 1000).toFixed(2)}${l.boundaryOnly ? "B" : ""} next ${end === null ? "end" : (end / 1000).toFixed(2)} world ${(worldLast / 1000).toFixed(2)}/${worldNext === null ? "-" : (worldNext / 1000).toFixed(2)} val ${l.values.join(",")} | at last: ${[...new Set(atLast)].join(" ")} | at next: ${[...new Set(atNext)].join(" ")} | events ${evs.join(" ")} | Si combo ${siCombo.length ? `${(siCombo[0].t / 1000).toFixed(2)}–${(siCombo.at(-1)!.t / 1000).toFixed(2)} final ${siFinal.map((h) => (h.t / 1000).toFixed(2)).join(",")}` : "-"}\n`,
+      `${short} since ${(since / 1000).toFixed(2)} last ${(l.lastListed / 1000).toFixed(2)}${l.boundaryOnly ? "B" : ""} next ${end === null ? "end" : (end / 1000).toFixed(2)} world ${(worldLast / 1000).toFixed(2)}/${worldNext === null ? "-" : (worldNext / 1000).toFixed(2)} val ${l.values.join(",")} | at last: ${[...new Set(atLast)].join(" ")} | at next: ${[...new Set(atNext)].join(" ")} | events ${evs.join(" ")} | Si combo ${siCombo.length ? `${((siCombo[0] as (typeof siCombo)[number]).t / 1000).toFixed(2)}–${(siCombo.at(-1)!.t / 1000).toFixed(2)} final ${siFinal.map((h) => (h.t / 1000).toFixed(2)).join(",")}` : "-"}\n`,
     );
   }
 }

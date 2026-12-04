@@ -7,6 +7,9 @@
 // Run: node scripts/probes/typhoeus/fifth-shot-hitstop.ts (stdout; writes nothing). Development logs only.
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const ROOT = join(import.meta.dirname, "../../..");
 const OP = "chr_0034_typhoea";

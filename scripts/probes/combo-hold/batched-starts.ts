@@ -10,6 +10,9 @@
 import { loadGameData } from "@efsim/data";
 import { FPS } from "@efsim/engine";
 import { castTimeStops, devFixtures, placeHits } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 if (process.argv.includes("--help")) {
   process.stdout.write("node scripts/probes/combo-hold/batched-starts.ts [--rows <skill part>]: see its header\n");

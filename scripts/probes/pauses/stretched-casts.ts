@@ -10,6 +10,9 @@
 import { loadGameData } from "@efsim/data";
 import { effectiveKit, FPS } from "@efsim/engine";
 import { assembleCasts, devFixtures, placeHits, replayStops } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const MIN = Number(process.argv[2] ?? 0.8);
 const data = loadGameData();

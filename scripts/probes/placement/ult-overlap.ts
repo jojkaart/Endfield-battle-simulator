@@ -4,6 +4,9 @@
 import { loadGameData } from "@efsim/data";
 import { castTimeStops, devFixtures, placeHits } from "@efsim/logs";
 import { FPS } from "@efsim/engine";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const s = (f: number) => (f / FPS).toFixed(2);

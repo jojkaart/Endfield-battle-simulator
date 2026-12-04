@@ -5,6 +5,9 @@
 // Run: node scripts/probes/kay/touch-salvages.ts (prints; writes nothing).
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 if (process.argv.includes("--help")) {
   process.stdout.write("Usage: node scripts/probes/kay/touch-salvages.ts\nKay's salvages (Bottomless Arsenal layer starts) against her battle skills, per development log.\n");

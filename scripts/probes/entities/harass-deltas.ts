@@ -4,6 +4,9 @@
 // log-only ones. Extra args go to `zmdlogs replay` (e.g. --kit scratch/pograni-x.json).
 import { spawnSync } from "node:child_process";
 import { devFixtures } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const extra = process.argv.slice(2);
 const all: number[] = [];

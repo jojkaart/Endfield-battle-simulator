@@ -4,6 +4,9 @@
 // scripts/probes/onesided/killing-statuses.ts (stdout, a line per status).
 import { devFixtures, killGaps } from "@efsim/logs";
 import { parseReactionEvent } from "@efsim/engine";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const PHYSICAL = new Set(["lift", "knockdown", "crush", "breach", "shatter"]);
 for (const { short, fx } of devFixtures({})) {

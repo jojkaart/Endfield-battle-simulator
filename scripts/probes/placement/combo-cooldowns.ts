@@ -7,6 +7,9 @@
 import { loadGameData } from "@efsim/data";
 import { devFixtures, logBuffReplay } from "@efsim/logs";
 import { secondsOf } from "@efsim/engine";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const kinds = new Set((process.argv[2] ?? "combo").split(","));

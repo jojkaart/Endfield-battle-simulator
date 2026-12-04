@@ -2,6 +2,9 @@
 // cooldown clear (17 s of log time or more since the last proc, or none yet): proc or not, its origin, and the enemy's
 // physical-side listing at it and at the hit before (Vulnerable, Fracture, Stagger). Run: node scripts/probes/cooldowns/lifts.ts
 import { devFixtures } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 for (const { short, fx } of devFixtures({})) {
   const wearers = fx.team.filter((b) => (b.gear ?? []).filter((g) => String((g as { id?: string }).id ?? g).includes("suit_phy01")).length >= 3).map((b) => b.operator);

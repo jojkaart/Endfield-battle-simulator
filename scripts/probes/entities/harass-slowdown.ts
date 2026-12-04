@@ -3,6 +3,9 @@
 // The harass entity's own slow-down (TimeDilationAction layer 1, 0.4 s, its timeScaleCurve keys): the entity's local
 // time against real time, and when its frame-9 (and frame-25) action comes. `finish4` (2026-11-28, the placement
 // round): the Decisive Assault entity's own curve instead (0.30 → 0.01 at 5% → 1): mean 0.18, frame 25 at 34.9.
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 interface Key { t: number; v: number; inT: number; outT: number; mode: number; inW?: number; outW?: number }
 const keysHarass: Key[] = [
   { t: 0, v: 0.30000001192092896, inT: -11.516738891601562, outT: -11.516738891601562, mode: 2, outW: 0.3180464208126068 },
@@ -40,7 +43,6 @@ function value(t: number): number {
 const duration = 0.4;
 const steps = 4000;
 let local = 0;
-const at: number[] = [];
 const targets = [9 / 30, 25 / 30];
 for (let i = 0; i < steps; i++) {
   const s = value((i + 0.5) / steps);

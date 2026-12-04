@@ -3,6 +3,9 @@
 // 0.90 s). 2495, 543f, 8bca, 9c13: 0.58–0.75 s and 0.89–1.51 s; 2ca3 4.46 s (its pause, LogFixture.pauses).
 // Run: node scripts/probes/pauses/kay-ultimate-gaps.ts (stdout; development logs only, fixtures/ and fixtures/pending/).
 import { readFileSync, readdirSync } from "node:fs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 for (const d of ["fixtures", "fixtures/pending"]) {
   for (const f of readdirSync(d)) {

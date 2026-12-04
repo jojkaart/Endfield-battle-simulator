@@ -10,8 +10,16 @@ run it (inputs and where it writes), and gets a line below. Round 6 (2026-11-23)
 the hidden-holds round could reproduce the buff clock's numbers only because
 the worktree that held scratch/bc/ was still on disk.
 
-Probes aren't typechecked, linted or run by tests (tsconfig.json takes only
-`scripts/*.ts`; eslint.config.js ignores this folder): they age with the code.
+Probes are typechecked and linted with the rest (round 42, the
+backlog-after-round-40 point 6: three probes read a field a rename had
+removed, for a round; tsconfig.json includes `scripts/probes/**/*.ts`,
+eslint.config.js lints them without the non-null, `any` and comma-expression
+rules), so a renamed field fails `npm run typecheck` in every probe that
+reads it; `npm run lint:changed` typechecks when a probe changed. Each
+answers `--help` from its header before its work (`printHelp`, right after
+its imports or inside its entry guard; tests/script-help.test.ts, the
+round-41-several-targets report point 3: `flip-batches.ts --help` started an
+hour's run). They aren't run by tests: their output ages with the code.
 Run one from the repository root (`node scripts/probes/<topic>/<file>.ts`,
 `python3 -I scripts/probes/<topic>/<file>.py`); inputs and outputs live in
 scratch/. If one no longer runs, fix it or delete it with its line here (a

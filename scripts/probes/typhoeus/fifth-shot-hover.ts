@@ -3,6 +3,9 @@
 // burst: when does the hover's ATK stop being listed, and do the bursts list it later than her other hits?
 // Development logs that list Hovering ATK at all (P1+). Run: node scripts/probes/typhoeus/fifth-shot-hover.ts (stdout).
 import { readFileSync, readdirSync } from "node:fs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const op = "chr_0034_typhoea";
 type Hit = { t: number; operator: string; event: string; value: number; effects?: { buff: string; since?: number }[] };

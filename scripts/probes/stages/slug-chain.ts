@@ -18,6 +18,9 @@
 import { loadGameData } from "@efsim/data";
 import { Attr } from "@efsim/engine";
 import { devFixtures, logBuffReplay, shieldBreaks, targetSpans, type TargetAssignment } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const SLUG = "eny_0129_slwood_hdg033";
 /** A slug's HP in the data's Max HP (probes/targets/slugs.ts: 9.6 Max HP = 8 × 1.2). */

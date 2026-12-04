@@ -12,7 +12,9 @@
 // BuffReplay's home, the decisions view or the helper runs them and the typecheck. Round 28: the source-scan tests
 // (fixture-data, assumption-readers, doc-links) the same way, for a change under the trees they scan. Round 30: a kit
 // file changed prints the game buffs whose applying hits or triggers changed (scripts/kit-appliers.ts, a note). Round
-// 35: a file added under a lead-files family directory runs tests/lead-files.test.ts's family check.
+// 35: a file added under a lead-files family directory runs tests/lead-files.test.ts's family check. Round 42 (the
+// backlog-after-round-40 point 6: three probes read a renamed field for a round): a changed probe (scripts/probes/,
+// in the typecheck and the lint since then) runs the typecheck too, and tests/script-help.test.ts's probe check.
 //
 // Usage: npm run lint:changed [-- <base-ref>]      (exit code: ESLint's, else the registry tests'; 0 when nothing changed)
 
@@ -88,7 +90,17 @@ export const REGISTRY_CHECKS: readonly { readonly files: readonly string[]; read
     names: "puts every file of the family directories",
     added: true,
   },
+  // Round 42 (the round-41-several-targets report point 3): every script and probe answers --help before its work; the
+  // test reads scripts/ as text (test-inputs.ts SOURCE_SCANS takes it from here).
+  {
+    files: ["scripts/"],
+    test: "tests/script-help.test.ts",
+    names: ".",
+  },
 ];
+
+/** Whether a changed file is a probe (round 42, the backlog-after-round-40 point 6: its types are checked with the rest's, tsconfig.json's include). */
+export const isProbe = (f: string) => f.startsWith("scripts/probes/") && f.endsWith(".ts");
 
 /**
  * The registry checks the changed files call for (REGISTRY_CHECKS), each once; a check marked `added` only for a file
@@ -127,8 +139,8 @@ function main(argv: string[]): number {
     if (r.status !== 0 && status === 0) status = r.status ?? 1;
   }
   // The typecheck once, where a check asks for it (a faked record's fields are checked at compile time only).
-  if (checks.some((c) => c.typecheck)) {
-    process.stdout.write("lint:changed: a faked record's home changed: npx tsc --noEmit (about 15 s)\n");
+  if (checks.some((c) => c.typecheck) || changed.some(isProbe)) {
+    process.stdout.write(`lint:changed: ${checks.some((c) => c.typecheck) ? "a faked record's home" : "a probe"} changed: npx tsc --noEmit (about 15 s)\n`);
     const r = spawnSync("npx", ["tsc", "--noEmit"], { cwd: ROOT, stdio: "inherit" });
     if (r.status !== 0 && status === 0) status = r.status ?? 1;
   }

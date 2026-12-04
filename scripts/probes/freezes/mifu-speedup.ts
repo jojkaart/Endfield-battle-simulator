@@ -8,6 +8,9 @@
 // 2026-12-02: 17 casts with a mangle, at 21.1–26.5 frames (median 24.8): not sped (the kit's frames).
 import { loadGameData } from "@efsim/data";
 import { devFixtures, placeHits, replayTimeStops, worldMs } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const mangles: number[] = [];

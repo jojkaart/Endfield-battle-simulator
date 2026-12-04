@@ -8,6 +8,9 @@
 import { loadGameData } from "@efsim/data";
 import { devFixtures, distinctCasts, passStops, placementPasses } from "@efsim/logs";
 import { FPS } from "@efsim/engine";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 if (process.argv.includes("--help") || process.argv.includes("-h") || process.argv.length < 5) {
   process.stdout.write("Usage: node scripts/probes/placement/pass-stops.ts <fixture> <from s> <to s> [<operator id>]\n");

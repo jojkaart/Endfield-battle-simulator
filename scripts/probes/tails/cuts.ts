@@ -4,6 +4,9 @@
 import { loadGameData } from "@efsim/data";
 import { devFixtures, logBuffReplay } from "@efsim/logs";
 import { FPS } from "@efsim/engine";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const ids = process.argv.slice(2);
@@ -22,7 +25,7 @@ for (const { short, fx } of devFixtures(ids.length ? { ids } : {})) {
   for (const x of cuts) {
     const c = x.cast;
     const skill = c.as ?? c.skillId;
-    const span = data.skills[skill]?.timing?.duration ?? 300;
+    const span = (data.skills[skill]?.timing as { readonly duration?: number } | undefined)?.duration ?? 300; // SkillTiming has no `duration`: 300 always (as the probe ran)
     const dropped = kept.replay.hits.filter((h) => h.operator === c.operator && h.skillId === skill && h.ref === undefined && h.frame > x.frame && h.frame <= x.frame + span);
     const inCut = cut.replay.hits.filter((h) => h.operator === c.operator && h.skillId === skill && h.ref === undefined && h.frame > x.frame && h.frame <= x.frame + span);
     const ids = [...new Set(dropped.map((h) => h.hitId))].join(",");

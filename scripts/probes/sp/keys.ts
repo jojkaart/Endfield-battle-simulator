@@ -8,6 +8,9 @@
 //   node scripts/probes/sp/keys.ts      (writes nothing)
 import { loadGameData } from "@efsim/data";
 import { allActions, valueKeys, type ValueExpr } from "@efsim/engine";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 for (const [op, kit] of Object.entries(data.kits.operators)) {

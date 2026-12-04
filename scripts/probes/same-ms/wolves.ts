@@ -5,6 +5,9 @@
 //
 //   node scripts/probes/same-ms/wolves.ts        (development logs with Rossi; prints to stdout)
 import { devFixtures } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const order = new Map<string, number>();
 for (const { short, fx } of devFixtures({ withOperators: ["Rossi"] })) {

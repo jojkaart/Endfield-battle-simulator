@@ -5,6 +5,9 @@
 //   npm run -s efsim -- zmdlogs stagger > scratch/stagger.txt
 //   node scripts/probes/stagger/stagger-end-fit.ts scratch/stagger.txt
 import { readFileSync } from "node:fs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const text = readFileSync(process.argv[2]!, "utf8");
 const rows: { log: string; last: number; next: number; end: number }[] = [];

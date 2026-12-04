@@ -4,6 +4,9 @@
 // `node scripts/probes/kits/si-press-doubles.ts`, one line per press and run on stdout.
 import { loadGameData } from "@efsim/data";
 import { buffLanes, devFixtures, replayTimeStops, worldMs } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const ARC = "chr_0032_lizhiyan";

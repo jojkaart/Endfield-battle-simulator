@@ -9,6 +9,9 @@ import { join } from "node:path";
 import { loadGameData } from "@efsim/data";
 import { FPS } from "@efsim/engine";
 import { castTimeStops, devFixtures, logBuffReplay, loggedSkillInstances, placeHits, rawDir, teamBuffNames, worldMs } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const TARGET_SIDE = new Set(["susceptibility", "damageTaken", "multiplicative"]);

@@ -9,6 +9,9 @@
 import { readFileSync } from "node:fs";
 import { loadGameData } from "@efsim/data";
 import { castTimeStops, devFixtures, placeHits, worldMs } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 type Row = { log: string; buff: string; kit: string; holder: string; source: string; since: number; lo: number; hi: number | null; exact: string; refreshed: boolean; D: number; worldLo: number; worldHi: number | null };
 const rows: Row[] = readFileSync("scratch/bc/rows.jsonl", "utf8").trim().split("\n").filter((l) => l.startsWith("{")).map((l) => JSON.parse(l) as Row);

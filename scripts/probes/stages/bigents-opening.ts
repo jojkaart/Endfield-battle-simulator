@@ -11,6 +11,9 @@
 import { loadGameData } from "@efsim/data";
 import { devFixtures, logBuffReplay } from "@efsim/logs";
 import { secondsOf } from "@efsim/engine";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 if (process.argv.includes("--help")) {
   process.stdout.write("node scripts/probes/stages/bigents-opening.ts [fixture…]: each bigents log's first logged hit, the replay's landings before it, the enemy-side buffs listed with an earlier start\n");

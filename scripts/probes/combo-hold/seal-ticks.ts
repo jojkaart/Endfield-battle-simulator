@@ -5,6 +5,9 @@
 // seal's curve over 1 s would lose about 0.42 s there; no hold, 0. Controls: the same window shifted 3 s earlier.
 import { loadGameData } from "@efsim/data";
 import { castTimeStops, devFixtures, placeHits, worldMs } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const TICK = /^(buff_chr_0028_wulfa_normal_bleed|buff_common_burning_status)$/;

@@ -7,6 +7,9 @@ import { loadGameData } from "@efsim/data";
 import { advance, apply, createContext, init, memoised, playRules, resolveRuleList, withSeconds, FPS, type TimelineState } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { readRuleList } from "../../../packages/cli/src/rules.ts";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const [scenarioFile = "examples/typhoeus-arcane-liino-kay.scenario.json", rulesFile = "examples/typhoeus-arcane-liino-kay.rules.json", seedsArg = "5", firstArg = "1001"] = process.argv.slice(2);

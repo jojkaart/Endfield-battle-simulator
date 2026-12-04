@@ -9,6 +9,9 @@
 
 import { loadGameData, operatorId } from "@efsim/data";
 import { devFixtures } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const op = operatorId(data, "Typhoeus");

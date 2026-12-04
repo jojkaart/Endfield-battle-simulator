@@ -9,6 +9,9 @@ import { readFileSync } from "node:fs";
 import { loadGameData } from "@efsim/data";
 import { artsIntensityEffect, FPS } from "@efsim/engine";
 import { castTimeStops, placeHits, devFixtures, type TimeStop } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const file = process.argv[2] ?? "scratch/all-hits.jsonl";
 const only = process.argv.includes("--log") ? process.argv[process.argv.indexOf("--log") + 1] : null;

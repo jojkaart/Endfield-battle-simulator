@@ -6,6 +6,9 @@
 import { loadGameData } from "@efsim/data";
 import { effectiveKit, kitHitEntries, type LandedHit } from "@efsim/engine";
 import { devFixtures, isRecordedBurst, logBuffReplay, recordedBurst, replayRecord, teamPanels } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const args = process.argv.slice(2);
 const idsAt = args.indexOf("--ids");

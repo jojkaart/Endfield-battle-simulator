@@ -3,6 +3,9 @@
 // once in 00ae, a7a7, d7fb (docs/open-problems.md "Arcane's remaining error" item 1). Prints to stdout.
 // node scripts/probes/arcane/listed-runs.ts <fixture.json> <operator id> [fromMs] [toMs]
 import { readFileSync } from "node:fs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const [file, operator, from, to] = process.argv.slice(2);
 if (!file || !operator) throw new Error("usage: node scripts/probes/arcane/listed-runs.ts <fixture.json> <operator> [fromMs] [toMs]");

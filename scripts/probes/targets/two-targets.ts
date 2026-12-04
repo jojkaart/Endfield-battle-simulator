@@ -17,6 +17,9 @@
 // Development logs only (devFixtures). Writes nothing.
 import { parseReactionEvent } from "@efsim/engine";
 import { devFixtures } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 /** A status event as the log names it (a status's event may carry its operator's suffix: buff_common_natural_natural_triggered_typhoea). */
 const isStatus = (event: string) => parseReactionEvent(event) !== null || parseReactionEvent(event.replace(/_[a-z]+$/, "")) !== null;

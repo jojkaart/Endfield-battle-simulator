@@ -6,6 +6,9 @@ import { effectiveKit } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { devFixtures, layerCrits, placeHits, shownCrits } from "@efsim/logs";
 import type { LogFixture, LogHit } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const shuffle = process.argv.includes("--shuffle");

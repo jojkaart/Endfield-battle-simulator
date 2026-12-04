@@ -2,6 +2,9 @@
 // apart in every log dir (multi-target too), with her Doubles runs around: a second touch while her seal lasts (only
 // e82d at 7.02 / 8.73 s so far). `node scripts/probes/kits/arcane-second-touch.ts`, one line per pair on stdout.
 import { buffLanes, devFixtures } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const ARC = "chr_0032_lizhiyan";
 for (const { short, dir, fx } of devFixtures({ dirs: ["verified", "pending", "multi"], withOperators: [ARC] })) {

@@ -14,6 +14,9 @@
 import { loadGameData } from "@efsim/data";
 import { FPS } from "@efsim/engine";
 import { devFixtures, logBuffReplay } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 interface Stop { readonly start: number; readonly scales: readonly number[]; readonly operator: string | null; readonly ultimate: boolean }

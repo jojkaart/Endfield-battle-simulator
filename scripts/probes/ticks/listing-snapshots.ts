@@ -11,6 +11,9 @@
 import { loadGameData } from "@efsim/data";
 import { SNAPSHOT_ZONES, parseReactionEvent } from "@efsim/engine";
 import { checkLog, devFixtures, logBuffReplay, tickSnapshotSource, type HitVerdict, type LogHit } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const ids = process.argv.includes("--ids") ? (process.argv[process.argv.indexOf("--ids") + 1] ?? "").split(",") : undefined;

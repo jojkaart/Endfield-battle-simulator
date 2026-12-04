@@ -6,6 +6,9 @@
 import { loadGameData } from "@efsim/data";
 import { secondsOf } from "@efsim/engine";
 import { devFixtures, logBuffReplay } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const op = "chr_0029_pograni";
