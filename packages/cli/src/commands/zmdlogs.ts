@@ -15,7 +15,6 @@ import {
   battleIdOf,
   shownBattleId,
   burstsView,
-  placementView,
   cacheRawDetail,
   cachedRawDetail,
   cachedRawExport,
@@ -132,12 +131,7 @@ export default command({
                                           (e.g. control-immunity=bosses; repeatable; scripts/measure.ts --assume for
                                           every log)
 ${usageOf("timing")}  efsim zmdlogs reactions <fixture.json>  Replay the kits' inflictions; compare bursts and reactions
-${usageOf("clocks")}  efsim zmdlogs placement <fixture…|--all> What the placement's passes leave: ultimates whose time stops still
-                                          overlap after the in-turn rule, and the casts a third pass would move
-                                          (the placement isn't a fixed point there: logcasts.ts placeHits)
-                [--choices]               Under each overlap, what the in-turn rule decided for both casts and the
-                                          checks of the start it tried (Placement.inTurn)
-  efsim zmdlogs statuses <fixture>        The replay's status record: each burst, reaction, consumption, physical
+${usageOf("clocks")}${usageOf("placement")}  efsim zmdlogs statuses <fixture>        The replay's status record: each burst, reaction, consumption, physical
                                           status and Combustion tick with its operator, its target (in a fight
                                           read per target), its damage and the target's statuses after it; the
                                           replay's deaths between
@@ -610,12 +604,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       if (args.length !== 2 || !arg) throw new Error("zmdlogs totals takes one fixture file (--operator op, --top n, --by event|crit, --kinds, --assume id=reading), or several / --all for the table of every fight (--workers n, --kinds)");
       if (values.by !== undefined && values.by !== "event" && values.by !== "crit") throw new Error("zmdlogs totals --by takes event or crit");
       return totalsView(data(), readDevFixture(arg), { operators, ...top, assume, byEvent: values.by === "event", byCrit: values.by === "crit", kinds: values.kinds });
-    }
-    if (sub === "placement") {
-      const named = args.slice(1);
-      if (!named.length && !values.all) throw new Error("zmdlogs placement takes fixtures (ids such as 0c14) or --all (every verified and pending development log)");
-      if (named.length && values.all) throw new Error("zmdlogs placement: fixtures or --all, not both");
-      return placementView(data(), devFixtures(named.length ? { ids: named } : {}), { progress, rules: values.choices });
     }
     if (sub === "statuses" && values.controls) {
       // Round 22 (the check-targets report point 2): is there a freeze in these fights? Over logs, one replay each.
