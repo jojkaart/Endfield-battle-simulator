@@ -67,7 +67,7 @@ suggestions.
 | 4 | [108](#108-is-a-finisher-what-the-basic-attack-button-does-on-a-staggered-enemy-decided-by-the-logs-2026-11-18-for-the-tap-yes-but-not-under-an-enhanced-attack-eg-laevatains-twilight-generalised-2026-11-18-from-the-talos-wiki-the-dive-part-ready-any-operator-lower-priority) a dive on a Staggered enemy | anyone | no logged dive on a Staggered enemy | `108: a dive isn't the Finisher` |
 | 5 | [54](#54-can-a-dash-cancel-a-battle-skill-or-combo-at-any-moment-ready-higher-priority-affects-every-operator) dash cancels a skill | Laevatain; Gilberta or Si | dashes aren't logged | `54: dashes at once, extra hit gone; combo hit gone` |
 | 6 | [109](#109-does-sis-haste-need-initial-stroke-ready-if-you-have-si-with-talent-unsoiled-brush-lower-priority-since-2026-11-17-haste-doesnt-speed-up-attacks) Si's Haste without Initial Stroke | Si | the log records no Haste | `109: A no icon, B icon` |
-| 7 | [100](#100-what-makes-rhodagns-stagger-bar-snap-back-to-full-partly-decided-by-the-logs-2026-11-18-09-s-after-his-hp-falls-below-70-what-sets-it-off-ready-if-you-fight-rhodagn-lower-priority) what sets off Rhodagn's bar snapping back | anyone, vs Rhodagn | what he does isn't logged | `100: after 70%, when he jumps to the stacks` |
+| 7 | [100](#100-what-makes-rhodagns-stagger-bar-snap-back-to-full-partly-decided-by-the-logs-2026-11-18-09-s-after-his-hp-falls-below-70-by-the-data-2026-12-04-his-phase-change-move-whether-it-comes-with-his-change-of-look-ready-if-you-fight-rhodagn-lower-priority) what sets off Rhodagn's bar snapping back | anyone, vs Rhodagn | what he does isn't logged (the data: his phase-change move refills it) | `100: yes, at the model change` |
 | 8 | [98](#98-food-buffs-on-the-stat-panel-the-stew-decided-by-the-logs-2026-11-18-the-milk-ready-any-operator-lower-priority) Bottled Milk's DEF on the stat panel | anyone | DEF changes no logged damage | `98: DEF 140 → 167` |
 | 9 | [111](#111-do-perfect-dodges-hold-the-teams-buffs-ready-if-you-have-si-one-zmdlogs-upload) perfect dodges during Si's Amp | Si; a ZMDLogs upload | dodges aren't logged | `111: 4 perfect dodges, uploaded; 0, uploaded` |
 | 10 | [112](#112-akekuris-ultimate-at-full-sp-do-its-flares-still-give-thermite-cutters-and-positive-feedbacks-layers-ready-if-you-have-akekuri-at-p1-higher-priority-the-owners-team) Akekuri's ultimate at full SP | Akekuri with Thermite Cutter | the log records no SP | `112: full 1 PF / 1 Thermite, empty 3 / 2` |
@@ -2778,7 +2778,7 @@ for 15 s and watch the bar.
    about how long it waits before refilling and how fast it refills
    (seconds, by stopwatch or a phone video).
 
-### 100. What makes Rhodagn's Stagger bar snap back to full? (partly decided by the logs, 2026-11-18: 0–9 s after his HP falls below 70%; what sets it off: ready, if you fight Rhodagn, lower priority)
+### 100. What makes Rhodagn's Stagger bar snap back to full? (partly decided by the logs, 2026-11-18: 0–9 s after his HP falls below 70%; by the data, 2026-12-04: his phase-change move; whether it comes with his change of look: ready, if you fight Rhodagn, lower priority)
 
 **Why:** in three of five logged Rhodagn fights his Stagger bar jumps
 back to full with no Stagger before it, and once it cut a Stagger short:
@@ -2810,6 +2810,18 @@ gap the log doesn't fill). So: 0–9 s after his HP first falls below 70%.
 priority: the 300 s team runs don't track his HP, so it moves no team
 number; a fight-to-the-kill scenario could schedule `recover` at 70% + a
 few seconds.
+**Decided by the data (round 39, 2026-12-04, his fetched BuffData and
+SkillData):** two rules. buff_eny_0051_rodin_recoverpoise: once his HP is
+at most 70%, any damage while his bar is empty ends the Stagger at once
+(RecoverFromPoiseBreak: 7e19's Stagger cut at 33.2 s). SkillData
+eny_0051_rodin_changemodel, a move of his (the model swap to his second
+phase, BattlePhase2): it refills the bar to full (RecoverPoiseAction) and
+ends recoverpoise, so the snap back is that move. When he starts it is
+his AI's choice (aiconf_eny_0051: in neither data source), which matches
+the logs' 0–9 s. His other buffs change no damage on either side. **Still
+for the game, if you fight him:** does the snap back come with his
+change of look (the model swap)? A reply like `100: yes, at the model
+change` would confirm it; the delay itself stays the AI's.
 
 ### 101. How often a teammate attacks on its own (not testable by hand; the logs, 2026-11-16: about 43% of free time)
 
@@ -3386,6 +3398,9 @@ buff no fetched file gives (his story's?). So the memory may be a slug's (Hard 3
 Rage log with Typhoeus (1cd1, Hard 32) doesn't decide it: he only starts basic attacks after the first logged hit.
 **Next time against Gloomwald's Rage with Typhoeus:** open with his battle skill and the hovering arrows only, and
 note the shield number after each arrow.
+**The data, round 39 (2026-12-04):** the boss's skill11 puts the number shield back mid-fight (Hard 32's version: 8
+or 16 stacks), cast when its AI decides; none of the seven logs shows one (their hitless stretches are ultimates'
+stops). If a shield comes back during a fight, note the time, the number on it and what emptied it.
 **Reply, e.g.:** `120: battle skill −1, ultimate −1, Final Strike −1`.
 
 ## Results
@@ -3399,6 +3414,10 @@ note the shield number after each arrow.
   a detour that pauses basic attacks); how many are eaten and when wasn't answered.
 - 2026-12-03 (the owner): 120, in part: of the basic attacks, only the Final Strike takes a stack of Gloomwald's
   Rage's opening shield (the data's decorate mask 2097152); whether a skill takes one per cast or per hit is open.
+- 2026-12-04 (the data, round 39): 100 Rhodagn's bar snaps back at his phase-change move (SkillData
+  eny_0051_rodin_changemodel: RecoverPoiseAction), timed by his AI; below 70% HP a hit on his empty bar ends a
+  Stagger at once (buff_eny_0051_rodin_recoverpoise). Whether the snap comes with his change of look is still the
+  game's.
 - 2026-12-02 (the data, round 33): 119 the team's hits emptying a Hard 33 slug's 3 stacks give 20 SP, again after a
   burrow restores them; the stage's unshielding (at the start, and passed on at that slug's death) gives none (the
   slug's own BuffData, stageRules.ts loadNumberShieldRules).

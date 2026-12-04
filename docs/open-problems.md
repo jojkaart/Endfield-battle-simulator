@@ -184,8 +184,15 @@ notes; 1cd1 doesn't decide it.
    itself (castassembly.ts `unseen`).
 3. buff_common_mini_poise_break_bigents: a 6.7 s interrupt and a combo time dilation at 0, not modelled.
 4. **Not modelled:** a simulation against eny_0127_bigents* deals its opening in full (the simulation doesn't read
-   `openingShield`). The charging phases' shields: SkillData eny_0127* and BuffData buff_abilityentity_eny_0127*, not
-   fetched.
+   `openingShield`). The charging phases' shields (round 39): SkillData eny_0127_bigents_skill11 re-creates the
+   number shield mid-fight (Hard 32's skill11_hdg032: 8 or 16 stacks, with global_buff_dung_atb_recoverspeed_hdg028),
+   cast when the AI decides (aiconf_eny_0127*: in neither source), each zero giving the 20 SP and
+   mini_poise_break_bigents again. The log check reads none, and none of the seven development fights shows one: a
+   later shield's hits deal 0 and go unlogged, and their only hitless stretches over 3 s after the first hit are
+   ultimates' stops (1cd1 34.39–37.97 s and 9847 50.47–53.53 s Liino's, 9555 69.59–72.69 s Last Rite's:
+   scripts/probes/stages/bigents-gaps.ts). BuffData
+   buff_abilityentity_eny_0127_bigents_skill05(_1) (fetched): skill05's spawned entities, each with its own HP (a
+   share of Max HP) and a 3-stack shield, separate targets rather than a factor on the boss (not read).
 
 ## Stages that err one way: what round 38 found (2026-12-03)
 
@@ -201,14 +208,23 @@ The stage leads of round 38 (the stages agent), each fight against its stage's d
   scripts/probes/stages/recorded-bursts.ts). The shield's windows: the ×0.2 window's end is the data's rule
   (buff_eny_0082_hsbear_skill06_hdg018 ends after 5 + phase Arts Reactions or Physical Statuses on the boss; 8915's
   5th is the window's end, scripts/probes/stages/hard18-shield.ts), the ×0.05 window is the ×0.5 shield beside
-  skill06's ratio_damagetaken −0.9. **Still possible:** the windows' starts from the boss's skills (SkillData eny_0082*, not fetched: the glob for
-  the lead), so the stageFactors stay the log's; the stand-in can go once a stage rule starts and ends them.
+  skill06's ratio_damagetaken −0.9. The windows are the enrage skill's since round 39
+  (docs/journal/2026-12-04-03-round-39-stages-hard-18-s-shields-from-the-enrage-skill.md). **Still possible:** the
+  cast's moment from the AI (aiconf_eny_0082_hsbear_hdg018, LevelScriptData indie_hdg018: in neither source), so a
+  fixture's entry keeps the log's cast and end; a hold-out against this boss reads no enrage (none named); a second
+  enrage after the 30 s cooldown (8915 ends first); the Vortices' layers (0 in 8915).
 - **Hard 32 (1cd1 −2.6%, 9555 +3.7%):** kit errors, no stage mechanism: 1cd1's is Typhoeus's burst at 40.12 s (logged
   401,332, predicted 308,717; Liino's cosmovoice differs there); 9555's are Last Rite's combo bonus (87,039 against
   116,052) and Si's combo final (123,630 against 150,243), now carried into Si's burst. Its opening shield: above.
 - **dung01_bossrush01_04 (11 fights, signed −1.2%):** three fights carry it: e82d −8.7% (Si's combo crit), 543f −5.2%
-  (log-only Power Shot, Kay), 4e5e −3.3% (Rossi); the other eight within ±2.2%, no stage text. **Still possible:** a
-  Rhodagn buff (BuffData buff_eny_0051*, SkillData eny_0051*: not fetched).
+  (log-only Power Shot, Kay), 4e5e −3.3% (Rossi); the other eight within ±2.2%, no stage text. **Ruled out (round
+  39):** a Rhodagn damage factor: his nine buffs (buff_eny_0051_rodin_*, fetched) change no damage on either side
+  (skill13_dungeon's team aura is MoveSpeed −0.5, attributes 13 and 91; passiveskill a BGM signal below 10% HP;
+  skill09 his own damage ticks); and a poise rule the replay lacks: recoverpoise ends a Stagger on any damage once
+  his HP is at most 70% (RecoverFromPoiseBreak), SkillData eny_0051_rodin_changemodel refills the bar (BattlePhase2,
+  RecoverPoiseAction) and ends recoverpoise, both of which the replay follows from the log's bars. **Still
+  possible:** the three fights' kit errors above (not this lead's); changemodel's moment from his AI (aiconf_eny_0051:
+  in neither source; in-game test 100), which only a simulation to the kill would read.
 - **dung02_minibossrush01_02:** dbae −3.0% and 2ca3 +3.2%, opposite signs, no fight-wide factor (`zmdlogs offsets`).
 - **Tower 15 (mostly +0.7 to +1.9%, fc63 +3.8%):** born buffs buff_eny_klcommon_mech (no file in either source) and
   buff_eny_0120_klbear_born_fx; the errors are each fight's kits (Tangtang replay-only landings,
