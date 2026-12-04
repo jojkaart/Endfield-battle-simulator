@@ -2,8 +2,9 @@
 // worker's whole text (round 30, round 29's own report point 1: adding a describing extra, HoldsSig, changed the key,
 // so every worktree's next measure replayed its base once and scripts/identity.ts replayed all logs on both sides).
 //
-// When scripts/measure-worker.ts changes, tests/answer-cache.test.ts fails until WORKER_BLOB names its new text, and
-// the change decides ANSWER_FORMAT:
+// When scripts/measure-worker.ts changes, tests/answer-cache.test.ts fails until WORKER_BLOB names its new text (`node
+// scripts/answer-cache.ts --worker-blob --write` sets it; npm run lint:changed runs the test when the worker changed),
+// and the change decides ANSWER_FORMAT:
 //   - an answer computed differently (snapshotEntry's call, the verdicts, identityOf's parts, an extra's meaning or
 //     its fields' units): bump ANSWER_FORMAT, so no kept answer of the old computation is read;
 //   - a new describing extra (an optional field of MeasureAnswer that measure reads only where both sides have it), a

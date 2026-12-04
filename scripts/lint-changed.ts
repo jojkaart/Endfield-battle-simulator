@@ -15,11 +15,16 @@
 // 35: a file added under a lead-files family directory runs tests/lead-files.test.ts's family check. Round 42 (the
 // backlog-after-round-40 point 6: three probes read a renamed field for a round): a changed probe (scripts/probes/,
 // in the typecheck and the lint since then) runs the typecheck too, and tests/script-help.test.ts's probe check.
+// Round 44 (the round-42-tools report point 1 and the round-43-time-gates report point 4): a new export of
+// scripts/accuracy.ts, measure.ts or identity.ts runs tests/holdout-blindness.test.ts, a line added under packages/
+// that reads `.exact` runs tests/landing-value-readers.test.ts (an `adding` check: the diff's added lines), and a change
+// to scripts/measure-worker.ts runs tests/answer-cache.test.ts's WORKER_BLOB check (each had failed only a related run
+// or premerge, 20 to 36 minutes on).
 //
 // Usage: npm run lint:changed [-- <base-ref>]      (exit code: ESLint's, else the registry tests'; 0 when nothing changed)
 
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { kitApplierReport } from "./kit-appliers.ts";
@@ -43,9 +48,10 @@ export function changedFiles(base: string): string[] {
 
 /**
  * Registry checks a change to one of these files must pass, run by lint:changed: the files (repository-relative
- * prefixes), the test file and the tests' names (vitest -t, a regular expression).
+ * prefixes), the test file and the tests' names (vitest -t, a regular expression). `added`: only for a file added;
+ * `adding`: only when a line the diff adds to one of the files matches it (an untracked file's every line).
  */
-export const REGISTRY_CHECKS: readonly { readonly files: readonly string[]; readonly test: string; readonly names: string; readonly typecheck?: true; readonly added?: true }[] = [
+export const REGISTRY_CHECKS: readonly { readonly files: readonly string[]; readonly test: string; readonly names: string; readonly typecheck?: true; readonly added?: true; readonly adding?: RegExp }[] = [
   {
     files: ["packages/engine/src/assumptions.ts", "packages/engine/src/replay-assumptions.ts", "docs/design/assumptions.md"],
     test: "tests/engine-assumptions.test.ts",
@@ -97,6 +103,27 @@ export const REGISTRY_CHECKS: readonly { readonly files: readonly string[]; read
     test: "tests/script-help.test.ts",
     names: ".",
   },
+  // Round 44 (the round-42-tools report point 1): every export of these three is classified as a printer the test runs
+  // or with why it prints no log; a new export failed only the related run.
+  {
+    files: ["scripts/accuracy.ts", "scripts/measure.ts", "scripts/identity.ts"],
+    test: "tests/holdout-blindness.test.ts",
+    names: ".",
+  },
+  // The test reads packages/logs/src and packages/cli/src as text: a new `.exact` reader must be listed there.
+  {
+    files: ["packages/logs/src/", "packages/cli/src/"],
+    test: "tests/landing-value-readers.test.ts",
+    names: ".",
+    adding: /\.exact\b/,
+  },
+  // Round 44 (the round-43-time-gates report point 4): WORKER_BLOB names the worker's text (`node
+  // scripts/answer-cache.ts --worker-blob --write` sets it); the bump decision is the change's.
+  {
+    files: ["scripts/measure-worker.ts", "scripts/measure-format.ts"],
+    test: "tests/answer-cache.test.ts",
+    names: "knows the measure worker's text",
+  },
 ];
 
 /** Whether a changed file is a probe (round 42, the backlog-after-round-40 point 6: its types are checked with the rest's, tsconfig.json's include). */
@@ -104,10 +131,16 @@ export const isProbe = (f: string) => f.startsWith("scripts/probes/") && f.endsW
 
 /**
  * The registry checks the changed files call for (REGISTRY_CHECKS), each once; a check marked `added` only for a file
- * added (`added`: the files new since the merge base, untracked ones included).
+ * added (`added`: the files new since the merge base, untracked ones included), one with `adding` only for a changed
+ * file of its own whose added lines (`addedLines(file)`: the diff's `+` lines) match it.
  */
-export function registryChecks(changed: readonly string[], added: readonly string[] = []): (typeof REGISTRY_CHECKS)[number][] {
-  return REGISTRY_CHECKS.filter((c) => (c.added ? added : changed).some((f) => c.files.some((p) => f === p || f.startsWith(p))));
+export function registryChecks(changed: readonly string[], added: readonly string[] = [], addedLines: (file: string) => readonly string[] = () => []): (typeof REGISTRY_CHECKS)[number][] {
+  const under = (c: (typeof REGISTRY_CHECKS)[number], f: string) => c.files.some((p) => f === p || f.startsWith(p));
+  return REGISTRY_CHECKS.filter((c) => {
+    const files = (c.added ? added : changed).filter((f) => under(c, f));
+    const adding = c.adding;
+    return adding ? files.some((f) => addedLines(f).some((l) => adding.test(l))) : files.length > 0;
+  });
 }
 
 /** Every file changed since the merge base with `base` (any kind), and the untracked ones. */
@@ -122,10 +155,20 @@ function addedFiles(base: string): string[] {
   return [...git("diff", "--name-only", "--diff-filter=A", from).split("\n"), ...git("ls-files", "--others", "--exclude-standard").split("\n")].map((l) => l.trim()).filter(Boolean);
 }
 
+/** The lines a file's diff since the merge base with `base` adds (an untracked file: every line). */
+function linesAdded(base: string, file: string): string[] {
+  const from = git("merge-base", base, "HEAD").trim();
+  if (git("ls-files", "--others", "--exclude-standard", "--", file).trim()) return existsSync(join(ROOT, file)) ? readFileSync(join(ROOT, file), "utf8").split("\n") : [];
+  return git("diff", "--unified=0", from, "--", file)
+    .split("\n")
+    .filter((l) => l.startsWith("+") && !l.startsWith("+++"))
+    .map((l) => l.slice(1));
+}
+
 function main(argv: string[]): number {
   const lint = lintMain(argv);
   const changed = changedAny(argv[0] ?? "main");
-  const checks = registryChecks(changed, addedFiles(argv[0] ?? "main"));
+  const checks = registryChecks(changed, addedFiles(argv[0] ?? "main"), (f) => linesAdded(argv[0] ?? "main", f));
   let status = lint;
   // Round 30 (the round-31 Liino report point 1): a kit file's game buffs that gained or lost an applier (a note: the
   // log check reads a game buff's appliers, so a log-only correction takes a kit buff of its own).
