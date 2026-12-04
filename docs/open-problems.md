@@ -3374,7 +3374,25 @@ Stagger is on the 42–46 s ones and the log's ×1.3 is on top); 7910's ×1.099 
   logs keep it past the pull, and the six others ending near one end at a natural length (db87 45.00 s, 4f7e 21.21 s),
   in a7a7's INT run or in 4a64's away stretch: scripts/probes/kits/si-press-doubles.ts). **Still possible:** what differs in e82d alone: the first seal only 0.89 s of
   world time old at the second touch (cb92's 1.89 s), the second combo pressed in the ms of Si's combo event (8.37 s),
-  the seal_total buffs' 1402 / precheck listeners; none testable on one log.
+  the seal_total buffs' 1402 / precheck listeners; none testable on one log. e82d's other loss, apart: Si's ultimate
+  placed from 3.53 s (heldStart's earliest start through the stops before it), where Arcane's Doubles listed from
+  3.98 s and Xaihi's Amp's start (7.20 s) read about 4.1 s; its 7.28 and 7.37 s slashes −9.3k together. Not changed
+  (the placement's in-turn rule against the timeline's own-stop rule: the dbae try in
+  docs/tried/2026-12-04-ultimate-event-press-over-hit.diff). **Every Si recorded burst (round 41, `zmdlogs record`
+  over the 36 development logs with her, 88 bursts):** the record rule holds: the log's own record (rate × the
+  window's logged hits) fits the logged burst within 0.2% for 76, and every other one is off in the log's own window
+  (458b 85.57 s −6.1% and 131.44 s +1.8%, a7a7 34.59 s +1.4%, f4d7 96.47 s +1.3%, 8915 78.13 s +0.9%, 9c0b 41.44 s
+  +0.7%, 6339's two slugs) or has no logged applier (0c14 181.42 s, cb92 69.61 s, 489c 5.96 s). So a counted burst's
+  error is its window's landings' errors × the rate, already counted on those hits, with one exception by time:
+  8056's 74.80 s burst −37% (counted 28,542 against 45,288), Artful Intent run out 0.46 s before the log's end (the
+  check's 73.90 s against the log's 74.36 s Final Stroke event, read as its expiry): the replay's record closes before
+  Si's combo final at 74.02 s (110,452) and Laevatain's 13,256. The replay's enemy clock holds 0.46 s less over
+  48.77–74.36 s than the game's (the hidden holds place 0.51 s units at 50.44 and 53.79 s; Artful Intent is never
+  listed, so no hidden-hold bound reads its end). Other bursts the replay times 0.37–0.90 s off (6271 64.00 s, 8056
+  140.24 s early; 1b17 79.52 s, 4e36 36.81 s, 458b 85.57 s late, each after a hitless stretch) lose nothing.
+  **Next:** a hidden-hold bound from a buff's logged end read by its end trigger's hit (castassembly.ts
+  castsFromBuffEnds' `expires`, holdinputs.ts runBounds): one burst, 0.3% of 8056's total (16,746), and every hidden hold
+  of a fight moves with it, so not tried this round.
 - **9c6e** (two targets) and **e82d** −8.9% (Si's combo final ×1.205: the log lists Arcane's weapon WILL lines five
   times, will_dmg ×3 and will_atk ×2 at 0.168, the engine has two; five would be ×1.26: not exact, Arcane's weapon's
   stacking, not looked into further).
