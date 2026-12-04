@@ -14,12 +14,10 @@ import {
   cachedRawExport,
   cacheRawExport,
   missingEnemyFacts,
-  checkReport,
   importBattle,
   offsetsReport,
   operatorNamed,
   rawDir,
-  readDevFixture,
   readLogFixture,
   severalTargetsLines,
   severalTargetsScreen,
@@ -67,17 +65,7 @@ ${usageOf("screen")}  efsim zmdlogs import <battle id>        Turn a ZMDLogs bat
                 [--dir verified]          Into fixtures/ instead of fixtures/pending/
                 [--no-offsets]            Skip the offsets screen (a replay of the new log: seconds to a minute)
                 [--note text]             Extra provenance note (repeatable)
-  efsim zmdlogs check <fixture.json>      Predict every logged hit and compare (kit buffs from the
-                                          replay of the logged casts; where it and the log disagree;
-                                          whether it verifies the fixture, matches per operator as
-                                          plain / assumed / log-listing fallback, and their strength)
-                [--log-buffs]             Kit buffs as the log lists them instead (the check before 2026-10-22)
-                [--simulate]              Simulate the logged casts instead and compare each hit with its landing
-                                          (crits, enemy HP and effects no kit models from the log)
-                [--assume <id>=<reading>] Replay under another reading of a kit's or the engine's open assumption
-                                          (e.g. control-immunity=bosses; repeatable; scripts/measure.ts --assume for
-                                          every log)
-${usageOf("timing")}${usageOf("reactions")}${usageOf("clocks")}${usageOf("placement")}${usageOf("statuses")}${usageOf("bursts")}${usageOf("refresh")}${usageOf("fit-build")}${usageOf("offsets")}${usageOf("scales")}${usageOf("find-scales")}${usageOf("casts")}${usageOf("replay")}${usageOf("stops")}${usageOf("totals")}${usageOf("stagger")}${usageOf("differences")}${usageOf("groups")}${usageOf("assumed")}${usageOf("boundaries")}The log itself (query.ts; no replay of buffs; every view takes ids such as 0c14 and operators by name):
+${usageOf("check")}${usageOf("timing")}${usageOf("reactions")}${usageOf("clocks")}${usageOf("placement")}${usageOf("statuses")}${usageOf("bursts")}${usageOf("refresh")}${usageOf("fit-build")}${usageOf("offsets")}${usageOf("scales")}${usageOf("find-scales")}${usageOf("casts")}${usageOf("replay")}${usageOf("stops")}${usageOf("totals")}${usageOf("stagger")}${usageOf("differences")}${usageOf("groups")}${usageOf("assumed")}${usageOf("boundaries")}The log itself (query.ts; no replay of buffs; every view takes ids such as 0c14 and operators by name):
 ${usageOf("instances")}${usageOf("census")}
 ${usageOf("lanes")}${usageOf("ends")}${usageOf("stack")}${usageOf("followups")}${usageOf("away")}${usageOf("worldtime")}${usageOf("clock")}
 ${usageOf("ramp")}${usageOf("control")}${usageOf("cadence")}${SUBCOMMANDS.filter((s) => !PLACED.has(s.name)).map((s) => s.usage).join("")}--assume <id>=<reading> (repeatable) goes with every subcommand that replays the kits (${[...REPLAYING].join(", ")}),
@@ -95,8 +83,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     "enemy-level": { type: "string" },
     detail: { type: "string" },
     note: { type: "string", multiple: true, default: [] },
-    "log-buffs": { type: "boolean", default: false },
-    simulate: { type: "boolean", default: false },
 
     steps: { type: "string" },
     assume: { type: "string", multiple: true, default: [] },
@@ -142,11 +128,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     // The run's last refusal: an unknown view, and each view below given too few arguments (round 40: each view its
     // own branch, so the move tool takes each).
     const refusal = `zmdlogs takes import <battle id>, check <file>, reactions <file>, refresh <file>, scales <file> <op> or find-scales <file> <op>\n\n${ctx.usage}`;
-    if (sub === "check") {
-      if (args.length !== 2 || !arg) throw new Error(refusal);
-      const fx = readDevFixture(arg);
-      return checkReport(data(), fx, { logBuffs: values["log-buffs"], simulate: values.simulate, assume });
-    }
     // Round 27 (the 1.7 log refresh report point 5): the cached detail and export first (screen leaves them), each
     // fetched once otherwise; a single-target log into fixtures/pending/ (`--dir verified`: fixtures/).
     if (sub === "import") {
