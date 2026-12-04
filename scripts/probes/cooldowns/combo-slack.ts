@@ -17,7 +17,7 @@ const rows: Row[] = [];
 for (const { short, fx } of devFixtures({})) {
   const { replay } = logBuffReplay(data, fx);
   const stops = passStops(data, fx, placeHits(data, fx));
-  const made = replay.made.filter((m) => m.skillId !== null && !m.cast.missed && m.cast.kind === "combo");
+  const made = replay.made.filter((m) => m.skillId !== null && !m.cast.unlogged && m.cast.kind === "combo");
   for (let i = 0; i < made.length; i++) {
     const b = made[i]!;
     const a = made.slice(0, i).findLast((x) => x.cast.operator === b.cast.operator && x.skillId === b.skillId);
