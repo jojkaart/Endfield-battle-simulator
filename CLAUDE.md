@@ -147,7 +147,10 @@ per-hit rule isn't one order (round 39: 4bfc's Zhuang Fangyi reordered
 through a third operator's hit). In a fight read per target, a kill gap
 a target of the assignment spans is kept (targets.ts
 `gapsWithTargetsLeft`): the replay's shots there land and the totals
-leave them out (round 39, 9c6e).
+leave them out (round 39, 9c6e). There a hit's per-target facts are
+its own target's, statuses and consumption both (LandedHit.otherTargets,
+enginecheck.ts atItsTarget); a loss there names the assignment's error
+first (round 41: e2db's third target at 32.60 s).
 
 Tests: `npm test` is the default suite; `npm run test:logs` (`tests/slow/`:
 pending logs, negative control, single tests of tens of seconds) and
@@ -729,7 +732,9 @@ quoting measure's tables quotes that run's (round 36: a brief's kind
 shares were older code's). Check a worktree's first commit is the
 base (round 36: one came up before it). A stage lead whose enemy's
 BuffData isn't fetched (`node scripts/data-ls.ts <short name>`) names
-the glob in the brief, fetched first (round 37: Tower 19's boss). A
+the glob in the brief, fetched first (round 37: Tower 19's boss), and
+names the enemy as `efsim gamedata enemy <fixture>` prints it (round
+41: f574's is Woodcraft Slugs, not the babyents). A
 brief that calls a logged hit a recorded burst checks it with `efsim
 zmdlogs record <fixture>` first (round 41: e82d's 9.12 s final was a
 fallback at the expected crit; the recorded burst was the capped
