@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Snapshots } from "../scripts/accuracy.ts";
 import { codeErrors, threwNote } from "../scripts/code-errors.ts";
-import { applySets, combinedPatch, crossHunkNames, decisionLines, diffHunks, hunkParts, isSetEntry, kitPatchProblem, measureOptions, MAX_HUNK_PARTS, overlay, parseSet, pinRefs, replacementDiff, setsProblem, splitBaseDefault, splitLines, stackedLines } from "../scripts/measure.ts";
+import { applySets, combinedPatch, crossHunkNames, decisionLines, diffHunks, explainWorse, hunkParts, isSetEntry, kitPatchProblem, measureOptions, MAX_HUNK_PARTS, overlay, parseSet, pinRefs, replacementDiff, setsProblem, splitBaseDefault, splitLines, stackedLines } from "../scripts/measure.ts";
 
 const SOURCE = ["// a module", "import x from \"y\";", "", "/** The window. */", "export const WIDE = 60;", "const NARROW: number = 16; // frames", "", "export function f() {", "  return WIDE + NARROW;", "}", ""].join("\n");
 
@@ -221,5 +221,34 @@ describe("measure: a stacked measure of this worktree's (round 36, the round-38-
     expect(lines[0]).toContain("queued 10 min ago");
     expect(stackedLines(tickets, "w1", "dddd333", () => false)).toEqual([]);
     expect(stackedLines(tickets, "w1", "bbbb222", () => true)).toEqual([]);
+  });
+});
+
+// Round 36 (the round-38-slow-downs report point 1): a worse log's cause from the rows --hits keeps, in one run.
+describe("measure --explain-worse", () => {
+  it("per worse or mixed log: the moved hits by verdict change, the modifiers that differ tallied, the landings, the totals", () => {
+    const k = "pending/zmdlogs-a.json";
+    const before = new Map([[k, [
+      [1000, "si", "attack1", "plain", 1, ["chr_si:edge dmg 0.2"], "30 s1 1"],
+      [2000, "si", "skill", "plain", 1, ["chr_si:edge dmg 0.2", "crit_zone dmg 0.5"], "60 s2 1"],
+      [3000, "ar", "skill", "mismatch", 1.2, ["chr_ar:mark dmg 0.1"], "90 a2 1"],
+    ] as const]]);
+    const after = new Map([[k, [
+      [1000, "si", "attack1", "mismatch", 0.8, [], "30 s1 1"],
+      [2000, "si", "skill", "plain", 0.9, ["crit_zone dmg 0.6"], "60 s2 1"],
+      [3000, "ar", "skill", "mismatch", 1.2, ["chr_ar:mark dmg 0.1"], "NOLAND a cast the replay doesn't make: no pinned landing: its slot's frame 90 is no landing of a2 left (its frames 90, 1 taken by earlier hits of the cast)"],
+    ] as const]]);
+    const parts = (d: number) => new Map([[k, [["si", "s1/1", 30, d, 1000]] as const]]);
+    const lines = explainWorse([{ key: k, direction: "worse" }], before, after, parts(500), parts(400));
+    expect(lines.slice(1)).toEqual([
+      `  ${k} (worse): 2 hit(s) moved: plain (value only) 1, plain → mismatch 1`,
+      "    modifiers: − chr_si:edge dmg ×2; ~ crit_zone dmg ×1",
+      // A long reason cut to a line's worth, its count kept.
+      "    landings: lost its landing: a cast the replay doesn't make: no pinned landing: its slot's frame … is no landin… 1",
+      "    totals: 1 counted landing(s) moved, net -100",
+      "      1.00 s si s1/1: 500 → 400 (-100), its logged hit at 1.00 s",
+    ]);
+    expect(explainWorse([], before, after, parts(1), parts(1))).toEqual(["Why worse (--explain-worse): no development log worse or mixed"]);
+    expect(explainWorse([{ key: k, direction: "mixed" }], new Map(), after, parts(1), parts(1))[1]).toBe(`  ${k} (mixed): not comparable hit by hit (not measured on both sides)`);
   });
 });
