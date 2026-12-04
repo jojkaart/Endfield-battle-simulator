@@ -116,10 +116,11 @@ export interface LogFixture {
   readonly buildOverrides?: readonly BuildOverride[];
   /**
    * Hand-written: a stage's damage factor on every hit in a window, which no game table the project reads has and the
-   * log doesn't list (8915's Skydrummer shields ×0.5 / ×0.05 / ×0.2, c6d8's ×0.1), read from the log as every
-   * operator's hits at one factor there (enginecheck.ts stageModifiers), each with its evidence.
+   * log doesn't list (c6d8's ×0.1), read from the log as every operator's hits at one factor there (enginecheck.ts
+   * stageModifiers), each with its evidence; or a boss's enrage skill cast (StageSkillEntry: 8915's Skydrummer, whose
+   * shields the data gives). Read through stage.ts stageFactorAt (a skill entry expanded into its windows).
    */
-  readonly stageFactors?: readonly StageFactor[];
+  readonly stageFactors?: readonly (StageFactor | StageSkillEntry)[];
   /**
    * Hand-written: the fight is against several enemies of one template, which the log names by one enemy id (so the
    * import couldn't put it under fixtures/multi-target/), with the evidence. The check reads it per target (engine
@@ -178,6 +179,27 @@ export interface StageFactor {
    * (stage.ts stageFactorAt); `factor` is the phase's damage taken (tests/stage-factors.test.ts).
    */
   readonly endsAtBreak?: string;
+  /** Set on a window expanded from a StageSkillEntry (stage.ts stageFactorsOf): the enrage skill and which shield. */
+  readonly skill?: string;
+  readonly part?: "calm" | "absorb" | "enraged";
+}
+
+/**
+ * A boss's enrage skill cast in a fixture's stageFactors (round 39, Hard 18: EnemyData.enrage, packages/data
+ * stageRules.ts loadEnrageShields): `from` is the cast's start (ms; the boss's AI casts it, which no file the project
+ * has says when: the log's hits bound it), `to` the enraged shield's end (ms; the log's first hit at ×1, where the data's
+ * count, 5 + phase + Vortices Arts Reactions or Physical Statuses, ends it: tests/stage-factors.test.ts checks the
+ * replay's). stage.ts stageFactorsOf expands it into the data's windows (engine stage.ts enrageWindows): the calm shield
+ * from the fight's start, the skill's absorb factor over its frames, the enraged shield to `to`.
+ */
+export interface StageSkillEntry {
+  readonly from: number;
+  readonly to: number;
+  readonly skill: string;
+  readonly why: string;
+  readonly factor?: undefined;
+  readonly endsAtBreak?: undefined;
+  readonly part?: undefined;
 }
 
 /** Build fields a fixture sets over an exported build (LogFixture.buildOverrides): `weapon` only the fields it changes. */

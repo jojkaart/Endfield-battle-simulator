@@ -2,8 +2,9 @@
 // round, 2026-11-28, in-game test 113: "there are some special battles that change either what you start with or the
 // maximum or both"; the tower's Glaiver File starts at 700 SP of 700 and halves every gain).
 
-import type { GameData, StageSp } from "@efsim/engine";
-import type { LogFixture, LogHit, StageFactor } from "./zmdlogs.ts";
+import { enrageWindows, FPS, type GameData, type StageSp } from "@efsim/engine";
+import { gameDataFor } from "@efsim/data";
+import type { LogFixture, LogHit, StageFactor, StageSkillEntry } from "./zmdlogs.ts";
 import { fixtureData } from "./fixturedata.ts";
 
 /** The provenance note the importer writes (logs.ts importBattle: the log's dungeonContextId). */
@@ -55,8 +56,42 @@ export type StageMoment = number | Pick<LogHit, "t" | "poise">;
  * (c627's four Tangtang hits there read ×1.3, the Stagger's: after the break; 8bca's Arcane attack 1 and Combustion
  * tick ×1). The enginecheck.ts readers and the views' take it from here, never their own window test.
  */
-export function stageFactorAt(fx: Pick<LogFixture, "stageFactors">, at: StageMoment): StageFactor | undefined {
+export function stageFactorAt(fx: StageFactorFixture, at: StageMoment): StageFactor | undefined {
   const t = typeof at === "number" ? at : at.t;
   const breaking = typeof at !== "number" && at.poise !== undefined && at.poise !== null;
-  return fx.stageFactors?.find((w) => t >= w.from && (t < w.to || (w.endsAtBreak !== undefined && t === w.to && breaking)));
+  return stageFactorsOf(fx).find((w) => t >= w.from && (t < w.to || (w.endsAtBreak !== undefined && t === w.to && breaking)));
+}
+
+/** What stageFactorAt reads of a fixture: its stageFactors, and for a skill entry its enemy and game version. */
+export type StageFactorFixture = Pick<LogFixture, "stageFactors"> & Partial<Pick<LogFixture, "enemy" | "provenance" | "id">>;
+
+const expanded = new WeakMap<readonly (StageFactor | StageSkillEntry)[], readonly StageFactor[]>();
+
+/**
+ * A fixture's stage factor windows, each skill entry (StageSkillEntry: a boss's enrage cast, round 39) expanded into
+ * its enemy's windows (EnemyData.enrage, engine stage.ts enrageWindows) in the data of the fixture's game version:
+ * the calm shield from the fight's start, the skill's absorb factor, the enraged shield to the entry's `to`, each
+ * window's `why` the entry's with its part. Plain entries as written. Read once per fixture.
+ */
+export function stageFactorsOf(fx: StageFactorFixture): readonly StageFactor[] {
+  const entries = fx.stageFactors;
+  if (!entries?.length) return [];
+  const done = expanded.get(entries);
+  if (done) return done;
+  const out: StageFactor[] = [];
+  for (const w of entries) {
+    if (w.skill === undefined || w.part !== undefined) {
+      out.push(w as StageFactor);
+      continue;
+    }
+    if (!fx.enemy || !fx.provenance) throw new Error(`${fx.id ?? "a fixture"}: a stageFactors entry names the skill ${w.skill}, which needs the fixture's enemy and game version`);
+    const enrage = gameDataFor({ provenance: fx.provenance }).enemies[fx.enemy.id]?.enrage;
+    if (!enrage || enrage.skill !== w.skill) throw new Error(`${fx.id ?? "a fixture"}: its stageFactors entry names ${w.skill}, which isn't ${fx.enemy.id}'s enrage skill (EnemyData.enrage: ${enrage?.skill ?? "none"})`);
+    const frame = (ms: number) => (ms * FPS) / 1000;
+    for (const x of enrageWindows(enrage, frame(w.from), frame(w.to))) {
+      out.push({ from: (x.from * 1000) / FPS, to: (x.to * 1000) / FPS, factor: x.factor, why: `${x.part} (${w.skill} cast at ${w.from} ms): ${w.why}`, skill: w.skill, part: x.part });
+    }
+  }
+  expanded.set(entries, out);
+  return out;
 }

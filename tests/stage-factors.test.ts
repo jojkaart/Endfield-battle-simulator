@@ -3,7 +3,8 @@
 // buff marks; the fixture's window puts it into every reading and the fight's totals.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { devFixtures, fixtureData, hitRecords, stageFactorAt, stageFight, stageModifiers, stageNote } from "@efsim/logs";
+import { devFixtures, fixtureData, hitRecords, logBuffReplay, stageFactorAt, stageFactorsOf, stageFight, stageModifiers, stageNote } from "@efsim/logs";
+import { enrageEnd, enrageWindows, framesOf, type EnemyData } from "@efsim/engine";
 import { readLogFixture } from "@efsim/cli";
 
 const data = loadGameData();
@@ -69,6 +70,60 @@ describe("a break phase (round 32: Hard 11's ×0.1, ended by the Stagger break)"
         expect(fx.hits.filter((h) => h.t === w.to && h.poise).length, short).toBe(1);
       }
     }
+  });
+});
+
+describe("a boss's enrage (round 39: Hard 18's Skydrummer, its shields from its own skill)", () => {
+  const SKILL = "eny_0082_hsbear_skill06_hdg018";
+
+  it("is read from the enrage skill and its buffs: ×0.5 calm, ×0.1 absorb over frames 15–73, ×0.2 from frame 112 for 5 + phase layers", () => {
+    expect(Object.values(data.enemies).filter((e) => e.enrage).map((e) => e.id)).toEqual(["eny_0082_hsbear_hdg018"]);
+    const e = data.enemies["eny_0082_hsbear_hdg018"]?.enrage;
+    expect(e).toMatchObject({
+      skill: SKILL,
+      calm: { buff: "buff_eny_0082_hsbear_hdg018_shield", damageTaken: { physical: 0.5, natural: 0.5, ether: 1 } },
+      absorb: { buff: "buff_eny_0082_hsbear_skill06", from: 15, to: 74, factor: 0.1 },
+      switchFrame: 112,
+      enraged: { buff: "buff_eny_0082_hsbear_skill06_hdg018", shield: "buff_eny_0082_hsbear_skill06_hdg018_shield", baseLayers: 5, phaseBuff: "buff_eny_0082_hsbear_hdg018_phase", endsAtBreak: true },
+      cooldownFrames: 900,
+    });
+    // Tower 7's variant (8f32) never enrages: its stage says so, and its skill06_race007 trades no shield.
+    expect(data.enemies["eny_0082_hsbear_race007"]?.enrage).toBeUndefined();
+  });
+
+  it("is the windows the data's frames give around the cast, the enraged one to the given end", () => {
+    const e = data.enemies["eny_0082_hsbear_hdg018"]?.enrage as NonNullable<EnemyData["enrage"]>;
+    expect(enrageWindows(e, 1000, 3000)).toEqual([
+      { from: 0, to: 1015, factor: 0.5, part: "calm" },
+      { from: 1015, to: 1074, factor: 0.05, part: "absorb" },
+      { from: 1074, to: 1112, factor: 0.5, part: "calm" },
+      { from: 1112, to: 3000, factor: 0.2, part: "enraged" },
+    ]);
+    // A fixture's skill entry expands into them (ms), and names its enemy's enrage skill or is refused.
+    const fx = { id: "x", enemy: { id: "eny_0082_hsbear_hdg018", level: 90 }, provenance: c6d8.provenance, stageFactors: [{ from: 30000, to: 90000, skill: SKILL, why: "w" }] };
+    expect(stageFactorsOf(fx).map((w) => [w.part, w.factor, Math.round(w.from), Math.round(w.to)])).toEqual([
+      ["calm", 0.5, 0, 30500],
+      ["absorb", 0.05, 30500, 32467],
+      ["calm", 0.5, 32467, 33733],
+      ["enraged", 0.2, 33733, 90000],
+    ]);
+    expect(stageFactorAt(fx, 31000)?.factor).toBe(0.05);
+    expect(stageFactorAt(fx, 90000)).toBeUndefined();
+    expect(() => stageFactorsOf({ ...fx, stageFactors: [{ from: 1, to: 2, skill: "eny_0082_hsbear_skill06", why: "" }] })).toThrow(/isn't eny_0082_hsbear_hdg018's enrage skill/);
+  });
+
+  it("8915: the enraged shield ends at the replay's 5th Arts Reaction or Physical Status after the switch, the entry's `to`", () => {
+    const [d] = devFixtures({ ids: ["8915"] });
+    const fx = (d as { fx: typeof c6d8 }).fx;
+    const entry = fx.stageFactors?.find((w) => w.skill === SKILL);
+    expect(entry).toBeDefined();
+    const e = fixtureData(data, fx).enemies[fx.enemy.id]?.enrage as NonNullable<EnemyData["enrage"]>;
+    const replay = logBuffReplay(data, fx).replay;
+    const events = replay.stateAt(Math.max(...replay.hits.map((h) => h.frame)))?.reactions ?? [];
+    const end = enrageEnd(e, framesOf((entry?.from ?? 0) / 1000), events);
+    // Within a frame: the log's ms against the replay's frame (86.768 s: frame 2603).
+    expect(end).toBeDefined();
+    expect(Math.abs(((end ?? 0) * 1000) / 30 - (entry?.to ?? 0))).toBeLessThan(1000 / 30);
   });
 });
 

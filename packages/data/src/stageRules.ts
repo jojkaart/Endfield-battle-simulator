@@ -8,9 +8,9 @@
 // stays as a cross-check (tests/stage-rules.test.ts). Before the buffs were fetched (the stages round, 2026-12-01)
 // the rule was read from that text alone: the data confirms its shape and values and corrects its SP to natural SP.
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Attr, ELEMENTS, Slot, type ArtsElement, type EnemyBreakPhase, type EnemyStatusRules, type Element, type SkillType, type SpKind, type StageTeamBuff } from "@efsim/engine/core";
+import { Attr, ELEMENTS, FPS, Slot, type ArtsElement, type EnemyBreakPhase, type EnemyEnrage, type EnemyStatusRules, type Element, type SkillType, type SpKind, type StageTeamBuff } from "@efsim/engine/core";
 import { DataError } from "./errors.ts";
 import { DECORATE_BITS } from "./skillCompile.ts";
 import { isNodeType, nodeType } from "./nodeType.ts";
@@ -238,6 +238,7 @@ export function stageRulesNotRead(source: SourceName, aliases: Readonly<Record<s
     ["loadBreakPhases", loadBreakPhases(source, aliases), own],
     ["loadStageTeamBuffs", loadStageTeamBuffs(source, aliases), teamEnemies],
     ["loadOpeningShields", loadOpeningShields(source, aliases), own],
+    ["loadEnrageShields", loadEnrageShields(source, aliases), own],
   ];
   return loads.flatMap(([loader, load, enemies]) => Object.entries(load.notRead).map(([id, why]) => ({ loader, id, enemies: enemies(id), why })));
 }
@@ -705,4 +706,154 @@ export function loadOpeningShields(source: SourceName, aliases: Readonly<Record<
     }
   });
   return { rules: read.rules, notRead: { ...notRead, ...read.notRead } };
+}
+
+/** An Arts Reaction's buff tag (the reaction statuses' parent tag) and a Physical Status's (buff_equipsuit_physuit_01 reads it so). */
+const ARTS_REACTION_TAG = 1474064594;
+const PHYSICAL_STATUS_TAG = -6380412;
+/** abilityEvent 205: a buff added to the holder (the enraged shield's listener). */
+const BUFF_ADDED_EVENT = 205;
+
+function readSkill(source: SourceName, id: string): Obj | undefined {
+  const file = join(sourceDir("rmxlinux"), "Json", "SkillData", `${id}.json`);
+  if (!existsSync(file)) return undefined;
+  return obj(parseJsonExact(readFileSync(file, "utf8")), { source, path: `SkillData/${id}` });
+}
+
+/** A skill's timeline actions: start and end frames (a missing one is 0) and the action itself. */
+function timelineOf(skill: Obj): { start: number; end: number; node: Obj }[] {
+  const group = skill["actionGroupData"] as Obj | undefined;
+  return ((group?.["timelineActions"] ?? []) as Obj[]).map((a) => ({ start: typeof a["_startFrame"] === "number" ? a["_startFrame"] : 0, end: typeof a["_endFrame"] === "number" ? a["_endFrame"] : 0, node: a }));
+}
+
+const buffIdsOf = (f: Obj): string[] => (((f["buffSettings"] as Obj | undefined)?.["buffIdList"] ?? []) as unknown[]).map(String);
+const eventsOf = (b: Obj, key: "buffEventAction" | "abilityEventAction", field: "buffEvent" | "abilityEvent", n: number): Obj[] =>
+  ((Array.isArray(b[key]) ? b[key] : []) as Obj[]).filter((x) => x[field] === n);
+
+/** A buff's damage taken per element from its DamageTakenScalar attributes (formulaItem 8, Multiply), or null without any. */
+function damageTakenOf(source: SourceName, id: string, b: Obj): Record<Element, number> | null {
+  const raw = ((b["attributeModifier"] as Obj | undefined)?.["attributeModifiers"] ?? []) as Obj[];
+  // Only a buff with a damage taken is read (a count's own attributes, a blackboard ATK, aren't this reader's).
+  if (!raw.some((m) => typeof m["attributeType"] === "number" && m["attributeType"] in DAMAGE_TAKEN)) return null;
+  const mods = attributeModifiersOf(source, id, b).filter((m) => m.attr in DAMAGE_TAKEN);
+  if (mods.length === 0) return null;
+  const out = Object.fromEntries(ELEMENTS.map((e) => [e, 1])) as Record<Element, number>;
+  for (const m of mods) {
+    if (m.slot !== Slot.Multiply) throw new DataError(source, `BuffData/${id}`, `a damage taken in formulaItem ${m.slot}: only 8 (Multiply) is read`);
+    out[DAMAGE_TAKEN[m.attr] as Element] *= m.value;
+  }
+  return out;
+}
+
+/**
+ * A boss skill that trades its calm shield for an enraged one (engine EnemyData.enrage; round 39, Hard 18's
+ * Skydrummer: SkillData eny_0082_hsbear_skill06_hdg018, fetched in b5f93e4). Among an enemy variant's own skills
+ * (`<template>_*_<variant>`), one whose timeline finishes a buff with DamageTakenScalar attributes (the calm shield:
+ * buff_eny_0082_hsbear_hdg018_shield, ×0.5, which no fetched file creates: the stage's level) and at the same frame
+ * creates a buff whose start creates such a buff as its child (buff_eny_0082_hsbear_skill06_hdg018 and its ×0.2
+ * _shield) with `counts` layers of a count: counts = the Vortices it absorbed (CheckEntityNum, frame 68) + a literal (5)
+ * + the phase buff's stacks (SaveBuffStackNumAdvanced). The child's abilityEvent 205 (a buff added: an Arts
+ * Reaction's or a Physical Status's tag) finishes a layer of the count, whose last layer's finish ends the holder; the
+ * holder ends at the Stagger break too (abilityEvent 21), and its finish restarts the skill's cooldown and adds a
+ * phase stack. The skill's own buff over its frames (buff_eny_0082_hsbear_skill06: DamageScaleProcessor in the product
+ * zone, ratio_damagetaken the skill's −0.9) is the absorb window, through its end frame (autoFinishByAction: 8915's
+ * ×0.05 hit at 39.720 s needs frame 73 inside). Any other shape of such a skill is refused (StageLoad.notRead).
+ */
+export function loadEnrageShields(source: SourceName, aliases: Readonly<Record<string, EnemyAlias>>): StageLoad<EnemyEnrage> {
+  const dir = join(sourceDir("rmxlinux"), "Json", "SkillData");
+  const files = existsSync(dir) ? readdirSync(dir) : [];
+  return readEach<EnemyAlias, EnemyEnrage>(byEnemy(aliases), (_, alias, out) => {
+    const base = `${alias.displayTemplate}_`;
+    if (!alias.id.startsWith(base)) return;
+    const suffix = `_${alias.id.slice(base.length)}.json`;
+    for (const file of files) {
+      if (!file.startsWith(base) || !file.endsWith(suffix)) continue;
+      const skillId = file.slice(0, -".json".length);
+      const skill = readSkill(source, skillId);
+      if (!skill) continue;
+      const acts = timelineOf(skill);
+      // The calm shield it finishes, and at that frame the enraged holder it creates.
+      let found: { calm: string; calmTaken: Record<Element, number>; frame: number; holder: string } | undefined;
+      for (const a of acts) {
+        for (const f of findAll(a.node, "FinishBuffAdvanced")) {
+          for (const calm of buffIdsOf(f)) {
+            const cb = readBuff(source, calm);
+            const calmTaken = cb ? damageTakenOf(source, calm, cb) : null;
+            if (!calmTaken) continue;
+            for (const c of acts.filter((x) => x.start === a.start).flatMap((x) => findAll(x.node, "CreateBuffAction"))) {
+              for (const made of (c["buffs"] ?? []) as Obj[]) {
+                const holder = String(made["buffId"]);
+                const hb = readBuff(source, holder);
+                if (!hb) continue;
+                const children = findAll(eventsOf(hb, "buffEventAction", "buffEvent", 0), "CreateBuffAction").filter((x) => x["asChildBuff"] === true).flatMap((x) => (x["buffs"] ?? []) as Obj[]);
+                if (children.some((x) => { const id = String(x["buffId"]); const b = readBuff(source, id); return b !== undefined && damageTakenOf(source, id, b) !== null; })) found = { calm, calmTaken, frame: a.start, holder };
+              }
+            }
+          }
+        }
+      }
+      if (!found) continue;
+      const where = `SkillData/${skillId}`;
+      const fail = (path: string, why: string): never => {
+        throw new DataError(source, path, why);
+      };
+      if (out[alias.id]) fail(where, `${alias.id}: two enrage skills`);
+      const holderPath = `BuffData/${found.holder}`;
+      const holder = readBuff(source, found.holder) as Obj;
+      const onStart = eventsOf(holder, "buffEventAction", "buffEvent", 0);
+      // Its child shield (the one with a damage taken) and its count (created `counts` times).
+      const childCreates = findAll(onStart, "CreateBuffAction").filter((x) => x["asChildBuff"] === true);
+      const shieldIds = childCreates.flatMap((x) => (x["buffs"] ?? []) as Obj[]).map((x) => String(x["buffId"])).filter((id) => { const b = readBuff(source, id); return b !== undefined && damageTakenOf(source, id, b) !== null; });
+      if (shieldIds.length !== 1) fail(holderPath, `expected one child shield, found ${shieldIds.length}`);
+      const shield = shieldIds[0] as string;
+      const shieldBuff = readBuff(source, shield) as Obj;
+      const counted = childCreates.filter((x) => keyOf(x["count"]) === "counts").flatMap((x) => (x["buffs"] ?? []) as Obj[]).map((x) => String(x["buffId"]));
+      if (counted.length === 0) fail(holderPath, "no count created `counts` times");
+      // counts += a literal and += the phase buff's saved stacks.
+      const calcs = findAll(onStart, "SimpleCalcBBAction").filter((x) => x["key"] === "counts" && x["operation"] === 1);
+      const literals = calcs.map((x) => literalOf(x["value2"])).filter((v): v is number => v !== null);
+      const phaseKeys = calcs.map((x) => keyOf(x["value2"])).filter((k): k is string => k !== null);
+      const saves = findAll(onStart, "SaveBuffStackNumAdvanced").filter((x) => phaseKeys.includes(String(x["key"])));
+      if (literals.length !== 1 || phaseKeys.length !== 1 || saves.length !== 1) fail(holderPath, `counts: expected one literal and one saved phase added, found ${literals.length} and ${saves.length}`);
+      const phaseBuff = buffIdsOf(saves[0] as Obj)[0];
+      if (phaseBuff === undefined) fail(holderPath, "the saved phase names no buff");
+      // The child shield's listener: a buff added with the counted tags finishes one layer of the count.
+      const listeners = eventsOf(shieldBuff, "abilityEventAction", "abilityEvent", BUFF_ADDED_EVENT);
+      const tags = listeners.flatMap((e) => findAll(e, "CheckBuffIdInContextAdvanced")).flatMap((c) => (((c["query"] as Obj | undefined)?.["tags"] ?? []) as Obj[]).map((t) => Number(t["tagId"])));
+      const takes = listeners.flatMap((e) => findAll(e, "FinishBuffAdvanced")).filter((f) => buffIdsOf(f).some((id) => counted.includes(id)));
+      if (takes.length !== 1 || literalOf((takes[0] as Obj)["finishLayerCnt"]) !== 1 || (takes[0] as Obj)["finishAll"] === true) fail(`BuffData/${shield}`, "abilityEvent 205: expected one finish of one layer of the count");
+      if (tags.length !== 2 || !tags.includes(ARTS_REACTION_TAG) || !tags.includes(PHYSICAL_STATUS_TAG)) fail(`BuffData/${shield}`, `abilityEvent 205 checks tags ${tags.join(", ")}: only an Arts Reaction's and a Physical Status's are read`);
+      // The count's last layer ends the holder; so does the Stagger break.
+      const endsHolder = counted.some((id) => { const b = readBuff(source, id); return b !== undefined && findAll(eventsOf(b, "buffEventAction", "buffEvent", 2), "FinishBuffAdvanced").some((f) => buffIdsOf(f).includes(found.holder)); });
+      if (!endsHolder) fail(holderPath, "no count's finish ends it");
+      const endsAtBreak = findAll(eventsOf(holder, "abilityEventAction", "abilityEvent", STAGGER_BREAK_EVENT), "FinishBuffAdvanced").some((f) => buffIdsOf(f).includes(found.holder));
+      // Its finish restarts the skill's cooldown.
+      const onFinish = eventsOf(holder, "buffEventAction", "buffEvent", 2);
+      if (!findAll(onFinish, "SetSkillCdAtOnce").some((x) => x["skillId"] === skillId)) fail(holderPath, `its finish doesn't restart ${skillId}'s cooldown`);
+      const cooldown = (skill["castData"] as Obj | undefined)?.["cooldownTime"];
+      if (typeof cooldown !== "number") fail(where, "no castData.cooldownTime");
+      // The absorb window: the skill's own buff with ratio_damagetaken in the product zone.
+      const bb = blackboard(skill);
+      const absorbs = acts.flatMap((a) =>
+        findAll(a.node, "CreateBuffAction").flatMap((c) =>
+          ((c["buffs"] ?? []) as Obj[]).filter((x) => ((x["assignItems"] ?? []) as Obj[]).some((i) => i["targetKey"] === "ratio_damagetaken")).map((x) => ({ a, id: String(x["buffId"]), auto: c["autoFinishByAction"] === true })),
+        ),
+      );
+      if (absorbs.length !== 1) fail(where, `expected one buff assigned ratio_damagetaken, found ${absorbs.length}`);
+      const absorb = absorbs[0] as (typeof absorbs)[number];
+      const ab = readBuff(source, absorb.id);
+      const scales = ab ? findAll(ab["damageModifier"], "DamageScaleProcessor").filter((p) => p["zoneName"] === "ProdCalcZone" && keyOf(p["addition"]) === "ratio_damagetaken") : [];
+      const ratio = bb.get("ratio_damagetaken");
+      if (scales.length !== 1 || ratio === undefined || !absorb.auto) fail(`BuffData/${absorb.id}`, "expected one product-zone scale by ratio_damagetaken, the skill's own, finished with its action");
+      if (absorb.a.end + 1 > found.frame) fail(where, "the absorb window runs past the shields' switch");
+      out[alias.id] = {
+        skill: skillId,
+        calm: { buff: found.calm, damageTaken: found.calmTaken },
+        absorb: { buff: absorb.id, from: absorb.a.start, to: absorb.a.end + 1, factor: Math.round((1 + (ratio as number)) * 1e6) / 1e6 },
+        switchFrame: found.frame,
+        enraged: { buff: found.holder, shield, damageTaken: damageTakenOf(source, shield, shieldBuff) as Record<Element, number>, baseLayers: literals[0] as number, phaseBuff: phaseBuff as string, countedTags: [ARTS_REACTION_TAG, PHYSICAL_STATUS_TAG], endsAtBreak },
+        cooldownFrames: Math.round((cooldown as number) * FPS),
+      };
+    }
+  });
 }
