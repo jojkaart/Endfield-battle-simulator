@@ -38,7 +38,7 @@ import { type CastFlag, type ConsumedBuffs, type JumpDrop, type MadeRule, MISSED
 import { NO_LANDING } from "./replaykeys.ts";
 import { type CheckSide, awayWindows, checkSide, killPurges, loggedNames, primaryParts } from "./enginecheck.ts";
 import { pairStatusLandings, statusValueFits } from "./statuspairs.ts";
-import { LANDING_NEAR_FRAMES, pairKitLandings } from "./landingpairs.ts";
+import { LANDING_NEAR_FRAMES, pairKitLandings, recordedTwins } from "./landingpairs.ts";
 import { fixtureData } from "./fixturedata.ts";
 
 
@@ -699,6 +699,8 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
     // Pinned landings by ref, then each logged hit without one takes the nearest free landing of its operator's with
     // its event (landingpairs.ts: one home for the rule, which a counterfactual replay reads too).
     landed = pairKitLandings(st.hits, fx, kits, casts, twinHits);
+    // In a fight read per target, a recorded burst logged twice at one ms with one value: one landing (recordedTwins).
+    if (readsTargets(fx, opts.assume)) recordedTwins(landed, fx, kits);
     ({ landed: statusLanded, read: statusRead } = pairStatuses(main));
     /** The replay's state at a frame (runStateAt). */
     const stateAt = (frame: number): TimelineState => runStateAt({ ctx, checkpoints }, frame);

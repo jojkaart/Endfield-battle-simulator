@@ -216,3 +216,8 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   cooldown reduction as a length multiplier (1 − 0.04 n, none from 25 layers) in place of the 1 + 0.04 n recovery
   rate; dropped: the six development Tower 25 logs unmoved (the late COOLDOWN pairs are records only), one hold-out
   worse (round 38 combo window element, lead 2; resources.ts is the stages agent's file).
+- [2026-12-03-debuff-reader-death-target.diff](2026-12-03-debuff-reader-death-target.diff): Si's Inksoul (a
+  targetDeath trigger reading her Artful Intent on the enemy) only at the death of the target her last logged applying
+  hit is on; not measured, dropped from the replay view: 7b54's 25.77 s burst stays (the 24.81 s press pulls the
+  Inksoul), 6339's logged 19.91 s burst is lost (the assignment puts her 4.53 s hit on another slug: one hit marks every
+  slug it reaches). Needs the Artful Intent per target and its record per marked slug (round 38 several targets).

@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 267 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 268 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -61,6 +61,54 @@ worsening and fc63's mismatches, and Tangtang's combo pairs 1.7–2.0 s apart.
 - The test lock's queue: team-ab waited over half an hour behind the other agents' suites.
 - No logged press time on a replayed cast, so the logged-press variant needed its own plumbing.
 - `hits --against` reports 0 changed hits when only replay-only landings move (6271).
+
+## 2026-12-03: Round 38 several targets: missed shots for spent arrows, a recorded burst on two slugs, the per-hit whiff test
+
+**Goal.** Round 38's several-targets leads (base 778220a; fights 6339, 7b54, 9c6e, f574, aff7, e2db): 9c6e's 77.70 s
+Power Shot burst, Si's Inksoul twin and burst, the two Rams' assignment, the cast tails (with the owner's per-hit whiff
+test), 6339's Laevatain cast head.
+
+**Done.**
+- **Power Shots that hit nothing for a spent stack** (replayrun.ts spentNeed, 6053210): a logged basic cast whose kit
+  hit consumes a stack the replay still holds, while that hit's own follow-up (the burst, its own event) is absent from
+  a log that goes on, makes the missed-cast search look for shots that hit nothing over the operator's last eight
+  casts until the stack is spent. 9c6e: her 2nd and 3rd shots in the 63.34–67.64 s kill gap flew at nothing, so the
+  77.36 s shot is plain. Measured against 778220a: 9c6e damage 10.7 → 0.3%, plain 318 → 311 (mixed: the removed burst
+  had given a stack of her weapon's Arts DMG, which the log lists 5× and the replay 1×, an older shortfall it offset);
+  the several-targets row's mean |damage error| 4.9 → 3.1%, its cast-tail kind 1.91 → 0.29%; every other group and the
+  hold-outs unchanged. Probe: scripts/probes/typhoeus/power-without-burst.ts (every Power Shot whose burst the log
+  lacks, over her logs).
+- **A recorded burst logged twice at one ms with one value** (landingpairs.ts recordedTwins, buffreplay.ts;
+  enginecheck.ts fightTotals `fixedAgain`, 1a3c605): one landing on two slugs, counted per logged hit. 6339 19.91 s, the
+  Inksoul's 60,940 on two slugs (the only such pair in the development logs). Measured (`--logs 6339,7b54,9c6e`
+  against 6053210): 6339 damage 0.2 → 7.2%, plain unchanged: the log-only twin (−5.8%) had offset the fight's
+  replay-only landings (Laevatain's 32.97 s explosion and dots 4.3%, Si's 10.93 s slashes 1.4%, the record itself
+  73,466 against 60,940). Kept: the log has both hits, and the shielded-slug landings that now show are open-problems'
+  next item.
+- **The per-hit whiff test** (the owner's two notes): over the five fights' replay-only rows after both changes, whiff
+  0, landed 2 rows (7b54's 46.47 s Final Strike, its 18 Stagger on two slugs' bars, 60 → 42; 9c6e's 4.13 s Liino hit,
+  her ATK buff listed since 4.159 s), undecided the rest (6339 6.25%, 7b54 6.18%, 9c6e 2.29%, aff7 0.56%, e2db 2.01% of
+  each fight; f574 none). No exemption proposed: no hit passes the test, and the landed ones fit Hard 33's number
+  shields (effects applied at 0 damage), the shielded-targets reading's case. Split (a)/(b) of the lead's 1.91% cast
+  tails: (a) model error 1.62 points (9c6e's burst, fixed), (b) whiff 0; the 0.29% left undecided.
+
+**Scoreboard** (snapshots:update after merging main c0e561e, the stages agent's record values in, docs/accuracy.md):
+several targets plain 81.8 → 81.3%, mismatch 7.9 → 8.0%, mean |damage error| 4.9 → 4.1% (6339 worse −0.3 → +6.1%,
+"offset undone": its one-sided gross 13.9 → 8.2%; 9c6e mixed); replay-only 4.62 → 3.00%, log-only 1.92 → 0.97%.
+Verified, development, hold-out and earlier rows unchanged. No smoke or team-ab: both changes are in the log check
+(packages/logs), no kit or timeline file.
+
+**Speed.** The spent-stack search first ran on every Power Shot without a burst and found nothing under kill-gaps
+`there` (9c6e's replay 14.7 → 68.7 s; premerge's 9c6e tests timed out): it now runs only after an enemy-away stretch
+and from the casts before its end (9c6e 18.7 s against main's 11.6 s).
+
+**Dropped.** docs/tried/2026-12-03-debuff-reader-death-target.diff: Si's Inksoul only at the death of the slug her last
+logged applying hit is on. 7b54's 25.77 s burst stays (its 24.81 s hitless press is Move 2, which pulls the Inksoul
+anyway) and 6339's logged burst is lost: one area hit marks every slug it reaches. The likely cause of 7b54's 3.7%: the
+record is the damage the marked slugs took, 0 on shielded ones, and a 0 burst isn't logged.
+
+**Not done.** aff7/e2db's assignment search (T0 and T2 one Ram; fromStart read worse in round 37), 6339's 29.26 s
+Laevatain combo `if`. All in docs/open-problems.md's round 38 section.
 
 ## 2026-12-03: Round 38 stages: recorded bursts valued as counted, the bigents' opening number shield, Hard 18's shield from its data
 
@@ -440,49 +488,3 @@ team, so `zmdlogs` views and the rate's segments read them like any other attrib
 −3.4 s, cb92 Arcane 124.90 s −4.8 s); c28e's 41 SP short at 22.8–37.1 s; Si's and Tangtang's over-prediction in c28e;
 the probe's residuals (6a02 Si slashes ×1.500 / ×1.06, beff Typhoeus floating ×1.300, cb92 Last Rite ×0.934, c77c
 Arcane's lasers a pairing).
-
-## 2026-12-03: Round 36 error kinds: killing statuses, final-strike twins, tail-cut rounds
-
-Goal (the lead's brief): the hold-outs' two biggest one-sided kinds, chased in the development logs. At c7da3a3
-measure's kind table gave hold-out "cast tail · kit hit" 1.47% replay-only and "no landing: a status the replay
-didn't deal near the logged hit (none within 5 s)" 1.04% log-only. In the development logs they were 0.09% and 0.08%.
-Hold-outs were read only through measure's aggregates.
-
-Done:
-
-- **Killing statuses** (castassembly.ts castsFromKillingStatuses; tests/killing-statuses.test.ts). All five
-  development instances of the status kind (c703, 1b17, d572, a9d7 ×2) are the same thing. A Lift, Knock Down, Crush
-  or Breach sits at the log's last ms with no hit of the skill that dealt it. The status deals its damage first,
-  kills the enemy, and the skill's own hit is never logged; where the status didn't kill, that hit is logged beside
-  it (99fb, b657). The new rule places the one kit skill whose first hit on its shortest path deals the status, with
-  the timing jumps read from the data's paths. A first version ignored the paths and landed Rossi's d572 combo
-  0.47 s early.
-  - Hold-out kind 1.04 → 0.12%.
-  - Hold-out log-only 3.2 → 2.0%, hold-out mean |damage error| 6.4 → 5.3%.
-  - Development: 1b17 and a9d7 better. c703 −0.9 → +1.9%, an offset undone. Earlier d572 1.1 → 1.3%.
-- **Final-strike twins** (logcasts.ts placeWith `finalAgain`; targets.ts assignTargets twins across ms;
-  tests/final-strike-twins.test.ts). In e2db (11.86 / 12.25 s) and aff7 (23.13 / 23.19 s), Typhoeus's Power Shot is
-  logged twice at one value: the same shot on the second Heavy Ram. The placement had opened a second cast for it,
-  whose burst landed replay-only (e2db +5.5%, the refresh's largest new cast tail).
-  - Several-targets cast tail 3.36 → 1.85%, replay-only 6.4 → 4.9%.
-  - Its |damage error| went 4.8 → 6.0%: two offsets undone (aff7 −3.1%, e2db −10.1%; open-problems item 4).
-- **TAIL_CUT_ROUNDS 8 → 16** (replayrun.ts). Over every log, 64 tails had been kept only because the cut's rounds ran
-  out. 12, 16 and 32 rounds measured alike. 32 also took d572 1.3 → 0.8%, but it doubled d572's replay (24.5 → 50.9
-  s) and its tick test timed out, so 16 (every log's replay sum +2%). That test, two d572 replays (75 s), moved to
-  tests/slow/log-cases.test.ts.
-  - Hold-out cast tail 1.46 → 1.36%, |damage error| 5.3 → 5.2%.
-  - Earlier 1.2 → 1.1%. a9d7 plain 347 → 395.
-  - Round 21 had measured 16 worse; the code has moved since.
-
-Dropped: `fight-end` off (TAIL_END_MS 0; docs/tried/2026-12-03-tail-end-zero.diff). It leaves the hold-out kind
-unmoved and makes one hold-out and 92b4 worse.
-
-What stays open (docs/open-problems.md "The hold-outs' one-sided kinds"):
-
-- The hold-outs' other 1.36% of cast tail. The development cast tails are small and scattered, so they don't show
-  what it is.
-- Several-target twins of other shapes: e2db's 32.73 s burst and aff7's gated 22.47 s burst.
-- Da Pan and Antal, both physical-status dealers, are in no development log
-  (scripts/probes/onesided/roster.ts).
-
-Scoreboard (docs/accuracy.md, snapshots:update against main e71ab66): hold-out mean |damage error| 6.4 → 5.2%, plain 72.0 → 72.1%, within 5% 18 → 20 of 29; development plain 82.7 → 82.9% (a9d7 345 → 395), |damage error| 1.6%; earlier 1.1%; several targets 4.8 → 6.1% (aff7, e2db: offsets undone). Smoke and team-ab not run: the changes are the log check's alone (castassembly, placement, targets, the tail cuts), no engine timing or kit file.

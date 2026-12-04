@@ -342,8 +342,10 @@ below ([review-2026-10.md](review-2026-10.md)).
   160 → 187, −9.5 → +2.3%; the HP check in the greedy assignment dropped); done round 36 a basic cast's Final Strike
   logged again on the second enemy a twin (e2db, aff7: the row's cast tail 3.36 → 1.85%, offsets undone); done round
   37 delayed and series twins and every twin counted (`targets`; the row's log-only 7.9 → 1.9%, e2db −10.3 → −0.2%);
-  next 9c6e's 77.70 s burst (her Hunting Arrows on two targets), 7b54's 25.77 s Inksoul burst, an assignment that
-  searches (9c6e's 79.85 s pair, aff7's and e2db's two Rams).
+  done round 38 missed shots for a spent stack (9c6e 10.7 → 0.3%, the row's cast tail 1.91 → 0.29%) and a recorded
+  burst on two slugs (6339, an offset undone), the per-hit whiff test (no whiff: no exemption); next the Artful Intent
+  per marked slug and its record (7b54's 25.77 s burst), an assignment that searches (9c6e's 79.85 s pair, aff7's and
+  e2db's two Rams), Typhoeus's weapon stacks in 9c6e.
 - **The hold-outs' one-sided kinds** (round 36, open-problems "The hold-outs' one-sided kinds"): killing statuses
   cast (hold-out kind 1.04 → 0.12%), 16 tail-cut rounds; next the hold-outs' other cast tail (1.36%), unseen in the
   development logs: a Da Pan or Antal log at the next refresh.

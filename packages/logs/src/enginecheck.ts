@@ -985,12 +985,18 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
   }
   // The other landings of logged hits without a reading (Si's bursts, Fixed DMG) count at the replay's own damage, as
   // that hit's part (TotalPart.logged): 0c14's burst at 40.33 s was a replay-only landing beside a log-only hit.
+  // One logged again on another target (landingpairs.ts recordedTwins: 63398339803e 19.91 s, Si's Inksoul burst on two
+  // slugs) counts there too, in a fight whose landings count per target.
   const fixedHit = new Map<LandedHit, LogHit>();
+  const fixedAgain = new Map<LandedHit, LogHit[]>();
   for (const h of fx.hits) {
     if (primary.has(h) || h.uncapped !== undefined) continue;
     const l = c.replay.landing(h);
-    if (!("unknown" in l) && l.fixed && !matched.has(l)) fixedHit.set(l, h);
+    if ("unknown" in l || !l.fixed || matched.has(l)) continue;
+    if (fixedHit.has(l)) fixedAgain.set(l, [...(fixedAgain.get(l) ?? []), h]);
+    else fixedHit.set(l, h);
   }
+  const fixedPerTarget = targets !== null && targets !== undefined && landingPerTarget(fx, c.replay.assume);
   // The log's damage ends at its last hit, the kill's too when the fight ends in one (the log's total is the enemy's
   // HP): the replay's damage is summed to that moment as well, past its own HP if it gets there sooner, so both totals
   // and each operator's cover the same span (b7b3: capping the replay at Rhodagn's 2.29M stopped it at 17.0 s, 1 s
@@ -1127,6 +1133,7 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
       if (l.frame <= end) sim.last = Math.max(sim.last, (l.frame * 1000) / 30);
     };
     count(damage, m?.hit ?? capped ?? fixedHit.get(l), m?.hit);
+    for (const o of !m && !capped && fixedPerTarget ? (fixedAgain.get(l) ?? []) : []) count(damage, o, undefined);
     // The same landing on the other targets its logged hits are on (fightTargets).
     for (const o of m ? (onOthers.get(l) ?? []) : []) count(Math.min(o.predicted, o.hit.uncapped !== undefined || killing.has(o.hit) ? o.hit.value : Infinity), o.hit, o.hit);
   }
