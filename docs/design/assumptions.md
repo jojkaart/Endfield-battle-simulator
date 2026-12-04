@@ -620,7 +620,22 @@ at 40.90 s under `4f` and `plateau-0.7`, 40.78 s under `flat`).
   replay's landings are pinned to the log, and the hold moves what of a cast isn't pinned, Zhuang Fangyi's strike_n
   stack on her clock (3aa6 21.26 and 32.90 s: the strike's `if` fails, and every later strike takes the one before's
   value), while her strike at 21.26 s after Arclight's combo lands where `none` puts it (−10 ms): not every
-  operator's cast is held more.
+  operator's cast is held more. `6f-episode` measured again 2026-12-04 (round 39, on the batch rule of
+  docs/tried/2026-12-03-si-batched-combo-starts.diff; scratch/measure/2026-12-04T04-14-08's variant 2) against the
+  rule alone: verified unchanged, development plain 86.0 → 85.9% (7 better, 17 worse, 5 mixed), hold-out 76.0 →
+  75.9%, |damage error| 3.7 → 3.8% (2 better, 7 worse), earlier pending 86.8 → 85.9%
+- `6f`: measured 2026-12-04 (round 39, the same run's variant 1, placement and replay both reading it) against the
+  batch rule alone: verified plain 78.9 → 77.7% (b7b3 49 → 43: Si's ultimate at 2.67 s placed 6 frames early, Tangtang's
+  combo at 4.27 s inside her own ultimate stop, which the timeline doesn't hold her by, operatorHeldStops does; her
+  Amp ends early), development 86.0% (8 better, 18 worse; db87 224 → 234, the Laevatain press before Si's combo; 2de9
+  494 → 478, Zhuang Fangyi's strike stack), hold-out 76.0 → 75.8% (1 better, 8 worse), earlier pending 86.8 →
+  85.9%. The teammates' landings after a combo run about that late whatever its operator and length
+  (scripts/probes/combo-hold/edges.ts --by-op: within 0.8 s of the end, Si's 24 frames 232 ms, Camille's 18 191,
+  Laevatain's 18 179, Arcane's 9 210, Liino's 28 263, Tangtang's 26 245): the excess is a constant a combo, not a
+  share, and not on every cast
+- `flat`: measured 2026-12-04 (the same run's variant 3) against the batch rule alone: verified plain 78.9 → 77.5%,
+  development 86.0 → 85.9% (7 better, 18 worse, 7 mixed), hold-out 76.0 → 75.8% (2 better, 7 worse, 5 mixed),
+  earlier pending 86.8 → 86.1%
 
 ## unlogged-tails
 
