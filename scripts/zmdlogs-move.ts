@@ -361,9 +361,11 @@ const reindent = (text: string, delta: number) =>
 
 /** A module identifier from a view's name (fit-build → fitBuild). */
 const identOf = (view: string) => view.replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
+/** Names a module's const can't take. */
+const RESERVED = new Set(["import", "export", "default", "delete", "new", "in", "do", "for", "if", "switch", "case", "class", "const", "return", "function", "var", "with", "while", "try", "catch", "throw", "typeof", "void", "yield", "enum", "super", "this", "null", "true", "false", "break", "continue", "debugger", "else", "extends", "finally", "instanceof", "let", "static", "await"]);
 
 /** The module file's text for a view, and what zmdlogs.ts becomes. */
-export function movePlan(src: string, view: string, stem: string, others: readonly { readonly name: string; readonly text: string }[], replaying: boolean): { readonly module: string; readonly zmdlogs: string; readonly lines: string[] } | { readonly problem: string } {
+export function movePlan(src: string, view: string, stem: string, others: readonly { readonly name: string; readonly text: string }[], replaying: boolean): { readonly module: string; readonly zmdlogs: string; readonly lines: string[]; readonly ident: string } | { readonly problem: string } {
   const p = parse(src);
   const usageStart = p.usage.getStart() + 1;
   const rawUsage = src.slice(usageStart, p.usage.end - 1);
@@ -528,8 +530,9 @@ export function movePlan(src: string, view: string, stem: string, others: readon
     const prop = decl.get(o) as ts.PropertyAssignment;
     return `${prop.name.getText()}: ${prop.initializer.getText()}`;
   });
-  // The module's const, unless an import takes the name (census: @efsim/logs' census): then `<name>View`.
-  const ident = moduleIds.has(identOf(view)) ? `${identOf(view)}View` : identOf(view);
+  // The module's const, unless an import takes the name (census: @efsim/logs' census) or it is a reserved word
+  // (round 40: import): then `<name>View`.
+  const ident = moduleIds.has(identOf(view)) || RESERVED.has(identOf(view)) ? `${identOf(view)}View` : identOf(view);
   const module = [
     `// \`efsim zmdlogs ${view}\`: moved from commands/zmdlogs.ts by scripts/zmdlogs-move.ts (the backlog-after-round-36 point 1), its usage and output the same.`,
     "",
@@ -555,7 +558,7 @@ export function movePlan(src: string, view: string, stem: string, others: readon
     `zmdlogs-move: options read: ${[...read].sort().map((o) => (moved.includes(o) ? `--${o} (moved)` : `--${o}`)).join(", ") || "none"}; the others stay zmdlogs' shared ones (another branch or module reads them)`,
     ...[...new Set(warnings)].map((w) => `zmdlogs-move: check: ${w}`),
   ];
-  return { module, zmdlogs: next, lines };
+  return { module, zmdlogs: next, lines, ident };
 }
 
 /** zmdlogs/index.ts with a module added (its import after the last, its name at the end of SUBCOMMANDS). */
@@ -640,7 +643,7 @@ function main(argv: readonly string[]): number {
   writeFileSync(file, plan.module);
   writeFileSync(ZMD, plan.zmdlogs);
   const indexFile = join(DIR, "index.ts");
-  writeFileSync(indexFile, withModule(readFileSync(indexFile, "utf8"), identOf(view), stem));
+  writeFileSync(indexFile, withModule(readFileSync(indexFile, "utf8"), plan.ident, stem));
   // The module joins zmdlogs.ts' families (the views) in docs/lead-families.json, as split-module.ts does.
   const familiesFile = join(ROOT, FAMILIES_FILE);
   const families = withFamilyMembers(readFileSync(familiesFile, "utf8"), "packages/cli/src/commands/zmdlogs.ts", [`packages/cli/src/commands/zmdlogs/${stem}.ts`]);
