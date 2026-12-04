@@ -14,7 +14,11 @@
 //                                                     (tests/lead-files.test.ts; split-module.ts adds a split's new
 //                                                     files to its source's families); the families are data, in
 //                                                     docs/lead-families.json (round 36), so a split outside
-//                                                     scripts/ edits no script
+//                                                     scripts/ edits no script; a file of FAMILY_DIRS no family
+//                                                     lists falls into its directory's default family (the data's
+//                                                     `defaults`, a name pattern first: a new packages/logs/src
+//                                                     module is `views`, `check` where its name says so; round 40,
+//                                                     the round-36-friction-b report point 1), said on stderr
 //   --ref      the history searched (default main)
 //   --commits  how many commits back (default 400)
 //   --top      files shown per term (default 12)
@@ -40,7 +44,7 @@
 // generated files are left out, hold-out paths never named.
 
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -61,24 +65,55 @@ export interface FamiliesData {
   readonly notes: Readonly<Record<string, string>>;
   readonly families: Readonly<Record<string, readonly string[]>>;
   readonly noFamily: Readonly<Record<string, string>>;
+  /**
+   * The family a file of a FAMILY_DIRS directory falls into when no family lists it, the first entry whose `dir` holds
+   * it and whose `name` (a regex on the file name, when given) matches (round 40, the round-36-friction-b report point
+   * 1: a new module in an agent's own package needed a line in this file, which a brief gave the other agent).
+   */
+  readonly defaults?: readonly { readonly dir: string; readonly name?: string; readonly family: string }[];
 }
 
 const familiesData = JSON.parse(readFileSync(join(ROOT, FAMILIES_FILE), "utf8")) as FamiliesData;
 
 /**
- * The families of files a brief tends to name by a word ("the replay modules"), each file listed (round 15): a brief
- * pastes `--family <name>`'s list instead. Read from docs/lead-families.json (round 36); tests/lead-files.test.ts
- * checks every file exists, so a split or a rename updates it.
- */
-export const FAMILIES: Readonly<Record<string, readonly string[]>> = familiesData.families;
-
-/**
  * The directories whose every file is in a family or in NO_FAMILY, with why (round 32, the round-33-typhoeus report
  * point 3: a module split out of a family's file joined none, so tests/lead-files.test.ts holds these directories to
- * it, and split-module.ts adds a new file to its source file's families).
+ * it, and split-module.ts adds a new file to its source file's families); since round 40 a file no family lists
+ * falls into its directory's default family (FamiliesData.defaults).
  */
 export const FAMILY_DIRS = ["packages/logs/src", "packages/engine/src/timeline"] as const;
 export const NO_FAMILY: Readonly<Record<string, string>> = familiesData.noFamily;
+
+/**
+ * The families with the files no family lists added by the defaults (`present`: each directory's .ts files), and
+ * which files came by default. A file in noFamily, or matched by no default, stays out (the test names it).
+ */
+export function withDefaults(data: Pick<FamiliesData, "families" | "noFamily" | "defaults">, present: readonly string[]): { readonly families: Record<string, readonly string[]>; readonly defaulted: readonly string[] } {
+  const listed = new Set([...Object.values(data.families).flat(), ...Object.keys(data.noFamily)]);
+  const families: Record<string, string[]> = Object.fromEntries(Object.entries(data.families).map(([k, v]) => [k, [...v]]));
+  const defaulted: string[] = [];
+  for (const f of present) {
+    if (listed.has(f)) continue;
+    const name = f.slice(f.lastIndexOf("/") + 1);
+    const d = (data.defaults ?? []).find((x) => f.startsWith(`${x.dir}/`) && !f.slice(x.dir.length + 1).includes("/") && (x.name === undefined || new RegExp(x.name).test(name)));
+    if (!d) continue;
+    (families[d.family] ??= []).push(f);
+    defaulted.push(f);
+  }
+  return { families, defaulted };
+}
+
+const present = FAMILY_DIRS.flatMap((dir) => (existsSync(join(ROOT, dir)) ? readdirSync(join(ROOT, dir)).filter((x) => x.endsWith(".ts")).sort().map((x) => `${dir}/${x}`) : []));
+const withDefault = withDefaults(familiesData, present);
+
+/**
+ * The families of files a brief tends to name by a word ("the replay modules"), each file listed (round 15): a brief
+ * pastes `--family <name>`'s list instead. Read from docs/lead-families.json (round 36), with the defaults' files
+ * (round 40); tests/lead-files.test.ts checks every file exists, so a split or a rename updates it.
+ */
+export const FAMILIES: Readonly<Record<string, readonly string[]>> = withDefault.families;
+/** The files of FAMILIES placed by the defaults, no line of their own in docs/lead-families.json. */
+export const DEFAULTED: readonly string[] = withDefault.defaulted;
 
 /**
  * docs/lead-families.json's text (`text`) with `added` placed in every family that lists `source` (split-module.ts:
@@ -242,6 +277,8 @@ function main(argv: string[]): number {
     const files = FAMILIES[values.family];
     if (!files) throw new Error(`lead-files: no family ${values.family} (${Object.keys(FAMILIES).join(", ")})`);
     for (const f of files) process.stdout.write(`${f}\n`);
+    const byDefault = files.filter((f) => DEFAULTED.includes(f));
+    if (byDefault.length) process.stderr.write(`lead-files: by ${FAMILIES_FILE}'s defaults (no line of their own; add one to move them): ${byDefault.join(", ")}\n`);
     return 0;
   }
   if (!positionals.length) {
