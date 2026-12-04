@@ -8,14 +8,12 @@
 // below are still branches here; each moves there on its own.
 
 import {
-  kitBuffKey,
   battleIdOf,
   cacheRawDetail,
   cachedRawDetail,
   cachedRawExport,
   cacheRawExport,
   missingEnemyFacts,
-  devFixtures,
   checkReactions,
   checkReport,
   findScalesReport,
@@ -26,10 +24,7 @@ import {
   rawDir,
   readDevFixture,
   refreshFromDetail,
-  replayReport,
-  windowPressesJson,
   scalesReport,
-  spSummaryView,
   totalsAllReport,
   totalsView,
   whiffsAllView,
@@ -98,51 +93,7 @@ ${usageOf("clocks")}${usageOf("placement")}${usageOf("statuses")}${usageOf("burs
                 [--detail file]           Use an already downloaded /api/battles/<id> response
 ${usageOf("fit-build")}${usageOf("offsets")}  efsim zmdlogs scales <fixture> <op>     Multiplier each logged hit of an operator implies
   efsim zmdlogs find-scales <fixture> <op> Skill values (keys) that explain each logged event
-${usageOf("casts")}  efsim zmdlogs replay <fixture>        The replay in time order: its landings with the logged hit each stands for
-                                          (or "replay only"), logged hits without a landing and why, casts it
-                                          couldn't make or made without the log, its Stagger windows
-                [--kit-buff owner:id[@op]] Also a kit buff's windows at an operator (default its owner; repeatable),
-                                          each saying which window it refreshes (the log keeps a refreshed run's since)
-                [--against-lanes]         With --kit-buff: at the end, each logged run's since beside the replay's
-                                          nearest window start (chains only) and the offset, unpaired ones on each
-                                          side, the median offset: a kit trigger fix's check
-                [--trace-buff owner:id]   Each change of a kit buff's expiry and the step that made it (a cast, a
-                                          pause or stop, the log's Stagger steps; repeatable)
-                [--trace-buff status:<s>] The same for an enemy status (corrosion, electrification, vulnerable, a
-                                          physical status, infliction: its element and stacks by appliers;
-                                          status:* every one), keyed by status and applier (a moved
-                                          application is a hold), with the log's runs of it (LANE)
-                [--trace-trigger owner:id] Each firing of a kit trigger (owner:id, or the id alone for any owner:
-                                          suit_phy01.proc), its ready frame, and each shift of it with the step
-                                          that made it (a stop, a hidden hold: a world clock's cooldown); repeatable
-                [--against-starts <regex>] With --trace-trigger: at the end, each firing beside the nearest of the
-                                          log's distinct starts (since) of the matching game buff from the trigger's
-                                          owner (±400 ms, each once), the unpaired on both sides, the replay's SP
-                                          before each firing: how many times did the log apply it?
-                [--trace-stack owner:stack] Each change of a kit stack's value (efsim kit <operator> lists its
-                                          stacks: a bank, a counter) and the step that made it; repeatable
-                [--windows <operator>]    An operator's combo windows (WINDOW): what opened or refreshed each, when
-                                          and by what (an infliction, a status), an event its cooldown kept out,
-                                          each end (used by a press, ran out, its buff's end), its combos' ready
-                                          frames, and each press with the window it found; repeatable. With
-                                          --json, --all or several fixtures: each press as a JSON line
-                                          (WindowPress: its window, opener, element, logged press), one operator
-                [--stops]                 The slow-downs the replay's timeline applied (STOP), against the stop list
-                                          the log tools build for its casts: where they differ, the list isn't the
-                                          engine's
-                [--targets]               In a fight read per target: each LAND line's target ([T<n>], [shielded]
-                                          for the shielded slug, + the others it reached), then the replay passes
-                                          and per pass its landing-target entries no landing took (a landing that
-                                          vanished: a kit hit's \`if\` on that target)
-                [--sp]                    The team's SP (SP lines): each grant with its operator and source (a hit,
-                                          a kit trigger, a dodge: TimelineState.spGained) and each cast's spend,
-                                          the SP after; TOPUP lines (always) the logged casts the replay's own SP
-                                          couldn't pay, by how much
-                [--sp --summary]          Over fixtures (ids) or --all instead: per fight, the TOPUP casts and the
-                                          SP they lacked, and a total line
-                [--assume <id>=<reading>] Under another reading of an open assumption, as check's
-                [--from s] [--to s]       Only this window; --operator: only these operators
-${usageOf("stops")}  efsim zmdlogs totals <fixture>          The simulated total's parts per operator: the landings standing for
+${usageOf("casts")}${usageOf("replay")}${usageOf("stops")}  efsim zmdlogs totals <fixture>          The simulated total's parts per operator: the landings standing for
                                           logged hits (predicted vs logged), the replay-only landings (largest
                                           first) and the logged hits without a counted landing: which side moved a
                                           total (with scripts/cli-ab.ts: between two commits)
@@ -202,17 +153,10 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     "log-buffs": { type: "boolean", default: false },
     simulate: { type: "boolean", default: false },
     top: { type: "string" },
-    from: { type: "string" },
-    to: { type: "string" },
-    "kit-buff": { type: "string", multiple: true, default: [] },
-    "trace-buff": { type: "string", multiple: true, default: [] },
-    "trace-trigger": { type: "string", multiple: true, default: [] },
 
     steps: { type: "string" },
-    "trace-stack": { type: "string", multiple: true, default: [] },
     assume: { type: "string", multiple: true, default: [] },
 
-    "against-lanes": { type: "boolean", default: false },
 
 
     all: { type: "boolean", default: false },
@@ -222,8 +166,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
 
     why: { type: "string" },
 
-    stops: { type: "boolean", default: false },
-    windows: { type: "string", multiple: true, default: [] },
     by: { type: "string" },
     kinds: { type: "boolean", default: false },
     whiffs: { type: "boolean", default: false },
@@ -231,12 +173,8 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     several: { type: "boolean", default: false },
     dropped: { type: "boolean", default: false },
     side: { type: "string" },
-    "against-starts": { type: "string" },
-    targets: { type: "boolean", default: false },
     "export-file": { type: "string" },
     "no-offsets": { type: "boolean", default: false },
-    sp: { type: "boolean", default: false },
-    summary: { type: "boolean", default: false },
 
   }, SUBCOMMANDS),
   // Each module's own options join the parse of its view alone (cli.ts; round 35).
@@ -251,11 +189,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     const data = () => withCurveReading(ctx.data(), assume);
     const progress = (l: string) => process.stderr.write(l + "\n");
     // `--trace-stack owner:stack`, the owner by id or name.
-    const stackSpec = (x: string) => {
-      const i = x.lastIndexOf(":");
-      if (i <= 0) throw new Error(`--trace-stack ${x}: takes owner:stack (efsim kit <operator> lists its stacks)`);
-      return `${operatorNamed(data(), x.slice(0, i))}:${x.slice(i + 1)}`;
-    };
     // Operators by id, name or part of the id (operatorNamed), in every view.
     const operators = values.operator.map((o) => operatorNamed(data(), o));
     const selection = { named: args.slice(1), all: values.all, ...(values["fixtures-from"] !== undefined ? { fixturesFrom: values["fixtures-from"] } : {}) };
@@ -268,36 +201,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     // A subcommand of its own module (zmdlogs/): its run with what every view reads.
     const own = SUBCOMMANDS.find((s) => s.name === sub);
     if (own) return own.run({ values: values as Record<string, unknown>, args: args.slice(1), data, assume, operators, selection, workers: values.workers, cache: !values["no-cache"], progress, usage: ctx.usage });
-    const seconds = (v: string | undefined, name: "from" | "to") => {
-      if (v === undefined) return {};
-      const x = Number(v);
-      if (!Number.isFinite(x)) throw new Error(`--${name} takes seconds`);
-      return { [name]: x * 1000 };
-    };
-    if (sub === "replay" && values.summary) {
-      // Round 34 (the round-36-stage report point 4): the SP a change left short, summed per fight over several logs.
-      if (!values.sp) throw new Error("zmdlogs replay --summary goes with --sp (per fight, the TOPUP casts and the SP they lacked)");
-      const named = args.slice(1);
-      if (!named.length && !values.all) throw new Error("zmdlogs replay --sp --summary takes fixtures (ids such as 6339) or --all (every verified and pending development log; --operator op, --assume id=reading)");
-      if (named.length && values.all) throw new Error("zmdlogs replay --sp --summary: fixtures or --all, not both");
-      return spSummaryView(data(), devFixtures(named.length ? { ids: named } : {}), { operators, assume, progress });
-    }
-    if (sub === "replay") {
-      // Round 36 of the friction rounds (the round-38-window-element report point 1): each press as a record, over logs.
-      if (values.windows.length && (values.json || values.all || args.length > 2)) {
-        if (values.windows.length > 1) throw new Error("zmdlogs replay --windows <operator> --json: one operator");
-        if (args.length === 1 && !values.all) throw new Error("zmdlogs replay --windows <operator> --json: name fixtures or --all");
-        if (args.length > 1 && values.all) throw new Error("zmdlogs replay --windows --json: fixtures or --all, not both");
-        return windowPressesJson(data(), devFixtures(args.length > 1 ? { ids: args.slice(1) } : {}), operatorNamed(data(), values.windows[0] ?? ""), { assume, progress });
-      }
-      if (args.length !== 2 || !arg) throw new Error(`zmdlogs replay takes one fixture file (--from s, --to s, --operator op, --kit-buff owner:id[@op], --assume id=reading)`);
-      const filter = { ...seconds(values.from, "from"), ...seconds(values.to, "to"), operators };
-      const fx = readDevFixture(arg);
-      // An owner given by its name ("Zhuang Fangyi:suit_expend_spell01.spell_dmg"): its id (clockview.ts kitBuffKey).
-      const keyed = (xs: readonly string[]) => xs.map((x) => kitBuffKey(data(), x));
-      if (values["against-starts"] !== undefined && !values["trace-trigger"].length) throw new Error("zmdlogs replay --against-starts <regex> goes with --trace-trigger <owner:id> (the trigger whose firings make the game buff)");
-      return replayReport(data(), fx, { ...filter, ...(values["against-starts"] !== undefined ? { againstStarts: new RegExp(values["against-starts"]) } : {}), buffs: keyed(values["kit-buff"]), trace: [...keyed(values["trace-buff"]), ...values["trace-trigger"].map((x) => `trigger:${x}`), ...values["trace-stack"].map((x) => `stack:${stackSpec(x)}`)], assume, stops: values.stops, sp: values.sp, againstLanes: values["against-lanes"], windows: values.windows.map((o) => operatorNamed(data(), o)), targets: values.targets });
-    }
     if (sub === "totals") {
       const top = values.top !== undefined ? { top: Number(values.top) } : {};
       if (values.side !== undefined && values.side !== "log" && values.side !== "replay") throw new Error("zmdlogs totals --side takes log or replay (with --all or several fixtures)");
