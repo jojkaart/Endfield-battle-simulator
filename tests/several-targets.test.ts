@@ -210,4 +210,18 @@ describe("several targets in the slug logs", () => {
     expect(counted.map((p) => p.hitId)).toEqual(["burst_inksoul", "burst_inksoul"]);
     expect(counted[0]?.damage).toBe(counted[1]?.damage);
   });
+
+  // 7b54 25.77 s (round 39): Si's 2.90 s battle skill shows no hit (its landings on a shielded slug: shielded-targets
+  // `casts`), so its Artful Intent marked a shielded slug, which took 0 while it recorded: the burst dealt 0 and isn't
+  // logged. The replay's record sums every landing (39,090); the totals count only its carrier's (enginecheck.ts
+  // recordedBurstRuns, targets.ts onRecordCarriers).
+  it("counts 7b54's replay-only 25.77 s Inksoul burst at what its shielded carrier took: 0", async () => {
+    const { engineReport } = await import("../packages/logs/src/logcheck.ts");
+    const fx = fixture("7b54");
+    const replay = logBuffReplay(data, fx);
+    const burst = replay.replay.hits.find((l) => l.operator === "chr_0036_jsspsi" && l.hitId === "burst_inksoul" && Math.abs(l.frame - 773) <= 3);
+    expect(burst?.exact).toBeGreaterThan(30_000);
+    const parts = engineReport(data, fx, replay, engineHits(data, fx, replay)).totals.parts;
+    expect(parts.find((p) => p.frame === burst?.frame && p.hitId === "burst_inksoul")?.damage).toBe(0);
+  });
 });
