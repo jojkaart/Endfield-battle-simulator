@@ -179,22 +179,83 @@ function readTeamBuff(source: SourceName, id: string, b: Obj, born: string, firs
 }
 
 /**
+ * What a stage loader read (`rules`, by enemy id), and per entry it read alone (an enemy id; a stage team buff's id)
+ * what it didn't, with why (`notRead`): a shape it doesn't know leaves that entry out and the build goes on (round 36
+ * of the friction rounds, the round-38-stages report point 3: loadOpeningShields's first throw on the story slug's
+ * shield stopped loadGameData for every command and test). `gamedata enemy` and `gamedata stages --census` print
+ * them (stageRulesNotRead).
+ */
+export interface StageLoad<T> {
+  readonly rules: Record<string, T>;
+  readonly notRead: Record<string, string>;
+}
+
+/**
+ * Each entry read alone into one `rules`: a DataError while reading an entry takes back what it wrote and goes to
+ * `notRead` under its id (the error's path and why); any other error is a bug and throws.
+ */
+export function readEach<A, T>(entries: Iterable<readonly [string, A]>, read: (id: string, a: A, rules: Record<string, T>) => void): StageLoad<T> {
+  const rules: Record<string, T> = {};
+  const notRead: Record<string, string> = {};
+  for (const [id, a] of entries) {
+    const before = new Set(Object.keys(rules));
+    try {
+      read(id, a, rules);
+    } catch (e) {
+      if (!(e instanceof DataError)) throw e;
+      for (const k of Object.keys(rules)) if (!before.has(k)) delete rules[k];
+      notRead[id] = `${e.path}: ${e.message.slice(`${e.source}: ${e.path}: `.length)}`;
+    }
+  }
+  return { rules, notRead };
+}
+
+/** The aliases as readEach's entries, by enemy id. */
+const byEnemy = (aliases: Readonly<Record<string, EnemyAlias>>) => Object.values(aliases).map((a) => [a.id, a] as const);
+
+/** One entry a stage loader didn't read (stageRulesNotRead): the loader, the entry's id, the enemies it is for, why. */
+export interface StageNotRead {
+  readonly loader: string;
+  readonly id: string;
+  readonly enemies: readonly string[];
+  readonly why: string;
+}
+
+/**
+ * Every entry the stage loaders didn't read (StageLoad.notRead), each with the enemies it is for (an enemy's own
+ * loaders: that id; a stage team buff: the enemies its stages list): loadStageBornBuffs, loadBreakPhases,
+ * loadStageTeamBuffs and loadOpeningShields, run again (loadGameData keeps only their rules).
+ */
+export function stageRulesNotRead(source: SourceName, aliases: Readonly<Record<string, EnemyAlias>>): StageNotRead[] {
+  const stages = stageParams(source);
+  const own = (id: string) => [id];
+  const teamEnemies = (id: string) => [...new Set(stages.filter((s) => s.id.startsWith(STAGE_TEAM_BUFFS[id]?.stages ?? "\u0000")).flatMap((s) => s.enemies))];
+  const loads: [string, StageLoad<unknown>, (id: string) => string[]][] = [
+    ["loadStageBornBuffs", loadStageBornBuffs(source, aliases), own],
+    ["loadBreakPhases", loadBreakPhases(source, aliases), own],
+    ["loadStageTeamBuffs", loadStageTeamBuffs(source, aliases), teamEnemies],
+    ["loadOpeningShields", loadOpeningShields(source, aliases), own],
+  ];
+  return loads.flatMap(([loader, load, enemies]) => Object.entries(load.notRead).map(([id, why]) => ({ loader, id, enemies: enemies(id), why })));
+}
+
+/**
  * What every enemy id born with a buff of STAGE_STATUS_BUFFS gets from it (its status rules, from the born buff and
  * the team buff of the same id without `_enemy`, and its attribute scales), with the SP from the stages listing that
  * id (DungeonTable enemyIds): they must agree on the buff's keys (each a number) and match the team buff's own
- * blackboard value, and at least one must list it. An enemy whose born buff has no BuffData at this version gets none.
+ * blackboard value, and at least one must list it. An enemy whose born buff has no BuffData at this version gets none;
+ * one whose buffs don't read so, its why (StageLoad.notRead).
  */
-export function loadStageBornBuffs(source: SourceName, aliases: Readonly<Record<string, EnemyAlias>>): Record<string, StageBornBuffEffects> {
+export function loadStageBornBuffs(source: SourceName, aliases: Readonly<Record<string, EnemyAlias>>): StageLoad<StageBornBuffEffects> {
   const stages = stageParams(source);
-  const out: Record<string, StageBornBuffEffects> = {};
-  for (const alias of Object.values(aliases)) {
+  return readEach<EnemyAlias, StageBornBuffEffects>(byEnemy(aliases), (_, alias, out) => {
     const buffs = alias.bornBuffs.filter((b) => b in STAGE_STATUS_BUFFS);
-    if (buffs.length === 0) continue;
+    if (buffs.length === 0) return;
     if (buffs.length > 1) throw new DataError(source, `EnemyTable.${alias.id}.bornBuffs`, `two stage status rules (${buffs.join(", ")}): which comes first?`);
     const bornId = buffs[0] as string;
     const spec = STAGE_STATUS_BUFFS[bornId] as StageStatusBuff;
     const bornBuff = readBuff(source, bornId);
-    if (!bornBuff) continue;
+    if (!bornBuff) return;
     const teamId = bornId.replace(/_enemy$/, "");
     const teamBuff = readBuff(source, teamId);
     if (!teamBuff) throw new DataError(source, `BuffData/${bornId}`, `no team buff ${teamId} beside it`);
@@ -218,8 +279,7 @@ export function loadStageBornBuffs(source: SourceName, aliases: Readonly<Record<
       },
       attributeScales: born.attributeScales,
     };
-  }
-  return out;
+  });
 }
 
 /**
@@ -270,9 +330,8 @@ function attributeModifiersOf(source: SourceName, id: string, b: Obj): { attr: n
  * formulaItem 8, are refused (not read). The phase's start is the boss's skill (SkillData eny_0090_wgabyss_*, not
  * fetched).
  */
-export function loadBreakPhases(source: SourceName, aliases: Readonly<Record<string, EnemyAlias>>): Record<string, StageBreakPhases> {
-  const out: Record<string, StageBreakPhases> = {};
-  for (const alias of Object.values(aliases)) {
+export function loadBreakPhases(source: SourceName, aliases: Readonly<Record<string, EnemyAlias>>): StageLoad<StageBreakPhases> {
+  return readEach<EnemyAlias, StageBreakPhases>(byEnemy(aliases), (_, alias, out) => {
     for (const bornId of alias.bornBuffs) {
       if (bornId in STAGE_STATUS_BUFFS) continue;
       const born = readBuff(source, bornId);
@@ -306,8 +365,7 @@ export function loadBreakPhases(source: SourceName, aliases: Readonly<Record<str
       }
       out[alias.id] = { phases, attributeScales };
     }
-  }
-  return out;
+  });
 }
 
 /**
@@ -368,12 +426,11 @@ function stageParams(source: SourceName): { id: string; enemies: string[]; param
  * 1; atbGainMethod 1 returned, else natural). Anything else in the buff is refused (not read). A buff with no BuffData at
  * this version gives none.
  */
-export function loadStageTeamBuffs(source: SourceName, aliases: Readonly<Record<string, EnemyAlias>>): Record<string, StageTeamBuff> {
+export function loadStageTeamBuffs(source: SourceName, aliases: Readonly<Record<string, EnemyAlias>>): StageLoad<StageTeamBuff> {
   const stages = stageParams(source);
-  const out: Record<string, StageTeamBuff> = {};
-  for (const [id, spec] of Object.entries(STAGE_TEAM_BUFFS)) {
+  return readEach<StageTeamBuffSpec, StageTeamBuff>(Object.entries(STAGE_TEAM_BUFFS), (id, spec, out) => {
     const b = readBuff(source, id);
-    if (!b) continue;
+    if (!b) return;
     const where = `BuffData/${id}`;
     const fail = (why: string, at = where): never => {
       throw new DataError(source, at, why);
@@ -455,8 +512,7 @@ export function loadStageTeamBuffs(source: SourceName, aliases: Readonly<Record<
       if (out[e]) fail(`${e}: two stage team buffs`);
       out[e] = buff;
     }
-  }
-  return out;
+  });
 }
 
 /** The buff an enemy's number shield count reaching 0 creates (Hard 33's slugs, enemyFacts.ts NUMBER_SHIELD_ENEMIES). */
@@ -593,13 +649,13 @@ export interface OpeningShieldRules {
  * ultimate hit (CheckDamageDecorateMask 8960) once per cast id (CheckHasDamageSkillCastId, SaveDamageSkillCastId), and
  * a Final Strike (mask 2097152) of the controlled operator (CheckMainCharacterCondition). By enemy id; `notRead`: a
  * born count with other paths (the story slug's eny_0129_slwood: every hit of the controlled operator, Typhoeus's
- * floating hits; Hard 33's slugs are enemyFacts.ts NUMBER_SHIELD_ENEMIES), with why.
+ * floating hits; Hard 33's slugs are enemyFacts.ts NUMBER_SHIELD_ENEMIES), with why, as a shape it refuses
+ * (StageLoad).
  */
-export function loadOpeningShields(source: SourceName, aliases: Readonly<Record<string, EnemyAlias>>): { readonly shields: Record<string, OpeningShieldRules>; readonly notRead: Record<string, string> } {
-  const out: Record<string, OpeningShieldRules> = {};
+export function loadOpeningShields(source: SourceName, aliases: Readonly<Record<string, EnemyAlias>>): StageLoad<OpeningShieldRules> {
   const notRead: Record<string, string> = {};
   const creations = (node: unknown): Obj[] => findAll(node, "CreateBuffAction").flatMap((c) => (c["buffs"] ?? []) as Obj[]);
-  for (const alias of Object.values(aliases)) {
+  const read = readEach<EnemyAlias, OpeningShieldRules>(byEnemy(aliases), (_, alias, out) => {
     for (const bornId of alias.bornBuffs) {
       const born = readBuff(source, bornId);
       if (!born) continue;
@@ -644,6 +700,6 @@ export function loadOpeningShields(source: SourceName, aliases: Readonly<Record<
         out[alias.id] = { buff: id, stacks: stacks as number };
       }
     }
-  }
-  return { shields: out, notRead };
+  });
+  return { rules: read.rules, notRead: { ...notRead, ...read.notRead } };
 }
