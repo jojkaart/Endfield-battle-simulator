@@ -60,7 +60,8 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   (`versionOf`: its battle's start), simulations with the newest. Every
   packages/logs function taking the data and a fixture starts with
   `fixtureData` (tests/fixture-data.test.ts: it reads source text, so
-  `vitest related` misses it; run it after adding one). Adding or retiring a version
+  `vitest related` misses it; run it after adding one; a view needing
+  only the log's id takes `id: string`). Adding or retiring a version
   (the owner, 2026-11-30: few versions, the logs refreshed each patch):
   data/README.md "Game versions".
 - The engine's open readings: `packages/engine/src/assumptions.ts` (the
@@ -112,13 +113,16 @@ exemption's 4e5e example had fit exactly for months). A fight-wide
 modifier added in createContext goes into logcheck.ts checkLog's
 readings for the listing too (round 36: `stageTeamModifiers`); measure
 both. Anything derived from damage (a recorded burst, an HP threshold)
-reads the log check's value of a landing, not `LandedHit.exact`,
-wherever the check adds stageFactors or log-only buffs (round 38:
-8915's bursts). A replay-only hit is a whiff (the enemy moved, out of
+reads the log check's value of a landing (enginecheck.ts
+landingCheckValue; tests/landing-value-readers.test.ts lists each
+`.exact` reader), not `LandedHit.exact`, wherever the check adds
+stageFactors or log-only buffs (round 38: 8915's bursts). A replay-only hit is a whiff (the enemy moved, out of
 reach) only by its own kit effects (a buff, Stagger, status, debuff or
 SP it applies): absent from the log at its time → whiff, present →
 landed (a model error), no effect of its own → undecided, never a
-whiff; another hit's effects prove nothing (the owner, round 38). A
+whiff; another hit's effects prove nothing (the owner, round 38);
+`zmdlogs totals <fixture> --whiffs` (or `--all`) gives each replay-only
+landing's own effects and the verdict (onesided.ts ownEffects). A
 missed-cast search for a spent stack (replayrun.ts spentNeed) runs only
 after an enemy-away stretch, from the casts before its end: ungated it
 cost 9c6e's replay ×4.6 (round 38). A pinned tail cut (replayCast
@@ -286,7 +290,8 @@ SP),
 `replay <fixture> --windows <operator>` (a combo's windows: what opened
 or refreshed each and by what, an event its cooldown kept out, each
 press with the window it found, the logged press and the hits at its
-ms), `decisions` (COOLDOWN: a cast before
+ms; `replay <fixture…|--all> --windows <op> --json`: each press as a
+record), `decisions` (COOLDOWN: a cast before
 the replay's own cooldown had it ready; LOST: a logged crit or reaction
 level no landing took, a moved landing's lost facts), `casts <fixture>
 --passes` (each placement pass's casts and the stops pass 2 read), `casts
@@ -303,7 +308,8 @@ unheld and held by teammates' stops), `efsim kit <operator> [--levels]`
 replay's landings against their logged hits by kind, `--firings
 <trigger>` per firing), `counterfactuals <fixture> --from s --to s` (which
 counterfactual explains a window's off hits), `record <fixture>` (a
-recording buff's bursts hit by hit), `cooldowns <fixture…|--all>` (each
+recording buff's bursts hit by hit, each burst's totals value beside
+its landings' own), `cooldowns <fixture…|--all>` (each
 pair of a skill's casts with its slack), `decisions --kind K,…` /
 `--counts` (a MADE line names the replayedSkill rule that chose the
 skill), `decisions --kind ROLL` (the chance draws the log doesn't
@@ -360,7 +366,7 @@ against its own cast and the previous one: which anchor is constant),
 `hits --at-breaks <ms>` (the hits at each break's ms and after it),
 `node scripts/probes/order/flip-batches.ts` and `flip-rules.ts` (a
 batch-order question: each decided pair's frames inside one logged ms,
-flipped by ReplayOptions `orderAt`, unpinned landings included, a
+flipped by ReplayOptions.probe `orderAt` (ReplayProbe), unpinned landings included, a
 probe's order only;
 which static rule fits them; `batch-interactions.ts` the batches where
 an infliction meets a consumer), `node
@@ -380,7 +386,8 @@ hidden holds' per-frame steps); `efsim gamedata enemy <enemy|fixture>`
 by their keys: read it first for a stage log; each stage param "read"
 by its reader or NOT READ; `gamedata stages --census`: every unread
 param over the development logs), `zmdlogs targets
-<fixture>` (a several-targets fight's targets as spans: first and last
+<fixture>` (`--carriers`: which targets each enemy-side kit buff's
+applying landing reached; a several-targets fight's targets as spans: first and last
 hit, kill, hits and who dealt them, shields broken; `--against
 <id>=<r>`: two assignments matched by kill and span, the hits that
 moved; each target's logged
@@ -469,7 +476,10 @@ another hit of the same skill on the same frame lands, unless it uses
 A stage buff no table links to its stage (Tower 25's) is a
 stageRules.ts `STAGE_TEAM_BUFFS` entry (buff id → stage prefix and the
 text it must read), its numbers from the stages' params, not the
-buff's blackboard; `gamedata enemy` then says "modelled".
+buff's blackboard; `gamedata enemy` then says "modelled". A
+stageRules.ts loader leaves an entry of a shape it doesn't know out
+with why (StageLoad.notRead), the build going on: `gamedata enemy` and
+`gamedata stages --census` print it.
 
 ## Worktrees and sub-agents
 
