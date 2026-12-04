@@ -28,13 +28,13 @@ export interface CheckComposition {
 }
 
 /** The check of a fight under `assume`'s readings: placement, replay, the engine's readings and the verdicts. */
-export function composeCheck(raw: GameData, fx: LogFixture, opts: Pick<ReplayOptions, "assume" | "cutCasts"> = {}): CheckComposition {
+export function composeCheck(raw: GameData, fx: LogFixture, opts: Pick<ReplayOptions, "assume" | "probe"> = {}): CheckComposition {
   raw = fixtureData(raw, fx);
   // Engine assumption combo-curve: the log tools' stop lists and the replay's timeline on the same resampled curve.
   const data = withCurveReading(raw, opts.assume);
   const placement = placeHits(data, fx, opts.assume);
-  // A counterfactual's cuts (ReplayOptions.cutCasts: counterfactual.ts) go to the replay with the readings.
-  const more = { ...(opts.assume && Object.keys(opts.assume).length ? { assume: opts.assume } : {}), ...(opts.cutCasts?.length ? { cutCasts: opts.cutCasts } : {}) };
+  // A probe's options (ReplayProbe: a counterfactual's cuts, counterfactual.ts) go to the replay whole, with the readings.
+  const more = { ...(opts.assume && Object.keys(opts.assume).length ? { assume: opts.assume } : {}), ...(opts.probe && Object.keys(opts.probe).length ? { probe: opts.probe } : {}) };
   const replay = Object.keys(more).length ? logBuffReplay(data, fx, placement, more) : logBuffReplay(data, fx, placement);
   const byHit = engineHits(data, fx, replay, placement);
   const verdicts = checkLog(data, fx, { replay, engineHits: byHit, placement });

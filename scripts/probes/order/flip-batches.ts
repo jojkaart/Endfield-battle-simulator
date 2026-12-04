@@ -3,7 +3,7 @@
 // give one, else by operator ID (schedule.ts dueBefore): the ID order is arbitrary. For each such frame (two
 // operators acting there: a landing whose kit hit applies something, KitHit.applies, or a consumption or reaction the
 // replay recorded at the frame; their pinned landings at one logged ms or unpinned, no bars' order between them) the
-// fight is replayed again with the two operators' order at that frame flipped (ReplayOptions.orderAt: the team's IDs
+// fight is replayed again with the two operators' order at that frame flipped (ReplayProbe.orderAt: the team's IDs
 // in order with the two swapped, so a third operator keeps its place; improvement round 35, the backlog-after-round-34
 // point 2: the probe used to put the later operator's logged hits 1 ms earlier in a rewritten fixture, which an
 // unpinned landing, a delayed hit's effect at its kit frame, hasn't) and checked: each hit's verdict against the plain
@@ -87,7 +87,7 @@ function flipFixture(short: string, out: (line: string) => void): Tally {
     const flippedOrder = ids.map((op) => (op === a ? b : op === b ? a : op));
     let flipped: HitVerdict[];
     try {
-      const rep = logBuffReplay(data, fx, { orderAt: { [frame]: flippedOrder } });
+      const rep = logBuffReplay(data, fx, { probe: { orderAt: { [frame]: flippedOrder } } });
       flipped = checkLog(data, fx, { replay: rep });
     } catch (e) {
       process.stderr.write(`${short} ${frame}: ${(e as Error).message}\n`);
@@ -164,5 +164,5 @@ if (!isMainThread) {
         }),
     ),
   );
-  process.stdout.write(`TALLY ${total.frames} frames: the ID order reads better ${total.replay}, the other order ${total.flipped}, the same ${total.same}; ${total.unpinned} with an unpinned landing acting, flipped by ReplayOptions.orderAt (frames at ${FPS} a second)\n`);
+  process.stdout.write(`TALLY ${total.frames} frames: the ID order reads better ${total.replay}, the other order ${total.flipped}, the same ${total.same}; ${total.unpinned} with an unpinned landing acting, flipped by ReplayProbe.orderAt (frames at ${FPS} a second)\n`);
 }

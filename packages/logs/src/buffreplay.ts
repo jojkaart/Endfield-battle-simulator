@@ -17,7 +17,7 @@
 // holds its timers to the log (loggedTick, heldTicks, loggedLaneEnds, heldToLoggedEnds, runBounds), replaycrits.ts the
 // crits the log leaves out (shownCrits, layerCrits, valueCrits), replayedhits.ts what it makes of the logged hits
 // (replayedHits, disagreementRuns), landingpairs.ts the kit landings paired with the logged hits (pairKitLandings,
-// round 21), counterfactual.ts a replay with casts cut (ReplayOptions.cutCasts). A doc citing "buffreplay.ts <function>" from before the split: the function's
+// round 21), counterfactual.ts a replay with casts cut (ReplayProbe.cutCasts). A doc citing "buffreplay.ts <function>" from before the split: the function's
 // file is the one named here.
 
 import {
@@ -353,17 +353,28 @@ export interface ReplayOptions {
    */
   readonly holdBounds?: readonly HoldBound[];
   /**
+   * The statuses per target (target-statuses `per-target`): each logged landing's targets and each kill's, from the
+   * first replay's assignment (logcheck.ts logBuffReplay's second pass; enginecheck.ts replayTargets). Absent: one enemy.
+   */
+  readonly targets?: ReplayTargets;
+  /** What only a probe or a counterfactual asks of the replay (ReplayProbe), forwarded whole by every layer. */
+  readonly probe?: ReplayProbe;
+}
+
+/**
+ * The replay's options only a probe or a counterfactual sets (round 36 of the friction rounds, the round-35-friction-b
+ * report point 1: `orderAt` had to be named in two Picks of logcheck.ts, and left out of one it was dropped without an
+ * error). logcheck.ts (logBuffReplay, LogReplayOptions) and snapshotentry.ts (composeCheck) forward `probe` whole, and
+ * replayrun.ts hands the scenario what it takes of it: a new probe field changes this interface and its reader alone.
+ */
+export interface ReplayProbe {
+  /**
    * A counterfactual (round 21, the tail-cut report point 2): these made casts ended after their last logged landing on
    * top of the replay's own tail cuts, the replay made again with them (TAILCUT lines name them), so a view can ask what
    * the log loses without a tail (counterfactual.ts, `zmdlogs decisions --why-kept`). A cast by its operator, skill and
    * start (ms, ±1). Absent: the replay's own cuts only.
    */
   readonly cutCasts?: readonly { readonly operator: string; readonly skillId: string; readonly start: number }[];
-  /**
-   * The statuses per target (target-statuses `per-target`): each logged landing's targets and each kill's, from the
-   * first replay's assignment (logcheck.ts logBuffReplay's second pass; enginecheck.ts replayTargets). Absent: one enemy.
-   */
-  readonly targets?: ReplayTargets;
   /**
    * A probe's order inside frames (TimelineScenario.orderAt, schedule.ts dueBefore): frame → the operators whose items
    * of a step there go first, in that order, after the pinned landings' logged ms and Stagger bars and before the
@@ -557,9 +568,9 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
   let cuts = new Map<ReplayedCast, number>();
   let tailsKept: TailKept[] = [];
   if (main) ({ main, casts, cuts, kept: tailsKept } = cutTails(main, casts, (list) => run("never", list), fx, placement, tailsReading));
-  // The counterfactual's cuts (ReplayOptions.cutCasts), each at its cast's last logged landing as tailCuts would.
-  if (main && opts.cutCasts?.length) {
-    const wanted = (c: ReplayedCast) => opts.cutCasts?.some((x) => x.operator === c.operator && x.skillId === c.skillId && Math.abs(x.start - c.start) <= 1);
+  // The counterfactual's cuts (ReplayProbe.cutCasts), each at its cast's last logged landing as tailCuts would.
+  if (main && opts.probe?.cutCasts?.length) {
+    const wanted = (c: ReplayedCast) => opts.probe?.cutCasts?.some((x) => x.operator === c.operator && x.skillId === c.skillId && Math.abs(x.start - c.start) <= 1);
     let changed = false;
     casts = casts.map((c) => {
       if (c.cutAt !== undefined || !c.landings.length || !wanted(c)) return c;

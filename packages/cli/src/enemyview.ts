@@ -11,7 +11,7 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { loadNumberShieldRules, NUMBER_SHIELD_BUFFS, parseJsonExact, readTable, sourceDir, sourceFilesNamed, STAGE_SP_KEYS, STAGE_STATUS_BUFFS } from "@efsim/data";
+import { loadEnemyAliases, loadNumberShieldRules, NUMBER_SHIELD_BUFFS, parseJsonExact, readTable, sourceDir, sourceFilesNamed, STAGE_SP_KEYS, STAGE_STATUS_BUFFS, stageRulesNotRead, type StageNotRead } from "@efsim/data";
 import { Attr, type GameData } from "@efsim/engine";
 import { devFixtures, fixtureStageOf, missingEnemyFacts, readDevFixture, stageParamReads, unreadStageParams, type LogFixture } from "@efsim/logs";
 import { filesNamed, whoMentions } from "./gamedata.ts";
@@ -97,6 +97,14 @@ function candidateLine(params: ReadonlyMap<string, number>, top = 5): string[] {
 }
 
 /**
+ * A stage rule's entry its loader didn't read, in words (round 36 of the friction rounds, the round-38-stages report
+ * point 3: a shape a loader doesn't know leaves the entry out, packages/data stageRules.ts StageLoad.notRead).
+ */
+function notReadLine(n: StageNotRead): string {
+  return `stage rule NOT READ (stageRules.ts ${n.loader}, ${n.id}): ${n.why}`;
+}
+
+/**
  * `efsim gamedata stages --census`: every development log's stage (its fixture's stage, fixtureStageOf) with its
  * enemy, the fixtures on it, its feature lines and each paramList key with the reader that models it or NOT READ
  * (stagereads.ts), the stages with an unread key first (round 34, the round-36-refresh report point 1: a refresh's six
@@ -132,6 +140,12 @@ export function stageCensusView(data: GameData, logs: readonly { readonly short:
     const features = isObj(s) ? textOf(i18n, s["featureDesc"]).split("\n").map((x) => x.trim()).filter(Boolean) : [];
     for (const f of features) out.push(`    ${fillParams(f, isObj(s) ? stageParams(s) : new Map())}`);
   }
+  // The stage rules for these enemies a loader didn't read (stageRules.ts stageRulesNotRead), then every other one.
+  const notRead = stageRulesNotRead("rmxlinux", loadEnemyAliases("rmxlinux"));
+  const fought = new Set(rows.map((r) => r.enemy));
+  const mine = notRead.filter((n) => n.enemies.some((e) => fought.has(e)));
+  out.push("", `${notRead.length} stage rule entr${notRead.length === 1 ? "y" : "ies"} a loader didn't read (a shape it doesn't know: the entry left out, the build gone on), ${mine.length} for these logs' enemies${notRead.length ? ":" : ""}`);
+  for (const n of [...mine, ...notRead.filter((x) => !mine.includes(x))]) out.push(`  ${notReadLine(n)} (for ${n.enemies.join(", ") || "no enemy"})`);
   out.push("", "A stage with a feature but no params (\"Enemies have better stats\", \"SP Recovery is faster\") has nothing to mark: its text is the only record (docs/open-problems.md \"Team SP\").");
   return out.join("\n");
 }
@@ -241,6 +255,7 @@ export function enemyView(data: GameData, arg: string): string {
   // Round 22 (the Estella-Akekuri report point 2): what kits or the engine read that the data lacks, said at once.
   const missing = missingEnemyFacts(data, id);
   if (missing.length) out.push(`  missing in the data: ${missing.join("; ")}`);
+  for (const n of stageRulesNotRead("rmxlinux", loadEnemyAliases("rmxlinux")).filter((x) => x.enemies.includes(id))) out.push(`  ${notReadLine(n)}`);
   if (fx && e) {
     const max = e.levels[fx.enemy.level - 1]?.[Attr.MaxHp];
     const total = fx.hits.reduce((s, h) => s + h.value, 0);

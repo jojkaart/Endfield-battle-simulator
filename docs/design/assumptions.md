@@ -392,6 +392,9 @@ TimelineScenario.enemyAway, fightTotals' left-out landings), not by simulations 
   points, their matched parts low: an offset undone; 8bca, 9c0b, 9d9b better), hold-out unchanged, earlier c6d8 mixed,
   several targets 7b54 plain 187 → 149 (damage 8.6 → 4.3%) and 9c6e better. Not the default: what the opening's
   landings set off (SP, statuses) is in the log where their damage isn't
+- `damage`: (round 36 of the friction rounds, the round-38-slow-downs report point 3) `absent`'s totals with `there`'s
+  replay: the opening's landings keep their SP and statuses, the totals leave out only their damage (enginecheck.ts
+  totalsLeaveOuts, `zmdlogs totals`' "left out by their damage alone" line). Not measured yet: the accuracy list's
 
 ## status-pairing
 
@@ -595,7 +598,10 @@ withCurveReading). Simulations read it too.
 Across a combo's stop an operator's own cast runs late by about 140 ms (4.2 frames) a combo, the enemy's ticks by 57
 ms (1.7 frames), bursts 181 ms (docs/open-problems.md "The enemy's clock"); the operators' excess sits in the stop's
 first half, not after its end nor before its start (scripts/probes/combo-hold/edges.ts). Simulations read it too
-(timeline/clock.ts slowDown).
+(timeline/clock.ts slowDown), and since round 36 of the friction rounds the log placement's held starts (logcasts.ts
+placeWith, clock.ts operatorHeldStops: the same extra-frames rule, comboExtraHold): the readings' measures below are
+from before, when a variant moved only the replay's clocks (db87's 41.04 s Laevatain press, logged at 40.78 s, places
+at 40.90 s under `4f` and `plateau-0.7`, 40.78 s under `flat`).
 
 - `3f`: measured 2026-11-26 against `none`: verified plain 78.0 → 77.4%, development 69.0%, hold-out 80.6 → 80.5%,
   earlier pending 67.3 → 66.4%

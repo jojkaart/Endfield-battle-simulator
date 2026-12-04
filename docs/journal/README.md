@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-04: Friction round 36, agent B: log-check readers and placement records](2026-12-04-01-friction-round-36-agent-b-log-check-readers-and-placement.md)
 - [2026-12-03: Round 38 combo window element: the same-instant rule adopted, Tower 25's late combo pairs](2026-12-03-14-round-38-combo-window-element-the-same-instant-rule-adopted.md)
 - [2026-12-03: Round 38 several targets: missed shots for spent arrows, a recorded burst on two slugs, the per-hit whiff test](2026-12-03-13-round-38-several-targets-missed-shots-for-spent-arrows-a.md)
 - [2026-12-03: Round 38 stages: recorded bursts valued as counted, the bigents' opening number shield, Hard 18's shield from its data](2026-12-03-12-round-38-stages-recorded-bursts-valued-as-counted-the.md)

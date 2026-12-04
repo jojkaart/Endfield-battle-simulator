@@ -147,7 +147,7 @@ export function replayCast(ctx: TimelineContext, state: TimelineState, operator:
   // timeline would cast (bdf223db8e49: Typhoeus's shot 3 cuts the loop shot 2 started, whose landing at its frame 27 would
   // end her hover).
   const keepPrevious = afterCantCast(ctx, advanced, operator, frame, costs.kind) > frame ? true : opts.keepPrevious === true ? ("uncast" as const) : false;
-  const r = castSkill(ctx, advanced, operator, skillId, frame, false, keepPrevious);
+  const r = castSkill(ctx, advanced, operator, skillId, frame, false, keepPrevious, opts.pressedAt !== undefined ? { pressedAt: opts.pressedAt } : {});
   let st = r.state;
   // A cast that hit nothing: its own hits never land, so nothing they do happens (damage, Stagger, SP, inflictions, the
   // stacks and energy they give, the triggers on them); what the cast does as it starts still does (its costs, the stacks
@@ -333,7 +333,9 @@ export interface TargetDeathOptions {
   /**
    * The dead target's statuses end with it (after its triggers, which read them: Laevatain's absorption of its Heat):
    * the replay's enemy's infliction, reactions, physical statuses, Vulnerable and controls, and the Arts Bursts still
-   * due on it. Its debuffs (kit buffs on the enemy) stay: which target carries those is the log check's to read.
+   * due on it. Its debuffs (kit buffs on the enemy) stay: which target carries those is the log check's to read
+   * (packages/logs targets.ts enemyBuffCarriers: the targets each instance's applying landing reached; `zmdlogs targets
+   * <fixture> --carriers`).
    */
   readonly endsStatuses?: boolean;
   /**
@@ -348,8 +350,8 @@ export interface TargetDeathOptions {
  * One of several targets dies at `frame` (the log check's replay: a fight against several targets under one enemy id,
  * packages/logs targets.ts targetDeaths): the team's `targetDeath` triggers run (Camille's Vesperwings moving to the
  * next target, Laevatain absorbing its Heat), by replayEvent, but those `opts.except` names. The replay's one enemy
- * stays, its debuffs with it (which target carries what is the log check's to read); with `opts.endsStatuses` its
- * statuses are the next target's, none. `landings`: the hits the triggers schedule at their logged frames, as
+ * stays, its debuffs with it (which target carries what is the log check's to read: targets.ts enemyBuffCarriers);
+ * with `opts.endsStatuses` its statuses are the next target's, none. `landings`: the hits the triggers schedule at their logged frames, as
  * replayCast's (pinned: the log's time has the travel the data doesn't give in it).
  */
 export function targetDies(ctx: TimelineContext, state: TimelineState, frame: number, landings: readonly EventLanding[] = [], opts: TargetDeathOptions = {}): TimelineState {
@@ -442,6 +444,8 @@ export interface ReplayCastOptions {
    * where the replay's Vulnerable count consumed differs from the game's).
    */
   readonly kitJumps?: readonly { readonly at: number; readonly to: number; readonly taken: boolean }[];
+  /** The frame of the cast's logged press (packages/logs LoggedCast.pressedAt), for castSkill (CastSkillOptions). */
+  readonly pressedAt?: number;
 }
 
 /** The count of the combo window a replayed combo would use at a frame (the state advanced to it), or null when none is open (replayCast then opens one, counting 1). */

@@ -69,6 +69,7 @@ import {
   readDevFixture,
   refreshFromDetail,
   replayReport,
+  windowPressesJson,
   passesView,
   eventsAgainstHoldsView,
   statusesView,
@@ -79,6 +80,7 @@ import {
   timingReport,
   totalsAllReport,
   totalsView,
+  whiffsAllView,
   readLogFixture,
   severalTargetsLines,
   severalTargetsScreen,
@@ -340,7 +342,9 @@ ${usageOf("fit-build")}  efsim zmdlogs offsets <fixture…|--all>  The build-off
                 [--windows <operator>]    An operator's combo windows (WINDOW): what opened or refreshed each, when
                                           and by what (an infliction, a status), an event its cooldown kept out,
                                           each end (used by a press, ran out, its buff's end), its combos' ready
-                                          frames, and each press with the window it found; repeatable
+                                          frames, and each press with the window it found; repeatable. With
+                                          --json, --all or several fixtures: each press as a JSON line
+                                          (WindowPress: its window, opener, element, logged press), one operator
                 [--stops]                 The slow-downs the replay's timeline applied (STOP), against the stop list
                                           the log tools build for its casts: where they differ, the list isn't the
                                           engine's
@@ -372,6 +376,9 @@ ${usageOf("fit-build")}  efsim zmdlogs offsets <fixture…|--all>  The build-off
                                           (known, exact, read from the value, expected crits): the model or the dice?
                 [--kinds]                 Instead: every replay-only landing and log-only hit, largest first, with
                                           its kind (onesided.ts: where it sits, nature, skill kind, flags) and twin
+                [--whiffs]                Instead: each replay-only landing's own kit effects (Stagger, buffs,
+                                          inflictions, stacks, SP, energy), whether the log shows each at its time
+                                          and the owner's verdict: landed, whiff, undecided (onesided.ts ownEffects)
   efsim zmdlogs totals --all | <fixture…>  Every fight's total error split into matched / replay-only / log-only
                                           shares of its logged total, largest |error| first, with the operators
                                           carrying it and each group's means (hold-outs: measure's summary only)
@@ -380,6 +387,8 @@ ${usageOf("fit-build")}  efsim zmdlogs offsets <fixture…|--all>  The build-off
                 [--kinds]                 Instead: the one-sided landings ranked by kind (where they sit, nature,
                                           skill kind) per group, then by operator and key (hold-outs: measure's
                                           summary, by kind only)
+                [--whiffs]                Instead: per fight the replay-only landings by the owner's whiff verdict
+                                          (landed, whiff, undecided) as shares, then by operator and skill kind
                 [--json]                  Instead: every one-sided landing, a JSON line each (fight, group, side,
                                           operator, t, damage, key, skill, nature, context, flags, twin (its
                                           stopAt: ms from the stop's start), stop (the slow-down a row flagged
@@ -557,6 +566,7 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     by: { type: "string" },
     differ: { type: "boolean", default: false },
     kinds: { type: "boolean", default: false },
+    whiffs: { type: "boolean", default: false },
     skip: { type: "string", multiple: true, default: [] },
     several: { type: "boolean", default: false },
     clock: { type: "string" },
@@ -840,6 +850,13 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       return spSummaryView(data(), devFixtures(named.length ? { ids: named } : {}), { operators, assume, progress });
     }
     if (sub === "casts" || sub === "replay") {
+      // Round 36 of the friction rounds (the round-38-window-element report point 1): each press as a record, over logs.
+      if (sub === "replay" && values.windows.length && (values.json || values.all || args.length > 2)) {
+        if (values.windows.length > 1) throw new Error("zmdlogs replay --windows <operator> --json: one operator");
+        if (args.length === 1 && !values.all) throw new Error("zmdlogs replay --windows <operator> --json: name fixtures or --all");
+        if (args.length > 1 && values.all) throw new Error("zmdlogs replay --windows --json: fixtures or --all, not both");
+        return windowPressesJson(data(), devFixtures(args.length > 1 ? { ids: args.slice(1) } : {}), operatorNamed(data(), values.windows[0] ?? ""), { assume, progress });
+      }
       if (args.length !== 2 || !arg) throw new Error(`zmdlogs ${sub} takes one fixture file (--from s, --to s, --operator op${sub === "replay" ? ", --kit-buff owner:id[@op], --assume id=reading" : ""})`);
       const filter = { ...seconds(values.from, "from"), ...seconds(values.to, "to"), operators };
       const fx = readDevFixture(arg);
@@ -855,11 +872,23 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       const top = values.top !== undefined ? { top: Number(values.top) } : {};
       if (values.side !== undefined && values.side !== "log" && values.side !== "replay") throw new Error("zmdlogs totals --side takes log or replay (with --all or several fixtures)");
       if (values.several && values.side === undefined) throw new Error("zmdlogs totals --several goes with --side log|replay");
+      if (values.whiffs && (values.all || args.length > 2 || values["fixtures-from"] !== undefined)) {
+        // The `--json` rows carry each replay-only row's own effects (OneSided.own): grouped by fight here.
+        const lines = (await totalsAllReport(data, selection, { workers: values.workers, operators, cache: !values["no-cache"], assume, json: true, skip: values.skip, progress })).split("\n").filter(Boolean);
+        const fights = new Map<string, { fight: string; group: string; logged: number; rows: Parameters<typeof whiffsAllView>[1][number]["rows"][number][] }>();
+        for (const row of lines.map((x) => JSON.parse(x) as Parameters<typeof whiffsAllView>[1][number]["rows"][number] & { fight: string; group: string; logged?: number })) {
+          if (!row.logged) continue;
+          const f = fights.get(row.fight) ?? { fight: row.fight, group: row.group, logged: row.logged, rows: [] };
+          fights.set(row.fight, f);
+          f.rows.push(row);
+        }
+        return whiffsAllView(data(), [...fights.values()]);
+      }
       if (values.all || args.length > 2 || values["fixtures-from"] !== undefined) return totalsAllReport(data, selection, { workers: values.workers, operators, ...top, cache: !values["no-cache"], assume, kinds: values.kinds, json: values.json, ...(values.side !== undefined ? { side: values.side as "log" | "replay" } : {}), several: values.several, skip: values.skip, progress });
       if (values.skip.length) throw new Error("zmdlogs totals --skip goes with several fixtures or --all");
       if (args.length !== 2 || !arg) throw new Error("zmdlogs totals takes one fixture file (--operator op, --top n, --by event|crit, --kinds, --assume id=reading), or several / --all for the table of every fight (--workers n, --kinds)");
       if (values.by !== undefined && values.by !== "event" && values.by !== "crit") throw new Error("zmdlogs totals --by takes event or crit");
-      return totalsView(data(), readDevFixture(arg), { operators, ...top, assume, byEvent: values.by === "event", byCrit: values.by === "crit", kinds: values.kinds });
+      return totalsView(data(), readDevFixture(arg), { operators, ...top, assume, byEvent: values.by === "event", byCrit: values.by === "crit", kinds: values.kinds, whiffs: values.whiffs });
     }
     if (sub === "stagger") return staggerReport(data(), args.slice(1), progress, assume);
     if (sub === "stops") {

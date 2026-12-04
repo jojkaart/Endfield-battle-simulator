@@ -33,6 +33,18 @@ import { draw } from "./landing.ts";
 const SAME_INSTANT_FRAMES = 10;
 
 /**
+ * What only a replayed cast tells castSkill (round 36 of the friction rounds, the round-38-window-element report point 2:
+ * a "logged press" rule for window-reaction threaded its own `pressedAt` through three files,
+ * docs/tried/2026-12-03-window-reaction-refresh-or-logged-press.diff). A simulation never passes it (drivers.ts
+ * replayCast does, from packages/logs LoggedCast.pressedAt), so a reading of it is a replay reading
+ * (replay-assumptions.ts). Read by nothing yet: a variant reads it here, in one file.
+ */
+export interface CastSkillOptions {
+  /** The frame of the cast's logged press (its own cast event), where the log shows one near its placed frame. */
+  readonly pressedAt?: number;
+}
+
+/**
  * Which of a cast's landings its jumps and ends decided at the cast leave (the planned ones), in frame order: the
  * cast's scheduled items run through jumpCast and cancelCast as takeJump and the cast's end will (events and
  * triggers that jump or cut the cast later can't be foreseen here).
@@ -226,7 +238,7 @@ function keptJumps(st: TimelineState, operator: string, index: number): Timeline
  * cast (`followUp`: a skill casting another, CastSkill) costs nothing and
  * starts no cooldown.
  */
-export function castSkill(ctx: TimelineContext, advanced: TimelineState, operator: string, skillId: string, frame: number, followUp: boolean, keepPrevious: boolean | "uncast" = false): { state: TimelineState; events: BattleEvent[]; origin: Origin } {
+export function castSkill(ctx: TimelineContext, advanced: TimelineState, operator: string, skillId: string, frame: number, followUp: boolean, keepPrevious: boolean | "uncast" = false, _opts: CastSkillOptions = {}): { state: TimelineState; events: BattleEvent[]; origin: Origin } {
   const skill = kitSkill(ctx, operator, skillId);
   // Starting a skill ends the operator's current one, unless it runs beside it (KitSkill.beside).
   const beside = skill.beside !== undefined && decide(skill.beside, evalContext(ctx.data, ctx.builds.get(operator) as Build, panelAt(ctx, operator, frame), skillId, situationAt(ctx, operator, advanced, frame)));

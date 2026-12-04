@@ -800,11 +800,19 @@ export interface TotalsComparison {
    */
   readonly away: { readonly windows: readonly { readonly from: number; readonly to: number }[]; readonly leftOut: number };
   /**
+   * The replay-only landings the totals left out by their damage alone, their effects kept (totalsLeaveOuts: a reading
+   * such as fight-opening `damage`), per reason: how many and their damage at the check's value (landingCheckValue).
+   * Empty under the default readings.
+   */
+  readonly leftOut: readonly { readonly reason: string; readonly landings: number; readonly damage: number }[];
+  /**
    * Per recorded burst (Si's Artful Intent), what its operator's simulated total moved by in `simulated.perOperator`
    * (recordedBurstShifts): its teammates' share of the record taken as logged, not as replayed. The team's total and
    * the kinds keep the replay's burst.
    */
   readonly recordedShifts: readonly RecordedShift[];
+  /** Per recorded burst the totals counted, its counted value beside the landing's own (`zmdlogs record`). */
+  readonly recordedValues: readonly RecordedValue[];
   /**
    * The simulated total's parts: each landing it counted with the damage it counted (`logged`: the logged hit it stands
    * for, absent for a replay-only landing), in frame order (`zmdlogs totals`: a total can move while every logged hit
@@ -906,6 +914,30 @@ function recordedBurstRuns(c: EngineCheck): Map<LandedHit, RecordedBurstRun> {
     }
   }
   return out;
+}
+
+/**
+ * The check's value of a landing no logged hit's reading values (round 36 of the friction rounds, the round-38-stages
+ * report point 1): its damage path again with expected crits and the fixture's stage factors (stageModifiers), which the
+ * engine never sees; without inputs the replay's own value. A landing has two values: `LandedHit.exact`, the engine's
+ * (what its timeline's records sum: a recorded burst, an HP threshold), and this one, the check's. Whatever the log
+ * check derives from damage reads this one (or a matched hit's reading), never `exact`: tests/landing-value-readers.test.ts
+ * lists every reader of `exact` in packages/logs and the CLI with why the engine's value is right there.
+ */
+export function landingCheckValue(c: Pick<EngineCheck, "data" | "fx" | "target">, l: LandedHit): number {
+  if (!l.inputs) return l.exact;
+  return landingDamage(c.data, c.target, l.inputs, { ...l.inputs.options, crit: "expected", modifiers: [...(l.inputs.options.modifiers ?? []), ...stageModifiers(c.fx, (l.frame * 1000) / 30)] }).exact;
+}
+
+/** One recorded burst's two values in the totals (TotalsComparison.recordedValues): what the totals count, the landing's own. */
+export interface RecordedValue {
+  readonly operator: string;
+  /** The logged burst's time (ms). */
+  readonly t: number;
+  /** rate × its record's landings as the totals count them (landingCheckValue, a matched hit's reading). */
+  readonly counted: number;
+  /** The replay landing's own value (`LandedHit.exact`: its record's landings at the engine's values). */
+  readonly own: number;
 }
 
 /** How near its `t` an absent landing (LogFixture.absent) is looked for. */
@@ -1035,6 +1067,9 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
   const shielded = shieldedTargets(fx, c.replay.assume) !== null;
   // Before the fight opens (replay assumption fight-opening `absent`): no landing there dealt damage.
   const opening = openingAway(fx, readingOf(c.replay.assume, "fight-opening"));
+  // Damage-only leave-outs (totalsLeaveOuts): the replay keeps these landings' effects; the totals drop their damage.
+  const leaveOuts = totalsLeaveOuts(fx, c.replay.assume);
+  const leftOut = new Map<string, { reason: string; landings: number; damage: number }>();
   const isAway = (frame: number) =>
     (opening !== null && frame <= opening.to) ||
     away.some((w) => (awayEdge === 0 ? frame > Math.round((w.from * 30) / 1000) && frame < Math.round((w.to * 30) / 1000) : (frame * 1000) / 30 > w.from + awayEdge && (frame * 1000) / 30 < w.to - awayEdge)) ||
@@ -1058,6 +1093,7 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
   // A recorded burst counts what its record's landings dealt as counted here (recordedBurstRuns), each landing's first count.
   const runs = recordedBurstRuns(c);
   const valued = new Map<LandedHit, number>();
+  const recordedValues: RecordedValue[] = [];
   // An enemy born with a number shield (EnemyData.openingShield, round 38: Gloomwald's Rage, 3 to 5 stacks): every hit
   // deals 0 until its count reaches 0, the last stack's hit too, and the log records no hit of 0, so its first hit
   // is the latest the shield can have broken. The count's own end isn't in the log (a stack per cast whose hit reaches
@@ -1095,6 +1131,15 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
       uncounted.set(l, "away");
       continue;
     }
+    const leave = !m && !capped ? leaveOuts.find((w) => l.frame >= w.from && l.frame <= w.to) : undefined;
+    if (leave) {
+      const tally = leftOut.get(leave.reason) ?? { reason: leave.reason, landings: 0, damage: 0 };
+      leftOut.set(leave.reason, tally);
+      tally.landings++;
+      tally.damage += landingCheckValue(c, l);
+      uncounted.set(l, leave.reason);
+      continue;
+    }
     // The enemy leaves with an away stretch's first logged hit (its last before the stretch): a landing no logged hit
     // stands for at that hit's frame found no one, as one after a kill (pending/zmdlogs-4a64e58e75ad.json 29.15 s, Si's
     // first life's end: Rossi's ultimate slash2, whose Seething Blood extra at the slash's ms every other slash2 has).
@@ -1111,11 +1156,11 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
     }
     let damage: number;
     if (m) damage = Math.min(m.predicted, m.hit.uncapped !== undefined || killing.has(m.hit) ? m.hit.value : Infinity);
-    else if (l.inputs) damage = landingDamage(data, c.target, l.inputs, { ...l.inputs.options, crit: "expected", modifiers: [...(l.inputs.options.modifiers ?? []), ...stageModifiers(fx, (l.frame * 1000) / 30)] }).exact;
-    else damage = l.exact;
+    else damage = landingCheckValue(c, l);
     const run = runs.get(l);
     if (run) damage = run.rate * run.landings.reduce((s, x) => s + (valued.get(x) ?? 0), 0);
     if (capped) damage = Math.min(damage, capped.value);
+    if (run && !valued.has(l)) recordedValues.push({ operator: run.hit.operator, t: run.hit.t, counted: damage, own: l.exact });
     counted.add(l);
     if (!valued.has(l)) valued.set(l, damage);
     // `read`: a logged hit's reading counted it (its crit is the sim's too).
@@ -1145,8 +1190,8 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
   const totals = (x: typeof logged, killMs: number | null): FightTotals => ({
     damage: x.damage, perOperator: x.perOperator, perKind: x.perKind, hits: x.hits, statusHits: x.statusHits, critShare: x.known ? x.crits / x.known : 0, staggeredHits: x.staggered, lastHitMs: x.last, killMs,
   });
-  const oneSided = oneSidedLandings(data, fx, c.replay, countedLandings, away, uncounted, killGaps(fx));
-  return { logged: totals(logged, kill !== null ? logged.last : null), simulated: totals(sim, simKill), absent: { leftOut: absent.size, unmatched }, away: { windows: away, leftOut: awayLeftOut }, recordedShifts, parts, oneSided, kill: { kind: killKind, maxHp: hp !== undefined && hp > 0 ? hp : null } };
+  const oneSided = oneSidedLandings(data, fx, c.replay, countedLandings, away, uncounted, killGaps(fx), c.names);
+  return { logged: totals(logged, kill !== null ? logged.last : null), simulated: totals(sim, simKill), absent: { leftOut: absent.size, unmatched }, away: { windows: away, leftOut: awayLeftOut }, leftOut: [...leftOut.values()], recordedShifts, recordedValues, parts, oneSided, kill: { kind: killKind, maxHp: hp !== undefined && hp > 0 ? hp : null } };
 }
 
 /** A stretch with no logged hit at least this long is the enemy out of reach (engine assumption enemy-away). */
@@ -1275,10 +1320,38 @@ export function stageScaledKill(data: GameData, fx: LogFixture): boolean {
  * (her volley's tick checks CheckSquadInFight first: buff_chr_0035_liino_normalskill_spelllnfliction_extraattack).
  */
 export function openingAway(fx: Pick<LogFixture, "hits">, reading: string | undefined): { readonly from: number; readonly to: number } | null {
-  if (reading !== "absent" || fx.hits.length === 0) return null;
+  return reading === "absent" ? openingSpan(fx) : null;
+}
+
+/** The frames before the fight opens: from frame 0 to KILL_EDGE_MS before the log's first hit (null where none is left). */
+function openingSpan(fx: Pick<LogFixture, "hits">): { readonly from: number; readonly to: number } | null {
+  if (fx.hits.length === 0) return null;
   const first = Math.min(...fx.hits.map((h) => h.t));
   const to = Math.round(((first - KILL_EDGE_MS) * FPS) / 1000);
   return to >= 0 ? { from: 0, to } : null;
+}
+
+/**
+ * A stretch whose landings the totals leave out by their damage alone (round 36 of the friction rounds, the
+ * round-38-slow-downs report point 3): the replay doesn't read it, so what those landings set off (SP, statuses, buffs)
+ * stays where the log shows it; only their damage is out of the simulated total (TotalsComparison.leftOut, by
+ * `reason`). Frames, both ends in. Unlike an away stretch (enemy-away, fight-opening `absent`), which the replay's enemy
+ * leaves too.
+ */
+export interface TotalsLeaveOut {
+  readonly reason: string;
+  readonly from: number;
+  readonly to: number;
+}
+
+/**
+ * The run's damage-only leave-outs (TotalsLeaveOut), one producer per reading: fight-opening `damage` (the frames before
+ * the log's first hit, as `absent` but the replay's enemy there). A later producer (a per-hit whiff, a cast tail) adds
+ * its own reason here; fightTotals is the one consumer.
+ */
+export function totalsLeaveOuts(fx: Pick<LogFixture, "hits">, assume: Readonly<Record<string, string>> | undefined): TotalsLeaveOut[] {
+  const opening = readingOf(assume, "fight-opening") === "damage" ? openingSpan(fx) : null;
+  return opening ? [{ reason: "opening", ...opening }] : [];
 }
 
 /** Whether a reading of engine assumption enemy-away leaves the away stretches' landings out of the totals. */
