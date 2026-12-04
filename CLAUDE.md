@@ -121,7 +121,16 @@ landed (a model error), no effect of its own → undecided, never a
 whiff; another hit's effects prove nothing (the owner, round 38). A
 missed-cast search for a spent stack (replayrun.ts spentNeed) runs only
 after an enemy-away stretch, from the casts before its end: ungated it
-cost 9c6e's replay ×4.6 (round 38).
+cost 9c6e's replay ×4.6 (round 38). A pinned tail cut (replayCast
+endsAt) drops the cast's detached landings a hold moved past it
+(advance.ts, round 38: c83c); a test landing one assumes
+`unlogged-tails: kept`. The placement's heldStart/castStart walks back
+through stops by their scales and reads neither combo-operator-hold nor
+combo-curve: a hold reading's measure moves the replay, not the
+placement. Before dropping a placement change, `node scripts/cli-ab.ts
+<ref> --hits-zones <fixture>` on each worse log: a loss that reads well
+only with the old misplaced stop names the next error (round 38: Si's
+batched combo starts, the hold at her combo).
 
 Tests: `npm test` is the default suite; `npm run test:logs` (`tests/slow/`:
 pending logs, negative control, single tests of tens of seconds) and
