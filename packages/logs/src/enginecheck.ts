@@ -841,6 +841,8 @@ export interface TotalPart {
   readonly frame: number;
   readonly damage: number;
   readonly logged?: LogHit;
+  /** The landing's target in a fight read per target (LandedHit.target; `zmdlogs totals --parts`). */
+  readonly target?: number;
 }
 
 /** One recorded burst's move in its operator's simulated total (TotalsComparison.recordedShifts). */
@@ -1196,7 +1198,7 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
     if (!valued.has(l)) valued.set(l, damage);
     // `read`: a logged hit's reading counted it (its crit is the sim's too).
     const count = (damage: number, of: LogHit | undefined, read: LogHit | undefined) => {
-      parts.push({ operator: l.operator, skillId: l.skillId, hitId: l.hitId, frame: l.frame, damage, ...(of ? { logged: of } : {}) });
+      parts.push({ operator: l.operator, skillId: l.skillId, hitId: l.hitId, frame: l.frame, damage, ...(of ? { logged: of } : {}), ...(l.target !== undefined ? { target: l.target } : {}) });
       countedLandings.push({ landing: l, damage, ...(of ? { logged: of } : {}) });
       sim.damage += damage;
       if (kill !== null && simKill === null && sim.damage >= kill) simKill = (l.frame * 1000) / 30;

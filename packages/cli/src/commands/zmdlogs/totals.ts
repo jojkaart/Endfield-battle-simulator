@@ -21,6 +21,10 @@ const totals = subcommand({
                 [--whiffs]                Instead: each replay-only landing's own kit effects (Stagger, buffs,
                                           inflictions, stacks, SP, energy), whether the log shows each at its time
                                           and the owner's verdict: landed, whiff, undecided (onesided.ts ownEffects)
+                [--parts]                 Instead: the matched parts by |counted − logged| (enginecheck.ts
+                                          TotalPart), summed per operator, the largest (--top n, default 10) with
+                                          the landing's target and the hit's verdict class: which landing carries a
+                                          damage move the verdicts don't show (a mixed log's offset undone)
   efsim zmdlogs totals --all | <fixture…>  Every fight's total error split into matched / replay-only / log-only
                                           shares of its logged total, largest |error| first, with the operators
                                           carrying it and each group's means (hold-outs: measure's summary only)
@@ -46,7 +50,7 @@ const totals = subcommand({
                                           every stage fight, every fight against several targets under one id
 `,
   // --all, --fixtures-from, --no-cache, --workers as zmdlogs' shared ones (other views read them too).
-  options: { all: { type: "boolean", default: false }, by: { type: "string" }, "fixtures-from": { type: "string" }, json: { type: "boolean", default: false }, kinds: { type: "boolean", default: false }, "no-cache": { type: "boolean", default: false }, several: { type: "boolean", default: false }, side: { type: "string" }, skip: { type: "string", multiple: true, default: [] }, top: { type: "string" }, whiffs: { type: "boolean", default: false }, workers: { type: "string" } },
+  options: { all: { type: "boolean", default: false }, by: { type: "string" }, "fixtures-from": { type: "string" }, json: { type: "boolean", default: false }, kinds: { type: "boolean", default: false }, parts: { type: "boolean", default: false }, "no-cache": { type: "boolean", default: false }, several: { type: "boolean", default: false }, side: { type: "string" }, skip: { type: "string", multiple: true, default: [] }, top: { type: "string" }, whiffs: { type: "boolean", default: false }, workers: { type: "string" } },
   run: async ({ values, args, data, assume, operators, selection, progress }) => {
     const [arg] = args;
     const top = values.top !== undefined ? { top: Number(values.top) } : {};
@@ -64,11 +68,12 @@ const totals = subcommand({
       }
       return whiffsAllView(data(), [...fights.values()]);
     }
+    if (values.parts && (values.all || args.length > 1 || values["fixtures-from"] !== undefined)) throw new Error("zmdlogs totals --parts takes one fixture (scripts/measure.ts records every log's parts)");
     if (values.all || args.length > 1 || values["fixtures-from"] !== undefined) return totalsAllReport(data, selection, { workers: values.workers, operators, ...top, cache: !values["no-cache"], assume, kinds: values.kinds, json: values.json, ...(values.side !== undefined ? { side: values.side as "log" | "replay" } : {}), several: values.several, skip: values.skip, progress });
     if (values.skip.length) throw new Error("zmdlogs totals --skip goes with several fixtures or --all");
     if (args.length !== 1 || !arg) throw new Error("zmdlogs totals takes one fixture file (--operator op, --top n, --by event|crit, --kinds, --assume id=reading), or several / --all for the table of every fight (--workers n, --kinds)");
     if (values.by !== undefined && values.by !== "event" && values.by !== "crit") throw new Error("zmdlogs totals --by takes event or crit");
-    return totalsView(data(), readDevFixture(arg), { operators, ...top, assume, byEvent: values.by === "event", byCrit: values.by === "crit", kinds: values.kinds, whiffs: values.whiffs });
+    return totalsView(data(), readDevFixture(arg), { operators, ...top, assume, byEvent: values.by === "event", byCrit: values.by === "crit", kinds: values.kinds, whiffs: values.whiffs, parts: values.parts });
   },
 });
 
