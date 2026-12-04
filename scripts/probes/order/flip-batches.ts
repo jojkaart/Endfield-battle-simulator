@@ -20,8 +20,10 @@ import { isMainThread, parentPort, Worker, workerData } from "node:worker_thread
 import { loadGameData } from "@efsim/data";
 import { effectiveKit, secondsOf, FPS } from "@efsim/engine";
 import { batchOrder, checkLog, devFixtures, logBuffReplay, type HitVerdict, type LogHit } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
 
 const argv = process.argv.slice(2);
+if (isMainThread && printHelp(argv, import.meta.url)) process.exit(0);
 const opt = (name: string) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined);
 
 /** Every hit object in a kit with its applications, by `skill|hit` and by `hit` alone (a trigger's hits). */

@@ -53,14 +53,43 @@ function itemOperator(x: Scheduled): string | undefined {
   return x.kind === "action" ? x.owner : x.kind === "burst" ? x.event.operator : x.kind === "enemyAction" ? undefined : x.operator;
 }
 
-/** Per kit, whether a hit (`operator|skillId|hitId`) consumes an infliction (KitHit.applies consumeInfliction). */
-const consumingHits = new WeakMap<TimelineContext["kits"], Map<string, boolean>>();
-/** The same per scheduled item (an item is never changed in place: a change is a new item). */
-const consumingItems = new WeakMap<Scheduled, boolean>();
+/**
+ * Which operators' hits go first among a frame's hits (consumerOperators): `consumer` (round 39), an operator with a hit
+ * there that consumes an infliction; `forced`, one with a hit that forces a reaction (KitHit.applies forcedReaction);
+ * `forced-consumer` and `consumer-forced`, both in two tiers, the first named first. Round 41 measured the others as
+ * variants: each worse on the development logs, none better on the hold-outs
+ * (docs/tried/2026-12-04-first-in-frame-forced.diff, 2026-12-04-first-in-frame-consumer-forced.diff).
+ */
+export const FIRST_IN_FRAME: "consumer" | "forced" | "forced-consumer" | "consumer-forced" = "consumer";
 
-/** What dueBefore reads of consumerOperators: the operators per frame (a Map, or a lazy reader of one). */
+/** What a hit does that FIRST_IN_FRAME reads: consumes an infliction (bit 1), forces a reaction (bit 2). */
+type HitOrderKind = number;
+const CONSUMES = 1;
+const FORCES = 2;
+
+/** Per kit, what a hit (`operator|skillId|hitId`) does that the order reads (HitOrderKind). */
+const consumingHits = new WeakMap<TimelineContext["kits"], Map<string, HitOrderKind>>();
+/** The same per scheduled item (an item is never changed in place: a change is a new item). */
+const consumingItems = new WeakMap<Scheduled, HitOrderKind>();
+
+/** A hit's tier under FIRST_IN_FRAME (lower first), or undefined: none (after every tiered operator, by ID). */
+function tierOf(kind: HitOrderKind): number | undefined {
+  const [c, f] = [(kind & CONSUMES) !== 0, (kind & FORCES) !== 0];
+  switch (FIRST_IN_FRAME) {
+    case "consumer":
+      return c ? 0 : undefined;
+    case "forced":
+      return f ? 0 : undefined;
+    case "forced-consumer":
+      return f ? 0 : c ? 1 : undefined;
+    case "consumer-forced":
+      return c ? 0 : f ? 1 : undefined;
+  }
+}
+
+/** What dueBefore reads of consumerOperators: per frame, the operators that go first and their tier (a Map, or a lazy reader of one). */
 export interface ConsumerOperators {
-  get(frame: number): ReadonlySet<string> | undefined;
+  get(frame: number): ReadonlyMap<string, number> | undefined;
 }
 
 /**
@@ -72,26 +101,28 @@ export interface ConsumerOperators {
  * hit, so an operator's own hits keep their order and the order stays one order (a hit-level rule beside the ID moved
  * 4bfc's Zhuang Fangyi's combo before her own ultimate's final through a third operator's hit).
  */
-export function consumerOperators(ctx: Pick<TimelineContext, "kits">, scheduled: readonly Scheduled[], frame: number): ReadonlyMap<number, ReadonlySet<string>> {
+export function consumerOperators(ctx: Pick<TimelineContext, "kits">, scheduled: readonly Scheduled[], frame: number): ReadonlyMap<number, ReadonlyMap<string, number>> {
   let known = consumingHits.get(ctx.kits);
   if (!known) consumingHits.set(ctx.kits, (known = new Map()));
-  const out = new Map<number, Set<string>>();
+  const out = new Map<number, Map<string, number>>();
   for (const x of scheduled) {
     if (x.kind !== "hit" || x.frame > frame) continue;
-    let consumes = consumingItems.get(x);
-    if (consumes === undefined) {
+    let kind = consumingItems.get(x);
+    if (kind === undefined) {
       const key = `${x.operator}|${x.skillId}|${x.hitId}`;
-      consumes = known.get(key);
-      if (consumes === undefined) {
+      kind = known.get(key);
+      if (kind === undefined) {
         const hit = ctx.kits.get(x.operator)?.skills.find((k) => k.skillId === x.skillId)?.hits.find((h) => h.id === x.hitId);
-        consumes = (hit?.applies ?? []).some((p) => p.kind === "consumeInfliction");
-        known.set(key, consumes);
+        const applies = hit?.applies ?? [];
+        kind = (applies.some((p) => p.kind === "consumeInfliction") ? CONSUMES : 0) | (applies.some((p) => p.kind === "forcedReaction") ? FORCES : 0);
+        known.set(key, kind);
       }
-      consumingItems.set(x, consumes);
+      consumingItems.set(x, kind);
     }
-    if (!consumes) continue;
-    const ops = out.get(x.frame) ?? new Set<string>();
-    ops.add(x.operator);
+    const tier = tierOf(kind);
+    if (tier === undefined) continue;
+    const ops = out.get(x.frame) ?? new Map<string, number>();
+    ops.set(x.operator, Math.min(tier, ops.get(x.operator) ?? Infinity));
     out.set(x.frame, ops);
   }
   return out;
@@ -127,8 +158,8 @@ export function dueBefore(a: Scheduled, b: Scheduled, orderAt?: OrderAt, consume
   // Hits of an operator consuming an infliction at the frame before other operators' (consumerOperators).
   const there = a.kind === "hit" && b.kind === "hit" && a.operator !== b.operator ? consumers?.get(a.frame) : undefined;
   if (there && a.kind === "hit" && b.kind === "hit") {
-    const [ca, cb] = [there.has(a.operator), there.has(b.operator)];
-    if (ca !== cb) return ca;
+    const [ca, cb] = [there.get(a.operator) ?? Infinity, there.get(b.operator) ?? Infinity];
+    if (ca !== cb) return ca < cb;
   }
   // Hits, and teammates' attacks, by their operator's ID (not the team's order).
   return ((a.kind === "hit" && b.kind === "hit") || (a.kind === "auto" && b.kind === "auto")) && a.operator < b.operator;

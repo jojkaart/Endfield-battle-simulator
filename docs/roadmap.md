@@ -350,8 +350,10 @@ below ([review-2026-10.md](review-2026-10.md)).
   burst on two slugs (6339, an offset undone), the per-hit whiff test (no whiff: no exemption); done round 39 a
   record on its Artful Intent's carriers (7b54 +8.6 → +4.9%), shots in a kill gap with a target left land (9c6e
   plain 311 → 356, an offset undone), an operator consuming an infliction first in a frame's hits (fc63 plain
-  574 → 685); next a consumption per target (9c6e's 94.32 s burst on T7), an assignment that searches (9c6e's 79.85 s
-  pair, aff7's and e2db's two Rams), the fractional arrows (9c6e 53.47 s, 543f 43.17 s).
+  574 → 685); done round 41 f574's lone slot, kill twin and other targets' before-damage triggers (−7.8 → −3.0%), a
+  consumption per target (9c6e's 94.32 s burst; e2db's third target an offset undone), forced-reaction-first measured
+  and dropped; next an assignment that searches (e2db's third target at 32.60 s, 9c6e's 79.85 s pair, aff7's two
+  Rams), the fractional arrows (9c6e 53.47 s, 543f 43.17 s), the slug shield's tags (data not fetched).
 - **The hold-outs' one-sided kinds** (round 36, open-problems "The hold-outs' one-sided kinds"): killing statuses
   cast (hold-out kind 1.04 → 0.12%), 16 tail-cut rounds; next the hold-outs' other cast tail (1.36%), unseen in the
   development logs: a Da Pan or Antal log at the next refresh.
