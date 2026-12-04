@@ -42,7 +42,7 @@ export function stackAtCasts(data: GameData, fx: LogFixture, owner: string, stac
     const last = changes.filter((x) => x.frame < f).at(-1);
     return last ? last.to : (changes[0]?.from ?? null);
   };
-  const made = replay.made.filter((m) => !m.cast.missed).sort((a, b) => a.frame - b.frame);
+  const made = replay.made.filter((m) => !m.cast.unlogged).sort((a, b) => a.frame - b.frame);
   const ownerCasts = made.filter((m) => m.cast.operator === owner);
   const out: StackAtCast[] = [];
   for (const m of made) {

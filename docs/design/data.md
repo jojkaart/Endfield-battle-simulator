@@ -896,7 +896,7 @@ replay and the log's listing still disagree.
 | Casts and their starts | logged hits grouped into casts, each cast's start its first landing less the kit frame, time stops counted back (logcasts.ts) | `placeHits`, `replayedCasts` | when the engine would let the cast start |
 | Landings' frames | each logged hit of a cast lands at its logged frame (`replayCast` landings `ref`) | `replayedCasts` | the kit's hit frames for logged hits |
 | Casts without damage | the log's cast events (`LogFixture.casts`); casts inferred from a buff's end, a buff's lane or a trigger's hits | `withLoggedCasts`, `castsFromBuffEnds`, `castsFromBuffLanes`, `castsFromTriggerHits` | that the press happened |
-| Casts the log can't show | a cast that hits nothing, added where a logged cast needs it (an assumption) | `missedCasts` (BuffReplay.missed) | whether it was pressed |
+| Casts the log can't show | a cast that hits nothing, added where a logged cast needs it (an assumption) | `unloggedCasts` (BuffReplay.unlogged; `missedCasts` until round 40) | whether it was pressed |
 | Who is controlled | basic-attack hits with Stagger are the controlled operator's | `controlledFromLog` | swap timing |
 | Crits | the logged crit flags (`TimelineScenario.loggedCrits`) | `replayKitBuffs` | crit rolls, and buffs triggered by crits where logged |
 | Arts reaction levels | the level whose reading fits the logged value (`loggedReactionLevels`, up to 3 replays) | `logBuffReplay` | the engine's infliction stacks at those reactions |

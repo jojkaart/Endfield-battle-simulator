@@ -39,7 +39,7 @@ export function cooldownPairs(data: GameData, log: string, fx: LogFixture, opts:
   data = fixtureData(data, fx);
   const { replay } = logBuffReplay(data, fx, Object.keys(opts.assume ?? {}).length ? { assume: opts.assume ?? {} } : undefined);
   const stops = passStops(data, fx, placeHits(data, fx));
-  const made = replay.made.filter((m): m is (typeof replay.made)[number] & { readonly skillId: string } => m.skillId !== null && !m.cast.missed && (!opts.kinds?.length || opts.kinds.includes(m.cast.kind ?? "")) && (!opts.operators?.length || opts.operators.includes(m.cast.operator)));
+  const made = replay.made.filter((m): m is (typeof replay.made)[number] & { readonly skillId: string } => m.skillId !== null && !m.cast.unlogged && (!opts.kinds?.length || opts.kinds.includes(m.cast.kind ?? "")) && (!opts.operators?.length || opts.operators.includes(m.cast.operator)));
   const out: CooldownPair[] = [];
   for (let i = 0; i < made.length; i++) {
     const b = made[i] as (typeof made)[number];
