@@ -24,7 +24,7 @@ import type { HitRecord } from "./hitexport.ts";
 import { FACTOR_STRETCH, factorStretches } from "./buildoffsets.ts";
 import { clockAt, clockReaches, holdPins, loggedBreaks, statusLanes, type ClockWhy, type HoldBound, type PlacedHolds } from "./holds.ts";
 import type { AppliedStop, TracedStatus, TriggerTrace } from "./replayrecord.ts";
-import { CAST_SLACK_MS, castFrames, castTimeStops, distinctCasts, placeHits, settleCheck, ultimateOverlaps, type LoggedCast, type PlacedJoin, type PlacedTwin, type TimeStop } from "./logcasts.ts";
+import { CAST_SLACK_MS, castFrames, castTimeStops, distinctCasts, placeHits, settleCheck, ultimateOverlaps, type LoggedCast, type NotJoined, type PlacedJoin, type PlacedTwin, type TimeStop } from "./logcasts.ts";
 import type { TwinMiss } from "./twins.ts";
 import { choiceWords, inTurnWords, joinWords, lateJoin, notJoinedWords, pastChannelWords, pathsWords, twinMissWords, twinWords } from "./placementwords.ts";
 import { castEventPlace, controlSourceText, controlSpans, eventPlaceText, loggedStaggerSpans, replayTimeStops, tickReadNote } from "./query.ts";
@@ -128,6 +128,12 @@ export interface CastsRecord {
   readonly joined?: PlacedJoin;
   /** HIT, with `--choices`: the twin rules within its reach that didn't take it, and their failed conditions (PlacedHit.twinMiss). */
   readonly twinMiss?: TwinMiss;
+  /**
+   * CAST: why its first landing didn't join its key's running cast (LoggedCast.notJoined: the channel rule's failed
+   * conditions, and with `--choices` each other join rule within reach), where a running cast was near. Round 44 (the
+   * round-42-structure report point 1): cli-ab --placement --joins compares its rule ids.
+   */
+  readonly notJoined?: NotJoined;
   readonly text: string;
 }
 
@@ -148,7 +154,7 @@ export function castsRecords(data: GameData, fx: LogFixture, f: CastsFilter = {}
     const channel = f.rules && c.pastChannel ? `  [${pastChannelWords(c)}]` : "";
     // Why its first landing didn't join the key's running cast (LoggedCast.notJoined; round 30, the round-31 Tangtang report point 1).
     const refused = f.rules && c.notJoined ? `  [${notJoinedWords(c)}]` : "";
-    lines.push({ kind: "CAST", t: c.start, order: 1, operator: c.operator, name: label(data, c.operator), skill: c.group, castKind: c.kind, key: c.key, rule: c.chosen?.rule ?? "-", text: `CAST   ${label(data, c.operator)} ${shortSkill(c.group)}${c.kind ? ` (${c.kind})` : ""} key ${shortSkill(c.key)}${f.rules && c.chosen ? `  [${choiceWords(c.chosen)}]` : ""}${paths}${channel}${refused}` });
+    lines.push({ kind: "CAST", t: c.start, order: 1, operator: c.operator, name: label(data, c.operator), skill: c.group, castKind: c.kind, key: c.key, rule: c.chosen?.rule ?? "-", ...(c.notJoined ? { notJoined: c.notJoined } : {}), text: `CAST   ${label(data, c.operator)} ${shortSkill(c.group)}${c.kind ? ` (${c.kind})` : ""} key ${shortSkill(c.key)}${f.rules && c.chosen ? `  [${choiceWords(c.chosen)}]` : ""}${paths}${channel}${refused}` });
   }
   // What the realignment by value decided for a cast's key (Placement.realign, round 18): moved, or left and why.
   if (f.rules)
