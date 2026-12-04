@@ -246,3 +246,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-04-first-in-frame-consumer-forced.diff](2026-12-04-first-in-frame-consumer-forced.diff): round 41 several
   targets, lead 3: the consumer first, then a forced reaction; development 86.5 → 86.4%, 7 / 8, hold-out level: not
   better than the consumer rule alone.
+- [2026-12-04-detached-hit-keeps-jump.diff](2026-12-04-detached-hit-keeps-jump.diff): round 43 (time gates): a
+  detached hit launched before a kit jump doesn't drop it (replayCast's JUMPDROP check); development unchanged
+  (f879's Laevatain lock only), hold-out 1 worse (plain 75.9 → 75.7%).

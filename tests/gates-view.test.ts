@@ -34,13 +34,16 @@ describe("time gates", () => {
     expect(text).toContain("  aaaa 10.00 Laevatain attack2: lock -0.33 after attack1 at 9.33 (its chain window from 10.33)");
   });
 
-  // The lock is read where the previous cast's action stood last before the press: a jump it took later frees it
-  // sooner (f879 14.73 s: Laevatain's plain battle skill, its 37 → 215 jump; with the replay keeping that jump).
-  it("follows the previous cast's action through its jumps: f879's attack 4 at 16.13 s after the plain battle skill isn't early", () => {
+  // A lock whose previous cast had a jump dropped (JUMPDROP) is marked: the replay's lock there is the path the log's
+  // landings forced, not the kit's (f879 14.73 s: Laevatain's plain battle skill, its 37 → 215 jump dropped for her burn
+  // ticks, the frame-22 entity's, logged in the part it skips; docs/tried/2026-12-04-detached-hit-keeps-jump.diff
+  // kept it: one hold-out worse). Her attack 4 at 16.13 s reads 2.50 s early.
+  it("marks a lock after a dropped jump: f879's attack 4 at 16.13 s after the plain battle skill (JUMPDROP)", () => {
     const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-f8793bc8aea2.json"));
     const { rows } = gateRows(data, "f879", fx);
     const r = rows.find((x) => x.operator === "chr_0016_laevat" && Math.abs(x.frame - Math.round(16.13 * 30)) <= 1);
     expect(r?.prev?.skillId).toBe("chr_0016_laevat_normal_skill");
-    expect(r?.lock?.slack).toBeGreaterThanOrEqual(0);
+    expect(r?.prevDropped).toBe(true);
+    expect(r?.lock?.slack).toBeLessThan(-60);
   });
 });
