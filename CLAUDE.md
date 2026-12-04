@@ -109,7 +109,16 @@ After that milestone, a `dev` branch takes over the role `main` has now.
 
 ## Correctness
 
-The tool is only useful if its numbers are right. Keep tests up to date and
+The tool is only useful if its numbers are right. What they are for (the
+owner, 2026-12-04): theoretical simulations of teams, to find good
+rotations in the general case and to compare teams with each other, not
+replicating every log to 100%. An error weighs by what it would do to a
+simulation: a kit's values, buffs and statuses, its resources (SP,
+energy, cooldowns, combo windows) and its casts' lengths first, and an
+error one operator makes the same way across fights (a bias skews team
+comparisons) before noise; a log-only reconstruction (placement, twins,
+whiffs, a several-targets assignment, hidden holds, a stage's own rules)
+only where it hides such a mechanism or blocks measuring one. Keep tests up to date and
 passing with every change. Follow the architectural principles in
 [docs/design.md](docs/design.md#architectural-principles). A verdict
 exemption (an `UnquantifiedReason`) cites an example;
@@ -148,7 +157,15 @@ only with the old misplaced stop names the next error (round 38: Si's
 batched combo starts, the hold at her combo). A tie rule in schedule.ts
 `dueBefore` ranks by operator, never by hit beside the operator id: a
 per-hit rule isn't one order (round 39: 4bfc's Zhuang Fangyi reordered
-through a third operator's hit). In a fight read per target, a kill gap
+through a third operator's hit). A join to a running cast is a joins.ts
+`JOIN_RULES` entry (its place in the order is its negation of the rules
+before it); `cli-ab --placement --summary` compares no join's rule, so a
+join-rule change also runs `node scripts/cli-ab.ts <ref> -- zmdlogs
+casts <fixture> --joins` on a log it touches (round 42: a reorder
+credited every combo join to the cooling rule, the summary unchanged).
+heldStart walks back through every stop; the timeline's own-stop rule
+(clock.ts slowDown `ownStop`) is heldStart's `own`, which no caller
+passes (tests/placement-cases.test.ts "the own-stop rule" pins both). In a fight read per target, a kill gap
 a target of the assignment spans is kept (targets.ts
 `gapsWithTargetsLeft`): the replay's shots there land and the totals
 leave them out (round 39, 9c6e). There a hit's per-target facts are
