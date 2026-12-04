@@ -4,7 +4,7 @@
 // MadeCast.early).
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { logBuffReplay, pressLogged, readLogFixture, windowLines } from "@efsim/logs";
+import { logBuffReplay, pressLogged, readLogFixture, windowLines, windowPresses, windowPressesJson } from "@efsim/logs";
 
 const data = loadGameData();
 const fixture = (name: string) => readLogFixture(new URL(`../fixtures/${name}`, import.meta.url).pathname);
@@ -41,6 +41,20 @@ describe("an operator's combo windows and cooldowns in the replay", () => {
     expect(lines).toContainEqual(expect.stringMatching(/^WINDOW combo_skill pressed at 19\.30 s: its window shut at the press .*; 0\.83 s before its cooldown \(COOLDOWN\)$/));
     const early = replay.made.filter((m) => m.early && m.cast.kind === "combo" && Math.abs(m.cast.start - 19300) < 300);
     expect(early.map((m) => [m.cast.operator, m.early ? m.early.readyAt - m.frame : null, m.early?.last])).toEqual([[ARCANE, 25, { frame: 64, cooldownFrames: 540 }]]);
+  });
+
+  // Round 36 of the friction rounds (the round-38-window-element report point 1): each press as a record
+  // (`replay --windows <op> --json`, `--all`), and its logged press (LoggedCast.pressedAt, point 2 of that report).
+  it("gives each press as a record: 3f78's 2.13 s press, its window refreshed 24 frames before by a Corrosion that consumed Cryst", () => {
+    const presses = windowPresses(replay, fx, ARCANE);
+    const first = presses.find((p) => p.pressFrame === 64);
+    expect(first).toMatchObject({ operator: ARCANE, skillId: `${ARCANE}_combo_skill`, window: 1, windowFrom: 40, opened: "refreshed", sourceKind: "reaction", source: "natural infliction", framesSinceSource: 24, consumedSource: "cryst infliction" });
+    expect(first?.loggedPress).toBeTypeOf("number");
+    expect(Math.abs(first?.placedFromPress ?? Infinity)).toBeLessThanOrEqual(1500);
+    expect(presses.find((p) => Math.abs(p.pressFrame - 579) <= 1)?.earlyFrames).toBe(25);
+    const json = windowPressesJson(data, [{ short: "3f78", fx }], ARCANE).split("\n").map((l) => JSON.parse(l) as { log: string; pressFrame: number });
+    expect(json.length).toBe(presses.length);
+    expect(json[0]?.log).toBe("3f78");
   });
 
   // Round 30 (the round-31 Arcane report point 3): with the log, a press line names the logged press, how far the cast

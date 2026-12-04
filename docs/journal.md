@@ -4,9 +4,54 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 269 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 270 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-04: Friction round 36, agent B: log-check readers and placement records
+
+**Goal.** Agent B of friction round 36 (base b5f93e4; agent A did scripts, the queue and the paperwork). Ten
+points from round 35-friction-b and the round-38 several-targets, slow-downs, stages and window-element reports.
+Every change had to be behaviour-preserving.
+
+**Done.**
+
+- **Whiff verdict.** onesided.ts ownEffects / whiffVerdict, shown by `zmdlogs totals --whiffs` (round 38's hand
+  tabulation reproduced). The view reads:
+  - a several-targets fight's Stagger against a fresh target's full bar;
+  - an untestable "not seen".
+- **Check value.** One accessor for a landing's check value, enginecheck.ts landingCheckValue, plus
+  `TotalsComparison.recordedValues`. `zmdlogs record` prints a burst's totals value. tests/landing-value-readers.test.ts
+  allowlists every `.exact` reader.
+- **Leave-out.** A damage-only leave-out: fight-opening reading `damage`, totalsLeaveOuts, `TotalsComparison.leftOut`.
+- **Probe options.** ReplayOptions.probe (ReplayProbe: cutCasts, orderAt), forwarded whole.
+- **Held start.** The placement's held start reads combo-operator-hold through clock.ts operatorHeldStops (a
+  checkReaders entry). It leaves the default unchanged.
+- **Logged press.** LoggedCast.pressedAt flows to castSkill's CastSkillOptions, which reads nothing of it yet.
+- **Windows view.** `replay --windows <op> --json|--all` gives windowsview.ts WindowPress records.
+- **Buff carriers.** targets.ts enemyBuffCarriers, shown by `zmdlogs targets --carriers`.
+- **Stage loaders.** The stageRules.ts loaders return StageLoad { rules, notRead } through readEach. A refused entry
+  is left out, so the build goes on, and `gamedata enemy` and the census print it.
+- **Test builder.** tests/helpers/placement.ts twinContext, whose defaults hold no rule.
+
+**Checks.**
+
+- Identity at b5f93e4: the same (100 development logs, the hold-outs a count, the compiled data).
+- `npm run smoke`: pass.
+- team-ab: every team's own fight the same.
+- snapshots:update: no log's verdicts moved.
+
+**Decisions.**
+
+- owneffects.ts became the tail of onesided.ts. A new module needs a family in scripts/lead-files.ts, agent A's file
+  this round; see this round's friction report b.
+- The CLI options went in one hunk per branch, as agent A's backlog point 1 asks.
+
+**Left for the accuracy list.** Each is a measure, not done here:
+
+- the fight-opening `damage` reading;
+- the combo-operator-hold readings now that the placement reads them;
+- a "logged press" window rule over CastSkillOptions.pressedAt.
 
 ## 2026-12-03: Round 38 combo window element: the same-instant rule adopted, Tower 25's late combo pairs
 
@@ -448,36 +493,3 @@ docs/tried/2026-12-03-window-reaction-same-instant.diff, not applied.
 **Dead ends:** SAME_INSTANT_FRAMES 3 moved nothing (the replay's cast is placed from its touch, frames after the
 logged press). spview's "−10 combo" line in c28e is the stage's +10 SP granted after the cast's record, counted as a
 spend (friction report point 3), not a stage rule.
-
-## 2026-12-03: Improvement round 34
-
-**Goal:** the four open friction reports (round 33's own, the round-36 refresh, error-kinds and stage reports) and
-round 33's backlog, on main at 9f02f5c; no verdict to move.
-
-**Done** (docs/friction-done/2026-12-03-round-34.md has every point's outcome and the commits):
-
-- One value assembled once: the fight-wide modifiers (engine stage.ts `fightModifiers`, read by createContext and
-  by checkLog's listing readings through enginecheck.ts `unlistedModifiers`), a game file node's type in both
-  `$type` shapes (@efsim/data `nodeType` / `isNodeType`), a skill's jump paths (engine paths.ts `skillPaths`, read
-  by pathElapsed and castsFromKillingStatuses).
-- A constant measured without editing the tree: `measure --only-decided <KIND[:detail]>` (the variant only on the
-  logs whose plain run has those decisions) and `tried.ts new|run --set`.
-- The log refresh: stagereads.ts (each stage param's reader; `gamedata enemy`'s NOT READ, `gamedata stages
-  --census`, screen's "stage rules" check), the bare hex battle id in candidates and screen, fit-build's weapon
-  level bounded by WeaponBreakThroughTemplateTable (`weaponLevelBounds`), `scripts/fixture-fields.ts`,
-  `scripts/first-checks.ts`, snapshots.ts's every-log test detection, setup-worktree's base line.
-- `efsim examples --against <enemy>` and `zmdlogs replay <fixture…|--all> --sp --summary`.
-
-**Decisions:** the lead's note kept bash-guard as it is and changed the printers instead (an id the next command
-takes no longer trips the raw-cache pattern). `--pairs` (buildChanges) is left unbounded and carried: it builds its
-own change list, and bounding it means the skill level changes move the bound too. skillGraph.ts keeps its own type
-matcher (a view that falls back to the whole string). skillPaths reads playedSpans, which also stops a path at the
-skill's ends, where castassembly's enumeration didn't: identity says no log moved.
-
-**Found:** the census's one unread stage param over the development logs is Tower 19's `shieldstack` 3 (489c, 9847,
-9c0b, db87): on the backlog's accuracy list. The error-kinds report point 5 was already so (lint:changed runs
-tests/fixture-data.test.ts since round 28).
-
-**Checks:** identity (0 of 100 development logs and 0 of 29 hold-outs differ, compiled data the same) and team-ab
-against 9f02f5c the same; smoke passed; snapshots:update: no verdict moved, docs/accuracy.md unchanged. The new
-`replay --all --sp --summary`: 22 casts short in 12 of 100 fights, 374.9 SP.

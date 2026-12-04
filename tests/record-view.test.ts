@@ -3,7 +3,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { readLogFixture, recordView } from "@efsim/logs";
+import { checkLog, engineHits, engineReport, logBuffReplay, readLogFixture, recordView } from "@efsim/logs";
 import { ROOT } from "./logverdicts.ts";
 
 describe("zmdlogs record", () => {
@@ -15,5 +15,19 @@ describe("zmdlogs record", () => {
     expect(v).toMatch(/^ {4}41\.08 Si +chr_0036_jsspsi_normal_skill_abilityrange_1 +\d+ \| \d+ {2}×[\d.]+$/m);
     expect(v).toMatch(/^ {2}the replay's record's landings no logged hit of the window stands for:/m);
     expect(v).not.toMatch(/^6[01]\./m);
+  });
+
+  // Round 36 of the friction rounds, the round-38-stages report point 1: a recorded burst's two values, what the totals
+  // count (its record's landings at the check's values) and the landing's own. 8915 (Hard 18): the record's hits under
+  // the boss's ×0.5 shield, which the engine never sees, so the landing's own is about twice the counted.
+  it("gives each recorded burst's totals value beside the landing's own (8915's 27.11 s burst)", () => {
+    const data = loadGameData();
+    const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-891566c224f8.json"));
+    const replay = logBuffReplay(data, fx);
+    const byHit = engineHits(data, fx, replay);
+    const values = engineReport(data, fx, replay, byHit, checkLog(data, fx, { replay, engineHits: byHit })).totals.recordedValues;
+    const first = values.find((v) => Math.abs(v.t - 27_110) < 50);
+    expect(first).toBeDefined();
+    expect((first?.counted ?? 0) / (first?.own ?? 1)).toBeLessThan(0.6);
   });
 });

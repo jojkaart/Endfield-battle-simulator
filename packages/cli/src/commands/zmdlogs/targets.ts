@@ -18,11 +18,13 @@ export default subcommand({
                                           targets matched by a logged kill, else the nearest first and last hit (the
                                           ids label one assignment): each pair's damage, and the hits on another
                                           target than their matched one; another commit: scripts/cli-ab.ts
+                [--carriers]              Instead: each enemy-side kit buff instance and the targets that carry it,
+                                          those its applying landing reached (the replay's ids and the logged hits')
 `,
-  options: { against: { type: "string", multiple: true, default: [] } },
+  options: { against: { type: "string", multiple: true, default: [] }, carriers: { type: "boolean", default: false } },
   run: ({ args, data, assume, values }) => {
     if (args.length !== 1) throw new Error("zmdlogs targets takes one fixture (an id such as 6339; --assume id=reading)");
     const against = values.against.length ? parseAssume(data(), values.against) : {};
-    return targetsView(data(), readDevFixture(args[0] as string), { assume, against });
+    return targetsView(data(), readDevFixture(args[0] as string), { assume, against, carriers: values.carriers });
   },
 });

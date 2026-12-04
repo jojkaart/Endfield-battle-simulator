@@ -276,21 +276,23 @@ function build(): GameData {
     }
     return staticAttrs;
   };
-  for (const [id, { statusRules, attributeScales }] of Object.entries(loadStageBornBuffs(PRIMARY, enemyAliases))) {
+  // The stage loaders' rules only: an entry of a shape they don't know is left out, the build goes on (StageLoad.notRead;
+  // stageRules.ts stageRulesNotRead runs them again for `gamedata enemy` and `gamedata stages --census`).
+  for (const [id, { statusRules, attributeScales }] of Object.entries(loadStageBornBuffs(PRIMARY, enemyAliases).rules)) {
     const e = enemies[id];
     if (!e) throw new DataError(PRIMARY, `EnemyTable.${id}`, "born with a stage status rule, but no attributes");
     enemies[id] = { ...e, staticAttrs: scaled(id, e.staticAttrs, attributeScales), statusRules };
   }
   // The phases a born buff ends at the enemy's Stagger break (stageRules.ts: Hard 11's ×0.1 State_Cold_hdg010), and
   // that born buff's attribute modifiers as Tower 24's (Hard 11's PoiseRecTimeScalar +0.8: its Stagger 10 s → 18 s).
-  for (const [id, { phases, attributeScales }] of Object.entries(loadBreakPhases(PRIMARY, enemyAliases))) {
+  for (const [id, { phases, attributeScales }] of Object.entries(loadBreakPhases(PRIMARY, enemyAliases).rules)) {
     const e = enemies[id];
     if (!e) throw new DataError(PRIMARY, `EnemyTable.${id}`, "born with a break phase, but no attributes");
     enemies[id] = { ...e, staticAttrs: scaled(id, e.staticAttrs, attributeScales), breakPhases: phases };
   }
   // A stage's buff on the team (stageRules.ts STAGE_TEAM_BUFFS: Tower 25's combo DMG, SP and cooldown layers), on the
   // enemy only its stages list, its numbers their params.
-  for (const [id, teamBuff] of Object.entries(loadStageTeamBuffs(PRIMARY, enemyAliases))) {
+  for (const [id, teamBuff] of Object.entries(loadStageTeamBuffs(PRIMARY, enemyAliases).rules)) {
     const e = enemies[id];
     if (!e) throw new DataError(PRIMARY, `EnemyTable.${id}`, "listed by a stage with a team buff, but no attributes");
     enemies[id] = { ...e, teamBuff };
@@ -305,7 +307,7 @@ function build(): GameData {
       enemies[id] = { ...e, numberShield: shieldSp };
     }
     // A number shield an enemy is born with (stageRules.ts loadOpeningShields: Gloomwald's Rage's openings), with that SP.
-    for (const [id, rules] of Object.entries(loadOpeningShields(PRIMARY, enemyAliases).shields)) {
+    for (const [id, rules] of Object.entries(loadOpeningShields(PRIMARY, enemyAliases).rules)) {
       const e = enemies[id];
       if (!e) throw new DataError(PRIMARY, `EnemyTable.${id}`, "born with a number shield, but no attributes");
       enemies[id] = { ...e, openingShield: { ...rules, ...shieldSp } };

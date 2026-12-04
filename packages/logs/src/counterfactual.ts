@@ -83,7 +83,7 @@ export function changesShown(changes: readonly HitChange[]): HitChange[] {
 
 /**
  * `zmdlogs decisions --why-kept <fixture>`: per tail the replay kept (TAILKEPT: BuffReplay.tailsKept), the replay with
- * that tail cut (ReplayOptions.cutCasts) and the logged hits whose landing, class or primary reading moved, with a
+ * that tail cut (ReplayProbe.cutCasts) and the logged hits whose landing, class or primary reading moved, with a
  * count per class change: what the kept tail stands for in the log. One check per kept tail (seconds each). The hits
  * that lose their landing first (changesShown); `top` changes per tail (CHANGES_SHOWN; 0 every one).
  */
@@ -93,12 +93,12 @@ export function whyKeptView(raw: GameData, fx: LogFixture, opts: Pick<ReplayOpti
   const data = base.data;
   const sides = hitSides(base);
   const kept = (base.replay.replay.tailsKept ?? []).filter((k) => !opts.operators?.length || opts.operators.includes(k.cast.operator));
-  const head = `${fx.id}: each tail the replay kept (TAILKEPT, its guard) cut as tailCuts would (at its last logged landing; ReplayOptions.cutCasts), and the logged hits whose landing, class or primary reading moved then (time s, operator, skill, logged value: class prediction [landing] before → after): what the kept tail stands for in the log`;
+  const head = `${fx.id}: each tail the replay kept (TAILKEPT, its guard) cut as tailCuts would (at its last logged landing; ReplayProbe.cutCasts), and the logged hits whose landing, class or primary reading moved then (time s, operator, skill, logged value: class prediction [landing] before → after): what the kept tail stands for in the log`;
   if (!kept.length) return [head, "  (no tail kept)"].join("\n");
   const out = [head];
   for (const [i, k] of kept.entries()) {
     opts.progress?.(`why-kept: ${i + 1}/${kept.length} ${shortSkill(k.cast.skillId)} at ${s(k.cast.start)} s`);
-    const cut = composeCheck(raw, fx, { ...(opts.assume ? { assume: opts.assume } : {}), cutCasts: [{ operator: k.cast.operator, skillId: k.cast.skillId, start: k.cast.start }] });
+    const cut = composeCheck(raw, fx, { ...(opts.assume ? { assume: opts.assume } : {}), probe: { cutCasts: [{ operator: k.cast.operator, skillId: k.cast.skillId, start: k.cast.start }] } });
     const changes = hitChanges(sides, hitSides(cut));
     const counts = new Map<string, number>();
     for (const c of changes) counts.set(`${c.before.class} → ${c.after.class}`, (counts.get(`${c.before.class} → ${c.after.class}`) ?? 0) + 1);

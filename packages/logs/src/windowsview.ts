@@ -8,11 +8,12 @@
 // holds set it.
 
 import { FPS, type GameData } from "@efsim/engine";
-import type { BuffReplay } from "./buffreplay.ts";
+import type { BuffReplay, ReplayOptions } from "./buffreplay.ts";
 import { operatorLabel, shortSkill, secondsText as s } from "./labels.ts";
 import type { TracedWindow } from "./replayrecord.ts";
-import type { LogFixture } from "./zmdlogs.ts";
+import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { fixtureData } from "./fixturedata.ts";
+import { logBuffReplay } from "./logcheck.ts";
 
 /** How far (ms) from a placed combo's start its logged cast event may be and stand for its press. */
 const PRESS_EVENT_MS = 3000;
@@ -62,6 +63,111 @@ export interface PressOpener {
 /** A press line's added words (windowLines' last argument: pressLogged with the log). */
 export type PressNote = (m: PressedCast, openers: readonly PressOpener[]) => string;
 
+/** A window's opening or refresh as the traces show it (windowOpeners): its frame, what made it and which it was. */
+export interface TracedOpener {
+  readonly frame: number;
+  readonly source: string;
+  readonly how: "opened" | "refreshed";
+}
+
+/**
+ * Every opening or refresh of the traced windows (ReplayOptions.trace `window:<operator>`), in trace order: a window
+ * whose start moved (opened, or refreshed while the one before still ran), with the event that made it at that frame,
+ * else the window's own source.
+ */
+export function windowOpeners(replay: Pick<BuffReplay, "windowTraces">): TracedOpener[] {
+  const out: TracedOpener[] = [];
+  for (const x of replay.windowTraces) {
+    const [from, to] = [x.from, x.to];
+    if (to && (!from || to.from !== from.from)) out.push({ frame: to.from, source: x.trigger && x.trigger.frame === to.from ? x.trigger.source : (to.source ?? "no source"), how: from && from.until > to.from ? "refreshed" : "opened" });
+  }
+  return out;
+}
+
+/**
+ * One combo press with the window it found (`zmdlogs replay --windows <op> --json`, `--all`; round 36 of the friction
+ * rounds, the round-38-window-element report point 1: the tolerance question, a press's distance from its window's
+ * last opener over every log, took a scratch parser of the view's prose). Frames at 30 a second, times in ms.
+ */
+export interface WindowPress {
+  readonly operator: string;
+  readonly skillId: string;
+  readonly pressFrame: number;
+  /** The window's count at the press; null where it was shut (the replay opens one counting 1). */
+  readonly window: number | null;
+  /** Its window's last opening or refresh at or before the press, as windowOpeners gives it. */
+  readonly windowFrom?: number;
+  readonly opened?: "opened" | "refreshed";
+  /** What made it: `reaction` (a reaction at its frame consumed an infliction), `infliction`, `status` (else). */
+  readonly sourceKind?: "reaction" | "infliction" | "status";
+  readonly source?: string;
+  readonly framesSinceSource?: number;
+  /** The infliction a reaction there consumed (sourceKind `reaction`). */
+  readonly consumedSource?: string;
+  /** The element the replay's press applied: its first infliction or reaction record at one of the cast's landings. */
+  readonly elementTaken?: string;
+  /** The cast's first landing's element in the replay, and the logged hit's that stands for it. */
+  readonly landingElement?: string;
+  readonly loggedElement?: string | null;
+  /** The logged press (LoggedCast.pressedAt, ms) and the placed cast's start against it (ms). */
+  readonly loggedPress?: number;
+  readonly placedFromPress?: number;
+  /** A COOLDOWN record: the frames before its cooldown had it ready. */
+  readonly earlyFrames?: number;
+}
+
+/** Each of `operator`'s combo presses in a replay traced with `window:<operator>`, with the window it found (WindowPress). */
+export function windowPresses(replay: Pick<BuffReplay, "windowTraces" | "made" | "hits" | "reactions" | "landing">, fx: Pick<LogFixture, "hits">, operator: string): WindowPress[] {
+  const openers = windowOpeners(replay);
+  const logged = new Map<object, LogHit>();
+  for (const h of fx.hits) {
+    if (h.operator !== operator) continue;
+    const l = replay.landing(h);
+    if (!("unknown" in l)) logged.set(l, h);
+  }
+  return replay.made
+    .filter((m) => m.cast.operator === operator && !m.cast.missed && m.window !== undefined)
+    .map((m): WindowPress => {
+      const o = openers.filter((x) => x.frame <= m.frame).at(-1);
+      const reaction = o ? replay.reactions.find((r) => r.kind === "reaction" && r.frame === o.frame && r.consumed !== null) : undefined;
+      const landings = replay.hits.filter((l) => l.cast === m.index).sort((a, b) => a.frame - b.frame);
+      const frames = new Set(landings.map((l) => l.frame));
+      const took = replay.reactions.find((r) => (r.kind === "inflicted" || r.kind === "reaction") && r.operator === operator && frames.has(r.frame));
+      const first = landings[0];
+      const hit = first ? logged.get(first) : undefined;
+      const press = m.cast.pressedAt;
+      return {
+        operator,
+        skillId: m.skillId,
+        pressFrame: m.frame,
+        window: m.window ?? null,
+        ...(o ? { windowFrom: o.frame, opened: o.how, sourceKind: reaction ? ("reaction" as const) : /infliction/.test(o.source) ? ("infliction" as const) : ("status" as const), source: o.source, framesSinceSource: m.frame - o.frame } : {}),
+        ...(reaction && reaction.kind === "reaction" && reaction.consumed !== null ? { consumedSource: `${reaction.consumed} infliction` } : {}),
+        ...(took && "element" in took ? { elementTaken: took.element } : {}),
+        ...(first ? { landingElement: first.element, loggedElement: hit ? hit.element : null } : {}),
+        ...(press !== undefined ? { loggedPress: press, placedFromPress: Math.round(m.cast.start - press) } : {}),
+        ...(m.early ? { earlyFrames: m.early.readyAt - m.frame } : {}),
+      };
+    });
+}
+
+/**
+ * `zmdlogs replay <fixture…|--all> --windows <operator> --json`: every press of the operator's combos in each log whose
+ * team has it, a JSON line each (WindowPress, with its log's id), development logs only (the selection never holds a
+ * hold-out). `assume`: the replays' readings; `progress`: a line per log.
+ */
+export function windowPressesJson(data: GameData, logs: readonly { readonly short: string; readonly fx: LogFixture }[], operator: string, opts: Pick<ReplayOptions, "assume"> & { readonly progress?: (line: string) => void } = {}): string {
+  const { progress } = opts;
+  const out: string[] = [];
+  for (const { short, fx } of logs) {
+    if (!fx.team.some((b) => b.operator === operator)) continue;
+    progress?.(`windows ${short}`);
+    const { replay } = logBuffReplay(fixtureData(data, fx), fx, undefined, { trace: [`window:${operator}`], ...(opts.assume ? { assume: opts.assume } : {}) });
+    for (const p of windowPresses(replay, fx, operator)) out.push(JSON.stringify({ log: short, ...p }));
+  }
+  return out.join("\n");
+}
+
 /** A window in words: its count, source and end. */
 const windowWords = (w: TracedWindow) => `count ${w.count}, ${w.source ?? "no source"}, until ${w.whileBuff ? `its buff ${w.whileBuff} ends` : at(w.until)}`;
 
@@ -84,7 +190,7 @@ export function windowLines(data: GameData, replay: Pick<BuffReplay, "windowTrac
   // Each key's open window, for its expiry between traces.
   const open = new Map<string, TracedWindow>();
   // Each opening or refresh (frame, source), for the press lines' logged side.
-  const openers: { readonly frame: number; readonly source: string }[] = [];
+  const openers = windowOpeners(replay);
   const expire = (key: string, before: number) => {
     const w = open.get(key);
     if (w && !w.whileBuff && w.until <= before) {
@@ -105,7 +211,6 @@ export function windowLines(data: GameData, replay: Pick<BuffReplay, "windowTrac
       const how = from && from.until > to.from ? `refreshed (the one from ${at(from.from)} still open)` : "opened";
       out.push({ t: msOf(to.from), text: `WINDOW ${keyWords(x.key)}: ${how} at ${at(to.from)} (${windowWords(to)})${x.trigger && x.trigger.frame === to.from ? `, by ${x.trigger.source}` : ""}, seen at ${x.step}` });
       open.set(x.key, to);
-      openers.push({ frame: to.from, source: x.trigger && x.trigger.frame === to.from ? x.trigger.source : (to.source ?? "no source") });
     } else if (to && from && to.until !== from.until) {
       open.set(x.key, to);
     } else if (!to && from) {

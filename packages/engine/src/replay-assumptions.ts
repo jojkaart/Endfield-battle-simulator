@@ -88,6 +88,7 @@ export const REPLAY_ASSUMPTIONS: readonly EngineAssumption[] = [
     readings: {
       there: "yes: every replay landing from frame 0 counts (the replay until 2026-12-03)",
       absent: "no: up to 0.15 s before the first logged hit (enginecheck.ts KILL_EDGE_MS) the replay's enemy is away and the totals leave its landings there out, as in an enemy-away stretch under `absent` (the log records every hit that lands; Liino's stance volley checks CheckSquadInFight; measured mixed, docs/design/assumptions.md)",
+      damage: "for their damage only: the replay's enemy is there (what the opening's landings set off, SP and statuses, stays), and the totals leave the damage of its landings up to 0.15 s before the first logged hit out (enginecheck.ts totalsLeaveOuts)",
     },
   },
   {

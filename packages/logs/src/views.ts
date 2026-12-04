@@ -32,7 +32,7 @@ import { checkLog, corrosionRamp, engineHits, engineReport, logBuffReplay } from
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { stageFactorAt } from "./stage.ts";
 import { stageNote, type KillKind, type TotalsComparison, type TotalsCrit, type TotalsShares } from "./enginecheck.ts";
-import { kindsAggregate, type KindShare } from "./onesided.ts";
+import { kindsAggregate, whiffsFightView, type KindShare } from "./onesided.ts";
 import { batchDecision, batchDisagreements, deathDecisions, decisionText, landingsOf, lostDecision, replayDecisions } from "./decisionsview.ts";
 import { lostFacts } from "./lostfacts.ts";
 import { secondsText as s, shortSkill } from "./labels.ts";
@@ -1409,11 +1409,12 @@ export function rampView(data: GameData, fx: LogFixture, opts: { readonly verbos
  * Intent). A total that moves while the per-hit views improve is a compensating error: its other side shows here
  * (round 8: 458b's Laevatain, 9.0 → 11.3% from two replay-only finisher landings, found by hand from a replay dump).
  */
-export function totalsView(data: GameData, fx: LogFixture, f: { readonly operators?: readonly string[]; readonly top?: number; readonly assume?: Readonly<Record<string, string>>; readonly byEvent?: boolean; readonly byCrit?: boolean; readonly kinds?: boolean } = {}): string {
+export function totalsView(data: GameData, fx: LogFixture, f: { readonly operators?: readonly string[]; readonly top?: number; readonly assume?: Readonly<Record<string, string>>; readonly byEvent?: boolean; readonly byCrit?: boolean; readonly kinds?: boolean; readonly whiffs?: boolean } = {}): string {
   data = fixtureData(data, fx);
   const replay = f.assume && Object.keys(f.assume).length ? logBuffReplay(data, fx, undefined, { assume: f.assume }) : logBuffReplay(data, fx);
   const byHit = engineHits(data, fx, replay);
   const t = engineReport(data, fx, replay, byHit, checkLog(data, fx, { replay, engineHits: byHit })).totals;
+  if (f.whiffs) return whiffsFightView(data, fx.id, t.oneSided.filter((x) => !f.operators?.length || f.operators.includes(x.operator)), t.logged.damage, f.top);
   if (f.byEvent) return totalsByEvent(data, fx, t, f);
   if (f.byCrit) return totalsByCrit(data, fx, t, (h) => byHit.get(h)?.totalsCrit ?? "known", f);
   if (f.kinds) return totalsOneSided(data, fx, t, f);
@@ -1426,6 +1427,7 @@ export function totalsView(data: GameData, fx: LogFixture, f: { readonly operato
     `${fx.id}: the simulated total's parts (enginecheck.ts fightTotals; damage simulated vs logged). matched: the landings standing for logged hits, predicted vs their logged values; replay only: landings no logged hit stands for (counted to the log's last hit); log only: logged hits the total has no landing for; shifts: recorded bursts' teammate shares taken as logged.`,
     `  team: ${n(t.simulated.damage)} vs ${n(t.logged.damage)} (${pct(t.simulated.damage, t.logged.damage)}); logged total ${t.kill.maxHp ? `×${(t.logged.damage / t.kill.maxHp).toFixed(4)} the data's Max HP (${n(t.kill.maxHp)})` : "- (no Max HP in the data)"}, kill: ${KILL_TEXT[t.kill.kind]}`,
     ...(t.away.windows.length ? [`  enemy away (engine assumption enemy-away; no logged hit for 6 s or more): ${t.away.windows.map((w) => `${s(w.from)}–${s(w.to)} s`).join(", ")}; ${t.away.leftOut} replay-only landing(s) there not counted`] : []),
+    ...t.leftOut.map((x) => `  left out by their damage alone, their effects kept (enginecheck.ts totalsLeaveOuts): ${x.reason}, ${x.landings} replay-only landing(s), ${n(x.damage)} (${pct(t.logged.damage + x.damage, t.logged.damage)} of the logged total)`),
   ];
   for (const op of ops) {
     const mine = t.parts.filter((p) => p.operator === op);

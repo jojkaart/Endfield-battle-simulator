@@ -90,7 +90,7 @@ export function slowDown(ctx: TimelineContext, st: TimelineState, caster: string
     };
     const world = lost(null).n;
     // Per episode: a slow-down that starts inside another (pressed together) adds no extra hold of its own.
-    const extra = hold.episode && scaleAt(null, start) < 1 ? 0 : hold.frames;
+    const extra = comboExtraHold(hold, scaleAt(null, start) < 1);
     const by = new Map(ctx.scenario.team.map((b) => [b.operator, lost(b.operator)]));
     // Engine assumption own-slowdown: a slow-down (not a time stop) doesn't hold the buffs on the operator it spares.
     const spare = !ultimate && spares ? caster : undefined;
@@ -185,9 +185,45 @@ export const LOGGED_BREAK_FRAMES = 4;
  * other runs, once per run of overlapping slow-downs) and whether it is per episode.
  */
 function comboOperatorHold(ctx: TimelineContext): { readonly frames: number; readonly episode: boolean } {
-  const r = engineReading(ctx.scenario, "combo-operator-hold");
-  const m = /^(\d+)f(-episode)?$/.exec(r ?? "");
+  return comboOperatorHoldOf(engineReading(ctx.scenario, "combo-operator-hold"));
+}
+
+/** combo-operator-hold's frames reading parsed (comboOperatorHold): the timeline's and the log placement's (operatorHeldStops). */
+export function comboOperatorHoldOf(reading: string | undefined): { readonly frames: number; readonly episode: boolean } {
+  const m = /^(\d+)f(-episode)?$/.exec(reading ?? "");
   return m ? { frames: Number(m[1]), episode: m[2] !== undefined } : { frames: 0, episode: false };
+}
+
+/**
+ * The extra frames a combo's slow-down holds an operator it holds at all (engine assumption combo-operator-hold), the
+ * rule shared by the timeline (slowDown) and the log placement (operatorHeldStops; round 36 of the friction rounds, the
+ * round-38-slow-downs report point 2: the placement read only the scales, so a hold reading's variant moved the
+ * replay's clocks and left the casts it would move where they were): `hold.frames`, none per episode for a slow-down
+ * that starts inside another (`startsInside`: combos pressed together hold as one).
+ */
+export function comboExtraHold(hold: { readonly frames: number; readonly episode: boolean }, startsInside: boolean): number {
+  return hold.episode && startsInside ? 0 : hold.frames;
+}
+
+/**
+ * Other operators' slow-downs as they hold an operator, for the log placement's held starts (logcasts.ts heldStart, by
+ * way of castStart and newCastStart): under combo-operator-hold a combo's (`combo`) by the operators' own curve where
+ * it is the combo curve (`curve`), and comboExtraHold's frames at scale 0 from its first held frame, as the timeline
+ * shifts a held operator's clock (slowDown). The stops unchanged (the same array) under `none`, the default.
+ */
+export function operatorHeldStops<S extends { readonly start: number; readonly scales: readonly number[] }>(stops: readonly S[], reading: string | undefined, isCombo: (s: S) => boolean, curve: (s: S) => string | undefined): readonly S[] {
+  const hold = comboOperatorHoldOf(reading);
+  const opCurve = comboOperatorCurveOf(reading);
+  if (hold.frames === 0 && !opCurve) return stops;
+  return stops.map((s) => {
+    if (!isCombo(s)) return s;
+    const scales = opCurve && curve(s) === COMBO_CURVE ? curveScales(opCurve, s.scales.length) : [...s.scales];
+    const inside = stops.some((o) => o !== s && s.start >= o.start && s.start < o.start + o.scales.length && (o.scales[s.start - o.start] ?? 1) < 1);
+    const extra = comboExtraHold(hold, inside);
+    const first = scales.findIndex((x) => x < 1);
+    if (extra > 0 && first >= 0) scales.splice(first, 0, ...Array.from({ length: extra }, () => 0));
+    return { ...s, scales };
+  });
 }
 
 /**
@@ -196,7 +232,11 @@ function comboOperatorHold(ctx: TimelineContext): { readonly frames: number; rea
  * undefined (the world's curve).
  */
 function comboOperatorCurve(ctx: TimelineContext): ((t: number) => number) | undefined {
-  const r = engineReading(ctx.scenario, "combo-operator-hold");
+  return comboOperatorCurveOf(engineReading(ctx.scenario, "combo-operator-hold"));
+}
+
+/** combo-operator-hold's curve readings parsed (comboOperatorCurve): the timeline's and the log placement's. */
+export function comboOperatorCurveOf(r: string | undefined): ((t: number) => number) | undefined {
   const m = /^plateau-(0\.\d+)(?:-(0\.\d+))?$/.exec(r ?? "");
   if (!m) return r === "flat" ? () => 0.01 : undefined;
   const until = Number(m[1]);

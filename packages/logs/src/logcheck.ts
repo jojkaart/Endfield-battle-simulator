@@ -753,7 +753,7 @@ function sameTargets(a: TargetAssignment, b: TargetAssignment): boolean {
   return true;
 }
 
-export function logBuffReplay(data: GameData, fx: LogFixture, placementOrOpts?: Placement | LogReplayOptions, opts: Pick<ReplayOptions, "assume" | "trace" | "cutCasts" | "orderAt"> = {}): LogBuffReplay {
+export function logBuffReplay(data: GameData, fx: LogFixture, placementOrOpts?: Placement | LogReplayOptions, opts: Pick<ReplayOptions, "assume" | "trace" | "probe"> = {}): LogBuffReplay {
   data = fixtureData(data, fx);
   // Either form (away-and-presses report point 5: `logBuffReplay(data, fx, { assume })` passed the readings as the
   // placement, and the replay ran on the defaults without a word): an options object as the third argument is taken
@@ -809,7 +809,7 @@ export function logBuffReplay(data: GameData, fx: LogFixture, placementOrOpts?: 
 }
 
 /** logBuffReplay's options in one object (its third argument): the placement (default placeHits), the readings and the traces. */
-export interface LogReplayOptions extends Pick<ReplayOptions, "assume" | "trace" | "cutCasts" | "orderAt"> {
+export interface LogReplayOptions extends Pick<ReplayOptions, "assume" | "trace" | "probe"> {
   readonly placement?: Placement;
 }
 

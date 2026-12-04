@@ -269,7 +269,7 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   it again once what blocked it is fixed (round 9).
 - **What the log loses without a tail** (round 21, the tail-cut report
   point 2): `zmdlogs decisions --why-kept <fixture>` replays once per
-  TAILKEPT line with that tail cut (ReplayOptions.cutCasts, the snapshots'
+  TAILKEPT line with that tail cut (ReplayProbe.cutCasts, the snapshots'
   check composed on it: counterfactual.ts) and lists the logged hits
   whose landing, class or primary reading moved, with a count per class
   change; seconds per kept tail, no lock. A tried diff whose context went
