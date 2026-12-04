@@ -12,7 +12,6 @@ import {
   castsJson,
   eventLagsView,
   castGapsView,
-  stackView,
   battleIdOf,
   shownBattleId,
   burstsView,
@@ -354,13 +353,7 @@ The log itself (query.ts; no replay of buffs; every view takes ids such as 0c14 
                                           taken out: placed, from cast events, inferred)
                                           Beside each end: the log's moment spacing there and the cast events
                                           within it (an end within one grain of an event has no order)
-${usageOf("ends")}  efsim zmdlogs stack <owner:stack> <fixture…|--all>  A kit stack's value at each cast the replay made (its
-                                          owner's): before the cast's frame → just before the owner's next cast,
-                                          with the changes between and their steps; then a count per skill and
-                                          value before (--all: every development log with the owner)
-                [--at-cast <regex>]       Instead: the casts whose made skill matches, any operator's (the casts
-                                          that read or spend it: a combo's conversion)
-${usageOf("followups")}${usageOf("away")}${usageOf("worldtime")}  efsim zmdlogs clock --kit-buff owner:id [fixture…]  Each instance of a kit buff: the expiry the replay first
+${usageOf("ends")}${usageOf("stack")}${usageOf("followups")}${usageOf("away")}${usageOf("worldtime")}  efsim zmdlogs clock --kit-buff owner:id [fixture…]  Each instance of a kit buff: the expiry the replay first
                                           gave it, its expiry on the replay's own clock (no hidden holds, no log
                                           ends) and how it ended there, how it ended in the check's replay, the
                                           log's run of it (since, last listed, next unlisted hit) and the last
@@ -447,7 +440,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     "against-holds": { type: "boolean", default: false },
     dropped: { type: "boolean", default: false },
     clusters: { type: "boolean", default: false },
-    "at-cast": { type: "string" },
     side: { type: "string" },
     edges: { type: "boolean", default: false },
     bound: { type: "boolean", default: false },
@@ -555,15 +547,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     // A subcommand of its own module (zmdlogs/): its run with what every view reads.
     const own = SUBCOMMANDS.find((s) => s.name === sub);
     if (own) return own.run({ values: values as Record<string, unknown>, args: args.slice(1), data, assume, operators, selection, workers: values.workers, cache: !values["no-cache"], progress, usage: ctx.usage });
-
-    if (sub === "stack") {
-      const [spec, ...named] = args.slice(1);
-      if (spec === undefined || (!named.length && !values.all)) throw new Error("zmdlogs stack takes owner:stack (efsim kit <operator> lists its stacks), then fixtures or --all (--at-cast <regex>, --assume id=reading)");
-      if (named.length && values.all) throw new Error("zmdlogs stack: fixtures or --all, not both");
-      const [owner, stack] = stackSpec(spec).split(/:(?=[^:]*$)/) as [string, string];
-      const logs = devFixtures(named.length ? { ids: named } : { withOperators: [owner] });
-      return stackView(data(), logs, owner, stack, { ...(values["at-cast"] !== undefined ? { skill: new RegExp(values["at-cast"]) } : {}), assume, progress });
-    }
 
     if (sub === "instances" || sub === "control" || sub === "lanes") {
       if (args.length !== 2 || !arg) throw new Error(`zmdlogs ${sub} takes one fixture (a path or an id such as 0c14)`);
