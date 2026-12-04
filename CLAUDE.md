@@ -87,7 +87,8 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   and takes the readings its placement reads (PLACING: an `--assume`
   its run didn't read is refused); `node scripts/zmdlogs-move.ts
   --split-shared <view>` splits a branch two views share. The
-  lead-files families are data in docs/lead-families.json.
+  lead-files families are data in docs/lead-families.json (a new
+  module falls into its directory's default family: `defaults`).
 - `docs/design.md`: the principles and an index; each subsystem is in
   `docs/design/<topic>.md`. `node scripts/check-links.ts` (a test runs it)
   checks that relative doc links resolve.
@@ -161,7 +162,9 @@ an assumptions.ts `default`, moves view tests that read a fixture's
 replay: `npx vitest related --run packages/engine/src/assumptions.ts`
 before premerge, round 38's tests/world-clock.test.ts; `node
 scripts/test-inputs.ts --related <files>` is a narrower related, name by
-name through the barrels, and `--changed <a> <b>` names the test files
+name through the barrels, the source-scan tests (fixture-data,
+assumption-readers, doc-links) by the trees they scan, and `--changed
+<a> <b>` names the test files
 premerge at b runs again after a pass at a: premerge runs only the
 files whose inputs changed since one passed, `--no-reuse` all, and
 snapshots:update puts back a kept run whose inputs match, `--fresh`
@@ -283,17 +286,25 @@ scripts/tried.ts run <diff> [--with <view.diff>] -- <efsim args>` runs a
 view on that base; `new <slug> --set <file>:<CONST>=<v>` and `run --set
 …`: a constant's value as the diff, no edit of the tree), never `git diff >` over
 an existing name; a stale one: `node scripts/tried.ts refresh <diff>`
-makes it again on HEAD or names the conflicting files),
+makes it again on HEAD or names the conflicting files; a hand-merged
+diff: `refresh <diff> --commits <base>..<ref>` writes it back under its
+name),
 and run `snapshots:update` once for the final commit (`-- --costs` only
 to rebalance the pending shards); `npm run measure -- --help` lists its
 options, checked before it queues; with no reference named and stale
 snapshots it measures against the merge base with main (`--against-snapshots`
 keeps the snapshots). Which hits a change moved and how their landings
 did (lost, with the NOLAND reason; a shift onto another logged hit's):
-`npm run measure -- --hits` or `zmdlogs hits <fixture> --against
+`npm run measure -- --hits` (the plain entries first, the moved logs'
+hit rows a second pass: a base measured without `--hits` comes from
+the answer cache; a describing extra a kept answer predates shows only
+after `--fresh`) or `zmdlogs hits <fixture> --against
 <id>=<r>` (the replay-only landings a reading moved too); per worse or
 mixed development log, one digest (the moved hits, the modifiers that
-differ, the landings, the totals): `npm run measure -- --explain-worse`.
+differ, the landings, the totals): `npm run measure -- --explain-worse`;
+measure's whiff and leave-out lines: the one-sided whiff verdicts'
+share and the totals' damage-only leave-outs (fight-opening=damage) per
+group, a hold-out's as means and counts.
 Diagnosis views: `efsim zmdlogs
 groups|differences|casts|replay|stagger|bursts|holds --why`, `groups
 --operator <op> --runs` (an operator's non-plain hits as runs in time, by
@@ -431,7 +442,9 @@ assume: `zmdlogs assumed --operator <op>`; what a reading changes: `zmdlogs deci
 <fixture…|--all> --assume <id>=<r>` (the replay's decisions) and `hits
 <fixture> --against <id>=<r>` (the hits); one command at two
 commits' code, the lines that differ: `node scripts/cli-ab.ts <ref> --
-<efsim args>` (`--holds <fixture>`: which bounds a change moved;
+<efsim args>` (`--allow-fail`: a refusal compared as its exit and error
+line; `--ignore-times` / `--ignore <regex>`: lines that differ every
+run; `--holds <fixture>`: which bounds a change moved;
 `--placement`: every log's cast placement and the rules that moved). A new
 test that should fail before the change: `node scripts/verify-at.ts <base>
 --test <file> -t <name>`. A build offset: `efsim zmdlogs offsets --all`
@@ -451,7 +464,9 @@ fixture's `pauses` with its evidence (docs/design/data.md). After a fixture move
 <regex> <to>` renames snapshot keys (counts only, no values shown).
 
 The owner plays daily and may run simple in-game tests. Keep
-[docs/in-game-tests.md](docs/in-game-tests.md) current and tell the owner
+[docs/in-game-tests.md](docs/in-game-tests.md) current (link a test by
+`#test-N`, never its heading's slug: `node scripts/check-links.ts
+--fix`) and tell the owner
 when a new test becomes ready. Logs first: never ask the owner for
 anything the logs can decide (timings, durations, paces, damage, listed
 buffs, Stagger bars); only what no log records (SP, energy, cooldowns,
@@ -581,7 +596,9 @@ complex to verify"):
   Write tool, then `node scripts/edit.ts scratch/edits-<n>.txt` (exact,
   all or nothing, the format in its header: `@@@ <path>`, then
   `<<<<<<<` old `=======` new `>>>>>>>` blocks; `<<<<<<< end` appends,
-  closing at the next `@@@` line or the file's end). A kit's structure
+  closing at the next `@@@` line or the file's end; `node
+  scripts/edit.ts <file> --status`: each block applied, pending or
+  neither, after a summary-continued session). A kit's structure
   (a trigger's action moved or merged, a member set or deleted): `node
   scripts/kit-edit.ts <kit> <path> --set|--delete|--insert|--move` (a
   jq-like path, `[id=…]`; only the changed node's lines rewritten, in the
@@ -739,7 +756,9 @@ other agent); where
 the cause is unknown, split by question; a fix in
 another agent's file goes back as a measured diff in docs/tried/, "held
 back", for the lead to apply after the merge), and
-merge with `npm run merge -- <branch>…` (one or a batch; rebuilds the
+merge with `npm run merge -- <branch>…` (`node scripts/test-inputs.ts
+--merge <commit>` / `--merges <base>..<ref>`: what a premerge at a merge
+runs again, and why) (one or a batch; rebuilds the
 journal, saves the tests related to code both sides changed for `npm run
 merge -- --tests` (background mode, 2 h, `EFSIM-DONE merge-tests`), says when
 snapshots need `npm run snapshots:update`: once per batch). A round's
