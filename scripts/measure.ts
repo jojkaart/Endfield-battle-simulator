@@ -196,7 +196,7 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { Worker } from "node:worker_threads";
-import { allLogs, compare, direction, GROUPS, groupOf, holdoutEntry, isHoldoutKey, operatorNames, pairKey, readSplit, render, snapshotsAt, stageLabels, SP_SHORT, splitPending, withSeveralTargets, type Entries, type Entry, type Snapshots, type Split } from "./accuracy.ts";
+import { allLogs, compare, direction, GROUPS, groupOf, holdoutEntry, isHoldoutKey, operatorNames, pairKey, perOperator, readSplit, render, snapshotsAt, stageLabels, SP_SHORT, splitPending, withSeveralTargets, type Entries, type Entry, type Snapshots, type Split } from "./accuracy.ts";
 import { atCommit, removeAtCommit, snapshotCommit, treeDataLine } from "./at-commit.ts";
 import { threwNote } from "./code-errors.ts";
 import { editsDiff } from "./edit.ts";
@@ -961,7 +961,8 @@ async function main(argv: string[]): Promise<number> {
     const files = splitPending(after.pending);
     writeFileSync(join(dir, PENDING), formatSnapshot(files.pending, true));
     writeFileSync(join(dir, HOLDOUT), formatSnapshot(files.holdout, true));
-    writeFileSync(join(dir, "accuracy.md"), render(after, await operatorNames(), await stageLabels(after)));
+    const biasNames = await operatorNames();
+    writeFileSync(join(dir, "accuracy.md"), render(after, biasNames, await stageLabels(after)));
     const lines = [
       ...(vi === 0 ? [...dataLines, ...referenceLine] : []),
       // A code error caught per cast reads as lost landings (round 21): said before the numbers it makes.
@@ -989,6 +990,8 @@ async function main(argv: string[]): Promise<number> {
       // Against the plain tree for a variant (its own leave-outs), else --base.
       ...leftOutLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), after.split, plain ? sharesBy.get(`${tree}#plain`) : baseTree ? sharesBy.get(baseTree) : undefined, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined),
       ...whiffLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), after.split, baseTree ? sharesBy.get(baseTree) : undefined, baseTree ? `base ${values.base}` : undefined),
+      // A variant's own bias against the plain tree, else against --base; the development operators by name (round 43).
+      ...biasLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), after.split, plain ? sharesBy.get(`${tree}#plain`) : baseTree ? sharesBy.get(baseTree) : undefined, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined, { before: (plain ?? before) as Snapshots, after, names: biasNames }),
       // Kept answers from a worker before an extra (round 42, the backlog-after-round-40 point 2): counted, not silent.
       ...predatesLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), extrasBy.get(`${tree}#${vi}`) ?? new Map(), { leaveOuts: Object.keys(v.readings).length > 0 }),
       ...(baseTree ? offsetLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), after.split, sharesBy.get(baseTree) ?? new Map()) : []),
@@ -1581,6 +1584,46 @@ export function predatesLines(shares: ReadonlyMap<string, Shares>, extras: Reado
   const leftOut = opts.leaveOuts ? all.filter((k) => extras.get(k) === null && !shares.get(k)?.leftOut?.length).length : 0;
   const line = (n: number, what: string, verb: string) => `${n} of ${all.length} answer(s) ${verb} ${what}, kept from an older measure worker (the answer cache): the line above leaves them out; measure again with --fresh for them`;
   return [...(whiff ? [line(whiff, "the whiff verdicts (round 40)", "predate")] : []), ...(leftOut ? [line(leftOut, "a record of whether the totals left anything out under these readings (round 40's leave-outs; workers before round 42 record no extras)", "may predate")] : [])];
+}
+
+/** How far (points of %) a development operator's mean bias must move for biasLines to name it. */
+const BIAS_MOVED_POINTS = 0.05;
+
+/**
+ * The operators' signed bias on the hits they match (Shares.bias: the totals' `bias operator <id>` keys, packages/logs
+ * bias.ts; round 43): per scoreboard group the operator-fights, the mean bias, the mean |bias| and how many lie beyond
+ * ±2%, before → after where `before` has them; with both sides' snapshots, the development operators whose mean bias
+ * moved (accuracy.ts perOperator), by name. The hold-outs as the group's one aggregate (docs/design/tests.md "What a
+ * hold-out output may say": never per operator). Nothing when no fight has them (older code).
+ */
+export function biasLines(after: ReadonlyMap<string, Shares>, split: Split, before?: ReadonlyMap<string, Shares>, beforeLabel?: string, snaps?: { readonly before: Snapshots; readonly after: Snapshots; readonly names?: ReadonlyMap<string, string> }): string[] {
+  if (![...after.values()].some((x) => x.bias)) return [];
+  const agg = (m: ReadonlyMap<string, Shares> | undefined, g: string) => {
+    const xs = [...(m ?? new Map<string, Shares>())].filter(([k, x]) => groupOf(k, split) === g && x.bias).map(([, x]) => x.bias as NonNullable<Shares["bias"]>);
+    const n = xs.reduce((a, x) => a + x.n, 0);
+    return { n, mean: n ? xs.reduce((a, x) => a + x.sum, 0) / n : 0, abs: n ? xs.reduce((a, x) => a + x.abs, 0) / n : 0, beyond: xs.reduce((a, x) => a + x.beyond, 0) };
+  };
+  const sg = (x: number) => `${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(2)}%`;
+  const out = [`Operator bias on the hits they match (packages/logs bias.ts: counted ÷ logged − 1 per operator-fight; mean, mean |bias|, beyond ±2%${before ? `; ${beforeLabel ?? "base"} → measured` : ""}):`];
+  for (const g of GROUPS) {
+    const a = agg(after, g);
+    if (!a.n) continue;
+    const b = before ? agg(before, g) : undefined;
+    const part = (f: (x: typeof a) => string) => `${b?.n ? `${f(b)} → ` : ""}${f(a)}`;
+    out.push(`  ${g} (${part((x) => String(x.n))} operator-fights): mean ${part((x) => sg(x.mean))}, mean |bias| ${part((x) => `${x.abs.toFixed(2)}%`)}, beyond ±2% ${part((x) => String(x.beyond))}`);
+  }
+  if (snaps) {
+    const dev = (s: Snapshots) => [...allLogs(s)].filter(([k, l]) => l.group !== "holdout" && !isHoldoutKey(k, split)).map(([, l]) => l.entry);
+    const [was, now] = [perOperator(dev(snaps.before)), perOperator(dev(snaps.after))];
+    const moved = [...now].flatMap(([op, a]) => {
+      const [p, q] = [was.get(op)?.bias?.mean, a.bias?.mean];
+      return p !== undefined && q !== undefined && Math.abs(q - p) >= BIAS_MOVED_POINTS ? [{ op, p, q }] : [];
+    });
+    moved.sort((x, y) => Math.abs(y.q - y.p) - Math.abs(x.q - x.p));
+    if (moved.length) out.push(`  development operators whose mean bias moved: ${moved.map((m) => `${snaps.names?.get(m.op) ?? m.op} ${sg(m.p)} → ${sg(m.q)}`).join(", ")}`);
+  }
+  if (before && ![...before.values()].some((x) => x.bias)) out.push(`  (${beforeLabel ?? "the base"}: no bias recorded, its code before round 43's \`bias operator\` key)`);
+  return out;
 }
 
 /** How far (points of a fight's logged total) a development fight's whiff verdict share must move for whiffLines to name it. */

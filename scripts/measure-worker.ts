@@ -70,9 +70,10 @@ export type PartRow = readonly [operator: string, key: string, frame: number, da
  * A new describing extra adds its name here (no ANSWER_FORMAT bump: tests/answer-cache.test.ts). `whiff`, `leftOut`:
  * Shares' fields (round 40); `partsLogged`: PartRow's logged value and target (round 42, --explain-worse's top parts);
  * `orderMeets`: the decision details `ORDER:meets` and `ORDER:tiered` (round 42: order-meets.ts, --only-decided's reach
- * for an order rule's variant).
+ * for an order rule's variant); `bias`: Shares.bias (round 43, the operator bias round: the hold-outs' bias as one
+ * aggregate).
  */
-export const WORKER_EXTRAS = ["whiff", "leftOut", "partsLogged", "orderMeets"] as const;
+export const WORKER_EXTRAS = ["whiff", "leftOut", "partsLogged", "orderMeets", "bias"] as const;
 export type WorkerExtra = (typeof WORKER_EXTRAS)[number];
 /**
  * A fight's placed hidden holds in brief (BuffReplay.hiddenHolds): the least total (ms), its 0.512 s units, the bounds
@@ -175,6 +176,13 @@ export interface Shares {
    * (every fight under the default readings) or the commit's code has none (round 40, the backlog-after-round-36 point 2).
    */
   readonly leftOut?: readonly { readonly reason: string; readonly landings: number; readonly share: number }[];
+  /**
+   * The fight's operators' signed biases together (the totals' `bias operator <id>` keys, packages/logs bias.ts; round
+   * 43): how many operators have one, their sum, the sum of their |bias| and how many lie beyond ±2%, never which
+   * operator, so measure prints the hold-outs' bias as one aggregate (biasLines). Absent where the commit's code writes
+   * no bias key.
+   */
+  readonly bias?: { readonly n: number; readonly sum: number; readonly abs: number; readonly beyond: number };
 }
 /** One kind of one-sided landings' share of a fight's logged total (packages/logs onesided.ts KindShare, as measure reads it). */
 export interface ShareKind {
@@ -302,6 +310,13 @@ function partRows(fx: any, replay: any, byHit: any, verdicts: any): PartRow[] | 
   }
 }
 
+/** The totals' `bias operator <id>` keys together (Shares.bias), or undefined where the commit's code writes none. */
+function biasOf(totals: any): Shares["bias"] | undefined {
+  const xs = Object.entries((totals ?? {}) as Record<string, unknown>).flatMap(([k, v]) => (k.startsWith("bias operator ") && typeof v === "number" ? [v] : []));
+  if (!xs.length) return undefined;
+  return { n: xs.length, sum: xs.reduce((a, x) => a + x, 0), abs: xs.reduce((a, x) => a + Math.abs(x), 0), beyond: xs.filter((x) => Math.abs(x) > 2).length };
+}
+
 /** The placed holds in brief (HoldsSig), or undefined where the commit's replay places none. */
 function holdsSigOf(h: any): HoldsSig | undefined {
   if (!h || !Array.isArray(h.times) || !h.times.length || typeof h.total !== "number") return undefined;
@@ -355,7 +370,8 @@ function sharesOf(fx: any, own: any, replay: any, byHit: any, verdicts: any): Sh
   if (own?.shares) {
     const whiff = typeof logs.whiffShares === "function" && Array.isArray(own.oneSided) ? logs.whiffShares(own.oneSided, own.shares.logged) : undefined;
     const leftOut = leftOutOf(fx, own, replay, byHit, verdicts);
-    return { ...pick(own.shares), ...(whiff ? { whiff: { landed: { ...whiff.landed }, whiff: { ...whiff.whiff }, undecided: { ...whiff.undecided } } } : {}), ...(leftOut?.length ? { leftOut } : {}) };
+    const bias = biasOf(own.totals);
+    return { ...pick(own.shares), ...(whiff ? { whiff: { landed: { ...whiff.landed }, whiff: { ...whiff.whiff }, undecided: { ...whiff.undecided } } } : {}), ...(leftOut?.length ? { leftOut } : {}), ...(bias ? { bias } : {}) };
   }
   const t = logs.engineReport(data, fx, replay, byHit, verdicts).totals;
   if (!t?.parts) return undefined;

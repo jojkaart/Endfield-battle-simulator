@@ -28,6 +28,6 @@ export const ANSWER_FORMAT = 1;
 export const JOB_FORMATS: Readonly<Record<string, number>> = { entry: 1, placement: 1, negative: 1, identity: 1, data: 1, "data-parts": 1 };
 
 /** The git blob id of the scripts/measure-worker.ts this format was last checked against (tests/answer-cache.test.ts). */
-export const WORKER_BLOB = "5644baf96a11406f955d6963e2b91c95128125fe";
+export const WORKER_BLOB = "95d8baae8c5233af00962f10d9057e16a7745766";
 
 if (process.argv[1]?.endsWith("measure-format.ts")) printHelp(process.argv.slice(2), import.meta.url);
