@@ -33,6 +33,15 @@ describe("a detached series' remainder joins its running cast (PlacedJoin.by rem
     expect(spouts.length).toBe(12);
     expect(spouts.every((h) => p.hits.get(h)?.cast.group === "trigger:olden_stare_dive")).toBe(true);
   });
+  it("leaves a new cast's first landing to it by value (6339's 31.62 s Magma Fragment explosion, ×11 the tick before)", () => {
+    const fx = fixture("pending/zmdlogs-63398339803e");
+    const p = placeHits(data, fx);
+    const L = "chr_0016_laevat";
+    const explosion = fx.hits.find((h) => h.operator === L && h.t >= 31600 && h.t <= 31650 && h.event === `${L}_normal_skill_abilityentity`) as LogHit;
+    const placed = p.hits.get(explosion);
+    expect(placed?.joined?.by).toBeUndefined();
+    expect(Math.round((placed?.cast.start ?? 0) / 100) / 10).toBe(30.9);
+  });
   it("joins cb92's 122.49 s spouts to the 112.28 s battle skill", () => {
     const fx = fixture("pending/zmdlogs-cb929151487d");
     const p = placeHits(data, fx);
