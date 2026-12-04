@@ -69,6 +69,7 @@ import {
   readDevFixture,
   refreshFromDetail,
   replayReport,
+  windowPressesJson,
   passesView,
   eventsAgainstHoldsView,
   statusesView,
@@ -341,7 +342,9 @@ ${usageOf("fit-build")}  efsim zmdlogs offsets <fixture…|--all>  The build-off
                 [--windows <operator>]    An operator's combo windows (WINDOW): what opened or refreshed each, when
                                           and by what (an infliction, a status), an event its cooldown kept out,
                                           each end (used by a press, ran out, its buff's end), its combos' ready
-                                          frames, and each press with the window it found; repeatable
+                                          frames, and each press with the window it found; repeatable. With
+                                          --json, --all or several fixtures: each press as a JSON line
+                                          (WindowPress: its window, opener, element, logged press), one operator
                 [--stops]                 The slow-downs the replay's timeline applied (STOP), against the stop list
                                           the log tools build for its casts: where they differ, the list isn't the
                                           engine's
@@ -847,6 +850,13 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       return spSummaryView(data(), devFixtures(named.length ? { ids: named } : {}), { operators, assume, progress });
     }
     if (sub === "casts" || sub === "replay") {
+      // Round 36 of the friction rounds (the round-38-window-element report point 1): each press as a record, over logs.
+      if (sub === "replay" && values.windows.length && (values.json || values.all || args.length > 2)) {
+        if (values.windows.length > 1) throw new Error("zmdlogs replay --windows <operator> --json: one operator");
+        if (args.length === 1 && !values.all) throw new Error("zmdlogs replay --windows <operator> --json: name fixtures or --all");
+        if (args.length > 1 && values.all) throw new Error("zmdlogs replay --windows --json: fixtures or --all, not both");
+        return windowPressesJson(data(), devFixtures(args.length > 1 ? { ids: args.slice(1) } : {}), operatorNamed(data(), values.windows[0] ?? ""), { assume, progress });
+      }
       if (args.length !== 2 || !arg) throw new Error(`zmdlogs ${sub} takes one fixture file (--from s, --to s, --operator op${sub === "replay" ? ", --kit-buff owner:id[@op], --assume id=reading" : ""})`);
       const filter = { ...seconds(values.from, "from"), ...seconds(values.to, "to"), operators };
       const fx = readDevFixture(arg);
