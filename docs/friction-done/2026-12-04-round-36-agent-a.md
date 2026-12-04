@@ -48,3 +48,9 @@
 - `measure --logs` (three logs, outside the lock) with `--set <file>:<CONST>=<v>` tried --explain-worse on a real
   worse run in two minutes.
 - holdout-blindness.test.ts named each new measure.ts export at once (stackedLines, explainWorse).
+
+## Outcome (round 40)
+
+- 1 (cli-ab can't compare a refusal, and a view that prints its own run time never reads "identical"): done (73f1a61): agent A. `--allow-fail` compares a failed side as its output and an `[exit <n>] <error>` line; `--ignore <regex>` (repeatable) and `--ignore-times` (RUN_TIME_PATTERNS) replace the run-time lines, with a count line. `cli-ab HEAD --allow-fail -- zmdlogs stack` and `--ignore-times -- zmdlogs timing 6271` read identical.
+- 2 (A view's branch shared with another needs a hand split before the move tool takes it): done (2218256, a493152): agent B. zmdlogs-move.ts `--split-shared <view>` gives each view its own copy of a shared branch (scales / find-scales, the run's fallback).
+- 3 (A file-level test reuse can't help a merge where both sides changed the core): done (0c7179d): agent A. `node scripts/test-inputs.ts --merge <commit> [--list]` and `--merges <base>..<ref>` say which test files a premerge at a merge runs again and why (a file changed on both sides, the setup file's closure); round 39's six merges: 0, 147, 0, 0, 297, 297. The CLAUDE.md line is proposed to the lead (the round summary's "For the lead").

@@ -71,3 +71,9 @@ Branch: the worktree agent-a1747aabdcc10dd51, base b5f93e4.
   TypeScript.
 - tests/assumption-readers.test.ts named the missing `checkReaders` entry the moment the placement began reading
   combo-operator-hold.
+
+## Outcome (round 40)
+
+- 1 (A new module outside the brief's files fails a test owned by the other agent's files): done (699b951): agent A. docs/lead-families.json's `defaults` (a directory → its family: check-name → check, packages/logs/src → views, timeline → timeline); a new module falls into its directory's family with no line of its own, `lead-files --family` lists the defaulted files on stderr. The families-as-data half was round 36's.
+- 2 (tests/fixture-data.test.ts finds a fixture parameter only after the fact, by reading source text): done (a6d2e5d): agent A. test-inputs relates and keys a source-scan test (lint-changed's registry checks: fixture-data, assumption-readers, doc-links) by the trees it scans: `test-inputs --related packages/logs/src/views.ts` lists tests/fixture-data.test.ts "(scans it)", and premerge's reuse re-runs it when a scanned file changed. The CLAUDE.md "`id: string`" line was already there.
+- 3 (The summary-continued session started without the scratch edits files it had written): done (0c7eef3): agent A. `node scripts/edit.ts <file> --status`: each block applied, pending or neither against the tree, nothing written.

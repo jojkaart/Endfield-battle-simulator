@@ -73,3 +73,10 @@
 - `node scripts/cli-ab.ts HEAD -- zmdlogs hits 4bfc`: the one worse log of the first order variant explained in one
   call (Zhuang Fangyi's own two hits reordered through a third operator's), which made the by-operator form.
 - The answer cache: re-measuring the base cost nothing every time.
+
+## Outcome (round 40)
+
+- 1 (A mixed log's damage move has no view of the counted parts that carry it): done but measure's digest (7ac347c): agent B's `zmdlogs totals <fixture> --parts` (the matched parts by |counted − logged|, per operator, then the largest; TotalPart carries its target); measure's top three parts per mixed or worse development log carried (2026-12-04-backlog-after-round-40.md point 1).
+- 2 (A replay-only landing carries no link to the buff instance it consumed): done (9339d04, 0c5652e): agent B. buffEnded `recordedFrom` and TriggerFiring `fromBuff`; recordedBurstRuns takes the carrier by them.
+- 3 ("Missed" means two things in the cast search now, spread over three types): done (717b836, 326adaa, 28ebbf1, 810d153): agent B. UnloggedCast `hits: "none" | "landed"`, names only (the views still print MISSED); the three probes' side held back and applied by the lead after B's merge.
+- 4 (The batch-order probe missed the frame lead 3 was about): done (373580e): agent A. batch-interactions.ts and flip-batches.ts count an operator's landings where the replay's status record names it at the frame (Typhoeus's Power Shot consumes through its trigger, no kit `applies`); fc63: 11 → 16 frames, 84.13 s among them; flip-batches 15 frames, 84.13 s "same". The full flip count not rerun.

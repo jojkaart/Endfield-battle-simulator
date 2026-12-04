@@ -82,3 +82,10 @@ agent-ab0c77b74b337a1fe.
 - The `totals --all --json` rows: once written, the Liino questions were scripts over one file.
 - `node scripts/bash-guard.ts --check` confirmed that a foreground until-loop is allowed, which made waiting for a
   job simple.
+
+## Outcome (round 40)
+
+- 1 (A plain measure and a hits measure don't share answers, so the base and the plain tree were measured twice): done (487b393): agent A. measure sends plain jobs first and measures the moved development logs' hit rows in a second pass (hitsPass), so a base or plain tree measured without `--hits` comes from the answer cache; keptMeasure looks up hits jobs for the moved logs only, and a queued run prints how many plain entries the cache holds (cacheCoverageLine).
+- 2 (tried.ts can't refresh a diff whose hunks conflict, nor replace a diff's body under its name): done (7f458e6): agent A. `tried.ts refresh <diff> --commits <base>..<ref>` writes a hand-merged change back under the diff's name with its Base rebased; the conflict message names it. The quoted diff's conflict no longer reproduced (round 39 refreshed it by hand).
+- 3 (`zmdlogs casts` refuses `--assume`, though the placement reads combo-operator-hold): done (189b9b7, 22a0daa): agent B. `casts --assume` traces the placement's readings (traceReadings) and refuses a reading it never read, naming those it did.
+- 4 (`clocks --fit` ignores `--by operator`): done (98304ea): agent B. The fit lines per combo operator.

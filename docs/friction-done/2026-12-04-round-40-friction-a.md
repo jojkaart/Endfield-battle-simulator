@@ -37,3 +37,8 @@ check-links' anchors and the batch-order probe; then the round's paperwork. Bran
   whole, and `--status` (this round's) answered which ones a summary-continued session had applied.
 - `npm run -s efsim -- zmdlogs statuses fc63 --inflictions` showed the probe's missed frame and the record that names
   the consumer in one call.
+
+## Outcome (round 40)
+
+- 1 (A kept answer from before a describing extra reads as "nothing to say"): carried (2026-12-04-backlog-after-round-40.md point 2)
+- 2 (The order probes run outside lint): carried (2026-12-04-backlog-after-round-40.md point 6)
