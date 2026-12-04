@@ -492,7 +492,13 @@ text it must read), its numbers from the stages' params, not the
 buff's blackboard; `gamedata enemy` then says "modelled". A
 stageRules.ts loader leaves an entry of a shape it doesn't know out
 with why (StageLoad.notRead), the build going on: `gamedata enemy` and
-`gamedata stages --census` print it.
+`gamedata stages --census` print it. A boss skill that trades its
+shields (Hard 18's enrage: stageRules.ts `loadEnrageShields`,
+EnemyData.enrage) is a fixture stageFactors entry naming the skill
+(`skill`, `from` the cast, `to` its count's end; packages/logs stage.ts
+`stageFactorsOf` expands it), and a simulation casts it with an enemy
+action `enrage`; a fixture's windows are read through `stageFactorsOf`,
+never `fx.stageFactors` raw.
 
 ## Worktrees and sub-agents
 
