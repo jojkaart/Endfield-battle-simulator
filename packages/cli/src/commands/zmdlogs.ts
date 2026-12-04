@@ -86,14 +86,16 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     // Operators by id, name or part of the id (operatorNamed), in every view.
     const operators = values.operator.map((o) => operatorNamed(data(), o));
     const selection = { named: args.slice(1), all: values.all, ...(values["fixtures-from"] !== undefined ? { fixturesFrom: values["fixtures-from"] } : {}) };
+    // A subcommand of its own module (zmdlogs/): its run with what every view reads.
+    const own = SUBCOMMANDS.find((s) => s.name === sub);
+    // A view reading measure's kept records (round 44, measured.ts) replays only the logs they lack: the lock goes by those.
+    const left = own?.replays ? await own.replays({ values: values as Record<string, unknown>, args: args.slice(1), assume, operators, selection }) : undefined;
     // A replay per log over --all or many fixtures: the run again under the test lock (viewlock.ts, round 35).
-    const lockKind = sub !== undefined ? viewLockKind({ sub, replaying: REPLAYING.has(sub), all: values.all, named: args.length - 1, cache: !values["no-cache"], workers: values.workers }) : null;
+    const lockKind = sub !== undefined ? viewLockKind({ sub, replaying: REPLAYING.has(sub), all: left === undefined && values.all, named: left ?? args.length - 1, cache: !values["no-cache"], workers: values.workers }) : null;
     if (sub !== undefined && lockKind) {
       const code = await lockedRerun(lockKind, sub, process.argv.slice(2));
       if (code !== null) throw new CommandDone(code);
     }
-    // A subcommand of its own module (zmdlogs/): its run with what every view reads.
-    const own = SUBCOMMANDS.find((s) => s.name === sub);
     const run = () => own?.run({ values: values as Record<string, unknown>, args: args.slice(1), data, assume, operators, selection, workers: values.workers, cache: !values["no-cache"], progress, usage: ctx.usage });
     if (own && PLACING.has(own.name) && Object.keys(assume).length) {
       // A placement view: the readings its run read (traced), a given one it didn't read refused.

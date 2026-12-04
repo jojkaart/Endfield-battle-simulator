@@ -4,10 +4,13 @@
 // give, a capped kill, a twin) per operator. Never a hold-out (devFixtures); the hold-outs' bias is measure's one
 // aggregate line.
 //
-//   node scripts/probes/bias/operator-bias.ts [--workers 4] [--operator <op>]… [--fights] [--from <rows.jsonl>] [ids…]
+//   node scripts/probes/bias/operator-bias.ts [--workers 4] [--operator <op>]… [--fights] [--from <rows.jsonl>] [--fresh] [ids…]
 //
-//   --workers n     fixtures on n worker threads (default 4); run under the lock for every log:
+//   (round 44, the round-43-bias report point 2) each log's rows are read from measure's kept answers where it has
+//   them at this code (scripts/measured-records.ts: `npm run measure` keeps them), the rest replayed
+//   --workers n     the logs replayed on n worker threads (default 4); run under the lock when many are replayed:
 //                   node scripts/with-lock.ts --name bias node scripts/probes/bias/operator-bias.ts
+//   --fresh         replay every log, measure's kept rows unread
 //   --operator op   only the logs whose team has it, and only its lines (id or name; repeatable)
 //   --fights        per operator also each fight's bias (short id, total, per kind)
 //   --from file     no replay: the rows an earlier run wrote (scratch/bias/rows.jsonl), summarised again
@@ -24,27 +27,22 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isMainThread, parentPort, Worker } from "node:worker_threads";
 import { loadGameData, operatorId } from "@efsim/data";
-import { BIAS_KINDS, biasPct, composeCheck, devFixtures, engineReport, operatorBias, readLogFixture, shortId, type BiasCell, type OperatorBias } from "@efsim/logs";
+import * as engine from "@efsim/engine";
+import * as logs from "@efsim/logs";
+import { BIAS_KINDS, biasPct, composeCheck, devFixtures, readLogFixture, type BiasCell } from "@efsim/logs";
+import { keptLine, keptRecords, recordsOf, type BiasRow } from "../../measured-records.ts";
 import { printHelp } from "../../usage.ts";
 
-/** One operator in one fight: its bias, its share of the fight's logged total (%), and whether the fight is several targets. */
-interface Row extends OperatorBias {
-  readonly fx: string;
-  readonly operator: string;
-  readonly share: number;
-  readonly several: boolean;
-}
+/** One operator in one fight (measured-records.ts BiasRow: what measure's worker keeps). */
+type Row = BiasRow;
 
 let gameData: ReturnType<typeof loadGameData> | undefined;
 
+/** A log's rows replayed: the same recipe as measure's worker (measured-records.ts recordsOf). */
 function fixtureRows(file: string): Row[] {
   const data = (gameData ??= loadGameData());
   const fx = readLogFixture(file);
-  const c = composeCheck(data, fx);
-  const report = engineReport(c.data, fx, c.replay, c.byHit, c.verdicts);
-  const logged = report.totals.logged;
-  const bias = operatorBias(c.data, fx, report.totals, (h) => c.byHit.get(h)?.totalsCrit);
-  return Object.entries(bias).map(([operator, b]) => ({ fx: shortId(fx.id), operator, share: logged.damage ? (100 * (logged.perOperator[operator] ?? 0)) / logged.damage : 0, several: !!fx.severalTargets, ...b }));
+  return [...(recordsOf({ logs, engine }, data, fx, composeCheck(data, fx)).bias ?? [])];
 }
 
 const mean = (xs: readonly number[]) => (xs.length ? xs.reduce((a, x) => a + x, 0) / xs.length : null);
@@ -124,7 +122,12 @@ if (!isMainThread) {
   let failed = 0;
   if (from) rows = readFileSync(from, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as Row);
   else {
-    const files = devFixtures({ ...(ids.length ? { ids } : {}), ...(operators.length ? { withOperators: operators } : {}) }).filter((f) => f.dir !== "multi").map((f) => f.file);
+    const every = devFixtures({ ...(ids.length ? { ids } : {}), ...(operators.length ? { withOperators: operators } : {}) }).filter((f) => f.dir !== "multi").map((f) => f.file);
+    // Measure's kept rows at this code (its entry answers), the rest replayed.
+    const { kept, missing } = args.includes("--fresh") ? { kept: new Map<string, readonly BiasRow[]>(), missing: every } : keptRecords("bias", every, {});
+    if (!args.includes("--fresh")) process.stderr.write(`${keptLine("bias", kept.size, every.length)}\n`);
+    for (const r of kept.values()) rows.push(...r);
+    const files = missing;
     const queue = [...files];
     const one = () =>
       new Promise<void>((done) => {
@@ -154,7 +157,7 @@ if (!isMainThread) {
         });
         next();
       });
-    await Promise.all(Array.from({ length: Math.max(1, Math.min(workers, files.length)) }, one));
+    if (files.length) await Promise.all(Array.from({ length: Math.max(1, Math.min(workers, files.length)) }, one));
     rows = rows.sort((a, b) => a.fx.localeCompare(b.fx) || a.operator.localeCompare(b.operator));
     const OUT = join(process.cwd(), "scratch", "bias");
     mkdirSync(OUT, { recursive: true });
