@@ -138,7 +138,11 @@ endsAt) drops the cast's detached landings a hold moved past it
 `unlogged-tails: kept`. The placement's heldStart/castStart walks back
 through stops by their scales and reads neither combo-operator-hold nor
 combo-curve: a hold reading's measure moves the replay, not the
-placement. Before dropping a placement change, `node scripts/cli-ab.ts
+placement. Before measuring a placement rule (logcasts.ts placeWith),
+`node scripts/cli-ab.ts <base> --placement --summary` (a minute, no
+lock): each log and operator it moves is a case of the rule or a false
+positive (round 41: Laevatain's Magma Fragments joined as ticks).
+Before dropping a placement change, `node scripts/cli-ab.ts
 <ref> --hits-zones <fixture>` on each worse log: a loss that reads well
 only with the old misplaced stop names the next error (round 38: Si's
 batched combo starts, the hold at her combo). A tie rule in schedule.ts
