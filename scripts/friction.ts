@@ -481,7 +481,7 @@ export function sizeReport(reports: readonly { readonly name: string; readonly t
     lines.push(`${String(ps.length).padStart(3)} point${ps.length === 1 ? " " : "s"}  ${r.name}`);
     if (files) for (const p of ps) lines.push(`      ${p.n}. ${p.title}\n         Files: ${filesOf(p) || "(none)"}`);
   }
-  lines.push(`${String(total).padStart(3)} points in all: ${total > SPLIT_POINTS ? `more than ${SPLIT_POINTS}, two rounds: split them by the Files lines (node scripts/lead-files.ts --split; --files lists them), one agent each, one writing the backlog` : `at most ${SPLIT_POINTS}, one round`} (docs/friction/README.md step 2)`);
+  lines.push(`${String(total).padStart(3)} points in all: ${total > SPLIT_POINTS ? `more than ${SPLIT_POINTS}, two rounds: split them by the Files lines (node scripts/lead-files.ts --split; --files lists them), one agent each, one writing the backlog and taking about two points fewer (the paperwork), each point committed before the next` : `at most ${SPLIT_POINTS}, one round`} (docs/friction/README.md step 2)`);
   return lines.join("\n");
 }
 

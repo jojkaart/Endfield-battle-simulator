@@ -25,7 +25,15 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    34, round 33's own report point 1: seven reports and a backlog ran one
    agent's context out after its eleventh commit; round 35, the
    round-34-friction report point 1: four reports of nineteen points did
-   too, so the rule counts points, not reports). Each theme the lead's brief adds beyond the reports names its
+   too, so the rule counts points, not reports). The agent writing the
+   backlog takes about two points fewer than the other: the paperwork
+   (carry, both agents' outcomes, the summary, the journal, the roadmap,
+   the final snapshots and premerge) costs about two points of its own
+   (round 44, the round-42-tools report point 4: round 42's paperwork
+   agent, eleven points and the paperwork, had its context summarized
+   mid-change). Every agent of a round commits each point's work as soon
+   as its tests pass, before starting the next, so a summarized context
+   picks up between commits. Each theme the lead's brief adds beyond the reports names its
    episode in one line (a journal file, a commit, a command that failed),
    or goes in as a report of the lead's own (round 23, round 22's own
    report point 3: a theme without one was built as a guess). A brief that
