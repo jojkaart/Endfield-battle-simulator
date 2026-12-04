@@ -376,6 +376,18 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   next short job start beside it in a second slot (`<lock>.short2`, which
   premerge, test suites and exclusive jobs take too; a worktree on older
   scripts doesn't), never a third; `--status` names the overrun.
+  Round 42 (the round-41-si-record report point 2: three single jobs and
+  a measure of one worktree waited 45–60 min behind a `--workers 3` probe
+  wrapped as a plain job, 20 min past its estimate, while `--status` said
+  "starts in ~1 min"): `with-lock --workers <n>` queues a job of n
+  threads as a single-threaded job taking n of the single slots, so other
+  single jobs run on the cores left beside it (declare the real count); a
+  holder past its expected time reads "overdue by m min" in `--status`,
+  and each ticket waiting for it says so (its estimate is then a floor:
+  stop it and requeue narrower, or wait). A queued measure whose code a
+  fix overtook keeps its place: `npm run measure -- --repoint [<pid>]`
+  points it at a new snapshot of the tree before its run starts
+  (refused after; the round-41-tangtang report point 1).
   Round 28 (half a day's waits were short jobs behind short jobs, and a
   short job waited out every premerge step queued since): a short job
   queued ahead of a waiting premerge step, test suite or exclusive job

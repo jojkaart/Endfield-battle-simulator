@@ -139,6 +139,13 @@
 //   --help, -h          this text. The options are checked before the run queues for the lock (the readings against
 //                       the registered assumptions too): a typo fails in seconds
 //   --live              read the working tree when the run starts (after the queue's wait), not as it was queued
+//   --repoint [<pid>]   alone: this worktree's queued measure that hasn't started yet measures the working tree as it
+//                       is now, its place in the queue kept (round 42, the round-41-tangtang report point 1: a fix found
+//                       while a measure waited cost the queue place, three waits for one answer): a new snapshot of the
+//                       tree replaces its --snapshot, printed "re-pointed: snapshot <old> → <new>, queue place kept";
+//                       refused once its run started (a run never mixes two snapshots), for a measure of --at's commit,
+//                       and for a --split after HEAD moved (its base was pinned at queue time). <pid> (from
+//                       with-lock --status) picks one of several queued measures
 //   --fresh             measure every log again, without the answer cache (scripts/answer-cache.ts, round 25: each
 //                       log's answer kept by the measured code, the fixture, the readings and the job, shared by every
 //                       worktree, so a base run any measure made before, the merge base with main for one, costs
@@ -189,7 +196,7 @@ import { editsDiff } from "./edit.ts";
 import type { HitRow, HoldsSig, HoldUnit, MeasureAnswer, MeasureJob, NegativeCount, PartRow, PerHit, Rolls, ShareKind, Shares } from "./measure-worker.ts";
 type DecisionCounts = Readonly<Record<string, number>>;
 import { endRun, startRun } from "./runstate.ts";
-import { liveTickets, queueDir, queueEstimate, runLockedAsync, testLockFile } from "./testlock.ts";
+import { liveTickets, measuredCommits, queueDir, queueEstimate, repointTicket, runLockedAsync, testLockFile, type Ticket } from "./testlock.ts";
 import { answerCache, commitAnswerCache, commitBlobs, type AnswerCache } from "./answer-cache.ts";
 import { codeKeyAt, MEASURED_CODE } from "./snapshots.ts";
 import { printHelp } from "./usage.ts";
@@ -2738,11 +2745,77 @@ export function crossHunkNames(parts: readonly { readonly label: string; readonl
   return out;
 }
 
+/**
+ * A queued measure's command line re-pointed at a new snapshot of the tree (--repoint, round 42): its `--snapshot` and
+ * `--snapshot-head` values replaced, every other word kept (the pinned refs, the copied patches, the queue time); or why
+ * it can't be: a measure of `--at`'s commit or `--live` (no snapshot to replace), the snapshot the same (nothing to do),
+ * a `--split` whose HEAD moved (its base was pinned from the old HEAD at queue time: queue it again).
+ */
+export function repointArgs(argv: readonly string[], snap: { readonly commit: string; readonly head: string }): { readonly argv: string[]; readonly from: string; readonly to: string } | { readonly refuse: string } {
+  const at = (name: string) => argv.indexOf(`--${name}`);
+  if (at("at") >= 0 || at("live") >= 0) return { refuse: "it measures --at's commit or --live: no snapshot of the tree to re-point" };
+  const [s, h] = [at("snapshot"), at("snapshot-head")];
+  if (s < 0 || argv[s + 1] === undefined) return { refuse: "its command has no --snapshot (queued by an older measure.ts?): queue it again" };
+  const [from, to] = [argv[s + 1] as string, snap.commit.slice(0, 12)];
+  if (snap.commit.startsWith(from)) return { refuse: `the tree is as queued (snapshot ${from.slice(0, 9)}): nothing to re-point` };
+  const oldHead = h >= 0 ? argv[h + 1] : undefined;
+  if (argv.includes("--split") && oldHead !== undefined && !snap.head.startsWith(oldHead)) return { refuse: `HEAD moved since it was queued (${oldHead.slice(0, 9)} → ${snap.head.slice(0, 9)}) and --split's base was pinned from the old HEAD: queue it again` };
+  const out = [...argv];
+  out[s + 1] = to;
+  if (h >= 0) out[h + 1] = snap.head.slice(0, 12);
+  return { argv: out, from, to };
+}
+
+/**
+ * `npm run measure -- --repoint [<pid>]` (round 42, the round-41-tangtang report point 1): this worktree's waiting
+ * measure re-pointed at a new snapshot of the tree, its ticket's place kept (testlock.ts repointTicket); the tree's kit
+ * files checked first as at queue time. Waits a few seconds for the waiter to take it, and says whether it did or its
+ * run had started first.
+ */
+async function repointMeasure(rest: readonly string[]): Promise<number> {
+  const lock = testLockFile();
+  if (!lock) throw new Error("--repoint: no test lock here (EFSIM_NO_TEST_LOCK, or inside a locked run): no queue to re-point in");
+  const mine = liveTickets(queueDir(lock)).filter((x) => x.ticket.worktree === basename(ROOT) && /\bmeasure\.ts\b/.test(x.ticket.command));
+  const pid = rest[0] !== undefined ? Number(rest[0]) : undefined;
+  if (pid !== undefined && !Number.isInteger(pid)) throw new Error(`--repoint takes a pid (with-lock --status names it), not ${rest[0]}`);
+  const picked = pid === undefined ? mine : mine.filter((x) => x.ticket.pid === pid);
+  const waiting = picked.filter((x) => x.ticket.claimed === undefined);
+  if (!waiting.length) throw new Error(picked.length ? `this worktree's measure${pid ? ` (pid ${pid})` : ""} has started: nothing to re-point (queue it again for the new code)` : `no queued measure of this worktree${pid ? ` with pid ${pid}` : ""} (node scripts/with-lock.ts --status)`);
+  if (waiting.length > 1) throw new Error(`${waiting.length} queued measures in this worktree: name one, --repoint <pid> (${waiting.map((x) => `pid ${x.ticket.pid}: ${measuredCommits(x.ticket.command) ?? x.ticket.command.slice(0, 60)}`).join("; ")})`);
+  const { file, ticket } = waiting[0] as { file: string; ticket: Ticket };
+  if (!ticket.argv) throw new Error(`pid ${ticket.pid} was queued by an older testlock.ts (its ticket has no argv): queue it again`);
+  const problem = await treeKitProblem();
+  if (problem) throw new Error(`--repoint: ${problem}`);
+  const snap = snapshotCommit(ROOT);
+  const r = repointArgs(ticket.argv, snap);
+  if ("refuse" in r) throw new Error(`--repoint: pid ${ticket.pid}: ${r.refuse}`);
+  repointTicket(file, r.argv);
+  for (let i = 0; i < 20; i++) {
+    await new Promise((done) => setTimeout(done, 500));
+    const now = liveTickets(queueDir(lock)).find((x) => x.file === file)?.ticket;
+    if (!now) break;
+    if (now.argv && now.argv.join(" ") === r.argv.join(" ")) {
+      process.stdout.write(`measure: re-pointed: snapshot ${r.from.slice(0, 9)} → ${r.to.slice(0, 9)}, queue place kept (pid ${ticket.pid}${snap.dirty ? "" : `, HEAD ${snap.head.slice(0, 9)}: the tree is clean`})\n`);
+      return 0;
+    }
+    if (now.claimed !== undefined) break;
+  }
+  throw new Error(`--repoint: pid ${ticket.pid} didn't take the new snapshot (its run started first, or it ended): it measures snapshot ${r.from.slice(0, 9)}; queue again for ${r.to.slice(0, 9)}`);
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   let argv = process.argv.slice(2);
   // The options before anything else: --help prints the header's usage, a bad option fails in a second, not after the
   // queue's wait (round 13). Inside the lock (no lock file) main parses them again.
   if (printHelp(argv, import.meta.url)) process.exit(0);
+  if (argv[0] === "--repoint") {
+    try {
+      process.exit(await repointMeasure(argv.slice(1)));
+    } catch (e) {
+      process.stderr.write(`measure: ${e instanceof Error ? e.message : String(e)}\n`);
+      process.exit(2);
+    }
+  }
   let problem: string | null = null;
   try {
     // An edits file is a diff from here on (editsArgs), made now over the code measured.
@@ -2821,7 +2894,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     args.push("--queued", new Date().toISOString());
     if (snap) {
       args.push("--snapshot", snap.commit.slice(0, 12), "--snapshot-head", snap.head.slice(0, 12));
-      process.stderr.write(`measure: the code is fixed at queue time (${snap.dirty ? `a snapshot of the working tree, ${snap.commit.slice(0, 9)}` : `HEAD ${snap.head.slice(0, 9)}, the tree is clean`}): keep editing while it waits (--live reads the tree when the run starts)\n`);
+      process.stderr.write(`measure: the code is fixed at queue time (${snap.dirty ? `a snapshot of the working tree, ${snap.commit.slice(0, 9)}` : `HEAD ${snap.head.slice(0, 9)}, the tree is clean`}): keep editing while it waits (a fix found meanwhile: npm run measure -- --repoint re-points this run at the tree, its place kept; --live reads the tree when the run starts)\n`);
     }
     // --split hunks: a part that can't run alone, said now rather than as a "not measured alone" after the wait.
     const opt = (name: string) => {
