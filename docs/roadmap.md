@@ -362,7 +362,9 @@ below ([review-2026-10.md](review-2026-10.md)).
   round 38: Si's combo starts are 8 frames late (her slashes batched in her slow-down), the fix held back
   (docs/tried/2026-12-03-si-batched-combo-starts.diff); round 39: no hold of Si's own (her teammates run as late
   after her combo as after any), db87 wants the operators' excess hold, which as a global reading (`6f`) costs more;
-  next which casts that excess holds, then the rule again; Kay's combo stops' twins, Arcane's lasers beside Si's and
+  round 41: every cast kind runs late after a combo (basic, battle, combo, trigger alike; controlled or not), so no
+  rule per kind; next whether the excess is the landings' only; Si's recorded bursts follow the record rule (76 of
+  88 within 0.2% in the log's own windows), 8056's Artful Intent 0.46 s short a hidden-hold bound to try; Kay's combo stops' twins, Arcane's lasers beside Si's and
   Ardelia's. Liino's beats behind Typhoeus: no clock (round 39), the reach.
 - **Standing lists** (details): log check leads, kit values from the data,
   engine, food, process.

@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 277 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 278 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -53,6 +53,36 @@ and e2db's loss is the assignment's third target (T1 350,773 with no kill, then 
 
 **Dead ends.** e2db/aff7 `fromStart` (above). Chen's f574 hits ×0.94 from 39.9 s: the replay holds Slashing Edge and
 Æthertech layers the listing doesn't show; `clock --by-damage` decides no end (open-problems).
+
+## 2026-12-04: Round 41: Si's record (e82d's final, the combo excess by cast kind)
+
+Goal (round 41 brief, Si's record agent): e82d's −8.7% (Si's combo final at 9.12 s, 941,872 counted against
+1,135,323), every other Si recorded burst for one rule, and the combo's "operators' excess" hold split by the delayed
+cast's kind.
+
+Done, all findings, no engine change kept:
+
+- **e82d's final is no recorded burst** (the brief's premise): a fallback with its crit unknown, counted at the
+  expected crit; crit and no Arcane Doubles fits the logged value to 0.002%. The recorded burst is the capped 11.11 s
+  killing blow. Ruled out: a second touch inside a seal ending the second Doubles (cb92 125.41 s keeps it), Si's
+  Initial Stroke pulling the Inksoul with or without a second seal (`scripts/probes/kits/si-press-doubles.ts`: 123
+  press-run pairs over 36 logs keep the Doubles past the pull). Open-problems' e82d paragraph has what is still
+  possible (e82d alone: the first seal 0.89 s old, the second combo pressed in Si's combo event's ms).
+- **Every Si recorded burst** (`zmdlogs record`, 88 bursts): the log's own record fits within 0.2% for 76; the rest are
+  the log's window (458b, a7a7, f4d7, 8915, 9c0b, 6339's two slugs) or no logged applier. A counted burst's error is
+  its window's landings' errors × the rate, except 8056's 74.80 s (−37%): Artful Intent ran out 0.46 s before the log's
+  end, its record missing Si's combo final. The next step is a hidden-hold bound from that logged end (not tried: one
+  burst, 0.3% of the fight, every hidden hold moves).
+- **The combo excess by cast kind** (`scripts/probes/combo-hold/edges.ts --by-kind`): every kind runs late after a
+  combo's end (within 0.8 s, median basic 235 ms, battle 236, combo 274, trigger 215; ultimate 40 over six casts,
+  undecided), controlled or not; so no per-kind rule and no re-measure of the held-back batched-combo-starts diff.
+- **dbae's Xaihi Amp 1.32 s late**: her ultimate read at its stop's end where a press at the event would stop the world
+  over others' logged hits (ultimateevent.ts). Measured and dropped: no group moved, dbae mixed (heldStart then moves
+  Liino's stop through Xaihi's), f00d mixed, 458b worse (docs/tried/2026-12-04-ultimate-event-press-over-hit.diff).
+
+Problems: the test lock's queue cost about 55 min per locked job (a scratch survey, a measure and a view sweep each
+waited behind another agent's flip-batches probe). A scratch survey matched the burst's logged hit by the
+operator and ms only and took a combo slash at 458b's 131.44 s; `zmdlogs record` was right.
 
 ## 2026-12-04: Round 40 friction agent A: measure's answers carry over, refusals compared, the paperwork
 
@@ -402,51 +432,3 @@ worsening and fc63's mismatches, and Tangtang's combo pairs 1.7–2.0 s apart.
 - The test lock's queue: team-ab waited over half an hour behind the other agents' suites.
 - No logged press time on a replayed cast, so the logged-press variant needed its own plumbing.
 - `hits --against` reports 0 changed hits when only replay-only landings move (6271).
-
-## 2026-12-03: Round 38 several targets: missed shots for spent arrows, a recorded burst on two slugs, the per-hit whiff test
-
-**Goal.** Round 38's several-targets leads (base 778220a; fights 6339, 7b54, 9c6e, f574, aff7, e2db): 9c6e's 77.70 s
-Power Shot burst, Si's Inksoul twin and burst, the two Rams' assignment, the cast tails (with the owner's per-hit whiff
-test), 6339's Laevatain cast head.
-
-**Done.**
-- **Power Shots that hit nothing for a spent stack** (replayrun.ts spentNeed, 6053210): a logged basic cast whose kit
-  hit consumes a stack the replay still holds, while that hit's own follow-up (the burst, its own event) is absent from
-  a log that goes on, makes the missed-cast search look for shots that hit nothing over the operator's last eight
-  casts until the stack is spent. 9c6e: her 2nd and 3rd shots in the 63.34–67.64 s kill gap flew at nothing, so the
-  77.36 s shot is plain. Measured against 778220a: 9c6e damage 10.7 → 0.3%, plain 318 → 311 (mixed: the removed burst
-  had given a stack of her weapon's Arts DMG, which the log lists 5× and the replay 1×, an older shortfall it offset);
-  the several-targets row's mean |damage error| 4.9 → 3.1%, its cast-tail kind 1.91 → 0.29%; every other group and the
-  hold-outs unchanged. Probe: scripts/probes/typhoeus/power-without-burst.ts (every Power Shot whose burst the log
-  lacks, over her logs).
-- **A recorded burst logged twice at one ms with one value** (landingpairs.ts recordedTwins, buffreplay.ts;
-  enginecheck.ts fightTotals `fixedAgain`, 1a3c605): one landing on two slugs, counted per logged hit. 6339 19.91 s, the
-  Inksoul's 60,940 on two slugs (the only such pair in the development logs). Measured (`--logs 6339,7b54,9c6e`
-  against 6053210): 6339 damage 0.2 → 7.2%, plain unchanged: the log-only twin (−5.8%) had offset the fight's
-  replay-only landings (Laevatain's 32.97 s explosion and dots 4.3%, Si's 10.93 s slashes 1.4%, the record itself
-  73,466 against 60,940). Kept: the log has both hits, and the shielded-slug landings that now show are open-problems'
-  next item.
-- **The per-hit whiff test** (the owner's two notes): over the five fights' replay-only rows after both changes, whiff
-  0, landed 2 rows (7b54's 46.47 s Final Strike, its 18 Stagger on two slugs' bars, 60 → 42; 9c6e's 4.13 s Liino hit,
-  her ATK buff listed since 4.159 s), undecided the rest (6339 6.25%, 7b54 6.18%, 9c6e 2.29%, aff7 0.56%, e2db 2.01% of
-  each fight; f574 none). No exemption proposed: no hit passes the test, and the landed ones fit Hard 33's number
-  shields (effects applied at 0 damage), the shielded-targets reading's case. Split (a)/(b) of the lead's 1.91% cast
-  tails: (a) model error 1.62 points (9c6e's burst, fixed), (b) whiff 0; the 0.29% left undecided.
-
-**Scoreboard** (snapshots:update after merging main c0e561e, the stages agent's record values in, docs/accuracy.md):
-several targets plain 81.8 → 81.3%, mismatch 7.9 → 8.0%, mean |damage error| 4.9 → 4.1% (6339 worse −0.3 → +6.1%,
-"offset undone": its one-sided gross 13.9 → 8.2%; 9c6e mixed); replay-only 4.62 → 3.00%, log-only 1.92 → 0.97%.
-Verified, development, hold-out and earlier rows unchanged. No smoke or team-ab: both changes are in the log check
-(packages/logs), no kit or timeline file.
-
-**Speed.** The spent-stack search first ran on every Power Shot without a burst and found nothing under kill-gaps
-`there` (9c6e's replay 14.7 → 68.7 s; premerge's 9c6e tests timed out): it now runs only after an enemy-away stretch
-and from the casts before its end (9c6e 18.7 s against main's 11.6 s).
-
-**Dropped.** docs/tried/2026-12-03-debuff-reader-death-target.diff: Si's Inksoul only at the death of the slug her last
-logged applying hit is on. 7b54's 25.77 s burst stays (its 24.81 s hitless press is Move 2, which pulls the Inksoul
-anyway) and 6339's logged burst is lost: one area hit marks every slug it reaches. The likely cause of 7b54's 3.7%: the
-record is the damage the marked slugs took, 0 on shielded ones, and a 0 burst isn't logged.
-
-**Not done.** aff7/e2db's assignment search (T0 and T2 one Ram; fromStart read worse in round 37), 6339's 29.26 s
-Laevatain combo `if`. All in docs/open-problems.md's round 38 section.

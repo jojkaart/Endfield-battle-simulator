@@ -224,6 +224,10 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   and measured again by round 39's combo-hold agent: the same groups; no hold of Si's own (her teammates' excess after
   her combo is every combo's), db87 wants combo-operator-hold `6f`, which costs more elsewhere, 6a02, c7dd and 802e
   are the hidden holds re-placed.
+- [2026-12-04-ultimate-event-press-over-hit.diff](2026-12-04-ultimate-event-press-over-hit.diff): a hitless
+  ultimate inside another's stop, a press at its event over another operator's logged hit, read at its stop's end
+  (dbae's Xaihi Amp 1.32 s late); dropped: no group moved, dbae mixed (−3.0 → +2.7%, Liino's stop then moved by
+  heldStart), f00d mixed (one-sided +7%), 458b worse (round 41 Si's record).
 - [2026-12-03-debuff-reader-death-target.diff](2026-12-03-debuff-reader-death-target.diff): Si's Inksoul (a
   targetDeath trigger reading her Artful Intent on the enemy) only at the death of the target her last logged applying
   hit is on; not measured, dropped from the replay view: 7b54's 25.77 s burst stays (the 24.81 s press pulls the

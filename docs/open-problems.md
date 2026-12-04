@@ -412,6 +412,18 @@ her combo explosion 9, Tangtang's riot spouts 47, Rossi's bleed 16, Liino's voll
    stop's start on time); the combo's window-opening event itself late (2ffa: Si's window opened by a Cryst
    infliction at 13.70 s). **Next check:** per cast kind (basic string, battle skill, ultimate, trigger), the excess
    after a combo's end (edges.ts --rows by the cast's skill kind), against the casts `6f` made worse.
+   **Round 41 (2026-12-04, Si's record agent): no kind carries it** (`node scripts/probes/combo-hold/edges.ts
+   --by-kind`, at d8505f7, without the batch rule: the teammates' landings after an isolated combo's end against
+   their cast's first landing before it, quartiles 25/50/75 within 0.8 s of the end): basic 186/235/282 ms (175
+   landings), battle skill 135/236/407 (110), combo 236/274/345 (37), a trigger's landing 178/215/250 (23: Tangtang's
+   stare entities, Liino's songs), ultimate 15/40/230 (12 landings of six casts: 4a64's Wulfgard, eight landings,
+   and c28e's Last Rite on time, 4a64's Si, d4fb's Chen and 6271's Sweetpie late, 458b's Si 4.1 s off; undecided); the controlled operator's casts as
+   late as the others' (basic 250 against 224, battle 215 against 286 ms medians). Per operator every one runs late
+   (Zhuang Fangyi's battle skills 114–539 ms but six strikes on time, 16–54 ms: the 2de9 / 3aa6 strikes of round 37).
+   So the operators' excess is every cast's, as round 39 found it every combo's; nothing per kind to build, and the
+   batch rule not measured again (nothing new under it). **Still possible:** the excess on the landings only, not on
+   what the operators' clocks carry (the strike stack, Si's ultimate Amp): the replay pins its landings to the log
+   anyway, so only a simulation would read it.
 3. **Single cases, open:** 2495 58.17 s, Kay's Nature burst from her bash at 54.70 s, held through her own
    ultimate's stop (54.83–57.30 s; burst-stops `all`, b7b3's evidence): the log has none from that infliction (the next
    at 59.03 s, from her 58.00 s hit). **Ruled out:** a newer infliction of the element replacing a pending burst (of
@@ -3400,6 +3412,38 @@ Stagger is on the 42–46 s ones and the log's ×1.3 is on top); 7910's ×1.099 
   touch, inside the log's batching. Arcane's passive's TagQueryListener (tags 1105446346 / 507365453, named in no
   other file) finishing every seal and clone is the other path. **Next:** a log with a second touch inside an
   Imprisonment, the Susceptibility's end against that touch; until then nothing to implement (one hit in one log).
+  **Round 41 (2026-12-04, Si's record agent): still one hit in one log, and the second touch alone is ruled out.** The
+  final isn't a recorded burst (round 41's brief read it so): its value is the slash's ×(4.025 + (3 + 1) × 1.15), a
+  fallback with its crit unknown, counted at the expected crit (941,872 = 870,315 × 1.082); crit and no Doubles fits
+  the logged 1,135,323 to 0.002%. The recorded burst is the 11.11 s Inksoul return, the killing blow, capped at the
+  fight's Max HP (its record 401,586, logged 284,977): no error of the record reaches the total. **Ruled out (round
+  41):** a second touch inside the seal ending the second Doubles (cb92 125.41 s, `node
+  scripts/probes/kits/arcane-second-touch.ts`: the first seal from 122.55 s, the second Doubles listed from 125.30 s to
+  the fight's end at 129.54 s); Si's Initial Stroke pulling the Inksoul (frame 8: e82d 8.73 + 0.27 = 9.00 s, inside the
+  (8.925, 9.116] s the end must lie in) with or without a second seal (cb92's Initial Stroke at 127.93 s inside that
+  second Doubles, kept to 129.54 s; of every hitless Si press inside an Arcane Doubles run, 123 press-run pairs over 36
+  logs keep it past the pull, and the six others ending near one end at a natural length (db87 45.00 s, 4f7e 21.21 s),
+  in a7a7's INT run or in 4a64's away stretch: scripts/probes/kits/si-press-doubles.ts). **Still possible:** what differs in e82d alone: the first seal only 0.89 s of
+  world time old at the second touch (cb92's 1.89 s), the second combo pressed in the ms of Si's combo event (8.37 s),
+  the seal_total buffs' 1402 / precheck listeners; none testable on one log. e82d's other loss, apart: Si's ultimate
+  placed from 3.53 s (heldStart's earliest start through the stops before it), where Arcane's Doubles listed from
+  3.98 s and Xaihi's Amp's start (7.20 s) read about 4.1 s; its 7.28 and 7.37 s slashes −9.3k together. Not changed
+  (the placement's in-turn rule against the timeline's own-stop rule: the dbae try in
+  docs/tried/2026-12-04-ultimate-event-press-over-hit.diff). **Every Si recorded burst (round 41, `zmdlogs record`
+  over the 36 development logs with her, 88 bursts):** the record rule holds: the log's own record (rate × the
+  window's logged hits) fits the logged burst within 0.2% for 76, and every other one is off in the log's own window
+  (458b 85.57 s −6.1% and 131.44 s +1.8%, a7a7 34.59 s +1.4%, f4d7 96.47 s +1.3%, 8915 78.13 s +0.9%, 9c0b 41.44 s
+  +0.7%, 6339's two slugs) or has no logged applier (0c14 181.42 s, cb92 69.61 s, 489c 5.96 s). So a counted burst's
+  error is its window's landings' errors × the rate, already counted on those hits, with one exception by time:
+  8056's 74.80 s burst −37% (counted 28,542 against 45,288), Artful Intent run out 0.46 s before the log's end (the
+  check's 73.90 s against the log's 74.36 s Final Stroke event, read as its expiry): the replay's record closes before
+  Si's combo final at 74.02 s (110,452) and Laevatain's 13,256. The replay's enemy clock holds 0.46 s less over
+  48.77–74.36 s than the game's (the hidden holds place 0.51 s units at 50.44 and 53.79 s; Artful Intent is never
+  listed, so no hidden-hold bound reads its end). Other bursts the replay times 0.37–0.90 s off (6271 64.00 s, 8056
+  140.24 s early; 1b17 79.52 s, 4e36 36.81 s, 458b 85.57 s late, each after a hitless stretch) lose nothing.
+  **Next:** a hidden-hold bound from a buff's logged end read by its end trigger's hit (castassembly.ts
+  castsFromBuffEnds' `expires`, holdinputs.ts runBounds): one burst, 0.3% of 8056's total (16,746), and every hidden hold
+  of a fight moves with it, so not tried this round.
 - **9c6e** (two targets) and **e82d** −8.9% (Si's combo final ×1.205: the log lists Arcane's weapon WILL lines five
   times, will_dmg ×3 and will_atk ×2 at 0.168, the engine has two; five would be ×1.26: not exact, Arcane's weapon's
   stacking, not looked into further).
