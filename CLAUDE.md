@@ -109,7 +109,16 @@ After that milestone, a `dev` branch takes over the role `main` has now.
 
 ## Correctness
 
-The tool is only useful if its numbers are right. Keep tests up to date and
+The tool is only useful if its numbers are right. What they are for (the
+owner, 2026-12-04): theoretical simulations of teams, to find good
+rotations in the general case and to compare teams with each other, not
+replicating every log to 100%. An error weighs by what it would do to a
+simulation: a kit's values, buffs and statuses, its resources (SP,
+energy, cooldowns, combo windows) and its casts' lengths first, and an
+error one operator makes the same way across fights (a bias skews team
+comparisons) before noise; a log-only reconstruction (placement, twins,
+whiffs, a several-targets assignment, hidden holds, a stage's own rules)
+only where it hides such a mechanism or blocks measuring one. Keep tests up to date and
 passing with every change. Follow the architectural principles in
 [docs/design.md](docs/design.md#architectural-principles). A verdict
 exemption (an `UnquantifiedReason`) cites an example;

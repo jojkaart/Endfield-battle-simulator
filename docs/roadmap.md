@@ -7,6 +7,14 @@ playable operator, weapon and gear set has a kit (batches 1–4,
 [kit-process.md](kit-process.md)); the October review is done but for items
 below ([review-2026-10.md](review-2026-10.md)).
 
+**Focus (the owner, 2026-12-04):** the accuracy that matters for
+simulating teams in the general case, finding their rotations and
+comparing them with each other, not replicating every log. A round
+first takes what a simulation reads (a kit's values, its resources and
+cast lengths, one operator's consistent bias); log-only reconstruction
+(placement, twins, whiffs, several-target assignment, hidden holds)
+only where it hides such a mechanism.
+
 ## Next steps
 
 - **Architecture review** ([architecture-review.md](architecture-review.md),
