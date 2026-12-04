@@ -5,7 +5,7 @@
 // replayedSkill). Each on the log that showed it.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { devFixtures, logBuffReplay, placeHits, type LogFixture } from "@efsim/logs";
+import { devFixtures, heldStart, logBuffReplay, placeHits, type LogFixture } from "@efsim/logs";
 
 const data = loadGameData();
 const fixture = (id: string) => (devFixtures({ ids: [id] })[0] as { fx: LogFixture }).fx;
@@ -94,5 +94,41 @@ describe("a cast's slots end with its path (pathEnd)", () => {
     expect(slashes.map(([, x]) => x.index)).toEqual([0, 1, 2]);
     const { replay } = logBuffReplay(data, fx);
     expect(replay.hits.filter((h) => h.operator === P && h.skillId === `${P}_combo_skill` && h.frame >= frameOf(132_000) && h.frame <= frameOf(134_000)).length).toBe(3);
+  });
+});
+
+// Round 42 (the round-41-si-record report point 3): the placement and the timeline answer "which stops hold this cast's
+// start" by two rules. The timeline runs an ultimate's own stop on its caster's clock, which another's covering stop
+// doesn't hold (clock.ts slowDown's ownStop); the placement's heldStart (castStart's held start, inTurnStart's move)
+// walks back through every frame of every stop it is given. heldStart's `own` (the cast's own stop) gives the
+// timeline's answer; no caller passes it, so one rule for both is an accuracy change (the new backlog's accuracy list;
+// round 41's try: docs/tried/2026-12-04-ultimate-event-press-over-hit.diff). These pins move when either side does.
+describe("the own-stop rule: the placement's heldStart against the timeline's slowDown", () => {
+  it("dbae: Liino's frame-77 beat at her stop's end, Xaihi's stop from inside it: the timeline 5.70 s, the placement's walk 5.03 s", () => {
+    // The replay (the timeline): Liino's stop 171–248 (5.70–8.27 s), Xaihi's from 228 (her event at 7.61 s), Liino's
+    // first beat at 248, her frame 77, unheld by Xaihi's 20 frames inside it (the log: 8.258 s).
+    const fx = fixture("dbae");
+    const { replay } = logBuffReplay(data, fx);
+    const L = "chr_0035_liino";
+    const own = (replay.appliedStops ?? []).find((s) => s.operator === L && s.ultimate);
+    const xaihi = (replay.appliedStops ?? []).find((s) => s.operator === "chr_0011_seraph" && s.ultimate);
+    expect([own?.start, own && own.start + own.scales.length, xaihi?.start]).toEqual([171, 248, 228]);
+    expect(replay.hits.find((h) => h.operator === L && h.hitId === "first_beat")?.frame).toBe(248);
+    // The placement's rule, given Xaihi's stop (as round 41's try placed it): Liino's start walked back through its
+    // 20 frames inside her own stop; with `own`, the timeline's rule, her start at her stop's start.
+    const stop = { start: xaihi?.start ?? 0, scales: xaihi?.scales ?? [], operator: "chr_0011_seraph", skillId: "chr_0011_seraph_ultimate_skill", kind: "ultimate" as const };
+    const ownFrames = (data.skills[`${L}_ultimate_skill`]?.timing?.slowdowns ?? []).map((d) => ({ from: d.from, length: d.scales.length }));
+    expect(Math.round(heldStart((248 * 1000) / 30, 77, [stop]))).toBe(5033);
+    expect(Math.round(heldStart((248 * 1000) / 30, 77, [stop], ownFrames))).toBe(5700);
+  });
+  it("e82d, fc63, 1d91: the ultimates the in-turn rule moved, through the stops before them by the placement's rule", () => {
+    // e82d: Si's ultimate from 3.53 s (inTurnStart, heldStart through the stop before it), where Arcane's Doubles listed
+    // from 3.98 s and Xaihi's Amp's start read about 4.1 s (docs/open-problems.md e82d's other loss). fc63: Gilberta's
+    // two ultimates before Perlica's (a pair moves one of its two); 1d91: Arcane's ultimate_skill2 before Liino's, read
+    // at its event.
+    const moved = (id: string) => (placeHits(data, fixture(id)).inTurn ?? []).filter((r) => r.verdict === "moved").map((r) => `${r.cast.operator} ${Math.round(r.cast.start)}`);
+    expect(moved("e82d")).toEqual(["chr_0036_jsspsi 3529"]);
+    expect(moved("fc63")).toEqual(["chr_0013_aglina 39917", "chr_0013_aglina 84241"]);
+    expect(moved("1d91")).toEqual(["chr_0032_lizhiyan 62433"]);
   });
 });

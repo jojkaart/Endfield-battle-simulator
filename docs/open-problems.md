@@ -736,7 +736,7 @@ a8fc 226 (−0.5%), e2db 167 (−4.6%); the other nine as above. What they show,
    her 18.82 s battle skill behind Arcane's 20.33 s combo stop, missed its join by 40 ms (channel end plus slack 800
    ms) and opened a second battle skill at frame 34 of the first, inside its uncuttable frames (to 50), with no
    Waterspout of its own in the log (the replay-only spout1 ×13 / shot ×4 tail of the error-kinds list):
-   **fixed** (logcasts.ts placeWith `ownUncuttable`: a battle skill's landing that would start a new cast inside the
+   **fixed** (joins.ts `ownUncuttableRule`: a battle skill's landing that would start a new cast inside the
    running cast's uncuttable frames joins it; c28e TOPUPs 4 → 0, plain 575 → 578, +5.6 → +4.8%; development c703
    better, cb92 mixed, plain +1, 1.7 → 1.8%; hold-out plain 75.9 → 76.0%, mismatch 9.0 → 8.9%, |damage error| 4.1 →
    4.0%, 2 better, 0 worse). **The COOLDOWN pairs:** Tangtang's combo pairs 1.7 s (c28e 117.58 → 119.28 s, both jets 75,368)
@@ -1407,7 +1407,7 @@ the others' stops between; `zmdlogs replay <fixture> --windows <operator>`, `zmd
 
 - **Fixed: one combo placed twice (4)**
   (docs/journal/2026-11-28-13-casts-made-before-their-cooldown-one-press-placed-twice.md): a combo's landings within
-  its cooldown join its last cast while that cast has landings of the key to come (logcasts.ts placeWith `cooling`:
+  its cooldown join its last cast while that cast has landings of the key to come (joins.ts `cooldownRule`:
   4bfc 44.00, 47.43 and 154.13 s Arclight, whose hits 2–3 a basic attack placed inside the combo had superseded; d4fb
   144.37 s Lifeng's hit_2 the same).
 - **Purrchena's second events: fixed** — docs/journal/2026-12-01-05-purrchena-99fb-s-level-and-potential-her-second-events-are.md
@@ -4571,7 +4571,7 @@ and fixed, three log-check problems and one fixture problem:
   any later cast of hers (her combo's misplaced bomb in 5082, an attack 3
   in af7b), and distinctCasts didn't merge casts from one key: 3 casts in
   5082, 4 in af7b, 14 sheep each. Now an ultimate isn't cast again within
-  its action (logcasts.ts `sameUltimate`, and distinctCasts merges an
+  its action (joins.ts `sameUltimateRule`, and distinctCasts merges an
   ultimate's casts from one key).
 - *Her combo's bomb split from its projectile across time stops* (5082:
   6.4 s apart across Yvonne's ultimate and her own; 9c6e: two bombs at one

@@ -593,6 +593,16 @@ targets.ts):
   whatever its value (9c6e 54.63 s: Barrage Array ticks on two Wanderers,
   554 and 785). `zmdlogs casts --choices` names the rule of each twin
   (`batch` with its targets, `later`, `value`, `used`, `time`).
+- **Whether a landing joins its key's running cast** (the placement's
+  join rules, joins.ts `JOIN_RULES`, round 42): a list in order, the
+  first that holds taking it (`same ultimate`, `channel`, `cooldown`,
+  `cooling`, `own uncuttable`, `remainder`), each a named list of
+  conditions as the twin rules are; PlacedJoin.rule names it (`by` its
+  window where it has none of its own). A cast that opened records the
+  channel's failed conditions (NotJoined.failed), and with `zmdlogs casts
+  --choices` each other rule within its reach and its failed conditions
+  ("other rules: …"). A new join rule is an entry there, its place in the
+  order its negation of the rules before it.
 - **Which target a logged hit is on**, in time order: two logged hits that
   one replay landing stands for (one hit's key at one ms, twice in the log)
   are on two targets while there are targets for both; a capped hit kills

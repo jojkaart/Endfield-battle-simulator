@@ -71,7 +71,9 @@ export function slowDown(ctx: TimelineContext, st: TimelineState, caster: string
     };
     // Frames of its own ultimate's time stop, which another's stop or slow-down doesn't take from it (9a8097fcf351: Si's
     // combo slow-down from 1034 inside Rossi's stop, 992 to 1049, held her ultimate's crit buff, due at its frame 58, to
-    // 1066, while the log has her stabs from 1055 crit at ×2.9 with it).
+    // 1066, while the log has her stabs from 1055 crit at ×2.9 with it). The own-stop rule, which the log placement's
+    // heldStart and inTurnStart don't take (they walk a start back through every other stop): packages/logs logcasts.ts
+    // heldStart's `own` (its doc names the disagreement; tests/placement-cases.test.ts "the own-stop rule" pins both).
     const ownStop = (who: string | null, f: number) => who !== null && s.slowdowns.some((x) => x.ultimate && x.exempt === who && f >= x.start && f < x.start + x.scales.length);
     // The frames it takes from one, and the first it takes: an operator its own ultimate's stop still covers is held only
     // from that stop's end, so what's due right then comes on time (dbaee23b801d: Liino's Cosmovoice at her ultimate's

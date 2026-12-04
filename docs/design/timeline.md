@@ -295,7 +295,11 @@ returns `slowDown(…)` on the settled state), so a `world` hit the cast schedul
 a hit on her clock isn't. A combo's ignore list in the data (an entity she spawned: Typhoeus's Barrage Array) isn't
 read: the array starts after the slow-down anyway. The log tools' world time takes the same out
 (`zmdlogs worldtime <fixture> <a> <b> --holds --without <op>`; `--series <event>` per tick chain: packages/logs
-replayclock.ts, worldclockview.ts). Tests: tests/clock-table.test.ts (the table's rows on one synthetic state, each
+replayclock.ts, worldclockview.ts). The log placement doesn't take the operator row's "inside her own ultimate's
+stop, only from its end": its heldStart (a cast's held start, the in-turn move) walks a start back through every frame
+of every other stop (round 42, the round-41-si-record report point 3: heldStart's `own` gives the timeline's answer,
+no caller passes it; tests/placement-cases.test.ts "the own-stop rule" pins both at dbae and the in-turn moves at e82d,
+fc63, 1d91; one rule for both moves the placement, an accuracy change). Tests: tests/clock-table.test.ts (the table's rows on one synthetic state, each
 hold made by its own function: a changed rule fails a named cell; round 23), tests/world-from-launch.test.ts,
 tests/world-clock-hits.test.ts, tests/world-clock.test.ts.
 
@@ -581,6 +585,30 @@ team) come in team order too. No example depends on it:
 `tests/team-order.test.ts` runs every example under every order of its
 team (with expected and rolled crits) and requires the same hits, Si's
 examples aside.
+
+### A landing's phases
+
+Round 42 (the round-41-several-targets report point 1: a per-target fact
+took an hour of reading landing.ts landHit's implicit order). One kit
+hit's landing runs, in order: its cast's SP; its first target swapped in
+(TimelineScenario.landingTargets); whether it happens (`KitHit.if`, a
+branch); its applications (`applyPhase(false)`) and the before-damage
+triggers on them (`inflictionApplied` first); its stacks, before-damage
+buffs and their triggers, before-damage SP; a Lift / Knock Down /
+Crush's own damage (`status-hit-order`); its damage, recorded in
+TimelineState.hits from here on (`addHits`: the recording buffs count it
+now); the after-damage applications and their before-damage triggers;
+after-damage buffs, used-up stacks, SP, energy; the statuses' record;
+its other targets (`landOnOthers`: both phases on each, their triggers
+there, each target's facts a `TargetLanding` joined to the record by its
+index, `withOtherTargets`); Stagger; a delayed hit's damage scheduled
+(`PendingHit.deferred`, with each other target's consumption); then every
+other trigger on its events. The other targets come after the first
+target's late phase because their applications read the buffs and stacks
+it left; a per-target fact (damage.ts `TARGET_SITUATION_KEYS`: the
+enemy's statuses, what the hit consumed, Stagger and HP once the engine
+keeps them per target) is a field of `TargetLanding`, which the log
+check applies in one place (enginecheck.ts `atTargetSituation`).
 
 ## Output: Result
 

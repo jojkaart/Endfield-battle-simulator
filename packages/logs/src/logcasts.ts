@@ -14,6 +14,7 @@ import { batchTargets, DEFAULT_AT_ONCE, readsTargets, type BatchHit } from "./ta
 import { fixtureData } from "./fixturedata.ts";
 import { triggerValueHits, valueFirings } from "./valuefirings.ts";
 import { alikeValue, critFree, twinMiss, twinRule, usedUp, type BatchPlace, type TwinContext, type TwinMiss } from "./twins.ts";
+import { channelRule, joinFailed, joinMiss, joinRule, type JoinContext, type JoinRuleId } from "./joins.ts";
 
 /**
  * A logged cast whose next landing comes later than the key's landings span
@@ -156,20 +157,36 @@ export function heldMs(from: number, to: number, stops: readonly TimeStop[]): nu
  * Where a cast started whose landing at kit frame `frame` is logged at `t` ms, if other casts' time stops held it:
  * `frame` frames of the world's time before it, each frame a stop covers counting at its lowest scale (worldMs's
  * inverse). Without a stop between, `t` less the frame.
+ *
+ * The own-stop rule (round 42, the round-41-si-record report point 3; docs/design/timeline.md "Which clock each hold
+ * holds", the operator's row): the timeline runs an ultimate's own time stop on its caster's clock, which another's
+ * covering stop or slow-down doesn't hold (clock.ts slowDown's `ownStop`: she is held only from her stop's end); the
+ * placement walks back through every frame of every stop it is given (`own` absent: every caller today). With `own`,
+ * the cast's own stop (its kit frames, SkillTiming.slowdowns of an ultimate), the walk takes the timeline's rule: a
+ * frame at which the cast is inside its own stop counts whole, whatever covers it. The two answers differ where another
+ * stop covers the cast's own (tests/placement-cases.test.ts "the own-stop rule" pins both and the logs where they do:
+ * dbae, e82d, fc63, 1d91); one rule for both moves the placement (docs/tried/2026-12-04-ultimate-event-press-over-hit.diff:
+ * reading Xaihi's dbae ultimate at its stop's end walked Liino's start back through it), so the unification is an
+ * accuracy change, measured, not a move.
  */
-export function heldStart(t: number, frame: number, stops: readonly TimeStop[]): number {
+export function heldStart(t: number, frame: number, stops: readonly TimeStop[], own?: readonly { readonly from: number; readonly length: number }[]): number {
   const plain = t - msOf(frame);
   if (frame <= 0) return plain;
   const b = Math.round((t * FPS) / 1000);
   if (!stops.some((s) => s.start < b && s.start + s.scales.length > Math.round((plain * FPS) / 1000))) return plain;
   const reach = frame + stops.reduce((n, s) => n + s.scales.length, 0);
   const relevant = stops.filter((s) => s.start < b && s.start + s.scales.length > b - reach);
+  // The cast's own kit frame at a step of the walk: the one before the landing's, less the world time walked so far.
+  const inOwn = (world: number) => {
+    const kit = Math.ceil(frame - world - 1e-9) - 1;
+    return own?.some((x) => kit >= x.from && kit < x.from + x.length) ?? false;
+  };
   let world = 0;
   let n = 0;
   while (world < frame - 1e-9 && n < reach) {
     const f = b - 1 - n;
     let rate = 1;
-    for (const s of relevant) if (f >= s.start && f < s.start + s.scales.length) rate = Math.min(rate, s.scales[f - s.start] as number);
+    if (!own || !inOwn(world)) for (const s of relevant) if (f >= s.start && f < s.start + s.scales.length) rate = Math.min(rate, s.scales[f - s.start] as number);
     world += rate;
     n++;
   }
@@ -655,7 +672,14 @@ export interface NotJoined {
   /** The running cast's slot it would have taken (its index) of how many. */
   readonly slot: number;
   readonly slots: number;
+  /** The channel's join rule's failed conditions (joins.ts channelRule), in words. */
   readonly failed: readonly string[];
+  /**
+   * Each other join rule within its reach (joins.ts joinMiss: the running cast an ultimate, a combo, a battle skill with
+   * uncuttable frames, a detached series) and its failed conditions; only in a placement asked to explain
+   * (`zmdlogs casts --choices`), never the default.
+   */
+  readonly rules?: readonly { readonly rule: JoinRuleId; readonly failed: readonly string[] }[];
 }
 
 /**
@@ -751,6 +775,11 @@ export interface PlacedTwin {
 export interface PlacedJoin {
   /** `cooldown`: kept on a combo that a newer cast had superseded (or whose channel had ended) because its skill was still cooling down (placeWith's `cooling`). */
   readonly by: "span" | "to come" | "paced" | "same ultimate" | "delayed" | "reach" | "cooldown" | "remainder";
+  /**
+   * The join rule that took it (joins.ts JOIN_RULES: a join to its key's running cast; absent for `delayed` and
+   * `reach`, stage 4's): `by` is its window where the rule has none of its own (`cooling`, `own uncuttable`, `channel`).
+   */
+  readonly rule?: JoinRuleId;
   readonly elapsed: number;
   readonly due?: number;
   /**
@@ -1151,7 +1180,7 @@ export function placeHits(data: GameData, fx: LogFixture, assume?: Readings, opt
   return placementPasses(data, fx, assume, options).placed;
 }
 
-/** What a placement records beyond its decisions: `explainTwins`, each hit's twin miss (PlacedHit.twinMiss). */
+/** What a placement records beyond its decisions: `explainTwins`, each hit's twin miss (PlacedHit.twinMiss) and a cast's other join rules (NotJoined.rules). */
 export interface PlacementOptions {
   readonly explainTwins?: boolean;
 }
@@ -1585,69 +1614,63 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
           }
           if (explain) missed = twinMiss(x, held);
         }
-        // An ultimate isn't cast again within its own action: a landing of its key within the skill's duration is the same
-        // cast's while it has landings to come, whatever the operator did since (5082ceaffad1: Ardelia's sheep, which fly
-        // at random, so off their slots' frames, made three casts from 41880 to 45866 ms, around her combo's bomb;
-        // af7b7f865906: five sheep, four casts, around her attack 3 at 59.7 s).
-        const sameUltimate = cur !== undefined && cur.cast.kind === "ultimate" && (cur.slots === null || cur.index + 1 < cur.slots.length) && worldMs(cur.cast.start, h.t, others) <= cur.longest + CAST_SLACK_MS;
         // A series of landings on their way (detached: a field's ticks) goes on at its own pace, however long its pauses
         // made it: the next slot's landing within its gap from the last one's (ON_TIME_MS) is the same cast's
         // (fc63a2001251: Typhoeus's Barrage Array, 18 ticks from 81.47 s, its 18th at 94.26 s after her ultimate's stop,
         // 0.34 s after the 17th, was placed as a combo of its own, whose hovering conversion gave three Hunting Arrows).
         const atSlot = cur?.slots?.[cur.index];
         const paced = cur !== undefined && next !== undefined && atSlot !== undefined && next.hits.every((x) => x.detached) && worldMs(cur.last.t, h.t, others) <= msOf(next.frame - atSlot.frame) + ON_TIME_MS;
-        // A combo isn't pressed again within its cooldown (comboCooldownMs: the data's at the build's level and the
-        // panel's combo scalar, no kit trigger's cut counted): a landing of its key while the operator's last cast of it
-        // has landings of the key to come is that cast's, whatever was placed since, unless the log has a combo press of
-        // the operator's after that cast's last landing (4bfc6f3e84b8 44.55 s: Arclight's combo hits 2 and 3, logged 0.32 s
-        // apart, opened a second combo 0.33 s after the first, its cooldown 2.57 s, once an attack 1 placed inside the
-        // combo's uncuttable frames from a hit batched beside them had superseded it; d4fb 145.02 s: Lifeng's hit_2 the
-        // same after an attack 2). split:cooldown-join
-        // Not past its last slot: a series that goes on there may be the next cast's (docs/tried/2026-11-28-cooling-series.diff:
-        // 9a80's Si combo slashes 7.5 s after the one before, her cooldown cut by her own Proxy's Patronage, which the
-        // placement doesn't run, joined that combo).
-        const cooling = cur !== undefined && cur.cast.kind === "combo" && !used && toCome === true && !pressed && h.t - cur.cast.start < comboCooldownMs(cur.cast.skillId) && !(fx.casts ?? []).some((c) => c.operator === build.operator && c.t > cur.last.t && c.t <= h.t && groups.find((x) => x.id === c.skill)?.kind === "combo"); // split:cooldown-join
-        // A battle skill isn't pressed again inside its own uncuttable frames (SkillTiming.exclusiveFrames: its next
-        // press's window opens after them): a landing of its key that would start a new cast there, while the running
-        // cast has landings of the key to come and no logged press of a skill of its kind came since, is the running
-        // cast's, past its channel's slack too (c28e9ea4f0fe 20.84 s: Tangtang's 5th shot, frame 36 of her 18.82 s battle
-        // skill, 0.84 s of world time after its first behind Arcane's combo stop, opened a second battle skill at frame 34
-        // of the first: 100 SP the team hadn't, four TOPUPs at 22.8-37.1 s, a replay-only Waterspout tail). split:own-uncuttable
+        // The join to the running cast: the first of joins.ts JOIN_RULES that holds (each rule's conditions and cases
+        // there), what it read placeWith's facts above and these.
         const exclusive = cur?.cast.kind === "battle" ? data.skills[cur.cast.skillId]?.timing?.exclusiveFrames : undefined; // split:own-uncuttable
-        const ownUncuttable = cur !== undefined && exclusive !== undefined && head !== undefined && !used && toCome === true && !pressed && worldMs(cur.cast.start, h.t, stops) - msOf(head.frame) < msOf(exclusive); // split:own-uncuttable
-        // A detached series' remainder: a landing of its key that would open a new cast the log shows nothing else of (no
-        // landing of the new cast's own hits of its other keys, those on its operator's timeline: Tangtang's battle-skill
-        // shots), while the running cast has at least as many detached slots to come as the log has landings of the key
-        // within the new cast's span of them, is the series' next. The world held the series longer than the stops the
-        // placement has there (the log's silences, every operator quiet): 62715798beb4 69.16 s, the twelfth Riot Bringer
-        // spout 1.24 s after the eleventh (no logged hit 68.03–69.16 s), made a battle skill at 68.40 s whose shots the log
-        // hasn't, which took her Whirlpool, so her 72.13 s battle skill made two Waterspouts where the log has three;
-        // cb929151487d's 112.28 s battle skill's last 14 spouts, logged at 122.49–124.78 s across Si's, Last Rite's and
-        // her own ultimates (no logged hit 116.63–122.49 s), made one at 121.72 s with five shots the log hasn't.
-        // split:series-remainder
-        const remainder = (): boolean => {
-          if (!cur?.slots || used || pressed) return false;
-          const rest = cur.slots.slice(cur.index + 1);
-          if (rest.length === 0 || !rest.every((x) => x.hits.every((k) => k.detached === true))) return false;
-          if (!fitsNextSlot(cur, h, critFactor, groups.find((x) => x.id === cur.cast.group))) return false;
+        // Why the landing is no detached series' remainder (joins.ts remainderRule), or null: it is one. split:series-remainder
+        const remainderMiss = (c: NonNullable<typeof cur>): string | null => {
+          if (!c.slots || used || pressed) return "no slots, used up or pressed";
+          const rest = c.slots.slice(c.index + 1);
+          if (rest.length === 0 || !rest.every((x) => x.hits.every((k) => k.detached === true))) return "its slots to come not all detached";
+          if (!fitsNextSlot(c, h, critFactor, groups.find((x) => x.id === c.cast.group))) return "its value doesn't fit the next slot's (fitsNextSlot)";
           const o = openChoice();
-          if (o.late || !o.choice) return false;
+          if (o.late || !o.choice) return "no new cast of its own to open (a delayed join)";
           const g = o.choice.g;
           const s = slots(g, h.event);
-          if (!s?.length) return false;
+          if (!s?.length) return "the new cast has no slots of its key";
           const start = h.t - msOf(s[0]?.frame ?? 0);
           const own = g.hits.filter((k) => k.detached !== true && !k.poiseOnly && !k.events.includes(h.event));
-          if (own.length === 0) return false;
+          if (own.length === 0) return "the new cast has no landings of its own on its operator's timeline";
           const ownEnd = Math.max(...own.map((k) => k.latestFrame ?? Math.max(0, ...(landingFrames(k) ?? []))));
           const ownKeys = new Set(own.flatMap((k) => k.events));
-          if (fx.hits.some((x) => x.operator === build.operator && ownKeys.has(x.event) && x.t >= start && x.t <= start + msOf(ownEnd) + CAST_SLACK_MS)) return false;
+          if (fx.hits.some((x) => x.operator === build.operator && ownKeys.has(x.event) && x.t >= start && x.t <= start + msOf(ownEnd) + CAST_SLACK_MS)) return `the log has the new cast's own landings (${g.skillId.replace(/^chr_\d+_[a-z]+_/, "")}@${(start / 1000).toFixed(2)} s)`;
           const reach = msOf((s.at(-1)?.frame ?? 0) - (s[0]?.frame ?? 0)) + CAST_SLACK_MS;
           // The key's logged landings still to place, this one with them (c28e9ea4f0fe 60.14 s: six at one ms).
           const ahead = fx.hits.filter((x) => x.operator === build.operator && x.event === h.event && x.t >= h.t && x.t <= h.t + reach && !placed.has(x)).length;
-          return ahead <= rest.length;
+          return ahead <= rest.length ? null : `${ahead} logged landings of its key ahead, ${rest.length} slots to come`;
         }; // split:series-remainder
-        const seriesRest = cur !== undefined && !sameUltimate && !cooling && !ownUncuttable && !((!superseded || valueKept) && !pressed && !pastChannel && (elapsed <= cur.span + CAST_SLACK_MS || toCome || worldToCome || paced)) && remainder(); // split:series-remainder
-        if (cur && !used && (sameUltimate || cooling || ownUncuttable || seriesRest || ((!superseded || valueKept) && !pressed && !pastChannel && (elapsed <= cur.span + CAST_SLACK_MS || toCome || worldToCome || paced)))) { // split:channel-end
+        const joining: JoinContext | null = !cur ? null : {
+          h,
+          cur,
+          elapsed,
+          superseded,
+          valueKept,
+          pressed,
+          pastChannel,
+          toCome: toCome === true,
+          worldToCome,
+          paced,
+          fromStart: () => worldMs(cur.cast.start, h.t, others),
+          comboCooldown: () => comboCooldownMs(cur.cast.skillId), // split:cooldown-join
+          comboPressedSince: () => (fx.casts ?? []).some((c) => c.operator === build.operator && c.t > cur.last.t && c.t <= h.t && groups.find((x) => x.id === c.skill)?.kind === "combo"), // split:cooldown-join
+          uncuttable: exclusive !== undefined && head !== undefined ? msOf(exclusive) : undefined, // split:own-uncuttable
+          intoAction: () => worldMs(cur.cast.start, h.t, stops) - msOf(head?.frame ?? 0), // split:own-uncuttable
+          remainder: () => remainderMiss(cur),
+          supersededWords: () => {
+            const n = [...opened.values()].flat().filter((c) => since(c) && (!rekeyed || candidates.some((x) => x.id === c.group))).sort((a, b) => a.start - b.start)[0];
+            const by = n ? ` (${n.skillId.replace(/^chr_\d+_[a-z]+_/, "")}@${(n.start / 1000).toFixed(2)} s)` : "";
+            return rekeyed ? `superseded: a newer cast of a skill with its key started${by}, overdue though on its way (rekeyed)` : `superseded: a newer cast of the operator's started${by}, the landing neither at its next slot's frame (onTime) nor on its way${starts !== null && next !== undefined ? ", nor kept by its value (keptByValue)" : ""}`;
+          },
+          windowWords: () => `not within its landings' span (elapsed ${elapsed} ms > span ${cur.span} + ${CAST_SLACK_MS} ms slack) nor to come (${entityLate ? "every landing to come an entity's, late on the world's clock (entityLate)" : `${entityElapsed !== elapsed ? "entity elapsed" : "elapsed"} ${entityElapsed} ms > the skill's whole action ${cur.longest} + ${CAST_SLACK_MS} ms slack`}; elapsed holds only the other operators' stops, her own run on${entityElapsed !== elapsed ? ", entity elapsed her own ultimate's too" : ""})${next?.hits.every((x) => x.detached) ? ", nor paced (its next slot's gap)" : ""}`,
+        };
+        const join = joining && !used ? joinRule(joining) : null;
+        if (cur && join) { // split:channel-end
           cur.index++;
           cur.last = h;
           const s = cur.slots;
@@ -1655,7 +1678,7 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
           // The decision's inputs, recorded only (round 28): which newer cast superseded it, how overdue, on its way.
           const newer = superseded ? [...opened.values()].flat().filter(since).sort((a, b) => a.start - b.start)[0] : undefined;
           const inputs = { ...(newer ? { superseded: { skillId: newer.skillId, start: newer.start } } : {}), ...(overdue && next && head ? { overdue: elapsed - msOf(next.frame - head.frame) } : {}), ...(onItsWay ? { onItsWay: true as const } : {}) };
-          const joined: PlacedJoin = { by: sameUltimate ? "same ultimate" : cooling && (superseded || pastChannel) && !valueKept ? "cooldown" : seriesRest ? "remainder" : elapsed <= cur.span + CAST_SLACK_MS ? "span" : toCome ? "to come" : "paced", elapsed, ...(slot && head ? { due: msOf(slot.frame - head.frame) } : {}), ...(valueKept && !sameUltimate ? { value: true as const } : {}), ...inputs }; // split:value-bounds
+          const joined: PlacedJoin = { by: join.by, rule: join.rule, elapsed, ...(slot && head ? { due: msOf(slot.frame - head.frame) } : {}), ...(valueKept && join.rule !== "same ultimate" ? { value: true as const } : {}), ...inputs }; // split:value-bounds
           placed.set(h, { cast: cur.cast, index: cur.index, hits: slot ? slot.hits : allHits(candidates, h.event), ...(slot ? { frame: slot.frame, ...(slot.at ? { at: slot.at } : {}) } : {}), joined, ...(missed ? { twinMiss: missed } : {}) });
           continue;
         }
@@ -1697,18 +1720,9 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
                 longest: cur.longest,
                 slot: cur.index + 1,
                 slots: cur.slots.length,
-                failed: [
-                  ...(superseded && !valueKept
-                    ? [(() => {
-                        const n = [...opened.values()].flat().filter((c) => since(c) && (!rekeyed || candidates.some((x) => x.id === c.group))).sort((a, b) => a.start - b.start)[0];
-                        const by = n ? ` (${n.skillId.replace(/^chr_\d+_[a-z]+_/, "")}@${(n.start / 1000).toFixed(2)} s)` : "";
-                        return rekeyed ? `superseded: a newer cast of a skill with its key started${by}, overdue though on its way (rekeyed)` : `superseded: a newer cast of the operator's started${by}, the landing neither at its next slot's frame (onTime) nor on its way${starts !== null && next !== undefined ? ", nor kept by its value (keptByValue)" : ""}`;
-                      })()]
-                    : []),
-                  ...(pressed ? ["pressed: a logged press of a skill of its kind since its first landing (its next slot a variant's)"] : []),
-                  ...(pastChannel ? ["past its channel's end (pastChannel)"] : []),
-                  ...(!(elapsed <= cur.span + CAST_SLACK_MS || toCome || worldToCome || paced) ? [`not within its landings' span (elapsed ${elapsed} ms > span ${cur.span} + ${CAST_SLACK_MS} ms slack) nor to come (${entityLate ? "every landing to come an entity's, late on the world's clock (entityLate)" : `${entityElapsed !== elapsed ? "entity elapsed" : "elapsed"} ${entityElapsed} ms > the skill's whole action ${cur.longest} + ${CAST_SLACK_MS} ms slack`}; elapsed holds only the other operators' stops, her own run on${entityElapsed !== elapsed ? ", entity elapsed her own ultimate's too" : ""})${next?.hits.every((x) => x.detached) ? ", nor paced (its next slot's gap)" : ""}`] : []),
-                ],
+                failed: joinFailed(channelRule, joining as JoinContext),
+                // In a placement asked to explain (`casts --choices`): each other join rule within its reach, its failed conditions.
+                ...((rules) => (rules.length ? { rules } : {}))(explain ? joinMiss(joining as JoinContext) : []),
               }
             : null;
         const cast: LoggedCast = joined ?? { operator: build.operator, key: h.event, group: g.id, skillId: g.skillId, kind: g.kind, ...(jumped ? { start: jumped.start } : startFor(g, h, first)), ...(g.anchor ? { anchor: g.anchor } : {}), ...(chosen ? { chosen } : {}), ...(paths.length ? { paths } : {}), ...(pastChannel && cur ? { pastChannel: { cast: cur.cast.start, elapsed: channelElapsed, end: channelEnd, by: pastSlack ? ("slack" as const) : ("press" as const) } } : {}), ...(notJoined ? { notJoined } : {}) }; // split:channel-end
