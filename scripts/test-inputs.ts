@@ -1,0 +1,514 @@
+// What each test file reads, at a commit: its import closure resolved name by name through the barrels, the inputs
+// every test shares and the folders its code names in path literals, hashed into one key per test file (round 36, the
+// lead's lock theme: round 38's agents ran premerge's suites 34 times in a day, most again after a merge of main that
+// changed nothing a file reads, and `npx vitest related` over a packages/logs change picked most of the suite: every
+// test reaches every logs module through @efsim/logs' index.ts).
+//
+// - The closure: a file's static imports, re-exports, `import("…")` and "./x.ts" literals (a worker), relative or
+//   @efsim/* (the packages' exports). A named import is followed to the file that declares the name (through `export
+//   *` and `export { a } from` chains), so a test importing `hitsReport` from @efsim/logs reaches reports.ts and what
+//   it imports, not the other forty modules index.ts re-exports; `import * as`, a default or a side-effect import
+//   reaches the whole file. Type-only imports are left out (vitest strips them). Every test file's closure starts with
+//   the suites' setup file (tests/setup-shared-data.ts) and the vitest configs.
+// - Shared inputs (every key): package-lock.json, package.json, tsconfig.json, the data gitlinks (data/: the game data
+//   every load reads), and every file under packages/, tests/ and scripts/ that isn't TypeScript (tables, configs,
+//   tests/slow/pending-costs.json), tests/snapshots/ aside.
+// - Folders a file reads at run time: a path-like string literal of the closure (no spaces: "docs", "docs/x.md",
+//   `${ROOT}/fixtures/…`, join(ROOT, "tests", "snapshots")) naming a top-level folder (docs, fixtures, examples,
+//   schemas, scripts, tools, reference, .github) or tests/snapshots adds that folder's git tree id; "docs" also adds
+//   the top-level *.md files. A prose message citing "docs/x.md" has spaces and adds nothing. fixtures/ enters as one
+//   tree id: nothing under it is listed or read here.
+//
+// A key the same at two commits means the file's inputs are the same as far as these rules see: premerge and
+// verify-at keep each passed file's key (testFilePassesFile) and run only the files whose key has no pass
+// (premerge.ts runStep), so after a merge of main the files that reach neither side's change, or one side's only
+// (that side's premerge passed them), aren't run again. What the rules can't see (a path built at run time from
+// pieces, git history, the environment) is why --no-reuse exists; the default suite's isolate: false shares only the
+// frozen game data between files.
+//
+// Usage: node scripts/test-inputs.ts --related <file…> [--at <ref>] [--files-only]
+//          the test files (both suites) whose closure reaches one of the files (name by name: a narrower `vitest
+//          related`), with the count `vitest related` would take (barrels as whole files); then the command to run them
+//        node scripts/test-inputs.ts --changed <refA> <refB> [--suite test|logs]
+//          the test files whose key differs between two commits (what premerge at refB runs again after a pass at
+//          refA), with the reasons by kind (closure, shared, folder)
+//        node scripts/test-inputs.ts --keys [--at <ref>] [--suite test|logs]   each test file's key (JSON lines)
+
+import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, appendFileSync } from "node:fs";
+import { dirname, join, posix, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
+import { printHelp } from "./usage.ts";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+/** The two vitest suites' files (vitest.config.ts, vitest.logs.config.ts: tests/test-inputs.test.ts checks the patterns). */
+export const SUITES = {
+  test: { include: [/^packages\/[^/]+\/test\/.*\.test\.ts$/, /^tests\/.*\.test\.ts$/], exclude: [/^tests\/slow\//] },
+  logs: { include: [/^tests\/slow\/.*\.test\.ts$/], exclude: [] },
+} as const;
+export type SuiteName = keyof typeof SUITES;
+
+/** Files in every test file's closure: the setup file and what configures vitest. */
+const ALWAYS = ["tests/setup-shared-data.ts", "vitest.config.ts", "vitest.logs.config.ts", "vitest.shared.ts"];
+/** Shared inputs read by every test (blobs at the top). */
+const SHARED_TOP = ["package-lock.json", "package.json", "tsconfig.json"];
+/** The folders a path literal may name, beside tests/snapshots. */
+const FOLDERS = ["docs", "fixtures", "examples", "schemas", "scripts", "tools", "reference", ".github", "tests/snapshots"];
+
+export interface Tree {
+  readonly commit: string;
+  /** Path → blob id of every file under packages/, tests/, scripts/ and the top-level files. */
+  readonly blobs: ReadonlyMap<string, string>;
+  /** Top-level folder (and tests/snapshots) → tree id. */
+  readonly folders: ReadonlyMap<string, string>;
+  /** The .ts files' texts by path. */
+  readonly text: (path: string) => string;
+  /** A file's blob id anywhere in the commit (git rev-parse <commit>:<path>), or "none". */
+  readonly blobOf: (path: string) => string;
+}
+
+const git = (args: readonly string[], cwd = ROOT) => execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: 256 << 20 });
+
+/** A commit's files as test-inputs reads them (never a listing of fixtures/: one tree id). */
+export function treeAt(ref: string, cwd = ROOT): Tree {
+  const commit = git(["rev-parse", "--verify", `${ref}^{commit}`], cwd).trim();
+  const blobs = new Map<string, string>();
+  const folders = new Map<string, string>();
+  for (const line of git(["ls-tree", "-z", commit], cwd).split("\0")) {
+    const m = /^\d+ (\w+) (\w+)\t(.+)$/.exec(line);
+    if (!m) continue;
+    const [, type, id, path] = m as unknown as [string, string, string, string];
+    if (type === "blob") blobs.set(path, id);
+    else folders.set(path, id);
+  }
+  for (const line of git(["ls-tree", "-r", "-z", commit, "--", "packages", "tests", "scripts", "data"], cwd).split("\0")) {
+    const m = /^\d+ (\w+) (\w+)\t(.+)$/.exec(line);
+    if (m) blobs.set(m[3] as string, m[2] as string);
+  }
+  const snap = spawnSync("git", ["rev-parse", `${commit}:tests/snapshots`], { cwd, encoding: "utf8" });
+  if (snap.status === 0) folders.set("tests/snapshots", snap.stdout.trim());
+  const ids = [...blobs].filter(([p]) => p.endsWith(".ts")).map(([, id]) => id);
+  const texts = new Map<string, string>();
+  if (ids.length) {
+    const out = execFileSync("git", ["cat-file", "--batch"], { cwd, input: ids.join("\n") + "\n", maxBuffer: 512 << 20 });
+    let at = 0;
+    while (at < out.length) {
+      const nl = out.indexOf(10, at);
+      const [id, , size] = out.subarray(at, nl).toString("utf8").split(" ");
+      const n = Number(size);
+      texts.set(id as string, out.subarray(nl + 1, nl + 1 + n).toString("utf8"));
+      at = nl + 1 + n + 1;
+    }
+  }
+  const looked = new Map<string, string>();
+  const blobOf = (p: string) => {
+    const known = blobs.get(p) ?? looked.get(p);
+    if (known) return known;
+    const r = spawnSync("git", ["rev-parse", "--verify", "--quiet", `${commit}:${p}`], { cwd, encoding: "utf8" });
+    const id = r.status === 0 ? r.stdout.trim() : "none";
+    looked.set(p, id);
+    return id;
+  };
+  return { commit, blobs, folders, text: (p) => texts.get(blobs.get(p) ?? "") ?? "", blobOf };
+}
+
+interface ModuleInfo {
+  /** Names declared here (exported or not). */
+  readonly declared: Set<string>;
+  /** Exported name → local name (export { a as b }, export default x). */
+  readonly exportedLocal: Map<string, string>;
+  /** Local import binding → the module it comes from and the name there ("*": the whole module). */
+  readonly bindings: Map<string, { readonly from: string; readonly name: string }>;
+  /** export { a as b } from "x": b → [x, a]. */
+  readonly reexports: Map<string, { readonly from: string; readonly name: string }>;
+  /** export * from "x". */
+  readonly stars: string[];
+  /** What this file needs at run time: [module, name | "*"]. */
+  readonly needs: { readonly from: string; readonly name: string }[];
+  /** Path-like string literals. */
+  readonly literals: string[];
+}
+
+const pathLike = (s: string) => s.length > 0 && s.length < 200 && /^[\w.\-/${}@]+$/.test(s);
+
+function parseModule(path: string, text: string): ModuleInfo {
+  const sf = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
+  const info: ModuleInfo = { declared: new Set(), exportedLocal: new Map(), bindings: new Map(), reexports: new Map(), stars: [], needs: [], literals: [] };
+  const exported = (n: ts.Node) => ts.canHaveModifiers(n) && (ts.getModifiers(n) ?? []).some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
+  const isDefault = (n: ts.Node) => ts.canHaveModifiers(n) && (ts.getModifiers(n) ?? []).some((m) => m.kind === ts.SyntaxKind.DefaultKeyword);
+  for (const s of sf.statements) {
+    if (ts.isImportDeclaration(s) && ts.isStringLiteral(s.moduleSpecifier)) {
+      const from = s.moduleSpecifier.text;
+      const c = s.importClause;
+      if (!c) {
+        info.needs.push({ from, name: "*" });
+        continue;
+      }
+      if (c.isTypeOnly) continue;
+      if (c.name) {
+        info.bindings.set(c.name.text, { from, name: "default" });
+        info.needs.push({ from, name: "default" });
+      }
+      const nb = c.namedBindings;
+      if (nb && ts.isNamespaceImport(nb)) {
+        info.bindings.set(nb.name.text, { from, name: "*" });
+        info.needs.push({ from, name: "*" });
+      } else if (nb) {
+        for (const e of nb.elements) {
+          if (e.isTypeOnly) continue;
+          const name = (e.propertyName ?? e.name).text;
+          info.bindings.set(e.name.text, { from, name });
+          info.needs.push({ from, name });
+        }
+      }
+    } else if (ts.isExportDeclaration(s)) {
+      if (s.isTypeOnly) continue;
+      const from = s.moduleSpecifier && ts.isStringLiteral(s.moduleSpecifier) ? s.moduleSpecifier.text : undefined;
+      if (!s.exportClause) {
+        if (from) info.stars.push(from);
+      } else if (ts.isNamespaceExport(s.exportClause)) {
+        if (from) info.reexports.set(s.exportClause.name.text, { from, name: "*" });
+      } else {
+        for (const e of s.exportClause.elements) {
+          if (e.isTypeOnly) continue;
+          const local = (e.propertyName ?? e.name).text;
+          if (from) info.reexports.set(e.name.text, { from, name: local });
+          else info.exportedLocal.set(e.name.text, local);
+        }
+      }
+    } else if (ts.isExportAssignment(s)) {
+      if (ts.isIdentifier(s.expression)) info.exportedLocal.set("default", s.expression.text);
+      else info.declared.add("default");
+    } else {
+      const names: string[] = [];
+      if ((ts.isFunctionDeclaration(s) || ts.isClassDeclaration(s) || ts.isEnumDeclaration(s)) && s.name) names.push(s.name.text);
+      else if (ts.isVariableStatement(s)) {
+        const walk = (b: ts.BindingName) => {
+          if (ts.isIdentifier(b)) names.push(b.text);
+          else for (const el of b.elements) if (!ts.isOmittedExpression(el)) walk(el.name);
+        };
+        for (const d of s.declarationList.declarations) walk(d.name);
+      } else if (ts.isModuleDeclaration(s) && ts.isIdentifier(s.name)) names.push(s.name.text);
+      for (const n of names) info.declared.add(n);
+      if (isDefault(s)) info.declared.add("default");
+      void exported;
+    }
+  }
+  const visit = (n: ts.Node): void => {
+    if (n.parent && (ts.isImportDeclaration(n.parent) || ts.isExportDeclaration(n.parent)) && n.parent.moduleSpecifier === n) {
+      // a module specifier: read as an import above
+    } else if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) {
+      if (pathLike(n.text)) info.literals.push(n.text);
+      if (ts.isCallExpression(n.parent) && n.parent.expression.kind === ts.SyntaxKind.ImportKeyword) info.needs.push({ from: n.text, name: "*" });
+      else if (/^\.\.?\/.*\.ts$/.test(n.text)) info.needs.push({ from: n.text, name: "*" });
+      // A repository path of a module (`node packages/cli/src/main.ts`, `["scripts/x.ts"]`): the CLI or script it runs.
+      else if (/^(packages|scripts|tests)\/[\w./-]*\.ts$/.test(n.text)) info.needs.push({ from: `@root/${n.text}`, name: "*" });
+    } else if (ts.isTemplateExpression(n)) {
+      const parts = [n.head.text, ...n.templateSpans.map((x) => x.literal.text)];
+      for (const p of parts) if (pathLike(p)) info.literals.push(p);
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  return info;
+}
+
+/** The packages' import names → files (packages/<p>/package.json exports). */
+function packageEntries(tree: Tree): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const [p] of tree.blobs) {
+    const m = /^packages\/([^/]+)\/package\.json$/.exec(p);
+    if (!m) continue;
+    let pkg: { name?: string; exports?: string | Record<string, string> };
+    try {
+      pkg = JSON.parse(git(["cat-file", "blob", tree.blobs.get(p) as string])) as typeof pkg;
+    } catch {
+      continue;
+    }
+    const exp = typeof pkg.exports === "string" ? { ".": pkg.exports } : (pkg.exports ?? {});
+    for (const [sub, file] of Object.entries(exp)) out.set(posix.join(pkg.name ?? `@efsim/${m[1]}`, sub), posix.join(`packages/${m[1]}`, file));
+  }
+  return out;
+}
+
+/** The import graph of a tree, name by name through re-exports. */
+export class ImportGraph {
+  private readonly mods = new Map<string, ModuleInfo>();
+  private readonly entries: Map<string, string>;
+  readonly tree: Tree;
+  constructor(tree: Tree) {
+    this.tree = tree;
+    this.entries = packageEntries(tree);
+  }
+  has(path: string): boolean {
+    return this.tree.blobs.has(path) || ALWAYS.includes(path);
+  }
+  info(path: string): ModuleInfo {
+    let m = this.mods.get(path);
+    if (!m) {
+      m = parseModule(path, this.tree.text(path));
+      this.mods.set(path, m);
+    }
+    return m;
+  }
+  /** A specifier from a file → a file of the tree, or undefined (outside: node_modules, node:). */
+  resolve(from: string, spec: string): string | undefined {
+    if (spec.startsWith("@root/")) return this.tree.blobs.has(spec.slice(6)) ? spec.slice(6) : undefined;
+    if (spec.startsWith(".")) {
+      const base = posix.normalize(posix.join(posix.dirname(from), spec));
+      for (const c of [base, base.replace(/\.js$/, ".ts"), `${base}.ts`, `${base}/index.ts`]) if (this.tree.blobs.has(c) && c.endsWith(".ts")) return c;
+      return undefined;
+    }
+    return this.entries.get(spec);
+  }
+  /** The files that declare `name` as `file` exports it (the file itself when it can't be followed). */
+  declaring(file: string, name: string): string[] {
+    return this.find(file, name, new Set()) ?? [file];
+  }
+  /** declaring's search: null where `file` doesn't export `name` (a star's other modules). */
+  private find(file: string, name: string, seen: Set<string>): string[] | null {
+    const key = `${file}\0${name}`;
+    if (seen.has(key)) return null;
+    seen.add(key);
+    if (name === "*") return [file];
+    const m = this.info(file);
+    const local = m.exportedLocal.get(name) ?? name;
+    const b = m.bindings.get(local);
+    const follow = (to: string | undefined, there: string) => (to ? (there === "*" ? [to] : (this.find(to, there, seen) ?? [to])) : []);
+    if (b && !m.declared.has(local) && m.exportedLocal.has(name)) return follow(this.resolve(file, b.from), b.name);
+    if (m.declared.has(local)) return [file];
+    const re = m.reexports.get(name);
+    if (re) return follow(this.resolve(file, re.from), re.name);
+    let found: string[] | null = null;
+    for (const s of m.stars) {
+      const to = this.resolve(file, s);
+      const there = to ? this.find(to, name, seen) : null;
+      if (there) found = [...(found ?? []), ...there];
+    }
+    return found;
+  }
+  /** The files a file needs at run time, one step (names followed to their declaring files). */
+  deps(file: string, named = true): string[] {
+    const m = this.info(file);
+    const out = new Set<string>();
+    for (const n of m.needs) {
+      const to = this.resolve(file, n.from);
+      if (!to) continue;
+      if (!named) out.add(to);
+      else for (const d of this.declaring(to, n.name)) out.add(d);
+    }
+    // A file in the closure runs its own re-exports' modules too (a barrel is in a named closure only when something
+    // imports it whole or a name couldn't be followed past it).
+    for (const from of [...m.stars, ...[...m.reexports.values()].map((r) => r.from)]) {
+      const to = this.resolve(file, from);
+      if (to) out.add(to);
+    }
+    return [...out];
+  }
+  /** Every file a test file reaches (itself and ALWAYS included); `named` false: barrels as whole files (vitest's view). */
+  closure(file: string, named = true): Set<string> {
+    const seen = new Set<string>();
+    const todo = [file, ...ALWAYS.filter((f) => this.tree.blobs.has(f))];
+    while (todo.length) {
+      const f = todo.pop() as string;
+      if (seen.has(f)) continue;
+      seen.add(f);
+      for (const d of this.deps(f, named)) if (!seen.has(d)) todo.push(d);
+    }
+    return seen;
+  }
+  /** The folders a set of files names in path literals. */
+  folders(files: Iterable<string>): string[] {
+    const named = new Set<string>();
+    for (const f of files) {
+      for (const lit of this.info(f).literals) {
+        if (/\.ts$/.test(lit) && (this.resolve(f, lit) ?? this.resolve(f, `@root/${lit}`))) continue;
+        for (const folder of FOLDERS) {
+          const last = folder.split("/").pop() as string;
+          if (lit.startsWith(`${folder}/`)) {
+            // One file named whole ("docs/accuracy.md"): that file, not its folder.
+            const rest = lit.slice(folder.length + 1);
+            named.add(!rest.includes("$") && /\.\w+$/.test(rest) ? lit : folder);
+          } else if (lit === last || lit === folder || lit.includes(`/${folder}/`) || lit.endsWith(`/${folder}`) || (folder.includes("/") && lit.includes(folder))) named.add(folder);
+        }
+      }
+    }
+    return [...named].sort();
+  }
+}
+
+/** The test files of a suite (both when none named). */
+export function suiteFiles(tree: Tree, suite?: SuiteName): string[] {
+  const suites = suite ? [SUITES[suite]] : Object.values(SUITES);
+  return [...tree.blobs.keys()].filter((p) => suites.some((s) => s.include.some((r) => r.test(p)) && !s.exclude.some((r) => r.test(p)))).sort();
+}
+
+export interface InputKey {
+  readonly file: string;
+  readonly key: string;
+  /** The closure's files with their blobs, the folders read and the shared inputs (for --changed's reasons). */
+  readonly closure: readonly string[];
+  readonly folders: readonly string[];
+}
+
+/** Every shared input as path:id lines. */
+function sharedLines(tree: Tree): string[] {
+  const lines: string[] = [];
+  for (const p of SHARED_TOP) if (tree.blobs.has(p)) lines.push(`${p}:${tree.blobs.get(p)}`);
+  for (const [p, id] of tree.blobs) {
+    if (p.startsWith("data/")) lines.push(`${p}:${id}`);
+    else if (/^(packages|tests|scripts)\//.test(p) && !p.endsWith(".ts") && !p.startsWith("tests/snapshots/")) lines.push(`${p}:${id}`);
+  }
+  return lines.sort();
+}
+
+/** Each test file's key at a tree. */
+export function inputKeys(tree: Tree, files: readonly string[], graph = new ImportGraph(tree), leftOut: readonly string[] = []): InputKey[] {
+  const shared = sharedLines(tree);
+  const md = [...tree.blobs].filter(([p]) => !p.includes("/") && p.endsWith(".md")).map(([p, id]) => `${p}:${id}`).sort();
+  return files.map((file) => {
+    const closure = [...graph.closure(file)].sort();
+    // A folder (its tree id) or one file in it (its blob id); `leftOut`: a run's own outputs (snapshots.ts).
+    const folders = graph.folders(closure).filter((d) => !leftOut.includes(d));
+    const h = createHash("sha256");
+    h.update("test-inputs v1\n");
+    for (const f of closure) h.update(`${f}:${graph.tree.blobs.get(f) ?? "none"}\n`);
+    for (const l of shared) h.update(`shared ${l}\n`);
+    for (const d of folders) {
+      if (tree.folders.has(d) || FOLDERS.includes(d)) h.update(`folder ${d}:${tree.folders.get(d) ?? "none"}\n`);
+      else h.update(`file ${d}:${tree.blobOf(d)}\n`);
+      if (d === "docs") for (const l of md) h.update(`md ${l}\n`);
+    }
+    return { file, key: h.digest("hex").slice(0, 32), closure, folders };
+  });
+}
+
+/** A passed test file at its key (any worktree's premerge or verify-at). */
+export interface FilePass {
+  readonly file: string;
+  readonly key: string;
+  readonly at: number;
+  readonly worktree: string;
+}
+
+/** The file-passes file beside the test lock (every worktree's), or undefined outside git. */
+export function testFilePassesFile(root = ROOT): string | undefined {
+  const r = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: root, encoding: "utf8" });
+  return r.status === 0 ? join(r.stdout.trim(), "efsim-test-file-passes.jsonl") : undefined;
+}
+
+/** The kept passes as file → keys passed. */
+export function readFilePasses(file: string | undefined): Map<string, Map<string, FilePass>> {
+  const out = new Map<string, Map<string, FilePass>>();
+  if (!file || !existsSync(file)) return out;
+  for (const line of readFileSync(file, "utf8").split("\n")) {
+    if (!line) continue;
+    try {
+      const p = JSON.parse(line) as FilePass;
+      if (!out.has(p.file)) out.set(p.file, new Map());
+      (out.get(p.file) as Map<string, FilePass>).set(p.key, p);
+    } catch {
+      // a line being written
+    }
+  }
+  return out;
+}
+
+export function recordFilePasses(file: string | undefined, passes: readonly FilePass[]): void {
+  if (!file || !passes.length) return;
+  try {
+    appendFileSync(file, passes.map((p) => JSON.stringify(p)).join("\n") + "\n");
+  } catch {
+    // only a shortcut for the next run
+  }
+}
+
+/** The test files whose closure reaches one of `changed` (name by name, or barrels whole). */
+export function relatedTests(graph: ImportGraph, tests: readonly string[], changed: readonly string[], named = true): string[] {
+  const set = new Set(changed);
+  return tests.filter((t) => [...graph.closure(t, named)].some((f) => set.has(f)));
+}
+
+/** Why two keys of a file differ: the closure files whose blob changed or that joined/left, the shared inputs, the folders. */
+export function keyReasons(a: InputKey, b: InputKey, ta: Tree, tb: Tree): string[] {
+  const out: string[] = [];
+  const all = new Set([...a.closure, ...b.closure]);
+  for (const f of all) if (ta.blobs.get(f) !== tb.blobs.get(f) || a.closure.includes(f) !== b.closure.includes(f)) out.push(`closure ${f}`);
+  const sa = sharedLines(ta).join("\n");
+  if (sa !== sharedLines(tb).join("\n")) out.push("shared");
+  const id = (t: Tree, d: string) => t.folders.get(d) ?? t.blobOf(d);
+  for (const d of new Set([...a.folders, ...b.folders])) if (id(ta, d) !== id(tb, d) || a.folders.includes(d) !== b.folders.includes(d)) out.push(`folder ${d}`);
+  const md = (t: Tree) => [...t.blobs].filter(([p]) => !p.includes("/") && p.endsWith(".md")).map(([p, x]) => `${p}:${x}`).sort().join("\n");
+  if (b.folders.includes("docs") && md(ta) !== md(tb)) out.push("top-level *.md");
+  return out;
+}
+
+function main(argv: readonly string[]): number {
+  const opt = (name: string) => {
+    const i = argv.indexOf(`--${name}`);
+    return i < 0 ? undefined : argv[i + 1];
+  };
+  const suite = opt("suite") as SuiteName | undefined;
+  if (suite !== undefined && !(suite in SUITES)) throw new Error("--suite takes test or logs");
+  if (argv.includes("--related")) {
+    const files = argv.slice(argv.indexOf("--related") + 1).filter((a) => !a.startsWith("--") && a !== opt("at"));
+    if (!files.length) throw new Error("--related takes the changed files (paths from the repository's root)");
+    const tree = treeAt(opt("at") ?? "HEAD");
+    const graph = new ImportGraph(tree);
+    const tests = suiteFiles(tree, suite);
+    const named = relatedTests(graph, tests, files);
+    const whole = relatedTests(graph, tests, files, false);
+    if (argv.includes("--files-only")) {
+      process.stdout.write(named.join("\n") + (named.length ? "\n" : ""));
+      return 0;
+    }
+    process.stdout.write(`${named.length} of ${tests.length} test files reach ${files.join(", ")} name by name (${whole.length} with the barrels as whole files, as \`vitest related\` reads them):\n${named.map((t) => `  ${t}`).join("\n")}\n`);
+    const fast = named.filter((t) => !t.startsWith("tests/slow/"));
+    if (fast.length) process.stdout.write(`run: npx vitest run ${fast.join(" ")}\n`);
+    const slow = named.filter((t) => t.startsWith("tests/slow/"));
+    if (slow.length) process.stdout.write(`and (the logs suite): npx vitest run --config vitest.logs.config.ts ${slow.join(" ")}\n`);
+    return 0;
+  }
+  if (argv.includes("--changed")) {
+    const i = argv.indexOf("--changed");
+    const [a, b] = [argv[i + 1], argv[i + 2]];
+    if (!a || !b) throw new Error("--changed takes two refs");
+    const [ta, tb] = [treeAt(a), treeAt(b)];
+    const files = suiteFiles(tb, suite);
+    const ka = new Map(inputKeys(ta, files.filter((f) => ta.blobs.has(f))).map((k) => [k.file, k]));
+    const kb = inputKeys(tb, files);
+    const kinds = new Map<string, number>();
+    const changed: string[] = [];
+    for (const k of kb) {
+      const was = ka.get(k.file);
+      if (was && was.key === k.key) continue;
+      changed.push(k.file);
+      const reasons = was ? keyReasons(was, k, ta, tb) : ["new file"];
+      for (const r of new Set(reasons.map((x) => (x.startsWith("closure ") ? `closure ${x.slice(8).split("/").slice(0, 2).join("/")}` : x)))) kinds.set(r, (kinds.get(r) ?? 0) + 1);
+    }
+    process.stdout.write(`${changed.length} of ${files.length} test files' inputs differ between ${a} and ${b}\n`);
+    for (const [k, n] of [...kinds].sort((x, y) => y[1] - x[1])) process.stdout.write(`  ${String(n).padStart(4)}  ${k}\n`);
+    if (argv.includes("--list")) for (const f of changed) process.stdout.write(`  ${f}\n`);
+    return 0;
+  }
+  if (argv.includes("--keys")) {
+    const tree = treeAt(opt("at") ?? "HEAD");
+    for (const k of inputKeys(tree, suiteFiles(tree, suite))) process.stdout.write(JSON.stringify({ file: k.file, key: k.key, files: k.closure.length, folders: k.folders }) + "\n");
+    return 0;
+  }
+  process.stderr.write("usage: node scripts/test-inputs.ts --related <file…> | --changed <refA> <refB> | --keys (--help)\n");
+  return 2;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
+  try {
+    process.exitCode = main(process.argv.slice(2));
+  } catch (e) {
+    process.stderr.write(`test-inputs: ${e instanceof Error ? e.message : String(e)}\n`);
+    process.exitCode = 1;
+  }
+}

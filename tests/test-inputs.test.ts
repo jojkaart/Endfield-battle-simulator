@@ -1,0 +1,90 @@
+// scripts/test-inputs.ts: a test file's inputs (its closure name by name through barrels, the folders it names) and
+// the key premerge reuses a file's pass by (round 36, the lead's lock theme).
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { ImportGraph, inputKeys, relatedTests, suiteFiles, SUITES, type Tree } from "../scripts/test-inputs.ts";
+
+function tree(files: Record<string, string>, folders: Record<string, string> = {}): Tree {
+  const blobs = new Map(Object.entries(files).map(([p, t]) => [p, `blob-${p}-${t.length}-${t.charCodeAt(t.length - 1) || 0}`]));
+  return { commit: "c", blobs, folders: new Map(Object.entries(folders)), text: (p) => files[p] ?? "", blobOf: (p) => blobs.get(p) ?? `blob-of-${p}` };
+}
+
+const LIB = {
+  "packages/x/src/index.ts": 'export * from "./a.ts";\nexport * from "./b.ts";\nexport { w as renamed } from "./w.ts";\n',
+  "packages/x/src/a.ts": "export function x() { return 1; }\n",
+  "packages/x/src/b.ts": 'import { z } from "./c.ts";\nexport const y = z;\n',
+  "packages/x/src/c.ts": "export const z = 2;\n",
+  "packages/x/src/w.ts": "export const w = 3;\n",
+};
+
+describe("test-inputs: the closure", () => {
+  it("follows a named import through a barrel to the declaring file alone", () => {
+    const t = tree({ ...LIB, "tests/one.test.ts": 'import { x } from "../packages/x/src/index.ts";\n' });
+    const c = new ImportGraph(t).closure("tests/one.test.ts");
+    expect(c.has("packages/x/src/a.ts")).toBe(true);
+    expect(c.has("packages/x/src/b.ts")).toBe(false);
+    expect(c.has("packages/x/src/index.ts")).toBe(false);
+  });
+
+  it("takes a whole barrel for a namespace import, and a renamed re-export to its file", () => {
+    const t = tree({ ...LIB, "tests/ns.test.ts": 'import * as all from "../packages/x/src/index.ts";\n', "tests/re.test.ts": 'import { renamed } from "../packages/x/src/index.ts";\n' });
+    const g = new ImportGraph(t);
+    expect([...g.closure("tests/ns.test.ts")].filter((f) => f.startsWith("packages/")).sort()).toEqual(Object.keys(LIB).sort());
+    expect([...g.closure("tests/re.test.ts")].filter((f) => f.startsWith("packages/"))).toEqual(["packages/x/src/w.ts"]);
+  });
+
+  it("leaves type-only imports out and follows a module run by its repository path", () => {
+    const t = tree({ ...LIB, "packages/cli/src/main.ts": 'import { y } from "../../x/src/index.ts";\n', "tests/cli.test.ts": 'import type { x } from "../packages/x/src/index.ts";\nconst cmd = ["node", "packages/cli/src/main.ts"];\n' });
+    const c = new ImportGraph(t).closure("tests/cli.test.ts");
+    expect(c.has("packages/x/src/a.ts")).toBe(false);
+    expect(c.has("packages/x/src/c.ts")).toBe(true);
+  });
+
+  it("relates a change to the tests that reach it name by name, fewer than with barrels whole", () => {
+    const t = tree({ ...LIB, "tests/one.test.ts": 'import { x } from "../packages/x/src/index.ts";\n', "tests/two.test.ts": 'import { y } from "../packages/x/src/index.ts";\n' });
+    const g = new ImportGraph(t);
+    const tests = ["tests/one.test.ts", "tests/two.test.ts"];
+    expect(relatedTests(g, tests, ["packages/x/src/c.ts"])).toEqual(["tests/two.test.ts"]);
+    expect(relatedTests(g, tests, ["packages/x/src/c.ts"], false)).toEqual(tests);
+  });
+});
+
+describe("test-inputs: the folders and the key", () => {
+  it("reads a folder from a bare or joined literal, one file from its whole path, nothing from prose", () => {
+    const t = tree({
+      "tests/a.test.ts": 'const d = join(ROOT, "docs");\n',
+      "tests/b.test.ts": 'const f = readFileSync("docs/accuracy.md");\n',
+      "tests/c.test.ts": 'throw new Error("see docs/accuracy.md for why");\n',
+      "tests/d.test.ts": "const s = `${ROOT}/tests/snapshots/x.json`;\n",
+    });
+    const g = new ImportGraph(t);
+    expect(g.folders(["tests/a.test.ts"])).toEqual(["docs"]);
+    expect(g.folders(["tests/b.test.ts"])).toEqual(["docs/accuracy.md"]);
+    expect(g.folders(["tests/c.test.ts"])).toEqual([]);
+    expect(g.folders(["tests/d.test.ts"])).toEqual(["tests/snapshots"]);
+  });
+
+  it("changes a file's key with a file it reaches, a folder it reads or a shared input, and only then", () => {
+    const base = { ...LIB, "tests/one.test.ts": 'import { x } from "../packages/x/src/index.ts";\nconst d = "docs";\n', "package-lock.json": "{}" };
+    const key = (files: Record<string, string>, folders: Record<string, string> = { docs: "d1" }) => inputKeys(tree(files, folders), ["tests/one.test.ts"])[0]?.key;
+    const k = key(base);
+    expect(key({ ...base, "packages/x/src/c.ts": "export const z = 22;\n" })).toBe(k);
+    expect(key({ ...base, "packages/x/src/a.ts": "export function x() { return 11; }\n" })).not.toBe(k);
+    expect(key(base, { docs: "d2" })).not.toBe(k);
+    expect(key({ ...base, "package-lock.json": "{ }" })).not.toBe(k);
+    expect(inputKeys(tree(base, { docs: "d2" }), ["tests/one.test.ts"], undefined, ["docs"])[0]?.key).toBe(inputKeys(tree(base, { docs: "d1" }), ["tests/one.test.ts"], undefined, ["docs"])[0]?.key);
+  });
+
+  it("picks the suites' files as the vitest configs do", () => {
+    const t = tree({ "tests/a.test.ts": "", "tests/slow/b.test.ts": "", "packages/cli/test/c.test.ts": "", "tests/helpers/d.ts": "" });
+    expect(suiteFiles(t, "test")).toEqual(["packages/cli/test/c.test.ts", "tests/a.test.ts"]);
+    expect(suiteFiles(t, "logs")).toEqual(["tests/slow/b.test.ts"]);
+    const config = readFileSync(new URL("../vitest.config.ts", import.meta.url), "utf8");
+    const logs = readFileSync(new URL("../vitest.logs.config.ts", import.meta.url), "utf8");
+    // SUITES' patterns stand for these globs: a config edit updates both.
+    expect(config).toContain('include: ["packages/*/test/**/*.test.ts", "tests/**/*.test.ts"]');
+    expect(config).toContain('"tests/slow/**"]');
+    expect(logs).toContain('include: ["tests/slow/**/*.test.ts"]');
+    expect(SUITES.test.include.length).toBe(2);
+  });
+});

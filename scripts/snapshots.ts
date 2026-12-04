@@ -31,7 +31,17 @@
 // the main checkout or a new probe under scripts/probes/ refused a run after its wait). Edit docs only while it waits,
 // or commit and run it from a worktree of its own.
 //
-// Usage: node scripts/snapshots.ts [--costs | --from-measure <dir>] [ref]     (several minutes: the pending logs' checks run in full)
+// A run whose inputs a kept run had (round 36, the lead's lock theme: snapshots:update ran 28 times in a day, 310 min
+// of the lock, again after every merge of main): the inputs are the snapshot suites' and the pending logs' test files'
+// keys (scripts/test-inputs.ts: their import closures, the shared inputs, the folders they read, this run's own
+// outputs left out), taken at HEAD when the tree's code is HEAD's. A full run keeps its key and its files' blobs (git
+// hash-object -w: the files' content in the object store, never shown) in the git directory's
+// efsim-snapshot-runs.jsonl; a later run with the same key isn't run: the files are current ("snapshots: current"),
+// or they are put back from the kept blobs (a merge that took the other side) and the run's end follows (the diff
+// stat, accuracy --compare, the tests naming a changed log, these under the lock). A docs, journal, probe or script
+// commit, or a merge of a main whose code the suites read the same, costs seconds. --fresh runs anyway.
+//
+// Usage: node scripts/snapshots.ts [--costs | --from-measure <dir>] [--fresh] [ref]     (several minutes: the pending logs' checks run in full)
 //   --costs   also rewrite tests/slow/pending-costs.json (the pending logs' check times that balance the test:logs
 //             shards): machine- and load-dependent, so only when rebalancing, on a quiet machine
 //   --from-measure <dir>  take the pending and hold-out logs' files from a complete measure of this very code
@@ -42,14 +52,15 @@
 //             must equal the measure's byte for byte. `npm run snapshots:update -- --from-measure scratch/measure/<time>`
 
 import { createHash } from "node:crypto";
-import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { addedKeysOnly, allLogs, changedLogs, readSnapshots, snapshotShares, snapshotsAt } from "./accuracy.ts";
 import { doneJob, type Runner } from "./done-line.ts";
 import { GAVE_UP, runLockedAsync, testLockFile } from "./testlock.ts";
+import { ImportGraph, inputKeys, treeAt } from "./test-inputs.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -325,8 +336,14 @@ async function regenerate(costs: boolean, ref: string, run: Runner, onKill: (f: 
   }
   restored = true; // kept from here on
   rmSync(backup, { recursive: true, force: true });
-
+  const inputs = process.env[INPUTS_ENV];
+  if (inputs && !costs) keepRun(inputs);
   process.stdout.write(`\nsnapshots: regenerated. Changes against ${ref}:\n`);
+  return regenerated(ref, run);
+}
+
+/** The run's end, after the files are written (or put back from a kept run): what changed against `ref`, and the tests a changed log's fixture reaches. */
+async function regenerated(ref: string, run: Runner, locked = false): Promise<number> {
   await run(["git", "--no-pager", "diff", "--stat", ref, "--", "tests/snapshots", "docs/accuracy.md", "tests/slow/pending-costs.json"]);
   await run(["node", "scripts/accuracy.ts", "--compare", ref]);
 
@@ -351,27 +368,129 @@ async function regenerate(costs: boolean, ref: string, run: Runner, onKill: (f: 
     return 0;
   }
   process.stdout.write(`\nsnapshots: the other tests that read a changed log's fixture (${knockOns.map((f) => basename(f)).join(", ")}):\n`);
-  if ((await run(["npx", "vitest", "run", ...reporters(), ...knockOns])) !== 0) {
+  const vitest = ["npx", "vitest", "run", ...reporters(), ...knockOns];
+  if ((await run(locked ? ["node", "scripts/testlock.ts", "--kind", "short", "--who", "snapshots", "--label", "vitest files", "--", ...vitest] : vitest)) !== 0) {
     process.stderr.write("snapshots: the snapshots are written (kept), but a test reading a changed log's fixture failed (above): fix it, or its bound, before premerge\n");
     return 1;
   }
   return 0;
 }
 
+/** The environment variable carrying the queued run's input key (snapshotInputs) to the run under the lock. */
+const INPUTS_ENV = "EFSIM_SNAPSHOTS_INPUTS";
+/** The test files a run regenerates the snapshots with: the suites and the pending logs' step. */
+const inputFiles = (blobs: ReadonlyMap<string, string>) => [...SUITES, ...[...blobs.keys()].filter((p) => p.startsWith("tests/slow/logs-pending") && p.endsWith(".test.ts")).sort()];
+/** A run's own outputs, left out of its input key. */
+const outputRead = (d: string) => OWN_OUTPUTS.some((o) => d === o || d.startsWith(`${o}/`));
+/** The files a kept run's record holds (the snapshot files and the scoreboard), by path. */
+const keptPaths = () => [...readdirSync(SNAPSHOTS).filter((f) => f.endsWith(".json")).map((f) => `tests/snapshots/${f}`), "docs/accuracy.md"];
+
+/**
+ * The key of what a run reads (the snapshot suites' and the pending logs' test files' input keys, scripts/test-inputs.ts,
+ * the run's own outputs left out), when the tree's code is HEAD's; undefined otherwise (uncommitted code: the run is
+ * kept by nothing).
+ */
+export function snapshotInputs(root = ROOT): string | undefined {
+  try {
+    if (codeKey(root).key !== codeKeyAt("HEAD", root).key) return undefined;
+    const tree = treeAt("HEAD", root);
+    const graph = new ImportGraph(tree);
+    const keys = inputKeys(tree, inputFiles(tree.blobs), graph, [...OWN_OUTPUTS, ...[...graph.folders([...SUITES].flatMap((f) => [...graph.closure(f)]))].filter(outputRead)]);
+    const h = createHash("sha256");
+    for (const k of keys) h.update(`${k.file} ${k.key}\n`);
+    return h.digest("hex").slice(0, 32);
+  } catch {
+    return undefined;
+  }
+}
+
+/** The kept runs' file (every worktree's), beside the test lock. */
+function runsFile(root = ROOT): string | undefined {
+  const r = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: root, encoding: "utf8" });
+  return r.status === 0 ? join(r.stdout.trim(), "efsim-snapshot-runs.jsonl") : undefined;
+}
+
+interface KeptRun {
+  readonly key: string;
+  readonly files: Readonly<Record<string, string>>;
+  readonly at: number;
+  readonly worktree: string;
+}
+
+/** Keeps a full run's files (as blobs in the object store) under its input key. */
+function keepRun(key: string): void {
+  const file = runsFile();
+  if (!file) return;
+  const files: Record<string, string> = {};
+  for (const p of keptPaths()) {
+    const r = spawnSync("git", ["hash-object", "-w", "--", p], { cwd: ROOT, encoding: "utf8" });
+    if (r.status !== 0) return;
+    files[p] = r.stdout.trim();
+  }
+  appendFileSync(file, JSON.stringify({ key, files, at: Date.now(), worktree: basename(ROOT) } satisfies KeptRun) + "\n");
+}
+
+/** The latest kept run of a key, if any. */
+export function keptRun(key: string, file = runsFile()): KeptRun | undefined {
+  if (!file || !existsSync(file)) return undefined;
+  let found: KeptRun | undefined;
+  for (const line of readFileSync(file, "utf8").split("\n")) {
+    try {
+      const r = line ? (JSON.parse(line) as KeptRun) : undefined;
+      if (r?.key === key) found = r;
+    } catch {
+      // a line being written
+    }
+  }
+  return found;
+}
+
+/**
+ * A kept run of the tree's inputs: the files current (0, nothing to do), or put back from its blobs and the run's end
+ * run; undefined when there is none (the run goes on).
+ */
+async function reuseKept(ref: string): Promise<number | undefined> {
+  const key = snapshotInputs();
+  const kept = key ? keptRun(key) : undefined;
+  if (!kept) return undefined;
+  const when = `${new Date(kept.at).toISOString().slice(0, 16)} in ${kept.worktree}`;
+  const differ = Object.entries(kept.files).filter(([p, id]) => {
+    const f = join(ROOT, p);
+    return !existsSync(f) || blobId(readFileSync(f)) !== id;
+  });
+  if (!differ.length) {
+    process.stdout.write(`snapshots: current: what every snapshot suite reads is as at the run of ${when}, and the files are that run's (scripts/test-inputs.ts keys; --fresh runs anyway)\n`);
+    return doneJob("snapshots", `against ${ref}: current (kept run)`, async () => 0);
+  }
+  const missing = differ.filter(([, id]) => spawnSync("git", ["cat-file", "-e", id], { cwd: ROOT }).status !== 0);
+  if (missing.length) return undefined;
+  return doneJob("snapshots", `against ${ref}: put back from a kept run`, async (run) => {
+    for (const [p, id] of differ) writeFileSync(join(ROOT, p), execFileSync("git", ["cat-file", "blob", id], { cwd: ROOT, maxBuffer: 512 << 20 }));
+    process.stdout.write(`snapshots: what every snapshot suite reads is as at the run of ${when}: its ${differ.length} file(s) put back from the object store, nothing regenerated (--fresh runs anyway). Changes against ${ref}:\n`);
+    return regenerated(ref, run, true);
+  });
+}
+
 async function main(argv: string[]): Promise<number> {
+  const fresh = argv.includes("--fresh");
+  argv = argv.filter((a) => a !== "--fresh");
   const fi = argv.indexOf("--from-measure");
   const fromMeasure = fi >= 0 ? argv[fi + 1] : undefined;
   const others = fi >= 0 ? [...argv.slice(0, fi), ...argv.slice(fi + 2)] : argv;
   const costs = others[0] === "--costs";
   const rest = costs ? others.slice(1) : others;
   if (rest.length > 1 || rest.some((a) => a.startsWith("-")) || (fi >= 0 && (fromMeasure === undefined || fromMeasure.startsWith("-"))) || (costs && fromMeasure !== undefined)) {
-    process.stderr.write("usage: node scripts/snapshots.ts [--costs | --from-measure <dir>] [ref]\n");
+    process.stderr.write("usage: node scripts/snapshots.ts [--costs | --from-measure <dir>] [--fresh] [ref]\n");
     return 2;
   }
   const ref = rest[0] ?? "HEAD";
   if (spawnSync("git", ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd: ROOT }).status !== 0) {
     process.stderr.write(`snapshots: no commit ${ref}\n`);
     return 2;
+  }
+  if (!fresh && !costs && testLockFile()) {
+    const reused = await reuseKept(ref);
+    if (reused !== undefined) return reused;
   }
   const measured = fromMeasure !== undefined ? resolve(fromMeasure) : undefined;
   if (measured !== undefined) {
@@ -395,6 +514,8 @@ async function main(argv: string[]): Promise<number> {
   // The whole run under the lock, once: this script again, with EFSIM_TEST_LOCK_HELD=1 (testLockFile is then undefined).
   if (testLockFile()) {
     const k = codeKey();
+    const inputs = snapshotInputs();
+    if (inputs) process.env[INPUTS_ENV] = inputs;
     const keyFile = join(mkdtempSync(join(tmpdir(), "efsim-snapshots-code-")), "queued.json");
     writeFileSync(keyFile, JSON.stringify({ key: k.key, paths: [...k.paths] }));
     process.env[QUEUED_ENV] = keyFile;
