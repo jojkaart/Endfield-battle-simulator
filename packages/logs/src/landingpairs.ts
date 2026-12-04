@@ -102,6 +102,27 @@ export function pairKitLandings(hits: readonly LandedHit[], fx: Pick<LogFixture,
 }
 
 /**
+ * A recorded burst (Si's Artful Intent, KitBuff.records) logged again at its ms with its value, in a fight read per
+ * target: the same landing on a second target, which takes the paired one's (in `landed`, by the logged hits' indices).
+ * The record is one number (xianjing_inkhurteffect's SaveDamageContext adds to its creator's EntityBB_ink_damage
+ * whichever target is hit), and the burst deals it to every target it reaches: 63398339803e 19.91 s, the Inksoul's
+ * burst on two slugs, 60,940 each (the only recorded burst logged twice at one ms in the development logs, of 98).
+ * Returns the hits it gave a landing.
+ */
+export function recordedTwins(landed: Map<number, LandedHit>, fx: Pick<LogFixture, "hits">, kits: readonly OperatorKit[]): number[] {
+  const recorded = new Set(kits.flatMap((k) => kitHitEntries(k).filter((e) => isRecordedBurst(e.hit)).flatMap((e) => (alternativeEvents(k).get(e.hit) ?? e.hit.events).map((ev) => `${k.operator}|${ev}`))));
+  const out: number[] = [];
+  for (const [i, h] of fx.hits.entries()) {
+    if (landed.has(i) || !recorded.has(`${h.operator}|${h.event}`)) continue;
+    const j = fx.hits.findIndex((o, k) => k !== i && landed.has(k) && o.t === h.t && o.operator === h.operator && o.event === h.event && o.value === h.value);
+    if (j < 0) continue;
+    landed.set(i, landed.get(j) as LandedHit);
+    out.push(i);
+  }
+  return out;
+}
+
+/**
  * An order-kept assignment of sorted logged frames `a` to sorted landing frames `b` (landing j within `near[j]` frames
  * of its logged hit): the most pairs, then the least total distance; returns [index in a, index in b] pairs. Within one
  * window a crossing pair uncrosses into two pairs as near (|a1 − b2| and |a2 − b1| stay within it), so keeping the

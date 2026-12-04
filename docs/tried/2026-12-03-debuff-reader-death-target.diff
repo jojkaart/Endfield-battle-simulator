@@ -1,0 +1,119 @@
+debuff reader death target (2026-12-03): a targetDeath trigger reading an enemy-side kit buff (Si's death_linkline on the Artful Intent) runs only at the death of the target its last logged applying hit is on.
+
+Base: 65cd791cb3ad6d45985a28f48e1b5925835480bc
+
+What it does: targets.ts targetDeaths (second pass, with the assignment's hit targets from replayrun.ts): debuffReaders
+lists each targetDeath trigger whose `if` asks for one of its own kit's enemy-side buffs' game buffs, and the keys of
+the kit hits that apply that buff; at a death of target T the trigger is in `except` unless the last logged applying hit
+before it is on T (none logged: on a shielded slug).
+
+Measured: not measured; read off `zmdlogs replay` (cli-ab against the base). 7b54 16.36 s: the Inksoul no longer comes
+at the two kills (meant), but the 24.81 s hitless press is then made as Move 2 (normal_skill_1), which pulls the Inksoul
+anyway, and the 25.77 s burst stays. 6339 10.35 s: the assignment puts Si's 4.53 s hit on another slug than the one
+killed, so the Inksoul never comes there either, its 19.91 s logged burst is lost, and in 7b54 the cascade loses the
+36.84 s empowered extra hit (NOLAND).
+
+Why dropped: one applying hit marks every slug it reaches (its battle skill is an area hit: 6339's record, 304,700 by
+the logged 60,940 ÷ 0.2, is about two slugs' hits), so "the target of the applying hit" is one of several. What would
+make it work: the Artful Intent per target (each slug the hit reached), the record summed over those slugs only (7b54's
+3.40 s hit reached shielded slugs: their record is 0 and the burst, 0, isn't logged).
+
+diff --git a/packages/logs/src/replayrun.ts b/packages/logs/src/replayrun.ts
+index 0e2321d..294a150 100644
+--- a/packages/logs/src/replayrun.ts
++++ b/packages/logs/src/replayrun.ts
+@@ -1245,7 +1245,7 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
+   // before it), and under `kills` / `statuses` at each logged kill of a fight read per target; the moves' landings
+   // pinned at their logged frames (the hit's index the ref, as a cast's landings').
+   // With the statuses per target, each kill's target dies (its statuses end there).
+-  const deaths = targetDeaths(fx, [...ctx.kits.values()], opts.assume, opts.targets?.kills).map((d) =>
++  const deaths = targetDeaths(fx, [...ctx.kits.values()], opts.assume, opts.targets?.kills, opts.targets?.assignment.of).map((d) =>
+     deathEvent(d.frame, d.why, d.moves.map((m) => ({ trigger: m.trigger, hitId: m.hitId, frame: m.landing, ref: String(fx.hits.indexOf(m.hit)), ms: m.hit.t })), { except: d.except, endsStatuses: d.endsStatuses, ...(d.target !== undefined ? { target: d.target } : {}) }, d.moves.map((m) => m.operator)),
+   );
+   // The log's whole-game pauses (LogFixture.pauses): every clock held there, the operators' own too (engine pauseHold).
+diff --git a/packages/logs/src/targets.ts b/packages/logs/src/targets.ts
+index f9195fa..1bd3d62 100644
+--- a/packages/logs/src/targets.ts
++++ b/packages/logs/src/targets.ts
+@@ -197,7 +197,7 @@ export interface TargetDeath {
+  * target's statuses end with it (6339: each Vesperwings move put Heat on a fresh slug, the replay's one enemy holding
+  * the dead one's and bursting at 21.60, 25.57 and 33.17 s, which the log never shows).
+  */
+-export function targetDeaths(fx: Pick<LogFixture, "hits" | "severalTargets">, kits: readonly OperatorKit[], assume: Readonly<Record<string, string>> | undefined, killTargets?: ReadonlyMap<LogHit, number>): TargetDeath[] {
++export function targetDeaths(fx: Pick<LogFixture, "hits" | "severalTargets">, kits: readonly OperatorKit[], assume: Readonly<Record<string, string>> | undefined, killTargets?: ReadonlyMap<LogHit, number>, hitTargets?: ReadonlyMap<LogHit, { readonly target: number }>): TargetDeath[] {
+   const moves = deathMoves(fx, kits);
+   const moveWhy = (m: DeathMove) => `${m.trigger}: its landing logged at ${(m.hit.t / 1000).toFixed(2)} s${m.kill ? `, after the kill at ${(m.kill.t / 1000).toFixed(2)} s` : ""}`;
+   const reading = readingOf(assume, "target-deaths");
+@@ -211,6 +211,7 @@ export function targetDeaths(fx: Pick<LogFixture, "hits" | "severalTargets">, ki
+   const movers = new Map<string, string[]>();
+   for (const kit of kits) if (deathHits(kit).length) movers.set(kit.operator, kit.triggers.filter((t) => t.on.event === "targetDeath").map((t) => `${kit.operator}:${t.id}`));
+   const allMovers = new Set([...movers.values()].flat());
++  const readers = killTargets && hitTargets ? debuffReaders(kits) : [];
+   return frames.flatMap((frame): TargetDeath[] => {
+     const here = moves.filter((m) => m.frame === frame);
+     const except = new Set([...movers].flatMap(([op, keys]) => (here.some((m) => m.operator === op) ? [] : keys)));
+@@ -220,10 +221,63 @@ export function targetDeaths(fx: Pick<LogFixture, "hits" | "severalTargets">, ki
+     // With the statuses per target: one death per target killed at this frame (its target), the moves at the last.
+     const dead = killTargets ? [...new Set(fx.hits.filter((h) => killed(h) && h.t < lastMs && frameOf(h.t) === frame).flatMap((h) => (killTargets.has(h) ? [killTargets.get(h) as number] : [])))] : [];
+     if (dead.length === 0) return [death];
+-    return dead.map((target, i) => (i === dead.length - 1 ? { ...death, target } : { ...death, moves: [], except: new Set([...except, ...allMovers]), target }));
++    const ms = (frame * 1000) / FPS;
++    return dead.map((target, i) => {
++      const elsewhere = hitTargets ? readers.filter((r) => elsewhereThan(r, target, ms, fx.hits, hitTargets)).map((r) => r.key) : [];
++      const own = elsewhere.length ? new Set([...except, ...elsewhere]) : except;
++      return i === dead.length - 1 ? { ...death, except: own, target } : { ...death, moves: [], except: new Set([...own, ...allMovers]), target };
++    });
+   });
+ }
+ 
++/**
++ * A targetDeath trigger that reads an enemy-side kit buff of its own kit (its `if` asks for the buff's game buff on the
++ * enemy, not under a `not`): the trigger's key and the keys of the logged hits that apply that buff (its kit hits with
++ * it in `buffs`). The game's listener is on the buff's own target (BuffData abilityEvent 1, its owner's HP reaching 0):
++ * Si's death_linkline on xianjing_inkhurteffect, the Artful Intent.
++ */
++interface DebuffReader {
++  readonly key: string;
++  readonly operator: string;
++  readonly events: ReadonlySet<string>;
++}
++
++function debuffReaders(kits: readonly OperatorKit[]): DebuffReader[] {
++  const out: DebuffReader[] = [];
++  const asked = (p: unknown, negated: boolean, into: Set<string>): void => {
++    if (!p || typeof p !== "object") return;
++    for (const [k, v] of Object.entries(p)) {
++      if (k === "enemyBuff" && typeof v === "string" && !negated) into.add(v);
++      else if (k === "not") asked(v, !negated, into);
++      else if (Array.isArray(v)) for (const x of v) asked(x, negated, into);
++    }
++  };
++  for (const kit of kits) {
++    for (const t of kit.triggers) {
++      if (t.on.event !== "targetDeath" || !t.if) continue;
++      const games = new Set<string>();
++      asked(t.if, false, games);
++      const buffs = new Set(kit.buffs.filter((b) => b.target === "enemy" && b.gameBuff !== undefined && games.has(b.gameBuff)).map((b) => b.id));
++      if (buffs.size === 0) continue;
++      const events = new Set(kit.skills.flatMap((s) => s.hits.filter((h) => h.buffs?.some((b) => buffs.has(b.buff))).flatMap((h) => h.events)));
++      if (events.size) out.push({ key: `${kit.operator}:${t.id}`, operator: kit.operator, events });
++    }
++  }
++  return out;
++}
++
++/**
++ * Whether a debuff reader's buff is on another target than the one dying at `ms`: its last logged applying hit before
++ * the death is on another target, or none is logged (it landed on a shielded slug, 0 damage, unlogged). 7b54 16.36 s:
++ * Si's Artful Intent from her 3.40 s hit on a shielded slug, two other slugs killed; the replay's Inksoul there dealt a
++ * 3.7% burst at 25.77 s the log doesn't show. Her logged applying hits are on the dying slug at 6339 10.35 s (her 4.53
++ * s hit; the burst logged at 19.91 s) and 7b54 32.94 s (her 29.50 s hit; the 47.18 s combo's Edge layers).
++ */
++function elsewhereThan(r: DebuffReader, target: number, ms: number, hits: readonly LogHit[], hitTargets: ReadonlyMap<LogHit, { readonly target: number }>): boolean {
++  const applying = hits.filter((h) => h.operator === r.operator && r.events.has(h.event) && h.t < ms).at(-1);
++  return applying === undefined || hitTargets.get(applying)?.target !== target;
++}
++
+ /**
+  * Whether a logged cast event is the log's record of a death move (deathMoves), not a press: at the ms (±1) of one of
+  * its operator's moves whose key is the event's skill id with a suffix (the entity's CastSkill logged under the skill:

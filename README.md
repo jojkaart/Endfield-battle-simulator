@@ -64,7 +64,9 @@ compared with the engine's.
 - **Several targets:** fights against several enemies of one id (slugs, two
   Heavy Rams) are logged once per target a landing reached; every such twin
   now counts as a landing on its own target (2026-12-03: these six fights'
-  mean fight-total error 6.1 → 4.9%, their log-only share 7.9 → 1.9%).
+  mean fight-total error 6.1 → 4.9%, their log-only share 7.9 → 1.9%);
+  shots that hit nothing between targets now use their arrows, and a
+  burst logged on two slugs counts on both (4.9 → 4.1%).
 - **Stage shields:** a boss whose opening number shield makes every hit
   deal 0 (Gloomwald's Rage, Tower 19, Hard 32) is read from its data for the
   log check, and a damage-recording burst counts the stage's shield factors

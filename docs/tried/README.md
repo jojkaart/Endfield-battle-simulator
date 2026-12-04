@@ -221,3 +221,8 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   against their later slashes); dropped: on main at f3b624c development plain 86.1 → 86.0%, hold-out mismatch 8.8 →
   8.9%, |damage error| 3.6 → 3.7% (db87's Laevatain press, 6a02's and c7dd's Corrosion read well only with the late
   stop: the world held longer at Si's combo than the curve says) (round 38 slow-downs, lead 1).
+- [2026-12-03-debuff-reader-death-target.diff](2026-12-03-debuff-reader-death-target.diff): Si's Inksoul (a
+  targetDeath trigger reading her Artful Intent on the enemy) only at the death of the target her last logged applying
+  hit is on; not measured, dropped from the replay view: 7b54's 25.77 s burst stays (the 24.81 s press pulls the
+  Inksoul), 6339's logged 19.91 s burst is lost (the assignment puts her 4.53 s hit on another slug: one hit marks every
+  slug it reaches). Needs the Artful Intent per target and its record per marked slug (round 38 several targets).

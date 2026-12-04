@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 268 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 269 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -61,6 +61,54 @@ worsening and fc63's mismatches, and Tangtang's combo pairs 1.7–2.0 s apart.
 - The test lock's queue: team-ab waited over half an hour behind the other agents' suites.
 - No logged press time on a replayed cast, so the logged-press variant needed its own plumbing.
 - `hits --against` reports 0 changed hits when only replay-only landings move (6271).
+
+## 2026-12-03: Round 38 several targets: missed shots for spent arrows, a recorded burst on two slugs, the per-hit whiff test
+
+**Goal.** Round 38's several-targets leads (base 778220a; fights 6339, 7b54, 9c6e, f574, aff7, e2db): 9c6e's 77.70 s
+Power Shot burst, Si's Inksoul twin and burst, the two Rams' assignment, the cast tails (with the owner's per-hit whiff
+test), 6339's Laevatain cast head.
+
+**Done.**
+- **Power Shots that hit nothing for a spent stack** (replayrun.ts spentNeed, 6053210): a logged basic cast whose kit
+  hit consumes a stack the replay still holds, while that hit's own follow-up (the burst, its own event) is absent from
+  a log that goes on, makes the missed-cast search look for shots that hit nothing over the operator's last eight
+  casts until the stack is spent. 9c6e: her 2nd and 3rd shots in the 63.34–67.64 s kill gap flew at nothing, so the
+  77.36 s shot is plain. Measured against 778220a: 9c6e damage 10.7 → 0.3%, plain 318 → 311 (mixed: the removed burst
+  had given a stack of her weapon's Arts DMG, which the log lists 5× and the replay 1×, an older shortfall it offset);
+  the several-targets row's mean |damage error| 4.9 → 3.1%, its cast-tail kind 1.91 → 0.29%; every other group and the
+  hold-outs unchanged. Probe: scripts/probes/typhoeus/power-without-burst.ts (every Power Shot whose burst the log
+  lacks, over her logs).
+- **A recorded burst logged twice at one ms with one value** (landingpairs.ts recordedTwins, buffreplay.ts;
+  enginecheck.ts fightTotals `fixedAgain`, 1a3c605): one landing on two slugs, counted per logged hit. 6339 19.91 s, the
+  Inksoul's 60,940 on two slugs (the only such pair in the development logs). Measured (`--logs 6339,7b54,9c6e`
+  against 6053210): 6339 damage 0.2 → 7.2%, plain unchanged: the log-only twin (−5.8%) had offset the fight's
+  replay-only landings (Laevatain's 32.97 s explosion and dots 4.3%, Si's 10.93 s slashes 1.4%, the record itself
+  73,466 against 60,940). Kept: the log has both hits, and the shielded-slug landings that now show are open-problems'
+  next item.
+- **The per-hit whiff test** (the owner's two notes): over the five fights' replay-only rows after both changes, whiff
+  0, landed 2 rows (7b54's 46.47 s Final Strike, its 18 Stagger on two slugs' bars, 60 → 42; 9c6e's 4.13 s Liino hit,
+  her ATK buff listed since 4.159 s), undecided the rest (6339 6.25%, 7b54 6.18%, 9c6e 2.29%, aff7 0.56%, e2db 2.01% of
+  each fight; f574 none). No exemption proposed: no hit passes the test, and the landed ones fit Hard 33's number
+  shields (effects applied at 0 damage), the shielded-targets reading's case. Split (a)/(b) of the lead's 1.91% cast
+  tails: (a) model error 1.62 points (9c6e's burst, fixed), (b) whiff 0; the 0.29% left undecided.
+
+**Scoreboard** (snapshots:update after merging main c0e561e, the stages agent's record values in, docs/accuracy.md):
+several targets plain 81.8 → 81.3%, mismatch 7.9 → 8.0%, mean |damage error| 4.9 → 4.1% (6339 worse −0.3 → +6.1%,
+"offset undone": its one-sided gross 13.9 → 8.2%; 9c6e mixed); replay-only 4.62 → 3.00%, log-only 1.92 → 0.97%.
+Verified, development, hold-out and earlier rows unchanged. No smoke or team-ab: both changes are in the log check
+(packages/logs), no kit or timeline file.
+
+**Speed.** The spent-stack search first ran on every Power Shot without a burst and found nothing under kill-gaps
+`there` (9c6e's replay 14.7 → 68.7 s; premerge's 9c6e tests timed out): it now runs only after an enemy-away stretch
+and from the casts before its end (9c6e 18.7 s against main's 11.6 s).
+
+**Dropped.** docs/tried/2026-12-03-debuff-reader-death-target.diff: Si's Inksoul only at the death of the slug her last
+logged applying hit is on. 7b54's 25.77 s burst stays (its 24.81 s hitless press is Move 2, which pulls the Inksoul
+anyway) and 6339's logged burst is lost: one area hit marks every slug it reaches. The likely cause of 7b54's 3.7%: the
+record is the damage the marked slugs took, 0 on shielded ones, and a 0 burst isn't logged.
+
+**Not done.** aff7/e2db's assignment search (T0 and T2 one Ram; fromStart read worse in round 37), 6339's 29.26 s
+Laevatain combo `if`. All in docs/open-problems.md's round 38 section.
 
 ## 2026-12-03: Round 38 stages: recorded bursts valued as counted, the bigents' opening number shield, Hard 18's shield from its data
 
@@ -433,60 +481,3 @@ tests/fixture-data.test.ts since round 28).
 **Checks:** identity (0 of 100 development logs and 0 of 29 hold-outs differ, compiled data the same) and team-ab
 against 9f02f5c the same; smoke passed; snapshots:update: no verdict moved, docs/accuracy.md unchanged. The new
 `replay --all --sp --summary`: 22 casts short in 12 of 100 fights, 374.9 SP.
-
-## 2026-12-03: Round 36 (stage): Tower 25's team buff
-
-**Goal:** model Tower 25's stage buff (buff_tower_025_combo_cd_down_on_combo, the refresh's first lead,
-docs/journal/2026-12-03-02-round-36-refresh-the-2026-12-03-logs-build-offsets-and-first.md) in the stage-rule
-machinery, so a simulation against eny_0048_hvybow_tower025 gets it too; then rank what is left in the six logs (6271,
-6a02, beff, c28e, c77c, cb92) and fit 6271's Kay (base main e71ab66, beside the error-kinds agent).
-
-**Done:**
-- **The link:** no table ties the stage to the buff; its id carries the stage number, and its feature text and param
-  keys (dmg, cd, max_stack, atb) are the three indie_battletower025 stages'. A registry, stageRules.ts
-  `STAGE_TEAM_BUFFS` (buff id → stage id prefix and the text it must read), names it; `loadStageTeamBuffs` reads the
-  BuffData strictly (one DamageScaleProcessor on decorate mask 8192, one event 30 with CheckSkillType [6], only a
-  CreateBuffAction and an ObtainCostAction; the child buff formulaItem 8, layered, no duration) and puts the numbers
-  from the stages' params (they must agree; the buff's own blackboard, dmg 1 / cd 0.06 / max 30, is not what the logs
-  fit) on `EnemyData.teamBuff` of the enemies only those stages list.
-- **The engine:** the damage half is a static per-operator modifier (createContext, `stageTeamModifiers` in stage.ts:
-  combo +0.5 in the damageBonus zone); the cast half is `withStageCast` (timeline/stagerules.ts, from runTriggers
-  before the kits' triggers): 10 natural SP to the caster's team and one layer of buff_tower_025_combo_cd_down (no end,
-  attribute 100 at 0.04, at most 40 across the team, the oldest dropped), then `rebaseCooldowns`.
-- **The log check:** the primary reading's landings carry the bonus through createContext; the listing's readings
-  (logcheck.ts checkLog, outside both agents' lists, one function committed alone) add `stageTeamModifiers` too
-  (measured on its own: development 5 better, mismatches 6a02 32 → 9, c77c 49 → 17; hold-out 5 better; no total moves).
-- **Attribute 100** named `ComboSkillCooldownReduction` (the name is ours; AttributeMetaTable: default 1, a lower bound,
-  the combo-cooldown icon). Read as a second recovery rate beside attribute 93 (resources.ts `RATE_ATTRS`): rate =
-  attr 93 × (1 + 0.04 n). The logged combo spacings decide it against a duration scale: c28e's tight pairs (Arcane
-  81.03 → 90.43 s needs 9.18 s at the reading's rate against a 9.40 s gap, Tangtang 51.50 → 59.27 s 7.5 s against
-  7.77 s); after the change 9 pairs sit within 0.5 s of slack.
-- **6271's Kay:** `fit-build --operator chr_0040_sweetpie` gives attribute nodes 1 (70 of 83 hits, 1 of 1 clean,
-  median ×1.0001; 0 of 83 as exported): the fixture's `buildOverrides`.
-- tests/stage-team-buffs.test.ts (the data, the text in all three stages, the modifier, the SP, the layers and their
-  cap, the rate); docs/design/data.md "A stage's team buff".
-
-**Measured** (`measure --base e71ab66`, before the listing's readings): the six logs' COOLDOWN decisions 100 → 9; the SP the replay ran short at
-logged casts 249 over 10 casts in 3 logs → 41 over 4 in c28e alone; scripts/probes/stages/tower25-combo.ts: 615 of 797
-non-crit combo hits at the replay's value. Development 4 better (6a02, beff, c77c, cb92), 0 worse, 2 mixed (6271:
-plain 436 → 604, −1.7 → +1.8%, per-hit error 4.60 → 1.49%; c28e: plain 549 → 575, −2.3 → +5.6%, per-hit 5.94 →
-4.45%); hold-out 7 better, 0 worse (its moved logs' COOLDOWN −75). c28e's +5.6% is an offset undone: its total is
-exactly 17 × Max HP (a capped kill), and Si (+4.1% matched; her listing-fallback attacks ×0.968, ultimates ×0.847)
-and Tangtang (+3.3%) over-predict, which the missing combo bonus hid.
-
-Scoreboard after merging main 9e311a7 (the error-kinds round; snapshots:update, docs/accuracy.md, both changes,
-against 9e311a7): development plain 82.9 → 84.9%, mismatch 5.2 → 3.6%, |damage error| 1.6 → 1.4%, as other kit hit
-93 → 96 (6271 mismatches 269 → 187, 6a02 62 → 9, beff 64 → 4, c28e 45 → 7, c77c 251 → 17, cb92 149 → 19); hold-out
-plain 72.1 → 75.9%, mismatch 12.6 → 9.0%, |damage error| 5.2 → 4.1% (7 better, 0 worse); all but the hold-outs
-matched 94.0%, within 5% 93 of 100. Per operator, Tangtang's |damage error| 3.9 → 5.1% (c28e's offset). Smoke
-passed; team-ab: every team's own fight the same (neither faces this enemy).
-
-**Decisions:** the stage's params, not the buff's blackboard (the logs fit +0.5; Tower 21's stageGainModifier reads
-its stage the same way). A registry by buff id rather than matching any `buff_tower_<n>_*` by number: one stage buff
-known, and the strict reader refuses a reshaped one instead of guessing. The layers are an ordinary ActiveBuff on the
-team, so `zmdlogs` views and the rate's segments read them like any other attribute buff.
-
-**Left** (docs/open-problems.md, the round 36 section): the 9 COOLDOWN pairs left (late: c28e Tangtang 118.40 s
-−3.4 s, cb92 Arcane 124.90 s −4.8 s); c28e's 41 SP short at 22.8–37.1 s; Si's and Tangtang's over-prediction in c28e;
-the probe's residuals (6a02 Si slashes ×1.500 / ×1.06, beff Typhoeus floating ×1.300, cb92 Last Rite ×0.934, c77c
-Arcane's lasers a pairing).

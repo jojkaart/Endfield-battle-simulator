@@ -71,6 +71,22 @@ describe("Typhoeus's shots that hit nothing (2026-11-15)", () => {
     expect(r.instances(later, "buff_chr_0034_typhoea_potential_atkup")).toBe(1);
   });
 
+  it("9c6e97486a9d: Power Shots that hit nothing in the kill gap (63.34–67.64 s) use the arrows, so the 77.36 s shot, whose burst the log never shows, is a plain one (replayrun.ts spentNeed, round 38)", () => {
+    const fx = readLogFixture(new URL("../fixtures/pending/zmdlogs-9c6e97486a9d.json", import.meta.url).pathname);
+    const r = logBuffReplay(data, fx).replay;
+    // No hit at all between the kill at 63.34 s and the next target's first hit at 67.64 s: her 2nd and 3rd shots
+    // flew at no target, each using a Hunting Arrow (floating_attack1 frame 1). Without them the replay had an arrow
+    // left at 77.36 s and dealt a 9.7% Nature burst the log doesn't have.
+    expect(r.missed.map((m) => [m.skillId, Math.round(m.start / 100) / 10])).toEqual([
+      [`${T}_floating_attack2`, 63.9],
+      [`${T}_floating_attack3`, 65.5],
+    ]);
+    for (const h of fx.hits.filter((x) => x.operator === T && x.t === 77358)) {
+      const l = r.landing(h);
+      expect("unknown" in l ? l.unknown : l.hitId).toBe("plain_shot");
+    }
+  });
+
   it("fc63a2001251: none where the log shows a shot in the gap (a cast the placement started elsewhere)", () => {
     const fx = readLogFixture(new URL("../fixtures/pending/zmdlogs-fc63a2001251.json", import.meta.url).pathname);
     expect(logBuffReplay(data, fx).replay.missed).toEqual([]);

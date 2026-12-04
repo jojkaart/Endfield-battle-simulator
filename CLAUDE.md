@@ -114,7 +114,14 @@ readings for the listing too (round 36: `stageTeamModifiers`); measure
 both. Anything derived from damage (a recorded burst, an HP threshold)
 reads the log check's value of a landing, not `LandedHit.exact`,
 wherever the check adds stageFactors or log-only buffs (round 38:
-8915's bursts).
+8915's bursts). A replay-only hit is a whiff (the enemy moved, out of
+reach) only by its own kit effects (a buff, Stagger, status, debuff or
+SP it applies): absent from the log at its time → whiff, present →
+landed (a model error), no effect of its own → undecided, never a
+whiff; another hit's effects prove nothing (the owner, round 38). A
+missed-cast search for a spent stack (replayrun.ts spentNeed) runs only
+after an enemy-away stretch, from the casts before its end: ungated it
+cost 9c6e's replay ×4.6 (round 38).
 
 Tests: `npm test` is the default suite; `npm run test:logs` (`tests/slow/`:
 pending logs, negative control, single tests of tens of seconds) and

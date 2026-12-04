@@ -191,4 +191,23 @@ describe("several targets in the slug logs", () => {
     expect("unknown" in la ? null : la.hitId).toBe("final");
     expect(lb).toBe(la);
   });
+
+  // 6339 19.91 s (round 38): Si's Inksoul burst logged on two slugs at one ms, 60,940 each. The record is one number
+  // (xianjing_inkhurteffect's SaveDamageContext adds to its creator's EntityBB_ink_damage), dealt to every target the
+  // burst reaches: both logged hits take the one landing (landingpairs.ts recordedTwins), and the totals count its Fixed
+  // DMG once per logged hit (enginecheck.ts fightTotals), not one of them log-only.
+  it("gives 6339's 19.91 s Inksoul burst twin its twin's landing, counted on both slugs", async () => {
+    const { engineReport } = await import("../packages/logs/src/logcheck.ts");
+    const fx = fixture("6339");
+    const replay = logBuffReplay(data, fx);
+    const twins = fx.hits.filter((h) => h.t === 19_914 && h.event === "chr_0036_jsspsi_normal_skill_inkmove_2");
+    expect(twins.map((h) => h.value)).toEqual([60940, 60940]);
+    const [la, lb] = twins.map((h) => replay.replay.landing(h));
+    expect("unknown" in (la as object) ? null : (la as { hitId: string }).hitId).toBe("burst_inksoul");
+    expect(lb).toBe(la);
+    const parts = engineReport(data, fx, replay, engineHits(data, fx, replay)).totals.parts;
+    const counted = parts.filter((p) => twins.includes(p.logged as LogHit));
+    expect(counted.map((p) => p.hitId)).toEqual(["burst_inksoul", "burst_inksoul"]);
+    expect(counted[0]?.damage).toBe(counted[1]?.damage);
+  });
 });
