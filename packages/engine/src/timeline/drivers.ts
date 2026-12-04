@@ -18,7 +18,7 @@ import { afterCantCast, earliestStart, needsWindow, startFrom, windowKey, window
 import { runTriggers } from "./actions.ts";
 import { castSkill, jumpToDive } from "./casting.ts";
 import { advance } from "./advance.ts";
-import { ofCast, ofKind, schedule } from "./schedule.ts";
+import { castBound, ofCast, ofKind, schedule } from "./schedule.ts";
 import { teammateStart } from "./teammates.ts";
 import { chanceJumpsOf, hitLandingFrames, landingPathJumps, pathLandings, playedSpans, takenPathLandings } from "./paths.ts";
 import { endTarget, onTarget } from "./targets.ts";
@@ -226,7 +226,10 @@ export function replayCast(ctx: TimelineContext, state: TimelineState, operator:
       // the part a jump the landings took skips (landingPathJumps: Kay's 184 → 504 behind her combo's 0 → 185).
       if ([...decided, ...byLanding].some((c) => c.taken && j.frame - frame >= c.at && j.frame - frame < c.to)) return false;
       const target = j.frame + (j.to - j.from);
-      const skipped = [...moved.keys()].filter((h) => h.frame >= j.frame && h.frame < target);
+      // A detached hit launched by then (an entity's, a projectile on its way: castBound) goes on through the jump: the
+      // landings it has are no evidence against it (round 43: Laevatain's battle skill, its burn ticks from the frame-22
+      // entity logged past the plain path's 37 → 215 jump, held her 117 frames where the jump frees her at 37).
+      const skipped = [...moved.keys()].filter((h) => h.frame >= j.frame && h.frame < target && (castBound(h) ?? -Infinity) >= j.frame);
       const drop = skipped.length > 0 && skipped.every((h) => !(own.get(h.hitId) ?? []).some((x) => x.frame >= target));
       // Record only (the log check's JUMPDROP lines): which jump went, and the logged landings it would have skipped.
       const at = () => skipped.map((h) => ({ hitId: h.hitId, frame: (moved.get(h) as { frame: number }).frame }));

@@ -61,6 +61,19 @@ describe("the replay's decisions", () => {
     expect(drops.map((x) => x.text)).toEqual([expect.stringMatching(/^Rossi combo_3_skill \(made at 18\.77\): its jump 0 → 212 dropped, the logged landing\(s\) perfect@19\.73/)]);
   });
 
+  // Round 43 (cast lengths and time gates): a detached hit launched before a jump (Laevatain's burn ticks, from the
+  // battle skill's frame-22 entity) goes on through it, so its landings past the jump don't drop it; f879's plain battle
+  // skill at 14.73 s then frees her at its frame 37, and her attack 4 at 16.13 s comes after the lock (was 2.50 s early).
+  it("f879's Laevatain battle skill at 14.73 s: its burn ticks don't drop the plain path's 37 → 215 jump (round 43)", () => {
+    const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-f8793bc8aea2.json"));
+    const { replay } = logBuffReplay(data, fx);
+    const drops = replayDecisions(data, replay).filter((x) => x.kind === "JUMPDROP" && x.operator === "chr_0016_laevat");
+    expect(drops.some((x) => x.text.includes("(made at 14.73)"))).toBe(false);
+    expect(drops.every((x) => !/\bdot@/.test(x.text))).toBe(true);
+    const st = replay.stateAt(Math.round(16.0 * 30));
+    expect(st?.acting["chr_0016_laevat"]?.skips?.some((k) => k.from === 37 && k.to === 215)).toBe(true);
+  });
+
   it("says when a cast kept a jump with pinned landings in the part it skips: both paths land (BOTHPATHS; round 16)", () => {
     // The slots-and-paths report's case before its fix: Pogranichnik's combo, its 3-stack path's jump 0 → 200 kept, the
     // slashes pinned at the 4-stack path's frames landing too (none in the development logs since: a guard).

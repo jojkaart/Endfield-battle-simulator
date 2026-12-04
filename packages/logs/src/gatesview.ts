@@ -36,6 +36,11 @@ export interface GateRow {
   readonly cooldown?: { readonly ready: number; readonly slack: number };
   /** A combo's window at its press: false where the replay had it shut. */
   readonly window?: boolean;
+  /**
+   * The previous cast's kit jumps the replay dropped for logged landings in the part they skip (JUMPDROP): its lock is
+   * then the unjumped path's, which a simulation (no log) never takes.
+   */
+  readonly prevDropped?: true;
 }
 
 /** A combo window the replay opened (GateWindow). */
@@ -88,9 +93,10 @@ function lockOf(ctx: TimelineContext, replay: BuffReplay, a: MadeCast, b: MadeCa
     gate = g;
     const probe = Math.min(g.frame, b.frame) - 1;
     if (probe <= st.frame) break;
+    // Followed while a's action still runs there and has moved since (a hold shifted it, a jump skipped frames).
     const later = replay.stateAt(probe);
-    const cur = same(later);
-    if (!cur || cur.frame === same(st)?.frame) break;
+    const [cur, was] = [same(later), same(st)];
+    if (!cur || (cur.frame === was?.frame && (cur.skips?.length ?? 0) === (was?.skips?.length ?? 0))) break;
     st = later as TimelineState;
   }
   if (!gate) return undefined;
@@ -129,6 +135,7 @@ export function gateRows(data: GameData, log: string, fx: LogFixture, opts: { re
       ...(lock?.chainFrom !== undefined ? { chainFrom: lock.chainFrom } : {}),
       ...(ready !== undefined ? { cooldown: { ready: Math.ceil(ready), slack: b.frame - Math.ceil(ready) } } : {}),
       ...(b.cast.kind === "combo" && b.window !== undefined ? { window: b.window !== null } : {}),
+      ...(a?.dropped?.length ? { prevDropped: true as const } : {}),
     });
   }
   const windows: GateWindow[] = [];
@@ -203,7 +210,8 @@ export function gatesView(data: GameData, logs: readonly GateRows[], opts: { rea
     const mine = rows.filter((r) => r.operator === op);
     const locked = mine.filter((r) => r.lock);
     const early = locked.filter((r) => (r.lock?.slack ?? 0) < EARLY_FRAMES);
-    lines.push("", `${name(op)}: ${mine.length} cast(s), ${locked.length} with a lock, ${early.length} early`);
+    const dropped = early.filter((r) => r.prevDropped).length;
+    lines.push("", `${name(op)}: ${mine.length} cast(s), ${locked.length} with a lock, ${early.length} early${dropped ? ` (${dropped} after a cast whose jump the replay dropped)` : ""}`);
     const by = new Map<string, GateRow[]>();
     for (const r of locked) by.set(`${short(r.prev?.skillId ?? "?")} → ${short(r.skillId)}`, [...(by.get(`${short(r.prev?.skillId ?? "?")} → ${short(r.skillId)}`) ?? []), r]);
     for (const [k, rs] of [...by].sort((a, b) => Math.min(...a[1].map((r) => r.lock?.slack ?? 0)) - Math.min(...b[1].map((r) => r.lock?.slack ?? 0)))) {
@@ -235,7 +243,7 @@ export function gatesView(data: GameData, logs: readonly GateRows[], opts: { rea
     lines.push("", `Early presses (${early.length}; by slack${opts.list !== undefined && early.length > opts.list ? `, the first ${opts.list}` : ""}):`);
     for (const r of early.slice(0, opts.list ?? early.length)) {
       const parts = [
-        ...((r.lock?.slack ?? 0) < EARLY_FRAMES ? [`lock ${s(r.lock?.slack ?? 0)} after ${short(r.prev?.skillId ?? "?")} at ${s(r.prev?.frame ?? 0)} (${r.chainFrom !== undefined && r.chainFrom >= (r.lock?.frame ?? 0) ? `its chain window from ${s(r.chainFrom)}` : r.lock?.words})`] : []),
+        ...((r.lock?.slack ?? 0) < EARLY_FRAMES ? [`lock ${s(r.lock?.slack ?? 0)} after ${short(r.prev?.skillId ?? "?")} at ${s(r.prev?.frame ?? 0)} (${r.chainFrom !== undefined && r.chainFrom >= (r.lock?.frame ?? 0) ? `its chain window from ${s(r.chainFrom)}` : r.lock?.words})${r.prevDropped ? " [its jump dropped: JUMPDROP]" : ""}`] : []),
         ...((r.cooldown?.slack ?? 0) < EARLY_FRAMES ? [`cooldown ${s(r.cooldown?.slack ?? 0)}`] : []),
       ];
       lines.push(`  ${r.log} ${s(r.frame)} ${name(r.operator)} ${short(r.skillId)}: ${parts.join("; ")}`);
