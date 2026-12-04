@@ -137,6 +137,19 @@ describe("ultimates pressed together play their time stops in turn (logcasts.ts 
   });
 });
 
+describe("a combo's first landings batched inside its own slow-down (logcasts.ts ownSlowdownBatchFrame, round 38)", () => {
+  const J = "chr_0036_jsspsi";
+  it("dates Si's combo by the batch's latest slash, not its first", () => {
+    // a8fc 9.99 s: slashes at frames 14, 17, 20, 23 at one ms, the frame-26 one at 10.09 s; from frame 14 the cast came at 9.52 s.
+    expect(Math.abs(startOf("pending/zmdlogs-a8fc6c782be1.json", J, `${J}_combo_skill`, 9300) - (9987 - (23 * 1000) / 30))).toBeLessThan(20);
+    // 2ffa 15.35 s: three slashes (frames 14, 17, 20) at one ms; Arcane's Imprisonment explosion is logged with them.
+    expect(Math.abs(startOf("pending/zmdlogs-2ffae48e7d0a.json", J, `${J}_combo_skill`, 14700) - 14683)).toBeLessThan(20);
+  });
+  it("leaves a first slash logged alone at its frame (0c14's)", () => {
+    expect(Math.abs(startOf("pending/zmdlogs-0c14fb3ce77d.json", J, `${J}_combo_skill`, 12480) - 12480)).toBeLessThan(40);
+  });
+});
+
 describe("the placement's passes (logcasts.ts placeHits: settleCheck)", () => {
   it("names the casts a third pass would move: 4a64's Rossi and Si, the in-turn pair at 21–25 s", () => {
     const [d] = devFixtures({ ids: ["4a64"] });
