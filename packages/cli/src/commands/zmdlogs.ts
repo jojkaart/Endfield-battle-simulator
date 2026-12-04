@@ -18,9 +18,7 @@ import {
   cachedRawExport,
   cacheRawExport,
   missingEnemyFacts,
-  census,
   devFixtures,
-  parseSelector,
   checkReactions,
   castsReport,
   checkReport,
@@ -48,7 +46,6 @@ import { withCurveReading } from "@efsim/engine";
 import { parseAssume } from "../assume.ts";
 import { command, CommandDone } from "../command.ts";
 import { lockedRerun, viewLockKind } from "../viewlock.ts";
-import { logDirs } from "../logtools.ts";
 import { SUBCOMMANDS } from "./zmdlogs/index.ts";
 import { sharedOptions } from "./zmdlogs/subcommand.ts";
 
@@ -214,20 +211,7 @@ ${usageOf("stops")}  efsim zmdlogs totals <fixture>          The simulated total
                 [--skip <id|stage|several>,…]  Leave these fights out of the table, --kinds and --json: short ids,
                                           every stage fight, every fight against several targets under one id
 ${usageOf("stagger")}${usageOf("differences")}${usageOf("groups")}${usageOf("assumed")}${usageOf("boundaries")}The log itself (query.ts; no replay of buffs; every view takes ids such as 0c14 and operators by name):
-${usageOf("instances")}  efsim zmdlogs census [fixture…] --select <sel>  How many items a selection picks per log (default: every
-                                          verified and pending development log); the output's first lines record the
-                                          selection and the command that reruns it: cite them with a claim.
-                                          <sel>: cast:<regex> (skill instances), event:<regex> (hit groups of a logged
-                                          event key, a gap over 1 s starts one), buff:<regex> (runs of a listed buff),
-                                          origin:<regex> (hit groups whose Stagger the log credits to a matching
-                                          skill: poise.origin, imports since 2026-11-16)
-                [--operator <op>]         Only these operators' items (repeatable)
-                [--near <sel>] [--near-operator <op>]  Also whether an item of this selection is near each item…
-                [--within ms | --window from,to]  …within ±ms (default 1000), or from..to ms relative to it (0,700:
-                                          only after)
-                [--list]                  Each item with its nearest near item
-                [--fixtures-from <file>] [--dir multi]  Logs listed in a file; the multi-target logs instead
-
+${usageOf("instances")}${usageOf("census")}
 ${usageOf("lanes")}${usageOf("ends")}${usageOf("stack")}${usageOf("followups")}${usageOf("away")}${usageOf("worldtime")}${usageOf("clock")}
 ${usageOf("ramp")}${usageOf("control")}${usageOf("cadence")}${SUBCOMMANDS.filter((s) => !PLACED.has(s.name)).map((s) => s.usage).join("")}--assume <id>=<reading> (repeatable) goes with every subcommand that replays the kits (${[...REPLAYING].join(", ")}),
 under another reading of a kit's or the engine's open assumption; the others read the log or the placement only and
@@ -267,12 +251,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     "fixtures-from": { type: "string" },
     "no-cache": { type: "boolean", default: false },
 
-    select: { type: "string" },
-    near: { type: "string" },
-    "near-operator": { type: "string", multiple: true, default: [] },
-    within: { type: "string" },
-    window: { type: "string" },
-    list: { type: "boolean", default: false },
     why: { type: "string" },
 
     stops: { type: "boolean", default: false },
@@ -326,34 +304,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     // A subcommand of its own module (zmdlogs/): its run with what every view reads.
     const own = SUBCOMMANDS.find((s) => s.name === sub);
     if (own) return own.run({ values: values as Record<string, unknown>, args: args.slice(1), data, assume, operators, selection, workers: values.workers, cache: !values["no-cache"], progress, usage: ctx.usage });
-    if (sub === "census") {
-      const named = args.slice(1);
-      const ids = [...named, ...(values["fixtures-from"] !== undefined ? readFileSync(values["fixtures-from"], "utf8").split("\n").map((l) => l.replace(/#.*/, "").trim()).filter(Boolean) : [])];
-      const dirs = logDirs(values.dir);
-      const logs = devFixtures({ ...(ids.length ? { ids } : {}), ...(dirs ? { dirs } : {}) });
-      const which = ids.length ? logs.map((d) => d.short).join(" ") : `every ${dirs ? dirs.join(" and ") : "verified and pending"} development log`;
-      if (values.select === undefined) throw new Error("zmdlogs census takes --select <cast:|event:|buff:|origin:regex>");
-      const window = values.window !== undefined ? values.window.split(",").map(Number) : values.within !== undefined ? [-Number(values.within), Number(values.within)] : [-1000, 1000];
-      if (window.length !== 2 || window.some((x) => !Number.isFinite(x))) throw new Error("--within takes ms, --window from,to (ms)");
-      const nearOps = values["near-operator"].map((o) => operatorNamed(data(), o));
-      const rerun = [
-        "efsim zmdlogs census",
-        ...named,
-        ...(values["fixtures-from"] !== undefined ? [`--fixtures-from ${values["fixtures-from"]}`] : []),
-        ...(dirs ? dirs.map((d) => `--dir ${d}`) : []),
-        `--select '${values.select}'`,
-        ...operators.map((o) => `--operator ${o}`),
-        ...(values.near !== undefined ? [`--near '${values.near}'`, ...nearOps.map((o) => `--near-operator ${o}`), `--window=${window.join(",")}`] : []),
-      ].join(" ");
-      return census(data(), logs, {
-        select: parseSelector(values.select),
-        operators,
-        ...(values.near !== undefined ? { near: parseSelector(values.near), nearOperators: nearOps, window: { from: window[0] as number, to: window[1] as number } } : {}),
-        list: values.list,
-        rerun,
-        logs: which,
-      });
-    }
     const seconds = (v: string | undefined, name: "from" | "to") => {
       if (v === undefined) return {};
       const x = Number(v);
