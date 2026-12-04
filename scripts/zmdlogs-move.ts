@@ -465,7 +465,10 @@ export function movePlan(src: string, view: string, stem: string, others: readon
     const lineStart = next.lastIndexOf("\n", at) + 1;
     const lineEnd = next.indexOf("\n", at + text.length);
     if (next.slice(lineStart, at).trim() || next.slice(at + text.length, lineEnd).trim()) continue;
-    const without = next.slice(0, lineStart) + next.slice(lineEnd + 1);
+    // Its comment lines go with it (round 40: replay's stackSpec left its comment behind).
+    let from = lineStart;
+    while (from > 0 && /^\s*\/\//.test(next.slice(next.lastIndexOf("\n", from - 2) + 1, from - 1))) from = next.lastIndexOf("\n", from - 2) + 1;
+    const without = next.slice(0, from) + next.slice(lineEnd + 1);
     const left = new Set<string>();
     for (const s of ts.createSourceFile("zmdlogs.ts", without, ts.ScriptTarget.Latest, true).statements) if (!ts.isImportDeclaration(s)) identifiers(s, left);
     const names = h.declarationList.declarations.flatMap((d) => (ts.isIdentifier(d.name) ? [d.name.text] : []));
