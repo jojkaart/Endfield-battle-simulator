@@ -75,7 +75,7 @@ export const UNINTERPRETED_TYPES: Readonly<Record<string, readonly string[]>> = 
     "Selector+PriorityFilter", "Selector+ProjectileFinder", "Selector+RandomPointFinder", "Selector+ReplacePartWithMainBody", "Selector+ShapeFinder", "Selector+ShuffleTarget",
     "Selector+SkillCastIdValidator", "Selector+SmartTargetFinder", "Selector+SnapPointFinder", "Selector+SourceFinder", "Selector+TagValidator", "Selector+TargetContainsValidator",
     "Selector+TyphoeaArcherySelectedFinder", "TyphoeaArcheryTargetSelect", "TyphoeaIsInShootingRangeAction", "PickTargetAction", "MergeTargetAction", "ConvertToTargetContext", "UpdateGlobalContextTarget", "ForceTargetInFightAction",
-    "Selector+BuffValidator",
+    "Selector+BuffValidator", "Selector+InteractiveKeyValidator",
   ],
   "Input and controls (dashes, buttons, combo prompts, mode switches): the rotation decides; skill timing comes from skillData.ts.": [
     "AttackClickListenerAction", "ChangeGeneralAbilityButton", "ChangeSkillType", "LockMainCharacterToggleAction", "MarkCanDash", "MarkInheritSkillCastIdOnNormalAttack", "OverrideMultiDashLimit",
@@ -114,6 +114,11 @@ export const UNINTERPRETED_TYPES: Readonly<Record<string, readonly string[]>> = 
     // Hard 33's slug's skills (SkillData eny_0129_slwood_*, fetched 2026-12-02, for its burrow's re-shielding): the
     // enemy's AI (its rage state's end).
     "FinishAngryOnEnd",
+    // Hard 18's, the bigents' and Rhodagn's skills and buffs (SkillData eny_0082_hsbear_*, eny_0127_bigents_*,
+    // eny_0051_rodin_*, BuffData buff_abilityentity_eny_0127*, buff_eny_0051_rodin_*, fetched 2026-12-04 for round 38's
+    // open stage leads): the enemies' AI, movement, spawns and poise recovery; read by stage rules only where named.
+    "ToggleMeshAction", "JumpToTargetAction", "CommandToCharactersAction", "EliteBackSwingBeHit", "EffectFindTargetAction",
+    "AchieveSpecialGameEventAction", "SpawnEnemyAction", "CharFollowAction", "RecoverFromPoiseBreak",
   ],
 };
 

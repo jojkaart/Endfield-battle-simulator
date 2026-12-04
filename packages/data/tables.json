@@ -65,7 +65,10 @@
       "chr_0031_mifu*",
       "chr_0040_sweetpie*",
       "eny_0090_wgabyss_*",
-      "eny_0129_slwood_*"
+      "eny_0129_slwood_*",
+      "eny_0082_hsbear_*",
+      "eny_0127_bigents_*",
+      "eny_0051_rodin_*"
     ],
     "BuffData": [
       "buff_wpn_*",
@@ -116,7 +119,9 @@
       "buff_eny_0120_klbear_*",
       "buff_cc_eny_0120_klbear_*",
       "buff_eny_0127_bigents_*",
-      "buff_eny_0129_slwood_*"
+      "buff_eny_0129_slwood_*",
+      "buff_abilityentity_eny_0127*",
+      "buff_eny_0051_rodin_*"
     ]
   }
 }
