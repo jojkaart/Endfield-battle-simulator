@@ -130,20 +130,7 @@ ${usageOf("clocks")}${usageOf("placement")}${usageOf("statuses")}${usageOf("burs
                                           buff effects' giver and start): from the raw cache, else fetched
                                           once; writes nothing when the detail's hits differ from the fixture's
                 [--detail file]           Use an already downloaded /api/battles/<id> response
-${usageOf("fit-build")}  efsim zmdlogs offsets <fixture…|--all>  The build-offset screen: per log and operator, the median of logged ÷ the
-                                          primary reading over non-crit kit hits and the share within 1% of it; a
-                                          tight median off by 0.3% and 2 damage or more (*) is one factor all fight
-                                          (a food, a node, a weapon level; the check's ±1 makes it cost every hit):
-                                          fit-build's next candidate (tests/slow/ fails on one nothing accounts
-                                          for), candidates by mismatches. From scratch/hits-cache/ as hits
-                [--operator <op>] [--top n] [--workers n] [--no-cache]  Only these operators; rows (default 25, 0
-                                          every one)
-                [--bound]                 Also per operator and event the factor interval that puts every clean
-                                          hit within ±1 (empty: no one factor; the factor fitting most)
-                [--edges]                 Under each fight-wide factor stretch: the hit before it and the first after
-                                          at another ratio, the hits inside at another ratio, and a ready
-                                          stageFactors entry (from, to: the first hit after, factor, a why skeleton)
-  efsim zmdlogs scales <fixture> <op>     Multiplier each logged hit of an operator implies
+${usageOf("fit-build")}${usageOf("offsets")}  efsim zmdlogs scales <fixture> <op>     Multiplier each logged hit of an operator implies
   efsim zmdlogs find-scales <fixture> <op> Skill values (keys) that explain each logged event
   efsim zmdlogs casts <fixture>           The placement in time order: each logged hit with the cast, slot and
                                           frame it was placed at, the log's cast events, the placed casts and their
@@ -348,8 +335,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     "against-holds": { type: "boolean", default: false },
     dropped: { type: "boolean", default: false },
     side: { type: "string" },
-    edges: { type: "boolean", default: false },
-    bound: { type: "boolean", default: false },
     "event-lags": { type: "boolean", default: false },
     gaps: { type: "string" },
     "against-starts": { type: "string" },
@@ -547,7 +532,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       if (values.by !== undefined && values.by !== "event" && values.by !== "crit") throw new Error("zmdlogs totals --by takes event or crit");
       return totalsView(data(), readDevFixture(arg), { operators, ...top, assume, byEvent: values.by === "event", byCrit: values.by === "crit", kinds: values.kinds });
     }
-    if (sub === "offsets") return offsetsReport(data, selection, { workers: values.workers, operators, ...(values.top !== undefined ? { top: Number(values.top) } : {}), cache: !values["no-cache"], assume, bound: values.bound, edges: values.edges, progress });
 
     if ((sub === "scales" || sub === "find-scales") && arg && op) {
       const fx = readDevFixture(arg);
