@@ -77,6 +77,14 @@ describe("the second replay of a fight read per target (target-statuses `per-tar
     expect(new Set(per.reactions.map((r) => r.target)).size).toBeGreaterThan(1);
   });
 
+  it("a landing on two records what it consumed on each (94.32 s: the Power Shot's burst, Nature on one Wanderer only)", () => {
+    // Round 41: the arrow found Nature on one target and none on the other; the burst there lacks the consumption's ×1.3
+    // (89,125 against 115,862), which the check reads from LandedHit.otherTargets' `consumed` (enginecheck.ts atItsTarget).
+    const burst = per.hits.find((h) => h.operator === "chr_0034_typhoea" && h.hitId === "burst" && h.frame === 2830);
+    expect(burst?.otherTargets?.length).toBe(1);
+    expect([burst?.facts?.consumed, burst?.otherTargets?.[0]?.consumed].sort()).toEqual([0, 1]);
+  });
+
   it("each logged kill is its target's death (DEATH lines from the replay's record)", () => {
     const kills = fx.hits.filter((h) => h.uncapped !== undefined && h.uncapped !== null && h.uncapped > h.value && h.t < Math.max(...fx.hits.map((x) => x.t)));
     const lines = deathDecisions(data, per);

@@ -403,15 +403,23 @@ function withoutUnits(c: Pick<EngineCheck, "names">, inputs: LandingInputs, drop
  * BuffReplay.targets): a landing on another target than `t` (its twin on a second target, or a landing the replay put
  * elsewhere) reads `t`'s Corrosion, Electrification and Breach, at their levels (engine statusModifiers), in place of
  * its own: as the landing recorded them (LandedHit.otherTargets), else as the replay holds them at its frame. Unchanged
- * with one enemy or without a target.
+ * with one enemy or without a target. A recorded target's consumption is the hit's there too (its extra scale's
+ * consumedAtLeast: round 41, pending/zmdlogs-9c6e97486a9d 94.32 s, a Power Shot's burst on the slug its arrow found
+ * without Nature, 89,125 against its twin's 115,862 with the consumption's ×1.3).
  */
 function atItsTarget(c: EngineCheck, landing: LandedHit, inputs: LandingInputs, t: number | undefined): LandingInputs {
   if (t === undefined || c.replay.targets === undefined || landing.target === undefined || landing.target === t) return inputs;
-  const st = landing.otherTargets?.some((x) => x.target === t) ? null : c.replay.stateAt(landing.frame);
-  const enemy = landing.otherTargets?.find((x) => x.target === t)?.enemy ?? (st ? targetEnemy(st, t) : null);
+  const recorded = landing.otherTargets?.find((x) => x.target === t);
+  const st = recorded ? null : c.replay.stateAt(landing.frame);
+  const enemy = recorded?.enemy ?? (st ? targetEnemy(st, t) : null);
   if (!enemy) return inputs;
   const kept = (inputs.options.modifiers ?? []).filter((m) => !isStatusModifier(m));
-  return { ...inputs, options: { ...inputs.options, modifiers: [...kept, ...statusModifiers(enemy, landing.frame)] } };
+  const consumed = recorded?.consumed;
+  const at = <S extends { consumed?: number }>(s: S): S => (consumed === undefined ? s : { ...s, consumed });
+  const options = { ...inputs.options, modifiers: [...kept, ...statusModifiers(enemy, landing.frame)] };
+  if (consumed !== undefined && options.situation) options.situation = at(options.situation);
+  if (consumed !== undefined && options.modifierSituation) options.modifierSituation = at(options.modifierSituation);
+  return { ...inputs, options };
 }
 
 /**
