@@ -396,6 +396,13 @@ export interface TriggerFiring {
   readonly trigger: string;
   readonly frame: number;
   readonly event: string;
+  /**
+   * A firing on a recording buff's end (KitBuff.records: Si's Artful Intent, its burst): the instance that ended, by its
+   * buff (`owner:id`) and application frame (BattleEvent buffEnded `recordedFrom`). Round 40, the round-39-several-targets
+   * report point 2: the log check's recordedBurstRuns read a replay-only burst's record by searching the owner's
+   * nearest instance. Record only: nothing decides by it.
+   */
+  readonly fromBuff?: { readonly buff: string; readonly appliedAt: number };
 }
 
 export interface LandedHit extends HitDamage {
