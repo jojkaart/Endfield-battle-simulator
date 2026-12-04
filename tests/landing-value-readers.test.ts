@@ -36,6 +36,7 @@ const READERS: readonly { readonly file: string; readonly line: string; readonly
   { file: "packages/logs/src/recordview.ts", line: "the replay's landing ${landing ? `${Math.round(landing.exact)}", why: "`zmdlogs record`: the replay landing's own value, labelled so" },
   { file: "packages/logs/src/recordview.ts", line: "`${Math.round(y.exact)}  ×${(v / y.exact).toFixed(3)}`", why: "`zmdlogs record`: the replay's record's landings at the engine's values, as the record summed them" },
   { file: "packages/logs/src/recordview.ts", line: "String(Math.round(y.exact)).padStart(7)", why: "`zmdlogs record`: the replay's record's landings at the engine's values" },
+  { file: "packages/logs/src/recordview.ts", line: "value: Math.round(landing.exact) } : null,", why: "`zmdlogs record --summary` (round 42): the replay landing's own value, labelled so, its totals value (the check's) in the row's `counted`" },
   { file: "packages/logs/src/onesided.ts", line: "const spare = [...uncounted].filter(([l]) => l.exact > 0);", why: "an uncounted landing (absent, away, after the kill): whether it dealt anything at all" },
   { file: "packages/logs/src/onesided.ts", line: "const ratio = l.exact / -h.damage;", why: "an uncounted landing as a log-only hit's twin, a ×3 band: the engine's value (the check's would move the one-sided kinds: an accuracy round's)" },
   { file: "packages/logs/src/onesided.ts", line: "damage: best[0].exact };", why: "the uncounted twin's value as the kinds view prints it (as above)" },
