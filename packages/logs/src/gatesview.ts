@@ -1,0 +1,253 @@
+// `efsim zmdlogs gates` and measure's "time gates" line (round 43, cast lengths and time gates): whether the kits' time
+// rules let an operator act as soon as the game does, and no sooner. The log check pins the logged casts, so a kit's
+// cast lock too long or a cooldown too long shows only where a logged press comes before the replay allows it; one too
+// short shows as a smallest slack that stays well above zero over many presses. Per logged cast, against the same
+// operator's previous cast in the replay (both on the replay's own clocks: an operator's stops and slow-downs held as
+// the timeline holds them):
+//   - the lock: the frame the previous cast's own action let this skill start from (timing.ts startGateWords: its end,
+//     its uncuttable frames, a window of it listing the skill, a priority over it; a cantCastSkill channel), and for a
+//     basic-attack chain step the chain's window for it too (TimelineState.chainNext);
+//   - the cooldown: the frame the replay's cooldown had the skill ready from (TimelineState.readyAt), where the skill
+//     was cast before;
+//   - a combo's window at its press (MadeCast.window: null where the replay had it shut).
+// The view adds the combo windows the replay opened that no logged press of the operator's combo used (window traces).
+
+import { FPS, secondsOf, startGateWords, type GameData, type TimelineContext, type TimelineState } from "@efsim/engine";
+import type { BuffReplay, MadeCast } from "./buffreplay.ts";
+import { logBuffReplay } from "./logcheck.ts";
+import type { LogFixture } from "./zmdlogs.ts";
+import { fixtureData } from "./fixturedata.ts";
+
+/** One logged cast against the operator's previous cast (GateRow). */
+export interface GateRow {
+  readonly log: string;
+  readonly operator: string;
+  /** The cast's kind (basic, battle, combo, ultimate) and skill. */
+  readonly kind: string;
+  readonly skillId: string;
+  readonly frame: number;
+  /** The operator's previous cast in the replay (logged), its skill and frame; absent for the operator's first cast. */
+  readonly prev?: { readonly skillId: string; readonly kind: string; readonly frame: number };
+  /** The frame the previous cast's action let it start from (the lock), and its slack (frame − lock; negative: early). */
+  readonly lock?: { readonly frame: number; readonly slack: number; readonly words: string };
+  /** A basic-attack chain step: the frame the chain's window for it opened (it starts from max(lock, this)). */
+  readonly chainFrom?: number;
+  /** The cooldown's ready frame (rounded up) and the slack against it, where the skill was cast before. */
+  readonly cooldown?: { readonly ready: number; readonly slack: number };
+  /** A combo's window at its press: false where the replay had it shut. */
+  readonly window?: boolean;
+  /**
+   * The previous cast's kit jumps the replay dropped for logged landings in the part they skip (JUMPDROP): its lock is
+   * then the unjumped path's, which a simulation (no log) never takes.
+   */
+  readonly prevDropped?: true;
+}
+
+/** A combo window the replay opened (GateWindow). */
+export interface GateWindow {
+  readonly log: string;
+  readonly operator: string;
+  readonly from: number;
+  readonly until: number;
+  readonly source: string;
+  /** A logged press of the operator's combo inside it (to its end, or one second past an open-ended one). */
+  readonly used: boolean;
+}
+
+/** A log's per-cast gate rows and, with `windows`, its combo windows (the view; measure reads gateRows only). */
+export interface GateRows {
+  readonly rows: readonly GateRow[];
+  readonly windows: readonly GateWindow[];
+}
+
+/** The fields of a TimelineContext startGateWords reads without an `until` (the data, the kits, the readings). */
+function timingContext(data: GameData, fx: LogFixture, assume: Readonly<Record<string, string>> | undefined): TimelineContext {
+  const kits = new Map(fx.team.flatMap((b) => (data.kits.operators[b.operator] ? [[b.operator, data.kits.operators[b.operator]] as const] : [])));
+  return { data, kits, scenario: { options: { ...(assume ? { assume } : {}) } } } as unknown as TimelineContext;
+}
+
+/** Rounds of following a previous cast's action through the holds that moved it (lockOf). */
+const LOCK_ROUNDS = 6;
+
+/**
+ * The frame a's action let b's skill start from, read on the state where a's action stood last before b (a hold on
+ * its operator's clock moves its frames: followed from just after a, a few rounds), or undefined where a's action
+ * isn't the operator's running action just after a (replaced at once, a teammate's own attack).
+ */
+function lockOf(ctx: TimelineContext, replay: BuffReplay, a: MadeCast, b: MadeCast & { readonly skillId: string }): { frame: number; words: string; chainFrom?: number } | undefined {
+  const op = b.cast.operator;
+  const same = (st: TimelineState | null) => {
+    const cur = st?.acting[op];
+    return cur && !cur.auto && cur.skill === a.skillId && (cur.cast === undefined || cur.cast === a.index) ? cur : undefined;
+  };
+  let st = replay.stateAt(a.frame + 1);
+  if (!st || !same(st)) return undefined;
+  let gate: { frame: number; words: string } | undefined;
+  for (let i = 0; i < LOCK_ROUNDS; i++) {
+    let g: { frame: number; words: string };
+    try {
+      g = startGateWords(ctx, st as TimelineState, op, b.skillId, a.frame);
+    } catch {
+      return undefined;
+    }
+    gate = g;
+    const probe = Math.min(g.frame, b.frame) - 1;
+    if (probe <= st.frame) break;
+    // Followed while a's action still runs there and has moved since (a hold shifted it, a jump skipped frames).
+    const later = replay.stateAt(probe);
+    const [cur, was] = [same(later), same(st)];
+    if (!cur || (cur.frame === was?.frame && (cur.skips?.length ?? 0) === (was?.skips?.length ?? 0))) break;
+    st = later as TimelineState;
+  }
+  if (!gate) return undefined;
+  // A basic-attack chain step: the chain's window for it, as the state just before b has it.
+  const before = replay.stateAt(b.frame - 1);
+  const chain = before?.chainNext[op];
+  const step = chain ? [chain, ...(chain.alternatives ?? [])].find((c) => c.skill === b.skillId) : undefined;
+  return { ...gate, ...(step && b.cast.kind === "basic" ? { chainFrom: step.from } : {}) };
+}
+
+/** A log's gate rows (and its combo windows with `windows`: a second replay with window traces). */
+export function gateRows(data: GameData, log: string, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>>; readonly windows?: boolean; readonly replay?: BuffReplay } = {}): GateRows {
+  data = fixtureData(data, fx);
+  const assume = opts.assume && Object.keys(opts.assume).length ? opts.assume : undefined;
+  const ops = fx.team.map((b) => b.operator);
+  const replay = opts.replay && !opts.windows ? opts.replay : logBuffReplay(data, fx, { ...(assume ? { assume } : {}), ...(opts.windows ? { trace: ops.map((op) => `window:${op}`) } : {}) }).replay;
+  const ctx = timingContext(data, fx, assume);
+  const made = replay.made.filter((m): m is MadeCast & { readonly skillId: string } => m.skillId !== null);
+  const rows: GateRow[] = [];
+  for (let i = 0; i < made.length; i++) {
+    const b = made[i] as MadeCast & { readonly skillId: string };
+    if (b.cast.unlogged) continue;
+    const a = made.slice(0, i).findLast((x) => x.cast.operator === b.cast.operator);
+    const lock = a && !a.cast.unlogged ? lockOf(ctx, replay, a, b) : undefined;
+    const gate = lock ? Math.max(lock.frame, lock.chainFrom ?? -Infinity) : undefined;
+    const castBefore = made.slice(0, i).some((x) => x.cast.operator === b.cast.operator && x.skillId === b.skillId);
+    const ready = castBefore && b.cast.kind !== "basic" ? replay.stateAt(b.frame - 1)?.readyAt[b.skillId] : undefined;
+    rows.push({
+      log,
+      operator: b.cast.operator,
+      kind: b.cast.kind ?? "",
+      skillId: b.skillId,
+      frame: b.frame,
+      ...(a ? { prev: { skillId: a.skillId, kind: a.cast.kind ?? "", frame: a.frame } } : {}),
+      ...(lock && gate !== undefined ? { lock: { frame: gate, slack: b.frame - gate, words: lock.words } } : {}),
+      ...(lock?.chainFrom !== undefined ? { chainFrom: lock.chainFrom } : {}),
+      ...(ready !== undefined ? { cooldown: { ready: Math.ceil(ready), slack: b.frame - Math.ceil(ready) } } : {}),
+      ...(b.cast.kind === "combo" && b.window !== undefined ? { window: b.window !== null } : {}),
+      ...(a?.dropped?.length ? { prevDropped: true as const } : {}),
+    });
+  }
+  const windows: GateWindow[] = [];
+  if (opts.windows) {
+    const presses = (op: string) => made.filter((m) => m.cast.operator === op && m.cast.kind === "combo" && !m.cast.unlogged).map((m) => m.frame);
+    const seen = new Set<string>();
+    for (const t of replay.windowTraces) {
+      const to = t.to;
+      if (!to || (t.from && t.from.from === to.from)) continue;
+      const op = t.key.split(">")[0] as string;
+      const id = `${t.key}|${to.from}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const end = Number.isFinite(to.until) ? to.until : to.from + FPS;
+      windows.push({ log, operator: op, from: to.from, until: end, source: to.source ?? t.trigger?.source ?? "?", used: presses(op).some((f) => f >= to.from - 1 && f <= end + 1) });
+    }
+  }
+  return { rows, windows };
+}
+
+/** Frames below which a slack counts as early (a press the replay's own rule doesn't allow): one frame of rounding. */
+export const EARLY_FRAMES = -1;
+
+/**
+ * A fight's gates in brief (measure's describing extra `gates`; counts only, never a skill or an operator): presses
+ * with a lock, of them early, by kind; cooldown pairs and early ones; combo presses with the window shut.
+ */
+export interface GateSummary {
+  readonly lock: Readonly<Record<string, { readonly n: number; readonly early: number }>>;
+  readonly cooldown: { readonly n: number; readonly early: number };
+  readonly windowShut: { readonly n: number; readonly shut: number };
+}
+
+/** The summary of a log's rows (GateSummary). */
+export function gateSummary(rows: readonly GateRow[]): GateSummary {
+  const lock: Record<string, { n: number; early: number }> = {};
+  for (const r of rows) {
+    if (!r.lock) continue;
+    const k = (lock[r.kind] ??= { n: 0, early: 0 });
+    k.n++;
+    if (r.lock.slack < EARLY_FRAMES) k.early++;
+  }
+  const cds = rows.filter((r) => r.cooldown);
+  const combos = rows.filter((r) => r.window !== undefined);
+  return {
+    lock,
+    cooldown: { n: cds.length, early: cds.filter((r) => (r.cooldown?.slack ?? 0) < EARLY_FRAMES).length },
+    windowShut: { n: combos.length, shut: combos.filter((r) => r.window === false).length },
+  };
+}
+
+const s = (f: number) => secondsOf(f).toFixed(2);
+const short = (id: string) => id.replace(/^chr_\d+_[a-z0-9]+_/, "");
+
+/** A list's smallest values, for the tables. */
+const smallest = (xs: readonly number[], n = 3) => [...xs].sort((a, b) => a - b).slice(0, n);
+
+/**
+ * The view's lines: per operator, the lock pairs by previous skill → skill (pairs, early, the smallest slacks), the
+ * cooldown slacks per skill, the combo presses with the window shut and the windows no logged press used (by source);
+ * then the early presses themselves (`list`: at most this many, by slack).
+ */
+export function gatesView(data: GameData, logs: readonly GateRows[], opts: { readonly list?: number; readonly operator?: readonly string[] } = {}): string {
+  const name = (op: string) => data.operators[op]?.name ?? op;
+  const rows = logs.flatMap((l) => l.rows).filter((r) => !opts.operator?.length || opts.operator.includes(r.operator));
+  const windows = logs.flatMap((l) => l.windows).filter((w) => !opts.operator?.length || opts.operator.includes(w.operator));
+  const ops = [...new Set(rows.map((r) => r.operator))].sort((a, b) => name(a).localeCompare(name(b)));
+  const lines: string[] = [
+    `Time gates over ${logs.length} log(s), ${rows.length} logged cast(s): the lock is the frame the operator's previous cast let the skill start from (its end, uncuttable frames, a window listing it, a priority; a chain step's chain window), the slack the cast's frame less it (s; negative: a press earlier than the kit allows: the kit's lock too long, or the placement); the cooldown slack the cast's frame less the replay's ready frame; a smallest slack well above 0 over many pairs: the kit may allow sooner than the game.`,
+  ];
+  for (const op of ops) {
+    const mine = rows.filter((r) => r.operator === op);
+    const locked = mine.filter((r) => r.lock);
+    const early = locked.filter((r) => (r.lock?.slack ?? 0) < EARLY_FRAMES);
+    const dropped = early.filter((r) => r.prevDropped).length;
+    lines.push("", `${name(op)}: ${mine.length} cast(s), ${locked.length} with a lock, ${early.length} early${dropped ? ` (${dropped} after a cast whose jump the replay dropped)` : ""}`);
+    const by = new Map<string, GateRow[]>();
+    for (const r of locked) by.set(`${short(r.prev?.skillId ?? "?")} → ${short(r.skillId)}`, [...(by.get(`${short(r.prev?.skillId ?? "?")} → ${short(r.skillId)}`) ?? []), r]);
+    for (const [k, rs] of [...by].sort((a, b) => Math.min(...a[1].map((r) => r.lock?.slack ?? 0)) - Math.min(...b[1].map((r) => r.lock?.slack ?? 0)))) {
+      const e = rs.filter((r) => (r.lock?.slack ?? 0) < EARLY_FRAMES).length;
+      lines.push(`  lock ${k}: ${rs.length}${e ? `, ${e} early` : ""}; smallest ${smallest(rs.map((r) => r.lock?.slack ?? 0)).map(s).join(", ")}`);
+    }
+    const cd = new Map<string, GateRow[]>();
+    for (const r of mine.filter((r) => r.cooldown)) cd.set(short(r.skillId), [...(cd.get(short(r.skillId)) ?? []), r]);
+    for (const [k, rs] of cd) {
+      const e = rs.filter((r) => (r.cooldown?.slack ?? 0) < EARLY_FRAMES).length;
+      lines.push(`  cooldown ${k}: ${rs.length}${e ? `, ${e} early` : ""}; smallest ${smallest(rs.map((r) => r.cooldown?.slack ?? 0)).map(s).join(", ")}`);
+    }
+    const combos = mine.filter((r) => r.window !== undefined);
+    const shut = combos.filter((r) => r.window === false);
+    const ws = windows.filter((w) => w.operator === op);
+    if (combos.length || ws.length) {
+      const bySource = new Map<string, { n: number; used: number }>();
+      for (const w of ws) {
+        const k = bySource.get(w.source) ?? { n: 0, used: 0 };
+        k.n++;
+        if (w.used) k.used++;
+        bySource.set(w.source, k);
+      }
+      lines.push(`  combo: ${combos.length} press(es), ${shut.length} with the window shut${shut.length ? ` (${shut.map((r) => `${r.log} ${s(r.frame)}`).slice(0, 4).join(", ")}${shut.length > 4 ? ", …" : ""})` : ""}${ws.length ? `; windows opened ${ws.length}, used ${ws.filter((w) => w.used).length}: ${[...bySource].sort((a, b) => b[1].n - a[1].n).map(([k, v]) => `${k} ${v.used}/${v.n}`).join(", ")}` : ""}`);
+    }
+  }
+  const early = rows.filter((r) => (r.lock?.slack ?? 0) < EARLY_FRAMES || (r.cooldown?.slack ?? 0) < EARLY_FRAMES).sort((a, b) => Math.min(a.lock?.slack ?? 0, a.cooldown?.slack ?? 0) - Math.min(b.lock?.slack ?? 0, b.cooldown?.slack ?? 0));
+  if (early.length) {
+    lines.push("", `Early presses (${early.length}; by slack${opts.list !== undefined && early.length > opts.list ? `, the first ${opts.list}` : ""}):`);
+    for (const r of early.slice(0, opts.list ?? early.length)) {
+      const parts = [
+        ...((r.lock?.slack ?? 0) < EARLY_FRAMES ? [`lock ${s(r.lock?.slack ?? 0)} after ${short(r.prev?.skillId ?? "?")} at ${s(r.prev?.frame ?? 0)} (${r.chainFrom !== undefined && r.chainFrom >= (r.lock?.frame ?? 0) ? `its chain window from ${s(r.chainFrom)}` : r.lock?.words})${r.prevDropped ? " [its jump dropped: JUMPDROP]" : ""}`] : []),
+        ...((r.cooldown?.slack ?? 0) < EARLY_FRAMES ? [`cooldown ${s(r.cooldown?.slack ?? 0)}`] : []),
+      ];
+      lines.push(`  ${r.log} ${s(r.frame)} ${name(r.operator)} ${short(r.skillId)}: ${parts.join("; ")}`);
+    }
+  }
+  return lines.join("\n");
+}

@@ -387,7 +387,13 @@ counterfactual explains a window's off hits), `record <fixture>` (a
 recording buff's bursts hit by hit, each burst's totals value beside
 its landings' own; `record <fixture…|--all> --summary`: every recorded
 burst, a row each, `--json`), `cooldowns <fixture…|--all>` (each
-pair of a skill's casts with its slack), `decisions --kind K,…` /
+pair of a skill's casts with its slack), `gates <fixture…|--all>
+[--operator <op>]` (per logged cast the lock its previous cast set,
+followed through its holds and jumps, the slack, the cooldown's slack
+and the combo's window; per operator the windows opened and used: does
+an operator act as soon as the game lets it? measure's "Time gates"
+line sums it per group; scripts/probes/timing/chain-slack.ts per pair
+of skills), `decisions --kind K,…` /
 `--counts` (a MADE line names the replayedSkill rule that chose the
 skill), `decisions --kind ROLL` (the chance draws the log doesn't
 decide: measure names the moved logs whose rolls a change re-dealt),

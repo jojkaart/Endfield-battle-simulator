@@ -992,6 +992,7 @@ async function main(argv: string[]): Promise<number> {
       ...whiffLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), after.split, baseTree ? sharesBy.get(baseTree) : undefined, baseTree ? `base ${values.base}` : undefined),
       // A variant's own bias against the plain tree, else against --base; the development operators by name (round 43).
       ...biasLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), after.split, plain ? sharesBy.get(`${tree}#plain`) : baseTree ? sharesBy.get(baseTree) : undefined, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined, { before: (plain ?? before) as Snapshots, after, names: biasNames }),
+      ...gatesLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), after.split, plain ? sharesBy.get(`${tree}#plain`) : baseTree ? sharesBy.get(baseTree) : undefined, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined),
       // Kept answers from a worker before an extra (round 42, the backlog-after-round-40 point 2): counted, not silent.
       ...predatesLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), extrasBy.get(`${tree}#${vi}`) ?? new Map(), { leaveOuts: Object.keys(v.readings).length > 0 }),
       ...(baseTree ? offsetLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), after.split, sharesBy.get(baseTree) ?? new Map()) : []),
@@ -1668,6 +1669,39 @@ export function whiffLines(after: ReadonlyMap<string, Shares>, split: Split, bef
     out.push(`  ${g} (${a.n} fight(s)${b?.n && b.n !== a.n ? `, ${b.n} before` : ""}): ${verdicts.map(part).join(", ")}${names.length ? `; moved: ${names.join(", ")}${moved.length > names.length ? `, … ${moved.length - names.length} more` : ""}` : ""}`);
   }
   if (before && ![...before.values()].some((x) => x.whiff)) out.push(`  (${beforeLabel ?? "the base"}: no verdicts recorded, its answers kept from before round 40 or its code without them)`);
+  return out;
+}
+
+/**
+ * The time gates (Shares.gates: packages/logs gatesview.ts gateSummary; round 43, cast lengths and time gates): per
+ * scoreboard group, the logged casts the replay judged against their operator's previous cast and how many came before
+ * the kit's lock allowed (by cast kind), the cooldown pairs and early ones, the combo presses with the window shut;
+ * before → after where `before` has them. Counts summed over the group's fights, the hold-outs' too (never per fight
+ * or operator: `zmdlogs gates --all` gives the development logs per operator). Nothing when no fight has them.
+ */
+export function gatesLines(after: ReadonlyMap<string, Shares>, split: Split, before?: ReadonlyMap<string, Shares>, beforeLabel?: string): string[] {
+  if (![...after.values()].some((x) => x.gates)) return [];
+  const kinds = ["basic", "battle", "combo", "ultimate"];
+  const agg = (m: ReadonlyMap<string, Shares> | undefined, g: string) => {
+    const xs = [...(m ?? new Map<string, Shares>())].filter(([k, x]) => groupOf(k, split) === g && x.gates).map(([, x]) => x.gates as NonNullable<Shares["gates"]>);
+    const sum = (f: (x: NonNullable<Shares["gates"]>) => number) => xs.reduce((s, x) => s + f(x), 0);
+    return {
+      n: xs.length,
+      lock: Object.fromEntries(kinds.map((k) => [k, { n: sum((x) => x.lock[k]?.n ?? 0), early: sum((x) => x.lock[k]?.early ?? 0) }])),
+      cooldown: { n: sum((x) => x.cooldown.n), early: sum((x) => x.cooldown.early) },
+      shut: { n: sum((x) => x.windowShut.n), shut: sum((x) => x.windowShut.shut) },
+    };
+  };
+  const out = [`Time gates (gatesview.ts: logged casts earlier than the replay's kit allows, early/judged summed over the group's fights; zmdlogs gates --all per operator for the development logs)${before ? `, ${beforeLabel ?? "base"} → measured` : ""}:`];
+  for (const g of GROUPS) {
+    const a = agg(after, g);
+    if (!a.n) continue;
+    const b = before ? agg(before, g) : undefined;
+    const pair = (x: { n: number; early: number }, y?: { n: number; early: number }) => `${y && b?.n ? `${y.early}/${y.n} → ` : ""}${x.early}/${x.n}`;
+    const locks = kinds.filter((k) => (a.lock[k]?.n ?? 0) > 0).map((k) => `${k} ${pair(a.lock[k] as { n: number; early: number }, b?.lock[k])}`);
+    out.push(`  ${g} (${a.n} fight(s)): lock ${locks.join(", ")}; cooldown ${pair(a.cooldown, b?.cooldown)}; combo window shut ${pair({ n: a.shut.n, early: a.shut.shut }, b ? { n: b.shut.n, early: b.shut.shut } : undefined)}`);
+  }
+  if (before && ![...before.values()].some((x) => x.gates)) out.push(`  (${beforeLabel ?? "the base"}: no time gates recorded, its answers kept from before round 43 or its code without them)`);
   return out;
 }
 

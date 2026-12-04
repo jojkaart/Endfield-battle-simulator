@@ -84,6 +84,7 @@ export * from "./landingmoves.ts";
 export * from "./landingoffsets.ts";
 export * from "./recordview.ts";
 export * from "./cooldownsview.ts";
+export * from "./gatesview.ts";
 export * from "./targetsview.ts";
 export * from "./spview.ts";
 export * from "./resourcesview.ts";

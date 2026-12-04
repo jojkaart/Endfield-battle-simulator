@@ -71,9 +71,9 @@ export type PartRow = readonly [operator: string, key: string, frame: number, da
  * Shares' fields (round 40); `partsLogged`: PartRow's logged value and target (round 42, --explain-worse's top parts);
  * `orderMeets`: the decision details `ORDER:meets` and `ORDER:tiered` (round 42: order-meets.ts, --only-decided's reach
  * for an order rule's variant); `bias`: Shares.bias (round 43, the operator bias round: the hold-outs' bias as one
- * aggregate).
+ * aggregate); `gates`: Shares' time gates (round 43, gatesview.ts GateSummary).
  */
-export const WORKER_EXTRAS = ["whiff", "leftOut", "partsLogged", "orderMeets", "bias"] as const;
+export const WORKER_EXTRAS = ["whiff", "leftOut", "partsLogged", "orderMeets", "bias", "gates"] as const;
 export type WorkerExtra = (typeof WORKER_EXTRAS)[number];
 /**
  * A fight's placed hidden holds in brief (BuffReplay.hiddenHolds): the least total (ms), its 0.512 s units, the bounds
@@ -183,6 +183,18 @@ export interface Shares {
    * no bias key.
    */
   readonly bias?: { readonly n: number; readonly sum: number; readonly abs: number; readonly beyond: number };
+  /**
+   * The fight's time gates (packages/logs gatesview.ts GateSummary, where the commit's code has it; round 43, cast
+   * lengths and time gates): logged casts with a lock and how many came before the kit allowed, by cast kind; cooldown
+   * pairs and early ones; combo presses and those with the window shut. Counts only: measure sums them per group.
+   */
+  readonly gates?: GateSummary;
+}
+/** Shares.gates (gatesview.ts GateSummary, as measure reads it). */
+export interface GateSummary {
+  readonly lock: Readonly<Record<string, { readonly n: number; readonly early: number }>>;
+  readonly cooldown: { readonly n: number; readonly early: number };
+  readonly windowShut: { readonly n: number; readonly shut: number };
 }
 /** One kind of one-sided landings' share of a fight's logged total (packages/logs onesided.ts KindShare, as measure reads it). */
 export interface ShareKind {
@@ -275,7 +287,7 @@ function entryOf(fx: any, withHits = false): { entry: Record<string, Record<stri
     return typeof p === "number" && p > 0 ? [Math.abs(h.value / p - 1)] : [];
   });
   const perHit = { n: errors.length, meanAbs: errors.length ? errors.reduce((s, x) => s + x, 0) / errors.length : 0 };
-  const shares = sharesOf(fx, own, replay, byHit, verdicts);
+  const shares = ((x) => (x ? { ...x, ...gatesOf(fx, replay) } : x))(sharesOf(fx, own, replay, byHit, verdicts));
   const decided = decisionsOf(fx, replay);
   const threw = codeErrors(((replay?.replay?.failed ?? []) as { error?: unknown }[]).map((f) => String(f.error ?? "")));
   const rolls = rollsOf(replay);
@@ -388,6 +400,19 @@ function sharesOf(fx: any, own: any, replay: any, byHit: any, verdicts: any): Sh
   const logOnly = -(fx.hits as any[]).filter((h) => !counted.has(h)).reduce((a, h) => a + h.value, 0);
   const pct = (x: number) => (L === 0 ? 0 : (100 * x) / L);
   return pick({ error: pct(t.simulated.damage - L), matched: pct(matched), replayOnly: pct(replayOnly), logOnly: pct(logOnly) });
+}
+
+/**
+ * The fight's time gates in brief (Shares.gates: packages/logs gatesview.ts gateSummary over the replay's logged casts;
+ * round 43), or nothing where the commit's code has no gateRows or it throws.
+ */
+function gatesOf(fx: any, replay: any): { gates?: GateSummary } {
+  if (typeof logs.gateRows !== "function" || typeof logs.gateSummary !== "function" || !replay?.replay) return {};
+  try {
+    return { gates: logs.gateSummary(logs.gateRows(data, "", fx, { replay: replay.replay, ...(under?.assume ? { assume: under.assume } : {}) }).rows) };
+  } catch {
+    return {};
+  }
 }
 
 /**

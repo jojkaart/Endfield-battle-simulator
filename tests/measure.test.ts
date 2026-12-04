@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { compare, type Snapshots } from "../scripts/accuracy.ts";
 import { holdsMovedLines, staleLines, variantWorkLine } from "../scripts/measure.ts";
-import { defaultReference, exportedNames, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, leftOutLines, whiffLines, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, offsetLines, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
+import { defaultReference, exportedNames, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, leftOutLines, whiffLines, gatesLines, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, offsetLines, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
 import { headerUsage, wantsHelp } from "../scripts/usage.ts";
 
 const keys = ["zmdlogs-aaaa11112222.json", "pending/zmdlogs-bbbb11112222.json", "pending/zmdlogs-bbbc11112222.json", "holdout/zmdlogs-cccc11112222.json"];
@@ -93,6 +93,19 @@ describe("measure's totals by where the error lives", () => {
     expect(lines.find((l) => l.startsWith("  holdout, by where they sit · nature "))).toBe("  holdout, by where they sit · nature (2 fight(s)): 3.00% (+3.00 / 0.00) cast tail · kit hit; 0.50% (+0.50 / 0.00) no cast · tick");
     expect(lines.join("\n")).not.toMatch(/cccc|cccd/);
     expect(kindLines(new Map([["pending/zmdlogs-bbbb11112222.json", { error: 0, matched: 0, replayOnly: 0, logOnly: 0 }]]), split)).toEqual([]);
+  });
+
+  // Round 43 (cast lengths and time gates): the gates' counts per group, the hold-outs summed, never named.
+  it("sums the time gates per group, the hold-outs as one aggregate", () => {
+    const split = { development: new Set(["zmdlogs-bbbb11112222"]), holdout: new Set(["zmdlogs-cccc11112222", "zmdlogs-cccd11112222"]) };
+    const g = (early: number) => ({ error: 0, matched: 0, replayOnly: 0, logOnly: 0, gates: { lock: { basic: { n: 10, early }, combo: { n: 2, early: 0 } }, cooldown: { n: 4, early: 1 }, windowShut: { n: 2, shut: early > 1 ? 1 : 0 } } });
+    const after = new Map([["pending/zmdlogs-bbbb11112222.json", g(1)], ["holdout/zmdlogs-cccc11112222.json", g(2)], ["holdout/zmdlogs-cccd11112222.json", g(0)]]);
+    const before = new Map([["pending/zmdlogs-bbbb11112222.json", g(3)], ["holdout/zmdlogs-cccc11112222.json", g(2)], ["holdout/zmdlogs-cccd11112222.json", g(2)]]);
+    const lines = gatesLines(after, split, before, "base x");
+    expect(lines[1]).toBe("  development (1 fight(s)): lock basic 3/10 → 1/10, combo 0/2 → 0/2; cooldown 1/4 → 1/4; combo window shut 1/2 → 0/2");
+    expect(lines[2]).toBe("  holdout (2 fight(s)): lock basic 4/20 → 2/20, combo 0/4 → 0/4; cooldown 2/8 → 2/8; combo window shut 2/4 → 1/4");
+    expect(lines.join("\n")).not.toMatch(/cccc|cccd/);
+    expect(gatesLines(new Map([["pending/zmdlogs-bbbb11112222.json", { error: 0, matched: 0, replayOnly: 0, logOnly: 0 }]]), split)).toEqual([]);
   });
 
   // Round 40 (the backlog-after-round-36 point 3): the whiff verdicts' shares, the hold-outs as means and counts only.

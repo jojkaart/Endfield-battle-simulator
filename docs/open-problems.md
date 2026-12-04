@@ -160,6 +160,79 @@ Journal: docs/journal/2026-12-04-13-round-43-operator-bias-the-signed-bias-measu
   operator). **Still possible:** the operators the hold-outs weigh more; the several-targets and stage hold-outs.
   **Next check:** the aggregate after each round (measure's "Operator bias" lines).
 
+## Time gates: cast locks, chain steps, cooldowns and combo windows against the logs (round 43, 2026-12-04)
+
+The question: do the kits' time rules let a simulated operator act as soon as the game does, and no sooner. The
+measure: `efsim zmdlogs gates <fixture…|--all> [--operator <op>]` (packages/logs gatesview.ts: per logged cast the
+lock its operator's previous cast set in the replay (its end, uncuttable frames, a window listing it, a priority, a
+chain step's window, followed through the previous cast's holds and jumps), the slack (press − lock), the cooldown's
+slack, whether a combo's window was open; per operator the windows opened and used), measure's "Time gates" line
+(early/judged per group, the hold-outs one aggregate) and `node scripts/probes/timing/chain-slack.ts` (per operator
+and pair of skills the slack's median and mode within ±15 frames). Early: a slack below −1 frame. Over the 100
+development logs at 3a4520d: 17119 logged casts, 16687 with a lock. Journal:
+docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
+
+**Ruled out:**
+
+- **A chain step's window off the game's** (a simulated basic-attack chain too slow or too fast): a mashed chain
+  starts each step at its window's first frame, so the slack's peak sits there. Per operator, basic → chain step, the
+  median slack within ±15 frames is −1…+2 frames for every operator (Arcane 1920 pairs +1, Si 1021 +2, Typhoeus 513
+  +1, Perlica 487 0, Gilberta 455 0, Rossi 370 +1, Xaihi 313 −1, Endministrator 298 +1, Wulfgard 270 +1, Camille 252
+  +1, Chen 247 0, Pogranichnik 229 0); the early ones (most of measure's "lock basic" count) are a frame or two, the
+  press's grain and the placement of each attack from its own hit.
+- **A combo started inside its operator's own ultimate before the window** (21 INSIDE lines at the base: Arcane 6,
+  each 16 frames, Wulfgard 5, Endministrator 3, Si 2, Gilberta, Estella, Laevatain, Last Rite, Arclight): Arcane's
+  and Estella's ultimates forbid every cast until their windows (ChannelingCastingAction cantCastSkill, frames 0–48
+  and 0–60), so a start before it is the placement's (the ultimate's stop freezes world time, and the combo's start
+  inside it is pinned by nothing); Wulfgard's ultimate holds the combo's press (ComboCacheAction, frames 0–89: "Casts
+  made before their cooldown" above). Log reconstruction: left.
+- **Wulfgard's battle skill's four JUMPDROP lines in c779 (and the others' in 4e36, 8915)**: fixed, an unreached jump
+  (drivers.ts replayCast: a jump in the part an earlier kept jump skips; tests/decisions.test.ts).
+
+**Still possible:**
+
+1. **Laevatain's combo frees her before its exclusive frame 57.** Combo → her next basic attack: 40 pairs in the
+   development logs, the gap's mode 45 frames (7 pairs, in 7 logs; 3 at 32, one at 57), whatever the attack (attack
+   1–4, Twilight's ult_attack1–4: the chain goes on, dontInterruptCombo). 12 frames is her combo's own slow-down hold
+   (18 frames at 0.01: 11.8 world frames, `efsim kit Laevatain`), but other combos don't show theirs: Arcane (lock 23,
+   gaps from 26), Perlica (45, gaps 45–49), Typhoeus (57, gaps 52–57) press at the lock; Wulfgard (30: gaps 21–27,
+   hold 11.8), Ardelia (40: 34–40, hold 15.8) and Si (35: 23–38, hold 15.8) before it. **Ruled out:** the combo's
+   placement from its event: every one of the 47 combos followed by a basic attack in ten of her logs (012a, 1a77,
+   458b, 9c0b, c83c, db87, f00d, 8056, e989, f879) has its hit logged, so its start is the hit less frame 41 (her
+   combo_skill_start buff, made at frame 20, deals it 0.70 s later); the lock is 16 frames after that hit in the
+   kit, the basic attack 4 frames after it at the mode, whichever clock the combo's own frames run on.
+   **Candidates:** the game reading the exclusive frame on another clock (the combo's own slow-down, frames 0–18 at
+   0.01, counted in the caster's frames: 57 − 11.8 = 45); the combo's hit-stop (buff_chr_0016_laevat_combo_skill_hitstop,
+   a HitStopAction on the target at its frames 25–28, 0.2 s) read by the engine on her clock; the chain input
+   (dontInterruptCombo: the basic attack after her combo goes on with the chain, attack 4 or Twilight's) released by
+   another rule. A simulated Laevatain loses up to 0.4 s per combo if the game's is right. Next: `zmdlogs replay
+   <fixture> --trace-buff` / `holds --steps` around one pair (012a 57.47 s) for any hold of her clock between the hit
+   and the lock.
+2. **Si's Final Stroke (normal_skill_2) lets her act within its window 9–38, which lists no skill** (an empty
+   allowedSkillIdList; Purrchena's Finisher has one too, frames 37–56): 7 basic attacks logged 3–20 frames after it
+   and 5 battle skills 31–39 frames after it, against its exclusive frame 45. The engine reads an empty list as
+   allowing nothing. Final Stroke deals no damage, so its start is placed from its event: unpinned, and the gaps
+   below 9 frames are the placement's. Next: its trigger (final_stroke at frame 12 ends Artful Intent) pins the
+   start where the Inksoul burst is logged.
+3. **Smaller early pairs, unchecked**: Rossi battle → basic (6 of 17 early, mode −14 frames), Arcane battle → basic
+   chain step (4 of 9, mode −10), Si battle → battle (10 of 42, mode −9), Purrchena combo → battle (3 of 10, mode
+   −11).
+4. **Casts before their cooldown** (measure: development 33 of 1048 judged): the causes in "Casts made before their
+   cooldown" above; Kay's combo 0.1–1.5 s early in about 7 cases (cooldown 6 s) not looked into.
+5. **Combo windows shut at the press** (development 121 of 1215): 04d4's enemy-hit combos (Snowshine 3, Purrchena
+   14, Catcher 7, Ember 14: the enemy's attacks aren't replayed, expected), Kay 20 of 116, Typhoeus 19 of 70, Camille
+   16 of 65, Arcane 16 of 253, Ardelia 13 of 36 (its windows' opener unnamed in the trace), Wulfgard 10 (his combos
+   inside his ultimate, above).
+6. **Windows opened and never used** (a window the game didn't have lets a simulated combo come too soon): Liino 179
+   opened, 95 used (81 of 158 from an unnamed opener), Rossi 118 / 71, Gilberta 70 / 50, Perlica 83 / 67; not split
+   by opener yet.
+7. **castData.startCdFrame is read by nothing**: nonzero for Lifeng's combo (9), Lifeng's and Meurs's ultimates (9)
+   and Rossi's combo 2 (12): a cooldown starting that many frames after the press, 0.3–0.4 s later than the engine's
+   (resources.ts castCooldowns, the resources agent's file).
+
+The simulation's own gaps (the README's opening shield) were not looked into; the owner's team's examples still
+play (`npm run smoke`).
+
 ## Resources: do the replay's SP and ultimate energy allow the logged casts? (round 43, 2026-12-04)
 
 Base 7a4a1cb. Journal: docs/journal/2026-12-04-15-round-43-resources-the-replay-s-sp-and-ultimate-energy.md. The

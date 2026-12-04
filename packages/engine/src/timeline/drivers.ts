@@ -220,8 +220,12 @@ export function replayCast(ctx: TimelineContext, state: TimelineState, operator:
     // Only where the landing is the skipped part's own: a kit hit with no landing past the jump's target (a hit that
     // lands on both paths, Pogranichnik's combo slashes at 23 / 223, may have been the jumped path's, the placement
     // matching it by kit frame).
-    const contradicted = ofKind(st.scheduled, "jump").filter((j) => {
-      if (j.end || !ofCast(j, operator, index)) return false;
+    // In frame order: a jump in the part an earlier one of the cast's (kept) skips is never reached (round 43: Wulfgard's
+    // battle skill on a Combusted enemy, its 31 → 118 jump past the plain path's 117 → 247, whose extra shot isn't
+    // evidence against a jump the cast never plays: c7790d76a4f0's four JUMPDROP lines).
+    const kept: PendingJump[] = [];
+    const contradicted = ofKind(st.scheduled, "jump").filter((j) => !j.end && ofCast(j, operator, index)).sort((a, b) => a.frame - b.frame).filter((j) => {
+      if (kept.some((k) => j.frame > k.frame && j.frame < k.frame + (k.to - k.from))) return false;
       // A jump in the part a taken chance jump skips is never reached: the landings past it are that path's; as one in
       // the part a jump the landings took skips (landingPathJumps: Kay's 184 → 504 behind her combo's 0 → 185).
       if ([...decided, ...byLanding].some((c) => c.taken && j.frame - frame >= c.at && j.frame - frame < c.to)) return false;
@@ -233,6 +237,7 @@ export function replayCast(ctx: TimelineContext, state: TimelineState, operator:
       if (drop && opts.dropped) opts.dropped({ frame: j.frame, from: j.from, to: j.to }, at());
       // Record only (BOTHPATHS lines): a jump kept with pinned landings in the part it skips, which land all the same.
       if (!drop && skipped.length > 0 && opts.keptSkipped) opts.keptSkipped({ frame: j.frame, from: j.from, to: j.to }, at());
+      if (!drop) kept.push(j);
       return drop;
     });
     const jumpedTo = new Set(contradicted.flatMap((j) => [...own.values()].flat().filter((h) => !moved.has(h) && h.frame >= j.frame + (j.to - j.from))));

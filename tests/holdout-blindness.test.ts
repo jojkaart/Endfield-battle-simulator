@@ -77,6 +77,11 @@ const PRINTERS: Record<string, (c: { before: Snapshots; after: Snapshots }) => u
     const w = (s: Snapshots, n: number) => new Map([...shares(s)].map(([k, x]) => [k, { ...x, whiff: { landed: { n, share: n / 2 }, whiff: { n: 1, share: JSON.stringify(s.pending[k]).length / 100 }, undecided: { n: 0, share: 0 } } }]));
     return measure.whiffLines(w(c.after, 3), split, w(c.before, 2), "base");
   },
+  // Round 43: the time gates, counts summed per group (a fight's early count from its entry, so the hold-out's moves).
+  gatesLines: (c) => {
+    const g = (s: Snapshots) => new Map([...shares(s)].map(([k, x]) => [k, { ...x, gates: { lock: { basic: { n: 9, early: JSON.stringify(s.pending[k]).length % 7 } }, cooldown: { n: 3, early: 1 }, windowShut: { n: 2, shut: 0 } } }]));
+    return measure.gatesLines(g(c.after), split, g(c.before), "base");
+  },
   leftOutLines: (c) => {
     const l = (s: Snapshots) => new Map([...shares(s)].map(([k, x]) => [k, { ...x, leftOut: [{ reason: "opening", landings: 2, share: JSON.stringify(s.pending[k]).length / 100 }] }]));
     return measure.leftOutLines(l(c.after), split, l(c.before), "base");
