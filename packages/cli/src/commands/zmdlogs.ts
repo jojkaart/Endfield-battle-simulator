@@ -8,21 +8,8 @@
 // below are still branches here; each moves there on its own.
 
 import {
-  battleIdOf,
-  cacheRawDetail,
-  cachedRawDetail,
-  cachedRawExport,
-  cacheRawExport,
-  missingEnemyFacts,
-  importBattle,
-  offsetsReport,
   operatorNamed,
-  rawDir,
-  readLogFixture,
-  severalTargetsLines,
-  severalTargetsScreen,
 } from "@efsim/logs";
-import { readFileSync } from "node:fs";
 import { withCurveReading } from "@efsim/engine";
 import { parseAssume } from "../assume.ts";
 import { command, CommandDone } from "../command.ts";
@@ -55,17 +42,7 @@ function usageOf(name: string): string {
 export default command({
   name: "zmdlogs",
   usage: `${usageOf("which")}${usageOf("list")}${usageOf("hits")}
-${usageOf("screen")}  efsim zmdlogs import <battle id>        Turn a ZMDLogs battle into fixtures/pending/zmdlogs-<id>.json
-                                          (fixtures/multi-target/ when it hit several enemies), from the cached
-                                          detail and export where screen left them (else fetched once, cached),
-                                          then print the new log's build-offset screen (a candidate to fit, or to
-                                          record as the fixture's openOffsets, before snapshots:update)
-                [--enemy-level n]         (default: the stage's, else inferred from total damage on a clear)
-                [--detail file] [--export-file file]  Use an already downloaded /api/battles/<id> response / export
-                [--dir verified]          Into fixtures/ instead of fixtures/pending/
-                [--no-offsets]            Skip the offsets screen (a replay of the new log: seconds to a minute)
-                [--note text]             Extra provenance note (repeatable)
-${usageOf("check")}${usageOf("timing")}${usageOf("reactions")}${usageOf("clocks")}${usageOf("placement")}${usageOf("statuses")}${usageOf("bursts")}${usageOf("refresh")}${usageOf("fit-build")}${usageOf("offsets")}${usageOf("scales")}${usageOf("find-scales")}${usageOf("casts")}${usageOf("replay")}${usageOf("stops")}${usageOf("totals")}${usageOf("stagger")}${usageOf("differences")}${usageOf("groups")}${usageOf("assumed")}${usageOf("boundaries")}The log itself (query.ts; no replay of buffs; every view takes ids such as 0c14 and operators by name):
+${usageOf("screen")}${usageOf("import")}${usageOf("check")}${usageOf("timing")}${usageOf("reactions")}${usageOf("clocks")}${usageOf("placement")}${usageOf("statuses")}${usageOf("bursts")}${usageOf("refresh")}${usageOf("fit-build")}${usageOf("offsets")}${usageOf("scales")}${usageOf("find-scales")}${usageOf("casts")}${usageOf("replay")}${usageOf("stops")}${usageOf("totals")}${usageOf("stagger")}${usageOf("differences")}${usageOf("groups")}${usageOf("assumed")}${usageOf("boundaries")}The log itself (query.ts; no replay of buffs; every view takes ids such as 0c14 and operators by name):
 ${usageOf("instances")}${usageOf("census")}
 ${usageOf("lanes")}${usageOf("ends")}${usageOf("stack")}${usageOf("followups")}${usageOf("away")}${usageOf("worldtime")}${usageOf("clock")}
 ${usageOf("ramp")}${usageOf("control")}${usageOf("cadence")}${SUBCOMMANDS.filter((s) => !PLACED.has(s.name)).map((s) => s.usage).join("")}--assume <id>=<reading> (repeatable) goes with every subcommand that replays the kits (${[...REPLAYING].join(", ")}),
@@ -76,13 +53,9 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
 `,
   options: sharedOptions({
 
-    dir: { type: "string", multiple: true, default: [] },
     operator: { type: "string", multiple: true, default: [] },
     workers: { type: "string" },
 
-    "enemy-level": { type: "string" },
-    detail: { type: "string" },
-    note: { type: "string", multiple: true, default: [] },
 
     steps: { type: "string" },
     assume: { type: "string", multiple: true, default: [] },
@@ -97,15 +70,13 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     why: { type: "string" },
 
     dropped: { type: "boolean", default: false },
-    "export-file": { type: "string" },
-    "no-offsets": { type: "boolean", default: false },
 
   }, SUBCOMMANDS),
   // Each module's own options join the parse of its view alone (cli.ts; round 35).
   subcommands: SUBCOMMANDS,
   run: async (ctx) => {
     const { values, args } = ctx;
-    const [sub, arg] = args;
+    const [sub] = args;
     if (sub !== undefined && values.assume.length && !REPLAYING.has(sub)) throw new Error(`zmdlogs ${sub} doesn't replay the kits, so --assume changes nothing there; the subcommands that do: ${[...REPLAYING].join(", ")}`);
     // The readings every replaying view runs under (none: the default replay, the very same call).
     const assume = values.assume.length ? parseAssume(ctx.data(), values.assume) : {};
@@ -128,43 +99,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     // The run's last refusal: an unknown view, and each view below given too few arguments (round 40: each view its
     // own branch, so the move tool takes each).
     const refusal = `zmdlogs takes import <battle id>, check <file>, reactions <file>, refresh <file>, scales <file> <op> or find-scales <file> <op>\n\n${ctx.usage}`;
-    // Round 27 (the 1.7 log refresh report point 5): the cached detail and export first (screen leaves them), each
-    // fetched once otherwise; a single-target log into fixtures/pending/ (`--dir verified`: fixtures/).
-    if (sub === "import") {
-      if (args.length !== 2 || !arg) throw new Error(refusal);
-      const battleId = battleIdOf(arg);
-      const dir = values.dir.length ? values.dir : ["pending"];
-      if (dir.length !== 1 || (dir[0] !== "pending" && dir[0] !== "verified")) throw new Error("zmdlogs import --dir takes pending (the default) or verified");
-      const detail = values.detail !== undefined ? (JSON.parse(readFileSync(values.detail, "utf8")) as unknown) : cachedRawDetail(battleId);
-      const exported = values["export-file"] !== undefined ? (JSON.parse(readFileSync(values["export-file"], "utf8")) as unknown) : cachedRawExport(battleId);
-      if (values.detail !== undefined) cacheRawDetail(battleId, detail);
-      if (values["export-file"] !== undefined) cacheRawExport(battleId, exported);
-      const file = await importBattle(data(), battleId, {
-        ...(values["enemy-level"] !== undefined ? { enemyLevel: Number(values["enemy-level"]) } : {}),
-        notes: values.note,
-        ...(detail !== null ? { detail } : {}),
-        ...(exported !== null ? { exported } : {}),
-        keepDetail: (d) => cacheRawDetail(battleId, d),
-        keepExport: (e) => cacheRawExport(battleId, e),
-        dir: dir[0],
-      });
-      const fetchedNote = [detail === null ? "the detail" : "", exported === null ? "the export" : ""].filter(Boolean);
-      // Round 22 (the Estella-Akekuri report point 2): an enemy fact the data lacks stops a replay later, far from here.
-      const enemy = (JSON.parse(readFileSync(file, "utf8")) as { enemy: { id: string } }).enemy.id;
-      const missing = missingEnemyFacts(data(), enemy);
-      const out = [`wrote ${file}${fetchedNote.length ? ` (fetched ${fetchedNote.join(" and ")} once; cached in ${rawDir()})` : " (from the cache: nothing fetched)"}`];
-      if (missing.length) out.push(`the enemy ${enemy} lacks in the data: ${missing.join("; ")} (efsim gamedata enemy ${enemy})`);
-      // Round 28 (the 1.7 builds report point 4): several targets under one id, from the hits alone, before any check.
-      const written = readLogFixture(file);
-      out.push(...severalTargetsLines(written, severalTargetsScreen(data(), written)));
-      // Round 27 (the 1.7 log refresh report point 1): the new log's offsets screen now, not after a failed snapshots run.
-      if (!values["no-offsets"] && !file.includes("/multi-target/")) {
-        process.stderr.write(`zmdlogs import: the build-offset screen of the new log (a replay: seconds to a minute; --no-offsets skips it)\n`);
-        out.push("", await offsetsReport(data, { named: [file] }, { workers: undefined, cache: false, progress: (l) => process.stderr.write(l + "\n") }));
-      }
-      out.push("", "Next (docs/accuracy-plan.md \"After import\"): the hold-out draw before any check is read (node scripts/holdout-split.ts draw --seed <n> <new fixtures…>).");
-      return out.join("\n");
-    }
     throw new Error(refusal);
   },
 });

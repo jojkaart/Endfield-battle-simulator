@@ -141,7 +141,8 @@
       "packages/cli/src/commands/zmdlogs/findscales.ts",
       "packages/cli/src/commands/zmdlogs/refresh.ts",
       "packages/cli/src/commands/zmdlogs/reactions.ts",
-      "packages/cli/src/commands/zmdlogs/check.ts"
+      "packages/cli/src/commands/zmdlogs/check.ts",
+      "packages/cli/src/commands/zmdlogs/import.ts"
     ],
     "import": [
       "packages/logs/src/zmdlogs.ts",
