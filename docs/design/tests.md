@@ -504,7 +504,11 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   diff are no change) and checks it every 20 s while it waits, giving up
   the wait at the first change rather than after it.
 - **Long runs end with one line** `EFSIM-DONE <job> pass|fail`
-  (snapshots, premerge, measure, verify-at, team-ab, smoke; with-lock
+  (snapshots, premerge, measure, verify-at, team-ab, smoke; a vitest run
+  with scripts/vitest-progress.ts: `EFSIM-DONE vitest pass|fail <passed>/<files>`,
+  each FAIL line followed by its failed tests' names and first error
+  lines, none under a wrapper that sets EFSIM_PROGRESS_DONE=0, round 44;
+  with-lock
   `EFSIM-DONE <name> exit <n>`, name from `--name`, on stderr since round
   9, so a redirected stdout is the command's own output) and `EFSIM-DONE <job>
   killed` when a signal stops measure, snapshots, premerge, team-ab or

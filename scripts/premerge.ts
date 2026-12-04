@@ -139,6 +139,8 @@ export const GATES: ReadonlySet<string> = new Set(["typecheck", "lint"]);
 
 /** vitest's reporters for a step: the default one, and a line per finished file when the output isn't a terminal. */
 const reporters = () => ["--reporter=default", ...(process.stdout.isTTY ? [] : ["--reporter=./scripts/vitest-progress.ts"])];
+// The progress reporter's `EFSIM-DONE vitest …` line stays out of premerge's output: its last EFSIM-DONE line is its own.
+process.env["EFSIM_PROGRESS_DONE"] = "0";
 
 /** A command under the shared test lock (scripts/testlock.ts as a child: a signal to premerge stops it and releases its ticket). */
 export const locked = (command: readonly string[]): string[] => ["node", "scripts/testlock.ts", "--kind", "premerge", "--who", "premerge", "--", ...command];

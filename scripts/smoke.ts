@@ -38,6 +38,8 @@ export const SMOKE_SLOW = ["tests/slow/search-loop-cli.test.ts"] as const;
 async function main(argv: string[]): Promise<number> {
   const full = argv.includes("--full");
   const reporters = process.stdout.isTTY ? [] : ["--reporter=default", "--reporter=./scripts/vitest-progress.ts"];
+  // The progress reporter's `EFSIM-DONE vitest …` line stays out of smoke's output: its last EFSIM-DONE line is its own.
+  process.env["EFSIM_PROGRESS_DONE"] = "0";
   const start = performance.now();
   const snap = snapshotCommit(ROOT);
   const cwd = join(ROOT, "scratch", "at", snap.commit.slice(0, 9));
