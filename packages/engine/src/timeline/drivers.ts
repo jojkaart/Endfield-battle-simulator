@@ -407,7 +407,7 @@ export interface ReplayCastOptions {
   readonly teammate?: boolean;
   /**
    * A cast that hit nothing (its hits aren't in the log, the enemy out of reach: the log check's inferred missed shots,
-   * cli replayrun.ts missedCasts): its own hits are dropped as it's cast.
+   * logs replayrun.ts unloggedCasts, hits `none`): its own hits are dropped as it's cast.
    */
   readonly missed?: boolean;
   /**

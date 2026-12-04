@@ -19,7 +19,8 @@ const clocks = subcommand({
                                           per kind and per operator, staggered, breaks, combos and episodes inside)
                 [--fit]                   Instead: per clock kind and what holds it, the residual fitted through 0
                                           per combo, per episode (overlapping combo stops one) and as a share of
-                                          the held time, each with its rms: a constant or a share
+                                          the held time, each with its rms: a constant or a share (with --by
+                                          operator also per combo operator: is its hold its own?)
                 [--around break]          Instead: per logged Stagger break, each clock's pair spanning it (a
                                           cast's landings before and after, a tick series' pair; no Stagger cut),
                                           its residual under the stops and with the engine's break holds too

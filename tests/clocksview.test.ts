@@ -128,6 +128,16 @@ describe("zmdlogs clocks --json and --fit (round 23, the combo-hold report point
     expect(combo?.episodes).toBeLessThanOrEqual(combo?.combos ?? 0);
     const fits = clockFits(rows, ["tick"]);
     expect(fits.some((l) => /^ {2}tick, combos only \(\d+ rows\): per combo -?\d+ ms \(rms \d+ ms\); per episode -?\d+ ms \(rms \d+ ms\); share of the held time -?\d\.\d{3} × \(rms \d+ ms\)$/.test(l))).toBe(true);
+    // Round 40 (the round-39-combo-hold report point 4): `--fit --by operator` per combo operator too, over the rows
+    // one operator's combos alone hold.
+    const [other] = devFixtures({ ids: ["9c6e"] });
+    if (!other) throw new Error("9c6e is a development log");
+    // 9c6e: Liino's, Arcane's and Typhoeus's casts each held by their own combos alone.
+    const both = logClocks(data, other, { kinds: ["tick", "cast"] }).rows;
+    const byOp = clockFits(both, ["tick", "cast"], (op) => `<${op}>`).filter((l) => /'s combos only/.test(l));
+    expect(byOp.length).toBeGreaterThan(0);
+    for (const l of byOp) expect(l).toMatch(/^ {2}(tick|cast), <chr_[\w]+>'s combos only \(\d+ rows\): per combo -?\d+ ms/);
+    expect(fits.some((l) => /'s combos only/.test(l))).toBe(false);
   });
 });
 

@@ -42,7 +42,7 @@ describe("Typhoeus's shots that hit nothing (2026-11-15)", () => {
     // Her shot at 57615 ms, then no hit by anyone until 60630 ms: Arcane's ultimate stop (59.03–60.70 s), played before
     // Liino's in turn (logcasts.ts inTurn, 2026-11-25), holds her idle hover (1.9 s after a shot). Before, with Arcane's
     // stop over Liino's, the replay added a shot that hit nothing at 58733 ms to keep the hover.
-    expect(r.missed).toEqual([]);
+    expect(r.unlogged).toEqual([]);
     const at = (t: number, event: string) => fx.hits.find((h) => h.operator === T && h.t === t && h.event === `${T}_${event}`) as LogHit;
     const combo = at(63748, "combo_01_projhit");
     const l = r.landing(combo);
@@ -55,7 +55,7 @@ describe("Typhoeus's shots that hit nothing (2026-11-15)", () => {
     const fx = readLogFixture(new URL("../fixtures/zmdlogs-dbaee23b801d.json", import.meta.url).pathname);
     const r = logBuffReplay(data, fx).replay;
     // The state at the battle skill's action's end (1.7 s) gave a first shot inside the stop, which no shot can be.
-    expect(r.missed.map((m) => [m.skillId, Math.round(m.start / 100) / 10])).toEqual([
+    expect(r.unlogged.map((m) => [m.skillId, Math.round(m.start / 100) / 10])).toEqual([
       [`${T}_floating_attack1`, 3.8],
       [`${T}_floating_attack3`, 6.6],
     ]);
@@ -78,11 +78,11 @@ describe("Typhoeus's shots that hit nothing (2026-11-15)", () => {
     // used a Hunting Arrow (floating_attack1 frame 1). Without them the replay had an arrow left at 77.36 s and dealt a
     // 9.7% Nature burst the log doesn't have. Round 39: a target was left (gapsWithTargetsLeft), so they hit it at
     // their first frames (`landed`), the hover's every shot: her weapon lists four burst layers from 64.71 to 67.53 s.
-    expect(r.missed.map((m) => [m.skillId, Math.round(m.start / 100) / 10, m.landed])).toEqual([
-      [`${T}_floating_attack2`, 63.6, true],
-      [`${T}_floating_attack3`, 64.2, true],
-      [`${T}_floating_attack4`, 64.8, true],
-      [`${T}_floating_attack5`, 65.8, true],
+    expect(r.unlogged.map((m) => [m.skillId, Math.round(m.start / 100) / 10, m.hits])).toEqual([
+      [`${T}_floating_attack2`, 63.6, "landed"],
+      [`${T}_floating_attack3`, 64.2, "landed"],
+      [`${T}_floating_attack4`, 64.8, "landed"],
+      [`${T}_floating_attack5`, 65.8, "landed"],
     ]);
     // Their bursts gave the weapon's Arts DMG layers: 73.95 s reads all four (with shots that hit nothing, three).
     const at7395 = fx.hits.find((h) => h.operator === T && h.t === 73949) as LogHit;
@@ -95,7 +95,7 @@ describe("Typhoeus's shots that hit nothing (2026-11-15)", () => {
 
   it("fc63a2001251: none where the log shows a shot in the gap (a cast the placement started elsewhere)", () => {
     const fx = readLogFixture(new URL("../fixtures/pending/zmdlogs-fc63a2001251.json", import.meta.url).pathname);
-    expect(logBuffReplay(data, fx).replay.missed).toEqual([]);
+    expect(logBuffReplay(data, fx).replay.unlogged).toEqual([]);
   });
 });
 
@@ -137,7 +137,7 @@ describe("bb809d7281ec: Xaihi's hitless ultimate event read at its stop's end ac
   it("no shot that hit nothing: her 22.34 s shot is the first of her hover, her 24.20 s one the 4th", () => {
     const fx = readLogFixture(new URL("../fixtures/pending/zmdlogs-bb809d7281ec.json", import.meta.url).pathname);
     const r = logBuffReplay(data, fx).replay;
-    expect(r.missed).toEqual([]);
+    expect(r.unlogged).toEqual([]);
     const shot = fx.hits.find((h) => h.operator === T && h.event === `${T}_floating_attack1_01_projhit` && h.t > 24100 && h.t < 24300) as LogHit;
     const l = r.landing(shot);
     expect("unknown" in l ? l.unknown : l.skillId).toBe(`${T}_floating_attack4`);

@@ -5,8 +5,8 @@
 // their usage, lists them as its Command.subcommands (cli.ts parses a view's arguments with zmdlogs' shared options
 // and that view's own: since round 35, the backlog-after-round-34 point 1, two views may give one name two types;
 // one declared unlike zmdlogs' shared option of that name throws when the CLI loads) and hands them the arguments.
-// The older views are still branches of zmdlogs.ts; each moves here on its own, its usage and output the same
-// (tests/zmdlogs-cli.test.ts).
+// Since round 40 (the backlog-after-round-36 point 1) every view lives here: the older ones moved by
+// scripts/zmdlogs-move.ts, their usage and output the same (tests/zmdlogs-cli.test.ts).
 
 import type { ParseArgsOptionsConfig } from "node:util";
 import type { GameData } from "@efsim/engine";
@@ -41,6 +41,13 @@ export interface Subcommand {
   readonly name: string;
   /** Whether it replays the kits (takes --assume) or reads the log or the placement only (refuses it). */
   readonly replaying: boolean;
+  /**
+   * A view that doesn't replay but places the casts (logcasts.ts placeHits), whose placement reads some readings
+   * (combo-operator-hold, the break holds): it takes --assume, its run traced (engine traceReadings), and a reading
+   * the run didn't read is refused, naming those it read (round 40, the round-39-combo-hold report point 3). Its run
+   * is synchronous: reads after an await aren't traced.
+   */
+  readonly placement?: boolean;
   /** Its lines of zmdlogs' usage text, each starting `  efsim zmdlogs <name>` or continuing one, ending in a newline. */
   readonly usage: string;
   readonly options: ParseArgsOptionsConfig;
@@ -51,6 +58,7 @@ export interface Subcommand {
 export function subcommand<const O extends ParseArgsOptionsConfig>(c: {
   readonly name: string;
   readonly replaying: boolean;
+  readonly placement?: boolean;
   readonly usage: string;
   readonly options: O;
   readonly run: (ctx: SubcommandContext<ValuesOf<O>>) => string | Promise<string>;

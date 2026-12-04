@@ -1,6 +1,6 @@
 // One run of the replay (buffreplay.ts replayKitBuffs runs it, up to a few times): replayOnce steps the assembled
 // casts (castassembly.ts) through the engine's timeline, making each (makeCast: which skill a logged cast is,
-// replayedSkill, inferredPress, castFlag) and the casts the log needs that hit nothing (missedCasts), recording as it
+// replayedSkill, inferredPress, castFlag) and the casts the log needs that hit nothing (unloggedCasts), recording as it
 // goes (replayrecord.ts; landingWatch for the pinned landings that left without landing); tailCuts reads a run for
 // the casts the log ends early; loggedEnemyHp the enemy's HP the run's scenario takes. Split from buffreplay.ts
 // (improvement round 14).
@@ -54,16 +54,23 @@ export interface EarlyCast {
   readonly last?: { readonly frame: number; readonly cooldownFrames: number };
 }
 
-/** A cast that hit nothing the replay added (BuffReplay.missed). */
-export interface MissedCast {
+/**
+ * A cast the log doesn't show that the replay added (BuffReplay.unlogged; ReplayedCast.unlogged): named by what it
+ * is, not by one outcome of its shots (round 40, the round-39-several-targets report point 3: "missed" also meant
+ * shots that landed in a kill gap).
+ */
+export interface UnloggedCast {
   readonly operator: string;
   readonly skillId: string;
   /** Its start, in ms. */
   readonly start: number;
   /** The logged cast that needs it: its placed skill and start (ms). */
   readonly need: { readonly skillId: string; readonly start: number };
-  /** It hit a target the log left out (a kill gap with a target left, gapsWithTargetsLeft): its hits land. */
-  readonly landed?: true;
+  /**
+   * Its hits: `none`, a cast that hit nothing (its own hits dropped as it's cast: a shot no log can show); `landed`, it
+   * hit a target the log left out (a kill gap with a target left, gapsWithTargetsLeft): its hits land.
+   */
+  readonly hits: "none" | "landed";
 }
 
 /** The kit buffs a cast consumed (ActiveBuff with `cast`: they act on its hits only): their IDs (an ID per instance) and their modifiers on the caster's hits (buffModifiers). */
@@ -362,7 +369,7 @@ interface PressEvidence {
  * the replay without it none. Null: not made so.
  */
 function inferredPress(ctx: TimelineContext, st: TimelineState, c: ReplayedCast, f: number, ev: PressEvidence): { readonly skill: string; readonly why: string } | null {
-  if (!c.slot || c.leadsTo || c.unseen || c.as || c.shows?.length || c.missed) return null;
+  if (!c.slot || c.leadsTo || c.unseen || c.as || c.shows?.length || c.unlogged) return null;
   const skill = ctx.kits.get(c.operator)?.skills.find((k) => k.skillId === c.skillId);
   const first = Math.min(...(skill?.hits ?? []).flatMap((h) => loggedFrames(h) ?? []));
   if (!skill || !Number.isFinite(first) || !skillAvailable(ctx, st, c.operator, c.skillId, f)) return null;
@@ -385,12 +392,12 @@ function inferredPress(ctx: TimelineContext, st: TimelineState, c: ReplayedCast,
 }
 
 /**
- * The step a cast that hit nothing is (ReplayedCast.missed): the operator's next basic-attack step the kit allows at the
+ * The step a cast that hit nothing is (ReplayedCast.unlogged): the operator's next basic-attack step the kit allows at the
  * frame by its state and timing (the chain's next steps first, then any of its basic attacks in kit order; not a
  * finisher or a dive, which aren't the attack input's repeats), only while it's the controlled operator (holding the
  * attack input). Null: none.
  */
-function missedStep(ctx: TimelineContext, st: TimelineState, operator: string, f: number): string | null {
+function unloggedStep(ctx: TimelineContext, st: TimelineState, operator: string, f: number): string | null {
   if (st.controlled !== operator) return null;
   const chain = st.chainNext[operator];
   const basic = attackSteps(ctx, operator);
@@ -530,7 +537,7 @@ export function tailCuts(run: ReplayRun, fx: LogFixture, placement: Placement, r
   const last = Math.max(0, ...fx.hits.map((h) => h.t));
   for (const m of run.made) {
     const c = m.c;
-    if (c.cutAt !== undefined || c.missed || c.slot || c.inferred || c.listed || c.expires || c.beforeLog || c.kind === null || !kinds.has(c.kind) || c.landings.length === 0) continue;
+    if (c.cutAt !== undefined || c.unlogged || c.slot || c.inferred || c.listed || c.expires || c.beforeLog || c.kind === null || !kinds.has(c.kind) || c.landings.length === 0) continue;
     // Every logged landing of the cast landed as its own (not a cast made as another variant, whose path the log's keys don't follow).
     const refs = new Set(c.landings.map((l) => l.ref));
     const lastLogged = Math.max(...c.landings.map((l) => l.frame));
@@ -750,58 +757,58 @@ function attackSteps(ctx: TimelineContext, operator: string): string[] {
  * their attempt index). Only a cast the log shows by its own hits.
  */
 function unmet(ctx: TimelineContext, st: TimelineState, c: ReplayedCast, f: number): boolean {
-  if (c.missed || c.slot || c.kind !== "basic" || c.landings.length === 0) return false;
+  if (c.unlogged || c.slot || c.kind !== "basic" || c.landings.length === 0) return false;
   const kit = ctx.kits.get(c.operator);
   const skills = [c.skillId, ...(kit?.skills ?? []).filter((k) => k.kind === "basic" && k.hits.some((h) => h.events.includes(c.key))).map((k) => k.skillId)];
   return skills.every((s) => !skillAvailable(ctx, st, c.operator, s, f));
 }
 
 /** The most casts that hit nothing added before one logged cast (Typhoeus's hover takes at most 4 shots before the 5th, which ends it). */
-const MISSED_MAX = 4;
-/** The most shots that landed in a kill gap missedCasts adds for one spent need (a hover's five, its first logged). */
+const UNLOGGED_MAX = 4;
+/** The most shots that landed in a kill gap unloggedCasts adds for one spent need (a hover's five, its first logged). */
 const HOVER_MAX = 5;
 
-/** How many times missedCasts looks again for a shot's first frame from a later state (a stop held the earlier one). */
+/** How many times unloggedCasts looks again for a shot's first frame from a later state (a stop held the earlier one). */
 const FIRST_TRIES = 3;
 
-/** The most logged casts the replay adds casts that hit nothing before (missedCasts), per fight. */
-export const MISSED_ROUNDS = 12;
+/** The most logged casts the replay adds casts that hit nothing before (unloggedCasts), per fight. */
+export const UNLOGGED_ROUNDS = 12;
 
-/** One replay's casts as made and its steps, for missedCasts. */
-interface MissedSearch {
+/** One replay's casts as made and its steps, for unloggedCasts. */
+interface UnloggedSearch {
   readonly ctx: TimelineContext;
   readonly made: readonly { readonly c: ReplayedCast; readonly f: number; readonly post: TimelineState }[];
   readonly steps: readonly { readonly frame: number; readonly cast: ReplayedCast | null }[];
 }
 
 /**
- * Casts that hit nothing (ReplayedCast.missed), which no log shows (ZMDLogs lists hits; a shot that hits nothing leaves no
+ * Casts that hit nothing (ReplayedCast.unlogged), which no log shows (ZMDLogs lists hits; a shot that hits nothing leaves no
  * entry: the owner, who plays Typhoeus, 2026-11-15: holding attack while she hovers, she keeps shooting when the shots
  * hit nothing), added before a logged cast the kit allows none of its skills for (unmet): the fewest of the operator's
- * basic-attack steps (missedStep) after its previous cast that make the kit allow it, each at the earliest frame that
- * still does, the latest first; none when no number up to MISSED_MAX does (9090afbacec9: Typhoeus's shot at 57615 ms,
+ * basic-attack steps (unloggedStep) after its previous cast that make the kit allow it, each at the earliest frame that
+ * still does, the latest first; none when no number up to UNLOGGED_MAX does (9090afbacec9: Typhoeus's shot at 57615 ms,
  * no hit by anyone from 57.9 to 60.6 s, a shot at 60630 ms that needs her hover, which idles out 1.9 s after a shot). Each
  * candidate is judged by making the casts from the previous one's state to the need's frame (`make`: the replay's own
  * cast making, the others' casts in between included).
  *
  * A spent need whose stretch is a kill gap with a target left (spent `landed`, targets.ts gapsWithTargetsLeft) gets shots
  * that hit that target, which the log leaves out: inside the gap, each at its first frame, and the hover's remaining
- * shots after them up to HOVER_MAX (she holds attack); their hits land (ReplayedCast.missed `landed`) and the totals
+ * shots after them up to HOVER_MAX (she holds attack); their hits land (ReplayedCast.unlogged `landed`) and the totals
  * leave them out with the gap (round 39: 9c6e's weapon lists four burst layers from 64.71 to 67.53 s, which shots that
  * hit nothing never gave; with them 73.95 s reads its four layers and the 77.70 s combo its eight Signs).
  *
  * Only the cast steps between are made again (`hold`: the logged ticks, purges, lane ends and target losses as the
  * replay applies them at each frame); the other steps of that span are not (round 28, the hover report point 3): a
  * hidden hold (ReplayStep.hold), a hold at a Stagger break (breakHold), a whole-game pause (pause), a Stagger's start or
- * recovery and a battle event (a target's death). A trial across one of them is judged without it, so a missed shot
+ * recovery and a battle event (a target's death). A trial across one of them is judged without it, so an unlogged shot
  * whose need lies past a pause or a break hold may be found too early or not at all. Running the trial over every step
  * (one step function shared with replayOnce's loop) moves verdicts: the backlog's accuracy list.
  */
-export function missedCasts(r: MissedSearch, need: Need, make: (st: TimelineState, c: ReplayedCast, f: number) => { st: TimelineState; skillId: string | null }, hold: (st: TimelineState, frame: number) => TimelineState, hits: readonly Pick<LogHit, "t" | "operator" | "event">[]): ReplayedCast[] {
+export function unloggedCasts(r: UnloggedSearch, need: Need, make: (st: TimelineState, c: ReplayedCast, f: number) => { st: TimelineState; skillId: string | null }, hold: (st: TimelineState, frame: number) => TimelineState, hits: readonly Pick<LogHit, "t" | "operator" | "event">[]): ReplayedCast[] {
   const earlier = r.made.filter((m) => m.c.operator === need.c.operator && m.f < need.f);
   if (!need.spent) {
     const prev = earlier.at(-1);
-    return prev ? missedAfter(r, need, prev, make, hold, hits) : [];
+    return prev ? unloggedAfter(r, need, prev, make, hold, hits) : [];
   }
   // A spent stack (spentNeed): the casts that hit nothing come after any of the operator's last SPENT_PREVS casts before
   // the away stretch's end, the latest that has room for them first (9c6e97486a9d: after the 63.30 s shot, not the
@@ -809,17 +816,17 @@ export function missedCasts(r: MissedSearch, need: Need, make: (st: TimelineStat
   const awayTo = need.spent.awayTo;
   const before = awayTo === undefined ? earlier : earlier.filter((m) => m.f <= awayTo);
   for (const prev of before.slice(-SPENT_PREVS).reverse()) {
-    const shots = missedAfter(r, need, prev, make, hold, hits);
+    const shots = unloggedAfter(r, need, prev, make, hold, hits);
     if (shots.length) return shots;
   }
   return [];
 }
 
-/** How many of the operator's casts before a spent need missedCasts tries the casts that hit nothing after. */
+/** How many of the operator's casts before a spent need unloggedCasts tries the casts that hit nothing after. */
 const SPENT_PREVS = 8;
 
-/** missedCasts after one earlier cast of the need's operator (`prev`, as made). */
-function missedAfter(r: MissedSearch, need: Need, prev: MissedSearch["made"][number], make: (st: TimelineState, c: ReplayedCast, f: number) => { st: TimelineState; skillId: string | null }, hold: (st: TimelineState, frame: number) => TimelineState, hits: readonly Pick<LogHit, "t" | "operator" | "event">[]): ReplayedCast[] {
+/** unloggedCasts after one earlier cast of the need's operator (`prev`, as made). */
+function unloggedAfter(r: UnloggedSearch, need: Need, prev: UnloggedSearch["made"][number], make: (st: TimelineState, c: ReplayedCast, f: number) => { st: TimelineState; skillId: string | null }, hold: (st: TimelineState, frame: number) => TimelineState, hits: readonly Pick<LogHit, "t" | "operator" | "event">[]): ReplayedCast[] {
   const { ctx } = r;
   const op = need.c.operator;
   const [i, j] = [r.steps.findIndex((s) => s.cast === prev.c), r.steps.findIndex((s) => s.cast === need.c)];
@@ -827,7 +834,7 @@ function missedAfter(r: MissedSearch, need: Need, prev: MissedSearch["made"][num
   const between = r.steps.slice(i + 1, j).flatMap((s) => (s.cast ? [{ frame: s.frame, cast: s.cast }] : []));
   const shot = (t: number): ReplayedCast => {
     const start = (t * 1000) / FPS;
-    return keptPrevious({ operator: op, key: "", group: "", skillId: need.c.skillId, kind: "basic", start, lastHit: start, keepPrevious: false, landings: [], missed: { skill: need.c.skillId, at: need.c.start, ...(need.spent?.landed ? { landed: true as const } : {}) } }, prev.c);
+    return keptPrevious({ operator: op, key: "", group: "", skillId: need.c.skillId, kind: "basic", start, lastHit: start, keepPrevious: false, landings: [], unlogged: { skill: need.c.skillId, at: need.c.start, hits: need.spent?.landed ? "landed" : "none" } }, prev.c);
   };
   /** The casts from the previous one's state with these shots, to `until`: the skills the shots were made as (null: not every shot was), and the state then. */
   const tried = new Map<string, { skills: string[] | null; st: TimelineState }>();
@@ -840,18 +847,18 @@ function missedAfter(r: MissedSearch, need: Need, prev: MissedSearch["made"][num
     return r;
   };
   const trialOf = (times: readonly number[], until: number): { skills: string[] | null; st: TimelineState } => {
-    const events = [...between.filter((x) => x.frame <= until).map((x) => ({ ...x, missed: false })), ...times.filter((t) => t <= until).map((t) => ({ frame: t, cast: shot(t), missed: true }))].sort((a, b) => a.frame - b.frame || Number(a.missed) - Number(b.missed));
+    const events = [...between.filter((x) => x.frame <= until).map((x) => ({ ...x, shot: false })), ...times.filter((t) => t <= until).map((t) => ({ frame: t, cast: shot(t), shot: true }))].sort((a, b) => a.frame - b.frame || Number(a.shot) - Number(b.shot));
     let st = prev.post;
     const skills: string[] = [];
     for (const e of events) {
       st = hold(st, Math.max(e.frame, st.frame));
       try {
         const m = make(st, e.cast, Math.max(e.frame, st.frame));
-        if (e.missed && m.skillId === null) return { skills: null, st };
-        if (e.missed) skills.push(m.skillId as string);
+        if (e.shot && m.skillId === null) return { skills: null, st };
+        if (e.shot) skills.push(m.skillId as string);
         st = m.st;
       } catch (err) {
-        if (e.missed) return { skills: null, st };
+        if (e.shot) return { skills: null, st };
         if (!(err instanceof Error)) throw err;
       }
     }
@@ -915,7 +922,7 @@ function missedAfter(r: MissedSearch, need: Need, prev: MissedSearch["made"][num
   if (!opening || hits.some((h) => h.operator === op && h.event === need.c.key && frameOf(h.t) >= opening.t && frameOf(h.t) < need.f)) return [];
   // The fewest: each shot as late as it can be (the longest reach), until the need is met.
   const times: number[] = [];
-  for (let k = 1; k <= MISSED_MAX; k++) {
+  for (let k = 1; k <= UNLOGGED_MAX; k++) {
     const a = k === 1 ? opening : first(times);
     if (a === null) return [];
     // Inside a kill gap (spent `landed`) each at its first: the gap, not the hover, bounds them.
@@ -950,8 +957,8 @@ function missedAfter(r: MissedSearch, need: Need, prev: MissedSearch["made"][num
  * advanced to `f`; a frame's slack as castFlag's): EarlyCast, else undefined. Basic attacks and casts that hit nothing
  * have none. Read only: makeCast forces the cast either way.
  */
-export function cooldownEarly(ctx: TimelineContext, st: TimelineState, c: Pick<ReplayedCast, "operator" | "kind" | "missed">, skillId: string, f: number): EarlyCast | undefined {
-  if (c.missed || c.kind === "basic") return undefined;
+export function cooldownEarly(ctx: TimelineContext, st: TimelineState, c: Pick<ReplayedCast, "operator" | "kind" | "unlogged">, skillId: string, f: number): EarlyCast | undefined {
+  if (c.unlogged || c.kind === "basic") return undefined;
   const readyAt = Math.ceil(st.readyAt[skillId] ?? 0);
   if (readyAt <= f + 1) return undefined;
   const last = st.casts.findLast((x) => x.operator === c.operator && x.skill === skillId && x.frame < f);
@@ -960,7 +967,7 @@ export function cooldownEarly(ctx: TimelineContext, st: TimelineState, c: Pick<R
 
 /** Whether a logged cast made as `skillId` at `f` goes against the kit (BuffReplay.castFlags), the state advanced to `f`. */
 function castFlag(ctx: TimelineContext, st: TimelineState, c: ReplayedCast, skillId: string, f: number): CastFlag | undefined {
-  if (c.missed || c.slot || c.kind === "basic") return undefined;
+  if (c.unlogged || c.slot || c.kind === "basic") return undefined;
   if (!skillAvailable(ctx, st, c.operator, skillId, f)) {
     const own = [...new Set(st.buffs.filter((b) => b.owner === c.operator && activeAt(b, f)).map((b) => b.id))];
     return { cast: c, skillId, frame: f, kind: "forced", why: `its kit makes it unavailable then (the operator's own buffs: ${own.join(", ") || "none"})` };
@@ -1016,7 +1023,7 @@ export interface JumpDrop {
   readonly landings: readonly { readonly hitId: string; readonly frame: number }[];
 }
 /**
- * A logged cast the kit allows none of its skills for at its frame in the replay (missedCasts), and the state before it;
+ * A logged cast the kit allows none of its skills for at its frame in the replay (unloggedCasts), and the state before it;
  * with `spent`, one the kit allows whose stack-gated hit the log shows the game didn't have (spentNeed): met where the
  * operator's stack is below `atLeast` at the cast.
  */
@@ -1029,7 +1036,7 @@ type Need = { c: ReplayedCast; f: number; spent?: { readonly stack: string; read
  * consume: Typhoeus's Power Shot on a Hunting Arrow) the replay's state allows at its frame (`pre`), while the log shows
  * none of the gated hits that carry an event of their own (her Power Shot's Nature burst,
  * buff_common_natural_natural_triggered_typhoea) for the cast, though its logged hits killed nothing and the log goes
- * on past it: the game's stack was below the gate there (a plain shot). Its need (missedCasts `spent`): casts that hit
+ * on past it: the game's stack was below the gate there (a plain shot). Its need (unloggedCasts `spent`): casts that hit
  * nothing which used the stack up, after an earlier cast of the operator's (the owner, 2026-11-15: holding attack while
  * she hovers, she keeps shooting when the shots hit nothing). 9c6e97486a9d 77.36 s: her shots there 17,822 on two
  * Wanderers, the plain shot's value exactly (×0.74 the Power Shot's), and no burst; her 63.30 s shot killed the last
@@ -1041,7 +1048,7 @@ type Need = { c: ReplayedCast; f: number; spent?: { readonly stack: string; read
  * SPENT_PREVS casts' trials) cost 9c6e's replay ×4.6.
  */
 function spentNeed(ctx: TimelineContext, pre: TimelineState, c: ReplayedCast, skillId: string | null, hits: readonly LogHit[]): Need["spent"] | undefined {
-  if (skillId === null || c.missed || c.slot || c.kind !== "basic" || c.landings.length === 0) return undefined;
+  if (skillId === null || c.unlogged || c.slot || c.kind !== "basic" || c.landings.length === 0) return undefined;
   const skill = ctx.kits.get(c.operator)?.skills.find((k) => k.skillId === skillId);
   if (!skill) return undefined;
   const logged = c.landings.map((l) => hits[Number(l.ref)]);
@@ -1073,7 +1080,7 @@ function spentNeed(ctx: TimelineContext, pre: TimelineState, c: ReplayedCast, sk
  * ultimate hits before her combo's cast lost its effects the log shows them with).
  */
 function openerAhead(ctx: TimelineContext, st: TimelineState, c: ReplayedCast, f: number): { readonly st: TimelineState; readonly opened?: WindowOpener } {
-  if (c.kind !== "combo" || c.missed || replayWindowCount(ctx, st, c.operator, c.skillId, f) !== null) return { st };
+  if (c.kind !== "combo" || c.unlogged || replayWindowCount(ctx, st, c.operator, c.skillId, f) !== null) return { st };
   const own = skillStops(ctx.data, c.skillId, f, { operator: c.operator, skillId: c.skillId, kind: c.kind }).stops.find((s) => s.start === f);
   if (!own) return { st };
   const end = f + own.scales.length;
@@ -1094,11 +1101,11 @@ export function makeCast(ctx: TimelineContext, st0: TimelineState, c: ReplayedCa
   const openers = first.opened ? { openers: [first.opened] } : {};
   const windowCount = c.kind === "combo" ? replayWindowCount(ctx, st, c.operator, c.skillId, f) : null;
   const pre = st;
-  const tick = c.missed ? null : loggedTick(ctx, st, c, f);
+  const tick = c.unlogged ? null : loggedTick(ctx, st, c, f);
   if (tick) return { st: tick, skillId: null, pre, windowCount, why: "a tick of a kit buff (KitBuff.ticksLoggedAs): the buff's tick moved to the event" };
-  if (!c.missed && endedWithTick(ctx, st0, c, f)) return { st, skillId: null, pre, windowCount, why: "a tick of a kit buff (KitBuff.ticksLoggedAs) that ended on this very frame: its last tick" };
+  if (!c.unlogged && endedWithTick(ctx, st0, c, f)) return { st, skillId: null, pre, windowCount, why: "a tick of a kit buff (KitBuff.ticksLoggedAs) that ended on this very frame: its last tick" };
   if (c.expires) return { st: expiredAt(st, c, f), skillId: null, pre, windowCount, why: "not a cast: the log's end of its buff (ReplayedCast.expires)" };
-  let chosen: { readonly skill: string | null; readonly why?: string; readonly rule?: MadeRule } = c.missed ? { skill: missedStep(ctx, st, c.operator, f), why: "no basic-attack step the kit allows then (a cast that hits nothing)" } : replayedSkill(ctx, st, c, f);
+  let chosen: { readonly skill: string | null; readonly why?: string; readonly rule?: MadeRule } = c.unlogged ? { skill: unloggedStep(ctx, st, c.operator, f), why: "no basic-attack step the kit allows then (a cast that hits nothing)" } : replayedSkill(ctx, st, c, f);
   // A hitless press the log's listing shows (engine assumption hitless-presses `inferred`).
   const inferred = chosen.skill === null && ev ? inferredPress(ctx, st, c, f, ev) : null;
   if (inferred) chosen = inferred;
@@ -1109,7 +1116,7 @@ export function makeCast(ctx: TimelineContext, st0: TimelineState, c: ReplayedCa
   // A slot cast the log shows only by its press (Si's Initial Stroke during her combo) keeps the running cast's hits.
   const dropped: JumpDrop[] = [];
   const keptSkipped: JumpDrop[] = [];
-  st = replayCast(ctx, st, c.operator, skillId, f, { keepPrevious: c.keepPrevious || c.slot === true, landings: c.landings, ...(c.teammate ? { teammate: true } : {}), ...(c.missed && !c.missed.landed ? { missed: true } : {}), ...(c.cutAt !== undefined ? { endsAt: c.cutAt } : {}), ...(c.chanceJumps ? { chanceJumps: c.chanceJumps } : {}), ...(c.kitJumps ? { kitJumps: c.kitJumps } : {}), ...(c.pressedAt !== undefined ? { pressedAt: frameOf(c.pressedAt) } : {}), dropped: (j, landings) => dropped.push({ ...j, landings }), keptSkipped: (j, landings) => keptSkipped.push({ ...j, landings }) });
+  st = replayCast(ctx, st, c.operator, skillId, f, { keepPrevious: c.keepPrevious || c.slot === true, landings: c.landings, ...(c.teammate ? { teammate: true } : {}), ...(c.unlogged?.hits === "none" ? { missed: true } : {}), ...(c.cutAt !== undefined ? { endsAt: c.cutAt } : {}), ...(c.chanceJumps ? { chanceJumps: c.chanceJumps } : {}), ...(c.kitJumps ? { kitJumps: c.kitJumps } : {}), ...(c.pressedAt !== undefined ? { pressedAt: frameOf(c.pressedAt) } : {}), dropped: (j, landings) => dropped.push({ ...j, landings }), keptSkipped: (j, landings) => keptSkipped.push({ ...j, landings }) });
   // A cast made from the listing alone (castsFromHitBuffs): recorded as an inferred one, its landings dealt nothing.
   const why = inferred?.why ?? (c.listed ? `a cast the log shows only by a buff its hit alone gives, made (listed-casts inferred): ${c.listed.buff} listed from ${(c.listed.since / 1000).toFixed(2)} s` : undefined);
   return { st, skillId, pre, windowCount, ...openers, ...(flag ? { flag } : {}), ...(early ? { early } : {}), ...(why !== undefined ? { inferred: why } : {}), ...(chosen.rule !== undefined ? { rule: chosen.rule } : {}), ...(dropped.length ? { dropped } : {}), ...(keptSkipped.length ? { keptSkipped } : {}) };
@@ -1335,7 +1342,7 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
         st = r.st;
         landings.after(before, st, s, r.skillId, "why" in r ? r.why : undefined);
         if (r.skillId === null) {
-          if (!c.missed) skipped.push({ cast: c, frame: f, why: ("why" in r ? r.why : undefined) ?? "not made" });
+          if (!c.unlogged) skipped.push({ cast: c, frame: f, why: ("why" in r ? r.why : undefined) ?? "not made" });
           continue;
         }
         const skillId = r.skillId;

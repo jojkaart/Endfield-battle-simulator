@@ -133,7 +133,16 @@
       "packages/cli/src/commands/zmdlogs/control.ts",
       "packages/cli/src/commands/zmdlogs/lanes.ts",
       "packages/cli/src/commands/zmdlogs/cadence.ts",
-      "packages/cli/src/commands/zmdlogs/census.ts"
+      "packages/cli/src/commands/zmdlogs/census.ts",
+      "packages/cli/src/commands/zmdlogs/casts.ts",
+      "packages/cli/src/commands/zmdlogs/replay.ts",
+      "packages/cli/src/commands/zmdlogs/totals.ts",
+      "packages/cli/src/commands/zmdlogs/scales.ts",
+      "packages/cli/src/commands/zmdlogs/findscales.ts",
+      "packages/cli/src/commands/zmdlogs/refresh.ts",
+      "packages/cli/src/commands/zmdlogs/reactions.ts",
+      "packages/cli/src/commands/zmdlogs/check.ts",
+      "packages/cli/src/commands/zmdlogs/import.ts"
     ],
     "import": [
       "packages/logs/src/zmdlogs.ts",

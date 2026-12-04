@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { devFixtures, fixtureData, hitRecords, logBuffReplay, stageFactorAt, stageFactorsOf, stageFight, stageModifiers, stageNote } from "@efsim/logs";
+import { devFixtures, fixtureData, hitRecords, logBuffReplay, stageFactorAt, stageFactorsOf, stageFight, stageModifiers, stageNote, stageSkillEntries } from "@efsim/logs";
 import { createContext, enrageEnd, enrageModifiers, enrageWindows, framesOf, init, simulate, type Build, type EnemyData, type RotationAction, type TimelineResult, type TimelineScenario, type TimelineState } from "@efsim/engine";
 import { readLogFixture } from "@efsim/cli";
 import { enemyView } from "../packages/cli/src/enemyview.ts";
@@ -56,11 +56,11 @@ describe("a break phase (round 32: Hard 11's ×0.1, ended by the Stagger break)"
   });
 
   it("in every development log naming one: the enemy has it, the factor is its damage taken, `to` the log's break", () => {
-    const named = devFixtures().filter((d) => d.fx.stageFactors?.some((w) => w.endsAtBreak));
+    const named = devFixtures().filter((d) => stageFactorsOf(d.fx).some((w) => w.endsAtBreak));
     expect(named.map((d) => d.short).sort()).toEqual(["8bca", "c627", "c6d8"]);
     for (const { short, fx } of named) {
       const enemy = fixtureData(data, fx).enemies[fx.enemy.id];
-      for (const w of fx.stageFactors ?? []) {
+      for (const w of stageFactorsOf(fx)) {
         if (!w.endsAtBreak) continue;
         const phase = enemy?.breakPhases?.find((p) => p.buff === w.endsAtBreak);
         expect(phase, short).toBeDefined();
@@ -119,7 +119,7 @@ describe("a boss's enrage (round 39: Hard 18's Skydrummer, its shields from its 
   it("8915: the enraged shield ends at the replay's 5th Arts Reaction or Physical Status after the switch, the entry's `to`", () => {
     const [d] = devFixtures({ ids: ["8915"] });
     const fx = (d as { fx: typeof c6d8 }).fx;
-    const entry = fx.stageFactors?.find((w) => w.skill === SKILL);
+    const entry = stageSkillEntries(fx).find((w) => w.skill === SKILL);
     expect(entry).toBeDefined();
     const e = fixtureData(data, fx).enemies[fx.enemy.id]?.enrage as NonNullable<EnemyData["enrage"]>;
     const replay = logBuffReplay(data, fx).replay;

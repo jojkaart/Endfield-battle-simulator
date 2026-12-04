@@ -26,7 +26,7 @@ describe("a logged kill's gap (kill-gaps `absent`)", () => {
   // 63.34 s: Typhoeus's shot capped at 8,037 of 17,127 (a target killed); nothing is logged until 67.64 s. Round 39: a
   // target was left (the assignment's spans cover the gap, gapsWithTargetsLeft; her weapon lists four burst layers from
   // 64.71 to 67.53 s), so the gap is kept and her spent hover's shots land in it, each at its first (replayrun.ts
-  // missedAfter, spent `landed`: 9c6e 73.95 s reads four layers, the 77.70 s combo eight Signs); the totals leave them
+  // unloggedAfter, spent `landed`: 9c6e 73.95 s reads four layers, the 77.70 s combo eight Signs); the totals leave them
   // out. Before, they missed and hit nothing (round 38: under `there` with the tail kept only her burst came back).
   it("lands Typhoeus's hover inside it, a target left, and the totals count none of it", () => {
     const inGap = (hits: readonly { operator: string; hitId: string; frame: number }[]) => hits.filter((h) => h.operator === T && h.frame >= frameOf(63337 + 150) && h.frame <= frameOf(67635 - 150)).map((h) => h.hitId);

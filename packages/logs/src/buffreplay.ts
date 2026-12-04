@@ -13,7 +13,7 @@
 // This file: replayKitBuffs (the replay's passes and its BuffReplay answers: landing, castFacts, instances) and the
 // BuffReplay interface. Its parts (split by improvement round 14, a move only): castassembly.ts the casts it makes
 // (assembleCasts and its passes, replayedCasts, withLoggedCasts, loggedCastFates), replayrun.ts one run (replayOnce,
-// makeCast, replayedSkill, inferredPress, missedCasts, tailCuts, landingWatch, loggedEnemyHp), holdinputs.ts what
+// makeCast, replayedSkill, inferredPress, unloggedCasts, tailCuts, landingWatch, loggedEnemyHp), holdinputs.ts what
 // holds its timers to the log (loggedTick, heldTicks, loggedLaneEnds, heldToLoggedEnds, runBounds), replaycrits.ts the
 // crits the log leaves out (shownCrits, layerCrits, valueCrits), replayedhits.ts what it makes of the logged hits
 // (replayedHits, disagreementRuns), landingpairs.ts the kit landings paired with the logged hits (pairKitLandings,
@@ -34,7 +34,7 @@ import { comboHoldSpans, placeHolds, withoutGaps, statusBounds, statusLanes, tic
 import { type ReplayedCast, assembleCasts, batchedFrame, controlledFromLog, frameOf, listedWithValues, pullingPresses, replayedCasts, replayStops } from "./castassembly.ts";
 import { HIDDEN_HOLD_SHARE, type LoggedLaneEnds, type TickEvents, consumedStatuses, endFollowsTick, heldStatusTicks, heldTicks, heldToLoggedEnds, loggedJoinedTicks, loggedStatusTicks, loggedLaneEnds, loggedPurges, loggedTickFrames, loggedTickLandings, msOfFrame, purgedByLog, runBounds, statusInstances } from "./holdinputs.ts";
 import { type CritSource, buffDecidability, critTriggers, layerCrits, shownCrits, valueCrits } from "./replaycrits.ts";
-import { type CastFlag, type ConsumedBuffs, type JumpDrop, type MadeRule, MISSED_ROUNDS, type MissedCast, type WindowOpener, type EarlyCast, type ReplayInput, type ReplayRun, type SkippedCast, type TailKept, cutTails, loggedEnemyHp, makeCast, missedCasts, replayOnce, runOptionsAt, runStateAt } from "./replayrun.ts";
+import { type CastFlag, type ConsumedBuffs, type JumpDrop, type MadeRule, UNLOGGED_ROUNDS, type UnloggedCast, type WindowOpener, type EarlyCast, type ReplayInput, type ReplayRun, type SkippedCast, type TailKept, cutTails, loggedEnemyHp, makeCast, unloggedCasts, replayOnce, runOptionsAt, runStateAt } from "./replayrun.ts";
 import { NO_LANDING } from "./replaykeys.ts";
 import { type CheckSide, awayWindows, checkSide, killPurges, loggedNames, primaryParts } from "./enginecheck.ts";
 import { pairStatusLandings, statusValueFits } from "./statuspairs.ts";
@@ -53,16 +53,16 @@ export interface BuffReplay {
   /** Logged casts the engine couldn't cast (its error). */
   readonly failed: readonly { readonly cast: ReplayedCast; readonly error: string }[];
   /**
-   * Casts that hit nothing the replay added (missedCasts: an assumption the log can't show): the skill each was made as,
+   * Casts that hit nothing the replay added (unloggedCasts: an assumption the log can't show): the skill each was made as,
    * its start in ms, and the logged cast that needs it.
    */
-  readonly missed: readonly MissedCast[];
+  readonly unlogged: readonly UnloggedCast[];
   /**
-   * The logged casts the kit allows only after casts that hit nothing that missedCasts never looked at: its
-   * MISSED_ROUNDS were used (round 21, the tail-cut report point 3: a limit that bites shows as MISSED `rounds` lines,
+   * The logged casts the kit allows only after casts that hit nothing that unloggedCasts never looked at: its
+   * UNLOGGED_ROUNDS were used (round 21, the tail-cut report point 3: a limit that bites shows as MISSED `rounds` lines,
    * not as a missing line). Absent where none.
    */
-  readonly missedUnsearched?: readonly { readonly operator: string; readonly skillId: string; readonly start: number }[];
+  readonly unloggedUnsearched?: readonly { readonly operator: string; readonly skillId: string; readonly start: number }[];
   /**
    * Replayed instances of a decided game buff reaching a logged hit's operator (or on the enemy) at it; null where the
    * replay doesn't answer: near a change (REPLAY_EDGE_MS), after the replay broke, where a crit the log doesn't give
@@ -479,7 +479,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
   const control = controlledFromLog(placement, assembled, kits);
   const stagger = loggedStagger(fx);
   const logged = control?.casts ?? assembled;
-  // With the casts that hit nothing the log needs (missedCasts), added below.
+  // With the casts that hit nothing the log needs (unloggedCasts), added below.
   let casts: readonly ReplayedCast[] = logged;
   // Engine assumption hidden-holds: with `log`, the buffs the log lists past their expiry run on to its end (heldToLoggedEnds).
   const holdsReading = readingOf(opts.assume, "hidden-holds");
@@ -515,7 +515,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
   const shown = new Map([...byLayers, ...byValues]);
   const sampleFrames = [...new Set(fx.hits.flatMap((h) => [frameOf(h.t) - edge, frameOf(h.t), frameOf(h.t) + edge]))].filter((f) => f >= 0).sort((a, b) => a - b);
   const input: ReplayInput = { data, fx, opts, control, kitIds, team, edge, sampleFrames, crits: shown, stagger, hitsInOrder: [...fx.hits].sort((a, b) => a.t - b.t) };
-  /** A replay of the casts (by default the logged ones with the missed casts found so far), the holds as placed so far. */
+  /** A replay of the casts (by default the logged ones with the unlogged casts found so far), the holds as placed so far. */
   // The landings' crits the check's pairing gives (critPairs), once the casts are settled: every run after takes them.
   let pairedCrits: NonNullable<TimelineScenario["pairedCrits"]> = [];
   const run = (crit: "never" | "always", list: readonly ReplayedCast[] = casts) => replayOnce(input, { crit, casts: list, worldHolds, held, pairedCrits });
@@ -608,23 +608,23 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
     if (hiddenHolds) laneEnds = loggedLaneEnds(fx);
     if (worldHolds.length || hiddenHolds) main = run("never");
   }
-  // Casts that hit nothing before logged casts the kit allows only after them (missedCasts): the earliest need first, the
+  // Casts that hit nothing before logged casts the kit allows only after them (unloggedCasts): the earliest need first, the
   // replay made again with its casts, until no need is left that such casts meet.
   const tried = new Set<ReplayedCast>();
   let added = 0;
-  for (; main && added < MISSED_ROUNDS; ) {
+  for (; main && added < UNLOGGED_ROUNDS; ) {
     const r = main;
     const need = r.needs.find((n) => !tried.has(n.c));
     if (!need) break;
     tried.add(need.c);
-    const shots = missedCasts(r, need, (st, c, f) => makeCast(r.ctx, st, c, f, [...casts, c]), held, fx.hits);
+    const shots = unloggedCasts(r, need, (st, c, f) => makeCast(r.ctx, st, c, f, [...casts, c]), held, fx.hits);
     if (!shots.length) continue;
     casts = [...casts, ...shots].sort((a, b) => a.start - b.start);
     main = run("never");
     added++;
   }
-  // The needs the round limit left unsearched (BuffReplay.missedUnsearched).
-  const missedUnsearched = main && added >= MISSED_ROUNDS ? main.needs.filter((n) => !tried.has(n.c)).map((n) => ({ operator: n.c.operator, skillId: n.c.skillId, start: n.c.start })) : [];
+  // The needs the round limit left unsearched (BuffReplay.unloggedUnsearched).
+  const unloggedUnsearched = main && added >= UNLOGGED_ROUNDS ? main.needs.filter((n) => !tried.has(n.c)).map((n) => ({ operator: n.c.operator, skillId: n.c.skillId, start: n.c.start })) : [];
   // Status landings matched to the log's status hits: its operator's status damage of its kind and element, paired as
   // one assignment by value and time (statuspairs.ts; engine assumption status-pairing). A run's pairs, and the inputs
   // of those the check reads at the logged hit's frame.
@@ -754,7 +754,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
   }
   const hitIndex = new Map(fx.hits.map((h, i) => [h, i]));
   const broken = (ms: number) => brokenAt !== null && frameOf(ms) >= brokenAt - edge;
-  const replayedCast = (c: Pick<LoggedCast, "operator" | "skillId" | "start">) => casts.find((d) => !d.missed && d.operator === c.operator && d.skillId === c.skillId && Math.abs(d.start - c.start) <= 1000);
+  const replayedCast = (c: Pick<LoggedCast, "operator" | "skillId" | "start">) => casts.find((d) => !d.unlogged && d.operator === c.operator && d.skillId === c.skillId && Math.abs(d.start - c.start) <= 1000);
   const castFacts = (c: Pick<LoggedCast, "operator" | "skillId" | "start" | "kind">): ReplayCastFacts | { unknown: string } => {
     if (kits.length === 0) return { unknown: NO_LANDING.noKit };
     // A trigger's hits (a placed group of kind null) belong to no cast in the timeline: no Link, no consumed buffs.
@@ -794,8 +794,8 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
     undecided,
     failed,
     unjudgedKitBuffs,
-    missed: (main?.made ?? []).flatMap((m) => (m.c.missed ? [{ operator: m.c.operator, skillId: m.skillId, start: m.c.start, need: { skillId: m.c.missed.skill, start: m.c.missed.at }, ...(m.c.missed.landed ? { landed: true as const } : {}) }] : [])),
-    ...(missedUnsearched.length ? { missedUnsearched } : {}),
+    unlogged: (main?.made ?? []).flatMap((m) => (m.c.unlogged ? [{ operator: m.c.operator, skillId: m.skillId, start: m.c.start, need: { skillId: m.c.unlogged.skill, start: m.c.unlogged.at }, hits: m.c.unlogged.hits }] : [])),
+    ...(unloggedUnsearched.length ? { unloggedUnsearched } : {}),
     hits: main?.st.hits ?? [],
     reactions: main?.st.reactions ?? [],
     staggers: main ? main.staggerWindows.map((w) => w.start) : [],

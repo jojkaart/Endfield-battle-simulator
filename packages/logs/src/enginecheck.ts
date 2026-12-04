@@ -841,6 +841,8 @@ export interface TotalPart {
   readonly frame: number;
   readonly damage: number;
   readonly logged?: LogHit;
+  /** The landing's target in a fight read per target (LandedHit.target; `zmdlogs totals --parts`). */
+  readonly target?: number;
 }
 
 /** One recorded burst's move in its operator's simulated total (TotalsComparison.recordedShifts). */
@@ -936,9 +938,11 @@ function recordedBurstRuns(c: EngineCheck): Map<LandedHit, RecordedBurstRun> {
   if (!perTarget) return out;
   for (const l of c.replay.hits) {
     if (logged.has(l) || out.has(l) || !bursts.has(`${l.operator}|${l.skillId}|${l.hitId}`)) continue;
-    // Its recording buff: the owner's latest instance applied before it, its rate as the replay last had it.
+    // Its recording buff: the instance whose end fired it (TriggerFiring.fromBuff, round 40), else the owner's latest
+    // instance applied before it; its rate as the replay last had it.
     carriers ??= enemyBuffCarriers(c.replay);
-    const mark = carriers.filter((x) => x.buff.startsWith(`${l.operator}:`) && x.appliedAt <= l.frame && c.names.defs.get(x.buff)?.records).sort((x, y) => y.appliedAt - x.appliedAt)[0];
+    const from = l.fired?.fromBuff;
+    const mark = from ? carriers.find((x) => x.buff === from.buff && x.appliedAt === from.appliedAt) : carriers.filter((x) => x.buff.startsWith(`${l.operator}:`) && x.appliedAt <= l.frame && c.names.defs.get(x.buff)?.records).sort((x, y) => y.appliedAt - x.appliedAt)[0];
     const rec = mark ? c.replay.stateAt(Math.min(l.frame, mark.expiresAt) - 1)?.buffs.find((b) => `${b.owner}:${b.id}` === mark.buff && b.appliedAt === mark.appliedAt) : undefined;
     if (!mark || !rec?.records) continue;
     const run = replayRecordRun(c.replay.hits, l, rec.records.rate, mark.appliedAt);
@@ -1196,7 +1200,7 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
     if (!valued.has(l)) valued.set(l, damage);
     // `read`: a logged hit's reading counted it (its crit is the sim's too).
     const count = (damage: number, of: LogHit | undefined, read: LogHit | undefined) => {
-      parts.push({ operator: l.operator, skillId: l.skillId, hitId: l.hitId, frame: l.frame, damage, ...(of ? { logged: of } : {}) });
+      parts.push({ operator: l.operator, skillId: l.skillId, hitId: l.hitId, frame: l.frame, damage, ...(of ? { logged: of } : {}), ...(l.target !== undefined ? { target: l.target } : {}) });
       countedLandings.push({ landing: l, damage, ...(of ? { logged: of } : {}) });
       sim.damage += damage;
       if (kill !== null && simKill === null && sim.damage >= kill) simKill = (l.frame * 1000) / 30;

@@ -2,7 +2,7 @@
 // zmdlogs view moved into a module, on a synthetic zmdlogs.ts. The real moves are checked by the tool itself
 // (`efsim zmdlogs --help` byte for byte, tsc, eslint) and by cli-ab at the commit before.
 import { describe, expect, it } from "vitest";
-import { movePlan, usageCut, withModule } from "../scripts/zmdlogs-move.ts";
+import { movePlan, splitShared, usageCut, withModule } from "../scripts/zmdlogs-move.ts";
 
 const src = [
   'import { aView, bView, shared } from "@efsim/logs";',
@@ -54,6 +54,29 @@ describe("scripts/zmdlogs-move.ts", () => {
     expect(plan.module).toMatch(/options: \{ deep: \{ type: "boolean", default: false \}/);
     expect(plan.zmdlogs).toContain('if (sub === "b") return bView(out);');
     expect(plan.zmdlogs).not.toContain("aView");
+  });
+
+  // Round 40 (the round-36-agent-a report point 2): a branch two views share, split into one copy per view.
+  it("splits a shared branch per view, `sub` folded and the other view's arms and consts dropped", () => {
+    const shared = src.replace(
+      '    const out = shared(arg);\n    if (sub === "b") return bView(out);\n',
+      [
+        '    if ((sub === "b" || sub === "c") && arg) {',
+        "      const only = shared(arg);",
+        "      // c's own.",
+        '      if (sub === "c" && values.deep) return only;',
+        '      if (args.length !== 2) throw new Error(`zmdlogs ${sub} takes one fixture${sub === "b" ? " (b)" : ""}`);',
+        '      return sub === "b" ? bView(arg) : aView(arg);',
+        "    }",
+        "",
+      ].join("\n"),
+    );
+    const r = splitShared(shared, "c");
+    if ("problem" in r) throw new Error(r.problem);
+    expect(r.split).toBe(1);
+    expect(r.zmdlogs).toContain(['    if (sub === "b" && arg) {', '      if (args.length !== 2) throw new Error(`zmdlogs b takes one fixture (b)`);', "      return bView(arg);", "    }", '    if (sub === "c" && arg) {', "      const only = shared(arg);", "      // c's own.", "      if (values.deep) return only;", "      if (args.length !== 2) throw new Error(`zmdlogs c takes one fixture`);", "      return aView(arg);", "    }"].join("\n"));
+    // Each view has its own branches now; one only conditional still wants an unconditional one by hand (scales).
+    expect(movePlan(r.zmdlogs, "b", "b", [], false)).toEqual({ problem: expect.stringMatching(/no unconditional branch/) });
   });
 
   it("lists the module in zmdlogs/index.ts", () => {

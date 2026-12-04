@@ -28,7 +28,7 @@ import { CAST_SLACK_MS, castFrames, castTimeStops, distinctCasts, placeHits, set
 import type { TwinMiss } from "./twins.ts";
 import { choiceWords, inTurnWords, joinWords, lateJoin, notJoinedWords, pastChannelWords, pathsWords, twinMissWords, twinWords } from "./placementwords.ts";
 import { castEventPlace, controlSourceText, controlSpans, eventPlaceText, loggedStaggerSpans, replayTimeStops, tickReadNote } from "./query.ts";
-import { checkLog, corrosionRamp, engineHits, engineReport, logBuffReplay } from "./logcheck.ts";
+import { checkLog, corrosionRamp, engineHits, engineReport, logBuffReplay, verdictCount, type VerdictCount } from "./logcheck.ts";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { stageFactorAt } from "./stage.ts";
 import { stageNote, type KillKind, type TotalsComparison, type TotalsCrit, type TotalsShares } from "./enginecheck.ts";
@@ -131,10 +131,11 @@ export interface CastsRecord {
 }
 
 /** `zmdlogs casts`' lines as records, in time order (castsView's text, CastsRecord), and the view's header line. */
-export function castsRecords(data: GameData, fx: LogFixture, f: ViewFilter & { readonly rules?: boolean; readonly joins?: boolean } = {}): { readonly header: string; readonly records: CastsRecord[] } {
+export function castsRecords(data: GameData, fx: LogFixture, f: CastsFilter = {}): { readonly header: string; readonly records: CastsRecord[] } {
   data = fixtureData(data, fx);
-  // With the rules, each hit's twin miss too (PlacedHit.twinMiss): the placement's decisions are the same.
-  const placement = placeHits(data, fx, undefined, f.rules ? { explainTwins: true } : {});
+  // With the rules, each hit's twin miss too (PlacedHit.twinMiss): the placement's decisions are the same. Under the
+  // run's readings (`zmdlogs casts --assume`, round 40: the placement reads combo-operator-hold and the break holds).
+  const placement = placeHits(data, fx, f.assume, f.rules ? { explainTwins: true } : {});
   const lines: (CastsRecord & { readonly order: number })[] = [];
   const batched = batchMark(fx);
   const bar = barMark(fx, { batch: true });
@@ -188,15 +189,18 @@ export function castsRecords(data: GameData, fx: LogFixture, f: ViewFilter & { r
   return { header, records };
 }
 
+/** `zmdlogs casts`' filter: the window and operators, the rules' and joins' words, the placement's readings. */
+export type CastsFilter = ViewFilter & { readonly rules?: boolean; readonly joins?: boolean; readonly assume?: Readonly<Record<string, string>> };
+
 /** `zmdlogs casts`: the placement of a fight in time order (hits, cast events, placed casts, time stops). */
-export function castsView(data: GameData, fx: LogFixture, f: ViewFilter & { readonly rules?: boolean; readonly joins?: boolean } = {}): string {
+export function castsView(data: GameData, fx: LogFixture, f: CastsFilter = {}): string {
   data = fixtureData(data, fx);
   const { header, records } = castsRecords(data, fx, f);
   return [header, records.map((l) => `${s(l.t).padStart(7)}  ${l.text}`).join("\n")].join("\n");
 }
 
 /** `zmdlogs casts --json`: one JSON line per record (CastsRecord), each with its fixture's id. */
-export function castsJson(data: GameData, fx: LogFixture, f: ViewFilter & { readonly rules?: boolean } = {}): string {
+export function castsJson(data: GameData, fx: LogFixture, f: CastsFilter = {}): string {
   data = fixtureData(data, fx);
   return castsRecords(data, fx, f).records.map((r) => JSON.stringify({ log: fx.id, ...r })).join("\n");
 }
@@ -517,7 +521,7 @@ export function replayView(data: GameData, fx: LogFixture, f: ReplayViewFilter =
   const nearest = <T>(xs: readonly T[], start: (x: T) => number, t: number): T | undefined => xs.reduce<T | undefined>((best, x) => (best === undefined || Math.abs(start(x) - t) < Math.abs(start(best) - t) ? x : best), undefined);
   const replayFate = (e: { readonly t: number; readonly operator: string; readonly skill: string; readonly fate: string }) => {
     const mine = ofEvent(e);
-    const made = nearest(replay.made.filter((m) => !m.cast.missed && mine(m.cast)), (m) => m.cast.start, e.t);
+    const made = nearest(replay.made.filter((m) => !m.cast.unlogged && mine(m.cast)), (m) => m.cast.start, e.t);
     if (made?.inferred !== undefined) return `the replay made it at ${s(msOf(made.frame))} as ${shortSkill(made.skillId)}, a hitless press from the listing (INFER)`;
     if (made && made.skillId !== made.cast.skillId) return `the replay made it at ${s(msOf(made.frame))} as ${shortSkill(made.skillId)} (MADE${made.rule !== undefined ? `, by ${made.rule}` : ""})`;
     if (made) return e.fate === "placed" ? null : `the replay made it at ${s(msOf(made.frame))}`;
@@ -1409,12 +1413,14 @@ export function rampView(data: GameData, fx: LogFixture, opts: { readonly verbos
  * Intent). A total that moves while the per-hit views improve is a compensating error: its other side shows here
  * (round 8: 458b's Laevatain, 9.0 → 11.3% from two replay-only finisher landings, found by hand from a replay dump).
  */
-export function totalsView(data: GameData, fx: LogFixture, f: { readonly operators?: readonly string[]; readonly top?: number; readonly assume?: Readonly<Record<string, string>>; readonly byEvent?: boolean; readonly byCrit?: boolean; readonly kinds?: boolean; readonly whiffs?: boolean } = {}): string {
+export function totalsView(data: GameData, fx: LogFixture, f: { readonly operators?: readonly string[]; readonly top?: number; readonly assume?: Readonly<Record<string, string>>; readonly byEvent?: boolean; readonly byCrit?: boolean; readonly kinds?: boolean; readonly whiffs?: boolean; readonly parts?: boolean } = {}): string {
   data = fixtureData(data, fx);
   const replay = f.assume && Object.keys(f.assume).length ? logBuffReplay(data, fx, undefined, { assume: f.assume }) : logBuffReplay(data, fx);
   const byHit = engineHits(data, fx, replay);
-  const t = engineReport(data, fx, replay, byHit, checkLog(data, fx, { replay, engineHits: byHit })).totals;
+  const verdicts = checkLog(data, fx, { replay, engineHits: byHit });
+  const t = engineReport(data, fx, replay, byHit, verdicts).totals;
   if (f.whiffs) return whiffsFightView(data, fx.id, t.oneSided.filter((x) => !f.operators?.length || f.operators.includes(x.operator)), t.logged.damage, f.top);
+  if (f.parts) return totalsParts(data, fx, t, new Map(verdicts.map((v) => [v.hit, verdictCount(v)])), f);
   if (f.byEvent) return totalsByEvent(data, fx, t, f);
   if (f.byCrit) return totalsByCrit(data, fx, t, (h) => byHit.get(h)?.totalsCrit ?? "known", f);
   if (f.kinds) return totalsOneSided(data, fx, t, f);
@@ -1447,6 +1453,40 @@ export function totalsView(data: GameData, fx: LogFixture, f: { readonly operato
     if (logOnly.length > top) out.push(`      … and ${logOnly.length - top} more logged hit(s) without a counted landing`);
   }
   return out.join("\n");
+}
+
+/**
+ * `zmdlogs totals <fixture> --parts`: the matched parts (TotalPart: a landing's counted damage beside the logged hit it
+ * stands for) by |counted − logged|, summed per operator and the largest listed with the landing's target and the
+ * hit's verdict class (round 40, the round-39-several-targets report point 1: 9c6e's damage move came from one burst,
+ * 94.32 s on T7, counted 115,862 against 89,125 logged, found by a scratch script over engineReport's parts; the
+ * verdict views read the primary reading, the totals the check's counted value, and a kill-capped or fallback hit
+ * differs between them). Describing only: no verdict reads it.
+ */
+function totalsParts(data: GameData, fx: LogFixture, t: TotalsComparison, classOf: ReadonlyMap<LogHit, VerdictCount>, f: { readonly operators?: readonly string[]; readonly top?: number }): string {
+  const n = (x: number) => Math.round(x).toLocaleString("en-US");
+  const signed = (x: number) => `${x >= 0 ? "+" : "-"}${n(Math.abs(x))}`;
+  const pct = (x: number, of: number) => (of === 0 ? "n/a" : `${x >= 0 ? "+" : ""}${((100 * x) / of).toFixed(1)}%`);
+  const matched = t.parts.filter((p): p is typeof p & { readonly logged: LogHit } => p.logged !== undefined && (!f.operators?.length || f.operators.includes(p.operator)));
+  const delta = (p: (typeof matched)[number]) => p.damage - p.logged.value;
+  const L = t.logged.damage;
+  const byOp = new Map<string, { counted: number; logged: number; n: number }>();
+  for (const p of matched) {
+    const r = byOp.get(p.operator) ?? { counted: 0, logged: 0, n: 0 };
+    byOp.set(p.operator, r);
+    r.counted += p.damage;
+    r.logged += p.logged.value;
+    r.n++;
+  }
+  const top = f.top ?? 10;
+  const largest = [...matched].sort((a, b) => Math.abs(delta(b)) - Math.abs(delta(a)) || a.frame - b.frame).slice(0, top);
+  const width = Math.max(0, ...largest.map((p) => label(data, p.operator).length));
+  return [
+    `${fx.id}: the total's matched parts by |counted − logged| (enginecheck.ts TotalPart: each landing's counted damage beside the logged hit it stands for; the check's counted value, which a kill cap, a fallback or a twin's copy can set apart from the hit's verdict), per operator and the ${top} largest: time, operator, skill and hit, the landing's target, the hit's verdict class; shares of the logged total ${n(L)}.`,
+    ...[...byOp].sort((a, b) => Math.abs(b[1].counted - b[1].logged) - Math.abs(a[1].counted - a[1].logged)).map(([op, r]) => `  ${label(data, op)}: matched ${n(r.counted)} vs ${n(r.logged)} (${signed(r.counted - r.logged)}, ${pct(r.counted - r.logged, L)} of the logged total; ${r.n} part(s))`),
+    "",
+    ...largest.map((p) => `  ${s(p.logged.t).padStart(7)} s  ${label(data, p.operator).padEnd(width)}  ${shortSkill(p.skillId)} ${p.hitId}${p.target !== undefined ? ` [T${p.target}]` : ""}  ${classOf.get(p.logged) ?? "-"}  ${n(p.damage)} vs ${n(p.logged.value)}  ${signed(delta(p))} (${pct(delta(p), L)})`),
+  ].join("\n");
 }
 
 /**

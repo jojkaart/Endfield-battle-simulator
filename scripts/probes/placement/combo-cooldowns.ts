@@ -12,7 +12,7 @@ const data = loadGameData();
 const kinds = new Set((process.argv[2] ?? "combo").split(","));
 for (const { short, fx } of devFixtures({})) {
   const { replay } = logBuffReplay(data, fx);
-  const made = replay.made.filter((m) => m.skillId !== null && !m.cast.missed);
+  const made = replay.made.filter((m) => m.skillId !== null && !m.cast.unlogged);
   for (let i = 0; i < made.length; i++) {
     const b = made[i]!;
     if (!kinds.has(String(b.cast.kind))) continue;

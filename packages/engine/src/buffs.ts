@@ -99,9 +99,10 @@ export function buffEndedEvent(instances: readonly ActiveBuff[], frame: number, 
   const b = instances[0];
   if (!b) throw new EngineError("a buff's end needs an instance that ends");
   const recorded = recordedOf(instances);
+  const recording = instances.find((x) => x.records);
   return {
     type: "buffEnded", frame, operator: b.owner, buff: b.id, remaining: remainingOf(instances, frame),
-    ...(recorded !== undefined ? { recorded } : {}), ...(consumed ? { consumed: true } : {}), ...(b.gameBuff ? { gameBuff: b.gameBuff } : {}),
+    ...(recorded !== undefined ? { recorded } : {}), ...(recording ? { recordedFrom: recording.appliedAt } : {}), ...(consumed ? { consumed: true } : {}), ...(b.gameBuff ? { gameBuff: b.gameBuff } : {}),
   };
 }
 

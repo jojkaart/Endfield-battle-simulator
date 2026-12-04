@@ -82,10 +82,12 @@ export interface ReplayedCast extends LoggedCast {
   /** A basic attack of an operator the log shows isn't controlled then: its own attack beside the controlled one's (controlledFromLog). */
   readonly teammate?: true;
   /**
-   * A cast that hit nothing, which the log can't show (missedCasts): added only before a logged cast of its operator that
-   * the kit allows only with it, `skill` at `at` ms. Its skill is the step the kit allows at its frame (missedStep).
+   * A cast the log doesn't show (unloggedCasts): added only before a logged cast of its operator that the kit allows
+   * only with it, `skill` at `at` ms. Its skill is the step the kit allows at its frame (unloggedStep). `hits`: `none`,
+   * it hit nothing (makeCast drops its own hits); `landed`, it hit a target the log left out (a kill gap with a target
+   * left): its hits land. Round 40 (the round-39-several-targets report point 3): `missed` until then.
    */
-  readonly missed?: { readonly skill: string; readonly at: number; readonly landed?: true };
+  readonly unlogged?: { readonly skill: string; readonly at: number; readonly hits: "none" | "landed" };
   /**
    * A cast before the log began (castsBeforeLog; `start` < 0): none of its hits are in the log, what it left running is
    * (its stance, its ticking buffs). The replay starts with it already made (withCastBeforeLog), not as a step.
@@ -886,7 +888,7 @@ export function castsFromTriggerHits(data: GameData, fx: LogFixture, kits: reado
         if (!skill || !build) continue;
         // Only a skill that can run beside its operator's action (KitSkill.beside: switchToBuffConfig, no timeline of its
         // own), the casts a log can lack: elsewhere a trigger landing later than the buff's reading lasts is the reading's
-        // limit, not a missed cast (b7b3762d5da8: Tangtang's ultimate; a7a7a40c97ed: Arcane's combo; d9e59d0fb737, whose
+        // limit, not an unlogged cast (b7b3762d5da8: Tangtang's ultimate; a7a7a40c97ed: Arcane's combo; d9e59d0fb737, whose
         // kit leaves Typhoeus's ultimate key off).
         if (!skill.beside) continue;
         let ms: number;

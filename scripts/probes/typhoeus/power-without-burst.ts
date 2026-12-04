@@ -30,8 +30,8 @@ for (const { fx, short } of devFixtures({ withOperators: ["Typhoeus"], ...(only 
       const h = fx.hits[Number(l.ref)];
       return h !== undefined && h.uncapped !== undefined && h.uncapped !== null && h.uncapped > h.value;
     });
-    const power = !m.cast.missed && before >= 1;
-    const flag = m.cast.missed ? " MISSED (a cast that hits nothing)" : power && !ids.includes("burst") ? (kill ? " no burst logged (a kill)" : " <== no burst logged") : "";
+    const power = !m.cast.unlogged && before >= 1;
+    const flag = m.cast.unlogged ? " MISSED (a cast that hits nothing)" : power && !ids.includes("burst") ? (kill ? " no burst logged (a kill)" : " <== no burst logged") : "";
     if (flag.includes("<==")) flagged++;
     process.stdout.write(`${short} ${(m.frame / 30).toFixed(2)} ${m.skillId.replace(`${TY}_`, "")} arrows ${before} → ${after} landings ${ids.join(",") || "-"}${flag}\n`);
   }
