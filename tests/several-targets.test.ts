@@ -101,13 +101,20 @@ describe("targets.ts assignTargets", () => {
 });
 
 describe("several targets in the slug logs", () => {
-  it("keeps 6339's kill gaps with slugs left (fromStart), not 9c6e's", () => {
+  it("keeps 6339's kill gaps with slugs left (fromStart), and 9c6e's only by its assignment's spans", () => {
     const fx = fixture("6339");
     expect(fx.severalTargets).toMatchObject({ atOnce: 8, fromStart: true });
     // Kills at 10.35, 11.31 (two), 20.37, 24.02, 29.38 s and so on: every gap before the eighth kill has slugs left.
     expect(gapsWithTargetsLeft(fx, killGaps(fx)).map((g) => g.from)).toEqual(killGaps(fx).map((g) => g.from));
     const two = fixture("9c6e");
     expect(gapsWithTargetsLeft(two, killGaps(two))).toEqual([]);
+    // Round 39: with the second replay's assignment, each gap a target spans (hit before its kill and at or after its
+    // end, no kill inside): 63.34–67.64 s, the Wanderer hit from 58.90 s to its kill at 79.85 s; not 12.76–27.32 s.
+    const assignment = logBuffReplay(data, two).replay.targets?.assignment;
+    expect(assignment).toBeDefined();
+    const kept = gapsWithTargetsLeft(two, killGaps(two), assignment).map((g) => g.from);
+    expect(kept).toContain(63337);
+    expect(kept).not.toContain(12758);
   });
 
   // 6339 23.04 s: Laevatain's battle skill on the slug after the 20.37 s kill, which had Camille's Vesperwings from

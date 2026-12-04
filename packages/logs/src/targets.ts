@@ -588,10 +588,21 @@ export function carriedPastKill(fx: Pick<LogFixture, "severalTargets" | "hits">,
  * two) are fewer than atOnce. The others there were hit unlogged (Hard 33: a shielded slug's hit deals 0), so the
  * replay's enemy stays (a landing applies its debuffs: 6339 14.09 s, Camille's Susceptibility on the next slug) and
  * the totals leave its landings out (the log records every hit that deals damage).
+ *
+ * Round 39: in another fight read per target, with an assignment (`assignment`: the second replay's, ReplayTargets),
+ * each gap a target of it spans: logged hits before the gap's kill and at or after its end, no kill of its own inside
+ * it. 9c6e 63.34–67.64 s: the Wanderer hit from 58.90 s to its kill at 79.85 s was there, and Typhoeus's hover went on
+ * at it unlogged: her weapon's Arts DMG (buff_wpn_funnel_0019_spelldmgup, a layer per Arts Burst of hers while Windform
+ * holds) is listed from 64.71, 65.65, 66.28 and 67.53 s, her set's Arts Intensity from the last three (the owner's
+ * per-hit test: effects of hers present, so the shots landed, at no damage the log records).
  */
-export function gapsWithTargetsLeft<G extends { readonly from: number; readonly to: number }>(fx: Pick<LogFixture, "severalTargets" | "hits">, gaps: readonly G[]): G[] {
+export function gapsWithTargetsLeft<G extends { readonly from: number; readonly to: number }>(fx: Pick<LogFixture, "severalTargets" | "hits">, gaps: readonly G[], assignment?: Pick<TargetAssignment, "of">): G[] {
   const s = fx.severalTargets;
-  if (!s?.fromStart) return [];
+  if (!s?.fromStart) {
+    if (!s || !assignment) return [];
+    const spans = targetSpans(assignment);
+    return gaps.filter((g) => spans.some((u) => u.first < g.from && u.last >= g.to && (u.kill === null || u.kill >= g.to)));
+  }
   const atOnce = s.atOnce ?? DEFAULT_AT_ONCE;
   return gaps.filter((g) => fx.hits.filter((h) => h.t <= g.from && killed(h)).length < atOnce);
 }
