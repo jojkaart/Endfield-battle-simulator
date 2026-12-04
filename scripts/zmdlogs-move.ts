@@ -14,7 +14,8 @@
 //     branch of zmdlogs.ts and no other module reads leaves zmdlogs' shared options (another view then refuses it,
 //     naming its owner);
 //   - the imports each side needs (unused ones dropped from zmdlogs.ts), the module listed in zmdlogs/index.ts; its
-//     name stays in REPLAYING / NOT_REPLAYING (the lists' order).
+//     name stays in REPLAYING / NOT_REPLAYING (the lists' order); the module joins zmdlogs.ts' families in
+//     docs/lead-families.json (the views).
 // A view whose branch is shared with another (`sub === "a" || sub === "b"`) or that has no unconditional branch is
 // refused: split it by hand first. With --check (the default unless --dry-run), `efsim zmdlogs --help` before and after
 // are compared and the two files typechecked; a difference undoes nothing: `git checkout` the three files.
@@ -30,6 +31,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { FAMILIES_FILE, withFamilyMembers } from "./lead-files.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -435,6 +437,10 @@ function main(argv: readonly string[]): number {
   writeFileSync(ZMD, plan.zmdlogs);
   const indexFile = join(DIR, "index.ts");
   writeFileSync(indexFile, withModule(readFileSync(indexFile, "utf8"), identOf(view), stem));
+  // The module joins zmdlogs.ts' families (the views) in docs/lead-families.json, as split-module.ts does.
+  const familiesFile = join(ROOT, FAMILIES_FILE);
+  const families = withFamilyMembers(readFileSync(familiesFile, "utf8"), "packages/cli/src/commands/zmdlogs.ts", [`packages/cli/src/commands/zmdlogs/${stem}.ts`]);
+  if (families !== null) writeFileSync(familiesFile, families);
   if (!check) return 0;
   const after = efsim(["zmdlogs", "--help"]);
   if (after.stdout !== before || after.status !== 0) {
@@ -451,7 +457,7 @@ function main(argv: readonly string[]): number {
     process.stderr.write(`zmdlogs-move: the help is the same and it typechecks, but lint fails:\n${lint.stdout.split("\n").slice(0, 20).join("\n")}\n`);
     return 1;
   }
-  process.stdout.write(`zmdlogs-move: \`efsim zmdlogs --help\` byte for byte the same, typecheck and lint pass; next: \`node scripts/cli-ab.ts HEAD -- zmdlogs ${view} <its usual arguments>\`, then commit the three files\n`);
+  process.stdout.write(`zmdlogs-move: \`efsim zmdlogs --help\` byte for byte the same, typecheck and lint pass; next: \`node scripts/cli-ab.ts HEAD -- zmdlogs ${view} <its usual arguments>\`, then commit the three files and ${FAMILIES_FILE}\n`);
   return 0;
 }
 
