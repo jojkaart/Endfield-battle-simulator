@@ -4,9 +4,65 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 281 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 282 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-04: Round 43 operator bias: the signed bias measure and what it ranks
+
+**Goal.** Round 43's "operator bias" question (base 7a4a1cb): which operators the engine gets consistently high or
+low on the hits it matches, and why. The scoreboard's |damage error| and "own matched" share are unsigned: a +2% in
+every fight and ±2% noise read the same, but only the first skews a team comparison.
+
+**Done.**
+
+- **The measure** (packages/logs bias.ts `operatorBias`): per operator and fight, counted ÷ logged − 1 over its
+  matched landings, in total and per skill kind (basic, battle, combo, ultimate, trigger, status). Left out, and
+  counted per operator: a hit whose crit the log doesn't give (TotalsCrit "expected"), a capped kill, a several-targets
+  twin (a landing counted on two targets, or two parts on one logged hit; only parts with a `target`, so a volley's
+  projectiles sharing skill, hit and frame aren't twins: the first version called 123 of 0c14's Rossi and Si hits
+  twins). A recorded burst counts at its own share.
+  - The snapshots' describing key `bias operator <id>` (snapshotentry.ts operatorBiasKey; scripts/accuracy.ts
+    `isDescribingKey`, and `isHoldoutOmittedKey`: never in a hold-out's entry).
+  - docs/accuracy.md's By operator table: Bias mean, median, spread, beyond ±2%, and a line over every
+    operator-fight.
+  - measure's "Operator bias" lines (measure-worker Shares.bias): per group operator-fights, mean, mean |bias|,
+    beyond ±2%, and the development operators whose mean moved; the hold-outs one aggregate
+    (tests/holdout-blindness.test.ts: a hold-out-only operator in its fixture would fail a leak).
+  - `node scripts/probes/bias/operator-bias.ts --fights`: per operator ranked by |mean| × share, per kind and per
+    fight, the hits left out.
+- **At the base:** development 260 operator-fights, mean −0.16%, mean |bias| 1.01%, 34 beyond ±2%; the hold-outs
+  116, mean +1.60%, mean |bias| 2.58%, 21 beyond. The ranking: Avywenna (−1.51%, two fights), Ember (−2.23%, median
+  −1.75%), the Endministrator (c703 −4.0%), Chen (f574), Typhoeus (three fights), then Arcane: 71 fights, mean
+  −1.20%, median −0.44%, her status kind −2.19% (pooled −2.09%).
+- **Fixed: burst-made weapon debuffs missed the bursting hit.** wpn_funnel_0008's (Detonation Unit), wpn_funnel_0016's
+  WILL burst and wpn_funnel_0020's triggers (abilityEvent 127, the wielder applies an Arts Burst) act before the
+  burst's damage (`beforeDamage`), as wpn_funnel_0019's did: d774's first bursts read ×1.144 off, the debuff's value
+  at its skill level 4, 85b2's and 1cd1's ×1.252 at level 9; 543f's Nature bursts plain with 0020's layer. Measured
+  one at a time against the plain tree: 0008 development 6 better, 0 worse, hold-outs 2 better; 0016 development 19
+  better, 1 worse, hold-outs 12 better, 0 worse; 0020 543f plain 260 → 264. Arcane −1.20 → −0.4% (median −0.4 → +0.0%, beyond ±2% 15 → 6 of 71 fights).
+- **Scoreboard** (snapshots:update against the snapshots at 7a4a1cb):
+  - verified plain 78.9 → 79.2%, |damage error| 1.5 → 1.4% (2 better, 1 mixed);
+  - development plain 87.0 → 87.1%, mismatch 2.6%, |damage error| 0.9% (25 better, 0 worse, 9 mixed);
+  - hold-out plain 75.9 → 76.0%, mismatch 8.8%, |damage error| 3.5% (14 better, 0 worse, 3 mixed);
+  - earlier plain 86.8 → 86.9% (5 better); several targets plain 85.4 → 85.9%, |damage error| 3.2 → 3.5% (7b54
+    4.9 → 6.8%: within ±5% 5 → 4 of 6);
+  - bias: every operator-fight (no hold-out) mean −0.3 → −0.1%, mean |bias| 1.2 → 1.0%, beyond ±2% 68 → 58; the
+    hold-outs' aggregate +1.60 → +1.67%, mean |bias| 2.58%, 21 beyond (measure).
+  - the snapshots gained `bias operator <id>` (keys added only in 46 logs, 183 keys); tests/hitexport.test.ts
+    allows a burst's hit a difference (0eef 3.73 s reads plain with the WILL burst debuff the log doesn't list).
+- **team-ab** (--base 7a4a1cb): two teams moved, each by a few hundredths: estella-si-akekuri-arcane sustained DPS +0.01% (full and zero energy; its 60 s timeline +0.06% / +0.03%), typhoeus-arcane-liino-perlica +0.02% (timeline +0.02% / +0.03%). Both carry Solemn Phalanx: its WILL burst debuff now on each burst's own hit; Arcane's share stays about 7%.
+
+**Not changed, and why** (docs/open-problems.md "Operator bias").
+
+- Avywenna's 9847 stretch and Ember's talent layers are the log check's (a listing that lags, layers the totals take
+  from the listing where the verdict assumes more), not their kits; Ember's layers come from the enemy's hits.
+- The Endministrator's c703 bursts read only Staggered: a Stagger timing question.
+- Purrchena's 04d4 is a build offset (fit-build: two attribute nodes, weapon level 87), the fixture's.
+- Chen's Swordmancer hit takes the layer her skill hit makes in the replay, not in the game: 1% of her damage.
+- The brief's other candidates (Laevatain, Perlica, Estella, Yvonne, Ardelia) have medians within ±0.5%: their
+  unsigned "own matched" share counted crit-expected hits and mismatches.
+- wpn_funnel_0014's combo burst: no log has it (docs/tried/2026-12-04-funnel-0014-combo-burst-before-damage.diff).
 
 ## 2026-12-04: Round 42 friction agent A: the lock's workers and repoint, record summary, probes checked
 
@@ -385,43 +441,3 @@ beats carry no effect of their own (the owner's whiff rule), and no clock moves 
 placement reads combo-operator-hold (the placement under a hold reading read through `hits --assume`).
 
 **Scoreboard:** no verdict moved (probes, docs and the refreshed diff only).
-
-## 2026-12-04: Round 39 stages: Hard 18's shields from the enrage skill
-
-**Goal (round 39, the stages agent, base 4283614):** Hard 18's shield windows from the newly fetched boss skills in
-place of 8915's fitted stageFactors; the boss rush's Rhodagn; Gloomwald's Rage's later phases.
-
-**Hard 18 (8915).** SkillData eny_0082_hsbear_skill06_hdg018 is the Skydrummer's enrage: over its frames 15–73
-buff_eny_0082_hsbear_skill06 scales every damage ×0.1 (ratio_damagetaken −0.9, the product zone) beside the calm
-shield buff_eny_0082_hsbear_hdg018_shield (×0.5 from the fight's start: the level's, no fetched file creates it); at
-frame 112 it finishes the calm shield and creates buff_eny_0082_hsbear_skill06_hdg018, whose ×0.2 shield holds
-5 + phase stacks + Vortices layers, each Arts Reaction or Physical Status on the boss taking one, or to the Stagger
-break; its end restarts the 30 s cooldown. packages/data stageRules.ts loadEnrageShields reads it into
-EnemyData.enrage (refusing another shape); engine stage.ts enrageWindows / enrageEnd give the windows and the count's
-end. A fixture's stageFactors entry may now name the skill (`from` the cast, `to` the enraged shield's end: the two
-moments the AI decides, aiconf_eny_0082_hsbear_hdg018 in neither source), expanded by packages/logs stage.ts
-stageFactorsOf, which stageFactorAt reads. 8915's three fitted windows became one entry: the cast at 37.267 s
-(bounded by its hits to (37.253, 37.280] s under the data's frames), the end at 86.768 s, which a test checks is the
-replay's 5th counted event after the switch (Si's Combustion 54.17 s, Wulfgard's 63.33, Arcane's Corrosions 81.57
-and 85.60, Liino's forced Electrification 86.77: 0 Vortices). Every hit takes the factor it took before: 669 of 777
-plain with the rule, the same with the fitted windows, 158 with none (damage +61.3% then, +1.1% with it). A
-simulation reads it too: an enemy action `enrage` (TimelineState.enrage, timeline/stagerules.ts enrageModifiers in
-damageOptions; a break recorded by dealPoise), gated on the scenario casting it, so no team run or replay moves.
-8f32 (Tower 7's variant) never enrages: its stage text says so, and its skill trades no shield.
-
-**The boss rush (lead 2).** Rhodagn's nine fetched buffs change no damage on either side (skill13_dungeon's team
-aura is MoveSpeed −0.5); his poise rules are buff_eny_0051_rodin_recoverpoise (below 70% HP a hit on an empty bar
-ends the Stagger) and SkillData eny_0051_rodin_changemodel (his second phase: the bar back to full), both of which the
-replay follows from the log's bars. The stage's errors stay the three fights' kit errors (e82d, 543f, 4e5e). In-game
-test 100: the snap is the phase-change move, timed by his AI; ready: does it come with his change of look.
-
-**Gloomwald's Rage (lead 3).** skill11 re-creates the number shield mid-fight (Hard 32: 8 or 16 stacks), AI-timed;
-none of the seven development fights shows one (scripts/probes/stages/bigents-gaps.ts: their stretches over 3 s are
-ultimates' stops). A simulation still deals the opening in full (`openingShield` unread there): not built.
-
-**Measured:** snapshots:update: "No log's verdicts moved" (every group unchanged, the hold-outs too); `measure
---logs 8915` against 4283614: unchanged. team-ab: every team's own fight the same (identity). smoke: pass (742
-tests).
-
-**Problems:** the hold-outs gain nothing (the cast moment must be in the fixture, and no hold-out names it); the
-first schema draft's `oneOf` needed `type` and `properties` beside `required` for ajv's strict mode.

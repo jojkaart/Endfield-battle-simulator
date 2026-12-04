@@ -68,7 +68,10 @@ describe("per-hit records of the log check", () => {
     fx.hits.forEach((h, i) => expect(records[i]?.listed.length).toBe(new Set(h.effects.map((e) => e.buff)).size));
     const differing = records.filter((r) => r.differences?.length);
     expect(differing.length).toBeGreaterThan(0);
-    expect(differing.every((r) => r.kind === "skill" && r.landing && r.differences?.every((d) => ["engine", "log", "values"].includes(d.kind)))).toBe(true);
+    // Round 43: a burst's hit too (her 3.73 s burst reads plain with Solemn Phalanx's WILL burst debuff the log doesn't
+    // list, now made before the burst's damage).
+    expect(differing.every((r) => (r.kind === "skill" || r.kind === "burst") && r.landing && r.differences?.every((d) => ["engine", "log", "values"].includes(d.kind)))).toBe(true);
+    expect(differing.some((r) => r.kind === "burst" && r.t === 3729)).toBe(true);
     // Round 29 (the round-30 team-buffs report point 3): an entry both sides have by other counts names both counts.
     const entries = differing.flatMap((r) => (r.differences ?? []).flatMap((d) => [...d.engine, ...d.log]));
     expect(entries.filter((e) => !/^(\w+ -?[\d.e-]+( ×\d+| \+\d+ \(\d+× against the (log|replay)'s \d+×\))?|Staggered|buff_common_poise_break_damage_taken_scale)$/.test(e))).toEqual([]);

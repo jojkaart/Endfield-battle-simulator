@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-04: Round 43 operator bias: the signed bias measure and what it ranks](2026-12-04-13-round-43-operator-bias-the-signed-bias-measure-and-what-it.md)
 - [2026-12-04: Round 42 friction agent A: the lock's workers and repoint, record summary, probes checked](2026-12-04-12-round-42-friction-agent-a-the-lock-s-workers-and-repoint.md)
 - [2026-12-04: Round 42 agent B: per-target landing facts, join rules as a list, the own-stop rule named](2026-12-04-11-round-42-agent-b-per-target-landing-facts-join-rules-as-a.md)
 - [2026-12-04: Round 41 several targets: f574's slots, kill twin and other targets' triggers; a consumption per target](2026-12-04-10-round-41-several-targets-f574-s-slots-kill-twin-and-other.md)
