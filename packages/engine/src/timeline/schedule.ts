@@ -1,7 +1,7 @@
 // The scheduled list (TimelineState.scheduled): one pass each to shift a clock, end a cast and jump on a cast's
 // timeline, for every kind of item alike (docs/design/timeline.md "Order within a frame").
 
-import type { Clock, Scheduled, TimelineScenario, TimelineState } from "./state.ts";
+import type { Clock, Scheduled, TimelineContext, TimelineScenario, TimelineState } from "./state.ts";
 
 /**
  * The order of what's due at one frame (docs/design/timeline.md "Order within a frame"): each step runs once everything before
@@ -23,7 +23,8 @@ import type { Clock, Scheduled, TimelineScenario, TimelineState } from "./state.
  *
  * Within a step at one frame: a replay's pinned landings by their logged ms, then at one ms by the log's Stagger bars
  * (loggedOrder); then, where a replay names an order at that frame (TimelineScenario.orderAt: a probe's, never a
- * simulation's), the operators it lists first; hits (and teammates' attacks) by their operator's ID (an arbitrary order
+ * simulation's), the operators it lists first; hits of an operator with a hit there that consumes an infliction
+ * before other operators' (consumerOperators); hits (and teammates' attacks) by their operator's ID (an arbitrary order
  * the game's isn't known to follow: the logs' batches follow neither it nor the team's order nor the casts'; it keeps a
  * hit's order apart from the team's order), then everything in the order it was scheduled (`dueBefore`).
  *
@@ -52,13 +53,46 @@ function itemOperator(x: Scheduled): string | undefined {
   return x.kind === "action" ? x.owner : x.kind === "burst" ? x.event.operator : x.kind === "enemyAction" ? undefined : x.operator;
 }
 
+/** Per kit, whether a hit (`operator|skillId|hitId`) consumes an infliction (KitHit.applies consumeInfliction). */
+const consumingHits = new WeakMap<TimelineContext["kits"], Map<string, boolean>>();
+
+/**
+ * The operators that have a hit due at a frame up to `frame` which consumes an infliction (KitHit.applies
+ * consumeInfliction), per frame: dueBefore runs their hits there before other operators' (round 39, fc63 84.13 s:
+ * Typhoeus's Power Shot consumed the touch's Nature before Arcane's ultimate array at one logged ms, whose infliction of
+ * the enemy's element then found none; the ID order put the array first, a Nature burst at 88.53 s the log doesn't
+ * have. Round 35's flips: 00ae and af7b, Typhoeus's consumption before Arcane's Nature both times). By operator, not by
+ * hit, so an operator's own hits keep their order and the order stays one order (a hit-level rule beside the ID moved
+ * 4bfc's Zhuang Fangyi's combo before her own ultimate's final through a third operator's hit).
+ */
+export function consumerOperators(ctx: Pick<TimelineContext, "kits">, scheduled: readonly Scheduled[], frame: number): ReadonlyMap<number, ReadonlySet<string>> {
+  let known = consumingHits.get(ctx.kits);
+  if (!known) consumingHits.set(ctx.kits, (known = new Map()));
+  const out = new Map<number, Set<string>>();
+  for (const x of scheduled) {
+    if (x.kind !== "hit" || x.frame > frame) continue;
+    const key = `${x.operator}|${x.skillId}|${x.hitId}`;
+    let consumes = known.get(key);
+    if (consumes === undefined) {
+      const hit = ctx.kits.get(x.operator)?.skills.find((k) => k.skillId === x.skillId)?.hits.find((h) => h.id === x.hitId);
+      consumes = (hit?.applies ?? []).some((p) => p.kind === "consumeInfliction");
+      known.set(key, consumes);
+    }
+    if (!consumes) continue;
+    const ops = out.get(x.frame) ?? new Set<string>();
+    ops.add(x.operator);
+    out.set(x.frame, ops);
+  }
+  return out;
+}
+
 /**
  * Whether a scheduled item runs before another (both due): the earlier frame, else the earlier step (IN_FRAME), else
  * pinned landings by their logged ms and Stagger bars, else by `orderAt` at the frame (its operators first, in its
- * order), else for two hits the lower operator ID; else neither does, and the one scheduled first (earlier in the list)
- * runs first. Without `orderAt` (every simulation, and the replay unless a probe names one), the order is as before.
+ * order), else for two hits the one whose operator consumes an infliction there (`consumers`: consumerOperators),
+ * else the lower operator ID; else neither does, and the one scheduled first (earlier in the list) runs first.
  */
-export function dueBefore(a: Scheduled, b: Scheduled, orderAt?: OrderAt): boolean {
+export function dueBefore(a: Scheduled, b: Scheduled, orderAt?: OrderAt, consumers?: ReadonlyMap<number, ReadonlySet<string>>): boolean {
   if (a.frame !== b.frame) return a.frame < b.frame;
   const ra = IN_FRAME_RANK[stepOf(a)];
   const rb = IN_FRAME_RANK[stepOf(b)];
@@ -78,6 +112,12 @@ export function dueBefore(a: Scheduled, b: Scheduled, orderAt?: OrderAt): boolea
     };
     const [ia, ib] = [rank(a), rank(b)];
     if (ia !== ib) return ia < ib;
+  }
+  // Hits of an operator consuming an infliction at the frame before other operators' (consumerOperators).
+  const there = consumers?.get(a.frame);
+  if (there && a.kind === "hit" && b.kind === "hit") {
+    const [ca, cb] = [there.has(a.operator), there.has(b.operator)];
+    if (ca !== cb) return ca;
   }
   // Hits, and teammates' attacks, by their operator's ID (not the team's order).
   return ((a.kind === "hit" && b.kind === "hit") || (a.kind === "auto" && b.kind === "auto")) && a.operator < b.operator;

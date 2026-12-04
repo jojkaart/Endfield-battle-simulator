@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { simulate } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "../packages/cli/src/simulate.ts";
-import { cancelCast, dueBefore, IN_FRAME, jumpCast, shiftClock, stepOf, onOperator } from "../packages/engine/src/timeline/schedule.ts";
+import { cancelCast, consumerOperators, dueBefore, IN_FRAME, jumpCast, shiftClock, stepOf, onOperator } from "../packages/engine/src/timeline/schedule.ts";
 import type { BattleEvent } from "@efsim/engine";
 import type { Scheduled } from "../packages/engine/src/timeline/state.ts";
 
@@ -20,13 +20,13 @@ const burst = (frame: number): Scheduled => ({ kind: "burst", frame, clock: "ene
 const enemyAction = (frame: number): Scheduled => ({ kind: "enemyAction", frame, clock: "enemy", act: "attack", target: "controlled", element: "physical" });
 
 /** The order a list's items run in (as advance picks them: the first by dueBefore, ties to the earlier in the list). */
-function runOrder(list: readonly Scheduled[], orderAt?: Parameters<typeof dueBefore>[2]): Scheduled[] {
+function runOrder(list: readonly Scheduled[], orderAt?: Parameters<typeof dueBefore>[2], consumers?: Parameters<typeof dueBefore>[3]): Scheduled[] {
   const left = [...list];
   const out: Scheduled[] = [];
   while (left.length) {
     let i = 0;
     left.forEach((x, j) => {
-      if (dueBefore(x, left[i] as Scheduled, orderAt)) i = j;
+      if (dueBefore(x, left[i] as Scheduled, orderAt, consumers)) i = j;
     });
     out.push(...left.splice(i, 1));
   }
@@ -68,6 +68,20 @@ describe("the order within a frame", () => {
     expect(runOrder([pb, pa], { 5: [B, A] })).toEqual([pa, pb]);
     const [qa, qb] = [hit(5, A, { pinned: true, loggedMs: 160, loggedOrder: 0 }), hit(5, B, { pinned: true, loggedMs: 160, loggedOrder: 1 })];
     expect(runOrder([qb, qa], { 5: [B, A] })).toEqual([qa, qb]);
+  });
+
+  // Round 39 (fc63 84.13 s): an operator consuming an infliction at a frame goes before the others there.
+  it("runs the hits of an operator that consumes an infliction at the frame before other operators', its own in order", () => {
+    const kits = new Map([[B, { skills: [{ skillId: "s", hits: [{ id: "shot" }, { id: "burst", applies: [{ kind: "consumeInfliction", elements: ["natural"], stacks: 1 }] }] }] }]]) as unknown as Parameters<typeof consumerOperators>[0]["kits"];
+    const [a1, b1, b2, c1] = [hit(5, A, { hitId: "array" }), hit(5, B, { hitId: "shot" }), hit(5, B, { hitId: "burst" }), hit(5, "op_c", { hitId: "c1" })];
+    const consumers = consumerOperators({ kits }, [a1, b1, b2, c1], 5);
+    expect([...(consumers.get(5) ?? [])]).toEqual([B]);
+    // B's shot (no consumption of its own) keeps its place before B's burst; A and op_c by ID after B.
+    expect(runOrder([c1, a1, b1, b2], undefined, consumers)).toEqual([b1, b2, a1, c1]);
+    // Another frame: the operator ID.
+    expect(runOrder([b1, a1], undefined, consumerOperators({ kits }, [hit(6, B, { hitId: "burst" })], 6))).toEqual([a1, b1]);
+    // A probe's order still comes first.
+    expect(runOrder([b1, a1], { 5: [A] }, consumers)).toEqual([a1, b1]);
   });
 });
 

@@ -468,8 +468,11 @@ ones, and what it does may add to any step still to come:
 
 Steps 2, 3 and 7 come from their own state (the enemy's statuses, the
 buffs); the rest are scheduled items, compared by one function
-(`dueBefore`): frame, step, then for two hits (or two teammates' attacks) the operator ID, then the
-order they were scheduled in. A trigger without a delay is no scheduled
+(`dueBefore`): frame, step, then for two hits the hits of an operator that has a hit consuming an
+infliction at that frame before other operators' (`consumerOperators`, round 39: fc63's Power Shot
+before Arcane's array at 84.13 s, plain 574 → 685), then for two hits (or two teammates' attacks)
+the operator ID, then the order they were scheduled in (a replay's logged ms and Stagger bars, and a
+probe's `orderAt`, come before the consumer rule). A trigger without a delay is no scheduled
 item: it acts inside the step of the event that fired it, so a hit's
 trigger acts after that hit and before the frame's later hits, a second
 KitHit of the same skill at the same frame included (round 34: Typhoeus's

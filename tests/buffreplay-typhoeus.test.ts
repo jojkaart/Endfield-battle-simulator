@@ -106,6 +106,16 @@ describe("Typhoeus's 5th shot: its arrow's hit-stop holds her hover's end and it
   // The hover's window around a moment (ms), as the replay ran it.
   const hover = (t: number) => r.kitWindows(`${T}:hovering`, T).find((w) => w.start <= t && w.end > t - 2000);
 
+  // Round 39 (schedule.ts consumerOperators): at 84.13 s her Power Shot and Arcane's ultimate array land at one logged
+  // ms; her shot consumed the touch's Nature first, and the array's infliction of the enemy's element found none (the
+  // log lists no Nature burst of Arcane's after it). By operator ID the array came first: a Nature burst at 88.53 s.
+  it("fc63a2001251 84.13 s: her Power Shot's consumption before Arcane's array at one ms, no Nature burst of Arcane's at 88.53 s", () => {
+    const at = (s: number) => Math.round(s * 30);
+    const consumed = r.reactions.find((x) => x.kind === "consumed" && x.operator === T && x.frame >= at(84.1) && x.frame <= at(84.2));
+    expect(consumed).toBeDefined();
+    expect(r.reactions.filter((x) => x.kind === "burst" && x.operator === "chr_0032_lizhiyan" && x.frame >= at(88) && x.frame <= at(89))).toEqual([]);
+  });
+
   it("fc63a2001251 15.28 s: an arrow logged at its earliest (0.78 s after the 4th's), its burst at 16.00 s (0.72 s after it) lists Hovering ATK, her Barrage Array tick at 16.35 s doesn't: the hover ends 23 frames from the cast", () => {
     const w = hover(16003);
     expect(w?.end).toBeGreaterThan(16003);
