@@ -32,8 +32,6 @@ import {
   screenLines,
   cadenceView,
   census,
-  clockView,
-  damageClockView,
   controlView,
   devFixtures,
   instancesView,
@@ -353,17 +351,7 @@ The log itself (query.ts; no replay of buffs; every view takes ids such as 0c14 
                                           taken out: placed, from cast events, inferred)
                                           Beside each end: the log's moment spacing there and the cast events
                                           within it (an end within one grain of an event has no order)
-${usageOf("ends")}${usageOf("stack")}${usageOf("followups")}${usageOf("away")}${usageOf("worldtime")}  efsim zmdlogs clock --kit-buff owner:id [fixture…]  Each instance of a kit buff: the expiry the replay first
-                                          gave it, its expiry on the replay's own clock (no hidden holds, no log
-                                          ends) and how it ended there, how it ended in the check's replay, the
-                                          log's run of it (since, last listed, next unlisted hit) and the last
-                                          listed hit's lateness past the own expiry (real and world time); default
-                                          every development log with the owner, then the lateness's spread
-                [--by-damage]             Instead, for a buff no log lists: each instance's end read from its
-                                          holder's hits' damage (the last hit that fits only with it, the first
-                                          after that only without it) against the replay's end; --verbose each hit
-                [--assume <id>=<reading>] The check's replay under another reading
-
+${usageOf("ends")}${usageOf("stack")}${usageOf("followups")}${usageOf("away")}${usageOf("worldtime")}${usageOf("clock")}
 ${usageOf("ramp")}  efsim zmdlogs control <fixture>         Who the log shows controlled when (a basic hit with Stagger is the
                                           controlled operator's: controlledFromLog) and every cast, logged or
                                           inferred from hits, with who was controlled at its start; --operator
@@ -397,7 +385,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     from: { type: "string" },
     to: { type: "string" },
     "kit-buff": { type: "string", multiple: true, default: [] },
-    "by-damage": { type: "boolean", default: false },
     target: { type: "string", multiple: true, default: [] },
     "trace-buff": { type: "string", multiple: true, default: [] },
     "trace-trigger": { type: "string", multiple: true, default: [] },
@@ -555,14 +542,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       if (sub === "control") return controlView(data(), fx, { operators });
       if (values.buff.length > 1) throw new Error("zmdlogs lanes takes one --buff <regex>");
       return lanesView(data(), fx, values.buff[0] !== undefined ? new RegExp(values.buff[0]) : undefined, { world: values.world });
-    }
-    if (sub === "clock") {
-      if (values["kit-buff"].length !== 1) throw new Error("zmdlogs clock takes one --kit-buff owner:id (efsim kit <operator> lists its buffs) and optional fixtures");
-      const kitBuff = kitBuffKey(data(), values["kit-buff"][0] as string);
-      const named = args.slice(1);
-      const logs = devFixtures({ ...(named.length ? { ids: named } : { withOperators: [kitBuff.split(":")[0] as string] }) });
-      if (values["by-damage"]) return damageClockView(data(), logs, kitBuff, { assume, verbose: values.verbose, progress });
-      return clockView(data(), logs, kitBuff, assume);
     }
     if (sub === "census" || sub === "cadence") {
       const named = args.slice(1);
