@@ -1,6 +1,9 @@
 // `efsim zmdlogs hits`: moved from commands/zmdlogs.ts (round 36, the backlog-after-round-35 point 1, by scripts/zmdlogs-move.ts), its usage and output the same.
 
-import { kitBuffKey, hitsCacheDir, hitsReport } from "@efsim/logs";
+import type { GameData } from "@efsim/engine";
+import { withCurveReading } from "@efsim/engine";
+import { checkLog, engineHits, engineReport, fixtureData, kitBuffKey, hitsCacheDir, hitsReport, logBuffReplay, readLogFixture, replayOnlyChanges, selectedFiles, type LogSelection, type ReplayOnlyLanding } from "@efsim/logs";
+import { basename } from "node:path";
 import { parseAssume } from "../../assume.ts";
 import { subcommand } from "./subcommand.ts";
 
@@ -26,7 +29,9 @@ const hits = subcommand({
                 [--assume <id>=<reading>] Under another reading of an open assumption, as check's (not cached)
                 [--against <id>=<reading>] Instead: only the hits whose class or primary reading that reading (on top
                                           of --assume) changes, both sides and the modifiers only one has, then a
-                                          count per change (measure --hits for these logs, no lock; repeatable)
+                                          count per change (measure --hits for these logs, no lock; repeatable);
+                                          then per fight the replay-only landings (no logged hit; the totals' parts)
+                                          one side has alone or whose damage moved (--operator, --from, --to apply)
                 [--fixtures-from <file>]  Also the fixtures listed in a file, one per line (# comments)
                 [--layers <owner:id>]     Instead: a layered kit buff per hit, the log's entries of its game buff
                                           (their lane starts), the replay's layers (its modifiers in the primary
@@ -75,7 +80,7 @@ const hits = subcommand({
 `,
   // --event, --from, --json, --kind, --no-cache, --targets, --to, --workers as zmdlogs' shared ones (other views read them too).
   options: { against: { type: "string", multiple: true, default: [] }, "against-hit": { type: "string" }, "at-breaks": { type: "string" }, "by-cast": { type: "boolean", default: false }, "cache-dir": { type: "boolean", default: false }, event: { type: "string" }, from: { type: "string" }, json: { type: "boolean", default: false }, kind: { type: "string" }, layers: { type: "string" }, listed: { type: "string" }, "no-cache": { type: "boolean", default: false }, reading: { type: "string" }, "same-listing": { type: "string" }, targets: { type: "boolean", default: false }, to: { type: "string" }, workers: { type: "string" }, zones: { type: "boolean", default: false } },
-  run: ({ values, data, assume, operators, selection, progress }) => {
+  run: async ({ values, data, assume, operators, selection, progress }) => {
     const event = values.event !== undefined ? { event: new RegExp(values.event) } : {};
     const seconds = (v: string | undefined, name: "from" | "to") => {
       if (v === undefined) return {};
@@ -103,8 +108,33 @@ const hits = subcommand({
     if (values.layers !== undefined && (values.json || values.against.length || sameAt !== undefined || againstHit !== undefined)) throw new Error("zmdlogs hits --layers prints text lines alone (no --json, --against, --same-listing or --against-hit)");
     if (values.targets && (values.json || values.against.length || sameAt !== undefined || againstHit !== undefined || values.layers !== undefined)) throw new Error("zmdlogs hits --targets prints text lines alone (no --json, --against, --same-listing, --against-hit or --layers)");
     if (values["by-cast"] && values.layers === undefined) throw new Error("zmdlogs hits --by-cast goes with --layers <owner:id>");
-    return hitsReport(data, selection, { targets: values.targets, ...layers, byCast: values["by-cast"] === true, workers: values.workers, ...(values.kind !== undefined ? { kind: values.kind } : {}), operators, ...event, ...window, json: values.json, reading, zones: values.zones, cache: !values["no-cache"], assume, against, ...(sameAt !== undefined ? { sameListing: sameAt } : {}), ...(againstHit !== undefined ? { againstHit } : {}), ...(values.listed !== undefined ? { listed: new RegExp(values.listed) } : {}), ...(atBreaks !== undefined ? { atBreaks } : {}), progress });
+    const report = hitsReport(data, selection, { targets: values.targets, ...layers, byCast: values["by-cast"] === true, workers: values.workers, ...(values.kind !== undefined ? { kind: values.kind } : {}), operators, ...event, ...window, json: values.json, reading, zones: values.zones, cache: !values["no-cache"], assume, against, ...(sameAt !== undefined ? { sameListing: sameAt } : {}), ...(againstHit !== undefined ? { againstHit } : {}), ...(values.listed !== undefined ? { listed: new RegExp(values.listed) } : {}), ...(atBreaks !== undefined ? { atBreaks } : {}), progress });
+    if (!values.against.length) return report;
+    return [await report, ...replayOnlySection(data(), selection, assume, { ...assume, ...against }, { operators, ...window })].join("\n");
   },
 });
+
+/**
+ * `hits --against`'s replay-only part (round 36, the round-38-window-element report point 3): per fight, the replay-only
+ * landings of the totals under the readings without and with --against (replayedhits.ts replayOnlyChanges).
+ */
+function replayOnlySection(data: GameData, selection: LogSelection, without: Readonly<Record<string, string>>, withIt: Readonly<Record<string, string>>, f: { readonly operators: readonly string[]; readonly from?: number; readonly to?: number }): string[] {
+  const landings = (fxData: GameData, fx: ReturnType<typeof readLogFixture>, assume: Readonly<Record<string, string>>): ReplayOnlyLanding[] => {
+    const d = fixtureData(withCurveReading(fxData, assume), fx);
+    const replay = Object.keys(assume).length ? logBuffReplay(d, fx, undefined, { assume }) : logBuffReplay(d, fx);
+    const byHit = engineHits(d, fx, replay);
+    const parts = engineReport(d, fx, replay, byHit, checkLog(d, fx, { replay, engineHits: byHit })).totals.parts;
+    return parts
+      .filter((p) => !p.logged && (!f.operators.length || f.operators.includes(p.operator)) && (f.from === undefined || (p.frame * 1000) / 30 >= f.from) && (f.to === undefined || (p.frame * 1000) / 30 <= f.to))
+      .map((p) => ({ operator: p.operator, key: `${p.skillId}/${p.hitId}`, frame: p.frame, damage: p.damage }));
+  };
+  const out: string[] = [];
+  for (const file of selectedFiles(selection, "zmdlogs hits")) {
+    const fx = readLogFixture(file);
+    const lines = replayOnlyChanges(landings(data, fx, without), landings(data, fx, withIt));
+    out.push(`${basename(file)}: ${lines.length} replay-only landing(s) (no logged hit; the totals' parts) on one side only or with their damage moved`, ...lines.map((l) => `  ${l}`));
+  }
+  return out;
+}
 
 export default hits;
