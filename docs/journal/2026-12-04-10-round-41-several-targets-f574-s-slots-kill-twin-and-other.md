@@ -30,7 +30,9 @@ reaction first"), kept only if it beats round 39's consumer rule on the developm
 - The order probes answer `--help` (6b09142): flip-batches.ts started a full run on it.
 - Measured, the batch (`--split commits --base d8505f7`): only the several-targets row moved, plain 84.5 → 85.4%,
   mean |damage error| 3.7 → 3.2%; f574 better, 9c6e better, e2db worse; every other group and the hold-outs unchanged.
-  Smoke passed.
+  The scoreboard (docs/accuracy.md): the several-targets row plain 84.5 → 85.4%, mean |damage error| 3.7 → 3.2%,
+  within ±5% 4 → 5, as other kit hit 17 → 14; all but the hold-outs mean |damage error| 1.2 → 1.1%, within ±5% 97 →
+  98. Smoke passed; team-ab: every team's own fight the same as at d8505f7.
 
 **Decisions.** Lead 2 isn't decidable from the local data: the slug number shield's buff (buff_common_eny_numshield)
 has a −9999 ProdCalcZone damage modifier and seven applyTags whose meaning is in
