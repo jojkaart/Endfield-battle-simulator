@@ -4,7 +4,7 @@
 // undecided otherwise.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import type { LandedHit } from "@efsim/engine";
+import type { KitSkill, LandedHit } from "@efsim/engine";
 import { ownEffects, whiffShares, whiffVerdict, type TeamBuffNames } from "@efsim/logs";
 import { kitHit, logHitOf, syntheticFixture, withOperatorKit } from "./helpers/synthetic.ts";
 import { plainBuild } from "./helpers/zmdlogs.ts";
@@ -12,7 +12,7 @@ import { plainBuild } from "./helpers/zmdlogs.ts";
 const SI = "chr_0036_jsspsi";
 const raw = loadGameData();
 const hit = kitHit("own", ["own_event"], { poise: 10, buffs: [{ buff: "own_buff" }], sp: 5 });
-const data = withOperatorKit(raw, SI, { skills: [{ ...(raw.kits.operators[SI]?.skills[0] as never), skillId: "own_skill", hits: [hit] }] });
+const data = withOperatorKit(raw, SI, { skills: [{ ...(raw.kits.operators[SI]?.skills[0] as KitSkill), skillId: "own_skill", hits: [hit] }] });
 const names: TeamBuffNames = { defs: new Map(), ofKitBuff: new Map([[`${SI}:own_buff`, ["buff_own"]]]), byGameBuff: new Map() };
 // A landing at 3.00 s (frame 90), no inputs: the kit hit is found by its skill and hit ids.
 const landing = { frame: 90, operator: SI, skillId: "own_skill", hitId: "own", exact: 100, damage: 100 } as unknown as LandedHit;

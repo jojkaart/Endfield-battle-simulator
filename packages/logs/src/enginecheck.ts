@@ -805,6 +805,8 @@ export interface TotalsComparison {
    * the kinds keep the replay's burst.
    */
   readonly recordedShifts: readonly RecordedShift[];
+  /** Per recorded burst the totals counted, its counted value beside the landing's own (`zmdlogs record`). */
+  readonly recordedValues: readonly RecordedValue[];
   /**
    * The simulated total's parts: each landing it counted with the damage it counted (`logged`: the logged hit it stands
    * for, absent for a replay-only landing), in frame order (`zmdlogs totals`: a total can move while every logged hit
@@ -906,6 +908,30 @@ function recordedBurstRuns(c: EngineCheck): Map<LandedHit, RecordedBurstRun> {
     }
   }
   return out;
+}
+
+/**
+ * The check's value of a landing no logged hit's reading values (round 36 of the friction rounds, the round-38-stages
+ * report point 1): its damage path again with expected crits and the fixture's stage factors (stageModifiers), which the
+ * engine never sees; without inputs the replay's own value. A landing has two values: `LandedHit.exact`, the engine's
+ * (what its timeline's records sum: a recorded burst, an HP threshold), and this one, the check's. Whatever the log
+ * check derives from damage reads this one (or a matched hit's reading), never `exact`: tests/landing-value-readers.test.ts
+ * lists every reader of `exact` in packages/logs and the CLI with why the engine's value is right there.
+ */
+export function landingCheckValue(c: Pick<EngineCheck, "data" | "fx" | "target">, l: LandedHit): number {
+  if (!l.inputs) return l.exact;
+  return landingDamage(c.data, c.target, l.inputs, { ...l.inputs.options, crit: "expected", modifiers: [...(l.inputs.options.modifiers ?? []), ...stageModifiers(c.fx, (l.frame * 1000) / 30)] }).exact;
+}
+
+/** One recorded burst's two values in the totals (TotalsComparison.recordedValues): what the totals count, the landing's own. */
+export interface RecordedValue {
+  readonly operator: string;
+  /** The logged burst's time (ms). */
+  readonly t: number;
+  /** rate × its record's landings as the totals count them (landingCheckValue, a matched hit's reading). */
+  readonly counted: number;
+  /** The replay landing's own value (`LandedHit.exact`: its record's landings at the engine's values). */
+  readonly own: number;
 }
 
 /** How near its `t` an absent landing (LogFixture.absent) is looked for. */
@@ -1058,6 +1084,7 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
   // A recorded burst counts what its record's landings dealt as counted here (recordedBurstRuns), each landing's first count.
   const runs = recordedBurstRuns(c);
   const valued = new Map<LandedHit, number>();
+  const recordedValues: RecordedValue[] = [];
   // An enemy born with a number shield (EnemyData.openingShield, round 38: Gloomwald's Rage, 3 to 5 stacks): every hit
   // deals 0 until its count reaches 0, the last stack's hit too, and the log records no hit of 0, so its first hit
   // is the latest the shield can have broken. The count's own end isn't in the log (a stack per cast whose hit reaches
@@ -1111,11 +1138,11 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
     }
     let damage: number;
     if (m) damage = Math.min(m.predicted, m.hit.uncapped !== undefined || killing.has(m.hit) ? m.hit.value : Infinity);
-    else if (l.inputs) damage = landingDamage(data, c.target, l.inputs, { ...l.inputs.options, crit: "expected", modifiers: [...(l.inputs.options.modifiers ?? []), ...stageModifiers(fx, (l.frame * 1000) / 30)] }).exact;
-    else damage = l.exact;
+    else damage = landingCheckValue(c, l);
     const run = runs.get(l);
     if (run) damage = run.rate * run.landings.reduce((s, x) => s + (valued.get(x) ?? 0), 0);
     if (capped) damage = Math.min(damage, capped.value);
+    if (run && !valued.has(l)) recordedValues.push({ operator: run.hit.operator, t: run.hit.t, counted: damage, own: l.exact });
     counted.add(l);
     if (!valued.has(l)) valued.set(l, damage);
     // `read`: a logged hit's reading counted it (its crit is the sim's too).
@@ -1146,7 +1173,7 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
     damage: x.damage, perOperator: x.perOperator, perKind: x.perKind, hits: x.hits, statusHits: x.statusHits, critShare: x.known ? x.crits / x.known : 0, staggeredHits: x.staggered, lastHitMs: x.last, killMs,
   });
   const oneSided = oneSidedLandings(data, fx, c.replay, countedLandings, away, uncounted, killGaps(fx), c.names);
-  return { logged: totals(logged, kill !== null ? logged.last : null), simulated: totals(sim, simKill), absent: { leftOut: absent.size, unmatched }, away: { windows: away, leftOut: awayLeftOut }, recordedShifts, parts, oneSided, kill: { kind: killKind, maxHp: hp !== undefined && hp > 0 ? hp : null } };
+  return { logged: totals(logged, kill !== null ? logged.last : null), simulated: totals(sim, simKill), absent: { leftOut: absent.size, unmatched }, away: { windows: away, leftOut: awayLeftOut }, recordedShifts, recordedValues, parts, oneSided, kill: { kind: killKind, maxHp: hp !== undefined && hp > 0 ? hp : null } };
 }
 
 /** A stretch with no logged hit at least this long is the enemy out of reach (engine assumption enemy-away). */
