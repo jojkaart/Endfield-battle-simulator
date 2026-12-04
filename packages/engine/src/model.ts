@@ -343,6 +343,36 @@ export interface EnemyData {
    * stage.ts stageFactorsOf, through stage.ts enrageWindows). Absent: none.
    */
   readonly enrage?: EnemyEnrage;
+  /**
+   * A life's end the level answers (packages/data stageRules.ts loadRevivals, round 45: the Si boss, eny_0134_jsspsi):
+   * its passive skill sends the level `signal` when a hit takes its HP down to 1 (CheckHp ≤ 1; the passive's undead buff
+   * keeps it there), and the boss comes back at full HP (buff_eny_0134_jsspsi_bossturn). The level's answer isn't in
+   * the export (LevelScriptData isn't fetched): the logs show the team's ultimate bars full again (engine resources.ts
+   * reviveTeam). A simulation names the moment with an enemy action `revival`; the log check's replay takes it from the
+   * log (packages/logs revivals.ts fixtureRevivals: where the enemy goes away as the damage reaches its Max HP). Absent: none.
+   */
+  readonly revival?: EnemyRevival;
+}
+
+/** A boss's life's end that sends the level a signal (EnemyData.revival): the passive skill that sends it and the signal. */
+export interface EnemyRevival {
+  readonly skill: string;
+  readonly signal: string;
+}
+
+/**
+ * A stage's ultimate energy at the fight's start (GameData.stageEnergy, packages/data tables/enemies.ts
+ * loadStageEnergy, round 45): every operator's bar full. The boss-rush stages (DungeonTable dungeonCategory
+ * `dungeon_bossrush`), from the logs: 98 of their 105 first ultimates in the development logs came before the gain
+ * since the start paid them, many at 0 in the first seconds (a9d7's Pogranichnik at 2.83 s); Tower 19 by its feature
+ * text ("Operators enter battle with max Ultimate Energy"). Every other stage starts at 0: of the 222 first ultimates
+ * in the tower and Hard stages' development logs, 39 came short, all but Tower 19's and the two Endministrators' of
+ * Tower 24 by under a third of the cost.
+ */
+export interface StageEnergy {
+  readonly start: "full";
+  /** Where it comes from: the stage's kind or its text. */
+  readonly why: string;
 }
 
 /**
@@ -507,6 +537,8 @@ export interface GameData {
   readonly stages?: Readonly<Record<string, readonly { readonly id: string; readonly level: number }[]>>;
   /** The stages with team-SP settings of their own (DungeonTable paramList), by stage ID; every other stage has the ordinary ones (timeline rules.ts SP). */
   readonly stageSp?: Readonly<Record<string, StageSp>>;
+  /** The stages whose team starts with energy of its own (StageEnergy), by stage ID; every other stage starts at 0 (TimelineScenario.startEnergy's default). */
+  readonly stageEnergy?: Readonly<Record<string, StageEnergy>>;
   /** Food buffs a build can hold (Build.food), by item ID (UseItemTable); absent: none loaded. */
   readonly foods?: Readonly<Record<string, FoodData>>;
   /** Usable items that aren't food buffs (heals, instant ultimate energy, vouchers), by item ID: why, for the error a build naming one gets. */
