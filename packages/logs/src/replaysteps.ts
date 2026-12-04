@@ -3,7 +3,7 @@
 // order the replay takes them at one frame (stepRank). Its own module (improvement round 8, round 5's parked point 12):
 // a new kind of step is an edit here and one branch in replayOnce.
 
-import { FPS, gainSp, replayEvent, targetDies, type BattleEvent, type EventLanding, type KitTrigger, type SpKind, type TargetDeathOptions, type TimelineContext, type TimelineState } from "@efsim/engine";
+import { FPS, gainSp, replayEvent, reviveTeam, targetDies, type BattleEvent, type EventLanding, type KitTrigger, type SpKind, type TargetDeathOptions, type TimelineContext, type TimelineState } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import type { ReplayedCast } from "./castassembly.ts";
 
@@ -156,6 +156,8 @@ export interface ReplayEventStep {
   readonly only?: (t: KitTrigger) => boolean;
   /** Team SP it gives instead of a battle event (a number shield the hits broke: shieldSpEvent), credited to `source`. */
   readonly sp?: { readonly amount: number; readonly kind: SpKind; readonly source: string };
+  /** A boss's revival instead of a battle event (revivals.ts revivalEvent: engine reviveTeam, every operator's ultimate bar full). */
+  readonly revival?: true;
 }
 
 /** The SP grant's source in TimelineState.spGained for a number shield the team's hits broke (`replay --sp`). */
@@ -179,6 +181,7 @@ export function deathEvent(frame: number, why: string, landings: readonly EventL
 /** Runs a log-driven event step at the state's frame: a death by targetDies (its options), any other by replayEvent. */
 export function runEventStep(ctx: TimelineContext, st: TimelineState, e: ReplayEventStep): TimelineState {
   if (e.sp) return gainSp(st, e.sp.amount, st.frame, e.sp.kind, { operator: st.controlled, source: e.sp.source });
+  if (e.revival) return reviveTeam(ctx, st, st.frame);
   return e.death ? targetDies(ctx, st, st.frame, e.landings, e.death) : replayEvent(ctx, st, st.frame, e.make, e.landings, e.only);
 }
 
