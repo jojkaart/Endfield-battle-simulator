@@ -73,3 +73,18 @@ agent-a282d0cbaf9f00eeb.
   test 32 in one call.
 - measure's answer cache made the base free, and the describing-key path (isDescribingKey, the hold-out sums) let
   the new line in without touching any verdict.
+
+## Outcome (round 44)
+
+- 1 (Ultimate energy was invisible in the replay): done (8f0deeb, 2d68e27): agent B: `zmdlogs replay <fixture>
+  --energy` (energyview.ts: grants, spends, blocked gains) and TimelineState.energyBlocked, counted in gainEnergy.
+- 2 (`efsim kit` shows no energy: not a hit's grant, not a buff's block): done (8f0deeb, 2d68e27): agent B: an energy
+  line per skill and a buff's energy block in `efsim kit`.
+- 3 (`zmdlogs resources --all` replays every fight again): done (ffd3564): measure's worker keeps each development
+  log's ResourceRecord (MeasureAnswer.records, scripts/measured-records.ts); `zmdlogs resources` reads it from the
+  answer cache for this code, fixture and readings (packages/cli/src/measured.ts) and replays only the rest
+  (`--fresh`: all); with every log kept it takes no test lock (Subcommand.replays). After `measure --logs
+  40d9,6339`: 1.2 s against 3.5 s, the same output.
+- 4 (A stage lead's enemy files not fetched, in a round with no network): done (7d8aeff): the lead fetched the Si
+  boss's files (SkillData eny_0134_jsspsi_*, BuffData buff_eny_0134_jsspsi_* and buff_eny_inkcommon_mech_jsspsi) before
+  the round; CLAUDE.md's lead paragraph already says a stage lead names an unfetched enemy's glob and fetches it first.

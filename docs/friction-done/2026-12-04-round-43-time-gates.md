@@ -76,3 +76,19 @@ the development logs, rank the gaps by what they change in a simulated rotation,
   its test an hour's work; tests/holdout-blindness.test.ts named the printer to register.
 - `node scripts/tried.ts new <slug> --commits <base>..<ref> -- <files>` kept the dropped rule from a WIP commit
   without touching the tree.
+
+## Outcome (round 44)
+
+- 1 (The lock a press met is no one function: the view rebuilt it from states and a shim context): done (f258eef,
+  2d68e27): agent B: timing.ts plannedAction / lockOnSkill and BuffReplay.gateAt; gatesview.ts lockOf goes through
+  gateAt, no shim context. A side effect: some gates lines and measure's describing "gates" counts moved (4e36
+  Ardelia −1.80 → −0.80 s).
+- 2 (A JUMPDROP line doesn't say whether the jump was ever reachable): done (305d5b3, 2d68e27): agent B: JumpDrop.path,
+  printed on JUMPDROP and BOTHPATHS lines.
+- 3 (A per-operator view over every log replays everything again, though measure just did): done (ffd3564): measure's
+  worker keeps each development log's gate rows (MeasureAnswer.records); `zmdlogs gates` reads them from the answer
+  cache, not a measure tree (so no "code isn't the working tree's" check is needed: the cache is keyed by code), and
+  replays only the rest (`--fresh`: all). The combo windows need a traced replay, so they come from the replayed
+  logs only, a closing line says so (docs/friction/2026-12-04-round-44-tools.md point 2).
+- 4 (A measure-worker.ts change fails premerge on a hash nothing earlier checks): done (41b6659): lint:changed runs
+  tests/answer-cache.test.ts's WORKER_BLOB check when scripts/measure-worker.ts or measure-format.ts changed.
