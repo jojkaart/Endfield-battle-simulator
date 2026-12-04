@@ -108,7 +108,8 @@ ultimate isn't a gain the kits miss).
 - **Fixed: Arcane's bar after her second ultimate** (chr_0032_lizhiyan.json `ult2_ends_arcana`; the journal entry):
   ultimate_skill2's FinishBuffAdvanced at frames 0–3 ends Gloompurge Arcana (its energy block) at the cast; the kit
   kept it 10 s and blocked her gains. Arcane's later ultimates short 11 → 2; development 22 short later ultimates,
-  672 energy → 13, 475 (`zmdlogs resources --all`); no verdict moved anywhere (measure at 4ad0d94). In-game test 32
+  672 energy → 13, 475 (`zmdlogs resources --all`); no verdict moved anywhere; measure (b7c3263 against 4220696):
+  development 21 casts / 641 → 13 / 474, hold-outs 10 casts / 405 → 6 / 300 (sums). In-game test 32
   is decided by it.
 - **SP** (unchanged this round): 17 TOPUP casts, 290 SP in 11 development fights, every one a battle skill; measure:
   development 5 logs / 6 casts / 85 SP, targets 1 / 3 / 116 (9c6e), earlier 2 / 5 / 79, verified 2 / 2 / 10,
