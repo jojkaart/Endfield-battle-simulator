@@ -4,9 +4,48 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 274 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 275 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-04: Round 40 friction agent B: every zmdlogs view a module, casts --assume, totals --parts
+
+Goal: improvement round 40's agent B (base a3b8288). It took the CLI split and the round-39 reports' tool points.
+
+Done, one commit per point:
+- **The CLI split (the backlog-after-round-36 point 1; the round-36-agent-a report point 2).** scripts/zmdlogs-move.ts
+  gained `--split-shared <view>`, which gives each view its own copy of a branch two views shared. The tool now also
+  trims positionals nothing reads, names a reserved word's module const `<name>View`, and prints "none left" on
+  `--list`. Every remaining view moved one per commit: casts, replay, totals, scales, find-scales, refresh,
+  reactions, check and import. zmdlogs.ts now holds only dispatch, shared options and refusals. cli-ab against
+  a3b8288 gave identical output for every moved view, the refusals' messages included; only the help's new lines
+  differ.
+- **`zmdlogs casts --assume` (the round-39-combo-hold report point 3).** A `placement` subcommand flag and the PLACING
+  set. The run is traced with traceReadings, and a given reading the placement never read is refused, naming the
+  readings it did read.
+- **`clocks --fit --by operator` (point 4 of that report).** Prints the per-combo-operator fit lines.
+- **`totals --parts` (the round-39-several-targets report point 1).** Shows the matched parts by |counted − logged|,
+  per operator, then the largest. TotalPart now carries the landing's target. It describes only.
+- **A recording buff's link to its instance (point 2 of that report).** Added buffEnded `recordedFrom` and
+  TriggerFiring `fromBuff`. recordedBurstRuns takes the carrier by them, so a replay-only burst names the
+  application it consumed.
+- **"missed" renamed to "unlogged" (point 3 of that report).** UnloggedCast `hits: "none" | "landed"`. Names only;
+  the views still print MISSED. Three probes are held back in docs/tried/2026-12-04-probes-unlogged-rename.diff
+  because scripts/ was agent A's.
+- **STATE_KEY (the round-39-stages report point 2).** Added a doc line and tests/state-key.test.ts.
+- **stageFactors readers (point 3 of that report).** Every reader goes through stage.ts. The new stageSkillEntries
+  covers reads of the raw entries. StageSkillEntry lost its placeholder fields, and tests/stage-factor-readers.test.ts
+  now refuses any read of the field except its count.
+
+Checks: identity against a3b8288 reported "a move", 0 of 100 development logs and 0 of 29 hold-outs differ. team-ab
+found every team unchanged. smoke passed. snapshots:update said "No log's verdicts moved".
+
+Problems:
+- Running the replay move over an uncommitted casts move.
+- cli-ab skipping a command that fails at the ref.
+- A unit test pinning buffEnded's shape, which identity can't see.
+
+The friction report covers all three: docs/friction/2026-12-04-round-40-friction-b.md.
 
 ## 2026-12-04: Round 39 several targets: a record on its carriers, shots that hit a target the log left out
 
@@ -430,44 +469,3 @@ error", round 38).
 
 **Dead ends:** a bound "the batch ends by the slow-down's end" rejected a8fc (mid-frame sampling puts the 24-frame
 curve's last frame below 1 at 21, the batch runs to 23). The global curve and hold readings (above).
-
-## 2026-12-03: Improvement round 35, agent A and the round's paperwork
-
-Goal: agent A's half of improvement round 35 (base 60404b2, beside agent B:
-docs/journal/2026-12-03-09-improvement-round-35-agent-b-twin-rules-view-facts-a-probe-s.md), and the round's
-paperwork after B's merge. Four reports and round 34's backlog, 16 numbered points, plus the lead's By-stage table.
-None of it may move a number.
-
-Done (the round summary: docs/friction-done/2026-12-03-round-35.md):
-
-- **snapshots:update** (the round-37-one-sided report point 1, the round-37-several-targets report point 2): a test
-  file under tests/ (not tests/helpers/) no longer refuses `--from-measure`; the update prints measure's offsetLines
-  on the snapshots' own shares (accuracy.ts snapshotShares), so a fight worse only by an offset undone says so.
-- **measure --variant-edits / --patch-edits** (the round-37-stage report point 2): an edits file applied to a copy
-  as a diff (edit.ts editsDiff); `tried.ts new <slug> --edits <file>`.
-- **The test lock for a view** (the round-34-friction report point 2): a replaying zmdlogs view over --all or more
-  than ten fixtures runs again under the lock (viewlock.ts, kind "single").
-- **Guards** (points 3, 4): bash-guard names a `sed -i` insertion; lint:changed runs the lead-files test when a
-  family directory gains a file.
-- **gamedata enemy's unfetched files** (the round-37-stage report point 1): packages/data/src/sourcetree.ts.
-- **fit-build --pairs** bounded by the breakthrough table (the backlog's point 4).
-- **friction.ts size** and the split by points (the round-34-friction report point 1).
-- **The scoreboard's By-stage table** (the lead's point): development fixtures only.
-- **The per-subcommand option parse and seven views in modules** (the backlog's point 1): Command.subcommands;
-  which, list, fit-build, ends, followups, away, ramp; their usage placed where it stood (usageOf).
-
-Checks: identity at 60404b2 "a move" (0 of 100 development logs differ; hold-outs 0 of 29, a count); `efsim
-zmdlogs --help` byte for byte the same after the moves; cli-ab on eight invocations identical; snapshots:update
-after the merge with B: "No log's verdicts moved".
-
-Decisions:
-
-- The view lock is kind "single", not "short": an 18-minute `--all` view would hold the short side lane.
-- The By-stage table reads the fixtures (the snapshots hold numbers only), so a fixture's `stage` edit needs `npm
-  run accuracy`; a hold-out fixture is never opened (isHoldoutKey), and render leaves out one labelled anyway.
-- A moved view keeps its name in REPLAYING / NOT_REPLAYING, so the lists print in the same order.
-- Another view's option is now refused naming its owner, where it was accepted with an "unread" warning.
-
-Problems: the view move had no tool; two scratch scripts (a usage cut, the readers of each shared option) made it
-minutes per view: docs/friction/2026-12-03-round-35-tools.md point 1. The harness asked for a hand-back before the
-lead's merge message, so the paperwork came in a second resume.
