@@ -81,3 +81,27 @@ d8505f7.
 `zmdlogs hits <fixture> --from --to`, `--layers owner:id` and `zmdlogs targets` gave every f574 and e2db finding in a
 few seconds each; `measure --logs a,b` outside the lock decided the `fromStart` question in two minutes; `tried.ts
 new --set` wrote the dropped variants' diffs without touching the tree.
+
+## Outcome (round 42)
+
+- 1 (A landing's per-target facts are recorded before the other targets' applications run): done (0280acc,
+  7c7abd4): agent B: landHit's other-target loop is landOnOthers, returning each other target's facts (TargetLanding)
+  joined to the landing's record by its index (withOtherTargets), no field patched in by another; landHit's doc
+  lists its phases; docs/design/timeline.md "A landing's phases". Behaviour-preserving.
+- 2 (The log check swaps only status modifiers for a twin on another target): done but the situation's enemy per
+  target (0280acc, 039828c, 6be3fed): agent B: damage.ts TARGET_SITUATION_KEYS / TargetSituation (enemy, consumed,
+  staggered, enemyHp), LandedHit.otherTargets, enginecheck.ts atTargetSituation applying a target's part in one
+  place. Setting the situation's `enemy` per target moved no verdict on the six several-targets logs and is an
+  accuracy change: carried to the accuracy list of docs/friction/2026-12-04-backlog-after-round-42.md ("A twin's
+  situation read wholly at its own target", docs/tried/2026-12-04-target-situation-enemy.diff), with loggedEnemyHp
+  per target.
+- 3 (Two order probes didn't answer `--help`): done (9361d3e): every probe answers `--help` from its header before
+  any work (136 probes, each run with `--help`: exit 0, no run); tests/script-help.test.ts checks scripts/probes/**
+  too (a printHelp call ahead of the work), and lint:changed runs it when a script changed.
+- 4 (The brief named the wrong enemy for f574): done (458d8c1): the lead's CLAUDE.md commit: a stage lead names the
+  enemy as `efsim gamedata enemy <fixture>` prints it.
+- 5 (Order variants and the flip probe compete for the lock for over an hour): done (6309a9c, abadb68, 9493b1f): the
+  plain run's decisions carry `ORDER:meets` and `ORDER:tiered` (scripts/order-meets.ts), so an order rule's variant
+  runs with `--only-decided ORDER:tiered` on the logs it can move (10 of 20 sampled development logs at 3abe499,
+  probes/order/meets-sample.ts); flip-batches runs under `with-lock --workers 3`, taking three single slots instead of
+  the main lane.

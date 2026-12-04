@@ -379,3 +379,33 @@ Suggestions declined for good, with why: a later round doesn't rebuild them.
   CastSkillOptions.pressedAt, read by nothing yet): a combo's window judged at the logged press instead of the placed
   start, docs/tried/2026-12-03-window-reaction-refresh-or-logged-press.diff as a one-file variant (casting.ts). Moves
   verdicts if kept: measure, snapshots:update.
+
+## Outcome (round 42)
+
+- 1 (measure's mixed-log digest names no counted part): done (abadb68, 9493b1f): `--explain-worse` names per worse
+  or mixed development log the three matched parts by |counted − logged| (measure.ts topPartLines), each with its
+  value before the change; the worker's part rows carry the logged value and target; a kept `--hits` answer from
+  before them says so and names `--fresh` / `zmdlogs totals --parts`. Development logs only, as the digest was: no
+  hold-out's parts are computed (hits jobs never run for one).
+- 2 (A kept answer from before a describing extra reads as "nothing to say"): done (abadb68, 9493b1f): the worker's
+  answers name the describing extras they computed (measure-worker.ts WORKER_EXTRAS); measure.ts predatesLines prints
+  "N of M answers predate <extra>: --fresh" (counts only, hold-outs among them); tests/answer-cache.test.ts's message
+  says a new extra adds its name there (no ANSWER_FORMAT bump).
+- 3 (cli-ab can't compare a refusal: a command failing at the ref is skipped): already so (round 40's 73f1a61): at
+  3abe499, `node scripts/cli-ab.ts 3abe499 --allow-fail -- zmdlogs foo` printed "the outputs are identical", and
+  `-- zmdlogs record c3c7 --summary` (refused at the base, a view at the tree) printed the tree's rows as `+` lines
+  against "- [exit 1] efsim: zmdlogs has no option --summary (zmdlogs replay has one); efsim zmdlogs record --help
+  lists its options"; without the flag the refusal names it ("(--allow-fail compares a refusal: the exit status and
+  its error line)"). stderr beyond the error line isn't compared: no case needed it.
+- 4 (zmdlogs-move.ts runs over an uncommitted move): done (3c71687): zmdlogs-move.ts (a move and `--split-shared`)
+  refuses when commands/zmdlogs.ts, commands/zmdlogs/index.ts or docs/lead-families.json differ from HEAD, naming
+  them; split-module.ts the same over the source, the importers it rewrites and the families file (split-module.ts
+  dirtyAgainstHead / dirtyRefusal); `--dirty` writes anyway; a dry run is never refused.
+- 5 (identity says "the same" while a unit test pins a changed event's shape): done (8a1d693, 0fd3776): after
+  "Everything hashed is the same", when packages/engine/src differs between --base and the tree, identity prints
+  "engine sources changed (n): unit tests pin event and state shapes identity doesn't hash; run node
+  scripts/test-inputs.ts --related <files>".
+- 6 (The probes have no check: no typecheck, no lint): done (9361d3e): tsconfig.json includes scripts/probes/**,
+  eslint.config.js lints them (a probes block relaxing five rules the probes' style uses; no agent's file, named in
+  the commit), lint:changed runs the typecheck when a probe changed; four probes' types fixed without changing what a
+  run prints.

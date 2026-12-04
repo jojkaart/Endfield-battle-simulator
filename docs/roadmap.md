@@ -24,18 +24,16 @@ only where it hides such a mechanism.
   the design.md split (12–14, friction round 2); next the accuracy scoreboard (11),
   more open readings registered as kit assumptions (tests 101, 102, 108),
   and a cheaper basic-attack start for the rule driver (now most of a run).
-- **Friction rounds** ([friction/](friction/README.md)): rounds up to 40
-  done (round 40, 2026-12-04, two agents: A: measure's `--hits` rows a
-  second pass over the cache's plain answers, its whiff and leave-out
-  lines, `cli-ab --allow-fail / --ignore-times`, `test-inputs --merge`,
-  `tried.ts refresh --commits`, `edit.ts --status`, `#test-N` anchors;
-  B: every zmdlogs view a module, `totals --parts`, `casts --assume`,
-  missed → unlogged, every stageFactors reader through stage.ts); the backlog
-  ([2026-12-04-backlog-after-round-40.md](friction/2026-12-04-backlog-after-round-40.md):
-  measure's top counted parts per mixed log, kept answers that predate an
-  extra, zmdlogs-move's dirty guard, identity's engine-sources line, the
-  probes' typecheck; its
-  accuracy list round 25's
+- **Friction rounds** ([friction/](friction/README.md)): rounds up to 42
+  done (round 42, 2026-12-04, two agents: A: `with-lock --workers`,
+  overdue holders, `measure --repoint`, `record --summary`, measure's
+  top counted parts and predates line, `--only-decided ORDER:tiered`,
+  the probes typechecked, linted and answering `--help`; B: a landing's
+  per-target facts as one record, TargetSituation, joins.ts JOIN_RULES,
+  the own-stop rule's two answers pinned); the backlog
+  ([2026-12-04-backlog-after-round-42.md](friction/2026-12-04-backlog-after-round-42.md):
+  no numbered point; its accuracy list adds the situation's enemy and HP
+  per target and the own-stop rule's unification to round 25's
   and chance triggers from the log, a kept cast's pending jumps: the casts made before their cooldown (26) and the logged
   crits no landing takes (1027; done 2026-11-28: a landing takes its
   paired hit's crit, `pairedCrits`, 1027 → 6; done 2026-11-28: a ms
