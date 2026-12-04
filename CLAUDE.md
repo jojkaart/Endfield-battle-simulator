@@ -103,7 +103,8 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   until the merge), then `npm run measure -- --base HEAD`
   (no log moves). A quicker first check of any behaviour-preserving move:
   `node scripts/identity.ts --base HEAD` (the compiled data and every
-  log's replay record hashed at both, about 4 min, the hold-outs a count;
+  log's replay record (its landings' other targets and the check's
+  verdicts too, round 44) hashed at both, about 4 min, the hold-outs a count;
   `--assume <id>=<r>`: both sides under a reading; `--kit-readings
   changed`: each changed kit's other readings on its logs; a differing
   data line names the sections and kits, "notes only" where only notes
@@ -162,10 +163,11 @@ batched combo starts, the hold at her combo). A tie rule in schedule.ts
 per-hit rule isn't one order (round 39: 4bfc's Zhuang Fangyi reordered
 through a third operator's hit). A join to a running cast is a joins.ts
 `JOIN_RULES` entry (its place in the order is its negation of the rules
-before it); `cli-ab --placement --summary` compares no join's rule, so a
-join-rule change also runs `node scripts/cli-ab.ts <ref> -- zmdlogs
-casts <fixture> --joins` on a log it touches (round 42: a reorder
-credited every combo join to the cooling rule, the summary unchanged).
+before it); a join-rule change runs `node scripts/cli-ab.ts <ref>
+--placement --joins --summary` (each HIT's join rule and window, each
+CAST's refusing rules, a By join count; round 44; round 42: a reorder
+credited every combo join to the cooling rule, the plain summary
+unchanged).
 heldStart walks back through every stop; the timeline's own-stop rule
 (clock.ts slowDown `ownStop`) is heldStart's `own`, which no caller
 passes (tests/placement-cases.test.ts "the own-stop rule" pins both). In a fight read per target, a kill gap
@@ -360,7 +362,9 @@ hold it: the template for another unlisted buff), `clock --kit-buff
 owner:id [fixture…] --by-damage` (an unlisted buff's end from its
 holder's damage, against the replay's; `--verbose` each hit), `clocks`
 (each clock's lateness by stop kind; `--fit`: per combo, per episode or
-a share; `--around break`; `--json`), `replay <fixture> --sp` (each SP
+a share; `--around break`; `--json`), `replay <fixture> --energy` (each
+ultimate-energy grant's source, a full bar's loss, a block's kept-out
+grant: TimelineState.energyBlocked, each spend), `replay <fixture> --sp` (each SP
 grant's source, each spend; TOPUP: a cast the replay's SP couldn't pay;
 `--sp --summary` over fixtures or `--all`: per fight, the TOPUP casts and
 SP), `resources <fixture…|--all>` (per caster the TOPUP casts and SP;
@@ -390,7 +394,8 @@ stretch's edges and a ready stageFactors entry), `fit-build <fixture>
 without them), `casts
 --event-lags --against-holds` (a cast event's world lag from the start
 unheld and held by teammates' stops), `efsim kit <operator> [--levels]`
-(each skill's cooldown and cost), `landings <fixture…|--all>` (the
+(each skill's cooldown and cost, and its energy line: per hit, the SP
+part, its block, its triggers), `landings <fixture…|--all>` (the
 replay's landings against their logged hits by kind, `--firings
 <trigger>` per firing), `counterfactuals <fixture> --from s --to s` (which
 counterfactual explains a window's off hits), `record <fixture>` (a
