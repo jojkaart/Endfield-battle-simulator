@@ -21,6 +21,7 @@ const tally = new Map<string, { songs: number; slots: number; logged: number; re
 const sinceTy: number[] = [];
 const cmp = new Map<string, { n: number; combo: number; fifth: number; emptySong: number }>();
 for (const { short, fx } of devFixtures({ withOperators: ["Liino"] })) {
+  if (fx.severalTargets) continue; // the rows leave them out (--skip several)
   const data = fixtureData(base, fx);
   const spans = controlSpans(data, fx);
   const who = (t: number) => {
