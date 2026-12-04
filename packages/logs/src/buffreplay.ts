@@ -255,6 +255,12 @@ export interface UltimateEnergy {
   readonly cost: number;
   /** The operator's bar at the press. */
   readonly energy: number;
+  /**
+   * Energy lost to its full bar since its previous made ultimate (TimelineState.energyOverflow): `energy + overflow` is
+   * what an uncapped bar would hold, the upper bound's measure (not `gained`: a kit's clearEnergy, Arcane's array end,
+   * takes energy from the bar that `gained` still counts).
+   */
+  readonly overflow: number;
   /** Energy gained since the operator's previous made ultimate (after it), or since the fight's start. */
   readonly gained: number;
   /** `gained` by its source (TimelineState.energyGained's: `sp` the team's spent natural SP, `kit` a kit's grant, …). */
@@ -945,6 +951,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
 /** BuffReplay.ultimates: each made ultimate (its skill group), the operator's bar at the press and its gain since its previous one. */
 function ultimateEnergies(run: Pick<ReplayRun, "ctx" | "made">): UltimateEnergy[] {
   const since = new Map<string, Readonly<Record<string, number>>>();
+  const overflowSince = new Map<string, number>();
   const out: UltimateEnergy[] = [];
   for (const m of run.made) {
     const op = m.c.operator;
@@ -955,8 +962,10 @@ function ultimateEnergies(run: Pick<ReplayRun, "ctx" | "made">): UltimateEnergy[
     const sources: Record<string, number> = {};
     for (const [k, v] of Object.entries(m.pre.energyGained[op] ?? {})) if (v - (was[k] ?? 0) > 1e-9) sources[k] = v - (was[k] ?? 0);
     const gained = Object.values(sources).reduce((a, x) => a + x, 0);
-    out.push({ frame: m.f, operator: op, skillId: m.skillId, cost, energy: m.pre.energy[op] ?? 0, gained, sources, first: !since.has(op), beforeHits: m.c.beforeHits === true });
+    const overflow = Math.max(0, (m.pre.energyOverflow[op] ?? 0) - (overflowSince.get(op) ?? 0));
+    out.push({ frame: m.f, operator: op, skillId: m.skillId, cost: Math.round(cost * 1000) / 1000, energy: m.pre.energy[op] ?? 0, overflow, gained, sources, first: !since.has(op), beforeHits: m.c.beforeHits === true });
     since.set(op, m.post.energyGained[op] ?? {});
+    overflowSince.set(op, m.post.energyOverflow[op] ?? 0);
   }
   return out;
 }

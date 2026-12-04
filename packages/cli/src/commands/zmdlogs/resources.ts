@@ -14,10 +14,13 @@ export default subcommand({
                                           (later ones short, by how much; the least and median gain/cost: an upper
                                           bound on a gain; first ultimates apart), the short presses with their gain
                                           by source, energy SKIPs, casts against the kit's state (seconds per log)
-                [--operator <op>] [--top n]  Only these operators / list n short presses (20)
+                [--operator <op>] [--top n] [--json]  Only these operators / list n short presses (20) / each
+                                          fight's record as a JSON line (ResourceRecord: TOPUP casts, SP income,
+                                          ultimates, SKIPs, forced casts), for a tabulation without another replay
 `,
   options: {
     top: { type: "string" },
+    json: { type: "boolean", default: false },
   },
   run: ({ values, args, data, assume, operators, selection, progress }) => {
     const top = values.top !== undefined ? Number(values.top) : undefined;
@@ -30,6 +33,7 @@ export default subcommand({
       progress(`resources: ${short} (${i + 1}/${logs.length})`);
       return resourceRecord(data(), short, fx, { assume });
     });
+    if (values.json) return records.map((r) => JSON.stringify(r)).join("\n");
     return resourcesView(data(), records, { operators, ...(top !== undefined ? { top } : {}) });
   },
 });

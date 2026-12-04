@@ -9,7 +9,7 @@ const data = loadGameData();
 const LAST_RITE = "chr_0026_lastrite";
 
 const record = (log: string, ultimates: ResourceRecord["ultimates"], extra: Partial<ResourceRecord> = {}): ResourceRecord => ({ log, team: [LAST_RITE], spShort: [], spIncome: {}, ultimates, energySkips: [], forced: [], ...extra });
-const ult = (frame: number, energy: number, gained: number, first = false) => ({ frame, operator: LAST_RITE, skillId: `${LAST_RITE}_ultimate_skill`, cost: 100, energy, gained, sources: { sp: gained }, first, beforeHits: false });
+const ult = (frame: number, energy: number, gained: number, first = false) => ({ frame, operator: LAST_RITE, skillId: `${LAST_RITE}_ultimate_skill`, cost: 100, energy, overflow: Math.max(0, gained - energy), gained, sources: { sp: gained }, first, beforeHits: false });
 
 describe("resourcesView", () => {
   it("counts a later ultimate's lack, keeps an operator's first apart and bounds the gain by the least gain/cost", () => {

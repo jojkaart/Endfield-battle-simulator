@@ -66,7 +66,13 @@ const median = (xs: readonly number[]) => {
 
 /** The view over fights' records: per operator SP lacks, ultimate energy lacks and ratios, the short presses, other gates. */
 export function resourcesView(data: GameData, records: readonly ResourceRecord[], opts: { readonly operators?: readonly string[]; readonly top?: number } = {}): string {
-  const name = (op: string) => data.operators[op]?.name ?? op;
+  // Two operators of one name (the Endministrator's two ids) apart by their id.
+  const named = new Map<string, number>();
+  for (const id of Object.keys(data.operators)) named.set(data.operators[id]?.name ?? id, (named.get(data.operators[id]?.name ?? id) ?? 0) + 1);
+  const name = (op: string) => {
+    const n = data.operators[op]?.name ?? op;
+    return (named.get(n) ?? 0) > 1 ? `${n} (${op.replace(/^chr_\d+_/, "")})` : n;
+  };
   const mine = (op: string) => !opts.operators?.length || opts.operators.includes(op);
   const top = opts.top ?? 20;
   const out: string[] = [`Resources over ${records.length} fight(s) (zmdlogs resources; round 43): whether the replay's own SP and ultimate energy allow the logged casts.`];
@@ -94,14 +100,14 @@ export function resourcesView(data: GameData, records: readonly ResourceRecord[]
   // Ultimate energy, per operator.
   const ults = records.flatMap((r) => r.ultimates.filter((u) => mine(u.operator)).map((u) => ({ ...u, log: r.log })));
   const ops = [...new Set(ults.map((u) => u.operator))];
-  out.push("", `Ultimate energy: each made ultimate's gain since its operator's previous one (BuffReplay.ultimates) against its cost. Later = not its operator's first in the fight nor before the log's first hit: a lack there is a gain the kits miss; the least gain/cost over the later presses bounds a gain from above (1.00: some press came right at a full bar).`);
+  out.push("", `Ultimate energy: each made ultimate's gain since its operator's previous one (BuffReplay.ultimates) against its cost. Later = not its operator's first in the fight nor before the log's first hit: a lack there is a gain the kits miss. The ratio: the bar at the press plus what a full bar lost since (energy + overflow), over the cost; its least over the later presses bounds a gain from above (1.00: some press came right at a full bar).`);
   out.push(`  ${"operator".padEnd(22)} ${"later".padStart(5)} ${"short".padStart(5)} ${"lacked".padStart(7)}  ${"least".padStart(5)} ${"median".padStart(6)} ${"≤1.1".padStart(4)}   first: ${"n".padStart(3)} ${"short".padStart(5)} ${"lacked".padStart(7)}  logs`);
   const rows = ops.map((op) => {
     const mineU = ults.filter((u) => u.operator === op);
     const later = mineU.filter(laterUltimate);
     const first = mineU.filter((u) => !laterUltimate(u));
     const short = (xs: typeof mineU) => xs.filter((u) => energyLack(u) > ENERGY_LACK_MARGIN);
-    const ratios = later.map((u) => u.gained / u.cost);
+    const ratios = later.map((u) => (u.energy + u.overflow) / u.cost);
     return { op, later, first, shortLater: short(later), shortFirst: short(first), ratios, lacked: short(later).reduce((a, u) => a + energyLack(u), 0), lackedFirst: short(first).reduce((a, u) => a + energyLack(u), 0), logs: new Set(mineU.map((u) => u.log)).size };
   });
   for (const x of rows.sort((a, b) => b.lacked - a.lacked || b.lackedFirst - a.lackedFirst || a.op.localeCompare(b.op))) {
@@ -113,7 +119,7 @@ export function resourcesView(data: GameData, records: readonly ResourceRecord[]
   const lackLater = rows.reduce((a, x) => a + x.lacked, 0);
   out.push(`  In all: ${allLater.length} later ultimate(s), ${rows.reduce((a, x) => a + x.shortLater.length, 0)} short by ${lackLater.toFixed(0)} energy; ${rows.reduce((a, x) => a + x.first.length, 0)} first, ${rows.reduce((a, x) => a + x.shortFirst.length, 0)} short by ${rows.reduce((a, x) => a + x.lackedFirst, 0).toFixed(0)}`);
   const early = rows.filter((x) => x.ratios.length >= 5 && Math.min(...x.ratios) > 1.15);
-  if (early.length) out.push(`  Full long before every press (≥5 later presses, least gain/cost above 1.15: a gain up to that much too high is possible, or players hold it): ${early.map((x) => `${name(x.op)} ${Math.min(...x.ratios).toFixed(2)}`).join(", ")}`);
+  if (early.length) out.push(`  Full long before every press (≥5 later presses, least ratio above 1.15: a gain up to that much too high is possible, or players hold it): ${early.map((x) => `${name(x.op)} ${Math.min(...x.ratios).toFixed(2)}`).join(", ")}`);
 
   // The short presses, largest lack first.
   const shortOnes = ults.filter((u) => energyLack(u) > ENERGY_LACK_MARGIN).sort((a, b) => Number(laterUltimate(b)) - Number(laterUltimate(a)) || energyLack(b) - energyLack(a));
