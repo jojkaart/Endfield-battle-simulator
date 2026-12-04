@@ -577,6 +577,7 @@ function main(argv: readonly string[]): number {
   const replayingOf = (view: string) => new RegExp(`REPLAYING = new Set\\(\\[[^\\]]*"${view}"`).test(src.split("NOT_REPLAYING")[0] as string);
   if (argv[0] === "--list") {
     const views = [...src.matchAll(/sub === "([\w-]+)"/g)].map((m) => m[1] as string);
+    if (!views.length) process.stdout.write("  none left: every view is a module of commands/zmdlogs/ (round 40)\n");
     for (const v of [...new Set(views)]) {
       const plan = movePlan(src, v, v.replace(/-/g, ""), moduleFiles, replayingOf(v));
       const split = "problem" in plan ? splitShared(src, v) : undefined;
