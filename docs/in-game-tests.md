@@ -11,6 +11,9 @@ the "Results" section with the date and game version, then into fixtures or
 Status: **ready** (worth doing now), **later** (waits on the engine or on
 choosing a setup), **done**, **not testable by hand** (kept so the question
 and the engine's interim stay recorded; don't ask the owner for it).
+Link a test by its own anchor, `#test-N` (a new test's heading:
+`### <a id="test-N"></a>N. …`), never its heading's slug, which moves with
+its status (`node scripts/check-links.ts --fix` rewrites one).
 
 **What a test may ask for** (the owner's feedback, 2026-10-19). Every test
 must be something a person can do by hand while playing:
@@ -61,25 +64,25 @@ suggestions.
 
 | # | test | needs | why only the game | reply, e.g. |
 |---|---|---|---|---|
-| 1 | [106](#106-type-50-yinglungs-edge-does-leaving-combat-clear-the-stacks-does-final-stroke-give-one-partly-decided-by-the-logs-2026-11-22-ready-if-a-team-member-wears-3-pieces-higher-priority-the-owners-team-has-two-wearers) Yinglung's Edge after a pause; Final Stroke | Estella and Si with 3 pieces each | leaving combat and presses aren't logged; the buff isn't listed | `106: the phase change clears them; Final Stroke counts` |
-| 2 | [16](#16-does-a-skill-cancel-the-basic-attack-it-interrupts-ready-optional-variant-with-ardelia-the-logs-partly-2026-11-18) a skill pressed during attack 5 | Si (or anyone) | presses aren't logged, and a dropped hit leaves no trace | `16: the Final Strike's number still appears / is gone` |
-| 3 | [97](#97-dive-attacks-their-pace-and-what-a-jump-can-do-ready-any-operator-higher-priority-the-search-now-uses-dives) dive attacks | anyone | jumps and dashes aren't logged; players never dive | `97: ten dives 11 s; jump cuts a skill yes; no air dash` |
-| 4 | [108](#108-is-a-finisher-what-the-basic-attack-button-does-on-a-staggered-enemy-decided-by-the-logs-2026-11-18-for-the-tap-yes-but-not-under-an-enhanced-attack-eg-laevatains-twilight-generalised-2026-11-18-from-the-talos-wiki-the-dive-part-ready-any-operator-lower-priority) a dive on a Staggered enemy | anyone | no logged dive on a Staggered enemy | `108: a dive isn't the Finisher` |
-| 5 | [54](#54-can-a-dash-cancel-a-battle-skill-or-combo-at-any-moment-ready-higher-priority-affects-every-operator) dash cancels a skill | Laevatain; Gilberta or Si | dashes aren't logged | `54: dashes at once, extra hit gone; combo hit gone` |
-| 6 | [109](#109-does-sis-haste-need-initial-stroke-ready-if-you-have-si-with-talent-unsoiled-brush-lower-priority-since-2026-11-17-haste-doesnt-speed-up-attacks) Si's Haste without Initial Stroke | Si | the log records no Haste | `109: A no icon, B icon` |
-| 7 | [100](#100-what-makes-rhodagns-stagger-bar-snap-back-to-full-partly-decided-by-the-logs-2026-11-18-09-s-after-his-hp-falls-below-70-by-the-data-2026-12-04-his-phase-change-move-whether-it-comes-with-his-change-of-look-ready-if-you-fight-rhodagn-lower-priority) what sets off Rhodagn's bar snapping back | anyone, vs Rhodagn | what he does isn't logged (the data: his phase-change move refills it) | `100: yes, at the model change` |
-| 8 | [98](#98-food-buffs-on-the-stat-panel-the-stew-decided-by-the-logs-2026-11-18-the-milk-ready-any-operator-lower-priority) Bottled Milk's DEF on the stat panel | anyone | DEF changes no logged damage | `98: DEF 140 → 167` |
-| 9 | [111](#111-do-perfect-dodges-hold-the-teams-buffs-ready-if-you-have-si-one-zmdlogs-upload) perfect dodges during Si's Amp | Si; a ZMDLogs upload | dodges aren't logged | `111: 4 perfect dodges, uploaded; 0, uploaded` |
-| 10 | [112](#112-akekuris-ultimate-at-full-sp-do-its-flares-still-give-thermite-cutters-and-positive-feedbacks-layers-ready-if-you-have-akekuri-at-p1-higher-priority-the-owners-team) Akekuri's ultimate at full SP | Akekuri with Thermite Cutter | the log records no SP | `112: full 1 PF / 1 Thermite, empty 3 / 2` |
-| 11 | [115](#115-kays-picnic-snacks-what-a-pickup-costs-in-basic-attacks-ready-if-you-have-kay-higher-priority-the-owners-kay-team) what a snack pickup costs in basic attacks | Kay | positions aren't logged, and Kay's logs show no detour | `115: three snacks 3 s, one trip; waffle 2 s; when SP is low` |
-| 12 | [117](#117-tower-24s-boss-guarding-does-it-block-hits-from-behind-ready-if-you-play-tower-24-siege-file-heavy-armor-lower-priority-one-stage) Tower 24's boss guard from behind | anyone, on Tower 24 | positions aren't logged | `117: from behind full numbers, from the front small` |
+| 1 | [106](#test-106) Yinglung's Edge after a pause; Final Stroke | Estella and Si with 3 pieces each | leaving combat and presses aren't logged; the buff isn't listed | `106: the phase change clears them; Final Stroke counts` |
+| 2 | [16](#test-16) a skill pressed during attack 5 | Si (or anyone) | presses aren't logged, and a dropped hit leaves no trace | `16: the Final Strike's number still appears / is gone` |
+| 3 | [97](#test-97) dive attacks | anyone | jumps and dashes aren't logged; players never dive | `97: ten dives 11 s; jump cuts a skill yes; no air dash` |
+| 4 | [108](#test-108) a dive on a Staggered enemy | anyone | no logged dive on a Staggered enemy | `108: a dive isn't the Finisher` |
+| 5 | [54](#test-54) dash cancels a skill | Laevatain; Gilberta or Si | dashes aren't logged | `54: dashes at once, extra hit gone; combo hit gone` |
+| 6 | [109](#test-109) Si's Haste without Initial Stroke | Si | the log records no Haste | `109: A no icon, B icon` |
+| 7 | [100](#test-100) what sets off Rhodagn's bar snapping back | anyone, vs Rhodagn | what he does isn't logged (the data: his phase-change move refills it) | `100: yes, at the model change` |
+| 8 | [98](#test-98) Bottled Milk's DEF on the stat panel | anyone | DEF changes no logged damage | `98: DEF 140 → 167` |
+| 9 | [111](#test-111) perfect dodges during Si's Amp | Si; a ZMDLogs upload | dodges aren't logged | `111: 4 perfect dodges, uploaded; 0, uploaded` |
+| 10 | [112](#test-112) Akekuri's ultimate at full SP | Akekuri with Thermite Cutter | the log records no SP | `112: full 1 PF / 1 Thermite, empty 3 / 2` |
+| 11 | [115](#test-115) what a snack pickup costs in basic attacks | Kay | positions aren't logged, and Kay's logs show no detour | `115: three snacks 3 s, one trip; waffle 2 s; when SP is low` |
+| 12 | [117](#test-117) Tower 24's boss guard from behind | anyone, on Tower 24 | positions aren't logged | `117: from behind full numbers, from the front small` |
 
 Left out for now: swap tests (15 and parts of 97: the default search
 doesn't swap) and tests for operators the owner doesn't use.
 
 ## Tests
 
-### 1. Stat panels (ready; lower priority now)
+### <a id="test-1"></a>1. Stat panels (ready; lower priority now)
 
 Laevatain's panel already matches Zero Sanity's in-game screenshot exactly,
 and attribute rounding is settled. Still useful for other operators and for
@@ -103,13 +106,13 @@ Laevatain is the most useful if you have her (same operator as the Zero
 Sanity fixture), but any built operator helps. Builds with different gear
 are more useful than the same build twice.
 
-### 2. Final damage rounding (done, no test needed)
+### <a id="test-2"></a>2. Final damage rounding (done, no test needed)
 
 Settled from Zero Sanity's in-game values: damage rounds to the nearest
 whole number (1572.75 → 1573, 1952.38 → 1952). See
 [data-sources.md](data-sources.md#open-questions).
 
-### 3. Breach and Arts Intensity (done: answered by the logs, 2026-11-16)
+### <a id="test-3"></a>3. Breach and Arts Intensity (done: answered by the logs, 2026-11-16)
 
 **Why:** game data says Breach's damage-taken bonus scales with the
 applier's Arts Intensity (Breach IV at 150 AI → +40%, not +24%); untested.
@@ -120,7 +123,7 @@ compare another operator's hit with and without Breach.
 instances, and each of the other 12 at his AI ± one Fervent Morale layer
 (combat-mechanics §3.7). No need to test by hand.
 
-### 4. Corrosion ramp (decided by the logs, 2026-11-18: the engine's ramp; don't ask)
+### <a id="test-4"></a>4. Corrosion ramp (decided by the logs, 2026-11-18: the engine's ramp; don't ask)
 
 **Decided by the logs (2026-11-18):** the engine's ramp holds: the level's
 start (3.6 / 4.8 / 6 / 7.2 points), + its step (0.84 / 1.12 / 1.4 / 1.68)
@@ -157,13 +160,13 @@ ticks that pause while time is dilated (three combos at 3.5 s held the
 count at 2 until 4.3 s), which would explain part of it. Arcane's talent
 also raises the cap and duration of every Corrosion she applies.
 
-### 5. Reaction bonus grouping (later)
+### <a id="test-5"></a>5. Reaction bonus grouping (later)
 
 **Why:** whether "Arts Reaction DMG" bonuses add to element bonuses or
 multiply separately.
 **How (planned):** a Combustion hit with one bonus, the other, and both.
 
-### 6. Liino's ultimate (decided by the logs, 2026-11-18: the engine's values hold; don't ask)
+### <a id="test-6"></a>6. Liino's ultimate (decided by the logs, 2026-11-18: the engine's values hold; don't ask)
 
 **Decided by the logs (2026-11-18): nothing for the owner.** The "2 ×"
 below is the data's pairs: the ultimate's entity launches two projectiles
@@ -196,7 +199,7 @@ doesn't explain, and it doesn't record her own ultimate buffs.
 Arts reactions): her stat panel (ATK, Will), ultimate level, and the
 damage numbers of one ultimate, ideally recorded with the ZMDLogs client.
 
-### 7. Arcane's INT damage under her own Corrosion (decided by the logs, 2026-11-18: no doubling; the Amp's length fixed; don't ask)
+### <a id="test-7"></a>7. Arcane's INT damage under her own Corrosion (decided by the logs, 2026-11-18: no doubling; the Amp's length fixed; don't ask)
 
 **Decided by the logs (2026-11-18):** 1.6 INT Arcane does not deal twice
 the model. Her hits in the 1.6 INT logs (base 9fa151b): 00ae 149 plain,
@@ -240,7 +243,7 @@ array's 20 s (as the engine now assumes) or end with the animation? The
 same log suggests it ends with the animation; if it really lasts 20 s, it
 explains about ×1.24 of the ×1.9.
 
-### 8. Where Link comes from, and its values (decided by the logs, 2026-11-18: as the data; the two-stack value waits for a log; don't ask)
+### <a id="test-8"></a>8. Where Link comes from, and its values (decided by the logs, 2026-11-18: as the data; the two-stack value waits for a log; don't ask)
 
 **Decided by the logs (2026-11-18, every development log):** ordinary
 combos give no Link. 714 battle skills and ultimates landing within 5 s of
@@ -274,7 +277,7 @@ of two damage numbers each time (crits):
 Data and logs (engine now): a = b = d, c = e ≈ 1.20 × a. The old rule
 (every combo gives Link) would give b = d ≈ 1.20 × a and c ≈ 1.30 × a.
 
-### 9. Typhoeus's burst with and without a Nature infliction (decided by the logs, 2026-11-18: ×1.3 as the engine has; don't ask)
+### <a id="test-9"></a>9. Typhoeus's burst with and without a Nature infliction (decided by the logs, 2026-11-18: ×1.3 as the engine has; don't ask)
 
 **Decided by the logs (2026-11-18):** the engine's ×1.3 (`enchence_burst_damage_rate`
 when the Power Shot's arrow consumed a Nature Infliction) fits. In all 16 Typhoeus logs
@@ -297,7 +300,7 @@ then one right after a teammate applied a Nature infliction (Gilberta's
 battle skill or ultimate). Screenshots of the burst's damage number both
 times (no crits).
 
-### 10. Si's combo by stacks consumed (decided by the logs, 2026-11-18, but for "highest or latest", which waits for a log; don't ask)
+### <a id="test-10"></a>10. Si's combo by stacks consumed (decided by the logs, 2026-11-18, but for "highest or latest", which waits for a log; don't ask)
 
 **Decided by the logs (2026-11-18):** the final hit is `atk_scale2 +
 n × atk_scale2_1` with n the stacks the trigger consumed, +1 at P5, as the
@@ -324,7 +327,7 @@ then 1 stack within 6 s, and cast the combo: a final hit for 3 stacks
 (4 at P5) means the highest count wins (engine); one for 1 stack (2 at P5)
 means the latest.
 
-### 11. Estella's combo on a target that isn't Solidified (ready, if you have Estella)
+### <a id="test-11"></a>11. Estella's combo on a target that isn't Solidified (ready, if you have Estella)
 
 **Why:** on a Solidified target it uses the larger `atk_scale2` and applies
 Physical Susceptibility; otherwise the smaller `atk_scale`, without
@@ -339,7 +342,7 @@ Susceptibility icon. On the non-Solidified target the combo should still
 show a Lift damage number and add a Vulnerable stack (it forces Lift), but
 no Shatter.
 
-### 12. Gilberta's Arts Susceptibility value and duration (decided by the logs, 2026-11-18: the data's formula, 5 s; don't ask)
+### <a id="test-12"></a>12. Gilberta's Arts Susceptibility value and duration (decided by the logs, 2026-11-18: the data's formula, 5 s; don't ask)
 
 **Decided by the logs (2026-11-18):** the value is the data's `rate × (1 +
 0.1 × Vulnerable stacks)`, × 1.2 from P2: below P2 the logs list 0.30,
@@ -380,7 +383,7 @@ level 12 below P2: 0.30, 0.33, 0.36, 0.39, 0.42 for 0–4 stacks (hits ×1.30
 … ×1.42). From P2: 0.36, 0.42, 0.48, 0.54, 0.54. A 0.48 at 3 stacks from
 P2 would mean the data's check is "fewer than 3", not "3 or fewer".
 
-### 106. Type 50 Yinglung's Edge: does leaving combat clear the stacks, does Final Stroke give one (partly decided by the logs, 2026-11-22; ready, if a team member wears 3 pieces; higher priority: the owner's team has two wearers)
+### <a id="test-106"></a>106. Type 50 Yinglung's Edge: does leaving combat clear the stacks, does Final Stroke give one (partly decided by the logs, 2026-11-22; ready, if a team member wears 3 pieces; higher priority: the owner's team has two wearers)
 
 **Why:** the set gives its wearer a stack when a battle skill is cast (up
 to 3), and the wearer's next combo deals +20% per stack and clears them.
@@ -413,7 +416,7 @@ Si's battle skill, then Initial Stroke, then Final Stroke: Estella's
 count after each (expected 1, 2, then 3 if Final Stroke counts).
 **Reply, e.g.:** `106: the phase change clears them; Final Stroke counts`.
 
-### 105. Arcane on the mode line: INT's cooldown with WILL's skills? (answered, 2026-11-13: no; 0206 is game 1.5)
+### <a id="test-105"></a>105. Arcane on the mode line: INT's cooldown with WILL's skills? (answered, 2026-11-13: no; 0206 is game 1.5)
 
 **Answered (the owner, game 1.6):** 0206's exact loadout shows Intellect
 472, Will 473 (the engine's 472.44 / 473.50), WILL mode, combo cooldown
@@ -447,7 +450,7 @@ ultimate, a Susceptibility icon on the enemy (WILL) or Arts Amp on her
 (INT).
 **Reply, e.g.:** `105: 0206 copy, 472/473, toast WILL, cooldown 12 s, Susceptibility`.
 
-### 13. Arcane's combo cooldown in WILL mode (decided, 2026-11-13: 18 s as the data; confirmed in game by the owner, test 105; 0206 is game 1.5)
+### <a id="test-13"></a>13. Arcane's combo cooldown in WILL mode (decided, 2026-11-13: 18 s as the data; confirmed in game by the owner, test 105; 0206 is game 1.5)
 
 **Decided (haiku over every operator's combo gaps, then a check):** no
 common offset: clean gaps sit 0.1–0.5 s above the cooldown for nine
@@ -504,7 +507,7 @@ every operator's combo gaps (haiku).
 **How:** with Will > Intellect, cast her combo and time the cooldown:
 18 s expected (12 s would mean the cut applies in WILL mode too).
 
-### 14. Si's battle skill element with a Heat operator in slot 1 (done: decided by the logs, 2026-11-18; don't ask)
+### <a id="test-14"></a>14. Si's battle skill element with a Heat operator in slot 1 (done: decided by the logs, 2026-11-18; don't ask)
 
 **Decided by the logs (2026-11-18): Heat with a Heat operator first, Cryo
 otherwise, as the engine has.** Every Arts Burst credited to Si in the
@@ -527,7 +530,7 @@ slot); this would only confirm it.
 and look at the infliction icon on the enemy; repeat with a Cryo or Nature
 operator first.
 
-### 15. Swapping and casting during a battle skill (ready, if you have Gilberta; the logs can't decide it, 2026-11-18)
+### <a id="test-15"></a>15. Swapping and casting during a battle skill (ready, if you have Gilberta; the logs can't decide it, 2026-11-18)
 
 **The logs (2026-11-18): not decidable; Gilberta is never the controlled
 operator in any development log.** A basic-attack hit that deals Stagger
@@ -571,7 +574,7 @@ her ultimate (or combo) right after the battle skill. Does it start at
 once, or only after about 3.7 s? Does a teammate's combo still fire
 meanwhile? Liino's stance has the same question (test 28).
 
-### 16. Does a skill cancel the basic attack it interrupts? (ready; optional variant with Ardelia; the logs: partly, 2026-11-18)
+### <a id="test-16"></a>16. Does a skill cancel the basic attack it interrupts? (ready; optional variant with Ardelia; the logs: partly, 2026-11-18)
 
 **The logs (2026-11-18): partly.** The re-triage's case (Si's Final
 Strike, kit frame 25 = 833 ms, landing 106–694 ms after her own
@@ -620,7 +623,7 @@ Dolly's Final Strike number still appear, and does her combo light (a
 Final Strike on a clean dummy opens it)? Engine: neither. Both: the
 Dolly's hit is on its way once it's sent.
 
-### 17. Do the jumps in Laevatain's battle skill skip time? (decided by the logs, 2026-11-18: they skip, as the engine has; don't ask)
+### <a id="test-17"></a>17. Do the jumps in Laevatain's battle skill skip time? (decided by the logs, 2026-11-18: they skip, as the engine has; don't ask)
 
 **Laevatain's variant decided by the logs (2026-11-18):** the jumps skip. From the
 empowered battle skill's explosion (its first hit, frame 22) to its big extra hit (frame
@@ -685,7 +688,7 @@ shot's flight), without **about 4.7 s**. A second sign: with skips he
 attacks again about 2.4 s after the cast (test 61's Combusted run),
 without about 5.3 s.
 
-### 18. What an ultimate's time stop freezes (not testable by hand; the logs: cooldowns run, Estella's buff held, Twilight held by her own stop)
+### <a id="test-18"></a>18. What an ultimate's time stop freezes (not testable by hand; the logs: cooldowns run, Estella's buff held, Twilight held by her own stop)
 
 **Not testable by hand (the owner, 2026-11-16):** too hard to record accurately without special tools. The logs decide it instead where they can (in-game-tests-log-triage.md); the engine's interim above stays until then.
 
@@ -755,7 +758,7 @@ Twilight by her own stop too, from the logs: about 17 s from the press.) It deci
   means her own time stop doesn't freeze it, about 10.8 s means it does
   (1.8 s apart: a video is safer than a stopwatch).
 
-### 19. What Haste speeds up (not testable by hand; decided by the logs, 2026-11-16: not attacks)
+### <a id="test-19"></a>19. What Haste speeds up (not testable by hand; decided by the logs, 2026-11-16: not attacks)
 
 **Not testable by hand (the owner, 2026-11-16):** too hard to record accurately without special tools. The logs decide it instead where they can (in-game-tests-log-triage.md); the engine's interim above stays until then.
 
@@ -786,7 +789,7 @@ the Haste begins and time it with a stopwatch against one without Haste:
 about 1.5 s shorter if Haste speeds up cooldowns too (the engine says no);
 at 15% the difference (0.75 s) is too small to see.
 
-### 20. Laevatain's battle-skill multipliers (decided by the logs, 2026-11-13: the owner to confirm the change)
+### <a id="test-20"></a>20. Laevatain's battle-skill multipliers (decided by the logs, 2026-11-13: the owner to confirm the change)
 
 **Decided by the logs (sonnet, 9 logs, each hit under both readings):**
 the data's reading fits, the kit's (Zero Sanity's game-~1.1 values) none.
@@ -816,7 +819,7 @@ battle skill's first hit with a plain battle skill's explosion from just
 before the ultimate: about 2.8× means `ratio` applies (kit), about 2.4×
 means it doesn't (data).
 
-### 21. Twilight's length with combos and cut-short battle skills (partly decided by the logs, 2026-11-18: Twilight runs longer than the model; the cut-short case isn't in any log)
+### <a id="test-21"></a>21. Twilight's length with combos and cut-short battle skills (partly decided by the logs, 2026-11-18: Twilight runs longer than the model; the cut-short case isn't in any log)
 
 **Partly decided by the logs (2026-11-18):** the 22 Twilight windows in 18 logs, each
 bracketed by her last enhanced cast and her first plain cast after it (the placed casts),
@@ -862,7 +865,7 @@ right); once with an enhanced battle skill cancelled by her combo at once.
 If the last one is as long as the combo alone, the pause ends with the
 skill (data, and the engine); if it's about 3 s longer, it doesn't.
 
-### 22. Scorching Heart's 20 s (decided by the logs, 2026-11-18: a capped gain doesn't restart it, as the engine has; don't ask)
+### <a id="test-22"></a>22. Scorching Heart's 20 s (decided by the logs, 2026-11-18: a capped gain doesn't restart it, as the engine has; don't ask)
 
 **Decided by the logs (2026-11-18):** first, what a listed effect's `since` is: the
 latest (re)application, not the first. Scorching Heart's `since` moves to each new
@@ -893,7 +896,7 @@ skill. Watch the Scorching Heart icon: does its 20 s start again, or does
 it end about 5 s later as before? (Or: reach 4, wait 25 s, cast the
 empowered battle skill: does the icon come back?)
 
-### 23. Laevatain's P1 SP (optional confirmation, if you have Laevatain at P1+)
+### <a id="test-23"></a>23. Laevatain's P1 SP (optional confirmation, if you have Laevatain at P1+)
 
 **Why:** the data gives P1's +20 SP only on the empowered extra hit, so a
 plain battle skill gives none. The engine follows the data.
@@ -905,7 +908,7 @@ With 4 Melting Flame: does the bar jump up by about a fifteenth (20 of
 jump expected anywhere. If the jump is too small to see, leave this one:
 the data settles it.
 
-### 24. Heat absorption by Final Strike and Finisher (optional confirmation, if you have Laevatain)
+### <a id="test-24"></a>24. Heat absorption by Final Strike and Finisher (optional confirmation, if you have Laevatain)
 
 **Why:** her talent absorbs Heat Infliction from the enemy for Melting
 Flame when a Final Strike or a Finisher hits. The data agrees, and her
@@ -918,7 +921,7 @@ Final Strike: 4 Melting Flame and 2 Heat stacks should be left. (2) On a
 Staggered enemy with Heat Infliction on it, use any operator's finisher:
 does Laevatain's Melting Flame go up?
 
-### 25. Liino's weapon stacks on each teammate (decided by the logs, 2026-11-27: 4 each, overheals count; don't ask)
+### <a id="test-25"></a>25. Liino's weapon stacks on each teammate (decided by the logs, 2026-11-27: 4 each, overheals count; don't ask)
 
 **Decided by the logs (2026-11-13, restated 2026-11-18): 4 per teammate,
 whoever heals.** In 18 Liino logs (~4,500 teammates' hits with the
@@ -956,7 +959,7 @@ its own, to 4 each? Does it count up while they're at full HP (does an
 overheal count)? How often does it rise: every 3 s soundwave, or only when
 the teammate is near her?
 
-### 26. What fires Liino's volley (decided by the data and the logs, 2026-11-18: a plain 10 s timer; don't ask)
+### <a id="test-26"></a>26. What fires Liino's volley (decided by the data and the logs, 2026-11-18: a plain 10 s timer; don't ask)
 
 **Decided by the logs (2026-11-18): a 10 s timer from the battle skill's
 frame 45, no reaction needed.** The data: buff
@@ -987,7 +990,7 @@ Reaction: does a volley follow within about a second (engine), or only at
 the next 10 s mark after the cast (tick)? Trigger a second reaction 3 s
 later: no volley is expected.
 
-### 27. Liino's combo and energy during Cosmovoice (partly decided by the logs: the combo opens; left: energy and acting after it; ready, if you have Liino)
+### <a id="test-27"></a>27. Liino's combo and energy during Cosmovoice (partly decided by the logs: the combo opens; left: energy and acting after it; ready, if you have Liino)
 
 **Decided by the logs (2026-11-18): her combo opens in Cosmovoice.** d774
 logs it at 22.23 and 22.47 s, 7.6 s into her ultimate, under the name of
@@ -1014,7 +1017,7 @@ after that combo, can she basic attack or swap at once? The data runs the
 combo beside the ultimate's action, so the engine says no: she stays in
 the ultimate until it ends.
 
-### 28. What Liino can do in Vocalist Stance (ready, if you have Liino; lower priority)
+### <a id="test-28"></a>28. What Liino can do in Vocalist Stance (ready, if you have Liino; lower priority)
 
 **Why:** the data blocks her skills for the first 3 s after her battle
 skill (and 2 s at Cosmovoice's start); the engine follows that block (as
@@ -1040,7 +1043,7 @@ cooldowns. (e): no log records an End Stance press, and the one stance
 end with teammates' hits after it (0eef) has no linger
 (open-problems.md, "Liino's stance ATK ends early"). Still for the game.
 
-### 29. Do sub-skills count as a battle skill? (ready, if you have Si, Liino or Mi Fu)
+### <a id="test-29"></a>29. Do sub-skills count as a battle skill? (ready, if you have Si, Liino or Mi Fu)
 
 **Why:** Si's Initial and Final Stroke and Liino's End Stance are
 battle-type skills in the data, but not the main battle skill. The engine
@@ -1075,7 +1078,7 @@ ultimate; see test 8), and Liino's talent-2 SP.
   right after Cloudtrapper, which would use the Link itself): is Link used
   up? Engine: yes.
 
-### 30. Arcane's talent-1 Susceptibility duration (decided by the logs, 2026-11-18: 10 s; don't ask)
+### <a id="test-30"></a>30. Arcane's talent-1 Susceptibility duration (decided by the logs, 2026-11-18: 10 s; don't ask)
 
 **Decided by the logs (2026-11-18):** 10 s from the ultimate's hit (the
 ultimate's own stop comes before the hit), as the engine has it, not 20 s.
@@ -1099,7 +1102,7 @@ after the hit, which fits 10 s plus the time stop.
 Susceptibility icon from the ultimate's hit. About 10 s or 20 s, plus the
 ultimate's 1.6 s time stop if it's frozen.
 
-### 31. Finishers inside Arcane's array (decided by the logs, 2026-11-18: yes; don't ask)
+### <a id="test-31"></a>31. Finishers inside Arcane's array (decided by the logs, 2026-11-18: yes; don't ask)
 
 **Decided by the logs (2026-11-18):** a finisher by the controlled
 operator inside the array is a Cluster Strike: four lasers (and the
@@ -1131,7 +1134,7 @@ beyond the enemy's finisher SP (a data default no action reads; her kit
 now gives none). 8 SP is a fortieth of the bar, about 1 s of regen per
 stagger, too small to see.
 
-### 32. Gloompurge Arcana window (ready, if you have Arcane)
+### <a id="test-32"></a>32. Gloompurge Arcana window (ready, if you have Arcane)
 
 **Why:** after her second Cluster Strike, her second ultimate is castable
 in a 10 s window. The engine keeps it 10 s. Whether casting it early ends
@@ -1141,7 +1144,7 @@ next ultimate.
 ultimate's button stay (10 s expected)? Then cast it early: does her energy
 bar start refilling right after, or only when the 10 s are over?
 
-### 33. Arcane's WILL combo: the element of the touch's stack (ready, if you have Arcane)
+### <a id="test-33"></a>33. Arcane's WILL combo: the element of the touch's stack (ready, if you have Arcane)
 
 **Partly answered (2026-11-12, by the logs):** with no infliction on the
 enemy at the touch, it still applies one: the element the reaction that
@@ -1205,7 +1208,7 @@ touch, an Electric burst number means Electric. Simpler (the case the
 logs show): Cryo, then the Heat hit, then her combo: a Cryo icon on the
 enemy after the touch confirms the consumed element.
 
-### 34. Arcane's INT combo without the battle skill (ready, if you have Arcane; lower priority)
+### <a id="test-34"></a>34. Arcane's INT combo without the battle skill (ready, if you have Arcane; lower priority)
 
 **Why:** when her INT Imprisonment ends on its own (one explosion), the
 next battle skill on that enemy gives SP and a second explosion. The data
@@ -1216,7 +1219,7 @@ then her battle skill on the same enemy within a few seconds: does a
 second explosion appear, and lasers? Does the SP bar jump up by about a
 tenth (30 SP) at its hit, after the third the battle skill spent?
 
-### 35. Combo windows opened by a reaction (ready, if you have Gilberta, Arcane or Wulfgard)
+### <a id="test-35"></a>35. Combo windows opened by a reaction (ready, if you have Gilberta, Arcane or Wulfgard)
 
 **Why:** two open questions about the same moment. Gilberta's combo opens
 on any Arts Reaction; the engine also opens it when her own battle skill
@@ -1236,7 +1239,7 @@ window is 6 s; the infliction lasts 20 s); then a second teammate applies
 a different element, forming a reaction. Does Wulfgard's combo light up?
 Engine: no.
 
-### 36. Cooldowns cut by a percentage (ready, if you have Typhoeus, Da Pan, or Arcane at P5)
+### <a id="test-36"></a>36. Cooldowns cut by a percentage (ready, if you have Typhoeus, Da Pan, or Arcane at P5)
 
 **Why:** one data action sets a cooldown by a fraction, and its meaning is
 unclear. Arcane's P5: casting her second ultimate in WILL mode cuts her
@@ -1262,7 +1265,7 @@ That's about one earlier Arcane combo per second ultimate.
   11.7 s, too close to 11.4 s; the Arcane part separates that one.)
   Without the ultimate first: 19 s.
 
-### 37. Enemy timers while Imprisoned or Immobilized (ready, if you have Last Rite or Tangtang; the Arcane part decided from the logs; the Si part is not testable by hand)
+### <a id="test-37"></a>37. Enemy timers while Imprisoned or Immobilized (ready, if you have Last Rite or Tangtang; the Arcane part decided from the logs; the Si part is not testable by hand)
 
 (Since 2026-10-31 the engine assumes Bosses ignore these freezes: test
 104; since 2026-11-13 a freeze on a Boss still holds the freezing
@@ -1328,7 +1331,7 @@ Combustion and bleed ticks after her Imprisonment come on their period
   enemy that can be frozen (then the bosses of those logs are immune). No
   development log has a stare without a dive.
 
-### 38. Two Arts Susceptibility sources (ready, if you have Gilberta and Ardelia, or Avywenna and Antal)
+### <a id="test-38"></a>38. Two Arts Susceptibility sources (ready, if you have Gilberta and Ardelia, or Avywenna and Antal)
 
 **Why:** the engine adds two sources of Arts Susceptibility on one enemy.
 The game may count only the larger. With both up, the team's Arts damage
@@ -1345,7 +1348,7 @@ Focus. A teammate's Electric hit (same skill, no crits) with each alone
 and with both: is the gain with both the sum of the two gains (engine) or
 the larger one?
 
-### 39. Swordmancer's extra hit (ready, if you have 3 Swordmancer pieces, Chen with Sundering Steel, or Lifeng)
+### <a id="test-39"></a>39. Swordmancer's extra hit (ready, if you have 3 Swordmancer pieces, Chen with Sundering Steel, or Lifeng)
 
 **Why:** the 3-piece set deals an extra Physical hit when the wearer
 applies a Physical status, at most once per 15 s. Its scale (2.5 × ATK
@@ -1381,7 +1384,7 @@ comes. Does a separate small Physical number (about a third of the slam's
 or less) appear at the slam anyway? Engine: no. A second battle skill (now
 a real Knock Down) shows it in both readings, as the control.
 
-### 40. Messenger's Song (ready, if you have Gilberta; lower priority)
+### <a id="test-40"></a>40. Messenger's Song (ready, if you have Gilberta; lower priority)
 
 **Why:** her talent gives Guard, Caster and Supporter teammates Ultimate
 Gain Efficiency +4% / 7% (+5% at P3); Strikers and Vanguards get nothing.
@@ -1391,7 +1394,7 @@ ultimates come.
 on the stat panel with and without Gilberta in the team, and the same for
 a Striker or Vanguard (unchanged expected).
 
-### 41. Jade Vessel's combo bonus after Si's ultimate (done: decided by the logs, 2026-11-18; don't ask)
+### <a id="test-41"></a>41. Jade Vessel's combo bonus after Si's ultimate (done: decided by the logs, 2026-11-18; don't ask)
 
 **Decided by the logs (2026-11-18): as the engine has: her ultimate or
 her Immobilization gives it, for 20 s (held by stops), and her next combo
@@ -1420,7 +1423,7 @@ next combo. The engine now follows the data; the old kit had it always on.
 her combo: its slashes should carry the bonus. Again, waiting 25 s
 instead: they shouldn't.
 
-### 42. Typhoeus's hover end and stack lifetime (answered 2026-11-15)
+### <a id="test-42"></a>42. Typhoeus's hover end and stack lifetime (answered 2026-11-15)
 
 **Why:** the data ends her hover about 1.9 s after shots 1–3 (1.5 s after
 shot 4) if you give no input, and her new kit does the same; until then
@@ -1453,7 +1456,7 @@ vanish without being used. The kit keeps them until used (no lifetime), so
 nothing changes. (Not proof they never expire: holding them 24 s unused
 may simply not come up in play.)
 
-### 43. Typhoeus's shots off-field (partly decided by the logs, 2026-11-18: the controlled 5th shot as the engine has; the off-field half is open)
+### <a id="test-43"></a>43. Typhoeus's shots off-field (partly decided by the logs, 2026-11-18: the controlled 5th shot as the engine has; the off-field half is open)
 
 **Decided by the logs (2026-11-18), the controlled half:** the re-triage's "a burst
 follows the 5th shot in 8 of 11 hovers, against the engine's plain 5th" misread the
@@ -1484,14 +1487,14 @@ shots on her own? Are the ones with arrows Power Shots (burst numbers)? Is
 the 5th a plain shot, with no burst number, even with arrows left? The
 same after her floating combo cast and a swap.
 
-### 44. Signs from a teammate's Nature Burst (ready, if you have Typhoeus; lower priority)
+### <a id="test-44"></a>44. Signs from a teammate's Nature Burst (ready, if you have Typhoeus; lower priority)
 
 **Why:** her talent gives her a Sign when anyone triggers a Nature Burst
 (at most once per 0.2 s). The engine follows the data.
 **How:** with few Signs, have a Nature teammate trigger a Nature Burst
 (two Nature Inflictions in a row): does her Sign counter go up by 1?
 
-### 45. Typhoeus's combo at hover end (ready, if you have Typhoeus)
+### <a id="test-45"></a>45. Typhoeus's combo at hover end (ready, if you have Typhoeus)
 
 **Why:** her combo window opens when Signs reach 8. The data also sends
 the same signal at the hover's end, so if the combo was on cooldown when
@@ -1501,7 +1504,7 @@ engine doesn't do that yet. One combo more or less per such hover.
 it's off cooldown, then end the hover (the 5th shot): does the combo
 become available without another Sign?
 
-### 46. Hail of Arrows count (decided by the logs, 2026-11-18: one rain per shot, the 5th empowered; don't ask)
+### <a id="test-46"></a>46. Hail of Arrows count (decided by the logs, 2026-11-18: one rain per shot, the 5th empowered; don't ask)
 
 **Decided by the logs (2026-11-18):** one rain per aerial shot, at most five, the 5th
 the empowered one, as the engine has. The logs have 7 Typhoeus ultimates in 7 logs
@@ -1529,7 +1532,7 @@ rain per shot.
 empowered one on the 5th? Then land early and attack on the ground within
 the 5 s: no rains expected.
 
-### 47. Projectile travel and Typhoeus's burst delay (answered from the data, 2026-10-28)
+### <a id="test-47"></a>47. Projectile travel and Typhoeus's burst delay (answered from the data, 2026-10-28)
 
 **Why:** the engine lands projectile hits at their launch frame; the data
 has no travel time. Typhoeus's Power Shot burst shows up about 0.3 s after
@@ -1542,7 +1545,7 @@ arrow, 1–2.5 s across an ultimate or combo). The engine models it
 (`enemyDelay`). Travel time of other projectiles stays open, and
 still can't be timed by hand.
 
-### 48. Valiant's hit and skill-type bonuses (ready, if you have Estella with Valiant)
+### <a id="test-48"></a>48. Valiant's hit and skill-type bonuses (ready, if you have Estella with Valiant)
 
 **Checked against a log (2026-11-28, 8f32, the first with Estella on Valiant): not decided.** Her five Valiant hits
 (logged under the key chr_0015_lifeng_ultimate_skill) match plain with no skill-type bonus, four after a combo, one
@@ -1557,7 +1560,7 @@ gives it none, so combo DMG or ultimate DMG bonuses don't apply to it.
 compare Valiant's hit after her combo with the one after her ultimate
 (no crits). Different numbers mean it takes the skill type.
 
-### 49. Estella's talent-1 SP (ready, if you have Estella)
+### <a id="test-49"></a>49. Estella's talent-1 SP (ready, if you have Estella)
 
 **Why:** after she causes a Shatter, her next battle skill returns 15 SP
 (talent level 2). The data says a teammate's Shatter doesn't count.
@@ -1572,7 +1575,7 @@ skill: no jump, if the data is right. If a twentieth of the bar is too
 small to see, this one is not testable by hand; the impact is 15 SP per
 Shatter-then-battle-skill (about 2 s of SP regen).
 
-### 50. Estella's P5 energy (ready, if you have Estella at P5)
+### <a id="test-50"></a>50. Estella's P5 energy (ready, if you have Estella at P5)
 
 **Why:** at P5 she gains 5 energy whenever an enemy is Solidified, at most
 once per 1 s. The data says anyone's Solidification counts, and the engine
@@ -1586,7 +1589,7 @@ Solidifications within 1 s should give one step, not two, but they can't
 be timed by hand reliably; skip that part.) If the gauge doesn't show such
 a small step, this one is not testable by hand.
 
-### 51. Does an effect a hit triggers count on that same hit? (Solemn Phalanx, Starry Beach and Hot Work decided by the logs, 2026-11-18: yes; ready only for Da Pan with Ancient Canal)
+### <a id="test-51"></a>51. Does an effect a hit triggers count on that same hit? (Solemn Phalanx, Starry Beach and Hot Work decided by the logs, 2026-11-18: yes; ready only for Da Pan with Ancient Canal)
 
 **Decided by the logs (2026-11-18), Solemn Phalanx and Dreams of the
 Starry Beach:** both count on the hit that creates them (the engine's
@@ -1659,7 +1662,7 @@ each (crits): A/B about 1.00: both act on A (engine); about 0.78: only
 her Susceptibility does; about 0.83: only the weapon's does; about 0.65:
 neither.
 
-### 52. SP from one perfect dodge (not testable by hand)
+### <a id="test-52"></a>52. SP from one perfect dodge (not testable by hand)
 
 **Why:** the data gives a perfect dodge 7 SP
 (`buff_common_dash_behit_listener`, blackboard `atb`); the Talos Wiki and
@@ -1669,7 +1672,7 @@ the two readings differ by 0.5 SP, a six-hundredth of the bar. The impact
 is tiny: 0.5 SP per perfect dodge, while a battle skill costs 100 and SP
 regenerates 8/s, so each dodge is off by about 0.06 s of regen.
 
-### 53. Does a perfectly dodged hit count as "attacked"? (ready, if you have Snowshine, Catcher, Ember or Purrchena; low priority)
+### <a id="test-53"></a>53. Does a perfectly dodged hit count as "attacked"? (ready, if you have Snowshine, Catcher, Ember or Purrchena; low priority)
 
 **Why:** effects like Catcher's combo trigger ("when the controlled
 operator is attacked") and Snowshine's and Catcher's battle-skill
@@ -1701,7 +1704,7 @@ Cast it (or let the window pass) and wait until it's ready and dark
 again. Then perfectly dodge the next attack: lit means a perfectly dodged
 hit counts as "attacked"; dark means it doesn't (engine).
 
-### 54. Can a dash cancel a battle skill or combo at any moment? (ready; higher priority: affects every operator)
+### <a id="test-54"></a>54. Can a dash cancel a battle skill or combo at any moment? (ready; higher priority: affects every operator)
 
 **Why:** the engine lets a dash (the perfect dodge at an enemy attack) end
 any current action except an ultimate before its exclusive frames
@@ -1734,7 +1737,7 @@ way).
 and a skill's missing later hits (about 3 of 89 logged Si combos lack their final
 hit) can't be told from a swap, another cancel or the log ending.
 
-### 55. The Endministrator's ATK: stat panel vs the engine (answered 2026-10-21: a food buff; optional confirmation)
+### <a id="test-55"></a>55. The Endministrator's ATK: stat panel vs the engine (answered 2026-10-21: a food buff; optional confirmation)
 
 **Why:** in a ZMDLogs fight (fixtures/pending/zmdlogs-7e19489ae503.json)
 every Endministrator hit implies +180 flat ATK (batch 2, K7). Answered:
@@ -1747,7 +1750,7 @@ weapon and gear) so it can be compared with `efsim calc` on the same
 build: equal, or about 180 × her attribute bonus (≈ 860 with that log's
 Agility) higher?
 
-### 56. Where the Endministrator's Crush gets its damage bonuses (ready)
+### <a id="test-56"></a>56. Where the Endministrator's Crush gets its damage bonuses (ready)
 
 **Why:** the game deals a Crush's own damage before the hit that causes it
 (BuffData: Lift, Knock Down, Crush before their handlers, Breach after;
@@ -1759,7 +1762,7 @@ sealed (her crystals on it) and twice while it isn't. Is the Crush number
 about ×1.2 when sealed? (Status hits can crit: take the two lowest of
 each.)
 
-### 57. Akekuri's Link during her ultimate (decided by the logs, 2026-11-18: ×1.30, one Link; don't ask)
+### <a id="test-57"></a>57. Akekuri's Link during her ultimate (decided by the logs, 2026-11-18: ×1.30, one Link; don't ask)
 
 **Decided by the logs (2026-11-18):** one Link stack, ×1.30 multiplicative
 (the engine's reading). pending/zmdlogs-458b03609665.json, the only log
@@ -1779,7 +1782,7 @@ no Link, see test 8). A fixed +20% bonus instead would show ×1.20.
 then the same during it: compare the numbers (no crits: take the lower of
 two each). Report's other tests: docs/kit-batches/batch-2/chr_0019_karin.md.
 
-### 58. Antal's combo repeats a Lift (ready, if you have Antal)
+### <a id="test-58"></a>58. Antal's combo repeats a Lift (ready, if you have Antal)
 
 **Why:** his combo repeats what opened its window (batch 2, T3): after a
 teammate's Lift, his combo adds a second Lift; after an infliction, the
@@ -1788,7 +1791,7 @@ same infliction.
 combo: does a second Lift damage number appear? Report's other tests:
 docs/kit-batches/batch-2/chr_0023_antal.md.
 
-### 59. Fluorite's talent-2 chance (ready, if you have Fluorite; tedious)
+### <a id="test-59"></a>59. Fluorite's talent-2 chance (ready, if you have Fluorite; tedious)
 
 **Why:** "when hit by Arts DMG, 20% chance (30% from P2)" of ATK +20%: the
 engine rolls that chance from the data (batch 2, K1); this checks the
@@ -1798,7 +1801,7 @@ the ATK-up icon appears: about 1 in 5 below P2, 3 in 10 from P2. Tedious;
 low priority. Catcher's tests (low priority): § Kit of
 docs/kit-batches/batch-2/chr_0020_meurs.md.
 
-### 60. A combo trigger during the combo's cooldown (ready, if you have Arclight; higher priority: every short-cooldown combo)
+### <a id="test-60"></a>60. A combo trigger during the combo's cooldown (ready, if you have Arclight; higher priority: every short-cooldown combo)
 
 **Why:** a combo's trigger can come while the combo is still on cooldown:
 Arclight's cooldown is 3 s, and her own battle skill consumes
@@ -1819,7 +1822,7 @@ cast the battle skill as fast as the game takes it and repeat a few
 times: dark even once means the engine is right; lit every time means
 the trigger is kept.
 
-### 61. MarkCanInterrupt: when a skill lets its operator act again (ready, if you have Wulfgard; alternatives with Snowshine or Purrchena)
+### <a id="test-61"></a>61. MarkCanInterrupt: when a skill lets its operator act again (ready, if you have Wulfgard; alternatives with Snowshine or Purrchena)
 
 **Why:** some skills carry a mark in the data (MarkCanInterrupt) from
 which the operator can act again before the skill ends. Since 2026-10-20
@@ -1849,7 +1852,7 @@ Alternatives (the owner doesn't use these two, so low priority):
   controlled): a swing within about 1 s (mark, engine), or only about 7 s
   later.
 
-### 62. Layers on one timer: does each new layer restart it? (ready, if you have Chen; Akekuri's part decided by the logs, 2026-11-18: each layer restarts it; or Yvonne or Ember)
+### <a id="test-62"></a>62. Layers on one timer: does each new layer restart it? (ready, if you have Chen; Akekuri's part decided by the logs, 2026-11-18: each layer restarts it; or Yvonne or Ember)
 
 **Akekuri's P1 decided by the logs (2026-11-18):** each new layer restarts
 the shared timer (the engine's reading). pending/zmdlogs-458b03609665.json
@@ -1904,7 +1907,7 @@ hit: both gone at about 7 s (they expire with the first); gone at about
 11 s (each layer restarts the timer: engine); down to 1 at about 7 s and
 gone at about 11 s (own timers).
 
-### 63. Does a Shatter count as consuming a reaction? (ready, if you have Alesh and Estella; variants with OBJ Razorhorn or Twelve Questions)
+### <a id="test-63"></a>63. Does a Shatter count as consuming a reaction? (ready, if you have Alesh and Estella; variants with OBJ Razorhorn or Twelve Questions)
 
 **Decided by the logs (2026-11-13): a Shatter counts.** 69e7: five Shatters, and Alesh's five combos come one after each (0.8–1.2 s; 3.5 s once, on the other enemy). OBJ Razorhorn (Estella's weapon in a27b and 69e7, not Chen's): its ATK first shows on her Shatter hits (a27b 14630, 44993, 63630; 69e7 all five). As the engine has. Not covered: the control (an infliction consumed, button dark). Aside: Razorhorn's ATK is still listed 17–19 s after its Shatter, against the data's 15 s (open-problems).
 
@@ -1932,7 +1935,7 @@ Arclight A3):
   its ATK-up icon appear after the Shatter? (Its interim: no.) Arclight
   can't Shatter, so she can't test her own weapon.
 
-### 64. A Vulnerable stack on an already Vulnerable enemy: does it open a combo? (ready, if you have Chen or Da Pan)
+### <a id="test-64"></a>64. A Vulnerable stack on an already Vulnerable enemy: does it open a combo? (ready, if you have Chen or Da Pan)
 
 **Why:** Chen's combo opens "when an enemy becomes Vulnerable", Da Pan's
 "when an enemy reaches 4 stacks of Vulnerability". The engine opens
@@ -1955,7 +1958,7 @@ stack.
   Does his combo light again? Engine: yes. Dark: only going from 3 to 4
   opens it.
 
-### 65. Arclight's talent counter: does it expire? (ready, if you have Arclight; part 2 needs P5 and a teammate who causes Electrification)
+### <a id="test-65"></a>65. Arclight's talent counter: does it expire? (ready, if you have Arclight; part 2 needs P5 and a teammate who causes Electrification)
 
 **Why:** Arclight's talent 1 counts her extra attacks (each consumes an
 Electrification); at 3 (2 at P5) the team gets Electric DMG +16% or so.
@@ -1982,7 +1985,7 @@ completes the count (the data adds the layer before the hit's damage).
    Electrification also raises the extra attack (12% or more), so
    different sources would hide the 16%.
 
-### 66. A forced Electrification on a stronger one (ready, if you have Perlica; a ZMDLogs log of the case decides it too)
+### <a id="test-66"></a>66. A forced Electrification on a stronger one (ready, if you have Perlica; a ZMDLogs log of the case decides it too)
 
 **Checked against the logs (2026-11-18): not decidable yet.** No Perlica
 combo lands while a teammate's level II–IV Electrification is still
@@ -2014,7 +2017,7 @@ at once. Time how long the Electrification icon stays after the combo:
 - replaced (engine): about 8.75 s (5 s below P1);
 - kept: the rest of the original, about 20 s (III) or 26 s (IV).
 
-### 67. Perlica's finisher: a Knock Down on an enemy that survives? (decided by the logs, 2026-11-18: no Knock Down, as the engine; don't ask)
+### <a id="test-67"></a>67. Perlica's finisher: a Knock Down on an enemy that survives? (decided by the logs, 2026-11-18: no Knock Down, as the engine; don't ask)
 
 **Decided by the logs (2026-11-18): no Knock Down.** Her three finishers
 (power_attack: 4360 at 58.36 s, 9847 at 64.11 and 136.79 s; her only ones
@@ -2042,7 +2045,7 @@ a Knock Down damage number appear and a Vulnerable stack show on the
 dummy (or does it fall)? Engine: neither. Then the same with another
 operator's finisher, as the baseline (no Knock Down expected).
 
-### 68. Perlica's P3 layers and Wild Wanderer (part 2's forced half decided by the logs, 2026-11-18; the rest a ZMDLogs log can decide; ready, if you have Perlica at P3+; part 2 needs Wild Wanderer)
+### <a id="test-68"></a>68. Perlica's P3 layers and Wild Wanderer (part 2's forced half decided by the logs, 2026-11-18; the rest a ZMDLogs log can decide; ready, if you have Perlica at P3+; part 2 needs Wild Wanderer)
 
 **Decided by the logs (2026-11-18): her combo's forced Electrification
 gives Wild Wanderer**, as the engine has. In the four logs with Perlica
@@ -2084,7 +2087,7 @@ her combo's forced one; the data's event might mean only one of them.
    combo (forced Electrification): does the icon appear again? Engine:
    both times.
 
-### 69. Chen's P1 at full HP (decided from the logs, 2026-11-24: the data's condition holds)
+### <a id="test-69"></a>69. Chen's P1 at full HP (decided from the logs, 2026-11-24: the data's condition holds)
 
 **Decided:** pending/zmdlogs-a27bc3527682.json (Rodin, its total the data's
 Max HP) fits her hits without the bonus above half HP (7.6–25.2 s) and with
@@ -2107,7 +2110,7 @@ HP, then below (no skill for 10 s before each, so no talent layers; take
 the lower of a few hits each, against crits). About ×1.19 higher below
 half HP: the condition holds (data). Equal: P1 is always on (the log).
 
-### 70. Xaihi's crystal (ready, if you have Xaihi)
+### <a id="test-70"></a>70. Xaihi's crystal (ready, if you have Xaihi)
 
 **Why:** her battle skill puts out a crystal that heals the controlled
 operator on two Final Strikes, then opens her combo. Three open points
@@ -2135,7 +2138,7 @@ pattern); the engine keeps it.
    the count doesn't expire (engine). Only with 3 s: the first layer
    expired after 10 s (a third Final Strike then opens it).
 
-### 71. Alesh's combo on consumed Originium Crystals, and his Solidification level (ready, if you have Alesh and the Endministrator; part 2 optional)
+### <a id="test-71"></a>71. Alesh's combo on consumed Originium Crystals, and his Solidification level (ready, if you have Alesh and the Endministrator; part 2 optional)
 
 **Part 1 as good as decided by a log (2026-11-26): consumed, not run out, as the engine has.** 8f32 (2026-11-28)
 agrees: six consumptions (9.2, 19.7, 38.5, 55.9, 71.5, 86.3 s), an Alesh combo 0.8–1.2 s after four of them, the
@@ -2163,7 +2166,7 @@ stacks it consumes.
    dummy with 1 Cryo stack, then on one with 3 or 4 (Cryo hits from
    teammates): about 5.75 s vs 7.75–8.75 s (engine).
 
-### 72. Wulfgard's P3: does he keep his full Scorching Fangs? (ready, if you have Wulfgard at P3+)
+### <a id="test-72"></a>72. Wulfgard's P3: does he keep his full Scorching Fangs? (ready, if you have Wulfgard at P3+)
 
 **Decided by the logs (2026-11-13): he keeps 0.3.** 4e36 (P5): after his extra shots teammates list the effect at 0.15 (Ardelia, Si, Alesh), his own hits stay at 0.3 (25908, 38591, 43083), no hit lists both. As the engine has.
 
@@ -2180,7 +2183,7 @@ Farewell). Same numbers: he keeps +30% (engine). About 9–10% lower (with a
 +34.7% Heat or Arts DMG weapon; 11–12% without): his copy became the
 teammates' 15%.
 
-### 73. Avywenna's returning lances and Cohesive Traction (ready, if you have Avywenna; part 2 needs Cohesive Traction)
+### <a id="test-73"></a>73. Avywenna's returning lances and Cohesive Traction (ready, if you have Avywenna; part 2 needs Cohesive Traction)
 
 **Why:** (1) her combo throws 3 lances; her battle skill recalls them, and
 each returning lance hits what it meets (1.68 × ATK). The engine assumes
@@ -2206,7 +2209,7 @@ battle skill.
    as (b): one layer (data, engine); about 1.17× (b): two layers add.
    The buff icon's stack counter shows it too.
 
-### 74. Da Pan's P5 stack and the Lift (ready, if you have Da Pan at P5)
+### <a id="test-74"></a>74. Da Pan's P5 stack and the Lift (ready, if you have Da Pan at P5)
 
 **Why:** at P5 his battle skill adds 1 more Vulnerable stack (once per
 45 s). The data judges the Lift first: on an enemy without Vulnerable the
@@ -2218,7 +2221,7 @@ in the last 45 s), cast his battle skill once. 2 Vulnerable stacks and no
 Lift damage number (the dummy isn't lifted): the data's order (engine). 2
 stacks and a Lift damage number: the extra stack came first.
 
-### 75. Chen's ATK: stat panel vs the engine (ready, if you have Chen; variants with Umbral Torch on Laevatain, higher priority, and with Lifeng)
+### <a id="test-75"></a>75. Chen's ATK: stat panel vs the engine (ready, if you have Chen; variants with Umbral Torch on Laevatain, higher priority, and with Lifeng)
 
 **Why:** her only log (fixtures/pending/zmdlogs-7e19489ae503.json)
 doesn't record her weapon and gear levels, and her hits drift as if her
@@ -2252,7 +2255,7 @@ Her panel ATK against calc for the same build: equal means that reading
 as ATK% (Opero 77 at level 90, no gear: calc 1,853 vs 2,176 at P0, 2,030
 vs 2,548 at P5).
 
-### 76. Purrchena's shield, Giftbox and Handicraft (ready, if you have Purrchena; low priority; C and D are tedious)
+### <a id="test-76"></a>76. Purrchena's shield, Giftbox and Handicraft (ready, if you have Purrchena; low priority; C and D are tedious)
 
 **Why:** (A) her battle skill's shield runs as helper skills in the data;
 the loader reads those since 2026-10-20 (batch 3, S4), so her kit will
@@ -2275,7 +2278,7 @@ docs/kit-batches/batch-3/chr_0038_purrche.md.
   count the vortexes each time. The data allows one at most; independent
   50/50 Prezzies would give two or more in about half of them.
 
-### 77. Combustion ticks and a later ATK buff (answered 2026-11-01 from the logs: ATK is kept from the application; don't ask)
+### <a id="test-77"></a>77. Combustion ticks and a later ATK buff (answered 2026-11-01 from the logs: ATK is kept from the application; don't ask)
 
 **Answer (zmdlogs-458b03609665):** Wulfgard's Combustion ticks at 82333
 and 85696 ms, with no Heat reaction between, are 1917 and 2493: ×1.3
@@ -2315,7 +2318,7 @@ Liino's ultimate (Cosmovoice: about +20% ATK on Laevatain) instead of her
 battle skill gives a bigger step. With Wulfgard instead of Laevatain: his
 ultimate's Combustion and the same buff.
 
-### 78. Lifeng's Link: her ultimate's third hit, and how long the Link lasts (ready, if you have Lifeng)
+### <a id="test-78"></a>78. Lifeng's Link: her ultimate's third hit, and how long the Link lasts (ready, if you have Lifeng)
 
 **Why:** Lifeng's combo gives one Link stack (one of the few Link sources:
 test 8). Her ultimate deals a third big hit only when its cast uses Link
@@ -2336,7 +2339,7 @@ battle skill before the combo, never between the combo and the ultimate
    cast in between: a third hit means the Link lasts 20 s (engine); none
    means 15 s.
 
-### 79. Yvonne's talent 1: how long the next basic attack stays a Final Strike (ready, if you have Yvonne and a Cryo or Nature teammate)
+### <a id="test-79"></a>79. Yvonne's talent 1: how long the next basic attack stays a Final Strike (ready, if you have Yvonne and a Cryo or Nature teammate)
 
 **Decided by the logs (2026-11-13): it lasts well past 0.5 s.** abfd: her Final Strike comes about 3.8 s after the bomb (pressed after Si's attacks until 25.6 s; the hit at 25929 lists talent_1_valid_up 0.5), and again at 70555 after the bomb at 64571 (about 5.5 s). The engine's 15 s isn't contradicted (no upper bound in the log); whether her combo lit after it isn't logged.
 
@@ -2354,7 +2357,7 @@ input) before pressing basic attack once:
 - one big shot and the combo lights: the remap lasts the buff (engine);
 - a small attack 1 shot and the combo stays dark: it lasts 0.5 s.
 
-### 80. Home Longing: the next battle skill, or every one for 20 s? (ready, if you have Home Longing on Yvonne or another Cryo or Nature handcannon user)
+### <a id="test-80"></a>80. Home Longing: the next battle skill, or every one for 20 s? (ready, if you have Home Longing on Yvonne or another Cryo or Nature handcannon user)
 
 **Why:** after the wielder's combo, Home Longing gives her "next battle
 skill" Cryo and Nature DMG +22.4% (level 9) for 20 s. Nothing in the data
@@ -2372,7 +2375,7 @@ Nature hit on the dummy. Compare the three bombs' non-crit numbers
 - only the first above the other two: the next battle skill only (the
   description).
 
-### 81. Last Rite's Hypothermia from a reaction (ready, if you have Last Rite with talent 1)
+### <a id="test-81"></a>81. Last Rite's Hypothermia from a reaction (ready, if you have Last Rite with talent 1)
 
 **Why:** talent 1 gives the enemy Cryo Susceptibility (Hypothermia: 4% per
 stack, 15 s) when Last Rite consumes Arts Infliction. Her combo consumes
@@ -2387,7 +2390,7 @@ two Mirages, whose Cryo turns the infliction into Solidification. Don't
 cast her combo. Is there a Cryo Susceptibility icon on the dummy? Yes: a
 reaction's consumption counts (engine). No: only her combo's.
 
-### 82. Last Rite's battle skill inside her own chain (ready, if you have Last Rite)
+### <a id="test-82"></a>82. Last Rite's battle skill inside her own chain (ready, if you have Last Rite)
 
 **Why:** pressed while she's controlled and early in a basic attack, her
 battle skill runs beside the attack (the description: it "does not reset
@@ -2406,7 +2409,7 @@ longer in run 2: it interrupts her like an ordinary skill. Also, in run 2:
 does attack 2's second hit still show its damage number? Data and engine:
 yes.
 
-### 83. Last Rite's Mirages after a swap (decided by the owner, 2026-10-25; still worth a look)
+### <a id="test-83"></a>83. Last Rite's Mirages after a swap (decided by the owner, 2026-10-25; still worth a look)
 
 **Partly decided by the logs (2026-11-13):** b6aa, Last Rite's cast at 15400 with Xaihi controlled: one Mirage pair (18659, after Xaihi's Final Strike), none after Last Rite's own (22061, 26821) or Si's (22920, 26697) within the 15 s, though Last Rite holds a perfusion: "each member once" is ruled out. It can't separate "the first Final Strike of anyone" (the engine) from "only the operator controlled at the cast": Xaihi was both.
 
@@ -2428,7 +2431,7 @@ back to X and finish X's chain within the 15 s: Mirages again?
 - only on Y: one use for the whole team (the engine);
 - only on X: only the operator controlled at the cast has it.
 
-### 84. Tangtang's own Haste (ready, if you have Tangtang with talent 1)
+### <a id="test-84"></a>84. Tangtang's own Haste (ready, if you have Tangtang with talent 1)
 
 **Why:** talent 1 gives allies within 5 m of her Whirlpool Haste (10% /
 20%), and for 3 s after they leave. The data excludes the aura's "owner",
@@ -2439,7 +2442,7 @@ dummy: a Whirlpool appears. Stand Tangtang in it: does the Haste icon show
 on her? Then swap to a teammate standing in it: on the teammate? Engine:
 both.
 
-### 85. Rapid Ascent against a Staggered enemy (ready, if you have Rapid Ascent on any sword user)
+### <a id="test-85"></a>85. Rapid Ascent against a Staggered enemy (ready, if you have Rapid Ascent on any sword user)
 
 **Why:** the description gives battle skills and ultimates DMG +98%
 (level 9) against Staggered enemies. The data's condition has only "the
@@ -2454,7 +2457,7 @@ Stagger with one during it:
   Ascent instead): the data (engine).
 A battle skill shows the bigger step in both readings.
 
-### 86. Rossi's combo cooldown, with and without sequence 2, and the perfect timing (ready, if you have Rossi)
+### <a id="test-86"></a>86. Rossi's combo cooldown, with and without sequence 2, and the perfect timing (ready, if you have Rossi)
 
 **Why:** sequence 1 of her combo opens a 6 s window for sequence 2. The
 data starts the combo's full cooldown (14 s) when sequence 2 is cast, or,
@@ -2474,7 +2477,7 @@ Arts Infliction.
    about a second after the ring. The Vulnerable counter rises by 2 with
    the ring (her Lift and the extra stack) and by 1 without (engine).
 
-### 87. Zhuang Fangyi's Sunderblades (ready, if you have Zhuang Fangyi)
+### <a id="test-87"></a>87. Zhuang Fangyi's Sunderblades (ready, if you have Zhuang Fangyi)
 
 **Why:** each battle skill creates a Sunderblade (more when it consumes
 Electrification), then every Sunderblade around deals a Thunder Strike
@@ -2492,7 +2495,7 @@ phone video helps with counting.
    engine) or 3 (one shared timer, refreshed by each cast). At P3, cast
    the fourth at 60 s instead.
 
-### 88. Zhuang Fangyi's Empyrean state (ready, if you have Zhuang Fangyi)
+### <a id="test-88"></a>88. Zhuang Fangyi's Empyrean state (ready, if you have Zhuang Fangyi)
 
 **Why:** her ultimate gives her the Empyrean of Truth for 25 s: her first
 battle skill in it costs no SP, and her combo's cooldown runs 5 times
@@ -2512,7 +2515,7 @@ early, perhaps on a swap. The engine follows the first two since
    after that: does she still have the Empyrean (its icon, the enhanced
    attacks; engine), or is it gone?
 
-### 89. Zhuang Fangyi's talent 1 over one cast (ready, if you have Zhuang Fangyi with talent 1 at level 2+; needs nine Sunderblades)
+### <a id="test-89"></a>89. Zhuang Fangyi's talent 1 over one cast (ready, if you have Zhuang Fangyi with talent 1 at level 2+; needs nine Sunderblades)
 
 **Decided by the logs (2026-11-13): the Amp raises add up.** 4bfc, a cast outside the Empyrean (44232): 7317 … 8171 in steps of 122, ×1.1167 over eight strikes = 1.34 / 1.20 exactly. Inside the Empyrean the ratio is ×1.091 (other Amp in the zone), the step the same. As the engine has.
 
@@ -2526,7 +2529,7 @@ shows it), recorded with a phone. Compare the first and the eighth small
 strike's non-crit numbers: about 1.12×: the raises add up (engine). Equal:
 they don't.
 
-### 90. Mi Fu's combo trigger: a state? (ready, if you have Mi Fu at P1+ and a teammate who adds Vulnerable without Crush or Breach)
+### <a id="test-90"></a>90. Mi Fu's combo trigger: a state? (ready, if you have Mi Fu at P1+ and a teammate who adds Vulnerable without Crush or Breach)
 
 **Why:** her combo opens "when an enemy has 3 or more Vulnerability
 stacks". The engine opens a 6 s window each time a stack is added at 3 or
@@ -2546,7 +2549,7 @@ Chen or Estella).
    stacks). Does the button go dark at the Crush (a state), or stay lit
    until about 6 s after it lit (engine)?
 
-### 91. World Splitter's damage type (answered 2026-11-11 from the logs: Crush DMG, `yuanshi_multi` 1; don't ask)
+### <a id="test-91"></a>91. World Splitter's damage type (answered 2026-11-11 from the logs: Crush DMG, `yuanshi_multi` 1; don't ask)
 
 **Answer (zmdlogs-a27bc3527682, d5720d9ceb94):** World Splitter is
 computed as Crush: no Battle Skill DMG bonus, and Crush's level
@@ -2571,7 +2574,7 @@ lower of two tries each (crits):
 - 4.0: it takes the Battle Skill DMG bonus;
 - anything else: the table's factor isn't 1.
 
-### 92. Long Heritage and Si's Amp (done: decided by the logs, 2026-11-18: Si's Amp counts; don't ask)
+### <a id="test-92"></a>92. Long Heritage and Si's Amp (done: decided by the logs, 2026-11-18: Si's Amp counts; don't ask)
 
 **Decided by the logs (2026-11-18): Si's Amp counts, as the engine has.**
 632c and 67d8 (Si with Long Heritage, both multi-target): the team buff
@@ -2608,7 +2611,7 @@ checks in Grand Vision and Glorious Memory.
 the weapon's team Arts DMG icon appear on the teammate? Yes: Si's Amp
 counts (engine). No: only all-Arts Amps count.
 
-### 93. Camille's talent 2 from a teammate's heal (ready, if you have Camille and Liino; a ZMDLogs log of them together decides it too)
+### <a id="test-93"></a>93. Camille's talent 2 from a teammate's heal (ready, if you have Camille and Liino; a ZMDLogs log of them together decides it too)
 
 **Checked against the logs (2026-11-18): not decidable yet.** No log has
 Camille with Liino (15 Camille logs). Her talent 2 is listed (as
@@ -2634,7 +2637,7 @@ battle skill (its soundwaves heal every 3 s): does Camille's Heat DMG icon
 appear with 2 layers at the first soundwave and show 5 within about 6 s
 (engine)? Or does it stay away until Camille's own combo?
 
-### 94. Thermite Cutter's Link half (ready, if you have Thermite Cutter and Lifeng or Camille; low priority)
+### <a id="test-94"></a>94. Thermite Cutter's Link half (ready, if you have Thermite Cutter and Lifeng or Camille; low priority)
 
 **Decided by the logs (2026-11-14):** a teammate's Link gives no Thermite layer (Camille's combo in 012a, Lifeng's in 82735 and d4fb); the wielder's own SP grants do. The engine follows it (the kit's Link trigger counts only her own Link).
 
@@ -2650,7 +2653,7 @@ the wielder's Final Strike opens it), or Camille's combo on a dummy with
 hovering Vesperwings (test 8). Does Thermite Cutter's team ATK icon
 appear? Engine: no. Yes: a Link stack the wielder receives counts.
 
-### 95. A third Whirlpool (ready, if you have Tangtang at P1+; low priority, tedious)
+### <a id="test-95"></a>95. A third Whirlpool (ready, if you have Tangtang at P1+; low priority, tedious)
 
 **Why:** each combo of Tangtang's leaves a Whirlpool for 30 s. The data
 counts at most 2 (a third replaces the oldest) but never removes the
@@ -2663,7 +2666,7 @@ Count the Whirlpools on the ground: 2 or 3? Then her battle skill: does
 the SP bar jump up by about a sixth (engine), or not (3 Whirlpools, no
 refund)?
 
-### 96. Ardelia's Wooly Party hits on one enemy (ready, if you have Ardelia; low priority, tedious)
+### <a id="test-96"></a>96. Ardelia's Wooly Party hits on one enemy (ready, if you have Ardelia; low priority, tedious)
 
 **Why:** her ultimate throws about 20 sheep a second, and each enemy takes
 at most one hit per 0.3 s. Whether the cap is reached depends on how many
@@ -2688,7 +2691,7 @@ rolled crits each battle draws a count from the 21 counted casts. The
 example's total went from 152,724 to 114,744. More counts (any potential,
 one enemy) would sharpen the distribution; still low priority.
 
-### 97. Dive attacks: their pace and what a jump can do (ready, any operator; higher priority: the search now uses dives)
+### <a id="test-97"></a>97. Dive attacks: their pace and what a jump can do (ready, any operator; higher priority: the search now uses dives)
 
 **Why:** the engine now lets rotations dive (jump, then attack in mid-air:
 the landing deals the damage). How fast a jump and fall are isn't in the
@@ -2720,7 +2723,7 @@ After 67d8's plunge Si's and Wulfgard's next basic hits are attack 1 (part
 practically never dive, so the logs won't get better at this; the test
 stays for the game.
 
-### 98. Food buffs on the stat panel (the stew decided by the logs, 2026-11-18; the milk ready, any operator, lower priority)
+### <a id="test-98"></a>98. Food buffs on the stat panel (the stew decided by the logs, 2026-11-18; the milk ready, any operator, lower priority)
 
 **Why:** builds can now hold a food buff (UseItemTable: one per operator,
 300 s). The engine puts a food's stats into the operator's stat panel the
@@ -2754,7 +2757,7 @@ milk (DEF changes no logged damage: only the stat panel shows it; lower
 priority, only Catcher's P1 strike reads DEF). The test is now part 3
 only.
 
-### 99. Does the Stagger bar refill when the enemy isn't hit? (done 2026-10-26 from the logs: it doesn't; don't ask)
+### <a id="test-99"></a>99. Does the Stagger bar refill when the enemy isn't hit? (done 2026-10-26 from the logs: it doesn't; don't ask)
 
 **Answered by the logs** (accuracy plan B1, 2026-10-26): ZMDLogs records
 the bar after every hit (`poiseDamage.current_value`). Across 29 fights
@@ -2778,7 +2781,7 @@ for 15 s and watch the bar.
    about how long it waits before refilling and how fast it refills
    (seconds, by stopwatch or a phone video).
 
-### 100. What makes Rhodagn's Stagger bar snap back to full? (partly decided by the logs, 2026-11-18: 0–9 s after his HP falls below 70%; by the data, 2026-12-04: his phase-change move; whether it comes with his change of look: ready, if you fight Rhodagn, lower priority)
+### <a id="test-100"></a>100. What makes Rhodagn's Stagger bar snap back to full? (partly decided by the logs, 2026-11-18: 0–9 s after his HP falls below 70%; by the data, 2026-12-04: his phase-change move; whether it comes with his change of look: ready, if you fight Rhodagn, lower priority)
 
 **Why:** in three of five logged Rhodagn fights his Stagger bar jumps
 back to full with no Stagger before it, and once it cut a Stagger short:
@@ -2823,7 +2826,7 @@ for the game, if you fight him:** does the snap back come with his
 change of look (the model swap)? A reply like `100: yes, at the model
 change` would confirm it; the delay itself stays the AI's.
 
-### 101. How often a teammate attacks on its own (not testable by hand; the logs, 2026-11-16: about 43% of free time)
+### <a id="test-101"></a>101. How often a teammate attacks on its own (not testable by hand; the logs, 2026-11-16: about 43% of free time)
 
 **Not testable by hand (the owner, 2026-11-16):** too hard to record accurately without special tools. The logs decide it instead where they can (in-game-tests-log-triage.md); the engine's interim above stays until then.
 
@@ -2864,7 +2867,7 @@ whether the teammate's pace changes.
 2. If the teammate attacks nonstop, or only now and then (say one chain
    in 10 s), or only when you attack, note it: the pause is then wrong.
 
-### 102. How fast SP refills, and how long it stops after spending (not testable by hand)
+### <a id="test-102"></a>102. How fast SP refills, and how long it stops after spending (not testable by hand)
 
 **Not testable by hand (the owner, 2026-11-16):** too hard to record accurately without special tools. The logs decide it instead where they can (in-game-tests-log-triage.md); the engine's interim above stays until then.
 
@@ -2894,7 +2897,7 @@ of the SP bar.
 B − A is twice the stop, whatever the rate; A minus the stop gives the
 rate (300 SP over that time).
 
-### 103. What Liino's battle-skill presses do in Vocalist Stance (answered, 2026-11-16)
+### <a id="test-103"></a>103. What Liino's battle-skill presses do in Vocalist Stance (answered, 2026-11-16)
 
 **Why:** every log with Liino shows her battle skill pressed every 3–4 s
 while her Vocalist Stance runs, and her team's ATK buff never drops. Only
@@ -2922,7 +2925,7 @@ Still useful: (a). Since 2026-11-13 the log check replays them as beats
 a beat too.
 **Answered (the owner, 2026-11-16):** (a) pressing the battle skill again ends the stance early, as the engine reads it (End Stance).
 
-### 104. Do bosses ignore freezes? (answered, 2026-11-16: most don't)
+### <a id="test-104"></a>104. Do bosses ignore freezes? (answered, 2026-11-16: most don't)
 
 **Why:** some control statuses freeze the enemy, which holds its timers:
 Si's battle-skill Immobilization (1 s, 1.5 s at P1), Tangtang's OLDEN
@@ -2961,7 +2964,7 @@ end: Arcane 64 → 32 plain; 3f78 leans frozen, Si 20 → 23) are marked
 immune. The scoreboard is unchanged. Under both readings Si's own debuffs
 are held, so her Artful Intent ends don't tell them apart.
 
-### 107. Si's Amp across teammates' ultimates (decided by the logs: held for exactly the stops; don't ask)
+### <a id="test-107"></a>107. Si's Amp across teammates' ultimates (decided by the logs: held for exactly the stops; don't ask)
 
 **Why:** the engine holds every buff through other operators' ultimate
 time stops: a buff lasts its duration plus each stop that falls inside
@@ -2991,7 +2994,7 @@ problems "Buffs through stops"). Stops hold buffs for exactly their length;
 the listing's extra 0.5–2.5 s doesn't act. Whether the icon outlasts the
 effect doesn't change any number, so the owner isn't asked.
 
-### 108. Is a Finisher what the basic-attack button does on a Staggered enemy? (decided by the logs, 2026-11-18, for the tap: yes, but not under an enhanced attack, e.g. Laevatain's Twilight; generalised 2026-11-18 from the Talos Wiki; the dive part ready, any operator, lower priority)
+### <a id="test-108"></a>108. Is a Finisher what the basic-attack button does on a Staggered enemy? (decided by the logs, 2026-11-18, for the tap: yes, but not under an enhanced attack, e.g. Laevatain's Twilight; generalised 2026-11-18 from the Talos Wiki; the dive part ready, any operator, lower priority)
 
 **Why:** the rule-based rotations (design/rules.md "Rule-based rotations",
 2026-11-16) assume that while you keep pressing basic attack, the game
@@ -3078,7 +3081,7 @@ no Finisher mid-hover ([team page](teams/typhoeus-arcane-liino-perlica.md)).
 of the NormalAttack group, so the engine keeps the Finisher; no logged
 Stagger falls in a barrage); the dive part above.
 
-### 109. Does Si's Haste need Initial Stroke? (ready, if you have Si with talent Unsoiled Brush; lower priority since 2026-11-17: Haste doesn't speed up attacks)
+### <a id="test-109"></a>109. Does Si's Haste need Initial Stroke? (ready, if you have Si with talent Unsoiled Brush; lower priority since 2026-11-17: Haste doesn't speed up attacks)
 
 **Why:** her talent says the team gains Haste "when the Inksoul
 disappears". In the game data only the Inksoul's end and Final Stroke
@@ -3107,7 +3110,7 @@ whether a conclusion flips under it with `--assumptions`.)
 **The logs can't decide it (checked 2026-11-16, again 2026-11-18):** ZMDLogs
 records no Haste, and Haste changes no logged damage or timing (test 19).
 
-### 110. How long a Stagger lasts (decided by the logs, 2026-11-18: PoiseRecTime and the stops, plus about 2 s; don't ask)
+### <a id="test-110"></a>110. How long a Stagger lasts (decided by the logs, 2026-11-18: PoiseRecTime and the stops, plus about 2 s; don't ask)
 
 **To the logs (the owner, 2026-11-18):** easier to settle from the logs' Stagger windows than by hand.
 
@@ -3161,7 +3164,7 @@ than its data, and the simulator adds it; the data's length with no
 attacking but more while attacking means hits extend it.
 **Reply, e.g.:** `110: Rhodagn, attacking 13 s, idle 10 s`.
 
-### 111. Do perfect dodges hold the team's buffs? (ready, if you have Si; one ZMDLogs upload)
+### <a id="test-111"></a>111. Do perfect dodges hold the team's buffs? (ready, if you have Si; one ZMDLogs upload)
 
 **What the logs show (2026-11-22, docs/open-problems.md "The buff clock"):** the
 operators' buffs run a median 0.5 s past their duration in world time, on one
@@ -3187,7 +3190,7 @@ about 2 s more (0.512 s each): the holds are dodges. 12 s both times: they
 aren't, and the holds are something else the fights do.
 **Reply, e.g.:** `111: 4 perfect dodges, uploaded; 0 dodges, uploaded`.
 
-### 112. Akekuri's ultimate at full SP: do its flares still give Thermite Cutter's and Positive Feedback's layers? (ready, if you have Akekuri at P1+; higher priority: the owner's team)
+### <a id="test-112"></a>112. Akekuri's ultimate at full SP: do its flares still give Thermite Cutter's and Positive Feedback's layers? (ready, if you have Akekuri at P1+; higher priority: the owner's team)
 
 **Why:** her ultimate grants SP three times (three flares, about 2, 3 and 4 s in), and every grant is an "after her
 skill recovers SP" event for Positive Feedback (P1: +10% ATK a layer), Thermite Cutter's team ATK and Frontiers.
@@ -3202,7 +3205,7 @@ two or three battle skills). The same counts both times (3 Positive Feedback, 2 
 (the engine). Fewer in (a), e.g. 1: a flare that recovers nothing gives nothing.
 **Reply, e.g.:** `112: full 1 PF / 1 Thermite, empty 3 / 2`.
 
-### 113. How full is the SP bar when a fight starts? (answered, 2026-11-28: 2 segments, the engine's `200`; some special battles change the start, the maximum or both)
+### <a id="test-113"></a>113. How full is the SP bar when a fight starts? (answered, 2026-11-28: 2 segments, the engine's `200`; some special battles change the start, the maximum or both)
 
 **Why:** the engine starts every fight with 200 of the 300 SP (two of the bar's three segments: the native settings
 as Endaxis's notes read them). The logs record no SP, but they record every cast, and five development logs press
@@ -3217,7 +3220,7 @@ bar in a fight, walk away until it refills or not, and start the next fight: is 
 open-world fights would make the start there whatever the last fight left.
 **Reply, e.g.:** `113: stage start 3 full; open world carries over yes`.
 
-### 114. Kay's Picnic Snacks: do players eat them, and does each give SP at once? (answered, 2026-12-01: each snack and talent 2's waffle gives SP when picked up; how many are eaten and when, not answered)
+### <a id="test-114"></a>114. Kay's Picnic Snacks: do players eat them, and does each give SP at once? (answered, 2026-12-01: each snack and talent 2's waffle gives SP when picked up; how many are eaten and when, not answered)
 
 **Why:** Kay's ultimate throws three Picnic Snacks; the controlled operator touching one heals and recovers 10 SP
 (SkillData `ult_skill_weapon_leave*_abilityrange`, `atb_food`). No log records SP or her heals, so the simulation
@@ -3242,7 +3245,7 @@ logs don't tell the readings apart (no TOPUP line differs: `zmdlogs replay <fixt
 SP is the toucher's: obtained by the controlled operator, it doesn't fire Kay's Sweet Deal, whose listed layers in
 2ca3 show none at the snacks). The eating time stays an assumption.
 
-### 115. Kay's Picnic Snacks: what a pickup costs in basic attacks (ready, if you have Kay; higher priority: the owner's Kay team)
+### <a id="test-115"></a>115. Kay's Picnic Snacks: what a pickup costs in basic attacks (ready, if you have Kay; higher priority: the owner's Kay team)
 
 **Why:** the owner (2026-12-01): "It's quite rare that the snacks are picked up immediately. The player has to go out
 of their way to pick them up. Often this means pausing basic attacks for that." So `kay-pickups` is back to `none`
@@ -3269,7 +3272,7 @@ whenever SP is short); 1–4 s: worth it early in a fight that starts with empty
 `none` stands. A trip taken only while off the enemy anyway costs nothing.
 **Reply, e.g.:** `115: three snacks 3 s, one trip; waffle 2 s; I take them when SP is low, about one ultimate in three`.
 
-### 116. Typhoeus's hover after her ultimate alone: how long does she stay up? (decided by the logs, 2026-12-01: as the data, about 4 s after the press; 2ca3's long hover was a pause; don't ask)
+### <a id="test-116"></a>116. Typhoeus's hover after her ultimate alone: how long does she stay up? (decided by the logs, 2026-12-01: as the data, about 4 s after the press; 2ca3's long hover was a pause; don't ask)
 
 **Decided by the logs (2026-12-01):** every log where she casts her ultimate from the ground (00ae, 2ca3, 543f, 8bca,
 9090, 9c6e, d9e5; scripts/probes/typhoeus/ultimate-hover.ts) has her first shot within the data's idle (the
@@ -3298,7 +3301,7 @@ count from that shot until she lands.
 would then keep it without inferring shots).
 **Reply, e.g.:** `116: no input, landed after about 4 s; one tap, about 1 s after the shot`.
 
-### 117. Tower 24's boss guarding: does it block hits from behind? (ready, if you play Tower 24, Siege File: Heavy Armor; lower priority: one stage)
+### <a id="test-117"></a>117. Tower 24's boss guarding: does it block hits from behind? (ready, if you play Tower 24, Siege File: Heavy Armor; lower priority: one stage)
 
 **Why:** in all four Tower 24 logs (2026-12-01) the boss, Bonekrusher Siegeknuckles, has stretches of 1–3 s where
 most hits deal a fifth (×0.2: pending/zmdlogs-f4d7fbdda14a at 6.0–7.4, 44.5–45.4 and 105.0–107.9 s, 6% of its
@@ -3322,7 +3325,7 @@ blade and Arcane's attack ×1; 2495 3.49–3.72 s: Liino's and Arcane's hits ×0
 question stays the side.
 **Reply, e.g.:** `117: from behind full numbers, from the front small`.
 
-### 118. Arcane in INT: does Solemn Phalanx's INT buff come back? (decided by the logs, 2026-12-02: it comes back at every skill; don't ask)
+### <a id="test-118"></a>118. Arcane in INT: does Solemn Phalanx's INT buff come back? (decided by the logs, 2026-12-02: it comes back at every skill; don't ask)
 
 **Decided by the logs (round 33, 2026-12-02):** it does. Read from her hits' damage (`efsim zmdlogs clock
 --kit-buff chr_0032_lizhiyan:wpn_funnel_0016.int_arts <fixture> --by-damage`), both INT buffs are on at every later
@@ -3348,7 +3351,7 @@ cast it once more.
 only after the switch (or re-entering), that re-arms it.
 **Reply, e.g.:** `118: back every time` / `118: not back, back after switching`.
 
-### 119. Hard 33's slugs: which shield breaks give SP? (decided by the data, 2026-12-02: +20 SP each time the team's hits empty a slug's 3 stacks, again after a burrow restores them; none at the start or when the stage unshields the next slug; don't ask)
+### <a id="test-119"></a>119. Hard 33's slugs: which shield breaks give SP? (decided by the data, 2026-12-02: +20 SP each time the team's hits empty a slug's 3 stacks, again after a burrow restores them; none at the start or when the stage unshields the next slug; don't ask)
 
 **Decided by the data (2026-12-02, round 33):** the slug's own buffs, fetched the same day (Json/BuffData/
 buff_eny_0129_slwood_*; packages/data stageRules.ts loadNumberShieldRules). Each slug's buff_eny_0129_slwood_showhp_hdg033
@@ -3373,7 +3376,7 @@ by hitting it, and when the first unshielded slug dies (another loses its shield
 the stage unshields the next slug.
 **Reply, e.g.:** `119: +20 when I break one; nothing at the start or after a kill`.
 
-### 120. Gloomwald's Rage's opening shield: what takes a stack? (partly answered 2026-12-03: basic attacks; the rest ready, if you play Tower 19, Construct File: Geist - Brutal, or Hard 32; lower priority: one boss)
+### <a id="test-120"></a>120. Gloomwald's Rage's opening shield: what takes a stack? (partly answered 2026-12-03: basic attacks; the rest ready, if you play Tower 19, Construct File: Geist - Brutal, or Hard 32; lower priority: one boss)
 
 **Why:** the boss (eny_0127_bigents) starts every fight behind a number shield: 3 stacks in Tower 19 (the stage text's
 "3 shield stack(s)"), 4 in Hard 32, 5 elsewhere, and while it holds every hit deals 0. The game data

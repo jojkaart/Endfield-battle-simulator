@@ -2,11 +2,11 @@
 // names one that exists, and every #anchor into a Markdown file names one of its headings. After moving or splitting
 // a doc (design.md became docs/design/, 2026-11-16), this lists what to fix.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { brokenLinks, declaredNames, slug, staleCitations } from "../scripts/check-links.ts";
+import { brokenLinks, declaredNames, fixLinks, slug, staleCitations } from "../scripts/check-links.ts";
 
 describe("documentation links", () => {
   it("every relative link and anchor in the repository's Markdown resolves", () => {
@@ -26,6 +26,37 @@ describe("documentation links", () => {
       [2, "a.md#nope"],
     ]);
     expect(slug("Diagnosis, marginal values, gear on rules (phase 2, 2026-11-16)")).toBe("diagnosis-marginal-values-gear-on-rules-phase-2-2026-11-16");
+  });
+
+  // Round 40 (the round-39-stages report point 1): a test heading's status in its slug broke the ready table's link.
+  it("refuses a heading's slug where the heading carries its own id, names the nearest anchor, and --fix rewrites both", () => {
+    const root = mkdtempSync(join(tmpdir(), "efsim-anchors-"));
+    mkdirSync(join(root, "docs"));
+    writeFileSync(join(root, "docs", "t.md"), ['### <a id="test-7"></a>7. Does X stack? (ready)', "", "### 8. Plain heading (done)", "", "## Other notes"].join("\n"));
+    writeFileSync(
+      join(root, "docs", "r.md"),
+      ["[a](t.md#test-7) [b](t.md#7-does-x-stack-ready)", "[c](t.md#7-does-x-stack-asked) [d](t.md#8-plain-heading-ready)", "[e](t.md#other-note)"].join("\n"),
+    );
+    const broken = brokenLinks(["docs/r.md"], root);
+    expect(broken.map((b) => [b.line, b.target])).toEqual([
+      [1, "t.md#7-does-x-stack-ready"],
+      [2, "t.md#7-does-x-stack-asked"],
+      [2, "t.md#8-plain-heading-ready"],
+      [3, "t.md#other-note"],
+    ]);
+    expect(broken[0]?.why).toContain("link #test-7");
+    expect(broken[1]?.why).toContain("nearest: #test-7");
+    expect(broken[3]?.why).toContain("nearest: #other-notes");
+    expect(fixLinks(broken, root)).toEqual([
+      "docs/r.md:1: #7-does-x-stack-ready → #test-7",
+      "docs/r.md:2: #7-does-x-stack-asked → #test-7",
+      "docs/r.md:2: #8-plain-heading-ready → #8-plain-heading-done",
+    ]);
+    expect(readFileSync(join(root, "docs", "r.md"), "utf8").split("\n").slice(0, 2)).toEqual([
+      "[a](t.md#test-7) [b](t.md#test-7)",
+      "[c](t.md#test-7) [d](t.md#8-plain-heading-done)",
+    ]);
+    expect(brokenLinks(["docs/r.md"], root).map((b) => b.target)).toEqual(["t.md#other-note"]);
   });
 });
 
