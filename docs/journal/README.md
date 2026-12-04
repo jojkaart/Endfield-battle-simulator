@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-04: Round 39 stages: Hard 18's shields from the enrage skill](2026-12-04-03-round-39-stages-hard-18-s-shields-from-the-enrage-skill.md)
 - [2026-12-04: Friction round 36, agent A: the lock's queue, the CLI split, the round's paperwork](2026-12-04-02-friction-round-36-agent-a-the-lock-s-queue-the-cli-split-the.md)
 - [2026-12-04: Friction round 36, agent B: log-check readers and placement records](2026-12-04-01-friction-round-36-agent-b-log-check-readers-and-placement.md)
 - [2026-12-03: Round 38 combo window element: the same-instant rule adopted, Tower 25's late combo pairs](2026-12-03-14-round-38-combo-window-element-the-same-instant-rule-adopted.md)

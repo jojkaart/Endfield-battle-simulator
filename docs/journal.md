@@ -4,9 +4,49 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 271 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 272 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-04: Round 39 stages: Hard 18's shields from the enrage skill
+
+**Goal (round 39, the stages agent, base 4283614):** Hard 18's shield windows from the newly fetched boss skills in
+place of 8915's fitted stageFactors; the boss rush's Rhodagn; Gloomwald's Rage's later phases.
+
+**Hard 18 (8915).** SkillData eny_0082_hsbear_skill06_hdg018 is the Skydrummer's enrage: over its frames 15–73
+buff_eny_0082_hsbear_skill06 scales every damage ×0.1 (ratio_damagetaken −0.9, the product zone) beside the calm
+shield buff_eny_0082_hsbear_hdg018_shield (×0.5 from the fight's start: the level's, no fetched file creates it); at
+frame 112 it finishes the calm shield and creates buff_eny_0082_hsbear_skill06_hdg018, whose ×0.2 shield holds
+5 + phase stacks + Vortices layers, each Arts Reaction or Physical Status on the boss taking one, or to the Stagger
+break; its end restarts the 30 s cooldown. packages/data stageRules.ts loadEnrageShields reads it into
+EnemyData.enrage (refusing another shape); engine stage.ts enrageWindows / enrageEnd give the windows and the count's
+end. A fixture's stageFactors entry may now name the skill (`from` the cast, `to` the enraged shield's end: the two
+moments the AI decides, aiconf_eny_0082_hsbear_hdg018 in neither source), expanded by packages/logs stage.ts
+stageFactorsOf, which stageFactorAt reads. 8915's three fitted windows became one entry: the cast at 37.267 s
+(bounded by its hits to (37.253, 37.280] s under the data's frames), the end at 86.768 s, which a test checks is the
+replay's 5th counted event after the switch (Si's Combustion 54.17 s, Wulfgard's 63.33, Arcane's Corrosions 81.57
+and 85.60, Liino's forced Electrification 86.77: 0 Vortices). Every hit takes the factor it took before: 669 of 777
+plain with the rule, the same with the fitted windows, 158 with none (damage +61.3% then, +1.1% with it). A
+simulation reads it too: an enemy action `enrage` (TimelineState.enrage, timeline/stagerules.ts enrageModifiers in
+damageOptions; a break recorded by dealPoise), gated on the scenario casting it, so no team run or replay moves.
+8f32 (Tower 7's variant) never enrages: its stage text says so, and its skill trades no shield.
+
+**The boss rush (lead 2).** Rhodagn's nine fetched buffs change no damage on either side (skill13_dungeon's team
+aura is MoveSpeed −0.5); his poise rules are buff_eny_0051_rodin_recoverpoise (below 70% HP a hit on an empty bar
+ends the Stagger) and SkillData eny_0051_rodin_changemodel (his second phase: the bar back to full), both of which the
+replay follows from the log's bars. The stage's errors stay the three fights' kit errors (e82d, 543f, 4e5e). In-game
+test 100: the snap is the phase-change move, timed by his AI; ready: does it come with his change of look.
+
+**Gloomwald's Rage (lead 3).** skill11 re-creates the number shield mid-fight (Hard 32: 8 or 16 stacks), AI-timed;
+none of the seven development fights shows one (scripts/probes/stages/bigents-gaps.ts: their stretches over 3 s are
+ultimates' stops). A simulation still deals the opening in full (`openingShield` unread there): not built.
+
+**Measured:** snapshots:update: "No log's verdicts moved" (every group unchanged, the hold-outs too); `measure
+--logs 8915` against 4283614: unchanged. team-ab: every team's own fight the same (identity). smoke: pass (742
+tests).
+
+**Problems:** the hold-outs gain nothing (the cast moment must be in the fixture, and no hold-out names it); the
+first schema draft's `oneOf` needed `type` and `properties` beside `required` for ajv's strict mode.
 
 ## 2026-12-04: Friction round 36, agent A: the lock's queue, the CLI split, the round's paperwork
 
@@ -423,50 +463,3 @@ engine timing, so no smoke or team-ab (simulations don't read landingpairs.ts).
 
 **Problems:** the test lock's queue (21 min before the measure ran); snapshots:update --from-measure refused once
 the pinning test was committed (friction report point 1), so a full run.
-
-## 2026-12-03: Round 37 (several targets): delayed and series twins, every twin counted
-
-**Goal** (the lead's brief, base main 7d6f560): the several-targets fights' log-only landings (7b54, 6339, f574, 9c6e,
-aff7, e2db). The base kind table (mean % of a fight's logged total): log-only "landing a teammate's hit's" 5.20%, "a
-landing the replay didn't land" 2.31%; the row's mean |damage error| 6.1%.
-
-**Ranked** (`zmdlogs totals --all --side log --several`): e2db 32.73 s 10.1% (no landing), 7b54 48.06 s 6.9%, 6339
-19.91 s 5.8%, f574 20.70 s 3.5 + 1.6%, f574 35.68 s 3.1%, aff7 22.47 s 2.9%, 9c6e 94.32 s 2.7% (teammate's hit's).
-
-**Done:**
-- **A delayed landing on the second target** (logcasts.ts placeWith `delayedAgain`, rule `later`): a used-up cast's
-  landing on a timer each target runs (KitHit.enemyDelay: the Power Shot's burst) logged again before another cast of
-  its operator, while an earlier landing of the cast was logged on more targets. e2db 32.60 / 32.73 s: the 32.33 s
-  Power Shot's arrow on both Heavy Rams, its burst killing one and 167,325 (the replay's value) on the other 0.13 s
-  later. e2db −10.3 → −2.2%.
-- **A series' twin by time** (placeWith `byTime`): where the next slot is the same kit hit (a field's ticks), the
-  value can't tell a twin from the next slot, so the alike-value condition (×1.25) is dropped there. 9c6e 54.63 /
-  54.95 s, Barrage Array ticks on two Wanderers (554 and 785) were four slots: the array's 18 ticks ran out two early
-  and its last two opened a combo 9.9 s inside its cooldown. 9c6e 4.8 → 4.4%.
-- **Killing twins** (enginecheck.ts fightTotals `killedThere`): a twin that killed its target counts at no more than
-  its capped value whatever its fit (it was only a kill of the matched hit's own uncapped value and crit).
-- **Every twin counted** (several-targets `targets` now; the gated count is `targets-gated`, the default until now):
-  the twins the gate left log-only were real landings on a second target whose state the replay's one enemy doesn't
-  hold (aff7 22.47 s and 9c6e 94.32 s: Typhoeus's burst ×1.17 and ×1.30 under the reading; f574 20.70 s, three slugs);
-  round 20's reason for the gate (7b54 15.80 s, a wrong pairing) is gone.
-- scripts/probes/typhoeus/power-shot-bursts.ts.
-
-**Measured** (against 7d6f560, every log): only the several-targets row moved; the hold-outs unchanged. The twin
-rules alone: |damage error| 6.1 → 4.6% (e2db, 9c6e better); with killing twins 5.1% (7b54 2.3 → 8.6%, an offset
-undone: its replay-only 6.8%, Si's 25.77 s Inksoul burst and Laevatain's ticks). The scoreboard (snapshots:update):
-Verified, Development, Hold-out and Earlier pending unchanged; "Several targets under one enemy id: fights 6 → 6,
-plain 81.7% → 81.8%, mismatch 8.0% → 7.9%, mean |damage error| 6.1% → 4.9%", 3 better, 2 worse (7b54 2.3 → 8.6%,
-9c6e 4.9 → 10.7%: offsets undone, 9c6e's 77.70 s replay-only Power Shot burst, 9.7%), better aff7 −3.1 → 1.8%, e2db
-plain 199 → 200, mismatch 16 → 15, −10.3 → −0.2%, f574 −15.7 → −7.8%; the shares "|matched| 2.37 → 2.58%,
-replay-only 4.70 → 4.62%, log-only 7.88 → 1.92%, one-sided 6 → 4" (against main after the stage and one-sided merges). All but the hold-outs: within ±5% 94 → 93, mean 1.6 → 1.5%.
-
-**Decisions:** the twins counted whatever their fit though the row's |damage error| would be lower gated (4.6%): a
-landing the log shows on a second target dealt damage there, and its reading is closer to that hit than nothing in
-every instance; what the gate hid is named (9c6e's 77.70 s burst, 7b54's replay-only). PlacedTwin keeps four rules:
-the delayed twin is a `later` (a projectile's or a timer's later landing). The stage's HP restoration after a kill
-(Hard 1, the lead's hint) moves no total: every logged hit is counted at its landing.
-
-**Ruled out:** Arcane's 77.46 s Nature bursts taking 9c6e's Power Shot burst away (17 of 20 arrows with a
-teammate's burst before hers keep hers: the probe). **Left** (docs/open-problems.md, the round-37 paragraph): 9c6e's
-Hunting Arrows on two targets (its 77.36 s shots ×0.74 the Power Shot reading, no burst logged), 6339's Fixed DMG
-Inksoul twin (5.8%), 7b54's 25.77 s Inksoul burst, aff7's and e2db's two Rams read as three and four targets.
