@@ -1,0 +1,31 @@
+target situation enemy (2026-12-04): the log check reads a twin's hit on another target with that target's statuses in
+its Situation's `enemy` too (its predicates), not only in its status modifiers.
+
+Base: ec39dc17a5c6d5ba40f000e243ae05074ed65e85
+
+What it does: enginecheck.ts atTargetSituation (round 42, the round-41-several-targets report point 2) replaces every
+per-target field of a landing's situation and modifierSituation wholesale, `enemy` included (the report's
+suggestion); the kept version swaps the statuses as modifiers only and leaves the situation's `enemy` the first
+target's, as atItsTarget did before round 42.
+
+Measured (`npm run measure -- --several-targets --variant-edits`, at ec39dc1's parent 7c7abd4, round 42 agent B):
+the six several-targets logs, every group unchanged, "No log's verdicts moved"; targets |error| 3.2 → 3.2%, one-sided
+the same.
+
+Why held back: a tooling round moves no number by rule, and a twin whose predicates read the other target's statuses
+is an accuracy change in principle (the hold-outs' several-targets logs weren't measured by --several-targets). What
+would make it work: a full measure (every log, the hold-outs' aggregates) in an accuracy round; it moved nothing on
+the development logs, so it is the uniform reading at no cost there.
+
+diff --git a/packages/logs/src/enginecheck.ts b/packages/logs/src/enginecheck.ts
+--- a/packages/logs/src/enginecheck.ts
++++ b/packages/logs/src/enginecheck.ts
+@@ -427,7 +427,7 @@ function atItsTarget(c: EngineCheck, landing: LandedHit, inputs: LandingInputs,
+  */
+ export function atTargetSituation(options: DamageOptions, there: TargetSituation, frame: number): DamageOptions {
+   const { enemy, ...fields } = there;
+-  const set = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) as Omit<TargetSituation, "enemy">;
++  const set = { ...(Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) as Omit<TargetSituation, "enemy">), ...(enemy ? { enemy } : {}) };
+   const out: { -readonly [K in keyof DamageOptions]: DamageOptions[K] } = enemy ? { ...options, modifiers: [...(options.modifiers ?? []).filter((m) => !isStatusModifier(m)), ...statusModifiers(enemy, frame)] } : { ...options };
+   if (Object.keys(set).length) {
+     if (out.situation) out.situation = { ...out.situation, ...set };

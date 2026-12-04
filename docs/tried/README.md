@@ -236,6 +236,9 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-04-probes-unlogged-rename.diff](2026-12-04-probes-unlogged-rename.diff): applied by the lead after the merge (round 40,
   agent B: scripts/ was agent A's): three probes' `m.cast.missed` as `m.cast.unlogged`, the rename of the
   round-39-several-targets report point 3; scripts/probes isn't typechecked, so the stale field reads as undefined.
+- [2026-12-04-target-situation-enemy.diff](2026-12-04-target-situation-enemy.diff): round 42 agent B, held back: a
+  twin's hit read with its own target's statuses in its Situation's `enemy` too (atTargetSituation); no verdict moved
+  on the six several-targets logs.
 - [2026-12-04-first-in-frame-forced.diff](2026-12-04-first-in-frame-forced.diff): round 41 several targets, lead 3:
   a forced reaction first in a frame's hits (schedule.ts FIRST_IN_FRAME `forced`, the flip probe's 11 of 14) in place
   of round 39's consumer; development plain 86.5 → 86.1%, 9 better / 13 worse (fc63 685 → 574), hold-out level.
