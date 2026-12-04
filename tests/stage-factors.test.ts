@@ -7,6 +7,7 @@ import { loadGameData } from "@efsim/data";
 import { devFixtures, fixtureData, hitRecords, logBuffReplay, stageFactorAt, stageFactorsOf, stageFight, stageModifiers, stageNote } from "@efsim/logs";
 import { createContext, enrageEnd, enrageModifiers, enrageWindows, framesOf, init, simulate, type Build, type EnemyData, type RotationAction, type TimelineResult, type TimelineScenario, type TimelineState } from "@efsim/engine";
 import { readLogFixture } from "@efsim/cli";
+import { enemyView } from "../packages/cli/src/enemyview.ts";
 
 const data = loadGameData();
 const c6d8 = readLogFixture(new URL("../fixtures/pending/zmdlogs-c6d80590f5ea.json", import.meta.url).pathname);
@@ -90,6 +91,8 @@ describe("a boss's enrage (round 39: Hard 18's Skydrummer, its shields from its 
     });
     // Tower 7's variant (8f32) never enrages: its stage says so, and its skill06_race007 trades no shield.
     expect(data.enemies["eny_0082_hsbear_race007"]?.enrage).toBeUndefined();
+    // `gamedata enemy` says so.
+    expect(enemyView(data, "eny_0082_hsbear_hdg018")).toMatch(/enrage \(modelled: stageRules.ts loadEnrageShields\): eny_0082_hsbear_skill06_hdg018;.*at frame 112/);
   });
 
   it("is the windows the data's frames give around the cast, the enraged one to the given end", () => {
