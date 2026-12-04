@@ -4,7 +4,7 @@
 // edits file is written with the Write tool, so its text never passes through a shell: backticks, `$`, quotes and
 // newlines are taken as they are.
 //
-// Usage: node scripts/edit.ts <edits file> [--dry-run]
+// Usage: node scripts/edit.ts <edits file> [--dry-run | --status]
 //
 // The edits file: a `@@@ <path>` line names the file (relative to the repository root, or absolute) for the blocks
 // after it; each block replaces one exact text with another:
@@ -35,6 +35,11 @@
 // An edits file never applied to the tree (round 35, the round-37-stage report point 2: a held-back change in another
 // agent's files): `npm run measure -- --variant-edits <file>` (or `--patch-edits <file>`) measures it as a diff over the
 // code measured, and `node scripts/tried.ts new <slug> --edits <file>` keeps it as a diff over HEAD (editsDiff).
+//
+// After a restart or a summary-continued session (round 40, the round-36-friction-b report point 3: which edits files
+// were applied took a diff read):
+//   --status   per block whether the tree has it: `applied` (its new text there, its old text gone or inside the
+//              new), `pending` (its old text there as it needs) or `neither`; nothing written (editStatus)
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -219,11 +224,42 @@ export function editsDiff(text: string, read: (path: string) => string | undefin
   }
 }
 
+/** What the tree holds of one block (editStatus). */
+export type BlockStatus = "applied" | "pending" | "neither";
+
+/**
+ * Each block's status against the files as they are (no block applied first): `applied` where its new text is there
+ * and its old one gone (or inside the new: an insertion after it), `pending` where its old text is there as the block
+ * needs (once; `all`: at least once), else `neither`. An `end` block or a created file: `applied` where the new text
+ * is there, else `pending` (a created file: where it doesn't exist yet). A deletion (empty new text) reads `applied`
+ * where the old text is gone.
+ */
+export function editStatus(files: readonly FileEdits[], read: (path: string) => string | undefined): { readonly path: string; readonly line: number; readonly status: BlockStatus }[] {
+  const out: { path: string; line: number; status: BlockStatus }[] = [];
+  for (const f of files) {
+    const s = read(f.path);
+    for (const b of f.blocks) {
+      let status: BlockStatus;
+      if (f.create || b.mode === "end") status = s !== undefined && s.includes(b.new) ? "applied" : f.create && s !== undefined ? "neither" : "pending";
+      else if (s === undefined) status = "neither";
+      else {
+        const [o, n] = [count(s, b.old), b.new === "" ? 0 : count(s, b.new)];
+        const hasNew = b.new === "" ? o === 0 : n > 0;
+        if (hasNew && (o === 0 || b.new.includes(b.old))) status = "applied";
+        else if (b.mode === "all" ? o > 0 : o === 1) status = "pending";
+        else status = "neither";
+      }
+      out.push({ path: f.path, line: b.line, status });
+    }
+  }
+  return out;
+}
+
 function main(argv: readonly string[]): number {
   const dry = argv.includes("--dry-run");
   const file = argv.find((a) => !a.startsWith("--"));
   if (!file) {
-    process.stderr.write("usage: node scripts/edit.ts <edits file> [--dry-run]   (the format: this script's header)\n");
+    process.stderr.write("usage: node scripts/edit.ts <edits file> [--dry-run | --status]   (the format: this script's header)\n");
     return 2;
   }
   const files = parseEdits(readFileSync(file, "utf8")).map((f) => ({ ...f, path: isAbsolute(f.path) ? f.path : join(ROOT, f.path) }));
@@ -231,8 +267,15 @@ function main(argv: readonly string[]): number {
     process.stderr.write(`edit: ${file} names no file ("@@@ <path>" lines)\n`);
     return 2;
   }
-  const { texts, errors } = applyEdits(files, (p) => (existsSync(p) ? readFileSync(p, "utf8") : undefined));
   const rel = (p: string) => relative(ROOT, p) || p;
+  if (argv.includes("--status")) {
+    const st = editStatus(files, (p) => (existsSync(p) ? readFileSync(p, "utf8") : undefined));
+    for (const s of st) process.stdout.write(`edit: ${rel(s.path)}: the block at line ${s.line}: ${s.status}\n`);
+    const n = (k: BlockStatus) => st.filter((s) => s.status === k).length;
+    process.stdout.write(`edit: ${file}: ${n("applied")} applied, ${n("pending")} pending, ${n("neither")} neither (nothing written)\n`);
+    return 0;
+  }
+  const { texts, errors } = applyEdits(files, (p) => (existsSync(p) ? readFileSync(p, "utf8") : undefined));
   if (errors.length) {
     for (const e of errors) process.stderr.write(`edit: ${e.replace(ROOT + "/", "")}\n`);
     process.stderr.write("edit: nothing written\n");

@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { editsAt, newSource, parseTried, refreshTried, setsDiff, splitTried, touches, touchingText, TRIED_DIR, triedBase, triedDiffs } from "../scripts/tried.ts";
+import { editsAt, newSource, parseTried, rebasedHeader, refreshFromCommits, refreshTried, setsDiff, splitTried, touches, touchingText, TRIED_DIR, triedBase, triedDiffs } from "../scripts/tried.ts";
 
 describe("scripts/tried.ts", () => {
   const diffs = triedDiffs();
@@ -68,6 +68,13 @@ describe("scripts/tried.ts", () => {
   });
 });
 
+describe("tried.ts rebasedHeader", () => {
+  it("sets a Base line, or adds one under the first line", () => {
+    expect(rebasedHeader("X (d): y.\n\nBase: abcdef1\n\nMore.\n", "1234567")).toBe("X (d): y.\n\nBase: 1234567\n\nMore.\n");
+    expect(rebasedHeader("X (d): y.\n\nMore.\n", "1234567")).toBe("X (d): y.\n\nBase: 1234567\n\nMore.\n");
+  });
+});
+
 // Round 21 (the tail-cut report point 2): a tried diff made again on the code as it is now, under the same header.
 describe("tried.ts refresh", () => {
   it("re-applies a diff whose lines moved, keeps its header, and names a file whose hunk conflicts", () => {
@@ -102,6 +109,18 @@ describe("tried.ts refresh", () => {
       const c = refreshTried(join(dir, "scratch/x.diff"), "HEAD", dir);
       expect(c.text).toBeNull();
       expect(c.conflicts).toEqual(["a.ts"]);
+      // Round 40 (the round-39-combo-hold report point 2): re-applied by hand and committed, then written back under
+      // its name from the commits, its header kept and its Base the commit before.
+      const conflictAt = git("rev-parse", "HEAD").trim();
+      writeFileSync(join(dir, "a.ts"), ["new 1", "new 2", ...lines.map((l, i) => (i === 20 ? "line 20 other tried" : l))].join("\n") + "\n");
+      writeFileSync(join(dir, "b.ts"), "not the diff's file\n");
+      git("add", "a.ts", "b.ts");
+      git("commit", "-q", "-m", "by hand");
+      const h = refreshFromCommits(join(dir, "scratch/x.diff"), "HEAD~1..HEAD", dir);
+      expect(splitTried(h.text).header).toBe(`A rule (2026-11-27): tried.\n\nBase: ${conflictAt}\n\n`);
+      expect(h.text).toMatch(/^\+line 20 other tried$/m);
+      expect(h.text).not.toMatch(/b\.ts/);
+      expect(() => refreshFromCommits(join(dir, "scratch/x.diff"), "HEAD..HEAD", dir)).toThrow(/is empty/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

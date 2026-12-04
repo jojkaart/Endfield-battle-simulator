@@ -1,108 +1,106 @@
-# Backlog after improvement round 36 (2026-12-04)
+# Backlog after improvement round 40 (2026-12-04)
 
-Task: the points of the reports round 36 read (docs/friction-done/2026-12-04-round-36.md lists them) that round 36
-didn't do. Round 36 ran as two agents (A: the lock's queue, scripts/, the CLI's structure, the paperwork; B: the log
-check's library, the placement and the data's stage rules) and closed every point of the six reports but one closed
-as is (the round-35-tools report point 2: the By-stage labels' read, 2.2 s); the backlog-after-round-35's point 1 is
-carried with its rest (the views still branches of zmdlogs.ts), and agent B's two measure points are new. The parked
-list and the Declined section are round 35's; the accuracy list lost Tower 19's shield stacks (round 38's opening
-shield, docs/open-problems.md) and gained agent B's three readings.
+Task: the points of the reports round 40 read (docs/friction-done/2026-12-04-round-40.md lists them) that round 40
+didn't do. Round 40 ran as two agents (A: measure, the answer cache, scripts/ and the paperwork; B: the CLI split,
+the replay's types and the stage readers) and closed every point of the six reports and the backlog after round 36,
+but one part: the round-39-several-targets report point 1's measure digest (B built `zmdlogs totals --parts`; the
+coordinator carried what measure should print). The two agents' own round-40 reports are carried whole (the
+coordinator: carried, not closed); agent A's point 2 and agent B's point 4 are one point here (the probes'
+checks). The parked list, the Declined section and the accuracy list are round 36's, none parked or closed this
+round.
 
 A branch that closes a point adds a line under it: "Closed by <branch>, <commit>: how".
 
-## 1. One CLI module for thirty subcommands
+## 1. measure's mixed-log digest names no counted part
 
-- **What happened:** every view of round 22 (and round 23's `replay --sp`, `clocks --fit / --json / --around`,
-  `totals --side`) meant three edits in packages/cli/src/commands/zmdlogs.ts: the usage string, the shared options
-  object (one namespace: `--side` already meant enemy|team in `ends` and now means log|replay in `totals`) and a
-  branch in one `run` function of about 900 lines.
-- **Cause:** the CLI's one-module-per-command rule stops at `zmdlogs`, which holds every log view; command.ts parses
-  one options object per command, so subcommands share it.
-- **Suggestion:** a `subcommands` field on command.ts's Command (each with its usage lines, options and run), cli.ts
-  picking the subcommand by the second positional and parsing with the global, the command's and the subcommand's
-  options; packages/cli/src/commands/zmdlogs/ with one module per subcommand; REPLAYING / NOT_REPLAYING from a field
-  of each; `zmdlogs which` reading the per-module usage. A move: the usage text and every subcommand's output the
-  same (tests/zmdlogs-cli.test.ts, `cli-ab.ts HEAD -- zmdlogs …` on a few views).
-- **Round 25:** the modules exist (zmdlogs/subcommand.ts: usage, options, `replaying`, run; zmdlogs/index.ts lists
-  them; zmdlogs.ts appends their usage, merges their options, an option declared unlike another's throwing at load,
-  and hands them the arguments with --assume, --operator, the selection and the cache flag read). `landings`,
-  `counterfactuals`, `record` and `cooldowns` live there. Left: the older views moved one per edit (their usage and
-  output the same), and a per-subcommand option parse in cli.ts so two views may give one name two types.
-- **Needs:** packages/cli/src/command.ts, packages/cli/src/cli.ts, packages/cli/src/commands/zmdlogs.ts (split),
-  packages/cli/src/which.ts, tests/zmdlogs-cli.test.ts.
-- **Why it helps:** a new view is one new file; options can't collide across subcommands silently.
-- **From:** docs/friction-done/2026-11-28-round-22-friction.md point 2; backlog after round 23, point 2; hit again by
-  round 24's own work (three views in the one module: `replay --windows`, `casts --passes`, `casts --event-lags
-  --against-holds`); backlog after round 24, point 1; docs/friction-done/2026-11-28-round-24-friction.md point 1 (the
-  older views' move); backlog after round 25, point 1;
-  docs/friction-done/2026-11-28-round-25-friction.md point 3 (the per-subcommand parse: `--kind` means three things);
-  hit again by round 27's own work (seven options added to zmdlogs' one options object; import's export file named
-  --export-file because screen's --export is a boolean); backlog after round 26, point 1; hit again by round 28's own work (four options added to zmdlogs' one options object: casts, edges, joins, skill-levels); backlog after round 27, point 1; hit again by round 29's own work (`--by-damage` and `gamedata`'s `--params` added to one options object each); backlog after round 28, point 1; docs/friction-done/2026-12-02-round-31-tangtang-last-rite-kay.md point 3 (a view's options and help: built in round 30; the per-subcommand parse is this point's); backlog after round 29, point 1; backlog after round 30, point 1; hit again by round 32's own work (casts --gaps and hits --at-breaks added to zmdlogs' one options object); backlog after round 31 point 1; hit again by round 33's own work (by-cast added to zmdlogs' one options object; round 33 moved buffs into a module); backlog after round 32 point 1; hit again by round 34 (zmdlogs replay --sp --summary: the usage string, the options object and a branch of zmdlogs.ts run); backlog after round 33, point 1; backlog after round 34, point 1; backlog after round 35, point 1.
-- **Round 27:** `candidates` is a module (zmdlogs/candidates.ts); `--kind` is now checked where it is a hit kind
-  (hitexport.ts HIT_RECORD_KINDS) and a skill kind (`instances`), beside `decisions`' line kinds, each by hand.
-- **Round 30:** `holds` is a module (zmdlogs/holds.ts, with `--against`); `efsim zmdlogs <view> --help` prints the
-  view's usage blocks (command.ts usageBlocks, commandHelp), an unknown option's refusal names the nearest options,
-  the view's first (subcommandOptions), and the "never read" warning names the views that take it (subcommandsWith):
-  all read from the usage text, so they work for the older views too. Left: the older views moved one per edit and
-  the per-subcommand option parse (one name, two types in two views).
-- **Round 31:** `decisions` is a module (zmdlogs/decisions.ts, with --why-kept, --kind, --counts: its usage text and
-  output the same, `cli-ab.ts 5746a94 -- zmdlogs decisions 6339` identical), and the new `targets` view one of its own;
-  `counts` and `why-kept` left zmdlogs' shared options object. Left: the older views moved one per edit and the
-  per-subcommand option parse.
-- **Round 32:** `raw` is a module (zmdlogs/raw.ts, with the new `--lanes`; its usage text and output the same), and the
-  new `kit-lanes` and `listing` views modules of their own; `buffs`, `events` and `lanes` left zmdlogs' shared options
-  object, `gaps` (casts) and `at-breaks` (hits) joined it. Left: the older views moved one per edit and the
-  per-subcommand option parse.
-- **Round 33:** `buffs` is a module (zmdlogs/buffs.ts, its usage and output the same, with the new reads/data
-  lines); `by-cast` (hits --layers) joined the shared options object. Left: the older views moved one per edit and
-  the per-subcommand option parse.
-- **Round 35:** the per-subcommand option parse is in (command.ts Command.subcommands, commandOptions(c, global,
-  sub); a module's view parses with zmdlogs' shared options and its own, subcommand.ts sharedOptions checking only
-  against the shared ones; another view's option is refused naming its owner), and `which`, `list`, `fit-build`,
-  `ends`, `followups`, `away` and `ramp` are modules, each placed in the usage where it stood (zmdlogs.ts usageOf:
-  `efsim zmdlogs --help` byte for byte the same) and its name kept in REPLAYING / NOT_REPLAYING (their order).
-  Left: the other views (stack, clock, clocks, census, cadence, worldtime, instances, control, lanes, stops,
-  placement, statuses, bursts, stagger, differences, groups, boundaries, assumed, offsets, scales, find-scales,
-  refresh, reactions, check, import, screen, hits, timing, totals, replay, casts), a batch per round with the tools
-  docs/friction-done/2026-12-03-round-35-tools.md point 1 suggests (a usage cut and a per-option reader list).
-- **Round 36:** `scripts/zmdlogs-move.ts <view>` moves a view in one step (the usage cut where it stood, the options
-  only it reads, the helpers before its branch, the imports, zmdlogs/index.ts, docs/lead-families.json' views family;
-  `efsim zmdlogs --help` byte for byte, tsc and eslint checked; `--list`, `--options <view>`, `--dry-run`), and 22
-  views moved with it, one per commit, cli-ab at the commit before identical on each: hits, worldtime, clocks, stack,
-  clock, timing, stagger, stops, placement, statuses, bursts, differences, groups, boundaries, assumed, offsets,
-  screen, instances, control, lanes, cadence, census (the last five's shared branches split by hand first,
-  dd8be17). zmdlogs.ts is 417 lines. Left: casts and replay (one shared branch, agent B's this round), totals (moves
-  as it is), scales / find-scales (a conditional shared branch) and refresh / reactions / check / import (the run's
-  fallback): split each by hand, then the tool (docs/friction/2026-12-04-round-36-agent-a.md point 2 suggests a
-  `--split-shared`).
+- **What happened:** round 39's lead 2 left 9c6e "mixed" (damage +0.3 → +1.6% while its hits got better) and one
+  landing carried the whole move: Typhoeus's 94.32 s burst on T7, counted 115,862 against 89,125 logged. Round 40
+  built `zmdlogs totals <fixture> --parts` (the matched parts by |counted − logged|, per operator, then the largest),
+  but measure's digest of a mixed or worse log still prints no part, so the view is a second step per log.
+- **Cause:** measure's answers carry the totals' shares, not their parts (enginecheck.ts TotalPart).
+- **Suggestion:** per mixed or worse development log, measure prints the top three matched parts by |counted −
+  logged| (time, operator, skill, target, counted, logged), plain and variant side by side where a variant ran;
+  hold-outs get only their aggregate (the count of logs with a part over a threshold, no part named). The parts ride
+  in the worker's answer as a describing extra (tests/answer-cache.test.ts says whether ANSWER_FORMAT moves) or a
+  second pass over the moved logs, as `--hits`' rows do.
+- **Needs:** scripts/measure.ts, scripts/measure-worker.ts, tests/measure.test.ts, tests/holdout-blindness.test.ts.
+- **Why it helps:** "offset undone" is the usual reading of a mixed several-targets log (rounds 34, 36, 38, 39); the
+  digest names the landing the offset was without a view per log.
+- **From:** docs/friction-done/2026-12-04-round-39-several-targets.md point 1 (measure's digest of the parts; the
+  coordinator's spec, round 40).
 
-## 2. measure's one-sided kind table doesn't count the totals' leave-outs
+## 2. A kept answer from before a describing extra reads as "nothing to say"
 
-- **What happened:** round 36 added the totals' damage-only leave-out (enginecheck.ts totalsLeaveOuts,
-  TotalsComparison.leftOut per reason; its first producer replay assumption fight-opening's `damage` reading, 9d9b:
-  12 opening landings, 9,297 left out). `zmdlogs totals` prints it as a line of its own, but measure's "One-sided
-  landings by kind" table and its shares don't read it, so a variant under such a reading moves the totals with no
-  kind line saying where.
-- **Cause:** measure-worker.ts' shares predate TotalsComparison.leftOut.
-- **Suggestion:** the worker's shares carry leftOut per reason (a describing extra: tests/answer-cache.test.ts says
-  whether ANSWER_FORMAT moves) and measure's kind table prints it as a kind ("left out: <reason>"); development rows
-  by fight, hold-outs as the table's aggregates.
-- **Needs:** scripts/measure.ts, scripts/measure-worker.ts, tests/measure*.test.ts.
-- **Why it helps:** a leave-out reading's measure says how much it left out, beside what moved.
-- **From:** round 36 agent B's work (436a8c8, the coordinator's list for the new backlog).
+- **What happened:** after the whiff and leave-out shares went into measure-worker.ts (a describing extra: no
+  ANSWER_FORMAT bump, WORKER_BLOB updated), `npm run measure -- --logs 9d9b --variant fight-opening=damage` printed
+  neither line: every answer was kept from earlier runs, which carry no `whiff` or `leftOut` field, and the printers
+  skip a missing field like an empty one. About ten minutes reading the printers for a bug before `--fresh`.
+- **Cause:** a kept answer doesn't say which extras its worker computed, so a printer can't tell "computed, none" from
+  "not computed".
+- **Suggestion:** the answer records its worker's WORKER_BLOB (or its extras' names); a printer whose field is absent
+  from kept answers prints one line, "n answers predate <extra>: --fresh for it", instead of nothing.
+- **Needs:** scripts/measure-worker.ts, scripts/answer-cache.ts, scripts/measure.ts.
+- **Why it helps:** every describing extra is checked once by the agent who adds it; a silent line looks like a bug.
+- **From:** docs/friction-done/2026-12-04-round-40-friction-a.md point 1.
 
-## 3. measure has no whiff share for the hold-outs
+## 3. cli-ab can't compare a refusal: a command failing at the ref is skipped
 
-- **What happened:** round 36's whiff verdict (onesided.ts OneSided.own: a replay-only row's own kit effects, `zmdlogs
-  totals --whiffs`) reads development logs one at a time; a change that turns replay-only landings into whiffs (or
-  back) shows on the hold-outs only as a moved total.
-- **Cause:** the whiff verdict is a view's, not a share measure's worker reports.
-- **Suggestion:** the worker's shares count the replay-only damage by own-effects verdict (whiff, landed, undecided)
-  and measure prints the development rows and the hold-outs' aggregate (a mean share and a count, never a log, a
-  cast or an operator: holdout-blindness.test.ts lists the printer).
-- **Needs:** scripts/measure.ts, scripts/measure-worker.ts, tests/holdout-blindness.test.ts.
-- **Why it helps:** a whiff rule's effect on the hold-outs is read before the merge, aggregate-only.
-- **From:** round 36 agent B's work (47a33f7, 1894283; the coordinator's list for the new backlog).
+- **What happened:** agent B's moves promised "`--help` and output byte for byte the same", refusals included.
+  `node scripts/cli-ab.ts a3b8288 -- zmdlogs scales db87` (and `zmdlogs foo`, `zmdlogs check`, `totals …
+  --frobnicate`) printed only "failed at a3b8288: efsim: …", so the battery said nothing about eight of thirty-four
+  commands; two scratch scripts compared stdout, stderr and status by hand (about 20 minutes).
+- **Cause:** cli-ab treated a non-zero exit at either side as an error of the run, not an output to compare.
+- **Suggestion:** compare a failing run like any other: the exit status and its error line on both sides.
+- **Round 40:** agent A's `cli-ab --allow-fail` (73f1a61, the round-36-agent-a report point 1, built beside B's
+  work and merged after B's report) does this: a failed side compares as its output and an `[exit <n>] <error>`
+  line, and the refusal without the flag names it. The next round checks it against B's commands and closes this as
+  "already so", or says what is left (stderr beyond the error line).
+- **Needs:** scripts/cli-ab.ts.
+- **Why it helps:** a move or an option-parsing refactor gets the same one-command check the outputs get.
+- **From:** docs/friction-done/2026-12-04-round-40-friction-b.md point 1.
+
+## 4. zmdlogs-move.ts runs over an uncommitted move
+
+- **What happened:** `node scripts/zmdlogs-move.ts replay` ran before the casts move was committed; both sat in one
+  tree against the one-view-per-commit rule, and splitting them took saving files to scratch/, a checkout, the casts
+  move again with `--no-check`, a diff and a restore (about 15 minutes; two later lint failures the same).
+- **Cause:** the tool checks `--help`, tsc and eslint, not whether the files it rewrites have changes of their own.
+- **Suggestion:** zmdlogs-move.ts (and `--split-shared`) refuse when commands/zmdlogs.ts, commands/zmdlogs/index.ts
+  or docs/lead-families.json differ from HEAD, naming the paths, `--dirty` to run anyway; the same guard in
+  scripts/split-module.ts.
+- **Needs:** scripts/zmdlogs-move.ts, scripts/split-module.ts.
+- **Why it helps:** each move stays its own commit, and a failed check is undone with a plain checkout.
+- **From:** docs/friction-done/2026-12-04-round-40-friction-b.md point 2.
+
+## 5. identity says "the same" while a unit test pins a changed event's shape
+
+- **What happened:** a new field on the engine's buffEnded event (`recordedFrom`) read as "a move" in identity and
+  passed the tests picked by name, but `npm run smoke` failed tests/timeline.test.ts's buff-end test (a toEqual on
+  the whole event): a 7-minute smoke run for a one-line fixture.
+- **Cause:** identity hashes replay records and compiled data, not the engine's event and state shapes.
+- **Suggestion:** after "Everything hashed is the same", identity.ts prints, when packages/engine/src changed: "engine
+  sources changed: unit tests pin event and state shapes identity doesn't hash; run node scripts/test-inputs.ts
+  --related <those files>", the files filled in.
+- **Needs:** scripts/identity.ts.
+- **Why it helps:** the next engine field gets its pinned tests run in seconds.
+- **From:** docs/friction-done/2026-12-04-round-40-friction-b.md point 3.
+
+## 6. The probes have no check: no typecheck, no lint
+
+- **What happened:** agent B's rename of ReplayedCast.missed to `unlogged` compiled, yet three probes still read
+  `m.cast.missed` (placement/combo-cooldowns.ts, cooldowns/combo-slack.ts, typhoeus/power-without-burst.ts) and
+  silently counted every cast; found by grep, fixed after the merge (810d153). Agent A's `npx eslint
+  scripts/probes/order/` was refused ("all of the files … are ignored"), and only `node scripts/typecheck-scratch.ts`
+  checked the order probes' edit, found by trying.
+- **Cause:** tsconfig's include has `scripts/*.ts`, not scripts/probes/, and eslint's config ignores them; nothing
+  says which check a probe gets, though docs cite probes for numbers.
+- **Suggestion:** `scripts/probes/**/*.ts` in tsconfig's include (or a second tsconfig that `npm run check` and
+  premerge run), the probes that no longer compile fixed; lint:changed typechecks a changed probe; scripts/probes/
+  README.md's header says so.
+- **Needs:** tsconfig.json, scripts/probes/, scripts/lint-changed.ts, scripts/probes/README.md.
+- **Why it helps:** a renamed field fails at the typecheck in every file that reads it; a cited probe can't change
+  its numbers silently.
+- **From:** docs/friction-done/2026-12-04-round-40-friction-b.md point 4; docs/friction-done/2026-12-04-round-40-friction-a.md point 2.
 
 ## Parked
 

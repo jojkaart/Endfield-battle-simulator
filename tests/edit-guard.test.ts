@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chained, commitMessageFile, refusal, refusalText, staleMessage } from "../scripts/bash-guard.ts";
 import { damagedDocs, damagedText } from "../scripts/check-links.ts";
-import { applyEdits, editsDiff, parseEdits } from "../scripts/edit.ts";
+import { applyEdits, editStatus, editsDiff, parseEdits } from "../scripts/edit.ts";
 import { editsArgs } from "../scripts/measure.ts";
 
 const B = "`";
@@ -63,6 +63,16 @@ describe("scripts/edit.ts", () => {
     const { errors } = applyEdits(files, () => "the old  line\ntwice\ntwice\n");
     expect(errors).toEqual([`a.md: the block at line 2 doesn't match (nearest: line 1: the old  line)`, `a.md: the block at line 7 matches 2 times (give more context, or "<<<<<<< all")`]);
     expect(applyEdits(parseEdits(["@@@ a.md", "<<<<<<< all", "twice", "=======", "once", ">>>>>>>"].join("\n")), () => "twice twice\n").texts.get("a.md")).toBe("once once\n");
+  });
+
+  // Round 40 (the round-36-friction-b report point 3): after a restart, which blocks the tree already has.
+  it("says per block whether the tree has it applied, pending or neither, writing nothing", () => {
+    const edits = parseEdits(["@@@ a.ts", "<<<<<<<", "const x = 1;", "=======", "const x = 2;", ">>>>>>>", "<<<<<<<", "f(a)", "=======", "f(a, b)", ">>>>>>>", "<<<<<<<", "gone", "=======", "here", ">>>>>>>", "<<<<<<< end", "// tail", "@@@ new b.ts", "<<<<<<<", "=======", "new file", ">>>>>>>"].join("\n"));
+    const files: Record<string, string> = { "a.ts": "const x = 2;\nf(a)\n// tail\n" };
+    expect(editStatus(edits, (p) => files[p]).map((s) => s.status)).toEqual(["applied", "pending", "neither", "applied", "pending"]);
+    files["a.ts"] = "const x = 1;\nf(a, b)\n";
+    files["b.ts"] = "new file\n";
+    expect(editStatus(edits, (p) => files[p]).map((s) => s.status)).toEqual(["pending", "applied", "neither", "pending", "applied"]);
   });
 
   it("refuses a malformed block", () => {

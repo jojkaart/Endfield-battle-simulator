@@ -76,3 +76,10 @@ STATE_KEY test and the stageFactors readers.
 - `traceReadings` made `casts --assume` honest in a few lines: the run lists the readings it read, so a reading the
   placement never reads is refused with a list of those it did, not run as a no-op.
 - identity.ts and team-ab.ts gave the "nothing moved" answer for the engine field in one background run each.
+
+## Outcome (round 40)
+
+- 1 (cli-ab can't compare a refusal: a command failing at the ref is skipped): carried (2026-12-04-backlog-after-round-40.md point 3; agent A's `--allow-fail`, 73f1a61, may close it)
+- 2 (zmdlogs-move.ts ran over an uncommitted move): carried (2026-12-04-backlog-after-round-40.md point 4)
+- 3 (identity "Everything hashed is the same" while a unit test pinned the changed event): carried (2026-12-04-backlog-after-round-40.md point 5)
+- 4 (A rename across the replay's types reaches probes no typecheck covers): carried (2026-12-04-backlog-after-round-40.md point 6)

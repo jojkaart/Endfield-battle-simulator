@@ -16,17 +16,17 @@ below ([review-2026-10.md](review-2026-10.md)).
   the design.md split (12–14, friction round 2); next the accuracy scoreboard (11),
   more open readings registered as kit assumptions (tests 101, 102, 108),
   and a cheaper basic-attack start for the rule driver (now most of a run).
-- **Friction rounds** ([friction/](friction/README.md)): rounds 1–36
-  done (round 36, 2026-12-04, two agents: premerge and snapshots:update
-  reuse a test file's pass by its inputs (scripts/test-inputs.ts),
-  team-ab's short seeds, `measure --explain-worse`, scripts/zmdlogs-move.ts
-  and 22 more zmdlogs views in modules, `hits --against`'s replay-only
-  part, the families as docs/lead-families.json; B: `totals --whiffs`,
-  `targets --carriers`, the placement's hold readings, the totals'
-  leave-out, the check value's accessor, `replay --windows --json`); the backlog
-  ([2026-12-04-backlog-after-round-36.md](friction/2026-12-04-backlog-after-round-36.md):
-  the last zmdlogs views into modules, measure's leave-out kinds and a
-  hold-out whiff share; its
+- **Friction rounds** ([friction/](friction/README.md)): rounds up to 40
+  done (round 40, 2026-12-04, two agents: A: measure's `--hits` rows a
+  second pass over the cache's plain answers, its whiff and leave-out
+  lines, `cli-ab --allow-fail / --ignore-times`, `test-inputs --merge`,
+  `tried.ts refresh --commits`, `edit.ts --status`, `#test-N` anchors;
+  B: every zmdlogs view a module, `totals --parts`, `casts --assume`,
+  missed → unlogged, every stageFactors reader through stage.ts); the backlog
+  ([2026-12-04-backlog-after-round-40.md](friction/2026-12-04-backlog-after-round-40.md):
+  measure's top counted parts per mixed log, kept answers that predate an
+  extra, zmdlogs-move's dirty guard, identity's engine-sources line, the
+  probes' typecheck; its
   accuracy list round 25's
   and chance triggers from the log, a kept cast's pending jumps: the casts made before their cooldown (26) and the logged
   crits no landing takes (1027; done 2026-11-28: a landing takes its

@@ -10,6 +10,8 @@
 //   - the job: its kind and options (hits, factors), the kind's own format (measure-format.ts JOB_FORMATS, round 33:
 //     one kind reworked keeps the others' answers), the fixture file's content, the readings (--assume, a variant's).
 // The replay is deterministic in these (scripts/identity.ts rests on it), so a kept answer is the run's exact result.
+// A hits job is keyed apart from the plain one, so measure --hits measures every log plain first and the moved logs'
+// hits jobs after (measure.ts hitsPass; round 40, the round-39-combo-hold report point 1): a plain base run serves it.
 // Kept under the main checkout's node_modules/.cache/efsim/measure-answers/<code key>/<job key>.json, shared by every
 // worktree; file names are hashes, so a listing names no log (a hold-out's entry is kept like the others, its key
 // inside the file only, never printed). The CACHE_KEEP most recently used code keys are kept. EFSIM_NO_ANSWER_CACHE=1

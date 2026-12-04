@@ -3,7 +3,12 @@
 // replay's order, what each kit hit applies (KitHit.applies: an infliction, a consumption, a forced reaction), the hit
 // kinds (a projectile: a `projhit` key; a trigger's landing: no cast), the operator ids and team slots, the logged ms
 // of each, and the log's Stagger bars' order (castassembly.ts batchOrder) where they give one. A frame counts only
-// where two operators' landings have applications and the log puts both at one ms (or one of them is unpinned).
+// where two operators' landings act there and the log puts both at one ms (or one of them is unpinned). A landing
+// acts where its kit hit applies something, or where the replay's status record (BuffReplay.reactions, as `zmdlogs
+// statuses` prints it) names its operator at that frame: a consumption a trigger action makes, an infliction of a
+// conditional element (improvement round 40, the round-39-several-targets report point 4: fc63 84.13 s, Typhoeus's
+// Power Shot consuming against Arcane's ultimate array, was missed: the shot's consumption is its trigger's, no kit
+// `applies`). Such a landing's applications read `recorded <kind> <element|status>`.
 // Run (a replay per log, a few minutes):
 // node scripts/with-lock.ts --name batch-interactions node scripts/probes/order/batch-interactions.ts [--ids a,b] [--json]
 import { loadGameData } from "@efsim/data";
@@ -34,6 +39,18 @@ function appliesOf(kit: unknown): Map<string, string[]> {
   return out;
 }
 
+/** The replay's status record per frame and operator, as words (`recorded consumed natural`, `recorded physical lift`). */
+function recordedByFrame(reactions: readonly { readonly kind: string; readonly frame: number; readonly operator: string; readonly element?: string; readonly status?: string }[]): Map<number, Map<string, string[]>> {
+  const out = new Map<number, Map<string, string[]>>();
+  for (const e of reactions) {
+    const m = out.get(e.frame) ?? new Map<string, string[]>();
+    const words = `recorded ${e.kind}${e.element ? ` ${e.element}` : ""}${e.status ? ` ${e.status}` : ""}`;
+    m.set(e.operator, [...new Set([...(m.get(e.operator) ?? []), words])]);
+    out.set(e.frame, m);
+  }
+  return out;
+}
+
 let frames = 0;
 for (const { short, fx } of devFixtures(ids ? { ids } : {})) {
   if (fx.severalTargets) continue;
@@ -43,8 +60,14 @@ for (const { short, fx } of devFixtures(ids ? { ids } : {})) {
   const applies = new Map(fx.team.map((b) => [b.operator, appliesOf(effectiveKit(data, b))]));
   const byFrame = new Map<number, typeof r.hits>();
   for (const h of r.hits) if (!h.skillId.startsWith("reaction:")) byFrame.set(h.frame, [...(byFrame.get(h.frame) ?? []), h]);
+  const recorded = recordedByFrame(r.reactions);
   for (const [frame, hs] of byFrame) {
-    const acting = hs.map((h) => ({ h, a: applies.get(h.operator)?.get(`${h.skillId}|${h.hitId}`) ?? applies.get(h.operator)?.get(h.hitId) ?? [] })).filter((x) => x.a.length > 0);
+    const rec = recorded.get(frame);
+    const kitApplies = (h: (typeof hs)[number]) => applies.get(h.operator)?.get(`${h.skillId}|${h.hitId}`) ?? applies.get(h.operator)?.get(h.hitId) ?? [];
+    const withKit = new Set(hs.filter((h) => kitApplies(h).length > 0).map((h) => h.operator));
+    const acting = hs
+      .map((h) => ({ h, a: kitApplies(h).length > 0 ? kitApplies(h) : withKit.has(h.operator) ? [] : (rec?.get(h.operator) ?? []) }))
+      .filter((x) => x.a.length > 0);
     if (new Set(acting.map((x) => x.h.operator)).size < 2) continue;
     const logged = acting.map((x) => (x.h.ref !== undefined ? fx.hits[Number(x.h.ref)] : undefined));
     const ms = new Set(logged.filter((x) => x !== undefined).map((x) => x.t));

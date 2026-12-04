@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { changedFunctions, declaredIn, FAMILIES, FAMILY_DIRS, NO_FAMILY, withFamilyMembers, familyCounts, isCode, leadFiles, parseSplit, splitSpans, unclaimedFiles, unheldFamilyFiles } from "../scripts/lead-files.ts";
+import { changedFunctions, declaredIn, FAMILIES, FAMILY_DIRS, NO_FAMILY, withDefaults, withFamilyMembers, familyCounts, isCode, leadFiles, parseSplit, splitSpans, unclaimedFiles, unheldFamilyFiles } from "../scripts/lead-files.ts";
 import { ROOT } from "./logverdicts.ts";
 
 describe("lead-files", () => {
@@ -31,6 +31,15 @@ describe("lead-files", () => {
     const listed = new Set([...Object.values(FAMILIES).flat(), ...Object.keys(NO_FAMILY)]);
     for (const dir of FAMILY_DIRS) for (const f of readdirSync(join(ROOT, dir)).filter((x) => x.endsWith(".ts"))) expect(listed.has(`${dir}/${f}`), `${dir}/${f}: add it to a family of docs/lead-families.json (or noFamily with why)`).toBe(true);
     expect(FAMILIES["placement"]).toContain("packages/logs/src/ultimateevent.ts");
+  });
+
+  // Round 40 (the round-36-friction-b report point 1): a new module in an agent's own package needs no line in the
+  // families' file, which a brief may give another agent.
+  it("puts a file no family lists into its directory's first matching default family", () => {
+    const data = { families: { views: ["p/src/a.ts"], check: ["p/src/b.ts"] }, noFamily: { "p/src/index.ts": "exports" }, defaults: [{ dir: "p/src", name: "check", family: "check" }, { dir: "p/src", family: "views" }] };
+    const got = withDefaults(data, ["p/src/a.ts", "p/src/index.ts", "p/src/newcheck.ts", "p/src/owneffects.ts", "p/src/sub/deep.ts", "q/x.ts"]);
+    expect(got.families).toEqual({ views: ["p/src/a.ts", "p/src/owneffects.ts"], check: ["p/src/b.ts", "p/src/newcheck.ts"] });
+    expect(got.defaulted).toEqual(["p/src/newcheck.ts", "p/src/owneffects.ts"]);
   });
 
   it("adds a split's new files to the families of its source (split-module.ts)", () => {

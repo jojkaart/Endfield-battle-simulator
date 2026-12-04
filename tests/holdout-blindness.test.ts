@@ -72,6 +72,15 @@ const PRINTERS: Record<string, (c: { before: Snapshots; after: Snapshots }) => u
   },
   sharesLines: (c) => measure.sharesLines(shares(c.after), split, shares(c.before)),
   kindLines: (c) => measure.kindLines(shares(c.after), split, shares(c.before)),
+  // Round 40 (the backlog-after-round-36 points 2 and 3): the whiff verdicts and the leave-outs, every fight with them.
+  whiffLines: (c) => {
+    const w = (s: Snapshots, n: number) => new Map([...shares(s)].map(([k, x]) => [k, { ...x, whiff: { landed: { n, share: n / 2 }, whiff: { n: 1, share: JSON.stringify(s.pending[k]).length / 100 }, undecided: { n: 0, share: 0 } } }]));
+    return measure.whiffLines(w(c.after, 3), split, w(c.before, 2), "base");
+  },
+  leftOutLines: (c) => {
+    const l = (s: Snapshots) => new Map([...shares(s)].map(([k, x]) => [k, { ...x, leftOut: [{ reason: "opening", landings: 2, share: JSON.stringify(s.pending[k]).length / 100 }] }]));
+    return measure.leftOutLines(l(c.after), split, l(c.before), "base");
+  },
   // Round 23: the SP shortfall's keys, each log short by its plain count (the hold-out's moves with it).
   spShortLines: (c) => {
     const sp = (s: Snapshots) => snap(Object.fromEntries(Object.entries(s.pending).map(([k, x]) => [k, { ...x, totals: { ...x["totals"], "sp short": x["chr_0001_x"]?.["plain"] ?? 0, "sp short casts": 1 } }])));
@@ -116,7 +125,7 @@ const NOT_PRINTERS: Record<string, string> = {
   snapshotsAt: "reads a ref", stageLabels: "the development logs' stages from their fixtures (a hold-out never opened: isHoldoutKey; render and stageAggregates leave a labelled one out too)", isDescribingKey: "a boolean", pairKey: "a key", isHoldoutKey: "the test itself",
   logKeys: "keys for the caller, which filters them", interactLines: "development keys from moved.json (MovedRecord.moved: the hold-outs as a count)",
   isHoldoutOmittedKey: "a boolean", withoutHoldoutOmitted: "a totals record", holdoutEntry: "an entry",
-  selectLogs: "refuses a hold-out", measureOptions: "options", decisionLines: "kinds and counts, no key", isSetEntry: "a boolean", isPatchEntry: "a boolean", plainReuse: "a reuse verdict: folders, never a log", movedCount: "a count", variantUndoNote: "two counts in words, no key", smallMeasure: "options in words, no key", kitReach: "kit names from a diff", teamReaches: "a boolean", readingReachLine: "assumption ids and counts, no key", decidedIn: "a boolean", decidedReachLine: "decision kinds and counts, no key", keptMeasure: "counts of answers in words, no key", measureLabel: "options in words, no key",
+  selectLogs: "refuses a hold-out", measureOptions: "options", decisionLines: "kinds and counts, no key", isSetEntry: "a boolean", isPatchEntry: "a boolean", plainReuse: "a reuse verdict: folders, never a log", movedCount: "a count", variantUndoNote: "two counts in words, no key", smallMeasure: "options in words, no key", kitReach: "kit names from a diff", teamReaches: "a boolean", readingReachLine: "assumption ids and counts, no key", decidedIn: "a boolean", decidedReachLine: "decision kinds and counts, no key", keptMeasure: "counts of answers in words, no key", cacheCoverageLine: "counts of kept answers per tree, no key", measureLabel: "options in words, no key",
   parseSet: "a constant", editsArgs: "options and a diff's path", applySets: "a source", replacementDiff: "a diff", combinedPatch: "a diff", setsProblem: "a constant's problem",
   diffHunks: "a diff", hunkParts: "a diff", readingsProblem: "an assumption's problem", defaultReference: "a commit", referenceNote: "a commit",
   splitGroups: "files", exportedNames: "names", importedNames: "names", importLinks: "files", negativeControl: "the verified logs' counts",

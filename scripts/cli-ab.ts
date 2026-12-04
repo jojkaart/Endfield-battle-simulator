@@ -4,7 +4,14 @@
 // worktree under scratch/at/ (scripts/at-commit.ts: its own packages linked), this tree from here.
 //
 // Usage:
-//   node scripts/cli-ab.ts <ref> [--key <regex>] [--all] [--raw] -- <efsim args…>
+//   node scripts/cli-ab.ts <ref> [--key <regex>] [--all] [--raw] [--allow-fail] [--ignore-times] [--ignore <regex>]… -- <efsim args…>
+//     --allow-fail: a side that exits non-zero compares as its output and a last line `[exit <n>] <its error>` (the
+//     stderr's `efsim:` line, else its last), so a refusal's wording is compared as output (round 40, the
+//     round-36-agent-a report point 1: a view moved without its required arguments failed on both sides and nothing
+//     was compared); without it a failed side stops the run. --ignore <regex> (repeatable): each match replaced by
+//     `<ignored>` on both sides before comparing; --ignore-times: the run-time forms views print (RUN_TIME_PATTERNS:
+//     "1 log(s), 1.5 s", "in 12 s", "(3 s)", "secondsTaken"), never a game time ("82.4 s"); the count of the matches
+//     replaced is said.
 //   node scripts/cli-ab.ts <ref> --holds <fixture>    zmdlogs holds <fixture> --verbose, keyed by unit, bound and
 //                                                     dropped bound: the bounds added and removed, each unit's and
 //                                                     each bound's placement before and after, the bounds that pin
@@ -54,6 +61,33 @@ import { printHelp } from "./usage.ts";
 export { HOLDS_KEY, outputDiff };
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+/**
+ * The run-time forms views print (--ignore-times): a log count's seconds (`zmdlogs timing`: "1 log(s), 1.5 s"), "in
+ * <n> s", a bare parenthesised "(<n> s)" and a JSON `secondsTaken`; a game time ("82.4 s" after a word) is never one.
+ */
+export const RUN_TIME_PATTERNS: readonly RegExp[] = [/(?<=\blog\(s\), )\d+(?:\.\d+)? s\b/g, /(?<=\bin )\d+(?:\.\d+)? s\b/g, /(?<=\()\d+(?:\.\d+)? s(?=\))/g, /(?<="secondsTaken":)[0-9.e+-]+/g];
+
+/** Each match of the patterns replaced by `<ignored>` (cli-ab --ignore, --ignore-times), and how many were. */
+export function withIgnored(output: string, patterns: readonly RegExp[]): { readonly text: string; readonly n: number } {
+  let n = 0;
+  let text = output;
+  for (const p of patterns)
+    text = text.replace(new RegExp(p.source, p.flags.includes("g") ? p.flags : `${p.flags}g`), () => {
+      n++;
+      return "<ignored>";
+    });
+  return { text, n };
+}
+
+/** A side's output for comparing: stdout, and with --allow-fail a failed run's `[exit <n>] <error>` line (its stderr's `efsim:` line, else its last). */
+export function sideText(r: { readonly status: number | null; readonly stdout: string; readonly stderr: string }): string {
+  const out = r.stdout.replace(/\n$/, "");
+  if (r.status === 0) return out;
+  const lines = r.stderr.split("\n").map((l) => l.trimEnd()).filter(Boolean);
+  const error = lines.find((l) => l.startsWith("efsim:")) ?? lines.at(-1) ?? "";
+  return `${out ? `${out}\n` : ""}[exit ${r.status ?? "signal"}] ${error}`;
+}
 
 /** An output of the other side with its worktree's root read as this checkout's (a path it prints compares as this side's). */
 export function withRoot(output: string, from: string, to: string): string {
@@ -314,7 +348,7 @@ function main(argv: string[]): number {
     efsim = ["zmdlogs", "hits", hitsZones, "--json", ...(assume !== undefined ? ["--assume", assume] : [])];
   }
   if (!ref || ref.startsWith("--") || (efsim.length === 0 && !placement)) {
-    process.stderr.write("usage: node scripts/cli-ab.ts <ref> [--key <regex>] [--all] [--raw] [--patch <diff>] -- <efsim args…> | <ref> [--patch <diff>] --holds <fixture> | <ref> --placement [<fixture id>…] [--operator <name>] [--summary] | <ref> [--patch <diff>] --hits-zones <fixture> [--assume <id>=<r>]\n");
+    process.stderr.write("usage: node scripts/cli-ab.ts <ref> [--key <regex>] [--all] [--raw] [--allow-fail] [--ignore-times] [--ignore <regex>]… [--patch <diff>] -- <efsim args…> | <ref> [--patch <diff>] --holds <fixture> | <ref> --placement [<fixture id>…] [--operator <name>] [--summary] | <ref> [--patch <diff>] --hits-zones <fixture> [--assume <id>=<r>]\n");
     return 2;
   }
   const short = spawnSync("git", ["rev-parse", "--short=9", "--verify", `${ref}^{commit}`], { cwd: ROOT, encoding: "utf8" });
@@ -343,13 +377,18 @@ function main(argv: string[]): number {
     for (const l of placementOutputsDiff(was, now.stdout, { summary: own.includes("--summary"), ...(operator !== undefined ? { operator } : {}) })) process.stdout.write(l + "\n");
     return 0;
   }
+  const allowFail = own.includes("--allow-fail");
   const run = (root: string) => {
     const r = spawnSync(process.execPath, [join(root, "packages/cli/src/main.ts"), ...efsim], { cwd: root, encoding: "utf8", maxBuffer: 256 << 20 });
-    if (r.status !== 0) throw new Error(`cli-ab: efsim ${efsim.join(" ")} failed at ${root === ROOT ? "this tree" : ref}: ${(r.stderr || r.stdout).trim().split("\n").slice(-5).join("\n")}`);
-    return r.stdout.replace(/\n$/, "");
+    if (r.status !== 0 && !allowFail) throw new Error(`cli-ab: efsim ${efsim.join(" ")} failed at ${root === ROOT ? "this tree" : ref}: ${(r.stderr || r.stdout).trim().split("\n").slice(-5).join("\n")}\n(--allow-fail compares a refusal: the exit status and its error line)`);
+    return sideText(r);
   };
-  const [was, now] = [own.includes("--raw") ? run(tree) : withRoot(run(tree), tree, ROOT), run(ROOT)];
+  const ignore = [...own.flatMap((a, i) => (a === "--ignore" && own[i + 1] !== undefined ? [new RegExp(own[i + 1] as string, "g")] : [])), ...(own.includes("--ignore-times") ? RUN_TIME_PATTERNS : [])];
+  const [rawWas, rawNow] = [own.includes("--raw") ? run(tree) : withRoot(run(tree), tree, ROOT), run(ROOT)];
+  const [ia, ib] = [withIgnored(rawWas, ignore), withIgnored(rawNow, ignore)];
+  const [was, now] = [ia.text, ib.text];
   const say = (l: string) => process.stdout.write(l + "\n");
+  if (ignore.length) say(`cli-ab: ${ia.n} match(es) at ${ref} and ${ib.n} here replaced by <ignored> (${ignore.map((p) => `/${p.source}/`).join(", ")})`);
   if (hitsZones !== undefined) {
     say(`cli-ab --hits-zones: efsim ${efsim.join(" ")}: ${ref} (${short.stdout.trim()}${patch !== undefined ? ` with ${patch}` : ""}) against this tree`);
     for (const l of hitsZonesDiff(was, now)) say(l);

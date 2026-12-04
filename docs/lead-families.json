@@ -1,5 +1,5 @@
 {
-  "about": "The families of files a brief names by a word (scripts/lead-files.ts --family <name>), and the files of its FAMILY_DIRS in none, with why. Data, not code (round 36, the round-35-friction-b report point 2): scripts/split-module.ts adds a split's new files to their source's families here, so a split outside scripts/ stays outside it; tests/lead-files.test.ts checks every file exists and every file of FAMILY_DIRS is listed.",
+  "about": "The families of files a brief names by a word (scripts/lead-files.ts --family <name>), and the files of its FAMILY_DIRS in none, with why. Data, not code (round 36, the round-35-friction-b report point 2): scripts/split-module.ts adds a split's new files to their source's families here, so a split outside scripts/ stays outside it; tests/lead-files.test.ts checks every file exists and every file of FAMILY_DIRS is in a family. A file no family lists falls into its directory's first matching `defaults` entry (round 40, the round-36-friction-b report point 1: a new module needs no line here; lead-files --family says which came by default).",
   "notes": {
     "replay": "Round 26 (the several-targets report point 2): the pairings, the logged choices and entity events, the targets.",
     "placement": "Round 32 (the round-33-typhoeus report point 3): ultimateevent.ts, split from castassembly.ts for logcasts.ts to read, sat in no family, so a brief's list missed it; placementwords.ts holds the placement records' lines.",
@@ -191,5 +191,20 @@
   "noFamily": {
     "packages/logs/src/index.ts": "the package's exports",
     "packages/logs/src/hitsworker.ts": "the worker threads' entry"
-  }
+  },
+  "defaults": [
+    {
+      "dir": "packages/logs/src",
+      "name": "check",
+      "family": "check"
+    },
+    {
+      "dir": "packages/logs/src",
+      "family": "views"
+    },
+    {
+      "dir": "packages/engine/src/timeline",
+      "family": "timeline"
+    }
+  ]
 }

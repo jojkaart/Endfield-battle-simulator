@@ -54,3 +54,9 @@ buffs and poise rules. Lead 3: Gloomwald's Rage's later phases.
   queue: a one-log change's answer at once.
 - The stage-rule pattern (stageRules.ts loaders with StageLoad.notRead, EnemyData fields, `gamedata enemy` lines)
   made the enrage a copy of the break phases' shape.
+
+## Outcome (round 40)
+
+- 1 (A heading's status text is its anchor: editing a test's status broke a link): done (0d54fbf): agent A. docs/in-game-tests.md's 120 test headings carry `<a id="test-N"></a>` and its links use them (no test's text changed); check-links refuses a link by the slug of a heading with its own id, names the nearest anchor for a missing one, and `--fix` rewrites both.
+- 2 (A TimelineState key needs planning/search.ts STATE_KEY: said only by the typecheck): done (c0fdc38): agent B. TimelineState's doc names STATE_KEY; tests/state-key.test.ts names a field without a rule.
+- 3 (A stageFactors entry of a second shape: every reader typed `.factor` directly): done (e051ec2): agent B. Every reader through stage.ts (stageSkillEntries for the raw entries); tests/stage-factor-readers.test.ts refuses another read.

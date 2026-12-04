@@ -148,6 +148,18 @@ export interface Shares {
   readonly logOnly: number;
   /** The one-sided landings by kind (TotalsShares.kinds, where the commit's code has them): never their operators or keys. */
   readonly kinds?: readonly ShareKind[];
+  /**
+   * The replay-only rows by the owner's whiff verdict (onesided.ts whiffShares over the totals' one-sided rows, where the
+   * commit's code has them; round 40, the backlog-after-round-36 point 3): count and share (% of the logged total) per
+   * verdict. measure prints the hold-outs' means only.
+   */
+  readonly whiff?: Readonly<Record<"landed" | "whiff" | "undecided", { readonly n: number; readonly share: number }>>;
+  /**
+   * The replay-only landings the totals left out by their damage alone (TotalsComparison.leftOut, totalsLeaveOuts: a
+   * reading such as fight-opening `damage`), per reason: landings and share (% of the logged total); absent where none
+   * (every fight under the default readings) or the commit's code has none (round 40, the backlog-after-round-36 point 2).
+   */
+  readonly leftOut?: readonly { readonly reason: string; readonly landings: number; readonly share: number }[];
 }
 /** One kind of one-sided landings' share of a fight's logged total (packages/logs onesided.ts KindShare, as measure reads it). */
 export interface ShareKind {
@@ -306,7 +318,11 @@ function sharesOf(fx: any, own: any, replay: any, byHit: any, verdicts: any): Sh
     error: x.error, matched: x.matched, replayOnly: x.replayOnly, logOnly: x.logOnly,
     ...(Array.isArray(x.kinds) ? { kinds: (x.kinds as any[]).map((k): ShareKind => ({ context: k.context, nature: k.nature, skill: k.skill, replay: k.replay, log: k.log })) } : {}),
   });
-  if (own?.shares) return pick(own.shares);
+  if (own?.shares) {
+    const whiff = typeof logs.whiffShares === "function" && Array.isArray(own.oneSided) ? logs.whiffShares(own.oneSided, own.shares.logged) : undefined;
+    const leftOut = leftOutOf(fx, own, replay, byHit, verdicts);
+    return { ...pick(own.shares), ...(whiff ? { whiff: { landed: { ...whiff.landed }, whiff: { ...whiff.whiff }, undecided: { ...whiff.undecided } } } : {}), ...(leftOut?.length ? { leftOut } : {}) };
+  }
   const t = logs.engineReport(data, fx, replay, byHit, verdicts).totals;
   if (!t?.parts) return undefined;
   const L = t.logged.damage as number;
@@ -322,6 +338,18 @@ function sharesOf(fx: any, own: any, replay: any, byHit: any, verdicts: any): Sh
   const logOnly = -(fx.hits as any[]).filter((h) => !counted.has(h)).reduce((a, h) => a + h.value, 0);
   const pct = (x: number) => (L === 0 ? 0 : (100 * x) / L);
   return pick({ error: pct(t.simulated.damage - L), matched: pct(matched), replayOnly: pct(replayOnly), logOnly: pct(logOnly) });
+}
+
+/**
+ * The totals' damage-only leave-outs (Shares.leftOut), read from the engine report only where the readings make any
+ * (totalsLeaveOuts: none under the default readings, so no run pays for a second report); undefined where the commit's
+ * code has none.
+ */
+function leftOutOf(fx: any, own: any, replay: any, byHit: any, verdicts: any): Shares["leftOut"] {
+  if (typeof logs.totalsLeaveOuts !== "function" || !logs.totalsLeaveOuts(fx, under?.assume).length) return undefined;
+  const t = logs.engineReport(data, fx, replay, byHit, verdicts).totals;
+  const L = own.shares.logged as number;
+  return ((t?.leftOut ?? []) as { reason: string; landings: number; damage: number }[]).map((x) => ({ reason: x.reason, landings: x.landings, share: L ? (100 * x.damage) / L : 0 }));
 }
 
 /** A hit's primary reading's modifiers (HitRow), or null where the tree's code lacks the calls or the hit has no landing. */
