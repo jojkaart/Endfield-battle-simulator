@@ -354,7 +354,9 @@ below ([review-2026-10.md](review-2026-10.md)).
 - **Replay-only and log-only trigger landings** (round 37, open-problems "Replay-only and log-only trigger
   landings"): a trigger's series paired in order ("no landing" development 0.37 → 0.31%, hold-out 0.81 → 0.76%);
   round 38: Si's combo starts are 8 frames late (her slashes batched in her slow-down), the fix held back
-  (docs/tried/2026-12-03-si-batched-combo-starts.diff) until the world's hold at her combo fits (db87's Laevatain,
-  6a02's Corrosion: a Si-only curve next); then Kay's combo stops' twins, Arcane's lasers beside Si's and Ardelia's.
+  (docs/tried/2026-12-03-si-batched-combo-starts.diff); round 39: no hold of Si's own (her teammates run as late
+  after her combo as after any), db87 wants the operators' excess hold, which as a global reading (`6f`) costs more;
+  next which casts that excess holds, then the rule again; Kay's combo stops' twins, Arcane's lasers beside Si's and
+  Ardelia's. Liino's beats behind Typhoeus: no clock (round 39), the reach.
 - **Standing lists** (details): log check leads, kit values from the data,
   engine, food, process.
