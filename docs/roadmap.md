@@ -21,6 +21,9 @@ only where it hides such a mechanism.
   "Time gates" line; the chain windows match the logs; next Laevatain's
   combo lock (gaps of 45 frames against its 57), Si's Final Stroke's
   empty window, the unread startCdFrame (open-problems "Time gates").
+- **Resources** (round 43, 2026-12-04: `zmdlogs resources`, measure's energy line; Arcane's bar after her
+  second ultimate fixed): next the Si boss's revival (3f78, 4a64 short team-wide; its files not fetched) and
+  the start bar of first ultimates (Tower 19's max-energy start unread); open-problems "Resources".
 - **Architecture review** ([architecture-review.md](architecture-review.md),
   2026-11-16): the quick wins 1–7 first; the button model, one start
   check, event stepping, run checks, visible states in kits and assumption

@@ -167,6 +167,58 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
 The simulation's own gaps (the README's opening shield) were not looked into; the owner's team's examples still
 play (`npm run smoke`).
 
+## Resources: do the replay's SP and ultimate energy allow the logged casts? (round 43, 2026-12-04)
+
+Base 7a4a1cb. Journal: docs/journal/2026-12-04-15-round-43-resources-the-replay-s-sp-and-ultimate-energy.md. The
+measure: `efsim zmdlogs resources <fixture…|--all>` (per caster the TOPUP casts and SP, the SP income by source; per
+operator the later ultimates, those short of their cost and by how much, the least and median ratio of the bar plus
+its overflow over the cost; `--json` a record per fight; development logs only), measure's "Ultimate energy the
+replay lacked" line (the snapshots' describing `energy short` / `energy short casts` keys, hold-outs as sums), and
+`node scripts/probes/resources/ultimates.ts` (one log's ultimates with their gains by source and the casts between).
+A **later** ultimate is one after its operator's first in the fight: the start bar is unknown (a lack at a first
+ultimate isn't a gain the kits miss).
+
+- **Fixed: Arcane's bar after her second ultimate** (chr_0032_lizhiyan.json `ult2_ends_arcana`; the journal entry):
+  ultimate_skill2's FinishBuffAdvanced at frames 0–3 ends Gloompurge Arcana (its energy block) at the cast; the kit
+  kept it 10 s and blocked her gains. Arcane's later ultimates short 11 → 2; development 22 short later ultimates,
+  672 energy → 13, 475 (`zmdlogs resources --all`); no verdict moved anywhere; measure (b7c3263 against 4220696):
+  development 21 casts / 641 → 13 / 474, hold-outs 10 casts / 405 → 6 / 300 (sums). In-game test 32
+  is decided by it.
+- **SP** (unchanged this round): 17 TOPUP casts, 290 SP in 11 development fights, every one a battle skill; measure:
+  development 5 logs / 6 casts / 85 SP, targets 1 / 3 / 116 (9c6e), earlier 2 / 5 / 79, verified 2 / 2 / 10,
+  hold-outs 1 log / 37 SP. The cases are "Team SP" below. Looked at once more: c3c7 40.60–54.57 s (Si 100, Xaihi
+  15.7 short, Si 15, Last Rite 21.6): only regeneration between the spends; the teammates' Final Strikes there
+  (Xaihi's attack 4, Ardelia's) grant `atb` only when controlled in the data.
+- **Ruled out:** the team rate (0.065 energy per natural SP spent, rules.ts ENERGY) or the kits' gains running
+  generally high or low: the least ratio over the later presses is 1.00–1.05 for Liino, Camille, Alesh (1.01 at all
+  13 of a9d7's), Pogranichnik, Akekuri, Arclight, Lifeng, Snowshine, the male Endministrator: players press right at
+  the replay's full bar (a gain much too high would put every press above 1; one too low would make them short).
+  The nine energy SKIPs (2ca3, 9c6e, 9d9b, d774) are hitless presses of Liino's ultimate inferred from the listing
+  (`hitless-presses`), 13–16 energy short: whether those presses happened at all is the inference's question.
+
+**Still possible** (the later ultimates still short, by size):
+- **Si's boss revival** (dung02_bossrush04_03; 3f78 and 4a64, one team: Si, Rossi, Gilberta, Arcane): every one of
+  the four is short after the boss's ~21 s gap (3f78 22.69–43.46 s, 4a64 29.15–51.31 s; 3f78 Rossi 63.3 of 110,
+  Si 33.7 of 80; 4a64 Arcane 50.5 of 100, Si 39.9 of 80): a team-wide grant at the boss's revival or phase change.
+  Against it: the other Si-boss fights (0c14, a9d7, d774, de6a, e989, 8056, 3aa6) are short of nothing, 3aa6's
+  Perlica at 1.01 after the gap. The boss's own files aren't fetched: `Json/BuffData/buff_eny_0134*`,
+  `Json/SkillData/eny_0134*`, `Json/BuffData/buff_eny_inkcommon_mech_jsspsi*` (`efsim gamedata enemy 3f78`); a stage
+  round asks for them first.
+- **f00d's Laevatain at 115.43 s** (189 of 300): her 73.55 s combo falls inside Twilight's energy block; one case.
+- **2ffa's Endministrator (endminf, the virtual roster entry)** at 35.20 and 52.13 s (34.0 and 29.5 of 80): her
+  replay-only ultimate hits (a placement case, "The placement cases the one-sided rounds left").
+- **fc63's Gilberta at 84.23 s** (74.2 of 90), 9090's and 4a64's Arcane at 98.9 of 100, 9847's Perlica 66.6 of 68:
+  small.
+- **Wulfgard's gain up to 18% high** (`zmdlogs resources`' "Full long before every press"): his six later presses
+  (1a77, 458b, 8056) at 1.18–1.88, on a cadence of 60–77 s; players holding it is as likely. More logs decide it.
+- **The start bar**: 132 of 327 first ultimates are short (9492 energy), many pressed at 0 in the first seconds:
+  players start with energy the engine doesn't give. Tower 19's feature text "Operators enter battle with max
+  Ultimate Energy" (indie_battletower019*: 489c, 9847, 9c0b, db87; text only, no param) isn't read. Neither moves a
+  verdict (the replay doesn't gate an ultimate on its energy); a simulation's opening does read it.
+
+**Next check:** the Si boss's files (above) for an energy grant at its revival; `zmdlogs resources --all` after any
+kit change to a gain or a block.
+
 ## Tangtang's and Pogranichnik's one-sided landings: what round 41 left (2026-12-04)
 
 Base d8505f7; Tangtang's ten fights (b7b3, 2495, 6271, 7910, 94e2, 9c13, c28e, c627, c703, cb92) and Pogranichnik's.

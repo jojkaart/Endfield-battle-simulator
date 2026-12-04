@@ -196,7 +196,7 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { Worker } from "node:worker_threads";
-import { allLogs, compare, direction, GROUPS, groupOf, holdoutEntry, isHoldoutKey, operatorNames, pairKey, readSplit, render, snapshotsAt, stageLabels, SP_SHORT, splitPending, withSeveralTargets, type Entries, type Entry, type Snapshots, type Split } from "./accuracy.ts";
+import { allLogs, compare, direction, GROUPS, groupOf, holdoutEntry, isHoldoutKey, operatorNames, pairKey, readSplit, render, snapshotsAt, stageLabels, SP_SHORT, ENERGY_SHORT, splitPending, withSeveralTargets, type Entries, type Entry, type Snapshots, type Split } from "./accuracy.ts";
 import { atCommit, removeAtCommit, snapshotCommit, treeDataLine } from "./at-commit.ts";
 import { threwNote } from "./code-errors.ts";
 import { editsDiff } from "./edit.ts";
@@ -1502,25 +1502,34 @@ export function plainReuse(rec: PlainRecord, now: { readonly code: Readonly<Reco
  * The SP the replay's own team SP lacked at the logged casts (the snapshots' describing `sp short` / `sp short casts`
  * keys: BuffReplay.spTopUps), per scoreboard group over the logs measured: logs short, casts, SP, before → after, and
  * the development logs whose shortfall moved (round 23, the team-SP report point 1: each count was a probe replaying
- * every log). The hold-outs as their group's sums only. Nothing when neither side has the keys.
+ * every log). The hold-outs as their group's sums only. Nothing when neither side has the keys. Round 43 (resources):
+ * the same for the ultimate energy the replay lacked at the logged ultimates after each operator's first (the
+ * snapshots' `energy short` keys: BuffReplay.ultimates; `zmdlogs resources` per operator).
  */
 export function spShortLines(before: Snapshots, after: Snapshots, keys: readonly string[], split: Split): string[] {
   const of = (s: Snapshots, k: string) => (k.includes("/") ? s.pending[k] : s.verified[k])?.[TOTALS_KEY];
-  const has = (s: Snapshots) => keys.some((k) => of(s, k)?.[SP_SHORT.sp] !== undefined);
-  if (!has(before) && !has(after)) return [];
-  const sum = (s: Snapshots, ks: readonly string[]) => {
-    const xs = ks.map((k) => of(s, k)).filter((t) => t?.[SP_SHORT.sp] !== undefined && t?.[SP_SHORT.sp] !== null);
-    return { logs: xs.length, casts: xs.reduce((a, t) => a + Number(t?.[SP_SHORT.casts] ?? 0), 0), sp: xs.reduce((a, t) => a + Number(t?.[SP_SHORT.sp] ?? 0), 0) };
-  };
-  const words = (x: ReturnType<typeof sum>) => `${x.logs} log(s), ${x.casts} cast(s), ${x.sp} SP`;
-  const out = [`Team SP the replay lacked at logged casts (the snapshots' sp short keys; zmdlogs replay <fixture>'s TOPUP lines), before → after:`];
-  for (const g of GROUPS) {
-    const ks = keys.filter((k) => groupOf(k, split) === g);
-    if (!ks.length) continue;
-    const [b, a] = [sum(before, ks), sum(after, ks)];
-    const moved = g === "holdout" ? [] : ks.filter((k) => !isHoldoutKey(k, split) && of(before, k)?.[SP_SHORT.sp] !== of(after, k)?.[SP_SHORT.sp]);
-    const names = moved.slice(0, 8).map((k) => `${basename(k).replace(/^zmdlogs-|\.json$/g, "").slice(0, 4)} ${of(before, k)?.[SP_SHORT.sp] ?? 0} → ${of(after, k)?.[SP_SHORT.sp] ?? 0}`);
-    out.push(`  ${g}: ${words(b)} → ${words(a)}${names.length ? `; moved: ${names.join(", ")}${moved.length > names.length ? `, … ${moved.length - names.length} more` : ""}` : ""}`);
+  const kinds = [
+    { amount: SP_SHORT.sp, casts: SP_SHORT.casts, unit: "SP", title: `Team SP the replay lacked at logged casts (the snapshots' sp short keys; zmdlogs replay <fixture>'s TOPUP lines), before → after:` },
+    { amount: ENERGY_SHORT.energy, casts: ENERGY_SHORT.casts, unit: "energy", title: `Ultimate energy the replay lacked at logged ultimates after each operator's first (the snapshots' energy short keys; zmdlogs resources per operator), before → after:` },
+  ];
+  const out: string[] = [];
+  for (const kind of kinds) {
+    const has = (s: Snapshots) => keys.some((k) => of(s, k)?.[kind.amount] !== undefined);
+    if (!has(before) && !has(after)) continue;
+    const sum = (s: Snapshots, ks: readonly string[]) => {
+      const xs = ks.map((k) => of(s, k)).filter((t) => t?.[kind.amount] !== undefined && t?.[kind.amount] !== null);
+      return { logs: xs.length, casts: xs.reduce((a, t) => a + Number(t?.[kind.casts] ?? 0), 0), amount: xs.reduce((a, t) => a + Number(t?.[kind.amount] ?? 0), 0) };
+    };
+    const words = (x: ReturnType<typeof sum>) => `${x.logs} log(s), ${x.casts} cast(s), ${x.amount} ${kind.unit}`;
+    out.push(kind.title);
+    for (const g of GROUPS) {
+      const ks = keys.filter((k) => groupOf(k, split) === g);
+      if (!ks.length) continue;
+      const [b, a] = [sum(before, ks), sum(after, ks)];
+      const moved = g === "holdout" ? [] : ks.filter((k) => !isHoldoutKey(k, split) && of(before, k)?.[kind.amount] !== of(after, k)?.[kind.amount]);
+      const names = moved.slice(0, 8).map((k) => `${basename(k).replace(/^zmdlogs-|\.json$/g, "").slice(0, 4)} ${of(before, k)?.[kind.amount] ?? 0} → ${of(after, k)?.[kind.amount] ?? 0}`);
+      out.push(`  ${g}: ${words(b)} → ${words(a)}${names.length ? `; moved: ${names.join(", ")}${moved.length > names.length ? `, … ${moved.length - names.length} more` : ""}` : ""}`);
+    }
   }
   return out;
 }

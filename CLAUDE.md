@@ -334,7 +334,11 @@ run measure -- --explain-worse` (a kept answer that predates a
 describing extra says so: `--fresh`);
 measure's whiff and leave-out lines: the one-sided whiff verdicts'
 share and the totals' damage-only leave-outs (fight-opening=damage) per
-group, a hold-out's as means and counts.
+group, a hold-out's as means and counts; measure's resource lines: the
+team SP and the ultimate energy the replay lacked at logged casts (the
+`sp short` / `energy short` describing keys; an ultimate counts only
+after its operator's first: the start bar is unknown), hold-outs as
+sums.
 Diagnosis views: `efsim zmdlogs
 groups|differences|casts|replay|stagger|bursts|holds --why`, `groups
 --operator <op> --runs` (an operator's non-plain hits as runs in time, by
@@ -349,7 +353,11 @@ holder's damage, against the replay's; `--verbose` each hit), `clocks`
 a share; `--around break`; `--json`), `replay <fixture> --sp` (each SP
 grant's source, each spend; TOPUP: a cast the replay's SP couldn't pay;
 `--sp --summary` over fixtures or `--all`: per fight, the TOPUP casts and
-SP),
+SP), `resources <fixture…|--all>` (per caster the TOPUP casts and SP;
+per operator each later ultimate's bar against its cost: the short
+presses, and the least ratio of bar plus lost energy over cost, a
+gain's upper bound; `--json` a record per fight;
+`scripts/probes/resources/ultimates.ts` one log's detail),
 `replay <fixture> --windows <operator>` (a combo's windows: what opened
 or refreshed each and by what, an event its cooldown kept out, each
 press with the window it found, the logged press and the hits at its
@@ -523,6 +531,11 @@ After a batch's kits are in, repeat the pattern review in
 [docs/kit-abstractions.md](docs/kit-abstractions.md#repeating-the-review)
 (`efsim kit-census`; its last section names a kit buff only disabled
 create actions make).
+
+A kit change to an energy gain or an energy block runs `zmdlogs
+resources` on its operator's logs before and after (round 43: Arcane's
+Gloompurge Arcana kept its block 10 s past the cast that ends it; 11
+short ultimates).
 
 A log-only correction a kit applies from a hit gets a kit buff of its own
 (no `gameBuff`, `categories: []`): applying an existing game buff or
