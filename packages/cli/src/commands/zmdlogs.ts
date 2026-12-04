@@ -21,7 +21,6 @@ import {
   cadenceView,
   census,
   devFixtures,
-  lanesView,
   parseSelector,
   checkReactions,
   castsReport,
@@ -230,14 +229,7 @@ ${usageOf("instances")}  efsim zmdlogs census [fixture…] --select <sel>  How m
                 [--list]                  Each item with its nearest near item
                 [--fixtures-from <file>] [--dir multi]  Logs listed in a file; the multi-target logs instead
 
-  efsim zmdlogs lanes <fixture> [--buff <regex>]  Each run of a listed buff (one per source and since): since,
-                                          first and last listed hit, the next hit of its hitters that doesn't list
-                                          it, values (since is the lane's start as logged: a refresh may move it)
-                [--world]                 Each run's length in world time too (the stops of the replay's casts
-                                          taken out: placed, from cast events, inferred)
-                                          Beside each end: the log's moment spacing there and the cast events
-                                          within it (an end within one grain of an event has no order)
-${usageOf("ends")}${usageOf("stack")}${usageOf("followups")}${usageOf("away")}${usageOf("worldtime")}${usageOf("clock")}
+${usageOf("lanes")}${usageOf("ends")}${usageOf("stack")}${usageOf("followups")}${usageOf("away")}${usageOf("worldtime")}${usageOf("clock")}
 ${usageOf("ramp")}${usageOf("control")}  efsim zmdlogs cadence --operator <op> --event <regex> [fixture…]  The operator's hit groups of matching keys
                                           in each log (default: every verified and pending development log with the
                                           operator), with world-time gaps (time stops taken out), the stops between
@@ -286,8 +278,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     within: { type: "string" },
     window: { type: "string" },
     list: { type: "boolean", default: false },
-    buff: { type: "string", multiple: true, default: [] },
-    world: { type: "boolean", default: false },
     why: { type: "string" },
 
     stops: { type: "boolean", default: false },
@@ -341,12 +331,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     // A subcommand of its own module (zmdlogs/): its run with what every view reads.
     const own = SUBCOMMANDS.find((s) => s.name === sub);
     if (own) return own.run({ values: values as Record<string, unknown>, args: args.slice(1), data, assume, operators, selection, workers: values.workers, cache: !values["no-cache"], progress, usage: ctx.usage });
-    if (sub === "lanes") {
-      if (args.length !== 2 || !arg) throw new Error(`zmdlogs ${sub} takes one fixture (a path or an id such as 0c14)`);
-      const fx = readDevFixture(arg);
-      if (values.buff.length > 1) throw new Error("zmdlogs lanes takes one --buff <regex>");
-      return lanesView(data(), fx, values.buff[0] !== undefined ? new RegExp(values.buff[0]) : undefined, { world: values.world });
-    }
     if (sub === "cadence") {
       const named = args.slice(1);
       const ids = [...named, ...(values["fixtures-from"] !== undefined ? readFileSync(values["fixtures-from"], "utf8").split("\n").map((l) => l.replace(/#.*/, "").trim()).filter(Boolean) : [])];
