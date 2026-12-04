@@ -215,11 +215,21 @@ export function movePlan(src: string, view: string, stem: string, others: readon
   if ("problem" in br) return br;
   const warnings: string[] = [];
   // The helpers of the run its branches read (const x = …), in the run's order.
+  // Only a const before the view's first branch (one after it isn't readable there), and not a name the branches
+  // declare themselves (round 36: screen's `for (const arg of ids)`, `out` and `exported` took import's consts along).
   const used = new Set<string>();
   for (const s of br.all) identifiers(s, used);
+  const declared = new Set<string>();
+  const declare = (n: ts.Node): void => {
+    if ((ts.isVariableDeclaration(n) || ts.isParameter(n) || ts.isBindingElement(n)) && ts.isIdentifier(n.name)) declared.add(n.name.text);
+    ts.forEachChild(n, declare);
+  };
+  for (const s of br.all) declare(s);
+  for (const d of declared) used.delete(d);
+  const firstBranch = Math.min(...br.all.map((s) => s.getStart()));
   const helpers: ts.VariableStatement[] = [];
   for (const s of p.body.statements) {
-    if (!ts.isVariableStatement(s) || br.all.includes(s)) continue;
+    if (!ts.isVariableStatement(s) || br.all.includes(s) || s.getStart() > firstBranch) continue;
     const names = s.declarationList.declarations.flatMap((d) => (ts.isIdentifier(d.name) ? [d.name.text] : []));
     const fromCtx = s.declarationList.declarations.some((d) => d.initializer && ts.isIdentifier(d.initializer) && d.initializer.text === "ctx");
     if (fromCtx || !names.some((n) => used.has(n)) || names.some((n) => ["assume", "data", "operators", "selection", "progress", "lockKind", "own"].includes(n))) continue;
@@ -256,6 +266,7 @@ export function movePlan(src: string, view: string, stem: string, others: readon
   }
   let runText = body.join("\n");
   const argUse = identifiers(ts.createSourceFile("x.ts", runText, ts.ScriptTarget.Latest, true));
+  for (const d of declared) argUse.delete(d);
   const positional = argUse.has("op") ? "    const [arg, op] = args;\n" : argUse.has("arg") ? "    const [arg] = args;\n" : "";
   runText = positional + runText;
   const runIds = identifiers(ts.createSourceFile("x.ts", runText, ts.ScriptTarget.Latest, true));
@@ -288,6 +299,24 @@ export function movePlan(src: string, view: string, stem: string, others: readon
     return line.trim() === `${p2.getText()},` ? { from: lineStart, to: lineEnd + 1 } : { from: p2.getStart(), to: next.indexOf(",", p2.end) + 1 + (next[next.indexOf(",", p2.end) + 1] === " " ? 1 : 0) };
   });
   for (const r of removeProps.sort((a, b) => b.from - a.from)) next = next.slice(0, r.from) + next.slice(r.to);
+
+  // A copied helper zmdlogs.ts' run no longer reads goes (round 36: differences was the last reader of `event`).
+  for (const h of helpers) {
+    const text = h.getText();
+    const at = next.indexOf(text);
+    if (at < 0 || next.indexOf(text, at + 1) >= 0) continue;
+    const lineStart = next.lastIndexOf("\n", at) + 1;
+    const lineEnd = next.indexOf("\n", at + text.length);
+    if (next.slice(lineStart, at).trim() || next.slice(at + text.length, lineEnd).trim()) continue;
+    const without = next.slice(0, lineStart) + next.slice(lineEnd + 1);
+    const left = new Set<string>();
+    for (const s of ts.createSourceFile("zmdlogs.ts", without, ts.ScriptTarget.Latest, true).statements) if (!ts.isImportDeclaration(s)) identifiers(s, left);
+    const names = h.declarationList.declarations.flatMap((d) => (ts.isIdentifier(d.name) ? [d.name.text] : []));
+    if (names.every((n) => !left.has(n))) {
+      next = without;
+      warnings.push(`${names.join(", ")}: zmdlogs.ts' run read it only in ${view}'s branch(es): moved, not copied`);
+    }
+  }
 
   // Imports: what the module uses of zmdlogs.ts' imports; what zmdlogs.ts no longer uses dropped.
   const moduleIds = runIds;
