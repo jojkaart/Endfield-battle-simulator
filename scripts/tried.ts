@@ -42,6 +42,12 @@
 //     result written back under the same header, or the files whose hunks conflict named and nothing written (round
 //     21, the tail-cut report point 2: a tried diff's context goes stale as its function changes, and `measure
 //     --patch` or `cli-ab --patch` then refuse it).
+//   node scripts/tried.ts refresh <docs/tried/x.diff> --commits <base>..<ref>
+//     the diff's body replaced by `git diff <base> <ref> -- <the paths the diff touches>`, its header kept and its
+//     Base line set to <base> (one added under the first line where it has none): a diff whose hunks conflict,
+//     re-applied by hand and committed, written back under its name (round 40, the round-39-combo-hold report point
+//     2: a scratch script joined the old header to `git diff`, since `new` refuses an existing name and `git diff >`
+//     over one loses the header). Refuses an empty diff.
 //
 // tests/tried.test.ts checks that every diff there has a header before its first `diff --git` line (a `git diff >`
 // over an existing file loses it) and a line in docs/tried/README.md.
@@ -256,6 +262,35 @@ export function refreshTried(file: string, ref = "HEAD", root = ROOT): { readonl
   }
 }
 
+/** A tried diff's header with its Base line set to `base` (a line added under the header's first line where it has none). */
+export function rebasedHeader(header: string, base: string): string {
+  if (/^Base: [0-9a-f]{7,40}[ \t]*$/m.test(header)) return header.replace(/^Base: [0-9a-f]{7,40}[ \t]*$/m, `Base: ${base}`);
+  const nl = header.indexOf("\n");
+  return nl < 0 ? `${header}\n\nBase: ${base}\n\n` : `${header.slice(0, nl + 1)}\nBase: ${base}\n${header.slice(nl + 1)}`;
+}
+
+/**
+ * `tried.ts refresh <diff> --commits <base>..<ref>`: the diff's text with its body from `git diff <base> <ref> -- <its
+ * paths>` (its own files: parseTried), its header kept, Base the base commit. Throws on an empty diff.
+ */
+export function refreshFromCommits(file: string, commits: string, root = ROOT): { readonly text: string; readonly note: string } {
+  const text = readFileSync(file, "utf8");
+  const { header, diff } = splitTried(text);
+  if (!diff) throw new Error(`${file}: no diff after its header`);
+  const paths = [...parseTried(file, text).files.keys()];
+  const resolveRef = (ref: string) => {
+    const x = spawnSync("git", ["rev-parse", "--verify", `${ref}^{commit}`], { cwd: root, encoding: "utf8" });
+    if (x.status !== 0) throw new Error(`no commit ${ref}`);
+    return x.stdout.trim();
+  };
+  const src = newSource(commits, resolveRef);
+  const r = spawnSync("git", [...src.diffArgs, "--", ...paths], { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 });
+  if (r.status !== 0) throw new Error(`git diff failed: ${r.stderr}`);
+  if (!r.stdout.trim()) throw new Error(`git ${src.diffArgs.join(" ")} -- ${paths.join(" ")} is empty: the commits don't hold the diff's change (its paths: ${paths.join(", ")})`);
+  const head = rebasedHeader(header, src.base);
+  return { text: (head.endsWith("\n") ? head : `${head}\n`) + r.stdout, note: r.stdout === diff ? "unchanged: the commits hold the same diff" : `rewritten from ${commits}` };
+}
+
 function main(argv: readonly string[]): number {
   if (argv.includes("--help") || argv.includes("-h") || !argv.length) {
     process.stdout.write(`${headerUsage(import.meta.url)}\n`);
@@ -321,11 +356,20 @@ function main(argv: readonly string[]): number {
   if (argv[0] === "refresh") {
     const file = argv[1];
     const at = argv.indexOf("--at");
-    if (!file || file.startsWith("-")) throw new Error("usage: node scripts/tried.ts refresh <docs/tried/x.diff> [--at <ref>]");
+    const ci = argv.indexOf("--commits");
+    if (!file || file.startsWith("-") || (ci >= 0 && argv[ci + 1] === undefined)) throw new Error("usage: node scripts/tried.ts refresh <docs/tried/x.diff> [--at <ref> | --commits <base>..<ref>]");
+    if (ci >= 0 && at >= 0) throw new Error("tried refresh: --commits takes the diff from the commits, --at re-applies it on a ref: one of them");
+    if (ci >= 0) {
+      const r = refreshFromCommits(resolve(file), argv[ci + 1] as string);
+      writeFileSync(resolve(file), r.text);
+      process.stdout.write(`tried refresh: ${file} ${r.note} (its header kept, Base the base)\n`);
+      return 0;
+    }
     const ref = at >= 0 ? (argv[at + 1] ?? "HEAD") : "HEAD";
     const r = refreshTried(resolve(file), ref);
     if (r.text === null) {
       process.stdout.write(`tried refresh: ${file} not written: ${r.note}${r.conflicts.length ? ` (${r.conflicts.join(", ")})` : ""}\n`);
+      process.stdout.write(`  the way out: re-apply it by hand (node scripts/edit.ts, an edits file), commit that alone, then node scripts/tried.ts refresh ${file} --commits <that commit>~1..<that commit> (the header kept, Base the commit before)\n`);
       return 1;
     }
     writeFileSync(resolve(file), r.text);
