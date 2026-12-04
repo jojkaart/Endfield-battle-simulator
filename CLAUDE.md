@@ -96,7 +96,9 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   <new.ts>=<name>,… [--dry-run]` (`--copy <name>,…`: a helper the moved
   code reads, copied instead of exported; a split whose files import
   each other is refused unless `--allow-cycle`; it adds the new files to their
-  source's lead-files families; `--reexport` beside another agent's
+  source's lead-files families; it and zmdlogs-move.ts refuse a tree
+  whose files they rewrite differ from HEAD: commit the previous move
+  first, `--dirty` to override; `--reexport` beside another agent's
   files: no importer changes, the original re-exports the moved names
   until the merge), then `npm run measure -- --base HEAD`
   (no log moves). A quicker first check of any behaviour-preserving move:
@@ -105,7 +107,8 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   `--assume <id>=<r>`: both sides under a reading; `--kit-readings
   changed`: each changed kit's other readings on its logs; a differing
   data line names the sections and kits, "notes only" where only notes
-  moved).
+  moved; its "the same" names the changed engine sources' related
+  tests: run them, identity hashes no event shape).
 
 ## Correctness
 
@@ -272,7 +275,8 @@ there) for several in one run
 instead of chained measures (each also against the same code without it;
 `--set <file>:<CONST>=<value>` for a constant's value, also as a variant;
 `--only-decided <KIND[:detail]>,…`: the variant only on the logs whose
-plain run has those decisions),
+plain run has those decisions; an order rule inside a frame:
+`ORDER:tiered`, scripts/order-meets.ts),
 `--split files|commits|hunks` for which part of a batch moved which log
 (no `--base`: HEAD for a working tree with changes, the merge base with
 main for a clean one, refused on main's commit; a variant run prints the logs whose hidden holds it placed again: a
@@ -325,7 +329,9 @@ the answer cache; a describing extra a kept answer predates shows only
 after `--fresh`) or `zmdlogs hits <fixture> --against
 <id>=<r>` (the replay-only landings a reading moved too); per worse or
 mixed development log, one digest (the moved hits, the modifiers that
-differ, the landings, the totals): `npm run measure -- --explain-worse`;
+differ, the landings, the totals, the top three counted parts): `npm
+run measure -- --explain-worse` (a kept answer that predates a
+describing extra says so: `--fresh`);
 measure's whiff and leave-out lines: the one-sided whiff verdicts'
 share and the totals' damage-only leave-outs (fight-opening=damage) per
 group, a hold-out's as means and counts.
@@ -371,7 +377,8 @@ replay's landings against their logged hits by kind, `--firings
 <trigger>` per firing), `counterfactuals <fixture> --from s --to s` (which
 counterfactual explains a window's off hits), `record <fixture>` (a
 recording buff's bursts hit by hit, each burst's totals value beside
-its landings' own), `cooldowns <fixture…|--all>` (each
+its landings' own; `record <fixture…|--all> --summary`: every recorded
+burst, a row each, `--json`), `cooldowns <fixture…|--all>` (each
 pair of a skill's casts with its slack), `decisions --kind K,…` /
 `--counts` (a MADE line names the replayedSkill rule that chose the
 skill), `decisions --kind ROLL` (the chance draws the log doesn't
@@ -652,7 +659,9 @@ complex to verify"):
   `efsim find --operators`. A scratch script a doc cites for a number the
   next step builds on moves to `scripts/probes/<topic>/` in that commit,
   with its line in [scripts/probes/README.md](scripts/probes/README.md)
-  (scratch/ is per worktree and goes with it).
+  (scratch/ is per worktree and goes with it); a probe is typechecked
+  and linted and answers `--help` from its header before any work
+  (tests/script-help.test.ts).
 - Long runs: start them with the Bash tool's background mode (never `&` or
   `nohup`: such a job can't be stopped, and `pkill` is off limits), with
   progress to a new file per run, then wait with Monitor on
@@ -668,12 +677,16 @@ complex to verify"):
   the queue's wait counts against it ([limits](docs/design/tests.md#measuring-a-change));
   a zmdlogs view replaying `--all` or more than ten fixtures takes the
   lock itself (viewlock.ts): the same background mode.
-  measure and team-ab fix the code when queued: keep editing meanwhile. Minutes of CPU (seed
+  measure and team-ab fix the code when queued: keep editing meanwhile;
+  a fix found while a measure waits: `npm run measure -- --repoint`
+  points the waiting ticket at the tree now, its place kept. Minutes of CPU (seed
   tables, `gear --rules`): `node scripts/with-lock.ts --name <job>
   <command>` (`--history [hours]`: what the queue's waits were spent
   behind; `--by-kind`: by waiter kind and the kind running meanwhile;
   `--kind single` for a single-threaded job: up to three run
-  side by side; a short job runs beside one other short job only once
+  side by side; `--workers <n>` for a job of n threads, n of those
+  slots, so single jobs run beside it; a holder past its estimate shows
+  "overdue" in `--status`; a short job runs beside one other short job only once
   that one is past 3× its estimate), one job per wrap, never a batch script, never inside
   `timeout`: a queue behind premerges and test suites (measure and
   `--kind short` jobs run beside long ones), an estimated wait and a
