@@ -17,6 +17,9 @@
 // HP by a kill). Writes nothing.
 import { loadGameData } from "@efsim/data";
 import { devFixtures, hitsOf } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const args = process.argv.slice(2);
 const cumAt = args.indexOf("--cum");

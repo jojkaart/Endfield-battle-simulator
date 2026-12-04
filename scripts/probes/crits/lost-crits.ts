@@ -10,6 +10,9 @@
 import { loadGameData } from "@efsim/data";
 import { causeMatches, effectiveKit, eventMatches, FPS, kitHitEntries, parseReactionEvent, type BattleEvent, type KitHit, type LandedHit, type OperatorKit } from "@efsim/engine";
 import { devFixtures, logBuffReplay, lostFacts } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const args = process.argv.slice(2);
 if (args.includes("--help")) {

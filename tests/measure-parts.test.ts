@@ -9,7 +9,9 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Snapshots } from "../scripts/accuracy.ts";
 import { codeErrors, threwNote } from "../scripts/code-errors.ts";
-import { applySets, combinedPatch, crossHunkNames, decisionLines, diffHunks, explainWorse, hunkParts, isSetEntry, kitPatchProblem, measureOptions, MAX_HUNK_PARTS, overlay, parseSet, pinRefs, replacementDiff, setsProblem, splitBaseDefault, splitLines, stackedLines } from "../scripts/measure.ts";
+import { applySets, combinedPatch, crossHunkNames, decisionLines, diffHunks, explainWorse, hunkParts, isSetEntry, kitPatchProblem, measureOptions, MAX_HUNK_PARTS, overlay, parseSet, pinRefs, predatesLines, replacementDiff, repointArgs, setsProblem, splitBaseDefault, splitLines, stackedLines, topPartLines } from "../scripts/measure.ts";
+import type { PartRow, Shares } from "../scripts/measure-worker.ts";
+import { orderMeets, type MeetLanding } from "../scripts/order-meets.ts";
 
 const SOURCE = ["// a module", "import x from \"y\";", "", "/** The window. */", "export const WIDE = 60;", "const NARROW: number = 16; // frames", "", "export function f() {", "  return WIDE + NARROW;", "}", ""].join("\n");
 
@@ -247,8 +249,84 @@ describe("measure --explain-worse", () => {
       "    landings: lost its landing: a cast the replay doesn't make: no pinned landing: its slot's frame … is no landin… 1",
       "    totals: 1 counted landing(s) moved, net -100",
       "      1.00 s si s1/1: 500 → 400 (-100), its logged hit at 1.00 s",
+      // Rows kept from a worker before round 42 carry no logged value: said, not silent.
+      "    top parts: its --hits answer predates the parts' logged values (a worker before round 42): measure again with --fresh for them, or `zmdlogs totals <fixture> --parts`",
     ]);
     expect(explainWorse([], before, after, parts(1), parts(1))).toEqual(["Why worse (--explain-worse): no development log worse or mixed"]);
     expect(explainWorse([{ key: k, direction: "mixed" }], new Map(), after, parts(1), parts(1))[1]).toBe(`  ${k} (mixed): not comparable hit by hit (not measured on both sides)`);
+  });
+});
+
+// Round 42 (the backlog-after-round-40 point 1): the digest names the matched parts that carry a log's offset.
+describe("measure --explain-worse's top parts", () => {
+  it("lists the matched landings by |counted − logged| with their target, the other side's counted beside", () => {
+    const before: PartRow[] = [["ty", "power/burst", 2830, 89_000, 94_320, 89_125, 7], ["ar", "ult/1", 900, 1_000, 30_000, 1_000, 0]];
+    const after: PartRow[] = [["ty", "power/burst", 2830, 115_862, 94_320, 89_125, 7], ["ar", "ult/1", 900, 1_010, 30_000, 1_000, 0], ["ty", "attack/1", 100, 50, null, null, 0]];
+    expect(topPartLines(before, after, 2)).toEqual([
+      "    top parts by |counted − logged| (the totals' matched landings; zmdlogs totals <fixture> --parts for all):",
+      "      94.32 s ty power/burst [T7]: counted 115,862 vs logged 89,125 (+26,737), before 89,000",
+      "      30.00 s ar ult/1 [T0]: counted 1,010 vs logged 1,000 (+10), before 1,000",
+    ]);
+    expect(topPartLines(undefined, after, 1)[1]).toBe("      94.32 s ty power/burst [T7]: counted 115,862 vs logged 89,125 (+26,737)");
+    expect(topPartLines(before, undefined)).toEqual([]);
+  });
+});
+
+// Round 42 (the backlog-after-round-40 point 2): kept answers from a worker before an extra are counted, not silent.
+describe("measure's line for answers that predate an extra", () => {
+  const shares = (whiff: boolean): Shares => ({ error: 0, matched: 0, replayOnly: 0, logOnly: 0, ...(whiff ? { whiff: { landed: { n: 0, share: 0 }, whiff: { n: 0, share: 0 }, undecided: { n: 0, share: 0 } } } : {}) });
+
+  it("counts the answers without the field whose worker doesn't name the extra", () => {
+    const s = new Map([["a", shares(false)], ["b", shares(true)], ["c", shares(false)]]);
+    const extras = new Map<string, readonly string[] | null>([["a", null], ["b", null], ["c", ["whiff", "leftOut", "partsLogged"]]]);
+    expect(predatesLines(s, extras, { leaveOuts: false })).toEqual([expect.stringMatching(/^1 of 3 answer\(s\) predate the whiff verdicts .*--fresh/)]);
+    // Under readings, a pre-round-42 answer without leave-outs may predate them; one naming its extras doesn't.
+    expect(predatesLines(s, extras, { leaveOuts: true })[1]).toMatch(/^2 of 3 answer\(s\) may predate a record of whether the totals left anything out/);
+    expect(predatesLines(new Map([["c", shares(false)]]), new Map([["c", ["whiff"]]]), { leaveOuts: true })).toEqual([]);
+  });
+});
+
+// Round 42 (the round-41-tangtang report point 1): a queued measure re-pointed at a new snapshot, its place kept.
+describe("measure --repoint's command line", () => {
+  const queued = ["node", "scripts/measure.ts", "--base", "3abe4990000a", "--queued", "2026-12-04T10:00:00.000Z", "--snapshot", "aaaaaaaaaaaa", "--snapshot-head", "hhhhhhhhhhhh"];
+
+  it("replaces the snapshot and its head, every other word kept", () => {
+    const r = repointArgs(queued, { commit: "bbbbbbbbbbbbbbbb", head: "hhhhhhhhhhhhhhhh" });
+    expect(r).toEqual({ argv: queued.map((a) => (a === "aaaaaaaaaaaa" ? "bbbbbbbbbbbb" : a)), from: "aaaaaaaaaaaa", to: "bbbbbbbbbbbb" });
+  });
+
+  it("refuses the same tree, --at's commit, and a --split whose HEAD moved", () => {
+    expect(repointArgs(queued, { commit: "aaaaaaaaaaaaaaaa", head: "hhhhhhhhhhhh" })).toEqual({ refuse: expect.stringMatching(/as queued/) });
+    expect(repointArgs(["node", "m.ts", "--at", "abc"], { commit: "b", head: "h" })).toEqual({ refuse: expect.stringMatching(/--at/) });
+    expect(repointArgs([...queued, "--split", "commits"], { commit: "bbbbbbbbbbbb", head: "gggggggggggg" })).toEqual({ refuse: expect.stringMatching(/HEAD moved/) });
+    // HEAD the same: a --split is re-pointed too.
+    expect("argv" in repointArgs([...queued, "--split", "commits"], { commit: "bbbbbbbbbbbb", head: "hhhhhhhhhhhh" })).toBe(true);
+  });
+});
+
+// Round 42 (the round-41-several-targets report point 5): the frames an order rule inside a frame can act at.
+describe("order-meets.ts: --only-decided ORDER:meets / ORDER:tiered's frames", () => {
+  const h = (frame: number, operator: string, hitId: string, ref?: number): MeetLanding => ({ frame, operator, skillId: "s", hitId, ...(ref !== undefined ? { ref } : {}) });
+  const applies: Record<string, string[]> = { inflict: ["infliction nature"], consume: ["consumeInfliction nature"], none: [] };
+  const opts = (logged: Record<number, number> = {}, bars: number[] = [], recorded: string[] = []) => ({
+    applies: (x: MeetLanding) => applies[x.hitId] ?? [],
+    recorded: (f: number, op: string) => recorded.includes(`${f}|${op}`),
+    loggedMs: (r: number) => logged[r],
+    barOrdered: (r: number) => bars.includes(r),
+  });
+
+  it("counts frames where two operators act unordered by the log, and the tiered ones apart", () => {
+    // Frame 10: a and b act (b's consumption: tiered). Frame 20: only a acts (b's hit applies nothing). Frame 30: three operators.
+    const hits = [h(10, "a", "inflict"), h(10, "b", "consume"), h(20, "a", "inflict"), h(20, "b", "none"), h(30, "a", "inflict"), h(30, "b", "inflict"), h(30, "c", "inflict"), h(40, "a", "inflict"), h(40, "b", "inflict")];
+    expect(orderMeets(hits, opts())).toEqual({ meets: 2, tiered: 1 });
+    // b's landing at 20 named by the status record: it acts there too.
+    expect(orderMeets(hits, opts({}, [], ["20|b"]))).toEqual({ meets: 3, tiered: 1 });
+  });
+
+  it("leaves out a frame the logged ms or the bars order", () => {
+    const pinned = [h(10, "a", "inflict", 0), h(10, "b", "consume", 1)];
+    expect(orderMeets(pinned, opts({ 0: 100, 1: 100 }))).toEqual({ meets: 1, tiered: 1 });
+    expect(orderMeets(pinned, opts({ 0: 100, 1: 133 }))).toEqual({ meets: 0, tiered: 0 });
+    expect(orderMeets(pinned, opts({ 0: 100, 1: 100 }, [0, 1]))).toEqual({ meets: 0, tiered: 0 });
   });
 });

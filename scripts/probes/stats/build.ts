@@ -42,6 +42,7 @@ import {
   verdictCount,
   verdictReadingOf,
 } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
 
 const STATS = join(process.cwd(), "scratch", "stats");
 const msOf = (f: number) => (f * 1000) / FPS;
@@ -227,6 +228,7 @@ if (!isMainThread) {
     }
   });
 } else if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
   const args = process.argv.slice(2);
   const wi = args.indexOf("--workers");
   const workers = wi >= 0 ? Number(args[wi + 1]) : 4;

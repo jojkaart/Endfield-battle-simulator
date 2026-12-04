@@ -9,6 +9,9 @@
 // firing) per landing's place in its firing (0 first), rounded.
 
 import { readFileSync } from "node:fs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 interface Row {
   log: string;

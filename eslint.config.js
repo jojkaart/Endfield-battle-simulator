@@ -3,7 +3,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["data/", "reference/", "node_modules/", "tools/skport-capture/", ".proto/", ".claude/worktrees/", "scratch/", "scripts/probes/"] },
+  { ignores: ["data/", "reference/", "node_modules/", "tools/skport-capture/", ".proto/", ".claude/worktrees/", "scratch/"] },
   js.configs.recommended,
   ...tseslint.configs.strict,
   {
@@ -95,6 +95,20 @@ export default tseslint.config(
           message: "worldMs is a float of thirds of a ms: compare with a tolerance (|a − b| < 1e-6), or ask heldMs(from, to, stops) === 0 for \"no stop held this span\" (logcasts.ts).",
         },
       ],
+    },
+  },
+  {
+    // The probes are linted (round 42, the backlog-after-round-40 point 6: three probes read a renamed field for a
+    // round, and `npx eslint scripts/probes/` was refused as ignored), without the strict rules a one-off reading of
+    // the logs keeps breaking for no gain: non-null assertions, `any`, comma expressions, a value assigned before a
+    // try, game curves' float literals copied whole. Unused names, the worldMs rule and the rest stay.
+    files: ["scripts/probes/**/*.ts"],
+    rules: {
+      "@typescript-eslint/no-non-null-assertion": "off",
+      "@typescript-eslint/no-explicit-any": "off",
+      "@typescript-eslint/no-unused-expressions": "off",
+      "no-useless-assignment": "off",
+      "no-loss-of-precision": "off",
     },
   },
 );

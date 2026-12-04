@@ -28,6 +28,9 @@
 import { readFileSync } from "node:fs";
 import { loadGameData } from "@efsim/data";
 import { awayWindows, controlSpans, devFixtures, killGaps, logBuffReplay } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const L = "chr_0035_liino";
 const SLOT_MS = 900;

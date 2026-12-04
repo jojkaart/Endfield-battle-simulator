@@ -7,6 +7,9 @@
 import { loadGameData } from "@efsim/data";
 import { FPS, secondsOf, type GameData, type StageSp } from "@efsim/engine";
 import { devFixtures, fixtureStage, logBuffReplay } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const base = loadGameData();
 const variants: { name: string; sp: StageSp | null }[] = [

@@ -33,6 +33,13 @@
 // jobs): a short job running past OVERRUN_FACTOR × its expected time (and OVERRUN_MIN_MS) lets the next short job start
 // beside it in a second side-lane slot (its own flock, <lock>.short2, which premerge, test suites and exclusive jobs
 // take too); never more than two short jobs at once. `--status` names the overrun.
+// Round 42 (the round-41-si-record report point 2: three locked jobs of one worktree waited ~55 min each behind one
+// `--workers 3` probe wrapped as a plain job, 20 min past its estimate, while `--status` said "starts in ~1 min"): a
+// single-threaded job may declare its threads (Ticket.workers, with-lock --workers n) and takes that many of the
+// SINGLE_SLOTS (weightOf), so other single-threaded jobs run beside it on the cores left; a running ticket past its
+// expected time is "overdue by m min" in `--status` and in the heartbeat of each ticket waiting for it (overdueNote).
+// A waiting ticket can be re-pointed at another command, its place kept (repointTicket: `npm run measure -- --repoint`
+// re-points this worktree's queued measure at a new snapshot of the tree; the round-41-tangtang report point 1).
 // Tickets of dead processes (or of an earlier boot: a container restart) are pruned by whoever reads the queue.
 // While waiting, a heartbeat line on stderr every HEARTBEAT_MS says who holds the lock and for how long, how many are
 // ahead and the estimated wait (from the durations of earlier runs of the same jobs: <lock>.history.jsonl).
@@ -43,7 +50,7 @@
 // signal (a `timeout`, Ctrl-C) prints `EFSIM-DONE <done> killed` before it exits, so a Monitor waiting on it ends.
 
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -88,7 +95,17 @@ export interface Ticket {
   readonly expected?: number;
   /** A short job's side-lane slot once claimed: 2 beside an overrunning short job (shortLock2), else absent (the first). */
   readonly slot?: 2;
+  /**
+   * A single-threaded job's threads (with-lock --workers n, round 42: the round-41-si-record report point 2): it takes
+   * n of the SINGLE_SLOTS (weightOf), so other single-threaded jobs fill the rest of the machine beside it; absent: one.
+   */
+  readonly workers?: number;
+  /** The command as its words (the waiter's own; `command` is them joined): what a re-point (repointTicket) rewrites. */
+  readonly argv?: readonly string[];
 }
+
+/** The SINGLE_SLOTS a single-threaded job takes: its workers, one at least, every slot at most. */
+export const weightOf = (t: Pick<Ticket, "workers">): number => Math.min(SINGLE_SLOTS, Math.max(1, Math.floor(t.workers ?? 1)));
 
 /** A short job past this many times its expected run time lets another start beside it (round 33). */
 export const OVERRUN_FACTOR = 3;
@@ -152,8 +169,21 @@ const singlesRunning = (order: readonly Ticket[]) => order.filter((t) => t.kind 
  */
 const shortMayJoin = (t: Ticket, order: readonly Ticket[] = []) => (t.kind === "job" && !t.exclusive) || (t.kind === "single" && singlesRunning(order) <= 1);
 
-/** How many single-threaded jobs may run now: SINGLE_SLOTS, or one beside a running short job. */
-const singleSlots = (order: readonly Ticket[]) => (order.some((t) => !mainLane(t) && t.claimed !== undefined) ? 1 : SINGLE_SLOTS);
+/** Whether a short job is running (claimed) in a queue: then only one single-threaded job runs, whatever its workers. */
+const shortRunning = (order: readonly Ticket[]) => order.some((t) => !mainLane(t) && t.claimed !== undefined);
+
+/**
+ * How many of the single-threaded jobs `ahead` (in queue order, the running ones first) must end before `mine` fits:
+ * beside a running short job only one runs (all of them); else the earliest until the rest's weight and its own fit
+ * the SINGLE_SLOTS (weightOf: a --workers job takes its workers' slots).
+ */
+function singlesToEnd(order: readonly Ticket[], ahead: readonly Ticket[], mine: Ticket): number {
+  if (shortRunning(order)) return ahead.length;
+  let k = 0;
+  let rest = ahead.reduce((s, t) => s + weightOf(t), 0);
+  while (k < ahead.length && rest + weightOf(mine) > SINGLE_SLOTS) rest -= weightOf(ahead[k++] as Ticket);
+  return k;
+}
 
 /**
  * Whether a ticket may go on to take its flock now, in a queue in order (queueOrder): a main-lane ticket when it heads
@@ -167,7 +197,8 @@ export function mayGo(order: readonly Ticket[], mine: Ticket, now?: number): boo
   if (mine.kind === "single") {
     const mains = order.filter(mainLane);
     const at = mains.findIndex((t) => same(t, mine));
-    return at >= 0 && at < singleSlots(order) && mains.slice(0, at).every((t) => t.kind === "single");
+    if (at < 0 || !mains.slice(0, at).every((t) => t.kind === "single")) return false;
+    return singlesToEnd(order, mains.slice(0, at), mine) === 0;
   }
   if (mainLane(mine)) {
     const head = order.find(mainLane);
@@ -203,7 +234,7 @@ export function waitingFor(order: readonly Ticket[], mine: Ticket): Ticket[] {
   const ahead = at < 0 ? [...order] : order.slice(0, at);
   if (mine.kind === "single") {
     const singles = ahead.filter((t) => t.kind === "single");
-    return [...ahead.filter((t) => mainLane(t) && t.kind !== "single"), ...singles.slice(0, Math.max(0, singles.length - singleSlots(order) + 1))];
+    return [...ahead.filter((t) => mainLane(t) && t.kind !== "single"), ...singles.slice(0, singlesToEnd(order, singles, mine))];
   }
   if (mainLane(mine)) return takesSideLane(mine) ? ahead : ahead.filter(mainLane);
   const head = order.find(mainLane);
@@ -444,6 +475,39 @@ export const shortLock = (lock: string) => `${lock}.short`;
 /** The side lane's second slot (a short job beside an overrunning one, round 33; premerge, test suites and exclusive jobs take it too). */
 export const shortLock2 = (lock: string) => `${lock}.short2`;
 
+/**
+ * A waiting ticket's re-point file (round 42, the round-41-tangtang report point 1: a fix found while a measure waited
+ * cost its place in the queue): a JSON array, the command the waiter runs instead when its turn comes, written by
+ * repointTicket and taken (read and removed) by the waiter at its next poll. Not a `.json` file: liveTickets skips it.
+ */
+export const repointFile = (ticketFile: string) => `${ticketFile}.repoint`;
+
+/** The re-pointed command waiting for a ticket, removed as it is read; null when there is none (or it is unreadable). */
+export function takeRepoint(ticketFile: string): string[] | null {
+  const f = repointFile(ticketFile);
+  if (!existsSync(f)) return null;
+  try {
+    const argv = JSON.parse(readFileSync(f, "utf8")) as unknown;
+    rmSync(f, { force: true });
+    return Array.isArray(argv) && argv.length > 0 && argv.every((a) => typeof a === "string") ? (argv as string[]) : null;
+  } catch {
+    return null; // being written: the next poll
+  }
+}
+
+/**
+ * Re-points a waiting ticket at another command (its place kept): written beside the ticket (a temporary file renamed,
+ * so the waiter never reads half of it). The waiter takes it at its next poll (POLL_MS), before it checks its turn; a
+ * ticket that has claimed the lock is refused (its run started on the old command).
+ */
+export function repointTicket(ticketFile: string, argv: readonly string[]): void {
+  const ticket = JSON.parse(readFileSync(ticketFile, "utf8")) as Ticket;
+  if (ticket.claimed !== undefined) throw new Error(`pid ${ticket.pid}'s run has started: nothing to re-point (queue again)`);
+  const tmp = `${repointFile(ticketFile)}.${process.pid}.tmp`;
+  writeFileSync(tmp, JSON.stringify(argv));
+  renameSync(tmp, repointFile(ticketFile));
+}
+
 /** The side-lane slot a short job claims now: the second while another short job runs (it is overrunning: mayGo), else the first. */
 export function claimSlot(order: readonly Ticket[], mine: Ticket): 2 | undefined {
   const other = order.find((t) => t.kind === "short" && t.claimed !== undefined && !same(t, mine));
@@ -479,7 +543,10 @@ export function liveTickets(dir: string): { file: string; ticket: Ticket }[] {
       continue; // being written
     }
     if (alive(t)) out.push({ file, ticket: t });
-    else rmSync(file, { force: true });
+    else {
+      rmSync(file, { force: true });
+      rmSync(repointFile(file), { force: true });
+    }
   }
   return out;
 }
@@ -505,7 +572,23 @@ export function limitAdvice(who: string, waitMs: number, runMs: number): string 
 export function describeTicket(t: Ticket): string {
   const cmd = t.command.length > 70 ? `${t.command.slice(0, 67)}…` : t.command;
   const commits = measuredCommits(t.command);
-  return `${t.worktree} (${t.kind}${t.exclusive ? ", exclusive" : ""}: ${cmd}${commits ? `; ${commits}` : ""})`;
+  return `${t.worktree} (${t.kind}${t.kind === "single" && weightOf(t) > 1 ? ` ×${weightOf(t)} workers` : ""}${t.exclusive ? ", exclusive" : ""}: ${cmd}${commits ? `; ${commits}` : ""})`;
+}
+
+/** How long a running ticket has run past its expected time (ms; 0 while within it or not running). */
+export function overdueMs(t: Ticket, history: readonly Past[], now: number): number {
+  return t.claimed === undefined ? 0 : Math.max(0, now - t.claimed - expectedMs(history, t));
+}
+
+/**
+ * A waiting ticket's note on the running tickets it waits for that are past their expected time (round 42, the
+ * round-41-si-record report point 2: `--status` said "starts in ~1 min" for over 20 minutes behind a probe 20 min past
+ * its estimate): "", or "; behind <job> overdue by m min (the estimate is a floor: stop and requeue narrower, or wait)".
+ */
+export function overdueNote(order: readonly Ticket[], mine: Ticket, history: readonly Past[], now: number): string {
+  const late = waitingFor(order, mine).filter((t) => overdueMs(t, history, now) >= 60_000);
+  if (!late.length) return "";
+  return `; behind ${late.map((t) => `${t.label ?? jobLabel(t.command.split(" "))} (${t.worktree}) overdue by ${minutes(overdueMs(t, history, now))}`).join(", ")}: the estimate is a floor`;
 }
 
 /**
@@ -581,8 +664,8 @@ export function statusLines(order: readonly Ticket[], history: readonly Past[], 
       const start = at(t);
       const state =
         t.claimed !== undefined
-          ? `holding for ${minutes(now - t.claimed)} (expected ~${minutes(expectedMs(history, t))})${t.slot === 2 ? ", in the second side-lane slot" : ""}${overrunning(t, now) ? `; overrunning (past ${OVERRUN_FACTOR}× its expected time): the next short job may start beside it` : ""}`
-          : `waiting for ${minutes(now - t.arrival)}, ${start === Infinity ? "start not foreseen" : `starts in ~${minutes(start)}`}`;
+          ? `holding for ${minutes(now - t.claimed)} (expected ~${minutes(expectedMs(history, t))})${overdueMs(t, history, now) >= 60_000 ? `, overdue by ${minutes(overdueMs(t, history, now))}` : ""}${t.slot === 2 ? ", in the second side-lane slot" : ""}${overrunning(t, now) ? `; overrunning (past ${OVERRUN_FACTOR}× its expected time): the next short job may start beside it` : ""}`
+          : `waiting for ${minutes(now - t.arrival)}, ${start === Infinity ? "start not foreseen" : `starts in ~${minutes(start)}`}${overdueNote(order, t, history, now)}`;
       return `  ${i + 1}. ${describeTicket(t)}, ${lane}, ${state}, pid ${t.pid}`;
     });
 }
@@ -601,6 +684,8 @@ export interface LockOptions {
   readonly exclusive?: boolean;
   /** The job name for the history (default jobLabel of the command). */
   readonly label?: string;
+  /** A single-threaded job's threads (Ticket.workers: with-lock --workers). */
+  readonly workers?: number;
   /**
    * Checked every CHECK_MS while waiting (round 25: snapshots:update waited 21 min, then refused for a change made in
    * the first minute): a reason (a line) gives up the wait at once, the ticket released, nothing run, exit status 3;
@@ -618,7 +703,9 @@ export const GAVE_UP = 3;
 class Waiter {
   readonly dir: string;
   readonly file: string;
-  readonly mine: Ticket;
+  mine: Ticket;
+  /** The command it runs when its turn comes: the one queued, or a re-point's (repointTicket). */
+  command: readonly string[];
   readonly history: readonly Past[];
   readonly lock: string;
   readonly opts: LockOptions;
@@ -629,11 +716,13 @@ class Waiter {
   constructor(lock: string, command: readonly string[], opts: LockOptions) {
     this.lock = lock;
     this.opts = opts;
+    this.command = command;
     this.dir = queueDir(lock);
     mkdirSync(this.dir, { recursive: true });
     const arrival = Date.now();
     this.history = readHistory(lock);
-    const base = { pid: process.pid, boot: bootId(), kind: opts.kind, worktree: basename(ROOT), command: command.join(" "), arrival, label: opts.label ?? jobLabel(command), ...(opts.exclusive ? { exclusive: true as const } : {}) };
+    const workers = opts.kind === "single" && opts.workers !== undefined && opts.workers > 1 ? { workers: Math.floor(opts.workers) } : {};
+    const base = { pid: process.pid, boot: bootId(), kind: opts.kind, worktree: basename(ROOT), command: command.join(" "), argv: [...command], arrival, label: opts.label ?? jobLabel(command), ...(opts.exclusive ? { exclusive: true as const } : {}), ...workers };
     this.mine = { ...base, expected: expectedMs(this.history, base) };
     this.file = join(this.dir, `${arrival}-${process.pid}.json`);
     writeFileSync(this.file, JSON.stringify(this.mine));
@@ -643,6 +732,15 @@ class Waiter {
   /** One poll: true when it's this ticket's turn (marked the holder), else a heartbeat line when one is due. */
   poll(): boolean {
     const say = this.opts.say ?? ((l: string) => process.stderr.write(l + "\n"));
+    // A re-point (repointTicket, round 42): the command it will run replaced, its arrival (its place) kept. Read
+    // before the turn is checked, so the run takes either the old command or the new one whole.
+    const repoint = takeRepoint(this.file);
+    if (repoint) {
+      this.command = repoint;
+      this.mine = { ...this.mine, command: repoint.join(" "), argv: [...repoint] };
+      writeFileSync(this.file, JSON.stringify(this.mine));
+      say(`${this.opts.who}: re-pointed while waiting, its place in the queue kept: ${repoint.join(" ")}`);
+    }
     const order = queueOrder(liveTickets(this.dir).map((x) => x.ticket));
     if (!order.some((t) => same(t, this.mine))) writeFileSync(this.file, JSON.stringify(this.mine)); // pruned by mistake (a clock or boot oddity): back in
     const now = Date.now();
@@ -662,7 +760,7 @@ class Waiter {
       const wait = estimateWait(order, this.mine, this.history, now);
       say(
         `${this.opts.who}: waiting ${minutes(now - this.mine.arrival)} for the test lock (${this.opts.kind}); ${held}; ${ahead.length} ahead of this one${list ? ` (${list})` : ""}, ` +
-          `estimated ~${minutes(wait)} more (node scripts/with-lock.ts --status; EFSIM_NO_TEST_LOCK=1 skips the lock)`,
+          `estimated ~${minutes(wait)} more${overdueNote(order, this.mine, this.history, now)} (node scripts/with-lock.ts --status; EFSIM_NO_TEST_LOCK=1 skips the lock)`,
       );
       if (!this.announced) say(limitAdvice(this.opts.who, wait, expectedMs(this.history, this.mine)));
       this.announced = true;
@@ -682,6 +780,7 @@ class Waiter {
   /** Records the run's duration (from its claim) and removes the ticket. */
   finish(claimed: number | undefined): void {
     rmSync(this.file, { force: true });
+    rmSync(repointFile(this.file), { force: true });
     if (claimed === undefined) return;
     try {
       const past: Past = { key: keyOf(this.mine), ms: Date.now() - claimed, waited: claimed - this.mine.arrival, at: claimed, worktree: this.mine.worktree, ahead: this.aheadAtArrival ?? [] };
@@ -742,7 +841,7 @@ export async function runLockedAsync(command: readonly string[], opts: LockOptio
         await sleepAsync(POLL_MS);
       }
     claimed = Date.now();
-    const [cmd, ...args] = (w ? w.chain(command) : [...command]) as [string, ...string[]];
+    const [cmd, ...args] = (w ? w.chain(w.command) : [...command]) as [string, ...string[]];
     return await new Promise<number>((done) => {
       child = spawn(cmd, args, { cwd: opts.cwd ?? ROOT, stdio: "inherit", env });
       child.on("error", () => done(1));

@@ -12,6 +12,9 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { devFixtures, readLogSplit } from "@efsim/logs";
 import { fixtureRows } from "./build.ts";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 type Row = Record<string, any>;
 const args = process.argv.slice(2);

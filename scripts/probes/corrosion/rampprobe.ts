@@ -4,6 +4,9 @@
 // needs a hidden hold. Run: node scripts/probes/corrosion/rampprobe.ts (a minute or two; prints one line per log).
 import { loadGameData } from "@efsim/data";
 import { castTimeStops, corrosionRamp, devFixtures, logBuffReplay, placeHits, worldMs } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const rows: { log: string; over: number; under: number; n: number; overC: number; overNoC: number }[] = [];

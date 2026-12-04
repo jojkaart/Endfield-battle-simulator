@@ -64,3 +64,20 @@ agent-acca4dd28c623b8ad, base d8505f7.
   its hit-by-hit window showed 8056's missing combo final at once.
 - `measure --logs a,b,c` running outside the lock gave a second answer in 10 minutes while the queue was an hour.
 - `tried.ts new --commits` with a WIP commit kept a dropped change without touching the tree.
+
+## Outcome (round 42)
+
+- 1 (No view lists every recorded burst over many fixtures): done (a87bf63, 0fd3776): `efsim zmdlogs record
+  <fixture…|--all> --summary` (`--json`: a row each; recordview.ts recordRows / recordSummaryLines), one replay per
+  fight, fights without a recording kit skipped; development logs only (selectedFiles), a hold-out never printed;
+  docs/design/data.md's question table.
+- 2 (Three locked jobs of one worktree waited about 55 min each behind one probe): done (6309a9c): `with-lock
+  --workers <n>` queues a job of n threads as a single job taking n of the single slots (testlock.ts weightOf,
+  singlesToEnd); a holder past its expected time reads "overdue by m min" in `--status` and the heartbeat, and each
+  ticket waiting for it says its estimate is a floor; docs/design/tests.md's lock section.
+- 3 (The placement's own-stop rule and the timeline's disagree, and a fix on one side moves the other): done but the
+  unification (7c7abd4): agent B: heldStart's doc names the disagreement, clock.ts slowDown's ownStop points to it,
+  heldStart takes an optional `own` (the timeline's answer, passed by no caller) and tests/placement-cases.test.ts
+  "the own-stop rule" pins both answers (dbae, e82d, fc63, 1d91). Passing `own` moves verdicts: carried to the
+  accuracy list of docs/friction/2026-12-04-backlog-after-round-42.md ("The own-stop rule, one answer for the
+  placement and the timeline").

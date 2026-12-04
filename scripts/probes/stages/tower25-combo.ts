@@ -14,6 +14,9 @@
 // Development logs only (devFixtures); the hit records come from hitsOf (this code's cache or one check). Writes nothing.
 import { loadGameData } from "@efsim/data";
 import { devFixtures, hitsOf } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const args = process.argv.slice(2);
 const dmg = args[0] !== undefined && /^[0-9.]+$/.test(args[0]) ? Number(args.shift()) : 0;

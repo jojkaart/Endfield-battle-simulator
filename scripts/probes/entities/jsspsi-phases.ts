@@ -2,6 +2,9 @@
 // Run: node scripts/probes/entities/jsspsi-phases.ts [shares, default 0.5,0.85] (Max HP 2,934,923 at level 90 hard-coded).
 // eny_0134_jsspsi fights: when the cumulative logged damage crosses a share of twice the data's Max HP, and the next away start.
 import { awayWindows, devFixtures } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const pool = 2 * 2934923;
 const shares = (process.argv[2] ?? "0.5,0.85").split(",").map(Number);

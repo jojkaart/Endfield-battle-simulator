@@ -7,6 +7,9 @@ import { loadGameData } from "@efsim/data";
 import { advance, apply, createContext, init, memoised, playRules, resolveRuleList, withSeconds, FPS, type TimelineState } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { readRuleList } from "../../../packages/cli/src/rules.ts";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const args = process.argv.slice(2).filter((a) => !a.startsWith("--"));

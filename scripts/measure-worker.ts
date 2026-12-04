@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parentPort, workerData } from "node:worker_threads";
 import { codeErrors } from "./code-errors.ts";
+import { kitApplies, orderMeets } from "./order-meets.ts";
 
 export interface MeasureJob {
   readonly key: string;
@@ -60,7 +61,19 @@ export interface HoldUnit {
  * --hits, measure lists per moved log the landings whose counted damage moved most (round 25, the lost-crits report
  * point 1: a totals-only move, c3c7 2.2 → 2.4%, took seven views and two scripts to trace to Si's Inksoul record).
  */
-export type PartRow = readonly [operator: string, key: string, frame: number, damage: number, logged: number | null];
+export type PartRow = readonly [operator: string, key: string, frame: number, damage: number, logged: number | null, loggedValue?: number | null, target?: number | null];
+/**
+ * The describing extras this worker computes (round 42, the backlog-after-round-40 point 2: after the whiff and
+ * leave-out shares went in, a measure of kept answers printed neither line, and a printer can't tell "computed, none"
+ * from "not computed"): each entry answer records them (MeasureAnswer.extras), so a printer counts the kept answers
+ * from an older worker whose field is absent (measure.ts predatesLines) and says "--fresh for it" instead of nothing.
+ * A new describing extra adds its name here (no ANSWER_FORMAT bump: tests/answer-cache.test.ts). `whiff`, `leftOut`:
+ * Shares' fields (round 40); `partsLogged`: PartRow's logged value and target (round 42, --explain-worse's top parts);
+ * `orderMeets`: the decision details `ORDER:meets` and `ORDER:tiered` (round 42: order-meets.ts, --only-decided's reach
+ * for an order rule's variant).
+ */
+export const WORKER_EXTRAS = ["whiff", "leftOut", "partsLogged", "orderMeets"] as const;
+export type WorkerExtra = (typeof WORKER_EXTRAS)[number];
 /**
  * A fight's placed hidden holds in brief (BuffReplay.hiddenHolds): the least total (ms), its 0.512 s units, the bounds
  * the placement dropped and what they asked (s, summed), and a hash of the units' midpoints (ms, rounded), so two runs
@@ -128,6 +141,8 @@ export type MeasureAnswer =
        * every log behind every worktree's runs, where window-reaction moved 3–5 of 106). Ids only, never printed per log.
        */
       readonly read?: readonly string[];
+      /** The describing extras its worker computed (WORKER_EXTRAS; absent: a worker before round 42). Names only. */
+      readonly extras?: readonly WorkerExtra[];
       readonly seconds: number;
     }
   | { readonly key: string; readonly placement: string; readonly casts?: readonly string[]; readonly seconds: number }
@@ -208,7 +223,26 @@ function decisionsOf(fx: any, replay: any): { decisions: Record<string, number>;
     decisions[d.kind] = (decisions[d.kind] ?? 0) + 1;
     if (d.detail !== undefined) details[`${d.kind}:${d.detail}`] = (details[`${d.kind}:${d.detail}`] ?? 0) + 1;
   }
+  // Not a decision line: the frames an order rule inside a frame can act at (order-meets.ts), a detail only, so
+  // --only-decided ORDER:meets measures an order rule's variant on those logs (never in `decisions`' kinds).
+  const { meets, tiered } = orderMeetsOf(fx, replay.replay);
+  if (meets) details["ORDER:meets"] = meets;
+  if (tiered) details["ORDER:tiered"] = tiered;
   return { decisions, details };
+}
+
+/** The replay's frames where two operators' acting landings meet unordered by the log (order-meets.ts), none where the commit's code lacks a part. */
+function orderMeetsOf(fx: any, r: any): { meets: number; tiered: number } {
+  if (typeof engine.effectiveKit !== "function" || typeof logs.batchOrder !== "function" || !Array.isArray(r?.hits) || !Array.isArray(r?.reactions)) return { meets: 0, tiered: 0 };
+  const applies = new Map<string, Map<string, string[]>>((fx.team as any[]).map((b) => [b.operator, kitApplies(engine.effectiveKit(data, b))]));
+  const bars = logs.batchOrder(fx.hits) as { has(h: unknown): boolean };
+  const recorded = new Set((r.reactions as { frame: number; operator: string }[]).map((e) => `${e.frame}|${e.operator}`));
+  return orderMeets(r.hits, {
+    applies: (h) => applies.get(h.operator)?.get(`${h.skillId}|${h.hitId}`) ?? applies.get(h.operator)?.get(h.hitId) ?? [],
+    recorded: (frame, op) => recorded.has(`${frame}|${op}`),
+    loggedMs: (ref) => fx.hits[ref]?.t,
+    barOrdered: (ref) => bars.has(fx.hits[ref]),
+  });
 }
 
 /** The replay's undecided rolls (MeasureAnswer.rolls), or undefined where the commit's code doesn't record them. */
@@ -262,7 +296,7 @@ function partRows(fx: any, replay: any, byHit: any, verdicts: any): PartRow[] | 
   try {
     const t = logs.engineReport(data, fx, replay, byHit, verdicts).totals;
     if (!Array.isArray(t?.parts)) return undefined;
-    return (t.parts as any[]).map((p): PartRow => [String(p.operator), `${p.skillId}/${p.hitId}`, Number(p.frame), Math.round(Number(p.damage)), p.logged ? Number(p.logged.t) : null]);
+    return (t.parts as any[]).map((p): PartRow => [String(p.operator), `${p.skillId}/${p.hitId}`, Number(p.frame), Math.round(Number(p.damage)), p.logged ? Number(p.logged.t) : null, p.logged ? Number(p.logged.value) : null, typeof p.target === "number" ? p.target : null]);
   } catch {
     return undefined;
   }
@@ -508,7 +542,7 @@ parentPort?.on("message", (job: MeasureJob) => {
       // Every assumption the run reads (MeasureAnswer.read), where the commit's engine traces them.
       const read = new Set<string>();
       const entry = typeof engine.traceReadings === "function" ? engine.traceReadings((r: { id: string }) => read.add(r.id), () => entryOf(fx, job.hits === true)) : entryOf(fx, job.hits === true);
-      parentPort?.postMessage({ key: job.key, ...entry, ...(untimed(fx) ? { untimed: true } : {}), ...(typeof engine.traceReadings === "function" ? { read: [...read].sort() } : {}), seconds: seconds() });
+      parentPort?.postMessage({ key: job.key, ...entry, ...(untimed(fx) ? { untimed: true } : {}), ...(typeof engine.traceReadings === "function" ? { read: [...read].sort() } : {}), extras: WORKER_EXTRAS, seconds: seconds() });
     } else parentPort?.postMessage({ key: job.key, ...placementOf(fx, job.hits === true), seconds: seconds() });
   } catch (e) {
     parentPort?.postMessage({ key: job.key, error: e instanceof Error ? `${e.message}\n${e.stack ?? ""}` : String(e) });

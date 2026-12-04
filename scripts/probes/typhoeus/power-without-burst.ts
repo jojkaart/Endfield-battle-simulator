@@ -7,6 +7,9 @@
 // Run: node scripts/probes/typhoeus/power-without-burst.ts [id,…] (stdout; minutes over every log).
 import { loadGameData } from "@efsim/data";
 import { devFixtures, logBuffReplay } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 if (process.argv.includes("--help")) {
   process.stdout.write("Usage: node scripts/probes/typhoeus/power-without-burst.ts [id,…] (see the header)\n");

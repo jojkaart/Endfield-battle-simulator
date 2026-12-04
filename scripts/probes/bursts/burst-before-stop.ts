@@ -12,6 +12,9 @@
 import { loadGameData } from "@efsim/data";
 import { FPS, parseReactionEvent } from "@efsim/engine";
 import { burstRows, devFixtures, placeHits, replayTimeStops } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const WINDOW = Number(process.argv[2] ?? 12);

@@ -4,6 +4,9 @@
 import { loadGameData } from "@efsim/data";
 import { computeStats, type Build } from "@efsim/engine";
 import { readFileSync } from "node:fs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const fx = JSON.parse(readFileSync("fixtures/pending/zmdlogs-04d401ad257e.json", "utf8"));

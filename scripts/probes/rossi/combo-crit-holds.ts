@@ -14,6 +14,9 @@
 import { loadGameData } from "@efsim/data";
 import { FPS } from "@efsim/engine";
 import { devFixtures, hitsOf, logBuffReplay } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const KEY = "chr_0028_wulfa:combo_crit";
 const ROSSI = "chr_0028_wulfa";

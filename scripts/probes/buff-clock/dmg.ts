@@ -4,6 +4,9 @@
 // expiry (by ≥ 0.4 s), the hits between that list it where the engine has it no longer: with it (the log's reading)
 // or without (the engine's)? node scratch/bc/dmg.ts [--list]
 import { readFileSync } from "node:fs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 type Row = { log: string; buff: string; kit: string; holder: string; source: string; since: number; lo: number; hi: number | null; refreshed: boolean; replay: { start: number; end: number | null; expired: boolean } | null };
 type Hit = { fixture: string; t: number; operator: string; event: string; verdict: string; class?: string; error: number | null; logError: number | null; predicted: number | null; logReading: number | null; value: number; differences: { what: string; kind: string }[] };

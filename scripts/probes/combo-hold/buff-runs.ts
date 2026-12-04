@@ -6,6 +6,9 @@
 import { readFileSync } from "node:fs";
 import { loadGameData } from "@efsim/data";
 import { castTimeStops, devFixtures, placeHits, worldMs, type TimeStop } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 type Row = { log: string; buff: string; holder: string; D: number; since: number; lo: number; hi: number | null; exact: string; refreshed: boolean; maxStacks: boolean; sharedTimer: boolean; worldLo: number; worldHi: number | null };

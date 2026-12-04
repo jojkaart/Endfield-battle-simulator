@@ -5,6 +5,9 @@
 // intercept), and per combo operator (chains with one combo only). Is the extra hold a constant per combo or a share?
 import { loadGameData } from "@efsim/data";
 import { castTimeStops, devFixtures, placeHits, worldMs } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const TICK = /^(buff_chr_0028_wulfa_normal_bleed|buff_common_burning_status)$/;

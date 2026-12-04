@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { claimSlot, describeTicket, estimateWait, lockChain, measuredCommits, OVERRUN_MIN_MS, overrunning, expectedMs, FAIR_MS, historyReport, jobLabel, limitAdvice, mayGo, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, queueTotalLines, runSchedule, SINGLE_SLOTS, statusLines, waitingFor, waitOverlaps, type LockKind, type Ticket } from "../scripts/testlock.ts";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { claimSlot, describeTicket, estimateWait, lockChain, measuredCommits, OVERRUN_MIN_MS, overdueMs, overdueNote, overrunning, expectedMs, FAIR_MS, historyReport, jobLabel, limitAdvice, mayGo, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, queueTotalLines, repointFile, repointTicket, runSchedule, SINGLE_SLOTS, statusLines, takeRepoint, waitingFor, waitOverlaps, weightOf, type LockKind, type Ticket } from "../scripts/testlock.ts";
 import { batchWarning } from "../scripts/with-lock.ts";
 
 const MIN = 60_000;
@@ -261,5 +264,67 @@ describe("a measure ticket's commits in --status", () => {
     expect(measuredCommits("npx vitest run")).toBeNull();
     const t: Ticket = { pid: 1, boot: "b", kind: "job", worktree: "agent-x", command, arrival: 0 };
     expect(describeTicket(t)).toMatch(/…; measures 09b52f9aa against aedadec01\)$/);
+  });
+});
+
+// Round 42 (the round-41-si-record report point 2): a job of n threads takes n single slots, and an overdue holder says so.
+describe("a single-threaded job of several workers", () => {
+  const goes = (ts: Ticket[], pid: number) => mayGo(queueOrder(ts), ts.find((t) => t.pid === pid) as Ticket);
+
+  it("takes its workers' slots, so single jobs fill the rest beside it, and waits for room itself", () => {
+    expect(weightOf({})).toBe(1);
+    expect(weightOf({ workers: 99 })).toBe(SINGLE_SLOTS);
+    expect(weightOf({ workers: 0 })).toBe(1);
+    if (SINGLE_SLOTS < 3) return;
+    const big = ticket(1, "single", 0, 1, { workers: SINGLE_SLOTS - 1 });
+    // One slot left beside it: one single job starts, a second doesn't.
+    expect(goes([big, ticket(2, "single", 5 * MIN)], 2)).toBe(true);
+    expect(goes([big, ticket(2, "single", 5 * MIN, 6 * MIN), ticket(3, "single", 7 * MIN)], 3)).toBe(false);
+    // A job of every slot waits for the running single jobs; the single job behind it waits for it (no overtaking).
+    const all = ticket(4, "single", 10 * MIN, undefined, { workers: SINGLE_SLOTS });
+    expect(goes([ticket(2, "single", 5 * MIN, 6 * MIN), all], 4)).toBe(false);
+    expect(goes([ticket(2, "single", 5 * MIN, 6 * MIN), all, ticket(5, "single", 11 * MIN)], 5)).toBe(false);
+    expect(goes([all], 4)).toBe(true);
+    const order = queueOrder([ticket(2, "single", 5 * MIN, 6 * MIN), all]);
+    expect(waitingFor(order, all).map((t) => t.pid)).toEqual([2]);
+    // A short job joins it as it joins a long job (one single-threaded ticket running).
+    expect(goes([{ ...all, claimed: 11 * MIN }, ticket(6, "short", 12 * MIN)], 6)).toBe(true);
+    expect(describeTicket(all)).toContain(`single ×${SINGLE_SLOTS} workers`);
+  });
+
+  it("says a holder past its expected time is overdue, in its own line and in each waiter's", () => {
+    const now = 100 * MIN;
+    const probe = ticket(1, "job", 0, now - 45 * MIN, { label: "flip-batches.ts" });
+    const history = [{ key: "job:flip-batches.ts", ms: 25 * MIN }];
+    const waiter = ticket(2, "single", now - 30 * MIN, undefined, { label: "x.ts" });
+    expect(overdueMs(probe, history, now)).toBe(20 * MIN);
+    expect(overdueMs(waiter, history, now)).toBe(0);
+    const order = queueOrder([probe, waiter]);
+    expect(overdueNote(order, waiter, history, now)).toBe("; behind flip-batches.ts (w1) overdue by 20 min: the estimate is a floor");
+    const lines = statusLines(order, history, now);
+    expect(lines[0]).toContain("expected ~25 min), overdue by 20 min");
+    expect(lines[1]).toMatch(/starts in ~1 min; behind flip-batches\.ts \(w1\) overdue by 20 min/);
+    // Within its time: nothing said.
+    expect(overdueNote(order, waiter, [{ key: "job:flip-batches.ts", ms: 60 * MIN }], now)).toBe("");
+  });
+});
+
+// Round 42 (the round-41-tangtang report point 1): a waiting ticket re-pointed at another command, its place kept.
+describe("re-pointing a waiting ticket", () => {
+  it("hands the waiter the new command once, and refuses a ticket whose run started", () => {
+    const dir = mkdtempSync(join(tmpdir(), "testlock-repoint-"));
+    try {
+      const file = join(dir, "1-1.json");
+      writeFileSync(file, JSON.stringify(ticket(1, "short", 0)));
+      expect(takeRepoint(file)).toBeNull();
+      repointTicket(file, ["node", "measure.ts", "--snapshot", "new"]);
+      expect(takeRepoint(file)).toEqual(["node", "measure.ts", "--snapshot", "new"]);
+      expect(takeRepoint(file)).toBeNull();
+      writeFileSync(file, JSON.stringify(ticket(1, "short", 0, 5)));
+      expect(() => repointTicket(file, ["x"])).toThrow(/has started/);
+      expect(repointFile(file).endsWith(".json")).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

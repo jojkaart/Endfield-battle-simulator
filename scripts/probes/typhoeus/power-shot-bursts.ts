@@ -4,6 +4,9 @@
 // 77.36 s, the round-34 lead)? Prints each arrow with one between, then the counts (round 37: 20, 17 with her burst
 // logged, so no). Development logs with Typhoeus. Run: node scripts/probes/typhoeus/power-shot-bursts.ts (stdout).
 import { devFixtures } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 if (process.argv.includes("--help")) {
   process.stdout.write("Usage: node scripts/probes/typhoeus/power-shot-bursts.ts (see the header)\n");

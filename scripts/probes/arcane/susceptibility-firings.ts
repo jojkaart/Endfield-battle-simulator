@@ -6,6 +6,9 @@
 // 1d91 (whose export lists no Solemn Phalanx buff at all), so maxTriggerCnt 1 isn't a cap on the fight.
 // node scripts/probes/arcane/susceptibility-firings.ts [dir,dir…]  (default fixtures/pending,fixtures,fixtures/multi-target)
 import { readdirSync, readFileSync } from "node:fs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 type Effect = { buff: string; source: string | null; since: number | null };
 type Hit = { t: number; operator: string; effects: Effect[] };
 const dirs = (process.argv[2] ?? "fixtures/pending,fixtures,fixtures/multi-target").split(",");

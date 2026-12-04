@@ -4,6 +4,9 @@
 import { loadGameData } from "@efsim/data";
 import { devFixtures } from "@efsim/logs";
 import { Attr } from "@efsim/engine";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const op = process.argv[2] ?? "chr_0024_deepfin";

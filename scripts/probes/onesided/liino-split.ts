@@ -7,6 +7,9 @@
 import { readFileSync } from "node:fs";
 import { loadGameData } from "@efsim/data";
 import { controlSpans, devFixtures, fixtureData } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const file = process.argv[2];
 if (!file || file === "--help") {

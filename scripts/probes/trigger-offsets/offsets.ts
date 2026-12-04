@@ -8,6 +8,9 @@
 // --logs adds each group's offsets per log (a shared offset or one log's). --min: groups of at least n (default 10).
 
 import { readFileSync } from "node:fs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 interface Row {
   log: string;

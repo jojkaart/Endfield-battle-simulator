@@ -5,6 +5,9 @@
 //   node scripts/probes/sp/readings.ts [short id...]      (writes nothing; minutes: four replays of every log)
 import { loadGameData } from "@efsim/data";
 import { devFixtures, logBuffReplay } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const ids = process.argv.slice(2);

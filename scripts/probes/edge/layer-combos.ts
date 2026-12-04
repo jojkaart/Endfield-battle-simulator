@@ -13,6 +13,9 @@
 // (one line per replayed cast, its hits' medians; the owner's fights only); this probe stays for the two-file
 // comparison of two readings.
 import { readFileSync } from "node:fs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 interface Combo { fx: string; t0: number; replay: number[]; implied: number[]; verdicts: string[] }
 function read(path: string): Map<string, Combo> {

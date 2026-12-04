@@ -22,9 +22,13 @@
 // --check (the default unless --dry-run), `efsim zmdlogs --help` before and after are compared and the two files
 // typechecked; a difference undoes nothing: `git checkout` the three files.
 //
-// Usage: node scripts/zmdlogs-move.ts <view> [<file stem>] [--dry-run] [--no-check]
+// A move or a split over commands/zmdlogs.ts, commands/zmdlogs/index.ts or docs/lead-families.json with changes of
+// their own (differing from HEAD) is refused naming them, --dirty to write anyway (round 42, the backlog-after-round-40
+// point 4: a move run before the previous one was committed left both in one tree; splitting them took 15 minutes).
+//
+// Usage: node scripts/zmdlogs-move.ts <view> [<file stem>] [--dry-run] [--no-check] [--dirty]
 //          the stem defaults to the view's name without dashes (fit-build → fitbuild.ts)
-//        node scripts/zmdlogs-move.ts --split-shared <view> [--dry-run]   each run statement whose condition starts
+//        node scripts/zmdlogs-move.ts --split-shared <view> [--dry-run] [--dirty]   each run statement whose condition starts
 //          `sub === "<view>" || sub === "<other>"` becomes one copy per view it names, in its place, each with `sub`
 //          its name and the comparisons of it folded (the arms another view's name decides dropped); --help, tsc and
 //          eslint checked as a move; then cli-ab each view split and move each
@@ -38,6 +42,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { FAMILIES_FILE, withFamilyMembers } from "./lead-files.ts";
+import { dirtyAgainstHead, dirtyRefusal } from "./split-module.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -571,6 +576,16 @@ export function withModule(index: string, ident: string, stem: string): string {
 
 const efsim = (args: readonly string[]) => spawnSync("npm", ["run", "-s", "efsim", "--", ...args], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20 });
 
+/** The files a move or a split rewrites, relative to the root: refused when one differs from HEAD (dirtyAgainstHead). */
+export const MOVE_FILES = ["packages/cli/src/commands/zmdlogs.ts", "packages/cli/src/commands/zmdlogs/index.ts", FAMILIES_FILE] as const;
+
+/** A refusal when a file a move rewrites has changes of its own and --dirty isn't given, written to stderr: true then. */
+function refusedDirty(argv: readonly string[]): boolean {
+  const refusal = argv.includes("--dirty") ? null : dirtyRefusal("zmdlogs-move", dirtyAgainstHead(ROOT, MOVE_FILES));
+  if (refusal) process.stderr.write(`${refusal}\n`);
+  return refusal !== null;
+}
+
 function main(argv: readonly string[]): number {
   const src = readFileSync(ZMD, "utf8");
   const moduleFiles = readdirSync(DIR).filter((f) => f.endsWith(".ts")).map((f) => ({ name: f, text: readFileSync(join(DIR, f), "utf8") }));
@@ -596,6 +611,7 @@ function main(argv: readonly string[]): number {
       process.stdout.write(r.zmdlogs);
       return 0;
     }
+    if (refusedDirty(argv)) return 1;
     const before = efsim(["zmdlogs", "--help"]).stdout;
     writeFileSync(ZMD, r.zmdlogs);
     const after = efsim(["zmdlogs", "--help"]);
@@ -639,6 +655,7 @@ function main(argv: readonly string[]): number {
     process.stdout.write(plan.module);
     return 0;
   }
+  if (refusedDirty(argv)) return 1;
   const check = !argv.includes("--no-check");
   const before = check ? efsim(["zmdlogs", "--help"]).stdout : "";
   writeFileSync(file, plan.module);

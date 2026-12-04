@@ -4,6 +4,9 @@
 // of a group to 16 s after it, every development log with her. Optional argument: a fixture id part (2ca3).
 // Run: node scripts/probes/typhoeus/ultimate-hover.ts [id] (stdout; development logs only).
 import { readFileSync, readdirSync } from "node:fs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const op = "chr_0034_typhoea";
 const only = process.argv[2];

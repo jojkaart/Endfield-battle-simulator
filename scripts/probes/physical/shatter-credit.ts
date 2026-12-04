@@ -7,6 +7,9 @@
 import { loadGameData } from "@efsim/data";
 import { FPS, type ReactionRecord } from "@efsim/engine";
 import { devFixtures, logBuffReplay } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const ids = process.argv.slice(2);

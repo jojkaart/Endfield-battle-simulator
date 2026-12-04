@@ -7,6 +7,9 @@
 //   npm run -s efsim -- zmdlogs hits --all --json --workers 4 > scratch/hall.jsonl
 //   node scripts/probes/stage/stage-factors.ts scratch/hall.jsonl [min]
 import { readFileSync } from "node:fs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 interface Row { fixture: string; t: number; operator: string; value: number; predicted?: number | null; logReading?: number | null; verdict: string }
 const rows: Row[] = readFileSync(process.argv[2] ?? "scratch/hall.jsonl", "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as Row);

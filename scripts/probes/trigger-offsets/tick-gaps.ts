@@ -6,6 +6,9 @@
 
 import { loadGameData } from "@efsim/data";
 import { devFixtures } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const args = process.argv.slice(2);
 if (args.includes("--help") || !args[0]) {

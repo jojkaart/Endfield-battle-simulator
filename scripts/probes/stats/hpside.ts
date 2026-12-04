@@ -7,6 +7,9 @@ import { loadGameData } from "@efsim/data";
 import { devFixtures } from "@efsim/logs";
 import { Attr } from "@efsim/engine";
 import { readFileSync } from "node:fs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const [op, buff, ...ids] = process.argv.slice(2) as [string, string, ...string[]];

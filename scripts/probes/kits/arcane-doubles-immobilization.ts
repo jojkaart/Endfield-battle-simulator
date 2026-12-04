@@ -4,6 +4,9 @@
 // scripts/probes/kits/arcane-doubles-immobilization.ts`, one line per run on stdout.
 import { loadGameData } from "@efsim/data";
 import { buffLanes, devFixtures, replayTimeStops, worldMs } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const ARC = "chr_0032_lizhiyan";

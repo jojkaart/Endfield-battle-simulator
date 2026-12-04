@@ -7,6 +7,9 @@
 import { loadGameData } from "@efsim/data";
 import { effectiveKit, type OperatorKit } from "@efsim/engine";
 import { devFixtures, placeHits, valueCrits, type LogFixture, type LogHit } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const shuffle = process.argv.includes("--shuffle");
@@ -18,7 +21,7 @@ for (const d of devFixtures()) {
   const kits = fx.team.flatMap((b) => effectiveKit(data, b) ?? []);
   // Every operator counts as one with a crit trigger here.
   const all: OperatorKit[] = kits.map((k) => ({ ...k, triggers: [...k.triggers, { id: "probe", on: { event: "hit", crit: true }, by: "self", do: [] } as never] }));
-  let base: LogHit[] = fx.hits;
+  let base: readonly LogHit[] = fx.hits;
   if (shuffle) {
     const byKey = new Map<string, number[]>();
     for (const h of fx.hits) byKey.set(`${h.operator}|${h.event}`, [...(byKey.get(`${h.operator}|${h.event}`) ?? []), h.value]);

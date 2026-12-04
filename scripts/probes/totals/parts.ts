@@ -4,6 +4,9 @@
 //   node scripts/probes/totals/parts.ts <fixture id> <operator name> [window s] [--rows] [--assume id=r]
 import { loadGameData, operatorId } from "@efsim/data";
 import { checkLog, devFixtures, engineHits, engineReport, logBuffReplay } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const [id, name] = process.argv.slice(2);

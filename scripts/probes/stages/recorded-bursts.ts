@@ -12,6 +12,9 @@
 import { loadGameData } from "@efsim/data";
 import { devFixtures, logBuffReplay } from "@efsim/logs";
 import { engineHits, engineReport } from "@efsim/cli";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 if (process.argv.includes("--help")) {
   process.stdout.write("node scripts/probes/stages/recorded-bursts.ts <fixture…>: each recorded burst's totals part against the replay landing's own damage and the logged value\n");

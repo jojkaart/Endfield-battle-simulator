@@ -12,7 +12,7 @@
 // for all of it (a warning says so; --batch silences it when that is really meant). Never wrap it in `timeout`: the
 // queue's wait counts against the limit; run it in the Bash tool's background mode with its own limit.
 //
-// Usage: node scripts/with-lock.ts [--kind job|short|single|tests|premerge] [--exclusive] [--name <job>] [--batch] <command> [args…]
+// Usage: node scripts/with-lock.ts [--kind job|short|single|tests|premerge] [--workers <n>] [--exclusive] [--name <job>] [--batch] <command> [args…]
 //          e.g. node scripts/with-lock.ts --name rules-a node packages/cli/src/main.ts rules examples/x.scenario.json x.rules.json
 //        --kind short    a job of a few minutes at most: runs in the side lane, beside a long job (not beside a premerge,
 //                        a test suite or another short job, unless that one runs past 3× its expected time: round 33,
@@ -20,8 +20,17 @@
 //        --kind single   a single-threaded job (a probe, a seed loop, `efsim rules`/`search` without workers): runs
 //                        beside other single-threaded jobs, up to the cores but one at once (round 26: one agent's
 //                        independent probes queued one behind another); not beside a premerge, a test suite or a long job
+//        --workers <n>   a job of n threads (a probe's --workers n, a search with workers): a single-threaded job that
+//                        takes n of the single slots, so other single-threaded jobs fill the cores left beside it (round
+//                        42, the round-41-si-record report point 2: a `--workers 3` probe wrapped as a plain job held
+//                        the main lane alone, and three single jobs waited ~55 min behind it); implies --kind single
+//                        (n at most the slots: then it runs alone in the main lane, a short job beside it as beside a
+//                        long job). Declare the real count: a wrong one oversubscribes the CPU
 //        --exclusive     a timing run (npm run bench): no short job runs beside it
-//        node scripts/with-lock.ts --status        the queue now: who holds the lock, who waits, for how long, estimates
+//        node scripts/with-lock.ts --status        the queue now: who holds the lock, who waits, for how long, estimates;
+//                                                  a holder past its expected time "overdue by m min", and each ticket
+//                                                  waiting for it says so (its estimate is then a floor: stop and
+//                                                  requeue narrower, or wait; round 42)
 //        node scripts/with-lock.ts --history [h]   the last h hours (24) of the lock's runs: per job its runs, median
 //                                                  run, median and longest wait, its lock time, and what the waits
 //                                                  were spent behind (round 25; runs before round 25 have no wait),
@@ -65,7 +74,8 @@ async function main(argv: string[]): Promise<number> {
     process.stdout.write(historyStatus(hours, Date.now(), { byKind: argv.includes("--by-kind") }) + "\n");
     return 0;
   }
-  let kind: LockKind = "job";
+  let kind: LockKind | undefined;
+  let workers: number | undefined;
   let batch = false;
   let exclusive = false;
   let name = "with-lock";
@@ -75,6 +85,9 @@ async function main(argv: string[]): Promise<number> {
       const k = argv.shift() as LockKind;
       if (!LOCK_KINDS.includes(k)) throw new Error(`--kind takes ${LOCK_KINDS.join(", ")}`);
       kind = k;
+    } else if (flag === "--workers") {
+      workers = Number(argv.shift());
+      if (!Number.isInteger(workers) || workers < 1) throw new Error("--workers takes a whole number of threads, 1 or more");
     } else if (flag === "--batch") batch = true;
     else if (flag === "--exclusive") exclusive = true;
     else if (flag === "--name") name = argv.shift() ?? name;
@@ -82,14 +95,17 @@ async function main(argv: string[]): Promise<number> {
     else throw new Error(`with-lock: unknown option ${flag}`);
   }
   if (!argv.length) {
-    process.stderr.write("usage: node scripts/with-lock.ts [--kind job|short|single|tests|premerge] [--exclusive] [--name <job>] [--batch] <command> [args…] | --status | --history [hours]\n");
+    process.stderr.write("usage: node scripts/with-lock.ts [--kind job|short|single|tests|premerge] [--workers <n>] [--exclusive] [--name <job>] [--batch] <command> [args…] | --status | --history [hours]\n");
     return 2;
   }
+  if (workers !== undefined && kind !== undefined && kind !== "single") throw new Error(`--workers declares a single-threaded job's threads: not with --kind ${kind}`);
+  if (workers !== undefined && exclusive) throw new Error("--workers runs beside other single-threaded jobs: not with --exclusive");
+  const lockKind: LockKind = kind ?? (workers !== undefined ? "single" : "job");
   const warning = batch ? "" : batchWarning(argv);
   if (warning) process.stderr.write(warning + "\n");
   const start = performance.now();
   const before = load();
-  const status = await runLockedAsync(argv, { kind, who: `with-lock ${name}`, cwd: process.cwd(), exclusive, done: name, doneTo: "stderr" });
+  const status = await runLockedAsync(argv, { kind: lockKind, who: `with-lock ${name}`, cwd: process.cwd(), exclusive, done: name, doneTo: "stderr", ...(workers !== undefined ? { workers } : {}) });
   process.stderr.write(`with-lock: ${argv.join(" ")}: exit ${status} after ${((performance.now() - start) / 1000).toFixed(0)} s (load ${before} → ${load()})\n`);
   process.stderr.write(`EFSIM-DONE ${name} exit ${status}\n`);
   return status;

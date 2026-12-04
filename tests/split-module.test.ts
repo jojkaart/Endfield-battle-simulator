@@ -1,7 +1,11 @@
 // scripts/split-module.ts (round 15, round 14's own report point 1): a module split by top-level statement, its
 // importers and citations following each name, checked as a move by AST.
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { reexportLines, rewriteCitations, rewriteImporter, splitPlan, statementTexts } from "../scripts/split-module.ts";
+import { dirtyAgainstHead, dirtyRefusal, reexportLines, rewriteCitations, rewriteImporter, splitPlan, statementTexts } from "../scripts/split-module.ts";
 
 const SOURCE = [
   "// The replay.",
@@ -84,5 +88,38 @@ describe("split-module --reexport (round 24)", () => {
       'export { shownCrits } from "./replaycrits.ts";',
       'export type { Crit } from "./replaycrits.ts";',
     ]);
+  });
+});
+
+// Round 42 (the backlog-after-round-40 point 4): split-module.ts and zmdlogs-move.ts refuse to write over files that
+// differ from HEAD (--dirty writes anyway).
+describe("dirtyAgainstHead: the files a move rewrites that differ from HEAD", () => {
+  it("names staged, unstaged and untracked paths among those asked, nothing else", () => {
+    const dir = mkdtempSync(join(tmpdir(), "dirty-"));
+    try {
+      const git = (...a: string[]) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...a], { cwd: dir, encoding: "utf8" });
+      git("init", "-q");
+      mkdirSync(join(dir, "docs"));
+      for (const f of ["a.ts", "b.ts", "c.ts", "docs/f.json"]) writeFileSync(join(dir, f), "x\n");
+      git("add", ".");
+      git("commit", "-q", "-m", "base");
+      expect(dirtyAgainstHead(dir, ["a.ts", "b.ts", "docs/f.json"])).toEqual([]);
+      writeFileSync(join(dir, "a.ts"), "y\n");
+      writeFileSync(join(dir, "docs/f.json"), "y\n");
+      git("add", "docs/f.json");
+      writeFileSync(join(dir, "c.ts"), "y\n");
+      writeFileSync(join(dir, "new.ts"), "y\n");
+      expect(dirtyAgainstHead(dir, ["a.ts", "b.ts", "docs/f.json", "new.ts"]).sort()).toEqual(["a.ts", "docs/f.json", "new.ts"]);
+      expect(dirtyAgainstHead(dir, [])).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("refuses naming the paths and --dirty", () => {
+    expect(dirtyRefusal("zmdlogs-move", [])).toBeNull();
+    expect(dirtyRefusal("zmdlogs-move", ["packages/cli/src/commands/zmdlogs.ts"])).toBe(
+      "zmdlogs-move: refused: packages/cli/src/commands/zmdlogs.ts differs from HEAD: commit or check out first, so the move is its own commit and a plain checkout undoes it (--dirty writes anyway)",
+    );
   });
 });

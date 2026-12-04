@@ -73,3 +73,16 @@ a measure".
 - A measure of at most three logs (`--logs`) runs outside the lock: the three cases' numbers came in 53 s while the
   full measure waited.
 - `commit-hunks --function placeWith,PlacedJoin` committed the shared file's one function cleanly.
+
+## Outcome (round 42)
+
+- 1 (A queued measure's code is fixed at queue time; a fix found while it waits costs the queue place): done
+  (6309a9c): `npm run measure -- --repoint [<pid>]` points this worktree's waiting measure at a new snapshot of the
+  tree, its ticket's place kept (testlock.ts repointTicket: a `.repoint` file the waiter takes before it may go);
+  refused once the run started, for `--at` / `--live`, or a `--split` after HEAD moved (measure.ts repointArgs).
+- 2 (A new join rule in placeWith has to negate a 200-character condition): done (7c7abd4): agent B: placeWith's
+  stage-3 join is joins.ts JOIN_RULES, each a named list of conditions as twins.ts TWIN_RULES are; PlacedJoin.rule
+  names it, `casts --choices` prints each other rule's failed conditions; `cli-ab 3abe499 --placement --summary`: every
+  log's placement the same.
+- 3 (A placement rule's reach over other operators: the check exists, but I found it last): done (2520ed5): the
+  lead's CLAUDE.md commit: a placement rule's `cli-ab --placement --summary` before measuring.

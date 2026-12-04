@@ -7,6 +7,9 @@
 //   node scripts/probes/sp/stages.ts      (writes nothing; seconds)
 import { loadGameData, readTable } from "@efsim/data";
 import { devFixtures, fixtureStage } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const i18n = readTable("rmxlinux", "I18nTextTable_EN") as Record<string, string>;

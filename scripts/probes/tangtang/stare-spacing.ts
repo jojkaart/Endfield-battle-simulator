@@ -6,6 +6,9 @@
 // Run: node scripts/probes/tangtang/stare-spacing.ts (prints; writes nothing).
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 if (process.argv.includes("--help")) {
   process.stdout.write("Usage: node scripts/probes/tangtang/stare-spacing.ts\nTangtang's ultimate events and her logged stares after each, in every development log with her.\n");

@@ -11,6 +11,9 @@
 
 import { loadGameData } from "@efsim/data";
 import { devFixtures, logBuffReplay } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 if (process.argv.includes("--help")) {
   process.stdout.write("node scripts/probes/liino/finale-cosmovoice.ts: each logged finale of Liino's against the replay's Cosmovoice and the log's last listing of its Amp (see the header)\n");

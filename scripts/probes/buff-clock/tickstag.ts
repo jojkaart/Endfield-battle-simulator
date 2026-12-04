@@ -5,6 +5,9 @@
 // whether the pair lies inside the log's Stagger (hits listing buff_common_poise_break_damage_taken_scale).
 import { loadGameData } from "@efsim/data";
 import { castTimeStops, devFixtures, loggedStaggerSpans, placeHits } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const TICK = /^(buff_chr_0028_wulfa_normal_bleed|buff_common_burning_status)$/;

@@ -12,6 +12,9 @@
 // Development logs only (the hits command never reads a hold-out).
 
 import { readFileSync } from "node:fs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const G = "buff_wpn_lance_0014_damageup";
 const path = process.argv[2] ?? "scratch/liino-hits.jsonl";

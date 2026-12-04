@@ -10,6 +10,9 @@
 import { readFileSync } from "node:fs";
 import { loadGameData } from "@efsim/data";
 import { devFixtures, fixtureData, replayTimeStops } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const [file, ...ids] = process.argv.slice(2);
 if (!file || file === "--help") {

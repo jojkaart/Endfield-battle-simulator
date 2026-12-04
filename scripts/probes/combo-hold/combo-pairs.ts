@@ -5,6 +5,9 @@
 // list) against the rows across one combo alone. Run: node scripts/probes/combo-hold/combo-pairs.ts [GAP ms, default 300]
 import { loadGameData } from "@efsim/data";
 import { devFixtures, logClocks, placeHits, replayTimeStops, msOfFrame } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const GAP = Number(process.argv[2] ?? 300);

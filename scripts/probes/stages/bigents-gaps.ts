@@ -10,6 +10,9 @@
 // Read with docs/open-problems.md "The bigents' opening number shield". Development logs only (devFixtures).
 
 import { devFixtures } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 if (process.argv.includes("--help")) {
   process.stdout.write("node scripts/probes/stages/bigents-gaps.ts [fixture…]: each Gloomwald's Rage log's stretches over 3 s between logged hits (a mid-fight number shield's unlogged hits)\n");

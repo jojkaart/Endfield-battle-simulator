@@ -7,6 +7,9 @@
 import { loadGameData } from "@efsim/data";
 import { landingDamage, readingDoesNotApply, kitBuffModifiers } from "@efsim/engine";
 import { devFixtures, engineCheck, hitPlace, logBuffReplay, loggedSkillInstances, placeHits, readingBasis, teamPanels } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const out: unknown[] = [];

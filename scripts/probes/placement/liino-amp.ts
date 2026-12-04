@@ -3,6 +3,9 @@
 // For each Liino ultimate in the logs: the log's cast events, the gap with no hits before the first projectiles,
 // the Amp's (spellenhance) and Cosmovoice ATK's listed since, and the first projectiles.
 import { readFileSync, readdirSync } from "node:fs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const dirs = ["fixtures", "fixtures/pending", "fixtures/multi-target"];
 const files = dirs.flatMap((d) => readdirSync(d).filter((f) => f.startsWith("zmdlogs-") && f.endsWith(".json")).map((f) => `${d}/${f}`));

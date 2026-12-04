@@ -8,6 +8,9 @@
 // Reads fixtures/, fixtures/pending/ and fixtures/multi-target/ (never fixtures/holdout/).
 
 import { readFileSync, readdirSync } from "node:fs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 type Fx = { team: { operator: string }[]; hits: { t: number; operator: string; effects: { buff: string; since: number }[] }[]; casts: { t: number; operator: string; skill: string }[] };
 for (const dir of ["fixtures", "fixtures/pending", "fixtures/multi-target"]) {

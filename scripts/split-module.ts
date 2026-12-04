@@ -8,7 +8,10 @@
 // multiset, `export` aside), and the prose citations "<file>.ts <name>" of a moved name in the docs (history aside) and
 // the sources follow it (scripts/check-links.ts staleCitations checks the rest).
 //
-// Usage: node scripts/split-module.ts <file.ts> --to <new.ts>=<name>,<name>… [--to …] [--copy <name>,…] [--allow-cycle] [--reexport] [--dry-run]
+// Usage: node scripts/split-module.ts <file.ts> --to <new.ts>=<name>,<name>… [--to …] [--copy <name>,…] [--allow-cycle] [--reexport] [--dry-run] [--dirty]
+//   --dirty: write even where a file the split rewrites (the source, an importer it rewrites, docs/lead-families.json)
+//   differs from HEAD; without it the split is refused naming those paths, so a move stays its own commit and a failed
+//   check is undone with a plain checkout (round 42, the backlog-after-round-40 point 4).
 //   --copy: helpers the moved code reads that stay in the original and are copied into each new file that reads them
 //   (with what they read in turn), instead of exported from the original (round 33, round 32's own report point 2:
 //   moving the lane pairs out of views.ts exported three one-line helpers and made the two files import each other).
@@ -259,6 +262,22 @@ export function rewriteCitations(text: string, sourceFile: string, home: Readonl
   });
 }
 
+/**
+ * The paths among `paths` (relative to `root`) that differ from HEAD: staged, unstaged or untracked (round 42, the
+ * backlog-after-round-40 point 4: a move written over another uncommitted move can't be undone by a checkout).
+ */
+export function dirtyAgainstHead(root: string, paths: readonly string[]): string[] {
+  if (!paths.length) return [];
+  const r = spawnSync("git", ["status", "--porcelain", "--untracked-files=all", "--", ...paths], { cwd: root, encoding: "utf8" });
+  if (r.status !== 0) throw new Error(`git status failed: ${r.stderr.trim()}`);
+  return r.stdout.split("\n").filter(Boolean).map((l) => l.slice(3).replace(/^.* -> /, "").replace(/^"(.*)"$/, "$1"));
+}
+
+/** The refusal text for `dirtyAgainstHead`'s paths, or null when there are none. */
+export function dirtyRefusal(tool: string, dirty: readonly string[]): string | null {
+  return dirty.length ? `${tool}: refused: ${dirty.join(", ")} differ${dirty.length === 1 ? "s" : ""} from HEAD: commit or check out first, so the move is its own commit and a plain checkout undoes it (--dirty writes anyway)` : null;
+}
+
 function trackedFiles(pattern: string): string[] {
   return spawnSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", pattern], { cwd: ROOT, encoding: "utf8" }).stdout.split("\n").filter((f) => f && !/^(data|reference|node_modules|scratch|\.claude|fixtures)\//.test(f) && existsSync(join(ROOT, f)));
 }
@@ -308,6 +327,11 @@ function main(argv: readonly string[]): number {
   }
   say(`importers rewritten: ${[...rewritten.keys()].map((p) => relative(ROOT, p)).join(", ") || (reexport ? "none (--reexport)" : "none")}`);
   if (dry) return 0;
+  const refusal = argv.includes("--dirty") ? null : dirtyRefusal("split-module", dirtyAgainstHead(ROOT, [relative(ROOT, sourcePath), ...[...rewritten.keys()].map((p) => relative(ROOT, p)), FAMILIES_FILE]));
+  if (refusal) {
+    process.stderr.write(`${refusal}\n`);
+    return 1;
+  }
   const written = [...plan.texts].map(([f, t]) => [join(dir, f), t] as const);
   for (const [p, t] of [...written, ...rewritten]) writeFileSync(p, t);
   pruneUnused([...written.map(([p]) => p), ...rewritten.keys()], { importsOnly: true });

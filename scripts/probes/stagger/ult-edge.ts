@@ -8,6 +8,9 @@
 import { loadGameData } from "@efsim/data";
 import { FPS } from "@efsim/engine";
 import { devFixtures, placeHits, replayTimeStops, loggedBreaks, breakStops, operatorLabel } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const frameOf = (ms: number) => Math.round((ms * FPS) / 1000);

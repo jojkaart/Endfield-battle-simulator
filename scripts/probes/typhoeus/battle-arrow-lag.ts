@@ -6,6 +6,9 @@
 // Run: node scripts/probes/typhoeus/battle-arrow-lag.ts (prints per log, then the medians; writes nothing).
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const ROOT = join(import.meta.dirname, "../../..");
 const OP = "chr_0034_typhoea";

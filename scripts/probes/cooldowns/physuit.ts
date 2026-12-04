@@ -5,6 +5,9 @@
 // at it, the time since the last proc, and whether the replay's Stagger window covers it.
 import { spawnSync } from "node:child_process";
 import { devFixtures } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const rows: string[] = [];
 const tally = new Map<string, number>();

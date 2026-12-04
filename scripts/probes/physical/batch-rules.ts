@@ -7,6 +7,9 @@
 import { loadGameData } from "@efsim/data";
 import { devFixtures, logBuffReplay } from "@efsim/logs";
 import type { LogHit } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const tally = { pairs: 0, id: 0, team: 0, castStart: 0, castKnown: 0 };

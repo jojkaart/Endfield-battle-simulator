@@ -10,6 +10,9 @@
 import { spawnSync } from "node:child_process";
 import { loadGameData } from "@efsim/data";
 import { devFixtures, hitsOf } from "@efsim/logs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 for (const { short } of devFixtures({ withOperators: ["chr_0028_wulfa"] })) {

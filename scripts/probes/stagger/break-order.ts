@@ -5,6 +5,9 @@
 //   npm run -s efsim -- zmdlogs hits --all --json > scratch/allhits.jsonl
 //   node scripts/probes/stagger/break-order.ts scratch/allhits.jsonl
 import { readFileSync } from "node:fs";
+import { printHelp } from "../../usage.ts";
+
+if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const rows = readFileSync(process.argv[2] ?? "scratch/allhits.jsonl", "utf8").trim().split("\n").map((l) => JSON.parse(l));
 const byFx = new Map<string, any[]>();
