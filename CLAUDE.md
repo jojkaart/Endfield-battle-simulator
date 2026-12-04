@@ -79,12 +79,15 @@ After that milestone, a `dev` branch takes over the role `main` has now.
 - `packages/cli`: one module per command in `src/commands/<name>.ts`
   (usage lines, options, run), listed in `src/commands/index.ts`. A
   zmdlogs view's options are its module's own (Command.subcommands;
-  another view's option is refused naming its owner); a view moved out
-  of zmdlogs.ts keeps its usage place (usageOf) and its name in
-  REPLAYING / NOT_REPLAYING: `node scripts/zmdlogs-move.ts <view>`
-  (`--list`: the views still there and which move as they are; it
-  checks `--help` byte for byte, tsc and eslint; then cli-ab at HEAD and
-  a commit). The lead-files families are data in docs/lead-families.json.
+  another view's option is refused naming its owner); every zmdlogs
+  view is a module of commands/zmdlogs/ (round 40; zmdlogs.ts keeps the
+  dispatch, the shared options and the refusals): a new view is a
+  module with its usage place (usageOf) and its name in REPLAYING /
+  NOT_REPLAYING; a view that only places casts sets `placement: true`
+  and takes the readings its placement reads (PLACING: an `--assume`
+  its run didn't read is refused); `node scripts/zmdlogs-move.ts
+  --split-shared <view>` splits a branch two views share. The
+  lead-files families are data in docs/lead-families.json.
 - `docs/design.md`: the principles and an index; each subsystem is in
   `docs/design/<topic>.md`. `node scripts/check-links.ts` (a test runs it)
   checks that relative doc links resolve.
@@ -314,6 +317,11 @@ record), `decisions` (COOLDOWN: a cast before
 the replay's own cooldown had it ready; LOST: a logged crit or reaction
 level no landing took, a moved landing's lost facts), `casts <fixture>
 --passes` (each placement pass's casts and the stops pass 2 read), `casts
+<fixture> --assume <id>=<r>` (the placement under a reading it reads:
+combo-operator-hold, break holds, combo-curve), `clocks --fit --by
+operator` (each combo operator's own fit: is its hold its own?),
+`totals <fixture> --parts` (the matched parts by |counted − logged|:
+which landing carries a mixed log's offset undone), `casts
 <fixture> --joins` (every join's rule, times and inputs: the newer cast
 that superseded it, how far past its next slot, on its way), `away
 <fixture…|--all> --casts` (casts stretched past their frames: a pause
@@ -503,8 +511,12 @@ shields (Hard 18's enrage: stageRules.ts `loadEnrageShields`,
 EnemyData.enrage) is a fixture stageFactors entry naming the skill
 (`skill`, `from` the cast, `to` its count's end; packages/logs stage.ts
 `stageFactorsOf` expands it), and a simulation casts it with an enemy
-action `enrage`; a fixture's windows are read through `stageFactorsOf`,
-never `fx.stageFactors` raw.
+action `enrage`; a fixture's stageFactors is read only through
+packages/logs stage.ts (stageFactorAt, stageFactorsOf,
+stageSkillEntries; tests/stage-factor-readers.test.ts). A new
+TimelineState field needs its planning/search.ts STATE_KEY rule
+(tests/state-key.test.ts). The replay's added casts are "unlogged"
+(BuffReplay.unlogged; the views still print MISSED).
 
 ## Worktrees and sub-agents
 
