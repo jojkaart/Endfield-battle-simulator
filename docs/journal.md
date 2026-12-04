@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 282 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 283 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -56,6 +56,54 @@ team rate is ruled out as generally off: most operators' least ratio is 1.00–1
 **Dead ends and problems.** `zmdlogs resources --all` replays every fight (about 40 min under the lock's queue); a
 run started before the kit change was stopped and run again at HEAD. The boss's data needs a network fetch, which
 this round had none of.
+
+## 2026-12-04: Round 43: cast lengths and time gates
+
+**Goal.** Round 43's "time gates" brief (base 7a4a1cb): do the kits' time rules (cast lock, next press, chain
+steps, cooldowns, combo windows) let a simulated operator act as soon as the game does, and no sooner? Build the
+measure per operator and skill over the development logs, rank the gaps by what they change in a simulated rotation,
+fix the ones the data explains, and leave log reconstruction alone.
+
+**Done.**
+
+- **The measure.** `efsim zmdlogs gates <fixture…|--all> [--operator <op>] [--list n]` (packages/logs gatesview.ts,
+  packages/cli commands/zmdlogs/gates.ts): per logged cast the lock its operator's previous cast set in the replay
+  (timing.ts startGateWords at the replay's state: its end, uncuttable frames, a window listing the skill, a
+  priority; a chain step's window), followed through the previous cast's holds and jumps up to the press, the slack
+  (press − lock), the cooldown's slack, whether a combo's window was open; per operator the lock pairs by smallest
+  slack, the cooldowns, the combo windows opened (by source) and used, then the early presses with their words. A
+  lock after a cast whose jump the replay dropped is marked (JUMPDROP). Measure's describing extra `gates`
+  (scripts/measure-worker.ts) and its "Time gates" line (scripts/measure.ts gatesLines: early/judged per group, the
+  hold-outs one aggregate); scripts/probes/timing/chain-slack.ts per pair of skills.
+- **Ranking** (100 development logs, 17119 logged casts; docs/open-problems.md "Time gates"): the chain-step windows
+  fit (median slack −1…+2 frames for every operator, Arcane's 1920 pairs included): ruled out. A combo inside its
+  own ultimate before the window (21 INSIDE lines) is the placement's (Arcane's and Estella's ultimates forbid any
+  cast until then). Left as leads, by what a simulation reads: Laevatain's combo → basic gaps peak at 45 frames
+  against its exclusive frame 57; Si's Final Stroke's window listing no skill; castData.startCdFrame unread; windows
+  opened and never used (Liino, Rossi, Gilberta, Perlica); combo windows shut at the press (Kay, Typhoeus, Camille,
+  Ardelia).
+- **replayCast, an unreached jump** (drivers.ts): the JUMPDROP check now reads the cast's jumps in frame order and
+  leaves out one in the part an earlier kept jump skips. c779's four Wulfgard battle skills on a Combusted enemy
+  (31 → 118 past the plain path's 117 → 247, its extra shot logged) dropped that jump, and with it the cast's
+  unpinned hits past frame 247. Measured (scratch/measure/2026-12-04T17-17-09 against 7a4a1cb): no log's verdicts
+  moved; the JUMPDROP records and the gates' "after a dropped jump" flag go. Measure's time gates at this code:
+  development lock basic 1289/9071 early, battle 24/725, combo 21/1153, ultimate 0/355; cooldown 33/1048; combo
+  window shut 121/1215 (the hold-outs one aggregate line).
+
+**Tried and dropped.** A detached hit launched before a kit jump (castBound) doesn't contradict it
+(docs/tried/2026-12-04-detached-hit-keeps-jump.diff): f879's Laevatain battle skill kept its 37 → 215 jump (her burn
+ticks are the frame-22 entity's), which the gates read as 2.50 s early otherwise; development unchanged, one
+hold-out worse (plain 75.9 → 75.7%).
+
+**Decisions.** No kit timing changed: none of the leads has a data mechanism that fits every case yet (Laevatain's 12
+frames equal her combo's slow-down hold, but Arcane's, Perlica's and Typhoeus's combos release at the kit's lock).
+The simulation never runs replayCast's checks, so the drivers.ts change moves only the log check; the owner's team's
+examples still play (`npm run smoke` passed); team-ab against 7a4a1cb: every team's own fight the same
+(identity), no team moved.
+
+**Problems.** gatesview reads the replay's state at frames, so a jump the previous cast takes only after the next
+press isn't foreseen (a lock read too long there); the shared lock's queue (two measures and smoke behind other
+agents' runs) took most of the round's wall time.
 
 ## 2026-12-04: Round 42 friction agent A: the lock's workers and repoint, record summary, probes checked
 
@@ -397,40 +445,3 @@ next rule to measure.
 **Speed.** The first form built the frame's consumers on every nextDue call; the full measure read 9c6e's replay at
 43.7 s against 16.9 s (under the probe's load too). Read lazily and cached per item: CPU ×1.03 on the 9c6e and fc63
 replays (`npm run bench`).
-
-## 2026-12-04: Round 39 combo hold: Si's hold is every combo's, Liino's beats behind Typhoeus are the reach
-
-**Goal:** round 39's combo-hold agent (base 4283614): lead 1, the world held at Si's combo (round 38's held-back
-docs/tried/2026-12-03-si-batched-combo-starts.diff lost db87, 6a02, c7dd, 802e, 2ffa, which read well only with her
-stop 8 frames late: a hold of her own?); lead 2, Liino's replay-only beats behind Typhoeus (30 of 38 no-cast beats,
-Σ 3.58 points): a clock or trigger rule?
-
-**Found: no hold of Si's own.** Her combo's TimeDilationAction is the ComboSkill curve for 0.8 s (as Ardelia's;
-Perlica's 0.833 s, Laevatain's and Camille's 0.6 s), ignoring herself and her spawned objects. Under the batch rule
-the teammates' landings after her stop run 232 ms late within 0.8 s of its end, as after Camille's (191), Laevatain's
-(179), Arcane's 9-frame combo (210), Liino's (263), Tangtang's (245) (scripts/probes/combo-hold/edges.ts --by-op):
-the operators' excess every combo shows ("The enemy's clock"), a constant a combo. The rule re-measured against
-4283614 (`measure --explain-worse`, scratch/measure/2026-12-04T04-01-02): the same groups as round 38 (development
-8 better, 5 worse, 3 mixed, plain 86.1 → 86.0%, mismatch 3.3 → 3.4%; hold-out 6 better, 3 worse, 4 mixed (closer),
-plain 75.9 → 76.0%, mismatch 8.8 → 8.9%, |damage error| 3.6 → 3.7%). db87's loss is that excess (combo-operator-hold
-`6f` puts it back, 224 → 234 plain); 6a02's, c7dd's and 802e's are the Corrosion ramp a step off both ways, far from
-Si's combos too, the hidden holds placed again. `6f`, `6f-episode` and `flat` on top of the rule: each development 7–8
-better, 17–18 worse (b7b3 verified 49 → 43, 2de9 494 → 478), docs/design/assumptions.md. Found on the way, not built:
-under an extra-hold reading clock.ts operatorHeldStops adds the frames to a combo inside the caster's own ultimate stop,
-which the timeline's ownStop doesn't (b7b3's Si ultimate under `6f`); no default reading has extra frames.
-
-**Found: Liino's beats behind Typhoeus are no clock's** (scripts/probes/onesided/liino-songs.ts). Of her 26
-replay-only no-cast beats behind Typhoeus none comes within 1 s after Typhoeus's combo or 0.5 s after her 5th arrow
-(the logged beats: 2 and 2 of 47); 10 sit in songs with no logged beat at all; 40 of the 45 replay-only beats lie
-between the song's cast events (the log writes one every ~3.3 s while it runs). Her songs behind Typhoeus log 3.1
-beats of 10, behind the ranged operators about 5: the reach (`follower-reach` far, 0.51), undecided per hit.
-
-**Decisions:** the batch rule stays held back (its diff refreshed on 4283614 under its old name, the round-39 measures
-in its header): the hold-outs' mismatch and |damage error| still rise, and its one loss with a cause in its reach
-(db87) needs the operators' excess hold, which as a global reading costs more than it gives. No Liino change: the
-beats carry no effect of their own (the owner's whiff rule), and no clock moves them. Lead 3 not started.
-
-**Dead ends:** a Si-only curve (nothing for it in the data or the clocks). `zmdlogs casts` refuses `--assume` though the
-placement reads combo-operator-hold (the placement under a hold reading read through `hits --assume`).
-
-**Scoreboard:** no verdict moved (probes, docs and the refreshed diff only).

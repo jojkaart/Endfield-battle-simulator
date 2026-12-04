@@ -17,6 +17,10 @@ only where it hides such a mechanism.
 
 ## Next steps
 
+- **Time gates** (round 43, 2026-12-04): `zmdlogs gates` and measure's
+  "Time gates" line; the chain windows match the logs; next Laevatain's
+  combo lock (gaps of 45 frames against its 57), Si's Final Stroke's
+  empty window, the unread startCdFrame (open-problems "Time gates").
 - **Resources** (round 43, 2026-12-04: `zmdlogs resources`, measure's energy line; Arcane's bar after her
   second ultimate fixed): next the Si boss's revival (3f78, 4a64 short team-wide; its files not fetched) and
   the start bar of first ultimates (Tower 19's max-energy start unread); open-problems "Resources".

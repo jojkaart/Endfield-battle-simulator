@@ -1,0 +1,69 @@
+detached hit keeps jump (2026-12-04): a detached hit launched before a kit jump (castBound) is no evidence against it in replayCast's JUMPDROP check (round 43, time gates).
+
+Base: fa12dc1b9d520bef6372960535817b5068a4f73c
+
+What it does: drivers.ts replayCast drops a cast's jump when a pinned landing lies in the part it skips; with the diff
+a landing whose hit was launched before the jump (an entity's, a projectile on its way: schedule.ts castBound) doesn't
+count, since jumpCast lets such a hit go on through the jump. f879 14.73 s: Laevatain's plain battle skill keeps its
+37 → 215 jump (her burn ticks are the frame-22 entity's), which frees her at frame 37 where the dropped jump held her
+to its exclusive frame 117 (her attack 4 at 16.13 s read 2.50 s early by `zmdlogs gates`); JUMPDROP 14 → 9 in f879.
+
+Measured (round 43, scratch/measure/2026-12-04T16-40-49 against 7a4a1cb): verified, development, earlier and several
+targets unchanged (no verdict moved: the dropped jump changes the replay's lock, not f879's landings); hold-out 1
+worse (summed: plain −25, assumed +10, fallback +15; JUMPDROP −6), plain 75.9 → 75.7%.
+
+Why dropped: one hold-out worse, no development log better; the simulation never runs this check (it only shapes the
+log replay's acting state, which `zmdlogs gates` reads). What would make it work: a development case where a
+detached hit's landing past a jump is the jumped path's (the hold-out's six dropped jumps are another kind: a
+projectile whose hit the game re-launches on the other path, or an entity the jump's path never spawns), so the
+rule can tell which detached hits outlive a jump.
+
+diff --git a/packages/engine/src/timeline/drivers.ts b/packages/engine/src/timeline/drivers.ts
+index 5c53760..b698662 100644
+--- a/packages/engine/src/timeline/drivers.ts
++++ b/packages/engine/src/timeline/drivers.ts
+@@ -18,7 +18,7 @@ import { afterCantCast, earliestStart, needsWindow, startFrom, windowKey, window
+ import { runTriggers } from "./actions.ts";
+ import { castSkill, jumpToDive } from "./casting.ts";
+ import { advance } from "./advance.ts";
+-import { ofCast, ofKind, schedule } from "./schedule.ts";
++import { castBound, ofCast, ofKind, schedule } from "./schedule.ts";
+ import { teammateStart } from "./teammates.ts";
+ import { chanceJumpsOf, hitLandingFrames, landingPathJumps, pathLandings, playedSpans, takenPathLandings } from "./paths.ts";
+ import { endTarget, onTarget } from "./targets.ts";
+@@ -226,7 +226,10 @@ export function replayCast(ctx: TimelineContext, state: TimelineState, operator:
+       // the part a jump the landings took skips (landingPathJumps: Kay's 184 → 504 behind her combo's 0 → 185).
+       if ([...decided, ...byLanding].some((c) => c.taken && j.frame - frame >= c.at && j.frame - frame < c.to)) return false;
+       const target = j.frame + (j.to - j.from);
+-      const skipped = [...moved.keys()].filter((h) => h.frame >= j.frame && h.frame < target);
++      // A detached hit launched by then (an entity's, a projectile on its way: castBound) goes on through the jump: the
++      // landings it has are no evidence against it (round 43: Laevatain's battle skill, its burn ticks from the frame-22
++      // entity logged past the plain path's 37 → 215 jump, held her 117 frames where the jump frees her at 37).
++      const skipped = [...moved.keys()].filter((h) => h.frame >= j.frame && h.frame < target && (castBound(h) ?? -Infinity) >= j.frame);
+       const drop = skipped.length > 0 && skipped.every((h) => !(own.get(h.hitId) ?? []).some((x) => x.frame >= target));
+       // Record only (the log check's JUMPDROP lines): which jump went, and the logged landings it would have skipped.
+       const at = () => skipped.map((h) => ({ hitId: h.hitId, frame: (moved.get(h) as { frame: number }).frame }));
+diff --git a/tests/decisions.test.ts b/tests/decisions.test.ts
+index 8c1f6b9..e4c5ef9 100644
+--- a/tests/decisions.test.ts
++++ b/tests/decisions.test.ts
+@@ -61,6 +61,19 @@ describe("the replay's decisions", () => {
+     expect(drops.map((x) => x.text)).toEqual([expect.stringMatching(/^Rossi combo_3_skill \(made at 18\.77\): its jump 0 → 212 dropped, the logged landing\(s\) perfect@19\.73/)]);
+   });
+ 
++  // Round 43 (cast lengths and time gates): a detached hit launched before a jump (Laevatain's burn ticks, from the
++  // battle skill's frame-22 entity) goes on through it, so its landings past the jump don't drop it; f879's plain battle
++  // skill at 14.73 s then frees her at its frame 37, and her attack 4 at 16.13 s comes after the lock (was 2.50 s early).
++  it("f879's Laevatain battle skill at 14.73 s: its burn ticks don't drop the plain path's 37 → 215 jump (round 43)", () => {
++    const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-f8793bc8aea2.json"));
++    const { replay } = logBuffReplay(data, fx);
++    const drops = replayDecisions(data, replay).filter((x) => x.kind === "JUMPDROP" && x.operator === "chr_0016_laevat");
++    expect(drops.some((x) => x.text.includes("(made at 14.73)"))).toBe(false);
++    expect(drops.every((x) => !/\bdot@/.test(x.text))).toBe(true);
++    const st = replay.stateAt(Math.round(16.0 * 30));
++    expect(st?.acting["chr_0016_laevat"]?.skips?.some((k) => k.from === 37 && k.to === 215)).toBe(true);
++  });
++
+   it("says when a cast kept a jump with pinned landings in the part it skips: both paths land (BOTHPATHS; round 16)", () => {
+     // The slots-and-paths report's case before its fix: Pogranichnik's combo, its 3-stack path's jump 0 → 200 kept, the
+     // slashes pinned at the 4-stack path's frames landing too (none in the development logs since: a guard).

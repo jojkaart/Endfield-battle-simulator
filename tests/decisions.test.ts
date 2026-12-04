@@ -61,6 +61,18 @@ describe("the replay's decisions", () => {
     expect(drops.map((x) => x.text)).toEqual([expect.stringMatching(/^Rossi combo_3_skill \(made at 18\.77\): its jump 0 → 212 dropped, the logged landing\(s\) perfect@19\.73/)]);
   });
 
+
+  // A jump in the part an earlier kept jump of the cast skips is never reached: Wulfgard's battle skill on a Combusted
+  // enemy jumps 31 → 118 past the plain path's 117 → 247, so the Combusted path's extra shot doesn't drop it (c779's
+  // four casts, each a JUMPDROP line before).
+  it("c779's Wulfgard battle skills on a Combusted enemy: the extra shot drops no unreached plain-path jump (round 43)", () => {
+    const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-c7790d76a4f0.json"));
+    const { replay } = logBuffReplay(data, fx);
+    expect(replayDecisions(data, replay).filter((x) => x.kind === "JUMPDROP" && x.operator === "chr_0006_wolfgd")).toEqual([]);
+    const st = replay.stateAt(384);
+    expect(st?.acting["chr_0006_wolfgd"]?.skips?.some((k) => k.from === 31 && k.to === 118)).toBe(true);
+  });
+
   it("says when a cast kept a jump with pinned landings in the part it skips: both paths land (BOTHPATHS; round 16)", () => {
     // The slots-and-paths report's case before its fix: Pogranichnik's combo, its 3-stack path's jump 0 → 200 kept, the
     // slashes pinned at the 4-stack path's frames landing too (none in the development logs since: a guard).
