@@ -1243,8 +1243,8 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
     loggedBreaks: breaks.filter((b) => b.from === b.at).map((b) => b.at),
     // The statuses per target (target-statuses `per-target`: the second replay): each logged landing's targets.
     ...(opts.targets ? { landingTargets: opts.targets.landings } : {}),
-    // A probe's order inside frames (ReplayOptions.orderAt; schedule.ts dueBefore).
-    ...(opts.orderAt ? { orderAt: opts.orderAt } : {}),
+    // A probe's order inside frames (ReplayProbe.orderAt; schedule.ts dueBefore).
+    ...(opts.probe?.orderAt ? { orderAt: opts.probe.orderAt } : {}),
     // The stage's own team SP (stage.ts fixtureStageSp: the Glaiver File's 700 start and max, gains halved).
     ...((sp) => (sp ? { stageSp: sp } : {}))(fixtureStageSp(data, fx)),
     // The chance outcomes the log shows (choices.ts: Purrchena's giftbox items and Prezzies), the rolls drawn as before.

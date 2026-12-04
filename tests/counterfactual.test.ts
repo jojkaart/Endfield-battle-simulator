@@ -1,5 +1,5 @@
 // Counterfactual replays (packages/logs counterfactual.ts; round 21, the tail-cut report point 2): the replay with a cast
-// cut (ReplayOptions.cutCasts) composed into the snapshots' check, compared hit by hit; `zmdlogs decisions --why-kept`.
+// cut (ReplayProbe.cutCasts) composed into the snapshots' check, compared hit by hit; `zmdlogs decisions --why-kept`.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { changeLine, changesShown, devFixtures, hitChanges, landingWords, whyKeptView, type HitSide, type LogFixture, type LogHit } from "@efsim/logs";
