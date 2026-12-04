@@ -98,11 +98,11 @@ export function targetsAgainst(fx: LogFixture, a: TargetAssignment, b: TargetAss
  * `zmdlogs targets <fixture> --carriers`: each enemy-side kit buff instance and the targets its applying landing
  * reached (targets.ts enemyBuffCarriers; round 36 of the friction rounds, the round-38-several-targets report point 3).
  */
-export function carrierLines(data: GameData, fx: Pick<LogFixture, "id">, carriers: readonly BuffCarrier[]): string[] {
+export function carrierLines(data: GameData, id: string, carriers: readonly BuffCarrier[]): string[] {
   const ms = (f: number) => (Number.isFinite(f) ? s((f * 1000) / FPS) : "never");
   const name = (op: string) => data.operators[op]?.name ?? op.replace(/^chr_\d+_/, "");
   const ids = (xs: readonly number[]) => (xs.length ? xs.map((t) => `T${t}`).join(",") : "none");
-  const out = [`${fx.id}: ${carriers.length} enemy-side kit buff instance(s) and the targets that carry them: those their applying landing reached (the replay's ids, then the logged hits' it stands for: the first assignment's); the replay keeps one enemy, its debuffs on it through a death`];
+  const out = [`${id}: ${carriers.length} enemy-side kit buff instance(s) and the targets that carry them: those their applying landing reached (the replay's ids, then the logged hits' it stands for: the first assignment's); the replay keeps one enemy, its debuffs on it through a death`];
   for (const c of carriers) {
     const by = c.landing ? `${name(c.landing.operator)}'s landing at ${ms(c.landing.frame)}${c.landing.operator !== c.buff.slice(0, c.buff.indexOf(":")) ? " (not its owner's)" : ""}` : "no landing at its frame";
     out.push(`  ${ms(c.appliedAt).padEnd(8)}  ${c.buff.replace(/^chr_\d+_/, "")}  until ${ms(c.expiresAt)}  by ${by}  replay ${ids(c.targets)}  logged ${ids(c.logged)}`);
@@ -116,7 +116,7 @@ export function targetsView(data: GameData, fx: LogFixture, opts: { readonly ass
   const { replay } = logBuffReplay(data, fx, Object.keys(opts.assume ?? {}).length ? { assume: opts.assume ?? {} } : undefined);
   const assignment = replay.targets?.assignment;
   if (!assignment) return `${fx.id}: the fight isn't read per target (no severalTargets mark, or a reading that reads one target): one target, the whole log`;
-  if (opts.carriers) return carrierLines(data, fx, enemyBuffCarriers(replay)).join("\n");
+  if (opts.carriers) return carrierLines(data, fx.id, enemyBuffCarriers(replay)).join("\n");
   if (opts.against && Object.keys(opts.against).length) {
     const other = logBuffReplay(data, fx, { assume: { ...(opts.assume ?? {}), ...opts.against } }).replay.targets?.assignment;
     const label = Object.entries(opts.against).map(([k, v]) => `${k}=${v}`).join(", ");

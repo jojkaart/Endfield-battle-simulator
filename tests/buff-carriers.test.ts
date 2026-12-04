@@ -39,6 +39,6 @@ describe("an enemy-side kit buff's carriers", () => {
     expect(artful?.targets.length).toBeGreaterThan(0);
     expect(artful?.logged).toEqual(artful?.targets.slice(0, artful.logged.length));
     expect(artful && artful.expiresAt > 311).toBe(true);
-    expect(carrierLines(data, fx, carriers)[1]).toMatch(/^ {2}4\.53 +jsspsi:artful_intent {2}until \d+\.\d\d {2}by Si's landing at 4\.53 {2}replay T\d/);
+    expect(carrierLines(data, fx.id, carriers)[1]).toMatch(/^ {2}4\.53 +jsspsi:artful_intent {2}until \d+\.\d\d {2}by Si's landing at 4\.53 {2}replay T\d/);
   });
 });

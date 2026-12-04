@@ -1414,7 +1414,7 @@ export function totalsView(data: GameData, fx: LogFixture, f: { readonly operato
   const replay = f.assume && Object.keys(f.assume).length ? logBuffReplay(data, fx, undefined, { assume: f.assume }) : logBuffReplay(data, fx);
   const byHit = engineHits(data, fx, replay);
   const t = engineReport(data, fx, replay, byHit, checkLog(data, fx, { replay, engineHits: byHit })).totals;
-  if (f.whiffs) return whiffsFightView(data, fx, t.oneSided.filter((x) => !f.operators?.length || f.operators.includes(x.operator)), t.logged.damage, f.top);
+  if (f.whiffs) return whiffsFightView(data, fx.id, t.oneSided.filter((x) => !f.operators?.length || f.operators.includes(x.operator)), t.logged.damage, f.top);
   if (f.byEvent) return totalsByEvent(data, fx, t, f);
   if (f.byCrit) return totalsByCrit(data, fx, t, (h) => byHit.get(h)?.totalsCrit ?? "known", f);
   if (f.kinds) return totalsOneSided(data, fx, t, f);

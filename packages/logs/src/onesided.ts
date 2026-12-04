@@ -405,7 +405,8 @@ export function whiffVerdict(effects: readonly Pick<OwnEffect, "log">[]): WhiffV
 }
 
 /** The kit hit behind a landing: its inputs' own, else its kit's skill or trigger hit by skill and hit id; none for a status's landing. */
-export function kitHitOf(data: GameData, fx: Pick<LogFixture, "team">, l: LandedHit): KitHit | undefined {
+export function kitHitOf(data: GameData, fx: Pick<LogFixture, "team" | "provenance">, l: LandedHit): KitHit | undefined {
+  data = fixtureData(data, fx);
   if (l.inputs?.kind === "hit") return l.inputs.hit;
   if (l.skillId.startsWith("reaction:")) return undefined;
   const build = fx.team.find((b) => b.operator === l.operator);
@@ -485,6 +486,7 @@ function buffInListing(ix: LogIndex, names: readonly string[], t: number, condit
  * status's landing (a burst, a reaction, a tick) has no kit hit: no effect of its own, undecided.
  */
 export function ownEffects(data: GameData, fx: LogFixture, names: TeamBuffNames, l: LandedHit): OwnEffects {
+  data = fixtureData(data, fx);
   const hit = kitHitOf(data, fx, l);
   if (!hit) return { effects: [], verdict: "undecided" };
   const ix = logIndex(fx);
@@ -546,11 +548,11 @@ const sharesLine = (w: WhiffShares) => (["landed", "whiff", "undecided"] as cons
  * shows of each and the owner's verdict (landed, whiff, undecided), largest first; then the verdicts' shares of the
  * logged total. A development log's view: a hold-out is never named (measure gives aggregates only).
  */
-export function whiffsFightView(data: GameData, fx: Pick<LogFixture, "id">, rows: readonly WhiffRow[], logged: number, top = 40): string {
+export function whiffsFightView(data: GameData, id: string, rows: readonly WhiffRow[], logged: number, top = 40): string {
   const name = (op: string) => data.operators[op]?.name ?? op;
   const only = rows.filter((r) => r.side === "replay").sort((a, b) => Math.abs(b.damage) - Math.abs(a.damage));
   const out = [
-    `${fx.id}: the replay-only rows' own kit effects (onesided.ts ownEffects; the owner's rule, CLAUDE.md Correctness: a replay-only hit is a whiff only by its own effects absent from the log at its time; present → landed, its damage line missing; nothing testable → undecided). Stagger reads its targets' logged bars (a step no logged hit dealt), a buff its listed lane's start; inflictions, stacks, SP and energy are unlogged.`,
+    `${id}: the replay-only rows' own kit effects (onesided.ts ownEffects; the owner's rule, CLAUDE.md Correctness: a replay-only hit is a whiff only by its own effects absent from the log at its time; present → landed, its damage line missing; nothing testable → undecided). Stagger reads its targets' logged bars (a step no logged hit dealt), a buff its listed lane's start; inflictions, stacks, SP and energy are unlogged.`,
     `  verdicts (% of the logged total): ${sharesLine(whiffShares(only, logged))}`,
   ];
   for (const r of only.slice(0, top)) {
