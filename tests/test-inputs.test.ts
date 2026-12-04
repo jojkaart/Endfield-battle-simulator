@@ -2,7 +2,7 @@
 // the key premerge reuses a file's pass by (round 36, the lead's lock theme).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ImportGraph, inputKeys, relatedTests, suiteFiles, SUITES, type Tree } from "../scripts/test-inputs.ts";
+import { ImportGraph, inputKeys, mergeLine, mergeRerunOf, relatedTests, suiteFiles, SUITES, type Tree } from "../scripts/test-inputs.ts";
 
 function tree(files: Record<string, string>, folders: Record<string, string> = {}): Tree {
   const blobs = new Map(Object.entries(files).map(([p, t]) => [p, `blob-${p}-${t.length}-${t.charCodeAt(t.length - 1) || 0}`]));
@@ -73,6 +73,21 @@ describe("test-inputs: the folders and the key", () => {
     expect(key(base, { docs: "d2" })).not.toBe(k);
     expect(key({ ...base, "package-lock.json": "{ }" })).not.toBe(k);
     expect(inputKeys(tree(base, { docs: "d2" }), ["tests/one.test.ts"], undefined, ["docs"])[0]?.key).toBe(inputKeys(tree(base, { docs: "d1" }), ["tests/one.test.ts"], undefined, ["docs"])[0]?.key);
+  });
+
+  // Round 40 (the round-36-agent-a report point 3): a merge's re-run, and why.
+  it("runs again at a merge only the files whose key is unlike both parents', the setup closure named", () => {
+    const base = { ...LIB, "tests/setup-shared-data.ts": 'import { w } from "../packages/x/src/w.ts";\n', "tests/one.test.ts": 'import { x } from "../packages/x/src/index.ts";\n', "tests/two.test.ts": 'import { y } from "../packages/x/src/index.ts";\n' };
+    const a = { ...base, "packages/x/src/a.ts": "export function x() { return 11; }\n" };
+    const merged = { ...a, "packages/x/src/c.ts": "export const z = 22;\n" };
+    // One side each: one.test.ts reads a's change (its parent `a` passed it), two.test.ts c's (its parent `c` did).
+    const one = mergeRerunOf(tree(merged), tree(a), tree({ ...base, "packages/x/src/c.ts": "export const z = 22;\n" }));
+    expect(one.files).toEqual([]);
+    // Both sides changed the setup file's closure (w.ts, each unlike the merge's): every file again.
+    const w = { "packages/x/src/w.ts": "export const w = 33;\n" };
+    const both = mergeRerunOf(tree({ ...merged, ...w }), tree({ ...a, ...w, "packages/x/src/w.ts": "export const w = 344;\n" }), tree({ ...base, "packages/x/src/c.ts": "export const z = 22;\n", "packages/x/src/w.ts": "export const w = 3555;\n" }));
+    expect(both.files).toEqual(["tests/one.test.ts", "tests/two.test.ts"]);
+    expect(mergeLine("0123456789ab", both)).toBe("012345678: 2 of 2 again (2 setup: both sides changed the setup file's closure); the setup closure changed on both sides in packages/x");
   });
 
   it("picks the suites' files as the vitest configs do", () => {

@@ -32,6 +32,14 @@
 //        node scripts/test-inputs.ts --changed <refA> <refB> [--suite test|logs]
 //          the test files whose key differs between two commits (what premerge at refB runs again after a pass at
 //          refA), with the reasons by kind (closure, shared, folder)
+//        node scripts/test-inputs.ts --merge <merge commit> [--suite test|logs] [--list]
+//          the test files a premerge at a merge commit runs again after both parents' passes (its key unlike either
+//          parent's), with the reasons by kind: through the setup file's closure (tests/setup-shared-data.ts reaches
+//          the data package, so a change to it on both sides runs every file), a closure file changed on both
+//          sides, or one side's change each (round 40, the round-36-agent-a report point 3: the per-file reuse
+//          can't help a merge where both sides changed engine or data code; the lever is the lead's merges)
+//        node scripts/test-inputs.ts --merges <base>..<ref> [--suite test|logs]
+//          the same, one line per merge commit in the range (git rev-list --merges)
 //        node scripts/test-inputs.ts --keys [--at <ref>] [--suite test|logs]   each test file's key (JSON lines)
 
 import { execFileSync, spawnSync } from "node:child_process";
@@ -446,6 +454,63 @@ export function keyReasons(a: InputKey, b: InputKey, ta: Tree, tb: Tree): string
   return out;
 }
 
+/** The setup file every test file's closure starts with (its own closure reaches the data package). */
+const SETUP = "tests/setup-shared-data.ts";
+
+/**
+ * What a premerge at a merge commit runs again (--merge): the test files whose key at the merge is unlike both its
+ * parents' (each parent's premerge passed it there), and per file why, by kind: `setup` where both sides changed a
+ * file of the setup file's closure (every test reads it), `both sides` where both changed a file of its own closure,
+ * else `one side each` (each parent misses the other's change).
+ */
+export function mergeRerun(merge: string, suite?: SuiteName, cwd = ROOT): MergeRerun {
+  const parents = git(["rev-list", "--parents", "-n", "1", merge], cwd).trim().split(" ").slice(1);
+  if (parents.length < 2) throw new Error(`${merge} is not a merge commit (${parents.length} parent(s))`);
+  return mergeRerunOf(treeAt(merge, cwd), treeAt(parents[0] as string, cwd), treeAt(parents[1] as string, cwd), suite);
+}
+
+export interface MergeRerun {
+  readonly files: readonly string[];
+  readonly total: number;
+  readonly kinds: ReadonlyMap<string, number>;
+  /** The setup file's closure files both sides changed. */
+  readonly setupBoth: readonly string[];
+}
+
+/** mergeRerun on the three trees: the merge's and its two parents'. */
+export function mergeRerunOf(tm: Tree, t1: Tree, t2: Tree, suite?: SuiteName): MergeRerun {
+  const files = suiteFiles(tm, suite);
+  const gm = new ImportGraph(tm);
+  const km = inputKeys(tm, files, gm);
+  const keysAt = (t: Tree) => new Map(inputKeys(t, files.filter((f) => t.blobs.has(f))).map((k) => [k.file, k]));
+  const [k1, k2] = [keysAt(t1), keysAt(t2)];
+  const setup = new Set(gm.closure(SETUP));
+  const changedFrom = (t: Tree, k: InputKey) => k.closure.filter((f) => t.blobs.get(f) !== tm.blobs.get(f));
+  const setupBoth = [...setup].filter((f) => t1.blobs.get(f) !== tm.blobs.get(f) && t2.blobs.get(f) !== tm.blobs.get(f)).sort();
+  const kinds = new Map<string, number>();
+  const out: string[] = [];
+  for (const k of km) {
+    const [a, b] = [k1.get(k.file), k2.get(k.file)];
+    if ((a && a.key === k.key) || (b && b.key === k.key)) continue;
+    out.push(k.file);
+    let kind: string;
+    if (!a || !b) kind = "new on a side";
+    else {
+      const [x, y] = [new Set(changedFrom(t1, k)), changedFrom(t2, k)];
+      const both = y.filter((f) => x.has(f));
+      kind = both.some((f) => setup.has(f)) ? "setup: both sides changed the setup file's closure" : both.length ? "both sides changed its closure" : x.size || y.length ? "one side's change each" : "shared inputs or folders";
+    }
+    kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
+  }
+  return { files: out, total: files.length, kinds, setupBoth };
+}
+
+/** One merge's line (--merges): how many files run again and why, the setup closure's packages both sides changed. */
+export function mergeLine(merge: string, r: MergeRerun): string {
+  const pkgs = [...new Set(r.setupBoth.map((f) => f.split("/").slice(0, 2).join("/")))];
+  return `${merge.slice(0, 9)}: ${r.files.length} of ${r.total} again (${[...r.kinds].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n} ${k}`).join("; ") || "none"})${pkgs.length ? `; the setup closure changed on both sides in ${pkgs.join(", ")}` : ""}`;
+}
+
 function main(argv: readonly string[]): number {
   const opt = (name: string) => {
     const i = argv.indexOf(`--${name}`);
@@ -494,12 +559,28 @@ function main(argv: readonly string[]): number {
     if (argv.includes("--list")) for (const f of changed) process.stdout.write(`  ${f}\n`);
     return 0;
   }
+  if (argv.includes("--merge")) {
+    const m = opt("merge");
+    if (!m) throw new Error("--merge takes a merge commit");
+    const r = mergeRerun(m, suite);
+    process.stdout.write(`${mergeLine(git(["rev-parse", m]).trim(), r)}\n`);
+    if (argv.includes("--list")) for (const f of r.files) process.stdout.write(`  ${f}\n`);
+    return 0;
+  }
+  if (argv.includes("--merges")) {
+    const range = opt("merges");
+    if (!range || !range.includes("..")) throw new Error("--merges takes <base>..<ref>");
+    const merges = git(["rev-list", "--merges", "--reverse", range]).split("\n").filter(Boolean);
+    process.stdout.write(`${merges.length} merge commit(s) in ${range}: the test files each premerge runs again after both parents' passes\n`);
+    for (const m of merges) process.stdout.write(`  ${mergeLine(m, mergeRerun(m, suite))}\n`);
+    return 0;
+  }
   if (argv.includes("--keys")) {
     const tree = treeAt(opt("at") ?? "HEAD");
     for (const k of inputKeys(tree, suiteFiles(tree, suite))) process.stdout.write(JSON.stringify({ file: k.file, key: k.key, files: k.closure.length, folders: k.folders }) + "\n");
     return 0;
   }
-  process.stderr.write("usage: node scripts/test-inputs.ts --related <file…> | --changed <refA> <refB> | --keys (--help)\n");
+  process.stderr.write("usage: node scripts/test-inputs.ts --related <file…> | --changed <refA> <refB> | --merge <commit> | --merges <base>..<ref> | --keys (--help)\n");
   return 2;
 }
 
