@@ -149,6 +149,10 @@
 // reference side is --base's code, else the code that wrote the snapshots, measured for those hold-outs alone. No
 // split of the hold-outs' change by cast, skill, operator or rule kind beyond that (docs/design/tests.md "What a
 // hold-out output may say"; round 20 declined the moved hold-outs' casts by kind and shift).
+// Beside the one-sided kinds, the summary gives the replay-only damage by the owner's whiff verdict (landed, whiff,
+// undecided) and what the totals leave out by damage alone per reason (a leave-out reading's, against the plain tree
+// for a variant): per group, the development fights by id, the hold-outs as means and counts (round 40, the
+// backlog-after-round-36 points 2 and 3; whiffLines, leftOutLines).
 // With --variant, the plain tree's own summary against the reference comes first (round 20, the break-placement
 // report point 3).
 //   --out <dir>         where to write (default scratch/measure/<time>/): log-verdicts.json,
@@ -960,6 +964,9 @@ async function main(argv: string[]): Promise<number> {
       ...(ownLines ? [`Variant ${vi + 1}'s own hits, against the plain tree:`, ...ownLines.summary.map((l) => `  ${l}`)] : []),
       ...sharesLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), after.split, baseTree ? sharesBy.get(baseTree) : undefined, baseTree ? `base ${values.base}` : undefined),
       ...kindLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), after.split, baseTree ? sharesBy.get(baseTree) : undefined, baseTree ? `base ${values.base}` : undefined),
+      // Against the plain tree for a variant (its own leave-outs), else --base.
+      ...leftOutLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), after.split, plain ? sharesBy.get(`${tree}#plain`) : baseTree ? sharesBy.get(baseTree) : undefined, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined),
+      ...whiffLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), after.split, baseTree ? sharesBy.get(baseTree) : undefined, baseTree ? `base ${values.base}` : undefined),
       ...(baseTree ? offsetLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), after.split, sharesBy.get(baseTree) ?? new Map()) : []),
       ...spShortLines((plain ?? before) as Snapshots, after, keys, after.split),
       ...holdDecisionLines,
@@ -1531,6 +1538,79 @@ export function kindLines(after: ReadonlyMap<string, Shares>, split: Split, befo
       };
       out.push(`  ${g}, by ${name} (${a.n} fight(s)): ${ranked.slice(0, KIND_LINES).map(line).join("; ")}`);
     }
+  return out;
+}
+
+/** How far (points of a fight's logged total) a development fight's whiff verdict share must move for whiffLines to name it. */
+const WHIFF_MOVED_POINTS = 0.05;
+
+/**
+ * The replay-only rows by the owner's whiff verdict (Shares.whiff: onesided.ts whiffShares; round 40, the
+ * backlog-after-round-36 point 3): per scoreboard group the mean share of a fight's logged total and the rows per
+ * verdict (landed, whiff, undecided), before → after where `before` has them; the development fights whose verdict
+ * shares moved, by their short ids. The hold-outs as the group's means and counts only (docs/design/tests.md "What a
+ * hold-out output may say"). Nothing when no fight has them (older code).
+ */
+export function whiffLines(after: ReadonlyMap<string, Shares>, split: Split, before?: ReadonlyMap<string, Shares>, beforeLabel?: string): string[] {
+  if (![...after.values()].some((x) => x.whiff)) return [];
+  const verdicts = ["landed", "whiff", "undecided"] as const;
+  const agg = (m: ReadonlyMap<string, Shares> | undefined, g: string) => {
+    const xs = [...(m ?? new Map<string, Shares>())].filter(([k, x]) => groupOf(k, split) === g && x.whiff).map(([, x]) => x.whiff as NonNullable<Shares["whiff"]>);
+    return { n: xs.length, mean: Object.fromEntries(verdicts.map((v) => [v, xs.reduce((s, x) => s + x[v].share, 0) / (xs.length || 1)])) as Record<(typeof verdicts)[number], number>, rows: Object.fromEntries(verdicts.map((v) => [v, xs.reduce((s, x) => s + x[v].n, 0)])) as Record<(typeof verdicts)[number], number> };
+  };
+  const out = [`Replay-only damage by the owner's whiff verdict (onesided.ts whiffVerdict; mean % of a fight's logged total, rows summed; zmdlogs totals --all --whiffs for the development rows)${before ? `, ${beforeLabel ?? "base"} → measured` : ""}:`];
+  for (const g of GROUPS) {
+    const a = agg(after, g);
+    if (!a.n) continue;
+    const b = before ? agg(before, g) : undefined;
+    const part = (v: (typeof verdicts)[number]) => `${v} ${b?.n ? `${b.mean[v].toFixed(2)} → ` : ""}${a.mean[v].toFixed(2)}% (${b?.n ? `${b.rows[v]} → ` : ""}${a.rows[v]})`;
+    const moved = g === "holdout" || !b?.n ? [] : [...after].filter(([k, x]) => groupOf(k, split) === g && !isHoldoutKey(k, split) && x.whiff && before?.get(k)?.whiff && verdicts.some((v) => Math.abs((x.whiff as NonNullable<Shares["whiff"]>)[v].share - (before.get(k)?.whiff as NonNullable<Shares["whiff"]>)[v].share) > WHIFF_MOVED_POINTS));
+    // Each by the verdict whose share moved most.
+    const names = moved.slice(0, 8).map(([k, x]) => {
+      const [was, now] = [before?.get(k)?.whiff as NonNullable<Shares["whiff"]>, x.whiff as NonNullable<Shares["whiff"]>];
+      const v = [...verdicts].sort((p, q) => Math.abs(now[q].share - was[q].share) - Math.abs(now[p].share - was[p].share))[0] as (typeof verdicts)[number];
+      return `${basename(k).replace(/^zmdlogs-|\.json$/g, "").slice(0, 4)} ${v} ${was[v].share.toFixed(2)} → ${now[v].share.toFixed(2)}%`;
+    });
+    out.push(`  ${g} (${a.n} fight(s)${b?.n && b.n !== a.n ? `, ${b.n} before` : ""}): ${verdicts.map(part).join(", ")}${names.length ? `; moved: ${names.join(", ")}${moved.length > names.length ? `, … ${moved.length - names.length} more` : ""}` : ""}`);
+  }
+  if (before && ![...before.values()].some((x) => x.whiff)) out.push(`  (${beforeLabel ?? "the base"}: no verdicts recorded, its answers kept from before round 40 or its code without them)`);
+  return out;
+}
+
+/**
+ * The replay-only landings the totals left out by their damage alone (Shares.leftOut: TotalsComparison.leftOut, a
+ * reading such as fight-opening `damage`; round 40, the backlog-after-round-36 point 2: measure's kind table counted
+ * the one-sided landings, not what the totals leave out, so a leave-out reading moved the totals with no line saying
+ * where): per scoreboard group and reason, the mean share of a fight's logged total, the landings and the fights with
+ * any, before → after; the development fights by their short ids, the hold-outs as the group's means and counts only.
+ * Nothing when neither side left anything out (every run under the default readings).
+ */
+export function leftOutLines(after: ReadonlyMap<string, Shares>, split: Split, before?: ReadonlyMap<string, Shares>, beforeLabel?: string): string[] {
+  const any = (m: ReadonlyMap<string, Shares> | undefined) => [...(m ?? new Map<string, Shares>()).values()].some((x) => x.leftOut?.length);
+  if (!any(after) && !any(before)) return [];
+  const agg = (m: ReadonlyMap<string, Shares> | undefined, g: string) => {
+    const xs = [...(m ?? new Map<string, Shares>())].filter(([k]) => groupOf(k, split) === g);
+    const out = new Map<string, { share: number; landings: number; fights: number }>();
+    for (const [, x] of xs)
+      for (const l of x.leftOut ?? []) {
+        const a = out.get(l.reason) ?? { share: 0, landings: 0, fights: 0 };
+        out.set(l.reason, a);
+        a.share += l.share / xs.length;
+        a.landings += l.landings;
+        a.fights++;
+      }
+    return { n: xs.length, reasons: out };
+  };
+  const out = [`Left out of the totals by their damage alone, their effects kept (enginecheck.ts totalsLeaveOuts; mean % of a fight's logged total, landings and fights summed; zmdlogs totals <fixture> for one fight)${before ? `, ${beforeLabel ?? "base"} → measured` : ""}:`];
+  for (const g of GROUPS) {
+    const [a, b] = [agg(after, g), agg(before, g)];
+    if (!a.n) continue;
+    for (const reason of [...new Set([...a.reasons.keys(), ...b.reasons.keys()])].sort()) {
+      const [x, y] = [a.reasons.get(reason) ?? { share: 0, landings: 0, fights: 0 }, b.reasons.get(reason)];
+      const fights = g === "holdout" ? [] : [...after].filter(([k, s]) => groupOf(k, split) === g && !isHoldoutKey(k, split) && s.leftOut?.some((l) => l.reason === reason)).map(([k, s]) => `${basename(k).replace(/^zmdlogs-|\.json$/g, "").slice(0, 4)} ${(s.leftOut?.find((l) => l.reason === reason)?.share ?? 0).toFixed(2)}%`);
+      out.push(`  ${g}, ${reason}: ${before ? `${(y?.share ?? 0).toFixed(2)} → ` : ""}${x.share.toFixed(2)}% (${before ? `${y?.landings ?? 0} → ` : ""}${x.landings} landing(s) in ${before ? `${y?.fights ?? 0} → ` : ""}${x.fights} fight(s))${fights.length ? `: ${fights.slice(0, 8).join(", ")}${fights.length > 8 ? `, … ${fights.length - 8} more` : ""}` : ""}`);
+    }
+  }
   return out;
 }
 

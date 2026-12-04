@@ -505,7 +505,12 @@ snapshots:update's summary) may print:
   which part of the record);
 - the SP the replay lacked at logged casts, summed over the hold-outs
   (measure's "Team SP" line from the snapshots' describing `sp short`
-  keys: logs short, casts, SP; round 23), never per log.
+  keys: logs short, casts, SP; round 23), never per log;
+- the replay-only damage by the owner's whiff verdict (landed, whiff,
+  undecided) and the totals' damage-only leave-outs per reason (a
+  reading's span, such as fight-opening `damage`): their means and
+  counts over the hold-outs (measure's whiffLines and leftOutLines,
+  round 40), never per log.
 
 measure's `--hits` landing moves (round 23) and `--plain-from`'s reuse
 verdict name development logs or folders only: the hold-outs' hit rows

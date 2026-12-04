@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { compare, type Snapshots } from "../scripts/accuracy.ts";
 import { holdsMovedLines, staleLines, variantWorkLine } from "../scripts/measure.ts";
-import { defaultReference, exportedNames, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, offsetLines, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
+import { defaultReference, exportedNames, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, leftOutLines, whiffLines, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, offsetLines, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
 import { headerUsage, wantsHelp } from "../scripts/usage.ts";
 
 const keys = ["zmdlogs-aaaa11112222.json", "pending/zmdlogs-bbbb11112222.json", "pending/zmdlogs-bbbc11112222.json", "holdout/zmdlogs-cccc11112222.json"];
@@ -93,6 +93,32 @@ describe("measure's totals by where the error lives", () => {
     expect(lines.find((l) => l.startsWith("  holdout, by where they sit · nature "))).toBe("  holdout, by where they sit · nature (2 fight(s)): 3.00% (+3.00 / 0.00) cast tail · kit hit; 0.50% (+0.50 / 0.00) no cast · tick");
     expect(lines.join("\n")).not.toMatch(/cccc|cccd/);
     expect(kindLines(new Map([["pending/zmdlogs-bbbb11112222.json", { error: 0, matched: 0, replayOnly: 0, logOnly: 0 }]]), split)).toEqual([]);
+  });
+
+  // Round 40 (the backlog-after-round-36 point 3): the whiff verdicts' shares, the hold-outs as means and counts only.
+  it("sums the replay-only rows by whiff verdict per group, naming only the development fights that moved", () => {
+    const split = { development: new Set(["zmdlogs-bbbb11112222"]), holdout: new Set(["zmdlogs-cccc11112222", "zmdlogs-cccd11112222"]) };
+    const w = (landed: number, whiff: number) => ({ error: 0, matched: 0, replayOnly: 0, logOnly: 0, whiff: { landed: { n: 1, share: landed }, whiff: { n: 2, share: whiff }, undecided: { n: 0, share: 0 } } });
+    const after = new Map([["pending/zmdlogs-bbbb11112222.json", w(1, 0.5)], ["holdout/zmdlogs-cccc11112222.json", w(2, 1)], ["holdout/zmdlogs-cccd11112222.json", w(4, 3)]]);
+    const before = new Map([["pending/zmdlogs-bbbb11112222.json", w(1, 0.2)], ["holdout/zmdlogs-cccc11112222.json", w(2, 0)], ["holdout/zmdlogs-cccd11112222.json", w(4, 3)]]);
+    const lines = whiffLines(after, split, before, "base x");
+    expect(lines[1]).toBe("  development (1 fight(s)): landed 1.00 → 1.00% (1 → 1), whiff 0.20 → 0.50% (2 → 2), undecided 0.00 → 0.00% (0 → 0); moved: bbbb whiff 0.20 → 0.50%");
+    expect(lines[2]).toBe("  holdout (2 fight(s)): landed 3.00 → 3.00% (2 → 2), whiff 1.50 → 2.00% (4 → 4), undecided 0.00 → 0.00% (0 → 0)");
+    expect(lines.join("\n")).not.toMatch(/cccc|cccd/);
+    expect(whiffLines(new Map([["pending/zmdlogs-bbbb11112222.json", { error: 0, matched: 0, replayOnly: 0, logOnly: 0 }]]), split)).toEqual([]);
+  });
+
+  // Round 40 (the backlog-after-round-36 point 2): what the totals leave out by damage alone, per reason.
+  it("lists the totals' damage-only leave-outs per group and reason, the hold-outs as means and counts only", () => {
+    const split = { development: new Set(["zmdlogs-bbbb11112222"]), holdout: new Set(["zmdlogs-cccc11112222"]) };
+    const s = (share?: number) => ({ error: 0, matched: 0, replayOnly: 0, logOnly: 0, ...(share !== undefined ? { leftOut: [{ reason: "opening", landings: 12, share }] } : {}) });
+    const after = new Map([["pending/zmdlogs-bbbb11112222.json", s(1.5)], ["holdout/zmdlogs-cccc11112222.json", s(0.5)]]);
+    const before = new Map([["pending/zmdlogs-bbbb11112222.json", s()], ["holdout/zmdlogs-cccc11112222.json", s()]]);
+    const lines = leftOutLines(after, split, before, "the plain tree");
+    expect(lines[1]).toBe("  development, opening: 0.00 → 1.50% (0 → 12 landing(s) in 0 → 1 fight(s)): bbbb 1.50%");
+    expect(lines[2]).toBe("  holdout, opening: 0.00 → 0.50% (0 → 12 landing(s) in 0 → 1 fight(s))");
+    expect(lines.join("\n")).not.toMatch(/cccc/);
+    expect(leftOutLines(before, split, before)).toEqual([]);
   });
 
   // Round 27 (the shielded-slugs report point 3): 7b54's +2.7 → −5.9% was an offset undone, not a wrong rule.
