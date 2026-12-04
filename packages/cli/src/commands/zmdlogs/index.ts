@@ -41,7 +41,8 @@ import screen from "./screen.ts";
 import instances from "./instances.ts";
 import control from "./control.ts";
 import lanes from "./lanes.ts";
+import cadence from "./cadence.ts";
 
 // Round 35 (the backlog-after-round-34 point 1): the views moved from zmdlogs.ts since are placed in its usage where
 // they stood (zmdlogs.ts usageOf), so their place in this list doesn't move the usage text.
-export const SUBCOMMANDS: readonly Subcommand[] = [landings, counterfactuals, record, cooldowns, candidates, holds, targets, decisions, kitLanes, listing, raw, buffs, which, list, fitBuild, ends, followups, away, ramp, hits, worldtime, clocks, stack, clock, timing, stagger, stops, placement, statuses, bursts, differences, groups, boundaries, assumed, offsets, screen, instances, control, lanes];
+export const SUBCOMMANDS: readonly Subcommand[] = [landings, counterfactuals, record, cooldowns, candidates, holds, targets, decisions, kitLanes, listing, raw, buffs, which, list, fitBuild, ends, followups, away, ramp, hits, worldtime, clocks, stack, clock, timing, stagger, stops, placement, statuses, bursts, differences, groups, boundaries, assumed, offsets, screen, instances, control, lanes, cadence];

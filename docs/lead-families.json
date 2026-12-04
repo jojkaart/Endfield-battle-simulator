@@ -131,7 +131,8 @@
       "packages/cli/src/commands/zmdlogs/worldtime.ts",
       "packages/cli/src/commands/zmdlogs/instances.ts",
       "packages/cli/src/commands/zmdlogs/control.ts",
-      "packages/cli/src/commands/zmdlogs/lanes.ts"
+      "packages/cli/src/commands/zmdlogs/lanes.ts",
+      "packages/cli/src/commands/zmdlogs/cadence.ts"
     ],
     "import": [
       "packages/logs/src/zmdlogs.ts",

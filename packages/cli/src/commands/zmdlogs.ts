@@ -18,7 +18,6 @@ import {
   cachedRawExport,
   cacheRawExport,
   missingEnemyFacts,
-  cadenceView,
   census,
   devFixtures,
   parseSelector,
@@ -230,11 +229,7 @@ ${usageOf("instances")}  efsim zmdlogs census [fixture…] --select <sel>  How m
                 [--fixtures-from <file>] [--dir multi]  Logs listed in a file; the multi-target logs instead
 
 ${usageOf("lanes")}${usageOf("ends")}${usageOf("stack")}${usageOf("followups")}${usageOf("away")}${usageOf("worldtime")}${usageOf("clock")}
-${usageOf("ramp")}${usageOf("control")}  efsim zmdlogs cadence --operator <op> --event <regex> [fixture…]  The operator's hit groups of matching keys
-                                          in each log (default: every verified and pending development log with the
-                                          operator), with world-time gaps (time stops taken out), the stops between
-                                          and the nearest cast event; the gaps' spread (timer, cooldown or event?)
-${SUBCOMMANDS.filter((s) => !PLACED.has(s.name)).map((s) => s.usage).join("")}--assume <id>=<reading> (repeatable) goes with every subcommand that replays the kits (${[...REPLAYING].join(", ")}),
+${usageOf("ramp")}${usageOf("control")}${usageOf("cadence")}${SUBCOMMANDS.filter((s) => !PLACED.has(s.name)).map((s) => s.usage).join("")}--assume <id>=<reading> (repeatable) goes with every subcommand that replays the kits (${[...REPLAYING].join(", ")}),
 under another reading of a kit's or the engine's open assumption; the others read the log or the placement only and
 refuse it. Their --operator takes ids or names, --from / --to seconds.
 Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own (with --json, JSON lines only; add
@@ -331,15 +326,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     // A subcommand of its own module (zmdlogs/): its run with what every view reads.
     const own = SUBCOMMANDS.find((s) => s.name === sub);
     if (own) return own.run({ values: values as Record<string, unknown>, args: args.slice(1), data, assume, operators, selection, workers: values.workers, cache: !values["no-cache"], progress, usage: ctx.usage });
-    if (sub === "cadence") {
-      const named = args.slice(1);
-      const ids = [...named, ...(values["fixtures-from"] !== undefined ? readFileSync(values["fixtures-from"], "utf8").split("\n").map((l) => l.replace(/#.*/, "").trim()).filter(Boolean) : [])];
-      const dirs = logDirs(values.dir);
-      const withOps = operators;
-      const logs = devFixtures({ ...(ids.length ? { ids } : {}), ...(dirs ? { dirs } : {}), ...(withOps.length ? { withOperators: withOps } : {}) });
-      if (operators.length !== 1 || values.event === undefined) throw new Error("zmdlogs cadence takes one --operator <op> and --event <regex>");
-      return cadenceView(data(), logs, operators[0] as string, new RegExp(values.event));
-    }
     if (sub === "census") {
       const named = args.slice(1);
       const ids = [...named, ...(values["fixtures-from"] !== undefined ? readFileSync(values["fixtures-from"], "utf8").split("\n").map((l) => l.replace(/#.*/, "").trim()).filter(Boolean) : [])];
