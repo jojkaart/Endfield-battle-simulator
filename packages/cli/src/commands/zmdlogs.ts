@@ -14,7 +14,6 @@ import {
   castGapsView,
   battleIdOf,
   shownBattleId,
-  burstsView,
   cacheRawDetail,
   cachedRawDetail,
   cachedRawExport,
@@ -130,13 +129,7 @@ export default command({
                                           (e.g. control-immunity=bosses; repeatable; scripts/measure.ts --assume for
                                           every log)
 ${usageOf("timing")}  efsim zmdlogs reactions <fixture.json>  Replay the kits' inflictions; compare bursts and reactions
-${usageOf("clocks")}${usageOf("placement")}${usageOf("statuses")}  efsim zmdlogs bursts <fixture…|--all>   Each Arts Burst, logged against the check's replay (paired as the check
-                                          pairs them, the offset; log only with the reason; replay only), each
-                                          side's likely cause (the operator's latest inflicting hit at least the
-                                          burst delay of world time before) and the time stops between; counts per
-                                          operator (--all: every verified and pending development log)
-                [--operator <op>] [--from s] [--to s]  Only these operators' bursts; this window
-  efsim zmdlogs refresh <fixture.json>    Add what the battle's detail records that an older import lacks
+${usageOf("clocks")}${usageOf("placement")}${usageOf("statuses")}${usageOf("bursts")}  efsim zmdlogs refresh <fixture.json>    Add what the battle's detail records that an older import lacks
                                           (casts without damage, each hit's Stagger and its credited skill,
                                           buff effects' giver and start): from the raw cache, else fetched
                                           once; writes nothing when the detail's hits differ from the fixture's
@@ -589,14 +582,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       if (args.length !== 2 || !arg) throw new Error("zmdlogs totals takes one fixture file (--operator op, --top n, --by event|crit, --kinds, --assume id=reading), or several / --all for the table of every fight (--workers n, --kinds)");
       if (values.by !== undefined && values.by !== "event" && values.by !== "crit") throw new Error("zmdlogs totals --by takes event or crit");
       return totalsView(data(), readDevFixture(arg), { operators, ...top, assume, byEvent: values.by === "event", byCrit: values.by === "crit", kinds: values.kinds });
-    }
-    if (sub === "bursts") {
-      const named = args.slice(1);
-      if (!named.length && !values.all) throw new Error("zmdlogs bursts takes fixtures (ids such as 0c14) or --all (every verified and pending development log; --operator op, --from s, --to s)");
-      if (named.length && values.all) throw new Error("zmdlogs bursts: fixtures or --all, not both");
-      // With --operator, only the logs whose team has one of them.
-      const logs = devFixtures(named.length ? { ids: named } : {}).filter((d) => !operators.length || d.fx.team.some((b) => operators.includes(b.operator)));
-      return burstsView(data(), logs, { operators, ...seconds(values.from, "from"), ...seconds(values.to, "to"), assume, progress });
     }
     if (sub === "differences") return differencesCliReport(data, selection, { workers: values.workers, operators, ...event, ...(values.what !== undefined ? { what: values.what } : {}), hits: values.hits, clusters: values.clusters, cache: !values["no-cache"], assume, progress });
     if (sub === "groups") {
