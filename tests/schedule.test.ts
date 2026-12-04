@@ -75,7 +75,7 @@ describe("the order within a frame", () => {
     const kits = new Map([[B, { skills: [{ skillId: "s", hits: [{ id: "shot" }, { id: "burst", applies: [{ kind: "consumeInfliction", elements: ["natural"], stacks: 1 }] }] }] }]]) as unknown as Parameters<typeof consumerOperators>[0]["kits"];
     const [a1, b1, b2, c1] = [hit(5, A, { hitId: "array" }), hit(5, B, { hitId: "shot" }), hit(5, B, { hitId: "burst" }), hit(5, "op_c", { hitId: "c1" })];
     const consumers = consumerOperators({ kits }, [a1, b1, b2, c1], 5);
-    expect([...(consumers.get(5) ?? [])]).toEqual([B]);
+    expect([...(consumers.get(5)?.keys() ?? [])]).toEqual([B]);
     // B's shot (no consumption of its own) keeps its place before B's burst; A and op_c by ID after B.
     expect(runOrder([c1, a1, b1, b2], undefined, consumers)).toEqual([b1, b2, a1, c1]);
     // Another frame: the operator ID.
