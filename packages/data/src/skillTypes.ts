@@ -119,6 +119,7 @@ export const UNINTERPRETED_TYPES: Readonly<Record<string, readonly string[]>> = 
     // open stage leads): the enemies' AI, movement, spawns and poise recovery; read by stage rules only where named.
     "ToggleMeshAction", "JumpToTargetAction", "CommandToCharactersAction", "EliteBackSwingBeHit", "EffectFindTargetAction",
     "AchieveSpecialGameEventAction", "SpawnEnemyAction", "CharFollowAction", "RecoverFromPoiseBreak",
+    "SetMultiTimesWeakness",
   ],
 };
 

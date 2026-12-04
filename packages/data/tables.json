@@ -68,7 +68,8 @@
       "eny_0129_slwood_*",
       "eny_0082_hsbear_*",
       "eny_0127_bigents_*",
-      "eny_0051_rodin_*"
+      "eny_0051_rodin_*",
+      "eny_0128_babyents_*"
     ],
     "BuffData": [
       "buff_wpn_*",
@@ -121,7 +122,9 @@
       "buff_eny_0127_bigents_*",
       "buff_eny_0129_slwood_*",
       "buff_abilityentity_eny_0127*",
-      "buff_eny_0051_rodin_*"
+      "buff_eny_0051_rodin_*",
+      "buff_eny_0128_babyents_*",
+      "buff_cc_eny_0128_babyents_*"
     ]
   }
 }
