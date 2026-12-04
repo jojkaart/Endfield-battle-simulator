@@ -66,6 +66,15 @@ describe("the engine's assumptions", () => {
     expect(registryChecks(["packages/logs/src/new.ts"], ["packages/logs/src/new.ts"]).map((x) => x.test)).toContain("tests/lead-files.test.ts");
     expect(registryChecks(["packages/engine/src/timeline/x.ts"], ["packages/engine/src/timeline/x.ts"]).map((x) => x.test)).toContain("tests/lead-files.test.ts");
     expect(registryChecks(["packages/logs/src/views.ts"], ["packages/cli/src/new.ts"]).map((x) => x.test)).not.toContain("tests/lead-files.test.ts");
+    // Round 44 (the round-42-tools report point 1, the round-43-time-gates report point 4): the exports' printer list,
+    // a new `.exact` reader (by the diff's added lines), the worker's blob.
+    expect(registryChecks(["scripts/measure.ts"]).map((x) => x.test)).toContain("tests/holdout-blindness.test.ts");
+    const exact = (f: string) => (f === "packages/logs/src/recordview.ts" ? ["  const v = landing.exact;"] : ["  const v = 1;"]);
+    expect(registryChecks(["packages/logs/src/recordview.ts"], [], exact).map((x) => x.test)).toContain("tests/landing-value-readers.test.ts");
+    expect(registryChecks(["packages/logs/src/views.ts"], [], exact).map((x) => x.test)).not.toContain("tests/landing-value-readers.test.ts");
+    expect(registryChecks(["packages/engine/src/core.ts"], [], () => ["l.exact"]).map((x) => x.test)).not.toContain("tests/landing-value-readers.test.ts");
+    const [blob] = registryChecks(["scripts/measure-worker.ts"]).filter((x) => x.test === "tests/answer-cache.test.ts");
+    expect(new RegExp(blob?.names ?? "^$").test("knows the measure worker's text: a change to it decides ANSWER_FORMAT (scripts/measure-format.ts)")).toBe(true);
   });
 
   it("run under their defaults unless a scenario chooses", () => {

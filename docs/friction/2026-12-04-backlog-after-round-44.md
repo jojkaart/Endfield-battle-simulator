@@ -1,15 +1,36 @@
-# Backlog after improvement round 42 (2026-12-04)
+# Backlog after improvement round 44 (2026-12-04)
 
-Task: the points of the reports round 42 read (docs/friction-done/2026-12-04-round-42.md lists them) that round 42
-didn't do. Round 42 ran as two agents on 3abe499 (A: the lock queue, record's summary, the probes' checks, measure,
-cli-ab / zmdlogs-move / identity, and the paperwork; B: the engine's per-target landing record, the log check's
-per-target reading, the placement's join rules and own-stop rule) and closed every numbered point of the three
-round-41 reports and the backlog after round 40; no numbered point is carried. Two parts that would move verdicts
-go on the accuracy list below (its last two entries): the situation's enemy per target (the round-41-several-targets
-report point 2) and the own-stop rule's unification (the round-41-si-record report point 3). The parked list and
-the Declined section are round 40's; none was brought back by a report this round.
+Task: the points of the reports round 44 read (docs/friction-done/2026-12-04-round-44.md lists them) that round 44
+didn't do. Round 44 ran as two agents on 7d8aeff (A: measure's per-fight view records, WORKER_BLOB and lint:changed,
+the progress reporter, the friction process, and the paperwork; B: ultimate energy in the replay and `efsim kit`, the
+lock a press met, the JUMPDROP path, the totals parts' crit and twin, `cli-ab --placement --joins`, identity's
+per-target parts) and closed 16 of the 18 numbered points of the five reports (the lead closed one, the Si boss's
+files, before the round). One point is carried (landHit's phases, not attempted), and one part goes on the accuracy
+list below (its last entry): operatorBias reading the totals' own twin mark, which moves the several-targets fights'
+`bias operator` keys. The parked list and the Declined section are round 42's; no report brought a parked entry back.
+The round's own reports (docs/friction/2026-12-04-round-44-structure.md, agent B's, whose points 3 and 4 are this
+backlog's accuracy entry and point 1; docs/friction/2026-12-04-round-44-tools.md, agent A's) are the next round's.
 
 A branch that closes a point adds a line under it: "Closed by <branch>, <commit>: how".
+
+## 1. landHit's phases share mutable closures, so a phase can't become a function
+
+- **What happened:** round 42's per-target landing facts wanted `landOnOthers(ctx, st, hit, kitHit, others)` as a
+  function. landHit's `applyPhase` (packages/engine/src/timeline/landing.ts) closes over and reassigns landHit's `st`
+  and `consumed`, and reads `late`, `away`, `kitHit`, `build`, `panel`, `castIndex`, `kind` and `at(consumed)` (which
+  reads `st`, `controlled`, `castLink`); it runs before damage, after damage, and both again in the other targets'
+  loop, so the loop could only become a local closure. Round 44 read it and didn't attempt it.
+- **Cause:** landHit is one ~320-line function whose phases communicate through two `let`s.
+- **Suggestion:** a `LandingScope` object (ctx, hit, kitHit, build, panel, kind, castIndex, late, away, controlled,
+  castLink) built once after the poise-only return, and `applyPhase(scope, st, consumed, afterDamage) => { st,
+  consumed, events }`; landHit threads the two values and reads as docs/design/timeline.md "A landing's phases".
+  identity.ts (its `hits` part now carries otherTargets, and a `check` part) and team-ab check it as a move; smoke for
+  the timeline tests.
+- **Needs:** packages/engine/src/timeline/landing.ts.
+- **Why it helps:** the next per-target or per-phase change (HP per target, Stagger per target) edits one phase
+  function with its inputs named, not a closure inside the longest function of the timeline.
+- **From:** docs/friction-done/2026-12-04-round-42-structure.md point 3.
+
 
 ## Parked
 
@@ -305,3 +326,11 @@ Suggestions declined for good, with why: a later round doesn't rebuild them.
   castStart and inTurnStart and measure it, with docs/tried/2026-12-04-ultimate-event-press-over-hit.diff (round
   41's try: dbae −3.0% → +2.7% from the neighbour's walk) as the case to re-run; update the pinned test in the same
   branch. Moves verdicts: measure, snapshots:update.
+- **operatorBias reads the totals' own twin mark** (docs/friction-done/2026-12-04-round-43-bias.md point 1, the part
+  round 44 held back; docs/friction/2026-12-04-round-44-structure.md point 3): TotalPart.twin (fe458f4, enginecheck.ts
+  sets it where a landing is counted more than once) differs from bias.ts operatorBias's key inference (perLanding /
+  perHit) in every several-targets fight (agent B at round 44: 9c6e 24 inferred, 96 marked, 2 both; 7b54 0 and 59;
+  e2db 8 and 38; f574 4 and 37; 6339 0 and 4; aff7 0 and 10; none in single-target fights). Read `p.twin` in
+  operatorBias, drop the inference, and name the moved `bias operator` keys of the several-targets fights in the
+  journal (describing keys: no verdict moves, but the hold-outs' bias aggregate does). Needs packages/logs/src/bias.ts,
+  tests/bias.test.ts, snapshots:update.

@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { ENGINE_ASSUMPTIONS, traceReadings } from "@efsim/engine";
 import { readDevFixture, snapshotEntry } from "@efsim/logs";
-import { answerCache, blobId, jobFormat, treeCodeKey } from "../scripts/answer-cache.ts";
+import { answerCache, blobId, jobFormat, treeCodeKey, withWorkerBlob } from "../scripts/answer-cache.ts";
 import { ANSWER_FORMAT, JOB_FORMATS, WORKER_BLOB } from "../scripts/measure-format.ts";
 import { decidedIn, decidedReachLine, enemyMatches, enemyReach, kitReach, lastMovedLogs, LONG_WAIT_MS, namedLogs, narrowerLines, readingReachLine, readVariantLines, readVariants, smallMeasure, teamReaches } from "../scripts/measure.ts";
 
@@ -71,8 +71,17 @@ describe("the answer cache", () => {
     const now = blobId(readFileSync(new URL("../scripts/measure-worker.ts", import.meta.url)));
     expect(
       now,
-      `scripts/measure-worker.ts changed: bump ANSWER_FORMAT (now ${ANSWER_FORMAT}) in scripts/measure-format.ts if every kind's answer is computed differently (the verdicts, an extra's meaning); only one job kind's (${Object.entries(JOB_FORMATS).map(([k, v]) => `${k} ${v}`).join(", ")}): bump its JOB_FORMATS entry alone; a new describing extra or a comment needs no bump (kept answers lack it, as an older commit's code would: a new extra adds its name to measure-worker.ts WORKER_EXTRAS, so measure.ts predatesLines counts the kept answers without it). Then set WORKER_BLOB to "${now}".`,
+      `scripts/measure-worker.ts changed: bump ANSWER_FORMAT (now ${ANSWER_FORMAT}) in scripts/measure-format.ts if every kind's answer is computed differently (the verdicts, an extra's meaning); only one job kind's (${Object.entries(JOB_FORMATS).map(([k, v]) => `${k} ${v}`).join(", ")}): bump its JOB_FORMATS entry alone; a new describing extra or a comment needs no bump (kept answers lack it, as an older commit's code would: a new extra adds its name to measure-worker.ts WORKER_EXTRAS, so measure.ts predatesLines counts the kept answers without it). Then set WORKER_BLOB to "${now}": node scripts/answer-cache.ts --worker-blob --write.`,
     ).toBe(WORKER_BLOB);
+  });
+
+  // Round 44 (the round-42-tools report point 2): --worker-blob --write rewrites WORKER_BLOB's line alone.
+  it("sets WORKER_BLOB's line alone (answer-cache.ts --worker-blob --write)", () => {
+    const text = readFileSync(new URL("../scripts/measure-format.ts", import.meta.url), "utf8");
+    const out = withWorkerBlob(text, "0".repeat(40));
+    expect(out).toContain(`export const WORKER_BLOB = "${"0".repeat(40)}";`);
+    expect(out.split("\n").filter((l, i) => l !== text.split("\n")[i])).toEqual([`export const WORKER_BLOB = "${"0".repeat(40)}";`]);
+    expect(() => withWorkerBlob("export const ANSWER_FORMAT = 1;\n", "1".repeat(40))).toThrow(/WORKER_BLOB/);
   });
 
   // Round 33 (round 32's own report point 1): a kind's own format, so reworking one job kind keeps the others' answers.

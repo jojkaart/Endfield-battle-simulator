@@ -57,3 +57,15 @@ behaviour-preserving. Worktree agent-a24e3881211eecb1a, base 3abe499.
 - twins.ts' TWIN_RULES as the pattern: the join list, its miss record and its words followed it one to one.
 - identity.ts with the answer cache: the base side came free, the tree's side in four minutes, hold-outs as a count.
 - `team-ab --base`: "every team's own fight is the same" in a few minutes, no 32-seed runs.
+
+## Outcome (round 44)
+
+- 1 (cli-ab --placement compares no join rule, so a join-rule refactor needs a second check): done (3967200, 2d68e27):
+  agent B: `cli-ab --placement --joins [--summary]` compares each join's rule and window (CastsRecord.notJoined, the
+  refusing rules per cast), a field one side's records lack compared only where both record it.
+- 2 (identity.ts doesn't hash a landing's per-target record): done (b09113f, ea57de8): agent B: identityOf's `hits`
+  part hashes a landing's otherTargets, and a `check` part the log check's verdicts; JOB_FORMATS.identity 1 → 2
+  (only identity's kept answers recomputed); identity.ts's header names its parts.
+- 3 (landHit's phases share mutable closures, so a phase can't become a function): carried
+  (2026-12-04-backlog-after-round-44.md point 1): agent B read it and didn't attempt it (its own report,
+  docs/friction/2026-12-04-round-44-structure.md point 4, gives the shape).

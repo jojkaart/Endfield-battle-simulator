@@ -1,0 +1,27 @@
+// scripts/vitest-progress.ts (round 44, the round-42-tools report point 3): a FAIL line names each failed test and its
+// error's first line, and the run ends with `EFSIM-DONE vitest pass|fail|interrupted <passed>/<files>`, so a
+// background run with this reporter alone is diagnosable and waited on like every other long job.
+import { describe, expect, it } from "vitest";
+import { failureLines, vitestDoneLine } from "../scripts/vitest-progress.ts";
+
+type Mod = Parameters<typeof failureLines>[0] & Parameters<typeof vitestDoneLine>[0][number];
+const mod = (state: string, tests: { name: string; message?: string }[] = [], errors: { message: string }[] = []): Mod =>
+  ({
+    state: () => state,
+    errors: () => errors,
+    children: { allTests: (s?: string) => (s === "failed" ? tests : []).map((t) => ({ fullName: t.name, result: () => ({ state: "failed", errors: t.message === undefined ? [] : [{ message: t.message }] }) })) },
+  }) as unknown as Mod;
+
+describe("the progress reporter", () => {
+  it("lists under a FAIL line each failed test's full name and its error's first line, and the file's own errors", () => {
+    const m = mod("failed", [{ name: "views > prints a line", message: "\nexpected 1 to be 2\n  at x.ts:3" }, { name: "views > throws" }], [{ message: "Cannot find module './gone.ts'\nstack" }]);
+    expect(failureLines(m)).toEqual(["  ✗ (file): Cannot find module './gone.ts'", "  ✗ views > prints a line: expected 1 to be 2", "  ✗ views > throws: (no message)"]);
+  });
+
+  it("ends the run with an EFSIM-DONE vitest line: pass only when every file passed and nothing was unhandled", () => {
+    expect(vitestDoneLine([mod("passed"), mod("skipped")], "passed", 0)).toBe("EFSIM-DONE vitest pass 2/2");
+    expect(vitestDoneLine([mod("passed"), mod("failed")], "failed", 0)).toBe("EFSIM-DONE vitest fail 1/2");
+    expect(vitestDoneLine([mod("passed")], "passed", 1)).toBe("EFSIM-DONE vitest fail 1/1");
+    expect(vitestDoneLine([mod("passed"), mod("pending")], "interrupted", 0)).toBe("EFSIM-DONE vitest interrupted 1/2");
+  });
+});

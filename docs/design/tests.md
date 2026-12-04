@@ -479,13 +479,36 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   29's own report point 1): scripts/measure-format.ts ANSWER_FORMAT is,
   bumped when an answer is computed differently; a new describing extra
   keeps every kept answer (they lack it, as an older commit's would), and
-  tests/answer-cache.test.ts says which when the worker changes.
+  tests/answer-cache.test.ts says which when the worker changes (`node
+  scripts/answer-cache.ts --worker-blob --write` sets WORKER_BLOB, the
+  bump left to the change; `npm run lint:changed` runs the check when the
+  worker changed: round 44, the round-42-tools report point 2 and the
+  round-43-time-gates report point 4).
+- **Per-fight view records from measure's answers** (round 44, the
+  round-43-bias report point 2, the round-43-resources report point 3, the
+  round-43-time-gates report point 3: a per-operator view over every log
+  replayed every fight again, 9 to 40 minutes under the lock, right after
+  a measure had). The worker keeps each development log's records in its
+  entry answer (MeasureAnswer.records, a describing extra: the resources
+  record, the gates' cast rows, the bias rows; scripts/measured-records.ts
+  recordsOf, from the check it made anyway, milliseconds), never a
+  hold-out's (recordsWanted). `zmdlogs resources`, `zmdlogs gates` and
+  scripts/probes/bias/operator-bias.ts read them from the answer cache
+  for this code, the fixture and the run's readings (keptRecords) and
+  replay only the logs it lacks (`--fresh`: every log); a view whose logs
+  are all kept takes no test lock (Subcommand.replays). The gates' combo
+  windows take a traced replay, so they come from the replayed logs only.
+  `node scripts/measured-records.ts [ids…]` counts the kept logs per view.
   snapshots:update keys the tree by content, not HEAD (a
   commit of the same tree, a probe under scripts/probes/, a docs/tried/
   diff are no change) and checks it every 20 s while it waits, giving up
   the wait at the first change rather than after it.
 - **Long runs end with one line** `EFSIM-DONE <job> pass|fail`
-  (snapshots, premerge, measure, verify-at, team-ab, smoke; with-lock
+  (snapshots, premerge, measure, verify-at, team-ab, smoke; a vitest run
+  with scripts/vitest-progress.ts: `EFSIM-DONE vitest pass|fail <passed>/<files>`,
+  each FAIL line followed by its failed tests' names and first error
+  lines, none under a wrapper that sets EFSIM_PROGRESS_DONE=0, round 44;
+  with-lock
   `EFSIM-DONE <name> exit <n>`, name from `--name`, on stderr since round
   9, so a redirected stdout is the command's own output) and `EFSIM-DONE <job>
   killed` when a signal stops measure, snapshots, premerge, team-ab or

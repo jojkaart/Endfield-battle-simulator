@@ -52,7 +52,15 @@ export interface Subcommand {
   readonly usage: string;
   readonly options: ParseArgsOptionsConfig;
   readonly run: (ctx: SubcommandContext<Record<string, unknown>>) => string | Promise<string>;
+  /**
+   * A replaying view that reads measure's kept records (packages/cli/src/measured.ts; round 44): how many logs its run
+   * would still replay, by which zmdlogs.ts takes the test lock (viewlock.ts) instead of by --all or the fixtures named.
+   */
+  readonly replays?: (ctx: ReplaysContext<Record<string, unknown>>) => Promise<number>;
 }
+
+/** What a view's `replays` reads (its run's context, before the run). */
+export type ReplaysContext<V> = Pick<SubcommandContext<V>, "values" | "args" | "assume" | "operators" | "selection">;
 
 /** A subcommand, its `run` seeing its own options' values typed. */
 export function subcommand<const O extends ParseArgsOptionsConfig>(c: {
@@ -62,6 +70,7 @@ export function subcommand<const O extends ParseArgsOptionsConfig>(c: {
   readonly usage: string;
   readonly options: O;
   readonly run: (ctx: SubcommandContext<ValuesOf<O>>) => string | Promise<string>;
+  readonly replays?: (ctx: ReplaysContext<ValuesOf<O>>) => Promise<number>;
 }): Subcommand {
   return c as unknown as Subcommand;
 }

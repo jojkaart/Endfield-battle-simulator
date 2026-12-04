@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parentPort, workerData } from "node:worker_threads";
 import { codeErrors } from "./code-errors.ts";
+import { recordsOf, recordsWanted, type MeasuredRecords } from "./measured-records.ts";
 import { kitApplies, orderMeets } from "./order-meets.ts";
 
 export interface MeasureJob {
@@ -71,9 +72,10 @@ export type PartRow = readonly [operator: string, key: string, frame: number, da
  * Shares' fields (round 40); `partsLogged`: PartRow's logged value and target (round 42, --explain-worse's top parts);
  * `orderMeets`: the decision details `ORDER:meets` and `ORDER:tiered` (round 42: order-meets.ts, --only-decided's reach
  * for an order rule's variant); `bias`: Shares.bias (round 43, the operator bias round: the hold-outs' bias as one
- * aggregate); `gates`: Shares' time gates (round 43, gatesview.ts GateSummary).
+ * aggregate); `gates`: Shares' time gates (round 43, gatesview.ts GateSummary); `records`: a development log's view
+ * records (MeasureAnswer.records, round 44: scripts/measured-records.ts).
  */
-export const WORKER_EXTRAS = ["whiff", "leftOut", "partsLogged", "orderMeets", "bias", "gates"] as const;
+export const WORKER_EXTRAS = ["whiff", "leftOut", "partsLogged", "orderMeets", "bias", "gates", "records"] as const;
 export type WorkerExtra = (typeof WORKER_EXTRAS)[number];
 /**
  * A fight's placed hidden holds in brief (BuffReplay.hiddenHolds): the least total (ms), its 0.512 s units, the bounds
@@ -144,6 +146,13 @@ export type MeasureAnswer =
       readonly read?: readonly string[];
       /** The describing extras its worker computed (WORKER_EXTRAS; absent: a worker before round 42). Names only. */
       readonly extras?: readonly WorkerExtra[];
+      /**
+       * A development log's per-fight view records (scripts/measured-records.ts recordsOf: resources, gates, bias; round
+       * 44, the round-43-bias report point 2, round-43-resources point 3, round-43-time-gates point 3), which `zmdlogs
+       * resources`, `zmdlogs gates` and the bias probe read from the answer cache instead of replaying the fight. Never
+       * computed for a hold-out (wantsRecords); measure itself reads none of it.
+       */
+      readonly records?: MeasuredRecords;
       readonly seconds: number;
     }
   | { readonly key: string; readonly placement: string; readonly casts?: readonly string[]; readonly seconds: number }
@@ -273,7 +282,26 @@ function rollsOf(replay: any): Rolls | undefined {
   return { n: open.length, hash: sha(open) };
 }
 
-function entryOf(fx: any, withHits = false): { entry: Record<string, Record<string, number | null>>; perHit: PerHit; hits?: HitRow[]; holds?: HoldUnit[]; parts?: PartRow[]; shares?: Shares; decisions?: Record<string, number>; decisionDetails?: Record<string, number>; rolls?: Rolls; holdsSig?: HoldsSig } {
+let splitHoldout: ReadonlySet<string> | null | undefined;
+/**
+ * Whether a job's answer gets the per-fight view records (MeasureAnswer.records): a development log's only
+ * (measured-records.ts recordsWanted, by the tree's split: logs.ts readLogSplit, where the commit has it).
+ */
+function wantsRecords(key: string): boolean {
+  if (splitHoldout === undefined) {
+    try {
+      splitHoldout = typeof logs.readLogSplit === "function" ? (logs.readLogSplit(tree).holdout as ReadonlySet<string>) : null;
+    } catch {
+      splitHoldout = null; // no split to tell by: no records
+    }
+  }
+  return recordsWanted(key, splitHoldout);
+}
+
+/** The check an entry was computed from (entryOf's), for the view records computed after it (recordsOf). */
+type CheckOf = { readonly replay: unknown; readonly byHit: unknown; readonly verdicts: unknown };
+
+function entryOf(fx: any, withHits = false, keepCheck?: (c: CheckOf) => void): { entry: Record<string, Record<string, number | null>>; perHit: PerHit; hits?: HitRow[]; holds?: HoldUnit[]; parts?: PartRow[]; shares?: Shares; decisions?: Record<string, number>; decisionDetails?: Record<string, number>; rolls?: Rolls; holdsSig?: HoldsSig } {
   // The snapshots' own computation (packages/logs/src/snapshotentry.ts) where the commit has it; before it, its five calls.
   const own = typeof logs.snapshotEntry === "function" ? logs.snapshotEntry(data, fx, under ?? {}) : undefined;
   const replay = own?.replay ?? (under ? logs.logBuffReplay(data, fx, logs.placeHits(data, fx), under) : logs.logBuffReplay(data, fx));
@@ -292,6 +320,7 @@ function entryOf(fx: any, withHits = false): { entry: Record<string, Record<stri
   const threw = codeErrors(((replay?.replay?.failed ?? []) as { error?: unknown }[]).map((f) => String(f.error ?? "")));
   const rolls = rollsOf(replay);
   const holdsSig = holdsSigOf(replay.replay?.hiddenHolds);
+  keepCheck?.({ replay, byHit, verdicts });
   const extra = { ...(shares ? { shares } : {}), ...(decided ? { decisions: decided.decisions, decisionDetails: decided.details } : {}), ...(rolls ? { rolls } : {}), ...(threw.length ? { threw } : {}), ...(holdsSig ? { holdsSig } : {}) };
   if (!withHits) return { entry: { ...counts, totals }, perHit, ...extra };
   // The primary reading's modifiers at each landing, where the commit's code has the calls (round 3 on).
@@ -588,8 +617,13 @@ parentPort?.on("message", (job: MeasureJob) => {
     else if (job.what === "entry") {
       // Every assumption the run reads (MeasureAnswer.read), where the commit's engine traces them.
       const read = new Set<string>();
-      const entry = typeof engine.traceReadings === "function" ? engine.traceReadings((r: { id: string }) => read.add(r.id), () => entryOf(fx, job.hits === true)) : entryOf(fx, job.hits === true);
-      parentPort?.postMessage({ key: job.key, ...entry, ...(untimed(fx) ? { untimed: true } : {}), ...(typeof engine.traceReadings === "function" ? { read: [...read].sort() } : {}), extras: WORKER_EXTRAS, seconds: seconds() });
+      let check: CheckOf | undefined;
+      const keep = wantsRecords(job.key) ? (c: CheckOf) => void (check = c) : undefined;
+      const entry = typeof engine.traceReadings === "function" ? engine.traceReadings((r: { id: string }) => read.add(r.id), () => entryOf(fx, job.hits === true, keep)) : entryOf(fx, job.hits === true, keep);
+      // A development log's view records from that very check (scripts/measured-records.ts), after the traced run, so
+      // what they read stays out of `read`; never a hold-out's (wantsRecords).
+      const records: MeasuredRecords | undefined = check ? recordsOf({ logs, engine }, data, fx, check, under?.assume) : undefined;
+      parentPort?.postMessage({ key: job.key, ...entry, ...(untimed(fx) ? { untimed: true } : {}), ...(typeof engine.traceReadings === "function" ? { read: [...read].sort() } : {}), extras: WORKER_EXTRAS, ...(records ? { records } : {}), seconds: seconds() });
     } else parentPort?.postMessage({ key: job.key, ...placementOf(fx, job.hits === true), seconds: seconds() });
   } catch (e) {
     parentPort?.postMessage({ key: job.key, error: e instanceof Error ? `${e.message}\n${e.stack ?? ""}` : String(e) });

@@ -12,7 +12,7 @@
 
 import { secondsOf, type GameData } from "@efsim/engine";
 import { logBuffReplay } from "./logcheck.ts";
-import { ENERGY_LACK_MARGIN, energyLack, laterUltimate, type UltimateEnergy } from "./buffreplay.ts";
+import { ENERGY_LACK_MARGIN, energyLack, laterUltimate, type BuffReplay, type UltimateEnergy } from "./buffreplay.ts";
 import type { LogFixture } from "./zmdlogs.ts";
 import { fixtureData } from "./fixturedata.ts";
 import { underReadings } from "./views.ts";
@@ -35,10 +35,13 @@ export interface ResourceRecord {
 
 const sourceKind = (s: string) => (s.startsWith("hit ") ? "hit" : s.startsWith("kit:") ? "kit" : s === "dodge" ? "dodge" : "other");
 
-/** A fight's resource record, from its replay (`assume`: under these readings). */
-export function resourceRecord(data: GameData, log: string, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>> } = {}): ResourceRecord {
+/**
+ * A fight's resource record, from its replay (`assume`: under these readings; `replay`: that replay, made under them,
+ * in place of another: measure's worker passes the check's own, scripts/measured-records.ts).
+ */
+export function resourceRecord(data: GameData, log: string, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>>; readonly replay?: BuffReplay } = {}): ResourceRecord {
   data = fixtureData(data, fx);
-  const { replay } = logBuffReplay(data, fx, undefined, underReadings(opts.assume));
+  const replay = opts.replay ?? logBuffReplay(data, fx, undefined, underReadings(opts.assume)).replay;
   const group = (op: string, skill: string) => data.operators[op]?.skillGroups[skill] ?? "?";
   const end = replay.stateAt(Math.max(0, ...replay.hits.map((h) => h.frame)));
   const spIncome: Record<string, Record<string, number>> = {};

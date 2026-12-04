@@ -31,16 +31,20 @@ only where it hides such a mechanism.
   the design.md split (12–14, friction round 2); next the accuracy scoreboard (11),
   more open readings registered as kit assumptions (tests 101, 102, 108),
   and a cheaper basic-attack start for the rule driver (now most of a run).
-- **Friction rounds** ([friction/](friction/README.md)): rounds up to 42
-  done (round 42, 2026-12-04, two agents: A: `with-lock --workers`,
-  overdue holders, `measure --repoint`, `record --summary`, measure's
-  top counted parts and predates line, `--only-decided ORDER:tiered`,
-  the probes typechecked, linted and answering `--help`; B: a landing's
-  per-target facts as one record, TargetSituation, joins.ts JOIN_RULES,
-  the own-stop rule's two answers pinned); the backlog
-  ([2026-12-04-backlog-after-round-42.md](friction/2026-12-04-backlog-after-round-42.md):
-  no numbered point; its accuracy list adds the situation's enemy and HP
-  per target and the own-stop rule's unification to round 25's
+- **Friction rounds** ([friction/](friction/README.md)): rounds up to 44
+  done (round 44, 2026-12-04, two agents: A: measure keeps each
+  development log's resources, gates and bias records, which `zmdlogs
+  resources`, `zmdlogs gates` and the bias probe read instead of
+  replaying; `answer-cache.ts --worker-blob --write`, lint:changed's
+  blob, hold-out printer and `.exact` checks; the progress reporter's
+  failed tests and `EFSIM-DONE vitest`; B: `replay --energy`, the lock a
+  press met (gateAt), the JUMPDROP path, the totals parts' crit and
+  twin, `cli-ab --placement --joins`, identity's other targets); the
+  backlog
+  ([2026-12-04-backlog-after-round-44.md](friction/2026-12-04-backlog-after-round-44.md):
+  landHit's phases; its accuracy list adds operatorBias reading the
+  totals' twin mark, the situation's enemy and HP per target and the
+  own-stop rule's unification to round 25's
   and chance triggers from the log, a kept cast's pending jumps: the casts made before their cooldown (26) and the logged
   crits no landing takes (1027; done 2026-11-28: a landing takes its
   paired hit's crit, `pairedCrits`, 1027 → 6; done 2026-11-28: a ms

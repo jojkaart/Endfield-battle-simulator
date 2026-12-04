@@ -1,14 +1,44 @@
 // A vitest reporter that prints one line per finished test file, at once: `[12/83] pass tests/x.test.ts 4.2 s (load
 // 2.1)`. When its output isn't a terminal, vitest's own reporters show little until the end, so a background run
 // (premerge, scripts/snapshots.ts, a long `npx vitest run > scratch/x.txt`) looked stalled for minutes; with this, a
-// file that waits shows as one. Use it beside the default reporter, which still prints the failures and the summary:
+// file that waits shows as one. Use it beside the default reporter, which still prints the failures' diffs and the
+// summary:
 //
 //   npx vitest run --reporter=default --reporter=./scripts/vitest-progress.ts > scratch/x.txt
 //
 // premerge and snapshots.ts add it themselves when their output isn't a terminal.
+//
+// Round 44 (the round-42-tools report point 3: a related run with this reporter alone printed three `FAIL <file>`
+// lines, no test name, no message and no end line, and the Monitor waiting on vitest's summary expired after 30
+// minutes): a FAIL line is followed by each failed test's full name and its error's first line (`  ✗ <name>: <line>`,
+// a file's own error as `  ✗ (file): <line>`), and the run ends with `EFSIM-DONE vitest pass|fail <passed>/<files>`
+// (`interrupted` for a run stopped short), so a background run is waited on like every other long job:
+//
+//   until grep -q '^EFSIM-DONE vitest ' scratch/x.txt; do sleep 15; done
+//
+// A wrapper whose own EFSIM-DONE line ends its output (premerge, snapshots, smoke, verify-at) runs vitest with
+// EFSIM_PROGRESS_DONE=0: no vitest line then, so its output's last EFSIM-DONE line stays its own (runstate.ts reads it).
 
 import { loadavg } from "node:os";
-import type { Reporter, TestModule, TestSpecification } from "vitest/node";
+import type { Reporter, TestModule, TestRunEndReason, TestSpecification } from "vitest/node";
+
+/** The first line of an error's message, at most 300 characters. */
+const firstLine = (e: { readonly message?: string } | undefined) => (e?.message ?? "(no message)").split("\n").find((l) => l.trim())?.slice(0, 300) ?? "(no message)";
+
+/** A failed file's lines under its FAIL line: each failed test's full name and error's first line, the file's own errors. */
+export function failureLines(module: Pick<TestModule, "children" | "errors">): string[] {
+  const out: string[] = [];
+  for (const e of module.errors()) out.push(`  ✗ (file): ${firstLine(e)}`);
+  for (const t of module.children.allTests("failed")) out.push(`  ✗ ${t.fullName}: ${firstLine(t.result().errors?.[0])}`);
+  return out;
+}
+
+/** The run's last line: `EFSIM-DONE vitest pass|fail|interrupted <passed>/<files>`. */
+export function vitestDoneLine(modules: readonly Pick<TestModule, "state">[], reason: TestRunEndReason, unhandled: number): string {
+  const passed = modules.filter((m) => m.state() === "passed" || m.state() === "skipped").length;
+  const verdict = reason === "interrupted" ? "interrupted" : reason === "passed" && unhandled === 0 && passed === modules.length ? "pass" : "fail";
+  return `EFSIM-DONE vitest ${verdict} ${passed}/${modules.length}`;
+}
 
 export default class ProgressReporter implements Reporter {
   private total = 0;
@@ -27,6 +57,13 @@ export default class ProgressReporter implements Reporter {
     const state = module.state();
     const verdict = state === "passed" ? "pass" : state === "failed" ? "FAIL" : state;
     const elapsed = ((performance.now() - this.start) / 1000).toFixed(0);
-    process.stdout.write(`[${this.done}/${this.total || "?"}] ${verdict} ${module.relativeModuleId} ${seconds.toFixed(1)} s (at ${elapsed} s, load ${loadavg()[0]?.toFixed(1)})\n`);
+    const lines = [`[${this.done}/${this.total || "?"}] ${verdict} ${module.relativeModuleId} ${seconds.toFixed(1)} s (at ${elapsed} s, load ${loadavg()[0]?.toFixed(1)})`, ...(state === "failed" ? failureLines(module) : [])];
+    process.stdout.write(`${lines.join("\n")}\n`);
+  }
+
+  onTestRunEnd(modules: readonly TestModule[], unhandledErrors: readonly unknown[], reason: TestRunEndReason): void {
+    if (process.env["EFSIM_PROGRESS_DONE"] === "0") return;
+    for (const e of unhandledErrors) process.stdout.write(`  ✗ (unhandled): ${firstLine(e as { message?: string })}\n`);
+    process.stdout.write(`${vitestDoneLine(modules, reason, unhandledErrors.length)}\n`);
   }
 }

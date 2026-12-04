@@ -20,6 +20,11 @@
 // Usage (a library: scripts/measure.ts and scripts/identity.ts pass it to pool()):
 //   node scripts/answer-cache.ts --status      the cache's code keys, their answers and sizes
 //   node scripts/answer-cache.ts --clear       empties it
+//   node scripts/answer-cache.ts --worker-blob [--write]
+//                                              scripts/measure-worker.ts's blob id against measure-format.ts WORKER_BLOB;
+//                                              --write sets WORKER_BLOB to it, ANSWER_FORMAT and JOB_FORMATS untouched (the
+//                                              bump stays the change's decision: measure-format.ts's header; round 44, the
+//                                              round-42-tools report point 2: the blob was read off a failing test)
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -27,7 +32,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mainCheckoutOf } from "../packages/data/src/checkout.ts";
-import { ANSWER_FORMAT, JOB_FORMATS } from "./measure-format.ts";
+import { ANSWER_FORMAT, JOB_FORMATS, WORKER_BLOB } from "./measure-format.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -239,15 +244,40 @@ export function cacheStatus(dir = answerCacheDir()): string[] {
   return [`answer cache: ${keys.length} code key(s) (at most ${CACHE_KEEP}), ${mb(keys.reduce((s, k) => s + k.bytes, 0))} in ${dir}`, ...keys.map((k) => `  ${k.name.slice(0, 12)}  ${String(k.n).padStart(4)} answer(s)  ${mb(k.bytes).padStart(9)}  used ${new Date(k.t).toISOString().slice(0, 16)}`)];
 }
 
+/** scripts/measure-worker.ts's blob id now (what tests/answer-cache.test.ts compares with measure-format.ts WORKER_BLOB). */
+export const workerBlobNow = (root = ROOT) => blobId(readFileSync(join(root, "scripts/measure-worker.ts")));
+
+/**
+ * measure-format.ts's text with WORKER_BLOB set to `blob` (only that line: ANSWER_FORMAT and JOB_FORMATS are the
+ * change's decision); throws when the line isn't there in its one form.
+ */
+export function withWorkerBlob(formatText: string, blob: string): string {
+  const re = /^export const WORKER_BLOB = "[0-9a-f]*";$/m;
+  if (!re.test(formatText)) throw new Error('measure-format.ts: no line `export const WORKER_BLOB = "…";`');
+  return formatText.replace(re, `export const WORKER_BLOB = "${blob}";`);
+}
+
+/** `--worker-blob [--write]`: the lines it prints (and, with write, measure-format.ts rewritten). */
+function workerBlobMain(write: boolean): string[] {
+  const now = workerBlobNow();
+  if (now === WORKER_BLOB) return [`WORKER_BLOB ${now}: measure-format.ts names scripts/measure-worker.ts's text already`];
+  const decide = `ANSWER_FORMAT (${ANSWER_FORMAT}) and JOB_FORMATS untouched: bump one by hand if an answer is computed differently (scripts/measure-format.ts's header)`;
+  if (!write) return [`WORKER_BLOB ${WORKER_BLOB} in scripts/measure-format.ts; scripts/measure-worker.ts is ${now} now`, `set it: node scripts/answer-cache.ts --worker-blob --write (${decide})`];
+  const file = join(ROOT, "scripts/measure-format.ts");
+  writeFileSync(file, withWorkerBlob(readFileSync(file, "utf8"), now));
+  return [`WORKER_BLOB set to ${now} in scripts/measure-format.ts (was ${WORKER_BLOB}); ${decide}`];
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const argv = process.argv.slice(2);
   if (printHelp(argv, import.meta.url)) process.exit(0);
-  if (argv[0] === "--clear") {
+  if (argv[0] === "--worker-blob") process.stdout.write(workerBlobMain(argv.includes("--write")).join("\n") + "\n");
+  else if (argv[0] === "--clear") {
     rmSync(answerCacheDir(), { recursive: true, force: true });
     process.stdout.write("answer cache: cleared\n");
   } else if (argv[0] === "--status" || !argv.length) process.stdout.write(cacheStatus().join("\n") + "\n");
   else {
-    process.stderr.write("usage: node scripts/answer-cache.ts [--status | --clear]\n");
+    process.stderr.write("usage: node scripts/answer-cache.ts [--status | --clear | --worker-blob [--write]]\n");
     process.exitCode = 2;
   }
 }

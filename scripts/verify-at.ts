@@ -77,7 +77,8 @@ function main(argv: string[]): number {
   if (values.files !== undefined) {
     const files = values.files.split(",").filter(Boolean);
     startRun("verify-at", `the working tree's snapshot (${short.stdout.trim()}): ${files.join(", ")}`);
-    const r = spawnSync("npx", ["vitest", "run", ...files, "--reporter=default", "--reporter=./scripts/vitest-progress.ts"], { cwd: tree, stdio: "inherit" });
+    // The progress reporter's `EFSIM-DONE vitest …` line stays out (EFSIM_PROGRESS_DONE=0): the last EFSIM-DONE line is verify-at's.
+    const r = spawnSync("npx", ["vitest", "run", ...files, "--reporter=default", "--reporter=./scripts/vitest-progress.ts"], { cwd: tree, stdio: "inherit", env: { ...process.env, EFSIM_PROGRESS_DONE: "0" } });
     const ok = r.status === 0;
     endRun("verify-at", ok ? "pass" : "fail");
     process.stdout.write(`EFSIM-DONE verify-at ${ok ? "pass" : "fail"}\n`);

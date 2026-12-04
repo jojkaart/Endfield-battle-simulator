@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-04: Round 44 friction: measure's per-fight view records, checks before the commit, the paperwork](2026-12-04-16-round-44-friction-measure-s-per-fight-view-records-checks.md)
 - [2026-12-04: Round 43 resources: the replay's SP and ultimate energy against the logged casts, Arcane's bar after Gloompurge Arcana](2026-12-04-15-round-43-resources-the-replay-s-sp-and-ultimate-energy.md)
 - [2026-12-04: Round 43: cast lengths and time gates](2026-12-04-14-round-43-cast-lengths-and-time-gates.md)
 - [2026-12-04: Round 43 operator bias: the signed bias measure and what it ranks](2026-12-04-13-round-43-operator-bias-the-signed-bias-measure-and-what-it.md)

@@ -2,8 +2,9 @@
 // worker's whole text (round 30, round 29's own report point 1: adding a describing extra, HoldsSig, changed the key,
 // so every worktree's next measure replayed its base once and scripts/identity.ts replayed all logs on both sides).
 //
-// When scripts/measure-worker.ts changes, tests/answer-cache.test.ts fails until WORKER_BLOB names its new text, and
-// the change decides ANSWER_FORMAT:
+// When scripts/measure-worker.ts changes, tests/answer-cache.test.ts fails until WORKER_BLOB names its new text (`node
+// scripts/answer-cache.ts --worker-blob --write` sets it; npm run lint:changed runs the test when the worker changed),
+// and the change decides ANSWER_FORMAT:
 //   - an answer computed differently (snapshotEntry's call, the verdicts, identityOf's parts, an extra's meaning or
 //     its fields' units): bump ANSWER_FORMAT, so no kept answer of the old computation is read;
 //   - a new describing extra (an optional field of MeasureAnswer that measure reads only where both sides have it), a
@@ -28,6 +29,6 @@ export const ANSWER_FORMAT = 1;
 export const JOB_FORMATS: Readonly<Record<string, number>> = { entry: 1, placement: 1, negative: 1, identity: 2, data: 1, "data-parts": 1 };
 
 /** The git blob id of the scripts/measure-worker.ts this format was last checked against (tests/answer-cache.test.ts). */
-export const WORKER_BLOB = "883d7dc66b43ef219f19425981e96405c457762f";
+export const WORKER_BLOB = "5bec309a9217e9fa958e266c20ac78581ed4567a";
 
 if (process.argv[1]?.endsWith("measure-format.ts")) printHelp(process.argv.slice(2), import.meta.url);
