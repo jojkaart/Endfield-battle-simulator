@@ -40,7 +40,6 @@ import {
   checkReport,
   findScalesReport,
   formatReactionCheck,
-  groupsCliReport,
   assumedCliReport,
   boundariesCliReport,
   importBattle,
@@ -256,17 +255,7 @@ ${usageOf("stops")}  efsim zmdlogs totals <fixture>          The simulated total
                 [--several]               With --side: the several-target fights' own ranking instead (their row)
                 [--skip <id|stage|several>,…]  Leave these fights out of the table, --kinds and --json: short ids,
                                           every stage fight, every fight against several targets under one id
-${usageOf("stagger")}${usageOf("differences")}  efsim zmdlogs groups --operator <op> [fixture…]  An operator's mismatches sorted into causes: team-wide (a
-                                          teammate mismatches at the same ratio nearby), no landing, own by skill
-                                          event and by what the log and replay disagree on (default: every
-                                          development log with it; --verbose each mismatch; --workers n); and
-                                          the casts whose every landing matched only as the event's other kit hit
-                [--runs] [--classes c,…] [--top n]  Instead: the non-plain hits (mismatch, fallback, assumed,
-                                          unquantified by default) as runs in time (one log's hits within 2 s), the
-                                          largest damage first: span, hits, classes, median logged ÷ reading, Σ
-                                          |logged − reading| and its share, events and differences (an operator
-                                          lead's ranking by hits and by damage)
-  efsim zmdlogs assumed --operator <op> [fixture…]  What the operator's non-plain matches assume (the verdict's
+${usageOf("stagger")}${usageOf("differences")}${usageOf("groups")}  efsim zmdlogs assumed --operator <op> [fixture…]  What the operator's non-plain matches assume (the verdict's
                                           first fitting reading): by kind, kind set, event and kind, folded label
                                           (default: every development log with it; cached as hits; --workers n)
                 [--kind <set>]            The hits of one kind set (crit, boundary+logListing, …); --top n rows
@@ -381,8 +370,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     "export-file": { type: "string" },
     version: { type: "string" },
     "no-offsets": { type: "boolean", default: false },
-    runs: { type: "boolean", default: false },
-    classes: { type: "string" },
     sp: { type: "boolean", default: false },
     summary: { type: "boolean", default: false },
 
@@ -570,10 +557,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       if (args.length !== 2 || !arg) throw new Error("zmdlogs totals takes one fixture file (--operator op, --top n, --by event|crit, --kinds, --assume id=reading), or several / --all for the table of every fight (--workers n, --kinds)");
       if (values.by !== undefined && values.by !== "event" && values.by !== "crit") throw new Error("zmdlogs totals --by takes event or crit");
       return totalsView(data(), readDevFixture(arg), { operators, ...top, assume, byEvent: values.by === "event", byCrit: values.by === "crit", kinds: values.kinds });
-    }
-    if (sub === "groups") {
-      if (values.operator.length !== 1) throw new Error("zmdlogs groups takes one --operator <op> (an id, its name or part of the id) and optional fixtures");
-      return groupsCliReport(data, values.operator[0] as string, selection, { workers: values.workers, verbose: values.verbose, cache: !values["no-cache"], assume, runs: values.runs, ...(values.classes !== undefined ? { classes: values.classes } : {}), ...(values.top !== undefined ? { top: Number(values.top) } : {}), progress });
     }
     if (sub === "boundaries") {
       if (values["kit-buff"].length > 1) throw new Error("zmdlogs boundaries takes one --kit-buff <regex>");
