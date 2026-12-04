@@ -12,59 +12,21 @@ import {
   castsJson,
   eventLagsView,
   castGapsView,
-  stackView,
   battleIdOf,
-  shownBattleId,
-  burstsView,
-  CLOCK_KINDS,
-  clocksView,
-  breakPairsView,
-  type ClockKind,
-  placementView,
   cacheRawDetail,
   cachedRawDetail,
   cachedRawExport,
-  hitsCacheDir,
   cacheRawExport,
-  rawExport,
-  exportsCached,
-  screenExport,
-  ZMDLOGS_GAP_MS,
-  developmentUploads,
-  existingFixture,
-  isHoldout,
   missingEnemyFacts,
-  screenDetail,
-  screenLines,
-  cadenceView,
-  census,
-  clockView,
-  damageClockView,
-  controlView,
   devFixtures,
-  instancesView,
-  lanesView,
-  worldTimeView,
-  worldClockLines,
-  seriesClockView,
-  replayTimeStops,
-  logBuffReplay,
-  placeHits,
-  parseSelector,
   checkReactions,
   castsReport,
   checkReport,
-  differencesCliReport,
   findScalesReport,
   formatReactionCheck,
-  groupsCliReport,
-  assumedCliReport,
-  boundariesCliReport,
-  hitsReport,
   importBattle,
   offsetsReport,
   operatorNamed,
-  rawDetail,
   rawDir,
   readDevFixture,
   refreshFromDetail,
@@ -72,12 +34,8 @@ import {
   windowPressesJson,
   passesView,
   eventsAgainstHoldsView,
-  statusesView,
   scalesReport,
-  staggerReport,
-  stopsView,
   spSummaryView,
-  timingReport,
   totalsAllReport,
   totalsView,
   whiffsAllView,
@@ -90,7 +48,6 @@ import { withCurveReading } from "@efsim/engine";
 import { parseAssume } from "../assume.ts";
 import { command, CommandDone } from "../command.ts";
 import { lockedRerun, viewLockKind } from "../viewlock.ts";
-import { logDirs } from "../logtools.ts";
 import { SUBCOMMANDS } from "./zmdlogs/index.ts";
 import { sharedOptions } from "./zmdlogs/subcommand.ts";
 
@@ -118,85 +75,8 @@ function usageOf(name: string): string {
 
 export default command({
   name: "zmdlogs",
-  usage: `${usageOf("which")}${usageOf("list")}  efsim zmdlogs hits <fixture…|--all>     The log check's numbers per logged hit, one line each (fixtures: paths or
-                                          ids such as 0c14; --all every verified and pending development log; never
-                                          a hold-out): logged value, verdict and class, the engine's primary reading
-                                          and its error; with --json a JSON line with its scale parts, zones,
-                                          modifiers, the log's reading (logReading: every kit buff as the log lists
-                                          it), the landing's operator and, for kit hits, the enemy's statuses
-                                          (applier, level, Arts Intensity). Cached per fixture and code in
-                                          scratch/hits-cache/ (--no-cache: neither read nor write it; the current
-                                          code's directory is linked as scratch/hits-cache/latest)
-                [--cache-dir]             Instead: print this code's cache directory (a scratch script's input;
-                                          hitsOf(data, fixture) from @efsim/logs reads one log through it)
-                [--kind <k>] [--operator <op>]  Only this hit kind (skill, burst, reaction, combustionTick, lift,
-                                          knockdown, crush, breach, shatter; another word is refused) / operator
-                                          (id or name; repeatable)
-                [--event <regex>]         Only hits whose logged event key matches
-                [--from s] [--to s]       Only hits logged in this window (seconds, both ends included)
-                [--assume <id>=<reading>] Under another reading of an open assumption, as check's (not cached)
-                [--against <id>=<reading>] Instead: only the hits whose class or primary reading that reading (on top
-                                          of --assume) changes, both sides and the modifiers only one has, then a
-                                          count per change (measure --hits for these logs, no lock; repeatable)
-                [--fixtures-from <file>]  Also the fixtures listed in a file, one per line (# comments)
-                [--layers <owner:id>]     Instead: a layered kit buff per hit, the log's entries of its game buff
-                                          (their lane starts), the replay's layers (its modifiers in the primary
-                                          reading; "listing n" where the check read them from the log's listing, a
-                                          kit buff the replay can't judge) and the layers the logged value implies,
-                                          then by the log's count; reads only the fights whose team has the owner
-                                          (--operator narrows the fights read further)
-                [--by-cast]               With --layers: one line per consuming cast instead (its hits' medians:
-                                          the log's count, the layers read, the implied ones, the plain hits)
-                [--targets]               Instead: per fight read per target, how many replays it took and the hits
-                                          whose check target, the replay's own (the assignment it was made on: ≠
-                                          replay) and the landing's (≠ landing) disagree
-                [--same-listing s]        Instead (one fixture): the hit at that moment and the nearest hits with the
-                                          very same listing (buff, source, value), with their verdicts and a count by
-                                          class: a listing difference that reads plain next door is no cause
-                                          (--operator, --event, --kind pick the hit at the moment)
-                [--against-hit s]         Instead (one fixture): each hit's zones, crit and modifiers as the
-                                          difference from the hit at that moment (a plain neighbour: what one
-                                          modifier the off hit has otherwise); --operator / --event pick it there
-                [--listed <regex>]        Only hits listing a matching buff (effects or boundary); text lines end with
-                                          those entries' sources, sinces and values (--all --event: one hit key's
-                                          listings across logs)
-                [--reading log]           Text lines also give the log's reading and its error: off under both is the
-                                          build or a kit value, off only under the primary the replay's timing
-                [--zones]                 Text lines also give the primary reading's zones, the replay's crit and
-                                          its source (log, shown, layers, values, none) and the modifiers; with
-                                          scripts/cli-ab.ts <ref> --key '^(\\S+  t=\\d+  \\S+  \\S+)' which zone moved
-                [--at-breaks <ms>]        Instead: the hits at each logged Stagger break's ms (bar 0 after a bar
-                                          above 0) and within <ms> after it (0: the ms alone), each with its listed
-                                          bar, class, errors and the error's shape (×1.3, ×1/1.3, fits), then the
-                                          counts at the ms and after it (several-targets fights left out)
-                                          --json's record (packages/logs/src/hitexport.ts HitRecord; jq names):
-                                          fixture, t (ms), operator, event, kind, value, crit (null: unknown),
-                                          verdict, class, assumptions, predicted and error (the primary reading,
-                                          logged / it − 1), totalsPredicted, totalsCrit, verdictReading and
-                                          verdictError (what the verdict rests on), graded {logged, predicted,
-                                          error}, logReading and logError (every kit buff as listed), unknownFacts,
-                                          unknown (no landing: why) and dropped, target (an object: {index, how,
-                                          drop, kills, landing, replay, replays}; jq .target.index), replayCrit,
-                                          critSource, listed (game buffs), listedSinces, differences [{what, kind:
-                                          engine|log|values, engine, log}], counterfactuals [{what, kind,
-                                          reading}], landing {frame, cast, ref, fired, operator, skillId, hitId,
-                                          exact, scaleParts, zones, modifiers, reaction, base, enemy}
-                [--json] [--workers n]    JSON Lines; fixtures on n worker threads (default 1). With --operator only
-                                          the logs whose team has one are read (an uncached --all takes ~8 s a log)
-
-  efsim zmdlogs screen <battle id…>       A candidate log against docs/accuracy-plan.md "Choosing logs" before an
-                                          import: parser v59+, every operator level 90 with a kit, one target, the
-                                          stage in DungeonTable, the enemy in the data and the facts it lacks (rank,
-                                          Stagger nodes, super armor), length, clear, already a fixture, its
-                                          account's count of development logs (never its name); a hold-out is
-                                          refused unread. From the raw cache; nothing written to the repository
-                [--fetch]                 Download the details the cache lacks (4 s apart; into the cache)
-                [--detail file]           One battle's already downloaded /api/battles/<id> response (then cached)
-                [--export] [--version v]  The export stage instead (the 64 KB loadout, before the detail): levels,
-                                          kits (the virtual Endministrator as the importer reads it), builds,
-                                          weapons, and what the export carries of parser, stage, enemy, length and
-                                          game version; each export read is a screened loadout (candidates --budget)
-  efsim zmdlogs import <battle id>        Turn a ZMDLogs battle into fixtures/pending/zmdlogs-<id>.json
+  usage: `${usageOf("which")}${usageOf("list")}${usageOf("hits")}
+${usageOf("screen")}  efsim zmdlogs import <battle id>        Turn a ZMDLogs battle into fixtures/pending/zmdlogs-<id>.json
                                           (fixtures/multi-target/ when it hit several enemies), from the cached
                                           detail and export where screen left them (else fetched once, cached),
                                           then print the new log's build-offset screen (a candidate to fit, or to
@@ -216,72 +96,13 @@ export default command({
                 [--assume <id>=<reading>] Replay under another reading of a kit's or the engine's open assumption
                                           (e.g. control-immunity=bosses; repeatable; scripts/measure.ts --assume for
                                           every log)
-  efsim zmdlogs timing [fixture…]         Buff timing report (a diagnostic, never scored): which kit buff's
-                                          window, shifted, fits the hits the check doesn't (fallback, mismatch),
-                                          as patterns across logs with mechanism candidates (default: every
-                                          development log; hold-out logs are skipped)
-                [--assumed]               Assumed matches too
-                [--singles]               No pairs of toggles
-                [--top n] [--verbose]     Patterns shown (default 20); every run, and each hit's best fit
-  efsim zmdlogs reactions <fixture.json>  Replay the kits' inflictions; compare bursts and reactions
-  efsim zmdlogs clocks <fixture…|--all>   How late each clock of known pace runs across the time stops inside it
-                                          (clocksview.ts): enemy tick chains, a cast's landings against its kit
-                                          frames, bursts against their delay; per clock kind and what holds it (no
-                                          stop, combos only, an ultimate, other stops), the ticks also in and out of the
-                                          log's Stagger: rows, residual and held medians, Σ residual ÷ Σ held
-                [--clock tick,cast,burst] The clocks (default tick,cast; burst replays each log)
-                [--by operator] [--rows]  Also per combo operator (rows with one operator's combos only); each row
-                [--breaks]                The engine's holds at the log's Stagger breaks (break-hold) as stops too
-                                          (kind break): a row across a break no longer reads the hold as lateness
-                [--json]                  Instead: a JSON line per row (kind, log, span, expected, residual, held
-                                          per kind and per operator, staggered, breaks, combos and episodes inside)
-                [--fit]                   Instead: per clock kind and what holds it, the residual fitted through 0
-                                          per combo, per episode (overlapping combo stops one) and as a share of
-                                          the held time, each with its rms: a constant or a share
-                [--around break]          Instead: per logged Stagger break, each clock's pair spanning it (a
-                                          cast's landings before and after, a tick series' pair; no Stagger cut),
-                                          its residual under the stops and with the engine's break holds too
-  efsim zmdlogs placement <fixture…|--all> What the placement's passes leave: ultimates whose time stops still
-                                          overlap after the in-turn rule, and the casts a third pass would move
-                                          (the placement isn't a fixed point there: logcasts.ts placeHits)
-                [--choices]               Under each overlap, what the in-turn rule decided for both casts and the
-                                          checks of the start it tried (Placement.inTurn)
-  efsim zmdlogs statuses <fixture>        The replay's status record: each burst, reaction, consumption, physical
-                                          status and Combustion tick with its operator, its target (in a fight
-                                          read per target), its damage and the target's statuses after it; the
-                                          replay's deaths between
-                [--target n] [--operator <op>] [--from s] [--to s]  Only these targets (repeatable), operators, window
-                [--inflictions]           Also each target's infliction (element×stacks) where a frame of kit
-                                          landings changed it, with those landings (a stack's arrival)
-  efsim zmdlogs statuses --controls <fixture…|--all>  Each control status the replay applied, whether it froze the
-                                          enemy and to when (none on a control-immune one), every target's statuses
-                                          at it, a count per fight: is there a freeze in these fights? (--all: a
-                                          replay per log, minutes: in the background)
-  efsim zmdlogs bursts <fixture…|--all>   Each Arts Burst, logged against the check's replay (paired as the check
-                                          pairs them, the offset; log only with the reason; replay only), each
-                                          side's likely cause (the operator's latest inflicting hit at least the
-                                          burst delay of world time before) and the time stops between; counts per
-                                          operator (--all: every verified and pending development log)
-                [--operator <op>] [--from s] [--to s]  Only these operators' bursts; this window
-  efsim zmdlogs refresh <fixture.json>    Add what the battle's detail records that an older import lacks
+${usageOf("timing")}  efsim zmdlogs reactions <fixture.json>  Replay the kits' inflictions; compare bursts and reactions
+${usageOf("clocks")}${usageOf("placement")}${usageOf("statuses")}${usageOf("bursts")}  efsim zmdlogs refresh <fixture.json>    Add what the battle's detail records that an older import lacks
                                           (casts without damage, each hit's Stagger and its credited skill,
                                           buff effects' giver and start): from the raw cache, else fetched
                                           once; writes nothing when the detail's hits differ from the fixture's
                 [--detail file]           Use an already downloaded /api/battles/<id> response
-${usageOf("fit-build")}  efsim zmdlogs offsets <fixture…|--all>  The build-offset screen: per log and operator, the median of logged ÷ the
-                                          primary reading over non-crit kit hits and the share within 1% of it; a
-                                          tight median off by 0.3% and 2 damage or more (*) is one factor all fight
-                                          (a food, a node, a weapon level; the check's ±1 makes it cost every hit):
-                                          fit-build's next candidate (tests/slow/ fails on one nothing accounts
-                                          for), candidates by mismatches. From scratch/hits-cache/ as hits
-                [--operator <op>] [--top n] [--workers n] [--no-cache]  Only these operators; rows (default 25, 0
-                                          every one)
-                [--bound]                 Also per operator and event the factor interval that puts every clean
-                                          hit within ±1 (empty: no one factor; the factor fitting most)
-                [--edges]                 Under each fight-wide factor stretch: the hit before it and the first after
-                                          at another ratio, the hits inside at another ratio, and a ready
-                                          stageFactors entry (from, to: the first hit after, factor, a why skeleton)
-  efsim zmdlogs scales <fixture> <op>     Multiplier each logged hit of an operator implies
+${usageOf("fit-build")}${usageOf("offsets")}  efsim zmdlogs scales <fixture> <op>     Multiplier each logged hit of an operator implies
   efsim zmdlogs find-scales <fixture> <op> Skill values (keys) that explain each logged event
   efsim zmdlogs casts <fixture>           The placement in time order: each logged hit with the cast, slot and
                                           frame it was placed at, the log's cast events, the placed casts and their
@@ -360,11 +181,7 @@ ${usageOf("fit-build")}  efsim zmdlogs offsets <fixture…|--all>  The build-off
                                           SP they lacked, and a total line
                 [--assume <id>=<reading>] Under another reading of an open assumption, as check's
                 [--from s] [--to s]       Only this window; --operator: only these operators
-  efsim zmdlogs stops <fixture…|--all>    replay --stops' STOP lines over several logs (default: every verified and
-                                          pending development log with --all), then a count per kind (as listed,
-                                          covered, length, timeline only, list only) and how many logs have each
-                [--differ] [--operator <op>]  Only the lines that differ (not as listed, not covered); these operators
-  efsim zmdlogs totals <fixture>          The simulated total's parts per operator: the landings standing for
+${usageOf("stops")}  efsim zmdlogs totals <fixture>          The simulated total's parts per operator: the landings standing for
                                           logged hits (predicted vs logged), the replay-only landings (largest
                                           first) and the logged hits without a counted landing: which side moved a
                                           total (with scripts/cli-ab.ts: between two commits)
@@ -402,101 +219,10 @@ ${usageOf("fit-build")}  efsim zmdlogs offsets <fixture…|--all>  The build-off
                 [--several]               With --side: the several-target fights' own ranking instead (their row)
                 [--skip <id|stage|several>,…]  Leave these fights out of the table, --kinds and --json: short ids,
                                           every stage fight, every fight against several targets under one id
-  efsim zmdlogs stagger [fixture…]        Each logged Stagger run (first to last Staggered hit) against the replay's
-                                          windows and where the engine's own would have ended; with several logs
-                                          (default: every development log) a summary of the shortfalls
-  efsim zmdlogs differences <fixture…|--all>  Where the log's listing and the replay disagree (a kit buff,
-                                          Stagger), grouped, with the logged value ÷ the engine's reading per group:
-                                          does the damage side with the log or the replay?
-                [--what <regex>] [--hits] Only differences about this; each hit too. --operator, --event, --workers n,
-                                          --fixtures-from, --no-cache as hits
-                [--clusters]              Each group's ratios in clusters (×1.023 n=26, ×1.085 n=21, …): equal steps
-                                          are a layered buff the log lists once (with --operator: one operator's)
-  efsim zmdlogs groups --operator <op> [fixture…]  An operator's mismatches sorted into causes: team-wide (a
-                                          teammate mismatches at the same ratio nearby), no landing, own by skill
-                                          event and by what the log and replay disagree on (default: every
-                                          development log with it; --verbose each mismatch; --workers n); and
-                                          the casts whose every landing matched only as the event's other kit hit
-                [--runs] [--classes c,…] [--top n]  Instead: the non-plain hits (mismatch, fallback, assumed,
-                                          unquantified by default) as runs in time (one log's hits within 2 s), the
-                                          largest damage first: span, hits, classes, median logged ÷ reading, Σ
-                                          |logged − reading| and its share, events and differences (an operator
-                                          lead's ranking by hits and by damage)
-  efsim zmdlogs assumed --operator <op> [fixture…]  What the operator's non-plain matches assume (the verdict's
-                                          first fitting reading): by kind, kind set, event and kind, folded label
-                                          (default: every development log with it; cached as hits; --workers n)
-                [--kind <set>]            The hits of one kind set (crit, boundary+logListing, …); --top n rows
-  efsim zmdlogs boundaries <fixture…|--all>  Kit buffs listed at a hit's boundary (the log can't say whether they
-                                          applied): per kit buff and side (the run's start or its end), how many
-                                          hits read with it, without it, both, neither: a boundary rule's base rate
-                                          before a measure (cached as hits; --operator: their hits; --workers n)
-                [--kit-buff <regex>]      Only the kit buffs (owner:id) matching
-The log itself (query.ts; no replay of buffs; every view takes ids such as 0c14 and operators by name):
-  efsim zmdlogs instances <fixture>       Every real cast as the log means it (loggedSkillInstances): placed from its
-                                          hits (combos log no cast event), with the log's cast events of it (an
-                                          ultimate's repeat every ~3.5 s), or a cast event alone with no hit of it
-                                          (Si's periodic battle-button events); --operator, --kind <k>
-  efsim zmdlogs census [fixture…] --select <sel>  How many items a selection picks per log (default: every
-                                          verified and pending development log); the output's first lines record the
-                                          selection and the command that reruns it: cite them with a claim.
-                                          <sel>: cast:<regex> (skill instances), event:<regex> (hit groups of a logged
-                                          event key, a gap over 1 s starts one), buff:<regex> (runs of a listed buff),
-                                          origin:<regex> (hit groups whose Stagger the log credits to a matching
-                                          skill: poise.origin, imports since 2026-11-16)
-                [--operator <op>]         Only these operators' items (repeatable)
-                [--near <sel>] [--near-operator <op>]  Also whether an item of this selection is near each item…
-                [--within ms | --window from,to]  …within ±ms (default 1000), or from..to ms relative to it (0,700:
-                                          only after)
-                [--list]                  Each item with its nearest near item
-                [--fixtures-from <file>] [--dir multi]  Logs listed in a file; the multi-target logs instead
-
-  efsim zmdlogs lanes <fixture> [--buff <regex>]  Each run of a listed buff (one per source and since): since,
-                                          first and last listed hit, the next hit of its hitters that doesn't list
-                                          it, values (since is the lane's start as logged: a refresh may move it)
-                [--world]                 Each run's length in world time too (the stops of the replay's casts
-                                          taken out: placed, from cast events, inferred)
-                                          Beside each end: the log's moment spacing there and the cast events
-                                          within it (an end within one grain of an event has no order)
-${usageOf("ends")}  efsim zmdlogs stack <owner:stack> <fixture…|--all>  A kit stack's value at each cast the replay made (its
-                                          owner's): before the cast's frame → just before the owner's next cast,
-                                          with the changes between and their steps; then a count per skill and
-                                          value before (--all: every development log with the owner)
-                [--at-cast <regex>]       Instead: the casts whose made skill matches, any operator's (the casts
-                                          that read or spend it: a combo's conversion)
-${usageOf("followups")}${usageOf("away")}  efsim zmdlogs worldtime <fixture> <from s> <to s>  The world's time between two log moments under the time
-                                          stops of the replay's casts (placed, from cast events, inferred), and the
-                                          stops between (operator, skill, frames, lowest scale): the hold
-                                          placement's own list, so an event the replay read as a buff's tick is a
-                                          line without frames (--assume: under another reading)
-                [--holds] [--without <op>] Also the world with the hidden holds out on top (the engine adds them to
-                                          any stop) and with an operator's own stops left in (they don't hold her
-                                          clock), per stop source: the list and the timeline's applied slow-downs
-  efsim zmdlogs worldtime <fixture> --series <regex>  Each chain of a tick series (holds.ts tickChains) on the replay's
-                                          clock: log span, world with every applied stop out, with the series
-                                          operator's own left in, with the hidden holds out too, against (ticks − 1)
-                                          × period: which holds hold an entity's or a status's ticks
-                [--period ms] [--operator <op>]  A series outside HOLD_SERIES at this period; these operators only
-                [--gap ms]                A chain's next tick up to this past the period in log time (default 1500:
-                                          an ultimate's stop inside an array splits it; 3000 spans one)
-  efsim zmdlogs clock --kit-buff owner:id [fixture…]  Each instance of a kit buff: the expiry the replay first
-                                          gave it, its expiry on the replay's own clock (no hidden holds, no log
-                                          ends) and how it ended there, how it ended in the check's replay, the
-                                          log's run of it (since, last listed, next unlisted hit) and the last
-                                          listed hit's lateness past the own expiry (real and world time); default
-                                          every development log with the owner, then the lateness's spread
-                [--by-damage]             Instead, for a buff no log lists: each instance's end read from its
-                                          holder's hits' damage (the last hit that fits only with it, the first
-                                          after that only without it) against the replay's end; --verbose each hit
-                [--assume <id>=<reading>] The check's replay under another reading
-
-${usageOf("ramp")}  efsim zmdlogs control <fixture>         Who the log shows controlled when (a basic hit with Stagger is the
-                                          controlled operator's: controlledFromLog) and every cast, logged or
-                                          inferred from hits, with who was controlled at its start; --operator
-  efsim zmdlogs cadence --operator <op> --event <regex> [fixture…]  The operator's hit groups of matching keys
-                                          in each log (default: every verified and pending development log with the
-                                          operator), with world-time gaps (time stops taken out), the stops between
-                                          and the nearest cast event; the gaps' spread (timer, cooldown or event?)
-${SUBCOMMANDS.filter((s) => !PLACED.has(s.name)).map((s) => s.usage).join("")}--assume <id>=<reading> (repeatable) goes with every subcommand that replays the kits (${[...REPLAYING].join(", ")}),
+${usageOf("stagger")}${usageOf("differences")}${usageOf("groups")}${usageOf("assumed")}${usageOf("boundaries")}The log itself (query.ts; no replay of buffs; every view takes ids such as 0c14 and operators by name):
+${usageOf("instances")}${usageOf("census")}
+${usageOf("lanes")}${usageOf("ends")}${usageOf("stack")}${usageOf("followups")}${usageOf("away")}${usageOf("worldtime")}${usageOf("clock")}
+${usageOf("ramp")}${usageOf("control")}${usageOf("cadence")}${SUBCOMMANDS.filter((s) => !PLACED.has(s.name)).map((s) => s.usage).join("")}--assume <id>=<reading> (repeatable) goes with every subcommand that replays the kits (${[...REPLAYING].join(", ")}),
 under another reading of a kit's or the engine's open assumption; the others read the log or the placement only and
 refuse it. Their --operator takes ids or names, --from / --to seconds.
 Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own (with --json, JSON lines only; add
@@ -506,7 +232,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
 
     dir: { type: "string", multiple: true, default: [] },
     json: { type: "boolean", default: false },
-    kind: { type: "string" },
     operator: { type: "string", multiple: true, default: [] },
     workers: { type: "string" },
 
@@ -515,95 +240,49 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     note: { type: "string", multiple: true, default: [] },
     "log-buffs": { type: "boolean", default: false },
     simulate: { type: "boolean", default: false },
-    assumed: { type: "boolean", default: false },
-    singles: { type: "boolean", default: false },
     top: { type: "string" },
     verbose: { type: "boolean", default: false },
     from: { type: "string" },
     to: { type: "string" },
     "kit-buff": { type: "string", multiple: true, default: [] },
-    "by-damage": { type: "boolean", default: false },
-    target: { type: "string", multiple: true, default: [] },
     "trace-buff": { type: "string", multiple: true, default: [] },
     "trace-trigger": { type: "string", multiple: true, default: [] },
 
     steps: { type: "string" },
     "trace-stack": { type: "string", multiple: true, default: [] },
-    what: { type: "string" },
-    hits: { type: "boolean", default: false },
     assume: { type: "string", multiple: true, default: [] },
-    against: { type: "string", multiple: true, default: [] },
 
-    "same-listing": { type: "string" },
-    "at-breaks": { type: "string" },
-    "against-hit": { type: "string" },
     "against-lanes": { type: "boolean", default: false },
 
-    inflictions: { type: "boolean", default: false },
-    layers: { type: "string" },
-    "by-cast": { type: "boolean", default: false },
 
-    listed: { type: "string" },
     all: { type: "boolean", default: false },
     event: { type: "string" },
     "fixtures-from": { type: "string" },
-    reading: { type: "string" },
     "no-cache": { type: "boolean", default: false },
 
-    select: { type: "string" },
-    near: { type: "string" },
-    "near-operator": { type: "string", multiple: true, default: [] },
-    within: { type: "string" },
-    window: { type: "string" },
-    list: { type: "boolean", default: false },
-    buff: { type: "string", multiple: true, default: [] },
-    world: { type: "boolean", default: false },
     why: { type: "string" },
 
     stops: { type: "boolean", default: false },
     windows: { type: "string", multiple: true, default: [] },
-    zones: { type: "boolean", default: false },
     by: { type: "string" },
-    differ: { type: "boolean", default: false },
     kinds: { type: "boolean", default: false },
     whiffs: { type: "boolean", default: false },
     skip: { type: "string", multiple: true, default: [] },
     several: { type: "boolean", default: false },
-    clock: { type: "string" },
-    rows: { type: "boolean", default: false },
     choices: { type: "boolean", default: false },
     passes: { type: "boolean", default: false },
     joins: { type: "boolean", default: false },
     "against-holds": { type: "boolean", default: false },
     dropped: { type: "boolean", default: false },
-    clusters: { type: "boolean", default: false },
-    "at-cast": { type: "string" },
     side: { type: "string" },
-    edges: { type: "boolean", default: false },
-    bound: { type: "boolean", default: false },
-    holds: { type: "boolean", default: false },
-    without: { type: "string" },
-    series: { type: "string" },
-    period: { type: "string" },
-    gap: { type: "string" },
     "event-lags": { type: "boolean", default: false },
     gaps: { type: "string" },
     "against-starts": { type: "string" },
     targets: { type: "boolean", default: false },
-    controls: { type: "boolean", default: false },
-    fetch: { type: "boolean", default: false },
-    export: { type: "boolean", default: false },
     "export-file": { type: "string" },
-    version: { type: "string" },
     "no-offsets": { type: "boolean", default: false },
-    "cache-dir": { type: "boolean", default: false },
-    runs: { type: "boolean", default: false },
-    classes: { type: "string" },
-    breaks: { type: "boolean", default: false },
     sp: { type: "boolean", default: false },
     summary: { type: "boolean", default: false },
-    fit: { type: "boolean", default: false },
-    around: { type: "string" },
 
   }, SUBCOMMANDS),
   // Each module's own options join the parse of its view alone (cli.ts; round 35).
@@ -616,64 +295,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     const assume = values.assume.length ? parseAssume(ctx.data(), values.assume) : {};
     // Engine assumption combo-curve: every view's stop lists on the reading's curve, as its replay's timeline.
     const data = () => withCurveReading(ctx.data(), assume);
-    if (sub === "screen") {
-      // Round 22 (the Estella-Akekuri report point 1): docs/accuracy-plan.md "Choosing logs" as checks, before import.
-      const ids = args.slice(1);
-      if (!ids.length) throw new Error("zmdlogs screen takes battle ids (btl_upload_… or the 12-character id; --detail file for one, --fetch to download what isn't cached)");
-      if (values.detail !== undefined && ids.length !== 1) throw new Error("zmdlogs screen --detail <file> goes with one battle id");
-      const uploads = developmentUploads(rawDir());
-      const out: string[] = [];
-      let fetched = 0;
-      if (values.export) {
-        // Round 27 (the 1.7 log refresh report point 3): the export stage, each export read a screened loadout.
-        if (values.detail !== undefined) throw new Error("zmdlogs screen --export reads exports (cached, --fetch downloads them); --detail is the detail stage's");
-        let usable = 0;
-        for (const arg of ids) {
-          const battleId = battleIdOf(arg);
-          if (isHoldout(battleId)) {
-            out.push(`${shownBattleId(battleId)}: hold-out (refused, not read)`);
-            continue;
-          }
-          let exported = cachedRawExport(battleId);
-          if (exported === null && values.fetch) {
-            if (fetched++) await new Promise((r) => setTimeout(r, ZMDLOGS_GAP_MS));
-            exported = (await rawExport(battleId)).exported;
-            process.stderr.write(`fetched ${shownBattleId(battleId)}'s export once from zmdlogs.com; cached in ${rawDir()}/exports\n`);
-          }
-          if (exported === null) {
-            out.push(`${shownBattleId(battleId)}: no export (not in ${rawDir()}/exports: --fetch downloads it, 3.5 s apart)`);
-            continue;
-          }
-          const row = screenExport(data(), battleId, exported, { fixture: existingFixture(battleId), ...(values.version !== undefined ? { version: values.version } : {}) });
-          if (row.verdict === "usable") usable++;
-          out.push(...screenLines(row));
-        }
-        out.push(`${usable} usable at the export; ${exportsCached()} export(s) in the cache (the screened loadouts: zmdlogs candidates --budget n --since <date>). Nothing here is written to the repository; no account is named.`);
-        return out.join("\n");
-      }
-      for (const arg of ids) {
-        const battleId = battleIdOf(arg);
-        if (isHoldout(battleId)) {
-          out.push(`${shownBattleId(battleId)}: hold-out (refused, not read)`);
-          continue;
-        }
-        let detail: unknown = values.detail !== undefined ? (JSON.parse(readFileSync(values.detail, "utf8")) as unknown) : cachedRawDetail(battleId);
-        if (detail === null && values.fetch) {
-          // The documented gap between requests (docs/accuracy-plan.md "Choosing logs": 3 s or more).
-          if (fetched++) await new Promise((r) => setTimeout(r, 4000));
-          detail = (await rawDetail(battleId)).detail;
-          process.stderr.write(`fetched ${shownBattleId(battleId)} once from zmdlogs.com; cached in ${rawDir()}\n`);
-        }
-        if (detail === null) {
-          out.push(`${shownBattleId(battleId)}: no detail (not in ${rawDir()}: --fetch downloads it, 4 s apart; --detail <file> reads one)`);
-          continue;
-        }
-        if (values.detail !== undefined) cacheRawDetail(battleId, detail);
-        out.push(...screenLines(screenDetail(data(), battleId, detail, { uploads, fixture: existingFixture(battleId) })));
-      }
-      out.push("Nothing here is written to the repository; no account is named (a count of the cached development logs it uploaded). Import a usable one with efsim zmdlogs import <battle id>.");
-      return out.join("\n");
-    }
     const progress = (l: string) => process.stderr.write(l + "\n");
     // `--trace-stack owner:stack`, the owner by id or name.
     const stackSpec = (x: string) => {
@@ -684,7 +305,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     // Operators by id, name or part of the id (operatorNamed), in every view.
     const operators = values.operator.map((o) => operatorNamed(data(), o));
     const selection = { named: args.slice(1), all: values.all, ...(values["fixtures-from"] !== undefined ? { fixturesFrom: values["fixtures-from"] } : {}) };
-    const event = values.event !== undefined ? { event: new RegExp(values.event) } : {};
     // A replay per log over --all or many fixtures: the run again under the test lock (viewlock.ts, round 35).
     const lockKind = sub !== undefined ? viewLockKind({ sub, replaying: REPLAYING.has(sub), all: values.all, named: args.length - 1, cache: !values["no-cache"], workers: values.workers }) : null;
     if (sub !== undefined && lockKind) {
@@ -694,135 +314,12 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     // A subcommand of its own module (zmdlogs/): its run with what every view reads.
     const own = SUBCOMMANDS.find((s) => s.name === sub);
     if (own) return own.run({ values: values as Record<string, unknown>, args: args.slice(1), data, assume, operators, selection, workers: values.workers, cache: !values["no-cache"], progress, usage: ctx.usage });
-    if (sub === "worldtime") {
-      const period = values.period !== undefined ? Number(values.period) : undefined;
-      if (period !== undefined && !(period > 0)) throw new Error("zmdlogs worldtime --period takes ms (a tick series' period)");
-      if (values.series !== undefined) {
-        // Round 22 (the barrage-array report point 1): a tick series' chains on the replay's clock.
-        if (args.length !== 2 || !arg) throw new Error("zmdlogs worldtime --series <regex> takes one fixture (--period ms for an event outside HOLD_SERIES, --operator op, --assume id=reading)");
-        const fx = readDevFixture(arg);
-        const replay = logBuffReplay(data(), fx, placeHits(data(), fx, assume), { assume }).replay;
-        const gap = values.gap !== undefined ? Number(values.gap) : undefined;
-        if (gap !== undefined && !(gap >= 0)) throw new Error("zmdlogs worldtime --gap takes ms (how far past its period a tick may come and still be the chain's next)");
-        return seriesClockView(data(), fx, replay, { event: new RegExp(values.series), ...(period !== undefined ? { period } : {}), ...(gap !== undefined ? { gap } : {}), operators });
-      }
-      const [from, to] = [Number(args[2]), Number(args[3])];
-      if (args.length !== 4 || !arg || !Number.isFinite(from) || !Number.isFinite(to)) throw new Error("zmdlogs worldtime takes one fixture and two times in seconds: <fixture> <from s> <to s> (or --series <regex>)");
-      if (period !== undefined) throw new Error("zmdlogs worldtime --period goes with --series");
-      // The replay's own stops (an event it read as a buff's tick holds nothing: round 15), under --assume.
-      const fx = readDevFixture(arg);
-      const placement = placeHits(data(), fx, assume);
-      const replay = logBuffReplay(data(), fx, placement, { assume }).replay;
-      const text = worldTimeView(data(), fx, from * 1000, to * 1000, replay, placement);
-      if (!values.holds && values.without === undefined) return text;
-      const without = values.without !== undefined ? { without: operatorNamed(data(), values.without) } : {};
-      return [text, ...worldClockLines(data(), from * 1000, to * 1000, replayTimeStops(data(), fx, placement, replay), replay, { ...without, holds: values.holds })].join("\n");
-    }
-
-    if (sub === "clocks") {
-      const named = args.slice(1);
-      if (!named.length && !values.all) throw new Error("zmdlogs clocks takes fixtures (ids such as 0c14) or --all (every verified and pending development log; --clock tick,cast,burst, --by operator, --rows)");
-      if (named.length && values.all) throw new Error("zmdlogs clocks: fixtures or --all, not both");
-      const kinds = (values.clock ?? "tick,cast").split(",").filter(Boolean);
-      const bad = kinds.filter((k) => !(CLOCK_KINDS as readonly string[]).includes(k));
-      if (bad.length || !kinds.length) throw new Error(`--clock takes ${CLOCK_KINDS.join(", ")} (comma-separated)`);
-      if (values.by !== undefined && values.by !== "operator" && values.by !== "kind") throw new Error("zmdlogs clocks --by takes operator (or kind, the default)");
-      if (values.around !== undefined && values.around !== "break") throw new Error("zmdlogs clocks --around takes break");
-      if (values.around === "break") return breakPairsView(data(), devFixtures(named.length ? { ids: named } : {}), { assume, progress });
-      return clocksView(data(), devFixtures(named.length ? { ids: named } : {}), { kinds: kinds as ClockKind[], ...(values.by === "operator" ? { by: "operator" as const } : {}), rows: values.rows, json: values.json, fit: values.fit, assume, breaks: values.breaks, progress });
-    }
-
-    if (sub === "stack") {
-      const [spec, ...named] = args.slice(1);
-      if (spec === undefined || (!named.length && !values.all)) throw new Error("zmdlogs stack takes owner:stack (efsim kit <operator> lists its stacks), then fixtures or --all (--at-cast <regex>, --assume id=reading)");
-      if (named.length && values.all) throw new Error("zmdlogs stack: fixtures or --all, not both");
-      const [owner, stack] = stackSpec(spec).split(/:(?=[^:]*$)/) as [string, string];
-      const logs = devFixtures(named.length ? { ids: named } : { withOperators: [owner] });
-      return stackView(data(), logs, owner, stack, { ...(values["at-cast"] !== undefined ? { skill: new RegExp(values["at-cast"]) } : {}), assume, progress });
-    }
-
-    if (sub === "instances" || sub === "control" || sub === "lanes") {
-      if (args.length !== 2 || !arg) throw new Error(`zmdlogs ${sub} takes one fixture (a path or an id such as 0c14)`);
-      const fx = readDevFixture(arg);
-      if (sub === "instances") return instancesView(data(), fx, { operators, ...(values.kind !== undefined ? { kind: values.kind } : {}) });
-      if (sub === "control") return controlView(data(), fx, { operators });
-      if (values.buff.length > 1) throw new Error("zmdlogs lanes takes one --buff <regex>");
-      return lanesView(data(), fx, values.buff[0] !== undefined ? new RegExp(values.buff[0]) : undefined, { world: values.world });
-    }
-    if (sub === "clock") {
-      if (values["kit-buff"].length !== 1) throw new Error("zmdlogs clock takes one --kit-buff owner:id (efsim kit <operator> lists its buffs) and optional fixtures");
-      const kitBuff = kitBuffKey(data(), values["kit-buff"][0] as string);
-      const named = args.slice(1);
-      const logs = devFixtures({ ...(named.length ? { ids: named } : { withOperators: [kitBuff.split(":")[0] as string] }) });
-      if (values["by-damage"]) return damageClockView(data(), logs, kitBuff, { assume, verbose: values.verbose, progress });
-      return clockView(data(), logs, kitBuff, assume);
-    }
-    if (sub === "census" || sub === "cadence") {
-      const named = args.slice(1);
-      const ids = [...named, ...(values["fixtures-from"] !== undefined ? readFileSync(values["fixtures-from"], "utf8").split("\n").map((l) => l.replace(/#.*/, "").trim()).filter(Boolean) : [])];
-      const dirs = logDirs(values.dir);
-      const withOps = sub === "cadence" ? operators : [];
-      const logs = devFixtures({ ...(ids.length ? { ids } : {}), ...(dirs ? { dirs } : {}), ...(withOps.length ? { withOperators: withOps } : {}) });
-      const which = ids.length ? logs.map((d) => d.short).join(" ") : `every ${dirs ? dirs.join(" and ") : "verified and pending"} development log`;
-
-      if (sub === "cadence") {
-        if (operators.length !== 1 || values.event === undefined) throw new Error("zmdlogs cadence takes one --operator <op> and --event <regex>");
-        return cadenceView(data(), logs, operators[0] as string, new RegExp(values.event));
-      }
-      if (values.select === undefined) throw new Error("zmdlogs census takes --select <cast:|event:|buff:|origin:regex>");
-      const window = values.window !== undefined ? values.window.split(",").map(Number) : values.within !== undefined ? [-Number(values.within), Number(values.within)] : [-1000, 1000];
-      if (window.length !== 2 || window.some((x) => !Number.isFinite(x))) throw new Error("--within takes ms, --window from,to (ms)");
-      const nearOps = values["near-operator"].map((o) => operatorNamed(data(), o));
-      const rerun = [
-        "efsim zmdlogs census",
-        ...named,
-        ...(values["fixtures-from"] !== undefined ? [`--fixtures-from ${values["fixtures-from"]}`] : []),
-        ...(dirs ? dirs.map((d) => `--dir ${d}`) : []),
-        `--select '${values.select}'`,
-        ...operators.map((o) => `--operator ${o}`),
-        ...(values.near !== undefined ? [`--near '${values.near}'`, ...nearOps.map((o) => `--near-operator ${o}`), `--window=${window.join(",")}`] : []),
-      ].join(" ");
-      return census(data(), logs, {
-        select: parseSelector(values.select),
-        operators,
-        ...(values.near !== undefined ? { near: parseSelector(values.near), nearOperators: nearOps, window: { from: window[0] as number, to: window[1] as number } } : {}),
-        list: values.list,
-        rerun,
-        logs: which,
-      });
-    }
     const seconds = (v: string | undefined, name: "from" | "to") => {
       if (v === undefined) return {};
       const x = Number(v);
       if (!Number.isFinite(x)) throw new Error(`--${name} takes seconds`);
       return { [name]: x * 1000 };
     };
-    if (sub === "hits") {
-      if (values["cache-dir"]) return hitsCacheDir();
-      if (values.reading !== undefined && values.reading !== "log" && values.reading !== "primary") throw new Error("--reading takes log (or primary)");
-      const reading = values.reading === "log" ? "log" : "primary";
-      const window = { ...seconds(values.from, "from"), ...seconds(values.to, "to") };
-      const against = values.against.length ? parseAssume(ctx.data(), values.against) : {};
-      if (values.against.length && values.json) throw new Error("zmdlogs hits --against prints the changed hits as text lines (no --json)");
-      const sameAt = values["same-listing"] !== undefined ? Number(values["same-listing"]) * 1000 : undefined;
-      if (sameAt !== undefined && !Number.isFinite(sameAt)) throw new Error("zmdlogs hits --same-listing takes seconds");
-      if (sameAt !== undefined && (values.against.length || values.json || values.listed !== undefined)) throw new Error("zmdlogs hits --same-listing prints text lines alone (no --against, --json or --listed)");
-      const atBreaks = values["at-breaks"] !== undefined ? Number(values["at-breaks"]) : undefined;
-      if (atBreaks !== undefined && (!Number.isFinite(atBreaks) || atBreaks < 0)) throw new Error("zmdlogs hits --at-breaks takes the ms after each break to read (0: the break's ms alone)");
-      if (atBreaks !== undefined && (values.json || values.against.length)) throw new Error("zmdlogs hits --at-breaks prints text lines (no --json or --against)");
-      const againstHit = values["against-hit"] !== undefined ? Number(values["against-hit"]) * 1000 : undefined;
-      if (againstHit !== undefined && !Number.isFinite(againstHit)) throw new Error("zmdlogs hits --against-hit takes seconds");
-      if (againstHit !== undefined && (sameAt !== undefined || values.against.length || values.json || values.listed !== undefined)) throw new Error("zmdlogs hits --against-hit prints text lines alone (no --same-listing, --against, --json or --listed)");
-      // --layers: an owner given by its name ("Liino:wpn_lance_0014.atk"): its id (clockview.ts kitBuffKey).
-      const layers = values.layers !== undefined ? { layers: kitBuffKey(data(), values.layers) } : {};
-      if (values.layers !== undefined && (values.json || values.against.length || sameAt !== undefined || againstHit !== undefined)) throw new Error("zmdlogs hits --layers prints text lines alone (no --json, --against, --same-listing or --against-hit)");
-      if (values.targets && (values.json || values.against.length || sameAt !== undefined || againstHit !== undefined || values.layers !== undefined)) throw new Error("zmdlogs hits --targets prints text lines alone (no --json, --against, --same-listing, --against-hit or --layers)");
-      if (values["by-cast"] && values.layers === undefined) throw new Error("zmdlogs hits --by-cast goes with --layers <owner:id>");
-      return hitsReport(data, selection, { targets: values.targets, ...layers, byCast: values["by-cast"] === true, workers: values.workers, ...(values.kind !== undefined ? { kind: values.kind } : {}), operators, ...event, ...window, json: values.json, reading, zones: values.zones, cache: !values["no-cache"], assume, against, ...(sameAt !== undefined ? { sameListing: sameAt } : {}), ...(againstHit !== undefined ? { againstHit } : {}), ...(values.listed !== undefined ? { listed: new RegExp(values.listed) } : {}), ...(atBreaks !== undefined ? { atBreaks } : {}), progress });
-    }
-    if (sub === "timing") {
-      return timingReport(data, args.slice(1), { assumed: values.assumed, singles: values.singles, verbose: values.verbose, ...(values.top !== undefined ? { top: Number(values.top) } : {}), assume, progress });
-    }
     if (sub === "casts" && values.gaps !== undefined) {
       // Round 32 (the round-33-typhoeus report point 2): each landing against its own cast and the previous one.
       const named = args.slice(1);
@@ -890,61 +387,6 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
       if (values.by !== undefined && values.by !== "event" && values.by !== "crit") throw new Error("zmdlogs totals --by takes event or crit");
       return totalsView(data(), readDevFixture(arg), { operators, ...top, assume, byEvent: values.by === "event", byCrit: values.by === "crit", kinds: values.kinds, whiffs: values.whiffs });
     }
-    if (sub === "stagger") return staggerReport(data(), args.slice(1), progress, assume);
-    if (sub === "stops") {
-      const named = args.slice(1);
-      if (!named.length && !values.all) throw new Error("zmdlogs stops takes fixtures (ids such as 0c14) or --all (every verified and pending development log; --differ, --operator op)");
-      if (named.length && values.all) throw new Error("zmdlogs stops: fixtures or --all, not both");
-      const logs = devFixtures(named.length ? { ids: named } : {});
-      return stopsView(data(), logs, { differ: values.differ, operators, assume, progress });
-    }
-    if (sub === "placement") {
-      const named = args.slice(1);
-      if (!named.length && !values.all) throw new Error("zmdlogs placement takes fixtures (ids such as 0c14) or --all (every verified and pending development log)");
-      if (named.length && values.all) throw new Error("zmdlogs placement: fixtures or --all, not both");
-      return placementView(data(), devFixtures(named.length ? { ids: named } : {}), { progress, rules: values.choices });
-    }
-    if (sub === "statuses" && values.controls) {
-      // Round 22 (the check-targets report point 2): is there a freeze in these fights? Over logs, one replay each.
-      const named = args.slice(1);
-      if (!named.length && !values.all) throw new Error("zmdlogs statuses --controls takes fixtures (ids such as 6339) or --all (every verified and pending development log; --operator op, --from s, --to s, --assume id=reading)");
-      if (named.length && values.all) throw new Error("zmdlogs statuses --controls: fixtures or --all, not both");
-      if (values.inflictions || values.target.length) throw new Error("zmdlogs statuses --controls lists the control statuses alone (no --inflictions, --target)");
-      const logs = devFixtures(named.length ? { ids: named } : {}).filter((d) => !operators.length || d.fx.team.some((b) => operators.includes(b.operator)));
-      if (values.all) process.stderr.write(`zmdlogs statuses --controls --all: ${logs.length} logs, a replay each (about 3 s): run it in the background with its output to a file\n`);
-      return logs.map((d) => statusesView(data(), d.fx, { ...seconds(values.from, "from"), ...seconds(values.to, "to"), operators, assume, controls: true })).join("\n");
-    }
-    if (sub === "statuses") {
-      if (args.length !== 2 || !arg) throw new Error("zmdlogs statuses takes one fixture file (--target n, --operator op, --from s, --to s, --assume id=reading; --controls: several or --all)");
-      const targets = values.target.map((x) => {
-        const n = Number(x);
-        if (!Number.isInteger(n) || n < 0) throw new Error(`zmdlogs statuses --target ${x}: a target number (0, 1, …: the T<n> of its lines)`);
-        return n;
-      });
-      return statusesView(data(), readDevFixture(arg), { ...seconds(values.from, "from"), ...seconds(values.to, "to"), operators, assume, targets, inflictions: values.inflictions });
-    }
-    if (sub === "bursts") {
-      const named = args.slice(1);
-      if (!named.length && !values.all) throw new Error("zmdlogs bursts takes fixtures (ids such as 0c14) or --all (every verified and pending development log; --operator op, --from s, --to s)");
-      if (named.length && values.all) throw new Error("zmdlogs bursts: fixtures or --all, not both");
-      // With --operator, only the logs whose team has one of them.
-      const logs = devFixtures(named.length ? { ids: named } : {}).filter((d) => !operators.length || d.fx.team.some((b) => operators.includes(b.operator)));
-      return burstsView(data(), logs, { operators, ...seconds(values.from, "from"), ...seconds(values.to, "to"), assume, progress });
-    }
-    if (sub === "differences") return differencesCliReport(data, selection, { workers: values.workers, operators, ...event, ...(values.what !== undefined ? { what: values.what } : {}), hits: values.hits, clusters: values.clusters, cache: !values["no-cache"], assume, progress });
-    if (sub === "groups") {
-      if (values.operator.length !== 1) throw new Error("zmdlogs groups takes one --operator <op> (an id, its name or part of the id) and optional fixtures");
-      return groupsCliReport(data, values.operator[0] as string, selection, { workers: values.workers, verbose: values.verbose, cache: !values["no-cache"], assume, runs: values.runs, ...(values.classes !== undefined ? { classes: values.classes } : {}), ...(values.top !== undefined ? { top: Number(values.top) } : {}), progress });
-    }
-    if (sub === "boundaries") {
-      if (values["kit-buff"].length > 1) throw new Error("zmdlogs boundaries takes one --kit-buff <regex>");
-      return boundariesCliReport(data, selection, { workers: values.workers, operators, ...(values["kit-buff"][0] !== undefined ? { kitBuff: new RegExp(values["kit-buff"][0]) } : {}), cache: !values["no-cache"], assume, progress });
-    }
-    if (sub === "assumed") {
-      if (values.operator.length !== 1) throw new Error("zmdlogs assumed takes one --operator <op> (an id, its name or part of the id) and optional fixtures (--kind <set>, --top n)");
-      return assumedCliReport(data, values.operator[0] as string, selection, { workers: values.workers, ...(values.kind !== undefined ? { kind: values.kind } : {}), ...(values.top !== undefined ? { top: Number(values.top) } : {}), cache: !values["no-cache"], assume, progress });
-    }
-    if (sub === "offsets") return offsetsReport(data, selection, { workers: values.workers, operators, ...(values.top !== undefined ? { top: Number(values.top) } : {}), cache: !values["no-cache"], assume, bound: values.bound, edges: values.edges, progress });
 
     if ((sub === "scales" || sub === "find-scales") && arg && op) {
       const fx = readDevFixture(arg);

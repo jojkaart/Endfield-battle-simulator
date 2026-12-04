@@ -19,6 +19,10 @@
 // as a long job, only for the teams whose fight moved ("unchanged" rows for the others; --force: every team). The
 // code is fixed when it is queued (scripts/at-commit.ts snapshotCommit: a commit of the working tree, run in its own
 // worktree, removed after), so you can keep editing while it waits. Last line `EFSIM-DONE team-ab pass|fail|killed`.
+// Round 36 (the round-38-window-element report point 4: the seeds waited 72 min as a long job, behind premerges and
+// test suites, for a 3-minute run): the seeds of at most SHORT_SEED_TEAMS teams (the default pair) run as a short job,
+// which goes ahead of a premerge or test suite that hasn't started; more teams (--team, --force over many) stay a long
+// job. (A `single` job would still queue behind them: single jobs share only the main lane.)
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -188,7 +192,12 @@ async function main(argv: string[]): Promise<number> {
   }
 }
 
-/** Under the lock: the code fixed now, the identity check as a short job, then (if needed) the seeds as a long one. */
+/** The most teams whose seeds run as a short job (the history: the default pair's seeds take about 3 min). */
+export const SHORT_SEED_TEAMS = 2;
+/** The lock kind of the seeds' run for this many teams. */
+export const seedsKind = (teams: number): "short" | "job" => (teams <= SHORT_SEED_TEAMS ? "short" : "job");
+
+/** Under the lock: the code fixed now, the identity check as a short job, then (if needed) the seeds as a short or long one. */
 async function locked(argv: string[]): Promise<number> {
   const values = parse(argv);
   // What can fail without the code, before the queue (round 13): the base commit and the teams' files.
@@ -209,7 +218,8 @@ async function locked(argv: string[]): Promise<number> {
       process.stdout.write(`team-ab: ${dataLine(`at ${values.base}`, values.base)}\nteam-ab: ${dataLine("now", snap.commit)}\n${unchangedLine(values)}`);
       return 0;
     }
-    return await runLockedAsync([...self, "--phase", "seeds"], { kind: "job", who: "team-ab seeds", done: "team-ab" });
+    const teams = values.force ? (values.team.length ? values.team : [...TEAMS]) : movedTeams(list, values.team.length ? values.team : [...TEAMS]);
+    return await runLockedAsync([...self, "--phase", "seeds"], { kind: seedsKind(teams.length), who: "team-ab seeds", done: "team-ab" });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

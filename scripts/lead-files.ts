@@ -12,7 +12,9 @@
 //                                                     import, builds, assumptions, timeline); every file of
 //                                                     packages/logs/src and the engine's timeline/ is in one
 //                                                     (tests/lead-files.test.ts; split-module.ts adds a split's new
-//                                                     files to its source's families)
+//                                                     files to its source's families); the families are data, in
+//                                                     docs/lead-families.json (round 36), so a split outside
+//                                                     scripts/ edits no script
 //   --ref      the history searched (default main)
 //   --commits  how many commits back (default 400)
 //   --top      files shown per term (default 12)
@@ -38,7 +40,8 @@
 // generated files are left out, hold-out paths never named.
 
 import { spawnSync } from "node:child_process";
-import { dirname, resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { touching } from "./runstate.ts";
@@ -49,56 +52,50 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 /** A file counts as code: packages, scripts and tests, not the snapshots or fixtures. */
 export const isCode = (f: string) => /^(packages|scripts|tests)\//.test(f) && !f.startsWith("tests/snapshots/") && !f.includes("fixtures/");
 
+/** The families' data file (round 36, the round-35-friction-b report point 2: a split outside scripts/ stays outside it). */
+export const FAMILIES_FILE = "docs/lead-families.json";
+
+/** docs/lead-families.json's shape: the families, a note per family where one says why, the files in none with why. */
+export interface FamiliesData {
+  readonly about: string;
+  readonly notes: Readonly<Record<string, string>>;
+  readonly families: Readonly<Record<string, readonly string[]>>;
+  readonly noFamily: Readonly<Record<string, string>>;
+}
+
+const familiesData = JSON.parse(readFileSync(join(ROOT, FAMILIES_FILE), "utf8")) as FamiliesData;
+
 /**
  * The families of files a brief tends to name by a word ("the replay modules"), each file listed (round 15): a brief
- * pastes `--family <name>`'s list instead. tests/lead-files.test.ts checks every file exists, so a split or a rename
- * updates it.
+ * pastes `--family <name>`'s list instead. Read from docs/lead-families.json (round 36); tests/lead-files.test.ts
+ * checks every file exists, so a split or a rename updates it.
  */
-export const FAMILIES: Readonly<Record<string, readonly string[]>> = {
-  // Round 26 (the several-targets report point 2): the pairings, the logged choices and entity events, the targets.
-  replay: ["packages/logs/src/buffreplay.ts", "packages/logs/src/castassembly.ts", "packages/logs/src/replayrun.ts", "packages/logs/src/holdinputs.ts", "packages/logs/src/replaycrits.ts", "packages/logs/src/replayedhits.ts", "packages/logs/src/replayrecord.ts", "packages/logs/src/replaysteps.ts", "packages/logs/src/replaykeys.ts", "packages/logs/src/recordedburst.ts", "packages/logs/src/landingpairs.ts", "packages/logs/src/statuspairs.ts", "packages/logs/src/choices.ts", "packages/logs/src/entityevents.ts", "packages/logs/src/targets.ts", "packages/logs/src/replayclock.ts", "packages/logs/src/counterfactual.ts", "packages/logs/src/valuefirings.ts", "packages/logs/src/stage.ts", "packages/logs/src/lostfacts.ts"],
-  // Round 32 (the round-33-typhoeus report point 3): ultimateevent.ts, split from castassembly.ts for logcasts.ts to
-  // read, sat in no family, so a brief's list missed it; placementwords.ts holds the placement records' lines.
-  placement: ["packages/logs/src/logcasts.ts", "packages/logs/src/castpairs.ts", "packages/logs/src/logeffects.ts", "packages/logs/src/ultimateevent.ts", "packages/logs/src/placementwords.ts", "packages/logs/src/twins.ts"],
-  check: ["packages/logs/src/logcheck.ts", "packages/logs/src/enginecheck.ts", "packages/logs/src/assumptions.ts", "packages/logs/src/snapshotentry.ts", "packages/logs/src/onesided.ts", "packages/logs/src/reactioncheck.ts", "packages/logs/src/hitvalues.ts", "packages/logs/src/enemyfacts.ts"],
-  holds: ["packages/logs/src/holds.ts", "packages/logs/src/holdinputs.ts", "packages/logs/src/rampsteps.ts"],
-  views: ["packages/logs/src/views.ts", "packages/logs/src/query.ts", "packages/logs/src/reports.ts", "packages/logs/src/hitexport.ts", "packages/logs/src/clockview.ts", "packages/logs/src/clocksview.ts", "packages/logs/src/burstsview.ts", "packages/logs/src/decisionsview.ts", "packages/logs/src/assumedview.ts", "packages/logs/src/awayview.ts", "packages/logs/src/boundaryview.ts", "packages/logs/src/cooldownsview.ts", "packages/logs/src/endsview.ts", "packages/logs/src/eventlagsview.ts", "packages/logs/src/followupsview.ts", "packages/logs/src/listingview.ts", "packages/logs/src/passesview.ts", "packages/logs/src/recordview.ts", "packages/logs/src/spview.ts", "packages/logs/src/stackview.ts", "packages/logs/src/windowsview.ts", "packages/logs/src/worldclockview.ts", "packages/cli/src/commands/zmdlogs.ts", "packages/logs/src/damageclock.ts", "packages/logs/src/kitlanes.ts", "packages/logs/src/listinggaps.ts", "packages/logs/src/gapsview.ts", "packages/logs/src/runsview.ts", "packages/logs/src/targetsview.ts", "packages/logs/src/triggerstarts.ts", "packages/logs/src/landingoffsets.ts", "packages/logs/src/landingmoves.ts", "packages/logs/src/bufftiming.ts", "packages/logs/src/labels.ts", "packages/logs/src/outputdiff.ts", "packages/logs/src/breakhits.ts", "packages/logs/src/stagereads.ts"],
-  // The fixtures' import and screens (round 32): the raw cache, the import, the screens before it and the versions.
-  import: ["packages/logs/src/zmdlogs.ts", "packages/logs/src/zmdraw.ts", "packages/logs/src/logs.ts", "packages/logs/src/screen.ts", "packages/logs/src/candidates.ts", "packages/logs/src/severaltargets.ts", "packages/logs/src/gameversions.ts", "packages/logs/src/fixturedata.ts"],
-  // The build screens and fits (round 32).
-  builds: ["packages/logs/src/buildfit.ts", "packages/logs/src/buildoffsets.ts", "packages/logs/src/loggedas.ts"],
-  assumptions: ["packages/engine/src/assumptions.ts", "packages/engine/src/replay-assumptions.ts", "packages/cli/src/commands/assumptions.ts"],
-  timeline: ["packages/engine/src/timeline/actions.ts", "packages/engine/src/timeline/advance.ts", "packages/engine/src/timeline/casting.ts", "packages/engine/src/timeline/clock.ts", "packages/engine/src/timeline/drivers.ts", "packages/engine/src/timeline/landing.ts", "packages/engine/src/timeline/paths.ts", "packages/engine/src/timeline/resources.ts", "packages/engine/src/timeline/timing.ts", "packages/engine/src/timeline/state.ts", "packages/engine/src/timeline/buttons.ts", "packages/engine/src/timeline/context.ts", "packages/engine/src/timeline/curves.ts", "packages/engine/src/timeline/reach.ts", "packages/engine/src/timeline/rules.ts", "packages/engine/src/timeline/schedule.ts", "packages/engine/src/timeline/situation.ts", "packages/engine/src/timeline/stagerules.ts", "packages/engine/src/timeline/targets.ts", "packages/engine/src/timeline/teammates.ts", "packages/engine/src/timeline/wake.ts"],
-};
+export const FAMILIES: Readonly<Record<string, readonly string[]>> = familiesData.families;
 
 /**
- * The directories whose every file is in a family or here, with why (round 32, the round-33-typhoeus report point 3:
- * a module split out of a family's file joined none, so tests/lead-files.test.ts holds these directories to it, and
- * split-module.ts adds a new file to its source file's families).
+ * The directories whose every file is in a family or in NO_FAMILY, with why (round 32, the round-33-typhoeus report
+ * point 3: a module split out of a family's file joined none, so tests/lead-files.test.ts holds these directories to
+ * it, and split-module.ts adds a new file to its source file's families).
  */
 export const FAMILY_DIRS = ["packages/logs/src", "packages/engine/src/timeline"] as const;
-export const NO_FAMILY: Readonly<Record<string, string>> = {
-  "packages/logs/src/index.ts": "the package's exports",
-  "packages/logs/src/hitsworker.ts": "the worker threads' entry",
-};
+export const NO_FAMILY: Readonly<Record<string, string>> = familiesData.noFamily;
 
 /**
- * The lines of lead-files.ts' own source with `added` placed in every family that lists `source` (split-module.ts:
- * a split's new files join the families of the file they came from), or null when no family lists it.
+ * docs/lead-families.json's text (`text`) with `added` placed in every family that lists `source` (split-module.ts:
+ * a split's new files join the families of the file they came from), or null when no family lists it. One file per
+ * line, so two agents' additions merge as data.
  */
 export function withFamilyMembers(text: string, source: string, added: readonly string[]): string | null {
+  const data = JSON.parse(text) as FamiliesData;
   let hit = false;
-  const out = text
-    .split("\n")
-    .map((line) => {
-      const m = /^ {2}([a-z]+): \[(.*)\],$/.exec(line);
-      if (!m || !line.includes(`"${source}"`)) return line;
+  const families = Object.fromEntries(
+    Object.entries(data.families).map(([name, files]) => {
+      if (!files.includes(source)) return [name, files];
       hit = true;
-      const more = added.filter((f) => !line.includes(`"${f}"`)).map((f) => `"${f}"`);
-      return more.length ? line.replace(/\],$/, `, ${more.join(", ")}],`) : line;
-    })
-    .join("\n");
-  return hit ? out : null;
+      return [name, [...files, ...added.filter((f) => !files.includes(f))]];
+    }),
+  );
+  return hit ? `${JSON.stringify({ ...data, families }, null, 2)}\n` : null;
 }
 
 /**

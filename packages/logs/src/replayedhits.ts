@@ -200,3 +200,46 @@ export function disagreementRuns(fx: LogFixture, r: ReplayedHits): DisagreementR
   }
   return out;
 }
+
+/** A replay-only landing of a fight's totals (a counted part without a logged hit): its operator, skill/hit, frame and damage. */
+export interface ReplayOnlyLanding {
+  readonly operator: string;
+  readonly key: string;
+  readonly frame: number;
+  readonly damage: number;
+}
+
+/** How far apart (frames) two sides' replay-only landings of one key may be and still be one landing moved. */
+export const REPLAY_ONLY_PAIR_FRAMES = 30;
+
+/**
+ * The replay-only landings two runs of a fight disagree on (round 36, the round-38-window-element report point 3: a
+ * reading that moved only replay-only landings, 6271's Solidification at 100.73 s and Cryo burst at 105.03 s, printed
+ * "0 hit(s) changed" in `zmdlogs hits --against`): paired by operator and key, nearest frame first within
+ * REPLAY_ONLY_PAIR_FRAMES; a pair whose damage moved by more than 1, and each landing on one side only, a line each, by
+ * time. `a` is the run without the reading, `b` with it.
+ */
+export function replayOnlyChanges(a: readonly ReplayOnlyLanding[], b: readonly ReplayOnlyLanding[]): string[] {
+  const s = (f: number) => (f / 30).toFixed(2);
+  const n = (x: number) => Math.round(x).toLocaleString("en-US");
+  const left = [...b];
+  const rows: { readonly frame: number; readonly text: string }[] = [];
+  for (const x of [...a].sort((p, q) => p.frame - q.frame)) {
+    let best = -1;
+    for (let i = 0; i < left.length; i++) {
+      const y = left[i] as ReplayOnlyLanding;
+      if (y.operator !== x.operator || y.key !== x.key || Math.abs(y.frame - x.frame) > REPLAY_ONLY_PAIR_FRAMES) continue;
+      if (best < 0 || Math.abs(y.frame - x.frame) < Math.abs((left[best] as ReplayOnlyLanding).frame - x.frame)) best = i;
+    }
+    if (best < 0) {
+      rows.push({ frame: x.frame, text: `${s(x.frame)} s ${x.operator} ${x.key}: ${n(x.damage)} → - (only without the reading)` });
+      continue;
+    }
+    const y = left.splice(best, 1)[0] as ReplayOnlyLanding;
+    if (Math.abs(y.damage - x.damage) > 1 || Math.abs(y.frame - x.frame) > 1) {
+      rows.push({ frame: x.frame, text: `${s(x.frame)} s ${x.operator} ${x.key}: ${n(x.damage)} → ${n(y.damage)}${y.frame !== x.frame ? ` at ${s(y.frame)} s` : ""}` });
+    }
+  }
+  for (const y of left) rows.push({ frame: y.frame, text: `${s(y.frame)} s ${y.operator} ${y.key}: - → ${n(y.damage)} (only with the reading)` });
+  return rows.sort((p, q) => p.frame - q.frame).map((r) => r.text);
+}

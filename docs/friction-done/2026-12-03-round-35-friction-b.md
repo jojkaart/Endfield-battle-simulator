@@ -89,3 +89,9 @@ agent-a9bba598de7dd26a8, base 60404b2.
   importers in one step.
 - `zmdlogs casts --choices` already had a place for "why not joined",
   and the twin miss fit beside it.
+
+## Outcome (round 36)
+
+- 1 (A probe's replay option runs through four files' Picks): done (5fe7758): a probe's replay options as one ReplayProbe, forwarded whole (agent B).
+- 2 (split-module edits scripts/lead-files.ts, which a brief may forbid): done (d021eb0, 894ea26, 70a2dbe): the families are data, docs/lead-families.json (one file per line), read by lead-files.ts and written by split-module.ts and zmdlogs-move.ts.
+- 3 (No test builder for a placement context): done (3e5655d): tests/helpers/placement.ts twinContext (agent B).

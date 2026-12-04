@@ -65,3 +65,9 @@ need it.
   each; `node scripts/cli-ab.ts HEAD -- zmdlogs replay <fx>` showed a rule's whole effect on a fight in seconds, enough
   to drop one without a measure.
 - `node scripts/tried.ts new` plus a header made keeping a dropped diff a two-minute job.
+
+## Outcome (round 36)
+
+- 1 (No view says what a replay-only hit's own effects are, nor whether the log shows them): done (47a33f7, 1894283, b619d57, 47ebdb3, a40308a): a replay-only row's own kit effects and the owner's whiff verdict (onesided.ts OneSided.own), `zmdlogs totals --whiffs` (agent B).
+- 2 (The test lock's queue: 40+ minutes for two short measures): done (986f637): a `--several-targets` measure reuses a kept measure (keptMeasure filters the several-targets logs); with 249bb75 premerge and snapshots:update reuse a test file's earlier pass by its inputs.
+- 3 (Which target holds an enemy-side kit buff is nowhere): done (0ab8499, 1c06939, a40308a): targets.ts enemyBuffCarriers, `zmdlogs targets <fixture> --carriers` (agent B).

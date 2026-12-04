@@ -127,6 +127,12 @@
 //                       gained one; took another logged hit's landing, a slot shift; round 23, the combo-hold report
 //                       point 1: a reading that moves only what the replay doesn't pin). With --variant, also each variant's own
 //                       changed hits: against the plain tree (the same code without it), for the logs it moved there
+//   --explain-worse     --hits, and then per worse or mixed development log one digest of why (round 36, the
+//                       round-38-slow-downs report point 1: seven logs' causes took a cli-ab run each, most of an
+//                       hour): the hits whose verdict or primary reading moved, counted by verdict change; the
+//                       modifiers that differ on them, counted by kit buff (else source) and zone (+ gained, − lost,
+//                       ~ value moved: cli-ab --hits-zones' lines tallied); the landings' moves; the counted landings
+//                       of the totals that moved most. From the two sides' replays the run already made; hold-outs never
 //   --help, -h          this text. The options are checked before the run queues for the lock (the readings against
 //                       the registered assumptions too): a typo fails in seconds
 //   --live              read the working tree when the run starts (after the queue's wait), not as it was queued
@@ -176,7 +182,7 @@ import { editsDiff } from "./edit.ts";
 import type { HitRow, HoldsSig, HoldUnit, MeasureAnswer, MeasureJob, NegativeCount, PartRow, PerHit, Rolls, ShareKind, Shares } from "./measure-worker.ts";
 type DecisionCounts = Readonly<Record<string, number>>;
 import { endRun, startRun } from "./runstate.ts";
-import { queueEstimate, runLockedAsync, testLockFile } from "./testlock.ts";
+import { liveTickets, queueDir, queueEstimate, runLockedAsync, testLockFile } from "./testlock.ts";
 import { answerCache, commitAnswerCache, commitBlobs, type AnswerCache } from "./answer-cache.ts";
 import { codeKeyAt, MEASURED_CODE } from "./snapshots.ts";
 import { printHelp } from "./usage.ts";
@@ -361,6 +367,7 @@ export function measureOptions(argv: readonly string[]) {
       workers: { type: "string", default: String(Math.min(3, Math.max(1, cpus().length - 1))) },
       out: { type: "string" },
       hits: { type: "boolean", default: false },
+      "explain-worse": { type: "boolean", default: false },
       variant: { type: "string", multiple: true, default: [] },
       "variant-patch": { type: "string", multiple: true, default: [] },
       negative: { type: "boolean", default: true },
@@ -391,6 +398,8 @@ export function measureOptions(argv: readonly string[]) {
   if (values["variant-patch"].length && values.patch !== undefined) throw new Error("--variant-patch goes on the measured code: not with --patch (one diff file with both)");
   if (values["variant-patch"].length && values.live) throw new Error("--variant-patch applies to a commit (--at, or the tree as queued): not with --live");
   const variantSets = values.variant.flatMap((x) => x.split(",")).filter(isSetEntry);
+  // --explain-worse reads --hits' rows (round 36).
+  if (values["explain-worse"]) values.hits = true;
   if (values.split !== undefined) {
     if (values.split !== "files" && values.split !== "commits" && values.split !== "hunks") throw new Error("--split takes files, commits or hunks");
     if (values.variant.length || values.patch !== undefined || values.set.length || values.live) throw new Error("--split measures the code's own parts: not with --variant, --patch, --set or --live");
@@ -873,6 +882,9 @@ async function main(argv: string[]): Promise<number> {
     // hits` runs and a diff per log): against the plain tree, the same code without the variant, measured beside it.
     const ownMoved = values.hits && plain ? keys.filter((k) => !isHoldout(k) && JSON.stringify(entryOf(plain as Snapshots, k)) !== JSON.stringify(entryOf(after, k))) : [];
     const ownLines = values.hits && plain ? hitChanges(ownMoved, hitRows.get(`${tree}#plain`) ?? new Map(), hitRows.get(`${tree}#${vi}`) ?? new Map()) : undefined;
+    // --explain-worse (round 36, the round-38-slow-downs report point 1): per worse or mixed development log, why.
+    const worseLogs = values["explain-worse"] ? moved.filter((k) => ["worse", "mixed"].includes(direction(entryOf(before as Snapshots, k) as Entry, entryOf(after, k) as Entry))) : [];
+    const worseLines = values["explain-worse"] ? explainWorse(worseLogs.map((k) => ({ key: k, direction: direction(entryOf(before as Snapshots, k) as Entry, entryOf(after, k) as Entry) })), (refTree && hitRows.get(refTree)) || new Map(), hitRows.get(`${tree}#${vi}`) ?? new Map(), (refTree && partRowsBy.get(refTree)) || new Map(), partRowsBy.get(`${tree}#${vi}`) ?? new Map()) : [];
     if (hitLines?.full.length || holdLines?.full.length || ownLines?.full.length || partLines?.full.length) writeFileSync(join(dir, "hits.txt"), [...(hitLines?.full ?? []), ...(holdLines?.full.length ? ["", "Hidden holds:", ...holdLines.full] : []), ...(partLines?.full.length ? ["", "Counted landings whose totals damage moved:", ...partLines.full] : []), ...(ownLines?.full.length ? ["", "Against the plain tree (the variant's own effect):", ...ownLines.full] : [])].join("\n") + "\n");
 
     writeFileSync(join(dir, VERIFIED), formatSnapshot(after.verified as Entries, true));
@@ -897,9 +909,10 @@ async function main(argv: string[]): Promise<number> {
       ...holdsMoved,
       ...(hitLines ? [...hitLines.summary, ...(hitLines.full.length ? [`  (every changed hit: ${join(dir, "hits.txt")})`] : [])] : []),
       // Round 23 (the break-combo report point 3: the hits a change moved were looked for in four views): say where they are.
-      ...(!values.hits && keys.some((k) => !isHoldout(k) && JSON.stringify(entryOf(before as Snapshots, k)) !== JSON.stringify(entryOf(after, k))) ? ["(Which hits moved, and how their landings did: measure again with --hits, or `zmdlogs hits <fixture> --against <id>=<r>` for one log and a reading.)"] : []),
+      ...(!values.hits && keys.some((k) => !isHoldout(k) && JSON.stringify(entryOf(before as Snapshots, k)) !== JSON.stringify(entryOf(after, k))) ? ["(Which hits moved, and how their landings did: measure again with --hits, or --explain-worse for one digest per worse or mixed log, or `zmdlogs hits <fixture> --against <id>=<r>` for one log and a reading.)"] : []),
       ...(holdLines?.summary ?? []),
       ...(partLines?.summary ?? []),
+      ...worseLines,
       ...(ownLines ? [`Variant ${vi + 1}'s own hits, against the plain tree:`, ...ownLines.summary.map((l) => `  ${l}`)] : []),
       ...sharesLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), after.split, baseTree ? sharesBy.get(baseTree) : undefined, baseTree ? `base ${values.base}` : undefined),
       ...kindLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), after.split, baseTree ? sharesBy.get(baseTree) : undefined, baseTree ? `base ${values.base}` : undefined),
@@ -1108,6 +1121,29 @@ export function narrowerLines(waitMs: number, argv: readonly string[], diff: str
   return [`${wait}; a first look can run at once: ${named}, or \`--changed placement\` (only the logs whose casts moved); the full measure once at the end`];
 }
 
+/**
+ * This worktree's measures still waiting in the queue whose code is an ancestor of this one's (round 36, the
+ * round-38-stages report point 2: two measures of stacked commits waited 26 and 71 min, two tickets, where `--split
+ * commits` measures both in one run): a line each naming the one run for both. `tickets`: the queue's (worktree and
+ * command); `isAncestor(a, b)`: git merge-base --is-ancestor. Empty when none.
+ */
+export function stackedLines(tickets: readonly { readonly worktree: string; readonly command: string; readonly arrival: number }[], worktree: string, code: string, isAncestor: (a: string, b: string) => boolean, now = Date.now()): string[] {
+  const out: string[] = [];
+  for (const t of tickets) {
+    if (t.worktree !== worktree || !/\bmeasure\.ts\b/.test(t.command)) continue;
+    const words = t.command.split(/\s+/);
+    const arg = (name: string) => {
+      const i = words.indexOf(`--${name}`);
+      return i < 0 ? undefined : words[i + 1];
+    };
+    const theirs = arg("at") ?? arg("snapshot");
+    if (!theirs || theirs === code || code.startsWith(theirs) || theirs.startsWith(code) || !isAncestor(theirs, code)) continue;
+    const base = arg("base");
+    out.push(`measure: this worktree's measure of ${theirs.slice(0, 9)} (queued ${Math.round((now - t.arrival) / 60_000)} min ago${base ? `, --base ${base.slice(0, 9)}` : ""}) is still waiting, and its code is under this one's: \`npm run measure -- --split commits${base ? ` --base ${base.slice(0, 9)}` : ""}\` measures both commits in one run (one wait); this one queues behind it`);
+  }
+  return out;
+}
+
 /** Whether an enemy id matches one of `wanted` (an id or part of one). */
 export function enemyMatches(id: string, wanted: readonly string[]): boolean {
   return id !== "" && wanted.some((w) => id === w || id.includes(w));
@@ -1130,15 +1166,21 @@ export function enemyReach(diff: string): string[] {
  */
 export function measureLabel(argv: readonly string[]): string {
   const has = (name: string) => argv.some((a) => a === `--${name}` || a.startsWith(`--${name}=`));
-  return ["measure.ts", ...(has("split") ? ["split"] : []), ...(has("variant") || has("variant-patch") || has("variants-read-by") ? ["variants"] : []), ...(has("logs") || has("with") || has("enemy") || has("several-targets") || has("variants-read-by") ? ["some logs"] : []), ...(has("hits") ? ["hits"] : [])].join(" ");
+  return ["measure.ts", ...(has("split") ? ["split"] : []), ...(has("variant") || has("variant-patch") || has("variants-read-by") ? ["variants"] : []), ...(has("logs") || has("with") || has("enemy") || has("several-targets") || has("variants-read-by") ? ["some logs"] : []), ...(has("hits") || has("explain-worse") ? ["hits"] : [])].join(" ");
 }
 
-/** The most work (CPU seconds on one worker, by tests/slow/pending-costs.json) a measure may have left to run outside the lock. */
-export const KEPT_MEASURE_SECONDS = 20;
+/**
+ * The most work (CPU seconds on one worker, by tests/slow/pending-costs.json) a measure may have left to run outside the
+ * lock. Round 36 (the round-38-several-targets report point 2: a --several-targets measure of six logs waited 40 min):
+ * 60, not 20: a --logs measure of SMALL_MEASURE_LOGS logs runs outside the lock whatever they cost (the three costliest
+ * pending logs: about 75 s a side).
+ */
+export const KEPT_MEASURE_SECONDS = 60;
 
 /**
  * Why a measure runs outside the test lock because its answers are kept already, or null (round 25): with no
- * variant, patch, --set, split, --changed, --live, --with or --several-targets (whose code or logs aren't known here),
+ * variant, patch, --set, split, --changed, --live or --with (whose code or logs aren't known here; --several-targets
+ * since round 36: the working tree's marked development fixtures),
  * and --hits only with --base, the trees it measures are the code (--at, else the snapshot taken at queue time) and
  * the --base (or the merge base main would default to); the jobs are each log's entry on both and the negative control
  * on the code's verified logs. Each is looked up in the answer cache by git alone (commitAnswerCache); what is left,
@@ -1146,7 +1188,7 @@ export const KEPT_MEASURE_SECONDS = 20;
  */
 export function keptMeasure(argv: readonly string[]): string | null {
   const has = (name: string) => argv.some((a) => a === `--${name}` || a.startsWith(`--${name}=`));
-  if (["variant", "variant-patch", "variants-read-by", "patch", "set", "split", "changed", "live", "with", "enemy", "several-targets", "fresh"].some(has)) return null;
+  if (["variant", "variant-patch", "variants-read-by", "patch", "set", "split", "changed", "live", "with", "enemy", "fresh"].some(has)) return null;
   const { values } = measureOptions(argv);
   const code = values.at ?? values.snapshot;
   if (!code) return null;
@@ -1161,6 +1203,7 @@ export function keptMeasure(argv: readonly string[]): string | null {
   const split = readSplit(readFileSync(join(ROOT, "fixtures/holdout/holdout.json"), "utf8"));
   let keys = logKeys(ROOT);
   if (namedLogs(values).length) keys = [...new Set(selectLogs(keys, namedLogs(values), split.holdout))];
+  if (values["several-targets"]) keys = keys.filter((k) => !isHoldout(k) && severalTargetsOf(ROOT, k));
   const assume = parseReadings(values.assume);
   const codeBlobs = commitBlobs(sha(code), ["fixtures"]);
   const cost = costs(ROOT, keys);
@@ -2128,6 +2171,60 @@ export function hitChanges(logs: readonly string[], before: ReadonlyMap<string, 
   return { summary, full };
 }
 
+/** One modifier's change on a hit, as modifierChange reads them: its key (kit buff or source, zone) and how. */
+function modifierDiffs(was: readonly string[] | undefined, now: readonly string[] | undefined): string[] {
+  if (!was || !now) return [];
+  const split = (m: string) => {
+    const i = m.lastIndexOf(" ");
+    return [m.slice(0, i), m.slice(i + 1)] as const;
+  };
+  const [a, b] = [new Map(was.map(split)), new Map(now.map(split))];
+  return [...[...a.keys()].filter((k) => !b.has(k)).map((k) => `− ${k}`), ...[...b.keys()].filter((k) => !a.has(k)).map((k) => `+ ${k}`), ...[...b].filter(([k, v]) => a.has(k) && a.get(k) !== v).map(([k]) => `~ ${k}`)];
+}
+
+/**
+ * measure --explain-worse (round 36, the round-38-slow-downs report point 1): per worse or mixed development log, one
+ * digest of why from the rows --hits already keeps: the hits whose verdict or logged ÷ primary moved (by verdict
+ * change), the modifiers that differ on them tallied by key (+ gained, − lost, ~ value moved; the most hits first, at
+ * most `top`), the landings' moves (landingMoveCounts) and the counted landings of the totals that moved most
+ * (partChanges' lines). Hold-outs are never passed in.
+ */
+export function explainWorse(logs: readonly { readonly key: string; readonly direction: string }[], before: ReadonlyMap<string, readonly HitRow[]>, after: ReadonlyMap<string, readonly HitRow[]>, partsBefore: ReadonlyMap<string, readonly PartRow[]>, partsAfter: ReadonlyMap<string, readonly PartRow[]>, top = 6): string[] {
+  if (!logs.length) return ["Why worse (--explain-worse): no development log worse or mixed"];
+  const out = [`Why worse (--explain-worse): per worse or mixed development log, the hits whose verdict or logged ÷ primary moved, the modifiers that differ on them (hits each: + gained, − lost, ~ value moved), the landings' moves, the totals' landings that moved most:`];
+  for (const { key, direction: dir } of logs) {
+    const [a, b] = [before.get(key), after.get(key)];
+    if (!a || !b || a.length !== b.length) {
+      out.push(`  ${key} (${dir}): not comparable hit by hit (${!a || !b ? "not measured on both sides" : "the fixture's hits differ"})`);
+      continue;
+    }
+    const movedHits = b.flatMap((h, i) => {
+      const w = a[i] as HitRow;
+      const ratioMoved = (w[4] === null) !== (h[4] === null) || (w[4] !== null && h[4] !== null && Math.abs(w[4] - h[4]) > 0.0005);
+      return w[3] !== h[3] || ratioMoved ? [{ was: w, now: h }] : [];
+    });
+    const verdicts = new Map<string, number>();
+    const mods = new Map<string, number>();
+    for (const m of movedHits) {
+      const v = m.was[3] === m.now[3] ? `${m.now[3]} (value only)` : `${m.was[3]} → ${m.now[3]}`;
+      verdicts.set(v, (verdicts.get(v) ?? 0) + 1);
+      for (const d of modifierDiffs(m.was[5], m.now[5])) mods.set(d, (mods.get(d) ?? 0) + 1);
+    }
+    const byCount = (m: ReadonlyMap<string, number>) => [...m].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
+    out.push(`  ${key} (${dir}): ${movedHits.length} hit(s) moved${movedHits.length ? `: ${byCount(verdicts).map(([v, n]) => `${v} ${n}`).join(", ")}` : ""}`);
+    const tally = byCount(mods);
+    if (tally.length) out.push(`    modifiers: ${tally.slice(0, top).map(([d, n]) => `${d} ×${n}`).join("; ")}${tally.length > top ? `; … ${tally.length - top} more` : ""}`);
+    else if (movedHits.length) out.push("    modifiers: none differ on the moved hits (a landing's time, crit or base, not a buff)");
+    const moves = landingMoves(a.map((h) => h[6]), b.map((h) => h[6]));
+    // The landings' moves, the commonest four kinds, each cut to a line's worth (the --hits lines keep them whole).
+    const kinds = landingMoveCounts(moves).split(/; (?=[^;]* \d+(?:;|$))/).map((x) => (x.length > 110 ? `${x.slice(0, 100)}… ${x.split(" ").pop() as string}` : x));
+    if (moves.length) out.push(`    landings: ${kinds.slice(0, 4).join("; ")}${kinds.length > 4 ? `; … ${kinds.length - 4} more kind(s) (--hits' lines)` : ""}`);
+    const parts = partChanges([key], partsBefore, partsAfter, 3).summary.slice(1);
+    out.push(...parts.map((l) => `  ${l.replace(/^ {2}\S+: /, "  totals: ")}`));
+  }
+  return out;
+}
+
 /**
  * measure --hits: per development log whose entry moved, the placed hidden holds' units before and after (paired by
  * their place in the total: the k-th 0.512 s of hold), those whose placement moved by more than `tolMs`, a few per log
@@ -2604,6 +2701,16 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         for (const l of lines) process.stderr.write(l + "\n");
       } catch (e) {
         process.stderr.write(`measure: the narrower form wasn't worked out (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
+      }
+      try {
+        const lock = testLockFile();
+        const code = opt("at") ?? opt("snapshot");
+        if (lock && code) {
+          const isAncestor = (a: string, b: string) => spawnSync("git", ["merge-base", "--is-ancestor", a, b], { cwd: ROOT }).status === 0;
+          for (const l of stackedLines(liveTickets(queueDir(lock)).map((x) => x.ticket), basename(ROOT), code, isAncestor)) process.stderr.write(l + "\n");
+        }
+      } catch {
+        // only a hint
       }
     }
     void runLockedAsync([process.execPath, fileURLToPath(import.meta.url), ...args], { kind: "short", who: "measure", done: "measure", label: measureLabel(args) }).then((c) => (process.exitCode = c));

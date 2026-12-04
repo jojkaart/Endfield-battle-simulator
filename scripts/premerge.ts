@@ -29,6 +29,11 @@
 // - A suite step (test, logs) that passed at the same tree before (round 28: a clean checkout's HEAD^{tree}, kept in
 //   the git directory's efsim-premerge-passes.jsonl by any worktree's premerge or verify-at) isn't run again: the
 //   table says where and when it passed. --no-reuse runs it anyway.
+// - Otherwise each of the suite's files whose inputs are the same as at a pass of that file (round 36, the lead's lock
+//   theme: scripts/test-inputs.ts keys a test file by its import closure, the shared inputs and the folders its code
+//   names; kept per file in efsim-test-file-passes.jsonl) isn't run again: after a docs or journal commit about 30 of
+//   the 288 files run (those reading docs), after a merge of main the files that reach both sides' changes. The step
+//   runs the other files by name; the table says how many it took from earlier passes. --no-reuse runs them all.
 //
 // Usage: node scripts/premerge.ts [base] [--keep-going] [--no-reuse]   (base: main by default; scripts/premerge.sh
 //                                                                   does the same)
@@ -46,6 +51,7 @@ import { fileURLToPath } from "node:url";
 import { mainCheckoutOf } from "../packages/data/src/checkout.ts";
 import { printHelp } from "./usage.ts";
 import { doneJob, type Runner } from "./done-line.ts";
+import { inputKeys, readFilePasses, recordFilePasses, suiteFiles, testFilePassesFile, treeAt, type InputKey, type SuiteName } from "./test-inputs.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -203,14 +209,25 @@ async function runStep(step: Step, scratch: string, run: Runner, reuse = true): 
     process.stdout.write(`\n=== premerge: ${step.name}: ${note}\n`);
     return { step: step.name, ok: true, seconds: 0, note };
   }
-  process.stdout.write(`\n=== premerge: ${step.name} (${step.command.join(" ")}), load ${before}\n`);
+  // The files whose inputs passed before (test-inputs.ts), left out; the others run by name.
+  // (Worked out under --no-reuse too: its passes are kept for the next run.)
+  const keyed = tree ? fileReuse(step.name as SuiteName) : undefined;
+  const files = keyed && !reuse ? { ...keyed, todo: keyed.keys } : keyed;
+  if (files && reuse && !files.todo.length) {
+    const note = `every one of its ${files.all} files passed at its inputs already (scripts/test-inputs.ts keys, the latest ${files.latest}): not run again (--no-reuse runs them)`;
+    process.stdout.write(`\n=== premerge: ${step.name}: ${note}\n`);
+    return { step: step.name, ok: true, seconds: 0, note };
+  }
+  const named = files && reuse && files.todo.length < files.all ? files.todo.map((k) => k.file) : [];
+  process.stdout.write(`\n=== premerge: ${step.name} (${[...step.command, ...(named.length ? [`<${named.length} files>`] : [])].join(" ")}), load ${before}\n`);
+  if (named.length) process.stdout.write(`premerge: ${step.name}: ${files ? files.all - named.length : 0} of ${files?.all ?? 0} files passed at their inputs already (scripts/test-inputs.ts; --no-reuse runs them): running the other ${named.length}\n`);
   let ok: boolean;
-  let note = "";
+  let note = named.length ? `${(files?.all ?? 0) - named.length} of ${files?.all ?? 0} files from earlier passes (same inputs), ${named.length} run` : "";
   if (!step.vitest) {
     ok = (await run(step.command)) === 0;
   } else {
     const out = join(scratch, `${step.name}.json`);
-    ok = (await run(locked([...step.command, ...reporters(), "--reporter=json", `--outputFile.json=${out}`]))) === 0;
+    ok = (await run(locked([...step.command, ...reporters(), "--reporter=json", `--outputFile.json=${out}`, ...named]))) === 0;
     if (existsSync(out)) {
       const report = JSON.parse(readFileSync(out, "utf8")) as VitestReport;
       process.stdout.write(`\npremerge: ${step.name}: ${slowest(report, ROOT)}\n`);
@@ -225,15 +242,42 @@ async function runStep(step: Step, scratch: string, run: Runner, reuse = true): 
         const rerun = performance.now();
         ok = (await run(locked(["npx", "vitest", "run", ...(step.vitest.config ? ["--config", step.vitest.config] : []), ...reporters(), ...names]))) === 0;
         const s = ((performance.now() - rerun) / 1000).toFixed(0);
-        note = ok ? `timeouts under load, passed on re-run (${s} s): ${names.join(", ")}` : `timed out, and failed again alone: ${names.join(", ")}`;
+        note = [note, ok ? `timeouts under load, passed on re-run (${s} s): ${names.join(", ")}` : `timed out, and failed again alone: ${names.join(", ")}`].filter(Boolean).join("; ");
       }
     }
   }
   const seconds = (performance.now() - start) / 1000;
   process.stdout.write(`=== premerge: ${step.name} ${ok ? "passed" : "FAILED"} in ${seconds.toFixed(0)} s (load ${before} → ${load()})\n`);
   // Kept only when the tree was clean before and is the same after (nothing edited while it ran).
-  if (ok && tree && cleanTree() === tree) recordPass(passesFile(), { step: step.name, tree, at: Date.now(), worktree: basename(ROOT) });
+  if (ok && tree && cleanTree() === tree) {
+    recordPass(passesFile(), { step: step.name, tree, at: Date.now(), worktree: basename(ROOT) });
+    if (files) recordFilePasses(testFilePassesFile(), files.todo.map((k) => ({ file: k.file, key: k.key, at: Date.now(), worktree: basename(ROOT) })));
+  }
   return { step: step.name, ok, seconds, note };
+}
+
+
+/**
+ * A suite's files at HEAD with their input keys (scripts/test-inputs.ts), those without a pass at their key (`todo`),
+ * and when the latest pass taken was kept; undefined when the keys can't be worked out (the step then runs whole).
+ */
+export function fileReuse(suite: SuiteName, root = ROOT): { readonly all: number; readonly todo: readonly InputKey[]; readonly keys: readonly InputKey[]; readonly latest: string } | undefined {
+  try {
+    const tree = treeAt("HEAD", root);
+    const keys = inputKeys(tree, suiteFiles(tree, suite));
+    const passes = readFilePasses(testFilePassesFile(root));
+    let latest = 0;
+    let where = "";
+    const todo = keys.filter((k) => {
+      const p = passes.get(k.file)?.get(k.key);
+      if (p && p.at > latest) [latest, where] = [p.at, p.worktree];
+      return !p;
+    });
+    return { all: keys.length, todo, keys, latest: latest ? `${new Date(latest).toISOString().slice(0, 16)} in ${where}` : "none" };
+  } catch (e) {
+    process.stderr.write(`premerge: the test files' inputs weren't worked out (${e instanceof Error ? e.message.split("\n")[0] : String(e)}): the whole suite runs\n`);
+    return undefined;
+  }
 }
 
 export function table(outcomes: readonly Outcome[]): string {

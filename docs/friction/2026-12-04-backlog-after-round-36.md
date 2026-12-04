@@ -1,10 +1,12 @@
-# Backlog after improvement round 35 (2026-12-03)
+# Backlog after improvement round 36 (2026-12-04)
 
-Task: the points of the reports round 35 read (docs/friction-done/2026-12-03-round-35.md lists them) that round 35
-didn't do. Round 35 ran as two agents (A: scripts/, the CLI's structure, the paperwork; B: packages/logs views and
-the replay) and closed the backlog-after-round-34's points 2, 3 and 4 and every point of the four reports; only
-point 1's rest is carried (the older views' move). The parked list, the Declined section and the accuracy list are
-round 34's.
+Task: the points of the reports round 36 read (docs/friction-done/2026-12-04-round-36.md lists them) that round 36
+didn't do. Round 36 ran as two agents (A: the lock's queue, scripts/, the CLI's structure, the paperwork; B: the log
+check's library, the placement and the data's stage rules) and closed every point of the six reports but one closed
+as is (the round-35-tools report point 2: the By-stage labels' read, 2.2 s); the backlog-after-round-35's point 1 is
+carried with its rest (the views still branches of zmdlogs.ts), and agent B's two measure points are new. The parked
+list and the Declined section are round 35's; the accuracy list lost Tower 19's shield stacks (round 38's opening
+shield, docs/open-problems.md) and gained agent B's three readings.
 
 A branch that closes a point adds a line under it: "Closed by <branch>, <commit>: how".
 
@@ -35,7 +37,7 @@ A branch that closes a point adds a line under it: "Closed by <branch>, <commit>
   older views' move); backlog after round 25, point 1;
   docs/friction-done/2026-11-28-round-25-friction.md point 3 (the per-subcommand parse: `--kind` means three things);
   hit again by round 27's own work (seven options added to zmdlogs' one options object; import's export file named
-  --export-file because screen's --export is a boolean); backlog after round 26, point 1; hit again by round 28's own work (four options added to zmdlogs' one options object: casts, edges, joins, skill-levels); backlog after round 27, point 1; hit again by round 29's own work (`--by-damage` and `gamedata`'s `--params` added to one options object each); backlog after round 28, point 1; docs/friction-done/2026-12-02-round-31-tangtang-last-rite-kay.md point 3 (a view's options and help: built in round 30; the per-subcommand parse is this point's); backlog after round 29, point 1; backlog after round 30, point 1; hit again by round 32's own work (casts --gaps and hits --at-breaks added to zmdlogs' one options object); backlog after round 31 point 1; hit again by round 33's own work (by-cast added to zmdlogs' one options object; round 33 moved buffs into a module); backlog after round 32 point 1; hit again by round 34 (zmdlogs replay --sp --summary: the usage string, the options object and a branch of zmdlogs.ts run); backlog after round 33, point 1; backlog after round 34, point 1.
+  --export-file because screen's --export is a boolean); backlog after round 26, point 1; hit again by round 28's own work (four options added to zmdlogs' one options object: casts, edges, joins, skill-levels); backlog after round 27, point 1; hit again by round 29's own work (`--by-damage` and `gamedata`'s `--params` added to one options object each); backlog after round 28, point 1; docs/friction-done/2026-12-02-round-31-tangtang-last-rite-kay.md point 3 (a view's options and help: built in round 30; the per-subcommand parse is this point's); backlog after round 29, point 1; backlog after round 30, point 1; hit again by round 32's own work (casts --gaps and hits --at-breaks added to zmdlogs' one options object); backlog after round 31 point 1; hit again by round 33's own work (by-cast added to zmdlogs' one options object; round 33 moved buffs into a module); backlog after round 32 point 1; hit again by round 34 (zmdlogs replay --sp --summary: the usage string, the options object and a branch of zmdlogs.ts run); backlog after round 33, point 1; backlog after round 34, point 1; backlog after round 35, point 1.
 - **Round 27:** `candidates` is a module (zmdlogs/candidates.ts); `--kind` is now checked where it is a hit kind
   (hitexport.ts HIT_RECORD_KINDS) and a skill kind (`instances`), beside `decisions`' line kinds, each by hand.
 - **Round 30:** `holds` is a module (zmdlogs/holds.ts, with `--against`); `efsim zmdlogs <view> --help` prints the
@@ -62,7 +64,45 @@ A branch that closes a point adds a line under it: "Closed by <branch>, <commit>
   Left: the other views (stack, clock, clocks, census, cadence, worldtime, instances, control, lanes, stops,
   placement, statuses, bursts, stagger, differences, groups, boundaries, assumed, offsets, scales, find-scales,
   refresh, reactions, check, import, screen, hits, timing, totals, replay, casts), a batch per round with the tools
-  docs/friction/2026-12-03-round-35-tools.md point 1 suggests (a usage cut and a per-option reader list).
+  docs/friction-done/2026-12-03-round-35-tools.md point 1 suggests (a usage cut and a per-option reader list).
+- **Round 36:** `scripts/zmdlogs-move.ts <view>` moves a view in one step (the usage cut where it stood, the options
+  only it reads, the helpers before its branch, the imports, zmdlogs/index.ts, docs/lead-families.json' views family;
+  `efsim zmdlogs --help` byte for byte, tsc and eslint checked; `--list`, `--options <view>`, `--dry-run`), and 22
+  views moved with it, one per commit, cli-ab at the commit before identical on each: hits, worldtime, clocks, stack,
+  clock, timing, stagger, stops, placement, statuses, bursts, differences, groups, boundaries, assumed, offsets,
+  screen, instances, control, lanes, cadence, census (the last five's shared branches split by hand first,
+  dd8be17). zmdlogs.ts is 417 lines. Left: casts and replay (one shared branch, agent B's this round), totals (moves
+  as it is), scales / find-scales (a conditional shared branch) and refresh / reactions / check / import (the run's
+  fallback): split each by hand, then the tool (docs/friction/2026-12-04-round-36-agent-a.md point 2 suggests a
+  `--split-shared`).
+
+## 2. measure's one-sided kind table doesn't count the totals' leave-outs
+
+- **What happened:** round 36 added the totals' damage-only leave-out (enginecheck.ts totalsLeaveOuts,
+  TotalsComparison.leftOut per reason; its first producer replay assumption fight-opening's `damage` reading, 9d9b:
+  12 opening landings, 9,297 left out). `zmdlogs totals` prints it as a line of its own, but measure's "One-sided
+  landings by kind" table and its shares don't read it, so a variant under such a reading moves the totals with no
+  kind line saying where.
+- **Cause:** measure-worker.ts' shares predate TotalsComparison.leftOut.
+- **Suggestion:** the worker's shares carry leftOut per reason (a describing extra: tests/answer-cache.test.ts says
+  whether ANSWER_FORMAT moves) and measure's kind table prints it as a kind ("left out: <reason>"); development rows
+  by fight, hold-outs as the table's aggregates.
+- **Needs:** scripts/measure.ts, scripts/measure-worker.ts, tests/measure*.test.ts.
+- **Why it helps:** a leave-out reading's measure says how much it left out, beside what moved.
+- **From:** round 36 agent B's work (436a8c8, the coordinator's list for the new backlog).
+
+## 3. measure has no whiff share for the hold-outs
+
+- **What happened:** round 36's whiff verdict (onesided.ts OneSided.own: a replay-only row's own kit effects, `zmdlogs
+  totals --whiffs`) reads development logs one at a time; a change that turns replay-only landings into whiffs (or
+  back) shows on the hold-outs only as a moved total.
+- **Cause:** the whiff verdict is a view's, not a share measure's worker reports.
+- **Suggestion:** the worker's shares count the replay-only damage by own-effects verdict (whiff, landed, undecided)
+  and measure prints the development rows and the hold-outs' aggregate (a mean share and a count, never a log, a
+  cast or an operator: holdout-blindness.test.ts lists the printer).
+- **Needs:** scripts/measure.ts, scripts/measure-worker.ts, tests/holdout-blindness.test.ts.
+- **Why it helps:** a whiff rule's effect on the hold-outs is read before the merge, aggregate-only.
+- **From:** round 36 agent B's work (47a33f7, 1894283; the coordinator's list for the new backlog).
 
 ## Parked
 
@@ -196,11 +236,6 @@ Suggestions declined for good, with why: a later round doesn't rebuild them.
 
 ## Needs an accuracy or search task (not friction work)
 
-- **Tower 19's shield stacks aren't read** (round 34's `efsim gamedata stages --census`): the stage
-  indie_battletower019_ex's param `shieldstack` 3 is NOT READ by any stage reader (packages/logs/src/stagereads.ts),
-  in four development logs (489c, 9847, 9c0b, db87). What the stacks do (a shield per stack on the Bigents tower, its
-  break, an SP or a damage rule) is unread: `efsim gamedata enemy <fixture>` and the stage's BuffData first. Moves
-  verdicts if modelled: measure, snapshots:update.
 - **Hidden holds per stretch, and conflicts ranked by evidence** (round 12's backlog point 5, carried there from the
   remaining-leads report): holds.ts placeHolds solves one least-total problem over the whole fight, so a local change
   (489c's Gilberta ultimate 1.9 s earlier) moved units 25 s away and lost 103 plain hits. Place holds per stretch
@@ -330,3 +365,19 @@ Suggestions declined for good, with why: a later round doesn't rebuild them.
   worse. One log's verdicts, not a reading's case: a `--variants-read-by` run over every development log (or
   the several-targets three) says whether any default's evidence went stale (docs/design/assumptions.md's
   checklist). Moves verdicts if a default changes: measure, snapshots:update.
+
+- **Fight-opening `damage` measured** (round 36, 436a8c8): replay assumption fight-opening's new reading `damage`
+  (`absent`'s totals with `there`'s replay: the opening's landings left out of the totals by their damage alone, what
+  they set off kept) is neither the default nor measured; 9d9b under it leaves 12 landings, 9,297, out. A measure
+  over every development log (`--variant fight-opening=damage`) says whether it should become the default. Moves
+  verdicts if it does: measure, snapshots:update.
+- **The combo-operator-hold readings measured again, now that the placement reads them** (round 36, 0a50c44: clock.ts
+  operatorHeldStops gives logcasts.ts placeWith other operators' combo slow-downs as they hold an operator, so a hold
+  reading's variant moves the placement's casts too; db87's Laevatain press, logged at 40.78 s, lands at 41.04 s
+  under `none`, 40.90 s under `4f` and `plateau-0.7`, 40.78 s under `flat`). The readings' measures in
+  docs/design/assumptions.md predate it: `measure --variants-read-by` over the logs with a combo, or a `--variant` per
+  reading. Moves verdicts if a default changes.
+- **A "logged press" window rule** (round 36, 43569e2: logcasts.ts LoggedCast.pressedAt reaches castSkill as
+  CastSkillOptions.pressedAt, read by nothing yet): a combo's window judged at the logged press instead of the placed
+  start, docs/tried/2026-12-03-window-reaction-refresh-or-logged-press.diff as a one-file variant (casting.ts). Moves
+  verdicts if kept: measure, snapshots:update.

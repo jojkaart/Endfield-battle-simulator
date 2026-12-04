@@ -1,6 +1,6 @@
 // scripts/team-ab.ts: the identity check's normalisation and the numbers read from an `efsim rules` run.
 import { describe, expect, it } from "vitest";
-import { movedTeams, normalized, parseRules } from "../scripts/team-ab.ts";
+import { movedTeams, normalized, parseRules, seedsKind, TEAMS } from "../scripts/team-ab.ts";
 import { SMOKE_FILES } from "../scripts/smoke.ts";
 
 const sample = `Rules examples/x.rules.json: Akekuri, Si; Estella controlled; 60 s fight; reaction 0.3 s ± 50%; code at 70dc452 with uncommitted changes
@@ -25,6 +25,12 @@ describe("team-ab", () => {
   it("runs the 32 seeds only for the teams whose fight moved", () => {
     expect(movedTeams(["a-b (zero) one rules seed", "a-b (full) simulate"], ["a-b", "c-d"])).toEqual(["a-b"]);
     expect(movedTeams([], ["a-b"])).toEqual([]);
+  });
+
+  it("runs the default pair's seeds as a short job, more teams as a long one (round 36)", () => {
+    expect(seedsKind(TEAMS.length)).toBe("short");
+    expect(seedsKind(1)).toBe("short");
+    expect(seedsKind(4)).toBe("job");
   });
 
   it("smoke runs files that exist", () => {
