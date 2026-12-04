@@ -57,7 +57,8 @@ function itemOperator(x: Scheduled): string | undefined {
  * Which operators' hits go first among a frame's hits (consumerOperators): `consumer` (round 39), an operator with a hit
  * there that consumes an infliction; `forced`, one with a hit that forces a reaction (KitHit.applies forcedReaction);
  * `forced-consumer` and `consumer-forced`, both in two tiers, the first named first. Round 41 measured the others as
- * variants (docs/tried/).
+ * variants: each worse on the development logs, none better on the hold-outs
+ * (docs/tried/2026-12-04-first-in-frame-forced.diff, 2026-12-04-first-in-frame-consumer-forced.diff).
  */
 export const FIRST_IN_FRAME: "consumer" | "forced" | "forced-consumer" | "consumer-forced" = "consumer";
 
