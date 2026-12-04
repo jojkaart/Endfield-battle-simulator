@@ -334,3 +334,8 @@ Suggestions declined for good, with why: a later round doesn't rebuild them.
   operatorBias, drop the inference, and name the moved `bias operator` keys of the several-targets fights in the
   journal (describing keys: no verdict moves, but the hold-outs' bias aggregate does). Needs packages/logs/src/bias.ts,
   tests/bias.test.ts, snapshots:update.
+  Closed by worktree-agent-ab91046869675014d (round 45 operator bias), d72417c: the mark is right (every part of a
+  landing counted again carries the landing's own target, so the key inference saw none of them and left out
+  distinct landings sharing a key: 9c6e 51.23 s, Arcane's attack4 projectiles on targets 3 and 4); operatorBias reads
+  `p.twin`; measure: targets group mean −0.51 → −0.95%, mean |bias| 1.88 → 1.49%, beyond ±2% 10 → 8; Lifeng −1.47 →
+  −2.63% (f574), Ardelia +1.33 → +0.85%, Chen Qianyu −1.23 → −1.00%; the hold-outs' aggregate unchanged.
