@@ -174,7 +174,17 @@ a target of the assignment spans is kept (targets.ts
 leave them out (round 39, 9c6e). There a hit's per-target facts are
 its own target's, statuses and consumption both (LandedHit.otherTargets,
 enginecheck.ts atItsTarget); a loss there names the assignment's error
-first (round 41: e2db's third target at 32.60 s).
+first (round 41: e2db's third target at 32.60 s). An operator's
+consistent error on the hits it matches is its signed bias
+(packages/logs bias.ts: counted ÷ logged − 1 per operator-fight, a crit
+the log doesn't give, a capped kill and a several-targets twin left
+out): docs/accuracy.md's By operator Bias columns (the describing key
+`bias operator <id>`, never in a hold-out's entry), measure's "Operator
+bias" lines (the hold-outs one aggregate) and `node
+scripts/probes/bias/operator-bias.ts --fights [--operator <op>] [ids…]`
+per skill kind and fight (`--from scratch/bias/rows.jsonl` re-prints
+without replaying); a kit change for a bias names the kind it moves
+(round 43: the burst-made weapon debuffs, Arcane's status kind).
 
 Tests: `npm test` is the default suite; `npm run test:logs` (`tests/slow/`:
 pending logs, negative control, single tests of tens of seconds) and
@@ -563,7 +573,12 @@ A kit's own hit-stop (a BuffData TimeDilationAction on the hitter and/or
 its target) is a `timeDilation` trigger action naming the buff (clock.ts
 dilateClocks; Typhoeus's 5th arrow). A trigger on a hit acts before
 another hit of the same skill on the same frame lands, unless it uses
-`afterHits` with `delay: 0`.
+`afterHits` with `delay: 0`. A trigger on the wielder's Arts Burst
+(abilityEvent 127, `on: burst`) that buffs or debuffs acts before that
+burst's damage (`beforeDamage`; round 43: wpn_funnel_0008, 0016, 0019,
+0020, the bursting hit reads with it); a new one without it says why in
+its note (wpn_funnel_0014, wpn_lance_0017, 0018 left as they were: no
+log decides them).
 
 A stage buff no table links to its stage (Tower 25's) is a
 stageRules.ts `STAGE_TEAM_BUFFS` entry (buff id → stage prefix and the
