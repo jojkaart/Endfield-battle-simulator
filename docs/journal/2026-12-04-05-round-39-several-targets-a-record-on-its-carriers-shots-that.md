@@ -45,7 +45,11 @@ shielded targets (6339 29.26 s, Laevatain's combo `if` on T5) and Si's Inksoul r
 - The fractional arrows: 9c6e 53.47 s and 543f 43.17 s still have 7 Signs.
 - Lead 4 (aff7/e2db's assignment search): no time.
 
-**Scoreboard.** (filled from snapshots:update after merging main)
+**Scoreboard** (snapshots:update after merging main, docs/accuracy.md): development plain 86.1 → 86.5%, mismatch
+3.3 → 3.1%, mean |damage error| 1.0 → 0.9% (5 better, 3 worse by one plain or 0.1%); hold-outs |damage error| 3.6 →
+3.5%, within 5% 24 → 25 (2 better, 0 worse); several targets plain 81.3 → 84.5%, mismatch 8.0 → 6.6%, |damage error|
+4.1 → 3.7% (7b54 better, 9c6e mixed: an offset undone), replay-only 3.00 → 2.42%; all but the hold-outs 1.3 → 1.2%.
+Verified and earlier rows unchanged but 0c14 (+1 plain).
 
 **Probe.** scripts/probes/order/flip-batches.ts re-run over the development logs at 5b4c36a (before the order rule),
 its first run with unpinned frames: 439 frames, the ID order better at 36, the other at 26; flip-rules: consumer first

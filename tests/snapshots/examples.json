@@ -543,14 +543,14 @@
    "chr_0035_liino": 279534.514,
    "chr_0004_pelica": 612836.545
   },
-  "digest": "ccc13f0b0f28",
+  "digest": "f6477dc04b97",
   "windows": [
    "9e12e86809fc",
-   "7a3e02863c11",
+   "59ae2cdacfcc",
    "5f102b667031",
-   "c5872d189c5c",
+   "dfc9bba71ab8",
    "509b93a50c7b",
-   "ed989047784a",
+   "8c6fd8072f14",
    "c5a8ee02011e"
   ]
  },
@@ -564,12 +564,12 @@
    "chr_0035_liino": 281079.421,
    "chr_0004_pelica": 718406.324
   },
-  "digest": "116933fe5064",
+  "digest": "009bde0553a2",
   "windows": [
    "3fd9c21ae3af",
    "da9b0318932f",
-   "6a883e2419ef",
-   "0caf67c304fb",
+   "1a5bb08e1b47",
+   "df05e2a23117",
    "63727faad346",
    "84ffd1e8ed67"
   ]
@@ -582,12 +582,12 @@
    "chr_0034_typhoea": 1038894.645,
    "chr_0013_aglina": 60719.028
   },
-  "digest": "d43699220386",
+  "digest": "92951c0d0ccf",
   "windows": [
-   "3562514e4cae",
+   "23c26c0aeff1",
    "f6ab45a7d474",
    "b8f33686bf18",
-   "4ce20974fd76",
+   "64a50eb09d27",
    "a9cdf118af14",
    "02ebec17934b"
   ]
