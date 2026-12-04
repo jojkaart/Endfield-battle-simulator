@@ -67,6 +67,19 @@ export type StageFactorFixture = Pick<LogFixture, "stageFactors"> & Partial<Pick
 
 const expanded = new WeakMap<readonly (StageFactor | StageSkillEntry)[], readonly StageFactor[]>();
 
+/** A skill entry (no `factor`: the data's windows give them) or a window as written (round 40, the round-39-stages report point 3). */
+function isSkillEntry(w: StageFactor | StageSkillEntry): w is StageSkillEntry {
+  return !("factor" in w);
+}
+
+/**
+ * A fixture's skill entries as written (StageSkillEntry: the boss's enrage cast and the enraged shield's end, ms), for
+ * a check of the entry itself against the replay; every window reader takes stageFactorsOf or stageFactorAt.
+ */
+export function stageSkillEntries(fx: Pick<LogFixture, "stageFactors">): readonly StageSkillEntry[] {
+  return (fx.stageFactors ?? []).filter(isSkillEntry);
+}
+
 /**
  * A fixture's stage factor windows, each skill entry (StageSkillEntry: a boss's enrage cast, round 39) expanded into
  * its enemy's windows (EnemyData.enrage, engine stage.ts enrageWindows) in the data of the fixture's game version:
@@ -80,8 +93,8 @@ export function stageFactorsOf(fx: StageFactorFixture): readonly StageFactor[] {
   if (done) return done;
   const out: StageFactor[] = [];
   for (const w of entries) {
-    if (w.skill === undefined || w.part !== undefined) {
-      out.push(w as StageFactor);
+    if (!isSkillEntry(w)) {
+      out.push(w);
       continue;
     }
     if (!fx.enemy || !fx.provenance) throw new Error(`${fx.id ?? "a fixture"}: a stageFactors entry names the skill ${w.skill}, which needs the fixture's enemy and game version`);

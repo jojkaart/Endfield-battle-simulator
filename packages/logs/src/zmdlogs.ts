@@ -197,9 +197,6 @@ export interface StageSkillEntry {
   readonly to: number;
   readonly skill: string;
   readonly why: string;
-  readonly factor?: undefined;
-  readonly endsAtBreak?: undefined;
-  readonly part?: undefined;
 }
 
 /** Build fields a fixture sets over an exported build (LogFixture.buildOverrides): `weapon` only the fields it changes. */
