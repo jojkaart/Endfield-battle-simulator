@@ -30,7 +30,7 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { pruneUnused } from "./prune-unused.ts";
-import { FAMILY_DIRS, withFamilyMembers } from "./lead-files.ts";
+import { FAMILIES_FILE, FAMILY_DIRS, withFamilyMembers } from "./lead-files.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -337,14 +337,15 @@ function main(argv: readonly string[]): number {
     }
   }
   say(`split-module: citations of moved names rewritten in ${cited} file(s); now npx tsc --noEmit, npm run lint:changed, node scripts/check-links.ts, and a measure --base HEAD that moves no log`);
-  // The families (round 32, the round-33-typhoeus report point 3): the new files join their source's in lead-files.ts.
-  const leadFilesPath = join(ROOT, "scripts/lead-files.ts");
+  // The families (round 32, the round-33-typhoeus report point 3): the new files join their source's, in
+  // docs/lead-families.json since round 36 (the round-35-friction-b report point 2: a split edits no script).
+  const leadFilesPath = join(ROOT, FAMILIES_FILE);
   const news = written.map(([p]) => relative(ROOT, p)).filter((p) => p !== relative(ROOT, sourcePath));
   const families = withFamilyMembers(readFileSync(leadFilesPath, "utf8"), relative(ROOT, sourcePath), news);
   if (families !== null) {
     writeFileSync(leadFilesPath, families);
-    say(`split-module: ${news.join(", ")} added to the families of ${relative(ROOT, sourcePath)} in scripts/lead-files.ts`);
-  } else if (FAMILY_DIRS.some((d) => relative(ROOT, dir) === d)) say(`split-module: ${relative(ROOT, sourcePath)} is in no family of scripts/lead-files.ts: put ${news.join(", ")} in one (or NO_FAMILY with why; tests/lead-files.test.ts checks)`);
+    say(`split-module: ${news.join(", ")} added to the families of ${relative(ROOT, sourcePath)} in ${FAMILIES_FILE}`);
+  } else if (FAMILY_DIRS.some((d) => relative(ROOT, dir) === d)) say(`split-module: ${relative(ROOT, sourcePath)} is in no family of ${FAMILIES_FILE}: put ${news.join(", ")} in one (or noFamily with why; tests/lead-files.test.ts checks)`);
   return 0;
 }
 

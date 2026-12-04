@@ -29,14 +29,16 @@ describe("lead-files", () => {
   // Round 32 (the round-33-typhoeus report point 3): ultimateevent.ts, split from castassembly.ts, sat in no family.
   it("puts every file of the family directories in a family or in NO_FAMILY with why", () => {
     const listed = new Set([...Object.values(FAMILIES).flat(), ...Object.keys(NO_FAMILY)]);
-    for (const dir of FAMILY_DIRS) for (const f of readdirSync(join(ROOT, dir)).filter((x) => x.endsWith(".ts"))) expect(listed.has(`${dir}/${f}`), `${dir}/${f}: add it to a family of scripts/lead-files.ts (or NO_FAMILY with why)`).toBe(true);
+    for (const dir of FAMILY_DIRS) for (const f of readdirSync(join(ROOT, dir)).filter((x) => x.endsWith(".ts"))) expect(listed.has(`${dir}/${f}`), `${dir}/${f}: add it to a family of docs/lead-families.json (or noFamily with why)`).toBe(true);
     expect(FAMILIES["placement"]).toContain("packages/logs/src/ultimateevent.ts");
   });
 
   it("adds a split's new files to the families of its source (split-module.ts)", () => {
-    const text = `export const FAMILIES = {\n  a: ["x/one.ts", "x/two.ts"],\n  b: ["x/two.ts"],\n  c: ["x/three.ts"],\n};`;
-    expect(withFamilyMembers(text, "x/two.ts", ["x/new.ts"])).toBe(`export const FAMILIES = {\n  a: ["x/one.ts", "x/two.ts", "x/new.ts"],\n  b: ["x/two.ts", "x/new.ts"],\n  c: ["x/three.ts"],\n};`);
-    expect(withFamilyMembers(text, "x/none.ts", ["x/new.ts"])).toBeNull();
+    const data = { about: "", notes: { a: "why" }, families: { a: ["x/one.ts", "x/two.ts"], b: ["x/two.ts"], c: ["x/three.ts"] }, noFamily: {} };
+    const out = withFamilyMembers(JSON.stringify(data, null, 2), "x/two.ts", ["x/new.ts"]);
+    expect(out && JSON.parse(out)).toEqual({ ...data, families: { a: ["x/one.ts", "x/two.ts", "x/new.ts"], b: ["x/two.ts", "x/new.ts"], c: ["x/three.ts"] } });
+    expect(out?.split("\n")).toContain('      "x/new.ts"');
+    expect(withFamilyMembers(JSON.stringify(data), "x/none.ts", ["x/new.ts"])).toBeNull();
   });
 
   // Round 19 (the break follow-ups report point 1): a lead whose earlier fixes touched two agents' files is SHARED.
