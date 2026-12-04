@@ -2,14 +2,13 @@
 // refresh, scales).
 
 // The logic is @efsim/logs' (reports.ts and the modules it calls); this module checks the arguments and calls it.
-// Since round 25 a new view is a module of its own under zmdlogs/ (zmdlogs/subcommand.ts: its usage lines, options,
-// whether it replays, its run; listed in zmdlogs/index.ts): this module places their usage, lists them as its
-// subcommands (cli.ts parses a view with the shared options and its own) and hands them the arguments. The views
-// below are still branches here; each moves there on its own.
+// Every view is a module of its own under zmdlogs/ (zmdlogs/subcommand.ts: its usage lines, options, whether it
+// replays, its run; listed in zmdlogs/index.ts; since round 40, the backlog-after-round-36 point 1, none is a branch
+// here): this module places their usage, lists them as its subcommands (cli.ts parses a view with the shared options
+// and its own), reads what every view reads (--assume, --operator, the selection, the test lock) and hands them the
+// arguments. A new view: a module there.
 
-import {
-  operatorNamed,
-} from "@efsim/logs";
+import { operatorNamed } from "@efsim/logs";
 import { withCurveReading } from "@efsim/engine";
 import { parseAssume } from "../assume.ts";
 import { command, CommandDone } from "../command.ts";
@@ -21,8 +20,9 @@ import { sharedOptions } from "./zmdlogs/subcommand.ts";
  * The subcommands that replay the kits (logBuffReplay), so `--assume <id>=<reading>` changes what they show; every one
  * takes it (holds-and-placement report point 2: holds, ramp, bursts, stops and differences didn't, and each needed a
  * code edit the moment after a measure). The others read the log or the placement only and refuse it. A new
- * subcommand goes in one of the two (tests/zmdlogs-cli.test.ts checks every subcommand of the usage is in one). A
- * view moved into a module keeps its name here, so the lists print in the same order (a Set keeps the first place).
+ * subcommand goes in one of the two (tests/zmdlogs-cli.test.ts checks every subcommand of the usage is in one): its
+ * module's `replaying` puts it there. The names written here are the views moved from this module's branches, kept
+ * so the lists print in the same order (a Set keeps the first place).
  */
 export const REPLAYING = new Set(["hits", "check", "timing", "bursts", "statuses", "fit-build", "offsets", "replay", "stops", "totals", "stagger", "differences", "groups", "assumed", "boundaries", "clock", "ramp", "clocks", "worldtime", "away", "stack", "followups", ...SUBCOMMANDS.filter((s) => s.replaying).map((s) => s.name)]);
 export const NOT_REPLAYING = new Set(["list", "which", "screen", "import", "refresh", "reactions", "placement", "scales", "find-scales", "casts", "instances", "census", "lanes", "ends", "control", "cadence", ...SUBCOMMANDS.filter((s) => !s.replaying).map((s) => s.name)]);
@@ -51,26 +51,19 @@ refuse it. Their --operator takes ids or names, --from / --to seconds.
 Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own (with --json, JSON lines only; add
 2>/dev/null where a tool shows both streams together). efsim zmdlogs <view> --help prints that view's lines.
 `,
+  // What this module reads for every view, and the options modules read without declaring them (--steps, --why,
+  // --dropped, --event): node scripts/zmdlogs-move.ts --options lists a view's.
   options: sharedOptions({
-
     operator: { type: "string", multiple: true, default: [] },
     workers: { type: "string" },
-
-
     steps: { type: "string" },
     assume: { type: "string", multiple: true, default: [] },
-
-
-
     all: { type: "boolean", default: false },
     event: { type: "string" },
     "fixtures-from": { type: "string" },
     "no-cache": { type: "boolean", default: false },
-
     why: { type: "string" },
-
     dropped: { type: "boolean", default: false },
-
   }, SUBCOMMANDS),
   // Each module's own options join the parse of its view alone (cli.ts; round 35).
   subcommands: SUBCOMMANDS,
@@ -95,10 +88,8 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     // A subcommand of its own module (zmdlogs/): its run with what every view reads.
     const own = SUBCOMMANDS.find((s) => s.name === sub);
     if (own) return own.run({ values: values as Record<string, unknown>, args: args.slice(1), data, assume, operators, selection, workers: values.workers, cache: !values["no-cache"], progress, usage: ctx.usage });
-
-    // The run's last refusal: an unknown view, and each view below given too few arguments (round 40: each view its
-    // own branch, so the move tool takes each).
-    const refusal = `zmdlogs takes import <battle id>, check <file>, reactions <file>, refresh <file>, scales <file> <op> or find-scales <file> <op>\n\n${ctx.usage}`;
-    throw new Error(refusal);
+    // No view or an unknown one: the refusal scales, find-scales, refresh, reactions, check and import repeat for too
+    // few arguments (each module's `refusal`; the text the run's last branch printed before round 40).
+    throw new Error(`zmdlogs takes import <battle id>, check <file>, reactions <file>, refresh <file>, scales <file> <op> or find-scales <file> <op>\n\n${ctx.usage}`);
   },
 });

@@ -5,8 +5,8 @@
 // their usage, lists them as its Command.subcommands (cli.ts parses a view's arguments with zmdlogs' shared options
 // and that view's own: since round 35, the backlog-after-round-34 point 1, two views may give one name two types;
 // one declared unlike zmdlogs' shared option of that name throws when the CLI loads) and hands them the arguments.
-// The older views are still branches of zmdlogs.ts; each moves here on its own, its usage and output the same
-// (tests/zmdlogs-cli.test.ts).
+// Since round 40 (the backlog-after-round-36 point 1) every view lives here: the older ones moved by
+// scripts/zmdlogs-move.ts, their usage and output the same (tests/zmdlogs-cli.test.ts).
 
 import type { ParseArgsOptionsConfig } from "node:util";
 import type { GameData } from "@efsim/engine";

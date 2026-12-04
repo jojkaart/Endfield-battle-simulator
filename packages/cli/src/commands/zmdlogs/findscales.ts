@@ -11,8 +11,7 @@ const findScales = subcommand({
   options: {  },
   run: ({ args, data, usage }) => {
     const [arg, op] = args;
-    // The run's last refusal: an unknown view, and each view below given too few arguments (round 40: each view its
-    // own branch, so the move tool takes each).
+    // zmdlogs' refusal of an unknown view, for too few arguments (the text the run's last branch printed before round 40).
     const refusal = `zmdlogs takes import <battle id>, check <file>, reactions <file>, refresh <file>, scales <file> <op> or find-scales <file> <op>\n\n${usage}`;
     if (!arg || !op) throw new Error(refusal);
     const fx = readDevFixture(arg);

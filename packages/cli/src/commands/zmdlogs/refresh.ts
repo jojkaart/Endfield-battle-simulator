@@ -16,8 +16,7 @@ const refresh = subcommand({
   options: { detail: { type: "string" } },
   run: async ({ values, args, usage }) => {
     const [arg] = args;
-    // The run's last refusal: an unknown view, and each view below given too few arguments (round 40: each view its
-    // own branch, so the move tool takes each).
+    // zmdlogs' refusal of an unknown view, for too few arguments (the text the run's last branch printed before round 40).
     const refusal = `zmdlogs takes import <battle id>, check <file>, reactions <file>, refresh <file>, scales <file> <op> or find-scales <file> <op>\n\n${usage}`;
     if (args.length !== 1 || !arg) throw new Error(refusal);
     const r = await refreshFromDetail(arg, values.detail !== undefined ? { detailFile: values.detail } : {});

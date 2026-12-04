@@ -21,8 +21,7 @@ const importView = subcommand({
   options: { detail: { type: "string" }, dir: { type: "string", multiple: true, default: [] }, "enemy-level": { type: "string" }, "export-file": { type: "string" }, "no-offsets": { type: "boolean", default: false }, note: { type: "string", multiple: true, default: [] } },
   run: async ({ values, args, data, usage }) => {
     const [arg] = args;
-    // The run's last refusal: an unknown view, and each view below given too few arguments (round 40: each view its
-    // own branch, so the move tool takes each).
+    // zmdlogs' refusal of an unknown view, for too few arguments (the text the run's last branch printed before round 40).
     const refusal = `zmdlogs takes import <battle id>, check <file>, reactions <file>, refresh <file>, scales <file> <op> or find-scales <file> <op>\n\n${usage}`;
     // Round 27 (the 1.7 log refresh report point 5): the cached detail and export first (screen leaves them), each
     // fetched once otherwise; a single-target log into fixtures/pending/ (`--dir verified`: fixtures/).
