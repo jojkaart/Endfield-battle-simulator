@@ -504,7 +504,26 @@ export function limitAdvice(who: string, waitMs: number, runMs: number): string 
 /** One line on a ticket for the others: "<worktree> (<kind>: <command>)". */
 export function describeTicket(t: Ticket): string {
   const cmd = t.command.length > 70 ? `${t.command.slice(0, 67)}…` : t.command;
-  return `${t.worktree} (${t.kind}${t.exclusive ? ", exclusive" : ""}: ${cmd})`;
+  const commits = measuredCommits(t.command);
+  return `${t.worktree} (${t.kind}${t.exclusive ? ", exclusive" : ""}: ${cmd}${commits ? `; ${commits}` : ""})`;
+}
+
+/**
+ * A measure ticket's commits, which its command line names past describeTicket's cut (round 36, the round-38-stages
+ * report point 2: two stacked measures of one worktree waited 26 and 71 minutes, and --status didn't say which commits
+ * each would measure): "measures <code> against <base>", or null for another job.
+ */
+export function measuredCommits(command: string): string | null {
+  if (!/\bmeasure\.ts\b/.test(command)) return null;
+  const words = command.split(/\s+/);
+  const arg = (name: string) => {
+    const i = words.indexOf(`--${name}`);
+    return i < 0 ? undefined : words[i + 1];
+  };
+  const code = arg("at") ?? arg("snapshot");
+  if (!code) return null;
+  const base = arg("base");
+  return `measures ${code.slice(0, 9)}${base ? ` against ${base.slice(0, 9)}` : ""}${words.includes("--split") ? ` (--split ${arg("split") ?? ""})` : ""}`;
 }
 
 /**

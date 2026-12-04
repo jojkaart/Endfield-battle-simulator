@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { claimSlot, estimateWait, lockChain, OVERRUN_MIN_MS, overrunning, expectedMs, FAIR_MS, historyReport, jobLabel, limitAdvice, mayGo, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, queueTotalLines, runSchedule, SINGLE_SLOTS, statusLines, waitingFor, waitOverlaps, type LockKind, type Ticket } from "../scripts/testlock.ts";
+import { claimSlot, describeTicket, estimateWait, lockChain, measuredCommits, OVERRUN_MIN_MS, overrunning, expectedMs, FAIR_MS, historyReport, jobLabel, limitAdvice, mayGo, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, queueTotalLines, runSchedule, SINGLE_SLOTS, statusLines, waitingFor, waitOverlaps, type LockKind, type Ticket } from "../scripts/testlock.ts";
 import { batchWarning } from "../scripts/with-lock.ts";
 
 const MIN = 60_000;
@@ -249,5 +249,17 @@ describe("the queue as a whole", () => {
     expect(line).toContain("This worktree has 2 tickets queued");
     expect(queueTotalLines(ts, { waitMs: 0, runMs: 60_000 }, "other")[0]).not.toContain("This worktree");
     expect(queueTotalLines(ts, null, "me")).toEqual([]);
+  });
+});
+
+// Round 36 (the round-38-stages report point 2): a measure ticket names its commits past the command's cut.
+describe("a measure ticket's commits in --status", () => {
+  it("names the measured code and its base, and nothing for another job", () => {
+    const command = "node scripts/measure.ts --workers 3 --hits --several-targets --snapshot 09b52f9aa11 --base aedadec0123";
+    expect(measuredCommits(command)).toBe("measures 09b52f9aa against aedadec01");
+    expect(measuredCommits("node scripts/measure.ts --at 778220abcd --split commits")).toBe("measures 778220abc (--split commits)");
+    expect(measuredCommits("npx vitest run")).toBeNull();
+    const t: Ticket = { pid: 1, boot: "b", kind: "job", worktree: "agent-x", command, arrival: 0 };
+    expect(describeTicket(t)).toMatch(/…; measures 09b52f9aa against aedadec01\)$/);
   });
 });
