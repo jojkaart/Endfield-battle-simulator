@@ -125,6 +125,10 @@
       "buff_eny_0051_rodin_*",
       "buff_eny_0128_babyents_*",
       "buff_cc_eny_0128_babyents_*"
+    ],
+    "GameplayConfig": [
+      "GameplayTagPredefineTable",
+      "ForbidByGameplayTagTable"
     ]
   }
 }
