@@ -26,7 +26,10 @@ fix the ones the data explains, and leave log reconstruction alone.
 - **replayCast, an unreached jump** (drivers.ts): the JUMPDROP check now reads the cast's jumps in frame order and
   leaves out one in the part an earlier kept jump skips. c779's four Wulfgard battle skills on a Combusted enemy
   (31 → 118 past the plain path's 117 → 247, its extra shot logged) dropped that jump, and with it the cast's
-  unpinned hits past frame 247. Measured: MEASURE2.
+  unpinned hits past frame 247. Measured (scratch/measure/2026-12-04T17-17-09 against 7a4a1cb): no log's verdicts
+  moved; the JUMPDROP records and the gates' "after a dropped jump" flag go. Measure's time gates at this code:
+  development lock basic 1289/9071 early, battle 24/725, combo 21/1153, ultimate 0/355; cooldown 33/1048; combo
+  window shut 121/1215 (the hold-outs one aggregate line).
 
 **Tried and dropped.** A detached hit launched before a kit jump (castBound) doesn't contradict it
 (docs/tried/2026-12-04-detached-hit-keeps-jump.diff): f879's Laevatain battle skill kept its 37 → 215 jump (her burn
@@ -36,7 +39,8 @@ hold-out worse (plain 75.9 → 75.7%).
 **Decisions.** No kit timing changed: none of the leads has a data mechanism that fits every case yet (Laevatain's 12
 frames equal her combo's slow-down hold, but Arcane's, Perlica's and Typhoeus's combos release at the kit's lock).
 The simulation never runs replayCast's checks, so the drivers.ts change moves only the log check; the owner's team's
-examples still play (`npm run smoke`); team-ab: TEAMAB.
+examples still play (`npm run smoke` passed); team-ab against 7a4a1cb: every team's own fight the same
+(identity), no team moved.
 
 **Problems.** gatesview reads the replay's state at frames, so a jump the previous cast takes only after the next
 press isn't foreseen (a lock read too long there); the shared lock's queue (two measures and smoke behind other

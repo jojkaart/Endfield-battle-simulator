@@ -130,13 +130,18 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    1–4, Twilight's ult_attack1–4: the chain goes on, dontInterruptCombo). 12 frames is her combo's own slow-down hold
    (18 frames at 0.01: 11.8 world frames, `efsim kit Laevatain`), but other combos don't show theirs: Arcane (lock 23,
    gaps from 26), Perlica (45, gaps 45–49), Typhoeus (57, gaps 52–57) press at the lock; Wulfgard (30: gaps 21–27,
-   hold 11.8), Ardelia (40: 34–40, hold 15.8) and Si (35: 23–38, hold 15.8) before it. Candidates: the caster's own
-   clock through its combo's slow-down (the hold modules, clock.ts), the combo's placement where its hit is
-   conditional (Laevatain's lands only on Combustion or Corrosion: without it the combo is placed from its event,
-   whose lag is +0.37 s raw, +0.04 s world, `casts --event-lags`), the game reading the exclusive frame on another
-   clock. A simulated Laevatain loses up to 0.4 s per combo if the game's is right. Next: the pairs whose combo hit
-   is logged (pinned) against those placed from the event (`zmdlogs gates <fixture> --operator
-   Laevatain` names each pair).
+   hold 11.8), Ardelia (40: 34–40, hold 15.8) and Si (35: 23–38, hold 15.8) before it. **Ruled out:** the combo's
+   placement from its event: every one of the 47 combos followed by a basic attack in ten of her logs (012a, 1a77,
+   458b, 9c0b, c83c, db87, f00d, 8056, e989, f879) has its hit logged, so its start is the hit less frame 41 (her
+   combo_skill_start buff, made at frame 20, deals it 0.70 s later); the lock is 16 frames after that hit in the
+   kit, the basic attack 4 frames after it at the mode, whichever clock the combo's own frames run on.
+   **Candidates:** the game reading the exclusive frame on another clock (the combo's own slow-down, frames 0–18 at
+   0.01, counted in the caster's frames: 57 − 11.8 = 45); the combo's hit-stop (buff_chr_0016_laevat_combo_skill_hitstop,
+   a HitStopAction on the target at its frames 25–28, 0.2 s) read by the engine on her clock; the chain input
+   (dontInterruptCombo: the basic attack after her combo goes on with the chain, attack 4 or Twilight's) released by
+   another rule. A simulated Laevatain loses up to 0.4 s per combo if the game's is right. Next: `zmdlogs replay
+   <fixture> --trace-buff` / `holds --steps` around one pair (012a 57.47 s) for any hold of her clock between the hit
+   and the lock.
 2. **Si's Final Stroke (normal_skill_2) lets her act within its window 9–38, which lists no skill** (an empty
    allowedSkillIdList; Purrchena's Finisher has one too, frames 37–56): 7 basic attacks logged 3–20 frames after it
    and 5 battle skills 31–39 frames after it, against its exclusive frame 45. The engine reads an empty list as
