@@ -71,7 +71,7 @@ describe("the answer cache", () => {
     const now = blobId(readFileSync(new URL("../scripts/measure-worker.ts", import.meta.url)));
     expect(
       now,
-      `scripts/measure-worker.ts changed: bump ANSWER_FORMAT (now ${ANSWER_FORMAT}) in scripts/measure-format.ts if every kind's answer is computed differently (the verdicts, an extra's meaning); only one job kind's (${Object.entries(JOB_FORMATS).map(([k, v]) => `${k} ${v}`).join(", ")}): bump its JOB_FORMATS entry alone; a new describing extra or a comment needs no bump (kept answers lack it, as an older commit's code would). Then set WORKER_BLOB to "${now}".`,
+      `scripts/measure-worker.ts changed: bump ANSWER_FORMAT (now ${ANSWER_FORMAT}) in scripts/measure-format.ts if every kind's answer is computed differently (the verdicts, an extra's meaning); only one job kind's (${Object.entries(JOB_FORMATS).map(([k, v]) => `${k} ${v}`).join(", ")}): bump its JOB_FORMATS entry alone; a new describing extra or a comment needs no bump (kept answers lack it, as an older commit's code would: a new extra adds its name to measure-worker.ts WORKER_EXTRAS, so measure.ts predatesLines counts the kept answers without it). Then set WORKER_BLOB to "${now}".`,
     ).toBe(WORKER_BLOB);
   });
 

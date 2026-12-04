@@ -58,7 +58,14 @@
 //                       12, 16 and 32 replayed all 129 logs each, though only the logs with a tail kept by `rounds`
 //                       could move). A log without that record (an answer kept from before it) is measured. The
 //                       constant must act only through those decisions: one read elsewhere is under-measured, so the
-//                       run's first line says what it restricted
+//                       run's first line says what it restricted. `ORDER:meets` and `ORDER:tiered` (round 42, the
+//                       round-41-several-targets report point 5: an order rule's variants replayed every log for over
+//                       an hour of lock): the logs with a frame where two operators' acting landings meet that neither
+//                       the log's ms nor the bars order (scripts/order-meets.ts: flip-batches.ts' candidate frames; most
+//                       logs have one), and of those the frames where a landing consumes an infliction or forces a
+//                       reaction, the only ones a FIRST_IN_FRAME variant reorders: `--variant
+//                       packages/engine/src/timeline/schedule.ts:FIRST_IN_FRAME='"forced"' --only-decided ORDER:tiered`
+//                       (a log whose plain answer predates the counts is measured)
 //   --plain-from <dir>  with --variant: take the plain tree from an earlier --variant run's <dir>/plain.json instead of
 //                       measuring it again, where its code (the git trees of packages/, scripts/, fixtures/), --assume
 //                       readings, logs and --hits match; else it is measured again and the summary says why (round 23,
@@ -615,6 +622,9 @@ async function main(argv: string[]): Promise<number> {
   // The assumptions each log's run read, per slot (MeasureAnswer.read; round 30): a variant of readings alone replays
   // only the logs whose plain run read one of them.
   const readBy = new Map<string, Map<string, readonly string[]>>();
+  // The describing extras each log's answer's worker computed, per slot (MeasureAnswer.extras; round 42, the
+  // backlog-after-round-40 point 2): null for an answer from a worker before round 42 (predatesLines).
+  const extrasBy = new Map<string, Map<string, readonly string[] | null>>();
   // Each slot's tree, readings and label, for the --hits pass on its moved logs (hitsPass).
   const slotSource = new Map<string, { readonly t: string; readonly label: string; readonly readings: Readonly<Record<string, string>>; readonly measured: Set<string> }>();
   // A log's job on a tree: a log new since that commit (an import on this branch) is read from the measured tree's copy.
@@ -646,6 +656,8 @@ async function main(argv: string[]): Promise<number> {
     holdsSigBy.set(slot, held);
     const reads = readBy.get(slot) ?? new Map<string, readonly string[]>();
     readBy.set(slot, reads);
+    const extras = extrasBy.get(slot) ?? new Map<string, readonly string[] | null>();
+    extrasBy.set(slot, extras);
     const measured = new Set([...(slotSource.get(slot)?.measured ?? [])]);
     slotSource.set(slot, { t, label, readings, measured });
     const start = performance.now();
@@ -675,6 +687,7 @@ async function main(argv: string[]): Promise<number> {
       if (a.rolls) rolled.set(a.key, a.rolls);
       if (a.holdsSig) held.set(a.key, a.holdsSig);
       if (a.read) reads.set(a.key, a.read);
+      extras.set(a.key, a.extras ?? null);
       if (a.threw?.length) threw.set(a.key, a.threw);
       say(`[${got.size}/${which.length}] ${label}${isHoldout(a.key) ? "a hold-out log" : `${a.key} ${a.seconds.toFixed(1)} s`}`);
     }, readings, cacheOf(t, readings));
@@ -829,10 +842,12 @@ async function main(argv: string[]): Promise<number> {
     if (onlyDecided.length && !readingReach) {
       await plainOnce();
       const slotPlain = `${tree}#plain`;
-      const reached = order.filter((k) => decidedIn(decisionsBy.get(slotPlain)?.get(k), detailsBy.get(slotPlain)?.get(k), onlyDecided));
+      // ORDER:meets is a count a worker from round 42 on records (WORKER_EXTRAS orderMeets): an older answer's log is measured.
+      const meetsUnknown = (k: string) => onlyDecided.some((w) => w.startsWith("ORDER:")) && !extrasBy.get(slotPlain)?.get(k)?.includes("orderMeets");
+      const reached = order.filter((k) => decidedIn(decisionsBy.get(slotPlain)?.get(k), detailsBy.get(slotPlain)?.get(k), onlyDecided) || meetsUnknown(k));
       decidedReach = true;
       which = which.filter((k) => reached.includes(k));
-      say(`measure: ${label}${decidedReachLine(onlyDecided, order.length, which.length, which.filter(isHoldout).length, order.filter((k) => !detailsBy.get(slotPlain)?.has(k)).length)}`);
+      say(`measure: ${label}${decidedReachLine(onlyDecided, order.length, which.length, which.filter(isHoldout).length, order.filter((k) => !detailsBy.get(slotPlain)?.has(k) || meetsUnknown(k)).length)}`);
     }
     const slot = `${tree}#${vi}`;
     const measured = await measureTree(variantTree(v.sets, vi, v.patch), label, which, v.readings, slot);
@@ -843,7 +858,7 @@ async function main(argv: string[]): Promise<number> {
         measured.set(k, plainGot.get(k) as Entry);
         // Its --hits rows, when asked for, from the variant's own tree (the same replay: it can't differ there).
         slotSource.get(slot)?.measured.add(k);
-        for (const m of [perHit, hitRows, holdRows, partRowsBy, sharesBy, decisionsBy, detailsBy, threwBy, rollsBy, holdsSigBy, readBy] as Map<string, Map<string, unknown>>[]) {
+        for (const m of [perHit, hitRows, holdRows, partRowsBy, sharesBy, decisionsBy, detailsBy, threwBy, rollsBy, holdsSigBy, readBy, extrasBy] as Map<string, Map<string, unknown>>[]) {
           const x = m.get(plainSlot)?.get(k);
           if (x !== undefined) m.get(slot)?.set(k, x);
         }
@@ -974,6 +989,8 @@ async function main(argv: string[]): Promise<number> {
       // Against the plain tree for a variant (its own leave-outs), else --base.
       ...leftOutLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), after.split, plain ? sharesBy.get(`${tree}#plain`) : baseTree ? sharesBy.get(baseTree) : undefined, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined),
       ...whiffLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), after.split, baseTree ? sharesBy.get(baseTree) : undefined, baseTree ? `base ${values.base}` : undefined),
+      // Kept answers from a worker before an extra (round 42, the backlog-after-round-40 point 2): counted, not silent.
+      ...predatesLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), extrasBy.get(`${tree}#${vi}`) ?? new Map(), { leaveOuts: Object.keys(v.readings).length > 0 }),
       ...(baseTree ? offsetLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), after.split, sharesBy.get(baseTree) ?? new Map()) : []),
       ...spShortLines((plain ?? before) as Snapshots, after, keys, after.split),
       ...holdDecisionLines,
@@ -1546,6 +1563,24 @@ export function kindLines(after: ReadonlyMap<string, Shares>, split: Split, befo
       out.push(`  ${g}, by ${name} (${a.n} fight(s)): ${ranked.slice(0, KIND_LINES).map(line).join("; ")}`);
     }
   return out;
+}
+
+/**
+ * The kept answers whose worker predates a describing extra a printer reads (round 42, the backlog-after-round-40
+ * point 2: `measure --logs 9d9b --variant fight-opening=damage` printed neither the whiff nor the leave-out line, every
+ * answer kept from before them, and the printers skip a missing field like an empty one): per extra, how many of the
+ * slot's answers lack its field and don't name it in their MeasureAnswer.extras (null: a worker before round 42, which
+ * recorded none), and that `--fresh` measures them again. The whiff verdicts: an answer with shares and no `whiff`;
+ * the leave-outs, only for a run under readings (`leaveOuts`; none under the defaults): an answer of a worker before
+ * round 42 without `leftOut`, which may have computed none or predate them. Counts only (hold-outs among them).
+ */
+export function predatesLines(shares: ReadonlyMap<string, Shares>, extras: ReadonlyMap<string, readonly string[] | null>, opts: { readonly leaveOuts: boolean }): string[] {
+  const named = (k: string, extra: string) => extras.get(k)?.includes(extra) === true;
+  const all = [...extras.keys()];
+  const whiff = all.filter((k) => shares.has(k) && !shares.get(k)?.whiff && !named(k, "whiff")).length;
+  const leftOut = opts.leaveOuts ? all.filter((k) => extras.get(k) === null && !shares.get(k)?.leftOut?.length).length : 0;
+  const line = (n: number, what: string, verb: string) => `${n} of ${all.length} answer(s) ${verb} ${what}, kept from an older measure worker (the answer cache): the line above leaves them out; measure again with --fresh for them`;
+  return [...(whiff ? [line(whiff, "the whiff verdicts (round 40)", "predate")] : []), ...(leftOut ? [line(leftOut, "a record of whether the totals left anything out under these readings (round 40's leave-outs; workers before round 42 record no extras)", "may predate")] : [])];
 }
 
 /** How far (points of a fight's logged total) a development fight's whiff verdict share must move for whiffLines to name it. */
@@ -2395,8 +2430,36 @@ export function explainWorse(logs: readonly { readonly key: string; readonly dir
     if (moves.length) out.push(`    landings: ${kinds.slice(0, 4).join("; ")}${kinds.length > 4 ? `; … ${kinds.length - 4} more kind(s) (--hits' lines)` : ""}`);
     const parts = partChanges([key], partsBefore, partsAfter, 3).summary.slice(1);
     out.push(...parts.map((l) => `  ${l.replace(/^ {2}\S+: /, "  totals: ")}`));
+    out.push(...topPartLines(partsBefore.get(key), partsAfter.get(key)));
   }
   return out;
+}
+
+/**
+ * A worse or mixed log's matched parts that carry its offset (round 42, the backlog-after-round-40 point 1: 9c6e's
+ * damage move was one landing, Typhoeus's 94.32 s burst on T7, counted 115,862 against 89,125 logged, and the digest
+ * named no part, so `zmdlogs totals <fixture> --parts` was a second step per log): the `top` matched parts (PartRow
+ * with its logged hit) by |counted − logged| on the measured side, each with its time, operator, skill and hit,
+ * target, counted and logged, and the other side's counted for the same landing (operator, key and logged hit) beside
+ * it. A side whose rows predate PartRow's logged value (an answer kept from a worker before round 42) says so.
+ */
+export function topPartLines(before: readonly PartRow[] | undefined, after: readonly PartRow[] | undefined, top = 3): string[] {
+  if (!after) return [];
+  const matched = after.filter((r) => r[4] !== null);
+  if (matched.length && matched.every((r) => r[5] === undefined)) return ["    top parts: its --hits answer predates the parts' logged values (a worker before round 42): measure again with --fresh for them, or `zmdlogs totals <fixture> --parts`"];
+  const n = (x: number) => Math.round(x).toLocaleString("en-US");
+  const keyOf = (r: PartRow) => `${r[0]}|${r[1]}|${r[4]}`;
+  const was = new Map((before ?? []).filter((r) => r[4] !== null).map((r) => [keyOf(r), r]));
+  const delta = (r: PartRow) => r[3] - (r[5] ?? 0);
+  const rows = matched.filter((r) => typeof r[5] === "number").sort((a, b) => Math.abs(delta(b)) - Math.abs(delta(a)) || a[2] - b[2]).slice(0, top);
+  if (!rows.length) return [];
+  return [
+    `    top parts by |counted − logged| (the totals' matched landings; zmdlogs totals <fixture> --parts for all):`,
+    ...rows.map((r) => {
+      const b = was.get(keyOf(r));
+      return `      ${((r[4] as number) / 1000).toFixed(2)} s ${r[0]} ${r[1]}${typeof r[6] === "number" ? ` [T${r[6]}]` : ""}: counted ${n(r[3])} vs logged ${n(r[5] as number)} (${delta(r) >= 0 ? "+" : "−"}${n(Math.abs(delta(r)))})${before ? `, before ${b ? n(b[3]) : "no such landing"}` : ""}`;
+    }),
+  ];
 }
 
 /**

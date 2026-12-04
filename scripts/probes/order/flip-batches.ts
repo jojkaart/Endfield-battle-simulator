@@ -14,8 +14,12 @@
 // `same`. Each frame's features: both landings' skills, kit hits, applications, projectile (a `projhit` key) or not,
 // trigger-made, team slots, and the landings that are unpinned.
 // Run (a check per frame, ~10 s each; fixtures on --workers threads, default 3; in the background):
-// node scripts/with-lock.ts --name flip-batches node scripts/probes/order/flip-batches.ts [--ids a,b] [--workers n] > out.jsonl
-// stdout: a JSON line per frame, then a tally line; stderr: progress.
+// node scripts/with-lock.ts --name flip-batches --workers 3 node scripts/probes/order/flip-batches.ts [--ids a,b] --workers 3 > out.jsonl
+// stdout: a JSON line per frame, then a tally line; stderr: progress. with-lock's --workers names the threads it takes
+// (round 42, the round-41-si-record report point 2: wrapped as a plain job, it held the main lane alone for 45 min).
+// An order rule's variants, measured: `measure --variant … --only-decided ORDER:tiered` (scripts/order-meets.ts: these
+// candidate frames without the flip, the ones with a consumption or forced reaction; the round-41-several-targets
+// report point 5).
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 import { loadGameData } from "@efsim/data";
 import { effectiveKit, secondsOf, FPS } from "@efsim/engine";
