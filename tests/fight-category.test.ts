@@ -3,7 +3,7 @@
 // the fixture's stage and enemy only (a hold-out's too), never from a hit or a verdict.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { devFixtures, fightCategory, stageFight, type CategoryFixture, type LogFixture } from "@efsim/logs";
+import { devFixtures, fightCategory, snapshotEntry, STAGE_CATEGORY_KEY, stageFight, type CategoryFixture, type LogFixture } from "@efsim/logs";
 
 const data = loadGameData();
 const dev = devFixtures();
@@ -39,6 +39,12 @@ describe("a fight's category (fightCategory)", () => {
     const marked = dev.filter((d) => stageFight(d.fx) !== null);
     expect(marked.length).toBeGreaterThan(10);
     expect(marked.filter((d) => fightCategory(data, d.fx).category !== "stage").map((d) => d.short)).toEqual([]);
+  });
+
+  it("is the snapshots' `category stage` key: present on a stage fight only", () => {
+    const key = (short: string) => (snapshotEntry(data, fixture(short)).totals as Record<string, unknown>)[STAGE_CATEGORY_KEY];
+    expect(key("0eef")).toBe(1); // Hard 21, a 10 s fight
+    expect(key("8f32")).toBeUndefined(); // Tower 7: its resistances are the enemy's own
   });
 
   it("splits the development logs into two parts of some size each", () => {
