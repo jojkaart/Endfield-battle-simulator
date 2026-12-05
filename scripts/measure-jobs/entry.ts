@@ -398,15 +398,17 @@ export function entryJobs(ctx: JobContext): { answer(fx: any, job: MeasureJob): 
   }
 
   /**
-   * The totals' damage-only leave-outs (Shares.leftOut), read from the engine report only where the readings make any
-   * (totalsLeaveOuts: none under the default readings, so no run pays for a second report); undefined where the commit's
-   * code has none.
+   * The totals' damage-only leave-outs (Shares.leftOut): the snapshot entry's own (SnapshotEntry.leftOut, round 50, the
+   * round-49-missed-hits report point 2), else, at a commit before it, read from a second engine report only where the
+   * readings make any (totalsLeaveOuts); undefined where the commit's code has none.
    */
   function leftOutOf(fx: any, own: any, replay: any, byHit: any, verdicts: any): Shares["leftOut"] {
+    const L = own.shares.logged as number;
+    const asShares = (xs: { reason: string; landings: number; damage: number }[]) => xs.map((x) => ({ reason: x.reason, landings: x.landings, share: L ? (100 * x.damage) / L : 0 }));
+    if (Array.isArray(own.leftOut)) return asShares(own.leftOut);
     if (typeof logs.totalsLeaveOuts !== "function" || !logs.totalsLeaveOuts(fx, under?.assume).length) return undefined;
     const t = logs.engineReport(data, fx, replay, byHit, verdicts).totals;
-    const L = own.shares.logged as number;
-    return ((t?.leftOut ?? []) as { reason: string; landings: number; damage: number }[]).map((x) => ({ reason: x.reason, landings: x.landings, share: L ? (100 * x.damage) / L : 0 }));
+    return asShares(t?.leftOut ?? []);
   }
 
   /** A hit's primary reading's modifiers (HitRow), or null where the tree's code lacks the calls or the hit has no landing. */
