@@ -28,6 +28,10 @@ describe("zmdlogs screen (screen.ts screenDetail)", () => {
     const failed = bad.checks.filter((c) => c.ok === false).map((c) => c.rule);
     expect(failed).toEqual(expect.arrayContaining(["parser", "levels", "kits", "targets", "stage"]));
     expect(screenLines(bad).join("\n")).toMatch(/NO {2}levels +not level 90: Laevatain 80/);
+    // Round 46 (the round-45-bias report point 2): level 80 leaves the promotion open (preferred, not required).
+    expect(bad.checks.find((c) => c.rule === "promotion")).toMatchObject({ ok: false, required: false });
+    expect(screenLines(bad).join("\n")).toMatch(/NO {2}promotion +promotion open at a cap level: Laevatain 80 \(the import assumes the lower promotion; zmdlogs fit-build tries both there\)/);
+    expect(ok.checks.find((c) => c.rule === "promotion")).toBeUndefined();
   });
 
   // Round 30 (the round-31 Tangtang report point 4): 94e2 has no hit with Stagger, and the replay's control fell back.

@@ -154,12 +154,14 @@ targets 3 and 4); the several-targets group's mean −0.51 → −0.95%, mean |b
 - **Fixed (round 45): 04d4's level-80 operators at promotion 3** (Snowshine +2.30% → +0.35%, her mismatch share
   88.8% from one fight; Purrchena; Catcher) — the journal entry (docs/journal/2026-12-04-17-round-45-operator-bias-the-twin-mark-04d4-s-promotions-the.md): the export has neither promotion
   nor weapon level, and the import takes promotion 3 at level 80 (zmdlogs.ts promotionFor: the lower of the two a
-  level-80 operator can have, though its comment says the highest); `zmdlogs fit-build 04d4 --operator <op> --levels
+  level-80 operator can have; round 46 fixed its comment, which said the highest); `zmdlogs fit-build 04d4 --operator <op> --levels
   --no-foods` gives all three their best fit at promotion 4 (one more attribute node) with a lower weapon level
   (Snowshine weapon 80: 0 → 203 of 213, 194 of 194 clean; Purrchena 80: 192 → 226 of 236; Catcher 1: 229 → 238 of
   248); the fixture's buildOverrides, its round-9 openOffsets entry gone; 04d4 mismatch 282 → 3. **Still
   possible:** other level-80 (60, 40, 20) entries at the lower promotion: none is an offsets candidate now
-  (`zmdlogs offsets --all`), so the import's default stays; a new log's level-80 offset tries `--levels` first.
+  (`zmdlogs offsets --all`), so the import's default stays; since round 46 `zmdlogs fit-build` tries the other
+  promotion at a cap level without `--levels` (04d4's three fit so) and `zmdlogs screen` flags such an entry
+  ("promotion").
 - **Purrchena (−4.0%, two fights): 99fb's −7.9%, paired landings.** Her 04d4 (6.2% of its total) reads −0.07%. 99fb
   (0.8%) has 0 mismatches; its −7.9% is "assumed" matches valued off another landing of the cast (46.66 s: logged
   2,752 counted at 229, her ultimate's handicraft_pull; 41.43 s 229 at 459; 48.11 s 298 at 596): the pairing of

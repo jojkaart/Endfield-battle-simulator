@@ -20,7 +20,7 @@
 
 import { weaponLevelBounds, type WeaponLevelBounds } from "@efsim/data";
 import { computeStats, DEFAULT_STAT_OPTIONS, foodOf, landingDamage, readingDoesNotApply, roundDamage, SKILL_TYPES, type Build, type GameData, type SkillType, type StatPanel } from "@efsim/engine";
-import type { LogFixture, LogHit } from "./zmdlogs.ts";
+import { promotionAmbiguous, type LogFixture, type LogHit } from "./zmdlogs.ts";
 import { engineCheck, logDifferences, readingBasis, type Reading } from "./enginecheck.ts";
 import { placeHits } from "./logcasts.ts";
 import { hitPlace, logBuffReplay } from "./logcheck.ts";
@@ -121,7 +121,8 @@ function readings(data: GameData, fx: LogFixture, h: FitHit, build: Build, panel
  * a sample of the hits, the promising ones scored on all of them. `top` candidates are returned. `levels`: the
  * operator's level too (every level row of the data, each with its promotion), screened with each node count and
  * with each weapon level (food as exported): for an export whose level is in doubt (99fb's Purrchena, exported at
- * level 1 from a roster entry unlike every other: docs/open-problems.md "Hard 27").
+ * level 1 from a roster entry unlike every other: docs/open-problems.md "Hard 27"). Without it, a build at a cap level
+ * (20, 40, 60, 80: zmdlogs.ts promotionAmbiguous) has its other promotion screened the same way.
  */
 export function fitBuild(data: GameData, fx: LogFixture, operator: string, opts: { readonly top?: number; readonly foods?: boolean; readonly assume?: Readonly<Record<string, string>>; readonly levels?: boolean; readonly skillLevels?: boolean } = {}): BuildFit {
   data = fixtureData(data, fx);
@@ -215,22 +216,24 @@ export function fitBuild(data: GameData, fx: LogFixture, operator: string, opts:
       }
     }
   }
-  if (opts.levels) {
-    // Each level row (with its promotion) with every node count it allows, and with every weapon level at its nodes.
-    const op = data.operators[operator];
-    for (const row of op?.levelRows ?? []) {
-      if (row.level === base.level && row.breakStage === base.promotion) continue;
-      const lv = { level: row.level, promotion: row.breakStage };
-      const allAt = op?.attributeNodes.filter((n) => n.breakStage <= row.breakStage).length ?? 0;
-      for (let n = 0; n <= allAt; n++) {
-        const set: BuildFitSet = n === allAt && base.attributeNodes === undefined ? lv : { ...lv, attributeNodes: n };
-        screened.push({ set, fits: score(buildOf(set), sample).fits });
-      }
-      for (const level of weapon ? levels : []) {
-        if (level === weapon?.level) continue;
-        const set: BuildFitSet = { ...lv, weapon: { level } };
-        screened.push({ set, fits: score(buildOf(set), sample).fits });
-      }
+  // Each level row (with its promotion) with every node count it allows, and with every weapon level at its nodes:
+  // `levels`, every row; else at a cap level (promotionAmbiguous: the export's level leaves the promotion open) the
+  // other promotion's row at the exported level (round 46, the round-45-bias report point 2: 04d4's Snowshine, an open
+  // offset since round 9, fit at promotion 4 once `--levels` tried it).
+  const op = data.operators[operator];
+  const rows = opts.levels ? (op?.levelRows ?? []) : promotionAmbiguous(base.level) ? (op?.levelRows ?? []).filter((r) => r.level === base.level) : [];
+  for (const row of rows) {
+    if (row.level === base.level && row.breakStage === base.promotion) continue;
+    const lv = { level: row.level, promotion: row.breakStage };
+    const allAt = op?.attributeNodes.filter((n) => n.breakStage <= row.breakStage).length ?? 0;
+    for (let n = 0; n <= allAt; n++) {
+      const set: BuildFitSet = n === allAt && base.attributeNodes === undefined ? lv : { ...lv, attributeNodes: n };
+      screened.push({ set, fits: score(buildOf(set), sample).fits });
+    }
+    for (const level of weapon ? levels : []) {
+      if (level === weapon?.level) continue;
+      const set: BuildFitSet = { ...lv, weapon: { level } };
+      screened.push({ set, fits: score(buildOf(set), sample).fits });
     }
   }
   const bestSample = Math.max(...screened.map((s) => s.fits));
