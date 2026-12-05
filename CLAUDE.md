@@ -645,7 +645,15 @@ as an enemy action fired 10 s late in 3f78).
 A stage's scripted phase (a revival, a cutscene) is in its
 LevelScriptData (a `<sceneId>/*` glob in tables.json): `efsim gamedata
 enemy <fixture>` prints the handler of a signal the stage reads (round
-46: the Si boss's `bossturn` resets team SP and the combo skills).
+46: the Si boss's `bossturn` resets team SP and the combo skills). Its
+team effect on a boss's revival (ResetComboSkill, SetAtbValue) is
+`EnemyData.revival.level` (stageRules.ts loadRevivals from levelScript.ts
+`LevelSignalHandler.team`), applied by resources.ts
+`levelRevivalAnswer`: the replay runs it as replaysteps.ts
+`revivalEvents` the frame after the life's end (the team's presses in
+the stretch put the cutscene's exit early, round 47), a simulation's
+enemy action `revival` with the refill. A level's SP set is a
+`TimelineState.spSets` entry; `zmdlogs replay --sp` prints it.
 
 A stage buff no table links to its stage (Tower 25's) is a
 stageRules.ts `STAGE_TEAM_BUFFS` entry (buff id → stage prefix and the
