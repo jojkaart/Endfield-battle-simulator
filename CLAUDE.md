@@ -242,7 +242,8 @@ pass|fail <passed>/<files>` at the end to wait on); a plain
 at a snapshot, `node scripts/verify-at.ts --snapshot --files <a,b>` (smoke
 fixes its code at queue time too). A test file
 that takes over ~40 s gets split, and a single test of tens of seconds goes
-to `tests/slow/`. Shared test builders live in `tests/helpers/` (synthetic
+to `tests/slow/` (one file alone: `npx vitest run --config
+vitest.logs.config.ts tests/slow/<file>`). Shared test builders live in `tests/helpers/` (synthetic
 kits and logs, buff history); after a split, `npm run prune-unused --
 <files>` drops the imports and helpers each half no longer uses. Vitest shows a passing file's `console.*` output only
 with `--silent=false`: a line every run must show goes through
@@ -592,7 +593,10 @@ short ultimates). A stage's start energy is GameData.stageEnergy
 Tower 19 by its text); the replay reads it through stage.ts
 fixtureStartEnergy, a simulation through scenario.startEnergy. A
 start-energy or energy-gate change can wake the hitless-press inference
-(round 45: dbae's Liino): measure the verified logs too.
+(round 45: dbae's Liino): measure the verified logs too. A hitless
+press is inferred from the first hit after its landing or its
+operator's own first one (replayrun.ts inferredPress); the run it reads
+starts after the hit before the press (round 47).
 
 A log-only correction a kit applies from a hit gets a kit buff of its own
 (no `gameBuff`, `categories: []`): applying an existing game buff or
@@ -659,7 +663,13 @@ packages/logs stage.ts (stageFactorAt, stageFactorsOf,
 stageSkillEntries; tests/stage-factor-readers.test.ts). A new
 TimelineState field needs its planning/search.ts STATE_KEY rule
 (tests/state-key.test.ts). The replay's added casts are "unlogged"
-(BuffReplay.unlogged; the views still print MISSED).
+(BuffReplay.unlogged; the views still print MISSED). A logged cast
+event naming its slot rather than a kit skill (Typhoeus's
+`normal_skill` / `ultimate_skill`) is read through castassembly.ts
+`asKitEvent` (logcasts.ts `castEventOf`); a new reader of `fx.casts`
+goes through it (round 47: c77c's hitless battle skill was never a
+press). `checkLog(data, fx, { replay })` takes the whole
+`logBuffReplay(...)`, not its `.replay`.
 
 ## Worktrees and sub-agents
 
