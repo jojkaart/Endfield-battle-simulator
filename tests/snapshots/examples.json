@@ -640,17 +640,17 @@
   ]
  },
  "zhuangfy-solo.scenario.json": {
-  "total": 1135939.805,
+  "total": 1148291.623,
   "hits": 43,
   "casts": 22,
   "perOperator": {
-   "chr_0030_zhuangfy": 1135939.805
+   "chr_0030_zhuangfy": 1148291.623
   },
-  "digest": "489733384f0e",
+  "digest": "ca6532ed2c31",
   "windows": [
    "ca7556dfa863",
-   "e301043b0f06",
-   "effd5545798b"
+   "89d3d8b79a1e",
+   "4194412be955"
   ]
  }
 }
