@@ -277,15 +277,16 @@ export function levelRevivalAnswer(ctx: TimelineContext, st: TimelineState, fram
   let out = st;
   if (level.comboReset) {
     let readyAt = out.readyAt;
-    const comboWindow = { ...out.comboWindow };
-    for (const b of ctx.scenario.team) {
-      for (const s of ctx.kits.get(b.operator)?.skills ?? []) {
+    const operators = ctx.scenario.team.map((b) => b.operator);
+    for (const op of operators) {
+      for (const s of ctx.kits.get(op)?.skills ?? []) {
         if (s.kind !== "combo") continue;
         const r = readyAt[s.skillId];
         if (r !== undefined && r > frame) readyAt = { ...readyAt, [s.skillId]: frame };
       }
-      for (const k of Object.keys(comboWindow)) if (k === b.operator || k.startsWith(`${b.operator}>`)) delete comboWindow[k];
     }
+    const teamWindow = (k: string) => operators.some((op) => k === op || k.startsWith(`${op}>`));
+    const comboWindow = Object.fromEntries(Object.entries(out.comboWindow).filter(([k]) => !teamWindow(k)));
     out = { ...out, readyAt, comboWindow };
   }
   if (level.sp !== undefined) {
