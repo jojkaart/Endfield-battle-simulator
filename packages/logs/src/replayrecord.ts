@@ -125,6 +125,12 @@ export interface WindowTrace {
   readonly to: TracedWindow | null;
   /** The latest openCombo event seen, where it changed in the step (its frame and source). */
   readonly trigger?: { readonly frame: number; readonly source: string };
+  /**
+   * Where the window opened or moved in the step: the ids of the operator's kit triggers that fired in it
+   * (TimelineState.triggerState's counts), its openCombo trigger among them: the opener of a window with no source
+   * (round 47: 81 of Liino's 158 unused windows had none; gatesview.ts windowOpener).
+   */
+  readonly fired?: readonly string[];
   /** The operator's skills whose ready frame changed in the step: from (null: never cast) and to. */
   readonly ready?: readonly { readonly skillId: string; readonly from: number | null; readonly to: number }[];
 }
@@ -245,6 +251,8 @@ export function replayRecorder(o: RecorderInput): ReplayRecorder {
   const tracedWindows = o.trace.filter((x) => x.startsWith("window:")).map((x) => x.slice("window:".length));
   const windowTraces: WindowTrace[] = [];
   let windowsNow: Pick<TimelineState, "comboWindow" | "comboTrigger" | "readyAt"> = { comboWindow: {}, comboTrigger: {}, readyAt: {} };
+  // The trigger counts after the step before (a window's opener: WindowTrace.fired).
+  let firedBefore: TimelineState["triggerState"] = {};
   const tracedStacks = o.trace.filter((x) => x.startsWith("stack:")).map((x) => x.slice("stack:".length).split(":") as [string, string]);
   const stackTraces: StackTrace[] = [];
   let stacksNow: TimelineState["stacks"] = {};
@@ -396,13 +404,16 @@ export function replayRecorder(o: RecorderInput): ReplayRecorder {
             const trigger = t && t.frame !== was.comboTrigger[key]?.frame ? { frame: t.frame, source: sourceWords(t.source) } : undefined;
             const changed = JSON.stringify(from) !== JSON.stringify(to);
             if (!changed && !trigger && (readyGiven || !ready.length)) continue;
-            windowTraces.push({ key, frame: st.frame, step: words, from, to, ...(trigger ? { trigger } : {}), ...(!readyGiven && ready.length ? { ready } : {}) });
+            const moved = to && (!from || from.from !== to.from);
+            const fired = moved ? [...new Set(Object.entries(st.triggerState).filter(([k, v]) => k.startsWith(`${op}:`) && !k.includes("@") && v.count > (firedBefore[k]?.count ?? 0)).map(([k]) => k.split(":")[1] as string))] : [];
+            windowTraces.push({ key, frame: st.frame, step: words, from, to, ...(trigger ? { trigger } : {}), ...(fired.length ? { fired } : {}), ...(!readyGiven && ready.length ? { ready } : {}) });
             if (ready.length) readyGiven = true;
           }
           if (!readyGiven && ready.length) windowTraces.push({ key: op, frame: st.frame, step: words, from: win(was.comboWindow[op]), to: win(st.comboWindow[op]), ready });
         }
         windowsNow = { comboWindow: st.comboWindow, comboTrigger: st.comboTrigger, readyAt: st.readyAt };
       }
+      if (tracedWindows.length) firedBefore = st.triggerState;
       if (tracedStacks.length && st.stacks !== stacksNow) {
         for (const [op, name] of tracedStacks) {
           const [from, to] = [stacksNow[op]?.[name] ?? null, st.stacks[op]?.[name] ?? null];
