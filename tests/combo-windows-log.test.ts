@@ -37,3 +37,17 @@ describe("a combo trigger during the cooldown (combo-window-cooldown)", () => {
     expect(shut === undefined || shut.until < frameOf(19.25)).toBe(true);
   });
 });
+
+// The engine assumption combo-window-press (round 49): whether a press uses its window up (`used`) or the window runs
+// on to its end for another press once the cooldown ends (`kept`, its count used). 6271 is a Tower 25 fight, Kay's
+// cooldown cut to about 3 s: her 72.57 s press comes inside the window from 67.60 s her 69.50 s press ran in.
+describe("a press in a window it already ran in (combo-window-press)", () => {
+  const KAY = "chr_0040_sweetpie";
+  const windowAt = (assume: Record<string, string>, s: number) => logBuffReplay(data, at("62715798beb4"), { assume }).replay.stateAt(frameOf(s))?.comboWindow[KAY];
+  it("6271: open before the 72.57 s press under `kept` (the default since round 49), its count used (1)", () => {
+    // Under `used` shut there (measured in round 49; one replay of this fight is about 30 s, so not replayed here).
+    const kept = windowAt({}, 72.4);
+    expect(kept).toMatchObject({ pressed: true, count: 1 });
+    expect(kept?.until).toBeGreaterThanOrEqual(frameOf(72.4));
+  });
+});

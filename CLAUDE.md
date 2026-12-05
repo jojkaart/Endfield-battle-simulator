@@ -446,7 +446,13 @@ press with the window it found, the logged press and the hits at its
 ms; `replay <fixture…|--all> --windows <op> --json`: each press as a
 record; it and `gates` name a source-less window's opener by its kit
 trigger, WindowTrace.fired; a combo trigger during the cooldown opens
-the window: `combo-window-cooldown`, default `trigger`, round 47),
+the window: `combo-window-cooldown`, default `trigger`, round 47; a
+press leaves its window open, count 1, `pressed`, which replayrun.ts
+openerAhead counts as shut: `combo-window-press`, default `kept`, round
+49; a window-timing reading's first check: `node
+scripts/probes/timing/kept-triggers.ts`, each press after a kept trigger
+that ran out inside the cooldown, against a fresh trigger; round 49
+ruled out `ready`),
 `decisions` (COOLDOWN: a cast before
 the replay's own cooldown had it ready; LOST: a logged crit or reaction
 level no landing took, a moved landing's lost facts), `casts <fixture>
@@ -680,7 +686,12 @@ another hit of the same skill on the same frame lands, unless it uses
 other hits land uses `afterHits` where the log counts those hits' stacks
 (round 49: Last Rite's combo_energy, 9555 63.07 s; a Vulnerable count
 read from a Gilberta field's listed rate: `node
-scripts/probes/statuses/vulnerable-reads.ts`). A trigger on the wielder's Arts Burst
+scripts/probes/statuses/vulnerable-reads.ts`). A combo trigger that is a
+state (Typhoeus's max Signs) is a kit buff the triggers add while the
+state holds, openCombo `whileBuff`, ended where the state ends (a cast
+plus its frame), never by a `hit` trigger on a skill whose entities'
+ticks are hits of the same skill (round 49: Barrage Array closed the
+window at 1d91 14.43 s). A trigger on the wielder's Arts Burst
 (abilityEvent 127, `on: burst`) that buffs or debuffs acts before that
 burst's damage (`beforeDamage`; round 43: wpn_funnel_0008, 0016, 0019,
 0020, the bursting hit reads with it); a new one without it says why in
@@ -900,7 +911,8 @@ complex to verify"):
 Hold-out logs live in `fixtures/holdout/`: never open, list or grep it
 (`.ignore`, fixtures/.ignore and tests/snapshots/.ignore keep ripgrep
 out from any root, several roots included; `grep -r` needs `--exclude-dir=holdout
---exclude='*holdout*'`),
+--exclude='*holdout*'`; a glob over `fixtures/*/` reaches them: name
+`fixtures/pending/` or go through devFixtures),
 nor diff or open `tests/snapshots/log-verdicts-holdout.json` (their verdicts;
 `scripts/accuracy.ts --compare` gives the aggregates), nor list or open
 node_modules/.cache/efsim/zmdlogs/ (every cached battle's raw detail,

@@ -616,6 +616,12 @@ cooldown cut is Tower 25's combo-rate layers (additive, round 36's reading) and 
 frames the same layers, not a slow-down. Next: `ready` against `trigger` (test 60's rest: 1d91's Typhoeus);
 Typhoeus's Sign windows the replay lacks; Liino's Cosmovoice windows (0 of about 35 used: the players' choice, or a
 stance end the replay keeps longer) and Perlica's unused ones.
+Round 49 ([journal](journal/2026-12-05-09-round-49-combo-gates-max-signs-and-presses-that-keep-their.md)): `ready`
+ruled out (36 presses after a fresh trigger against 4 before one; test 60 closed); Typhoeus's max Signs hold her
+window until the combo converts them (kit buff max_signs; test 124); a press leaves its window open, its count used
+(engine assumption combo-window-press `kept`: Kay at a Tower 25 cooldown, Wulfgard across a reset). Shut
+presses development 31 → 12, hold-outs 23 → 9, nothing else moved. Next: 1a77's Si press (Laevatain's Melting Flame
+one too many in the replay), Liino's five (placement inside her own slow-down), test 121, test 124.
 
 **Fight totals (2026-11-23, [journal](journal/2026-11-23-10-fight-totals-the-enemy-away-the-endministrator-s-shatters.md)):**
 the large total errors were landings on one side only, not matched scale: replay landings while the enemy is away

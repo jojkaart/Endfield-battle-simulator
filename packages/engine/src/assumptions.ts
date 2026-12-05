@@ -239,6 +239,15 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
     },
   },
   {
+    id: "combo-window-press",
+    question: "Does a combo's press use up its window (timeline/casting.ts: the window that let it start), or does the window run on, so the combo can be pressed again from it once its cooldown ends (a cooldown shorter than the window: Tower 25's combo rate, Arclight's 3 s; a cooldown reset: Si's ultimate, Wulfgard's P5)?",
+    default: "kept",
+    readings: {
+      used: "the press uses it up: the next press needs a new trigger (the engine from batch 3 to round 49)",
+      kept: "the window runs its 6 s (or its buff) on through the press, its count used (1) and replaced by the next event: a press after the cooldown within it needs no new trigger (round 49: 6271's Kay, 8056's and a7a7's Wulfgard across a cooldown reset)",
+    },
+  },
+  {
     id: "combo-window-count",
     test: "10",
     question: "When several events open (or refresh) a combo window, which count does the combo read (ValueExpr eventCount; Si's final hit: the infliction stacks consumed): the highest or the latest (timeline/actions.ts openCombo)?",

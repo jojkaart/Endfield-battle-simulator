@@ -150,7 +150,10 @@ describe("Arclight's kit", () => {
     expect(fired(s, "combo_on_consumed")).toBe(1);
     expect(s.comboWindow[A]).toEqual({ from: 188, until: 368, count: 1, by: "combo_on_consumed" });
     const shut = run({ ...example, options: { ...example.options, assume: { ...example.options.assume, "combo-window-cooldown": "shut" } } });
-    expect(shut.comboWindow[A]).toBeUndefined();
+    // Under `shut` the consumption opens none: the window is the one the combo at 117 ran in (combo-window-press
+    // `kept`, the default since round 49: open to its end, its count used).
+    expect(shut.comboWindow[A]).toMatchObject({ pressed: true, count: 1 });
+    expect(shut.comboWindow[A]?.from).toBeLessThanOrEqual(117);
   });
 
   it("talent 1: the counter gains on each extra attack; at P5 the second completes it: the team buff (Intellect × pulse_up, 15 s) acts on that hit, the counter resets", () => {
