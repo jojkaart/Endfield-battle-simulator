@@ -153,6 +153,7 @@ export function oneSidedLandings(
   kills: readonly { readonly from: number; readonly to: number }[] = [],
   names?: TeamBuffNames,
 ): OneSided[] {
+  data = fixtureData(data, fx);
   return oneSidedRows(data, fx, replay, counted, away, uncounted, kills, names).map((x) => x.row);
 }
 
