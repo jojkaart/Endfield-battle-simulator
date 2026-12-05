@@ -215,7 +215,7 @@ export function fixtureRows(file: string): { hits: Row[]; onesided: Row[]; fight
     hits.push(row);
   }
   const shares = totalsShares(fx.hits, report.totals);
-  const onesided: Row[] = report.totals.oneSided.map((x) => ({ fx: fight.fx, group, enemy: fx.enemy.id, team: team.join(","), logged: shares.logged, share: (100 * x.damage) / (shares.logged || 1), tFrac: last ? x.t / last : 0, ...x }));
+  const onesided: Row[] = report.totals.oneSided.filter((x) => !x.leftOut).map((x) => ({ fx: fight.fx, group, enemy: fx.enemy.id, team: team.join(","), logged: shares.logged, share: (100 * x.damage) / (shares.logged || 1), tFrac: last ? x.t / last : 0, ...x }));
   return { hits, onesided, fight: { ...fight, error: shares.error, matched: shares.matched, replayOnly: shares.replayOnly, logOnly: shares.logOnly, logged: shares.logged, errors: report.errors } };
 }
 

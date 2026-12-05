@@ -602,7 +602,7 @@ export function oneSidedJson(fights: readonly { readonly fight: string; readonly
 export function oneSidedRanking(data: GameData, fights: readonly { readonly fight: string; readonly oneSided: readonly OneSided[]; readonly logged?: number; readonly severalTargets?: boolean }[], side: "log" | "replay", top = 20, operators?: readonly string[], several = false): string {
   const rows = fights
     .filter((f) => !!f.severalTargets === several && f.logged)
-    .flatMap((f) => f.oneSided.filter((o) => o.side === side && (!operators?.length || operators.includes(o.operator))).map((o) => ({ f, o, share: (100 * Math.abs(o.damage)) / (f.logged as number) })))
+    .flatMap((f) => f.oneSided.filter((o) => o.side === side && !o.leftOut && (!operators?.length || operators.includes(o.operator))).map((o) => ({ f, o, share: (100 * Math.abs(o.damage)) / (f.logged as number) })))
     .sort((a, b) => b.share - a.share);
   const label = (op: string) => data.operators[op]?.name ?? op;
   return [

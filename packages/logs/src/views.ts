@@ -32,7 +32,7 @@ import { checkLog, corrosionRamp, engineHits, engineReport, logBuffReplay, verdi
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { stageFactorAt } from "./stage.ts";
 import { stageNote, type KillKind, type TotalsComparison, type TotalsCrit, type TotalsShares } from "./enginecheck.ts";
-import { kindsAggregate, whiffsFightView, type KindShare } from "./onesided.ts";
+import { countedOneSided, kindsAggregate, whiffsFightView, type KindShare } from "./onesided.ts";
 import { batchDecision, batchDisagreements, deathDecisions, decisionText, landingsOf, lostDecision, replayDecisions } from "./decisionsview.ts";
 import { lostFacts } from "./lostfacts.ts";
 import { secondsText as s, shortSkill } from "./labels.ts";
@@ -1600,7 +1600,7 @@ const sharePct = (x: number) => `${x >= 0 ? "+" : ""}${x.toFixed(2)}%`;
 /** `zmdlogs totals <fx> --kinds`: the fight's one-sided landings (onesided.ts), by where they sit, then each, largest first. */
 function totalsOneSided(data: GameData, fx: LogFixture, t: TotalsComparison, f: { readonly operators?: readonly string[]; readonly top?: number }): string {
   const L = t.logged.damage;
-  const items = t.oneSided.filter((x) => !f.operators?.length || f.operators.includes(x.operator));
+  const items = countedOneSided(t.oneSided).filter((x) => !f.operators?.length || f.operators.includes(x.operator));
   const byContext = kindsAggregate([items.map((x): KindShare => ({ context: x.context, nature: x.nature, skill: x.skill, replay: x.side === "replay" ? (100 * x.damage) / L : 0, log: x.side === "log" ? (100 * x.damage) / L : 0, n: 1, flagged: {} }))], (k) => k.context);
   const out = [
     `${fx.id}: the one-sided landings (onesided.ts; % of the logged total): replay-only (+) and log-only (−), each with where it sits (twin: an opposite-side landing of its operator within 1.5 s; cast tail / head / gap / unlogged: its cast's landings standing for logged hits; no landing: the replay's reason), its nature and skill kind, and flags (stop: inside a slow-down; cut: after a cast made as a cut; next cast: past its operator's next logged cast; end: within 1.5 s of the log's last hit; away: at a stretch without logged hits; kill: after a logged kill before the fight's end, before the next logged hit).`,

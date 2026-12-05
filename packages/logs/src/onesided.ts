@@ -72,6 +72,16 @@ export interface OneSided {
    * field: no share or snapshot key reads it.
    */
   readonly own?: OwnEffects;
+  /**
+   * A replay-only row the totals left out by its damage (round 49: `whiff`, whiffsLeftOut): not a part of the simulated
+   * total, so no share, kind or ranking counts it (countedOneSided); the whiff views and whiffShares show it.
+   */
+  readonly leftOut?: "whiff";
+}
+
+/** The rows of a fight's one-sided landings the simulated total counts (OneSided.leftOut: a left-out whiff's row isn't one). */
+export function countedOneSided<T extends Pick<OneSided, "leftOut">>(rows: readonly T[]): T[] {
+  return rows.filter((x) => x.leftOut === undefined);
 }
 
 /**
@@ -143,6 +153,21 @@ export function oneSidedLandings(
   kills: readonly { readonly from: number; readonly to: number }[] = [],
   names?: TeamBuffNames,
 ): OneSided[] {
+  data = fixtureData(data, fx);
+  return oneSidedRows(data, fx, replay, counted, away, uncounted, kills, names).map((x) => x.row);
+}
+
+/** oneSidedLandings' rows, each with its replay landing (a replay-only row's; none for a log-only hit): whiffsLeftOut reads them. */
+export function oneSidedRows(
+  data: GameData,
+  fx: LogFixture,
+  replay: BuffReplay,
+  counted: readonly CountedLanding[],
+  away: readonly { readonly from: number; readonly to: number }[],
+  uncounted: ReadonlyMap<LandedHit, string>,
+  kills: readonly { readonly from: number; readonly to: number }[] = [],
+  names?: TeamBuffNames,
+): { readonly row: OneSided; readonly landing?: LandedHit }[] {
   data = fixtureData(data, fx);
   const standsFor = new Set(counted.flatMap((p) => (p.logged ? [p.logged] : [])));
   const byLanding = new Map(counted.map((p) => [p.landing, p]));
@@ -278,8 +303,50 @@ export function oneSidedLandings(
     const stop = x.flags.includes("stop") ? stopOf(x.t) : undefined;
     const twinAt = twin && stop ? { ...twin, stopAt: Math.round(twin.t - stop.start) } : twin;
     const own = names && landing && x.side === "replay" ? ownEffects(data, fx, names, landing) : undefined;
-    return { ...x, context: context ?? "?", ...(twinAt ? { twin: twinAt } : {}), ...(stop ? { stop: { ...stop, at: Math.round(x.t - stop.start) } } : {}), ...(own ? { own } : {}) };
+    const row: OneSided = { ...x, context: context ?? "?", ...(twinAt ? { twin: twinAt } : {}), ...(stop ? { stop: { ...stop, at: Math.round(x.t - stop.start) } } : {}), ...(own ? { own } : {}) };
+    return landing ? { row, landing } : { row };
   });
+}
+
+/** How far before a landing (ms) a draw on the chance stream the log doesn't decide, by its operator, may have made it (whiffsLeftOut). */
+const ROLL_MS = 5000;
+
+/** The contexts of a replay-only row whose cast stands for logged hits elsewhere (OneSided.context): the cast happened. */
+const IN_A_LOGGED_CAST: ReadonlySet<string> = new Set([ONE_SIDED.castGap, ONE_SIDED.castTail, ONE_SIDED.castHead]);
+
+/**
+ * The replay-only landings the totals leave out as whiffs (round 49, the owner: "do we still count missed hits as
+ * errors? ... not, unless there's a serious chance it hides real errors"; replay assumption totals-whiffs `left-out`).
+ * A row whose own effects the log lacks at its time (ownEffects: the owner's whiff verdict) is a miss the totals leave
+ * out only where nothing else explains it. It stays counted where it may be the replay's error rather than the enemy's
+ * move, each a rule decided on the development logs (docs/open-problems.md "Missed hits"):
+ * - a twin (`twin like`, `twin other`, `unread`): its effects are its logged twin's, a placement error (Li Zhiyan's
+ *   combo booms 0.2–1 s off their logged ones in nine fights, Pogranichnik's Decisive Assault in a9d7 and c4f3);
+ * - a trigger's (`no cast`: a trigger, an entity, a status): a trigger firing more often than the game's is the kit's
+ *   error and reads the same (Li Zhiyan's booms in c77c, d7fb and f4d7, Purrchena's gifts in 04d4 and 99fb, the
+ *   physical gear proc in d4fb, Si's mark burst in cb92);
+ * - one of a cast none of whose landings stands for a logged hit (`cast unlogged`): the log confirms the press nowhere
+ *   (2ffa's two Endministrator ultimates placed from buff_common_originum_frozen);
+ * - one a logged hit of its operator within TWIN_MS fits (within TWIN_LIKE) better than the landing that hit is matched
+ *   to: that hit is likely its own, the match the error (9d9b 53.40 s, Zhuang Fangyi's 9-Sunderblade final against the
+ *   logged final matched to an 8th strike; c4f3 109.33 s, Pogranichnik's second battle-skill hit);
+ * - one its operator's draw on the chance stream the log doesn't decide may have made (BuffReplay.rolls, within
+ *   ROLL_MS before it): the miss may be a wrong roll (ad7f 13.73 s, Alesh's Rare Fin slam beside the logged plain slam).
+ */
+export function whiffsLeftOut(replay: Pick<BuffReplay, "rolls">, rows: readonly { readonly row: OneSided; readonly landing?: LandedHit }[], counted: readonly CountedLanding[]): Set<LandedHit> {
+  const out = new Set<LandedHit>();
+  const near = (a: number, b: number) => a > 0 && b > 0 && Math.abs(Math.log(a / b)) <= Math.log(TWIN_LIKE);
+  for (const { row, landing } of rows) {
+    if (!landing || row.side !== "replay" || row.own?.verdict !== "whiff" || !IN_A_LOGGED_CAST.has(row.context)) continue;
+    const fitsBetter = counted.some(
+      (p) => p.logged && p.landing !== landing && p.logged.operator === row.operator && Math.abs(p.logged.t - row.t) <= TWIN_MS && near(p.logged.value, row.damage) && Math.abs(Math.log(p.logged.value / row.damage)) < Math.abs(Math.log(p.logged.value / Math.max(p.damage, 1))),
+    );
+    if (fitsBetter) continue;
+    const rolled = (replay.rolls ?? []).some((r) => !r.logged && r.owner === landing.operator && r.frame <= landing.frame && msOf(landing.frame - r.frame) <= ROLL_MS);
+    if (rolled) continue;
+    out.add(landing);
+  }
+  return out;
 }
 
 /** One kind's share of a fight's logged total (TotalsShares.kinds): replay-only (+), log-only (−), and the landings. */
@@ -309,7 +376,7 @@ export function kindShares(items: readonly OneSided[], logged: number): { readon
   const pct = (x: number) => (logged === 0 ? 0 : (100 * x) / logged);
   const kinds = new Map<string, { context: string; nature: OneSidedNature; skill: string; replay: number; log: number; n: number; flagged: Record<string, number> }>();
   const keys = new Map<string, { operator: string; side: "replay" | "log"; key: string; context: string; share: number; n: number }>();
-  for (const x of items) {
+  for (const x of countedOneSided(items)) {
     const k = `${x.context}|${x.nature}|${x.skill}`;
     const a = kinds.get(k) ?? { context: x.context, nature: x.nature, skill: x.skill, replay: 0, log: 0, n: 0, flagged: {} };
     kinds.set(k, a);
@@ -416,6 +483,8 @@ export function kitHitOf(data: GameData, fx: Pick<LogFixture, "team" | "provenan
 /** One fight's index of what the log can show: each listed game buff's lanes (start, hit time), the Stagger records by target. */
 interface LogIndex {
   readonly lanes: ReadonlyMap<string, readonly { readonly since: number; readonly t: number }[]>;
+  /** Every game buff the fight's listing names at least once, with or without a start. */
+  readonly listed: ReadonlySet<string>;
   readonly bars: ReadonlyMap<string, readonly LogHit[]>;
   readonly times: readonly number[];
 }
@@ -426,12 +495,16 @@ function logIndex(fx: LogFixture): LogIndex {
   const had = indexes.get(fx);
   if (had) return had;
   const lanes = new Map<string, { since: number; t: number }[]>();
+  const listed = new Set<string>();
   const bars = new Map<string, LogHit[]>();
   for (const h of fx.hits) {
-    for (const e of [...h.effects, ...h.boundaryEffects, ...h.unquantified]) if (e.since !== undefined) lanes.set(e.buff, [...(lanes.get(e.buff) ?? []), { since: e.since, t: h.t }]);
+    for (const e of [...h.effects, ...h.boundaryEffects, ...h.unquantified]) {
+      listed.add(e.buff);
+      if (e.since !== undefined) lanes.set(e.buff, [...(lanes.get(e.buff) ?? []), { since: e.since, t: h.t }]);
+    }
     if (h.poise) bars.set(h.target ?? "", [...(bars.get(h.target ?? "") ?? []), h]);
   }
-  const out = { lanes, bars, times: fx.hits.map((h) => h.t).sort((a, b) => a - b) };
+  const out = { lanes, listed, bars, times: fx.hits.map((h) => h.t).sort((a, b) => a - b) };
   indexes.set(fx, out);
   return out;
 }
@@ -468,9 +541,16 @@ function poiseOnBars(ix: LogIndex, t: number, poise: number, fresh: number | nul
   return reads.find((r) => r.log === "seen") ?? (reads.every((r) => r.log === "not seen") ? (reads[0] as { log: OwnEffectLog; why: string }) : (reads.find((r) => r.log === "untestable") as { log: OwnEffectLog; why: string }));
 }
 
-/** A kit buff applied at `t` against the log's listing: a lane of its game buffs starting at the hit. */
+/**
+ * A kit buff applied at `t` against the log's listing: a lane of its game buffs starting at the hit. One the fight never
+ * lists at all is an export gap, not an absence (round 49, the owner's "unless it hides real errors": Yvonne's
+ * ult_layers, listed in none of her fights, made 16 of her ultimate's shots in abfd and 5082 read as whiffs while the
+ * shots beside them landed; Purrchena's ult_spell_vulnerable and Mi Fu's normalskill_3 likewise; round 33: Solemn
+ * Phalanx's INT buffs).
+ */
 function buffInListing(ix: LogIndex, names: readonly string[], t: number, conditional: boolean): Pick<OwnEffect, "log" | "why"> {
   if (!names.length) return { log: "untestable", why: "the log lists it under no game buff" };
+  if (!names.some((n) => ix.listed.has(n))) return { log: "untestable", why: "the fight never lists it (an export gap)" };
   const lanes = names.flatMap((n) => (ix.lanes.get(n) ?? []).map((x) => ({ ...x, n })));
   const started = lanes.find((x) => x.since >= t - LANE_BEFORE_MS && x.since <= t + LANE_AFTER_MS);
   if (started) return { log: "seen", why: `${started.n} listed since ${(started.since / 1000).toFixed(3)} s` };
@@ -507,7 +587,11 @@ export function ownEffects(data: GameData, fx: LogFixture, names: TeamBuffNames,
     else if (hit.poiseControlledOnly && l.facts && l.facts.controlled !== l.operator) effects.push({ kind: "poise", what, log: "untestable", why: "its Stagger counts only while its operator is controlled" });
     else {
       const full = fx.severalTargets !== undefined ? data.enemies[fx.enemy.id]?.staticAttrs[Attr.MaxPoise] ?? data.attributeDefaults[Attr.MaxPoise] : undefined;
-      effects.push({ kind: "poise", what, ...poiseOnBars(ix, t, poise, full !== undefined && full > 0 ? full : null) });
+      const read = poiseOnBars(ix, t, poise, full !== undefined && full > 0 ? full : null);
+      // A Stagger of unknown amount (its value didn't resolve) may be 0 here: no step proves nothing (round 49: cb92
+      // 98.13 s, Si's mark burst, 3.75% of the fight). A step still proves the hit.
+      if (!Number.isFinite(poise) && read.log === "not seen") effects.push({ kind: "poise", what, log: "untestable", why: `its amount unknown (${read.why})` });
+      else effects.push({ kind: "poise", what, ...read });
     }
   }
   for (const a of hit.buffs ?? []) {
@@ -538,10 +622,16 @@ export interface WhiffRow {
   readonly skill: string;
   readonly context: string;
   readonly own?: OwnEffects;
+  readonly leftOut?: "whiff";
 }
 
 const pct = (x: number) => `${x >= 0 ? "+" : ""}${x.toFixed(2)}%`;
 const sharesLine = (w: WhiffShares) => (["landed", "whiff", "undecided"] as const).map((k) => `${k} ${pct(w[k].share)} (${w[k].n})`).join(", ");
+/** The whiff rows the totals left out (OneSided.leftOut), as a share of the logged total: "" where none. */
+const leftOutNote = (rows: readonly Pick<WhiffRow, "side" | "damage" | "leftOut">[], logged: number) => {
+  const out = rows.filter((r) => r.side === "replay" && r.leftOut);
+  return out.length ? `; of the whiffs left out of the totals ${pct(logged ? (100 * out.reduce((s, r) => s + r.damage, 0)) / logged : 0)} (${out.length})` : "";
+};
 
 /**
  * `zmdlogs totals <fixture> --whiffs`: each replay-only row of the fight's totals with its own effects, what the log
@@ -553,10 +643,10 @@ export function whiffsFightView(data: GameData, id: string, rows: readonly Whiff
   const only = rows.filter((r) => r.side === "replay").sort((a, b) => Math.abs(b.damage) - Math.abs(a.damage));
   const out = [
     `${id}: the replay-only rows' own kit effects (onesided.ts ownEffects; the owner's rule, CLAUDE.md Correctness: a replay-only hit is a whiff only by its own effects absent from the log at its time; present → landed, its damage line missing; nothing testable → undecided). Stagger reads its targets' logged bars (a step no logged hit dealt), a buff its listed lane's start; inflictions, stacks, SP and energy are unlogged.`,
-    `  verdicts (% of the logged total): ${sharesLine(whiffShares(only, logged))}`,
+    `  verdicts (% of the logged total): ${sharesLine(whiffShares(only, logged))}${leftOutNote(only, logged)}`,
   ];
   for (const r of only.slice(0, top)) {
-    out.push(`    ${pct(logged ? (100 * r.damage) / logged : 0).padStart(7)} ${(r.t / 1000).toFixed(2).padStart(7)} s  ${name(r.operator)} ${r.key.replace(/^chr_\d+_[a-z0-9]+_/, "")} [${r.context}]: ${r.own?.verdict ?? "undecided"}`);
+    out.push(`    ${pct(logged ? (100 * r.damage) / logged : 0).padStart(7)} ${(r.t / 1000).toFixed(2).padStart(7)} s  ${name(r.operator)} ${r.key.replace(/^chr_\d+_[a-z0-9]+_/, "")} [${r.context}]: ${r.own?.verdict ?? "undecided"}${r.leftOut ? ", left out of the totals (whiffsLeftOut)" : ""}`);
     for (const e of r.own?.effects ?? []) out.push(`        ${e.kind} ${e.what}: ${e.log} (${e.why})`);
     if (!r.own?.effects.length) out.push("        no effect of its own");
   }
@@ -573,7 +663,7 @@ export function whiffsAllView(data: GameData, fights: readonly { readonly fight:
   const name = (op: string) => data.operators[op]?.name ?? op;
   const out = ["The replay-only rows by the owner's whiff verdict (onesided.ts whiffVerdict: landed, whiff, undecided), as % of each fight's logged total (count):"];
   const sorted = [...fights].sort((a, b) => b.rows.filter((r) => r.side === "replay").reduce((s, r) => s + r.damage, 0) / b.logged - a.rows.filter((r) => r.side === "replay").reduce((s, r) => s + r.damage, 0) / a.logged);
-  for (const f of sorted) out.push(`  ${f.fight.padEnd(5)} ${f.group.padEnd(11)} ${sharesLine(whiffShares(f.rows, f.logged))}`);
+  for (const f of sorted) out.push(`  ${f.fight.padEnd(5)} ${f.group.padEnd(11)} ${sharesLine(whiffShares(f.rows, f.logged))}${leftOutNote(f.rows, f.logged)}`);
   const n = fights.length || 1;
   const mean = { landed: 0, whiff: 0, undecided: 0 };
   const by = new Map<string, { landed: number; whiff: number; undecided: number; rows: number }>();
@@ -589,7 +679,9 @@ export function whiffsAllView(data: GameData, fights: readonly { readonly fight:
       a.rows++;
     }
   }
-  out.push("", `Mean over the ${fights.length} fight(s): landed ${pct(mean.landed)}, whiff ${pct(mean.whiff)}, undecided ${pct(mean.undecided)}`);
+  const leftOutMean = fights.reduce((s, f) => s + (f.logged ? (100 * f.rows.filter((r) => r.side === "replay" && r.leftOut).reduce((a, r) => a + r.damage, 0)) / f.logged : 0), 0) / n;
+  const leftOutRows = fights.reduce((s, f) => s + f.rows.filter((r) => r.side === "replay" && r.leftOut).length, 0);
+  out.push("", `Mean over the ${fights.length} fight(s): landed ${pct(mean.landed)}, whiff ${pct(mean.whiff)} (left out of the totals ${pct(leftOutMean)}, ${leftOutRows} rows: whiffsLeftOut), undecided ${pct(mean.undecided)}`);
   out.push("By operator and skill kind (mean % per fight: landed / whiff / undecided, rows):");
   for (const [k, a] of [...by].sort((x, y) => y[1].landed + y[1].whiff + y[1].undecided - (x[1].landed + x[1].whiff + x[1].undecided)).slice(0, 30)) out.push(`  ${pct(a.landed)} / ${pct(a.whiff)} / ${pct(a.undecided)}  ${k} ×${a.rows}`);
   out.push("Hold-outs: never read here (`totals --all` reads development logs only).");

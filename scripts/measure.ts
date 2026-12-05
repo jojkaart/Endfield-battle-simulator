@@ -1805,7 +1805,15 @@ export function whiffLines(after: ReadonlyMap<string, Shares>, split: Split, bef
       const v = [...verdicts].sort((p, q) => Math.abs(now[q].share - was[q].share) - Math.abs(now[p].share - was[p].share))[0] as (typeof verdicts)[number];
       return `${basename(k).replace(/^zmdlogs-|\.json$/g, "").slice(0, 4)} ${v} ${was[v].share.toFixed(2)} → ${now[v].share.toFixed(2)}%`;
     });
-    out.push(`  ${g} (${a.n} fight(s)${b?.n && b.n !== a.n ? `, ${b.n} before` : ""}): ${verdicts.map(part).join(", ")}${names.length ? `; moved: ${names.join(", ")}${moved.length > names.length ? `, … ${moved.length - names.length} more` : ""}` : ""}`);
+    // Of the whiffs, those the totals left out (totals-whiffs `left-out`: Shares.leftOut's `whiff`, round 49).
+    const leftOut = (m: ReadonlyMap<string, Shares> | undefined) => {
+      const xs = [...(m ?? new Map<string, Shares>())].filter(([k, x]) => groupOf(k, split) === g && x.whiff);
+      const ws = xs.flatMap(([, x]) => x.leftOut?.filter((l) => l.reason === "whiff") ?? []);
+      return ws.length ? { share: ws.reduce((s, l) => s + l.share, 0) / (xs.length || 1), rows: ws.reduce((s, l) => s + l.landings, 0) } : null;
+    };
+    const [lo, lb] = [leftOut(after), before ? leftOut(before) : null];
+    const left = lo || lb ? `; whiffs left out of the totals ${lb || before ? `${(lb?.share ?? 0).toFixed(2)} → ` : ""}${(lo?.share ?? 0).toFixed(2)}% (${lb || before ? `${lb?.rows ?? 0} → ` : ""}${lo?.rows ?? 0})` : "";
+    out.push(`  ${g} (${a.n} fight(s)${b?.n && b.n !== a.n ? `, ${b.n} before` : ""}): ${verdicts.map(part).join(", ")}${left}${names.length ? `; moved: ${names.join(", ")}${moved.length > names.length ? `, … ${moved.length - names.length} more` : ""}` : ""}`);
   }
   if (before && ![...before.values()].some((x) => x.whiff)) out.push(`  (${beforeLabel ?? "the base"}: no verdicts recorded, its answers kept from before round 40 or its code without them)`);
   return out;
