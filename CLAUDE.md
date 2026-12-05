@@ -63,7 +63,8 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   packages/logs function taking the data and a fixture starts with
   `fixtureData` (tests/fixture-data.test.ts: it reads source text, so
   `vitest related` misses it; run it after adding one; a view needing
-  only the log's id takes `id: string`). Adding or retiring a version
+  only the log's id takes `id: string`, one needing only names a
+  `name(op)` function, eventsview.ts). Adding or retiring a version
   (the owner, 2026-11-30: few versions, the logs refreshed each patch):
   data/README.md "Game versions".
 - The engine's open readings: `packages/engine/src/assumptions.ts` (the
@@ -536,7 +537,14 @@ operator's stops out), `clocks --breaks`, `casts --event-lags --all`
 late), `replay <fixture> --trace-trigger <spec> --against-starts <buff>`
 (a trigger's firings against the log's starts of its buff; a replay-only
 firing inside a logged run: "refresh fits" or "not kept"); which view
-answers a question: `zmdlogs which "<question>"`; `zmdlogs <view> --help`
+answers a question: `zmdlogs which "<question>"`; `zmdlogs events
+<regex> [fixture…] [--gap ms] [--listed <re>]` (a logged event's hits
+per cast over every development log, and whether the listing names a
+buff; the log only, no lock); `zmdlogs list --costs [--max-seconds n]`
+(each log's replay seconds from measure's kept answers: a unit test's
+fixture); `efsim simulate <scenario> --readings` (the readings a run
+read, each other reading's total); `groups --operator` files a
+teammate's buff and the listing's layers (±n) before own; `zmdlogs <view> --help`
 prints that view's lines; progress lines go to stderr, `--json` stdout is
 JSON lines only (`2>/dev/null` where a tool merges them); `efsim gamedata handlers
 abilityEvent <n>` (every listener of one event, ALL DISABLED where
@@ -692,7 +700,9 @@ another hit of the same skill on the same frame lands, unless it uses
 other hits land uses `afterHits` where the log counts those hits' stacks
 (round 49: Last Rite's combo_energy, 9555 63.07 s; a Vulnerable count
 read from a Gilberta field's listed rate: `node
-scripts/probes/statuses/vulnerable-reads.ts`). A combo trigger that is a
+scripts/probes/statuses/vulnerable-reads.ts`). A `hit` trigger on a
+skill fires on its entities' ticks too (`efsim kit` marks a world-clock
+hit so); once per cast is a `cast` trigger with a delay. A combo trigger that is a
 state (Typhoeus's max Signs) is a kit buff the triggers add while the
 state holds, openCombo `whileBuff`, ended where the state ends (a cast
 plus its frame), never by a `hit` trigger on a skill whose entities'
