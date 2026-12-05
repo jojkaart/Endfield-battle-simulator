@@ -18,7 +18,7 @@ revival, a shield break) is a replaysteps.ts ReplayEventStep at the log's frame;
 clock, which the team's stops hold, and is for a simulation". Better still, `ReplayEventStep` and `EnemyActionSpec`
 docs each naming the other.
 **Why it helps.** The next boss mechanism (a phase, a summon) picks the right one first.
-**Files:** CLAUDE.md, docs/design/data.md, packages/logs/src/replaysteps.ts, packages/engine/src/timeline/state.ts
+- **Files:** CLAUDE.md, docs/design/data.md, packages/logs/src/replaysteps.ts, packages/engine/src/timeline/state.ts
 
 ## 2. A stage helper needing awayWindows makes an import cycle
 
@@ -31,7 +31,7 @@ Max HPs) into a small log-reading module (e.g. packages/logs/src/logtimes.ts) th
 revivals.ts import; `node scripts/split-module.ts` does it as a move.
 **Why it helps.** Stage rules read the log's shape (gaps, lives) without a cycle; the lives rule gets one home (it is
 now written twice: enginecheck's and revivals.ts's).
-**Files:** packages/logs/src/enginecheck.ts, packages/logs/src/stage.ts, packages/logs/src/revivals.ts
+- **Files:** packages/logs/src/enginecheck.ts, packages/logs/src/stage.ts, packages/logs/src/revivals.ts
 
 ## 3. First ultimates by stage kind needed a scratch script
 
@@ -45,7 +45,7 @@ and its DungeonTable category): first ultimates short / under 5% of the cost per
 data gives each.
 **Why it helps.** A start-bar or stage-gain question is one command, and the evidence quoted in a doc is
 reproducible.
-**Files:** packages/logs/src/resourcesview.ts
+- **Files:** packages/logs/src/resourcesview.ts
 
 ## 4. A boss's level script isn't fetched and no tool says a signal has a receiver
 
@@ -56,7 +56,7 @@ with it (the refill) is in Json/LevelScriptData/dung02_bdg007/*, not fetched, so
 an enemy skill sends the level a signal, with "not fetched"; the lead asks for the glob in a stage brief. For this
 round: fetch `Json/LevelScriptData/dung02_bdg007/*` (packages/data tables.json).
 **Why it helps.** A level-side rule (refills, phase buffs) is read from data, not inferred.
-**Files:** packages/cli/src/enemyview.ts, packages/data/tables.json
+- **Files:** packages/cli/src/enemyview.ts, packages/data/tables.json
 
 ## What worked well
 
