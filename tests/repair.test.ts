@@ -11,6 +11,7 @@ import { EngineError, simulate } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { againstRepair, repairScenario, stepStarts, withRotation } from "../packages/cli/src/commands/repair.ts";
 import { underAssume } from "../packages/cli/src/assume.ts";
+import { readingsView } from "../packages/cli/src/commands/simulate.ts";
 import { repairRotation } from "../packages/cli/src/gear.ts";
 import { ROOT } from "./logverdicts.ts";
 
@@ -96,5 +97,17 @@ describe("efsim repair", () => {
     const simulated = (out: string) => Number(/Total ([\d,]+) damage/.exec(out)?.[1]?.replaceAll(",", ""));
     expect(simulated(cli("--assume", "teammate-pause=3.5s"))).toBe(Math.round(paused));
     expect(() => cli("--assume", "teammate-pause")).toThrow(/--assume takes <id>=<reading>/);
+  });
+
+  // Round 50 (the round-48-views-and-records report point 2): which readings an example reads, and what each moves.
+  it("lists the readings a simulation read with the total under each other one (--readings)", () => {
+    const view = readingsView(data, readScenario(example));
+    const plain = simulate(data, readScenario(example)).total;
+    const paused = simulate(data, underAssume(readScenario(example), { "teammate-pause": "3.5s" })).total;
+    expect(view).toContain(`Total ${Math.round(plain).toLocaleString("en-US")} damage`);
+    const d = Math.round(paused) - Math.round(plain);
+    expect(view).toMatch(new RegExp(`^ {2}teammate-pause = 6\\.5s \\(default\\): 3\\.5s ${Math.round(paused).toLocaleString("en-US")} \\(${d > 0 ? "\\+" : "−"}`, "m"));
+    // A given reading says so.
+    expect(readingsView(data, underAssume(readScenario(example), { "teammate-pause": "3.5s" }))).toMatch(/^ {2}teammate-pause = 3\.5s \(given\): 6\.5s /m);
   });
 });
