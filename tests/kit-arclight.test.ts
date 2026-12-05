@@ -136,18 +136,21 @@ describe("Arclight's kit", () => {
     expect(run(example, example.rotation.slice(0, 2), 117 + 17).energy[A]).toBeCloseTo(5, 6);
   });
 
-  it("combo: the extra attack's consumption opens the window when the combo is ready, and is ignored during its 3 s cooldown (T5 interim, in-game test 60)", () => {
+  it("combo: the extra attack's consumption opens the window when the combo is ready, and during its 3 s cooldown from the consumption (in-game test 60 by the logs, round 47; `shut`: ignored)", () => {
     const sc = withArclight({}, { startEnergy: { [A]: "full" } });
     // No combo: the window from the forced Electrification is refreshed by the consumption.
     const ready = run(sc, [ULT, op("normal_skill", AFTER_EXPLOSION)], 400);
     const consumed = ready.reactions.find((r) => r.kind === "statusConsumed")?.frame ?? NaN;
     expect(ready.comboWindow[A]?.from).toBe(consumed);
-    // The example: combo at 117, its cooldown runs past the consumption (frame 188): no window afterwards.
+    // The example: combo at 117, its cooldown runs past the consumption (frame 188): the window opens there all the same
+    // (engine assumption combo-window-cooldown `trigger`), its 6 s from it; under `shut` none.
     const s = run(example);
     const at = s.reactions.find((r) => r.kind === "statusConsumed")?.frame ?? NaN;
     expect(at).toBe(188);
     expect(fired(s, "combo_on_consumed")).toBe(1);
-    expect(s.comboWindow[A]).toBeUndefined();
+    expect(s.comboWindow[A]).toEqual({ from: 188, until: 368, count: 1 });
+    const shut = run({ ...example, options: { ...example.options, assume: { ...example.options.assume, "combo-window-cooldown": "shut" } } });
+    expect(shut.comboWindow[A]).toBeUndefined();
   });
 
   it("talent 1: the counter gains on each extra attack; at P5 the second completes it: the team buff (Intellect × pulse_up, 15 s) acts on that hit, the counter resets", () => {
