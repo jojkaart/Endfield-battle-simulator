@@ -191,7 +191,11 @@ bias" lines (the hold-outs one aggregate) and `node
 scripts/probes/bias/operator-bias.ts --fights [--operator <op>] [ids…]`
 per skill kind and fight (`--from scratch/bias/rows.jsonl` re-prints
 without replaying); a kit change for a bias names the kind it moves
-(round 43: the burst-made weapon debuffs, Arcane's status kind).
+(round 43: the burst-made weapon debuffs, Arcane's status kind). An
+operator's Mismatch share ranks its kit only after `node
+scripts/probes/kits/mismatch-causes.ts <op>` splits it (own buff, a
+teammate's, listing layers, one fight; round 49: Avywenna's "own" runs
+were Gilberta's field and Liino's listing).
 
 Tests: `npm test` is the default suite; `npm run test:logs` (`tests/slow/`:
 pending logs, negative control, single tests of tens of seconds) and
