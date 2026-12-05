@@ -840,7 +840,13 @@ export interface CheckLogOptions {
    * (default: the engine's triggers on the logged casts, buffreplay.ts), or the log's own listing (as before 2026-10-22).
    */
   readonly buffs?: "replay" | "log";
-  /** A replay already made for this fixture (logBuffReplay). */
+  /**
+   * A replay already made for this fixture: logBuffReplay's whole result (LogBuffReplay), not its `.replay` field (a
+   * BuffReplay), which checkLog refuses by name (round 48, the round-47-statuses-and-bias report point 3: a test passed
+   * `{ replay: run.replay }` and read "Cannot read properties of undefined (reading 'castFacts')" deep in the check).
+   * `logReplay` is the same option under a name that says so; `replay` is kept for the callers that use it.
+   */
+  readonly logReplay?: LogBuffReplay;
   readonly replay?: LogBuffReplay;
   /** The engine's readings of every hit already made for this replay (engineHits). */
   readonly engineHits?: EngineHits;
@@ -872,7 +878,12 @@ export function engineHits(data: GameData, fx: LogFixture, replay: LogBuffReplay
  * listing (the readings below, as before 2026-10-25): a match there is a fallback, labelled with why the engine's
  * reading didn't serve; it doesn't verify an operator.
  */
-export function checkLog(data: GameData, fx: LogFixture, opts: CheckLogOptions = {}): HitVerdict[] {
+export function checkLog(data: GameData, fx: LogFixture, options: CheckLogOptions = {}): HitVerdict[] {
+  const given = options.logReplay ?? options.replay;
+  if (given !== undefined && (given as Partial<LogBuffReplay>).replay === undefined) {
+    throw new Error("checkLog: its `replay` (or `logReplay`) option takes logBuffReplay(data, fx, …) itself (a LogBuffReplay), not its `.replay` (a BuffReplay): pass `{ replay: run }` where `run = logBuffReplay(…)`");
+  }
+  const opts: CheckLogOptions = given !== undefined ? { ...options, replay: given } : options;
   data = fixtureData(data, fx);
   const team = teamPanels(data, fx);
   const panels = team.panels;
