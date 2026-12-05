@@ -754,7 +754,7 @@ team's combo cooldowns), a7a7 48.14 and 49.92 s. Where a cooldown is longer than
 (most combos) the two readings are the same.
 
 - `used`: the engine's reading from batch 3 to round 49.
-- `kept` (the default since round 49): the window stays open to its end through the press, its count used (a later
+- `kept`: the default since round 49. The window stays open to its end through the press, its count used (a later
   press in it reads 1, as one the replay found shut, and its source is dropped) and replaced, not merged, by the next
   event; a press it ran in counts as shut for an opener inside the combo's own slow-down (replayrun.ts openerAhead).
   Measured as a variant beside 57e1f2c (every log): no log's verdicts, totals or biases moved; shut presses
