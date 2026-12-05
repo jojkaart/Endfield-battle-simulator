@@ -16,6 +16,11 @@
 //
 //   until grep -q '^EFSIM-DONE vitest ' scratch/x.txt; do sleep 15; done
 //
+// Round 50 (the round-49-missed-hits report point 4: three load timeouts in a 13-file related run read as failures of
+// the change): a file whose only failures are timeouts ("Test timed out", "Hook timed out", premerge's TIMEOUT) prints
+// `TIMEOUT` instead of `FAIL`, and the done line counts them apart with the command that re-runs them alone:
+// `EFSIM-DONE vitest fail 11/13 (2 timed out, no other failure: re-run alone: npx vitest run a b)`.
+//
 // A wrapper whose own EFSIM-DONE line ends its output (premerge, snapshots, smoke, verify-at) runs vitest with
 // EFSIM_PROGRESS_DONE=0: no vitest line then, so its output's last EFSIM-DONE line stays its own (runstate.ts reads it).
 
@@ -33,11 +38,27 @@ export function failureLines(module: Pick<TestModule, "children" | "errors">): s
   return out;
 }
 
-/** The run's last line: `EFSIM-DONE vitest pass|fail|interrupted <passed>/<files>`. */
-export function vitestDoneLine(modules: readonly Pick<TestModule, "state">[], reason: TestRunEndReason, unhandled: number): string {
+/** A timeout's message (premerge.ts TIMEOUT: the files it re-runs alone). */
+const TIMEOUT = /\b(Test|Hook) timed out in \d+ms/;
+
+/** Whether a failed file's only failures are timeouts (no error of the file's own, every failed test's error a timeout). */
+export function timedOutOnly(module: Pick<TestModule, "children" | "errors" | "state">): boolean {
+  if (module.state() !== "failed" || module.errors().length) return false;
+  const failed = [...module.children.allTests("failed")];
+  return failed.length > 0 && failed.every((t) => (t.result().errors ?? []).length > 0 && (t.result().errors ?? []).every((e) => TIMEOUT.test(e.message ?? "")));
+}
+
+/**
+ * The run's last line: `EFSIM-DONE vitest pass|fail|interrupted <passed>/<files>`, and with files that only timed out
+ * (`timedOut`, their ids) how many and the command that re-runs them alone, and whether anything else failed.
+ */
+export function vitestDoneLine(modules: readonly Pick<TestModule, "state">[], reason: TestRunEndReason, unhandled: number, timedOut: readonly string[] = []): string {
   const passed = modules.filter((m) => m.state() === "passed" || m.state() === "skipped").length;
   const verdict = reason === "interrupted" ? "interrupted" : reason === "passed" && unhandled === 0 && passed === modules.length ? "pass" : "fail";
-  return `EFSIM-DONE vitest ${verdict} ${passed}/${modules.length}`;
+  const failed = modules.filter((m) => m.state() === "failed").length;
+  const other = failed - timedOut.length + unhandled;
+  const note = timedOut.length ? ` (${timedOut.length} timed out, ${other ? `${other} other failure(s)` : "no other failure"}: re-run alone: npx vitest run ${timedOut.join(" ")})` : "";
+  return `EFSIM-DONE vitest ${verdict} ${passed}/${modules.length}${note}`;
 }
 
 export default class ProgressReporter implements Reporter {
@@ -55,7 +76,7 @@ export default class ProgressReporter implements Reporter {
     const d = module.diagnostic();
     const seconds = (d.duration + d.collectDuration + d.setupDuration + d.prepareDuration) / 1000;
     const state = module.state();
-    const verdict = state === "passed" ? "pass" : state === "failed" ? "FAIL" : state;
+    const verdict = state === "passed" ? "pass" : state === "failed" ? (timedOutOnly(module) ? "TIMEOUT" : "FAIL") : state;
     const elapsed = ((performance.now() - this.start) / 1000).toFixed(0);
     const lines = [`[${this.done}/${this.total || "?"}] ${verdict} ${module.relativeModuleId} ${seconds.toFixed(1)} s (at ${elapsed} s, load ${loadavg()[0]?.toFixed(1)})`, ...(state === "failed" ? failureLines(module) : [])];
     process.stdout.write(`${lines.join("\n")}\n`);
@@ -64,6 +85,6 @@ export default class ProgressReporter implements Reporter {
   onTestRunEnd(modules: readonly TestModule[], unhandledErrors: readonly unknown[], reason: TestRunEndReason): void {
     if (process.env["EFSIM_PROGRESS_DONE"] === "0") return;
     for (const e of unhandledErrors) process.stdout.write(`  ✗ (unhandled): ${firstLine(e as { message?: string })}\n`);
-    process.stdout.write(`${vitestDoneLine(modules, reason, unhandledErrors.length)}\n`);
+    process.stdout.write(`${vitestDoneLine(modules, reason, unhandledErrors.length, modules.filter(timedOutOnly).map((m) => m.relativeModuleId))}\n`);
   }
 }
