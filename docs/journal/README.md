@@ -9,6 +9,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 ## 2026-12
 
 - [2026-12-05: Round 49: missed hits out of the fight totals](2026-12-05-11-round-49-missed-hits-out-of-the-fight-totals.md)
+- [2026-12-05: Round 49: statuses and stacks, the Vulnerable count right, Last Rite's combo energy after its hits, Arcane's lasers by kind](2026-12-05-10-round-49-statuses-and-stacks-the-vulnerable-count-right-last.md)
 - [2026-12-05: Round 49 accuracy categories: kit and stage fights](2026-12-05-08-round-49-accuracy-categories-kit-and-stage-fights.md)
 - [2026-12-05: Round 49 mismatched kits: no kit value in five operators' mismatches](2026-12-05-07-round-49-mismatched-kits-no-kit-value-in-five-operators.md)
 - [2026-12-05: Improvement round 48: measure's answers, worker identity and named tests](2026-12-05-06-improvement-round-48-measure-s-answers-worker-identity-and.md)

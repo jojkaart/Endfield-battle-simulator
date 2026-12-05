@@ -74,8 +74,11 @@ only where it hides such a mechanism.
   in the totals (−2.2 → −1.1%); round 47: Typhoeus's hitless battle skill read by its slot (c77c −4.4 → −0.7%),
   Gilberta's field rate fits wherever the replay's Vulnerable does; round 49: Avywenna's, Ardelia's, Zhuang
   Fangyi's, Chen Qianyu's and Perlica's mismatches are teammates', the listing's or one fight's, no kit value
-  (`scripts/probes/kits/mismatch-causes.ts`); next the hold-outs' +1.2% mean, dbae's Xaihi hitless ultimate,
-  9847's Corrosion holds, layered kit buffs as hold clocks ([roadmap-details](roadmap-details.md#operator-bias-round-43)).
+  (`scripts/probes/kits/mismatch-causes.ts`); Last Rite's combo energy reads the Cryo stacks after its frame's hits
+  (9555), the Vulnerable count checked (33 of 35 fields; 4a64 a placement case), Arcane's one-sided landings by kind
+  (timing pairs; a finisher as control evidence and Rossi's ring path held back for the lead); next the hold-outs'
+  +1.2% mean, dbae's Xaihi hitless ultimate, 9847's Corrosion holds and its 126.09 s Vulnerable expiry, layered kit
+  buffs as hold clocks ([roadmap-details](roadmap-details.md#operator-bias-round-43)).
 - **Rule-based rotations** (phases 1 and 2 done; 2026-11-22 the search
   decides its own questions: the objective across starts, rule sets,
   setups, new cues): for the owner only gear to farm (the owner's team's

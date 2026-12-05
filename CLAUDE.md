@@ -668,7 +668,11 @@ A kit's own hit-stop (a BuffData TimeDilationAction on the hitter and/or
 its target) is a `timeDilation` trigger action naming the buff (clock.ts
 dilateClocks; Typhoeus's 5th arrow). A trigger on a hit acts before
 another hit of the same skill on the same frame lands, unless it uses
-`afterHits` with `delay: 0`. A trigger on the wielder's Arts Burst
+`afterHits` with `delay: 0`; a trigger reading a stack on a frame where
+other hits land uses `afterHits` where the log counts those hits' stacks
+(round 49: Last Rite's combo_energy, 9555 63.07 s; a Vulnerable count
+read from a Gilberta field's listed rate: `node
+scripts/probes/statuses/vulnerable-reads.ts`). A trigger on the wielder's Arts Burst
 (abilityEvent 127, `on: burst`) that buffs or debuffs acts before that
 burst's damage (`beforeDamage`; round 43: wpn_funnel_0008, 0016, 0019,
 0020, the bursting hit reads with it); a new one without it says why in
