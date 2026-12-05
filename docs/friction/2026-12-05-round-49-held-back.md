@@ -38,7 +38,23 @@ Rossi's perfect path after the ring, logcasts.ts skipNeeds), measure each at the
 - **Why it helps:** the adopted diff's README entry and mentions don't linger (tests/tried.test.ts checks each diff has
   an entry, not that an entry's diff is still unadopted), and the reverse-apply check catches a partial adoption.
 
-## 3. tests/logcasts-landings.test.ts runs 185 s and its d572 test times out under load
+## 3. A placement change's test that reads a log whose verdicts didn't move is found only by premerge
+
+- **What happened:** the Rossi rule moved 9a80's 7.81 s cast (perfect → late) without moving any of 9a80's verdicts.
+  tests/clockview.test.ts pins Rossi's combo_crit instance in 9a80 "from 6.83 s", which became 7.30 s. Neither my
+  named related run (test-inputs --related's five named files plus the placement tests) nor snapshots:update's "the
+  other tests that read a changed log's fixture" (4 files, keyed on logs whose verdicts changed: 4a64, c627, c7dd,
+  b6aa) included it; premerge failed on it after 54 minutes, and a second premerge followed.
+- **Cause:** both lists key on a code declaration or on verdict changes; a test pinning a placement or a replayed
+  buff instance of a log whose verdicts stay the same falls between them. cli-ab --placement had named 9a80.
+- **Suggestion:** snapshots:update (or `test-inputs --related`) also lists the tests naming a fixture whose placement
+  moved, from a `cli-ab --placement` summary file (`--placement-moved <file>`) or from measure's per-log moved-cast
+  count; simplest: cli-ab --placement prints "tests reading these logs: …" (`rg -l '<id>' tests`) under its "Logs
+  whose placement differs".
+- **Files:** scripts/cli-ab.ts, scripts/test-inputs.ts.
+- **Why it helps:** a placement rule's affected tests run in a minute before the premerge, not as its failure.
+
+## 4. tests/logcasts-landings.test.ts runs 185 s and its d572 test times out under load
 
 - **What happened:** the named related tests (eight files) failed once on logcasts-landings' "a logged landing a jump
   would skip" (d572): 60 s timeout at load 7; alone it passes in 45 s. The round-49 statuses agent hit the same test

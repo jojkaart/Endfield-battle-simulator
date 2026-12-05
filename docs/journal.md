@@ -41,7 +41,10 @@ Done:
 
 Problems:
 - `snapshots:update --from-measure` can't take a variant run's tree, so the kept variants cost a second full run
-  (friction report point 1). logcasts-landings' d572 test timed out at 60 s under load again (45 s alone).
+  (friction report point 1). tests/clockview.test.ts pins 9a80's combo_crit instance, which starts with the moved
+  7.81 s cast (6.83 → 7.30 s): no verdict of 9a80 moved, so neither the related run nor snapshots:update's fixture
+  tests named it, and the first premerge failed on it (point 3). logcasts-landings' d572 test timed out at 60 s
+  under load again (45 s alone).
 
 ## 2026-12-05: Round 49: missed hits out of the fight totals
 
