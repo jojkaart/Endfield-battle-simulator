@@ -439,6 +439,18 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   failure. Narrow a measure (`--logs`, `--with`, `--enemy`) when the queue
   is long: a long queue's first line names the narrower form (a kit
   change's logs, a change naming enemy ids' logs: narrowerLines).
+  Round 46 (the round-45-bias report point 1: a one-node gear change
+  measured `--base` replayed all 129 logs, 40 min under load, after "about
+  a minute"): queued, a measure says its own work first (measure.ts
+  costLine: the plain entries the answer cache lacks at the code and the
+  base, their CPU seconds from tests/slow/pending-costs.json over the
+  workers, slowed by the load beside them), and a plain `--base` run whose
+  change edits kit files only (kitBaseReach: `git diff --name-only`, docs,
+  tests and scripts/ aside) measures the code on the logs whose team has
+  a changed kit (teamReaches) and takes the base's entries for the rest,
+  which can't move; it says so in one line, the hold-outs a count
+  (`--no-kit-reach` measures every log; no `--assume`, variant, patch,
+  `--set`, `--split`, `--changed` or `--live`).
 - **Merging** (the lead): `npm run merge -- <branch>…` merges one branch
   or a batch in order (snapshot conflicts taken from our side and
   regenerated once: `--snapshots`), then saves the related tests of the

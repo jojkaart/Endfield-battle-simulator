@@ -9,7 +9,7 @@ import { ENGINE_ASSUMPTIONS, traceReadings } from "@efsim/engine";
 import { readDevFixture, snapshotEntry } from "@efsim/logs";
 import { answerCache, decisionLine, jobFormat, KEY_LEFT_OUT, staleWorkerFiles, treeCodeKey, withWorkerBlobs, workerBlobsNow } from "../scripts/answer-cache.ts";
 import { JOB_FORMATS, WORKER_FILES } from "../scripts/measure-format.ts";
-import { decidedIn, decidedReachLine, enemyMatches, enemyReach, kitReach, lastMovedLogs, LONG_WAIT_MS, namedLogs, narrowerLines, readingReachLine, readVariantLines, readVariants, smallMeasure, teamReaches } from "../scripts/measure.ts";
+import { costLine, decidedIn, decidedReachLine, enemyMatches, enemyReach, kitBaseEligible, kitReach, kitReachKeys, kitReachLine, kitReachOfFiles, lastMovedLogs, LONG_WAIT_MS, namedLogs, narrowerLines, readingReachLine, readVariantLines, readVariants, smallMeasure, teamReaches } from "../scripts/measure.ts";
 
 const dirs: string[] = [];
 const temp = (tag: string) => {
@@ -213,6 +213,37 @@ describe("a kit variant's logs", () => {
     expect(teamReaches(fx, ["suit_criti0"])).toBe(false);
     expect(teamReaches(fx, ["wpn_sword_002"])).toBe(false);
     expect(teamReaches(fx, ["chr_0003_endminf"])).toBe(false);
+  });
+
+  // Round 46 (the round-45-bias report point 1): a plain --base run of a kit-only change measures the code on the
+  // logs whose team has the kit, the base's entries for the rest; queued, it says its cost first.
+  it("narrows a plain --base run of a kit-only change to the kit's logs, and says a run's cost up front", () => {
+    expect(kitReachOfFiles(["packages/data/kits/equipment/suit_criti01.json", "docs/journal.md", "tests/x.test.ts", "scripts/measure.ts", ""])).toEqual(["suit_criti01"]);
+    expect(kitReachOfFiles(["packages/data/kits/operators/chr_0016_laevat.json", "packages/engine/src/core.ts"])).toBeNull();
+    expect(kitReachOfFiles(["docs/journal.md"])).toBeNull();
+    const plain = { "kit-reach": true, variant: [], "variants-read-by": [], set: [], live: false };
+    expect(kitBaseEligible(plain, {})).toBe(true);
+    expect(kitBaseEligible({ ...plain, "kit-reach": false }, {})).toBe(false);
+    expect(kitBaseEligible({ ...plain, variant: ["a=b"] }, {})).toBe(false);
+    expect(kitBaseEligible({ ...plain, patch: "x.diff" }, {})).toBe(false);
+    expect(kitBaseEligible({ ...plain, split: "files" }, {})).toBe(false);
+    expect(kitBaseEligible(plain, { "a-b": "c" })).toBe(false);
+    const line = kitReachLine(["suit_criti01"], "HEAD~1", 100, 12, 29);
+    expect(line).toContain("the 12 of 100 development log(s) whose team has one and on every hold-out (29, counted only), the other 88 the base's entries");
+    expect(line).not.toMatch(/zmdlogs-|[0-9a-f]{12}/);
+    // A hold-out is measured at the code whatever its team: its text is never read for a reach.
+    const read: string[] = [];
+    const team = (op: string) => JSON.stringify({ team: [{ operator: op }] });
+    const texts: Record<string, string> = { "pending/zmdlogs-aaaa.json": team("chr_0016_laevat"), "pending/zmdlogs-bbbb.json": team("chr_0003_endminf") };
+    const keys = ["pending/zmdlogs-aaaa.json", "pending/zmdlogs-bbbb.json", "holdout/zmdlogs-cccc.json"];
+    const reach = kitReachKeys(keys, ["chr_0016_laevat"], (k) => k.startsWith("holdout/"), (k) => (read.push(k), texts[k] ?? ""));
+    expect(reach).toEqual(["pending/zmdlogs-aaaa.json", "holdout/zmdlogs-cccc.json"]);
+    expect(read).toEqual(["pending/zmdlogs-aaaa.json", "pending/zmdlogs-bbbb.json"]);
+    // 129 logs × 20 s on 4 workers at a load of 4 on 8 cpus: no slowdown, ~11 min.
+    expect(costLine({ code: 129, base: null }, 129 * 20, 4, 4, 8)).toBe("measure: this run replays 129 log(s) the answer cache lacks (129 at the code): ~11 min of work on 4 worker(s) at the load now (4.0 on 8 cpus, ×1.0)");
+    // Under load (12 beside 4 workers on 8 cpus: ×2.0), and a base side.
+    expect(costLine({ code: 10, base: 10 }, 20 * 30, 4, 12, 8, ["x"])).toBe("measure: this run replays 20 log(s) the answer cache lacks (10 at the code, 10 at the base): ~5 min of work on 4 worker(s) at the load now (12.0 on 8 cpus, ×2.0); x");
+    expect(costLine({ code: 0, base: 0 }, 0, 4, 1, 8)).toBe("measure: this run replays 0 log(s) the answer cache lacks (0 at the code, 0 at the base)");
   });
 
   // Round 26 (backlog after round 25 point 11): a long queue offers the narrower form at queue time.
