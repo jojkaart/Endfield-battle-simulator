@@ -31,7 +31,8 @@ only where it hides such a mechanism.
   2026-11-16): the quick wins 1–7 first; the button model, one start
   check, event stepping, run checks, visible states in kits and assumption
   switches (8, 9, 3, 4, 10) are done, and the package boundaries and
-  the design.md split (12–14, friction round 2); next the accuracy scoreboard (11),
+  the design.md split (12–14, friction round 2); the accuracy scoreboard (11) has
+  kit and stage fights since round 49 (hold-outs: kit 1.5%, stage 5.7%); next
   more open readings registered as kit assumptions (tests 101, 102, 108),
   and a cheaper basic-attack start for the rule driver (now most of a run).
 - **Friction rounds** ([friction/](friction/README.md)): rounds up to 48

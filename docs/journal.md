@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 296 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 297 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -45,6 +45,51 @@ Left by opener: Ardelia 4 (1cd1's opening, 9c6e several targets), Liino 5 (place
 1a77's Si (a Heat absorb the replay lacks: Laevatain's Melting Flame one too many, her 60.46 s battle skill shows no
 empowered hit), cb92's Arcane (a second combo the placement made), ten single presses unexamined. Laevatain's combo
 lock (test 121) and 9c13's Kay cooldown (slack −0.13 s, the grain): no mechanism showed, untouched.
+
+## 2026-12-05: Round 49 accuracy categories: kit and stage fights
+
+**Goal** (the owner, 2026-12-05): divide the scoreboard's logs into fights whose error is likely the operators' kits'
+and fights whose error is likely the stage's mechanics'.
+
+**Done.**
+- packages/logs fightcategory.ts `fightCategory(data, fx)`: "stage" when any criterion holds, else "kit", read from
+  the fixture's stage (fixtureStageOf) and enemy in its version's data only (its CategoryFixture type has no hits).
+  Per criterion over the 100 development fights: a high-difficulty stage (DungeonTable dungeonCategory
+  `dungeon_highdifficulty`, the "Agony" stages) 20 (six of them several-targets); a stage rule compiled onto the
+  enemy (EnemyData teamBuff, statusRules, breakPhases, numberShield, openingShield, enrage, revival) 36, 27 outside
+  the high-difficulty stages (Tower 25 6, Tower 24 7, Tower 19 4, Gloomwald's Rage 1, the Si boss 9); a stage rule a
+  loader left out 1 (Hard 31); a stage param no reader takes 4 (Tower 19 at 1.6, also marked by its shield: see
+  dead ends); a stage enemy 4 (STAGE_ENEMIES' Hard 33 slug 3, and SCRIPTED_ENEMIES' Ruan Yi 1). Together 48 stage,
+  52 kit. Every fight enginecheck.ts stageFight marks (12) is a stage fight (tests/fight-category.test.ts).
+- The snapshots' describing key `category stage` (snapshotentry.ts, one statement; accuracy.ts isDescribingKey).
+  snapshots:update: keys added only, no log's verdicts moved.
+- docs/accuracy.md "By fight category" under By group (whose rows are unchanged): per group but several targets its
+  kit and stage fights, the hold-outs only with at least 8 fights in each part (accuracy.ts HOLDOUT_PART_MIN; else
+  one row and a sentence why), and every log but the hold-outs and several targets. `--compare` prints the category
+  rows both sides have; `--regroup` carries today's categories onto the reference. README's Accuracy table shows the
+  rows and what each category means.
+- The numbers (the scoreboard at this branch): development kit 36 fights 0.8% mean |damage error|, stage 29 at
+  1.0%; the hold-outs split (kit 15, stage 14): kit 1.5% (matched 95.3%, 14 within 5%), stage 5.7% (matched
+  83.6%, mismatch 13.5%, 11 within 5%). The kit model holds on fights it was never debugged against about as on
+  those it was; the hold-outs' error is mostly the stage fights'.
+
+**Decisions.**
+- The brief's candidate marks were half debugging-made: a fixture's stageFactors are written only while debugging a
+  development log and the stage status is read from hits, so a rule on them would put every hold-out among the kit
+  fights and make the split prove itself. The rule reads only what the game data say of the stage and enemy; Ruan
+  Yi's guard, known only from 94e2's stageFactors, enters as an enemy id (SCRIPTED_ENEMIES), so a hold-out against
+  her counts as stage too.
+- A stage's team SP (Tower 16, 21: 17 fights) and start energy (boss rushes, Tower 19: 31) are no criterion: the
+  replay reads them beside the logged casts and they move no hit's damage.
+- Level scripts: no criterion; only the scenes tables.json lists are read (the Si boss's), so it would depend on what
+  is fetched. Her revival is EnemyData.revival, already a stage rule.
+- The several-targets group stays whole (log reconstruction), as the brief asked.
+
+**Dead ends / problems.** stagereads.ts reads the newest DungeonTable against the fight's version's data: 1.6's
+compiled Tower 19 opening shield has 5 stacks, the newest table's shieldstack 3, so the four 1.6 Tower 19 fights read
+"unread" with their own data (the By stage table passes the newest data and says "-"). Whether the 1.6 replay of
+Tower 19 counts 5 opening stacks where the game had 3 is open (docs/friction/2026-12-05-round-49-categories.md point
+1).
 
 ## 2026-12-05: Round 49 mismatched kits: no kit value in five operators' mismatches
 
@@ -348,51 +393,3 @@ Initial Stroke's window), so tests/views.test.ts reads the gate words from b7b3'
 **Dead ends.** Rossi's 6a02 combo-2 pair (slack 0.27 s) looked like counter-evidence to startCdFrame until the view
 showed its ready frame set by a later cast. A `beside` of `{"buffActive": "inksoul"}` left f4d7's forced Final Stroke
 on its timeline.
-
-## 2026-12-04: Round 45 resources: the Si boss's revival and a boss rush's full start bar
-
-**Goal.** Round 45, agent "resources" (base 19e74c0, beside the time-gates and operator-bias agents): why every
-operator of 3f78 and 4a64 is short after the Si boss's ~21 s gap while the other seven Si fights aren't; and the
-start bar (132 of 327 first ultimates short; Tower 19's "Operators enter battle with max Ultimate Energy" unread).
-
-**Done.**
-- **The Si boss's revival** (EnemyData.revival; packages/data stageRules.ts `loadRevivals`): its passive
-  eny_0134_jsspsi_passive_phase_ctrl has a CheckHp ≤ 1 (literal, not a ratio) and one SendBattleSignalToLevel
-  `bossturn`; the boss comes back at full HP about 20 s later. The level's answer (Json/LevelScriptData/dung02_bdg007/*)
-  isn't fetched; the logs show every operator's bar full by the return. Engine resources.ts `reviveTeam` fills every
-  bar (source `revival`, past blocks and efficiency); a simulation casts it with an enemy action `revival`
-  (advance.ts enemyAct; an enemy without one refuses it). The log check's replay grants it as a ReplayEventStep
-  (replaysteps.ts) at the frame before the boss's first hit after the away stretch where its damage reaches its Max
-  HP (packages/logs revivals.ts `fixtureRevivals`, the first such stretch only: d774's and de6a's second is the death).
-  Why the other seven weren't short: their first lives ended 54–135 s in with the bars full, the ultimates held
-  through the stretch; 3f78's and 4a64's ended at 22.7 and 29.2 s, the bars just spent.
-- **The start bar** (GameData.stageEnergy; tables/enemies.ts `loadStageEnergy`; packages/logs stage.ts
-  `fixtureStartEnergy` → the replay scenario's `startEnergy`): full on every boss-rush stage (dungeonCategory
-  `dungeon_bossrush`, no field says so: 98 of 103 first ultimates short at a start at 0, 16 under 5% of the cost) and
-  Tower 19's three (the text; 15 of 16 short); 0 elsewhere (21 of 208 short, by under a third but Tower 24's two
-  Endministrators). `efsim gamedata enemy` prints both ("modelled").
-- **A guard the start bar exposed** (replayrun.ts `inferredPress`, one function, committed alone with a note): verified
-  dbae (a mini boss rush, its stage inferred) went plain 68 → 45: its Liino's 2.95 s press, skipped at base for want
-  of energy, was now inferred from the listing beside her 5.70 s placed ultimate, which gives the 5.89 s atkup run
-  itself. The inference now refuses a press whose evidence a placed cast of its skill (same operator) starting before
-  the evidence hit explains. tests/stage-energy.test.ts pins it (fails at its parent).
-
-**Numbers.** `zmdlogs resources --all` (100 development fights): first ultimates short 132 by 9492 energy → 19 by
-268; later 13 by 475 → 6 by 226 (3f78 and 4a64 to 0); SP unchanged (17 TOPUP casts, 290 SP). Measure (194c7a7
-against 19e74c0): no log's verdicts moved in any group; energy short development 7 logs / 13 casts / 474 → 5 / 6 /
-225, hold-outs 3 / 6 / 300 unchanged; the first measure without the guard had dbae mixed (plain 68 → 45). team-ab:
-every team's own fight the same (its scenarios name no stage or revival). smoke: one 60 s timeout under load 9.8
-(kit-liino-log 9090), passing alone.
-
-**Decisions.**
-- The replay's revival is a log event, not an enemy action: an enemy action runs on the enemy's clock, which the
-  team's stops hold (it fired ~10 s late in 3f78). At the boss's return, not the life's end: 4a64's Arcane's
-  Gloompurger Array ends inside the stretch and clears her bar (array_end), emptying a refill given earlier.
-- The boss-rush start is by category, from the logs (no text says it), Tower 19's by its text; a stage of neither
-  starts at 0. The view's "later ultimate" rule (a first press's bar unknown) stays as it was: buffreplay.ts isn't
-  this round's.
-
-**Open.** The SP at the return (3f78's 2 TOPUPs, 20 SP; the other eight lack none): in-game test 122, the level
-script. f00d's Laevatain (189 of 300): the replay's Twilight ends at 89.10 s, her first plain cast is at 88.03 s, so
-her 89.83 s extra hit's 116 energy is blocked: a Twilight-hold question (this window too long, the seven of test 21
-too short). fc63's Gilberta (74 of 90) small, no mechanism found; Wulfgard's 1.18 needs logs.
