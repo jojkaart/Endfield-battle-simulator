@@ -137,8 +137,22 @@ export interface CastsRecord {
   readonly text: string;
 }
 
-/** `zmdlogs casts`' lines as records, in time order (castsView's text, CastsRecord), and the view's header line. */
-export function castsRecords(data: GameData, fx: LogFixture, f: CastsFilter = {}): { readonly header: string; readonly records: CastsRecord[] } {
+/**
+ * The fields CastsRecord gained after its first version (round 18), each with the version that added it (round 46, the
+ * round-44-structure report point 2: a field added in round 44, CAST notJoined, read as a difference against every
+ * older ref until cli-ab grew a special case). A new field a comparison reads is a line here and CASTS_RECORD_FIELDS one
+ * more: scripts/placement-lines.ts writes the version in each log's HEADER record, and cli-ab --placement compares a
+ * field only where both sides' versions have it, saying which it left out.
+ */
+export const CASTS_RECORD_ADDED: readonly { readonly version: number; readonly kind: CastsRecord["kind"]; readonly field: keyof CastsRecord; readonly what: string }[] = [
+  { version: 2, kind: "CAST", field: "notJoined", what: "a cast's join rules that refused its first landing (round 44)" },
+];
+
+/** CastsRecord's fields' version: 1 the round-18 fields, each later one CASTS_RECORD_ADDED's. */
+export const CASTS_RECORD_FIELDS = 2;
+
+/** `zmdlogs casts`' lines as records, in time order (castsView's text, CastsRecord), the view's header line, and the records' fields' version (CASTS_RECORD_FIELDS). */
+export function castsRecords(data: GameData, fx: LogFixture, f: CastsFilter = {}): { readonly header: string; readonly records: CastsRecord[]; readonly fields: number } {
   data = fixtureData(data, fx);
   // With the rules, each hit's twin miss too (PlacedHit.twinMiss): the placement's decisions are the same. Under the
   // run's readings (`zmdlogs casts --assume`, round 40: the placement reads combo-operator-hold and the break holds).
@@ -193,7 +207,7 @@ export function castsRecords(data: GameData, fx: LogFixture, f: CastsFilter = {}
   }
   const header = `${fx.id}: placement (logcasts.ts placeHits); times in s, EVENT the log's cast events, CAST the casts as placed (start = first landing less its frame)${f.rules ? `; [the rule that chose the skill among those sharing its key: logcasts.ts choose, LoggedCast.chosen]; a HIT's [joined: …] where it joined its cast more than ${CAST_SLACK_MS / 1000} s after its slot's frame (PlacedHit.joined: the rule and the times); REALIGN what the realignment by value did with a cast's key` : ""}`;
   const records = lines.sort((a, b) => a.t - b.t || a.order - b.order).map(({ order: _o, ...r }) => r);
-  return { header, records };
+  return { header, records, fields: CASTS_RECORD_FIELDS };
 }
 
 /** `zmdlogs casts`' filter: the window and operators, the rules' and joins' words, the placement's readings. */
