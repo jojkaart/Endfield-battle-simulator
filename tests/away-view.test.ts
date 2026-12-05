@@ -3,7 +3,7 @@
 // a verdict, on the logs that decided engine assumption pause-holds.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { awayStretches, awayView, devFixtures, stretchedCasts, stretchedCastsView } from "@efsim/logs";
+import { awayEventsView, awayStretches, awayView, devFixtures, stretchedCasts, stretchedCastsView } from "@efsim/logs";
 
 const data = loadGameData();
 
@@ -23,6 +23,14 @@ describe("zmdlogs away", () => {
     const text = awayView(data, devFixtures({ ids: ["d774"] }));
     expect(text).toMatch(/^d774 eny_0134_jsspsi away 30\.63–54\.59 \(23\.96 s\): no clock; held inside it 0\.00 s$/m);
     expect(text.split("\n").at(-1)).toBe("2 away stretch(es) in 1 log(s): 2 no clock");
+  });
+
+  // Round 48 (the round-47-stage-resources report point 1): the cast events the log records inside a stretch (4a64's
+  // Si presses inside the boss's cutscene, the first +0.45 s and +4.18 s from its start).
+  it("lists the cast events inside each stretch with their offsets (--events)", () => {
+    const text = awayEventsView(data, devFixtures({ ids: ["4a64"] }));
+    expect(text).toMatch(/^4a64 29\.15–51\.31 \(22\.16 s\): last hit before Rossi ultimate_skill at 29\.15; first after Arcane attack1 at 51\.31; 2 cast event\(s\) inside:$/m);
+    expect(text).toMatch(/^ {2}33\.33 \(\+4\.18, −17\.98\) Si normal_skill$/m);
   });
 });
 

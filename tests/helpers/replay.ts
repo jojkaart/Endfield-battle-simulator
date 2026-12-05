@@ -8,7 +8,7 @@ import type { BuffReplay } from "@efsim/logs";
 /**
  * The records fakeReplay fakes: the replay's decisions' (decisionsview.ts replayDecisions; with the fixture, its LOST
  * lines read critSource, reactionLevels and pairedCrits too: lostfacts.ts; ROLL lines its rolls; COOLDOWN lines
- * stateAt, appliedStops and staggerSpans: cooldownsview.ts cooldownSetters, stateAt null by default) and its landings.
+ * stateAt: TimelineState.readySets, cooldownsview.ts cooldownSetters, stateAt null by default) and its landings.
  */
 export type FakedReplay = Pick<BuffReplay, "made" | "skipped" | "tailCuts" | "tailsKept" | "failed" | "unlogged" | "unloggedUnsearched" | "castFlags" | "hits" | "deaths" | "landing" | "statusLanding" | "critSource" | "reactionLevels" | "pairedCrits" | "rolls" | "stateAt" | "appliedStops" | "staggerSpans">;
 

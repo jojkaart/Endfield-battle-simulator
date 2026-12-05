@@ -5,7 +5,7 @@
 // hit. The reaction replay applies the landing's own applications (L1) and
 // the casts' time stops (L5); the log check counts Link sources (L3).
 
-import { Attr, COMBO_CURVE, computeStats, cutAtResets, effectiveKit, evalContext, evaluate, FPS, hitAvailable, hitDecorations, loggedDelay, operatorHeldStops, parseReactionEvent, pathElapsed, pathSlowdowns, pathTwin, skillParam, skillValue, triggerSkillId, allActions, type Build, type HitDecoration, type GameData, type KitHit, type OperatorKit, type Predicate, readingOf, type Readings, type SkillTiming, type SkillType, type StatPanel } from "@efsim/engine";
+import { Attr, COMBO_CURVE, computeStats, cutAtResets, effectiveKit, evalContext, evaluate, FPS, hitAvailable, hitDecorations, loggedDelay, operatorHeldStops, parseReactionEvent, pathElapsed, pathSlowdowns, pathTwin, skillParam, skillValue, triggerSkillId, allActions, type Build, type HitDecoration, type GameData, type KitHit, type KitSkill, type OperatorKit, type Predicate, readingOf, type Readings, type SkillTiming, type SkillType, type StatPanel } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { pairCasts } from "./castpairs.ts";
 import { breakStops } from "./holds.ts";
@@ -557,6 +557,21 @@ export function buttonVariants(kit: Pick<OperatorKit, "triggers">, a: { readonly
 
 export function castEventOf(eventSkill: string, skillId: string, kitSkills: ReadonlySet<string>): boolean {
   return skillId === eventSkill || (!kitSkills.has(eventSkill) && skillId.startsWith(eventSkill));
+}
+
+/**
+ * The kit skill a logged cast event names (LogFixture.casts' `skill`), among an operator's kit skills: the skill of
+ * that id (`by: "id"`), else the slot's one pressable (not follow-up-only) skill it names (`by: "slot"`, castEventOf:
+ * Typhoeus's battle skill normal_skill_floating_start logged as normal_skill), else null (no kit skill, or a slot of
+ * several). The one reader of what a cast event is (round 48, the round-47-statuses-and-bias report point 1: three
+ * readers matched events three ways; castassembly.ts asKitEvent, `zmdlogs screen`'s "cast events" check;
+ * tests/cast-event-readers.test.ts holds the rest of packages/logs to it).
+ */
+export function kitSkillOfEvent(skills: readonly Pick<KitSkill, "skillId" | "followUpOnly">[], eventSkill: string): { readonly skillId: string; readonly by: "id" | "slot" } | null {
+  if (skills.some((x) => x.skillId === eventSkill)) return { skillId: eventSkill, by: "id" };
+  const ids = new Set(skills.map((k) => k.skillId));
+  const slot = skills.filter((x) => !x.followUpOnly && castEventOf(eventSkill, x.skillId, ids));
+  return slot.length === 1 ? { skillId: (slot[0] as (typeof slot)[number]).skillId, by: "slot" } : null;
 }
 
 /** A kit skill's or trigger's hits: a skill's land on its cast's frames, a trigger's on its firing's. */

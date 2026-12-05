@@ -3,7 +3,7 @@
 // its gains).
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { fightStage, readDevFixture, resourcesView, stageFirstsLines, type FightStage, type ResourceRecord } from "@efsim/logs";
+import { fightStage, readDevFixture, resourcesView, stageFirstsLines, stageSpLines, type FightStage, type ResourceRecord } from "@efsim/logs";
 
 const data = loadGameData();
 const LAST_RITE = "chr_0026_lastrite";
@@ -27,6 +27,14 @@ describe("resourcesView", () => {
     expect(out).toMatch(/aaaa\s+10\.00 s .*\(first\): 40\.0 of 100/);
   });
 
+  // Round 48 (the round-47-stage-resources report point 2): a short ultimate's line names what its cast was placed
+  // from, flagged where those keys aren't its own hits' (c703's Endministrator: a buff_common_originum_frozen hit).
+  it("names the logged keys a short ultimate was placed from", () => {
+    const placements = [{ frame: 900, operator: LAST_RITE, keys: ["buff_common_originum_frozen"], at: 30120, own: false }];
+    const out = resourcesView(data, [record("aaaa", [ult(300, 40, 40, true), ult(900, 90, 90)], { placements })]);
+    expect(out).toMatch(/aaaa\s+30\.00 s .*: 90\.0 of 100, gained 90\.0 \(sp 90\.0\); placed from buff_common_originum_frozen at 30\.12 s \(not its own hits' keys: a misplaced cast\?\)$/m);
+  });
+
   it("names an operator whose bar was full long before every later press", () => {
     const presses = [1, 2, 3, 4, 5].map((k) => ult(k * 600, 100, 130 + k));
     const out = resourcesView(data, [record("cccc", [ult(100, 100, 100, true), ...presses])]);
@@ -46,6 +54,20 @@ describe("the first ultimates by stage kind (--by-stage)", () => {
     expect(lines.find((l) => l.trim().startsWith("dungeon_bossrush"))).toMatch(/dungeon_bossrush\s+2\s+2\s+2\s+1\s+full$/);
     expect(lines.find((l) => l.trim().startsWith("dung_x_01"))).toMatch(/dung_x_01\s+1\s+1\s+1\s+1\s+full$/);
     expect(lines.find((l) => l.trim().startsWith("dungeon_highdifficulty"))).toMatch(/\s+1\s+1\s+0\s+0\s+0$/);
+    expect(lines.find((l) => l.trim().startsWith("no stage"))).toMatch(/no stage\s+1\s+0\s+0\s+0\s+0$/);
+  });
+
+  // Round 48 (the round-47-stage-resources report point 3): the TOPUP casts per stage kind and stage, and whether the
+  // team's SP had gone past its cap before the first (a record kept before round 48: "?").
+  it("counts the TOPUP fights, casts and SP per kind and stage", () => {
+    const stages = new Map<string, FightStage>([
+      ["aaaa", { stage: "dung_x_01", kind: "dungeon_bossrush", start: "full" }],
+      ["bbbb", { stage: "dung_x_02", kind: "dungeon_bossrush", start: "full" }],
+    ]);
+    const top = (sp: number) => ({ frame: 30, operator: LAST_RITE, skillId: `${LAST_RITE}_normal_skill`, kind: "battle", sp });
+    const lines = stageSpLines([record("aaaa", [], { spShort: [top(20), top(10)], spCappedBeforeTopUp: true }), record("bbbb", [], { spShort: [top(5)] }), record("cccc", [])], stages);
+    expect(lines.find((l) => l.trim().startsWith("dungeon_bossrush"))).toMatch(/dungeon_bossrush\s+2\s+2\s+3\s+35\s+1 \?1$/);
+    expect(lines.find((l) => l.trim().startsWith("dung_x_01"))).toMatch(/dung_x_01\s+1\s+1\s+2\s+30\s+1$/);
     expect(lines.find((l) => l.trim().startsWith("no stage"))).toMatch(/no stage\s+1\s+0\s+0\s+0\s+0$/);
   });
 

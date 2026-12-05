@@ -71,6 +71,11 @@ describe("kit buffs from the replay of the logged casts", () => {
     expect(v.flatMap((x) => (x.kind === "match" ? x.assumed : [])).filter((a) => a.startsWith(LOG_LISTING))).toEqual([]);
     // The log's own listing (the check before 2026-10-22, `zmdlogs check --log-buffs`) misses both.
     expect(checkLog(g, fx, { buffs: "log" }).map(kind)).toEqual(["match", "match", "mismatch", "mismatch"]);
+    // Round 48 (the round-47-statuses-and-bias report point 3): a replay given is logBuffReplay's whole result, under
+    // `replay` or `logReplay`; its `.replay` is refused by name, not read until a field deep in the check is missing.
+    const run = logBuffReplay(g, fx);
+    expect(checkLog(g, fx, { logReplay: run }).map(kind)).toEqual(["match", "match", "match", "match"]);
+    expect(() => checkLog(g, fx, { replay: run.replay as never })).toThrow(/takes logBuffReplay\(data, fx, …\) itself/);
   });
 
   it("decides only away from its own changes: a start at a logged landing, an expiry with slack for the instance's life", () => {
