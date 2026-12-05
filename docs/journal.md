@@ -4,9 +4,57 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 285 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 286 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-04: Round 45 resources: the Si boss's revival and a boss rush's full start bar
+
+**Goal.** Round 45, agent "resources" (base 19e74c0, beside the time-gates and operator-bias agents): why every
+operator of 3f78 and 4a64 is short after the Si boss's ~21 s gap while the other seven Si fights aren't; and the
+start bar (132 of 327 first ultimates short; Tower 19's "Operators enter battle with max Ultimate Energy" unread).
+
+**Done.**
+- **The Si boss's revival** (EnemyData.revival; packages/data stageRules.ts `loadRevivals`): its passive
+  eny_0134_jsspsi_passive_phase_ctrl has a CheckHp ≤ 1 (literal, not a ratio) and one SendBattleSignalToLevel
+  `bossturn`; the boss comes back at full HP about 20 s later. The level's answer (Json/LevelScriptData/dung02_bdg007/*)
+  isn't fetched; the logs show every operator's bar full by the return. Engine resources.ts `reviveTeam` fills every
+  bar (source `revival`, past blocks and efficiency); a simulation casts it with an enemy action `revival`
+  (advance.ts enemyAct; an enemy without one refuses it). The log check's replay grants it as a ReplayEventStep
+  (replaysteps.ts) at the frame before the boss's first hit after the away stretch where its damage reaches its Max
+  HP (packages/logs revivals.ts `fixtureRevivals`, the first such stretch only: d774's and de6a's second is the death).
+  Why the other seven weren't short: their first lives ended 54–135 s in with the bars full, the ultimates held
+  through the stretch; 3f78's and 4a64's ended at 22.7 and 29.2 s, the bars just spent.
+- **The start bar** (GameData.stageEnergy; tables/enemies.ts `loadStageEnergy`; packages/logs stage.ts
+  `fixtureStartEnergy` → the replay scenario's `startEnergy`): full on every boss-rush stage (dungeonCategory
+  `dungeon_bossrush`, no field says so: 98 of 103 first ultimates short at a start at 0, 16 under 5% of the cost) and
+  Tower 19's three (the text; 15 of 16 short); 0 elsewhere (21 of 208 short, by under a third but Tower 24's two
+  Endministrators). `efsim gamedata enemy` prints both ("modelled").
+- **A guard the start bar exposed** (replayrun.ts `inferredPress`, one function, committed alone with a note): verified
+  dbae (a mini boss rush, its stage inferred) went plain 68 → 45: its Liino's 2.95 s press, skipped at base for want
+  of energy, was now inferred from the listing beside her 5.70 s placed ultimate, which gives the 5.89 s atkup run
+  itself. The inference now refuses a press whose evidence a placed cast of its skill (same operator) starting before
+  the evidence hit explains. tests/stage-energy.test.ts pins it (fails at its parent).
+
+**Numbers.** `zmdlogs resources --all` (100 development fights): first ultimates short 132 by 9492 energy → 19 by
+268; later 13 by 475 → 6 by 226 (3f78 and 4a64 to 0); SP unchanged (17 TOPUP casts, 290 SP). Measure (194c7a7
+against 19e74c0): no log's verdicts moved in any group; energy short development 7 logs / 13 casts / 474 → 5 / 6 /
+225, hold-outs 3 / 6 / 300 unchanged; the first measure without the guard had dbae mixed (plain 68 → 45). team-ab:
+every team's own fight the same (its scenarios name no stage or revival). smoke: one 60 s timeout under load 9.8
+(kit-liino-log 9090), passing alone.
+
+**Decisions.**
+- The replay's revival is a log event, not an enemy action: an enemy action runs on the enemy's clock, which the
+  team's stops hold (it fired ~10 s late in 3f78). At the boss's return, not the life's end: 4a64's Arcane's
+  Gloompurger Array ends inside the stretch and clears her bar (array_end), emptying a refill given earlier.
+- The boss-rush start is by category, from the logs (no text says it), Tower 19's by its text; a stage of neither
+  starts at 0. The view's "later ultimate" rule (a first press's bar unknown) stays as it was: buffreplay.ts isn't
+  this round's.
+
+**Open.** The SP at the return (3f78's 2 TOPUPs, 20 SP; the other eight lack none): in-game test 121, the level
+script. f00d's Laevatain (189 of 300): the replay's Twilight ends at 89.10 s, her first plain cast is at 88.03 s, so
+her 89.83 s extra hit's 116 energy is blocked: a Twilight-hold question (this window too long, the seven of test 21
+too short). fc63's Gilberta (74 of 90) small, no mechanism found; Wulfgard's 1.18 needs logs.
 
 ## 2026-12-04: Round 44 friction: measure's per-fight view records, checks before the commit, the paperwork
 
@@ -420,37 +468,3 @@ operator and ms only and took a combo slash at 458b's 131.44 s; `zmdlogs record`
   No change.
 
 Open points: docs/open-problems.md "Tangtang's and Pogranichnik's one-sided landings: what round 41 left".
-
-## 2026-12-04: Round 40 friction agent A: measure's answers carry over, refusals compared, the paperwork
-
-Goal: improvement round 40's agent A (base a3b8288, no network): measure, the answer cache and scripts/, beside
-agent B's CLI split; then the round's paperwork for both agents. The round's summary:
-docs/friction-done/2026-12-04-round-40.md.
-
-Done, one commit per point (each names its report point):
-- **measure `--hits` a second pass** (487b393): plain jobs first, the moved development logs' hit rows after, so a
-  base or plain tree measured without `--hits` comes from the answer cache; a queued run prints the cache's
-  coverage at the code and the base.
-- **The whiff and leave-out shares** (3ac5d4e): describing extras of the worker (WORKER_BLOB only); measure prints
-  them per group, hold-outs as means and counts only (tests/holdout-blindness.test.ts lists both printers).
-- **cli-ab `--allow-fail`, `--ignore-times`, `--ignore`** (73f1a61); **`tried.ts refresh --commits`** (7f458e6);
-  **`edit.ts --status`** (0c7eef3).
-- **test-inputs `--merge` / `--merges`** (0c7179d) and the source-scan tests keyed by the trees they scan (a6d2e5d):
-  round 39's six merges ran 0, 147, 0, 0, 297, 297 files again; fixture-data now comes up in `--related` for a
-  packages/logs change.
-- **lead-families `defaults`** (699b951): a new module falls into its directory's family.
-- **`#test-N` anchors** (0d54fbf): docs/in-game-tests.md's 120 test headings; check-links refuses a heading's slug
-  where it carries its own id, names the nearest anchor, `--fix`.
-- **The order probes' status-record side** (373580e): fc63's 84.13 s frame (a trigger's consumption, no kit
-  `applies`) now counted; fc63 11 → 16 frames.
-
-Decisions: no file under packages/ (B's this round), so no identity run of A's own: nothing it hashes could move.
-The two agents' own round-40 reports are carried whole into docs/friction/2026-12-04-backlog-after-round-40.md (the
-coordinator's call), A's point 2 and B's point 4 as one point (the probes' checks); B's cli-ab point is carried with
-a note that A's `--allow-fail` may already close it. The coordinator's measure digest of `totals --parts` (the top
-three parts per mixed or worse development log, hold-outs aggregate only) is the backlog's point 1, not built.
-
-Problems: a kept answer predating a describing extra printed no line (`--fresh` needed to see the new ones: the new
-backlog's point 2); `npx eslint` refuses scripts/probes/ (ignored), only typecheck-scratch checks a probe (point 6).
-
-Checks after merging main (08dc5f7): the touched tests passed; snapshots:update "No log's verdicts moved" (every group unchanged, no file rewritten); premerge at the final commit (the handback says its result).

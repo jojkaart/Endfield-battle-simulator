@@ -233,7 +233,7 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
 The simulation's own gaps (the README's opening shield) were not looked into; the owner's team's examples still
 play (`npm run smoke`).
 
-## Resources: do the replay's SP and ultimate energy allow the logged casts? (round 43, 2026-12-04)
+## Resources: do the replay's SP and ultimate energy allow the logged casts? (round 43, 2026-12-04; round 45)
 
 Base 7a4a1cb. Journal: docs/journal/2026-12-04-15-round-43-resources-the-replay-s-sp-and-ultimate-energy.md. The
 measure: `efsim zmdlogs resources <fixture…|--all>` (per caster the TOPUP casts and SP, the SP income by source; per
@@ -262,28 +262,45 @@ ultimate isn't a gain the kits miss).
   The nine energy SKIPs (2ca3, 9c6e, 9d9b, d774) are hitless presses of Liino's ultimate inferred from the listing
   (`hitless-presses`), 13–16 energy short: whether those presses happened at all is the inference's question.
 
+- **Fixed (round 45): the Si boss's revival** (docs/journal/2026-12-04-18-round-45-resources-the-si-boss-s-revival-and-a-boss-rush-s.md):
+  its passive (eny_0134_jsspsi_passive_phase_ctrl) sends the level `bossturn` at HP ≤ 1, and the logs show every
+  operator's bar full by its return (EnemyData.revival, stageRules.ts loadRevivals; the replay's log event at the
+  boss's return, revivals.ts fixtureRevivals). The other seven Si fights were short of nothing because their
+  bars were full already when the first life ended (54–135 s in, the ultimates held through the stretch and pressed
+  1–16 s after the return at a full bar, at the base too: `node scripts/probes/resources/ultimates.ts` over
+  them), so a refill gives them
+  nothing; 3f78's and 4a64's first lives ended at 22.7 and 29.2 s, their bars just spent. **Still possible:** SP refilled too (3f78 only: 2 TOPUPs, 20 SP, at 51.07 and 52.00 s, its team SP
+  238.9 at the return, regenerated through the stretch; the other eight fights lack none; in-game test 121); the
+  level's own script (Json/LevelScriptData/dung02_bdg007/*, not fetched) would say.
+- **Fixed (round 45): the start bar** (the same entry): full on every boss-rush stage (the logs: 98 of 103 first
+  ultimates short at a start at 0, 16 under 5% of the cost) and Tower 19 (its text), 0 elsewhere (21 of 208 short,
+  all by under a third but the two Endministrators'); GameData.stageEnergy, stage.ts fixtureStartEnergy. Both
+  together (`zmdlogs resources --all`, 100 development fights): first ultimates short 132 by 9492 energy → 19 by
+  268, later ones 13 by 475 → 6 by 226. Measure (194c7a7 against 19e74c0): no log's verdicts moved in any
+  group; energy short development 7 logs / 13 casts / 474 → 5 / 6 / 225, hold-outs 3 / 6 / 300 unchanged. A full
+  start bar let the hitless-press inference make a Liino press beside her placed ultimate (verified dbae, plain
+  68 → 45): replayrun.ts inferredPress now refuses a press whose evidence a placed cast of its skill explains.
+
 **Still possible** (the later ultimates still short, by size):
-- **Si's boss revival** (dung02_bossrush04_03; 3f78 and 4a64, one team: Si, Rossi, Gilberta, Arcane): every one of
-  the four is short after the boss's ~21 s gap (3f78 22.69–43.46 s, 4a64 29.15–51.31 s; 3f78 Rossi 63.3 of 110,
-  Si 33.7 of 80; 4a64 Arcane 50.5 of 100, Si 39.9 of 80): a team-wide grant at the boss's revival or phase change.
-  Against it: the other Si-boss fights (0c14, a9d7, d774, de6a, e989, 8056, 3aa6) are short of nothing, 3aa6's
-  Perlica at 1.01 after the gap. The boss's own files aren't fetched: `Json/BuffData/buff_eny_0134*`,
-  `Json/SkillData/eny_0134*`, `Json/BuffData/buff_eny_inkcommon_mech_jsspsi*` (`efsim gamedata enemy 3f78`); a stage
-  round asks for them first.
-- **f00d's Laevatain at 115.43 s** (189 of 300): her 73.55 s combo falls inside Twilight's energy block; one case.
+- **f00d's Laevatain at 115.43 s** (189 of 300): the replay's Twilight runs to 89.10 s (show_weapon, the energy
+  block, to 90.20 s) while her first plain cast is at 88.03 s (FORCED: the replay still has Twilight on), so her
+  89.83 s empowered extra hit's 116 energy is blocked; through it the press is affordable (305 of 300). Here the
+  replay's Twilight is ≥1.1 s too long, the opposite of the seven closed windows of in-game test 21 (the game's
+  longer by 0.1–4.6 s): which of its holds (the combo's +1.9 s at 73.53 s, Arcane's ultimate_skill2 +50 frames at
+  79.20 s, others' stops) the game doesn't count here is the Twilight model's question ("Laevatain's Twilight runs
+  longer than its model"), not the energy's.
 - **2ffa's Endministrator (endminf, the virtual roster entry)** at 35.20 and 52.13 s (34.0 and 29.5 of 80): her
   replay-only ultimate hits (a placement case, "The placement cases the one-sided rounds left").
 - **fc63's Gilberta at 84.23 s** (74.2 of 90), 9090's and 4a64's Arcane at 98.9 of 100, 9847's Perlica 66.6 of 68:
   small.
 - **Wulfgard's gain up to 18% high** (`zmdlogs resources`' "Full long before every press"): his six later presses
   (1a77, 458b, 8056) at 1.18–1.88, on a cadence of 60–77 s; players holding it is as likely. More logs decide it.
-- **The start bar**: 132 of 327 first ultimates are short (9492 energy), many pressed at 0 in the first seconds:
-  players start with energy the engine doesn't give. Tower 19's feature text "Operators enter battle with max
-  Ultimate Energy" (indie_battletower019*: 489c, 9847, 9c0b, db87; text only, no param) isn't read. Neither moves a
-  verdict (the replay doesn't gate an ultimate on its energy); a simulation's opening does read it.
+- **The first ultimates left short at a start at 0** (round 45): 2ffa's and c703's Endministrators at Tower 24
+  (17.6 and 6.5 of 80 at 12.03 and 1.83 s: the virtual roster entry, or a start the stage gives; Tower 24's text
+  says nothing), c4f3's Whiten at 5.23 s (45.2 of 63), the rest at 0.70–0.99 of the cost after 30 s or more.
 
-**Next check:** the Si boss's files (above) for an energy grant at its revival; `zmdlogs resources --all` after any
-kit change to a gain or a block.
+**Next check:** `zmdlogs resources --all` after any kit change to a gain or a block; the Si boss rush's level script
+(Json/LevelScriptData/dung02_bdg007/*) for the SP at its return.
 
 ## Tangtang's and Pogranichnik's one-sided landings: what round 41 left (2026-12-04)
 
