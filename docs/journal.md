@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 290 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 291 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -40,6 +40,33 @@ Not run: smoke and team-ab. The change is the log check's cast assembly (package
 
 Problems: a test of a whole c77c replay ran past 60 s under load in tests/decisions.test.ts; it moved to
 tests/slow/. checkLog's `replay` takes the whole logBuffReplay, not its `.replay`.
+
+## 2026-12-05: Round 47 stage events and resources: the Si boss's revival as its level script runs it
+
+**Goal.** The backlog's accuracy entry: the Si boss's revival as its level script (dung02_bdg007) runs it, then
+indie_hard032_s's short first ultimates and Tower 24's Endministrators (base 735acfc).
+
+**Done.** levelScript.ts reads what a signal's handler and its cutscenes' exits do to the team
+(LevelSignalHandler.team: ResetComboSkill, SetAtbValue); stageRules.ts loadRevivals puts the stages' agreeing answer
+on EnemyData.revival.level (the Si boss: `{ comboReset: true, sp: "start" }`); engine resources.ts
+levelRevivalAnswer resets every combo skill (cooldown over, no window open) and sets the team's SP to the fight's
+start (spStart: initialState's value), recorded in TimelineState.spSets (a statistic; `replay --sp` prints it). The
+replay runs it the frame after the life's end (replaysteps.ts revivalEvents, beside round 45's refill at the
+return); a simulation's enemy action `revival` runs both at once. 3f78's two TOPUPs (20 SP) are gone and no Si
+fight is short; measure (44c69e3 against 735acfc): no log's verdicts moved in any group, SP short development 5 logs
+/ 6 casts / 85 SP → 4 / 4 / 65, hold-outs unchanged.
+
+**Decisions.** The exit's time is in neither the export nor the log, but the team's presses inside the stretch (4.2 s
+after the life's end in 4a64, 11.1 s in 0c14, 13.9 s in 8056) put it early; at the return instead five of the nine
+fights come short (docs/tried/2026-12-05-revival-level-answer-at-return.diff). What ResetComboSkill resets (no
+argument) no log decides: every stretch outlasts every combo cooldown of the nine teams and no window is open at a
+return; the engine reads it as the fight's start (in-game test 122, its SP part closed).
+
+**Dead ends.** indie_hard032_s: no paramList, its Max SP 400 and the Wanderers' 200 SP are text only and give no
+energy; 9555's Last Rite lacks one Cryo stack at her 63.07 s combo (her combo energy is 40 + 15 per stack: the
+statuses' question). Tower 24: c703's 1.83 s Endministrator ultimate is placed from a crystal shatter hit
+(`buff_common_originum_frozen`), 2ffa's are the known placement case; 85b2 on the same stage is full at 43 s. A boss
+rush's SP start at 300 pays c3c7's, 543f's and b657's shortfalls (the logs only bound SP from below): in-game test 123.
 
 ## 2026-12-05: Round 46 friction: measure's answers kept and reached, and the paperwork
 
@@ -425,53 +452,3 @@ every fight and ±2% noise read the same, but only the first skews a team compar
 - The brief's other candidates (Laevatain, Perlica, Estella, Yvonne, Ardelia) have medians within ±0.5%: their
   unsigned "own matched" share counted crit-expected hits and mismatches.
 - wpn_funnel_0014's combo burst: no log has it (docs/tried/2026-12-04-funnel-0014-combo-burst-before-damage.diff).
-
-## 2026-12-04: Round 42 friction agent A: the lock's workers and repoint, record summary, probes checked
-
-**Goal.** Friction round 42, agent A ("tools", base 3abe499, beside agent B): the lock queue (the round-41-si-record
-report point 2, the round-41-tangtang report point 1, the round-41-several-targets report point 5), every recorded
-burst at once (the round-41-si-record report point 1), the probes' help and checks (the round-41-several-targets
-report point 3, the backlog-after-round-40 point 6), measure's digests (backlog points 1, 2), cli-ab, zmdlogs-move
-and identity (backlog points 3–5), and the round's paperwork. Nothing could move a number.
-
-**Done.**
-- **The lock** (testlock.ts, with-lock.ts, measure.ts). `with-lock --workers <n>`: a job of n threads is a single
-  job weighing n of the three single slots (weightOf, singlesToEnd), so single jobs run on the cores left. A holder
-  past its expected time reads "overdue by m min" in `--status` and the heartbeat, and its waiters say their
-  estimate is a floor. `npm run measure -- --repoint [<pid>]` writes a `.repoint` file beside this worktree's
-  waiting measure ticket; the waiter takes it before it may go, so the run reads a new snapshot from the same place
-  in the queue (refused once started, for `--at` / `--live`, or a `--split` after HEAD moved).
-- **measure.** `--explain-worse` names the top three counted parts per worse or mixed development log, each with its
-  value before (the worker's part rows carry the logged value). Answers name their describing extras
-  (WORKER_EXTRAS), and a kept answer without one prints "N of M answers predate …: --fresh". The plain run's
-  decisions carry `ORDER:meets` / `ORDER:tiered` (scripts/order-meets.ts), so an order rule's variant runs with
-  `--only-decided ORDER:tiered`.
-- **`zmdlogs record --summary` / `--json`** over fixtures or `--all` (recordview.ts recordRows), development logs
-  only.
-- **Probes.** Every one of the 136 answers `--help` from its header before any work, and tsconfig.json and
-  eslint.config.js now cover scripts/probes/**. tests/script-help.test.ts checks them, and lint:changed runs the
-  typecheck when a probe changed.
-- **zmdlogs-move.ts / split-module.ts** refuse to write over files that differ from HEAD (`--dirty`). identity
-  prints the changed engine sources' `test-inputs --related` line after "the same". cli-ab's `--allow-fail` (round
-  40) already compared a refusal, so the backlog-after-round-40 point 3 is closed as already so, with the output.
-- **Paperwork.** The outcomes, the reports in docs/friction-done/ with docs/friction-done/2026-12-04-round-42.md,
-  and docs/friction/2026-12-04-backlog-after-round-42.md. The backlog has no numbered point; two accuracy entries
-  come from agent B's held-back parts.
-
-**Checks.** `identity.ts --base 3abe499`: "Everything hashed is the same" (0 of 100 development logs, 0 of 29
-hold-outs, a count). The related test files and lint:changed pass. The final snapshots:update and premerge after
-the merge of main are in the hand-back.
-
-**Decisions.**
-- ORDER:meets alone reached 16 of 20 sampled logs, which would hardly narrow a run. The tiered count (a consumption
-  or forced reaction at the meeting frame, the orders that can change a value) reached 10 of 20, so it is the one
-  the docs name.
-- A kept answer without the ORDER detail counts as reached: it is never silently left out.
-- The probes' lint block relaxes five rules their style uses (non-null assertions, `any`, unused expressions,
-  useless assignments, loss of precision) instead of rewriting them, because a probe may change only its `--help`
-  and its types. eslint.config.js is no agent's file; the commit names it.
-
-**Dead ends.**
-- The first related-tests run had logcasts-landings time out at load 9; it passed alone in 115 s.
-- holdout-blindness and landing-value-readers each needed a new export listed (engineSourcesLine; recordRows's
-  landing value, labelled as the landing's own).

@@ -43,14 +43,16 @@ export function spGrants(before: Pick<TimelineState, "spGained">, after: Pick<Ti
  * regeneration is the rest (8/s unless paused, engine assumption sp-regen). A stage's grant at a cast (STAGE_CAST_SP_SOURCE:
  * Tower 25's 10 per combo, stagerules.ts withStageCast on the cast's event) comes after the cast's record (Cast.spAfter),
  * so it is a grant line of its own ("stage grant at its cast") and no part of the cast's spend (round 35, the
- * round-37-stage report point 3: c28e's combos read "−10.0", a stage rule taking SP that isn't there).
+ * round-37-stage report point 3: c28e's combos read "−10.0", a stage rule taking SP that isn't there). A level's set
+ * of the team's SP (TimelineState.spSets: the Si boss's revival, round 47) is a line at its frame, which is sampled
+ * too, so no cast's spend reads across it.
  */
 export function spLines(data: GameData, replay: Pick<BuffReplay, "stateAt" | "hits" | "spTopUps">, f: { readonly from?: number; readonly to?: number; readonly operators?: readonly string[] } = {}): SpLine[] {
   const end = Math.max(0, ...replay.hits.map((h) => h.frame));
   const last = replay.stateAt(end);
   if (!last) return [];
   // A pre-fight press's cast (af7c's at frame −30) is sampled at 0: the replay's states start there.
-  const frames = [...new Set([...replay.hits.map((h) => h.frame), ...last.casts.map((c) => c.frame)].map((fr) => Math.max(0, fr)))].sort((a, b) => a - b);
+  const frames = [...new Set([...replay.hits.map((h) => h.frame), ...last.casts.map((c) => c.frame), ...(last.spSets ?? []).map((s) => s.frame)].map((fr) => Math.max(0, fr)))].sort((a, b) => a - b);
   const mine = (op: string) => !f.operators?.length || f.operators.includes(op);
   const out: SpLine[] = [];
   let prev: TimelineState | null = replay.stateAt(0);
@@ -62,6 +64,7 @@ export function spLines(data: GameData, replay: Pick<BuffReplay, "stateAt" | "hi
       const grants = spGrants(prev, st);
       const sp = spAt(st, fr);
       const atCast = (g: { readonly operator: string; readonly source: string }) => g.source === STAGE_CAST_SP_SOURCE && st.casts.some((c) => Math.max(0, c.frame) === fr && c.operator === g.operator);
+      for (const s of (st.spSets ?? []).filter((x) => x.frame === fr)) out.push({ t, text: `SP     set ${s.from.toFixed(1)} → ${s.to.toFixed(1)} by ${s.source}: the team's SP ${sp.toFixed(1)}` });
       for (const g of grants) if (mine(g.operator)) out.push({ t, text: atCast(g) ? `SP     +${g.sp.toFixed(1)} stage grant at ${label(data, g.operator)}'s cast (${g.source}, after the cast's spend): the team's SP ${sp.toFixed(1)}` : `SP     +${g.sp.toFixed(1)} from ${label(data, g.operator)} ${g.source.replace(/chr_\d+_[a-z0-9]+_/g, "")}: the team's SP ${sp.toFixed(1)}` });
       // The grants before the casts' records: a stage's grant at a cast comes after (withStageCast on the cast's event).
       const granted = grants.filter((g) => !atCast(g)).reduce((a, g) => a + g.sp, 0);

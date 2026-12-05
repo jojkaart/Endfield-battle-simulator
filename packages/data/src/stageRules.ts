@@ -10,12 +10,13 @@
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Attr, ELEMENTS, FPS, Slot, type ArtsElement, type EnemyBreakPhase, type EnemyEnrage, type EnemyRevival, type EnemyStatusRules, type Element, type SkillType, type SpKind, type StageTeamBuff } from "@efsim/engine/core";
+import { Attr, ELEMENTS, FPS, Slot, type ArtsElement, type EnemyBreakPhase, type EnemyEnrage, type EnemyRevival, type EnemyStatusRules, type Element, type RevivalLevelAnswer, type SkillType, type SpKind, type StageTeamBuff } from "@efsim/engine/core";
 import { DataError } from "./errors.ts";
 import { DECORATE_BITS } from "./skillCompile.ts";
 import { isNodeType, nodeType } from "./nodeType.ts";
 import { arr, at, get, num, obj, str } from "./fields.ts";
 import { parseJsonExact } from "./json.ts";
+import { levelScriptSignals } from "./levelScript.ts";
 import { readTable, sourceDir, type SourceName } from "./sources.ts";
 import { records } from "./tables/common.ts";
 import type { EnemyAlias } from "./tables/enemies.ts";
@@ -871,7 +872,8 @@ const HP_AT_MOST = 1;
  * buff buff_eny_0134_jsspsi_undead keeps it alive there) and sends the level a signal (SendBattleSignalToLevel
  * `bossturn`; the boss's buff_eny_0134_jsspsi_bossturn heals it to full and ends the undead buff). What the level does
  * with the signal is in its LevelScriptData (dung02_bdg007, levelScript.ts: a cutscene, the boss's second-phase buff,
- * then ResetComboSkill and the team's SP set to its initial value; no energy action); the logs show the team's ultimate bars full
+ * then ResetComboSkill and the team's SP set to its initial value; no energy action), read into EnemyRevival.level
+ * (revivalLevelAnswer, round 47; engine resources.ts levelRevivalAnswer); the logs show the team's ultimate bars full
  * again (engine resources.ts reviveTeam). A signal at an HP ratio (Rhodagn's PlayBgm at 10%) isn't a life's end. Two
  * such skills, or a listener sending two signals, are refused (StageLoad.notRead).
  */
@@ -901,12 +903,49 @@ export function loadRevivals(source: SourceName, aliases: Readonly<Record<string
     found.set(template, out);
     return out;
   };
+  const scenes = stageScenes(source);
   return readEach<EnemyAlias, EnemyRevival>(byEnemy(aliases), (_, alias, rules) => {
     const own = of(alias.displayTemplate);
     if (own.length === 0) return;
     if (own.length > 1) throw new DataError(source, `SkillData/${own.map((x) => x.skill).join(",")}`, `${alias.id}: ${own.length} life's-end signals, one is read`);
-    rules[alias.id] = own[0] as EnemyRevival;
+    const found = own[0] as { skill: string; signal: string };
+    const level = revivalLevelAnswer(source, alias.id, found.signal, scenes);
+    rules[alias.id] = level ? { ...found, level } : found;
   });
+}
+
+/** Every stage's level scene (DungeonTable sceneId) with the enemy ids it lists. */
+function stageScenes(source: SourceName): { id: string; scene: string; enemies: string[] }[] {
+  const out: { id: string; scene: string; enemies: string[] }[] = [];
+  for (const [id, r, c] of records(readTable(source, "DungeonTable"), { source, path: "DungeonTable" })) {
+    const scene = r["sceneId"];
+    if (typeof scene !== "string" || !scene) continue;
+    out.push({ id, scene, enemies: get(r, "enemyIds", c, arr).map((e, i) => str(e, at(at(c, "enemyIds"), i))) });
+  }
+  return out;
+}
+
+/**
+ * What the level scripts of the stages listing an enemy do to the team on its life's-end signal (round 47: the Si
+ * boss's three stages share dung02_bdg007, whose cutscene exit runs ResetComboSkill and SetAtbValue
+ * `_setToInitValue`): read by levelScript.ts levelScriptSignals; the stages' answers must agree. None where no stage's
+ * script handles the signal or tables.json lists no glob for any of the scenes (nothing read: the logs' refill alone);
+ * a listed scene not fetched is a DataError (a checkout without a listed file, `node scripts/fetch-data.ts`).
+ */
+function revivalLevelAnswer(source: SourceName, enemy: string, signal: string, scenes: readonly { id: string; scene: string; enemies: string[] }[]): RevivalLevelAnswer | undefined {
+  const answers = new Map<string, RevivalLevelAnswer>();
+  for (const s of scenes.filter((x) => x.enemies.includes(enemy))) {
+    const r = levelScriptSignals(s.scene, signal, source);
+    if (r.kind === "not fetched") throw new DataError(source, `LevelScriptData/${s.scene}`, `${enemy}'s stage ${s.id}: its level script is listed in tables.json but not fetched (node scripts/fetch-data.ts)`);
+    if (r.kind !== "read") continue;
+    for (const h of r.handlers) {
+      if (!h.team.comboReset && h.team.sp === undefined) continue;
+      const a: RevivalLevelAnswer = { comboReset: h.team.comboReset, ...(h.team.sp !== undefined ? { sp: h.team.sp } : {}) };
+      answers.set(JSON.stringify(a), a);
+    }
+  }
+  if (answers.size > 1) throw new DataError(source, `LevelScriptData`, `${enemy}'s stages answer \`${signal}\` differently: ${[...answers.keys()].join(" / ")}`);
+  return [...answers.values()][0];
 }
 
 /** A text field written as a plain string or as `{ value }` (SendBattleSignalToLevel's signalId), or null. */

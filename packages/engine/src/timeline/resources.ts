@@ -248,6 +248,55 @@ export function reviveTeam(ctx: TimelineContext, st: TimelineState, frame: numbe
   return out;
 }
 
+/** The source of a level's SP set (TimelineState.spSets) on a boss's revival (levelRevivalAnswer), for the views. */
+export const REVIVAL_SP_SOURCE = "the level on the boss's revival";
+
+/**
+ * The fight's starting team SP: the stage's (TimelineScenario.stageSp start), else engine assumption sp-start (200, or
+ * a full bar); drivers.ts initialState starts there (tests/stage-energy.test.ts holds the two together).
+ */
+export function spStart(ctx: TimelineContext): number {
+  const stage = ctx.scenario.stageSp;
+  const max = stage?.max ?? SP.max;
+  return Math.min(max, stage?.start ?? (engineReading(ctx.scenario, "sp-start") === "full" ? max : SP.start));
+}
+
+/**
+ * What a boss's revival's level script does to the team (EnemyData.revival.level, round 47: the Si boss's dung02_bdg007
+ * on its cutscene's exit; none without one). ResetComboSkill (`comboReset`): every team member's combo skill as at the
+ * fight's start: its cooldown over (readyAt the frame) and no combo window open (TimelineState.comboWindow; what last
+ * ran each window's opener, comboTrigger, stays: no window is open for it to name). The action takes no argument, and
+ * the logs can't tell a cooldown reset from none: in the nine development fights against the boss no combo cooldown is
+ * running and no window open by its return (each stretch 19.9–33.4 s, longer than every cooldown of their teams).
+ * SetAtbValue (`sp`): the team's SP set to the fight's start (spStart) or a value, its returned part gone, recorded in
+ * TimelineState.spSets; regeneration goes on from it.
+ */
+export function levelRevivalAnswer(ctx: TimelineContext, st: TimelineState, frame: number): TimelineState {
+  const level = ctx.enemy.revival?.level;
+  if (!level) return st;
+  let out = st;
+  if (level.comboReset) {
+    let readyAt = out.readyAt;
+    const operators = ctx.scenario.team.map((b) => b.operator);
+    for (const op of operators) {
+      for (const s of ctx.kits.get(op)?.skills ?? []) {
+        if (s.kind !== "combo") continue;
+        const r = readyAt[s.skillId];
+        if (r !== undefined && r > frame) readyAt = { ...readyAt, [s.skillId]: frame };
+      }
+    }
+    const teamWindow = (k: string) => operators.some((op) => k === op || k.startsWith(`${op}>`));
+    const comboWindow = Object.fromEntries(Object.entries(out.comboWindow).filter(([k]) => !teamWindow(k)));
+    out = { ...out, readyAt, comboWindow };
+  }
+  if (level.sp !== undefined) {
+    const before = spAt(out, frame);
+    const to = Math.min(spMax(out), level.sp === "start" ? spStart(ctx) : level.sp);
+    out = { ...out, sp: to, spReturned: 0, frame: Math.max(out.frame, frame), spSets: [...(out.spSets ?? []), { frame, from: before, to, source: REVIVAL_SP_SOURCE }] };
+  }
+  return out;
+}
+
 /**
  * SP for the team: returned SP is spent first and gives no ultimate energy when spent; natural SP does, as regenerated
  * SP. A stage's grant scale (TimelineState.spStage: the Glaiver File's "All SP recovery … −50%") scales every grant,

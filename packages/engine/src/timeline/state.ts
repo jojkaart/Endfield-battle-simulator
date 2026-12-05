@@ -188,8 +188,9 @@ export interface EnemyActionSpec {
    * bar refills and a Stagger ends (refillPoise: a boss's own move, e.g. Rhodagn's 29.5 s into 4e5e1390085e, 33.2 s
    * into 7e19489ae503; what sets it off isn't in the data); `enrage`: it casts its enrage skill (EnemyData.enrage:
    * Hard 18's Skydrummer, stagerules.ts enrageModifiers), which its AI times (not in the data). A scenario with an
-   * `enrage` holds the calm shield from the fight's start. `revival`: a boss's life ends and the level gives every
-   * operator a full ultimate bar (EnemyData.revival: the Si boss; resources.ts reviveTeam), when the team's damage
+   * `enrage` holds the calm shield from the fight's start. `revival`: a boss's life ends, the level's script answers
+   * (EnemyData.revival.level: the Si boss's combos reset and team SP set to its start; resources.ts levelRevivalAnswer)
+   * and every operator's ultimate bar is full (the logs; resources.ts reviveTeam), at once, when the team's damage
    * reaches its Max HP (the scenario says when; the log check's replay where the log's enemy goes away then).
    */
   readonly kind: "attack" | "charge" | "recover" | "enrage" | "revival";
@@ -563,6 +564,12 @@ export interface TimelineState {
    * wrong patch took its place).
    */
   readonly spGained: Readonly<Record<string, Readonly<Record<string, number>>>>;
+  /**
+   * Each time something other than a grant or a spend set the team's SP (resources.ts levelRevivalAnswer: the Si boss's
+   * level script, round 47): its frame, the SP before and after, and its source. Absent: none. A statistic, as spGained
+   * (`zmdlogs replay --sp` prints it; a cast's spend there is read across it).
+   */
+  readonly spSets?: readonly { readonly frame: number; readonly from: number; readonly to: number; readonly source: string }[];
   /**
    * A replayed fight's draws on the `chance` stream so far (TimelineContext.replayed only; absent in a simulation), in
    * order: a trigger's `chance` (passed or not) and a `choose` action's option, and whether the log decided it

@@ -1,0 +1,29 @@
+revival level answer at return (2026-12-05): the Si boss's level answer (the combos reset, the team's SP set to its
+start) at the boss's return instead of the frame after its life's end.
+
+Base: 44c69e39ecb491119cb9ae4882315ebc081f7b50
+
+What it does: replaysteps.ts revivalEvents puts the `level` step at the return's frame − 1, beside round 45's refill,
+as if the cutscene's exit came at the boss's return.
+
+Measured (scratch/measure/2026-12-05T05-27-50, against 44c69e3's plain tree): no log's verdicts moved in any group;
+team SP the replay lacked, development 4 logs / 4 casts / 65 SP → 7 / 9 / 250 (3f78 0 → 58, 4a64 0 → 57, a9d7
+0 → 70), earlier 2 / 5 / 79 → 4 / 9 / 106 (3aa6 0 → 12, d774 0 → 15), hold-outs 1 / 1 / 37 unchanged.
+
+Why dropped: the team presses skills inside the stretch (4a64's Si 4.2 s after the life's end, 0c14's 11.1 s, 8056's
+13.9 s): the cutscene exits early and SP regenerates through the rest of the stretch; set at the return, those SP are
+lost and five of the nine Si fights come short. What would make it work: nothing the logs show; the exit's time is in
+no export.
+
+diff --git a/packages/logs/src/replaysteps.ts b/packages/logs/src/replaysteps.ts
+--- a/packages/logs/src/replaysteps.ts
++++ b/packages/logs/src/replaysteps.ts
+@@ -203,7 +203,7 @@ export function revivalEvents(r: { readonly lifeEnd: number; readonly back: numb
+         throw new Error("a revival step makes no battle event (runEventStep runs the level's answer or refills the bars)");
+       }, landings: [], revival } });
+   return [
+-    step(frameOf(r.lifeEnd) + 1, "level", "the boss's revival: the level's answer on its cutscene's exit (the combos reset, the team's SP set)"),
++    step(frameOf(r.back) - 1, "level", "the boss's revival: the level's answer on its cutscene's exit (the combos reset, the team's SP set)"),
+     step(frameOf(r.back) - 1, "refill", "the boss's revival: every operator's ultimate bar full by its return"),
+   ];
+ }
