@@ -20,7 +20,7 @@ import { SHIELDED_TARGET } from "./targets.ts";
 import { NO_LANDING } from "./replaykeys.ts";
 import type { BuffReplay } from "./buffreplay.ts";
 import { batchOrder, loggedCastFates, loggedPoiseBatch, ultimateEventRead } from "./castassembly.ts";
-import type { HitRecord } from "./hitexport.ts";
+import { atkSteps, type HitRecord } from "./hitexport.ts";
 import { FACTOR_STRETCH, factorStretches } from "./buildoffsets.ts";
 import { clockAt, clockReaches, holdPins, loggedBreaks, statusLanes, type ClockWhy, type HoldBound, type PlacedHolds } from "./holds.ts";
 import type { AppliedStop, TracedStatus, TriggerTrace } from "./replayrecord.ts";
@@ -1066,25 +1066,28 @@ export function fallbackGroups(records: readonly HitRecord[]): string[] {
 /**
  * `zmdlogs groups --operator`: an operator's mismatches sorted into causes. Per log: its hits, mismatches, those a
  * teammate shares (a teammate's mismatch at the same ratio within NEAR_MS: a team-wide factor, not this kit), those
- * without a landing; then the operator's own mismatches by skill event and by what the log and replay disagree on, each
- * with its median ratio.
+ * without a landing, those a teammate's kit buff or the listing's layer count explains (mismatchCause); then the
+ * operator's own mismatches by skill event and by what the log and replay disagree on, each with its median ratio.
  */
 export function groupsReport(records: readonly HitRecord[], operator: string, opts: { readonly verbose?: boolean; readonly fixtureLabel?: (fixture: string) => string } = {}): string {
   const fxLabel = opts.fixtureLabel ?? ((x: string) => x);
   const byFixture = new Map<string, HitRecord[]>();
   for (const r of records) byFixture.set(r.fixture, [...(byFixture.get(r.fixture) ?? []), r]);
   const own: { r: HitRecord; q: number | null }[] = [];
+  const explained = new Map<string, number[]>();
+  const explainedN = new Map<string, number>();
   const perLog: string[] = [];
-  let [hits, mism, team, noLanding, wide] = [0, 0, 0, 0, 0];
+  let [hits, mism, team, noLanding, wide, mates, layers] = [0, 0, 0, 0, 0, 0, 0];
   for (const [fixture, rs] of byFixture) {
     const ops = rs.filter((r) => r.operator === operator);
     if (!ops.length) continue;
+    const steps = atkSteps(ops);
     // A fight-wide factor the fixture doesn't hold (buildoffsets.ts factorStretches: every operator's hits at one ratio
     // over a stretch, a stage's shield or phase; round 17, the Zhuang Fangyi and Liino report point 3: c6d8's ×0.1 was
     // 122 of her 225 mismatches, listed first as her own).
     const stretches = factorStretches(rs);
     const inStretch = (r: HitRecord, q: number | null) => q !== null && stretches.some((st) => r.t >= st.from && r.t <= st.to && Math.abs(q / st.factor - 1) <= FACTOR_STRETCH.tol);
-    let [m, tw, nl, fw] = [0, 0, 0, 0];
+    let [m, tw, nl, fw, tm, ll] = [0, 0, 0, 0, 0, 0];
     for (const r of ops) {
       if (r.class !== "mismatch") continue;
       m++;
@@ -1099,15 +1102,28 @@ export function groupsReport(records: readonly HitRecord[], operator: string, op
         continue;
       }
       const shared = q !== null && rs.some((o) => o.operator !== operator && o.class === "mismatch" && Math.abs(o.t - r.t) <= NEAR_MS && (ratioOf(o) ?? 0) > 0 && Math.abs((ratioOf(o) as number) / q - 1) < SAME_RATIO);
-      if (shared) tw++;
-      else own.push({ r, q });
+      if (shared) {
+        tw++;
+        continue;
+      }
+      const cause = mismatchCause(r, operator, steps.get(`${r.fixture}\u0000${r.operator}`) ?? null);
+      if (cause) {
+        if (cause.kind === "teammate") tm++;
+        else ll++;
+        explainedN.set(cause.key, (explainedN.get(cause.key) ?? 0) + 1);
+        if (q !== null) explained.set(cause.key, [...(explained.get(cause.key) ?? []), q]);
+        continue;
+      }
+      own.push({ r, q });
     }
     hits += ops.length;
     mism += m;
     team += tw;
     noLanding += nl;
     wide += fw;
-    perLog.push(`  ${fxLabel(fixture)}  ${String(ops.length).padStart(5)} hits  ${String(m).padStart(4)} mismatches  ${String(fw).padStart(4)} fight-wide  ${String(tw).padStart(4)} team-wide  ${String(nl).padStart(4)} no landing  ${String(m - fw - tw - nl).padStart(4)} own${stretches.length ? `  (factor stretches: ${stretches.map((st) => `${s(st.from)}–${s(st.to)} ×${st.factor.toFixed(3)}`).join(", ")})` : ""}`);
+    mates += tm;
+    layers += ll;
+    perLog.push(`  ${fxLabel(fixture)}  ${String(ops.length).padStart(5)} hits  ${String(m).padStart(4)} mismatches  ${String(fw).padStart(4)} fight-wide  ${String(tw).padStart(4)} team-wide  ${String(nl).padStart(4)} no landing  ${String(tm).padStart(4)} teammate  ${String(ll).padStart(4)} listing layers  ${String(m - fw - tw - nl - tm - ll).padStart(4)} own${stretches.length ? `  (factor stretches: ${stretches.map((st) => `${s(st.from)}–${s(st.to)} ×${st.factor.toFixed(3)}`).join(", ")})` : ""}`);
   }
   const median = (xs: number[]) => (xs.length ? ([...xs].sort((a, b) => a - b)[Math.floor((xs.length - 1) / 2)] as number).toFixed(3) : "-");
   const by = (key: (x: { r: HitRecord; q: number | null }) => string[]) => {
@@ -1125,12 +1141,15 @@ export function groupsReport(records: readonly HitRecord[], operator: string, op
   const mine = records.filter((r) => r.operator === operator);
   const asOther = mine.filter((r) => r.assumptions?.some((a) => a.kind === "kitHit")).length;
   const out = [
-    `${operator}: ${hits} hits in ${perLog.length} logs, ${mism} mismatches: ${wide} fight-wide (inside a stretch where two or more operators' hits sit at one ratio: a stage factor no fixture holds or one shared cause, zmdlogs offsets --all lists them), ${team} team-wide (a teammate mismatches at the same ratio ±${100 * SAME_RATIO}% within ${NEAR_MS / 1000} s), ${noLanding} without a landing, ${mism - wide - team - noLanding} own`,
+    `${operator}: ${hits} hits in ${perLog.length} logs, ${mism} mismatches: ${wide} fight-wide (inside a stretch where two or more operators' hits sit at one ratio: a stage factor no fixture holds or one shared cause, zmdlogs offsets --all lists them), ${team} team-wide (a teammate mismatches at the same ratio ±${100 * SAME_RATIO}% within ${NEAR_MS / 1000} s), ${noLanding} without a landing, ${mates} a teammate's buff (its kit buff the log's way reads the logged value within ±${100 * CAUSE_FIT}%), ${layers} listing layers (a layered ATK buff read from the listing, whole layers more or fewer read it), ${mism - wide - team - noLanding - mates - layers} own`,
     // First (round 17, the Zhuang Fangyi and Liino report point 1): a cast on the wrong step matches as the key's other
     // kit hit and moves no mismatch count (her attack 4 as attack 2: 125 hits ×3.125, "fallback" in five logs).
     `  ${asOther} hit(s) matched only as their event's other kit hit (the scoreboard's "as other kit hit")${asOther ? "; the casts every landing of which matched so, after the logs" : ""}`,
     ...perLog,
     ...otherKitHitCasts(mine, fxLabel),
+    "",
+    "A teammate's buff or the listing's layers (before own), by cause:",
+    ...(explainedN.size ? [...explainedN].sort((a, b) => b[1] - a[1]).map(([k, c]) => `  ${String(c).padStart(5)}  ${k}  median ratio ${median(explained.get(k) ?? [])}`) : ["  none"]),
     "",
     "Own mismatches (not team-wide) by skill event:",
     ...by(({ r }) => [event(r)]),
@@ -1154,6 +1173,35 @@ export function groupsReport(records: readonly HitRecord[], operator: string, op
     for (const { r, q } of own) out.push(`  ${fxLabel(r.fixture)} ${s(r.t)} ${r.event} logged ${r.value} predicted ${r.predicted ?? "-"} ×${q?.toFixed(4) ?? "-"}${r.differences?.length ? `  ${r.differences.map((d) => `${d.kind}:${d.what}`).join("; ")}` : ""}`);
   }
   return out.join("\n");
+}
+
+/** How near the logged value a single counterfactual reads for mismatchCause (±0.5%). */
+const CAUSE_FIT = 0.005;
+
+/**
+ * A mismatch a teammate's buff or the listing's layers explain, before groupsReport calls it own (round 50, the
+ * round-49-mismatched-kits report point 1; scripts/probes/kits/mismatch-causes.ts's classes): "teammate <what>", the
+ * nearest single counterfactual within CAUSE_FIT where it names a teammate's kit buff only (none of its owners the
+ * operator; a crit or Stagger flip is no teammate's); else "listing layers ±n (<game buff>)", a layered ATK buff the
+ * check read from the listing (two or more `log buff` ATK modifiers of one buff) of which n whole layers more or fewer
+ * read the logged value (within 0.12 of a layer, a point of ATK% at `step`: hitexport.ts atkSteps); else null.
+ */
+export function mismatchCause(r: HitRecord, operator: string, step: number | null): { readonly kind: "teammate" | "listing layers"; readonly key: string } | null {
+  const fits = (r.counterfactuals ?? []).filter((c) => c.reading !== null && c.reading > 0 && Math.abs(r.value / c.reading - 1) <= CAUSE_FIT);
+  fits.sort((a, b) => Math.abs(r.value / (a.reading as number) - 1) - Math.abs(r.value / (b.reading as number) - 1));
+  const first = fits[0];
+  if (first && first.what !== "crit flipped" && first.what !== "Stagger") {
+    const owners = first.what.split(" + ").map((w) => w.split(":")[0]);
+    return owners.includes(operator) ? null : { kind: "teammate", key: `teammate ${first.what}` };
+  }
+  if (first) return null;
+  const mods = (r.landing?.modifiers ?? []).filter((m) => m.kitBuff === undefined && m.zone === "atk" && m.source.startsWith("log buff "));
+  const lead = mods[0];
+  const z = (r.landing?.zones as unknown as Record<string, number> | undefined)?.["atk"];
+  if (!lead || mods.filter((m) => m.source === lead.source).length < 2 || !step || !z || !r.predicted) return null;
+  const k = ((r.value / r.predicted - 1) * z) / (step * lead.value);
+  const n = Math.round(k);
+  return n !== 0 && Math.abs(k - n) <= 0.12 ? { kind: "listing layers", key: `listing layers ${n > 0 ? "+" : "−"}${Math.abs(n)} (${lead.source.slice("log buff ".length)})` } : null;
 }
 
 /**

@@ -13,7 +13,9 @@
 //                        Medicant listed 2 and 3 where the damage has 3 and 4)
 //   none                 no single difference fits: the per-event lines give its ratio (logged ÷ primary reading) by fight
 // then per fight the counts, and per event the "none" hits by fight with their median ratio: one event off at one ratio in
-// several fights is a kit value; one fight's run is that fight's (a placement, a teammate, a stage).
+// several fights is a kit value; one fight's run is that fight's (a placement, a teammate, a stage). Since round 50
+// `zmdlogs groups --operator` files the teammate and listing-layers classes before "own" (views.ts mismatchCause, the
+// round-49-mismatched-kits report point 1); this probe stays the per-event, per-fight table.
 //
 //   node scripts/probes/kits/mismatch-causes.ts <operator>… [--fit 0.005] [--events n]
 //
