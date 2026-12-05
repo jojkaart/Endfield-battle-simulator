@@ -155,8 +155,8 @@ targets 3 and 4); the several-targets group's mean −0.51 → −0.95%, mean |b
 Round 49 (base 742795d, docs/journal/2026-12-05-10-round-49-statuses-and-stacks-the-vulnerable-count-right-last.md):
 the hold-outs' aggregate stays **+1.17% (mean |bias| 2.06%, 21 of 116 beyond ±2%)** against development's +0.01%
 (0.92%, 29 of 260). Neither the kept change (Last Rite's combo energy after the frame's hits) nor the two held-back
-diffs (Rossi's perfect path before the ring: development +0.01 → +0.00%; a finisher as control evidence) moved the
-hold-outs' bias. `burst-stops` `ultimates` moved it the wrong way (+1.17 → +1.20%). What the gap is made of stays
+fixes, adopted since (Rossi's perfect path before the ring: development +0.01 → +0.00%; a finisher as control
+evidence) moved the hold-outs' bias. `burst-stops` `ultimates` moved it the wrong way (+1.17 → +1.20%). What the gap is made of stays
 unread: it is one aggregate by rule, and no development kind of the round explains a one-way +1%.
 
 - **Fixed: Arcane's burst-made weapon debuffs missed the bursting hit** (her status kind −2.19%, pooled −2.09%; her
@@ -198,15 +198,9 @@ unread: it is one aggregate by rule, and no development kind of the round explai
   expiry** (`node scripts/probes/statuses/vulnerable-reads.ts`: 35 fields over 21 development fights, 33 agree; every
   Crush and Breach level of `zmdlogs hits --all --kind crush|breach` agrees, its 11 non-plain ones off by a non-level
   factor (c703 50.25 s's Stagger, 85b2's ×1.060); every Rossi battle skill whose wolves the Vulnerable ≥ 1 jump decides
-  lands them). So no stack cap, refresh or consumption-order rule is missing. **4a64 65.55 s is the placement's:**
-  Rossi's 57.55 s sequence 2 was placed on its perfect path (start 56.59 s), 0.46 s before sequence 1's ring opens
-  (frame 52 of the 55.48 s cast: the qte_ring trigger, which the kit jump reads), and the replay keeps a pinned
-  landing's path (drivers.ts), so its extra Vulnerable; on the late path (start 57.05 s, 0.50 s before its hit, as
-  3f78's 50.55 s and every same-timed sequence 2) the field reads 3 as listed. A rule in logcasts.ts (jumpedFirst,
-  pathAlternatives: the no-jump start only after the buff the jump's condition reads comes from the previous cast's
-  trigger) moves 3 casts (4a64, 9a80 7.31 s, c7dd 39.54 s, all perfect → late), development 2 better, hold-outs 1
-  better, none worse; held back for the lead (logcasts.ts wasn't this round's statuses agent's):
-  docs/tried/2026-12-05-rossi-perfect-before-ring-held-back.diff. **Ruled out** (the census): a Lift on a Lifted enemy
+  lands them). So no stack cap, refresh or consumption-order rule is missing. **Fixed: 4a64 65.55 s, Rossi's
+  sequence 2 placed perfect before the ring** (logcasts.ts skipNeeds; the journal entry
+  docs/journal/2026-12-05-12-round-49-held-back-fixes-a-finisher-as-control-evidence.md). **Ruled out** (the census): a Lift on a Lifted enemy
   adding no stack (4e5e 55.40 s and b657 23.43 s add one, the fields agree), a non-forced Lift's own rule, the
   4-stack cap, Crush or Breach levels, and for 4a64 a perfect hit without its extra stack (the late path fits by
   itself). 9847 126.09 s: the "Gilberta's Susceptibility" section, and the mismatched-kits round's lead there:
@@ -997,13 +991,8 @@ log|replay` and `groups --operator Arcane --runs` (1197 non-plain hits in 289 ru
      elsewhere: 7910's second strike at 42.07 s lands at 44.92 / 47.78 s in the log, held by stops the placement puts
      at 44.27 and 45.07 s. 2ffa's lasers 2–4 come after a chain of four ultimates the placement starts 3.4 s after the
      first laser. Placement and holds, left.
-     **b6aa 46.63 s and c627 61.56 s: a teammate's finisher.** The game fired her Finisher-path strike (the lasers
-     come 0.36–0.42 s after Si's and Tangtang's power attacks) inside a Stagger. There the control spans still had
-     Xaihi and Arcane controlled (their last basic hit with Stagger came before it). A finisher is the controlled
-     operator's: 99 development finishers, none within 2 s of another operator's
-     (scripts/probes/arcane/finisher-control.ts). Reading it as control evidence pairs all 8 lasers: development and
-     earlier 2 better, hold-outs 3 better, 0 worse. It is held back for the lead
-     (docs/tried/2026-12-05-control-finisher-held-back.diff: castassembly.ts).
+     **Fixed: b6aa 46.63 s and c627 61.56 s, a teammate's finisher as control evidence** (castassembly.ts
+     controlSwaps; docs/journal/2026-12-05-12-round-49-held-back-fixes-a-finisher-as-control-evidence.md).
      c77c 116.20 s: the replay's strike comes from Typhoeus's floating attack 5, which the log doesn't have (a
      replay-only Final Strike, placement), so its second strike ends the array before the log's 125.52 s finisher.
    - **Natural-end explosions** (replay +3.9%, log −2.6%). The log's explosion comes 0.35–0.65 s after the seal's
