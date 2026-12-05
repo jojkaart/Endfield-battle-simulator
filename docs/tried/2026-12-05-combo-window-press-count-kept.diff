@@ -1,0 +1,33 @@
+combo window press count kept (2026-12-05): combo-window-press `kept` that leaves the pressed window as it was.
+
+Base: d30f6647b7c60cfbc3abaee79086959025485b1a
+
+What it does: under engine assumption combo-window-press `kept` (round 49), a combo's press leaves its window open
+to its end with its count and source as they were (casting.ts castSkill), so a later press in it reads the count of
+the event that opened it, and an opener logged inside that combo's own slow-down finds the window open and gives the
+press nothing (replayrun.ts openerAhead).
+
+Measured (variant beside bc3919d, every log): development unchanged, shut presses 23 -> 12 of 1202; hold-outs plain
+76.0 -> 75.8%, mismatch 8.8 -> 8.9%, shut presses 22 -> 9 of 566; the moved hold-outs' decisions OPENER -1.
+
+Why dropped: the stale count and source (a press's count is the events since the last press, as the cooldown-kept
+window's merge rule of round 47 found for Si's finisher). Kept instead: the pressed window's count used (1), its
+source dropped, the next event replacing it, and openerAhead treating it as shut (no log moved, the same shut
+presses). What would make it work: nothing known; it is the form the logs read worse.
+
+diff --git a/packages/engine/src/timeline/casting.ts b/packages/engine/src/timeline/casting.ts
+--- a/packages/engine/src/timeline/casting.ts
++++ b/packages/engine/src/timeline/casting.ts
+@@ -349,10 +349,8 @@ export function castSkill(ctx: TimelineContext, advanced: TimelineState, operato
+   if (!followUp && windowOf !== undefined && pressedIn) {
+     const { [windowOf]: _used, ...rest } = next.comboWindow;
+     if (engineReading(ctx.scenario, "combo-window-press") === "used") next = { ...next, comboWindow: rest };
+-    else {
+-      const { source: _source, consumedSource: _consumed, ...kept } = pressedIn;
+-      next = { ...next, comboWindow: { ...rest, [windowOf]: { ...kept, count: 1, pressed: true } } };
+-    }
++    // The first form measured in round 49: the window left as it was, its count and source kept (no `pressed` mark).
++    else next = { ...next, comboWindow: { ...rest, [windowOf]: pressedIn } };
+   }
+   // Link (buff_common_affixes_combo_trigger → skillimbue_atk): stacks a kit gives the team (trigger action `link`: the data's
+   // ComboAction, not every combo; batch 4, Lifeng G2 and Camille G2, from the data and five logs); the next battle skill or

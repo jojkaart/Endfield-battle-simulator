@@ -194,7 +194,7 @@ export function windowLines(data: GameData, replay: Pick<BuffReplay, "windowTrac
   const expire = (key: string, before: number) => {
     const w = open.get(key);
     if (w && !w.whileBuff && w.until <= before) {
-      out.push({ t: msOf(w.until), text: `WINDOW ${keyWords(key)}: the window from ${at(w.from)} ran out at ${at(w.until)} unused` });
+      out.push({ t: msOf(w.until), text: `WINDOW ${keyWords(key)}: the window from ${at(w.from)} ran out at ${at(w.until)}${w.pressed ? " (a press ran in it)" : " unused"}` });
       open.delete(key);
     }
   };
@@ -210,6 +210,11 @@ export function windowLines(data: GameData, replay: Pick<BuffReplay, "windowTrac
     if (to && (!from || to.from !== from.from)) {
       const how = from && from.until > to.from ? `refreshed (the one from ${at(from.from)} still open)` : "opened";
       out.push({ t: msOf(to.from), text: `WINDOW ${keyWords(x.key)}: ${how} at ${at(to.from)} (${windowWords(to)})${x.trigger && x.trigger.frame === to.from ? `, by ${x.trigger.source}` : ""}, seen at ${x.step}` });
+      open.set(x.key, to);
+    } else if (to && from && to.pressed && !from.pressed) {
+      // A press ran in it and (combo-window-press `kept`) left it open to its end.
+      const used = casts.find((m) => m.frame === x.frame || (m.frame <= x.frame && m.frame >= from.from));
+      if (open.has(x.key)) out.push({ t: msOf(used?.frame ?? x.frame), text: `WINDOW ${keyWords(x.key)}: the window from ${at(from.from)} ${used ? `used by ${shortSkill(used.skillId)} made at ${at(used.frame)}` : `pressed at ${x.step}`}, open on to ${at(to.until)} for another press (combo-window-press)` });
       open.set(x.key, to);
     } else if (to && from && to.until !== from.until) {
       open.set(x.key, to);

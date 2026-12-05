@@ -756,7 +756,31 @@ inside the cooldown, 31 and 18 hits worse).
   +43464, an offset undone).
 - `ready`: development 92 → 23, hold-outs 60 → 19 (1d91's Typhoeus: max Signs at 56.10 s, 13 s before her combo is
   ready, pressed 1.0 s after it, only this reading opens it); plain unchanged, two hold-outs worse by their totals
-  (mean |damage error| 3.5 → 3.6%), abfd as `trigger`.
+  (mean |damage error| 3.5 → 3.6%), abfd as `trigger`. **Ruled out by the logs (round 49,
+  scripts/probes/timing/kept-triggers.ts):** of the presses after a kept trigger whose 6 s ended inside the cooldown,
+  within 6 s of the cooldown's end, every operator but Typhoeus has 36 pressed after a fresh trigger (a median 2.90 s
+  past the cooldown's end, the press a median 0.57 s after that trigger) against 4 before any fresh trigger: under
+  `ready` the button was lit for seconds before those 36 presses. Typhoeus's 7 are her max Signs holding the window
+  (her kit's max_signs, open-problems "Time gates" item 5).
+
+## combo-window-press
+
+Round 49 (open-problems "Time gates" item 5): Kay's shut presses in 6271, a Tower 25 fight (the combo rate cuts her
+cooldown to 2.3–3.3 s), come 2–3 s after her previous combo, inside the window that press used (72.57 s: the window
+from 67.60 s, used at 69.50 s; 101.17 s: from 95.37 s, used at 95.50 s). (c77c's Liino at 118.27 s, her cooldown
+3.08 s, is past the end of the window from 109.90 s her 111.67 s press ran in: shut under both.) Wulfgard presses
+twice from one window across a cooldown reset, two combo hits with no trigger between: 8056 29.23 and 30.20 s (Si's
+ultimate at 28.88 s resets the team's combo cooldowns), a7a7 48.14 and 49.92 s. Where a cooldown is longer than the
+window and nothing resets it (most combos) the two readings are the same.
+
+- `used`: the engine's reading from batch 3 to round 49.
+- `kept`: the default since round 49. The window stays open to its end through the press, its count used (a later
+  press in it reads 1, as one the replay found shut, and its source is dropped) and replaced, not merged, by the next
+  event; a press it ran in counts as shut for an opener inside the combo's own slow-down (replayrun.ts openerAhead).
+  Measured as a variant beside 57e1f2c (every log): no log's verdicts, totals or biases moved; shut presses
+  development 23 → 12 of 1202, hold-outs 22 → 9 of 566, earlier 45 → 43. A first form that kept the window's count
+  and source too read stale counts (the opener's window not taken): hold-outs plain 76.0 → 75.8%, mismatch 8.8 →
+  8.9%.
 
 ## trigger-cooldowns
 

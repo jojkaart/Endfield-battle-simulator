@@ -415,7 +415,8 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    log): additive 10 early, least slacks 0.07–0.17 s for n < 30; compound 4 early but least slacks over 2 s for high
    n; a duration cut 0 early, least slacks over 2 s: additive fits the gaps the players left. `zmdlogs cooldowns`
    names a combo-rate buff's start or end as the step that set a ready frame and `decisions --kind COOLDOWN` the
-   rate's layers (2d5b10e, a6fa4ea). **Still possible:** 9c13's 5.00 s set (no rate buff, no gear traced); the high-n
+   rate's layers (2d5b10e, a6fa4ea). **Still possible:** 9c13's 5.00 s set (no rate buff, no gear traced; round 49: its pair's slack −0.13 s, within
+   the press's grain, so no mechanism shows); the high-n
    Tower 25 early pairs (cb92, c28e, −0.1…−0.5 s: placement, or the 40-layer cap read late); 543f −1.50 s through
    1.70 s of teammates' ultimate stops (one case).
 5. **Combo windows shut at the press** (development 121 of 1215 at the base; 92 of 1202 after Camille's below; 31
@@ -425,12 +426,32 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    triggers (79cc 5.19 s: Laevatain's absorb of the Heat Infliction, 9b2cef2); a trigger during the combo's cooldown
    opens the window (engine assumption combo-window-cooldown `trigger`, 9766495: Arcane 13 of her 16 presses came at
    or just after an event the cooldown kept shut, Kay's Tower 25 fights and Typhoeus's max Signs too; in-game test 60
-   decided). Hold-outs 76 → 23 of 566 over the last three. **Still possible:** `ready` (the window opens at the cooldown's
-   end) closes 8 more (1d91's Typhoeus: max Signs 13 s before her combo is ready, pressed 1.0 s after it) but two
-   hold-outs' totals read worse (docs/design/assumptions.md); Typhoeus's other shut presses (00ae, 9090, 9c6e, af7c:
-   no Sign added in the replay in the 6 s before: a Nature burst the replay lacks, or the window held while Signs stay
-   at 8); Ardelia's left (no Final Strike on a clean enemy in the replay: the controlled operator's chain); 04d4's
-   enemy-hit combos (expected).
+   decided). Hold-outs 76 → 23 of 566 over the last three. **Round 49
+   (docs/journal/2026-12-05-09-round-49-combo-gates-max-signs-and-presses-that-keep-their.md):** development
+   31 → 12 of 1202, hold-outs 23 → 9 of 566, no verdict, total or bias moved (the presses are placed from the log).
+   **Fixed:** Typhoeus's max Signs hold her combo's window until the combo converts them (kit buff max_signs, openCombo
+   whileBuff, ended at the combo's frame 35; 31 → 23: 1d91 28.57 and 70.29 s, af7c 50.30 s, fc63 55.10 and 78.68 s,
+   0.1–4.8 s after her cooldown, 9.7–14.9 s after the Sign at 8; fc63 35.24 s and 9c6e 26.17 s with no cooldown
+   between; [test 124](in-game-tests.md#test-124) asks whether the button stays lit); a press leaves its window open to
+   its end, its count used (engine assumption combo-window-press `kept`; 23 → 12: 6271's Kay at the Tower 25 rate,
+   Wulfgard twice from one window across a cooldown reset, 8056 29.23 and 30.20 s
+   after Si's ultimate, a7a7 48.14 and 49.92 s, and his four P5 presses; the first form, the count kept, read worse:
+   docs/tried/2026-12-05-combo-window-press-count-kept.diff). **Ruled out:** `ready` for the event triggers (the 6 s
+   count from the cooldown's end): of the presses after a kept trigger whose 6 s ran out inside the cooldown, within
+   6 s of its end, every operator but Typhoeus has 36 pressed after a fresh trigger (a median 2.90 s past the
+   cooldown's end, 0.57 s after that trigger) against 4 before any (scripts/probes/timing/kept-triggers.ts); test 60
+   closed. **Still possible** (over the 100 non-hold-out fights 82 → 60 shut presses, 37 of them 04d4's enemy-hit
+   combos, expected; the 23 others by opener): Ardelia 4 (1cd1 10.33 s: no logged hit before 11.00 s, the fight's opening, log reconstruction; 9c6e ×3, several targets: the assignment's Final Strike
+   target); Liino 5 (4360 48.27, 4bfc 124.97 s: the opener 0.86 s after the placed press, 9090 51.83 and 99.93 s:
+   the placement of a combo inside her own slow-down; c77c 118.27 s, a Tower 25 cooldown of 3.08 s, 2.4 s past the
+   end of the window from 109.90 s her 111.67 s press ran in, no event between); 1a77's Si 72.50 s, a Heat absorb the replay lacks
+   (Laevatain's Melting Flame at 4 in the replay from 58.13 s, but her 60.46 s battle skill shows no empowered extra
+   hit: one Melting Flame gain too many, and at 3 her 70.58 s Final Strike would absorb the Heat and open Si's
+   window; Laevatain's stack nodes, a lead for a later round); cb92's Arcane 124.90 s, a second combo the replay
+   made 2.60 s before the logged press (placement); 9c6e's Typhoeus 53.47 s (7 Signs, several
+   targets); one each, unexamined: Akekuri 458b 87.47 and f574 39.10 s, Alesh 8f32 1.30 and 27.73 s, Gilberta 9a80
+   1.20 and d572 127.63 s, Rossi d572 128.00 s, Lifeng d4fb 33.00 s, Perlica 00ae 54.33 s, Snowshine 2fd9 60.33 s, Xaihi
+   bb80 17.13 s.
 6. **Windows opened and never used** (round 47: split by opener, `zmdlogs gates` names a source-less window's kit
    trigger, f2ef389 and b824f9a). A "window" there counts each refresh, so one long unused stretch counts several.
    Liino (`scratch` probe over her logs): her Cosmovoice windows, 0 used of about 35 (her ultimate's own forced

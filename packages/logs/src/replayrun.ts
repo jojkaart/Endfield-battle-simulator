@@ -1113,11 +1113,13 @@ function spentNeed(ctx: TimelineContext, pre: TimelineState, c: ReplayedCast, sk
  * ultimate hits before her combo's cast lost its effects the log shows them with).
  */
 function openerAhead(ctx: TimelineContext, st: TimelineState, c: ReplayedCast, f: number): { readonly st: TimelineState; readonly opened?: WindowOpener } {
-  if (c.kind !== "combo" || c.unlogged || replayWindowCount(ctx, st, c.operator, c.skillId, f) !== null) return { st };
+  if (c.kind !== "combo" || c.unlogged) return { st };
+  const key = windowKey(ctx, c.operator, c.skillId);
+  // A window an earlier press ran in (combo-window-press `kept`) counts as shut here: its count was used.
+  if (replayWindowCount(ctx, st, c.operator, c.skillId, f) !== null && !st.comboWindow[key]?.pressed) return { st };
   const own = skillStops(ctx.data, c.skillId, f, { operator: c.operator, skillId: c.skillId, kind: c.kind }).stops.find((s) => s.start === f);
   if (!own) return { st };
   const end = f + own.scales.length;
-  const key = windowKey(ctx, c.operator, c.skillId);
   const w = advance(ctx, st, end).comboWindow[key];
   if (!w || w.from <= f || w.from > end) return { st };
   const opened = { from: f, until: Math.max(w.until, f + 1), count: w.count, ...(w.source ? { source: w.source } : {}) };

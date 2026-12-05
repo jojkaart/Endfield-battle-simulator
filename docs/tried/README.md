@@ -256,6 +256,10 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   windows): a combo trigger during the cooldown opens the window and merges with a later event's; shut presses
   development 108 → 44, but 9c0b and f4d7 worse (Si's finisher read a count kept from inside her cooldown); kept as
   combo-window-cooldown with the kept window replaced, not merged.
+- [2026-12-05-combo-window-press-count-kept.diff](2026-12-05-combo-window-press-count-kept.diff): round 49 (combo
+  gates): combo-window-press `kept` leaving the pressed window's count and source as they were; hold-outs plain
+  76.0 → 75.8% (a stale count, the opener's window not taken); kept with the count used and the window replaced by
+  the next event.
 - [2026-12-05-revival-level-answer-at-return.diff](2026-12-05-revival-level-answer-at-return.diff): round 47 (stage
   events): the Si boss's level answer (SP set to its start) at the boss's return instead of the frame after its life's
   end; no verdict moved, SP short development 4 / 4 / 65 → 7 / 9 / 250 (3f78, 4a64, a9d7), earlier +2 logs (3aa6,

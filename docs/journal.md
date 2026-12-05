@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 298 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 299 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -103,6 +103,44 @@ Checks:
 - Scoreboard (snapshots:update): no verdict moved in any group (development 65 fights, plain 87.2%, mismatch 2.5%,
   mean |damage error| 0.9%; hold-outs 29, 76.0%, 8.8%, 3.5%; verified 79.2%; earlier 89.2%; several targets 85.9%).
   Only the kits digest changed (Last Rite).
+
+## 2026-12-05: Round 49 combo gates: max Signs and presses that keep their window
+
+Goal: the combo windows the replay finds shut at a logged press (82 over the 100 non-hold-out fights after round 47):
+in-game test 60's rest (`trigger` against `ready`), Typhoeus's Sign windows, the rest by opener.
+
+Done (docs/open-problems.md "Time gates" item 5):
+
+- **`ready` ruled out for the event triggers, test 60 closed.** A probe (scripts/probes/timing/kept-triggers.ts)
+  replays every development log under `shut` and takes each press after a kept trigger whose 6 s ran out inside the
+  cooldown, within 6 s of its end: every operator but Typhoeus has 36 pressed after a fresh trigger (a median 2.90 s
+  past the cooldown's end, 0.57 s after the trigger) against 4 before any. Under `ready` those buttons were lit for
+  seconds. Typhoeus's 7 are the next point.
+- **Typhoeus's max Signs hold her window** (kit buff max_signs, openCombo whileBuff, ended at the combo's frame 35
+  where it converts the Signs). Her trigger is a state: arrow_energy makes the 0.2 s combo_trigger_combo whenever a
+  Sign is added at 8, and her logs press 7–15 s after the last Sign at 8 with no Sign between, with and without a
+  cooldown between (fc63 35.24 s, 9c6e 26.17 s: no cooldown, so `ready` can't open them). In-game test 124 asks
+  whether the button stays lit. A first form ended the buff on the combo's hits: its Barrage Array ticks are hits of
+  the combo skill, and the window closed at 1d91 14.43 s.
+- **A press leaves its window open** (engine assumption combo-window-press, default `kept`): 6271's Kay at a 3 s
+  Tower 25 cooldown presses again inside the window her previous press ran in, and Wulfgard presses
+  twice from one window across a cooldown reset (8056 after Si's ultimate, a7a7; his four P5 presses). The window
+  stays open to its end with its count used (1), its source dropped, replaced by the next event; openerAhead treats
+  it as shut (a replay function no agent held, one commit). The first form kept the count and source: the hold-outs'
+  plain 76.0 → 75.8% (docs/tried/2026-12-05-combo-window-press-count-kept.diff).
+- `zmdlogs gates --operator` lists every shut press; `replay --windows` says a press left its window open.
+
+Measured: no verdict, total or bias moved in any group (the presses are placed from the log; the windows feed the
+gates and the simulation). Shut presses development 31 → 12 of 1202, hold-outs 23 → 9 of 566, earlier 45 → 43;
+over the 100 non-hold-out fights 82 → 60, 37 of them 04d4's enemy-hit combos. team-ab against 742795d (32 rules
+seeds): Estella-Si-Akekuri-Arcane +2.88% full energy, +0.97% zero (Si's ultimate resets the team's combos, pressed
+again from their windows); Typhoeus-Arcane-Liino-Perlica +0.05% full, −1.58% zero (sd 1,664: max Signs alone, the
+same before the press reading). The zhuangfy-solo example's Empyrean combos moved (+1.1% of their damage).
+
+Left by opener: Ardelia 4 (1cd1's opening, 9c6e several targets), Liino 5 (placement inside her own slow-down),
+1a77's Si (a Heat absorb the replay lacks: Laevatain's Melting Flame one too many, her 60.46 s battle skill shows no
+empowered hit), cb92's Arcane (a second combo the placement made), ten single presses unexamined. Laevatain's combo
+lock (test 121) and 9c13's Kay cooldown (slack −0.13 s, the grain): no mechanism showed, untouched.
 
 ## 2026-12-05: Round 49 accuracy categories: kit and stage fights
 
@@ -361,47 +399,3 @@ energy; 9555's Last Rite lacks one Cryo stack at her 63.07 s combo (her combo en
 statuses' question). Tower 24: c703's 1.83 s Endministrator ultimate is placed from a crystal shatter hit
 (`buff_common_originum_frozen`), 2ffa's are the known placement case; 85b2 on the same stage is full at 43 s. A boss
 rush's SP start at 300 pays c3c7's, 543f's and b657's shortfalls (the logs only bound SP from below): in-game test 123.
-
-## 2026-12-05: Round 46 friction: measure's answers kept and reached, and the paperwork
-
-**Goal.** Friction round 46's agent A, on 85b8119. Its theme was measure's answers and the views that read them,
-plus the round's paperwork for both agents. The round summary is docs/friction-done/2026-12-05-round-46.md.
-
-**What was done.**
-- **The answer cache is an @efsim/logs module** (answercache.ts, with the records' reader in measuredrecords.ts).
-  The code key leaves both modules out, so every earlier answer still hits.
-- **The measure worker is a dispatcher over scripts/measure-jobs/**, one module per job kind. WORKER_FILES (each
-  module's blob and the job kinds it decides) replaces WORKER_BLOB.
-- **The gates' combo windows are kept.** The check measure already makes traces them, and tracing only records:
-  the entry and the time are the same.
-- **`zmdlogs gates|resources --kept-from <ref>`** read another commit's kept records, replaying nothing.
-- **A queued measure says its own work and minutes first.**
-- **A plain `--base` run of a kit-only change** measures the code on its kits' development logs and every hold-out,
-  and takes the base's entries for the rest.
-- **`zmdlogs resources --by-stage`.** From the records kept at df7954d: bossrush stages start full and 98 of 103
-  first ultimates are short at a start at 0; Tower 19 (full) 15 of 16; high difficulty 2 of 39, both in
-  indie_hard032_s (a lead, not followed).
-
-**Decisions.**
-- **The kit-only reach never reads a hold-out's team.** The first version printed how many hold-outs field the
-  changed kit. That is a count of hold-outs by operator, and tests/holdout-blindness.test.ts can't see a count. Now
-  every hold-out is measured at the code (7 more replays than the reach needs in the df7954d case).
-- **The traced windows come from the entry job's own check**, not a second replay. A bench on four logs showed the
-  trace costs nothing measurable, so every development log keeps them.
-
-**Dead ends and problems.**
-- The context was summarized during the worker split. Committing each point before the next made the restart clean.
-- The round's base had no kept entry answers (2 of 100), so `--kept-from 85b8119` reads little until a
-  `measure --at 85b8119`. df7954d's 100 of 100 showed the view.
-
-**Paperwork.**
-- All 17 points of the five reports and round 44's backlog are done (B's nine, A's six, d72417c's one, and one
-  point that is two reports' same point).
-- The new backlog (docs/friction/2026-12-05-backlog-after-round-46.md) has no point. Its accuracy list adds B's two
-  items: the Si boss's revival (ResetComboSkill, and SP set back to its start) and 6a02's combo ready frames moved by
-  a teammate's slow-down.
-- The roadmap's friction line is updated.
-
-**Final checks.** After merging main (agent B's branch included), `npm run snapshots:update` reported every group
-unchanged, "No log's verdicts moved", and no snapshot file changed. The related tests of A's changes passed after the
-merge (15 files). The premerge after the merge covers both branches; its result is in the round's hand-back.

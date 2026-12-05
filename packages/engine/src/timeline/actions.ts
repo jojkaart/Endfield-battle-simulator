@@ -235,8 +235,9 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
           // assumption `combo-window-count`, test 10: or the latest).
           // A window the cooldown kept (opened before the combo was ready) is replaced by an event after it, not
           // merged with it (round 47: 9c0b's and f4d7's Si, whose finisher read a count kept from inside the cooldown).
+          // So is one a press ran in (combo-window-press `kept`: its count was used).
           const kept = st.comboWindow[key];
-          const open = kept && !blocked && kept.from < ready ? undefined : kept;
+          const open = kept && (kept.pressed || (!blocked && kept.from < ready)) ? undefined : kept;
           const count = engineReading(ctx.scenario, "combo-window-count") === "latest" ? eventCountOf(e) : Math.max(eventCountOf(e), open && open.until >= frame ? open.count : 0);
           // …and what the latest event that opened or refreshed it was (Antal's combo repeats it: assumed, the data overwrites it).
           const source = seen ?? (open && open.until >= frame ? open.source : undefined);
