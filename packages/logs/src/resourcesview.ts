@@ -10,6 +10,7 @@
 // giving too little stops a team casting what players cast, one giving too much lets it cast more than the game does:
 // both bias team comparisons.
 
+import { readTable } from "@efsim/data";
 import { secondsOf, type GameData } from "@efsim/engine";
 import { logBuffReplay } from "./logcheck.ts";
 import { ENERGY_LACK_MARGIN, energyLack, laterUltimate, type BuffReplay, type UltimateEnergy } from "./buffreplay.ts";
@@ -17,6 +18,7 @@ import type { LogFixture } from "./zmdlogs.ts";
 import { fixtureData } from "./fixturedata.ts";
 import { underReadings } from "./views.ts";
 import { shortSkill } from "./labels.ts";
+import { fixtureStageOf } from "./stage.ts";
 
 /** One fight's resource record (resourceRecord). */
 export interface ResourceRecord {
@@ -61,6 +63,71 @@ export function resourceRecord(data: GameData, log: string, fx: LogFixture, opts
   };
 }
 
+
+/**
+ * A fight's stage for the by-stage tabulation (round 46, the round-45-resources report point 3: the start-bar question
+ * was answered by a scratch script joining the records with the stages by hand, its first version reading only some
+ * fixtures): the stage (stage.ts fixtureStageOf: the fixture's field, the importer's note, or the one stage listing its
+ * enemy at its level; null where none fits), its kind (DungeonTable dungeonCategory; "no stage" where none fits) and
+ * the ultimate energy the data starts its team with (GameData.stageEnergy: "full", else 0).
+ */
+export interface FightStage {
+  readonly stage: string | null;
+  readonly kind: string;
+  readonly start: "full" | 0;
+}
+
+let dungeonRows: Readonly<Record<string, unknown>> | undefined;
+/** A fight's FightStage (the newest version's DungeonTable for the kind: a stage's category doesn't move between patches). */
+export function fightStage(data: GameData, fx: LogFixture): FightStage {
+  data = fixtureData(data, fx);
+  const stage = fixtureStageOf(data, fx)?.stage ?? null;
+  if (stage === null) return { stage, kind: "no stage", start: 0 };
+  dungeonRows ??= readTable("rmxlinux", "DungeonTable") as Record<string, unknown>;
+  const row = dungeonRows[stage] as { dungeonCategory?: unknown } | undefined;
+  const kind = typeof row?.dungeonCategory === "string" && row.dungeonCategory ? row.dungeonCategory : "no category";
+  return { stage, kind, start: data.stageEnergy?.[stage]?.start === "full" ? "full" : 0 };
+}
+
+/** A first ultimate pressed before the gain since the fight's start paid it (short at a start at 0), beyond the bar's rounding. */
+const shortAtZero = (u: Pick<UltimateEnergy, "gained" | "cost">) => u.cost - u.gained > ENERGY_LACK_MARGIN;
+
+/**
+ * The first ultimates by stage kind (`zmdlogs resources --by-stage`): per kind, its fights, the operators' first
+ * ultimates, those short at a start at 0 (pressed before the gain since the start paid them) and those under 5% of the
+ * cost (pressed with next to nothing gained: a full start's sign), and the start the data gives its stages; then per
+ * stage of the kind. `stages`: each record's FightStage by its log.
+ */
+export function stageFirstsLines(records: readonly ResourceRecord[], stages: ReadonlyMap<string, FightStage>, opts: { readonly operators?: readonly string[] } = {}): string[] {
+  const mine = (op: string) => !opts.operators?.length || opts.operators.includes(op);
+  type Row = { fights: number; first: number; short: number; under5: number; starts: Set<string>; stages: Map<string, { fights: number; first: number; short: number; under5: number; start: string }> };
+  const kinds = new Map<string, Row>();
+  for (const r of records) {
+    const s = stages.get(r.log) ?? { stage: null, kind: "no stage", start: 0 as const };
+    const k = kinds.get(s.kind) ?? { fights: 0, first: 0, short: 0, under5: 0, starts: new Set<string>(), stages: new Map() };
+    kinds.set(s.kind, k);
+    const st = k.stages.get(s.stage ?? "?") ?? { fights: 0, first: 0, short: 0, under5: 0, start: String(s.start) };
+    k.stages.set(s.stage ?? "?", st);
+    const firsts = r.ultimates.filter((u) => u.first && mine(u.operator));
+    const short = firsts.filter(shortAtZero).length;
+    const under5 = firsts.filter((u) => u.gained < 0.05 * u.cost).length;
+    for (const x of [k, st]) {
+      x.fights += 1;
+      x.first += firsts.length;
+      x.short += short;
+      x.under5 += under5;
+    }
+    k.starts.add(String(s.start));
+  }
+  const out = [`First ultimates by stage kind (DungeonTable dungeonCategory; the stage: stage.ts fixtureStageOf): each operator's first ultimate of a fight, short at a start at 0 (pressed before the gain since the start paid it) and under 5% of the cost (next to nothing gained: a full start's sign); start: the bar GameData.stageEnergy starts the stage's team with (full, else 0).`];
+  out.push(`  ${"stage kind".padEnd(26)} ${"fights".padStart(6)} ${"first".padStart(5)} ${"short".padStart(5)} ${"<5%".padStart(4)}  start`);
+  const row = (label: string, x: { fights: number; first: number; short: number; under5: number }, start: string) => `${label} ${String(x.fights).padStart(6)} ${String(x.first).padStart(5)} ${String(x.short).padStart(5)} ${String(x.under5).padStart(4)}  ${start}`;
+  for (const [kind, k] of [...kinds].sort((a, b) => b[1].fights - a[1].fights || a[0].localeCompare(b[0]))) {
+    out.push(row(`  ${kind.padEnd(26)}`, k, [...k.starts].sort().join(", ")));
+    for (const [stage, st] of [...k.stages].sort((a, b) => b[1].fights - a[1].fights || a[0].localeCompare(b[0]))) out.push(row(`    ${stage.padEnd(24)}`, st, st.start));
+  }
+  return out;
+}
 
 const median = (xs: readonly number[]) => {
   const s = [...xs].sort((a, b) => a - b);

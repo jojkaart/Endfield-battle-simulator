@@ -2,9 +2,10 @@
 // the logged casts, and the least gain over the presses that bounds a gain from above (round 43, resources;
 // packages/logs/src/resourcesview.ts). Round 44 (the round-43-resources report point 3): each log's record is read
 // from measure's kept answers where it has one at this code and readings (packages/cli/src/measured.ts), the rest
-// replayed.
+// replayed. Round 46 (the round-45-resources report point 3): --by-stage tabulates the first ultimates by stage kind,
+// and each --json line names its fight's stage (FightStage).
 
-import { devFixtures, resourceRecord, resourcesView } from "@efsim/logs";
+import { devFixtures, fightStage, resourceRecord, resourcesView, stageFirstsLines } from "@efsim/logs";
 import { measuredRecords, replaysLeft } from "../../measured.ts";
 import { subcommand } from "./subcommand.ts";
 
@@ -28,12 +29,18 @@ export default subcommand({
                                           its answers: after \`npm run measure\`, --all takes seconds)
                 [--operator <op>] [--top n] [--json] [--fresh]  Only these operators / list n short presses (20) /
                                           each fight's record as a JSON line (ResourceRecord: TOPUP casts, SP
-                                          income, ultimates, SKIPs, forced casts), for a tabulation without another
-                                          replay / replay every log, measure's kept records unread
+                                          income, ultimates, SKIPs, forced casts; and \`stage\`: its stage, the
+                                          stage's kind and the start energy the data gives it), for a tabulation
+                                          without another replay / replay every log, measure's kept records unread
+                [--by-stage]                      The first ultimates by stage kind (DungeonTable dungeonCategory)
+                                          and stage: fights, first ultimates, those short at a start at 0 and
+                                          under 5% of the cost, the start energy the data gives the stage
+                                          (GameData.stageEnergy): which stages start full
 `,
   options: {
     top: { type: "string" },
     json: { type: "boolean", default: false },
+    "by-stage": { type: "boolean", default: false },
     fresh: { type: "boolean", default: false },
   },
   replays: async ({ values, args, assume, operators, selection }) => replaysLeft("resources", selected(args, selection.all === true, operators).map((d) => d.file), assume, { fresh: values.fresh }),
@@ -52,7 +59,10 @@ export default subcommand({
       progress(`resources: ${short} (${++n}/${left})`);
       return resourceRecord(data(), short, fx, { assume });
     });
-    if (values.json) return records.map((r) => JSON.stringify(r)).join("\n");
+    // The fight's stage beside its record (fightStage: the fixture's, never fitted), for the JSON lines and --by-stage.
+    const stages = new Map(logs.map(({ short, fx }) => [short, fightStage(data(), fx)] as const));
+    if (values.json) return records.map((r) => JSON.stringify({ ...r, stage: stages.get(r.log) })).join("\n");
+    if (values["by-stage"]) return stageFirstsLines(records, stages, { operators }).join("\n");
     return resourcesView(data(), records, { operators, ...(top !== undefined ? { top } : {}) });
   },
 });
