@@ -353,7 +353,7 @@ export interface EnemyData {
    * A life's end the level answers (packages/data stageRules.ts loadRevivals, round 45: the Si boss, eny_0134_jsspsi):
    * its passive skill sends the level `signal` when a hit takes its HP down to 1 (CheckHp ≤ 1; the passive's undead buff
    * keeps it there), and the boss comes back at full HP (buff_eny_0134_jsspsi_bossturn). The level's answer isn't in
-   * the export (LevelScriptData isn't fetched): the logs show the team's ultimate bars full again (engine resources.ts
+   * the export (its LevelScriptData has no energy action: packages/data levelScript.ts): the logs show the team's ultimate bars full again (engine resources.ts
    * reviveTeam). A simulation names the moment with an enemy action `revival`; the log check's replay takes it from the
    * log (packages/logs stage.ts fixtureRevivals: where the enemy goes away as the damage reaches its Max HP). Absent: none.
    */

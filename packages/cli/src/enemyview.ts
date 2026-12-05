@@ -11,7 +11,7 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { loadEnemyAliases, loadNumberShieldRules, NUMBER_SHIELD_BUFFS, parseJsonExact, readTable, sourceDir, sourceFilesNamed, STAGE_SP_KEYS, STAGE_STATUS_BUFFS, stageRulesNotRead, type StageNotRead } from "@efsim/data";
+import { levelScriptSignals, loadEnemyAliases, loadNumberShieldRules, NUMBER_SHIELD_BUFFS, parseJsonExact, readTable, sourceDir, sourceFilesNamed, STAGE_SP_KEYS, STAGE_STATUS_BUFFS, stageRulesNotRead, type StageNotRead } from "@efsim/data";
 import { Attr, type GameData } from "@efsim/engine";
 import { devFixtures, fixtureStageOf, missingEnemyFacts, readDevFixture, stageParamReads, unreadStageParams, type LogFixture } from "@efsim/logs";
 import { filesNamed, whoMentions } from "./gamedata.ts";
@@ -182,6 +182,24 @@ const RANKS: Readonly<Record<number, string>> = { 0: "Common", 1: "Elite", 2: "B
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** A text reference's English text (I18nTextTable_EN), its markup tags left out; "" for none. */
+/**
+ * What a stage's level script does with a signal its enemy sends it (SendBattleSignalToLevel; round 46, the
+ * round-45-resources report point 4), indented under the stage: each handler's actions and its cutscene's exit, or the
+ * glob that fetches the script. `shown`: the scenes printed already (stages of one scene say so once).
+ */
+export function levelScriptLines(scene: string, signal: string, shown: Set<string>): string[] {
+  const head = `      level script ${scene} (DungeonTable sceneId) on \`${signal}\``;
+  if (shown.has(scene)) return [`${head}: as above`];
+  shown.add(scene);
+  const r = levelScriptSignals(scene, signal);
+  if (r.kind !== "read") return [`${head}: ${r.kind === "not listed" ? `not fetched: packages/data/tables.json lists no ${r.glob} (json.LevelScriptData \`${scene}/*\`, then node scripts/fetch-data.ts)` : `not fetched: tables.json lists it; run node scripts/fetch-data.ts`}`];
+  if (!r.handlers.length) return [`${head}: no OnBattleSignal handler for it in the script`];
+  return r.handlers.flatMap((h) => [
+    `${head} (${h.files.join(", ")}): ${h.actions.join(" → ")}`,
+    ...h.onCutsceneExit.map((c) => `        on the exit of ${c.cutscene}: ${c.actions.length ? c.actions.join(" → ") : "nothing"}`),
+  ]);
+}
+
 function textOf(i18n: Readonly<Record<string, unknown>>, ref: unknown): string {
   if (!isObj(ref)) return "";
   const inline = typeof ref["text"] === "string" ? ref["text"] : "";
@@ -258,7 +276,7 @@ export function enemyView(data: GameData, arg: string): string {
       out.push(`  enrage (modelled: stageRules.ts loadEnrageShields): ${g.skill}; the calm shield ${g.calm.buff} (${f(g.calm.damageTaken)}) from the fight's start; the cast's ${g.absorb.buff} ×${g.absorb.factor} on every damage over its frames ${g.absorb.from}–${g.absorb.to - 1}; at frame ${g.switchFrame} the calm shield ends and ${g.enraged.shield} (${f(g.enraged.damageTaken)}) holds ${g.enraged.baseLayers} + ${g.enraged.phaseBuff} stacks + Vortices layers, each Arts Reaction or Physical Status taking one${g.enraged.endsAtBreak ? ", or to the Stagger break" : ""}; its end restarts the ${g.cooldownFrames / 30} s cooldown. Cast when its AI decides (not in the data): a fixture's stageFactors entry names the skill with the log's cast and end, a scenario an enemy action \`enrage\``);
     }
     // Round 45: a life's end the level answers with full ultimate bars (the Si boss's bossturn).
-    if (e.revival) out.push(`  revival (modelled: stageRules.ts loadRevivals): ${e.revival.skill} sends the level \`${e.revival.signal}\` when a hit takes its HP to 1, and it comes back at full HP; the level gives every operator a full ultimate bar (the logs; its LevelScriptData isn't fetched): the log check's replay by the boss's return after its first life (packages/logs stage.ts fixtureRevivals), a scenario an enemy action \`revival\``);
+    if (e.revival) out.push(`  revival (modelled: stageRules.ts loadRevivals): ${e.revival.skill} sends the level \`${e.revival.signal}\` when a hit takes its HP to 1, and it comes back at full HP; every operator's ultimate bar full again (the logs; what the level script does with the signal: under the stage below): the log check's replay by the boss's return after its first life (packages/logs stage.ts fixtureRevivals), a scenario an enemy action \`revival\``);
   }
   // Round 22 (the Estella-Akekuri report point 2): what kits or the engine read that the data lacks, said at once.
   const missing = missingEnemyFacts(data, id);
@@ -277,6 +295,7 @@ export function enemyView(data: GameData, arg: string): string {
   // The fight's stage first (with a fixture), the others after it.
   const stages = [...naming.filter(([sid]) => sid === fight?.stage), ...naming.filter(([sid]) => sid !== fight?.stage)];
   if (fight && !naming.some(([sid]) => sid === fight.stage) && isObj(dungeons[fight.stage])) stages.unshift([fight.stage, dungeons[fight.stage]]);
+  const scenes = new Set<string>();
   out.push(`  ${stages.length} stage(s) naming ${id}${template !== id ? ` or its template ${template}` : ""} (DungeonTable)${fight ? `; the fight's is ${fight.stage} (${FROM[fight.from]})` : fx ? "; the fight's isn't known (no stage field or note, and not one stage lists the enemy id at its level)" : ""}:`);
   for (const [n, [sid, s]] of (stages as [string, Record<string, unknown>][]).entries()) {
     const ids = s["enemyIds"] as unknown[];
@@ -288,6 +307,8 @@ export function enemyView(data: GameData, arg: string): string {
     // Round 45: the team's ultimate energy at the start (GameData.stageEnergy), else 0.
     const energy = data.stageEnergy?.[sid];
     if (energy) out.push(`      start energy: ${energy.start} (modelled: tables/enemies.ts loadStageEnergy: ${energy.why})`);
+    // Round 46: what the stage's level does with the signal its enemy sends (the Si boss's `bossturn`).
+    if (e?.revival && typeof s["sceneId"] === "string" && s["sceneId"]) out.push(...levelScriptLines(s["sceneId"], e.revival.signal, scenes));
     // Round 28 (the stages report point 2): the paramList's values filled into the text naming them, and the keys the
     // project reads marked (Tower 25's `atb` isn't Tower 21's).
     const params = stageParams(s);

@@ -69,7 +69,13 @@ scratch shell script because it wasn't fetched):
    fetch-data prints them (`node scripts/fetch-data.ts --types` checks
    again), and the commit that adds the glob lists them. A worktree's
    skillTypes test reads only the files its own tables.json covers, so the
-   fetch breaks no worktree meanwhile (round 29).
+   fetch breaks no worktree meanwhile (round 29). An agent asked to fetch
+   from its worktree runs `node scripts/fetch-data.ts --union`: the union of
+   its tables.json and the main checkout's into the main checkout's data/
+   and pins folders (additive; round 46). A level script (DungeonTable
+   sceneId) is a glob `<sceneId>/*` under `json.LevelScriptData`, read by
+   packages/data levelScript.ts (`gamedata enemy` names a boss's signal's
+   handler, or the glob).
 3. The loader that reads it goes in `packages/data/src/tables/`; the game-data
    cache rebuilds once (its key covers tables.json and the table files:
    `efsim cache` shows why), and `npm run measure` must say nothing moved

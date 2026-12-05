@@ -314,9 +314,17 @@ ultimate isn't a gain the kits miss).
   bars were full already when the first life ended (54–135 s in, the ultimates held through the stretch and pressed
   1–16 s after the return at a full bar, at the base too: `node scripts/probes/resources/ultimates.ts` over
   them), so a refill gives them
-  nothing; 3f78's and 4a64's first lives ended at 22.7 and 29.2 s, their bars just spent. **Still possible:** SP refilled too (3f78 only: 2 TOPUPs, 20 SP, at 51.07 and 52.00 s, its team SP
-  238.9 at the return, regenerated through the stretch; the other eight fights lack none; in-game test 122); the
-  level's own script (Json/LevelScriptData/dung02_bdg007/*, not fetched) would say.
+  nothing; 3f78's and 4a64's first lives ended at 22.7 and 29.2 s, their bars just spent. **The level's script**
+  (round 46: Json/LevelScriptData/dung02_bdg007/*, fetched; `efsim gamedata enemy 3f78` prints it): on `bossturn`
+  (files 54200010001–3, one handler) a cutscene with a teleport (cutscene_e12m5_2), the boss's
+  buff_eny_0134_jsspsi_second (a heal, its Stagger recovered, super armor), its position reset; on the cutscene's exit
+  ResetComboSkill and SetAtbValue with `_setToInitValue` (the team's SP set to its initial value, not filled). **Ruled
+  out:** a level action giving ultimate energy (none of the script's does): the bars' refill stays read from the
+  logs. **Still possible:** the cutscene's or the teleport's own handling refills the bars (no data shows it); SP
+  set to the fight's start value at the return (3f78's 2 TOPUPs, 20 SP, at 51.07 and 52.00 s, its team SP 238.9 at
+  the return, regenerated through the stretch; the other eight fights lack none; in-game test 122); the combo skills'
+  cooldowns reset at the return (ResetComboSkill). The replay models neither the SP's set nor the combos' reset: an
+  accuracy item (moves verdicts).
 - **Fixed (round 45): the start bar** (the same entry): full on every boss-rush stage (the logs: 98 of 103 first
   ultimates short at a start at 0, 16 under 5% of the cost) and Tower 19 (its text), 0 elsewhere (21 of 208 short,
   all by under a third but the two Endministrators'); GameData.stageEnergy, stage.ts fixtureStartEnergy. Both
@@ -344,8 +352,8 @@ ultimate isn't a gain the kits miss).
   (17.6 and 6.5 of 80 at 12.03 and 1.83 s: the virtual roster entry, or a start the stage gives; Tower 24's text
   says nothing), c4f3's Whiten at 5.23 s (45.2 of 63), the rest at 0.70–0.99 of the cost after 30 s or more.
 
-**Next check:** `zmdlogs resources --all` after any kit change to a gain or a block; the Si boss rush's level script
-(Json/LevelScriptData/dung02_bdg007/*) for the SP at its return.
+**Next check:** `zmdlogs resources --all` after any kit change to a gain or a block; the Si boss's return with the
+level script's SP set (its start value) and combo cooldown reset (round 46), measured on the nine Si fights.
 
 ## Tangtang's and Pogranichnik's one-sided landings: what round 41 left (2026-12-04)
 

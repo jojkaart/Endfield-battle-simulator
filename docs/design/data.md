@@ -476,8 +476,12 @@ scenario's `startEnergy` from the fixture's stage (packages/logs stage.ts
 `fixtureStartEnergy`); a simulation's scenario names it. A boss's revival
 (round 45, the Si boss: its passive's CheckHp ≤ 1 sends the level
 `bossturn`; packages/data stageRules.ts `loadRevivals`,
-EnemyData.revival) gives every operator a full ultimate bar: the level's
-script isn't fetched (LevelScriptData), the logs show it (every later
+EnemyData.revival) gives every operator a full ultimate bar: no action of
+the level's script gives it (Json/LevelScriptData/dung02_bdg007, fetched
+in round 46: a cutscene, the boss's second-phase buff, and on the
+cutscene's exit ResetComboSkill and the team's SP set to its initial
+value, neither modelled; packages/data levelScript.ts, `gamedata enemy`),
+the logs show it (every later
 ultimate of the nine Si fights affordable with it, 7 short by 250 energy
 without). The replay grants it as a log event at the frame before the
 boss's first hit after the away stretch where its damage reaches its Max
