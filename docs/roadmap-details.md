@@ -576,6 +576,19 @@ early (a layered buff the hold placement doesn't take as a clock, as a9d7's), Pe
 ×0.776 reactions: no kit value. Next: 9847's Corrosion holds (`zmdlogs ramp 9847`: asked, not placed), layered kit
 buffs as hold clocks, c703's reactions.
 
+## Fight categories (round 49)
+
+The owner (2026-12-05): divide the logs into fights whose error is likely the kits' and fights whose error is likely
+the stage's. packages/logs fightcategory.ts decides it from the fixture's stage and enemy alone (a high-difficulty
+stage, a stage rule the data compile onto the enemy, a stage rule or param no reader takes, a stage enemy: 48 of the
+100 development fights are stage fights); the scoreboard's "By fight category" table splits each group, the hold-outs
+too since each part has at least 8 fights (kit 15 fights at 1.5% mean |damage error|, stage 14 at 5.7%; matched 95.3
+against 83.6%). So the kit model holds on the hold-outs about as well as on the development logs (the development kit
+fights 0.8%), and the hold-outs' error is mostly the stages'. Next: the stage mechanics no reader models on the
+development logs (the high-difficulty stages' summons, immunities, Finisher and Stagger rules: `efsim gamedata stages
+--census`), whose hold-out share can only be read as that aggregate; and whether 1.6's Tower 19 data reads 5 opening
+shield stacks where the stage gives 3 (docs/friction/2026-12-05-round-49-categories.md point 1).
+
 ## Engine accuracy
 
 **Time gates (round 43, 2026-12-04, [journal](journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md)):**

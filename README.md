@@ -33,7 +33,10 @@ In active development, data for game versions 1.6 and 1.7.
     assumptions you can switch (`efsim assumptions`).
 - **Accuracy:** 129 ZMDLogs battle logs replay against the engine, 51 of
   them from game 1.7 (two refreshes in December 2026, being debugged). The
-  current numbers are in [docs/accuracy.md](docs/accuracy.md) (Accuracy below).
+  current numbers are in [docs/accuracy.md](docs/accuracy.md) (Accuracy below),
+  split into kit fights (the kits' own error) and stage fights (December
+  2026: the hold-outs' kit fights 1.5% off on average, their stage fights
+  5.7%).
 - **Next steps:** [docs/roadmap.md](docs/roadmap.md). What was done and why:
   [docs/journal.md](docs/journal.md).
 
@@ -45,10 +48,25 @@ compared with the engine's.
 | Logs | Fights | Hits matched | Mean fight-total error | Fights within ±5% |
 |---|---|---|---|---|
 | Development (debugged against) | 100 | 95.6% | 1.1% | 97 |
+| … kit fights | 52 | 96.8% | 1.0% | 51 |
+| … stage fights | 42 | 94.3% | 0.9% | 42 |
+| … several enemies under one id | 6 | 92.9% | 3.5% | 4 |
 | Hold-out (only ever measured) | 29 | 88.3% | 3.5% | 25 |
+| … kit fights | 15 | 95.3% | 1.5% | 14 |
+| … stage fights | 14 | 83.6% | 5.7% | 11 |
 
 - **Hold-outs:** these logs are never debugged, so their row is the honest
   estimate.
+- **Kit and stage fights:** each fight's category is decided from its stage
+  and enemy alone, before any error is read. A kit fight is against an
+  ordinary enemy on a stage that adds nothing beyond the enemy's stats, so
+  its error is the operators' kits' and the engine's general rules': the
+  rows to read for team simulations. A stage fight (a high-difficulty
+  stage, a stage's team buff, status rules, shields, enrage or revival, or
+  a boss mechanic no game table holds) may carry the stage's own error.
+  Fights against several enemies of one id are their own row (how the log
+  is reconstructed). Details: [docs/accuracy.md](docs/accuracy.md), "By
+  fight category".
 - **Game 1.7:** the 25 logs imported for 1.7 brought new stage mechanics
   and builds to fit; their builds are fitted (three misread or missing skill
   levels, two operators' nodes), and Tower 24's Vulnerability conversions and

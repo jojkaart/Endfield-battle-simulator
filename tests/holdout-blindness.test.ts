@@ -99,6 +99,8 @@ const PRINTERS: Record<string, (c: { before: Snapshots; after: Snapshots }) => u
     return measure.spShortLines(sp(c.before), sp(c.after), [DK, OK, HK], split);
   },
   overlay: (c) => accuracy.compare(c.before, measure.overlay(c.before, new Map(Object.entries(c.after.pending)))),
+  // Round 49: the groups by category, the development log and the hold-out stage fights (one hold-out: never split).
+  categoryRows: (c) => [accuracy.categoryRows(staged(c.before)), accuracy.categoryRows(staged(c.after)), accuracy.render(staged(c.after)), accuracy.compare(staged(c.before), staged(c.after))],
   // Round 26: the re-dealt rolls, each moved log's undecided draws differing where its entry moved, split as measure does.
   rerolledLines: (c) => {
     const keys = Object.keys(c.after.pending);
@@ -110,6 +112,11 @@ const PRINTERS: Record<string, (c: { before: Snapshots; after: Snapshots }) => u
 /** A case's snapshots with a `bias operator` key on each entry's operator, and on an operator only the hold-out has (round 43). */
 function withBias(s: Snapshots, by: number): Snapshots {
   return snap(Object.fromEntries(Object.entries(s.pending).map(([k, x]) => [k, { ...x, totals: { ...x["totals"], "bias operator chr_0001_x": by + (x["chr_0001_x"]?.["plain"] ?? 0) / 10, ...(k === HK ? { [`bias operator chr_9999_${HOLD.slice(8, 16)}`]: 5 * by } : {}) } }])));
+}
+
+/** A case's snapshots with the development log DK and the hold-out marked stage fights (the `category stage` key, round 49). */
+function staged(s: Snapshots): Snapshots {
+  return snap(Object.fromEntries(Object.entries(s.pending).map(([k, x]) => [k, k === DK || k === HK ? { ...x, totals: { ...x["totals"], "category stage": 1 } } : x])));
 }
 
 /** Exported functions that print no log key, or print only the development keys their callers pass (filtered by isHoldoutKey). */
@@ -141,7 +148,7 @@ const NOT_PRINTERS: Record<string, string> = {
   groupAggregates: "numbers", sharesAggregate: "numbers", operatorNames: "names", operatorLabel: "an operator", addsKeysOnly: "a boolean",
   snapshotsAt: "reads a ref", stageLabels: "the development logs' stages from their fixtures (a hold-out never opened: isHoldoutKey; render and stageAggregates leave a labelled one out too)", isDescribingKey: "a boolean", pairKey: "a key", isHoldoutKey: "the test itself",
   logKeys: "keys for the caller, which filters them", interactLines: "development keys from moved.json (MovedRecord.moved: the hold-outs as a count)",
-  isHoldoutOmittedKey: "a boolean", withoutHoldoutOmitted: "a totals record", holdoutEntry: "an entry", biasSummary: "numbers", entryBiases: "one entry's numbers, no operator",
+  categoryOf: "a category", isHoldoutOmittedKey: "a boolean", withoutHoldoutOmitted: "a totals record", holdoutEntry: "an entry", biasSummary: "numbers", entryBiases: "one entry's numbers, no operator",
   selectLogs: "refuses a hold-out", measureOptions: "options", decisionLines: "kinds and counts, no key", isSetEntry: "a boolean", isPatchEntry: "a boolean", plainReuse: "a reuse verdict: folders, never a log", movedCount: "a count", variantUndoNote: "two counts in words, no key", smallMeasure: "options in words, no key", kitReach: "kit names from a diff (a reach takes every hold-out whatever its team: kitReachKeys)", teamReaches: "a boolean (never asked of a hold-out's fixture: \"no reach reads a hold-out's team\")", readingReachLine: "assumption ids and counts, no key", decidedIn: "a boolean", decidedReachLine: "decision kinds and counts, no key", keptMeasure: "counts of answers in words, no key", cacheCoverageLine: "counts of kept answers per tree, no key", measureLabel: "options in words, no key",
   parseSet: "a constant", editsArgs: "options and a diff's path", applySets: "a source", replacementDiff: "a diff", combinedPatch: "a diff", setsProblem: "a constant's problem",
   diffHunks: "a diff", hunkParts: "a diff", readingsProblem: "an assumption's problem", defaultReference: "a commit", referenceNote: "a commit",
