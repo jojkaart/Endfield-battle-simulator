@@ -30,7 +30,7 @@ commit, and how many logs got better or worse.
 | Verified (fixtures/) | 6 | 804 | 79.2% | 99.3% | 0.0% | 1.4% | 6 | 1 |
 | Development (fixtures/pending, holdout.json `development`) | 65 | 35714 | 87.2% | 94.8% | 2.5% | 0.9% | 65 | 80 |
 | Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 29 | 16851 | 76.0% | 88.3% | 8.8% | 3.5% | 25 | 67 |
-| Earlier pending (imported before the hold-out split) | 23 | 11736 | 89.2% | 98.3% | 1.5% | 1.2% | 22 | 44 |
+| Earlier pending (imported before the hold-out split) | 23 | 11736 | 89.2% | 98.3% | 1.5% | 1.1% | 22 | 44 |
 | Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 6 | 1430 | 85.9% | 92.9% | 6.6% | 3.5% | 4 | 14 |
 | All but the hold-outs | 100 | 49684 | 87.5% | 95.6% | 2.4% | 1.1% | 97 | 139 |
 
@@ -44,7 +44,7 @@ over |matched|, so the error is in what lands, not in its scale.
 | Logs | Fights | \|Matched\| | Replay-only | Log-only | One-sided |
 |---|---|---|---|---|---|
 | Verified (fixtures/) | 6 | 1.5% | 0.1% | 0.0% | 0 |
-| Development (fixtures/pending, holdout.json `development`) | 65 | 0.7% | 1.0% | 0.6% | 46 |
+| Development (fixtures/pending, holdout.json `development`) | 65 | 0.7% | 0.9% | 0.6% | 46 |
 | Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 29 | 1.7% | 3.1% | 1.7% | 22 |
 | Earlier pending (imported before the hold-out split) | 23 | 1.0% | 0.6% | 0.4% | 9 |
 | Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 6 | 2.3% | 2.6% | 1.0% | 3 |
@@ -80,7 +80,7 @@ the same way in every fight skews a team comparison; per skill kind: scripts/pro
 | chr_0014_aurora (Snowshine) | 2 | 250 | 95.6% | 0.0% | 0 | 0.6% | 0.6% | 0.8% | 0.8% | 3.3% | 04d4 0.4 | 0.3% | 0.2% | +0.3% | +0.3% | 0.1% | 0 of 2 |
 | chr_0015_lifeng (Lifeng) | 3 | 287 | 93.4% | 0.3% | 0 | 1.5% | 0.3% | 1.4% | 0.2% | 11.8% | f574 1.3 | 1.5% | 0.0% | −2.6% | −0.3% | 4.2% | 1 of 3 |
 | chr_0016_laevat (Laevatain) | 18 | 2476 | 89.3% | 0.8% | 1 | 3.2% | 1.3% | 2.0% | 1.2% | 55.4% | 7b54 1.6 | 2.0% | 2.1% | +0.2% | +0.1% | 1.7% | 6 of 18 |
-| chr_0017_yvonne (Yvonne) | 2 | 323 | 72.4% | 0.0% | 1 | 4.3% | 4.3% | 2.9% | 4.3% | 63.4% | abfd 3.9 | 0.2% | 4.8% | −0.3% | −0.3% | 0.1% | 0 of 2 |
+| chr_0017_yvonne (Yvonne) | 2 | 323 | 72.4% | 0.0% | 1 | 4.0% | 4.0% | 2.6% | 4.0% | 63.4% | abfd 3.5 | 0.2% | 4.3% | −0.3% | −0.3% | 0.1% | 0 of 2 |
 | chr_0019_karin (Akekuri) | 5 | 329 | 96.4% | 2.7% | 0 | 2.6% | 0.4% | 3.1% | 2.0% | 1.8% | 1a77 1.4 | 1.1% | 1.4% | −0.9% | +0.0% | 2.3% | 1 of 5 |
 | chr_0020_meurs (Catcher) | 1 | 252 | 96.0% | 0.4% | 0 | 0.6% | 0.6% | 0.6% | 0.6% | 5.2% | 04d4 0.6 | 0.2% | 0.4% | +0.2% | +0.2% | - | 0 of 1 |
 | chr_0021_whiten (Estella) | 6 | 352 | 85.8% | 1.7% | 1 | 2.0% | 1.6% | 2.0% | 2.0% | 19.6% | ad7f 0.8 | 2.0% | 0.0% | +0.6% | −0.5% | 2.8% | 3 of 6 |
@@ -88,7 +88,7 @@ the same way in every fight skews a team comparison; per skill kind: scripts/pro
 | chr_0024_deepfin (Alesh) | 5 | 234 | 94.0% | 0.0% | 0 | 2.7% | 0.6% | 2.2% | 2.7% | 5.4% | ad7f 1.9 | 0.9% | 2.0% | +0.3% | −0.4% | 1.5% | 1 of 5 |
 | chr_0025_ardelia (Ardelia) | 11 | 1470 | 84.2% | 9.8% | 2 | 2.3% | 0.9% | 2.6% | 2.3% | 8.0% | 1d91 0.8 | 1.7% | 0.7% | +0.8% | +0.2% | 2.2% | 1 of 11 |
 | chr_0026_lastrite (Last Rite) | 10 | 456 | 75.9% | 1.1% | 5 | 1.0% | 0.6% | 1.2% | 1.0% | 34.6% | 9555 0.3 | 0.9% | 0.7% | −0.4% | −0.3% | 0.8% | 1 of 10 |
-| chr_0027_tangtang (Tangtang) | 10 | 2576 | 83.8% | 3.1% | 6 | 3.4% | 1.7% | 2.7% | 3.1% | 33.5% | c703 1.1 | 1.6% | 4.2% | +0.0% | −0.1% | 1.9% | 1 of 10 |
+| chr_0027_tangtang (Tangtang) | 10 | 2576 | 83.8% | 3.1% | 6 | 3.2% | 1.6% | 2.7% | 2.8% | 33.5% | c703 1.1 | 1.6% | 3.8% | +0.0% | −0.1% | 1.9% | 1 of 10 |
 | chr_0028_wulfa (Rossi) | 16 | 3658 | 83.0% | 2.7% | 5 | 0.8% | 0.3% | 0.8% | 0.8% | 61.6% | 4e5e 0.4 | 0.8% | 0.8% | −0.3% | −0.1% | 1.6% | 2 of 16 |
 | chr_0029_pograni (Pogranichnik) | 8 | 975 | 89.2% | 0.8% | 13 | 0.8% | 0.7% | 1.0% | 0.8% | 12.0% | a8fc 0.3 | 0.5% | 7.9% | −0.1% | −0.1% | 0.7% | 0 of 8 |
 | chr_0030_zhuangfy (Zhuang Fangyi) | 7 | 1817 | 88.1% | 4.6% | 3 | 0.8% | 0.4% | 0.8% | 0.9% | 87.4% | 2de9 0.3 | 0.7% | 0.7% | +0.0% | −0.2% | 0.8% | 0 of 7 |
@@ -118,18 +118,18 @@ stages --census`), largest mean first.
 | indie_hard032_s | 2 | 2.2% | +2.2% | 9555 +3.7% | - |
 | indie_hard021_s | 1 | 2.2% | +2.2% | 0eef +2.2% | - |
 | dung02_bossrush03_02 | 1 | 2.0% | +2.0% | c3c7 +2.0% | - |
-| dung01_bossrush01_04 | 11 | 2.0% | -0.5% | e82d -8.7% | - |
+| dung01_bossrush01_04 | 11 | 1.9% | -0.5% | e82d -8.7% | - |
 | dung02_bossrush01_03 | 1 | 1.8% | +1.8% | 94e2 +1.8% | - |
-| indie_battletower024_ex | 7 | 1.5% | -0.3% | 2de9 -2.2% | - |
+| indie_battletower024_ex | 7 | 1.5% | -0.3% | 2495 -2.2% | - |
 | indie_battletower004_ex | 1 | 1.2% | +1.2% | ad7f +1.2% | - |
+| indie_hard011_s | 3 | 1.2% | +0.1% | c627 -1.6% | - |
 | indie_hard018_s | 1 | 1.1% | +1.1% | 8915 +1.1% | - |
-| indie_hard011_s | 3 | 1.1% | +0.2% | 8bca +1.3% | - |
 | dung02_bossrush03_03 | 2 | 0.9% | +0.9% | 8555 +1.7% | - |
 | indie_hard031_s | 1 | 0.9% | +0.9% | 9c6e +0.9% | - |
+| indie_battletower025_ex | 6 | 0.8% | +0.2% | 6a02 +1.7% | - |
 | indie_battletower016_ex | 4 | 0.8% | +0.8% | 1d91 +2.4% | - |
-| indie_battletower015_ex | 17 | 0.8% | +0.5% | 7910 +2.1% | - |
+| indie_battletower015_ex | 17 | 0.8% | +0.5% | 7910 +2.0% | - |
 | indie_battletower019_ex | 4 | 0.8% | -0.8% | db87 -2.2% | - |
-| indie_battletower025_ex | 6 | 0.8% | +0.3% | 6a02 +1.7% | - |
 | indie_hard027_s | 3 | 0.6% | -0.0% | 2fd9 -0.9% | - |
 | dung02_bossrush04_03 | 9 | 0.5% | +0.1% | a9d7 -1.4% | - |
 | dung02_minibossrush03_02 | 1 | 0.3% | +0.3% | b657 +0.3% | - |
