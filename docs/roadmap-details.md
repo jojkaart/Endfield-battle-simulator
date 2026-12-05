@@ -560,6 +560,14 @@ replay's Vulnerable count; c703's Endministrator is a same-frame order and a hid
 (docs/open-problems.md "Operator bias"): the hold-outs' mean (+1.16%), dbae's Xaihi amp (her hitless ultimate's
 start, ultimateevent.ts), 9847 126.09 s and 4a64 65.55 s's Vulnerable count, the other burst buff triggers' order
 (wpn_lance_0017, 0018), a bias that leaves out "assumed" matches valued at another landing (99fb's Purrchena).
+Round 49 (mismatched kits, docs/open-problems.md "Mismatched kits"): `scripts/probes/kits/mismatch-causes.ts`
+splits an operator's mismatches by the first single cause that reads the logged value (own kit buff, teammate's,
+crit, Stagger, listing layers, none) per fight and event; Avywenna's are 9847's (Gilberta's field, Liino's
+Medicant listing a layer short, 9847's Corrosion one step behind and outlasting the replay's), Ardelia's 1d91's
+heal reach, Zhuang Fangyi's 2de9's missed strike and 9d9b's extra blade, Chen Qianyu's d4fb Slashing Edge ending
+early (a layered buff the hold placement doesn't take as a clock, as a9d7's), Perlica's 9847's Corrosion and c703's
+×0.776 reactions: no kit value. Next: 9847's Corrosion holds (`zmdlogs ramp 9847`: asked, not placed), layered kit
+buffs as hold clocks, c703's reactions.
 
 ## Fight categories (round 49)
 
