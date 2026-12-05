@@ -264,7 +264,7 @@ describe("timeline: ultimate energy and combo windows", () => {
     expect(r.casts[1]?.energyAfter).toBe(0);
   });
 
-  it("the combo opens 6 s after its trigger and closes when cast", () => {
+  it("the combo opens 6 s after its trigger; the press uses its count, the window open on to its end (combo-window-press `kept`), or closes it (`used`)", () => {
     const five = Array.from({ length: 5 }, () => ({ operator: op, skill: L + "normal_skill" }));
     const ctx = createContext(data, { ...noEnergy(five), durationFrames: 30 * 120 });
     let s = init(ctx);
@@ -276,7 +276,12 @@ describe("timeline: ultimate energy and combo windows", () => {
     // Too late: the window has closed.
     expect(earliestStart(ctx, s, { operator: op, skill: L + "combo_skill", at: combustion.frame + 181 })).toHaveProperty("error");
     const cast = apply(ctx, s, { operator: op, skill: L + "combo_skill" });
-    expect(cast.comboWindow[op]).toBeUndefined();
+    expect(cast.comboWindow[op]).toMatchObject({ from: combustion.frame, count: 1, pressed: true });
+    const plain = noEnergy(five);
+    const usedCtx = createContext(data, { ...plain, durationFrames: 30 * 120, options: { ...plain.options, assume: { ...plain.options?.assume, "combo-window-press": "used" } } });
+    let u = init(usedCtx);
+    for (const a of five) u = apply(usedCtx, u, a);
+    expect(apply(usedCtx, advance(usedCtx, u, combustion.frame), { operator: op, skill: L + "combo_skill" }).comboWindow[op]).toBeUndefined();
     // Its hit grants 25 energy (one enemy), up to the cap (her ultimate's cost, 255 at P5).
     const landed = advance(ctx, cast, ctx.scenario.durationFrames);
     expect(landed.energy[op]).toBeCloseTo(Math.min(255.00000715255737, (cast.energy[op] ?? 0) + 25 * efficiency), 6);

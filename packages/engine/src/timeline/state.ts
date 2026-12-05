@@ -609,9 +609,11 @@ export interface TimelineState {
    * latest opener was a reaction, the infliction it consumed (a press at that opener's instant reads it: casting.ts).
    * `by`: the id of the kit trigger whose openCombo opened or last refreshed it (actions.ts; absent: the log replay
    * opened it for a press, drivers.ts); a record for the views (round 48, the round-47-combo-windows report point 5:
-   * Rossi's combo-3 windows had no named opener), which planning's state key leaves out.
+   * Rossi's combo-3 windows had no named opener), which planning's state key leaves out. `pressed`: under engine
+   * assumption `combo-window-press` `kept`, a press ran in it: it stays open to its end for another press once the
+   * cooldown ends, its count used (1) and its source dropped, and the next event replaces it (actions.ts).
    */
-  readonly comboWindow: Readonly<Record<string, { readonly from: number; readonly until: number; readonly count: number; readonly source?: EventSource; readonly consumedSource?: EventSource; readonly whileBuff?: string; readonly by?: string }>>;
+  readonly comboWindow: Readonly<Record<string, { readonly from: number; readonly until: number; readonly count: number; readonly source?: EventSource; readonly consumedSource?: EventSource; readonly whileBuff?: string; readonly by?: string; readonly pressed?: true }>>;
   /**
    * Per combo window (windowKey): what the latest event that ran its owner's `openCombo` was, and its frame, whether it
    * opened or refreshed the window or the combo's cooldown kept it shut (not the owner's own combo), kept after the
