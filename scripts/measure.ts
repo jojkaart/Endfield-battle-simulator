@@ -120,6 +120,18 @@
 //                       measure, not at premerge; seconds)
 // The summary also counts the logs whose listed effects carry no since / source (imported before 2026-11-16; hold-outs
 // as a count only): a change that rests on the log's lanes can't move them, so "unchanged" there means untested.
+//   --with-smoke        after the replays, smoke (scripts/smoke.ts --at) at the measured code, in the same ticket;
+//   --with-team-ab <ref>  and team-ab (scripts/team-ab.ts --base <ref> --now) there: a reading's or kit's whole
+//                       evaluation after one queue wait instead of three (round 50, the round-49-combo-gates report
+//                       point 1). Their EFSIM-DONE lines (smoke, team-ab) print before measure's own; measure's
+//                       pass/fail is its own. The run is then never outside the lock (a --logs or kept measure too)
+//   --logs-moved-by "<view> [args]"  with one --variant-patch: `zmdlogs <view> <id> [args]` per development log at
+//                       the measured code and at the patched code, at queue time and outside the lock (a view that
+//                       reads the log, no replay: control, casts, raw; scripts/measure-gate.ts); the variant measured
+//                       only on the logs whose output differs and on every hold-out (never run through the view); at
+//                       most SMALL_MEASURE_LOGS moved: a --logs measure of them at once, outside the lock, none: no
+//                       run (round 50, the round-49-statuses report point 4: a two-line castassembly.ts variant
+//                       waited 45 min in the queue for a handful of logs)
 //   --workers <n>       worker threads (default 3, as test:logs)
 //   --hits              also list, for each development log whose entry moved, the hits whose verdict changed
 //                       (time, operator, event, verdict and logged ÷ primary before and after; the reference's code
@@ -206,6 +218,7 @@ import { parseArgs } from "node:util";
 import { Worker } from "node:worker_threads";
 import { allLogs, compare, direction, GROUPS, groupOf, holdoutEntry, isHoldoutKey, operatorNames, pairKey, perOperator, readSplit, render, snapshotsAt, stageLabels, SP_SHORT, ENERGY_SHORT, splitPending, withSeveralTargets, type Entries, type Entry, type Snapshots, type Split } from "./accuracy.ts";
 import { atCommit, removeAtCommit, snapshotCommit, treeDataLine } from "./at-commit.ts";
+import { extraCommands, gatePlan, viewId, viewMovedLogs, viewWords } from "./measure-gate.ts";
 import { threwNote } from "./code-errors.ts";
 import { editsDiff } from "./edit.ts";
 import type { EntryAnswer, HitRow, HoldsSig, HoldUnit, MeasureAnswer, MeasureJob, NegativeCount, PartRow, PerHit, Rolls, ShareKind, Shares } from "./measure-worker.ts";
@@ -416,6 +429,10 @@ export function measureOptions(argv: readonly string[]) {
       only: { type: "string" },
       set: { type: "string", multiple: true, default: [] },
       "kit-reach": { type: "boolean", default: true },
+      "with-smoke": { type: "boolean", default: false },
+      "with-team-ab": { type: "string" },
+      "logs-moved-by": { type: "string" },
+      "moved-logs": { type: "string" },
     },
     allowNegative: true,
   });
@@ -461,6 +478,13 @@ export function measureOptions(argv: readonly string[]) {
     if (!existsSync(join(resolve(values["plain-from"]), PLAIN_RECORD))) throw new Error(`--plain-from ${values["plain-from"]}: no ${PLAIN_RECORD} there (a --variant run from round 23 on writes it into its --out folder)`);
   }
   if (values["trust-plain"] && values["plain-from"] === undefined) throw new Error("--trust-plain goes with --plain-from");
+  if (values["logs-moved-by"] !== undefined) {
+    if (values["variant-patch"].length !== 1 || values.variant.length !== 1) throw new Error("--logs-moved-by gates one --variant-patch (alone: no other --variant)");
+    if (values.logs.length || values.with.length || values.enemy.length || values["several-targets"]) throw new Error("--logs-moved-by picks the logs itself: not with --logs, --with, --enemy or --several-targets");
+    if (!values.plain || values["plain-from"] !== undefined || values["only-decided"].length) throw new Error("--logs-moved-by measures the variant beside the plain tree: not with --no-plain, --plain-from or --only-decided");
+    viewWords(values["logs-moved-by"]);
+  }
+  if (values["moved-logs"] !== undefined && values["variant-patch"].length !== 1) throw new Error("--moved-logs (set by --logs-moved-by at queue time) goes with one --variant-patch");
   return { values, workers };
 }
 
@@ -822,9 +846,20 @@ async function main(argv: string[]): Promise<number> {
       which = which.filter((k) => reached.includes(k));
       say(`measure: ${label}${decidedReachLine(onlyDecided, order.length, which.length, which.filter(isHoldout).length, order.filter((k) => !detailsPlain?.has(k) || meetsUnknown(k)).length)}`);
     }
+    // --logs-moved-by's development logs (set at queue time as --moved-logs; round 50): the variant on those and on
+    // every hold-out, the other development logs the plain tree's.
+    let gateReach = false;
+    if (values["moved-logs"] !== undefined && v.patch !== undefined) {
+      await plainOnce();
+      const moved = new Set(values["moved-logs"].split(",").filter(Boolean));
+      which = which.filter((k) => isHoldout(k) || moved.has(k));
+      gateReach = true;
+      const held = which.filter(isHoldout).length;
+      say(`measure: ${label}--logs-moved-by: measured on the ${which.length - held} development log(s) whose view output the patch moved and on every hold-out (${held}, counted only), the other ${order.length - which.length} the plain tree's`);
+    }
     const slot = `${tree}#${vi}`;
     const measured = await measureTree(variantTree(v.sets, vi, v.patch), label, which, v.readings, slot);
-    if ((reach || readingReach || decidedReach) && plainGot) {
+    if ((reach || readingReach || decidedReach || gateReach) && plainGot) {
       const plainSlot = `${tree}#plain`;
       for (const k of order) {
         if (which.includes(k) || !plainGot.has(k)) continue;
@@ -1055,6 +1090,13 @@ export function sharesLines(after: ReadonlyMap<string, Shares>, split: Split, be
   return out;
 }
 
+
+/** The jobs --with-smoke and --with-team-ab run after a locked measure's replays: at its --at or --snapshot code. */
+export function extraJobsOf(argv: readonly string[]): ReturnType<typeof extraCommands> {
+  const { values } = measureOptions(argv);
+  return extraCommands({ smoke: values["with-smoke"], teamAb: values["with-team-ab"], code: values.at ?? values.snapshot }, dirname(fileURLToPath(import.meta.url)));
+}
+
 /** At most how many logs a measure may name with --logs and run outside the test lock (smallMeasure). */
 export const SMALL_MEASURE_LOGS = 3;
 
@@ -1067,6 +1109,8 @@ export function smallMeasure(argv: readonly string[]): string | null {
   const named = argv.flatMap((a, i) => (a === "--logs" || a === "--variants-read-by" ? (argv[i + 1] ?? "").split(",") : a.startsWith("--logs=") ? a.slice("--logs=".length).split(",") : a.startsWith("--variants-read-by=") ? a.slice("--variants-read-by=".length).split(",") : [])).filter(Boolean);
   if (!named.length || named.length > SMALL_MEASURE_LOGS) return null;
   if (argv.some((a) => a === "--with" || a.startsWith("--with=") || a === "--split" || a.startsWith("--split=") || a === "--several-targets")) return null;
+  // --with-smoke / --with-team-ab: one ticket for the three (round 50), never outside the lock.
+  if (argv.some((a) => a === "--with-smoke" || a === "--with-team-ab" || a.startsWith("--with-team-ab="))) return null;
   return `${named.length} log(s) named with --logs (at most ${SMALL_MEASURE_LOGS}: SMALL_MEASURE_LOGS), seconds of CPU`;
 }
 
@@ -1344,7 +1388,7 @@ function cachePlan(argv: readonly string[]) {
  */
 export function keptMeasure(argv: readonly string[]): string | null {
   const has = (name: string) => argv.some((a) => a === `--${name}` || a.startsWith(`--${name}=`));
-  if (["variant", "variant-patch", "variants-read-by", "patch", "set", "split", "changed", "live", "with", "enemy", "fresh"].some(has)) return null;
+  if (["variant", "variant-patch", "variants-read-by", "patch", "set", "split", "changed", "live", "with", "enemy", "fresh", "with-smoke", "with-team-ab"].some(has)) return null;
   const plan = cachePlan(argv);
   if (!plan) return null;
   const { values, keys, codeCache, baseCache, entries } = plan;
@@ -2964,7 +3008,7 @@ async function schemaPatchProblem(flag: string, file: string, files: readonly st
 export function pinRefs(argv: readonly string[], resolveRef: (ref: string) => string | null, splitBase?: { readonly base: string; readonly said: string }): { argv: string[]; said: string[] } {
   const out = [...argv];
   const said: string[] = [];
-  for (const name of ["at", "base", "against"]) {
+  for (const name of ["at", "base", "against", "with-team-ab"]) {
     for (let i = 0; i < out.length; i++) {
       const a = out[i] as string;
       const eq = a.startsWith(`--${name}=`);
@@ -3211,6 +3255,41 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         }
       }
     }
+    // --logs-moved-by (round 50, the round-49-statuses report point 4): the view per development log at the code and
+    // at the patched code, now, outside the lock; the variant then on the moved logs (measure-gate.ts gatePlan).
+    const gateView = opt("logs-moved-by");
+    if (gateView !== undefined) {
+      const code = opt("at") ?? opt("snapshot") ?? "HEAD";
+      const patchAt = args.indexOf("--variant-patch");
+      const patchFile = args[patchAt + 1] as string;
+      const stamp = `${code.slice(0, 9)}-${process.pid}`;
+      const [dirA, dirB] = [join(ROOT, "scratch/at", `gate-${stamp}`), join(ROOT, "scratch/at", `gate-${stamp}-patched`)];
+      const devKeys = logKeys(ROOT).filter((k) => !isHoldout(k));
+      let plan: ReturnType<typeof gatePlan>;
+      let moved: string[];
+      try {
+        atCommit(code, dirA);
+        atCommit(code, dirB, patchFile);
+        process.stderr.write(`measure: --logs-moved-by "${gateView}": the view on ${devKeys.length} development log(s) at ${code.slice(0, 9)} and with the patch (outside the lock)…\n`);
+        const r = await viewMovedLogs(dirA, dirB, devKeys, gateView, 4, (n) => {
+          if (n % 20 === 0) process.stderr.write(`measure: --logs-moved-by: ${n} of ${devKeys.length}\n`);
+        });
+        moved = r.moved;
+        plan = gatePlan(r.moved, devKeys.length, r.failed.length, gateView, SMALL_MEASURE_LOGS);
+      } finally {
+        removeAtCommit(dirA);
+        removeAtCommit(dirB);
+      }
+      process.stderr.write(plan.line + "\n");
+      const at = args.findIndex((a) => a === "--logs-moved-by" || a.startsWith("--logs-moved-by="));
+      args.splice(at, args[at] === "--logs-moved-by" ? 2 : 1);
+      if (plan.next === "none") {
+        process.stdout.write(plan.line + "\nEFSIM-DONE measure pass\n");
+        process.exit(0);
+      }
+      if (plan.next === "logs") args.push("--logs", moved.map(viewId).join(","));
+      else args.push("--moved-logs", moved.join(","));
+    }
     // A measure of a few named logs (seconds of CPU) runs at once, outside the test lock (round 24, the overlap-clock
     // report point 4: a 2-log measure waited 5 min in the queue for a 3 s run): smallMeasure says when.
     // A run whose answers are kept already (scripts/answer-cache.ts; round 25: a measure again after a docs or probe
@@ -3259,6 +3338,14 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     startRun("measure", argv.join(" "));
     main(argv).then(
       (code) => {
+        // --with-smoke / --with-team-ab (round 50): smoke and team-ab at the measured code, in this ticket.
+        const extra = extraJobsOf(argv);
+        const ran = extra.map((job) => {
+          process.stdout.write(`measure: ${job.name} at the measured code (${job.argv.slice(2).join(" ")}), in this measure's ticket\n`);
+          const r = spawnSync(job.argv[0] as string, job.argv.slice(1), { cwd: ROOT, stdio: "inherit" });
+          return `${job.name} ${r.status === 0 ? "passed" : "FAILED"}`;
+        });
+        if (ran.length) process.stdout.write(`measure: also ran ${ran.join(", ")} (their EFSIM-DONE lines above); measure's own result below\n`);
         endRun("measure", code === 0 ? "pass" : "fail");
         process.stdout.write(`EFSIM-DONE measure ${code === 0 ? "pass" : "fail"}\n`);
         process.exitCode = code;
