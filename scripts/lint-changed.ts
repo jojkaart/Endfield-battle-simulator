@@ -18,7 +18,7 @@
 // Round 44 (the round-42-tools report point 1 and the round-43-time-gates report point 4): a new export of
 // scripts/accuracy.ts, measure.ts or identity.ts runs tests/holdout-blindness.test.ts, a line added under packages/
 // that reads `.exact` runs tests/landing-value-readers.test.ts (an `adding` check: the diff's added lines), and a change
-// to scripts/measure-worker.ts runs tests/answer-cache.test.ts's WORKER_BLOB check (each had failed only a related run
+// to scripts/measure-worker.ts runs tests/answer-cache.test.ts's WORKER_BLOB check (WORKER_FILES since round 46) (each had failed only a related run
 // or premerge, 20 to 36 minutes on).
 //
 // Usage: npm run lint:changed [-- <base-ref>]      (exit code: ESLint's, else the registry tests'; 0 when nothing changed)
@@ -118,9 +118,10 @@ export const REGISTRY_CHECKS: readonly { readonly files: readonly string[]; read
     adding: /\.exact\b/,
   },
   // Round 44 (the round-43-time-gates report point 4): WORKER_BLOB names the worker's text (`node
-  // scripts/answer-cache.ts --worker-blob --write` sets it); the bump decision is the change's.
+  // scripts/answer-cache.ts --worker-blob --write` sets it); the bump decision is the change's. Round 46 (the
+  // round-44-structure report point 1): every script of measure-format.ts WORKER_FILES, the job modules among them.
   {
-    files: ["scripts/measure-worker.ts", "scripts/measure-format.ts"],
+    files: ["scripts/measure-worker.ts", "scripts/measure-format.ts", "scripts/measure-jobs/", "scripts/measured-records.ts", "scripts/order-meets.ts"],
     test: "tests/answer-cache.test.ts",
     names: "knows the measure worker's text",
   },

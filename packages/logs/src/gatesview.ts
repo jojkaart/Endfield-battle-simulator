@@ -82,12 +82,15 @@ function lockOf(replay: BuffReplay, a: MadeCast, b: MadeCast & { readonly skillI
   return { frame: gate.frame, words: gate.words, ...(step && b.cast.kind === "basic" ? { chainFrom: step.from } : {}) };
 }
 
-/** A log's gate rows (and its combo windows with `windows`: a second replay with window traces). */
-export function gateRows(data: GameData, log: string, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>>; readonly windows?: boolean; readonly replay?: BuffReplay } = {}): GateRows {
+/**
+ * A log's gate rows (and its combo windows with `windows`: from `replay` when `traced`, made with gateWindowTrace's
+ * traces, as measure's worker's check is since round 46; else a second replay with window traces).
+ */
+export function gateRows(data: GameData, log: string, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>>; readonly windows?: boolean; readonly replay?: BuffReplay; readonly traced?: boolean } = {}): GateRows {
   data = fixtureData(data, fx);
   const assume = opts.assume && Object.keys(opts.assume).length ? opts.assume : undefined;
   const ops = fx.team.map((b) => b.operator);
-  const replay = opts.replay && !opts.windows ? opts.replay : logBuffReplay(data, fx, { ...(assume ? { assume } : {}), ...(opts.windows ? { trace: ops.map((op) => `window:${op}`) } : {}) }).replay;
+  const replay = opts.replay && (!opts.windows || opts.traced) ? opts.replay : logBuffReplay(data, fx, { ...(assume ? { assume } : {}), ...(opts.windows ? { trace: ops.map((op) => `window:${op}`) } : {}) }).replay;
   const made = replay.made.filter((m): m is MadeCast & { readonly skillId: string } => m.skillId !== null);
   const rows: GateRow[] = [];
   for (let i = 0; i < made.length; i++) {
@@ -128,6 +131,15 @@ export function gateRows(data: GameData, log: string, fx: LogFixture, opts: { re
     }
   }
   return { rows, windows };
+}
+
+/**
+ * The traces gateRows' combo windows read (ReplayOptions.trace): every team operator's windows. Round 46 (the
+ * round-44-tools report point 2): measure's worker passes them to the check it makes anyway (snapshotentry.ts
+ * composeCheck's `trace`) where the tree has this function, and keeps the windows (measuredrecords.ts gateWindows).
+ */
+export function gateWindowTrace(fx: Pick<LogFixture, "team">): string[] {
+  return fx.team.map((b) => `window:${b.operator}`);
 }
 
 /** Frames below which a slack counts as early (a press the replay's own rule doesn't allow): one frame of rounding. */

@@ -31,19 +31,20 @@ only where it hides such a mechanism.
   the design.md split (12–14, friction round 2); next the accuracy scoreboard (11),
   more open readings registered as kit assumptions (tests 101, 102, 108),
   and a cheaper basic-attack start for the rule driver (now most of a run).
-- **Friction rounds** ([friction/](friction/README.md)): rounds up to 44
-  done (round 44, 2026-12-04, two agents: A: measure keeps each
-  development log's resources, gates and bias records, which `zmdlogs
-  resources`, `zmdlogs gates` and the bias probe read instead of
-  replaying; `answer-cache.ts --worker-blob --write`, lint:changed's
-  blob, hold-out printer and `.exact` checks; the progress reporter's
-  failed tests and `EFSIM-DONE vitest`; B: `replay --energy`, the lock a
-  press met (gateAt), the JUMPDROP path, the totals parts' crit and
-  twin, `cli-ab --placement --joins`, identity's other targets); the
-  backlog
-  ([2026-12-04-backlog-after-round-44.md](friction/2026-12-04-backlog-after-round-44.md):
-  landHit's phases; its accuracy list adds operatorBias reading the
-  totals' twin mark, the situation's enemy and HP per target and the
+- **Friction rounds** ([friction/](friction/README.md)): rounds up to 46
+  done (round 46, 2026-12-05, two agents: A: the answer cache an
+  @efsim/logs module, a measure worker module per job kind
+  (WORKER_FILES), kept gate windows, `gates|resources --kept-from
+  <ref>`, a measure's cost said at queue time and a kit-only `--base`
+  change measured on its kits' logs, `resources --by-stage`; B:
+  landHit's phases as functions of a LandingScope, logtimes.ts, the Si
+  boss's level script read, promotion at a cap level, the bias leaving
+  out assumed matches, record versions, `beside: true`, cooldowns'
+  setters); the backlog
+  ([2026-12-05-backlog-after-round-46.md](friction/2026-12-05-backlog-after-round-46.md):
+  no point; its accuracy list adds the Si boss's revival (ResetComboSkill,
+  SP to its start) and 6a02's combo ready frames moved by a teammate's
+  slow-down, the situation's enemy and HP per target and the
   own-stop rule's unification to round 25's
   and chance triggers from the log, a kept cast's pending jumps: the casts made before their cooldown (26) and the logged
   crits no landing takes (1027; done 2026-11-28: a landing takes its

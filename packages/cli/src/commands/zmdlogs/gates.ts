@@ -5,7 +5,7 @@
 // readings (packages/cli/src/measured.ts), the rest replayed; the combo windows take a traced replay, so they come
 // from the replayed logs only (--fresh: every log's).
 
-import { devFixtures, gateRows, gatesView, type GateRow, type GateRows } from "@efsim/logs";
+import { devFixtures, gateRows, gatesView, type GateRows } from "@efsim/logs";
 import { measuredRecords, replaysLeft } from "../../measured.ts";
 import { subcommand } from "./subcommand.ts";
 
@@ -27,29 +27,40 @@ export default subcommand({
                                           (by source); then the early presses (development logs only; measure's
                                           "time gates" line counts every log, the hold-outs as one aggregate). A
                                           log measure kept the rows of at this code and readings is read from its
-                                          answers (seconds after \`npm run measure\`), its combo windows left out
+                                          answers (seconds after \`npm run measure\`), its combo windows too
+                                          (measured from round 46 on)
                 [--operator <op>] [--list n] [--fresh]  Only these operators / at most n early presses listed
                                           (default 40) / replay every log (its combo windows too), measure's
                                           kept rows unread
+                [--kept-from <ref>]               The rows measure kept at that commit's code (\`npm run measure --
+                                          --at <ref>\` keeps them), nothing replayed: the logs it lacks are left
+                                          out, counted on stderr; two codes' rows side by side without a replay
 `,
-  options: { list: { type: "string" }, fresh: { type: "boolean", default: false } },
-  replays: ({ values, args, assume, operators, selection }) => replaysLeft("gates", selected(args, selection.all === true, operators).map((d) => d.file), assume, { fresh: values.fresh }),
+  options: { list: { type: "string" }, fresh: { type: "boolean", default: false }, "kept-from": { type: "string" } },
+  replays: async ({ values, args, assume, operators, selection }) => replaysLeft("gates", selected(args, selection.all === true, operators).map((d) => d.file), assume, { fresh: values.fresh, keptFrom: values["kept-from"] }),
   run: async ({ values, args, data, assume, operators, selection, progress }) => {
     const list = values.list !== undefined ? Number(values.list) : 40;
     if (!Number.isInteger(list) || list < 0) throw new Error("--list takes a count");
-    const logs = selected(args, selection.all === true, operators);
-    const { kept, line } = await measuredRecords<readonly GateRow[]>("gates", logs.map((d) => d.file), assume, { fresh: values.fresh });
+    const keptFrom = values["kept-from"];
+    const all = selected(args, selection.all === true, operators);
+    const from = { fresh: values.fresh, keptFrom };
+    const { kept, line } = measuredRecords("gates", all.map((d) => d.file), assume, from);
     if (line) progress(line);
+    // Each kept log's combo windows (measuredrecords.ts gateWindows: a worker from round 46 on keeps them).
+    const keptWindows = measuredRecords("gateWindows", all.map((d) => d.file), assume, from).kept;
+    // With --kept-from a log that commit's code kept no rows for is left out (keptLine says how many).
+    const logs = keptFrom !== undefined ? all.filter((d) => kept.has(d.file)) : all;
     const left = logs.filter((d) => !kept.has(d.file)).length;
     if (selection.all && left) progress(`zmdlogs gates --all: ${left} logs, a replay each (seconds): run it in the background with its output to a file`);
     let n = 0;
     const rows = logs.map(({ file, short, fx }): GateRows => {
       const k = kept.get(file);
-      if (k) return { rows: k, windows: [] };
+      if (k) return { rows: k, windows: keptWindows.get(file) ?? [] };
       progress(`gates: ${short} (${++n}/${left})`);
       return gateRows(data(), short, fx, { windows: true, assume });
     });
     const view = gatesView(data(), rows, { list, operator: operators });
-    return kept.size ? `${view}\n\nCombo windows: from the ${left} replayed log(s) only; measure's rows of the other ${kept.size} keep none (--fresh replays every log for them).` : view;
+    const noWindows = logs.filter((d) => kept.has(d.file) && !keptWindows.has(d.file)).length;
+    return noWindows ? `${view}\n\nCombo windows: none from ${noWindows} log(s) whose rows were kept without them (measured by a worker, or at a commit, before round 46; --fresh replays every log for them).` : view;
   },
 });

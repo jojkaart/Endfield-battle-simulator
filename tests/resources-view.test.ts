@@ -3,7 +3,7 @@
 // its gains).
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { resourcesView, type ResourceRecord } from "@efsim/logs";
+import { fightStage, readDevFixture, resourcesView, stageFirstsLines, type FightStage, type ResourceRecord } from "@efsim/logs";
 
 const data = loadGameData();
 const LAST_RITE = "chr_0026_lastrite";
@@ -31,5 +31,26 @@ describe("resourcesView", () => {
     const presses = [1, 2, 3, 4, 5].map((k) => ult(k * 600, 100, 130 + k));
     const out = resourcesView(data, [record("cccc", [ult(100, 100, 100, true), ...presses])]);
     expect(out).toMatch(/Full long before every press .*: .* 1\.31/);
+  });
+});
+
+// Round 46 (the round-45-resources report point 3): the first ultimates by stage kind, the stage read off the fixture.
+describe("the first ultimates by stage kind (--by-stage)", () => {
+  it("counts the firsts short at a start at 0 and under 5% of the cost per kind and stage", () => {
+    const stages = new Map<string, FightStage>([
+      ["aaaa", { stage: "dung_x_01", kind: "dungeon_bossrush", start: "full" }],
+      ["bbbb", { stage: "dung_x_02", kind: "dungeon_bossrush", start: "full" }],
+      ["cccc", { stage: "indie_hard001", kind: "dungeon_highdifficulty", start: 0 }],
+    ]);
+    const lines = stageFirstsLines([record("aaaa", [ult(30, 100, 2, true), ult(900, 100, 120)]), record("bbbb", [ult(60, 100, 60, true)]), record("cccc", [ult(900, 100, 110, true)]), record("dddd", [])], stages);
+    expect(lines.find((l) => l.trim().startsWith("dungeon_bossrush"))).toMatch(/dungeon_bossrush\s+2\s+2\s+2\s+1\s+full$/);
+    expect(lines.find((l) => l.trim().startsWith("dung_x_01"))).toMatch(/dung_x_01\s+1\s+1\s+1\s+1\s+full$/);
+    expect(lines.find((l) => l.trim().startsWith("dungeon_highdifficulty"))).toMatch(/\s+1\s+1\s+0\s+0\s+0$/);
+    expect(lines.find((l) => l.trim().startsWith("no stage"))).toMatch(/no stage\s+1\s+0\s+0\s+0\s+0$/);
+  });
+
+  it("reads a fight's stage, its DungeonTable kind and the data's start (a9d7: a boss rush, full)", () => {
+    expect(fightStage(data, readDevFixture("a9d7"))).toEqual({ stage: "dung02_bossrush04_03", kind: "dungeon_bossrush", start: "full" });
+    expect(fightStage(data, readDevFixture("6339"))).toMatchObject({ kind: "dungeon_highdifficulty", start: 0 });
   });
 });

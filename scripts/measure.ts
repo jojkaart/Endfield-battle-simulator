@@ -153,6 +153,14 @@
 //                       refused once its run started (a run never mixes two snapshots), for a measure of --at's commit,
 //                       and for a --split after HEAD moved (its base was pinned at queue time). <pid> (from
 //                       with-lock --status) picks one of several queued measures
+//   --no-kit-reach      measure every log on the code even when the change from --base edits only kit files (round 46,
+//                       the round-45-bias report point 1: a one-node gear change replayed all 129 logs, 40 min under
+//                       load): by default such a plain --base run measures the code on the logs whose team has a
+//                       changed kit (kitReach, teamReaches: an operator, a weapon or a gear set worn) and takes the
+//                       base's entries for the rest, which can't move; no --assume, variant, --patch, --set, --split,
+//                       --changed or --live. Queued, a measure says first what it will replay and about how long
+//                       (costLine: the logs not kept, their CPU seconds from tests/slow/pending-costs.json over the
+//                       workers at the load now)
 //   --fresh             measure every log again, without the answer cache (scripts/answer-cache.ts, round 25: each
 //                       log's answer kept by the measured code, the fixture, the readings and the job, shared by every
 //                       worktree, so a base run any measure made before, the merge base with main for one, costs
@@ -191,7 +199,7 @@
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { cpus, tmpdir } from "node:os";
+import { cpus, loadavg, tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -406,6 +414,7 @@ export function measureOptions(argv: readonly string[]) {
       group: { type: "string", multiple: true, default: [] },
       only: { type: "string" },
       set: { type: "string", multiple: true, default: [] },
+      "kit-reach": { type: "boolean", default: true },
     },
     allowNegative: true,
   });
@@ -596,6 +605,15 @@ async function main(argv: string[]): Promise<number> {
   say(`measure: ${what}: ${keys.length} logs (${keys.length - shown} of them hold-outs, counted only), ${workers} workers; writing to ${out}`);
   for (const l of [...dataLines, ...referenceLine]) say(`measure: ${l}`);
 
+  // A plain --base run of a kit-only change (round 46, the round-45-bias report point 1): the code measured on the logs
+  // whose team has a changed kit, the base's entries for the rest (kitBaseReach; they can't move).
+  const kitBase = at !== undefined && baseTree !== undefined && values.base !== undefined && kitBaseEligible(values, assume) ? kitBaseReach(values.base, at) : null;
+  const kitWhich = kitBase ? kitReachKeys(keys, kitBase, isHoldout, (k) => readFileSync(join(tree, "fixtures", k), "utf8")) : null;
+  if (kitBase && kitWhich) {
+    const held = keys.filter(isHoldout).length;
+    say(`measure: ${kitReachLine(kitBase, values.base as string, keys.length - held, kitWhich.length - held, held)}`);
+  }
+
   const cost = costs(tree, keys);
   const order = [...keys].sort((a, b) => (cost.get(b) as number) - (cost.get(a) as number) || a.localeCompare(b));
   // The logs whose listed effects have no `since` / `source` (imported before 2026-11-16): a change resting on the
@@ -744,6 +762,8 @@ async function main(argv: string[]): Promise<number> {
   const entryOf = (s: Snapshots, k: string) => (k.includes("/") ? s.pending[k] : s.verified[k]);
   const reference = snapshotsAt(against);
   let before: Snapshots | undefined;
+  // The base's own entries (measureTree's), for a kit-only change's logs without the kit (kitBaseReach).
+  let baseGot: Map<string, Entry> | undefined;
   // The per-hit reference (mixed logs, --hits): --base's code, else the code that wrote the snapshots at `against`
   // (hold-clocks report point 2: after a code-only commit, HEAD's code is the measured code itself).
   let refTree = baseTree;
@@ -810,7 +830,7 @@ async function main(argv: string[]): Promise<number> {
     // 78 logs each): measured on the logs whose team has those kits (kitReach), the rest the plain tree's, which they
     // can't differ from. Only beside the plain tree and under its readings.
     const reach = v.patch !== undefined && !v.sets.length && values.plain && values["plain-from"] === undefined && JSON.stringify(v.readings) === JSON.stringify(assume) ? kitReach(readFileSync(v.patch, "utf8")) : null;
-    let which: readonly string[] = order;
+    let which: readonly string[] = kitWhich && !values.variant.length ? order.filter((k) => kitWhich.includes(k)) : order;
     if (reach) {
       await plainOnce();
       which = order.filter((k) => teamReaches(readFileSync(join(tree, "fixtures", k), "utf8"), reach));
@@ -864,7 +884,22 @@ async function main(argv: string[]): Promise<number> {
         }
       }
     }
-    before ??= baseTree ? overlay(reference, await measureTree(baseTree, `base ${values.base}: `)) : reference;
+    if (before === undefined) {
+      baseGot = baseTree ? await measureTree(baseTree, `base ${values.base}: `) : undefined;
+      before = baseGot ? overlay(reference, baseGot) : reference;
+    }
+    // A kit-only change's logs without the kit: the base's entries and records (kitBaseReach; the same replay).
+    if (kitWhich && baseGot && baseTree && !values.variant.length) {
+      for (const k of order) {
+        if (kitWhich.includes(k) || !baseGot.has(k)) continue;
+        measured.set(k, baseGot.get(k) as Entry);
+        slotSource.get(slot)?.measured.add(k);
+        for (const m of [perHit, hitRows, holdRows, partRowsBy, sharesBy, decisionsBy, detailsBy, threwBy, rollsBy, holdsSigBy, readBy, extrasBy] as Map<string, Map<string, unknown>>[]) {
+          const x = m.get(baseTree)?.get(k);
+          if (x !== undefined) m.get(slot)?.set(k, x);
+        }
+      }
+    }
     if (values.variant.length && values.plain && !plain) plain = overlay(before, await plainOnce(), split);
     const after = overlay(before, measured, split);
     if (readByMode && plain) {
@@ -1107,6 +1142,67 @@ export function kitReach(diff: string): string[] | null {
 }
 
 /**
+ * The kits a change edits when its code files are kit files only (kitReach's rule over file names), else null:
+ * NOT_CODE files (docs, tests) and scripts/ (the worker is this checkout's on both sides) aren't code here.
+ */
+export function kitReachOfFiles(files: readonly string[]): string[] | null {
+  const code = files.filter((f) => f && !NOT_CODE(f) && !f.startsWith("scripts/"));
+  if (!code.length) return null;
+  const kits: string[] = [];
+  for (const f of code) {
+    const k = /^packages\/data\/kits\/(?:operators|equipment)\/([a-z0-9_]+)\.json$/.exec(f);
+    if (!k) return null;
+    kits.push(k[1] as string);
+  }
+  return [...new Set(kits)].sort();
+}
+
+/**
+ * Whether a run is a plain --base run a kit-only change's reach may narrow (round 46): the readings the base is
+ * measured under (none), one tree, no variant or patch of its own, and code that is a commit.
+ */
+export function kitBaseEligible(values: { readonly "kit-reach": boolean; readonly variant: readonly string[]; readonly "variants-read-by": readonly string[]; readonly patch?: string | undefined; readonly set: readonly string[]; readonly split?: string | undefined; readonly changed?: string | undefined; readonly live: boolean }, assume: Readonly<Record<string, string>>): boolean {
+  return values["kit-reach"] && !values.variant.length && !values["variants-read-by"].length && values.patch === undefined && !values.set.length && values.split === undefined && values.changed === undefined && !values.live && !Object.keys(assume).length;
+}
+
+/** The kits the change from `base` to `code` edits when it edits nothing but kit files (git diff --name-only), else null. */
+export function kitBaseReach(base: string, code: string): string[] | null {
+  const out = spawnSync("git", ["diff", "--name-only", base, code], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20 });
+  return out.status === 0 ? kitReachOfFiles(out.stdout.split("\n")) : null;
+}
+
+/**
+ * The line a kit-only change's plain --base run says: the development logs' counts, and every hold-out measured at
+ * the code whatever its team (no hold-out's team is read for a reach: kitReachKeys), a count.
+ */
+export function kitReachLine(kits: readonly string[], base: string, dev: number, reached: number, held: number): string {
+  return `the change from ${base} edits only the kits ${kits.join(", ")}: the code measured on the ${reached} of ${dev} development log(s) whose team has one and on every hold-out (${held}, counted only), the other ${dev - reached} the base's entries (they can't move; --no-kit-reach measures every log)`;
+}
+
+/**
+ * The logs a kit-only change's code side measures (kitBaseReach): a development log whose team has one of the kits
+ * (teamReaches), and every hold-out, whose team no reach reads (the run says nothing per hold-out team).
+ */
+export function kitReachKeys(keys: readonly string[], kits: readonly string[], holdout: (key: string) => boolean, text: (key: string) => string): string[] {
+  return keys.filter((k) => holdout(k) || teamReaches(text(k), kits));
+}
+
+/**
+ * The queue-time estimate of a run's own work (round 46, the round-45-bias report point 1: a 40-minute measure said
+ * "about a minute"): the plain entries the answer cache lacks at the code and the base (a kit-only change's code side
+ * only its reached logs), their CPU seconds on one worker (tests/slow/pending-costs.json, else a log's hits ÷ 20) over
+ * the workers, slowed by the load beside them (the 1-minute load average plus the workers over the cpus, at least 1).
+ * Counts and minutes only.
+ */
+export function costLine(jobs: { readonly code: number; readonly base: number | null }, cpuSeconds: number, workers: number, load: number, cores: number, extra: readonly string[] = []): string {
+  const slow = Math.max(1, (load + workers) / Math.max(1, cores));
+  const minutes = (cpuSeconds / Math.max(1, workers)) * slow / 60;
+  const n = jobs.code + (jobs.base ?? 0);
+  const where = `${jobs.code} at the code${jobs.base !== null ? `, ${jobs.base} at the base` : ""}`;
+  return `measure: this run replays ${n} log(s) the answer cache lacks (${where})${n ? `: ~${minutes < 1 ? "<1" : Math.round(minutes)} min of work on ${workers} worker(s) at the load now (${load.toFixed(1)} on ${cores} cpus, ×${slow.toFixed(1)})` : ""}${extra.length ? `; ${extra.join("; ")}` : ""}`;
+}
+
+/**
  * Whether a fixture's team has one of the kits (kitReach): an operator id, a weapon id, or a gear set (a gear piece's
  * id names its set: item_equip_t4_suit_criti01_body_06 is suit_criti01), as a whole word of the team's JSON.
  */
@@ -1346,6 +1442,28 @@ export function cacheCoverageLine(argv: readonly string[]): string[] {
   const sides = [`${count(plan.codeCache)} of ${plan.keys.length} at the code (${git(["rev-parse", "--short=9", plan.code]).trim()})`, ...(plan.baseCache ? [`${count(plan.baseCache)} of ${plan.keys.length} at base ${plan.base}`] : [])];
   const extra = [...(plan.values.hits ? ["--hits' rows are a second pass over the moved development logs"] : []), ...(plan.values.variant.length || has("variant-patch") || has("variants-read-by") ? ["the variants' own runs not counted"] : [])];
   return [`measure: the answer cache holds ${sides.join(" and ")} of the plain entries${extra.length ? ` (${extra.join("; ")})` : ""}`];
+}
+
+/**
+ * The queue-time cost line of a run cachePlan knows (costLine), a kit-only change's reach applied to the code side
+ * (kitBaseReach); nothing where the code isn't a commit or the run's work isn't the plain entries (variants, --split,
+ * --changed: their own lines).
+ */
+export function queuedCostLines(argv: readonly string[]): string[] {
+  const has = (name: string) => argv.some((a) => a === `--${name}` || a.startsWith(`--${name}=`));
+  if (["patch", "set", "live", "changed", "split", "variant", "variant-patch", "variants-read-by"].some(has)) return [];
+  const plan = cachePlan(argv);
+  if (!plan) return [];
+  const { values, keys, codeCache, baseCache, code, base } = plan;
+  const kits = base !== undefined && kitBaseEligible(values, parseReadings(values.assume)) ? kitBaseReach(base, code) : null;
+  const reached = kits ? new Set(kitReachKeys(keys, kits, isHoldout, (k) => readFileSync(join(ROOT, "fixtures", k), "utf8"))) : null;
+  const cost = costs(ROOT, keys);
+  const lacking = (cache: AnswerCache, which: readonly string[]) => which.filter((key) => !cache.has({ key, what: "entry" }));
+  const atCode = lacking(codeCache, reached ? keys.filter((k) => reached.has(k)) : keys);
+  const atBase = baseCache ? lacking(baseCache, keys) : null;
+  const seconds = [...atCode, ...(atBase ?? [])].reduce((s, k) => s + (cost.get(k) ?? 5), 0);
+  const extra = [...(kits && reached ? [`the change edits only the kits ${kits.join(", ")}: ${reached.size} of ${keys.length} log(s) measured at the code (every hold-out among them), the rest the base's (--no-kit-reach: every log)`] : []), ...(values.hits ? ["--hits' rows a second pass over the moved logs"] : [])];
+  return [costLine({ code: atCode.length, base: atBase ? atBase.length : null }, seconds, measureOptions(argv).workers, loadavg()[0] ?? 0, cpus().length, extra)];
 }
 
 /** How many logs' entries differ between two snapshot sets (the keys of either). */
@@ -2407,7 +2525,7 @@ export function mixedPerHit(mixed: readonly string[], before: ReadonlyMap<string
  */
 export function movedCasts(logs: readonly string[], before: ReadonlyMap<string, readonly string[]>, after: ReadonlyMap<string, readonly string[]>, limit = 8): string[] {
   const out: string[] = [];
-  // The worker's signatures ("12.34 s <operator> <skill>", measure-worker.ts placementOf) as casts, paired as the
+  // The worker's signatures ("12.34 s <operator> <skill>", measure-jobs/placement.ts placementOf) as casts, paired as the
   // library pairs placements (packages/logs/src/castpairs.ts: the casts that stay first, then the moved by nearest).
   const parse = (sig: string) => {
     const m = /^(-?[\d.]+) s (\S+) (\S+)$/.exec(sig);
@@ -3084,7 +3202,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         const est = queueEstimate("short", measureLabel(args));
         for (const l of variantWorkLine(args, queueEstimate("short", "measure.ts")?.runMs)) process.stderr.write(l + "\n");
         try {
-          for (const l of cacheCoverageLine(args)) process.stderr.write(l + "\n");
+          for (const l of [...cacheCoverageLine(args), ...queuedCostLines(args)]) process.stderr.write(l + "\n");
         } catch (e) {
           process.stderr.write(`measure: the answer cache wasn't counted at queue time (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
         }

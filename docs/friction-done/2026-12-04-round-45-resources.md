@@ -65,3 +65,10 @@ round: fetch `Json/LevelScriptData/dung02_bdg007/*` (packages/data tables.json).
 - `scripts/probes/resources/ultimates.ts` and the base's `resources --all --json` made before/after comparisons
   trivial; measure's answer cache made the base free.
 - bash-guard's refusal of a reused commit message caught a wrong message before it was committed.
+
+## Outcome (round 46)
+
+- 1 (A log-timed event has no documented home: an enemy action drifted 10 s): done (91ecd97): agent B; docs/design/data.md says which mechanism a stage event takes (a replaysteps.ts ReplayEventStep at the log's frame, or an enemy action on the enemy's clock), and each type's doc names the other.
+- 2 (A stage helper needing awayWindows makes an import cycle): done (9dde4e8): agent B; awayWindows and the lives' ends move to packages/logs/src/logtimes.ts; fixtureRevivals joins stage.ts, revivalEvent replaysteps.ts; revivals.ts is gone.
+- 3 (First ultimates by stage kind needed a scratch script): done (cb62b86): `zmdlogs resources --by-stage` (resourcesview.ts fightStage, stageFirstsLines: per DungeonTable dungeonCategory, then per stage, the first ultimates, those short at a start at 0 and under 5%, the start GameData.stageEnergy gives); `--json` lines carry `stage`. From the kept records at df7954d: bossrush 98 of 103 short (start full), season tower 32 of 185 (Tower 19 15 of 16, full), high difficulty 2 of 39 (indie_hard032_s).
+- 4 (A boss's level script isn't fetched and no tool says a signal has a receiver): done (c38e641): agent B; tables.json fetches Json/LevelScriptData/dung02_bdg007/*, packages/data levelScript.ts reads a scene's OnBattleSignal handlers, `efsim gamedata enemy` prints what the level does with a boss's revival signal; fetch-data.ts --union. The answer (ResetComboSkill and SetAtbValue at the revival, no energy) is on the new backlog's accuracy list.

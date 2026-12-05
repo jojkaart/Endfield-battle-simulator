@@ -259,7 +259,7 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   |counted − logged| with each one's value before the change (round 39's
   9c6e "mixed" needed `zmdlogs totals --parts` at both commits for it).
   The worker's answers name the describing extras they computed
-  (measure-worker.ts WORKER_EXTRAS); a kept answer from a worker before
+  (scripts/measure-jobs/entry.ts WORKER_EXTRAS); a kept answer from a worker before
   one prints "N of M answers predate …: --fresh" instead of reading as
   "nothing to say" (counts only, hold-outs among them).
 - **An order rule's reach** (round 42, the round-41-several-targets
@@ -439,6 +439,18 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   failure. Narrow a measure (`--logs`, `--with`, `--enemy`) when the queue
   is long: a long queue's first line names the narrower form (a kit
   change's logs, a change naming enemy ids' logs: narrowerLines).
+  Round 46 (the round-45-bias report point 1: a one-node gear change
+  measured `--base` replayed all 129 logs, 40 min under load, after "about
+  a minute"): queued, a measure says its own work first (measure.ts
+  costLine: the plain entries the answer cache lacks at the code and the
+  base, their CPU seconds from tests/slow/pending-costs.json over the
+  workers, slowed by the load beside them), and a plain `--base` run whose
+  change edits kit files only (kitBaseReach: `git diff --name-only`, docs,
+  tests and scripts/ aside) measures the code on the logs whose team has
+  a changed kit (teamReaches) and takes the base's entries for the rest,
+  which can't move; it says so in one line, the hold-outs a count
+  (`--no-kit-reach` measures every log; no `--assume`, variant, patch,
+  `--set`, `--split`, `--changed` or `--live`).
 - **Merging** (the lead): `npm run merge -- <branch>…` merges one branch
   or a batch in order (snapshot conflicts taken from our side and
   regenerated once: `--snapshots`), then saves the related tests of the
@@ -476,14 +488,21 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   plain run read one of them (round 30: the worker records each run's
   reads, MeasureAnswer.read; a reading never read runs the very same
   replay and check). The worker's text isn't in the key (round 30, round
-  29's own report point 1): scripts/measure-format.ts ANSWER_FORMAT is,
-  bumped when an answer is computed differently; a new describing extra
-  keeps every kept answer (they lack it, as an older commit's would), and
-  tests/answer-cache.test.ts says which when the worker changes (`node
-  scripts/answer-cache.ts --worker-blob --write` sets WORKER_BLOB, the
-  bump left to the change; `npm run lint:changed` runs the check when the
-  worker changed: round 44, the round-42-tools report point 2 and the
-  round-43-time-gates report point 4).
+  29's own report point 1): ANSWER_FORMAT and each kind's JOB_FORMATS
+  entry are (packages/logs/src/answercache.ts, the key's own module since
+  round 46: the round-44-tools report point 1, so packages/cli reads kept
+  answers with one typed call; it and measuredrecords.ts sit outside the
+  code key, KEY_LEFT_OUT), bumped when an answer is computed differently;
+  a new describing extra keeps every kept answer (they lack it, as an
+  older commit's would). Each job kind computes in a module of its own
+  (scripts/measure-jobs/: entry, placement, negative, identity; the
+  worker a dispatcher; round 46, the round-44-structure report point 1),
+  and tests/answer-cache.test.ts says which formats a changed script
+  decides (scripts/measure-format.ts WORKER_FILES: each script's blob id
+  and its kinds; `node scripts/answer-cache.ts --worker-blob --write`
+  sets the blob ids, the bump left to the change; `npm run lint:changed`
+  runs the check when one changed: round 44, the round-42-tools report
+  point 2 and the round-43-time-gates report point 4).
 - **Per-fight view records from measure's answers** (round 44, the
   round-43-bias report point 2, the round-43-resources report point 3, the
   round-43-time-gates report point 3: a per-operator view over every log
@@ -494,11 +513,21 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   recordsOf, from the check it made anyway, milliseconds), never a
   hold-out's (recordsWanted). `zmdlogs resources`, `zmdlogs gates` and
   scripts/probes/bias/operator-bias.ts read them from the answer cache
-  for this code, the fixture and the run's readings (keptRecords) and
+  for this code, the fixture and the run's readings (keptRecords,
+  packages/logs/src/measuredrecords.ts since round 46) and
   replay only the logs it lacks (`--fresh`: every log); a view whose logs
   are all kept takes no test lock (Subcommand.replays). The gates' combo
-  windows take a traced replay, so they come from the replayed logs only.
-  `node scripts/measured-records.ts [ids…]` counts the kept logs per view.
+  windows come from the same check since round 46 (the round-44-tools
+  report point 2): the worker traces a development log's team windows
+  (gatesview.ts gateWindowTrace through snapshotentry.ts composeCheck's
+  `trace`, which only records: the entry is the same, the time too) and
+  keeps them (`gateWindows`). `--kept-from <ref>` on both views (round
+  46, the round-45-time-gates report point 1: after a kit commit every
+  look at the base's gate rows waited on a full measure) reads that
+  commit's kept records instead (its code key from git, its fixtures'
+  content), nothing replayed, the logs it lacks left out and counted.
+  `node scripts/measured-records.ts [--kept-from <ref>] [ids…]` counts
+  the kept logs per view.
   snapshots:update keys the tree by content, not HEAD (a
   commit of the same tree, a probe under scripts/probes/, a docs/tried/
   diff are no change) and checks it every 20 s while it waits, giving up

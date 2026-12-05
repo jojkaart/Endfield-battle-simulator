@@ -1,34 +1,43 @@
-// What the answer cache's code key reads of the measure worker (scripts/answer-cache.ts keyOf): ANSWER_FORMAT, not the
-// worker's whole text (round 30, round 29's own report point 1: adding a describing extra, HoldsSig, changed the key,
-// so every worktree's next measure replayed its base once and scripts/identity.ts replayed all logs on both sides).
+// What the answer cache's keys read of the measure worker's scripts (packages/logs answercache.ts): ANSWER_FORMAT and
+// each kind's JOB_FORMATS entry, not the scripts' whole text (round 30, round 29's own report point 1: adding a
+// describing extra, HoldsSig, changed the key, so every worktree's next measure replayed its base once and
+// scripts/identity.ts replayed all logs on both sides). The formats live beside the key in packages/logs
+// answercache.ts (round 46, the round-44-tools report point 1: the CLI reads kept answers by that key); this file
+// re-exports them and keeps the scripts' blob ids.
 //
-// When scripts/measure-worker.ts changes, tests/answer-cache.test.ts fails until WORKER_BLOB names its new text (`node
-// scripts/answer-cache.ts --worker-blob --write` sets it; npm run lint:changed runs the test when the worker changed),
-// and the change decides ANSWER_FORMAT:
+// When a script in WORKER_FILES changes, tests/answer-cache.test.ts fails until its blob id here names its new text
+// (`node scripts/answer-cache.ts --worker-blob --write` sets them; npm run lint:changed runs the test when one changed),
+// and the change decides the formats of the kinds the script computes (its `kinds`; round 46, the round-44-structure
+// report point 1: each job kind's computation is a module of scripts/measure-jobs/, so a change to identity's parts
+// decides identity's format alone):
 //   - an answer computed differently (snapshotEntry's call, the verdicts, identityOf's parts, an extra's meaning or
-//     its fields' units): bump ANSWER_FORMAT, so no kept answer of the old computation is read;
-//   - a new describing extra (an optional field of MeasureAnswer that measure reads only where both sides have it), a
+//     its fields' units): bump that kind's JOB_FORMATS entry (packages/logs/src/answercache.ts), so no kept answer of
+//     the old computation is read; ANSWER_FORMAT only when every kind's is (the dispatcher's tree loading, say);
+//   - a new describing extra (an optional field of an entry answer that measure reads only where both sides have it), a
 //     comment, a type: leave it. Kept answers lack the extra, as an older commit's code would, and measure's lines
-//     skip a log without it on either side (holdsMovedLines, rerolledLines, the reading reach: measured as unknown);
-//   - one job kind's answer computed differently (identity.ts's "data-parts" hashing a kit's note otherwise, say):
-//     bump that kind's JOB_FORMATS entry alone, so the other kinds' kept answers (every measure's base) stay (round
-//     33, round 32's own report point 1: the only remedies were ANSWER_FORMAT, which drops every kept answer, or a
-//     proof that the old answers happened to be equal).
+//     skip a log without it on either side (holdsMovedLines, rerolledLines, the reading reach: measured as unknown).
+// The formats' file is outside the code key (answercache.ts KEY_LEFT_OUT: they are hashed by value), so a JOB_FORMATS
+// bump keeps the other kinds' kept answers (round 33, round 32's own report point 1).
 //
 // Usage: a constant (node scripts/measure-format.ts --help prints this header).
 
 import { printHelp } from "./usage.ts";
 
-/** The worker's answer format: bumped when every kind's answer is computed differently (see above). */
-export const ANSWER_FORMAT = 1;
+export { ANSWER_FORMAT, JOB_FORMATS } from "../packages/logs/src/answercache.ts";
 
 /**
- * Each job kind's own format (MeasureJob.what): bumped when only that kind's answer is computed differently. A kind at
- * 1 keys as it did before the field existed (answer-cache.ts jobKey), so adding a kind here invalidates nothing.
+ * Each script a measure answer is computed with: its git blob id when the formats of its kinds were last decided
+ * (tests/answer-cache.test.ts), and those kinds (MeasureJob.what; "*": every kind, the decision is ANSWER_FORMAT).
  */
-export const JOB_FORMATS: Readonly<Record<string, number>> = { entry: 1, placement: 1, negative: 1, identity: 2, data: 1, "data-parts": 1 };
-
-/** The git blob id of the scripts/measure-worker.ts this format was last checked against (tests/answer-cache.test.ts). */
-export const WORKER_BLOB = "5bec309a9217e9fa958e266c20ac78581ed4567a";
+export const WORKER_FILES: Readonly<Record<string, { readonly blob: string; readonly kinds: readonly string[] }>> = {
+  "scripts/measure-worker.ts": { blob: "cb98ac3381502cbbb272bbc4af7a60948cb0b110", kinds: ["*"] },
+  "scripts/measure-jobs/context.ts": { blob: "0b7270a2657a932feafdc16a20ded6497a71695c", kinds: ["*"] },
+  "scripts/measure-jobs/entry.ts": { blob: "b0a16d6c5569c28da05fcad6a436e0c4bd585518", kinds: ["entry"] },
+  "scripts/measure-jobs/placement.ts": { blob: "d5ee7457ff384be0c427e08182b018db37e73e07", kinds: ["placement", "identity"] },
+  "scripts/measure-jobs/negative.ts": { blob: "60e28e0d44b95d87ad49d552565cbc096731d1fb", kinds: ["negative"] },
+  "scripts/measure-jobs/identity.ts": { blob: "4e83e6753439fbbf725ce08bfe632c303ba17db9", kinds: ["identity", "data", "data-parts"] },
+  "scripts/measured-records.ts": { blob: "4a276d1347da49c4001d8f34a9d7f53284f39328", kinds: ["entry"] },
+  "scripts/order-meets.ts": { blob: "21e1545be8e93cf2eb7624f5b63777bc91588a8b", kinds: ["entry"] },
+};
 
 if (process.argv[1]?.endsWith("measure-format.ts")) printHelp(process.argv.slice(2), import.meta.url);
