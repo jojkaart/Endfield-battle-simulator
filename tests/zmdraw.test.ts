@@ -50,4 +50,13 @@ describe("raw battle details", () => {
     expect(formatRaw(detail, { buffs: "speedup" }).split("\n")).toHaveLength(1);
     expect(formatRaw(detail, { events: "burst" })).not.toContain("speedup");
   });
+
+  // Round 48 (the round-47-stage-resources report point 1): a time window, a lane spanning its edge marked.
+  it("prints only the records inside a time window, a lane across its edge marked", () => {
+    const inside = formatRaw(detail, { fromMs: 1500, toMs: 2500 });
+    expect(inside).toContain("buff_chr_0036_jsspsi_talent1_speedup::1  on chr_0036_jsspsi  from chr_0036_jsspsi  effects 0  [from before the window, on past it]");
+    expect(inside).toContain("2000 ms  chr_0036_jsspsi_normal_skill_burst");
+    expect(formatRaw(detail, { fromMs: 2500, toMs: 7000 }).split("\n")).toEqual([expect.stringMatching(/speedup::1 .*\[from before the window\]$/)]);
+    expect(formatRaw(detail, { fromMs: 7000 })).toBe("");
+  });
 });

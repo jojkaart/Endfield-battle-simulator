@@ -168,22 +168,30 @@ export function rawLaneSummary(detail: unknown): string {
   return [...by].sort((a, b) => b[1].n - a[1].n).map(([type, x]) => `${type}: ${x.n}; from ${top(x.sources)}; on ${top(x.targets)}`).join("\n");
 }
 
-export function formatRaw(detail: unknown, opts: { readonly buffs?: string; readonly events?: string } = {}): string {
+export function formatRaw(detail: unknown, opts: { readonly buffs?: string; readonly events?: string; readonly fromMs?: number; readonly toMs?: number } = {}): string {
   const events = ((detail as { timelineEvents?: unknown[] }).timelineEvents ?? []) as Json[];
   const buffRe = opts.buffs !== undefined ? new RegExp(opts.buffs) : undefined;
   const eventRe = opts.events !== undefined ? new RegExp(opts.events) : undefined;
   const showBuffs = buffRe !== undefined || eventRe === undefined;
   const showEvents = eventRe !== undefined || buffRe === undefined;
+  // A time window (round 48, the round-47-stage-resources report point 1: what the log records inside an away stretch
+  // took a scratch parser of this view's text): an event inside it; a lane overlapping it, marked where it spans an edge.
+  const [lo, hi] = [opts.fromMs ?? -Infinity, opts.toMs ?? Infinity];
   const lines: string[] = [];
   for (const e of events) {
     const key = str(e["eventKey"]);
     if (e["laneType"] === "buff") {
       if (!showBuffs || (buffRe && !buffRe.test(key))) continue;
+      const [start, end] = [Number(e["actualStartMsFromStart"]), Number(e["actualEndMsFromStart"])];
+      if (start > hi || (Number.isFinite(end) ? end : start) < lo) continue;
+      const spans = [...(start < lo ? ["from before the window"] : []), ...(end > hi ? ["on past it"] : [])];
       const effects = Array.isArray(e["effects"]) ? e["effects"].length : 0;
       const dynamic = Array.isArray(e["dynamicEffects"]) ? e["dynamicEffects"].length : 0;
-      lines.push(`buff  ${str(e["actualStartMsFromStart"])}–${str(e["actualEndMsFromStart"])} ms  ${key}  on ${str(e["targetEnemyKey"] ?? e["targetCharacterKey"])}  from ${str(e["sourceCharacterKey"])}  effects ${effects}${dynamic ? `, unvalued ${dynamic}` : ""}`);
+      lines.push(`buff  ${str(e["actualStartMsFromStart"])}–${str(e["actualEndMsFromStart"])} ms  ${key}  on ${str(e["targetEnemyKey"] ?? e["targetCharacterKey"])}  from ${str(e["sourceCharacterKey"])}  effects ${effects}${dynamic ? `, unvalued ${dynamic}` : ""}${spans.length ? `  [${spans.join(", ")}]` : ""}`);
     } else {
       if (!showEvents || (eventRe && !eventRe.test(key))) continue;
+      const ts = Number(e["tsMsFromStart"]);
+      if (ts < lo || ts > hi) continue;
       const poise = e["poiseDamage"] as Json | null | undefined;
       lines.push(`${str(e["laneType"])}  ${str(e["tsMsFromStart"])} ms  ${key}  ${str(e["sourceCharacterKey"])} → ${str(e["targetCharacterKey"])}  value ${str(e["value"])}${poise ? `  Stagger ${str(poise["value"])} from ${str(poise["orig_source"])}` : ""}`);
     }

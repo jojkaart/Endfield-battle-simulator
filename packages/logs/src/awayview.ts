@@ -182,6 +182,27 @@ export function stretchedCastsView(data: GameData, logs: readonly DevFixture[], 
 }
 
 /** `efsim zmdlogs away [<fixture…>|--all]`: each log's away stretches (awayStretches) and a count of the verdicts. */
+/**
+ * Each away stretch's logged cast events (LogFixture.casts) inside it, with their offsets from its start and its end,
+ * and the last hit before it and the first after (round 48, the round-47-stage-resources report point 1: the team's
+ * presses inside the Si boss's cutscene, 4a64 +4.2 s, 0c14 +11.1 s, took a scratch parser of `zmdlogs raw`). The log
+ * alone: nothing replayed. `zmdlogs raw <fixture> --from s --to s` gives every record inside one.
+ */
+export function awayEventsView(data: Pick<GameData, "operators">, logs: readonly DevFixture[]): string {
+  const out = ["Away stretches (no logged hit for 6 s or more: logtimes.ts awayWindows) and the cast events the log records inside each, with their offsets from its start (+) and to its end (−); times in s:"];
+  for (const d of logs) {
+    for (const w of awayWindows(d.fx)) {
+      const before = d.fx.hits.findLast((h) => h.t <= w.from);
+      const after = d.fx.hits.find((h) => h.t >= w.to);
+      const inside = (d.fx.casts ?? []).filter((c) => c.t > w.from && c.t < w.to);
+      const hit = (h: typeof before) => (h ? `${operatorLabel(data, h.operator)} ${shortSkill(h.event ?? "?")} at ${s(h.t)}` : "none");
+      out.push(`${d.short} ${s(w.from)}–${s(w.to)} (${s(w.to - w.from)} s): last hit before ${hit(before)}; first after ${hit(after)}; ${inside.length} cast event(s) inside${inside.length ? ":" : ""}`);
+      for (const c of inside) out.push(`  ${s(c.t)} (+${s(c.t - w.from)}, −${s(w.to - c.t)}) ${operatorLabel(data, c.operator)} ${shortSkill(c.skill)}`);
+    }
+  }
+  return out.join("\n");
+}
+
 export function awayView(data: GameData, logs: readonly DevFixture[], opts: { readonly assume?: Readonly<Record<string, string>>; readonly progress?: (line: string) => void } = {}): string {
   const assume = opts.assume ?? {};
   const reading = readingOf(assume, "pause-holds");
