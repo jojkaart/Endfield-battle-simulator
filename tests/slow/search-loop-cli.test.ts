@@ -10,9 +10,10 @@ import { loopCommand, readScenario } from "../../packages/cli/src/simulate.ts";
 const data = loadGameData();
 // Under the data's Stagger length and the buff rule before 2026-11-18 (engine assumptions stagger-recovery=none,
 // buff-in-stop=runs): with the 2 s Stagger recovery (test 110) or Twilight held by her own stop (tests 18, 21),
-// Laevatain alone settles into no exact loop within 12 rounds at beam 6; these tests are about the loop machinery.
+// Laevatain alone settles into no exact loop within 12 rounds at beam 6; these tests are about the loop machinery. The
+// same since round 47 for combo-window-cooldown `trigger` (tests/search-loop.test.ts): the reading before it, `shut`.
 const read = readScenario(new URL("../../examples/laevatain-solo.scenario.json", import.meta.url).pathname);
-const example = { ...read, options: { ...read.options, assume: { "stagger-recovery": "none", "buff-in-stop": "runs" } } };
+const example = { ...read, options: { ...read.options, assume: { "stagger-recovery": "none", "buff-in-stop": "runs", "combo-window-cooldown": "shut" } } };
 const { rotation: _r, ...open } = example;
 const options = { beamWidth: 6, plays: 5 };
 
