@@ -4,9 +4,57 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 297 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 298 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-05: Round 49: statuses and stacks, the Vulnerable count right, Last Rite's combo energy after its hits, Arcane's lasers by kind
+
+Goal (the statuses agent, base 742795d): the replay's stack counts against the game's (9847 126.09 s, 4a64 65.55 s,
+9555 63.07 s), Arcane's one-sided landings split by kind, and the hold-outs' bias, one aggregate.
+
+Done:
+- **The Vulnerable count is the game's** wherever the log reads it. scripts/probes/statuses/vulnerable-reads.ts
+  decodes each Gilberta field's listed rate into the counts it allows and compares them with the replay's at her
+  ultimate: 35 fields, 33 agree, and every Crush and Breach level agrees. So there is no missing cap, refresh or
+  consumption rule.
+  - 4a64 65.55 s is a placement case. Rossi's 57.55 s sequence 2 is placed on its perfect path 0.46 s before
+    sequence 1's ring (the qte_ring trigger the kit jump reads), which gives an extra Vulnerable stack. The fix is
+    held back for the lead (docs/tried/2026-12-05-rossi-perfect-before-ring-held-back.diff, logcasts.ts):
+    development 2 better, hold-outs 1 better, 0 worse.
+  - 9847 126.09 s stays open: the replay's stacks expire 0.73 s of world time early, and no dilation or hold explains
+    it.
+- **Last Rite's combo energy** (40 + 15 × Cryo stacks at frame 13) now reads the stacks after that frame's hits
+  (`afterHits`). In 9555, Arcane's touch lands at the same ms (233 → 248 of 240). No verdict moved; the
+  open-problems Resources item is fixed.
+- **Arcane's one-sided landings** (5.4% of her total) are timing pairs, not a status or trigger value of hers.
+  - Her Cluster Strike and INT lasers are on the world clock, against stops placed elsewhere.
+  - In 14 of 162 natural-end explosions, the explosion comes 0.9–1.7 s after the logged tick instead of 14 frames,
+    over a team-wide gap: hidden holds.
+  - b6aa and c627 come from a teammate's finisher inside a Stagger, where the control spans still name another
+    operator controlled. A finisher is the controlled operator's: 99 development finishers, none within 2 s of
+    another operator's (scripts/probes/arcane/finisher-control.ts). The fix is held back for the lead
+    (docs/tried/2026-12-05-control-finisher-held-back.diff, castassembly.ts): development and earlier 2 better,
+    hold-outs 3 better, 0 worse.
+- **The hold-outs' bias** stays +1.17% (mean |bias| 2.06%, 21 of 116 beyond ±2%) against development's +0.01%. The
+  kept change and both held-back diffs left it unchanged.
+
+Tried and dropped:
+- `burst-stops` `ultimates` fits d469's 21.32 s burst but is worse over every log (development 4 better, 7 worse;
+  hold-outs 1 better, 1 worse, 3 mixed; their bias +1.20%).
+- `others` is worse too (development 2 better, 5 worse; hold-outs 2 worse).
+
+Decisions:
+- castassembly.ts and logcasts.ts were nobody's or another agent's files, so both rules went back as measured
+  diffs, not commits.
+- After merging main: the mismatched-kits round's 9847 Corrosion hold and this round's 126.09 s Vulnerable expiry
+  ask the same missing hold on the enemy's status clock; open-problems names one lead in both places.
+
+Checks:
+- smoke passed; team-ab against 742795d left every team unchanged.
+- Scoreboard (snapshots:update): no verdict moved in any group (development 65 fights, plain 87.2%, mismatch 2.5%,
+  mean |damage error| 0.9%; hold-outs 29, 76.0%, 8.8%, 3.5%; verified 79.2%; earlier 89.2%; several targets 85.9%).
+  Only the kits digest changed (Last Rite).
 
 ## 2026-12-05: Round 49 combo gates: max Signs and presses that keep their window
 
@@ -347,49 +395,3 @@ plus the round's paperwork for both agents. The round summary is docs/friction-d
 **Final checks.** After merging main (agent B's branch included), `npm run snapshots:update` reported every group
 unchanged, "No log's verdicts moved", and no snapshot file changed. The related tests of A's changes passed after the
 merge (15 files). The premerge after the merge covers both branches; its result is in the round's hand-back.
-
-## 2026-12-04: Round 45: time gates (Final Stroke beside her action, startCdFrame, Laevatain's combo lock)
-
-**Goal.** Round 45's "time gates" brief (base 19e74c0): open-problems "Time gates" items 1 (Laevatain's combo lock),
-7 (castData.startCdFrame unread) and 2 (Si's Final Stroke's empty window), then items 3–4 as time allowed.
-
-**Done.**
-
-- **Si's Final Stroke runs beside her action** (df7954d, chr_0036_jsspsi.json). Its SkillData has a
-  switchToBuffConfig with asSkillCast and buff_chr_0036_jsspsi_xianjing_inkboom under a condition that always holds
-  (CheckEntityNum on herself; the EntityBB_issoulfinish check disabled): the press creates the inkboom and plays no
-  timeline, so her action, lock and chain go on (KitSkill.beside, as Last Rite's and Liino's asSkillCast casts),
-  and its trigger ends Artful Intent at once (final_stroke without its delay of 12). The logs agree
-  (scripts/probes/timing/final-stroke.ts): of the 39 development Inksoul bursts with a battle-button event in the
-  2.5 s before, 9 come 9–14 frames after it (13 in 4), none at the timeline's 25. Its empty window 9–38 is then never
-  read for her. Measured against 19e74c0 (scratch/measure/2026-12-04T23-47-58): no development verdict moved; the
-  hold-outs' aggregates unchanged (plain 76.0%, mismatch 8.8%, mean |damage error| 3.5%; one hold-out "worse" in
-  totals, counts only); time gates, early battle skills development 24/725 → 18/716, hold-outs 12/311 → 5/304.
-  `beside` takes a Predicate and `{"all": []}` fails the schema (at least one item): `{"potentialAtLeast": 0}` is the
-  always-true one (a `buffActive: inksoul` condition left f4d7's forced Final Stroke on its timeline).
-- **castData.startCdFrame** (b4aff7b, 43d2eb9): compiled into SkillTiming.startCdFrame (skillData.ts) and read by
-  resources.ts castCooldowns (one function, the "resources" agent's file, committed alone): a skill's cooldown, and
-  its group's, start that many frames after the cast (Lifeng's combo 9, Lifeng's and Meurs's ultimates 9, Rossi's
-  combo 2 12; many basic attacks, which have no cooldown). Measured against df7954d: no verdict and no gate count
-  moved (the log check places casts from the log). `zmdlogs cooldowns`: Lifeng's least combo slacks 0.53 → 0.23 s
-  (8273, inside a stop) and 0.87 → 0.57 s (d4fb), still positive; Rossi's combo 2 slacks unchanged (a later cast's
-  cooldown decides her ready frame).
-- **Laevatain's combo lock: no change.** 64 combo → basic pairs, 33 before frame 57; in Twilight 10 of 17 at 42–45
-  frames, outside a spread over 32–56. Ruled out: any clock reading (her slow-down ends at frame 18, before the
-  hit's buff starts at 20: hit → lock 16 frames on any clock, hit → basic 4 at the mode), a late start (event lags
-  +0.03 s world), one "exclusive less own hold" rule across operators (Arcane, Perlica, Typhoeus press at the lock),
-  a frame-45 action in her combo's SkillData. No mechanism, so no per-operator value: in-game test 121 (one ZMDLogs
-  upload, mashing the attack through her combo without dodging, in and out of Twilight).
-- **Kay's combo before its cooldown** (102 pairs, 7 early): six of them after a cooldown the replay already cut
-  (`set` 2.3–5.1 s against 6 s), one (543f) by about the teammates' ultimate stops between; the reduction's source
-  not traced. Open-problems "Time gates" items 1, 2, 4, 7 rewritten.
-
-**Team numbers.** `node scripts/team-ab.ts --base 19e74c0`: only estella-si-akekuri-arcane moved (Typhoeus's team
-the same). Its 32-seed rules runs are unchanged (full 55,441, zero 55,256: the rules press no Final Stroke); its
-scenario's 60 s timeline 61,213 → 60,822 (−0.64%, full) and 37,853 → 37,861 (zero). The examples still play (`npm
-run smoke`); five examples' snapshots move with Si. Tests: 0eef's one INSIDE flag was this Final Stroke (held by
-Initial Stroke's window), so tests/views.test.ts reads the gate words from b7b3's Estella combo.
-
-**Dead ends.** Rossi's 6a02 combo-2 pair (slack 0.27 s) looked like counter-evidence to startCdFrame until the view
-showed its ready frame set by a later cast. A `beside` of `{"buffActive": "inksoul"}` left f4d7's forced Final Stroke
-on its timeline.

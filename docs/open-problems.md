@@ -108,6 +108,12 @@ Round 45 (base 19e74c0, docs/journal/2026-12-04-17-round-45-operator-bias-the-tw
 of a landing key on several targets, which saw none of the real twins (every part of a landing counted again carries
 the landing's own target) and left out distinct landings sharing a key (9c6e 51.23 s, Arcane's attack4 projectiles on
 targets 3 and 4); the several-targets group's mean −0.51 → −0.95%, mean |bias| 1.88 → 1.49%, beyond ±2% 10 → 8.
+Round 49 (base 742795d, docs/journal/2026-12-05-10-round-49-statuses-and-stacks-the-vulnerable-count-right-last.md):
+the hold-outs' aggregate stays **+1.17% (mean |bias| 2.06%, 21 of 116 beyond ±2%)** against development's +0.01%
+(0.92%, 29 of 260). Neither the kept change (Last Rite's combo energy after the frame's hits) nor the two held-back
+diffs (Rossi's perfect path before the ring: development +0.01 → +0.00%; a finisher as control evidence) moved the
+hold-outs' bias. `burst-stops` `ultimates` moved it the wrong way (+1.17 → +1.20%). What the gap is made of stays
+unread: it is one aggregate by rule, and no development kind of the round explains a one-way +1%.
 
 - **Fixed: Arcane's burst-made weapon debuffs missed the bursting hit** (her status kind −2.19%, pooled −2.09%; her
   battle kind pooled −2.16%) — the journal entry: wpn_funnel_0008's (Detonation Unit), wpn_funnel_0016's WILL
@@ -143,8 +149,24 @@ targets 3 and 4); the several-targets group's mean −0.51 → −0.95%, mean |b
   replay-only, needed: without it ×0.83). **Round 49: 63.04–64.78 s is Liino's Medicant listing one layer short**
   (the 2026-11-27 Liino round's finding: listed 2 and 3 where the damage has 3 and 4; every hit needs +0.063 ATK%,
   one layer, `scripts/probes/kits/mismatch-causes.ts`: "listing layers +1"), a log-only input, not smash and not her
-  kit ("Mismatched kits" below). **Still possible:** 4a64 65.55 s, Rossi's perfect hit without its extra
-  Vulnerable there (the infliction gone by then in the game), or a Vulnerable stack lost between.
+  kit ("Mismatched kits" below).
+  **Round 49: the replay's Vulnerable count is the game's wherever a log reads it, but for one placement and one
+  expiry** (`node scripts/probes/statuses/vulnerable-reads.ts`: 35 fields over 21 development fights, 33 agree; every
+  Crush and Breach level of `zmdlogs hits --all --kind crush|breach` agrees, its 11 non-plain ones off by a non-level
+  factor (c703 50.25 s's Stagger, 85b2's ×1.060); every Rossi battle skill whose wolves the Vulnerable ≥ 1 jump decides
+  lands them). So no stack cap, refresh or consumption-order rule is missing. **4a64 65.55 s is the placement's:**
+  Rossi's 57.55 s sequence 2 was placed on its perfect path (start 56.59 s), 0.46 s before sequence 1's ring opens
+  (frame 52 of the 55.48 s cast: the qte_ring trigger, which the kit jump reads), and the replay keeps a pinned
+  landing's path (drivers.ts), so its extra Vulnerable; on the late path (start 57.05 s, 0.50 s before its hit, as
+  3f78's 50.55 s and every same-timed sequence 2) the field reads 3 as listed. A rule in logcasts.ts (jumpedFirst,
+  pathAlternatives: the no-jump start only after the buff the jump's condition reads comes from the previous cast's
+  trigger) moves 3 casts (4a64, 9a80 7.31 s, c7dd 39.54 s, all perfect → late), development 2 better, hold-outs 1
+  better, none worse; held back for the lead (logcasts.ts wasn't this round's statuses agent's):
+  docs/tried/2026-12-05-rossi-perfect-before-ring-held-back.diff. **Ruled out** (the census): a Lift on a Lifted enemy
+  adding no stack (4e5e 55.40 s and b657 23.43 s add one, the fields agree), a non-forced Lift's own rule, the
+  4-stack cap, Crush or Breach levels, and for 4a64 a perfect hit without its extra stack (the late path fits by
+  itself). 9847 126.09 s: the "Gilberta's Susceptibility" section, and the mismatched-kits round's lead there:
+  9847's Corrosion hold that `zmdlogs ramp` asks for but no hold places.
 - **Fixed (round 45): Ember's ferric_atk layers in the totals** — the journal entry (docs/journal/2026-12-04-17-round-45-operator-bias-the-twin-mark-04d4-s-promotions-the.md): engineReadings
   counts a layered kit buff the replay can't judge (unjudgedLayered: listed once whatever its layers) at the
   `layers` reading nearest the logged value, as the verdict's reading does, where the log gives the crit
@@ -504,8 +526,11 @@ ultimate isn't a gain the kits miss).
   stage has no paramList; its Max SP 400 and the Woodcraft Wanderers' 200 SP are text only, give no energy of their
   own (the energy from SP is the casts' spends, the same either way), and the log records no hit on a Wanderer.
   Last Rite gains energy only from her kit (her combo's 40 + 15 per Cryo Infliction stack, chr_0026_lastrite.json
-  `combo_energy`): her 63.07 s combo read 3 stacks (85), one more stack pays the press: a Cryo stack count (the
-  statuses' question). Liino's: from her hits (82.7) and the team's spends (43.0), no lead.
+  `combo_energy`): her 63.07 s combo read 3 stacks (85), one more stack pays the press. **Fixed (round 49):**
+  Arcane's touch adds the fourth Cryo stack at the shard's logged ms, and the trigger read the stacks in the
+  action step, before every hit at its frame; it reads them after the frame's hits now (`afterHits`), 248 of 240
+  (her 42 development combos: only this one and c28e 116.43 s, with no press after, have a Cryo landing at the read's
+  frame; no verdict moved). Liino's: from her hits (82.7) and the team's spends (43.0), no lead.
 - **A boss rush's starting SP** (round 47): three of the 27 development boss-rush fights have battle skills the
   replay's SP can't pay, the team's SP never at its cap before them (c3c7 40.60–54.57 s, 52 SP; 543f 35.70 s, 34 SP;
   b657 22.27 s, 12 SP), and a full start (300, as their ultimate bars) pays all three (`zmdlogs resources c3c7 543f
@@ -940,6 +965,41 @@ log|replay` and `groups --operator Arcane --runs` (1197 non-plain hits in 289 ru
    stack before her 4.28 s battle skill that the replay lacks (Kay's 3.28 s combo is a forced burst, no stack in the
    data: buff_common_natural_natural_triggered has no SpellInfliction).
 5. **Her INT lasers** (a7a7 50.01, 00ae 68.82, d7fb 21.62 s, 8915, c627): unchanged, "Log-only landings" below.
+6. **Round 49: her one-sided landings by kind** (base 742795d, `zmdlogs totals --all --json`, her rows outside the
+   several-targets fights; shares of her own total). They are 5.4% of her total over 71 fights. Nearly all are
+   timing pairs: a replay-only landing beside a log-only one of the same key and value. Only two cases are a rule of
+   hers, and neither is a status or a trigger value.
+   - **Cluster Strike lasers** (trigger hits; replay +4.1%, log −5.5%). In 19 of 23 fights the counts pair at shifted
+     times (`zmdlogs followups <fixture> --operator Arcane`). They are world-clock lasers against stops placed
+     elsewhere: 7910's second strike at 42.07 s lands at 44.92 / 47.78 s in the log, held by stops the placement puts
+     at 44.27 and 45.07 s. 2ffa's lasers 2–4 come after a chain of four ultimates the placement starts 3.4 s after the
+     first laser. Placement and holds, left.
+     **b6aa 46.63 s and c627 61.56 s: a teammate's finisher.** The game fired her Finisher-path strike (the lasers
+     come 0.36–0.42 s after Si's and Tangtang's power attacks) inside a Stagger. There the control spans still had
+     Xaihi and Arcane controlled (their last basic hit with Stagger came before it). A finisher is the controlled
+     operator's: 99 development finishers, none within 2 s of another operator's
+     (scripts/probes/arcane/finisher-control.ts). Reading it as control evidence pairs all 8 lasers: development and
+     earlier 2 better, hold-outs 3 better, 0 worse. It is held back for the lead
+     (docs/tried/2026-12-05-control-finisher-held-back.diff: castassembly.ts).
+     c77c 116.20 s: the replay's strike comes from Typhoeus's floating attack 5, which the log doesn't have (a
+     replay-only Final Strike, placement), so its second strike ends the array before the log's 125.52 s finisher.
+   - **Natural-end explosions** (replay +3.9%, log −2.6%). The log's explosion comes 0.35–0.65 s after the seal's
+     logged tick in 142 of 162 explosions (14 frames). 14 come 0.9–1.7 s after, 9 of them the fight's first
+     (e30b, 7910, 2ffa, 5082, ad7f, 9555, 4a64, c28e, e2db). The log shows a team-wide gap there: 5082
+     17.52–18.49 s, no hit while Arcane's chain pauses 1.1 s. It looks like a hidden hold, not the seal's duration:
+     most later explosions in the same fights pair. Holds, left.
+   - **INT lasers** (00ae 66.2 s, a7a7 48 s, c77c 126 s): the same lasers held by a stop the replay places after them
+     (00ae: the final laser logged 2 s after the first four).
+   - **Bursts:** 2495 (round 31's item 3, Tower 24). 9a80 30.50 s against the log's 35.05 s: her 24.97 s touch shares
+     its ms with her battle skill's Corrosion. Under `window-reaction` `press` it gives Cryo, the consumed element,
+     and her 29.10 s ultimate adds a second Cryo (a burst the game hasn't). Test 33 territory. d469 21.32 s: her
+     touch's Cryo burst lands at the end of Xaihi's ultimate stop in the log, after her own ultimate's stop in the
+     replay (23.33 s). `burst-stops` `ultimates` fits it but measures worse over every log (development 4 better, 7
+     worse; hold-outs 1 better, 1 worse, 3 mixed; hold-out bias +1.17 → +1.20%). `others`: development 2 better, 5
+     worse, hold-outs 2 worse. Both dropped, `all` kept.
+   - **Ruled out:** a status count or a trigger value of hers behind any of these. Every listed Vulnerable count
+     agrees but two (Gilberta's fields, "Operator bias" above). Her explosions' and lasers' values pair wherever their
+     times do.
 
 ## Typhoeus: her mismatches and "as other kit hit" matches ranked by cause (2026-12-01)
 
@@ -7066,7 +7126,10 @@ tests/buffreplay-fixtures.test.ts). So not an enemy-side clock (the same
 bosses' Perlica and Avywenna debuffs run +0.07 to +1.28 s late, the holds'
 size), not the stack timer, not the data (no time dilation on
 buff_physical_no_guard; its stackingType 8 shared timer is the engine's).
-**Still open: 9847 126.1 s** (0.30 against 0.36): the clocks place 0.51 s
+**Still open: 9847 126.1 s** (0.30 against 0.36; round 49: the only expiry among 35 fields that disagrees, and no
+stack, cap or consumption rule moves it: `scripts/probes/statuses/vulnerable-reads.ts`; the mismatched-kits round's
+9847 Corrosion asks the same of the enemy's status clock, 0.3–1.3 s of hold in 60.77–74.56 s and ≥ 1.1 s by 81.92 s
+that no hold places: "Mismatched kits" above, so one missing hold on that clock may answer both): the clocks place 0.51 s
 in its window (a unit at 103.6 s) and the next unit at 126.13–126.74 s,
 just after the ultimate; nothing listed asks the other 0.73 s before 126.09
 s. A clock the replay doesn't have yet: the Vulnerable count her listed
