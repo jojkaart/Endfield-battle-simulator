@@ -227,7 +227,10 @@ After a
 change to the engine's timing rules (packages/engine/src/timeline/, kit
 timing): `npm run smoke` (under 2 min: kit tests, loop searches, the
 owner's rules check, the examples) before premerge; an example that stops
-playing: `npm run -s efsim -- repair examples/<file> --write` (after a
+playing: `npm run -s efsim -- repair examples/<file> --write`
+(`--against <ref>`: each moved step at its start at <ref> first,
+through scripts/probes/timing/step-starts.ts and at-commit; `simulate`
+and `repair` take `--assume`) (after a
 window or cooldown rule, first look for an earlier step that now starts
 sooner: round 47's Perlica combo 25.2 s → 26 s kept the total, where
 `repair` dropped nine steps; a changed engine reading's default moves
@@ -398,7 +401,9 @@ per operator each later ultimate's bar against its cost: the short
 presses, and the least ratio of bar plus lost energy over cost, a
 gain's upper bound; `--json` a record per fight; `--by-stage`: each
 operator's first ultimate by stage kind and stage, short at a start at
-0, the start the stage gives; `--kept-from <ref>` here and in `gates`:
+0, the start the stage gives, and the TOPUP casts and SP by stage kind
+and stage; a short ultimate's line names the logged keys its cast was
+placed from, flagged when not its own hits'; `--kept-from <ref>` here and in `gates`:
 that commit's kept records, nothing replayed, no lock, after `npm run
 measure -- --at <ref>`;
 `scripts/probes/resources/ultimates.ts` one log's detail; this view,
@@ -439,11 +444,17 @@ counterfactual explains a window's off hits), `record <fixture>` (a
 recording buff's bursts hit by hit, each burst's totals value beside
 its landings' own; `record <fixture…|--all> --summary`: every recorded
 burst, a row each, `--json`), `cooldowns <fixture…|--all>` (each
-pair of a skill's casts with its slack, and the step that last set its
-ready frame: cooldownsview.ts cooldownSetters, COOLDOWN lines too), `gates <fixture…|--all>
+pair of a skill's casts with its slack, and what set its ready frame,
+read from TimelineState.readySets: cast, group, trigger owner:id, rate,
+revival; cooldownsview.ts cooldownSetters; COOLDOWN's "set X s (its
+table's Y s: why)"), `gates <fixture…|--all>
 [--operator <op>]` (per logged cast the lock its previous cast set,
 followed through its holds and jumps, the slack, the cooldown's slack
-and the combo's window; per operator the windows opened and used: does
+and the combo's window; per operator the windows as stretches between
+presses (gatesview.ts windowStretches; each opening's trigger is
+TimelineState.comboWindow `by`) and used, judged at print time;
+`--kept-from` says when a record module differs from the tree;
+scripts/probes/timing/unused-windows.ts lists the stretches: does
 an operator act as soon as the game lets it? measure's "Time gates"
 line sums it per group; scripts/probes/timing/chain-slack.ts per pair
 of skills), `decisions --kind K,…` /
@@ -460,7 +471,8 @@ gamedata curve <id> --frame n` (a dilation's curve), `gamedata dilations
 and its own BuffData attributes), `holds --dropped --all`,
 `holds <fixture> --against <id>=<r>` (which units and bounds a reading
 moved: the rule or the placement?), `away
-<fixture…|--all>` (an away stretch's clocks: a pause or a phase), `hits
+<fixture…|--all>` (an away stretch's clocks: a pause or a phase;
+`--events`: the events inside each), `hits
 <fixture> --against-hit <s>` (a hit's zones against a neighbour's), `ends
 <fixture> [--at <s>]` (which listed buffs end at a moment, which go on),
 `stack <owner:stack> <fixture…|--all> [--at-cast <re>]` (a kit stack's
@@ -682,11 +694,14 @@ TimelineState field needs its planning/search.ts STATE_KEY rule
 (tests/state-key.test.ts). The replay's added casts are "unlogged"
 (BuffReplay.unlogged; the views still print MISSED). A logged cast
 event naming its slot rather than a kit skill (Typhoeus's
-`normal_skill` / `ultimate_skill`) is read through castassembly.ts
-`asKitEvent` (logcasts.ts `castEventOf`); a new reader of `fx.casts`
-goes through it (round 47: c77c's hitless battle skill was never a
-press). `checkLog(data, fx, { replay })` takes the whole
-`logBuffReplay(...)`, not its `.replay`.
+`normal_skill` / `ultimate_skill`) is read through logcasts.ts
+`kitSkillOfEvent` (castassembly.ts `asKitEvent`); a new reader of
+`fx.casts` goes through it (tests/cast-event-readers.test.ts lists the
+exact-id readers left; round 47: c77c's hitless battle skill was never
+a press). `checkLog(data, fx, { logReplay })` (or `replay`) takes the
+whole `logBuffReplay(...)`; a bare BuffReplay is refused by name. A
+SKIP of a hitless press names the condition that refused its inference
+(replayrun.ts inferredPress).
 
 ## Worktrees and sub-agents
 
@@ -854,7 +869,7 @@ nor diff or open `tests/snapshots/log-verdicts-holdout.json` (their verdicts;
 `scripts/accuracy.ts --compare` gives the aggregates), nor list or open
 node_modules/.cache/efsim/zmdlogs/ (every cached battle's raw detail,
 the hold-outs' too: `efsim zmdlogs raw <fixture>` (`--lanes`: its lane
-types, sources and targets) reads one development log's;
+types, sources and targets; `--from/--to <s>`: a time window) reads one development log's;
 scripts/bash-guard.ts refuses a command naming that cache,
 fixtures/holdout or the verdict snapshot, but an excluding pathspec,
 `git add`, a quiet commit or a checkout). Git names files too:
