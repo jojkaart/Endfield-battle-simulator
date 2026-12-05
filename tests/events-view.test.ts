@@ -29,7 +29,7 @@ describe("zmdlogs events", () => {
   it("says on how many hits the listing names a buff, or never", () => {
     expect(listedIn(fx, /ult_layers/)).toEqual({ ids: ["buff_ult_layers"], hits: 1, of: 8, first: 9200, last: 9200 });
     expect(listedIn(fx, /nothing/).hits).toBe(0);
-    const text = eventsView(data, [{ short: "synt", fx }], /normal_skill/, { listed: /ult_layers|nothing/ });
+    const text = eventsView((op) => data.operators[op]?.name ?? op, [{ short: "synt", fx }], /normal_skill/, { listed: /ult_layers|nothing/ });
     expect(text).toMatch(/^ {2}synt {2}Tangtang {2}3 cast\(s\): 1×1 2×1 3×1 {2}\(chr_0027_tangtang_normal_skill_water_projhit 6\)$/m);
     expect(text).toMatch(/^Every fight:\n {2}Tangtang {2}3 cast\(s\): 1×1 2×1 3×1$/m);
     expect(text).toMatch(/^ {2}synt {2}listed on 1 of 8 hits, 9\.20–9\.20 s: buff_ult_layers$/m);

@@ -3,7 +3,6 @@
 // scratch script per question: Tangtang's battle skill logged 1 to 5 shots over 59 casts, whether the Endministrator's
 // ultimate hit ever logs, whether Yvonne's ult_layers is listed anywhere). No replay, no lock.
 
-import type { GameData } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 
 /** One operator's hits of the matching events in one fight, grouped into casts: a gap over `gapMs` starts the next. */
@@ -61,11 +60,11 @@ const s = (ms: number) => (ms / 1000).toFixed(2);
 
 /**
  * The view: per fight and operator the matching hits' casts and hits per cast, then every fight together per operator;
- * with `listed`, per fight how the hits list a buff (none: an export gap or a buff never on). Development logs only.
+ * with `listed`, per fight how the hits list a buff (none: an export gap or a buff never on). Development logs only;
+ * `name`: an operator id in words (the data's names: the view reads no game data, so no version).
  */
-export function eventsView(data: GameData, logs: readonly { readonly short: string; readonly fx: LogFixture }[], event: RegExp, opts: { readonly gapMs?: number; readonly operators?: readonly string[]; readonly listed?: RegExp } = {}): string {
+export function eventsView(name: (operator: string) => string, logs: readonly { readonly short: string; readonly fx: LogFixture }[], event: RegExp, opts: { readonly gapMs?: number; readonly operators?: readonly string[]; readonly listed?: RegExp } = {}): string {
   const gap = opts.gapMs ?? 1000;
-  const name = (op: string) => data.operators[op]?.name ?? op;
   const out = [`The logged hits of events matching /${event.source}/ grouped into casts (a gap over ${gap} ms starts one), per fight and operator: casts, hits per cast (n×casts), the keys; the log only, nothing replayed (${logs.length} development log(s)):`];
   const all = new Map<string, number[][]>();
   for (const { short, fx } of logs) {

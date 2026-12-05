@@ -26,7 +26,8 @@ const events = subcommand({
     if (gap !== undefined && !(gap >= 0)) throw new Error("--gap takes a number of ms (0 or more)");
     const dirs = logDirs(values.dir);
     const logs = devFixtures({ ...(ids.length ? { ids } : {}), ...(dirs ? { dirs } : {}) });
-    return eventsView(data(), logs, new RegExp(re), { ...(gap !== undefined ? { gapMs: gap } : {}), ...(operators.length ? { operators } : {}), ...(values.listed !== undefined ? { listed: new RegExp(values.listed) } : {}) });
+    const d = data();
+    return eventsView((op) => d.operators[op]?.name ?? op, logs, new RegExp(re), { ...(gap !== undefined ? { gapMs: gap } : {}), ...(operators.length ? { operators } : {}), ...(values.listed !== undefined ? { listed: new RegExp(values.listed) } : {}) });
   },
 });
 
