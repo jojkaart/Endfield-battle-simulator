@@ -1347,7 +1347,13 @@ export function engineReport(data: GameData, fx: LogFixture, replay: LogBuffRepl
       runs.set(k, run);
     }
   }
-  const totals = fightTotals(c, primary);
+  // Each counted part with its logged hit's verdict, and whether it matched only as another kit hit of its key (round
+  // 46, the round-45-bias report point 3: bias.ts shows those apart; nothing else reads them).
+  const counted = fightTotals(c, primary);
+  const totals: TotalsComparison = !verdictOf.size ? counted : { ...counted, parts: counted.parts.map((p) => {
+    const v = p.logged ? verdictOf.get(p.logged) : undefined;
+    return v ? { ...p, verdict: verdictCount(v), ...(v.kind === "match" && v.assumptions.some((a) => a.kind === "kitHit") ? { otherKitHit: true as const } : {}) } : p;
+  }) };
   return { differences: [...runs.values()].sort((a, b) => b.hits - a.hits || a.from - b.from), totals, errors: totalsErrors(totals), offsets: buildOffsets(data, fx, byHit) };
 }
 

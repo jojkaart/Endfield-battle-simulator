@@ -17,6 +17,7 @@ import { type AbsentLanding, type LogEffect, type LogFixture, type LogHit } from
 import { stageFactorAt, type StageMoment } from "./stage.ts";
 import type { BuffReplay, Fact, ReplayCastFacts } from "./buffreplay.ts";
 import type { Assumption } from "./assumptions.ts";
+import type { VerdictCount } from "./logcheck.ts";
 import { isRecordedBurst, recordedBurst, replayRecordRun, type RecordedBurstReading } from "./recordedburst.ts";
 import { kindShares, oneSidedLandings, type CountedLanding, type KeyShare, type KindShare, type OneSided } from "./onesided.ts";
 import { boundarySubsets, buffFile, isCorrosionBuff, kitStackCaps, logModifiers, teamPanels, withoutOwnFood, type HitCategory, type StackCap } from "./logeffects.ts";
@@ -896,6 +897,14 @@ export interface TotalPart {
    * landing is marked (round 44); bias.ts operatorBias leaves these out as `twin` (round 45).
    */
   readonly twin?: true;
+  /** Its logged hit's verdict (logcheck.ts verdictCount), set by engineReport from the check's verdicts (round 46). */
+  readonly verdict?: VerdictCount;
+  /**
+   * Its logged hit matched only as its event's other kit hit (a `kitHit` assumption: the reading valued another kit hit
+   * of the key at this landing; round 46, the round-45-bias report point 3: 99fb's Purrchena, logged 2,752 counted at
+   * 229), set by engineReport; bias.ts counts these (OperatorBias.otherKitHit) without leaving them out.
+   */
+  readonly otherKitHit?: true;
 }
 
 /** One recorded burst's move in its operator's simulated total (TotalsComparison.recordedShifts). */

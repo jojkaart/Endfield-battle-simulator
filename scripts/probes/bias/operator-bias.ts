@@ -12,14 +12,19 @@
 //                   node scripts/with-lock.ts --name bias node scripts/probes/bias/operator-bias.ts
 //   --fresh         replay every log, measure's kept rows unread
 //   --operator op   only the logs whose team has it, and only its lines (id or name; repeatable)
-//   --fights        per operator also each fight's bias (short id, total, per kind)
+//   --fights        per operator also each fight's bias (short id, total, per kind), and for a fight beyond ±2% its
+//                   three largest parts by |counted − logged| (ms, event, verdict class, counted, logged; round 46,
+//                   the round-45-bias report point 3: one hit or a kit?)
 //   --from file     no replay: the rows an earlier run wrote (scratch/bias/rows.jsonl), summarised again
 //   ids             only these development logs
 //
 // Prints per operator, ranked by |mean bias| × its mean share of a fight's logged total (what its bias weighs in a team
 // comparison): fights, hits valued, left out (crit / cap / twin), share, the bias's mean, median, spread (sd) and fights
 // beyond ±2%, then per skill kind (basic, battle, combo, ultimate, trigger, status, other) the mean over the fights with
-// that kind and the pooled bias (Σcounted ÷ Σlogged − 1). Writes scratch/bias/rows.jsonl (one row per operator-fight).
+// that kind and the pooled bias (Σcounted ÷ Σlogged − 1), and the matches "assumed" by another kit hit of the key
+// (OperatorBias.otherKitHit: counted in the bias, shown apart; round 46: 99fb's Purrchena, logged 2,752 counted at 229).
+// Rows kept before round 46 have neither the assumed matches nor the largest parts: --fresh. Writes
+// scratch/bias/rows.jsonl (one row per operator-fight).
 // Ends with `EFSIM-DONE bias pass|fail` on stdout.
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -83,6 +88,12 @@ function summary(rows: readonly Row[], names: (op: string) => string, opts: { re
     out.push(
       `${names(op)}  score ${score.toFixed(2)}  fights ${rs.length}  hits ${hits}  left out ${left("crit")}/${left("cap")}/${left("twin")}  share ${share.toFixed(1)}%  bias mean ${sgn(mean(biases))} median ${sgn(median(biases))} sd ${sd(biases)?.toFixed(2) ?? "-"}  beyond ±2%: ${biases.filter((x) => Math.abs(x) > 2).length}  pooled ${sgn(pooled(rs.map((r) => r.all)))}`,
     );
+    const other = rs.flatMap((r) => (r.otherKitHit ? [r.otherKitHit] : []));
+    if (other.length) {
+      const n = other.reduce((a, c) => a + c.hits, 0);
+      const share = other.reduce((a, c) => a + c.logged, 0) / Math.max(1, rs.reduce((a, r) => a + r.all.logged, 0));
+      out.push(`    assumed as another kit hit: fights ${other.length}  hits ${n}  of its matched ${(100 * share).toFixed(0)}%  pooled ${sgn(pooled(other))}  (counted above; the bias without them: ${sgn(pooled(rs.map((r) => (r.otherKitHit ? { counted: r.all.counted - r.otherKitHit.counted, logged: r.all.logged - r.otherKitHit.logged, hits: r.all.hits - r.otherKitHit.hits } : r.all))))} pooled)`);
+    }
     for (const k of BIAS_KINDS) {
       const cells = rs.flatMap((r) => (r.kinds[k] ? [r.kinds[k] as BiasCell] : []));
       if (!cells.length) continue;
@@ -91,8 +102,12 @@ function summary(rows: readonly Row[], names: (op: string) => string, opts: { re
       out.push(`    ${k.padEnd(8)} fights ${String(cells.length).padStart(3)}  hits ${String(cells.reduce((a, c) => a + c.hits, 0)).padStart(5)}  of its matched ${(100 * kshare).toFixed(0).padStart(3)}%  mean ${sgn(mean(ks)).padStart(8)}  median ${sgn(median(ks)).padStart(8)}  sd ${(sd(ks)?.toFixed(2) ?? "-").padStart(5)}  pooled ${sgn(pooled(cells)).padStart(8)}`);
     }
     if (opts.fights)
-      for (const r of [...rs].sort((a, b) => (biasPct(a.all) ?? 0) - (biasPct(b.all) ?? 0)))
-        out.push(`      ${r.fx}${r.several ? " (several targets)" : ""}  ${sgn(biasPct(r.all))}  share ${r.share.toFixed(1)}%  ${BIAS_KINDS.flatMap((k) => (r.kinds[k] ? [`${k} ${sgn(biasPct(r.kinds[k] as BiasCell))} (${(r.kinds[k] as BiasCell).hits})`] : [])).join("  ")}`);
+      for (const r of [...rs].sort((a, b) => (biasPct(a.all) ?? 0) - (biasPct(b.all) ?? 0))) {
+        out.push(`      ${r.fx}${r.several ? " (several targets)" : ""}  ${sgn(biasPct(r.all))}  share ${r.share.toFixed(1)}%  ${BIAS_KINDS.flatMap((k) => (r.kinds[k] ? [`${k} ${sgn(biasPct(r.kinds[k] as BiasCell))} (${(r.kinds[k] as BiasCell).hits})`] : [])).join("  ")}${r.otherKitHit ? `  assumed as another kit hit ${sgn(biasPct(r.otherKitHit))} (${r.otherKitHit.hits})` : ""}`);
+        if (Math.abs(biasPct(r.all) ?? 0) <= 2) continue;
+        if (!r.largest) out.push("        (largest parts: the kept row predates them; --fresh)");
+        for (const p of r.largest ?? []) out.push(`        ${(p.t / 1000).toFixed(2)} s ${p.event}  ${p.verdict}${p.otherKitHit ? " (as another kit hit)" : ""}  counted ${Math.round(p.counted)} logged ${Math.round(p.logged)} (${sgn(100 * (p.counted / p.logged - 1))})`);
+      }
   }
   const every = rows.filter((r) => r.all.hits > 0).flatMap((r) => (biasPct(r.all) === null ? [] : [biasPct(r.all) as number]));
   out.push("", `Every operator-fight: ${every.length}, mean ${sgn(mean(every))}, median ${sgn(median(every))}, mean |bias| ${(mean(every.map(Math.abs)) ?? 0).toFixed(2)}%, beyond ±2%: ${every.filter((x) => Math.abs(x) > 2).length}`);
