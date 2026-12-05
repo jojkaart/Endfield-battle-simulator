@@ -2,7 +2,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { gateRows, gateSummary, gatesView, readLogFixture, type GateRow } from "@efsim/logs";
+import { gateRows, gateSummary, gatesView, readLogFixture, windowStretches, type GateRow } from "@efsim/logs";
 import { ROOT } from "./logverdicts.ts";
 
 const data = loadGameData();
@@ -30,8 +30,27 @@ describe("time gates", () => {
     expect(text).toContain("Laevatain: 2 cast(s), 1 with a lock, 1 early");
     expect(text).toContain("  lock attack1 → attack2: 1, 1 early; smallest -0.33");
     expect(text).toContain("  cooldown combo_skill: 1, 1 early; smallest -0.67");
-    expect(text).toContain("  combo: 1 press(es), 1 with the window shut (aaaa 13.33); windows opened 1, used 0: fire infliction 0/1");
+    expect(text).toContain("  combo: 1 press(es), 1 with the window shut (aaaa 13.33); windows 1 (stretches; 1 openings and refreshes), used 0: fire infliction 0/1");
     expect(text).toContain("  aaaa 10.00 Laevatain attack2: lock -0.33 after attack1 at 9.33 (its chain window from 10.33)");
+  });
+
+  // Round 48 (the round-47-combo-windows report point 4): openings and refreshes with no press between are one window
+  // (a stretch); a press starts the next; a window of the operator's own skills (GateWindow.key) is its own series.
+  // Point 3: a skill that needs no window is judged at print time, so a row kept before that judgement reads right.
+  it("counts windows per stretch between presses, and judges a skill needing no window at print time", () => {
+    const op = "chr_0016_laevat";
+    const w = (from: number, until: number, source: string, key?: string) => ({ log: "aaaa", operator: op, from, until, source, used: false, ...(key ? { key } : {}) });
+    const rows = [row({ kind: "combo", skillId: "chr_0016_laevat_combo_skill", frame: 120, window: true })];
+    const log = { rows, windows: [w(10, 100, "fire infliction"), w(50, 150, "heat infliction"), w(130, 300, "fire infliction"), w(400, 500, "fire infliction"), w(60, 90, "trigger x", `${op}>s`)] };
+    expect(windowStretches(log).map((x) => [x.from, x.until, x.windows, x.used, x.source, x.key])).toEqual([
+      [10, 150, 2, true, "fire infliction", op],
+      [60, 90, 1, false, "trigger x", `${op}>s`],
+      [130, 300, 1, false, "fire infliction", op],
+      [400, 500, 1, false, "fire infliction", op],
+    ]);
+    const camille = "chr_0033_camille";
+    const kept = [row({ operator: camille, kind: "combo", skillId: "chr_0033_camille_combo_skill_2", window: false }), row({ operator: camille, kind: "combo", skillId: "chr_0033_camille_combo_skill", window: true })];
+    expect(gatesView(data, [{ rows: kept, windows: [] }])).toContain("  combo: 1 press(es), 0 with the window shut");
   });
 
   // A lock whose previous cast had a jump dropped (JUMPDROP) is marked: the replay's lock there is the path the log's

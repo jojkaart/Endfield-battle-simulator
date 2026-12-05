@@ -6,7 +6,33 @@
 // at run time, typed by hand). `keptFrom` (a view's --kept-from <ref>; round 46, the round-45-time-gates report point
 // 1): another commit's kept records, nothing replayed. Development logs only: devFixtures' files, a hold-out refused there.
 
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { keptLine, keptRecords, type MeasuredRecords, type RecordView } from "@efsim/logs";
+
+const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
+
+/**
+ * The module whose function makes each view's records (scripts/measured-records.ts recordsOf): what a kept record
+ * judged at its commit (a gate row's window, a window's opener) is that module's code there.
+ */
+const RECORD_MODULES: Readonly<Record<MeasuredView, string>> = {
+  resources: "packages/logs/src/resourcesview.ts",
+  gates: "packages/logs/src/gatesview.ts",
+  gateWindows: "packages/logs/src/gatesview.ts",
+  bias: "packages/logs/src/bias.ts",
+};
+
+/**
+ * With --kept-from: a note where the view's record module differs between `ref` and the tree (round 48, the
+ * round-47-combo-windows report point 3: `gates --kept-from 735acfc` printed Camille's 16 shut presses a later
+ * gatesview.ts no longer judges), else null.
+ */
+export function keptFromNote(view: MeasuredView, ref: string, root = ROOT): string | null {
+  const file = RECORD_MODULES[view];
+  const r = spawnSync("git", ["diff", "--quiet", ref, "--", file], { cwd: root });
+  return r.status === 1 ? `${view}: ${file} differs between ${ref} and this tree: the kept records' own judgements are that commit's (--fresh replays with this code's)` : null;
+}
 
 /** The views whose records measure keeps (@efsim/logs RECORD_VIEWS). */
 export type MeasuredView = RecordView;
@@ -25,7 +51,8 @@ export function measuredRecords<V extends MeasuredView>(view: V, files: readonly
   if (opts.fresh && opts.keptFrom !== undefined) throw new Error("--fresh and --kept-from: one or the other (--fresh replays every log at this code, --kept-from reads a commit's kept records)");
   if (opts.fresh) return { kept: new Map(), line: null };
   const { kept } = keptRecords(view, files, assume, opts.keptFrom !== undefined ? { from: opts.keptFrom } : {});
-  return { kept, line: keptLine(view, kept.size, files.length, opts.keptFrom) };
+  const note = opts.keptFrom !== undefined && kept.size ? keptFromNote(view, opts.keptFrom) : null;
+  return { kept, line: `${keptLine(view, kept.size, files.length, opts.keptFrom)}${note ? `\n${note}` : ""}` };
 }
 
 /** How many of these fixtures a view would replay: those measure kept no records for (all with `fresh`, none with `keptFrom`). */
