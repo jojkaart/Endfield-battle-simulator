@@ -9,7 +9,7 @@
 // the round-45-time-gates report point 3: Rossi's combo-2 pair read as counter-evidence to a cooldown change until a
 // cli-ab run showed her cooldown group's later cast decided its ready frame): cooldownSetters.
 
-import { FPS, secondsOf, type GameData } from "@efsim/engine";
+import { Attr, FPS, secondsOf, type ActiveBuff, type GameData } from "@efsim/engine";
 import type { BuffReplay } from "./buffreplay.ts";
 import { operatorLabel, shortSkill } from "./labels.ts";
 import { logBuffReplay } from "./logcheck.ts";
@@ -36,6 +36,14 @@ export interface CooldownPair {
   readonly setBy?: CooldownSetter;
   readonly setters?: number;
   readonly atStops?: number;
+  /** The steps that moved it where a combo-rate buff began or ended (CooldownSetter.rate), and the last one's id. */
+  readonly atRate?: number;
+  readonly rateBuff?: string;
+  /**
+   * The combo-rate buffs (attribute 93 or 100) on the team right after the first cast, by id and count: its `set` ran
+   * at their rate (round 47: 6271's and c77c's Kay set 2.3–2.6 s of her 6 s under 32–40 of Tower 25's layers).
+   */
+  readonly rateAtSet?: readonly { readonly id: string; readonly count: number }[];
   /** The second's frame less its ready frame (frames; negative: made before the replay's cooldown had it ready). */
   readonly slack: number;
   /** The first cast fell inside another operator's stop or slow-down. */
@@ -61,7 +69,10 @@ export function cooldownPairs(data: GameData, log: string, fx: LogFixture, opts:
     const after = replay.stateAt(a.frame + 1)?.readyAt[b.skillId];
     const moved = after !== undefined ? Math.ceil(ready) - Math.ceil(after) : 0;
     const steps = moved !== 0 ? cooldownSetters(data, replay, b.cast.operator, b.skillId, a.frame, b.frame) : [];
-    const setters = steps.filter((x) => !x.stop);
+    const setters = steps.filter((x) => !x.stop && x.rate === undefined);
+    const rated = steps.filter((x) => x.rate !== undefined);
+    const atSet = comboRateBuffs(replay.stateAt(a.frame + 1)?.buffs ?? []);
+    const rateAtSet = [...new Set(atSet.map((x) => x.id))].map((id) => ({ id, count: atSet.filter((x) => x.id === id).length }));
     const others = stops.filter((x) => x.operator !== b.cast.operator);
     const held = (ultimate: boolean) => others.filter((x) => (Math.min(...x.scales) === 0) === ultimate).reduce((n, x) => n + Math.max(0, Math.min(x.start + x.scales.length, b.frame) - Math.max(x.start, a.frame)), 0);
     out.push({
@@ -73,7 +84,9 @@ export function cooldownPairs(data: GameData, log: string, fx: LogFixture, opts:
       second: b.frame,
       ...(after !== undefined ? { set: Math.ceil(after) - a.frame, moved } : {}),
       ...(setters.length ? { setBy: setters.at(-1) as CooldownSetter, setters: setters.length } : {}),
-      ...(steps.length > setters.length ? { atStops: steps.length - setters.length } : {}),
+      ...(steps.length > setters.length + rated.length ? { atStops: steps.length - setters.length - rated.length } : {}),
+      ...(rated.length ? { atRate: rated.length, rateBuff: rated.at(-1)?.rate as string } : {}),
+      ...(rateAtSet.length ? { rateAtSet } : {}),
       slack: b.frame - Math.ceil(ready),
       inside: others.some((x) => x.start <= a.frame && x.start + x.scales.length > a.frame),
       ultimateHeld: held(true),
@@ -89,9 +102,12 @@ export function cooldownPairs(data: GameData, log: string, fx: LogFixture, opts:
  * another: a trigger's `cooldown` action on it, or the stop it starts), or a landing (a trigger's `cooldown` action
  * on it: a cut, a reduction), or a frame between them (`step`: no cast or landing there; `staggerEnd`: the replay's
  * Stagger ends within 3 frames, staggerSpans: 6a02's calm hit set Si's combo ready). Its ready frame before and after (frames;
- * read a frame either side of the step, the frame found by halving where it is none). `stop`: another operator's stop or slow-down
- * starts in the step (BuffReplay.appliedStops), whose hold the move likely is (a combo's slow-down moves the others'
- * combo ready frames by a few frames: 6a02).
+ * read a frame either side of the step, the frame found by halving where it is none). `rate`: a buff setting combo
+ * cooldowns' recovery rate (attribute 93 or 100: resources.ts rebaseCooldowns) began or ended in the step, its id
+ * (Tower 25's buff_tower_025_combo_cd_down, a layer at every combo cast: round 47, 6a02's ready frames 0.1–0.3 s sooner
+ * at each teammate's combo, read until then as its slow-down's hold). `stop`: no rate change, the ready frame later,
+ * and another operator's stop or slow-down starts in the step (BuffReplay.appliedStops): its hold, likely (a skill's
+ * cooldown runs on through stops, so a hold never moves it sooner).
  */
 export interface CooldownSetter {
   readonly frame: number;
@@ -100,10 +116,19 @@ export interface CooldownSetter {
   readonly by: "cast" | "landing" | "step";
   readonly hitId?: string;
   readonly group?: true;
+  readonly rate?: string;
   readonly stop?: true;
   readonly staggerEnd?: true;
   readonly from: number;
   readonly to: number;
+}
+
+/**
+ * The buffs among `buffs` that set combo cooldowns' recovery rate (attribute 93 ComboSkillCooldownRecoveryScalar, 100
+ * ComboSkillCooldownReduction: resources.ts RATE_ATTRS), whoever they reach (Tower 25's layers are the team's).
+ */
+export function comboRateBuffs<B extends Pick<ActiveBuff, "attrs">>(buffs: readonly B[]): B[] {
+  return buffs.filter((b) => b.attrs?.some((a) => a.attr === Attr.ComboSkillCooldownRecoveryScalar || a.attr === Attr.ComboSkillCooldownReduction));
 }
 
 /** A hold moves a ready frame later by at most a frame per frame; past that by more than this, or sooner by more, a step set it (frames). */
@@ -131,6 +156,18 @@ export function cooldownSetters(data: Pick<GameData, "kits">, replay: Pick<BuffR
     const [r0, r1] = [readyAt(p), readyAt(q)];
     return r0 === undefined || r1 === undefined || q <= p || (r1 - r0 <= q - p + SET_SLACK && r1 - r0 >= -SET_SLACK) ? null : [r0, r1];
   };
+  // A combo-rate buff (attribute 93 or 100) that began or ended between two frames: its id.
+  const rateBuffs = (f: number) => comboRateBuffs(replay.stateAt(f)?.buffs ?? []);
+  // A rate buff that began explains a move sooner, one that ended a move later (every such buff speeds a cooldown up:
+  // Zhuang Fangyi's Empyrean ×5, Tower 25's layers); a cast that adds a layer and sets the cooldown later by a trigger
+  // (6a02's Rossi combo 3) is the trigger's.
+  const rateChange = (p: number, q: number, sooner: boolean): string | undefined => {
+    const key = (b: { readonly owner: string; readonly id: string; readonly appliedAt: number }) => `${b.owner} ${b.id} ${b.appliedAt}`;
+    const [a, b] = [rateBuffs(p), rateBuffs(q)];
+    const was = new Set(a.map(key));
+    const now = new Set(b.map(key));
+    return (sooner ? b.find((x) => !was.has(key(x))) : a.find((x) => !now.has(key(x))))?.id;
+  };
   const out: CooldownSetter[] = [];
   // A stretch between two clusters (or the pair's casts): the frame of its move, by halving.
   const between = (lo: number, hi: number) => {
@@ -143,7 +180,8 @@ export function cooldownSetters(data: Pick<GameData, "kits">, replay: Pick<BuffR
     const r = moved(lo, hi) ?? moved(lo - 1, hi + 1);
     if (!r) return;
     const staggerEnd = replay.staggerSpans.some((x) => Math.abs(x.end - hi) <= 3);
-    out.push({ frame: hi, operator: "", skillId: "", by: "step", ...(staggerEnd ? { staggerEnd: true as const } : {}), from: r[0], to: r[1] });
+    const rate = rateChange(lo - 1, hi + 1, r[1] < r[0]);
+    out.push({ frame: hi, operator: "", skillId: "", by: "step", ...(rate !== undefined ? { rate } : {}), ...(staggerEnd ? { staggerEnd: true as const } : {}), from: r[0], to: r[1] });
   };
   let last = from + 1;
   for (let i = 0; i < steps.length; ) {
@@ -157,8 +195,9 @@ export function cooldownSetters(data: Pick<GameData, "kits">, replay: Pick<BuffR
     const r = moved(p, q);
     if (!r) continue;
     const named = [...cluster].sort((a, b) => rank(a) - rank(b))[0] as Step;
-    const stop = !named.group && replay.appliedStops.some((x) => x.operator !== null && x.operator !== operator && x.start >= p && x.start <= q);
-    out.push({ ...named, ...(stop ? { stop: true as const } : {}), from: r[0], to: r[1] });
+    const rate = named.group ? undefined : rateChange(p, q, r[1] < r[0]);
+    const stop = !named.group && rate === undefined && r[1] > r[0] && replay.appliedStops.some((x) => x.operator !== null && x.operator !== operator && x.start >= p && x.start <= q);
+    out.push({ ...named, ...(rate !== undefined ? { rate } : {}), ...(stop ? { stop: true as const } : {}), from: r[0], to: r[1] });
   }
   if (to - 1 > last) between(last, to - 1);
   return out;
@@ -169,14 +208,30 @@ export function setterWords(data: Pick<GameData, "operators">, operator: string,
   const d = x.to - x.from;
   const by = `${d >= 0 ? "+" : "−"}${secondsOf(Math.abs(d)).toFixed(2)} s`;
   const at = `at ${secondsOf(x.frame).toFixed(2)} s`;
-  if (x.by === "step") return `a step ${at} with no cast or landing (${by}${x.staggerEnd ? ": the replay's Stagger ends within 3 frames" : ": a trigger on a buff's end, say"})`;
+  if (x.by === "step") return `a step ${at} with no cast or landing (${by}${x.rate !== undefined ? `: a combo-rate buff, ${x.rate}, began or ended there` : x.staggerEnd ? ": the replay's Stagger ends within 3 frames" : ": a trigger on a buff's end, say"})`;
   if (x.group) return `its cooldown group's ${shortSkill(x.skillId)} cast ${at} (${by}: castCooldowns)`;
   const who = x.operator === operator ? "its own" : `${operatorLabel(data, x.operator)}'s`;
+  if (x.rate !== undefined) return `${who} ${shortSkill(x.skillId)} ${x.by === "cast" ? "cast" : `${x.hitId} landing`} ${at} (${by}: a combo-rate buff, ${x.rate}, began or ended there: rebaseCooldowns)`;
   if (x.stop) return `${who} ${shortSkill(x.skillId)} ${x.by === "cast" ? "cast" : `${x.hitId} landing`} ${at} (${by}: another operator's stop or slow-down starts there, likely its hold)`;
   return x.by === "cast" ? `${who} ${shortSkill(x.skillId)} cast ${at} (${by}: a trigger's cooldown action, or its stop)` : `${who} ${shortSkill(x.skillId)} ${x.hitId} landing ${at} (${by}: a trigger's cooldown action)`;
 }
 
 const s = (f: number) => secondsOf(f).toFixed(2);
+
+/** The combo-rate buffs a pair's `set` ran under (CooldownPair.rateAtSet), in words: "" for none. */
+function rateWords(p: CooldownPair): string {
+  return p.rateAtSet?.length ? ` (at a combo rate: ${p.rateAtSet.map((x) => `${x.count > 1 ? `${x.count} × ` : ""}${x.id}`).join(", ")})` : "";
+}
+
+/** Where a pair's ready frame moved (its setters, the combo-rate changes, others' stops), in words. */
+function movedWords(data: Pick<GameData, "operators">, p: CooldownPair): string {
+  const parts = [
+    p.setBy ? `last set by ${setterWords(data, p.operator, p.setBy)}${(p.setters ?? 1) > 1 ? `; ${p.setters} steps` : ""}` : p.atRate ? undefined : "holds only",
+    p.atRate ? `${p.atRate} at a combo-rate buff's start or end (${p.rateBuff}: rebaseCooldowns)` : undefined,
+    p.atStops ? `${p.atStops} at others' stops` : undefined,
+  ];
+  return parts.filter((x) => x !== undefined).join("; ");
+}
 
 /** Slack buckets (s) for the summary. */
 const BUCKETS: readonly [number, number][] = [[-Infinity, 0], [0, 0.5], [0.5, 2], [2, 5], [5, Infinity]];
@@ -186,10 +241,10 @@ export function cooldownsView(data: GameData, pairs: readonly CooldownPair[], op
   const name = (op: string) => data.operators[op]?.name ?? op;
   const shown = pairs.filter((p) => opts.within === undefined || p.slack <= opts.within * FPS);
   const lines = [
-    `Each pair of an operator's consecutive casts of one skill in the replay (${pairs.length} pair(s)${opts.within !== undefined ? `; listed: slack ≤ ${opts.within} s, ${shown.length}` : ""}): first → second (s), the gap, the cooldown the first set and how far the ready frame moved since (+ later: holds; − sooner: a cut or a reduction; "last set by": the last cast or landing between that moved it past what holds explain, and how many did; "at others' stops": steps that did where another operator's stop or slow-down starts, likely its hold; "holds only": none did), the slack (second − ready; negative: a COOLDOWN line), [inside]: the first inside another operator's stop or slow-down, and the others' ultimate stops and combo slow-downs between:`,
+    `Each pair of an operator's consecutive casts of one skill in the replay (${pairs.length} pair(s)${opts.within !== undefined ? `; listed: slack ≤ ${opts.within} s, ${shown.length}` : ""}): first → second (s), the gap, the cooldown the first set ("at a combo rate": the buffs of attribute 93 or 100 it ran under) and how far the ready frame moved since (+ later: holds; − sooner: a cut or a reduction; "last set by": the last cast or landing between that moved it past what holds explain, and how many did; "at a combo-rate buff's start or end": steps where one began or ended, Tower 25's layer at each combo cast; "at others' stops": steps that moved it later where another operator's stop or slow-down starts, likely its hold; "holds only": none did), the slack (second − ready; negative: a COOLDOWN line), [inside]: the first inside another operator's stop or slow-down, and the others' ultimate stops and combo slow-downs between:`,
     ...[...shown]
       .sort((a, b) => a.slack - b.slack || (a.log < b.log ? -1 : 1))
-      .map((p) => `  ${p.log} ${name(p.operator)} ${p.skillId.replace(/^chr_\d+_[a-z0-9]+_/, "")}: ${s(p.first)} → ${s(p.second)}, gap ${s(p.second - p.first)}${p.set !== undefined ? `, set ${s(p.set)}, moved ${p.moved !== undefined && p.moved >= 0 ? "+" : ""}${s(p.moved ?? 0)}${p.moved ? ` (${p.setBy ? `last set by ${setterWords(data, p.operator, p.setBy)}${(p.setters ?? 1) > 1 ? `; ${p.setters} steps` : ""}` : "holds only"}${p.atStops ? `; ${p.atStops} at others' stops` : ""})` : ""}` : ""}, slack ${s(p.slack)}${p.inside ? " [inside]" : ""}; between: ultimate stops ${s(p.ultimateHeld)}, slow-downs ${s(p.slowdownHeld)}`),
+      .map((p) => `  ${p.log} ${name(p.operator)} ${p.skillId.replace(/^chr_\d+_[a-z0-9]+_/, "")}: ${s(p.first)} → ${s(p.second)}, gap ${s(p.second - p.first)}${p.set !== undefined ? `, set ${s(p.set)}${rateWords(p)}, moved ${p.moved !== undefined && p.moved >= 0 ? "+" : ""}${s(p.moved ?? 0)}${p.moved ? ` (${movedWords(data, p)})` : ""}` : ""}, slack ${s(p.slack)}${p.inside ? " [inside]" : ""}; between: ultimate stops ${s(p.ultimateHeld)}, slow-downs ${s(p.slowdownHeld)}`),
     "",
     "Per operator and skill (pairs; the three smallest slacks, s):",
   ];
