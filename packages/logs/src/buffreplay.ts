@@ -568,7 +568,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
   // Game buffs a trigger on crits is behind (critTriggers): where a landing's crit isn't logged, the replay bounds them.
   const critDependent = new Set(kitIds.filter(({ owner, id }) => critTriggers(kits.find((k) => k.operator === owner) as OperatorKit, id).length > 0).map((x) => x.g));
   const assembled = assembleCasts(data, fx, placement, kits, opts.assume);
-  const control = controlledFromLog(placement, assembled, kits);
+  const control = controlledFromLog(placement, assembled, kits, data);
   const stagger = loggedStagger(fx);
   const logged = control?.casts ?? assembled;
   // With the casts that hit nothing the log needs (unloggedCasts), added below.

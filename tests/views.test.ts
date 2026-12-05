@@ -3,7 +3,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { assumedView, castsView, differencesReport, fallbackGroups, foldLabel, groupsReport, kindSet, kitKeys, otherKitHitCasts, logBuffReplay, loggedCastFates, readLogFixture, replayView, staggerLine, staggerSummary, staggerView, totalsAllView, type HitRecord, type StaggerRun } from "@efsim/logs";
+import { assumedView, castsView, differencesReport, fallbackGroups, foldLabel, groupsReport, mismatchCause, kindSet, kitKeys, otherKitHitCasts, logBuffReplay, loggedCastFates, readLogFixture, replayView, staggerLine, staggerSummary, staggerView, totalsAllView, type HitRecord, type StaggerRun } from "@efsim/logs";
 import { ROOT } from "./logverdicts.ts";
 
 const data = loadGameData();
@@ -152,10 +152,30 @@ describe("hit records grouped by cause", () => {
 
   it("sorts an operator's mismatches into team-wide and own, by event and by difference", () => {
     const text = groupsReport(records, "a");
-    expect(text).toMatch(/^a: 4 hits in 1 logs, 3 mismatches: 0 fight-wide .*, 1 team-wide .*, 0 without a landing, 2 own/);
+    expect(text).toMatch(/^a: 4 hits in 1 logs, 3 mismatches: 0 fight-wide .*, 1 team-wide .*, 0 without a landing, 0 a teammate's buff .*, 0 listing layers .*, 2 own$/m);
     expect(text).toMatch(/2 {2}attack {2}median ratio 1\.300/);
     expect(text).toMatch(/2 {2}Stagger \(log only\) {2}median ratio 1\.300/);
     expect(text).toContain("Matches only by the log's listing (fallback): none");
+  });
+
+  // Round 50 (the round-49-mismatched-kits report point 1): 9847's Avywenna runs were Gilberta's field and Liino's
+  // Medicant listed a layer short, both filed "own" until then.
+  it("puts a teammate's buff and the listing's layers before own (mismatchCause)", () => {
+    const base = records[4] as HitRecord;
+    const landing = (mods: { source: string; zone: string; value: number; kitBuff?: string }[], atk: number) => ({ frame: 100, operator: "a", skillId: "s", hitId: "h", exact: 100, scaleParts: [], zones: { atk } as never, modifiers: mods });
+    const mate = { ...base, t: 9000, counterfactuals: [{ what: "b:field", reading: 120.2 }, { what: "a:own", reading: 125 }] } as unknown as HitRecord;
+    const mine = { ...base, t: 9100, counterfactuals: [{ what: "a:own", reading: 120.1 }] } as unknown as HitRecord;
+    const g = { source: "log buff g", zone: "atk", value: 0.05 };
+    // A point of ATK% is 1000 (the plain hit at sum 0, zone 1300: a 30% panel); one layer more is 50 on a zone of 1400.
+    const plain = { ...base, t: 9200, class: "plain", value: 1300, predicted: 1300, landing: landing([], 1300) } as unknown as HitRecord;
+    const short = { ...base, t: 9300, value: 1450, predicted: 1400, landing: landing([g, g], 1400) } as unknown as HitRecord;
+    expect(mismatchCause(mate, "a", null)).toEqual({ kind: "teammate", key: "teammate b:field" });
+    expect(mismatchCause(mine, "a", null)).toBeNull();
+    expect(mismatchCause(short, "a", 1000)).toEqual({ kind: "listing layers", key: "listing layers +1 (g)" });
+    const text = groupsReport([mate, mine, plain, short], "a");
+    expect(text).toMatch(/, 1 a teammate's buff .*, 1 listing layers .*, 1 own$/m);
+    expect(text).toMatch(/^ {6}1 {2}teammate b:field {2}median ratio/m);
+    expect(text).toMatch(/^ {6}1 {2}listing layers \+1 \(g\) {2}median ratio 1\.036$/m);
   });
 
   it("groups the fallback matches by skill event with their median logged ÷ primary", () => {

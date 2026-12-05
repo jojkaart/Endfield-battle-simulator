@@ -20,9 +20,10 @@
 //     Tower 19, Hard 32 and Gloomwald's Rage 7, Hard 18's enrage 1, the Si boss's revival 9), 27 of them outside the
 //     high-difficulty stages;
 //   - a stage rule a loader left out for the enemy (stageRules.ts stageRulesNotRead): 1 (Hard 31);
-//   - a stage param no reader models (stagereads.ts unreadStageParams, against the fight's version's data): 4, the
-//     Tower 19 fights of game 1.6, also marked by their opening shield (stagereads.ts reads the newest DungeonTable:
-//     its shieldstack 3 against 1.6's compiled 5 stacks);
+//   - a stage param no reader models (stagereads.ts unreadStageParams, against the fight's version's data and
+//     DungeonTable): none since round 50 (round 49 counted the 4 Tower 19 fights of game 1.6, from the newest table's
+//     shieldstack 3 against 1.6's compiled 5 stacks, which 1.6's own table gives; they stay stage fights by their
+//     opening shield);
 //   - an enemy with a stage-wide effect the data don't hold (enginecheck.ts STAGE_ENEMIES, Hard 33's slug: 3) or a
 //     scripted guard on every hit found by a development fixture's stageFactors (SCRIPTED_ENEMIES: Ruan Yi, 1).
 // Together 48 stage fights and 52 kit fights. Not a criterion: a stage's team SP (GameData.stageSp: Tower 16, 21; 17
@@ -30,7 +31,7 @@
 // beside the logged casts, which move no hit's damage. Every development fight enginecheck.ts stageFight marks (12)
 // is a stage fight here (tests/fight-category.test.ts).
 
-import { loadEnemyAliases, readTable, stageRulesNotRead } from "@efsim/data";
+import { inDataVersion, loadEnemyAliases, readTableCached, stageRulesNotRead } from "@efsim/data";
 import type { EnemyData, GameData } from "@efsim/engine";
 import { STAGE_ENEMIES } from "./enginecheck.ts";
 import { fixtureData } from "./fixturedata.ts";
@@ -72,16 +73,13 @@ export interface CategoryRead {
   readonly why: readonly { readonly criterion: CategoryCriterion; readonly detail: string }[];
 }
 
-let dungeons: Readonly<Record<string, unknown>> | undefined;
 let notRead: readonly { readonly enemies: readonly string[]; readonly loader: string; readonly id: string }[] | undefined;
-/** stageParamReads per data (a version's, or a test's) and stage and enemy: it parses DungeonTable each call. */
-const unreadCache = new WeakMap<GameData, Map<string, string>>();
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** A stage's DungeonTable dungeonCategory (the newest table), or undefined. */
-function dungeonCategory(stage: string): string | undefined {
-  dungeons ??= readTable("rmxlinux", "DungeonTable") as Record<string, unknown>;
+/** A stage's DungeonTable dungeonCategory (the table of `data`'s version: 1.6's and 1.7's agree on every stage), or undefined. */
+function dungeonCategory(data: GameData, stage: string): string | undefined {
+  const dungeons = inDataVersion(data, () => readTableCached("rmxlinux", "DungeonTable")) as Record<string, unknown>;
   const row = dungeons[stage];
   const c = isObj(row) ? row["dungeonCategory"] : undefined;
   return typeof c === "string" ? c : undefined;
@@ -96,18 +94,14 @@ export function fightCategory(data: GameData, fx: CategoryFixture): CategoryRead
   const why: { criterion: CategoryCriterion; detail: string }[] = [];
   const stage = fixtureStageOf(data, fx)?.stage;
   const enemy = data.enemies[fx.enemy.id];
-  if (stage !== undefined && dungeonCategory(stage) === "dungeon_highdifficulty") why.push({ criterion: "high-difficulty", detail: `${stage} is a high-difficulty stage (DungeonTable dungeonCategory)` });
+  if (stage !== undefined && dungeonCategory(data, stage) === "dungeon_highdifficulty") why.push({ criterion: "high-difficulty", detail: `${stage} is a high-difficulty stage (DungeonTable dungeonCategory)` });
   const rules = STAGE_RULE_FIELDS.filter((k) => enemy?.[k] !== undefined);
   if (rules.length) why.push({ criterion: "stage rule", detail: `${fx.enemy.id} carries ${rules.join(", ")} (EnemyData)` });
   notRead ??= stageRulesNotRead("rmxlinux", loadEnemyAliases("rmxlinux"));
   const left = notRead.filter((n) => n.enemies.includes(fx.enemy.id));
   if (left.length) why.push({ criterion: "rule not read", detail: left.map((n) => `${n.loader} left out ${n.id}`).join("; ") });
   if (stage !== undefined) {
-    let cache = unreadCache.get(data);
-    if (!cache) unreadCache.set(data, (cache = new Map()));
-    const key = `${stage} ${fx.enemy.id}`;
-    let unread = cache.get(key);
-    if (unread === undefined) cache.set(key, (unread = unreadStageParams(stageParamReads(data, stage, fx.enemy.id))));
+    const unread = unreadStageParams(stageParamReads(data, stage, fx.enemy.id));
     if (unread) why.push({ criterion: "unread params", detail: `${stage}: ${unread} (stagereads.ts)` });
   }
   const own = STAGE_ENEMIES[fx.enemy.id] ?? SCRIPTED_ENEMIES[fx.enemy.id];
