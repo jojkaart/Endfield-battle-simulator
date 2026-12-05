@@ -27,10 +27,29 @@ describe("a replay-only landing's own effects", () => {
     expect(own.verdict).toBe("landed");
   });
 
-  it("is a whiff where the bar takes no step and its buff isn't listed", () => {
-    const own = ownEffects(data, fx([poised(2000, 5, 50), poised(4000, 5, 45), logHitOf(SI, 3500, "other", 50)]), names, landing);
+  it("is a whiff where the bar takes no step and its buff, listed elsewhere in the fight, isn't listed at it", () => {
+    // With inputs, its Stagger's amount resolves (10): a Stagger of unknown amount can't be absent (below).
+    const resolved = { ...landing, inputs: { kind: "hit", hit, panel: {}, options: { staggered: false } } } as unknown as LandedHit;
+    const own = ownEffects(data, fx([poised(2000, 5, 50), poised(4000, 5, 45), logHitOf(SI, 3500, "other", 50), listed(10000, 9900)]), names, resolved);
     expect(own.effects.map((e) => [e.kind, e.log])).toEqual([["poise", "not seen"], ["buff", "not seen"], ["sp", "untestable"]]);
     expect(own.verdict).toBe("whiff");
+  });
+
+  // Round 49: Yvonne's ult_layers, listed in none of her fights, read as "not seen" on 16 shots of her ultimate in abfd
+  // and 5082 while the shots beside them landed: a buff the fight never lists is the export's gap, not an absence.
+  it("can't test a buff the fight never lists at all (an export gap)", () => {
+    const own = ownEffects(data, fx([logHitOf(SI, 3500, "other", 50)]), names, landing);
+    expect(own.effects.find((e) => e.kind === "buff")).toMatchObject({ log: "untestable", why: "the fight never lists it (an export gap)" });
+  });
+
+  // Round 49: cb92 98.13 s, Si's mark burst (its Stagger's amount unresolved): no bar step proves nothing.
+  it("can't read the absence of a Stagger whose amount is unknown, only its presence", () => {
+    const unknown = withOperatorKit(raw, SI, { skills: [{ ...(raw.kits.operators[SI]?.skills[0] as KitSkill), skillId: "own_skill", hits: [kitHit("own", ["own_event"], { poise: { key: "no_such_key" } as never })] }] });
+    const inputs = { inputs: { kind: "hit", hit: kitHit("own", ["own_event"], { poise: { key: "no_such_key" } as never }), panel: {}, options: { staggered: false } } } as unknown as Partial<LandedHit>;
+    const flat = ownEffects(unknown, fx([poised(2000, 5, 50), poised(4000, 5, 45)]), names, { ...landing, ...inputs } as LandedHit);
+    expect(flat.effects.map((e) => [e.kind, e.what, e.log])).toEqual([["poise", "?", "untestable"]]);
+    const step = ownEffects(unknown, fx([poised(2000, 5, 50), poised(4000, 5, 35)]), names, { ...landing, ...inputs } as LandedHit);
+    expect(step.effects.map((e) => e.log)).toEqual(["seen"]);
   });
 
   it("is undecided where nothing it does can show: no bar around it, its buff running from before", () => {
