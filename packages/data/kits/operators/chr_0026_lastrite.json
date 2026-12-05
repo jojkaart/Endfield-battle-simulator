@@ -194,12 +194,13 @@
       "on": { "event": "cast", "skills": ["chr_0026_lastrite_combo_skill"] },
       "by": "self",
       "delay": 13,
+      "afterHits": true,
       "skill": "chr_0026_lastrite_combo_skill",
       "dataOverride": { "energy": "Kit form: the data's usp_base and (if CheckHp > 0) usp x the Cryo Infliction stacks saved at frame 13 as one value; the frame-63 fallback (the target died at 13) isn't written (see the trigger's note)." },
       "do": [
         { "kind": "energy", "value": { "sum": ["usp_base", { "product": ["usp", { "enemyInflictionStacks": "cryst" }] }] }, "ignoreBlock": true }
       ],
-      "note": "Frame 13: SaveBuffStackNumByTag (Cryo Infliction, tag 1570888476) → infliction_num; ObtainCostAction usp_base, and (IfElse CheckHp > 0) usp × infliction_num, both with her tag: 40 + 15 × n. The frame-63 fallback (usp × min(n, 4) when recover_usp = 0, i.e. the target died at frame 13) isn't written."
+      "note": "Frame 13: SaveBuffStackNumByTag (Cryo Infliction, tag 1570888476) → infliction_num; ObtainCostAction usp_base, and (IfElse CheckHp > 0) usp × infliction_num, both with her tag: 40 + 15 × n. The frame-63 fallback (usp × min(n, 4) when recover_usp = 0, i.e. the target died at frame 13) isn't written. afterHits (round 49): the count is read after the frame's hits, a teammate's inflicting hit at the same frame included: 9555's 63.07 s combo, with Arcane's touch adding the fourth Cryo stack at the shard's logged ms, read 3 before it and left her 69.73 s ultimate at 233 of 240 (her only press short of its cost in her 10 development fights; read after the touch, 248); of her 42 development combos only that one and c28e 116.43 s (Arcane's ultimate array, no press of hers after it) have a Cryo landing at the read's frame, and no verdict moves either way."
     },
     {
       "id": "hypothermia",

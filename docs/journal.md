@@ -4,9 +4,57 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 296 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 297 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-05: Round 49: statuses and stacks, the Vulnerable count right, Last Rite's combo energy after its hits, Arcane's lasers by kind
+
+Goal (the statuses agent, base 742795d): the replay's stack counts against the game's (9847 126.09 s, 4a64 65.55 s,
+9555 63.07 s), Arcane's one-sided landings split by kind, and the hold-outs' bias, one aggregate.
+
+Done:
+- **The Vulnerable count is the game's** wherever the log reads it. scripts/probes/statuses/vulnerable-reads.ts
+  decodes each Gilberta field's listed rate into the counts it allows and compares them with the replay's at her
+  ultimate: 35 fields, 33 agree, and every Crush and Breach level agrees. So there is no missing cap, refresh or
+  consumption rule.
+  - 4a64 65.55 s is a placement case. Rossi's 57.55 s sequence 2 is placed on its perfect path 0.46 s before
+    sequence 1's ring (the qte_ring trigger the kit jump reads), which gives an extra Vulnerable stack. The fix is
+    held back for the lead (docs/tried/2026-12-05-rossi-perfect-before-ring-held-back.diff, logcasts.ts):
+    development 2 better, hold-outs 1 better, 0 worse.
+  - 9847 126.09 s stays open: the replay's stacks expire 0.73 s of world time early, and no dilation or hold explains
+    it.
+- **Last Rite's combo energy** (40 + 15 × Cryo stacks at frame 13) now reads the stacks after that frame's hits
+  (`afterHits`). In 9555, Arcane's touch lands at the same ms (233 → 248 of 240). No verdict moved; the
+  open-problems Resources item is fixed.
+- **Arcane's one-sided landings** (5.4% of her total) are timing pairs, not a status or trigger value of hers.
+  - Her Cluster Strike and INT lasers are on the world clock, against stops placed elsewhere.
+  - In 14 of 162 natural-end explosions, the explosion comes 0.9–1.7 s after the logged tick instead of 14 frames,
+    over a team-wide gap: hidden holds.
+  - b6aa and c627 come from a teammate's finisher inside a Stagger, where the control spans still name another
+    operator controlled. A finisher is the controlled operator's: 99 development finishers, none within 2 s of
+    another operator's (scripts/probes/arcane/finisher-control.ts). The fix is held back for the lead
+    (docs/tried/2026-12-05-control-finisher-held-back.diff, castassembly.ts): development and earlier 2 better,
+    hold-outs 3 better, 0 worse.
+- **The hold-outs' bias** stays +1.17% (mean |bias| 2.06%, 21 of 116 beyond ±2%) against development's +0.01%. The
+  kept change and both held-back diffs left it unchanged.
+
+Tried and dropped:
+- `burst-stops` `ultimates` fits d469's 21.32 s burst but is worse over every log (development 4 better, 7 worse;
+  hold-outs 1 better, 1 worse, 3 mixed; their bias +1.20%).
+- `others` is worse too (development 2 better, 5 worse; hold-outs 2 worse).
+
+Decisions:
+- castassembly.ts and logcasts.ts were nobody's or another agent's files, so both rules went back as measured
+  diffs, not commits.
+- After merging main: the mismatched-kits round's 9847 Corrosion hold and this round's 126.09 s Vulnerable expiry
+  ask the same missing hold on the enemy's status clock; open-problems names one lead in both places.
+
+Checks:
+- smoke passed; team-ab against 742795d left every team unchanged.
+- Scoreboard (snapshots:update): no verdict moved in any group (development 65 fights, plain 87.2%, mismatch 2.5%,
+  mean |damage error| 0.9%; hold-outs 29, 76.0%, 8.8%, 3.5%; verified 79.2%; earlier 89.2%; several targets 85.9%).
+  Only the kits digest changed (Last Rite).
 
 ## 2026-12-05: Round 49 accuracy categories: kit and stage fights
 
@@ -355,51 +403,3 @@ Initial Stroke's window), so tests/views.test.ts reads the gate words from b7b3'
 **Dead ends.** Rossi's 6a02 combo-2 pair (slack 0.27 s) looked like counter-evidence to startCdFrame until the view
 showed its ready frame set by a later cast. A `beside` of `{"buffActive": "inksoul"}` left f4d7's forced Final Stroke
 on its timeline.
-
-## 2026-12-04: Round 45 resources: the Si boss's revival and a boss rush's full start bar
-
-**Goal.** Round 45, agent "resources" (base 19e74c0, beside the time-gates and operator-bias agents): why every
-operator of 3f78 and 4a64 is short after the Si boss's ~21 s gap while the other seven Si fights aren't; and the
-start bar (132 of 327 first ultimates short; Tower 19's "Operators enter battle with max Ultimate Energy" unread).
-
-**Done.**
-- **The Si boss's revival** (EnemyData.revival; packages/data stageRules.ts `loadRevivals`): its passive
-  eny_0134_jsspsi_passive_phase_ctrl has a CheckHp ≤ 1 (literal, not a ratio) and one SendBattleSignalToLevel
-  `bossturn`; the boss comes back at full HP about 20 s later. The level's answer (Json/LevelScriptData/dung02_bdg007/*)
-  isn't fetched; the logs show every operator's bar full by the return. Engine resources.ts `reviveTeam` fills every
-  bar (source `revival`, past blocks and efficiency); a simulation casts it with an enemy action `revival`
-  (advance.ts enemyAct; an enemy without one refuses it). The log check's replay grants it as a ReplayEventStep
-  (replaysteps.ts) at the frame before the boss's first hit after the away stretch where its damage reaches its Max
-  HP (packages/logs revivals.ts `fixtureRevivals`, the first such stretch only: d774's and de6a's second is the death).
-  Why the other seven weren't short: their first lives ended 54–135 s in with the bars full, the ultimates held
-  through the stretch; 3f78's and 4a64's ended at 22.7 and 29.2 s, the bars just spent.
-- **The start bar** (GameData.stageEnergy; tables/enemies.ts `loadStageEnergy`; packages/logs stage.ts
-  `fixtureStartEnergy` → the replay scenario's `startEnergy`): full on every boss-rush stage (dungeonCategory
-  `dungeon_bossrush`, no field says so: 98 of 103 first ultimates short at a start at 0, 16 under 5% of the cost) and
-  Tower 19's three (the text; 15 of 16 short); 0 elsewhere (21 of 208 short, by under a third but Tower 24's two
-  Endministrators). `efsim gamedata enemy` prints both ("modelled").
-- **A guard the start bar exposed** (replayrun.ts `inferredPress`, one function, committed alone with a note): verified
-  dbae (a mini boss rush, its stage inferred) went plain 68 → 45: its Liino's 2.95 s press, skipped at base for want
-  of energy, was now inferred from the listing beside her 5.70 s placed ultimate, which gives the 5.89 s atkup run
-  itself. The inference now refuses a press whose evidence a placed cast of its skill (same operator) starting before
-  the evidence hit explains. tests/stage-energy.test.ts pins it (fails at its parent).
-
-**Numbers.** `zmdlogs resources --all` (100 development fights): first ultimates short 132 by 9492 energy → 19 by
-268; later 13 by 475 → 6 by 226 (3f78 and 4a64 to 0); SP unchanged (17 TOPUP casts, 290 SP). Measure (194c7a7
-against 19e74c0): no log's verdicts moved in any group; energy short development 7 logs / 13 casts / 474 → 5 / 6 /
-225, hold-outs 3 / 6 / 300 unchanged; the first measure without the guard had dbae mixed (plain 68 → 45). team-ab:
-every team's own fight the same (its scenarios name no stage or revival). smoke: one 60 s timeout under load 9.8
-(kit-liino-log 9090), passing alone.
-
-**Decisions.**
-- The replay's revival is a log event, not an enemy action: an enemy action runs on the enemy's clock, which the
-  team's stops hold (it fired ~10 s late in 3f78). At the boss's return, not the life's end: 4a64's Arcane's
-  Gloompurger Array ends inside the stretch and clears her bar (array_end), emptying a refill given earlier.
-- The boss-rush start is by category, from the logs (no text says it), Tower 19's by its text; a stage of neither
-  starts at 0. The view's "later ultimate" rule (a first press's bar unknown) stays as it was: buffreplay.ts isn't
-  this round's.
-
-**Open.** The SP at the return (3f78's 2 TOPUPs, 20 SP; the other eight lack none): in-game test 122, the level
-script. f00d's Laevatain (189 of 300): the replay's Twilight ends at 89.10 s, her first plain cast is at 88.03 s, so
-her 89.83 s extra hit's 116 energy is blocked: a Twilight-hold question (this window too long, the seven of test 21
-too short). fc63's Gilberta (74 of 90) small, no mechanism found; Wulfgard's 1.18 needs logs.
