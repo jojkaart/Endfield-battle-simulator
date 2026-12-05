@@ -95,6 +95,7 @@ export * from "./resourcesview.ts";
 export * from "./answercache.ts";
 export * from "./measuredrecords.ts";
 export * from "./replaycosts.ts";
+export * from "./eventsview.ts";
 export * from "./windowsview.ts";
 export * from "./lostfacts.ts";
 export * from "./passesview.ts";
