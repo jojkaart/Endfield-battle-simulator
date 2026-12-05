@@ -141,8 +141,22 @@ targets 3 and 4); the several-targets group's mean −0.51 → −0.95%, mean |b
   count. **9847's 60.77 s field reads 0.30 in both** (the log's listing at 64.76 s); the 63.04–64.78 s run's ×1.033
   is not Gilberta's: its hits differ from the log only by Avywenna's suit_attri01.smash (2 layers, 0.30 each,
   replay-only, needed: without it ×0.83). **Still possible:** 63.04–64.78 s, a smash value or layer count the
-  listing doesn't show (4360's same kit reads +0.06%); 4a64 65.55 s, Rossi's perfect hit without its extra
-  Vulnerable there (the infliction gone by then in the game), or a Vulnerable stack lost between.
+  listing doesn't show (4360's same kit reads +0.06%).
+  **Round 49: the replay's Vulnerable count is the game's wherever a log reads it, but for one placement and one
+  expiry** (`node scripts/probes/statuses/vulnerable-reads.ts`: 35 fields over 21 development fights, 33 agree; every
+  Crush and Breach level of `zmdlogs hits --all --kind crush|breach` agrees, its 11 non-plain ones off by a non-level
+  factor (c703 50.25 s's Stagger, 85b2's ×1.060); every Rossi battle skill whose wolves the Vulnerable ≥ 1 jump decides
+  lands them). So no stack cap, refresh or consumption-order rule is missing. **4a64 65.55 s is the placement's:**
+  Rossi's 57.55 s sequence 2 was placed on its perfect path (start 56.59 s), 0.46 s before sequence 1's ring opens
+  (frame 52 of the 55.48 s cast: the qte_ring trigger, which the kit jump reads), and the replay keeps a pinned
+  landing's path (drivers.ts), so its extra Vulnerable; on the late path (start 57.05 s, 0.50 s before its hit, as
+  3f78's 50.55 s and every same-timed sequence 2) the field reads 3 as listed. A rule in logcasts.ts (jumpedFirst,
+  pathAlternatives: the no-jump start only after the buff the jump's condition reads comes from the previous cast's
+  trigger) moves 3 casts (4a64, 9a80 7.31 s, c7dd 39.54 s, all perfect → late), development 2 better, hold-outs 1
+  better, none worse; held back for the lead (logcasts.ts wasn't this round's statuses agent's):
+  docs/tried/2026-12-05-rossi-perfect-before-ring-held-back.diff. **Ruled out** (the census): a Lift on a Lifted enemy
+  adding no stack (4e5e 55.40 s and b657 23.43 s add one, the fields agree), a non-forced Lift's own rule, the
+  4-stack cap, Crush or Breach levels. 9847 126.09 s: the "Gilberta's Susceptibility" section.
 - **Fixed (round 45): Ember's ferric_atk layers in the totals** — the journal entry (docs/journal/2026-12-04-17-round-45-operator-bias-the-twin-mark-04d4-s-promotions-the.md): engineReadings
   counts a layered kit buff the replay can't judge (unjudgedLayered: listed once whatever its layers) at the
   `layers` reading nearest the logged value, as the verdict's reading does, where the log gives the crit
@@ -429,8 +443,11 @@ ultimate isn't a gain the kits miss).
   stage has no paramList; its Max SP 400 and the Woodcraft Wanderers' 200 SP are text only, give no energy of their
   own (the energy from SP is the casts' spends, the same either way), and the log records no hit on a Wanderer.
   Last Rite gains energy only from her kit (her combo's 40 + 15 per Cryo Infliction stack, chr_0026_lastrite.json
-  `combo_energy`): her 63.07 s combo read 3 stacks (85), one more stack pays the press: a Cryo stack count (the
-  statuses' question). Liino's: from her hits (82.7) and the team's spends (43.0), no lead.
+  `combo_energy`): her 63.07 s combo read 3 stacks (85), one more stack pays the press. **Fixed (round 49):**
+  Arcane's touch adds the fourth Cryo stack at the shard's logged ms, and the trigger read the stacks in the
+  action step, before every hit at its frame; it reads them after the frame's hits now (`afterHits`), 248 of 240
+  (her 42 development combos: only this one and c28e 116.43 s, with no press after, have a Cryo landing at the read's
+  frame; no verdict moved). Liino's: from her hits (82.7) and the team's spends (43.0), no lead.
 - **A boss rush's starting SP** (round 47): three of the 27 development boss-rush fights have battle skills the
   replay's SP can't pay, the team's SP never at its cap before them (c3c7 40.60–54.57 s, 52 SP; 543f 35.70 s, 34 SP;
   b657 22.27 s, 12 SP), and a full start (300, as their ultimate bars) pays all three (`zmdlogs resources c3c7 543f
@@ -6991,7 +7008,8 @@ tests/buffreplay-fixtures.test.ts). So not an enemy-side clock (the same
 bosses' Perlica and Avywenna debuffs run +0.07 to +1.28 s late, the holds'
 size), not the stack timer, not the data (no time dilation on
 buff_physical_no_guard; its stackingType 8 shared timer is the engine's).
-**Still open: 9847 126.1 s** (0.30 against 0.36): the clocks place 0.51 s
+**Still open: 9847 126.1 s** (0.30 against 0.36; round 49: the only expiry among 35 fields that disagrees, and no
+stack, cap or consumption rule moves it: `scripts/probes/statuses/vulnerable-reads.ts`): the clocks place 0.51 s
 in its window (a unit at 103.6 s) and the next unit at 126.13–126.74 s,
 just after the ultimate; nothing listed asks the other 0.73 s before 126.09
 s. A clock the replay doesn't have yet: the Vulnerable count her listed
