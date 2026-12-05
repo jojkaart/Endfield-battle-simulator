@@ -544,10 +544,13 @@ out a crit the log doesn't give, a capped kill and a several-targets twin (count
 it as the describing key `bias operator <id>` (never in a hold-out's entry); docs/accuracy.md's By operator table
 gives its mean, median, spread and the fights beyond ±2%; measure prints each group's aggregate and the development
 operators whose mean moved; `node scripts/probes/bias/operator-bias.ts --fights` the per-kind split, ranked by
-|mean| × share. Done: the burst-made weapon debuffs before the burst's damage (wpn_funnel_0008, 0016, 0020). Next
-(docs/open-problems.md "Operator bias"): the hold-outs' mean (+1.6% against development's −0.2%), Ember's talent
-layers the totals take from the listing where the verdict assumes more, Chen's Swordmancer hit before her talent's
-layer, the other burst buff triggers' order (wpn_lance_0017, 0018).
+|mean| × share. Done: the burst-made weapon debuffs before the burst's damage (wpn_funnel_0008, 0016, 0020);
+round 45: the twin left out by the totals' own mark (TotalPart.twin), 04d4's level-80 operators at promotion 4
+(buildOverrides), the Swordmancer hit landing as its status's handler runs (suit_phy01 `now`), an unjudged layered
+kit buff counted at the layers nearest the logged value in the totals (Ember). Next (docs/open-problems.md "Operator
+bias"): the hold-outs' mean (+1.7% against development's −0.0%), 9847's Arts Susceptibility rate at Gilberta's
+field entries (Avywenna's ×1.043 runs), the other burst buff triggers' order (wpn_lance_0017, 0018), a bias that
+leaves out "assumed" matches valued at another landing (99fb's Purrchena).
 
 ## Engine accuracy
 

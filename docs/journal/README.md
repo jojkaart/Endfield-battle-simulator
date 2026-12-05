@@ -9,6 +9,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 ## 2026-12
 
 - [2026-12-04: Round 45 resources: the Si boss's revival and a boss rush's full start bar](2026-12-04-18-round-45-resources-the-si-boss-s-revival-and-a-boss-rush-s.md)
+- [2026-12-04: Round 45 operator bias: the twin mark, 04d4's promotions, the Swordmancer's order, Ember's layers](2026-12-04-17-round-45-operator-bias-the-twin-mark-04d4-s-promotions-the.md)
 - [2026-12-04: Round 44 friction: measure's per-fight view records, checks before the commit, the paperwork](2026-12-04-16-round-44-friction-measure-s-per-fight-view-records-checks.md)
 - [2026-12-04: Round 43 resources: the replay's SP and ultimate energy against the logged casts, Arcane's bar after Gloompurge Arcana](2026-12-04-15-round-43-resources-the-replay-s-sp-and-ultimate-energy.md)
 - [2026-12-04: Round 43: cast lengths and time gates](2026-12-04-14-round-43-cast-lengths-and-time-gates.md)
