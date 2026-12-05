@@ -588,6 +588,14 @@ the others keep their places), not a duplicated trigger; an action that
 must act after the triggers its trigger's events set off stays a trigger
 of its own (Tangtang's olden_stare_dive_aura).
 
+A SkillData switchToBuffConfig with asSkillCast whose condition always
+holds (Si's Final Stroke, round 45) is a kit skill `beside` its
+operator's action (`"beside": {"potentialAtLeast": 0}`: the schema
+refuses `{"all": []}`); its timeline's window and lock are never read.
+castData.startCdFrame is SkillTiming.startCdFrame: a cooldown starts
+that many frames after its cast (resources.ts castCooldowns, round 45);
+a cooldown lead reads `zmdlogs cooldowns`, whose `set` includes it.
+
 A kit's own hit-stop (a BuffData TimeDilationAction on the hitter and/or
 its target) is a `timeDilation` trigger action naming the buff (clock.ts
 dilateClocks; Typhoeus's 5th arrow). A trigger on a hit acts before
