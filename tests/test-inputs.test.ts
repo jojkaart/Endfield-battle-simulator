@@ -2,7 +2,8 @@
 // the key premerge reuses a file's pass by (round 36, the lead's lock theme).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ImportGraph, inputKeys, mergeLine, mergeRerunOf, relatedTests, suiteFiles, SUITES, type Tree } from "../scripts/test-inputs.ts";
+import { changedNames, declarations, ImportGraph, inputKeys, mergeLine, mergeRerunOf, namedSplit, namesWord, relatedTests, runCommands, suiteFiles, SUITES, type Tree } from "../scripts/test-inputs.ts";
+import { inSmoke, relatedLines } from "../scripts/smoke.ts";
 
 function tree(files: Record<string, string>, folders: Record<string, string> = {}): Tree {
   const blobs = new Map(Object.entries(files).map(([p, t]) => [p, `blob-${p}-${t.length}-${t.charCodeAt(t.length - 1) || 0}`]));
@@ -113,5 +114,69 @@ describe("test-inputs: the folders and the key", () => {
     expect(config).toContain('"tests/slow/**"]');
     expect(logs).toContain('include: ["tests/slow/**/*.test.ts"]');
     expect(SUITES.test.include.length).toBe(2);
+  });
+});
+
+// Round 48 (the round-47-stage-resources report point 4: --related over twelve engine files printed ~300 test files;
+// the round-47-combo-windows report point 6: smoke said nothing of the tests outside its own that a rule moved).
+describe("the tests that name a change", () => {
+  const before = [
+    "const helper = (x: number) => x + 1;",
+    "export function castCooldowns(a: number) { return helper(a); }",
+    "export function other() { return 1; }",
+    "export const ASSUMPTIONS = [",
+    '  { id: "combo-reset", default: "data" },',
+    '  { id: "combo-window-cooldown", default: "shut" },',
+    "] as const;",
+    "function local() { return 2; }",
+    "export { local };",
+  ].join("\n");
+
+  it("reads a module's top-level declarations, exported or not, and an array of records' elements by id", () => {
+    const d = declarations("x.ts", before);
+    expect([...d.keys()].sort()).toEqual(["ASSUMPTIONS", "castCooldowns", "combo-reset", "combo-window-cooldown", "helper", "local", "other"]);
+    expect(d.get("helper")?.exported).toBe(false);
+    expect(d.get("local")?.exported).toBe(true);
+    expect(d.get("combo-reset")?.exported).toBe(true);
+  });
+
+  it("names the exported declarations a change touches, a helper's through its exported callers, a record by its id", () => {
+    expect(changedNames("x.ts", before, before)).toEqual([]);
+    expect(changedNames("x.ts", before, before.replace("x + 1", "x + 2"))).toEqual(["castCooldowns"]);
+    expect(changedNames("x.ts", before, before.replace('default: "shut"', 'default: "open"'))).toEqual(["ASSUMPTIONS", "combo-window-cooldown"]);
+    expect(changedNames("x.ts", before, before.replace("return 2", "return 3"))).toEqual(["local"]);
+    // A new file: every exported declaration; a removed one: the names it had.
+    expect(changedNames("x.ts", "", "export const A = 1;\nconst b = 2;")).toEqual(["A"]);
+    expect(changedNames("x.ts", before, before.replace("export function other() { return 1; }\n", ""))).toEqual(["other"]);
+  });
+
+  it("matches a name as a word, an id with its hyphens", () => {
+    expect(namesWord("castCooldowns(x)", "castCooldowns")).toBe(true);
+    expect(namesWord("castCooldownsOf(x)", "castCooldowns")).toBe(false);
+    expect(namesWord('assume: { "combo-window-cooldown": "open" }', "combo-window-cooldown")).toBe(true);
+    expect(namesWord('"combo-window-cooldown-2"', "combo-window-cooldown")).toBe(false);
+  });
+
+  it("splits the related tests into the named ones and the rest, and says the suites' commands apart", () => {
+    const texts: Record<string, string> = { "tests/a.test.ts": "castCooldowns(1)", "tests/b.test.ts": "nothing", "tests/slow/c.test.ts": "other()" };
+    const r = namedSplit(Object.keys(texts), ["x.ts", "y.json"], () => before, () => before.replace("x + 1", "x + 2").replace("return 1;", "return 0;"), (t) => texts[t] ?? "");
+    expect(r).toEqual({ names: ["castCooldowns", "other"], named: ["tests/a.test.ts", "tests/slow/c.test.ts"], rest: ["tests/b.test.ts"] });
+    expect(runCommands(r.named)).toEqual(["run: npx vitest run tests/a.test.ts", "and (the logs suite): npx vitest run --config vitest.logs.config.ts tests/slow/c.test.ts"]);
+    expect(runCommands(["tests/slow/c.test.ts"], "then")).toEqual(["then (the logs suite): npx vitest run --config vitest.logs.config.ts tests/slow/c.test.ts"]);
+    expect(runCommands([])).toEqual([]);
+  });
+
+  it("smoke names the tests outside its own, and both suites for a timeline/ or assumptions.ts change", () => {
+    expect(inSmoke("tests/kit-arcane.test.ts")).toBe(true);
+    expect(inSmoke("tests/slow/search-loop-cli.test.ts")).toBe(false);
+    expect(inSmoke("tests/slow/search-loop-cli.test.ts", true)).toBe(true);
+    const o = { changed: ["packages/engine/src/timeline/actions.ts"], named: ["tests/combo-windows-log.test.ts", "tests/slow/log-cases.test.ts"], names: ["runActions"], related: { test: 298, logs: 11 }, suites: { test: 298, logs: 11 }, ran: false };
+    const lines = relatedLines(o);
+    expect(lines[0]).toBe("smoke: engine and data files changed since the merge base with main: packages/engine/src/timeline/actions.ts");
+    expect(lines[1]).toMatch(/^smoke: 2 test file\(s\) outside smoke's name a declaration they changed \(runActions\): run them before premerge/);
+    expect(lines.slice(2, 4)).toEqual(["  run: npx vitest run tests/combo-windows-log.test.ts", "  and (the logs suite): npx vitest run --config vitest.logs.config.ts tests/slow/log-cases.test.ts"]);
+    expect(lines[4]).toMatch(/^smoke: a timeline\/ file or assumptions.ts changed: 298 of 298 default-suite and 11 of 11 logs-suite/);
+    expect(relatedLines({ ...o, changed: ["packages/data/src/tables/x.ts"], named: [] })).toEqual(["smoke: engine and data files changed since the merge base with main: packages/data/src/tables/x.ts", "smoke: no test file outside smoke's names a declaration they changed (runActions)"]);
+    expect(relatedLines({ ...o, changed: [] })).toEqual([]);
   });
 });

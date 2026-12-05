@@ -368,7 +368,18 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   kit test, the loop and beam searches, the owner's rules check, the
   timeline and examples tests: what engine timing changes broke far from
   their own tests) between the change's tests and premerge; `efsim repair
-  <scenario> --write` for an example that stops playing.
+  <scenario> --write` for an example that stops playing. Since round 48
+  (the round-47-combo-windows report point 6) it also names the engine
+  and data files changed since the merge base with main, the test files
+  outside its own that name a changed declaration (`--named` runs them),
+  and for a timeline/ file or assumptions.ts that both suites are the
+  related run: a timing rule or a default reading moves tests that never
+  name it. `node scripts/test-inputs.ts --related <files>` lists the
+  named test files first (the declarations changed since `--since`,
+  default the merge base with main; a helper's through its exported
+  callers, an assumption's entry by its id), then the ones that only
+  import them; `--named` the first list alone (the round-47-stage-resources
+  report point 4).
 - **A fight against one enemy** (a stage or enemy test): `efsim examples
   --against <enemy> [--count combo]` plays every example retargeted at it
   and lists which play, their totals and casts per skill type (round 34).

@@ -8,16 +8,27 @@
 // timeline and world-clock tests, batch 4's timing tests and the examples' snapshot (a timeline that stops playing:
 // `efsim repair`). --full adds the slow loop-search CLI test (tens of seconds more).
 //
-// Usage: npm run smoke [-- --full]          (node scripts/smoke.ts; a short job under the test lock: scripts/testlock.ts)
+// Beside its own files it names the tests a change's engine and data code reaches that it doesn't run (round 48, the
+// round-47-combo-windows report point 6: smoke passed a combo-window rule, then premerge failed six files of both
+// suites that pin a window shut by its cooldown): the files changed under packages/engine/src and packages/data/src
+// since the merge base with main, the test files outside smoke's that name a changed declaration (scripts/
+// test-inputs.ts namedSplit: the command to run them, the logs suite's apart), and, for a timeline/ file or
+// assumptions.ts, that every test file reaches them through the barrels, so the default suite and the logs suite are
+// their related run (the commands, in the background, before premerge). --named runs the named files too, after its
+// own, in the same queue slot.
+//
+// Usage: npm run smoke [-- --full] [-- --named]  (node scripts/smoke.ts; a short job under the test lock: scripts/testlock.ts)
 // Last line: `EFSIM-DONE smoke pass|fail`.
 //
 // The code is fixed when it is queued (round 20, round 6's parked point 14, brought back by round 19's own report
 // point 1): a snapshot commit of the working tree (scripts/at-commit.ts snapshotCommit) in its own worktree under
 // scratch/at/, where the tests run when the lock comes, so edits meanwhile don't reach them. A clean tree runs at HEAD's.
 
+import { spawnSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { atCommit, removeAtCommit, snapshotCommit } from "./at-commit.ts";
+import { ImportGraph, mainMergeBase, namedSplit, relatedTests, runCommands, suiteFiles, textAt, treeAt } from "./test-inputs.ts";
 import { runLockedAsync } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
 
@@ -35,8 +46,52 @@ export const SMOKE_FILES = [
 ] as const;
 export const SMOKE_SLOW = ["tests/slow/search-loop-cli.test.ts"] as const;
 
+/** Whether smoke runs a test file (SMOKE_FILES' entries are prefixes; --full adds SMOKE_SLOW). */
+export const inSmoke = (test: string, full = false) => SMOKE_FILES.some((p) => test.startsWith(p)) || (full && (SMOKE_SLOW as readonly string[]).includes(test));
+
+/** The source folders whose change names related tests: the engine's and the data package's code. */
+const SOURCE = ["packages/engine/src", "packages/data/src"];
+
+/**
+ * What smoke says beside its own files (round 48): the changed engine and data files, the tests outside smoke that
+ * name a changed declaration (with the commands), and for a timeline/ file or assumptions.ts that every test file
+ * reaches them (both suites the related run). Nothing when no such file changed.
+ */
+export function relatedLines(o: { readonly changed: readonly string[]; readonly named: readonly string[]; readonly names: readonly string[]; readonly related: { readonly test: number; readonly logs: number }; readonly suites: { readonly test: number; readonly logs: number }; readonly ran: boolean }): string[] {
+  if (!o.changed.length) return [];
+  const out = [`smoke: engine and data files changed since the merge base with main: ${o.changed.join(", ")}`];
+  if (o.named.length) {
+    out.push(`smoke: ${o.named.length} test file(s) outside smoke's name a declaration they changed (${o.names.slice(0, 8).join(", ")}${o.names.length > 8 ? ", …" : ""})${o.ran ? ": run above (--named)" : ": run them before premerge (or smoke --named)"}:`);
+    if (!o.ran) out.push(...runCommands(o.named).map((l) => `  ${l}`));
+  } else out.push(`smoke: no test file outside smoke's names a declaration they changed${o.names.length ? ` (${o.names.slice(0, 8).join(", ")})` : ""}`);
+  if (o.changed.some((f) => f.startsWith("packages/engine/src/timeline/") || f === "packages/engine/src/assumptions.ts")) {
+    out.push(`smoke: a timeline/ file or assumptions.ts changed: ${o.related.test} of ${o.suites.test} default-suite and ${o.related.logs} of ${o.suites.logs} logs-suite test files reach it through the barrels, and a timing rule or a default reading can move any of them without naming it (round 47: six files pinned a combo window shut by its cooldown); before premerge, in the background: npx vitest run --reporter=default --reporter=./scripts/vitest-progress.ts, then npx vitest run --config vitest.logs.config.ts`);
+  }
+  return out;
+}
+
+/** relatedLines' facts at the snapshot `commit`: the source files changed since main's merge base, and the tests they reach. */
+export function relatedFacts(commit: string, full: boolean, base = mainMergeBase()): Omit<Parameters<typeof relatedLines>[0], "ran"> {
+  const diff = spawnSync("git", ["diff", "--name-only", base, commit, "--", ...SOURCE], { cwd: ROOT, encoding: "utf8" });
+  const changed = (diff.stdout ?? "").split("\n").filter((f) => f.endsWith(".ts"));
+  if (!changed.length) return { changed, named: [], names: [], related: { test: 0, logs: 0 }, suites: { test: 0, logs: 0 } };
+  const tree = treeAt(commit);
+  const tests = suiteFiles(tree);
+  const related = relatedTests(new ImportGraph(tree), tests, changed);
+  const split = namedSplit(related, changed, (f) => textAt(base, f), (f) => textAt(commit, f), (t) => tree.text(t));
+  const slow = (t: string) => t.startsWith("tests/slow/");
+  return {
+    changed,
+    named: split.named.filter((t) => !inSmoke(t, full)),
+    names: split.names,
+    related: { test: related.filter((t) => !slow(t)).length, logs: related.filter(slow).length },
+    suites: { test: tests.filter((t) => !slow(t)).length, logs: tests.filter(slow).length },
+  };
+}
+
 async function main(argv: string[]): Promise<number> {
   const full = argv.includes("--full");
+  const withNamed = argv.includes("--named");
   const reporters = process.stdout.isTTY ? [] : ["--reporter=default", "--reporter=./scripts/vitest-progress.ts"];
   // The progress reporter's `EFSIM-DONE vitest …` line stays out of smoke's output: its last EFSIM-DONE line is its own.
   process.env["EFSIM_PROGRESS_DONE"] = "0";
@@ -47,8 +102,23 @@ async function main(argv: string[]): Promise<number> {
   process.stdout.write(`smoke: the code is fixed at queue time (${snap.dirty ? `a snapshot ${snap.commit.slice(0, 9)} of the working tree` : `HEAD ${snap.commit.slice(0, 9)}, the tree clean`}, in ${cwd}): keep editing while it waits\n`);
   let status = await runLockedAsync(["npx", "vitest", "run", ...reporters, ...SMOKE_FILES], { kind: "short", who: "smoke", done: "smoke", cwd });
   if (full && status === 0) status = await runLockedAsync(["npx", "vitest", "run", "--config", "vitest.logs.config.ts", ...reporters, ...SMOKE_SLOW], { kind: "short", who: "smoke", done: "smoke", cwd });
+  // The tests outside smoke's that name what the change's engine and data code changed (round 48).
+  let related: string[];
+  try {
+    const facts = relatedFacts(snap.commit, full);
+    if (withNamed && status === 0 && facts.named.length) {
+      const fast = facts.named.filter((t) => !t.startsWith("tests/slow/"));
+      const slow = facts.named.filter((t) => t.startsWith("tests/slow/"));
+      if (fast.length) status = await runLockedAsync(["npx", "vitest", "run", ...reporters, ...fast], { kind: "short", who: "smoke", done: "smoke", cwd });
+      if (slow.length && status === 0) status = await runLockedAsync(["npx", "vitest", "run", "--config", "vitest.logs.config.ts", ...reporters, ...slow], { kind: "short", who: "smoke", done: "smoke", cwd });
+    }
+    related = relatedLines({ ...facts, ran: withNamed });
+  } catch (e) {
+    related = [`smoke: the related tests couldn't be read (${e instanceof Error ? e.message.split("\n")[0] : String(e)}): node scripts/test-inputs.ts --related <changed files>`];
+  }
   // A snapshot's own worktree goes after the run (as measure's); HEAD's stays for the next one.
   if (snap.dirty) removeAtCommit(cwd);
+  for (const l of related) process.stdout.write(l + "\n");
   process.stdout.write(`smoke: ${status === 0 ? "passed" : "FAILED"} in ${((performance.now() - start) / 1000).toFixed(0)} s${status === 0 ? "; premerge (node scripts/premerge.ts) before merging" : ": a timing change? see each failure (kit tests pin expiries; examples: efsim repair)"}\n`);
   process.stdout.write(`EFSIM-DONE smoke ${status === 0 ? "pass" : "fail"}\n`);
   return status;

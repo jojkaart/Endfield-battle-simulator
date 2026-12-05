@@ -30,9 +30,16 @@
 // pieces, git history, the environment) is why --no-reuse exists; the default suite's isolate: false shares only the
 // frozen game data between files.
 //
-// Usage: node scripts/test-inputs.ts --related <file…> [--at <ref>] [--files-only]
+// Usage: node scripts/test-inputs.ts --related <file…> [--at <ref>] [--since <ref>] [--named] [--files-only]
 //          the test files (both suites) whose closure reaches one of the files (name by name: a narrower `vitest
-//          related`), with the count `vitest related` would take (barrels as whole files); then the command to run them
+//          related`), with the count `vitest related` would take (barrels as whole files); then the command to run them.
+//          Those that name a changed declaration of the files come first, "named" (round 48, the
+//          round-47-stage-resources report point 4: --related over twelve engine files printed about 300 test files,
+//          every one through the barrels, and the agent ran the eleven that named the changed functions by hand): the
+//          top-level declarations whose text differs from --since's (default: the merge base with main), an unexported
+//          one through the exported declarations of its file that mention it, and the ids of an array of records
+//          whose element changed (an assumption's entry in assumptions.ts), each searched as a word in the test
+//          files; the rest "imports only". --named prints the named ones alone (`npm run smoke` prints them too)
 //        node scripts/test-inputs.ts --changed <refA> <refB> [--suite test|logs]
 //          the test files whose key differs between two commits (what premerge at refB runs again after a pass at
 //          refA), with the reasons by kind (closure, shared, folder)
@@ -450,6 +457,107 @@ export function recordFilePasses(file: string | undefined, passes: readonly File
   }
 }
 
+/**
+ * A module's top-level declarations by name: their text, whether exported, and the identifiers they use (comments and
+ * strings aside); an array of records' elements by their `id` string.
+ */
+export function declarations(path: string, text: string): Map<string, { readonly text: string; readonly exported: boolean; readonly refs: ReadonlySet<string> }> {
+  const src = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
+  const out = new Map<string, { text: string; exported: boolean; refs: Set<string> }>();
+  const refsOf = (n: ts.Node, into = new Set<string>()): Set<string> => {
+    if (ts.isIdentifier(n)) into.add(n.text);
+    n.forEachChild((c) => void refsOf(c, into));
+    return into;
+  };
+  const named = new Set<string>();
+  const isExported = (n: ts.Node) => (ts.canHaveModifiers(n) ? ts.getModifiers(n) : undefined)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) === true;
+  const unwrap = (e: ts.Expression): ts.Expression => (ts.isAsExpression(e) || ts.isSatisfiesExpression(e) || ts.isParenthesizedExpression(e) ? unwrap(e.expression) : e);
+  for (const s of src.statements) {
+    if (ts.isExportDeclaration(s) && !s.moduleSpecifier && s.exportClause && ts.isNamedExports(s.exportClause)) for (const e of s.exportClause.elements) named.add((e.propertyName ?? e.name).text);
+    if ((ts.isFunctionDeclaration(s) || ts.isClassDeclaration(s) || ts.isInterfaceDeclaration(s) || ts.isTypeAliasDeclaration(s) || ts.isEnumDeclaration(s)) && s.name) {
+      const was = out.get(s.name.text);
+      out.set(s.name.text, { text: (was ? was.text + "\n" : "") + s.getText(src), exported: isExported(s) || was?.exported === true, refs: refsOf(s, was?.refs) });
+    }
+    if (ts.isVariableStatement(s)) {
+      for (const d of s.declarationList.declarations) {
+        if (!ts.isIdentifier(d.name)) continue;
+        out.set(d.name.text, { text: d.getText(src), exported: isExported(s), refs: refsOf(d) });
+        const init = d.initializer ? unwrap(d.initializer) : undefined;
+        if (!init || !ts.isArrayLiteralExpression(init)) continue;
+        for (const el of init.elements) {
+          if (!ts.isObjectLiteralExpression(el)) continue;
+          const id = el.properties.find((p): p is ts.PropertyAssignment => ts.isPropertyAssignment(p) && ts.isIdentifier(p.name) && p.name.text === "id");
+          if (id && ts.isStringLiteral(id.initializer)) out.set(id.initializer.text, { text: el.getText(src), exported: isExported(s), refs: refsOf(el) });
+        }
+      }
+    }
+  }
+  for (const n of named) {
+    const d = out.get(n);
+    if (d) out.set(n, { ...d, exported: true });
+  }
+  return out;
+}
+
+/** Whether `name` occurs in `text` as a word (an id's hyphens inside it). */
+export function namesWord(text: string, name: string): boolean {
+  return new RegExp(`(?<![\\w$-])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w$-])`).test(text);
+}
+
+/**
+ * The exported names a change to a module touches: the top-level declarations whose text differs between `before`
+ * and `after` (or that one side lacks), an array of records' changed elements by id, and for a changed unexported
+ * declaration every exported declaration of the module that mentions it (to a fixpoint), so a helper's change names
+ * its exported callers.
+ */
+export function changedNames(path: string, before: string, after: string): string[] {
+  const [a, b] = [declarations(path, before), declarations(path, after)];
+  const changed = new Set([...new Set([...a.keys(), ...b.keys()])].filter((n) => a.get(n)?.text !== b.get(n)?.text));
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const [n, d] of b) {
+      if (changed.has(n) || ![...changed].some((c) => !(b.get(c)?.exported ?? a.get(c)?.exported) && d.refs.has(c))) continue;
+      changed.add(n);
+      grew = true;
+    }
+  }
+  return [...changed].filter((n) => b.get(n)?.exported ?? a.get(n)?.exported).sort();
+}
+
+/** Of `tests`, those whose text names one of `names` as a word. */
+export function namingTests(tests: readonly string[], names: readonly string[], textOf: (test: string) => string): string[] {
+  return names.length ? tests.filter((t) => names.some((n) => namesWord(textOf(t), n))) : [];
+}
+
+/**
+ * --related's split (round 48): the related test files that name a changed exported declaration of `files` since
+ * `since` (the files' text then, "" where new) against `now` (their text in the tree read), and the names.
+ */
+export function namedSplit(related: readonly string[], files: readonly string[], since: (f: string) => string, now: (f: string) => string, textOf: (test: string) => string): { readonly names: readonly string[]; readonly named: readonly string[]; readonly rest: readonly string[] } {
+  const names = [...new Set(files.filter((f) => f.endsWith(".ts")).flatMap((f) => changedNames(f, since(f), now(f))))].sort();
+  const named = namingTests(related, names, textOf);
+  return { names, named, rest: related.filter((t) => !named.includes(t)) };
+}
+
+/** The commands that run test files, the default suite's and the logs suite's apart. */
+export function runCommands(tests: readonly string[], lead = "run"): string[] {
+  const fast = tests.filter((t) => !t.startsWith("tests/slow/"));
+  const slow = tests.filter((t) => t.startsWith("tests/slow/"));
+  return [...(fast.length ? [`${lead}: npx vitest run ${fast.join(" ")}`] : []), ...(slow.length ? [`${fast.length ? "and " : `${lead} `}(the logs suite): npx vitest run --config vitest.logs.config.ts ${slow.join(" ")}`] : [])];
+}
+
+/** The merge base of HEAD with main in `cwd` (HEAD itself on main or without one). */
+export function mainMergeBase(cwd = ROOT): string {
+  const r = spawnSync("git", ["merge-base", "HEAD", "main"], { cwd, encoding: "utf8" });
+  return r.status === 0 && r.stdout.trim() ? r.stdout.trim() : git(["rev-parse", "HEAD"], cwd).trim();
+}
+
+/** A file's text at a commit, "" where it has none. */
+export function textAt(ref: string, file: string, cwd = ROOT): string {
+  const r = spawnSync("git", ["show", `${ref}:${file}`], { cwd, encoding: "utf8", maxBuffer: 64 << 20 });
+  return r.status === 0 ? r.stdout : "";
+}
+
 /** The test files whose closure reaches one of `changed` (name by name, or barrels whole). */
 export function relatedTests(graph: ImportGraph, tests: readonly string[], changed: readonly string[], named = true, scans: ReadonlyMap<string, readonly string[]> = SOURCE_SCANS): string[] {
   const set = new Set(changed);
@@ -536,23 +644,34 @@ function main(argv: readonly string[]): number {
   const suite = opt("suite") as SuiteName | undefined;
   if (suite !== undefined && !(suite in SUITES)) throw new Error("--suite takes test or logs");
   if (argv.includes("--related")) {
-    const files = argv.slice(argv.indexOf("--related") + 1).filter((a) => !a.startsWith("--") && a !== opt("at"));
+    const files = argv.slice(argv.indexOf("--related") + 1).filter((a) => !a.startsWith("--") && a !== opt("at") && a !== opt("since") && a !== opt("suite"));
     if (!files.length) throw new Error("--related takes the changed files (paths from the repository's root)");
-    const tree = treeAt(opt("at") ?? "HEAD");
+    const at = opt("at");
+    const tree = treeAt(at ?? "HEAD");
     const graph = new ImportGraph(tree);
     const tests = suiteFiles(tree, suite);
-    const named = relatedTests(graph, tests, files);
+    const related = relatedTests(graph, tests, files);
     // As `vitest related` reads them: barrels whole, no source scan (it follows imports only).
     const whole = relatedTests(graph, tests, files, false, new Map());
+    // The tests that name a changed declaration (the tree's text: --at's commit, else the working tree as it is).
+    const since = opt("since") ?? mainMergeBase();
+    const disk = (f: string) => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f), "utf8") : "");
+    const now = at !== undefined ? (f: string) => textAt(at, f) : disk;
+    const split = namedSplit(related, files, (f) => textAt(since, f), now, at !== undefined ? (t) => tree.text(t) : disk);
+    const onlyNamed = argv.includes("--named");
     if (argv.includes("--files-only")) {
-      process.stdout.write(named.join("\n") + (named.length ? "\n" : ""));
+      const list = onlyNamed ? split.named : [...split.named, ...split.rest];
+      process.stdout.write(list.join("\n") + (list.length ? "\n" : ""));
       return 0;
     }
-    process.stdout.write(`${named.length} of ${tests.length} test files reach ${files.join(", ")} name by name or scan it as text (${whole.length} by imports with the barrels as whole files, as \`vitest related\` reads them):\n${named.map((t) => `  ${t}${SOURCE_SCANS.has(t) && files.some((f) => underScan(f, SOURCE_SCANS.get(t) ?? [])) ? " (scans it)" : ""}`).join("\n")}\n`);
-    const fast = named.filter((t) => !t.startsWith("tests/slow/"));
-    if (fast.length) process.stdout.write(`run: npx vitest run ${fast.join(" ")}\n`);
-    const slow = named.filter((t) => t.startsWith("tests/slow/"));
-    if (slow.length) process.stdout.write(`and (the logs suite): npx vitest run --config vitest.logs.config.ts ${slow.join(" ")}\n`);
+    const scans = (t: string) => (SOURCE_SCANS.has(t) && files.some((f) => underScan(f, SOURCE_SCANS.get(t) ?? [])) ? " (scans it)" : "");
+    const sinceLabel = since.slice(0, 9);
+    const namesText = split.names.length ? `${split.names.slice(0, 12).join(", ")}${split.names.length > 12 ? `, … ${split.names.length - 12} more` : ""}` : "none";
+    process.stdout.write(`${related.length} of ${tests.length} test files reach ${files.join(", ")} name by name or scan it as text (${whole.length} by imports with the barrels as whole files, as \`vitest related\` reads them)\n`);
+    process.stdout.write(`named: ${split.named.length} of them name a declaration changed since ${sinceLabel} (${namesText}):\n${split.named.map((t) => `  ${t}${scans(t)}`).join("\n")}${split.named.length ? "\n" : ""}`);
+    if (!onlyNamed) process.stdout.write(`imports only: ${split.rest.length}:\n${split.rest.map((t) => `  ${t}${scans(t)}`).join("\n")}${split.rest.length ? "\n" : ""}`);
+    for (const l of runCommands(split.named, "run the named first")) process.stdout.write(l + "\n");
+    if (!onlyNamed) for (const l of runCommands(split.rest, split.named.length ? "then the rest" : "run")) process.stdout.write(l + "\n");
     return 0;
   }
   if (argv.includes("--changed")) {
