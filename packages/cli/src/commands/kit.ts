@@ -72,7 +72,7 @@ function hitLine(h: KitHit, indent = "      "): string {
     ...(h.poise !== undefined ? [`poise ${JSON.stringify(h.poise)}${h.poiseControlledOnly ? " (controlled only)" : ""}`] : []),
     ...(h.enemyDelay !== undefined ? [`lands ${h.enemyDelay} frames after (enemyDelay)`] : []),
     ...(h.detached ? ["detached"] : []),
-    ...(h.world ? ["on the world's clock"] : []),
+    ...(h.world ? ["on the world's clock (an entity's ticks: a `hit` trigger on its skill fires on each)"] : []),
     ...(h.finalStrike ? ["final strike"] : []),
     ...(h.if !== undefined ? [`if ${pred(h.if)}`] : []),
     ...(h.applies?.length ? [`applies ${h.applies.map(application).join(", ")}`] : []),
@@ -116,9 +116,25 @@ function actionLines(actions: readonly TriggerAction[], indent: string): string[
 }
 
 /** A trigger: its event and settings on one line, its cooldown's clock and the game's mechanism behind it, then its actions. */
-function triggerLines(t: KitTrigger): string[] {
+function triggerLines(t: KitTrigger, kit?: OperatorKit): string[] {
   const settings = fields(t, ["id", "on", "do", "label", "note", "notes", "cooldownFrom"]);
-  return [`  ${t.id}: on ${JSON.stringify(t.on)}${settings ? `; ${settings}` : ""}${t.if !== undefined ? `; if ${pred(t.if)}` : ""}`, ...cooldownLines(t), ...actionLines(t.do, "      ")];
+  return [`  ${t.id}: on ${JSON.stringify(t.on)}${settings ? `; ${settings}` : ""}${t.if !== undefined ? `; if ${pred(t.if)}` : ""}`, ...(kit ? hitTriggerLines(t, kit) : []), ...cooldownLines(t), ...actionLines(t.do, "      ")];
+}
+
+/**
+ * The hits of a `hit` trigger's skills that an entity or a field deals on the world's clock (KitHit.world: a field's
+ * ticks), which fire it too, a hit's skill being its cast's whatever dealt it: a line per such skill, its hits with their
+ * counts. Round 50 (the round-49-combo-gates report point 2: an end put on Typhoeus's combo hits fired on its Barrage
+ * Array's 18 ticks, and took three replays to find).
+ */
+export function hitTriggerLines(t: KitTrigger, kit: OperatorKit): string[] {
+  if (t.on.event !== "hit" || !t.on.skills?.length) return [];
+  return t.on.skills.flatMap((id) => {
+    const s = kit.skills.find((x) => x.skillId === id);
+    if (!s?.hits.some((h) => h.world)) return [];
+    const words = s.hits.map((h) => `${h.id}${(h.frames?.length ?? 1) > 1 ? ` ×${h.frames?.length}` : ""}${h.world ? " (an entity's ticks, on the world's clock)" : ""}`);
+    return [`      fires on every hit of ${id}, its entity's ticks too: ${words.join(", ")} (once per cast: a cast trigger with a delay)`];
+  });
 }
 
 /** The game's mechanisms (cooldown-clock report point 3, KitTrigger.cooldownFrom) a timer's kind names. */
@@ -222,7 +238,7 @@ export function kitView(data: GameData, operator: string, skill?: RegExp, levels
   // A weapon's or gear set's kit by its id (wpn_…, suit_…): its buffs and triggers (cooldown-clock report point 3:
   // Swordmancer's CD timer is a gear set's).
   const equipment = data.kits.equipment[operator];
-  if (equipment) return [`${operator}: the compiled equipment kit`, "Buffs:", ...equipment.buffs.map(buffLine), "Triggers:", ...equipment.triggers.flatMap(triggerLines)].join("\n");
+  if (equipment) return [`${operator}: the compiled equipment kit`, "Buffs:", ...equipment.buffs.map(buffLine), "Triggers:", ...equipment.triggers.flatMap((t) => triggerLines(t))].join("\n");
   const id = operatorNamed(data, operator);
   const kit: OperatorKit | undefined = data.kits.operators[id];
   if (!kit) throw new Error(`${id}: no kit`);
@@ -230,7 +246,7 @@ export function kitView(data: GameData, operator: string, skill?: RegExp, levels
   const out = [`${data.operators[id]?.name ?? id} (${id}): the compiled kit (frames at ${FPS} a second; a hit's frames are its landings' in its cast; timing from SkillData)`, "Skills:", ...skills.flatMap((s) => skillLines(data, id, s, kit, levels))];
   if (!skill) {
     out.push("Buffs:", ...kit.buffs.map(buffLine));
-    out.push("Triggers:", ...kit.triggers.flatMap(triggerLines));
+    out.push("Triggers:", ...kit.triggers.flatMap((t) => triggerLines(t, kit)));
   }
   return out.join("\n");
 }
