@@ -200,7 +200,9 @@ describe("the rule driver with hovers and dives (Typhoeus)", () => {
         { when: grounded, do: { operator: "Typhoeus", cast: "dive" } },
       ],
     });
-    const fight60 = { ...sc, durationFrames: 60 * 30 };
+    // Under combo-window-cooldown `shut`: with the default since round 47 (`trigger`: more combo windows) these rules
+    // play no dive in 60 s, and the test is about the dive.
+    const fight60 = { ...sc, durationFrames: 60 * 30, options: { ...sc.options, assume: { ...sc.options?.assume, "combo-window-cooldown": "shut" } } };
     const r = playRules(data, fight60, l, { seed: 1 });
     expect(r.rotation.some((a) => a.skill === "chr_0034_typhoea_plunging_attack_end")).toBe(true);
     expect(r.rotation.some((a) => a.skill.startsWith("chr_0034_typhoea_floating_attack"))).toBe(true);

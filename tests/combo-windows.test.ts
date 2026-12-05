@@ -34,13 +34,21 @@ describe("an operator's combo windows and cooldowns in the replay", () => {
     expect(text).toContain("WINDOW combo_skill pressed at 11.40 s: its window open, count 1; opened 5 frames before the press by natural infliction (a corrosion reaction there consumed cryst infliction, its own element natural)");
   });
 
-  it("3f78's Arcane combo at 19.30 s: the event the cooldown kept out, the press 0.83 s early (a live lead: fails when it is fixed)", () => {
-    // docs/open-problems.md "Combo windows" (3f78 19.30 s): when a fix moves this cast, take another early one from
+  it("3f78's Arcane combo at 19.30 s: the window the 19.17 s event opened in the cooldown, the press 0.83 s early (a live lead: fails when it is fixed)", () => {
+    // docs/open-problems.md "Combo windows" (3f78 19.30 s): the window is open since round 47 (combo-window-cooldown
+    // `trigger`); the cooldown's 0.83 s is the lead. When a fix moves this cast, take another early one from
     // `zmdlogs decisions --all` (COOLDOWN lines) or scripts/probes/placement/combo-cooldowns.ts.
-    expect(lines).toContain("WINDOW Arcane: an event at 19.17 s (natural infliction) kept shut by the cooldown (combo_skill ready at 20.13 s)");
-    expect(lines).toContainEqual(expect.stringMatching(/^WINDOW combo_skill pressed at 19\.30 s: its window shut at the press .*; 0\.83 s before its cooldown \(COOLDOWN\)$/));
+    expect(lines).toContainEqual(expect.stringMatching(/^WINDOW Arcane: opened at 19\.17 s \(count 1, natural infliction, until 25\.17 s\)/));
+    expect(lines).toContainEqual(expect.stringMatching(/^WINDOW combo_skill pressed at 19\.30 s: its window open, count 1; .*0\.83 s before its cooldown \(COOLDOWN\)$/));
     const early = replay.made.filter((m) => m.early && m.cast.kind === "combo" && Math.abs(m.cast.start - 19300) < 300);
     expect(early.map((m) => [m.cast.operator, m.early ? m.early.readyAt - m.frame : null, m.early?.last])).toEqual([[ARCANE, 25, { frame: 64, cooldownFrames: 540 }]]);
+  });
+
+  it("under combo-window-cooldown `shut`, names the 19.17 s event the cooldown kept out and the press inside a shut window", () => {
+    const shut = logBuffReplay(data, fx, { assume: { "combo-window-cooldown": "shut" }, trace: [`window:${ARCANE}`] }).replay;
+    const text = windowLines(data, shut, ARCANE, [`${ARCANE}_combo_skill`]).map((l) => l.text);
+    expect(text).toContain("WINDOW Arcane: an event at 19.17 s (natural infliction) kept shut by the cooldown (combo_skill ready at 20.13 s)");
+    expect(text).toContainEqual(expect.stringMatching(/^WINDOW combo_skill pressed at 19\.30 s: its window shut at the press .*; 0\.83 s before its cooldown \(COOLDOWN\)$/));
   });
 
   // Round 36 of the friction rounds (the round-38-window-element report point 1): each press as a record
