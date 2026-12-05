@@ -1425,16 +1425,23 @@ export interface TotalsLeaveOut {
   readonly reason: string;
   readonly from: number;
   readonly to: number;
+  /**
+   * A leave-out of single landings, not of a stretch (round 49: totals-whiffs `left-out`, onesided.ts whiffsLeftOut,
+   * reason `whiff`): fightTotals picks its landings from the replay-only rows; `from` > `to`, no frame of its own.
+   */
+  readonly perHit?: true;
 }
 
 /**
  * The run's damage-only leave-outs (TotalsLeaveOut), one producer per reading: fight-opening `damage` (the frames before
- * the log's first hit, as `absent` but the replay's enemy there). A later producer (a per-hit whiff, a cast tail) adds
- * its own reason here; fightTotals is the one consumer.
+ * the log's first hit, as `absent` but the replay's enemy there) and totals-whiffs `left-out` (per hit: the replay-only
+ * landings whose own effects the log lacks, onesided.ts whiffsLeftOut). A later producer (a cast tail) adds its own
+ * reason here; fightTotals is the one consumer.
  */
 export function totalsLeaveOuts(fx: Pick<LogFixture, "hits">, assume: Readonly<Record<string, string>> | undefined): TotalsLeaveOut[] {
   const opening = readingOf(assume, "fight-opening") === "damage" ? openingSpan(fx) : null;
-  return opening ? [{ reason: "opening", ...opening }] : [];
+  const whiffs = readingOf(assume, "totals-whiffs") === "left-out";
+  return [...(opening ? [{ reason: "opening", ...opening }] : []), ...(whiffs ? [{ reason: "whiff", from: 0, to: -1, perHit: true as const }] : [])];
 }
 
 /** Whether a reading of engine assumption enemy-away leaves the away stretches' landings out of the totals. */
