@@ -205,7 +205,9 @@ tests`, and `related` once before premerge; a changed default reading,
 an assumptions.ts `default`, moves view tests that read a fixture's
 replay: `npx vitest related --run packages/engine/src/assumptions.ts`
 before premerge, round 38's tests/world-clock.test.ts; `node
-scripts/test-inputs.ts --related <files>` is a narrower related, name by
+scripts/test-inputs.ts --related <files>` is a narrower related (the
+test files naming a changed declaration first, `--named` those alone
+with their commands), name by
 name through the barrels, the source-scan tests (fixture-data,
 assumption-readers, doc-links) by the trees they scan, and `--changed
 <a> <b>` names the test files
@@ -226,7 +228,10 @@ a log-only correction takes a kit buff of its own)).
 After a
 change to the engine's timing rules (packages/engine/src/timeline/, kit
 timing): `npm run smoke` (under 2 min: kit tests, loop searches, the
-owner's rules check, the examples) before premerge; an example that stops
+owner's rules check, the examples; it prints the test files outside its
+own that name what the change touched, `--named` runs them, and says
+when a timeline/ or assumptions.ts change reaches the whole suite)
+before premerge; an example that stops
 playing: `npm run -s efsim -- repair examples/<file> --write`
 (`--against <ref>`: each moved step at its start at <ref> first,
 through scripts/probes/timing/step-starts.ts and at-commit; `simulate`
@@ -293,7 +298,9 @@ says whether to bump ANSWER_FORMAT (an answer computed differently) or
 the kinds' JOB_FORMATS that module decides, or neither (a new describing
 extra); scripts/measure-format.ts WORKER_FILES, `node
 scripts/answer-cache.ts --worker-blob --write` sets the blobs, the bump
-left to you) skips the lock too,
+left to you; `node scripts/identity.ts --base <ref> --worker` runs every
+job kind at both trees' workers on the verified logs: a move of the
+worker answers the same) skips the lock too,
 and a base measured before costs nothing (`--fresh` measures again); a
 `--variant-patch` of kit files only replays the logs with that kit, and a
 `--variant` of readings alone only the logs whose plain run read one of
@@ -719,8 +726,9 @@ scripts/fetch-data.ts --types`); a stage round that imports a new boss
 asks for its `buff_eny_<template>_*` glob too. A worktree that adds a
 tables.json glob fetches it with `node scripts/fetch-data.ts --union`
 (main's and the worktree's lists, into the main checkout's data); the
-main checkout's next plain fetch drops it until the merge, after which
-the main checkout runs `node scripts/fetch-data.ts`. Before
+main checkout's plain fetch keeps every live worktree's added globs (it
+says which; `--prune` drops them), and after the merge the main
+checkout runs `node scripts/fetch-data.ts`. Before
 merging a branch into `main`, run `node scripts/premerge.ts`
 (`scripts/premerge.sh` is the same: one exec of it): about 15–20 min
 (more under load and the lock's queue), so run it in the background with a
@@ -806,7 +814,9 @@ complex to verify"):
   and linted and answers `--help` from its header before any work
   (tests/script-help.test.ts).
 - Long runs: start them with the Bash tool's background mode (never `&` or
-  `nohup`: such a job can't be stopped, and `pkill` is off limits), with
+  `nohup`: such a job can't be stopped, and `pkill` is off limits; the
+  bash guard refuses a foreground zmdlogs view that takes the lock,
+  `--all` or more than ten fixtures, naming the background form), with
   progress to a new file per run, then wait with Monitor on
   `until grep -q '^EFSIM-DONE <job> ' scratch/x.log; do sleep 15; done`
   with the job's own name (snapshots, premerge, measure, verify-at end with
