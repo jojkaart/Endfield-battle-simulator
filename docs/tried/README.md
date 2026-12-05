@@ -252,3 +252,7 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-04-detached-hit-keeps-jump.diff](2026-12-04-detached-hit-keeps-jump.diff): round 43 (time gates): a
   detached hit launched before a kit jump doesn't drop it (replayCast's JUMPDROP check); development unchanged
   (f879's Laevatain lock only), hold-out 1 worse (plain 75.9 → 75.7%).
+- [2026-12-05-revival-level-answer-at-return.diff](2026-12-05-revival-level-answer-at-return.diff): round 47 (stage
+  events): the Si boss's level answer (SP set to its start) at the boss's return instead of the frame after its life's
+  end; no verdict moved, SP short development 4 / 4 / 65 → 7 / 9 / 250 (3f78, 4a64, a9d7), earlier +2 logs (3aa6,
+  d774), hold-out level: the team's presses inside the stretch put the cutscene's exit early.
