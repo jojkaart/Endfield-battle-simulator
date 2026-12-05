@@ -2,13 +2,15 @@
 // the round-43-time-gates report point 3; scripts/measured-records.ts): the worker keeps them from the check it made
 // anyway, and `zmdlogs resources`, `zmdlogs gates` and the bias probe read them instead of replaying. They are only
 // worth reading if they are what the view would compute itself, and never a hold-out's.
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import * as engine from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import * as logs from "@efsim/logs";
-import { biasPct, gateRows, readDevFixture, resourceRecord, snapshotEntry } from "@efsim/logs";
-import type { AnswerCache } from "../scripts/answer-cache.ts";
+import { biasPct, gateRows, gateWindowTrace, keptFromCache, readDevFixture, resourceRecord, snapshotEntry } from "@efsim/logs";
+import { commitBlobs, type AnswerCache } from "../scripts/answer-cache.ts";
 import { fixtureKey, keptLine, keptRecords, recordsOf, recordsWanted } from "../scripts/measured-records.ts";
 import { ROOT } from "./logverdicts.ts";
 
@@ -32,6 +34,22 @@ describe("measure's view records", () => {
       expect(row, k).toBeDefined();
       expect(Math.round((biasPct(row?.all ?? { counted: 0, logged: 0, hits: 0 }) ?? NaN) * 10) / 10).toBe(v);
     }
+  });
+
+  // Round 46 (the round-44-tools report point 2): the worker's check traces the team's combo windows (gateWindowTrace),
+  // so the gates view's windows are kept too, the same as its own traced replay's, and the entry unchanged.
+  it("keep the combo windows from a check traced for them, the entry as the plain check's (40d9)", () => {
+    const fx = readDevFixture("40d9");
+    const plain = snapshotEntry(data, fx, {});
+    const traced = snapshotEntry(data, fx, { trace: gateWindowTrace(fx) });
+    expect(traced.entry).toEqual(plain.entry);
+    const short = logs.shortId(fx.id);
+    const records = recordsOf({ logs, engine }, data, fx, traced, undefined, { traced: true });
+    const view = gateRows(data, short, fx, { windows: true });
+    expect(records.gateWindows).toEqual(view.windows);
+    expect(records.gateWindows?.length).toBeGreaterThan(0);
+    expect(records.gates).toEqual(view.rows);
+    expect(recordsOf({ logs, engine }, data, fx, plain).gateWindows).toBeUndefined();
   });
 
   it("are kept for a development log only, never a hold-out's (the worker's recordsWanted)", () => {
@@ -68,5 +86,27 @@ describe("measure's view records", () => {
     expect(asked).toHaveLength(4);
     expect(keptLine("resources", 2, 2)).toMatch(/every log's records \(2\)/);
     expect(keptLine("resources", 0, 3)).toMatch(/0 of 3 .* 3 replayed .*npm run measure/);
+    expect(keptLine("gates", 2, 3, "85b8119")).toMatch(/at 85b8119's code \(--kept-from\), 2 of 3 logs; 1 left out, .*--at 85b8119.*; nothing replayed$/);
+  });
+
+  // Round 46 (the round-45-time-gates report point 1): another commit's kept records, keyed from git alone the way a
+  // measure --at <ref> keyed them (the commit's code key and its fixtures' content).
+  it("are read at another commit's code with `from` (its code key and its fixtures' blobs)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "kept-from-"));
+    const was = process.env["EFSIM_CACHE_DIR"];
+    process.env["EFSIM_CACHE_DIR"] = dir;
+    try {
+      const [key] = [...commitBlobs("HEAD", ["fixtures/pending"]).keys()].map((k) => k.replace(/^fixtures\//, ""));
+      const f = join(ROOT, "fixtures", key as string);
+      expect(keptRecords("resources", [f], {}, { from: "HEAD" }).missing).toEqual([f]);
+      // What a measure --at HEAD would have kept: the answer under HEAD's code key and the fixture's content there.
+      keptFromCache("HEAD", {})?.put({ key: key as string, what: "entry" }, { key, records: { resources: { log: "kept" } } });
+      expect([...keptRecords("resources", [f], {}, { from: "HEAD" }).kept.values()]).toEqual([{ log: "kept" }]);
+      expect(keptRecords("resources", [f], { "a-b": "c" }, { from: "HEAD" }).kept.size).toBe(0);
+    } finally {
+      if (was === undefined) delete process.env["EFSIM_CACHE_DIR"];
+      else process.env["EFSIM_CACHE_DIR"] = was;
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

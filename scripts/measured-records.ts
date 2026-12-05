@@ -5,24 +5,26 @@
 // measure's worker (scripts/measure-jobs/entry.ts) writes each development log's records into its entry answer
 // (MeasureAnswer.records, a describing extra: WORKER_EXTRAS `records`), from the check it made anyway (recordsOf here:
 // a few milliseconds beside the replay): `resources` (packages/logs resourcesview.ts ResourceRecord), `gates`
-// (gatesview.ts GateRow, the cast rows; no combo windows: those take a traced replay) and `bias` (BiasRow: operatorBias
-// per operator, as scripts/probes/bias/operator-bias.ts prints it). A hold-out's answer has none: the worker computes
-// no record for a key under holdout/ or listed in the split, and keptRecords refuses one.
+// (gatesview.ts GateRow, the cast rows), `gateWindows` (the combo windows, from the check traced for them since round 46,
+// the round-44-tools report point 2) and `bias` (BiasRow: operatorBias per operator, as
+// scripts/probes/bias/operator-bias.ts prints it). A hold-out's answer has none: the worker computes no record for a
+// key under holdout/ or listed in the split, and keptRecords refuses one.
 //
 // The reader (keptRecords, keptLine, RECORD_VIEWS, the records' types) is packages/logs/src/measuredrecords.ts since
 // round 46 (the round-44-tools report point 1: `zmdlogs resources` and `zmdlogs gates` import it), re-exported here;
 // scripts/probes/bias/operator-bias.ts reads it through this file (its --fresh replays every log).
 //
-// Usage: node scripts/measured-records.ts [--assume <id>=<r>]… [ids…]
-//          how many development logs' records the answer cache holds for this tree's code and these readings (the
-//          rest a view replays), per view; ids: only those logs
+// Usage: node scripts/measured-records.ts [--assume <id>=<r>]… [--kept-from <ref>] [ids…]
+//          how many development logs' records the answer cache holds for this tree's code (or the commit's, with
+//          --kept-from: round 46, the round-45-time-gates report point 1) and these readings (the rest a view
+//          replays), per view; ids: only those logs
 
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { GameData } from "@efsim/engine";
-import type { GateRow, OperatorBias, ResourceRecord } from "@efsim/logs";
+import type { GateRow, GateWindow, OperatorBias, ResourceRecord } from "@efsim/logs";
 import { answerCache } from "../packages/logs/src/answercache.ts";
-import { keptRecords, RECORD_VIEWS, type BiasRow, type MeasuredRecords } from "../packages/logs/src/measuredrecords.ts";
+import { keptFromCache, keptRecords, RECORD_VIEWS, type BiasRow, type MeasuredRecords } from "../packages/logs/src/measuredrecords.ts";
 import { printHelp } from "./usage.ts";
 
 export { fixtureKey, keptLine, keptRecords, RECORD_VIEWS, recordsWanted, type BiasRow, type KeptRecordsOptions, type MeasuredRecords, type RecordView } from "../packages/logs/src/measuredrecords.ts";
@@ -43,14 +45,14 @@ export interface CheckParts {
  * gateRows on the data with the readings' curve; the bias probe operatorBias on composeCheck's data). A record whose
  * function the commit lacks, or that throws, is left out.
  */
-export function recordsOf(mods: { readonly logs: any; readonly engine: any }, raw: GameData, fx: any, check: CheckParts, assume?: Readonly<Record<string, string>>): MeasuredRecords {
+export function recordsOf(mods: { readonly logs: any; readonly engine: any }, raw: GameData, fx: any, check: CheckParts, assume?: Readonly<Record<string, string>>, opts: { readonly traced?: boolean } = {}): MeasuredRecords {
   const { logs, engine } = mods;
   const readings = assume && Object.keys(assume).length ? assume : undefined;
   const short = typeof logs.shortId === "function" ? String(logs.shortId(fx.id)) : String(fx.id);
   // The views' data: the run's readings' curve (withCurveReading, as zmdlogs.ts passes it), the fixture's own (composeCheck's).
   const curved = typeof engine.withCurveReading === "function" ? engine.withCurveReading(raw, readings) : raw;
   const replay = (check.replay as any)?.replay;
-  const out: { resources?: ResourceRecord; gates?: readonly GateRow[]; bias?: readonly BiasRow[] } = {};
+  const out: { resources?: ResourceRecord; gates?: readonly GateRow[]; gateWindows?: readonly GateWindow[]; bias?: readonly BiasRow[] } = {};
   const tryOf = <T,>(f: () => T): T | undefined => {
     try {
       return f();
@@ -63,8 +65,10 @@ export function recordsOf(mods: { readonly logs: any; readonly engine: any }, ra
     if (r) out.resources = r;
   }
   if (typeof logs.gateRows === "function" && replay) {
-    const r = tryOf(() => logs.gateRows(curved, short, fx, { ...(readings ? { assume: readings } : {}), replay }).rows as GateRow[]);
-    if (r) out.gates = r;
+    // With a check traced for the team's combo windows (gatesview.ts gateWindowTrace; round 46), its windows too.
+    const r = tryOf(() => logs.gateRows(curved, short, fx, { ...(readings ? { assume: readings } : {}), replay, ...(opts.traced ? { windows: true, traced: true } : {}) }) as { rows: GateRow[]; windows: GateWindow[] });
+    if (r) out.gates = r.rows;
+    if (r && opts.traced) out.gateWindows = r.windows;
   }
   if (typeof logs.operatorBias === "function" && typeof logs.engineReport === "function" && typeof logs.fixtureData === "function") {
     const r = tryOf(() => {
@@ -89,18 +93,20 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const { devFixtures } = await import("@efsim/logs");
   const assume: Record<string, string> = {};
   const ids: string[] = [];
+  let from: string | undefined;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] as string;
     if (a === "--assume") {
       const [id, r] = (argv[++i] ?? "").split("=");
       if (!id || !r) throw new Error("--assume takes <id>=<reading>");
       assume[id] = r;
-    } else ids.push(a);
+    } else if (a === "--kept-from") from = argv[++i];
+    else ids.push(a);
   }
   const files = devFixtures(ids.length ? { ids } : {}).map((d) => d.file);
-  const cache = answerCache(ROOT, assume);
+  const cache = from === undefined ? answerCache(ROOT, assume) : keptFromCache(from, assume);
   for (const view of RECORD_VIEWS) {
     const { kept } = keptRecords(view, files, assume, { cache });
-    process.stdout.write(`${view}: ${kept.size} of ${files.length} development logs kept${cache ? "" : " (the answer cache is off)"}\n`);
+    process.stdout.write(`${view}: ${kept.size} of ${files.length} development logs kept${from !== undefined ? ` at ${from}'s code` : ""}${cache ? "" : " (the answer cache is off)"}\n`);
   }
 }

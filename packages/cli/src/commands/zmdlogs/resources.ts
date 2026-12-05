@@ -36,20 +36,26 @@ export default subcommand({
                                           and stage: fights, first ultimates, those short at a start at 0 and
                                           under 5% of the cost, the start energy the data gives the stage
                                           (GameData.stageEnergy): which stages start full
+                [--kept-from <ref>]               The records measure kept at that commit's code (\`npm run measure
+                                          -- --at <ref>\` keeps them), nothing replayed: the logs it lacks are left
+                                          out, counted on stderr
 `,
   options: {
     top: { type: "string" },
     json: { type: "boolean", default: false },
     "by-stage": { type: "boolean", default: false },
     fresh: { type: "boolean", default: false },
+    "kept-from": { type: "string" },
   },
-  replays: async ({ values, args, assume, operators, selection }) => replaysLeft("resources", selected(args, selection.all === true, operators).map((d) => d.file), assume, { fresh: values.fresh }),
+  replays: async ({ values, args, assume, operators, selection }) => replaysLeft("resources", selected(args, selection.all === true, operators).map((d) => d.file), assume, { fresh: values.fresh, keptFrom: values["kept-from"] }),
   run: async ({ values, args, data, assume, operators, selection, progress }) => {
     const top = values.top !== undefined ? Number(values.top) : undefined;
     if (top !== undefined && !(Number.isInteger(top) && top >= 0)) throw new Error("--top takes a count");
-    const logs = selected(args, selection.all === true, operators);
-    const { kept, line } = measuredRecords("resources", logs.map((d) => d.file), assume, { fresh: values.fresh });
+    const all = selected(args, selection.all === true, operators);
+    const { kept, line } = measuredRecords("resources", all.map((d) => d.file), assume, { fresh: values.fresh, keptFrom: values["kept-from"] });
     if (line) progress(line);
+    // With --kept-from a log that commit's code kept no record for is left out (keptLine says how many).
+    const logs = values["kept-from"] !== undefined ? all.filter((d) => kept.has(d.file)) : all;
     const left = logs.filter((d) => !kept.has(d.file)).length;
     if (selection.all && left) progress(`zmdlogs resources --all: ${left} logs, a replay each (seconds): run it in the background with its output to a file`);
     let n = 0;

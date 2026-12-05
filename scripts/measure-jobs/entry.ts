@@ -253,9 +253,10 @@ export function entryJobs(ctx: JobContext): { answer(fx: any, job: MeasureJob): 
   /** The check an entry was computed from (entryOf's), for the view records computed after it (recordsOf). */
   type CheckOf = { readonly replay: unknown; readonly byHit: unknown; readonly verdicts: unknown };
 
-  function entryOf(fx: any, withHits = false, keepCheck?: (c: CheckOf) => void): { entry: Record<string, Record<string, number | null>>; perHit: PerHit; hits?: HitRow[]; holds?: HoldUnit[]; parts?: PartRow[]; shares?: Shares; decisions?: Record<string, number>; decisionDetails?: Record<string, number>; rolls?: Rolls; holdsSig?: HoldsSig } {
-    // The snapshots' own computation (packages/logs/src/snapshotentry.ts) where the commit has it; before it, its five calls.
-    const own = typeof logs.snapshotEntry === "function" ? logs.snapshotEntry(data, fx, under ?? {}) : undefined;
+  function entryOf(fx: any, withHits = false, keepCheck?: (c: CheckOf) => void, trace?: readonly string[]): { entry: Record<string, Record<string, number | null>>; perHit: PerHit; hits?: HitRow[]; holds?: HoldUnit[]; parts?: PartRow[]; shares?: Shares; decisions?: Record<string, number>; decisionDetails?: Record<string, number>; rolls?: Rolls; holdsSig?: HoldsSig } {
+    // The snapshots' own computation (packages/logs/src/snapshotentry.ts) where the commit has it; before it, its five
+    // calls. `trace` only records (the combo windows of a development log's records, round 46).
+    const own = typeof logs.snapshotEntry === "function" ? logs.snapshotEntry(data, fx, trace ? { ...(under ?? {}), trace } : (under ?? {})) : undefined;
     const replay = own?.replay ?? (under ? logs.logBuffReplay(data, fx, logs.placeHits(data, fx), under) : logs.logBuffReplay(data, fx));
     const byHit = own?.byHit ?? logs.engineHits(data, fx, replay);
     const verdicts = own?.verdicts ?? logs.checkLog(data, fx, { replay, engineHits: byHit });
@@ -456,10 +457,13 @@ export function entryJobs(ctx: JobContext): { answer(fx: any, job: MeasureJob): 
       const read = new Set<string>();
       let check: CheckOf | undefined;
       const keep = wantsRecords(job.key) ? (c: CheckOf) => void (check = c) : undefined;
-      const entry = typeof engine.traceReadings === "function" ? engine.traceReadings((r: { id: string }) => read.add(r.id), () => entryOf(fx, job.hits === true, keep)) : entryOf(fx, job.hits === true, keep);
+      // A development log's check traces its team's combo windows where the tree's gates view reads them from it
+      // (gatesview.ts gateWindowTrace, round 46, the round-44-tools report point 2: tracing only records, about free).
+      const trace = keep && typeof logs.gateWindowTrace === "function" ? (logs.gateWindowTrace(fx) as string[]) : undefined;
+      const entry = typeof engine.traceReadings === "function" ? engine.traceReadings((r: { id: string }) => read.add(r.id), () => entryOf(fx, job.hits === true, keep, trace)) : entryOf(fx, job.hits === true, keep, trace);
       // A development log's view records from that very check (scripts/measured-records.ts), after the traced run, so
       // what they read stays out of `read`; never a hold-out's (wantsRecords).
-      const records: MeasuredRecords | undefined = check ? recordsOf({ logs, engine }, data, fx, check, under?.assume) : undefined;
+      const records: MeasuredRecords | undefined = check ? recordsOf({ logs, engine }, data, fx, check, under?.assume, { traced: trace !== undefined }) : undefined;
       return { key: job.key, ...entry, ...(untimed(fx) ? { untimed: true } : {}), ...(typeof engine.traceReadings === "function" ? { read: [...read].sort() } : {}), extras: WORKER_EXTRAS, ...(records ? { records } : {}) };
     },
   };

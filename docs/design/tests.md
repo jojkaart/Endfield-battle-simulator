@@ -505,8 +505,17 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   packages/logs/src/measuredrecords.ts since round 46) and
   replay only the logs it lacks (`--fresh`: every log); a view whose logs
   are all kept takes no test lock (Subcommand.replays). The gates' combo
-  windows take a traced replay, so they come from the replayed logs only.
-  `node scripts/measured-records.ts [ids…]` counts the kept logs per view.
+  windows come from the same check since round 46 (the round-44-tools
+  report point 2): the worker traces a development log's team windows
+  (gatesview.ts gateWindowTrace through snapshotentry.ts composeCheck's
+  `trace`, which only records: the entry is the same, the time too) and
+  keeps them (`gateWindows`). `--kept-from <ref>` on both views (round
+  46, the round-45-time-gates report point 1: after a kit commit every
+  look at the base's gate rows waited on a full measure) reads that
+  commit's kept records instead (its code key from git, its fixtures'
+  content), nothing replayed, the logs it lacks left out and counted.
+  `node scripts/measured-records.ts [--kept-from <ref>] [ids…]` counts
+  the kept logs per view.
   snapshots:update keys the tree by content, not HEAD (a
   commit of the same tree, a probe under scripts/probes/, a docs/tried/
   diff are no change) and checks it every 20 s while it waits, giving up

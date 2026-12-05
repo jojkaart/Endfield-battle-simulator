@@ -32,11 +32,11 @@ export { ANSWER_FORMAT, JOB_FORMATS } from "../packages/logs/src/answercache.ts"
 export const WORKER_FILES: Readonly<Record<string, { readonly blob: string; readonly kinds: readonly string[] }>> = {
   "scripts/measure-worker.ts": { blob: "cb98ac3381502cbbb272bbc4af7a60948cb0b110", kinds: ["*"] },
   "scripts/measure-jobs/context.ts": { blob: "0b7270a2657a932feafdc16a20ded6497a71695c", kinds: ["*"] },
-  "scripts/measure-jobs/entry.ts": { blob: "d1c006b05ebd9ec86b03b615718a1b69af280f08", kinds: ["entry"] },
+  "scripts/measure-jobs/entry.ts": { blob: "b0a16d6c5569c28da05fcad6a436e0c4bd585518", kinds: ["entry"] },
   "scripts/measure-jobs/placement.ts": { blob: "d5ee7457ff384be0c427e08182b018db37e73e07", kinds: ["placement", "identity"] },
   "scripts/measure-jobs/negative.ts": { blob: "60e28e0d44b95d87ad49d552565cbc096731d1fb", kinds: ["negative"] },
   "scripts/measure-jobs/identity.ts": { blob: "4e83e6753439fbbf725ce08bfe632c303ba17db9", kinds: ["identity", "data", "data-parts"] },
-  "scripts/measured-records.ts": { blob: "a12622973909e1b0017f664ffe7e6b15522a51aa", kinds: ["entry"] },
+  "scripts/measured-records.ts": { blob: "4a276d1347da49c4001d8f34a9d7f53284f39328", kinds: ["entry"] },
   "scripts/order-meets.ts": { blob: "21e1545be8e93cf2eb7624f5b63777bc91588a8b", kinds: ["entry"] },
 };
 
