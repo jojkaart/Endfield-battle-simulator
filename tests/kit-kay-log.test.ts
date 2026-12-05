@@ -61,3 +61,17 @@ describe("af7c: a battle skill placed by its bash's Stagger", () => {
     expect(replay.reactions.some((r) => r.kind === "burst" && r.element === "natural" && r.operator === "chr_0032_lizhiyan" && Math.abs(r.frame / 30 - 5.27) < 0.1)).toBe(true);
   });
 });
+
+// Round 47 (open-problems "Time gates" item 5): a Nature Infliction that forms a reaction at once opens her combo window
+// (combo_window_infliction `reactions`, as Arcane's and Wulfgard's infliction windows). 2495's 19.10 s press follows
+// Arcane's Nature application that formed Corrosion at 17.99 s, with no other opener in the 6 s before.
+describe("2495: a Nature application that forms a reaction opens her window", () => {
+  const KAY = "chr_0040_sweetpie";
+  it("her window is open at the 19.10 s press, opened at the 17.99 s Corrosion", () => {
+    const { replay } = logBuffReplay(data, readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-24956b97f14e.json")));
+    const w = replay.stateAt(Math.round(19.1 * 30))?.comboWindow[KAY];
+    expect(w).toBeDefined();
+    expect(Math.abs((w?.from ?? 0) - Math.round(17.99 * 30))).toBeLessThanOrEqual(2);
+    expect(w?.until).toBeGreaterThanOrEqual(Math.round(19.1 * 30));
+  });
+});

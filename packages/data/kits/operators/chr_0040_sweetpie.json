@@ -76,10 +76,10 @@
   "triggers": [
     {
       "id": "combo_window_infliction",
-      "on": { "event": "inflictionApplied", "elements": ["natural"] },
+      "on": { "event": "inflictionApplied", "elements": ["natural"], "reactions": true },
       "by": "anyone",
       "do": [{ "kind": "openCombo", "if": { "stack": "weapons", "atLeast": 1 } }],
-      "note": "CharGrowthTable chr_0040_sweetpie ComboSkill: \"COMBO TRIGGER: While Kay has ≥ 1 Weapon and either Nature Infliction is applied OR Arts Burst DMG is dealt to the enemy.\""
+      "note": "CharGrowthTable chr_0040_sweetpie ComboSkill: \"COMBO TRIGGER: While Kay has ≥ 1 Weapon and either Nature Infliction is applied OR Arts Burst DMG is dealt to the enemy.\" A Nature Infliction that forms a reaction at once counts (`reactions`, as Arcane's and Wulfgard's infliction windows: in-game test 35's reading). Round 47: 2495's 19.10 s press 1.1 s after Arcane's Nature application formed Corrosion (17.99 s), no other opener in the 6 s before."
     },
     {
       "id": "combo_window_burst",
