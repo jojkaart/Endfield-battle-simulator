@@ -129,10 +129,20 @@ targets 3 and 4); the several-targets group's mean −0.51 → −0.95%, mean |b
   is two stacks the replay hasn't there (`zmdlogs statuses 9847 --inflictions`: its first Vulnerable at 80.97 s,
   after the 60.77 s field). Her suit_attri01.smash and wpn_lance_0011.combo show as replay-only on the same hits
   but read with the log's value. **Ruled out:** a kit value of hers (4360 +0.06%, same kit; the ratio is
-  Gilberta's buff's). **Still possible:** the replay's Vulnerable stacks at the two field entries (a Lift or
-  Vulnerable the log shows earlier than the replay makes), or the field's rate taken later than its entry.
-  **Next check:** the log's Vulnerable (buff_physical_no_guard) lanes before 60.77 and 126.09 s against the
-  replay's.
+  Gilberta's buff's). **Round 47: Gilberta's field rate is right where the replay's Vulnerable count is.** Every
+  field of her 22 development fights, the log's listed buff_common_affixes_vulnerable_spell value against the
+  replay's arts_susceptibility on the same hits (a scratch census of 35 fields): 33 agree, so the rate is read at
+  the entry, from the stacks there (not later), in 0.30–0.54 alike. The two that don't: **9847 126.09 s** (log 0.36,
+  replay 0.30: the "Gilberta's Susceptibility" section's open item, the stacks from 101.43 s outliving 20 s by
+  0.73 s of world time no hold the replay places explains) and **4a64 65.55 s** (log 0.39, replay 0.42: the replay
+  one stack over: Gilberta 54.93 +1, Rossi's combo-3 perfect hit 57.57 +2 (it consumes Arcane's Nature infliction),
+  Rossi 59.70 +1; the same sequence at 6.40 / 9.90 / 17.70 s gives the 26.89 s field 0.42 as logged). The log
+  lists no Vulnerable lane (buff_physical_no_guard is on no hit of any fixture), so the field's rate is the only
+  count. **9847's 60.77 s field reads 0.30 in both** (the log's listing at 64.76 s); the 63.04–64.78 s run's ×1.033
+  is not Gilberta's: its hits differ from the log only by Avywenna's suit_attri01.smash (2 layers, 0.30 each,
+  replay-only, needed: without it ×0.83). **Still possible:** 63.04–64.78 s, a smash value or layer count the
+  listing doesn't show (4360's same kit reads +0.06%); 4a64 65.55 s, Rossi's perfect hit without its extra
+  Vulnerable there (the infliction gone by then in the game), or a Vulnerable stack lost between.
 - **Fixed (round 45): Ember's ferric_atk layers in the totals** — the journal entry (docs/journal/2026-12-04-17-round-45-operator-bias-the-twin-mark-04d4-s-promotions-the.md): engineReadings
   counts a layered kit buff the replay can't judge (unjudgedLayered: listed once whatever its layers) at the
   `layers` reading nearest the logged value, as the verdict's reading does, where the log gives the crit
@@ -143,13 +153,31 @@ targets 3 and 4); the several-targets group's mean −0.51 → −0.95%, mean |b
   **Still possible:** 7e19's remaining −4.7% is one hit: her finisher's hit_2 at 33.15 s, 323,160 against 294,923
   (×1.096, two layers) where the log lists no ferric entry, so no layer reading applies (a listing gap or the
   finisher-stagger reading's).
-- **Endministrator c703 (−3.96%, status −4.23%):** his crush (Physical) bursts at 35.59, 50.25, 91.63, 98.51 s read
-  only with the enemy Staggered ("assumed": the replay's Stagger changes within 500 ms of the hit); his other fights
-  read −0.16% and 0.00%. A Stagger timing question (the hold and placement agents'), not his kit.
-- **Typhoeus c77c (−4.41%), dbae (−3.52%), e2db (−4.27%, several targets):** her medians are 0.0% (`zmdlogs offsets
-  c77c`: tight 88%); c77c's off hits read wpn_funnel_0019.spelldmgup's stacks and, after 105 s, hovering_atk and
-  wpn_funnel_0019.intensityup listed but not replayed (Tower 25, "The 2026-12-03 log refresh"'s c77c row).
-  **Still possible:** the weapon's stack count at her enhanced attacks. Not a kit-wide bias: her 25 fights' median
+- **Endministrator c703 (−3.96%, status −4.23%): no Stagger rule; a same-frame order and a hidden hold** (round 47).
+  `operator-bias.ts --fights --operator chr_0002_endminm`: the fight's three largest parts are 50.25 s (his battle
+  skill, its crush and the crystals' frozen hit, ×1.300 each: Staggered) and 91.63 s (the crush, ×1.204: his
+  essence_disintegration ATK). **50.25 s:** the log's bar is 11 after his 48.72 s combo; Perlica's attack 4 (15
+  Stagger) and his battle skill (10) land at one ms, all four at frame 1508 in the replay. Perlica's hit reads
+  unstaggered, his three read Staggered: in the game her hit broke the bar first; in the replay his three read
+  unstaggered (`zmdlogs stagger c703` gives its window from 50.73 s). An order inside one frame (schedule.ts
+  dueBefore, by operator) or the replay's bar there (replaysteps.ts loggedPoiseBars sets it to the group's highest
+  "before", 15, not the 11 his combo left), not a Stagger timing rule. **91.63 s:** essence_disintegration from 70.63 s, ended
+  by the replay at 91.40 s, still on (`zmdlogs clock --kit-buff chr_0002_endminm:essence_disintegration c703
+  --by-damage`: last hit on 91.63 s, late +0.23 s): the buff clock's hidden holds (20 s of world time and 0.23 s
+  more). 35.59 and 98.51 s read plain. **Still possible:** the order of a breaking teammate hit and another
+  operator's hits at one frame (`scripts/probes/order/flip-batches.ts`); the holds in 70.63–91.63 s.
+- **Fixed (round 47): Typhoeus c77c (−4.41% → −0.69%), her hitless battle skill at 104.88 s** — the journal entry
+  (docs/journal/2026-12-05-03-round-47-statuses-and-bias-typhoeus-s-hitless-battle-skill.md): the log names her
+  battle skill normal_skill (the kit's normal_skill_floating_start), and castassembly.ts withLoggedCasts looked the
+  event up by exact id, so a hitless press of it was never a press (her arrows unlogged; intensityup and hovering_atk
+  listed from 104.88 s); and inferredPress read the next hit by anyone (Kay's, 105.09 s, lists none of her buffs) for
+  runs starting after the hit before the landing (the cast buffs are listed from the press's ms). c77c plain 787 →
+  838, damage −2.1 → −0.5%; Typhoeus's mean bias −0.34 → −0.19%; nothing else moved. Her other hitless events in
+  c77c stay skipped (82.30 s and 114.53 s battle skill, 84.68 and 88.63 s ultimate: no listing shows them).
+  **dbae (−3.52%):** not her weapon: 8.61 and 9.86 s read Xaihi's Stack Overflow amp (0.568) listed from 8.61 s,
+  the replay's from 9.93 s (her hitless ultimate made at its 7.61 s event inside Liino's 5.70–8.27 s stop, the
+  buff at frame 58): the hitless ultimate's start (ultimateevent.ts, the placement's), and 9.86 s's spelldmgup one
+  layer over the log's. **e2db (−3.41%, several targets):** the several-targets items. Not a kit-wide bias: her 25 fights' median
   −0.02%.
 - **Fixed (round 45): 04d4's level-80 operators at promotion 3** (Snowshine +2.30% → +0.35%, her mismatch share
   88.8% from one fight; Purrchena; Catcher) — the journal entry (docs/journal/2026-12-04-17-round-45-operator-bias-the-twin-mark-04d4-s-promotions-the.md): the export has neither promotion

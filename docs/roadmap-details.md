@@ -551,10 +551,15 @@ operators whose mean moved; `node scripts/probes/bias/operator-bias.ts --fights`
 |mean| × share. Done: the burst-made weapon debuffs before the burst's damage (wpn_funnel_0008, 0016, 0020);
 round 45: the twin left out by the totals' own mark (TotalPart.twin), 04d4's level-80 operators at promotion 4
 (buildOverrides), the Swordmancer hit landing as its status's handler runs (suit_phy01 `now`), an unjudged layered
-kit buff counted at the layers nearest the logged value in the totals (Ember). Next (docs/open-problems.md "Operator
-bias"): the hold-outs' mean (+1.7% against development's −0.0%), 9847's Arts Susceptibility rate at Gilberta's
-field entries (Avywenna's ×1.043 runs), the other burst buff triggers' order (wpn_lance_0017, 0018), a bias that
-leaves out "assumed" matches valued at another landing (99fb's Purrchena).
+kit buff counted at the layers nearest the logged value in the totals (Ember). Round 47
+([journal](journal/2026-12-05-03-round-47-statuses-and-bias-typhoeus-s-hitless-battle-skill.md)): a logged cast
+event naming its slot (Typhoeus's normal_skill) is the slot's skill (castassembly.ts asKitEvent), and a hitless
+press is inferred from its operator's own next hit too (c77c −4.41 → −0.69%; development beyond ±2% 30 → 29, the
+hold-outs unchanged at +1.16%); Gilberta's field rate 0.30 × (1 + 0.1 n) fits 33 of 35 fields, the two others the
+replay's Vulnerable count; c703's Endministrator is a same-frame order and a hidden hold, no Stagger rule. Next
+(docs/open-problems.md "Operator bias"): the hold-outs' mean (+1.16%), dbae's Xaihi amp (her hitless ultimate's
+start, ultimateevent.ts), 9847 126.09 s and 4a64 65.55 s's Vulnerable count, the other burst buff triggers' order
+(wpn_lance_0017, 0018), a bias that leaves out "assumed" matches valued at another landing (99fb's Purrchena).
 
 ## Engine accuracy
 
