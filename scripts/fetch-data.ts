@@ -7,7 +7,11 @@
 // left alone when it has every file. Round 10 ported it from scripts/fetch-data.sh.
 //
 // In a git worktree it fetches nothing into the worktree's own data/: only the kept versions no checkout holds, into
-// the pins cache in the main checkout (additive: never the main checkout's data/, which other runs read).
+// the pins cache in the main checkout (additive: never the main checkout's data/, which other runs read). `--union`
+// (round 46, the round-45-resources report point 4: a worktree adding a glob had no way to read its files before the
+// merge) fetches the union of this worktree's tables.json and the main checkout's into the main checkout's data/ and
+// every kept version's pins folder: additive, the sparse set only grows, so the main checkout's runs keep every file
+// they read; the main checkout's own fetch after the merge then finds them there.
 //
 // After the main checkout's fetch it reads the node types of the SkillData and BuffData files tables.json covers and
 // prints those packages/data/src/skillTypes.ts doesn't list (and listed ones no file holds): list them in the commit
@@ -16,6 +20,8 @@
 //
 // Usage: node scripts/fetch-data.ts               fetch what is missing (a line per folder)
 //        node scripts/fetch-data.ts --dry-run     say what it would do, change nothing
+//        node scripts/fetch-data.ts --union       in a worktree: this tables.json's and the main checkout's together,
+//                                                 into the main checkout's data/ and pins folders (additive)
 //        node scripts/fetch-data.ts --pins <rmxlinux sha>,<555me sha>
 //                                                 one pins pair (another commit's gitlinks: scripts/at-commit.ts),
 //                                                 into the pins cache unless a checkout holds it; prints its folder
@@ -49,6 +55,13 @@ interface TablesJson {
   readonly tables: readonly string[];
   /** Folder → file globs (`*` only) under the JSON folder. */
   readonly json: Readonly<Record<string, readonly string[]>>;
+}
+
+/** Both lists of tables.json files together, each entry once (fetch-data --union: a worktree's added globs and the main checkout's). */
+export function tablesUnion(a: TablesJson, b: TablesJson): TablesJson {
+  const json: Record<string, readonly string[]> = {};
+  for (const d of new Set([...Object.keys(a.json), ...Object.keys(b.json)])) json[d] = [...new Set([...(a.json[d] ?? []), ...(b.json[d] ?? [])])];
+  return { tables: [...new Set([...a.tables, ...b.tables])], json };
 }
 
 /** The sparse-checkout patterns of a submodule: each table, and each JSON glob (paths from the submodule's root). */
@@ -124,10 +137,10 @@ export function fetchPinsInto(pins: Pins, dataFolder: string, t: TablesJson, dry
  * A pins pair's data folder: a checkout's that holds it (versions.ts findPinsDir), else fetched into the main checkout's
  * the pins cache (node_modules/.cache/efsim/pins/<key>). Its lines say what was done.
  */
-export function ensurePins(pins: Pins, root = ROOT, dryRun = false, update = false): { readonly dir: string; readonly lines: string[] } {
+export function ensurePins(pins: Pins, root = ROOT, dryRun = false, update = false, tables?: TablesJson): { readonly dir: string; readonly lines: string[] } {
   const found = findPinsDir(pins, root);
   const dir = join(pinsRoot(root), pinsKey(pins));
-  const t = () => JSON.parse(readFileSync(join(root, "packages", "data", "tables.json"), "utf8")) as TablesJson;
+  const t = () => tables ?? (JSON.parse(readFileSync(join(root, "packages", "data", "tables.json"), "utf8")) as TablesJson);
   // `update` (the main checkout's run): a pins cache folder's sparse paths follow tables.json, as data/'s do. Never
   // from a worktree, whose tables.json may lack what the main checkout's lists (a sparse set replaces the list).
   if (found !== null) return { dir: found, lines: update && resolve(found) === resolve(dir) ? fetchPinsInto(pins, dir, t(), dryRun, root).filter((l) => !/up to date/.test(l)) : [] };
@@ -178,11 +191,29 @@ export function main(argv: readonly string[]): number {
     return lines.length === 1 && lines[0]?.startsWith("node types: every") ? 0 : 1;
   }
   const dryRun = argv.includes("--dry-run");
+  const union = argv.includes("--union");
   const pinsAt = argv.indexOf("--pins");
-  const unknown = argv.filter((a, i) => a !== "--dry-run" && !(pinsAt >= 0 && (i === pinsAt || i === pinsAt + 1)));
+  const unknown = argv.filter((a, i) => a !== "--dry-run" && a !== "--union" && !(pinsAt >= 0 && (i === pinsAt || i === pinsAt + 1)));
   if (unknown.length) {
-    process.stderr.write("usage: node scripts/fetch-data.ts [--dry-run] [--pins <rmxlinux sha>,<555me sha>] | --cache-key\n");
+    process.stderr.write("usage: node scripts/fetch-data.ts [--dry-run] [--union] [--pins <rmxlinux sha>,<555me sha>] | --cache-key\n");
     return 2;
+  }
+  if (union) {
+    // A worktree's added globs, fetched where every checkout reads the data: the main checkout's data/ and pins folders.
+    const main = mainCheckoutOf(ROOT);
+    if (main === null) throw new Error("--union is for a worktree (the main checkout's plain run fetches its own tables.json)");
+    const read = (root: string) => JSON.parse(readFileSync(join(root, "packages", "data", "tables.json"), "utf8")) as TablesJson;
+    const t = tablesUnion(read(main), read(ROOT));
+    const pins = gitlinkPins(main);
+    const own = gitlinkPins(ROOT);
+    if (SUBMODULES.some((s) => pins[s.source] !== own[s.source])) throw new Error("--union: this worktree's gitlinks aren't the main checkout's (merge main first)");
+    for (const sub of SUBMODULES) process.stdout.write(fetchSource(sub, pins[sub.source], join(main, sub.path), t, dryRun, main) + "\n");
+    if (!dryRun) for (const l of nodeTypeLines(join(main, `data/${SOURCE_REPOS.rmxlinux.repo}`), read(ROOT))) process.stdout.write(l + "\n");
+    for (const v of parseRegistry(readFileSync(registryFile(main), "utf8")).versions) {
+      const r = ensurePins(v.pins, main, dryRun, true, t);
+      process.stdout.write(`game ${v.id}: ${r.lines.length ? r.lines.join("; ") : `at ${r.dir}`}\n`);
+    }
+    return 0;
   }
   if (pinsAt >= 0) {
     const [rmx, me] = (argv[pinsAt + 1] ?? "").split(",");

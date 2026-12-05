@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { withCurveReading } from "@efsim/engine";
-import type { LandedHit } from "@efsim/engine";
+import type { LandedHit, TimelineState } from "@efsim/engine";
 import { decisionsDiff, decisionsView, pathWords, laneEnds, lanePairs, linkGains, logBuffReplay, readLogFixture, recordChanges, replayDecisions, replayView, totalsView, withOperatorsOnly, type DecisionLine, type HitRecord, type LogHit } from "@efsim/logs";
 import { ROOT } from "./logverdicts.ts";
 import { fakeReplay } from "./helpers/replay.ts";
@@ -46,13 +46,23 @@ describe("the replay's decisions", () => {
   it("says when a cast was made before the replay's own cooldown had it ready, and by how much (COOLDOWN; round 24)", () => {
     // The wording on a synthetic record (the combo-windows report point 5: a view's words not pinned on a live lead).
     const cast = { operator: "op_a", skillId: "op_a_combo_skill", start: 19300, kind: "combo" as const, landings: [] };
-    const replay = fakeReplay({ made: [{ cast, frame: 579, skillId: cast.skillId, index: 7, early: { readyAt: 604, last: { frame: 64, cooldownFrames: 540 } } }, { cast: { ...cast, start: 40000 }, frame: 1200, skillId: cast.skillId, index: 9, early: { readyAt: 1210, last: { frame: 600, cooldownFrames: 540 } } }] });
-    const lines = replayDecisions(data, replay).filter((x) => x.kind === "COOLDOWN");
+    const made = [{ cast, frame: 579, skillId: cast.skillId, index: 7, early: { readyAt: 604, last: { frame: 64, cooldownFrames: 540 } } }, { cast: { ...cast, start: 40000 }, frame: 1200, skillId: cast.skillId, index: 9, early: { readyAt: 1210, last: { frame: 600, cooldownFrames: 540 } } }];
+    const lines = replayDecisions(data, fakeReplay({ made })).filter((x) => x.kind === "COOLDOWN");
     expect(lines.map((x) => x.text)).toEqual([
       expect.stringMatching(/combo_skill \(made at 19\.30\): 0\.83 s before the replay's cooldown had it ready at 20\.13 \(its last cast at 2\.13 set 18\.00 s; made all the same/),
-      expect.stringMatching(/\(made at 40\.00\): 0\.33 s before .* ready at 40\.33 \(its last cast at 20\.00 set 18\.00 s, readyAt \+2\.33 s from it since/),
+      expect.stringMatching(/\(made at 40\.00\): 0\.33 s before .* ready at 40\.33 \(its last cast at 20\.00 set 18\.00 s, readyAt \+2\.33 s from it since \(holds alone: no cast or landing between moved it past them\)/),
     ]);
     expect(lines.map((x) => x.detail)).toEqual(["combo", "combo"]);
+    // Round 46 (the round-45-time-gates report point 3): the step that set the ready frame, where the states show one
+    // (cooldownsview.ts cooldownSetters): here another skill's cast of the operator at 30.00 s, +2.33 s.
+    const other = { cast: { ...cast, skillId: "op_a_combo_2_skill", start: 30000 }, frame: 900, skillId: "op_a_combo_2_skill", index: 8 };
+    const stateAt = (f: number) => ({ readyAt: { [cast.skillId]: f < 900 ? 1140 : 1210 } }) as unknown as TimelineState;
+    const set = replayDecisions(data, fakeReplay({ made: [...made, other], stateAt })).filter((x) => x.kind === "COOLDOWN");
+    // None between, but the last cast's own step set a shorter cooldown than its own (6271's Kay: 2.54 s of 6.00 s).
+    const cut = (f: number) => ({ readyAt: { [cast.skillId]: f <= 600 ? 0 : 1210 } }) as unknown as TimelineState;
+    const own = replayDecisions(data, fakeReplay({ made: [{ ...(made[1] as (typeof made)[1]), early: { readyAt: 1210, last: { frame: 600, cooldownFrames: 900 } } }], stateAt: cut })).filter((x) => x.kind === "COOLDOWN");
+    expect(own[0]?.text).toMatch(/readyAt −9\.67 s from it since \(last set by its last cast's own step: ready at 40\.33 right after it, 20\.33 s of the 30\.00 s it set/);
+    expect(set[1]?.text).toMatch(/readyAt \+2\.33 s from it since \(last set by its own op_a_combo_2_skill cast at 30\.00 s \(\+2\.33 s: a trigger's cooldown action, or its stop\)\)/);
   });
 
   it("489c's Rossi sequence 2 at 18.77 s: the late path's jump dropped for the perfect landing the log shows (JUMPDROP)", () => {

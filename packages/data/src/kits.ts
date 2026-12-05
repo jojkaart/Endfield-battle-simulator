@@ -177,7 +177,7 @@ interface RawKit {
     available?: Predicate;
     followUpOnly?: boolean;
     takesControl?: boolean;
-    beside?: Predicate;
+    beside?: Predicate | true;
     cooldownGroup?: string;
     chainStep?: boolean;
     windows?: { from: number; skills?: string[]; if?: Predicate }[];
@@ -1120,7 +1120,7 @@ function loadOperatorKit(data: KitData, file: string, kit: RawKit, options: KitL
     if (s.available) c.checkPredicate(s.available, `${where} available`);
     for (const part of s.teamEnergy ?? []) if (part.if) c.checkPredicate(part.if, `${where} teamEnergy`);
     // Parts may add up to more than the whole when jumps make them exclusive (Arclight's battle skill: frame 24 on one path, 136 on the other).
-    if (s.beside) c.checkPredicate(s.beside, `${where} beside`);
+    if (s.beside && s.beside !== true) c.checkPredicate(s.beside, `${where} beside`);
     for (const j of s.jumps ?? []) {
       const matching = (skill.timing?.jumps ?? []).filter((x) => x.conditional && x.at === j.at && (j.to === undefined || x.to === j.to));
       if (matching.length === 0) throw new Error(`${where}: jumps: the skill has no conditional jump at frame ${j.at}${j.to !== undefined ? ` to ${j.to}` : ""} (its jumps: ${(skill.timing?.jumps ?? []).map((x) => `${x.at}→${x.to}${x.conditional ? "?" : ""}`).join(", ") || "none"})`);

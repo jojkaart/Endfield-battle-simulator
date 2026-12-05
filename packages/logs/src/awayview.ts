@@ -1,7 +1,7 @@
 // `efsim zmdlogs away`: what happens in a fight's away stretches (round 17, the away-statuses report point 1: "does the
 // world stop in this stretch?" took a scratch probe in two drafts, now this view, pairing the stretches, an
 // enginecheck.ts notion, with the hold placement's clocks, a holds.ts one). Per away stretch (no logged hit for
-// ENEMY_AWAY_MS or more: enginecheck.ts awayWindows): its length; the clocks of the placement whose log run is listed on
+// ENEMY_AWAY_MS or more: logtimes.ts awayWindows): its length; the clocks of the placement whose log run is listed on
 // both sides of it (team and enemy, every kind), each with its ask (world s past the replayed expiry: holds.ts ClockWhy);
 // the hold the placement put inside it; each operator's basic step across it (a pause keeps a string going: 4d60's
 // Arcane attack 2 → attack 3); and a verdict. A whole-game pause asks most of its length on every clock across it
@@ -10,7 +10,8 @@
 import { effectiveKit, FPS, readingOf, withCurveReading, type GameData, type OperatorKit } from "@efsim/engine";
 import { assembleCasts, replayStops } from "./castassembly.ts";
 import { placeHits } from "./logcasts.ts";
-import { awayWindows, killGaps } from "./enginecheck.ts";
+import { killGaps } from "./enginecheck.ts";
+import { awayWindows } from "./logtimes.ts";
 import { clockAt, type ClockWhy } from "./holds.ts";
 import { msOfFrame } from "./holdinputs.ts";
 import { operatorLabel, secondsText as s, shortSkill } from "./labels.ts";
@@ -185,7 +186,7 @@ export function awayView(data: GameData, logs: readonly DevFixture[], opts: { re
   const assume = opts.assume ?? {};
   const reading = readingOf(assume, "pause-holds");
   const out = [
-    `Away stretches (no logged hit for 6 s or more: enginecheck.ts awayWindows) and the hold placement's clocks listed on both sides of each, with their asks (world s past the replayed expiry; a pause asks most of the stretch, a phase about nothing), the hold placed inside it and each operator's basic step across it; engine assumption pause-holds ${reading}; times in s:`,
+    `Away stretches (no logged hit for 6 s or more: logtimes.ts awayWindows) and the hold placement's clocks listed on both sides of each, with their asks (world s past the replayed expiry; a pause asks most of the stretch, a phase about nothing), the hold placed inside it and each operator's basic step across it; engine assumption pause-holds ${reading}; times in s:`,
   ];
   const counts = new Map<AwayStretch["verdict"], number>();
   for (const d of logs) {

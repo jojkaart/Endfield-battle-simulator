@@ -154,17 +154,18 @@ targets 3 and 4); the several-targets group's mean −0.51 → −0.95%, mean |b
 - **Fixed (round 45): 04d4's level-80 operators at promotion 3** (Snowshine +2.30% → +0.35%, her mismatch share
   88.8% from one fight; Purrchena; Catcher) — the journal entry (docs/journal/2026-12-04-17-round-45-operator-bias-the-twin-mark-04d4-s-promotions-the.md): the export has neither promotion
   nor weapon level, and the import takes promotion 3 at level 80 (zmdlogs.ts promotionFor: the lower of the two a
-  level-80 operator can have, though its comment says the highest); `zmdlogs fit-build 04d4 --operator <op> --levels
+  level-80 operator can have; round 46 fixed its comment, which said the highest); `zmdlogs fit-build 04d4 --operator <op> --levels
   --no-foods` gives all three their best fit at promotion 4 (one more attribute node) with a lower weapon level
   (Snowshine weapon 80: 0 → 203 of 213, 194 of 194 clean; Purrchena 80: 192 → 226 of 236; Catcher 1: 229 → 238 of
   248); the fixture's buildOverrides, its round-9 openOffsets entry gone; 04d4 mismatch 282 → 3. **Still
   possible:** other level-80 (60, 40, 20) entries at the lower promotion: none is an offsets candidate now
-  (`zmdlogs offsets --all`), so the import's default stays; a new log's level-80 offset tries `--levels` first.
-- **Purrchena (−4.0%, two fights): 99fb's −7.9%, paired landings.** Her 04d4 (6.2% of its total) reads −0.07%. 99fb
-  (0.8%) has 0 mismatches; its −7.9% is "assumed" matches valued off another landing of the cast (46.66 s: logged
-  2,752 counted at 229, her ultimate's handicraft_pull; 41.43 s 229 at 459; 48.11 s 298 at 596): the pairing of
-  her combo and ultimate projectiles, not a kit value. Her mismatch share (16.2%) is 04d4's offset, now 33 → 0.
-  **Still possible:** a bias that leaves out "assumed" matches valued at another hit's landing.
+  (`zmdlogs offsets --all`), so the import's default stays; since round 46 `zmdlogs fit-build` tries the other
+  promotion at a cap level without `--levels` (04d4's three fit so) and `zmdlogs screen` flags such an entry
+  ("promotion").
+- **Fixed (round 46): Purrchena's −4.0% was 99fb's "assumed" matches valued off another landing of the cast** (46.66
+  s: logged 2,752 counted at 229): bias.ts leaves them out (`assumed`, the round-45-bias report point 3), her mean
+  −4.00% → −1.05%, no log's verdicts moved. Still possible: the pairing of her combo and ultimate projectiles in 99fb
+  (a log-only reconstruction; `operator-bias.ts --fights` shows such matches apart).
 - **Chen Qianyu (−1.23%, median −0.36%):** f574 (several targets, −7.0%: two combo hits at −21.6%) carries it; the
   other six fights −0.92 to +0.35%. The several-targets items above. Round 45's twin mark: −1.00%.
 - **Lifeng (−1.47% → −2.63% with round 45's twin mark): f574 alone** (several targets, −7.5% over 4 hits: ultimate
@@ -310,13 +311,21 @@ ultimate isn't a gain the kits miss).
 - **Fixed (round 45): the Si boss's revival** (docs/journal/2026-12-04-18-round-45-resources-the-si-boss-s-revival-and-a-boss-rush-s.md):
   its passive (eny_0134_jsspsi_passive_phase_ctrl) sends the level `bossturn` at HP ≤ 1, and the logs show every
   operator's bar full by its return (EnemyData.revival, stageRules.ts loadRevivals; the replay's log event at the
-  boss's return, revivals.ts fixtureRevivals). The other seven Si fights were short of nothing because their
+  boss's return, stage.ts fixtureRevivals). The other seven Si fights were short of nothing because their
   bars were full already when the first life ended (54–135 s in, the ultimates held through the stretch and pressed
   1–16 s after the return at a full bar, at the base too: `node scripts/probes/resources/ultimates.ts` over
   them), so a refill gives them
-  nothing; 3f78's and 4a64's first lives ended at 22.7 and 29.2 s, their bars just spent. **Still possible:** SP refilled too (3f78 only: 2 TOPUPs, 20 SP, at 51.07 and 52.00 s, its team SP
-  238.9 at the return, regenerated through the stretch; the other eight fights lack none; in-game test 122); the
-  level's own script (Json/LevelScriptData/dung02_bdg007/*, not fetched) would say.
+  nothing; 3f78's and 4a64's first lives ended at 22.7 and 29.2 s, their bars just spent. **The level's script**
+  (round 46: Json/LevelScriptData/dung02_bdg007/*, fetched; `efsim gamedata enemy 3f78` prints it): on `bossturn`
+  (files 54200010001–3, one handler) a cutscene with a teleport (cutscene_e12m5_2), the boss's
+  buff_eny_0134_jsspsi_second (a heal, its Stagger recovered, super armor), its position reset; on the cutscene's exit
+  ResetComboSkill and SetAtbValue with `_setToInitValue` (the team's SP set to its initial value, not filled). **Ruled
+  out:** a level action giving ultimate energy (none of the script's does): the bars' refill stays read from the
+  logs. **Still possible:** the cutscene's or the teleport's own handling refills the bars (no data shows it); SP
+  set to the fight's start value at the return (3f78's 2 TOPUPs, 20 SP, at 51.07 and 52.00 s, its team SP 238.9 at
+  the return, regenerated through the stretch; the other eight fights lack none; in-game test 122); the combo skills'
+  cooldowns reset at the return (ResetComboSkill). The replay models neither the SP's set nor the combos' reset: an
+  accuracy item (moves verdicts).
 - **Fixed (round 45): the start bar** (the same entry): full on every boss-rush stage (the logs: 98 of 103 first
   ultimates short at a start at 0, 16 under 5% of the cost) and Tower 19 (its text), 0 elsewhere (21 of 208 short,
   all by under a third but the two Endministrators'); GameData.stageEnergy, stage.ts fixtureStartEnergy. Both
@@ -344,8 +353,8 @@ ultimate isn't a gain the kits miss).
   (17.6 and 6.5 of 80 at 12.03 and 1.83 s: the virtual roster entry, or a start the stage gives; Tower 24's text
   says nothing), c4f3's Whiten at 5.23 s (45.2 of 63), the rest at 0.70–0.99 of the cost after 30 s or more.
 
-**Next check:** `zmdlogs resources --all` after any kit change to a gain or a block; the Si boss rush's level script
-(Json/LevelScriptData/dung02_bdg007/*) for the SP at its return.
+**Next check:** `zmdlogs resources --all` after any kit change to a gain or a block; the Si boss's return with the
+level script's SP set (its start value) and combo cooldown reset (round 46), measured on the nine Si fights.
 
 ## Tangtang's and Pogranichnik's one-sided landings: what round 41 left (2026-12-04)
 

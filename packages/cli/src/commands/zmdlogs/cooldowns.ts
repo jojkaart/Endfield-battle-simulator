@@ -11,7 +11,8 @@ export default subcommand({
   replaying: true,
   usage: `  efsim zmdlogs cooldowns <fixture…|--all>  Each pair of an operator's consecutive casts of one skill in the
                                           replay: the gap, the cooldown the first set, how far its ready frame moved
-                                          since, the slack (negative: a COOLDOWN line), whether the first fell inside
+                                          since and the step that last set it past what holds explain (a cast, a
+                                          landing, a step between them: cooldownSetters), the slack (negative: a COOLDOWN line), whether the first fell inside
                                           another's stop or slow-down and the stops between; per operator and skill
                                           the smallest slacks, per slack bucket how many: a cooldown lead's baseline
                                           (seconds per log)

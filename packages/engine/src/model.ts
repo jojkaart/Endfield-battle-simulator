@@ -353,9 +353,9 @@ export interface EnemyData {
    * A life's end the level answers (packages/data stageRules.ts loadRevivals, round 45: the Si boss, eny_0134_jsspsi):
    * its passive skill sends the level `signal` when a hit takes its HP down to 1 (CheckHp ≤ 1; the passive's undead buff
    * keeps it there), and the boss comes back at full HP (buff_eny_0134_jsspsi_bossturn). The level's answer isn't in
-   * the export (LevelScriptData isn't fetched): the logs show the team's ultimate bars full again (engine resources.ts
+   * the export (its LevelScriptData has no energy action: packages/data levelScript.ts): the logs show the team's ultimate bars full again (engine resources.ts
    * reviveTeam). A simulation names the moment with an enemy action `revival`; the log check's replay takes it from the
-   * log (packages/logs revivals.ts fixtureRevivals: where the enemy goes away as the damage reaches its Max HP). Absent: none.
+   * log (packages/logs stage.ts fixtureRevivals: where the enemy goes away as the damage reaches its Max HP). Absent: none.
    */
   readonly revival?: EnemyRevival;
 }
@@ -1210,9 +1210,12 @@ export interface KitSkill {
    * When this holds at the cast, the skill runs beside the operator's
    * current action instead of ending it (SkillData switchToBuffConfig with
    * asSkillCast: Liino's combo during Cosmovoice): the current skill keeps
-   * its hits, lock and chain.
+   * its hits, lock and chain. `true`: always (a switchToBuffConfig whose
+   * condition always holds: Si's Final Stroke; round 46, the
+   * round-45-time-gates report point 2: a predicate had no constant, and a
+   * guess at one left a forced cast on her timeline). Read through besideAt.
    */
-  readonly beside?: Predicate;
+  readonly beside?: Predicate | true;
   /** A basic-attack chain step (attack2…): castable only while the chain points at it (the previous step's window lists it). The loader sets it from the data. */
   readonly chainStep?: boolean;
   /** Skills of one group share a cooldown: casting one puts every member on its own cooldown (Typhoeus's two combos). */

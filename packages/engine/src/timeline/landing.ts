@@ -3,6 +3,7 @@
 import type { Element, SkillType } from "../attributes.ts";
 import { reactionEventKeys } from "../reactions.ts";
 import type { Build } from "../build.ts";
+import type { StatPanel } from "../stats.ts";
 import { computeHit, computeReaction, decide, finisherModifier, type DamageOptions, type DamageTarget, evalContext, fixedHit, type HitDamage, hitDecorations, type Situation, skillValue } from "../damage.ts";
 import { ATK_SNAPSHOT_ZONES, combustionTickZones, type Modifier } from "../effects.ts";
 import { EngineError } from "../errors.ts";
@@ -377,17 +378,159 @@ function critMatters(ctx: TimelineContext, e: BattleEvent): boolean {
 }
 
 /**
+ * What a landing's phases read, fixed before any of them runs (backlog-after-round-44 point 1: the phases were closures
+ * over landHit's `let`s): its kit hit and skill kind, the operator's build and panel as it lands, its cast, whether it
+ * is a delayed hit's damage (`late`: only its damage) or lands on nothing (`away`: TimelineScenario.enemyAway), who was
+ * controlled when its skill was cast, and the Link stacks its cast used. A phase function takes the scope and the two
+ * values landHit threads through the phases, the state and what the hit's applications consumed so far, and returns both.
+ */
+interface LandingScope {
+  readonly ctx: TimelineContext;
+  readonly hit: PendingHit;
+  readonly kitHit: KitHit;
+  readonly kind: SkillType | "none";
+  readonly build: Build;
+  readonly panel: StatPanel;
+  readonly castIndex: number | undefined;
+  readonly late: boolean;
+  readonly away: boolean;
+  readonly controlled: string;
+  readonly castLink: number;
+}
+
+/** The landing's situation in `st` (what its conditions, values and modifiers read), with what it consumed so far. */
+function landingSituation(scope: LandingScope, st: TimelineState, consumedSoFar?: number): Situation {
+  const { ctx, hit } = scope;
+  return { ...situationAt(ctx, hit.operator, st, hit.frame, consumedSoFar), controlled: scope.controlled, castLink: scope.castLink, ...(hit.eventCount !== undefined ? { eventCount: hit.eventCount } : {}) };
+}
+
+/** The landing's evaluation context in `st` (KitHit / KitApplication / buff `if`s and values). */
+function landingEval(scope: LandingScope, st: TimelineState, consumedSoFar: number) {
+  return evalContext(scope.ctx.data, scope.build, scope.panel, scope.hit.skillId, landingSituation(scope, st, consumedSoFar));
+}
+
+/**
+ * One phase of the hit's applications on the current target: those marked afterDamage (KitApplication.afterDamage) or
+ * the others, none for a delayed hit's damage or a hit on nothing. Each application's condition and values read the
+ * situation as the applications before it left it; a stage's status rules act on what it did (EnemyData.statusRules:
+ * Tower 24's conversions); its bursts wait their turn (delayBursts). Returns the state, what was consumed so far (the
+ * stacks its `consumed` events took added) and the status events that happen now.
+ */
+function applyPhase(scope: LandingScope, state: TimelineState, consumedSoFar: number, afterDamage: boolean): { readonly st: TimelineState; readonly consumed: number; readonly events: StatusEvent[] } {
+  const { ctx, hit, kitHit, kind, build, panel, castIndex } = scope;
+  let st = state;
+  let consumed = consumedSoFar;
+  const out: StatusEvent[] = [];
+  const apps = scope.late || scope.away ? [] : (kitHit.applies ?? []).filter((app) => (app.afterDamage ?? false) === afterDamage);
+  if (!apps.length) return { st, consumed, events: out };
+  const ai = artsIntensity(ctx, st, hit.operator, hit.frame);
+  for (const app of apps) {
+    if (app.if && !decide(app.if, landingEval(scope, st, consumed))) continue;
+    const resolved = resolveApplication(app, (v) => evaluate(v, landingEval(scope, st, consumed)), hit.eventSource, windowSourceAt(ctx, st, hit));
+    if (!resolved) continue;
+    const side = st;
+    const staged = withStageRules(ctx, st, applyToEnemy(withLoggedReactionLevel(ctx, st.enemy, resolved, hit.frame, hit.operator), resolved, hit.frame, hit.operator, ai, (key) => skillValue(ctx.data, panel, build, hit.skillId, key), statusTweaks(ctx, st, hit.operator, hit.frame), () => attackerSide(side, hit.operator, hit.frame)), hit.frame, hit.operator, ai);
+    st = staged.st;
+    const r = staged.r;
+    const d = delayBursts(ctx, { ...st, enemy: holdNewStatuses(ctx, st, st.enemy, r.state, hit.frame) }, r.events, kind, castIndex);
+    st = d.state;
+    out.push(...d.now);
+    for (const x of r.events) if (x.kind === "consumed") consumed += x.stacks;
+  }
+  return { st, consumed, events: out };
+}
+
+/**
+ * The hit's kit buffs of one phase (KitBuffApplication.beforeDamage or not): each applied by its condition (an
+ * enemy-side buff not on an enemy away), keepEnd's instance ending where the active one does (SaveBuffLifeTime: the time
+ * left passed on). The before-damage buffs' buffApplied triggers run here (what they apply acts on the hit); the
+ * after-damage ones' events are returned, for the hit's other triggers.
+ */
+function applyHitBuffs(scope: LandingScope, state: TimelineState, consumed: number, beforeDamage: boolean): { readonly st: TimelineState; readonly events: BattleEvent[] } {
+  const { ctx, hit, kitHit, kind } = scope;
+  let st = state;
+  const into: BattleEvent[] = [];
+  for (const a of scope.late ? [] : (kitHit.buffs ?? [])) {
+    if ((a.beforeDamage ?? false) !== beforeDamage) continue;
+    const def = ctx.kits.get(hit.operator)?.buffs.find((b) => b.id === a.buff);
+    if (!def) throw new EngineError(`${hit.operator} has no buff ${a.buff}`);
+    if (scope.away && def.target === "enemy") continue;
+    if (a.if && !decide(a.if, landingEval(scope, st, consumed))) continue;
+    const kept = a.keepEnd ? st.buffs.find((b) => b.id === def.id && b.owner === hit.operator && b.cast === undefined && activeAt(b, hit.frame)) : undefined;
+    const r = addBuff(ctx, st, hit.operator, hit.skillId, a.duration !== undefined ? { ...def, duration: a.duration } : def, hit.frame, landingSituation(scope, st, consumed), undefined, a.untilFrame);
+    st = r.state;
+    if (kept && r.buff && r.applied) {
+      const b = { ...r.buff, expiresAt: kept.expiresAt };
+      st = { ...st, buffs: st.buffs.map((x) => (x === r.buff ? b : x)) };
+    }
+    if (r.applied) into.push(buffAppliedEvent(ctx, hit.frame, hit.operator, def, kind, r.buff));
+  }
+  if (beforeDamage && into.length) return { st: runTriggers(ctx, st, into, { operator: hit.operator, kind }), events: [] };
+  return { st, events: into };
+}
+
+/** The hit's own SP (KitHit.sp; none for a delayed hit's damage), its event pushed into `into`. */
+function grantHitSp(scope: LandingScope, st: TimelineState, consumed: number, into: BattleEvent[]): TimelineState {
+  const { ctx, hit, kitHit, kind } = scope;
+  if (kitHit.sp === undefined || scope.late) return st;
+  const amount = resolveValue(ctx.data, scope.build, scope.panel, hit.skillId, kitHit.sp, landingSituation(scope, st, consumed));
+  const grant = spGrantOf(ctx, hit.skillId, kitHit.sp, kitHit.spKind);
+  const next = gainSp(st, amount, hit.frame, grant.kind, { operator: hit.operator, source: `hit ${hit.skillId} ${hit.hitId}` }, grant.sourceType);
+  if (amount > 0) into.push({ type: "sp", frame: hit.frame, operator: hit.operator, amount, kind, natural: grant.kind === "natural", ...(grant.sourceType !== undefined ? { sourceType: grant.sourceType } : {}) });
+  return next;
+}
+
+/**
+ * Its applications on its other targets (a landing logged on several): each swapped in, both phases (its damage there
+ * is the log check's to read), what they set off recorded on it, the first target current again. Their status events
+ * go to its triggers with the rest; the before-damage triggers on them run there, on that target (its damage is the
+ * check's, so they act on what comes after: round 41, f57452bc1f02 34.69 s, Lifeng's battle-skill slam on two slugs,
+ * its Knock Down on the fresh one a first Vulnerable stack, whose before-damage turbid_susceptibility the game ran:
+ * the log lists his Physical Susceptibility and his set's DMG Dealt from 34.687 s, Mi Fu's 35.06 s attack 2 on that
+ * slug ×1.12 her other one's; until then only the first target's ran them, which had a stack already). Each target's
+ * facts (TargetLanding: a new per-target fact is a field here): its statuses before the hit's applications
+ * (`othersBefore`, by index), and what they consumed there (their own stacks; a delayed hit's damage, which runs none,
+ * takes its landing's: PendingHit.deferred.others). What the first target consumed is unchanged.
+ */
+function landOnOthers(scope: LandingScope, state: TimelineState, consumed: number, others: readonly number[], othersBefore: readonly EnemyStatus[], crits: StatusCrits): { readonly st: TimelineState; readonly landings: readonly TargetLanding[]; readonly events: readonly StatusEvent[] } {
+  const { ctx, hit, kind, castIndex } = scope;
+  let st = state;
+  const landings: TargetLanding[] = [];
+  const events: StatusEvent[] = [];
+  others.forEach((k, i) => {
+    const first = st.targets?.current as number;
+    st = onTarget(st, k);
+    st = { ...st, enemy: expireStatus(st.enemy, hit.frame) };
+    const prior = st.enemy;
+    const early = applyPhase(scope, st, consumed, false);
+    const after = applyPhase(scope, early.st, early.consumed, true);
+    st = after.st;
+    const evs = [...early.events, ...after.events];
+    st = retakeCombustionSnapshots(st, evs);
+    st = recordStatus(ctx, st, evs, st.enemy, prior, undefined, crits);
+    if (ctx.beforeDamage && evs.length) st = runTriggers(ctx, st, asEvents(evs, kind, castIndex, crits), { operator: hit.operator, kind }, (t) => t.beforeDamage === true, false);
+    st = onTarget(st, first);
+    const there = scope.late ? hit.deferred?.others?.find((o) => o.target === k)?.consumed : after.consumed - consumed;
+    landings.push({ target: k, enemy: othersBefore[i] as EnemyStatus, ...(there !== undefined ? { consumed: there } : {}) });
+    events.push(...evs);
+  });
+  return { st, landings, events };
+}
+
+/**
  * Lands one pending hit: its own effects, its damage, then the triggers its events start. A delayed hit
  * (KitHit.enemyDelay) lands twice: its effects at its frame, which schedules its damage (PendingHit.deferred).
  *
  * The order of its phases (round 42, the round-41-several-targets report point 1; docs/design/timeline.md "A landing's
  * phases"): SP of its cast; its first target swapped in; whether it happens (KitHit.if, a branch); the applications
- * (applyPhase(false)); the before-damage triggers on them (inflictionApplied first); its stacks; before-damage buffs
- * and their triggers; before-damage SP; a Lift / Knock Down / Crush's own damage (status-hit-order); its damage and
- * record (addHits: in TimelineState.hits from here on); the after-damage applications (applyPhase(true)) and their
- * before-damage triggers; after-damage buffs, used-up stacks, SP, energy; the statuses' record; its other targets
- * (landOnOthers: both phases on each, their facts joined to its record, withOtherTargets); Stagger; a delayed hit's
- * damage scheduled; then every other trigger on its events.
+ * (applyPhase(…, false)); the before-damage triggers on them (inflictionApplied first); its stacks; before-damage buffs
+ * (applyHitBuffs(…, true)) and their triggers; before-damage SP (grantHitSp); a Lift / Knock Down / Crush's own damage
+ * (status-hit-order); its damage and record (addHits: in TimelineState.hits from here on); the after-damage
+ * applications (applyPhase(…, true)) and their before-damage triggers; after-damage buffs, used-up stacks, SP, energy;
+ * the statuses' record; its other targets (landOnOthers: both phases on each, their facts joined to its record,
+ * withOtherTargets); Stagger; a delayed hit's damage scheduled; then every other trigger on its events. The phases are
+ * functions of a LandingScope (what they read, fixed once) and the two values threaded here: the state and what the
+ * applications consumed so far.
  */
 export function landHit(ctx: TimelineContext, state: TimelineState, hit: PendingHit): TimelineState {
   let st = state;
@@ -416,8 +559,8 @@ export function landHit(ctx: TimelineContext, state: TimelineState, hit: Pending
   const controlled = hit.controlledAtCast ?? st.controlled;
   // The Link stacks its cast used (castLink; a triggered hit is of no cast: 0).
   const castLink = castIndex !== undefined ? (st.casts[castIndex]?.link ?? 0) : 0;
-  const at = (consumedSoFar?: number): Situation => ({ ...situationAt(ctx, hit.operator, st, hit.frame, consumedSoFar), controlled, castLink, ...(hit.eventCount !== undefined ? { eventCount: hit.eventCount } : {}) });
-  const before = at();
+  const scope: LandingScope = { ctx, hit, kitHit, kind, build, panel, castIndex, late, away, controlled, castLink };
+  const before = landingSituation(scope, st);
   const buffsAtLanding = st.buffs;
   const happens = (h: PendingHit) => {
     const def = h === hit ? kitHit : pendingHitDef(ctx, h).kitHit;
@@ -441,28 +584,10 @@ export function landHit(ctx: TimelineContext, state: TimelineState, hit: Pending
   // What the hit applies comes first: its own damage and a reaction's initial hit already see the new status.
   // Applications marked afterDamage run after the damage instead (KitApplication.afterDamage).
   let consumed = hit.deferred?.consumed ?? 0;
-  const applyPhase = (afterDamage: boolean): StatusEvent[] => {
-    const out: StatusEvent[] = [];
-    const apps = late || away ? [] : (kitHit.applies ?? []).filter((app) => (app.afterDamage ?? false) === afterDamage);
-    if (!apps.length) return out;
-    const ai = artsIntensity(ctx, st, hit.operator, hit.frame);
-    for (const app of apps) {
-      if (app.if && !decide(app.if, evalContext(ctx.data, build, panel, hit.skillId, at(consumed)))) continue;
-      const resolved = resolveApplication(app, (v) => evaluate(v, evalContext(ctx.data, build, panel, hit.skillId, at(consumed))), hit.eventSource, windowSourceAt(ctx, st, hit));
-      if (!resolved) continue;
-      const side = st;
-      // A stage's status rules on what it did (EnemyData.statusRules: Tower 24's conversions), its SP on the team.
-      const staged = withStageRules(ctx, st, applyToEnemy(withLoggedReactionLevel(ctx, st.enemy, resolved, hit.frame, hit.operator), resolved, hit.frame, hit.operator, ai, (key) => skillValue(ctx.data, panel, build, hit.skillId, key), statusTweaks(ctx, st, hit.operator, hit.frame), () => attackerSide(side, hit.operator, hit.frame)), hit.frame, hit.operator, ai);
-      st = staged.st;
-      const r = staged.r;
-      const d = delayBursts(ctx, { ...st, enemy: holdNewStatuses(ctx, st, st.enemy, r.state, hit.frame) }, r.events, kind, castIndex);
-      st = d.state;
-      out.push(...d.now);
-      for (const x of r.events) if (x.kind === "consumed") consumed += x.stacks;
-    }
-    return out;
-  };
-  const statusEvents = applyPhase(false);
+  const earlyPhase = applyPhase(scope, st, consumed, false);
+  st = earlyPhase.st;
+  consumed = earlyPhase.consumed;
+  const statusEvents = earlyPhase.events;
   // A hit computed as a burst is one for triggers too (its damage is the hit's own); its buff is added at its landing
   // (burstApplied), a delayed one's before its damage (KitHit.enemyDelay: Typhoeus's Power Shot).
   const reaction = kitHit.reaction;
@@ -493,43 +618,13 @@ export function landHit(ctx: TimelineContext, state: TimelineState, hit: Pending
     }
   }
   let stacksChanged: string[] = [];
-  const events: BattleEvent[] = [];
   if (kitHit.gains?.length && !late) {
     const was = st.stacks[hit.operator] ?? {};
-    st = { ...st, stacks: gainStacks(ctx, st.stacks, hit.operator, kitHit.gains, evalContext(ctx.data, build, panel, hit.skillId, at(consumed))) };
+    st = { ...st, stacks: gainStacks(ctx, st.stacks, hit.operator, kitHit.gains, landingEval(scope, st, consumed)) };
     stacksChanged = changedStacks(was, st.stacks[hit.operator] ?? {});
   }
-  const kitBuff = (id: string) => ctx.kits.get(hit.operator)?.buffs.find((b) => b.id === id);
   // Buffs applied before the damage: their buffApplied triggers run before it too (what they apply acts on the hit).
-  const applyBuffs = (beforeDamage: boolean) => {
-    const into = beforeDamage ? [] : events;
-    for (const a of late ? [] : (kitHit.buffs ?? [])) {
-      if ((a.beforeDamage ?? false) !== beforeDamage) continue;
-      const def = kitBuff(a.buff);
-      if (!def) throw new EngineError(`${hit.operator} has no buff ${a.buff}`);
-      if (away && def.target === "enemy") continue;
-      if (a.if && !decide(a.if, evalContext(ctx.data, build, panel, hit.skillId, at(consumed)))) continue;
-      // keepEnd: the new instance ends where the active one does (SaveBuffLifeTime: the time left passed on).
-      const kept = a.keepEnd ? st.buffs.find((b) => b.id === def.id && b.owner === hit.operator && b.cast === undefined && activeAt(b, hit.frame)) : undefined;
-      const r = addBuff(ctx, st, hit.operator, hit.skillId, a.duration !== undefined ? { ...def, duration: a.duration } : def, hit.frame, at(consumed), undefined, a.untilFrame);
-      st = r.state;
-      if (kept && r.buff && r.applied) {
-        const b = { ...r.buff, expiresAt: kept.expiresAt };
-        st = { ...st, buffs: st.buffs.map((x) => (x === r.buff ? b : x)) };
-      }
-      if (r.applied) into.push(buffAppliedEvent(ctx, hit.frame, hit.operator, def, kind, r.buff));
-    }
-    if (beforeDamage && into.length) st = runTriggers(ctx, st, into, { operator: hit.operator, kind });
-  };
-  applyBuffs(true);
-  /** The hit's own SP (KitHit.sp), its event into `into`. */
-  const grantSp = (into: BattleEvent[]) => {
-    if (kitHit.sp === undefined || late) return;
-    const amount = resolveValue(ctx.data, build, panel, hit.skillId, kitHit.sp, at(consumed));
-    const grant = spGrantOf(ctx, hit.skillId, kitHit.sp, kitHit.spKind);
-    st = gainSp(st, amount, hit.frame, grant.kind, { operator: hit.operator, source: `hit ${hit.skillId} ${hit.hitId}` }, grant.sourceType);
-    if (amount > 0) into.push({ type: "sp", frame: hit.frame, operator: hit.operator, amount, kind, natural: grant.kind === "natural", ...(grant.sourceType !== undefined ? { sourceType: grant.sourceType } : {}) });
-  };
+  st = applyHitBuffs(scope, st, consumed, true).st;
   // SP granted before the damage (KitHit.spBeforeDamage): its triggers act before it too (a buff they apply counts for the hit).
   // The stacks the hit gains with it go too: what fills a bank of SP (Pogranichnik's Living Banner, talent 1's
   // abilityEvent on the ObtainCostAction) makes its layer before the DamageAction (d4fb69b036fe 47.92 s: his combo's
@@ -537,7 +632,7 @@ export function landHit(ctx: TimelineContext, state: TimelineState, hit: Pending
   const stacksEarly = kitHit.spBeforeDamage === true && (kitHit.gains?.length ?? 0) > 0 && !late;
   if (kitHit.spBeforeDamage) {
     const early: BattleEvent[] = [];
-    grantSp(early);
+    st = grantHitSp(scope, st, consumed, early);
     if (stacksEarly) early.push({ type: "stacks", frame: hit.frame, operator: hit.operator, changed: stacksChanged });
     if (early.length) st = runTriggers(ctx, st, early, { operator: hit.operator, kind });
   }
@@ -593,7 +688,7 @@ export function landHit(ctx: TimelineContext, state: TimelineState, hit: Pending
     situation: { ...before, consumed },
     // Its modifiers' conditions see the enemy and the buffs as the damage is computed: after the hit's own applications and
     // beforeDamage buffs (whose modifiers count for it: Yvonne's 10th layer gives its Crit DMG to the shot that adds it).
-    ...(st.enemy !== before.enemy || st.buffs !== buffsAtLanding ? { modifierSituation: { ...before, consumed, ...buffSituation(at(consumed)) } } : {}),
+    ...(st.enemy !== before.enemy || st.buffs !== buffsAtLanding ? { modifierSituation: { ...before, consumed, ...buffSituation(landingSituation(scope, st, consumed)) } } : {}),
   } };
   const result = !withDamage || away ? null : !inputs ? fixedHit(skill.skillId, kitHit, hit.fixed as number) : landingDamage(ctx.data, ctx.scenario.target, inputs);
   const facts = (): LandingFacts => {
@@ -618,68 +713,42 @@ export function landHit(ctx: TimelineContext, state: TimelineState, hit: Pending
   if (ownLanding) st = addHits(st, [ownLanding]);
   // The enemy the damage saw: the reactions of the applications before it see it too.
   const enemyAtDamage = st.enemy;
-  const lateEvents = applyPhase(true);
+  const latePhase = applyPhase(scope, st, consumed, true);
+  st = latePhase.st;
+  consumed = latePhase.consumed;
+  const lateEvents = latePhase.events;
   // Triggers that act on a hit's own status events before its damage act on these as they happen.
   const beforeLateTriggers = st;
   if (lateEvents.length && ctx.beforeDamage) st = runTriggers(ctx, st, asEvents(lateEvents, kind, castIndex), { operator: hit.operator, kind }, (t) => t.beforeDamage === true, false);
   st = retakeCombustionSnapshots(st, lateEvents);
-  applyBuffs(false);
+  const afterBuffs = applyHitBuffs(scope, st, consumed, false);
+  st = afterBuffs.st;
+  const events = afterBuffs.events;
   if (hit.usesUp && !late) {
     const own = st.stacks[hit.operator] ?? {};
     st = { ...st, stacks: { ...st.stacks, [hit.operator]: { ...own, ...Object.fromEntries(hit.usesUp.map((u) => [u.stack, Math.max(0, (own[u.stack] ?? 0) - u.amount)])) } } };
   }
-  if (kitHit.sp !== undefined && !kitHit.spBeforeDamage) grantSp(spEvents);
+  if (kitHit.sp !== undefined && !kitHit.spBeforeDamage) st = grantHitSp(scope, st, consumed, spEvents);
   if (kitHit.energy && !late) {
-    const amount = resolveValue(ctx.data, build, panel, hit.skillId, kitHit.energy, at(consumed));
+    const amount = resolveValue(ctx.data, build, panel, hit.skillId, kitHit.energy, landingSituation(scope, st, consumed));
     st = gainEnergy(ctx, st, hit.operator, amount, hit.frame, { source: "hits" });
   }
   const crits: StatusCrits = new Map();
   st = recordStatus(ctx, st, afterEvents, enemyAtDamage, before.enemy, beforeTriggers, crits);
   if (lateEvents.length) st = recordStatus(ctx, st, lateEvents, st.enemy, undefined, beforeLateTriggers, crits);
-  /**
-   * Its applications on its other targets (a landing logged on several): each swapped in, both phases (its damage there
-   * is the log check's to read), what they set off recorded on it, the first target current again. Their status events
-   * go to its triggers with the rest; the before-damage triggers on them run there, on that target (its damage is the
-   * check's, so they act on what comes after: round 41, f57452bc1f02 34.69 s, Lifeng's battle-skill slam on two slugs,
-   * its Knock Down on the fresh one a first Vulnerable stack, whose before-damage turbid_susceptibility the game ran:
-   * the log lists his Physical Susceptibility and his set's DMG Dealt from 34.687 s, Mi Fu's 35.06 s attack 2 on that
-   * slug ×1.12 her other one's; until then only the first target's ran them, which had a stack already). Each target's
-   * facts (TargetLanding: a new per-target fact is a field here): its statuses before the hit's applications, and what
-   * they consumed there (their own stacks; a delayed hit's damage, which runs none, takes its landing's:
-   * PendingHit.deferred.others).
-   */
-  const landOnOthers = (): { readonly landings: readonly TargetLanding[]; readonly events: readonly StatusEvent[] } => {
-    const landings: TargetLanding[] = [];
-    const events: StatusEvent[] = [];
-    others.forEach((k, i) => {
-      const first = st.targets?.current as number;
-      const kept = consumed;
-      st = onTarget(st, k);
-      st = { ...st, enemy: expireStatus(st.enemy, hit.frame) };
-      const prior = st.enemy;
-      const evs = [...applyPhase(false), ...applyPhase(true)];
-      st = retakeCombustionSnapshots(st, evs);
-      st = recordStatus(ctx, st, evs, st.enemy, prior, undefined, crits);
-      if (ctx.beforeDamage && evs.length) st = runTriggers(ctx, st, asEvents(evs, kind, castIndex, crits), { operator: hit.operator, kind }, (t) => t.beforeDamage === true, false);
-      st = onTarget(st, first);
-      const there = late ? hit.deferred?.others?.find((o) => o.target === k)?.consumed : consumed - kept;
-      landings.push({ target: k, enemy: othersBefore[i] as EnemyStatus, ...(there !== undefined ? { consumed: there } : {}) });
-      consumed = kept;
-      events.push(...evs);
-    });
-    return { landings, events };
-  };
-  const { landings: otherLandings, events: otherEvents } = landOnOthers();
+  const onOthers = landOnOthers(scope, st, consumed, others, othersBefore, crits);
+  st = onOthers.st;
+  const { landings: otherLandings, events: otherEvents } = onOthers;
   if (ownLanding && otherLandings.length) st = withOtherTargets(st, slot, otherLandings);
   // Stagger: Final Strikes' only while their operator is controlled (onlyEnableForMainChar).
   const poiseEvents: BattleEvent[] = [];
   if (withDamage && !away && kitHit.poise !== undefined && (!kitHit.poiseControlledOnly || controlled === hit.operator)) {
     const landing = {
       hit: { element: kitHit.reaction?.element ?? kitHit.element, skillType: kitHit.reaction || kind === "none" ? null : kind, staggered: isStaggered(st, hit.frame), kind: kitHit.reaction?.kind ?? kind, decorations },
-      ec: evalContext(ctx.data, build, panel, hit.skillId, at(consumed)),
+      ec: landingEval(scope, st, consumed),
       ...(castIndex !== undefined ? { cast: castIndex } : {}),
     };
-    const r = dealPoise(ctx, st, hit.operator, resolveValue(ctx.data, build, panel, hit.skillId, kitHit.poise, at(consumed)) * landedScale, hit.frame, landing);
+    const r = dealPoise(ctx, st, hit.operator, resolveValue(ctx.data, build, panel, hit.skillId, kitHit.poise, landingSituation(scope, st, consumed)) * landedScale, hit.frame, landing);
     // The break holds every clock (engine assumption break-hold).
     st = broken(r) ? breakHold(ctx, r.state, hit.frame) : r.state;
     poiseEvents.push(...r.events);

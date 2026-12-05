@@ -32,7 +32,7 @@ describe("the build fitter", () => {
     expect(fit.best[0]?.fits).toBeGreaterThan(100);
   });
 
-  it("finds 04d401ad257e's Catcher with his weapon at level 3, foods tried (a DEF food can't be scored on his DEF hits)", () => {
+  it("finds 04d401ad257e's Catcher at promotion 4 with his weapon at level 1, foods tried (a DEF food can't be scored on his DEF hits)", () => {
     // His P1 hits scale with DEF; Superhot Slug Gratin's DEF % sits in an unknown formula slot (StatLine.unmodelled),
     // which threw out of the whole fit before 2026-11-26.
     const fit = fitBuild(data, exported("04d401ad257e"), "chr_0020_meurs");
@@ -40,8 +40,12 @@ describe("the build fitter", () => {
     // the weapon's level doesn't move them), none of his ATK hits; 23 since 2026-12-01, Purrchena's Prezzies read from
     // the log (choices.ts) putting her Arts Susceptibility and set DMG on more of them as the log has them.
     expect(fit.exported.fits).toBeLessThanOrEqual(25);
-    expect(fit.best[0]?.set).toEqual({ weapon: { level: 3 } });
+    // Round 46 (the round-45-bias report point 2): at his level 80 the other promotion is tried too, and round 45's
+    // fit (the fixture's buildOverrides: promotion 4, weapon level 1) comes first; the weapon at level 3 (the override
+    // before it) at promotion 3 stays among the best.
+    expect(fit.best[0]?.set).toEqual({ level: 80, promotion: 4, weapon: { level: 1 } });
     expect(fit.best[0]?.cleanFits).toBeGreaterThanOrEqual(150);
+    expect(fit.best.find((c) => c.set.level === undefined)?.set).toEqual({ weapon: { level: 3 } });
   });
 
   // Round 20 (the build-fits report point 2): the single change that fits exactly, scored beside the combinations.

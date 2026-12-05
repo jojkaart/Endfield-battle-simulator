@@ -1,7 +1,8 @@
 // scripts/cli-ab.ts outputDiff: two outputs of one efsim command (another commit's code and this tree's), the lines
 // only one side has, and with a key the lines that changed paired up (zmdlogs holds --verbose: a bound by its tag).
 import { describe, expect, it } from "vitest";
-import { HOLDS_KEY, hitsZonesDiff, outputDiff, placementDiff, placementLogs, placementOutputsDiff, RUN_TIME_PATTERNS, sideText, withIgnored, withRoot } from "../scripts/cli-ab.ts";
+import { CASTS_RECORD_FIELDS } from "@efsim/logs";
+import { HOLDS_KEY, hitsZonesDiff, outputDiff, placementDiff, placementLogs, placementOutputsDiff, recordsVersion, RUN_TIME_PATTERNS, sideText, withIgnored, withRoot } from "../scripts/cli-ab.ts";
 
 // Round 40 (the round-36-agent-a report point 1): a refusal compared, a view's own run time ignored.
 describe("cli-ab --allow-fail and --ignore-times", () => {
@@ -117,5 +118,23 @@ describe("cli-ab --placement (round 17, the Zhuang Fangyi and Liino report point
     expect(out).toContain("  ab12  1 cast(s), 1 HIT line(s) differ");
     expect(out).toContain("     1  channel by span ← cooling by span");
     expect(out).toContain("     1  - ← - (same skill)");
+  });
+
+  // Round 46 (the round-44-structure report point 2): the HEADER names the records' fields' version (views.ts
+  // CASTS_RECORD_FIELDS), and a field one side's version predates (CASTS_RECORD_ADDED) is compared on neither, said once.
+  it("compares a field only where both sides' record versions have it, and says which it left out", () => {
+    const head = (fields?: number) => JSON.stringify({ log: "zmdlogs-ab12", kind: "HEADER", text: "zmdlogs-ab12: placement (logcasts.ts placeHits); times in s", ...(fields !== undefined ? { fields } : {}) });
+    const castR = (notJoined?: object) => JSON.stringify({ log: "zmdlogs-ab12", kind: "CAST", t: 2400, operator: "op", name: "Zhuang Fangyi", skill: "combo", castKind: "combo", key: "combo", rule: "-", ...(notJoined ? { notJoined } : {}), text: "CAST   Zhuang Fangyi combo (combo) key combo" });
+    const now = [head(CASTS_RECORD_FIELDS), castR({ failed: ["past its span"] })].join("\n");
+    // A ref at version 1 (its HEADER says so): the CAST's refusing rules aren't compared, and a line says why.
+    const old = [head(1), castR()].join("\n");
+    expect(placementOutputsDiff(old, now, { joins: true })).toEqual(["not compared: CAST notJoined, a cast's join rules that refused its first landing (round 44) (the ref's records predate it: fields 1 < 2)", "the placement of every log (1) is the same"]);
+    expect(placementOutputsDiff(old, now)).toEqual(["the placement of every log (1) is the same"]);
+    // A ref before the version (no `fields`): inferred from its records, as before (round 44's own rule).
+    expect(recordsVersion([JSON.parse(head()), JSON.parse(castR({ failed: [] }))])).toBe(2);
+    expect(recordsVersion([JSON.parse(head()), JSON.parse(castR())])).toBe(1);
+    // Both at the version: compared.
+    const both = [head(CASTS_RECORD_FIELDS), castR({ failed: [], rules: [{ rule: "cooldown" }] })].join("\n");
+    expect(placementOutputsDiff(both, now, { joins: true, summary: true })).toContain("  ab12  1 cast(s), 0 HIT line(s) differ");
   });
 });

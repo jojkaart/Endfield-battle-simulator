@@ -28,7 +28,35 @@ describe("operatorBias", () => {
     ];
     const b = operatorBias(data, fx, { parts, recordedShifts: [] })[op];
     expect(b?.all).toEqual({ counted: 400, logged: 400, hits: 4 });
-    expect(b?.leftOut).toEqual({ crit: 1, cap: 1, twin: 2 });
+    expect(b?.leftOut).toEqual({ crit: 1, cap: 1, twin: 2, assumed: 0 });
+    // No part carries a verdict: neither the assumed matches nor the largest parts.
+    expect(b?.otherKitHit).toBeUndefined();
+    expect(b?.largest).toBeUndefined();
+  });
+
+  // Round 46 (the round-45-bias report point 3): a match "assumed" as another kit hit of its key is left out and shown
+  // apart (OperatorBias.otherKitHit), with the operator-fight's largest counted parts by |counted − logged|.
+  it("leaves out the matches assumed as another kit hit, shown apart, and keeps the largest counted parts", () => {
+    const fx = readLogFixture(join(ROOT, "fixtures/zmdlogs-0eef2474a26f.json"));
+    const op = fx.team[0]?.operator as string;
+    const hit = (value: number, t: number) => ({ ...(fx.hits.find((h) => h.operator === op) as LogHit), value, t });
+    const part = (logged: LogHit, damage: number, extra: Partial<TotalPart> = {}): TotalPart => ({ operator: op, skillId: "s", hitId: "h", frame: 10, damage, logged, ...extra });
+    const parts: TotalPart[] = [
+      part(hit(100, 1000), 101, { verdict: "plain" }),
+      part(hit(2752, 2000), 229, { verdict: "assumed", otherKitHit: true }),
+      part(hit(298, 3000), 596, { verdict: "assumed", otherKitHit: true }),
+      part(hit(100, 4000), 120, { verdict: "assumed" }),
+      part(hit(100, 5000), 90, { verdict: "fallback", otherKitHit: true }),
+    ];
+    const b = operatorBias(data, fx, { parts, recordedShifts: [] })[op];
+    expect(b?.all).toEqual({ counted: 311, logged: 300, hits: 3 });
+    expect(b?.leftOut.assumed).toBe(2);
+    expect(b?.otherKitHit).toEqual({ counted: 825, logged: 3050, hits: 2 });
+    expect(b?.largest?.map((p) => [p.t, p.verdict, p.otherKitHit, p.counted, p.logged])).toEqual([
+      [4000, "assumed", false, 120, 100],
+      [5000, "fallback", true, 90, 100],
+      [1000, "plain", false, 101, 100],
+    ]);
   });
 });
 
@@ -40,6 +68,9 @@ describe("the totals parts' own facts (round 44)", () => {
     const c = composeCheck(data, fx);
     const { parts } = engineReport(c.data, fx, c.replay, c.byHit, c.verdicts).totals;
     for (const p of parts) if (p.logged) expect(p.totalsCrit).toBe(c.byHit.get(p.logged)?.totalsCrit);
+    // Round 46: each part with a logged hit carries that hit's verdict.
+    const verdictOf = new Map(c.verdicts.map((v) => [v.hit, v.kind === "match" ? v.class : v.kind]));
+    for (const p of parts) if (p.logged && verdictOf.has(p.logged)) expect(p.verdict).toBe(verdictOf.get(p.logged));
     const twins = parts.filter((p) => p.twin);
     expect(twins.length).toBeGreaterThan(10);
     // Each twin shares its landing (key and target) with another twin part.

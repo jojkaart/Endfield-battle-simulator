@@ -870,7 +870,8 @@ const HP_AT_MOST = 1;
  * whose damage-taken listener (abilityEvent 12) checks its HP at most 1 (CheckHp compare 1, not a ratio: the skill's
  * buff buff_eny_0134_jsspsi_undead keeps it alive there) and sends the level a signal (SendBattleSignalToLevel
  * `bossturn`; the boss's buff_eny_0134_jsspsi_bossturn heals it to full and ends the undead buff). What the level does
- * with the signal is in its LevelScriptData (dung02_bdg007, not fetched); the logs show the team's ultimate bars full
+ * with the signal is in its LevelScriptData (dung02_bdg007, levelScript.ts: a cutscene, the boss's second-phase buff,
+ * then ResetComboSkill and the team's SP set to its initial value; no energy action); the logs show the team's ultimate bars full
  * again (engine resources.ts reviveTeam). A signal at an HP ratio (Rhodagn's PlayBgm at 10%) isn't a life's end. Two
  * such skills, or a listener sending two signals, are refused (StageLoad.notRead).
  */

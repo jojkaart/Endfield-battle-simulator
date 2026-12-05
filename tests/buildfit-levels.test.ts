@@ -31,6 +31,18 @@ describe("the build fitter's levels", () => {
     expect(fitBuild(data, fx, "chr_0038_purrche", { foods: false }).best.every((c) => c.fits < 5)).toBe(true);
   });
 
+  // Round 46 (the round-45-bias report point 2): at a cap level the import assumes the lower promotion (zmdlogs.ts
+  // promotionFor); fit-build tries the other without `levels`. 04d4's Snowshine (level 80, an open offset from round 9
+  // to round 45's --levels fit, the fixture's buildOverrides) fits at promotion 4 with weapon level 80.
+  it("tries the other promotion at a cap level without `levels` (04d4's Snowshine)", () => {
+    const fx = exported("04d401ad257e");
+    const fit = fitBuild(data, fx, "chr_0014_aurora", { foods: false });
+    expect(fit.exported.fits).toBe(0);
+    expect(fit.best[0]?.set).toEqual({ level: 80, promotion: 4, weapon: { level: 80 } });
+    expect(fit.best[0]?.inputs).toBe(2);
+    expect(fit.best[0]?.cleanFits).toBe(fit.clean);
+  });
+
   // Round 28 (the 1.7 builds report point 2): the virtual Endministrator's roster entry has no skill levels (12
   // assumed); her basic attacks fit at 9, which the probe found rerunning the check per level.
   it("fits 1b17's Endministrator's basic skills at level 9 with `skillLevels`", () => {

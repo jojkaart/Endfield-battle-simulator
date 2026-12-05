@@ -132,6 +132,9 @@
     "GameplayConfig": [
       "GameplayTagPredefineTable",
       "ForbidByGameplayTagTable"
+    ],
+    "LevelScriptData": [
+      "dung02_bdg007/*"
     ]
   }
 }
