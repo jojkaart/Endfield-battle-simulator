@@ -228,6 +228,17 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
     },
   },
   {
+    id: "combo-window-cooldown",
+    test: "60",
+    question: "Does a combo trigger that comes while every combo its window is for is on cooldown open the window (timeline/actions.ts openCombo): not at all, from the trigger, or from the cooldown's end?",
+    default: "trigger",
+    readings: {
+      shut: "not at all: the combo stays dark until a new trigger after the cooldown (the engine until round 47)",
+      trigger: "the window opens at the trigger, its usual length from there; the press waits for the cooldown (round 47)",
+      ready: "the trigger is kept and the window opens when the cooldown ends, its usual length from there",
+    },
+  },
+  {
     id: "combo-window-count",
     test: "10",
     question: "When several events open (or refresh) a combo window, which count does the combo read (ValueExpr eventCount; Si's final hit: the infliction stacks consumed): the highest or the latest (timeline/actions.ts openCombo)?",

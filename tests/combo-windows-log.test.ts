@@ -22,3 +22,18 @@ describe("Ardelia: the window after what her Final Strike's triggers did", () =>
     expect(Math.abs((w?.from ?? 0) - frameOf(5.19))).toBeLessThanOrEqual(2);
   });
 });
+
+// The engine assumption combo-window-cooldown (in-game test 60, decided by the logs in round 47): a trigger during the
+// combo's cooldown opens the window (`trigger`: from it; `ready`: from the cooldown's end; `shut`: not at all). 3f78's
+// Arcane presses at 19.17 s, the frame of a Nature application her cooldown (ready at 19.30 s) kept shut under `shut`.
+describe("a combo trigger during the cooldown (combo-window-cooldown)", () => {
+  const AR = "chr_0032_lizhiyan";
+  const windowAt = (assume: Record<string, string>, s: number) => logBuffReplay(data, at("3f78ceb15bc3"), { assume }).replay.stateAt(frameOf(s))?.comboWindow[AR];
+  it("3f78: open at the 19.17 s press under `trigger`, shut under `shut`", () => {
+    const kept = windowAt({}, 19.25);
+    expect(kept).toBeDefined();
+    expect(Math.abs((kept?.from ?? 0) - frameOf(19.17))).toBeLessThanOrEqual(2);
+    const shut = windowAt({ "combo-window-cooldown": "shut" }, 19.25);
+    expect(shut === undefined || shut.until < frameOf(19.25)).toBe(true);
+  });
+});
