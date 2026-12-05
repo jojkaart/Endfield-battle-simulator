@@ -75,6 +75,21 @@ never used), branch worktree-agent-aff9b354f035e3f70 on 735acfc.
   packages/logs/src/replayrecord.ts, packages/logs/src/gatesview.ts.
 - **Why it helps:** no unnamed opener is left, and Rossi's combo-3 windows get named too.
 
+## 6. Smoke passed, and premerge then failed six tests of the same engine rule
+
+- **What happened:** after the combo-window-cooldown change, `npm run smoke` passed with the kit, search and loop
+  tests fixed. The first premerge (an hour of lock with the queue) then failed six more files that pin a window
+  shut by its cooldown. Four were in the default suite (batch4-skills S7, burst-applied, combo-windows, policy) and
+  two in tests/slow (the loop CLI tests). A second premerge cost another half hour.
+- **Cause:** smoke covers kit tests, loop searches and examples, not the synthetic-kit and log tests that read the
+  same rule. CLAUDE.md's `vitest related` advice names a changed default reading (assumptions.ts) but I read it as
+  being about view tests. A new reading whose default changes behaviour moves both.
+- **Suggestion:** have smoke print, for a changed timeline/ file or a changed assumptions.ts default, the
+  `node scripts/test-inputs.ts --related <files>` list beside its own, with the tests/slow files among them. Or have
+  lint:changed name them.
+- **Files:** scripts/smoke.ts (or its package script), scripts/test-inputs.ts, CLAUDE.md's smoke paragraph.
+- **Why it helps:** one related run (minutes) instead of a failed premerge (an hour with the queue).
+
 ## What worked well
 
 `measure --explain-worse` named the cause of the first variant's losses at once (Si's combo_p2_atk count 0.14 →
