@@ -286,23 +286,50 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    with item 2 (round 45: Final Stroke runs beside her action, so the press after it meets no lock of its own;
    `zmdlogs gates --all --operator Si` lists none early).
 4. **Casts before their cooldown** (measure: development 33 of 1048 judged): the causes in "Casts made before their
-   cooldown" above. Kay's combo (round 45, `zmdlogs cooldowns` over her 14 logs: 102 pairs, 7 early): 543f 14.90 →
-   19.40 s −1.50 s with 1.70 s of teammates' ultimate stops between (the cooldown held through it; the game's not?);
-   the other six −0.10…−0.50 s, each after a cooldown the replay already cut (`set` 2.3–5.1 s against her 6 s;
-   `decisions c77c --kind COOLDOWN`: "readyAt −3.37 s since": a reduction after the cast). **Still possible:** the
-   reduction's amount or moment (its source not traced yet), a cooldown that runs through a teammate's ultimate
-   stop (one case; other operators' pairs say it is held: "Casts made before their cooldown").
-5. **Combo windows shut at the press** (development 121 of 1215): 04d4's enemy-hit combos (Snowshine 3, Purrchena
-   14, Catcher 7, Ember 14: the enemy's attacks aren't replayed, expected), Kay 20 of 116, Typhoeus 19 of 70, Camille
-   16 of 65, Arcane 16 of 253, Ardelia 13 of 36 (its windows' opener unnamed in the trace), Wulfgard 10 (his combos
-   inside his ultimate, above).
-6. **Windows opened and never used** (a window the game didn't have lets a simulated combo come too soon): Liino 179
-   opened, 95 used (81 of 158 from an unnamed opener), Rossi 118 / 71, Gilberta 70 / 50, Perlica 83 / 67; not split
-   by opener yet.
+   cooldown" above. **Kay's combo cooldown cut traced (round 47,
+   docs/journal/2026-12-05-04-round-47-combo-windows-kept-through-the-cooldown.md):** in c77c and 6271 it is Tower
+   25's stage team buff (buff_tower_025_combo_cd_down_on_combo: each combo cast adds a team layer of
+   buff_tower_025_combo_cd_down, attribute 100 +0.04, up to 40: the rate 1 + 0.04n, round 36's reading; 32–40 layers
+   by then, rebaseCooldowns at each layer); in 8bca and aff7 the ×0.85 combo-cooldown gear (attribute 47). The
+   additive reading against the compound one and a duration cut on the Tower 25 pairs (scratch probe, every Tower 25
+   log): additive 10 early, least slacks 0.07–0.17 s for n < 30; compound 4 early but least slacks over 2 s for high
+   n; a duration cut 0 early, least slacks over 2 s: additive fits the gaps the players left. `zmdlogs cooldowns`
+   names a combo-rate buff's start or end as the step that set a ready frame and `decisions --kind COOLDOWN` the
+   rate's layers (2d5b10e, a6fa4ea). **Still possible:** 9c13's 5.00 s set (no rate buff, no gear traced); the high-n
+   Tower 25 early pairs (cb92, c28e, −0.1…−0.5 s: placement, or the 40-layer cap read late); 543f −1.50 s through
+   1.70 s of teammates' ultimate stops (one case).
+5. **Combo windows shut at the press** (development 121 of 1215 at the base; 92 of 1202 after Camille's below; 31
+   after round 47's rule): **Fixed (round 47, the journal entry above):** Camille's 13 were Hunter Pursuit
+   (KitSkill.comboWindow false, no window to find: gatesview.ts, 6636362); Kay's Nature application that forms a
+   reaction opens her window (2495 19.10 s: `reactions`, 76e166d); Ardelia's window is judged after her Final Strike's
+   triggers (79cc 5.19 s: Laevatain's absorb of the Heat Infliction, 9b2cef2); a trigger during the combo's cooldown
+   opens the window (engine assumption combo-window-cooldown `trigger`, 9766495: Arcane 13 of her 16 presses came at
+   or just after an event the cooldown kept shut, Kay's Tower 25 fights and Typhoeus's max Signs too; in-game test 60
+   decided). Hold-outs 76 → 23 of 566 over the last three. **Still possible:** `ready` (the window opens at the cooldown's
+   end) closes 8 more (1d91's Typhoeus: max Signs 13 s before her combo is ready, pressed 1.0 s after it) but two
+   hold-outs' totals read worse (docs/design/assumptions.md); Typhoeus's other shut presses (00ae, 9090, 9c6e, af7c:
+   no Sign added in the replay in the 6 s before: a Nature burst the replay lacks, or the window held while Signs stay
+   at 8); Ardelia's left (no Final Strike on a clean enemy in the replay: the controlled operator's chain); 04d4's
+   enemy-hit combos (expected).
+6. **Windows opened and never used** (round 47: split by opener, `zmdlogs gates` names a source-less window's kit
+   trigger, f2ef389 and b824f9a). A "window" there counts each refresh, so one long unused stretch counts several.
+   Liino (`scratch` probe over her logs): her Cosmovoice windows, 0 used of about 35 (her ultimate's own forced
+   Electrification and the teammates' reactions during it), against Perlica's forced Electrification 22 of 32,
+   Ardelia's forced Corrosion 13 of 16, Kay's Combustion 13 of 15; d774 logs one combo in Cosmovoice (in-game test 27),
+   so the game opens it and the players left it; combo_on_consumed 15 of 36 and Zhuang Fangyi's consumed
+   Electric 4 of 18 (long unused stretches, 4bfc 148.77–166.43 s, 9d9b 75.47–96.03 s). Rossi's 38 unused source-less
+   windows are her combo 3's (seq2_open, while seq2_ready). Perlica combo_window 67 of 83, Gilberta's Heat infliction
+   1 of 7. **Still possible:** a stance or Cosmovoice end the replay keeps longer (9d9b: the log's ATK buff from
+   69.93 s, the replay's Vocalist Stance none); not judged further this round.
 7. **Fixed: castData.startCdFrame starts the cooldown** (docs/journal/2026-12-04-19-round-45-time-gates-final-stroke-beside-her-action.md;
    SkillTiming.startCdFrame, resources.ts castCooldowns). Still possible: Lifeng's combo pairs' least slack is now
    0.23 s (8273, inside a stop) and 0.57 s (d4fb): consistent, not decisive; Rossi's combo 2 pairs keep their slacks
    (her later casts' cooldowns decide the ready frame).
+8. **A teammate's combo slow-down moving the other combos' ready frames** (the backlog after round 46, 6a02):
+   **ruled out as an engine artifact (round 47):** 6a02 is a Tower 25 fight; every move is a layer of
+   buff_tower_025_combo_cd_down added by a teammate's combo (rebaseCooldowns at the rate change), which the cooldowns
+   view had named "at others' stops". The engine's world-clock readyAt shift (clock.ts) moved none of them; the view
+   now names the rate buff (a6fa4ea; 134 "at others' stops" pairs at the base, all in Tower 25 logs).
 
 The simulation's own gaps (the README's opening shield) were not looked into; the owner's team's examples still
 play (`npm run smoke`).

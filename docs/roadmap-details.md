@@ -580,6 +580,14 @@ starts the cooldown (resources.ts castCooldowns). Laevatain's combo → basic pa
 at 42–45 frames, outside a spread over 32–56 (a dash or jump fits it); the clocks, the start and her combo's
 SkillData are ruled out, no mechanism yet: in-game test 121. Next: that test; Kay's seven early combos (each after a
 cooldown the replay cut: the reduction's amount); the windows opened and never used.
+Round 47 ([journal](journal/2026-12-05-04-round-47-combo-windows-kept-through-the-cooldown.md)): a combo trigger
+during the cooldown opens the window (engine assumption combo-window-cooldown `trigger`; in-game test 60 decided by
+the logs: development shut presses 92 → 31, hold-outs 60 → 23); Kay's Nature application that forms a reaction and
+Ardelia's window after her Final Strike's triggers open theirs; Camille's Hunter Pursuit needs no window. Kay's
+cooldown cut is Tower 25's combo-rate layers (additive, round 36's reading) and the ×0.85 gear; 6a02's moved ready
+frames the same layers, not a slow-down. Next: `ready` against `trigger` (test 60's rest: 1d91's Typhoeus);
+Typhoeus's Sign windows the replay lacks; Liino's Cosmovoice windows (0 of about 35 used: the players' choice, or a
+stance end the replay keeps longer) and Perlica's unused ones.
 
 **Fight totals (2026-11-23, [journal](journal/2026-11-23-10-fight-totals-the-enemy-away-the-endministrator-s-shatters.md)):**
 the large total errors were landings on one side only, not matched scale: replay landings while the enemy is away

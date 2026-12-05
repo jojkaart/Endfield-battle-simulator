@@ -1814,7 +1814,18 @@ the ATK-up icon appears: about 1 in 5 below P2, 3 in 10 from P2. Tedious;
 low priority. Catcher's tests (low priority): § Kit of
 docs/kit-batches/batch-2/chr_0020_meurs.md.
 
-### <a id="test-60"></a>60. A combo trigger during the combo's cooldown (ready, if you have Arclight; higher priority: every short-cooldown combo)
+### <a id="test-60"></a>60. A combo trigger during the combo's cooldown (decided by the logs, round 47: the trigger is kept; left: from when the window counts, lower priority)
+
+**Decided by the logs (2026-12-05, round 47):** the trigger is kept. Of the development logs' combo presses the
+replay found their window shut at, most come at or just after an event the cooldown kept shut: Arcane 13 of 16
+(3f78's 19.17 s press at the kept Nature application's own frame, her combo ready at 19.30 s), Kay in the Tower 25
+fights (6271 69.16 s after Arcane's Cryst burst at 64.87 s, ready at 66.27 s), Typhoeus reaching max Signs inside her
+19 s cooldown (c77c, aff7, d7fb, 8bca, fc63). The engine now opens the window at the trigger (engine assumption
+combo-window-cooldown `trigger`): shut presses 92 → 31 of the development logs' 1202, 60 → 23 of the hold-outs' 566.
+**Left for the game (lower priority):** whether the window's 6 s count from the trigger or from the cooldown's end
+(`ready`): 1d91's Typhoeus reaches max Signs at 56.10 s, 13 s before her combo is ready, and presses it 1.0 s after,
+which only `ready` opens. The test below answers it with a longer gap: lit right at the cooldown's end even when the
+trigger came more than 6 s before it means `ready`.
 
 **Why:** a combo's trigger can come while the combo is still on cooldown:
 Arclight's cooldown is 3 s, and her own battle skill consumes
@@ -2546,7 +2557,7 @@ they don't.
 
 **Why:** her combo opens "when an enemy has 3 or more Vulnerability
 stacks". The engine opens a 6 s window each time a stack is added at 3 or
-more, and ignores stacks added during the cooldown (batch 3 T5, test 60).
+more; a stack added during the cooldown opens it from then (round 47, test 60).
 If the game treats it as a state, the button lights again when the
 cooldown ends while 3+ stacks remain, and goes dark when a Crush consumes
 them. One combo more or less per Vulnerable build-up.

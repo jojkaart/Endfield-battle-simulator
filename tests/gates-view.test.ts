@@ -59,4 +59,26 @@ describe("time gates", () => {
     expect(r?.lock?.slack).toBe(-24);
     expect(r?.lock?.words).toMatch(/uncuttable frames to its frame 223/);
   });
+
+  // Round 47 (open-problems "Time gates" item 6): a window whose event has no element source is named by the kit
+  // trigger whose openCombo opened it (replayrecord.ts WindowTrace.fired; gatesview.ts windowOpener), not "?".
+  it("names a combo window's opener by its kit trigger where the event has no source (4d60's Liino)", () => {
+    const { windows } = gateRows(data, "4d60", readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-4d60e7fe92c2.json")), { windows: true });
+    const liino = windows.filter((w) => w.operator === "chr_0035_liino");
+    expect(liino.filter((w) => w.source === "?")).toEqual([]);
+    expect(new Set(liino.map((w) => w.trigger))).toEqual(new Set(["combo_on_reaction", "combo_on_consumed"]));
+    expect(liino.find((w) => w.trigger === "combo_on_consumed")?.source).toBe("trigger combo_on_consumed");
+  });
+});
+
+describe("time gates: a combo that needs no window", () => {
+  // Round 47 (open-problems "Time gates" item 5): Camille's Hunter Pursuit (combo_skill_2, KitSkill.comboWindow false,
+  // cast by her battle-skill button in her ultimate's state) was counted as a press with its window shut.
+  it("gives 4e5e's Hunter Pursuit at 56.77 s no window to find shut", () => {
+    const { rows } = gateRows(data, "4e5e", readLogFixture(join(ROOT, "fixtures/zmdlogs-4e5e1390085e.json")));
+    const pursuit = rows.find((r) => r.skillId === "chr_0033_camille_combo_skill_2" && Math.abs(r.frame - 1703) <= 2);
+    expect(pursuit).toBeDefined();
+    expect(pursuit?.window).toBeUndefined();
+    expect(rows.filter((r) => r.skillId === "chr_0033_camille_combo_skill").every((r) => r.window !== undefined)).toBe(true);
+  });
 });

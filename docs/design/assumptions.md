@@ -717,6 +717,27 @@ scenario says the HP (TimelineScenario.enemyHp).
   69)
 - `max-hp`: any other none, and a condition on it never holds (the replay until 2026-11-24)
 
+## combo-window-cooldown
+
+Round 47 (open-problems "Time gates" item 5; in-game test 60's question, decided by the logs): of the development
+logs' combo presses the replay found their window shut at (92 of 1202 after the Kay, Ardelia and Camille fixes),
+most come a fraction of a second after an event the cooldown kept shut, 0.1–1.5 s before the combo was ready: Arcane
+13 of 16 (3f78 19.17 s: the press at the kept event's own frame), Kay's Tower 25 fights (6271 69.16 s after Arcane's
+Cryst burst at 64.87 s, ready at 66.27 s), Typhoeus's max Signs reached during her 19 s cooldown (c77c, aff7, d7fb,
+8bca, fc63). Measured as variants beside 9b2cef2 (every log), the window kept from inside the cooldown replaced, not
+merged, by an event after the combo is ready (9c0b's and f4d7's Si: merged, her finisher read the count of an event
+inside the cooldown, 31 and 18 hits worse).
+
+- `shut`: the engine's reading from batch 3 (T5) to round 47: development 92 of 1202 presses shut, hold-outs 60 of
+  566.
+- `trigger`: development shut presses 92 → 31 of 1202, hold-outs 60 → 23 of 566; plain unchanged (development 87.1%,
+  hold-outs 76.0%, 2ffa +1); one hold-out worse by its totals only and abfd mixed (plain 414 → 417, mismatch 1 → 0,
+  its totals' error 1.3 → 3.5%: Yvonne's 64.57 s bomb and Si's 66.90 s finisher now plain, their counted damage
+  +43464, an offset undone).
+- `ready`: development 92 → 23, hold-outs 60 → 19 (1d91's Typhoeus: max Signs at 56.10 s, 13 s before her combo is
+  ready, pressed 1.0 s after it, only this reading opens it); plain unchanged, two hold-outs worse by their totals
+  (mean |damage error| 3.5 → 3.6%), abfd as `trigger`.
+
 ## trigger-cooldowns
 
 The kit compiler says per trigger from the game's mechanism (KitTrigger.cooldownClock; packages/data kits.ts

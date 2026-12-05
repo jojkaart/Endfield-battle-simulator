@@ -13,7 +13,7 @@
 //   - a combo's window at its press (MadeCast.window: null where the replay had it shut).
 // The view adds the combo windows the replay opened that no logged press of the operator's combo used (window traces).
 
-import { FPS, secondsOf, type GameData } from "@efsim/engine";
+import { allActions, FPS, secondsOf, type GameData } from "@efsim/engine";
 import type { BuffReplay, MadeCast } from "./buffreplay.ts";
 import { logBuffReplay } from "./logcheck.ts";
 import type { LogFixture } from "./zmdlogs.ts";
@@ -50,7 +50,13 @@ export interface GateWindow {
   readonly operator: string;
   readonly from: number;
   readonly until: number;
+  /**
+   * What opened it: the event's element source (an infliction, the infliction a reaction consumed), else the kit
+   * trigger whose openCombo did (`trigger <id>`: WindowTrace.fired; round 47), else "?".
+   */
   readonly source: string;
+  /** The kit trigger that opened it (one with an openCombo action among those that fired in its step), where known. */
+  readonly trigger?: string;
   /** A logged press of the operator's combo inside it (to its end, or one second past an open-ended one). */
   readonly used: boolean;
 }
@@ -111,7 +117,9 @@ export function gateRows(data: GameData, log: string, fx: LogFixture, opts: { re
       ...(lock && gate !== undefined ? { lock: { frame: gate, slack: b.frame - gate, words: lock.words } } : {}),
       ...(lock?.chainFrom !== undefined ? { chainFrom: lock.chainFrom } : {}),
       ...(ready !== undefined ? { cooldown: { ready: Math.ceil(ready), slack: b.frame - Math.ceil(ready) } } : {}),
-      ...(b.cast.kind === "combo" && b.window !== undefined ? { window: b.window !== null } : {}),
+      // A combo-kind skill that needs no window (KitSkill.comboWindow false: Camille's Hunter Pursuit, cast by her
+      // battle-skill button in her ultimate's state) has none to find shut (round 47: 13 of her 16 "shut" presses).
+      ...(b.cast.kind === "combo" && b.window !== undefined && !noWindow(data, b.cast.operator, b.skillId) ? { window: b.window !== null } : {}),
       ...(a?.dropped?.length ? { prevDropped: true as const } : {}),
     });
   }
@@ -127,10 +135,23 @@ export function gateRows(data: GameData, log: string, fx: LogFixture, opts: { re
       if (seen.has(id)) continue;
       seen.add(id);
       const end = Number.isFinite(to.until) ? to.until : to.from + FPS;
-      windows.push({ log, operator: op, from: to.from, until: end, source: to.source ?? t.trigger?.source ?? "?", used: presses(op).some((f) => f >= to.from - 1 && f <= end + 1) });
+      const trigger = windowOpener(data, op, t.fired);
+      windows.push({ log, operator: op, from: to.from, until: end, source: to.source ?? t.trigger?.source ?? (trigger !== undefined ? `trigger ${trigger}` : "?"), ...(trigger !== undefined ? { trigger } : {}), used: presses(op).some((f) => f >= to.from - 1 && f <= end + 1) });
     }
   }
   return { rows, windows };
+}
+
+/** A combo-kind skill of `operator`'s kit that needs no combo window (KitSkill.comboWindow false). */
+function noWindow(data: Pick<GameData, "kits">, operator: string, skillId: string): boolean {
+  return data.kits.operators[operator]?.skills.find((s) => s.skillId === skillId)?.comboWindow === false;
+}
+
+/** Of the kit triggers that fired in a window's step (WindowTrace.fired), the first of `operator`'s with an openCombo action. */
+export function windowOpener(data: Pick<GameData, "kits">, operator: string, fired: readonly string[] | undefined): string | undefined {
+  if (!fired?.length) return undefined;
+  const triggers = data.kits.operators[operator]?.triggers ?? [];
+  return fired.find((id) => triggers.some((t) => t.id === id && allActions(t.do).some((a) => a.kind === "openCombo")));
 }
 
 /**

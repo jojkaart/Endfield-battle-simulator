@@ -216,19 +216,27 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
       case "openCombo": {
         // An operator's own combo doesn't open its window, except a window of its own skills (its next sequence).
         if (!a.skills && origin && origin.operator === owner && origin.kind === "combo") break;
-        // Not while every combo the window is for is on cooldown (the regular window: those without one of their own, and cast with one).
+        // While every combo the window is for is on cooldown (the regular window: those without one of their own, and
+        // cast with one), the engine assumption `combo-window-cooldown` (in-game test 60, decided by the logs in round
+        // 47: the trigger is kept): the window opens from the trigger, or from the cooldown's end, or not at all.
         const own = ownWindowSkills(ctx, owner);
         const combos = (ctx.kits.get(owner)?.skills ?? []).filter((s) => s.kind === "combo" && (a.skills ? a.skills.includes(s.skillId) : s.comboWindow !== false && !own.has(s.skillId)));
         // What the trigger saw, and when, whether the window opens or the cooldown keeps it shut (element "window").
         // A reaction's element for the window: the infliction it consumed, or (engine assumption window-reaction) its own.
         const seen = windowSourceOf(ctx, e);
         if (seen) for (const key of a.skills ? a.skills.map((id) => `${owner}>${id}`) : [owner]) st = { ...st, comboTrigger: { ...st.comboTrigger, [key]: { source: seen, frame } } };
-        if (combos.length > 0 && combos.every((s) => (st.readyAt[s.skillId] ?? 0) > frame)) break;
-        const until = frame + (a.seconds === undefined ? (a.whileBuff ? Infinity : COMBO_WINDOW_FRAMES) : Math.round(evaluate(a.seconds, ec()) * FPS));
+        const ready = combos.length > 0 ? Math.min(...combos.map((s) => st.readyAt[s.skillId] ?? 0)) : 0;
+        const blocked = ready > frame;
+        const onCooldown = engineReading(ctx.scenario, "combo-window-cooldown");
+        if (blocked && onCooldown === "shut") break;
+        const until = (blocked && onCooldown === "ready" ? ready : frame) + (a.seconds === undefined ? (a.whileBuff ? Infinity : COMBO_WINDOW_FRAMES) : Math.round(evaluate(a.seconds, ec()) * FPS));
         for (const key of a.skills ? a.skills.map((id) => `${owner}>${id}`) : [owner]) {
           // The window keeps the largest count of the events that opened it (Si's finisher reads it; the engine
           // assumption `combo-window-count`, test 10: or the latest).
-          const open = st.comboWindow[key];
+          // A window the cooldown kept (opened before the combo was ready) is replaced by an event after it, not
+          // merged with it (round 47: 9c0b's and f4d7's Si, whose finisher read a count kept from inside the cooldown).
+          const kept = st.comboWindow[key];
+          const open = kept && !blocked && kept.from < ready ? undefined : kept;
           const count = engineReading(ctx.scenario, "combo-window-count") === "latest" ? eventCountOf(e) : Math.max(eventCountOf(e), open && open.until >= frame ? open.count : 0);
           // …and what the latest event that opened or refreshed it was (Antal's combo repeats it: assumed, the data overwrites it).
           const source = seen ?? (open && open.until >= frame ? open.source : undefined);
