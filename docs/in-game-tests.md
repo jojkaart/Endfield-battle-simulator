@@ -77,7 +77,8 @@ suggestions.
 | 11 | [115](#test-115) what a snack pickup costs in basic attacks | Kay | positions aren't logged, and Kay's logs show no detour | `115: three snacks 3 s, one trip; waffle 2 s; when SP is low` |
 | 12 | [117](#test-117) Tower 24's boss guard from behind | anyone, on Tower 24 | positions aren't logged | `117: from behind full numbers, from the front small` |
 | 13 | [121](#test-121) Laevatain's attack after her combo | Laevatain; a ZMDLogs upload | dodges and jumps aren't logged | `121: uploaded, no dodges; 3 outside, 3 in Twilight` |
-| 14 | [122](#test-122) the Si boss's return: ultimates and SP | anyone, in the Si boss rush | the log records no energy or SP | `122: start full; at the return ultimates full, SP as it was` |
+| 14 | [122](#test-122) the Si boss's return: combo cooldowns | anyone, in the Si boss rush | the log records no cooldowns, and every stretch outlasts them | `122: the combo icons ready at once after the cutscene` |
+| 15 | [123](#test-123) a boss rush's starting SP | anyone, in any boss rush | the log records no SP | `123: three segments at the start` |
 
 Left out for now: swap tests (15 and parts of 97: the default search
 doesn't swap) and tests for operators the owner doesn't use.
@@ -3432,7 +3433,22 @@ gap to the frame.
 1.5 s in Twilight. If outside Twilight it is also 1.9 s, the logs' early attacks there were dodge-cancels (test 54).
 **Reply, e.g.:** `121: uploaded, no dodges; 3 outside, 3 in Twilight`.
 
-### <a id="test-122"></a>122. The Si boss's second phase: what does the team get back? (ready, if you play the Si boss rush, dung02_bossrush04_03; lower priority: one boss)
+### <a id="test-122"></a>122. The Si boss's second phase: what does the team get back? (SP and ultimates decided, round 47; the combo part ready, if you play the Si boss rush, dung02_bossrush04_03; lower priority: one boss)
+
+**Decided (round 47, the data and the logs):** the level's script (dung02_bdg007, fetched in round 46) answers
+`bossturn` with a cutscene whose exit runs ResetComboSkill and SetAtbValue `_setToInitValue`: the team's SP is set to
+the fight's start (200), not kept and not filled. The team presses inside the stretch 4.2 s (4a64), 11.1 s (0c14) and
+13.9 s (8056) after the boss reaches 1 HP, so the exit comes early and the SP regenerates back through the rest of the
+stretch: with the set there, 3f78's two short battle skills after the return are paid and no Si fight is short; with
+it at the return, five of the nine are (213 SP). The ultimate bars: full by the return (the logs, round 45). The
+engine models all three (docs/journal/2026-12-05-02-round-47-stage-events-and-resources-the-si-boss-s-revival-as.md).
+**Still open (for a simulation only):** what ResetComboSkill resets. The engine reads it as the fight's start: every
+combo's cooldown over and no combo window open. No log can tell: every stretch (19.9–33.4 s) is longer than every
+combo cooldown of the nine teams. **How:** cast a combo skill with a long cooldown (Arcane's 18 s) just before the
+boss reaches 1 HP, and look at its icon right after the cutscene: ready, or still counting down?
+**Reply:** `122: the combo icons ready at once after the cutscene` / `still on cooldown`.
+
+The test as it was (before round 47):
 
 **Why:** when the Si boss (eny_0134_jsspsi) is brought to 1 HP, its passive sends the level `bossturn` and it comes
 back about 20 s later at full HP. The logs show every operator's ultimate bar full by its return (round 45: with the
@@ -3447,6 +3463,18 @@ returns, look at the SP bar and each ultimate icon.
 **Predictions (the engine):** full ultimate bars at the start and at the return; SP not refilled (it regenerates
 through the stretch as usual).
 **Reply, e.g.:** `122: start full; at the return ultimates full, SP full / SP as it was`.
+
+### <a id="test-123"></a>123. A boss rush's starting SP: two segments or three? (ready, if you play any boss rush; affects every boss-rush simulation)
+
+**Why:** a boss rush starts every operator's ultimate bar full (the logs, round 45). Its team SP may start full too:
+of the 27 development boss-rush fights, three have battle skills the replay's SP can't pay (c3c7 40.60–54.57 s, three
+casts, 52 SP; 543f at 35.70 s, 34 SP; b657 at 22.27 s, 12 SP), the team's SP never at its cap before them, and a start
+at 300 pays every one (`zmdlogs resources c3c7 543f b657 --assume sp-start=full`). The logs only bound the SP from
+below, so they can't tell a full start from a gain the replay misses (other stages have such shortfalls too). Test
+113 (2026-11-28) said an ordinary fight starts at two segments.
+**How:** enter any boss rush (Rhodagn, Si, Alleikhreos, Ruan Yi, a Fragment) and look at the SP bar before acting.
+**Predictions (the engine):** two of three segments (200).
+**Reply, e.g.:** `123: three segments at the start` / `two`.
 
 ## Results
 

@@ -322,10 +322,23 @@ ultimate isn't a gain the kits miss).
   ResetComboSkill and SetAtbValue with `_setToInitValue` (the team's SP set to its initial value, not filled). **Ruled
   out:** a level action giving ultimate energy (none of the script's does): the bars' refill stays read from the
   logs. **Still possible:** the cutscene's or the teleport's own handling refills the bars (no data shows it); SP
-  set to the fight's start value at the return (3f78's 2 TOPUPs, 20 SP, at 51.07 and 52.00 s, its team SP 238.9 at
-  the return, regenerated through the stretch; the other eight fights lack none; in-game test 122); the combo skills'
-  cooldowns reset at the return (ResetComboSkill). The replay models neither the SP's set nor the combos' reset: an
-  accuracy item (moves verdicts).
+  set to the fight's start value (fixed in round 47, below); the combo skills' cooldowns reset (modelled in round 47,
+  not decided: below).
+- **Fixed (round 47): the level script's answer, the team's SP set and the combos reset**
+  (docs/journal/2026-12-05-02-round-47-stage-events-and-resources-the-si-boss-s-revival-as.md): EnemyData.revival.level
+  (stageRules.ts loadRevivals from levelScript.ts levelScriptSignals' LevelSignalHandler.team; engine resources.ts
+  levelRevivalAnswer), the replay's log event the frame after the life's end (replaysteps.ts revivalEvents), a
+  simulation's enemy action `revival` with the refill. 3f78's 2 TOPUPs (20 SP) gone, no other Si fight short; measure
+  (44c69e3 against 735acfc): no log's verdicts moved in any group, SP short development 5 logs / 6 casts / 85 → 4 / 4 /
+  65, hold-outs unchanged. **The exit's time** isn't in the export (the cutscene's length) or the log (nothing logged
+  in the stretch but the team's presses): the presses 4.2 s (4a64's Si at 33.33 s), 11.1 s (0c14) and 13.9 s (8056)
+  after the life's end put it that early. **Ruled out:** the set at the boss's return (the frame before its first
+  hit): five of the nine fights short, 213 SP in 9 casts
+  (docs/tried/2026-12-05-revival-level-answer-at-return.diff). **Not decided by any log: what ResetComboSkill
+  resets** (the action has no argument): no combo cooldown runs and no window is open at any of the nine returns
+  (every stretch, 19.9–33.4 s, outlasts every cooldown of their teams), so the reset moves no replay; the engine reads
+  it as the fight's start (cooldowns over, windows shut), which only a simulation without the stretch reads (in-game
+  test 122).
 - **Fixed (round 45): the start bar** (the same entry): full on every boss-rush stage (the logs: 98 of 103 first
   ultimates short at a start at 0, 16 under 5% of the cost) and Tower 19 (its text), 0 elsewhere (21 of 208 short,
   all by under a third but the two Endministrators'); GameData.stageEnergy, stage.ts fixtureStartEnergy. Both
@@ -344,17 +357,33 @@ ultimate isn't a gain the kits miss).
   79.20 s, others' stops) the game doesn't count here is the Twilight model's question ("Laevatain's Twilight runs
   longer than its model"), not the energy's.
 - **2ffa's Endministrator (endminf, the virtual roster entry)** at 35.20 and 52.13 s (34.0 and 29.5 of 80): her
-  replay-only ultimate hits (a placement case, "The placement cases the one-sided rounds left").
+  replay-only ultimate hits (a placement case, "The placement cases the one-sided rounds left"). Round 47: her first
+  at 12.03 s too, and c703's male Endministrator's at 1.83 s (6.5 of 80) is placed from a `buff_common_originum_frozen`
+  hit (3.50 s, the crystals' shatter, which his combo's crystals give) taken as the ultimate's frame-50 hit (`zmdlogs
+  casts c703`): placement, not a start bar; 85b2 on the same stage (Tower 24) has its Endministrator's first
+  ultimate at a full bar after 43 s.
 - **fc63's Gilberta at 84.23 s** (74.2 of 90), 9090's and 4a64's Arcane at 98.9 of 100, 9847's Perlica 66.6 of 68:
   small.
 - **Wulfgard's gain up to 18% high** (`zmdlogs resources`' "Full long before every press"): his six later presses
   (1a77, 458b, 8056) at 1.18–1.88, on a cadence of 60–77 s; players holding it is as likely. More logs decide it.
 - **The first ultimates left short at a start at 0** (round 45): 2ffa's and c703's Endministrators at Tower 24
-  (17.6 and 6.5 of 80 at 12.03 and 1.83 s: the virtual roster entry, or a start the stage gives; Tower 24's text
-  says nothing), c4f3's Whiten at 5.23 s (45.2 of 63), the rest at 0.70–0.99 of the cost after 30 s or more.
+  (placement, round 47: above), c4f3's Whiten at 5.23 s (45.2 of 63), the rest at 0.70–0.99 of the cost after 30 s or
+  more. **indie_hard032_s's two** (round 47; `resources --by-stage`'s only high-difficulty shorts): 1cd1's Liino at
+  35.37 s (125.7 of 136) and 9555's Last Rite at 69.73 s (233 of 240), late presses, not a start's sign (the other
+  three first ultimates there and Hard's other 34 aren't short). **Ruled out:** a stage mechanism in the data: the
+  stage has no paramList; its Max SP 400 and the Woodcraft Wanderers' 200 SP are text only, give no energy of their
+  own (the energy from SP is the casts' spends, the same either way), and the log records no hit on a Wanderer.
+  Last Rite gains energy only from her kit (her combo's 40 + 15 per Cryo Infliction stack, chr_0026_lastrite.json
+  `combo_energy`): her 63.07 s combo read 3 stacks (85), one more stack pays the press: a Cryo stack count (the
+  statuses' question). Liino's: from her hits (82.7) and the team's spends (43.0), no lead.
+- **A boss rush's starting SP** (round 47): three of the 27 development boss-rush fights have battle skills the
+  replay's SP can't pay, the team's SP never at its cap before them (c3c7 40.60–54.57 s, 52 SP; 543f 35.70 s, 34 SP;
+  b657 22.27 s, 12 SP), and a full start (300, as their ultimate bars) pays all three (`zmdlogs resources c3c7 543f
+  b657 --assume sp-start=full`). Not adopted: the logs bound SP from below only, and other stages run as short (7 of
+  73 fights); in-game test 123 asks.
 
-**Next check:** `zmdlogs resources --all` after any kit change to a gain or a block; the Si boss's return with the
-level script's SP set (its start value) and combo cooldown reset (round 46), measured on the nine Si fights.
+**Next check:** `zmdlogs resources --all` after any kit change to a gain or a block; in-game tests 122 (the combo
+reset) and 123 (a boss rush's SP start).
 
 ## Tangtang's and Pogranichnik's one-sided landings: what round 41 left (2026-12-04)
 

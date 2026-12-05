@@ -21,9 +21,10 @@ only where it hides such a mechanism.
   Final Stroke runs beside her action, startCdFrame starts cooldowns;
   next Laevatain's combo lock (in Twilight 42–45 frames against 57; test
   121), Kay's early combos, the unused windows (open-problems "Time gates").
-- **Resources** (rounds 43, 45, 2026-12-04: `zmdlogs resources`, measure's energy line; Arcane's bar, the Si
-  boss's revival refill and a boss rush's or Tower 19's full start bar fixed): next the SP at the Si boss's
-  return (in-game test 122, its level script not fetched) and Wulfgard's gain; open-problems "Resources".
+- **Resources** (rounds 43, 45, 47: `zmdlogs resources`, measure's energy line; Arcane's bar, the Si
+  boss's revival (refill, and its level script's SP set and combo reset) and a boss rush's or Tower 19's full
+  start bar fixed): next a boss rush's SP start (test 123), the combo reset (test 122) and Wulfgard's gain;
+  open-problems "Resources".
 - **Architecture review** ([architecture-review.md](architecture-review.md),
   2026-11-16): the quick wins 1–7 first; the button model, one start
   check, event stepping, run checks, visible states in kits and assumption
