@@ -96,3 +96,26 @@ never used), branch worktree-agent-aff9b354f035e3f70 on 735acfc.
 0.17 on every moved hit). `--variant-edits` measured four tries in one queued run. `--logs a,b,c` outside the lock
 checked the fix in five minutes. `zmdlogs stack` and `replay --trace-trigger` decided the Kay and Typhoeus cases
 without a probe.
+
+## Outcome (round 48)
+
+- 1 (The example repair dropped nine steps where one step's start was enough): done (31e894a): agent B; `efsim repair
+  <example> --against <ref>` first tries each step whose start moved since the ref at its old start, earliest first
+  (scripts/probes/timing/step-starts.ts through at-commit.ts --run); round 47's typhoeus-arcane-liino-perlica-zero
+  example comes back in one step.
+- 2 (`simulate` takes no `--assume`): done (31e894a): agent B; `simulate` and `repair` take `--assume <id>=<reading>`
+  (scenario.options.assume, as `rules` does); the casts table already gave each cast's energy.
+- 3 (`gates --kept-from` keeps the rows' derived flags, so a view change needs a fresh replay behind the lock): done
+  (6b71fc2): agent B; the windows and a skill that needs none are judged at print time from the kept windows and rows;
+  `--kept-from` names a record module that differs between the ref and the tree (measured.ts keptFromNote).
+- 4 ("Windows opened, used" counts each refresh as a window): done (6b71fc2): agent B; gatesView counts a window per
+  stretch (windowStretches: openings and refreshes with no logged press between; 4bfc's Liino 148.77–166.43 s is one
+  window of six openings); scripts/probes/timing/unused-windows.ts per stretch.
+- 5 (A window's opener without an element source was unnamed): done (ef1f565): agent B; comboWindow entries carry
+  `by`, the opening trigger's id; TracedWindow.by names it in `gates` and `replay --windows` (Rossi's seq2_open).
+- 6 (Smoke passed, and premerge then failed six tests of the same engine rule): done (d626515) for the tool half:
+  agent A; smoke prints the engine and data files changed since the merge base, the test files outside its own that
+  name what they changed (`--named` runs them in its queue slot), and for a timeline/ file or assumptions.ts that the
+  whole suite reaches them, with the commands to run before premerge; docs/design/tests.md says it. The six failures
+  named no changed declaration, so only that last line would have caught them: the round-48-tools report point 2
+  (per-test coverage) is the rest.

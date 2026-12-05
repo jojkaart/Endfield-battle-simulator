@@ -36,7 +36,7 @@ export function staleWorkerFiles(now: Readonly<Record<string, string>> = workerB
 /** The decision a stale script calls for, in one sentence (its kinds' formats, or ANSWER_FORMAT for "*"). */
 export function decisionLine(file: string, kinds: readonly string[]): string {
   const formats = kinds.includes("*") ? `ANSWER_FORMAT (now ${ANSWER_FORMAT}): every kind's answer` : `JOB_FORMATS ${kinds.map((k) => `${k} (now ${JOB_FORMATS[k] ?? 1})`).join(", ")}`;
-  return `${file} changed: bump ${formats} in packages/logs/src/answercache.ts if an answer is computed differently (the verdicts, an extra's meaning, a hashed part); a new describing extra, a comment or a type needs no bump (kept answers lack it, as an older commit's code would: a new entry extra adds its name to scripts/measure-jobs/entry.ts WORKER_EXTRAS, so measure.ts predatesLines counts the kept answers without it)`;
+  return `${file} changed: bump ${formats} in packages/logs/src/answercache.ts if an answer is computed differently (the verdicts, an extra's meaning, a hashed part); a new describing extra, a comment or a type needs no bump (kept answers lack it, as an older commit's code would: a new entry extra adds its name to scripts/measure-jobs/entry.ts WORKER_EXTRAS, so measure.ts predatesLines counts the kept answers without it); \`node scripts/identity.ts --base <ref> --worker\` compares every kind's answers at both trees' own workers, the evidence for "no bump"`;
 }
 
 /**

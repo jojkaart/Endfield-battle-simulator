@@ -4,9 +4,48 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 293 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 294 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-05: Improvement round 48: measure's answers, worker identity and named tests
+
+Goal: round 48's agent A (tools and paperwork), eight points from the round-46-measure, round-46-structure,
+round-47-combo-windows, round-47-stage-resources and round-47-statuses-and-bias reports, then the round's paperwork.
+A tooling round: no number moves.
+
+Done:
+- **measure.ts's answers per log as one record** (a350b1a): SlotAnswers and AnswerSlot replace twelve per-slot maps;
+  three measure runs at both commits printed the same summaries.
+- **`identity --worker`** (3eb6edb): every job kind's answers at both trees' own workers on the verified logs and one
+  several-targets log. At bb5fe81: every kind the same.
+- **Every reach takes every hold-out** (89b926e): a kit `--variant-patch` too; docs/design/tests.md says a count of
+  hold-outs selected by team is a per-operator split.
+- **fetch-data** (ddfa2c4): the main checkout's plain run keeps every live worktree's added globs, `--prune` drops
+  them.
+- **The bash guard** (d1f3a73) refuses a foreground zmdlogs view that takes the test lock.
+- **`test-inputs --related`** (d626515) lists the test files naming a changed declaration first (`--named` alone);
+  smoke prints them and says when a timeline/ or assumptions.ts change reaches the whole suite.
+- The paperwork: the five reports and round 46's backlog moved to docs/friction-done/ with their outcomes, the round's
+  summary docs/friction-done/2026-12-05-round-48.md, the new backlog
+  docs/friction/2026-12-05-backlog-after-round-48.md, the roadmap line.
+
+Decisions:
+- `measure --enemy` still counts the hold-outs it selects by enemy. It's the same shape as a per-kit count, but
+  changing it costs every hold-out's replay on each `--enemy` run: the backlog's point 1, the lead's decision.
+- The round-47-combo-windows point 6 got its tool half only. Round 47's six failures named no changed declaration, so
+  only smoke's "the whole suite reaches a timeline/ change" line would have flagged them; per-test coverage is the
+  round-48-tools report's point 2.
+- The round-47-statuses-and-bias point 4's tool half was already so (249bb75).
+
+Problems:
+- `changedNames` first matched words in comments (`main` in a doc comment named half the suite); it now reads the
+  AST's identifiers.
+- A measure run from an at-commit tree needs the pins fetch, which has no network here: the SlotAnswers A/B ran the
+  old measure.ts from a temporary copy in the tree instead (the round-48-tools report point 1 asks for a cli-ab
+  `--script`).
+- The final snapshots:update after main's merge (B's branch included) changed no file: "No log's verdicts moved",
+  every group unchanged, the scoreboard the same.
 
 ## 2026-12-05: Round 48 friction: views and engine records
 
@@ -380,52 +419,3 @@ and premerge are in the hand-back.
 **Problems.** scripts/edit.ts can't resolve a conflict: its block separator is git's `=======`, so the
 conflict-marker blocks were applied wrongly. A scratch script repaired the two files. Resolve conflicts with Edit,
 or a script.
-
-## 2026-12-04: Round 43 resources: the replay's SP and ultimate energy against the logged casts, Arcane's bar after Gloompurge Arcana
-
-**Goal.** Round 43, agent "resources" (base 7a4a1cb, beside the operator-bias and cast-length agents): do the
-engine's resource rules allow the casts players made, and no more? A rule that gives too little keeps a simulated
-team from what players cast; one that gives too much lets it cast more often than the game. First a measure per
-operator over the development logs, then the largest lacks by mechanism, then the upper bound.
-
-**Done.**
-- **The measure.** BuffReplay.ultimates (buffreplay.ts ultimateEnergies): each made ultimate's bar at the press, the
-  overflow a full bar lost since its operator's previous ultimate, and the gain by source (`sp` the team's 0.065 per
-  natural SP, `hits`, `kit:<trigger>`) from the state's energyGained. `efsim zmdlogs resources <fixture…|--all>`
-  (resourcesview.ts): the TOPUP casts per caster and skill kind, the SP income by source, a row per operator (later
-  ultimates, short, lacked, least and median ratio of bar plus overflow over the cost, first ultimates apart), the
-  short presses, the energy SKIPs and forced casts; `--json` a record per fight. Snapshot keys `energy short` /
-  `energy short casts` (describing: accuracy.ts isDescribingKey) and measure's "Ultimate energy the replay lacked"
-  line beside the SP one, hold-outs as sums. The probe scripts/probes/resources/ultimates.ts gives one log's detail.
-- **Arcane's bar after her second ultimate** (chr_0032_lizhiyan.json `ult2_ends_arcana`): ultimate_skill2's
-  FinishBuffAdvanced (finishAll) at frames 0–3 ends buff_chr_0032_lizhiyan_ultimate_skill_listener and its layer, so
-  the cast ends Gloompurge Arcana and its energy block; the kit kept the window 10 s, so her gains after the cast
-  were lost. fc63's 82.57 s ultimate 56.6 → 100.4 of 100, 6a02's 74.50 s 66.2 → 104.1. In-game test 32 is answered
-  by it. tests/resources-arcane.test.ts pins fc63's.
-
-**Numbers.** `zmdlogs resources --all` (100 development fights): later ultimates short 22 / 222 by 672 energy → 13
-by 475; Arcane 11 → 2. SP unchanged: 17 TOPUP casts, 290 SP in 11 fights. Measure at 4ad0d94 against 7a4a1cb: no
-log's verdicts moved in any group; the energy line (new key, so from 0): development 7 logs / 13 casts / 474,
-hold-outs 3 logs / 6 casts / 300. The Arcane commit alone (b7c3263 against 4220696): no verdict moved; energy short development 14
-logs / 21 casts / 641 → 7 / 13 / 474, earlier 1 / 1 / 30 → 0, hold-outs 6 logs / 10 casts / 405 → 3 / 6 / 300. team-ab
-(the two Arcane teams moved): estella-si-akekuri-arcane sustained +2.25% (full energy) / +3.93% (zero), Arcane's
-share 7.0 → 7.8% / 7.5 → 6.9% at seed 1001; typhoeus-arcane-liino-perlica +0.65% / −0.79% (within one sd), its bot
-at full energy −8.09% (the bot's own rotation over Arcane's earlier refill; not looked into further); the scenarios' fixed
-60 s timelines +0.00%. smoke passed.
-
-**Decisions.**
-- A lack counts only at a later ultimate: a first one's start bar is unknown (132 of 327 first ultimates short,
-  many pressed at 0 in the first seconds: players start with energy). The upper bound reads the later presses too:
-  a first press's ratio bounds nothing while the start is unknown.
-- The ratio adds the overflow a full bar lost: a press long after full reads above 1 rather than capped at 1.
-- The helpers (energyLack, laterUltimate, ENERGY_LACK_MARGIN 0.5) live beside BuffReplay in buffreplay.ts, so
-  snapshotentry.ts and the view read one definition without an import cycle.
-
-**Open.** open-problems "Resources": the Si boss's revival (3f78, 4a64: the whole team short after the ~21 s gap;
-the boss's files not fetched), f00d's Laevatain inside Twilight's block, 2ffa's Endministrator (placement),
-Wulfgard's least ratio 1.18 (six presses), the start bar and Tower 19's max-energy start (text only, unread). The
-team rate is ruled out as generally off: most operators' least ratio is 1.00–1.05.
-
-**Dead ends and problems.** `zmdlogs resources --all` replays every fight (about 40 min under the lock's queue); a
-run started before the kit change was stopped and run again at HEAD. The boss's data needs a network fetch, which
-this round had none of.

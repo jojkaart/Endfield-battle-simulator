@@ -12,10 +12,18 @@ import { createHash } from "node:crypto";
 import type { EntryAnswer } from "./entry.ts";
 import type { NegativeCount } from "./negative.ts";
 
+/**
+ * Every job kind a worker answers (MeasureJob.what): each has its JOB_FORMATS entry and a WORKER_FILES script
+ * (tests/answer-cache.test.ts), and `node scripts/identity.ts --base <ref> --worker` compares each kind's answers at
+ * two trees' own workers (round 48, the round-46-measure report point 2).
+ */
+export const JOB_KINDS = ["entry", "placement", "negative", "identity", "data", "data-parts"] as const;
+export type JobKind = (typeof JOB_KINDS)[number];
+
 export interface MeasureJob {
   readonly key: string;
   /** A snapshot entry, a placement signature, or the negative control (a verified log scaled ×0.97 and ×1.03: tests/slow/negative-control.test.ts). */
-  readonly what: "entry" | "placement" | "negative" | "identity" | "data" | "data-parts";
+  readonly what: JobKind;
   /** With the negative control: the factors to scale by. */
   readonly factors?: readonly number[];
   /** With an entry: each hit's verdict too (measure --hits); with a placement: its casts (--changed placement). Never asked for a hold-out. */

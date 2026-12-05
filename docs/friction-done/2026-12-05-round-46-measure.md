@@ -60,3 +60,20 @@ ultimates by stage kind, and the round's paperwork), branch worktree-agent-aeab8
   `--no-kit-reach`, ran in a minute each from kept answers, and the summary lines could be compared line for line.
 - `node scripts/edit.ts` batches let me apply ten-block edits to measure.ts exactly, after the context summary too.
 - identity.ts `--base` as the first check of the package move: four minutes, and it said "a move".
+
+## Outcome (round 48)
+
+- 1 (measure.ts keeps a run's results in a dozen parallel per-slot maps): done (a350b1a): agent A; one
+  `answers: Map<string, AnswerSlot>` of SlotAnswers records per log (perHit, hits, holds, parts, shares, decisions,
+  details, threw, rolls, holdsSig, read, extras), `slotField` and `takeAnswers` in place of the twelve maps; three
+  measure runs at both commits printed the same summaries.
+- 2 (Nothing checks that a move of the measure worker keeps its answers): done (3eb6edb): agent A; `node
+  scripts/identity.ts --base <ref> --worker [ids…]` runs every job kind (measure-jobs/context.ts JOB_KINDS) at both
+  trees' own workers on the verified logs and the first several-targets development log, and prints "the same" or the
+  first differing field per kind; answer-cache.test.ts's decision line names it. At bb5fe81: every kind the same.
+- 3 (A count of hold-outs per kit is a team-composition split the blindness test can't see): done (89b926e) but the
+  part about other reaches: `--enemy`'s count, found by round 48's agent A (carried:
+  2026-12-05-backlog-after-round-48.md point 1): agent A; docs/design/tests.md "What a hold-out output may say" says a
+  count of hold-outs selected by their team is a per-operator split (`--with` round 9's exception); a kit
+  `--variant-patch`'s reach now takes every hold-out too (kitReachKeys); holdout-blindness's "no reach reads a
+  hold-out's team" test scans measure.ts for a reach over the hold-outs' teams.

@@ -17,6 +17,12 @@
 // It also refuses `git commit -F <file>` while the file still holds HEAD's own message (round 18, round 17's own report
 // point 1: the file-based commit form committed a change under the previous commit's message, the next one written
 // only in the agent's head). One `git log -1` per commit; nothing else runs git.
+//
+// And a foreground zmdlogs view that takes the test lock (round 48, the round-46-structure report point 4: `zmdlogs
+// decisions --all` waited in the lock's queue behind an identity run until the Bash call timed out at 120 s): a
+// replaying view given --all or more than ten fixtures (packages/cli viewlock.ts viewLockKind) outside the Bash
+// tool's background mode (the hook's `run_in_background`) is refused with the background form. Only a command naming
+// `efsim … zmdlogs <view>` (or the CLI's main.ts) with --all or many fixture ids loads the CLI's view list.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -95,6 +101,47 @@ export function holdoutRefusal(command: string): string | undefined {
   return undefined;
 }
 
+/** A zmdlogs view run through the CLI (efsim, `npm run efsim --`, or its main.ts): the view and its arguments, or undefined. */
+export function zmdlogsView(command: string): { readonly sub: string; readonly args: readonly string[]; readonly env: Readonly<Record<string, string>> } | undefined {
+  const m = /^((?:\s*[A-Z_][A-Z0-9_]*=\S*)*)\s*(?:npm\s+run\s+(?:-s\s+)?efsim\s+--|(?:npx\s+)?efsim|node\s+\S*packages\/cli\/src\/main\.ts)\s+zmdlogs\s+([a-z][a-z-]*)((?:\s+[^\s;&|>]+)*)/.exec(command);
+  if (!m) return undefined;
+  const env = Object.fromEntries((m[1] ?? "").trim().split(/\s+/).filter(Boolean).map((a) => [a.slice(0, a.indexOf("=")), a.slice(a.indexOf("=") + 1)]));
+  return { sub: m[2] as string, args: (m[3] ?? "").trim().split(/\s+/).filter(Boolean), env };
+}
+
+/** How many fixtures a view's arguments name (an id of 4–12 hex digits, a zmdlogs- name or a .json path; options aside). */
+export function namedFixtures(args: readonly string[]): number {
+  return args.filter((a) => !a.startsWith("-") && (/^[0-9a-f]{4,12}$/.test(a) || /zmdlogs-[0-9a-f]+/.test(a) || a.endsWith(".json"))).length;
+}
+
+/**
+ * Why a foreground command running a zmdlogs view that takes the test lock is refused, or undefined: `background`, the
+ * Bash call's run_in_background; `lockKind`, viewlock.ts viewLockKind with the CLI's REPLAYING set (passed in: the
+ * guard loads the CLI only for a command that names such a view).
+ */
+export function lockedViewRefusal(command: string, background: boolean, lockKind: (o: { readonly sub: string; readonly all: boolean; readonly named: number; readonly cache: boolean; readonly workers: string | undefined; readonly env: NodeJS.ProcessEnv }) => string | null): string | undefined {
+  if (background) return undefined;
+  const v = zmdlogsView(command);
+  if (!v || v.args.includes("--help") || v.args.includes("-h")) return undefined;
+  const w = v.args.indexOf("--workers");
+  const kind = lockKind({ sub: v.sub, all: v.args.includes("--all"), named: namedFixtures(v.args), cache: !v.args.includes("--no-cache"), workers: w >= 0 ? v.args[w + 1] : undefined, env: { ...process.env, ...v.env } });
+  if (!kind) return undefined;
+  return `a foreground zmdlogs ${v.sub} that takes the test lock (a replay per log over --all or more than ten fixtures: packages/cli viewlock.ts): it waits in the lock's queue, and the Bash call times out at 2 min. Run the same command with the Bash tool's run_in_background, its output to a new file under scratch/ (CLAUDE.md, "Long runs"), or name at most ten fixtures.`;
+}
+
+/** The lock a view's run would take, by the CLI's own rule (viewlock.ts viewLockKind, zmdlogs.ts REPLAYING): loaded on demand. */
+async function cliLockKind(): Promise<Parameters<typeof lockedViewRefusal>[2]> {
+  const [{ viewLockKind }, { REPLAYING }] = await Promise.all([import("../packages/cli/src/viewlock.ts"), import("../packages/cli/src/commands/zmdlogs.ts")]);
+  return (o) => viewLockKind({ ...o, replaying: REPLAYING.has(o.sub) });
+}
+
+/** The locked-view refusal of a command (none when it names no zmdlogs view with --all or many fixtures: the CLI isn't loaded). */
+async function lockedView(command: string, background: boolean): Promise<string | undefined> {
+  const v = background ? undefined : zmdlogsView(command);
+  if (!v || !(v.args.includes("--all") || namedFixtures(v.args) > 10)) return undefined;
+  return lockedViewRefusal(command, background, await cliLockKind());
+}
+
 /** The message file of a `git commit -F <file>` (or `--file <file>`, `--file=<file>`) in the command, or undefined. */
 export function commitMessageFile(command: string): string | undefined {
   if (!/(?:^|[\s;&|])git\s+commit\b/.test(command)) return undefined;
@@ -128,14 +175,15 @@ export function refusalText(command: string, why: string): string {
   return `bash-guard: refused ${why}${chained(command) ? " Nothing in this call ran, its other commands included: run them again, each in a call of its own." : ""}\n`;
 }
 
-function main(argv: readonly string[]): number {
+async function main(argv: readonly string[]): Promise<number> {
   if (argv[0] === "--check" || argv[0] === "--check-file") {
     const command = argv[0] === "--check-file" ? readFileSync(argv[1] ?? "", "utf8").replace(/\n$/, "") : argv.slice(1).join(" ");
-    const why = refusal(command) ?? staleCommit(command, process.cwd());
+    // A command checked by hand is judged as a foreground call.
+    const why = refusal(command) ?? staleCommit(command, process.cwd()) ?? (await lockedView(command, false));
     process.stdout.write(why ? `refused: ${why}\n` : "ok\n");
     return why ? 1 : 0;
   }
-  let input: { tool_name?: string; cwd?: string; tool_input?: { command?: unknown } };
+  let input: { tool_name?: string; cwd?: string; tool_input?: { command?: unknown; run_in_background?: unknown } };
   try {
     input = JSON.parse(readFileSync(0, "utf8")) as typeof input;
   } catch {
@@ -149,6 +197,11 @@ function main(argv: readonly string[]): number {
   } catch {
     // never block on the guard's own failure
   }
+  try {
+    why ??= await lockedView(command, input.tool_input?.run_in_background === true);
+  } catch {
+    // never block on the guard's own failure (a CLI that doesn't load)
+  }
   if (!why) return 0;
   process.stderr.write(refusalText(command, why));
   return 2;
@@ -156,5 +209,5 @@ function main(argv: readonly string[]): number {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (printHelp(process.argv.slice(2, 3), import.meta.url)) process.exit(0);
-  process.exitCode = main(process.argv.slice(2));
+  void main(process.argv.slice(2)).then((code) => (process.exitCode = code));
 }

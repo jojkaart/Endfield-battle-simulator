@@ -11,7 +11,11 @@
 // (round 46, the round-45-resources report point 4: a worktree adding a glob had no way to read its files before the
 // merge) fetches the union of this worktree's tables.json and the main checkout's into the main checkout's data/ and
 // every kept version's pins folder: additive, the sparse set only grows, so the main checkout's runs keep every file
-// they read; the main checkout's own fetch after the merge then finds them there.
+// they read; the main checkout's own fetch after the merge then finds them there. The main checkout's plain run keeps
+// them meanwhile (round 48, the round-46-structure report point 3: the session-start hook's plain fetch after a
+// context summary set the sparse paths to main's tables.json alone, and a worktree's level-script test failed "not
+// fetched" hours after its --union): its sparse paths are main's tables.json and every live worktree's (`git worktree
+// list`), so a worktree's added glob stays until the worktree is removed; `--prune` sets main's list alone.
 //
 // After the main checkout's fetch it reads the node types of the SkillData and BuffData files tables.json covers and
 // prints those packages/data/src/skillTypes.ts doesn't list (and listed ones no file holds): list them in the commit
@@ -20,6 +24,8 @@
 //
 // Usage: node scripts/fetch-data.ts               fetch what is missing (a line per folder)
 //        node scripts/fetch-data.ts --dry-run     say what it would do, change nothing
+//        node scripts/fetch-data.ts --prune       the main checkout's run with its own tables.json alone (drops the
+//                                                 globs only other worktrees' tables.json list)
 //        node scripts/fetch-data.ts --union       in a worktree: this tables.json's and the main checkout's together,
 //                                                 into the main checkout's data/ and pins folders (additive)
 //        node scripts/fetch-data.ts --pins <rmxlinux sha>,<555me sha>
@@ -62,6 +68,43 @@ export function tablesUnion(a: TablesJson, b: TablesJson): TablesJson {
   const json: Record<string, readonly string[]> = {};
   for (const d of new Set([...Object.keys(a.json), ...Object.keys(b.json)])) json[d] = [...new Set([...(a.json[d] ?? []), ...(b.json[d] ?? [])])];
   return { tables: [...new Set([...a.tables, ...b.tables])], json };
+}
+
+/** The worktree paths of `git worktree list --porcelain` (the main checkout's among them). */
+export function worktreePaths(porcelain: string): string[] {
+  return porcelain.split("\n").filter((l) => l.startsWith("worktree ")).map((l) => l.slice("worktree ".length));
+}
+
+/**
+ * The main checkout's tables.json with every other live worktree's (tablesUnion), and the worktrees that add an entry:
+ * the main checkout's plain run keeps a worktree's --union until the worktree is removed. `others`: each worktree's
+ * path and its tables.json (null where it has none or it doesn't parse: left out).
+ */
+export function withWorktreeTables(own: TablesJson, others: readonly { readonly path: string; readonly tables: TablesJson | null }[]): { readonly tables: TablesJson; readonly adding: readonly { readonly path: string; readonly added: readonly string[] }[] } {
+  let t = own;
+  const adding: { path: string; added: string[] }[] = [];
+  const entries = (x: TablesJson) => new Set([...x.tables.map((n) => `table ${n}`), ...Object.entries(x.json).flatMap(([d, gs]) => gs.map((g) => `${d}/${g}`))]);
+  for (const o of others) {
+    if (!o.tables) continue;
+    const before = entries(t);
+    t = tablesUnion(t, o.tables);
+    const added = [...entries(t)].filter((e) => !before.has(e));
+    if (added.length) adding.push({ path: o.path, added });
+  }
+  return { tables: t, adding };
+}
+
+/** Every other live worktree's tables.json beside the main checkout's (`root`), for withWorktreeTables. */
+function liveWorktreeTables(root: string): { readonly path: string; readonly tables: TablesJson | null }[] {
+  return worktreePaths(git(["worktree", "list", "--porcelain"], root, true))
+    .filter((p) => resolve(p) !== resolve(root))
+    .map((path) => {
+      try {
+        return { path, tables: JSON.parse(readFileSync(join(path, "packages", "data", "tables.json"), "utf8")) as TablesJson };
+      } catch {
+        return { path, tables: null };
+      }
+    });
 }
 
 /** The sparse-checkout patterns of a submodule: each table, and each JSON glob (paths from the submodule's root). */
@@ -192,12 +235,14 @@ export function main(argv: readonly string[]): number {
   }
   const dryRun = argv.includes("--dry-run");
   const union = argv.includes("--union");
+  const prune = argv.includes("--prune");
   const pinsAt = argv.indexOf("--pins");
-  const unknown = argv.filter((a, i) => a !== "--dry-run" && a !== "--union" && !(pinsAt >= 0 && (i === pinsAt || i === pinsAt + 1)));
+  const unknown = argv.filter((a, i) => a !== "--dry-run" && a !== "--union" && a !== "--prune" && !(pinsAt >= 0 && (i === pinsAt || i === pinsAt + 1)));
   if (unknown.length) {
-    process.stderr.write("usage: node scripts/fetch-data.ts [--dry-run] [--union] [--pins <rmxlinux sha>,<555me sha>] | --cache-key\n");
+    process.stderr.write("usage: node scripts/fetch-data.ts [--dry-run] [--union | --prune] [--pins <rmxlinux sha>,<555me sha>] | --cache-key\n");
     return 2;
   }
+  if (prune && (union || pinsAt >= 0)) throw new Error("--prune is the main checkout's plain run with its own tables.json alone: not with --union or --pins");
   if (union) {
     // A worktree's added globs, fetched where every checkout reads the data: the main checkout's data/ and pins folders.
     const main = mainCheckoutOf(ROOT);
@@ -223,18 +268,23 @@ export function main(argv: readonly string[]): number {
     process.stdout.write(`${r.dir}\n`);
     return 0;
   }
-  const t = JSON.parse(readFileSync(TABLES, "utf8")) as TablesJson;
+  const ownTables = JSON.parse(readFileSync(TABLES, "utf8")) as TablesJson;
   const registry = parseRegistry(readFileSync(registryFile(ROOT), "utf8"));
   const worktree = mainCheckoutOf(ROOT) !== null;
+  if (prune && worktree) throw new Error("--prune is for the main checkout (a worktree's plain run never sets its sparse paths)");
+  // The main checkout's sparse paths: its tables.json and every live worktree's (a worktree's --union kept), unless --prune.
+  const kept = worktree || prune ? { tables: ownTables, adding: [] } : withWorktreeTables(ownTables, liveWorktreeTables(ROOT));
+  const t = kept.tables;
+  for (const a of kept.adding) process.stdout.write(`keeping ${a.added.length} entr${a.added.length === 1 ? "y" : "ies"} of ${a.path}'s tables.json (${a.added.slice(0, 4).join(", ")}${a.added.length > 4 ? ", …" : ""}) until that worktree is removed: --prune for this checkout's list alone\n`);
   const own = gitlinkPins(ROOT);
   const newest = registry.versions.find((v) => v.id === registry.newest);
   if (newest && SUBMODULES.some((s) => newest.pins[s.source] !== own[s.source])) {
     throw new Error(`packages/data/versions.json's newest (${registry.newest}) isn't what the gitlinks pin (rmxlinux ${own.rmxlinux.slice(0, 9)}, 555me ${own["555me"].slice(0, 9)}): make them agree`);
   }
   if (!worktree) for (const sub of SUBMODULES) process.stdout.write(fetchSource(sub, own[sub.source], join(ROOT, sub.path), t, dryRun) + "\n");
-  if (!worktree && !dryRun) for (const l of nodeTypeLines(join(ROOT, `data/${SOURCE_REPOS.rmxlinux.repo}`), t)) process.stdout.write(l + "\n");
+  if (!worktree && !dryRun) for (const l of nodeTypeLines(join(ROOT, `data/${SOURCE_REPOS.rmxlinux.repo}`), ownTables)) process.stdout.write(l + "\n");
   for (const v of registry.versions) {
-    const r = ensurePins(v.pins, ROOT, dryRun, !worktree);
+    const r = ensurePins(v.pins, ROOT, dryRun, !worktree, t);
     process.stdout.write(`game ${v.id}${v.id === registry.newest ? " (newest)" : ""}: ${r.lines.length ? r.lines.join("; ") : `at ${r.dir}`}\n`);
   }
   return 0;

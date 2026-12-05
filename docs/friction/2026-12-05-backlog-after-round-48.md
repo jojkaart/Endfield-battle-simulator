@@ -1,20 +1,37 @@
-# Backlog after improvement round 46 (2026-12-05)
+# Backlog after improvement round 48 (2026-12-05)
 
-Task: the points of the reports round 46 read (docs/friction-done/2026-12-05-round-46.md lists them) that round 46
-didn't do. Round 46 ran as two agents on 85b8119 (A: the answer cache as a package and the measure worker's jobs as
-modules, kept gate windows and `--kept-from`, a measure's cost and a kit-only change's reach, first ultimates by stage
-kind, and the paperwork; B: landHit's phases, the stage/enginecheck cycle, a log-timed event's home, the Si boss's
-level script, promotion at a cap level, the bias's assumed matches, record versions, `beside` always, cooldowns'
-setter) and closed all 17 numbered points of the five reports and round 44's backlog (one of them, the round-44-structure
-report point 3, closed by round 45's operator-bias agent). No point is carried. Two entries join the accuracy list
-below (its last two): the Si boss's revival as its level script runs it, and 6a02's combo ready frames moved by a
-teammate's slow-down. The parked list and the Declined section are round 44's; no report brought a parked entry back.
-The round's own reports (docs/friction/2026-12-05-round-46-structure.md, agent B's;
-docs/friction/2026-12-05-round-46-measure.md, agent A's) are the next round's.
+Task: the points of the reports round 48 read (docs/friction-done/2026-12-05-round-48.md lists them) that round 48
+didn't do. Round 48 ran as two agents on bb5fe81. Agent A did the tools around measure, the tests and the data fetch,
+plus the paperwork. Agent B did the views and the engine's records: ready-frame setters, COOLDOWN records, gate rows
+and windows, a window's opener, the raw view's time window, resources' placement and SP by stage, logged cast events,
+the inference's reasons, checkLog's option, example repair and `simulate --assume`. Together they closed all 21
+numbered points of the five reports; round 46's backlog had none.
+
+One point is new: a decision on `measure --enemy`'s count of the hold-outs it selects, which agent A left as it is.
+One entry joins the accuracy list below (its last): Typhoeus's slot-named cast events read by slot in the replay's
+other readers. The parked list and the Declined section are round 46's; no report brought a parked entry back.
+
+The round's own reports (docs/friction/2026-12-05-round-48-tools.md, agent A's;
+docs/friction/2026-12-05-round-48-views-and-records.md, agent B's) are the next round's. B's report point 4 is
+tests/slow/pending-costs.json naming hold-out paths with no guard.
 
 A branch that closes a point adds a line under it: "Closed by <branch>, <commit>: how".
 
-No numbered point.
+## 1. `measure --enemy` counts the hold-outs it selects by the enemy fought
+
+- **What happened:** round 48 (the round-46-measure report point 3) made every reach measure every hold-out whatever
+  its team. docs/design/tests.md now says a count of hold-outs selected by their team is a per-kit split.
+  `measure --with <operator>` keeps its count as round 9's exception. `measure --enemy <id>` (round 31) reads each
+  hold-out's enemy and prints "n logs (k of them hold-outs)", which is the same shape by the enemy fought: it tells a
+  blind agent how many hold-outs face a given boss. Agent A left it as it is; the doc names it as the lead's question.
+- **Suggestion:** the lead decides. Either `--enemy` measures every hold-out whatever its enemy, as kitReachKeys does
+  for a kit (the run then costs the hold-outs' replays), or the doc names it a second exception beside `--with`'s.
+- **Needs:** the lead's decision; then scripts/measure.ts (the `--enemy` filter), docs/design/tests.md "What a hold-out
+  output may say", tests/holdout-blindness.test.ts.
+- **Why it helps:** the hold-out rule gets one answer for every selection, not a different one per option.
+- **From:** docs/friction-done/2026-12-05-round-46-measure.md point 3 (the part about other reaches: `--enemy`'s count,
+  found by round 48's agent A).
+
 
 ## Parked
 
@@ -323,3 +340,9 @@ Suggestions declined for good, with why: a later round doesn't rebuild them.
   through another operator's combo stop this way or it is an engine artifact (clock.ts: which clocks a combo's
   slow-down holds; a cooldown counted on the world clock against the caster's) is undecided; `zmdlogs gates 6a02` and
   `cooldowns --all --within 2` first. An engine change moves fights: smoke, team-ab, measure.
+- **Typhoeus's slot-named cast events read by slot in the replay's other readers** (round 48, agent B: the
+  round-47-statuses-and-bias report point 1). Round 47's castassembly.ts `asKitEvent` reads an event that names its
+  slot (Typhoeus's `normal_skill`) as that slot's pressable skill in withLoggedCasts and loggedCastFates, and round 48
+  gave the readers one helper. Three readers still take an event by its exact id: choices.ts, logcasts.ts' join
+  groups and channel end, and castassembly.ts' duplicate and flush checks. Reading the slot there moves Typhoeus's logs,
+  so it is a measured round's job, not a tooling one: measure (`--with Typhoeus` first), snapshots:update.

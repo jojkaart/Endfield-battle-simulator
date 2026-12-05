@@ -9,6 +9,7 @@ import { ENGINE_ASSUMPTIONS, traceReadings } from "@efsim/engine";
 import { readDevFixture, snapshotEntry } from "@efsim/logs";
 import { answerCache, decisionLine, jobFormat, KEY_LEFT_OUT, staleWorkerFiles, treeCodeKey, withWorkerBlobs, workerBlobsNow } from "../scripts/answer-cache.ts";
 import { JOB_FORMATS, WORKER_FILES } from "../scripts/measure-format.ts";
+import { JOB_KINDS } from "../scripts/measure-jobs/context.ts";
 import { costLine, decidedIn, decidedReachLine, enemyMatches, enemyReach, kitBaseEligible, kitReach, kitReachKeys, kitReachLine, kitReachOfFiles, lastMovedLogs, LONG_WAIT_MS, namedLogs, narrowerLines, readingReachLine, readVariantLines, readVariants, smallMeasure, teamReaches } from "../scripts/measure.ts";
 
 const dirs: string[] = [];
@@ -126,7 +127,7 @@ describe("the answer cache", () => {
     expect(jobFormat("no-such-kind")).toBe(1);
     expect(jobFormat("data-parts", { "data-parts": 2 })).toBe(2);
     // Every worker job kind is listed (a new kind gets its entry at 1).
-    const kinds = /readonly what: ([^;]+);/.exec(readFileSync(new URL("../scripts/measure-jobs/context.ts", import.meta.url), "utf8"))?.[1]?.match(/"[^"]+"/g)?.map((s) => s.slice(1, -1)) ?? [];
+    const kinds: readonly string[] = JOB_KINDS;
     expect(kinds.length).toBeGreaterThan(0);
     expect(kinds.filter((k) => !(k in JOB_FORMATS)), "a MeasureJob kind without its JOB_FORMATS entry").toEqual([]);
     // Every kind is some WORKER_FILES script's (its formats are decided when that script changes).

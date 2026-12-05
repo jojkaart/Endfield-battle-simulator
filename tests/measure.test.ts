@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { compare, type Snapshots } from "../scripts/accuracy.ts";
-import { holdsMovedLines, staleLines, variantWorkLine } from "../scripts/measure.ts";
+import { holdsMovedLines, plainRecordSlot, slotAnswersOf, slotField, staleLines, variantWorkLine } from "../scripts/measure.ts";
+import type { EntryAnswer } from "../scripts/measure-worker.ts";
 import { defaultReference, exportedNames, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, leftOutLines, whiffLines, gatesLines, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, offsetLines, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
 import { headerUsage, wantsHelp } from "../scripts/usage.ts";
 
@@ -498,5 +499,43 @@ describe("measure's queue lines", () => {
     expect(variantWorkLine(["--logs", "a"], 300_000)).toEqual([]);
     expect(variantWorkLine(["--variant", "a=b", "--variant", "c=d", "--variant", "a=b,c=d"], 15 * 60_000)[0]).toContain("3 variant(s) beside the plain tree: 4 replays of every selected log, ~15 min each (a plain measure's median), ~60 min of work");
     expect(variantWorkLine(["--variant", "a=b", "--plain-from", "scratch/x"], undefined)[0]).toContain("1 variant(s): 1 replays of every selected log;");
+  });
+});
+
+// Round 48 (the round-46-measure report point 1): a slot's answers per log as one record, not a dozen parallel maps.
+describe("a slot's answers per log", () => {
+  // Every field of an entry answer, by name: a new one fails to typecheck here until it is kept (SlotAnswers) or named
+  // among the fields measure keeps elsewhere (the entry, `untimed`'s set) or never reads (records, the time).
+  const full: { readonly [K in keyof Required<EntryAnswer>]: unknown } = {
+    key: "k", entry: {}, seconds: 1, untimed: true, records: {},
+    perHit: { x: 1 }, hits: [], holds: [], parts: [], shares: { s: 1 }, decisions: { SKIP: 1 }, decisionDetails: { "TAILKEPT:own": 1 },
+    rolls: { n: 1 }, threw: ["TypeError"], holdsSig: { h: 1 }, read: ["a"], extras: ["whiff"],
+  };
+  const NOT_PER_SLOT = ["key", "entry", "seconds", "untimed", "records"];
+
+  it("keeps every describing field of an entry answer", () => {
+    const rec = slotAnswersOf(full as unknown as EntryAnswer);
+    const renamed: Record<string, string> = { decisionDetails: "details" };
+    const want = Object.keys(full).filter((k) => !NOT_PER_SLOT.includes(k)).map((k) => renamed[k] ?? k).sort();
+    expect(Object.keys(rec).sort()).toEqual(want);
+    for (const k of Object.keys(full).filter((x) => !NOT_PER_SLOT.includes(x))) expect((rec as Record<string, unknown>)[renamed[k] ?? k]).toBe((full as Record<string, unknown>)[k]);
+  });
+
+  it("leaves out what an answer lacks, extras null for a worker before round 42, no empty threw", () => {
+    expect(slotAnswersOf({ key: "k", entry: {}, seconds: 1, threw: [] } as unknown as EntryAnswer)).toEqual({ extras: null });
+  });
+
+  it("reads one field over a slot, nothing for a slot without it", () => {
+    const slot = { logs: new Map([["a", { hits: [], extras: null }], ["b", { extras: ["whiff"] }]]) };
+    expect(slotField(slot, "hits")).toEqual(new Map([["a", []]]));
+    expect(slotField(slot, "extras")).toEqual(new Map([["a", null], ["b", ["whiff"]]]));
+    expect(slotField(undefined, "hits")).toBeUndefined();
+    const plain = plainRecordSlot({ code: {}, assume: {}, keys: ["a", "b"], entries: {}, hits: { a: [] }, decisions: { b: { SKIP: 2 } }, reads: { a: ["x"] } });
+    expect(slotField(plain, "hits")).toEqual(new Map([["a", []]]));
+    expect(slotField(plain, "decisions")).toEqual(new Map([["b", { SKIP: 2 }]]));
+    expect(slotField(plain, "read")).toEqual(new Map([["a", ["x"]]]));
+    expect(slotField(plain, "holds")).toEqual(new Map());
+    // The record has no shares: a printer reads "no plain tree's shares", not an empty one.
+    expect(slotField(plain, "shares")).toBeUndefined();
   });
 });
