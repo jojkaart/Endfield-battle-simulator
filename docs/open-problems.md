@@ -104,6 +104,10 @@ spread, beyond ±2%), measure's "Operator bias" lines (hold-outs: one aggregate)
 At the base: development 260 operator-fights, mean −0.16%, mean |bias| 1.01%, 34 beyond ±2%; **the hold-outs 116
 operator-fights, mean +1.60%, mean |bias| 2.58%, 21 beyond ±2%** (measure of 8dde3f2, which moved no log).
 Journal: docs/journal/2026-12-04-13-round-43-operator-bias-the-signed-bias-measure-and-what-it.md.
+Round 45 (base 19e74c0, docs/journal/2026-12-04-17-round-45-operator-bias-the-twin-mark-04d4-s-promotions-the.md): operatorBias leaves out the totals' own twin mark (TotalPart.twin) in place
+of a landing key on several targets, which saw none of the real twins (every part of a landing counted again carries
+the landing's own target) and left out distinct landings sharing a key (9c6e 51.23 s, Arcane's attack4 projectiles on
+targets 3 and 4); the several-targets group's mean −0.51 → −0.95%, mean |bias| 1.88 → 1.49%, beyond ±2% 10 → 8.
 
 - **Fixed: Arcane's burst-made weapon debuffs missed the bursting hit** (her status kind −2.19%, pooled −2.09%; her
   battle kind pooled −2.16%) — the journal entry: wpn_funnel_0008's (Detonation Unit), wpn_funnel_0016's WILL
@@ -116,21 +120,29 @@ Journal: docs/journal/2026-12-04-13-round-43-operator-bias-the-signed-bias-measu
   without the debuff (Last Rite's Perfusion and the Endministrator's crystals engine-only at it): the one counter-case;
   7b54 (several targets) further with 0016's (damage 4.9 → 6.8%). Her 2495 ×1.325 stretch (−19.1%) stays round 31's
   item 3 and Tower 24's.
-- **Avywenna (−1.51%, two fights): 9847's Medicant stretches.** 9847 (−3.07%): at 63.0–66.3 s her lances read
-  ×1.033–×1.043 under Liino's wpn_lance_0014.atk (`zmdlogs hits 9847 --layers chr_0035_liino:wpn_lance_0014.atk`:
-  listing 3, the value implying 3.71 layers; Perlica's and Gilberta's hits beside them imply 3.3–3.4 against a
-  listing of 4): no whole layer fits every hit, so not the layer count alone. 4360 reads +0.06%. **Ruled out:** a
-  kit value of hers (4360, same kit). **Still possible:** a second buff ending or starting in the stretch (`zmdlogs
-  ends 9847 --at 64.7`), the lance hits' own multiplier at those layers. **Next check:** `zmdlogs differences 9847`
-  over 63–67 s.
-- **Ember (−2.23%, median −1.75%, basic −2.4%): ferric_atk's layers.** Her talent's stacks come from being hit by
-  the enemy (an event the log doesn't record). The log lists buff_chr_0009_azrila_talent_2_buff once whatever its
-  layers, the replay can't judge it, so the verdict assumes the layers that fit (04d4 126.7–129.6 s: ×3, "assumed")
-  while the totals count the listing's one (`zmdlogs hits 04d4 7e19 --layers chr_0009_azrila:ferric_atk`: 54 hits
-  at 1, 65 off it; 7e19 −5.4%, 04d4 −1.3%). **Ruled out:** her basic attack's multipliers (2fd9 0.00%, the hits at
-  one layer plain). **Still possible:** the totals taking the verdict's assumed layers for a kit buff the replay
-  can't judge (a log-check change, not her kit); a simulation's number rests on the enemy's attack rate. No kit
-  change: the layers come from the enemy's hits.
+- **Avywenna (−1.51%, two fights): 9847's combo lances read Gilberta's Arts Susceptibility at 0.36, the replay's
+  0.30** (round 45). `zmdlogs groups --operator Avywenna --runs`: her two largest runs are 9847's combo
+  lance_back at 135.25–136.10 s (13 hits, ×1.043, 40% of her error) and 63.04–64.78 s (11, ×1.033, 32%); at 135.25 s
+  `zmdlogs hits --json` lists chr_0013_aglina:arts_susceptibility as "other values", the log's 0.36 against the
+  kit's 0.30 beside her own Tactful Approach's 0.10: (1 + 0.36 + 0.10) ÷ (1 + 0.30 + 0.10) = ×1.043, the run's
+  ratio. The kit's rate is 0.30 × (1 + 0.1 n) at P0, n the enemy's Vulnerable stacks on entering the field: 0.36
+  is two stacks the replay hasn't there (`zmdlogs statuses 9847 --inflictions`: its first Vulnerable at 80.97 s,
+  after the 60.77 s field). Her suit_attri01.smash and wpn_lance_0011.combo show as replay-only on the same hits
+  but read with the log's value. **Ruled out:** a kit value of hers (4360 +0.06%, same kit; the ratio is
+  Gilberta's buff's). **Still possible:** the replay's Vulnerable stacks at the two field entries (a Lift or
+  Vulnerable the log shows earlier than the replay makes), or the field's rate taken later than its entry.
+  **Next check:** the log's Vulnerable (buff_physical_no_guard) lanes before 60.77 and 126.09 s against the
+  replay's.
+- **Fixed (round 45): Ember's ferric_atk layers in the totals** — the journal entry (docs/journal/2026-12-04-17-round-45-operator-bias-the-twin-mark-04d4-s-promotions-the.md): engineReadings
+  counts a layered kit buff the replay can't judge (unjudgedLayered: listed once whatever its layers) at the
+  `layers` reading nearest the logged value, as the verdict's reading does, where the log gives the crit
+  (tests/bias.test.ts: 7e19 28.60 s, 30,833 → 32,241). measure: Ember −2.25% → −1.13% (04d4 damage −1.3 → +0.1%, 7e19 −1.0 → −0.9%; 99fb moved, no verdict; the hold-outs unchanged). **What a simulation assumes:** her layers come
+  only from the scenario's enemy attacks on her (`enemyActions`, kind `attack`, target `controlled` by default or
+  her id; examples/ember-guard.scenario.json attacks at 1 and 8 s); a scenario without them gives her none, so
+  her simulated numbers at one to three layers rest on the attack rate the scenario states, which no log measures.
+  **Still possible:** 7e19's remaining −4.7% is one hit: her finisher's hit_2 at 33.15 s, 323,160 against 294,923
+  (×1.096, two layers) where the log lists no ferric entry, so no layer reading applies (a listing gap or the
+  finisher-stagger reading's).
 - **Endministrator c703 (−3.96%, status −4.23%):** his crush (Physical) bursts at 35.59, 50.25, 91.63, 98.51 s read
   only with the enemy Staggered ("assumed": the replay's Stagger changes within 500 ms of the hit); his other fights
   read −0.16% and 0.00%. A Stagger timing question (the hold and placement agents'), not his kit.
@@ -139,18 +151,31 @@ Journal: docs/journal/2026-12-04-13-round-43-operator-bias-the-signed-bias-measu
   wpn_funnel_0019.intensityup listed but not replayed (Tower 25, "The 2026-12-03 log refresh"'s c77c row).
   **Still possible:** the weapon's stack count at her enhanced attacks. Not a kit-wide bias: her 25 fights' median
   −0.02%.
-- **Purrchena 04d4 (battle −5.1% over two fights):** her ultimate hits at ×1.0010, the rest fit `zmdlogs fit-build
-  04d4 --operator Purrchena` (attribute nodes 2, weapon level 87: 220 of 236 hits): a build offset, the fixture's,
-  left for the build round.
+- **Fixed (round 45): 04d4's level-80 operators at promotion 3** (Snowshine +2.30% → +0.35%, her mismatch share
+  88.8% from one fight; Purrchena; Catcher) — the journal entry (docs/journal/2026-12-04-17-round-45-operator-bias-the-twin-mark-04d4-s-promotions-the.md): the export has neither promotion
+  nor weapon level, and the import takes promotion 3 at level 80 (zmdlogs.ts promotionFor: the lower of the two a
+  level-80 operator can have, though its comment says the highest); `zmdlogs fit-build 04d4 --operator <op> --levels
+  --no-foods` gives all three their best fit at promotion 4 (one more attribute node) with a lower weapon level
+  (Snowshine weapon 80: 0 → 203 of 213, 194 of 194 clean; Purrchena 80: 192 → 226 of 236; Catcher 1: 229 → 238 of
+  248); the fixture's buildOverrides, its round-9 openOffsets entry gone; 04d4 mismatch 282 → 3. **Still
+  possible:** other level-80 (60, 40, 20) entries at the lower promotion: none is an offsets candidate now
+  (`zmdlogs offsets --all`), so the import's default stays; a new log's level-80 offset tries `--levels` first.
+- **Purrchena (−4.0%, two fights): 99fb's −7.9%, paired landings.** Her 04d4 (6.2% of its total) reads −0.07%. 99fb
+  (0.8%) has 0 mismatches; its −7.9% is "assumed" matches valued off another landing of the cast (46.66 s: logged
+  2,752 counted at 229, her ultimate's handicraft_pull; 41.43 s 229 at 459; 48.11 s 298 at 596): the pairing of
+  her combo and ultimate projectiles, not a kit value. Her mismatch share (16.2%) is 04d4's offset, now 33 → 0.
+  **Still possible:** a bias that leaves out "assumed" matches valued at another hit's landing.
 - **Chen Qianyu (−1.23%, median −0.36%):** f574 (several targets, −7.0%: two combo hits at −21.6%) carries it; the
-  other six fights −0.92 to +0.35%. The several-targets items above.
-- **Chen Qianyu's trigger kind (+4.2% mean over three fights, 11 hits): the Swordmancer hit with Slashing Edge.**
-  suit_phy01's hit (buff_equipsuit_physuit_01) on a Lift reads ×1.056–×1.080 in d4fb 38.37, 78.34, 143.79 s and
-  de6a 8.31, 33.04 s ("assumed"; `zmdlogs differences`: chr_0005_chen:slashing_edge engine-only): the replay gives
-  it the layer her skill hit's landing makes, the game's hit comes before it (the Lift before its hit's damage,
-  `status-hit-order`); at 173.67 and 196.89 s it reads plain. **Still possible:** the Swordmancer hit dealt at the
-  status, before the skill hit's damage and so before the talent's layer (an order rule in the engine's status
-  handling, not the gear's values); a layer the log's listing drops. 1% of her matched damage: not taken this round.
+  other six fights −0.92 to +0.35%. The several-targets items above. Round 45's twin mark: −1.00%.
+- **Lifeng (−1.47% → −2.63% with round 45's twin mark): f574 alone** (several targets, −7.5% over 4 hits: ultimate
+  −13.0%, trigger −10.7%); d4fb −0.34%, de6a −0.08%. Not a kit bias: the several-targets items.
+- **Fixed (round 45): Chen Qianyu's Swordmancer hit with Slashing Edge** — the journal entry (docs/journal/2026-12-04-17-round-45-operator-bias-the-twin-mark-04d4-s-promotions-the.md):
+  buff_equipsuit_physuit_01's DamageAction runs inside its status's abilityEvent 102 handler, before the applying
+  skill's DamageAction (status-hit-order `first`), so suit_phy01's hits action lands `now`, before the skill hit's
+  damage and its hit event's layer; measure: 15 hits assumed → plain (Chen's in d4fb, de6a, a27b; Ember's 04d4
+  three; 0c14's Endministrator and c7dd's Gilberta, proc and skill hit no longer swapped), 2 plain → assumed.
+  **Still possible:** d4fb 173.67 s now reads ×1.045 without Pogranichnik's Fervent Morale from the same ms (the
+  team buff's order against the proc); 25db 46.81 s Gilberta's combo and proc swapped.
 - **No consistent bias** (median within ±0.5%, the mean from one or two fights): Laevatain +0.22% (status mean
   +14.6% from 7b54 alone; basic median +0.27%), Perlica −0.49% (d774), Estella +0.64% (median −0.43%), Yvonne −0.33%,
   Ardelia +1.33% (median +0.23%; 7910 and 5082), Zhuang Fangyi −0.17% (basic −0.30 / battle −0.31%, per fight
@@ -158,7 +183,10 @@ Journal: docs/journal/2026-12-04-13-round-43-operator-bias-the-signed-bias-measu
   which counts crit-expected hits and mismatches.
 - **The hold-outs' +1.60% mean** (21 of 116 beyond ±2%) against development's −0.16%: the aggregate only (never by
   operator). **Still possible:** the operators the hold-outs weigh more; the several-targets and stage hold-outs.
-  **Next check:** the aggregate after each round (measure's "Operator bias" lines).
+  Round 45: +1.67% at its base (measure of 19e74c0); the twin mark, 04d4's promotions and the totals' layers left it
+  as it was, the Swordmancer's `now` +1.67 → +1.68% (mean |bias| 2.58%, 21 beyond ±2% throughout): none of the
+  round's mechanisms is what the hold-outs weigh. **Next check:** the aggregate after each round (measure's
+  "Operator bias" lines).
 
 ## Time gates: cast locks, chain steps, cooldowns and combo windows against the logs (round 43, 2026-12-04)
 

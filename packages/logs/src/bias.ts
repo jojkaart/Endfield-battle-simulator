@@ -9,11 +9,11 @@
 // - `crit`: a hit whose crit the log doesn't give and whose value names neither reading (the part's TotalPart.totalsCrit
 //   "expected": the totals take expected crits, so its error is partly the fight's crit luck);
 // - `cap`: a killing hit the log caps (LogHit.uncapped above its value: the enemy had that much left);
-// - `twin`: a landing key on several targets (a fight read per target: TotalPart.target), and a logged hit two parts
-//   stand for. The totals' own mark of a landing counted on several targets (TotalPart.twin, round 44) differs: it
-//   adds the landings counted again on their logged hits' other targets and leaves out distinct landings sharing a key
-//   (9c6e: 24 inferred, 96 marked, 2 both); reading it moves several-targets fights' `bias operator` keys, so the
-//   inference stays until a round that may move them (the backlog's accuracy list).
+// - `twin`: a part of a landing the totals count more than once (TotalPart.twin: on its logged hits' other targets in a
+//   fight read per target, or a recorded burst logged again on another target), its other targets' readings at the
+//   first target's state. Until round 45 a landing key on several targets stood in for it, which missed every real
+//   twin (its parts all carry the landing's own target) and left out distinct landings sharing a key instead (9c6e
+//   51.23 s, Arcane's attack4 projectiles on targets 3 and 4, each its own logged hit, all within 1%).
 // A recorded burst (Si's Artful Intent) counts at its own share, its teammates' part of the record as logged
 // (TotalsComparison.recordedShifts, as the per-operator totals take it).
 
@@ -66,17 +66,6 @@ export function biasKindOf(data: GameData, fx: LogFixture, hit: Pick<LogHit, "op
  */
 export function operatorBias(data: GameData, fx: LogFixture, totals: Pick<TotalsComparison, "parts" | "recordedShifts">): Record<string, OperatorBias> {
   data = fixtureData(data, fx);
-  const landingKey = (p: TotalsComparison["parts"][number]) => `${p.operator}|${p.skillId}|${p.hitId}|${p.frame}`;
-  // A landing's targets: a key on two is one landing counted per target (a volley's projectiles share a key on one).
-  const perLanding = new Map<string, Set<number>>();
-  const perHit = new Map<LogHit, number>();
-  for (const p of totals.parts) {
-    if (!p.logged) continue;
-    // Only a fight read per target counts a landing on several targets (TotalPart.target): elsewhere one frame's same
-    // hit id is several landings (a volley's projectiles).
-    if (p.target !== undefined) perLanding.set(landingKey(p), (perLanding.get(landingKey(p)) ?? new Set()).add(p.target));
-    perHit.set(p.logged, (perHit.get(p.logged) ?? 0) + 1);
-  }
   const shiftOf = new Map(totals.recordedShifts.map((s) => [`${s.operator}|${s.t}`, s.amount]));
   type Acc = { all: { counted: number; logged: number; hits: number }; kinds: Partial<Record<BiasKind, { counted: number; logged: number; hits: number }>>; leftOut: Record<BiasLeftOut, number> };
   const out = new Map<string, Acc>();
@@ -85,7 +74,7 @@ export function operatorBias(data: GameData, fx: LogFixture, totals: Pick<Totals
     const h = p.logged;
     if (!h) continue;
     const a = out.get(h.operator) ?? (out.set(h.operator, { all: { counted: 0, logged: 0, hits: 0 }, kinds: {}, leftOut: { crit: 0, cap: 0, twin: 0 } }).get(h.operator) as Acc);
-    const why: BiasLeftOut | null = (perLanding.get(landingKey(p))?.size ?? 0) > 1 || (perHit.get(h) ?? 0) > 1 ? "twin" : h.uncapped !== undefined && h.uncapped !== null && h.uncapped > h.value ? "cap" : p.totalsCrit === "expected" ? "crit" : null;
+    const why: BiasLeftOut | null = p.twin ? "twin" : h.uncapped !== undefined && h.uncapped !== null && h.uncapped > h.value ? "cap" : p.totalsCrit === "expected" ? "crit" : null;
     if (why) {
       a.leftOut[why]++;
       continue;

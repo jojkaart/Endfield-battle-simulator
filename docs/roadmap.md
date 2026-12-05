@@ -63,8 +63,9 @@ only where it hides such a mechanism.
   reports have collected.
 - **Operator bias** (round 43, 2026-12-04): each operator's signed error on the hits it matches (the
   scoreboard's Bias columns, `scripts/probes/bias/operator-bias.ts` per skill kind, the hold-outs one aggregate);
-  done: the burst-made weapon buffs before the burst's damage (Arcane −1.2 → −0.4%); next the hold-outs'
-  +1.6% mean, Ember's unjudged talent layers in the totals, Chen's Swordmancer hit
+  done: the burst-made weapon buffs before the burst's damage (Arcane −1.2 → −0.4%); round 45: the totals' twin
+  mark, 04d4's promotions (Snowshine +2.3 → +0.4%), the Swordmancer hit before its skill's damage, Ember's layers
+  in the totals (−2.2 → −1.1%); next the hold-outs' +1.7% mean, Gilberta's field rate in 9847 (Avywenna)
   ([roadmap-details](roadmap-details.md#operator-bias-round-43)).
 - **Rule-based rotations** (phases 1 and 2 done; 2026-11-22 the search
   decides its own questions: the objective across starts, rule sets,

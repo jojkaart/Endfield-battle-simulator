@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 286 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 287 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -53,6 +53,45 @@ Initial Stroke's window), so tests/views.test.ts reads the gate words from b7b3'
 **Dead ends.** Rossi's 6a02 combo-2 pair (slack 0.27 s) looked like counter-evidence to startCdFrame until the view
 showed its ready frame set by a later cast. A `beside` of `{"buffActive": "inksoul"}` left f4d7's forced Final Stroke
 on its timeline.
+
+## 2026-12-04: Round 45 operator bias: the twin mark, 04d4's promotions, the Swordmancer's order, Ember's layers
+
+**Goal:** fix what round 43's operator bias ranks (base 19e74c0; the brief's items in order: the twin mark,
+Snowshine, Ember, Purrchena, Avywenna / Lifeng / Chen / the Endministrator, the hold-outs' aggregate).
+
+**Done** (each measured against the commit before it; docs/open-problems.md "Operator bias" has the evidence):
+
+- **The twin mark** (d72417c): bias.ts left out a landing key on several targets, but every part of a landing the
+  totals count again carries the landing's own target, so that inference saw none of the real twins and left out
+  distinct landings sharing a key instead (9c6e 51.23 s: Arcane's attack4 projectiles on targets 3 and 4, each its
+  own logged hit, all within 1%). operatorBias reads TotalPart.twin. Only several-targets `bias operator` keys move:
+  that group's mean −0.51 → −0.95%, mean |bias| 1.88 → 1.49%, beyond ±2% 10 → 8; Lifeng −1.47 → −2.63% (f574),
+  Ardelia +1.33 → +0.85%, Chen Qianyu −1.23 → −1.00%. No verdict moved.
+- **04d4's level-80 operators at promotion 4** (111e13f, buildOverrides): the export has neither promotion nor weapon
+  level; the import takes promotion 3 at level 80 (zmdlogs.ts promotionFor, the lower of the two possible, against
+  its own comment). `fit-build --levels --no-foods` gives Snowshine, Purrchena and Catcher their best fit at promotion
+  4 with a lower weapon level (80, 80, 1): Snowshine 0 → 203 of 213 hits (round 9's open offset, ×0.9624), 04d4
+  mismatch 282 → 3. Snowshine +2.30 → +0.35%. Purrchena's −4.0% is 99fb's −7.9% (paired landings in a 0.8%-share
+  fight); her 04d4 reads −0.07%.
+- **The Swordmancer hit lands as its status's handler runs** (d72fe31, suit_phy01 `now`): its DamageAction is
+  inside the abilityEvent 102 handler, which runs before the applying skill's DamageAction under status-hit-order
+  `first`; scheduled at the same frame it landed after Chen's Slashing Edge layer. 15 hits assumed → plain (Chen's
+  d4fb, de6a, a27b; Ember's 04d4; a swapped proc and skill hit in 0c14 and c7dd), 2 plain → assumed; development 2
+  better, 1 worse (25db 0 → 0.1%), hold-outs 2 better, 0 worse.
+- **Ember's layers in the totals** (c2606b2, enginecheck.ts engineReadings): a layered kit buff the replay can't judge, listed
+  once whatever its layers, is counted at the `layers` reading nearest the logged value where the log gives the
+  crit; Ember −2.25 → −1.13% (04d4 damage −1.3 → +0.1%). A simulation gives her layers only from the scenario's
+  enemy attacks on her (`enemyActions`); none, none.
+
+**The hold-outs' aggregate:** +1.67% at the base; +1.68% after the Swordmancer change, the rest left it; mean |bias|
+2.58%, 21 of 116 beyond ±2% throughout.
+
+**team-ab:** both teams' fights the same as 19e74c0's (no Swordmancer, Ember or the 04d4 operators in them).
+
+**Open:** Avywenna's 9847 runs are Gilberta's Arts Susceptibility at the log's 0.36 against the replay's 0.30
+(×1.043 exactly; two Vulnerable stacks at the field's entry the replay hasn't); Lifeng and Chen's means are f574's
+(several targets); the Endministrator's c703 bursts a Stagger timing question; 7e19's −4.7% for Ember one finisher
+hit the log lists no ferric entry on.
 
 ## 2026-12-04: Round 44 friction: measure's per-fight view records, checks before the commit, the paperwork
 
@@ -424,45 +463,3 @@ Done, all findings, no engine change kept:
 Problems: the test lock's queue cost about 55 min per locked job (a scratch survey, a measure and a view sweep each
 waited behind another agent's flip-batches probe). A scratch survey matched the burst's logged hit by the
 operator and ms only and took a combo slash at 458b's 131.44 s; `zmdlogs record` was right.
-
-## 2026-12-04: Round 41: Tangtang, a detached series' remainder joins its cast
-
-**Goal.** Round 41's Tangtang and Pogranichnik leads (base d8505f7): Tangtang's one-sided landings (own one-sided
-9.1%, matched 1.6%, ten fights), Pogranichnik's (7.9%, matched 0.5%), Arcane's if time was left.
-
-**Done.**
-
-- **A detached series' remainder joins its running cast** (logcasts.ts placeWith, PlacedJoin `remainder`;
-  placementwords.ts; tests/placement-remainder.test.ts). A logged landing past its running cast's span, where that
-  cast has only detached slots left, joins it instead of opening a new cast of its key when:
-  - the new cast's own (not detached) landings are unlogged around it;
-  - the running cast's slots to come hold the key's logged landings still to place;
-  - its value fits the running cast's next slot against the cast's last landing (fitsNextSlot, keptByValue's first
-    test).
-
-  The cases: 6271's twelfth riot spout at 69.16 s (no hit 68.03–69.16 s) had opened a battle skill at 68.40 s with no
-  logged shot, which spent her Whirlpool, so the 72.13 s battle skill made spout2 where the log has projhit_2; cb92's
-  112.28 s battle skill's last 14 spouts, logged at 122.49–124.78 s across three ultimates' stops, had opened one at
-  121.72 s; c28e's twelve riot spouts after her combo's stop (60.14–60.76 s) had taken the battle skill's spout2
-  slots, a path it never took. The value test came after a first version also joined Laevatain's Magma Fragment
-  explosions (6339 31.62 s, 8555 133.12 s: ×11 the tick before) to earlier casts as ticks.
-- **Measured** (snapshots:update against d8505f7):
-  - development plain 86.5 → 87.0%, mismatch 3.1 → 2.6%, |damage error| 0.9% unchanged;
-  - 3 better, 0 worse: 6271 plain 604 → 761 and mismatch 187 → 24, c28e 833 → 839, cb92 823 → 836 and mismatch 19 → 5;
-  - hold-out, earlier and several-targets unchanged; `cli-ab --placement`: only those three logs' placements moved.
-- **Tangtang** on the scoreboard: own one-sided 9.1 → 4.2%, mismatch 7.3 → 3.1%.
-
-**Not changed, and why.**
-
-- **Riot spouts after a logged dive** land at their kit frames, 0.3–5 s before the log's (6271, c703, c28e). These are
-  the combo slow-down hold of trigger hits (round 37 item 2, the hold agents' files). Pinning them as valuefirings.ts
-  pins a value firing's would hide the timing.
-- **Pogranichnik's Decisive Assault**, 0.4–0.7 s late: nothing new in the data. A frame of 11 or 18 is a fit with no
-  mechanism, so the variant measure was stopped unread and nothing went to docs/tried/. His early harass twins are the
-  same hold.
-- **a8fc's Cryst bursts**, held past his ultimate's stop: the ultimate's start, a placement question in the hold
-  agents' files.
-- **Arcane** (lead 3): her largest rows in eight of her logs are bursts beside stops (2495), the same hold question.
-  No change.
-
-Open points: docs/open-problems.md "Tangtang's and Pogranichnik's one-sided landings: what round 41 left".

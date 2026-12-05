@@ -180,7 +180,8 @@ first (round 41: e2db's third target at 32.60 s). An operator's
 consistent error on the hits it matches is its signed bias
 (packages/logs bias.ts: counted ÷ logged − 1 per operator-fight, a crit
 the log doesn't give, a capped kill and a several-targets twin left
-out): docs/accuracy.md's By operator Bias columns (the describing key
+out; a twin is TotalPart.twin, never inferred from a key's targets,
+round 45): docs/accuracy.md's By operator Bias columns (the describing key
 `bias operator <id>`, never in a hold-out's entry), measure's "Operator
 bias" lines (the hold-outs one aggregate) and `node
 scripts/probes/bias/operator-bias.ts --fights [--operator <op>] [ids…]`
@@ -525,7 +526,10 @@ virtual Endministrator: `node scripts/probes/builds/skill-levels.ts
 <fixture> <operator>` fits them per group; a team-wide offset fit-build
 calls no build: `zmdlogs differences` first, and a weapon buff whose
 listed value is another level's shows in `zmdlogs offsets`,
-listedSkillLevels),
+listedSkillLevels; a roster entry at a cap level (20, 40, 60, 80) whose
+offset no single input fits: `fit-build --levels` first, the import
+takes the lower promotion where the export has none, round 45: 04d4's
+three level-80 operators at promotion 4),
 kept as the fixture's `buildOverrides` (first steps in
 [docs/open-problems.md](docs/open-problems.md)). A whole-game pause
 shorter than an away stretch (every clock held, a cast's own landings
@@ -593,7 +597,10 @@ another hit of the same skill on the same frame lands, unless it uses
 burst's damage (`beforeDamage`; round 43: wpn_funnel_0008, 0016, 0019,
 0020, the bursting hit reads with it); a new one without it says why in
 its note (wpn_funnel_0014, wpn_lance_0017, 0018 left as they were: no
-log decides them).
+log decides them). A gear's or weapon's damage proc whose DamageAction
+runs inside its event's handler (a physical status's abilityEvent 102)
+is a `hits` action with `now: true`, so it lands before the applying
+skill's damage (round 45: suit_phy01).
 
 A stage buff no table links to its stage (Tower 25's) is a
 stageRules.ts `STAGE_TEAM_BUFFS` entry (buff id → stage prefix and the
