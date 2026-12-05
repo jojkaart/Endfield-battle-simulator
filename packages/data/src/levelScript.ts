@@ -7,6 +7,7 @@
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { DataError } from "./errors.ts";
 import { parseJsonExact } from "./json.ts";
 import { globToRegExp } from "./skillData.ts";
 import { DATA_FILES, sourceDir, type SourceName } from "./sources.ts";
@@ -32,6 +33,27 @@ export interface LevelSignalHandler {
   readonly actions: readonly string[];
   /** For a cutscene the handler starts (StartCutsceneAndTeleportAction), what the level runs on its exit (OnCutsceneExit). */
   readonly onCutsceneExit: readonly { readonly cutscene: string; readonly actions: readonly string[] }[];
+  /**
+   * What the handler and its cutscenes' exits do to the team's resources (round 47): ResetComboSkill (`comboReset`) and
+   * SetAtbValue (`sp`: "start" with `_setToInitValue`, else its `_atbValue`); `atExit`: they run on a cutscene's exit,
+   * not at the signal.
+   */
+  readonly team: { readonly comboReset: boolean; readonly sp?: "start" | number; readonly atExit: boolean };
+}
+
+/** What a chain of level actions does to the team's resources (LevelSignalHandler.team), two SetAtbValue refused. */
+function teamEffects(chains: readonly (readonly Obj[])[], exit: readonly (readonly Obj[])[], source: SourceName, where: string): LevelSignalHandler["team"] {
+  const all = [...chains, ...exit].flat();
+  const type = (a: Obj) => String(a["$type"] ?? "");
+  const sets = all.filter((a) => type(a).includes(".SetAtbValue,"));
+  if (sets.length > 1) throw new DataError(source, where, `${sets.length} SetAtbValue actions on one signal: which one holds isn't read`);
+  const set = sets[0];
+  const value = set && constOf(set, "_setToInitValue") !== true ? constOf(set, "_atbValue") : undefined;
+  if (set && constOf(set, "_setToInitValue") !== true && typeof value !== "number") throw new DataError(source, where, "SetAtbValue with no constant _atbValue");
+  const sp = set ? (constOf(set, "_setToInitValue") === true ? "start" : (value as number)) : undefined;
+  const comboReset = all.some((a) => type(a).includes(".ResetComboSkill,"));
+  const atExit = exit.flat().some((a) => type(a).includes(".ResetComboSkill,") || type(a).includes(".SetAtbValue,"));
+  return { comboReset, ...(sp !== undefined ? { sp } : {}), atExit };
 }
 
 /** A scene's level script read for its signals: the handlers, or why there are none. */
@@ -82,7 +104,7 @@ export function levelScriptSignals(scene: string, signal?: string, source: Sourc
   if (!isLevelScriptListed(scene)) return { kind: "not listed", scene, glob };
   const dir = join(sourceDir(source), "Json", "LevelScriptData", scene);
   if (!existsSync(dir)) return { kind: "not fetched", scene, glob };
-  const handlers = new Map<string, { signal: string; files: string[]; actions: string[]; onCutsceneExit: { cutscene: string; actions: string[] }[] }>();
+  const handlers = new Map<string, { signal: string; files: string[]; actions: string[]; onCutsceneExit: { cutscene: string; actions: string[] }[]; team: LevelSignalHandler["team"] }>();
   for (const f of readdirSync(dir).filter((x) => x.endsWith(".json")).sort()) {
     const json = parseJsonExact(readFileSync(join(dir, f), "utf8")) as Obj;
     const map = ((json["actionMap"] as Obj | undefined)?.["dataMap"] ?? {}) as Obj;
@@ -94,15 +116,17 @@ export function levelScriptSignals(scene: string, signal?: string, source: Sourc
       if (typeof id !== "string" || (signal !== undefined && id !== signal)) continue;
       const chain = chainFrom(byId, typeof h["_nextID"] === "number" ? h["_nextID"] : -1);
       const cutscenes = chain.map((a) => constOf(a, "_cutsceneId")).filter((c): c is string => typeof c === "string" && c !== "");
-      const onCutsceneExit = cutscenes.map((cutscene) => ({
+      const exits = cutscenes.map((cutscene) => ({
         cutscene,
-        actions: headers.filter((x) => isHeader(x, "OnCutsceneExit") && constOf(x, "_filteredCutsceneId") === cutscene).flatMap((x) => chainFrom(byId, typeof x["_nextID"] === "number" ? x["_nextID"] : -1)).map(actionWords),
+        chain: headers.filter((x) => isHeader(x, "OnCutsceneExit") && constOf(x, "_filteredCutsceneId") === cutscene).flatMap((x) => chainFrom(byId, typeof x["_nextID"] === "number" ? x["_nextID"] : -1)),
       }));
+      const onCutsceneExit = exits.map((e) => ({ cutscene: e.cutscene, actions: e.chain.map(actionWords) }));
+      const team = teamEffects([chain], exits.map((e) => e.chain), source, `LevelScriptData/${scene}/${f}`);
       const actions = chain.map(actionWords);
       const key = JSON.stringify([id, actions, onCutsceneExit]);
       const seen = handlers.get(key);
       if (seen) seen.files.push(f.replace(/\.json$/, ""));
-      else handlers.set(key, { signal: id, files: [f.replace(/\.json$/, "")], actions, onCutsceneExit });
+      else handlers.set(key, { signal: id, files: [f.replace(/\.json$/, "")], actions, onCutsceneExit, team });
     }
   }
   return { kind: "read", scene, handlers: [...handlers.values()] };

@@ -20,8 +20,12 @@ presses at 1.00–1.05 of the replay's bar for most operators bound the gains fr
 - done in round 45: the Si boss's revival (its passive's `bossturn` at 1 HP; every bar full by its return:
   EnemyData.revival, a log event in the replay, an enemy action `revival` in a simulation) and the start
   bar (GameData.stageEnergy: full on the boss-rush stages, from the logs, and Tower 19, by its text);
-- the SP at the Si boss's return (3f78's 20 SP; in-game test 122; Json/LevelScriptData/dung02_bdg007/*
-  not fetched);
+- done in round 47: the Si boss's level script on its revival (the team's SP set to its start the frame after
+  the life's end, every combo reset: EnemyData.revival.level, engine levelRevivalAnswer; 3f78's 20 SP gone);
+  what ResetComboSkill resets no log decides (test 122);
+- a boss rush's starting SP (c3c7, 543f, b657 short under 200, paid at 300; in-game test 123);
+- indie_hard032_s's two short first ultimates: no stage mechanism; 9555's Last Rite a Cryo stack at her combo
+  (the statuses' question);
 - f00d's Laevatain: the replay's Twilight ≥1.1 s too long there (her 89.83 s extra hit's energy blocked):
   the Twilight model's question;
 - Wulfgard's least ratio 1.18 over six presses: more logs.

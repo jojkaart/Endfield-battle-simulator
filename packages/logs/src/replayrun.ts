@@ -14,7 +14,7 @@ import { enemyAwaySpans, KILL_EDGE_MS, killGaps, lastLifeKilled, openingAway, st
 import { awayWindows } from "./logtimes.ts";
 import { gapsWithTargetsLeft, keepsKillGaps, shieldBreaks, targetDeaths } from "./targets.ts";
 import { buttonVariants, excludes, loggedFrames, skillStops, type Placement } from "./logcasts.ts"; // split:event-variant
-import { deathEvent, replaySteps, revivalEvent, runEventStep, shieldSpEvent, stepWords, type LoggedStagger, type ReplayStep } from "./replaysteps.ts";
+import { deathEvent, replaySteps, revivalEvents, runEventStep, shieldSpEvent, stepWords, type LoggedStagger, type ReplayStep } from "./replaysteps.ts";
 import { replayRecorder, type ReplayRecord } from "./replayrecord.ts";
 import type { ReplayOptions } from "./buffreplay.ts";
 import { type ReplayedCast, frameOf, keptPrevious } from "./castassembly.ts";
@@ -1328,12 +1328,9 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
   // hit, the latest its count can have reached 0 (enginecheck.ts fightTotals leaves the landings before it out).
   const opening = data.enemies[fx.enemy.id]?.openingShield;
   if (opening && fx.hits.length) shieldSp.push(shieldSpEvent(frameOf(Math.min(...fx.hits.map((h) => h.t))), 0, opening));
-  // A boss's revival (stage.ts fixtureRevivals: the Si boss's life's end): the level's full ultimate bars (engine
-  // resources.ts reviveTeam) by the boss's return, the frame before its first logged hit after the stretch, at the
-  // log's frame (an enemy action of the scenario's would run on the enemy's clock, which the stops before it hold
-  // again). Not at the life's end: 4a64's Arcane's Gloompurger Array runs out inside the stretch (46.17 s) and empties
-  // her bar (RefrainObtainUsp clearUspOnEnd), and her press at 62.03 s is 49.5 short without a full bar after it.
-  const revivals = fixtureRevivals(data, fx).map((r) => revivalEvent(frameOf(r.back) - 1));
+  // A boss's revival (stage.ts fixtureRevivals: the Si boss's life's end): the level script's answer after the life's
+  // end, the full ultimate bars by the boss's return, each at the log's frame (replaysteps.ts revivalEvents says why).
+  const revivals = fixtureRevivals(data, fx).flatMap((r) => revivalEvents(r, frameOf));
   const events = [...deaths, ...valueFiringEvents(data, fx, opts.assume), ...loggedPickupEvents(data, fx), ...shieldSp, ...revivals];
   const steps = replaySteps(input.stagger, pass.worldHolds, list, sampleFrames, breaks.filter((b) => b.from !== b.at).map((b) => b.from), events, pauses);
   const checkpoints: TimelineState[] = [st];

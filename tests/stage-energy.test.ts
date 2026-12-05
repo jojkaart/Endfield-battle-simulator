@@ -5,8 +5,8 @@
 // fixtureRevivals); a simulation from its scenario (startEnergy, an enemy action `revival`).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { advance, apply, createContext, init, maxEnergy, REVIVAL_SOURCE, secondsOf, type Build, type RotationAction, type TimelineScenario } from "@efsim/engine";
-import { BOSS_RUSH_CATEGORY, loadGameData, readTable } from "@efsim/data";
+import { advance, apply, createContext, init, levelRevivalAnswer, maxEnergy, REVIVAL_SOURCE, REVIVAL_SP_SOURCE, secondsOf, spAt, spStart, type Build, type RotationAction, type TimelineScenario } from "@efsim/engine";
+import { BOSS_RUSH_CATEGORY, levelScriptSignals, loadGameData, readTable } from "@efsim/data";
 import { devFixtures, fixtureData, fixtureRevivals, fixtureStartEnergy, logBuffReplay } from "@efsim/logs";
 
 const data = loadGameData();
@@ -55,7 +55,23 @@ describe("a stage's start energy in the data", () => {
 describe("the Si boss's revival", () => {
   it("is read from its passive: CheckHp ≤ 1 sends the level bossturn; no other enemy has one", () => {
     expect(Object.values(data.enemies).filter((e) => e.revival).map((e) => e.id)).toEqual([SI_BOSS]);
-    expect(data.enemies[SI_BOSS]?.revival).toEqual({ skill: "eny_0134_jsspsi_passive_phase_ctrl", signal: "bossturn" });
+    // Round 47: the level script's answer on the cutscene's exit (dung02_bdg007, the three stages' scene).
+    expect(data.enemies[SI_BOSS]?.revival).toEqual({ skill: "eny_0134_jsspsi_passive_phase_ctrl", signal: "bossturn", level: { comboReset: true, sp: "start" } });
+  });
+
+  it("the level script's team effects: ResetComboSkill and SetAtbValue to the initial value on the cutscene's exit", () => {
+    const r = levelScriptSignals("dung02_bdg007", "bossturn");
+    if (r.kind !== "read") throw new Error(`dung02_bdg007: ${r.kind}`);
+    expect(r.handlers.map((h) => h.team)).toEqual([{ comboReset: true, sp: "start", atExit: true }]);
+  });
+
+  it("spStart is the fight's starting SP: drivers.ts initialState's, under sp-start and a stage's own SP", () => {
+    const build = JSON.parse(readFileSync(new URL("../examples/si-jade-vessel.json", import.meta.url), "utf8")) as Build;
+    const base: TimelineScenario = { team: [build], target: { enemy: SI_BOSS, level: 90, controlImmune: false }, durationFrames: 30 * 30, rotation: [], options: { crit: "never", assume: {} } };
+    for (const scenario of [base, { ...base, options: { ...base.options, assume: { "sp-start": "full" } } }, { ...base, stageSp: { start: 700, max: 700 } }]) {
+      const ctx = createContext(data, scenario);
+      expect(spStart(ctx)).toBe(init(ctx).sp);
+    }
   });
 
   it("is at the first away stretch where the damage reaches its Max HP: one in every development Si-boss fight", () => {
@@ -89,6 +105,36 @@ describe("the Si boss's revival", () => {
     expect(after.energyGained[build.operator]?.[REVIVAL_SOURCE]).toBeGreaterThan(0);
     const rodin = createContext(data, scenario("eny_0051_rodin", [{ kind: "revival", at: [60] }]));
     expect(() => advance(rodin, init(rodin), 30 * 10)).toThrow(/has no revival/);
+  });
+
+  it("in a simulation: the revival's level answer sets the team's SP to its start and resets the combo skills", () => {
+    const build = JSON.parse(readFileSync(new URL("../examples/si-jade-vessel.json", import.meta.url), "utf8")) as Build;
+    const scenario: TimelineScenario = { team: [build], target: { enemy: SI_BOSS, level: 90, controlImmune: false }, durationFrames: 30 * 30, rotation: [], options: { crit: "never", assume: {} } };
+    const ctx = createContext(data, scenario);
+    const combo = ctx.kits.get(build.operator)?.skills.find((s) => s.kind === "combo");
+    if (!combo) throw new Error("Si has a combo skill");
+    const st = { ...init(ctx), frame: 90, sp: 40, spReturned: 20, readyAt: { [combo.skillId]: 600 }, comboWindow: { [build.operator]: { from: 80, until: 200, count: 1 } } };
+    const out = levelRevivalAnswer(ctx, st, 90);
+    expect(out.sp).toBe(spStart(ctx));
+    expect(out.spReturned).toBe(0);
+    expect(out.readyAt[combo.skillId]).toBe(90);
+    expect(out.comboWindow[build.operator]).toBeUndefined();
+    expect(out.spSets).toEqual([{ frame: 90, from: 40, to: spStart(ctx), source: REVIVAL_SP_SOURCE }]);
+    // Regeneration goes on from the set value.
+    expect(spAt(out, 90 + 30 * 5)).toBeGreaterThan(spStart(ctx));
+    // An enemy without a revival's level answer: nothing.
+    const rodin = createContext(data, { ...scenario, target: { ...scenario.target, enemy: "eny_0051_rodin" } });
+    expect(levelRevivalAnswer(rodin, st, 90)).toBe(st);
+  });
+
+  it("3f78: the team's SP set to 200 the frame after the life's end, and the two battle skills after the return paid (no TOPUP)", () => {
+    const [d] = devFixtures({ ids: ["3f78"] });
+    if (!d) throw new Error("3f78 is a development log");
+    const { replay } = logBuffReplay(fixtureData(data, d.fx), d.fx);
+    // Round 46: 2 TOPUPs, 20 SP, at 51.07 and 52.00 s, the team's SP regenerated from 52.7 through the stretch.
+    expect(replay.spTopUps).toEqual([]);
+    const last = replay.stateAt(Math.max(...replay.hits.map((h) => h.frame)));
+    expect(last?.spSets?.map((s) => ({ s: secondsOf(s.frame).toFixed(2), to: s.to }))).toEqual([{ s: "22.73", to: 200 }]);
   });
 
   it("3f78 and 4a64: every later ultimate has a full bar at its logged press, the first ones too", () => {
