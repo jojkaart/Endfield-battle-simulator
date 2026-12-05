@@ -507,6 +507,19 @@ function atItsEvent(data: GameData | undefined, first: string, c: ReplayedCast, 
   return (Math.abs(c.start - lc.t) * FPS) / 1000 < Math.min(...opens) / 2;
 }
 
+/**
+ * A logged cast event as its kit skill: an event of a skill the operator's kit doesn't have names its slot (logcasts.ts
+ * castEventOf: Typhoeus's battle skill normal_skill_floating_start logged as normal_skill, her hovering ultimate as
+ * ultimate_skill), read as the slot's one pressable (not follow-up-only) skill; any other event as it is (round 47).
+ */
+export function asKitEvent<E extends { readonly operator: string; readonly skill: string }>(kits: readonly OperatorKit[], event: E): E {
+  const skills = kits.find((k) => k.operator === event.operator)?.skills ?? [];
+  if (skills.some((x) => x.skillId === event.skill)) return event;
+  const ids = new Set(skills.map((k) => k.skillId));
+  const slot = skills.filter((x) => !x.followUpOnly && castEventOf(event.skill, x.skillId, ids));
+  return slot.length === 1 ? { ...event, skill: (slot[0] as OperatorKit["skills"][number]).skillId } : event;
+}
+
 export function withLoggedCasts(casts: readonly ReplayedCast[], fx: Pick<LogFixture, "casts" | "hits" | "provenance"> & Partial<Pick<LogFixture, "team">>, kits: readonly OperatorKit[], data?: GameData, stops: readonly TimeStop[] = []): ReplayedCast[] {
   if (data) data = fixtureData(data, fx);
   if (!fx.casts?.length) return [...casts];
@@ -514,14 +527,10 @@ export function withLoggedCasts(casts: readonly ReplayedCast[], fx: Pick<LogFixt
   const added: ReplayedCast[] = [];
   const near = loggedCastMatcher(kits, stops);
   for (const event of fx.casts) {
-    // An event of a skill the kit doesn't have names its slot (logcasts.ts castEventOf: Typhoeus's battle skill
-    // normal_skill_floating_start logged as normal_skill, her hovering ultimate as ultimate_skill): read as the slot's
-    // one pressable skill, so a hitless press of it is a press too (c77c 104.88 s: her battle skill's arrows unlogged,
-    // its cast buffs listed from the press on).
-    const kitSkills = kits.find((k) => k.operator === event.operator)?.skills ?? [];
-    const slotSkills = kitSkills.some((x) => x.skillId === event.skill) ? [] : kitSkills.filter((x) => !x.followUpOnly && castEventOf(event.skill, x.skillId, new Set(kitSkills.map((k) => k.skillId))));
-    const lc = slotSkills.length === 1 ? { ...event, skill: (slotSkills[0] as OperatorKit["skills"][number]).skillId } : event;
-    const skill = kitSkills.find((x) => x.skillId === lc.skill);
+    // An event naming its slot is the slot's skill (asKitEvent), so a hitless press of it is a press too (c77c 104.88
+    // s: Typhoeus's battle skill, its arrows unlogged, its cast buffs listed from the press on).
+    const lc = asKitEvent(kits, event);
+    const skill = kits.find((k) => k.operator === lc.operator)?.skills.find((x) => x.skillId === lc.skill);
     if (!skill || skill.followUpOnly) continue;
     if (casts.some((c) => near(c, lc, lc.skill))) continue;
     // An ability entity's start logged under its source skill at its first landing (entityevents.ts): no press.
@@ -1116,8 +1125,10 @@ export function loggedCastFates(data: GameData, fx: LogFixture, placement: Place
   const stops = castTimeStops(data, placement.casts, castFrames(placement));
   const near = loggedCastMatcher(kits, stops);
   const moves = deathMoves(fx, kits);
-  return (fx.casts ?? []).map((lc): LoggedCastFate => {
-    const base = { t: lc.t, operator: lc.operator, skill: lc.skill };
+  return (fx.casts ?? []).map((event): LoggedCastFate => {
+    const base = { t: event.t, operator: event.operator, skill: event.skill };
+    // As the cast assembly reads it (withLoggedCasts): an event naming its slot is the slot's skill.
+    const lc = asKitEvent(kits, event);
     const kit = kits.find((k) => k.operator === lc.operator);
     const skill = kit?.skills.find((x) => x.skillId === lc.skill);
     if (!skill) return { ...base, fate: "unknown" };
