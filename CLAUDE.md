@@ -227,7 +227,13 @@ After a
 change to the engine's timing rules (packages/engine/src/timeline/, kit
 timing): `npm run smoke` (under 2 min: kit tests, loop searches, the
 owner's rules check, the examples) before premerge; an example that stops
-playing: `npm run -s efsim -- repair examples/<file> --write`; a fight
+playing: `npm run -s efsim -- repair examples/<file> --write` (after a
+window or cooldown rule, first look for an earlier step that now starts
+sooner: round 47's Perlica combo 25.2 s → 26 s kept the total, where
+`repair` dropped nine steps; a changed engine reading's default moves
+synthetic-kit and log tests smoke doesn't run: `npx vitest related
+--run <the timeline file> packages/engine/src/assumptions.ts`, tests/slow
+included, before premerge, round 47: six files); a fight
 against one enemy for a stage or enemy test: `efsim examples --against
 <enemy> [--count combo]`. A kit or
 engine change's team numbers: `node scripts/team-ab.ts --base <ref>` (an
@@ -404,7 +410,10 @@ windows from the replayed logs only; scripts/measured-records.ts),
 or refreshed each and by what, an event its cooldown kept out, each
 press with the window it found, the logged press and the hits at its
 ms; `replay <fixture…|--all> --windows <op> --json`: each press as a
-record), `decisions` (COOLDOWN: a cast before
+record; it and `gates` name a source-less window's opener by its kit
+trigger, WindowTrace.fired; a combo trigger during the cooldown opens
+the window: `combo-window-cooldown`, default `trigger`, round 47),
+`decisions` (COOLDOWN: a cast before
 the replay's own cooldown had it ready; LOST: a logged crit or reaction
 level no landing took, a moved landing's lost facts), `casts <fixture>
 --passes` (each placement pass's casts and the stops pass 2 read), `casts
