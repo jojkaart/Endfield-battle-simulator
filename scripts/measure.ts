@@ -208,7 +208,7 @@ import { allLogs, compare, direction, GROUPS, groupOf, holdoutEntry, isHoldoutKe
 import { atCommit, removeAtCommit, snapshotCommit, treeDataLine } from "./at-commit.ts";
 import { threwNote } from "./code-errors.ts";
 import { editsDiff } from "./edit.ts";
-import type { HitRow, HoldsSig, HoldUnit, MeasureAnswer, MeasureJob, NegativeCount, PartRow, PerHit, Rolls, ShareKind, Shares } from "./measure-worker.ts";
+import type { EntryAnswer, HitRow, HoldsSig, HoldUnit, MeasureAnswer, MeasureJob, NegativeCount, PartRow, PerHit, Rolls, ShareKind, Shares } from "./measure-worker.ts";
 type DecisionCounts = Readonly<Record<string, number>>;
 import { endRun, startRun } from "./runstate.ts";
 import { liveTickets, measuredCommits, queueDir, queueEstimate, repointTicket, runLockedAsync, testLockFile, type Ticket } from "./testlock.ts";
@@ -624,25 +624,15 @@ async function main(argv: string[]): Promise<number> {
     const dev = [...untimed].filter((k) => !isHoldout(k)).sort();
     return untimed.size ? [`Logs whose effects carry no since / source (a change resting on the lanes can't move them): ${hold} of ${keys.filter(isHoldout).length} hold-outs measured${dev.length ? `; ${dev.join(", ")}` : ""}`] : [];
   };
-  const perHit = new Map<string, Map<string, PerHit>>();
-  const hitRows = new Map<string, Map<string, readonly HitRow[]>>();
-  const holdRows = new Map<string, Map<string, readonly HoldUnit[]>>();
-  const partRowsBy = new Map<string, Map<string, readonly PartRow[]>>();
-  const sharesBy = new Map<string, Map<string, Shares>>();
-  const decisionsBy = new Map<string, Map<string, DecisionCounts>>();
-  // The decision lines by sub-kind (MeasureAnswer.decisionDetails, `<KIND>:<detail>`), per slot: --only-decided's reach.
-  const detailsBy = new Map<string, Map<string, DecisionCounts>>();
-  // The logs whose replay threw a code error (MeasureAnswer.threw), per slot: a split part's means "not measured alone".
-  const threwBy = new Map<string, Map<string, readonly string[]>>();
-  const rollsBy = new Map<string, Map<string, Rolls>>();
-  // The placed hidden holds in brief, per slot (round 29): a variant's line of the logs whose holds it moved.
-  const holdsSigBy = new Map<string, Map<string, HoldsSig>>();
-  // The assumptions each log's run read, per slot (MeasureAnswer.read; round 30): a variant of readings alone replays
-  // only the logs whose plain run read one of them.
-  const readBy = new Map<string, Map<string, readonly string[]>>();
-  // The describing extras each log's answer's worker computed, per slot (MeasureAnswer.extras; round 42, the
-  // backlog-after-round-40 point 2): null for an answer from a worker before round 42 (predatesLines).
-  const extrasBy = new Map<string, Map<string, readonly string[] | null>>();
+  // Each slot's answers per log beyond its entry (SlotAnswers; round 48, the round-46-measure report point 1: a dozen
+  // parallel per-slot maps, which a copy between slots had to name one by one). `field` reads one field over a slot.
+  const answers = new Map<string, AnswerSlot>();
+  const field = <F extends keyof SlotAnswers>(slot: string | undefined, f: F) => slotField(slot === undefined ? undefined : answers.get(slot), f);
+  // A log's answers taken from another slot (a reach's logs it didn't measure: the same replay), copied whole.
+  const takeAnswers = (from: string, to: string, k: string) => {
+    const x = answers.get(from)?.logs.get(k);
+    if (x) answers.get(to)?.logs.set(k, { ...x });
+  };
   // Each slot's tree, readings and label, for the --hits pass on its moved logs (hitsPass).
   const slotSource = new Map<string, { readonly t: string; readonly label: string; readonly readings: Readonly<Record<string, string>>; readonly measured: Set<string> }>();
   // A log's job on a tree: a log new since that commit (an import on this branch) is read from the measured tree's copy.
@@ -652,30 +642,8 @@ async function main(argv: string[]): Promise<number> {
   // keyed apart from the plain one, so the lead's plain base measure served no --hits or --explain-worse run).
   const measureTree = async (t: string, label: string, which: readonly string[] = order, readings: Readonly<Record<string, string>> = t === tree ? assume : {}, slot = t) => {
     const got = new Map<string, Entry>();
-    const fits = perHit.get(slot) ?? new Map<string, PerHit>();
-    perHit.set(slot, fits);
-    const rows = hitRows.get(slot) ?? new Map<string, readonly HitRow[]>();
-    hitRows.set(slot, rows);
-    const holds = holdRows.get(slot) ?? new Map<string, readonly HoldUnit[]>();
-    holdRows.set(slot, holds);
-    const parts = partRowsBy.get(slot) ?? new Map<string, readonly PartRow[]>();
-    partRowsBy.set(slot, parts);
-    const shares = sharesBy.get(slot) ?? new Map<string, Shares>();
-    sharesBy.set(slot, shares);
-    const decided = decisionsBy.get(slot) ?? new Map<string, DecisionCounts>();
-    decisionsBy.set(slot, decided);
-    const detailed = detailsBy.get(slot) ?? new Map<string, DecisionCounts>();
-    detailsBy.set(slot, detailed);
-    const threw = threwBy.get(slot) ?? new Map<string, readonly string[]>();
-    threwBy.set(slot, threw);
-    const rolled = rollsBy.get(slot) ?? new Map<string, Rolls>();
-    rollsBy.set(slot, rolled);
-    const held = holdsSigBy.get(slot) ?? new Map<string, HoldsSig>();
-    holdsSigBy.set(slot, held);
-    const reads = readBy.get(slot) ?? new Map<string, readonly string[]>();
-    readBy.set(slot, reads);
-    const extras = extrasBy.get(slot) ?? new Map<string, readonly string[] | null>();
-    extrasBy.set(slot, extras);
+    const logsAt = answers.get(slot)?.logs ?? new Map<string, SlotAnswers>();
+    answers.set(slot, { logs: logsAt });
     const measured = new Set([...(slotSource.get(slot)?.measured ?? [])]);
     slotSource.set(slot, { t, label, readings, measured });
     const start = performance.now();
@@ -694,19 +662,8 @@ async function main(argv: string[]): Promise<number> {
       got.set(a.key, isHoldout(a.key) ? holdoutEntry(a.entry) : a.entry);
       measured.add(a.key);
       if (a.untimed) untimed.add(a.key);
-      if (a.perHit) fits.set(a.key, a.perHit);
-      if (a.hits) rows.set(a.key, a.hits);
-      if (a.holds) holds.set(a.key, a.holds);
-      if (a.parts) parts.set(a.key, a.parts);
-      if (a.shares) shares.set(a.key, a.shares);
-      if (a.decisions) decided.set(a.key, a.decisions);
-      if (a.decisionDetails) detailed.set(a.key, a.decisionDetails);
-      // Absent where that code records no rolls (older code): nothing compared there.
-      if (a.rolls) rolled.set(a.key, a.rolls);
-      if (a.holdsSig) held.set(a.key, a.holdsSig);
-      if (a.read) reads.set(a.key, a.read);
-      extras.set(a.key, a.extras ?? null);
-      if (a.threw?.length) threw.set(a.key, a.threw);
+      // An answer's fields over what the slot had for the log (a reference slot measured twice keeps the first's).
+      logsAt.set(a.key, { ...logsAt.get(a.key), ...slotAnswersOf(a) });
       say(`[${got.size}/${which.length}] ${label}${isHoldout(a.key) ? "a hold-out log" : `${a.key} ${a.seconds.toFixed(1)} s`}`);
     }, readings, cacheOf(t, readings));
     const kept = cacheOf(t, readings)?.stats;
@@ -718,17 +675,15 @@ async function main(argv: string[]): Promise<number> {
   const hitsPass = async (slot: string | undefined, wanted: readonly string[]) => {
     const src = slot === undefined ? undefined : slotSource.get(slot);
     if (!src || slot === undefined) return;
-    const rows = hitRows.get(slot) as Map<string, readonly HitRow[]>;
-    const which = [...new Set(wanted)].filter((k) => !isHoldout(k) && src.measured.has(k) && !rows.has(k));
+    const logsAt = answers.get(slot)?.logs as Map<string, SlotAnswers>;
+    const which = [...new Set(wanted)].filter((k) => !isHoldout(k) && src.measured.has(k) && !logsAt.get(k)?.hits);
     if (!which.length) return;
     const start = performance.now();
     let n = 0;
     await pool(src.t, which.map((key) => entryJob(src.t, key, true)), workers, (a) => {
       if ("error" in a) throw new Error(`${a.key} (--hits): ${a.error}`);
       if (!("entry" in a)) return;
-      if (a.hits) rows.set(a.key, a.hits);
-      if (a.holds) holdRows.get(slot)?.set(a.key, a.holds);
-      if (a.parts) partRowsBy.get(slot)?.set(a.key, a.parts);
+      logsAt.set(a.key, { ...logsAt.get(a.key), ...(a.hits ? { hits: a.hits } : {}), ...(a.holds ? { holds: a.holds } : {}), ...(a.parts ? { parts: a.parts } : {}) });
       say(`[${++n}/${which.length}] ${src.label}hits: ${a.key} ${a.seconds.toFixed(1)} s`);
     }, src.readings, cacheOf(src.t, src.readings));
     say(`measure: ${src.label || "measured "}hit rows of ${which.length} moved log(s) in ${((performance.now() - start) / 1000).toFixed(0)} s`);
@@ -789,22 +744,16 @@ async function main(argv: string[]): Promise<number> {
       if (r.ok || (r.codeOnly && values["trust-plain"])) {
         plainNote = r.ok ? `The plain tree is ${from}'s (the same code, readings and logs: not measured again).` : `The plain tree is ${from}'s, not measured again (--trust-plain) though ${r.why}: each variant's own effect assumes the default readings replay as they did there (scripts/identity.ts checks that).`;
         say(`measure: ${plainNote}`);
-        hitRows.set(slot, new Map(Object.entries(rec.hits ?? {})));
-        holdRows.set(slot, new Map());
-        partRowsBy.set(slot, new Map());
-        // A later --hits pass fills the rows it lacks on this tree (hitsPass).
+        // The record's fields alone (plainRecordSlot); a later --hits pass fills the rows it lacks on this tree (hitsPass).
+        answers.set(slot, plainRecordSlot(rec));
         slotSource.set(slot, { t: tree, label: "plain (no variant): ", readings: assume, measured: new Set(Object.keys(rec.entries)) });
-        decisionsBy.set(slot, new Map(Object.entries(rec.decisions ?? {})));
-        detailsBy.set(slot, new Map(Object.entries(rec.decisionDetails ?? {})));
-        holdsSigBy.set(slot, new Map(Object.entries(rec.holds ?? {})));
-        readBy.set(slot, new Map(Object.entries(rec.reads ?? {})));
         return new Map(Object.entries(rec.entries));
       }
       say(`measure: the plain tree measured again: ${r.why}${r.codeOnly ? " (--trust-plain would reuse it)" : ""}`);
     }
     const got = await measureTree(tree, "plain (no variant): ", order, assume, slot);
     if (code) {
-      const record: PlainRecord = { code, assume, keys: [...order].sort(), entries: Object.fromEntries(got), hits: Object.fromEntries(hitRows.get(slot) ?? new Map()), decisions: Object.fromEntries(decisionsBy.get(slot) ?? new Map()), decisionDetails: Object.fromEntries(detailsBy.get(slot) ?? new Map()), holds: Object.fromEntries(holdsSigBy.get(slot) ?? new Map()), reads: Object.fromEntries(readBy.get(slot) ?? new Map()) };
+      const record: PlainRecord = { code, assume, keys: [...order].sort(), entries: Object.fromEntries(got), hits: Object.fromEntries(field(slot, "hits") ?? new Map()), decisions: Object.fromEntries(field(slot, "decisions") ?? new Map()), decisionDetails: Object.fromEntries(field(slot, "details") ?? new Map()), holds: Object.fromEntries(field(slot, "holdsSig") ?? new Map()), reads: Object.fromEntries(field(slot, "read") ?? new Map()) };
       writeFileSync(join(out, PLAIN_RECORD), JSON.stringify(record));
     }
     return got;
@@ -817,7 +766,7 @@ async function main(argv: string[]): Promise<number> {
   if (readByMode) {
     await plainOnce();
     const [{ loadGameData }, { allAssumptions }] = await Promise.all([import("@efsim/data"), import("@efsim/engine")]);
-    const made = readVariants(readBy.get(`${tree}#plain`) ?? new Map(), assume, allAssumptions(loadGameData()));
+    const made = readVariants(field(`${tree}#plain`, "read") ?? new Map(), assume, allAssumptions(loadGameData()));
     say(`measure: --variants-read-by: the plain run of ${keys.length} log(s) read ${made.ids.length} assumption(s)${made.ids.length ? ` (${made.ids.join(", ")})` : ""}: ${made.variants.length} other reading(s) measured as variants${made.unregistered.length ? `; read but not registered here: ${made.unregistered.join(", ")}` : ""}`);
     values.variant.push(...made.variants);
     variants = variantsOf(values.variant);
@@ -844,7 +793,7 @@ async function main(argv: string[]): Promise<number> {
     let readingReach = false;
     if (!reach && !v.sets.length && v.patch === undefined && values.plain && changedReadings.length) {
       await plainOnce();
-      const reads = readBy.get(`${tree}#plain`) ?? new Map<string, readonly string[]>();
+      const reads = field(`${tree}#plain`, "read") ?? new Map<string, readonly string[]>();
       const reached = order.filter((k) => {
         const r = reads.get(k);
         return r === undefined || changedReadings.some((id) => r.includes(id));
@@ -863,11 +812,12 @@ async function main(argv: string[]): Promise<number> {
       await plainOnce();
       const slotPlain = `${tree}#plain`;
       // ORDER:meets is a count a worker from round 42 on records (WORKER_EXTRAS orderMeets): an older answer's log is measured.
-      const meetsUnknown = (k: string) => onlyDecided.some((w) => w.startsWith("ORDER:")) && !extrasBy.get(slotPlain)?.get(k)?.includes("orderMeets");
-      const reached = order.filter((k) => decidedIn(decisionsBy.get(slotPlain)?.get(k), detailsBy.get(slotPlain)?.get(k), onlyDecided) || meetsUnknown(k));
+      const [extrasPlain, decisionsPlain, detailsPlain] = [field(slotPlain, "extras"), field(slotPlain, "decisions"), field(slotPlain, "details")];
+      const meetsUnknown = (k: string) => onlyDecided.some((w) => w.startsWith("ORDER:")) && !extrasPlain?.get(k)?.includes("orderMeets");
+      const reached = order.filter((k) => decidedIn(decisionsPlain?.get(k), detailsPlain?.get(k), onlyDecided) || meetsUnknown(k));
       decidedReach = true;
       which = which.filter((k) => reached.includes(k));
-      say(`measure: ${label}${decidedReachLine(onlyDecided, order.length, which.length, which.filter(isHoldout).length, order.filter((k) => !detailsBy.get(slotPlain)?.has(k) || meetsUnknown(k)).length)}`);
+      say(`measure: ${label}${decidedReachLine(onlyDecided, order.length, which.length, which.filter(isHoldout).length, order.filter((k) => !detailsPlain?.has(k) || meetsUnknown(k)).length)}`);
     }
     const slot = `${tree}#${vi}`;
     const measured = await measureTree(variantTree(v.sets, vi, v.patch), label, which, v.readings, slot);
@@ -878,10 +828,7 @@ async function main(argv: string[]): Promise<number> {
         measured.set(k, plainGot.get(k) as Entry);
         // Its --hits rows, when asked for, from the variant's own tree (the same replay: it can't differ there).
         slotSource.get(slot)?.measured.add(k);
-        for (const m of [perHit, hitRows, holdRows, partRowsBy, sharesBy, decisionsBy, detailsBy, threwBy, rollsBy, holdsSigBy, readBy, extrasBy] as Map<string, Map<string, unknown>>[]) {
-          const x = m.get(plainSlot)?.get(k);
-          if (x !== undefined) m.get(slot)?.set(k, x);
-        }
+        takeAnswers(plainSlot, slot, k);
       }
     }
     if (before === undefined) {
@@ -894,10 +841,7 @@ async function main(argv: string[]): Promise<number> {
         if (kitWhich.includes(k) || !baseGot.has(k)) continue;
         measured.set(k, baseGot.get(k) as Entry);
         slotSource.get(slot)?.measured.add(k);
-        for (const m of [perHit, hitRows, holdRows, partRowsBy, sharesBy, decisionsBy, detailsBy, threwBy, rollsBy, holdsSigBy, readBy, extrasBy] as Map<string, Map<string, unknown>>[]) {
-          const x = m.get(baseTree)?.get(k);
-          if (x !== undefined) m.get(slot)?.set(k, x);
-        }
+        takeAnswers(baseTree, slot, k);
       }
     }
     if (values.variant.length && values.plain && !plain) plain = overlay(before, await plainOnce(), split);
@@ -927,7 +871,7 @@ async function main(argv: string[]): Promise<number> {
         refTree = resolve(ROOT, "scratch/at", short(writer.commit));
         atCommit(writer.commit, refTree);
       }
-      const done = perHit.get(refTree) ?? new Map();
+      const done = field(refTree, "perHit") ?? new Map();
       const which = [...new Set([...mixed, ...moved])].filter((k) => !done.has(k));
       if (which.length) {
         say(`measure: ${which.length} log(s) mixed${values.hits ? " or moved (--hits)" : ""}: their per-hit fit at ${refLabel}'s code`);
@@ -951,29 +895,29 @@ async function main(argv: string[]): Promise<number> {
         refLabel = short(writer.commit);
         atCommit(writer.commit, refTree);
       }
-      const done = decisionsBy.get(refTree) ?? new Map();
+      const done = field(refTree, "decisions") ?? new Map();
       const which = holdMoved.filter((k) => !done.has(k));
       if (which.length) {
         say(`measure: ${which.length} hold-out(s) moved: their replay decisions at ${refLabel}'s code`);
         await measureTree(refTree, `reference ${refLabel}: `, which);
       }
     }
-    const decisionRefMap = decisionsBy.get(decisionRef ?? refTree ?? "") ?? new Map<string, DecisionCounts>();
-    const holdDecisionLines = decisionLines(holdMoved.map((k) => ({ direction: direction(entryOf(fromSnap, k) as Entry, entryOf(after, k) as Entry), before: decisionRefMap.get(k), after: decisionsBy.get(`${tree}#${vi}`)?.get(k) })), plain ? "against the plain tree" : baseTree ? `against base ${values.base}` : `against ${refLabel}'s code`);
+    const decisionRefMap = field(decisionRef ?? refTree ?? "", "decisions") ?? new Map<string, DecisionCounts>();
+    const holdDecisionLines = decisionLines(holdMoved.map((k) => ({ direction: direction(entryOf(fromSnap, k) as Entry, entryOf(after, k) as Entry), before: decisionRefMap.get(k), after: field(`${tree}#${vi}`, "decisions")?.get(k) })), plain ? "against the plain tree" : baseTree ? `against base ${values.base}` : `against ${refLabel}'s code`);
     // The rolls the log doesn't decide (round 26, the Purrchena report point 1): re-dealt ones on the moved logs.
-    const rollRef = rollsBy.get(decisionRef ?? refTree ?? "") ?? new Map<string, Rolls>();
-    const rollNow = rollsBy.get(`${tree}#${vi}`) ?? new Map<string, Rolls>();
+    const rollRef = field(decisionRef ?? refTree ?? "", "rolls") ?? new Map<string, Rolls>();
+    const rollNow = field(`${tree}#${vi}`, "rolls") ?? new Map<string, Rolls>();
     const movedNow = (k: string) => {
       const [a, b] = [entryOf(fromSnap, k), entryOf(after, k)];
       return a !== undefined && b !== undefined && direction(a, b) !== "same";
     };
     const rollSides = (k: string) => ({ key: k, ref: rollRef.get(k), now: rollNow.get(k) });
     const rerolled = rerolledLines(keys.filter((k) => !isHoldout(k) && movedNow(k)).map(rollSides), holdMoved.map(rollSides), plain ? "the plain tree" : baseTree ? `base ${values.base}` : `${refLabel}'s code`);
-    const mixedLines = mixedPerHit(mixed, (refTree && perHit.get(refTree)) || new Map(), perHit.get(`${tree}#${vi}`) ?? new Map());
+    const mixedLines = mixedPerHit(mixed, (refTree && field(refTree, "perHit")) || new Map(), field(`${tree}#${vi}`, "perHit") ?? new Map());
     // The hidden holds a variant (against the plain tree) or the tree (against --base) moved: every clock of a fight
     // is coupled through them, so a rule on one clock moves others' hits (round 29, the own-buff holds report point 1).
-    const holdsRef = plain ? holdsSigBy.get(`${tree}#plain`) : baseTree ? holdsSigBy.get(baseTree) : undefined;
-    const holdsMoved = holdsRef ? holdsMovedLines(keys, holdsRef, holdsSigBy.get(`${tree}#${vi}`) ?? new Map(), plain ? `variant ${vi + 1} against the plain tree` : `against base ${values.base}`, (k) => isHoldout(k)) : [];
+    const holdsRef = plain ? field(`${tree}#plain`, "holdsSig") : baseTree ? field(baseTree, "holdsSig") : undefined;
+    const holdsMoved = holdsRef ? holdsMovedLines(keys, holdsRef, field(`${tree}#${vi}`, "holdsSig") ?? new Map(), plain ? `variant ${vi + 1} against the plain tree` : `against base ${values.base}`, (k) => isHoldout(k)) : [];
     // The second pass (hitsPass): the moved logs' rows on both sides, and on the plain tree's for a variant's own.
     const ownMoved = values.hits && plain ? keys.filter((k) => !isHoldout(k) && JSON.stringify(entryOf(plain as Snapshots, k)) !== JSON.stringify(entryOf(after, k))) : [];
     if (values.hits) {
@@ -981,15 +925,15 @@ async function main(argv: string[]): Promise<number> {
       await hitsPass(`${tree}#${vi}`, [...moved, ...ownMoved]);
       if (plain) await hitsPass(`${tree}#plain`, ownMoved);
     }
-    const hitLines = values.hits ? hitChanges(moved, (refTree && hitRows.get(refTree)) || new Map(), hitRows.get(`${tree}#${vi}`) ?? new Map()) : undefined;
-    const holdLines = values.hits ? holdChanges(moved, (refTree && holdRows.get(refTree)) || new Map(), holdRows.get(`${tree}#${vi}`) ?? new Map()) : undefined;
-    const partLines = values.hits ? partChanges(moved, (refTree && partRowsBy.get(refTree)) || new Map(), partRowsBy.get(`${tree}#${vi}`) ?? new Map()) : undefined;
+    const hitLines = values.hits ? hitChanges(moved, (refTree && field(refTree, "hits")) || new Map(), field(`${tree}#${vi}`, "hits") ?? new Map()) : undefined;
+    const holdLines = values.hits ? holdChanges(moved, (refTree && field(refTree, "holds")) || new Map(), field(`${tree}#${vi}`, "holds") ?? new Map()) : undefined;
+    const partLines = values.hits ? partChanges(moved, (refTree && field(refTree, "parts")) || new Map(), field(`${tree}#${vi}`, "parts") ?? new Map()) : undefined;
     // A variant's own hits (round 13, holds-and-placement report point 3: which hits a reading moved took two `zmdlogs
     // hits` runs and a diff per log): against the plain tree, the same code without the variant, measured beside it.
-    const ownLines = values.hits && plain ? hitChanges(ownMoved, hitRows.get(`${tree}#plain`) ?? new Map(), hitRows.get(`${tree}#${vi}`) ?? new Map()) : undefined;
+    const ownLines = values.hits && plain ? hitChanges(ownMoved, field(`${tree}#plain`, "hits") ?? new Map(), field(`${tree}#${vi}`, "hits") ?? new Map()) : undefined;
     // --explain-worse (round 36, the round-38-slow-downs report point 1): per worse or mixed development log, why.
     const worseLogs = values["explain-worse"] ? moved.filter((k) => ["worse", "mixed"].includes(direction(entryOf(before as Snapshots, k) as Entry, entryOf(after, k) as Entry))) : [];
-    const worseLines = values["explain-worse"] ? explainWorse(worseLogs.map((k) => ({ key: k, direction: direction(entryOf(before as Snapshots, k) as Entry, entryOf(after, k) as Entry) })), (refTree && hitRows.get(refTree)) || new Map(), hitRows.get(`${tree}#${vi}`) ?? new Map(), (refTree && partRowsBy.get(refTree)) || new Map(), partRowsBy.get(`${tree}#${vi}`) ?? new Map()) : [];
+    const worseLines = values["explain-worse"] ? explainWorse(worseLogs.map((k) => ({ key: k, direction: direction(entryOf(before as Snapshots, k) as Entry, entryOf(after, k) as Entry) })), (refTree && field(refTree, "hits")) || new Map(), field(`${tree}#${vi}`, "hits") ?? new Map(), (refTree && field(refTree, "parts")) || new Map(), field(`${tree}#${vi}`, "parts") ?? new Map()) : [];
     if (hitLines?.full.length || holdLines?.full.length || ownLines?.full.length || partLines?.full.length) writeFileSync(join(dir, "hits.txt"), [...(hitLines?.full ?? []), ...(holdLines?.full.length ? ["", "Hidden holds:", ...holdLines.full] : []), ...(partLines?.full.length ? ["", "Counted landings whose totals damage moved:", ...partLines.full] : []), ...(ownLines?.full.length ? ["", "Against the plain tree (the variant's own effect):", ...ownLines.full] : [])].join("\n") + "\n");
 
     writeFileSync(join(dir, VERIFIED), formatSnapshot(after.verified as Entries, true));
@@ -1001,7 +945,7 @@ async function main(argv: string[]): Promise<number> {
     const lines = [
       ...(vi === 0 ? [...dataLines, ...referenceLine] : []),
       // A code error caught per cast reads as lost landings (round 21): said before the numbers it makes.
-      ...((n) => (n ? [`The replay threw a code error, caught per cast, so these numbers are no measurement: ${n}`] : []))(threwNote(threwBy.get(`${tree}#${vi}`) ?? new Map(), keys.length)),
+      ...((n) => (n ? [`The replay threw a code error, caught per cast, so these numbers are no measurement: ${n}`] : []))(threwNote(field(`${tree}#${vi}`, "threw") ?? new Map(), keys.length)),
       // The tree's own change first, when variants are measured beside it (round 20: it was measured, not printed).
       ...(vi === 0 && plain ? [`The plain tree (${what}, no variant) against the reference:`, ...(plainNote ? [`  ${plainNote}`] : []), ...compare(before, plain).map((l) => `  ${l}`), ""] : []),
       // With the plain tree beside it, this section is the tree's change and the variant's together against the
@@ -1020,17 +964,17 @@ async function main(argv: string[]): Promise<number> {
       ...(partLines?.summary ?? []),
       ...worseLines,
       ...(ownLines ? [`Variant ${vi + 1}'s own hits, against the plain tree:`, ...ownLines.summary.map((l) => `  ${l}`)] : []),
-      ...sharesLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), after.split, baseTree ? sharesBy.get(baseTree) : undefined, baseTree ? `base ${values.base}` : undefined),
-      ...kindLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), after.split, baseTree ? sharesBy.get(baseTree) : undefined, baseTree ? `base ${values.base}` : undefined),
+      ...sharesLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, baseTree ? field(baseTree, "shares") : undefined, baseTree ? `base ${values.base}` : undefined),
+      ...kindLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, baseTree ? field(baseTree, "shares") : undefined, baseTree ? `base ${values.base}` : undefined),
       // Against the plain tree for a variant (its own leave-outs), else --base.
-      ...leftOutLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), after.split, plain ? sharesBy.get(`${tree}#plain`) : baseTree ? sharesBy.get(baseTree) : undefined, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined),
-      ...whiffLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), after.split, baseTree ? sharesBy.get(baseTree) : undefined, baseTree ? `base ${values.base}` : undefined),
+      ...leftOutLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, plain ? field(`${tree}#plain`, "shares") : baseTree ? field(baseTree, "shares") : undefined, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined),
+      ...whiffLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, baseTree ? field(baseTree, "shares") : undefined, baseTree ? `base ${values.base}` : undefined),
       // A variant's own bias against the plain tree, else against --base; the development operators by name (round 43).
-      ...biasLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), after.split, plain ? sharesBy.get(`${tree}#plain`) : baseTree ? sharesBy.get(baseTree) : undefined, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined, { before: (plain ?? before) as Snapshots, after, names: biasNames }),
-      ...gatesLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), after.split, plain ? sharesBy.get(`${tree}#plain`) : baseTree ? sharesBy.get(baseTree) : undefined, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined),
+      ...biasLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, plain ? field(`${tree}#plain`, "shares") : baseTree ? field(baseTree, "shares") : undefined, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined, { before: (plain ?? before) as Snapshots, after, names: biasNames }),
+      ...gatesLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, plain ? field(`${tree}#plain`, "shares") : baseTree ? field(baseTree, "shares") : undefined, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined),
       // Kept answers from a worker before an extra (round 42, the backlog-after-round-40 point 2): counted, not silent.
-      ...predatesLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), extrasBy.get(`${tree}#${vi}`) ?? new Map(), { leaveOuts: Object.keys(v.readings).length > 0 }),
-      ...(baseTree ? offsetLines(sharesBy.get(`${tree}#${vi}`) ?? new Map(), after.split, sharesBy.get(baseTree) ?? new Map()) : []),
+      ...predatesLines(field(`${tree}#${vi}`, "shares") ?? new Map(), field(`${tree}#${vi}`, "extras") ?? new Map(), { leaveOuts: Object.keys(v.readings).length > 0 }),
+      ...(baseTree ? offsetLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, field(baseTree, "shares") ?? new Map()) : []),
       ...spShortLines((plain ?? before) as Snapshots, after, keys, after.split),
       ...holdDecisionLines,
       ...rerolled,
@@ -1071,7 +1015,7 @@ async function main(argv: string[]): Promise<number> {
     const lines = await splitParts(values.split as "files" | "commits" | "hunks", { base: values.base as string, baseTree, code: values.at ?? snapshot ?? snapshotCommit(ROOT).commit, groups: values.group, ...(values.only !== undefined ? { only: values.only } : {}), keys: order, before, whole, split, measure: async (t, label, which) => {
       const got = await measureTree(t, label, which, assume, `${t}#split`);
       // A part whose replay threw (a name only another hunk declares) is no measurement: "not measured alone" (round 21).
-      const note = threwNote(threwBy.get(`${t}#split`) ?? new Map(), which.length);
+      const note = threwNote(field(`${t}#split`, "threw") ?? new Map(), which.length);
       if (note) throw new Error(note);
       return got;
     } });
@@ -1511,6 +1455,80 @@ export interface PlainRecord {
   readonly holds?: Readonly<Record<string, HoldsSig>>;
   /** The assumptions each log's plain run read (MeasureAnswer.read; from round 30 on): a variant of readings alone replays only the logs that read one. */
   readonly reads?: Readonly<Record<string, readonly string[]>>;
+}
+
+/**
+ * What one log's answer on one measure slot (a tree under its readings: the measured code, the base, a variant, the
+ * reference) carries beyond its entry (round 48, the round-46-measure report point 1: these were a dozen parallel
+ * per-slot maps, and a copy of a log's answers between slots, the kit-only reach's, named each). measureTree writes a
+ * record whole (slotAnswersOf), hitsPass adds its rows, the printers read one field over a slot (slotField), and a log
+ * taken from another slot is one copy. A new describing extra of an entry answer is one field here and in slotAnswersOf.
+ */
+export interface SlotAnswers {
+  readonly perHit?: PerHit;
+  readonly hits?: readonly HitRow[];
+  readonly holds?: readonly HoldUnit[];
+  readonly parts?: readonly PartRow[];
+  readonly shares?: Shares;
+  readonly decisions?: DecisionCounts;
+  /** The decision lines by sub-kind (MeasureAnswer.decisionDetails, `<KIND>:<detail>`): --only-decided's reach. */
+  readonly details?: DecisionCounts;
+  /** The replay's code errors (MeasureAnswer.threw), absent where none: a split part's means "not measured alone". */
+  readonly threw?: readonly string[];
+  /** Absent where that code records no rolls (older code): nothing compared there. */
+  readonly rolls?: Rolls;
+  /** The placed hidden holds in brief (round 29): a variant's line of the logs whose holds it moved. */
+  readonly holdsSig?: HoldsSig;
+  /** The assumptions the log's run read (round 30): a variant of readings alone replays only the logs that read one. */
+  readonly read?: readonly string[];
+  /** The describing extras the answer's worker computed (round 42): null for a worker before round 42 (predatesLines). */
+  readonly extras?: readonly string[] | null;
+}
+
+/** A slot's answers by log, and the fields it has for them (a --plain-from slot: its record's alone; absent: every field). */
+export interface AnswerSlot {
+  readonly logs: Map<string, SlotAnswers>;
+  readonly has?: ReadonlySet<keyof SlotAnswers>;
+}
+
+/** An entry answer's describing parts as a slot record (only the fields it has; `extras` always, null where none). */
+export function slotAnswersOf(a: EntryAnswer): SlotAnswers {
+  return {
+    ...(a.perHit ? { perHit: a.perHit } : {}),
+    ...(a.hits ? { hits: a.hits } : {}),
+    ...(a.holds ? { holds: a.holds } : {}),
+    ...(a.parts ? { parts: a.parts } : {}),
+    ...(a.shares ? { shares: a.shares } : {}),
+    ...(a.decisions ? { decisions: a.decisions } : {}),
+    ...(a.decisionDetails ? { details: a.decisionDetails } : {}),
+    ...(a.threw?.length ? { threw: a.threw } : {}),
+    ...(a.rolls ? { rolls: a.rolls } : {}),
+    ...(a.holdsSig ? { holdsSig: a.holdsSig } : {}),
+    ...(a.read ? { read: a.read } : {}),
+    extras: a.extras ?? null,
+  };
+}
+
+/** One field over a slot's logs (those that have it); undefined for no slot, or a slot without that field. */
+export function slotField<F extends keyof SlotAnswers>(slot: AnswerSlot | undefined, f: F): Map<string, Exclude<SlotAnswers[F], undefined>> | undefined {
+  if (!slot || (slot.has && !slot.has.has(f))) return undefined;
+  const out = new Map<string, Exclude<SlotAnswers[F], undefined>>();
+  for (const [k, a] of slot.logs) if (a[f] !== undefined) out.set(k, a[f] as Exclude<SlotAnswers[F], undefined>);
+  return out;
+}
+
+/** A --plain-from record's slot: its rows, decisions, holds and reads per log; no shares, rolls, per-hit fits or extras. */
+export function plainRecordSlot(rec: PlainRecord): AnswerSlot {
+  const logs = new Map<string, SlotAnswers>();
+  const put = <F extends keyof SlotAnswers>(f: F, xs: Readonly<Record<string, SlotAnswers[F]>> | undefined) => {
+    for (const [k, x] of Object.entries(xs ?? {})) logs.set(k, { ...logs.get(k), [f]: x });
+  };
+  put("hits", rec.hits);
+  put("decisions", rec.decisions);
+  put("details", rec.decisionDetails);
+  put("holdsSig", rec.holds);
+  put("read", rec.reads);
+  return { logs, has: new Set(["hits", "holds", "parts", "decisions", "details", "holdsSig", "read"]) };
 }
 
 /**
