@@ -365,8 +365,8 @@ interface PressEvidence {
  * 155.79 s, and her Artful Intent ends at the log's 181.00 s. Made only when all of these hold, so it never makes a
  * press the log doesn't support: the log has the press's own cast event (a slot press, not `unseen`: the enemy was there,
  * not one the kit or the slot reads as another skill); its skill can start then; the first logged hit after its
- * landing comes within INFERRED_PRESS_MS; that hit lists a run of a decided game buff that starts after the hit before
- * the landing; and the replay with the press has an instance of its kit buff applied between the press and that hit,
+ * landing, or its operator's own first, comes within INFERRED_PRESS_MS; that hit lists a run of a decided game buff
+ * that starts after the hit before the press (round 47; before the landing until then); and the replay with the press has an instance of its kit buff applied between the press and that hit,
  * the replay without it none; and no other placed cast of the same operator and skill starts between the press and
  * that hit (it gives the buff itself: verified dbae's Liino, pressed at 2.95 s and placed at 5.70 s from her landings,
  * the 5.89 s run hers; made twice once a boss rush's start bar paid the press, round 45). Null: not made so.
@@ -379,20 +379,31 @@ function inferredPress(ctx: TimelineContext, st: TimelineState, c: ReplayedCast,
   const r = earliestStart(ctx, st, { operator: c.operator, skill: c.skillId });
   if ("error" in r || r.frame > f + 1) return null;
   const landsAt = ((f + first) * 1000) / FPS;
-  const next = ev.hits.find((h) => h.t >= landsAt);
-  if (!next || next.t - landsAt > INFERRED_PRESS_MS) return null;
-  const before = ev.hits.filter((h) => h.t < landsAt).at(-1);
+  // The first logged hit after the landing, and the operator's own first: a buff on the operator alone is listed only
+  // on its own hits (round 47, c77c 104.88 s: Typhoeus's battle skill, its arrows unlogged; the next hit, 105.09 s,
+  // Kay's, lists none of her buffs, her own at 105.22 s lists intensityup and hovering_atk from the press).
+  const near = (h: LogHit | undefined): h is LogHit => h !== undefined && h.t - landsAt <= INFERRED_PRESS_MS;
+  const nexts = [ev.hits.find((h) => h.t >= landsAt), ev.hits.find((h) => h.t >= landsAt && h.operator === c.operator)].filter(near).filter((h, i, a) => a.indexOf(h) === i);
+  if (!nexts.length) return null;
+  // Runs that start after the hit before the press, not before its landing: a buff the press gives at its cast (a cast
+  // trigger) is listed from the press's own ms, also on hits before its first landing (c77c 104.88 s: from the combo
+  // tick at the press's ms).
+  const pressMs = (f * 1000) / FPS;
+  const before = ev.hits.filter((h) => h.t < pressMs - 1).at(-1);
   const listedBefore = new Set(before ? [...before.effects, ...before.boundaryEffects].map((e) => `${e.buff}|${e.since ?? ""}`) : []);
-  const fresh = new Set([...next.effects, ...next.boundaryEffects].filter((e) => !listedBefore.has(`${e.buff}|${e.since ?? ""}`) && (e.since === undefined || e.since > (before?.t ?? -Infinity))).map((e) => e.buff));
-  const candidates = ev.kitIds.filter((k) => fresh.has(k.g));
-  if (!candidates.length) return null;
-  const to = frameOf(next.t);
-  if (list.some((o) => o !== c && o.operator === c.operator && o.skillId === c.skillId && frameOf(o.start) >= f && frameOf(o.start) <= to)) return null;
-  const withIt = advance(ctx, replayCast(ctx, st, c.operator, c.skillId, f, { keepPrevious: true }), to);
-  const without = advance(ctx, st, to);
-  const gave = (x: TimelineState, k: { owner: string; id: string }) => x.buffs.some((b) => b.owner === k.owner && b.id === k.id && b.appliedAt >= f && b.appliedAt <= to);
-  const shown = candidates.find((k) => gave(withIt, k) && !gave(without, k));
-  return shown ? { skill: c.skillId, why: `a press the log shows no hit of, made: the log's next hit after its landing (${(next.t / 1000).toFixed(2)} s) starts a run of ${shown.g}, which only this press gives (${shown.owner}:${shown.id})` } : null;
+  for (const next of nexts) {
+    const fresh = new Set([...next.effects, ...next.boundaryEffects].filter((e) => !listedBefore.has(`${e.buff}|${e.since ?? ""}`) && (e.since === undefined || e.since > (before?.t ?? -Infinity))).map((e) => e.buff));
+    const candidates = ev.kitIds.filter((k) => fresh.has(k.g));
+    if (!candidates.length) continue;
+    const to = frameOf(next.t);
+    if (list.some((o) => o !== c && o.operator === c.operator && o.skillId === c.skillId && frameOf(o.start) >= f && frameOf(o.start) <= to)) return null;
+    const withIt = advance(ctx, replayCast(ctx, st, c.operator, c.skillId, f, { keepPrevious: true }), to);
+    const without = advance(ctx, st, to);
+    const gave = (x: TimelineState, k: { owner: string; id: string }) => x.buffs.some((b) => b.owner === k.owner && b.id === k.id && b.appliedAt >= f && b.appliedAt <= to);
+    const shown = candidates.find((k) => gave(withIt, k) && !gave(without, k));
+    if (shown) return { skill: c.skillId, why: `a press the log shows no hit of, made: the log's next hit after its landing (${(next.t / 1000).toFixed(2)} s) starts a run of ${shown.g}, which only this press gives (${shown.owner}:${shown.id})` };
+  }
+  return null;
 }
 
 /**
