@@ -7,7 +7,9 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chained, commitMessageFile, refusal, refusalText, staleMessage } from "../scripts/bash-guard.ts";
+import { chained, commitMessageFile, lockedViewRefusal, namedFixtures, refusal, refusalText, staleMessage, zmdlogsView } from "../scripts/bash-guard.ts";
+import { viewLockKind } from "../packages/cli/src/viewlock.ts";
+import { REPLAYING } from "../packages/cli/src/commands/zmdlogs.ts";
 import { damagedDocs, damagedText } from "../scripts/check-links.ts";
 import { applyEdits, editStatus, editsDiff, parseEdits } from "../scripts/edit.ts";
 import { editsArgs } from "../scripts/measure.ts";
@@ -207,6 +209,32 @@ describe("scripts/bash-guard.ts", () => {
     expect(staleMessage("scratch/msg.txt", head.trim() + "\n", head)).toMatch(/still holds the last commit's message/);
     expect(staleMessage("scratch/msg.txt", "Another change\n", head)).toBeUndefined();
     expect(staleMessage("scratch/msg.txt", "  \n", head)).toBeUndefined();
+  });
+
+  // Round 48 (the round-46-structure report point 4): a foreground `zmdlogs decisions --all` waited in the lock's queue
+  // until the Bash call timed out.
+  it("refuses a foreground zmdlogs view that takes the test lock, never one in background mode or one that doesn't", () => {
+    const kind: Parameters<typeof lockedViewRefusal>[2] = (o) => viewLockKind({ ...o, replaying: REPLAYING.has(o.sub), env: { ...o.env, EFSIM_NO_TEST_LOCK: o.env["EFSIM_NO_TEST_LOCK"] ?? "", EFSIM_TEST_LOCK_HELD: "" } });
+    const ids = Array.from({ length: 11 }, (_, i) => `${i}abc`.padEnd(4, "0"));
+    expect(zmdlogsView("npm run -s efsim -- zmdlogs decisions --all --kind COOLDOWN > scratch/x.log")).toEqual({ sub: "decisions", args: ["--all", "--kind", "COOLDOWN"], env: {} });
+    expect(zmdlogsView("EFSIM_NO_TEST_LOCK=1 efsim zmdlogs replay 6339")).toEqual({ sub: "replay", args: ["6339"], env: { EFSIM_NO_TEST_LOCK: "1" } });
+    expect(zmdlogsView("node scripts/bash-guard.ts --check 'efsim zmdlogs replay --all'")).toBeUndefined();
+    expect(namedFixtures(["6339", "--operator", "Kay", "fixtures/pending/zmdlogs-7b54.json", "--at", "12.5"])).toBe(2);
+    expect(lockedViewRefusal("npm run -s efsim -- zmdlogs decisions --all --kind COOLDOWN", false, kind)).toMatch(/^a foreground zmdlogs decisions that takes the test lock.*run_in_background/);
+    expect(lockedViewRefusal(`efsim zmdlogs replay ${ids.join(" ")} --sp`, false, kind)).toMatch(/foreground zmdlogs replay/);
+    // Background mode, ten fixtures, a view that doesn't replay, a cached view, --help, the lock skipped: no refusal.
+    expect(lockedViewRefusal("npm run -s efsim -- zmdlogs decisions --all", true, kind)).toBeUndefined();
+    expect(lockedViewRefusal(`efsim zmdlogs replay ${ids.slice(1).join(" ")}`, false, kind)).toBeUndefined();
+    expect(lockedViewRefusal("efsim zmdlogs list --all", false, kind)).toBeUndefined();
+    expect(lockedViewRefusal("efsim zmdlogs totals --all --side log", false, kind)).toBeUndefined();
+    expect(lockedViewRefusal("efsim zmdlogs totals --all --no-cache", false, kind)).toMatch(/foreground zmdlogs totals/);
+    expect(lockedViewRefusal("efsim zmdlogs decisions --all --help", false, kind)).toBeUndefined();
+    expect(lockedViewRefusal("EFSIM_NO_TEST_LOCK=1 efsim zmdlogs decisions --all", false, kind)).toBeUndefined();
+    // As the hook: the tool call's run_in_background decides.
+    const hook = (background: boolean) => spawnSync(process.execPath, [join(import.meta.dirname, "..", "scripts", "bash-guard.ts")], { input: JSON.stringify({ tool_name: "Bash", tool_input: { command: "npm run -s efsim -- zmdlogs decisions --all", run_in_background: background } }), encoding: "utf8", env: { ...process.env, EFSIM_TEST_LOCK_HELD: "", EFSIM_NO_TEST_LOCK: "" } });
+    expect(hook(false).status).toBe(2);
+    expect(hook(false).stderr).toMatch(/^bash-guard: refused a foreground zmdlogs decisions/);
+    expect(hook(true).status).toBe(0);
   });
 
   it("checks a command written to a file (--check-file), so a forbidden form is tried without the harness seeing it", () => {
