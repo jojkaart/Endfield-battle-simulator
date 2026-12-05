@@ -31,7 +31,7 @@
         "talent": 0,
         "key": "energy_enterfight"
       },
-      "note": "buff_chr_0034_typhoea_normal_skill_arrow_energy maxStackCnt 8; talent 1: \"up to … 8 Signs\". Fight start: energy_enterfight of talent 1's passive_arrowrecover (1/2/4; 0 while talent 1 isn't learned). A Sign added at 8 opens the combo (combo_trigger_combo). A shot's Sign, its team energy (ObtainCostAction), its Nature consumption, burst, Stagger and the 5th shot's SP (normal_attack5_atb_recovered) all come from its projectile's hit (floating_attack1_01_projhit / floating_attack5_01_projhit): none for a shot that hits nothing."
+      "note": "buff_chr_0034_typhoea_normal_skill_arrow_energy maxStackCnt 8; talent 1: \"up to … 8 Signs\". Fight start: energy_enterfight of talent 1's passive_arrowrecover (1/2/4; 0 while talent 1 isn't learned). A Sign added at 8 opens the combo (combo_trigger_combo), the ordinary window; her 8 Signs alone open none (in-game test 124, the owner 2026-12-05: \"her combo never comes up unless something happens that'd trigger an extra sign, even if she was already at full signs\"; round 49's max_signs kit buff undone in round 50). A shot's Sign, its team energy (ObtainCostAction), its Nature consumption, burst, Stagger and the 5th shot's SP (normal_attack5_atb_recovered) all come from its projectile's hit (floating_attack1_01_projhit / floating_attack5_01_projhit): none for a shot that hits nothing."
     },
     {
       "id": "arrows",
@@ -112,14 +112,6 @@
       "duration": 20,
       "modifiers": [],
       "note": "buff_chr_0034_typhoea_ultimate_skill_cause_subarrowrain, created at the ultimate's frame 61 by its arrow-rain entity (chr_0034_typhoea_ultimate_skill_arrowrain, durationFrame 600: CreateBuffAction over frames 0–600 with autoFinishByAction). Its BuffData is lifeType 1 (until finished: its `duration` 5 isn't a timer, as floatingmode's 10), and nothing else finishes it, so it lasts while the entity's action runs: 600 frames, 20 s. The logs (2026-12-01): pending/zmdlogs-2ca3fd1b7041's 5 Hail of Arrows at 5.5–11.6 s after the ultimate's hit (shots at 23.37–28.75 s; the 5 s window landed only the first), 543f's 4th and 5th at 5.3–8.1 s; no log shows a shot without its Hail of Arrows while some are left."
-    },
-    {
-      "id": "max_signs",
-      "label": "Max Signs: combo trigger held",
-      "target": "self",
-      "categories": [],
-      "modifiers": [],
-      "note": "Not a game buff: the combo window her max Signs open stays open while she holds 8 Signs (openCombo whileBuff), through her combo cooldown and past 6 s, until the combo converts them (round 49, open-problems Time gates). The logs: 1d91 28.57 and 70.29 s, af7c 50.30 s, fc63 55.10 and 78.68 s pressed 0.1–4.8 s after her cooldown ended, 9.7–14.9 s after the last Sign at 8, no Sign event between; fc63 35.24 s 7 s after it; 9c6e 26.17 s with no cooldown, 15 s after it. The data: arrow_energy creates combo_trigger_combo (0.2 s) whenever a Sign is added at 8; how long the game keeps the combo lit after it is native (the engine reads 6 s for every other trigger)."
     }
   ],
   "triggers": [
@@ -152,20 +144,11 @@
           ]
         },
         {
-          "kind": "buff",
-          "buff": "max_signs",
-          "if": {
-            "stack": "signs",
-            "atLeast": 8
-          }
-        },
-        {
           "kind": "openCombo",
           "if": {
             "stack": "signs",
             "atLeast": 8
-          },
-          "whileBuff": "max_signs"
+          }
         }
       ],
       "note": "Talent 1: \"Whenever a Nature Burst is triggered on an enemy, Typhoeus gains 1 Sign\" (passitive_enemy_listennaturalspellbrust on every Nature-burst tag, hers and teammates'; arrow_energy_buffer_1/3 have a 0.2 s adding cooldown). CharGrowthTable: \"COMBO TRIGGER: When Typhoeus reaches max Signs.\": arrow_energy creates combo_trigger_combo whenever a Sign is added at 8. The Sign comes when the burst's buff is added to the enemy (`applied`: the listener's abilityEvent 9 with CheckBuffIdInContextAdvanced on the Nature-burst tag -1322688515, which buff_common_natural_natural_triggered and her Power Shot's buff_common_natural_natural_triggered_typhoea carry), one triggerInterval before its damage: at a teammate's infliction 1 s before the burst's hit, at her Power Shot's arrow 0.35 s before. The logs (2026-11-28): four floating combos pressed after a Power Shot's arrow and before its burst (0eef 6.77, bdf2 11.00, 1d91 8.63, d9e5 11.17 s) and one after Arcane's infliction and before its burst (af7b 68.97 s); on the damage the replay's window opened 9–26 frames after each press."
@@ -199,20 +182,11 @@
           ]
         },
         {
-          "kind": "buff",
-          "buff": "max_signs",
-          "if": {
-            "stack": "signs",
-            "atLeast": 8
-          }
-        },
-        {
           "kind": "openCombo",
           "if": {
             "stack": "signs",
             "atLeast": 8
-          },
-          "whileBuff": "max_signs"
+          }
         }
       ],
       "note": "Under typhoeus-sign-cooldown `by-source`: her own Nature bursts' Sign, with its own 0.2 s adding cooldown (talent_sign_team the teammates')."
@@ -246,20 +220,11 @@
           ]
         },
         {
-          "kind": "buff",
-          "buff": "max_signs",
-          "if": {
-            "stack": "signs",
-            "atLeast": 8
-          }
-        },
-        {
           "kind": "openCombo",
           "if": {
             "stack": "signs",
             "atLeast": 8
-          },
-          "whileBuff": "max_signs"
+          }
         }
       ],
       "note": "Under typhoeus-sign-cooldown `by-source`: the teammates' Nature bursts' Sign, its 0.2 s adding cooldown apart from her own (talent_sign_own)."
@@ -279,31 +244,10 @@
       },
       "do": [
         {
-          "kind": "buff",
-          "buff": "max_signs"
-        },
-        {
-          "kind": "openCombo",
-          "whileBuff": "max_signs"
+          "kind": "openCombo"
         }
       ],
       "note": "The other Sign source: a shot's consumption (its Sign is gained before triggers run), so this opens the window exactly when that Sign is added at 8. Her only consumptions are the shots'."
-    },
-    {
-      "id": "max_signs_spent",
-      "on": {
-        "event": "cast",
-        "skills": ["chr_0034_typhoea_combo_skill", "chr_0034_typhoea_combo_skillfloating"]
-      },
-      "by": "self",
-      "delay": 35,
-      "do": [
-        {
-          "kind": "endBuff",
-          "buff": "max_signs"
-        }
-      ],
-      "note": "The combo converts her Signs at frame 35 (common_func_arrowreload; the kit has it on the first arrow, where the log places it; the ultimate's arrowreload is disabled, so nothing else lowers them): the max-Signs window (max_signs) ends there. Its press used the window already; a Sign at 8 between the press and frame 35 opens none that outlives the conversion."
     },
     {
       "id": "hover_start",
