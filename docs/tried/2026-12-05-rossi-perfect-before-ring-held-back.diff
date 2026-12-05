@@ -1,6 +1,6 @@
 Rossi's sequence 2 not on its perfect path before the ring (2026-12-05, round 49, held back for the lead: logcasts.ts isn't the statuses agent's): a combo_3 landing's no-jump (perfect) start is allowed only from sequence 1's frame 52, where the qte_ring trigger gives the buff the kit jump's condition reads.
 
-Base: 004470aa3a2b3be3d02b6f7da837030ff56a5fe6
+Base: 6b22adccfaa440c81bb1efd1d1f328f1b8d62125
 
 What it does: logcasts.ts skipNeeds (new) and its two callers, jumpedFirst and pathAlternatives: where a conditional
 jump's skipped part holds slot 0's hits and the kit jump's `if` is `not buffActive B`, B given by the operator's own
@@ -25,6 +25,7 @@ placement-cases, logcasts-landings, placement-cooldowns and buffreplay-fixtures 
 test timed out once at 80 s under load and passes alone: d572 38.26 s stays perfect, after its ring).
 
 diff --git a/packages/logs/src/logcasts.ts b/packages/logs/src/logcasts.ts
+index d1fb284..1849fd4 100644
 --- a/packages/logs/src/logcasts.ts
 +++ b/packages/logs/src/logcasts.ts
 @@ -2241,7 +2241,8 @@ function jumpedFirst(data: GameData, g: Group, h: LogHit, s: readonly Slot[], pr

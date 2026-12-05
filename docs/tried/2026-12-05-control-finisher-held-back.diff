@@ -1,6 +1,6 @@
 A finisher shows its operator controlled (2026-12-05, round 49, held back for the lead: castassembly.ts, buffreplay.ts and query.ts are outside the statuses agent's files): controlSwaps reads every finisher cast's first logged hit as control evidence, Staggered or not.
 
-Base: e724d8605c1e5511ddc1a5de98a84cc921dd54cd
+Base: 6b22adccfaa440c81bb1efd1d1f328f1b8d62125
 
 What it does: castassembly.ts controlSwaps (and controlledFromLog) take the game data (optional, from buffreplay.ts
 and query.ts controlSpans) and add, beside the basic hits with Stagger, each finisher cast's (skillSpecification 8)
@@ -22,7 +22,21 @@ tests/control-path-and-crits.test.ts, tests/buffreplay.test.ts pass.
 Why held back: not dropped; the files weren't the statuses agent's. For the lead: apply on main (`node
 scripts/tried.ts refresh` if it no longer applies), run the three tests above and `npm run snapshots:update`.
 
+diff --git a/packages/logs/src/buffreplay.ts b/packages/logs/src/buffreplay.ts
+index bab764d..dd3260d 100644
+--- a/packages/logs/src/buffreplay.ts
++++ b/packages/logs/src/buffreplay.ts
+@@ -568,7 +568,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
+   // Game buffs a trigger on crits is behind (critTriggers): where a landing's crit isn't logged, the replay bounds them.
+   const critDependent = new Set(kitIds.filter(({ owner, id }) => critTriggers(kits.find((k) => k.operator === owner) as OperatorKit, id).length > 0).map((x) => x.g));
+   const assembled = assembleCasts(data, fx, placement, kits, opts.assume);
+-  const control = controlledFromLog(placement, assembled, kits);
++  const control = controlledFromLog(placement, assembled, kits, data);
+   const stagger = loggedStagger(fx);
+   const logged = control?.casts ?? assembled;
+   // With the casts that hit nothing the log needs (unloggedCasts), added below.
 diff --git a/packages/logs/src/castassembly.ts b/packages/logs/src/castassembly.ts
+index 19d54a0..02182d7 100644
 --- a/packages/logs/src/castassembly.ts
 +++ b/packages/logs/src/castassembly.ts
 @@ -1017,8 +1017,8 @@ const TRIGGER_EVIDENCE_MS = (4 * 1000) / FPS;
@@ -85,19 +99,8 @@ diff --git a/packages/logs/src/castassembly.ts b/packages/logs/src/castassembly.
  }
  
  /** What the replay made of one of the log's cast events (loggedCastFates; `zmdlogs replay`'s EVENT lines). */
-diff --git a/packages/logs/src/buffreplay.ts b/packages/logs/src/buffreplay.ts
---- a/packages/logs/src/buffreplay.ts
-+++ b/packages/logs/src/buffreplay.ts
-@@ -568,7 +568,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
-   // Game buffs a trigger on crits is behind (critTriggers): where a landing's crit isn't logged, the replay bounds them.
-   const critDependent = new Set(kitIds.filter(({ owner, id }) => critTriggers(kits.find((k) => k.operator === owner) as OperatorKit, id).length > 0).map((x) => x.g));
-   const assembled = assembleCasts(data, fx, placement, kits, opts.assume);
--  const control = controlledFromLog(placement, assembled, kits);
-+  const control = controlledFromLog(placement, assembled, kits, data);
-   const stagger = loggedStagger(fx);
-   const logged = control?.casts ?? assembled;
-   // With the casts that hit nothing the log needs (unloggedCasts), added below.
 diff --git a/packages/logs/src/query.ts b/packages/logs/src/query.ts
+index bd6b965..30c3c61 100644
 --- a/packages/logs/src/query.ts
 +++ b/packages/logs/src/query.ts
 @@ -570,7 +570,7 @@ export interface ControlSpan {
