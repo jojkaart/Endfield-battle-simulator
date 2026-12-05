@@ -725,6 +725,7 @@ const STATE_KEY: KeyRules<TimelineState> = {
   energySpent: "a statistic (energy taken from the bar): nothing in the fight reads it",
   spOverflow: "a statistic (SP granted past the cap): nothing in the fight reads it",
   spGained: "a statistic (SP granted by operator and source, for the log replay's views): nothing in the fight reads it",
+  spSets: "a statistic (the team's SP set by a level's script, for the log replay's views): nothing in the fight reads it",
   rolls: "a statistic (a replayed fight's chance draws, for the log replay's views; absent in a simulation): nothing in the fight reads it",
   // Read through windowOpen (`until < frame`: closed) or with `until >= frame`, but a follow-up combo's count (endedWindowsRead).
   comboWindow: (w, env) => entries(w, (x, k) => x.until >= env.frame || env.scenario.endedWindowsRead.has(k)),

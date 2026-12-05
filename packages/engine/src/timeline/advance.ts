@@ -10,7 +10,7 @@ import type { Cast, PendingEnemyAction, Scheduled, TimelineContext, TimelineStat
 import { DIVE, DODGE } from "./rules.ts";
 import { panelAt, timingOf } from "./context.ts";
 import { shiftOperator, slowDown } from "./clock.ts";
-import { gainEnergy, gainSp, rebaseCooldowns, refillPoise, reviveTeam, spAt } from "./resources.ts";
+import { gainEnergy, gainSp, levelRevivalAnswer, rebaseCooldowns, refillPoise, reviveTeam, spAt } from "./resources.ts";
 import { enrageCast } from "./stagerules.ts";
 import { actionFrame, counters } from "./timing.ts";
 import { attackerSide, retakeTickSnapshots, situationAt } from "./situation.ts";
@@ -61,7 +61,8 @@ function nextExpiry(buffs: readonly ActiveBuff[], frame: number): number | null 
 function enemyAct(ctx: TimelineContext, state: TimelineState, a: PendingEnemyAction): TimelineState {
   if (a.act === "recover") return refillPoise(ctx, state);
   if (a.act === "enrage") return enrageCast(ctx, state, a.frame);
-  if (a.act === "revival") return reviveTeam(ctx, state, a.frame);
+  // A simulation's revival: the level's answer (its cutscene's exit: combos reset, SP set) and the bars' refill at once.
+  if (a.act === "revival") return reviveTeam(ctx, levelRevivalAnswer(ctx, state, a.frame), a.frame);
   const events = enemyActionEvents(ctx, state, a);
   const dodge = ctx.scenario.options.dodge;
   const op = state.controlled;

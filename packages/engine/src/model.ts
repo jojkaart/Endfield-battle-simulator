@@ -352,18 +352,35 @@ export interface EnemyData {
   /**
    * A life's end the level answers (packages/data stageRules.ts loadRevivals, round 45: the Si boss, eny_0134_jsspsi):
    * its passive skill sends the level `signal` when a hit takes its HP down to 1 (CheckHp ≤ 1; the passive's undead buff
-   * keeps it there), and the boss comes back at full HP (buff_eny_0134_jsspsi_bossturn). The level's answer isn't in
-   * the export (its LevelScriptData has no energy action: packages/data levelScript.ts): the logs show the team's ultimate bars full again (engine resources.ts
+   * keeps it there), and the boss comes back at full HP (buff_eny_0134_jsspsi_bossturn). The level's script answers
+   * with the team's combos reset and SP set (`level`, round 47: engine resources.ts levelRevivalAnswer) but no energy
+   * action (packages/data levelScript.ts): the logs show the team's ultimate bars full again (engine resources.ts
    * reviveTeam). A simulation names the moment with an enemy action `revival`; the log check's replay takes it from the
    * log (packages/logs stage.ts fixtureRevivals: where the enemy goes away as the damage reaches its Max HP). Absent: none.
    */
   readonly revival?: EnemyRevival;
 }
 
-/** A boss's life's end that sends the level a signal (EnemyData.revival): the passive skill that sends it and the signal. */
+/**
+ * A boss's life's end that sends the level a signal (EnemyData.revival): the passive skill that sends it and the signal,
+ * and what the level's script does to the team on it (`level`; absent where the stages' scripts aren't read).
+ */
 export interface EnemyRevival {
   readonly skill: string;
   readonly signal: string;
+  readonly level?: RevivalLevelAnswer;
+}
+
+/**
+ * What a stage's level script does to the team's resources on a boss's life's-end signal (packages/data levelScript.ts
+ * levelScriptSignals, round 47: the Si boss's dung02_bdg007, on its cutscene's exit): ResetComboSkill (`comboReset`:
+ * every combo skill as at the fight's start, its cooldown over and no window open; engine resources.ts
+ * levelRevivalAnswer) and SetAtbValue (`sp`: "start" with `_setToInitValue`, the fight's starting team SP, else that
+ * many SP). No level action gives ultimate energy (the refill is the logs': resources.ts reviveTeam).
+ */
+export interface RevivalLevelAnswer {
+  readonly comboReset: boolean;
+  readonly sp?: "start" | number;
 }
 
 /**

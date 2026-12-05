@@ -3,7 +3,7 @@
 // order the replay takes them at one frame (stepRank). Its own module (improvement round 8, round 5's parked point 12):
 // a new kind of step is an edit here and one branch in replayOnce.
 
-import { FPS, gainSp, replayEvent, reviveTeam, targetDies, type BattleEvent, type EventLanding, type KitTrigger, type SpKind, type TargetDeathOptions, type TimelineContext, type TimelineState } from "@efsim/engine";
+import { FPS, gainSp, levelRevivalAnswer, replayEvent, reviveTeam, targetDies, type BattleEvent, type EventLanding, type KitTrigger, type SpKind, type TargetDeathOptions, type TimelineContext, type TimelineState } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import type { ReplayedCast } from "./castassembly.ts";
 
@@ -162,8 +162,12 @@ export interface ReplayEventStep {
   readonly only?: (t: KitTrigger) => boolean;
   /** Team SP it gives instead of a battle event (a number shield the hits broke: shieldSpEvent), credited to `source`. */
   readonly sp?: { readonly amount: number; readonly kind: SpKind; readonly source: string };
-  /** A boss's revival instead of a battle event (revivalEvent: engine reviveTeam, every operator's ultimate bar full). */
-  readonly revival?: true;
+  /**
+   * A boss's revival instead of a battle event (revivalEvents): `refill` engine reviveTeam (every operator's ultimate
+   * bar full, by the boss's return), `level` engine levelRevivalAnswer (the level script's answer on its cutscene's
+   * exit: the combos reset, the team's SP set).
+   */
+  readonly revival?: "refill" | "level";
 }
 
 /** The SP grant's source in TimelineState.spGained for a number shield the team's hits broke (`replay --sp`). */
@@ -179,11 +183,29 @@ export function shieldSpEvent(frame: number, target: number, sp: { readonly zero
       }, landings: [], sp: { amount: sp.zeroSp, kind: sp.spKind, source: SHIELD_SP_SOURCE } } };
 }
 
-/** A boss's revival (stage.ts fixtureRevivals) as a replay event (runEventStep: engine reviveTeam), no trigger run. */
-export function revivalEvent(frame: number): { readonly frame: number; readonly event: ReplayEventStep } {
-  return { frame, event: { words: "the boss's revival (its life's end: every operator's ultimate bar full)", make: () => {
-        throw new Error("a revival step makes no battle event (runEventStep refills the bars)");
-      }, landings: [], revival: true } };
+/**
+ * A boss's revival (stage.ts fixtureRevivals: its life's end and return, log ms) as two replay events, no trigger run
+ * (runEventStep). The level's answer on its cutscene's exit (engine levelRevivalAnswer: EnemyData.revival.level, the
+ * Si boss's combos reset and team SP set to the fight's start; round 47) the frame after the life's end: the exit isn't
+ * in the export (the cutscene's length is the asset's) nor in the log (it records nothing in the stretch but the
+ * team's presses), which bounds it: the team presses 4.2 s after the life's end (4a64's Si at 33.33 s), 11.1 s (0c14)
+ * and 13.9 s (8056), so the exit is that early; from the life's end to there no development fight's replay spends or
+ * gains SP (4a64's Si press at 29.61 s is a SKIP). At the boss's return instead (the frame before its first hit) five
+ * of the nine fights come short (3f78, 4a64, a9d7, d774, 3aa6: 213 SP in 9 casts; scratch at round 47), where the
+ * team regenerates back to its full bar through the rest of the stretch. The refill of every operator's ultimate bar
+ * (engine reviveTeam: the logs, round 45) the frame before the boss's first logged hit after the stretch, at the log's
+ * frame (an enemy action of the scenario's would run on the enemy's clock, which the stops before it hold again). Not
+ * at the life's end: 4a64's Arcane's Gloompurger Array runs out inside the stretch (46.17 s) and empties her bar
+ * (RefrainObtainUsp clearUspOnEnd), and her press at 62.03 s is 49.5 short without a full bar after it.
+ */
+export function revivalEvents(r: { readonly lifeEnd: number; readonly back: number }, frameOf: (ms: number) => number): { readonly frame: number; readonly event: ReplayEventStep }[] {
+  const step = (frame: number, revival: "refill" | "level", words: string) => ({ frame, event: { words, make: (): BattleEvent => {
+        throw new Error("a revival step makes no battle event (runEventStep runs the level's answer or refills the bars)");
+      }, landings: [], revival } });
+  return [
+    step(frameOf(r.lifeEnd) + 1, "level", "the boss's revival: the level's answer on its cutscene's exit (the combos reset, the team's SP set)"),
+    step(frameOf(r.back) - 1, "refill", "the boss's revival: every operator's ultimate bar full by its return"),
+  ];
 }
 
 /** A target's death as a replay event (targets.ts targetDeaths: its landings the moves' logged hits). */
@@ -194,7 +216,7 @@ export function deathEvent(frame: number, why: string, landings: readonly EventL
 /** Runs a log-driven event step at the state's frame: a death by targetDies (its options), any other by replayEvent. */
 export function runEventStep(ctx: TimelineContext, st: TimelineState, e: ReplayEventStep): TimelineState {
   if (e.sp) return gainSp(st, e.sp.amount, st.frame, e.sp.kind, { operator: st.controlled, source: e.sp.source });
-  if (e.revival) return reviveTeam(ctx, st, st.frame);
+  if (e.revival) return e.revival === "level" ? levelRevivalAnswer(ctx, st, st.frame) : reviveTeam(ctx, st, st.frame);
   return e.death ? targetDies(ctx, st, st.frame, e.landings, e.death) : replayEvent(ctx, st, st.frame, e.make, e.landings, e.only);
 }
 

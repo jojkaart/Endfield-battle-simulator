@@ -59,12 +59,13 @@ export function fixtureStartEnergy(data: GameData, fx: Pick<LogFixture, "enemy" 
 
 /**
  * The ms of each life's end the fight's enemy answers with a revival (EnemyData.revival, round 45: the Si boss's
- * life's end, which the level answers with full ultimate bars), from the log: the first life's end (logtimes.ts
+ * life's end, which the level answers with its script and the logs with full ultimate bars), from the log: the first life's end (logtimes.ts
  * lifeEnds: an away stretch that starts where the damage so far is the enemy's Max HP or up to LIFE_END_OVER of one
  * more), `lifeEnd` its start (the life's last logged hit, which sends the level its signal), `back` its end (the boss's
  * first logged hit after it). None for an enemy without a revival, or one of several targets. Every development
  * Si-boss fight has one, at 50–52% of its total (0c14 87.40–107.27 s, 3f78 22.69–43.46 s, 4a64 29.15–51.31 s). The
- * log check's replay grants it as a replay event step (replaysteps.ts revivalEvent).
+ * log check's replay runs it as two replay event steps (replaysteps.ts revivalEvents: the level's answer after the
+ * life's end, the bars' refill by the return).
  */
 export function fixtureRevivals(data: GameData, fx: LogFixture): { readonly lifeEnd: number; readonly back: number }[] {
   data = fixtureData(data, fx);

@@ -480,17 +480,24 @@ EnemyData.revival) gives every operator a full ultimate bar: no action of
 the level's script gives it (Json/LevelScriptData/dung02_bdg007, fetched
 in round 46: a cutscene, the boss's second-phase buff, and on the
 cutscene's exit ResetComboSkill and the team's SP set to its initial
-value, neither modelled; packages/data levelScript.ts, `gamedata enemy`),
+value; packages/data levelScript.ts, `gamedata enemy`),
 the logs show it (every later
 ultimate of the nine Si fights affordable with it, 7 short by 250 energy
 without). The replay grants it as a log event at the frame before the
 boss's first hit after the away stretch where its damage reaches its Max
-HP (packages/logs stage.ts `fixtureRevivals`, replaysteps.ts `revivalEvent`): an
+HP (packages/logs stage.ts `fixtureRevivals`, replaysteps.ts `revivalEvents`): an
 enemy action there would run on the enemy's clock, which the team's
 stops hold (10 s late in 3f78), and a grant at the life's end is emptied
 by a bar cleared inside the stretch (4a64's Arcane's Gloompurger Array).
-A simulation's scenario casts it with an enemy action `revival` (engine
-resources.ts `reviveTeam`).
+The level script's answer (round 47: EnemyData.revival.level, read by
+stageRules.ts `loadRevivals` from the stages' scripts; engine resources.ts
+`levelRevivalAnswer`: every combo skill reset, the team's SP set to the
+fight's start) is a log event the frame after the life's end: the
+cutscene's exit isn't in the export or the log, and the team's presses
+inside the stretch (4.2 s after the life's end in 4a64) put it that
+early; at the return instead five of the nine fights come short of SP.
+A simulation's scenario casts both with an enemy action `revival` (engine
+resources.ts `reviveTeam` after `levelRevivalAnswer`).
 A whole-game pause shorter than an away stretch (6 s without a logged hit),
 which the log's clock runs through while every clock of the game stops, the
 casters' own timelines too, is the fixture's hand-written `pauses`
