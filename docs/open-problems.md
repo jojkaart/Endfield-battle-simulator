@@ -184,8 +184,10 @@ targets 3 and 4); the several-targets group's mean −0.51 → −0.95%, mean |b
   lists no Vulnerable lane (buff_physical_no_guard is on no hit of any fixture), so the field's rate is the only
   count. **9847's 60.77 s field reads 0.30 in both** (the log's listing at 64.76 s); the 63.04–64.78 s run's ×1.033
   is not Gilberta's: its hits differ from the log only by Avywenna's suit_attri01.smash (2 layers, 0.30 each,
-  replay-only, needed: without it ×0.83). **Still possible:** 63.04–64.78 s, a smash value or layer count the
-  listing doesn't show (4360's same kit reads +0.06%); 4a64 65.55 s, Rossi's perfect hit without its extra
+  replay-only, needed: without it ×0.83). **Round 49: 63.04–64.78 s is Liino's Medicant listing one layer short**
+  (the 2026-11-27 Liino round's finding: listed 2 and 3 where the damage has 3 and 4; every hit needs +0.063 ATK%,
+  one layer, `scripts/probes/kits/mismatch-causes.ts`: "listing layers +1"), a log-only input, not smash and not her
+  kit ("Mismatched kits" below). **Still possible:** 4a64 65.55 s, Rossi's perfect hit without its extra
   Vulnerable there (the infliction gone by then in the game), or a Vulnerable stack lost between.
 - **Fixed (round 45): Ember's ferric_atk layers in the totals** — the journal entry (docs/journal/2026-12-04-17-round-45-operator-bias-the-twin-mark-04d4-s-promotions-the.md): engineReadings
   counts a layered kit buff the replay can't judge (unjudgedLayered: listed once whatever its layers) at the
@@ -260,6 +262,58 @@ targets 3 and 4); the several-targets group's mean −0.51 → −0.95%, mean |b
   as it was, the Swordmancer's `now` +1.67 → +1.68% (mean |bias| 2.58%, 21 beyond ±2% throughout): none of the
   round's mechanisms is what the hold-outs weigh. **Next check:** the aggregate after each round (measure's
   "Operator bias" lines).
+
+## Mismatched kits: Avywenna, Ardelia, Zhuang Fangyi, Chen Qianyu, Perlica (round 49, 2026-12-05)
+
+Base 742795d. The question: is an operator's mismatch share its own kit's (an error every simulation of it repeats)
+or a teammate's buff, the log's listing, a placement, one fight? `node scripts/probes/kits/mismatch-causes.ts <op>`
+puts each mismatched hit under the first single cause that reads the logged value within 0.5% (own kit buff, a
+teammate's, crit, Stagger, n layers more or fewer of a listing-read ATK buff, none) and lists the unexplained ones per
+event and fight; the per-kind bias is `scripts/probes/bias/operator-bias.ts --fights --operator <id>` (one
+`--operator` per run: several are ANDed). **No kit value error in the five**: each one's share is carried by
+teammates, the log or one fight, so no kit node changed. Operator bias at the base (measure of 742795d):
+development 260 operator-fights mean +0.01%, mean |bias| 0.92%, 29 beyond ±2%; hold-outs (aggregate) mean +1.17%,
+mean |bias| 2.06%, 21 beyond ±2%.
+
+- **Avywenna (37 mismatches of 186 hits, 35 in 9847; 4360 2, bias +0.06%).** By cause: Gilberta's
+  arts_susceptibility 12 (9847 126.09 s field: the log's 0.36 against 0.30, ×1.043 on every operator's hits at
+  131.7–138 s; the "Gilberta's Susceptibility" Vulnerable-count item), Liino's Medicant listing one layer short 11
+  (63.04–64.78 s, above), her own Tactful Approach 1, none 13: attack 4 / 5 at 80.4–81.9 s ×1.40 (every operator's
+  hits there: the Corrosion below), lance-back at 143.24 s ×0.976 (`zmdlogs ramp 9847`: log step 8, replay 9, the
+  126.10 s Corrosion's placed hold 1.09 s against the 1.33–2.33 s asked), battle skill 136.10 / 138.15 s ×1.073
+  (Gilberta's field and one Corrosion step), 131.44 s ultimate ×1.075 (the field's ×1.043 and ×1.03 unexplained).
+  **Ruled out:** her kit's values (4360's same kit +0.06%; every 9847 run is team-wide). **Still possible:** the
+  131.44 s ultimate's remaining ×1.03.
+- **9847's Corrosion from 60.77 s runs one step behind the replay's and outlasts it** (Gilberta's, level 4; leads for
+  the hold and status modules, not a kit): `zmdlogs ramp 9847` lists 20 hits at 65.31–74.56 s one step below the
+  replay's (hold asked 0.03–0.30 … 1.0–1.3 s, placed 0.00: the bounds conflict, "!"), and every hit at 80.40–81.92 s
+  needs the full 40.18 shred the replay's Corrosion had before it ran out (Avywenna's attacks ×1.40, Perlica's
+  ×0.975 stretch at 63–74.5 s is the same step: needed shred = the replay's − 2.81, one tick). **Still possible:**
+  the 0.3–1.3 s hold the ramp asks in 60.77–74.56 s and ≥ 1.1 s by 81.92 s (a stop the placement lacks, or the
+  ramp bounds' conflict rule dropping them).
+- **Ardelia (144 of 1470; 1d91 117, 79cc 17; bias median +0.23%).** 1d91 is "1d91's Ardelia" (Liino's heal reach:
+  her Medicant layers come slower, attack 3 ×0.914, attack 1 ×0.873). 79cc's 17 read ×0.987 on every event: Arcane's
+  WILL layers listed at other values there (one fight). 9c6e's combo bomb ×0.528 is one hit. **Ruled out:** a kit
+  value (the other nine fights 0–3 mismatches). **Still possible:** the reach (positions, no log input).
+- **Zhuang Fangyi (84 of 1817; bias mean +0.01%, every fight within ±1.5%).** 2de9 31: the missed first ultimate
+  strike at 70.70 s (log-only, "The 1.7 log refresh" item 6) puts her t1_amp_plus ramp one behind for the cast; the rest of
+  2de9 are placement values (attack 2 ×0.200, attack 3 sword ×0.868) in that fight alone. 9d9b 51.10 s: one
+  Sunderblade too many in a single cast (a replay-only final at 53.40 s, "The hold-outs' one-sided kinds" item 3);
+  her other casts' strike counts match the log's (a scratch census of `zmdlogs replay` per battle skill). 3aa6 / 4d60
+  / 4bfc / d774: 4–15 each, scattered events. **Ruled out:** a Sunderblade count or ult-range value of the kit
+  (normal_skill_ult_abilityrange ×1.012 in 2de9, ×0.980 in 4d60: opposite signs). **Still possible:** the strike
+  placement in 2de9 and 9d9b (placement, not hers).
+- **Chen Qianyu (38 of 836; f574 21, several targets).** d4fb's 8 need exactly +0.160 ATK% (two Slashing Edge layers)
+  at 19.46–26.99 s and 97.05–100.34 s: the replay ends the layers at 19.37 and 96.27 s, the game a few tenths later;
+  the same hidden-hold case as a9d7's 169.40 s (the placement's clocks skip a layered buff: "not a clock: the kit buff
+  has maxStacks"; the holds modules). a9d7's and c4f3's Lift ×1.18 / ×1.02 reads like its applying hit. **Ruled
+  out:** her Slashing Edge value (whole layers fit). **Still possible:** layered kit buffs as hold clocks.
+- **Perlica (56 of 1385, 14 fights, none above 19; bias −0.29%).** 9847 19: the Corrosion step above. c703: all
+  five Electrification reactions (pulse_cryst) read ×0.776 at 3 and 4 stacks alike (fallback or mismatch; her Arts
+  Intensity 0 there), e82d's one within +0.8%: c703's or Tower 24's ("The 1.7 log refresh"'s c703 item; no other fight's is off), not the reaction formula. Her
+  ultimates ×1.5–1.7 in 3aa6, d774 and fc63 are crits the log doesn't give (bias leaves them out). 4360's 5 are Liino's
+  listing (+2 layers). **Ruled out:** a kit value (no event off in two fights at one ratio). **Still possible:** c703's
+  ×0.776.
 
 ## Time gates: cast locks, chain steps, cooldowns and combo windows against the logs (round 43, 2026-12-04)
 

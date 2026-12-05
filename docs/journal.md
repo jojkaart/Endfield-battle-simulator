@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 295 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 296 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -55,6 +55,39 @@ Problems:
   (friction report point 1). measure's worker reads leave-outs only through totalsLeaveOuts' spans, so the per-hit
   leave-out is an entry with `perHit` and no frame (point 2).
 - Thirteen related test files at load 9 timed out three tests at 60 s; alone they passed.
+
+## 2026-12-05: Round 49 mismatched kits: no kit value in five operators' mismatches
+
+**Goal.** Base 742795d. For Avywenna and Ardelia, then Zhuang Fangyi, Chen Qianyu and Perlica: is an operator's
+mismatch share its own kit's (an error every simulation of it repeats) or a teammate's buff, the log's listing, a
+placement, one fight?
+
+**Done.** `scripts/probes/kits/mismatch-causes.ts`: each mismatched hit of an operator over its development logs
+under the first single cause that reads the logged value within 0.5% (its own kit buff the log's way, a teammate's,
+crit, Stagger, n layers more or fewer of a listing-read ATK buff, none), per fight, and the unexplained ones per event
+and fight with their median ratio. With the per-kind bias probe and `zmdlogs ramp`, `hits --json` and a scratch
+ATK-deficit reading (base ATK per ATK% from Δzone ÷ ΔS), every one of the five operators' shares is carried by a
+teammate, the log or one fight (docs/open-problems.md "Mismatched kits"):
+
+- Avywenna (35 of her 37 in 9847): Gilberta's 126.09 s field (0.36 against 0.30), Liino's Medicant listing a layer
+  short at 63.04–64.78 s (each hit needs +0.063 ATK%, one layer: round 47's "a smash value" is not it), and 9847's
+  Corrosion from 60.77 s one step behind the replay's at 65–74.5 s (`zmdlogs ramp 9847`: hold asked, none placed)
+  and still on at 80.4–81.9 s, past the replay's end.
+- Ardelia: 1d91's Liino heal reach (117 of 144); 79cc one fight at ×0.987.
+- Zhuang Fangyi: bias +0.01%; 2de9's missed first ultimate strike, 9d9b's one extra Sunderblade; ult-range events
+  off with opposite signs in different fights.
+- Chen Qianyu: f574 (several targets); d4fb's Slashing Edge ends early twice by exactly two layers (+0.160 ATK%), the
+  hold placement skipping a layered buff as a clock (a9d7's 169.40 s case).
+- Perlica: 9847's Corrosion step; c703's five Electrification reactions ×0.776 at 3 and 4 stacks (e82d's fits).
+
+**Decisions.** No kit node changed: no fix has a mechanism in these kits, and the causes found sit in the hold
+placement, the status clocks and the listing (other agents' files, the leads handed back). With no change, measure,
+smoke and team-ab had nothing to compare; the scoreboard is the base's.
+
+**Problems.** hitexport.ts layerRows' "implied" layers read base ATK as zone ÷ (1 + ATK%), which takes the panel's
+ATK% for base and under-reads layers (9847's "implied 2.70" for a hit one more layer gives exactly); the probe uses
+Δzone ÷ ΔS. The bias probe ANDs several `--operator` flags (no operator); `zmdlogs hits --all` ran past 10 min
+without saying it would.
 
 ## 2026-12-05: Improvement round 48: measure's answers, worker identity and named tests
 
@@ -373,42 +406,3 @@ every team's own fight the same (its scenarios name no stage or revival). smoke:
 script. f00d's Laevatain (189 of 300): the replay's Twilight ends at 89.10 s, her first plain cast is at 88.03 s, so
 her 89.83 s extra hit's 116 energy is blocked: a Twilight-hold question (this window too long, the seven of test 21
 too short). fc63's Gilberta (74 of 90) small, no mechanism found; Wulfgard's 1.18 needs logs.
-
-## 2026-12-04: Round 45 operator bias: the twin mark, 04d4's promotions, the Swordmancer's order, Ember's layers
-
-**Goal:** fix what round 43's operator bias ranks (base 19e74c0; the brief's items in order: the twin mark,
-Snowshine, Ember, Purrchena, Avywenna / Lifeng / Chen / the Endministrator, the hold-outs' aggregate).
-
-**Done** (each measured against the commit before it; docs/open-problems.md "Operator bias" has the evidence):
-
-- **The twin mark** (d72417c): bias.ts left out a landing key on several targets, but every part of a landing the
-  totals count again carries the landing's own target, so that inference saw none of the real twins and left out
-  distinct landings sharing a key instead (9c6e 51.23 s: Arcane's attack4 projectiles on targets 3 and 4, each its
-  own logged hit, all within 1%). operatorBias reads TotalPart.twin. Only several-targets `bias operator` keys move:
-  that group's mean −0.51 → −0.95%, mean |bias| 1.88 → 1.49%, beyond ±2% 10 → 8; Lifeng −1.47 → −2.63% (f574),
-  Ardelia +1.33 → +0.85%, Chen Qianyu −1.23 → −1.00%. No verdict moved.
-- **04d4's level-80 operators at promotion 4** (111e13f, buildOverrides): the export has neither promotion nor weapon
-  level; the import takes promotion 3 at level 80 (zmdlogs.ts promotionFor, the lower of the two possible, against
-  its own comment). `fit-build --levels --no-foods` gives Snowshine, Purrchena and Catcher their best fit at promotion
-  4 with a lower weapon level (80, 80, 1): Snowshine 0 → 203 of 213 hits (round 9's open offset, ×0.9624), 04d4
-  mismatch 282 → 3. Snowshine +2.30 → +0.35%. Purrchena's −4.0% is 99fb's −7.9% (paired landings in a 0.8%-share
-  fight); her 04d4 reads −0.07%.
-- **The Swordmancer hit lands as its status's handler runs** (d72fe31, suit_phy01 `now`): its DamageAction is
-  inside the abilityEvent 102 handler, which runs before the applying skill's DamageAction under status-hit-order
-  `first`; scheduled at the same frame it landed after Chen's Slashing Edge layer. 15 hits assumed → plain (Chen's
-  d4fb, de6a, a27b; Ember's 04d4; a swapped proc and skill hit in 0c14 and c7dd), 2 plain → assumed; development 2
-  better, 1 worse (25db 0 → 0.1%), hold-outs 2 better, 0 worse.
-- **Ember's layers in the totals** (c2606b2, enginecheck.ts engineReadings): a layered kit buff the replay can't judge, listed
-  once whatever its layers, is counted at the `layers` reading nearest the logged value where the log gives the
-  crit; Ember −2.25 → −1.13% (04d4 damage −1.3 → +0.1%). A simulation gives her layers only from the scenario's
-  enemy attacks on her (`enemyActions`); none, none.
-
-**The hold-outs' aggregate:** +1.67% at the base; +1.68% after the Swordmancer change, the rest left it; mean |bias|
-2.58%, 21 of 116 beyond ±2% throughout.
-
-**team-ab:** both teams' fights the same as 19e74c0's (no Swordmancer, Ember or the 04d4 operators in them).
-
-**Open:** Avywenna's 9847 runs are Gilberta's Arts Susceptibility at the log's 0.36 against the replay's 0.30
-(×1.043 exactly; two Vulnerable stacks at the field's entry the replay hasn't); Lifeng and Chen's means are f574's
-(several targets); the Endministrator's c703 bursts a Stagger timing question; 7e19's −4.7% for Ember one finisher
-hit the log lists no ferric entry on.
