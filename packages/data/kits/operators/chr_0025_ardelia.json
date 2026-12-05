@@ -34,19 +34,25 @@
       "id": "combo_window",
       "on": { "event": "hit", "finalStrike": true },
       "by": "controlled",
-      "if": {
-        "not": {
-          "any": [
-            { "enemyVulnerable": 1 },
-            { "enemyInfliction": "fire" },
-            { "enemyInfliction": "pulse" },
-            { "enemyInfliction": "cryst" },
-            { "enemyInfliction": "natural" }
-          ]
+      "delay": 0,
+      "afterHits": true,
+      "do": [
+        {
+          "kind": "openCombo",
+          "if": {
+            "not": {
+              "any": [
+                { "enemyVulnerable": 1 },
+                { "enemyInfliction": "fire" },
+                { "enemyInfliction": "pulse" },
+                { "enemyInfliction": "cryst" },
+                { "enemyInfliction": "natural" }
+              ]
+            }
+          }
         }
-      },
-      "do": [{ "kind": "openCombo" }],
-      "note": "Combo trigger (description above): a Final Strike by the controlled operator (anyone's) on an enemy without Vulnerable or an Arts Infliction. Judged after the Final Strike lands; no kit's Final Strike applies Vulnerable or an infliction, so it can't change the answer today. Corrosion and other arts statuses don't block it. The data's passive_combo_skill and buff_chr_0025_ardelia_combo_skill_trigger_* are reached from no skill in a skill group: unused."
+      ],
+      "note": "Combo trigger (description above): a Final Strike by the controlled operator (anyone's) on an enemy without Vulnerable or an Arts Infliction. Judged after the Final Strike lands and after what the triggers on it did (`delay` 0, `afterHits`, the condition on the action: round 47, 79cc's 5.19 and 30.37 s, where Laevatain's talent absorbs the Heat Infliction at Arcane's Final Strike and Ardelia's combo follows 0.6 s later); no kit's Final Strike applies Vulnerable or an infliction. Corrosion and other arts statuses don't block it. The data's passive_combo_skill and buff_chr_0025_ardelia_combo_skill_trigger_* are reached from no skill in a skill group: unused."
     }
   ],
   "skills": [
