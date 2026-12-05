@@ -6,7 +6,7 @@ import { formatLogList, logDirs } from "../../logtools.ts";
 import { subcommand } from "./subcommand.ts";
 
 /**
- * `zmdlogs list --costs`: each development log's replay seconds from measure's kept answers (logs replaycosts.ts: this
+ * `zmdlogs list --costs`: each development log's replay seconds from measure's kept answers (logs measuredrecords.ts keptReplaySeconds: this
  * tree's code, else HEAD's, else main's), cheapest first, "?" where none keeps it; `maxSeconds`: only the logs kept
  * at most that (a unit test's fixture). Round 50, the round-48-views-and-records report point 3.
  */
