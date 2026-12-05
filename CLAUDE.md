@@ -144,7 +144,15 @@ SP it applies): absent from the log at its time → whiff, present →
 landed (a model error), no effect of its own → undecided, never a
 whiff; another hit's effects prove nothing (the owner, round 38);
 `zmdlogs totals <fixture> --whiffs` (or `--all`) gives each replay-only
-landing's own effects and the verdict (onesided.ts ownEffects). A
+landing's own effects and the verdict (onesided.ts ownEffects). The
+totals leave out a whiff's damage under totals-whiffs `left-out` (the
+default; onesided.ts whiffsLeftOut keeps counted a twin, a trigger's, an
+unlogged cast's, one a logged hit fits better than its match, one an
+undecided roll made); a buff the fight never lists is untestable (an
+export gap); a new suspect is a whiffsLeftOut rule decided on the
+development logs, never a fight list; `zmdlogs totals --whiffs` marks
+the left-out rows; tests/leave-out-examples.test.ts re-runs each
+leave-out's cited example (round 49). A
 missed-cast search for a spent stack (replayrun.ts spentNeed) runs only
 after an enemy-away stretch, from the casts before its end: ungated it
 cost 9c6e's replay ×4.6 (round 38). A pinned tail cut (replayCast

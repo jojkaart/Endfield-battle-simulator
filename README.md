@@ -36,7 +36,7 @@ In active development, data for game versions 1.6 and 1.7.
   current numbers are in [docs/accuracy.md](docs/accuracy.md) (Accuracy below),
   split into kit fights (the kits' own error) and stage fights (December
   2026: the hold-outs' kit fights 1.5% off on average, their stage fights
-  5.7%).
+  5.6%).
 - **Next steps:** [docs/roadmap.md](docs/roadmap.md). What was done and why:
   [docs/journal.md](docs/journal.md).
 
@@ -53,10 +53,15 @@ compared with the engine's.
 | … several enemies under one id | 6 | 92.9% | 3.5% | 4 |
 | Hold-out (only ever measured) | 29 | 88.3% | 3.5% | 25 |
 | … kit fights | 15 | 95.3% | 1.5% | 14 |
-| … stage fights | 14 | 83.6% | 5.7% | 11 |
+| … stage fights | 14 | 83.6% | 5.6% | 11 |
 
 - **Hold-outs:** these logs are never debugged, so their row is the honest
   estimate.
+- **Missed hits:** the fight totals leave out a replay-only hit the log
+  shows as missed (its own Stagger or buff absent at its time), unless it
+  may be the replay's own error (a twin, a trigger's hit, an unconfirmed
+  press, a miscount, an undecided roll); hits with nothing testable stay
+  counted.
 - **Kit and stage fights:** each fight's category is decided from its stage
   and enemy alone, before any error is read. A kit fight is against an
   ordinary enemy on a stage that adds nothing beyond the enemy's stats, so

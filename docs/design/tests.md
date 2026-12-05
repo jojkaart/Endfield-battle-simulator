@@ -606,10 +606,11 @@ snapshots:update's summary) may print:
   (measure's "Team SP" line from the snapshots' describing `sp short`
   keys: logs short, casts, SP; round 23), never per log;
 - the replay-only damage by the owner's whiff verdict (landed, whiff,
-  undecided) and the totals' damage-only leave-outs per reason (a
-  reading's span, such as fight-opening `damage`): their means and
-  counts over the hold-outs (measure's whiffLines and leftOutLines,
-  round 40), never per log;
+  undecided), of the whiffs those the totals left out (totals-whiffs
+  `left-out`, round 49), and the totals' damage-only leave-outs per
+  reason (a reading's span, such as fight-opening `damage`, or the
+  per-hit `whiff`): their means and counts over the hold-outs
+  (measure's whiffLines and leftOutLines, round 40), never per log;
 - the operators' signed bias on the hits they match (packages/logs
   bias.ts), as one aggregate over every hold-out operator-fight: their
   count, mean, mean |bias| and how many lie beyond ±2% (measure's
