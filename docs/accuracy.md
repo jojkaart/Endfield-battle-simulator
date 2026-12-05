@@ -34,6 +34,32 @@ commit, and how many logs got better or worse.
 | Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 6 | 1430 | 85.9% | 92.9% | 6.6% | 3.5% | 4 | 14 |
 | All but the hold-outs | 100 | 49684 | 87.5% | 95.6% | 2.4% | 1.1% | 97 | 139 |
 
+## By fight category
+
+Each fight's category, decided before any error is read from its stage and enemy in the game data (packages/logs
+fightcategory.ts; the entries' `category stage` key). A **stage** fight is on a high-difficulty stage, its enemy
+carries a stage rule the data compile (a team buff, status rules, break phases, a number or opening shield, an
+enrage, a revival), a stage rule or param no reader takes, or a stage-wide effect the data don't hold (enginecheck.ts
+STAGE_ENEMIES, fightcategory.ts SCRIPTED_ENEMIES): its error may be the stage's. Every other fight is a **kit**
+fight, an ordinary enemy on a stage that adds nothing beyond its attributes (its team SP or start energy aside),
+so what is left of its error is the operators' kits and the replay's general rules. The several-targets fights stay
+their own group (log reconstruction); the By group rows above are unchanged.
+
+| Logs | Fights | Hits | Plain | Matched | Mismatch | Mean \|damage error\| | Within 5% | As other kit hit |
+|---|---|---|---|---|---|---|---|---|
+| Verified: kit fights | 4 | 568 | 75.9% | 100.0% | 0.0% | 1.6% | 4 | 1 |
+| Verified: stage fights | 2 | 236 | 87.3% | 97.5% | 0.0% | 1.1% | 2 | 0 |
+| Development: kit fights | 36 | 19271 | 88.7% | 96.0% | 2.2% | 0.8% | 36 | 51 |
+| Development: stage fights | 29 | 16443 | 85.5% | 93.3% | 2.9% | 1.0% | 29 | 29 |
+| Hold-out (aggregates only): kit fights | 15 | 6805 | 88.7% | 95.3% | 1.7% | 1.5% | 14 | 20 |
+| Hold-out (aggregates only): stage fights | 14 | 10046 | 67.4% | 83.6% | 13.5% | 5.7% | 11 | 47 |
+| Earlier pending: kit fights | 12 | 7238 | 89.6% | 98.7% | 1.0% | 1.7% | 11 | 31 |
+| Earlier pending: stage fights | 11 | 4498 | 88.6% | 97.7% | 2.3% | 0.6% | 11 | 13 |
+| All but the hold-outs and several targets: kit fights | 52 | 27077 | 88.7% | 96.8% | 1.9% | 1.0% | 51 | 83 |
+| All but the hold-outs and several targets: stage fights | 42 | 21177 | 86.2% | 94.3% | 2.7% | 0.9% | 42 | 42 |
+
+The hold-outs' two rows are aggregates only, each of at least 8 fights.
+
 ## Where the total's error lives
 
 Each fight's simulated total against its logged one, split (`efsim zmdlogs totals --all`): the landings standing for

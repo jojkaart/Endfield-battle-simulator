@@ -16,7 +16,8 @@
 //   --compare   the scoreboard's groups and each log's direction (better / worse by the fit measure) against the
 //               snapshots at a git ref (e.g. HEAD, main), then the where-the-error-lives table's groups that moved
 //   --regroup   with --compare: first the reference's entries in today's groups (this tree's split and marks: a log
-//               marked severalTargets since, a log moved between groups), so the lines read "reclassification: a → b"
+//               marked severalTargets since, a log moved between groups, a fight's category: round 49), so the lines
+//               read "reclassification: a → b"
 //               and "change: b → c" (round 18, the status-pairing report point 1: two scratch scripts for two
 //               numbers the journal needed)
 //
@@ -49,6 +50,8 @@ const OTHER_HIT = "other-hit operator ";
 const STAGE = "stage";
 /** The totals key of a fight against several enemies under one id (snapshotentry.ts SEVERAL_TARGETS_KEY: the fixture's severalTargets). */
 const SEVERAL = "several targets";
+/** The totals key of a stage fight by its category (packages/logs fightcategory.ts STAGE_CATEGORY_KEY: round 49). */
+const CATEGORY_STAGE = "category stage";
 /** The totals keys of the SP the replay's own SP lacked at logged casts (snapshotentry.ts SP_SHORT_KEYS: round 23). */
 export const SP_SHORT = { sp: "sp short", casts: "sp short casts" } as const;
 /** The totals key of an operator's signed bias on the hits it matches (snapshotentry.ts operatorBiasKey: round 43). */
@@ -57,10 +60,10 @@ export const BIAS = "bias operator ";
 export const ENERGY_SHORT = { energy: "energy short", casts: "energy short casts" } as const;
 /**
  * A totals key that describes, never a verdict: the shares (where the error lives, an operator's share), an operator's
- * hits matched as another kit hit, a stage fight, several targets, the SP the replay lacked, an operator's signed bias.
- * `direction` leaves them out; a round may add one (docs/friction/README.md step 3).
+ * hits matched as another kit hit, a stage fight, several targets, the SP the replay lacked, an operator's signed bias,
+ * a fight's category (round 49). `direction` leaves them out; a round may add one (docs/friction/README.md step 3).
  */
-export const isDescribingKey = (k: string) => isShareKey(k) || k.startsWith(OTHER_HIT) || k.startsWith(BIAS) || k === STAGE || k === SEVERAL || k === SP_SHORT.sp || k === SP_SHORT.casts || k === ENERGY_SHORT.energy || k === ENERGY_SHORT.casts;
+export const isDescribingKey = (k: string) => isShareKey(k) || k.startsWith(OTHER_HIT) || k.startsWith(BIAS) || k === STAGE || k === SEVERAL || k === SP_SHORT.sp || k === SP_SHORT.casts || k === ENERGY_SHORT.energy || k === ENERGY_SHORT.casts || k === CATEGORY_STAGE;
 /** An entry without the describing keys: what `direction` compares. */
 const verdictPart = (e: Entry): Entry => (e[TOTALS] ? { ...e, [TOTALS]: Object.fromEntries(Object.entries(e[TOTALS]).filter(([k]) => !isDescribingKey(k))) } : e);
 
@@ -77,6 +80,55 @@ const GROUP_LABEL: Record<Group, string> = {
   earlier: "Earlier pending (imported before the hold-out split)",
   targets: "Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`)",
 };
+
+/**
+ * A fight's category (round 49, the owner 2026-12-05: "logs where the error is likely mainly operator kit
+ * implementation problems and logs where stage mechanics are likely source of the error"): a kit fight's error is the
+ * kits' and the replay's general rules', a stage fight's may be the stage's. Decided from the fixture's stage and enemy
+ * only, before any error is read (packages/logs fightcategory.ts), and read from the entry's `category stage` key. The
+ * several-targets group isn't split: its error is the log reconstruction's.
+ */
+export type Category = "kit" | "stage";
+export const CATEGORIES: readonly Category[] = ["kit", "stage"];
+/** An entry's category: stage with the `category stage` key, else kit (an entry from before round 49 too). */
+export const categoryOf = (e: Entry): Category => (e[TOTALS]?.[CATEGORY_STAGE] === 1 ? "stage" : "kit");
+/** The groups split by category, in the table's order (several targets left whole). */
+const CATEGORY_GROUPS: readonly Group[] = ["verified", "development", "holdout", "earlier"];
+const GROUP_SHORT: Record<Group, string> = { verified: "Verified", development: "Development", holdout: "Hold-out (aggregates only)", earlier: "Earlier pending", targets: "Several targets" };
+const CATEGORY_LABEL: Record<Category, string> = { kit: "kit fights", stage: "stage fights" };
+/**
+ * The fewest hold-out fights each category part needs before the hold-outs split by category (categoryRows): a smaller
+ * part's aggregate would be a few hold-outs' own numbers.
+ */
+export const HOLDOUT_PART_MIN = 8;
+
+/** One row of the groups by category: its group ("all": every log but the hold-outs and the several-targets fights), category, label and aggregate. */
+export interface CategoryRow {
+  readonly group: Group | "all";
+  readonly category: Category;
+  readonly label: string;
+  readonly aggregate: Aggregate;
+}
+
+/**
+ * The scoreboard's groups by category: per group but several targets its kit fights and its stage fights, where both
+ * parts have a fight (the hold-outs: HOLDOUT_PART_MIN each, else no row, `holdoutsSplit` false), then every log but
+ * the hold-outs and the several-targets fights. Aggregates only.
+ */
+export function categoryRows(s: Snapshots): { readonly rows: readonly CategoryRow[]; readonly holdoutsSplit: boolean } {
+  const logs = [...allLogs(s).values()];
+  const rows: CategoryRow[] = [];
+  let holdoutsSplit = false;
+  const add = (group: Group | "all", label: string, entries: readonly Entry[]) => {
+    const parts = CATEGORIES.map((c) => ({ c, entries: entries.filter((e) => categoryOf(e) === c) }));
+    if (parts.some((p) => p.entries.length < (group === "holdout" ? HOLDOUT_PART_MIN : 1))) return;
+    if (group === "holdout") holdoutsSplit = true;
+    for (const p of parts) rows.push({ group, category: p.c, label: `${label}: ${CATEGORY_LABEL[p.c]}`, aggregate: aggregate(p.entries) });
+  };
+  for (const g of CATEGORY_GROUPS) add(g, GROUP_SHORT[g], logs.filter((l) => l.group === g).map((l) => l.entry));
+  add("all", "All but the hold-outs and several targets", logs.filter((l) => l.group !== "holdout" && l.group !== "targets").map((l) => l.entry));
+  return { rows, holdoutsSplit };
+}
 
 export interface Split {
   readonly development: ReadonlySet<string>;
@@ -687,6 +739,7 @@ export function render(s: Snapshots, names: OperatorNames = new Map(), stages: S
     ...GROUPS.map((g) => row(GROUP_LABEL[g], groups.get(g) as Aggregate)),
     row("All but the hold-outs", all),
     "",
+    ...categoryTable(s, row),
     ...sharesTable(s),
     "## By operator (every log but the hold-outs)",
     "",
@@ -712,6 +765,33 @@ export function render(s: Snapshots, names: OperatorNames = new Map(), stages: S
     ...stageTable(s, stages),
   ];
   return lines.join("\n");
+}
+
+/** The scoreboard's "By fight category" table (categoryRows), with the rule in words and why the hold-outs are or aren't split. */
+function categoryTable(s: Snapshots, row: (label: string, a: Aggregate) => string): string[] {
+  const { rows, holdoutsSplit } = categoryRows(s);
+  if (!rows.length) return [];
+  return [
+    "## By fight category",
+    "",
+    "Each fight's category, decided before any error is read from its stage and enemy in the game data (packages/logs",
+    "fightcategory.ts; the entries' `category stage` key). A **stage** fight is on a high-difficulty stage, its enemy",
+    "carries a stage rule the data compile (a team buff, status rules, break phases, a number or opening shield, an",
+    "enrage, a revival), a stage rule or param no reader takes, or a stage-wide effect the data don't hold (enginecheck.ts",
+    "STAGE_ENEMIES, fightcategory.ts SCRIPTED_ENEMIES): its error may be the stage's. Every other fight is a **kit**",
+    "fight, an ordinary enemy on a stage that adds nothing beyond its attributes (its team SP or start energy aside),",
+    "so what is left of its error is the operators' kits and the replay's general rules. The several-targets fights stay",
+    "their own group (log reconstruction); the By group rows above are unchanged.",
+    "",
+    "| Logs | Fights | Hits | Plain | Matched | Mismatch | Mean \\|damage error\\| | Within 5% | As other kit hit |",
+    "|---|---|---|---|---|---|---|---|---|",
+    ...rows.map((r) => row(r.label, r.aggregate)),
+    "",
+    holdoutsSplit
+      ? `The hold-outs' two rows are aggregates only, each of at least ${HOLDOUT_PART_MIN} fights.`
+      : `The hold-outs stay one row (By group): a category with fewer than ${HOLDOUT_PART_MIN} hold-out fights would show a few hold-outs' own numbers.`,
+    "",
+  ];
 }
 
 /**
@@ -759,14 +839,31 @@ export function sharesCompare(before: Snapshots, after: Snapshots): string[] {
 }
 
 /**
- * The reference's entries in another split's groups (--compare --regroup): the hold-out split and the several-target
- * marks of `today`, so a comparison against them is the reclassification alone, and one from them the change alone.
+ * The reference's entries in another split's groups (--compare --regroup): the hold-out split, the several-target
+ * marks and the categories (round 49: the `category stage` key, which a reference from before has on none) of `today`,
+ * so a comparison against them is the reclassification alone, and one from them the change alone.
  */
 export function regrouped(reference: Snapshots, today: Snapshots): Snapshots {
-  return { ...reference, split: today.split };
+  const now = new Map([...allLogs(today)].map(([k, l]) => [k, categoryOf(l.entry)]));
+  const recategorized = (entries: Entries, key: (k: string) => string): Entries =>
+    Object.fromEntries(
+      Object.entries(entries).map(([k, e]) => {
+        const c = now.get(key(k));
+        if (c === undefined || c === categoryOf(e)) return [k, e];
+        const rest = Object.entries(e[TOTALS] ?? {}).filter(([f]) => f !== CATEGORY_STAGE);
+        return [k, { ...e, [TOTALS]: Object.fromEntries(c === "stage" ? [...rest, [CATEGORY_STAGE, 1]] : rest) }];
+      }),
+    );
+  return { ...reference, verified: recategorized(reference.verified, (k) => k), pending: recategorized(reference.pending, pairKey), split: today.split };
 }
 
-/** The comparison against older snapshots: each group's aggregates before → after, and the logs' directions. */
+/** One aggregate's change in words ("unchanged" or "fights a → b, plain …"): compare's lines. */
+function aggregateChange(a: Aggregate, b: Aggregate): string {
+  if (JSON.stringify(a) === JSON.stringify(b)) return "unchanged";
+  return `fights ${a.logs} → ${b.logs}, plain ${pct(a.plain, a.hits)} → ${pct(b.plain, b.hits)}, mismatch ${pct(a.mismatch, a.hits)} → ${pct(b.mismatch, b.hits)}, mean |damage error| ${err(a.meanDamageError)} → ${err(b.meanDamageError)}${a.otherHit !== b.otherHit ? `, as other kit hit ${a.otherHit} → ${b.otherHit}` : ""}`;
+}
+
+/** The comparison against older snapshots: each group's aggregates before → after (by category too), and the logs' directions. */
 export function compare(before: Snapshots, after: Snapshots): string[] {
   const out: string[] = [];
   const ga = groupAggregates(before);
@@ -774,10 +871,13 @@ export function compare(before: Snapshots, after: Snapshots): string[] {
   for (const g of GROUPS) {
     const a = ga.get(g) as Aggregate;
     const b = gb.get(g) as Aggregate;
-    const same = JSON.stringify(a) === JSON.stringify(b);
-    out.push(
-      `${GROUP_LABEL[g]}: ${same ? "unchanged" : `fights ${a.logs} → ${b.logs}, plain ${pct(a.plain, a.hits)} → ${pct(b.plain, b.hits)}, mismatch ${pct(a.mismatch, a.hits)} → ${pct(b.mismatch, b.hits)}, mean |damage error| ${err(a.meanDamageError)} → ${err(b.meanDamageError)}${a.otherHit !== b.otherHit ? `, as other kit hit ${a.otherHit} → ${b.otherHit}` : ""}`}`,
-    );
+    out.push(`${GROUP_LABEL[g]}: ${aggregateChange(a, b)}`);
+  }
+  // The groups by category (categoryRows), each row both sides have: none against snapshots from before round 49.
+  const [ca, cb] = [categoryRows(before).rows, categoryRows(after).rows];
+  for (const r of cb) {
+    const was = ca.find((x) => x.label === r.label);
+    if (was) out.push(`${r.label}: ${aggregateChange(was.aggregate, r.aggregate)}`);
   }
   out.push(...directionSummary(before, after));
   return out;

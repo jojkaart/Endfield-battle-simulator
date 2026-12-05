@@ -4,7 +4,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { addedKeysOnly, addsKeysOnly, changedLogs, compare, direction, directionSummary, fieldChange, formatFieldChange, groupOf, operatorNames, perOperator, readSnapshots, readSplit, regrouped, render, ROOT, SCOREBOARD, sharesCompare, stageAggregates, stageLabels, type Entry, type Snapshots } from "../scripts/accuracy.ts";
+import { addedKeysOnly, addsKeysOnly, categoryOf, categoryRows, changedLogs, compare, direction, directionSummary, fieldChange, formatFieldChange, groupOf, HOLDOUT_PART_MIN, isDescribingKey, operatorNames, perOperator, readSnapshots, readSplit, regrouped, render, ROOT, SCOREBOARD, sharesCompare, stageAggregates, stageLabels, type Entry, type Snapshots } from "../scripts/accuracy.ts";
 
 // Round 18 (the status-pairing report points 1 and 4): a reclassification apart from a code change, the shares' change
 // per group, and a group read from the entry's describing key.
@@ -205,5 +205,69 @@ describe("the by-operator table's names, other-kit-hit counts and stage fights (
     const c = fieldChange(e(2, { "other-hit operator chr_a": 1 }), e(2, { "other-hit operator chr_a": 3 }));
     expect(formatFieldChange(c, true)).toBe("totals other-hit ×1");
     expect(formatFieldChange(fieldChange(e(2, { "share operator chr_a": 1 }), e(2, { "share operator chr_a": 3 })), true)).toBe("totals share ×1");
+  });
+});
+// Round 49 (the owner, 2026-12-05): the groups by fight category, from the entries' `category stage` key (packages/logs
+// fightcategory.ts); the hold-outs split only with HOLDOUT_PART_MIN fights in each part.
+describe("the groups by fight category (round 49)", () => {
+  const e = (plain: number, damage: number, stage: boolean, several = false): Entry => ({ chr_a: { plain, mismatch: 1 }, totals: { damage, ...(stage ? { "category stage": 1 } : {}), ...(several ? { "several targets": 1 } : {}) } });
+  const ids = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => `zmdlogs-${prefix}${String(i).padStart(4, "0")}`);
+  const holdouts = (kit: number, stage: number) => [...ids("hk", kit).map((id) => [id, false] as const), ...ids("hs", stage).map((id) => [id, true] as const)];
+  const at = (kit: number, stage: number): Snapshots => {
+    const h = holdouts(kit, stage);
+    const pending = {
+      "pending/zmdlogs-dk.json": e(9, 1, false),
+      "pending/zmdlogs-ds.json": e(5, -4, true),
+      "pending/zmdlogs-dt.json": e(1, 8, true, true),
+      ...Object.fromEntries(h.map(([id, stage]) => [`holdout/${id}.json`, e(3, stage ? 6 : 2, stage)])),
+    };
+    return { verified: {}, pending, split: { development: new Set(["zmdlogs-dk", "zmdlogs-ds", "zmdlogs-dt"]), holdout: new Set(h.map(([id]) => id)) } };
+  };
+
+  it("reads a category from the describing key, a stage fight only with it", () => {
+    expect(categoryOf(e(1, 1, true))).toBe("stage");
+    expect(categoryOf(e(1, 1, false))).toBe("kit");
+    expect(isDescribingKey("category stage")).toBe(true);
+    expect(direction(e(1, 1, false), e(1, 1, true))).toBe("same");
+  });
+
+  it("splits each group but several targets, and every log but the hold-outs, into kit and stage fights", () => {
+    const { rows } = categoryRows(at(1, 1));
+    expect(rows.map((r) => `${r.label} ${r.aggregate.logs} ${r.aggregate.meanDamageError}`)).toEqual([
+      "Development: kit fights 1 1",
+      "Development: stage fights 1 4",
+      "All but the hold-outs and several targets: kit fights 1 1",
+      "All but the hold-outs and several targets: stage fights 1 4",
+    ]);
+    const text = render(at(1, 1));
+    expect(text).toContain("## By fight category");
+    expect(text).toMatch(/^\| Development: stage fights \| 1 \| 6 \| 83\.3% \|/m);
+    expect(text).toContain(`The hold-outs stay one row (By group): a category with fewer than ${HOLDOUT_PART_MIN} hold-out fights`);
+    // The By group rows keep their meaning: several targets apart, every log but the hold-outs together.
+    expect(text).toMatch(/^\| All but the hold-outs \| 3 \|/m);
+  });
+
+  it("splits the hold-outs only when each part has HOLDOUT_PART_MIN fights, as aggregates without a log", () => {
+    expect(categoryRows(at(HOLDOUT_PART_MIN, HOLDOUT_PART_MIN - 1)).holdoutsSplit).toBe(false);
+    expect(categoryRows(at(HOLDOUT_PART_MIN - 1, 30)).rows.some((r) => r.group === "holdout")).toBe(false);
+    const split = categoryRows(at(HOLDOUT_PART_MIN, HOLDOUT_PART_MIN));
+    expect(split.holdoutsSplit).toBe(true);
+    expect(split.rows.filter((r) => r.group === "holdout").map((r) => [r.label, r.aggregate.logs, r.aggregate.meanDamageError])).toEqual([
+      ["Hold-out (aggregates only): kit fights", HOLDOUT_PART_MIN, 2],
+      ["Hold-out (aggregates only): stage fights", HOLDOUT_PART_MIN, 6],
+    ]);
+    const text = render(at(HOLDOUT_PART_MIN, HOLDOUT_PART_MIN));
+    expect(text).toContain(`each of at least ${HOLDOUT_PART_MIN} fights`);
+    expect(text).not.toMatch(/zmdlogs-h[ks]/);
+  });
+
+  it("compares the categories' rows both sides have, and regroups a reference into today's categories", () => {
+    const was = at(1, 1);
+    const plainKit: Snapshots = { ...was, pending: Object.fromEntries(Object.entries(was.pending).map(([k, x]) => [k, { ...x, totals: Object.fromEntries(Object.entries(x["totals"] ?? {}).filter(([f]) => f !== "category stage")) }])) };
+    // A reference from before the key: no category rows there, so none compared.
+    expect(compare(plainKit, was).filter((l) => l.includes("kit fights"))).toEqual([]);
+    const mid = regrouped(plainKit, was);
+    expect(categoryRows(mid).rows.map((r) => r.label)).toEqual(categoryRows(was).rows.map((r) => r.label));
+    expect(compare(mid, was).filter((l) => l.includes("fights:"))).toContain("Development: stage fights: unchanged");
   });
 });

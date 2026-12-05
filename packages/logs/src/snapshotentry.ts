@@ -13,6 +13,7 @@ import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { engineCheck, readingBasis, stageFight, totalsShares, type EngineCheck, type TotalsComparison, type TotalsShares } from "./enginecheck.ts";
 import { fixtureData } from "./fixturedata.ts";
 import { biasPct, operatorBias } from "./bias.ts";
+import { fightCategory, STAGE_CATEGORY_KEY } from "./fightcategory.ts";
 
 /** One fight's check, composed once (composeCheck): what the snapshots and the hit records both read. */
 export interface CheckComposition {
@@ -199,5 +200,6 @@ export function snapshotEntry(raw: GameData, fx: LogFixture, opts: Pick<ReplayOp
     }),
   );
   const totals = { ...report.errors, [SHARE_KEYS.matched]: r1(shares.matched), [SHARE_KEYS.replayOnly]: r1(shares.replayOnly), [SHARE_KEYS.logOnly]: r1(shares.logOnly), ...operatorShares, ...own, ...bias, ...otherHits, ...(stageFight(fx) !== null ? { [STAGE_KEY]: 1 } : {}), ...(fx.severalTargets ? { [SEVERAL_TARGETS_KEY]: 1 } : {}), ...spShortKeys(replay.replay.spTopUps), ...energyShortKeys(replay.replay.ultimates ?? []) };
+  if (fightCategory(raw, fx).category === "stage") Object.assign(totals, { [STAGE_CATEGORY_KEY]: 1 }); // round 49: the scoreboard's kit and stage rows
   return { entry: { ...counts, [SNAPSHOT_TOTALS_KEY]: totals }, counts, totals, shares, oneSided: report.totals.oneSided, replay, byHit, verdicts };
 }

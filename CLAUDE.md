@@ -195,7 +195,17 @@ without replaying); a kit change for a bias names the kind it moves
 operator's Mismatch share ranks its kit only after `node
 scripts/probes/kits/mismatch-causes.ts <op>` splits it (own buff, a
 teammate's, listing layers, one fight; round 49: Avywenna's "own" runs
-were Gilberta's field and Liino's listing).
+were Gilberta's field and Liino's listing). A fight's scoreboard
+category (kit or stage) is packages/logs fightcategory.ts
+`fightCategory`, from the fixture's stage and enemy only (a
+high-difficulty stage, a stage rule compiled onto the enemy, a stage
+rule or param no reader takes, a stage enemy), never from a hit, a
+verdict or a debugging-made field (stageFactors); the describing
+`category stage` key carries it, and docs/accuracy.md's "By fight
+category" splits the hold-outs only with at least 8 fights a part
+(accuracy.ts HOLDOUT_PART_MIN). A new EnemyData stage field joins
+STAGE_RULE_FIELDS; a boss mechanic a development fixture's stageFactors
+found joins SCRIPTED_ENEMIES (round 49).
 
 Tests: `npm test` is the default suite; `npm run test:logs` (`tests/slow/`:
 pending logs, negative control, single tests of tens of seconds) and
