@@ -34,7 +34,8 @@
               ],
               "poise": "poise"
             }
-          ]
+          ],
+          "now": true
         }
       ]
     }

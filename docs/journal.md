@@ -4,9 +4,48 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 285 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 286 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-04: Round 45 operator bias: the twin mark, 04d4's promotions, the Swordmancer's order, Ember's layers
+
+**Goal:** fix what round 43's operator bias ranks (base 19e74c0; the brief's items in order: the twin mark,
+Snowshine, Ember, Purrchena, Avywenna / Lifeng / Chen / the Endministrator, the hold-outs' aggregate).
+
+**Done** (each measured against the commit before it; docs/open-problems.md "Operator bias" has the evidence):
+
+- **The twin mark** (d72417c): bias.ts left out a landing key on several targets, but every part of a landing the
+  totals count again carries the landing's own target, so that inference saw none of the real twins and left out
+  distinct landings sharing a key instead (9c6e 51.23 s: Arcane's attack4 projectiles on targets 3 and 4, each its
+  own logged hit, all within 1%). operatorBias reads TotalPart.twin. Only several-targets `bias operator` keys move:
+  that group's mean −0.51 → −0.95%, mean |bias| 1.88 → 1.49%, beyond ±2% 10 → 8; Lifeng −1.47 → −2.63% (f574),
+  Ardelia +1.33 → +0.85%, Chen Qianyu −1.23 → −1.00%. No verdict moved.
+- **04d4's level-80 operators at promotion 4** (111e13f, buildOverrides): the export has neither promotion nor weapon
+  level; the import takes promotion 3 at level 80 (zmdlogs.ts promotionFor, the lower of the two possible, against
+  its own comment). `fit-build --levels --no-foods` gives Snowshine, Purrchena and Catcher their best fit at promotion
+  4 with a lower weapon level (80, 80, 1): Snowshine 0 → 203 of 213 hits (round 9's open offset, ×0.9624), 04d4
+  mismatch 282 → 3. Snowshine +2.30 → +0.35%. Purrchena's −4.0% is 99fb's −7.9% (paired landings in a 0.8%-share
+  fight); her 04d4 reads −0.07%.
+- **The Swordmancer hit lands as its status's handler runs** (d72fe31, suit_phy01 `now`): its DamageAction is
+  inside the abilityEvent 102 handler, which runs before the applying skill's DamageAction under status-hit-order
+  `first`; scheduled at the same frame it landed after Chen's Slashing Edge layer. 15 hits assumed → plain (Chen's
+  d4fb, de6a, a27b; Ember's 04d4; a swapped proc and skill hit in 0c14 and c7dd), 2 plain → assumed; development 2
+  better, 1 worse (25db 0 → 0.1%), hold-outs 2 better, 0 worse.
+- **Ember's layers in the totals** (c2606b2, enginecheck.ts engineReadings): a layered kit buff the replay can't judge, listed
+  once whatever its layers, is counted at the `layers` reading nearest the logged value where the log gives the
+  crit; Ember −2.25 → −1.13% (04d4 damage −1.3 → +0.1%). A simulation gives her layers only from the scenario's
+  enemy attacks on her (`enemyActions`); none, none.
+
+**The hold-outs' aggregate:** +1.67% at the base; +1.68% after the Swordmancer change, the rest left it; mean |bias|
+2.58%, 21 of 116 beyond ±2% throughout.
+
+**team-ab:** both teams' fights the same as 19e74c0's (no Swordmancer, Ember or the 04d4 operators in them).
+
+**Open:** Avywenna's 9847 runs are Gilberta's Arts Susceptibility at the log's 0.36 against the replay's 0.30
+(×1.043 exactly; two Vulnerable stacks at the field's entry the replay hasn't); Lifeng and Chen's means are f574's
+(several targets); the Endministrator's c703 bursts a Stagger timing question; 7e19's −4.7% for Ember one finisher
+hit the log lists no ferric entry on.
 
 ## 2026-12-04: Round 44 friction: measure's per-fight view records, checks before the commit, the paperwork
 
@@ -420,37 +459,3 @@ operator and ms only and took a combo slash at 458b's 131.44 s; `zmdlogs record`
   No change.
 
 Open points: docs/open-problems.md "Tangtang's and Pogranichnik's one-sided landings: what round 41 left".
-
-## 2026-12-04: Round 40 friction agent A: measure's answers carry over, refusals compared, the paperwork
-
-Goal: improvement round 40's agent A (base a3b8288, no network): measure, the answer cache and scripts/, beside
-agent B's CLI split; then the round's paperwork for both agents. The round's summary:
-docs/friction-done/2026-12-04-round-40.md.
-
-Done, one commit per point (each names its report point):
-- **measure `--hits` a second pass** (487b393): plain jobs first, the moved development logs' hit rows after, so a
-  base or plain tree measured without `--hits` comes from the answer cache; a queued run prints the cache's
-  coverage at the code and the base.
-- **The whiff and leave-out shares** (3ac5d4e): describing extras of the worker (WORKER_BLOB only); measure prints
-  them per group, hold-outs as means and counts only (tests/holdout-blindness.test.ts lists both printers).
-- **cli-ab `--allow-fail`, `--ignore-times`, `--ignore`** (73f1a61); **`tried.ts refresh --commits`** (7f458e6);
-  **`edit.ts --status`** (0c7eef3).
-- **test-inputs `--merge` / `--merges`** (0c7179d) and the source-scan tests keyed by the trees they scan (a6d2e5d):
-  round 39's six merges ran 0, 147, 0, 0, 297, 297 files again; fixture-data now comes up in `--related` for a
-  packages/logs change.
-- **lead-families `defaults`** (699b951): a new module falls into its directory's family.
-- **`#test-N` anchors** (0d54fbf): docs/in-game-tests.md's 120 test headings; check-links refuses a heading's slug
-  where it carries its own id, names the nearest anchor, `--fix`.
-- **The order probes' status-record side** (373580e): fc63's 84.13 s frame (a trigger's consumption, no kit
-  `applies`) now counted; fc63 11 → 16 frames.
-
-Decisions: no file under packages/ (B's this round), so no identity run of A's own: nothing it hashes could move.
-The two agents' own round-40 reports are carried whole into docs/friction/2026-12-04-backlog-after-round-40.md (the
-coordinator's call), A's point 2 and B's point 4 as one point (the probes' checks); B's cli-ab point is carried with
-a note that A's `--allow-fail` may already close it. The coordinator's measure digest of `totals --parts` (the top
-three parts per mixed or worse development log, hold-outs aggregate only) is the backlog's point 1, not built.
-
-Problems: a kept answer predating a describing extra printed no line (`--fresh` needed to see the new ones: the new
-backlog's point 2); `npx eslint` refuses scripts/probes/ (ignored), only typecheck-scratch checks a probe (point 6).
-
-Checks after merging main (08dc5f7): the touched tests passed; snapshots:update "No log's verdicts moved" (every group unchanged, no file rewritten); premerge at the final commit (the handback says its result).

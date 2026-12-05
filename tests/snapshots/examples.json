@@ -24,9 +24,9 @@
    "chr_0024_deepfin": 35901.705,
    "chr_0021_whiten": 125786.483
   },
-  "digest": "5df087989fd8",
+  "digest": "04e8061a5248",
   "windows": [
-   "eaa90ec59d17",
+   "87ad013608a7",
    "52c905648a2f"
   ]
  },
@@ -133,15 +133,15 @@
   ]
  },
  "chen-solo.scenario.json": {
-  "total": 214970.901,
+  "total": 214448.666,
   "hits": 39,
   "casts": 20,
   "perOperator": {
-   "chr_0005_chen": 214970.901
+   "chr_0005_chen": 214448.666
   },
-  "digest": "adef074a5040",
+  "digest": "c6cda29814df",
   "windows": [
-   "7d977591c135",
+   "9cd2a02cea6c",
    "3a0c0b1dcbf9"
   ]
  },
@@ -169,9 +169,9 @@
    "chr_0021_whiten": 114899.222,
    "chr_0013_aglina": 82253.666
   },
-  "digest": "472e91413f2a",
+  "digest": "cfd2ad98677d",
   "windows": [
-   "80191358d624",
+   "81f1a49d540b",
    "afbb4e20a54f",
    "c017f474e1ac"
   ]
@@ -225,9 +225,9 @@
    "chr_0021_whiten": 169112.301,
    "chr_0013_aglina": 25268.15
   },
-  "digest": "b2a6073a7ca7",
+  "digest": "f3dce2e1575c",
   "windows": [
-   "4a854a9e6763",
+   "0127abe2cec6",
    "f6c191729abe"
   ]
  },
@@ -338,9 +338,9 @@
   "perOperator": {
    "chr_0015_lifeng": 514160.999
   },
-  "digest": "e25b75cdce69",
+  "digest": "86072a912078",
   "windows": [
-   "70bd68eaab92",
+   "18dec8b9e6f7",
    "a933807e75b6",
    "d0188c73140d"
   ]
@@ -390,16 +390,16 @@
   ]
  },
  "pogranichnik-chen.scenario.json": {
-  "total": 302487.523,
+  "total": 301965.288,
   "hits": 68,
   "casts": 35,
   "perOperator": {
    "chr_0029_pograni": 147482.477,
-   "chr_0005_chen": 155005.046
+   "chr_0005_chen": 154482.811
   },
-  "digest": "66fe8db541e3",
+  "digest": "dd5796a89e58",
   "windows": [
-   "07b80a86e826",
+   "4f3965b07a62",
    "549e32217102",
    "8e7f0c465f14"
   ]
