@@ -54,10 +54,12 @@ describe("Si's talent Haste (Unsoiled Brush)", () => {
     expect(h?.attrs?.map((a) => [a.attr, a.value])).toEqual([[92, expect.closeTo(0.3, 6)]]);
   });
 
-  it("Final Stroke: the Haste comes at its frame 12, where it ends Artful Intent", () => {
+  // Round 45: Final Stroke's switchToBuffConfig casts the inkboom at the press (asSkillCast), beside her action: it
+  // ends Artful Intent at once (the logs' bursts 9–14 frames after her press, scripts/probes/timing/final-stroke.ts).
+  it("Final Stroke: the Haste comes at its press, where its inkboom ends Artful Intent", () => {
     const rotation = [si("normal_skill"), si("normal_skill_1"), si("normal_skill_2")];
     const r = atBurst(rotation, "burst_inksoul");
     const fs = r.whole.casts.find((c) => c.operator === S && c.skill === `${S}_normal_skill_2`)?.frame ?? NaN;
-    expect(r.haste.map((b) => b.appliedAt)).toEqual([fs + 12]);
+    expect(r.haste.map((b) => b.appliedAt)).toEqual([fs]);
   });
 });

@@ -307,6 +307,7 @@ export function readSkillFile(skillId: string): RawSkillFile | null {
     channels,
     specification: ultimateSpecification(skillId, get(j, "skillSpecification", ctx, int), slowdowns.length > 0 && dilations.some((d) => d.type === "UltimateTimeAction")),
     keepsChain: j["dontInterruptCombo"] === true,
+    ...startCdOf(j),
     ...(j["normalSkillSubType"] === 1 ? { subSkill: true as const } : {}),
     ...(basicReach(j) ?? {}),
     slowdowns,
@@ -318,6 +319,12 @@ export function readSkillFile(skillId: string): RawSkillFile | null {
     ...(inputMap.size ? { inputMap: [...inputMap].sort() } : {}),
   };
   return { timing, defaults, statModifiers, spKinds: spKindsOf(j), spSources: spSourcesOf(j), switchCasts: switchCastsOf(j), dilations };
+}
+
+/** castData.startCdFrame (SkillTiming.startCdFrame): the frames from the cast's start to its cooldown's, where nonzero. */
+function startCdOf(j: Record<string, unknown>): { startCdFrame: number } | Record<string, never> {
+  const v = (j["castData"] as { startCdFrame?: unknown } | undefined)?.startCdFrame;
+  return typeof v === "number" && Number.isInteger(v) && v > 0 ? { startCdFrame: v } : {};
 }
 
 /**
