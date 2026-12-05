@@ -34,5 +34,5 @@ Problems:
 - A measure run from an at-commit tree needs the pins fetch, which has no network here: the SlotAnswers A/B ran the
   old measure.ts from a temporary copy in the tree instead (the round-48-tools report point 1 asks for a cli-ab
   `--script`).
-- Snapshots and the scoreboard: see the final snapshots:update at the round's last commit (no log's verdicts moved
-  expected; the handback says).
+- The final snapshots:update after main's merge (B's branch included) changed no file: "No log's verdicts moved",
+  every group unchanged, the scoreboard the same.
