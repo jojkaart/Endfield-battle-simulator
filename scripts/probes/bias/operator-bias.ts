@@ -11,7 +11,8 @@
 //   --workers n     the logs replayed on n worker threads (default 4); run under the lock when many are replayed:
 //                   node scripts/with-lock.ts --name bias node scripts/probes/bias/operator-bias.ts
 //   --fresh         replay every log, measure's kept rows unread
-//   --operator op   only the logs whose team has it, and only its lines (id or name; repeatable)
+//   --operator op   only the logs whose team has it, and only its lines (id or name; repeatable: the logs with any of
+//                   them, each one's lines)
 //   --fights        per operator also each fight's bias (short id, total, per kind), and for a fight beyond ±2% its
 //                   three largest parts by |counted − logged| (ms, event, verdict class, counted, logged; round 46,
 //                   the round-45-bias report point 3: one hit or a kit?)
@@ -138,7 +139,11 @@ if (!isMainThread) {
   let failed = 0;
   if (from) rows = readFileSync(from, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as Row);
   else {
-    const every = devFixtures({ ...(ids.length ? { ids } : {}), ...(operators.length ? { withOperators: operators } : {}) }).filter((f) => f.dir !== "multi").map((f) => f.file);
+    // Several operators: the logs with any of them (round 50, the round-49-mismatched-kits report point 3: devFixtures'
+    // withOperators keeps the logs with every one, and five operators printed none).
+    const every = devFixtures(ids.length ? { ids } : {})
+      .filter((f) => f.dir !== "multi" && (!operators.length || operators.some((op) => f.fx.team.some((b) => b.operator === op))))
+      .map((f) => f.file);
     // Measure's kept rows at this code (its entry answers), the rest replayed.
     const { kept, missing } = args.includes("--fresh") ? { kept: new Map<string, readonly BiasRow[]>(), missing: every } : keptRecords("bias", every, {});
     if (!args.includes("--fresh")) process.stderr.write(`${keptLine("bias", kept.size, every.length)}\n`);

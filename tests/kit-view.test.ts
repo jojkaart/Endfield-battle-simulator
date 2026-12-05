@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { landingFrames } from "@efsim/logs";
-import { kitView } from "../packages/cli/src/commands/kit.ts";
+import { hitTriggerLines, kitView } from "../packages/cli/src/commands/kit.ts";
 import { assumptionsList } from "../packages/cli/src/commands/assumptions.ts";
 import { heldFrames } from "../packages/cli/src/gamedata.ts";
 
@@ -122,5 +122,15 @@ describe("efsim kit: energy (round 44)", () => {
     expect(kitView(data, "Arcane")).toMatch(/^ {2}gloompurge_arcana .*, blocks its owner's energy gain while active \(blocksEnergy\)$/m);
     // A basic attack gives no energy of its own.
     expect(kitView(data, "Si", /attack5$/)).not.toMatch(/ {6}energy:/);
+  });
+
+  // Round 50, the round-49-combo-gates report point 2: an end on Typhoeus's combo hits fired on the Barrage Array's ticks.
+  it("says a `hit` trigger on a skill fires on its entity's ticks (the skill's hit line, and a trigger naming it)", () => {
+    expect(kitView(data, "Typhoeus", /_combo_skill$/)).toMatch(/^ {6}area "Barrage Array tick \(×18\)".*on the world's clock \(an entity's ticks: a `hit` trigger on its skill fires on each\)/m);
+    const kit = data.kits.operators["chr_0034_typhoea"];
+    if (!kit) throw new Error("no Typhoeus kit");
+    const lines = hitTriggerLines({ id: "t", on: { event: "hit", skills: ["chr_0034_typhoea_combo_skill"] }, do: [] } as unknown as Parameters<typeof hitTriggerLines>[0], kit);
+    expect(lines).toEqual([expect.stringMatching(/fires on every hit of chr_0034_typhoea_combo_skill, its entity's ticks too: first_arrow, arrow ×6, area ×18 \(an entity's ticks, on the world's clock\)/)]);
+    expect(hitTriggerLines({ id: "t", on: { event: "cast", skills: ["chr_0034_typhoea_combo_skill"] }, do: [] } as unknown as Parameters<typeof hitTriggerLines>[0], kit)).toEqual([]);
   });
 });

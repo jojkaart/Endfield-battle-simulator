@@ -52,6 +52,15 @@ both commits, before the measured number is read: `node scripts/cli-ab.ts
 point 3: round 31's merged dive action moved a tick, and which of two paths
 moved it was left "not traced").
 
+**A `hit` trigger on a skill fires on its entities' hits too.** A hit's
+skill is its cast's, whatever dealt it: `{"event": "hit", "skills": [...]}`
+fires on each tick of a field or entity the skill makes (`efsim kit
+<operator>` marks such a hit "an entity's ticks"). Round 49 put the end of
+Typhoeus's max-Signs window on her combo skills' hits and closed it on the
+Barrage Array's 18 ticks; once per cast is a `cast` trigger with a `delay`
+(the frame of the hit it stands for). Round 50, the round-49-combo-gates
+report point 2.
+
 ## Equipment is generic
 
 Any weapon or gear set can be put on any operator (owner, 2026-10-18), and

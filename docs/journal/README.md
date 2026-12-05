@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-05: Round 50 agent B: views, records and data readers](2026-12-05-13-round-50-agent-b-views-records-and-data-readers.md)
 - [2026-12-05: Round 49 held-back fixes: a finisher as control evidence, Rossi's perfect path after the ring](2026-12-05-12-round-49-held-back-fixes-a-finisher-as-control-evidence.md)
 - [2026-12-05: Round 49: missed hits out of the fight totals](2026-12-05-11-round-49-missed-hits-out-of-the-fight-totals.md)
 - [2026-12-05: Round 49: statuses and stacks, the Vulnerable count right, Last Rite's combo energy after its hits, Arcane's lasers by kind](2026-12-05-10-round-49-statuses-and-stacks-the-vulnerable-count-right-last.md)

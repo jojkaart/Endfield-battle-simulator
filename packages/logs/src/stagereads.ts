@@ -14,7 +14,7 @@
 // Every other key is NOT READ: a stage round first (`efsim gamedata enemy <fixture>`), before any hit is read. A key a
 // reader takes by its value is matched to six places (the table's Float32 as loaded). Nothing here moves a verdict.
 
-import { readTable } from "@efsim/data";
+import { inDataVersion, readTableCached } from "@efsim/data";
 import type { EnemyData, GameData } from "@efsim/engine";
 
 /** One paramList key of a stage, with the reader that models it (null: none). */
@@ -39,11 +39,14 @@ export function stageParamList(row: unknown): Map<string, number> {
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 
 /**
- * Each paramList key of `stage` (DungeonTable, the newest version's table) with the reader that models it for a fight
- * against `enemy` there, or null (no stage row: no keys). The readers are read from what they compiled into `data`.
+ * Each paramList key of `stage` (DungeonTable of `data`'s own game version: inDataVersion, the newest for a GameData
+ * built by hand) with the reader that models it for a fight against `enemy` there, or null (no stage row: no keys).
+ * The readers are read from what they compiled into `data`. Round 50 (the round-49-categories report point 1): the
+ * newest table beside 1.6's data called Tower 19's shieldstack unread (1.7's 3 against 1.6's compiled 5 stacks; 1.6's
+ * own table says 5).
  */
 export function stageParamReads(data: GameData, stage: string, enemy: string): StageParamRead[] {
-  const dungeons = readTable("rmxlinux", "DungeonTable") as Json;
+  const dungeons = inDataVersion(data, () => readTableCached("rmxlinux", "DungeonTable")) as Json;
   const params = stageParamList(dungeons[stage]);
   const e: EnemyData | undefined = data.enemies[enemy];
   const sp = data.stageSp?.[stage];

@@ -89,6 +89,19 @@ describe("measure's view records", () => {
     expect(keptLine("gates", 2, 3, "85b8119")).toMatch(/at 85b8119's code \(--kept-from\), 2 of 3 logs; 1 left out, .*--at 85b8119.*; nothing replayed$/);
   });
 
+  // Round 50 (the round-48-views-and-records report point 3): `zmdlogs list --costs`, a unit test's cheap fixture.
+  it("give a log's replay seconds from the first code that kept its entry answer (keptReplaySeconds), a hold-out refused", () => {
+    const answers = (kept: Record<string, number>): AnswerCache => ({ stats: { hits: 0, writes: 0 }, has: () => false, put: () => undefined, get: (job) => (job.what === "entry" && job.key in kept ? { seconds: kept[job.key] } : undefined) });
+    const f = (k: string) => join(ROOT, "fixtures", k);
+    const caches = [["this tree", answers({ "pending/zmdlogs-aaaa.json": 2.5 })], ["HEAD", undefined], ["main", answers({ "pending/zmdlogs-aaaa.json": 9, "zmdlogs-bbbb.json": 6 })]] as const;
+    const costs = logs.keptReplaySeconds([f("pending/zmdlogs-aaaa.json"), f("zmdlogs-bbbb.json"), f("zmdlogs-cccc.json")], {}, { caches });
+    expect([...costs]).toEqual([
+      [f("pending/zmdlogs-aaaa.json"), { seconds: 2.5, at: "this tree" }],
+      [f("zmdlogs-bbbb.json"), { seconds: 6, at: "main" }],
+    ]);
+    expect(() => logs.keptReplaySeconds([f("holdout/zmdlogs-feedfacecafe.json")], {}, { caches })).toThrow(/^replay costs: a hold-out log asked for/);
+  });
+
   // Round 46 (the round-45-time-gates report point 1): another commit's kept records, keyed from git alone the way a
   // measure --at <ref> keyed them (the commit's code key and its fixtures' content).
   it("are read at another commit's code with `from` (its code key and its fixtures' blobs)", () => {

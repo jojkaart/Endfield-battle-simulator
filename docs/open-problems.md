@@ -741,7 +741,10 @@ Fixed for the log check: the opening's landings deal 0 and the shield's 20 SP co
 (`EnemyData.openingShield` from the born buff, stageRules.ts loadOpeningShields: Gloomwald's Rage 5 stacks, Tower 19's
 showhp_tower019 3 (its `shieldstack 3` now read), Hard 32's showhp_hdg032 4; 9c0b +0.7 → +0.2%, b657 +0.4 → +0.3% (its SP shortfall 32 → 12);
 9847, db87 and 1cd1 0.1–0.4% more under, the replay-only openers having offset their errors) —
-docs/journal/2026-12-03-12-round-38-stages-recorded-bursts-valued-as-counted-the.md.
+docs/journal/2026-12-03-12-round-38-stages-recorded-bursts-valued-as-counted-the.md. Tower 19's stacks are
+the game version's: 1.6's DungeonTable says shieldstack 5 and 1.6's compiled shield holds 5 (the four 1.6 fights
+489c, 9847, 9c0b, db87), 1.7's says 3 and holds 3; round 49's "1.6 replays 5 where the game had 3" was stagereads.ts
+pairing the newest table with 1.6's data, fixed in friction round 50 (the round-49-categories report point 1).
 
 **The rule (BuffData buff_eny_0127*, fetched for round 38 in 60404b2):** the count buff (buff_eny_0127_bigents_numshield, _numshield via
 showhp_tower019, _numshield_hdg032) creates buff_common_eny_numshield (−9999 in the product zone: every hit deals 0)

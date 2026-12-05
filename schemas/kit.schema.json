@@ -359,7 +359,7 @@
                       "type": "string"
                     },
                     "minItems": 1,
-                    "description": "Only hits of these skill IDs (any operator's)."
+                    "description": "Only hits of these skill IDs (any operator's): every hit dealt under the skill's cast, its entities' and fields' ticks too (a hit on the world's clock, which `efsim kit` flags: Typhoeus's Barrage Array, 18 ticks of her combo skill). Once per cast: a `cast` trigger with a `delay` (round 50, the round-49-combo-gates report point 2)."
                   },
                   "decorations": {
                     "type": "array",

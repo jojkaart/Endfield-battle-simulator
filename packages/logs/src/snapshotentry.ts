@@ -163,6 +163,12 @@ export interface SnapshotEntry {
   readonly shares: TotalsShares;
   /** The totals' one-sided landings (TotalsComparison.oneSided: `zmdlogs totals --all --json`), not in the snapshots. */
   readonly oneSided: TotalsComparison["oneSided"];
+  /**
+   * The totals' damage-only leave-outs (TotalsComparison.leftOut: reason, landings, damage), a describing field, not in
+   * the snapshots: measure's worker reads it (scripts/measure-jobs/entry.ts leftOutOf) instead of a second
+   * engineReport (round 50, the round-49-missed-hits report point 2).
+   */
+  readonly leftOut: TotalsComparison["leftOut"];
   /** What it was computed from, for tests that check more of the same log. */
   readonly replay: LogBuffReplay;
   readonly byHit: EngineHits;
@@ -201,5 +207,5 @@ export function snapshotEntry(raw: GameData, fx: LogFixture, opts: Pick<ReplayOp
   );
   const totals = { ...report.errors, [SHARE_KEYS.matched]: r1(shares.matched), [SHARE_KEYS.replayOnly]: r1(shares.replayOnly), [SHARE_KEYS.logOnly]: r1(shares.logOnly), ...operatorShares, ...own, ...bias, ...otherHits, ...(stageFight(fx) !== null ? { [STAGE_KEY]: 1 } : {}), ...(fx.severalTargets ? { [SEVERAL_TARGETS_KEY]: 1 } : {}), ...spShortKeys(replay.replay.spTopUps), ...energyShortKeys(replay.replay.ultimates ?? []) };
   if (fightCategory(raw, fx).category === "stage") Object.assign(totals, { [STAGE_CATEGORY_KEY]: 1 }); // round 49: the scoreboard's kit and stage rows
-  return { entry: { ...counts, [SNAPSHOT_TOTALS_KEY]: totals }, counts, totals, shares, oneSided: report.totals.oneSided, replay, byHit, verdicts };
+  return { entry: { ...counts, [SNAPSHOT_TOTALS_KEY]: totals }, counts, totals, shares, oneSided: report.totals.oneSided, leftOut: report.totals.leftOut, replay, byHit, verdicts };
 }
