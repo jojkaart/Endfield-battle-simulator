@@ -264,12 +264,4 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   events): the Si boss's level answer (SP set to its start) at the boss's return instead of the frame after its life's
   end; no verdict moved, SP short development 4 / 4 / 65 → 7 / 9 / 250 (3f78, 4a64, a9d7), earlier +2 logs (3aa6,
   d774), hold-out level: the team's presses inside the stretch put the cutscene's exit early.
-- [2026-12-05-rossi-perfect-before-ring-held-back.diff](2026-12-05-rossi-perfect-before-ring-held-back.diff) (held
-  back for the lead: logcasts.ts was outside round 49's statuses agent's files): Rossi's sequence 2 isn't placed on
-  its perfect path before sequence 1's ring (frame 52, the qte_ring trigger the kit jump reads); 4a64's 57.55 s Lift
-  then gives no extra Vulnerable, and Gilberta's 65.55 s field reads 3 stacks as listed; development 2 better, 0
-  worse, hold-outs 1 better, 0 worse.
-- [2026-12-05-control-finisher-held-back.diff](2026-12-05-control-finisher-held-back.diff) (held back for the lead:
-  castassembly.ts was outside round 49's statuses agent's files): a finisher's hit shows its operator controlled
-  (controlSwaps), Staggered or not; b6aa's and c627's Cluster Strike lasers after a teammate's finisher then pair;
-  development and earlier 2 better, hold-outs 3 better, 0 worse.
+

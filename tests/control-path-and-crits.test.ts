@@ -55,6 +55,26 @@ describe("totals-crits", () => {
   });
 });
 
+// Round 49: a finisher (skillSpecification 8) is the controlled operator's, Staggered or not (castassembly.ts
+// controlSwaps; scripts/probes/arcane/finisher-control.ts: 99 development finishers, none within 2 s of another
+// operator's). c627's Tangtang finisher at 61.56 s comes inside a Stagger after the last basic hit with Stagger
+// (Xaihi's); the game fired Arcane's controlled-only Finisher-path Cluster Strike, its four lasers 0.36–0.71 s after.
+describe("control from a finisher", () => {
+  it("makes Tangtang controlled at c627's 61.56 s finisher and lands Arcane's four lasers after it", () => {
+    const fx = fixture("c627");
+    const span = controlSpans(data, fx).find((s) => s.evidence?.t === 61560);
+    expect(span?.operator).toBe("chr_0027_tangtang");
+    expect(span?.evidence?.finisher).toBe(true);
+    const { replay } = logBuffReplay(data, fx);
+    const lasers = fx.hits.filter((h) => h.event === "chr_0032_lizhiyan_ultimate_skill_laser" && h.t > 61500 && h.t < 62300);
+    expect(lasers.map((h) => h.t)).toEqual([61916, 62018, 62142, 62267]);
+    expect(lasers.map((h) => {
+      const l = replay.landing(h);
+      return "unknown" in l ? null : l.hitId;
+    })).toEqual(["laser", "laser", "laser", "laser"]);
+  });
+});
+
 // Round 31: control shown by a controlled-only Final Strike trigger's landing (castassembly.ts controlSwaps). 94e2 logs
 // no Stagger (Ruan Yi's guard) and all four operators attack on their own: Last Rite's Mirage at 24.05 s (`_phantom`,
 // another holder's) shows Arcane's attack 5 at 23.73 s controlled; the Mirage fires in the replay and lands its two hits.

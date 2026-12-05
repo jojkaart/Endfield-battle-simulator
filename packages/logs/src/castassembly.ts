@@ -1017,8 +1017,8 @@ const TRIGGER_EVIDENCE_MS = (4 * 1000) / FPS;
  * start of the second one's run of basic casts (RUN_GAP_MS apart) that ends with it. Null when no hit names anyone (the
  * replay then makes each basic cast's operator the controlled one, as before).
  */
-export function controlledFromLog(placement: Placement, casts: readonly ReplayedCast[], kits: readonly OperatorKit[] = []): { readonly first: string; readonly casts: ReplayedCast[] } | null {
-  const c = controlSwaps(placement, casts, kits);
+export function controlledFromLog(placement: Placement, casts: readonly ReplayedCast[], kits: readonly OperatorKit[] = [], data?: GameData): { readonly first: string; readonly casts: ReplayedCast[] } | null {
+  const c = controlSwaps(placement, casts, kits, data);
   if (!c) return null;
   const controlledAt = (t: number) => c.swaps.filter((x) => x.at <= t).at(-1)?.operator ?? c.first;
   return { first: c.first, casts: casts.map((x) => (x.kind === "basic" && x.operator !== controlledAt(x.start) ? { ...x, teammate: true as const } : x)) };
@@ -1039,8 +1039,14 @@ export function controlledFromLog(placement: Placement, casts: readonly Replayed
  * and Arcane's Gloompurger lasers (ultimate_skill_laser, held by stops) land off their firing's frame; read beside the
  * Stagger evidence, they named Kay (2ca3fd1b7041 31.99 s), Ardelia (5082ceaffad1 50.30 s) and Arcane (f4d7fbdda14a
  * 43.18 s) against it, four logs worse (round 31's first measure).
+ *
+ * A finisher (skillSpecification 8, with `data`) is the controlled operator's too, Staggered or not: of the 99 in the
+ * development logs at round 49 none comes within 2 s of another operator's, and the 3 the Stagger evidence calls a
+ * teammate's come after its last basic hit with Stagger, inside a Stagger (none shows anyone then). Two of them fired
+ * Arcane's controlled-only Cluster Strike (Finisher path, its lasers 0.36–0.42 s after): b6aa15281db4 Si's at 46.63 s
+ * and c627 Tangtang's at 61.56 s, where the spans had Xaihi and Arcane controlled and the replay fired none.
  */
-export function controlSwaps(placement: Placement, casts: readonly ReplayedCast[], kits: readonly OperatorKit[] = []): { readonly first: string; readonly firstEvidence: ControlEvidence; readonly swaps: readonly { readonly at: number; readonly operator: string; readonly evidence: ControlEvidence }[] } | null {
+export function controlSwaps(placement: Placement, casts: readonly ReplayedCast[], kits: readonly OperatorKit[] = [], data?: GameData): { readonly first: string; readonly firstEvidence: ControlEvidence; readonly swaps: readonly { readonly at: number; readonly operator: string; readonly evidence: ControlEvidence }[] } | null {
   const ofCast = (c: LoggedCast) => casts.find((d) => d.operator === c.operator && d.skillId === c.skillId && Math.abs(d.start - c.start) <= mergeMs(placement, c.skillId));
   const byStagger = [...placement.hits]
     .filter(([h, p]) => h.poise !== undefined && p.cast.kind === "basic" && p.hits.some((k) => k.poise !== undefined && k.poiseControlledOnly))
@@ -1061,10 +1067,21 @@ export function controlSwaps(placement: Placement, casts: readonly ReplayedCast[
     const cast = best && ofCast(best[1].cast);
     return best && cast ? [{ t: best[0].t, operator: best[0].operator, cast, event: best[0].event, by: h.event }] : [];
   });
-  const shown = [...byStagger, ...byTrigger.filter((e) => !byStagger.some((s) => s.t === e.t && s.operator === e.operator))].sort((a, b) => a.t - b.t);
+  // Each finisher cast's first logged hit (split:finisher-control).
+  const finishers = new Map<LoggedCast, (typeof byStagger)[number]>();
+  if (data) {
+    for (const [h, p] of placement.hits) {
+      if (p.cast.kind !== "basic" || data.skills[p.cast.skillId]?.timing?.specification !== 8) continue;
+      const cast = ofCast(p.cast);
+      const prev = finishers.get(p.cast);
+      if (cast && (!prev || h.t < prev.t)) finishers.set(p.cast, { t: h.t, operator: h.operator, cast, event: h.event, by: undefined });
+    }
+  }
+  const byFinisher = [...finishers.values()].filter((e) => !byStagger.some((s) => s.cast === e.cast));
+  const shown = [...byStagger, ...byFinisher, ...byTrigger.filter((e) => ![...byStagger, ...byFinisher].some((s) => s.t === e.t && s.operator === e.operator))].sort((a, b) => a.t - b.t);
   const first = shown[0];
   if (!first) return null;
-  const evidence = (e: (typeof shown)[number]): ControlEvidence => ({ t: e.t, event: e.event, ...(e.by ? { by: e.by } : {}) });
+  const evidence = (e: (typeof shown)[number]): ControlEvidence => ({ t: e.t, event: e.event, ...(e.by ? { by: e.by } : {}), ...(byFinisher.includes(e) ? { finisher: true as const } : {}) });
   const swaps: { at: number; operator: string; evidence: ControlEvidence }[] = [];
   for (const [i, e] of shown.entries()) {
     const prev = shown[i - 1];
@@ -1082,6 +1099,8 @@ export interface ControlEvidence {
   readonly t: number;
   readonly event: string;
   readonly by?: string;
+  /** A finisher's hit (controlSwaps: only the controlled operator's), Staggered or not. */
+  readonly finisher?: true;
 }
 
 /** What the replay made of one of the log's cast events (loggedCastFates; `zmdlogs replay`'s EVENT lines). */

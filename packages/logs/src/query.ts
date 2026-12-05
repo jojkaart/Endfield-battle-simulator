@@ -570,7 +570,7 @@ export interface ControlSpan {
   readonly from: number;
   readonly to: number | null;
   /** The logged basic hit with Stagger (controlled-only) that names the operator, and its event key; or a Final Strike a controlled-only trigger's logged landing shows (`by`: its key). */
-  readonly evidence: { readonly t: number; readonly event: string; readonly by?: string } | null;
+  readonly evidence: { readonly t: number; readonly event: string; readonly by?: string; readonly finisher?: true } | null;
 }
 
 /**
@@ -584,7 +584,7 @@ export function controlSpans(data: GameData, fx: LogFixture, placement: Placemen
     const k = effectiveKit(data, b);
     return k ? [k] : [];
   });
-  const c = controlSwaps(placement, assembleCasts(data, fx, placement, kits), kits);
+  const c = controlSwaps(placement, assembleCasts(data, fx, placement, kits), kits, data);
   if (!c) return [];
   const points = [{ at: -Infinity, operator: c.first, evidence: c.firstEvidence }, ...c.swaps];
   return points.map((p, i) => ({ operator: p.operator, from: Number.isFinite(p.at) ? p.at : 0, to: points[i + 1]?.at ?? null, evidence: p.evidence }));
@@ -608,7 +608,7 @@ export function controlView(data: GameData, fx: LogFixture, opts: { readonly ope
   const placement = placeHits(data, fx);
   const spans = controlSpans(data, fx, placement);
   const at = (t: number) => spans.find((x) => x.from <= t && (x.to === null || t < x.to))?.operator;
-  const lines: { t: number; text: string }[] = spans.map((x) => ({ t: x.from, text: `CONTROL ${operatorLabel(data, x.operator)} ${s(x.from)}–${x.to === null ? "end" : s(x.to)}${x.evidence ? ` (shown by ${shortSkill(x.evidence.event)} ${x.evidence.by ? `firing ${shortSkill(x.evidence.by)}` : "with Stagger"} at ${s(x.evidence.t)})` : ""}` }));
+  const lines: { t: number; text: string }[] = spans.map((x) => ({ t: x.from, text: `CONTROL ${operatorLabel(data, x.operator)} ${s(x.from)}–${x.to === null ? "end" : s(x.to)}${x.evidence ? ` (shown by ${shortSkill(x.evidence.event)} ${x.evidence.by ? `firing ${shortSkill(x.evidence.by)}` : x.evidence.finisher ? "a finisher" : "with Stagger"} at ${s(x.evidence.t)})` : ""}` }));
   for (const i of loggedSkillInstances(data, fx, { placement })) {
     if (opts.operators?.length && !opts.operators.includes(i.operator)) continue;
     const who = at(i.start);

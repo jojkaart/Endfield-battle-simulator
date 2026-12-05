@@ -2241,7 +2241,8 @@ function jumpedFirst(data: GameData, g: Group, h: LogHit, s: readonly Slot[], pr
   const opens = Math.min(...windows.map((w) => w.from));
   const allowed = (start: number) => start >= prev.start && worldMs(prev.start, start, held) >= msOf(opens) - ON_TIME_MS;
   const skipStart = h.t - msOf(head.frame);
-  if (allowed(skipStart)) return null;
+  const skipFrom = skipNeeds(data, h.operator, g.skillId, timing, head, prev.skillId);
+  if (allowed(skipStart) && worldMs(prev.start, skipStart, held) >= msOf(skipFrom) - ON_TIME_MS) return null;
   for (const j of timing.jumps) {
     if (!j.conditional || !head.hits.every((x) => (x.frames ?? []).length > 0 && (x.frames ?? []).every((f) => f >= j.at && f < j.to))) continue;
     for (const x of head.hits) {
@@ -2284,7 +2285,36 @@ function pathAlternatives(data: GameData, g: Group, h: LogHit, s: readonly Slot[
   }
   if (!out.length) return [];
   const skipStart = h.t - msOf(head.frame);
-  return [{ jump: null, hitId: head.hits.map((x) => x.id).join("+"), frame: head.frame, start: skipStart, allowed: allowed(skipStart) }, ...out];
+  const skipFrom = skipNeeds(data, h.operator, g.skillId, timing, head, prev.skillId);
+  return [{ jump: null, hitId: head.hits.map((x) => x.id).join("+"), frame: head.frame, start: skipStart, allowed: allowed(skipStart) && worldMs(prev.start, skipStart, held) >= msOf(skipFrom) - ON_TIME_MS }, ...out];
+}
+
+/**
+ * The frames after the operator's previous cast (`prevSkill`) before which a cast of `skillId` can't stay off a
+ * conditional jump whose skipped part holds slot 0's hits: the kit jump's condition is `not buffActive B`, and B comes
+ * from the operator's own trigger on `prevSkill`'s cast with a delay (Rossi's perfect-timing ring: sequence 1's frame
+ * 52, the qte_ring trigger). Before it the buff can't be on, so the kit's own condition takes the jump: the no-jump
+ * path isn't the cast's (4a64e58e75ad 57.55 s: the perfect hit's start 56.59 s, 0.46 s before the ring, had given
+ * the Lift an extra Vulnerable stack the log's 65.55 s Susceptibility doesn't count). 0 where nothing so gates it.
+ */
+function skipNeeds(data: GameData, operator: string, skillId: string, timing: SkillTiming, head: Slot, prevSkill: string): number {
+  const kit = data.kits.operators[operator];
+  const skill = kit?.skills.find((k) => k.skillId === skillId);
+  if (!kit || !skill?.jumps) return 0;
+  let from = 0;
+  for (const j of timing.jumps) {
+    if (!j.conditional || !head.hits.every((x) => (x.frames ?? []).length > 0 && (x.frames ?? []).every((f) => f >= j.at && f < j.to))) continue;
+    const cond = skill.jumps.find((k) => k.at === j.at && (k.to === undefined || k.to === j.to))?.if;
+    const off = cond && "not" in cond ? (cond.not as Predicate) : undefined;
+    const buff = off && "buffActive" in off ? (off as { readonly buffActive: string }).buffActive : undefined;
+    if (!buff) continue;
+    for (const t of kit.triggers) {
+      if (t.on.event !== "cast" || !(t.on.skills ?? []).includes(prevSkill) || (t.by !== undefined && t.by !== "self")) continue;
+      if (!allActions(t.do).some((d) => d.kind === "buff" && d.buff === buff)) continue;
+      from = Math.max(from, t.delay ?? 0);
+    }
+  }
+  return from;
 }
 
 /** Casts of one skill placed from different keys this close are one cast. */
