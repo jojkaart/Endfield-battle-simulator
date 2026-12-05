@@ -15,7 +15,7 @@ import { kitSkill, panelAt, skillCosts } from "./context.ts";
 import { pathSlowdowns, slowDown } from "./clock.ts";
 import { engineReading } from "../assumptions.ts";
 import { castCooldowns, gainEnergy, rebaseCooldowns, skillSpGain, spAt, spCostAt, spGrantOf } from "./resources.ts";
-import { chainAfter, windowKey } from "./timing.ts";
+import { besideAt, chainAfter, windowKey } from "./timing.ts";
 import { situationAt } from "./situation.ts";
 import { cancelCast, jumpCast, ofCast, ofKind, schedule } from "./schedule.ts";
 import { teammateStart } from "./teammates.ts";
@@ -241,7 +241,7 @@ function keptJumps(st: TimelineState, operator: string, index: number): Timeline
 export function castSkill(ctx: TimelineContext, advanced: TimelineState, operator: string, skillId: string, frame: number, followUp: boolean, keepPrevious: boolean | "uncast" = false, _opts: CastSkillOptions = {}): { state: TimelineState; events: BattleEvent[]; origin: Origin } {
   const skill = kitSkill(ctx, operator, skillId);
   // Starting a skill ends the operator's current one, unless it runs beside it (KitSkill.beside).
-  const beside = skill.beside !== undefined && decide(skill.beside, evalContext(ctx.data, ctx.builds.get(operator) as Build, panelAt(ctx, operator, frame), skillId, situationAt(ctx, operator, advanced, frame)));
+  const beside = besideAt(ctx, skill, operator, advanced, frame);
   // "uncast": keep what's to come but the follow-up casts its delayed actions make (the timeline the new cast replaces).
   const keep = keepPrevious === "uncast" ? (x: Scheduled) => !(x.kind === "action" && castsSkill(ctx, x.owner, x.trigger)) : keepPrevious;
   const ended = beside ? { state: advanced, events: [] } : endCurrentSkill(advanced, operator, frame, keep);

@@ -576,10 +576,8 @@
       "available": {
         "buffActive": "inksoul"
       },
-      "beside": {
-        "potentialAtLeast": 0
-      },
-      "note": "Battle Skill Move 3: 0 SP, no damage of its own; ends Artful Intent (trigger final_stroke), whose burst then comes through the Inksoul. Not in CharGrowthTable's skillGroupMap; the battle group comes from normal_skill_check's ChangeSkillAction. Always cast beside her current action, playing no timeline (round 45): SkillData switchToBuffConfig asSkillCast with buff_chr_0036_jsspsi_xianjing_inkboom and a condition that always holds (CheckEntityNum on herself, minNum 1; its CompareFloat on EntityBB_issoulfinish is disabled; the kit's `beside` is a predicate that always holds, potential 0 or more, as a cast the log check's replay forces without the Inksoul is beside too), so the press creates the inkboom and her action, lock and chain go on (its own exclusive frame 45 and its window 9–38, which lists no skill, are never read). The logs (scripts/probes/timing/final-stroke.ts): of the 39 development Inksoul bursts with a battle-button event of hers in the 2.5 s before, 9 come 9–14 frames after it (13 in 4), the other 30 23–71 frames after (an earlier press or a hitless battle-button event); and she starts basic attacks and battle skills 3–39 frames after the timeline's start.",
+      "beside": true,
+      "note": "Battle Skill Move 3: 0 SP, no damage of its own; ends Artful Intent (trigger final_stroke), whose burst then comes through the Inksoul. Not in CharGrowthTable's skillGroupMap; the battle group comes from normal_skill_check's ChangeSkillAction. Always cast beside her current action, playing no timeline (round 45): SkillData switchToBuffConfig asSkillCast with buff_chr_0036_jsspsi_xianjing_inkboom and a condition that always holds (CheckEntityNum on herself, minNum 1; its CompareFloat on EntityBB_issoulfinish is disabled; the kit's `beside` is `true`, round 46, so a cast the log check's replay forces without the Inksoul is beside too), so the press creates the inkboom and her action, lock and chain go on (its own exclusive frame 45 and its window 9–38, which lists no skill, are never read). The logs (scripts/probes/timing/final-stroke.ts): of the 39 development Inksoul bursts with a battle-button event of hers in the 2.5 s before, 9 come 9–14 frames after it (13 in 4), the other 30 23–71 frames after (an earlier press or a hitless battle-button event); and she starts basic attacks and battle skills 3–39 frames after the timeline's start.",
       "hits": []
     },
     {

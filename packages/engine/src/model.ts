@@ -1210,9 +1210,12 @@ export interface KitSkill {
    * When this holds at the cast, the skill runs beside the operator's
    * current action instead of ending it (SkillData switchToBuffConfig with
    * asSkillCast: Liino's combo during Cosmovoice): the current skill keeps
-   * its hits, lock and chain.
+   * its hits, lock and chain. `true`: always (a switchToBuffConfig whose
+   * condition always holds: Si's Final Stroke; round 46, the
+   * round-45-time-gates report point 2: a predicate had no constant, and a
+   * guess at one left a forced cast on her timeline). Read through besideAt.
    */
-  readonly beside?: Predicate;
+  readonly beside?: Predicate | true;
   /** A basic-attack chain step (attack2…): castable only while the chain points at it (the previous step's window lists it). The loader sets it from the data. */
   readonly chainStep?: boolean;
   /** Skills of one group share a cooldown: casting one puts every member on its own cooldown (Typhoeus's two combos). */

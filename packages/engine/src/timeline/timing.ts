@@ -150,6 +150,13 @@ function actionGate(ctx: TimelineContext, st: TimelineState, operator: string, s
   return { frame };
 }
 
+/** Whether a skill cast at `frame` runs beside its operator's current action (KitSkill.beside: `true` always, a predicate by the state). */
+export function besideAt(ctx: TimelineContext, skill: Pick<KitSkill, "beside" | "skillId">, operator: string, st: TimelineState, frame: number): boolean {
+  if (skill.beside === undefined) return false;
+  if (skill.beside === true) return true;
+  return decide(skill.beside, evalContext(ctx.data, ctx.builds.get(operator) as Build, panelAt(ctx, operator, frame), skill.skillId, situationAt(ctx, operator, st, frame)));
+}
+
 /**
  * The chain's next step after a cast: a basic attack's window that lists a basic attack; kept for a moment by skills
  * that don't interrupt the chain, cleared by others. `openWindows`: its conditional windows open at this cast (Acting.windows).
@@ -531,7 +538,7 @@ function gatesFrom(ctx: TimelineContext, state: TimelineState, action: RotationA
   }
   // Without a time, an action waits for the current skill's own hits (interrupting would cancel them); with one, it may
   // interrupt. A skill that runs beside the current one cancels nothing, so it doesn't wait.
-  const beside = ((s) => s.beside !== undefined && decide(s.beside, evalContext(ctx.data, ctx.builds.get(action.operator) as Build, panelAt(ctx, action.operator, frame), s.skillId, situationAt(ctx, action.operator, state, frame))))(kitSkill(ctx, action.operator, action.skill));
+  const beside = besideAt(ctx, kitSkill(ctx, action.operator, action.skill), action.operator, state, frame);
   if (action.at === undefined && !beside) frame = Math.max(frame, ownHitsLanded(state, action.operator));
   // What the basic-attack input is at the start (a buff that maps it: KitBuff.basicAttack), judged again where the start moves.
   const mappedAt = (f: number) => {
