@@ -216,8 +216,9 @@ regenerates), and `npm run
 lint:changed` (ESLint on the files changed since `main`, seconds, and the
 assumption registries' tests when a registry changed, holdout-blindness
 for a change to accuracy.ts, measure.ts or identity.ts,
-landing-value-readers for an added `.exact` line, the WORKER_BLOB check
-for a measure-worker.ts change, the fakeReplay tests
+landing-value-readers for an added `.exact` line, the WORKER_FILES check
+for a change to a worker module (scripts/measure-worker.ts,
+scripts/measure-jobs/), the fakeReplay tests
 and the typecheck when BuffReplay or tests/helpers/replay.ts changed, and
 a changed kit file's game buffs whose applying hits or triggers changed
 (scripts/kit-appliers.ts: the log check reads a game buff's appliers, so
@@ -274,16 +275,23 @@ run keeps its code, a later fix means stopping it and queueing again):
 `npm run measure [-- --with <op>]`
 (about a minute for every log, writes only `scratch/measure/`; a
 measure of at most three logs named with `--logs` runs at once, outside
-the test lock; a measure whose answers are kept (scripts/answer-cache.ts:
-by code, fixture, readings and job, every worktree's; a change to
-scripts/measure-worker.ts: tests/answer-cache.test.ts says whether to
-bump scripts/measure-format.ts ANSWER_FORMAT (an answer computed
-differently) or not (a new describing extra); `node scripts/answer-cache.ts
---worker-blob --write` sets WORKER_BLOB, the bump left to you) skips the lock too,
+the test lock; a measure whose answers are kept (scripts/answer-cache.ts,
+packages/logs answercache.ts: by code, fixture, readings and job, every
+worktree's; a change to a worker module (scripts/measure-worker.ts, a
+job kind's scripts/measure-jobs/<kind>.ts): tests/answer-cache.test.ts
+says whether to bump ANSWER_FORMAT (an answer computed differently) or
+the kinds' JOB_FORMATS that module decides, or neither (a new describing
+extra); scripts/measure-format.ts WORKER_FILES, `node
+scripts/answer-cache.ts --worker-blob --write` sets the blobs, the bump
+left to you) skips the lock too,
 and a base measured before costs nothing (`--fresh` measures again); a
 `--variant-patch` of kit files only replays the logs with that kit, and a
 `--variant` of readings alone only the logs whose plain run read one of
-them (a reading never read runs the same replay); `--enemy <id>`
+them (a reading never read runs the same replay); a plain `--base` run
+of a change to kit files only measures the code on its kits'
+development logs and every hold-out, the base's entries for the rest
+(`--no-kit-reach`: every log); queued, a measure says its own work and
+minutes first; `--enemy <id>`
 measures the logs against an enemy (a stage or enemy change's first
 answer; a long queue names it for a diff naming enemy ids); `--at
 <ref>` / `--base <ref>` for other commits' code, `--assume <id>=<r>` for
@@ -381,7 +389,11 @@ grant's source, each spend; TOPUP: a cast the replay's SP couldn't pay;
 SP), `resources <fixture…|--all>` (per caster the TOPUP casts and SP;
 per operator each later ultimate's bar against its cost: the short
 presses, and the least ratio of bar plus lost energy over cost, a
-gain's upper bound; `--json` a record per fight;
+gain's upper bound; `--json` a record per fight; `--by-stage`: each
+operator's first ultimate by stage kind and stage, short at a start at
+0, the start the stage gives; `--kept-from <ref>` here and in `gates`:
+that commit's kept records, nothing replayed, no lock, after `npm run
+measure -- --at <ref>`;
 `scripts/probes/resources/ultimates.ts` one log's detail; this view,
 `gates` and the bias probe read a log's record from measure's answers
 at this code and readings, no replay: after `npm run measure`, `--all`
