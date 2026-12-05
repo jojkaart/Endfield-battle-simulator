@@ -46,3 +46,9 @@ window, Kay's early combos), on worktree-agent-a4bf58b8203b7f521 from 19e74c0.
 - `scripts/edit.ts` batches for the docs and tests; `cli-ab.ts <base> -- zmdlogs cooldowns …` for a before/after of
   one view in one call; measure's "Time gates" line showed the Final Stroke change's gate effect (battle early 24 → 18)
   without a separate run.
+
+## Outcome (round 46)
+
+- 1 (The gate rows from measure's answers are gone after any code change): done (9863980): `zmdlogs gates` and `zmdlogs resources` take `--kept-from <ref>` (measuredrecords.ts keptRecords' `from`: that commit's code key from git and its fixtures' content), nothing replayed, no test lock, the logs it lacks left out and counted; scripts/measured-records.ts takes it too.
+- 2 (KitSkill.beside has no "always"): done (9d69962): agent B; KitSkill.beside is `Predicate | true` (timing.ts besideAt for both readers); Si's kit says `true`; `efsim kit` prints "beside the running cast always".
+- 3 (`zmdlogs cooldowns` doesn't name the cast that set the ready frame): done (66cab5a, ade9535): agent B; cooldownsview.ts cooldownSetters names the step that set a ready frame ("last set by …", or "holds only"), and a COOLDOWN line names the same setter; 6a02's teammates' slow-downs moving others' combo ready frames went on the new backlog's accuracy list.

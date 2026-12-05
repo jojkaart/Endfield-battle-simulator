@@ -69,3 +69,10 @@ and identity's per-target and check parts.
   record after a context summary.
 - The replay's own state through BuffReplay (runStateAt, checkpoints): gateAt replaced gatesview's hand-built timing
   shim and fixed a wrong lock (4e36 Ardelia, −1.80 → −0.80 s) as a side effect.
+
+## Outcome (round 46)
+
+- 1 (identity's hashed parts live in the measure worker, another agent's file): done (9945ede): scripts/measure-worker.ts is a dispatcher over scripts/measure-jobs/ (context, entry, placement, negative, identity: a module per job kind); WORKER_FILES (scripts/measure-format.ts) gives each module's blob and the job kinds its change decides, in place of WORKER_BLOB. The old and new workers' answers the same for every kind (6339, 7b54), identity at 85b8119 "a move".
+- 2 (A new record field reads as a difference against every older ref): done (61341fc): agent B; views.ts CASTS_RECORD_FIELDS / CASTS_RECORD_ADDED version the placement records, written in each log's HEADER; cli-ab --placement compares only the fields both sides have and says so where --joins reads one.
+- 3 (The bias's twin inference and the totals' twin mark disagree, and the snapshots pin the inference): done (d72417c): round 45's operator-bias agent; bias.ts operatorBias reads TotalPart.twin.
+- 4 (landHit's phases (the round-42-structure report point 3) still share closures): see the backlog's point 1 (docs/friction-done/2026-12-04-backlog-after-round-44.md): done (2a36d39).

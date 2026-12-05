@@ -339,3 +339,7 @@ Suggestions declined for good, with why: a later round doesn't rebuild them.
   distinct landings sharing a key: 9c6e 51.23 s, Arcane's attack4 projectiles on targets 3 and 4); operatorBias reads
   `p.twin`; measure: targets group mean −0.51 → −0.95%, mean |bias| 1.88 → 1.49%, beyond ±2% 10 → 8; Lifeng −1.47 →
   −2.63% (f574), Ardelia +1.33 → +0.85%, Chen Qianyu −1.23 → −1.00%; the hold-outs' aggregate unchanged.
+
+## Outcome (round 46)
+
+- 1 (landHit's phases share mutable closures, so a phase can't become a function): done (2a36d39, 9dde4e8): agent B; applyPhase, applyHitBuffs, grantHitSp and landOnOthers are functions of a LandingScope (ctx, hit, kitHit, kind, build, panel, castIndex, late, away, controlled, castLink) and the two threaded values; landingSituation / landingEval replace the `at(consumed)` closure; docs/design/timeline.md "A landing's phases" names it. A move: identity, smoke and team-ab at 85b8119.
