@@ -219,6 +219,7 @@ import { Worker } from "node:worker_threads";
 import { allLogs, compare, direction, GROUPS, groupOf, holdoutEntry, isHoldoutKey, operatorNames, pairKey, perOperator, readSplit, render, snapshotsAt, stageLabels, SP_SHORT, ENERGY_SHORT, splitPending, withSeveralTargets, type Entries, type Entry, type Snapshots, type Split } from "./accuracy.ts";
 import { atCommit, removeAtCommit, snapshotCommit, treeDataLine } from "./at-commit.ts";
 import { extraCommands, gatePlan, viewId, viewMovedLogs, viewWords } from "./measure-gate.ts";
+import { costOf } from "./pending-costs.ts";
 import { threwNote } from "./code-errors.ts";
 import { editsDiff } from "./edit.ts";
 import type { EntryAnswer, HitRow, HoldsSig, HoldUnit, MeasureAnswer, MeasureJob, NegativeCount, PartRow, PerHit, Rolls, ShareKind, Shares } from "./measure-worker.ts";
@@ -377,7 +378,7 @@ export async function pool(tree: string, jobs: readonly MeasureJob[], workers: n
 function costs(tree: string, keys: readonly string[]): Map<string, number> {
   const file = join(tree, "tests/slow/pending-costs.json");
   const measured = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Record<string, number>) : {};
-  return new Map(keys.map((k) => [k, measured[k] ?? (JSON.parse(readFileSync(join(tree, "fixtures", k), "utf8")) as { hits: unknown[] }).hits.length / 20]));
+  return new Map(keys.map((k) => [k, costOf(measured, k) ?? (JSON.parse(readFileSync(join(tree, "fixtures", k), "utf8")) as { hits: unknown[] }).hits.length / 20]));
 }
 
 /** The teams of the logs (operator ids), read from the fixtures themselves. */
