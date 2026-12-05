@@ -244,7 +244,7 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
     default: "kept",
     readings: {
       used: "the press uses it up: the next press needs a new trigger (the engine from batch 3 to round 49)",
-      kept: "the window runs its 6 s (or its buff) on through the press, its count used (the next press in it reads 1, as one found shut) and replaced by the next event: a press after the cooldown within it needs no new trigger (round 49: 6271's Kay at a 3 s cooldown, 8056's and a7a7's Wulfgard twice from one window across a cooldown reset)",
+      kept: "the window runs its 6 s (or its buff) on through the press, its count used (1) and replaced by the next event: a press after the cooldown within it needs no new trigger (round 49: 6271's Kay, 8056's and a7a7's Wulfgard across a cooldown reset)",
     },
   },
   {
