@@ -28,14 +28,18 @@ export interface CheckComposition {
   basis(hit: LogHit): ReturnType<typeof readingBasis>;
 }
 
-/** The check of a fight under `assume`'s readings: placement, replay, the engine's readings and the verdicts. */
-export function composeCheck(raw: GameData, fx: LogFixture, opts: Pick<ReplayOptions, "assume" | "probe"> = {}): CheckComposition {
+/**
+ * The check of a fight under `assume`'s readings: placement, replay, the engine's readings and the verdicts. `trace`
+ * (ReplayOptions.trace) only records (round 46, the round-44-tools report point 2: measure's worker traces a
+ * development log's combo windows on the check it makes anyway, so the gates view's windows are kept too).
+ */
+export function composeCheck(raw: GameData, fx: LogFixture, opts: Pick<ReplayOptions, "assume" | "probe" | "trace"> = {}): CheckComposition {
   raw = fixtureData(raw, fx);
   // Engine assumption combo-curve: the log tools' stop lists and the replay's timeline on the same resampled curve.
   const data = withCurveReading(raw, opts.assume);
   const placement = placeHits(data, fx, opts.assume);
   // A probe's options (ReplayProbe: a counterfactual's cuts, counterfactual.ts) go to the replay whole, with the readings.
-  const more = { ...(opts.assume && Object.keys(opts.assume).length ? { assume: opts.assume } : {}), ...(opts.probe && Object.keys(opts.probe).length ? { probe: opts.probe } : {}) };
+  const more = { ...(opts.assume && Object.keys(opts.assume).length ? { assume: opts.assume } : {}), ...(opts.probe && Object.keys(opts.probe).length ? { probe: opts.probe } : {}), ...(opts.trace?.length ? { trace: opts.trace } : {}) };
   const replay = Object.keys(more).length ? logBuffReplay(data, fx, placement, more) : logBuffReplay(data, fx, placement);
   const byHit = engineHits(data, fx, replay, placement);
   const verdicts = checkLog(data, fx, { replay, engineHits: byHit, placement });
@@ -165,7 +169,7 @@ export interface SnapshotEntry {
 }
 
 /** A log's snapshot entry: the replay of its casts (under `assume`'s readings), the engine's readings, the check's verdicts, their counts and the totals' errors. */
-export function snapshotEntry(raw: GameData, fx: LogFixture, opts: Pick<ReplayOptions, "assume"> = {}): SnapshotEntry {
+export function snapshotEntry(raw: GameData, fx: LogFixture, opts: Pick<ReplayOptions, "assume" | "trace"> = {}): SnapshotEntry {
   raw = fixtureData(raw, fx);
   const { data, replay, byHit, verdicts } = composeCheck(raw, fx, opts);
   const counts = verdictCounts(fx, verdicts);
