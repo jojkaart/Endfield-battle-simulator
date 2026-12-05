@@ -94,6 +94,50 @@ Started 2026-11-11 (the owner: keeping a record of what hasn't been ruled
 out is necessary, not only of what has). Hold-out logs aren't debugged, so
 none appear here.
 
+## Missed hits: which whiffs the totals leave out (round 49, 2026-12-05)
+
+The owner (2026-12-05): "do we still count missed hits as errors? I think that's one aspect that we should probably
+not count as that. Unless there's a serious chance it hides real errors." A logged hit's verdict never counted a
+replay-only landing; the fight totals did. Replay assumption totals-whiffs `left-out` (onesided.ts whiffsLeftOut)
+leaves a whiff's damage out (TotalsComparison.leftOut `whiff`, its effects kept in the replay). Every development whiff
+row at 742795d (`zmdlogs totals --all --json`, `own.verdict` whiff: 63 rows in 30 fights, development and earlier
+pending; the several-targets fights have none), by class:
+
+- **Export gaps, not whiffs (18 rows):** Yvonne's ult_layers (abfd 12 shots of her ultimate's enhanced attacks, 5082
+  3), Purrchena's ult_spell_vulnerable (04d4 47.77 s, 2 rows) and Mi Fu's normalskill_3 (d572 125.63 s): no fight of
+  theirs lists that buff on any hit, and abfd's odd shots beside the "whiffing" even ones landed. A buff the fight never
+  lists is now untestable (ownEffects buffInListing; the round-33 lesson), so these are undecided and counted.
+- **Twins, a placement error (12 rows):** Li Zhiyan's combo boom `twin like` in 2ffa, 4a64, 5082, 9090, 9555, ad7f,
+  c28e, c77c, cb92, d7fb (0.2–1 s off its logged boom, its Stagger dealt by that logged hit), Pogranichnik's Decisive
+  Assault in a9d7 26.70 s and c4f3 74.33 s. Counted.
+- **A trigger's, possibly firing too often (10 rows):** Li Zhiyan's booms with no cast (c77c 95.47, d7fb 19.33, f4d7
+  88.33 s), Purrchena's ultimate gifts (04d4 520.93 s ×3, 99fb 45.87 s), the physical gear proc (d4fb 3.37, 19.47 s),
+  Si's mark burst (cb92 98.13 s, 3.75%; its Stagger's amount unresolved, now untestable anyway). Counted.
+- **A press the log confirms nowhere (2 rows):** 2ffa 13.70 and 36.87 s, the Endministrator's ultimate placed from
+  buff_common_originum_frozen, none of its landings logged (`cast unlogged`). Counted.
+- **A miscount or a late hit the match hides (6 rows):** 9d9b 53.40 s, Zhuang Fangyi's 9-Sunderblade final (88,932):
+  the logged final (85,488) is matched "assumed" to an 8th strike (14,248), so the replay's cast has one Sunderblade
+  more than the game's; c4f3 109.33 s, Pogranichnik's second battle-skill hit (30,300) against the one logged hit
+  (29,561, matched to the first at 23,848); 0c14 66.37 s, Rossi's battle-skill lift (9,614) 0.1 s after the logged
+  11,470 hit (matched as a fallback at 8,516) and its logged Lift; c627 54.97–55.10 s, three Tangtang shots beside a
+  logged shot matched "assumed" 8.8% off (the replay-only shot within 2.4%: a plausible miss kept by the rule's
+  margin). Counted: a logged hit of the operator fits the row better than its own match.
+- **A roll the log doesn't decide (1 row):** ad7f 13.73 s, Alesh's Rare Fin slam beside the logged plain hook and slam
+  (the replay ran both paths on its rare_fin draw at 12.47 s, ROLL). Counted.
+- **Plausible misses, left out (14 rows):** Tangtang's battle-skill shots (2495 1.43–1.50, 6271 83.37–83.60, 7910
+  26.63, c627 4.70–4.83, c703 12.07–12.20 s; 13 rows): a channel whose five shots land on an enemy in reach late, its
+  logged casts 1 to 5 shots (59 casts: 14 of 1, 13 of 2, 6 of 3, 7 of 4, 19 of 5), so the count is the enemy's place,
+  not the kit's; abfd 72.10 s Yvonne's combo explosion (one tick of the combo logged at 68.61 s, none after).
+
+**Ruled out:** a whiff exemption over every whiff row (above: of the 45 whiffs after the export fix, 31 are a
+placement, a trigger, an unlogged press, a miscount or a roll); a per-fight list (the owner: a rule, never a fight).
+**Still possible:** the Tangtang shots' first frames (the replay lands the first shots at frames 27–32 of the channel,
+the game when the enemy comes in reach: a range the kit doesn't model); the 2ffa ultimates' placement from
+buff_common_originum_frozen (the round-48 short-ultimate line); Li Zhiyan's booms 0.2–1 s off in ten fights (the combo
+boom trigger's timing); 9d9b's 9th Sunderblade (Zhuang Fangyi's strike_n stack one high at 53.14 s); 0c14's lift
+0.1 s late. The undecided rows (no testable effect of their own: 0.77% development, 2.83% hold-outs at the base) stay
+counted: the replay can't tell a whiff from a hit put at the wrong time or one too many (Liino's beats, round 38).
+
 ## Operator bias: the signed error of each operator's matched landings (round 43, 2026-12-04)
 
 Base 7a4a1cb. The measure: per operator and fight, its matched landings' counted ÷ logged − 1 (packages/logs
