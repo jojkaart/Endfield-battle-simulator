@@ -28,15 +28,15 @@ describe("operatorBias", () => {
     ];
     const b = operatorBias(data, fx, { parts, recordedShifts: [] })[op];
     expect(b?.all).toEqual({ counted: 400, logged: 400, hits: 4 });
-    expect(b?.leftOut).toEqual({ crit: 1, cap: 1, twin: 2 });
+    expect(b?.leftOut).toEqual({ crit: 1, cap: 1, twin: 2, assumed: 0 });
     // No part carries a verdict: neither the assumed matches nor the largest parts.
     expect(b?.otherKitHit).toBeUndefined();
     expect(b?.largest).toBeUndefined();
   });
 
-  // Round 46 (the round-45-bias report point 3): a match "assumed" as another kit hit of its key is counted and shown
-  // apart (OperatorBias.otherKitHit), with the operator-fight's largest parts by |counted − logged|.
-  it("counts the matches assumed as another kit hit apart, and keeps the largest parts", () => {
+  // Round 46 (the round-45-bias report point 3): a match "assumed" as another kit hit of its key is left out and shown
+  // apart (OperatorBias.otherKitHit), with the operator-fight's largest counted parts by |counted − logged|.
+  it("leaves out the matches assumed as another kit hit, shown apart, and keeps the largest counted parts", () => {
     const fx = readLogFixture(join(ROOT, "fixtures/zmdlogs-0eef2474a26f.json"));
     const op = fx.team[0]?.operator as string;
     const hit = (value: number, t: number) => ({ ...(fx.hits.find((h) => h.operator === op) as LogHit), value, t });
@@ -49,12 +49,13 @@ describe("operatorBias", () => {
       part(hit(100, 5000), 90, { verdict: "fallback", otherKitHit: true }),
     ];
     const b = operatorBias(data, fx, { parts, recordedShifts: [] })[op];
-    expect(b?.all).toEqual({ counted: 1136, logged: 3350, hits: 5 });
+    expect(b?.all).toEqual({ counted: 311, logged: 300, hits: 3 });
+    expect(b?.leftOut.assumed).toBe(2);
     expect(b?.otherKitHit).toEqual({ counted: 825, logged: 3050, hits: 2 });
     expect(b?.largest?.map((p) => [p.t, p.verdict, p.otherKitHit, p.counted, p.logged])).toEqual([
-      [2000, "assumed", true, 229, 2752],
-      [3000, "assumed", true, 596, 298],
       [4000, "assumed", false, 120, 100],
+      [5000, "fallback", true, 90, 100],
+      [1000, "plain", false, 101, 100],
     ]);
   });
 });

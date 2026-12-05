@@ -1,7 +1,7 @@
 // Round 43 ("operator bias"): per operator, the signed error of its matched landings over the development logs, in
 // total and per skill kind (packages/logs bias.ts operatorBias: counted ÷ logged − 1 over its own matched hits the check
 // can value; the snapshots' `bias operator <id>` key is the total), with the hits left out (a crit the log doesn't
-// give, a capped kill, a twin) per operator. Never a hold-out (devFixtures); the hold-outs' bias is measure's one
+// give, a capped kill, a twin, a match assumed as another kit hit) per operator. Never a hold-out (devFixtures); the hold-outs' bias is measure's one
 // aggregate line.
 //
 //   node scripts/probes/bias/operator-bias.ts [--workers 4] [--operator <op>]… [--fights] [--from <rows.jsonl>] [--fresh] [ids…]
@@ -19,10 +19,11 @@
 //   ids             only these development logs
 //
 // Prints per operator, ranked by |mean bias| × its mean share of a fight's logged total (what its bias weighs in a team
-// comparison): fights, hits valued, left out (crit / cap / twin), share, the bias's mean, median, spread (sd) and fights
+// comparison): fights, hits valued, left out (crit / cap / twin / assumed), share, the bias's mean, median, spread (sd) and fights
 // beyond ±2%, then per skill kind (basic, battle, combo, ultimate, trigger, status, other) the mean over the fights with
 // that kind and the pooled bias (Σcounted ÷ Σlogged − 1), and the matches "assumed" by another kit hit of the key
-// (OperatorBias.otherKitHit: counted in the bias, shown apart; round 46: 99fb's Purrchena, logged 2,752 counted at 229).
+// (OperatorBias.otherKitHit: left out of the bias since round 46, shown apart; 99fb's Purrchena, logged 2,752 counted
+// at 229).
 // Rows kept before round 46 have neither the assumed matches nor the largest parts: --fresh. Writes
 // scratch/bias/rows.jsonl (one row per operator-fight).
 // Ends with `EFSIM-DONE bias pass|fail` on stdout.
@@ -34,7 +35,7 @@ import { isMainThread, parentPort, Worker } from "node:worker_threads";
 import { loadGameData, operatorId } from "@efsim/data";
 import * as engine from "@efsim/engine";
 import * as logs from "@efsim/logs";
-import { BIAS_KINDS, biasPct, composeCheck, devFixtures, readLogFixture, type BiasCell } from "@efsim/logs";
+import { BIAS_KINDS, biasPct, composeCheck, devFixtures, readLogFixture, type BiasCell, type BiasLeftOut } from "@efsim/logs";
 import { keptLine, keptRecords, recordsOf, type BiasRow } from "../../measured-records.ts";
 import { printHelp } from "../../usage.ts";
 
@@ -84,15 +85,15 @@ function summary(rows: readonly Row[], names: (op: string) => string, opts: { re
   ];
   for (const { op, rs, biases, share, score } of ranked) {
     const hits = rs.reduce((a, r) => a + r.all.hits, 0);
-    const left = (k: "crit" | "cap" | "twin") => rs.reduce((a, r) => a + r.leftOut[k], 0);
+    const left = (k: BiasLeftOut) => rs.reduce((a, r) => a + (r.leftOut[k] ?? 0), 0);
     out.push(
-      `${names(op)}  score ${score.toFixed(2)}  fights ${rs.length}  hits ${hits}  left out ${left("crit")}/${left("cap")}/${left("twin")}  share ${share.toFixed(1)}%  bias mean ${sgn(mean(biases))} median ${sgn(median(biases))} sd ${sd(biases)?.toFixed(2) ?? "-"}  beyond ±2%: ${biases.filter((x) => Math.abs(x) > 2).length}  pooled ${sgn(pooled(rs.map((r) => r.all)))}`,
+      `${names(op)}  score ${score.toFixed(2)}  fights ${rs.length}  hits ${hits}  left out ${left("crit")}/${left("cap")}/${left("twin")}/${left("assumed")}  share ${share.toFixed(1)}%  bias mean ${sgn(mean(biases))} median ${sgn(median(biases))} sd ${sd(biases)?.toFixed(2) ?? "-"}  beyond ±2%: ${biases.filter((x) => Math.abs(x) > 2).length}  pooled ${sgn(pooled(rs.map((r) => r.all)))}`,
     );
     const other = rs.flatMap((r) => (r.otherKitHit ? [r.otherKitHit] : []));
     if (other.length) {
       const n = other.reduce((a, c) => a + c.hits, 0);
       const share = other.reduce((a, c) => a + c.logged, 0) / Math.max(1, rs.reduce((a, r) => a + r.all.logged, 0));
-      out.push(`    assumed as another kit hit: fights ${other.length}  hits ${n}  of its matched ${(100 * share).toFixed(0)}%  pooled ${sgn(pooled(other))}  (counted above; the bias without them: ${sgn(pooled(rs.map((r) => (r.otherKitHit ? { counted: r.all.counted - r.otherKitHit.counted, logged: r.all.logged - r.otherKitHit.logged, hits: r.all.hits - r.otherKitHit.hits } : r.all))))} pooled)`);
+      out.push(`    assumed as another kit hit: fights ${other.length}  hits ${n}  of its matched ${(100 * share).toFixed(0)}%  pooled ${sgn(pooled(other))}  (left out above; the bias with them: ${sgn(pooled(rs.map((r) => (r.otherKitHit ? { counted: r.all.counted + r.otherKitHit.counted, logged: r.all.logged + r.otherKitHit.logged, hits: r.all.hits + r.otherKitHit.hits } : r.all))))} pooled)`);
     }
     for (const k of BIAS_KINDS) {
       const cells = rs.flatMap((r) => (r.kinds[k] ? [r.kinds[k] as BiasCell] : []));

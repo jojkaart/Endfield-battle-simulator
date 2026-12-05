@@ -162,11 +162,10 @@ targets 3 and 4); the several-targets group's mean −0.51 → −0.95%, mean |b
   (`zmdlogs offsets --all`), so the import's default stays; since round 46 `zmdlogs fit-build` tries the other
   promotion at a cap level without `--levels` (04d4's three fit so) and `zmdlogs screen` flags such an entry
   ("promotion").
-- **Purrchena (−4.0%, two fights): 99fb's −7.9%, paired landings.** Her 04d4 (6.2% of its total) reads −0.07%. 99fb
-  (0.8%) has 0 mismatches; its −7.9% is "assumed" matches valued off another landing of the cast (46.66 s: logged
-  2,752 counted at 229, her ultimate's handicraft_pull; 41.43 s 229 at 459; 48.11 s 298 at 596): the pairing of
-  her combo and ultimate projectiles, not a kit value. Her mismatch share (16.2%) is 04d4's offset, now 33 → 0.
-  **Still possible:** a bias that leaves out "assumed" matches valued at another hit's landing.
+- **Fixed (round 46): Purrchena's −4.0% was 99fb's "assumed" matches valued off another landing of the cast** (46.66
+  s: logged 2,752 counted at 229): bias.ts leaves them out (`assumed`, the round-45-bias report point 3), her mean
+  −4.00% → −1.05%, no log's verdicts moved. Still possible: the pairing of her combo and ultimate projectiles in 99fb
+  (a log-only reconstruction; `operator-bias.ts --fights` shows such matches apart).
 - **Chen Qianyu (−1.23%, median −0.36%):** f574 (several targets, −7.0%: two combo hits at −21.6%) carries it; the
   other six fights −0.92 to +0.35%. The several-targets items above. Round 45's twin mark: −1.00%.
 - **Lifeng (−1.47% → −2.63% with round 45's twin mark): f574 alone** (several targets, −7.5% over 4 hits: ultimate
