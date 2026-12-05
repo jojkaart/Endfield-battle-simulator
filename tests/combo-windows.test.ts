@@ -20,7 +20,7 @@ describe("an operator's combo windows and cooldowns in the replay", () => {
       expect.stringMatching(/^WINDOW Arcane: opened at 0\.93 s \(count 1, cryst infliction, until 6\.93 s\), by cryst infliction/),
       expect.stringMatching(/^WINDOW Arcane: refreshed \(the one from 0\.93 s still open\) at 1\.33 s/),
       "WINDOW combo_skill ready at 20.13 s: its cast at 2.13 s set its cooldown (18.00 s)",
-      "WINDOW Arcane: the window from 1.33 s used by combo_skill made at 2.13 s",
+      "WINDOW Arcane: the window from 1.33 s used by combo_skill made at 2.13 s, open on to 8.10 s for another press (combo-window-press)",
       // Round 35 (the round-37-stage report point 4): the opening's distance from the press and its event (under
       // `window-reaction` `press`, the default from round 38, a reaction's window source is the element it applied).
       "WINDOW combo_skill pressed at 2.13 s: its window open, count 1; opened 24 frames before the press by natural infliction (a corrosion reaction there consumed cryst infliction, its own element natural)",
