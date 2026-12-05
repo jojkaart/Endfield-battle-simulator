@@ -10,7 +10,7 @@ import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { killGaps, loggedNames } from "./enginecheck.ts";
 import { awayWindows } from "./logtimes.ts";
 import { deathMoves, moveEvent } from "./targets.ts";
-import { buttonVariants, castFrames, excludes, neededBuffs, nominalScale, castTimeStops, distinctCasts, loggedFrames, mergeMs, ownStopLoggedFrame, placeHits, skillStops, withResets, worldMs, type LoggedCast, type Placement, type TimeStop } from "./logcasts.ts";
+import { buttonVariants, castEventOf, castFrames, excludes, neededBuffs, nominalScale, castTimeStops, distinctCasts, loggedFrames, mergeMs, ownStopLoggedFrame, placeHits, skillStops, withResets, worldMs, type LoggedCast, type Placement, type TimeStop } from "./logcasts.ts";
 import { ultimateEventRead } from "./ultimateevent.ts";
 import { fixtureData, type RunVersion } from "./fixturedata.ts";
 import { entityEvent } from "./entityevents.ts";
@@ -513,8 +513,15 @@ export function withLoggedCasts(casts: readonly ReplayedCast[], fx: Pick<LogFixt
   const logged = new Set(fx.hits.map((h) => `${h.operator}|${h.event}`));
   const added: ReplayedCast[] = [];
   const near = loggedCastMatcher(kits, stops);
-  for (const lc of fx.casts) {
-    const skill = kits.find((k) => k.operator === lc.operator)?.skills.find((x) => x.skillId === lc.skill);
+  for (const event of fx.casts) {
+    // An event of a skill the kit doesn't have names its slot (logcasts.ts castEventOf: Typhoeus's battle skill
+    // normal_skill_floating_start logged as normal_skill, her hovering ultimate as ultimate_skill): read as the slot's
+    // one pressable skill, so a hitless press of it is a press too (c77c 104.88 s: her battle skill's arrows unlogged,
+    // its cast buffs listed from the press on).
+    const kitSkills = kits.find((k) => k.operator === event.operator)?.skills ?? [];
+    const slotSkills = kitSkills.some((x) => x.skillId === event.skill) ? [] : kitSkills.filter((x) => !x.followUpOnly && castEventOf(event.skill, x.skillId, new Set(kitSkills.map((k) => k.skillId))));
+    const lc = slotSkills.length === 1 ? { ...event, skill: (slotSkills[0] as OperatorKit["skills"][number]).skillId } : event;
+    const skill = kitSkills.find((x) => x.skillId === lc.skill);
     if (!skill || skill.followUpOnly) continue;
     if (casts.some((c) => near(c, lc, lc.skill))) continue;
     // An ability entity's start logged under its source skill at its first landing (entityevents.ts): no press.
