@@ -28,6 +28,9 @@ describe("a fight's category (fightCategory)", () => {
     expect(criteria("0c14")).toEqual(["stage rule"]); // the Si boss's revival
     expect(criteria("9c6e")).toEqual(["high-difficulty", "rule not read"]); // Hard 31's number shield
     expect(criteria("94e2")).toEqual(["stage enemy"]); // Ruan Yi's guard
+    // Round 50 (the round-49-categories report point 1): a game 1.6 Tower 19 fight's shieldstack is read against 1.6's
+    // own DungeonTable (5, its compiled 5 stacks), not the newest (3).
+    expect(criteria("489c")).toEqual(["stage rule"]);
     expect(fightCategory(data, stageAndEnemy(fixture("6271"))).why[0]?.detail).toMatch(/teamBuff/);
   });
 

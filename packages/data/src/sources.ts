@@ -58,6 +58,20 @@ export function readTable(source: SourceName, table: string): unknown {
   return parseJsonExact(readFileSync(file, "utf8"));
 }
 
+const tableCache = new Map<string, unknown>();
+
+/**
+ * readTable once per process for each source, table and data folder (the active version's: two versions' tables
+ * never share an entry), for a reader that runs per fight (stagereads.ts, fightcategory.ts; round 50, the
+ * round-49-categories report point 2: DungeonTable parsed once per log in every suite and measure worker). The result
+ * is shared: read it, never change it (the build's normalizers take readTable's own copy).
+ */
+export function readTableCached(source: SourceName, table: string): unknown {
+  const key = `${source}\u0000${table}\u0000${dataDir()}`;
+  if (!tableCache.has(key)) tableCache.set(key, readTable(source, table));
+  return tableCache.get(key);
+}
+
 /** The commit a source's checkout is at, for provenance. */
 export function sourceCommit(source: SourceName): string {
   const dir = sourceDir(source);
