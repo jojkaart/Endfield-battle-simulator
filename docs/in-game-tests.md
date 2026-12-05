@@ -79,6 +79,7 @@ suggestions.
 | 13 | [121](#test-121) Laevatain's attack after her combo | Laevatain; a ZMDLogs upload | dodges and jumps aren't logged | `121: uploaded, no dodges; 3 outside, 3 in Twilight` |
 | 14 | [122](#test-122) the Si boss's return: combo cooldowns | anyone, in the Si boss rush | the log records no cooldowns, and every stretch outlasts them | `122: the combo icons ready at once after the cutscene` |
 | 15 | [123](#test-123) a boss rush's starting SP | anyone, in any boss rush | the log records no SP | `123: three segments at the start` |
+| 16 | [124](#test-124) Typhoeus's combo at max Signs | Typhoeus | the log records no button, and a Sign event it doesn't show can't be ruled out | `124: lit after 15 s` |
 
 Left out for now: swap tests (15 and parts of 97: the default search
 doesn't swap) and tests for operators the owner doesn't use.
@@ -1814,7 +1815,7 @@ the ATK-up icon appears: about 1 in 5 below P2, 3 in 10 from P2. Tedious;
 low priority. Catcher's tests (low priority): § Kit of
 docs/kit-batches/batch-2/chr_0020_meurs.md.
 
-### <a id="test-60"></a>60. A combo trigger during the combo's cooldown (decided by the logs, round 47: the trigger is kept; left: from when the window counts, lower priority)
+### <a id="test-60"></a>60. A combo trigger during the combo's cooldown (decided by the logs, rounds 47 and 49: the trigger is kept, its 6 s counted from the trigger; don't ask)
 
 **Decided by the logs (2026-12-05, round 47):** the trigger is kept. Of the development logs' combo presses the
 replay found their window shut at, most come at or just after an event the cooldown kept shut: Arcane 13 of 16
@@ -1822,10 +1823,16 @@ replay found their window shut at, most come at or just after an event the coold
 fights (6271 69.16 s after Arcane's Cryst burst at 64.87 s, ready at 66.27 s), Typhoeus reaching max Signs inside her
 19 s cooldown (c77c, aff7, d7fb, 8bca, fc63). The engine now opens the window at the trigger (engine assumption
 combo-window-cooldown `trigger`): shut presses 92 → 31 of the development logs' 1202, 60 → 23 of the hold-outs' 566.
-**Left for the game (lower priority):** whether the window's 6 s count from the trigger or from the cooldown's end
-(`ready`): 1d91's Typhoeus reaches max Signs at 56.10 s, 13 s before her combo is ready, and presses it 1.0 s after,
-which only `ready` opens. The test below answers it with a longer gap: lit right at the cooldown's end even when the
-trigger came more than 6 s before it means `ready`.
+**Decided by the logs (2026-12-05, round 49):** the 6 s count from the trigger, not from the cooldown's end (`ready`).
+Over the development logs, a press after a kept trigger whose 6 s ran out inside the cooldown, within 6 s of the
+cooldown's end (scripts/probes/timing/kept-triggers.ts): for every operator but Typhoeus, 36 came after a fresh trigger
+at least 1 s past the cooldown's end (a median 2.90 s past it), pressed a median 0.57 s after that trigger, against 4
+pressed before any fresh trigger, which only `ready` opens (1a77's Si at 72.50 s, a missing Heat absorb by
+Laevatain's Final Strike: her Melting Flame in the replay at 4 where her 60.46 s battle skill shows none; a8fc, a7a7,
+f4d7 one each). Under `ready` the 36 players had the button lit for seconds and pressed only right after the fresh
+trigger. Typhoeus's 7 (1d91's 56.10 s max Signs pressed 1.0 s after her cooldown among them) are her max Signs
+holding the window (round 49's kit buff `max_signs`, [test 124](#test-124)), which also opens fc63's 35.24 s and
+9c6e's 26.17 s, no cooldown between, where `ready` opens nothing. The test below isn't needed.
 
 **Why:** a combo's trigger can come while the combo is still on cooldown:
 Arclight's cooldown is 3 s, and her own battle skill consumes
@@ -3486,6 +3493,20 @@ below, so they can't tell a full start from a gain the replay misses (other stag
 **How:** enter any boss rush (Rhodagn, Si, Alleikhreos, Ruan Yi, a Fragment) and look at the SP bar before acting.
 **Predictions (the engine):** two of three segments (200).
 **Reply, e.g.:** `123: three segments at the start` / `two`.
+
+### <a id="test-124"></a>124. Typhoeus at max Signs: does her combo stay lit? (ready, if you have Typhoeus; one fight; lower priority: one operator)
+
+**Why:** her combo lights when she reaches 8 Signs (the data: a Sign added at 8 makes combo_trigger_combo, a 0.2 s
+buff). Every other combo trigger keeps the combo lit 6 s. Her logs press it later than that with no Sign between:
+1d91 at 28.57 and 70.29 s, af7c 50.30 s, fc63 55.10 and 78.68 s, 9.7–14.9 s after the 8th Sign; fc63 35.24 s 7 s after
+it, with her combo off cooldown all along; 9c6e 26.17 s 15 s after it. The engine now keeps it lit while she holds
+8 Signs, until her combo spends them (round 49, a kit buff `max_signs`); the logs can't rule out a Sign event they don't
+show.
+**How:** on a dummy, with her combo off cooldown, build her Signs to 8 (Nature bursts or her shots) and watch the
+combo button light. Then stop: no more shots, no teammate Nature bursts. Count 15 seconds, watching the button.
+**Predictions:** kept while at max (the engine): still lit after 15 s, until you press it. 6 s like the others: dark
+about 6 s after it lit.
+**Reply, e.g.:** `124: lit after 15 s` / `dark after about 6 s`.
 
 ## Results
 
