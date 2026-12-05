@@ -879,12 +879,12 @@ export function engineHits(data: GameData, fx: LogFixture, replay: LogBuffReplay
  * reading didn't serve; it doesn't verify an operator.
  */
 export function checkLog(data: GameData, fx: LogFixture, options: CheckLogOptions = {}): HitVerdict[] {
+  data = fixtureData(data, fx);
   const given = options.logReplay ?? options.replay;
   if (given !== undefined && (given as Partial<LogBuffReplay>).replay === undefined) {
     throw new Error("checkLog: its `replay` (or `logReplay`) option takes logBuffReplay(data, fx, …) itself (a LogBuffReplay), not its `.replay` (a BuffReplay): pass `{ replay: run }` where `run = logBuffReplay(…)`");
   }
   const opts: CheckLogOptions = given !== undefined ? { ...options, replay: given } : options;
-  data = fixtureData(data, fx);
   const team = teamPanels(data, fx);
   const panels = team.panels;
   const target = { enemy: fx.enemy.id, level: fx.enemy.level };
