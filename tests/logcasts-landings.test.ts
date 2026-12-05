@@ -64,6 +64,18 @@ describe("a later landing of a cast across time stops", () => {
     expect(p2.hits.get(fx2.hits.find((h) => h.operator === W && h.t === 107319 && h.event === `${W}_combo_2_skill`) as LogHit)?.hits.map((h) => h.id)).toEqual(["perfect"]);
   });
 
+  it("no perfect path before the ring the kit jump reads (4a64 57.55 s: Rossi's sequence 2 late, its perfect start 0.47 s before sequence 1's frame 52, the qte_ring trigger; logcasts.ts skipNeeds)", () => {
+    const fx = readLogFixture(new URL("../fixtures/pending/zmdlogs-4a64e58e75ad.json", import.meta.url).pathname);
+    const W = "chr_0028_wulfa";
+    const p = placeHits(data, fx);
+    const placed = (t: number) => p.hits.get(fx.hits.find((h) => h.operator === W && h.t === t && h.event === `${W}_combo_2_skill`) as LogHit);
+    // Sequence 1 at 55.48 s: its ring (frame 52) from 57.21 s; the perfect start 56.59 s is before it, the late 57.06 s isn't.
+    expect(placed(57555)?.hits.map((h) => h.id)).toEqual(["late"]);
+    expect(placed(57555)?.cast.paths?.map((x) => [x.hitId, Math.round(x.start), x.allowed])).toEqual([["perfect", 56588, false], ["late", 57055, true]]);
+    // Its 9.90 s sequence 2 starts after its ring: perfect, as logged (the 26.89 s field reads its extra Vulnerable).
+    expect(placed(9904)?.hits.map((h) => h.id)).toEqual(["perfect"]);
+  });
+
   it("a logged landing a jump would skip: the replay drops the jump and its path (d572: Rossi's sequence-2 perfect hit at 39.23 s, its Lift and extra Vulnerable, no late hit)", async () => {
     const { logBuffReplay } = await import("@efsim/cli");
     const fx = readLogFixture(new URL("../fixtures/pending/zmdlogs-d5720d9ceb94.json", import.meta.url).pathname);

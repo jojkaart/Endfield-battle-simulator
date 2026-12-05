@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 300 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 301 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -46,6 +46,44 @@ Decisions: no `ready` for her alone (it would open five of the six grounded pres
 cooldown's end with a Sign at 8 inside it, but round 49 ruled it out for every other operator and the owner's answer
 reads against it); no per-press fudge. Dead end: `zmdlogs raw` tried to fetch the uncached raw detail (a 504; the
 round runs offline): friction report point 1.
+
+## 2026-12-05: Round 49 held-back fixes: a finisher as control evidence, Rossi's perfect path after the ring
+
+Goal: apply the round-49 statuses agent's two held-back diffs (its files weren't castassembly.ts or logcasts.ts),
+measure each at the current code (main had since merged the missed-hits change, which moves fight totals), keep the
+ones that still hold. Base 6b22adc.
+
+Done:
+- Both diffs refreshed on 6b22adc (`node scripts/tried.ts refresh`, clean) and measured in one run
+  (`measure --variant-patch` ×2, scratch/measure/2026-12-05T20-35-17), each against the plain tree:
+  - **A finisher shows its operator controlled** (castassembly.ts controlSwaps, controlledFromLog; buffreplay.ts and
+    query.ts pass `data`; ControlEvidence.finisher, `zmdlogs control` prints "a finisher"): a finisher cast's
+    (skillSpecification 8) first logged hit is control evidence, Staggered or not, as a basic hit with Stagger is.
+    Development c627 plain 451 → 455 (−1.6 → −0.7%), earlier b6aa 264 → 268 (−1.7 → −1.4%), hold-outs 3 better, 0
+    worse (plain +12, mismatch −8, fallback −4); bias unchanged. The moves are the cases it was built on (Arcane's
+    Finisher-path lasers after Tangtang's and Si's finishers). Kept; tests/control-path-and-crits.test.ts pins c627
+    61.56 s (Tangtang controlled, the four lasers land; fails before, verify-at).
+  - **Rossi's sequence 2 not perfect before the ring** (logcasts.ts skipNeeds, read by jumpedFirst and
+    pathAlternatives): the no-jump start of a conditional jump whose kit condition is `not buffActive B` is allowed
+    only from the delay of the operator's own trigger giving B on the previous cast (qte_ring, combo_2 frame 52). A
+    rule read from the kit, not a log's: cli-ab --placement moves 3 casts, all Rossi's combo_3 perfect → late, each a
+    perfect start before its ring (4a64 57.55 s, 9a80 7.81 s, c7dd 40.04 s). Development 4a64 damage 1 → 0.5% (the
+    65.55 s Susceptibility reads 3 Vulnerable stacks as listed), c7dd plain 407 → 408 (hidden holds placed again);
+    hold-outs 1 better, 0 worse; development bias +0.01 → +0.00%. Kept; tests/logcasts-landings.test.ts pins 4a64
+    57.55 s late and 9.90 s perfect (fails before).
+- The adopted diffs deleted (docs/tried/README.md "Adopted later"); open-problems' paragraphs (round 31 Arcane item 6,
+  the Avywenna item's 4a64 read) shrunk to a line naming this entry.
+- Scoreboard (snapshots:update after merging main, combo-gates included): development plain 87.2 → 87.3%, mean
+  |damage error| 0.9 → 0.8%, 3 better 0 worse; hold-outs plain 76.0 → 76.1%, matched 88.3 → 88.4%, mismatch 8.8 →
+  8.7%, mean |damage error| 3.5% unchanged, 4 better 0 worse; earlier pending 1 better (b6aa); all but the hold-outs
+  plain 87.5 → 87.6%.
+
+Problems:
+- `snapshots:update --from-measure` can't take a variant run's tree, so the kept variants cost a second full run
+  (friction report point 1). tests/clockview.test.ts pins 9a80's combo_crit instance, which starts with the moved
+  7.81 s cast (6.83 → 7.30 s): no verdict of 9a80 moved, so neither the related run nor snapshots:update's fixture
+  tests named it, and the first premerge failed on it (point 3). logcasts-landings' d572 test timed out at 60 s
+  under load again (45 s alone).
 
 ## 2026-12-05: Round 49: missed hits out of the fight totals
 
@@ -378,36 +416,3 @@ hold-outs 76.0% plain, 8.8% mismatch, 3.5% damage (unchanged; |matched| 1.7%); e
 
 Open: `ready` against `trigger` (test 60's rest: 1d91's Typhoeus); Typhoeus's Sign windows the replay lacks (no Sign
 in the 6 s before four presses); Liino's and Perlica's unused windows; 9c13's 5.00 s Kay cooldown.
-
-## 2026-12-05: Round 47 statuses and bias: Typhoeus's hitless battle skill, Gilberta's field, c703
-
-Goal: the round 47 "statuses and bias" questions: Gilberta's Arts Susceptibility at her field's entry (9847's
-Avywenna item), Endministrator c703's Stagger timing, Typhoeus's weapon stacks (c77c, dbae), and the operator bias
-beyond ±2%, the hold-outs as one aggregate.
-
-Done:
-
-- **Typhoeus c77c (−4.41% → −0.69%)**: not her weapon's stacks. The log names her battle skill `normal_skill` (the
-  kit's normal_skill_floating_start); castassembly.ts withLoggedCasts looked the event up by its exact id, so her
-  hitless press at 104.88 s was never a press, and inferredPress read the first hit after the landing by anyone
-  (Kay's, which lists none of her buffs) for a run starting before the landing. Now an event naming its slot is the
-  slot's one pressable skill (castassembly.ts `asKitEvent`, read by withLoggedCasts and loggedCastFates), and
-  inferredPress also tries the operator's own next hit, for a run starting after the hit before the press (the cast
-  buffs are listed from the press's ms). Measured: development plain 87.1 → 87.2%, mismatch 2.6 → 2.5%, the other
-  groups unchanged; c77c alone moved (plain 787 → 838); Typhoeus's mean bias −0.34 → −0.19%; development
-  operator-fights beyond ±2% 30 → 29; hold-outs' bias unchanged (+1.16% pooled, mean |bias| 2.06%, 21 of 116
-  beyond). tests/slow/log-cases.test.ts pins the press and the 106.90 s burst.
-- **Gilberta's field**: the rate 0.30 × (1 + 0.1 n), n the target's Vulnerable stacks at entry, fits 33 of 35
-  development fields; 9847 126.09 s and 4a64 65.55 s are the replay's Vulnerable count there, not the rate
-  (open-problems, the Avywenna item).
-- **c703 Endministrator**: no Stagger rule shows. 50.25 s is a same-frame order or bar value; 91.63 s an
-  essence_disintegration hold 0.23 s long (open-problems).
-- **dbae Typhoeus**: Xaihi's Stack Overflow amp, listed from 8.61 s, replayed from 9.93 s: the hitless ultimate's
-  placement (ultimateevent.ts), not this round's files.
-- Laevatain (6 of 18 fights beyond ±2%) and Si (6 of 48) show no kit-wide bias by kind (medians 0.0%); their off
-  parts are "assumed" matches or Stagger cases.
-
-Not run: smoke and team-ab. The change is the log check's cast assembly (packages/logs), which no simulation reads.
-
-Problems: a test of a whole c77c replay ran past 60 s under load in tests/decisions.test.ts; it moved to
-tests/slow/. checkLog's `replay` takes the whole logBuffReplay, not its `.replay`.

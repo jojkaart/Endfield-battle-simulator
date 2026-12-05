@@ -152,7 +152,13 @@ undecided roll made); a buff the fight never lists is untestable (an
 export gap); a new suspect is a whiffsLeftOut rule decided on the
 development logs, never a fight list; `zmdlogs totals --whiffs` marks
 the left-out rows; tests/leave-out-examples.test.ts re-runs each
-leave-out's cited example (round 49). A
+leave-out's cited example (round 49). A finisher (skillSpecification 8)
+is the controlled operator's: control evidence as a basic hit with
+Stagger is (castassembly.ts controlSwaps;
+scripts/probes/arcane/finisher-control.ts). A cast's no-jump path waits
+for the buff its kit jump's `not buffActive` condition reads when the
+operator's own trigger on her previous cast gives it with a delay
+(logcasts.ts skipNeeds: Rossi's ring, round 49). A
 missed-cast search for a spent stack (replayrun.ts spentNeed) runs only
 after an enemy-away stretch, from the casts before its end: ungated it
 cost 9c6e's replay ×4.6 (round 38). A pinned tail cut (replayCast

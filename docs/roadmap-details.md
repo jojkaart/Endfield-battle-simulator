@@ -561,8 +561,8 @@ replay's Vulnerable count; c703's Endministrator is a same-frame order and a hid
 energy reads the Cryo stacks after its frame's hits (`afterHits`: 9555 63.07 s, Arcane's touch at the same ms); the
 Vulnerable count is the game's wherever the log reads it (scripts/probes/statuses/vulnerable-reads.ts: 33 of 35
 fields, every Crush and Breach level); 4a64 65.55 s is Rossi's sequence 2 placed on its perfect path before the ring,
-and b6aa's and c627's Cluster Strike lasers need a finisher as control evidence: both held back for the lead
-(docs/tried/2026-12-05-rossi-perfect-before-ring-held-back.diff, docs/tried/2026-12-05-control-finisher-held-back.diff);
+and b6aa's and c627's Cluster Strike lasers need a finisher as control evidence: both adopted
+([journal](journal/2026-12-05-12-round-49-held-back-fixes-a-finisher-as-control-evidence.md));
 Arcane's other one-sided landings are timing pairs against stops and holds. The hold-outs' bias stays +1.17%. Next
 (docs/open-problems.md "Operator bias"): the hold-outs' mean (+1.17%), dbae's Xaihi amp (her hitless ultimate's
 start, ultimateevent.ts), 9847 126.09 s's Vulnerable expiry (0.73 s of world time), the other burst buff triggers' order
