@@ -72,7 +72,10 @@ scratch shell script because it wasn't fetched):
    fetch breaks no worktree meanwhile (round 29). An agent asked to fetch
    from its worktree runs `node scripts/fetch-data.ts --union`: the union of
    its tables.json and the main checkout's into the main checkout's data/
-   and pins folders (additive; round 46). A level script (DungeonTable
+   and pins folders (additive; round 46). The main checkout's plain fetch
+   (the session-start hook's too) keeps every live worktree's tables.json
+   entries in its sparse paths, so the union lasts until that worktree is
+   removed (`--prune`: its own list alone; round 48). A level script (DungeonTable
    sceneId) is a glob `<sceneId>/*` under `json.LevelScriptData`, read by
    packages/data levelScript.ts (`gamedata enemy` names a boss's signal's
    handler, or the glob).
