@@ -40,6 +40,14 @@ import type { LogFixture } from "./zmdlogs.ts";
 
 export type FightCategory = "kit" | "stage";
 
+/**
+ * The totals key of a stage fight by its category (1, present only there; snapshotentry.ts): the scoreboard's kit and
+ * stage rows (scripts/accuracy.ts). It describes, never a verdict (accuracy.ts isDescribingKey); apart from the `stage`
+ * key (enginecheck.ts stageFight, which reads the fixture's stageFactors and hits: the by-operator "Without stage
+ * fights" column keeps it).
+ */
+export const STAGE_CATEGORY_KEY = "category stage";
+
 /** What the category reads of a fixture: its stage and enemy (and its game version), never a hit. */
 export type CategoryFixture = Pick<LogFixture, "enemy" | "provenance" | "stage"> & Partial<Pick<LogFixture, "id" | "team">>;
 
