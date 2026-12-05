@@ -4,9 +4,44 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 294 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 295 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-05: Round 49 combo gates: max Signs and presses that keep their window
+
+Goal: the combo windows the replay finds shut at a logged press (82 over the 100 non-hold-out fights after round 47):
+in-game test 60's rest (`trigger` against `ready`), Typhoeus's Sign windows, the rest by opener.
+
+Done (docs/open-problems.md "Time gates" item 5):
+
+- **`ready` ruled out for the event triggers, test 60 closed.** A probe (scripts/probes/timing/kept-triggers.ts)
+  replays every development log under `shut` and takes each press after a kept trigger whose 6 s ran out inside the
+  cooldown, within 6 s of its end: every operator but Typhoeus has 36 pressed after a fresh trigger (a median 2.90 s
+  past the cooldown's end, 0.57 s after the trigger) against 4 before any. Under `ready` those buttons were lit for
+  seconds. Typhoeus's 7 are the next point.
+- **Typhoeus's max Signs hold her window** (kit buff max_signs, openCombo whileBuff, ended at the combo's frame 35
+  where it converts the Signs). Her trigger is a state: arrow_energy makes the 0.2 s combo_trigger_combo whenever a
+  Sign is added at 8, and her logs press 7–15 s after the last Sign at 8 with no Sign between, with and without a
+  cooldown between (fc63 35.24 s, 9c6e 26.17 s: no cooldown, so `ready` can't open them). In-game test 124 asks
+  whether the button stays lit. A first form ended the buff on the combo's hits: its Barrage Array ticks are hits of
+  the combo skill, and the window closed at 1d91 14.43 s.
+- **A press leaves its window open** (engine assumption combo-window-press, default `kept`): 6271's Kay at a 3 s
+  Tower 25 cooldown and c77c's Liino press again inside the window their previous press ran in, and Wulfgard presses
+  twice from one window across a cooldown reset (8056 after Si's ultimate, a7a7; his four P5 presses). The window
+  stays open to its end with its count used (1), its source dropped, replaced by the next event; openerAhead treats
+  it as shut (a replay function no agent held, one commit). The first form kept the count and source: the hold-outs'
+  plain 76.0 → 75.8% (docs/tried/2026-12-05-combo-window-press-count-kept.diff).
+- `zmdlogs gates --operator` lists every shut press; `replay --windows` says a press left its window open.
+
+Measured: no verdict, total or bias moved in any group (the presses are placed from the log; the windows feed the
+gates and the simulation). Shut presses development 31 → 12 of 1202, hold-outs 23 → 9 of 566, earlier 45 → 43;
+over the 100 non-hold-out fights 82 → 60, 37 of them 04d4's enemy-hit combos.
+
+Left by opener: Ardelia 4 (1cd1's opening, 9c6e several targets), Liino 5 (placement inside her own slow-down),
+1a77's Si (a Heat absorb the replay lacks: Laevatain's Melting Flame one too many, her 60.46 s battle skill shows no
+empowered hit), cb92's Arcane (a second combo the placement made), ten single presses unexamined. Laevatain's combo
+lock (test 121) and 9c13's Kay cooldown (slack −0.13 s, the grain): no mechanism showed, untouched.
 
 ## 2026-12-05: Improvement round 48: measure's answers, worker identity and named tests
 
@@ -364,58 +399,3 @@ Snowshine, Ember, Purrchena, Avywenna / Lifeng / Chen / the Endministrator, the 
 (×1.043 exactly; two Vulnerable stacks at the field's entry the replay hasn't); Lifeng and Chen's means are f574's
 (several targets); the Endministrator's c703 bursts a Stagger timing question; 7e19's −4.7% for Ember one finisher
 hit the log lists no ferric entry on.
-
-## 2026-12-04: Round 44 friction: measure's per-fight view records, checks before the commit, the paperwork
-
-**Goal.** Friction round 44 (base 7d8aeff, two agents, no network): five reports, 18 points. Agent A ("tools and
-paperwork"): measure's per-fight records for the per-operator views (the round-43-bias report point 2, the
-round-43-resources report point 3, the round-43-time-gates report point 3), WORKER_BLOB and lint:changed (the
-round-42-tools report points 1 and 2, the round-43-time-gates report point 4), the progress reporter (the
-round-42-tools report point 3), the friction process (its point 4), and the paperwork for both agents. Agent B
-("structure"): energy in the replay and `efsim kit`, the lock a press met, the JUMPDROP path, the totals parts' crit
-and twin, `cli-ab --placement --joins`, identity's per-target parts (its report:
-docs/friction/2026-12-04-round-44-structure.md). Nothing was to move a verdict.
-
-**Done (A).**
-- **Per-fight records from measure's answers** (ffd3564). scripts/measured-records.ts: the worker keeps each
-  development log's resources record, gate rows and bias rows in its entry answer (MeasureAnswer.records, a
-  describing extra, computed after the traced run from the check it made anyway: milliseconds). `zmdlogs resources`,
-  `zmdlogs gates` and the bias probe read them from the answer cache for this code, fixture and readings, and replay
-  only the logs it lacks (`--fresh`: every log). A view whose logs are all kept takes no lock (Subcommand.replays in
-  zmdlogs.ts). Never a hold-out's: the worker skips holdout/ keys and split ids (recordsWanted), and keptRecords
-  refuses one.
-- **Checks before the commit** (41b6659). `node scripts/answer-cache.ts --worker-blob [--write]`. lint:changed runs
-  holdout-blindness, landing-value-readers (a new `adding` form: the diff's added lines match `.exact`) and the
-  WORKER_BLOB check.
-- **The progress reporter** (087ea65). A FAIL line is now followed by the failed tests and their first error lines,
-  and the run ends with `EFSIM-DONE vitest pass|fail <passed>/<files>`. premerge, snapshots, smoke and verify-at
-  set EFSIM_PROGRESS_DONE=0 so their own done line stays last.
-- **The friction process** (ec02edc). The backlog writer takes about two points fewer, and each point is committed
-  before the next.
-- **Paperwork.** The outcomes, the reports moved to docs/friction-done/ with docs/friction-done/2026-12-04-round-44.md,
-  and docs/friction/2026-12-04-backlog-after-round-44.md. One point is carried (landHit's phases, which B didn't
-  attempt). One accuracy entry is new: operatorBias reading TotalPart.twin, which would move the several-targets
-  fights' `bias operator` keys.
-
-**Decisions.**
-- **The answer cache, not a measure tree.** The cache is keyed by code, fixture and readings, so a view can't read
-  another code's records and needs no "is this tree's code the working tree's" check.
-- **How the CLI reads the cache.** The cache's key lives in scripts/, so the CLI reads it through a run-time import
-  of the script, as viewlock.ts already does for testlock.ts. Moving the key into a package is
-  docs/friction/2026-12-04-round-44-tools.md point 1.
-- **Records computed outside traceReadings,** so a record's reads don't widen MeasureAnswer.read: a variant's reach
-  stays the entry's.
-- **Combo windows not kept.** The gates' windows need a replay traced per operator, and snapshotEntry takes no
-  trace. They come from the replayed logs only (the round-44-tools report point 2).
-
-**Checks.** `identity.ts --base 7d8aeff` before the merge: "a move" (0 of 100 development logs, 0 of 29 hold-outs,
-a count). The 46 related test files pass. On 40d9, tests/measured-records.test.ts checks each record against its
-view's own computation. After a two-log measure, resources and bias read the kept records and print the same as
-`--fresh` (1.2 s against 3.5 s). The merge of main (agent B) conflicted in measure-format.ts, resolved with B's
-JOB_FORMATS and `--worker-blob --write`, and in the bias probe, which keeps recordsOf. For B's three-argument
-operatorBias, recordsOf passes the old fourth argument too, so older commits read the same. The final snapshots:update
-and premerge are in the hand-back.
-
-**Problems.** scripts/edit.ts can't resolve a conflict: its block separator is git's `=======`, so the
-conflict-marker blocks were applied wrongly. A scratch script repaired the two files. Resolve conflicts with Edit,
-or a script.

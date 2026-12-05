@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-05: Round 49 combo gates: max Signs and presses that keep their window](2026-12-05-09-round-49-combo-gates-max-signs-and-presses-that-keep-their.md)
 - [2026-12-05: Improvement round 48: measure's answers, worker identity and named tests](2026-12-05-06-improvement-round-48-measure-s-answers-worker-identity-and.md)
 - [2026-12-05: Round 48 friction: views and engine records](2026-12-05-05-round-48-friction-views-and-engine-records.md)
 - [2026-12-05: Round 47: combo windows kept through the cooldown](2026-12-05-04-round-47-combo-windows-kept-through-the-cooldown.md)
