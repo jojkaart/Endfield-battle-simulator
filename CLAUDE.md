@@ -570,7 +570,12 @@ create actions make).
 A kit change to an energy gain or an energy block runs `zmdlogs
 resources` on its operator's logs before and after (round 43: Arcane's
 Gloompurge Arcana kept its block 10 s past the cast that ends it; 11
-short ultimates).
+short ultimates). A stage's start energy is GameData.stageEnergy
+(tables/enemies.ts loadStageEnergy: boss-rush stages from the logs,
+Tower 19 by its text); the replay reads it through stage.ts
+fixtureStartEnergy, a simulation through scenario.startEnergy. A
+start-energy or energy-gate change can wake the hitless-press inference
+(round 45: dbae's Liino): measure the verified logs too.
 
 A log-only correction a kit applies from a hit gets a kit buff of its own
 (no `gameBuff`, `categories: []`): applying an existing game buff or
@@ -609,6 +614,12 @@ log decides them). A gear's or weapon's damage proc whose DamageAction
 runs inside its event's handler (a physical status's abilityEvent 102)
 is a `hits` action with `now: true`, so it lands before the applying
 skill's damage (round 45: suit_phy01).
+
+An event the log times (a boss's revival, a shield break) is a
+replaysteps.ts ReplayEventStep at the log's frame; an enemy action runs
+on the enemy's clock, which the team's stops hold, and is for a
+simulation (round 45: the Si boss's revival refill, EnemyData.revival,
+as an enemy action fired 10 s late in 3f78).
 
 A stage buff no table links to its stage (Tower 25's) is a
 stageRules.ts `STAGE_TEAM_BUFFS` entry (buff id → stage prefix and the
