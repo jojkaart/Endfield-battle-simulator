@@ -205,20 +205,35 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    0.01, counted in the caster's frames: 57 − 11.8 = 45); the combo's hit-stop (buff_chr_0016_laevat_combo_skill_hitstop,
    a HitStopAction on the target at its frames 25–28, 0.2 s) read by the engine on her clock; the chain input
    (dontInterruptCombo: the basic attack after her combo goes on with the chain, attack 4 or Twilight's) released by
-   another rule. A simulated Laevatain loses up to 0.4 s per combo if the game's is right. Next: `zmdlogs replay
-   <fixture> --trace-buff` / `holds --steps` around one pair (012a 57.47 s) for any hold of her clock between the hit
-   and the lock.
-2. **Si's Final Stroke (normal_skill_2) lets her act within its window 9–38, which lists no skill** (an empty
-   allowedSkillIdList; Purrchena's Finisher has one too, frames 37–56): 7 basic attacks logged 3–20 frames after it
-   and 5 battle skills 31–39 frames after it, against its exclusive frame 45. The engine reads an empty list as
-   allowing nothing. Final Stroke deals no damage, so its start is placed from its event: unpinned, and the gaps
-   below 9 frames are the placement's. Next: its trigger (final_stroke at frame 12 ends Artful Intent) pins the
-   start where the Inksoul burst is logged.
+   another rule. A simulated Laevatain loses up to 0.4 s per combo if the game's is right.
+   **Round 45** (docs/journal/2026-12-04-19-round-45-time-gates-final-stroke-beside-her-action.md; measure's gate
+   rows at 43d2eb9; `zmdlogs gates --operator Laevatain`): 64 combo → basic pairs, 33 early (below
+   frame 57). They split by Twilight: in it (ult_attack1–4, 17 pairs) 10 come at 42–45 frames (45 ×6), one at 57;
+   outside it (attack1–4, power_attack, 14 below 57) they spread over 32–56 with no peak. **Ruled out:** every clock
+   reading of the exclusive frame (her combo's own slow-down ends at frame 18, before the hit's buff starts at 20:
+   hit → lock is 16 frames on any clock, hit → basic 4 at the mode); a late start (the combo's event lags its placed
+   start by +0.36 s in log time, +0.03 s in world time, as every combo's own slow-down); one rule "the exclusive
+   frame less the combo's own hold" across operators (Arcane, Perlica and Typhoeus press at the kit's lock, the
+   chain steps and the ultimates too); a frame-45 action in her combo's SkillData (the only AllowNextSkill is 41–85
+   for the battle skill; the ComboCacheAction 0–85 caches only the battle skill). **Still possible:** in Twilight,
+   a release near frame 45 the data doesn't name (the combo re-creates show_weapon and ult_end every 0.1 s to frame
+   57); outside it, a dash cancel (test 54) or a jump before the attack, neither logged, which a spread fits better
+   than a gate. In-game: [test 121](in-game-tests.md#test-121) (one ZMDLogs upload: mash the attack button through
+   her combo, no dodge, in and out of Twilight). No kit change: no mechanism yet.
+2. **Fixed: Si's Final Stroke runs beside her action** (docs/journal/2026-12-04-19-round-45-time-gates-final-stroke-beside-her-action.md):
+   its SkillData switchToBuffConfig casts the inkboom (asSkillCast) and plays no timeline, so its empty window 9–38
+   is never read for her. Still possible: Purrchena's Finisher's empty window (37–56): no logged pair after it
+   decides what an empty list allows.
 3. **Smaller early pairs, unchecked**: Rossi battle → basic (6 of 17 early, mode −14 frames), Arcane battle → basic
    chain step (4 of 9, mode −10), Si battle → battle (10 of 42, mode −9), Purrchena combo → battle (3 of 10, mode
    −11).
 4. **Casts before their cooldown** (measure: development 33 of 1048 judged): the causes in "Casts made before their
-   cooldown" above; Kay's combo 0.1–1.5 s early in about 7 cases (cooldown 6 s) not looked into.
+   cooldown" above. Kay's combo (round 45, `zmdlogs cooldowns` over her 14 logs: 102 pairs, 7 early): 543f 14.90 →
+   19.40 s −1.50 s with 1.70 s of teammates' ultimate stops between (the cooldown held through it; the game's not?);
+   the other six −0.10…−0.50 s, each after a cooldown the replay already cut (`set` 2.3–5.1 s against her 6 s;
+   `decisions c77c --kind COOLDOWN`: "readyAt −3.37 s since": a reduction after the cast). **Still possible:** the
+   reduction's amount or moment (its source not traced yet), a cooldown that runs through a teammate's ultimate
+   stop (one case; other operators' pairs say it is held: "Casts made before their cooldown").
 5. **Combo windows shut at the press** (development 121 of 1215): 04d4's enemy-hit combos (Snowshine 3, Purrchena
    14, Catcher 7, Ember 14: the enemy's attacks aren't replayed, expected), Kay 20 of 116, Typhoeus 19 of 70, Camille
    16 of 65, Arcane 16 of 253, Ardelia 13 of 36 (its windows' opener unnamed in the trace), Wulfgard 10 (his combos
@@ -226,9 +241,10 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
 6. **Windows opened and never used** (a window the game didn't have lets a simulated combo come too soon): Liino 179
    opened, 95 used (81 of 158 from an unnamed opener), Rossi 118 / 71, Gilberta 70 / 50, Perlica 83 / 67; not split
    by opener yet.
-7. **castData.startCdFrame is read by nothing**: nonzero for Lifeng's combo (9), Lifeng's and Meurs's ultimates (9)
-   and Rossi's combo 2 (12): a cooldown starting that many frames after the press, 0.3–0.4 s later than the engine's
-   (resources.ts castCooldowns, the resources agent's file).
+7. **Fixed: castData.startCdFrame starts the cooldown** (docs/journal/2026-12-04-19-round-45-time-gates-final-stroke-beside-her-action.md;
+   SkillTiming.startCdFrame, resources.ts castCooldowns). Still possible: Lifeng's combo pairs' least slack is now
+   0.23 s (8273, inside a stop) and 0.57 s (d4fb): consistent, not decisive; Rossi's combo 2 pairs keep their slacks
+   (her later casts' cooldowns decide the ready frame).
 
 The simulation's own gaps (the README's opening shield) were not looked into; the owner's team's examples still
 play (`npm run smoke`).
