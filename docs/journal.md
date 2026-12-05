@@ -48,7 +48,9 @@ plus the round's paperwork for both agents. The round summary is docs/friction-d
   a teammate's slow-down.
 - The roadmap's friction line is updated.
 
-**Final checks.** Filled in below once snapshots:update and premerge have run.
+**Final checks.** After merging main (agent B's branch included), `npm run snapshots:update` reported every group
+unchanged, "No log's verdicts moved", and no snapshot file changed. The related tests of A's changes passed after the
+merge (15 files). The premerge after the merge covers both branches; its result is in the round's hand-back.
 
 ## 2026-12-04: Round 45: time gates (Final Stroke beside her action, startCdFrame, Laevatain's combo lock)
 
