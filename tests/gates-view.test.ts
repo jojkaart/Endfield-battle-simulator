@@ -70,3 +70,15 @@ describe("time gates", () => {
     expect(liino.find((w) => w.trigger === "combo_on_consumed")?.source).toBe("trigger combo_on_consumed");
   });
 });
+
+describe("time gates: a combo that needs no window", () => {
+  // Round 47 (open-problems "Time gates" item 5): Camille's Hunter Pursuit (combo_skill_2, KitSkill.comboWindow false,
+  // cast by her battle-skill button in her ultimate's state) was counted as a press with its window shut.
+  it("gives 4e5e's Hunter Pursuit at 56.77 s no window to find shut", () => {
+    const { rows } = gateRows(data, "4e5e", readLogFixture(join(ROOT, "fixtures/zmdlogs-4e5e1390085e.json")));
+    const pursuit = rows.find((r) => r.skillId === "chr_0033_camille_combo_skill_2" && Math.abs(r.frame - 1703) <= 2);
+    expect(pursuit).toBeDefined();
+    expect(pursuit?.window).toBeUndefined();
+    expect(rows.filter((r) => r.skillId === "chr_0033_camille_combo_skill").every((r) => r.window !== undefined)).toBe(true);
+  });
+});

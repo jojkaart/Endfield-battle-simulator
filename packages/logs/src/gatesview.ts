@@ -117,7 +117,9 @@ export function gateRows(data: GameData, log: string, fx: LogFixture, opts: { re
       ...(lock && gate !== undefined ? { lock: { frame: gate, slack: b.frame - gate, words: lock.words } } : {}),
       ...(lock?.chainFrom !== undefined ? { chainFrom: lock.chainFrom } : {}),
       ...(ready !== undefined ? { cooldown: { ready: Math.ceil(ready), slack: b.frame - Math.ceil(ready) } } : {}),
-      ...(b.cast.kind === "combo" && b.window !== undefined ? { window: b.window !== null } : {}),
+      // A combo-kind skill that needs no window (KitSkill.comboWindow false: Camille's Hunter Pursuit, cast by her
+      // battle-skill button in her ultimate's state) has none to find shut (round 47: 13 of her 16 "shut" presses).
+      ...(b.cast.kind === "combo" && b.window !== undefined && !noWindow(data, b.cast.operator, b.skillId) ? { window: b.window !== null } : {}),
       ...(a?.dropped?.length ? { prevDropped: true as const } : {}),
     });
   }
@@ -138,6 +140,11 @@ export function gateRows(data: GameData, log: string, fx: LogFixture, opts: { re
     }
   }
   return { rows, windows };
+}
+
+/** A combo-kind skill of `operator`'s kit that needs no combo window (KitSkill.comboWindow false). */
+function noWindow(data: Pick<GameData, "kits">, operator: string, skillId: string): boolean {
+  return data.kits.operators[operator]?.skills.find((s) => s.skillId === skillId)?.comboWindow === false;
 }
 
 /** Of the kit triggers that fired in a window's step (WindowTrace.fired), the first of `operator`'s with an openCombo action. */
