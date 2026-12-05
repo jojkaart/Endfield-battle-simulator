@@ -4,9 +4,54 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 294 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 295 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-05: Round 49 accuracy categories: kit and stage fights
+
+**Goal** (the owner, 2026-12-05): divide the scoreboard's logs into fights whose error is likely the operators' kits'
+and fights whose error is likely the stage's mechanics'.
+
+**Done.**
+- packages/logs fightcategory.ts `fightCategory(data, fx)`: "stage" when any criterion holds, else "kit", read from
+  the fixture's stage (fixtureStageOf) and enemy in its version's data only (its CategoryFixture type has no hits).
+  Per criterion over the 100 development fights: a high-difficulty stage (DungeonTable dungeonCategory
+  `dungeon_highdifficulty`, the "Agony" stages) 20 (six of them several-targets); a stage rule compiled onto the
+  enemy (EnemyData teamBuff, statusRules, breakPhases, numberShield, openingShield, enrage, revival) 36, 27 outside
+  the high-difficulty stages (Tower 25 6, Tower 24 7, Tower 19 4, Gloomwald's Rage 1, the Si boss 9); a stage rule a
+  loader left out 1 (Hard 31); a stage param no reader takes 4 (Tower 19 at 1.6, also marked by its shield: see
+  dead ends); a stage enemy 4 (STAGE_ENEMIES' Hard 33 slug 3, and SCRIPTED_ENEMIES' Ruan Yi 1). Together 48 stage,
+  52 kit. Every fight enginecheck.ts stageFight marks (12) is a stage fight (tests/fight-category.test.ts).
+- The snapshots' describing key `category stage` (snapshotentry.ts, one statement; accuracy.ts isDescribingKey).
+  snapshots:update: keys added only, no log's verdicts moved.
+- docs/accuracy.md "By fight category" under By group (whose rows are unchanged): per group but several targets its
+  kit and stage fights, the hold-outs only with at least 8 fights in each part (accuracy.ts HOLDOUT_PART_MIN; else
+  one row and a sentence why), and every log but the hold-outs and several targets. `--compare` prints the category
+  rows both sides have; `--regroup` carries today's categories onto the reference. README's Accuracy table shows the
+  rows and what each category means.
+- The numbers (the scoreboard at this branch): development kit 36 fights 0.8% mean |damage error|, stage 29 at
+  1.0%; the hold-outs split (kit 15, stage 14): kit 1.5% (matched 95.3%, 14 within 5%), stage 5.7% (matched
+  83.6%, mismatch 13.5%, 11 within 5%). The kit model holds on fights it was never debugged against about as on
+  those it was; the hold-outs' error is mostly the stage fights'.
+
+**Decisions.**
+- The brief's candidate marks were half debugging-made: a fixture's stageFactors are written only while debugging a
+  development log and the stage status is read from hits, so a rule on them would put every hold-out among the kit
+  fights and make the split prove itself. The rule reads only what the game data say of the stage and enemy; Ruan
+  Yi's guard, known only from 94e2's stageFactors, enters as an enemy id (SCRIPTED_ENEMIES), so a hold-out against
+  her counts as stage too.
+- A stage's team SP (Tower 16, 21: 17 fights) and start energy (boss rushes, Tower 19: 31) are no criterion: the
+  replay reads them beside the logged casts and they move no hit's damage.
+- Level scripts: no criterion; only the scenes tables.json lists are read (the Si boss's), so it would depend on what
+  is fetched. Her revival is EnemyData.revival, already a stage rule.
+- The several-targets group stays whole (log reconstruction), as the brief asked.
+
+**Dead ends / problems.** stagereads.ts reads the newest DungeonTable against the fight's version's data: 1.6's
+compiled Tower 19 opening shield has 5 stacks, the newest table's shieldstack 3, so the four 1.6 Tower 19 fights read
+"unread" with their own data (the By stage table passes the newest data and says "-"). Whether the 1.6 replay of
+Tower 19 counts 5 opening stacks where the game had 3 is open (docs/friction/2026-12-05-round-49-categories.md point
+1).
 
 ## 2026-12-05: Improvement round 48: measure's answers, worker identity and named tests
 
@@ -364,58 +409,3 @@ Snowshine, Ember, Purrchena, Avywenna / Lifeng / Chen / the Endministrator, the 
 (×1.043 exactly; two Vulnerable stacks at the field's entry the replay hasn't); Lifeng and Chen's means are f574's
 (several targets); the Endministrator's c703 bursts a Stagger timing question; 7e19's −4.7% for Ember one finisher
 hit the log lists no ferric entry on.
-
-## 2026-12-04: Round 44 friction: measure's per-fight view records, checks before the commit, the paperwork
-
-**Goal.** Friction round 44 (base 7d8aeff, two agents, no network): five reports, 18 points. Agent A ("tools and
-paperwork"): measure's per-fight records for the per-operator views (the round-43-bias report point 2, the
-round-43-resources report point 3, the round-43-time-gates report point 3), WORKER_BLOB and lint:changed (the
-round-42-tools report points 1 and 2, the round-43-time-gates report point 4), the progress reporter (the
-round-42-tools report point 3), the friction process (its point 4), and the paperwork for both agents. Agent B
-("structure"): energy in the replay and `efsim kit`, the lock a press met, the JUMPDROP path, the totals parts' crit
-and twin, `cli-ab --placement --joins`, identity's per-target parts (its report:
-docs/friction/2026-12-04-round-44-structure.md). Nothing was to move a verdict.
-
-**Done (A).**
-- **Per-fight records from measure's answers** (ffd3564). scripts/measured-records.ts: the worker keeps each
-  development log's resources record, gate rows and bias rows in its entry answer (MeasureAnswer.records, a
-  describing extra, computed after the traced run from the check it made anyway: milliseconds). `zmdlogs resources`,
-  `zmdlogs gates` and the bias probe read them from the answer cache for this code, fixture and readings, and replay
-  only the logs it lacks (`--fresh`: every log). A view whose logs are all kept takes no lock (Subcommand.replays in
-  zmdlogs.ts). Never a hold-out's: the worker skips holdout/ keys and split ids (recordsWanted), and keptRecords
-  refuses one.
-- **Checks before the commit** (41b6659). `node scripts/answer-cache.ts --worker-blob [--write]`. lint:changed runs
-  holdout-blindness, landing-value-readers (a new `adding` form: the diff's added lines match `.exact`) and the
-  WORKER_BLOB check.
-- **The progress reporter** (087ea65). A FAIL line is now followed by the failed tests and their first error lines,
-  and the run ends with `EFSIM-DONE vitest pass|fail <passed>/<files>`. premerge, snapshots, smoke and verify-at
-  set EFSIM_PROGRESS_DONE=0 so their own done line stays last.
-- **The friction process** (ec02edc). The backlog writer takes about two points fewer, and each point is committed
-  before the next.
-- **Paperwork.** The outcomes, the reports moved to docs/friction-done/ with docs/friction-done/2026-12-04-round-44.md,
-  and docs/friction/2026-12-04-backlog-after-round-44.md. One point is carried (landHit's phases, which B didn't
-  attempt). One accuracy entry is new: operatorBias reading TotalPart.twin, which would move the several-targets
-  fights' `bias operator` keys.
-
-**Decisions.**
-- **The answer cache, not a measure tree.** The cache is keyed by code, fixture and readings, so a view can't read
-  another code's records and needs no "is this tree's code the working tree's" check.
-- **How the CLI reads the cache.** The cache's key lives in scripts/, so the CLI reads it through a run-time import
-  of the script, as viewlock.ts already does for testlock.ts. Moving the key into a package is
-  docs/friction/2026-12-04-round-44-tools.md point 1.
-- **Records computed outside traceReadings,** so a record's reads don't widen MeasureAnswer.read: a variant's reach
-  stays the entry's.
-- **Combo windows not kept.** The gates' windows need a replay traced per operator, and snapshotEntry takes no
-  trace. They come from the replayed logs only (the round-44-tools report point 2).
-
-**Checks.** `identity.ts --base 7d8aeff` before the merge: "a move" (0 of 100 development logs, 0 of 29 hold-outs,
-a count). The 46 related test files pass. On 40d9, tests/measured-records.test.ts checks each record against its
-view's own computation. After a two-log measure, resources and bias read the kept records and print the same as
-`--fresh` (1.2 s against 3.5 s). The merge of main (agent B) conflicted in measure-format.ts, resolved with B's
-JOB_FORMATS and `--worker-blob --write`, and in the bias probe, which keeps recordsOf. For B's three-argument
-operatorBias, recordsOf passes the old fourth argument too, so older commits read the same. The final snapshots:update
-and premerge are in the hand-back.
-
-**Problems.** scripts/edit.ts can't resolve a conflict: its block separator is git's `=======`, so the
-conflict-marker blocks were applied wrongly. A scratch script repaired the two files. Resolve conflicts with Edit,
-or a script.

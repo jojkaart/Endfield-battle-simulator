@@ -561,6 +561,19 @@ replay's Vulnerable count; c703's Endministrator is a same-frame order and a hid
 start, ultimateevent.ts), 9847 126.09 s and 4a64 65.55 s's Vulnerable count, the other burst buff triggers' order
 (wpn_lance_0017, 0018), a bias that leaves out "assumed" matches valued at another landing (99fb's Purrchena).
 
+## Fight categories (round 49)
+
+The owner (2026-12-05): divide the logs into fights whose error is likely the kits' and fights whose error is likely
+the stage's. packages/logs fightcategory.ts decides it from the fixture's stage and enemy alone (a high-difficulty
+stage, a stage rule the data compile onto the enemy, a stage rule or param no reader takes, a stage enemy: 48 of the
+100 development fights are stage fights); the scoreboard's "By fight category" table splits each group, the hold-outs
+too since each part has at least 8 fights (kit 15 fights at 1.5% mean |damage error|, stage 14 at 5.7%; matched 95.3
+against 83.6%). So the kit model holds on the hold-outs about as well as on the development logs (the development kit
+fights 0.8%), and the hold-outs' error is mostly the stages'. Next: the stage mechanics no reader models on the
+development logs (the high-difficulty stages' summons, immunities, Finisher and Stagger rules: `efsim gamedata stages
+--census`), whose hold-out share can only be read as that aggregate; and whether 1.6's Tower 19 data reads 5 opening
+shield stacks where the stage gives 3 (docs/friction/2026-12-05-round-49-categories.md point 1).
+
 ## Engine accuracy
 
 **Time gates (round 43, 2026-12-04, [journal](journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md)):**

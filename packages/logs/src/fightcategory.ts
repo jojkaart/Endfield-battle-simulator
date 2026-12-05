@@ -8,7 +8,7 @@
 // hand-written stageFactors: a hold-out is never debugged, so a mark only debugging writes would put every hold-out
 // among the kit fights). The several-targets fights stay their own group in the scoreboard (log reconstruction).
 //
-// Over the 100 development logs at 742795d (scratch survey, docs/journal/2026-12-05-*-round-49-accuracy-categories.md),
+// Over the 100 development logs at 742795d (docs/journal/2026-12-05-08-round-49-accuracy-categories-kit-and-stage-fights.md),
 // each criterion marks:
 //   - a high-difficulty stage (DungeonTable dungeonCategory dungeon_highdifficulty, the "Agony" stages): 20 fights
 //     (Hard 1, 2, 11, 15, 16, 18, 21, 27, 31, 32, 33; six of them several-targets): every one of them is built
