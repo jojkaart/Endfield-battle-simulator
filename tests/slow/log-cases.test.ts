@@ -61,6 +61,21 @@ describe("Zhuang Fangyi: the Empyrean's end logged as an ultimate_skill cast eve
   });
 });
 
+// Round 47 ("statuses and bias"): Typhoeus's weapon stacks in c77c (operator bias −4.41%).
+describe("a hitless press of a slot the log names by its button (Typhoeus's normal_skill)", () => {
+  it("c77c 104.88 s: her battle skill's arrows unlogged, her own next hit lists its cast buffs, so the press is made (INFER) and her 106.90 s burst reads plain", () => {
+    const fx = fixtureFile("pending/zmdlogs-c77c7a213bf3.json");
+    const { replay } = logBuffReplay(data, fx);
+    const made = replay.made.filter((m) => m.inferred !== undefined && m.cast.operator === "chr_0034_typhoea");
+    expect(made.map((m) => [Math.round(m.cast.start / 10), m.skillId])).toEqual([[10488, "chr_0034_typhoea_normal_skill_floating_start"]]);
+    // Her own hit at 105.22 s, not the first one after the landing (Kay's at 105.09 s, which lists none of her buffs).
+    expect(made[0]?.inferred).toMatch(/next hit after its landing \(105\.22 s\) starts a run of buff_chr_0034_typhoea_potential_atkup/);
+    // With wpn_funnel_0019.intensityup and hovering_atk from the press: 141,114 as logged (106,923 without them).
+    const burst = checkLog(data, fx, { replay }).find((v) => v.hit.t === 106897 && v.hit.event === "buff_common_natural_natural_triggered_typhoea");
+    expect(burst?.kind === "match" && burst.class).toBe("plain");
+  }, 180_000);
+});
+
 // The cooldown-clock round (2026-11-24): engine assumption finisher-stagger.
 describe("a finisher's hits after the Stagger's end", () => {
   it("7e19: Ember's finisher hit_2 at 33.15 s, after the log's Stagger ended, deals with the Staggered parts: both hits off only by her talent's unlisted layers", () => {
