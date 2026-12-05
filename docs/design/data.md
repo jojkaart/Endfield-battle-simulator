@@ -449,6 +449,17 @@ switch frame; engine stage.ts `enrageWindows`); tests/stage-factors.test.ts
 checks 8915's `to` against the replay's count (engine stage.ts
 `enrageEnd`). A simulation casts it with an enemy action `enrage`
 (timeline/stagerules.ts `enrageModifiers`).
+Which of the two mechanisms a stage event takes (round 46, the
+round-45-resources report point 1): an event the log times (a boss's
+revival, a number shield's break, a target's death) is a
+replaysteps.ts `ReplayEventStep` at the log's frame, in the log check's
+replay only; an enemy action (engine `EnemyActionSpec`, the scenario's
+`enemyActions`) runs on the enemy's clock, which every ultimate's and
+combo's stop holds, and is for a simulation, where nothing else times it.
+The enrage is a fixture stageFactors entry for the log and an enemy
+action for a simulation; the Si boss's revival, first scheduled as an
+enemy action at the log's frame, fired 10 s late in 3f78 before it became
+a `revivalEvent` step.
 A number shield's SP (round 32, Hard 33: buff_common_enemy_numshield_zero's
 20 natural SP, EnemyData.numberShield) is granted by the replay of a fight
 read per target at each target's first logged hit while another the log
