@@ -25,7 +25,13 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    34, round 33's own report point 1: seven reports and a backlog ran one
    agent's context out after its eleventh commit; round 35, the
    round-34-friction report point 1: four reports of nineteen points did
-   too, so the rule counts points, not reports). The agent writing the
+   too, so the rule counts points, not reports). A point that adds a
+   TimelineState field or an engine record (its Files line names
+   packages/engine/src/timeline/, model.ts or state.ts) counts as two:
+   its STATE_KEY rule, identity, smoke, team-ab and a test per reader
+   are a point's work of their own (`friction.ts size` weighs it so;
+   round 50, the round-48-views-and-records report point 5: an agent
+   with one such point among nine was summarized after the eighth). The agent writing the
    backlog takes about two points fewer than the other: the paperwork
    (carry, both agents' outcomes, the summary, the journal, the roadmap,
    the final snapshots and premerge) costs about two points of its own
