@@ -374,22 +374,28 @@ interface PressEvidence {
  * that starts after the hit before the press (round 47; before the landing until then); and the replay with the press has an instance of its kit buff applied between the press and that hit,
  * the replay without it none; and no other placed cast of the same operator and skill starts between the press and
  * that hit (it gives the buff itself: verified dbae's Liino, pressed at 2.95 s and placed at 5.70 s from her landings,
- * the 5.89 s run hers; made twice once a boss rush's start bar paid the press, round 45). Null: not made so.
+ * the 5.89 s run hers; made twice once a boss rush's start bar paid the press, round 45). Null: not a slot press it
+ * reads; `refused`: one it read and didn't make, and which condition failed (round 48, the round-47-statuses-and-bias
+ * report point 2: c77c 104.88 s took a scratch script and console.log lines in this function to find the check), on
+ * the press's SKIP line (makeCast).
  */
-function inferredPress(ctx: TimelineContext, st: TimelineState, c: ReplayedCast, f: number, ev: PressEvidence, list: readonly ReplayedCast[]): { readonly skill: string; readonly why: string } | null {
+function inferredPress(ctx: TimelineContext, st: TimelineState, c: ReplayedCast, f: number, ev: PressEvidence, list: readonly ReplayedCast[]): { readonly skill: string; readonly why: string } | { readonly refused: string } | null {
   if (!c.slot || c.leadsTo || c.unseen || c.as || c.shows?.length || c.unlogged) return null;
   const skill = ctx.kits.get(c.operator)?.skills.find((k) => k.skillId === c.skillId);
   const first = Math.min(...(skill?.hits ?? []).flatMap((h) => loggedFrames(h) ?? []));
-  if (!skill || !Number.isFinite(first) || !skillAvailable(ctx, st, c.operator, c.skillId, f)) return null;
+  if (!skill || !Number.isFinite(first)) return { refused: "its skill has no logged hit frame to land at" };
+  if (!skillAvailable(ctx, st, c.operator, c.skillId, f)) return { refused: "its skill isn't available then (the kit's availability)" };
   const r = earliestStart(ctx, st, { operator: c.operator, skill: c.skillId });
-  if ("error" in r || r.frame > f + 1) return null;
+  if ("error" in r || r.frame > f + 1) return { refused: `its skill can't start then (${"error" in r ? r.error : `earliest at ${(r.frame / FPS).toFixed(2)} s`})` };
   const landsAt = ((f + first) * 1000) / FPS;
   // The first logged hit after the landing, and the operator's own first: a buff on the operator alone is listed only
   // on its own hits (round 47, c77c 104.88 s: Typhoeus's battle skill, its arrows unlogged; the next hit, 105.09 s,
   // Kay's, lists none of her buffs, her own at 105.22 s lists intensityup and hovering_atk from the press).
   const near = (h: LogHit | undefined): h is LogHit => h !== undefined && h.t - landsAt <= INFERRED_PRESS_MS;
   const nexts = [ev.hits.find((h) => h.t >= landsAt), ev.hits.find((h) => h.t >= landsAt && h.operator === c.operator)].filter(near).filter((h, i, a) => a.indexOf(h) === i);
-  if (!nexts.length) return null;
+  if (!nexts.length) return { refused: `no logged hit within ${INFERRED_PRESS_MS / 1000} s of its landing at ${(landsAt / 1000).toFixed(2)} s` };
+  const refusals: string[] = [];
+  const at = (h: LogHit) => `${(h.t / 1000).toFixed(2)} s, ${h.operator === c.operator ? "its own" : (ctx.data.operators[h.operator]?.name ?? h.operator)}`;
   // Runs that start after the hit before the press, not before its landing: a buff the press gives at its cast (a cast
   // trigger) is listed from the press's own ms, also on hits before its first landing (c77c 104.88 s: from the combo
   // tick at the press's ms).
@@ -399,16 +405,20 @@ function inferredPress(ctx: TimelineContext, st: TimelineState, c: ReplayedCast,
   for (const next of nexts) {
     const fresh = new Set([...next.effects, ...next.boundaryEffects].filter((e) => !listedBefore.has(`${e.buff}|${e.since ?? ""}`) && (e.since === undefined || e.since > (before?.t ?? -Infinity))).map((e) => e.buff));
     const candidates = ev.kitIds.filter((k) => fresh.has(k.g));
-    if (!candidates.length) continue;
+    if (!candidates.length) {
+      refusals.push(`the hit after its landing (${at(next)}) lists no fresh run of a decided game buff`);
+      continue;
+    }
     const to = frameOf(next.t);
-    if (list.some((o) => o !== c && o.operator === c.operator && o.skillId === c.skillId && frameOf(o.start) >= f && frameOf(o.start) <= to)) return null;
+    if (list.some((o) => o !== c && o.operator === c.operator && o.skillId === c.skillId && frameOf(o.start) >= f && frameOf(o.start) <= to)) return { refused: `another placed cast of its skill starts before the hit at ${at(next)} (it gives the buff itself)` };
     const withIt = advance(ctx, replayCast(ctx, st, c.operator, c.skillId, f, { keepPrevious: true }), to);
     const without = advance(ctx, st, to);
     const gave = (x: TimelineState, k: { owner: string; id: string }) => x.buffs.some((b) => b.owner === k.owner && b.id === k.id && b.appliedAt >= f && b.appliedAt <= to);
     const shown = candidates.find((k) => gave(withIt, k) && !gave(without, k));
     if (shown) return { skill: c.skillId, why: `a press the log shows no hit of, made: the log's next hit after its landing (${(next.t / 1000).toFixed(2)} s) starts a run of ${shown.g}, which only this press gives (${shown.owner}:${shown.id})` };
+    refusals.push(`the hit at ${at(next)} starts a run of ${candidates.map((k) => k.g).join(", ")}, but the replay gives it without the press too, or not with it`);
   }
-  return null;
+  return { refused: refusals.join("; ") };
 }
 
 /**
@@ -1131,7 +1141,8 @@ export function makeCast(ctx: TimelineContext, st0: TimelineState, c: ReplayedCa
   let chosen: { readonly skill: string | null; readonly why?: string; readonly rule?: MadeRule } = c.unlogged ? { skill: unloggedStep(ctx, st, c.operator, f), why: "no basic-attack step the kit allows then (a cast that hits nothing)" } : replayedSkill(ctx, st, c, f);
   // A hitless press the log's listing shows (engine assumption hitless-presses `inferred`).
   const inferred = chosen.skill === null && ev ? inferredPress(ctx, st, c, f, ev, list) : null;
-  if (inferred) chosen = inferred;
+  if (inferred && "skill" in inferred) chosen = inferred;
+  else if (inferred) chosen = { ...chosen, why: `${chosen.why ?? "skipped"}; not inferred from the listing (hitless-presses inferred): ${inferred.refused}` };
   const skillId = chosen.skill;
   if (skillId === null) return { st, skillId, pre, windowCount, ...(chosen.why !== undefined ? { why: chosen.why } : {}) };
   const flag = castFlag(ctx, st, c, skillId, f);
@@ -1141,7 +1152,7 @@ export function makeCast(ctx: TimelineContext, st0: TimelineState, c: ReplayedCa
   const keptSkipped: JumpDrop[] = [];
   st = replayCast(ctx, st, c.operator, skillId, f, { keepPrevious: c.keepPrevious || c.slot === true, landings: c.landings, ...(c.teammate ? { teammate: true } : {}), ...(c.unlogged?.hits === "none" ? { missed: true } : {}), ...(c.cutAt !== undefined ? { endsAt: c.cutAt } : {}), ...(c.chanceJumps ? { chanceJumps: c.chanceJumps } : {}), ...(c.kitJumps ? { kitJumps: c.kitJumps } : {}), ...(c.pressedAt !== undefined ? { pressedAt: frameOf(c.pressedAt) } : {}), dropped: (j, landings) => dropped.push({ ...j, landings }), keptSkipped: (j, landings) => keptSkipped.push({ ...j, landings }) });
   // A cast made from the listing alone (castsFromHitBuffs): recorded as an inferred one, its landings dealt nothing.
-  const why = inferred?.why ?? (c.listed ? `a cast the log shows only by a buff its hit alone gives, made (listed-casts inferred): ${c.listed.buff} listed from ${(c.listed.since / 1000).toFixed(2)} s` : undefined);
+  const why = (inferred && "why" in inferred ? inferred.why : undefined) ?? (c.listed ? `a cast the log shows only by a buff its hit alone gives, made (listed-casts inferred): ${c.listed.buff} listed from ${(c.listed.since / 1000).toFixed(2)} s` : undefined);
   return { st, skillId, pre, windowCount, ...openers, ...(flag ? { flag } : {}), ...(early ? { early } : {}), ...(why !== undefined ? { inferred: why } : {}), ...(chosen.rule !== undefined ? { rule: chosen.rule } : {}), ...(dropped.length ? { dropped } : {}), ...(keptSkipped.length ? { keptSkipped } : {}) };
 }
 

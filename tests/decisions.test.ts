@@ -74,6 +74,14 @@ describe("the replay's decisions", () => {
     expect(atRate[0]?.text).toMatch(/set 20\.33 s \(its table's 30\.00 s: at a combo rate: 2 × buff_tower_025_combo_cd_down\)/);
   });
 
+  // Round 48 (the round-47-statuses-and-bias report point 2): a hitless press the inference read and didn't make says
+  // which condition failed, on its SKIP line (replayrun.ts inferredPress's `refused`).
+  it("names why a hitless press wasn't inferred: dbae's Liino ultimate at 2.95 s, placed again at 5.70 s from her landings", () => {
+    const fx = readLogFixture(join(ROOT, "fixtures/zmdlogs-dbaee23b801d.json"));
+    const skips = replayDecisions(data, logBuffReplay(data, fx).replay).filter((x) => x.kind === "SKIP" && Math.abs(x.t - 2930) < 50);
+    expect(skips.map((x) => x.text)).toEqual([expect.stringMatching(/^Liino ultimate_skill \(logged at 2\.95\): .*; not inferred from the listing \(hitless-presses inferred\): another placed cast of its skill starts before the hit at 5\.89 s, Typhoeus \(it gives the buff itself\)$/)]);
+  });
+
   it("489c's Rossi sequence 2 at 18.77 s: the late path's jump dropped for the perfect landing the log shows (JUMPDROP)", () => {
     const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-489c0be3e162.json"));
     const drops = replayDecisions(data, logBuffReplay(data, fx).replay).filter((x) => x.kind === "JUMPDROP" && x.t < 20000);
