@@ -73,13 +73,13 @@ export interface TracedOpener {
 /**
  * Every opening or refresh of the traced windows (ReplayOptions.trace `window:<operator>`), in trace order: a window
  * whose start moved (opened, or refreshed while the one before still ran), with the event that made it at that frame,
- * else the window's own source.
+ * else the window's own source, else the kit trigger that opened it (TracedWindow.by: round 48).
  */
 export function windowOpeners(replay: Pick<BuffReplay, "windowTraces">): TracedOpener[] {
   const out: TracedOpener[] = [];
   for (const x of replay.windowTraces) {
     const [from, to] = [x.from, x.to];
-    if (to && (!from || to.from !== from.from)) out.push({ frame: to.from, source: x.trigger && x.trigger.frame === to.from ? x.trigger.source : (to.source ?? "no source"), how: from && from.until > to.from ? "refreshed" : "opened" });
+    if (to && (!from || to.from !== from.from)) out.push({ frame: to.from, source: x.trigger && x.trigger.frame === to.from ? x.trigger.source : (to.source ?? (to.by !== undefined ? `trigger ${to.by}` : "no source")), how: from && from.until > to.from ? "refreshed" : "opened" });
   }
   return out;
 }
@@ -169,7 +169,7 @@ export function windowPressesJson(data: GameData, logs: readonly { readonly shor
 }
 
 /** A window in words: its count, source and end. */
-const windowWords = (w: TracedWindow) => `count ${w.count}, ${w.source ?? "no source"}, until ${w.whileBuff ? `its buff ${w.whileBuff} ends` : at(w.until)}`;
+const windowWords = (w: TracedWindow) => `count ${w.count}, ${w.source ?? (w.by !== undefined ? `trigger ${w.by}` : "no source")}, until ${w.whileBuff ? `its buff ${w.whileBuff} ends` : at(w.until)}`;
 
 /**
  * The WINDOW lines of `operator` in a replay traced with `window:<operator>` (replayrecord.ts WindowTrace) and its made

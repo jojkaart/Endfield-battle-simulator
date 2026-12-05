@@ -378,7 +378,13 @@ actions, not post-passes. (Known details to model: team SP regenerates
 energy. A stage may set its own start, Max SP and scales:
 TimelineScenario.stageSp, kept as TimelineState.spStage, which
 resources.ts's spAt, spReachedAt and gainSp read; none in a simulated
-fight.)
+fight.) Beside each, a record nothing in the fight reads says where it came
+from, for the log replay's views: SP's and energy's grants by source
+(spGained, energyGained), and each setting of a ready frame
+(TimelineState.readySets, ReadySet: a cast, its cooldown group's cast, a
+trigger's `cooldown` action, a combo rate's rebase, a level script's reset;
+resources.ts readySettings writes it, round 48), and a combo window's
+opening trigger (comboWindow `by`); planning's STATE_KEY leaves them out.
 
 State is **plain data** (flat records and arrays, no object graph), so a
 simulation can be forked by copying: search can simulate a shared opening

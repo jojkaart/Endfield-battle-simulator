@@ -519,6 +519,23 @@ export interface RollRecord {
 }
 
 /**
+ * One setting of a skill's ready frame (TimelineState.readySets): the frame it was set at, the skill and its operator,
+ * the ready frame before (absent: never set) and after, and what set it: `cast <skillId>` (its own cast: resources.ts
+ * castCooldowns), `group <skillId>` (a cast of another skill of its cooldown group), `trigger <owner>:<id>` (a kit
+ * trigger's `cooldown` action: actions.ts), `rate <buff id,…>` (a combo-rate buff began or ended, the cooldown
+ * rebased: rebaseCooldowns), `revival` (a level script's ResetComboSkill: levelRevivalAnswer). Nothing else moves a
+ * ready frame (a skill's cooldown runs on through stops and holds).
+ */
+export interface ReadySet {
+  readonly frame: number;
+  readonly operator: string;
+  readonly skillId: string;
+  readonly from?: number;
+  readonly to: number;
+  readonly source: string;
+}
+
+/**
  * The whole simulation state: plain data, cheap to copy for branching. A new field needs its rule in
  * planning/search.ts STATE_KEY (KeyRule: `true`, all of it counts; a string, why none of it does; a function, the part
  * that counts), which decides whether the rotation search may merge two states that differ in it
@@ -571,6 +588,12 @@ export interface TimelineState {
    */
   readonly spSets?: readonly { readonly frame: number; readonly from: number; readonly to: number; readonly source: string }[];
   /**
+   * Each time something set a skill's ready frame (readyAt), in order (ReadySet; round 48, the round-46-structure report
+   * point 1: `zmdlogs cooldowns` re-derived it from states either side of every step). Absent: none yet. A statistic,
+   * as spSets: nothing in the fight reads it (`zmdlogs cooldowns`, the COOLDOWN lines and cooldownEarly do).
+   */
+  readonly readySets?: readonly ReadySet[];
+  /**
    * A replayed fight's draws on the `chance` stream so far (TimelineContext.replayed only; absent in a simulation), in
    * order: a trigger's `chance` (passed or not) and a `choose` action's option, and whether the log decided it
    * (TimelineScenario.loggedChoices). A statistic, as energyGained: the log replay's views mark the outcomes the log
@@ -584,8 +607,11 @@ export interface TimelineState {
    * `<operator>>skillId` (windowKey). `whileBuff`: open only while that
    * buff of the operator is active. `consumedSource`: under engine assumption `window-reaction` `press`, where the
    * latest opener was a reaction, the infliction it consumed (a press at that opener's instant reads it: casting.ts).
+   * `by`: the id of the kit trigger whose openCombo opened or last refreshed it (actions.ts; absent: the log replay
+   * opened it for a press, drivers.ts); a record for the views (round 48, the round-47-combo-windows report point 5:
+   * Rossi's combo-3 windows had no named opener), which planning's state key leaves out.
    */
-  readonly comboWindow: Readonly<Record<string, { readonly from: number; readonly until: number; readonly count: number; readonly source?: EventSource; readonly consumedSource?: EventSource; readonly whileBuff?: string }>>;
+  readonly comboWindow: Readonly<Record<string, { readonly from: number; readonly until: number; readonly count: number; readonly source?: EventSource; readonly consumedSource?: EventSource; readonly whileBuff?: string; readonly by?: string }>>;
   /**
    * Per combo window (windowKey): what the latest event that ran its owner's `openCombo` was, and its frame, whether it
    * opened or refreshed the window or the combo's cooldown kept it shut (not the owner's own combo), kept after the

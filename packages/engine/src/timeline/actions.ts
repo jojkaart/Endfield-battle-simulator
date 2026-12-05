@@ -15,7 +15,7 @@ import { COMBO_WINDOW_FRAMES, LINK_FRAMES } from "./rules.ts";
 import { panelAt, skillCosts, timingOf } from "./context.ts";
 import { dilateClocks, endControl, freezeEnemy, heldFromNow, holdNewStatuses, spareOf } from "./clock.ts";
 import { engineReading } from "../assumptions.ts";
-import { cooldownEnd, gainEnergy, gainSp, maxEnergy, rateProgress, rateReady, rebaseCooldowns, spGrantOf } from "./resources.ts";
+import { cooldownEnd, gainEnergy, gainSp, maxEnergy, rateProgress, rateReady, readySettings, rebaseCooldowns, spGrantOf } from "./resources.ts";
 import { actionFrame, ownWindowSkills, playheadOf } from "./timing.ts";
 import { artsIntensity, attackerSide, eventCountOf, eventSourceOf, healEvents, retakeCombustionSnapshots, situationAt, statusTweaks, triggerSituation } from "./situation.ts";
 import { asEvents, delayBursts, draw, landHit, recordStatus, type StatusCrits, withLoggedReactionLevel } from "./landing.ts";
@@ -244,7 +244,7 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
           // press at the reaction's instant reads that one).
           const consumedSource = seen ? eventSourceOf(e) : undefined;
           const differs = consumedSource !== undefined && JSON.stringify(consumedSource) !== JSON.stringify(seen);
-          st = { ...st, comboWindow: { ...st.comboWindow, [key]: { from: frame, until, count, ...(source ? { source } : {}), ...(differs ? { consumedSource } : {}), ...(a.whileBuff ? { whileBuff: a.whileBuff } : {}) } } };
+          st = { ...st, comboWindow: { ...st.comboWindow, [key]: { from: frame, until, count, ...(source ? { source } : {}), ...(differs ? { consumedSource } : {}), ...(a.whileBuff ? { whileBuff: a.whileBuff } : {}), by: t.id } } };
         }
         break;
       }
@@ -395,7 +395,7 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
           if (ctx.comboRates && s.kind === "combo") readyAt[s.skillId] = rateReady(ctx, st.buffs, who, frame, rateProgress(ctx, st.buffs, who, frame, readyAt[s.skillId] ?? 0) + change);
           else readyAt[s.skillId] = Math.max(frame, (readyAt[s.skillId] ?? 0) + change);
         }
-        st = { ...st, readyAt };
+        st = { ...st, ...readySettings(st, readyAt, who, frame, () => `trigger ${owner}:${t.id}`) };
         break;
       }
       case "cast": {

@@ -148,7 +148,7 @@ describe("Arclight's kit", () => {
     const at = s.reactions.find((r) => r.kind === "statusConsumed")?.frame ?? NaN;
     expect(at).toBe(188);
     expect(fired(s, "combo_on_consumed")).toBe(1);
-    expect(s.comboWindow[A]).toEqual({ from: 188, until: 368, count: 1 });
+    expect(s.comboWindow[A]).toEqual({ from: 188, until: 368, count: 1, by: "combo_on_consumed" });
     const shut = run({ ...example, options: { ...example.options, assume: { ...example.options.assume, "combo-window-cooldown": "shut" } } });
     expect(shut.comboWindow[A]).toBeUndefined();
   });

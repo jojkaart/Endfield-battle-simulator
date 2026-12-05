@@ -10,7 +10,7 @@ import { type EvalContext, test, type ValueExpr, valueKeys } from "../expr.ts";
 import { activeAt, type ActiveBuff, type AttrFilters, buffAttr, reaches } from "../buffs.ts";
 import { clampAttr, skillLevel } from "../stats.ts";
 import { FPS } from "../units.ts";
-import type { TimelineContext, TimelineState } from "./state.ts";
+import type { ReadySet, TimelineContext, TimelineState } from "./state.ts";
 import { SP } from "./rules.ts";
 import { attrTotal, enemyAttr, maxPoise, panelAt, skillCosts, skillGroup } from "./context.ts";
 import { engineReading } from "../assumptions.ts";
@@ -162,19 +162,41 @@ export function cooldownEnd(ctx: TimelineContext, buffs: readonly ActiveBuff[], 
  */
 export function rebaseCooldowns(ctx: TimelineContext, before: TimelineState, after: TimelineState, frame: number): TimelineState {
   if (!ctx.comboRates || before.buffs === after.buffs) return after;
-  const sig = (buffs: readonly ActiveBuff[], op: string) => JSON.stringify(buffs.filter((b) => b.attrs?.some((a) => RATE_ATTRS.includes(a.attr)) && reaches(b, op) && b.cast === undefined && !b.consumedBy).map((b) => [b.owner, b.id, b.appliedAt, b.expiresAt, b.attrs]));
-  let readyAt = after.readyAt;
+  const rated = (buffs: readonly ActiveBuff[], op: string) => buffs.filter((b) => b.attrs?.some((a) => RATE_ATTRS.includes(a.attr)) && reaches(b, op) && b.cast === undefined && !b.consumedBy);
+  const sig = (buffs: readonly ActiveBuff[], op: string) => JSON.stringify(rated(buffs, op).map((b) => [b.owner, b.id, b.appliedAt, b.expiresAt, b.attrs]));
+  let out = after;
   for (const m of ctx.scenario.team) {
     const op = m.operator;
     if (sig(before.buffs, op) === sig(after.buffs, op)) continue;
+    let readyAt = out.readyAt;
     for (const s of ctx.kits.get(op)?.skills ?? []) {
       const r = after.readyAt[s.skillId];
       if (s.kind !== "combo" || r === undefined || r <= frame || !Number.isFinite(r)) continue;
       const next = rateReady(ctx, after.buffs, op, frame, rateProgress(ctx, before.buffs, op, frame, r));
       if (next !== r) readyAt = { ...readyAt, [s.skillId]: next };
     }
+    if (readyAt === out.readyAt) continue;
+    // What began or ended (TimelineState.readySets' `rate <buff id,…>`).
+    const key = (b: ActiveBuff) => `${b.owner} ${b.id} ${b.appliedAt} ${b.expiresAt}`;
+    const [was, now] = [rated(before.buffs, op), rated(after.buffs, op)];
+    const changed = [...now.filter((b) => !was.some((x) => key(x) === key(b))), ...was.filter((b) => !now.some((x) => key(x) === key(b)))];
+    out = { ...out, ...readySettings(out, readyAt, op, frame, () => `rate ${[...new Set(changed.map((b) => b.id))].join(",")}`) };
   }
-  return readyAt === after.readyAt ? after : { ...after, readyAt };
+  return out;
+}
+
+/**
+ * A new readyAt to spread into a state, with a TimelineState.readySets entry per skill whose ready frame differs from
+ * `st`'s, set by `operator` at `frame` (`source`: ReadySet.source per skill).
+ */
+export function readySettings(st: Pick<TimelineState, "readyAt" | "readySets">, readyAt: TimelineState["readyAt"], operator: string, frame: number, source: (skillId: string) => string): Pick<TimelineState, "readyAt" | "readySets"> {
+  if (readyAt === st.readyAt) return { readyAt };
+  const sets: ReadySet[] = [];
+  for (const [skillId, to] of Object.entries(readyAt)) {
+    const from = st.readyAt[skillId];
+    if (from !== to) sets.push({ frame, operator, skillId, ...(from !== undefined ? { from } : {}), to, source: source(skillId) });
+  }
+  return sets.length ? { readyAt, readySets: [...(st.readySets ?? []), ...sets] } : { readyAt };
 }
 
 /** Most ultimate energy an operator can hold: its kit's ultimate cost (the highest, if it has several). */
@@ -276,18 +298,19 @@ export function levelRevivalAnswer(ctx: TimelineContext, st: TimelineState, fram
   if (!level) return st;
   let out = st;
   if (level.comboReset) {
-    let readyAt = out.readyAt;
     const operators = ctx.scenario.team.map((b) => b.operator);
     for (const op of operators) {
+      let readyAt = out.readyAt;
       for (const s of ctx.kits.get(op)?.skills ?? []) {
         if (s.kind !== "combo") continue;
         const r = readyAt[s.skillId];
         if (r !== undefined && r > frame) readyAt = { ...readyAt, [s.skillId]: frame };
       }
+      out = { ...out, ...readySettings(out, readyAt, op, frame, () => "revival") };
     }
     const teamWindow = (k: string) => operators.some((op) => k === op || k.startsWith(`${op}>`));
     const comboWindow = Object.fromEntries(Object.entries(out.comboWindow).filter(([k]) => !teamWindow(k)));
-    out = { ...out, readyAt, comboWindow };
+    out = { ...out, comboWindow };
   }
   if (level.sp !== undefined) {
     const before = spAt(out, frame);

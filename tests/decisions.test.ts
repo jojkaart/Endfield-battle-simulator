@@ -50,24 +50,28 @@ describe("the replay's decisions", () => {
     const lines = replayDecisions(data, fakeReplay({ made })).filter((x) => x.kind === "COOLDOWN");
     expect(lines.map((x) => x.text)).toEqual([
       expect.stringMatching(/combo_skill \(made at 19\.30\): 0\.83 s before the replay's cooldown had it ready at 20\.13 \(its last cast at 2\.13 set 18\.00 s; made all the same/),
-      expect.stringMatching(/\(made at 40\.00\): 0\.33 s before .* ready at 40\.33 \(its last cast at 20\.00 set 18\.00 s, readyAt \+2\.33 s from it since \(holds alone: no cast or landing between moved it past them\)/),
+      expect.stringMatching(/\(made at 40\.00\): 0\.33 s before .* ready at 40\.33 \(its last cast at 20\.00 set 18\.00 s, readyAt \+2\.33 s from it since \(no setting recorded between\)/),
     ]);
     expect(lines.map((x) => x.detail)).toEqual(["combo", "combo"]);
-    // Round 46 (the round-45-time-gates report point 3): the step that set the ready frame, where the states show one
-    // (cooldownsview.ts cooldownSetters): here another skill's cast of the operator at 30.00 s, +2.33 s.
+    // Round 46 (the round-45-time-gates report point 3): what set the ready frame, as the engine recorded it (round 48:
+    // TimelineState.readySets, cooldownsview.ts cooldownSetters): here its cooldown group's cast at 30.00 s, +2.33 s.
     const other = { cast: { ...cast, skillId: "op_a_combo_2_skill", start: 30000 }, frame: 900, skillId: "op_a_combo_2_skill", index: 8 };
-    const stateAt = (f: number) => ({ readyAt: { [cast.skillId]: f < 900 ? 1140 : 1210 } }) as unknown as TimelineState;
+    const groupSet = { frame: 900, operator: "op_a", skillId: cast.skillId, from: 1140, to: 1210, source: "group op_a_combo_2_skill" };
+    const stateAt = (f: number) => ({ readyAt: { [cast.skillId]: f < 900 ? 1140 : 1210 }, readySets: f < 900 ? [] : [groupSet] }) as unknown as TimelineState;
     const set = replayDecisions(data, fakeReplay({ made: [...made, other], stateAt })).filter((x) => x.kind === "COOLDOWN");
-    // None between, but the last cast's own step set a shorter cooldown than its own (6271's Kay: 2.54 s of 6.00 s).
-    const cut = (f: number) => ({ readyAt: { [cast.skillId]: f <= 600 ? 0 : 1210 } }) as unknown as TimelineState;
-    const own = replayDecisions(data, fakeReplay({ made: [{ ...(made[1] as (typeof made)[1]), early: { readyAt: 1210, last: { frame: 600, cooldownFrames: 900 } } }], stateAt: cut })).filter((x) => x.kind === "COOLDOWN");
-    expect(own[0]?.text).toMatch(/readyAt −9\.67 s from it since \(last set by its last cast's own step: ready at 40\.33 right after it, 20\.33 s of the 30\.00 s it set/);
-    expect(set[1]?.text).toMatch(/readyAt \+2\.33 s from it since \(last set by its own op_a_combo_2_skill cast at 30\.00 s \(\+2\.33 s: a trigger's cooldown action, or its stop\)\)/);
+    expect(set[1]?.text).toMatch(/readyAt \+2\.33 s from it since \(last set by its cooldown group's op_a_combo_2_skill cast at 30\.00 s \(\+2\.33 s: castCooldowns\)\)/);
+    // Round 48 (the round-46-structure report point 2): what the last cast's step left (EarlyCast.last.readyAfter), not
+    // its table's cooldown, is what the line's numbers start from (6271's Kay: 2.54 s of her 6.00 s).
+    const castSet = { frame: 600, operator: "op_a", skillId: cast.skillId, to: 1210, source: `cast ${cast.skillId}` };
+    const cut = (f: number) => ({ readyAt: { [cast.skillId]: f <= 600 ? 0 : 1210 }, readySets: f < 600 ? [] : [castSet] }) as unknown as TimelineState;
+    const early = { readyAt: 1210, last: { frame: 600, cooldownFrames: 900, readyAfter: 1210 } };
+    const own = replayDecisions(data, fakeReplay({ made: [{ ...(made[1] as (typeof made)[1]), early }], stateAt: cut })).filter((x) => x.kind === "COOLDOWN");
+    expect(own[0]?.text).toMatch(/\(its last cast at 20\.00 set 20\.33 s \(its table's 30\.00 s: its startCdFrame\); made all the same/);
     // Round 47: a cooldown run at a combo rate names the buffs (6271's and c77c's Kay under Tower 25's layers).
     const layer = { owner: "op_b", id: "buff_tower_025_combo_cd_down", target: "team", appliedAt: 500, expiresAt: Infinity, attrs: [{ attr: 100, value: 0.04 }] };
     const rated = (f: number) => ({ ...cut(f), buffs: [layer, { ...layer, appliedAt: 550 }] }) as unknown as TimelineState;
-    const atRate = replayDecisions(data, fakeReplay({ made: [{ ...(made[1] as (typeof made)[1]), early: { readyAt: 1210, last: { frame: 600, cooldownFrames: 900 } } }], stateAt: rated })).filter((x) => x.kind === "COOLDOWN");
-    expect(atRate[0]?.text).toMatch(/20\.33 s of the 30\.00 s it set \(at a combo rate: 2 × buff_tower_025_combo_cd_down\)/);
+    const atRate = replayDecisions(data, fakeReplay({ made: [{ ...(made[1] as (typeof made)[1]), early }], stateAt: rated })).filter((x) => x.kind === "COOLDOWN");
+    expect(atRate[0]?.text).toMatch(/set 20\.33 s \(its table's 30\.00 s: at a combo rate: 2 × buff_tower_025_combo_cd_down\)/);
   });
 
   it("489c's Rossi sequence 2 at 18.77 s: the late path's jump dropped for the perfect landing the log shows (JUMPDROP)", () => {

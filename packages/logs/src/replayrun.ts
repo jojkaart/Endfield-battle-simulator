@@ -51,8 +51,13 @@ export interface CastFlag {
 export interface EarlyCast {
   /** The frame the replay's cooldown had it ready from (TimelineState.readyAt, rounded up). */
   readonly readyAt: number;
-  /** The operator's last cast of the skill before it (its frame), and the cooldown that cast set (skillCosts at its frame). */
-  readonly last?: { readonly frame: number; readonly cooldownFrames: number };
+  /**
+   * The operator's last cast of the skill before it (its frame), its table's cooldown (skillCosts at its frame), and
+   * the ready frame its step left (`readyAfter`: the last of TimelineState.readySets for the skill at its frame: a
+   * trigger's cut at the cast, a combo rate's; round 48, the round-46-structure report point 2: 6271's Kay "set 6.00 s"
+   * where her step left 2.54 s). Absent where nothing set it there.
+   */
+  readonly last?: { readonly frame: number; readonly cooldownFrames: number; readonly readyAfter?: number };
 }
 
 /**
@@ -977,7 +982,8 @@ export function cooldownEarly(ctx: TimelineContext, st: TimelineState, c: Pick<R
   const readyAt = Math.ceil(st.readyAt[skillId] ?? 0);
   if (readyAt <= f + 1) return undefined;
   const last = st.casts.findLast((x) => x.operator === c.operator && x.skill === skillId && x.frame < f);
-  return { readyAt, ...(last ? { last: { frame: last.frame, cooldownFrames: skillCosts(ctx, c.operator, skillId, last.frame).cooldownFrames } } : {}) };
+  const readyAfter = last ? st.readySets?.findLast((x) => x.skillId === skillId && x.frame === last.frame)?.to : undefined;
+  return { readyAt, ...(last ? { last: { frame: last.frame, cooldownFrames: skillCosts(ctx, c.operator, skillId, last.frame).cooldownFrames, ...(readyAfter !== undefined ? { readyAfter } : {}) } } : {}) };
 }
 
 /** Whether a logged cast made as `skillId` at `f` goes against the kit (BuffReplay.castFlags), the state advanced to `f`. */
