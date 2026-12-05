@@ -33,6 +33,50 @@ export interface ResourceRecord {
   readonly energySkips: readonly { readonly frame: number; readonly operator: string; readonly why: string }[];
   /** The casts made against the kit's state (CastFlag `forced`). */
   readonly forced: readonly { readonly frame: number; readonly operator: string; readonly skillId: string; readonly why: string }[];
+  /**
+   * Each short ultimate's placement (UltimatePlacement; round 48, the round-47-stage-resources report point 2). Absent
+   * in a record kept before round 48.
+   */
+  readonly placements?: readonly UltimatePlacement[];
+  /**
+   * With a TOPUP: whether the team's SP went past its cap (TimelineState.spOverflow) before the first one (a start's
+   * extra SP carries only until then; round 48, the round-47-stage-resources report point 3). Absent: no TOPUP, or a
+   * record kept before round 48.
+   */
+  readonly spCappedBeforeTopUp?: boolean;
+}
+
+/**
+ * How a short ultimate's cast was placed (round 48, the round-47-stage-resources report point 2: c703's Endministrator
+ * "first ultimate short at a start at 0" was a cast placed from a buff_common_originum_frozen hit taken as its frame-50
+ * hit, found after `resources`, `replay --energy`, `raw` and `casts`): the logged keys of the hits it was placed from
+ * and their first time (ms), and whether every one is a key of the ultimate's own hits; none: placed from its cast event
+ * or inferred.
+ */
+export interface UltimatePlacement {
+  readonly frame: number;
+  readonly operator: string;
+  readonly keys: readonly string[];
+  readonly at?: number;
+  readonly own: boolean;
+}
+
+/** The placements of a replay's short ultimates (UltimatePlacement). */
+function ultimatePlacements(data: GameData, fx: LogFixture, replay: BuffReplay): UltimatePlacement[] {
+  return (replay.ultimates ?? [])
+    .filter((u) => energyLack(u) > ENERGY_LACK_MARGIN)
+    .map((u) => {
+      const m = replay.made.find((x) => x.frame === u.frame && x.cast.operator === u.operator && x.skillId === u.skillId);
+      const hits = (m?.cast.landings ?? []).flatMap((l) => (/^\d+$/.test(l.ref) ? [fx.hits[Number(l.ref)]] : [])).filter((h) => h !== undefined);
+      const keys = [...new Set(hits.map((h) => h.event ?? "?"))];
+      const events = new Set(data.kits.operators[u.operator]?.skills.find((s) => s.skillId === u.skillId)?.hits.flatMap((h) => h.events) ?? []);
+      return { frame: u.frame, operator: u.operator, keys, ...(hits.length ? { at: Math.min(...hits.map((h) => h.t)) } : {}), own: keys.every((k) => events.has(k)) };
+    });
+}
+
+/** A short ultimate's placement in words: "placed from <keys> at <s>", " (not its own hits' keys)" where so. */
+export function placementWords(p: UltimatePlacement): string {
+  return p.keys.length ? `placed from ${p.keys.join(", ")} at ${(Number(p.at) / 1000).toFixed(2)} s${p.own ? "" : " (not its own hits' keys: a misplaced cast?)"}` : "placed from its cast event (no logged hit of its own)";
 }
 
 const sourceKind = (s: string) => (s.startsWith("hit ") ? "hit" : s.startsWith("kit:") ? "kit" : s === "dodge" ? "dodge" : "other");
@@ -60,7 +104,47 @@ export function resourceRecord(data: GameData, log: string, fx: LogFixture, opts
     ultimates: replay.ultimates ?? [],
     energySkips: replay.skipped.filter((s) => /ultimate energy/.test(s.why)).map((s) => ({ frame: s.frame, operator: s.cast.operator, why: s.why })),
     forced: replay.castFlags.filter((x) => x.kind === "forced").map((x) => ({ frame: x.frame, operator: x.cast.operator, skillId: x.skillId, why: x.why })),
+    placements: ultimatePlacements(data, fx, replay),
+    ...(replay.spTopUps.length ? { spCappedBeforeTopUp: (replay.stateAt(Math.max(0, Math.min(...replay.spTopUps.map((x) => x.frame)) - 1))?.spOverflow ?? 0) > 0 } : {}),
   };
+}
+
+/**
+ * The TOPUP casts by stage kind (`zmdlogs resources --by-stage`; round 48, the round-47-stage-resources report point
+ * 3: "a boss rush starts with full SP" was tested on fights picked by hand): per kind and stage, its fights, those with
+ * a TOPUP, the casts and SP the replay's team SP couldn't pay, and of the fights with one how many had gone past the
+ * SP cap before the first (a start's extra SP would have carried only until then; "?" for records kept before round 48).
+ */
+export function stageSpLines(records: readonly ResourceRecord[], stages: ReadonlyMap<string, FightStage>, opts: { readonly operators?: readonly string[] } = {}): string[] {
+  const mine = (op: string) => !opts.operators?.length || opts.operators.includes(op);
+  type Row = { fights: number; topped: number; casts: number; sp: number; capped: number; unknown: number };
+  const zero = (): Row => ({ fights: 0, topped: 0, casts: 0, sp: 0, capped: 0, unknown: 0 });
+  const kinds = new Map<string, { row: Row; stages: Map<string, Row> }>();
+  for (const r of records) {
+    const s = stages.get(r.log) ?? { stage: null, kind: "no stage", start: 0 as const };
+    const k = kinds.get(s.kind) ?? { row: zero(), stages: new Map<string, Row>() };
+    kinds.set(s.kind, k);
+    const st = k.stages.get(s.stage ?? "?") ?? zero();
+    k.stages.set(s.stage ?? "?", st);
+    const short = r.spShort.filter((x) => mine(x.operator));
+    for (const x of [k.row, st]) {
+      x.fights += 1;
+      if (!short.length) continue;
+      x.topped += 1;
+      x.casts += short.length;
+      x.sp += short.reduce((a, y) => a + y.sp, 0);
+      if (r.spCappedBeforeTopUp === undefined) x.unknown += 1;
+      else if (r.spCappedBeforeTopUp) x.capped += 1;
+    }
+  }
+  const out = [`TOPUP casts by stage kind: the logged casts the replay's team SP couldn't pay, per kind and stage: fights, those with a TOPUP, the casts and SP lacked, and of those fights how many had gone past the SP cap before the first TOPUP (a start's extra SP carries only until then${[...kinds.values()].some((k) => k.row.unknown) ? "; ? a record kept before round 48" : ""}).`];
+  out.push(`  ${"stage kind".padEnd(26)} ${"fights".padStart(6)} ${"topup".padStart(5)} ${"casts".padStart(5)} ${"SP".padStart(6)} ${"capped".padStart(6)}`);
+  const row = (label: string, x: Row) => `${label} ${String(x.fights).padStart(6)} ${String(x.topped).padStart(5)} ${String(x.casts).padStart(5)} ${x.sp.toFixed(0).padStart(6)} ${`${x.capped}${x.unknown ? ` ?${x.unknown}` : ""}`.padStart(6)}`;
+  for (const [kind, k] of [...kinds].sort((a, b) => b[1].row.fights - a[1].row.fights || a[0].localeCompare(b[0]))) {
+    out.push(row(`  ${kind.padEnd(26)}`, k.row));
+    for (const [stage, st] of [...k.stages].sort((a, b) => b[1].fights - a[1].fights || a[0].localeCompare(b[0]))) if (st.topped) out.push(row(`    ${stage.padEnd(24)}`, st));
+  }
+  return out;
 }
 
 
@@ -194,8 +278,12 @@ export function resourcesView(data: GameData, records: readonly ResourceRecord[]
   // The short presses, largest lack first.
   const shortOnes = ults.filter((u) => energyLack(u) > ENERGY_LACK_MARGIN).sort((a, b) => Number(laterUltimate(b)) - Number(laterUltimate(a)) || energyLack(b) - energyLack(a));
   if (shortOnes.length) {
-    out.push("", `The short ultimates (later ones first, largest lack first; the gain by source: sp the team's spent natural SP, hits a landing's own, kit:<trigger>):`);
-    for (const u of shortOnes.slice(0, top)) out.push(`  ${u.log} ${secondsOf(u.frame).toFixed(2).padStart(7)} s  ${name(u.operator)} ${shortSkill(u.skillId)}${laterUltimate(u) ? "" : u.beforeHits ? " (before the first hit)" : " (first)"}: ${u.energy.toFixed(1)} of ${u.cost}, gained ${u.gained.toFixed(1)} (${Object.entries(u.sources).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(", ") || "nothing"})`);
+    out.push("", `The short ultimates (later ones first, largest lack first; the gain by source: sp the team's spent natural SP, hits a landing's own, kit:<trigger>; the logged keys it was placed from, flagged where they aren't its own hits'):`);
+    const placed = (u: (typeof shortOnes)[number]) => {
+      const p = records.find((r) => r.log === u.log)?.placements?.find((x) => x.frame === u.frame && x.operator === u.operator);
+      return p ? `; ${placementWords(p)}` : "";
+    };
+    for (const u of shortOnes.slice(0, top)) out.push(`  ${u.log} ${secondsOf(u.frame).toFixed(2).padStart(7)} s  ${name(u.operator)} ${shortSkill(u.skillId)}${laterUltimate(u) ? "" : u.beforeHits ? " (before the first hit)" : " (first)"}: ${u.energy.toFixed(1)} of ${u.cost}, gained ${u.gained.toFixed(1)} (${Object.entries(u.sources).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(", ") || "nothing"})${placed(u)}`);
     if (shortOnes.length > top) out.push(`  … ${shortOnes.length - top} more (--top n)`);
   }
 
