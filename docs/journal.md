@@ -4,9 +4,57 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 295 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 296 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-05: Round 49: statuses and stacks, the Vulnerable count right, Last Rite's combo energy after its hits, Arcane's lasers by kind
+
+Goal (the statuses agent, base 742795d): the replay's stack counts against the game's (9847 126.09 s, 4a64 65.55 s,
+9555 63.07 s), Arcane's one-sided landings split by kind, and the hold-outs' bias, one aggregate.
+
+Done:
+- **The Vulnerable count is the game's** wherever the log reads it. scripts/probes/statuses/vulnerable-reads.ts
+  decodes each Gilberta field's listed rate into the counts it allows and compares them with the replay's at her
+  ultimate: 35 fields, 33 agree, and every Crush and Breach level agrees. So there is no missing cap, refresh or
+  consumption rule.
+  - 4a64 65.55 s is a placement case. Rossi's 57.55 s sequence 2 is placed on its perfect path 0.46 s before
+    sequence 1's ring (the qte_ring trigger the kit jump reads), which gives an extra Vulnerable stack. The fix is
+    held back for the lead (docs/tried/2026-12-05-rossi-perfect-before-ring-held-back.diff, logcasts.ts):
+    development 2 better, hold-outs 1 better, 0 worse.
+  - 9847 126.09 s stays open: the replay's stacks expire 0.73 s of world time early, and no dilation or hold explains
+    it.
+- **Last Rite's combo energy** (40 + 15 × Cryo stacks at frame 13) now reads the stacks after that frame's hits
+  (`afterHits`). In 9555, Arcane's touch lands at the same ms (233 → 248 of 240). No verdict moved; the
+  open-problems Resources item is fixed.
+- **Arcane's one-sided landings** (5.4% of her total) are timing pairs, not a status or trigger value of hers.
+  - Her Cluster Strike and INT lasers are on the world clock, against stops placed elsewhere.
+  - In 14 of 162 natural-end explosions, the explosion comes 0.9–1.7 s after the logged tick instead of 14 frames,
+    over a team-wide gap: hidden holds.
+  - b6aa and c627 come from a teammate's finisher inside a Stagger, where the control spans still name another
+    operator controlled. A finisher is the controlled operator's: 99 development finishers, none within 2 s of
+    another operator's (scripts/probes/arcane/finisher-control.ts). The fix is held back for the lead
+    (docs/tried/2026-12-05-control-finisher-held-back.diff, castassembly.ts): development and earlier 2 better,
+    hold-outs 3 better, 0 worse.
+- **The hold-outs' bias** stays +1.17% (mean |bias| 2.06%, 21 of 116 beyond ±2%) against development's +0.01%. The
+  kept change and both held-back diffs left it unchanged.
+
+Tried and dropped:
+- `burst-stops` `ultimates` fits d469's 21.32 s burst but is worse over every log (development 4 better, 7 worse;
+  hold-outs 1 better, 1 worse, 3 mixed; their bias +1.20%).
+- `others` is worse too (development 2 better, 5 worse; hold-outs 2 worse).
+
+Decisions:
+- castassembly.ts and logcasts.ts were nobody's or another agent's files, so both rules went back as measured
+  diffs, not commits.
+- After merging main: the mismatched-kits round's 9847 Corrosion hold and this round's 126.09 s Vulnerable expiry
+  ask the same missing hold on the enemy's status clock; open-problems names one lead in both places.
+
+Checks:
+- smoke passed; team-ab against 742795d left every team unchanged.
+- Scoreboard (snapshots:update): no verdict moved in any group (development 65 fights, plain 87.2%, mismatch 2.5%,
+  mean |damage error| 0.9%; hold-outs 29, 76.0%, 8.8%, 3.5%; verified 79.2%; earlier 89.2%; several targets 85.9%).
+  Only the kits digest changed (Last Rite).
 
 ## 2026-12-05: Round 49 mismatched kits: no kit value in five operators' mismatches
 
@@ -358,42 +406,3 @@ every team's own fight the same (its scenarios name no stage or revival). smoke:
 script. f00d's Laevatain (189 of 300): the replay's Twilight ends at 89.10 s, her first plain cast is at 88.03 s, so
 her 89.83 s extra hit's 116 energy is blocked: a Twilight-hold question (this window too long, the seven of test 21
 too short). fc63's Gilberta (74 of 90) small, no mechanism found; Wulfgard's 1.18 needs logs.
-
-## 2026-12-04: Round 45 operator bias: the twin mark, 04d4's promotions, the Swordmancer's order, Ember's layers
-
-**Goal:** fix what round 43's operator bias ranks (base 19e74c0; the brief's items in order: the twin mark,
-Snowshine, Ember, Purrchena, Avywenna / Lifeng / Chen / the Endministrator, the hold-outs' aggregate).
-
-**Done** (each measured against the commit before it; docs/open-problems.md "Operator bias" has the evidence):
-
-- **The twin mark** (d72417c): bias.ts left out a landing key on several targets, but every part of a landing the
-  totals count again carries the landing's own target, so that inference saw none of the real twins and left out
-  distinct landings sharing a key instead (9c6e 51.23 s: Arcane's attack4 projectiles on targets 3 and 4, each its
-  own logged hit, all within 1%). operatorBias reads TotalPart.twin. Only several-targets `bias operator` keys move:
-  that group's mean −0.51 → −0.95%, mean |bias| 1.88 → 1.49%, beyond ±2% 10 → 8; Lifeng −1.47 → −2.63% (f574),
-  Ardelia +1.33 → +0.85%, Chen Qianyu −1.23 → −1.00%. No verdict moved.
-- **04d4's level-80 operators at promotion 4** (111e13f, buildOverrides): the export has neither promotion nor weapon
-  level; the import takes promotion 3 at level 80 (zmdlogs.ts promotionFor, the lower of the two possible, against
-  its own comment). `fit-build --levels --no-foods` gives Snowshine, Purrchena and Catcher their best fit at promotion
-  4 with a lower weapon level (80, 80, 1): Snowshine 0 → 203 of 213 hits (round 9's open offset, ×0.9624), 04d4
-  mismatch 282 → 3. Snowshine +2.30 → +0.35%. Purrchena's −4.0% is 99fb's −7.9% (paired landings in a 0.8%-share
-  fight); her 04d4 reads −0.07%.
-- **The Swordmancer hit lands as its status's handler runs** (d72fe31, suit_phy01 `now`): its DamageAction is
-  inside the abilityEvent 102 handler, which runs before the applying skill's DamageAction under status-hit-order
-  `first`; scheduled at the same frame it landed after Chen's Slashing Edge layer. 15 hits assumed → plain (Chen's
-  d4fb, de6a, a27b; Ember's 04d4; a swapped proc and skill hit in 0c14 and c7dd), 2 plain → assumed; development 2
-  better, 1 worse (25db 0 → 0.1%), hold-outs 2 better, 0 worse.
-- **Ember's layers in the totals** (c2606b2, enginecheck.ts engineReadings): a layered kit buff the replay can't judge, listed
-  once whatever its layers, is counted at the `layers` reading nearest the logged value where the log gives the
-  crit; Ember −2.25 → −1.13% (04d4 damage −1.3 → +0.1%). A simulation gives her layers only from the scenario's
-  enemy attacks on her (`enemyActions`); none, none.
-
-**The hold-outs' aggregate:** +1.67% at the base; +1.68% after the Swordmancer change, the rest left it; mean |bias|
-2.58%, 21 of 116 beyond ±2% throughout.
-
-**team-ab:** both teams' fights the same as 19e74c0's (no Swordmancer, Ember or the 04d4 operators in them).
-
-**Open:** Avywenna's 9847 runs are Gilberta's Arts Susceptibility at the log's 0.36 against the replay's 0.30
-(×1.043 exactly; two Vulnerable stacks at the field's entry the replay hasn't); Lifeng and Chen's means are f574's
-(several targets); the Endministrator's c703 bursts a Stagger timing question; 7e19's −4.7% for Ember one finisher
-hit the log lists no ferric entry on.
