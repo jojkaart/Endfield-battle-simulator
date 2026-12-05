@@ -92,6 +92,15 @@ export const REPLAY_ASSUMPTIONS: readonly EngineAssumption[] = [
     },
   },
   {
+    id: "totals-whiffs",
+    question: "Do the fight totals count a replay-only landing whose own kit effects the log lacks at its time (the owner's whiff verdict: onesided.ts ownEffects)?",
+    default: "counted",
+    readings: {
+      counted: "yes: every replay-only landing counts (the totals until round 49)",
+      "left-out": "no, where nothing else explains it (onesided.ts whiffsLeftOut: not a twin, not a trigger's, in a cast the log shows, no logged hit of its operator fitting it better, no undecided roll before it): the totals leave its damage out, its effects kept in the replay (TotalsComparison.leftOut `whiff`)",
+    },
+  },
+  {
     id: "status-pairing",
     question: "Which of the replay's status landings (Arts Bursts, reactions, Combustion ticks, physical statuses) stands for a logged status hit?",
     default: "check",

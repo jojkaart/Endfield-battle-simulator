@@ -396,6 +396,20 @@ TimelineScenario.enemyAway, fightTotals' left-out landings), not by simulations 
   replay: the opening's landings keep their SP and statuses, the totals leave out only their damage (enginecheck.ts
   totalsLeaveOuts, `zmdlogs totals`' "left out by their damage alone" line). Not measured yet: the accuracy list's
 
+## totals-whiffs
+
+Read only by the log check's totals (packages/logs enginecheck.ts totalsLeaveOuts and fightTotals, onesided.ts
+whiffsLeftOut), not by simulations (round 49, 2026-12-05; the owner: "do we still count missed hits as errors? ... not,
+unless there's a serious chance it hides real errors").
+
+- `counted`: (the totals until round 49) every replay-only landing counts. The development logs' whiff rows (the
+  owner's verdict, onesided.ts ownEffects) at 742795d: 63 rows in 30 fights, mean 0.17% of a fight's logged total.
+- `left-out`: a whiff row leaves the totals (TotalsComparison.leftOut `whiff`, its effects kept in the replay) unless
+  a rule says it may be the replay's error: a twin, a trigger's, an unlogged cast's, one a logged hit of its operator
+  fits better than its own match, one an undecided roll may have made (whiffsLeftOut; each rule's development rows in
+  docs/open-problems.md "Missed hits"). Before it, two verdict fixes: a buff the fight never lists is untestable
+  (Yvonne's ult_layers, 16 rows), and so is no bar step for a Stagger of unknown amount (cb92's Si mark burst).
+
 ## status-pairing
 
 The game's bursts and ticks land 0.55–0.85 s later than the replay's about half the time (a stop starting 0–300 ms
