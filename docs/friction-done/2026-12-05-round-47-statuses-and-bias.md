@@ -66,3 +66,17 @@ in c77c and dbae, the operator bias beyond ±2%), branch worktree-agent-a7bea832
 - The bias probe (`scripts/probes/bias/operator-bias.ts --fights`) read measure's kept records in seconds. Ranking
   the off hits per fight pointed straight at c77c's 104.88–107 s window.
 - `measure -- --base HEAD` gave the before and after numbers, the hold-outs as one aggregate included, in one run.
+
+## Outcome (round 48)
+
+- 1 (A logged cast event naming its slot was read three different ways): done (98bd154): agent B; one reader
+  (kitSkillOfEvent), a source scan test, a `zmdlogs screen` check. Reading the slot in choices.ts, logcasts.ts' join
+  groups and channel end and castassembly.ts' duplicate and flush checks moves Typhoeus's logs: carried to the
+  backlog's accuracy list (2026-12-05-backlog-after-round-48.md).
+- 2 (A hitless press the inference refused gives no reason): done (154afb5): agent B; inferredPress says which
+  condition failed.
+- 3 (checkLog's `replay` option takes the whole log replay, not its `.replay`): done (4e52cfb, db7d116): agent B; a
+  `logReplay` option, a BuffReplay refused by name, fixtureData first.
+- 4 (`npx vitest run tests/slow/<file>` silently finds no files): already so (249bb75) for the tool half: agent A;
+  `test-inputs.ts --related` has printed a tests/slow file's command with `--config vitest.logs.config.ts` since
+  249bb75 (d626515's message says so; `--named` keeps it).

@@ -64,3 +64,16 @@ branch).
 - `efsim gamedata enemy <fixture>` printing the level script's handler and the stage's text made the data side of the
   question a two-minute read; `levelScript.ts` was easy to extend.
 - `gates|resources --kept-from <ref>` read the base without a replay.
+
+## Outcome (round 48)
+
+- 1 (No time window on `zmdlogs raw`: what the log records inside an away stretch took a scratch script): done
+  (73aabc7): agent B; `zmdlogs raw --from/--to` and `away --events` (the log's events inside each away stretch).
+- 2 (`resources` doesn't show how a short ultimate was placed): done (4723012): agent B; ResourceRecord.placements,
+  printed on the short line (c703's Endministrator: "placed from buff_common_originum_frozen at 3.50 s").
+- 3 (A per-stage-kind SP view): done (4723012): agent B; `resources --by-stage` adds per stage kind and stage the
+  fights, those with a TOPUP, the casts and SP, and how many went past the SP cap before the first TOPUP.
+- 4 (`test-inputs.ts --related` on an engine file lists nearly the whole suite): done (d626515): agent A; `--related`
+  lists the "named" test files first (those naming a top-level declaration whose text changed since `--since`, the
+  merge base with main by default; an unexported one through the exported declarations that use it; an array's changed
+  element by its id), then "imports only"; `--named` prints the first list alone with its commands.

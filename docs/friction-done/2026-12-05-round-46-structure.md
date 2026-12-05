@@ -74,3 +74,19 @@ versions, `beside: true`, and the cooldowns' setter; branch of worktree agent-ad
   reading the same in 48 logs" in one run; split-module.ts for the logtimes.ts move.
 - fakeReplay's "not faked" error named the three members cooldownSetters reads.
 - measure's `--variant-patch` with the bias lines: the leave-out's effect, verdicts unchanged, in one run.
+
+## Outcome (round 48)
+
+- 1 (Nothing records what set a skill's ready frame): done (ef1f565): agent B; TimelineState.readySets (frame,
+  operator, skill, from, to, source) written at each writer (castCooldowns, a trigger's `cooldown` action,
+  rebaseCooldowns, the level script's reset), left out of planning's STATE_KEY; cooldownsview.ts cooldownSetters reads
+  it instead of guessing (6a02's Si combo set by her ultimate_effects trigger).
+- 2 (A COOLDOWN record's "set" isn't what the cast set): done (ef1f565): agent B; EarlyCast.last.readyAfter is the
+  ready frame the last cast's step left, so a COOLDOWN line's numbers add up (6271's Kay), the fallback gone.
+- 3 (A worktree's added data glob is pruned by the main checkout's next fetch): done (ddfa2c4): agent A;
+  fetch-data.ts's plain run in the main checkout takes the union of its tables.json globs and every live worktree's
+  (liveWorktreeTables, withWorktreeTables), saying which it keeps; `--prune` drops them; the node types stay the main
+  checkout's own. data/README.md says it.
+- 4 (A foreground `zmdlogs decisions --all` sat two minutes in the lock's queue): done (d1f3a73): agent A; the bash
+  guard refuses a foreground zmdlogs view that takes the test lock (`--all` or more than ten fixtures on a REPLAYING
+  view, viewlock.ts viewLockKind), with the background form; the hook reads tool_input.run_in_background.
