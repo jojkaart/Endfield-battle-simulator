@@ -7,11 +7,18 @@
 // the hit-record cache (hits, totals, differences, groups, assumed, boundaries, offsets: seconds when cached) don't,
 // unless --no-cache. EFSIM_NO_TEST_LOCK=1 skips the lock, as everywhere; inside it (EFSIM_TEST_LOCK_HELD=1) nothing
 // waits again.
+//
+// Round 50 (the round-49-mismatched-kits report point 4: a foreground `zmdlogs hits --all --json` ran past the Bash
+// tool's 600 s limit, its estimate a stderr line seen only at the end): such a cached view's work is said before its
+// first replay (cachedWork, cachedWorkLine: the logs, how many the hit-record cache holds, the minutes of the rest),
+// and scripts/bash-guard.ts refuses it in the foreground when the rest is over CACHED_FOREGROUND_MINUTES.
 
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { cacheReadPaths, hitsCacheDir, resolveFixture, selectedFiles } from "@efsim/logs";
 
 /** More fixtures named than this (or --all) and a replaying view takes the lock. */
 export const LOCK_FIXTURES = 10;
@@ -26,6 +33,40 @@ export function viewLockKind(o: { readonly sub: string; readonly replaying: bool
   if (!o.replaying || !(o.all || o.named > LOCK_FIXTURES)) return null;
   if (CACHED_VIEWS.has(o.sub) && o.cache) return null;
   return o.workers !== undefined && Number(o.workers) > 1 ? "job" : "single";
+}
+
+/** About how long a log's hit records take on one worker, in seconds (packages/logs reports.ts SECONDS_PER_LOG). */
+export const SECONDS_PER_LOG = 8;
+/** A cached view's replays over this many minutes: refused in the foreground (the Bash call's 2-minute default). */
+export const CACHED_FOREGROUND_MINUTES = 2;
+
+/** Whether the hit-record cache (this checkout's or a sibling worktree's, at this code) holds a fixture's records. */
+export function hitsCached(file: string): boolean {
+  const own = join(hitsCacheDir(), `${basename(file, ".json")}-${createHash("sha256").update(readFileSync(file)).digest("hex").slice(0, 12)}.json`);
+  return cacheReadPaths(own).some((p) => existsSync(p));
+}
+
+/**
+ * A cached view's work before it starts (CACHED_VIEWS with the cache, --all or named fixtures): the logs, how many the
+ * cache holds, and the minutes the rest take on `workers`; null for another view, a refused selection or --no-cache.
+ */
+export function cachedWork(o: { readonly sub: string; readonly all: boolean; readonly named: readonly string[]; readonly cache: boolean; readonly workers: string | undefined }, cached: (file: string) => boolean = hitsCached): { readonly total: number; readonly cached: number; readonly minutes: number } | null {
+  if (!CACHED_VIEWS.has(o.sub) || !o.cache) return null;
+  let files: string[];
+  try {
+    files = o.all && !o.named.length ? selectedFiles({ named: [], all: true }, o.sub) : o.named.map((n) => resolveFixture(n));
+  } catch {
+    return null;
+  }
+  const have = files.filter(cached).length;
+  const workers = Math.max(1, Number(o.workers ?? 1) || 1);
+  return { total: files.length, cached: have, minutes: Math.ceil(((files.length - have) * SECONDS_PER_LOG) / workers / 60) };
+}
+
+/** The line a cached view prints before its first replay (round 50). */
+export function cachedWorkLine(sub: string, w: { readonly total: number; readonly cached: number; readonly minutes: number }, workers: string | undefined): string {
+  const left = w.total - w.cached;
+  return `zmdlogs ${sub}: ${w.total} log(s), ${w.cached} in the hit-record cache, ${left} to replay${left ? `: about ${w.minutes} min on ${workers ?? 1} worker(s) (~${SECONDS_PER_LOG} s a log)` : ""}${w.minutes > CACHED_FOREGROUND_MINUTES ? `; over ${CACHED_FOREGROUND_MINUTES} min: run it in the background with its output to a file (--workers n to share it out)` : ""}`;
 }
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
