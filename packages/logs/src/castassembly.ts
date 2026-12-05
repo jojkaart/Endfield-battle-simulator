@@ -10,7 +10,7 @@ import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { killGaps, loggedNames } from "./enginecheck.ts";
 import { awayWindows } from "./logtimes.ts";
 import { deathMoves, moveEvent } from "./targets.ts";
-import { buttonVariants, castEventOf, castFrames, excludes, neededBuffs, nominalScale, castTimeStops, distinctCasts, loggedFrames, mergeMs, ownStopLoggedFrame, placeHits, skillStops, withResets, worldMs, type LoggedCast, type Placement, type TimeStop } from "./logcasts.ts";
+import { buttonVariants, castFrames, excludes, neededBuffs, nominalScale, castTimeStops, distinctCasts, kitSkillOfEvent, loggedFrames, mergeMs, ownStopLoggedFrame, placeHits, skillStops, withResets, worldMs, type LoggedCast, type Placement, type TimeStop } from "./logcasts.ts";
 import { ultimateEventRead } from "./ultimateevent.ts";
 import { fixtureData, type RunVersion } from "./fixturedata.ts";
 import { entityEvent } from "./entityevents.ts";
@@ -513,11 +513,8 @@ function atItsEvent(data: GameData | undefined, first: string, c: ReplayedCast, 
  * ultimate_skill), read as the slot's one pressable (not follow-up-only) skill; any other event as it is (round 47).
  */
 export function asKitEvent<E extends { readonly operator: string; readonly skill: string }>(kits: readonly OperatorKit[], event: E): E {
-  const skills = kits.find((k) => k.operator === event.operator)?.skills ?? [];
-  if (skills.some((x) => x.skillId === event.skill)) return event;
-  const ids = new Set(skills.map((k) => k.skillId));
-  const slot = skills.filter((x) => !x.followUpOnly && castEventOf(event.skill, x.skillId, ids));
-  return slot.length === 1 ? { ...event, skill: (slot[0] as OperatorKit["skills"][number]).skillId } : event;
+  const of = kitSkillOfEvent(kits.find((k) => k.operator === event.operator)?.skills ?? [], event.skill);
+  return of?.by === "slot" ? { ...event, skill: of.skillId } : event;
 }
 
 export function withLoggedCasts(casts: readonly ReplayedCast[], fx: Pick<LogFixture, "casts" | "hits" | "provenance"> & Partial<Pick<LogFixture, "team">>, kits: readonly OperatorKit[], data?: GameData, stops: readonly TimeStop[] = []): ReplayedCast[] {

@@ -34,6 +34,18 @@ describe("zmdlogs screen (screen.ts screenDetail)", () => {
     expect(ok.checks.find((c) => c.rule === "promotion")).toBeUndefined();
   });
 
+  // Round 48 (the round-47-statuses-and-bias report point 1): a cast event naming its slot, and one no kit skill
+  // matches, as the replay reads them (logcasts.ts kitSkillOfEvent).
+  it("names the cast events read by their slot and those no kit skill matches (preferred, not required)", () => {
+    const ty = "chr_0034_typhoea";
+    const c = candidate({ roster: [{ op: ty, level: 90 }] }) as { battle: Record<string, unknown>; timelineEvents: Record<string, unknown>[] };
+    const cast = (t: number, key: string) => ({ laneType: "skill", eventKey: key, sourceCharacterKey: ty, targetCharacterKey: null, tsMsFromStart: t, value: null });
+    const row = screenDetail(data, "btl_upload_aaaaaaaaaaaa", { ...c, timelineEvents: [...c.timelineEvents, cast(2000, `${ty}_normal_skill`), cast(3000, `${ty}_no_such_skill`), cast(4000, `${ty}_no_such_skill`)] }, { uploads: new Map(), fixture: null });
+    const check = row.checks.find((x) => x.rule === "cast events");
+    expect(check).toMatchObject({ ok: false, required: false });
+    expect(check?.text).toBe(`no kit skill by id or slot for: Typhoeus ${ty}_no_such_skill ×2 (the replay skips them); read by slot: Typhoeus ${ty}_normal_skill → ${ty}_normal_skill_floating_start`);
+  });
+
   // Round 30 (the round-31 Tangtang report point 4): 94e2 has no hit with Stagger, and the replay's control fell back.
   it("flags a log without a hit with Stagger (preferred, not required)", () => {
     const row = screenDetail(data, "btl_upload_aaaaaaaaaaaa", candidate(), { uploads: new Map(), fixture: null });

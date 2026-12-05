@@ -13,7 +13,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { GameData } from "@efsim/engine";
 import { versionOfTime } from "@efsim/data";
-import { ENDMIN_VIRTUAL, enemiesHit, promotionAmbiguous, rosterOddities, rosterOperator, zmdlogsHits } from "./zmdlogs.ts";
+import { ENDMIN_VIRTUAL, enemiesHit, promotionAmbiguous, rosterOddities, rosterOperator, zmdlogsCasts, zmdlogsHits } from "./zmdlogs.ts";
+import { kitSkillOfEvent } from "./logcasts.ts";
 import { missingEnemyFacts } from "./enemyfacts.ts";
 import { logFixtureFiles, refuseHoldout } from "./logs.ts";
 import { stageParamReads, unreadStageParams } from "./stagereads.ts";
@@ -135,6 +136,7 @@ export function screenDetail(data: GameData, battleId: string, detail: unknown, 
   const roster = Array.isArray(battle["roster"]) ? (battle["roster"] as unknown[]).map(obj) : [];
   if (!roster.length) add("team", null, "no roster in the detail (the export has it: zmdlogs import reads both)");
   rosterChecks(data, roster, add);
+  castEventCheck(data, detail, roster, add);
   const targets = enemiesOf(detail);
   add("targets", targets.length ? targets.length === 1 : null, targets.length === 1 ? "one enemy id (several enemies under one id, as Hard 33's slugs, show only in the hits: severalTargets)" : targets.length ? `${targets.length} enemy ids hit (a multi-target fight: fixtures/multi-target/)` : "no damage event names a target");
   const stage = typeof battle["dungeonContextId"] === "string" ? battle["dungeonContextId"] : null;
@@ -169,6 +171,30 @@ export function screenDetail(data: GameData, battleId: string, detail: unknown, 
 }
 
 type Add = (rule: string, ok: boolean | null, text: string, required?: boolean, info?: boolean) => void;
+
+/**
+ * The detail's cast events (zmdlogsCasts) against the team's kits, as the replay reads them (logcasts.ts
+ * kitSkillOfEvent): those that name a slot rather than a kit skill's id, and those no kit skill matches either way
+ * (round 48, the round-47-statuses-and-bias report point 1: Typhoeus's battle skill logged as normal_skill was read
+ * by id in one reader and by slot in another, found after an hour on her bias). Not required: a slot is read, an
+ * unmatched event is skipped by the replay.
+ */
+function castEventCheck(data: GameData, detail: unknown, roster: readonly Json[], add: Add): void {
+  const team = roster.map((r) => rosterOperator(String(r["characterKey"] ?? "?"))).filter((op) => data.kits.operators[op]);
+  if (!team.length) return;
+  const name = (op: string) => data.operators[op]?.name ?? op;
+  const slot = new Map<string, string>();
+  const none = new Map<string, number>();
+  for (const e of zmdlogsCasts(detail, team)) {
+    const of = kitSkillOfEvent(data.kits.operators[e.operator]?.skills ?? [], e.skill);
+    const k = `${name(e.operator)} ${e.skill}`;
+    if (of === null) none.set(k, (none.get(k) ?? 0) + 1);
+    else if (of.by === "slot") slot.set(k, of.skillId);
+  }
+  const slots = [...slot].map(([k, id]) => `${k} → ${id}`).join(", ");
+  const nones = [...none].map(([k, n]) => `${k}${n > 1 ? ` ×${n}` : ""}`).join(", ");
+  add("cast events", none.size === 0, none.size ? `no kit skill by id or slot for: ${nones} (the replay skips them)${slots ? `; read by slot: ${slots}` : ""}` : slots ? `every cast event names a kit skill; read by slot: ${slots}` : "every cast event names a kit skill by its id", false);
+}
 
 /**
  * The roster's checks (the detail's `battle.roster` or the export's `roster`: the same entries): levels, kits, the
