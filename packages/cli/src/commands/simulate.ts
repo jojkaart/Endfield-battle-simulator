@@ -1,5 +1,6 @@
 // efsim simulate: a team rotation on the timeline.
 
+import { parseAssume, underAssume } from "../assume.ts";
 import { command } from "../command.ts";
 import { formatRuns, formatSimulation, readScenario } from "../simulate.ts";
 import { BATTLE_OPTIONS, withBattleOptions, withDuration } from "./shared.ts";
@@ -20,12 +21,14 @@ export default command({
                                           (a follower's projectiles: engine assumption follower-reach; default
                                           the logs' share for the controlled operator's reach: 0.84 ranged,
                                           0.51 far as Typhoeus, 0.91 melee; close play reaches about 0.91)
+                [--assume <id>=<reading>] Run under another reading of a kit's or the engine's open assumption
+                                          (repeatable; round 48: an engine reading's effect on an example)
 `,
-  options: { ...BATTLE_OPTIONS, duration: { type: "string" }, runs: { type: "string" }, battles: { type: "string" }, verbose: { type: "boolean", default: false } },
+  options: { ...BATTLE_OPTIONS, duration: { type: "string" }, runs: { type: "string" }, battles: { type: "string" }, verbose: { type: "boolean", default: false }, assume: { type: "string", multiple: true, default: [] } },
   run: (ctx) => {
     ctx.need(1);
     const { values } = ctx;
-    const seeded = withDuration(values, withBattleOptions(values, readScenario(ctx.args[0] as string)));
+    const seeded = underAssume(withDuration(values, withBattleOptions(values, readScenario(ctx.args[0] as string))), parseAssume(ctx.data(), values.assume as string[]));
     const runs = values.runs === undefined ? undefined : Number(values.runs);
     if (runs !== undefined && !(Number.isInteger(runs) && runs >= 1)) throw new Error(`--runs must be a whole number ≥ 1`);
     const battles = values.battles === undefined ? undefined : Number(values.battles);

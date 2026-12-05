@@ -14,7 +14,7 @@ import { DIVE, ENERGY, JUMP, linkValue, SP } from "./rules.ts";
 import { kitSkill, panelAt, skillCosts } from "./context.ts";
 import { pathSlowdowns, slowDown } from "./clock.ts";
 import { engineReading } from "../assumptions.ts";
-import { castCooldowns, gainEnergy, rebaseCooldowns, skillSpGain, spAt, spCostAt, spGrantOf } from "./resources.ts";
+import { castCooldowns, gainEnergy, readySettings, rebaseCooldowns, skillSpGain, spAt, spCostAt, spGrantOf } from "./resources.ts";
 import { besideAt, chainAfter, windowKey } from "./timing.ts";
 import { situationAt } from "./situation.ts";
 import { cancelCast, jumpCast, ofCast, ofKind, schedule } from "./schedule.ts";
@@ -402,7 +402,7 @@ export function castSkill(ctx: TimelineContext, advanced: TimelineState, operato
     acting: beside ? s.acting : { ...s.acting, [operator]: { skill: skillId, frame, cast: castIndex, ...(openWindows.length ? { windows: openWindows } : {}) } },
     ...(full.timing.specification === 8 ? { stagger: { ...s.stagger, finisherUsed: true } } : {}),
     chainNext: beside ? next.chainNext : chainAfter(ctx, next, operator, skill, frame, openWindows),
-    readyAt: castCooldowns(ctx, next.readyAt, operator, skill, costs.cooldownFrames, frame, s.buffs),
+    ...readySettings(next, castCooldowns(ctx, next.readyAt, operator, skill, costs.cooldownFrames, frame, s.buffs), operator, frame, (id) => `${id === skillId ? "cast" : "group"} ${skillId}`),
     ...(skill.takesControl ? { controlled: operator } : {}),
     // A skill that takes control leaves the operator it replaces attacking on its own (teammates.ts).
     scheduled: [...next.scheduled, ...landed.pending, ...(beside ? [] : planned), ...(skill.takesControl && s.controlled !== operator && ctx.scenario.options.teammateAttacks ? [teammateStart(s.controlled, frame)] : [])],

@@ -20,7 +20,7 @@ import { lostFacts, type LostFact } from "./lostfacts.ts";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { secondsText as s, shortSkill } from "./labels.ts";
 import { fixtureData } from "./fixturedata.ts";
-import { comboRateBuffs, cooldownSetters, setterWords } from "./cooldownsview.ts";
+import { comboRateBuffs, cooldownSetters, readyAfterCast, setterWords } from "./cooldownsview.ts";
 
 
 const msOf = (frames: number) => (frames * 1000) / FPS;
@@ -53,15 +53,19 @@ export function deathDecisions(data: GameData, replay: Pick<BuffReplay, "deaths"
 
 /**
  * A cast made before the replay's cooldown had it ready (MadeCast.early) as a COOLDOWN line, its detail the cast's
- * kind; `setBy`: the last step that moved its ready frame past what holds explain, in words (cooldownsview.ts
- * cooldownSetters, setterWords; round 46, the round-45-time-gates report point 3), else holds alone moved it.
+ * kind: how early, what its last cast set (the ready frame its step left, EarlyCast.last.readyAfter, beside its table's
+ * cooldown where they differ, `setAt`: why, in words; round 48, the round-46-structure report point 2), and how far the
+ * ready frame moved from it since; `setBy`: the last setting between, in words (cooldownsview.ts cooldownSetters,
+ * setterWords, from the engine's TimelineState.readySets; round 46, the round-45-time-gates report point 3).
  */
-export function cooldownDecision(data: GameData, m: Pick<MadeCast, "cast" | "frame" | "skillId"> & { readonly early: EarlyCast }, setBy?: string): DecisionLine {
+export function cooldownDecision(data: GameData, m: Pick<MadeCast, "cast" | "frame" | "skillId"> & { readonly early: EarlyCast }, setBy?: string, setAt?: string): DecisionLine {
   const e = m.early;
-  const moved = e.last ? e.readyAt - (e.last.frame + e.last.cooldownFrames) : 0;
-  const why = setBy ? `last set by ${setBy}` : "holds alone: no cast or landing between moved it past them";
+  const after = e.last ? (e.last.readyAfter ?? e.last.frame + e.last.cooldownFrames) : 0;
+  const moved = e.last ? e.readyAt - Math.ceil(after) : 0;
+  const why = setBy ? `last set by ${setBy}` : "no setting recorded between";
+  const table = e.last && Math.abs(after - (e.last.frame + e.last.cooldownFrames)) > 1 ? ` (its table's ${s(msOf(e.last.cooldownFrames))} s${setAt ? `: ${setAt}` : ""})` : "";
   const last = e.last
-    ? `its last cast at ${s(msOf(e.last.frame))} set ${s(msOf(e.last.cooldownFrames))} s${moved !== 0 ? `, readyAt ${moved > 0 ? "+" : "−"}${s(msOf(Math.abs(moved)))} s from it since (${why})` : ""}`
+    ? `its last cast at ${s(msOf(e.last.frame))} set ${s(msOf(after - e.last.frame))} s${table}${moved !== 0 ? `, readyAt ${moved > 0 ? "+" : "−"}${s(msOf(Math.abs(moved)))} s from it since (${why})` : ""}`
     : `no earlier cast of it in the replay: ${setBy ? `set by ${setBy}` : "a cooldown group's cast set it"}`;
   return { t: msOf(m.frame), kind: "COOLDOWN", operator: m.cast.operator, text: `${label(data, m.cast.operator)} ${shortSkill(m.skillId)} (made at ${s(msOf(m.frame))}): ${s(msOf(e.readyAt - m.frame))} s before the replay's cooldown had it ready at ${s(msOf(e.readyAt))} (${last}; made all the same: cooldownEarly)`, detail: String(m.cast.kind) };
 }
@@ -211,20 +215,16 @@ export function replayDecisions(data: GameData, replay: BuffReplay, fx?: LogFixt
     // push it, a reduction pulls it in, a cooldown group's cast sets it). Counted by the cast's kind.
     if (m.early) {
       const e = m.early;
-      const moved = e.last ? e.readyAt - (e.last.frame + e.last.cooldownFrames) : 1;
-      // As `zmdlogs cooldowns` reads them: the last setter not at another operator's stop; none between, yet the ready
-      // frame right after the last cast isn't its cooldown's (6271's Kay: 2.54 s of 6.00 s): the last cast's own step;
-      // else a setter at another's stop.
-      const steps = moved !== 0 && m.skillId !== null ? cooldownSetters(data, replay, m.cast.operator, m.skillId, e.last?.frame ?? -1, m.frame) : [];
-      const setBy = steps.filter((x) => !x.stop).at(-1);
-      const after = e.last && m.skillId !== null ? replay.stateAt(e.last.frame + 1)?.readyAt[m.skillId] : undefined;
-      // Round 47: a cooldown run at a combo rate (6271's and c77c's Kay under Tower 25's layers) names the buffs.
+      // The settings between its last cast and it, as `zmdlogs cooldowns` reads them (TimelineState.readySets).
+      const steps = m.skillId !== null ? cooldownSetters(replay, m.skillId, e.last?.frame ?? -1, m.frame) : [];
+      const setBy = steps.at(-1);
+      // Why its last cast set other than its table's: the settings at the cast besides its own (a trigger's cut), and a
+      // combo rate it ran under (round 47: 6271's and c77c's Kay under Tower 25's layers), or its startCdFrame.
+      const atCast = e.last && m.skillId !== null ? (readyAfterCast(replay, m.skillId, e.last.frame)?.sets ?? []).filter((x) => x.by !== "cast") : [];
       const rates = e.last ? comboRateBuffs(replay.stateAt(e.last.frame + 1)?.buffs ?? []) : [];
       const rateIds = [...new Set(rates.map((x) => x.id))].map((id) => `${rates.filter((x) => x.id === id).length} × ${id}`).join(", ");
-      const why = rates.length ? `at a combo rate: ${rateIds}` : "a trigger's cooldown action at the cast, or its startCdFrame";
-      const own = !setBy && e.last && after !== undefined && Math.abs(after - (e.last.frame + e.last.cooldownFrames)) > 1 ? `its last cast's own step: ready at ${s(msOf(after))} right after it, ${s(msOf(after - e.last.frame))} s of the ${s(msOf(e.last.cooldownFrames))} s it set (${why})` : undefined;
-      const atStop = steps.at(-1);
-      out.push(cooldownDecision(data, { ...m, early: e }, setBy ? setterWords(data, m.cast.operator, setBy) : (own ?? (atStop && setterWords(data, m.cast.operator, atStop)))));
+      const setAt = [...atCast.map((x) => setterWords(data, m.cast.operator, x)), ...(rates.length ? [`at a combo rate: ${rateIds}`] : [])].join("; ") || "its startCdFrame";
+      out.push(cooldownDecision(data, { ...m, early: e }, setBy && setterWords(data, m.cast.operator, setBy), setAt));
     }
     // A kit jump kept with pinned landings in its skipped part (drivers.ts replayCast `keptSkipped`): they land all the
     // same, beside the path the jump goes to (round 16, slots-and-paths report point 1: six slashes for one combo).

@@ -15,11 +15,13 @@ export default subcommand({
                                           git-ignored cache (filled by import and refresh), else fetched once; never
                                           a hold-out
                 [--buffs <regex>] [--events <regex>]  Only buff lanes / events whose key matches
+                [--from s] [--to s]       Only events inside the window and lanes overlapping it (a lane spanning
+                                          an edge marked so): what the log records inside an away stretch
                 [--lanes]                 Instead: per lane type its count, sources and targets (does the log
                                           record an enemy's actions? an enemy lane?); never read the cache's files
                                           (node_modules/.cache/efsim/zmdlogs/ holds the hold-outs' too)
 `,
-  options: { buffs: { type: "string" }, events: { type: "string" }, lanes: { type: "boolean", default: false } },
+  options: { buffs: { type: "string" }, events: { type: "string" }, lanes: { type: "boolean", default: false }, from: { type: "string" }, to: { type: "string" } },
   run: async ({ values, args, progress }) => {
     const [arg] = args;
     if (args.length !== 1 || !arg) throw new Error("zmdlogs raw takes one fixture file, fixture id or battle id (--buffs <regex>, --events <regex>)");
@@ -37,6 +39,13 @@ export default subcommand({
     const { detail, fetched } = await rawDetail(battleId);
     if (fetched) progress(`fetched ${shownBattleId(battleId)} once from zmdlogs.com; cached in ${rawDir()}`);
     if (values.lanes) return rawLaneSummary(detail);
-    return formatRaw(detail, { ...(values.buffs !== undefined ? { buffs: values.buffs } : {}), ...(values.events !== undefined ? { events: values.events } : {}) });
+    const ms = (v: string | undefined, name: string) => {
+      if (v === undefined) return undefined;
+      const s = Number(v);
+      if (!Number.isFinite(s)) throw new Error(`zmdlogs raw: --${name} takes seconds (as the fight's clock prints them: 104.88)`);
+      return Math.round(s * 1000);
+    };
+    const [fromMs, toMs] = [ms(values.from, "from"), ms(values.to, "to")];
+    return formatRaw(detail, { ...(values.buffs !== undefined ? { buffs: values.buffs } : {}), ...(values.events !== undefined ? { events: values.events } : {}), ...(fromMs !== undefined ? { fromMs } : {}), ...(toMs !== undefined ? { toMs } : {}) });
   },
 });

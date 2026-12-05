@@ -726,9 +726,11 @@ const STATE_KEY: KeyRules<TimelineState> = {
   spOverflow: "a statistic (SP granted past the cap): nothing in the fight reads it",
   spGained: "a statistic (SP granted by operator and source, for the log replay's views): nothing in the fight reads it",
   spSets: "a statistic (the team's SP set by a level's script, for the log replay's views): nothing in the fight reads it",
+  readySets: "a statistic (what set each ready frame, for the log replay's views): nothing in the fight reads it",
   rolls: "a statistic (a replayed fight's chance draws, for the log replay's views; absent in a simulation): nothing in the fight reads it",
   // Read through windowOpen (`until < frame`: closed) or with `until >= frame`, but a follow-up combo's count (endedWindowsRead).
-  comboWindow: (w, env) => entries(w, (x, k) => x.until >= env.frame || env.scenario.endedWindowsRead.has(k)),
+  // Its `by` (the opening trigger's id) is a record for the views: nothing in the fight reads it.
+  comboWindow: (w, env) => Object.fromEntries(Object.entries(entries(w, (x, k) => x.until >= env.frame || env.scenario.endedWindowsRead.has(k))).map(([k, { by: _by, ...x }]) => [k, x])),
   // Read by any later `element: "window"` application, however long ago it was set.
   comboTrigger: true,
   // Read as max(frame, it) (resources.ts spAt, spReachedAt; timing.ts) and raised with max (casting.ts); under sp-regen

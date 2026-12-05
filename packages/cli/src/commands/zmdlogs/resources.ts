@@ -5,7 +5,7 @@
 // replayed. Round 46 (the round-45-resources report point 3): --by-stage tabulates the first ultimates by stage kind,
 // and each --json line names its fight's stage (FightStage).
 
-import { devFixtures, fightStage, resourceRecord, resourcesView, stageFirstsLines } from "@efsim/logs";
+import { devFixtures, fightStage, resourceRecord, resourcesView, stageFirstsLines, stageSpLines } from "@efsim/logs";
 import { measuredRecords, replaysLeft } from "../../measured.ts";
 import { subcommand } from "./subcommand.ts";
 
@@ -35,7 +35,9 @@ export default subcommand({
                 [--by-stage]                      The first ultimates by stage kind (DungeonTable dungeonCategory)
                                           and stage: fights, first ultimates, those short at a start at 0 and
                                           under 5% of the cost, the start energy the data gives the stage
-                                          (GameData.stageEnergy): which stages start full
+                                          (GameData.stageEnergy): which stages start full; then the TOPUP casts by
+                                          stage kind and stage (fights with one, casts, SP, and whether the team's
+                                          SP went past its cap before the first): a stage's SP start
                 [--kept-from <ref>]               The records measure kept at that commit's code (\`npm run measure
                                           -- --at <ref>\` keeps them), nothing replayed: the logs it lacks are left
                                           out, counted on stderr
@@ -68,7 +70,7 @@ export default subcommand({
     // The fight's stage beside its record (fightStage: the fixture's, never fitted), for the JSON lines and --by-stage.
     const stages = new Map(logs.map(({ short, fx }) => [short, fightStage(data(), fx)] as const));
     if (values.json) return records.map((r) => JSON.stringify({ ...r, stage: stages.get(r.log) })).join("\n");
-    if (values["by-stage"]) return stageFirstsLines(records, stages, { operators }).join("\n");
+    if (values["by-stage"]) return [...stageFirstsLines(records, stages, { operators }), "", ...stageSpLines(records, stages, { operators })].join("\n");
     return resourcesView(data(), records, { operators, ...(top !== undefined ? { top } : {}) });
   },
 });

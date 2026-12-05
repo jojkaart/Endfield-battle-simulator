@@ -41,7 +41,7 @@ describe("an operator's combo windows and cooldowns in the replay", () => {
     expect(lines).toContainEqual(expect.stringMatching(/^WINDOW Arcane: opened at 19\.17 s \(count 1, natural infliction, until 25\.17 s\)/));
     expect(lines).toContainEqual(expect.stringMatching(/^WINDOW combo_skill pressed at 19\.30 s: its window open, count 1; .*0\.83 s before its cooldown \(COOLDOWN\)$/));
     const early = replay.made.filter((m) => m.early && m.cast.kind === "combo" && Math.abs(m.cast.start - 19300) < 300);
-    expect(early.map((m) => [m.cast.operator, m.early ? m.early.readyAt - m.frame : null, m.early?.last])).toEqual([[ARCANE, 25, { frame: 64, cooldownFrames: 540 }]]);
+    expect(early.map((m) => [m.cast.operator, m.early ? m.early.readyAt - m.frame : null, m.early?.last])).toEqual([[ARCANE, 25, { frame: 64, cooldownFrames: 540, readyAfter: 604 }]]);
   });
 
   it("under combo-window-cooldown `shut`, names the 19.17 s event the cooldown kept out and the press inside a shut window", () => {

@@ -4,9 +4,46 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 292 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 293 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-05: Round 48 friction: views and engine records
+
+Goal: round 48's agent B (views and engine records), nine points from the round-46-structure, round-47-combo-windows,
+round-47-statuses-and-bias and round-47-stage-resources reports. Every change preserves behaviour.
+
+Done:
+- **What set a ready frame, and a window's opener.** These are recorded in the state: TimelineState.readySets (each
+  readyAt setting's frame, skill, from, to and source: cast, group, trigger, rate or revival) and the comboWindow
+  entries' `by` (the openCombo trigger). STATE_KEY leaves both out, and identity said "same". `zmdlogs cooldowns` and
+  the COOLDOWN decisions read them instead of inferring from holds. 6271's Kay numbers now add up, and Rossi's
+  seq2_open windows are named.
+- **Gates.** Windows are counted per stretch between presses (gatesview.ts windowStretches): 4bfc's Liino
+  148.77–166.43 s is one stretch of six openings. The rows are judged at print time, and `--kept-from` says when a
+  record module differs from the tree. scripts/probes/timing/unused-windows.ts lists the stretches.
+- **Logged cast events naming a slot.** They are read by one function, logcasts.ts kitSkillOfEvent, pinned by
+  tests/cast-event-readers.test.ts. The screen has a "cast events" check.
+- **The hitless-press inference.** A refused press says which condition failed: dbae's Liino at 2.95 s.
+- **checkLog.** It takes `logReplay`, and a bare BuffReplay is refused by name.
+- **`zmdlogs raw --from/--to`** and **`away --events`**.
+- **`resources`.** A short ultimate's line names the logged keys its cast was placed from: c703's Endministrator from
+  buff_common_originum_frozen. `--by-stage` adds the TOPUP casts by stage kind.
+- **`simulate` and `repair`** take `--assume`. `repair --against <ref>` tries each moved step at its start there,
+  through scripts/probes/timing/step-starts.ts and at-commit. Against 735acfc it sets round 47's broken Perlica combo
+  back to 26 s in one step, where the plain repair moved 16 steps and dropped 9.
+
+Decisions:
+- No JOB_FORMATS bump: no worker module changed. The records are keyed by the code.
+- The remaining exact-id readers of cast events are left for a measured round. They are choices.ts, logcasts.ts' join
+  groups and channel end, and castassembly's duplicate and flush checks. Reading them by slot would move Typhoeus's
+  logs.
+
+Problems:
+- c77c's replay (77 s) timed out a unit test, so the test moved to dbae.
+- tests/slow/pending-costs.json names hold-out paths, and no guard covers it. This is in the friction report,
+  docs/friction/2026-12-05-round-48-views-and-records.md.
+- Snapshots and the scoreboard are unchanged, and team-ab shows no team's fight changed.
 
 ## 2026-12-05: Round 47: combo windows kept through the cooldown
 
@@ -392,51 +429,3 @@ team rate is ruled out as generally off: most operators' least ratio is 1.00–1
 **Dead ends and problems.** `zmdlogs resources --all` replays every fight (about 40 min under the lock's queue); a
 run started before the kit change was stopped and run again at HEAD. The boss's data needs a network fetch, which
 this round had none of.
-
-## 2026-12-04: Round 43: cast lengths and time gates
-
-**Goal.** Round 43's "time gates" brief (base 7a4a1cb): do the kits' time rules (cast lock, next press, chain
-steps, cooldowns, combo windows) let a simulated operator act as soon as the game does, and no sooner? Build the
-measure per operator and skill over the development logs, rank the gaps by what they change in a simulated rotation,
-fix the ones the data explains, and leave log reconstruction alone.
-
-**Done.**
-
-- **The measure.** `efsim zmdlogs gates <fixture…|--all> [--operator <op>] [--list n]` (packages/logs gatesview.ts,
-  packages/cli commands/zmdlogs/gates.ts): per logged cast the lock its operator's previous cast set in the replay
-  (timing.ts startGateWords at the replay's state: its end, uncuttable frames, a window listing the skill, a
-  priority; a chain step's window), followed through the previous cast's holds and jumps up to the press, the slack
-  (press − lock), the cooldown's slack, whether a combo's window was open; per operator the lock pairs by smallest
-  slack, the cooldowns, the combo windows opened (by source) and used, then the early presses with their words. A
-  lock after a cast whose jump the replay dropped is marked (JUMPDROP). Measure's describing extra `gates`
-  (scripts/measure-worker.ts) and its "Time gates" line (scripts/measure.ts gatesLines: early/judged per group, the
-  hold-outs one aggregate); scripts/probes/timing/chain-slack.ts per pair of skills.
-- **Ranking** (100 development logs, 17119 logged casts; docs/open-problems.md "Time gates"): the chain-step windows
-  fit (median slack −1…+2 frames for every operator, Arcane's 1920 pairs included): ruled out. A combo inside its
-  own ultimate before the window (21 INSIDE lines) is the placement's (Arcane's and Estella's ultimates forbid any
-  cast until then). Left as leads, by what a simulation reads: Laevatain's combo → basic gaps peak at 45 frames
-  against its exclusive frame 57; Si's Final Stroke's window listing no skill; castData.startCdFrame unread; windows
-  opened and never used (Liino, Rossi, Gilberta, Perlica); combo windows shut at the press (Kay, Typhoeus, Camille,
-  Ardelia).
-- **replayCast, an unreached jump** (drivers.ts): the JUMPDROP check now reads the cast's jumps in frame order and
-  leaves out one in the part an earlier kept jump skips. c779's four Wulfgard battle skills on a Combusted enemy
-  (31 → 118 past the plain path's 117 → 247, its extra shot logged) dropped that jump, and with it the cast's
-  unpinned hits past frame 247. Measured (scratch/measure/2026-12-04T17-17-09 against 7a4a1cb): no log's verdicts
-  moved; the JUMPDROP records and the gates' "after a dropped jump" flag go. Measure's time gates at this code:
-  development lock basic 1289/9071 early, battle 24/725, combo 21/1153, ultimate 0/355; cooldown 33/1048; combo
-  window shut 121/1215 (the hold-outs one aggregate line).
-
-**Tried and dropped.** A detached hit launched before a kit jump (castBound) doesn't contradict it
-(docs/tried/2026-12-04-detached-hit-keeps-jump.diff): f879's Laevatain battle skill kept its 37 → 215 jump (her burn
-ticks are the frame-22 entity's), which the gates read as 2.50 s early otherwise; development unchanged, one
-hold-out worse (plain 75.9 → 75.7%).
-
-**Decisions.** No kit timing changed: none of the leads has a data mechanism that fits every case yet (Laevatain's 12
-frames equal her combo's slow-down hold, but Arcane's, Perlica's and Typhoeus's combos release at the kit's lock).
-The simulation never runs replayCast's checks, so the drivers.ts change moves only the log check; the owner's team's
-examples still play (`npm run smoke` passed); team-ab against 7a4a1cb: every team's own fight the same
-(identity), no team moved.
-
-**Problems.** gatesview reads the replay's state at frames, so a jump the previous cast takes only after the next
-press isn't foreseen (a lock read too long there); the shared lock's queue (two measures and smoke behind other
-agents' runs) took most of the round's wall time.

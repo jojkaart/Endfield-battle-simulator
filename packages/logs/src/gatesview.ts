@@ -52,13 +52,15 @@ export interface GateWindow {
   readonly until: number;
   /**
    * What opened it: the event's element source (an infliction, the infliction a reaction consumed), else the kit
-   * trigger whose openCombo did (`trigger <id>`: WindowTrace.fired; round 47), else "?".
+   * trigger whose openCombo did (`trigger <id>`: TracedWindow.by, round 48; else WindowTrace.fired, round 47), else "?".
    */
   readonly source: string;
   /** The kit trigger that opened it (one with an openCombo action among those that fired in its step), where known. */
   readonly trigger?: string;
   /** A logged press of the operator's combo inside it (to its end, or one second past an open-ended one). */
   readonly used: boolean;
+  /** A window of the operator's own skills (timing.ts windowKey `operator>skillId`: Rossi's combo 3): its key. */
+  readonly key?: string;
 }
 
 /** A log's per-cast gate rows and, with `windows`, its combo windows (the view; measure reads gateRows only). */
@@ -135,11 +137,60 @@ export function gateRows(data: GameData, log: string, fx: LogFixture, opts: { re
       if (seen.has(id)) continue;
       seen.add(id);
       const end = Number.isFinite(to.until) ? to.until : to.from + FPS;
-      const trigger = windowOpener(data, op, t.fired);
-      windows.push({ log, operator: op, from: to.from, until: end, source: to.source ?? t.trigger?.source ?? (trigger !== undefined ? `trigger ${trigger}` : "?"), ...(trigger !== undefined ? { trigger } : {}), used: presses(op).some((f) => f >= to.from - 1 && f <= end + 1) });
+      // The trigger the engine recorded on the window (TracedWindow.by; round 48, the round-47-combo-windows report
+      // point 5: Rossi's combo-3 windows, a cast trigger's, were "?"), else one of the triggers that fired in the step.
+      const trigger = to.by ?? windowOpener(data, op, t.fired);
+      windows.push({ log, operator: op, from: to.from, until: end, source: to.source ?? t.trigger?.source ?? (trigger !== undefined ? `trigger ${trigger}` : "?"), ...(trigger !== undefined ? { trigger } : {}), used: presses(op).some((f) => f >= to.from - 1 && f <= end + 1), ...(t.key !== op ? { key: t.key } : {}) });
     }
   }
   return { rows, windows };
+}
+
+/**
+ * A run of one window key's openings and refreshes with no logged press of the operator's combo between them (round
+ * 48, the round-47-combo-windows report point 4: "Liino 179 opened, 95 used" counted each refresh as a window; 4bfc
+ * 148.77–166.43 s was six): a chance the player had, from its first opening to its last window's end. A new stretch
+ * starts at an opening after the stretch before ended, or after a press. Its source is its first opening's; `used`: a
+ * press inside it (one second past an open-ended one, as GateWindow.used). Judged at print time from the windows and
+ * the logged presses, kept records included.
+ */
+export interface WindowStretch {
+  readonly log: string;
+  readonly operator: string;
+  readonly key: string;
+  readonly from: number;
+  readonly until: number;
+  readonly source: string;
+  /** Its openings and refreshes (GateWindow each). */
+  readonly windows: number;
+  readonly used: boolean;
+}
+
+/**
+ * A log's window stretches (WindowStretch), from its windows (GateWindow, by key: a window of the operator's own skills
+ * apart, GateWindow.key) and its logged combo presses (its rows; a window of own skills: those skills' presses).
+ */
+export function windowStretches(log: GateRows): WindowStretch[] {
+  const out: WindowStretch[] = [];
+  const by = new Map<string, GateWindow[]>();
+  for (const w of log.windows) by.set(w.key ?? w.operator, [...(by.get(w.key ?? w.operator) ?? []), w]);
+  for (const [key, ws] of by) {
+    const [op, skill] = key.split(">") as [string, string | undefined];
+    const presses = log.rows.filter((r) => r.operator === op && r.kind === "combo" && (skill === undefined || r.skillId === skill)).map((r) => r.frame);
+    const pressedIn = (from: number, until: number) => presses.some((f) => f >= from - 1 && f <= until + 1);
+    let cur: Omit<WindowStretch, "used"> | undefined;
+    for (const w of [...ws].sort((a, b) => a.from - b.from)) {
+      const run = cur;
+      if (run && w.from <= run.until + 1 && !presses.some((f) => f >= run.from - 1 && f < w.from)) {
+        cur = { ...run, until: Math.max(run.until, w.until), windows: run.windows + 1 };
+        continue;
+      }
+      if (cur) out.push({ ...cur, used: pressedIn(cur.from, cur.until) });
+      cur = { log: w.log, operator: op, key, from: w.from, until: w.until, source: w.source, windows: 1 };
+    }
+    if (cur) out.push({ ...cur, used: pressedIn(cur.from, cur.until) });
+  }
+  return out.sort((a, b) => a.from - b.from);
 }
 
 /** A combo-kind skill of `operator`'s kit that needs no combo window (KitSkill.comboWindow false). */
@@ -202,13 +253,15 @@ const smallest = (xs: readonly number[], n = 3) => [...xs].sort((a, b) => a - b)
 
 /**
  * The view's lines: per operator, the lock pairs by previous skill → skill (pairs, early, the smallest slacks), the
- * cooldown slacks per skill, the combo presses with the window shut and the windows no logged press used (by source);
- * then the early presses themselves (`list`: at most this many, by slack).
+ * cooldown slacks per skill, the combo presses with the window shut and the windows (WindowStretch: a stretch of
+ * openings and refreshes with no press between) and those no logged press used, by their first opening's source; then
+ * the early presses themselves (`list`: at most this many, by slack).
  */
 export function gatesView(data: GameData, logs: readonly GateRows[], opts: { readonly list?: number; readonly operator?: readonly string[] } = {}): string {
   const name = (op: string) => data.operators[op]?.name ?? op;
   const rows = logs.flatMap((l) => l.rows).filter((r) => !opts.operator?.length || opts.operator.includes(r.operator));
   const windows = logs.flatMap((l) => l.windows).filter((w) => !opts.operator?.length || opts.operator.includes(w.operator));
+  const stretches = logs.flatMap((l) => windowStretches(l)).filter((w) => !opts.operator?.length || opts.operator.includes(w.operator));
   const ops = [...new Set(rows.map((r) => r.operator))].sort((a, b) => name(a).localeCompare(name(b)));
   const lines: string[] = [
     `Time gates over ${logs.length} log(s), ${rows.length} logged cast(s): the lock is the frame the operator's previous cast let the skill start from (its end, uncuttable frames, a window listing it, a priority; a chain step's chain window), the slack the cast's frame less it (s; negative: a press earlier than the kit allows: the kit's lock too long, or the placement); the cooldown slack the cast's frame less the replay's ready frame; a smallest slack well above 0 over many pairs: the kit may allow sooner than the game.`,
@@ -231,18 +284,21 @@ export function gatesView(data: GameData, logs: readonly GateRows[], opts: { rea
       const e = rs.filter((r) => (r.cooldown?.slack ?? 0) < EARLY_FRAMES).length;
       lines.push(`  cooldown ${k}: ${rs.length}${e ? `, ${e} early` : ""}; smallest ${smallest(rs.map((r) => r.cooldown?.slack ?? 0)).map(s).join(", ")}`);
     }
-    const combos = mine.filter((r) => r.window !== undefined);
+    // A skill that needs no window is judged here too, not only when its row was made (round 48, the
+    // round-47-combo-windows report point 3: rows kept before 6636362 hold Camille's Hunter Pursuits as shut).
+    const combos = mine.filter((r) => r.window !== undefined && !noWindow(data, r.operator, r.skillId));
     const shut = combos.filter((r) => r.window === false);
     const ws = windows.filter((w) => w.operator === op);
+    const runs = stretches.filter((w) => w.operator === op);
     if (combos.length || ws.length) {
       const bySource = new Map<string, { n: number; used: number }>();
-      for (const w of ws) {
+      for (const w of runs) {
         const k = bySource.get(w.source) ?? { n: 0, used: 0 };
         k.n++;
         if (w.used) k.used++;
         bySource.set(w.source, k);
       }
-      lines.push(`  combo: ${combos.length} press(es), ${shut.length} with the window shut${shut.length ? ` (${shut.map((r) => `${r.log} ${s(r.frame)}`).slice(0, 4).join(", ")}${shut.length > 4 ? ", …" : ""})` : ""}${ws.length ? `; windows opened ${ws.length}, used ${ws.filter((w) => w.used).length}: ${[...bySource].sort((a, b) => b[1].n - a[1].n).map(([k, v]) => `${k} ${v.used}/${v.n}`).join(", ")}` : ""}`);
+      lines.push(`  combo: ${combos.length} press(es), ${shut.length} with the window shut${shut.length ? ` (${shut.map((r) => `${r.log} ${s(r.frame)}`).slice(0, 4).join(", ")}${shut.length > 4 ? ", …" : ""})` : ""}${ws.length ? `; windows ${runs.length} (stretches; ${ws.length} openings and refreshes), used ${runs.filter((w) => w.used).length}: ${[...bySource].sort((a, b) => b[1].n - a[1].n).map(([k, v]) => `${k} ${v.used}/${v.n}`).join(", ")}` : ""}`);
     }
   }
   const early = rows.filter((r) => (r.lock?.slack ?? 0) < EARLY_FRAMES || (r.cooldown?.slack ?? 0) < EARLY_FRAMES).sort((a, b) => Math.min(a.lock?.slack ?? 0, a.cooldown?.slack ?? 0) - Math.min(b.lock?.slack ?? 0, b.cooldown?.slack ?? 0));

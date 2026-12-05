@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-05: Round 48 friction: views and engine records](2026-12-05-05-round-48-friction-views-and-engine-records.md)
 - [2026-12-05: Round 47: combo windows kept through the cooldown](2026-12-05-04-round-47-combo-windows-kept-through-the-cooldown.md)
 - [2026-12-05: Round 47 statuses and bias: Typhoeus's hitless battle skill, Gilberta's field, c703](2026-12-05-03-round-47-statuses-and-bias-typhoeus-s-hitless-battle-skill.md)
 - [2026-12-05: Round 47 stage events and resources: the Si boss's revival as its level script runs it](2026-12-05-02-round-47-stage-events-and-resources-the-si-boss-s-revival-as.md)
