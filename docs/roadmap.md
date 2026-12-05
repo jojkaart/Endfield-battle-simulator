@@ -17,11 +17,12 @@ only where it hides such a mechanism.
 
 ## Next steps
 
-- **Time gates** (rounds 43, 45, 47, 49): the chain windows match the logs; Si's
+- **Time gates** (rounds 43, 45, 47, 49, 50): the chain windows match the logs; Si's
   Final Stroke runs beside her action, startCdFrame starts cooldowns; a
   combo trigger during the cooldown opens the window from the trigger (test 60
-  closed by the logs), Typhoeus's max Signs hold hers, a press leaves its window
-  open (shut presses 92 → 12); next Laevatain's combo lock (test 121), test 124,
+  closed by the logs), a press leaves its window open (shut presses 92 → 20);
+  round 50 undid Typhoeus's max-Signs window (test 124: only a Sign added brings her
+  combo); next her seven presses with no Sign source, Laevatain's combo lock (test 121),
   1a77's Melting Flame, Liino's and Perlica's unused windows (open-problems "Time gates").
 - **Resources** (rounds 43, 45, 47: `zmdlogs resources`, measure's energy line; Arcane's bar, the Si
   boss's revival (refill, and its level script's SP set and combo reset) and a boss rush's or Tower 19's full

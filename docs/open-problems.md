@@ -429,10 +429,11 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    decided). Hold-outs 76 → 23 of 566 over the last three. **Round 49
    (docs/journal/2026-12-05-09-round-49-combo-gates-max-signs-and-presses-that-keep-their.md):** development
    31 → 12 of 1202, hold-outs 23 → 9 of 566, no verdict, total or bias moved (the presses are placed from the log).
-   **Fixed:** Typhoeus's max Signs hold her combo's window until the combo converts them (kit buff max_signs, openCombo
-   whileBuff, ended at the combo's frame 35; 31 → 23: 1d91 28.57 and 70.29 s, af7c 50.30 s, fc63 55.10 and 78.68 s,
-   0.1–4.8 s after her cooldown, 9.7–14.9 s after the Sign at 8; fc63 35.24 s and 9c6e 26.17 s with no cooldown
-   between; [test 124](in-game-tests.md#test-124) asks whether the button stays lit); a press leaves its window open to
+   **Undone (round 50,
+   docs/journal/2026-12-05-14-round-50-typhoeus-s-signs-max-signs-undone-no-sign-source.md):** round 49's
+   Typhoeus max Signs holding her combo's window (kit buff max_signs): [test 124](in-game-tests.md#test-124), the
+   owner 2026-12-05, her combo comes up only when something adds a Sign, even at full Signs; shut presses back
+   development 12 → 20, hold-outs 9 → 10, several targets 5 → 6, no verdict moved. **Fixed:** a press leaves its window open to
    its end, its count used (engine assumption combo-window-press `kept`; 23 → 12: 6271's Kay at the Tower 25 rate,
    Wulfgard twice from one window across a cooldown reset, 8056 29.23 and 30.20 s
    after Si's ultimate, a7a7 48.14 and 49.92 s, and his four P5 presses; the first form, the count kept, read worse:
@@ -448,8 +449,25 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    (Laevatain's Melting Flame at 4 in the replay from 58.13 s, but her 60.46 s battle skill shows no empowered extra
    hit: one Melting Flame gain too many, and at 3 her 70.58 s Final Strike would absorb the Heat and open Si's
    window; Laevatain's stack nodes, a lead for a later round); cb92's Arcane 124.90 s, a second combo the replay
-   made 2.60 s before the logged press (placement); 9c6e's Typhoeus 53.47 s (7 Signs, several
-   targets); one each, unexamined: Akekuri 458b 87.47 and f574 39.10 s, Alesh 8f32 1.30 and 27.73 s, Gilberta 9a80
+   made 2.60 s before the logged press (placement); Typhoeus 10 since round 50 (logged times), her Sign sources
+   being only her floating shots' Nature consumption, any Nature burst on the enemy and the fight start (`gamedata who
+   buff_chr_0034_typhoea_normal_skill_arrow_energy_buffer_2`, `…_buffer_1`, `…_buffer_3`): **no Sign source in the 6 s
+   before seven, in the log or the replay**: 1d91 28.57 and 70.29 s, af7c 50.30 s, fc63 35.24, 55.10 and 78.68 s come
+   in her grounded basic chain (which adds none) 8–20 s after the replay's last Sign, five of them 0.3–1.3 s after its Final
+   Strike, which opens Perlica's and Ardelia's combos (1d91 70.29 s with Ardelia's at the same ms, fc63 35.24 s with
+   Perlica's, the teammate first in the log's order); 9c6e 26.17 s as the enemy returns after a 13 s away stretch,
+   with Ardelia's at the same ms (hers shut too: a window kept across the away stretch?); **a source only if the enemy
+   held Nature**: 9090 60.63 s (a floating combo with her shot at the same ms), 3.0 s after a plain shot at 57.62 s
+   whose consumption would add one, the replay's last Nature stack consumed at 48.73 s; **a count**: 9c6e 53.98 s has
+   its source (her 5th shot's burst at 52.80 s) with the replay at 7 Signs (each shot on two targets: a consumption on
+   the second target the per-target statuses lack?); **a placement**: 00ae 53.47 s, inside the window from 45.77 s
+   (to 53.57 s), placed at 54.97 s after Arcane's ultimate (52.93 s). Ruled out: her grounded Final Strike
+   (attack5_01_projhit adds no Sign, makes no combo_trigger_combo), her battle skill's volley (no infliction), the
+   hover's own combo_trigger_combo pulses (floating_attack4 frame 58, floating_attack5 frame 20, floating_end frame
+   21: none in the 6 s before the seven), a teammate's file (only hers name the Sign buffers). Still possible for the
+   seven: a Sign the export can't show (a burst whose buff is applied and removed before its damage would give one
+   with no logged hit); `ready` for her alone (five of the six grounded presses 0.1–4.8 s after her cooldown's end,
+   a Sign at 8 inside it; no other operator fits it). One each, unexamined: Akekuri 458b 87.47 and f574 39.10 s, Alesh 8f32 1.30 and 27.73 s, Gilberta 9a80
    1.20 and d572 127.63 s, Rossi d572 128.00 s, Lifeng d4fb 33.00 s, Perlica 00ae 54.33 s, Snowshine 2fd9 60.33 s, Xaihi
    bb80 17.13 s.
 6. **Windows opened and never used** (round 47: split by opener, `zmdlogs gates` names a source-less window's kit

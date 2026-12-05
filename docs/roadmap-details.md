@@ -622,6 +622,15 @@ window until the combo converts them (kit buff max_signs; test 124); a press lea
 (engine assumption combo-window-press `kept`: Kay at a Tower 25 cooldown, Wulfgard across a reset). Shut
 presses development 31 → 12, hold-outs 23 → 9, nothing else moved. Next: 1a77's Si press (Laevatain's Melting Flame
 one too many in the replay), Liino's five (placement inside her own slow-down), test 121, test 124.
+Round 50 ([journal](journal/2026-12-05-14-round-50-typhoeus-s-signs-max-signs-undone-no-sign-source.md)): test 124
+answered by the owner (her combo comes up only when something adds a Sign, even at full Signs; combos show as
+on-screen icons triggered by the shared combo key in the order they became available), max_signs undone: shut
+presses development 12 → 20, hold-outs 9 → 10, several targets 5 → 6, no verdict moved; team-ab (32 seeds)
+Typhoeus-Arcane-Liino-Perlica −0.05% full, +1.61% zero, round 49's move back. Of her 10 shut presses, seven have no
+Sign source in the log or the replay (her grounded chains, five just after its Final Strike; 9c6e's away stretch),
+9090 60.63 s one only if the enemy held Nature, 9c6e 53.98 s a count (7 Signs, two targets), 00ae 53.47 s a
+placement. Next: the seven (an unlogged Sign, or `ready` for her alone), the order of combos pressed at one ms (the
+lead's next brief).
 
 **Fight totals (2026-11-23, [journal](journal/2026-11-23-10-fight-totals-the-enemy-away-the-endministrator-s-shatters.md)):**
 the large total errors were landings on one side only, not matched scale: replay landings while the enemy is away
