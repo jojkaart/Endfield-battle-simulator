@@ -11,6 +11,7 @@
 //
 //   node scripts/identity.ts --base <ref> [--data] [--replay] [--logs <id,…>] [--workers n] [--assume <id>=<r>]…
 //                            [--kit-readings changed|all|<operator,…>]
+//   node scripts/identity.ts --base <ref> --worker [--logs <id,…>] [--workers n] [--assume <id>=<r>]…
 //
 // --data: the compiled data only (seconds); --replay: the logs only; neither: both. --logs: these development logs
 // only (no hold-out then). --assume (repeatable): both sides' replays under these readings (the default readings
@@ -29,10 +30,18 @@
 // those files with the command for their unit tests: tests pin the engine's event and state shapes, which identity
 // doesn't hash (round 42, the backlog-after-round-40 point 5: a new buffEnded field read as "a move", and a
 // toEqual in tests/timeline.test.ts failed only in a 7-minute smoke run).
+// --worker (round 48, the round-46-measure report point 2: a split of the measure worker was checked by a scratch
+// script running the old and the new worker side by side): instead of the hashes, every job kind's answer
+// (measure-jobs/context.ts JOB_KINDS: an entry plain and with --hits rows, a placement plain and with its casts, the
+// negative control, identity's parts, the compiled data and its parts) at each side's own scripts/measure-worker.ts,
+// no answer cache (its key reads the worker's formats, not its text), the time left out; per kind "the same" or the
+// logs that differ with the first differing field of each. Logs: --logs, else the verified ones and the first
+// several-targets development log; never a hold-out. The check a WORKER_FILES change's "no format bump" rests on.
 
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { kitAssumptions } from "@efsim/engine";
 import { loadGameData, operatorId } from "@efsim/data";
 import { readLogFixture } from "@efsim/logs";
@@ -45,6 +54,7 @@ import { atCommit, dataLine, removeAtCommit, snapshotCommit } from "./at-commit.
 import { logKeys, pool } from "./measure.ts";
 import { answerCache } from "./answer-cache.ts";
 import type { MeasureAnswer, MeasureJob } from "./measure-worker.ts";
+import { JOB_KINDS, type JobKind } from "./measure-jobs/context.ts";
 import { runLockedAsync, testLockFile } from "./testlock.ts";
 import { endRun, startRun } from "./runstate.ts";
 import { printHelp } from "./usage.ts";
@@ -126,6 +136,92 @@ export function identityLines(base: string, sides: { readonly before: ReadonlyMa
   return { lines, same };
 }
 
+/** One worker check of --worker: a job kind and its options (MeasureJob's), on the logs it takes. */
+export interface WorkerCheck {
+  readonly label: string;
+  readonly kind: JobKind;
+  readonly jobs: readonly MeasureJob[];
+}
+
+/**
+ * --worker's checks: every job kind (JOB_KINDS), an entry and a placement also with their rows (`hits`), the negative
+ * control on the verified logs alone (as measure runs it), the compiled data's kinds once. Throws for a kind it has no
+ * check for, so a new kind gets one here.
+ */
+export function workerChecks(keys: readonly string[], verified: (key: string) => boolean): WorkerCheck[] {
+  const each = (kind: JobKind, extra: Partial<MeasureJob> = {}, ks: readonly string[] = keys) => ks.map((key): MeasureJob => ({ key, what: kind, ...extra }));
+  const byKind: Record<JobKind, WorkerCheck[]> = {
+    entry: [{ label: "entry", kind: "entry", jobs: each("entry") }, { label: "entry with --hits rows", kind: "entry", jobs: each("entry", { hits: true }) }],
+    placement: [{ label: "placement", kind: "placement", jobs: each("placement") }, { label: "placement with its casts", kind: "placement", jobs: each("placement", { hits: true }) }],
+    negative: [{ label: "negative control", kind: "negative", jobs: each("negative", { factors: [0.97, 1.03] }, keys.filter(verified)) }],
+    identity: [{ label: "identity", kind: "identity", jobs: each("identity") }],
+    data: [{ label: "data", kind: "data", jobs: [{ key: "data", what: "data" }] }],
+    "data-parts": [{ label: "data-parts", kind: "data-parts", jobs: [{ key: "data-parts", what: "data-parts" }] }],
+  };
+  const missing = JOB_KINDS.filter((k) => !byKind[k]);
+  if (missing.length) throw new Error(`identity --worker: no check for the job kind(s) ${missing.join(", ")} (workerChecks)`);
+  return JOB_KINDS.flatMap((k) => byKind[k]).filter((c) => c.jobs.length);
+}
+
+/** An answer as --worker compares it: the time left out, an error by its first line (a stack names the side's folder). */
+export function comparable(a: MeasureAnswer): unknown {
+  if ("error" in a) return { key: a.key, error: a.error.split("\n")[0] };
+  const { seconds: _seconds, ...rest } = a as MeasureAnswer & { seconds?: number };
+  return rest;
+}
+
+/** The first path at which two JSON values differ (`shares.bias.n`, `hits[3].verdict`), or null when they are the same. */
+export function firstDifference(a: unknown, b: unknown, path = ""): string | null {
+  if (Object.is(a, b)) return null;
+  const here = path || "(the whole answer)";
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null || Array.isArray(a) !== Array.isArray(b)) return here;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      if (i >= a.length || i >= b.length) return `${path}[${i}]`;
+      const d = firstDifference(a[i], b[i], `${path}[${i}]`);
+      if (d) return d;
+    }
+    return null;
+  }
+  const [x, y] = [a as Record<string, unknown>, b as Record<string, unknown>];
+  for (const k of [...new Set([...Object.keys(x), ...Object.keys(y)])].sort()) {
+    const p = path ? `${path}.${k}` : k;
+    if (!(k in x) || !(k in y)) return p;
+    const d = firstDifference(x[k], y[k], p);
+    if (d) return d;
+  }
+  return null;
+}
+
+/**
+ * --worker's report: per check "the same on n log(s)" or the logs that differ, each with its first differing field
+ * (a log only one side answered: "only at <base>" / "only in the tree"). Development logs only (the caller's keys).
+ */
+export function workerLines(base: string, checks: readonly { readonly label: string; readonly before: ReadonlyMap<string, unknown>; readonly after: ReadonlyMap<string, unknown> }[]): { readonly lines: string[]; readonly same: boolean } {
+  let same = true;
+  const lines = checks.map((c) => {
+    const keys = [...new Set([...c.before.keys(), ...c.after.keys()])].sort();
+    const differ = keys.flatMap((k) => {
+      const [x, y] = [c.before.get(k), c.after.get(k)];
+      if (x === undefined) return [`${k}: only in the tree`];
+      if (y === undefined) return [`${k}: only at ${base}`];
+      const d = firstDifference(x, y);
+      return d ? [`${k}: ${d}`] : [];
+    });
+    if (differ.length) same = false;
+    const n = keys.length === 1 && (keys[0] === "data" || keys[0] === "data-parts") ? "the compiled data" : `${keys.length} log(s)`;
+    return `  ${c.label}: ${differ.length ? `DIFFER on ${differ.length} of ${n} (${differ.join("; ")})` : `the same on ${n}`}`;
+  });
+  return { lines: [`worker answers (each side's own scripts/measure-worker.ts, no answer cache, the time left out):`, ...lines], same };
+}
+
+/** --worker's default logs: the verified ones and the first several-targets development log (never a hold-out). */
+function workerLogs(tree: string, holdout: (k: string) => boolean): string[] {
+  const dev = logKeys(tree).filter((k) => !holdout(k));
+  const several = dev.find((k) => k.includes("/") && (JSON.parse(readFileSync(join(tree, "fixtures", k), "utf8")) as { severalTargets?: unknown }).severalTargets !== undefined);
+  return [...dev.filter((k) => !k.includes("/")), ...(several ? [several] : [])];
+}
+
 async function main(argv: string[]): Promise<number> {
   const { values } = parseArgs({
     args: argv,
@@ -138,8 +234,10 @@ async function main(argv: string[]): Promise<number> {
       tree: { type: "string" },
       assume: { type: "string", multiple: true, default: [] },
       "kit-readings": { type: "string" },
+      worker: { type: "boolean", default: false },
     },
   });
+  if (values.worker && (values.data || values.replay || values["kit-readings"] !== undefined)) throw new Error("identity: --worker compares the workers' answers alone (no --data, --replay or --kit-readings with it)");
   const assume = parseReadings(values.assume);
   if (!values.base) throw new Error("identity: --base <ref> (the commit the tree should behave as)");
   const workers = Number(values.workers);
@@ -156,6 +254,27 @@ async function main(argv: string[]): Promise<number> {
   const split = readSplit();
   const holdout = (k: string) => isHoldoutKey(k, split);
   const wanted = values.logs.flatMap((x) => x.split(",")).filter(Boolean);
+  if (values.worker) {
+    const ks = wanted.length ? logKeys(treeDir).filter((k) => !holdout(k) && wanted.some((w) => k.includes(w))) : workerLogs(treeDir, holdout);
+    if (!ks.length) throw new Error(`identity --worker: ${wanted.length ? `--logs ${wanted.join(",")}: no development log of these ids` : "no verified or several-targets development log"}`);
+    process.stderr.write(`identity: --worker on ${ks.length} log(s): ${ks.join(", ")}\n`);
+    const checks = [];
+    for (const c of workerChecks(ks, (k) => !k.includes("/"))) {
+      const side = async (dir: string, label: string) => {
+        const got = new Map<string, unknown>();
+        await pool(dir, c.jobs, workers, (a) => {
+          got.set(a.key, comparable(a));
+          process.stderr.write(`${progressLine(got.size, c.jobs.length, `${label}, ${c.label}`, a.key, holdout)}\n`);
+        }, assume, undefined, pathToFileURL(join(dir, "scripts/measure-worker.ts")));
+        return got;
+      };
+      checks.push({ label: c.label, before: await side(baseDir, `at ${values.base}`), after: await side(treeDir, "the tree") });
+    }
+    const r = workerLines(values.base, checks);
+    const under = Object.keys(assume).length ? [`readings: both sides under ${Object.entries(assume).map(([k, v]) => `${k}=${v}`).join(", ")}`] : [];
+    process.stdout.write([...dataLines, ...under, ...r.lines, r.same ? "Every job kind answers the same: the worker change computes the same answers (no format bump on this evidence)." : "A job kind answers differently: bump its JOB_FORMATS entry (packages/logs/src/answercache.ts), or find why."].join("\n") + "\n");
+    return r.same ? 0 : 1;
+  }
   const keys = wantReplay ? logKeys(treeDir).filter((k) => !wanted.length || (!holdout(k) && wanted.some((w) => k.includes(w)))) : [];
   if (wanted.length && wantReplay && !keys.length) throw new Error(`identity: --logs ${wanted.join(",")}: no development log of these ids`);
   const dataJobs: MeasureJob[] = wantData ? [{ key: "data", what: "data" }, { key: "data-parts", what: "data-parts" }] : [];

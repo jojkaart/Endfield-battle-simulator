@@ -1,7 +1,8 @@
 // scripts/identity.ts' words (round 32, round 31's own report point 1): which part of the compiled data differs, and
 // the readings both sides replay under. The hold-outs' side is tests/holdout-blindness.test.ts'.
 import { describe, expect, it } from "vitest";
-import { dataPartsLine, engineSourcesLine, parseReadings } from "../scripts/identity.ts";
+import { comparable, dataPartsLine, engineSourcesLine, firstDifference, parseReadings, workerChecks, workerLines } from "../scripts/identity.ts";
+import { JOB_KINDS } from "../scripts/measure-jobs/context.ts";
 
 describe("identity's data parts", () => {
   it("names the sections and, per kit, its fields, saying where only the notes moved", () => {
@@ -30,5 +31,43 @@ describe("identity's engine sources line", () => {
     expect(engineSourcesLine(["packages/engine/src/timeline/buffs.ts", "packages/engine/src/core.ts"])).toBe(
       "engine sources changed (2): unit tests pin event and state shapes identity doesn't hash; run node scripts/test-inputs.ts --related packages/engine/src/timeline/buffs.ts packages/engine/src/core.ts",
     );
+  });
+});
+
+// Round 48 (the round-46-measure report point 2): a worker change's answers compared at both trees' workers.
+describe("identity --worker", () => {
+  it("checks every job kind, an entry and a placement with their rows too, the negative control on the verified logs", () => {
+    const checks = workerChecks(["zmdlogs-a.json", "pending/zmdlogs-b.json"], (k) => !k.includes("/"));
+    expect(new Set(checks.map((c) => c.kind))).toEqual(new Set(JOB_KINDS));
+    expect(checks.map((c) => c.label)).toEqual(["entry", "entry with --hits rows", "placement", "placement with its casts", "negative control", "identity", "data", "data-parts"]);
+    expect(checks.find((c) => c.label === "negative control")?.jobs.map((j) => j.key)).toEqual(["zmdlogs-a.json"]);
+    expect(checks.find((c) => c.label === "entry with --hits rows")?.jobs).toEqual([{ key: "zmdlogs-a.json", what: "entry", hits: true }, { key: "pending/zmdlogs-b.json", what: "entry", hits: true }]);
+    // No verified log: no negative control check.
+    expect(workerChecks(["pending/zmdlogs-b.json"], () => false).map((c) => c.label)).not.toContain("negative control");
+  });
+
+  it("compares answers without their time, an error by its first line", () => {
+    expect(comparable({ key: "k", entry: { x: { plain: 1 } }, seconds: 3 })).toEqual({ key: "k", entry: { x: { plain: 1 } } });
+    expect(comparable({ key: "k", error: "boom\n    at scratch/at/identity-base-1/x.ts:1" })).toEqual({ key: "k", error: "boom" });
+  });
+
+  it("names the first field that differs", () => {
+    expect(firstDifference({ a: 1, b: { c: [1, 2] } }, { a: 1, b: { c: [1, 2] } })).toBeNull();
+    expect(firstDifference({ a: 1, b: { c: [1, 2] } }, { a: 1, b: { c: [1, 3] } })).toBe("b.c[1]");
+    expect(firstDifference({ a: 1 }, { a: 1, z: 2 })).toBe("z");
+    expect(firstDifference([1], [1, 2])).toBe("[1]");
+    expect(firstDifference(1, { a: 1 })).toBe("(the whole answer)");
+  });
+
+  it("says the same per check, or the logs that differ with their first differing field", () => {
+    const same = new Map([["zmdlogs-a.json", { entry: 1 }]]);
+    const r = workerLines("bb5fe81", [
+      { label: "entry", before: same, after: new Map([["zmdlogs-a.json", { entry: 1 }]]) },
+      { label: "identity", before: new Map([["zmdlogs-a.json", { hits: "x" }], ["zmdlogs-b.json", {}]]), after: new Map([["zmdlogs-a.json", { hits: "y" }]]) },
+      { label: "data", before: new Map([["data", { d: 1 }]]), after: new Map([["data", { d: 1 }]]) },
+    ]);
+    expect(r.same).toBe(false);
+    expect(r.lines.slice(1)).toEqual(["  entry: the same on 1 log(s)", "  identity: DIFFER on 2 of 2 log(s) (zmdlogs-a.json: hits; zmdlogs-b.json: only at bb5fe81)", "  data: the same on the compiled data"]);
+    expect(workerLines("x", [{ label: "entry", before: same, after: same }]).same).toBe(true);
   });
 });

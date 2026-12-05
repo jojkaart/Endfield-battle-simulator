@@ -318,9 +318,10 @@ export function overlay(base: Snapshots, measured: ReadonlyMap<string, Entry>, s
 /**
  * Runs jobs on worker threads loading `tree`'s code; each answer to `done` as it comes. With a `cache`
  * (scripts/answer-cache.ts: the tree's code, the job and its fixture, the readings), a kept answer is passed on without
- * a worker and each new one (not an error) is kept.
+ * a worker and each new one (not an error) is kept. The worker script is this checkout's scripts/measure-worker.ts
+ * unless `worker` names another (identity.ts --worker: each tree's own, to compare a worker change's answers).
  */
-export async function pool(tree: string, jobs: readonly MeasureJob[], workers: number, done: (a: MeasureAnswer) => void, assume: Readonly<Record<string, string>> = {}, cache?: AnswerCache): Promise<void> {
+export async function pool(tree: string, jobs: readonly MeasureJob[], workers: number, done: (a: MeasureAnswer) => void, assume: Readonly<Record<string, string>> = {}, cache?: AnswerCache, worker?: URL): Promise<void> {
   const byKey = new Map(jobs.map((j) => [j.key, j]));
   const queue = cache ? jobs.filter((j) => {
     const kept = cache.get(j) as MeasureAnswer | undefined;
@@ -328,7 +329,7 @@ export async function pool(tree: string, jobs: readonly MeasureJob[], workers: n
     done(kept);
     return false;
   }) : [...jobs];
-  const url = new URL("./measure-worker.ts", import.meta.url);
+  const url = worker ?? new URL("./measure-worker.ts", import.meta.url);
   await Promise.all(
     Array.from({ length: Math.min(workers, queue.length) }, () => {
       const w = new Worker(url, { workerData: { tree, assume } });
