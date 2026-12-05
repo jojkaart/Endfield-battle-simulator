@@ -97,6 +97,12 @@ export interface SkillTiming {
   /** dontInterruptCombo: casting it keeps the basic-attack chain's next step. */
   readonly keepsChain: boolean;
   /**
+   * castData.startCdFrame: the skill's cooldown starts this many frames after its cast starts (resources.ts
+   * castCooldowns), absent for 0. Nonzero on a few skills with a cooldown (Lifeng's combo 9, Lifeng's and Meurs's
+   * ultimates 9, Rossi's combo 2 12) and on many basic attacks, which have none (round 45).
+   */
+  readonly startCdFrame?: number;
+  /**
    * normalSkillSubType 1: a sub-skill on the battle-skill button, not the battle skill itself (Si's Initial and Final
    * Stroke, Liino's End Stance, Camille's, Mi Fu's and Purrchena's follow-ups). Whether others' CheckSkillType [2]
    * sees it is the engine assumption battle-sub-skills (packages/engine/src/assumptions.ts).

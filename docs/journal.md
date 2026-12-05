@@ -4,9 +4,55 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 287 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 288 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-04: Round 45: time gates (Final Stroke beside her action, startCdFrame, Laevatain's combo lock)
+
+**Goal.** Round 45's "time gates" brief (base 19e74c0): open-problems "Time gates" items 1 (Laevatain's combo lock),
+7 (castData.startCdFrame unread) and 2 (Si's Final Stroke's empty window), then items 3–4 as time allowed.
+
+**Done.**
+
+- **Si's Final Stroke runs beside her action** (df7954d, chr_0036_jsspsi.json). Its SkillData has a
+  switchToBuffConfig with asSkillCast and buff_chr_0036_jsspsi_xianjing_inkboom under a condition that always holds
+  (CheckEntityNum on herself; the EntityBB_issoulfinish check disabled): the press creates the inkboom and plays no
+  timeline, so her action, lock and chain go on (KitSkill.beside, as Last Rite's and Liino's asSkillCast casts),
+  and its trigger ends Artful Intent at once (final_stroke without its delay of 12). The logs agree
+  (scripts/probes/timing/final-stroke.ts): of the 39 development Inksoul bursts with a battle-button event in the
+  2.5 s before, 9 come 9–14 frames after it (13 in 4), none at the timeline's 25. Its empty window 9–38 is then never
+  read for her. Measured against 19e74c0 (scratch/measure/2026-12-04T23-47-58): no development verdict moved; the
+  hold-outs' aggregates unchanged (plain 76.0%, mismatch 8.8%, mean |damage error| 3.5%; one hold-out "worse" in
+  totals, counts only); time gates, early battle skills development 24/725 → 18/716, hold-outs 12/311 → 5/304.
+  `beside` takes a Predicate and `{"all": []}` fails the schema (at least one item): `{"potentialAtLeast": 0}` is the
+  always-true one (a `buffActive: inksoul` condition left f4d7's forced Final Stroke on its timeline).
+- **castData.startCdFrame** (b4aff7b, 43d2eb9): compiled into SkillTiming.startCdFrame (skillData.ts) and read by
+  resources.ts castCooldowns (one function, the "resources" agent's file, committed alone): a skill's cooldown, and
+  its group's, start that many frames after the cast (Lifeng's combo 9, Lifeng's and Meurs's ultimates 9, Rossi's
+  combo 2 12; many basic attacks, which have no cooldown). Measured against df7954d: no verdict and no gate count
+  moved (the log check places casts from the log). `zmdlogs cooldowns`: Lifeng's least combo slacks 0.53 → 0.23 s
+  (8273, inside a stop) and 0.87 → 0.57 s (d4fb), still positive; Rossi's combo 2 slacks unchanged (a later cast's
+  cooldown decides her ready frame).
+- **Laevatain's combo lock: no change.** 64 combo → basic pairs, 33 before frame 57; in Twilight 10 of 17 at 42–45
+  frames, outside a spread over 32–56. Ruled out: any clock reading (her slow-down ends at frame 18, before the
+  hit's buff starts at 20: hit → lock 16 frames on any clock, hit → basic 4 at the mode), a late start (event lags
+  +0.03 s world), one "exclusive less own hold" rule across operators (Arcane, Perlica, Typhoeus press at the lock),
+  a frame-45 action in her combo's SkillData. No mechanism, so no per-operator value: in-game test 121 (one ZMDLogs
+  upload, mashing the attack through her combo without dodging, in and out of Twilight).
+- **Kay's combo before its cooldown** (102 pairs, 7 early): six of them after a cooldown the replay already cut
+  (`set` 2.3–5.1 s against 6 s), one (543f) by about the teammates' ultimate stops between; the reduction's source
+  not traced. Open-problems "Time gates" items 1, 2, 4, 7 rewritten.
+
+**Team numbers.** `node scripts/team-ab.ts --base 19e74c0`: only estella-si-akekuri-arcane moved (Typhoeus's team
+the same). Its 32-seed rules runs are unchanged (full 55,441, zero 55,256: the rules press no Final Stroke); its
+scenario's 60 s timeline 61,213 → 60,822 (−0.64%, full) and 37,853 → 37,861 (zero). The examples still play (`npm
+run smoke`); five examples' snapshots move with Si. Tests: 0eef's one INSIDE flag was this Final Stroke (held by
+Initial Stroke's window), so tests/views.test.ts reads the gate words from b7b3's Estella combo.
+
+**Dead ends.** Rossi's 6a02 combo-2 pair (slack 0.27 s) looked like counter-evidence to startCdFrame until the view
+showed its ready frame set by a later cast. A `beside` of `{"buffActive": "inksoul"}` left f4d7's forced Final Stroke
+on its timeline.
 
 ## 2026-12-04: Round 45 resources: the Si boss's revival and a boss rush's full start bar
 
@@ -51,7 +97,7 @@ every team's own fight the same (its scenarios name no stage or revival). smoke:
   starts at 0. The view's "later ultimate" rule (a first press's bar unknown) stays as it was: buffreplay.ts isn't
   this round's.
 
-**Open.** The SP at the return (3f78's 2 TOPUPs, 20 SP; the other eight lack none): in-game test 121, the level
+**Open.** The SP at the return (3f78's 2 TOPUPs, 20 SP; the other eight lack none): in-game test 122, the level
 script. f00d's Laevatain (189 of 300): the replay's Twilight ends at 89.10 s, her first plain cast is at 88.03 s, so
 her 89.83 s extra hit's 116 energy is blocked: a Twilight-hold question (this window too long, the seven of test 21
 too short). fc63's Gilberta (74 of 90) small, no mechanism found; Wulfgard's 1.18 needs logs.
@@ -435,33 +481,3 @@ and e2db's loss is the assignment's third target (T1 350,773 with no kill, then 
 
 **Dead ends.** e2db/aff7 `fromStart` (above). Chen's f574 hits ×0.94 from 39.9 s: the replay holds Slashing Edge and
 Æthertech layers the listing doesn't show; `clock --by-damage` decides no end (open-problems).
-
-## 2026-12-04: Round 41: Si's record (e82d's final, the combo excess by cast kind)
-
-Goal (round 41 brief, Si's record agent): e82d's −8.7% (Si's combo final at 9.12 s, 941,872 counted against
-1,135,323), every other Si recorded burst for one rule, and the combo's "operators' excess" hold split by the delayed
-cast's kind.
-
-Done, all findings, no engine change kept:
-
-- **e82d's final is no recorded burst** (the brief's premise): a fallback with its crit unknown, counted at the
-  expected crit; crit and no Arcane Doubles fits the logged value to 0.002%. The recorded burst is the capped 11.11 s
-  killing blow. Ruled out: a second touch inside a seal ending the second Doubles (cb92 125.41 s keeps it), Si's
-  Initial Stroke pulling the Inksoul with or without a second seal (`scripts/probes/kits/si-press-doubles.ts`: 123
-  press-run pairs over 36 logs keep the Doubles past the pull). Open-problems' e82d paragraph has what is still
-  possible (e82d alone: the first seal 0.89 s old, the second combo pressed in Si's combo event's ms).
-- **Every Si recorded burst** (`zmdlogs record`, 88 bursts): the log's own record fits within 0.2% for 76; the rest are
-  the log's window (458b, a7a7, f4d7, 8915, 9c0b, 6339's two slugs) or no logged applier. A counted burst's error is
-  its window's landings' errors × the rate, except 8056's 74.80 s (−37%): Artful Intent ran out 0.46 s before the log's
-  end, its record missing Si's combo final. The next step is a hidden-hold bound from that logged end (not tried: one
-  burst, 0.3% of the fight, every hidden hold moves).
-- **The combo excess by cast kind** (`scripts/probes/combo-hold/edges.ts --by-kind`): every kind runs late after a
-  combo's end (within 0.8 s, median basic 235 ms, battle 236, combo 274, trigger 215; ultimate 40 over six casts,
-  undecided), controlled or not; so no per-kind rule and no re-measure of the held-back batched-combo-starts diff.
-- **dbae's Xaihi Amp 1.32 s late**: her ultimate read at its stop's end where a press at the event would stop the world
-  over others' logged hits (ultimateevent.ts). Measured and dropped: no group moved, dbae mixed (heldStart then moves
-  Liino's stop through Xaihi's), f00d mixed, 458b worse (docs/tried/2026-12-04-ultimate-event-press-over-hit.diff).
-
-Problems: the test lock's queue cost about 55 min per locked job (a scratch survey, a measure and a view sweep each
-waited behind another agent's flip-batches probe). A scratch survey matched the burst's logged hit by the
-operator and ms only and took a combo slash at 458b's 131.44 s; `zmdlogs record` was right.

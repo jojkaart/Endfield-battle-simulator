@@ -76,7 +76,8 @@ suggestions.
 | 10 | [112](#test-112) Akekuri's ultimate at full SP | Akekuri with Thermite Cutter | the log records no SP | `112: full 1 PF / 1 Thermite, empty 3 / 2` |
 | 11 | [115](#test-115) what a snack pickup costs in basic attacks | Kay | positions aren't logged, and Kay's logs show no detour | `115: three snacks 3 s, one trip; waffle 2 s; when SP is low` |
 | 12 | [117](#test-117) Tower 24's boss guard from behind | anyone, on Tower 24 | positions aren't logged | `117: from behind full numbers, from the front small` |
-| 13 | [121](#test-121) the Si boss's return: ultimates and SP | anyone, in the Si boss rush | the log records no energy or SP | `121: start full; at the return ultimates full, SP as it was` |
+| 13 | [121](#test-121) Laevatain's attack after her combo | Laevatain; a ZMDLogs upload | dodges and jumps aren't logged | `121: uploaded, no dodges; 3 outside, 3 in Twilight` |
+| 14 | [122](#test-122) the Si boss's return: ultimates and SP | anyone, in the Si boss rush | the log records no energy or SP | `122: start full; at the return ultimates full, SP as it was` |
 
 Left out for now: swap tests (15 and parts of 97: the default search
 doesn't swap) and tests for operators the owner doesn't use.
@@ -3417,7 +3418,21 @@ or 16 stacks), cast when its AI decides; none of the seven logs shows one (their
 stops). If a shield comes back during a fight, note the time, the number on it and what emptied it.
 **Reply, e.g.:** `120: battle skill −1, ultimate −1, Final Strike −1`.
 
-### <a id="test-121"></a>121. The Si boss's second phase: what does the team get back? (ready, if you play the Si boss rush, dung02_bossrush04_03; lower priority: one boss)
+### <a id="test-121"></a>121. Laevatain's combo: how soon can she attack after it? (ready, if you have Laevatain; one ZMDLogs upload; lower priority: up to 0.4 s per combo, one operator)
+
+**Why:** the data lets her next action start at her combo's frame 57 (about 1.9 s after the press), but in the logs
+her basic attack often comes sooner: inside Twilight (her ultimate) mostly at frame 42–45 (about 1.4–1.5 s), outside
+it anywhere from frame 32 to 56. A dash or a jump between them isn't logged, so the logs can't tell a quicker
+release from a dodge-cancel (open-problems "Time gates" item 1).
+**How:** on a training dummy or any enemy with Combustion or Corrosion on it (her combo needs one), with Laevatain
+controlled: (1) outside Twilight, cast her combo and keep tapping the attack button, without dodging or jumping,
+until she attacks; do it three times. (2) The same during Twilight. Upload the fight to ZMDLogs; the log gives the
+gap to the frame.
+**Predictions:** the data: her attack starts about 1.9 s after the combo's press in both. The Twilight logs: about
+1.5 s in Twilight. If outside Twilight it is also 1.9 s, the logs' early attacks there were dodge-cancels (test 54).
+**Reply, e.g.:** `121: uploaded, no dodges; 3 outside, 3 in Twilight`.
+
+### <a id="test-122"></a>122. The Si boss's second phase: what does the team get back? (ready, if you play the Si boss rush, dung02_bossrush04_03; lower priority: one boss)
 
 **Why:** when the Si boss (eny_0134_jsspsi) is brought to 1 HP, its passive sends the level `bossturn` and it comes
 back about 20 s later at full HP. The logs show every operator's ultimate bar full by its return (round 45: with the
@@ -3431,7 +3446,7 @@ many in the first seconds): the engine now assumes it for every boss-rush stage.
 returns, look at the SP bar and each ultimate icon.
 **Predictions (the engine):** full ultimate bars at the start and at the return; SP not refilled (it regenerates
 through the stretch as usual).
-**Reply, e.g.:** `121: start full; at the return ultimates full, SP full / SP as it was`.
+**Reply, e.g.:** `122: start full; at the return ultimates full, SP full / SP as it was`.
 
 ## Results
 

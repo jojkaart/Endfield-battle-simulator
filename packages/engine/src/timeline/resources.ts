@@ -376,14 +376,19 @@ export function dealPoise(ctx: TimelineContext, st: TimelineState, operator: str
   return { state: { ...st, ...enrage, stagger: { poise: 0, until, finisherUsed: false } }, events: [...nodes, { type: "staggered", frame, operator }] };
 }
 
-/** Cooldowns after a cast: the skill's own, and every member of its cooldown group on its own cooldown (`buffs`: for a combo's recovery rate). */
-export function castCooldowns(ctx: TimelineContext, readyAt: TimelineState["readyAt"], operator: string, skill: KitSkill, cooldownFrames: number, frame: number, buffs: readonly ActiveBuff[]): TimelineState["readyAt"] {
+/**
+ * Cooldowns after a cast: the skill's own, and every member of its cooldown group on its own cooldown (`buffs`: for a
+ * combo's recovery rate), from the frame the skill's castData starts them (SkillTiming.startCdFrame after the cast's
+ * start; round 45).
+ */
+export function castCooldowns(ctx: TimelineContext, readyAt: TimelineState["readyAt"], operator: string, skill: KitSkill, cooldownFrames: number, castFrame: number, buffs: readonly ActiveBuff[]): TimelineState["readyAt"] {
+  const frame = castFrame + (ctx.data.skills[skill.skillId]?.timing?.startCdFrame ?? 0);
   const out = { ...readyAt };
   if (cooldownFrames > 0) out[skill.skillId] = cooldownEnd(ctx, buffs, operator, skill, frame, cooldownFrames);
   if (skill.cooldownGroup) {
     for (const other of ctx.kits.get(operator)?.skills ?? []) {
       if (other.cooldownGroup !== skill.cooldownGroup || other.skillId === skill.skillId) continue;
-      const cd = skillCosts(ctx, operator, other.skillId, frame).cooldownFrames;
+      const cd = skillCosts(ctx, operator, other.skillId, castFrame).cooldownFrames;
       if (cd > 0) out[other.skillId] = Math.max(out[other.skillId] ?? 0, cooldownEnd(ctx, buffs, operator, other, frame, cd));
     }
   }

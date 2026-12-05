@@ -20,7 +20,7 @@ presses at 1.00–1.05 of the replay's bar for most operators bound the gains fr
 - done in round 45: the Si boss's revival (its passive's `bossturn` at 1 HP; every bar full by its return:
   EnemyData.revival, a log event in the replay, an enemy action `revival` in a simulation) and the start
   bar (GameData.stageEnergy: full on the boss-rush stages, from the logs, and Tower 19, by its text);
-- the SP at the Si boss's return (3f78's 20 SP; in-game test 121; Json/LevelScriptData/dung02_bdg007/*
+- the SP at the Si boss's return (3f78's 20 SP; in-game test 122; Json/LevelScriptData/dung02_bdg007/*
   not fetched);
 - f00d's Laevatain: the replay's Twilight ≥1.1 s too long there (her 89.83 s extra hit's energy blocked):
   the Twilight model's question;
@@ -564,6 +564,13 @@ reads (open-problems "Time gates"): Laevatain's combo → basic gaps peak at 45 
 57 (0.4 s per combo; her combo's slow-down hold is 11.8 frames, but other combos don't show theirs); Si's Final
 Stroke's window listing no skill (does an empty allowedSkillIdList allow every skill?); castData.startCdFrame unread
 (Lifeng, Meurs, Rossi: 9–12 frames); the windows opened and never used (Liino, Rossi, Gilberta, Perlica).
+Round 45 ([journal](journal/2026-12-04-19-round-45-time-gates-final-stroke-beside-her-action.md)): Si's Final Stroke
+is a switchToBuffConfig cast beside her action (its inkboom ends Artful Intent at the press: the logs' bursts 9–14
+frames after it), so its empty window is never read (Purrchena's Finisher's stays undecided); castData.startCdFrame
+starts the cooldown (resources.ts castCooldowns). Laevatain's combo → basic pairs split by Twilight: in it 10 of 17
+at 42–45 frames, outside a spread over 32–56 (a dash or jump fits it); the clocks, the start and her combo's
+SkillData are ruled out, no mechanism yet: in-game test 121. Next: that test; Kay's seven early combos (each after a
+cooldown the replay cut: the reduction's amount); the windows opened and never used.
 
 **Fight totals (2026-11-23, [journal](journal/2026-11-23-10-fight-totals-the-enemy-away-the-endministrator-s-shatters.md)):**
 the large total errors were landings on one side only, not matched scale: replay landings while the enemy is away
