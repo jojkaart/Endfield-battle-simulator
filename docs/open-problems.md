@@ -7106,7 +7106,9 @@ bosses' Perlica and Avywenna debuffs run +0.07 to +1.28 s late, the holds'
 size), not the stack timer, not the data (no time dilation on
 buff_physical_no_guard; its stackingType 8 shared timer is the engine's).
 **Still open: 9847 126.1 s** (0.30 against 0.36; round 49: the only expiry among 35 fields that disagrees, and no
-stack, cap or consumption rule moves it: `scripts/probes/statuses/vulnerable-reads.ts`): the clocks place 0.51 s
+stack, cap or consumption rule moves it: `scripts/probes/statuses/vulnerable-reads.ts`; the mismatched-kits round's
+9847 Corrosion asks the same of the enemy's status clock, 0.3–1.3 s of hold in 60.77–74.56 s and ≥ 1.1 s by 81.92 s
+that no hold places: "Mismatched kits" above, so one missing hold on that clock may answer both): the clocks place 0.51 s
 in its window (a unit at 103.6 s) and the next unit at 126.13–126.74 s,
 just after the ultimate; nothing listed asks the other 0.73 s before 126.09
 s. A clock the replay doesn't have yet: the Vulnerable count her listed
