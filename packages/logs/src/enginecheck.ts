@@ -1071,7 +1071,7 @@ export function fightTotals(c: EngineCheck, primary: TotalsPrimary): TotalsCompa
   // the decisions again (countedLandings with them, then the sum), their rows kept beside its own as left out
   // (OneSided.leftOut), so the whiff views still show them. Round 50 (the round-49-missed-hits report point 1): only
   // the decisions and the sum run again, not the context.
-  if (ctx.leaveOuts.some((w) => w.perHit && w.reason === "whiff")) {
+  if (ctx.leavesWhiffs) {
     const found = whiffsLeftOut(c.replay, rows, summed.countedLandings);
     if (found.size) {
       const again = countedLandings(ctx, found);
@@ -1190,7 +1190,9 @@ function totalsContext(c: EngineCheck, primary: TotalsPrimary) {
   // Before the fight opens (replay assumption fight-opening `absent`): no landing there dealt damage.
   const opening = openingAway(fx, readingOf(c.replay.assume, "fight-opening"));
   // Damage-only leave-outs (totalsLeaveOuts): the replay keeps these landings' effects; the totals drop their damage.
+  // Beside them the whiffs totals-whiffs `left-out` takes (whiffsLeftOut, fightTotals): single landings, no span.
   const leaveOuts = totalsLeaveOuts(fx, c.replay.assume);
+  const leavesWhiffs = readingOf(c.replay.assume, "totals-whiffs") === "left-out";
   const isAway = (frame: number) =>
     (opening !== null && frame <= opening.to) ||
     away.some((w) => (awayEdge === 0 ? frame > Math.round((w.from * 30) / 1000) && frame < Math.round((w.to * 30) / 1000) : (frame * 1000) / 30 > w.from + awayEdge && (frame * 1000) / 30 < w.to - awayEdge)) ||
@@ -1214,7 +1216,7 @@ function totalsContext(c: EngineCheck, primary: TotalsPrimary) {
   // 3.06 s, 2.9 s before its first hit). The six development logs' casts before it never exceed the stacks
   // (scripts/probes/stages/bigents-opening.ts).
   const shieldedUntil = data.enemies[fx.enemy.id]?.openingShield && fx.hits.length ? Math.round((Math.min(...fx.hits.map((h) => h.t)) * 30) / 1000) : null;
-  return { c, primary, logged, matched, onOthers, cappedHit, fixedHit, fixedAgain, fixedPerTarget, end, hp, killKind, kill, absent, unmatched, killing, away, shielded, leaveOuts, isAway, leaving, killFrame, shieldedUntil };
+  return { c, primary, logged, matched, onOthers, cappedHit, fixedHit, fixedAgain, fixedPerTarget, end, hp, killKind, kill, absent, unmatched, killing, away, shielded, leaveOuts, leavesWhiffs, isAway, leaving, killFrame, shieldedUntil };
 }
 
 type TotalsContext = ReturnType<typeof totalsContext>;
@@ -1267,8 +1269,8 @@ function countedLandings(ctx: TotalsContext, whiffs?: ReadonlySet<LandedHit>): T
       uncounted.set(l, "away");
       continue;
     }
-    // A per-hit leave-out (TotalsLeaveOut.perHit): a whiff the first decision found (whiffsLeftOut, fightTotals).
-    const leave = !m && !capped ? leaveOuts.find((w) => (w.perHit ? w.reason === "whiff" && whiffs?.has(l) : l.frame >= w.from && l.frame <= w.to)) : undefined;
+    // A span's leave-out first, then a whiff the first decision found (whiffsLeftOut, fightTotals).
+    const leave = !m && !capped ? (leaveOuts.find((w) => l.frame >= w.from && l.frame <= w.to) ?? (whiffs?.has(l) ? { reason: "whiff" } : undefined)) : undefined;
     if (leave) {
       const tally = leftOut.get(leave.reason) ?? { reason: leave.reason, landings: 0, damage: 0 };
       leftOut.set(leave.reason, tally);
@@ -1493,23 +1495,18 @@ export interface TotalsLeaveOut {
   readonly reason: string;
   readonly from: number;
   readonly to: number;
-  /**
-   * A leave-out of single landings, not of a stretch (round 49: totals-whiffs `left-out`, onesided.ts whiffsLeftOut,
-   * reason `whiff`): fightTotals picks its landings from the replay-only rows; `from` > `to`, no frame of its own.
-   */
-  readonly perHit?: true;
 }
 
 /**
- * The run's damage-only leave-outs (TotalsLeaveOut), one producer per reading: fight-opening `damage` (the frames before
- * the log's first hit, as `absent` but the replay's enemy there) and totals-whiffs `left-out` (per hit: the replay-only
- * landings whose own effects the log lacks, onesided.ts whiffsLeftOut). A later producer (a cast tail) adds its own
- * reason here; fightTotals is the one consumer.
+ * The run's damage-only leave-outs of a span (TotalsLeaveOut), one producer per reading: fight-opening `damage` (the
+ * frames before the log's first hit, as `absent` but the replay's enemy there). A later span producer adds its own
+ * reason here; fightTotals is the one consumer. A leave-out of single landings is a set countedLandings takes
+ * (totals-whiffs `left-out`: the replay-only landings whose own effects the log lacks, onesided.ts whiffsLeftOut; until
+ * round 50 a TotalsLeaveOut with `perHit` and an empty span, the round-49-missed-hits report point 2).
  */
 export function totalsLeaveOuts(fx: Pick<LogFixture, "hits">, assume: Readonly<Record<string, string>> | undefined): TotalsLeaveOut[] {
   const opening = readingOf(assume, "fight-opening") === "damage" ? openingSpan(fx) : null;
-  const whiffs = readingOf(assume, "totals-whiffs") === "left-out";
-  return [...(opening ? [{ reason: "opening", ...opening }] : []), ...(whiffs ? [{ reason: "whiff", from: 0, to: -1, perHit: true as const }] : [])];
+  return opening ? [{ reason: "opening", ...opening }] : [];
 }
 
 /** Whether a reading of engine assumption enemy-away leaves the away stretches' landings out of the totals. */

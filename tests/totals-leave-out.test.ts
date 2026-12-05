@@ -50,9 +50,9 @@ describe("the totals' whiff leave-out", () => {
   const OP = "chr_0027_tangtang";
   const fx = syntheticFixture([logHitOf(OP, 4150, "x", 100)], [plainBuild(OP)], { enemy: "e", level: 1 });
 
-  it("is a per-hit leave-out of totals-whiffs `left-out` (the default), none under `counted`", () => {
+  it("is a set of landings, never a span (round 50, the round-49-missed-hits report point 2: no empty span stands for it)", () => {
     expect(totalsLeaveOuts(fx, { "totals-whiffs": "counted" })).toEqual([]);
-    expect(totalsLeaveOuts(fx, {})).toEqual([{ reason: "whiff", from: 0, to: -1, perHit: true }]);
+    expect(totalsLeaveOuts(fx, {})).toEqual([]);
   });
 
   const landing = (frame: number) => ({ frame, operator: OP, skillId: "s", hitId: "h", exact: 1000 }) as unknown as LandedHit;
