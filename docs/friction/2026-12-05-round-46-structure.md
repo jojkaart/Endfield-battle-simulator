@@ -40,7 +40,23 @@ versions, `beside: true`, and the cooldowns' setter; branch of worktree agent-ad
 - **Files:** packages/logs/src/replayrun.ts (cooldownEarly, EarlyCast), packages/logs/src/decisionsview.ts.
 - **Why it helps:** a COOLDOWN line's numbers add up; the fallback goes.
 
-## 3. A foreground `zmdlogs decisions --all` sat two minutes in the lock's queue
+## 3. A worktree's added data glob is pruned by the main checkout's next fetch
+
+- **What happened:** the level-script point adds `LevelScriptData: ["dung02_bdg007/*"]` to tables.json. A
+  worktree's fetch-data never touches the main checkout's data/, so I added `fetch-data --union` (main's and the
+  worktree's lists into main's data/ and pins). Hours later tests/level-script.test.ts failed ("not fetched"): the
+  session-start hook after a context summary had run the main checkout's plain fetch-data, whose `sparse-checkout
+  set` with main's tables.json dropped the four files. A second `--union` (local blobs, no network) put them back.
+- **Cause:** the main checkout's data/ is shared by every worktree, but its sparse paths follow main's tables.json
+  alone; any plain fetch there (a hook, another agent) undoes a worktree's union until the branch merges.
+- **Suggestion:** fetch-data's plain run in the main checkout keeps the sparse paths of every live worktree's
+  tables.json (`git worktree list`, each one's packages/data/tables.json read through tablesUnion), so a union
+  survives until its worktree is removed; or it only ever adds paths and `--prune` removes.
+- **Files:** scripts/fetch-data.ts, tests/fetch-data.test.ts.
+- **Why it helps:** a data glob's tests stay green between its commit and its merge; a hook can't silently fail a
+  premerge.
+
+## 4. A foreground `zmdlogs decisions --all` sat two minutes in the lock's queue
 
 - **What happened:** to check the new COOLDOWN wording I ran `zmdlogs decisions --all --kind COOLDOWN` in the
   foreground; it waited behind my own identity run in the test lock (viewlock.ts) and the Bash call timed out
