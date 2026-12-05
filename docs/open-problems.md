@@ -108,6 +108,12 @@ Round 45 (base 19e74c0, docs/journal/2026-12-04-17-round-45-operator-bias-the-tw
 of a landing key on several targets, which saw none of the real twins (every part of a landing counted again carries
 the landing's own target) and left out distinct landings sharing a key (9c6e 51.23 s, Arcane's attack4 projectiles on
 targets 3 and 4); the several-targets group's mean −0.51 → −0.95%, mean |bias| 1.88 → 1.49%, beyond ±2% 10 → 8.
+Round 49 (base 742795d, docs/journal/2026-12-05-10-round-49-statuses-and-stacks-the-vulnerable-count-right-last.md):
+the hold-outs' aggregate stays **+1.17% (mean |bias| 2.06%, 21 of 116 beyond ±2%)** against development's +0.01%
+(0.92%, 29 of 260). Neither the kept change (Last Rite's combo energy after the frame's hits) nor the two held-back
+diffs (Rossi's perfect path before the ring: development +0.01 → +0.00%; a finisher as control evidence) moved the
+hold-outs' bias. `burst-stops` `ultimates` moved it the wrong way (+1.17 → +1.20%). What the gap is made of stays
+unread: it is one aggregate by rule, and no development kind of the round explains a one-way +1%.
 
 - **Fixed: Arcane's burst-made weapon debuffs missed the bursting hit** (her status kind −2.19%, pooled −2.09%; her
   battle kind pooled −2.16%) — the journal entry: wpn_funnel_0008's (Detonation Unit), wpn_funnel_0016's WILL
@@ -882,6 +888,41 @@ log|replay` and `groups --operator Arcane --runs` (1197 non-plain hits in 289 ru
    stack before her 4.28 s battle skill that the replay lacks (Kay's 3.28 s combo is a forced burst, no stack in the
    data: buff_common_natural_natural_triggered has no SpellInfliction).
 5. **Her INT lasers** (a7a7 50.01, 00ae 68.82, d7fb 21.62 s, 8915, c627): unchanged, "Log-only landings" below.
+6. **Round 49: her one-sided landings by kind** (base 742795d, `zmdlogs totals --all --json`, her rows outside the
+   several-targets fights; shares of her own total). They are 5.4% of her total over 71 fights. Nearly all are
+   timing pairs: a replay-only landing beside a log-only one of the same key and value. Only two cases are a rule of
+   hers, and neither is a status or a trigger value.
+   - **Cluster Strike lasers** (trigger hits; replay +4.1%, log −5.5%). In 19 of 23 fights the counts pair at shifted
+     times (`zmdlogs followups <fixture> --operator Arcane`). They are world-clock lasers against stops placed
+     elsewhere: 7910's second strike at 42.07 s lands at 44.92 / 47.78 s in the log, held by stops the placement puts
+     at 44.27 and 45.07 s. 2ffa's lasers 2–4 come after a chain of four ultimates the placement starts 3.4 s after the
+     first laser. Placement and holds, left.
+     **b6aa 46.63 s and c627 61.56 s: a teammate's finisher.** The game fired her Finisher-path strike (the lasers
+     come 0.36–0.42 s after Si's and Tangtang's power attacks) inside a Stagger. There the control spans still had
+     Xaihi and Arcane controlled (their last basic hit with Stagger came before it). A finisher is the controlled
+     operator's: 99 development finishers, none within 2 s of another operator's
+     (scripts/probes/arcane/finisher-control.ts). Reading it as control evidence pairs all 8 lasers: development and
+     earlier 2 better, hold-outs 3 better, 0 worse. It is held back for the lead
+     (docs/tried/2026-12-05-control-finisher-held-back.diff: castassembly.ts).
+     c77c 116.20 s: the replay's strike comes from Typhoeus's floating attack 5, which the log doesn't have (a
+     replay-only Final Strike, placement), so its second strike ends the array before the log's 125.52 s finisher.
+   - **Natural-end explosions** (replay +3.9%, log −2.6%). The log's explosion comes 0.35–0.65 s after the seal's
+     logged tick in 142 of 162 explosions (14 frames). 14 come 0.9–1.7 s after, 9 of them the fight's first
+     (e30b, 7910, 2ffa, 5082, ad7f, 9555, 4a64, c28e, e2db). The log shows a team-wide gap there: 5082
+     17.52–18.49 s, no hit while Arcane's chain pauses 1.1 s. It looks like a hidden hold, not the seal's duration:
+     most later explosions in the same fights pair. Holds, left.
+   - **INT lasers** (00ae 66.2 s, a7a7 48 s, c77c 126 s): the same lasers held by a stop the replay places after them
+     (00ae: the final laser logged 2 s after the first four).
+   - **Bursts:** 2495 (round 31's item 3, Tower 24). 9a80 30.50 s against the log's 35.05 s: her 24.97 s touch shares
+     its ms with her battle skill's Corrosion. Under `window-reaction` `press` it gives Cryo, the consumed element,
+     and her 29.10 s ultimate adds a second Cryo (a burst the game hasn't). Test 33 territory. d469 21.32 s: her
+     touch's Cryo burst lands at the end of Xaihi's ultimate stop in the log, after her own ultimate's stop in the
+     replay (23.33 s). `burst-stops` `ultimates` fits it but measures worse over every log (development 4 better, 7
+     worse; hold-outs 1 better, 1 worse, 3 mixed; hold-out bias +1.17 → +1.20%). `others`: development 2 better, 5
+     worse, hold-outs 2 worse. Both dropped, `all` kept.
+   - **Ruled out:** a status count or a trigger value of hers behind any of these. Every listed Vulnerable count
+     agrees but two (Gilberta's fields, "Operator bias" above). Her explosions' and lasers' values pair wherever their
+     times do.
 
 ## Typhoeus: her mismatches and "as other kit hit" matches ranked by cause (2026-12-01)
 
