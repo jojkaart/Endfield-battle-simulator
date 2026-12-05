@@ -12,7 +12,7 @@
 //   ids     only these development logs (default: every one whose team has Gilberta)
 //
 // Round 49: 35 fields over 21 fights, 33 agree; 4a64 65.55 s (the replay one stack over: Rossi's 57.55 s sequence 2
-// placed on its perfect path before the ring, docs/tried/2026-12-05-rossi-perfect-before-ring-held-back.diff) and
+// placed perfect before the ring; logcasts.ts skipNeeds places it late since round 49's held-back fixes) and
 // 9847 126.09 s (the replay's stacks from 101.43 s expired just before: 0.73 s of world time no hold explains).
 // Replays each log (about 10 s): run it under the lock for many, `node scripts/with-lock.ts --name vreads --kind
 // single node scripts/probes/statuses/vulnerable-reads.ts`. Ends with `EFSIM-DONE vulnerable-reads pass`.

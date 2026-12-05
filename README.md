@@ -51,9 +51,9 @@ compared with the engine's.
 | … kit fights | 52 | 96.8% | 1.0% | 51 |
 | … stage fights | 42 | 94.3% | 0.9% | 42 |
 | … several enemies under one id | 6 | 92.9% | 3.5% | 4 |
-| Hold-out (only ever measured) | 29 | 88.3% | 3.5% | 25 |
-| … kit fights | 15 | 95.3% | 1.5% | 14 |
-| … stage fights | 14 | 83.6% | 5.6% | 11 |
+| Hold-out (only ever measured) | 29 | 88.4% | 3.5% | 25 |
+| … kit fights | 15 | 95.4% | 1.5% | 14 |
+| … stage fights | 14 | 83.7% | 5.6% | 11 |
 
 - **Hold-outs:** these logs are never debugged, so their row is the honest
   estimate.

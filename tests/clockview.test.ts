@@ -81,7 +81,9 @@ describe("kit buff keys by an owner's name (round 17, the away-statuses report p
 describe("zmdlogs clock --by-damage", () => {
   it("reads Rossi's combo crit buff in 9a80 on to 24.99 s and off from 25.37 s, past the replay's end", () => {
     const text = damageClockView(data, devFixtures({ ids: ["9a80"] }), "chr_0028_wulfa:combo_crit", { verbose: true });
-    expect(text).toMatch(/^ +6\.83–[\d.]+: last on 24\.99, first off 25\.37, late \+[\d.]+, early \+[\d.]+ \(\d+ on, \d+ off\)$/m);
+    // From 7.30 s: the 7.81 s sequence 2's late path (logcasts.ts skipNeeds, round 49: its perfect start 6.84 s came
+    // before sequence 1's ring).
+    expect(text).toMatch(/^ +7\.30–[\d.]+: last on 24\.99, first off 25\.37, late \+[\d.]+, early \+[\d.]+ \(\d+ on, \d+ off\)$/m);
     expect(text).toMatch(/^ {6}24\.99 \S+ logged \d+: with it \d+, without \d+ → on$/m);
   });
 });

@@ -7,8 +7,8 @@
 //
 // Round 49 at e724d86: 99 finishers, 3 by an operator the spans call a teammate (7910 63.33 s, b6aa 46.53 s, c627
 // 61.26 s: each inside a Stagger, after the spans' last basic hit with Stagger), 0 pairs. In b6aa and c627 Arcane's
-// Cluster Strike lasers (Finisher path, controlled only) follow the finisher by 0.36–0.42 s: the held-back
-// docs/tried/2026-12-05-control-finisher-held-back.diff reads a finisher as control evidence. Ends with
+// Cluster Strike lasers (Finisher path, controlled only) follow the finisher by 0.36–0.42 s: castassembly.ts
+// controlSwaps reads a finisher as control evidence since round 49's held-back fixes. Ends with
 // `EFSIM-DONE finisher-control pass`.
 
 import { loadGameData } from "@efsim/data";
