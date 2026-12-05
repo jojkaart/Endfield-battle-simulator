@@ -14,6 +14,7 @@ import type { TimelineContext, TimelineState } from "./state.ts";
 import { SP } from "./rules.ts";
 import { attrTotal, enemyAttr, maxPoise, panelAt, skillCosts, skillGroup } from "./context.ts";
 import { engineReading } from "../assumptions.ts";
+import { EngineError } from "../errors.ts";
 
 /** SP at a later frame, with regeneration (whole frames, no fractions lost): from the state's frame, after its pause, outside its stops. */
 export function spAt(state: TimelineState, frame: number): number {
@@ -224,6 +225,27 @@ export function gainEnergy(ctx: TimelineContext, st: TimelineState, operator: st
   const own = st.energyGained[operator] ?? {};
   const next = { ...st, energy: { ...st.energy, [operator]: Math.min(cap, now + amount * efficiency) }, energyGained: { ...st.energyGained, [operator]: { ...own, [source]: (own[source] ?? 0) + amount * efficiency } } };
   return lost > 0 ? { ...next, energyOverflow: { ...st.energyOverflow, [operator]: (st.energyOverflow[operator] ?? 0) + lost } } : next;
+}
+
+/** The energyGained source of a revival's refill (reviveTeam), for the views. */
+export const REVIVAL_SOURCE = "revival";
+
+/**
+ * A boss's revival (an enemy action `revival`: EnemyData.revival, round 45): every operator's ultimate energy to its
+ * full bar, as at the start of a boss-rush fight (GameData.stageEnergy). The boss's life's end sends the level a signal
+ * (the Si boss's `bossturn`); what the level does with it isn't in the export (its LevelScriptData isn't fetched): the
+ * logs show it (pending/zmdlogs-3f78ceb15bc3.json and 4a64e58e75ad.json, one team: all four press their ultimates
+ * 9–16 s after the boss comes back, at 12–58% of the cost short of the gain since their previous presses). Counted as
+ * a gain of source `revival`, past any block and unscaled: what the level gives isn't a skill's grant.
+ */
+export function reviveTeam(ctx: TimelineContext, st: TimelineState, frame: number): TimelineState {
+  if (!ctx.enemy.revival) throw new EngineError(`${ctx.enemy.id} has no revival (EnemyData.revival): an enemy action \`revival\` needs one`);
+  let out = st;
+  for (const b of ctx.scenario.team) {
+    const missing = maxEnergy(ctx, b.operator) - (out.energy[b.operator] ?? 0);
+    if (missing > 0) out = gainEnergy(ctx, out, b.operator, missing, frame, { ignoreEfficiency: true, ignoreBlock: true, source: REVIVAL_SOURCE });
+  }
+  return out;
 }
 
 /**

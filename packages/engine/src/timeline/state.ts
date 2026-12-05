@@ -184,9 +184,11 @@ export interface EnemyActionSpec {
    * bar refills and a Stagger ends (refillPoise: a boss's own move, e.g. Rhodagn's 29.5 s into 4e5e1390085e, 33.2 s
    * into 7e19489ae503; what sets it off isn't in the data); `enrage`: it casts its enrage skill (EnemyData.enrage:
    * Hard 18's Skydrummer, stagerules.ts enrageModifiers), which its AI times (not in the data). A scenario with an
-   * `enrage` holds the calm shield from the fight's start.
+   * `enrage` holds the calm shield from the fight's start. `revival`: a boss's life ends and the level gives every
+   * operator a full ultimate bar (EnemyData.revival: the Si boss; resources.ts reviveTeam), when the team's damage
+   * reaches its Max HP (the scenario says when; the log check's replay where the log's enemy goes away then).
    */
-  readonly kind: "attack" | "charge" | "recover" | "enrage";
+  readonly kind: "attack" | "charge" | "recover" | "enrage" | "revival";
   readonly at?: readonly number[];
   readonly every?: number;
   readonly from?: number;

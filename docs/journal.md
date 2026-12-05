@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 287 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 288 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -53,6 +53,54 @@ Initial Stroke's window), so tests/views.test.ts reads the gate words from b7b3'
 **Dead ends.** Rossi's 6a02 combo-2 pair (slack 0.27 s) looked like counter-evidence to startCdFrame until the view
 showed its ready frame set by a later cast. A `beside` of `{"buffActive": "inksoul"}` left f4d7's forced Final Stroke
 on its timeline.
+
+## 2026-12-04: Round 45 resources: the Si boss's revival and a boss rush's full start bar
+
+**Goal.** Round 45, agent "resources" (base 19e74c0, beside the time-gates and operator-bias agents): why every
+operator of 3f78 and 4a64 is short after the Si boss's ~21 s gap while the other seven Si fights aren't; and the
+start bar (132 of 327 first ultimates short; Tower 19's "Operators enter battle with max Ultimate Energy" unread).
+
+**Done.**
+- **The Si boss's revival** (EnemyData.revival; packages/data stageRules.ts `loadRevivals`): its passive
+  eny_0134_jsspsi_passive_phase_ctrl has a CheckHp ≤ 1 (literal, not a ratio) and one SendBattleSignalToLevel
+  `bossturn`; the boss comes back at full HP about 20 s later. The level's answer (Json/LevelScriptData/dung02_bdg007/*)
+  isn't fetched; the logs show every operator's bar full by the return. Engine resources.ts `reviveTeam` fills every
+  bar (source `revival`, past blocks and efficiency); a simulation casts it with an enemy action `revival`
+  (advance.ts enemyAct; an enemy without one refuses it). The log check's replay grants it as a ReplayEventStep
+  (replaysteps.ts) at the frame before the boss's first hit after the away stretch where its damage reaches its Max
+  HP (packages/logs revivals.ts `fixtureRevivals`, the first such stretch only: d774's and de6a's second is the death).
+  Why the other seven weren't short: their first lives ended 54–135 s in with the bars full, the ultimates held
+  through the stretch; 3f78's and 4a64's ended at 22.7 and 29.2 s, the bars just spent.
+- **The start bar** (GameData.stageEnergy; tables/enemies.ts `loadStageEnergy`; packages/logs stage.ts
+  `fixtureStartEnergy` → the replay scenario's `startEnergy`): full on every boss-rush stage (dungeonCategory
+  `dungeon_bossrush`, no field says so: 98 of 103 first ultimates short at a start at 0, 16 under 5% of the cost) and
+  Tower 19's three (the text; 15 of 16 short); 0 elsewhere (21 of 208 short, by under a third but Tower 24's two
+  Endministrators). `efsim gamedata enemy` prints both ("modelled").
+- **A guard the start bar exposed** (replayrun.ts `inferredPress`, one function, committed alone with a note): verified
+  dbae (a mini boss rush, its stage inferred) went plain 68 → 45: its Liino's 2.95 s press, skipped at base for want
+  of energy, was now inferred from the listing beside her 5.70 s placed ultimate, which gives the 5.89 s atkup run
+  itself. The inference now refuses a press whose evidence a placed cast of its skill (same operator) starting before
+  the evidence hit explains. tests/stage-energy.test.ts pins it (fails at its parent).
+
+**Numbers.** `zmdlogs resources --all` (100 development fights): first ultimates short 132 by 9492 energy → 19 by
+268; later 13 by 475 → 6 by 226 (3f78 and 4a64 to 0); SP unchanged (17 TOPUP casts, 290 SP). Measure (194c7a7
+against 19e74c0): no log's verdicts moved in any group; energy short development 7 logs / 13 casts / 474 → 5 / 6 /
+225, hold-outs 3 / 6 / 300 unchanged; the first measure without the guard had dbae mixed (plain 68 → 45). team-ab:
+every team's own fight the same (its scenarios name no stage or revival). smoke: one 60 s timeout under load 9.8
+(kit-liino-log 9090), passing alone.
+
+**Decisions.**
+- The replay's revival is a log event, not an enemy action: an enemy action runs on the enemy's clock, which the
+  team's stops hold (it fired ~10 s late in 3f78). At the boss's return, not the life's end: 4a64's Arcane's
+  Gloompurger Array ends inside the stretch and clears her bar (array_end), emptying a refill given earlier.
+- The boss-rush start is by category, from the logs (no text says it), Tower 19's by its text; a stage of neither
+  starts at 0. The view's "later ultimate" rule (a first press's bar unknown) stays as it was: buffreplay.ts isn't
+  this round's.
+
+**Open.** The SP at the return (3f78's 2 TOPUPs, 20 SP; the other eight lack none): in-game test 122, the level
+script. f00d's Laevatain (189 of 300): the replay's Twilight ends at 89.10 s, her first plain cast is at 88.03 s, so
+her 89.83 s extra hit's 116 energy is blocked: a Twilight-hold question (this window too long, the seven of test 21
+too short). fc63's Gilberta (74 of 90) small, no mechanism found; Wulfgard's 1.18 needs logs.
 
 ## 2026-12-04: Round 45 operator bias: the twin mark, 04d4's promotions, the Swordmancer's order, Ember's layers
 
@@ -433,33 +481,3 @@ and e2db's loss is the assignment's third target (T1 350,773 with no kill, then 
 
 **Dead ends.** e2db/aff7 `fromStart` (above). Chen's f574 hits ×0.94 from 39.9 s: the replay holds Slashing Edge and
 Æthertech layers the listing doesn't show; `clock --by-damage` decides no end (open-problems).
-
-## 2026-12-04: Round 41: Si's record (e82d's final, the combo excess by cast kind)
-
-Goal (round 41 brief, Si's record agent): e82d's −8.7% (Si's combo final at 9.12 s, 941,872 counted against
-1,135,323), every other Si recorded burst for one rule, and the combo's "operators' excess" hold split by the delayed
-cast's kind.
-
-Done, all findings, no engine change kept:
-
-- **e82d's final is no recorded burst** (the brief's premise): a fallback with its crit unknown, counted at the
-  expected crit; crit and no Arcane Doubles fits the logged value to 0.002%. The recorded burst is the capped 11.11 s
-  killing blow. Ruled out: a second touch inside a seal ending the second Doubles (cb92 125.41 s keeps it), Si's
-  Initial Stroke pulling the Inksoul with or without a second seal (`scripts/probes/kits/si-press-doubles.ts`: 123
-  press-run pairs over 36 logs keep the Doubles past the pull). Open-problems' e82d paragraph has what is still
-  possible (e82d alone: the first seal 0.89 s old, the second combo pressed in Si's combo event's ms).
-- **Every Si recorded burst** (`zmdlogs record`, 88 bursts): the log's own record fits within 0.2% for 76; the rest are
-  the log's window (458b, a7a7, f4d7, 8915, 9c0b, 6339's two slugs) or no logged applier. A counted burst's error is
-  its window's landings' errors × the rate, except 8056's 74.80 s (−37%): Artful Intent ran out 0.46 s before the log's
-  end, its record missing Si's combo final. The next step is a hidden-hold bound from that logged end (not tried: one
-  burst, 0.3% of the fight, every hidden hold moves).
-- **The combo excess by cast kind** (`scripts/probes/combo-hold/edges.ts --by-kind`): every kind runs late after a
-  combo's end (within 0.8 s, median basic 235 ms, battle 236, combo 274, trigger 215; ultimate 40 over six casts,
-  undecided), controlled or not; so no per-kind rule and no re-measure of the held-back batched-combo-starts diff.
-- **dbae's Xaihi Amp 1.32 s late**: her ultimate read at its stop's end where a press at the event would stop the world
-  over others' logged hits (ultimateevent.ts). Measured and dropped: no group moved, dbae mixed (heldStart then moves
-  Liino's stop through Xaihi's), f00d mixed, 458b worse (docs/tried/2026-12-04-ultimate-event-press-over-hit.diff).
-
-Problems: the test lock's queue cost about 55 min per locked job (a scratch survey, a measure and a view sweep each
-waited behind another agent's flip-batches probe). A scratch survey matched the burst's logged hit by the
-operator and ms only and took a combo slash at 458b's 131.44 s; `zmdlogs record` was right.

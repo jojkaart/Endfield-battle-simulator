@@ -20,7 +20,8 @@ import { type ReplayedCast, frameOf, keptPrevious } from "./castassembly.ts";
 import { LANDING_NEAR_FRAMES, pairKitLandings } from "./landingpairs.ts";
 import { endedWithTick, loggedTick } from "./holdinputs.ts";
 import { breakHoldStarts } from "./holds.ts";
-import { fixtureStageSp } from "./stage.ts";
+import { fixtureStageSp, fixtureStartEnergy } from "./stage.ts";
+import { fixtureRevivals, revivalEvent } from "./revivals.ts";
 import { fixtureData } from "./fixturedata.ts";
 import { loggedChoices, loggedPickupEvents } from "./choices.ts";
 import { valueFiringEvents } from "./valuefirings.ts";
@@ -366,9 +367,11 @@ interface PressEvidence {
  * not one the kit or the slot reads as another skill); its skill can start then; the first logged hit after its
  * landing comes within INFERRED_PRESS_MS; that hit lists a run of a decided game buff that starts after the hit before
  * the landing; and the replay with the press has an instance of its kit buff applied between the press and that hit,
- * the replay without it none. Null: not made so.
+ * the replay without it none; and no other placed cast of the same operator and skill starts between the press and
+ * that hit (it gives the buff itself: verified dbae's Liino, pressed at 2.95 s and placed at 5.70 s from her landings,
+ * the 5.89 s run hers; made twice once a boss rush's start bar paid the press, round 45). Null: not made so.
  */
-function inferredPress(ctx: TimelineContext, st: TimelineState, c: ReplayedCast, f: number, ev: PressEvidence): { readonly skill: string; readonly why: string } | null {
+function inferredPress(ctx: TimelineContext, st: TimelineState, c: ReplayedCast, f: number, ev: PressEvidence, list: readonly ReplayedCast[]): { readonly skill: string; readonly why: string } | null {
   if (!c.slot || c.leadsTo || c.unseen || c.as || c.shows?.length || c.unlogged) return null;
   const skill = ctx.kits.get(c.operator)?.skills.find((k) => k.skillId === c.skillId);
   const first = Math.min(...(skill?.hits ?? []).flatMap((h) => loggedFrames(h) ?? []));
@@ -384,6 +387,7 @@ function inferredPress(ctx: TimelineContext, st: TimelineState, c: ReplayedCast,
   const candidates = ev.kitIds.filter((k) => fresh.has(k.g));
   if (!candidates.length) return null;
   const to = frameOf(next.t);
+  if (list.some((o) => o !== c && o.operator === c.operator && o.skillId === c.skillId && frameOf(o.start) >= f && frameOf(o.start) <= to)) return null;
   const withIt = advance(ctx, replayCast(ctx, st, c.operator, c.skillId, f, { keepPrevious: true }), to);
   const without = advance(ctx, st, to);
   const gave = (x: TimelineState, k: { owner: string; id: string }) => x.buffs.some((b) => b.owner === k.owner && b.id === k.id && b.appliedAt >= f && b.appliedAt <= to);
@@ -1109,7 +1113,7 @@ export function makeCast(ctx: TimelineContext, st0: TimelineState, c: ReplayedCa
   if (c.expires) return { st: expiredAt(st, c, f), skillId: null, pre, windowCount, why: "not a cast: the log's end of its buff (ReplayedCast.expires)" };
   let chosen: { readonly skill: string | null; readonly why?: string; readonly rule?: MadeRule } = c.unlogged ? { skill: unloggedStep(ctx, st, c.operator, f), why: "no basic-attack step the kit allows then (a cast that hits nothing)" } : replayedSkill(ctx, st, c, f);
   // A hitless press the log's listing shows (engine assumption hitless-presses `inferred`).
-  const inferred = chosen.skill === null && ev ? inferredPress(ctx, st, c, f, ev) : null;
+  const inferred = chosen.skill === null && ev ? inferredPress(ctx, st, c, f, ev, list) : null;
   if (inferred) chosen = inferred;
   const skillId = chosen.skill;
   if (skillId === null) return { st, skillId, pre, windowCount, ...(chosen.why !== undefined ? { why: chosen.why } : {}) };
@@ -1280,6 +1284,8 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
     ...(opts.probe?.orderAt ? { orderAt: opts.probe.orderAt } : {}),
     // The stage's own team SP (stage.ts fixtureStageSp: the Glaiver File's 700 start and max, gains halved).
     ...((sp) => (sp ? { stageSp: sp } : {}))(fixtureStageSp(data, fx)),
+    // The stage's ultimate energy at the start (stage.ts fixtureStartEnergy: full on the boss-rush stages and Tower 19).
+    ...((energy) => (energy ? { startEnergy: energy } : {}))(fixtureStartEnergy(data, fx)),
     // The chance outcomes the log shows (choices.ts: Purrchena's giftbox items and Prezzies), the rolls drawn as before.
     ...((choices) => (choices.length ? { loggedChoices: choices } : {}))(loggedChoices(data, fx)),
   };
@@ -1311,7 +1317,13 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
   // hit, the latest its count can have reached 0 (enginecheck.ts fightTotals leaves the landings before it out).
   const opening = data.enemies[fx.enemy.id]?.openingShield;
   if (opening && fx.hits.length) shieldSp.push(shieldSpEvent(frameOf(Math.min(...fx.hits.map((h) => h.t))), 0, opening));
-  const events = [...deaths, ...valueFiringEvents(data, fx, opts.assume), ...loggedPickupEvents(data, fx), ...shieldSp];
+  // A boss's revival (revivals.ts fixtureRevivals: the Si boss's life's end): the level's full ultimate bars (engine
+  // resources.ts reviveTeam) by the boss's return, the frame before its first logged hit after the stretch, at the
+  // log's frame (an enemy action of the scenario's would run on the enemy's clock, which the stops before it hold
+  // again). Not at the life's end: 4a64's Arcane's Gloompurger Array runs out inside the stretch (46.17 s) and empties
+  // her bar (RefrainObtainUsp clearUspOnEnd), and her press at 62.03 s is 49.5 short without a full bar after it.
+  const revivals = fixtureRevivals(data, fx).map((r) => revivalEvent(frameOf(r.back) - 1));
+  const events = [...deaths, ...valueFiringEvents(data, fx, opts.assume), ...loggedPickupEvents(data, fx), ...shieldSp, ...revivals];
   const steps = replaySteps(input.stagger, pass.worldHolds, list, sampleFrames, breaks.filter((b) => b.from !== b.at).map((b) => b.from), events, pauses);
   const checkpoints: TimelineState[] = [st];
   const made: Made[] = [];

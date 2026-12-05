@@ -44,6 +44,18 @@ export function fixtureStageSp(data: GameData, fx: Pick<LogFixture, "enemy" | "p
   return stage !== undefined ? data.stageSp?.[stage] : undefined;
 }
 
+/**
+ * The team's ultimate energy at the fight's start on its stage (GameData.stageEnergy, round 45: full on the boss-rush
+ * stages and Tower 19), as TimelineScenario.startEnergy for every operator of the team, or undefined (0, the
+ * ordinary start).
+ */
+export function fixtureStartEnergy(data: GameData, fx: Pick<LogFixture, "enemy" | "provenance" | "stage" | "team">): Readonly<Record<string, "full">> | undefined {
+  data = fixtureData(data, fx);
+  const stage = fixtureStage(data, fx);
+  const own = stage !== undefined ? data.stageEnergy?.[stage] : undefined;
+  return own?.start === "full" ? Object.fromEntries(fx.team.map((b) => [b.operator, "full" as const])) : undefined;
+}
+
 /** A logged hit (its ms and Stagger bar), or a moment of the replay (ms), for the stage's factor there (stageFactorAt). */
 export type StageMoment = number | Pick<LogHit, "t" | "poise">;
 

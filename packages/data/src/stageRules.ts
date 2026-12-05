@@ -10,7 +10,7 @@
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Attr, ELEMENTS, FPS, Slot, type ArtsElement, type EnemyBreakPhase, type EnemyEnrage, type EnemyStatusRules, type Element, type SkillType, type SpKind, type StageTeamBuff } from "@efsim/engine/core";
+import { Attr, ELEMENTS, FPS, Slot, type ArtsElement, type EnemyBreakPhase, type EnemyEnrage, type EnemyRevival, type EnemyStatusRules, type Element, type SkillType, type SpKind, type StageTeamBuff } from "@efsim/engine/core";
 import { DataError } from "./errors.ts";
 import { DECORATE_BITS } from "./skillCompile.ts";
 import { isNodeType, nodeType } from "./nodeType.ts";
@@ -239,6 +239,7 @@ export function stageRulesNotRead(source: SourceName, aliases: Readonly<Record<s
     ["loadStageTeamBuffs", loadStageTeamBuffs(source, aliases), teamEnemies],
     ["loadOpeningShields", loadOpeningShields(source, aliases), own],
     ["loadEnrageShields", loadEnrageShields(source, aliases), own],
+    ["loadRevivals", loadRevivals(source, aliases), own],
   ];
   return loads.flatMap(([loader, load, enemies]) => Object.entries(load.notRead).map(([id, why]) => ({ loader, id, enemies: enemies(id), why })));
 }
@@ -856,4 +857,60 @@ export function loadEnrageShields(source: SourceName, aliases: Readonly<Record<s
       };
     }
   });
+}
+
+/** abilityEvent 12: the holder takes damage (the Si boss's phase listeners). */
+const DAMAGE_TAKEN_EVENT = 12;
+/** CheckHp's compare: 1 is ≤. */
+const HP_AT_MOST = 1;
+
+/**
+ * A boss's life's end the level answers (engine EnemyData.revival; round 45, the Si boss: SkillData
+ * eny_0134_jsspsi_passive_phase_ctrl, fetched in 7d8aeff). Among an enemy's own skills (`<template>_*`), a passive
+ * whose damage-taken listener (abilityEvent 12) checks its HP at most 1 (CheckHp compare 1, not a ratio: the skill's
+ * buff buff_eny_0134_jsspsi_undead keeps it alive there) and sends the level a signal (SendBattleSignalToLevel
+ * `bossturn`; the boss's buff_eny_0134_jsspsi_bossturn heals it to full and ends the undead buff). What the level does
+ * with the signal is in its LevelScriptData (dung02_bdg007, not fetched); the logs show the team's ultimate bars full
+ * again (engine resources.ts reviveTeam). A signal at an HP ratio (Rhodagn's PlayBgm at 10%) isn't a life's end. Two
+ * such skills, or a listener sending two signals, are refused (StageLoad.notRead).
+ */
+export function loadRevivals(source: SourceName, aliases: Readonly<Record<string, EnemyAlias>>): StageLoad<EnemyRevival> {
+  const dir = join(sourceDir("rmxlinux"), "Json", "SkillData");
+  const files = existsSync(dir) ? readdirSync(dir) : [];
+  const found = new Map<string, { skill: string; signal: string }[]>();
+  const of = (template: string): { skill: string; signal: string }[] => {
+    const seen = found.get(template);
+    if (seen) return seen;
+    const out: { skill: string; signal: string }[] = [];
+    for (const file of files) {
+      if (!file.startsWith(`${template}_`) || !file.endsWith(".json")) continue;
+      const text = readFileSync(join(dir, file), "utf8");
+      if (!text.includes("SendBattleSignalToLevel") || !text.includes("CheckHp")) continue;
+      const skillId = file.slice(0, -".json".length);
+      const skill = readSkill(source, skillId);
+      const passive = ((skill?.["actionGroupData"] as Obj | undefined)?.["passiveEventActions"] ?? []) as Obj[];
+      for (const e of passive.filter((x) => x["abilityEvent"] === DAMAGE_TAKEN_EVENT)) {
+        const atFloor = findAll(e, "CheckHp").some((c) => c["isEnable"] !== false && c["compare"] === HP_AT_MOST && c["isRatio"] !== true && literalOf(c["value"]) === 1);
+        if (!atFloor) continue;
+        const signals = findAll(e, "SendBattleSignalToLevel").filter((s) => s["isEnable"] !== false).map((s) => literalString(s["signalId"]));
+        if (signals.length !== 1 || signals[0] === null) throw new DataError(source, `SkillData/${skillId}`, `abilityEvent 12 at HP ≤ 1 sends ${signals.length} signal(s): one is read`);
+        out.push({ skill: skillId, signal: signals[0] as string });
+      }
+    }
+    found.set(template, out);
+    return out;
+  };
+  return readEach<EnemyAlias, EnemyRevival>(byEnemy(aliases), (_, alias, rules) => {
+    const own = of(alias.displayTemplate);
+    if (own.length === 0) return;
+    if (own.length > 1) throw new DataError(source, `SkillData/${own.map((x) => x.skill).join(",")}`, `${alias.id}: ${own.length} life's-end signals, one is read`);
+    rules[alias.id] = own[0] as EnemyRevival;
+  });
+}
+
+/** A text field written as a plain string or as `{ value }` (SendBattleSignalToLevel's signalId), or null. */
+function literalString(v: unknown): string | null {
+  if (typeof v === "string") return v;
+  if (typeof v === "object" && v !== null && typeof (v as Obj)["value"] === "string") return (v as Obj)["value"] as string;
+  return null;
 }

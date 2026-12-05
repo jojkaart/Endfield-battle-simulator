@@ -13,13 +13,17 @@ Round 43 asked whether the engine's SP and ultimate energy allow the casts the p
 more. The measure: `efsim zmdlogs resources <fixture…|--all>`, measure's "Ultimate energy the replay
 lacked" line (the describing `energy short` keys), `scripts/probes/resources/ultimates.ts`. After
 Arcane's fix (Gloompurge Arcana ends at her second ultimate's cast): 13 of 222 later ultimates short
-by 475 energy over the development logs; SP 17 casts / 290 SP, unchanged ("Team SP"). The players'
+by 475 energy over the development logs (round 45, with the Si boss's refill and a stage's start bar: 6 by 226;
+first ultimates 132 short by 9492 → 19 by 268); SP 17 casts / 290 SP, unchanged ("Team SP"). The players'
 presses at 1.00–1.05 of the replay's bar for most operators bound the gains from above. Next:
 
-- the Si boss's revival (dung02_bossrush04_03; 3f78, 4a64 short team-wide after it): fetch
-  `Json/BuffData/buff_eny_0134*` and `Json/SkillData/eny_0134*` and read its revival for an energy grant;
-- the start bar: 132 of 327 first ultimates short, many at 0 in the first seconds; Tower 19's "enter
-  battle with max Ultimate Energy" (text only) unread; a simulation's opening reads both;
+- done in round 45: the Si boss's revival (its passive's `bossturn` at 1 HP; every bar full by its return:
+  EnemyData.revival, a log event in the replay, an enemy action `revival` in a simulation) and the start
+  bar (GameData.stageEnergy: full on the boss-rush stages, from the logs, and Tower 19, by its text);
+- the SP at the Si boss's return (3f78's 20 SP; in-game test 122; Json/LevelScriptData/dung02_bdg007/*
+  not fetched);
+- f00d's Laevatain: the replay's Twilight ≥1.1 s too long there (her 89.83 s extra hit's energy blocked):
+  the Twilight model's question;
 - Wulfgard's least ratio 1.18 over six presses: more logs.
 
 Details: [open-problems.md](open-problems.md) "Resources".
