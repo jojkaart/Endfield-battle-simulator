@@ -27,7 +27,7 @@ Done (docs/open-problems.md "Time gates" item 5):
   whether the button stays lit. A first form ended the buff on the combo's hits: its Barrage Array ticks are hits of
   the combo skill, and the window closed at 1d91 14.43 s.
 - **A press leaves its window open** (engine assumption combo-window-press, default `kept`): 6271's Kay at a 3 s
-  Tower 25 cooldown and c77c's Liino press again inside the window their previous press ran in, and Wulfgard presses
+  Tower 25 cooldown presses again inside the window her previous press ran in, and Wulfgard presses
   twice from one window across a cooldown reset (8056 after Si's ultimate, a7a7; his four P5 presses). The window
   stays open to its end with its count used (1), its source dropped, replaced by the next event; openerAhead treats
   it as shut (a replay function no agent held, one commit). The first form kept the count and source: the hold-outs'
@@ -36,7 +36,10 @@ Done (docs/open-problems.md "Time gates" item 5):
 
 Measured: no verdict, total or bias moved in any group (the presses are placed from the log; the windows feed the
 gates and the simulation). Shut presses development 31 → 12 of 1202, hold-outs 23 → 9 of 566, earlier 45 → 43;
-over the 100 non-hold-out fights 82 → 60, 37 of them 04d4's enemy-hit combos.
+over the 100 non-hold-out fights 82 → 60, 37 of them 04d4's enemy-hit combos. team-ab against 742795d (32 rules
+seeds): Estella-Si-Akekuri-Arcane +2.88% full energy, +0.97% zero (Si's ultimate resets the team's combos, pressed
+again from their windows); Typhoeus-Arcane-Liino-Perlica +0.05% full, −1.58% zero (sd 1,664: max Signs alone, the
+same before the press reading). The zhuangfy-solo example's Empyrean combos moved (+1.1% of their damage).
 
 Left by opener: Ardelia 4 (1cd1's opening, 9c6e several targets), Liino 5 (placement inside her own slow-down),
 1a77's Si (a Heat absorb the replay lacks: Laevatain's Melting Flame one too many, her 60.46 s battle skill shows no

@@ -747,11 +747,11 @@ inside the cooldown, 31 and 18 hits worse).
 
 Round 49 (open-problems "Time gates" item 5): Kay's shut presses in 6271, a Tower 25 fight (the combo rate cuts her
 cooldown to 2.3–3.3 s), come 2–3 s after her previous combo, inside the window that press used (72.57 s: the window
-from 67.60 s, used at 69.50 s; 101.17 s: from 95.37 s, used at 95.50 s); so is c77c's Liino (118.27 s, her cooldown
-3.08 s, inside the window from 109.90 s her 111.67 s press ran in). Wulfgard presses twice from one window across a
-cooldown reset, two combo hits with no trigger between: 8056 29.23 and 30.20 s (Si's ultimate at 28.88 s resets the
-team's combo cooldowns), a7a7 48.14 and 49.92 s. Where a cooldown is longer than the window and nothing resets it
-(most combos) the two readings are the same.
+from 67.60 s, used at 69.50 s; 101.17 s: from 95.37 s, used at 95.50 s). (c77c's Liino at 118.27 s, her cooldown
+3.08 s, is past the end of the window from 109.90 s her 111.67 s press ran in: shut under both.) Wulfgard presses
+twice from one window across a cooldown reset, two combo hits with no trigger between: 8056 29.23 and 30.20 s (Si's
+ultimate at 28.88 s resets the team's combo cooldowns), a7a7 48.14 and 49.92 s. Where a cooldown is longer than the
+window and nothing resets it (most combos) the two readings are the same.
 
 - `used`: the engine's reading from batch 3 to round 49.
 - `kept`: the default since round 49. The window stays open to its end through the press, its count used (a later

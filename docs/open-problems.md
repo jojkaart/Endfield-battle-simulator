@@ -368,7 +368,7 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    0.1–4.8 s after her cooldown, 9.7–14.9 s after the Sign at 8; fc63 35.24 s and 9c6e 26.17 s with no cooldown
    between; [test 124](in-game-tests.md#test-124) asks whether the button stays lit); a press leaves its window open to
    its end, its count used (engine assumption combo-window-press `kept`; 23 → 12: 6271's Kay at the Tower 25 rate,
-   c77c's Liino at a 3.08 s cooldown, Wulfgard twice from one window across a cooldown reset, 8056 29.23 and 30.20 s
+   Wulfgard twice from one window across a cooldown reset, 8056 29.23 and 30.20 s
    after Si's ultimate, a7a7 48.14 and 49.92 s, and his four P5 presses; the first form, the count kept, read worse:
    docs/tried/2026-12-05-combo-window-press-count-kept.diff). **Ruled out:** `ready` for the event triggers (the 6 s
    count from the cooldown's end): of the presses after a kept trigger whose 6 s ran out inside the cooldown, within
@@ -377,7 +377,8 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    closed. **Still possible** (over the 100 non-hold-out fights 82 → 60 shut presses, 37 of them 04d4's enemy-hit
    combos, expected; the 23 others by opener): Ardelia 4 (1cd1 10.33 s: no logged hit before 11.00 s, the fight's opening, log reconstruction; 9c6e ×3, several targets: the assignment's Final Strike
    target); Liino 5 (4360 48.27, 4bfc 124.97 s: the opener 0.86 s after the placed press, 9090 51.83 and 99.93 s:
-   the placement of a combo inside her own slow-down); 1a77's Si 72.50 s, a Heat absorb the replay lacks
+   the placement of a combo inside her own slow-down; c77c 118.27 s, a Tower 25 cooldown of 3.08 s, 2.4 s past the
+   end of the window from 109.90 s her 111.67 s press ran in, no event between); 1a77's Si 72.50 s, a Heat absorb the replay lacks
    (Laevatain's Melting Flame at 4 in the replay from 58.13 s, but her 60.46 s battle skill shows no empowered extra
    hit: one Melting Flame gain too many, and at 3 her 70.58 s Final Strike would absorb the Heat and open Si's
    window; Laevatain's stack nodes, a lead for a later round); cb92's Arcane 124.90 s, a second combo the replay
