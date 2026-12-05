@@ -20,7 +20,7 @@ import { lostFacts, type LostFact } from "./lostfacts.ts";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { secondsText as s, shortSkill } from "./labels.ts";
 import { fixtureData } from "./fixturedata.ts";
-import { cooldownSetters, setterWords } from "./cooldownsview.ts";
+import { comboRateBuffs, cooldownSetters, setterWords } from "./cooldownsview.ts";
 
 
 const msOf = (frames: number) => (frames * 1000) / FPS;
@@ -218,7 +218,11 @@ export function replayDecisions(data: GameData, replay: BuffReplay, fx?: LogFixt
       const steps = moved !== 0 && m.skillId !== null ? cooldownSetters(data, replay, m.cast.operator, m.skillId, e.last?.frame ?? -1, m.frame) : [];
       const setBy = steps.filter((x) => !x.stop).at(-1);
       const after = e.last && m.skillId !== null ? replay.stateAt(e.last.frame + 1)?.readyAt[m.skillId] : undefined;
-      const own = !setBy && e.last && after !== undefined && Math.abs(after - (e.last.frame + e.last.cooldownFrames)) > 1 ? `its last cast's own step: ready at ${s(msOf(after))} right after it, ${s(msOf(after - e.last.frame))} s of the ${s(msOf(e.last.cooldownFrames))} s it set (a trigger's cooldown action at the cast, or its startCdFrame)` : undefined;
+      // Round 47: a cooldown run at a combo rate (6271's and c77c's Kay under Tower 25's layers) names the buffs.
+      const rates = e.last ? comboRateBuffs(replay.stateAt(e.last.frame + 1)?.buffs ?? []) : [];
+      const rateIds = [...new Set(rates.map((x) => x.id))].map((id) => `${rates.filter((x) => x.id === id).length} × ${id}`).join(", ");
+      const why = rates.length ? `at a combo rate: ${rateIds}` : "a trigger's cooldown action at the cast, or its startCdFrame";
+      const own = !setBy && e.last && after !== undefined && Math.abs(after - (e.last.frame + e.last.cooldownFrames)) > 1 ? `its last cast's own step: ready at ${s(msOf(after))} right after it, ${s(msOf(after - e.last.frame))} s of the ${s(msOf(e.last.cooldownFrames))} s it set (${why})` : undefined;
       const atStop = steps.at(-1);
       out.push(cooldownDecision(data, { ...m, early: e }, setBy ? setterWords(data, m.cast.operator, setBy) : (own ?? (atStop && setterWords(data, m.cast.operator, atStop)))));
     }
