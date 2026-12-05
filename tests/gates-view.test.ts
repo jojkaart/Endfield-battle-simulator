@@ -59,4 +59,14 @@ describe("time gates", () => {
     expect(r?.lock?.slack).toBe(-24);
     expect(r?.lock?.words).toMatch(/uncuttable frames to its frame 223/);
   });
+
+  // Round 47 (open-problems "Time gates" item 6): a window whose event has no element source is named by the kit
+  // trigger whose openCombo opened it (replayrecord.ts WindowTrace.fired; gatesview.ts windowOpener), not "?".
+  it("names a combo window's opener by its kit trigger where the event has no source (4d60's Liino)", () => {
+    const { windows } = gateRows(data, "4d60", readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-4d60e7fe92c2.json")), { windows: true });
+    const liino = windows.filter((w) => w.operator === "chr_0035_liino");
+    expect(liino.filter((w) => w.source === "?")).toEqual([]);
+    expect(new Set(liino.map((w) => w.trigger))).toEqual(new Set(["combo_on_reaction", "combo_on_consumed"]));
+    expect(liino.find((w) => w.trigger === "combo_on_consumed")?.source).toBe("trigger combo_on_consumed");
+  });
 });
