@@ -52,8 +52,8 @@ their own group (log reconstruction); the By group rows above are unchanged.
 | Development: kit fights | 36 | 19271 | 88.7% | 96.0% | 2.2% | 0.8% | 36 | 51 |
 | Development: stage fights | 29 | 16443 | 85.5% | 93.3% | 2.9% | 1.0% | 29 | 29 |
 | Hold-out (aggregates only): kit fights | 15 | 6805 | 88.7% | 95.3% | 1.7% | 1.5% | 14 | 20 |
-| Hold-out (aggregates only): stage fights | 14 | 10046 | 67.4% | 83.6% | 13.5% | 5.7% | 11 | 47 |
-| Earlier pending: kit fights | 12 | 7238 | 89.6% | 98.7% | 1.0% | 1.7% | 11 | 31 |
+| Hold-out (aggregates only): stage fights | 14 | 10046 | 67.4% | 83.6% | 13.5% | 5.6% | 11 | 47 |
+| Earlier pending: kit fights | 12 | 7238 | 89.6% | 98.7% | 1.0% | 1.6% | 11 | 31 |
 | Earlier pending: stage fights | 11 | 4498 | 88.6% | 97.7% | 2.3% | 0.6% | 11 | 13 |
 | All but the hold-outs and several targets: kit fights | 52 | 27077 | 88.7% | 96.8% | 1.9% | 1.0% | 51 | 83 |
 | All but the hold-outs and several targets: stage fights | 42 | 21177 | 86.2% | 94.3% | 2.7% | 0.9% | 42 | 42 |
