@@ -15,22 +15,33 @@ const data = loadGameData();
  * and operator, under the reading that leaves it out. fight-opening `damage` isn't a default reading:
  * tests/totals-leave-out.test.ts runs its 9d9b example.
  */
-const EXAMPLES: Record<string, { readonly fixture: string; readonly t: number; readonly operator: string; readonly assume: Readonly<Record<string, string>> }> = {
-  // Tangtang's first battle-skill shot in c627 (4.70 s): the log's bar takes no step for it, the cast's later shots logged.
-  whiff: { fixture: "c627", t: 4700, operator: "chr_0027_tangtang", assume: { "totals-whiffs": "left-out" } },
+const EXAMPLES: Record<string, { readonly fixture: string; readonly t: number; readonly operator: string; readonly assume: Readonly<Record<string, string>>; readonly counted: Readonly<Record<string, string>>; readonly rows: number }> = {
+  // Tangtang's first battle-skill shot in c627 (4.70 s): the log's bar takes no step for it, the cast's later shots
+  // logged (a channel landing on an enemy in reach late); with it the 4.77 and 4.83 s shots, three rows.
+  whiff: { fixture: "c627", t: 4700, operator: "chr_0027_tangtang", assume: {}, counted: { "totals-whiffs": "counted" }, rows: 3 },
 };
 
 describe("each totals leave-out's cited example", () => {
   for (const [reason, ex] of Object.entries(EXAMPLES)) {
-    it(`${reason}: ${ex.fixture} ${ex.t} ms is still left out for it, its own effects absent from the log`, () => {
+    it(`${reason}: ${ex.fixture} ${ex.t} ms is still left out for it, its own effects absent from the log, the total moved by its damage alone`, () => {
       const fx = (devFixtures({ ids: [ex.fixture] })[0] as { fx: Parameters<typeof checkLog>[1] }).fx;
-      const replay = logBuffReplay(data, fx, undefined, { assume: ex.assume });
-      const byHit = engineHits(data, fx, replay);
-      const totals = engineReport(data, fx, replay, byHit, checkLog(data, fx, { replay, engineHits: byHit })).totals;
+      const totalsUnder = (assume: Readonly<Record<string, string>>) => {
+        const replay = logBuffReplay(data, fx, undefined, { assume });
+        const byHit = engineHits(data, fx, replay);
+        return engineReport(data, fx, replay, byHit, checkLog(data, fx, { replay, engineHits: byHit })).totals;
+      };
+      const totals = totalsUnder(ex.assume);
       const row = totals.oneSided.find((x) => x.side === "replay" && x.operator === ex.operator && Math.round(x.t / 10) * 10 === ex.t);
       expect(row, `no replay-only row of ${ex.operator} at ${ex.t} ms in ${ex.fixture}`).toBeDefined();
       expect(row?.leftOut, `${ex.fixture} ${ex.t} ms is counted now (${row?.context}, ${row?.own?.verdict}): re-read the ${reason} leave-out (onesided.ts whiffsLeftOut), then cite a row it still leaves out or drop it`).toBe(reason);
       expect(row?.own?.effects.some((e) => e.log === "not seen") && !row?.own?.effects.some((e) => e.log === "seen"), "its premise: an own effect the log lacks, none it shows").toBe(true);
+      // Its damage alone: the replay is the same under the reading that counts it, the total higher by what was left out.
+      const left = totals.leftOut.find((x) => x.reason === reason);
+      expect(left?.landings).toBe(ex.rows);
+      expect(totals.oneSided.filter((x) => x.leftOut === reason)).toHaveLength(ex.rows);
+      const counted = totalsUnder(ex.counted);
+      expect(counted.leftOut.find((x) => x.reason === reason)).toBeUndefined();
+      expect(counted.simulated.damage - totals.simulated.damage).toBeCloseTo(left?.damage ?? 0, 3);
     });
   }
 });

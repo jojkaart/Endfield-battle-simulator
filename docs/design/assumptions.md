@@ -408,7 +408,13 @@ unless there's a serious chance it hides real errors").
   a rule says it may be the replay's error: a twin, a trigger's, an unlogged cast's, one a logged hit of its operator
   fits better than its own match, one an undecided roll may have made (whiffsLeftOut; each rule's development rows in
   docs/open-problems.md "Missed hits"). Before it, two verdict fixes: a buff the fight never lists is untestable
-  (Yvonne's ult_layers, 16 rows), and so is no bar step for a Stagger of unknown amount (cb92's Si mark burst).
+  (Yvonne's ult_layers, Purrchena's and Mi Fu's: 18 rows), and so is no bar step for a Stagger of unknown amount (cb92's
+  Si mark burst). The default since round 49: measured against `counted` (scratch/measure/2026-12-05T15-06-32's
+  variant), 14 development rows left out (13 Tangtang battle-skill shots in 2495, 6271, 7910, c627 and c703, abfd's
+  Yvonne combo explosion), hold-outs 4 landings in 3 fights (2 better, none worse, one other; mean |damage error| 3.5%
+  unchanged), development 2 better (7910, c703), 3 worse (2495 −2.1 → −2.2%, 6271 −0.3 → −0.8%, c627 −1.3 → −1.6%: the
+  last two an offset undone, the shots offsetting log-only hits the replay didn't land), earlier abfd 3.5 → 3.2% (mean
+  1.2 → 1.1%); no verdict moved
 
 ## status-pairing
 

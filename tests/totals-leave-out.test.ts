@@ -16,9 +16,10 @@ describe("the totals' damage-only leave-out", () => {
   const fx = syntheticFixture([logHitOf(SI, 4150, "x", 100), logHitOf(SI, 6000, "x", 100)], [plainBuild(SI)], { enemy: "e", level: 1 });
 
   it("has fight-opening `damage` leave the frames before the first logged hit out of the totals, not out of the replay", () => {
-    expect(totalsLeaveOuts(fx, {})).toEqual([]);
-    expect(totalsLeaveOuts(fx, { "fight-opening": "absent" })).toEqual([]);
-    expect(totalsLeaveOuts(fx, { "fight-opening": "damage" })).toEqual([{ reason: "opening", from: 0, to: 120 }]);
+    const spans = (assume: Record<string, string>) => totalsLeaveOuts(fx, { "totals-whiffs": "counted", ...assume });
+    expect(spans({})).toEqual([]);
+    expect(spans({ "fight-opening": "absent" })).toEqual([]);
+    expect(spans({ "fight-opening": "damage" })).toEqual([{ reason: "opening", from: 0, to: 120 }]);
     expect(openingAway(fx, "damage")).toBeNull();
     expect(openingAway(fx, "absent")).toEqual({ from: 0, to: 120 });
   });
@@ -35,7 +36,7 @@ describe("the totals' damage-only leave-out", () => {
     };
     const plain = totals({});
     const damage = totals({ "fight-opening": "damage" });
-    expect(plain.leftOut).toEqual([]);
+    expect(plain.leftOut.find((x) => x.reason === "opening")).toBeUndefined();
     const opening = damage.leftOut.find((x) => x.reason === "opening");
     expect(opening?.landings ?? 0).toBeGreaterThan(0);
     expect(plain.simulated.damage - damage.simulated.damage).toBeCloseTo(opening?.damage ?? 0, 3);
@@ -49,9 +50,9 @@ describe("the totals' whiff leave-out", () => {
   const OP = "chr_0027_tangtang";
   const fx = syntheticFixture([logHitOf(OP, 4150, "x", 100)], [plainBuild(OP)], { enemy: "e", level: 1 });
 
-  it("is a per-hit leave-out of totals-whiffs `left-out`, none by default", () => {
-    expect(totalsLeaveOuts(fx, {})).toEqual([]);
-    expect(totalsLeaveOuts(fx, { "totals-whiffs": "left-out" })).toEqual([{ reason: "whiff", from: 0, to: -1, perHit: true }]);
+  it("is a per-hit leave-out of totals-whiffs `left-out` (the default), none under `counted`", () => {
+    expect(totalsLeaveOuts(fx, { "totals-whiffs": "counted" })).toEqual([]);
+    expect(totalsLeaveOuts(fx, {})).toEqual([{ reason: "whiff", from: 0, to: -1, perHit: true }]);
   });
 
   const landing = (frame: number) => ({ frame, operator: OP, skillId: "s", hitId: "h", exact: 1000 }) as unknown as LandedHit;
@@ -81,24 +82,5 @@ describe("the totals' whiff leave-out", () => {
     expect([...whiffsLeftOut({ rolls: [{ frame: 270, owner: OP, trigger: "t", kind: "chance", outcome: 1 }] }, [row(a, "cast gap")], [])]).toEqual([]);
     expect([...whiffsLeftOut({ rolls: [{ frame: 270, owner: OP, trigger: "t", kind: "choose", outcome: 1, logged: true }] }, [row(a, "cast gap")], [])]).toEqual([a]);
   });
-
-  // c627 4.70–4.83 s: Tangtang's first three battle-skill shots (a channel landing on an enemy in reach late), the log's
-  // bar taking no step and the cast's later shots logged: left out, the replay unchanged, the total moved by their damage.
-  it("moves the simulated total by the whiffs' damage alone, their rows kept as left out (c627)", () => {
-    const raw = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-c6274a5b458b.json"));
-    const data = fixtureData(loadGameData(), raw);
-    const totals = (assume: Record<string, string>) => {
-      const replay = logBuffReplay(data, raw, undefined, { assume });
-      const byHit = engineHits(data, raw, replay);
-      return engineReport(data, raw, replay, byHit, checkLog(data, raw, { replay, engineHits: byHit })).totals;
-    };
-    const plain = totals({});
-    const out = totals({ "totals-whiffs": "left-out" });
-    expect(plain.leftOut).toEqual([]);
-    const whiff = out.leftOut.find((x) => x.reason === "whiff");
-    expect(whiff?.landings).toBe(3);
-    expect(plain.simulated.damage - out.simulated.damage).toBeCloseTo(whiff?.damage ?? 0, 3);
-    const rows = out.oneSided.filter((x) => x.leftOut === "whiff");
-    expect(rows.map((x) => [x.operator, x.key, Math.round(x.t / 100) / 10])).toEqual([0, 1, 2].map((i) => [OP, "chr_0027_tangtang_normal_skill shot", [4.7, 4.8, 4.8][i]]));
-  });
+  // A real fight's whiffs (c627's three opening Tangtang shots): tests/leave-out-examples.test.ts.
 });
