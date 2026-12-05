@@ -449,6 +449,17 @@ switch frame; engine stage.ts `enrageWindows`); tests/stage-factors.test.ts
 checks 8915's `to` against the replay's count (engine stage.ts
 `enrageEnd`). A simulation casts it with an enemy action `enrage`
 (timeline/stagerules.ts `enrageModifiers`).
+Which of the two mechanisms a stage event takes (round 46, the
+round-45-resources report point 1): an event the log times (a boss's
+revival, a number shield's break, a target's death) is a
+replaysteps.ts `ReplayEventStep` at the log's frame, in the log check's
+replay only; an enemy action (engine `EnemyActionSpec`, the scenario's
+`enemyActions`) runs on the enemy's clock, which every ultimate's and
+combo's stop holds, and is for a simulation, where nothing else times it.
+The enrage is a fixture stageFactors entry for the log and an enemy
+action for a simulation; the Si boss's revival, first scheduled as an
+enemy action at the log's frame, fired 10 s late in 3f78 before it became
+a `revivalEvent` step.
 A number shield's SP (round 32, Hard 33: buff_common_enemy_numshield_zero's
 20 natural SP, EnemyData.numberShield) is granted by the replay of a fight
 read per target at each target's first logged hit while another the log
@@ -465,12 +476,16 @@ scenario's `startEnergy` from the fixture's stage (packages/logs stage.ts
 `fixtureStartEnergy`); a simulation's scenario names it. A boss's revival
 (round 45, the Si boss: its passive's CheckHp ≤ 1 sends the level
 `bossturn`; packages/data stageRules.ts `loadRevivals`,
-EnemyData.revival) gives every operator a full ultimate bar: the level's
-script isn't fetched (LevelScriptData), the logs show it (every later
+EnemyData.revival) gives every operator a full ultimate bar: no action of
+the level's script gives it (Json/LevelScriptData/dung02_bdg007, fetched
+in round 46: a cutscene, the boss's second-phase buff, and on the
+cutscene's exit ResetComboSkill and the team's SP set to its initial
+value, neither modelled; packages/data levelScript.ts, `gamedata enemy`),
+the logs show it (every later
 ultimate of the nine Si fights affordable with it, 7 short by 250 energy
 without). The replay grants it as a log event at the frame before the
 boss's first hit after the away stretch where its damage reaches its Max
-HP (packages/logs revivals.ts `fixtureRevivals`, replaysteps.ts): an
+HP (packages/logs stage.ts `fixtureRevivals`, replaysteps.ts `revivalEvent`): an
 enemy action there would run on the enemy's clock, which the team's
 stops hold (10 s late in 3f78), and a grant at the life's end is emptied
 by a bar cleared inside the stretch (4a64's Arcane's Gloompurger Array).

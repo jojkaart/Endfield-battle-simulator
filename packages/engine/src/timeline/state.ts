@@ -176,7 +176,11 @@ export function withSeconds<S extends TimelineScenario>(scenario: S, seconds: nu
 /**
  * Enemy actions of one kind: at listed frames, or every `every` frames from
  * `from` (default `every`) to the fight's end. Frames are on the enemy's
- * clock: a time stop or a freeze delays what comes after it.
+ * clock: a time stop or a freeze delays what comes after it. A simulation's
+ * way to cast a stage event; the log check's replay puts an event the log
+ * times at the log's world frame instead (packages/logs replaysteps.ts
+ * ReplayEventStep: round 45, the Si boss's revival as an enemy action fired
+ * 10 s late in 3f78, its stretch full of the team's stops).
  */
 export interface EnemyActionSpec {
   /**

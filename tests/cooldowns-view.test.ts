@@ -19,4 +19,21 @@ describe("zmdlogs cooldowns", () => {
     expect(v).toMatch(/^ {2}below to 0 s: 1; 1 inside$/m);
     expect(v.split("\n").filter((l) => /^ {2}3f78 /.test(l))).toHaveLength(1);
   });
+
+  // Round 46 (the round-45-time-gates report point 3): a pair whose ready frame moved past what holds explain names the
+  // step that last set it. 6a02: Rossi's combo-2 ready frame is set by her own combo-3's trigger (a `cooldown` action
+  // setting her combos), not by the first combo-2's cooldown; Si's combo is made ready at the replay's Stagger end, a
+  // step with no cast or landing; teammates' combo slow-downs move it a few frames sooner, counted apart.
+  it("names the step that last set a pair's ready frame: a cast's trigger, a step between casts, others' stops apart", () => {
+    const data = loadGameData();
+    const pairs = cooldownPairs(data, "6a02", readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-6a028941f1ad.json")), { kinds: ["combo"] });
+    const rossi = pairs.find((p) => p.operator === "chr_0028_wulfa" && p.skillId === "chr_0028_wulfa_combo_2_skill" && p.first === 1510);
+    expect(rossi?.setBy && { frame: rossi.setBy.frame, skillId: rossi.setBy.skillId, by: rossi.setBy.by, group: rossi.setBy.group }).toEqual({ frame: 1570, skillId: "chr_0028_wulfa_combo_3_skill", by: "cast", group: undefined });
+    const si = pairs.find((p) => p.operator === "chr_0036_jsspsi" && p.first === 893);
+    expect(si?.setBy && { frame: si.setBy.frame, by: si.setBy.by, staggerEnd: si.setBy.staggerEnd }).toEqual({ frame: 1054, by: "step", staggerEnd: true });
+    const v = cooldownsView(data, pairs);
+    expect(v).toMatch(/^ {2}6a02 Rossi combo_2_skill: 50\.33 → 61\.20, .*moved \+1\.23 \(last set by its own combo_3_skill cast at 52\.33 s \(\+1\.39 s: a trigger's cooldown action, or its stop\); 1 at others' stops\)/m);
+    expect(v).toMatch(/^ {2}6a02 Si combo_skill: 29\.77 → 38\.33, .*\(last set by a step at 35\.13 s with no cast or landing \(−3\.96 s: the replay's Stagger ends within 3 frames\); 1 at others' stops\)/m);
+    expect(v).toMatch(/^ {2}6a02 Arcane combo_skill: 48\.50 → 61\.43, .*moved -0\.60 \(holds only; 3 at others' stops\)/m);
+  });
 });

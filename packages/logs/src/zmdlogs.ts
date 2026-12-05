@@ -139,7 +139,7 @@ export interface LogFixture {
    */
   readonly openOffsets?: readonly OpenOffset[];
   /**
-   * Hand-written: whole-game pauses shorter than an away stretch (enginecheck.ts awayWindows: 6 s), which the log's clock
+   * Hand-written: whole-game pauses shorter than an away stretch (logtimes.ts awayWindows: 6 s), which the log's clock
    * runs through while every clock of the game stops, the casters' own timelines too: the replay holds every clock there
    * (replayrun.ts, engine pauseHold), each with its evidence (a cast's own landings further apart than its frames and the
    * stops between allow, the rest of the team's clocks with them: scripts/probes/pauses/stretched-casts.ts).
@@ -351,9 +351,23 @@ function element(v: unknown): Element | null {
   return e as Element;
 }
 
-/** Promotion stage implied by a level: the log doesn't record it, so the highest one possible is assumed. */
+/**
+ * Promotion stage implied by a level: the log doesn't record it, so the lowest one the level allows is assumed (3 at
+ * level 80: a promotion's cap level is also the next promotion's first). At a cap level (promotionAmbiguous) the next
+ * one is as possible: round 45 found 04d4's three level-80 operators at promotion 4 (the fixture's buildOverrides), so
+ * `zmdlogs fit-build` tries both there and `zmdlogs screen` flags such an entry (round 46, the round-45-bias report
+ * point 2: this said "the highest one possible" while it returned the lowest; the existing fixtures keep it).
+ */
 function promotionFor(level: number): number {
   return level > 80 ? 4 : level > 60 ? 3 : level > 40 ? 2 : level > 20 ? 1 : 0;
+}
+
+/** The levels at which a promotion ends and the next begins (20, 40, 60, 80): the export's level leaves the promotion open. */
+export const PROMOTION_CAP_LEVELS: readonly number[] = [20, 40, 60, 80];
+
+/** Whether an exported level leaves the promotion open (a cap level: promotionFor's assumed one, or the next). */
+export function promotionAmbiguous(level: number): boolean {
+  return PROMOTION_CAP_LEVELS.includes(level);
 }
 
 export interface BuildLookups {

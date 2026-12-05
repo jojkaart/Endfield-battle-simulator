@@ -59,7 +59,7 @@ import { spawnSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { existsSync } from "node:fs";
-import { HOLDS_KEY, outputDiff } from "@efsim/logs";
+import { CASTS_RECORD_ADDED, HOLDS_KEY, outputDiff } from "@efsim/logs";
 import { atCommit, outputInTree, removeAtCommit, treeDataLine } from "./at-commit.ts";
 import { printHelp } from "./usage.ts";
 
@@ -135,7 +135,32 @@ interface PlacementRecord {
   readonly joined?: { readonly by: string; readonly rule?: string };
   /** CAST: why its first landing didn't join (NotJoined: the channel rule's failed conditions, the other rules within reach). */
   readonly notJoined?: { readonly failed: readonly string[]; readonly rules?: readonly { readonly rule: string }[] };
+  /** HEADER: the records' fields' version (views.ts CASTS_RECORD_FIELDS; absent before round 46). */
+  readonly fields?: number;
   readonly text: string;
+}
+
+/**
+ * A side's records' fields' version: its HEADER's `fields` (round 46), else inferred for a ref before it (2 where a CAST
+ * records its notJoined, round 44's field, else 1).
+ */
+export function recordsVersion(records: readonly PlacementRecord[]): number {
+  const own = records.find((r) => r.kind === "HEADER" && r.fields !== undefined)?.fields;
+  return own ?? (records.some((r) => r.notJoined) ? 2 : 1);
+}
+
+/**
+ * Both sides' records with only the fields both versions have (views.ts CASTS_RECORD_ADDED), and a line per field left
+ * out ("not compared: … (the ref's records predate it)"), so a field added later compares against an old ref with no
+ * special case.
+ */
+export function commonFields(was: readonly PlacementRecord[], now: readonly PlacementRecord[]): { readonly was: PlacementRecord[]; readonly now: PlacementRecord[]; readonly notes: string[] } {
+  const [va, vb] = [recordsVersion(was), recordsVersion(now)];
+  const dropped = CASTS_RECORD_ADDED.filter((x) => x.version > Math.min(va, vb));
+  if (!dropped.length) return { was: [...was], now: [...now], notes: [] };
+  const strip = (rs: readonly PlacementRecord[]) => rs.map((r) => (dropped.some((x) => x.kind === r.kind) ? (Object.fromEntries(Object.entries(r).filter(([k]) => !dropped.some((x) => x.kind === r.kind && x.field === k))) as unknown as PlacementRecord) : r));
+  const older = va < vb ? "the ref's" : "this tree's";
+  return { was: strip(was), now: strip(now), notes: dropped.map((x) => `not compared: ${x.kind} ${x.field}, ${x.what} (${older} records predate it: fields ${Math.min(va, vb)} < ${x.version})`) };
 }
 
 /** A CAST record's join rules that refused its first landing (`channel` when the channel rule's conditions failed), for --joins. */
@@ -250,12 +275,13 @@ export function placementOutputsDiff(was: string, now: string, opts: { readonly 
   const [a, b] = [parseRecords(was), parseRecords(now)];
   // A side before castsRecords has no join fields: the text pairing compares no join (a view's late-join note isn't one).
   if (!a || !b) return placementDiff(a ? recordsAsView(a) : was, b ? recordsAsView(b) : now, { ...opts, joins: false });
-  // A ref before round 44 records no CAST's notJoined: its refusing rules are compared only where both sides record some.
-  const refusals = (rs: readonly PlacementRecord[]) => rs.some((r) => r.notJoined);
-  const [ra, rb] = refusals(a) === refusals(b) ? [a, b] : [a, b].map((rs) => rs.map(({ notJoined: _, ...r }) => r));
-  const [x, y] = [recordsAsLines(ra as PlacementRecord[], opts.joins), recordsAsLines(rb as PlacementRecord[], opts.joins)];
+  // A field one side's records predate (a ref before it: views.ts CASTS_RECORD_ADDED) is compared on neither side.
+  const common = commonFields(a, b);
+  const [x, y] = [recordsAsLines(common.was, opts.joins), recordsAsLines(common.now, opts.joins)];
   // A diff line's text as the view has it: `~` / `+` / `now:` from this tree's records, `-` / `was:` from the ref's.
-  return placementDiff(x.text, y.text, opts).map((l) => {
+  // The fields left out are said only where the comparison would read them (a CAST's refusing rules: --joins).
+  const notes = opts.joins ? common.notes : [];
+  return [...notes, ...placementDiff(x.text, y.text, opts)].map((l) => {
     const m = /^(~ |\+ |- | {4}was: | {4}now: )(.*)$/.exec(l);
     if (!m) return l;
     const [prefix, rest] = [m[1] as string, m[2] as string];

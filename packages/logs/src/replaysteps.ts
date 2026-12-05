@@ -141,6 +141,12 @@ export interface ReplayStep {
  * A log-driven battle event (round 20, the Vesperwings report point 1: the next one, Arcane's seal or Si's ink at a
  * kill, needs no new step kind): its words for a trace, the event as made from the state at its frame, and the landings
  * of the hits its triggers schedule, pinned at their logged frames (engine replayEvent, pinLanding).
+ *
+ * The home of an event the log times (a death, a number shield's break, a boss's revival): a step at the log's world
+ * frame, in the log check's replay only. An engine EnemyActionSpec (the scenario's enemyActions) is the simulation's
+ * way to cast a stage event: it runs on the enemy's clock, which every ultimate's and combo's stop holds, so one at a
+ * log's frame drifts (round 45: the Si boss's revival as an enemy action fired 10 s late in 3f78; docs/design/data.md
+ * "Which of the two mechanisms a stage event takes").
  */
 export interface ReplayEventStep {
   /** For a trace (stepWords): "a target's death (…)". */
@@ -156,7 +162,7 @@ export interface ReplayEventStep {
   readonly only?: (t: KitTrigger) => boolean;
   /** Team SP it gives instead of a battle event (a number shield the hits broke: shieldSpEvent), credited to `source`. */
   readonly sp?: { readonly amount: number; readonly kind: SpKind; readonly source: string };
-  /** A boss's revival instead of a battle event (revivals.ts revivalEvent: engine reviveTeam, every operator's ultimate bar full). */
+  /** A boss's revival instead of a battle event (revivalEvent: engine reviveTeam, every operator's ultimate bar full). */
   readonly revival?: true;
 }
 
@@ -171,6 +177,13 @@ export function shieldSpEvent(frame: number, target: number, sp: { readonly zero
   return { frame, event: { words: `a number shield broken (target ${target}'s first logged hit): ${sp.zeroSp} SP`, make: () => {
         throw new Error("a number shield's SP step makes no battle event (runEventStep grants its SP)");
       }, landings: [], sp: { amount: sp.zeroSp, kind: sp.spKind, source: SHIELD_SP_SOURCE } } };
+}
+
+/** A boss's revival (stage.ts fixtureRevivals) as a replay event (runEventStep: engine reviveTeam), no trigger run. */
+export function revivalEvent(frame: number): { readonly frame: number; readonly event: ReplayEventStep } {
+  return { frame, event: { words: "the boss's revival (its life's end: every operator's ultimate bar full)", make: () => {
+        throw new Error("a revival step makes no battle event (runEventStep refills the bars)");
+      }, landings: [], revival: true } };
 }
 
 /** A target's death as a replay event (targets.ts targetDeaths: its landings the moves' logged hits). */

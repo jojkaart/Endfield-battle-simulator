@@ -16,6 +16,14 @@
 //   51.23 s, Arcane's attack4 projectiles on targets 3 and 4, each its own logged hit, all within 1%).
 // A recorded burst (Si's Artful Intent) counts at its own share, its teammates' part of the record as logged
 // (TotalsComparison.recordedShifts, as the per-operator totals take it).
+//
+// - `assumed`: a match whose verdict is "assumed" by another kit hit of the key (TotalPart.otherKitHit): valued at
+//   another landing of its cast, not at its own kit hit, so its error is no bias of the kit's value (round 46, the
+//   round-45-bias report point 3: Purrchena's −4.0% mean was 99fb's −7.9%, her combo and ultimate projectiles'
+//   matches logged 2,752 counted at 229, found only through `zmdlogs groups --verbose` and `hits --json`; left out,
+//   her mean read −1.05%, the hold-outs' mean |bias| 2.58% → 2.06%, no log's verdicts moved). Their own cell is
+//   OperatorBias.otherKitHit, beside the operator-fight's largest counted parts by |counted − logged|
+//   (OperatorBias.largest).
 
 import { effectiveKit, parseReactionEvent, type GameData } from "@efsim/engine";
 import type { TotalsComparison } from "./enginecheck.ts";
@@ -34,14 +42,31 @@ export interface BiasCell {
 }
 
 /** Why a matched hit is left out of the bias (the module's header). */
-export const BIAS_LEFT_OUT = ["crit", "cap", "twin"] as const;
+export const BIAS_LEFT_OUT = ["crit", "cap", "twin", "assumed"] as const;
 export type BiasLeftOut = (typeof BIAS_LEFT_OUT)[number];
+
+/** One counted part of a bias (OperatorBias.largest): its logged hit's ms and event, its verdict, counted and logged. */
+export interface BiasPart {
+  readonly t: number;
+  readonly event: string;
+  readonly verdict: string;
+  readonly otherKitHit: boolean;
+  readonly counted: number;
+  readonly logged: number;
+}
+
+/** How many of an operator-fight's largest parts OperatorBias.largest keeps. */
+export const BIAS_LARGEST = 3;
 
 /** One operator's bias in one fight: in total, per skill kind, and the matched hits left out by why. */
 export interface OperatorBias {
   readonly all: BiasCell;
   readonly kinds: Readonly<Partial<Record<BiasKind, BiasCell>>>;
   readonly leftOut: Readonly<Record<BiasLeftOut, number>>;
+  /** The matches left out as `assumed` (verdict "assumed" by another kit hit of the key: TotalPart.otherKitHit), their own cell, where any. */
+  readonly otherKitHit?: BiasCell;
+  /** Its BIAS_LARGEST counted parts by |counted − logged|, largest first (where the totals carry verdicts: engineReport). */
+  readonly largest?: readonly BiasPart[];
 }
 
 /** A cell's signed error in % (counted ÷ logged − 1; null without a logged value). */
@@ -67,19 +92,26 @@ export function biasKindOf(data: GameData, fx: LogFixture, hit: Pick<LogHit, "op
 export function operatorBias(data: GameData, fx: LogFixture, totals: Pick<TotalsComparison, "parts" | "recordedShifts">): Record<string, OperatorBias> {
   data = fixtureData(data, fx);
   const shiftOf = new Map(totals.recordedShifts.map((s) => [`${s.operator}|${s.t}`, s.amount]));
-  type Acc = { all: { counted: number; logged: number; hits: number }; kinds: Partial<Record<BiasKind, { counted: number; logged: number; hits: number }>>; leftOut: Record<BiasLeftOut, number> };
+  type Cell = { counted: number; logged: number; hits: number };
+  type Acc = { all: Cell; kinds: Partial<Record<BiasKind, Cell>>; leftOut: Record<BiasLeftOut, number>; otherKitHit?: Cell; largest: BiasPart[] };
   const out = new Map<string, Acc>();
   const kinds = new Map<string, BiasKind>();
   for (const p of totals.parts) {
     const h = p.logged;
     if (!h) continue;
-    const a = out.get(h.operator) ?? (out.set(h.operator, { all: { counted: 0, logged: 0, hits: 0 }, kinds: {}, leftOut: { crit: 0, cap: 0, twin: 0 } }).get(h.operator) as Acc);
-    const why: BiasLeftOut | null = p.twin ? "twin" : h.uncapped !== undefined && h.uncapped !== null && h.uncapped > h.value ? "cap" : p.totalsCrit === "expected" ? "crit" : null;
+    const a = out.get(h.operator) ?? (out.set(h.operator, { all: { counted: 0, logged: 0, hits: 0 }, kinds: {}, leftOut: { crit: 0, cap: 0, twin: 0, assumed: 0 }, largest: [] }).get(h.operator) as Acc);
+    const counted = p.damage + (shiftOf.get(`${h.operator}|${h.t}`) ?? 0);
+    const why: BiasLeftOut | null = p.twin ? "twin" : h.uncapped !== undefined && h.uncapped !== null && h.uncapped > h.value ? "cap" : p.totalsCrit === "expected" ? "crit" : p.otherKitHit && p.verdict === "assumed" ? "assumed" : null;
     if (why) {
       a.leftOut[why]++;
+      if (why === "assumed") {
+        const c = (a.otherKitHit ??= { counted: 0, logged: 0, hits: 0 });
+        c.counted += counted;
+        c.logged += h.value;
+        c.hits++;
+      }
       continue;
     }
-    const counted = p.damage + (shiftOf.get(`${h.operator}|${h.t}`) ?? 0);
     const kk = `${h.operator}|${h.event}`;
     const kind = kinds.get(kk) ?? (kinds.set(kk, biasKindOf(data, fx, h)).get(kk) as BiasKind);
     const cell = (a.kinds[kind] ??= { counted: 0, logged: 0, hits: 0 });
@@ -88,6 +120,15 @@ export function operatorBias(data: GameData, fx: LogFixture, totals: Pick<Totals
       c.logged += h.value;
       c.hits++;
     }
+    if (p.verdict !== undefined) {
+      a.largest.push({ t: h.t, event: h.event, verdict: p.verdict, otherKitHit: p.otherKitHit === true, counted, logged: h.value });
+      a.largest.sort((x, y) => Math.abs(y.counted - y.logged) - Math.abs(x.counted - x.logged) || x.t - y.t);
+      a.largest.length = Math.min(a.largest.length, BIAS_LARGEST);
+    }
   }
-  return Object.fromEntries([...out].sort(([x], [y]) => x.localeCompare(y)));
+  return Object.fromEntries(
+    [...out]
+      .sort(([x], [y]) => x.localeCompare(y))
+      .map(([op, { largest, otherKitHit, ...rest }]): [string, OperatorBias] => [op, { ...rest, ...(otherKitHit ? { otherKitHit } : {}), ...(largest.length ? { largest } : {}) }]),
+  );
 }

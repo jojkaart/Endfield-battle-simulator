@@ -2123,8 +2123,11 @@
             "description": "Skill frames [from, until) on the cast's playhead in which the controlled operator doesn't dash at an enemy attack, with dodging on (a counter that isn't a jump: a guard that wants to be hit); the attack lands and its triggers fire."
           },
           "beside": {
-            "$ref": "#/$defs/predicate",
-            "description": "When this holds at the cast, the skill runs beside the operator's current action instead of ending it (SkillData switchToBuffConfig, asSkillCast): the current skill keeps its hits, lock and chain."
+            "oneOf": [
+              { "$ref": "#/$defs/predicate" },
+              { "const": true, "description": "Always (a switchToBuffConfig whose condition always holds: Si's Final Stroke)." }
+            ],
+            "description": "When this holds at the cast (true: always), the skill runs beside the operator's current action instead of ending it (SkillData switchToBuffConfig, asSkillCast): the current skill keeps its hits, lock and chain."
           },
           "followUpOnly": {
             "type": "boolean",

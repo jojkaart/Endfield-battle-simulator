@@ -9,7 +9,8 @@ const fitBuild = subcommand({
   usage: `  efsim zmdlogs fit-build <fixture> --operator <op>  The build inputs the export omits or may have wrong, fitted:
                                           every attribute-node count, weapon level and food (or none) scored by the
                                           operator's clean hits (log and replay agree) within ±1; the evidence for a
-                                          fixture's buildOverrides
+                                          fixture's buildOverrides; at a cap level (20, 40, 60, 80) also the other
+                                          promotion with every node count and weapon level (the export has none)
                 [--top n] [--no-foods]    Candidates shown (default 8); without trying foods
                 [--pairs]                 Also the wider space as single changes and pairs (potential, weapon skill
                                           levels, levels, gear swaps within the worn set, nodes) whose ATK gives

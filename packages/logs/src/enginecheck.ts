@@ -17,10 +17,12 @@ import { type AbsentLanding, type LogEffect, type LogFixture, type LogHit } from
 import { stageFactorAt, type StageMoment } from "./stage.ts";
 import type { BuffReplay, Fact, ReplayCastFacts } from "./buffreplay.ts";
 import type { Assumption } from "./assumptions.ts";
+import type { VerdictCount } from "./logcheck.ts";
 import { isRecordedBurst, recordedBurst, replayRecordRun, type RecordedBurstReading } from "./recordedburst.ts";
 import { kindShares, oneSidedLandings, type CountedLanding, type KeyShare, type KindShare, type OneSided } from "./onesided.ts";
 import { boundarySubsets, buffFile, isCorrosionBuff, kitStackCaps, logModifiers, teamPanels, withoutOwnFood, type HitCategory, type StackCap } from "./logeffects.ts";
 import { assignTargets, enemyBuffCarriers, enemyUnit, gapsWithTargetsLeft, isStatusModifier, keepsKillGaps, landingPerTarget, landingPerTargetUngated, onRecordCarriers, readsTargets, SHIELDED_TARGET, shieldedLandings, shieldedTargets, unitsAt, type BuffCarrier, type ReplayTargets, type TargetAssignment, type TargetHitInput } from "./targets.ts";
+import { awayWindows, lifeEnds } from "./logtimes.ts";
 
 /**
  * The game buffs a battle log lists a kit buff's effects under: its gameBuff, its loggedAs, and the affix buffs those
@@ -895,6 +897,14 @@ export interface TotalPart {
    * landing is marked (round 44); bias.ts operatorBias leaves these out as `twin` (round 45).
    */
   readonly twin?: true;
+  /** Its logged hit's verdict (logcheck.ts verdictCount), set by engineReport from the check's verdicts (round 46). */
+  readonly verdict?: VerdictCount;
+  /**
+   * Its logged hit matched only as its event's other kit hit (a `kitHit` assumption: the reading valued another kit hit
+   * of the key at this landing; round 46, the round-45-bias report point 3: 99fb's Purrchena, logged 2,752 counted at
+   * 229), set by engineReport; bias.ts counts these (OperatorBias.otherKitHit) without leaving them out.
+   */
+  readonly otherKitHit?: true;
 }
 
 /** One recorded burst's move in its operator's simulated total (TotalsComparison.recordedShifts). */
@@ -1285,19 +1295,8 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
   const oneSided = oneSidedLandings(data, fx, c.replay, countedLandings, away, uncounted, killGaps(fx), c.names);
   return { logged: totals(logged, kill !== null ? logged.last : null), simulated: totals(sim, simKill), absent: { leftOut: absent.size, unmatched }, away: { windows: away, leftOut: awayLeftOut }, leftOut: [...leftOut.values()], recordedShifts, recordedValues, parts, oneSided, kill: { kind: killKind, maxHp: hp !== undefined && hp > 0 ? hp : null } };
 }
-
-/** A stretch with no logged hit at least this long is the enemy out of reach (engine assumption enemy-away). */
-export const ENEMY_AWAY_MS = 6000;
 /** How far inside such a stretch a replay landing must be to be left out (a hit at its edge may be a logged one's twin). */
 const AWAY_EDGE_MS = 300;
-
-/** The fight's stretches between consecutive logged hits of ENEMY_AWAY_MS or more (ms). */
-export function awayWindows(fx: Pick<LogFixture, "hits">): { readonly from: number; readonly to: number }[] {
-  const ts = [...new Set(fx.hits.map((h) => h.t))].sort((a, b) => a - b);
-  const out: { from: number; to: number }[] = [];
-  for (let i = 1; i < ts.length; i++) if ((ts[i] as number) - (ts[i - 1] as number) >= ENEMY_AWAY_MS) out.push({ from: ts[i - 1] as number, to: ts[i] as number });
-  return out;
-}
 
 /**
  * The stretches after a logged kill (ms): from a logged ms with a hit capped at the HP left (`uncapped` above its value)
@@ -1369,17 +1368,9 @@ export function lastLifeKilled(data: GameData, fx: LogFixture): boolean {
   const max = data.enemies[fx.enemy.id]?.levels[fx.enemy.level - 1]?.[Attr.MaxHp];
   if (!max) return false;
   const total = fx.hits.reduce((s, h) => s + h.value, 0);
-  let dealt = 0;
-  let lastLife = -1;
-  const hits = [...fx.hits].sort((a, b) => a.t - b.t);
-  let i = 0;
-  for (const w of awayWindows(fx)) {
-    while (i < hits.length && (hits[i] as LogHit).t <= w.from) dealt += (hits[i++] as LogHit).value;
-    // A life's end: the damage so far a whole number of Max HPs or up to 10% more (the hits that land as it goes).
-    const lives = Math.floor(dealt / max + 1e-3);
-    if (lives >= 1 && dealt - lives * max < 0.1 * max) lastLife = dealt;
-  }
-  return lastLife >= 0 && Math.abs(total - lastLife - max) <= 0.005 * max;
+  // The last life's end (logtimes.ts lifeEnds: the damage so far a whole number of Max HPs or up to 10% more).
+  const last = lifeEnds(fx, max).at(-1);
+  return last !== undefined && Math.abs(total - last.dealt - max) <= 0.005 * max;
 }
 
 /** How near (× the logged total) the total must be to a stage-scaled Max HP for stageScaledKill: the hits' rounding (458b: 1.3e-5). */

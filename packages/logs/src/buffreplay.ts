@@ -36,7 +36,8 @@ import { HIDDEN_HOLD_SHARE, type LoggedLaneEnds, type TickEvents, consumedStatus
 import { type CritSource, buffDecidability, critTriggers, layerCrits, shownCrits, valueCrits } from "./replaycrits.ts";
 import { type CastFlag, type ConsumedBuffs, type JumpDrop, type MadeRule, UNLOGGED_ROUNDS, type UnloggedCast, type WindowOpener, type EarlyCast, type ReplayInput, type ReplayRun, type SkippedCast, type TailKept, cutTails, loggedEnemyHp, makeCast, unloggedCasts, replayOnce, runOptionsAt, runStateAt } from "./replayrun.ts";
 import { NO_LANDING } from "./replaykeys.ts";
-import { type CheckSide, awayWindows, checkSide, killPurges, loggedNames, primaryParts } from "./enginecheck.ts";
+import { type CheckSide, checkSide, killPurges, loggedNames, primaryParts } from "./enginecheck.ts";
+import { awayWindows } from "./logtimes.ts";
 import { pairStatusLandings, statusValueFits } from "./statuspairs.ts";
 import { LANDING_NEAR_FRAMES, pairKitLandings, recordedTwins } from "./landingpairs.ts";
 import { fixtureData } from "./fixturedata.ts";
@@ -495,7 +496,7 @@ export interface TargetLoss {
 
 /**
  * The frames at which the replay's entity-held enemy buffs (KitBuff.targetCheck) lose their target, by the reading of
- * each one's kit assumption: `away`, the frame after each away stretch's last logged hit (enginecheck.ts awayWindows:
+ * each one's kit assumption: `away`, the frame after each away stretch's last logged hit (logtimes.ts awayWindows:
  * the replay's enemy gone, enemy-away); `listed`, the frame of the buff's last listing (its logged names from its
  * owner) before the stretch where that comes within TARGET_LOSS_LEAD_MS of it, else as `away`; `kept`, none.
  * pending/zmdlogs-e9896c8d02be.json: Camille's Vesperwings kept through 19.67–43.14 s (no purge: the stretch is longer

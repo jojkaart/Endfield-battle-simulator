@@ -13,7 +13,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { GameData } from "@efsim/engine";
 import { versionOfTime } from "@efsim/data";
-import { ENDMIN_VIRTUAL, enemiesHit, rosterOddities, rosterOperator, zmdlogsHits } from "./zmdlogs.ts";
+import { ENDMIN_VIRTUAL, enemiesHit, promotionAmbiguous, rosterOddities, rosterOperator, zmdlogsHits } from "./zmdlogs.ts";
 import { missingEnemyFacts } from "./enemyfacts.ts";
 import { logFixtureFiles, refuseHoldout } from "./logs.ts";
 import { stageParamReads, unreadStageParams } from "./stagereads.ts";
@@ -196,6 +196,10 @@ function rosterChecks(data: GameData, roster: readonly Json[], add: Add): void {
   });
   add("builds", null, weaponText.join("; "), false, true);
   // An entry shaped unlike the others (round 26, the Purrchena report point 2): its exported build may be wrong.
+  // A level at a promotion's cap leaves the promotion open (round 46, the round-45-bias report point 2: the import
+  // assumes the lower; 04d4's three level-80 operators were at the higher).
+  const capped = ops.filter((o) => o.level !== null && promotionAmbiguous(o.level));
+  if (capped.length) add("promotion", false, `promotion open at a cap level: ${capped.map((o) => `${name(o.op)} ${o.level}`).join(", ")} (the import assumes the lower promotion; zmdlogs fit-build tries both there): fit before reading their offsets`, false);
   const odd = rosterOddities(roster);
   if (odd.length) add("roster", false, `shaped unlike the other entries: ${odd.map((x) => `${name(rosterOperator(x.operator))} (${x.why.join("; ")})`).join(", ")}: fit its build from the hits (zmdlogs fit-build --levels)`, false);
   const weaponNoKit = ops.filter((o) => typeof o.weapon["weaponTemplate"] === "string" && !data.kits.equipment[o.weapon["weaponTemplate"]]);

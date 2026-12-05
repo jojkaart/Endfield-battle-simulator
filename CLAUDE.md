@@ -52,7 +52,9 @@ After that milestone, a `dev` branch takes over the role `main` has now.
 - `packages/engine`: `src/core.ts` (`@efsim/engine/core`: the kit model,
   damage, statuses and the timeline) and `src/planning/` (search,
   payoffs, the rule driver), which imports the core only through
-  `../core.ts` (lint). `@efsim/engine` exports both.
+  `../core.ts` (lint). `@efsim/engine` exports both. landing.ts's phases
+  are functions of a `LandingScope` (docs/design/timeline.md); the log's
+  away stretches and lives' ends are packages/logs logtimes.ts.
 - `packages/data`: tables, the SkillData / BuffData compiler, kits; it
   imports only `@efsim/engine/core`.
 - Game versions: `packages/data/versions.json` names the kept versions
@@ -167,7 +169,8 @@ before it); a join-rule change runs `node scripts/cli-ab.ts <ref>
 --placement --joins --summary` (each HIT's join rule and window, each
 CAST's refusing rules, a By join count; round 44; round 42: a reorder
 credited every combo join to the cooling rule, the plain summary
-unchanged).
+unchanged). A new placement record field (views.ts CastsRecord) is a
+`CASTS_RECORD_ADDED` line; cli-ab compares only the fields both refs have.
 heldStart walks back through every stop; the timeline's own-stop rule
 (clock.ts slowDown `ownStop`) is heldStart's `own`, which no caller
 passes (tests/placement-cases.test.ts "the own-stop rule" pins both). In a fight read per target, a kill gap
@@ -179,9 +182,10 @@ enginecheck.ts atItsTarget); a loss there names the assignment's error
 first (round 41: e2db's third target at 32.60 s). An operator's
 consistent error on the hits it matches is its signed bias
 (packages/logs bias.ts: counted ÷ logged − 1 per operator-fight, a crit
-the log doesn't give, a capped kill and a several-targets twin left
-out; a twin is TotalPart.twin, never inferred from a key's targets,
-round 45): docs/accuracy.md's By operator Bias columns (the describing key
+the log doesn't give, a capped kill, a several-targets twin and a match
+assumed as another kit hit left out; a twin is TotalPart.twin, never
+inferred from a key's targets, round 45): docs/accuracy.md's By operator
+Bias columns (the describing key
 `bias operator <id>`, never in a hold-out's entry), measure's "Operator
 bias" lines (the hold-outs one aggregate) and `node
 scripts/probes/bias/operator-bias.ts --fights [--operator <op>] [ids…]`
@@ -413,7 +417,8 @@ counterfactual explains a window's off hits), `record <fixture>` (a
 recording buff's bursts hit by hit, each burst's totals value beside
 its landings' own; `record <fixture…|--all> --summary`: every recorded
 burst, a row each, `--json`), `cooldowns <fixture…|--all>` (each
-pair of a skill's casts with its slack), `gates <fixture…|--all>
+pair of a skill's casts with its slack, and the step that last set its
+ready frame: cooldownsview.ts cooldownSetters, COOLDOWN lines too), `gates <fixture…|--all>
 [--operator <op>]` (per logged cast the lock its previous cast set,
 followed through its holds and jumps, the slack, the cooldown's slack
 and the combo's window; per operator the windows opened and used: does
@@ -526,10 +531,10 @@ virtual Endministrator: `node scripts/probes/builds/skill-levels.ts
 <fixture> <operator>` fits them per group; a team-wide offset fit-build
 calls no build: `zmdlogs differences` first, and a weapon buff whose
 listed value is another level's shows in `zmdlogs offsets`,
-listedSkillLevels; a roster entry at a cap level (20, 40, 60, 80) whose
-offset no single input fits: `fit-build --levels` first, the import
-takes the lower promotion where the export has none, round 45: 04d4's
-three level-80 operators at promotion 4),
+listedSkillLevels; at a cap level (20, 40, 60, 80) the import takes the
+lower promotion where the export has none: fit-build tries both there
+and `zmdlogs screen` flags it, `promotion`; round 45: 04d4's three
+level-80 operators at promotion 4),
 kept as the fixture's `buildOverrides` (first steps in
 [docs/open-problems.md](docs/open-problems.md)). A whole-game pause
 shorter than an away stretch (every clock held, a cast's own landings
@@ -594,9 +599,9 @@ must act after the triggers its trigger's events set off stays a trigger
 of its own (Tangtang's olden_stare_dive_aura).
 
 A SkillData switchToBuffConfig with asSkillCast whose condition always
-holds (Si's Final Stroke, round 45) is a kit skill `beside` its
-operator's action (`"beside": {"potentialAtLeast": 0}`: the schema
-refuses `{"all": []}`); its timeline's window and lock are never read.
+holds (Si's Final Stroke, round 45) is a kit skill `"beside": true`
+(KitSkill.beside; never a predicate that always holds); its timeline's
+window and lock are never read.
 castData.startCdFrame is SkillTiming.startCdFrame: a cooldown starts
 that many frames after its cast (resources.ts castCooldowns, round 45);
 a cooldown lead reads `zmdlogs cooldowns`, whose `set` includes it.
@@ -620,6 +625,11 @@ replaysteps.ts ReplayEventStep at the log's frame; an enemy action runs
 on the enemy's clock, which the team's stops hold, and is for a
 simulation (round 45: the Si boss's revival refill, EnemyData.revival,
 as an enemy action fired 10 s late in 3f78).
+
+A stage's scripted phase (a revival, a cutscene) is in its
+LevelScriptData (a `<sceneId>/*` glob in tables.json): `efsim gamedata
+enemy <fixture>` prints the handler of a signal the stage reads (round
+46: the Si boss's `bossturn` resets team SP and the combo skills).
 
 A stage buff no table links to its stage (Tower 25's) is a
 stageRules.ts `STAGE_TEAM_BUFFS` entry (buff id → stage prefix and the
@@ -652,7 +662,11 @@ the main checkout runs `node scripts/fetch-data.ts`. A new SkillData or
 BuffData glob in tables.json goes in one commit with the node types
 fetch-data then prints for packages/data/src/skillTypes.ts (`node
 scripts/fetch-data.ts --types`); a stage round that imports a new boss
-asks for its `buff_eny_<template>_*` glob too. Before
+asks for its `buff_eny_<template>_*` glob too. A worktree that adds a
+tables.json glob fetches it with `node scripts/fetch-data.ts --union`
+(main's and the worktree's lists, into the main checkout's data); the
+main checkout's next plain fetch drops it until the merge, after which
+the main checkout runs `node scripts/fetch-data.ts`. Before
 merging a branch into `main`, run `node scripts/premerge.ts`
 (`scripts/premerge.sh` is the same: one exec of it): about 15–20 min
 (more under load and the lock's queue), so run it in the background with a
