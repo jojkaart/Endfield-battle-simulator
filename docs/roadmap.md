@@ -68,8 +68,9 @@ only where it hides such a mechanism.
   scoreboard's Bias columns, `scripts/probes/bias/operator-bias.ts` per skill kind, the hold-outs one aggregate);
   done: the burst-made weapon buffs before the burst's damage (Arcane −1.2 → −0.4%); round 45: the totals' twin
   mark, 04d4's promotions (Snowshine +2.3 → +0.4%), the Swordmancer hit before its skill's damage, Ember's layers
-  in the totals (−2.2 → −1.1%); next the hold-outs' +1.7% mean, Gilberta's field rate in 9847 (Avywenna)
-  ([roadmap-details](roadmap-details.md#operator-bias-round-43)).
+  in the totals (−2.2 → −1.1%); round 47: Typhoeus's hitless battle skill read by its slot (c77c −4.4 → −0.7%),
+  Gilberta's field rate fits wherever the replay's Vulnerable does; next the hold-outs' +1.2% mean, dbae's Xaihi
+  hitless ultimate ([roadmap-details](roadmap-details.md#operator-bias-round-43)).
 - **Rule-based rotations** (phases 1 and 2 done; 2026-11-22 the search
   decides its own questions: the objective across starts, rule sets,
   setups, new cues): for the owner only gear to farm (the owner's team's

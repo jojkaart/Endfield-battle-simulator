@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-05: Round 47 statuses and bias: Typhoeus's hitless battle skill, Gilberta's field, c703](2026-12-05-03-round-47-statuses-and-bias-typhoeus-s-hitless-battle-skill.md)
 - [2026-12-05: Round 46 friction: measure's answers kept and reached, and the paperwork](2026-12-05-01-round-46-friction-measure-s-answers-kept-and-reached-and-the.md)
 - [2026-12-04: Round 45: time gates (Final Stroke beside her action, startCdFrame, Laevatain's combo lock)](2026-12-04-19-round-45-time-gates-final-stroke-beside-her-action.md)
 - [2026-12-04: Round 45 resources: the Si boss's revival and a boss rush's full start bar](2026-12-04-18-round-45-resources-the-si-boss-s-revival-and-a-boss-rush-s.md)
