@@ -483,8 +483,8 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   base run any measure made before, the merge base with main for one,
   costs nothing, and a measure whose answers are all kept (or with at most
   20 s of work left: keptMeasure) runs at once, outside the lock. A
-  `--variant-patch` of kit files only replays the logs whose team has the
-  kit (kitReach), and a `--variant` of readings alone only the logs whose
+  `--variant-patch` of kit files only replays the development logs whose
+  team has the kit (kitReach) and every hold-out (kitReachKeys), and a `--variant` of readings alone only the logs whose
   plain run read one of them (round 30: the worker records each run's
   reads, MeasureAnswer.read; a reading never read runs the very same
   replay and check). The worker's text isn't in the key (round 30, round
@@ -624,6 +624,18 @@ hold-outs, hashed names or not. For the same reason a hold-out's snapshot
 entry carries no operator's own matched / one-sided split (the `share own
 … operator <id>` keys, written for the other groups only: scripts/accuracy.ts
 `isHoldoutOmittedKey`, tests/holdout-blindness.test.ts).
+
+A count of hold-outs selected by their team (an operator, a weapon or a
+gear set: a kit's reach) is such a per-kit split too, with no
+change in it (round 48, the round-46-measure report point 3: round 46's
+first kit-only reach printed "70 of 129 logs whose team has one (22 of
+them hold-outs)"). A reach measures every hold-out whatever its team and
+never reads a hold-out's fixture for it (measure.ts `kitReachKeys`, for a
+kit-only `--base` run and a kit `--variant-patch`; tests/holdout-blindness.test.ts
+"no reach reads a hold-out's team"); measure's `--with <operator>` count of
+the hold-outs it selects is round 9's exception above, no model for a new
+one (`--enemy <id>`'s count, round 31, has its shape by the enemy fought:
+left to the lead, docs/friction-done/2026-12-05-round-48.md).
 
 How a tool tells a hold-out (round 19, round 18's own report point 1): a
 hold-out has two key forms, `holdout/…` (the snapshot files, measure's

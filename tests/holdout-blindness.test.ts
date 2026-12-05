@@ -6,6 +6,7 @@
 // fails if the hold-out's id appears anywhere in the output. Every exported function of the two modules is named
 // below, as a printer this test runs or with why it prints no log of its own, so a new export must be classified.
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import * as accuracy from "../scripts/accuracy.ts";
 import * as measure from "../scripts/measure.ts";
@@ -141,12 +142,12 @@ const NOT_PRINTERS: Record<string, string> = {
   snapshotsAt: "reads a ref", stageLabels: "the development logs' stages from their fixtures (a hold-out never opened: isHoldoutKey; render and stageAggregates leave a labelled one out too)", isDescribingKey: "a boolean", pairKey: "a key", isHoldoutKey: "the test itself",
   logKeys: "keys for the caller, which filters them", interactLines: "development keys from moved.json (MovedRecord.moved: the hold-outs as a count)",
   isHoldoutOmittedKey: "a boolean", withoutHoldoutOmitted: "a totals record", holdoutEntry: "an entry", biasSummary: "numbers", entryBiases: "one entry's numbers, no operator",
-  selectLogs: "refuses a hold-out", measureOptions: "options", decisionLines: "kinds and counts, no key", isSetEntry: "a boolean", isPatchEntry: "a boolean", plainReuse: "a reuse verdict: folders, never a log", movedCount: "a count", variantUndoNote: "two counts in words, no key", smallMeasure: "options in words, no key", kitReach: "kit names from a diff", teamReaches: "a boolean", readingReachLine: "assumption ids and counts, no key", decidedIn: "a boolean", decidedReachLine: "decision kinds and counts, no key", keptMeasure: "counts of answers in words, no key", cacheCoverageLine: "counts of kept answers per tree, no key", measureLabel: "options in words, no key",
+  selectLogs: "refuses a hold-out", measureOptions: "options", decisionLines: "kinds and counts, no key", isSetEntry: "a boolean", isPatchEntry: "a boolean", plainReuse: "a reuse verdict: folders, never a log", movedCount: "a count", variantUndoNote: "two counts in words, no key", smallMeasure: "options in words, no key", kitReach: "kit names from a diff (a reach takes every hold-out whatever its team: kitReachKeys)", teamReaches: "a boolean (never asked of a hold-out's fixture: \"no reach reads a hold-out's team\")", readingReachLine: "assumption ids and counts, no key", decidedIn: "a boolean", decidedReachLine: "decision kinds and counts, no key", keptMeasure: "counts of answers in words, no key", cacheCoverageLine: "counts of kept answers per tree, no key", measureLabel: "options in words, no key",
   parseSet: "a constant", editsArgs: "options and a diff's path", applySets: "a source", replacementDiff: "a diff", combinedPatch: "a diff", setsProblem: "a constant's problem",
   diffHunks: "a diff", hunkParts: "a diff", readingsProblem: "an assumption's problem", defaultReference: "a commit", referenceNote: "a commit",
   splitGroups: "files", exportedNames: "names", importedNames: "names", importLinks: "files", negativeControl: "the verified logs' counts",
   mixedPerHit: "the development logs its caller passes", movedCasts: "the development logs its caller passes", hitChanges: "the development logs its caller passes",
-  narrowerLines: "the development logs its caller passes (a kit's reach)", kitReachOfFiles: "kit names from file names", kitBaseEligible: "a boolean", kitBaseReach: "kit names from a diff", kitReachLine: "kit names and counts (the hold-outs a count), no key", kitReachKeys: "keys for the caller: every hold-out whatever its team, never its text read", costLine: "counts and minutes", queuedCostLines: "counts and minutes (costLine), no key", kitPatchProblem: "a patch's problem", treeKitProblem: "a kit file's problem",
+  narrowerLines: "the development logs its caller passes (a kit's reach: development fixtures only)", kitReachOfFiles: "kit names from file names", kitBaseEligible: "a boolean", kitBaseReach: "kit names from a diff", kitReachLine: "kit names and counts (the hold-outs a count), no key", kitReachKeys: "keys for the caller: every hold-out whatever its team, never its text read", costLine: "counts and minutes", queuedCostLines: "counts and minutes (costLine), no key", kitPatchProblem: "a patch's problem", treeKitProblem: "a kit file's problem",
   holdChanges: "the development logs its caller passes", partChanges: "the development logs its caller passes", explainWorse: "the development logs its caller passes (worse or mixed, hold-outs never)", pinChange: "one unit", modifierChange: "one hit", patchProblem: "a patch's problem", pinRefs: "refs", splitBaseDefault: "a commit", enemyMatches: "a boolean", enemyReach: "enemy ids from a diff", stackedLines: "this worktree's queued measures (commits)", repointArgs: "a queued command line", topPartLines: "one development log's parts its caller (explainWorse) passes", predatesLines: "counts of the slot's answers (hold-outs among them, no log named)", finishedLines: "the summary lines its caller passes (written by the printers above)", crossHunkNames: "the parts its caller passes (the hold-out fixtures part left out)",
   dataPartsLine: "the compiled data's part names (sections and kits), no log", parseReadings: "readings",
   engineSourcesLine: "the engine source files a diff names and a command, no log",
@@ -216,5 +217,26 @@ describe("ripgrep keeps off the hold-outs from the search roots agents type (rou
     const held = (args: string[]) => (spawnSync("rg", args, { cwd: root, encoding: "utf8", maxBuffer: 64 << 20 }).stdout ?? "").split("\n").filter((p) => p.startsWith("fixtures/holdout/") || p.endsWith("log-verdicts-holdout.json")).length;
     const forms = [["--files", "fixtures"], ["--files", "-j1", "tests", "fixtures"], ["--files", "-j1", "fixtures", "tests"], ["-l", "-j1", "battleId", "tests", "fixtures"], ["-l", "-j1", "plain", "packages", "tests"], ["-l", "plain", "tests/snapshots"], ["--files"]];
     for (const args of forms) expect(held(args), `rg ${args.join(" ")}`).toBe(0);
+  });
+});
+
+// Round 48 (the round-46-measure report point 3): a count of the hold-outs whose team has a kit is a per-kit split of
+// the hold-outs, change or not (docs/design/tests.md "What a hold-out output may say"). A reach measures every hold-out
+// whatever its team, so measure.ts asks teamReaches only in kitReachKeys (past its hold-out test) and narrowerLines
+// (the development fixtures its caller passes).
+describe("no reach reads a hold-out's team", () => {
+  it("asks teamReaches only in kitReachKeys, after its hold-out test, and narrowerLines", () => {
+    const text = readFileSync(new URL("../scripts/measure.ts", import.meta.url), "utf8");
+    const fns = [...text.matchAll(/^(?:export )?(?:async )?function (\w+)\([\s\S]*?^}$/gm)];
+    const askers = fns.filter((m) => m[1] !== "teamReaches" && /\bteamReaches\(/.test(m[0])).map((m) => m[1]);
+    expect(askers.sort()).toEqual(["kitReachKeys", "narrowerLines"]);
+    // Nothing outside a function (a module-level arrow) asks either.
+    const outside = fns.reduce((t, m) => t.replace(m[0], ""), text);
+    expect(/\bteamReaches\(/.test(outside)).toBe(false);
+    expect(fns.find((m) => m[1] === "kitReachKeys")?.[0]).toMatch(/holdout\(k\) \|\| teamReaches\(/);
+    expect(measure.kitReachKeys(["holdout/h.json", "pending/a.json"], ["chr_x"], (k) => k.startsWith("holdout/"), (k) => {
+      if (k.startsWith("holdout/")) throw new Error("a hold-out's fixture read");
+      return JSON.stringify({ team: [{ operator: "chr_y" }] });
+    })).toEqual(["holdout/h.json"]);
   });
 });

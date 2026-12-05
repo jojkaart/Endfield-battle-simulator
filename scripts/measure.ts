@@ -777,15 +777,17 @@ async function main(argv: string[]): Promise<number> {
     const dir = variants.length > 1 ? join(out, `variant-${vi + 1}`) : out;
     mkdirSync(dir, { recursive: true });
     // A --variant-patch that edits only kit files (round 25, the same-ms report point 2: five kit variants replayed all
-    // 78 logs each): measured on the logs whose team has those kits (kitReach), the rest the plain tree's, which they
-    // can't differ from. Only beside the plain tree and under its readings.
+    // 78 logs each): measured on the development logs whose team has those kits (kitReach) and on every hold-out, whose
+    // team no reach reads (kitReachKeys; round 48, the round-46-measure report point 3: a count of the hold-outs with a
+    // kit is a per-kit split of the hold-outs), the rest the plain tree's, which they can't differ from. Only beside
+    // the plain tree and under its readings.
     const reach = v.patch !== undefined && !v.sets.length && values.plain && values["plain-from"] === undefined && JSON.stringify(v.readings) === JSON.stringify(assume) ? kitReach(readFileSync(v.patch, "utf8")) : null;
     let which: readonly string[] = kitWhich && !values.variant.length ? order.filter((k) => kitWhich.includes(k)) : order;
     if (reach) {
       await plainOnce();
-      which = order.filter((k) => teamReaches(readFileSync(join(tree, "fixtures", k), "utf8"), reach));
+      which = kitReachKeys(order, reach, isHoldout, (k) => readFileSync(join(tree, "fixtures", k), "utf8"));
       const held = which.filter(isHoldout).length;
-      say(`measure: ${label}its patch edits only the kits ${reach.join(", ")}: measured on the ${which.length} log(s) whose team has one (${held} of them hold-outs, counted only), the other ${order.length - which.length} the plain tree's (they can't move)`);
+      say(`measure: ${label}its patch edits only the kits ${reach.join(", ")}: measured on the ${which.length - held} development log(s) whose team has one and on every hold-out (${held}, counted only), the other ${order.length - which.length} the plain tree's (they can't move)`);
     }
     // A variant of readings alone (round 30, the round-31 Arcane report point 2): measured on the logs whose plain run
     // read one of the assumptions it changes (MeasureAnswer.read), the rest the plain tree's: a reading never read runs
