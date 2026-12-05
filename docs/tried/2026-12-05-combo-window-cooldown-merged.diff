@@ -1,0 +1,39 @@
+combo window kept through the cooldown, merged (2026-12-05): a combo trigger during the cooldown opens the window from the trigger, and an event after the combo is ready merges with it (the window keeps the larger count and the earlier source).
+
+Base: 9b2cef2 (round 47; the measure ran on 5a98a7369, the same engine code)
+
+What it does: actions.ts openCombo no longer breaks while every combo is on cooldown; the window opened inside the
+cooldown is then merged with a later event's as any open window (its count the larger of the two).
+
+Measured (round 47's measure-v1 variant 3, every log): combo windows shut at the press, development 108 -> 44 of
+1202, hold-outs 76 -> 38 of 566; but 9c0b plain 432 -> 403 and f4d7 780 -> 764 (Si's finisher read a count kept
+from an event inside her cooldown: combo_p2_atk 0.14 -> 0.17 on 31 and 18 hits), 458b -1, two hold-outs worse (plain
+-26 summed). The `ready` form (the window opened at the cooldown's end) measured the same way, plus 8056 -1.
+
+Why dropped: kept as the engine assumption combo-window-cooldown (`trigger`, `ready`) with the window kept from
+inside the cooldown replaced, not merged, by an event after the combo is ready (9766495): the logs' Si finishers
+read the later event's count. What would make the merge right: a log whose finisher after the cooldown reads a
+count only an event inside the cooldown gave.
+
+diff --git a/packages/engine/src/timeline/actions.ts b/packages/engine/src/timeline/actions.ts
+--- a/packages/engine/src/timeline/actions.ts
++++ b/packages/engine/src/timeline/actions.ts
+@@ -214,6 +214,7 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
+     if (a.if && !decide(a.if, ec())) continue;
+     switch (a.kind) {
+       case "openCombo": {
++        const COOLDOWN_KEEP_FRAMES = Infinity;
+         // An operator's own combo doesn't open its window, except a window of its own skills (its next sequence).
+         if (!a.skills && origin && origin.operator === owner && origin.kind === "combo") break;
+         // Not while every combo the window is for is on cooldown (the regular window: those without one of their own, and cast with one).
+@@ -223,7 +224,9 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
+         // A reaction's element for the window: the infliction it consumed, or (engine assumption window-reaction) its own.
+         const seen = windowSourceOf(ctx, e);
+         if (seen) for (const key of a.skills ? a.skills.map((id) => `${owner}>${id}`) : [owner]) st = { ...st, comboTrigger: { ...st.comboTrigger, [key]: { source: seen, frame } } };
+-        if (combos.length > 0 && combos.every((s) => (st.readyAt[s.skillId] ?? 0) > frame)) break;
++        // Round 47 (in-game test 60's "kept" reading): a trigger during the cooldown opens the window all the same; the
++        // press waits for the cooldown, so the combo lights at its end while the window lasts.
++        if (combos.length > 0 && combos.every((s) => (st.readyAt[s.skillId] ?? 0) > frame + COOLDOWN_KEEP_FRAMES)) break;
+         const until = frame + (a.seconds === undefined ? (a.whileBuff ? Infinity : COMBO_WINDOW_FRAMES) : Math.round(evaluate(a.seconds, ec()) * FPS));
+         for (const key of a.skills ? a.skills.map((id) => `${owner}>${id}`) : [owner]) {
+           // The window keeps the largest count of the events that opened it (Si's finisher reads it; the engine

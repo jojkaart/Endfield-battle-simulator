@@ -252,3 +252,7 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-04-detached-hit-keeps-jump.diff](2026-12-04-detached-hit-keeps-jump.diff): round 43 (time gates): a
   detached hit launched before a kit jump doesn't drop it (replayCast's JUMPDROP check); development unchanged
   (f879's Laevatain lock only), hold-out 1 worse (plain 75.9 → 75.7%).
+- [2026-12-05-combo-window-cooldown-merged.diff](2026-12-05-combo-window-cooldown-merged.diff): round 47 (combo
+  windows): a combo trigger during the cooldown opens the window and merges with a later event's; shut presses
+  development 108 → 44, but 9c0b and f4d7 worse (Si's finisher read a count kept from inside her cooldown); kept as
+  combo-window-cooldown with the kept window replaced, not merged.
