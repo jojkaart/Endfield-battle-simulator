@@ -53,7 +53,13 @@ Part of the [design](../design.md): Fixtures, tests, snapshots and the accuracy 
   against another commit with each log's direction by the fit measure (more
   plain matches, fewer mismatches, a smaller |damage error|; hold-outs only
   as counts). The pending check's failures and shard summaries use the
-  same measure.
+  same measure. Its "By fight category" table (round 49) splits each group
+  but several targets into kit fights (an ordinary enemy and stage: the
+  error is the kits' and the replay's general rules') and stage fights (a
+  high-difficulty stage, a stage rule on the enemy, a rule or param no
+  reader takes, a stage enemy: the error may be the stage's), decided from
+  the fixture's stage and enemy only (packages/logs fightcategory.ts, the
+  entries' describing `category stage` key), never from an error.
 - **`npm test`** runs everything but the slow checks; **`npm run
   test:logs`** (`tests/slow/`, a few minutes: the pending fixtures in four
   shards, the negative control, the search's beam ratchets, and single
@@ -610,7 +616,13 @@ snapshots:update's summary) may print:
   biasLines from Shares.bias, a fight's operators summed without their
   ids, round 43), never per operator or per log; a hold-out's snapshot
   entry carries no `bias operator <id>` key (accuracy.ts
-  isHoldoutOmittedKey).
+  isHoldoutOmittedKey);
+- the scoreboard's aggregates per fight category (kit, stage: round 49),
+  only when each part has at least 8 hold-out fights (accuracy.ts
+  HOLDOUT_PART_MIN; else the hold-outs stay one row), the category decided
+  from a fixture's stage and enemy only (fightcategory.ts) in the same
+  snapshot code that reads every fixture; never a category split further
+  or a hold-out's category alone.
 
 measure's `--hits` landing moves (round 23) and `--plain-from`'s reuse
 verdict name development logs or folders only: the hold-outs' hit rows

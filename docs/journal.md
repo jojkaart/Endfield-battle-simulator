@@ -4,9 +4,54 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 295 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 296 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-05: Round 49 accuracy categories: kit and stage fights
+
+**Goal** (the owner, 2026-12-05): divide the scoreboard's logs into fights whose error is likely the operators' kits'
+and fights whose error is likely the stage's mechanics'.
+
+**Done.**
+- packages/logs fightcategory.ts `fightCategory(data, fx)`: "stage" when any criterion holds, else "kit", read from
+  the fixture's stage (fixtureStageOf) and enemy in its version's data only (its CategoryFixture type has no hits).
+  Per criterion over the 100 development fights: a high-difficulty stage (DungeonTable dungeonCategory
+  `dungeon_highdifficulty`, the "Agony" stages) 20 (six of them several-targets); a stage rule compiled onto the
+  enemy (EnemyData teamBuff, statusRules, breakPhases, numberShield, openingShield, enrage, revival) 36, 27 outside
+  the high-difficulty stages (Tower 25 6, Tower 24 7, Tower 19 4, Gloomwald's Rage 1, the Si boss 9); a stage rule a
+  loader left out 1 (Hard 31); a stage param no reader takes 4 (Tower 19 at 1.6, also marked by its shield: see
+  dead ends); a stage enemy 4 (STAGE_ENEMIES' Hard 33 slug 3, and SCRIPTED_ENEMIES' Ruan Yi 1). Together 48 stage,
+  52 kit. Every fight enginecheck.ts stageFight marks (12) is a stage fight (tests/fight-category.test.ts).
+- The snapshots' describing key `category stage` (snapshotentry.ts, one statement; accuracy.ts isDescribingKey).
+  snapshots:update: keys added only, no log's verdicts moved.
+- docs/accuracy.md "By fight category" under By group (whose rows are unchanged): per group but several targets its
+  kit and stage fights, the hold-outs only with at least 8 fights in each part (accuracy.ts HOLDOUT_PART_MIN; else
+  one row and a sentence why), and every log but the hold-outs and several targets. `--compare` prints the category
+  rows both sides have; `--regroup` carries today's categories onto the reference. README's Accuracy table shows the
+  rows and what each category means.
+- The numbers (the scoreboard at this branch): development kit 36 fights 0.8% mean |damage error|, stage 29 at
+  1.0%; the hold-outs split (kit 15, stage 14): kit 1.5% (matched 95.3%, 14 within 5%), stage 5.7% (matched
+  83.6%, mismatch 13.5%, 11 within 5%). The kit model holds on fights it was never debugged against about as on
+  those it was; the hold-outs' error is mostly the stage fights'.
+
+**Decisions.**
+- The brief's candidate marks were half debugging-made: a fixture's stageFactors are written only while debugging a
+  development log and the stage status is read from hits, so a rule on them would put every hold-out among the kit
+  fights and make the split prove itself. The rule reads only what the game data say of the stage and enemy; Ruan
+  Yi's guard, known only from 94e2's stageFactors, enters as an enemy id (SCRIPTED_ENEMIES), so a hold-out against
+  her counts as stage too.
+- A stage's team SP (Tower 16, 21: 17 fights) and start energy (boss rushes, Tower 19: 31) are no criterion: the
+  replay reads them beside the logged casts and they move no hit's damage.
+- Level scripts: no criterion; only the scenes tables.json lists are read (the Si boss's), so it would depend on what
+  is fetched. Her revival is EnemyData.revival, already a stage rule.
+- The several-targets group stays whole (log reconstruction), as the brief asked.
+
+**Dead ends / problems.** stagereads.ts reads the newest DungeonTable against the fight's version's data: 1.6's
+compiled Tower 19 opening shield has 5 stacks, the newest table's shieldstack 3, so the four 1.6 Tower 19 fights read
+"unread" with their own data (the By stage table passes the newest data and says "-"). Whether the 1.6 replay of
+Tower 19 counts 5 opening stacks where the game had 3 is open (docs/friction/2026-12-05-round-49-categories.md point
+1).
 
 ## 2026-12-05: Round 49 mismatched kits: no kit value in five operators' mismatches
 
@@ -358,42 +403,3 @@ every team's own fight the same (its scenarios name no stage or revival). smoke:
 script. f00d's Laevatain (189 of 300): the replay's Twilight ends at 89.10 s, her first plain cast is at 88.03 s, so
 her 89.83 s extra hit's 116 energy is blocked: a Twilight-hold question (this window too long, the seven of test 21
 too short). fc63's Gilberta (74 of 90) small, no mechanism found; Wulfgard's 1.18 needs logs.
-
-## 2026-12-04: Round 45 operator bias: the twin mark, 04d4's promotions, the Swordmancer's order, Ember's layers
-
-**Goal:** fix what round 43's operator bias ranks (base 19e74c0; the brief's items in order: the twin mark,
-Snowshine, Ember, Purrchena, Avywenna / Lifeng / Chen / the Endministrator, the hold-outs' aggregate).
-
-**Done** (each measured against the commit before it; docs/open-problems.md "Operator bias" has the evidence):
-
-- **The twin mark** (d72417c): bias.ts left out a landing key on several targets, but every part of a landing the
-  totals count again carries the landing's own target, so that inference saw none of the real twins and left out
-  distinct landings sharing a key instead (9c6e 51.23 s: Arcane's attack4 projectiles on targets 3 and 4, each its
-  own logged hit, all within 1%). operatorBias reads TotalPart.twin. Only several-targets `bias operator` keys move:
-  that group's mean −0.51 → −0.95%, mean |bias| 1.88 → 1.49%, beyond ±2% 10 → 8; Lifeng −1.47 → −2.63% (f574),
-  Ardelia +1.33 → +0.85%, Chen Qianyu −1.23 → −1.00%. No verdict moved.
-- **04d4's level-80 operators at promotion 4** (111e13f, buildOverrides): the export has neither promotion nor weapon
-  level; the import takes promotion 3 at level 80 (zmdlogs.ts promotionFor, the lower of the two possible, against
-  its own comment). `fit-build --levels --no-foods` gives Snowshine, Purrchena and Catcher their best fit at promotion
-  4 with a lower weapon level (80, 80, 1): Snowshine 0 → 203 of 213 hits (round 9's open offset, ×0.9624), 04d4
-  mismatch 282 → 3. Snowshine +2.30 → +0.35%. Purrchena's −4.0% is 99fb's −7.9% (paired landings in a 0.8%-share
-  fight); her 04d4 reads −0.07%.
-- **The Swordmancer hit lands as its status's handler runs** (d72fe31, suit_phy01 `now`): its DamageAction is
-  inside the abilityEvent 102 handler, which runs before the applying skill's DamageAction under status-hit-order
-  `first`; scheduled at the same frame it landed after Chen's Slashing Edge layer. 15 hits assumed → plain (Chen's
-  d4fb, de6a, a27b; Ember's 04d4; a swapped proc and skill hit in 0c14 and c7dd), 2 plain → assumed; development 2
-  better, 1 worse (25db 0 → 0.1%), hold-outs 2 better, 0 worse.
-- **Ember's layers in the totals** (c2606b2, enginecheck.ts engineReadings): a layered kit buff the replay can't judge, listed
-  once whatever its layers, is counted at the `layers` reading nearest the logged value where the log gives the
-  crit; Ember −2.25 → −1.13% (04d4 damage −1.3 → +0.1%). A simulation gives her layers only from the scenario's
-  enemy attacks on her (`enemyActions`); none, none.
-
-**The hold-outs' aggregate:** +1.67% at the base; +1.68% after the Swordmancer change, the rest left it; mean |bias|
-2.58%, 21 of 116 beyond ±2% throughout.
-
-**team-ab:** both teams' fights the same as 19e74c0's (no Swordmancer, Ember or the 04d4 operators in them).
-
-**Open:** Avywenna's 9847 runs are Gilberta's Arts Susceptibility at the log's 0.36 against the replay's 0.30
-(×1.043 exactly; two Vulnerable stacks at the field's entry the replay hasn't); Lifeng and Chen's means are f574's
-(several targets); the Endministrator's c703 bursts a Stagger timing question; 7e19's −4.7% for Ember one finisher
-hit the log lists no ferric entry on.
