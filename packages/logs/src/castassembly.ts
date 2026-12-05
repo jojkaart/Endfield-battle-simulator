@@ -7,7 +7,8 @@
 
 import { allActions, applyBuff, chanceJumpsOf, hitLandingFrames, pathTwin, skillPaths, skippedHits, takenPathLandings, computeStats, readingOf, kitHitEntries, readingDoesNotApply, triggerSkillId, effectiveKit, parseReactionEvent, FPS, type GameData, type KitBuff, type KitHit, type KitTrigger, type OperatorKit, type SkillType } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
-import { awayWindows, killGaps, loggedNames } from "./enginecheck.ts";
+import { killGaps, loggedNames } from "./enginecheck.ts";
+import { awayWindows } from "./logtimes.ts";
 import { deathMoves, moveEvent } from "./targets.ts";
 import { buttonVariants, castFrames, excludes, neededBuffs, nominalScale, castTimeStops, distinctCasts, loggedFrames, mergeMs, ownStopLoggedFrame, placeHits, skillStops, withResets, worldMs, type LoggedCast, type Placement, type TimeStop } from "./logcasts.ts";
 import { ultimateEventRead } from "./ultimateevent.ts";

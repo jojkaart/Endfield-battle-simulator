@@ -156,7 +156,7 @@ export interface ReplayEventStep {
   readonly only?: (t: KitTrigger) => boolean;
   /** Team SP it gives instead of a battle event (a number shield the hits broke: shieldSpEvent), credited to `source`. */
   readonly sp?: { readonly amount: number; readonly kind: SpKind; readonly source: string };
-  /** A boss's revival instead of a battle event (revivals.ts revivalEvent: engine reviveTeam, every operator's ultimate bar full). */
+  /** A boss's revival instead of a battle event (revivalEvent: engine reviveTeam, every operator's ultimate bar full). */
   readonly revival?: true;
 }
 
@@ -171,6 +171,13 @@ export function shieldSpEvent(frame: number, target: number, sp: { readonly zero
   return { frame, event: { words: `a number shield broken (target ${target}'s first logged hit): ${sp.zeroSp} SP`, make: () => {
         throw new Error("a number shield's SP step makes no battle event (runEventStep grants its SP)");
       }, landings: [], sp: { amount: sp.zeroSp, kind: sp.spKind, source: SHIELD_SP_SOURCE } } };
+}
+
+/** A boss's revival (stage.ts fixtureRevivals) as a replay event (runEventStep: engine reviveTeam), no trigger run. */
+export function revivalEvent(frame: number): { readonly frame: number; readonly event: ReplayEventStep } {
+  return { frame, event: { words: "the boss's revival (its life's end: every operator's ultimate bar full)", make: () => {
+        throw new Error("a revival step makes no battle event (runEventStep refills the bars)");
+      }, landings: [], revival: true } };
 }
 
 /** A target's death as a replay event (targets.ts targetDeaths: its landings the moves' logged hits). */

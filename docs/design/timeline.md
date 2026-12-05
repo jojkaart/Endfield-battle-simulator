@@ -608,7 +608,14 @@ target's late phase because their applications read the buffs and stacks
 it left; a per-target fact (damage.ts `TARGET_SITUATION_KEYS`: the
 enemy's statuses, what the hit consumed, Stagger and HP once the engine
 keeps them per target) is a field of `TargetLanding`, which the log
-check applies in one place (enginecheck.ts `atTargetSituation`).
+check applies in one place (enginecheck.ts `atTargetSituation`). Each
+phase is a function of a `LandingScope` (what the phases read, fixed
+before any runs: the kit hit, build, panel, cast, `late`, `away`, who was
+controlled at the cast, its Link) and of the two values landHit threads
+through them, the state and what the applications consumed so far, which
+it returns (`applyPhase`, `applyHitBuffs`, `grantHitSp`, `landOnOthers`;
+round 46, the backlog-after-round-44 point 1): a new per-target or
+per-phase fact edits one function with its inputs named.
 
 ## Output: Result
 

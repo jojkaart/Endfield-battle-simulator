@@ -139,7 +139,7 @@ export interface LogFixture {
    */
   readonly openOffsets?: readonly OpenOffset[];
   /**
-   * Hand-written: whole-game pauses shorter than an away stretch (enginecheck.ts awayWindows: 6 s), which the log's clock
+   * Hand-written: whole-game pauses shorter than an away stretch (logtimes.ts awayWindows: 6 s), which the log's clock
    * runs through while every clock of the game stops, the casters' own timelines too: the replay holds every clock there
    * (replayrun.ts, engine pauseHold), each with its evidence (a cast's own landings further apart than its frames and the
    * stops between allow, the rest of the team's clocks with them: scripts/probes/pauses/stretched-casts.ts).

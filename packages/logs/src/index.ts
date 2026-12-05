@@ -13,7 +13,7 @@ export * from "./zmdlogs.ts";
 export * from "./logs.ts";
 export * from "./zmdraw.ts";
 export * from "./stage.ts";
-export * from "./revivals.ts";
+
 export * from "./logcasts.ts";
 export * from "./twins.ts";
 export * from "./logeffects.ts";
@@ -40,6 +40,7 @@ export * from "./replayedhits.ts";
 export * from "./recordedburst.ts";
 export * from "./reactioncheck.ts";
 export * from "./enginecheck.ts";
+export * from "./logtimes.ts";
 export * from "./targets.ts";
 export * from "./onesided.ts";
 export * from "./logcheck.ts";

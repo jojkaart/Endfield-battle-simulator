@@ -470,7 +470,7 @@ script isn't fetched (LevelScriptData), the logs show it (every later
 ultimate of the nine Si fights affordable with it, 7 short by 250 energy
 without). The replay grants it as a log event at the frame before the
 boss's first hit after the away stretch where its damage reaches its Max
-HP (packages/logs revivals.ts `fixtureRevivals`, replaysteps.ts): an
+HP (packages/logs stage.ts `fixtureRevivals`, replaysteps.ts `revivalEvent`): an
 enemy action there would run on the enemy's clock, which the team's
 stops hold (10 s late in 3f78), and a grant at the life's end is emptied
 by a bar cleared inside the stretch (4a64's Arcane's Gloompurger Array).

@@ -46,7 +46,8 @@
       "packages/logs/src/onesided.ts",
       "packages/logs/src/reactioncheck.ts",
       "packages/logs/src/hitvalues.ts",
-      "packages/logs/src/enemyfacts.ts"
+      "packages/logs/src/enemyfacts.ts",
+      "packages/logs/src/logtimes.ts"
     ],
     "holds": [
       "packages/logs/src/holds.ts",

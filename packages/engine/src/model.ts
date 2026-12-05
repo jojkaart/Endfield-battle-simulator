@@ -355,7 +355,7 @@ export interface EnemyData {
    * keeps it there), and the boss comes back at full HP (buff_eny_0134_jsspsi_bossturn). The level's answer isn't in
    * the export (LevelScriptData isn't fetched): the logs show the team's ultimate bars full again (engine resources.ts
    * reviveTeam). A simulation names the moment with an enemy action `revival`; the log check's replay takes it from the
-   * log (packages/logs revivals.ts fixtureRevivals: where the enemy goes away as the damage reaches its Max HP). Absent: none.
+   * log (packages/logs stage.ts fixtureRevivals: where the enemy goes away as the damage reaches its Max HP). Absent: none.
    */
   readonly revival?: EnemyRevival;
 }

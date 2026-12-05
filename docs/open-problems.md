@@ -310,7 +310,7 @@ ultimate isn't a gain the kits miss).
 - **Fixed (round 45): the Si boss's revival** (docs/journal/2026-12-04-18-round-45-resources-the-si-boss-s-revival-and-a-boss-rush-s.md):
   its passive (eny_0134_jsspsi_passive_phase_ctrl) sends the level `bossturn` at HP ≤ 1, and the logs show every
   operator's bar full by its return (EnemyData.revival, stageRules.ts loadRevivals; the replay's log event at the
-  boss's return, revivals.ts fixtureRevivals). The other seven Si fights were short of nothing because their
+  boss's return, stage.ts fixtureRevivals). The other seven Si fights were short of nothing because their
   bars were full already when the first life ended (54–135 s in, the ultimates held through the stretch and pressed
   1–16 s after the return at a full bar, at the base too: `node scripts/probes/resources/ultimates.ts` over
   them), so a refill gives them

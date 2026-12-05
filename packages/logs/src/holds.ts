@@ -537,7 +537,7 @@ export function comboHoldSpans(stops: readonly TimeStop[], share: number): HoldS
     .map((s) => ({ a: (s.start * 1000) / FPS, b: ((s.start + s.scales.length) * 1000) / FPS, rate: (share * s.scales.reduce((t, x) => t + (1 - x), 0)) / s.scales.length }));
 }
 
-/** A stretch of the log (ms): an away stretch (enginecheck.ts awayWindows). */
+/** A stretch of the log (ms): an away stretch (logtimes.ts awayWindows). */
 export interface Gap {
   readonly from: number;
   readonly to: number;

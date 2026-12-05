@@ -1,7 +1,7 @@
 // Round 45 (resources): the team's ultimate energy a stage starts it with (GameData.stageEnergy: full on every
 // boss-rush stage, from the logs, and on Tower 19, by its text) and the Si boss's revival (EnemyData.revival: its life's
 // end sends the level `bossturn`, which the logs show refilling every operator's bar; engine resources.ts reviveTeam).
-// The log check's replay reads both from the fixture (packages/logs stage.ts fixtureStartEnergy, revivals.ts
+// The log check's replay reads both from the fixture (packages/logs stage.ts fixtureStartEnergy and
 // fixtureRevivals); a simulation from its scenario (startEnergy, an enemy action `revival`).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
