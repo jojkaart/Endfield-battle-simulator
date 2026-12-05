@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { checkLog, engineHits, logBuffReplay, readLogFixture, verdictCounts } from "@efsim/cli";
-import { baseBreakdown, filterRecords, formatRecord, hitRecords, layerCastLines, layerLines, layerRows, listedSincesOf, zoneDifference, type HitRecord } from "../packages/logs/src/hitexport.ts";
+import { atkSteps, baseBreakdown, filterRecords, formatRecord, hitRecords, layerCastLines, layerLines, layerRows, listedSincesOf, zoneDifference, type HitRecord } from "../packages/logs/src/hitexport.ts";
 import type { ActiveBuff, KitHit, LandingInputs } from "@efsim/engine";
 import { devFixtures, readDevFixture, resolveFixture, shortId } from "../packages/logs/src/logs.ts";
 import { ROOT } from "./logverdicts.ts";
@@ -209,6 +209,22 @@ describe("layerRows", () => {
     expect(rows.map((r) => [r.listed, r.replay, r.implied === null ? null : Number(r.implied.toFixed(2))])).toEqual([[9, 4, 5], [9, 4, 4]]);
     const lines = layerLines(rows, "o:w", "g");
     expect(lines.at(-1)).toBe("  listed  9:     2 hit(s), the replay's layers median 4, implied 4:1 5:1");
+  });
+
+  // Round 50 (the round-49-mismatched-kits report point 2): the ATK zone holds the panel's ATK% too (here 30%), so a
+  // point of ATK% is Δzone ÷ ΔS between hits of different sums, not zone ÷ (1 + S); 9847 64.755 s (Avywenna under
+  // Liino's Medicant, listed 3) reads implied 4.00 now, 2.70 before.
+  it("reads a point of ATK% from the fight's hits of different sums, the panel's ATK% aside (atkSteps)", () => {
+    const panel = (value: number, predicted: number, layers: number, listed: string[]): HitRecord => {
+      const r = record(value, predicted, layers, listed) as unknown as { landing: { zones: { atk: number } } };
+      r.landing.zones.atk = 1000 * (1 + 0.3 + 0.05 * layers);
+      return r as unknown as HitRecord;
+    };
+    expect([...atkSteps([panel(1500, 1500, 4, []), panel(1300, 1300, 0, [])]).values()].map((x) => Number(x.toFixed(6)))).toEqual([1000]);
+    // 3 layers read, the value one layer (50) over the reading: implied 4; a fight of one sum falls back to zone ÷ (1 + S).
+    const rows = layerRows([panel(1500, 1450, 3, ["g ×3"]), panel(1300, 1300, 0, [])], "o:w", "g");
+    expect(rows.map((r) => Number((r.implied as number).toFixed(2)))).toEqual([4]);
+    expect(Number((layerRows([panel(1500, 1450, 3, ["g ×3"])], "o:w", "g")[0]?.implied as number).toFixed(2))).toBe(3.79);
   });
 
   // Round 33 (the round-35-order report point 4; the round-34-several-targets report point 2).

@@ -693,6 +693,7 @@ export function layerRows(records: readonly HitRecord[], kitBuff: string, gameBu
     const m = r.landing?.modifiers.find((x) => x.kitBuff === kitBuff);
     if (m && !layerOf.has(r.fixture)) layerOf.set(r.fixture, { zone: m.zone, value: m.value });
   }
+  const steps = atkSteps(records);
   const out: LayerRow[] = [];
   for (const r of records) {
     const mods = r.landing?.modifiers.filter((x) => x.kitBuff === kitBuff) ?? [];
@@ -707,10 +708,46 @@ export function layerRows(records: readonly HitRecord[], kitBuff: string, gameBu
       const zones = r.landing.zones as unknown as Record<string, number>;
       const zone = zones[layer.zone];
       const pct = r.landing.modifiers.filter((x) => x.zone === "atk").reduce((s, x) => s + x.value, 0);
-      const part = layer.zone === "atk" ? (zone ?? 0) / (1 + pct) * layer.value : ADDITIVE_ZONES.has(layer.zone) ? layer.value : null;
+      // A point of ATK% is worth the operator's step in the fight (atkSteps), else zone ÷ (1 + the modifiers' ATK%),
+      // which over-reads it by the panel's ATK% and flat ATK.
+      const step = steps.get(`${r.fixture}\u0000${r.operator}`) ?? (zone ?? 0) / (1 + pct);
+      const part = layer.zone === "atk" ? step * layer.value : ADDITIVE_ZONES.has(layer.zone) ? layer.value : null;
       if (zone !== undefined && part) implied = used.length + ((r.value / r.predicted - 1) * zone) / part;
     }
     out.push({ record: r, listed, sinces: gameBuff ? (r.listedSinces?.[gameBuff] ?? []) : [], replay: mods.length, listing: fromLog.length, implied });
+  }
+  return out;
+}
+
+/**
+ * Per fight and operator (key `fixture NUL operator`) what one point of ATK% adds to its ATK zone: Δzone ÷ ΔS between
+ * its hits with different sums S of ATK% modifiers, the median over pairs of distinct sums (each sum's median zone).
+ * A fight with one sum has none (layerRows then reads zone ÷ (1 + S)). Round 50, the round-49-mismatched-kits report
+ * point 2: the ATK zone holds the panel's ATK% and flat ATK too, so zone ÷ (1 + S) over-read the base and 9847's one
+ * missing Medicant layer read as "implied 2.70".
+ */
+export function atkSteps(records: readonly HitRecord[]): Map<string, number> {
+  const sums = new Map<string, Map<number, number[]>>();
+  for (const r of records) {
+    const zone = r.landing ? (r.landing.zones as unknown as Record<string, number>)["atk"] : undefined;
+    if (!r.landing || zone === undefined || !Number.isFinite(zone)) continue;
+    const s = Math.round(r.landing.modifiers.filter((x) => x.zone === "atk").reduce((a, x) => a + x.value, 0) * 1e6) / 1e6;
+    const k = `${r.fixture}\u0000${r.operator}`;
+    const by = sums.get(k) ?? new Map<number, number[]>();
+    sums.set(k, by);
+    by.set(s, [...(by.get(s) ?? []), zone]);
+  }
+  const median = (xs: readonly number[]) => [...xs].sort((a, b) => a - b)[Math.floor((xs.length - 1) / 2)] as number;
+  const out = new Map<string, number>();
+  for (const [k, by] of sums) {
+    const points = [...by].map(([s, zs]) => [s, median(zs)] as const);
+    const ratios: number[] = [];
+    for (let i = 0; i < points.length; i++) for (let j = i + 1; j < points.length; j++) {
+      const [a, b] = [points[i] as readonly [number, number], points[j] as readonly [number, number]];
+      ratios.push((b[1] - a[1]) / (b[0] - a[0]));
+    }
+    const positive = ratios.filter((x) => x > 0 && Number.isFinite(x));
+    if (positive.length) out.set(k, median(positive));
   }
   return out;
 }
