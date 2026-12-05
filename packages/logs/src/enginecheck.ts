@@ -1061,7 +1061,34 @@ function kindOf(data: GameData, fx: LogFixture, operator: string, skillId: strin
  * hit at the engine's primary reading (its crit and log-only effects: engineReadings), the others at the replay's own
  * damage with expected crits.
  */
-export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { readonly landing: LandedHit; readonly predicted: number; readonly totalsCrit?: TotalsCrit }>, whiffs?: ReadonlySet<LandedHit>): TotalsComparison {
+export function fightTotals(c: EngineCheck, primary: TotalsPrimary): TotalsComparison {
+  const { data, fx } = c;
+  const ctx = totalsContext(c, primary);
+  const decided = countedLandings(ctx);
+  const summed = sumLandings(ctx, decided);
+  const rows = oneSidedRows(data, fx, c.replay, summed.countedLandings, ctx.away, decided.uncounted, killGaps(fx), c.names);
+  // totals-whiffs `left-out`: the replay-only landings the counted set reads as whiffs (whiffsLeftOut) are left out of
+  // the decisions again (countedLandings with them, then the sum), their rows kept beside its own as left out
+  // (OneSided.leftOut), so the whiff views still show them. Round 50 (the round-49-missed-hits report point 1): only
+  // the decisions and the sum run again, not the context.
+  if (ctx.leaveOuts.some((w) => w.perHit && w.reason === "whiff")) {
+    const found = whiffsLeftOut(c.replay, rows, summed.countedLandings);
+    if (found.size) {
+      const again = countedLandings(ctx, found);
+      const resummed = sumLandings(ctx, again);
+      const rowsAgain = oneSidedRows(data, fx, c.replay, resummed.countedLandings, ctx.away, again.uncounted, killGaps(fx), c.names);
+      const oneSided = [...rowsAgain.map((x) => x.row), ...rows.filter((x) => x.landing && found.has(x.landing)).map((x) => ({ ...x.row, leftOut: "whiff" as const }))];
+      return totalsOf(ctx, again, resummed, oneSided);
+    }
+  }
+  return totalsOf(ctx, decided, summed, rows.map((x) => x.row));
+}
+
+/** fightTotals' reading of each logged hit: its landing, its predicted damage and the crit the totals give it. */
+type TotalsPrimary = ReadonlyMap<LogHit, { readonly landing: LandedHit; readonly predicted: number; readonly totalsCrit?: TotalsCrit }>;
+
+/** The fight-wide facts fightTotals' decisions and sum read: computed once, whatever landings a leave-out takes. */
+function totalsContext(c: EngineCheck, primary: TotalsPrimary) {
   const { data, fx } = c;
   const add = (o: Record<string, number>, k: string, v: number) => (o[k] = (o[k] ?? 0) + v);
   const logged = { damage: 0, perOperator: {} as Record<string, number>, perKind: {} as Record<string, number>, hits: 0, statusHits: 0, crits: 0, known: 0, staggered: 0, last: 0 };
@@ -1078,7 +1105,6 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
     if (h.effects.some((e) => /poise_break/.test(e.buff))) logged.staggered++;
     logged.last = Math.max(logged.last, h.t);
   }
-  const sim = { damage: 0, perOperator: {} as Record<string, number>, perKind: {} as Record<string, number>, hits: 0, statusHits: 0, crits: 0, known: 0, staggered: 0, last: 0 };
   const matched = new Map([...primary].map(([h, p]) => [p.landing, { hit: h, predicted: p.predicted }]));
   // In a fight read per target (fightTargets), a landing stands for one logged hit on each target it reached: those
   // on other targets than the matched one's count it again, each at its own reading (9c6e's second Wanderer), whether
@@ -1139,7 +1165,6 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
   const lastCapped = fx.hits.some((h) => h.t === logged.last && h.uncapped !== undefined && h.uncapped > h.value);
   const killKind: KillKind = hp !== undefined && hp > 0 && Math.abs(logged.damage - hp) <= 0.005 * hp ? "max-hp" : lastCapped ? "capped" : lastLifeKilled(data, fx) ? "lives" : stageScaledKill(data, fx) ? "stage-scaled" : "none";
   const kill = killKind === "max-hp" ? (hp as number) : killKind !== "none" ? logged.damage : null;
-  let simKill: number | null = null;
   // Landings the log can't have (the fixture's `absent`, judged by hand): each the nearest of its operator's skill and hit.
   const absent = new Set<LandedHit>();
   const unmatched: AbsentLanding[] = [];
@@ -1166,14 +1191,12 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
   const opening = openingAway(fx, readingOf(c.replay.assume, "fight-opening"));
   // Damage-only leave-outs (totalsLeaveOuts): the replay keeps these landings' effects; the totals drop their damage.
   const leaveOuts = totalsLeaveOuts(fx, c.replay.assume);
-  const leftOut = new Map<string, { reason: string; landings: number; damage: number }>();
   const isAway = (frame: number) =>
     (opening !== null && frame <= opening.to) ||
     away.some((w) => (awayEdge === 0 ? frame > Math.round((w.from * 30) / 1000) && frame < Math.round((w.to * 30) / 1000) : (frame * 1000) / 30 > w.from + awayEdge && (frame * 1000) / 30 < w.to - awayEdge)) ||
     keptGaps.some((w) => (frame * 1000) / 30 > w.from + KILL_EDGE_MS && (frame * 1000) / 30 < w.to - KILL_EDGE_MS);
   // With the replay's enemy away too (enemy-away `absent`), the frames the enemy leaves at: each stretch's first hit's.
   const leaving = new Set(readingOf(c.replay.assume, "enemy-away") === "absent" ? away.map((w) => Math.round((w.from * 30) / 1000)) : []);
-  let awayLeftOut = 0;
   // The killing blow's frame: the log's, or the replay's landing of a killing hit if sooner (4360: the battle skill's
   // twelve returning lances land in one frame at 119.20 s, the log's eight before the kill end at 119.235 s).
   const killFrame = Math.min(
@@ -1183,14 +1206,6 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
       return "unknown" in l ? [] : [l.frame];
     }),
   );
-  const counted = new Set<LandedHit>();
-  const parts: TotalPart[] = [];
-  const countedLandings: CountedLanding[] = [];
-  const uncounted = new Map<LandedHit, string>();
-  // A recorded burst counts what its record's landings dealt as counted here (recordedBurstRuns), each landing's first count.
-  const runs = recordedBurstRuns(c);
-  const valued = new Map<LandedHit, number>();
-  const recordedValues: RecordedValue[] = [];
   // An enemy born with a number shield (EnemyData.openingShield, round 38: Gloomwald's Rage, 3 to 5 stacks): every hit
   // deals 0 until its count reaches 0, the last stack's hit too, and the log records no hit of 0, so its first hit
   // is the latest the shield can have broken. The count's own end isn't in the log (a stack per cast whose hit reaches
@@ -1199,6 +1214,30 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
   // 3.06 s, 2.9 s before its first hit). The six development logs' casts before it never exceed the stacks
   // (scripts/probes/stages/bigents-opening.ts).
   const shieldedUntil = data.enemies[fx.enemy.id]?.openingShield && fx.hits.length ? Math.round((Math.min(...fx.hits.map((h) => h.t)) * 30) / 1000) : null;
+  return { c, primary, logged, matched, onOthers, cappedHit, fixedHit, fixedAgain, fixedPerTarget, end, hp, killKind, kill, absent, unmatched, killing, away, shielded, leaveOuts, isAway, leaving, killFrame, shieldedUntil };
+}
+
+type TotalsContext = ReturnType<typeof totalsContext>;
+
+/** fightTotals' decisions: the landings that count, in frame order, and why each other one doesn't. */
+interface TotalsDecisions {
+  readonly counted: readonly LandedHit[];
+  readonly uncounted: ReadonlyMap<LandedHit, string>;
+  readonly leftOut: readonly { readonly reason: string; readonly landings: number; readonly damage: number }[];
+  readonly awayLeftOut: number;
+}
+
+/**
+ * Which of the replay's landings count in the totals (TotalsDecisions): away, absent, shielded, past the log's end or
+ * the kill, a damage-only leave-out (totalsLeaveOuts; `whiffs`: the landings totals-whiffs `left-out` takes, found
+ * from a first decision's one-sided rows). No valuation: a per-hit leave-out reruns only this and the sum.
+ */
+function countedLandings(ctx: TotalsContext, whiffs?: ReadonlySet<LandedHit>): TotalsDecisions {
+  const { c, matched, cappedHit, fixedHit, absent, end, shielded, shieldedUntil, isAway, leaveOuts, leaving, kill, killFrame } = ctx;
+  const counted: LandedHit[] = [];
+  const uncounted = new Map<LandedHit, string>();
+  const leftOut = new Map<string, { reason: string; landings: number; damage: number }>();
+  let awayLeftOut = 0;
   for (const l of [...c.replay.hits].sort((a, b) => a.frame - b.frame)) {
     const m = matched.get(l);
     const capped = cappedHit.get(l);
@@ -1228,7 +1267,7 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
       uncounted.set(l, "away");
       continue;
     }
-    // A per-hit leave-out (TotalsLeaveOut.perHit): a whiff the first pass found (whiffsLeftOut, below).
+    // A per-hit leave-out (TotalsLeaveOut.perHit): a whiff the first decision found (whiffsLeftOut, fightTotals).
     const leave = !m && !capped ? leaveOuts.find((w) => (w.perHit ? w.reason === "whiff" && whiffs?.has(l) : l.frame >= w.from && l.frame <= w.to)) : undefined;
     if (leave) {
       const tally = leftOut.get(leave.reason) ?? { reason: leave.reason, landings: 0, damage: 0 };
@@ -1252,6 +1291,28 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
       uncounted.set(l, "after the kill");
       continue;
     }
+    counted.push(l);
+  }
+  return { counted, uncounted, leftOut: [...leftOut.values()], awayLeftOut };
+}
+
+/** The counted landings valued (a matched reading, a recorded burst's run, a cap) and summed into the simulated totals. */
+function sumLandings(ctx: TotalsContext, decided: TotalsDecisions) {
+  const { c, primary, matched, cappedHit, fixedHit, fixedAgain, fixedPerTarget, onOthers, killing, end, kill } = ctx;
+  const { data, fx } = c;
+  const add = (o: Record<string, number>, k: string, v: number) => (o[k] = (o[k] ?? 0) + v);
+  const sim = { damage: 0, perOperator: {} as Record<string, number>, perKind: {} as Record<string, number>, hits: 0, statusHits: 0, crits: 0, known: 0, staggered: 0, last: 0 };
+  let simKill: number | null = null;
+  const counted = new Set<LandedHit>();
+  const parts: TotalPart[] = [];
+  const countedLandings: CountedLanding[] = [];
+  // A recorded burst counts what its record's landings dealt as counted here (recordedBurstRuns), each landing's first count.
+  const runs = recordedBurstRuns(c);
+  const valued = new Map<LandedHit, number>();
+  const recordedValues: RecordedValue[] = [];
+  for (const l of decided.counted) {
+    const m = matched.get(l);
+    const capped = cappedHit.get(l);
     let damage: number;
     if (m) damage = Math.min(m.predicted, m.hit.uncapped !== undefined || killing.has(m.hit) ? m.hit.value : Infinity);
     else damage = landingCheckValue(c, l);
@@ -1290,21 +1351,17 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
   }
   const recordedShifts = recordedBurstShifts(runs, counted, valued);
   for (const s of recordedShifts) add(sim.perOperator, s.operator, s.amount);
+  return { sim, simKill: simKill as number | null, parts, countedLandings, recordedShifts, recordedValues };
+}
+
+/** fightTotals' result from its context, decisions and sum. */
+function totalsOf(ctx: TotalsContext, decided: TotalsDecisions, summed: ReturnType<typeof sumLandings>, oneSided: OneSided[]): TotalsComparison {
+  const { logged, kill, absent, unmatched, away, killKind, hp } = ctx;
   const totals = (x: typeof logged, killMs: number | null): FightTotals => ({
     damage: x.damage, perOperator: x.perOperator, perKind: x.perKind, hits: x.hits, statusHits: x.statusHits, critShare: x.known ? x.crits / x.known : 0, staggeredHits: x.staggered, lastHitMs: x.last, killMs,
   });
-  const rows = oneSidedRows(data, fx, c.replay, countedLandings, away, uncounted, killGaps(fx), c.names);
-  // totals-whiffs `left-out`: the replay-only landings the first pass reads as whiffs (whiffsLeftOut) are left out of a
-  // second, their rows kept beside its own as left out (OneSided.leftOut), so the whiff views still show them.
-  if (whiffs === undefined && leaveOuts.some((w) => w.perHit && w.reason === "whiff")) {
-    const found = whiffsLeftOut(c.replay, rows, countedLandings);
-    if (found.size) {
-      const again = fightTotals(c, primary, found);
-      return { ...again, oneSided: [...again.oneSided, ...rows.filter((x) => x.landing && found.has(x.landing)).map((x) => ({ ...x.row, leftOut: "whiff" as const }))] };
-    }
-  }
-  const oneSided = rows.map((x) => x.row);
-  return { logged: totals(logged, kill !== null ? logged.last : null), simulated: totals(sim, simKill), absent: { leftOut: absent.size, unmatched }, away: { windows: away, leftOut: awayLeftOut }, leftOut: [...leftOut.values()], recordedShifts, recordedValues, parts, oneSided, kill: { kind: killKind, maxHp: hp !== undefined && hp > 0 ? hp : null } };
+  const { sim, simKill, parts, recordedShifts, recordedValues } = summed;
+  return { logged: totals(logged, kill !== null ? logged.last : null), simulated: totals(sim, simKill), absent: { leftOut: absent.size, unmatched }, away: { windows: away, leftOut: decided.awayLeftOut }, leftOut: [...decided.leftOut], recordedShifts, recordedValues, parts, oneSided, kill: { kind: killKind, maxHp: hp !== undefined && hp > 0 ? hp : null } };
 }
 /** How far inside such a stretch a replay landing must be to be left out (a hit at its edge may be a logged one's twin). */
 const AWAY_EDGE_MS = 300;
