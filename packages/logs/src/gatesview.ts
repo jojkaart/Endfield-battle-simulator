@@ -298,7 +298,9 @@ export function gatesView(data: GameData, logs: readonly GateRows[], opts: { rea
         if (w.used) k.used++;
         bySource.set(w.source, k);
       }
-      lines.push(`  combo: ${combos.length} press(es), ${shut.length} with the window shut${shut.length ? ` (${shut.map((r) => `${r.log} ${s(r.frame)}`).slice(0, 4).join(", ")}${shut.length > 4 ? ", …" : ""})` : ""}${ws.length ? `; windows ${runs.length} (stretches; ${ws.length} openings and refreshes), used ${runs.filter((w) => w.used).length}: ${[...bySource].sort((a, b) => b[1].n - a[1].n).map(([k, v]) => `${k} ${v.used}/${v.n}`).join(", ")}` : ""}`);
+      // Every shut press where operators are named (round 49: the remaining shut presses by opener took a probe), else four.
+      const shown = opts.operator?.length ? shut.length : 4;
+      lines.push(`  combo: ${combos.length} press(es), ${shut.length} with the window shut${shut.length ? ` (${shut.map((r) => `${r.log} ${s(r.frame)}`).slice(0, shown).join(", ")}${shut.length > shown ? ", …" : ""})` : ""}${ws.length ? `; windows ${runs.length} (stretches; ${ws.length} openings and refreshes), used ${runs.filter((w) => w.used).length}: ${[...bySource].sort((a, b) => b[1].n - a[1].n).map(([k, v]) => `${k} ${v.used}/${v.n}`).join(", ")}` : ""}`);
     }
   }
   const early = rows.filter((r) => (r.lock?.slack ?? 0) < EARLY_FRAMES || (r.cooldown?.slack ?? 0) < EARLY_FRAMES).sort((a, b) => Math.min(a.lock?.slack ?? 0, a.cooldown?.slack ?? 0) - Math.min(b.lock?.slack ?? 0, b.cooldown?.slack ?? 0));
