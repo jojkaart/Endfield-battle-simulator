@@ -28,7 +28,10 @@ Done:
 
 Smoke: the Typhoeus team's zero-energy example needed Perlica's 25.2 s combo at 26 s (where it started before; the
 same total); the unvalued Laevatain search +1.6%; the loop tests pin `shut` (a kept window crosses a round's
-boundary at another offset). team-ab against 735acfc, sustained DPS: estella-si-akekuri-arcane +11.62% (full
+boundary at another offset). Smoke missed six more tests that premerge found (batch4-skills S7, burst-applied's
+shut-window words, combo-windows' 3f78 lead, policy's Typhoeus dive, the two slow loop CLI tests): each now reads
+`shut` or checks both readings; `npx vitest related --run packages/engine/src/timeline/actions.ts` before the first
+premerge would have found them. team-ab against 735acfc, sustained DPS: estella-si-akekuri-arcane +11.62% (full
 energy) and +8.44% (zero), typhoeus-arcane-liino-perlica +4.21% and +4.05% (a trigger during a combo's cooldown
 now leaves a window to press at its end); the scenarios' 60 s timelines are unchanged.
 
