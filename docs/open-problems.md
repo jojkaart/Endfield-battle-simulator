@@ -225,8 +225,9 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    is never read for her. Still possible: Purrchena's Finisher's empty window (37–56): no logged pair after it
    decides what an empty list allows.
 3. **Smaller early pairs, unchecked**: Rossi battle → basic (6 of 17 early, mode −14 frames), Arcane battle → basic
-   chain step (4 of 9, mode −10), Si battle → battle (10 of 42, mode −9), Purrchena combo → battle (3 of 10, mode
-   −11).
+   chain step (4 of 9, mode −10), Purrchena combo → battle (3 of 10, mode −11). Si battle → battle (10 of 42) went
+   with item 2 (round 45: Final Stroke runs beside her action, so the press after it meets no lock of its own;
+   `zmdlogs gates --all --operator Si` lists none early).
 4. **Casts before their cooldown** (measure: development 33 of 1048 judged): the causes in "Casts made before their
    cooldown" above. Kay's combo (round 45, `zmdlogs cooldowns` over her 14 logs: 102 pairs, 7 early): 543f 14.90 →
    19.40 s −1.50 s with 1.70 s of teammates' ultimate stops between (the cooldown held through it; the game's not?);
