@@ -58,6 +58,10 @@ describe("the replay's decisions", () => {
     const other = { cast: { ...cast, skillId: "op_a_combo_2_skill", start: 30000 }, frame: 900, skillId: "op_a_combo_2_skill", index: 8 };
     const stateAt = (f: number) => ({ readyAt: { [cast.skillId]: f < 900 ? 1140 : 1210 } }) as unknown as TimelineState;
     const set = replayDecisions(data, fakeReplay({ made: [...made, other], stateAt })).filter((x) => x.kind === "COOLDOWN");
+    // None between, but the last cast's own step set a shorter cooldown than its own (6271's Kay: 2.54 s of 6.00 s).
+    const cut = (f: number) => ({ readyAt: { [cast.skillId]: f <= 600 ? 0 : 1210 } }) as unknown as TimelineState;
+    const own = replayDecisions(data, fakeReplay({ made: [{ ...(made[1] as (typeof made)[1]), early: { readyAt: 1210, last: { frame: 600, cooldownFrames: 900 } } }], stateAt: cut })).filter((x) => x.kind === "COOLDOWN");
+    expect(own[0]?.text).toMatch(/readyAt −9\.67 s from it since \(last set by its last cast's own step: ready at 40\.33 right after it, 20\.33 s of the 30\.00 s it set/);
     expect(set[1]?.text).toMatch(/readyAt \+2\.33 s from it since \(last set by its own op_a_combo_2_skill cast at 30\.00 s \(\+2\.33 s: a trigger's cooldown action, or its stop\)\)/);
   });
 

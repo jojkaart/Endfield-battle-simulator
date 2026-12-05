@@ -212,8 +212,15 @@ export function replayDecisions(data: GameData, replay: BuffReplay, fx?: LogFixt
     if (m.early) {
       const e = m.early;
       const moved = e.last ? e.readyAt - (e.last.frame + e.last.cooldownFrames) : 1;
-      const setBy = moved !== 0 && m.skillId !== null ? cooldownSetters(data, replay, m.cast.operator, m.skillId, e.last?.frame ?? -1, m.frame).at(-1) : undefined;
-      out.push(cooldownDecision(data, { ...m, early: e }, setBy && setterWords(data, m.cast.operator, setBy)));
+      // As `zmdlogs cooldowns` reads them: the last setter not at another operator's stop; none between, yet the ready
+      // frame right after the last cast isn't its cooldown's (6271's Kay: 2.54 s of 6.00 s): the last cast's own step;
+      // else a setter at another's stop.
+      const steps = moved !== 0 && m.skillId !== null ? cooldownSetters(data, replay, m.cast.operator, m.skillId, e.last?.frame ?? -1, m.frame) : [];
+      const setBy = steps.filter((x) => !x.stop).at(-1);
+      const after = e.last && m.skillId !== null ? replay.stateAt(e.last.frame + 1)?.readyAt[m.skillId] : undefined;
+      const own = !setBy && e.last && after !== undefined && Math.abs(after - (e.last.frame + e.last.cooldownFrames)) > 1 ? `its last cast's own step: ready at ${s(msOf(after))} right after it, ${s(msOf(after - e.last.frame))} s of the ${s(msOf(e.last.cooldownFrames))} s it set (a trigger's cooldown action at the cast, or its startCdFrame)` : undefined;
+      const atStop = steps.at(-1);
+      out.push(cooldownDecision(data, { ...m, early: e }, setBy ? setterWords(data, m.cast.operator, setBy) : (own ?? (atStop && setterWords(data, m.cast.operator, atStop)))));
     }
     // A kit jump kept with pinned landings in its skipped part (drivers.ts replayCast `keptSkipped`): they land all the
     // same, beside the path the jump goes to (round 16, slots-and-paths report point 1: six slashes for one combo).
