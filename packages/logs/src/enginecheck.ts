@@ -19,7 +19,7 @@ import type { BuffReplay, Fact, ReplayCastFacts } from "./buffreplay.ts";
 import type { Assumption } from "./assumptions.ts";
 import type { VerdictCount } from "./logcheck.ts";
 import { isRecordedBurst, recordedBurst, replayRecordRun, type RecordedBurstReading } from "./recordedburst.ts";
-import { kindShares, oneSidedLandings, type CountedLanding, type KeyShare, type KindShare, type OneSided } from "./onesided.ts";
+import { kindShares, oneSidedRows, whiffsLeftOut, type CountedLanding, type KeyShare, type KindShare, type OneSided } from "./onesided.ts";
 import { boundarySubsets, buffFile, isCorrosionBuff, kitStackCaps, logModifiers, teamPanels, withoutOwnFood, type HitCategory, type StackCap } from "./logeffects.ts";
 import { assignTargets, enemyBuffCarriers, enemyUnit, gapsWithTargetsLeft, isStatusModifier, keepsKillGaps, landingPerTarget, landingPerTargetUngated, onRecordCarriers, readsTargets, SHIELDED_TARGET, shieldedLandings, shieldedTargets, unitsAt, type BuffCarrier, type ReplayTargets, type TargetAssignment, type TargetHitInput } from "./targets.ts";
 import { awayWindows, lifeEnds } from "./logtimes.ts";
@@ -1061,7 +1061,7 @@ function kindOf(data: GameData, fx: LogFixture, operator: string, skillId: strin
  * hit at the engine's primary reading (its crit and log-only effects: engineReadings), the others at the replay's own
  * damage with expected crits.
  */
-export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { readonly landing: LandedHit; readonly predicted: number; readonly totalsCrit?: TotalsCrit }>): TotalsComparison {
+export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { readonly landing: LandedHit; readonly predicted: number; readonly totalsCrit?: TotalsCrit }>, whiffs?: ReadonlySet<LandedHit>): TotalsComparison {
   const { data, fx } = c;
   const add = (o: Record<string, number>, k: string, v: number) => (o[k] = (o[k] ?? 0) + v);
   const logged = { damage: 0, perOperator: {} as Record<string, number>, perKind: {} as Record<string, number>, hits: 0, statusHits: 0, crits: 0, known: 0, staggered: 0, last: 0 };
@@ -1228,7 +1228,8 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
       uncounted.set(l, "away");
       continue;
     }
-    const leave = !m && !capped ? leaveOuts.find((w) => l.frame >= w.from && l.frame <= w.to) : undefined;
+    // A per-hit leave-out (TotalsLeaveOut.perHit): a whiff the first pass found (whiffsLeftOut, below).
+    const leave = !m && !capped ? leaveOuts.find((w) => (w.perHit ? w.reason === "whiff" && whiffs?.has(l) : l.frame >= w.from && l.frame <= w.to)) : undefined;
     if (leave) {
       const tally = leftOut.get(leave.reason) ?? { reason: leave.reason, landings: 0, damage: 0 };
       leftOut.set(leave.reason, tally);
@@ -1292,7 +1293,17 @@ export function fightTotals(c: EngineCheck, primary: ReadonlyMap<LogHit, { reado
   const totals = (x: typeof logged, killMs: number | null): FightTotals => ({
     damage: x.damage, perOperator: x.perOperator, perKind: x.perKind, hits: x.hits, statusHits: x.statusHits, critShare: x.known ? x.crits / x.known : 0, staggeredHits: x.staggered, lastHitMs: x.last, killMs,
   });
-  const oneSided = oneSidedLandings(data, fx, c.replay, countedLandings, away, uncounted, killGaps(fx), c.names);
+  const rows = oneSidedRows(data, fx, c.replay, countedLandings, away, uncounted, killGaps(fx), c.names);
+  // totals-whiffs `left-out`: the replay-only landings the first pass reads as whiffs (whiffsLeftOut) are left out of a
+  // second, their rows kept beside its own as left out (OneSided.leftOut), so the whiff views still show them.
+  if (whiffs === undefined && leaveOuts.some((w) => w.perHit && w.reason === "whiff")) {
+    const found = whiffsLeftOut(c.replay, rows, countedLandings);
+    if (found.size) {
+      const again = fightTotals(c, primary, found);
+      return { ...again, oneSided: [...again.oneSided, ...rows.filter((x) => x.landing && found.has(x.landing)).map((x) => ({ ...x.row, leftOut: "whiff" as const }))] };
+    }
+  }
+  const oneSided = rows.map((x) => x.row);
   return { logged: totals(logged, kill !== null ? logged.last : null), simulated: totals(sim, simKill), absent: { leftOut: absent.size, unmatched }, away: { windows: away, leftOut: awayLeftOut }, leftOut: [...leftOut.values()], recordedShifts, recordedValues, parts, oneSided, kill: { kind: killKind, maxHp: hp !== undefined && hp > 0 ? hp : null } };
 }
 /** How far inside such a stretch a replay landing must be to be left out (a hit at its edge may be a logged one's twin). */
