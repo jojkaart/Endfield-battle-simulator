@@ -5,7 +5,7 @@
 // readings (packages/cli/src/measured.ts), the rest replayed; the combo windows take a traced replay, so they come
 // from the replayed logs only (--fresh: every log's).
 
-import { devFixtures, gateRows, gatesView, type GateRow, type GateRows } from "@efsim/logs";
+import { devFixtures, gateRows, gatesView, type GateRows } from "@efsim/logs";
 import { measuredRecords, replaysLeft } from "../../measured.ts";
 import { subcommand } from "./subcommand.ts";
 
@@ -33,12 +33,12 @@ export default subcommand({
                                           kept rows unread
 `,
   options: { list: { type: "string" }, fresh: { type: "boolean", default: false } },
-  replays: ({ values, args, assume, operators, selection }) => replaysLeft("gates", selected(args, selection.all === true, operators).map((d) => d.file), assume, { fresh: values.fresh }),
+  replays: async ({ values, args, assume, operators, selection }) => replaysLeft("gates", selected(args, selection.all === true, operators).map((d) => d.file), assume, { fresh: values.fresh }),
   run: async ({ values, args, data, assume, operators, selection, progress }) => {
     const list = values.list !== undefined ? Number(values.list) : 40;
     if (!Number.isInteger(list) || list < 0) throw new Error("--list takes a count");
     const logs = selected(args, selection.all === true, operators);
-    const { kept, line } = await measuredRecords<readonly GateRow[]>("gates", logs.map((d) => d.file), assume, { fresh: values.fresh });
+    const { kept, line } = measuredRecords("gates", logs.map((d) => d.file), assume, { fresh: values.fresh });
     if (line) progress(line);
     const left = logs.filter((d) => !kept.has(d.file)).length;
     if (selection.all && left) progress(`zmdlogs gates --all: ${left} logs, a replay each (seconds): run it in the background with its output to a file`);

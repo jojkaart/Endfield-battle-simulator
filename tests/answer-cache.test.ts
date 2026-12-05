@@ -7,8 +7,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { ENGINE_ASSUMPTIONS, traceReadings } from "@efsim/engine";
 import { readDevFixture, snapshotEntry } from "@efsim/logs";
-import { answerCache, blobId, jobFormat, treeCodeKey, withWorkerBlob } from "../scripts/answer-cache.ts";
-import { ANSWER_FORMAT, JOB_FORMATS, WORKER_BLOB } from "../scripts/measure-format.ts";
+import { answerCache, decisionLine, jobFormat, KEY_LEFT_OUT, staleWorkerFiles, treeCodeKey, withWorkerBlobs, workerBlobsNow } from "../scripts/answer-cache.ts";
+import { JOB_FORMATS, WORKER_FILES } from "../scripts/measure-format.ts";
 import { decidedIn, decidedReachLine, enemyMatches, enemyReach, kitReach, lastMovedLogs, LONG_WAIT_MS, namedLogs, narrowerLines, readingReachLine, readVariantLines, readVariants, smallMeasure, teamReaches } from "../scripts/measure.ts";
 
 const dirs: string[] = [];
@@ -66,22 +66,54 @@ describe("the answer cache", () => {
     for (const code of readdirSync(dir)) expect(readdirSync(join(dir, code)).every((f) => /^[0-9a-f]{40}\.json$/.test(f))).toBe(true);
   });
 
-  // Round 30 (round 29's own report point 1): the key reads the worker's answer format, not its text.
-  it("knows the measure worker's text: a change to it decides ANSWER_FORMAT (scripts/measure-format.ts)", () => {
-    const now = blobId(readFileSync(new URL("../scripts/measure-worker.ts", import.meta.url)));
-    expect(
-      now,
-      `scripts/measure-worker.ts changed: bump ANSWER_FORMAT (now ${ANSWER_FORMAT}) in scripts/measure-format.ts if every kind's answer is computed differently (the verdicts, an extra's meaning); only one job kind's (${Object.entries(JOB_FORMATS).map(([k, v]) => `${k} ${v}`).join(", ")}): bump its JOB_FORMATS entry alone; a new describing extra or a comment needs no bump (kept answers lack it, as an older commit's code would: a new extra adds its name to measure-worker.ts WORKER_EXTRAS, so measure.ts predatesLines counts the kept answers without it). Then set WORKER_BLOB to "${now}": node scripts/answer-cache.ts --worker-blob --write.`,
-    ).toBe(WORKER_BLOB);
+  // Round 30 (round 29's own report point 1): the key reads the worker's answer format, not its text. Round 46 (the
+  // round-44-structure report point 1): each job kind's module has its blob, and its change decides its kinds' formats.
+  it("knows the measure worker's text: a change to it decides ANSWER_FORMAT or its kinds' JOB_FORMATS (scripts/measure-format.ts)", () => {
+    const stale = staleWorkerFiles();
+    expect(stale.map((s) => `${decisionLine(s.file, s.kinds)}. Then set its blob id to "${s.blob}": node scripts/answer-cache.ts --worker-blob --write.`)).toEqual([]);
   });
 
-  // Round 44 (the round-42-tools report point 2): --worker-blob --write rewrites WORKER_BLOB's line alone.
-  it("sets WORKER_BLOB's line alone (answer-cache.ts --worker-blob --write)", () => {
+  // Every script the worker loads for an answer is in WORKER_FILES (a new job module or helper gets its line).
+  it("lists every script the worker imports in WORKER_FILES", () => {
+    const imports = (file: string): string[] => [...readFileSync(new URL(`../${file}`, import.meta.url), "utf8").matchAll(/^import (?!type )[^;]*? from "(\.{1,2}\/[^"]+)";$/gm)].map((m) => new URL(m[1] as string, new URL(`../${file}`, import.meta.url)).pathname.replace(/.*?\/scripts\//, "scripts/")).filter((p) => p.startsWith("scripts/"));
+    const seen = new Set<string>();
+    const walk = (f: string) => {
+      if (seen.has(f)) return;
+      seen.add(f);
+      for (const g of imports(f)) walk(g);
+    };
+    walk("scripts/measure-worker.ts");
+    // code-errors.ts is in the code key itself (answercache.ts keyOf); usage.ts prints help.
+    expect([...seen].filter((f) => !(f in WORKER_FILES) && f !== "scripts/code-errors.ts" && f !== "scripts/usage.ts").sort()).toEqual([]);
+    expect(Object.keys(workerBlobsNow()).sort()).toEqual(Object.keys(WORKER_FILES).sort());
+  });
+
+  // Round 44 (the round-42-tools report point 2): --worker-blob --write rewrites the blob ids alone.
+  it("sets the WORKER_FILES blob ids alone (answer-cache.ts --worker-blob --write)", () => {
     const text = readFileSync(new URL("../scripts/measure-format.ts", import.meta.url), "utf8");
-    const out = withWorkerBlob(text, "0".repeat(40));
-    expect(out).toContain(`export const WORKER_BLOB = "${"0".repeat(40)}";`);
-    expect(out.split("\n").filter((l, i) => l !== text.split("\n")[i])).toEqual([`export const WORKER_BLOB = "${"0".repeat(40)}";`]);
-    expect(() => withWorkerBlob("export const ANSWER_FORMAT = 1;\n", "1".repeat(40))).toThrow(/WORKER_BLOB/);
+    const out = withWorkerBlobs(text, { "scripts/measure-jobs/identity.ts": "0".repeat(40) });
+    const changed = out.split("\n").filter((l, i) => l !== text.split("\n")[i]);
+    expect(changed).toEqual([`  "scripts/measure-jobs/identity.ts": { blob: "${"0".repeat(40)}", kinds: ["identity", "data", "data-parts"] },`]);
+    expect(() => withWorkerBlobs("export const ANSWER_FORMAT = 1;\n", { "scripts/x.ts": "1".repeat(40) })).toThrow(/WORKER_FILES/);
+    expect(staleWorkerFiles({ "scripts/a.ts": "2" }, { "scripts/a.ts": { blob: "1", kinds: ["identity"] } })).toEqual([{ file: "scripts/a.ts", kinds: ["identity"], blob: "2" }]);
+    expect(decisionLine("scripts/measure-jobs/identity.ts", ["identity"])).toMatch(/^scripts\/measure-jobs\/identity.ts changed: bump JOB_FORMATS identity \(now 2\)/);
+    expect(decisionLine("scripts/measure-worker.ts", ["*"])).toContain("ANSWER_FORMAT");
+  });
+
+  // Round 46 (the round-44-tools report point 1): the cache's own modules sit in packages/logs, outside the code key,
+  // so a tree keys as it did before they moved there, and nothing a replay runs imports them.
+  it("leaves the answer cache's own modules out of the code key, and no replay module imports them", () => {
+    const a = tree("export const A = 1;\n");
+    const b = tree("export const A = 1;\n");
+    for (const f of KEY_LEFT_OUT) {
+      mkdirSync(join(b, f, ".."), { recursive: true });
+      writeFileSync(join(b, f), "export const X = 1;\n");
+    }
+    expect(treeCodeKey(b)).toBe(treeCodeKey(a));
+    const src = new URL("../packages/", import.meta.url);
+    const own = new Set([...KEY_LEFT_OUT].map((f) => f.replace(/^packages\//, "")));
+    const importers = ["logs/src", "engine/src", "data/src"].flatMap((d) => readdirSync(new URL(d, src), { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".ts")).map((f) => `${d}/${f}`)).filter((f) => !own.has(f) && f !== "logs/src/index.ts" && /from "\.\/(answercache|measuredrecords)\.ts"/.test(readFileSync(new URL(f, src), "utf8")));
+    expect(importers).toEqual([]);
   });
 
   // Round 33 (round 32's own report point 1): a kind's own format, so reworking one job kind keeps the others' answers.
@@ -94,9 +126,12 @@ describe("the answer cache", () => {
     expect(jobFormat("no-such-kind")).toBe(1);
     expect(jobFormat("data-parts", { "data-parts": 2 })).toBe(2);
     // Every worker job kind is listed (a new kind gets its entry at 1).
-    const kinds = /readonly what: ([^;]+);/.exec(readFileSync(new URL("../scripts/measure-worker.ts", import.meta.url), "utf8"))?.[1]?.match(/"[^"]+"/g)?.map((s) => s.slice(1, -1)) ?? [];
+    const kinds = /readonly what: ([^;]+);/.exec(readFileSync(new URL("../scripts/measure-jobs/context.ts", import.meta.url), "utf8"))?.[1]?.match(/"[^"]+"/g)?.map((s) => s.slice(1, -1)) ?? [];
     expect(kinds.length).toBeGreaterThan(0);
     expect(kinds.filter((k) => !(k in JOB_FORMATS)), "a MeasureJob kind without its JOB_FORMATS entry").toEqual([]);
+    // Every kind is some WORKER_FILES script's (its formats are decided when that script changes).
+    const covered = new Set(Object.values(WORKER_FILES).flatMap((f) => f.kinds));
+    expect(kinds.filter((k) => !covered.has(k))).toEqual([]);
     expect(answerCache(t, {}, dir)?.get(job)).toEqual({ kept: true });
   });
 

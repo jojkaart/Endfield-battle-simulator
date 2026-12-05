@@ -4,7 +4,7 @@
 // from measure's kept answers where it has one at this code and readings (packages/cli/src/measured.ts), the rest
 // replayed.
 
-import { devFixtures, resourceRecord, resourcesView, type ResourceRecord } from "@efsim/logs";
+import { devFixtures, resourceRecord, resourcesView } from "@efsim/logs";
 import { measuredRecords, replaysLeft } from "../../measured.ts";
 import { subcommand } from "./subcommand.ts";
 
@@ -36,12 +36,12 @@ export default subcommand({
     json: { type: "boolean", default: false },
     fresh: { type: "boolean", default: false },
   },
-  replays: ({ values, args, assume, operators, selection }) => replaysLeft("resources", selected(args, selection.all === true, operators).map((d) => d.file), assume, { fresh: values.fresh }),
+  replays: async ({ values, args, assume, operators, selection }) => replaysLeft("resources", selected(args, selection.all === true, operators).map((d) => d.file), assume, { fresh: values.fresh }),
   run: async ({ values, args, data, assume, operators, selection, progress }) => {
     const top = values.top !== undefined ? Number(values.top) : undefined;
     if (top !== undefined && !(Number.isInteger(top) && top >= 0)) throw new Error("--top takes a count");
     const logs = selected(args, selection.all === true, operators);
-    const { kept, line } = await measuredRecords<ResourceRecord>("resources", logs.map((d) => d.file), assume, { fresh: values.fresh });
+    const { kept, line } = measuredRecords("resources", logs.map((d) => d.file), assume, { fresh: values.fresh });
     if (line) progress(line);
     const left = logs.filter((d) => !kept.has(d.file)).length;
     if (selection.all && left) progress(`zmdlogs resources --all: ${left} logs, a replay each (seconds): run it in the background with its output to a file`);

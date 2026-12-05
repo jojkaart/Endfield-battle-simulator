@@ -2407,7 +2407,7 @@ export function mixedPerHit(mixed: readonly string[], before: ReadonlyMap<string
  */
 export function movedCasts(logs: readonly string[], before: ReadonlyMap<string, readonly string[]>, after: ReadonlyMap<string, readonly string[]>, limit = 8): string[] {
   const out: string[] = [];
-  // The worker's signatures ("12.34 s <operator> <skill>", measure-worker.ts placementOf) as casts, paired as the
+  // The worker's signatures ("12.34 s <operator> <skill>", measure-jobs/placement.ts placementOf) as casts, paired as the
   // library pairs placements (packages/logs/src/castpairs.ts: the casts that stay first, then the moved by nearest).
   const parse = (sig: string) => {
     const m = /^(-?[\d.]+) s (\S+) (\S+)$/.exec(sig);
