@@ -120,6 +120,12 @@ describe("measure's totals by where the error lives", () => {
     expect(lines[2]).toBe("  holdout (2 fight(s)): landed 3.00 → 3.00% (2 → 2), whiff 1.50 → 2.00% (4 → 4), undecided 0.00 → 0.00% (0 → 0)");
     expect(lines.join("\n")).not.toMatch(/cccc|cccd/);
     expect(whiffLines(new Map([["pending/zmdlogs-bbbb11112222.json", { error: 0, matched: 0, replayOnly: 0, logOnly: 0 }]]), split)).toEqual([]);
+    // Round 49: of the whiffs, those totals-whiffs `left-out` took out of the totals (Shares.leftOut's `whiff`).
+    const out = (x: ReturnType<typeof w>, share: number) => ({ ...x, leftOut: [{ reason: "whiff", landings: 1, share }] });
+    const left = new Map([["pending/zmdlogs-bbbb11112222.json", out(w(1, 0.5), 0.3)], ["holdout/zmdlogs-cccc11112222.json", out(w(2, 1), 1)], ["holdout/zmdlogs-cccd11112222.json", w(4, 3)]]);
+    const withLeft = whiffLines(left, split, before, "base x");
+    expect(withLeft[1]).toBe("  development (1 fight(s)): landed 1.00 → 1.00% (1 → 1), whiff 0.20 → 0.50% (2 → 2), undecided 0.00 → 0.00% (0 → 0); whiffs left out of the totals 0.00 → 0.30% (0 → 1); moved: bbbb whiff 0.20 → 0.50%");
+    expect(withLeft[2]).toBe("  holdout (2 fight(s)): landed 3.00 → 3.00% (2 → 2), whiff 1.50 → 2.00% (4 → 4), undecided 0.00 → 0.00% (0 → 0); whiffs left out of the totals 0.00 → 0.50% (0 → 1)");
   });
 
   // Round 40 (the backlog-after-round-36 point 2): what the totals leave out by damage alone, per reason.
