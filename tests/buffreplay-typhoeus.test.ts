@@ -171,6 +171,15 @@ describe("1d9198480e75: her own and a teammate's Nature bursts 0.1 s apart each 
       expect(at(t)?.window ?? 0, `the combo at ${t} s`).toBe(0);
     }
   });
+
+  it("kit assumption typhoeus-combo-kept `ready` (round 53, test 127): the Signs at 8 added inside her cooldown (13.83 and 56.10 s) open her window at its end, so the combos at 28.7 and 70.2 s find it open", () => {
+    const ready = logBuffReplay(data, fx, { assume: { "typhoeus-combo-kept": "ready" } });
+    const combos = ready.replay.made.filter((m) => m.cast.operator === T && m.cast.kind === "combo" && !m.cast.unlogged);
+    for (const t of [8.6, 28.7, 70.2]) {
+      const c = combos.find((x) => Math.abs(x.frame / FPS - t) < 0.5);
+      expect(c?.window ?? 0, `the combo at ${t} s`).toBeGreaterThanOrEqual(1);
+    }
+  });
 });
 
 describe("bdf223db8e49: Typhoeus's hover through her shots and her hovering combo", () => {
@@ -222,6 +231,10 @@ describe("Liino in the replay: volleys from the log, End Stance before a battle 
     const landed = volleys.filter((h) => !("unknown" in r.replay.landing(h)));
     // All but the first volley's two after Arcane's combo stop at 2.5 s (the replay's lands 4 before it).
     expect(landed.length).toBeGreaterThanOrEqual(58);
+    // Round 53: her ultimate's own forced Electrification (Electrifying Extravaganza, 65.03 s) opens no window of her
+    // combo (combo_on_reaction `by: teammate`): 24 such windows over the development logs, 0 pressed.
+    const opened = (r.replay.windowEvents ?? []).filter((e) => e.key === L && ["opened", "refreshed", "replaced"].includes(e.kind) && Math.abs(e.frame / FPS - 65.03) < 0.1);
+    expect(opened, "a window of Liino's at her bomb").toEqual([]);
   });
 
   it("4360: Cosmovoice's Amp leaves the team where the log stops listing it (62.1 s), before the battle skill at 63.6 s, not at its own end", () => {
