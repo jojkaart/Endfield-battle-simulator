@@ -18,7 +18,7 @@ import { afterCantCast, earliestStart, needsWindow, startFrom, windowKey, window
 import { runTriggers } from "./actions.ts";
 import { castSkill, jumpToDive } from "./casting.ts";
 import { advance } from "./advance.ts";
-import { ofCast, ofKind, schedule } from "./schedule.ts";
+import { ofCast, ofKind, schedule, skippedBy } from "./schedule.ts";
 import { teammateStart } from "./teammates.ts";
 import { chanceJumpsOf, hitLandingFrames, landingPathJumps, pathLandings, playedSpans, takenPathLandings } from "./paths.ts";
 import { endTarget, onTarget } from "./targets.ts";
@@ -235,7 +235,7 @@ export function replayCast(ctx: TimelineContext, state: TimelineState, operator:
     const told: { readonly to: "dropped" | "keptSkipped"; readonly j: PendingJump; readonly landings: readonly { readonly hitId: string; readonly frame: number }[] }[] = [];
     const contradicted = ofKind(st.scheduled, "jump").filter((j) => !j.end && ofCast(j, operator, index)).sort((a, b) => a.frame - b.frame).filter((j) => {
       const plan = { frame: j.frame, from: j.from, to: j.to };
-      if (kept.some((k) => j.frame > k.frame && j.frame < k.frame + (k.to - k.from))) {
+      if (kept.some((k) => skippedBy({ at: k.frame, length: k.to - k.from }, j))) {
         path.push({ ...plan, fate: "unreached", why: "in the part an earlier kept jump skips" });
         return false;
       }
@@ -246,6 +246,11 @@ export function replayCast(ctx: TimelineContext, state: TimelineState, operator:
         return false;
       }
       const target = j.frame + (j.to - j.from);
+      // By each landing's own frame, not by jumpCast's rule (schedule.ts skippedBy: a launched landing by its launch, a
+      // detached one never), so a Magma Fragment tick spawned at frame 4 and landing past frame 30 drops Laevatain's
+      // 30 → 80 jump. skippedBy here (docs/tried/2026-12-06-launched-landing-no-jumpdrop.diff) was measured twice and
+      // held back (rounds 53 and 55): alone no development log moves and one hold-out gets worse; with a whiffed tail
+      // (docs/tried/2026-12-06-tail-whiff-cast-bound.diff) 1a77 gets better and the hold-outs worse.
       const skipped = [...moved.keys()].filter((h) => h.frame >= j.frame && h.frame < target);
       const drop = skipped.length > 0 && skipped.every((h) => !(own.get(h.hitId) ?? []).some((x) => x.frame >= target));
       // Record only (the log check's JUMPDROP lines): which jump went, and the logged landings it would have skipped.
@@ -287,6 +292,12 @@ export function replayCast(ctx: TimelineContext, state: TimelineState, operator:
     // landing (c83c75d02a85: Si's combo final at 56.73 s, an ability entity's detached hit, 374k the log never shows).
     const endsAt = opts.endsAt;
     st = schedule({ ...st, scheduled: st.scheduled.filter((x) => !(x.kind === "hit" && !x.pinned && ofCast(x, operator, index) && x.frame > endsAt)) }, [end]);
+  }
+  if (opts.whiffFrom !== undefined) {
+    // Its landings from then on find no target (landing.ts landHit: only the stacks the cast uses up at one go), judged as
+    // each lands (a hold may move one past the frame); the cast plays on, its other actions with it.
+    const from = opts.whiffFrom;
+    st = { ...st, scheduled: st.scheduled.map((x) => (x.kind === "hit" && !x.pinned && ofCast(x, operator, index) ? { ...x, whiffFrom: from } : x)) };
   }
   // A taken chance jump at its trigger's frame (its delay, within the jump's frames), on the cast's clock as the
   // trigger's delayed action would be; a decided one's trigger doesn't run on the cast (no roll).
@@ -465,6 +476,15 @@ export interface ReplayCastOptions {
    * detached ones too (none is in the log); its other detached actions go on.
    */
   readonly endsAt?: number;
+  /**
+   * The cast's landings (not those `landings` pins) from this frame on find no target, while the cast plays on: a tail
+   * the log shows nothing of with no enemy there (the log check's tailCuts, where no logged hit of anyone follows the
+   * tail's first landing: 1a77's 60.46 s battle skill, its empowered extra hit at frame 104 with no enemy to hit, whose
+   * FinishBuffAction used up Melting Flame all the same, as the 82.04 s Scorching Heart shows). Each such landing deals,
+   * applies and gives nothing; only the stacks the cast uses up at it go (StackRequirement.consumeAt "hit",
+   * PendingHit.whiffFrom). Unlike `endsAt`, the cast's other actions go on (its jumps, energy parts, end).
+   */
+  readonly whiffFrom?: number;
   /**
    * Told of each kit jump the cast's logged landings contradicted, which the replay drops (above: the jump's frame, its
    * from and to on the cast's timeline, and the pinned landings in the part it would have skipped, at their logged

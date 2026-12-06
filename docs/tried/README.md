@@ -282,4 +282,11 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-06-launched-landing-no-jumpdrop.diff](2026-12-06-launched-landing-no-jumpdrop.diff): round 53
   (Laevatain): a logged landing launched before a jump drops no jump (drivers.ts replayCast, by castBound as
   jumpCast); 96 of the development logs' 139 JUMPDROP lines gone, no verdict moved there, one hold-out mixed (plain
-  −25): held back until her Melting Flame is right through a tail cut (1a77's lost use-up).
+  −25): held back until her Melting Flame is right through a tail cut (1a77's lost use-up). Round 55 remade it on
+  schedule.ts skippedBy and measured it again, alone (the same) and with the whiffed tail below (hold-outs worse):
+  held back again.
+- [2026-12-06-tail-whiff-cast-bound.diff](2026-12-06-tail-whiff-cast-bound.diff): round 55 (Laevatain): a cut
+  unlogged tail whiffs (ReplayCastOptions.whiffFrom: its landings find nothing, its cast plays on, its use-ups
+  apply) unless a landing the cut would stop had the enemy there (replayrun.ts TAIL_WHIFF), on top of the JUMPDROP
+  diff above; development plain 87.3 → 87.4% (1a77's Melting Flame used up, plain 305 → 316), hold-outs plain
+  76.1 → 75.3%, stage fights 67.4 → 66.2% (`no-enemy` alone: the same hold-outs, no development log moved).

@@ -104,6 +104,11 @@ export interface ReplayedCast extends LoggedCast {
   /** The frame it ends at, its later landings none of them logged (tailCuts, engine assumption unlogged-tails `cut`). */
   readonly cutAt?: number;
   /**
+   * The cut is a whiff (tailCuts' no-enemy tail): from the frame after `cutAt` its landings find no target and the cast
+   * plays on (replayCast whiffFrom), its consumptions there included, instead of ending at `cutAt`.
+   */
+  readonly whiffs?: true;
+  /**
    * The outcome of its chance jumps the log's listing shows (by trigger id; replayCast chanceJumps): listedPaths, or
    * the path of a cast made from the listing (castsFromHitBuffs).
    */

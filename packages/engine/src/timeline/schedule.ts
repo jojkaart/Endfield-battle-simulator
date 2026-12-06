@@ -234,9 +234,23 @@ export function cancelCast(list: readonly Scheduled[], operator: string, index: 
 export function jumpCast(list: readonly Scheduled[], operator: string, index: number, at: number, length: number): readonly Scheduled[] {
   return list.flatMap((x) => {
     if (x.pinned || !ofCast(x, operator, index)) return [x];
+    if (skippedBy({ at, length }, x)) return [];
     const bound = castBound(x);
     if (bound === null || bound <= at) return [x];
-    if (bound < at + length) return [];
     return [{ ...x, frame: x.frame - length, ...(x.launchAt !== undefined ? { launchAt: x.launchAt - length } : {}) }];
   });
+}
+
+/**
+ * Whether a jump at `at` that skips `length` frames of its cast's timeline skips an item of that cast: one bound to the
+ * cast (castBound: a launched item by its launch, a detached one never) inside the skipped frames, after the jump's own
+ * frame (a jump comes after everything else in its frame). The one rule for what a jump skips (round 55, the
+ * round-53-laevatain report point 3): jumpCast drops what it says, and the log check's replayCast judges a jump by the
+ * logged landings it says (JUMPDROP) and a later jump by an earlier kept one. Until round 55 replayCast judged a landing
+ * by its own frame: a Magma Fragment tick, spawned at frame 4 of Laevatain's battle skill and landing past frame 30,
+ * dropped her 30 → 80 jump (1a77's 60.46 s cast took the plain path with 4 Melting Flame, none used up).
+ */
+export function skippedBy(jump: { readonly at: number; readonly length: number }, x: Scheduled): boolean {
+  const bound = castBound(x);
+  return bound !== null && bound > jump.at && bound < jump.at + jump.length;
 }

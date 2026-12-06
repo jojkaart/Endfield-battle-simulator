@@ -2235,6 +2235,30 @@ describe("a replayed cast's end the log shows (ReplayCastOptions.endsAt, engine 
   });
 });
 
+// Round 55 (the round-53-laevatain report point 1): 1a77's 60.46 s empowered battle skill, its tail with no enemy there,
+// used its Melting Flame up at the extra hit's frame all the same (the 82.04 s Scorching Heart).
+describe("a replayed cast's landings that find no target (ReplayCastOptions.whiffFrom)", () => {
+  it("from its frame its landings deal nothing while the cast plays on: the stacks it uses up at a hit still go, unlike endsAt", () => {
+    const ctx = createContext(data, scenario([]));
+    const s0 = init(ctx);
+    const full4 = { ...s0, stacks: { ...s0.stacks, [op]: { ...(s0.stacks[op] ?? {}), melting_flame: 4 } } };
+    const run = (opts: Parameters<typeof replayCast>[5]) => advance(ctx, replayCast(ctx, full4, op, L + "normal_skill", 0, opts), 300);
+    const full = run({});
+    const extra = full.hits.find((h) => h.hitId === "empowered_extra");
+    const explosion = full.hits.find((h) => h.hitId === "explosion");
+    expect(extra && explosion).toBeTruthy();
+    expect(full.stacks[op]?.melting_flame ?? 0).toBe(0);
+    const from = (explosion?.frame as number) + 1;
+    const whiffed = run({ whiffFrom: from });
+    // Only the landings before the frame: the explosion; no burn tick, no extra hit, and no Combustion from it.
+    expect(whiffed.hits.filter((h) => h.skillId === L + "normal_skill").map((h) => h.hitId)).toEqual(["explosion"]);
+    expect(whiffed.hits.some((h) => h.skillId.startsWith("reaction:"))).toBe(false);
+    expect(whiffed.stacks[op]?.melting_flame ?? 0).toBe(0);
+    // Ended there instead, the use-up goes with the extra hit.
+    expect(run({ endsAt: from - 1 }).stacks[op]?.melting_flame).toBe(4);
+  });
+});
+
 describe("timeline: failures are loud (design principle 7)", () => {
   it("an error that isn't the engine's (a bug, broken data) isn't turned into 'not legal'", () => {
     // SkillData without its level rows: reading them is a TypeError, not a reason the skill can't start.

@@ -538,6 +538,12 @@ export function landHit(ctx: TimelineContext, state: TimelineState, hit: Pending
   const castIndex = hit.cast?.index;
   // A delayed hit's damage (`late`: only its damage), or its landing without it (`withDamage` false).
   const late = hit.deferred !== undefined;
+  // A replayed cast's landing that finds no target (PendingHit.whiffFrom): only the stacks its cast uses up at it go.
+  if (hit.whiffFrom !== undefined && hit.frame >= hit.whiffFrom && !late) {
+    if (!hit.usesUp) return st;
+    const own = st.stacks[hit.operator] ?? {};
+    return { ...st, stacks: { ...st.stacks, [hit.operator]: { ...own, ...Object.fromEntries(hit.usesUp.map((u) => [u.stack, Math.max(0, (own[u.stack] ?? 0) - u.amount)])) } } };
+  }
   const withDamage = kitHit.enemyDelay === undefined || late;
   // The enemy out of reach (TimelineScenario.enemyAway): the hit lands on nothing; what it gives its own team comes.
   const away = enemyAwayAt(ctx.scenario, hit.frame);
