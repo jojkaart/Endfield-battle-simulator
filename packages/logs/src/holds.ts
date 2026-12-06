@@ -51,6 +51,20 @@ export function notAClockWords(at: RunVersion, def: KitBuff, field: string): str
   return `\`maxStacks\` (layered; ${def.gameBuff ? `its game buff ${def.gameBuff} is BuffData stackingType ${type ?? "unknown"}` : "no game buff to read a stackingType from"}: only stackingType ${OWN_TIMER_LAYERS}, layers on their own timers the log lists apart, is a clock)`;
 }
 
+/**
+ * Whether `def` is a layered buff on one shared timer each new layer refreshes (KitBuff.sharedTimer: BuffData
+ * stackingType 8 or 10) that nothing else in NOT_A_CLOCK (nor `every`, with `opts.every`) makes no clock. Its layers
+ * aren't clocks one by one (notAClock: `maxStacks`), but its timer is: the log lists the buff once, one run from its
+ * first layer whose start the refreshes keep (d4fb69b036fe, Chen Qianyu's Slashing Edge listed from 78.34 s to 113.92
+ * s through every layer), so the run's end, or its listing at the next layer the replay applies after the timer ran
+ * out, is that timer's (holdinputs.ts sharedTimerBounds, and the log's end: sharedTimerEnd).
+ */
+export function sharedTimerClock(def: KitBuff, opts: { readonly every?: boolean } = {}): boolean {
+  if (def.maxStacks === undefined || !def.sharedTimer) return false;
+  if (opts.every && def.every !== undefined) return false;
+  return NOT_A_CLOCK.every((k) => k === "maxStacks" || k === "sharedTimer" || !def[k]);
+}
+
 /** The first field that makes `def` no clock (NOT_A_CLOCK; `every` too with `opts.every`), or null. */
 export function notAClock(at: RunVersion, def: KitBuff, opts: { readonly every?: boolean } = {}): string | null {
   if (opts.every && def.every !== undefined) return "every";
