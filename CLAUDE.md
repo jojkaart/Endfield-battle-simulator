@@ -167,7 +167,12 @@ after an enemy-away stretch, from the casts before its end: ungated it
 cost 9c6e's replay ×4.6 (round 38). A pinned tail cut (replayCast
 endsAt) drops the cast's detached landings a hold moved past it
 (advance.ts, round 38: c83c); a test landing one assumes
-`unlogged-tails: kept`. The placement's heldStart/castStart walks back
+`unlogged-tails: kept`. What a jump skips is schedule.ts `castBound`
+in `jumpCast` but each landing's own frame in drivers.ts `replayCast`'s
+JUMPDROP rule; before changing either, read
+docs/tried/2026-12-06-launched-landing-no-jumpdrop.diff (round 53:
+Laevatain's launched fragment ticks drop her jumps; held back for one
+hold-out). The placement's heldStart/castStart walks back
 through stops by their scales and reads neither combo-operator-hold nor
 combo-curve: a hold reading's measure moves the replay, not the
 placement. Before measuring a placement rule (logcasts.ts placeWith),
