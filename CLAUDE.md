@@ -273,6 +273,10 @@ tests`, and `related` once before premerge; a changed default reading,
 an assumptions.ts `default`, moves view tests that read a fixture's
 replay: `npx vitest related --run packages/engine/src/assumptions.ts`
 before premerge, round 38's tests/world-clock.test.ts; `node
+scripts/test-inputs.ts --fixtures <id…>`: the test files that replay
+those development logs (a quoted id prefix, `devFixture("9c6e")`, the
+full id); measure's moved-logs section prints the same for the logs a
+run moved, a describing key counted; `node
 scripts/test-inputs.ts --related <files>` is a narrower related (the
 test files naming a changed declaration first, `--named` those alone
 with their commands; `--covered` the test files that ran a changed
@@ -307,7 +311,9 @@ played outside the lock, seconds, the tests reading a failing one; under
 owner's rules check, the examples; it prints the test files outside its
 own that name what the change touched, `--named` runs them, and says
 when a timeline/ or assumptions.ts change reaches the whole suite, at
-queue time: then stop it and run premerge)
+queue time: then stop it and run premerge; it also runs the tests that
+read a changed example by path, test-inputs.ts `--related`'s "by path"
+group: tests/team-order, tests/repair)
 before premerge; an example that stops
 playing: `npm run -s efsim -- repair examples/<file> --write`
 (`--against <ref>`: each moved step at its start at <ref> first,
@@ -343,13 +349,16 @@ background test run: add `--reporter=default
 line's failed tests and first error lines, and `EFSIM-DONE vitest
 pass|fail <passed>/<files>` at the end to wait on; a file whose only
 failures are timeouts prints TIMEOUT, counted apart in the done line
-with its re-run-alone command); a plain
+with its re-run-alone command; that command, premerge's and smoke's
+re-runs take `--testTimeout=300000`, and smoke re-runs such a file once
+alone); a plain
 `npx vitest run` reads the tree as it goes: don't edit meanwhile, or run it
 at a snapshot, `node scripts/verify-at.ts --snapshot --files <a,b>` (smoke
 fixes its code at queue time too). A test file
 that takes over ~40 s gets split, and a single test of tens of seconds goes
 to `tests/slow/` (one file alone: `npx vitest run --config
-vitest.logs.config.ts tests/slow/<file>`). Shared test builders live in `tests/helpers/` (synthetic
+vitest.logs.config.ts tests/slow/<file>`; round 56: replay-only-cases,
+replayrecord-cases, several-targets-cases, arcane-window-cases). Shared test builders live in `tests/helpers/` (synthetic
 kits and logs, buff history; `evalContextFor(data, build, {skill,
 situation})`: a build's EvalContext; a test's development fixture by its
 short id: tests/helpers/fixtures.ts devFixture); after a split, `npm run prune-unused --
@@ -946,7 +955,13 @@ runs every step (but skips the test suites when typecheck or lint
 fails), re-runs files that only timed out, skips a suite another premerge
 or verify-at already passed at the same clean tree (`--no-reuse` runs
 it), waits for other worktrees'
-suites (a shared lock) and ends with a pass/fail table. A game-data
+suites (a shared lock) and ends with a pass/fail table. Its suites
+queue once (testlock.ts holdLock: one ticket for both suites and the
+timeout re-run), and the line before the wait gives each suite's
+estimate. `--budget <min>` (110 by default) gives up the wait or starts
+no further suite once they no longer fit, and ends `EFSIM-DONE premerge
+partial` (exit 75): the passed steps are reused, so run it again rather
+than raising the limit. A game-data
 rebuild (~10 s) prints why on stderr (which inputs changed). To verify a
 commit while you go on editing: `node scripts/verify-at.ts [<ref>]`.
 
@@ -1070,10 +1085,16 @@ complex to verify"):
   CPU seconds and load), never two runs at different times. Another
   commit's code beside this one: `node scripts/at-commit.ts <ref>
   [--patch f]` (a worktree under scratch/at/ with its own packages linked;
+  a patched copy is `scratch/at/<hash>-p<patches' hash>`, never the
+  plain copy smoke and verify-at use;
   `--remove <dir>` after), then bench both CLIs or both test runs
   (`"cd scratch/at/<hash> && npx vitest run <file>"`); a probe or scratch
   script of this checkout against that commit's code: `--run <script> [--
-  args]`. Never copy older source files over the tree for an A/B. A
+  args]`. Never copy older source files over the tree for an A/B. Where
+  the time goes: `node scripts/profile.ts -- <efsim args|script>` (self
+  and inclusive time per function; `--children f`, `--base <ref>`); a
+  speed lead's files: `node scripts/lead-files.ts --profile
+  scratch/profile/<time> --split …`. A
   behaviour-preserving change to the rule driver or the timeline: `node
   scripts/probes/planning/rule-runs.ts --team … --zero --quiet` at the
   base (`at-commit.ts <base> --run …`) and on the tree: every "all"
