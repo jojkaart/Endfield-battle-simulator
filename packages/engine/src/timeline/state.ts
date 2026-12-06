@@ -288,6 +288,13 @@ export interface PendingHit extends ScheduledHeader {
   readonly spSource?: number;
   /** Stacks this landing uses up (StackRequirement.consumeAt "hit"; Infinity: all). */
   readonly usesUp?: readonly { readonly stack: string; readonly amount: number }[];
+  /**
+   * A replayed cast's own landing that finds no target from this frame on (drivers.ts ReplayCastOptions.whiffFrom: the
+   * log check's tail with no enemy there): landing at or after it, it deals and applies nothing and gives nothing (no
+   * damage, Stagger, statuses, buffs, stacks, SP, energy or hit events); only the stacks its cast uses up at it go
+   * (`usesUp`: a FinishBuffAction at the hit's frame runs without a target, Laevatain's Melting Flame).
+   */
+  readonly whiffFrom?: number;
   /** A combo's hits: the count of the event that opened its window (ValueExpr `eventCount`)… */
   readonly eventCount?: number;
   /** …and what it was (applications with `element: "event"` / `status: "event"`). */

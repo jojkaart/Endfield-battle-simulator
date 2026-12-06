@@ -651,6 +651,7 @@ const SCHEDULED_KEY: { readonly [K in Scheduled["kind"]]: KeyRules<Extract<Sched
     controlledAtCast: (c, env) => (env.loose ? undefined : c), trigger: true, branch: branchKey, fixed: true, snapshot: true, firstTickOf: true, ref: "a replayed landing's reference, which no search sets",
     fired: "a replayed fight's record of the firing behind it, which no search sets",
     deferred: true, damageFrame: "a replayed landing's damage frame, which no search sets", landedOf: true,
+    whiffFrom: "a replayed cast's whiff (ReplayCastOptions.whiffFrom), which no search sets",
   },
   action: { ...HEADER_KEY, owner: true, trigger: true, event: eventKey, origin: true, awaited: true, afterHits: true },
   energy: { ...HEADER_KEY, operator: true, amount: true, if: true },
