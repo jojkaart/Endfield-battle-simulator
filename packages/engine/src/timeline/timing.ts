@@ -76,18 +76,37 @@ export function iconQueue(ctx: QueueContext, st: TimelineState, frame: number): 
 }
 
 /**
+ * An operator's place among combo icons that came up on the same frame (in-game test 126, the owner 2026-12-06: icons
+ * that come up together go by the operators' order in the team, which the game's combo priority setting changes): its
+ * place in the scenario's comboPriority, else after the listed ones in team order. Lower fires first.
+ */
+export function comboRank(ctx: Pick<TimelineContext, "scenario">, operator: string): number {
+  const listed = ctx.scenario.comboPriority ?? [];
+  const at = listed.indexOf(operator);
+  if (at >= 0) return at;
+  const slot = ctx.scenario.team.findIndex((b) => b.operator === operator);
+  return listed.length + (slot >= 0 ? slot : ctx.scenario.team.length);
+}
+
+/**
  * The combo windows a press of this combo would fire first at a frame (the state advanced to it), by engine assumption
  * `combo-queue`: none under `free`; under `queue` another operator's icon up then that became available before this
- * one's (iconQueue), under `stack` one that became available after it. A tie is no order (the logs' same-frame pairs
- * go either way); an operator's own windows don't queue against each other (one icon per operator). A press waits
- * until they're gone (gatesFrom).
+ * one's (iconQueue), or on the same frame for an operator ahead of it in the combo priority (comboRank: in-game test
+ * 126); under `stack` one that became available after it (a tie no order). An operator's own windows don't queue
+ * against each other (one icon per operator). A press waits until they're gone (gatesFrom).
  */
 export function windowsAhead(ctx: TimelineContext, st: TimelineState, operator: string, skillId: string, frame: number): string[] {
   const order = engineReading(ctx.scenario, "combo-queue");
   if (order === "free") return [];
   const mine = queueFrame(ctx, st, windowKey(ctx, operator, skillId));
+  const rank = comboRank(ctx, operator);
   return iconQueue(ctx, st, frame)
-    .filter((x) => x.key.split(">")[0] !== operator && (order === "stack" ? x.at > mine : x.at < mine))
+    .filter((x) => {
+      const other = x.key.split(">")[0] as string;
+      if (other === operator) return false;
+      if (order === "stack") return x.at > mine;
+      return x.at < mine || (x.at === mine && comboRank(ctx, other) < rank);
+    })
     .map((x) => x.key);
 }
 
