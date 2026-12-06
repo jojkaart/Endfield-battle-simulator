@@ -688,8 +688,12 @@ export interface TimelineState {
    * Rossi's combo-3 windows had no named opener), which planning's state key leaves out. `pressed`: under engine
    * assumption `combo-window-press` `kept`, a press ran in it: it stays open to its end for another press once the
    * cooldown ends, its count used (1) and its source dropped, and the next event replaces it (actions.ts).
+   * `forced`: the log replay opened it for a logged press that found it shut (drivers.ts replayCast; its WindowEvent
+   * kind `forced`), never a game event: a record for the views and probes (round 54, the round-53-combo-windows report
+   * point 5: kept-triggers.ts told it from a source-less kit window only by what it lacked), which planning's state key
+   * leaves out (a simulation never makes one).
    */
-  readonly comboWindow: Readonly<Record<string, { readonly from: number; readonly until: number; readonly count: number; readonly source?: EventSource; readonly consumedSource?: EventSource; readonly whileBuff?: string; readonly by?: string; readonly pressed?: true }>>;
+  readonly comboWindow: Readonly<Record<string, { readonly from: number; readonly until: number; readonly count: number; readonly source?: EventSource; readonly consumedSource?: EventSource; readonly whileBuff?: string; readonly by?: string; readonly pressed?: true; readonly forced?: true }>>;
   /**
    * Per combo window (windowKey): what the latest event that ran its owner's `openCombo` was, and its frame, whether it
    * opened or refreshed the window or the combo's cooldown kept it shut (not the owner's own combo), kept after the
