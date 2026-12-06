@@ -265,3 +265,7 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   end; no verdict moved, SP short development 4 / 4 / 65 → 7 / 9 / 250 (3f78, 4a64, a9d7), earlier +2 logs (3aa6,
   d774), hold-out level: the team's presses inside the stretch put the cutscene's exit early.
 
+- [2026-12-06-shared-timer-bounds.diff](2026-12-06-shared-timer-bounds.diff): round 51 (holds): a layered buff on one
+  shared timer's episodes as hidden-hold bounds (holdinputs.ts sharedTimerBounds), beside the log ends kept
+  (sharedTimerEnd); on top of the ends d4fb 899 → 896, de6a 324 → 322, 9d9b and c4f3 worse, hold-outs unchanged: the
+  holds it places move other clocks more than the log ends leave to fix.

@@ -3498,6 +3498,19 @@ below, so they can't tell a full start from a gain the replay misses (other stag
 
 **Answered (the owner, 2026-12-05):** "Typhoeus is the DPS for the main team I currently play, so I can say that her
 combo never comes up unless something happens that'd trigger an extra sign, even if she was already at full signs."
+
+### <a id="test-125"></a>125. Avywenna's lances flying back: does the enemy freeze for a moment? (ready, if you have Avywenna; lower priority: about 0.3 s per recall, one operator)
+
+**Why:** the data gives the recall of her empowered lances (the ultimate's lance-back hit) a hit-stop of about 0.3 s
+on the enemy and on herself (a TimeDilationAction of 0.4 s on a slowing curve). In 9847 the enemy's Corrosion runs
+about 0.3 s late right after two such recalls (64.75 s and 135.25 s), inside a Stagger, where the logs can't tell a
+hit-stop from anything else that holds the enemy's timers. The engine models no hit-stop there (a hit-stop that
+isn't a control was ruled to hold no timer, round 35), so the screen decides whether there is one to read at all.
+**How:** cast her ultimate on a training dummy, let the empowered lances land, then recall them (her battle skill
+while they are out) and watch the dummy and Avywenna as the lances return: a short freeze or slow-down of both, as
+on a heavy hit, or none? Try it two or three times.
+**Predictions (the data):** a visible stop of about a third of a second as the lances hit on the way back.
+**Reply, e.g.:** `125: a short freeze on the recall` / `no freeze`.
 How the game shows it (the owner, the same day): there is no combo button to watch; when something triggers a combo,
 an icon for each available combo shows on screen, and the single shared combo key triggers them, in the order they
 became available, one press each. So her combo's icon appears when a Sign is added at 8 (the data: arrow_energy makes
