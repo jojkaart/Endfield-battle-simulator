@@ -483,7 +483,11 @@ export function earliestStart(ctx: TimelineContext, state: TimelineState, action
   return earliestStart(ctx, advance(ctx, state, hi), action);
 }
 
-export function startFrom(ctx: TimelineContext, state: TimelineState, action: RotationAction): { frame: number } | { error: string } {
+/**
+ * The frame an action's gates allow from the state on (a later one or an error never comes sooner), without judging
+ * whether its current action may end sooner (earliestStart). `limit`: past it, any later frame will do (gatesFrom's).
+ */
+export function startFrom(ctx: TimelineContext, state: TimelineState, action: RotationAction, limit = Infinity): { frame: number } | { error: string } {
   if (!ctx.builds.has(action.operator)) return { error: `${action.operator} isn't in the team` };
   let frame = Math.max(state.frame, action.at ?? 0);
   if (action.skill === "swap") {
@@ -513,8 +517,8 @@ export function startFrom(ctx: TimelineContext, state: TimelineState, action: Ro
   // Every gate below may move the start; one that does (waiting for a combo's window above all) is judged again from
   // there with all of them, until the start stops moving (round-two review: a wait for the window wasn't re-checked).
   for (let round = 0; round < MAX_GATE_ROUNDS; round++) {
-    const r = gatesFrom(ctx, state, action, costs, frame);
-    if ("error" in r || r.frame === frame) return r;
+    const r = gatesFrom(ctx, state, action, costs, frame, limit);
+    if ("error" in r || r.frame === frame || r.frame > limit) return r;
     frame = r.frame;
   }
   return { error: `${action.skill}: its start keeps moving as its gates are judged again (frame ${frame} after ${MAX_GATE_ROUNDS} rounds)` };
