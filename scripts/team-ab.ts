@@ -9,8 +9,8 @@
 // skipped ("unchanged": report the team pages' numbers). Otherwise (or with --force), the rules runs at both codes,
 // and a table: sustained DPS (sd), as a bot, at 0.6 s, the scenario's 60 s timeline, the shares.
 //
-// Usage: node scripts/team-ab.ts --base <ref> [--team <name>]… [--seeds n] [--first-seed n] [--force]
-//        node scripts/team-ab.ts --variant <id>=<r>[,<id>=<r>…]… [--team <name>]… [--seeds n] [--first-seed n] [--force]
+// Usage: node scripts/team-ab.ts --base <ref> [--team <name>]… [--seeds n] [--first-seed n] [--force] [--identity-only]
+//        node scripts/team-ab.ts --variant <id>=<r>[,<id>=<r>…]… [--team <name>]… [--seeds n] [--first-seed n] [--force] [--identity-only]
 //   --team   an examples/<name>.scenario.json with <name>-zero.scenario.json and <name>.rules.json beside it
 //            (default: the team pages' estella-si-akekuri-arcane and typhoeus-arcane-liino-perlica)
 //   --variant  (repeatable; instead of --base) one tree, two or more readings (round 52, the round-51-combo-queue
@@ -19,6 +19,10 @@
 //            readings (`--assume` on simulate and rules; a comma joins readings into one variant), the identity check
 //            and the seeds the same, the table a column per variant with its change against plain. Its readings are
 //            checked against the kits' and the engine's assumptions before the queue
+//   --identity-only  the identity check alone (round 54, the round-52-tools report point 2): its rows and the
+//            "changed" or "unchanged" line, then the EFSIM-DONE line, no seed run queued (a reading's or a change's
+//            reach over the teams in a minute). A rules run's header naming its readings (`; assuming …`) is no
+//            difference (normalized), so a team the readings can't touch reads "the same"
 //   --phase identity|seeds   (internal: the two locked halves below)
 //
 // An example that stops playing on one side (its `simulate` throws, round 51: Typhoeus's combo held past her hover
@@ -51,7 +55,9 @@ export const TEAMS = ["estella-si-akekuri-arcane", "typhoeus-arcane-liino-perlic
 
 /** A CLI output with what differs between two checkouts of the same behaviour taken out (the provenance's "code at …"). */
 export function normalized(text: string): string {
-  return text.replace(/code at [0-9a-f]+( with uncommitted changes)?/g, "code at …");
+  // A rules run's header names its readings (`; assuming <id>=<r>, …`): a run under a reading no team's fight reads
+  // differs only there (round 54, the round-53-combo-windows report point 3: "differs" for a team without Typhoeus).
+  return text.replace(/code at [0-9a-f]+( with uncommitted changes)?/g, "code at …").replace(/; assuming [\w.-]+=[\w.-]+(?:, [\w.-]+=[\w.-]+)*$/gm, "");
 }
 
 /** The numbers a rules run's output gives (null where a line is missing). */
@@ -122,6 +128,7 @@ const parse = (argv: string[]) =>
       seeds: { type: "string", default: "32" },
       "first-seed": { type: "string", default: "1001" },
       force: { type: "boolean", default: false },
+      "identity-only": { type: "boolean", default: false },
       phase: { type: "string" },
       now: { type: "string" },
       moved: { type: "string" },
@@ -198,6 +205,16 @@ export function identity(sides: readonly Side[], runs: readonly Run[], firstSeed
 export const movedTeams = (moved: readonly string[], teams: readonly string[]) => teams.filter((t) => moved.some((m) => m.startsWith(`${t} (`)));
 
 /**
+ * The end of an --identity-only run (round 54, the round-52-tools report point 2: a check whose answer was in the
+ * identity rows went on to half an hour of seed runs): the moved runs, or "unchanged", and no seed run.
+ */
+export function identityOnlyLines(moved: readonly string[], values: { readonly variant: readonly string[]; readonly base?: string | undefined; readonly seeds?: string }): string[] {
+  if (!moved.length) return [`team-ab: --identity-only: unchanged: every team's own fight is the same ${values.variant.length ? `plain and under ${values.variant.join(" and under ")}` : `at ${values.base}'s code and here`}; no seed runs.`];
+  const teams = [...new Set(moved.map((m) => m.slice(0, m.indexOf(" ("))))];
+  return [`team-ab: --identity-only: changed: ${moved.join("; ")}; no seed runs (without --identity-only: the ${values.seeds ?? "32"}-seed runs of ${teams.join(", ")}).`];
+}
+
+/**
  * The table: the rules runs on every side for the teams in `ran`, an "unchanged" row for the others; a column per
  * side, each after the first with its change against the first ("Change" for two trees, "vs plain" for variants). A
  * side whose rules run fails shows its error. `results`: each team's and energy's rules output per side.
@@ -252,6 +269,10 @@ async function main(argv: string[]): Promise<number> {
       return 0;
     }
     const moved = values.phase === "seeds" ? (JSON.parse(readFileSync(values.moved as string, "utf8")) as string[]) : identity(t.sides, runs, values["first-seed"]);
+    if (values["identity-only"]) {
+      process.stdout.write(dataLines + identityOnlyLines(moved, values).join("\n") + "\n");
+      return 0;
+    }
     if (!moved.length && !values.force) {
       process.stdout.write(dataLines + unchangedLine(values));
       return 0;
@@ -287,6 +308,10 @@ async function locked(argv: string[]): Promise<number> {
     const first = await runLockedAsync([...self, "--phase", "identity"], { kind: "short", who: "team-ab identity", done: "team-ab" });
     if (first !== 0) return first;
     const list = JSON.parse(readFileSync(moved, "utf8")) as string[];
+    if (values["identity-only"]) {
+      process.stdout.write(`${values.base ? `team-ab: ${dataLine(`at ${values.base}`, values.base)}\n` : ""}team-ab: ${dataLine("now", snap.commit)}\n${identityOnlyLines(list, values).join("\n")}\n`);
+      return 0;
+    }
     if (!list.length && !values.force) {
       // The game data each side's simulations read (its commit's newest version: at-commit.ts linkTreeData).
       process.stdout.write(`${values.base ? `team-ab: ${dataLine(`at ${values.base}`, values.base)}\n` : ""}team-ab: ${dataLine("now", snap.commit)}\n${unchangedLine(values)}`);

@@ -1,6 +1,6 @@
 // scripts/team-ab.ts: the identity check's normalisation and the numbers read from an `efsim rules` run.
 import { describe, expect, it } from "vitest";
-import { assumeArgs, checkMode, compareSides, type CliResult, identity, movedTeams, normalized, parseRules, seedsKind, seedsRows, type Side, TEAMS } from "../scripts/team-ab.ts";
+import { assumeArgs, checkMode, compareSides, type CliResult, identity, identityOnlyLines, movedTeams, normalized, parseRules, seedsKind, seedsRows, type Side, TEAMS } from "../scripts/team-ab.ts";
 import { SMOKE_FILES } from "../scripts/smoke.ts";
 
 const sample = `Rules examples/x.rules.json: Akekuri, Si; Estella controlled; 60 s fight; reaction 0.3 s ± 50%; code at 70dc452 with uncommitted changes
@@ -20,6 +20,15 @@ describe("team-ab", () => {
   it("compares two checkouts' outputs without their provenance", () => {
     expect(normalized(sample)).toBe(normalized(sample.replace("code at 70dc452 with uncommitted changes", "code at c83c9e5")));
     expect(normalized(sample)).not.toBe(normalized(sample.replace("61,837", "61,838")));
+    // Round 54 (the round-53-combo-windows report point 3): a rules header's readings are no difference of the fight.
+    const header = sample.split("\n")[0] as string;
+    expect(normalized(sample)).toBe(normalized(sample.replace(header, `${header}; assuming typhoeus-combo-kept=ready, combo-queue=queue`)));
+  });
+
+  // Round 54 (the round-52-tools report point 2): the identity step alone, its rows and the changed line.
+  it("ends after the identity step with --identity-only", () => {
+    expect(identityOnlyLines([], { variant: [], base: "abc" })).toEqual(["team-ab: --identity-only: unchanged: every team's own fight is the same at abc's code and here; no seed runs."]);
+    expect(identityOnlyLines(["a-b (full) simulate"], { variant: ["x=y"] })).toEqual(["team-ab: --identity-only: changed: a-b (full) simulate; no seed runs (without --identity-only: the 32-seed runs of a-b)."]);
   });
 
   it("runs the 32 seeds only for the teams whose fight moved", () => {
