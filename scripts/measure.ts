@@ -223,7 +223,7 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { Worker } from "node:worker_threads";
-import { allLogs, compare, direction, GROUPS, groupOf, holdoutEntry, isHoldoutKey, operatorNames, pairKey, perOperator, readSplit, render, snapshotsAt, stageLabels, SP_SHORT, ENERGY_SHORT, splitPending, withSeveralTargets, type Entries, type Entry, type Snapshots, type Split } from "./accuracy.ts";
+import { allLogs, categoryOf, compare, direction, GROUPS, groupOf, HOLDOUT_PART_MIN, holdoutEntry, isHoldoutKey, operatorNames, pairKey, perOperator, readSplit, render, snapshotsAt, stageLabels, SP_SHORT, ENERGY_SHORT, splitPending, withSeveralTargets, type Entries, type Entry, type Snapshots, type Split } from "./accuracy.ts";
 import { atCommit, removeAtCommit, snapshotCommit, treeDataLine } from "./at-commit.ts";
 import { extraCommands, gatePlan, viewId, viewMovedLogs, viewWords } from "./measure-gate.ts";
 import { costOf } from "./pending-costs.ts";
@@ -1012,7 +1012,7 @@ async function main(argv: string[]): Promise<number> {
       ...worseLines,
       ...(ownLines ? [`Variant ${vi + 1}'s own hits, against the plain tree:`, ...ownLines.summary.map((l) => `  ${l}`)] : []),
       ...sharesLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, baseTree ? field(baseTree, "shares") : undefined, baseTree ? `base ${values.base}` : undefined),
-      ...kindLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, baseTree ? field(baseTree, "shares") : undefined, baseTree ? `base ${values.base}` : undefined),
+      ...kindLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, baseTree ? field(baseTree, "shares") : undefined, baseTree ? `base ${values.base}` : undefined, new Set(keys.filter((k) => ((e) => e !== undefined && categoryOf(e) === "stage")(entryOf(after, k))))),
       // Against the plain tree for a variant (its own leave-outs), else --base.
       ...leftOutLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, plain ? field(`${tree}#plain`, "shares") : baseTree ? field(baseTree, "shares") : undefined, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined),
       ...whiffLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, baseTree ? field(baseTree, "shares") : undefined, baseTree ? `base ${values.base}` : undefined),
@@ -1778,12 +1778,14 @@ const KIND_LINES = 8;
  * they sit · nature), as the mean % of a fight's logged total per scoreboard group: gross (replay-only + |log-only|),
  * replay-only, log-only, largest gross first. The hold-outs' only view of which landings are one-sided: by kind, never
  * a log, an operator or a key (docs/design/tests.md "What a hold-out output may say"). With `before` each gross as
- * before → after.
+ * before → after. With `stage` (the log keys whose entry has the `category stage` key: packages/logs
+ * fightcategory.ts), a third line per group: where they sit over its stage fights alone (round 53: the hold-outs'
+ * stage fights err 5.6% against their kit fights' 1.5%; a fight category is an aggregate docs/accuracy.md prints).
  */
-export function kindLines(after: ReadonlyMap<string, Shares>, split: Split, before?: ReadonlyMap<string, Shares>, beforeLabel?: string): string[] {
+export function kindLines(after: ReadonlyMap<string, Shares>, split: Split, before?: ReadonlyMap<string, Shares>, beforeLabel?: string, stage?: ReadonlySet<string>): string[] {
   if (![...after.values()].some((x) => x.kinds)) return [];
-  const agg = (m: ReadonlyMap<string, Shares> | undefined, g: string, by: (k: ShareKind) => string) => {
-    const xs = [...(m ?? new Map<string, Shares>())].filter(([k, x]) => groupOf(k, split) === g && x.kinds).map(([, x]) => x.kinds as readonly ShareKind[]);
+  const agg = (m: ReadonlyMap<string, Shares> | undefined, g: string, by: (k: ShareKind) => string, only?: ReadonlySet<string>) => {
+    const xs = [...(m ?? new Map<string, Shares>())].filter(([k, x]) => groupOf(k, split) === g && x.kinds && (!only || only.has(k))).map(([, x]) => x.kinds as readonly ShareKind[]);
     const out = new Map<string, { replay: number; log: number }>();
     for (const f of xs)
       for (const k of f) {
@@ -1795,12 +1797,14 @@ export function kindLines(after: ReadonlyMap<string, Shares>, split: Split, befo
     return { n: xs.length, kinds: out };
   };
   const out = [`One-sided landings by kind (mean % of a fight's logged total: gross = replay-only + |log-only|, then replay-only / log-only; onesided.ts; zmdlogs totals --all --kinds for the development rows)${before ? `, gross ${beforeLabel ?? "base"} → measured` : ""}:`];
-  const ways: [string, (k: ShareKind) => string][] = [["where they sit", (k) => k.context], ["where they sit · nature", (k) => `${k.context} · ${k.nature}`]];
+  const ways: [string, (k: ShareKind) => string, ReadonlySet<string>?][] = [["where they sit", (k) => k.context], ["where they sit · nature", (k) => `${k.context} · ${k.nature}`], ...(stage ? [["where they sit, its stage fights", (k: ShareKind) => k.context, stage] as [string, (k: ShareKind) => string, ReadonlySet<string>]] : [])];
   for (const g of GROUPS)
-    for (const [name, by] of ways) {
-      const a = agg(after, g, by);
+    for (const [name, by, only] of ways) {
+      const a = agg(after, g, by, only);
       if (!a.n) continue;
-      const b = before ? agg(before, g, by) : undefined;
+      // The hold-outs split only where each category has HOLDOUT_PART_MIN fights (accuracy.ts categoryRows' rule).
+      if (only && g === "holdout" && (a.n < HOLDOUT_PART_MIN || agg(after, g, by).n - a.n < HOLDOUT_PART_MIN)) continue;
+      const b = before ? agg(before, g, by, only) : undefined;
       const ranked = [...a.kinds].sort((x, y) => y[1].replay - y[1].log - (x[1].replay - x[1].log));
       const line = ([k, v]: [string, { replay: number; log: number }]) => {
         const was = b?.n ? b.kinds.get(k) : undefined;
