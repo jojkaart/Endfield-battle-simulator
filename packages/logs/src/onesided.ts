@@ -57,8 +57,8 @@ export interface OneSided {
   /**
    * `stop` inside a slow-down the replay applied; `cut` within CUT_MS after a cast made as a cut (CastFlag cuts / inside)
    * of its operator; `next cast` past its operator's next logged cast after its own cast began (replay only); `end`
-   * within END_MS of the log's last hit; `away` within AWAY_EDGE_MS of a stretch without logged hits (or in it);
-   * `kill` after a logged kill before the fight's end (enginecheck.ts killGaps: after a capped hit, before the next
+   * within END_MS of the log's last hit; `away` within AWAY_EDGE_MS of a stretch without logged hits (or in it), with
+   * `away before`, `away after` or `away inside` (round 53); `kill` after a logged kill before the fight's end (enginecheck.ts killGaps: after a capped hit, before the next
    * logged hit; round 18, the replay-only report point 4: 9c6e's and 6339's mid-fight kills showed only in a jq dump).
    */
   readonly flags: readonly string[];
@@ -285,7 +285,10 @@ export function oneSidedRows(
   }
   for (const x of items) {
     if (x.t >= lastLogged - END_MS) x.flags.push("end");
-    if (away.some((w) => Math.abs(x.t - w.from) <= AWAY_EDGE_MS || Math.abs(x.t - w.to) <= AWAY_EDGE_MS || (x.t > w.from && x.t < w.to))) x.flags.push("away");
+    const aw = away.find((w) => Math.abs(x.t - w.from) <= AWAY_EDGE_MS || Math.abs(x.t - w.to) <= AWAY_EDGE_MS || (x.t > w.from && x.t < w.to));
+    // Which side of the stretch (round 53: the hold-outs' stage fights' cast tails sit by one): its last logged hit
+    // or before (`away before`), its first after or later (`away after`), between (`away inside`).
+    if (aw) x.flags.push("away", x.t <= aw.from ? "away before" : x.t >= aw.to ? "away after" : "away inside");
     if (kills.some((w) => x.t > w.from && x.t < w.to)) x.flags.push("kill");
     if (x.context === ONE_SIDED.unread || x.context?.startsWith("twin")) continue;
     if (x.side === "replay" && x.landing) {
