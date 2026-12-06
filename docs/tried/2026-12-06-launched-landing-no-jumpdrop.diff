@@ -1,0 +1,85 @@
+launched landing no jumpdrop (2026-12-06): a logged landing launched before a jump, or detached, drops no jump in the replay (round 53, Laevatain; held back).
+
+Base: 2c0486145bc57912e4fa9e41bc1b51f31d7d8585
+
+What it does: drivers.ts replayCast's `contradicted` judges a logged landing in a jump's skipped part by schedule.ts
+`castBound` (a launched hit by its launch frame, a detached item never), as jumpCast itself skips items, instead of by
+the landing's frame. Laevatain's Magma Fragment ticks (launched at frame 4) dropped her battle skill's 30 → 80 jump
+(the empowered path) and 37 → 215 (the plain path) wherever they landed past frame 30: 96 of the development logs'
+139 JUMPDROP lines, all hers (`node scripts/cli-ab.ts 2c04861 -- zmdlogs decisions --all --kind JUMPDROP`). With it,
+f879's Scorching Heart starts (92.50, 112.57, 127.33 s) match the replay's Melting Flame reaching 4, and 1a77's and
+f879's battle skills take the path their Melting Flame gives.
+
+Measured (`npm run measure -- --hits` at 0b87d9e against 2c04861; the same with the judge `launchAt ?? frame`, which
+keeps a detached item's frame: `--patch`, identical): no verdict moved in the verified, development or earlier logs
+(no hit's verdict changed), the operator bias and the gates unchanged there but the early basic locks (development
+1277 → 1268 of 9067). Hold-outs: 0 better, 0 worse, 1 mixed (plain −25, assumed +10, fallback +15; mean |per-hit
+error| further), plain 76.1% → 76.0%, kit fights 88.9% → 88.6%; its decisions JUMPDROP −7, TAILCUT −1, TAILKEPT +1;
+whiffs left out 4 → 5 landings. team-ab: every team the same; smoke passed.
+
+Why dropped: one hold-out worse, none better, and no development log moved to weigh it against (log-only: a
+simulation has no JUMPDROP). Held back, not wrong: it is jumpCast's own rule, and the path it gives follows the
+replay's Melting Flame. So a hold-out fight where that count is off (1a77's kind: a use-up the tail cut drops, open-problems
+"Time gates" item 5) now takes the wrong path where the dropped jump hid it. What would make it work: Melting
+Flame right first, i.e. a tail cut that lets the cast's own actions run while its landings find nothing (friction
+report 2026-12-06-round-53-laevatain point 1), then measure this again.
+
+diff --git a/packages/engine/src/timeline/drivers.ts b/packages/engine/src/timeline/drivers.ts
+index 1f8830e..835b88a 100644
+--- a/packages/engine/src/timeline/drivers.ts
++++ b/packages/engine/src/timeline/drivers.ts
+@@ -18,7 +18,7 @@ import { afterCantCast, earliestStart, needsWindow, startFrom, windowKey, window
+ import { runTriggers } from "./actions.ts";
+ import { castSkill, jumpToDive } from "./casting.ts";
+ import { advance } from "./advance.ts";
+-import { ofCast, ofKind, schedule } from "./schedule.ts";
++import { castBound, ofCast, ofKind, schedule } from "./schedule.ts";
+ import { teammateStart } from "./teammates.ts";
+ import { chanceJumpsOf, hitLandingFrames, landingPathJumps, pathLandings, playedSpans, takenPathLandings } from "./paths.ts";
+ import { endTarget, onTarget } from "./targets.ts";
+@@ -246,7 +246,14 @@ export function replayCast(ctx: TimelineContext, state: TimelineState, operator:
+         return false;
+       }
+       const target = j.frame + (j.to - j.from);
+-      const skipped = [...moved.keys()].filter((h) => h.frame >= j.frame && h.frame < target);
++      // By what the jump would skip (schedule.ts jumpCast: castBound, its launch for a launched hit): a landing launched
++      // before the jump, or detached, goes on whatever the cast does, so it's no evidence against the jump (round 53:
++      // 1a77's 60.46 s Laevatain battle skill, its 30 → 80 jump dropped for a Magma Fragment dot at 61.53 s, the
++      // fragment spawned at frame 4; her 4 Melting Flame then never used up).
++      const skipped = [...moved.keys()].filter((h) => {
++        const bound = castBound(h);
++        return bound !== null && bound >= j.frame && bound < target;
++      });
+       const drop = skipped.length > 0 && skipped.every((h) => !(own.get(h.hitId) ?? []).some((x) => x.frame >= target));
+       // Record only (the log check's JUMPDROP lines): which jump went, and the logged landings it would have skipped.
+       const at = () => skipped.map((h) => ({ hitId: h.hitId, frame: (moved.get(h) as { frame: number }).frame }));
+diff --git a/tests/decisions.test.ts b/tests/decisions.test.ts
+index 919b9be..d54a6fd 100644
+--- a/tests/decisions.test.ts
++++ b/tests/decisions.test.ts
+@@ -90,13 +90,18 @@ describe("the replay's decisions", () => {
+ 
+   // Round 44 (the round-43-time-gates report point 2): a JUMPDROP line names the cast's other planned jumps and what
+   // became of each, so a dropped jump behind another path reads as such without a SkillData dig.
+-  it("f879's Laevatain battle skill at 18.27 s: each JUMPDROP line names the cast's path (the other jumps, dropped or kept)", () => {
+-    const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-f8793bc8aea2.json"));
+-    const drops = replayDecisions(data, logBuffReplay(data, fx).replay).filter((x) => x.kind === "JUMPDROP" && x.t > 19000 && x.t < 20000);
+-    expect(drops.map((x) => x.text)).toEqual([
+-      expect.stringMatching(/its jump 30 → 80 dropped, .*; the cast's path: 37 → 215 dropped, 214 → 231 kept$/),
+-      expect.stringMatching(/its jump 37 → 215 dropped, .*; the cast's path: 30 → 80 dropped, 214 → 231 kept$/),
+-    ]);
++  // Round 53: a landing launched before the jump (castBound: the Magma Fragment's dots, spawned at frame 4) goes on
++  // whatever the cast does, so it's no evidence against the jump. f879's 18.27 s empowered battle skill had both its
++  // jumps dropped for them (two JUMPDROP lines, the cast playing frames 30–80 too); 1a77's 60.46 s one its 30 → 80
++  // jump, the plain path taken with 4 Melting Flame, so none were used up.
++  it("Laevatain's battle skills: a Magma Fragment dot in a jump's skipped part drops no jump (round 53)", () => {
++    const f879 = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-f8793bc8aea2.json"));
++    expect(replayDecisions(data, logBuffReplay(data, f879).replay).filter((x) => x.kind === "JUMPDROP" && x.operator === "chr_0016_laevat")).toEqual([]);
++    const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-1a774d7df06b.json"));
++    expect(replayDecisions(data, logBuffReplay(data, fx).replay).filter((x) => x.kind === "JUMPDROP" && x.operator === "chr_0016_laevat")).toEqual([]);
++  });
++
++  it("pathWords names a dropped jump's path (the other jumps, dropped, kept or unreached)", () => {
+     expect(pathWords(undefined)).toBe("");
+     expect(pathWords([])).toBe("; the cast's path: no other planned jump");
+     expect(pathWords([{ frame: 400, from: 117, to: 247, fate: "unreached", why: "in the part an earlier kept jump skips" }, { frame: 314, from: 31, to: 118, fate: "kept" }])).toBe("; the cast's path: 117 → 247 unreached (in the part an earlier kept jump skips), 31 → 118 kept");

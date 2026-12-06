@@ -18,7 +18,7 @@ import { afterCantCast, earliestStart, needsWindow, startFrom, windowKey, window
 import { runTriggers } from "./actions.ts";
 import { castSkill, jumpToDive } from "./casting.ts";
 import { advance } from "./advance.ts";
-import { castBound, ofCast, ofKind, schedule } from "./schedule.ts";
+import { ofCast, ofKind, schedule } from "./schedule.ts";
 import { teammateStart } from "./teammates.ts";
 import { chanceJumpsOf, hitLandingFrames, landingPathJumps, pathLandings, playedSpans, takenPathLandings } from "./paths.ts";
 import { endTarget, onTarget } from "./targets.ts";
@@ -246,14 +246,7 @@ export function replayCast(ctx: TimelineContext, state: TimelineState, operator:
         return false;
       }
       const target = j.frame + (j.to - j.from);
-      // By what the jump would skip (schedule.ts jumpCast: castBound, its launch for a launched hit): a landing launched
-      // before the jump, or detached, goes on whatever the cast does, so it's no evidence against the jump (round 53:
-      // 1a77's 60.46 s Laevatain battle skill, its 30 → 80 jump dropped for a Magma Fragment dot at 61.53 s, the
-      // fragment spawned at frame 4; her 4 Melting Flame then never used up).
-      const skipped = [...moved.keys()].filter((h) => {
-        const bound = castBound(h);
-        return bound !== null && bound >= j.frame && bound < target;
-      });
+      const skipped = [...moved.keys()].filter((h) => h.frame >= j.frame && h.frame < target);
       const drop = skipped.length > 0 && skipped.every((h) => !(own.get(h.hitId) ?? []).some((x) => x.frame >= target));
       // Record only (the log check's JUMPDROP lines): which jump went, and the logged landings it would have skipped.
       const at = () => skipped.map((h) => ({ hitId: h.hitId, frame: (moved.get(h) as { frame: number }).frame }));
