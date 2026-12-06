@@ -353,9 +353,9 @@ async function runStep(plan: Exclude<StepPlan, { done: Outcome }>, ctx: StepCont
           note = [note, `only timeouts failed (${names.join(", ")}); re-run ${stop}`].filter(Boolean).join("; ");
           process.stdout.write(`\npremerge: ${step.name}: only timeouts failed (${names.join(", ")}); the re-run ${stop.replace(/^not run: /, "isn't run: ")}\n`);
         } else {
-          process.stdout.write(`\npremerge: ${step.name}: only timeouts failed (${names.join(", ")}); re-running those files alone (the same hold of the test lock)\n`);
+          process.stdout.write(`\npremerge: ${step.name}: only timeouts failed (${names.join(", ")}); re-running those files alone with a 300 s timeout (the same hold of the test lock)\n`);
           const rerun = performance.now();
-          ok = (await run(locked(["npx", "vitest", "run", ...(step.vitest.config ? ["--config", step.vitest.config] : []), ...reporters(), ...names]))) === 0;
+          ok = (await run(locked(["npx", "vitest", "run", ...(step.vitest.config ? ["--config", step.vitest.config] : []), ...reporters(), "--testTimeout=300000", ...names]))) === 0;
           recordStepRun({ step: step.name, files: names.length, ms: performance.now() - rerun, at: Date.now() });
           const s = ((performance.now() - rerun) / 1000).toFixed(0);
           note = [note, ok ? `timeouts under load, passed on re-run (${s} s): ${names.join(", ")}` : `timed out, and failed again alone: ${names.join(", ")}`].filter(Boolean).join("; ");

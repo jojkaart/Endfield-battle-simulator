@@ -19,7 +19,10 @@
 // Round 50 (the round-49-missed-hits report point 4: three load timeouts in a 13-file related run read as failures of
 // the change): a file whose only failures are timeouts ("Test timed out", "Hook timed out", premerge's TIMEOUT) prints
 // `TIMEOUT` instead of `FAIL`, and the done line counts them apart with the command that re-runs them alone:
-// `EFSIM-DONE vitest fail 11/13 (2 timed out, no other failure: re-run alone: npx vitest run a b)`.
+// `EFSIM-DONE vitest fail 11/13 (2 timed out, no other failure: re-run alone: npx vitest run --testTimeout=300000 a b)`.
+// Round 56 (the round-54-tools report point 2: the printed re-run kept the 60 s timeout, and two files timed out again
+// alone at load 8–10): the re-run command takes a 300 s timeout (premerge's and smoke's re-runs do too), and the logs
+// suite's config for a tests/slow/ file.
 //
 // A wrapper whose own EFSIM-DONE line ends its output (premerge, snapshots, smoke, verify-at) runs vitest with
 // EFSIM_PROGRESS_DONE=0: no vitest line then, so its output's last EFSIM-DONE line stays its own (runstate.ts reads it).
@@ -57,8 +60,13 @@ export function vitestDoneLine(modules: readonly Pick<TestModule, "state">[], re
   const verdict = reason === "interrupted" ? "interrupted" : reason === "passed" && unhandled === 0 && passed === modules.length ? "pass" : "fail";
   const failed = modules.filter((m) => m.state() === "failed").length;
   const other = failed - timedOut.length + unhandled;
-  const note = timedOut.length ? ` (${timedOut.length} timed out, ${other ? `${other} other failure(s)` : "no other failure"}: re-run alone: npx vitest run ${timedOut.join(" ")})` : "";
+  const note = timedOut.length ? ` (${timedOut.length} timed out, ${other ? `${other} other failure(s)` : "no other failure"}: re-run alone: ${rerunCommand(timedOut)})` : "";
   return `EFSIM-DONE vitest ${verdict} ${passed}/${modules.length}${note}`;
+}
+
+/** The command that re-runs timed-out files alone: a 300 s timeout, and the logs suite's config for tests/slow/ files. */
+export function rerunCommand(files: readonly string[]): string {
+  return `npx vitest run ${files.some((f) => f.startsWith("tests/slow/")) ? "--config vitest.logs.config.ts " : ""}--testTimeout=300000 ${files.join(" ")}`;
 }
 
 export default class ProgressReporter implements Reporter {
