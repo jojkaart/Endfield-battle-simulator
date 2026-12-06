@@ -802,15 +802,22 @@ pressed later from the same window with no refresh between, mostly 0.1–0.6 s l
 icon's combo first (3aa6, 4bfc and 9d9b: Arclight, then Perlica or Zhuang Fangyi, 14 times; Liino, then Perlica or Zhuang
 Fangyi, 11; 79cc 46.50 s Laevatain, 49.37 s Arcane, 50.97 s Si). Under combo-window-cooldown `shut` (no window from a
 trigger inside the cooldown) the counts are 127 older (79 of them pressed later, no refresh) against 74 newer, with
-170 shut presses against 108. The second presses from a window a press ran in (Kay's Tower 25 fights 8, Wulfgard
-across a cooldown reset 6, Arclight 2, one each Si, Liino, Camille, Arcane; Rossi's sequences 40) need no new
+170 shut presses against 108. With each icon's place its stretch's first opening instead (a refresh keeping its
+place, `--first`): 292 older against 172 newer, both worse, so a refresh moves the icon. The second presses from a
+window a press ran in (Kay's Tower 25 fights 8, Wulfgard across a cooldown reset 6, Arclight 2, one each Si, Liino, Camille, Arcane; Rossi's sequences 40) need no new
 trigger: a used icon comes back when the combo is ready, as queueFrame reads it. In-game test 125 asks which icon one
 press fires.
 
 - `free`: the engine until round 51, and the default until test 125 answers: the logs contradict `queue`.
-- `queue`: the owner's description. The development logs have 236 presses it forbids (127 under `shut`).
+- `queue`: the owner's description. The development logs have 236 presses it forbids (127 under `shut`). The team
+  pages' rules runs (32 seeds from 1001 at bcaf4da, team-ab's runs under each reading: the table in the round's journal
+  entry): Typhoeus-Arcane-Liino-Perlica −1.33% full energy, −1.53% from zero (sd 2,106 / 1,769: about 2 standard
+  errors), Estella-Si-Akekuri-Arcane −0.20% / +0.00%. The typhoeus example scenario's rotation stops playing (its
+  Typhoeus floating combo at frame 256 waits behind an older icon, then her hover has ended).
 - `stack`: newest first. The development logs have 122 presses it forbids (74 under `shut`), against `queue`'s 236,
-  23 of them only a Liino or Rossi window up.
+  23 of them only a Liino or Rossi window up. The team pages' rules runs: Typhoeus-Arcane-Liino-Perlica +0.15% full,
+  −0.47% from zero; Estella-Si-Akekuri-Arcane −0.14% / +0.16% (within the noise); the typhoeus example stops playing
+  as under `queue`.
 
 ## trigger-cooldowns
 

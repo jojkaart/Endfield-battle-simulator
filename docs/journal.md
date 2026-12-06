@@ -4,9 +4,58 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 302 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 303 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-06: Round 51 combo queue: the shared key's order is an open reading, the logs against the owner's
+
+Goal: the owner's description of the shared combo key (2026-12-05: icons in the order they became available, one press
+fires the oldest) checked against every development log's presses, then modelled for simulations behind an engine
+assumption, and its cost per team.
+
+Done (base fe7c1b7):
+
+- The logs (scripts/probes/timing/combo-order.ts; `zmdlogs gates` per-operator "order:" lines and an "All operators"
+  line, GateRow.icons; `zmdlogs replay --windows` names the other icons up at each press): of 1708 combo presses, 603
+  had another operator's icon up, 937 none, 108 shut, 60 again from a window a press ran in. With an icon's place its
+  window's latest opening or refresh (or its combo's ready frame if later): 254 ties only, 236 with an older icon up
+  (against oldest-first), 122 with a newer one (against newest-first, 23 of them only Liino's or Rossi's windows). For
+  93 of the 236 the older combo was pressed 0.1–0.6 s later from the same window, no refresh between: two presses in
+  a row, newest first (Arclight then Perlica or Zhuang Fangyi 14 times, Liino then Perlica or Zhuang Fangyi 11). Under
+  `combo-window-cooldown=shut`: 127 against 74, shut presses 108 → 170. With a refresh keeping the icon's place
+  (`--first`): 292 against 172, so a refresh moves the icon. Second presses without a new trigger exist (20 outside
+  Rossi's sequences): a used icon comes back at its combo's cooldown end.
+- Engine assumption `combo-queue` (assumptions.ts, docs/design/assumptions.md, in-game test 125): `free` (default,
+  the engine until now), `queue` (oldest first), `stack` (newest first). timeline/timing.ts `queueFrame` (an icon's
+  place), `iconQueue` (the icons up at a frame), `windowsAhead` (the other operators' icons that come first);
+  gatesFrom waits a windowed combo until those windows shut. An operator's own windows don't queue; a tie is no order.
+- Where it matters in planning: gatesFrom serves earliestStart, so the search's apply and the rule driver's
+  startsNow/canStartAt both see it; a combo held back is pressed after the windows ahead shut, or not at all. No new
+  TimelineState field (the order reads comboWindow and readyAt), so no STATE_KEY rule. The replay places its casts
+  through replayCast, not gatesFrom: no log moves under any reading (measure: "No log's verdicts moved").
+- Team cost, the team pages' rules runs at bcaf4da (32 seeds from 1001, `--assume combo-queue=…`):
+
+| Team | Energy | free | queue | stack |
+|---|---|---|---|---|
+| Estella-Si-Akekuri-Arcane | full | 63,663 (sd 1,309) | −0.20% | −0.14% |
+| Estella-Si-Akekuri-Arcane | zero | 60,505 (sd 1,468) | +0.00% | +0.16% |
+| Typhoeus-Arcane-Liino-Perlica | full | 59,158 (sd 2,106) | −1.33% | +0.15% |
+| Typhoeus-Arcane-Liino-Perlica | zero | 59,169 (sd 1,769) | −1.53% | −0.47% |
+
+  The typhoeus example's rotation stops playing under `queue` and `stack` (its floating combo at frame 256 waits
+  behind an older icon until her hover has ended).
+
+Decisions: the default stays `free`. The owner's order is contradicted by 236 presses, and newest-first fits better
+but not cleanly, so test 125 decides; then the default, the examples (`repair`) and the team pages follow.
+
+Measures: `npm run measure -- --base fe7c1b7` no verdict moved (scoreboard unchanged: development |error| 0.9%,
+holdout 3.5%); `npm run smoke` passed.
+
+Problems: team-ab takes no `--assume` and its identity step fails once an example stops playing under a reading, so
+the team cost came from a scratch loop over `efsim rules --assume` under with-lock. A view reading a replay's
+windows needs the timeline's kits and own-window skills, which BuffReplay doesn't expose (gatesview.ts
+queueContextOf rebuilds them).
 
 ## 2026-12-05: Round 50 Typhoeus's Signs: max_signs undone, no Sign source before seven presses
 
@@ -368,40 +417,3 @@ Problems:
   `--script`).
 - The final snapshots:update after main's merge (B's branch included) changed no file: "No log's verdicts moved",
   every group unchanged, the scoreboard the same.
-
-## 2026-12-05: Round 48 friction: views and engine records
-
-Goal: round 48's agent B (views and engine records), nine points from the round-46-structure, round-47-combo-windows,
-round-47-statuses-and-bias and round-47-stage-resources reports. Every change preserves behaviour.
-
-Done:
-- **What set a ready frame, and a window's opener.** These are recorded in the state: TimelineState.readySets (each
-  readyAt setting's frame, skill, from, to and source: cast, group, trigger, rate or revival) and the comboWindow
-  entries' `by` (the openCombo trigger). STATE_KEY leaves both out, and identity said "same". `zmdlogs cooldowns` and
-  the COOLDOWN decisions read them instead of inferring from holds. 6271's Kay numbers now add up, and Rossi's
-  seq2_open windows are named.
-- **Gates.** Windows are counted per stretch between presses (gatesview.ts windowStretches): 4bfc's Liino
-  148.77–166.43 s is one stretch of six openings. The rows are judged at print time, and `--kept-from` says when a
-  record module differs from the tree. scripts/probes/timing/unused-windows.ts lists the stretches.
-- **Logged cast events naming a slot.** They are read by one function, logcasts.ts kitSkillOfEvent, pinned by
-  tests/cast-event-readers.test.ts. The screen has a "cast events" check.
-- **The hitless-press inference.** A refused press says which condition failed: dbae's Liino at 2.95 s.
-- **checkLog.** It takes `logReplay`, and a bare BuffReplay is refused by name.
-- **`zmdlogs raw --from/--to`** and **`away --events`**.
-- **`resources`.** A short ultimate's line names the logged keys its cast was placed from: c703's Endministrator from
-  buff_common_originum_frozen. `--by-stage` adds the TOPUP casts by stage kind.
-- **`simulate` and `repair`** take `--assume`. `repair --against <ref>` tries each moved step at its start there,
-  through scripts/probes/timing/step-starts.ts and at-commit. Against 735acfc it sets round 47's broken Perlica combo
-  back to 26 s in one step, where the plain repair moved 16 steps and dropped 9.
-
-Decisions:
-- No JOB_FORMATS bump: no worker module changed. The records are keyed by the code.
-- The remaining exact-id readers of cast events are left for a measured round. They are choices.ts, logcasts.ts' join
-  groups and channel end, and castassembly's duplicate and flush checks. Reading them by slot would move Typhoeus's
-  logs.
-
-Problems:
-- c77c's replay (77 s) timed out a unit test, so the test moved to dbae.
-- tests/slow/pending-costs.json names hold-out paths, and no guard covers it. This is in the friction report,
-  docs/friction/2026-12-05-round-48-views-and-records.md.
-- Snapshots and the scoreboard are unchanged, and team-ab shows no team's fight changed.
