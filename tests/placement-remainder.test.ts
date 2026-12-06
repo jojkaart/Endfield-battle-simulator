@@ -6,13 +6,14 @@
 
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { readLogFixture, type LogHit } from "@efsim/logs";
+import { type LogHit } from "@efsim/logs";
 import { placeHits } from "../packages/logs/src/logcasts.ts";
 import { joinWords, notJoinedWords } from "../packages/logs/src/placementwords.ts";
 import { JOIN_RULES } from "../packages/logs/src/joins.ts";
+import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
-const fixture = (path: string) => readLogFixture(new URL(`../fixtures/${path}.json`, import.meta.url).pathname);
+const fixture = devFixture;
 const T = "chr_0027_tangtang";
 
 describe("a detached series' remainder joins its running cast (PlacedJoin.by remainder)", () => {

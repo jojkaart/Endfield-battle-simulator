@@ -3,12 +3,13 @@
 // its reach with their failed conditions (PlacedHit.twinMiss), printed by `zmdlogs casts --choices` only.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { castsView, devFixtures, placeHits, TWIN_RULES, twinMiss, twinRule, type LogFixture, type LoggedCast } from "@efsim/logs";
+import { castsView, placeHits, TWIN_RULES, twinMiss, twinRule, type LoggedCast } from "@efsim/logs";
 import type { KitHit } from "@efsim/engine";
 import { kitSlot, logHit as hit, twinContext } from "./helpers/placement.ts";
+import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
-const fixture = (id: string) => (devFixtures({ ids: [id] })[0] as { fx: LogFixture }).fx;
+const fixture = devFixture;
 
 describe("twins.ts twinRule", () => {
   it("lists each rule once, in placeWith's order", () => {

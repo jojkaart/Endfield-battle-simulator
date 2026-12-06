@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 import { advance, apply, computeStats, createContext, earliestStart, init, skillParam, type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { type LogFixture } from "@efsim/logs";
-import { checkLog, readLogFixture, readScenario } from "@efsim/cli";
+import { checkLog, readScenario } from "@efsim/cli";
+import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
 const C = "chr_0033_camille";
@@ -193,7 +194,7 @@ describe("Camille's kit", () => {
 });
 
 describe("Camille's logs", () => {
-  const fixture = (id: string) => readLogFixture(new URL(`../fixtures/zmdlogs-${id}.json`, import.meta.url).pathname);
+  const fixture = devFixture;
   const kinds = (fx: LogFixture) => {
     const out: Record<string, number> = {};
     for (const v of checkLog(data, fx).filter((x) => x.hit.operator === C)) out[v.kind] = (out[v.kind] ?? 0) + 1;

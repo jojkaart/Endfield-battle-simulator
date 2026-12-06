@@ -3,10 +3,11 @@
 // hold's place from the log's moments (break-hold-place `moments`, the default: holds.ts breakHoldStarts).
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { devFixtures, placeHits, type LogFixture } from "@efsim/logs";
+import { placeHits } from "@efsim/logs";
+import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
-const fixture = (id: string) => (devFixtures({ ids: [id] })[0] as { fx: LogFixture }).fx;
+const fixture = devFixture;
 const TY = "chr_0034_typhoea";
 const ZF = "chr_0030_zhuangfy";
 

@@ -5,10 +5,11 @@
 // replayedSkill). Each on the log that showed it.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { devFixtures, heldStart, logBuffReplay, placeHits, type LogFixture } from "@efsim/logs";
+import { heldStart, logBuffReplay, placeHits } from "@efsim/logs";
+import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
-const fixture = (id: string) => (devFixtures({ ids: [id] })[0] as { fx: LogFixture }).fx;
+const fixture = devFixture;
 const frameOf = (ms: number) => Math.round((ms * 30) / 1000);
 
 describe("an ability entity's landings are due within its slots' span (onEntityClock)", () => {

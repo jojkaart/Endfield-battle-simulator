@@ -7,12 +7,13 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { hitLandingFrames, takenPathLandings } from "@efsim/engine";
-import { checkLog, devFixtures, logBuffReplay } from "@efsim/logs";
+import { checkLog, logBuffReplay } from "@efsim/logs";
+import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
 const P = "chr_0029_pograni";
 const COMBO = `${P}_combo_skill`;
-const fixture = (id: string) => (devFixtures({ ids: [id] })[0] as { fx: Parameters<typeof logBuffReplay>[1] }).fx;
+const fixture = devFixture;
 
 describe("a taken jump's path (takenPathLandings)", () => {
   const hits = [

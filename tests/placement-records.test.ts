@@ -5,13 +5,14 @@
 
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { readLogFixture, type LogHit } from "@efsim/logs";
+import { type LogHit } from "@efsim/logs";
 import { placeHits } from "../packages/logs/src/logcasts.ts";
 import { castsView } from "../packages/logs/src/views.ts";
 import { lateJoin } from "../packages/logs/src/placementwords.ts";
+import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
-const fixture = (path: string) => readLogFixture(new URL(`../fixtures/${path}.json`, import.meta.url).pathname);
+const fixture = devFixture;
 
 describe("why a landing joined its cast (PlacedHit.joined)", () => {
   // 40d9a3c1da37: Gilberta's attack 4 projectile at 11.00 s, its second slot, 1.67 s after the first at 9.33 s (frame 27

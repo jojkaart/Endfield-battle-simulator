@@ -4,10 +4,11 @@
 import { describe, expect, it } from "vitest";
 import { effectiveKit, FPS, type OperatorKit } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
-import { castFrames, castsBeforeLogByNeeds, castTimeStops, checkLog, logBuffReplay, placeHits, readLogFixture, replayedCasts, triggerValueHits, valueFirings, withLoggedCasts, type LogHit } from "@efsim/logs";
+import { castFrames, castsBeforeLogByNeeds, castTimeStops, checkLog, logBuffReplay, placeHits, replayedCasts, triggerValueHits, valueFirings, withLoggedCasts, type LogHit } from "@efsim/logs";
+import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
-const fixture = (id: string) => readLogFixture(new URL(`../fixtures/pending/zmdlogs-${id}.json`, import.meta.url).pathname);
+const fixture = devFixture;
 const T = "chr_0027_tangtang";
 
 describe("valueFirings: Tangtang's early rogue wave with no logged dive", () => {

@@ -5,11 +5,12 @@
 // logged on more targets.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { readLogFixture, type LogHit } from "@efsim/logs";
+import { type LogHit } from "@efsim/logs";
 import { placeHits } from "../packages/logs/src/logcasts.ts";
+import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
-const fixture = (id: string) => readLogFixture(new URL(`../fixtures/pending/zmdlogs-${id}.json`, import.meta.url).pathname);
+const fixture = devFixture;
 
 describe("placeWith: a basic cast's Final Strike logged again on the second enemy", () => {
   it("takes e2db's second Power Shot (12.25 s, 15,896 as at 11.86 s) for the first's twin on the other Heavy Ram", () => {

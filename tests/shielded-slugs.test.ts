@@ -5,10 +5,11 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import type { LandedHit, TimelineState } from "@efsim/engine";
-import { carriedPastKill, devFixtures, engineHits, logBuffReplay, purgedByLog, SHIELDED_TARGET, shieldedLandings, type LogFixture, type LogHit } from "@efsim/logs";
+import { carriedPastKill, engineHits, logBuffReplay, purgedByLog, SHIELDED_TARGET, shieldedLandings, type LogFixture, type LogHit } from "@efsim/logs";
+import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
-const fixture = (id: string) => (devFixtures({ ids: [id] })[0] as { fx: LogFixture }).fx;
+const fixture = devFixture;
 
 /** A kit landing of `cast` (undefined: a trigger's) at `frame`, its kit hit keyed `event`. */
 const kitLanding = (frame: number, cast: number | undefined, event = "op_hit") =>

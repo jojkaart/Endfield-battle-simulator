@@ -4,12 +4,12 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { devFixtures, fixtureData, settleCheck, ultimateOverlaps, type LogHit } from "@efsim/logs";
-import { readLogFixture } from "@efsim/cli";
 import { distinctCasts, heldStart, placeHits, type TimeStop } from "../packages/logs/src/logcasts.ts";
+import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
 const T = "chr_0034_typhoea";
-const fixture = (path: string) => readLogFixture(new URL(`../fixtures/${path}`, import.meta.url).pathname);
+const fixture = devFixture;
 const startOf = (path: string, operator: string, skillId: string, near: number) => {
   const casts = distinctCasts(placeHits(data, fixture(path))).filter((c) => c.operator === operator && c.skillId === skillId);
   return casts.reduce((a, c) => (Math.abs(c.start - near) < Math.abs(a.start - near) ? c : a)).start;

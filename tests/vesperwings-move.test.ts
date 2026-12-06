@@ -5,10 +5,11 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { advance, createContext, effectiveKit, init, replayCast, targetDies, type OperatorKit, type TimelineScenario } from "@efsim/engine";
-import { deathMoves, devFixtures, logBuffReplay, loggedCastFates, moveEvent, type LogFixture } from "@efsim/logs";
+import { deathMoves, logBuffReplay, loggedCastFates, moveEvent, type LogFixture } from "@efsim/logs";
+import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
-const fixture = (id: string) => (devFixtures({ ids: [id] })[0] as { fx: LogFixture }).fx;
+const fixture = devFixture;
 const CAMILLE = "chr_0033_camille";
 const BATTLE = `${CAMILLE}_normal_skill`;
 const kitsOf = (fx: LogFixture): OperatorKit[] => fx.team.flatMap((b) => {

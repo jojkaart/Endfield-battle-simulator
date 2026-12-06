@@ -5,11 +5,12 @@
 // (logcasts.ts joinDelayed). Each on the log that showed it.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { devFixtures, engineHits, engineReport, logBuffReplay, placeHits, type LogFixture, type LogHit } from "@efsim/logs";
+import { engineHits, engineReport, logBuffReplay, placeHits, type LogHit } from "@efsim/logs";
 import { killGaps } from "../packages/logs/src/enginecheck.ts";
+import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
-const fixture = (id: string) => (devFixtures({ ids: [id] })[0] as { fx: LogFixture }).fx;
+const fixture = devFixture;
 const frameOf = (ms: number) => Math.round((ms * 30) / 1000);
 
 describe("a logged kill's gap (kill-gaps `absent`)", () => {

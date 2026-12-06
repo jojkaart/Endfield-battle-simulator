@@ -7,10 +7,11 @@ import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { advance, createContext, TARGET_SITUATION_KEYS, effectiveKit, init, NO_STATUS, replayCast, targetDies, targetEnemy, type ActiveStatus, type EnemyStatus, type TimelineScenario, type TimelineState } from "@efsim/engine";
 import { rampRunsOn, shiftEnemy, statusesRunOn } from "../packages/engine/src/timeline/clock.ts";
-import { atTargetSituation, deathDecisions, devFixtures, formatRecord, hitRecords, logBuffReplay, statusesView, targetDisagreements, targetMismatches, type LogFixture } from "@efsim/logs";
+import { atTargetSituation, deathDecisions, formatRecord, hitRecords, logBuffReplay, statusesView, targetDisagreements, targetMismatches } from "@efsim/logs";
+import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
-const fixture = (id: string) => (devFixtures({ ids: [id] })[0] as { fx: LogFixture }).fx;
+const fixture = devFixture;
 const CAMILLE = "chr_0033_camille";
 const SKILL = `${CAMILLE}_normal_skill`;
 
