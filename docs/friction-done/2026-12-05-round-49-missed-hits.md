@@ -73,3 +73,10 @@ round-49 missed-hits agent, base 742795d.
 - scripts/commit-hunks.ts `--function … --with-imports` committed enginecheck.ts one function at a time beside the
   statuses agent, typechecked.
 - The ROLL decisions (`zmdlogs decisions --kind ROLL`) named Alesh's undecided Rare Fin draw at once.
+
+## Outcome (round 50)
+
+- 1 (The whiff verdict exists only after the totals have counted, so leaving whiffs out takes a second pass): done (d1c9494): fightTotals is split into totalsContext, countedLandings, sumLandings and totalsOf; the whiff leave-out is a per-landing decision in countedLandings.
+- 2 (A per-hit leave-out had to pose as an empty span to reach measure's numbers): done (56568d6, 3b1accd): the snapshot entry carries the totals' leave-outs as a describing field (`leftOut`) and measure's worker reads it; no empty span.
+- 3 ("Same place in its cast across fights" took a scratch script per question): done (65ae882, b7b375c): `zmdlogs events <regex>` gives a logged event's hits per cast over every development log (eventsview.ts).
+- 4 (Thirteen related test files at once timed out three tests under load): done (c36ef3a): vitest-progress prints TIMEOUT for a file whose only failures are timeouts, and its done line counts them apart with the re-run-alone command.

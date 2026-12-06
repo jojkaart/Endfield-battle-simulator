@@ -8,7 +8,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chained, commitMessageFile, lockedViewRefusal, namedFixtures, refusal, refusalText, staleMessage, zmdlogsView } from "../scripts/bash-guard.ts";
-import { viewLockKind } from "../packages/cli/src/viewlock.ts";
+import { cachedWork, cachedWorkLine, viewLockKind } from "../packages/cli/src/viewlock.ts";
 import { REPLAYING } from "../packages/cli/src/commands/zmdlogs.ts";
 import { damagedDocs, damagedText } from "../scripts/check-links.ts";
 import { applyEdits, editStatus, editsDiff, parseEdits } from "../scripts/edit.ts";
@@ -235,6 +235,23 @@ describe("scripts/bash-guard.ts", () => {
     expect(hook(false).status).toBe(2);
     expect(hook(false).stderr).toMatch(/^bash-guard: refused a foreground zmdlogs decisions/);
     expect(hook(true).status).toBe(0);
+  });
+
+  // Round 50 (the round-49-mismatched-kits report point 4): a cached view's replays past 2 min, refused in the foreground.
+  it("refuses a foreground cached view whose uncached logs take more than two minutes, and says its work", () => {
+    const kind: Parameters<typeof lockedViewRefusal>[2] = () => null;
+    const work = (total: number, cached: number) => () => ({ total, cached, minutes: Math.ceil(((total - cached) * 8) / 60) });
+    expect(lockedViewRefusal("efsim zmdlogs hits --all --json", false, kind, work(100, 0))).toMatch(/^a foreground zmdlogs hits whose replays would take about 14 min \(100 of 100 logs not in the hit-record cache/);
+    expect(lockedViewRefusal("efsim zmdlogs hits --all --json", false, kind, work(100, 90))).toBeUndefined();
+    expect(lockedViewRefusal("efsim zmdlogs hits --all --json", true, kind, work(100, 0))).toBeUndefined();
+    // The work itself: the development logs, the cache's share, the minutes of the rest.
+    const all = cachedWork({ sub: "hits", all: true, named: [], cache: true, workers: undefined }, () => false);
+    expect(all?.total).toBeGreaterThan(10);
+    expect(all?.minutes).toBe(Math.ceil(((all?.total ?? 0) * 8) / 60));
+    expect(cachedWork({ sub: "hits", all: false, named: ["9c6e", "dbae"], cache: true, workers: "2" }, (f) => f.includes("9c6e"))).toEqual({ total: 2, cached: 1, minutes: 1 });
+    expect(cachedWork({ sub: "decisions", all: true, named: [], cache: true, workers: undefined })).toBeNull();
+    expect(cachedWork({ sub: "hits", all: true, named: [], cache: false, workers: undefined })).toBeNull();
+    expect(cachedWorkLine("hits", { total: 100, cached: 60, minutes: 6 }, undefined)).toBe("zmdlogs hits: 100 log(s), 60 in the hit-record cache, 40 to replay: about 6 min on 1 worker(s) (~8 s a log); over 2 min: run it in the background with its output to a file (--workers n to share it out)");
   });
 
   it("checks a command written to a file (--check-file), so a forbidden form is tried without the harness seeing it", () => {

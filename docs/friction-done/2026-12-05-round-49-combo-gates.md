@@ -70,3 +70,10 @@ Typhoeus's Sign windows; the rest by opener), on the round 49 gates branch from 
   press's cause readable in one call; `zmdlogs gates --kept-from <ref>` gave the base's shut list without a replay.
 - `--variant` beside the plain tree separated a reading's own effect; the first form's hold-out loss showed up at
   once and the refinement reran the same way.
+
+## Outcome (round 50)
+
+- 1 (Measure, smoke and team-ab each wait 10–25 minutes for the lock, one after another): done (877c463, bf7e101): `measure --with-smoke` and `--with-team-ab <ref>` run smoke and team-ab after the measure inside its one lock ticket, at its pinned code (smoke takes `--at`); `with-lock --status` names a ticket another of the worktree's tickets makes redundant.
+- 2 (A kit trigger on `hit` of a combo skill fires on its entity's later ticks): done (eca0b11): `efsim kit` marks a world-clock hit as its entity's ticks (a `hit` trigger fires on each); the kit schema and docs/kit-process.md say so.
+- 3 (The windows view infers a press from a window disappearing): carried (2026-12-05-backlog-after-round-50.md point 2): it needs a TimelineState field and its STATE_KEY rule, outside agent B's files.
+- 4 (A fixture field by id needs its directory, and a glob over fixtures/ is refused): done (246138f): `efsim zmdlogs fixture <id> [--path] [--jq expr] [--around s [--span s]]` reads a development fixture by its id (a hold-out refused).

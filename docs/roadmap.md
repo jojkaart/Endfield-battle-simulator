@@ -39,18 +39,18 @@ only where it hides such a mechanism.
   kit and stage fights since round 49 (hold-outs: kit 1.5%, stage 5.7%); next
   more open readings registered as kit assumptions (tests 101, 102, 108),
   and a cheaper basic-attack start for the rule driver (now most of a run).
-- **Friction rounds** ([friction/](friction/README.md)): rounds up to 48
-  done (round 48, 2026-12-05, two agents: A: measure's answers one
-  record per log, `identity --worker`, every reach taking every
-  hold-out, fetch-data keeping live worktrees' globs, the bash guard
-  refusing a foreground locked view, `--related` and smoke naming the
-  tests of a changed declaration; B: what set a ready frame, a window's
-  opener, gates' windows per stretch, one reader of slot-named cast
-  events, a refused press's reason, checkLog's `logReplay`, `raw
-  --from/--to`, a short ultimate's placement, `repair --against`,
-  `simulate --assume`); the backlog
-  ([2026-12-05-backlog-after-round-48.md](friction/2026-12-05-backlog-after-round-48.md):
-  one point, `measure --enemy`'s hold-out count, the lead's; its
+- **Friction rounds** ([friction/](friction/README.md)): rounds up to 50
+  done (round 50, 2026-12-05, two agents: A: `measure --with-smoke`,
+  `--with-team-ab` and `--logs-moved-by`, `cli-ab --script`, per-test-file
+  coverage for `test-inputs --covered`, vitest's TIMEOUT, hashed hold-out
+  costs, `lead-files --command`, `zmdlogs fixture`, a cached view's
+  estimate, the weighted round size; B: DungeonTable at the log's
+  version, fightTotals in parts and the whiffs per landing, `simulate
+  --readings`, `zmdlogs list --costs` and `events`, `efsim kit`'s entity
+  ticks); the backlog
+  ([2026-12-05-backlog-after-round-50.md](friction/2026-12-05-backlog-after-round-50.md):
+  four points, `measure --enemy`'s hold-out count the owner's, a window
+  event record, a trigger's refusals, a listed value decoded; its
   accuracy list adds Typhoeus's slot-named cast events read by slot,
   after the Si boss's revival (ResetComboSkill, SP to its start) and
   6a02's combo ready frames moved by a teammate's slow-down, the situation's enemy and HP per target and the

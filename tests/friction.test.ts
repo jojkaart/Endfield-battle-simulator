@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { carriedFrom, carry, carryLists, commitsNaming, filesOf, missingFiles, outcomeSkeleton, pairsOf, points, sizeReport, SPLIT_POINTS, unparked, unparkedText, withoutNumbers, wrap, type Unparked } from "../scripts/friction.ts";
+import { carriedFrom, carry, carryLists, commitsNaming, filesOf, missingFiles, outcomeSkeleton, pairsOf, points, pointWeight, sizeReport, SPLIT_POINTS, unparked, unparkedText, withoutNumbers, wrap, type Unparked } from "../scripts/friction.ts";
 
 const report = ["# A report (2026-11-23)", "", "Task: x.", "", "## 1. First thing.", "", "- **What happened:** a.", "- **From:** round 4.", "", "## 2. Second", "- **What happened:** b.", "", "## What worked well", "", "Fine."].join("\n");
 
@@ -196,6 +196,14 @@ describe("friction.ts size", () => {
     expect(out).toContain("  4 points in all: at most 15, one round");
     const many = Array.from({ length: SPLIT_POINTS + 1 }, (_, i) => `## ${i + 1}. P\n- **Files:** x.`).join("\n");
     expect(sizeReport([{ name: "m.md", text: many }])).toContain("16 points in all: more than 15, two rounds");
+    // Round 50 (the round-48-views-and-records report point 5): an engine state or record point counts twice.
+    const engine = ["## 1. A record", "- **Files:** packages/engine/src/timeline/actions.ts, packages/logs/src/x.ts.", "## 2. B", "- **Files:** scripts/b.ts."].join("\n");
+    expect(points(engine).map(pointWeight)).toEqual([2, 1]);
+    const heavy = Array.from({ length: 8 }, (_, i) => `## ${i + 1}. P\n- **Files:** packages/engine/src/model.ts.`).join("\n");
+    const out2 = sizeReport([{ name: "h.md", text: heavy }], true);
+    expect(out2).toContain("  8 points  h.md (8 touching the engine's state or records: ×2)");
+    expect(out2).toContain("  8 points in all (16 weighted: an engine state or record point counts twice): more than 15, two rounds");
+    expect(out2).toContain("1. P  (×2)");
   });
 });
 
