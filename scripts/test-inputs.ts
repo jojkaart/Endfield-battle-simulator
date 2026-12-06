@@ -648,6 +648,19 @@ export function fixtureTestLines(byId: ReadonlyMap<string, readonly string[]>, l
   return [`${lead}: ${tests.length} test file(s) name them (run them before premerge):`, ...tests.map((t) => `  ${t} (${(byTest.get(t) as string[]).join(", ")})`), ...runCommands(tests).map((l) => `  ${l}`)];
 }
 
+/**
+ * measure's lines for the development logs a run moved (any snapshot entry, a describing key too: round 56, the
+ * round-55-typhoeus-team report point 3): the test files at `root` (the working tree's text) that replay them. Keys of
+ * hold-outs must not be passed (measure passes MovedRecord.moved, development logs only).
+ */
+export function movedLogTestLines(keys: readonly string[], root = ROOT): string[] {
+  const ids = logIdsOf(keys);
+  if (!ids.length) return [];
+  const tests = suiteFiles(treeAt("HEAD", root));
+  const text = (f: string) => (existsSync(join(root, f)) ? readFileSync(join(root, f), "utf8") : "");
+  return fixtureTestLines(fixtureTests(tests, ids, text), `Test files naming the ${ids.length} development log(s) this run moved (a describing key counts; test-inputs.ts --fixtures)`);
+}
+
 /** Why two keys of a file differ: the closure files whose blob changed or that joined/left, the shared inputs, the folders. */
 export function keyReasons(a: InputKey, b: InputKey, ta: Tree, tb: Tree): string[] {
   const out: string[] = [];
