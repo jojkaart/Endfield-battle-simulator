@@ -6,7 +6,7 @@
 // (improvement round 14).
 
 import {
-  activeAt, advance, allActions, damageOptions, breakHold, breakHoldFrames, readingOf, holdWorld, pauseHold, ownHitsLanded, earliestStart, exclusiveUntil, startGateWords, Attr, setPoise, holdStagger, isStaggered, buffModifiers, createContext, refillPoise, skillAvailable, skillCosts, staggerFrames, FPS, init, replayCast, replayWindowCount, windowKey, kitHitEntries, parseReactionEvent,
+  activeAt, advance, allActions, damageOptions, breakHold, breakHoldFrames, readingOf, holdWorld, pauseHold, ownHitsLanded, earliestStart, exclusiveUntil, startGateWords, Attr, setPoise, holdStagger, isStaggered, buffModifiers, createContext, refillPoise, skillAvailable, skillCosts, staggerFrames, FPS, init, replayCast, replayWindowCount, windowBefore, windowKey, withWindowEvent, kitHitEntries, parseReactionEvent,
   type ActiveBuff, type GameData, type PlannedJump, type LandedHit, type Modifier, type SkillType, type TimelineContext, type TimelineScenario, type TimelineState,
 } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
@@ -1123,7 +1123,8 @@ function openerAhead(ctx: TimelineContext, st: TimelineState, c: ReplayedCast, f
   const w = advance(ctx, st, end).comboWindow[key];
   if (!w || w.from <= f || w.from > end) return { st };
   const opened = { from: f, until: Math.max(w.until, f + 1), count: w.count, ...(w.source ? { source: w.source } : {}) };
-  return { st: { ...st, comboWindow: { ...st.comboWindow, [key]: opened } }, opened: { frame: w.from, count: w.count, ...(w.source ? { source: w.source.kind === "infliction" ? `${w.source.element} infliction` : w.source.status } : {}) } };
+  const taken = withWindowEvent(ctx, { ...st, comboWindow: { ...st.comboWindow, [key]: opened } }, { frame: f, key, kind: "ahead", until: opened.until, count: w.count, ...(w.by !== undefined ? { by: w.by } : {}), ...(w.source ? { source: w.source } : {}), ...windowBefore(st.comboWindow[key]) });
+  return { st: taken, opened: { frame: w.from, count: w.count, ...(w.source ? { source: w.source.kind === "infliction" ? `${w.source.element} infliction` : w.source.status } : {}) } };
 }
 
 /**

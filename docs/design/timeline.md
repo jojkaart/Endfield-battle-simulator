@@ -397,8 +397,14 @@ from, for the log replay's views: SP's and energy's grants by source
 (spGained, energyGained), and each setting of a ready frame
 (TimelineState.readySets, ReadySet: a cast, its cooldown group's cast, a
 trigger's `cooldown` action, a combo rate's rebase, a level script's reset;
-resources.ts readySettings writes it, round 48), and a combo window's
-opening trigger (comboWindow `by`); planning's STATE_KEY leaves them out.
+resources.ts readySettings writes it, round 48), a combo window's
+opening trigger (comboWindow `by`), and in a replayed fight each combo
+window event (TimelineState.windowEvents, WindowEvent: opened, refreshed,
+replaced, kept shut by the cooldown, pressed, used, the log replay's forced
+and ahead windows, closed with its buff, reset by a revival; state.ts
+withWindowEvent, round 52), which packages/logs windowhistory.ts assembles
+into each window's stretches (BuffReplay.windowHistory) for the views;
+planning's STATE_KEY leaves them out.
 
 State is **plain data** (flat records and arrays, no object graph), so a
 simulation can be forked by copying: search can simulate a shared opening

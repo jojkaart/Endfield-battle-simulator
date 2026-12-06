@@ -75,7 +75,10 @@ export interface PressIcons {
   readonly newer: readonly string[];
 }
 
-/** What the combo key's queue reads (engine QueueContext), from the data's kits for a team. */
+/**
+ * What the combo key's queue reads (engine QueueContext), from the data's kits for a team: a replay without its run's
+ * context only (a fake; BuffReplay.context is the run's own, which the views read first).
+ */
 export function queueContextOf(data: Pick<GameData, "kits">, team: readonly string[]): QueueContext {
   const kits = new Map(team.flatMap((op) => (data.kits.operators[op] ? [[op, data.kits.operators[op]] as const] : [])));
   const ownWindows = new Map([...kits].map(([op, k]) => [op, new Set(k.triggers.flatMap((t) => allActions(t.do).flatMap((a) => (a.kind === "openCombo" ? (a.skills ?? []) : []))))] as const));
@@ -136,7 +139,8 @@ export function gateRows(data: GameData, log: string, fx: LogFixture, opts: { re
   const ops = fx.team.map((b) => b.operator);
   const replay = opts.replay && (!opts.windows || opts.traced) ? opts.replay : logBuffReplay(data, fx, { ...(assume ? { assume } : {}), ...(opts.windows ? { trace: ops.map((op) => `window:${op}`) } : {}) }).replay;
   const made = replay.made.filter((m): m is MadeCast & { readonly skillId: string } => m.skillId !== null);
-  const qc = queueContextOf(data, ops);
+  // The run's own kits and own windows (BuffReplay.context; round 52, the round-51-combo-queue report point 2), else the data's.
+  const qc = replay.context?.() ?? queueContextOf(data, ops);
   const rows: GateRow[] = [];
   for (let i = 0; i < made.length; i++) {
     const b = made[i] as MadeCast & { readonly skillId: string };

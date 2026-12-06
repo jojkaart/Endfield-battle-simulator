@@ -22,7 +22,7 @@
 
 import {
   activeAt, advance, readingOf, LINK_FRAMES, lockOnSkill, maxEnergy, skillCosts, spAt, spCostAt, parseReactionEvent, effectiveKit, FPS, reaches,
-  type EventLanding, type GameData, type LandedHit, type LandingInputs, type Modifier, type OperatorKit, type ReactionRecord, type RollRecord, type SkillType, type TargetDeathOptions, type TimelineScenario, type TimelineState,
+  type EventLanding, type GameData, type LandedHit, type LandingInputs, type Modifier, type OperatorKit, type ReactionRecord, type RollRecord, type SkillType, type TargetDeathOptions, type TimelineContext, type TimelineScenario, type TimelineState, type WindowEvent,
 } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 
@@ -41,6 +41,7 @@ import { awayWindows } from "./logtimes.ts";
 import { pairStatusLandings, statusValueFits } from "./statuspairs.ts";
 import { LANDING_NEAR_FRAMES, pairKitLandings, recordedTwins } from "./landingpairs.ts";
 import { fixtureData } from "./fixturedata.ts";
+import { windowHistoryOf, type WindowStretchRecord } from "./windowhistory.ts";
 
 
 
@@ -194,6 +195,20 @@ export interface BuffReplay {
    * `trace: team.map((b) => \`window:${b.operator}\`)`.
    */
   readonly windowTraces: readonly WindowTrace[];
+  /**
+   * Every combo window's history in the final run, untraced (the engine's TimelineState.windowEvents, assembled as
+   * stretches: windowhistory.ts WindowStretchRecord; round 52, the backlog-after-round-50 point 2 and the
+   * round-51-combo-queue report point 3: the views and probes diffed window traces). Absent: no run (or a fake).
+   */
+  readonly windowHistory?: readonly WindowStretchRecord[];
+  /** The final run's combo window events as the engine recorded them (TimelineState.windowEvents), `shut` ones included. Absent: no run. */
+  readonly windowEvents?: readonly WindowEvent[];
+  /**
+   * The final run's timeline context, read-only (round 52, the round-51-combo-queue report point 2: gatesview.ts rebuilt
+   * the kits' own windows from the data for the engine's iconQueue): what a view asks the engine about a replayed state
+   * with (timing.ts windowOpen, iconQueue: a QueueContext; the scenario carries the run's readings). Absent: no run.
+   */
+  context?(): Pick<TimelineContext, "kits" | "ownWindows" | "scenario">;
   /**
    * The slow-downs the replay's timeline applied (frames; a reset's cut and a path's ends and jumps in them), beside the
    * stop lists the log tools build for its casts (replayedCastStops): where they differ, the lists aren't the engine's.
@@ -921,6 +936,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
     triggerTraces: main?.triggerTraces ?? [],
     stackTraces: main?.stackTraces ?? [],
     windowTraces: main?.windowTraces ?? [],
+    ...(main ? { windowEvents: main.st.windowEvents ?? [], windowHistory: windowHistoryOf(main.st), context: () => main.ctx } : {}),
     appliedStops: main?.appliedStops ?? [],
     hiddenHolds: placedHolds,
     holdClocks,

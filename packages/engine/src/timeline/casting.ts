@@ -9,7 +9,7 @@ import { type EvalContext, evaluate } from "../expr.ts";
 import { activeAt, type ActiveBuff, buffEndedEvents, reaches } from "../buffs.ts";
 import { FPS } from "../units.ts";
 import { FINISHER_SP_SOURCE_TYPE } from "../constants.ts";
-import type { Acting, Cast, Origin, PendingEnergy, PendingHit, PendingJump, Scheduled, TimelineContext, TimelineState } from "./state.ts";
+import { type Acting, type Cast, type Origin, type PendingEnergy, type PendingHit, type PendingJump, type Scheduled, type TimelineContext, type TimelineState, windowBefore, withWindowEvent } from "./state.ts";
 import { DIVE, ENERGY, JUMP, linkValue, SP } from "./rules.ts";
 import { kitSkill, panelAt, skillCosts } from "./context.ts";
 import { pathSlowdowns, slowDown } from "./clock.ts";
@@ -348,10 +348,11 @@ export function castSkill(ctx: TimelineContext, advanced: TimelineState, operato
   const pressedIn = windowOf !== undefined ? next.comboWindow[windowOf] : undefined;
   if (!followUp && windowOf !== undefined && pressedIn) {
     const { [windowOf]: _used, ...rest } = next.comboWindow;
-    if (engineReading(ctx.scenario, "combo-window-press") === "used") next = { ...next, comboWindow: rest };
+    if (engineReading(ctx.scenario, "combo-window-press") === "used") next = withWindowEvent(ctx, { ...next, comboWindow: rest }, { frame, key: windowOf, kind: "used", skillId, cast: castIndex, ...windowBefore(pressedIn) });
     else {
       const { source: _source, consumedSource: _consumed, ...kept } = pressedIn;
       next = { ...next, comboWindow: { ...rest, [windowOf]: { ...kept, count: 1, pressed: true } } };
+      next = withWindowEvent(ctx, next, { frame, key: windowOf, kind: "pressed", until: kept.until, count: 1, skillId, cast: castIndex, ...windowBefore(pressedIn) });
     }
   }
   // Link (buff_common_affixes_combo_trigger → skillimbue_atk): stacks a kit gives the team (trigger action `link`: the data's

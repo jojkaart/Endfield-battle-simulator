@@ -10,7 +10,7 @@ import { type EvalContext, evaluate } from "../expr.ts";
 import { type ActiveBuff, applyBuff, buffEndedEvent, buffReach, endBuff, endBuffFor, extendBuff, reaches, withBuff } from "../buffs.ts";
 import { applyToEnemy, expireStatus } from "../status.ts";
 import { FPS } from "../units.ts";
-import type { Clock, Origin, PendingHit, Stacks, TimelineContext, TimelineState } from "./state.ts";
+import { type Clock, type Origin, type PendingHit, type Stacks, type TimelineContext, type TimelineState, windowBefore, withWindowEvent } from "./state.ts";
 import { COMBO_WINDOW_FRAMES, LINK_FRAMES } from "./rules.ts";
 import { panelAt, skillCosts, timingOf } from "./context.ts";
 import { dilateClocks, endControl, freezeEnemy, heldFromNow, holdNewStatuses, spareOf } from "./clock.ts";
@@ -129,7 +129,9 @@ export function runTriggers(ctx: TimelineContext, state: TimelineState, initial:
     // A combo window that lasts while a buff is active closes when it ends (and doesn't reopen with a new instance).
     if (e.type === "buffEnded" && Object.values(st.comboWindow).some((w) => w.whileBuff === e.buff)) {
       const prefix = `${e.operator}>`;
-      st = { ...st, comboWindow: Object.fromEntries(Object.entries(st.comboWindow).filter(([k, w]) => !(w.whileBuff === e.buff && (k === e.operator || k.startsWith(prefix))))) };
+      const ends = (k: string, w: TimelineState["comboWindow"][string]) => w.whileBuff === e.buff && (k === e.operator || k.startsWith(prefix));
+      for (const [k, w] of Object.entries(st.comboWindow)) if (ends(k, w)) st = withWindowEvent(ctx, st, { frame: e.frame, key: k, kind: "closed", ...windowBefore(w) });
+      st = { ...st, comboWindow: Object.fromEntries(Object.entries(st.comboWindow).filter(([k, w]) => !ends(k, w))) };
     }
     // A stage team buff's listener on casts (EnemyData.teamBuff.onCast: Tower 25's SP and cooldown layer per combo),
     // before the kits' triggers on the cast.
@@ -228,7 +230,10 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
         const ready = combos.length > 0 ? Math.min(...combos.map((s) => st.readyAt[s.skillId] ?? 0)) : 0;
         const blocked = ready > frame;
         const onCooldown = engineReading(ctx.scenario, "combo-window-cooldown");
-        if (blocked && onCooldown === "shut") break;
+        if (blocked && onCooldown === "shut") {
+          for (const key of a.skills ? a.skills.map((id) => `${owner}>${id}`) : [owner]) st = withWindowEvent(ctx, st, { frame, key, kind: "shut", by: t.id, ready, ...(seen ? { source: seen } : {}), ...windowBefore(st.comboWindow[key]) });
+          break;
+        }
         const until = (blocked && onCooldown === "ready" ? ready : frame) + (a.seconds === undefined ? (a.whileBuff ? Infinity : COMBO_WINDOW_FRAMES) : Math.round(evaluate(a.seconds, ec()) * FPS));
         for (const key of a.skills ? a.skills.map((id) => `${owner}>${id}`) : [owner]) {
           // The window keeps the largest count of the events that opened it (Si's finisher reads it; the engine
@@ -246,6 +251,10 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
           const consumedSource = seen ? eventSourceOf(e) : undefined;
           const differs = consumedSource !== undefined && JSON.stringify(consumedSource) !== JSON.stringify(seen);
           st = { ...st, comboWindow: { ...st.comboWindow, [key]: { from: frame, until, count, ...(source ? { source } : {}), ...(differs ? { consumedSource } : {}), ...(a.whileBuff ? { whileBuff: a.whileBuff } : {}), by: t.id } } };
+          // Its history (TimelineState.windowEvents): opened where none was open, refreshed where it merged with the open
+          // one, replaced where it took the place of an open one it doesn't merge with.
+          const kind = !kept || kept.until < frame ? "opened" : open === kept ? "refreshed" : "replaced";
+          st = withWindowEvent(ctx, st, { frame, key, kind, until, count, by: t.id, ...(seen ? { source: seen } : {}), ...(a.whileBuff ? { whileBuff: a.whileBuff } : {}), ...windowBefore(kept) });
         }
         break;
       }
