@@ -1,6 +1,7 @@
 // The log replay's team SP as a record and lines (round 23, the team-SP report points 1 and 3): TimelineState.spGained
 // (each grant's operator and source), `zmdlogs replay`'s TOPUP and `--sp` lines (packages/logs spview.ts), the
-// snapshots' describing `sp short` keys and measure's summary of them.
+// snapshots' describing `sp short` keys and measure's summary of them. c28e's and af7c's cases:
+// tests/sp-view-stages.test.ts (round 56).
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
@@ -78,23 +79,10 @@ describe("zmdlogs replay: TOPUP and --sp (0eef's and 79cc's openings)", () => {
     expect(text).toMatch(/SP {5}−100\.0 Si normal_skill: the team's SP 600\.0 after/);
   });
 
-  it("c28e's Tower 25: the stage's 10 SP at each combo is a grant at the cast, no spend (the round-37-stage report point 3)", () => {
-    const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-c28e9ea4f0fe.json"));
-    const text = replayView(data, fx, { from: 2000, to: 3200, sp: true });
-    expect(text).toMatch(/2\.37 {2}SP {5}\+10\.0 stage grant at Tangtang's cast \(stage team buff, after the cast's spend\)/);
-    expect(text).not.toMatch(/SP {5}−\S+ \S+ combo_skill/);
-  });
-
   it("9847 64.53 s: two casts at one frame each spend from what the one before left (round 51: Gilberta's basic attack read −100)", () => {
     const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-984748cfa662.json"));
     const text = replayView(data, fx, { from: 64400, to: 64600, sp: true });
     expect(text).toMatch(/64\.53 {2}SP {5}−100\.0 Avywenna normal_skill: the team's SP 200\.0 after/);
     expect(text).not.toMatch(/SP {5}−\S+ Gilberta/);
-  });
-
-  it("af7c: a pre-fight press (a cast at frame −30) is sampled at 0, not a step back (2026-12-01: --sp threw)", () => {
-    const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-af7ca2c6337c.json"));
-    const text = replayView(data, fx, { to: 6000, sp: true });
-    expect(text).toMatch(/SP {5}[+−]/);
   });
 });
