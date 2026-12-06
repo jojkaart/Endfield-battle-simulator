@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { readLogSplit } from "../packages/logs/src/logs.ts";
-import { battleIdOf, formatRaw, rawDetail, rawDir } from "../packages/logs/src/zmdraw.ts";
+import { battleIdOf, buffLanesAgainstListing, formatRaw, rawDetail, rawDir, rawLaneSummary } from "../packages/logs/src/zmdraw.ts";
 import raw from "../packages/cli/src/commands/zmdlogs/raw.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "efsim-raw-"));
@@ -67,5 +67,15 @@ describe("raw battle details", () => {
     expect(inside).toContain("2000 ms  chr_0036_jsspsi_normal_skill_burst");
     expect(formatRaw(detail, { fromMs: 2500, toMs: 7000 }).split("\n")).toEqual([expect.stringMatching(/speedup::1 .*\[from before the window\]$/)]);
     expect(formatRaw(detail, { fromMs: 7000 })).toBe("");
+  });
+
+  // Round 54 (the round-52-views-records report point 3): the detail's buff lanes against the fixture's listing.
+  it("holds the buff lane keys, their instance suffix cut, against the buffs the hits list", () => {
+    const effect = (buff: string) => ({ buff, zone: "atk", element: null, value: 0.1 });
+    const hit = (buffs: string[]) => ({ effects: buffs.map(effect), boundaryEffects: [], unquantified: [] });
+    const fx = { hits: [hit(["buff_chr_0036_jsspsi_talent1_speedup"]), hit(["buff_listed_only"])] } as unknown as Parameters<typeof buffLanesAgainstListing>[1];
+    expect(buffLanesAgainstListing(detail, fx)).toEqual({ lanes: 1, both: 1, laneOnly: [], listedOnly: ["buff_listed_only"] });
+    expect(rawLaneSummary(detail, fx).split("\n").at(-1)).toMatch(/^buff lane keys 1, 1 of them listed on a hit; a lane no hit lists: none; listed with no lane: buff_listed_only/);
+    expect(rawLaneSummary(detail)).not.toMatch(/buff lane keys/);
   });
 });

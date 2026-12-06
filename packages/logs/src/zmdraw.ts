@@ -6,7 +6,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cacheDir } from "@efsim/data";
-import { fetchDetail, fetchExport } from "./zmdlogs.ts";
+import { fetchDetail, fetchExport, type LogFixture } from "./zmdlogs.ts";
 import { readDevFixture, refreshFixture, RefreshMismatch, refuseHoldout, type RefreshResult } from "./logs.ts";
 
 export function rawDir(): string {
@@ -150,9 +150,10 @@ const str = (v: unknown) => (typeof v === "string" ? v : v === null || v === und
 /**
  * A raw detail's lanes in a few lines (`zmdlogs raw <fixture> --lanes`; round 32, the round-33-stages report point 1:
  * "does the log record the boss's actions?" took three jq calls over the cache's file): per lane type its count, its
- * sources and its targets with their counts, most first.
+ * sources and its targets with their counts, most first; with the fixture (round 54), its buff lanes against the
+ * listing (buffLanesAgainstListing).
  */
-export function rawLaneSummary(detail: unknown): string {
+export function rawLaneSummary(detail: unknown, fx?: Pick<LogFixture, "hits">): string {
   const events = ((detail as { timelineEvents?: unknown[] }).timelineEvents ?? []) as Json[];
   const by = new Map<string, { n: number; sources: Map<string, number>; targets: Map<string, number> }>();
   const add = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
@@ -165,7 +166,27 @@ export function rawLaneSummary(detail: unknown): string {
     by.set(type, x);
   }
   const top = (m: Map<string, number>) => [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k, n]) => `${k} ${n}`).join(", ");
-  return [...by].sort((a, b) => b[1].n - a[1].n).map(([type, x]) => `${type}: ${x.n}; from ${top(x.sources)}; on ${top(x.targets)}`).join("\n");
+  const lines = [...by].sort((a, b) => b[1].n - a[1].n).map(([type, x]) => `${type}: ${x.n}; from ${top(x.sources)}; on ${top(x.targets)}`);
+  if (!fx) return lines.join("\n");
+  const b = buffLanesAgainstListing(detail, fx);
+  return [
+    ...lines,
+    `buff lane keys ${b.lanes}, ${b.both} of them listed on a hit; a lane no hit lists: ${b.laneOnly.join(", ") || "none"}; listed with no lane: ${b.listedOnly.join(", ") || "none"} (a buff neither lists nor has a lane: the export never records it)`,
+  ].join("\n");
+}
+
+/**
+ * A detail's buff lane keys (the `::packet/…` instance suffix cut) against the buffs a fixture's hits list (effects,
+ * boundary effects, unquantified), round 54, the round-52-views-records report point 3: "does the export record this
+ * buff at all?" where the fixture lists none. Over the 84 development logs cached then, the lanes were the listing but
+ * for 28 lane keys in 6 buffs (buff_common_affixes_combo_trigger in 21 logs), and one buff listed with no lane: the
+ * listing answers it offline, this the rest for a cached log.
+ */
+export function buffLanesAgainstListing(detail: unknown, fx: Pick<LogFixture, "hits">): { readonly lanes: number; readonly both: number; readonly laneOnly: readonly string[]; readonly listedOnly: readonly string[] } {
+  const events = ((detail as { timelineEvents?: unknown[] } | null)?.timelineEvents ?? []) as Json[];
+  const lanes = new Set(events.filter((e) => e["laneType"] === "buff" && typeof e["eventKey"] === "string").map((e) => (e["eventKey"] as string).replace(/::.*$/, "")));
+  const listed = new Set(fx.hits.flatMap((h) => [...h.effects, ...h.boundaryEffects, ...h.unquantified].map((e) => e.buff)));
+  return { lanes: lanes.size, both: [...lanes].filter((x) => listed.has(x)).length, laneOnly: [...lanes].filter((x) => !listed.has(x)).sort(), listedOnly: [...listed].filter((x) => !lanes.has(x)).sort() };
 }
 
 export function formatRaw(detail: unknown, opts: { readonly buffs?: string; readonly events?: string; readonly fromMs?: number; readonly toMs?: number } = {}): string {

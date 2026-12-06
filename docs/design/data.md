@@ -1222,6 +1222,15 @@ in the logs):
   end is a logged event's time near the last listed hit (c83c 73.585 s:
   Laevatain's attack1 hit), not an expiry. A buff's listed end is
   bracketed by its last listed and next unlisted hit (`zmdlogs lanes`).
+- **The export's buff lanes are its hits' listing** (round 54, the
+  round-52-views-records report point 3): over the 84 development logs
+  whose detail was cached, every buff lane key (its `::packet/…` suffix
+  cut) is a buff some hit lists, but for 28 keys in 6 buffs
+  (`buff_common_affixes_combo_trigger` in 21 logs), and one listed buff
+  has no lane. So a buff no hit of a fixture lists (Typhoeus's Signs)
+  has no lane either: the export never records it, a fact the fixture
+  gives offline; `zmdlogs raw <fixture> --lanes` names a cached log's
+  exceptions.
 - **A fallback match is a match the replay didn't make**: the log's
   listing fitted where the replay's reading didn't, so the counts look
   fine while a modifier is missing (round 5: Perlica's combo hits matched
@@ -1367,6 +1376,7 @@ takes a fixture's path or its id, e.g. `0c14`, and operators by name):
 | How late each clock runs across a Stagger break (pairs spanning it, no Stagger cut) | `efsim zmdlogs clocks <fixture…\|--all> --around break` (with and without the engine's break holds; round 23) |
 | Is the Stagger multiplier on for the hits at a break's ms, and after it? | `efsim zmdlogs hits <fixture…\|--all> --at-breaks <ms>` (breakhits.ts: each hit's bar, class, error shape ×1.3 / ×1/1.3, counts at the ms and after; from the hit records' cache; round 32) |
 | What a log's raw lanes are (an enemy lane? whose buffs?) | `efsim zmdlogs raw <fixture> --lanes` (per lane type: count, sources, targets; round 32); never the raw cache's files (they hold the hold-outs' too) |
+| Does the export record a buff at all (a lane, not only a listing) | the fixture's listing (`zmdlogs events <re> --listed <buff>`, `efsim kit`'s Stacks): the buff lanes are the listing but for a few, which `efsim zmdlogs raw <fixture> --lanes` names for a cached log (round 54) |
 | A TimeDilationAction's curve (an entity's own slow-down): its mean scale, when an owner's frame comes | `efsim gamedata curve <id> [--path <json path>] [--frame n]` (round 23) |
 | What is still log-only (or replay-only) today, largest first | `efsim zmdlogs totals --all --side log\|replay [--top n]` (round 23) |
 | Is a lead already fixed (before a brief names it) | `node scripts/lead-status.ts <id@time \| id \| words>…` (docs/open-problems.md's mentions, fixed, open or both; round 23) |
