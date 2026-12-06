@@ -2,7 +2,7 @@
 // records nested in it (each kind of Scheduled item, ActiveBuff), whether two states that differ in it may be merged.
 // They sit beside the records (timeline/state.ts, buffs.ts), not in the planner, so a field added to TimelineState,
 // a Pending* record or ActiveBuff gets its rule in the timeline's own tree (round 56, the round-55-laevatain report
-// point 2: PendingHit.whiffFrom failed the typecheck in planning/search.ts SCHEDULED_KEY, another agent's file).
+// point 2: PendingHit.whiffFrom failed the typecheck in the planner's SCHEDULED_KEY, another agent's file).
 // KeyRules makes a missing rule a type error; tests/state-key.test.ts names the TimelineState field without one.
 
 import type { ActiveBuff } from "../buffs.ts";

@@ -660,6 +660,29 @@ it returns (`applyPhase`, `applyHitBuffs`, `grantHitSp`, `landOnOthers`;
 round 46, the backlog-after-round-44 point 1): a new per-target or
 per-phase fact edits one function with its inputs named.
 
+**A landing on several targets: what each phase reads** (round 56, the
+round-55-typhoeus-team report point 4: the gains read only the first
+target's consumption until round 55's `gainsOnOthers`, found by reading
+landHit end to end). tests/target-statuses.test.ts "a landing on two
+targets, the second alone consuming" pins each row on one landing whose
+second target alone holds what the hit consumes; a row that moves from
+"first" to "each" is a verdict move, measured before it lands.
+
+| Phase | Reads |
+| --- | --- |
+| its cast's SP (`PendingHit.sp`), used-up stacks | no target: once |
+| whether it happens (`KitHit.if`, a branch) | the first target |
+| applications, both phases (`applyPhase`) | each target (`landOnOthers` on the others) |
+| before-damage triggers on the applications' status events | each target, on that target |
+| the statuses' record (`recordStatus`) | each target |
+| stacks it gains (`KitHit.gains`, a gain's `if`) | the most any target consumed (`gainsOnOthers`) |
+| before- and after-damage buffs (`BuffApplication.if`) | the first target |
+| SP (`KitHit.sp`, `grantHitSp`) and energy (`KitHit.energy`) | the first target's consumption |
+| a Lift / Knock Down / Crush's own damage, the hit's damage | the first target (the others': the log check's, `TargetLanding`) |
+| Stagger (`dealPoise`) | the first target's situation; the bar is one |
+| after-damage triggers on status events (`inflictionConsumed`, …) | each target's events, the event's own `consumed`; a trigger's `if` on the enemy reads the first (current) target |
+| triggers on the hit event | the first (current) target |
+
 ## Output: Result
 
 ```ts
