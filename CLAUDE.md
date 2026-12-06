@@ -76,8 +76,10 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   (tests/assumption-readers.test.ts). A simulation reading the log
   check reads on its own path names those functions
   (EngineAssumption.checkReaders; `efsim assumptions --readers` lists
-  every site); a registry entry's metadata: `engineAssumption(id)`,
-  never a reading.
+  every site); a reading only a simulation reads is `simulationOnly:
+  true` (never with checkReaders): a log's whole check that reads one
+  fails tests/assumption-readers.test.ts (round 56: combo-queue, e82d);
+  a registry entry's metadata: `engineAssumption(id)`, never a reading.
 - `packages/logs` (`@efsim/logs`): log import and the log check.
 - `packages/cli`: one module per command in `src/commands/<name>.ts`
   (usage lines, options, run), listed in `src/commands/index.ts`. A
@@ -514,7 +516,9 @@ scripts/probes/rossi/combo-crit-holds.ts` (an unlisted own buff's windows
 read from its holder's crit hits' damage, against rules of which stops
 hold it: the template for another unlisted buff), `clock --kit-buff
 owner:id [fixture…] --by-damage` (an unlisted buff's end from its
-holder's damage, against the replay's; `--verbose` each hit), `clocks`
+holder's damage, against the replay's; `--verbose` each hit;
+BuffReplay.kitWindows takes `owner:id`, KitBuffKey, and throws on an id
+alone), `clocks`
 (each clock's lateness by stop kind; `--fit`: per combo, per episode or
 a share; `--around break`; `--json`), `replay <fixture> --energy` (each
 ultimate-energy grant's source, a full bar's loss, a block's kept-out
@@ -549,7 +553,9 @@ per openCombo trigger the log's side: the logged hits whose key shows
 its event, loggedevents.ts; a watched trigger that fired while its
 openCombo's condition failed prints "its openCombo refused",
 TriggerRefusal `openCombo`, round 55: a burst the by-source line seems
-to refuse may have counted),
+to refuse may have counted; a refusal whose event a sibling trigger of
+the same owner took at the same frame says `taken by owner:trigger`,
+TimelineState.triggerFirings, watched triggers only),
 `replay <fixture> --windows <operator>` (a combo's windows: what opened
 or refreshed each and by what, an event its cooldown kept out, each
 press with the window it found, the logged press and the hits at its
@@ -627,7 +633,9 @@ moved: the rule or the placement?), `away
 <fixture> [--at <s>]` (which listed buffs end at a moment, which go on),
 `stack <owner:stack> <fixture…|--all> [--at-cast <re>]` (a kit stack's
 value at each cast; `{on the next cast's frame: …}` on a row that
-changed nothing: a late use-up there, none a lost one), `casts --choices` (a late join's rule, REALIGN,
+changed nothing: a late use-up there, none a lost one; `{path: …}`: the
+cast's jumps, JUMPDROP / BOTHPATHS, where its consumer of the stack sits
+on a skipped part), `casts --choices` (a late join's rule, REALIGN,
 and why a landing didn't join its key's running cast: "not joined to …",
 each failed condition; a landing no twin rule took, each rule that came
 close and its failed conditions: packages/logs/src/twins.ts `TWIN_RULES`),
@@ -690,7 +698,8 @@ read from one state count, decoded on each side, engine expr.ts
 decodeValue), `offsets --all
 --bound` (the factor interval that fits every clean hit within ±1),
 `decisions --all` (TAILKEPT by guard: `[shown-own]` a tail kept on the
-cast's own landing), `node scripts/cli-ab.ts <ref> --hits-zones <fixture>`
+cast's own landing; TAILCUT detail `whiff`: a cut whose later landings
+whiff, BuffReplay.tailCuts `whiff`), `node scripts/cli-ab.ts <ref> --hits-zones <fixture>`
 (which kit buff moved each hit), `followups
 <fixture…|--all> --operator <op>` (a kit trigger's own landings against
 the events that fired them; a watched trigger's refusals,
@@ -914,8 +923,10 @@ factors from the data, its end the log's first Stagger break after it
 stageFactors is read only through
 packages/logs stage.ts (stageFactorAt, stageFactorsOf,
 stageSkillEntries; tests/stage-factor-readers.test.ts). A new
-TimelineState field needs its planning/search.ts STATE_KEY rule
-(tests/state-key.test.ts). The replay's added casts are "unlogged"
+TimelineState field needs its timeline/statekey.ts STATE_KEY rule
+(tests/state-key.test.ts); a Pending* or ActiveBuff field its
+SCHEDULED_KEY / BUFF_KEY rule there (`node scripts/lead-files.ts
+--record scheduled`). The replay's added casts are "unlogged"
 (BuffReplay.unlogged; the views still print MISSED). A logged cast
 event naming its slot rather than a kit skill (Typhoeus's
 `normal_skill` / `ultimate_skill`) is read through logcasts.ts
