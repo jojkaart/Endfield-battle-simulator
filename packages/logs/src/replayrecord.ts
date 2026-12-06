@@ -146,6 +146,8 @@ export interface TracedWindow {
   readonly by?: string;
   /** A press ran in it, which (engine assumption combo-window-press `kept`) left it open to its end (TimelineState.comboWindow `pressed`). */
   readonly pressed?: true;
+  /** The log replay opened it for a logged press that found it shut, no game event (TimelineState.comboWindow `forced`; round 54). */
+  readonly forced?: true;
 }
 
 /** An event source in words (an infliction's element, a physical status). */
@@ -397,7 +399,7 @@ export function replayRecorder(o: RecorderInput): ReplayRecorder {
       }
       if (tracedWindows.length && (st.comboWindow !== windowsNow.comboWindow || st.comboTrigger !== windowsNow.comboTrigger || st.readyAt !== windowsNow.readyAt)) {
         const was = windowsNow;
-        const win = (w: TimelineState["comboWindow"][string] | undefined): TracedWindow | null => (w ? { from: w.from, until: w.until, count: w.count, ...(w.source ? { source: sourceWords(w.source) } : {}), ...(w.whileBuff ? { whileBuff: w.whileBuff } : {}), ...(w.by !== undefined ? { by: w.by } : {}), ...(w.pressed ? { pressed: true as const } : {}) } : null);
+        const win = (w: TimelineState["comboWindow"][string] | undefined): TracedWindow | null => (w ? { from: w.from, until: w.until, count: w.count, ...(w.source ? { source: sourceWords(w.source) } : {}), ...(w.whileBuff ? { whileBuff: w.whileBuff } : {}), ...(w.by !== undefined ? { by: w.by } : {}), ...(w.pressed ? { pressed: true as const } : {}), ...(w.forced ? { forced: true as const } : {}) } : null);
         for (const op of tracedWindows) {
           const ready = Object.entries(st.readyAt).filter(([k, v]) => k.startsWith(`${op}_`) && was.readyAt[k] !== v).map(([skillId, to]) => ({ skillId, from: was.readyAt[skillId] ?? null, to }));
           const keys = [...new Set([...Object.keys(was.comboWindow), ...Object.keys(st.comboWindow), ...Object.keys(st.comboTrigger)])].filter((k) => windowOf(op, k)).sort();

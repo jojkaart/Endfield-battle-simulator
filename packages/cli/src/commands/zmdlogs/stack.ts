@@ -8,8 +8,10 @@ const stack = subcommand({
   replaying: true,
   usage: `  efsim zmdlogs stack <owner:stack> <fixture…|--all>  A kit stack's value at each cast the replay made (its
                                           owner's): before the cast's frame → just before the owner's next cast,
-                                          with the changes between and their steps; then a count per skill and
-                                          value before (--all: every development log with the owner)
+                                          with the changes between and their steps ({…}: a row that changed
+                                          nothing, the changes on the next cast's frame: a late use-up, where none
+                                          is a lost one); then a count per skill and value before (--all: every
+                                          development log with the owner)
                 [--at-cast <regex>]       Instead: the casts whose made skill matches, any operator's (the casts
                                           that read or spend it: a combo's conversion)
 `,

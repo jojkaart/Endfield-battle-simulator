@@ -9,11 +9,12 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import {
-  advance, apply, buffReach, computeStats, createContext, critTriggers, eventMatches, evalContext, FPS, init, randomOutcomes, searchCritMode, searchRotation, test as judge,
+  advance, apply, buffReach, computeStats, createContext, critTriggers, eventMatches, FPS, init, randomOutcomes, searchCritMode, searchRotation, test as judge,
   type BattleEvent, type Build, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type RotationAction, type TimelineScenario, type TimelineState,
 } from "@efsim/engine";
 import { buffTagFilter, loadGameData, triggerOn, withCategories } from "@efsim/data";
 import { formatSimulation } from "../packages/cli/src/simulate.ts";
+import { evalContextFor } from "./helpers/synthetic.ts";
 
 const data = loadGameData();
 const build = JSON.parse(readFileSync(new URL("../examples/laevatain-forgeborn.json", import.meta.url), "utf8")) as Build;
@@ -283,12 +284,12 @@ describe("C4: currentAction and casts beside the current action", () => {
   });
 
   it("the predicate: the running action's kind, its exclusive frame; null once it's over", () => {
-    const ec = (currentAction: { kind: "basic" | "battle" | "none"; beforeExclusive: boolean } | null) => evalContext(data, build, computeStats(data, build), "", { currentAction });
+    const ec = (currentAction: { kind: "basic" | "battle" | "none"; beforeExclusive: boolean } | null) => evalContextFor(data, build, { situation: { currentAction } });
     expect(judge({ currentAction: { kinds: ["basic"] } }, ec({ kind: "basic", beforeExclusive: false }))).toBe(true);
     expect(judge({ currentAction: { kinds: ["basic"], beforeExclusive: true } }, ec({ kind: "basic", beforeExclusive: false }))).toBe(false);
     expect(judge({ currentAction: { kinds: ["battle"] } }, ec({ kind: "basic", beforeExclusive: true }))).toBe(false);
     expect(judge({ currentAction: { kinds: ["basic"] } }, ec(null))).toBe(false);
-    expect(judge({ currentAction: { kinds: ["basic"] } }, evalContext(data, build, computeStats(data, build), ""))).toBeUndefined();
+    expect(judge({ currentAction: { kinds: ["basic"] } }, evalContextFor(data, build))).toBeUndefined();
   });
 });
 
@@ -315,7 +316,7 @@ describe("E1, E2: the enemy's super armor and rank", () => {
   });
 
   it("while Staggered the Staggered value counts", () => {
-    const ec = (staggered: number) => evalContext(data, build, computeStats(data, build), "", { enemySuperArmor: staggered });
+    const ec = (staggered: number) => evalContextFor(data, build, { situation: { enemySuperArmor: staggered } });
     expect(judge({ enemySuperArmor: { atLeast: 20 } }, ec(0))).toBe(false);
     expect(judge({ enemySuperArmor: { below: 10 } }, ec(0))).toBe(true);
     // Brutal Pincerbeast: 5 → 0 once its stagger bar is gone (attack1 with 300 stagger).

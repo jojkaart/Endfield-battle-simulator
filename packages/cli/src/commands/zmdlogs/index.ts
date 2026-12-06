@@ -29,6 +29,7 @@ import fitBuild from "./fitbuild.ts";
 import fixture from "./fixture.ts";
 import followups from "./followups.ts";
 import gates from "./gates.ts";
+import gating from "./gating.ts";
 import groups from "./groups.ts";
 import hits from "./hits.ts";
 import holds from "./holds.ts";
@@ -87,6 +88,7 @@ export const SUBCOMMANDS: readonly Subcommand[] = [
   fixture,
   followups,
   gates,
+  gating,
   groups,
   hits,
   holds,

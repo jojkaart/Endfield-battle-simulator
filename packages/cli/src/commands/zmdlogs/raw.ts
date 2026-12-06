@@ -20,8 +20,11 @@ export default subcommand({
                 [--from s] [--to s]       Only events inside the window and lanes overlapping it (a lane spanning
                                           an edge marked so): what the log records inside an away stretch
                 [--lanes]                 Instead: per lane type its count, sources and targets (does the log
-                                          record an enemy's actions? an enemy lane?); never read the cache's files
-                                          (node_modules/.cache/efsim/zmdlogs/ holds the hold-outs' too)
+                                          record an enemy's actions? an enemy lane?), and for a fixture its buff
+                                          lane keys against the buffs its hits list (does the export record a
+                                          buff at all? the lanes are the listing but for a few, round 54); never
+                                          read the cache's files (node_modules/.cache/efsim/zmdlogs/ holds the
+                                          hold-outs' too)
 `,
   options: { buffs: { type: "string" }, events: { type: "string" }, lanes: { type: "boolean", default: false }, from: { type: "string" }, to: { type: "string" }, fetch: { type: "boolean", default: false } },
   run: async ({ values, args, progress }) => {
@@ -29,20 +32,21 @@ export default subcommand({
     if (args.length !== 1 || !arg) throw new Error("zmdlogs raw takes one fixture file, fixture id or battle id (--buffs <regex>, --events <regex>)");
     // A fixture's file or id (0c14, as every view takes it) first, then a battle id (round 25, the same-ms report
     // point 4: `raw 2fd9` asked zmdlogs.com for btl_upload_2fd9).
-    const fixtureBattle = (() => {
+    const fixture = (() => {
       if (arg.startsWith("btl_")) return undefined;
+      if (arg.endsWith(".json")) return readDevFixture(arg);
       try {
-        return readDevFixture(arg).provenance.battleId;
+        return readDevFixture(arg);
       } catch {
         return undefined;
       }
     })();
-    const battleId = arg.endsWith(".json") ? readDevFixture(arg).provenance.battleId : (fixtureBattle ?? battleIdOf(arg));
+    const battleId = fixture?.provenance.battleId ?? battleIdOf(arg);
     const cached = cachedRawDetail(battleId);
     if (cached === null && !values.fetch) throw new Error(`zmdlogs raw: not cached: ${shownBattleId(battleId)} (not in ${rawDir()}); zmdlogs raw ${arg} --fetch downloads it once from zmdlogs.com`);
     const { detail, fetched } = cached !== null ? { detail: cached, fetched: false } : await rawDetail(battleId);
     if (fetched) progress(`fetched ${shownBattleId(battleId)} once from zmdlogs.com; cached in ${rawDir()}`);
-    if (values.lanes) return rawLaneSummary(detail);
+    if (values.lanes) return rawLaneSummary(detail, fixture);
     const ms = (v: string | undefined, name: string) => {
       if (v === undefined) return undefined;
       const s = Number(v);

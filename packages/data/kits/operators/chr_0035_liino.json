@@ -181,7 +181,8 @@
       "label": "P1: first battle skill of the fight returns SP",
       "max": 1,
       "initial": 1,
-      "note": "buff_chr_0035_liino_potential_enterfight (lifeType 1), made when the fight starts without the Vocalist tag and used up by the first battle skill (normal_skill frames 0–2). Its SP is potential_atb_return, 0 below P1."
+      "note": "buff_chr_0035_liino_potential_enterfight (lifeType 1), made when the fight starts without the Vocalist tag and used up by the first battle skill (normal_skill frames 0–2). Its SP is potential_atb_return, 0 below P1.",
+      "gameBuff": "buff_chr_0035_liino_potential_enterfight"
     }
   ],
   "triggers": [

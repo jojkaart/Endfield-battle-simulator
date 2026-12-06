@@ -1,8 +1,18 @@
 // Test helpers (not a test file): builders for synthetic kits and logs, shared by the log-replay tests so a file split
 // in two is one import line, not copied helpers (docs/friction-done round 1).
 
-import type { Build, GameData, KitBuff, KitHit, KitSkill, KitTrigger, OperatorKit } from "@efsim/engine";
+import { computeStats, evalContext } from "@efsim/engine";
+import type { Build, EvalContext, GameData, KitBuff, KitHit, KitSkill, KitTrigger, OperatorKit, Situation } from "@efsim/engine";
 import type { LogFixture, LogHit } from "@efsim/logs";
+
+/**
+ * A build's EvalContext for a value or predicate test: its own panel (computeStats), the skill (default none) and a
+ * situation (round 54, the round-52-views-records report point 5: tests/value-decode.test.ts built a TimelineContext
+ * by hand for the panel, and failed type checks twice on the scenario before it ran).
+ */
+export function evalContextFor(data: GameData, build: Build, opts: { readonly skill?: string; readonly situation?: Situation } = {}): EvalContext {
+  return evalContext(data, build, computeStats(data, build), opts.skill ?? "", opts.situation);
+}
 
 /** The game data with one operator's kit changed: its skills replaced (when given), buffs, stacks and triggers added. */
 export function withOperatorKit(data: GameData, operator: string, k: { readonly skills?: KitSkill[]; readonly stacks?: OperatorKit["stacks"]; readonly buffs?: KitBuff[]; readonly triggers?: KitTrigger[] }): GameData {

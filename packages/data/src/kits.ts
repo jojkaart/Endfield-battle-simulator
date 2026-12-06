@@ -1294,7 +1294,8 @@ function loadOperatorKit(data: KitData, file: string, kit: RawKit, options: KitL
     skills: withHitStopHolds(skills, triggers),
     stacks: (kit.stacks ?? []).map((x) => {
       if (x.initial !== undefined) c.checkValue(x.initial, "", `${where0}: stack ${x.id} initial`);
-      return { id: x.id, label: x.label, ...(x.visible !== undefined ? { visible: x.visible } : {}), max: x.max, ...(x.initial !== undefined ? { initial: x.initial } : {}) };
+      if (x.gameBuff !== undefined) gameBuffFile(where0, `${x.id} (a stack)`, x.gameBuff);
+      return { id: x.id, label: x.label, ...(x.visible !== undefined ? { visible: x.visible } : {}), max: x.max, ...(x.initial !== undefined ? { initial: x.initial } : {}), ...(x.gameBuff !== undefined ? { gameBuff: x.gameBuff } : {}) };
     }),
     ...(kit.activeConditions ? { activeConditions: kit.activeConditions } : {}),
     triggers: checkReadings(where0, triggers, kit.assumptions),
@@ -1369,7 +1370,8 @@ function loadEquipmentKit(data: KitData, file: string, kit: RawEquipmentKit): Eq
     id,
     stacks: (kit.stacks ?? []).map((x) => {
       if (x.initial !== undefined) c.checkValue(x.initial, "", `${where0}: stack ${x.id} initial`);
-      return { id: x.id, label: x.label, max: x.max, ...(x.initial !== undefined ? { initial: x.initial } : {}) };
+      if (x.gameBuff !== undefined) gameBuffFile(where0, `${x.id} (a stack)`, x.gameBuff);
+      return { id: x.id, label: x.label, max: x.max, ...(x.initial !== undefined ? { initial: x.initial } : {}), ...(x.gameBuff !== undefined ? { gameBuff: x.gameBuff } : {}) };
     }),
     triggers,
     buffs,
@@ -1430,6 +1432,33 @@ let validatorCache: ReturnType<typeof validator> | undefined;
  * One operator kit file's contents (`raw`, as parsed), checked against the
  * schema and loaded: the kit, and its variants after it.
  */
+let rawKitIndex: Map<string, { readonly file: string; readonly raw: Readonly<Record<string, unknown>> }> | undefined;
+
+/**
+ * A kit file as written, notes and `dataOverride` included (the compiled kit keeps neither: identity hashes the data
+ * without them), by its operator id (a variant's own kit: its file's kit with the variant applied, variantOf) or its
+ * weapon or gear set id; `file` its path under packages/data/kits/. Cached; an unknown id is refused. Round 54, the
+ * round-52-views-records report point 2: `efsim kit` read `kits/operators/<id>.json` by path for the stacks' notes.
+ */
+export function rawKitFile(id: string): { readonly file: string; readonly raw: Readonly<Record<string, unknown>> } {
+  if (!rawKitIndex) {
+    rawKitIndex = new Map();
+    for (const folder of ["operators", "equipment"] as const) {
+      const dir = join(KITS, folder);
+      for (const f of existsSync(dir) ? readdirSync(dir).filter((x) => x.endsWith(".json")).sort() : []) {
+        const raw = readJson(join(dir, f)) as Record<string, unknown>;
+        const file = `${folder}/${f}`;
+        const own = folder === "operators" ? raw["operator"] : raw["equipment"];
+        if (typeof own === "string") rawKitIndex.set(own, { file, raw });
+        if (folder === "operators") for (const variant of (raw as unknown as RawKit).variants ?? []) rawKitIndex.set(variant.operator, { file, raw: variantOf(raw as unknown as RawKit, variant) as unknown as Record<string, unknown> });
+      }
+    }
+  }
+  const found = rawKitIndex.get(id);
+  if (!found) throw new Error(`${id}: no kit file (packages/data/kits/operators or equipment: an operator, weapon or gear set id)`);
+  return found;
+}
+
 export function loadOperatorKitFile(data: KitData, file: string, raw: unknown, options: KitLoadOptions = {}): OperatorKit[] {
   const v = (validatorCache ??= validator());
   if (!v.kit) throw new Error("kit schema not registered");

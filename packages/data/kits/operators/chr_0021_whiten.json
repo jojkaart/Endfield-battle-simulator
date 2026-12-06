@@ -16,7 +16,8 @@
       "id": "commiseration",
       "label": "Commiseration (talent 1: the next battle skill returns SP)",
       "max": 1,
-      "note": "buff_chr_0021_whiten_talent_0_active (stackingType 7, max 1: \"This effect cannot stack\"; lifeType 1, no expiry). Gained by talent1_shatter, used by talent1_sp."
+      "note": "buff_chr_0021_whiten_talent_0_active (stackingType 7, max 1: \"This effect cannot stack\"; lifeType 1, no expiry). Gained by talent1_shatter, used by talent1_sp.",
+      "gameBuff": "buff_chr_0021_whiten_talent_0_active"
     }
   ],
   "buffs": [

@@ -72,3 +72,20 @@ describe("a replay's window history (3f78, Arcane)", () => {
     expect([...(ctx?.kits.keys() ?? [])].sort()).toEqual([...team].sort());
   });
 });
+
+// Round 54 (the round-53-combo-windows report point 5): the window the log replay opens for a logged press that found
+// it shut carries its own mark in the state (TimelineState.comboWindow `forced`) and the trace (TracedWindow.forced),
+// where kept-triggers.ts told it apart only by the source, opener and trigger it lacked. 1d91: Typhoeus at 28.70 s and
+// 70.20 s.
+describe("a forced window's own mark (1d91, Typhoeus)", () => {
+  const TYPH = "chr_0034_typhoea";
+  const { replay } = logBuffReplay(data, fixture("pending/zmdlogs-1d9198480e75.json"), { trace: [`window:${TYPH}`] });
+  it("marks the state's and the trace's window at each forced opening, and no window a kit trigger opened", () => {
+    const forced = operatorWindows(replay.windowHistory, TYPH).filter((w) => w.first.kind === "forced").map((w) => w.first.frame);
+    expect(forced).toEqual([861, 2106]);
+    for (const f of forced) expect(replay.stateAt(f + 1)?.comboWindow[TYPH]?.forced).toBe(true);
+    const openings = replay.windowTraces.filter((t) => t.key === TYPH && t.to && (!t.from || t.to.from !== t.from.from));
+    expect(openings.filter((t) => t.to?.forced).map((t) => t.frame)).toEqual(forced);
+    for (const t of openings) if (t.to?.by !== undefined) expect(t.to.forced).toBeUndefined();
+  });
+});

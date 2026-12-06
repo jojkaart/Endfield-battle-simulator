@@ -5,7 +5,7 @@
 // element or status, operator, forced), and the next logged press of the operator's combo; then per first-opening
 // source and reaction kind, the stretches, how many a press used and how many of the unused ran out before the combo was
 // ready (round 53: a window a trigger opened inside the cooldown, combo-window-cooldown `trigger`). Round 47's scratch/unused.ts (Liino's Cosmovoice
-// windows, 0 of about 35 used) was the first version. One replay per log, traced for the operator's windows.
+// windows, 0 of about 35 used) was the first version. One replay per log (its window history).
 // Run: node scripts/probes/timing/unused-windows.ts --operator <op> <fixture ids…> [--unused]
 // (--unused: list only the stretches no press used; the summary counts every one). Development logs only (devFixtures);
 // more than ten logs: node scripts/with-lock.ts --name unused-windows --kind single node scripts/probes/timing/unused-windows.ts …
@@ -31,8 +31,10 @@ const summary = new Map<string, { n: number; used: number; cooldown: number }>()
 for (const { short, fx } of devFixtures({ ids })) {
   if (!fx.team.some((b) => b.operator === op)) continue;
   const data = fixtureData(raw, fx);
-  const { replay } = logBuffReplay(data, fx, { trace: [`window:${op}`] });
-  const log = gateRows(data, short, fx, { replay, windows: true, traced: true });
+  // The stretches are the window history's (round 54, the backlog-after-round-52 point 2): no trace needed; a shut
+  // press's forced window is its own source, `forced`.
+  const { replay } = logBuffReplay(data, fx);
+  const log = gateRows(data, short, fx, { replay, windows: true });
   const presses = log.rows.filter((r) => r.operator === op && r.kind === "combo").map((r) => r.frame);
   const reactionsAt = (w: WindowStretch) =>
     (replay.stateAt(w.from + 1)?.reactions ?? [])

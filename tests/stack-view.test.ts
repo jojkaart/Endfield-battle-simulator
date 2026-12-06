@@ -28,3 +28,19 @@ describe("a kit stack's value at each cast (stackAtCasts)", () => {
     expect(text).toMatch(/Over 1 log\(s\) with Typhoeus: casts by skill and the value before them:/);
   });
 });
+
+// Round 54, the round-53-laevatain report point 5: a use-up on the frame of the owner's next cast belongs to the next
+// row, so a row whose span changed nothing names it (atNext); 7b54's 34.47 s battle skill at 4 Melting Flame used
+// them up only at her 36.83 s combo's frame.
+describe("a row whose span changed nothing names the next cast's frame's changes (atNext)", () => {
+  const L = operatorId(data, "Laevatain");
+  const seven = (devFixtures({ ids: ["7b54"] })[0] as (typeof logs)[number]).fx;
+  const rows = stackAtCasts(data, seven, L, "melting_flame", { skill: /normal_skill/ });
+  it("is set only on a row with no change of its own", () => {
+    for (const r of rows) if (r.atNext) expect(r.changes).toEqual([]);
+    const late = rows.find((r) => Math.abs(r.t - 34470) < 40);
+    expect(late?.before).toBe(4);
+    expect(late?.after).toBe(4);
+    expect(late?.atNext?.[0]).toMatch(/^4 → 0 at 36\.83 \(cast \w*combo_skill\)/);
+  });
+});

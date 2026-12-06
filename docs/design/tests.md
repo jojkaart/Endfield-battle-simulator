@@ -563,7 +563,12 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   report point 2): the worker traces a development log's team windows
   (gatesview.ts gateWindowTrace through snapshotentry.ts composeCheck's
   `trace`, which only records: the entry is the same, the time too) and
-  keeps them (`gateWindows`). `--kept-from <ref>` on both views (round
+  keeps them (`gateWindows`); since round 54 (the backlog-after-round-52
+  point 2) gateRows takes them from the replay's window history
+  (BuffReplay.windowHistory, every replay's: no trace read), one record
+  per opening with its stretch (GateWindow `stretch`), and
+  windowStretches groups by it; a record kept before is judged from its
+  windows as before. `--kept-from <ref>` on both views (round
   46, the round-45-time-gates report point 1: after a kit commit every
   look at the base's gate rows waited on a full measure) reads that
   commit's kept records instead (its code key from git, its fixtures'

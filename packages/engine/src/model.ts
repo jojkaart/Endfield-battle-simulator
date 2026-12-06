@@ -1140,6 +1140,11 @@ export interface StackDef {
   readonly max: number;
   /** At the start of a fight (default 0), e.g. from a talent's attached buff: `{ key, skill }`. */
   readonly initial?: ValueExpr;
+  /**
+   * The game buff whose layers carry the count, for the views (`efsim kit`'s Stacks: does a log list it?); the engine
+   * never reads it (round 54, the round-52-views-records report point 2: it was parsed out of the kit file's note).
+   */
+  readonly gameBuff?: string;
 }
 
 /**
