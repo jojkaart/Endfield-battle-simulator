@@ -481,6 +481,28 @@ function grantHitSp(scope: LandingScope, st: TimelineState, consumed: number, in
 }
 
 /**
+ * The hit's stack gains its first target's consumption didn't make and another target's does (a landing logged on
+ * several): once per landing, read with the most any target consumed. Each target's projectile hit runs its own
+ * consumption check in the data, and what it creates is once per hit (Typhoeus's shot: floating_attack1_01_projhit
+ * creates arrow_energy_buffer_2 on a consumption, its 0.2 s adding cooldown one Sign per shot). Round 55, 9c6e 49.95 s:
+ * her plain shot consumed T3's Nature and not T4's, the first target, and the replay gave no Sign; with it her 5th
+ * shot's burst at 52.80 s adds the 8th and opens the window the 53.98 s press took. Returns the state and the stacks
+ * it changed.
+ */
+function gainsOnOthers(scope: LandingScope, state: TimelineState, consumed: number, otherLandings: readonly TargetLanding[]): { readonly st: TimelineState; readonly changed: readonly string[] } {
+  const { ctx, hit, kitHit } = scope;
+  const most = Math.max(consumed, ...otherLandings.map((o) => o.consumed ?? 0));
+  if (!kitHit.gains?.length || scope.late || most <= consumed) return { st: state, changed: [] };
+  const first = landingEval(scope, state, consumed);
+  const atMost = landingEval(scope, state, most);
+  const missed = kitHit.gains.filter((g) => g.if !== undefined && !decide(g.if, first) && decide(g.if, atMost));
+  if (!missed.length) return { st: state, changed: [] };
+  const was = state.stacks[hit.operator] ?? {};
+  const st = { ...state, stacks: gainStacks(ctx, state.stacks, hit.operator, missed, atMost) };
+  return { st, changed: changedStacks(was, st.stacks[hit.operator] ?? {}) };
+}
+
+/**
  * Its applications on its other targets (a landing logged on several): each swapped in, both phases (its damage there
  * is the log check's to read), what they set off recorded on it, the first target current again. Their status events
  * go to its triggers with the rest; the before-damage triggers on them run there, on that target (its damage is the
@@ -740,6 +762,9 @@ export function landHit(ctx: TimelineContext, state: TimelineState, hit: Pending
   st = onOthers.st;
   const { landings: otherLandings, events: otherEvents } = onOthers;
   if (ownLanding && otherLandings.length) st = withOtherTargets(st, slot, otherLandings);
+  const othersGains = gainsOnOthers(scope, st, consumed, otherLandings);
+  st = othersGains.st;
+  if (othersGains.changed.length && !stacksEarly) stacksChanged = [...new Set([...stacksChanged, ...othersGains.changed])];
   // Stagger: Final Strikes' only while their operator is controlled (onlyEnableForMainChar).
   const poiseEvents: BattleEvent[] = [];
   if (withDamage && !away && kitHit.poise !== undefined && (!kitHit.poiseControlledOnly || controlled === hit.operator)) {
@@ -768,6 +793,7 @@ export function landHit(ctx: TimelineContext, state: TimelineState, hit: Pending
     ...(withDamage && !away ? [hitEvent] : []), ...asEvents(afterEvents, kind, castIndex, crits), ...asEvents(burst, kind, castIndex), ...asEvents(lateEvents, kind, castIndex, crits), ...asEvents(otherEvents, kind, castIndex, crits), ...poiseEvents, ...events, ...spEvents,
     ...(kitHit.heals && withDamage ? healEvents(ctx, st, hit.operator, kitHit.heals, hit.frame, kind) : []),
     ...(kitHit.gains?.length && !stacksEarly ? [{ type: "stacks" as const, frame: hit.frame, operator: hit.operator, changed: stacksChanged }] : []),
+    ...(stacksEarly && othersGains.changed.length ? [{ type: "stacks" as const, frame: hit.frame, operator: hit.operator, changed: othersGains.changed }] : []),
   ];
   return runTriggers(ctx, st, all, { operator: hit.operator, kind }, ctx.beforeDamage ? (t) => !t.beforeDamage : undefined);
 }
