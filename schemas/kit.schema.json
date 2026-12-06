@@ -1278,6 +1278,10 @@
                       "type": "string",
                       "description": "The window is open only while this own kit buff is active (applied before or right after in the same trigger); extending the buff extends it, its end closes it (a finisher's PauseComboSkillTime: extendBuff)."
                     },
+                    "onCooldown": {
+                      "enum": ["shut", "trigger", "ready"],
+                      "description": "What this action does while every combo its window is for is on cooldown, in place of the engine assumption combo-window-cooldown: no window, a window from the trigger, or one from the cooldown's end (a kit reading: Typhoeus's typhoeus-combo-kept, round 53)."
+                    },
                     "if": {
                       "$ref": "#/$defs/predicate",
                       "description": "This action only in this situation (judged for the owner when it runs)."

@@ -776,6 +776,17 @@ inside the cooldown, 31 and 18 hits worse).
   70.29 s, af7c 50.30 s, fc63 35.24, 55.10 and 78.68 s; open-problems "Time gates" item 5); `ready` would open five of
   those six (each 0.1–4.8 s after her cooldown's end, a Sign at 8 inside it), but
   no other operator's presses fit it.
+  Round 53: the probe had counted the window a shut press opens (replayCast's forced window: no source, no trigger)
+  as a fresh trigger. Corrected, Typhoeus has 7 presses after a kept Sign with no fresh Sign before them (a median
+  1.27 s past her cooldown's end) against 5 after one; every other operator 4 against 36 (a median 0.57 s after the
+  fresh trigger), so `ready` stays ruled out for the event triggers. Her reading is her kit's assumption
+  **typhoeus-combo-kept** (chr_0034_typhoea.json; the kit action openCombo `onCooldown` names the reading one window
+  opener takes in place of this one): `trigger` (default) as here; `ready`, a Sign at 8 inside the cooldown opens her
+  window at its end. Measured beside c518d28 (every log): her shut presses 10 → 3 (development 20 → 13 of 1202,
+  hold-outs 10 → 9 of 566), no verdict, total or bias moved. The data has no mechanism for it (her openCombo is the
+  only one gated on a stack threshold, her combo_trigger_combo the only combo-trigger buff without a
+  TriggerComboSkillAction): in-game test 127 decides. This reading for every operator, measured again beside b8b1162:
+  20 → 11 and 10 → 6, one hold-out worse by its totals (the stage fights' mean |damage error| 5.6 → 5.7%).
 
 ## combo-window-press
 
