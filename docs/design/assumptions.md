@@ -809,6 +809,10 @@ inside the cooldown, 31 and 18 hits worse).
   only one gated on a stack threshold, her combo_trigger_combo the only combo-trigger buff without a
   TriggerComboSkillAction): in-game test 127 decides. This reading for every operator, measured again beside b8b1162:
   20 → 11 and 10 → 6, one hold-out worse by its totals (the stage fights' mean |damage error| 5.6 → 5.7%).
+  Test 127 (the owner, 2026-12-06): a Sign that fills her gauge during the cooldown doesn't stick; only a Sign added
+  after the cooldown brings the icon. That rules out `ready`. Its stricter form, `onCooldown: "shut"` (round 55),
+  moved no verdict and her shut presses went 9 → 18: nine logged presses need the Sign from the cooldown
+  (docs/tried/2026-12-06-typhoeus-combo-shut.diff). `trigger` stays until an opener after the cooldown explains them.
 
 ## combo-window-press
 

@@ -4,9 +4,64 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 313 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 314 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-06: Round 55, Typhoeus's team (agent B): a shot's Sign on its other target, Tide Surge before the damage
+
+**Goal** (base 9f17737, beside agent A's Laevatain and agent C's rule driver): the owner's team (Typhoeus, Arcane,
+Liino, Kay). Typhoeus's three shut presses left, Arcane's bias spread, then Liino's one-sided share.
+
+**Found and done:**
+- **9c6e 53.98 s (52fe4f5).** The replay didn't refuse Arcane's 47.73 s Nature burst: talent_sign_team took it as
+  her 5th Sign. `gates --openers` showed only talent_sign_own's `by self` refusal, so it read as refused. The Sign the
+  replay lacked was her 49.95 s plain shot's. It landed on T4 (its first target, no Nature) and T3 (one stack). A
+  landing's stack gains read only the first target's consumption, but each target's projectile hit makes its own
+  consumption check in the data, and buffer_2's 0.2 s adding cooldown keeps it to one Sign a shot.
+  landing.ts gainsOnOthers now adds such a gain once per landing. The 5th shot's burst then brings the 8th Sign and
+  opens the window. This is a several-targets mechanism only.
+- **TriggerRefusal `openCombo` (b69cdd5).** A watched trigger that fired while its openCombo's own condition failed
+  is now recorded. `gates --openers` prints it as "fired on …, its openCombo refused".
+- **00ae 54.97 s: a placement, left.** The logged press is inside the window. The cast is placed from its first
+  arrow, 0.96 s of world time after the event. Her combo events come 0.6–1.8 s of world time before the placed
+  start in 6 of 39 casts. Still possible: an input buffer, with the window judged at the press.
+- **9c6e 26.13 s: open.** Ruled out:
+  - a window paused while the enemy is away (86 unused windows ran out inside away stretches; none was pressed shut
+    after the return)
+  - the leaving-battle Sign reset (it adds no Sign at 8)
+- **Arcane's bias (1928204).** Outside 2495 (Tower 24's stage item) her kinds pool within ±0.5%, except the battle
+  skill at −1.37%. That came from nine hits in 00ae, c77c and af7c, each ×1.13–1.17 low. Each hit made the second
+  Nature stack, and Tide Surge's Arts DMG (abilityEvent 102) came after its damage. The trigger is now
+  `beforeDamage`, as Pulser Labs', Hot Work's and P3's are. Everything else is scatter:
+  - Arcane's mismatches: 1d91's Medicant reach, 2495's guard
+  - Typhoeus's and Kay's bias spreads: single fights, several targets, the pause fixture
+- **Liino's 8bca:** replay-only Cosmovoice beats while Typhoeus was controlled (the reach: follower-reach covers
+  simulations) and her pre-fight stance. These are log artefacts, not kit hits the game doesn't make, so nothing
+  changed.
+
+**Measured:**
+- The gains rule against 9f17737: no verdict or total moved. Shut presses for several targets 6 → 5; development
+  stays at 20 of 1202, hold-outs at 10 of 566.
+- Tide Surge against b69cdd5:
+  - development: plain 87.3 → 87.4%, 6 logs better, 1 worse (94e2 1.8 → 2.1%: the offset undone, since Last Rite's
+    matched part moved −0.5 → −0.2%)
+  - development kit fights' mean |damage error| 0.8 → 0.7%, stage fights' 1.0 → 0.9%
+  - hold-outs: aggregates unchanged (1 better, 1 worse)
+  - Last Rite's mean bias −0.37 → −0.28%
+- Smoke: only lastrite-si's snapshot moved (Tide Surge on Last Rite). Team numbers: team-ab against 9f17737
+  found no team's own fight moved (its example's hits and a 300 s rules seed, full energy and from zero), so the team
+  pages' 32-seed numbers stand.
+
+- **Test 127's strict reading (dropped).** I measured Typhoeus's window triggers with openCombo `onCooldown: "shut"`:
+  no verdict moved, and shut presses went development 20 → 28, hold-outs 10 → 12 (hers 9 → 18). Nine logged presses
+  need the Sign from the cooldown (docs/tried/2026-12-06-typhoeus-combo-shut.diff), so `trigger` stays.
+- **Test 126 (FIFO), for the record.** At 9f17737's gates order lines, her team's presses made while an older icon
+  was up are: Typhoeus 15, Arcane 39, Kay 12, Liino 19. Under FIFO the game wouldn't have fired those. Not changed
+  here: combo-queue is a separate task.
+
+**Problems:** the test lock's queue (three agents' measures). The brief's "refused burst" came from the view's
+by-source refusal line; the new refusal reason closes that gap.
 
 ## 2026-12-06: Round 54 agent A: tools and the paperwork
 
@@ -384,44 +439,3 @@ Problems: team-ab takes no `--assume` and its identity step fails once an exampl
 the team cost came from a scratch loop over `efsim rules --assume` under with-lock. A view reading a replay's
 windows needs the timeline's kits and own-window skills, which BuffReplay doesn't expose (gatesview.ts
 queueContextOf rebuilds them).
-
-## 2026-12-06: Round 51 holds: a shared timer's layers kept to the log, 9847's ramp in the Stagger
-
-Goal: the hidden holds treat no layered kit buff as a clock (d4fb's Chen Qianyu Slashing Edge out at 19.37 and 96.27 s
-in the replay, her hits at 19.46–26.99 s and 97.05–100.34 s reading two layers; a9d7's 169.40 s); 9847's Corrosion
-ramp asks for a hold the placement never makes (60.77–74.56 s, its late end at 80.4–81.9 s, the Vulnerable expiry at
-126.09 s). Base fe7c1b7.
-
-Done:
-
-- **A layered buff on one shared timer is decided for its whole stack by the log** (holds.ts sharedTimerClock:
-  KitBuff.sharedTimer, BuffData stackingType 8 / 10, nothing else in NOT_A_CLOCK; holdinputs.ts sharedTimerEnd and
-  syncSharedTimers under hidden-holds' `log`). The export lists such a buff as one run from its first layer, its
-  `since` kept through the refreshes (d4fb's Slashing Edge from 78.34 to 113.92 s through every layer), so a run
-  listed past the replay's expiry is the game's timer still on: every layer is pinned to the listing's end (by the
-  stack's newest layer, LoggedLaneEnds `listedRuns`), and a later layer puts the pinned older ones back on its timer
-  (buffs.ts withBuff refreshes their ends but keeps `pinned`). No new reading: a part of `log`
-  (docs/design/assumptions.md). tests/shared-timer-ends.test.ts pins d4fb (two layers and plain at 19.46 s and
-  97.05 s, three and four at 22.82 and 25.98 s).
-- **Measured** (`npm run measure -- --base fe7c1b7`, the two parts as variants): development 8 better (2de9, 4d60,
-  9847, 9d9b, a27b, a9d7 395 → 399 with −1.4 → −1.2%, c4f3, c703), none worse, 2 mixed (4a64, c7dd: the per-hit
-  error closer in both); earlier pending 3 better (4bfc, abfd, d4fb plain 883 → 899, mismatch 10 → 2, −0.3 →
-  −0.1%); the hold-outs one mixed (plain +8, assumed +1, fallback −9, the per-hit error closer), 28 unchanged.
-  Operator bias: development mean |bias| 0.92 → 0.91%; Chen Qianyu −1.10 → −0.96% (the bias probe: d4fb −0.76 →
-  −0.25%, its combo −4.85 → −3.65%; a9d7 −0.92 → −0.68%), Perlica −0.29 → −0.17%, Yvonne −0.30 → −0.40% (abfd's
-  −0.61%, her basic chain: open).
-- **Dropped: the same timer's episodes as hold bounds** (sharedTimerBounds: each run of the timer against the log's
-  run, from its last layer): alone d4fb 883 → 880 (−1.0%), de6a 324 → 322, 9d9b worse; on top of the ends d4fb 899 →
-  896, 9d9b, c4f3, de6a worse. The bounds move every coupled clock more than the ends leave to fix
-  (docs/tried/2026-12-06-shared-timer-bounds.diff).
-- **9847's ramp:** every bound asking in 60.77–81.92 s (the ramp's, Gilberta's field run from 60.77 s, Avywenna's
-  vuln_pulse and weapon runs) lies inside the Stagger 58.46–83.17 s and is dropped against the holds' flatness there
-  (`stagger-holds` `none`), not against another bound, so `holds --dropped` names no conflict; under `combos-full`
-  only the 74.56 s step is kept (no combo stop in 60.77–73.73 s). The 126.10 s Corrosion's further 0.23 s is in the
-  second Stagger; the 126.09 s Vulnerable expiry is outside both and no lane bounds it. No single hold explains the
-  three. The 0.30 s asked at 64.75 and 135.25 s matches Avywenna's EX-lance recall dilation (0.4 s, interrupt_weakness,
-  layer 1), which `freeze-ramp` `statuses`, round 35's layer-1 ruling and the missing SkillData dilation loader keep
-  out; a variant with a substitute hit-stop buff couldn't test it. In-game test 125 asks the screen.
-
-Problems: the lock's queue (a `holds --dropped --all` waited 25 min behind premerges and was stopped unread); the
-measure log's hold-out heading can't be grepped (the guard), the round's friction report.

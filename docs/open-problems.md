@@ -536,7 +536,13 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    a window open anyway: a scratch count over measure's kept gateWindows); the leaving-battle reset (passive_arrowrecover's
    abilityEvent 150 / 6: Signs finished, then energy_enterfight's 4 created at once on re-entering, no Sign added at
    8; her four Power Shots after the combo fit 8 Signs and 4 alike). Still possible: a stage event at the new wave
-   (Ardelia's press at the same ms is shut too, the several-targets assignment).
+   (Ardelia's press at the same ms is shut too, the several-targets assignment). **Test 127 (the owner: a Sign that
+   fills her gauge during the cooldown doesn't stick; only one after the cooldown brings the icon):** `onCooldown:
+   "shut"` on her window triggers moved no verdict and doubled her shut presses, 9 → 18
+   (docs/tried/2026-12-06-typhoeus-combo-shut.diff). Nine logged presses need the Sign from the cooldown that
+   `trigger` keeps: 00ae 75.23 and 94.23, 8bca 77.53, 9090 33.17, aff7 37.90, c77c 47.63 and 60.03, d7fb 22.97,
+   fc63 99.03 s. Still possible: an opener after the cooldown the replay misses at those presses (a Sign its count
+   lacks); typhoeus-combo-kept stays `trigger` until one is found.
 6. **Windows opened and never used** (round 47: split by opener, `zmdlogs gates` names a source-less window's kit
    trigger, f2ef389 and b824f9a). A "window" there counts each refresh, so one long unused stretch counts several.
    Liino (`scratch` probe over her logs): her Cosmovoice windows, 0 used of about 35 (her ultimate's own forced

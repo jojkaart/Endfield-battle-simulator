@@ -283,3 +283,7 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   (Laevatain): a logged landing launched before a jump drops no jump (drivers.ts replayCast, by castBound as
   jumpCast); 96 of the development logs' 139 JUMPDROP lines gone, no verdict moved there, one hold-out mixed (plain
   −25): held back until her Melting Flame is right through a tail cut (1a77's lost use-up).
+- [2026-12-06-typhoeus-combo-shut.diff](2026-12-06-typhoeus-combo-shut.diff): round 55 (Typhoeus): her window
+  triggers' openCombo `onCooldown: "shut"` (test 127's strict reading: a Sign during the cooldown opens nothing). No
+  verdict moved, and her shut presses went 9 → 18: nine logged presses (00ae 75.23, c77c 47.63, fc63 99.03 among
+  them) need the Sign from the cooldown that `trigger` keeps.

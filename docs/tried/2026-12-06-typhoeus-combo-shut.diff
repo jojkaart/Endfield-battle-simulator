@@ -1,0 +1,57 @@
+typhoeus combo shut (2026-12-06): Typhoeus's four window triggers under typhoeus-combo-kept `trigger` take openCombo `onCooldown: "shut"`, test 127's strict reading (round 55, agent B; dropped).
+
+Base: b661970a97fbade086795bb957c6c9ec8f257496
+
+What it does: under `trigger` (the default), an 8th Sign added during her combo's cooldown opens the window when the
+cooldown ends. The owner's answer to in-game test 127 ("a Sign that fills the gauge during the cooldown does not
+stick; only a Sign added after the cooldown brings the icon") reads stricter. This diff gives the four openCombo
+actions that read typhoeus-combo-kept `trigger` `"onCooldown": "shut"`, so such a Sign opens nothing
+(scratch/shut-variant.ts wrote it).
+
+Measured (`npm run measure -- --variant-patch`, on b661970 against 9f17737): no verdict moved on any group (the
+variant against the plain tree: "No log's verdicts moved"). Combo window shut: development 20 → 28 of 1202, hold-outs
+10 → 12 of 566, several targets 5 → 6 of 55. `zmdlogs gates --all --operator Typhoeus` lists her shut presses
+9 → 18. These nine logged presses need the edge `trigger` gives, a Sign during the cooldown:
+00ae 75.23, 94.23; 8bca 77.53; 9090 33.17; aff7 37.90; c77c 47.63, 60.03; d7fb 22.97; fc63 99.03.
+
+Why dropped: the logs press her combo nine times where only a Sign from the cooldown could have opened it, and the
+scoreboard doesn't move. What would make it work: another opener after the cooldown that the replay doesn't give at
+those nine presses (a Sign the replay's count misses, a refresh), found in the logs first; then `shut` could be
+measured again.
+
+diff --git a/packages/data/kits/operators/chr_0034_typhoea.json b/packages/data/kits/operators/chr_0034_typhoea.json
+index 5134650..7ea3cf5 100644
+--- a/packages/data/kits/operators/chr_0034_typhoea.json
++++ b/packages/data/kits/operators/chr_0034_typhoea.json
+@@ -161,6 +161,7 @@
+             "stack": "signs",
+             "atLeast": 8
+           },
++          "onCooldown": "shut",
+           "reading": {
+             "assumption": "typhoeus-combo-kept",
+             "reading": "trigger"
+@@ -215,6 +216,7 @@
+             "stack": "signs",
+             "atLeast": 8
+           },
++          "onCooldown": "shut",
+           "reading": {
+             "assumption": "typhoeus-combo-kept",
+             "reading": "trigger"
+@@ -269,6 +271,7 @@
+             "stack": "signs",
+             "atLeast": 8
+           },
++          "onCooldown": "shut",
+           "reading": {
+             "assumption": "typhoeus-combo-kept",
+             "reading": "trigger"
+@@ -305,6 +308,7 @@
+       "do": [
+         {
+           "kind": "openCombo",
++          "onCooldown": "shut",
+           "reading": {
+             "assumption": "typhoeus-combo-kept",
+             "reading": "trigger"
