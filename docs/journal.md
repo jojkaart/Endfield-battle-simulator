@@ -46,6 +46,10 @@ the kit is unchanged (open-problems, the Twilight section's round-55 paragraph).
 - Under `cast-bound`, four test files moved: burst-applied (0eef), tail-cuts (9847 Liino's guard), replay-only (the
   kill-gap hover) and buffreplay-typhoeus (9c6e). Each was a tail now playing on, not a 1a77-like case.
 
+**The kept tree:** `node scripts/identity.ts --base 9f17737` says every replay record and the compiled data are the
+same as at 9f17737 (0 of 100 development logs, 0 of 29 hold-outs differ). snapshots:update: no log's verdicts moved,
+and the scoreboard is unchanged. team-ab: every team's own fight is the same. smoke passed.
+
 **Still possible:** a whiff read from the log rather than from where the enemy was: a listed use-up or buff that the
 cast's own unlogged action gives, as 1a77's 82.04 s Scorching Heart restart shows.
 
