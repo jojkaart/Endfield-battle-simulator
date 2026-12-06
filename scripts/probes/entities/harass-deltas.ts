@@ -12,7 +12,7 @@ const extra = process.argv.slice(2);
 const all: number[] = [];
 let only = 0;
 let noland = 0;
-for (const { short } of devFixtures({ withOperators: ["chr_0029_pograni"] })) {
+for (const { short } of devFixtures({ withAllOperators: ["chr_0029_pograni"] })) {
   const r = spawnSync("npm", ["run", "-s", "efsim", "--", "zmdlogs", "replay", short, ...extra], { encoding: "utf8", maxBuffer: 1 << 26 });
   const lines = r.stdout.split("\n").filter((l) => /Pogranichnik (ultimate_skill (harass|decisive_assault)|ultimate_skill_abilityentity_(attack2|finish4))/.test(l));
   const ds: string[] = [];

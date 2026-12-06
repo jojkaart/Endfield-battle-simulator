@@ -1,8 +1,10 @@
 // Probe (scripts/probes/README.md): round 51 (energy): every kit skill's team energy (KitSkill.teamEnergy) against the
 // compiled SkillData's (compileSkill: buff_common_obtain_ultimate_sp's frame, whether it sits in a spawned file, the
 // spawn path, a branch). A part in a spawned entity's or projectile's file is `detached` (its own timeline: a cut of the
-// cast after the spawn still gives it); an explicit kit teamEnergy overrides the compiled one, and kitMatch compares
-// only frame and ratio, so a kit can drop the flag unseen (round 51: Arcane's, Laevatain's and Si's battle skills).
+// cast after the spawn still gives it); an explicit kit teamEnergy overrides the compiled one. Round 51 found kits that
+// dropped the flag unseen (Arcane's, Laevatain's and Si's battle skills); since round 52 kitMatch compares it too, and a
+// kit keeping such a part on the cast says why in its dataOverride.teamEnergy (Xaihi, Last Rite, Camille, Whiten: the
+// four --flagged lists).
 //
 //   node scripts/probes/resources/team-energy-detached.ts [--flagged]
 //

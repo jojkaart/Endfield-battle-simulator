@@ -23,7 +23,7 @@ const clock = subcommand({
     if (values["kit-buff"].length !== 1) throw new Error("zmdlogs clock takes one --kit-buff owner:id (efsim kit <operator> lists its buffs) and optional fixtures");
     const kitBuff = kitBuffKey(data(), values["kit-buff"][0] as string);
     const named = args;
-    const logs = devFixtures({ ...(named.length ? { ids: named } : { withOperators: [kitBuff.split(":")[0] as string] }) });
+    const logs = devFixtures({ ...(named.length ? { ids: named } : { withAllOperators: [kitBuff.split(":")[0] as string] }) });
     if (values["by-damage"]) return damageClockView(data(), logs, kitBuff, { assume, verbose: values.verbose, progress });
     return clockView(data(), logs, kitBuff, assume);
   },

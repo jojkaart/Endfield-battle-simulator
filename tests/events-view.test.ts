@@ -2,7 +2,8 @@
 // event's hits per cast over the development logs from the fixtures alone, and whether the listing names a buff.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { eventCasts, eventsView, listedIn, perCastWords } from "@efsim/logs";
+import { eventCasts, eventsView, listedIn, perCastWords, stackListingLine, stackListings } from "@efsim/logs";
+import { kitView } from "../packages/cli/src/commands/kit.ts";
 import { logHitOf, syntheticFixture } from "./helpers/synthetic.ts";
 import { plainBuild } from "./helpers/zmdlogs.ts";
 
@@ -33,5 +34,21 @@ describe("zmdlogs events", () => {
     expect(text).toMatch(/^ {2}synt {2}Tangtang {2}3 cast\(s\): 1×1 2×1 3×1 {2}\(chr_0027_tangtang_normal_skill_water_projhit 6\)$/m);
     expect(text).toMatch(/^Every fight:\n {2}Tangtang {2}3 cast\(s\): 1×1 2×1 3×1$/m);
     expect(text).toMatch(/^ {2}synt {2}listed on 1 of 8 hits, 9\.20–9\.20 s: buff_ult_layers$/m);
+  });
+
+  it("says per kit stack whether a log lists the game buff its note names (efsim kit; round 52, the round-50-signs report point 3)", () => {
+    const stacks = [
+      { id: "layers", label: "Layers", max: 3, note: "buff_ult_layers maxStackCnt 3; reset by buff_other." },
+      { id: "signs", label: "Signs", max: 8, note: "buff_signs maxStackCnt 8." },
+      { id: "index", label: "Index", max: 5, note: "EntityBB_index." },
+    ];
+    const lines = stackListings(stacks, [fx, syntheticFixture([shot(1000)], [plainBuild(OP)], { enemy: "e", level: 1 })]).map(stackListingLine);
+    expect(lines).toEqual([
+      '  layers "Layers" max 3: buff_ult_layers listed in 1 of 2 logs with the operator',
+      '  signs "Signs" max 8: buff_signs never listed (2 logs with the operator): the replay\'s count only',
+      '  index "Index" max 5: no game buff named in its note: the replay\'s count only',
+    ]);
+    // The real kit: the export never lists Typhoeus's Signs.
+    expect(kitView(data, "Typhoeus")).toMatch(/^ {2}signs "Signs" max 8: buff_chr_0034_typhoea_normal_skill_arrow_energy never listed \(\d+ logs with the operator\): the replay's count only$/m);
   });
 });

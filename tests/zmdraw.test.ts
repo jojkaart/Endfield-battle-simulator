@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { readLogSplit } from "../packages/logs/src/logs.ts";
 import { battleIdOf, formatRaw, rawDetail, rawDir } from "../packages/logs/src/zmdraw.ts";
+import raw from "../packages/cli/src/commands/zmdlogs/raw.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "efsim-raw-"));
 const before = process.env["EFSIM_CACHE_DIR"];
@@ -35,6 +36,14 @@ describe("raw battle details", () => {
     expect((await rawDetail("btl_upload_aaaaaaaaaaaa", fetch)).fetched).toBe(false);
     expect(calls).toBe(1);
     expect(existsSync(join(rawDir(), "btl_upload_aaaaaaaaaaaa.json"))).toBe(true);
+  });
+
+  it("zmdlogs raw is offline unless --fetch: an uncached battle is refused as not cached (round 52, the round-50-signs report point 1)", async () => {
+    const run = (fetch: boolean) => raw.run({ values: { lanes: true, fetch }, args: ["btl_upload_bbbbbbbbbbbb"], data: () => undefined as never, assume: {}, operators: [], selection: {} as never, workers: undefined, cache: false, progress: () => undefined, usage: "" });
+    await expect(run(false)).rejects.toThrow("zmdlogs raw: not cached: bbbbbbbbbbbb");
+    expect(existsSync(join(rawDir(), "btl_upload_bbbbbbbbbbbb.json"))).toBe(false);
+    // The cached one reads without it.
+    await expect(raw.run({ values: { lanes: true, fetch: false }, args: ["btl_upload_aaaaaaaaaaaa"], data: () => undefined as never, assume: {}, operators: [], selection: {} as never, workers: undefined, cache: false, progress: () => undefined, usage: "" })).resolves.toBeDefined();
   });
 
   it("refuses a hold-out's detail", async () => {

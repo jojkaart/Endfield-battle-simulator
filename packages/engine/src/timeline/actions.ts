@@ -6,11 +6,11 @@ import { decide, evalContext, type Situation, skillValue } from "../damage.ts";
 import { EngineError } from "../errors.ts";
 import { type KitBuff, landingFrames, resolveApplication, type StackGain } from "../model.ts";
 import { allActions, type BattleEvent, type BuffCategory, causeMatches, eventMatches, type KitTrigger, triggerSkillId } from "../events.ts";
-import { type EvalContext, evaluate } from "../expr.ts";
+import { type EvalContext, evaluate, failingLeaf } from "../expr.ts";
 import { type ActiveBuff, applyBuff, buffEndedEvent, buffReach, endBuff, endBuffFor, extendBuff, reaches, withBuff } from "../buffs.ts";
 import { applyToEnemy, expireStatus } from "../status.ts";
 import { FPS } from "../units.ts";
-import type { Clock, Origin, PendingHit, Stacks, TimelineContext, TimelineState } from "./state.ts";
+import { type Clock, type Origin, type PendingHit, type Stacks, type TimelineContext, type TimelineState, type TriggerRefusal, windowBefore, withWindowEvent } from "./state.ts";
 import { COMBO_WINDOW_FRAMES, LINK_FRAMES } from "./rules.ts";
 import { panelAt, skillCosts, timingOf } from "./context.ts";
 import { dilateClocks, endControl, freezeEnemy, heldFromNow, holdNewStatuses, spareOf } from "./clock.ts";
@@ -129,7 +129,9 @@ export function runTriggers(ctx: TimelineContext, state: TimelineState, initial:
     // A combo window that lasts while a buff is active closes when it ends (and doesn't reopen with a new instance).
     if (e.type === "buffEnded" && Object.values(st.comboWindow).some((w) => w.whileBuff === e.buff)) {
       const prefix = `${e.operator}>`;
-      st = { ...st, comboWindow: Object.fromEntries(Object.entries(st.comboWindow).filter(([k, w]) => !(w.whileBuff === e.buff && (k === e.operator || k.startsWith(prefix))))) };
+      const ends = (k: string, w: TimelineState["comboWindow"][string]) => w.whileBuff === e.buff && (k === e.operator || k.startsWith(prefix));
+      for (const [k, w] of Object.entries(st.comboWindow)) if (ends(k, w)) st = withWindowEvent(ctx, st, { frame: e.frame, key: k, kind: "closed", ...windowBefore(w) });
+      st = { ...st, comboWindow: Object.fromEntries(Object.entries(st.comboWindow).filter(([k, w]) => !ends(k, w))) };
     }
     // A stage team buff's listener on casts (EnemyData.teamBuff.onCast: Tower 25's SP and cooldown layer per combo),
     // before the kits' triggers on the cast.
@@ -143,24 +145,47 @@ export function runTriggers(ctx: TimelineContext, state: TimelineState, initial:
       const owner = b.operator;
       for (const t of ctx.kits.get(owner)?.triggers ?? []) {
         if (only && first.has(e) && !only(t)) continue;
-        if (!eventMatches(t.on, e, owner, st.stacks[owner] ?? {}) || !causeMatches(t.by, e, owner, t.on)) continue;
+        if (!eventMatches(t.on, e, owner, st.stacks[owner] ?? {})) continue;
+        // A watched trigger's refusal of an event its `on` matched (TimelineScenario.watchTriggers: a probe's record).
+        const watched = ctx.scenario.watchTriggers?.some((w) => w === `${owner}:${t.id}` || w === `${owner}:*`) === true;
+        const refuse = (reason: TriggerRefusal["reason"], detail: string) => {
+          if (watched) st = { ...st, triggerRefusals: [...(st.triggerRefusals ?? []), { frame: e.frame, owner, trigger: t.id, event: firingLabel(e), reason, detail }] };
+        };
+        if (!causeMatches(t.by, e, owner, t.on)) {
+          const who = t.by === "self" ? `the event is ${e.operator}'s, not ${owner}'s` : t.by === "teammate" ? `the event is ${owner}'s own` : "controlled" in e ? `${e.operator} wasn't the controlled one (${st.controlled} was)` : `a ${e.type} event has no controlled operator`;
+          refuse("by", `by ${t.by ?? "controlled"}: ${who}`);
+          continue;
+        }
         const subject = e.type === "heal" ? e.target : e.operator;
         const key = t.cooldownPer === "eventSubject" ? `${owner}:${t.id}:${subject}` : `${owner}:${t.id}`;
         const ts = st.triggerState[key];
-        if (ts && ((ts.readyAt ?? 0) > e.frame || (t.maxCount !== undefined && ts.count >= t.maxCount))) continue;
+        if (ts && ((ts.readyAt ?? 0) > e.frame || (t.maxCount !== undefined && ts.count >= t.maxCount))) {
+          if ((ts.readyAt ?? 0) > e.frame) refuse("cooldown", `ready at frame ${ts.readyAt}`);
+          else refuse("count", `${ts.count} of at most ${t.maxCount}`);
+          continue;
+        }
         // Per cast: counted for the cast whose hit caused the event.
         const cast = e.type === "hit" || e.type === "status" ? e.cast : undefined;
         const castKey = t.maxPerCast !== undefined && cast !== undefined ? `${owner}:${t.id}@${cast}` : undefined;
-        if (castKey && (st.triggerState[castKey]?.count ?? 0) >= (t.maxPerCast as number)) continue;
+        if (castKey && (st.triggerState[castKey]?.count ?? 0) >= (t.maxPerCast as number)) {
+          refuse("perCast", `${st.triggerState[castKey]?.count ?? 0} of at most ${t.maxPerCast} for cast ${cast}`);
+          continue;
+        }
         const panel = panelAt(ctx, owner, e.frame);
         const ec = evalContext(ctx.data, b, panel, triggerSkillId(owner, t), triggerSituation(ctx, owner, atEvent, e));
-        if (t.if && !decide(t.if, ec)) continue;
+        if (t.if && !decide(t.if, ec)) {
+          refuse("if", JSON.stringify(failingLeaf(t.if, ec)));
+          continue;
+        }
         if (t.chance !== undefined) {
           const roll = draw(ctx, st, "chance");
           st = roll.state;
           const passed = roll.value < evaluate(t.chance, ec);
           if (ctx.replayed) st = { ...st, rolls: [...(st.rolls ?? []), { frame: e.frame, owner, trigger: t.id, kind: "chance", outcome: passed ? 1 : 0 }] };
-          if (!passed) continue;
+          if (!passed) {
+            refuse("chance", `rolled ${roll.value.toFixed(3)}`);
+            continue;
+          }
         }
         const cooldown = t.cooldown === undefined ? 0 : Math.round(evaluate(t.cooldown, ec) * FPS);
         // A cooldown on the world's clock (KitTrigger.cooldownClock; engine assumption trigger-cooldowns) is held by
@@ -228,7 +253,10 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
         const ready = combos.length > 0 ? Math.min(...combos.map((s) => st.readyAt[s.skillId] ?? 0)) : 0;
         const blocked = ready > frame;
         const onCooldown = engineReading(ctx.scenario, "combo-window-cooldown");
-        if (blocked && onCooldown === "shut") break;
+        if (blocked && onCooldown === "shut") {
+          for (const key of a.skills ? a.skills.map((id) => `${owner}>${id}`) : [owner]) st = withWindowEvent(ctx, st, { frame, key, kind: "shut", by: t.id, ready, ...(seen ? { source: seen } : {}), ...windowBefore(st.comboWindow[key]) });
+          break;
+        }
         const until = (blocked && onCooldown === "ready" ? ready : frame) + (a.seconds === undefined ? (a.whileBuff ? Infinity : COMBO_WINDOW_FRAMES) : Math.round(evaluate(a.seconds, ec()) * FPS));
         for (const key of a.skills ? a.skills.map((id) => `${owner}>${id}`) : [owner]) {
           // The window keeps the largest count of the events that opened it (Si's finisher reads it; the engine
@@ -246,6 +274,10 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
           const consumedSource = seen ? eventSourceOf(e) : undefined;
           const differs = consumedSource !== undefined && JSON.stringify(consumedSource) !== JSON.stringify(seen);
           st = { ...st, comboWindow: { ...st.comboWindow, [key]: { from: frame, until, count, ...(source ? { source } : {}), ...(differs ? { consumedSource } : {}), ...(a.whileBuff ? { whileBuff: a.whileBuff } : {}), by: t.id } } };
+          // Its history (TimelineState.windowEvents): opened where none was open, refreshed where it merged with the open
+          // one, replaced where it took the place of an open one it doesn't merge with.
+          const kind = !kept || kept.until < frame ? "opened" : open === kept ? "refreshed" : "replaced";
+          st = withWindowEvent(ctx, st, { frame, key, kind, until, count, by: t.id, ...(seen ? { source: seen } : {}), ...(a.whileBuff ? { whileBuff: a.whileBuff } : {}), ...windowBefore(kept) });
         }
         break;
       }

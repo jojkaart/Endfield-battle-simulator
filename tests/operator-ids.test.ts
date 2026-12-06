@@ -19,8 +19,18 @@ describe("operatorId", () => {
   });
 
   it("lets devFixtures take names", () => {
-    const byName = devFixtures({ ids: ["0eef", "4e5e"], withOperators: ["Arcane"] }).map((d) => d.id);
-    const byId = devFixtures({ ids: ["0eef", "4e5e"], withOperators: ["chr_0032_lizhiyan"] }).map((d) => d.id);
+    const byName = devFixtures({ ids: ["0eef", "4e5e"], withAllOperators: ["Arcane"] }).map((d) => d.id);
+    const byId = devFixtures({ ids: ["0eef", "4e5e"], withAllOperators: ["chr_0032_lizhiyan"] }).map((d) => d.id);
     expect(byName).toEqual(byId);
+  });
+
+  it("devFixtures' withAllOperators keeps the teams with every one, withAnyOperator those with one (round 52, the round-51-energy report point 3)", () => {
+    const ops = ["Arcane", "Rossi", "Si"];
+    const all = devFixtures({ withAllOperators: ops });
+    const any = devFixtures({ withAnyOperator: ops });
+    const each = ops.map((op) => new Set(devFixtures({ withAllOperators: [op] }).map((d) => d.id)));
+    expect(any.map((d) => d.id).sort()).toEqual([...new Set(each.flatMap((s) => [...s]))].sort());
+    expect(all.every((d) => each.every((s) => s.has(d.id)))).toBe(true);
+    expect(any.length).toBeGreaterThan(all.length);
   });
 });

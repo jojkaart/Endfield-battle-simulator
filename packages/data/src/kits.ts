@@ -86,6 +86,8 @@ type RawAction =
   | Exclude<TriggerAction, { kind: "hits" } | { kind: "choose" } | { kind: "timeDilation" }>
   // A hit-stop as kits write it: the buff and on whom the event creates it; the loader reads the rest (dilationOf).
   | { kind: "timeDilation"; buff: string; on: "self" | "target"; if?: Predicate; reading?: { assumption: string; reading: string } }
+  // Or a skill's own dilation by its timeline action's frame (skillDilationOf; round 52), `scale` for an unknown curve.
+  | { kind: "timeDilation"; skill: string; frame: number; scale?: number; if?: Predicate; reading?: { assumption: string; reading: string } }
   | { kind: "hits"; hits: RawHit[]; if?: Predicate; now?: boolean; world?: boolean; reading?: { assumption: string; reading: string } }
   | { kind: "choose"; options: { weight: ValueExpr; do: RawAction[] }[]; if?: Predicate; reading?: { assumption: string; reading: string } };
 
@@ -300,6 +302,62 @@ function dilationOf(where: string, buff: string, on: "self" | "target"): { scale
     else target = true;
   }
   if (!operator && !target) throw new Error(`${where}: timeDilation: ${buff}'s dilation names no effectTargets`);
+  return { scales, operator, target };
+}
+
+/**
+ * A timeDilation action from a SkillData skill's own TimeDilationAction (round 52, the round-51-holds report point 2:
+ * Avywenna's EX-lance recall hit-stop, chr_0012_avywen_ultimate_skill_lance_back, couldn't be tried as a variant): the
+ * enabled targeted dilation under the timeline action that starts at `frame` (its succeed and fail branches' copies
+ * read as one; two different ones refused). Its curve as dilationOf reads a buff's (a known curve, sampled mid-frame,
+ * cut to its timeline action with finishByAction); a named curve the compiler doesn't know (interrupt_weakness) only
+ * with the kit's own `scale`, constant over its frames, which a known curve refuses. Its effectTargets: targetSource 1
+ * (the source) and 4 (the skill's holder) the owner, 0 the context's target. `efsim gamedata dilations --targeted`
+ * lists the skills' dilations with their frames. No kit uses it yet.
+ */
+function skillDilationOf(where: string, skill: string, frame: number, scale: number | undefined): { scales: number[]; operator: boolean; target: boolean } {
+  if (!isSkillFileListed(skill) || !existsSync(skillFilePath(skill))) throw new Error(`${where}: timeDilation: ${skill} is no fetched SkillData file`);
+  const found: { o: Record<string, unknown>; interval: number }[] = [];
+  const frames = new Set<number>();
+  const visit = (v: unknown, start: number | null, interval: number) => {
+    if (Array.isArray(v)) return v.forEach((x) => visit(x, start, interval));
+    if (typeof v !== "object" || v === null) return;
+    const o = v as Record<string, unknown>;
+    if (o["isEnable"] === false) return;
+    const own = typeof o["_startFrame"] === "number" ? o["_startFrame"] : null;
+    const [s, iv] = own !== null ? [own, typeof o["_endFrame"] === "number" ? o["_endFrame"] - own : Infinity] : [start, interval];
+    if (typeof o["$type"] === "string" && o["$type"].includes("TimeDilationAction") && Array.isArray(o["effectTargets"]) && o["effectTargets"].length) {
+      if (s !== null) frames.add(s);
+      if (s === frame) found.push({ o, interval: iv });
+    }
+    for (const x of Object.values(o)) visit(x, s, iv);
+  };
+  visit(JSON.parse(readFileSync(skillFilePath(skill), "utf8")) as unknown, null, Infinity);
+  const shape = (x: (typeof found)[number]) => JSON.stringify([x.o["duration"], x.o["finishByAction"], x.o["useCurveKey"], x.o["curveKey"], x.o["timeScaleCurve"], x.o["effectTargets"], x.interval]);
+  const kinds = new Set(found.map(shape));
+  if (!found.length) throw new Error(`${where}: timeDilation: ${skill} has no targeted TimeDilationAction at frame ${frame} (its frames: ${[...frames].sort((a, b) => a - b).join(", ") || "none"})`);
+  if (kinds.size > 1) throw new Error(`${where}: timeDilation: ${skill} has ${kinds.size} different targeted TimeDilationActions at frame ${frame} (one is read)`);
+  const { o, interval } = found[0] as (typeof found)[number];
+  const curve = dilationCurve(o, interval);
+  let scales: number[];
+  if (curve) {
+    if (scale !== undefined) throw new Error(`${where}: timeDilation: ${skill}'s dilation at ${frame} has a known curve (${curve.source}): drop \`scale\``);
+    scales = Array.from({ length: curve.frames }, (_, k) => Math.max(0, Math.min(1, curve.at((k + 0.5) / curve.frames))));
+  } else {
+    const seconds = (o["duration"] as { value?: unknown } | undefined)?.value;
+    const n = Math.min(Math.round((typeof seconds === "number" ? seconds : 0) * 30), o["finishByAction"] === true ? interval : Infinity);
+    if (!(n > 0)) throw new Error(`${where}: timeDilation: ${skill}'s dilation at ${frame} has no length`);
+    if (scale === undefined) throw new Error(`${where}: timeDilation: ${skill}'s dilation at ${frame} has no known curve (${o["useCurveKey"] === true ? `the named curve ${String(o["curveKey"])}` : "no keys"}): give \`scale\` (its time scale over its ${n} frames)`);
+    scales = Array.from({ length: n }, () => scale);
+  }
+  let operator = false;
+  let target = false;
+  for (const t of o["effectTargets"] as { targetSource?: unknown }[]) {
+    const source = t.targetSource ?? 0;
+    if (source === 1 || source === 4) operator = true;
+    else if (source === 0) target = true;
+    else throw new Error(`${where}: timeDilation: ${skill}'s dilation at ${frame} names targetSource ${String(source)} (0, 1 or 4 are read)`);
+  }
   return { scales, operator, target };
 }
 
@@ -855,7 +913,7 @@ function kitChecker(scope: KitScope) {
         a.kind === "gain" ? { ...a, gains: a.gains.map((g) => ({ stack: g.stack, amount: (g.amount as ValueExpr | undefined) ?? 1, ...(g.if ? { if: g.if } : {}) })) }
         : a.kind === "hits" ? { ...(a.if ? { if: a.if } : {}), ...(a.reading ? { reading: a.reading } : {}), ...(a.now ? { now: true } : {}), ...(a.world ? { world: true } : {}), kind: "hits", hits: normalizeHits(a.hits, { skillId, label: t.id, checkScale: (key, w) => checkValue(key, skillId, w), buffTick: t.on.event === "buffTick" }, where) }
         : a.kind === "choose" ? { ...a, options: a.options.map((o) => ({ weight: o.weight, do: normalize(o.do) })) }
-        : a.kind === "timeDilation" ? { ...a, ...dilationOf(where, a.buff, a.on) }
+        : a.kind === "timeDilation" ? ("buff" in a ? { ...a, ...dilationOf(where, a.buff, a.on) } : (({ scale, ...rest }) => ({ ...rest, ...skillDilationOf(where, a.skill, a.frame, scale) }))(a))
         : a,
       );
     const { cooldownClock: written, ...rest } = t;

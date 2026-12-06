@@ -140,7 +140,7 @@ if (!isMainThread) {
   if (from) rows = readFileSync(from, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as Row);
   else {
     // Several operators: the logs with any of them (round 50, the round-49-mismatched-kits report point 3: devFixtures'
-    // withOperators keeps the logs with every one, and five operators printed none).
+    // withAllOperators keeps the logs with every one, and five operators printed none).
     const every = devFixtures(ids.length ? { ids } : {})
       .filter((f) => f.dir !== "multi" && (!operators.length || operators.some((op) => f.fx.team.some((b) => b.operator === op))))
       .map((f) => f.file);

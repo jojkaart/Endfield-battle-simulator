@@ -15,7 +15,7 @@ if (process.argv.includes("--help")) {
 const TY = "chr_0034_typhoea";
 let withBetween = 0;
 let withBetweenBurst = 0;
-for (const { fx, short: id } of devFixtures({ withOperators: ["Typhoeus"] })) {
+for (const { fx, short: id } of devFixtures({ withAllOperators: ["Typhoeus"] })) {
   const arrows = [...new Map(fx.hits.filter((h) => h.operator === TY && /floating_attack\d_01_projhit/.test(h.event)).map((h) => [h.t, h])).values()];
   const bursts = fx.hits.filter((h) => h.operator === TY && h.event === "buff_common_natural_natural_triggered_typhoea");
   for (const a of arrows) {

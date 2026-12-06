@@ -12,7 +12,7 @@ if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const op = "chr_0029_pograni";
-for (const { short, fx } of devFixtures({ withOperators: [op] })) {
+for (const { short, fx } of devFixtures({ withAllOperators: [op] })) {
   const rep = logBuffReplay(data, fx).replay;
   for (const m of rep.made) {
     if (m.cast.operator !== op || !/combo/.test(m.skillId)) continue;

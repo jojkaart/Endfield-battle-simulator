@@ -7,7 +7,7 @@ import { printHelp } from "../../usage.ts";
 if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const ARC = "chr_0032_lizhiyan";
-for (const { short, dir, fx } of devFixtures({ dirs: ["verified", "pending", "multi"], withOperators: [ARC] })) {
+for (const { short, dir, fx } of devFixtures({ dirs: ["verified", "pending", "multi"], withAllOperators: [ARC] })) {
   const hits = [...fx.hits].sort((a, b) => a.t - b.t);
   const touches = [...new Set(hits.filter((h) => h.operator === ARC && /seal_total/.test(h.event)).map((h) => h.t))];
   const ultTimes = new Set(hits.filter((h) => h.operator === ARC && /ultimate_skill/.test(h.event)).map((h) => h.t));

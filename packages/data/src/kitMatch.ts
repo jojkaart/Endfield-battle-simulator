@@ -141,7 +141,7 @@ export type MatchHit = Pick<KitHit, "id" | "scale" | "scaleValue" | "events" | "
 export interface MatchSkill {
   readonly skillId: string;
   readonly hits: readonly MatchHit[];
-  readonly teamEnergy?: readonly { readonly frame: number; readonly ratio: number }[];
+  readonly teamEnergy?: readonly { readonly frame: number; readonly ratio: number; readonly detached?: boolean }[];
   readonly energyBlockSeconds?: number;
 }
 
@@ -287,9 +287,11 @@ export function matchSkill(compiled: CompiledSkill, s: MatchSkill, kitBlock: num
   const block = dataEnergyBlock(c);
   const kitBlockR = kitBlock === null ? null : round(kitBlock, 3);
   if (block !== kitBlockR) skill("energyBlockSeconds", `${where} energyBlockSeconds: kit ${kitBlockR ?? "-"}, data ${block ?? "-"}`);
-  // All at the cast when none.
-  const partsText = (parts: readonly { frame: number; ratio: number }[]) => (parts.length ? parts : [{ frame: 0, ratio: 1 }]).map((t) => `${t.ratio}@${t.frame}`).join(", ");
+  // All at the cast when none. A part's `detached` too (round 52, the round-51-energy report point 1: a kit's explicit
+  // teamEnergy dropped it unseen, and a cut after the spawn lost the grant; a kit that keeps it on the cast on purpose
+  // says why in its skill's dataOverride.teamEnergy).
   const team = dataTeamEnergy(c);
+  const partsText = (parts: readonly { frame: number; ratio: number; detached?: boolean }[]) => (parts.length ? parts : [{ frame: 0, ratio: 1 }]).map((t) => `${t.ratio}@${t.frame}${t.detached ? " detached" : ""}`).join(", ");
   if (partsText(team) !== partsText(s.teamEnergy ?? [])) skill("teamEnergy", `${where} teamEnergy: kit ${partsText(s.teamEnergy ?? [])}, data ${partsText(team)}`);
   const claimed = new Set<CompiledLanding>();
   const kitApps = new Map<number, Set<string>>();

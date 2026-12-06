@@ -22,7 +22,7 @@
 
 import {
   activeAt, advance, readingOf, LINK_FRAMES, lockOnSkill, maxEnergy, skillCosts, spAt, spCostAt, parseReactionEvent, effectiveKit, FPS, reaches,
-  type EventLanding, type GameData, type LandedHit, type LandingInputs, type Modifier, type OperatorKit, type ReactionRecord, type RollRecord, type SkillType, type TargetDeathOptions, type TimelineScenario, type TimelineState,
+  type EventLanding, type GameData, type LandedHit, type LandingInputs, type Modifier, type OperatorKit, type ReactionRecord, type RollRecord, type SkillType, type TargetDeathOptions, type TimelineContext, type TimelineScenario, type TimelineState, type TriggerRefusal, type WindowEvent,
 } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 
@@ -41,6 +41,7 @@ import { awayWindows } from "./logtimes.ts";
 import { pairStatusLandings, statusValueFits } from "./statuspairs.ts";
 import { LANDING_NEAR_FRAMES, pairKitLandings, recordedTwins } from "./landingpairs.ts";
 import { fixtureData } from "./fixturedata.ts";
+import { windowHistoryOf, type WindowStretchRecord } from "./windowhistory.ts";
 
 
 
@@ -195,6 +196,22 @@ export interface BuffReplay {
    */
   readonly windowTraces: readonly WindowTrace[];
   /**
+   * Every combo window's history in the final run, untraced (the engine's TimelineState.windowEvents, assembled as
+   * stretches: windowhistory.ts WindowStretchRecord; round 52, the backlog-after-round-50 point 2 and the
+   * round-51-combo-queue report point 3: the views and probes diffed window traces). Absent: no run (or a fake).
+   */
+  readonly windowHistory?: readonly WindowStretchRecord[];
+  /** The final run's combo window events as the engine recorded them (TimelineState.windowEvents), `shut` ones included. Absent: no run. */
+  readonly windowEvents?: readonly WindowEvent[];
+  /** With ReplayProbe.refusals: the watched triggers' refusals in the final run (TimelineState.triggerRefusals). Absent: no run. */
+  readonly triggerRefusals?: readonly TriggerRefusal[];
+  /**
+   * The final run's timeline context, read-only (round 52, the round-51-combo-queue report point 2: gatesview.ts rebuilt
+   * the kits' own windows from the data for the engine's iconQueue): what a view asks the engine about a replayed state
+   * with (timing.ts windowOpen, iconQueue: a QueueContext; the scenario carries the run's readings). Absent: no run.
+   */
+  context?(): TimelineContext;
+  /**
    * The slow-downs the replay's timeline applied (frames; a reset's cut and a path's ends and jumps in them), beside the
    * stop lists the log tools build for its casts (replayedCastStops): where they differ, the lists aren't the engine's.
    */
@@ -224,6 +241,12 @@ export interface BuffReplay {
    * above (resourcesview.ts). Absent: no run (or a fake).
    */
   readonly ultimates?: readonly UltimateEnergy[];
+  /**
+   * The casts made before the log began (ReplayedCast.beforeLog, replayrun.ts withCastBeforeLog): what they left
+   * running is kept, their SP spend and team energy aren't (round 52, the round-51-energy report point 2). Absent: no
+   * run (or a fake).
+   */
+  readonly beforeLog?: readonly { readonly operator: string; readonly skillId: string; readonly start: number }[];
   /** An operator's ultimate energy bar (resources.ts maxEnergy: its highest ultimate cost) in the replay's context; absent on a fake (energyview.ts then prints no cap). */
   energyCap?(operator: string): number;
   /**
@@ -313,6 +336,12 @@ export interface UltimateEnergy {
   readonly gained: number;
   /** `gained` by its source (TimelineState.energyGained's: `sp` the team's spent natural SP, `kit` a kit's grant, …). */
   readonly sources: Readonly<Record<string, number>>;
+  /**
+   * Energy its grants would have given while its gain was blocked, since its previous made ultimate, by source
+   * (TimelineState.energyBlocked; round 52, the round-51-energy report point 2: "was a gain blocked?" took a scratch
+   * script). Absent in a record kept before round 52.
+   */
+  readonly blocked?: Readonly<Record<string, number>>;
   /** The operator's first made ultimate of the fight. */
   readonly first: boolean;
   /** Pressed before the log's first hit (ReplayedCast.beforeHits: made without the energy check). */
@@ -474,6 +503,13 @@ export interface ReplayProbe {
    * scripts/probes/order/flip-batches.ts rewrote the fixture's logged ms instead). Absent: the order as always.
    */
   readonly orderAt?: Readonly<Record<number, readonly string[]>>;
+  /**
+   * Kit triggers whose refusals to record (`owner:id`, `owner:*` every one of an operator's; TimelineScenario.watchTriggers):
+   * each event a trigger's `on` matched that its `by`, cooldown, count, per-cast limit, `if` or chance refused
+   * (BuffReplay.triggerRefusals; round 52, the backlog-after-round-50 point 3: `zmdlogs followups`' LOGONLY lines).
+   * A record only: the replay's decisions are the same. Absent: none recorded.
+   */
+  readonly refusals?: readonly string[];
 }
 
 /**
@@ -921,6 +957,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
     triggerTraces: main?.triggerTraces ?? [],
     stackTraces: main?.stackTraces ?? [],
     windowTraces: main?.windowTraces ?? [],
+    ...(main ? { windowEvents: main.st.windowEvents ?? [], windowHistory: windowHistoryOf(main.st), triggerRefusals: main.st.triggerRefusals ?? [], context: () => main.ctx } : {}),
     appliedStops: main?.appliedStops ?? [],
     hiddenHolds: placedHolds,
     holdClocks,
@@ -934,7 +971,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
       const lack = spCostAt(main.ctx, m.pre, m.c.operator, skillCosts(main.ctx, m.c.operator, m.skillId, m.f), m.f) - spAt(m.pre, m.f);
       return lack > 1e-6 ? [{ frame: m.f, operator: m.c.operator, skillId: m.skillId, sp: lack }] : [];
     }) : [],
-    ...(main ? { ultimates: ultimateEnergies(main), energyCap: (operator: string) => maxEnergy(main.ctx, operator), gateAt: (operator: string, skillId: string, from: number, until: number) => replayGate(main, operator, skillId, from, until) } : {}),
+    ...(main ? { ultimates: ultimateEnergies(main), beforeLog: main.beforeLog, energyCap: (operator: string) => maxEnergy(main.ctx, operator), gateAt: (operator: string, skillId: string, from: number, until: number) => replayGate(main, operator, skillId, from, until) } : {}),
     brokenAt,
     statusInputs(hit) {
       return statusRead.get(hit) ?? null;
@@ -999,6 +1036,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
 /** BuffReplay.ultimates: each made ultimate (its skill group), the operator's bar at the press and its gain since its previous one. */
 function ultimateEnergies(run: Pick<ReplayRun, "ctx" | "made">): UltimateEnergy[] {
   const since = new Map<string, Readonly<Record<string, number>>>();
+  const blockedSince = new Map<string, Readonly<Record<string, number>>>();
   const overflowSince = new Map<string, number>();
   const out: UltimateEnergy[] = [];
   for (const m of run.made) {
@@ -1011,8 +1049,12 @@ function ultimateEnergies(run: Pick<ReplayRun, "ctx" | "made">): UltimateEnergy[
     for (const [k, v] of Object.entries(m.pre.energyGained[op] ?? {})) if (v - (was[k] ?? 0) > 1e-9) sources[k] = v - (was[k] ?? 0);
     const gained = Object.values(sources).reduce((a, x) => a + x, 0);
     const overflow = Math.max(0, (m.pre.energyOverflow[op] ?? 0) - (overflowSince.get(op) ?? 0));
-    out.push({ frame: m.f, operator: op, skillId: m.skillId, cost: Math.round(cost * 1000) / 1000, energy: m.pre.energy[op] ?? 0, overflow, gained, sources, first: !since.has(op), beforeHits: m.c.beforeHits === true });
+    const blockedWas = blockedSince.get(op) ?? {};
+    const blocked: Record<string, number> = {};
+    for (const [k, v] of Object.entries(m.pre.energyBlocked?.[op] ?? {})) if (v - (blockedWas[k] ?? 0) > 1e-9) blocked[k] = v - (blockedWas[k] ?? 0);
+    out.push({ frame: m.f, operator: op, skillId: m.skillId, cost: Math.round(cost * 1000) / 1000, energy: m.pre.energy[op] ?? 0, overflow, gained, sources, blocked, first: !since.has(op), beforeHits: m.c.beforeHits === true });
     since.set(op, m.post.energyGained[op] ?? {});
+    blockedSince.set(op, m.post.energyBlocked?.[op] ?? {});
     overflowSince.set(op, m.post.energyOverflow[op] ?? 0);
   }
   return out;

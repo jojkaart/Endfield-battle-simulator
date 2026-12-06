@@ -63,7 +63,7 @@ const casts = subcommand({
       if (!named.length && !values.all) throw new Error("zmdlogs casts --gaps <operator> takes fixtures (ids such as fc63) or --all (every verified and pending development log with the operator)");
       if (named.length && values.all) throw new Error("zmdlogs casts --gaps: fixtures or --all, not both");
       const op = operatorNamed(data(), values.gaps);
-      return castGapsView(data(), devFixtures(named.length ? { ids: named } : { withOperators: [op] }), op, { verbose: values.verbose, progress });
+      return castGapsView(data(), devFixtures(named.length ? { ids: named } : { withAllOperators: [op] }), op, { verbose: values.verbose, progress });
     }
     if (values["event-lags"]) {
       // Round 22 (the barrage-array report point 3): the log's cast events against the placed starts, over logs.

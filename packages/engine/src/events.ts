@@ -341,9 +341,11 @@ export type TriggerActionKind =
    * owner's own clock (its current action, its hits on the way, its delayed actions, the buffs on it alone), and
    * `target`, the enemy's (its timers, statuses and the debuffs on it, as a freeze holds them), each by the frames its
    * per-frame `scales` take (Σ 1 − scale). The kit names the buff; the loader reads the curve and the targets
-   * (packages/data kits.ts dilationOf). Typhoeus's 5th arrow: buff_chr_0034_typhoea_normal_skill_hitstop.
+   * (packages/data kits.ts dilationOf). Typhoeus's 5th arrow: buff_chr_0034_typhoea_normal_skill_hitstop. Or a
+   * SkillData skill's own dilation, `skill` and its timeline action's `frame` in place of `buff` and `on` (kits.ts
+   * skillDilationOf; round 52, the round-51-holds report point 2; no kit uses it yet).
    */
-  | { readonly kind: "timeDilation"; readonly buff: string; readonly on: "self" | "target"; readonly scales: readonly number[]; readonly operator: boolean; readonly target: boolean }
+  | ({ readonly kind: "timeDilation"; readonly scales: readonly number[]; readonly operator: boolean; readonly target: boolean } & ({ readonly buff: string; readonly on: "self" | "target" } | { readonly skill: string; readonly frame: number }))
   /**
    * Change the remaining cooldown of an operator's skills of a kind by
    * `seconds`, or by `fraction` of their full cooldown (SetSkillCdAtOnce

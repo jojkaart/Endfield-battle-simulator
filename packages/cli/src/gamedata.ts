@@ -327,6 +327,11 @@ export interface TargetedDilation {
   readonly priority: number | null;
   readonly slot: number | null;
   readonly countAsControlled: boolean;
+  /**
+   * The start frame of the timeline action it sits under (a SkillData file's: what a kit's `{ "kind": "timeDilation",
+   * "skill", "frame" }` names, kits.ts skillDilationOf; round 52), or null outside one.
+   */
+  readonly frame: number | null;
 }
 
 /**
@@ -344,11 +349,12 @@ export function targetedDilations(opts: { readonly file?: RegExp; readonly folde
       if (opts.file && !opts.file.test(file)) continue;
       const text = readFileSync(join(dir, name), "utf8");
       if (!text.includes("TimeDilationAction")) continue;
-      const visit = (v: unknown, path: string, interval: number) => {
-        if (Array.isArray(v)) return v.forEach((x, i) => visit(x, `${path}[${i}]`, interval));
+      const visit = (v: unknown, path: string, interval: number, at: number | null) => {
+        if (Array.isArray(v)) return v.forEach((x, i) => visit(x, `${path}[${i}]`, interval, at));
         if (!isObj(v) || v["isEnable"] === false) return;
         const start = typeof v["_startFrame"] === "number" ? v["_startFrame"] : null;
         const iv = start !== null ? (typeof v["_endFrame"] === "number" ? v["_endFrame"] - start : Infinity) : interval;
+        const frame = start ?? at;
         const targets = Array.isArray(v["effectTargets"]) ? (v["effectTargets"] as { targetSource?: unknown }[]).map((t) => (typeof t.targetSource === "number" ? t.targetSource : 0)) : [];
         if (typeof v["$type"] === "string" && v["$type"].includes("TimeDilationAction") && targets.length) {
           const c = dilationCurve(v, iv, { inlineKeys: true });
@@ -372,11 +378,12 @@ export function targetedDilations(opts: { readonly file?: RegExp; readonly folde
             priority: tag("timeDilationPriority"),
             slot: tag("slot"),
             countAsControlled: v["countAsControlled"] === true,
+            frame,
           });
         }
-        for (const [k, x] of Object.entries(v)) visit(x, `${path}.${k}`, iv);
+        for (const [k, x] of Object.entries(v)) visit(x, `${path}.${k}`, iv, frame);
       };
-      visit(parseJsonExact(text), "", Infinity);
+      visit(parseJsonExact(text), "", Infinity, null);
     }
   }
   return out;
@@ -389,7 +396,7 @@ export function formatTargetedDilations(rows: readonly TargetedDilation[]): stri
   const who = (t: number) => (t === 4 ? "holder" : t === 1 ? "source" : t === 0 ? "context target" : `targetSource ${t}`);
   return [
     `${rows.length} enabled targeted TimeDilationAction(s): ${[...byLayer].sort().map(([k, n]) => `${n} ${k}`).join(", ") || "none"}; held: Σ(1 − scale) over its frames, sampled mid-frame (efsim gamedata curve <file> --path <path> for one)`,
-    ...rows.map((r) => `${r.folder}/${r.file}${r.path}: layer ${r.layer ?? "none"}, ${r.frames !== null ? `${r.frames} frames` : "no length"}${r.finishByAction ? " (finishByAction)" : ""}, ${r.curve}${r.held !== null ? `, holds ${r.held.toFixed(1)} frames (lowest ×${Number((r.lowest ?? 1).toPrecision(2))})` : ""}, on ${r.targets.map(who).join(" + ")}${r.priority !== null ? `, priority ${r.priority}` : ""}${r.slot !== null ? `, slot ${r.slot}` : ""}${r.countAsControlled ? ", countAsControlled" : ""}`),
+    ...rows.map((r) => `${r.folder}/${r.file}${r.path}: ${r.folder === "SkillData" && r.frame !== null ? `frame ${r.frame}, ` : ""}layer ${r.layer ?? "none"}, ${r.frames !== null ? `${r.frames} frames` : "no length"}${r.finishByAction ? " (finishByAction)" : ""}, ${r.curve}${r.held !== null ? `, holds ${r.held.toFixed(1)} frames (lowest ×${Number((r.lowest ?? 1).toPrecision(2))})` : ""}, on ${r.targets.map(who).join(" + ")}${r.priority !== null ? `, priority ${r.priority}` : ""}${r.slot !== null ? `, slot ${r.slot}` : ""}${r.countAsControlled ? ", countAsControlled" : ""}`),
   ].join("\n");
 }
 

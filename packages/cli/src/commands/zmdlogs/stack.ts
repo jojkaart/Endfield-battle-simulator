@@ -26,7 +26,7 @@ const stack = subcommand({
     if (spec === undefined || (!named.length && !values.all)) throw new Error("zmdlogs stack takes owner:stack (efsim kit <operator> lists its stacks), then fixtures or --all (--at-cast <regex>, --assume id=reading)");
     if (named.length && values.all) throw new Error("zmdlogs stack: fixtures or --all, not both");
     const [owner, stack] = stackSpec(spec).split(/:(?=[^:]*$)/) as [string, string];
-    const logs = devFixtures(named.length ? { ids: named } : { withOperators: [owner] });
+    const logs = devFixtures(named.length ? { ids: named } : { withAllOperators: [owner] });
     return stackView(data(), logs, owner, stack, { ...(values["at-cast"] !== undefined ? { skill: new RegExp(values["at-cast"]) } : {}), assume, progress });
   },
 });

@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { loadGameData } from "@efsim/data";
+import { compileSkill, loadGameData, matchSkill } from "@efsim/data";
 import { canonicalJson as canonical } from "@efsim/cli";
 import { Snapshot, UPDATE_HINT, UPDATING } from "./snapshot.ts";
 
@@ -45,5 +45,22 @@ describe("loaded kits against their snapshot (a regression baseline, not values 
     const stored = snapshot.record(key, now);
     if (UPDATING) return;
     expect(now, `${key} differs from its snapshot (${UPDATE_HINT})`).toEqual(stored);
+  });
+});
+
+describe("a kit's explicit teamEnergy against the data's detached part (kitMatch.ts; round 52, the round-51-energy report point 1)", () => {
+  const te = (id: string, parts: readonly { frame: number; ratio: number; detached?: boolean }[]) => {
+    const c = compileSkill(id);
+    if (!c) throw new Error(`${id}: no SkillData`);
+    return matchSkill(c, { skillId: id, hits: [], teamEnergy: parts }, null).disagreements.filter((d) => d.field === "teamEnergy").map((d) => d.text);
+  };
+  it("flags a part that drops the data's `detached` (Arcane's battle skill, fc63's short ultimates), and passes it written", () => {
+    expect(te("chr_0032_lizhiyan_normal_skill", [{ frame: 20, ratio: 1 }])).toEqual(["chr_0032_lizhiyan_normal_skill teamEnergy: kit 1@20, data 1@20 detached"]);
+    expect(te("chr_0032_lizhiyan_normal_skill", [{ frame: 20, ratio: 1, detached: true }])).toEqual([]);
+  });
+  it("flags a kit that keeps a detached part on the cast, which then says why in its dataOverride.teamEnergy (Xaihi's crystal tick, Camille's projectile: the suite's kit check fails an unmarked one)", () => {
+    for (const [id, frame] of [["chr_0011_seraph_normal_skill", 37], ["chr_0033_camille_normal_skill", 12]] as const) {
+      expect(te(id, [{ frame, ratio: 1 }])).toEqual([`${id} teamEnergy: kit 1@${frame}, data 1@${frame} detached`]);
+    }
   });
 });

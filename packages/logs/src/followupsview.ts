@@ -8,8 +8,8 @@
 // the log's own delay after the event's logged hit; the trigger's logged hits no landing stands for, with the nearest
 // landing; per trigger the counts and medians. Takes --assume and --kit like every replaying view.
 
-import type { GameData, LandedHit } from "@efsim/engine";
-import { FPS } from "@efsim/engine";
+import type { GameData, LandedHit, TriggerRefusal } from "@efsim/engine";
+import { allActions, FPS } from "@efsim/engine";
 import type { BuffReplay } from "./buffreplay.ts";
 import { landingsOf } from "./decisionsview.ts";
 import { operatorLabel, secondsText as s, shortSkill } from "./labels.ts";
@@ -38,17 +38,35 @@ export interface FollowUp {
   readonly damage: number;
 }
 
-/** A logged hit of a triggered kit hit's events no landing stands for (followUps), with the nearest replay-only landing of that kit hit (any of its triggers). */
+/**
+ * A logged hit of a triggered kit hit's events no landing stands for (followUps), with the nearest replay-only landing
+ * of that kit hit (any of its triggers), and the events its triggers refused before it (round 52, the
+ * backlog-after-round-50 point 3: Arcane's log-only lasers, whose `by: controlled` took 40 minutes to find): each
+ * refusal of a trigger landing that kit hit, from FOLLOWUP_REFUSAL_MS before the logged hit less the trigger's delay
+ * to the hit (TriggerRefusal, ReplayProbe.refusals), nearest first, at most FOLLOWUP_REFUSALS.
+ */
 export interface LogOnlyFollowUp {
   readonly hitId: string;
   readonly hit: Pick<LogHit, "t" | "event" | "value">;
   readonly nearest: { readonly t: number; readonly trigger: string } | null;
+  readonly refusals: readonly (TriggerRefusal & { readonly t: number })[];
+}
+
+/** How far (ms) before a log-only hit, less its trigger's delay, a refusal of the trigger is listed (LogOnlyFollowUp.refusals). */
+export const FOLLOWUP_REFUSAL_MS = 2000;
+/** At most this many refusals per log-only hit. */
+export const FOLLOWUP_REFUSALS = 3;
+
+/** The ids of `operator`'s kit triggers whose `hits` actions land kit hit `hitId`, with each one's delay (frames). */
+function triggersLanding(data: Pick<GameData, "kits">, operator: string, hitId: string): Map<string, number> {
+  return new Map((data.kits.operators[operator]?.triggers ?? []).flatMap((t) => (allActions(t.do).some((a) => a.kind === "hits" && a.hits.some((h) => h.id === hitId)) ? [[t.id, t.delay ?? 0] as const] : [])));
 }
 
 /** The triggered landings of `operator` (and their trigger `trigger`, a regex on its id) in one replay, and the trigger's log-only hits. */
 export function followUps(data: GameData, fx: LogFixture, operator: string, opts: { readonly trigger?: RegExp; readonly assume?: Readonly<Record<string, string>>; readonly replay?: BuffReplay } = {}): { readonly landings: FollowUp[]; readonly logOnly: LogOnlyFollowUp[] } {
   data = fixtureData(data, fx);
-  const replay = opts.replay ?? logBuffReplay(data, fx, undefined, opts.assume && Object.keys(opts.assume).length ? { assume: opts.assume } : {}).replay;
+  // The operator's triggers' refusals recorded (ReplayProbe.refusals: a record, the replay's decisions the same).
+  const replay = opts.replay ?? logBuffReplay(data, fx, undefined, { ...(opts.assume && Object.keys(opts.assume).length ? { assume: opts.assume } : {}), probe: { refusals: [`${operator}:*`] } }).replay;
   const { byLanding, missing } = landingsOf(replay, fx);
   const mine = replay.hits.filter((l): l is LandedHit & { fired: NonNullable<LandedHit["fired"]> } => l.operator === operator && l.fired !== undefined && (!opts.trigger || opts.trigger.test(l.fired.trigger)));
   // The firing event's own landing (a hit event: the landing at its frame of its operator's skill), and its logged hit.
@@ -81,7 +99,14 @@ export function followUps(data: GameData, fx: LogFixture, operator: string, opts
     for (const [hitId, events] of eventsOf) {
       if (!events.has(h.event)) continue;
       const near = landings.filter((x) => x.hitId === hitId && !x.logged && Math.abs(x.t - h.t) <= FOLLOWUP_NEAR_MS).sort((a, b) => Math.abs(a.t - h.t) - Math.abs(b.t - h.t))[0];
-      logOnly.push({ hitId, hit: { t: h.t, event: h.event, value: h.value }, nearest: near ? { t: near.t, trigger: near.trigger } : null });
+      const triggers = triggersLanding(data, operator, hitId);
+      const refusals = (replay.triggerRefusals ?? [])
+        .filter((r) => r.owner === operator && triggers.has(r.trigger))
+        .map((r) => ({ ...r, t: msOf(r.frame) }))
+        .filter((r) => r.t <= h.t && r.t >= h.t - msOf(triggers.get(r.trigger) ?? 0) - FOLLOWUP_REFUSAL_MS)
+        .sort((a, b) => Math.abs(h.t - msOf(triggers.get(a.trigger) ?? 0) - a.t) - Math.abs(h.t - msOf(triggers.get(b.trigger) ?? 0) - b.t))
+        .slice(0, FOLLOWUP_REFUSALS);
+      logOnly.push({ hitId, hit: { t: h.t, event: h.event, value: h.value }, nearest: near ? { t: near.t, trigger: near.trigger } : null, refusals });
     }
   }
   return { landings, logOnly: logOnly.sort((a, b) => a.hit.t - b.hit.t) };
@@ -124,7 +149,8 @@ export function followUpsView(data: GameData, logs: readonly DevFixture[], opera
       }),
       ...logOnly.map((x) => {
         logOnlyBy.set(x.hitId, (logOnlyBy.get(x.hitId) ?? 0) + 1);
-        return { t: x.hit.t, text: `  ${s(x.hit.t).padStart(7)}  LOGONLY ${x.hitId}: logged ${shortSkill(x.hit.event)} ${x.hit.value}${x.nearest !== null ? `, nearest replay-only landing ${x.nearest.trigger} at ${s(x.nearest.t)} (${signed(x.hit.t - x.nearest.t)} s)` : ", no replay-only landing near"}` };
+        const refused = x.refusals.map((r) => `\n             refused: ${r.trigger} on ${r.event} at ${s(r.t)}: ${r.reason} (${r.detail})`).join("");
+        return { t: x.hit.t, text: `  ${s(x.hit.t).padStart(7)}  LOGONLY ${x.hitId}: logged ${shortSkill(x.hit.event)} ${x.hit.value}${x.nearest !== null ? `, nearest replay-only landing ${x.nearest.trigger} at ${s(x.nearest.t)} (${signed(x.hit.t - x.nearest.t)} s)` : ", no replay-only landing near"}${refused || `\n             no refusal of its triggers within ${FOLLOWUP_REFUSAL_MS / 1000} s before it (its delay aside): no event its \`on\` matched, or none refused`}` };
       }),
     ].sort((p, q) => p.t - q.t);
     out.push(...rows.map((r) => r.text));

@@ -419,7 +419,7 @@ export async function groupsCliReport(data: () => GameData, operator: string, se
   const classes = opts.runs ? runClasses(opts.classes) : undefined;
   if (!opts.runs && opts.classes !== undefined) throw new Error("zmdlogs groups --classes goes with --runs");
   const named = resolveFixtures(sel.named, sel.fixturesFrom);
-  const files = named.length ? named : listLogs({ dirs: ["verified", "pending"], withOperators: [id] }).map((l) => join(REPO_ROOT, l.file));
+  const files = named.length ? named : listLogs({ dirs: ["verified", "pending"], withAllOperators: [id] }).map((l) => join(REPO_ROOT, l.file));
   const assume = opts.assume ?? {};
   const records = await collectRecords(data, files, opts.workers, {}, opts.progress, (opts.cache ?? true) && !Object.keys(assume).length, assume);
   // --runs (round 27, the Typhoeus ranking report point 1): the non-plain hits as runs in time, by damage.
@@ -434,7 +434,7 @@ export async function groupsCliReport(data: () => GameData, operator: string, se
 export async function assumedCliReport(data: () => GameData, operator: string, sel: LogSelection, opts: { readonly workers: string | undefined; readonly kind?: string; readonly top?: number; readonly cache?: boolean; readonly assume?: Readonly<Record<string, string>>; readonly progress: (line: string) => void }): Promise<string> {
   const id = operatorNamed(data(), operator);
   const named = resolveFixtures(sel.named, sel.fixturesFrom);
-  const files = named.length ? named : listLogs({ dirs: ["verified", "pending"], withOperators: [id] }).map((l) => join(REPO_ROOT, l.file));
+  const files = named.length ? named : listLogs({ dirs: ["verified", "pending"], withAllOperators: [id] }).map((l) => join(REPO_ROOT, l.file));
   const assume = opts.assume ?? {};
   const records = await collectRecords(data, files, opts.workers, { operators: [id] }, opts.progress, (opts.cache ?? true) && !Object.keys(assume).length, assume);
   return assumedView(records, id, { fixtureLabel, ...(opts.kind !== undefined ? { kind: opts.kind } : {}), ...(opts.top !== undefined ? { top: opts.top } : {}) });
