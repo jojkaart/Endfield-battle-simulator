@@ -56,6 +56,39 @@ export function listedIn(fx: Pick<LogFixture, "hits">, buff: RegExp): { readonly
   return { ids: [...ids].sort(), hits, of: fx.hits.length, first, last };
 }
 
+/** A kit stack against the development logs (stackListings): the game buff its note names, and how many logs list it. */
+export interface StackListing {
+  readonly id: string;
+  readonly label: string;
+  readonly max: number;
+  /** The first `buff_…` id its note names (StackDef has no game-buff field), or null. */
+  readonly buff: string | null;
+  /** The development logs with the operator, and those of them where a hit lists `buff` (listedIn). */
+  readonly logs: number;
+  readonly listed: number;
+}
+
+/**
+ * Per kit stack, whether any development log with its operator lists the game buff its note names (round 52, the
+ * round-50-signs report point 3: a brief's "last logged Sign" was the replay's count; the export never lists Typhoeus's
+ * Signs). A log lists a buff only on a hit's effects, boundary effects or unquantified entries.
+ */
+export function stackListings(stacks: readonly { readonly id: string; readonly label: string; readonly max: number; readonly note?: string }[], fixtures: readonly Pick<LogFixture, "hits">[]): StackListing[] {
+  return stacks.map((st) => {
+    const buff = /\bbuff_[a-z0-9_]+/.exec(st.note ?? "")?.[0] ?? null;
+    const listed = buff ? fixtures.filter((fx) => listedIn(fx, new RegExp(`^${buff}$`)).hits > 0).length : 0;
+    return { id: st.id, label: st.label, max: st.max, buff, logs: fixtures.length, listed };
+  });
+}
+
+/** A stack's line for `efsim kit` (stackListings). */
+export function stackListingLine(s: StackListing): string {
+  const head = `  ${s.id} "${s.label}" max ${s.max}`;
+  if (!s.buff) return `${head}: no game buff named in its note: the replay's count only`;
+  if (!s.logs) return `${head}: ${s.buff}, no development log with the operator`;
+  return `${head}: ${s.buff} ${s.listed ? `listed in ${s.listed} of ${s.logs} logs with the operator` : `never listed (${s.logs} logs with the operator): the replay's count only`}`;
+}
+
 const s = (ms: number) => (ms / 1000).toFixed(2);
 
 /**
