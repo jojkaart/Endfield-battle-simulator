@@ -44,6 +44,15 @@
 //              (each imported name to the module that declares it), each marked by family, and a line ready to paste
 //              into a brief (round 50, the round-48-views-and-records report point 1: a brief named "the raw and away
 //              view modules", and the work lived in zmdraw.ts, windowsview.ts, screen.ts, measured.ts, casting.ts)
+//   --record state[:<field>] | probe[:<field>]   (repeatable; no terms needed) the files an engine record passes
+//              through on its way to a view, for a point that adds one (round 52, the round-50-views-records report
+//              point 1: a trigger-refusal record needed ReplayProbe in buffreplay.ts and its reader replayrun.ts, a
+//              window-event record a TimelineState field and its STATE_KEY rule, none of them in the brief, found after
+//              reading the code and carried): `state`, a TimelineState field (state.ts, planning/search.ts STATE_KEY and
+//              tests/state-key.test.ts, the replay's record, BuffReplay, the run); `probe`, a ReplayProbe field (its
+//              declaration, its readers, TimelineScenario); each step's file found by its declaration, so a module
+//              move keeps it right. With `:<field>`, the files that name the field now too. Ends with the line a brief
+//              lists whole (or as "may touch with a note")
 // Each term also gets a line by family (FAMILIES: the replay's facts, the placement, the check, the holds, the views,
 // the timeline): how many of its earlier commits touched each (round 24, the combo-openers report point 3: a lead
 // briefed as a placement lead was fixed in the replay's makeCast, and the brief's files missed it).
@@ -351,10 +360,76 @@ function history(ref: string, n: number): { commit: string; message: string; fil
     });
 }
 
+/** One step of a record's path: what it is there, the declaration that finds its file (a git grep -E pattern), or a test file. */
+export interface RecordStep {
+  readonly what: string;
+  readonly decl?: string;
+  readonly readers?: string;
+  /** Where the readers are looked for (default packages/): the engine's and the logs' code for ReplayProbe (a CLI `probe` is another thing). */
+  readonly under?: readonly string[];
+  readonly test?: string;
+}
+
+/**
+ * The path an engine record takes to a view (`--record`; round 52, the round-50-views-records report point 1), each
+ * step's file found by its declaration (decl) or its readers (every packages file naming the pattern).
+ */
+export const RECORD_PATHS: Readonly<Record<string, { readonly about: string; readonly steps: readonly RecordStep[] }>> = {
+  state: {
+    about: "a TimelineState field the timeline writes and a view reads (an engine state point: counts as two in a round's size)",
+    steps: [
+      { what: "the field (TimelineState), and the timeline module that writes it (the point names it)", decl: "export interface TimelineState\\b" },
+      { what: "its search key rule (STATE_KEY: projected, kept out, or compared; tests/state-key.test.ts fails without one)", decl: "const STATE_KEY\\b" },
+      { what: "the rule's test", test: "tests/state-key.test.ts" },
+      { what: "the replay's record of the run (ReplayRecord, the recorder)", decl: "export interface ReplayRecord\\b" },
+      { what: "the replay's run, which reads the record back (ReplayRun)", decl: "export interface ReplayRun\\b" },
+      { what: "what the log replay hands the views (BuffReplay)", decl: "export interface BuffReplay\\b" },
+    ],
+  },
+  probe: {
+    about: "a ReplayProbe field: an option only a probe or a counterfactual sets, handed to the timeline's scenario",
+    steps: [
+      { what: "the option (ReplayProbe)", decl: "export interface ReplayProbe\\b" },
+      { what: "its readers (the run that hands the scenario what it takes, the views that set it)", readers: "\\bReplayProbe\\b|\\bprobe\\??\\.[a-z]|\\bprobe: \\{", under: ["packages/logs/src", "packages/engine/src"] },
+      { what: "the scenario field the timeline reads (TimelineScenario)", decl: "export interface TimelineScenario\\b" },
+    ],
+  },
+};
+
+/**
+ * `--record <kind>[:<field>]`'s steps with their files: `grep(pattern, words)` lists the packages files matching a
+ * git grep -E pattern (or naming a word, `words`). Unknown kinds throw with the known ones.
+ */
+export function recordPath(spec: string, grep: (pattern: string, word: boolean, under?: readonly string[]) => readonly string[]): { readonly about: string; readonly steps: readonly { readonly what: string; readonly files: readonly string[] }[]; readonly field?: { readonly name: string; readonly files: readonly string[] }; readonly files: readonly string[] } {
+  const [kind, name] = spec.split(":", 2) as [string, string | undefined];
+  const path = RECORD_PATHS[kind];
+  if (!path) throw new Error(`lead-files --record ${spec}: no record kind ${kind} (${Object.keys(RECORD_PATHS).join(", ")})`);
+  const steps = path.steps.map((s) => ({ what: s.what, files: s.test ? [s.test] : s.decl ? grep(s.decl, false) : s.readers ? grep(s.readers, false, s.under) : [] }));
+  const field = name ? { name, files: grep(name, true) } : undefined;
+  const files = [...new Set([...steps.flatMap((s) => s.files), ...(field?.files ?? [])])];
+  return { about: path.about, steps, ...(field ? { field } : {}), files };
+}
+
+/** recordPath's grep over this checkout's packages (git grep -l, -E or -w). */
+function packagesGrep(pattern: string, word: boolean, under: readonly string[] = ["packages"]): string[] {
+  const r = spawnSync("git", ["grep", "-l", word ? "-w" : "-E", word ? "-F" : "-e", pattern, "--", ...under], { cwd: ROOT, encoding: "utf8" });
+  return (r.stdout ?? "").split("\n").filter(Boolean).sort();
+}
+
 function main(argv: string[]): number {
   if (printHelp(argv, import.meta.url)) return 0;
-  const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { ref: { type: "string", default: "main" }, commits: { type: "string", default: "400" }, top: { type: "string", default: "12" }, family: { type: "string" }, split: { type: "string", multiple: true, default: [] }, functions: { type: "boolean", default: false }, command: { type: "string", multiple: true, default: [] } } });
+  const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { ref: { type: "string", default: "main" }, commits: { type: "string", default: "400" }, top: { type: "string", default: "12" }, family: { type: "string" }, split: { type: "string", multiple: true, default: [] }, functions: { type: "boolean", default: false }, command: { type: "string", multiple: true, default: [] }, record: { type: "string", multiple: true, default: [] } } });
   const split = values.split.map(parseSplit);
+  if (values.record.length) {
+    for (const spec of values.record) {
+      const r = recordPath(spec, packagesGrep);
+      process.stdout.write(`--record ${spec}: ${r.about}; the files it passes through on its way to a view:\n`);
+      for (const s of r.steps) process.stdout.write(`  ${s.what}: ${s.files.length ? s.files.join(", ") : "(none found: its declaration moved? see RECORD_PATHS)"}\n`);
+      if (r.field) process.stdout.write(`  the files naming ${r.field.name} now: ${r.field.files.length ? r.field.files.join(", ") : "none (a new field)"}\n`);
+      process.stdout.write(`For the brief (the agent building the record holds these, or each is "may touch with a note"; the view's own module beside them): ${r.files.map((f) => f.replace(/^packages\//, "")).join(", ")}\n`);
+    }
+    if (!positionals.length && !values.command.length) return 0;
+  }
   if (values.command.length) {
     const read = (f: string) => readFileSync(join(ROOT, f), "utf8");
     const pkgFiles = (pkg: string) => sourceFiles(PACKAGE_SRC[pkg] as string);

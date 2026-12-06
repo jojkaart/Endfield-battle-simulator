@@ -31,7 +31,13 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    its STATE_KEY rule, identity, smoke, team-ab and a test per reader
    are a point's work of their own (`friction.ts size` weighs it so;
    round 50, the round-48-views-and-records report point 5: an agent
-   with one such point among nine was summarized after the eighth). The agent writing the
+   with one such point among nine was summarized after the eighth). Its
+   brief lists the files the record passes through on its way to the view,
+   whole or as "may touch with a note": `node scripts/lead-files.ts
+   --record state[:<field>]` (a TimelineState field) or `--record
+   probe[:<field>]` (a ReplayProbe field) prints them (round 52, the
+   round-50-views-records report point 1: two such points were carried
+   after reading the code, their files given to nobody). The agent writing the
    backlog takes about two points fewer than the other: the paperwork
    (carry, both agents' outcomes, the summary, the journal, the roadmap,
    the final snapshots and premerge) costs about two points of its own
