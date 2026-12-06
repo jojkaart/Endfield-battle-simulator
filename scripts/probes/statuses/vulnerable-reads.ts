@@ -3,7 +3,8 @@
 // Vulnerable stacks then (rate × (1 + 0.1 n) below P2, rate × (1 + 0.2 min(n + 1, 4)) from P2, rate 0.30 at level
 // 12): the log's n against the replay's at her ultimate's landing (facts.enemy.vulnerable, unexpired). Crush and
 // Breach consume all n stacks: their levels are the check's (`zmdlogs hits --kind crush|breach`, every one plain or a
-// non-level factor at round 49), not repeated here. Never a hold-out (devFixtures).
+// non-level factor at round 49), not repeated here. Never a hold-out (devFixtures). Since round 52 the check decodes a
+// differing field rate itself: `zmdlogs hits <fixture> --json`, differences[].decoded (engine expr.ts decodeValue).
 //
 //   node scripts/probes/statuses/vulnerable-reads.ts [--all] [ids…]
 //
@@ -43,7 +44,7 @@ function countsOf(rate: number, potential: number): number[] {
 
 let fields = 0;
 let agree = 0;
-for (const { short, fx } of devFixtures(ids.length ? { ids } : { withOperators: [G] })) {
+for (const { short, fx } of devFixtures(ids.length ? { ids } : { withAllOperators: [G] })) {
   const potential = fx.team.find((b) => b.operator === G)?.potential ?? 0;
   const entries = new Map<number, number>();
   for (const h of fx.hits) for (const e of h.effects ?? []) if (e.buff === FIELD && e.source === G && e.since != null && !entries.has(e.since)) entries.set(e.since, e.value);

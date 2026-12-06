@@ -20,7 +20,7 @@ const TY = "chr_0034_typhoea";
 const only = process.argv[2];
 let shots = 0;
 let flagged = 0;
-for (const { fx, short } of devFixtures({ withOperators: ["Typhoeus"], ...(only ? { ids: only.split(",") } : {}) })) {
+for (const { fx, short } of devFixtures({ withAllOperators: ["Typhoeus"], ...(only ? { ids: only.split(",") } : {}) })) {
   const { replay } = logBuffReplay(data, fx);
   for (const m of replay.made) {
     if (m.cast.operator !== TY || !/floating_attack[1-4]$/.test(m.skillId)) continue;

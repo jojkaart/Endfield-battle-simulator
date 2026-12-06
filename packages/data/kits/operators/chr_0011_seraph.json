@@ -218,6 +218,7 @@
       "skillId": "chr_0011_seraph_normal_skill",
       "label": "Battle skill: Distributed DoS",
       "damageType": "battle",
+      "dataOverride": { "teamEnergy": "Kit right (round 52 marks it, no value change): the part sits in buff_chr_0011_seraph_spawnball's first tick (created at 7, 1 s interval), and its CreateBuffAction has finishWithNextSkillIfNotInherited: her next skill before 37 ends the buff and the grant with it, as a cut of the cast does." },
       "teamEnergy": [{ "frame": 37, "ratio": 1 }],
       "hits": [],
       "note": "No damage: summons the Auxiliary Crystal at frame 37 (trigger crystal_out) with the team energy (buff_common_obtain_ultimate_sp in the same spawnball tick; cut with the cast before 37). Frame 6's SP (if buff_chr_0011_seraph_talent_1_atb) is unreachable: no talent attaches that buff."

@@ -157,7 +157,11 @@ own timeline slower (Pogranichnik's harasses, frame 9 → 18), and the
 freezes below are controls.
 **Hit-stops** (round 34; TriggerAction `timeDilation`, clock.ts
 `dilateClocks`): a kit names the BuffData buff a hit creates and on whom
-(`self` or `target`); the loader reads its one TimeDilationAction's curve
+(`self` or `target`), or (round 52) a SkillData skill's own dilation by
+its timeline action's frame (`skill`, `frame`: kits.ts skillDilationOf,
+targetSource 1 and 4 the owner, a curve the compiler doesn't know only
+with the kit's own `scale`; `gamedata dilations --targeted` prints each
+skill dilation's frame; no kit uses it yet); the loader reads its one TimeDilationAction's curve
 (sampled mid-frame as a slow-down's) and its effectTargets (targetSource
 4 the holder, 1 the source, 0 the context's target), and the engine
 holds each clock it names by the frames the curve takes (Σ 1 − scale),
@@ -397,8 +401,17 @@ from, for the log replay's views: SP's and energy's grants by source
 (spGained, energyGained), and each setting of a ready frame
 (TimelineState.readySets, ReadySet: a cast, its cooldown group's cast, a
 trigger's `cooldown` action, a combo rate's rebase, a level script's reset;
-resources.ts readySettings writes it, round 48), and a combo window's
-opening trigger (comboWindow `by`); planning's STATE_KEY leaves them out.
+resources.ts readySettings writes it, round 48), a combo window's
+opening trigger (comboWindow `by`), and in a replayed fight each combo
+window event (TimelineState.windowEvents, WindowEvent: opened, refreshed,
+replaced, kept shut by the cooldown, pressed, used, the log replay's forced
+and ahead windows, closed with its buff, reset by a revival; state.ts
+withWindowEvent, round 52), which packages/logs windowhistory.ts assembles
+into each window's stretches (BuffReplay.windowHistory) for the views,
+and the refusals of the kit triggers a probe watches
+(TimelineScenario.watchTriggers, TriggerRefusal: an event its `on` matched
+that its `by`, cooldown, count, per-cast limit, `if` or chance refused;
+`zmdlogs followups`' LOGONLY lines); planning's STATE_KEY leaves them out.
 
 State is **plain data** (flat records and arrays, no object graph), so a
 simulation can be forked by copying: search can simulate a shared opening

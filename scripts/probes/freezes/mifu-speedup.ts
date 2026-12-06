@@ -14,7 +14,7 @@ if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
 const mangles: number[] = [];
-for (const { short, fx } of devFixtures({ withOperators: ["Mi Fu"] })) {
+for (const { short, fx } of devFixtures({ withAllOperators: ["Mi Fu"] })) {
   if (fx.hits.some((h) => h.target)) continue;
   const placement = placeHits(data, fx);
   const stops = replayTimeStops(data, fx, placement);

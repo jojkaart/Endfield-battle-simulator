@@ -7,14 +7,16 @@
 // cooldown's end. A press with an older icon up is against `queue`, one with a newer icon up against `stack`. For each
 // older icon: pressed later from its window with no refresh between (the icon was there all along), pressed later
 // after a refresh, or never pressed. Also each second press from a window a press already ran in (combo-window-press
-// `kept`). Rossi's sequence windows and other own-skill windows are their operator's.
+// `kept`). Rossi's sequence windows and other own-skill windows are their operator's. The windows are the replay's
+// window history (BuffReplay.windowHistory: the engine's own record of each stretch's openings, refreshes, presses
+// and end; round 52, the round-51-combo-queue report point 3: this probe matched window traces to presses by hand).
 // Run: node scripts/probes/timing/combo-order.ts [--first] [--list] [--assume <id>=<reading>…] [ids…]
 //   (--list: each out-of-order press and each press again from a pressed window; --assume: the replays' readings)
 // Every development log: node scripts/with-lock.ts --name combo-order --kind single node scripts/probes/timing/combo-order.ts
 // The hold-outs aren't read.
 import { loadGameData } from "@efsim/data";
-import { devFixtures, fixtureData, logBuffReplay } from "@efsim/logs";
-import { secondsOf } from "@efsim/engine";
+import { devFixtures, fixtureData, logBuffReplay, type WindowStretchRecord } from "@efsim/logs";
+import { secondsOf, windowKey } from "@efsim/engine";
 import { printHelp } from "../../usage.ts";
 
 if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
@@ -27,12 +29,11 @@ const ids = args.filter((a, i) => !a.startsWith("--") && args[i - 1] !== "--assu
 const data = loadGameData();
 const s = (f: number) => secondsOf(f).toFixed(2);
 
-/** A window as the traces show it: its latest opening, end, its stretch's first opening, whether a press ran in it. */
+/** A window at a press: its latest opening at or before it, its stretch's first opening, and its stretch. */
 interface Win {
   from: number;
-  until: number;
   stretch: number;
-  pressed: boolean;
+  record: WindowStretchRecord;
 }
 const tally: Record<string, number> = {};
 const bump = (k: string) => (tally[k] = (tally[k] ?? 0) + 1);
@@ -42,43 +43,30 @@ for (const { short, fx } of devFixtures(ids.length ? { ids } : {})) {
   const d = fixtureData(data, fx);
   const ops = fx.team.map((b) => b.operator);
   const name = (op: string) => d.operators[op]?.name ?? op;
-  const { replay } = logBuffReplay(d, fx, { trace: ops.map((o) => `window:${o}`), ...(Object.keys(assume).length ? { assume } : {}) });
+  const { replay } = logBuffReplay(d, fx, Object.keys(assume).length ? { assume } : {});
+  const ctx = replay.context?.();
+  const history = replay.windowHistory ?? [];
+  if (!ctx) continue;
   const presses = replay.made.filter((m) => m.window !== undefined && !m.cast.unlogged);
   const opOf = (k: string) => k.split(">")[0] as string;
   const combos = new Map(ops.map((op) => [op, (d.kits.operators[op]?.skills ?? []).filter((x) => x.kind === "combo").map((x) => x.skillId)]));
-  const ready = new Map<string, number>();
-  const readyOf = (op: string) => Math.min(...(combos.get(op) ?? []).map((id) => ready.get(id) ?? 0));
-  const pressAt = new Map<string, typeof presses>();
-  for (const m of presses) pressAt.set(`${m.cast.operator}@${m.frame}`, [...(pressAt.get(`${m.cast.operator}@${m.frame}`) ?? []), m]);
-  const wins = new Map<string, Win>();
-  // Per window stretch (`key|first opening`): its presses and refreshes, as the traces go.
-  const stretchPresses = new Map<string, number[]>();
-  const stretchRefreshes = new Map<string, number[]>();
+  // A stretch open at a frame (a forced window, the log replay's for a shut press, is none) and no press in it before then.
+  const openAt = (w: WindowStretchRecord, f: number) => w.first.kind !== "forced" && w.first.frame <= f && w.end.frame >= f && !(w.end.how === "used" && w.end.frame === f && w.presses.at(-1)?.frame !== f);
+  const pressedBefore = (w: WindowStretchRecord, f: number) => w.presses.some((p) => p.frame < f);
+  const winAt = (w: WindowStretchRecord, f: number): Win => ({ from: [w.first, ...w.refreshes].filter((e) => e.frame <= f).at(-1)?.frame ?? w.first.frame, stretch: w.first.frame, record: w });
   const seen: { m: (typeof presses)[number]; others: [string, Win & { ready: number }][]; own: (Win & { ready: number }) | null; again: boolean }[] = [];
-  for (const x of replay.windowTraces) {
-    const op = opOf(x.key);
-    const pressStep = !!(x.to?.pressed && !x.from?.pressed) || (x.ready ?? []).some((r) => (combos.get(op) ?? []).includes(r.skillId) && r.to > x.frame);
-    const m = pressStep ? pressAt.get(`${op}@${x.frame}`)?.shift() : undefined;
-    if (m) {
-      const cur = wins.get(x.key);
-      const open = cur && cur.until >= x.frame ? cur : undefined;
-      const others = [...wins].filter(([k, w]) => opOf(k) !== op && w.until >= x.frame && !w.pressed).map(([k, w]): [string, Win & { ready: number }] => [k, { ...w, ready: readyOf(opOf(k)) }]).filter(([, w]) => w.ready <= x.frame);
-      seen.push({ m, others, own: open && !open.pressed ? { ...open, ready: readyOf(op) } : null, again: !!open?.pressed });
-    }
-    for (const r of x.ready ?? []) ready.set(r.skillId, r.to);
-    const prev = wins.get(x.key);
-    if (x.to) {
-      if (!x.from || x.from.from !== x.to.from) {
-        const fresh = !prev || prev.until < x.to.from || prev.pressed;
-        if (fresh && !(m && prev && prev.until >= x.frame)) wins.set(x.key, { from: x.to.from, until: x.to.until, stretch: x.to.from, pressed: !!x.to.pressed });
-        else if (prev) {
-          wins.set(x.key, { ...prev, from: x.to.from, until: x.to.until, pressed: !!x.to.pressed });
-          stretchRefreshes.set(`${x.key}|${prev.stretch}`, [...(stretchRefreshes.get(`${x.key}|${prev.stretch}`) ?? []), x.to.from]);
-        }
-      } else if (prev) wins.set(x.key, { ...prev, until: x.to.until, pressed: !!x.to.pressed });
-      const w = wins.get(x.key);
-      if (m && w) stretchPresses.set(`${x.key}|${w.stretch}`, [...(stretchPresses.get(`${x.key}|${w.stretch}`) ?? []), x.frame]);
-    } else if (x.from) wins.delete(x.key);
+  for (const m of presses) {
+    const op = m.cast.operator;
+    const before = replay.stateAt(m.frame - 1);
+    const readyOf = (o: string) => Math.min(...(combos.get(o) ?? []).map((id) => before?.readyAt[id] ?? 0));
+    const key = windowKey(ctx, op, m.skillId);
+    const mine = history.find((w) => w.key === key && openAt(w, m.frame));
+    const again = !!mine && pressedBefore(mine, m.frame);
+    const others = history
+      .filter((w) => opOf(w.key) !== op && openAt(w, m.frame) && w.end.frame > m.frame - 1 && !pressedBefore(w, m.frame) && w.first.frame < m.frame)
+      .map((w): [string, Win & { ready: number }] => [w.key, { ...winAt(w, m.frame - 1), ready: readyOf(opOf(w.key)) }])
+      .filter(([, w]) => w.ready <= m.frame);
+    seen.push({ m, others, own: mine && !again && m.window !== null ? { ...winAt(mine, m.frame - 1), ready: readyOf(op) } : null, again });
   }
   for (const { m, others, own, again } of seen) {
     bump("presses");
@@ -100,8 +88,8 @@ for (const { short, fx } of devFixtures(ids.length ? { ids } : {})) {
     if (newer.length) bump("with a newer icon up (against stack)");
     if (!older.length && !newer.length) bump("ties only");
     const fates = older.map(([k, w]) => {
-      const later = (stretchPresses.get(`${k}|${w.stretch}`) ?? []).filter((f) => f >= m.frame)[0];
-      const between = later === undefined ? [] : (stretchRefreshes.get(`${k}|${w.stretch}`) ?? []).filter((f) => f > m.frame && f <= later);
+      const later = w.record.presses.map((p) => p.frame).filter((f) => f >= m.frame)[0];
+      const between = later === undefined ? [] : w.record.refreshes.map((e) => e.frame).filter((f) => f > m.frame && f <= later);
       const fate = later === undefined ? "never pressed" : between.length ? "pressed later after a refresh" : "pressed later, no refresh between";
       return { k, w, later, fate };
     });

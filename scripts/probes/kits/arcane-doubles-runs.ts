@@ -12,7 +12,7 @@ const data = loadGameData();
 const ARC = "chr_0032_lizhiyan";
 const SI = "chr_0036_jsspsi";
 const only = process.argv[2];
-for (const { short, fx } of devFixtures({ withOperators: [ARC] })) {
+for (const { short, fx } of devFixtures({ withAllOperators: [ARC] })) {
   if (only && !short.startsWith(only)) continue;
   const hits = [...fx.hits].sort((a, b) => a.t - b.t);
   const ultTimes = new Set(hits.filter((h) => h.operator === ARC && /ultimate_skill/.test(h.event)).map((h) => h.t));

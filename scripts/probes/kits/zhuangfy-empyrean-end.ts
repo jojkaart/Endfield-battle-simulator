@@ -19,7 +19,7 @@ const op = operatorId(data, "Zhuang Fangyi");
 const ULT = `${op}_ultimate_skill`;
 const STOP_MS = (78 * 1000) / 30;
 
-for (const { short, fx } of devFixtures({ withOperators: [op] })) {
+for (const { short, fx } of devFixtures({ withAllOperators: [op] })) {
   const events = (fx.casts ?? []).filter((c) => c.operator === op && c.skill === ULT).map((c) => c.t);
   const mine = fx.hits.filter((h) => h.operator === op).sort((a, b) => a.t - b.t);
   let prev: number | undefined;

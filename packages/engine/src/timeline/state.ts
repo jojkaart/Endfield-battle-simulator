@@ -152,6 +152,11 @@ export interface TimelineScenario {
    */
   readonly orderAt?: Readonly<Record<number, readonly string[]>>;
   /**
+   * Kit triggers whose refusals the run records (TimelineState.triggerRefusals): `owner:id`, or `owner:*` for every one
+   * of an operator's (the log check's replay only, a probe's: packages/logs ReplayProbe.refusals). Absent: none.
+   */
+  readonly watchTriggers?: readonly string[];
+  /**
    * The fight's stage's own team-SP settings (GameData.stageSp; the log check's replay sets them from the fixture's
    * stage, packages/logs fixtureStageSp): its start, Max SP and regeneration and grant scales, in place of the ordinary
    * rules' (rules.ts SP). Absent: an ordinary stage, as every simulated fight.
@@ -171,6 +176,16 @@ export interface LandingTarget {
 /** The scenario with a fight `seconds` long (whole frames at FPS, rounded): the one way to set a length in seconds. */
 export function withSeconds<S extends TimelineScenario>(scenario: S, seconds: number): S {
   return { ...scenario, durationFrames: framesOf(seconds) };
+}
+
+/** The state with a combo window event recorded (TimelineState.windowEvents), in a replayed fight only (TimelineContext.replayed). */
+export function withWindowEvent(ctx: { readonly replayed?: boolean }, st: TimelineState, ev: WindowEvent): TimelineState {
+  return ctx.replayed ? { ...st, windowEvents: [...(st.windowEvents ?? []), ev] } : st;
+}
+
+/** A window as a WindowEvent's `before` keeps it (its start, its end now, whether a press ran in it), to spread into one; none: nothing. */
+export function windowBefore(w: TimelineState["comboWindow"][string] | undefined): Pick<WindowEvent, "before"> {
+  return w ? { before: { from: w.from, until: w.until, ...(w.pressed ? { pressed: true as const } : {}) } } : {};
 }
 
 /**
@@ -536,6 +551,67 @@ export interface ReadySet {
 }
 
 /**
+ * One event in a combo window's history (TimelineState.windowEvents; round 52, the backlog-after-round-50 point 2: the
+ * views diffed window states to guess what happened, and a new state field broke the guess). `kind`:
+ *   - `opened`: an openCombo opened it, no window open before (none, run out, its buff ended);
+ *   - `refreshed`: an openCombo moved an open window's start, its count kept (the largest, combo-window-count);
+ *   - `replaced`: an openCombo replaced an open window rather than merge with it: one a press ran in (combo-window-press
+ *     `kept`), or one the cooldown kept that the combo was ready since (actions.ts openCombo);
+ *   - `shut`: the event an openCombo saw while the combo's cooldown kept the window shut (combo-window-cooldown `shut`);
+ *   - `pressed`: a press ran in it and left it open to its end (combo-window-press `kept`);
+ *   - `used`: a press took it away (`used`);
+ *   - `forced`: a logged press found it shut, and the log replay opened one counting 1 for it (drivers.ts replayCast);
+ *   - `closed`: its buff ended (whileBuff); `reset`: a level's revival cleared it (resources.ts levelRevivalAnswer);
+ *   - `ahead`: the log replay took for a press the window an opener logged inside the combo's own slow-down opened
+ *     (packages/logs replayrun.ts openerAhead: its `before`, the shut or pressed window it replaced).
+ */
+export interface WindowEvent {
+  readonly frame: number;
+  /** The window's key (timing.ts windowKey: the operator, or `operator>skillId` for a window of its own skills). */
+  readonly key: string;
+  readonly kind: "opened" | "refreshed" | "replaced" | "shut" | "pressed" | "used" | "forced" | "closed" | "reset" | "ahead";
+  /**
+   * The window after it (opened, refreshed, replaced, pressed, forced, ahead): its end then and count. Later stops move
+   * the end, the press's own cast's among them (a `pressed` event's: the state after its step has it).
+   */
+  readonly until?: number;
+  readonly count?: number;
+  /** The buff it lasts while (opened, refreshed, replaced: TimelineState.comboWindow `whileBuff`). */
+  readonly whileBuff?: string;
+  /** The kit trigger whose openCombo made it (opened, refreshed, replaced, shut). */
+  readonly by?: string;
+  /** What the event was (windowSourceOf; opened, refreshed, replaced, shut), where it has an element. */
+  readonly source?: EventSource;
+  /**
+   * The window there was before it, where one was: its start, its end as of this frame (the stops since it opened
+   * included) and whether a press ran in it. A window's last end is the next event's `before`, or the fight's last state's.
+   */
+  readonly before?: { readonly from: number; readonly until: number; readonly pressed?: true };
+  /** pressed, used, forced: the combo pressed and its cast's index in TimelineState.casts. */
+  readonly skillId?: string;
+  readonly cast?: number;
+  /** shut: the frame the cooldown had the window's combos ready from. */
+  readonly ready?: number;
+}
+
+/**
+ * A watched kit trigger's event that it didn't fire on (TimelineState.triggerRefusals; round 52, the
+ * backlog-after-round-50 point 3: Arcane's log-only lasers took 40 minutes to trace to `by: controlled`): the event
+ * matched its `on`, and `reason` refused it: `by` (its cause: whose event, the controlled operator), `cooldown` (its
+ * ready frame in `detail`), `count` (maxCount reached), `perCast` (maxPerCast reached for the event's cast), `if` (its
+ * condition: the first leaf that failed in `detail`), `chance` (the roll missed).
+ */
+export interface TriggerRefusal {
+  readonly frame: number;
+  readonly owner: string;
+  readonly trigger: string;
+  /** The event (actions.ts firingLabel: `hit <operator> <skillId>`, `status <operator> <status>`, …). */
+  readonly event: string;
+  readonly reason: "by" | "cooldown" | "count" | "perCast" | "if" | "chance";
+  readonly detail: string;
+}
+
+/**
  * The whole simulation state: plain data, cheap to copy for branching. A new field needs its rule in
  * planning/search.ts STATE_KEY (KeyRule: `true`, all of it counts; a string, why none of it does; a function, the part
  * that counts), which decides whether the rotation search may merge two states that differ in it
@@ -621,6 +697,14 @@ export interface TimelineState {
    * EntityBB_consumed_type: Arcane's touch, in-game test 33).
    */
   readonly comboTrigger: Readonly<Record<string, { readonly source: EventSource; readonly frame: number }>>;
+  /**
+   * A replayed fight's combo window events so far, in order (WindowEvent; TimelineContext.replayed only, absent in a
+   * simulation): each window's openings, refreshes, presses and ends, for the log replay's views (packages/logs
+   * windowhistory.ts). A statistic, as rolls: nothing in the fight reads it.
+   */
+  readonly windowEvents?: readonly WindowEvent[];
+  /** The watched triggers' refusals so far, in order (TimelineScenario.watchTriggers; TriggerRefusal). A statistic, as rolls. */
+  readonly triggerRefusals?: readonly TriggerRefusal[];
   /**
    * After a spend: SP.pauseAfterSpendFrames on. Under engine assumption `sp-regen` `pause` the frame until which SP
    * doesn't regenerate; under `ticks` (spTick set) the frame of the first regeneration tick after the spend, the

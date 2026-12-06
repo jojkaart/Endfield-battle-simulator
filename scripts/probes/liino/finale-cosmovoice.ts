@@ -24,7 +24,7 @@ const data = loadGameData();
 const L = "chr_0035_liino";
 const s = (ms: number) => (ms / 1000).toFixed(3);
 const lists = (h: { readonly effects?: readonly { readonly buff: string; readonly source?: string | null }[] }) => h.effects?.some((e) => /enhance_pulse/.test(e.buff) && e.source === L) ?? false;
-for (const { short, fx } of devFixtures({ withOperators: [L] })) {
+for (const { short, fx } of devFixtures({ withAllOperators: [L] })) {
   const finales = fx.hits.filter((h) => h.operator === L && h.event === `${L}_ultimate_skill_soundwave_02_projhit`);
   if (!finales.length) continue;
   const { replay } = logBuffReplay(data, fx);

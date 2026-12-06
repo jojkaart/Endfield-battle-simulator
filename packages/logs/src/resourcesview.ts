@@ -44,6 +44,8 @@ export interface ResourceRecord {
    * record kept before round 48.
    */
   readonly spCappedBeforeTopUp?: boolean;
+  /** The casts made before the log began (BuffReplay.beforeLog): SP and energy not kept. Absent before round 52. */
+  readonly preFight?: readonly { readonly operator: string; readonly skillId: string; readonly start: number }[];
 }
 
 /**
@@ -105,6 +107,7 @@ export function resourceRecord(data: GameData, log: string, fx: LogFixture, opts
     energySkips: replay.skipped.filter((s) => /ultimate energy/.test(s.why)).map((s) => ({ frame: s.frame, operator: s.cast.operator, why: s.why })),
     forced: replay.castFlags.filter((x) => x.kind === "forced").map((x) => ({ frame: x.frame, operator: x.cast.operator, skillId: x.skillId, why: x.why })),
     placements: ultimatePlacements(data, fx, replay),
+    ...(replay.beforeLog?.length ? { preFight: replay.beforeLog } : {}),
     ...(replay.spTopUps.length ? { spCappedBeforeTopUp: (replay.stateAt(Math.max(0, Math.min(...replay.spTopUps.map((x) => x.frame)) - 1))?.spOverflow ?? 0) > 0 } : {}),
   };
 }
@@ -283,9 +286,15 @@ export function resourcesView(data: GameData, records: readonly ResourceRecord[]
       const p = records.find((r) => r.log === u.log)?.placements?.find((x) => x.frame === u.frame && x.operator === u.operator);
       return p ? `; ${placementWords(p)}` : "";
     };
-    for (const u of shortOnes.slice(0, top)) out.push(`  ${u.log} ${secondsOf(u.frame).toFixed(2).padStart(7)} s  ${name(u.operator)} ${shortSkill(u.skillId)}${laterUltimate(u) ? "" : u.beforeHits ? " (before the first hit)" : " (first)"}: ${u.energy.toFixed(1)} of ${u.cost}, gained ${u.gained.toFixed(1)} (${Object.entries(u.sources).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(", ") || "nothing"})${placed(u)}`);
+    // The energy a block kept out since its previous ultimate (UltimateEnergy.blocked; round 52, the round-51-energy report point 2).
+    const blockedText = (u: (typeof shortOnes)[number]) => (u.blocked && Object.keys(u.blocked).length ? `, blocked ${Object.entries(u.blocked).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(", ")}` : "");
+    for (const u of shortOnes.slice(0, top)) out.push(`  ${u.log} ${secondsOf(u.frame).toFixed(2).padStart(7)} s  ${name(u.operator)} ${shortSkill(u.skillId)}${laterUltimate(u) ? "" : u.beforeHits ? " (before the first hit)" : " (first)"}: ${u.energy.toFixed(1)} of ${u.cost}, gained ${u.gained.toFixed(1)} (${Object.entries(u.sources).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(", ") || "nothing"})${blockedText(u)}${placed(u)}`);
     if (shortOnes.length > top) out.push(`  … ${shortOnes.length - top} more (--top n)`);
   }
+
+  // A press before the log (round 52, the round-51-energy report point 2: e30b's and 25db's first-ultimate shorts).
+  const preFight = records.flatMap((r) => (r.preFight ?? []).filter((c) => mine(c.operator)).map((c) => ({ ...c, log: r.log })));
+  for (const c of preFight) out.push(`pre-fight press: ${c.log} ${name(c.operator)} ${shortSkill(c.skillId)} at ${(c.start / 1000).toFixed(2)} s, SP and energy not kept (replayrun.ts withCastBeforeLog)`);
 
   // Other gates.
   const skips = records.flatMap((r) => r.energySkips.filter((s) => mine(s.operator)).map((s) => ({ ...s, log: r.log })));

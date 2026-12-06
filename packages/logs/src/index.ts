@@ -97,5 +97,6 @@ export * from "./measuredrecords.ts";
 
 export * from "./eventsview.ts";
 export * from "./windowsview.ts";
+export * from "./windowhistory.ts";
 export * from "./lostfacts.ts";
 export * from "./passesview.ts";

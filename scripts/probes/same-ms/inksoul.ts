@@ -16,7 +16,7 @@ const ids = idsAt >= 0 ? (args[idsAt + 1] ?? "").split(",") : undefined;
 const data = loadGameData();
 const name = (op: string) => data.operators[op]?.name ?? op;
 const SI = "chr_0036_jsspsi";
-for (const { short, fx } of devFixtures({ withOperators: ["Si"], ...(ids ? { ids } : {}) })) {
+for (const { short, fx } of devFixtures({ withAllOperators: ["Si"], ...(ids ? { ids } : {}) })) {
   const { replay } = logBuffReplay(data, fx);
   const team = teamPanels(data, fx);
   const b = fx.team.find((x) => x.operator === SI);

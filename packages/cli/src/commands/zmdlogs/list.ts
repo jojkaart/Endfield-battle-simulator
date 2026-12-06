@@ -10,8 +10,8 @@ import { subcommand } from "./subcommand.ts";
  * tree's code, else HEAD's, else main's), cheapest first, "?" where none keeps it; `maxSeconds`: only the logs kept
  * at most that (a unit test's fixture). Round 50, the round-48-views-and-records report point 3.
  */
-export function costsView(opts: { readonly withOperators?: readonly string[]; readonly dirs?: readonly LogDir[]; readonly maxSeconds?: number } = {}): string {
-  const fixtures = devFixtures({ ...(opts.dirs ? { dirs: opts.dirs } : {}), ...(opts.withOperators?.length ? { withOperators: opts.withOperators } : {}) });
+export function costsView(opts: { readonly withAllOperators?: readonly string[]; readonly dirs?: readonly LogDir[]; readonly maxSeconds?: number } = {}): string {
+  const fixtures = devFixtures({ ...(opts.dirs ? { dirs: opts.dirs } : {}), ...(opts.withAllOperators?.length ? { withAllOperators: opts.withAllOperators } : {}) });
   const kept = keptReplaySeconds(fixtures.map((f) => f.file));
   const rows = fixtures
     .map((f) => ({ f, c: kept.get(f.file) }))
@@ -42,8 +42,8 @@ const list = subcommand({
     const dirs = logDirs(values.dir);
     const max = values["max-seconds"] === undefined ? undefined : Number(values["max-seconds"]);
     if (max !== undefined && !(max > 0)) throw new Error("--max-seconds takes a number of seconds above 0");
-    if (values.costs || max !== undefined) return costsView({ withOperators: values.with, ...(dirs ? { dirs } : {}), ...(max !== undefined ? { maxSeconds: max } : {}) });
-    return formatLogList(data(), { withOperators: values.with, ...(dirs ? { dirs } : {}), json: values.json, ids: values.ids });
+    if (values.costs || max !== undefined) return costsView({ withAllOperators: values.with, ...(dirs ? { dirs } : {}), ...(max !== undefined ? { maxSeconds: max } : {}) });
+    return formatLogList(data(), { withAllOperators: values.with, ...(dirs ? { dirs } : {}), json: values.json, ids: values.ids });
   },
 });
 

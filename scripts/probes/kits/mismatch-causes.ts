@@ -88,7 +88,7 @@ function listingStep(r: Rec, base: number | null): string | null {
 
 for (const name of args) {
   const op = /^chr_\d+_/.test(name) ? name : operatorId(data, name);
-  const fights = devFixtures({ withOperators: [op] });
+  const fights = devFixtures({ withAllOperators: [op] });
   const byCause = new Map<string, number>();
   const byFight = new Map<string, { hits: number; mismatch: number; causes: Map<Cause, number> }>();
   const noneByEvent = new Map<string, Map<string, number[]>>();

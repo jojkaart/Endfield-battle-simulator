@@ -1,10 +1,12 @@
 // A hit-stop (TriggerAction timeDilation, timeline/clock.ts dilateClocks): a TimeDilationAction on the hitter's own
 // time and its target's holds both clocks by the frames it takes. Shown on Laevatain's attack 1 with a hand-made
 // hit-stop of 10 frames at ×0.2 (8 held), and on Typhoeus's kit (her 5th arrow's, from its BuffData: round 34).
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { advance, apply, createContext, init, replayCast, activeAt, FPS, type Build, type GameData, type KitHit, type KitTrigger, type OperatorKit, type RotationAction, type TimelineState } from "@efsim/engine";
-import { loadGameData } from "@efsim/data";
+import { loadGameData, withKitFiles } from "@efsim/data";
 
 const data = loadGameData();
 const build = JSON.parse(readFileSync(new URL("../examples/laevatain-forgeborn.json", import.meta.url), "utf8")) as Build;
@@ -107,5 +109,38 @@ describe("Typhoeus's 5th arrow's hit-stop from its BuffData (round 34)", () => {
     const off = shots(false);
     expect(hovering(advance(off.ctx, off.st, off.fifth + 14))).toBe(true);
     expect(hovering(advance(off.ctx, off.st, off.fifth + 16))).toBe(false);
+  });
+});
+
+describe("a timeDilation action naming a skill's own SkillData dilation (kits.ts skillDilationOf; round 52, the round-51-holds report point 2)", () => {
+  const A = "chr_0012_avywen";
+  /** Avywenna's kit with one trigger on her ultimate's hits doing `action`: the loaded action, or the loader's refusal. */
+  const load = (action: Record<string, unknown>): Extract<KitTrigger["do"][number], { kind: "timeDilation" }> => {
+    const dir = mkdtempSync(join(tmpdir(), "skill-dilation-"));
+    try {
+      const kit = JSON.parse(readFileSync(new URL(`../packages/data/kits/operators/${A}.json`, import.meta.url), "utf8")) as { triggers: unknown[] };
+      kit.triggers.push({ id: "test_skill_hitstop", on: { event: "hit", skills: [`${A}_ultimate_skill`], reaction: false }, by: "self", do: [{ kind: "timeDilation", ...action }] });
+      writeFileSync(join(dir, `${A}.json`), JSON.stringify(kit));
+      const t = withKitFiles(data, [join(dir, `${A}.json`)]).kits.operators[A]?.triggers.find((x) => x.id === "test_skill_hitstop");
+      return t?.do[0] as Extract<KitTrigger["do"][number], { kind: "timeDilation" }>;
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  it("reads a known curve and its targets (the combo's lance reach: 6 frames, 4.5 held, on her)", () => {
+    const a = load({ skill: `${A}_combo_skill_lance_back_reach`, frame: 0 });
+    expect(a.scales).toHaveLength(6);
+    expect(a.scales.reduce((x, s) => x + 1 - s, 0)).toBeCloseTo(4.5, 0);
+    expect([a.operator, a.target]).toEqual([true, false]);
+  });
+
+  it("takes an unknown named curve only with the kit's own scale (the EX lance recall's interrupt_weakness: 12 frames on her and her target)", () => {
+    expect(() => load({ skill: `${A}_ultimate_skill_lance_back`, frame: 0 })).toThrow(/no known curve \(the named curve interrupt_weakness\): give `scale` \(its time scale over its 12 frames\)/);
+    const a = load({ skill: `${A}_ultimate_skill_lance_back`, frame: 0, scale: 0.25 });
+    expect(a.scales).toEqual(Array.from({ length: 12 }, () => 0.25));
+    expect([a.operator, a.target]).toEqual([true, true]);
+    expect(() => load({ skill: `${A}_combo_skill_lance_back_reach`, frame: 0, scale: 0.25 })).toThrow(/has a known curve .*drop `scale`/);
+    expect(() => load({ skill: `${A}_ultimate_skill_lance_back`, frame: 5, scale: 0.25 })).toThrow(/no targeted TimeDilationAction at frame 5 \(its frames: 0\)/);
   });
 });

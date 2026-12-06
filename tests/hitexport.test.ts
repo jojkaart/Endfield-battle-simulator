@@ -179,7 +179,7 @@ describe("fixture arguments", () => {
     expect(all.every((d) => !d.file.includes("/holdout/") && (d.dir === "verified" || d.dir === "pending"))).toBe(true);
     expect(all.find((d) => d.short === "0eef")?.fx.id).toBe(fx.id);
     const op = fx.team[0]?.operator as string;
-    expect(devFixtures({ withOperators: [op] }).every((d) => d.fx.team.some((b) => b.operator === op))).toBe(true);
+    expect(devFixtures({ withAllOperators: [op] }).every((d) => d.fx.team.some((b) => b.operator === op))).toBe(true);
     expect(devFixtures({ ids: ["0eef"] }).map((d) => d.id)).toEqual([fx.id]);
   });
 });

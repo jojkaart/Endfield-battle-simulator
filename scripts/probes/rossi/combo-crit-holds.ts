@@ -40,7 +40,7 @@ function world(stops: readonly Stop[], from: number, to: number): number {
 const ids = process.argv.slice(2);
 const bad: Record<string, number> = { A: 0, B: 0, C: 0 };
 let windows = 0;
-for (const { short, fx } of devFixtures({ withOperators: [ROSSI], ...(ids.length ? { ids } : {}) })) {
+for (const { short, fx } of devFixtures({ withAllOperators: [ROSSI], ...(ids.length ? { ids } : {}) })) {
   const r = logBuffReplay(data, fx, { trace: [KEY] }).replay;
   const starts = [...new Set(r.traces.filter((t) => t.buff === KEY).map((t) => t.appliedAt))].sort((a, b) => a - b);
   const hits = (await hitsOf(() => data, short)).filter((x) => x.operator === ROSSI && x.crit !== false && x.replayCrit === true && x.predicted && x.landing);

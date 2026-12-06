@@ -3,7 +3,7 @@
 // none inside a span where nothing holds (the enemy Staggered), and the world holds a frame at a time.
 import { describe, expect, it } from "vitest";
 import { holdWorld, FPS, rampElapsed, statusModifiers, type TimelineState } from "@efsim/engine";
-import { breakHoldStarts, breakStops, comboHoldSpans, gapsWithin, holdPins, notAClock, notAClockWords, pausedBound, placeHolds, rampBounds, refreshedIn, sharedTimerClock, statusBounds, statusLanes, tickBounds, withoutGaps, type ClockWhy, type HoldBound, type RampStep } from "@efsim/logs";
+import { breakHoldStarts, breakStops, comboHoldSpans, droppedConflictText, gapsWithin, holdPins, notAClock, notAClockWords, pausedBound, placeHolds, rampBounds, refreshedIn, sharedTimerClock, statusBounds, statusLanes, tickBounds, withoutGaps, type ClockWhy, type HoldBound, type RampStep } from "@efsim/logs";
 
 const run = (a: number, b: number, min: number, max = Infinity, tag = `run ${a}→${b}`): HoldBound => ({ a, b, min, max, kind: "run", tag, ex: (Number.isFinite(min) ? min : max) / 1000 });
 
@@ -84,6 +84,16 @@ describe("placeHolds", () => {
     expect(p.total).toBeCloseTo(100, 6);
     // What it conflicted with: the cap (remaining-leads report point 1).
     expect(p.conflicts[0]?.map((b) => b.tag)).toEqual(["cap"]);
+    expect(p.conflictStills).toEqual([[]]);
+  });
+
+  it("names the still span a dropped bound's cycle crossed (round 52, the round-51-holds report point 1: 9847's ramp bounds in a Stagger)", () => {
+    // A 0.3 s ask over 6–12 s, all inside a Stagger at 5–12 s: no bound conflicts with it, P's flatness does.
+    const p = placeHolds([run(6000, 12000, 300, 400, "ask")], { end: 12000, still: [[5000, 12000]] });
+    expect(p.dropped.map((b) => b.tag)).toEqual(["ask"]);
+    expect(p.conflicts).toEqual([[]]);
+    expect(p.conflictStills).toEqual([[[5000, 12000]]]);
+    expect(droppedConflictText(p, p.dropped[0] as HoldBound)).toBe("still 5.00–12.00 s (the Stagger, stagger-holds)");
   });
 
   it("names the bounds that hold each node's earliest and latest placement (holdPins)", () => {

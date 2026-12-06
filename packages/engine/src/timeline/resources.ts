@@ -10,7 +10,7 @@ import { type EvalContext, test, type ValueExpr, valueKeys } from "../expr.ts";
 import { activeAt, type ActiveBuff, type AttrFilters, buffAttr, reaches } from "../buffs.ts";
 import { clampAttr, skillLevel } from "../stats.ts";
 import { FPS } from "../units.ts";
-import type { ReadySet, TimelineContext, TimelineState } from "./state.ts";
+import { type ReadySet, type TimelineContext, type TimelineState, windowBefore, withWindowEvent } from "./state.ts";
 import { SP } from "./rules.ts";
 import { attrTotal, enemyAttr, maxPoise, panelAt, skillCosts, skillGroup } from "./context.ts";
 import { engineReading } from "../assumptions.ts";
@@ -309,6 +309,7 @@ export function levelRevivalAnswer(ctx: TimelineContext, st: TimelineState, fram
       out = { ...out, ...readySettings(out, readyAt, op, frame, () => "revival") };
     }
     const teamWindow = (k: string) => operators.some((op) => k === op || k.startsWith(`${op}>`));
+    for (const [k, w] of Object.entries(out.comboWindow)) if (teamWindow(k)) out = withWindowEvent(ctx, out, { frame, key: k, kind: "reset", ...windowBefore(w) });
     const comboWindow = Object.fromEntries(Object.entries(out.comboWindow).filter(([k]) => !teamWindow(k)));
     out = { ...out, comboWindow };
   }

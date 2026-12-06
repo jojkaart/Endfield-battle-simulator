@@ -13,10 +13,10 @@ describe("the development-log lister", () => {
 
   it("keeps only logs with every operator asked for, by id or by name", () => {
     const names = (op: string) => ({ chr_0036_jsspsi: "Si", chr_0032_lizhiyan: "Arcane" })[op];
-    const withSi = listLogs({ withOperators: ["chr_0036_jsspsi"] });
+    const withSi = listLogs({ withAllOperators: ["chr_0036_jsspsi"] });
     expect(withSi.length).toBeGreaterThan(0);
     expect(withSi.every((l) => l.team.some((t) => t.operator === "chr_0036_jsspsi"))).toBe(true);
-    const both = listLogs({ withOperators: ["si", "ARCANE"], names });
+    const both = listLogs({ withAllOperators: ["si", "ARCANE"], names });
     expect(both.length).toBeGreaterThan(0);
     expect(both.length).toBeLessThanOrEqual(withSi.length);
     expect(both.every((l) => l.team.some((t) => t.operator === "chr_0032_lizhiyan"))).toBe(true);

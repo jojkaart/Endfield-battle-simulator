@@ -11,7 +11,7 @@ if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 const data = loadGameData();
 const ARC = "chr_0032_lizhiyan";
 const SI = "chr_0036_jsspsi";
-for (const { short, fx } of devFixtures({ withOperators: [ARC, SI] })) {
+for (const { short, fx } of devFixtures({ withAllOperators: [ARC, SI] })) {
   const hits = [...fx.hits].sort((a, b) => a.t - b.t);
   const siBattle = hits.filter((h) => h.operator === SI && /normal_skill_abilityrange_1$/.test(h.event)).map((h) => h.t);
   const ultTimes = new Set(hits.filter((h) => h.operator === ARC && /ultimate_skill/.test(h.event)).map((h) => h.t));

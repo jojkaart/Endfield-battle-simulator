@@ -566,12 +566,26 @@ export function movePlan(src: string, view: string, stem: string, others: readon
   return { module, zmdlogs: next, lines, ident };
 }
 
-/** zmdlogs/index.ts with a module added (its import after the last, its name at the end of SUBCOMMANDS). */
+/**
+ * zmdlogs/index.ts with a module added: its import and its SUBCOMMANDS line each in file-name order (round 52, the
+ * round-50-tools report point 2: one line each, so two agents' views merge; tests/zmdlogs-move.test.ts pins the order).
+ */
 export function withModule(index: string, ident: string, stem: string): string {
   const lines = index.split("\n");
-  const lastImport = lines.map((l, i) => (l.startsWith("import ") ? i : -1)).filter((i) => i >= 0).pop() as number;
-  lines.splice(lastImport + 1, 0, `import ${ident} from "./${stem}.ts";`);
-  return lines.join("\n").replace(/(export const SUBCOMMANDS: readonly Subcommand\[\] = \[[^\]]*)\]/, `$1, ${ident}]`);
+  const imports = lines.flatMap((l, i) => {
+    const m = /^import (\w+) from "\.\/([\w-]+)\.ts";$/.exec(l);
+    return m ? [{ i, ident: m[1] as string, stem: m[2] as string }] : [];
+  });
+  const next = imports.find((x) => x.stem > stem);
+  const last = imports[imports.length - 1];
+  const listStart = lines.findIndex((l) => l.startsWith("export const SUBCOMMANDS"));
+  const listEnd = lines.findIndex((l, i) => i > listStart && l === "];");
+  if (!last || listStart < 0 || listEnd < 0) throw new Error("zmdlogs-move: zmdlogs/index.ts has no module imports or no one-entry-a-line SUBCOMMANDS list");
+  const entryAt = next ? lines.findIndex((l, i) => i > listStart && l === `  ${next.ident},`) : listEnd;
+  if (entryAt < 0) throw new Error(`zmdlogs-move: zmdlogs/index.ts imports ${next?.ident} but doesn't list it`);
+  lines.splice(entryAt, 0, `  ${ident},`);
+  lines.splice(next ? next.i : last.i + 1, 0, `import ${ident} from "./${stem}.ts";`);
+  return lines.join("\n");
 }
 
 const efsim = (args: readonly string[]) => spawnSync("npm", ["run", "-s", "efsim", "--", ...args], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20 });

@@ -12,6 +12,7 @@ import { operatorNamed } from "@efsim/logs";
 import { traceReadings, withCurveReading } from "@efsim/engine";
 import { parseAssume } from "../assume.ts";
 import { command, CommandDone } from "../command.ts";
+import { keptMissingLine } from "../measured.ts";
 import { cachedWork, cachedWorkLine, lockedRerun, viewLockKind } from "../viewlock.ts";
 import { SUBCOMMANDS } from "./zmdlogs/index.ts";
 import { sharedOptions } from "./zmdlogs/subcommand.ts";
@@ -90,8 +91,12 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     const own = SUBCOMMANDS.find((s) => s.name === sub);
     // A view reading measure's kept records (round 44, measured.ts) replays only the logs they lack: the lock goes by those.
     const left = own?.replays ? await own.replays({ values: values as Record<string, unknown>, args: args.slice(1), assume, operators, selection }) : undefined;
+
     // A replay per log over --all or many fixtures: the run again under the test lock (viewlock.ts, round 35).
     const lockKind = sub !== undefined ? viewLockKind({ sub, replaying: REPLAYING.has(sub), all: left === undefined && values.all, named: left ?? args.length - 1, cache: !values["no-cache"], workers: values.workers }) : null;
+    // Said before it queues for the lock (round 52): the kept records it lacks, and how not to queue.
+    const missing = sub !== undefined && lockKind && left !== undefined ? keptMissingLine(sub, left, (values as Record<string, unknown>)["fresh"] === true) : null;
+    if (missing) progress(missing);
     if (sub !== undefined && lockKind) {
       const code = await lockedRerun(lockKind, sub, process.argv.slice(2));
       if (code !== null) throw new CommandDone(code);

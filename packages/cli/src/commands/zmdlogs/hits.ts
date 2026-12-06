@@ -72,7 +72,9 @@ const hits = subcommand({
                                           unknown (no landing: why) and dropped, target (an object: {index, how,
                                           drop, kills, landing, replay, replays}; jq .target.index), replayCrit,
                                           critSource, listed (game buffs), listedSinces, differences [{what, kind:
-                                          engine|log|values, engine, log}], counterfactuals [{what, kind,
+                                          engine|log|values, engine, log, decoded [{buff, zone, input, log,
+                                          replay}]: a value read from one state count decoded into the counts it
+                                          fits, each side}], counterfactuals [{what, kind,
                                           reading}], landing {frame, cast, ref, fired, operator, skillId, hitId,
                                           exact, scaleParts, zones, modifiers, reaction, base, enemy}
                 [--json] [--workers n]    JSON Lines; fixtures on n worker threads (default 1). With --operator only

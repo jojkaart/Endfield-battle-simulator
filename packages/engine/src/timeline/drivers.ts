@@ -10,7 +10,7 @@ import { evaluate } from "../expr.ts";
 import { NO_STATUS } from "../status.ts";
 import { type DamageMoments, hitsMoments } from "../moments.ts";
 import { FPS } from "../units.ts";
-import type { Cast, LandedHit, PendingEnemyAction, PendingHit, PendingJump, ReactionRecord, RotationAction, TimelineContext, TimelineScenario, TimelineState } from "./state.ts";
+import { type Cast, type LandedHit, type PendingEnemyAction, type PendingHit, type PendingJump, type ReactionRecord, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState, windowBefore, withWindowEvent } from "./state.ts";
 import { SP, TIMELINE_ASSUMPTIONS } from "./rules.ts";
 import { createContext, enemyActionsOf, kitSkill, maxPoise, panelAt, skillCosts } from "./context.ts";
 import { maxEnergy, spAt, spCostAt } from "./resources.ts";
@@ -137,7 +137,11 @@ export function replayCast(ctx: TimelineContext, state: TimelineState, operator:
   const skill = kitSkill(ctx, operator, skillId);
   if (costs.kind === "combo" && skill.comboWindow !== false) {
     const key = windowKey(ctx, operator, skillId);
-    if (!windowOpen(advanced, operator, key, frame)) advanced = { ...advanced, comboWindow: { ...advanced.comboWindow, [key]: { from: frame, until: frame + 1, count: 1 } } };
+    if (!windowOpen(advanced, operator, key, frame)) {
+      const before = windowBefore(advanced.comboWindow[key]);
+      advanced = { ...advanced, comboWindow: { ...advanced.comboWindow, [key]: { from: frame, until: frame + 1, count: 1 } } };
+      advanced = withWindowEvent(ctx, advanced, { frame, key, kind: "forced", until: frame + 1, count: 1, skillId, cast: advanced.casts.length, ...before });
+    }
   }
   const index = advanced.casts.length;
   // The cast's chance jumps the log decides (opts.chanceJumps): not rolled; a taken one's jump scheduled below.

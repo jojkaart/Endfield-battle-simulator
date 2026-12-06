@@ -11,7 +11,7 @@ if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 const data = loadGameData();
 const op = process.argv[2] ?? "chr_0024_deepfin";
 const key = process.argv[3] ?? "ultimate_skill";
-for (const { short, fx } of devFixtures({ withOperators: [op] })) {
+for (const { short, fx } of devFixtures({ withAllOperators: [op] })) {
   const max = data.enemies[fx.enemy.id]?.levels[fx.enemy.level - 1]?.[Attr.MaxHp] ?? NaN;
   const hits = [...fx.hits].sort((a, b) => a.t - b.t);
   const total = hits.reduce((s, h) => s + h.value, 0);
