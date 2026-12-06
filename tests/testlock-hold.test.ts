@@ -1,0 +1,120 @@
+// Round 56 (the round-55-laevatain, round-55-rule-driver and round-55-typhoeus-team reports' point 1): premerge queued
+// for the test lock before each suite and the Bash tool's 2 h limit killed it in a later wait. It now queues once
+// (testlock.ts holdLock, one ticket held across its suites) and keeps a budget (premerge.ts Budget), ending "partial"
+// rather than killed.
+
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { pastBudget, stepExpectedMs, table, verdictOf, holdLabel, type Outcome, type StepPlan, STEPS } from "../scripts/premerge.ts";
+import { PARTIAL } from "../scripts/done-line.ts";
+import { expectedMs, holdLock, queueDir, type Past } from "../scripts/testlock.ts";
+
+const MIN = 60_000;
+const hasFlock = spawnSync("flock", ["--version"]).status === 0;
+
+describe("premerge's budget", () => {
+  it("lets a stretch run while its estimate fits what is left, and says why not when it doesn't", () => {
+    const budget = { start: 0, ms: 110 * MIN };
+    expect(pastBudget(budget, 20 * MIN, "the logs suite", 80 * MIN)).toBeNull();
+    expect(pastBudget(budget, 20 * MIN, "the logs suite", 95 * MIN)).toBe("not run: the logs suite expected ~20 min, 15 min left of premerge's 110-min budget (--budget)");
+  });
+
+  it("ends partial when the only steps not passed were stopped by the budget, fail when any failed", () => {
+    const pass: Outcome = { step: "test", ok: true, seconds: 1, note: "" };
+    const stop: Outcome = { step: "logs", ok: false, seconds: 0, note: "not run: …", partial: true };
+    const fail: Outcome = { step: "lint", ok: false, seconds: 1, note: "" };
+    expect(verdictOf([pass])).toBe(0);
+    expect(verdictOf([pass, stop])).toBe(PARTIAL);
+    expect(verdictOf([fail, stop])).toBe(1);
+    expect(table([pass, stop])).toMatch(/logs\s+stop\s+0 s\s+not run/);
+    expect(table([pass, stop]).split("\n").at(-1)).toMatch(/all\s+stop/);
+  });
+
+  it("estimates a suite from its own runs of the same shape, else the lock history's keys from before the hold, else a default", () => {
+    const runs = [
+      { step: "test", files: "all" as const, ms: 18 * MIN, at: 1 },
+      { step: "test", files: 12, ms: 3 * MIN, at: 2 },
+    ];
+    const history: Past[] = [{ key: "premerge:vitest logs", ms: 11 * MIN }];
+    expect(stepExpectedMs("test", false, runs, history)).toBe(18 * MIN);
+    expect(stepExpectedMs("test", true, runs, history)).toBe(3 * MIN);
+    expect(stepExpectedMs("logs", false, runs, history)).toBe(11 * MIN);
+    expect(stepExpectedMs("logs", true, [], [])).toBe(12 * MIN);
+  });
+
+  it("names its hold by the suites it runs", () => {
+    const [test, logs] = [STEPS.find((s) => s.name === "test"), STEPS.find((s) => s.name === "logs")] as [StepPlan["step"], StepPlan["step"]];
+    const plans: StepPlan[] = [
+      { step: test, tree: undefined, files: undefined, named: [] },
+      { step: logs, done: { step: "logs", ok: true, seconds: 0, note: "passed already" } },
+    ];
+    expect(holdLabel(plans)).toBe("suites test");
+  });
+});
+
+describe("a ticket's expectation without history", () => {
+  it("is the one it was queued with (a premerge hold's sum of its suites), before its kind's default", () => {
+    const t = { kind: "premerge" as const, label: "suites test+logs", command: "premerge suites test+logs" };
+    expect(expectedMs([], { ...t, expected: 31 * MIN })).toBe(31 * MIN);
+    expect(expectedMs([{ key: "premerge:suites test+logs", ms: 25 * MIN }], { ...t, expected: 31 * MIN })).toBe(25 * MIN);
+    expect(expectedMs([], t)).toBe(8 * MIN);
+  });
+});
+
+describe.skipIf(!hasFlock)("holdLock: one ticket across several commands", () => {
+  let dir: string;
+  let lock: string;
+  const saved = { ...process.env };
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "efsim-hold-"));
+    lock = join(dir, "efsim-tests.lock");
+    // Run under premerge, the suite itself sits inside a hold (EFSIM_TEST_LOCK_HELD=1): this test takes its own lock.
+    delete process.env.EFSIM_TEST_LOCK_HELD;
+    delete process.env.EFSIM_NO_TEST_LOCK;
+    process.env.EFSIM_TEST_LOCK_FILE = lock;
+  });
+  afterEach(() => {
+    delete process.env.EFSIM_TEST_LOCK_HELD;
+    delete process.env.EFSIM_TEST_LOCK_FILE;
+    delete process.env.EFSIM_NO_TEST_LOCK;
+    Object.assign(process.env, saved);
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const lockedNow = () => spawnSync("flock", ["-n", lock, "true"]).status !== 0;
+
+  it("holds the flock until released, marks commands inside it as held, and keeps one history line", async () => {
+    const lines: string[] = [];
+    const hold = await holdLock(["premerge", "suites test+logs"], { kind: "premerge", who: "test", label: "suites test+logs", expected: 30 * MIN, say: (l) => lines.push(l) });
+    if (!hold || "gaveUp" in hold) throw new Error("no hold");
+    expect(lockedNow()).toBe(true);
+    expect(process.env.EFSIM_TEST_LOCK_HELD).toBe("1");
+    // A nested lock taker (premerge's locked steps) runs at once: testlock.ts sees the lock as held by its parent.
+    const nested = spawnSync(process.execPath, [join(import.meta.dirname, "../scripts/testlock.ts"), "--kind", "premerge", "--who", "nested", "--", "true"], { encoding: "utf8", env: process.env, timeout: 30_000 });
+    expect(nested.status).toBe(0);
+    expect(readdirSync(queueDir(lock)).filter((f) => f.endsWith(".json"))).toHaveLength(1);
+    await hold.release();
+    expect(lockedNow()).toBe(false);
+    expect(process.env.EFSIM_TEST_LOCK_HELD).toBeUndefined();
+    expect(readdirSync(queueDir(lock)).filter((f) => f.endsWith(".json"))).toHaveLength(0);
+    const history = readFileSync(`${lock}.history.jsonl`, "utf8").trim().split("\n").map((l) => JSON.parse(l) as Past);
+    expect(history.map((p) => p.key)).toEqual(["premerge:suites test+logs"]);
+    await hold.release(); // a second release (a signal's cleanup after the end) adds nothing
+    expect(readFileSync(`${lock}.history.jsonl`, "utf8").trim().split("\n")).toHaveLength(1);
+  }, 30_000);
+
+  it("gives up the wait when its check says so, nothing held and its ticket gone", async () => {
+    // Another holder: a flock on the main lane, with a live ticket ahead (this process's pid, claimed).
+    const other = await holdLock(["other"], { kind: "premerge", who: "other", say: () => {} });
+    if (!other || "gaveUp" in other) throw new Error("no first hold");
+    delete process.env.EFSIM_TEST_LOCK_HELD; // the second taker is another premerge, not a nested command
+    const second = await holdLock(["premerge", "suites logs"], { kind: "premerge", who: "test", say: () => {}, check: () => "the budget", checkEveryMs: 1500 }).catch((e: unknown) => e);
+    expect(second).toEqual({ gaveUp: "the budget" });
+    expect(existsSync(`${lock}.history.jsonl`)).toBe(false);
+    await other.release();
+    expect(readdirSync(queueDir(lock)).filter((f) => f.endsWith(".json"))).toHaveLength(0);
+  }, 30_000);
+});

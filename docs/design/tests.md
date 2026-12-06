@@ -459,7 +459,7 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   Round 28 (half a day's waits were short jobs behind short jobs, and a
   short job waited out every premerge step queued since): a short job
   queued ahead of a waiting premerge step, test suite or exclusive job
-  goes first (each premerge step takes the lock again), and a quick one
+  goes first (each premerge step took the lock again until round 56), and a quick one
   (3 min or less by its history: team-ab's identity check, smoke, a
   merge's related tests) counts as arriving 15 min earlier. A premerge
   suite step that passed at the same clean tree before (any worktree's
@@ -486,7 +486,16 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   queue is empty; the first waiting line gives the estimated wait plus run
   and warns when it passes 2 h. A kill in the queue ends with `EFSIM-DONE
   <job> killed (in the queue after N min: nothing ran)`: a resubmit, not a
-  failure. Narrow a measure (`--logs`, `--with`, `--enemy`) when the queue
+  failure. Round 56 (three round-55 reports' point 1: premerge queued
+  again before each suite and the timeout re-run, at the back each time,
+  and was killed in its second or third wait): premerge queues once, one
+  ticket (testlock.ts holdLock, key `premerge:suites test+logs`) held from
+  its first suite to the end of the last, the re-run inside it; its line
+  before the wait gives each suite's estimate and the queue's wait
+  against its budget (`--budget <min>`, 110 by default, from its start).
+  It gives up the wait once the suites no longer fit the budget, and
+  starts no suite or re-run past it: `EFSIM-DONE premerge partial`, run
+  it again, what passed is reused. Narrow a measure (`--logs`, `--with`, `--enemy`) when the queue
   is long: a long queue's first line names the narrower form (a kit
   change's logs, a change naming enemy ids' logs: narrowerLines).
   Round 46 (the round-45-bias report point 1: a one-node gear change

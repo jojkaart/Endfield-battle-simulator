@@ -17,14 +17,25 @@
 //   on a machine shared with other agents, a 60 s test can take twice that without anything being wrong.
 // - The two vitest steps take a lock shared by every worktree of the repository (scripts/testlock.ts: a queue in which
 //   premerge goes ahead of measurement jobs), so parallel agents' suites and heavy jobs (scripts/with-lock.ts) queue
-//   instead of slowing each other past the timeouts. EFSIM_NO_TEST_LOCK=1 skips it.
+//   instead of slowing each other past the timeouts. EFSIM_NO_TEST_LOCK=1 skips it. Since round 56 (the
+//   round-55-laevatain, round-55-rule-driver and round-55-typhoeus-team reports' point 1: each suite and the timeout
+//   re-run queued on its own, at the back each time, and the Bash tool's limit killed premerge in its second or third
+//   wait) premerge queues ONCE: the suites' plans first (what reuse leaves), then one ticket (testlock.ts holdLock,
+//   history key `premerge:suites test+logs`) held from the first suite to the end of the last, the re-run inside it.
+//   Its line before the wait names each suite's estimate (efsim-premerge-steps.jsonl beside the lock: the suites' own
+//   run times), the queue's estimated wait and what is left of the budget.
+// - The budget (--budget <min>, 110 by default: the Bash tool's 2 h limit less a margin) runs from premerge's start:
+//   the lock's wait is given up once the suites' estimate no longer fits what is left, and a suite or a timeout re-run
+//   whose estimate is past it isn't started. The run then ends `EFSIM-DONE premerge partial` (the table says "stop"),
+//   neither a pass nor a failure: run it again, the suites and files that passed at the tree are reused.
 // - When typecheck or lint fails, the long steps after them are skipped (the table says so): a branch that doesn't
 //   type-check or lint isn't ready whatever the tests say, and they take most of the run. --keep-going runs them anyway.
 // - Each step prints its elapsed time and the load average before and after; a vitest step whose output isn't a
 //   terminal also prints a line per finished file (scripts/vitest-progress.ts).
-// The last line is `EFSIM-DONE premerge pass`, `fail` or `killed` (a signal, e.g. the Bash tool's background limit,
-// stopped it: not a verdict), whatever the outcome: wait for that. "pass" only when every step passed
-// (scripts/done-line.ts). Its run state: scratch/runs/premerge.json (node scripts/runstate.ts).
+// The last line is `EFSIM-DONE premerge pass`, `fail`, `partial` (the budget stopped it: run it again) or `killed` (a
+// signal, e.g. the Bash tool's background limit, stopped it: not a verdict), whatever the outcome: wait for that.
+// "pass" only when every step passed (scripts/done-line.ts). Its run state: scratch/runs/premerge.json (node
+// scripts/runstate.ts).
 //
 // - A suite step (test, logs) that passed at the same tree before (round 28: a clean checkout's HEAD^{tree}, kept in
 //   the git directory's efsim-premerge-passes.jsonl by any worktree's premerge or verify-at) isn't run again: the
@@ -35,13 +46,13 @@
 //   the 288 files run (those reading docs), after a merge of main the files that reach both sides' changes. The step
 //   runs the other files by name; the table says how many it took from earlier passes. --no-reuse runs them all.
 //
-// Usage: node scripts/premerge.ts [base] [--keep-going] [--no-reuse]   (base: main by default; scripts/premerge.sh
-//                                                                   does the same)
-//        node scripts/premerge.ts --only step,step [--keep-going] [--no-reuse]   just those steps (journal,
+// Usage: node scripts/premerge.ts [base] [--keep-going] [--no-reuse] [--budget <min>]   (base: main by default;
+//                                                                   scripts/premerge.sh does the same)
+//        node scripts/premerge.ts --only step,step [--keep-going] [--no-reuse] [--budget <min>]   just those steps (journal,
 //                                                                   typecheck, lint, test, logs, tools): no
 //                                                                   preconditions, no accuracy compare; its line
 //                                                                   `EFSIM-DONE premerge-only …`
-// Exit code 0 only when every precondition and step passed.
+// Exit code 0 only when every precondition and step passed; 75 (done-line.ts PARTIAL) when the budget stopped it.
 
 import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
@@ -50,7 +61,8 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mainCheckoutOf } from "../packages/data/src/checkout.ts";
 import { printHelp } from "./usage.ts";
-import { doneJob, type Runner } from "./done-line.ts";
+import { doneJob, PARTIAL, type Runner } from "./done-line.ts";
+import { holdLock, lockHistory, queueEstimate, recordedMs, type LockHold, type Past } from "./testlock.ts";
 import { inputKeys, readFilePasses, recordFilePasses, suiteFiles, testFilePassesFile, treeAt, type InputKey, type SuiteName } from "./test-inputs.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -130,9 +142,11 @@ export interface Outcome {
   readonly ok: boolean;
   readonly seconds: number;
   readonly note: string;
+  /** Not run, or its timeout re-run not run, for the budget (Budget): neither a pass nor a failure; the run ends "partial". */
+  readonly partial?: boolean;
 }
 
-const load = () => loadavg().map((x) => x.toFixed(1)).join(" ");
+const load =() => loadavg().map((x) => x.toFixed(1)).join(" ");
 
 /** The steps whose failure skips the rest (unless --keep-going): seconds to run, and they make the tests' verdict moot. */
 export const GATES: ReadonlySet<string> = new Set(["typecheck", "lint"]);
@@ -142,7 +156,10 @@ const reporters = () => ["--reporter=default", ...(process.stdout.isTTY ? [] : [
 // The progress reporter's `EFSIM-DONE vitest …` line stays out of premerge's output: its last EFSIM-DONE line is its own.
 process.env["EFSIM_PROGRESS_DONE"] = "0";
 
-/** A command under the shared test lock (scripts/testlock.ts as a child: a signal to premerge stops it and releases its ticket). */
+/**
+ * A command under the shared test lock (scripts/testlock.ts as a child: a signal to premerge stops it and releases its
+ * ticket); inside premerge's hold (holdLock: EFSIM_TEST_LOCK_HELD=1) it runs at once.
+ */
 export const locked = (command: readonly string[]): string[] => ["node", "scripts/testlock.ts", "--kind", "premerge", "--who", "premerge", "--", ...command];
 
 /**
@@ -201,35 +218,125 @@ export function recordPass(file: string | undefined, pass: Pass): void {
 /** The steps whose pass is kept and reused: the two suites (the lock's time), not the seconds-long ones. */
 export const REUSED: ReadonlySet<string> = new Set(["test", "logs"]);
 
-async function runStep(step: Step, scratch: string, run: Runner, reuse = true): Promise<Outcome> {
-  const start = performance.now();
-  const before = load();
+/**
+ * What a step will do before it runs (round 56: the suites' plans come first, so premerge knows what it queues for):
+ * reused whole (`done`, an outcome of 0 s), or run, whole or by the files whose inputs haven't passed (`named`).
+ */
+export type StepPlan =
+  | { readonly step: Step; readonly done: Outcome }
+  | { readonly step: Step; readonly tree: string | undefined; readonly files: FileReuse | undefined; readonly named: readonly string[] };
+
+type FileReuse = NonNullable<ReturnType<typeof fileReuse>>;
+
+function planStep(step: Step, reuse: boolean): StepPlan {
   const tree = REUSED.has(step.name) ? cleanTree() : undefined;
   const kept = reuse ? findPass(passesFile(), step.name, tree) : undefined;
-  if (kept) {
-    const note = `passed at this tree (${(tree as string).slice(0, 9)}) already, ${new Date(kept.at).toISOString().slice(0, 16)} in ${kept.worktree}: not run again (--no-reuse runs it)`;
-    process.stdout.write(`\n=== premerge: ${step.name}: ${note}\n`);
-    return { step: step.name, ok: true, seconds: 0, note };
-  }
+  if (kept) return { step, done: { step: step.name, ok: true, seconds: 0, note: `passed at this tree (${(tree as string).slice(0, 9)}) already, ${new Date(kept.at).toISOString().slice(0, 16)} in ${kept.worktree}: not run again (--no-reuse runs it)` } };
   // The files whose inputs passed before (test-inputs.ts), left out; the others run by name.
   // (Worked out under --no-reuse too: its passes are kept for the next run.)
   const keyed = tree ? fileReuse(step.name as SuiteName) : undefined;
   const files = keyed && !reuse ? { ...keyed, todo: keyed.keys } : keyed;
-  if (files && reuse && !files.todo.length) {
-    const note = `every one of its ${files.all} files passed at its inputs already (scripts/test-inputs.ts keys, the latest ${files.latest}): not run again (--no-reuse runs them)`;
-    process.stdout.write(`\n=== premerge: ${step.name}: ${note}\n`);
-    return { step: step.name, ok: true, seconds: 0, note };
-  }
+  if (files && reuse && !files.todo.length) return { step, done: { step: step.name, ok: true, seconds: 0, note: `every one of its ${files.all} files passed at its inputs already (scripts/test-inputs.ts keys, the latest ${files.latest}): not run again (--no-reuse runs them)` } };
   const named = files && reuse && files.todo.length < files.all ? files.todo.map((k) => k.file) : [];
+  return { step, tree, files, named };
+}
+
+/**
+ * Premerge's deadline (round 56, the reports' point 1): the Bash tool's background limit counts every wait, so premerge
+ * keeps its own budget from its start (`--budget <min>`, BUDGET_MIN by default) and stops cleanly, `EFSIM-DONE premerge
+ * partial`, rather than be killed: it gives up the lock's wait once the suites can't finish inside the budget, and
+ * runs no further suite (or timeout re-run) whose estimate is past it. What passed is kept; the next run reuses it.
+ */
+export interface Budget {
+  /** performance.now() at premerge's start, and the budget (ms). */
+  readonly start: number;
+  readonly ms: number;
+}
+
+/** The default budget (min): the Bash tool's 2 h background limit less a margin for the table and the accuracy compare. */
+export const BUDGET_MIN = 110;
+
+/** What is left of a budget (ms; negative past it). */
+export const budgetLeft = (b: Budget, now = performance.now()): number => b.ms - (now - b.start);
+
+/** Whether a stretch expected to take `expectedMs` still fits a budget, and if not, the reason (a note for the table). */
+export function pastBudget(b: Budget, expectedMs: number, what: string, now = performance.now()): string | null {
+  const left = budgetLeft(b, now);
+  if (expectedMs <= left) return null;
+  return `not run: ${what} expected ~${Math.round(expectedMs / 60_000)} min, ${Math.max(0, Math.round(left / 60_000))} min left of premerge's ${Math.round(b.ms / 60_000)}-min budget (--budget)`;
+}
+
+/** A suite step's own run times (round 56: the steps now run under one hold, so the lock's history keeps only the hold's). */
+export interface StepRun {
+  readonly step: string;
+  /** "all": the whole suite; else how many files ran by name (a reuse's remainder, a timeout re-run). */
+  readonly files: "all" | number;
+  readonly ms: number;
+  readonly at: number;
+}
+
+/** The step runs file beside the test lock (every worktree's), or undefined outside git. */
+export function stepRunsFile(root = ROOT): string | undefined {
+  const f = passesFile(root);
+  return f ? join(dirname(f), "efsim-premerge-steps.jsonl") : undefined;
+}
+
+function readStepRuns(file: string | undefined): StepRun[] {
+  if (!file || !existsSync(file)) return [];
+  return readFileSync(file, "utf8")
+    .split("\n")
+    .filter(Boolean)
+    .flatMap((l) => {
+      try {
+        return [JSON.parse(l) as StepRun];
+      } catch {
+        return [];
+      }
+    })
+    .slice(-500);
+}
+
+/** The lock history's keys for a step before round 56 (each suite took the lock on its own), the fallback estimate. */
+const OLD_KEY: Record<string, string> = { test: "premerge:vitest", logs: "premerge:vitest logs" };
+/** A suite step's estimate when nothing is recorded (ms). */
+const STEP_DEFAULT_MS: Record<string, number> = { test: 20 * 60_000, logs: 12 * 60_000 };
+
+/**
+ * A suite step's expected run time (ms): the median of its last five runs of the same shape (whole, or by named files:
+ * StepRun.files) in the step runs file; else the lock history's run time of the step's key from before round 56
+ * (`premerge:vitest`, `premerge:vitest logs`, named files `premerge:vitest files`); else STEP_DEFAULT_MS.
+ */
+export function stepExpectedMs(step: string, named: boolean, runs: readonly StepRun[], history: readonly Past[]): number {
+  const same = runs.filter((r) => r.step === step && (r.files === "all") === !named).slice(-5).map((r) => r.ms).sort((a, b) => a - b);
+  if (same.length) return same[Math.floor((same.length - 1) / 2)] as number;
+  return recordedMs(history, named ? "premerge:vitest files" : (OLD_KEY[step] ?? `premerge:${step}`)) ?? STEP_DEFAULT_MS[step] ?? 10 * 60_000;
+}
+
+/** The context of a run's steps: the scratch folder, the runner, reuse, the budget, and the signal cleanups' registry. */
+interface StepContext {
+  readonly scratch: string;
+  readonly run: Runner;
+  readonly reuse: boolean;
+  readonly budget: Budget;
+  readonly onKill: (cleanup: () => void) => void;
+}
+
+async function runStep(plan: Exclude<StepPlan, { done: Outcome }>, ctx: StepContext): Promise<Outcome> {
+  const { step, tree, files, named } = plan;
+  const { scratch, run } = ctx;
+  const start = performance.now();
+  const before = load();
   process.stdout.write(`\n=== premerge: ${step.name} (${[...step.command, ...(named.length ? [`<${named.length} files>`] : [])].join(" ")}), load ${before}\n`);
   if (named.length) process.stdout.write(`premerge: ${step.name}: ${files ? files.all - named.length : 0} of ${files?.all ?? 0} files passed at their inputs already (scripts/test-inputs.ts; --no-reuse runs them): running the other ${named.length}\n`);
   let ok: boolean;
+  let partial = false;
   let note = named.length ? `${(files?.all ?? 0) - named.length} of ${files?.all ?? 0} files from earlier passes (same inputs), ${named.length} run` : "";
   if (!step.vitest) {
     ok = (await run(step.command)) === 0;
   } else {
     const out = join(scratch, `${step.name}.json`);
     ok = (await run(locked([...step.command, ...reporters(), "--reporter=json", `--outputFile.json=${out}`, ...named]))) === 0;
+    recordStepRun({ step: step.name, files: named.length ? named.length : "all", ms: performance.now() - start, at: Date.now() });
     if (existsSync(out)) {
       const report = JSON.parse(readFileSync(out, "utf8")) as VitestReport;
       process.stdout.write(`\npremerge: ${step.name}: ${slowest(report, ROOT)}\n`);
@@ -240,23 +347,44 @@ async function runStep(step: Step, scratch: string, run: Runner, reuse = true): 
       const files = timeoutOnlyFiles(JSON.parse(readFileSync(out, "utf8")) as VitestReport);
       if (files) {
         const names = files.map((f) => relative(ROOT, f));
-        process.stdout.write(`\npremerge: ${step.name}: only timeouts failed (${names.join(", ")}); re-running those files alone\n`);
-        const rerun = performance.now();
-        ok = (await run(locked(["npx", "vitest", "run", ...(step.vitest.config ? ["--config", step.vitest.config] : []), ...reporters(), ...names]))) === 0;
-        const s = ((performance.now() - rerun) / 1000).toFixed(0);
-        note = [note, ok ? `timeouts under load, passed on re-run (${s} s): ${names.join(", ")}` : `timed out, and failed again alone: ${names.join(", ")}`].filter(Boolean).join("; ");
+        const stop = pastBudget(ctx.budget, stepExpectedMs(step.name, true, readStepRuns(stepRunsFile()), lockHistory()), "the timeout re-run", performance.now());
+        if (stop) {
+          partial = true;
+          note = [note, `only timeouts failed (${names.join(", ")}); re-run ${stop}`].filter(Boolean).join("; ");
+          process.stdout.write(`\npremerge: ${step.name}: only timeouts failed (${names.join(", ")}); the re-run ${stop.replace(/^not run: /, "isn't run: ")}\n`);
+        } else {
+          process.stdout.write(`\npremerge: ${step.name}: only timeouts failed (${names.join(", ")}); re-running those files alone (the same hold of the test lock)\n`);
+          const rerun = performance.now();
+          ok = (await run(locked(["npx", "vitest", "run", ...(step.vitest.config ? ["--config", step.vitest.config] : []), ...reporters(), ...names]))) === 0;
+          recordStepRun({ step: step.name, files: names.length, ms: performance.now() - rerun, at: Date.now() });
+          const s = ((performance.now() - rerun) / 1000).toFixed(0);
+          note = [note, ok ? `timeouts under load, passed on re-run (${s} s): ${names.join(", ")}` : `timed out, and failed again alone: ${names.join(", ")}`].filter(Boolean).join("; ");
+        }
       }
     }
   }
   const seconds = (performance.now() - start) / 1000;
-  process.stdout.write(`=== premerge: ${step.name} ${ok ? "passed" : "FAILED"} in ${seconds.toFixed(0)} s (load ${before} → ${load()})\n`);
+  process.stdout.write(`=== premerge: ${step.name} ${ok ? "passed" : partial ? "STOPPED (the budget)" : "FAILED"} in ${seconds.toFixed(0)} s (load ${before} → ${load()})\n`);
   // Kept only when the tree was clean before and is the same after (nothing edited while it ran).
   if (ok && tree && cleanTree() === tree) {
     recordPass(passesFile(), { step: step.name, tree, at: Date.now(), worktree: basename(ROOT) });
     if (files) recordFilePasses(testFilePassesFile(), files.todo.map((k) => ({ file: k.file, key: k.key, at: Date.now(), worktree: basename(ROOT) })));
   }
-  return { step: step.name, ok, seconds, note };
+  return { step: step.name, ok, seconds, note, ...(partial ? { partial } : {}) };
 }
+
+function recordStepRun(r: StepRun): void {
+  const f = stepRunsFile();
+  if (!f) return;
+  try {
+    appendFileSync(f, JSON.stringify(r) + "\n");
+  } catch {
+    // only for estimates
+  }
+}
+
+/** The hold's label for the lock history: the suites it runs, e.g. `suites test+logs` (key `premerge:suites test+logs`). */
+export const holdLabel = (plans: readonly StepPlan[]): string => `suites ${plans.filter((p) => !("done" in p)).map((p) => p.step.name).join("+")}`;
 
 
 /**
@@ -284,31 +412,113 @@ export function fileReuse(suite: SuiteName, root = ROOT): { readonly all: number
 
 export function table(outcomes: readonly Outcome[]): string {
   const w = Math.max(...outcomes.map((o) => o.step.length), 4);
-  const lines = outcomes.map((o) => `  ${o.step.padEnd(w)}  ${o.ok ? "pass" : o.note.startsWith("skipped") ? "skip" : "FAIL"}  ${o.seconds.toFixed(0).padStart(5)} s${o.note ? `  ${o.note}` : ""}`);
+  const lines = outcomes.map((o) => `  ${o.step.padEnd(w)}  ${o.ok ? "pass" : o.partial ? "stop" : o.note.startsWith("skipped") ? "skip" : "FAIL"}  ${o.seconds.toFixed(0).padStart(5)} s${o.note ? `  ${o.note}` : ""}`);
   const total = outcomes.reduce((s, o) => s + o.seconds, 0);
-  return [`  ${"step".padEnd(w)}  ok    time`, ...lines, `  ${"all".padEnd(w)}  ${outcomes.every((o) => o.ok) ? "pass" : "FAIL"}  ${total.toFixed(0).padStart(5)} s`].join("\n");
+  return [`  ${"step".padEnd(w)}  ok    time`, ...lines, `  ${"all".padEnd(w)}  ${verdictOf(outcomes) === 0 ? "pass" : verdictOf(outcomes) === PARTIAL ? "stop" : "FAIL"}  ${total.toFixed(0).padStart(5)} s`].join("\n");
 }
 
-/** Every step (or those of `only`), the gates skipping the rest on failure unless keepGoing; the table; 0 when all passed. */
-async function runSteps(steps: readonly Step[], keepGoing: boolean, run: Runner, reuse = true): Promise<number> {
+/** The run's exit status from its outcomes: 0 all passed; PARTIAL when the only steps not passed were stopped by the budget; else 1. */
+export function verdictOf(outcomes: readonly Outcome[]): number {
+  if (outcomes.every((o) => o.ok)) return 0;
+  return outcomes.every((o) => o.ok || o.partial) ? PARTIAL : 1;
+}
+
+/**
+ * Every step (or those of `only`), the gates skipping the rest on failure unless keepGoing; the table; 0 when all
+ * passed, PARTIAL when the budget stopped a suite and nothing failed. The suite steps run under ONE hold of the test
+ * lock (round 56, the reports' point 1: each suite, and the timeout re-run, queued on its own and went to the back of
+ * the queue): their plans first (what reuse leaves to run), one ticket for what is left, released after the last.
+ */
+async function runSteps(steps: readonly Step[], keepGoing: boolean, run: Runner, reuse: boolean, budget: Budget, onKill: (cleanup: () => void) => void): Promise<number> {
   const scratch = mkdtempSync(join(tmpdir(), "efsim-premerge-"));
+  const ctx: StepContext = { scratch, run, reuse, budget, onKill };
+  let hold: LockHold | null = null;
   try {
     const outcomes: Outcome[] = [];
     let gateFailed: string | undefined;
+    let plans: Map<Step, StepPlan> | undefined;
+    let gaveUp: string | undefined;
+    const suites = steps.filter((s) => s.vitest);
     for (const s of steps) {
       if (gateFailed) {
         outcomes.push({ step: s.name, ok: false, seconds: 0, note: `skipped: ${gateFailed} failed (--keep-going runs it anyway)` });
         continue;
       }
-      const o = await runStep(s, scratch, run, reuse);
-      outcomes.push(o);
-      if (!o.ok && GATES.has(s.name) && !keepGoing) gateFailed = s.name;
+      if (!s.vitest) {
+        const o = await runStep(planStep(s, reuse) as Exclude<StepPlan, { done: Outcome }>, ctx);
+        outcomes.push(o);
+        if (!o.ok && GATES.has(s.name) && !keepGoing) gateFailed = s.name;
+        continue;
+      }
+      if (!plans) {
+        plans = new Map(suites.map((x) => [x, planStep(x, reuse)]));
+        const todo = [...plans.values()].filter((p) => !("done" in p));
+        if (todo.length) {
+          const taken = await takeSuitesLock([...plans.values()], ctx);
+          if (taken && "gaveUp" in taken) gaveUp = taken.gaveUp;
+          else hold = taken;
+        }
+      }
+      const plan = plans.get(s) as StepPlan;
+      if ("done" in plan) {
+        process.stdout.write(`\n=== premerge: ${s.name}: ${plan.done.note}\n`);
+        outcomes.push(plan.done);
+      } else if (gaveUp) {
+        outcomes.push({ step: s.name, ok: false, seconds: 0, note: `not run: ${gaveUp}`, partial: true });
+      } else {
+        const stop = pastBudget(budget, stepExpectedMs(s.name, plan.named.length > 0, readStepRuns(stepRunsFile()), lockHistory()), `the ${s.name} suite`);
+        if (stop) {
+          process.stdout.write(`\n=== premerge: ${s.name}: ${stop}\n`);
+          outcomes.push({ step: s.name, ok: false, seconds: 0, note: stop, partial: true });
+        } else outcomes.push(await runStep(plan, ctx));
+      }
+      // The hold ends after the last suite (the steps after it take no lock).
+      if (hold && s === suites.at(-1)) {
+        await hold.release();
+        hold = null;
+      }
     }
     process.stdout.write(`\npremerge: the check, step by step (load now ${load()}):\n${table(outcomes)}\n`);
-    return outcomes.every((o) => o.ok) ? 0 : 1;
+    const verdict = verdictOf(outcomes);
+    if (verdict === PARTIAL) process.stdout.write(`premerge: stopped inside its budget, nothing failed: run it again (the same command); the suites and test files that passed at this tree are reused\n`);
+    return verdict;
   } finally {
+    if (hold) await hold.release();
     rmSync(scratch, { recursive: true, force: true });
   }
+}
+
+/**
+ * Queues once for the suites (holdLock), after saying what it queues for: the suites left to run and their estimates,
+ * the queue's estimated wait, and the whole against the budget. The wait is given up once the suites' estimate no
+ * longer fits what is left of the budget. null without a lock to take (the steps run as they are).
+ */
+async function takeSuitesLock(plans: readonly StepPlan[], ctx: StepContext): Promise<LockHold | { readonly gaveUp: string } | null> {
+  const runs = readStepRuns(stepRunsFile());
+  const history = lockHistory();
+  const todo = plans.filter((p): p is Exclude<StepPlan, { done: Outcome }> => !("done" in p));
+  const each = todo.map((p) => ({ name: p.step.name, ms: stepExpectedMs(p.step.name, p.named.length > 0, runs, history) }));
+  const runMs = each.reduce((s, e) => s + e.ms, 0);
+  const label = holdLabel(plans);
+  const queued = queueEstimate("premerge", label, Date.now(), runMs);
+  const left = budgetLeft(ctx.budget);
+  const total = (queued?.waitMs ?? 0) + (queued?.runMs ?? runMs);
+  const min = (ms: number) => `${Math.max(0, Math.round(ms / 60_000))} min`;
+  process.stdout.write(
+    `\npremerge: the suites (${each.map((e) => `${e.name} ~${min(e.ms)}`).join(", ")}) queue once for the test lock, one ticket held until the last ends (the timeout re-run inside it)` +
+      `${queued ? `: the queue's estimate ~${min(queued.waitMs)} wait, ~${min(queued.runMs)} run` : ""}; ${min(left)} left of the ${min(ctx.budget.ms)} budget${total > left ? `: OVER IT, so the wait is given up once the suites can't finish inside it (EFSIM-DONE premerge partial; the next run reuses what passed)` : ""}\n`,
+  );
+  return holdLock(["premerge", label], {
+    kind: "premerge",
+    who: "premerge",
+    label,
+    expected: runMs,
+    register: ctx.onKill,
+    check: () => {
+      const expected = queued?.runMs ?? runMs;
+      return budgetLeft(ctx.budget) < expected ? `the suites' ~${min(expected)} no longer fit the ${min(Math.max(0, budgetLeft(ctx.budget)))} left of premerge's ${min(ctx.budget.ms)} budget (--budget)` : null;
+    },
+  });
 }
 
 const git = (args: readonly string[]) => {
@@ -331,7 +541,7 @@ function dirtyTree(): string | undefined {
 }
 
 /** The preconditions, the steps and the accuracy compare: premerge's exit status. */
-async function premerge(base: string, keepGoing: boolean, run: Runner, reuse = true): Promise<number> {
+async function premerge(base: string, keepGoing: boolean, run: Runner, reuse: boolean, budget: Budget, onKill: (cleanup: () => void) => void): Promise<number> {
   const fail = (message: string) => {
     process.stderr.write(message + "\n");
     return 1;
@@ -352,32 +562,42 @@ async function premerge(base: string, keepGoing: boolean, run: Runner, reuse = t
   if (missingJournal(git(["diff", "--name-only", mergeBase, "HEAD"]).split("\n").filter(Boolean))) {
     return fail('premerge: the branch changes code, kits or examples but adds no journal entry (npm run journal:new -- "Title")');
   }
-  const status = await runSteps(STEPS, keepGoing, run, reuse);
+  const status = await runSteps(STEPS, keepGoing, run, reuse, budget, onKill);
   // The branch's accuracy change (docs/accuracy.md, from the verdict snapshots) for the reviewer.
   await run(["node", "scripts/accuracy.ts", "--compare", mergeBase]);
+  if (status === PARTIAL) {
+    process.stderr.write("premerge: not finished: the budget stopped a suite before it ran (the table above); run it again, what passed is reused\n");
+    return PARTIAL;
+  }
   if (status !== 0) return fail("premerge: not ready: a step failed (the table above)");
   process.stdout.write(`premerge: ready to merge into ${base}\n`);
   return 0;
 }
 
 async function main(argv: string[]): Promise<number> {
+  const start = performance.now();
   const keepGoing = argv.includes("--keep-going");
   const reuse = !argv.includes("--no-reuse");
-  const i = argv.indexOf("--only");
+  const b = argv.indexOf("--budget");
+  const budgetMin = b >= 0 ? Number(argv[b + 1]) : BUDGET_MIN;
+  if (!(budgetMin > 0)) throw new Error("--budget takes a number of minutes");
+  const budget: Budget = { start, ms: budgetMin * 60_000 };
+  const rest = b >= 0 ? [...argv.slice(0, b), ...argv.slice(b + 2)] : argv;
+  const i = rest.indexOf("--only");
   if (i >= 0) {
-    const only = new Set((argv[i + 1] ?? "").split(","));
+    const only = new Set((rest[i + 1] ?? "").split(","));
     const steps = STEPS.filter((s) => only.has(s.name));
     if (steps.length !== only.size) throw new Error(`--only takes steps from: ${STEPS.map((s) => s.name).join(", ")}`);
-    return doneJob("premerge-only", argv.join(" "), (run) => runSteps(steps, keepGoing, run, reuse));
+    return doneJob("premerge-only", argv.join(" "), (run, onKill) => runSteps(steps, keepGoing, run, reuse, budget, onKill));
   }
-  const positional = argv.filter((a) => !a.startsWith("--"));
-  const unknown = argv.filter((a) => a.startsWith("--") && a !== "--keep-going" && a !== "--no-reuse");
+  const positional = rest.filter((a) => !a.startsWith("--"));
+  const unknown = rest.filter((a) => a.startsWith("--") && a !== "--keep-going" && a !== "--no-reuse");
   if (unknown.length || positional.length > 1) {
-    process.stderr.write("usage: node scripts/premerge.ts [base] [--keep-going] [--no-reuse] | --only step,step [--keep-going] [--no-reuse]\n");
+    process.stderr.write("usage: node scripts/premerge.ts [base] [--keep-going] [--no-reuse] [--budget <min>] | --only step,step [--keep-going] [--no-reuse] [--budget <min>]\n");
     return 2;
   }
   const base = positional[0] ?? "main";
-  return doneJob("premerge", `against ${base}`, (run) => premerge(base, keepGoing, run, reuse));
+  return doneJob("premerge", `against ${base}`, (run, onKill) => premerge(base, keepGoing, run, reuse, budget, onKill));
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
