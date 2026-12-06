@@ -252,7 +252,8 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
         if (seen) for (const key of a.skills ? a.skills.map((id) => `${owner}>${id}`) : [owner]) st = { ...st, comboTrigger: { ...st.comboTrigger, [key]: { source: seen, frame } } };
         const ready = combos.length > 0 ? Math.min(...combos.map((s) => st.readyAt[s.skillId] ?? 0)) : 0;
         const blocked = ready > frame;
-        const onCooldown = engineReading(ctx.scenario, "combo-window-cooldown");
+        // …or the action's own (TriggerAction openCombo `onCooldown`: a kit reading, round 53's typhoeus-combo-kept).
+        const onCooldown = a.onCooldown ?? engineReading(ctx.scenario, "combo-window-cooldown");
         if (blocked && onCooldown === "shut") {
           for (const key of a.skills ? a.skills.map((id) => `${owner}>${id}`) : [owner]) st = withWindowEvent(ctx, st, { frame, key, kind: "shut", by: t.id, ready, ...(seen ? { source: seen } : {}), ...windowBefore(st.comboWindow[key]) });
           break;

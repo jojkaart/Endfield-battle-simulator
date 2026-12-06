@@ -18,6 +18,15 @@
         "shared": "one cooldown for every Nature burst on the enemy (the tag a property of the enemy: one buffer always; the kit until 2026-11-27). Measured against by-source: only 1d91 moves, its combo at 28.68 s cast with 7 Signs (the combo needs 8)",
         "by-source": "her own bursts and her teammates' each have their own cooldown (the tag one of hers: her bursts take one buffer, the teammates' the other; 2026-11-27). pending/zmdlogs-1d9198480e75: Arcane's Nature burst at 11.79 s and hers at 11.90 s both give a Sign (since 2026-11-28 at their applications, 10.83 and 10.93 s: still within 0.2 s; measured again, `shared` still loses that Sign, 1d91 plain 354 → 352), so her combo at 28.68 s has the 8 it needs and four Hunting Arrows (the 4th shot at 39.72 s a Power Shot with its burst at 40.03 s, as logged; one Sign short, a plain shot and no burst). Every other Typhoeus log has 8 Signs at each combo under both readings but dbae (7, its fight-start Signs), fc63 101.87 s (7: a burst placed 0.48 s early) and 9c6e 78.87 s (4, two targets)"
       }
+    },
+    {
+      "id": "typhoeus-combo-kept",
+      "question": "Does a Sign added at 8 while her combo is on cooldown (arrow_energy's combo_trigger_combo) bring her combo's icon when the cooldown ends, or only for 6 s from the Sign, as every other operator's trigger (engine assumption combo-window-cooldown `trigger`, round 49)? Her trigger is the only one a buff of her own resource makes (no TriggerComboSkillAction, CharGrowthTable: \"When Typhoeus reaches max Signs\"); in-game test 127.",
+      "default": "trigger",
+      "readings": {
+        "trigger": "as every operator's (combo-window-cooldown's reading): the window from the Sign, 6 s; a Sign inside the cooldown whose 6 s run out before it brings nothing (the engine until round 53)",
+        "ready": "the Sign is kept and her window opens when the cooldown ends, 6 s from there. The logs (round 53, scripts/probes/timing/kept-triggers.ts with its forced-window fix): after a kept Sign whose 6 s ran out inside the cooldown, 7 of her presses come with no fresh Sign (a median 1.27 s after the cooldown's end: the replay's 00ae 75.23 and 94.23 s, 1d91 28.70 and 70.20 s, 8bca 59.33 s, fc63 57.47 and 80.30 s) and 5 after one (pressed a median 1.77 s after it), against 4 and 36 (0.57 s) for every other operator; of 17 cooldown ends after a kept Sign, 14 pressed within 6 s, 3 at 6.9–7.7 s, none never. Test 124 (no icon at full Signs without a new Sign) holds under it once that window has run out"
+      }
     }
   ],
   "element": "natural",
@@ -148,6 +157,22 @@
           "if": {
             "stack": "signs",
             "atLeast": 8
+          },
+          "reading": {
+            "assumption": "typhoeus-combo-kept",
+            "reading": "trigger"
+          }
+        },
+        {
+          "kind": "openCombo",
+          "if": {
+            "stack": "signs",
+            "atLeast": 8
+          },
+          "onCooldown": "ready",
+          "reading": {
+            "assumption": "typhoeus-combo-kept",
+            "reading": "ready"
           }
         }
       ],
@@ -186,6 +211,22 @@
           "if": {
             "stack": "signs",
             "atLeast": 8
+          },
+          "reading": {
+            "assumption": "typhoeus-combo-kept",
+            "reading": "trigger"
+          }
+        },
+        {
+          "kind": "openCombo",
+          "if": {
+            "stack": "signs",
+            "atLeast": 8
+          },
+          "onCooldown": "ready",
+          "reading": {
+            "assumption": "typhoeus-combo-kept",
+            "reading": "ready"
           }
         }
       ],
@@ -224,6 +265,22 @@
           "if": {
             "stack": "signs",
             "atLeast": 8
+          },
+          "reading": {
+            "assumption": "typhoeus-combo-kept",
+            "reading": "trigger"
+          }
+        },
+        {
+          "kind": "openCombo",
+          "if": {
+            "stack": "signs",
+            "atLeast": 8
+          },
+          "onCooldown": "ready",
+          "reading": {
+            "assumption": "typhoeus-combo-kept",
+            "reading": "ready"
           }
         }
       ],
@@ -244,7 +301,19 @@
       },
       "do": [
         {
-          "kind": "openCombo"
+          "kind": "openCombo",
+          "reading": {
+            "assumption": "typhoeus-combo-kept",
+            "reading": "trigger"
+          }
+        },
+        {
+          "kind": "openCombo",
+          "onCooldown": "ready",
+          "reading": {
+            "assumption": "typhoeus-combo-kept",
+            "reading": "ready"
+          }
         }
       ],
       "note": "The other Sign source: a shot's consumption (its Sign is gained before triggers run), so this opens the window exactly when that Sign is added at 8. Her only consumptions are the shots'."

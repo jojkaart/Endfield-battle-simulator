@@ -51,7 +51,10 @@ for (const { short, fx } of devFixtures(ids.length ? { ids } : {})) {
       if (x.key !== op) continue;
       for (const r of x.ready ?? []) if (combos.has(r.skillId)) readyAt.push({ frame: x.frame, to: r.to });
       if (x.trigger && !triggers.includes(x.trigger.frame)) triggers.push(x.trigger.frame);
-      if (x.to && (!x.from || x.to.from !== x.from.from) && !triggers.includes(x.to.from)) triggers.push(x.to.from);
+      // Round 53: not the window the log replay opens for a press that found it shut (replayCast: no source, no
+      // trigger), which round 49's count took for a fresh trigger at the press itself (delay 0.00).
+      const forced = x.to && x.to.source === undefined && x.to.by === undefined && !x.trigger;
+      if (x.to && !forced && (!x.from || x.to.from !== x.from.from) && !triggers.includes(x.to.from)) triggers.push(x.to.from);
     }
     triggers.sort((a, b) => a - b);
     const name = raw.operators[op]?.name ?? op;
