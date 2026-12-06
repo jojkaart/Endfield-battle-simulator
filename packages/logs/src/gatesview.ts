@@ -301,7 +301,11 @@ export function pressOpeners(data: GameData, log: string, fx: LogFixture, operat
       if (inSpan(w.end.frame) || (w.end.frame >= m.frame && w.first.frame < m.frame)) lines.push(`      window: the one from ${s(w.end.from)} ${w.end.how === "open" ? "still open" : w.end.how} at ${s(w.end.frame)}`);
     }
     for (const e of replay.windowEvents ?? []) if (e.kind === "shut" && windowOperator(e.key) === op && inSpan(e.frame)) lines.push(`      window: an event at ${s(e.frame)} kept shut by the cooldown (ready at ${s(e.ready ?? e.frame)}; trigger ${e.by ?? "?"})`);
-    for (const r of replay.triggerRefusals ?? []) if (r.owner === op && inSpan(r.frame)) lines.push(`      trigger ${r.trigger}: refused ${r.event} at ${s(r.frame)}: ${r.reason} (${r.detail})`);
+    for (const r of replay.triggerRefusals ?? []) {
+      if (r.owner !== op || !inSpan(r.frame)) continue;
+      // A firing whose openCombo's own condition failed (TriggerRefusal `openCombo`): the trigger acted, the window didn't open.
+      lines.push(r.reason === "openCombo" ? `      trigger ${r.trigger}: fired on ${r.event} at ${s(r.frame)}, its openCombo refused: if (${r.detail})` : `      trigger ${r.trigger}: refused ${r.event} at ${s(r.frame)}: ${r.reason} (${r.detail})`);
+    }
     out.push(`  ${log} ${s(m.frame)} ${name(op)} ${short(m.skillId)}: window shut; in the ${s(span)} s before (its openCombo triggers ${(openers.get(op) ?? []).join(", ") || "none"}):`, ...(lines.length ? lines.sort((a, b) => Number(/at (\d+\.\d+)/.exec(a)?.[1] ?? 0) - Number(/at (\d+\.\d+)/.exec(b)?.[1] ?? 0)) : ["      no candidate: no window event and no refusal of its openCombo triggers in the replay"]));
     // The log's side: the logged hits whose key shows each trigger's event, in the same span (the log's ms: frames as the log's clock).
     const [fromMs, toMs] = [(from * 1000) / FPS, (m.frame * 1000) / FPS];

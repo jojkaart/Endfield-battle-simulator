@@ -32,3 +32,13 @@ describe("a watched trigger's refusals", () => {
     for (const x of logOnly) expect(Array.isArray(x.refusals)).toBe(true);
   });
 });
+
+describe("a watched trigger that fired without its openCombo (reason `openCombo`, round 55)", () => {
+  it("names Typhoeus's Sign firings below 8 Signs, the openCombo's failed leaf (00ae)", () => {
+    const typhoeus = readLogFixture(new URL("../fixtures/pending/zmdlogs-00ae0a364ad4.json", import.meta.url).pathname);
+    const { triggerRefusals } = logBuffReplay(data, typhoeus, { probe: { refusals: ["chr_0034_typhoea:talent_sign_team"] } }).replay;
+    const below = (triggerRefusals ?? []).filter((r) => r.reason === "openCombo");
+    expect(below.length).toBeGreaterThan(0);
+    expect(below.every((r) => r.trigger === "talent_sign_team" && r.detail === JSON.stringify({ stack: "signs", atLeast: 8 }))).toBe(true);
+  });
+});

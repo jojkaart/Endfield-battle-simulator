@@ -599,7 +599,9 @@ export interface WindowEvent {
  * backlog-after-round-50 point 3: Arcane's log-only lasers took 40 minutes to trace to `by: controlled`): the event
  * matched its `on`, and `reason` refused it: `by` (its cause: whose event, the controlled operator), `cooldown` (its
  * ready frame in `detail`), `count` (maxCount reached), `perCast` (maxPerCast reached for the event's cast), `if` (its
- * condition: the first leaf that failed in `detail`), `chance` (the roll missed).
+ * condition: the first leaf that failed in `detail`), `chance` (the roll missed), `openCombo` (it fired, and its
+ * openCombo action's own condition failed: the leaf in `detail`; round 55: Typhoeus's Sign triggers gain the Sign and
+ * open her window only at 8, so a firing below 8 showed as no candidate in `zmdlogs gates --openers`).
  */
 export interface TriggerRefusal {
   readonly frame: number;
@@ -607,7 +609,7 @@ export interface TriggerRefusal {
   readonly trigger: string;
   /** The event (actions.ts firingLabel: `hit <operator> <skillId>`, `status <operator> <status>`, …). */
   readonly event: string;
-  readonly reason: "by" | "cooldown" | "count" | "perCast" | "if" | "chance";
+  readonly reason: "by" | "cooldown" | "count" | "perCast" | "if" | "chance" | "openCombo";
   readonly detail: string;
 }
 
