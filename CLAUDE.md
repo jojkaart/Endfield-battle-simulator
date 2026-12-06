@@ -167,12 +167,18 @@ after an enemy-away stretch, from the casts before its end: ungated it
 cost 9c6e's replay ×4.6 (round 38). A pinned tail cut (replayCast
 endsAt) drops the cast's detached landings a hold moved past it
 (advance.ts, round 38: c83c); a test landing one assumes
-`unlogged-tails: kept`. What a jump skips is schedule.ts `castBound`
-in `jumpCast` but each landing's own frame in drivers.ts `replayCast`'s
-JUMPDROP rule; before changing either, read
-docs/tried/2026-12-06-launched-landing-no-jumpdrop.diff (round 53:
-Laevatain's launched fragment ticks drop her jumps; held back for one
-hold-out). The placement's heldStart/castStart walks back
+`unlogged-tails: kept`. A cut tail can whiff instead of ending its cast
+(ReplayCastOptions.whiffFrom: its landings find nothing, its use-ups
+apply, the cast plays on); replayrun.ts TAIL_WHIFF `none` leaves it
+unread: a whiff by where the enemy was worsened the hold-outs
+(docs/tried/2026-12-06-tail-whiff-cast-bound.diff, round 55), so a new
+whiff rule reads the log's evidence of the cast's own effect. What a
+jump skips is schedule.ts `skippedBy` (jumpCast, and replayCast's check
+of a jump inside a kept one) but each landing's own frame in drivers.ts
+`replayCast`'s JUMPDROP rule; before changing JUMPDROP, read
+docs/tried/2026-12-06-launched-landing-no-jumpdrop.diff (rounds 53 and
+55: held back, the hold-outs worse alone and with 1a77's whiffed tail).
+The placement's heldStart/castStart walks back
 through stops by their scales and reads neither combo-operator-hold nor
 combo-curve: a hold reading's measure moves the replay, not the
 placement. Before measuring a placement rule (logcasts.ts placeWith),
