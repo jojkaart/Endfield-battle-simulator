@@ -157,6 +157,22 @@
           "if": {
             "stack": "signs",
             "atLeast": 8
+          },
+          "reading": {
+            "assumption": "typhoeus-combo-kept",
+            "reading": "trigger"
+          }
+        },
+        {
+          "kind": "openCombo",
+          "if": {
+            "stack": "signs",
+            "atLeast": 8
+          },
+          "onCooldown": "ready",
+          "reading": {
+            "assumption": "typhoeus-combo-kept",
+            "reading": "ready"
           }
         }
       ],
