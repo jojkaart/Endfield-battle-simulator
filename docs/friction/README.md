@@ -132,7 +132,9 @@ Task: one or two sentences on what the agent was asked to do, and its branch.
   function names, commands, error messages.
 - **Cause:** the structural reason (design, layout, missing tool, stale or
   scattered docs, slow feedback, ...), not just the symptom.
-- **Suggestion:** the change, specific enough to implement (where, what).
+- **Suggestion:** the change, specific enough to implement (where, what). One
+  resting on a claim about the game data ("these parts carry flag X") quotes
+  its census, `efsim gamedata find <type> --count <field>`, and the counts.
 - **Files:** the files the suggestion touches (round 13: a lead splitting a
   round beside another agent sorts the points by this line).
 - **Why it helps:** what it saves future agents, and any risk or cost.
