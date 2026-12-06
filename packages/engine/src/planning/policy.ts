@@ -693,19 +693,11 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   // canStartAt and applies a press to the last press's state, as `simulate` does.
   let pressed = init(ctx);
   let st = pressed;
-  // The read states since the last press, its own first: each is that state advanced, so any state one of them was
-  // advanced to (the memo: the basic attack's earliest start and the start checks advance to frames ahead) is that
-  // state advanced too, and the event stepping goes on from the latest of those at or before its frame instead of
-  // simulating the same frames again (round 55).
-  let since: TimelineState[] = [pressed];
+  // (Round 55 tried going on from the furthest state any read state since the last press had been advanced to, the
+  // memo's: 2% on the team runs and the diagnosis once the start checks stopped advancing ahead; dropped.)
   const stateAt = (f: number): TimelineState => {
     if (everyFrame) return f === pressed.frame ? pressed : advance(ctx, pressed, f);
-    if (f === st.frame) return st;
-    let base = st;
-    for (const c of since) for (const [g, s] of ctx.advanceMemo?.get(c) ?? []) if (g <= f && g > base.frame) base = s;
-    const r = base.frame === f ? base : advance(ctx, base, f);
-    since.push(r);
-    return r;
+    return f === st.frame ? st : advance(ctx, st, f);
   };
   const controlled = st.controlled;
   // Every press a list names is checked up front (an operator without that button fails loudly, not when first read).
@@ -735,7 +727,6 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
     observer?.press?.(action, frame, step, rule);
     st = apply(ctx, everyFrame ? pressed : st, { ...action, at: frame });
     pressed = st;
-    since = [st];
     rotation.push({ ...action, at: frame });
     presses.push({ step, rule });
     if (action.operator === controlled && strikeSkills.has(action.skill)) for (let i = 0; i < strikesSince.length; i++) strikesSince[i] = (strikesSince[i] as number) + 1;

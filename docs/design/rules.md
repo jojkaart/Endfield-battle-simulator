@@ -191,10 +191,11 @@ skipped); a press is applied to the read state (the `frames` stepping
 still applies it to the last press's state, so the stepping test also
 checks that the two give the same states); the basic attack's options
 are judged with startsNow at each frame visited, as every other press
-(the earliest-start cache and its `judgeEveryFrame` check are gone); the
-event stepping goes on from the furthest state any read state since the
-last press was advanced to (the memo); and `buttonSkill` is memoised per
-state on a memoised context. What is left is the simulation itself
+(the earliest-start cache and its `judgeEveryFrame` check are gone); and
+`buttonSkill` is memoised per state on a memoised context. Tried and
+dropped: the event stepping going on from the furthest state any read
+state since the last press had been advanced to (the memo): 2% once the
+start checks stopped advancing ahead. What is left is the simulation itself
 (advance's hits, about 40% of a run) and the cues' buttons
 (`skillAvailable` through `situationAt`). The probe
 scripts/probes/planning/rule-runs.ts prints each list's runs as digests
