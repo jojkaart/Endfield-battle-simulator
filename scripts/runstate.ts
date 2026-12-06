@@ -30,6 +30,13 @@
 //                                                hold-out fixtures it changed since its merge base with base, and
 //                                                whether it changed their verdict file (round 26: the documented
 //                                                way to ask before a merge, never a path or a diff)
+//        node scripts/runstate.ts --wait-ref <ref> [--from <commit>] [--limit <minutes>]   waits until <ref> (main by
+//                                                default) moves off <commit> (its commit at the start by default), or
+//                                                the limit (30 min) passes; checked every 15 s; last line `EFSIM-DONE
+//                                                wait-ref moved|limit`. Start it in the Bash tool's background mode:
+//                                                its end wakes the agent (round 52, the round-50-tools report point 4:
+//                                                the paperwork agent's wait for the lead's merge of the other agent's
+//                                                branch was a scratch polling script each round)
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -225,8 +232,67 @@ export function touching(base = "main", here = ROOT): string[] {
   return [...out, `${out.length ? "and " : ""}${idle} other worktree(s) with nothing beyond ${base}`];
 }
 
-function main(argv: string[]): number {
+/** What `--wait-ref` needs from the world: the ref's commit, a pause, the clock (tests give their own). */
+export interface WaitWorld {
+  readonly rev: (ref: string) => string;
+  readonly sleep: (ms: number) => Promise<void>;
+  readonly now: () => number;
+}
+
+const realWorld: WaitWorld = {
+  rev: (ref) => git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]).trim(),
+  sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+  now: () => Date.now(),
+};
+
+/**
+ * Waits until `ref` names another commit than `from` (its commit at the call by default) or `limitMs` passes, checking
+ * every `everyMs`: "moved" with the new commit, or "limit". A ref that doesn't resolve is an error at once.
+ */
+export async function waitRef(ref: string, o: { readonly from?: string; readonly limitMs?: number; readonly everyMs?: number } = {}, world: WaitWorld = realWorld): Promise<{ readonly result: "moved" | "limit"; readonly from: string; readonly to: string }> {
+  const start = world.rev(ref);
+  if (!start) throw new Error(`--wait-ref ${ref}: not a commit`);
+  const from = o.from ? world.rev(o.from) || o.from : start;
+  const limit = o.limitMs ?? 30 * 60_000;
+  const every = o.everyMs ?? 15_000;
+  const t0 = world.now();
+  for (;;) {
+    const at = world.rev(ref);
+    if (at && at !== from) return { result: "moved", from, to: at };
+    const left = limit - (world.now() - t0);
+    if (left <= 0) return { result: "limit", from, to: at };
+    await world.sleep(Math.min(every, left));
+  }
+}
+
+/** `--wait-ref`'s options: the ref (main by default), --from and --limit (minutes). */
+export function waitOptions(args: readonly string[]): { readonly ref: string; readonly from?: string; readonly limitMs: number } {
+  const value = (flag: string) => {
+    const i = args.indexOf(flag);
+    return i >= 0 ? args[i + 1] : undefined;
+  };
+  const flagged = new Set(["--from", "--limit"].flatMap((f) => {
+    const i = args.indexOf(f);
+    return i >= 0 ? [i, i + 1] : [];
+  }));
+  const ref = args.find((a, i) => !flagged.has(i) && !a.startsWith("--")) ?? "main";
+  const limit = value("--limit");
+  const minutes = limit === undefined ? 30 : Number(limit);
+  if (!(minutes > 0)) throw new Error(`--limit ${limit}: minutes, a positive number`);
+  const from = value("--from");
+  return { ref, ...(from ? { from } : {}), limitMs: minutes * 60_000 };
+}
+
+async function main(argv: string[]): Promise<number> {
   const [cmd, job, ...rest] = argv;
+  if (cmd === "--wait-ref") {
+    const o = waitOptions(argv.slice(1));
+    process.stdout.write(`runstate: waiting for ${o.ref} to move${o.from ? ` off ${o.from}` : ""} (at most ${o.limitMs / 60_000} min, checked every 15 s)\n`);
+    const r = await waitRef(o.ref, o);
+    process.stdout.write(r.result === "moved" ? `runstate: ${o.ref} moved ${r.from.slice(0, 9)} → ${r.to.slice(0, 9)}\n` : `runstate: ${o.ref} still at ${r.from.slice(0, 9)} after ${o.limitMs / 60_000} min; run it again to go on waiting\n`);
+    process.stdout.write(`EFSIM-DONE wait-ref ${r.result}\n`);
+    return 0;
+  }
   if (cmd === "--where") {
     process.stdout.write(where(job).join("\n") + "\n");
     return 0;
@@ -248,7 +314,7 @@ function main(argv: string[]): number {
   else if (cmd === "end" && job && rest[0]) endRun(job, rest[0]);
   else if (cmd === undefined) process.stdout.write(describeRuns().join("\n") + "\n");
   else {
-    process.stderr.write("usage: node scripts/runstate.ts [start <job> [note…] | end <job> <result> | --where [base] | --rerun | --touching [base] | --holdout-reach <ref> [base]]\n");
+    process.stderr.write("usage: node scripts/runstate.ts [start <job> [note…] | end <job> <result> | --where [base] | --rerun | --touching [base] | --holdout-reach <ref> [base] | --wait-ref [ref] [--from <commit>] [--limit <minutes>]]\n");
     return 2;
   }
   return 0;
@@ -256,5 +322,5 @@ function main(argv: string[]): number {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (printHelp(process.argv.slice(2, 3), import.meta.url)) process.exit(0);
-  process.exitCode = main(process.argv.slice(2));
+  void main(process.argv.slice(2)).then((c) => (process.exitCode = c));
 }

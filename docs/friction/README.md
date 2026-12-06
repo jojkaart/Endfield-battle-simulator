@@ -67,7 +67,12 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    through two rounds without a new report hitting it moves to the
    backlog's "Parked" list (one line: title, where its full text is); a
    new report that hits it again brings it back, its text from there.
-5. **The paperwork, in this order** (round 11): the new backlog first,
+5. **The paperwork, in this order** (round 11). The agent writing it waits
+   for the lead's message that the other agent's branch is merged with
+   `node scripts/runstate.ts --wait-ref main` in the Bash tool's background
+   mode (its `EFSIM-DONE wait-ref moved|limit` end wakes it; round 52, the
+   round-50-tools report point 4: a scratch polling script each round),
+   then merges main once. The new backlog first,
    `node scripts/friction.ts carry <backlog.md> <n,…> --start <k> --label
    "<name>,"` (the points carried into it, renumbered, their **From:**
    lines extended; `--lists [--park <n,…>] [--drop <text>]…` also prints
