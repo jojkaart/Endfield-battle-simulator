@@ -78,15 +78,15 @@ export interface GatingFight {
  * The kind of a trace step for the holds' split, from its record (BuffTrace.cause; round 56, the round-54-views-records
  * report point 2: a regex on the printed words before): the owner's own skill by id, another's ultimate, another's
  * cast, the hidden holds, the hold at a Stagger break, the log's Stagger steps, pauses, battle events, time to a sample.
+ * `skillKind`: a teammate's kit skill's kind (undefined: no such skill), from the fight's own data.
  */
-export function stepKind(data: GameData, fx: LogFixture, owner: string, cause: StepCause): string {
+export function stepKind(owner: string, cause: StepCause, skillKind: (operator: string, skillId: string) => string | undefined): string {
   switch (cause.kind) {
     case "cast": {
       if (cause.operator === owner) return `own ${shortSkill(cause.skillId)}`;
-      const b = fx.team.find((x) => x.operator === cause.operator);
-      const k = b ? effectiveKit(data, b)?.skills.find((x) => x.skillId === cause.skillId) : undefined;
-      if (!k) return `cast ${cause.skillId}`;
-      return k.kind === "ultimate" ? "others' ultimates" : "others' casts";
+      const kind = skillKind(cause.operator, cause.skillId);
+      if (kind === undefined) return `cast ${cause.skillId}`;
+      return kind === "ultimate" ? "others' ultimates" : "others' casts";
     }
     case "hold":
       return cause.atBreak ? "the holds at Stagger breaks" : "hidden holds";
@@ -109,6 +109,10 @@ export function gatingWindows(data: GameData, fx: LogFixture, owner: string, buf
   const kitBuff = kit?.buffs.find((b) => b.id === buff);
   if (!build || !kit || !kitBuff) throw new Error(`zmdlogs gating: ${fx.id ?? "the log"} has no ${owner}:${buff} (efsim kit <operator> lists its buffs)`);
   const spec = `${owner}:${buff}`;
+  const skillKind = (operator: string, skillId: string) => {
+    const b = fx.team.find((x) => x.operator === operator);
+    return (b ? effectiveKit(data, b)?.skills.find((x) => x.skillId === skillId) : undefined)?.kind;
+  };
   const seconds = typeof kitBuff.duration === "number" ? kitBuff.duration : null;
   const ran = opts.long ? LONG_SECONDS : seconds;
   const assume = opts.assume && Object.keys(opts.assume).length ? { assume: opts.assume } : {};
@@ -132,7 +136,7 @@ export function gatingWindows(data: GameData, fx: LogFixture, owner: string, buf
       const parts = new Map<string, number>();
       for (const x of steps) {
         if (x.frame >= frame || x.frames === 0) continue;
-        const kind = stepKind(data, fx, owner, x.cause);
+        const kind = stepKind(owner, x.cause, skillKind);
         parts.set(kind, (parts.get(kind) ?? 0) + x.frames);
       }
       const total = [...parts.values()].reduce((a, b) => a + b, 0);

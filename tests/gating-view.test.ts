@@ -51,13 +51,16 @@ describe("a gating buff's windows against the casts it gates (gatingWindows)", (
       if (x.cause.kind === "sample") expect(x.step).toMatch(/^time to the next sample/);
     }
     const own = traces.find((x) => x.cause.kind === "cast" && x.cause.operator === L);
-    expect(own && stepKind(data, fx, L, own.cause)).toMatch(/^own /);
-    const other = fx.team.find((b) => b.operator !== L)?.operator ?? "";
-    expect(stepKind(data, fx, L, { kind: "cast", operator: other, skillId: "no_such_skill" })).toBe("cast no_such_skill");
-    expect(stepKind(data, fx, L, { kind: "hold" })).toBe("hidden holds");
-    expect(stepKind(data, fx, L, { kind: "hold", atBreak: true })).toBe("the holds at Stagger breaks");
-    expect(stepKind(data, fx, L, { kind: "stagger" })).toBe("the log's Stagger steps");
-    expect(stepKind(data, fx, L, { kind: "sample" })).toBe("time to the next sample");
+    const kinds: Record<string, string> = { other_ult: "ultimate", other_combo: "combo" };
+    const skillKind = (_op: string, id: string) => kinds[id];
+    expect(own && stepKind(L, own.cause, skillKind)).toMatch(/^own /);
+    expect(stepKind(L, { kind: "cast", operator: "x", skillId: "other_ult" }, skillKind)).toBe("others' ultimates");
+    expect(stepKind(L, { kind: "cast", operator: "x", skillId: "other_combo" }, skillKind)).toBe("others' casts");
+    expect(stepKind(L, { kind: "cast", operator: "x", skillId: "no_such_skill" }, skillKind)).toBe("cast no_such_skill");
+    expect(stepKind(L, { kind: "hold" }, skillKind)).toBe("hidden holds");
+    expect(stepKind(L, { kind: "hold", atBreak: true }, skillKind)).toBe("the holds at Stagger breaks");
+    expect(stepKind(L, { kind: "stagger" }, skillKind)).toBe("the log's Stagger steps");
+    expect(stepKind(L, { kind: "sample" }, skillKind)).toBe("time to the next sample");
   });
   it("prints a line per window, a line per bound and the counts", () => {
     const text = gatingView(data, logs, L, "twilight");
