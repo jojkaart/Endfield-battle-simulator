@@ -67,6 +67,12 @@ export const REGISTRY_CHECKS: readonly { readonly files: readonly string[]; read
     test: "tests/kit-view.test.ts",
     names: "assumptions",
   },
+  // Round 54 (the round-53-combo-windows report point 4): a kit assumption's line in the doc's index.
+  {
+    files: ["packages/data/kits/", "docs/design/assumptions.md"],
+    test: "tests/engine-assumptions.test.ts",
+    names: "index every kit assumption",
+  },
   {
     files: ["packages/logs/src/buffreplay.ts", "packages/logs/src/decisionsview.ts", "tests/helpers/replay.ts"],
     test: "tests/decisions.test.ts",
