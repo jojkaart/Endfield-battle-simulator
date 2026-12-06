@@ -856,6 +856,62 @@ notes; 1cd1 doesn't decide it.
    buff_abilityentity_eny_0127_bigents_skill05(_1) (fetched): skill05's spawned entities, each with its own HP (a
    share of Max HP) and a 3-stack shield, separate targets rather than a factor on the boss (not read).
 
+## The hold-outs' stage fights: what round 53 found (2026-12-06)
+
+Base 2c04861 (the scoreboard: hold-out stage fights 14, mean |damage error| 5.6%, mismatch 13.5%, plain 67.4%;
+their kit fights 1.5%; the development stage fights 1.0%). The question: are the hold-outs' stage fights worse because
+the development ones' stage rules are fitted per fight (a fixture's stageFactors, pauses, a scripted boss)?
+
+**The census** (`efsim gamedata stages --census`, StageLoad.notRead through `gamedata enemy`, every development
+fixture's hand-written stage fields; scratch census scripts over DungeonTable's high-difficulty, tower and boss-rush
+stages):
+
+| Kind | Fights | Data rule possible? |
+|---|---|---|
+| stageFactors, a break phase (Hard 11's ×0.1) | 8bca, c627, c6d8 | yes but its start: done (round 53, below) |
+| stageFactors, an enrage skill (Hard 18) | 8915 | data already but the cast and the shield's end (the AI's; the data's count, read from the replay: tests/stage-factors.test.ts) |
+| stageFactors, a guard window: Ruan Yi ×0.05 to a mini break | 94e2 (2 windows) | no: buff_eny_0081_ruanyi_P1_weakness_5 and the guard's buffs aren't fetched (Json/BuffData/buff_eny_0081*, Json/SkillData/eny_0081*); buff_common_mini_poise_break_ruanyi (fetched) creates the weakness at a Stagger node after HP and bar checks |
+| stageFactors, a guard window: Tower 24's ×0.2 | f4d7 (3 windows; c703, 2495, 2de9 show it unwritten) | no: the boss's skills aren't fetched (Json/SkillData/eny_0075_lbroshan_*), and the guard is by where a hit comes from |
+| pauses | 2ca3 | no: a whole-game pause, no stage text |
+| SCRIPTED_ENEMIES / STAGE_ENEMIES (category only) | 94e2; 6339, 7b54, f574 | - |
+| StageLoad.notRead | babyents ×3 variants, slwood ×2 (loadOpeningShields: is-hit paths) | the number shields of Hard 31–33, read by numberShield and the several-targets replay instead |
+| unread stage params, development stages | none | - |
+| unread stage params, every high-difficulty, tower and boss-rush stage | towers 1, 2, 3, 6, 8, 11, 14, 17, 18, 22, 23 (all three difficulties) | no development log on any; 1.7 added towers 21–26, and 22 (extra Stagger per skill hit: buff_tower_022_extra_poise_on_skill_dmg_hit, fetched), 23 (enemy HP per kill) and 26 have none |
+
+**A hold-out against Hard 11, Hard 18 or Ruan Yi without its entry** would read ×10, ×2–×5 or ×20 on its phase's hits:
+Hard 11's or Hard 18's would put one fight's error past +100% and the stage row's mean past 7%, so none is among the
+hold-outs; Ruan Yi's two guards would add about +8% (94e2's guarded hits are 0.6% of its total, ×20). **Ruled out** as
+the hold-outs' stage error: the per-fight stage factors of Hard 11 and Hard 18 (the arithmetic above).
+
+**Where the hold-outs' stage error lives** (measure's new per-category line, kindLines, base 2c04861): every hold-out
+cast tail is a stage fight's: stage fights' "cast tail" 2.66% of a fight's total (37 points summed over 14 fights,
+about half the row's |error|), against the development stage fights' 0.01% and the earlier pending stage fights'
+0.09%; "no cast" 1.53% (development stage 0.77%), "cast gap" 0.66% (0.22%). By flag (the new "· flag, its stage fights" line, OneSided
+flags `away before|after|inside`): **all 2.45 of the 2.66% cast tail sits within 1 s before an away stretch's last
+logged hit** (`cast tail · away before`), with 0.48% `no cast · away before`; the log-only side 0.22% `no landing ·
+away after`. The development stage fights have 0.02% `cast gap · away` in all, the earlier ones 0.09% `cast tail · away
+before`. The development cases: 3aa6 45.53 s (Zhuang Fangyi's ninth Empyrean strike, a frame before the Si boss's
+life-ending hits at 45.568 s, which the replay lands on their frame 1367) and 94e2 45.47 s (Tangtang's spout2 before
+Ruan Yi's 45.71 s stretch). **Ruled out:** the hidden holds across the stretch (engine assumption pause-holds `away`
+and `none`: the hold-out stage row 5.6 → 5.6%, both; development 4d60 worse); the stretch's far side (`away after`
+carries no replay-only share).
+
+**Fixed in part (round 53, docs/journal/2026-12-06-08-round-53-stage-the-stage-fields-census-hard-11-s-phase-from.md):
+the leaving edge** (enginecheck.ts LEAVING_EDGE_MS = KILL_EDGE_MS, 0.15 s before the stretch's last logged hit, under
+enemy-away `absent`): hold-out stage fights' mean |damage error| 5.6 → 3.5%, nothing worse. 0.5 s (2.8%) and 1 s (2.6%)
+not kept: a landing a whole step before the leaving hit, its cast's logged hits on both sides (94e2), is a whiff by
+position, undecided under the owner's rule without an effect of its own (docs/tried/2026-12-06-leaving-edge-wide.diff).
+**Still possible** for the rest of the `away before` share (about 0.9 of the 2.45 points, by the 1 s variant): the
+landings' own kit effects absent from the log (the whiff rule, onesided.ts ownEffects; `zmdlogs totals --whiffs` on
+the development cases first), a boss that turns untargetable before its last hit lands (a hit already in flight
+logged after: 94e2's projhit_1 at 45.706 s), the replay's casts late by a step at a life's end.
+
+**Still possible:** a stage the development logs don't cover (towers 22, 23, 26; the boss rushes against Nefarith,
+the Trinity, the Pale Sentinel, the Blightshade miniboss) whose boss is out of reach in stretches shorter than an away
+stretch (6 s) or behind a damage immunity (Hard 2's Heavy Sting α, Tower 26's undeadable Ethillu); Ruan Yi's guard
+in a hold-out. **Next:** a log refresh that imports development logs of those stages (`zmdlogs candidates --version
+1.7`), before any rule for them; the Ruan Yi and Tower 24 globs fetched for their guards.
+
 ## Stages that err one way: what round 38 found (2026-12-03)
 
 The stage leads of round 38 (the stages agent), each fight against its stage's data (`efsim gamedata enemy
