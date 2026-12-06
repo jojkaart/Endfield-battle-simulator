@@ -122,3 +122,20 @@ describe("Rossi's bleed takes its ATK again at each tick (tick-snapshot)", () =>
     expect([29782, 30739, 31732, 32788, 33829].filter((t) => application.get(t))).toEqual([]);
   });
 });
+
+// From tests/logcasts-landings.test.ts (round 52, the round-49-held-back report point 4: 34 s alone, a 60 s timeout
+// under load in the default suite).
+describe("a logged landing a jump would skip", () => {
+  it("the replay drops the jump and its path (d572: Rossi's sequence-2 perfect hit at 39.23 s, its Lift and extra Vulnerable, no late hit)", () => {
+    const fx = fixtureFile("pending/zmdlogs-d5720d9ceb94.json");
+    const W = "chr_0028_wulfa";
+    const r = logBuffReplay(data, fx).replay;
+    const near = (f: number, t: number) => Math.abs((f * 1000) / 30 - t) < 100;
+    // No late hit beside the perfect one (it landed 14 frames earlier, consuming the infliction the perfect one needs).
+    expect(r.hits.filter((h) => h.operator === W && h.hitId === "late" && h.frame > 1140 && h.frame < 1190)).toHaveLength(0);
+    // Its Lift at the logged airborne hit, and two Vulnerable stacks (the Lift's and the perfect hit's own): 1 → 3.
+    expect(r.reactions.some((e) => e.kind === "physical" && e.operator === W && e.status === "lift" && near(e.frame, 39231))).toBe(true);
+    const v = r.reactions.filter((e) => e.kind === "vulnerable" && e.operator === W && near(e.frame, 39231));
+    expect(v.map((e) => (e.kind === "vulnerable" ? [e.before, e.stacks] : null))).toEqual([[1, 2], [2, 3]]);
+  });
+});
