@@ -4,9 +4,58 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 313 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 314 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-06: Round 55 combo order: oldest icon first
+
+Agent D of round 55. Goal: the owner's answer to [in-game test 126](in-game-tests.md#test-126) (one press of the
+shared combo key fires the oldest icon up; icons that come up together by team order, which the game's combo
+priority setting changes) as the simulation's rule, the log check unmoved.
+
+**Done.**
+- Engine assumption `combo-queue` defaults to `queue` (packages/engine/src/assumptions.ts). A tie (the same
+  queueFrame) now goes by `TimelineScenario.comboPriority` (new, optional: the game's setting, operator IDs first to
+  last, the unlisted after in team order), else team slot order (timing.ts comboRank; windowsAhead). createContext
+  refuses a priority naming an operator outside the team or twice; the scenario schema, readScenario and scenarioDoc
+  carry it. `free` and `stack` read no tie order. tests/combo-queue.test.ts: oldest first as the default, a tie by
+  slot order, a tie by the priority (which never puts an older icon behind), the refusals, `free` / `stack` unchanged.
+- **The log check:** identity at eea9c69 first said c77c differed: the replay's button-variant and kit-gate checks
+  reach gatesFrom through earliestStart (Typhoeus's combo_skillfloating at 135.13 s SKIPped instead of MADE, ten
+  INSIDE lines). windowsAhead now orders nothing in a replayed fight (TimelineContext.replayed): the log decides the
+  presses and the replay's windows aren't the game's icons. Identity after: the same for every log (0 of 100
+  development logs, 0 of 29 hold-outs).
+- **Examples:** six stopped playing (a combo waiting behind an older icon until its own window closed). Each by the
+  older icon's combo first where that plays (antal-focus 625,771 → 618,160; endministrator-crystals 291,040 → 330,159;
+  ink-melt-zero 2,856,415 → 2,766,448), the combo priority (si-laevatain-liino-gilberta: Si, Gilberta, Laevatain:
+  Gilberta's and Laevatain's icons come up together; total unchanged, 2,658,064), or a reorder with efsim repair's
+  later starts (typhoeus-arcane-liino-perlica 5,447,772 → 5,584,023; its zero companion 4,861,534 → 4,332,014, no
+  priority better). A scratch search (each failing step moved later, or a later step moved before it, then repair)
+  beat plain `efsim repair` everywhere it differed; each description names both. Antal's swap moved before Gilberta's
+  combo gives 716,721: the old rotation missed it (not taken: not a repair).
+- **Kit tests:** five files' hand-made rotations press a combo with an older icon up (the Endministrator's sealed
+  opening, Pogranichnik's Da Pan paths, Yvonne's Navigator, Aspirant on Estella, Antal's Lift repeat): they pin
+  `free` with why, being about kits. The Endministrator example's P2 check reads Estella's next basic attack (her
+  combo now comes before the battle skill).
+- **Team numbers** (team-ab against eea9c69, 32 seeds from 1001, sustained DPS, full / zero energy):
+  Estella-Si-Akekuri-Arcane +0.25% / +0.90% (63,794 → 63,953; 60,466 → 61,009); Typhoeus-Arcane-Liino-Perlica
+  −0.30% / −1.12% (59,154 → 58,979; 59,188 → 58,527): within one to two standard errors (sd 1,500–2,200 over 32
+  seeds: a standard error near 0.6% of the mean). The owner's other team, Typhoeus-Arcane-Liino-Kay, loses
+  clearly: −4.37% / −7.90% (75,524 → 72,224; 73,932 → 68,090; Kay's share 20.3% → 17.4% at seed 1001), and Ink Melt
+  −8.99% / −5.07% (61,306 → 55,795; 58,483 → 55,517). Their rules lists were written under `free` ("combos when
+  lit"): a press now waits behind an older icon, and its own window can close meanwhile. Re-tuning them under
+  `queue` (`efsim rules --guided`, or a combo priority in the scenario) is the next step for those pages.
+
+**Decisions.** The owner's words read as a tiebreak: the priority setting orders icons of one frame, never an older
+icon behind a newer one (open to the owner's confirmation). `stack` keeps "a tie no order" (a counter-reading, left
+as it was). The replay guard sits in windowsAhead, not in the replay's callers: every route from the log check to
+gatesFrom (button variants, INSIDE's kit gate) stays unordered.
+
+**Open.** The logs' 236 of 603 presses with an older icon up now say the replay's windows are wrong there: windows the
+game shows no icon for (a trigger inside the cooldown, test 127 for Typhoeus), events the game doesn't count, icons
+kept up longer (open-problems "Time gates" item 9). The tie order isn't checked against the logs' 254 tie-only
+presses.
 
 ## 2026-12-06: Round 54 agent A: tools and the paperwork
 
@@ -384,44 +433,3 @@ Problems: team-ab takes no `--assume` and its identity step fails once an exampl
 the team cost came from a scratch loop over `efsim rules --assume` under with-lock. A view reading a replay's
 windows needs the timeline's kits and own-window skills, which BuffReplay doesn't expose (gatesview.ts
 queueContextOf rebuilds them).
-
-## 2026-12-06: Round 51 holds: a shared timer's layers kept to the log, 9847's ramp in the Stagger
-
-Goal: the hidden holds treat no layered kit buff as a clock (d4fb's Chen Qianyu Slashing Edge out at 19.37 and 96.27 s
-in the replay, her hits at 19.46–26.99 s and 97.05–100.34 s reading two layers; a9d7's 169.40 s); 9847's Corrosion
-ramp asks for a hold the placement never makes (60.77–74.56 s, its late end at 80.4–81.9 s, the Vulnerable expiry at
-126.09 s). Base fe7c1b7.
-
-Done:
-
-- **A layered buff on one shared timer is decided for its whole stack by the log** (holds.ts sharedTimerClock:
-  KitBuff.sharedTimer, BuffData stackingType 8 / 10, nothing else in NOT_A_CLOCK; holdinputs.ts sharedTimerEnd and
-  syncSharedTimers under hidden-holds' `log`). The export lists such a buff as one run from its first layer, its
-  `since` kept through the refreshes (d4fb's Slashing Edge from 78.34 to 113.92 s through every layer), so a run
-  listed past the replay's expiry is the game's timer still on: every layer is pinned to the listing's end (by the
-  stack's newest layer, LoggedLaneEnds `listedRuns`), and a later layer puts the pinned older ones back on its timer
-  (buffs.ts withBuff refreshes their ends but keeps `pinned`). No new reading: a part of `log`
-  (docs/design/assumptions.md). tests/shared-timer-ends.test.ts pins d4fb (two layers and plain at 19.46 s and
-  97.05 s, three and four at 22.82 and 25.98 s).
-- **Measured** (`npm run measure -- --base fe7c1b7`, the two parts as variants): development 8 better (2de9, 4d60,
-  9847, 9d9b, a27b, a9d7 395 → 399 with −1.4 → −1.2%, c4f3, c703), none worse, 2 mixed (4a64, c7dd: the per-hit
-  error closer in both); earlier pending 3 better (4bfc, abfd, d4fb plain 883 → 899, mismatch 10 → 2, −0.3 →
-  −0.1%); the hold-outs one mixed (plain +8, assumed +1, fallback −9, the per-hit error closer), 28 unchanged.
-  Operator bias: development mean |bias| 0.92 → 0.91%; Chen Qianyu −1.10 → −0.96% (the bias probe: d4fb −0.76 →
-  −0.25%, its combo −4.85 → −3.65%; a9d7 −0.92 → −0.68%), Perlica −0.29 → −0.17%, Yvonne −0.30 → −0.40% (abfd's
-  −0.61%, her basic chain: open).
-- **Dropped: the same timer's episodes as hold bounds** (sharedTimerBounds: each run of the timer against the log's
-  run, from its last layer): alone d4fb 883 → 880 (−1.0%), de6a 324 → 322, 9d9b worse; on top of the ends d4fb 899 →
-  896, 9d9b, c4f3, de6a worse. The bounds move every coupled clock more than the ends leave to fix
-  (docs/tried/2026-12-06-shared-timer-bounds.diff).
-- **9847's ramp:** every bound asking in 60.77–81.92 s (the ramp's, Gilberta's field run from 60.77 s, Avywenna's
-  vuln_pulse and weapon runs) lies inside the Stagger 58.46–83.17 s and is dropped against the holds' flatness there
-  (`stagger-holds` `none`), not against another bound, so `holds --dropped` names no conflict; under `combos-full`
-  only the 74.56 s step is kept (no combo stop in 60.77–73.73 s). The 126.10 s Corrosion's further 0.23 s is in the
-  second Stagger; the 126.09 s Vulnerable expiry is outside both and no lane bounds it. No single hold explains the
-  three. The 0.30 s asked at 64.75 and 135.25 s matches Avywenna's EX-lance recall dilation (0.4 s, interrupt_weakness,
-  layer 1), which `freeze-ramp` `statuses`, round 35's layer-1 ruling and the missing SkillData dilation loader keep
-  out; a variant with a substitute hit-stop buff couldn't test it. In-game test 125 asks the screen.
-
-Problems: the lock's queue (a `holds --dropped --all` waited 25 min behind premerges and was stopped unread); the
-measure log's hold-out heading can't be grepped (the guard), the round's friction report.

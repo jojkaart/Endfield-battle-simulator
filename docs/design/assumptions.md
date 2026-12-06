@@ -847,15 +847,30 @@ trigger inside the cooldown) the counts are 127 older (79 of them pressed later,
 170 shut presses against 108. With each icon's place its stretch's first opening instead (a refresh keeping its
 place, `--first`): 292 older against 172 newer, both worse, so a refresh moves the icon. The second presses from a
 window a press ran in (Kay's Tower 25 fights 8, Wulfgard across a cooldown reset 6, Arclight 2, one each Si, Liino, Camille, Arcane; Rossi's sequences 40) need no new
-trigger: a used icon comes back when the combo is ready, as queueFrame reads it. In-game test 126 asks which icon one
-press fires.
+trigger: a used icon comes back when the combo is ready, as queueFrame reads it.
 
-- `free`: the engine until round 51, and the default until test 126 answers: the logs contradict `queue`.
-- `queue`: the owner's description. The development logs have 236 presses it forbids (127 under `shut`). The team
+Round 55: [in-game test 126](../in-game-tests.md#test-126) answered (the owner, 2026-12-06): one press of the combo
+key fires the oldest icon up, first in, first out ("this happens a lot"); icons that come up together go by the
+operators' order in the team, which the game's combo priority setting can change. `queue` is the default; a tie
+(the same queueFrame) goes by TimelineScenario.comboPriority, the setting, else team slot order (timing.ts comboRank:
+an operator earlier in the team fires first); the priority only orders a tie, never an older icon behind a newer one
+(the owner's words read as a tiebreak; the owner to confirm). The log check never reads the reading: replayCast places
+the logged presses, and windowsAhead orders nothing in a replayed fight (TimelineContext.replayed), where the replay's
+other starts reach gatesFrom through earliestStart (`queue` moved c77c's button-variant check at 135.13 s and ten
+INSIDE lines until that guard: `node scripts/identity.ts` says the same for every log). The logs' 236 presses with an older icon up (93 with the older combo pressed next from the
+same window) now read as windows the replay opens that the game showed no icon for, or kept up longer than the
+game: which openings are wrong is a lead for a later round (open-problems "Time gates" item 9).
+
+- `free`: the engine until round 54 (the default from round 51 until test 126 answered).
+- `queue`: the owner's description and answer (test 126); the default from round 55, a tie by combo priority, else
+  team order. Round 55's team-ab against eea9c69 (32 seeds from 1001, sustained DPS, full / zero energy):
+  Estella-Si-Akekuri-Arcane +0.25% / +0.90%, Typhoeus-Arcane-Liino-Perlica −0.30% / −1.12%,
+  Typhoeus-Arcane-Liino-Kay −4.37% / −7.90%, Ink Melt −8.99% / −5.07% (rules lists written under `free`; six examples
+  repaired: the round's journal entry). The development logs have 236 presses it forbids (127 under `shut`). The team
   pages' rules runs (32 seeds from 1001 at bcaf4da, team-ab's runs under each reading: the table in the round's journal
   entry): Typhoeus-Arcane-Liino-Perlica −1.33% full energy, −1.53% from zero (sd 2,106 / 1,769: about 2 standard
-  errors), Estella-Si-Akekuri-Arcane −0.20% / +0.00%. The typhoeus example scenario's rotation stops playing (its
-  Typhoeus floating combo at frame 256 waits behind an older icon, then her hover has ended).
+  errors), Estella-Si-Akekuri-Arcane −0.20% / +0.00%. The typhoeus example scenario's rotation stopped playing (its
+  Typhoeus floating combo at frame 256 waits behind an older icon, then her hover has ended; repaired in round 55).
 - `stack`: newest first. The development logs have 122 presses it forbids (74 under `shut`), against `queue`'s 236,
   23 of them only a Liino or Rossi window up. The team pages' rules runs: Typhoeus-Arcane-Liino-Perlica +0.15% full,
   −0.47% from zero; Estella-Si-Akekuri-Arcane −0.14% / +0.16% (within the noise); the typhoeus example stops playing
