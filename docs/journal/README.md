@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-06: Round 55, Laevatain: a whiffed tail, one jump rule](2026-12-06-13-round-55-laevatain-a-whiffed-tail-one-jump-rule.md)
 - [2026-12-06: Round 54 agent A: tools and the paperwork](2026-12-06-10-round-54-agent-a-tools-and-the-paperwork.md)
 - [2026-12-06: Round 54, views and records (agent B)](2026-12-06-09-round-54-views-and-records-agent-b.md)
 - [2026-12-06: Round 53 stage: the stage fields' census, Hard 11's phase from the data, the hold-outs' stage error by away stretches](2026-12-06-08-round-53-stage-the-stage-fields-census-hard-11-s-phase-from.md)
