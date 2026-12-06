@@ -320,6 +320,7 @@
       "label": "Blazing Exorcism",
       "damageType": "battle",
       "available": { "not": { "buffActive": "hunter_state" } },
+      "dataOverride": { "teamEnergy": "Kit as written, undecided (round 52 marks it, no value change): the part sits in chr_0033_camille_normal_skill_projhit (launched at 12), which the kit keeps on the cast like the hit abilityrange_first; no log has decided whether a cut after 12 keeps the grant (`detached`)." },
       "teamEnergy": [{ "frame": 12, "ratio": 1 }],
       "hits": [
         {
