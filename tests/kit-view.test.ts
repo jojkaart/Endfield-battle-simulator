@@ -85,6 +85,12 @@ describe("efsim assumptions", () => {
     const one = assumptionsList(data, /^buff-in-stop$/);
     expect(one).toMatch(/^1 open assumption/);
   });
+
+  it("marks a simulation-only reading under --readers (round 56)", () => {
+    expect(assumptionsList(data, /^combo-queue$/, [])).toMatch(/^ {2}simulation only: the log check never reads it/m);
+    expect(assumptionsList(data, /^combo-queue$/)).not.toMatch(/simulation only/);
+    expect(assumptionsList(data, /^buff-in-stop$/, [])).not.toMatch(/simulation only/);
+  });
 });
 
 describe("efsim kit: a cooldown's clock and its mechanism (cooldown-clock report point 3)", () => {

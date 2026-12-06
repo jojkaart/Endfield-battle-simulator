@@ -84,6 +84,8 @@ export function assumptionsList(data: GameData, filter?: RegExp, sites?: readonl
       ...Object.entries(a.readings).flatMap(([r, what]) => [`  ${r === a.default ? "*" : " "} ${r}: ${what}`, ...(note?.readings.has(r) ? [`      ${note.readings.get(r)}`] : [])]),
       ...(sites && !a.operator ? readerLines(a.id, sites) : []),
       ...(sites && !a.operator && (engineAssumption(a.id)?.checkReaders ?? []).length > 0 ? [`  the log check follows it in: ${(engineAssumption(a.id)?.checkReaders ?? []).join(", ")} (checkReaders)`] : []),
+      // Round 56 (agent B's carry from the round-55-combo-order report point 2): a reading the log check never reads.
+      ...(sites && !a.operator && engineAssumption(a.id)?.simulationOnly ? ["  simulation only: the log check never reads it, so a change of its default moves no log (simulationOnly; tests/assumption-readers.test.ts)"] : []),
     ];
   });
   return [`${all.length} open assumption(s)${filter ? ` matching /${filter.source}/` : ""}; * marks the default reading, an indented line the evidence (docs/design/assumptions.md). Another reading: --assume <id>=<reading> (repeatable).`, "", ...lines].join("\n");
