@@ -48,9 +48,12 @@
 //                                                     a script's own output at <ref>'s version of the script and at
 //                                                     this tree's (round 50, the round-48-tools report point 1: measure's
 //                                                     summary before and after a refactor took a hand copy of the old
-//                                                     file): the ref's file is copied beside this one
-//                                                     (scripts/cli-ab-old-<hash>-<name>, removed after) so it imports this
-//                                                     checkout's modules, as the hand copy did, and both run from here
+//                                                     file): the ref's file is copied under the run's scratch folder
+//                                                     (scratch/cli-ab/<hash>-<pid>/old-<name>, removed after), its
+//                                                     relative imports and ROOT lines rewritten to this checkout's
+//                                                     (scriptCopyText; round 52, the round-50-tools report point 3: a
+//                                                     copy in scripts/ was seen by script-help and a measure's snapshot),
+//                                                     so it imports this checkout's modules, and both run from here
 //                                                     with the same args, one after the other (a script that queues for
 //                                                     the lock queues twice). The stdout lines that differ, with the run
 //                                                     times (RUN_TIME_PATTERNS), clock times, snapshot hashes, scratch
@@ -77,8 +80,8 @@
 
 import { spawnSync } from "node:child_process";
 import { basename, dirname, join, relative, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { CASTS_RECORD_ADDED, HOLDS_KEY, outputDiff } from "@efsim/logs";
 import { atCommit, outputInTree, removeAtCommit, treeDataLine } from "./at-commit.ts";
 import { runCommands } from "./test-inputs.ts";
@@ -447,8 +450,31 @@ export const SCRIPT_MASKS: readonly RegExp[] = [
   ...RUN_TIME_PATTERNS,
 ];
 
-/** The name the ref's copy of a script takes beside it (cli-ab --script): its own name, so its relative imports read this checkout's. */
-export const scriptCopyPath = (script: string, short: string) => join(dirname(script), `cli-ab-old-${short}-${basename(script)}`);
+/**
+ * Where the ref's copy of a script runs (cli-ab --script): under the run's own scratch folder, never beside the script
+ * (round 52, the round-50-tools report point 3: a copy in scripts/ was seen by tests/script-help.test.ts and by a
+ * measure's snapshot commit while it ran). scriptCopyText makes it read this checkout as the original would.
+ */
+export const scriptCopyPath = (script: string, short: string, pid = process.pid) => join("scratch", "cli-ab", `${short}-${pid}`, `old-${basename(script)}`);
+
+/**
+ * The ref's script text as a copy elsewhere runs it against this checkout (round 52): each relative module specifier
+ * (`from "./x.ts"`, `import("../y")`, `new URL("./z", import.meta.url)`) made the absolute file URL it names from the
+ * original's folder `dir`, and the folder forms of import.meta (the scripts' ROOT lines: `resolve(dirname(fileURLToPath(
+ * import.meta.url)), "..")`, `resolve(fileURLToPath(import.meta.url), "../..")`, `dirname(fileURLToPath(import.meta.url))`,
+ * `import.meta.dirname`) the original's folders as text. A bare `import.meta.url` stays the copy's own: a script that
+ * queues and runs itself again (measure, identity, team-ab) runs the copy, and its main check still holds.
+ */
+export function scriptCopyText(text: string, dir: string): string {
+  const abs = (spec: string) => pathToFileURL(resolve(dir, spec)).href + (spec.endsWith("/") ? "/" : "");
+  return text
+    .replace(/(\bfrom\s+|\bimport\s*\(\s*|^\s*import\s+)(["'])(\.\.?\/[^"']*)\2/gm, (_m, lead: string, q: string, spec: string) => `${lead}${q}${abs(spec)}${q}`)
+    .replace(/new URL\((["'])(\.\.?\/?[^"']*)\1,\s*import\.meta\.url\)/g, (_m, q: string, spec: string) => `new URL(${q}${abs(spec)}${q})`)
+    .replace(/resolve\(dirname\(fileURLToPath\(import\.meta\.url\)\),\s*"\.\."\)/g, JSON.stringify(resolve(dir, "..")))
+    .replace(/resolve\(fileURLToPath\(import\.meta\.url\),\s*"\.\.\/\.\."\)/g, JSON.stringify(resolve(dir, "..")))
+    .replace(/dirname\(fileURLToPath\(import\.meta\.url\)\)/g, JSON.stringify(dir))
+    .replace(/import\.meta\.dirname/g, JSON.stringify(dir));
+}
 
 /** A script side's output for comparing: its paths (the copy's, its out folder) read as the other side's, then masked. */
 export function scriptSideText(text: string, replace: readonly (readonly [string, string])[], extra: readonly RegExp[] = []): string {
@@ -495,7 +521,8 @@ function scriptMain(ref: string, short: string, script: string, own: readonly st
   const outRoot = join(ROOT, "scratch", "cli-ab", `${short}-${process.pid}`);
   const outOf = (side: "ref" | "here") => join(outRoot, side);
   const extra = own.flatMap((a, i) => (a === "--ignore" && own[i + 1] !== undefined ? [new RegExp(own[i + 1] as string, "g")] : []));
-  writeFileSync(copy, shown.stdout);
+  mkdirSync(dirname(copy), { recursive: true });
+  writeFileSync(copy, scriptCopyText(shown.stdout, dirname(join(ROOT, rel))));
   const say = (l: string) => process.stdout.write(l + "\n");
   try {
     const run = (side: "ref" | "here") => {
@@ -519,6 +546,8 @@ function scriptMain(ref: string, short: string, script: string, own: readonly st
     return a.r.status === 0 && b.r.status === 0 ? 0 : 1;
   } finally {
     rmSync(copy, { force: true });
+    // The run's folder goes with the copy unless it holds the out folders (--outs keeps them to read).
+    if (!outs) rmSync(dirname(copy), { recursive: true, force: true });
   }
 }
 

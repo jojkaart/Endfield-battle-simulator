@@ -5,7 +5,7 @@ import { CASTS_RECORD_FIELDS } from "@efsim/logs";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { outFoldersDiff, scriptCopyPath, scriptSideText, SCRIPT_MASKS } from "../scripts/cli-ab.ts";
+import { outFoldersDiff, scriptCopyPath, scriptCopyText, scriptSideText, SCRIPT_MASKS } from "../scripts/cli-ab.ts";
 import { HOLDS_KEY, hitsZonesDiff, outputDiff, placementDiff, placementLogs, placementOutputsDiff, recordsVersion, RUN_TIME_PATTERNS, sideText, testsNamingLogs, withIgnored, withRoot } from "../scripts/cli-ab.ts";
 
 // Round 40 (the round-36-agent-a report point 1): a refusal compared, a view's own run time ignored.
@@ -152,11 +152,43 @@ describe("cli-ab --placement (round 17, the Zhuang Fangyi and Liino report point
 // Round 50 (the round-48-tools report point 1): a script's own output at another commit's version of it.
 describe("cli-ab --script", () => {
   it("copies the ref's script beside this one and masks what differs between two runs", () => {
-    expect(scriptCopyPath("scripts/measure.ts", "abc123456")).toBe("scripts/cli-ab-old-abc123456-measure.ts");
+    expect(scriptCopyPath("scripts/measure.ts", "abc123456", 7)).toBe("scratch/cli-ab/abc123456-7/old-measure.ts");
     expect(SCRIPT_MASKS.length).toBeGreaterThan(3);
     const text = "at-commit: snapshot f575c0a6c of the working tree taken 2026-12-05T21:16:09.061Z\nmeasure: measured 1 logs in 12 s\nwrote /r/scratch/cli-ab/x/ref/summary.txt; log 4e5e a b";
     expect(scriptSideText(text, [["/r/scratch/cli-ab/x/ref", "<out>"]])).toBe("at-commit: snapshot <ignored> of the working tree taken <ignored>\nmeasure: measured 1 logs in <ignored>\nwrote <out>/summary.txt; log 4e5e a b");
   });
+  // Round 52 (the round-50-tools report point 3): the copy runs under scratch/, reading this checkout as the original.
+  it("rewrites the copy's relative imports and ROOT lines to the original's folder, its own import.meta.url kept", () => {
+    const src = [
+      `import { a } from "./usage.ts";`,
+      `import "./side.ts";`,
+      `export { b } from "../packages/logs/src/x.ts";`,
+      `const m = await import("./measure-jobs/k.ts");`,
+      `const w = new URL("./measure-worker.ts", import.meta.url);`,
+      `const R1 = resolve(dirname(fileURLToPath(import.meta.url)), "..");`,
+      `const R2 = resolve(fileURLToPath(import.meta.url), "../..");`,
+      `const R3 = resolve(fileURLToPath(new URL("..", import.meta.url)));`,
+      `const D = dirname(fileURLToPath(import.meta.url));`,
+      `const E = join(import.meta.dirname, "x");`,
+      `if (resolve(process.argv[1]) === fileURLToPath(import.meta.url)) run([fileURLToPath(import.meta.url)]);`,
+      `import { c } from "@efsim/logs";`,
+    ].join("\n");
+    expect(scriptCopyText(src, "/r/scripts").split("\n")).toEqual([
+      `import { a } from "file:///r/scripts/usage.ts";`,
+      `import "file:///r/scripts/side.ts";`,
+      `export { b } from "file:///r/packages/logs/src/x.ts";`,
+      `const m = await import("file:///r/scripts/measure-jobs/k.ts");`,
+      `const w = new URL("file:///r/scripts/measure-worker.ts");`,
+      `const R1 = "/r";`,
+      `const R2 = "/r";`,
+      `const R3 = resolve(fileURLToPath(new URL("file:///r")));`,
+      `const D = "/r/scripts";`,
+      `const E = join("/r/scripts", "x");`,
+      `if (resolve(process.argv[1]) === fileURLToPath(import.meta.url)) run([fileURLToPath(import.meta.url)]);`,
+      `import { c } from "@efsim/logs";`,
+    ]);
+  });
+
   it("compares two out folders' files", () => {
     const root = mkdtempSync(join(tmpdir(), "efsim-cliab-"));
     try {
