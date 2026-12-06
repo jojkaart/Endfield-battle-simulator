@@ -75,3 +75,10 @@ Rossi's perfect path after the ring, logcasts.ts skipNeeds), measure each at the
 - `node scripts/cli-ab.ts HEAD --placement --summary` answered "what does this placement rule move" in a minute: 3
   casts, one operator, one rule, each a case of it.
 - measure's per-variant sections ("the variant's own effect") made two fixes in one run easy to judge apart.
+
+## Outcome (round 52)
+
+- 1 (A variant measure can't feed snapshots:update, so a kept variant costs a second full run): done (9eff463): a variant of code alone (a `--variant-patch` or `--set` entries, no reading) measured over every log writes its own measured-code.json beside its files (its worktree's code key on disk, which equals the key of a commit holding the same files), and the summary names the `snapshots:update -- --from-measure <its folder>` line; snapshots.ts names the variant in its refusal. Two patches kept together: their combination measured as a third `--variant-patch`.
+- 2 (Adopting a held-back diff touches five places by hand): done (76402d8): `node scripts/tried.ts adopt <diff> [--dry-run]` checks the diff is in the tree (`git apply --reverse --check`), removes it and its README entry, and lists the other files that still mention it.
+- 3 (A placement change's test that reads a log whose verdicts didn't move is found only by premerge): done (c13c08d): `cli-ab --placement` ends with "Tests naming these logs" (by full id, quoted short id or `zmdlogs-<short>`) and their run commands, or "none".
+- 4 (tests/logcasts-landings.test.ts runs 185 s and its d572 test times out under load): done (9eb971e): the d572 jump test is in tests/slow/log-cases.test.ts, the build-offsets cases in tests/logcasts-offsets.test.ts (about 41 s), logcasts-landings keeps the rest (about 27 s).

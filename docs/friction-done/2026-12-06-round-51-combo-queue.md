@@ -73,3 +73,10 @@ agent-af51f94ee812f949a, base fe7c1b7).
   describing field with no answer-format bump.
 - engineReading and the assumption registry made the three readings a few lines each, the docs test catching the
   missing evidence section at once.
+
+## Outcome (round 52)
+
+- 1 (team-ab can't compare two readings, and its identity step fails when an example stops playing): done (486ee10, d63eb81): `team-ab --variant <id>=<r>[,…]` (repeatable, instead of `--base`) runs every team plain and under each reading on one tree; an example that stops playing is an identity row ("stops playing under …: <error>") and a "-" cell, the run going on. A run under combo-queue=queue passed with Typhoeus's two examples as such rows.
+- 2 (A view reading a replay's combo windows has to rebuild the timeline context): done (8867f32): BuffReplay.context() gives the run's own kits and windows; gatesview.ts and windowsview.ts take it before queueContextOf.
+- 3 (A press's windows from the trace needed hand-built matching): done (8867f32): the window history's stretches carry their presses (windowhistory.ts), which windowsview.ts and scripts/probes/timing/combo-order.ts read.
+- 4 (smoke's whole-suite warning comes after 35 minutes in the queue): done (89420b0): smoke works out what the change reaches before it queues and prints "smoke (at queue time): …", with the advice to run premerge instead when a timeline/ or assumptions.ts change reaches the whole suite.

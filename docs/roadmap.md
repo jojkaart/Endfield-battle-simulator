@@ -39,18 +39,19 @@ only where it hides such a mechanism.
   kit and stage fights since round 49 (hold-outs: kit 1.5%, stage 5.7%); next
   more open readings registered as kit assumptions (tests 101, 102, 108),
   and a cheaper basic-attack start for the rule driver (now most of a run).
-- **Friction rounds** ([friction/](friction/README.md)): rounds up to 50
-  done (round 50, 2026-12-05, two agents: A: `measure --with-smoke`,
-  `--with-team-ab` and `--logs-moved-by`, `cli-ab --script`, per-test-file
-  coverage for `test-inputs --covered`, vitest's TIMEOUT, hashed hold-out
-  costs, `lead-files --command`, `zmdlogs fixture`, a cached view's
-  estimate, the weighted round size; B: DungeonTable at the log's
-  version, fightTotals in parts and the whiffs per landing, `simulate
-  --readings`, `zmdlogs list --costs` and `events`, `efsim kit`'s entity
-  ticks); the backlog
-  ([2026-12-05-backlog-after-round-50.md](friction/2026-12-05-backlog-after-round-50.md):
-  four points, `measure --enemy`'s hold-out count the owner's, a window
-  event record, a trigger's refusals, a listed value decoded; its
+- **Friction rounds** ([friction/](friction/README.md)): rounds up to 52
+  done (round 52, 2026-12-06, two agents: A: a code variant's own
+  measured-code.json for `snapshots:update --from-measure`, `team-ab
+  --variant`, smoke's queue-time line, measure's summary index, `tried.ts
+  adopt`, cli-ab `--placement`'s tests and `--script` under scratch/,
+  `runstate --wait-ref`, `lead-files --record`, the pending-costs history
+  guard; B: a combo window's history, a trigger's refusals, `gates
+  --openers`, a listed value decoded, blocked energy, a skill's own
+  dilation, an offline `zmdlogs raw`); the backlog
+  ([2026-12-06-backlog-after-round-52.md](friction/2026-12-06-backlog-after-round-52.md):
+  four points, `measure --enemy`'s hold-out count the owner's, gates'
+  stretches from the window history, `gates --openers`' log side,
+  measure's dropped bounds inside a Stagger; its
   accuracy list adds Typhoeus's slot-named cast events read by slot,
   after the Si boss's revival (ResetComboSkill, SP to its start) and
   6a02's combo ready frames moved by a teammate's slow-down, the situation's enemy and HP per target and the
