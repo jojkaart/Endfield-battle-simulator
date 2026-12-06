@@ -1251,7 +1251,16 @@ function totalsContext(c: EngineCheck, primary: TotalsPrimary) {
     away.some((w) => (awayEdge === 0 ? frame > Math.round((w.from * 30) / 1000) && frame < Math.round((w.to * 30) / 1000) : (frame * 1000) / 30 > w.from + awayEdge && (frame * 1000) / 30 < w.to - awayEdge)) ||
     keptGaps.some((w) => (frame * 1000) / 30 > w.from + KILL_EDGE_MS && (frame * 1000) / 30 < w.to - KILL_EDGE_MS);
   // With the replay's enemy away too (enemy-away `absent`), the frames the enemy leaves at: each stretch's first hit's.
-  const leaving = new Set(readingOf(c.replay.assume, "enemy-away") === "absent" ? away.map((w) => Math.round((w.from * 30) / 1000)) : []);
+  // LEAVING_EDGE_MS before it too (round 53, measured): a replay landing a frame or so off the log's.
+  const leaving = new Set(
+    readingOf(c.replay.assume, "enemy-away") === "absent"
+      ? away.flatMap((w) => {
+          const to = Math.round((w.from * 30) / 1000);
+          const from = Math.round(((w.from - LEAVING_EDGE_MS) * 30) / 1000);
+          return Array.from({ length: to - from + 1 }, (_, i) => from + i);
+        })
+      : [],
+  );
   // The killing blow's frame: the log's, or the replay's landing of a killing hit if sooner (4360: the battle skill's
   // twelve returning lances land in one frame at 119.20 s, the log's eight before the kill end at 119.235 s).
   const killFrame = Math.min(
@@ -1445,6 +1454,9 @@ export function killGaps(fx: LogFixture): { readonly from: number; readonly to: 
  * pending/zmdlogs-9c6e97486a9d.json 55.20 s, Arcane's combo boom at the kill, 0.12 s before the next logged hit).
  */
 export const KILL_EDGE_MS = 150;
+
+/** How long before an away stretch's last logged hit (ms) the totals leave out a landing no logged hit stands for. */
+const LEAVING_EDGE_MS = 0;
 
 /**
  * The frames after each logged kill (killGaps) of a fight against several targets under one id (the fixture's
