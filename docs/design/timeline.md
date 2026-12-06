@@ -356,6 +356,20 @@ When an operator may act again after casting a skill (engine
   on), except during a `ChannelingCastingAction` with `cantSwitchPosition`.
   Endaxis ignores those channels; the data is explicit, so the engine
   follows it (in-game test 15).
+- Combos: a combo needs its window (TimelineState.comboWindow, opened by
+  its operator's `openCombo` trigger for 6 s). The game shows an icon per
+  available combo and fires them through one shared key (the owner,
+  2026-12-05), so the order between operators' open windows is engine
+  assumption `combo-queue` (timing.ts iconQueue, windowsAhead): an icon's
+  place is its window's latest opening or refresh, or its combo's
+  cooldown's end if later; under `queue` (oldest first) or `stack` (newest
+  first) a combo whose press would fire another icon first waits in
+  gatesFrom until those icons are pressed or run out (a tie, two icons of
+  one frame, is no order). The default `free` lets any open combo start
+  (in-game test 125 decides). The log replay places presses from the log
+  (replayCast), so the reading moves no replay; `zmdlogs gates` (its
+  order lines, GateRow.icons) and `replay --windows` name the icons up at
+  each logged press.
 
 ## Simulation model
 
