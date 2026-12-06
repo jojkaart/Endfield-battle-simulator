@@ -78,7 +78,7 @@ export interface ActiveBuff {
   /**
    * What made it: the skill (or talent, trigger source) it was applied for, and that skill's latest cast by its owner
    * at the time (an index into TimelineState.casts) when the skill is one it casts. A record for analyses (who gave a
-   * multiplier, from which press); nothing in the fight reads it (search.ts BUFF_KEY leaves it out).
+   * multiplier, from which press); nothing in the fight reads it (timeline/statekey.ts BUFF_KEY leaves it out).
    */
   readonly createdBy?: { readonly skill: string; readonly cast?: number };
 }

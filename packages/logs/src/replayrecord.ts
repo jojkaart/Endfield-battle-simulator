@@ -41,6 +41,14 @@ export interface Change {
   readonly slack: number;
 }
 
+/**
+ * A kit buff as the replay's records key it: `owner:id` (chr_0016_laevat:twilight), the owner an operator's id. The
+ * same key under several names: BuffReplay.kitWindows' `key`, kitBuffNearChange's `kitBuff`, BuffTrace.buff,
+ * ReplayOptions.trace, ReplayRecord.kitInstances (with `|operator`). clockview.ts kitBuffKey makes one from a name
+ * (round 56, the round-54-views-records report point 1).
+ */
+export type KitBuffKey = string;
+
 /** One replayed instance of a kit buff at an operator, in ms (BuffReplay.kitWindows). */
 export interface KitWindow {
   readonly start: number;
@@ -56,14 +64,33 @@ export interface KitWindow {
   readonly replaces?: number;
 }
 
+/**
+ * What a replay step was, for a reader that splits the steps by kind (gatingview.ts stepKind; round 56, the
+ * round-54-views-records report point 2: it read the printed words with a regex): a cast's operator and skill; a placed
+ * hidden hold (`atBreak`: the hold at a Stagger break, placed before the break's ms); the log's Stagger steps (its
+ * recovery, bars, calm hit, listing); a whole-game pause; a battle event the log shows (its words); time passing to the
+ * next sample. replaysteps.ts stepCause makes it beside stepWords.
+ */
+export type StepCause =
+  | { readonly kind: "cast"; readonly operator: string; readonly skillId: string }
+  | { readonly kind: "hold"; readonly atBreak?: true }
+  | { readonly kind: "stagger" }
+  | { readonly kind: "pause" }
+  | { readonly kind: "event" }
+  | { readonly kind: "sample" };
+
 /** One change of a traced kit buff (ReplayOptions.trace) at a step of the replay: frames. */
 export interface BuffTrace {
   /** `owner:id` and the recipient-independent instance (its start frame). */
   readonly buff: string;
   readonly appliedAt: number;
-  /** The step's frame and what it was (a cast, the log's Stagger steps, or time passing to a sample). */
+  /**
+   * The step's frame and what it was (a cast, the log's Stagger steps, or time passing to a sample): `step` its words
+   * to print (stepWords), `cause` the same as a record to split by (stepCause).
+   */
   readonly frame: number;
   readonly step: string;
+  readonly cause: StepCause;
   /**
    * Its expiry before and after the step (null: it didn't exist / is gone). The state is sampled after each step, so a
    * buff that ran out between two steps shows gone at the later step's frame with `from` its expiry (`from <= frame`):
@@ -205,7 +232,7 @@ export interface AppliedStop {
 export interface ReplayRecord {
   /** Per game buff and operator (`gameBuff|operator`): its instances (summed over the kit buffs standing for it). */
   readonly instances: ReadonlyMap<string, readonly Instance[]>;
-  /** Every kit buff's instances per recipient (`owner:id|operator`). */
+  /** Every kit buff's instances per recipient (`owner:id|operator`: a KitBuffKey and the recipient). */
   readonly kitInstances: ReadonlyMap<string, readonly KitInstance[]>;
   readonly staggerWindows: readonly Instance[];
   readonly traces: readonly BuffTrace[];
@@ -232,8 +259,11 @@ export interface RecorderInput {
 export interface ReplayRecorder {
   /** The state at a sample's frame: the buffs' and the Stagger's instances seen there. */
   sample(st: TimelineState, frame: number): void;
-  /** The state after a step (its words: stepWords): the traced buffs' and statuses' changes, the slow-downs it applied. */
-  step(st: TimelineState, words: string): void;
+  /**
+   * The state after a step (its words: stepWords; its cause: stepCause): the traced buffs' and statuses' changes, the
+   * slow-downs it applied.
+   */
+  step(st: TimelineState, words: string, cause: StepCause): void;
   /** The instances still open closed at the end (or where the replay broke off), and the record. */
   finish(brokenAt: number | null): ReplayRecord;
 }
@@ -339,7 +369,7 @@ export function replayRecorder(o: RecorderInput): ReplayRecorder {
       open.clear();
       for (const [k, v] of seen) open.set(k, v);
     },
-    step(st, words) {
+    step(st, words, cause) {
       // Per start, caster, priority and kind; a cast may start two there (Purrchena's shielded combo: its frame-0
       // slow-down and its path's, 20 and 18 frames), each matched to the record first seen at least as long.
       const groups = new Map<string, TimelineState["slowdowns"][number][]>();
@@ -373,9 +403,9 @@ export function replayRecorder(o: RecorderInput): ReplayRecorder {
         for (const [k, to] of now) {
           if (tracedNow.get(k) === to) continue;
           const from = tracedNow.get(k) ?? null;
-          traces.push({ buff: k.split("|")[0] as string, appliedAt: Number(k.split("|")[1]), frame: st.frame, step: words, from, to, ...(from === null ? { values: values.get(k) ?? [] } : {}) });
+          traces.push({ buff: k.split("|")[0] as string, appliedAt: Number(k.split("|")[1]), frame: st.frame, step: words, cause, from, to, ...(from === null ? { values: values.get(k) ?? [] } : {}) });
         }
-        for (const [k, from] of tracedNow) if (!now.has(k)) traces.push({ buff: k.split("|")[0] as string, appliedAt: Number(k.split("|")[1]), frame: st.frame, step: words, from, to: null });
+        for (const [k, from] of tracedNow) if (!now.has(k)) traces.push({ buff: k.split("|")[0] as string, appliedAt: Number(k.split("|")[1]), frame: st.frame, step: words, cause, from, to: null });
         tracedNow = now;
       }
       if (tracedStatuses.size) {

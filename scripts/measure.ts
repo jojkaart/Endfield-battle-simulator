@@ -237,6 +237,7 @@ import type { EntryAnswer, HitRow, HoldsSig, HoldUnit, MeasureAnswer, MeasureJob
 type DecisionCounts = Readonly<Record<string, number>>;
 import { endRun, startRun } from "./runstate.ts";
 import { liveTickets, measuredCommits, queueDir, queueEstimate, repointTicket, runLockedAsync, testLockFile, type Ticket } from "./testlock.ts";
+import { movedLogTestLines } from "./test-inputs.ts";
 import { answerCache, commitAnswerCache, commitBlobs, type AnswerCache } from "./answer-cache.ts";
 import { codeKey, codeKeyAt, MEASURED_CODE } from "./snapshots.ts";
 import { printHelp } from "./usage.ts";
@@ -1128,7 +1129,9 @@ async function main(argv: string[]): Promise<number> {
     const record: MovedRecord = { queued, code: what, moved: movedKeys.filter((k) => !isHoldout(k)), holdouts: movedKeys.filter(isHoldout) };
     writeFileSync(join(out, "moved.json"), JSON.stringify({ ...record, holdouts: record.holdouts.length }, null, 1) + "\n");
     // The hold-outs' keys stay in memory only: a count of the shared ones is printed.
-    const lines = interactLines(out, record);
+    // The tests replaying the moved development logs (round 56, the round-55-typhoeus-team report point 3: a replay rule
+    // that moved no verdict broke tests/replay-only.test.ts, 9c6e's, found only in premerge). Never a hold-out's key.
+    const lines = [...interactLines(out, record), ...movedLogTestLines(record.moved)];
     if (lines.length) {
       allLines.push("", ...lines);
       writeFileSync(join(out, "summary.txt"), allLines.join("\n") + "\n");

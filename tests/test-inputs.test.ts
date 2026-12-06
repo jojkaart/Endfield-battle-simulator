@@ -2,8 +2,8 @@
 // the key premerge reuses a file's pass by (round 36, the lead's lock theme).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { changedNames, declarations, ImportGraph, inputKeys, mergeLine, mergeRerunOf, namedSplit, namesWord, relatedTests, runCommands, suiteFiles, SUITES, type Tree } from "../scripts/test-inputs.ts";
-import { inSmoke, queueLines, relatedLines } from "../scripts/smoke.ts";
+import { changedNames, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, logIdsOf, mergeLine, mergeRerunOf, namedSplit, namesWord, pathReaders, relatedTests, runCommands, suiteFiles, SUITES, type Tree } from "../scripts/test-inputs.ts";
+import { exampleReadersOf, inSmoke, queueLines, relatedLines } from "../scripts/smoke.ts";
 
 function tree(files: Record<string, string>, folders: Record<string, string> = {}): Tree {
   const blobs = new Map(Object.entries(files).map(([p, t]) => [p, `blob-${p}-${t.length}-${t.charCodeAt(t.length - 1) || 0}`]));
@@ -183,5 +183,55 @@ describe("the tests that name a change", () => {
     expect(queued[0]).toMatch(/^smoke \(at queue time\): a timeline\/ file or assumptions.ts changed: 298 of 298/);
     expect(queued[1]).toMatch(/can't narrow this change.*premerge/);
     expect(queueLines({ ...o, changed: ["packages/data/src/tables/x.ts"] })).toEqual([]);
+  });
+});
+// Round 56 (the round-55-combo-order report point 4): an example repair broke tests/team-order.test.ts (it lists
+// examples/) and tests/repair.test.ts (it names one example), which no changed declaration names.
+describe("test-inputs: the readers of a changed example by path", () => {
+  const t = tree({
+    "tests/lister.test.ts": 'import { readdirSync } from "node:fs";\nconst dir = new URL("../examples/", import.meta.url).pathname;\nreaddirSync(dir);\n',
+    "tests/one.test.ts": 'const example = join(ROOT, "examples/akekuri-laevatain.scenario.json");\n',
+    "tests/other.test.ts": 'const example = join(ROOT, "examples/si-laevatain.scenario.json");\n',
+    "tests/code.test.ts": 'import { x } from "../packages/x/src/a.ts";\n',
+    ...LIB,
+  });
+  const g = new ImportGraph(t);
+  const tests = ["tests/code.test.ts", "tests/lister.test.ts", "tests/one.test.ts", "tests/other.test.ts"];
+
+  it("are the tests naming the file and those listing its folder", () => {
+    expect(pathReaders(g, tests, ["examples/akekuri-laevatain.scenario.json"])).toEqual(["tests/lister.test.ts", "tests/one.test.ts"]);
+  });
+
+  it("for the folder alone (a timing rule), its listers; none for a code file", () => {
+    expect(pathReaders(g, tests, ["examples/"])).toEqual(["tests/lister.test.ts"]);
+    expect(pathReaders(g, tests, ["packages/x/src/a.ts"])).toEqual([]);
+  });
+
+  it("are what smoke runs beside its files: an example's readers, a timeline/ change's listers, none otherwise", () => {
+    expect(exampleReadersOf(g, tests, ["examples/akekuri-laevatain.scenario.json"], [])).toEqual(["tests/lister.test.ts", "tests/one.test.ts"]);
+    expect(exampleReadersOf(g, tests, [], ["packages/engine/src/timeline/clock.ts"])).toEqual(["tests/lister.test.ts"]);
+    expect(exampleReadersOf(g, tests, [], ["packages/engine/src/core.ts"])).toEqual([]);
+    expect(relatedLines({ changed: [], named: [], names: [], related: { test: 0, logs: 0 }, suites: { test: 0, logs: 0 }, ran: false, examples: ["tests/lister.test.ts"] })[0]).toMatch(/1 test file\(s\) outside smoke's read the examples by path/);
+  });
+});
+
+// Round 56 (the round-55-typhoeus-team report point 3): a replay rule moved 9c6e's describing keys, no verdict, and
+// tests/replay-only.test.ts (devFixture("9c6e")) failed only in premerge.
+describe("test-inputs --fixtures: the tests that replay a log", () => {
+  it("names a test quoting a prefix of the id or naming it whole, not one quoting another id", () => {
+    const texts: Record<string, string> = {
+      "tests/a.test.ts": 'const fx = devFixture("9c6e");\n',
+      "tests/b.test.ts": "const f = `pending/zmdlogs-9c6e1234abcd.json`;\n",
+      "tests/c.test.ts": 'const fx = devFixture("1a77");\n',
+    };
+    const ids = logIdsOf(["pending/zmdlogs-9c6e1234abcd.json", "/w/agent-abb1bc40054cd6f9e/fixtures/pending/zmdlogs-1a77ffff0000.json"]);
+    expect(ids).toEqual(["9c6e1234abcd", "1a77ffff0000"]);
+    const byId = fixtureTests(Object.keys(texts), ids, (t) => texts[t] ?? "");
+    expect(byId.get("9c6e1234abcd")).toEqual(["tests/a.test.ts", "tests/b.test.ts"]);
+    expect(byId.get("1a77ffff0000")).toEqual(["tests/c.test.ts"]);
+    const lines = fixtureTestLines(byId, "moved");
+    expect(lines[0]).toBe("moved: 3 test file(s) name them (run them before premerge):");
+    expect(lines).toContain("  tests/a.test.ts (9c6e)");
+    expect(fixtureTestLines(new Map([["0000aaaabbbb", []]]), "moved")).toEqual(["moved: no test file names 0000"]);
   });
 });

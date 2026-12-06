@@ -414,7 +414,9 @@ into each window's stretches (BuffReplay.windowHistory) for the views,
 and the refusals of the kit triggers a probe watches
 (TimelineScenario.watchTriggers, TriggerRefusal: an event its `on` matched
 that its `by`, cooldown, count, per-cast limit, `if` or chance refused;
-`zmdlogs followups`' LOGONLY lines); planning's STATE_KEY leaves them out.
+`zmdlogs followups`' LOGONLY lines) and their firings (TimelineState.triggerFirings,
+WatchedFiring, round 56: `gates --openers` names the sibling trigger that took
+an event another refused); timeline/statekey.ts STATE_KEY leaves them out.
 
 State is **plain data** (flat records and arrays, no object graph), so a
 simulation can be forked by copying: search can simulate a shared opening
@@ -450,6 +452,7 @@ stepping API as `@efsim/engine` exports it) is split by concern under
 | module | what's in it |
 |---|---|
 | `state.ts` | the types: scenario, context, state, scheduled items (`Scheduled`), casts, landed hits |
+| `statekey.ts` | the rotation search's state key rules beside those records (`STATE_KEY`, `SCHEDULED_KEY`, `BUFF_KEY`; `stateKeyText`, which planning/search.ts stateKeyer calls): a new TimelineState, Pending* or ActiveBuff field gets its rule here (round 56) |
 | `rules.ts` | fixed rules: team SP, energy, combo windows, dives, priorities, Link, `TIMELINE_ASSUMPTIONS` |
 
 | (outside timeline/) | the engine's own open readings, switched by `TimelineOptions.assume`: `packages/engine/src/assumptions.ts` (`SIMULATION_ASSUMPTIONS`, read here through `engineReading`; `ENGINE_ASSUMPTIONS`, both lists; `readingOf` for any other reader, `traceReadings` for tests) and `replay-assumptions.ts` (`REPLAY_ASSUMPTIONS`: hidden-holds, stagger-holds, pause-holds, break-hold-place, enemy-away, …, read only by the log check), their evidence in [assumptions.md](assumptions.md) (round 19) |
@@ -657,6 +660,29 @@ it returns (`applyPhase`, `applyHitBuffs`, `grantHitSp`, `landOnOthers`;
 round 46, the backlog-after-round-44 point 1): a new per-target or
 per-phase fact edits one function with its inputs named.
 
+**A landing on several targets: what each phase reads** (round 56, the
+round-55-typhoeus-team report point 4: the gains read only the first
+target's consumption until round 55's `gainsOnOthers`, found by reading
+landHit end to end). tests/target-statuses.test.ts "a landing on two
+targets, the second alone consuming" pins each row on one landing whose
+second target alone holds what the hit consumes; a row that moves from
+"first" to "each" is a verdict move, measured before it lands.
+
+| Phase | Reads |
+| --- | --- |
+| its cast's SP (`PendingHit.sp`), used-up stacks | no target: once |
+| whether it happens (`KitHit.if`, a branch) | the first target |
+| applications, both phases (`applyPhase`) | each target (`landOnOthers` on the others) |
+| before-damage triggers on the applications' status events | each target, on that target |
+| the statuses' record (`recordStatus`) | each target |
+| stacks it gains (`KitHit.gains`, a gain's `if`) | the most any target consumed (`gainsOnOthers`) |
+| before- and after-damage buffs (`BuffApplication.if`) | the first target |
+| SP (`KitHit.sp`, `grantHitSp`) and energy (`KitHit.energy`) | the first target's consumption |
+| a Lift / Knock Down / Crush's own damage, the hit's damage | the first target (the others': the log check's, `TargetLanding`) |
+| Stagger (`dealPoise`) | the first target's situation; the bar is one |
+| after-damage triggers on status events (`inflictionConsumed`, …) | each target's events, the event's own `consumed`; a trigger's `if` on the enemy reads the first (current) target |
+| triggers on the hit event | the first (current) target |
+
 ## Output: Result
 
 ```ts
@@ -682,8 +708,9 @@ totals), but always produced in tests.
 `TimelineContext.replayed` (from `TimelineScenario.loggedCrits`, or
 `replayed` for a replay without logged crits); a simulation never does. Every
 field that only records reads that one flag, so the search's states stay byte
-for byte the same (planning/search.ts KeyRules makes each new PendingHit field
-say it is a record): `LandedHit.facts` (the enemy and the buffs at a landing),
+for byte the same (timeline/statekey.ts KeyRules makes each new PendingHit field
+say it is a record; the search's key rules for TimelineState, each Scheduled
+kind and ActiveBuff sit there, beside the records, since round 56): `LandedHit.facts` (the enemy and the buffs at a landing),
 `PendingHit.fired` / `LandedHit.fired` (the firing behind a trigger's landing,
 `zmdlogs followups`) and `keepInputs` (`LandedHit.inputs`). One rule reads it
 too: a replay leaves a cast's random landed counts to replayCast, which lands

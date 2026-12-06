@@ -3,12 +3,23 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { commandModule, commandSources, exportedDeclarations, mayTouchLine, namedImports, RECORD_PATHS, recordPath } from "../scripts/lead-files.ts";
+import { commandModule, commandSources, exportedDeclarations, mayTouchLine, namedImports, profileSourceFiles, RECORD_PATHS, recordPath } from "../scripts/lead-files.ts";
 import { execFileSync } from "node:child_process";
 import { changedFunctions, declaredIn, FAMILIES, FAMILY_DIRS, NO_FAMILY, withDefaults, withFamilyMembers, familyCounts, isCode, leadFiles, parseSplit, splitSpans, unclaimedFiles, unheldFamilyFiles } from "../scripts/lead-files.ts";
 import { ROOT } from "./logverdicts.ts";
 
 // Round 52 (the round-50-views-records report point 1): an engine record's path, each step found by its declaration.
+describe("lead-files --profile (round 56)", () => {
+  it("names the files of the top inclusive functions of the checkout's code, by their costliest function", () => {
+    const e = (name: string, file: string, ms: number) => ({ name, file, line: 1, ms });
+    const s = { totalMs: 100, self: [], inclusive: [e("main", "packages/cli/src/cli.ts", 90), e("readFileSync", "node:fs", 80), e("situationAt", "packages/engine/src/timeline/situation.ts", 60), e("earliest", "packages/engine/src/timeline/situation.ts", 40), e("leaf", "packages/engine/src/x.ts", 10)] };
+    expect(profileSourceFiles(s, 3)).toEqual([
+      { file: "packages/cli/src/cli.ts", ms: 90, functions: ["main"] },
+      { file: "packages/engine/src/timeline/situation.ts", ms: 60, functions: ["situationAt", "earliest"] },
+    ]);
+  });
+});
+
 describe("lead-files --record", () => {
   const grep = (pattern: string, word: boolean, under: readonly string[] = ["packages"]) => (execFileSync("git", ["grep", "-l", word ? "-w" : "-E", word ? "-F" : "-e", pattern, "--", ...under], { cwd: ROOT, encoding: "utf8" }) || "").split("\n").filter(Boolean).sort();
   it("finds every step's file in this checkout (a declaration that moves keeps its step right; none may go missing)", () => {
@@ -17,7 +28,11 @@ describe("lead-files --record", () => {
       expect(r.steps.filter((s) => !s.files.length).map((s) => `${kind}: ${s.what}`), "a RECORD_PATHS step whose declaration no packages file has: update its decl").toEqual([]);
     }
     const state = recordPath("state", grep);
-    expect(state.files).toEqual(expect.arrayContaining(["packages/engine/src/timeline/state.ts", "packages/engine/src/planning/search.ts", "tests/state-key.test.ts", "packages/logs/src/buffreplay.ts"]));
+    expect(state.files).toEqual(expect.arrayContaining(["packages/engine/src/timeline/state.ts", "packages/engine/src/timeline/statekey.ts", "tests/state-key.test.ts", "packages/logs/src/buffreplay.ts"]));
+    // Round 56 (the round-55-laevatain report point 2): a PendingHit field's key rule sits beside STATE_KEY, not in planning/.
+    const scheduled = recordPath("scheduled", grep).files;
+    expect(scheduled).toEqual(expect.arrayContaining(["packages/engine/src/timeline/state.ts", "packages/engine/src/buffs.ts", "packages/engine/src/timeline/statekey.ts"]));
+    expect(scheduled.filter((f) => f.includes("/planning/"))).toEqual([]);
     const probe = recordPath("probe", grep).files;
     expect(probe).toEqual(expect.arrayContaining(["packages/logs/src/buffreplay.ts", "packages/logs/src/replayrun.ts", "packages/logs/src/counterfactual.ts"]));
     expect(probe.filter((f) => f.startsWith("packages/cli/"))).toEqual([]);

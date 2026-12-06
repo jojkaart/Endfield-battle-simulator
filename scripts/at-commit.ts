@@ -18,7 +18,10 @@
 //                                                                    code is the script's
 //   node scripts/at-commit.ts --remove <dir>                         remove it again (git worktree remove)
 //
-// The default directory is scratch/at/<the commit's short hash>. Then, e.g.:
+// The default directory is scratch/at/<the commit's short hash>; with --patch, scratch/at/<short hash>-p<the patches'
+// hash> (round 56, the round-55-rule-driver report point 3: a patched copy took the commit's own directory, and smoke
+// and verify-at, which run there at that commit, threw on its local changes after a queue wait). A patched copy keeps
+// its patches' hash in its git directory (efsim-patches), so making it again with the same patches reuses it. Then, e.g.:
 //   npm run bench -- "node scratch/at/<hash>/packages/cli/src/main.ts simulate x.json" \
 //                               "node packages/cli/src/main.ts simulate x.json"
 // Its tests: run vitest from inside that directory (its own configs).
@@ -31,6 +34,7 @@
 // says which versions a tree reads; measure, identity, team-ab, cli-ab and verify-at print it for each side.
 
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
@@ -48,20 +52,48 @@ function git(args: readonly string[], cwd = ROOT): string {
   return r.stdout.trim();
 }
 
-/** Makes (or reuses, when it is already at that commit) a worktree of `ref` in `dir`; returns the commit. */
+/** The patches' hash (their texts in order, 8 hex digits): a patched copy's directory suffix and its kept marker. */
+export function patchesHash(patches: readonly string[]): string {
+  const h = createHash("sha256");
+  for (const p of patches) h.update(readFileSync(resolve(p))).update("\0");
+  return h.digest("hex").slice(0, 8);
+}
+
+/** A copy's default directory: scratch/at/<short hash>, or scratch/at/<short hash>-p<patchesHash> with patches. */
+export function atDir(short: string, patches: readonly string[] = [], root = ROOT): string {
+  return join(root, "scratch", "at", patches.length ? `${short}-p${patchesHash(patches)}` : short);
+}
+
+/** The file in a copy's git directory that keeps its patches' hash (outside the work tree: no local change). */
+const patchMarker = (dir: string) => resolve(dir, git(["rev-parse", "--git-dir"], dir), "efsim-patches");
+
+/**
+ * Makes (or reuses, when it is already at that commit) a worktree of `ref` in `dir`; returns the commit. With patches,
+ * a copy already made with the same patches (its efsim-patches marker) is reused as it is; one with other local changes
+ * is refused, as is a plain request on a patched copy.
+ */
 export function atCommit(ref: string, dir: string, patch?: string | readonly string[]): string {
   const commit = git(["rev-parse", "--verify", `${ref}^{commit}`]);
   const patches = patch === undefined ? [] : typeof patch === "string" ? [patch] : [...patch];
+  const want = patches.length ? patchesHash(patches) : "";
+  let apply = true;
   if (existsSync(join(dir, ".git"))) {
     const head = git(["rev-parse", "HEAD"], dir);
     if (head !== commit) throw new Error(`${dir} exists at ${head.slice(0, 9)}, not ${commit.slice(0, 9)}: --remove it first or pass another --dir`);
     // The data links (linkTreeData) replace the submodule folders: not a local change.
-    if (git(["status", "--porcelain", "--ignore-submodules=all"], dir) !== "" && !patches.length) throw new Error(`${dir} has local changes (an earlier --patch?): --remove it first`);
+    const dirty = git(["status", "--porcelain", "--ignore-submodules=all"], dir) !== "";
+    const marker = existsSync(patchMarker(dir)) ? readFileSync(patchMarker(dir), "utf8").trim() : "";
+    if (dirty && marker && marker === want) apply = false;
+    else if (dirty && !patches.length) throw new Error(`${dir} has local changes (${marker ? `a --patch copy, patches ${marker}` : "an earlier --patch?"}): --remove it first (since round 56 a patched copy's default directory is scratch/at/<hash>-p<patches' hash>)`);
+    else if (dirty) throw new Error(`${dir} has local changes${marker ? ` (patches ${marker}, not these: ${want})` : ""}: --remove it first or pass another --dir`);
   } else {
     mkdirSync(dirname(dir), { recursive: true });
     git(["worktree", "add", "--detach", dir, commit]);
   }
-  for (const p of patches) applyPatch(p, dir, ref, commit);
+  if (apply) {
+    for (const p of patches) applyPatch(p, dir, ref, commit);
+    if (patches.length) writeFileSync(patchMarker(dir), want + "\n");
+  }
   setupWorktree(dir);
   linkTreeData(dir, commit);
   return commit;
@@ -272,7 +304,7 @@ function main(argv: string[]): number {
   const sepAt = argv.indexOf("--");
   const patches = argv.flatMap((a, i) => (a === "--patch" && (sepAt < 0 || i < sepAt) && argv[i + 1] !== undefined ? [argv[i + 1] as string] : []));
   const short = git(["rev-parse", "--short=9", "--verify", `${ref}^{commit}`]);
-  const dir = resolve(opt("--dir") ?? join(ROOT, "scratch", "at", short));
+  const dir = resolve(opt("--dir") ?? atDir(short, patches));
   const commit = atCommit(ref, dir, patches);
   const script = opt("--run");
   if (script !== undefined) {

@@ -18,6 +18,7 @@ import { checkSide, readerLines, readingSites, siteName, sitesIn } from "../pack
 import { defaultedReads, readSite } from "./helpers/readings.ts";
 
 const data = loadGameData();
+const SIMULATION_ONLY_READ = "an EngineAssumption.simulationOnly reading read in the log check (its site after ←): the replay must not reach it (return early on ctx.replayed), or the reading isn't simulation-only";
 const ROOT = new URL("..", import.meta.url).pathname;
 
 function sources(dir: string): string[] {
@@ -43,9 +44,21 @@ describe("assumption readers", () => {
   });
 
   it("take the run's readings through a log's whole check (6339)", () => {
-    const { defaulted, reads } = defaultedReads(data, "6339");
+    const { defaulted, reads, simulationOnly } = defaultedReads(data, "6339");
     expect(reads).toBeGreaterThan(0);
     expect(defaulted, "read at their defaults though the run gave every reading: a reader not handed the run's `assume`").toEqual([]);
+    expect(simulationOnly, SIMULATION_ONLY_READ).toEqual([]);
+  });
+
+  // Round 56 (the round-55-combo-order report point 2): combo-queue is a simulation's reading, but c77c's replay read
+  // it through timing.ts earliestStart → windowsAhead (the replay's button variants and INSIDE diagnostics) until
+  // round 55 returned early there for a replayed fight; only an identity run found it. Without that return, this fails
+  // (e82d, under a second, reads it 6 times then; c77c takes 85 s; 6339 above never reaches windowsAhead).
+  it("never read a simulation-only reading in a log's whole check (e82d: combo-queue through windowsAhead)", () => {
+    const marked = SIMULATION_ASSUMPTIONS.filter((a) => a.simulationOnly);
+    expect(marked.map((a) => a.id)).toContain("combo-queue");
+    expect(marked.filter((a) => a.checkReaders?.length).map((a) => a.id), "a simulation-only reading has no checkReaders").toEqual([]);
+    expect(defaultedReads(data, "e82d").simulationOnly, SIMULATION_ONLY_READ).toEqual([]);
   });
 
   // Round 33 (the round-35-order report point 1): a simulation reading the check reads too names its check readers,

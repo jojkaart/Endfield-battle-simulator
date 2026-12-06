@@ -14,6 +14,7 @@ import { logBuffReplay } from "./logcheck.ts";
 import type { DevFixture } from "./logs.ts";
 import type { LogFixture } from "./zmdlogs.ts";
 import { fixtureData } from "./fixturedata.ts";
+import type { StepCause } from "./replayrecord.ts";
 
 const msOf = (frames: number) => (frames * 1000) / FPS;
 
@@ -74,23 +75,30 @@ export interface GatingFight {
 }
 
 /**
- * The kind of a trace step for the holds' split: the owner's own skill by id, another's ultimate, another's cast, a
- * hidden hold, else the step's words.
+ * The kind of a trace step for the holds' split, from its record (BuffTrace.cause; round 56, the round-54-views-records
+ * report point 2: a regex on the printed words before): the owner's own skill by id, another's ultimate, another's
+ * cast, the hidden holds, the hold at a Stagger break, the log's Stagger steps, pauses, battle events, time to a sample.
+ * `skillKind`: a teammate's kit skill's kind (undefined: no such skill), from the fight's own data.
  */
-function stepKind(data: GameData, fx: LogFixture, owner: string, step: string): string {
-  const cast = /^cast (\S+)/.exec(step);
-  if (cast) {
-    const id = cast[1] as string;
-    for (const b of fx.team) {
-      const k = effectiveKit(data, b)?.skills.find((x) => x.skillId === id);
-      if (!k) continue;
-      if (b.operator === owner) return `own ${shortSkill(id)}`;
-      return k.kind === "ultimate" ? "others' ultimates" : "others' casts";
+export function stepKind(owner: string, cause: StepCause, skillKind: (operator: string, skillId: string) => string | undefined): string {
+  switch (cause.kind) {
+    case "cast": {
+      if (cause.operator === owner) return `own ${shortSkill(cause.skillId)}`;
+      const kind = skillKind(cause.operator, cause.skillId);
+      if (kind === undefined) return `cast ${cause.skillId}`;
+      return kind === "ultimate" ? "others' ultimates" : "others' casts";
     }
-    return `cast ${id}`;
+    case "hold":
+      return cause.atBreak ? "the holds at Stagger breaks" : "hidden holds";
+    case "stagger":
+      return "the log's Stagger steps";
+    case "pause":
+      return "the log's pauses";
+    case "event":
+      return "battle events";
+    case "sample":
+      return "time to the next sample";
   }
-  if (/hidden hold/.test(step)) return "hidden holds";
-  return step.replace(/[\d.]+/g, "n");
 }
 
 /** The windows of an owner's kit buff in one fight's replay, each bracketed by the casts it gates (see the header). */
@@ -101,6 +109,10 @@ export function gatingWindows(data: GameData, fx: LogFixture, owner: string, buf
   const kitBuff = kit?.buffs.find((b) => b.id === buff);
   if (!build || !kit || !kitBuff) throw new Error(`zmdlogs gating: ${fx.id ?? "the log"} has no ${owner}:${buff} (efsim kit <operator> lists its buffs)`);
   const spec = `${owner}:${buff}`;
+  const skillKind = (operator: string, skillId: string) => {
+    const b = fx.team.find((x) => x.operator === operator);
+    return (b ? effectiveKit(data, b)?.skills.find((x) => x.skillId === skillId) : undefined)?.kind;
+  };
   const seconds = typeof kitBuff.duration === "number" ? kitBuff.duration : null;
   const ran = opts.long ? LONG_SECONDS : seconds;
   const assume = opts.assume && Object.keys(opts.assume).length ? { assume: opts.assume } : {};
@@ -117,12 +129,16 @@ export function gatingWindows(data: GameData, fx: LogFixture, owner: string, buf
     // each later change; a run-out is none.
     const steps = traces.flatMap((x) => {
       if (x.to === null) return [];
-      if (x.from === null) return ran !== null ? [{ frame: x.frame, frames: x.to - from - Math.round(ran * FPS), step: x.step }] : [];
-      return [{ frame: x.frame, frames: x.to - x.from, step: x.step }];
+      if (x.from === null) return ran !== null ? [{ frame: x.frame, frames: x.to - from - Math.round(ran * FPS), cause: x.cause }] : [];
+      return [{ frame: x.frame, frames: x.to - x.from, cause: x.cause }];
     });
     const bound = (frame: number, skillId: string): GatingBound => {
       const parts = new Map<string, number>();
-      for (const x of steps) if (x.frame < frame && x.frames !== 0) parts.set(stepKind(data, fx, owner, x.step), (parts.get(stepKind(data, fx, owner, x.step)) ?? 0) + x.frames);
+      for (const x of steps) {
+        if (x.frame >= frame || x.frames === 0) continue;
+        const kind = stepKind(owner, x.cause, skillKind);
+        parts.set(kind, (parts.get(kind) ?? 0) + x.frames);
+      }
       const total = [...parts.values()].reduce((a, b) => a + b, 0);
       return { t: msOf(frame), skillId, holds: { total: msOf(total), parts: [...parts].map(([kind, f]) => ({ kind, ms: msOf(f) })) }, own: msOf(frame - from - total) };
     };

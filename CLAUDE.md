@@ -76,8 +76,10 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   (tests/assumption-readers.test.ts). A simulation reading the log
   check reads on its own path names those functions
   (EngineAssumption.checkReaders; `efsim assumptions --readers` lists
-  every site); a registry entry's metadata: `engineAssumption(id)`,
-  never a reading.
+  every site); a reading only a simulation reads is `simulationOnly:
+  true` (never with checkReaders): a log's whole check that reads one
+  fails tests/assumption-readers.test.ts (round 56: combo-queue, e82d);
+  a registry entry's metadata: `engineAssumption(id)`, never a reading.
 - `packages/logs` (`@efsim/logs`): log import and the log check.
 - `packages/cli`: one module per command in `src/commands/<name>.ts`
   (usage lines, options, run), listed in `src/commands/index.ts`. A
@@ -273,6 +275,10 @@ tests`, and `related` once before premerge; a changed default reading,
 an assumptions.ts `default`, moves view tests that read a fixture's
 replay: `npx vitest related --run packages/engine/src/assumptions.ts`
 before premerge, round 38's tests/world-clock.test.ts; `node
+scripts/test-inputs.ts --fixtures <id…>`: the test files that replay
+those development logs (a quoted id prefix, `devFixture("9c6e")`, the
+full id); measure's moved-logs section prints the same for the logs a
+run moved, a describing key counted; `node
 scripts/test-inputs.ts --related <files>` is a narrower related (the
 test files naming a changed declaration first, `--named` those alone
 with their commands; `--covered` the test files that ran a changed
@@ -307,7 +313,9 @@ played outside the lock, seconds, the tests reading a failing one; under
 owner's rules check, the examples; it prints the test files outside its
 own that name what the change touched, `--named` runs them, and says
 when a timeline/ or assumptions.ts change reaches the whole suite, at
-queue time: then stop it and run premerge)
+queue time: then stop it and run premerge; it also runs the tests that
+read a changed example by path, test-inputs.ts `--related`'s "by path"
+group: tests/team-order, tests/repair)
 before premerge; an example that stops
 playing: `npm run -s efsim -- repair examples/<file> --write`
 (`--against <ref>`: each moved step at its start at <ref> first,
@@ -343,13 +351,16 @@ background test run: add `--reporter=default
 line's failed tests and first error lines, and `EFSIM-DONE vitest
 pass|fail <passed>/<files>` at the end to wait on; a file whose only
 failures are timeouts prints TIMEOUT, counted apart in the done line
-with its re-run-alone command); a plain
+with its re-run-alone command; that command, premerge's and smoke's
+re-runs take `--testTimeout=300000`, and smoke re-runs such a file once
+alone); a plain
 `npx vitest run` reads the tree as it goes: don't edit meanwhile, or run it
 at a snapshot, `node scripts/verify-at.ts --snapshot --files <a,b>` (smoke
 fixes its code at queue time too). A test file
 that takes over ~40 s gets split, and a single test of tens of seconds goes
 to `tests/slow/` (one file alone: `npx vitest run --config
-vitest.logs.config.ts tests/slow/<file>`). Shared test builders live in `tests/helpers/` (synthetic
+vitest.logs.config.ts tests/slow/<file>`; round 56: replay-only-cases,
+replayrecord-cases, several-targets-cases, arcane-window-cases). Shared test builders live in `tests/helpers/` (synthetic
 kits and logs, buff history; `evalContextFor(data, build, {skill,
 situation})`: a build's EvalContext; a test's development fixture by its
 short id: tests/helpers/fixtures.ts devFixture); after a split, `npm run prune-unused --
@@ -505,7 +516,9 @@ scripts/probes/rossi/combo-crit-holds.ts` (an unlisted own buff's windows
 read from its holder's crit hits' damage, against rules of which stops
 hold it: the template for another unlisted buff), `clock --kit-buff
 owner:id [fixture…] --by-damage` (an unlisted buff's end from its
-holder's damage, against the replay's; `--verbose` each hit), `clocks`
+holder's damage, against the replay's; `--verbose` each hit;
+BuffReplay.kitWindows takes `owner:id`, KitBuffKey, and throws on an id
+alone), `clocks`
 (each clock's lateness by stop kind; `--fit`: per combo, per episode or
 a share; `--around break`; `--json`), `replay <fixture> --energy` (each
 ultimate-energy grant's source, a full bar's loss, a block's kept-out
@@ -540,7 +553,9 @@ per openCombo trigger the log's side: the logged hits whose key shows
 its event, loggedevents.ts; a watched trigger that fired while its
 openCombo's condition failed prints "its openCombo refused",
 TriggerRefusal `openCombo`, round 55: a burst the by-source line seems
-to refuse may have counted),
+to refuse may have counted; a refusal whose event a sibling trigger of
+the same owner took at the same frame says `taken by owner:trigger`,
+TimelineState.triggerFirings, watched triggers only),
 `replay <fixture> --windows <operator>` (a combo's windows: what opened
 or refreshed each and by what, an event its cooldown kept out, each
 press with the window it found, the logged press and the hits at its
@@ -618,7 +633,9 @@ moved: the rule or the placement?), `away
 <fixture> [--at <s>]` (which listed buffs end at a moment, which go on),
 `stack <owner:stack> <fixture…|--all> [--at-cast <re>]` (a kit stack's
 value at each cast; `{on the next cast's frame: …}` on a row that
-changed nothing: a late use-up there, none a lost one), `casts --choices` (a late join's rule, REALIGN,
+changed nothing: a late use-up there, none a lost one; `{path: …}`: the
+cast's jumps, JUMPDROP / BOTHPATHS, where its consumer of the stack sits
+on a skipped part), `casts --choices` (a late join's rule, REALIGN,
 and why a landing didn't join its key's running cast: "not joined to …",
 each failed condition; a landing no twin rule took, each rule that came
 close and its failed conditions: packages/logs/src/twins.ts `TWIN_RULES`),
@@ -681,7 +698,8 @@ read from one state count, decoded on each side, engine expr.ts
 decodeValue), `offsets --all
 --bound` (the factor interval that fits every clean hit within ±1),
 `decisions --all` (TAILKEPT by guard: `[shown-own]` a tail kept on the
-cast's own landing), `node scripts/cli-ab.ts <ref> --hits-zones <fixture>`
+cast's own landing; TAILCUT detail `whiff`: a cut whose later landings
+whiff, BuffReplay.tailCuts `whiff`), `node scripts/cli-ab.ts <ref> --hits-zones <fixture>`
 (which kit buff moved each hit), `followups
 <fixture…|--all> --operator <op>` (a kit trigger's own landings against
 the events that fired them; a watched trigger's refusals,
@@ -905,8 +923,10 @@ factors from the data, its end the log's first Stagger break after it
 stageFactors is read only through
 packages/logs stage.ts (stageFactorAt, stageFactorsOf,
 stageSkillEntries; tests/stage-factor-readers.test.ts). A new
-TimelineState field needs its planning/search.ts STATE_KEY rule
-(tests/state-key.test.ts). The replay's added casts are "unlogged"
+TimelineState field needs its timeline/statekey.ts STATE_KEY rule
+(tests/state-key.test.ts); a Pending* or ActiveBuff field its
+SCHEDULED_KEY / BUFF_KEY rule there (`node scripts/lead-files.ts
+--record scheduled`). The replay's added casts are "unlogged"
 (BuffReplay.unlogged; the views still print MISSED). A logged cast
 event naming its slot rather than a kit skill (Typhoeus's
 `normal_skill` / `ultimate_skill`) is read through logcasts.ts
@@ -946,7 +966,13 @@ runs every step (but skips the test suites when typecheck or lint
 fails), re-runs files that only timed out, skips a suite another premerge
 or verify-at already passed at the same clean tree (`--no-reuse` runs
 it), waits for other worktrees'
-suites (a shared lock) and ends with a pass/fail table. A game-data
+suites (a shared lock) and ends with a pass/fail table. Its suites
+queue once (testlock.ts holdLock: one ticket for both suites and the
+timeout re-run), and the line before the wait gives each suite's
+estimate. `--budget <min>` (110 by default) gives up the wait or starts
+no further suite once they no longer fit, and ends `EFSIM-DONE premerge
+partial` (exit 75): the passed steps are reused, so run it again rather
+than raising the limit. A game-data
 rebuild (~10 s) prints why on stderr (which inputs changed). To verify a
 commit while you go on editing: `node scripts/verify-at.ts [<ref>]`.
 
@@ -1070,10 +1096,16 @@ complex to verify"):
   CPU seconds and load), never two runs at different times. Another
   commit's code beside this one: `node scripts/at-commit.ts <ref>
   [--patch f]` (a worktree under scratch/at/ with its own packages linked;
+  a patched copy is `scratch/at/<hash>-p<patches' hash>`, never the
+  plain copy smoke and verify-at use;
   `--remove <dir>` after), then bench both CLIs or both test runs
   (`"cd scratch/at/<hash> && npx vitest run <file>"`); a probe or scratch
   script of this checkout against that commit's code: `--run <script> [--
-  args]`. Never copy older source files over the tree for an A/B. A
+  args]`. Never copy older source files over the tree for an A/B. Where
+  the time goes: `node scripts/profile.ts -- <efsim args|script>` (self
+  and inclusive time per function; `--children f`, `--base <ref>`); a
+  speed lead's files: `node scripts/lead-files.ts --profile
+  scratch/profile/<time> --split …`. A
   behaviour-preserving change to the rule driver or the timeline: `node
   scripts/probes/planning/rule-runs.ts --team … --zero --quiet` at the
   base (`at-commit.ts <base> --run …`) and on the tree: every "all"

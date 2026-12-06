@@ -5,8 +5,9 @@
 // value before the cast's frame, the value just before its owner's next cast (what the cast left), and the changes
 // between with their steps.
 
-import type { GameData } from "@efsim/engine";
+import type { GameData, KitHit } from "@efsim/engine";
 import { FPS } from "@efsim/engine";
+import type { MadeCast } from "./buffreplay.ts";
 import { operatorLabel, secondsText as s, shortSkill } from "./labels.ts";
 import { logBuffReplay } from "./logcheck.ts";
 import type { DevFixture } from "./logs.ts";
@@ -34,6 +35,43 @@ export interface StackAtCast {
    * 1a77 60.47 s, printed "4 → 4" alike). Absent where the span changed the value or that frame changes nothing.
    */
   readonly atNext?: readonly string[];
+  /**
+   * Where the made skill's consumer of the stack (a hit whose StackRequirement names it) sits on a part the cast's taken
+   * jumps skip, as the replay's JUMPDROP / BOTHPATHS records give the path (consumerPath): the jumps and what became of
+   * each, and the consumer (round 56, the round-55-laevatain report point 3: 1a77's 60.47 s battle skill read "4 → 4",
+   * its 30 → 80 jump dropped for a Magma Fragment tick, so the extra hit that consumes Melting Flame was never on its
+   * path; found only through `decisions --kind JUMPDROP`).
+   */
+  readonly path?: string;
+}
+
+/**
+ * A cast's path as its JUMPDROP / BOTHPATHS records give it (MadeCast.dropped, keptSkipped, and the other planned jumps
+ * each names: PlannedJump), and whether a hit of `hits` gated by `stack` (KitHit.requires) lands in a part its taken
+ * jumps skip: "30 → 80 dropped (JUMPDROP), 37 → 215 taken, 214 → 231 unreached: its consumer empowered_extra (frame
+ * 104) on a skipped part". Undefined without such a record, or where no consumer is skipped.
+ */
+export function consumerPath(hits: readonly KitHit[], stack: string, m: Pick<MadeCast, "dropped" | "keptSkipped">): string | undefined {
+  if (!m.dropped?.length && !m.keptSkipped?.length) return undefined;
+  const jumps = new Map<string, { from: number; to: number; taken: boolean; words: string }>();
+  const key = (j: { from: number; to: number }) => `${j.from}|${j.to}`;
+  for (const j of m.dropped ?? []) jumps.set(key(j), { from: j.from, to: j.to, taken: false, words: "dropped (JUMPDROP)" });
+  for (const j of m.keptSkipped ?? []) jumps.set(key(j), { from: j.from, to: j.to, taken: true, words: "taken (BOTHPATHS)" });
+  for (const j of [...(m.dropped ?? []), ...(m.keptSkipped ?? [])].flatMap((x) => x.path ?? [])) {
+    if (!jumps.has(key(j))) jumps.set(key(j), { from: j.from, to: j.to, taken: j.fate === "kept", words: j.fate === "kept" ? "taken" : j.fate });
+  }
+  const list = [...jumps.values()].sort((a, b) => a.from - b.from || a.to - b.to);
+  // The parts the taken jumps skip, walking the cast from its start (a jump inside a skipped part isn't reached).
+  const skipped: [number, number][] = [];
+  let at = 0;
+  for (const j of list) {
+    if (!j.taken || j.from < at) continue;
+    skipped.push([j.from, j.to]);
+    at = j.to;
+  }
+  const consumers = hits.filter((h) => h.requires?.stack === stack).flatMap((h) => (h.frames ?? []).filter((f) => skipped.some(([a, b]) => f >= a && f < b)).map((f) => `${h.id} (frame ${f})`));
+  if (!consumers.length) return undefined;
+  return `${list.map((j) => `${j.from} → ${j.to} ${j.words}`).join(", ")}: its consumer ${consumers.join(", ")} on a skipped part`;
 }
 
 /**
@@ -58,6 +96,7 @@ export function stackAtCasts(data: GameData, fx: LogFixture, owner: string, stac
     const between = changes.filter((x) => x.frame >= m.frame && x.frame < end);
     const atNext = between.length ? [] : changes.filter((x) => x.frame === end);
     const text = (x: StackTrace) => `${x.from ?? "unset"} → ${x.to ?? "unset"} at ${s(msOf(x.frame))} (${x.step})`;
+    const path = m.cast.operator === owner && m.skillId !== null ? consumerPath(data.kits.operators[owner]?.skills.find((k) => k.skillId === m.skillId)?.hits ?? [], stack, m) : undefined;
     out.push({
       t: msOf(m.frame),
       operator: m.cast.operator,
@@ -67,6 +106,7 @@ export function stackAtCasts(data: GameData, fx: LogFixture, owner: string, stac
       after: between.length ? (between.at(-1) as StackTrace).to : valueBefore(m.frame),
       changes: between.map(text),
       ...(atNext.length ? { atNext: atNext.map(text) } : {}),
+      ...(path !== undefined ? { path } : {}),
     });
   }
   return out;
@@ -76,7 +116,7 @@ export function stackAtCasts(data: GameData, fx: LogFixture, owner: string, stac
 export function stackView(data: GameData, logs: readonly DevFixture[], owner: string, stack: string, opts: { readonly skill?: RegExp; readonly assume?: Readonly<Record<string, string>>; readonly progress?: (line: string) => void } = {}): string {
   const val = (v: number | null) => (v === null ? "unset" : String(v));
   const out = [
-    `${operatorLabel(data, owner)}:${stack} at each cast the replay made (${opts.skill ? `skills matching /${opts.skill.source}/, any operator's` : `${operatorLabel(data, owner)}'s casts`}): its value before the cast's frame → just before ${operatorLabel(data, owner)}'s next cast, and the changes between (BuffReplay.stackTraces, as replay --trace-stack prints them); a row whose span changed nothing adds {the changes on the next cast's frame}, the next row's (none: nothing changed it there either); times in s.`,
+    `${operatorLabel(data, owner)}:${stack} at each cast the replay made (${opts.skill ? `skills matching /${opts.skill.source}/, any operator's` : `${operatorLabel(data, owner)}'s casts`}): its value before the cast's frame → just before ${operatorLabel(data, owner)}'s next cast, and the changes between (BuffReplay.stackTraces, as replay --trace-stack prints them); a row whose span changed nothing adds {the changes on the next cast's frame}, the next row's (none: nothing changed it there either); {path: …} the owner's cast's jumps where its consumer of the stack sits on a part they skip (the JUMPDROP / BOTHPATHS records); times in s.`,
   ];
   const tally = new Map<string, number>();
   let n = 0;
@@ -88,7 +128,7 @@ export function stackView(data: GameData, logs: readonly DevFixture[], owner: st
     if (!rows.length) continue;
     out.push("", `${d.short}:`);
     for (const r of rows) {
-      out.push(`  ${s(r.t).padStart(7)}  ${operatorLabel(data, r.operator)} ${shortSkill(r.skillId)}${r.placed ? ` (placed as ${shortSkill(r.placed)})` : ""}: ${val(r.before)} → ${val(r.after)}${r.changes.length ? `  [${r.changes.join("; ")}]` : ""}${r.atNext ? `  {on the next cast's frame: ${r.atNext.join("; ")}}` : ""}`);
+      out.push(`  ${s(r.t).padStart(7)}  ${operatorLabel(data, r.operator)} ${shortSkill(r.skillId)}${r.placed ? ` (placed as ${shortSkill(r.placed)})` : ""}: ${val(r.before)} → ${val(r.after)}${r.changes.length ? `  [${r.changes.join("; ")}]` : ""}${r.atNext ? `  {on the next cast's frame: ${r.atNext.join("; ")}}` : ""}${r.path ? `  {path: ${r.path}}` : ""}`);
       const k = `${shortSkill(r.skillId)} at ${val(r.before)}`;
       tally.set(k, (tally.get(k) ?? 0) + 1);
     }

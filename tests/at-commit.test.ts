@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
-import { applyPatch, runInTree, snapshotLines } from "../scripts/at-commit.ts";
+import { applyPatch, atDir, patchesHash, runInTree, snapshotLines } from "../scripts/at-commit.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "efsim-at-commit-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -45,6 +45,22 @@ describe("at-commit --patch", () => {
     writeFileSync(diff, ["diff --git a/src/view.ts b/src/view.ts", "--- a/src/view.ts", "+++ b/src/view.ts", "@@ -1,3 +1,3 @@", " one", "-TWO", "+2", " three", ""].join("\n"));
     expect(() => applyPatch(diff, repo, "HEAD", "0123456789abcdef")).toThrow(/the hunk\(s\) at src\/view\.ts at line 1 failed.*The diff touches src\/view\.ts/s);
     expect(readFileSync(join(repo, "src/view.ts"), "utf8")).toBe("one\ntwo\nthree\n");
+  });
+});
+
+// Round 56 (the round-55-rule-driver report point 3): a patched copy took the commit's own directory, and smoke's run at
+// that commit threw on its local changes after a queue wait.
+describe("at-commit's directories", () => {
+  it("names a patched copy by its patches' hash, apart from the commit's plain copy, and the same patches the same way", () => {
+    const [a, b] = [join(dir, "a.diff"), join(dir, "b.diff")];
+    writeFileSync(a, "diff a\n");
+    writeFileSync(b, "diff b\n");
+    const root = "/r";
+    expect(atDir("0123abcde", [], root)).toBe("/r/scratch/at/0123abcde");
+    expect(atDir("0123abcde", [a], root)).toMatch(/^\/r\/scratch\/at\/0123abcde-p[0-9a-f]{8}$/);
+    expect(atDir("0123abcde", [a], root)).toBe(atDir("0123abcde", [a], root));
+    expect(atDir("0123abcde", [a], root)).not.toBe(atDir("0123abcde", [b], root));
+    expect(patchesHash([a, b])).not.toBe(patchesHash([b, a]));
   });
 });
 

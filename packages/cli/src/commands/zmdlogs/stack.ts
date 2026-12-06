@@ -10,8 +10,10 @@ const stack = subcommand({
                                           owner's): before the cast's frame → just before the owner's next cast,
                                           with the changes between and their steps ({…}: a row that changed
                                           nothing, the changes on the next cast's frame: a late use-up, where none
-                                          is a lost one); then a count per skill and value before (--all: every
-                                          development log with the owner)
+                                          is a lost one; {path: …}: the cast's jumps, from its JUMPDROP / BOTHPATHS
+                                          records, where its consumer of the stack sits on a part they skip); then
+                                          a count per skill and value before (--all: every development log with
+                                          the owner)
                 [--at-cast <regex>]       Instead: the casts whose made skill matches, any operator's (the casts
                                           that read or spend it: a combo's conversion)
 `,

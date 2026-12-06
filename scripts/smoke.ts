@@ -19,6 +19,14 @@
 // (round 52, the round-51-combo-queue report point 4: the line came after 35 minutes in the queue; a new reading whose
 // default keeps the old behaviour can skip smoke for premerge, which runs both suites).
 //
+// Round 56: the test files that read the examples by path (round-55-combo-order report point 4: tests/team-order.test.ts
+// lists examples/ and permutes each team, tests/repair.test.ts names one example; premerge failed both after smoke
+// passed an example repair) run too: for a changed example file, the tests naming it or listing examples/; for a
+// timeline/ change, those listing examples/ (test-inputs.ts pathReaders). A file whose only failures are timeouts
+// (the round-55-rule-driver report point 6: kit-liino-log at load 9.6) is re-run once, alone, with a 300 s timeout, as
+// premerge does, and the last line says so. Its vitest runs share ONE ticket of the test lock (testlock.ts holdLock),
+// not one each.
+//
 // Usage: npm run smoke [-- --full] [-- --named] [-- --at <ref>] [-- --examples]  (node scripts/smoke.ts; a short job under the test lock: scripts/testlock.ts)
 //   --at <ref>  that commit's code instead of a snapshot of the tree (round 50: `npm run measure -- --with-smoke` runs
 //               smoke at the code it measured, inside its own ticket: one queue wait for both)
@@ -26,18 +34,22 @@
 //               stops playing with its error and the test files naming it (round 54, the round-53-combo-windows report
 //               point 1: a kit trigger fix broke two examples, found an hour later in smoke's queue);
 //               `npm run lint:changed` runs it when a kit file changed. Totals that move are tests/examples.test.ts's
-// Last line: `EFSIM-DONE smoke pass|fail`.
+// Last line: `EFSIM-DONE smoke pass|fail|killed` (scripts/done-line.ts).
 //
 // The code is fixed when it is queued (round 20, round 6's parked point 14, brought back by round 19's own report
 // point 1): a snapshot commit of the working tree (scripts/at-commit.ts snapshotCommit) in its own worktree under
 // scratch/at/, where the tests run when the lock comes, so edits meanwhile don't reach them. A clean tree runs at HEAD's.
 
 import { spawnSync } from "node:child_process";
-import { join, resolve } from "node:path";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { atCommit, removeAtCommit, snapshotCommit } from "./at-commit.ts";
-import { ImportGraph, mainMergeBase, namedSplit, relatedTests, runCommands, suiteFiles, textAt, treeAt } from "./test-inputs.ts";
-import { runLockedAsync } from "./testlock.ts";
+import { doneJob, type Runner } from "./done-line.ts";
+import { timeoutOnlyFiles, type VitestReport } from "./premerge.ts";
+import { ImportGraph, mainMergeBase, namedSplit, pathReaders, relatedTests, runCommands, suiteFiles, textAt, treeAt } from "./test-inputs.ts";
+import { holdLock, lockHistory, recordedMs } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
@@ -61,13 +73,24 @@ export const inSmoke = (test: string, full = false) => SMOKE_FILES.some((p) => t
 const SOURCE = ["packages/engine/src", "packages/data/src"];
 
 /**
+ * The test files outside smoke's that read the examples by path (round 56, the round-55-combo-order report point 4):
+ * for changed example files, the tests naming one or listing examples/; for a timeline/ change, those listing
+ * examples/ (a timing rule moves every example a lister plays). Empty when neither changed.
+ */
+export function exampleReadersOf(graph: ImportGraph, tests: readonly string[], examples: readonly string[], changed: readonly string[], full = false): string[] {
+  const asked = [...examples, ...(changed.some((f) => f.startsWith("packages/engine/src/timeline/")) ? ["examples/"] : [])];
+  return asked.length ? pathReaders(graph, tests, asked).filter((t) => !inSmoke(t, full)) : [];
+}
+
+/**
  * What smoke says beside its own files (round 48): the changed engine and data files, the tests outside smoke that
  * name a changed declaration (with the commands), and for a timeline/ file or assumptions.ts that every test file
  * reaches them (both suites the related run). Nothing when no such file changed.
  */
-export function relatedLines(o: { readonly changed: readonly string[]; readonly named: readonly string[]; readonly names: readonly string[]; readonly related: { readonly test: number; readonly logs: number }; readonly suites: { readonly test: number; readonly logs: number }; readonly ran: boolean }): string[] {
-  if (!o.changed.length) return [];
-  const out = [`smoke: engine and data files changed since the merge base with main: ${o.changed.join(", ")}`];
+export function relatedLines(o: { readonly changed: readonly string[]; readonly named: readonly string[]; readonly names: readonly string[]; readonly related: { readonly test: number; readonly logs: number }; readonly suites: { readonly test: number; readonly logs: number }; readonly ran: boolean; readonly examples?: readonly string[] }): string[] {
+  const readers = o.examples?.length ? [`smoke: ${o.examples.length} test file(s) outside smoke's read the examples by path (a changed example, or examples/ listed under a timeline/ change): run above`] : [];
+  if (!o.changed.length) return readers;
+  const out = [`smoke: engine and data files changed since the merge base with main: ${o.changed.join(", ")}`, ...readers];
   if (o.named.length) {
     out.push(`smoke: ${o.named.length} test file(s) outside smoke's name a declaration they changed (${o.names.slice(0, 8).join(", ")}${o.names.length > 8 ? ", …" : ""})${o.ran ? ": run above (--named)" : ": run them before premerge (or smoke --named)"}:`);
     if (!o.ran) out.push(...runCommands(o.named).map((l) => `  ${l}`));
@@ -100,11 +123,15 @@ export function queueLines(o: Pick<Parameters<typeof relatedLines>[0], "changed"
 
 /** relatedLines' facts at the snapshot `commit`: the source files changed since main's merge base, and the tests they reach. */
 export function relatedFacts(commit: string, full: boolean, base = mainMergeBase()): Omit<Parameters<typeof relatedLines>[0], "ran"> {
-  const diff = spawnSync("git", ["diff", "--name-only", base, commit, "--", ...SOURCE], { cwd: ROOT, encoding: "utf8" });
-  const changed = (diff.stdout ?? "").split("\n").filter((f) => f.endsWith(".ts"));
-  if (!changed.length) return { changed, named: [], names: [], related: { test: 0, logs: 0 }, suites: { test: 0, logs: 0 } };
+  const diff = spawnSync("git", ["diff", "--name-only", base, commit, "--", ...SOURCE, "examples"], { cwd: ROOT, encoding: "utf8" });
+  const all = (diff.stdout ?? "").split("\n").filter(Boolean);
+  const changed = all.filter((f) => f.endsWith(".ts") && SOURCE.some((s) => f.startsWith(`${s}/`)));
+  const examples = all.filter((f) => f.startsWith("examples/"));
+  if (!changed.length && !examples.length) return { changed, named: [], names: [], related: { test: 0, logs: 0 }, suites: { test: 0, logs: 0 }, examples: [] };
   const tree = treeAt(commit);
   const tests = suiteFiles(tree);
+  const readers = exampleReadersOf(new ImportGraph(tree), tests, examples, changed, full);
+  if (!changed.length) return { changed, named: [], names: [], related: { test: 0, logs: 0 }, suites: { test: 0, logs: 0 }, examples: readers };
   const related = relatedTests(new ImportGraph(tree), tests, changed);
   const split = namedSplit(related, changed, (f) => textAt(base, f), (f) => textAt(commit, f), (t) => tree.text(t));
   const slow = (t: string) => t.startsWith("tests/slow/");
@@ -114,7 +141,30 @@ export function relatedFacts(commit: string, full: boolean, base = mainMergeBase
     names: split.names,
     related: { test: related.filter((t) => !slow(t)).length, logs: related.filter(slow).length },
     suites: { test: tests.filter((t) => !slow(t)).length, logs: tests.filter(slow).length },
+    examples: readers,
   };
+}
+
+/**
+ * One vitest run of smoke's inside its hold, with premerge's timeout re-run (round 56, the round-55-rule-driver report
+ * point 6): its exit status, and the files that timed out and passed alone on the re-run (with a 300 s timeout).
+ */
+async function vitestRun(run: Runner, cwd: string, args: readonly string[], reporters: readonly string[]): Promise<{ readonly status: number; readonly rerun: readonly string[] }> {
+  const dir = mkdtempSync(join(tmpdir(), "efsim-smoke-"));
+  try {
+    const out = join(dir, "report.json");
+    const logs = args.includes("vitest.logs.config.ts") ? ["--config", "vitest.logs.config.ts"] : [];
+    const status = await run(["npx", "vitest", "run", ...reporters, "--reporter=json", `--outputFile.json=${out}`, ...args], { cwd });
+    if (status === 0 || !existsSync(out)) return { status, rerun: [] };
+    const files = timeoutOnlyFiles(JSON.parse(readFileSync(out, "utf8")) as VitestReport);
+    if (!files) return { status, rerun: [] };
+    const names = files.map((f) => relative(cwd, f));
+    process.stdout.write(`smoke: only timeouts failed (${names.join(", ")}); re-running those files alone with a 300 s timeout (premerge's rule)\n`);
+    const again = await run(["npx", "vitest", "run", ...logs, ...reporters, "--testTimeout=300000", ...names], { cwd });
+    return { status: again, rerun: again === 0 ? names : [] };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 /** One example scenario's play: null when it plays, else its error's first line. */
@@ -170,10 +220,10 @@ function atSnapshot(ref: string): { readonly commit: string; readonly dirty: boo
   return { commit, dirty: commit !== rev("HEAD").stdout.trim() };
 }
 
-async function main(argv: string[]): Promise<number> {
+async function main(argv: string[], run: Runner, onKill: (cleanup: () => void) => void): Promise<number> {
   const full = argv.includes("--full");
   const withNamed = argv.includes("--named");
-  const reporters = process.stdout.isTTY ? [] : ["--reporter=default", "--reporter=./scripts/vitest-progress.ts"];
+  const reporters = process.stdout.isTTY ? ["--reporter=default"] : ["--reporter=default", "--reporter=./scripts/vitest-progress.ts"];
   // The progress reporter's `EFSIM-DONE vitest …` line stays out of smoke's output: its last EFSIM-DONE line is its own.
   process.env["EFSIM_PROGRESS_DONE"] = "0";
   const start = performance.now();
@@ -194,25 +244,43 @@ async function main(argv: string[]): Promise<number> {
     factsError = e instanceof Error ? (e.message.split("\n")[0] ?? "") : String(e);
   }
   if (facts) for (const l of queueLines(facts)) process.stdout.write(l + "\n");
-  let status = await runLockedAsync(["npx", "vitest", "run", ...reporters, ...SMOKE_FILES], { kind: "short", who: "smoke", done: "smoke", cwd });
-  if (full && status === 0) status = await runLockedAsync(["npx", "vitest", "run", "--config", "vitest.logs.config.ts", ...reporters, ...SMOKE_SLOW], { kind: "short", who: "smoke", done: "smoke", cwd });
-  // The tests outside smoke's that name what the change's engine and data code changed (round 48).
-  let related: string[];
-  if (facts) {
-    if (withNamed && status === 0 && facts.named.length) {
-      const fast = facts.named.filter((t) => !t.startsWith("tests/slow/"));
-      const slow = facts.named.filter((t) => t.startsWith("tests/slow/"));
-      if (fast.length) status = await runLockedAsync(["npx", "vitest", "run", ...reporters, ...fast], { kind: "short", who: "smoke", done: "smoke", cwd });
-      if (slow.length && status === 0) status = await runLockedAsync(["npx", "vitest", "run", "--config", "vitest.logs.config.ts", ...reporters, ...slow], { kind: "short", who: "smoke", done: "smoke", cwd });
+  // Every vitest run below inside one ticket (round 56: one queue wait, not one per run).
+  const history = lockHistory();
+  const hold = await holdLock(["smoke", ...(full ? ["--full"] : []), ...(withNamed ? ["--named"] : [])], { kind: "short", who: "smoke", label: "smoke", expected: recordedMs(history, "short:vitest files") ?? 3 * 60_000, register: onKill });
+  if (hold && "gaveUp" in hold) return 1;
+  const rerun: string[] = [];
+  let status = 0;
+  const step = async (args: readonly string[]) => {
+    if (status !== 0) return;
+    const r = await vitestRun(run, cwd, args, reporters);
+    status = r.status;
+    rerun.push(...r.rerun);
+  };
+  try {
+    await step(SMOKE_FILES);
+    if (full) await step(["--config", "vitest.logs.config.ts", ...SMOKE_SLOW]);
+    // The tests reading the examples by path (round 56): no declaration names them.
+    const readers = facts?.examples ?? [];
+    if (readers.filter((t) => !t.startsWith("tests/slow/")).length) await step(readers.filter((t) => !t.startsWith("tests/slow/")));
+    if (readers.some((t) => t.startsWith("tests/slow/"))) await step(["--config", "vitest.logs.config.ts", ...readers.filter((t) => t.startsWith("tests/slow/"))]);
+    // The tests outside smoke's that name what the change's engine and data code changed (round 48).
+    if (facts && withNamed && facts.named.length) {
+      const named = facts.named.filter((t) => !readers.includes(t));
+      const fast = named.filter((t) => !t.startsWith("tests/slow/"));
+      const slow = named.filter((t) => t.startsWith("tests/slow/"));
+      if (fast.length) await step(fast);
+      if (slow.length) await step(["--config", "vitest.logs.config.ts", ...slow]);
     }
-    related = relatedLines({ ...facts, ran: withNamed });
-  } else related = [`smoke: the related tests couldn't be read (${factsError ?? "unknown"}): node scripts/test-inputs.ts --related <changed files>`];
+  } finally {
+    if (hold) await hold.release();
+  }
+  const related = facts ? relatedLines({ ...facts, ran: withNamed }) : [`smoke: the related tests couldn't be read (${factsError ?? "unknown"}): node scripts/test-inputs.ts --related <changed files>`];
   // A snapshot's own worktree goes after the run (as measure's); HEAD's stays for the next one.
   if (snap.dirty) removeAtCommit(cwd);
   for (const l of related) process.stdout.write(l + "\n");
-  process.stdout.write(`smoke: ${status === 0 ? "passed" : "FAILED"} in ${((performance.now() - start) / 1000).toFixed(0)} s${status === 0 ? "; premerge (node scripts/premerge.ts) before merging" : ": a timing change? see each failure (kit tests pin expiries; examples: efsim repair)"}\n`);
-  process.stdout.write(`EFSIM-DONE smoke ${status === 0 ? "pass" : "fail"}\n`);
-  return status;
+  const reran = rerun.length ? ` (timeouts under load, passed on re-run alone: ${rerun.join(", ")})` : "";
+  process.stdout.write(`smoke: ${status === 0 ? "passed" : "FAILED"} in ${((performance.now() - start) / 1000).toFixed(0)} s${reran}${status === 0 ? "; premerge (node scripts/premerge.ts) before merging" : ": a timing change? see each failure (kit tests pin expiries; examples: efsim repair)"}\n`);
+  return status === 0 ? 0 : 1;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -223,5 +291,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       for (const l of examplesLines(plays, (f) => exampleReaders(f))) process.stdout.write(l + "\n");
       process.exitCode = plays.some((p) => p.error !== null) ? 1 : 0;
     });
-  } else void main(process.argv.slice(2)).then((c) => (process.exitCode = c));
+  } else {
+    // The progress reporter's `EFSIM-DONE vitest …` line stays out (EFSIM_PROGRESS_DONE=0): the last line is smoke's.
+    const argv = process.argv.slice(2);
+    void doneJob("smoke", argv.join(" ") || undefined, (run, onKill) => main(argv, run, onKill)).then((c) => (process.exitCode = c));
+  }
 }

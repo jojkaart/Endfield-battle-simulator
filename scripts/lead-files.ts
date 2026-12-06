@@ -48,11 +48,19 @@
 //              through on its way to a view, for a point that adds one (round 52, the round-50-views-records report
 //              point 1: a trigger-refusal record needed ReplayProbe in buffreplay.ts and its reader replayrun.ts, a
 //              window-event record a TimelineState field and its STATE_KEY rule, none of them in the brief, found after
-//              reading the code and carried): `state`, a TimelineState field (state.ts, planning/search.ts STATE_KEY and
+//              reading the code and carried): `state`, a TimelineState field (state.ts, timeline/statekey.ts STATE_KEY and
 //              tests/state-key.test.ts, the replay's record, BuffReplay, the run); `probe`, a ReplayProbe field (its
-//              declaration, its readers, TimelineScenario); each step's file found by its declaration, so a module
+//              declaration, its readers, TimelineScenario); `scheduled`, a field of a scheduled item (PendingHit, …)
+//              or of ActiveBuff (its record, its SCHEDULED_KEY or BUFF_KEY rule in timeline/statekey.ts, round 56:
+//              the round-55-laevatain report point 2); each step's file found by its declaration, so a module
 //              move keeps it right. With `:<field>`, the files that name the field now too. Ends with the line a brief
 //              lists whole (or as "may touch with a note")
+//   --profile <file.cpuprofile|dir>   (no terms needed) a speed lead's files: the source files of the profile's top
+//              --top inclusive functions (scripts/profile.ts summarize: node --cpu-prof's output, or profile.ts's own
+//              scratch/profile/<time>/tree), each with its family, its seconds and its functions; with --split, whose
+//              file each is or that no agent holds it, and the brief's line (round 56, the round-55-rule-driver report
+//              point 4: the profile's next cost, situationAt, sat in timeline/situation.ts, which neither the brief's
+//              files nor its "may touch" list named: a speed brief's files are its profile's, not its words' history)
 // Each term also gets a line by family (FAMILIES: the replay's facts, the placement, the check, the holds, the views,
 // the timeline): how many of its earlier commits touched each (round 24, the combo-openers report point 3: a lead
 // briefed as a placement lead was fixed in the replay's makeCast, and the brief's files missed it).
@@ -66,6 +74,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { profileFiles, readProfile, summarize, type ProfileSummary } from "./profile.ts";
 import { touching } from "./runstate.ts";
 import { printHelp } from "./usage.ts";
 
@@ -280,6 +289,20 @@ export function mayTouchLine(files: readonly string[]): string {
   return list.length ? `May touch with a note (one function per commit, its message naming the other agent): ${list.map((f) => f.replace(/^packages\//, "")).join(", ")}` : "May touch with a note: none (every replay and placement file is an agent's)";
 }
 
+/**
+ * A profile's source files (round 56): the files of its top `top` inclusive functions that are a checkout's code
+ * (packages/, scripts/), in the order of their costliest function, each with that function's time and the functions.
+ */
+export function profileSourceFiles(s: ProfileSummary, top: number): { readonly file: string; readonly ms: number; readonly functions: readonly string[] }[] {
+  const out = new Map<string, { file: string; ms: number; functions: string[] }>();
+  for (const e of s.inclusive.filter((x) => /^(packages|scripts)\//.test(x.file)).slice(0, top)) {
+    const f = out.get(e.file) ?? { file: e.file, ms: e.ms, functions: [] };
+    if (!f.functions.includes(e.name)) f.functions.push(e.name);
+    out.set(e.file, f);
+  }
+  return [...out.values()];
+}
+
 /** The source packages a command's imports are read in (`@efsim/<name>` → its src folder). */
 const PACKAGE_SRC: Readonly<Record<string, string>> = { logs: "packages/logs/src", engine: "packages/engine/src", data: "packages/data/src", cli: "packages/cli/src" };
 
@@ -394,6 +417,15 @@ export const RECORD_PATHS: Readonly<Record<string, { readonly about: string; rea
       { what: "the scenario field the timeline reads (TimelineScenario)", decl: "export interface TimelineScenario\\b" },
     ],
   },
+  scheduled: {
+    about: "a field of a scheduled item (PendingHit, PendingAction, …: Scheduled) or of a timed buff (ActiveBuff), which the search's key classifies (an engine record point: counts as two)",
+    steps: [
+      { what: "the scheduled items (Scheduled and its Pending* records)", decl: "export type Scheduled\\b" },
+      { what: "the timed buff (ActiveBuff)", decl: "export interface ActiveBuff\\b" },
+      { what: "its search key rule (SCHEDULED_KEY or BUFF_KEY, beside STATE_KEY: the typecheck fails without one)", decl: "const SCHEDULED_KEY\\b" },
+      { what: "the replayed cast's options, where a replay-only field usually starts (ReplayCastOptions)", decl: "export interface ReplayCastOptions\\b" },
+    ],
+  },
 };
 
 /**
@@ -418,8 +450,20 @@ function packagesGrep(pattern: string, word: boolean, under: readonly string[] =
 
 function main(argv: string[]): number {
   if (printHelp(argv, import.meta.url)) return 0;
-  const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { ref: { type: "string", default: "main" }, commits: { type: "string", default: "400" }, top: { type: "string", default: "12" }, family: { type: "string" }, split: { type: "string", multiple: true, default: [] }, functions: { type: "boolean", default: false }, command: { type: "string", multiple: true, default: [] }, record: { type: "string", multiple: true, default: [] } } });
+  const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { ref: { type: "string", default: "main" }, commits: { type: "string", default: "400" }, top: { type: "string", default: "12" }, family: { type: "string" }, split: { type: "string", multiple: true, default: [] }, functions: { type: "boolean", default: false }, command: { type: "string", multiple: true, default: [] }, record: { type: "string", multiple: true, default: [] }, profile: { type: "string" } } });
   const split = values.split.map(parseSplit);
+  if (values.profile !== undefined) {
+    const files = profileFiles(values.profile);
+    const s = summarize(files.map(readProfile));
+    const top = Number(values.top);
+    const src = profileSourceFiles(s, top);
+    process.stdout.write(`--profile ${values.profile}: ${files.length} profile(s), ${(s.totalMs / 1000).toFixed(2)} s sampled; the source files of its top ${top} inclusive functions (seconds of the costliest; family):\n`);
+    const holder = (f: string) => split.find((x) => x.files.includes(f))?.agent;
+    for (const f of src) process.stdout.write(`  ${(f.ms / 1000).toFixed(2).padStart(7)} s  ${f.file}  (${familiesOf(f.file)})${split.length ? `  ${holder(f.file) ?? "NO AGENT HOLDS IT"}` : ""}: ${f.functions.slice(0, 5).join(", ")}${f.functions.length > 5 ? ", …" : ""}\n`);
+    const free = src.map((f) => f.file).filter((f) => !holder(f));
+    process.stdout.write(`For a speed brief (its files are the profile's: each held, or "may touch with a note"): ${split.length ? mayTouchLine(free) : src.map((f) => f.file.replace(/^packages\//, "")).join(", ")}\n`);
+    if (!positionals.length && !values.command.length && !values.record.length) return 0;
+  }
   if (values.record.length) {
     for (const spec of values.record) {
       const r = recordPath(spec, packagesGrep);

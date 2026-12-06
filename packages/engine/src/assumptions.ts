@@ -40,6 +40,14 @@ export type EngineAssumption = KitAssumption & {
    * reader reads the reading and is named here.
    */
   readonly checkReaders?: readonly string[];
+  /**
+   * A reading only a simulation reads: the log check (its placement, replay, holds, check and totals) never does, so a
+   * change of its default moves no log (combo-queue: the replay places a logged press where the log has it). Held by
+   * tests/assumption-readers.test.ts, which traces a log's whole check and fails on a read of one (round 56, the
+   * round-55-combo-order report point 2: the replay read combo-queue through timing.ts earliestStart → windowsAhead
+   * while the docs said it never did, found only by an identity run). Exclusive with checkReaders.
+   */
+  readonly simulationOnly?: true;
 };
 
 /** Readings of open assumptions by id (TimelineOptions.assume; an id absent: its default). */
@@ -250,6 +258,7 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
   {
     id: "combo-queue",
     test: "126",
+    simulationOnly: true,
     question: "Do the open combo windows of different operators fire in the order their icons became available, through the one shared combo key (timing.ts windowsAhead), or may a rotation press any open combo?",
     default: "queue",
     readings: {
