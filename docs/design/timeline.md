@@ -157,7 +157,11 @@ own timeline slower (Pogranichnik's harasses, frame 9 → 18), and the
 freezes below are controls.
 **Hit-stops** (round 34; TriggerAction `timeDilation`, clock.ts
 `dilateClocks`): a kit names the BuffData buff a hit creates and on whom
-(`self` or `target`); the loader reads its one TimeDilationAction's curve
+(`self` or `target`), or (round 52) a SkillData skill's own dilation by
+its timeline action's frame (`skill`, `frame`: kits.ts skillDilationOf,
+targetSource 1 and 4 the owner, a curve the compiler doesn't know only
+with the kit's own `scale`; `gamedata dilations --targeted` prints each
+skill dilation's frame; no kit uses it yet); the loader reads its one TimeDilationAction's curve
 (sampled mid-frame as a slow-down's) and its effectTargets (targetSource
 4 the holder, 1 the source, 0 the context's target), and the engine
 holds each clock it names by the frames the curve takes (Σ 1 − scale),

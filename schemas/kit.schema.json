@@ -1800,6 +1800,41 @@
                 {
                   "type": "object",
                   "required": [
+                    "kind",
+                    "skill",
+                    "frame"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "kind": {
+                      "const": "timeDilation"
+                    },
+                    "reading": { "$ref": "#/$defs/actionReading" },
+                    "skill": {
+                      "type": "string",
+                      "description": "The SkillData skill whose own targeted TimeDilationAction this is (chr_0012_avywen_ultimate_skill_lance_back); efsim gamedata dilations --targeted lists them with their frames."
+                    },
+                    "frame": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "The start frame of the timeline action it sits under (its succeed and fail branches' copies read as one)."
+                    },
+                    "scale": {
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "maximum": 1,
+                      "description": "Its time scale over its frames, only where its curve is one the compiler doesn't know (interrupt_weakness); a known curve refuses it."
+                    },
+                    "if": {
+                      "$ref": "#/$defs/predicate",
+                      "description": "This action only in this situation (judged for the owner when it runs)."
+                    }
+                  },
+                  "description": "A hit-stop from a skill's own SkillData dilation (packages/data kits.ts skillDilationOf; round 52): held as the buff form is, on whom its effectTargets name (1 the source and 4 the holder: the owner; 0 the context's target)."
+                },
+                {
+                  "type": "object",
+                  "required": [
                     "kind"
                   ],
                   "additionalProperties": false,
