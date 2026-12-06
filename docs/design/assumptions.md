@@ -796,6 +796,38 @@ window and nothing resets it (most combos) the two readings are the same.
   and source too read stale counts (the opener's window not taken): hold-outs plain 76.0 → 75.8%, mismatch 8.8 →
   8.9%.
 
+## combo-queue
+
+Round 51 (open-problems "Time gates" item 9). The owner (2026-12-05): "When something triggers the combo, icons show
+up on screen to show each available combo and you trigger them by pressing the single shared combo key. You can only
+trigger them in the order they became available by multiple presses if there's multiple." The development logs'
+presses against the replay's windows (scripts/probes/timing/combo-order.ts; `zmdlogs gates` order lines,
+GateRow.icons): of 1708 logged combo presses (Rossi's sequences included), 603 came with another operator's icon up
+(an open window whose combo was ready), 937 alone, 108 shut, 60 again from a window a press ran in. With each icon's
+place its window's latest opening or refresh (or its combo's cooldown's end if later), 254 met ties only (icons of
+one frame: Typhoeus's Final Strike opens Perlica's and Ardelia's), 236 came with an older icon up and 122 with a
+newer one (23 of those only Liino's or Rossi's, windows that often go unused). For 93 of the 236 the older combo was
+pressed later from the same window with no refresh between, mostly 0.1–0.6 s later: two presses in a row, the newer
+icon's combo first (3aa6, 4bfc and 9d9b: Arclight, then Perlica or Zhuang Fangyi, 14 times; Liino, then Perlica or Zhuang
+Fangyi, 11; 79cc 46.50 s Laevatain, 49.37 s Arcane, 50.97 s Si). Under combo-window-cooldown `shut` (no window from a
+trigger inside the cooldown) the counts are 127 older (79 of them pressed later, no refresh) against 74 newer, with
+170 shut presses against 108. With each icon's place its stretch's first opening instead (a refresh keeping its
+place, `--first`): 292 older against 172 newer, both worse, so a refresh moves the icon. The second presses from a
+window a press ran in (Kay's Tower 25 fights 8, Wulfgard across a cooldown reset 6, Arclight 2, one each Si, Liino, Camille, Arcane; Rossi's sequences 40) need no new
+trigger: a used icon comes back when the combo is ready, as queueFrame reads it. In-game test 126 asks which icon one
+press fires.
+
+- `free`: the engine until round 51, and the default until test 126 answers: the logs contradict `queue`.
+- `queue`: the owner's description. The development logs have 236 presses it forbids (127 under `shut`). The team
+  pages' rules runs (32 seeds from 1001 at bcaf4da, team-ab's runs under each reading: the table in the round's journal
+  entry): Typhoeus-Arcane-Liino-Perlica −1.33% full energy, −1.53% from zero (sd 2,106 / 1,769: about 2 standard
+  errors), Estella-Si-Akekuri-Arcane −0.20% / +0.00%. The typhoeus example scenario's rotation stops playing (its
+  Typhoeus floating combo at frame 256 waits behind an older icon, then her hover has ended).
+- `stack`: newest first. The development logs have 122 presses it forbids (74 under `shut`), against `queue`'s 236,
+  23 of them only a Liino or Rossi window up. The team pages' rules runs: Typhoeus-Arcane-Liino-Perlica +0.15% full,
+  −0.47% from zero; Estella-Si-Akekuri-Arcane −0.14% / +0.16% (within the noise); the typhoeus example stops playing
+  as under `queue`.
+
 ## trigger-cooldowns
 
 The kit compiler says per trigger from the game's mechanism (KitTrigger.cooldownClock; packages/data kits.ts

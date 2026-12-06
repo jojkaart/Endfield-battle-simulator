@@ -3528,6 +3528,23 @@ presses stay shut in the replay.
 **Why it was asked:** her logs press the combo 7–15 s after the last logged Sign at 8; the logs can't rule out a
 Sign event they don't show, nor record the screen.
 
+### <a id="test-126"></a>126. Two combo icons up: which one does one press fire? (ready; affects every team simulation's combo order)
+
+**Why:** the owner's description (2026-12-05) says the shared combo key fires the icons in the order they became
+available (oldest first). The development logs' presses, against the combo windows the replay opens, mostly go the
+other way (round 51, docs/design/assumptions.md "combo-queue"): of 603 presses with another operator's icon up, 236
+came with an older icon up, and in 93 of those the older combo was pressed next from the same window with no new
+trigger between, mostly 0.1–0.6 s later (two presses in a row: 3aa6, 4bfc and 9d9b, Arclight's combo, then Perlica's or
+Zhuang Fangyi's, 14 times); 122 came with a newer icon up. Either the key fires the newest icon first, or the replay
+opens some windows the game shows no icon for (a trigger inside the combo's cooldown is one candidate: without those
+windows 127 against 74). The logs record presses, not the screen.
+**How:** in any fight with two combo operators, make A's icon appear first (A's trigger), wait about two seconds, make
+B's icon appear (B's trigger), then press the combo key once. Whose combo plays? (If you can, also: with both icons
+up, trigger A again; then one press.)
+**Predictions:** the owner's description: A's (the older). The logs: B's (the newer). After A's trigger again: the logs
+say A's (its icon newest again).
+**Reply, e.g.:** `126: A first` / `126: B first; after A's re-trigger, A`.
+
 ## Results
 
 - 2026-11-16 (the owner): 103 (a) a press in Vocalist Stance ends it early (the engine's reading). 104: most bosses are frozen by Imprisonment; some rare ones ignore it. 18, 19, 101, 102: too hard to record by hand; to the logs where they can decide.

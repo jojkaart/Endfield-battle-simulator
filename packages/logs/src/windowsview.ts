@@ -7,13 +7,14 @@
 // did, each window's end (used by a cast, ran out, its buff's end), and each combo skill's ready frame as casts and
 // holds set it.
 
-import { FPS, type GameData } from "@efsim/engine";
+import { FPS, type GameData, type QueueContext } from "@efsim/engine";
 import type { BuffReplay, ReplayOptions } from "./buffreplay.ts";
 import { operatorLabel, shortSkill, secondsText as s } from "./labels.ts";
 import type { TracedWindow } from "./replayrecord.ts";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { fixtureData } from "./fixturedata.ts";
 import { logBuffReplay } from "./logcheck.ts";
+import { pressIcons, queueContextOf, type PressIcons } from "./gatesview.ts";
 
 /** How far (ms) from a placed combo's start its logged cast event may be and stand for its press. */
 const PRESS_EVENT_MS = 3000;
@@ -114,10 +115,15 @@ export interface WindowPress {
   readonly placedFromPress?: number;
   /** A COOLDOWN record: the frames before its cooldown had it ready. */
   readonly earlyFrames?: number;
+  /** The other operators' combo icons up just before it, older and newer than its own (gatesview.ts pressIcons; engine assumption combo-queue). */
+  readonly icons?: PressIcons;
 }
 
-/** Each of `operator`'s combo presses in a replay traced with `window:<operator>`, with the window it found (WindowPress). */
-export function windowPresses(replay: Pick<BuffReplay, "windowTraces" | "made" | "hits" | "reactions" | "landing">, fx: Pick<LogFixture, "hits">, operator: string): WindowPress[] {
+/**
+ * Each of `operator`'s combo presses in a replay traced with `window:<operator>`, with the window it found (WindowPress);
+ * with `qc` (gatesview.ts queueContextOf) and the replay's states, the icons up at each (WindowPress.icons).
+ */
+export function windowPresses(replay: Pick<BuffReplay, "windowTraces" | "made" | "hits" | "reactions" | "landing"> & Partial<Pick<BuffReplay, "stateAt">>, fx: Pick<LogFixture, "hits">, operator: string, qc?: QueueContext): WindowPress[] {
   const openers = windowOpeners(replay);
   const logged = new Map<object, LogHit>();
   for (const h of fx.hits) {
@@ -136,6 +142,8 @@ export function windowPresses(replay: Pick<BuffReplay, "windowTraces" | "made" |
       const first = landings[0];
       const hit = first ? logged.get(first) : undefined;
       const press = m.cast.pressedAt;
+      const stateAt = replay.stateAt;
+      const icons = qc && stateAt && m.window !== null ? pressIcons(qc, { stateAt }, operator, m.skillId, m.frame) : undefined;
       return {
         operator,
         skillId: m.skillId,
@@ -147,6 +155,7 @@ export function windowPresses(replay: Pick<BuffReplay, "windowTraces" | "made" |
         ...(first ? { landingElement: first.element, loggedElement: hit ? hit.element : null } : {}),
         ...(press !== undefined ? { loggedPress: press, placedFromPress: Math.round(m.cast.start - press) } : {}),
         ...(m.early ? { earlyFrames: m.early.readyAt - m.frame } : {}),
+        ...(icons ? { icons } : {}),
       };
     });
 }
@@ -163,7 +172,7 @@ export function windowPressesJson(data: GameData, logs: readonly { readonly shor
     if (!fx.team.some((b) => b.operator === operator)) continue;
     progress?.(`windows ${short}`);
     const { replay } = logBuffReplay(fixtureData(data, fx), fx, undefined, { trace: [`window:${operator}`], ...(opts.assume ? { assume: opts.assume } : {}) });
-    for (const p of windowPresses(replay, fx, operator)) out.push(JSON.stringify({ log: short, ...p }));
+    for (const p of windowPresses(replay, fx, operator, queueContextOf(data, fx.team.map((b) => b.operator)))) out.push(JSON.stringify({ log: short, ...p }));
   }
   return out.join("\n");
 }
@@ -180,7 +189,7 @@ const windowWords = (w: TracedWindow) => `count ${w.count}, ${w.source ?? (w.by 
  * the window-reaction rule took a trace per log, the replay placing a combo from its touch 5–34 frames after the
  * Corrosion it should read). `combos`: the operator's combo skill IDs (the ready frames shown). Within `f`'s window (ms).
  */
-export function windowLines(data: GameData, replay: Pick<BuffReplay, "windowTraces" | "made"> & Partial<Pick<BuffReplay, "reactions">>, operator: string, combos: readonly string[], f: { readonly from?: number; readonly to?: number } = {}, pressNote?: PressNote): WindowLine[] {
+export function windowLines(data: GameData, replay: Pick<BuffReplay, "windowTraces" | "made"> & Partial<Pick<BuffReplay, "reactions" | "stateAt">>, operator: string, combos: readonly string[], f: { readonly from?: number; readonly to?: number } = {}, pressNote?: PressNote): WindowLine[] {
   const out: WindowLine[] = [];
   const name = data.operators[operator]?.name ?? operator;
   const keyWords = (key: string) => (key === operator ? name : `${name}'s ${shortSkill(key.slice(operator.length + 1))}`);
@@ -241,9 +250,18 @@ export function windowLines(data: GameData, replay: Pick<BuffReplay, "windowTrac
     const consumed = reactions.map((r) => (r.kind === "reaction" ? `a ${r.status} reaction there consumed ${r.consumed} infliction, its own element ${r.element}` : "")).join("; ");
     return `; opened ${frame - o.frame} frames before the press by ${o.source}${consumed ? ` (${consumed})` : ""}`;
   };
+  // The other operators' icons up at each press (engine assumption combo-queue, round 51): a press under `queue` fires
+  // the oldest, under `stack` the newest. Every kit's own windows: the replay's team is the traces' (a window key's operator).
+  const stateAt = replay.stateAt;
+  const qc = stateAt ? queueContextOf(data, Object.keys(data.kits.operators)) : undefined;
+  const iconWords = (m: (typeof casts)[number]) => {
+    const icons = qc && stateAt && m.window !== null ? pressIcons(qc, { stateAt }, operator, m.skillId, m.frame) : undefined;
+    const names = (ops: readonly string[]) => ops.map((op) => data.operators[op]?.name ?? op).join(", ");
+    return icons ? `; other icons up: ${icons.older.length ? `older ${names(icons.older)} (oldest-first would fire one)` : "none older"}, ${icons.newer.length ? `newer ${names(icons.newer)} (newest-first would fire one)` : "none newer"}` : "";
+  };
   for (const m of casts) {
     const early = m.early ? `; ${s(msOf(m.early.readyAt - m.frame))} s before its cooldown (COOLDOWN)` : "";
-    out.push({ t: msOf(m.frame), text: `WINDOW ${shortSkill(m.skillId)} pressed at ${at(m.frame)}: ${m.window === null ? "its window shut at the press (the replay opens one counting 1 there: replayCast; see its INSIDE or OPENER line)" : `its window open, count ${m.window}${opening(m.frame)}`}${early}${pressNote ? pressNote(m, openers) : ""}` });
+    out.push({ t: msOf(m.frame), text: `WINDOW ${shortSkill(m.skillId)} pressed at ${at(m.frame)}: ${m.window === null ? "its window shut at the press (the replay opens one counting 1 there: replayCast; see its INSIDE or OPENER line)" : `its window open, count ${m.window}${opening(m.frame)}`}${early}${iconWords(m)}${pressNote ? pressNote(m, openers) : ""}` });
   }
   return out.filter((l) => l.t >= (f.from ?? -Infinity) && l.t <= (f.to ?? Infinity)).sort((a, b) => a.t - b.t);
 }

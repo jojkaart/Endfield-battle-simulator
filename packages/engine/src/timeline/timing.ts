@@ -22,12 +22,12 @@ import { engineReading } from "../assumptions.ts";
  * each uses only a window of its own (windowKey), which its own combo may
  * open (Rossi's sequence 2). From the context (TimelineContext.ownWindows).
  */
-export function ownWindowSkills(ctx: TimelineContext, operator: string): ReadonlySet<string> {
+export function ownWindowSkills(ctx: Pick<TimelineContext, "ownWindows">, operator: string): ReadonlySet<string> {
   return ctx.ownWindows.get(operator) ?? new Set();
 }
 
 /** The combo window a skill uses: one of its own (ownWindowSkills), else its operator's. */
-export function windowKey(ctx: TimelineContext, operator: string, skillId: string): string {
+export function windowKey(ctx: Pick<TimelineContext, "ownWindows">, operator: string, skillId: string): string {
   return ownWindowSkills(ctx, operator).has(skillId) ? `${operator}>${skillId}` : operator;
 }
 
@@ -39,6 +39,56 @@ export function windowOpen(st: TimelineState, operator: string, key: string, fra
   const w = st.comboWindow[key];
   if (!w || w.until < frame) return false;
   return !w.whileBuff || st.buffs.some((b) => b.id === w.whileBuff && b.owner === operator && b.cast === undefined && b.appliedAt <= Math.min(frame, w.from) && b.expiresAt > frame);
+}
+
+/** What the combo key's queue reads of a context: the kits and their own windows (a log view builds one from the data). */
+export type QueueContext = Pick<TimelineContext, "kits" | "ownWindows">;
+
+/** The combo skills a window key (windowKey) is for: the skill of a window of its own, else the operator's combos cast with its window. */
+function windowSkills(ctx: QueueContext, key: string): readonly string[] {
+  const [operator, own] = key.split(">") as [string, string | undefined];
+  if (own !== undefined) return [own];
+  const mine = ctx.ownWindows.get(operator) ?? new Set();
+  return (ctx.kits.get(operator)?.skills ?? []).filter((s) => s.kind === "combo" && s.comboWindow !== false && !mine.has(s.skillId)).map((s) => s.skillId);
+}
+
+/**
+ * Where a combo window stands in the shared combo key's queue (engine assumption `combo-queue`; the owner, 2026-12-05:
+ * "you trigger them by pressing the single shared combo key. You can only trigger them in the order they became
+ * available"): the frame its icon became available, its latest opening or refresh (TimelineState.comboWindow `from`)
+ * or its combo's cooldown's end, whichever is later (a window the cooldown kept, combo-window-cooldown `trigger`, or one
+ * a press ran in, combo-window-press `kept`, is available once the combo is ready). Infinity: no window.
+ */
+export function queueFrame(ctx: QueueContext, st: Pick<TimelineState, "comboWindow" | "readyAt">, key: string): number {
+  const w = st.comboWindow[key];
+  if (!w) return Infinity;
+  const ready = Math.min(...windowSkills(ctx, key).map((id) => Math.ceil(st.readyAt[id] ?? 0)));
+  return Math.max(w.from, Number.isFinite(ready) ? ready : 0);
+}
+
+/** The combo icons up at a frame (the state advanced to it), oldest first: each open window whose combo is ready (queueFrame by then). */
+export function iconQueue(ctx: QueueContext, st: TimelineState, frame: number): { readonly key: string; readonly at: number }[] {
+  return Object.keys(st.comboWindow)
+    .filter((key) => windowOpen(st, key.split(">")[0] as string, key, frame))
+    .map((key) => ({ key, at: queueFrame(ctx, st, key) }))
+    .filter((x) => x.at <= frame)
+    .sort((a, b) => a.at - b.at);
+}
+
+/**
+ * The combo windows a press of this combo would fire first at a frame (the state advanced to it), by engine assumption
+ * `combo-queue`: none under `free`; under `queue` another operator's icon up then that became available before this
+ * one's (iconQueue), under `stack` one that became available after it. A tie is no order (the logs' same-frame pairs
+ * go either way); an operator's own windows don't queue against each other (one icon per operator). A press waits
+ * until they're gone (gatesFrom).
+ */
+export function windowsAhead(ctx: TimelineContext, st: TimelineState, operator: string, skillId: string, frame: number): string[] {
+  const order = engineReading(ctx.scenario, "combo-queue");
+  if (order === "free") return [];
+  const mine = queueFrame(ctx, st, windowKey(ctx, operator, skillId));
+  return iconQueue(ctx, st, frame)
+    .filter((x) => x.key.split(">")[0] !== operator && (order === "stack" ? x.at > mine : x.at < mine))
+    .map((x) => x.key);
 }
 
 /** Whether a combo skill needs a window to be cast: one of its own, or its operator's when a trigger opens one; not one cast without it (KitSkill.comboWindow false). */
@@ -603,6 +653,11 @@ function gatesFrom(ctx: TimelineContext, state: TimelineState, action: RotationA
         }
         if (opens === null) return { error: `${action.skill}: its combo trigger hasn't happened (no open window at frame ${frame})` };
         frame = opens;
+      } else {
+        // The shared combo key fires the queue's first icon (engine assumption combo-queue): with windows ahead of
+        // this one, the press waits until they're gone (run out: nothing is pressed between), judged again from there.
+        const ahead = windowsAhead(ctx, then, action.operator, action.skill, frame);
+        if (ahead.length) frame = Math.max(...ahead.map((k) => (then.comboWindow[k] as { until: number }).until)) + 1;
       }
     }
   }

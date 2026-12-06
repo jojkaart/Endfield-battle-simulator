@@ -37,7 +37,7 @@ export type { EventLanding, PinAt, PlannedJump, ReplayCastOptions, ReplayedJump,
 // none of them imports timeline/* internals. Planning code should import these from here (architecture review item 12).
 export { kitSkill, skillCosts, maxPoise } from "./timeline/context.ts";
 export { spAt, spCostAt, spMax, spRegenRate, maxEnergy, energyBlockedAt, isStaggered, skillSpGain, gainSp, reviveTeam, REVIVAL_SOURCE, levelRevivalAnswer, REVIVAL_SP_SOURCE, spStart } from "./timeline/resources.ts";
-export { windowKey, windowOpen, needsWindow } from "./timeline/timing.ts";
+export { windowKey, windowOpen, needsWindow, queueFrame, iconQueue, windowsAhead, type QueueContext } from "./timeline/timing.ts";
 export { nextChangeAfter } from "./timeline/wake.ts";
 export { everyTarget, targetEnemy } from "./timeline/targets.ts";
 

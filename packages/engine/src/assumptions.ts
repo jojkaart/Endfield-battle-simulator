@@ -248,6 +248,17 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
     },
   },
   {
+    id: "combo-queue",
+    test: "126",
+    question: "Do the open combo windows of different operators fire in the order their icons became available, through the one shared combo key (timing.ts windowsAhead), or may a rotation press any open combo?",
+    default: "free",
+    readings: {
+      free: "any open combo, in any order (the engine until round 51)",
+      queue: "oldest first: a press fires the earliest-available icon (its window's latest opening or refresh, or its combo's cooldown's end if later), so a later combo waits until the windows ahead of it are pressed or run out (the owner's description, 2026-12-05)",
+      stack: "newest first: a press fires the latest-available icon (as `queue` reads availability), so an older combo waits until the newer windows are pressed or run out (the development logs' press order, round 51)",
+    },
+  },
+  {
     id: "combo-window-count",
     test: "10",
     question: "When several events open (or refresh) a combo window, which count does the combo read (ValueExpr eventCount; Si's final hit: the infliction stacks consumed): the highest or the latest (timeline/actions.ts openCombo)?",
