@@ -93,9 +93,12 @@ export function comboRank(ctx: Pick<TimelineContext, "scenario">, operator: stri
  * `combo-queue`: none under `free`; under `queue` another operator's icon up then that became available before this
  * one's (iconQueue), or on the same frame for an operator ahead of it in the combo priority (comboRank: in-game test
  * 126); under `stack` one that became available after it (a tie no order). An operator's own windows don't queue
- * against each other (one icon per operator). A press waits until they're gone (gatesFrom).
+ * against each other (one icon per operator). A press waits until they're gone (gatesFrom). None in a replayed fight
+ * (the log check's): the log decides which combo was pressed when, and the replay's windows aren't the game's icons
+ * (open-problems "Time gates" item 9); round 55, the default `queue` moved c77c's replay through gatesFrom's starts.
  */
 export function windowsAhead(ctx: TimelineContext, st: TimelineState, operator: string, skillId: string, frame: number): string[] {
+  if (ctx.replayed) return [];
   const order = engineReading(ctx.scenario, "combo-queue");
   if (order === "free") return [];
   const mine = queueFrame(ctx, st, windowKey(ctx, operator, skillId));
