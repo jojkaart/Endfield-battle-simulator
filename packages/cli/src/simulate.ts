@@ -13,6 +13,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 interface RawScenario {
   team: (string | Build)[];
   controlled?: string;
+  comboPriority?: string[];
   target: { enemy: string; level: number; controlImmune?: boolean };
   durationSeconds: number;
   crit?: CritMode;
@@ -46,6 +47,7 @@ export function readScenario(file: string): TimelineScenario {
     // Teammates attack on their own unless the scenario says they don't (the owner, 2026-10-26; accuracy plan B0).
     options: { crit: s.crit ?? "expected", ...(s.seed !== undefined ? { seed: s.seed } : {}), ...(s.dodge ? { dodge: s.dodge } : {}), ...(s.reachShare !== undefined ? { reachShare: s.reachShare } : {}), teammateAttacks: s.teammateAttacks ?? true },
     ...(s.controlled ? { controlled: s.controlled } : {}),
+    ...(s.comboPriority ? { comboPriority: s.comboPriority } : {}),
     ...(s.startEnergy ? { startEnergy: s.startEnergy } : {}),
     ...(s.startStacks ? { startStacks: s.startStacks } : {}),
     ...(s.enemyHp ? { enemyHp: s.enemyHp.map((e) => ({ from: Math.round(e.at * FPS), fraction: e.fraction })) } : {}),
@@ -241,6 +243,7 @@ export function scenarioDoc(scenario: TimelineScenario, rotation: readonly Rotat
     team: scenario.team,
     target: scenario.target,
     ...(scenario.controlled ? { controlled: scenario.controlled } : {}),
+    ...(scenario.comboPriority ? { comboPriority: scenario.comboPriority } : {}),
     ...(scenario.startEnergy ? { startEnergy: scenario.startEnergy } : {}),
     ...(scenario.startStacks ? { startStacks: scenario.startStacks } : {}),
     durationSeconds: durationFrames / FPS,

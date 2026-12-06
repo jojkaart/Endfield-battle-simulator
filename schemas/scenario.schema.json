@@ -16,6 +16,7 @@
       "items": { "oneOf": [{ "type": "string", "description": "Path of a build file, relative to the scenario file." }, { "$ref": "build.schema.json" }] }
     },
     "controlled": { "type": "string", "description": "Operator controlled at the start (default: the first)." },
+    "comboPriority": { "type": "array", "items": { "type": "string" }, "uniqueItems": true, "description": "The game's combo priority setting (in-game test 126): operator IDs in the order their combo icons fire through the shared combo key when they come up on the same frame; operators not listed follow in team order. Default: the team's order. An older icon fires first all the same (engine assumption combo-queue)." },
     "startEnergy": {
       "type": "object",
       "description": "Ultimate energy at the start, per operator ID: a number or \"full\" (default 0).",
