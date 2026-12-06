@@ -20,6 +20,9 @@ describe("the replay's record", () => {
     expect(w?.replaces).toBeCloseTo(4833, -1);
     expect(w?.appliedAt).toBe(Math.round(((w?.start ?? 0) * 30) / 1000));
     expect(replayView(data, b7b3, { buffs: ["chr_0032_lizhiyan:imprisonment"], to: 8000 })).toMatch(/BUFF {3}chr_0032_lizhiyan:imprisonment at Arcane 7\.03–\S+ .*\(refreshes the one from 4\.83: the log keeps a refreshed run's since\)/);
+    // Round 56 (the round-54-views-records report point 1): a key without its owner gave no windows, read as "never
+    // ran"; it now throws, naming the form.
+    expect(() => replay.kitWindows("imprisonment", "chr_0032_lizhiyan")).toThrow(/kitWindows takes a kit buff as owner:id/);
   });
 
   it("records the slow-downs the timeline applied, which pair with the log tools' stop list", () => {

@@ -10,9 +10,10 @@ const data = loadGameData();
 describe("assumption readers on longer logs", () => {
   for (const id of ["9090", "4d60"]) {
     it(`take the run's readings through a log's whole check (${id})`, () => {
-      const { defaulted, reads } = defaultedReads(data, id);
+      const { defaulted, reads, simulationOnly } = defaultedReads(data, id);
       expect(reads).toBeGreaterThan(0);
       expect(defaulted, "read at their defaults though the run gave every reading: a reader not handed the run's `assume`").toEqual([]);
+      expect(simulationOnly, "an EngineAssumption.simulationOnly reading read in the log check").toEqual([]);
     }, 120_000);
   }
 });

@@ -5,10 +5,11 @@
 // target's statuses, and the views read the replay's record (DEATH lines, `zmdlogs statuses`).
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { advance, createContext, TARGET_SITUATION_KEYS, effectiveKit, init, NO_STATUS, replayCast, targetDies, targetEnemy, type ActiveStatus, type EnemyStatus, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { advance, createContext, TARGET_SITUATION_KEYS, effectiveKit, init, NO_STATUS, replayCast, targetDies, targetEnemy, type ActiveStatus, type EnemyStatus, type KitHit, type KitSkill, type OperatorKit, type TimelineScenario, type TimelineState } from "@efsim/engine";
 import { rampRunsOn, shiftEnemy, statusesRunOn } from "../packages/engine/src/timeline/clock.ts";
 import { atTargetSituation, deathDecisions, formatRecord, hitRecords, logBuffReplay, statusesView, targetDisagreements, targetMismatches } from "@efsim/logs";
 import { devFixture } from "./helpers/fixtures.ts";
+import { withOperatorKit } from "./helpers/synthetic.ts";
 
 const data = loadGameData();
 const fixture = devFixture;
@@ -225,5 +226,62 @@ describe("`zmdlogs statuses --inflictions` (6339)", () => {
     const text = statusesView(data, fixture("6339"), { from: 19000, to: 21000, inflictions: true });
     expect(text).toMatch(/19\.70 {2}T3 {2}infliction none → fire×1 {2}\(landings: Camille normal_skill /);
     expect(text).toMatch(/20\.37 {2}T3 {2}infliction fire×1 → none/);
+  });
+});
+
+// Round 56 (the round-55-typhoeus-team report point 4): which of a landing's phases read only its first target, pinned
+// on one two-target landing whose second target alone holds the Nature infliction the hit consumes (docs/design/timeline.md
+// "A landing on several targets: what each phase reads"). Round 55's 9c6e 53.98 s came down to the gains reading only
+// the first target's consumption (gainsOnOthers since); a phase that moves from "first" to "each" here is a verdict
+// move: measure it.
+describe("a landing on two targets, the second alone consuming: which phases see it (landing.ts landHit)", () => {
+  const fx = fixture("6339");
+  const team = fx.team.filter((b) => b.operator === CAMILLE);
+  const raw = data.kits.operators[CAMILLE] as OperatorKit;
+  const skill = raw.skills.find((k) => k.skillId === SKILL) as KitSkill;
+  const own = skill.hits[0] as KitHit;
+  const consumes = { consumedAtLeast: 1 };
+  const probe: KitHit = { ...own, applies: [{ kind: "consumeInfliction", elements: ["natural"] }], gains: [{ stack: "p_gain", if: consumes, amount: 1 }], buffs: [{ buff: "p_buff", if: consumes }], sp: { consumed: true }, energy: { consumed: true }, poise: undefined as never };
+  const kitData = withOperatorKit(data, CAMILLE, {
+    skills: raw.skills.map((k) => (k.skillId === SKILL ? { ...k, hits: [probe] } : k)),
+    stacks: ["p_gain", "p_consumed", "p_hit"].map((id) => ({ id, label: id, max: 9 })),
+    buffs: [{ id: "p_buff", label: "p_buff", target: "self", duration: 30, modifiers: [] }],
+    triggers: [
+      { id: "p_consumed", on: { event: "inflictionConsumed" }, by: "self", do: [{ kind: "gain", gains: [{ stack: "p_consumed", amount: 1 }] }] },
+      // A trigger on the hit itself, its `if` on the enemy (the second target alone is Vulnerable).
+      { id: "p_hit", on: { event: "hit", skills: [SKILL] }, by: "self", if: { enemyVulnerable: 1 }, do: [{ kind: "gain", gains: [{ stack: "p_hit", amount: 1 }] }] },
+    ],
+  });
+  const event = own.events[0] as string;
+  const base: TimelineScenario = { team, target: { enemy: fx.enemy.id, level: fx.enemy.level }, durationFrames: 900, rotation: [], options: { crit: "never" } };
+  const nature: EnemyStatus = { ...NO_STATUS, infliction: { element: "natural", stacks: 2, expiresAt: 900 }, vulnerable: { stacks: 1, expiresAt: 900 } };
+  const land = (targets: readonly number[], first: EnemyStatus, second: EnemyStatus) => {
+    const plain = createContext(kitData, base);
+    const at = advance(plain, replayCast(plain, init(plain), CAMILLE, SKILL, 0), 60).hits.find((h) => h.operator === CAMILLE)?.frame as number;
+    const ctx = createContext(kitData, { ...base, landingTargets: [{ operator: CAMILLE, event, frame: at, targets }] });
+    const st0 = replayCast(ctx, init(ctx), CAMILLE, SKILL, 0);
+    const st = advance(ctx, { ...st0, enemy: first, targets: { current: 0, others: { 1: second } } }, at + 1);
+    const stacks = st.stacks[CAMILLE] ?? {};
+    return {
+      gain: stacks.p_gain ?? 0, consumedTrigger: stacks.p_consumed ?? 0, hitTrigger: stacks.p_hit ?? 0,
+      buff: st.buffs.some((b) => b.id === "p_buff"), sp: (st.spGained?.[CAMILLE] ?? {})[`hit ${SKILL} ${own.id}`] ?? 0, energy: st.energy[CAMILLE] ?? 0,
+      secondLeft: targetEnemy(st, 1).infliction?.stacks ?? 0,
+    };
+  };
+  // The cast's own energy (its skill's) beside the hit's: the hit's part is what a consumption adds.
+  const none = land([0, 1], NO_STATUS, NO_STATUS);
+  const onFirst = land([0, 1], nature, NO_STATUS);
+  const onSecond = land([0, 1], NO_STATUS, nature);
+
+  it("the first target consuming: every phase sees it (the control)", () => {
+    expect(none).toMatchObject({ gain: 0, consumedTrigger: 0, hitTrigger: 0, buff: false, sp: 0 });
+    expect(onFirst).toMatchObject({ gain: 1, consumedTrigger: 1, hitTrigger: 1, buff: true });
+    expect(onFirst.sp).toBeGreaterThan(0);
+    expect(onFirst.energy).toBeGreaterThan(none.energy);
+  });
+
+  it("the second target alone consuming: its applications run there, the gains and the inflictionConsumed trigger see it; the hit's buffs, SP, energy and a hit trigger's `if` on the enemy read the first target", () => {
+    expect(onSecond.secondLeft).toBe(0);
+    expect(onSecond).toMatchObject({ gain: 1, consumedTrigger: 1, hitTrigger: 0, buff: false, sp: 0, energy: none.energy });
   });
 });

@@ -29,6 +29,11 @@ In short, for a new reading (round 23, the combo-hold report point 4: both rules
   `efsim assumptions <id> --readers` prints every reader of a reading, both sides (round 33, the round-35-order
   report point 1: combustion-snapshot `last-tick` ran ten days in the engine while the check read the application's
   buffs);
+- a simulation reading the log check must never read (its placement, replay, holds, check and totals: a change of
+  its default moves no log) is `simulationOnly: true` in the registry, never only a sentence here:
+  tests/assumption-readers.test.ts traces a log's whole check (6339, e82d; 9090 and 4d60 in tests/slow/) and fails
+  on a read of one, with its site (round 56, the round-55-combo-order report point 2: the replay read combo-queue
+  through timing.ts earliestStart → windowsAhead while this file said it never did);
 - before relying on a reading's "measured" claim after another change landed, `npm run measure --
   --variants-read-by <logs>` measures every other reading of what those logs read, against the plain tree (round 33,
   the round-35-several-targets report point 1: vesperwings-move-cast `battle` kept by a claim a later commit broke).
@@ -209,7 +214,7 @@ SP; `ticks` 8, 13, 267; `pause` + sp-start `full` 2, 3, 106; `ticks` + `full` 1,
 4 SP under `pause`).
 - `pause`: the engine since 2026-11-12 (666bj's test, the native settings' interval as Endaxis reads it).
 - `ticks`: as much SP as no pause at each tick; between ticks up to 4 less (0eef's opening press at 3.20 s: 9 SP
-  short against 8 with the pause). Keys a search state's ticks' phase (search.ts spPausedUntil), so fewer states
+  short against 8 with the pause). Keys a search state's ticks' phase (statekey.ts spPausedUntil), so fewer states
   merge (tests/search-merge.test.ts's pairs: 9 against more than 10). As the default with sp-start `full`
   (team-ab, 2026-11-28, not committed): sustained DPS +1.9% / +0.8% (the owner's team, full / zero energy), +1.6% /
   +5.3% (Typhoeus's team).
@@ -861,7 +866,9 @@ an operator earlier in the team fires first); the priority only orders a tie, ne
 (the owner's words read as a tiebreak; the owner to confirm). The log check never reads the reading: replayCast places
 the logged presses, and windowsAhead orders nothing in a replayed fight (TimelineContext.replayed), where the replay's
 other starts reach gatesFrom through earliestStart (`queue` moved c77c's button-variant check at 135.13 s and ten
-INSIDE lines until that guard: `node scripts/identity.ts` says the same for every log). The logs' 236 presses with an older icon up (93 with the older combo pressed next from the
+INSIDE lines until that guard: `node scripts/identity.ts` says the same for every log). Round 56: the entry is
+`simulationOnly`, and tests/assumption-readers.test.ts traces e82d's whole check (under a second; it read the
+reading six times without the guard) and fails on a read of a simulation-only reading. The logs' 236 presses with an older icon up (93 with the older combo pressed next from the
 same window) now read as windows the replay opens that the game showed no icon for, or kept up longer than the
 game: which openings are wrong is a lead for a later round (open-problems "Time gates" item 9).
 

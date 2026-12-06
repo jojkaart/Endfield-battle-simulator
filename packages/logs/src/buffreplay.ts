@@ -22,14 +22,14 @@
 
 import {
   activeAt, advance, readingOf, LINK_FRAMES, lockOnSkill, maxEnergy, skillCosts, spAt, spCostAt, parseReactionEvent, effectiveKit, FPS, reaches,
-  type EventLanding, type GameData, type LandedHit, type LandingInputs, type Modifier, type OperatorKit, type ReactionRecord, type RollRecord, type SkillType, type TargetDeathOptions, type TimelineContext, type TimelineScenario, type TimelineState, type TriggerRefusal, type WindowEvent,
+  type EventLanding, type GameData, type LandedHit, type LandingInputs, type Modifier, type OperatorKit, type ReactionRecord, type RollRecord, type SkillType, type TargetDeathOptions, type TimelineContext, type TimelineScenario, type TimelineState, type TriggerRefusal, type WatchedFiring, type WindowEvent,
 } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 
 import type { LoggedCast, Placement } from "./logcasts.ts";
 import { loggedStagger } from "./replaysteps.ts";
 import { carriedPastKill, readsTargets, type ReplayTargets } from "./targets.ts";
-import { REPLAY_EDGE_MS, type AppliedStop, type BuffTrace, type Change, type KitWindow, type StackTrace, type StatusTrace, type TriggerTrace, type WindowTrace } from "./replayrecord.ts";
+import { REPLAY_EDGE_MS, type AppliedStop, type BuffTrace, type Change, type KitBuffKey, type KitWindow, type StackTrace, type StatusTrace, type TriggerTrace, type WindowTrace } from "./replayrecord.ts";
 import { comboHoldSpans, placeHolds, withoutGaps, statusBounds, statusLanes, tickBounds, type ClockWhy, type HoldBound, type PlacedHolds } from "./holds.ts";
 import { type ReplayedCast, assembleCasts, batchedFrame, controlledFromLog, frameOf, listedWithValues, pullingPresses, replayedCasts, replayStops } from "./castassembly.ts";
 import { HIDDEN_HOLD_SHARE, type LoggedLaneEnds, type TickEvents, consumedStatuses, endFollowsTick, heldStatusTicks, heldTicks, heldToLoggedEnds, loggedJoinedTicks, loggedStatusTicks, loggedLaneEnds, loggedPurges, loggedTickFrames, loggedTickLandings, msOfFrame, purgedByLog, runBounds, statusInstances } from "./holdinputs.ts";
@@ -107,8 +107,13 @@ export interface BuffReplay {
   droppedLanding(hit: LogHit): string | null;
   /** The logged casts the replay didn't make, and why (a tick, a slot's variant, its energy or state, …): SKIP lines. */
   readonly skipped: readonly SkippedCast[];
-  /** The casts ended after their last logged landing (engine assumption unlogged-tails `cut`: tailCuts), at that frame: TAILCUT lines. */
-  readonly tailCuts: readonly { readonly cast: ReplayedCast; readonly frame: number }[];
+  /**
+   * The casts ended after their last logged landing (engine assumption unlogged-tails `cut`: tailCuts), at that frame:
+   * TAILCUT lines. `whiff`: the cast plays on and its landings from the frame after find no target (ReplayedCast.whiffs,
+   * replayCast whiffFrom; replayrun.ts TAIL_WHIFF), TAILCUT `whiff` lines (round 56, the round-55-laevatain report
+   * point 4: a cut that ends its cast and one that whiffs printed the same line).
+   */
+  readonly tailCuts: readonly { readonly cast: ReplayedCast; readonly frame: number; readonly whiff?: true }[];
   /** The casts with an unlogged tail that a guard of tailCuts kept whole, and the guard (the last round's run): TAILKEPT lines. */
   readonly tailsKept: readonly TailKept[];
   /**
@@ -147,14 +152,15 @@ export interface BuffReplay {
    * reaching a logged hit's operator change near the hit (REPLAY_EDGE_MS, and an expiry's REPLAY_EXPIRY_SLACK of its
    * life): its timing could be the replay's, not the game's.
    */
-  kitBuffNearChange(hit: Pick<LogHit, "t" | "operator">, kitBuff: string): boolean;
+  kitBuffNearChange(hit: Pick<LogHit, "t" | "operator">, kitBuff: KitBuffKey): boolean;
   /**
-   * The replay's instances of a kit buff (`owner:id`, not one a cast carries) reaching an operator, as windows in ms
-   * (`end` Infinity: never ended; `expired`: it ran out), for the buff timing report (bufftiming.ts). The state is
-   * sampled at the logged hits and REPLAY_EDGE_MS either side: an end before it ran out is at the first sample without
-   * it. Empty when the replay didn't run.
+   * The replay's instances of a kit buff (`key`: `owner:id`, a KitBuffKey, not one a cast carries) reaching an operator,
+   * as windows in ms (`end` Infinity: never ended; `expired`: it ran out), for the buff timing report (bufftiming.ts).
+   * The state is sampled at the logged hits and REPLAY_EDGE_MS either side: an end before it ran out is at the first
+   * sample without it. Empty when the replay didn't run; a key without its owner (`twilight`) throws, naming the form
+   * (round 56, the round-54-views-records report point 1: an id alone gave no windows, read as "the buff never ran").
    */
-  kitWindows(kitBuff: string, operator: string): readonly KitWindow[];
+  kitWindows(key: KitBuffKey, operator: string): readonly KitWindow[];
   /** Whether the replay's Stagger starts or ends within REPLAY_EDGE_MS of a time (ms). */
   staggerNearChange(t: number): boolean;
   /** Kit buffs (`owner:id`) the replay can't judge, whatever the log lists: a trigger behind them it can't judge (undecidedBuff), and why. */
@@ -205,6 +211,8 @@ export interface BuffReplay {
   readonly windowEvents?: readonly WindowEvent[];
   /** With ReplayProbe.refusals: the watched triggers' refusals in the final run (TimelineState.triggerRefusals). Absent: no run. */
   readonly triggerRefusals?: readonly TriggerRefusal[];
+  /** With ReplayProbe.refusals: the watched triggers' firings in the final run (TimelineState.triggerFirings). Absent: no run. */
+  readonly triggerFirings?: readonly WatchedFiring[];
   /**
    * The final run's timeline context, read-only (round 52, the round-51-combo-queue report point 2: gatesview.ts rebuilt
    * the kits' own windows from the data for the engine's iconQueue): what a view asks the engine about a replayed state
@@ -955,7 +963,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
     reactionLevels: opts.reactionLevels ?? [],
     pairedCrits,
     skipped: main?.skipped ?? [],
-    tailCuts: [...cuts].map(([cast, frame]) => ({ cast, frame })),
+    tailCuts: [...cuts].map(([cast, frame]) => ({ cast, frame, ...(cast.whiffs ? { whiff: true as const } : {}) })),
     tailsKept,
     inferred: new Map((main?.made ?? []).flatMap((m) => (m.inferred !== undefined ? [[m.index, m.inferred] as const] : []))),
     made: (main?.made ?? []).map((m, k, all) => {
@@ -978,7 +986,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
     triggerTraces: main?.triggerTraces ?? [],
     stackTraces: main?.stackTraces ?? [],
     windowTraces: main?.windowTraces ?? [],
-    ...(main ? { windowEvents: main.st.windowEvents ?? [], windowHistory: windowHistoryOf(main.st), triggerRefusals: main.st.triggerRefusals ?? [], context: () => main.ctx } : {}),
+    ...(main ? { windowEvents: main.st.windowEvents ?? [], windowHistory: windowHistoryOf(main.st), triggerRefusals: main.st.triggerRefusals ?? [], triggerFirings: main.st.triggerFirings ?? [], context: () => main.ctx } : {}),
     appliedStops: main?.appliedStops ?? [],
     hiddenHolds: placedHolds,
     holdClocks,
@@ -1014,9 +1022,10 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
       const count = (r: NonNullable<typeof main>) => (r.kitInstances.get(key) ?? []).filter((i) => i.start <= f && f < i.end).length;
       return nearIn(bound.kitChanges, key, f) || count(bound) !== count(main);
     },
-    kitWindows(kitBuff, operator) {
+    kitWindows(key, operator) {
+      if (key.indexOf(":") <= 0) throw new Error(`kitWindows takes a kit buff as owner:id (a KitBuffKey: clockview.ts kitBuffKey reads "Laevatain:twilight" as chr_0016_laevat:twilight), not ${JSON.stringify(key)}`);
       const ms = (f: number) => (Number.isFinite(f) ? (f * 1000) / FPS : f);
-      return (main?.kitInstances.get(`${kitBuff}|${operator}`) ?? []).map((i) => ({ start: ms(i.start), end: ms(i.end), expired: i.expired, appliedAt: i.start, ...(i.replaces !== undefined ? { replaces: ms(i.replaces) } : {}) })).sort((x, y) => x.start - y.start);
+      return (main?.kitInstances.get(`${key}|${operator}`) ?? []).map((i) => ({ start: ms(i.start), end: ms(i.end), expired: i.expired, appliedAt: i.start, ...(i.replaces !== undefined ? { replaces: ms(i.replaces) } : {}) })).sort((x, y) => x.start - y.start);
     },
     staggerNearChange(t) {
       if (!main) return false;

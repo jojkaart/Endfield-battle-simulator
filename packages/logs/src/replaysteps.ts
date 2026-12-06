@@ -6,6 +6,7 @@
 import { FPS, gainSp, levelRevivalAnswer, replayEvent, reviveTeam, targetDies, type BattleEvent, type EventLanding, type KitTrigger, type SpKind, type TargetDeathOptions, type TimelineContext, type TimelineState } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import type { ReplayedCast } from "./castassembly.ts";
+import type { StepCause } from "./replayrecord.ts";
 
 const frameOf = (ms: number) => Math.round((ms * FPS) / 1000);
 
@@ -247,6 +248,17 @@ export function replaySteps(logged: LoggedStagger, worldHolds: readonly { readon
     ...casts.filter((c) => !c.beforeLog).map((c) => ({ frame: Math.max(0, frameOf(c.start)), cast: c, recover: false })),
     ...sampleFrames.map((frame) => ({ frame, cast: null, recover: false })),
   ].sort((a: ReplayStep, b: ReplayStep) => a.frame - b.frame || stepRank(a) - stepRank(b));
+}
+
+/** A step of the replay as a record (BuffTrace.cause): stepWords' cases, for a reader that splits by kind. */
+export function stepCause(s: ReplayStep): StepCause {
+  if (s.cast) return { kind: "cast", operator: s.cast.operator, skillId: s.cast.skillId };
+  if (s.recover || s.endBar !== undefined || s.bar !== undefined || s.through !== undefined) return { kind: "stagger" };
+  if (s.hold !== undefined) return { kind: "hold" };
+  if (s.breakHold) return { kind: "hold", atBreak: true };
+  if (s.pause !== undefined) return { kind: "pause" };
+  if (s.event !== undefined) return { kind: "event" };
+  return { kind: "sample" };
 }
 
 /** A step of the replay in words, for a trace (BuffTrace.step). */

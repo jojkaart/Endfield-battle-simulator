@@ -28,7 +28,11 @@ describe("lead-files --record", () => {
       expect(r.steps.filter((s) => !s.files.length).map((s) => `${kind}: ${s.what}`), "a RECORD_PATHS step whose declaration no packages file has: update its decl").toEqual([]);
     }
     const state = recordPath("state", grep);
-    expect(state.files).toEqual(expect.arrayContaining(["packages/engine/src/timeline/state.ts", "packages/engine/src/planning/search.ts", "tests/state-key.test.ts", "packages/logs/src/buffreplay.ts"]));
+    expect(state.files).toEqual(expect.arrayContaining(["packages/engine/src/timeline/state.ts", "packages/engine/src/timeline/statekey.ts", "tests/state-key.test.ts", "packages/logs/src/buffreplay.ts"]));
+    // Round 56 (the round-55-laevatain report point 2): a PendingHit field's key rule sits beside STATE_KEY, not in planning/.
+    const scheduled = recordPath("scheduled", grep).files;
+    expect(scheduled).toEqual(expect.arrayContaining(["packages/engine/src/timeline/state.ts", "packages/engine/src/buffs.ts", "packages/engine/src/timeline/statekey.ts"]));
+    expect(scheduled.filter((f) => f.includes("/planning/"))).toEqual([]);
     const probe = recordPath("probe", grep).files;
     expect(probe).toEqual(expect.arrayContaining(["packages/logs/src/buffreplay.ts", "packages/logs/src/replayrun.ts", "packages/logs/src/counterfactual.ts"]));
     expect(probe.filter((f) => f.startsWith("packages/cli/"))).toEqual([]);
