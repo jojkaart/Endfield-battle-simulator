@@ -107,8 +107,13 @@ export interface BuffReplay {
   droppedLanding(hit: LogHit): string | null;
   /** The logged casts the replay didn't make, and why (a tick, a slot's variant, its energy or state, …): SKIP lines. */
   readonly skipped: readonly SkippedCast[];
-  /** The casts ended after their last logged landing (engine assumption unlogged-tails `cut`: tailCuts), at that frame: TAILCUT lines. */
-  readonly tailCuts: readonly { readonly cast: ReplayedCast; readonly frame: number }[];
+  /**
+   * The casts ended after their last logged landing (engine assumption unlogged-tails `cut`: tailCuts), at that frame:
+   * TAILCUT lines. `whiff`: the cast plays on and its landings from the frame after find no target (ReplayedCast.whiffs,
+   * replayCast whiffFrom; replayrun.ts TAIL_WHIFF), TAILCUT `whiff` lines (round 56, the round-55-laevatain report
+   * point 4: a cut that ends its cast and one that whiffs printed the same line).
+   */
+  readonly tailCuts: readonly { readonly cast: ReplayedCast; readonly frame: number; readonly whiff?: true }[];
   /** The casts with an unlogged tail that a guard of tailCuts kept whole, and the guard (the last round's run): TAILKEPT lines. */
   readonly tailsKept: readonly TailKept[];
   /**
@@ -957,7 +962,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
     reactionLevels: opts.reactionLevels ?? [],
     pairedCrits,
     skipped: main?.skipped ?? [],
-    tailCuts: [...cuts].map(([cast, frame]) => ({ cast, frame })),
+    tailCuts: [...cuts].map(([cast, frame]) => ({ cast, frame, ...(cast.whiffs ? { whiff: true as const } : {}) })),
     tailsKept,
     inferred: new Map((main?.made ?? []).flatMap((m) => (m.inferred !== undefined ? [[m.index, m.inferred] as const] : []))),
     made: (main?.made ?? []).map((m, k, all) => {

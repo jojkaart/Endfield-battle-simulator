@@ -43,6 +43,19 @@ describe("the replay's decisions", () => {
     expect(text).toMatch(/111\.23 {2}INFER {2}Liino normal_skill/);
   });
 
+  // Round 56 (the round-55-laevatain report point 4): a tail cut that whiffs (TAIL_WHIFF: the cast plays on, its later
+  // landings finding no target) said the same as one that ends its cast; 9847's, 0eef's and 9c6e's needed a scratch script.
+  it("says whether a TAILCUT ends its cast or whiffs from the frame after (detail `whiff`: measure's TAILCUT:whiff)", () => {
+    const cast = { operator: "op_a", skillId: "op_a_normal_skill", start: 30000, kind: "battle" as const, landings: [] };
+    const tailCuts = [{ cast, frame: 930 }, { cast: { ...cast, start: 60000, whiffs: true as const }, frame: 1830, whiff: true as const }];
+    const lines = replayDecisions(data, fakeReplay({ tailCuts })).filter((x) => x.kind === "TAILCUT");
+    expect(lines.map((x) => x.text)).toEqual([
+      expect.stringMatching(/normal_skill \(placed at 30\.00\): ended after its last logged landing/),
+      expect.stringMatching(/normal_skill \(placed at 60\.00\): whiffs from 61\.03, after its last logged landing: its later landings find no target/),
+    ]);
+    expect(lines.map((x) => x.detail)).toEqual([undefined, "whiff"]);
+  });
+
   it("says when a cast was made before the replay's own cooldown had it ready, and by how much (COOLDOWN; round 24)", () => {
     // The wording on a synthetic record (the combo-windows report point 5: a view's words not pinned on a live lead).
     const cast = { operator: "op_a", skillId: "op_a_combo_skill", start: 19300, kind: "combo" as const, landings: [] };

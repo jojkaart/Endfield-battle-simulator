@@ -179,7 +179,13 @@ export function replayDecisions(data: GameData, replay: BuffReplay, fx?: LogFixt
   // Its own event's time where it was made from one at another start (ReplayedCast.event: a tick flushed with an ultimate).
   const loggedAt = (c: (typeof replay.skipped)[number]["cast"]) => (c.event !== undefined && Math.abs(c.event - c.start) > 50 ? `logged at ${s(c.event)}, made at ${s(c.start)}` : `logged at ${s(c.start)}`);
   for (const x of replay.skipped) out.push({ t: msOf(x.frame), kind: "SKIP", operator: x.cast.operator, text: `${who(x.cast.operator)} ${shortSkill(x.cast.skillId)} (${loggedAt(x.cast)}): ${x.why}` });
-  for (const x of replay.tailCuts) out.push({ t: msOf(x.frame), kind: "TAILCUT", operator: x.cast.operator, text: `${who(x.cast.operator)} ${shortSkill(x.cast.skillId)} (placed at ${s(x.cast.start)}): ended after its last logged landing, none of its later ones in the log (unlogged-tails)` });
+  // A whiffed tail (BuffReplay.tailCuts `whiff`): the cast plays on, its landings from the frame after finding no
+  // target; detail `whiff`, so measure counts TAILCUT:whiff apart (decisionDetails).
+  for (const x of replay.tailCuts) {
+    out.push(x.whiff
+      ? { t: msOf(x.frame), kind: "TAILCUT", operator: x.cast.operator, text: `${who(x.cast.operator)} ${shortSkill(x.cast.skillId)} (placed at ${s(x.cast.start)}): whiffs from ${s(msOf(x.frame + 1))}, after its last logged landing: its later landings find no target, the cast playing on (unlogged-tails, TAIL_WHIFF)`, detail: "whiff" }
+      : { t: msOf(x.frame), kind: "TAILCUT", operator: x.cast.operator, text: `${who(x.cast.operator)} ${shortSkill(x.cast.skillId)} (placed at ${s(x.cast.start)}): ended after its last logged landing, none of its later ones in the log (unlogged-tails)` });
+  }
   // A tail the cut's guards kept (replayrun.ts tailCuts' `kept`): which guard, and what it found.
   for (const x of replay.tailsKept ?? []) out.push({ t: msOf(x.frame), kind: "TAILKEPT", operator: x.cast.operator, text: `${who(x.cast.operator)} ${shortSkill(x.cast.skillId)} (placed at ${s(x.cast.start)}): its unlogged tail kept [${x.guard}]: ${x.why}`, detail: x.guard });
   for (const x of replay.failed) out.push({ t: x.cast.start, kind: "FAILED", operator: x.cast.operator, text: `${who(x.cast.operator)} ${shortSkill(x.cast.skillId)}: ${x.error}` });
