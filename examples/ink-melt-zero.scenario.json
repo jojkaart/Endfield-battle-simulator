@@ -1,6 +1,6 @@
 {
   "$schema": "../schemas/scenario.schema.json",
-  "description": "Ink Melt (2026-11-15): Laevatain P0 (Forgeborn Scathe 9/9/4; Hot Work Exo-Rig, Gauntlets, Pyrometer + LYNX Slab), Si P0 (Jade Vessel 9/9/4; Type 50 Yinglung Soft Armor, Gloves, Beacon + LYNX Slab), Wulfgard P0 (Rational Farewell 9/9/4; Hot Work Exoskeleton, Power Bank ×2 + Bonekrusha Wristband), Ardelia P0 (Dreams of the Starry Beach 9/9/4; Hot Work Exo-Rig, Hands PPE, Insulation Slab + LYNX Slab): gear from efsim gear (the logs' loadouts and EndfieldHub's, scored on this rotation: docs/teams/ink-melt.md; base versions, full artifice, skills 12, weapons level 90). EndfieldHub's top-rated team, simulated under the owner's team's assumptions vs Rhodagn Lv90, 60 s, no ultimate energy at the start. Rotation: efsim search with macros (beams 12/24/48: 1,820,477 / 4,320,354 / 4,601,305 with Hot Work Gloves on Wulfgard), replayed with the new gear: 4,642,409, which the macros search with it found again (1,870,788 / 4,362,875 / 4,642,409): the search is far from converged for this team, a lower bound. Re-searched 2026-11-16 after Haste stopped speeding casts (in-game test 19, the logs) and teammates' pause went to 6.5 s: macros, beam 24 only (--single), 2,838,088 (a narrow search: from zero the beam matters most, as the 2026-11-15 beams show). Beam 48 alone found 2,780,608.",
+  "description": "Ink Melt (2026-11-15): Laevatain P0 (Forgeborn Scathe 9/9/4; Hot Work Exo-Rig, Gauntlets, Pyrometer + LYNX Slab), Si P0 (Jade Vessel 9/9/4; Type 50 Yinglung Soft Armor, Gloves, Beacon + LYNX Slab), Wulfgard P0 (Rational Farewell 9/9/4; Hot Work Exoskeleton, Power Bank ×2 + Bonekrusha Wristband), Ardelia P0 (Dreams of the Starry Beach 9/9/4; Hot Work Exo-Rig, Hands PPE, Insulation Slab + LYNX Slab): gear from efsim gear (the logs' loadouts and EndfieldHub's, scored on this rotation: docs/teams/ink-melt.md; base versions, full artifice, skills 12, weapons level 90). EndfieldHub's top-rated team, simulated under the owner's team's assumptions vs Rhodagn Lv90, 60 s, no ultimate energy at the start. Rotation: efsim search with macros (beams 12/24/48: 1,820,477 / 4,320,354 / 4,601,305 with Hot Work Gloves on Wulfgard), replayed with the new gear: 4,642,409, which the macros search with it found again (1,870,788 / 4,362,875 / 4,642,409): the search is far from converged for this team, a lower bound. Re-searched 2026-11-16 after Haste stopped speeding casts (in-game test 19, the logs) and teammates' pause went to 6.5 s: macros, beam 24 only (--single), 2,838,088 (a narrow search: from zero the beam matters most, as the 2026-11-15 beams show). Beam 48 alone found 2,780,608. Repaired 2026-12-06 (round 55: combo-queue defaults to queue, the oldest combo icon first, in-game test 126): Si's combo before Ardelia's, at 43.03 s (Si's icon came up first), 2,856,415 → 2,766,448.",
   "team": [
     {
       "operator": "chr_0016_laevat",
@@ -550,6 +550,7 @@
       "skill": "chr_0016_laevat_attack5",
       "at": 42.03333333333333
     },
+    { "operator": "chr_0036_jsspsi", "skill": "chr_0036_jsspsi_combo_skill", "at": 43.0333 },
     {
       "operator": "chr_0025_ardelia",
       "skill": "chr_0025_ardelia_combo_skill",
@@ -589,11 +590,6 @@
       "operator": "chr_0006_wolfgd",
       "skill": "chr_0006_wolfgd_combo_skill",
       "at": 45.7
-    },
-    {
-      "operator": "chr_0036_jsspsi",
-      "skill": "chr_0036_jsspsi_combo_skill",
-      "at": 46.96666666666667
     },
     {
       "operator": "chr_0016_laevat",
