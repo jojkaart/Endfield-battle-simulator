@@ -190,7 +190,7 @@
       "on": {
         "event": "reaction"
       },
-      "by": "anyone",
+      "by": "teammate",
       "if": {
         "any": [
           {
@@ -206,7 +206,7 @@
           "kind": "openCombo"
         }
       ],
-      "note": "CharGrowthTable: \"COMBO TRIGGER: While Vocalist Stance is active, an Arts Reaction is consumed or is applied on an enemy.\" Any reaction (forced ones included). Cosmovoice counts too: the text names only Vocalist, but both stances add the same entity tags and the combo has a Cosmovoice variant (in-game test 27)."
+      "note": "CharGrowthTable: \"COMBO TRIGGER: While Vocalist Stance is active, an Arts Reaction is consumed or is applied on an enemy.\" Any reaction (forced ones included) a teammate applies, not her own (round 53): the one listener the data writes out, her trial's buff_chr_0035_liino_chrdung_combo_teammate (TriggerComboSkillAction on abilityEvent 102, a reaction-tagged buff applied), is an aura with excludeOwner, on her teammates only; and over the development logs the windows her ultimate's own forced Electrification (Electrifying Extravaganza, frame 116, her combo allowed from 163) opened were pressed 0 times in 24 (d774's Cosmovoice combo at 21.37 s came 4.3 s after Perlica's forced Electrification at 17.03 s; scripts/probes/timing/unused-windows.ts), against 27 of 39 for Perlica's. Cosmovoice counts too: the text names only Vocalist, but the combo has a Cosmovoice variant, and d774 presses it in Cosmovoice (in-game test 27)."
     },
     {
       "id": "combo_on_consumed",
