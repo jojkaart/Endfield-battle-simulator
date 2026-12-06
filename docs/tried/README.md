@@ -268,3 +268,7 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   before returned SP; no verdict moved, energy short development 6 casts / 225 → 4 / 220, hold-outs 5 / 250 → 5 /
   245, earlier +1 (04d4, 2 energy): no data decides the order, the gain is a few energy.
 
+- [2026-12-06-shared-timer-bounds.diff](2026-12-06-shared-timer-bounds.diff): round 51 (holds): a layered buff on one
+  shared timer's episodes as hidden-hold bounds (holdinputs.ts sharedTimerBounds), beside the log ends kept
+  (sharedTimerEnd); on top of the ends d4fb 899 → 896, de6a 324 → 322, 9d9b and c4f3 worse, hold-outs unchanged: the
+  holds it places move other clocks more than the log ends leave to fix.
