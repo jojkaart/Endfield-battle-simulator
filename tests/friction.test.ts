@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { carriedFrom, carry, carryLists, commitsNaming, filesOf, missingFiles, outcomeSkeleton, pairsOf, points, pointWeight, sizeReport, SPLIT_POINTS, unparked, unparkedText, withoutNumbers, wrap, type Unparked } from "../scripts/friction.ts";
+import { carriedFrom, carry, carryLists, commitsNaming, filesOf, missingFiles, outcomeSkeleton, pairsOf, points, pointWeight, sizeReport, SPLIT_POINTS, splitReport, unparked, unparkedText, withoutNumbers, wrap, type Unparked } from "../scripts/friction.ts";
 
 const report = ["# A report (2026-11-23)", "", "Task: x.", "", "## 1. First thing.", "", "- **What happened:** a.", "- **From:** round 4.", "", "## 2. Second", "- **What happened:** b.", "", "## What worked well", "", "Fine."].join("\n");
 
@@ -204,6 +204,26 @@ describe("friction.ts size", () => {
     expect(out2).toContain("  8 points  h.md (8 touching the engine's state or records: ×2)");
     expect(out2).toContain("  8 points in all (16 weighted: an engine state or record point counts twice): more than 15, two rounds");
     expect(out2).toContain("1. P  (×2)");
+  });
+
+  // Round 54 (the round-52-views-records report point 4): a split's weighted total per agent, refused over the ceiling.
+  it("weighs a split per agent and refuses one over its ceiling", () => {
+    const tools = { name: "2026-12-06-round-9-tools.md", text: Array.from({ length: 6 }, (_, i) => `## ${i + 1}. P\n- **Files:** scripts/x.ts.`).join("\n") };
+    const views = { name: "2026-12-06-round-9-views.md", text: ["## 1. A record", "- **Files:** packages/engine/src/timeline/state.ts.", "## 2. B", "- **Files:** packages/logs/src/y.ts."].join("\n") };
+    const ok = splitReport([tools, views], [["A", ["tools.1", "tools.2+views.2", "tools.3"]], ["B", ["views.1", "tools.4"]]], "A");
+    expect(ok.ok).toBe(true);
+    expect(ok.text).toContain("A: 3 weighted point(s) and the paperwork (at most 10): round-9-tools 1, round-9-tools 2 + round-9-views 2, round-9-tools 3");
+    expect(ok.text).toContain("B: 3 weighted point(s) (at most 12): round-9-views 1 (×2), round-9-tools 4");
+    expect(ok.text).toContain("no agent takes 2 point(s) (carried: the backlog): 2026-12-06-round-9-tools 5, 2026-12-06-round-9-tools 6");
+    const heavy = { name: "h.md", text: Array.from({ length: 7 }, (_, i) => `## ${i + 1}. P\n- **Files:** packages/engine/src/model.ts.`).join("\n") };
+    const over = splitReport([heavy], [["B", ["h.1", "h.2", "h.3", "h.4", "h.5", "h.6", "h.7"]]]);
+    expect(over.ok).toBe(false);
+    expect(over.text).toContain("B takes 14 weighted points, more than 12");
+    const bad = splitReport([tools, views], [["A", ["round-9.1", "tools.9", "tools.1"]], ["B", ["tools.1"]]]);
+    expect(bad.ok).toBe(false);
+    expect(bad.text).toContain("A: round-9.1 names no one point (<report words>.<n>: 2 reports match round-9)");
+    expect(bad.text).toContain("A: tools.9 names no one point");
+    expect(bad.text).toContain("2026-12-06-round-9-tools.md point 1 goes to A and B");
   });
 });
 
