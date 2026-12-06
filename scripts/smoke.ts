@@ -17,7 +17,9 @@
 // their related run (the commands, in the background, before premerge). --named runs the named files too, after its
 // own, in the same queue slot.
 //
-// Usage: npm run smoke [-- --full] [-- --named]  (node scripts/smoke.ts; a short job under the test lock: scripts/testlock.ts)
+// Usage: npm run smoke [-- --full] [-- --named] [-- --at <ref>]  (node scripts/smoke.ts; a short job under the test lock: scripts/testlock.ts)
+//   --at <ref>  that commit's code instead of a snapshot of the tree (round 50: `npm run measure -- --with-smoke` runs
+//               smoke at the code it measured, inside its own ticket: one queue wait for both)
 // Last line: `EFSIM-DONE smoke pass|fail`.
 //
 // The code is fixed when it is queued (round 20, round 6's parked point 14, brought back by round 19's own report
@@ -89,6 +91,15 @@ export function relatedFacts(commit: string, full: boolean, base = mainMergeBase
   };
 }
 
+/** A named commit as smoke's code (--at): its worktree removed after the run (`dirty`) unless it is HEAD's, which stays. */
+function atSnapshot(ref: string): { readonly commit: string; readonly dirty: boolean } {
+  const rev = (r: string) => spawnSync("git", ["rev-parse", "--verify", "--quiet", `${r}^{commit}`], { cwd: ROOT, encoding: "utf8" });
+  const r = rev(ref);
+  if (r.status !== 0) throw new Error(`--at ${ref}: not a commit`);
+  const commit = r.stdout.trim();
+  return { commit, dirty: commit !== rev("HEAD").stdout.trim() };
+}
+
 async function main(argv: string[]): Promise<number> {
   const full = argv.includes("--full");
   const withNamed = argv.includes("--named");
@@ -96,10 +107,14 @@ async function main(argv: string[]): Promise<number> {
   // The progress reporter's `EFSIM-DONE vitest …` line stays out of smoke's output: its last EFSIM-DONE line is its own.
   process.env["EFSIM_PROGRESS_DONE"] = "0";
   const start = performance.now();
-  const snap = snapshotCommit(ROOT);
+  // --at <ref>: that commit's code (measure --with-smoke passes the code it measured), else a snapshot of the tree.
+  const atIndex = argv.indexOf("--at");
+  const atRef = atIndex >= 0 ? argv[atIndex + 1] : undefined;
+  if (atIndex >= 0 && atRef === undefined) throw new Error("--at takes a commit");
+  const snap = atRef !== undefined ? atSnapshot(atRef) : snapshotCommit(ROOT);
   const cwd = join(ROOT, "scratch", "at", snap.commit.slice(0, 9));
   atCommit(snap.commit, cwd);
-  process.stdout.write(`smoke: the code is fixed at queue time (${snap.dirty ? `a snapshot ${snap.commit.slice(0, 9)} of the working tree` : `HEAD ${snap.commit.slice(0, 9)}, the tree clean`}, in ${cwd}): keep editing while it waits\n`);
+  process.stdout.write(`smoke: the code is fixed at queue time (${atRef !== undefined ? `--at ${atRef}: ${snap.commit.slice(0, 9)}` : snap.dirty ? `a snapshot ${snap.commit.slice(0, 9)} of the working tree` : `HEAD ${snap.commit.slice(0, 9)}, the tree clean`}, in ${cwd}): keep editing while it waits\n`);
   let status = await runLockedAsync(["npx", "vitest", "run", ...reporters, ...SMOKE_FILES], { kind: "short", who: "smoke", done: "smoke", cwd });
   if (full && status === 0) status = await runLockedAsync(["npx", "vitest", "run", "--config", "vitest.logs.config.ts", ...reporters, ...SMOKE_SLOW], { kind: "short", who: "smoke", done: "smoke", cwd });
   // The tests outside smoke's that name what the change's engine and data code changed (round 48).

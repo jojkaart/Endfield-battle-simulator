@@ -85,3 +85,11 @@ worktree-agent-ad57c55c65b84f121 on bb5fe81.
 - `scripts/at-commit.ts --run` made `repair --against` a short spawn. Against 735acfc it found round 47's one-step fix
   (Perlica's combo back to 26 s, total 4,861,534) on the first try.
 - `node scripts/test-inputs.ts --related` named the tests to run per point.
+
+## Outcome (round 50)
+
+- 1 (The brief's file list named commands, and the work lived in other modules): done (4e9c92b): `lead-files --command <name>` maps a CLI command to its module and the sources whose exports it imports, with their families; `--split` ends with a "For every brief (paste as it is)" may-touch line.
+- 2 (No way to know which readings a simulation reads): done (2668317): `efsim simulate --readings` prints the readings the run read and what each other reading of them moves.
+- 3 (A test fixture's replay cost is unknown until the test times out): done (0b966ec, d83760b): `zmdlogs list --costs` prints each log's replay seconds from measure's kept answers (measuredrecords.ts keptReplaySeconds).
+- 4 (tests/slow/pending-costs.json lists hold-out paths in plain view): done (12a7f86): a hold-out's cost is keyed `holdout:<sha256[:12]>` (pending-costs.ts costKey/costOf, `--rekey`), the file rekeyed, and tests/snapshot-file.test.ts counts that no key names a hold-out path. The file's git history still holds the old names (the round-50-tools report point 1).
+- 5 (One agent, nine points across four reports: summarized after the eighth): done (2fba496): `friction.ts size` counts an engine state or record point (timeline/, model.ts, state.ts, TimelineState, STATE_KEY) as two and decides one round or two by the weighted total; docs/friction/README.md says so.

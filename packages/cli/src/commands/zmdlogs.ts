@@ -12,7 +12,7 @@ import { operatorNamed } from "@efsim/logs";
 import { traceReadings, withCurveReading } from "@efsim/engine";
 import { parseAssume } from "../assume.ts";
 import { command, CommandDone } from "../command.ts";
-import { lockedRerun, viewLockKind } from "../viewlock.ts";
+import { cachedWork, cachedWorkLine, lockedRerun, viewLockKind } from "../viewlock.ts";
 import { SUBCOMMANDS } from "./zmdlogs/index.ts";
 import { sharedOptions } from "./zmdlogs/subcommand.ts";
 
@@ -95,6 +95,11 @@ Progress lines (a fixture's path, [n/m]) go to stderr: stdout is the view's own 
     if (sub !== undefined && lockKind) {
       const code = await lockedRerun(lockKind, sub, process.argv.slice(2));
       if (code !== null) throw new CommandDone(code);
+    }
+    // A cached view over many logs (round 50): its work said before the first replay.
+    if (sub !== undefined && !lockKind && (values.all || args.length - 1 > 1) && !Object.keys(assume).length) {
+      const work = cachedWork({ sub, all: values.all, named: args.slice(1), cache: !values["no-cache"], workers: values.workers });
+      if (work && work.total > 1) progress(cachedWorkLine(sub, work, values.workers));
     }
     const run = () => own?.run({ values: values as Record<string, unknown>, args: args.slice(1), data, assume, operators, selection, workers: values.workers, cache: !values["no-cache"], progress, usage: ctx.usage });
     if (own && PLACING.has(own.name) && Object.keys(assume).length) {

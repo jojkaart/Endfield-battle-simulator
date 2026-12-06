@@ -73,3 +73,10 @@ worktree agent-af06c442e5290f556, base 742795d.
 - `npm run measure -- --variant-edits` and `tried.ts new --edits` kept the held-back changes measured without
   touching the tree.
 - `totals --all --json` gave every one-sided landing with its own-effects verdict: one jq per question.
+
+## Outcome (round 50)
+
+- 1 (A trigger the replay never fired says nothing about why): carried (2026-12-05-backlog-after-round-50.md point 3): the refusal record belongs in ReplayProbe, declared in buffreplay.ts, a third agent's file.
+- 2 (castassembly.ts was nobody's file, so the fix went back as a held-back diff): done (4e9c92b): `lead-files --split` ends with the may-touch line every brief pastes (the files no agent holds), and `--command` names a command's modules.
+- 3 (No view decodes a listed buff's value back into the state it read): carried (2026-12-05-backlog-after-round-50.md point 4): it needs a KitBuff evaluation, a schema field and a kit edit.
+- 4 (A two-line variant waited 45 minutes in the lock's queue): done (877c463, bf7e101): `measure --variant-patch <diff> --logs-moved-by <view>` runs the view at both trees on the development logs before it queues: none moved, it stops; at most three, they run at once outside the lock; else the variant runs on the moved logs and every hold-out.

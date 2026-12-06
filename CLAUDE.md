@@ -236,7 +236,9 @@ replay: `npx vitest related --run packages/engine/src/assumptions.ts`
 before premerge, round 38's tests/world-clock.test.ts; `node
 scripts/test-inputs.ts --related <files>` is a narrower related (the
 test files naming a changed declaration first, `--named` those alone
-with their commands), name by
+with their commands; `--covered` the test files that ran a changed
+function, from `node scripts/test-coverage.ts record` (background mode,
+the lock: every test file's functions, CPU ×1.40)), name by
 name through the barrels, the source-scan tests (fixture-data,
 assumption-readers, doc-links) by the trees they scan, and `--changed
 <a> <b>` names the test files
@@ -276,11 +278,16 @@ against one enemy for a stage or enemy test: `efsim examples --against
 engine change's team numbers: `node scripts/team-ab.ts --base <ref>` (an
 identity check first: the 32-seed runs only when a team's own fight
 changed, as a short slot when one or two teams changed; it prints the
-table). A
+table; `npm run measure -- --with-smoke --with-team-ab <ref>` runs smoke
+and team-ab after the measure inside its one lock ticket at its pinned
+code (`npm run smoke -- --at <ref>` alone), and `with-lock --status`
+names a ticket another of the worktree's makes redundant). A
 background test run: add `--reporter=default
 --reporter=./scripts/vitest-progress.ts` (a line per finished file, a FAIL
 line's failed tests and first error lines, and `EFSIM-DONE vitest
-pass|fail <passed>/<files>` at the end to wait on); a plain
+pass|fail <passed>/<files>` at the end to wait on; a file whose only
+failures are timeouts prints TIMEOUT, counted apart in the done line
+with its re-run-alone command); a plain
 `npx vitest run` reads the tree as it goes: don't edit meanwhile, or run it
 at a snapshot, `node scripts/verify-at.ts --snapshot --files <a,b>` (smoke
 fixes its code at queue time too). A test file
@@ -343,6 +350,10 @@ answer; a long queue names it for a diff naming enemy ids); `--at
 <ref>` / `--base <ref>` for other commits' code, `--assume <id>=<r>` for
 an open reading, `--variant <id>=<r>` (repeatable; `--variant-patch
 <diff>`, repeatable, for several patches on one base, one base run;
+`--logs-moved-by <view>` with one `--variant-patch`: the view (`hits`,
+`windows`, …) at both trees on the development logs before it queues:
+none moved, it stops; at most three, they run at once outside the lock;
+otherwise the variant runs on the moved logs and every hold-out;
 `--plain-from <dir>` reuses an earlier variant run's plain tree for the
 same code, readings and logs, `--trust-plain` across a new reading's
 branch; `--variants-read-by <logs>`: every other reading of each reading
@@ -604,7 +615,10 @@ commits' code, the lines that differ: `node scripts/cli-ab.ts <ref> --
 <efsim args>` (`--allow-fail`: a refusal compared as its exit and error
 line; `--ignore-times` / `--ignore <regex>`: lines that differ every
 run; `--holds <fixture>`: which bounds a change moved;
-`--placement`: every log's cast placement and the rules that moved). A new
+`--placement`: every log's cast placement and the rules that moved;
+`--script <file> [--outs] -- <args>`: a script's own output at the ref's
+version of it (`--outs` the folders it wrote; measure's second side
+reads the answer cache: pass `--fresh`)). A new
 test that should fail before the change: `node scripts/verify-at.ts <base>
 --test <file> -t <name>`. A build offset: `efsim zmdlogs offsets --all`
 finds them, `efsim zmdlogs fit-build <fixture> --operator <op>` fits one
@@ -831,7 +845,8 @@ complex to verify"):
   open-problems.md). Write the file with the Write tool, then run it with
   one plain command. A field of a fixture or of a `--json` line: `jq`
   (installed; `jq '.hits[0]' fixtures/pending/zmdlogs-0c14*.json`), not
-  inline Python. File edits with the Write/Edit tools; edits to
+  inline Python; a development fixture by its id, no directory: `efsim
+  zmdlogs fixture <id> [--path] [--jq <expr>] [--around <s>]`. File edits with the Write/Edit tools; edits to
   TypeScript (template literals, backticks) never through sed: Edit or
   scripts/edit.ts (sed only for a plain identifier); a batch of
   replacements (backticks and all): write `scratch/edits-<n>.txt` with the
@@ -889,7 +904,9 @@ complex to verify"):
   test lock (measure too) runs this way from the start, with the 2 h limit:
   the queue's wait counts against it ([limits](docs/design/tests.md#measuring-a-change));
   a zmdlogs view replaying `--all` or more than ten fixtures takes the
-  lock itself (viewlock.ts): the same background mode.
+  lock itself (viewlock.ts): the same background mode; a cached view
+  over `--all` or several fixtures says its replays' minutes first, and
+  the guard refuses one over 2 min in the foreground.
   measure and team-ab fix the code when queued: keep editing meanwhile;
   a fix found while a measure waits: `npm run measure -- --repoint`
   points the waiting ticket at the tree now, its place kept. Minutes of CPU (seed
@@ -947,7 +964,10 @@ fixtures/holdout or the verdict snapshot, but an excluding pathspec,
 after a commit that touched `fixtures/holdout/`, no `git status`, `git
 diff --stat|--name-only`, `git show --stat`, `git log --stat` or `git
 merge` with its diffstat over it without `-- . ':!fixtures/holdout'` (or
-`--no-stat`); `npm run merge` and premerge print hold-out paths as a
+`--no-stat`; tests/slow/pending-costs.json keys a hold-out by a hash,
+`node scripts/pending-costs.ts --rekey` after a merge conflict there,
+but its git history names hold-outs: never `git diff`, `show` or `log
+-p` over it); `npm run merge` and premerge print hold-out paths as a
 count only. A branch's hold-out reach before a merge: `node
 scripts/runstate.ts --holdout-reach <branch>` (counts only). A tool's
 hold-out output is aggregates only: never a
@@ -995,7 +1015,9 @@ a friction brief adds beyond the reports names its episode), and
 the files each parallel agent is expected to edit (`node scripts/runstate.ts
 --touching` lists what other worktrees' branches changed so far; `node
 scripts/lead-files.ts <fixture id|operator|word>…` the code files earlier
-commits naming a lead changed (`--functions`: the functions; a brief
+commits naming a lead changed (`--command <name>`: a CLI command's
+module and the sources it imports, by family; `--split` ends with the
+may-touch line every brief pastes as it is; `--functions`: the functions; a brief
 shares one function as "may touch with a note", as it does logcasts.ts
 and buffreplay.ts) (and by family: replay, placement, check,
 holds, views, timeline), so a split by files sees where the causes
@@ -1041,7 +1063,7 @@ sub-agent to read them, deduce the overall improvements and implement them,
 then move the reports to [docs/friction-done/](docs/friction-done/README.md)
 (docs/friction/ only holds what still needs doing). More than about 15
 numbered points, the reports' and the backlog's (`node scripts/friction.ts
-size`), are two rounds: split them by the reports' Files
+size`; an engine state or record point counts as two), are two rounds: split them by the reports' Files
 lines (`node scripts/lead-files.ts --split`), one agent each, one of
 them writing the backlog (that one takes about two points fewer: the
 paperwork; every agent commits each point before the next). A tooling round may add

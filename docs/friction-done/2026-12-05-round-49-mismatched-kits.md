@@ -70,3 +70,10 @@ whether each operator's mismatches are its own kit's or a teammate's, the listin
 - `hitsOf(() => data, file)` with the hits cache made a whole-operator scan over 14 fights a matter of seconds once
   cached. The HitRecord counterfactuals carry exactly what a cause classifier needs.
 - The base measure from the lead's `--at` run cost nothing.
+
+## Outcome (round 50)
+
+- 1 (`zmdlogs groups --operator` files a teammate's buff and a listing's layer count under "own"): done (f88efa1): a teammate's buff and the listing's layers are filed before own.
+- 2 (hitexport.ts layerRows' "implied" layers read the panel's ATK% as base ATK): done (28689db): layerRows reads a point of ATK% from the fight's hits of different sums (hitexport.ts atkSteps).
+- 3 (operator-bias.ts takes several `--operator` flags as AND): done (01c9fd4): several flags take the logs with any of them.
+- 4 (`zmdlogs hits --all` runs past ten minutes without saying so): done (eb1e65c): a cached view over `--all` or several fixtures says its replays' work first (viewlock.ts cachedWork, 8 s a log), and the bash guard refuses one over 2 min in the foreground.

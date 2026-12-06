@@ -22,7 +22,10 @@
 // decisions --all` waited in the lock's queue behind an identity run until the Bash call timed out at 120 s): a
 // replaying view given --all or more than ten fixtures (packages/cli viewlock.ts viewLockKind) outside the Bash
 // tool's background mode (the hook's `run_in_background`) is refused with the background form. Only a command naming
-// `efsim … zmdlogs <view>` (or the CLI's main.ts) with --all or many fixture ids loads the CLI's view list.
+// `efsim … zmdlogs <view>` (or the CLI's main.ts) with --all or many fixture ids loads the CLI's view list. Round 50
+// (the round-49-mismatched-kits report point 4: a foreground `zmdlogs hits --all --json` ran past 600 s): a view that
+// reads the hit-record cache (no lock) is refused too when the logs the cache lacks would take more than viewlock.ts
+// CACHED_FOREGROUND_MINUTES to replay (cachedWork), the estimate in the message.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -119,27 +122,35 @@ export function namedFixtures(args: readonly string[]): number {
  * Bash call's run_in_background; `lockKind`, viewlock.ts viewLockKind with the CLI's REPLAYING set (passed in: the
  * guard loads the CLI only for a command that names such a view).
  */
-export function lockedViewRefusal(command: string, background: boolean, lockKind: (o: { readonly sub: string; readonly all: boolean; readonly named: number; readonly cache: boolean; readonly workers: string | undefined; readonly env: NodeJS.ProcessEnv }) => string | null): string | undefined {
+export function lockedViewRefusal(command: string, background: boolean, lockKind: (o: { readonly sub: string; readonly all: boolean; readonly named: number; readonly cache: boolean; readonly workers: string | undefined; readonly env: NodeJS.ProcessEnv }) => string | null, cached?: (o: { readonly sub: string; readonly all: boolean; readonly named: readonly string[]; readonly cache: boolean; readonly workers: string | undefined }) => { readonly total: number; readonly cached: number; readonly minutes: number } | null): string | undefined {
   if (background) return undefined;
   const v = zmdlogsView(command);
   if (!v || v.args.includes("--help") || v.args.includes("-h")) return undefined;
   const w = v.args.indexOf("--workers");
   const kind = lockKind({ sub: v.sub, all: v.args.includes("--all"), named: namedFixtures(v.args), cache: !v.args.includes("--no-cache"), workers: w >= 0 ? v.args[w + 1] : undefined, env: { ...process.env, ...v.env } });
-  if (!kind) return undefined;
+  if (!kind) {
+    const work = cached?.({ sub: v.sub, all: v.args.includes("--all"), named: v.args.filter((a, i) => !a.startsWith("-") && !(v.args[i - 1] ?? "").startsWith("--") && (/^[0-9a-f]{4,12}$/.test(a) || /zmdlogs-[0-9a-f]+/.test(a) || a.endsWith(".json"))), cache: !v.args.includes("--no-cache"), workers: w >= 0 ? v.args[w + 1] : undefined });
+    if (!work || work.minutes <= CACHED_MINUTES) return undefined;
+    return `a foreground zmdlogs ${v.sub} whose replays would take about ${work.minutes} min (${work.total - work.cached} of ${work.total} logs not in the hit-record cache, ~8 s each on one worker: packages/cli viewlock.ts cachedWork), past the Bash call's limit. Run the same command with the Bash tool's run_in_background, its output to a new file under scratch/ (CLAUDE.md, "Long runs"); --workers n shares it out.`;
+  }
   return `a foreground zmdlogs ${v.sub} that takes the test lock (a replay per log over --all or more than ten fixtures: packages/cli viewlock.ts): it waits in the lock's queue, and the Bash call times out at 2 min. Run the same command with the Bash tool's run_in_background, its output to a new file under scratch/ (CLAUDE.md, "Long runs"), or name at most ten fixtures.`;
 }
 
-/** The lock a view's run would take, by the CLI's own rule (viewlock.ts viewLockKind, zmdlogs.ts REPLAYING): loaded on demand. */
-async function cliLockKind(): Promise<Parameters<typeof lockedViewRefusal>[2]> {
-  const [{ viewLockKind }, { REPLAYING }] = await Promise.all([import("../packages/cli/src/viewlock.ts"), import("../packages/cli/src/commands/zmdlogs.ts")]);
-  return (o) => viewLockKind({ ...o, replaying: REPLAYING.has(o.sub) });
+/** viewlock.ts CACHED_FOREGROUND_MINUTES (not imported: the guard loads the CLI only for a view with --all or many fixtures). */
+const CACHED_MINUTES = 2;
+
+/** The lock a view's run would take, by the CLI's own rule (viewlock.ts viewLockKind, zmdlogs.ts REPLAYING), and a cached view's work: loaded on demand. */
+async function cliLockKind(): Promise<[Parameters<typeof lockedViewRefusal>[2], NonNullable<Parameters<typeof lockedViewRefusal>[3]>]> {
+  const [{ viewLockKind, cachedWork }, { REPLAYING }] = await Promise.all([import("../packages/cli/src/viewlock.ts"), import("../packages/cli/src/commands/zmdlogs.ts")]);
+  return [(o) => viewLockKind({ ...o, replaying: REPLAYING.has(o.sub) }), (o) => cachedWork(o)];
 }
 
 /** The locked-view refusal of a command (none when it names no zmdlogs view with --all or many fixtures: the CLI isn't loaded). */
 async function lockedView(command: string, background: boolean): Promise<string | undefined> {
   const v = background ? undefined : zmdlogsView(command);
   if (!v || !(v.args.includes("--all") || namedFixtures(v.args) > 10)) return undefined;
-  return lockedViewRefusal(command, background, await cliLockKind());
+  const [kind, cached] = await cliLockKind();
+  return lockedViewRefusal(command, background, kind, cached);
 }
 
 /** The message file of a `git commit -F <file>` (or `--file <file>`, `--file=<file>`) in the command, or undefined. */

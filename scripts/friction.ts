@@ -38,7 +38,10 @@
 //     points ran one context out): each report's and backlog's count (default every open one in docs/friction/), the
 //     total, and whether it is one round or two (more than SPLIT_POINTS points: split by the Files lines, `node
 //     scripts/lead-files.ts --split`); --files adds each point's title and its **Files:** (a backlog's **Needs:**)
-//     line, for the split.
+//     line, for the split. A point whose Files line names the engine's state or records (packages/engine/src/
+//     timeline/, model.ts, a TimelineState field: pointWeight) counts as two (round 50, the round-48-views-and-records
+//     report point 5: one engine-record point carried STATE_KEY, identity, smoke, team-ab and a test per reader, and
+//     its agent's context ran out after the eighth of nine points); the decision reads the weighted total.
 //
 // All print to stdout and write nothing.
 
@@ -471,17 +474,30 @@ export function filesOf(p: Point): string {
   return out.join(" ");
 }
 
+/**
+ * A point's weight in a round's size (round 50, the round-48-views-and-records report point 5): 2 when its Files (or
+ * Needs) line names the engine's state or records (packages/engine/src/timeline/, model.ts, state.ts, a TimelineState
+ * field, STATE_KEY: the fixed cost of identity, smoke, team-ab and a test per reader), else 1.
+ */
+export function pointWeight(p: Point): 1 | 2 {
+  return /packages\/engine\/src\/(?:timeline\/|model\.ts|state\.ts)|TimelineState|STATE_KEY/.test(filesOf(p)) ? 2 : 1;
+}
+
 /** `size`: each file's point count, the total, and one round or two (more than SPLIT_POINTS); `files`: each point's Files line. */
 export function sizeReport(reports: readonly { readonly name: string; readonly text: string }[], files = false): string {
   const lines: string[] = [];
+  let count = 0;
   let total = 0;
   for (const r of reports) {
     const ps = points(r.text);
-    total += ps.length;
-    lines.push(`${String(ps.length).padStart(3)} point${ps.length === 1 ? " " : "s"}  ${r.name}`);
-    if (files) for (const p of ps) lines.push(`      ${p.n}. ${p.title}\n         Files: ${filesOf(p) || "(none)"}`);
+    const heavy = ps.filter((p) => pointWeight(p) === 2).length;
+    count += ps.length;
+    total += ps.length + heavy;
+    lines.push(`${String(ps.length).padStart(3)} point${ps.length === 1 ? " " : "s"}  ${r.name}${heavy ? ` (${heavy} touching the engine's state or records: ×2)` : ""}`);
+    if (files) for (const p of ps) lines.push(`      ${p.n}. ${p.title}${pointWeight(p) === 2 ? "  (×2)" : ""}\n         Files: ${filesOf(p) || "(none)"}`);
   }
-  lines.push(`${String(total).padStart(3)} points in all: ${total > SPLIT_POINTS ? `more than ${SPLIT_POINTS}, two rounds: split them by the Files lines (node scripts/lead-files.ts --split; --files lists them), one agent each, one writing the backlog and taking about two points fewer (the paperwork), each point committed before the next` : `at most ${SPLIT_POINTS}, one round`} (docs/friction/README.md step 2)`);
+  const weighted = total !== count ? ` (${total} weighted: an engine state or record point counts twice)` : "";
+  lines.push(`${String(count).padStart(3)} points in all${weighted}: ${total > SPLIT_POINTS ? `more than ${SPLIT_POINTS}, two rounds: split them by the Files lines (node scripts/lead-files.ts --split; --files lists them), one agent each, one writing the backlog and taking about two points fewer (the paperwork), each point committed before the next` : `at most ${SPLIT_POINTS}, one round`} (docs/friction/README.md step 2)`);
   return lines.join("\n");
 }
 

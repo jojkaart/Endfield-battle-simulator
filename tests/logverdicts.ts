@@ -7,6 +7,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { VERDICT_COUNTS, type VerdictCount } from "@efsim/cli";
+import { costOf } from "../scripts/pending-costs.ts";
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -26,9 +27,9 @@ export function logFixtures(sub: string): string[] {
  */
 export function shard(files: readonly string[], n: number, i: number, costs: Readonly<Record<string, number>> = readPendingCosts()): string[] {
   const hits = new Map(files.map((f) => [f, (JSON.parse(readFileSync(join(ROOT, "fixtures", f), "utf8")) as { hits: unknown[] }).hits.length]));
-  const measured = files.filter((f) => costs[f] !== undefined);
-  const perHit = measured.length ? measured.reduce((s, f) => s + (costs[f] as number), 0) / Math.max(1, measured.reduce((s, f) => s + (hits.get(f) as number), 0)) : 1;
-  const cost = new Map(files.map((f) => [f, costs[f] ?? (hits.get(f) as number) * perHit]));
+  const measured = files.filter((f) => costOf(costs, f) !== undefined);
+  const perHit = measured.length ? measured.reduce((s, f) => s + (costOf(costs, f) as number), 0) / Math.max(1, measured.reduce((s, f) => s + (hits.get(f) as number), 0)) : 1;
+  const cost = new Map(files.map((f) => [f, costOf(costs, f) ?? (hits.get(f) as number) * perHit]));
   const shards = Array.from({ length: n }, () => ({ load: 0, files: [] as string[] }));
   for (const f of [...files].sort((a, b) => (cost.get(b) as number) - (cost.get(a) as number) || a.localeCompare(b))) {
     const s = shards.reduce((m, x) => (x.load < m.load ? x : m));

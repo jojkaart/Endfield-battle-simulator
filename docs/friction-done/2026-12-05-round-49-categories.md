@@ -62,3 +62,9 @@ the hold-outs as aggregates only. Branch: the round-49 categories worktree, base
 - tests/holdout-blindness.test.ts's "classify every export" made the new exports' blindness explicit at once.
 - `efsim gamedata stages --census` printed every development stage's feature text and readers in one call: the
   survey the rule was decided from.
+
+## Outcome (round 50)
+
+- 1 (stagereads.ts pairs the newest DungeonTable with the fight's version's data): done (75ebe40, f9d0933): stagereads.ts and fightcategory.ts read the log's version's DungeonTable; Tower 19's 1.6 shieldstack is 5 there, and docs/open-problems.md says the opening stacks are each version's own.
+- 2 (readTable parses DungeonTable on every call): done (75ebe40, b7b375c): `readTableCached` (sources.ts, on versionCache) parses it once per version and process.
+- 3 (The stage marks the brief listed were half hand-written, half data): done (bf7e101): docs/design/tests.md's "What a hold-out output may say" names what a hold-out classification may read: only what an import writes (stage, enemy, team, version, the game data), never a hand-written fixture field.

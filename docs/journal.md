@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 303 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 304 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -45,6 +45,44 @@ moved, energy short development 6 / 225 → 4 / 220, hold-outs 5 / 250 → 5 / 2
 the order. Left: a pre-fight press's SP and team energy (replayrun.ts withCastBeforeLog keeps neither, by design):
 e30b's Xaihi battle skill at −1.27 s would pay Arcane's first ultimate, 25db's leaves Gilberta 6.4 short; first
 ultimates only, so weak evidence; not mine to change (open-problems "Resources").
+
+## 2026-12-05: Improvement round 50: one lock ticket, view-gated variants, coverage and the paperwork
+
+Goal: friction round 50's agent A, on 180812b: the tools, the lock and the paperwork for seven reports and round 48's
+backlog (27 points, 30 by the new weighting). Agent B took the views, records and data readers
+(docs/journal/2026-12-05-13-round-50-agent-b-views-records-and-data-readers.md). Summary:
+docs/friction-done/2026-12-05-round-50.md.
+
+Done (A):
+- `measure --with-smoke` and `--with-team-ab <ref>`: one lock ticket at one pinned code; `smoke --at`; `with-lock
+  --status` names a redundant ticket.
+- `measure --variant-patch <diff> --logs-moved-by <view>`: the view at both trees on the development logs before
+  queueing (scripts/measure-gate.ts). None moved: it stops. At most three: outside the lock. Otherwise the moved logs
+  and every hold-out.
+- `cli-ab --script`, vitest-progress's TIMEOUT, pending-costs.json keyed by a hash for a hold-out, `lead-files
+  --command` and the brief's paste line, `zmdlogs fixture`, a cached view's estimate and its guard, the hold-out
+  classification sentence, `friction.ts size` weighting an engine state point as two.
+- scripts/test-coverage.ts: each test file's functions through V8 precise coverage (vitest.coverage.config.ts,
+  tests/helpers/coverage-setup.ts), read by `test-inputs --related --covered`. Cost measured first with `npm run
+  bench`: CPU ×1.40, wall ×1.67, so it is a recorded run, not the default suite.
+- The paperwork: docs/friction/2026-12-05-backlog-after-round-50.md (four points: `measure --enemy`'s hold-out count
+  waiting on the owner, B's three), the outcomes, the reports moved, the roadmap line.
+
+Decisions:
+- `--logs-moved-by` never runs its view on a hold-out. The variant runs on every hold-out whatever the view said, so
+  nothing selects or counts hold-outs by what a view saw.
+- Coverage is a separate config, not a reporter on the default suite: V8's counters reset on each take, and the
+  suite runs with isolate:false, so the setup file takes coverage per test file in its own hooks.
+- The merge of main had one conflict, the zmdlogs SUBCOMMANDS line (B's `events`, A's `fixture`): both kept. The
+  round-50-tools report point 2 suggests building that list from the directory.
+
+Checks: `node scripts/identity.ts --base 180812b`: "Everything hashed is the same: a move" (0 of 100 development logs,
+0 of 29 hold-outs; data the same). No engine change, so no team-ab. After main's merge (B's branch included), the final
+snapshots:update rewrote no file ("No log's verdicts moved", every group unchanged) and the premerge at e4fceb0
+passed every step (journal, typecheck, lint, test, logs, tools; 72 min with the lock's queue).
+
+Problem: pending-costs.json's old commits still name hold-outs in their removed lines. Nothing refuses a `git diff`
+over the file (the round-50-tools report point 1).
 
 ## 2026-12-05: Round 50 Typhoeus's Signs: max_signs undone, no Sign source before seven presses
 
@@ -367,42 +405,3 @@ smoke and team-ab had nothing to compare; the scoreboard is the base's.
 ATK% for base and under-reads layers (9847's "implied 2.70" for a hit one more layer gives exactly); the probe uses
 Δzone ÷ ΔS. The bias probe ANDs several `--operator` flags (no operator); `zmdlogs hits --all` ran past 10 min
 without saying it would.
-
-## 2026-12-05: Improvement round 48: measure's answers, worker identity and named tests
-
-Goal: round 48's agent A (tools and paperwork), eight points from the round-46-measure, round-46-structure,
-round-47-combo-windows, round-47-stage-resources and round-47-statuses-and-bias reports, then the round's paperwork.
-A tooling round: no number moves.
-
-Done:
-- **measure.ts's answers per log as one record** (a350b1a): SlotAnswers and AnswerSlot replace twelve per-slot maps;
-  three measure runs at both commits printed the same summaries.
-- **`identity --worker`** (3eb6edb): every job kind's answers at both trees' own workers on the verified logs and one
-  several-targets log. At bb5fe81: every kind the same.
-- **Every reach takes every hold-out** (89b926e): a kit `--variant-patch` too; docs/design/tests.md says a count of
-  hold-outs selected by team is a per-operator split.
-- **fetch-data** (ddfa2c4): the main checkout's plain run keeps every live worktree's added globs, `--prune` drops
-  them.
-- **The bash guard** (d1f3a73) refuses a foreground zmdlogs view that takes the test lock.
-- **`test-inputs --related`** (d626515) lists the test files naming a changed declaration first (`--named` alone);
-  smoke prints them and says when a timeline/ or assumptions.ts change reaches the whole suite.
-- The paperwork: the five reports and round 46's backlog moved to docs/friction-done/ with their outcomes, the round's
-  summary docs/friction-done/2026-12-05-round-48.md, the new backlog
-  docs/friction/2026-12-05-backlog-after-round-48.md, the roadmap line.
-
-Decisions:
-- `measure --enemy` still counts the hold-outs it selects by enemy. It's the same shape as a per-kit count, but
-  changing it costs every hold-out's replay on each `--enemy` run: the backlog's point 1, the lead's decision.
-- The round-47-combo-windows point 6 got its tool half only. Round 47's six failures named no changed declaration, so
-  only smoke's "the whole suite reaches a timeline/ change" line would have flagged them; per-test coverage is the
-  round-48-tools report's point 2.
-- The round-47-statuses-and-bias point 4's tool half was already so (249bb75).
-
-Problems:
-- `changedNames` first matched words in comments (`main` in a doc comment named half the suite); it now reads the
-  AST's identifiers.
-- A measure run from an at-commit tree needs the pins fetch, which has no network here: the SlotAnswers A/B ran the
-  old measure.ts from a temporary copy in the tree instead (the round-48-tools report point 1 asks for a cli-ab
-  `--script`).
-- The final snapshots:update after main's merge (B's branch included) changed no file: "No log's verdicts moved",
-  every group unchanged, the scoreboard the same.

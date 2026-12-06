@@ -251,6 +251,23 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   variant's, the run's dropped bounds; hold-outs a count): a rule on one
   clock moves the others' hits through the holds (round 29, the own-buff
   holds report points 1 and 3).
+- **One ticket for a reading's whole evaluation** (round 50, the
+  round-49-combo-gates report point 1): `--with-smoke` and
+  `--with-team-ab <ref>` run smoke (`smoke --at`) and team-ab (`--now`)
+  at the measured code inside measure's own ticket, after its replays:
+  one queue wait for the three. `with-lock --status` names this
+  worktree's waiting measure or team-ab a later ticket of its own makes
+  redundant, and a smoke or team-ab a later `measure --with-*` runs.
+- **A variant patch measured on the logs a view moves** (round 50, the
+  round-49-statuses report point 4: a two-line castassembly.ts variant
+  waited 45 min for a handful of logs): `--logs-moved-by "<view>
+  [args]"` with one `--variant-patch` runs `zmdlogs <view> <id>` per
+  development log at the code and at the patched code, at queue time
+  and outside the lock (a view that reads the log: control, casts,
+  raw), then measures the variant on the logs whose output differs and
+  on every hold-out (never run through the view); at most three moved:
+  a `--logs` measure of them at once, outside the lock (the hold-outs
+  at the final full measure); none: no run.
 - **Two measures that change the same logs** (round 12, cooldown-clock
   report point 1: b7b3 better under each of two changes alone, mixed
   under both): each run writes `moved.json` (when it was queued, its code,
@@ -624,6 +641,16 @@ snapshots:update's summary) may print:
   from a fixture's stage and enemy only (fightcategory.ts) in the same
   snapshot code that reads every fixture; never a category split further
   or a hold-out's category alone.
+
+A classification shown for the hold-outs (a category, a stage kind, a
+game version) reads only what an import writes, the same for every
+fixture: its stage, enemy, team and version, and the game data about
+them. Never a field a debugging round adds to development logs only
+(stageFactors, buildOverrides, pauses, openOffsets) nor anything read
+from a log's hits: a rule over those puts every hold-out on one side
+(round 50, the round-49-categories report point 3: stageFight's marks
+were half such fields; fightcategory.ts CategoryFixture enforces the
+inputs for the category).
 
 measure's `--hits` landing moves (round 23) and `--plain-from`'s reuse
 verdict name development logs or folders only: the hold-outs' hit rows

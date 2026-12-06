@@ -2,7 +2,7 @@
 // error's first line, and the run ends with `EFSIM-DONE vitest pass|fail|interrupted <passed>/<files>`, so a
 // background run with this reporter alone is diagnosable and waited on like every other long job.
 import { describe, expect, it } from "vitest";
-import { failureLines, vitestDoneLine } from "../scripts/vitest-progress.ts";
+import { failureLines, timedOutOnly, vitestDoneLine } from "../scripts/vitest-progress.ts";
 
 type Mod = Parameters<typeof failureLines>[0] & Parameters<typeof vitestDoneLine>[0][number];
 const mod = (state: string, tests: { name: string; message?: string }[] = [], errors: { message: string }[] = []): Mod =>
@@ -23,5 +23,12 @@ describe("the progress reporter", () => {
     expect(vitestDoneLine([mod("passed"), mod("failed")], "failed", 0)).toBe("EFSIM-DONE vitest fail 1/2");
     expect(vitestDoneLine([mod("passed")], "passed", 1)).toBe("EFSIM-DONE vitest fail 1/1");
     expect(vitestDoneLine([mod("passed"), mod("pending")], "interrupted", 0)).toBe("EFSIM-DONE vitest interrupted 1/2");
+    // Round 50 (the round-49-missed-hits report point 4): the files that only timed out, counted apart.
+    expect(timedOutOnly(mod("failed", [{ name: "a", message: "Test timed out in 60000ms.\nIf this is a long-running test" }, { name: "b", message: "Hook timed out in 10000ms." }]))).toBe(true);
+    expect(timedOutOnly(mod("failed", [{ name: "a", message: "Test timed out in 60000ms." }, { name: "b", message: "expected 1 to be 2" }]))).toBe(false);
+    expect(timedOutOnly(mod("failed", [{ name: "a", message: "Test timed out in 60000ms." }], [{ message: "boom" }]))).toBe(false);
+    expect(timedOutOnly(mod("passed"))).toBe(false);
+    expect(vitestDoneLine([mod("passed"), mod("failed"), mod("failed")], "failed", 0, ["tests/a.test.ts", "tests/b.test.ts"])).toBe("EFSIM-DONE vitest fail 1/3 (2 timed out, no other failure: re-run alone: npx vitest run tests/a.test.ts tests/b.test.ts)");
+    expect(vitestDoneLine([mod("failed"), mod("failed")], "failed", 0, ["tests/a.test.ts"])).toMatch(/\(1 timed out, 1 other failure\(s\): re-run alone/);
   });
 });
