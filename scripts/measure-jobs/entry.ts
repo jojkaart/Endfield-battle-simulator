@@ -56,9 +56,10 @@ export type PartRow = readonly [operator: string, key: string, frame: number, da
  * `orderMeets`: the decision details `ORDER:meets` and `ORDER:tiered` (round 42: order-meets.ts, --only-decided's reach
  * for an order rule's variant); `bias`: Shares.bias (round 43, the operator bias round: the hold-outs' bias as one
  * aggregate); `gates`: Shares' time gates (round 43, gatesview.ts GateSummary); `records`: a development log's view
- * records (MeasureAnswer.records, round 44: scripts/measured-records.ts).
+ * records (MeasureAnswer.records, round 44: scripts/measured-records.ts); `kindFlags`: ShareKind.flagged (round 53:
+ * the hold-outs' stage-fight cast tails by flag, as one aggregate).
  */
-export const WORKER_EXTRAS = ["whiff", "leftOut", "partsLogged", "orderMeets", "bias", "gates", "records"] as const;
+export const WORKER_EXTRAS = ["whiff", "leftOut", "partsLogged", "orderMeets", "bias", "gates", "records", "kindFlags"] as const;
 export type WorkerExtra = (typeof WORKER_EXTRAS)[number];
 /**
  * A fight's placed hidden holds in brief (BuffReplay.hiddenHolds): the least total (ms), its 0.512 s units, the bounds
@@ -129,6 +130,8 @@ export interface ShareKind {
   readonly skill: string;
   readonly replay: number;
   readonly log: number;
+  /** Of them with each flag (packages/logs onesided.ts KindShare.flagged: `end`, `away`, `kill`, `stop`, `cut`, `next cast`), % of the logged total. */
+  readonly flagged?: Readonly<Record<string, number>>;
 }
 export interface EntryAnswer {
   readonly key: string;
@@ -359,7 +362,7 @@ export function entryJobs(ctx: JobContext): { answer(fx: any, job: MeasureJob): 
   function sharesOf(fx: any, own: any, replay: any, byHit: any, verdicts: any): Shares | undefined {
     const pick = (x: any): Shares => ({
       error: x.error, matched: x.matched, replayOnly: x.replayOnly, logOnly: x.logOnly,
-      ...(Array.isArray(x.kinds) ? { kinds: (x.kinds as any[]).map((k): ShareKind => ({ context: k.context, nature: k.nature, skill: k.skill, replay: k.replay, log: k.log })) } : {}),
+      ...(Array.isArray(x.kinds) ? { kinds: (x.kinds as any[]).map((k): ShareKind => ({ context: k.context, nature: k.nature, skill: k.skill, replay: k.replay, log: k.log, ...(k.flagged && Object.keys(k.flagged).length ? { flagged: k.flagged } : {}) })) } : {}),
     });
     if (own?.shares) {
       const whiff = typeof logs.whiffShares === "function" && Array.isArray(own.oneSided) ? logs.whiffShares(own.oneSided, own.shares.logged) : undefined;

@@ -114,7 +114,7 @@ describe("measure's totals by where the error lives", () => {
   it("ranks the one-sided landings by kind per group, the hold-outs by kind only", () => {
     const split = { development: new Set(["zmdlogs-bbbb11112222"]), holdout: new Set(["zmdlogs-cccc11112222", "zmdlogs-cccd11112222"]) };
     const k = (context: string, nature: string, replay: number, log: number) => ({ context, nature, skill: "basic", replay, log });
-    const s = (kinds: ReturnType<typeof k>[]) => ({ error: 0, matched: 0, replayOnly: 0, logOnly: 0, kinds });
+    const s = (kinds: (ReturnType<typeof k> & { flagged?: Record<string, number> })[]) => ({ error: 0, matched: 0, replayOnly: 0, logOnly: 0, kinds });
     const after = new Map([
       ["pending/zmdlogs-bbbb11112222.json", s([k("cast tail", "kit hit", 2, 0), k("twin like", "burst", 1, -1)])],
       ["holdout/zmdlogs-cccc11112222.json", s([k("cast tail", "kit hit", 4, 0)])],
@@ -129,6 +129,10 @@ describe("measure's totals by where the error lives", () => {
     const staged = kindLines(after, split, undefined, undefined, new Set(["pending/zmdlogs-bbbb11112222.json", "holdout/zmdlogs-cccc11112222.json"]));
     expect(staged.find((l) => l.startsWith("  development, by where they sit, its stage fights "))).toBe("  development, by where they sit, its stage fights (1 fight(s)): 2.00% (+2.00 / 0.00) cast tail; 2.00% (+1.00 / -1.00) twin like");
     expect(staged.some((l) => l.startsWith("  holdout, by where they sit, its stage fights"))).toBe(false);
+    // Their flags (ShareKind.flagged), each row's share in the replay-only column; none: no line.
+    expect(staged.some((l) => l.includes("· flag"))).toBe(false);
+    const flagged = new Map([["pending/zmdlogs-bbbb11112222.json", s([{ ...k("cast tail", "kit hit", 2, 0), flagged: { end: 1.5, away: 0.5 } }])]]);
+    expect(kindLines(flagged, split, undefined, undefined, new Set(flagged.keys())).find((l) => l.includes("· flag"))).toBe("  development, by where they sit · flag, its stage fights (1 fight(s)): 1.50% (+1.50 / 0.00) cast tail · end; 0.50% (+0.50 / 0.00) cast tail · away");
   });
 
   // Round 43 (cast lengths and time gates): the gates' counts per group, the hold-outs summed, never named.
