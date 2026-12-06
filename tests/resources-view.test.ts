@@ -3,7 +3,7 @@
 // its gains).
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { fightStage, readDevFixture, resourcesView, stageFirstsLines, stageSpLines, type FightStage, type ResourceRecord } from "@efsim/logs";
+import { fightStage, readDevFixture, resourceRecord, resourcesView, stageFirstsLines, stageSpLines, type FightStage, type ResourceRecord } from "@efsim/logs";
 
 const data = loadGameData();
 const LAST_RITE = "chr_0026_lastrite";
@@ -33,6 +33,21 @@ describe("resourcesView", () => {
     const placements = [{ frame: 900, operator: LAST_RITE, keys: ["buff_common_originum_frozen"], at: 30120, own: false }];
     const out = resourcesView(data, [record("aaaa", [ult(300, 40, 40, true), ult(900, 90, 90)], { placements })]);
     expect(out).toMatch(/aaaa\s+30\.00 s .*: 90\.0 of 100, gained 90\.0 \(sp 90\.0\); placed from buff_common_originum_frozen at 30\.12 s \(not its own hits' keys: a misplaced cast\?\)$/m);
+  });
+
+  // Round 52 (the round-51-energy report point 2): a short ultimate's blocked energy, and a press before the log.
+  it("prints the energy a block kept out on a short ultimate's line, and a pre-fight press", () => {
+    const blocked = { ...ult(900, 90, 90), blocked: { sp: 12.5 } };
+    const preFight = [{ operator: LAST_RITE, skillId: `${LAST_RITE}_normal_skill`, start: -1267 }];
+    const out = resourcesView(data, [record("aaaa", [ult(300, 40, 40, true), blocked], { preFight })]);
+    expect(out).toMatch(/aaaa\s+30\.00 s .*: 90\.0 of 100, gained 90\.0 \(sp 90\.0\), blocked sp 12\.5$/m);
+    expect(out).toMatch(/^pre-fight press: aaaa .* normal_skill at -1\.27 s, SP and energy not kept/m);
+  });
+
+  it("keeps a fight's pre-fight press and each ultimate's blocked energy in its record (e30b: Xaihi's battle skill at −1.27 s)", () => {
+    const r = resourceRecord(data, "e30b", readDevFixture("e30b"));
+    expect(r.preFight?.map((c) => [c.skillId, c.start])).toEqual([["chr_0011_seraph_normal_skill", -1267]]);
+    for (const u of r.ultimates) expect(u.blocked).toBeDefined();
   });
 
   it("names an operator whose bar was full long before every later press", () => {

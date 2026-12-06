@@ -160,7 +160,8 @@ const EXPIRY_MARGIN_FRAMES = 6;
  * until then, the enemy, SP and energy stay `st`'s: the log shows none of them. So are the hits it launched before the
  * log and still on their way: the fight hadn't begun (a7a7a40c97ed: Liino's stance from about -2.2 s, its volley timer
  * from -0.7 s; the volley that tick launched, due at 0.1–0.4 s, isn't in the log, which has its first at 12.58 s, the
- * timer's next tick; a volley launches only while the squad is in a fight).
+ * timer's next tick; a volley launches only while the squad is in a fight). `zmdlogs resources` prints each as a
+ * "pre-fight press" line (ReplayRun.beforeLog; round 52: e30b's and 25db's first-ultimate shorts led here).
  */
 function withCastBeforeLog(ctx: TimelineContext, st: TimelineState, c: ReplayedCast): TimelineState {
   const n = -frameOf(c.start);
@@ -1234,6 +1235,8 @@ export interface ReplayRun extends ReplayRecord {
   readonly skipped: readonly SkippedCast[];
   /** Why a logged hit's pinned landing never landed, by its ref (landingWatch). */
   readonly dropped: ReadonlyMap<string, string>;
+  /** The casts made before the log began (withCastBeforeLog): their SP spend and team energy aren't kept. */
+  readonly beforeLog: readonly { readonly operator: string; readonly skillId: string; readonly start: number }[];
 }
 
 /**
@@ -1452,7 +1455,7 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
   if (prevStep) rec.step(st, stepWords(prevStep));
   const record = rec.finish(brokenAt);
   if (checkpoints.at(-1) !== st) checkpoints.push(st);
-  return { ...record, ctx, st, brokenAt, made, needs, steps, checkpoints, castErrors, flags, staggerHolds, staggerCuts, skipped, dropped: landings.dropped };
+  return { ...record, ctx, st, brokenAt, made, needs, steps, checkpoints, castErrors, flags, staggerHolds, staggerCuts, skipped, dropped: landings.dropped, beforeLog: list.filter((c) => c.beforeLog).map((c) => ({ operator: c.operator, skillId: c.skillId, start: c.start })) };
 }
 
 /** A logged cast the replay didn't make (BuffReplay.skipped): its frame and why (makeCast: a tick, the slot's variant, its energy, …). */
