@@ -170,6 +170,20 @@ unread: it is one aggregate by rule, and no development kind of the round explai
   without the debuff (Last Rite's Perfusion and the Endministrator's crystals engine-only at it): the one counter-case;
   7b54 (several targets) further with 0016's (damage 4.9 → 6.8%). Her 2495 ×1.325 stretch (−19.1%) stays round 31's
   item 3 and Tower 24's.
+- **Fixed (round 55): Arcane's battle-skill hit that makes the second Nature stack missed Tide Surge's Arts DMG**
+  (suit_burst01, abilityEvent 102: `beforeDamage`, as Pulser Labs', Hot Work's and Perlica's P3). Her bias spread
+  (`node scripts/probes/bias/operator-bias.ts --fights --operator Arcane` at 9f17737: 71 fights, mean −0.41%, median
+  −0.02%, sd 2.56, 6 beyond ±2%) is scatter but for one kind: outside 2495 (Tower 24, all kinds −17…−22%: the
+  stage item) her kinds pool within ±0.5% except the battle skill, −1.37%, from nine `assumed` hits in 00ae (7.42,
+  45.78, 79.05 s), c77c (9.78, 30.64, 49.94, 103.00 s) and af7c (4.28, 27.30 s), each logged ×1.13–1.17 of the replay,
+  which applied Tide Surge's buff at the hit after its damage. All nine plain with it. Left: bb80 18.23 s
+  (wpn_funnel_0016.will_burst at the boundary), 1cd1 34.06 s (wpn_funnel_0008.arts_taken), 92b4 3.19 s (Liino's
+  listing), 1d91 (+4.1%: Liino's Medicant layers, "1d91 (the coordinator's lead)"), 2ca3 +3.8% (one burst cluster,
+  the pause fixture). `node scripts/probes/kits/mismatch-causes.ts Arcane`: 227 mismatches, 1d91 63 and 2495 36 of
+  them; the "none" rows are runs of one fight each (1d91's strings, 2495's ×0.2 guard), no event off at one ratio in
+  several fights. Typhoeus (25 fights, median −0.04%, sd 1.17) and Kay (14, median −0.30%, sd 1.24): scatter (dbae's
+  Power Shot ×0.71 one fight, e2db several targets, 2ca3 the pause fixture; Kay's a1aa combo `assumed` and e2db's
+  burst), their mismatches Liino's Medicant listing layers and teammates' buffs.
 - **Avywenna (−1.51%, two fights): 9847's combo lances read Gilberta's Arts Susceptibility at 0.36, the replay's
   0.30** (round 45). `zmdlogs groups --operator Avywenna --runs`: her two largest runs are 9847's combo
   lance_back at 135.25–136.10 s (13 hits, ×1.043, 40% of her error) and 63.04–64.78 s (11, ×1.033, 32%); at 135.25 s
@@ -501,6 +515,28 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    not judged. One each, unexamined: Akekuri 458b 87.47 and f574 39.10 s, Alesh 8f32 1.30 and 27.73 s, Gilberta 9a80
    1.20 and d572 127.63 s, Rossi d572 128.00 s, Lifeng d4fb 33.00 s, Perlica 00ae 54.33 s, Snowshine 2fd9 60.33 s, Xaihi
    bb80 17.13 s.
+   **Round 55 (Typhoeus's three left, the journal entry "Round 55 … agent B"):** **Fixed: 9c6e 53.98 s** (placed
+   53.47 s), the count. Her 49.95 s plain shot landed on T4 (its first target, no Nature) and T3 (one stack): each
+   target's projectile hit makes its own consumption check in the data (floating_attack1_01_projhit creates
+   arrow_energy_buffer_2 on a consumption, its 0.2 s adding cooldown one Sign a shot), but a landing's stack gains read
+   its first target's consumption only. landing.ts gainsOnOthers adds a gain another target's consumption makes,
+   once per landing; the 5th shot's burst then adds the 8th Sign at 52.20 s and opens the window (52fe4f5). A
+   several-targets mechanism (a simulation has one target). Arcane's 47.73 s Nature burst wasn't refused: it gave her
+   5th Sign through talent_sign_team, and `gates --openers` listed only talent_sign_own's `by self` refusal of it;
+   a firing whose openCombo condition failed is now a TriggerRefusal `openCombo` ("fired on …, its openCombo
+   refused"). **00ae 54.97 s: a placement.** The logged press (53.47 s) is inside the window (to 53.57 s); the cast is
+   placed from its first arrow at 56.13 s, 0.96 s of world time after the event. Her combo events come 0.6–1.8 s of
+   world time before the placed start in 6 of 39 casts (`casts --event-lags --operator Typhoeus --verbose`: fc63 57.48
+   and 80.30, 9090 96.94, 123.11 and 146.57 s, 00ae 54.96 s), two of them shut presses. **Still possible:** a press
+   the game holds before its cast starts (an input buffer: the window judged at the press, the cast later); the
+   cause of the hold isn't in the replay (00ae: no action of hers runs from 50.93 s). **9c6e 26.13 s: still open.**
+   The press precedes the enemy's return (first hit 27.32 s, the combo's own arrow) after the 12.76–27.32 s away
+   stretch. Ruled out: a window paused while the enemy is away (over the development logs 86 unused windows ran out
+   inside an away stretch; 10 of them were followed by a press within their time left after the return, each with
+   a window open anyway: a scratch count over measure's kept gateWindows); the leaving-battle reset (passive_arrowrecover's
+   abilityEvent 150 / 6: Signs finished, then energy_enterfight's 4 created at once on re-entering, no Sign added at
+   8; her four Power Shots after the combo fit 8 Signs and 4 alike). Still possible: a stage event at the new wave
+   (Ardelia's press at the same ms is shut too, the several-targets assignment).
 6. **Windows opened and never used** (round 47: split by opener, `zmdlogs gates` names a source-less window's kit
    trigger, f2ef389 and b824f9a). A "window" there counts each refresh, so one long unused stretch counts several.
    Liino (`scratch` probe over her logs): her Cosmovoice windows, 0 used of about 35 (her ultimate's own forced
@@ -2881,6 +2917,11 @@ error per fight from the snapshots' `operator`/`share own` keys, the one-sided b
   two kit causes below), the battle skill's projectiles +69 (all but af7c's a stance pressed before the fight's
   first logged hit: 1cd1, 8bca, 9847, 9c6e, 9d9b, c6d8), log-only beats −55 and volleys −28 (twins of the
   replay's: the song's and the timer's clocks), first beats +13, finales +11.
+  Round 55 (8bca, her largest one-sided share, 3.8 points): `zmdlogs totals 8bca --whiffs --operator Liino` gives 15
+  replay-only rows, 1 landed (her 2.23 s stance projectile, its buff listed), 14 undecided (+1.22% of the fight):
+  Cosmovoice beats with no cast at 68.30–78.87 s (Typhoeus controlled: the reach, engine assumption follower-reach
+  for simulations) and her pre-fight stance's projectiles and first volley (the opening). Log artefacts, no kit hit
+  the game doesn't make: nothing changed.
 - **Fixed (docs/journal/2026-12-02-03-round-31-liino-s-own-damage-error-ranked-her-finale-inside.md):** af7c 49.16 s,
   a Vocalist beat logged with her ultimate at its stop's end, made as a battle-skill press (af7c +22.7%, about 20 of
   it); the finale after the replay's Cosmovoice had ended (2de9, 9090, 9c6e, 2ca3: ×1.37–1.66 low; the stance is
