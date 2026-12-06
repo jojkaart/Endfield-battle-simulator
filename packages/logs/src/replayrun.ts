@@ -486,9 +486,14 @@ const NO_ENEMY_NEEDED = false as boolean;
  * one's until 65.49 s; its empowered extra hit (frame 104) found no enemy, but its FinishBuffAction used Melting Flame
  * up (the 82.04 s Scorching Heart restart); ended at its last logged tick, the replay kept 4 Melting Flame for 25 s.
  * `no-enemy`: only the tails no enemy was there for at their first landing (tailCuts' no-enemy cut). `none`: every
- * tail ends its cast (until round 55; the no-enemy one the frame before its first landing, round 32).
+ * tail ends its cast (the no-enemy one the frame before its first landing, round 32).
+ * Measured in round 55 (with the JUMPDROP rule by schedule.ts skippedBy, without which 1a77's extra hit is never on the
+ * cast's path; docs/tried/2026-12-06-tail-whiff-cast-bound.diff): `cast-bound` development plain 87.3 → 87.4% (1a77
+ * plain 305 → 316, damage −0.7 → 0.0%; Laevatain's bias there gone), hold-outs plain 76.1 → 75.3%, mean |damage error|
+ * 2.5 → 2.4%, mean |bias| 2.06 → 2.17%; `no-enemy` the same hold-outs and no development log moved: the hold-outs'
+ * loss is the no-enemy tails' playing on. Held back: `none`.
  */
-const TAIL_WHIFF = "cast-bound" as "none" | "no-enemy" | "cast-bound";
+const TAIL_WHIFF = "none" as "none" | "no-enemy" | "cast-bound";
 
 /**
  * A cast with an unlogged tail that tailCuts kept whole, and the guard that kept it (round 18, the replay-only report
