@@ -575,8 +575,9 @@ ultimate isn't a gain the kits miss).
   Wulfgard 1.18 (efficiency 1.59: Qingbo gloves and armour, Redeemer Seal), Xaihi 1.19, Last Rite 1.17, Zhuang
   Fangyi 1.13 (her strike hits alone give the 240), Tangtang 1.10.
 - **Ruled out (round 51):** the later shorts by a mechanism of the energy: each is a placement or a Twilight length
-  (below). **Not adopted:** natural SP spent before returned SP (casting.ts; no data decides the order): a 10-log
-  sample's first shorts 13 by 104 → 9 by 73, later ones unchanged (docs/tried/2026-12-06-natural-sp-first.diff).
+  (below), but 9090's and 9847's ~1-energy ones. **Not adopted:** natural SP spent before returned SP (casting.ts; no
+  data decides the order): no verdict moved, energy short development 6 casts / 225 → 4 / 220 (those two paid),
+  hold-outs 5 / 250 → 5 / 245, earlier +1 (04d4, 2 energy) (docs/tried/2026-12-06-natural-sp-first.diff).
 
 **Still possible** (the later ultimates still short, by size):
 - **f00d's Laevatain at 115.43 s** (189 of 300): the replay's Twilight runs to 89.10 s (show_weapon, the energy

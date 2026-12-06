@@ -1,0 +1,33 @@
+natural sp first (2026-12-06): a cast spends the team's natural SP before its returned SP (round 51, energy).
+
+Base: c77fb535bb2ebcb4b20591c9cfff1d569db98aa1
+
+What it does: casting.ts castSkill takes the cost from the natural part of the team's SP first (spAt − spReturned),
+so more of each spend gives team ultimate energy (0.065 per natural SP); the engine spends returned SP first.
+
+Measured (variant over eeba3bd, `npm run measure -- --variant-edits`): no log's verdicts moved in any group; energy
+short development 5 logs / 6 casts / 225 → 3 / 4 / 220 (9090's and 9847's ~1-energy shorts paid, fc63 16 → 13),
+hold-outs 2 / 5 / 250 → 2 / 5 / 245, earlier 0 → 1 / 1 / 2 (04d4); SP short unchanged. A 10-log sample's first
+ultimates short 13 by 104 → 9 by 73.
+
+Why dropped: no game data decides the order (ObtainCostAction atbGainMethod says only which kind a grant is), the
+gain is a few energy at presses already within 2% of their cost, and an earlier log gets a short of its own. What
+would make it work: a log where a returned-SP grant (atbGainMethod 1) comes just before a battle skill and a teammate's
+ultimate after it is affordable only one way; or the game's ultimate bar watched at such a cast.
+
+diff --git a/packages/engine/src/timeline/casting.ts b/packages/engine/src/timeline/casting.ts
+--- a/packages/engine/src/timeline/casting.ts
++++ b/packages/engine/src/timeline/casting.ts
+@@ -324,9 +324,9 @@ export function castSkill(ctx: TimelineContext, advanced: TimelineState, operato
+     const spSource = ownGain > 0 ? atb.sourceType : FINISHER_SP_SOURCE_TYPE;
+     pending[pending.indexOf(first)] = { ...first, sp: spGain, spKind, ...(spSource !== undefined ? { spSource } : {}) };
+   }
+-  // Returned SP is spent first; only the natural part gives the team ultimate energy.
+-  const natural = Math.max(0, costs.spCost - s.spReturned);
+-  let next: TimelineState = { ...s, spReturned: Math.max(0, s.spReturned - costs.spCost) };
++  // Natural SP is spent first (a probe, round 51); only the natural part gives the team ultimate energy.
++  const natural = Math.min(costs.spCost, Math.max(0, spAt(s, frame) - s.spReturned));
++  let next: TimelineState = { ...s, spReturned: Math.max(0, s.spReturned - (costs.spCost - natural)) };
+   if (natural > 0) {
+     // A cast beside the current action plays no timeline (the game runs its switchToBuffConfig buff instead, which
+     // creates buff_common_obtain_ultimate_sp as it starts: Last Rite's _inattack), so its team energy comes at the cast.
