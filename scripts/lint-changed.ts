@@ -19,7 +19,9 @@
 // scripts/accuracy.ts, measure.ts or identity.ts runs tests/holdout-blindness.test.ts, a line added under packages/
 // that reads `.exact` runs tests/landing-value-readers.test.ts (an `adding` check: the diff's added lines), and a change
 // to scripts/measure-worker.ts runs tests/answer-cache.test.ts's WORKER_BLOB check (WORKER_FILES since round 46) (each had failed only a related run
-// or premerge, 20 to 36 minutes on).
+// or premerge, 20 to 36 minutes on). Round 54 (the round-52-tools report point 1): the changed project files and the
+// files importing them directly are typechecked (typecheck-scratch.ts typeErrors; vitest strips types), where no check
+// runs the whole `tsc`.
 //
 // Usage: npm run lint:changed [-- <base-ref>]      (exit code: ESLint's, else the registry tests'; 0 when nothing changed)
 
@@ -28,6 +30,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { kitApplierReport } from "./kit-appliers.ts";
+import { importersOf, projectConfig, typeErrors } from "./typecheck-scratch.ts";
 import { FAMILY_DIRS } from "./lead-files.ts";
 import { printHelp } from "./usage.ts";
 
@@ -187,8 +190,34 @@ function main(argv: string[]): number {
     process.stdout.write(`lint:changed: ${checks.some((c) => c.typecheck) ? "a faked record's home" : "a probe"} changed: npx tsc --noEmit (about 15 s)\n`);
     const r = spawnSync("npx", ["tsc", "--noEmit"], { cwd: ROOT, stdio: "inherit" });
     if (r.status !== 0 && status === 0) status = r.status ?? 1;
+  } else {
+    // Round 54 (the round-52-tools report point 1): vitest strips types, so a test file's type error passed it and
+    // this check, and only premerge's typecheck found it. The changed files and the project files importing them.
+    const s = typecheckChanged(changedFiles(argv[0] ?? "main"));
+    if (s !== 0 && status === 0) status = s;
   }
   return status;
+}
+
+/** The changed files tsconfig.json's include covers (scratch/, data/, reference/ left out), repository-relative. */
+export function typecheckTargets(changed: readonly string[], project: ReadonlySet<string>): string[] {
+  return changed.filter((f) => /\.ts$/.test(f) && project.has(resolve(ROOT, f)));
+}
+
+/** Typechecks the changed project files and their direct importers (typecheck-scratch.ts typeErrors); its exit status. */
+function typecheckChanged(changed: readonly string[]): number {
+  const config = projectConfig(ROOT);
+  const project = new Set(config.fileNames.map((f) => resolve(f)));
+  const own = typecheckTargets(changed, project);
+  if (!own.length) return 0;
+  const importers = importersOf(own.map((f) => resolve(ROOT, f)), [...project]);
+  const files = [...own.map((f) => resolve(ROOT, f)), ...importers];
+  process.stdout.write(`lint:changed: typecheck of ${own.length} changed file(s) and ${importers.length} importing them\n`);
+  const got = typeErrors(files, ROOT);
+  if (!got.count) return 0;
+  process.stdout.write(got.text);
+  process.stdout.write(`lint:changed: ${got.count} type error(s) (vitest strips types: premerge's typecheck would fail)\n`);
+  return 1;
 }
 
 function lintMain(argv: string[]): number {
