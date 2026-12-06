@@ -16,7 +16,7 @@ Done (base fe7c1b7):
   `combo-window-cooldown=shut`: 127 against 74, shut presses 108 → 170. With a refresh keeping the icon's place
   (`--first`): 292 against 172, so a refresh moves the icon. Second presses without a new trigger exist (20 outside
   Rossi's sequences): a used icon comes back at its combo's cooldown end.
-- Engine assumption `combo-queue` (assumptions.ts, docs/design/assumptions.md, in-game test 125): `free` (default,
+- Engine assumption `combo-queue` (assumptions.ts, docs/design/assumptions.md, in-game test 126): `free` (default,
   the engine until now), `queue` (oldest first), `stack` (newest first). timeline/timing.ts `queueFrame` (an icon's
   place), `iconQueue` (the icons up at a frame), `windowsAhead` (the other operators' icons that come first);
   gatesFrom waits a windowed combo until those windows shut. An operator's own windows don't queue; a tie is no order.
@@ -37,7 +37,7 @@ Done (base fe7c1b7):
   behind an older icon until her hover has ended).
 
 Decisions: the default stays `free`. The owner's order is contradicted by 236 presses, and newest-first fits better
-but not cleanly, so test 125 decides; then the default, the examples (`repair`) and the team pages follow.
+but not cleanly, so test 126 decides; then the default, the examples (`repair`) and the team pages follow.
 
 Measures: `npm run measure -- --base fe7c1b7` no verdict moved (scoreboard unchanged: development |error| 0.9%,
 holdout 3.5%); `npm run smoke` passed.

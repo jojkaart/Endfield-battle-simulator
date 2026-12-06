@@ -10,7 +10,7 @@ import {
 import { TARGET_SIDE_ZONES, type LogFixture } from "./zmdlogs.ts";
 import { loggedNames } from "./enginecheck.ts";
 import { worldMs, type Placement, type TimeStop } from "./logcasts.ts";
-import { gapsWithin, pausedBound, HOLD_BOUND_TOL_MS, notAClock, notAClockWords, refreshedIn, RUN_START_MS, type ClockWhy, type Gap, type HoldBound, type StatusInstance } from "./holds.ts";
+import { gapsWithin, pausedBound, HOLD_BOUND_TOL_MS, notAClock, notAClockWords, refreshedIn, RUN_START_MS, sharedTimerClock, type ClockWhy, type Gap, type HoldBound, type StatusInstance } from "./holds.ts";
 import { type ReplayedCast, frameOf } from "./castassembly.ts";
 import type { RunVersion } from "./fixturedata.ts";
 
@@ -267,7 +267,8 @@ export interface LoggedLaneEnd {
  */
 export interface LoggedLaneEnds {
   readonly runs: ReadonlyMap<string, readonly LoggedLaneEnd[]>;
-  readonly hits: readonly { readonly t: number; readonly operator: string; readonly listed: ReadonlySet<string> }[];
+  /** `listed`: `buff|source`; `listedRuns`: `buff|source|since`, one run's (a run whose successor starts as it ends isn't listed by it). */
+  readonly hits: readonly { readonly t: number; readonly operator: string; readonly listed: ReadonlySet<string>; readonly listedRuns: ReadonlySet<string> }[];
   /** Each instance's end by the log once decided (loggedEndOf; null: the log doesn't decide it), by `owner|id|appliedAt`. */
   readonly decided: Map<string, { readonly end: number } | null>;
   /** Why loggedEndOf decided so, by the same key (`zmdlogs holds --why`: the log-end side of an instance's verdict). */
@@ -277,7 +278,15 @@ export interface LoggedLaneEnds {
 /** The log's runs of its listed buffs and what each hit lists (LoggedLaneEnds), nothing decided yet. */
 export function loggedLaneEnds(fx: Pick<LogFixture, "hits">): LoggedLaneEnds {
   const runs = new Map<string, { buff: string; source: string; since: number; holder: string; lastListed: number }>();
-  const hits = [...fx.hits].sort((a, b) => a.t - b.t).map((h) => ({ t: h.t, operator: h.operator, listed: new Set([...h.effects, ...h.boundaryEffects].flatMap((e) => (e.source === undefined ? [] : [`${e.buff}|${e.source}`]))) }));
+  const hits = [...fx.hits].sort((a, b) => a.t - b.t).map((h) => {
+    const effects = [...h.effects, ...h.boundaryEffects];
+    return {
+      t: h.t,
+      operator: h.operator,
+      listed: new Set(effects.flatMap((e) => (e.source === undefined ? [] : [`${e.buff}|${e.source}`]))),
+      listedRuns: new Set(effects.flatMap((e) => (e.source === undefined || e.since === undefined ? [] : [`${e.buff}|${e.source}|${e.since}`]))),
+    };
+  });
   for (const h of fx.hits) {
     // A boundary effect at the lane's start says nothing of its end; one at its end is the end itself.
     for (const e of [...h.effects, ...h.boundaryEffects.filter((x) => x.since !== h.t)]) {
@@ -536,6 +545,14 @@ export function runBounds(at: RunVersion, kitInstances: ReadonlyMap<string, read
   return out;
 }
 
+/**
+ * The log's run a shared-timer buff's layer applied at `S` (ms) joined: on its holder, listed across the application
+ * (from at most RUN_START_MS after it: the run's start is its first layer's, which the refreshes keep), the latest such.
+ */
+function runAcross(runs: readonly LoggedLaneEnd[], holder: (h: string) => boolean, S: number): LoggedLaneEnd | undefined {
+  return runs.filter((r) => holder(r.holder) && r.since <= S + RUN_START_MS && r.lastListed >= S - RUN_START_MS).sort((a, b) => b.since - a.since)[0];
+}
+
 /** How far apart (ms) the ends of two overlapping runs must be to show them as two instances (runApart). */
 const APART_MS = 1000;
 
@@ -588,23 +605,66 @@ function nearestRun(r: LoggedLaneEnd, S: number, runs: readonly LoggedLaneEnd[])
 export function heldToLoggedEnds(at: RunVersion, st: TimelineState, frame: number, ends: LoggedLaneEnds, defs: ReadonlyMap<string, KitBuff>): TimelineState {
   if (ends.runs.size === 0) return st;
   let changed = false;
-  const buffs = st.buffs.map((b) => {
+  const synced = syncSharedTimers(st);
+  if (synced !== st) changed = true;
+  const buffs = synced.buffs.map((b) => {
     if (b.cast !== undefined || b.pinned || !Number.isFinite(b.expiresAt) || b.expiresAt <= st.frame || b.expiresAt > frame) return b;
-    const kept = loggedEndOf(at, b, ends, defs);
+    const kept = loggedEndOf(at, b, ends, defs, b.sharedTimer && b.maxLayers !== undefined ? newestLayer(synced.buffs, b) : b.appliedAt);
     if (kept === null || kept.end <= b.expiresAt) return b;
     changed = true;
     // Pinned: the log's end already holds every stop up to it, which the replay's later stops mustn't hold again.
     return { ...b, expiresAt: kept.end, pinned: true as const };
   });
-  return changed ? { ...st, buffs } : st;
+  return changed ? { ...synced, buffs } : st;
+}
+
+/** The layers of `b`'s stack group (one owner, buff and recipient set: buffs.ts withBuff's), `b` among them. */
+function sameStack(buffs: readonly ActiveBuff[], b: ActiveBuff): ActiveBuff[] {
+  const who = (x: ActiveBuff) => (x.recipients ? x.recipients.join(",") : "");
+  return buffs.filter((x) => x.id === b.id && x.owner === b.owner && x.cast === undefined && who(x) === who(b));
+}
+
+/** The application frame of the newest layer of `b`'s stack group: a shared timer runs from it. */
+function newestLayer(buffs: readonly ActiveBuff[], b: ActiveBuff): number {
+  return Math.max(...sameStack(buffs, b).map((x) => x.appliedAt));
+}
+
+/**
+ * The state with each shared-timer stack (KitBuff.sharedTimer) whose layers the log's end pinned (sharedTimerEnd) and
+ * whose newest layer came after that, back on one timer: the new layer refreshed it (buffs.ts withBuff gives every layer
+ * its end), so every layer ends with it and the replay's later stops hold them again (pinned, the older ones would keep
+ * the end the refresh gave them while the new one moves on).
+ */
+function syncSharedTimers(st: TimelineState): TimelineState {
+  let changed = false;
+  const done = new Set<ActiveBuff>();
+  const moved = new Map<ActiveBuff, ActiveBuff>();
+  for (const b of st.buffs) {
+    if (!b.pinned || !b.sharedTimer || b.maxLayers === undefined || b.cast !== undefined || done.has(b)) continue;
+    const group = sameStack(st.buffs, b);
+    for (const x of group) done.add(x);
+    const newest = group.reduce((m, x) => (x.appliedAt > m.appliedAt ? x : m));
+    if (newest.pinned) continue;
+    for (const x of group) {
+      if (x === newest || (!x.pinned && x.expiresAt === newest.expiresAt)) continue;
+      const { pinned: _pinned, ...rest } = x;
+      moved.set(x, { ...rest, expiresAt: newest.expiresAt });
+      changed = true;
+    }
+  }
+  return changed ? { ...st, buffs: st.buffs.map((x) => moved.get(x) ?? x) } : st;
 }
 
 /**
  * The frame an instance ends at by the log (heldToLoggedEnds), or null where the log doesn't decide it; fixed per
- * instance at its own first expiry (LoggedLaneEnds.decided), so the steps that keep it don't move it.
+ * instance at its own first expiry (LoggedLaneEnds.decided), so the steps that keep it don't move it. A layer of a
+ * shared timer (holds.ts sharedTimerClock) is decided for its whole stack at once, by the timer's newest layer (`newest`,
+ * its application frame): sharedTimerEnd.
  */
-function loggedEndOf(at: RunVersion, b: ActiveBuff, ends: LoggedLaneEnds, defs: ReadonlyMap<string, KitBuff>): { readonly end: number } | null {
-  const key = `${b.owner}|${b.id}|${b.appliedAt}`;
+function loggedEndOf(at: RunVersion, b: ActiveBuff, ends: LoggedLaneEnds, defs: ReadonlyMap<string, KitBuff>, newest: number): { readonly end: number } | null {
+  const def = defs.get(`${b.owner}:${b.id}`);
+  const shared = def !== undefined && b.maxLayers !== undefined && b.every === undefined && b.maxInstances === undefined && sharedTimerClock(def);
+  const key = `${b.owner}|${b.id}|${shared ? newest : b.appliedAt}`;
   const known = ends.decided.get(key);
   if (known !== undefined) return known;
   const decide = (end: number | null, why: string) => {
@@ -615,8 +675,8 @@ function loggedEndOf(at: RunVersion, b: ActiveBuff, ends: LoggedLaneEnds, defs: 
   };
   if (b.every !== undefined) return decide(null, "not taken: a ticking buff (its end is its ticks')");
   if (b.maxInstances !== undefined) return decide(null, "not taken: an instance buff (KitBuff.instances, or stackingType 1: the log may merge its instances)");
-  const def = defs.get(`${b.owner}:${b.id}`);
   if (!def) return decide(null, "not taken: no kit buff of that id");
+  if (shared) return decide(...sharedTimerEnd(at, b, def, ends, newest));
   const skip = notAClock(at, def);
   if (skip !== null) return decide(null, `not taken: the kit buff has ${notAClockWords(at, def, skip)}`);
   // The run began with this instance (within RUN_START_MS of its application), not a later one the replay missed.
@@ -643,4 +703,36 @@ function loggedEndOf(at: RunVersion, b: ActiveBuff, ends: LoggedLaneEnds, defs: 
   return end - b.expiresAt > HIDDEN_HOLD_SHARE * (b.expiresAt - b.appliedAt)
     ? decide(null, `not taken: the log's end ${sec(end)} s is past HIDDEN_HOLD_SHARE of its life`)
     : decide(end, `kept to the log's end, ${sec(end)} s (its expiry ${sec(b.expiresAt)} s)`);
+}
+
+/**
+ * A shared-timer stack's end by the log (loggedEndOf), from its timer's expiry (`b`'s) and newest layer (`newest`):
+ * the log's run its newest layer joined (runAcross; not refreshed), listed past the expiry on a holder it reaches, keeps
+ * every layer on to its last listing before the first such hit without that run, but not past HIDDEN_HOLD_SHARE of the
+ * timer's life from the newest layer (the run's start is its first layer's; past the share the listing goes on through
+ * the game's later layers, which the replay's own refresh takes over: syncSharedTimers). d4fb69b036fe's Slashing Edge
+ * from 9.37 s, out at 19.37 s in the replay, listed on Chen Qianyu's battle skill at 19.46 s, whose hit reads its two
+ * layers before it adds a third.
+ */
+function sharedTimerEnd(at: RunVersion, b: ActiveBuff, def: KitBuff, ends: LoggedLaneEnds, newest: number): [number | null, string] {
+  const [applied, until] = [msOfFrame(newest), msOfFrame(b.expiresAt)];
+  const cap = until + HIDDEN_HOLD_SHARE * (until - applied);
+  const holds = (holder: string) => (def.target === "enemy" ? holder === "enemy" : holder !== "enemy" && reaches(b, holder));
+  const onHolder = (h: { readonly operator: string }) => def.target === "enemy" || holds(h.operator);
+  const lasts: number[] = [];
+  let capped = false;
+  for (const g of loggedNames(at, def)) {
+    const r = runAcross(ends.runs.get(`${g}|${b.owner}`) ?? [], holds, applied);
+    if (!r || r.refreshed || r.since >= until || r.lastListed <= until) continue;
+    const key = `${g}|${b.owner}|${r.since}`;
+    const off = ends.hits.find((h) => h.t > until && onHolder(h) && !h.listedRuns.has(key));
+    const listing = ends.hits.filter((h) => h.t > until && (off === undefined || h.t < off.t) && onHolder(h) && h.listedRuns.has(key));
+    const last = listing.filter((h) => h.t <= cap).at(-1);
+    if (listing.length && last !== listing.at(-1)) capped = true;
+    if (last) lasts.push(last.t);
+  }
+  const sec = (f: number) => (msOfFrame(f) / 1000).toFixed(2);
+  if (lasts.length === 0) return [null, "not taken: no run its newest layer joined (not refreshed) listed past its timer's expiry before a hit of its holder without it, within HIDDEN_HOLD_SHARE of the timer's life"];
+  const end = frameOf(Math.max(...lasts)) + 1;
+  return [end, `kept to the log's listing, ${sec(end)} s (its timer's expiry ${sec(b.expiresAt)} s, its newest layer ${sec(newest)} s: layers on one shared timer${capped ? "; listed on past HIDDEN_HOLD_SHARE of its life" : ""})`];
 }

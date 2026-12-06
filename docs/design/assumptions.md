@@ -295,7 +295,16 @@ that runs later (holdinputs.ts heldToLoggedEnds). Simulations place dodges thems
   the perfect dodge's slow-down doesn't hold, nor the operators' own timing, which is the log's), then `log` on top;
   measured against log 2026-11-23: development plain 59.9 → 62.6%, mismatch 16.4 → 15.6%, hold-outs 69.6 → 69.9%
 - `log`: (HIDDEN_HOLD_SHARE); measured against none 2026-11-22: all but the hold-outs plain 55.7 → 57.5%, mean |damage
-  error| 8.3 → 8.1%; the hold-outs unchanged
+  error| 8.3 → 8.1%; the hold-outs unchanged. A layered buff on one shared timer (KitBuff.sharedTimer, BuffData
+  stackingType 8 / 10: holds.ts sharedTimerClock) is decided for its whole stack by its newest layer
+  (holdinputs.ts sharedTimerEnd, syncSharedTimers: the log lists it as one run from its first layer, its start kept
+  through the refreshes, so a run listed past the replay's expiry is the timer still on, and a later layer puts the
+  pinned older ones back on its timer); round 51, d4fb69b036fe's Slashing Edge out at 19.37 and 96.27 s in the
+  replay, listed through Chen Qianyu's battle skill at 19.46 s and combo at 97.05 s, whose hits read its two layers
+  (tests/shared-timer-ends.test.ts). Measured 2026-12-06 against fe7c1b7: development 8 logs better, none worse, 2
+  mixed (per-hit error closer in both), d4fb plain 883 → 899 and mismatch 10 → 2, a9d7 395 → 399; the hold-outs one
+  mixed (plain +8, fallback −9, per-hit error closer). The same timer's episodes as hold bounds were dropped
+  (docs/tried/2026-12-06-shared-timer-bounds.diff)
 
 ## stagger-holds
 
@@ -805,10 +814,10 @@ trigger inside the cooldown) the counts are 127 older (79 of them pressed later,
 170 shut presses against 108. With each icon's place its stretch's first opening instead (a refresh keeping its
 place, `--first`): 292 older against 172 newer, both worse, so a refresh moves the icon. The second presses from a
 window a press ran in (Kay's Tower 25 fights 8, Wulfgard across a cooldown reset 6, Arclight 2, one each Si, Liino, Camille, Arcane; Rossi's sequences 40) need no new
-trigger: a used icon comes back when the combo is ready, as queueFrame reads it. In-game test 125 asks which icon one
+trigger: a used icon comes back when the combo is ready, as queueFrame reads it. In-game test 126 asks which icon one
 press fires.
 
-- `free`: the engine until round 51, and the default until test 125 answers: the logs contradict `queue`.
+- `free`: the engine until round 51, and the default until test 126 answers: the logs contradict `queue`.
 - `queue`: the owner's description. The development logs have 236 presses it forbids (127 under `shut`). The team
   pages' rules runs (32 seeds from 1001 at bcaf4da, team-ab's runs under each reading: the table in the round's journal
   entry): Typhoeus-Arcane-Liino-Perlica −1.33% full energy, −1.53% from zero (sd 2,106 / 1,769: about 2 standard

@@ -366,7 +366,7 @@ When an operator may act again after casting a skill (engine
   first) a combo whose press would fire another icon first waits in
   gatesFrom until those icons are pressed or run out (a tie, two icons of
   one frame, is no order). The default `free` lets any open combo start
-  (in-game test 125 decides). The log replay places presses from the log
+  (in-game test 126 decides). The log replay places presses from the log
   (replayCast), so the reading moves no replay; `zmdlogs gates` (its
   order lines, GateRow.icons) and `replay --windows` name the icons up at
   each logged press.

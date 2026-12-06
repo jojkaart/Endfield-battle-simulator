@@ -304,9 +304,21 @@ mean |bias| 2.06%, 21 beyond ±2%.
   the hold and status modules, not a kit): `zmdlogs ramp 9847` lists 20 hits at 65.31–74.56 s one step below the
   replay's (hold asked 0.03–0.30 … 1.0–1.3 s, placed 0.00: the bounds conflict, "!"), and every hit at 80.40–81.92 s
   needs the full 40.18 shred the replay's Corrosion had before it ran out (Avywenna's attacks ×1.40, Perlica's
-  ×0.975 stretch at 63–74.5 s is the same step: needed shred = the replay's − 2.81, one tick). **Still possible:**
-  the 0.3–1.3 s hold the ramp asks in 60.77–74.56 s and ≥ 1.1 s by 81.92 s (a stop the placement lacks, or the
-  ramp bounds' conflict rule dropping them).
+  ×0.975 stretch at 63–74.5 s is the same step: needed shred = the replay's − 2.81, one tick). Round 51 (the journal
+  entry docs/journal/2026-12-06-01-round-51-holds-a-shared-timer-s-layers-kept-to-the-log-9847.md): every bound
+  asking there lies inside the Stagger 58.46–83.17 s — the ramp's, Gilberta's field run (vulnerable_spell from 60.77
+  s, 0.54 s), Avywenna's vuln_pulse and weapon runs — and is dropped against the holds' flatness in a Stagger
+  (`stagger-holds` `none`), so `holds --dropped` names no conflicting bound; under `combos-full` only the 74.56 s step
+  is kept (no combo stop in 60.77–73.73 s). The 126.10 s Corrosion's further 0.23 s (141.87–143.10 s) is inside the
+  second Stagger (135.25 s on) too; the 126.09 s Vulnerable expiry is outside both, but no lane bounds it (Vulnerable
+  isn't listed: only Gilberta's field rate shows the count). **Ruled out:** the conflict rule (the bounds are
+  dropped by the Stagger's flatness, not each other); one hold for the step, the late end and the Vulnerable expiry
+  (two Staggers and a stretch outside them). **Still possible:** a hold inside a Stagger that isn't a combo's: the
+  0.30 s asked at 64.75 s and 135.25 s matches Avywenna's EX-lance recall dilation
+  (chr_0012_avywen_ultimate_skill_lance_back, TimeDilationAction 0.4 s on its target and source, layer 1,
+  interrupt_weakness: about 0.30 s), but `freeze-ramp` `statuses` keeps enemy-clock holds off Corrosion, round 35
+  ruled a layer-1 dilation that isn't a control holds no clock, and the loader reads no SkillData dilation (in-game
+  test, docs/in-game-tests.md).
 - **Ardelia (144 of 1470; 1d91 117, 79cc 17; bias median +0.23%).** 1d91 is "1d91's Ardelia" (Liino's heal reach:
   her Medicant layers come slower, attack 3 ×0.914, attack 1 ×0.873). 79cc's 17 read ×0.987 on every event: Arcane's
   WILL layers listed at other values there (one fight). 9c6e's combo bomb ×0.528 is one hit. **Ruled out:** a kit
@@ -319,11 +331,13 @@ mean |bias| 2.06%, 21 beyond ±2%.
   / 4bfc / d774: 4–15 each, scattered events. **Ruled out:** a Sunderblade count or ult-range value of the kit
   (normal_skill_ult_abilityrange ×1.012 in 2de9, ×0.980 in 4d60: opposite signs). **Still possible:** the strike
   placement in 2de9 and 9d9b (placement, not hers).
-- **Chen Qianyu (38 of 836; f574 21, several targets).** d4fb's 8 need exactly +0.160 ATK% (two Slashing Edge layers)
-  at 19.46–26.99 s and 97.05–100.34 s: the replay ends the layers at 19.37 and 96.27 s, the game a few tenths later;
-  the same hidden-hold case as a9d7's 169.40 s (the placement's clocks skip a layered buff: "not a clock: the kit buff
-  has maxStacks"; the holds modules). a9d7's and c4f3's Lift ×1.18 / ×1.02 reads like its applying hit. **Ruled
-  out:** her Slashing Edge value (whole layers fit). **Still possible:** layered kit buffs as hold clocks.
+- **Fixed (round 51): Chen Qianyu's Slashing Edge layers ending early** (d4fb 19.46–26.99 s and 97.05–100.34 s,
+  a9d7 169.40 s): a shared timer's stack kept to the log's listing by its newest layer (holdinputs.ts
+  sharedTimerEnd) — the journal entry
+  (docs/journal/2026-12-06-01-round-51-holds-a-shared-timer-s-layers-kept-to-the-log-9847.md). Left: f574's 21
+  (several targets), a9d7's and c4f3's Lift ×1.18 / ×1.02 (reads like its applying hit). **Still possible:** the
+  same timer's episodes as hold bounds placed only on its holder's own stops (the plain bounds were dropped:
+  docs/tried/2026-12-06-shared-timer-bounds.diff).
 - **Perlica (56 of 1385, 14 fights, none above 19; bias −0.29%).** 9847 19: the Corrosion step above. c703: all
   five Electrification reactions (pulse_cryst) read ×0.776 at 3 and 4 stacks alike (fallback or mismatch; her Arts
   Intensity 0 there), e82d's one within +0.8%: c703's or Tower 24's ("The 1.7 log refresh"'s c703 item; no other fight's is off), not the reaction formula. Her
@@ -496,7 +510,7 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    trigger inside the cooldown, `combo-window-cooldown` `shut`: 127 older against 74 newer, but shut presses 108 →
    170; Liino's often unused windows, item 6); an order among icons of one frame (254 presses met only ties: a
    Final Strike opening two combos) not looked at. The default stays `free` until
-   [test 125](in-game-tests.md#test-125); the readings' cost to the team pages' teams is in the round's journal entry.
+   [test 126](in-game-tests.md#test-126); the readings' cost to the team pages' teams is in the round's journal entry.
 
 The simulation's own gaps (the README's opening shield) were not looked into; the owner's team's examples still
 play (`npm run smoke`).

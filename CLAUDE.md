@@ -188,7 +188,16 @@ unchanged). A new placement record field (views.ts CastsRecord) is a
 `CASTS_RECORD_ADDED` line; cli-ab compares only the fields both refs have.
 heldStart walks back through every stop; the timeline's own-stop rule
 (clock.ts slowDown `ownStop`) is heldStart's `own`, which no caller
-passes (tests/placement-cases.test.ts "the own-stop rule" pins both). In a fight read per target, a kill gap
+passes (tests/placement-cases.test.ts "the own-stop rule" pins both). A
+layered kit buff on one shared timer (KitBuff.sharedTimer: holds.ts
+sharedTimerClock) is no clock layer by layer: the log check decides its
+whole stack by its newest layer against the log's one run (holdinputs.ts
+sharedTimerEnd, hidden-holds `log`; round 51: d4fb's Slashing Edge); its
+episodes as hold bounds were dropped
+(docs/tried/2026-12-06-shared-timer-bounds.diff). A hold bound inside
+the log's Stagger with no conflicting bound in `zmdlogs holds --dropped`
+was dropped by `stagger-holds`' flatness, not by another clock (round
+51: 9847's ramp). In a fight read per target, a kill gap
 a target of the assignment spans is kept (targets.ts
 `gapsWithTargetsLeft`): the replay's shots there land and the totals
 leave them out (round 39, 9c6e). There a hit's per-target facts are

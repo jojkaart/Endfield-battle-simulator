@@ -3498,6 +3498,19 @@ below, so they can't tell a full start from a gain the replay misses (other stag
 
 **Answered (the owner, 2026-12-05):** "Typhoeus is the DPS for the main team I currently play, so I can say that her
 combo never comes up unless something happens that'd trigger an extra sign, even if she was already at full signs."
+
+### <a id="test-125"></a>125. Avywenna's lances flying back: does the enemy freeze for a moment? (ready, if you have Avywenna; lower priority: about 0.3 s per recall, one operator)
+
+**Why:** the data gives the recall of her empowered lances (the ultimate's lance-back hit) a hit-stop of about 0.3 s
+on the enemy and on herself (a TimeDilationAction of 0.4 s on a slowing curve). In 9847 the enemy's Corrosion runs
+about 0.3 s late right after two such recalls (64.75 s and 135.25 s), inside a Stagger, where the logs can't tell a
+hit-stop from anything else that holds the enemy's timers. The engine models no hit-stop there (a hit-stop that
+isn't a control was ruled to hold no timer, round 35), so the screen decides whether there is one to read at all.
+**How:** cast her ultimate on a training dummy, let the empowered lances land, then recall them (her battle skill
+while they are out) and watch the dummy and Avywenna as the lances return: a short freeze or slow-down of both, as
+on a heavy hit, or none? Try it two or three times.
+**Predictions (the data):** a visible stop of about a third of a second as the lances hit on the way back.
+**Reply, e.g.:** `125: a short freeze on the recall` / `no freeze`.
 How the game shows it (the owner, the same day): there is no combo button to watch; when something triggers a combo,
 an icon for each available combo shows on screen, and the single shared combo key triggers them, in the order they
 became available, one press each. So her combo's icon appears when a Sign is added at 8 (the data: arrow_energy makes
@@ -3515,7 +3528,7 @@ presses stay shut in the replay.
 **Why it was asked:** her logs press the combo 7–15 s after the last logged Sign at 8; the logs can't rule out a
 Sign event they don't show, nor record the screen.
 
-### <a id="test-125"></a>125. Two combo icons up: which one does one press fire? (ready; affects every team simulation's combo order)
+### <a id="test-126"></a>126. Two combo icons up: which one does one press fire? (ready; affects every team simulation's combo order)
 
 **Why:** the owner's description (2026-12-05) says the shared combo key fires the icons in the order they became
 available (oldest first). The development logs' presses, against the combo windows the replay opens, mostly go the
@@ -3530,7 +3543,7 @@ B's icon appear (B's trigger), then press the combo key once. Whose combo plays?
 up, trigger A again; then one press.)
 **Predictions:** the owner's description: A's (the older). The logs: B's (the newer). After A's trigger again: the logs
 say A's (its icon newest again).
-**Reply, e.g.:** `125: A first` / `125: B first; after A's re-trigger, A`.
+**Reply, e.g.:** `126: A first` / `126: B first; after A's re-trigger, A`.
 
 ## Results
 

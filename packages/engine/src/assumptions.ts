@@ -249,7 +249,7 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
   },
   {
     id: "combo-queue",
-    test: "125",
+    test: "126",
     question: "Do the open combo windows of different operators fire in the order their icons became available, through the one shared combo key (timing.ts windowsAhead), or may a rotation press any open combo?",
     default: "free",
     readings: {
