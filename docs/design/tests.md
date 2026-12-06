@@ -411,7 +411,15 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   energy and from zero) at the base code and here, as a short job (the
   side lane); identical means the 32-seed runs can't move and are skipped,
   otherwise (or `--force`) it runs them at both codes as a long job, only
-  for the teams whose fight moved, and prints the table.
+  for the teams whose fight moved, and prints the table. A reading's team
+  cost on one tree: `--variant <id>=<r>` (repeatable, instead of
+  `--base`; a comma joins readings into one variant) compares the tree
+  plain against each variant's `--assume`, a column per variant with its
+  change against plain (round 52, the round-51-combo-queue report point
+  1: a new reading whose default keeps the old behaviour is a no-op for
+  `--base`). An example that stops playing on one side is an identity row
+  ("stops playing under …" with the error), never a failed run; its
+  team's seeds still run.
 - **Verifying a commit while editing:** `node scripts/verify-at.ts [<ref>]
   [--steps typecheck,lint,test]` runs premerge's steps in the commit's
   worktree.

@@ -10,9 +10,20 @@
 // and a table: sustained DPS (sd), as a bot, at 0.6 s, the scenario's 60 s timeline, the shares.
 //
 // Usage: node scripts/team-ab.ts --base <ref> [--team <name>]… [--seeds n] [--first-seed n] [--force]
+//        node scripts/team-ab.ts --variant <id>=<r>[,<id>=<r>…]… [--team <name>]… [--seeds n] [--first-seed n] [--force]
 //   --team   an examples/<name>.scenario.json with <name>-zero.scenario.json and <name>.rules.json beside it
 //            (default: the team pages' estella-si-akekuri-arcane and typhoeus-arcane-liino-perlica)
+//   --variant  (repeatable; instead of --base) one tree, two or more readings (round 52, the round-51-combo-queue
+//            report point 1: a new reading whose default is the old behaviour is a no-op for --base, so its team cost
+//            took a scratch loop of `efsim rules --assume …` per team): the working tree plain against each variant's
+//            readings (`--assume` on simulate and rules; a comma joins readings into one variant), the identity check
+//            and the seeds the same, the table a column per variant with its change against plain. Its readings are
+//            checked against the kits' and the engine's assumptions before the queue
 //   --phase identity|seeds   (internal: the two locked halves below)
+//
+// An example that stops playing on one side (its `simulate` throws, round 51: Typhoeus's combo held past her hover
+// under combo-queue=queue) is a row of the identity check, "stops playing", with the error's first line, never a failed
+// run; its team's seeds still run, and a side whose rules run throws is a table row with its error.
 //
 // Under the test lock (scripts/testlock.ts) in two halves (round 5, after an identity check of seconds waited 50 min
 // behind rule searches): the identity check as a short job (the side lane, beside long jobs), then the 32-seed runs
@@ -63,10 +74,31 @@ export function parseRules(text: string): RulesNumbers {
   return { sustained: n(sus?.[1]), sd: n(sus?.[2]), bot: n(rob?.[1]), slow: n(rob?.[2]), timeline60: n(ref?.[1]), shares: shares?.[1] ?? null };
 }
 
-function cli(tree: string, args: readonly string[]): string {
+/** A CLI run's output, or its failure: the error's last stderr line (a scenario that stops playing throws there). */
+export type CliResult = { readonly ok: true; readonly text: string } | { readonly ok: false; readonly error: string };
+
+function cli(tree: string, args: readonly string[]): CliResult {
   const r = spawnSync(process.execPath, [join(tree, "packages/cli/src/main.ts"), ...args], { cwd: tree, encoding: "utf8", maxBuffer: 256 << 20, env: { ...process.env, EFSIM_TEST_LOCK_HELD: "1" } });
-  if (r.status !== 0) throw new Error(`efsim ${args.join(" ")} (in ${tree}): ${r.stderr.trim().split("\n").at(-1)}`);
-  return r.stdout;
+  if (r.status !== 0) return { ok: false, error: (r.stderr || r.stdout).trim().split("\n").filter(Boolean).at(-1) ?? `exit ${r.status}` };
+  return { ok: true, text: r.stdout };
+}
+
+/** One side of the comparison: a tree and the readings its runs take (`--assume`), with its column's label. */
+export interface Side {
+  readonly label: string;
+  readonly tree: string;
+  readonly assume: readonly string[];
+}
+
+/** A variant's `--assume` arguments: `a=x,b=y` → --assume a=x --assume b=y. */
+export const assumeArgs = (variant: string): string[] => variant.split(",").filter(Boolean).flatMap((v) => ["--assume", v]);
+
+/** How a probe's two sides compare: the same (both outputs, or both failures, alike), differs, or one side stops playing. */
+export function compareSides(a: CliResult, b: CliResult, labels: readonly [string, string]): { readonly same: boolean; readonly note: string } {
+  if (a.ok && b.ok) return normalized(a.text) === normalized(b.text) ? { same: true, note: "the same" } : { same: false, note: "differs" };
+  if (!a.ok && !b.ok) return a.error === b.error ? { same: true, note: `fails alike on both sides (${a.error})` } : { same: false, note: `fails on both sides, differently (${labels[0]}: ${a.error}; ${labels[1]}: ${b.error})` };
+  const [who, err] = a.ok ? [labels[1], (b as { error: string }).error] : [labels[0], (a as { error: string }).error];
+  return { same: false, note: `stops playing under ${who}: ${err}` };
 }
 
 const fmt = (x: number | null) => (x === null ? "-" : Math.round(x).toLocaleString("en-US"));
@@ -85,6 +117,7 @@ const parse = (argv: string[]) =>
     args: argv,
     options: {
       base: { type: "string" },
+      variant: { type: "string", multiple: true, default: [] },
       team: { type: "string", multiple: true, default: [] },
       seeds: { type: "string", default: "32" },
       "first-seed": { type: "string", default: "1001" },
@@ -106,30 +139,56 @@ function runsOf(teams: readonly string[]): Run[] {
   return runs;
 }
 
-/** The checkouts: the base commit's, and the code to compare (a snapshot commit's worktree with --now, else this tree). */
-function trees(values: Values): { base: string; now: string; cleanup: () => void } {
-  if (!values.base) throw new Error("team-ab takes --base <ref> (the code before the change)");
-  const base = resolve(ROOT, "scratch/at", shortRef(values.base));
-  atCommit(values.base, base);
-  if (!values.now) return { base, now: ROOT, cleanup: () => {} };
-  const now = resolve(ROOT, "scratch/at", `team-ab-${shortRef(values.now)}`);
-  const own = !existsSync(now);
-  atCommit(values.now, now);
-  return { base, now, cleanup: () => own && removeAtCommit(now) };
+/** What the run compares: --base or --variant, one of them (checked before anything runs). */
+export function checkMode(values: Pick<Values, "base" | "variant">): "base" | "variant" {
+  if (values.base && values.variant.length) throw new Error("team-ab takes --base <ref> (two trees) or --variant <id>=<r> (one tree, two readings), not both");
+  if (values.variant.length) {
+    for (const v of values.variant) if (!v.split(",").every((x) => /^[\w.-]+=[\w.-]+$/.test(x))) throw new Error(`--variant ${v}: <id>=<reading>[,<id>=<reading>…]`);
+    return "variant";
+  }
+  if (!values.base) throw new Error("team-ab takes --base <ref> (the code before the change), or --variant <id>=<r> (readings on this tree)");
+  return "base";
 }
 
-/** The identity check: every hit of each scenario's timeline and one seed of its rules over 300 s; the runs that differ. */
-export function identity(base: string, now: string, runs: readonly Run[], firstSeed: string): string[] {
+/** The checkouts: the code to compare (a snapshot commit's worktree with --now, else this tree) and the sides run on them. */
+function trees(values: Values): { sides: readonly Side[]; now: string; cleanup: () => void } {
+  const mode = checkMode(values);
+  let now = ROOT;
+  let cleanup = () => {};
+  if (values.now) {
+    now = resolve(ROOT, "scratch/at", `team-ab-${shortRef(values.now)}`);
+    const own = !existsSync(now);
+    atCommit(values.now, now);
+    cleanup = () => own && removeAtCommit(now);
+  }
+  if (mode === "variant") return { sides: [{ label: "plain", tree: now, assume: [] }, ...values.variant.map((v) => ({ label: v, tree: now, assume: assumeArgs(v) }))], now, cleanup };
+  const base = resolve(ROOT, "scratch/at", shortRef(values.base as string));
+  atCommit(values.base as string, base);
+  return { sides: [{ label: `Base (${values.base})`, tree: base, assume: [] }, { label: "Now", tree: now, assume: [] }], now, cleanup };
+}
+
+/**
+ * The identity check: every hit of each scenario's timeline and one seed of its rules over 300 s, at the first side and
+ * each other; the runs that differ ("<team> (<energy>) <probe>", with " under <variant>" past two sides, and why where
+ * an example stops playing). `run` runs the CLI (tests give their own).
+ */
+export function identity(sides: readonly Side[], runs: readonly Run[], firstSeed: string, run: (tree: string, args: readonly string[]) => CliResult = cli): string[] {
   const moved: string[] = [];
+  const [first, ...others] = sides as [Side, ...Side[]];
   for (const r of runs) {
     const probes: [string, string[]][] = [
       ["simulate", ["simulate", r.scenario, "--verbose"]],
       ["one rules seed", ["rules", r.scenario, r.rules, "--seeds", "1", "--first-seed", firstSeed, "--workers", "1"]],
     ];
     for (const [what, args] of probes) {
-      const [a, b] = [normalized(cli(base, args)), normalized(cli(now, args))];
-      process.stderr.write(`team-ab: ${r.team} (${r.energy}) ${what}: ${a === b ? "the same" : "differs"}\n`);
-      if (a !== b) moved.push(`${r.team} (${r.energy}) ${what}`);
+      const a = run(first.tree, [...args, ...first.assume]);
+      for (const side of others) {
+        const b = run(side.tree, [...args, ...side.assume]);
+        const c = compareSides(a, b, [first.label, side.label]);
+        const under = others.length > 1 || side.assume.length ? ` under ${side.label}` : "";
+        process.stderr.write(`team-ab: ${r.team} (${r.energy}) ${what}${under}: ${c.note}\n`);
+        if (!c.same) moved.push(`${r.team} (${r.energy}) ${what}${under}${c.note === "differs" ? "" : `: ${c.note}`}`);
+      }
     }
   }
   return moved;
@@ -138,29 +197,44 @@ export function identity(base: string, now: string, runs: readonly Run[], firstS
 /** The teams a moved list names (identity's entries start with the team). */
 export const movedTeams = (moved: readonly string[], teams: readonly string[]) => teams.filter((t) => moved.some((m) => m.startsWith(`${t} (`)));
 
-/** The table: the rules runs at both codes for the teams in `run`, an "unchanged" row for the others. */
-function seedsTable(base: string, now: string, runs: readonly Run[], run: ReadonlySet<string>, values: Values): string {
-  const rows: string[] = ["| Team | Energy | | Base (" + values.base + ") | Now | Change |", "|---|---|---|---|---|---|"];
+/**
+ * The table: the rules runs on every side for the teams in `ran`, an "unchanged" row for the others; a column per
+ * side, each after the first with its change against the first ("Change" for two trees, "vs plain" for variants). A
+ * side whose rules run fails shows its error. `results`: each team's and energy's rules output per side.
+ */
+export function seedsRows(sides: readonly Side[], runs: readonly Run[], ran: ReadonlySet<string>, firstSeed: string, results: (r: Run, side: Side) => CliResult): string[] {
+  const change = sides.length === 2 && !sides[1]?.assume.length ? "Change" : "vs plain";
+  const head = `| Team | Energy | | ${sides.map((s, i) => (i ? `${s.label} | ${change}` : s.label)).join(" | ")} |`;
+  const rows: string[] = [head, `|${"---|".repeat(3 + 1 + (sides.length - 1) * 2)}`];
+  const blank = " |".repeat(1 + (sides.length - 1) * 2);
   for (const r of runs) {
-    if (!run.has(r.team)) {
-      rows.push(`| ${r.team} | ${r.energy} | unchanged (its own fight is the same: the team page's numbers) | | | |`);
+    if (!ran.has(r.team)) {
+      rows.push(`| ${r.team} | ${r.energy} | unchanged (its own fight is the same${sides[1]?.assume.length ? " under every variant" : ""}: the team page's numbers) |${blank}`);
       continue;
     }
-    const args = ["rules", r.scenario, r.rules, "--seeds", values.seeds, "--first-seed", values["first-seed"]];
-    process.stderr.write(`team-ab: ${r.team} (${r.energy}): rules at ${values.base}…\n`);
-    const a = parseRules(cli(base, args));
-    process.stderr.write(`team-ab: ${r.team} (${r.energy}): rules now…\n`);
-    const b = parseRules(cli(now, args));
-    rows.push(`| ${r.team} | ${r.energy} | sustained DPS (sd) | ${fmt(a.sustained)} (${fmt(a.sd)}) | ${fmt(b.sustained)} (${fmt(b.sd)}) | ${pct(a.sustained, b.sustained)} |`);
-    rows.push(`| | | as a bot / at 0.6 s | ${fmt(a.bot)} / ${fmt(a.slow)} | ${fmt(b.bot)} / ${fmt(b.slow)} | ${pct(a.bot, b.bot)} / ${pct(a.slow, b.slow)} |`);
-    rows.push(`| | | the scenario's 60 s timeline | ${fmt(a.timeline60)} | ${fmt(b.timeline60)} | ${pct(a.timeline60, b.timeline60)} |`);
-    rows.push(`| | | shares (seed ${values["first-seed"]}) | ${a.shares ?? "-"} | ${b.shares ?? "-"} | |`);
+    const outs = sides.map((s) => results(r, s));
+    const nums = outs.map((o) => (o.ok ? parseRules(o.text) : null));
+    const cell = (i: number, f: (x: RulesNumbers) => string) => (nums[i] ? f(nums[i] as RulesNumbers) : `fails: ${(outs[i] as { error: string }).error}`);
+    const line = (label: string, f: (x: RulesNumbers) => string, d: (a: RulesNumbers, b: RulesNumbers) => string) =>
+      `| ${label} | ${sides.map((_s, i) => (i ? `${cell(i, f)} | ${nums[0] && nums[i] ? d(nums[0], nums[i] as RulesNumbers) : "-"}` : cell(0, f))).join(" | ")} |`;
+    rows.push(line(`${r.team} | ${r.energy} | sustained DPS (sd)`, (x) => `${fmt(x.sustained)} (${fmt(x.sd)})`, (a, b) => pct(a.sustained, b.sustained)));
+    rows.push(line("| | as a bot / at 0.6 s", (x) => `${fmt(x.bot)} / ${fmt(x.slow)}`, (a, b) => `${pct(a.bot, b.bot)} / ${pct(a.slow, b.slow)}`));
+    rows.push(line("| | the scenario's 60 s timeline", (x) => fmt(x.timeline60), (a, b) => pct(a.timeline60, b.timeline60)));
+    rows.push(line(`| | shares (seed ${firstSeed})`, (x) => x.shares ?? "-", () => ""));
   }
-  return rows.join("\n") + "\n";
+  return rows;
+}
+
+function seedsTable(sides: readonly Side[], runs: readonly Run[], ran: ReadonlySet<string>, values: Values): string {
+  const results = (r: Run, side: Side) => {
+    process.stderr.write(`team-ab: ${r.team} (${r.energy}): rules, ${side.label}…\n`);
+    return cli(side.tree, ["rules", r.scenario, r.rules, "--seeds", values.seeds, "--first-seed", values["first-seed"], ...side.assume]);
+  };
+  return seedsRows(sides, runs, ran, values["first-seed"], results).join("\n") + "\n";
 }
 
 const unchangedLine = (values: Values) =>
-  `team-ab: unchanged: every team's own fight (each hit of its example timeline, and a 300 s seed of its rules list, full energy and from zero) is the same at ${values.base}'s code and here. The ${values.seeds}-seed runs would give the team pages' numbers: report those as unchanged (--force runs them anyway).\n`;
+  `team-ab: unchanged: every team's own fight (each hit of its example timeline, and a 300 s seed of its rules list, full energy and from zero) is the same ${values.variant.length ? `plain and under ${values.variant.join(" and under ")} (readings no team's fight reads)` : `at ${values.base}'s code and here`}. The ${values.seeds}-seed runs would give the team pages' numbers: report those as unchanged (--force runs them anyway).\n`;
 
 /** One phase, or both (no lock): the identity check, then the seeds for the moved teams. */
 async function main(argv: string[]): Promise<number> {
@@ -169,23 +243,23 @@ async function main(argv: string[]): Promise<number> {
   const runs = runsOf(teams);
   const t = trees(values);
   // The game data each side's simulations read: its own commit's newest version (at-commit.ts linkTreeData).
-  const dataLines = `team-ab: ${treeDataLine(`at ${values.base ?? "?"}`, t.base)}\nteam-ab: ${treeDataLine("now", t.now)}\n`;
+  const dataLines = values.variant.length ? `team-ab: ${treeDataLine("the tree", t.now)}\n` : `team-ab: ${treeDataLine(`at ${values.base ?? "?"}`, t.sides[0]?.tree ?? t.now)}\nteam-ab: ${treeDataLine("now", t.now)}\n`;
   process.stderr.write(dataLines);
   try {
     if (values.phase === "identity") {
       if (!values.moved) throw new Error("--phase identity takes --moved <file>");
-      writeFileSync(values.moved, JSON.stringify(identity(t.base, t.now, runs, values["first-seed"])));
+      writeFileSync(values.moved, JSON.stringify(identity(t.sides, runs, values["first-seed"])));
       return 0;
     }
-    const moved = values.phase === "seeds" ? (JSON.parse(readFileSync(values.moved as string, "utf8")) as string[]) : identity(t.base, t.now, runs, values["first-seed"]);
+    const moved = values.phase === "seeds" ? (JSON.parse(readFileSync(values.moved as string, "utf8")) as string[]) : identity(t.sides, runs, values["first-seed"]);
     if (!moved.length && !values.force) {
       process.stdout.write(dataLines + unchangedLine(values));
       return 0;
     }
     const run = new Set(values.force ? teams : movedTeams(moved, teams));
     process.stdout.write(dataLines);
-    process.stdout.write(moved.length ? `team-ab: changed: ${moved.join(", ")}; the ${values.seeds}-seed rules runs at both codes${values.force ? "" : " for those teams"}:\n` : `team-ab: unchanged, run anyway (--force):\n`);
-    process.stdout.write(seedsTable(t.base, t.now, runs, run, values));
+    process.stdout.write(moved.length ? `team-ab: changed: ${moved.join("; ")}; the ${values.seeds}-seed rules runs ${values.variant.length ? "plain and under each variant" : "at both codes"}${values.force ? "" : " for those teams"}:\n` : `team-ab: unchanged, run anyway (--force):\n`);
+    process.stdout.write(seedsTable(t.sides, runs, run, values));
     return 0;
   } finally {
     t.cleanup();
@@ -200,9 +274,9 @@ export const seedsKind = (teams: number): "short" | "job" => (teams <= SHORT_SEE
 /** Under the lock: the code fixed now, the identity check as a short job, then (if needed) the seeds as a short or long one. */
 async function locked(argv: string[]): Promise<number> {
   const values = parse(argv);
-  // What can fail without the code, before the queue (round 13): the base commit and the teams' files.
-  if (!values.base) throw new Error("team-ab takes --base <ref> (the code before the change)");
-  shortRef(values.base);
+  // What can fail without the code, before the queue (round 13): the base commit or the readings, and the teams' files.
+  if (checkMode(values) === "base") shortRef(values.base as string);
+  else await checkReadings(values.variant);
   runsOf(values.team.length ? values.team : [...TEAMS]);
   const snap = snapshotCommit(ROOT);
   process.stderr.write(`team-ab: the code is fixed at queue time (${snap.dirty ? `a snapshot of the working tree, ${snap.commit.slice(0, 9)}` : `HEAD ${snap.head.slice(0, 9)}`}): keep editing while it waits\n`);
@@ -215,7 +289,7 @@ async function locked(argv: string[]): Promise<number> {
     const list = JSON.parse(readFileSync(moved, "utf8")) as string[];
     if (!list.length && !values.force) {
       // The game data each side's simulations read (its commit's newest version: at-commit.ts linkTreeData).
-      process.stdout.write(`team-ab: ${dataLine(`at ${values.base}`, values.base)}\nteam-ab: ${dataLine("now", snap.commit)}\n${unchangedLine(values)}`);
+      process.stdout.write(`${values.base ? `team-ab: ${dataLine(`at ${values.base}`, values.base)}\n` : ""}team-ab: ${dataLine("now", snap.commit)}\n${unchangedLine(values)}`);
       return 0;
     }
     const teams = values.force ? (values.team.length ? values.team : [...TEAMS]) : movedTeams(list, values.team.length ? values.team : [...TEAMS]);
@@ -223,6 +297,13 @@ async function locked(argv: string[]): Promise<number> {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+/** The variants' readings checked against the kits' and the engine's assumptions (the CLI's own parseAssume), before the queue. */
+async function checkReadings(variants: readonly string[]): Promise<void> {
+  const [{ loadGameData }, { parseAssume }] = await Promise.all([import("@efsim/data"), import("../packages/cli/src/assume.ts")]);
+  const data = loadGameData();
+  for (const v of variants) parseAssume(data, v.split(",").filter(Boolean));
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
