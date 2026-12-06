@@ -248,8 +248,9 @@ export function replayCast(ctx: TimelineContext, state: TimelineState, operator:
       const target = j.frame + (j.to - j.from);
       // By each landing's own frame, not by jumpCast's rule (schedule.ts skippedBy: a launched landing by its launch, a
       // detached one never), so a Magma Fragment tick spawned at frame 4 and landing past frame 30 drops Laevatain's
-      // 30 → 80 jump. skippedBy here (docs/tried/2026-12-06-jumpdrop-by-skipped-by.diff) was measured twice and held
-      // back (rounds 53 and 55): no development log moves without a whiffed tail, and one hold-out gets worse.
+      // 30 → 80 jump. skippedBy here (docs/tried/2026-12-06-launched-landing-no-jumpdrop.diff) was measured twice and
+      // held back (rounds 53 and 55): alone no development log moves and one hold-out gets worse; with a whiffed tail
+      // (docs/tried/2026-12-06-tail-whiff-cast-bound.diff) 1a77 gets better and the hold-outs worse.
       const skipped = [...moved.keys()].filter((h) => h.frame >= j.frame && h.frame < target);
       const drop = skipped.length > 0 && skipped.every((h) => !(own.get(h.hitId) ?? []).some((x) => x.frame >= target));
       // Record only (the log check's JUMPDROP lines): which jump went, and the logged landings it would have skipped.
