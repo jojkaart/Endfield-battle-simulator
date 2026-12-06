@@ -40,10 +40,19 @@
 //          one through the exported declarations of its file that mention it, and the ids of an array of records
 //          whose element changed (an assumption's entry in assumptions.ts), each searched as a word in the test
 //          files; the rest "imports only". --named prints the named ones alone (`npm run smoke` prints them too).
+//          A changed example, schema or doc (a file under examples/, schemas/, docs/, …) adds "by path" the tests
+//          whose text names its base name or that list its folder (round 56, the round-55-combo-order report point
+//          4: tests/team-order.test.ts lists examples/, tests/repair.test.ts names one example; pathReaders), run
+//          with the named.
 //          --covered (round 50, the round-48-tools report point 2: the tests a rule moves name neither the rule nor
 //          its reading) adds the test files whose run executed a function the files changed since --since, from the
 //          newest scripts/test-coverage.ts record (`node scripts/test-coverage.ts record`, background mode), with the
 //          record's commit and the command to run them
+//        node scripts/test-inputs.ts --fixtures <id…> [--suite test|logs]
+//          the test files that replay those development logs: their text names the full id or quotes a prefix of it
+//          (`devFixture("9c6e")`), and the tests over every development log (snapshots.ts testsOverEveryLog), with the
+//          commands (round 56, the round-55-typhoeus-team report point 3: a replay rule that moved no verdict broke
+//          tests/replay-only.test.ts, 9c6e's, found only in premerge; measure prints the same for the logs it moved)
 //        node scripts/test-inputs.ts --changed <refA> <refB> [--suite test|logs]
 //          the test files whose key differs between two commits (what premerge at refB runs again after a pass at
 //          refA), with the reasons by kind (closure, shared, folder)
@@ -588,6 +597,57 @@ export function relatedTests(graph: ImportGraph, tests: readonly string[], chang
   return tests.filter((t) => [...graph.closure(t, named)].some((f) => set.has(f)) || changed.some((f) => underScan(f, scans.get(t) ?? [])));
 }
 
+/**
+ * The test files that read a changed non-TypeScript file by path (round 56, the round-55-combo-order report point 4: an
+ * example repair broke tests/team-order.test.ts, which lists examples/, and tests/repair.test.ts, which names one example
+ * file, and smoke named neither: no declaration links them). A changed file under one of FOLDERS (an example, a schema,
+ * a doc) is read by a test whose own text names its base name, or that lists its folder (calls readdirSync and names
+ * the folder in a path literal); a changed entry ending in "/" (`examples/`) stands for the folder's listers alone (a
+ * timing rule moves every example a lister plays). `textOf` reads a test's text (the tree's, or the working tree's).
+ */
+export function pathReaders(graph: ImportGraph, tests: readonly string[], changed: readonly string[], textOf: (test: string) => string = (t) => graph.tree.text(t)): string[] {
+  const files = changed.filter((f) => !f.endsWith(".ts") && FOLDERS.some((d) => f.startsWith(`${d}/`)));
+  if (!files.length) return [];
+  const folderOf = (f: string) => FOLDERS.find((d) => f.startsWith(`${d}/`)) as string;
+  return tests.filter((t) => {
+    const text = textOf(t);
+    const lists = /\breaddirSync\b/.test(text) ? graph.folders([t]) : [];
+    return files.some((f) => (!f.endsWith("/") && text.includes(posix.basename(f))) || lists.includes(folderOf(f)));
+  });
+}
+
+/**
+ * The test files that replay given development logs (round 56, the round-55-typhoeus-team report point 3: a replay rule
+ * that moved no verdict moved 9c6e's describing keys, and tests/replay-only.test.ts, which reads 9c6e through
+ * `devFixture("9c6e")`, failed only in premerge two hours later): per full id (12 hex digits), the tests whose text
+ * names it whole (a file name, a key) or quotes a prefix of it of four characters or more (`devFixture("9c6e")`,
+ * `fixture("9c6e")`). Ids only, never a fixture read: a hold-out's id names no test.
+ */
+export function fixtureTests(tests: readonly string[], ids: readonly string[], textOf: (test: string) => string): Map<string, string[]> {
+  const out = new Map<string, string[]>(ids.map((id) => [id, []]));
+  for (const t of tests) {
+    const text = textOf(t);
+    const quoted = [...text.matchAll(/["'`]([0-9a-f]{4,12})["'`]/g)].map((m) => m[1] as string);
+    for (const id of ids) if (text.includes(id) || quoted.some((q) => id.startsWith(q))) (out.get(id) as string[]).push(t);
+  }
+  return out;
+}
+
+/** The 12-hex-digit ids in log keys or file names (`pending/zmdlogs-9c6e….json` → `9c6e…`). */
+export const logIdsOf = (keys: readonly string[]): string[] => [...new Set(keys.flatMap((k) => /([0-9a-f]{12})/.exec(posix.basename(k))?.[1] ?? []))];
+
+/**
+ * fixtureTests' lines for a summary (measure's moved logs, test-inputs --fixtures): the test files naming the logs, each
+ * with the short ids it names, and the command to run them; one line when none names them.
+ */
+export function fixtureTestLines(byId: ReadonlyMap<string, readonly string[]>, lead: string): string[] {
+  const byTest = new Map<string, string[]>();
+  for (const [id, ts] of byId) for (const t of ts) byTest.set(t, [...(byTest.get(t) ?? []), id.slice(0, 4)]);
+  if (!byTest.size) return [`${lead}: no test file names ${[...byId.keys()].map((id) => id.slice(0, 4)).join(", ") || "them"}`];
+  const tests = [...byTest.keys()].sort();
+  return [`${lead}: ${tests.length} test file(s) name them (run them before premerge):`, ...tests.map((t) => `  ${t} (${(byTest.get(t) as string[]).join(", ")})`), ...runCommands(tests).map((l) => `  ${l}`)];
+}
+
 /** Why two keys of a file differ: the closure files whose blob changed or that joined/left, the shared inputs, the folders. */
 export function keyReasons(a: InputKey, b: InputKey, ta: Tree, tb: Tree): string[] {
   const out: string[] = [];
@@ -682,9 +742,13 @@ async function main(argv: readonly string[]): Promise<number> {
     const disk = (f: string) => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f), "utf8") : "");
     const now = at !== undefined ? (f: string) => textAt(at, f) : disk;
     const split = namedSplit(related, files, (f) => textAt(since, f), now, at !== undefined ? (t) => tree.text(t) : disk);
+    // A changed example, schema or doc's readers by path (round 56): named, no import reaches them.
+    const byPath = pathReaders(graph, tests, files, at !== undefined ? (t) => tree.text(t) : disk).filter((t) => !split.named.includes(t));
+    const named = [...split.named, ...byPath];
+    const rest = split.rest.filter((t) => !byPath.includes(t));
     const onlyNamed = argv.includes("--named");
     if (argv.includes("--files-only")) {
-      const list = onlyNamed ? split.named : [...split.named, ...split.rest];
+      const list = onlyNamed ? named : [...named, ...rest];
       process.stdout.write(list.join("\n") + (list.length ? "\n" : ""));
       return 0;
     }
@@ -693,10 +757,24 @@ async function main(argv: readonly string[]): Promise<number> {
     const namesText = split.names.length ? `${split.names.slice(0, 12).join(", ")}${split.names.length > 12 ? `, … ${split.names.length - 12} more` : ""}` : "none";
     process.stdout.write(`${related.length} of ${tests.length} test files reach ${files.join(", ")} name by name or scan it as text (${whole.length} by imports with the barrels as whole files, as \`vitest related\` reads them)\n`);
     process.stdout.write(`named: ${split.named.length} of them name a declaration changed since ${sinceLabel} (${namesText}):\n${split.named.map((t) => `  ${t}${scans(t)}`).join("\n")}${split.named.length ? "\n" : ""}`);
-    if (!onlyNamed) process.stdout.write(`imports only: ${split.rest.length}:\n${split.rest.map((t) => `  ${t}${scans(t)}`).join("\n")}${split.rest.length ? "\n" : ""}`);
-    for (const l of runCommands(split.named, "run the named first")) process.stdout.write(l + "\n");
-    if (!onlyNamed) for (const l of runCommands(split.rest, split.named.length ? "then the rest" : "run")) process.stdout.write(l + "\n");
+    if (byPath.length) process.stdout.write(`by path: ${byPath.length} read a changed example, schema or doc by its name or list its folder (pathReaders):\n${byPath.map((t) => `  ${t}`).join("\n")}\n`);
+    if (!onlyNamed) process.stdout.write(`imports only: ${rest.length}:\n${rest.map((t) => `  ${t}${scans(t)}`).join("\n")}${rest.length ? "\n" : ""}`);
+    for (const l of runCommands(named, "run the named first")) process.stdout.write(l + "\n");
+    if (!onlyNamed) for (const l of runCommands(rest, named.length ? "then the rest" : "run")) process.stdout.write(l + "\n");
     if (argv.includes("--covered")) for (const l of await coveredLines(files, since, at)) process.stdout.write(l + "\n");
+    return 0;
+  }
+  if (argv.includes("--fixtures")) {
+    const names = argv.slice(argv.indexOf("--fixtures") + 1).filter((a) => !a.startsWith("--") && a !== opt("suite"));
+    if (!names.length) throw new Error("--fixtures takes development logs' ids (four characters or more) or fixture paths");
+    // resolveFixture refuses a hold-out unread; only development logs' ids reach the scan.
+    const [{ resolveFixture }, { testsOverEveryLog }] = await Promise.all([import("@efsim/logs"), import("./snapshots.ts")]);
+    const ids = logIdsOf(names.map((n) => resolveFixture(n, ROOT)));
+    const tests = suiteFiles(treeAt("HEAD"), suite);
+    const disk = (f: string) => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f), "utf8") : "");
+    for (const l of fixtureTestLines(fixtureTests(tests, ids, disk), `the test files naming ${ids.map((id) => id.slice(0, 4)).join(", ")}`)) process.stdout.write(l + "\n");
+    const every = testsOverEveryLog(tests.map((path) => ({ path, text: disk(path) })));
+    if (every.length) process.stdout.write(`over every development log (a moved log can move them too): ${every.length}:\n${every.map((t) => `  ${t}`).join("\n")}\n${runCommands(every).map((l) => `  ${l}`).join("\n")}\n`);
     return 0;
   }
   if (argv.includes("--changed")) {
