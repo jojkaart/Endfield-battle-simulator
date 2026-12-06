@@ -98,16 +98,49 @@ const HOLDOUT_PATHS = /fixtures\/holdout|log-verdicts-holdout\.json/g;
 /** A recursive listing or search rooted at an ancestor of the raw cache (node_modules/.cache, node_modules/.cache/efsim). */
 const CACHE_ANCESTOR = /(?:^|[\s;&|(])(?:find|tree|ls\s+(?:-\w+\s+)*-\w*R\w*|grep\s+-\w*r\w*|rg)\b[^\n;&|]*\s['"]?(?:\S*\/)?(?:node_modules\/)?\.cache(?:\/efsim)?\/?['"]?(?=[\s;&|)]|$)/;
 
-/** Why a command naming a hold-out path is refused, or undefined (an excluding pathspec, `git add`, a quiet commit). */
+/** A source file a search may read for the hold-out folder's name: a file with a source extension, outside the hold-outs, the snapshots and the raw cache. */
+const SOURCE_FILE = /^(?!.*(?:fixtures\/holdout|tests\/snapshots|\.cache|pending-costs))[\w./@-]+\.(?:ts|mts|cts|js|mjs|cjs|md|sh|yml|yaml)$/;
+
+/**
+ * The spans of a grep or rg's search pattern when its every file operand is a source file (SOURCE_FILE), else
+ * undefined: such a search reads the files named, never the hold-out folder, whatever its pattern says (round 54, the
+ * round-52-tools report point 4: a grep of scripts/measure.ts for how it strips the folder's name was refused). Alone
+ * in its call (no pipe or chain), no directory operand, no option that reads other files (-f, --file, a glob option).
+ */
+function sourceSearchPattern(command: string): readonly [number, number] | undefined {
+  if (chained(command)) return undefined;
+  const words = [...command.matchAll(/'([^']*)'|"((?:[^"\\]|\\.)*)"|(\S+)/g)].map((w) => ({ text: w[1] ?? w[2] ?? w[3] ?? "", start: w.index, end: w.index + w[0].length }));
+  if (!/^(?:grep|rg|egrep)$/.test(words[0]?.text ?? "")) return undefined;
+  let pattern: (typeof words)[number] | undefined;
+  const files: string[] = [];
+  for (let i = 1; i < words.length; i++) {
+    const w = words[i] as (typeof words)[number];
+    if (w.text === "-e" || w.text === "--regexp") {
+      if (pattern) return undefined;
+      pattern = words[++i];
+    } else if (/^(?:-f|--file|-g|--glob|--iglob|--type-add|--pre)\b/.test(w.text)) return undefined;
+    else if (/^(?:-[ABCm]|--max-count|--context|--before-context|--after-context)$/.test(w.text)) i++;
+    else if (w.text.startsWith("-")) continue;
+    else if (!pattern) pattern = w;
+    else files.push(w.text);
+  }
+  if (!pattern || !files.length || !files.every((f) => SOURCE_FILE.test(f))) return undefined;
+  return [pattern.start, pattern.end];
+}
+
+/** Why a command naming a hold-out path is refused, or undefined (an excluding pathspec, `git add`, a quiet commit, a source search's pattern). */
 export function holdoutRefusal(command: string): string | undefined {
   if (RAW_CACHE.test(command) || CACHE_ANCESTOR.test(command)) return `a command naming the raw-detail cache (node_modules/.cache/efsim/zmdlogs/: every cached battle's raw detail, the hold-outs' too; listing it prints hold-out battle ids). One development log's raw detail: efsim zmdlogs raw <fixture> (--buffs, --events, --lanes), never the cache's files. CLAUDE.md, the hold-out paragraph.`;
   const quietGit = /^\s*git\s+(?:add\b|checkout\b|restore\b|commit\b(?=[^\n]*\s(?:-q|--quiet)\b))/.test(command) && !chained(command);
+  const searched = sourceSearchPattern(command);
   for (const m of command.matchAll(HOLDOUT_PATHS)) {
     const before = command.slice(Math.max(0, m.index - 12), m.index);
     // An excluding pathspec (':!fixtures/holdout', ':(exclude)fixtures/holdout') or an exclude option names it to leave it out.
     if (/(?::!|:\(exclude\)|--exclude(?:-dir)?=)['"]?$/.test(before)) continue;
     if (quietGit) continue;
-    return `a command naming a hold-out path (${m[0]}): hold-out logs are never opened, listed or grepped, nor their verdicts diffed or opened (CLAUDE.md, the hold-out paragraph). Leave it out with an excluding pathspec (-- . ':!fixtures/holdout'), read aggregates through scripts/accuracy.ts --compare, and stage or commit such a path only with git add or git commit -q (its own call).`;
+    // The pattern of a search over source files only: the name is searched for, the folder never read.
+    if (searched && m.index >= searched[0] && m.index < searched[1]) continue;
+    return `a command naming a hold-out path (${m[0]}): hold-out logs are never opened, listed or grepped, nor their verdicts diffed or opened (CLAUDE.md, the hold-out paragraph). Leave it out with an excluding pathspec (-- . ':!fixtures/holdout'), read aggregates through scripts/accuracy.ts --compare, and stage or commit such a path only with git add or git commit -q (its own call). A search of source files for the name is allowed: grep or rg with only source files named (no folder, alone in its call), or the Grep tool on a file.`;
   }
   return undefined;
 }
