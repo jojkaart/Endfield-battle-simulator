@@ -4,9 +4,49 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 313 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 314 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-06: Round 55 agent C: the rule driver's speed
+
+Goal: a faster rule driver for team simulations (many seeds, many candidate rules), behaviour-preserving, on
+9f17737, beside agents A (Laevatain) and B (Typhoeus's team).
+
+Profile first (`node --cpu-prof`, one worker): the claim "the basic-attack start is most of a run" held only for
+Typhoeus's team (the basic attack's earliestStart 27% of playRules, its availability 9%); on the owner's team it was
+1%. What all three runs shared was simulating the same frames twice by advancing a copy of a state ahead:
+- `startsNow` (each press check) judged every gate of a start that had already moved past the state's frame: an
+  ultimate's energy, a combo's window, the SP cost and availability on the state advanced to where the operator is
+  free (17% of the owner's run, 29% of `gear --rules`);
+- each press was applied to the state after the last press, which `apply` advanced to the press's frame again
+  (pressing was 28% of the owner's run, three quarters of it that advance);
+- the basic attack's earliest start, after each press (Typhoeus's).
+
+Done (team-ab --base 9f17737: every team's own fight the same; identity.ts: the logs unmoved; the four example
+lists' runs, full energy and from zero, seeds 1001-1004, the same digests, scripts/probes/planning/rule-runs.ts):
+- gatesFrom and startFrom take a `limit`; startsNow passes the state's frame, so a start moved past it answers
+  "later" without the gates that advance the state (123e40f, fd9e018 in B's timing.ts; 3076021 in A's drivers.ts,
+  one function each). After the cooldown's gate every gate only moves the start later, so the answer is the same.
+- The event stepping applies a press to the read state; the `frames` stepping still applies it to the last press's
+  state, so tests/policy-stepping.test.ts now also checks that both give the same states (ca7519a; 21% on its own).
+- The basic attack is judged with startsNow at each frame visited, as every press; its earliest-start cache and the
+  `judgeEveryFrame` check of it are gone (ca7519a).
+
+CPU seconds, base → now (scripts/bench.ts, alternating, load 6-8 on 4 cores): `efsim rules --seeds 32 --first-seed
+1001 --workers 1` the owner's team 114.95 → 44.87 (×2.6), Typhoeus/Arcane/Liino/Perlica 158.41 → 103.38 (×1.5);
+`gear --rules` on Estella alone (`--keep` the others, `--seeds 2 --passes 1 --workers 1`) 564.21 → 233.47 (×2.4);
+`diagnose` (3 seeds, no marginals) 12.24 → 9.72; playRules alone over the four lists 89.3 → 42.0 (×2.1). `diagnose`
+gives the same output (cli-ab, the provenance line aside).
+
+Tried and dropped (bench, no gain once the start checks stopped advancing ahead): the stepping going on from the
+furthest memo state any read state since the last press had been advanced to (2%), and buttonSkill memoised per
+state (−4%). No speed-up found that would change a result.
+
+What is left (docs/design/rules.md "Speed, round 55"): about half of a run is the simulation itself (advance's
+hits, `situationAt` built eagerly for every predicate, a state copy per step, GC 10%), the cues' buttons
+(`skillAvailable` through `situationAt`, about 15%), the press checks (10%), nextChangeAfter's SP levels (9%). A
+lazy `situationAt` (situation.ts, nobody's file this round) is the next lead.
 
 ## 2026-12-06: Round 54 agent A: tools and the paperwork
 
@@ -384,44 +424,3 @@ Problems: team-ab takes no `--assume` and its identity step fails once an exampl
 the team cost came from a scratch loop over `efsim rules --assume` under with-lock. A view reading a replay's
 windows needs the timeline's kits and own-window skills, which BuffReplay doesn't expose (gatesview.ts
 queueContextOf rebuilds them).
-
-## 2026-12-06: Round 51 holds: a shared timer's layers kept to the log, 9847's ramp in the Stagger
-
-Goal: the hidden holds treat no layered kit buff as a clock (d4fb's Chen Qianyu Slashing Edge out at 19.37 and 96.27 s
-in the replay, her hits at 19.46–26.99 s and 97.05–100.34 s reading two layers; a9d7's 169.40 s); 9847's Corrosion
-ramp asks for a hold the placement never makes (60.77–74.56 s, its late end at 80.4–81.9 s, the Vulnerable expiry at
-126.09 s). Base fe7c1b7.
-
-Done:
-
-- **A layered buff on one shared timer is decided for its whole stack by the log** (holds.ts sharedTimerClock:
-  KitBuff.sharedTimer, BuffData stackingType 8 / 10, nothing else in NOT_A_CLOCK; holdinputs.ts sharedTimerEnd and
-  syncSharedTimers under hidden-holds' `log`). The export lists such a buff as one run from its first layer, its
-  `since` kept through the refreshes (d4fb's Slashing Edge from 78.34 to 113.92 s through every layer), so a run
-  listed past the replay's expiry is the game's timer still on: every layer is pinned to the listing's end (by the
-  stack's newest layer, LoggedLaneEnds `listedRuns`), and a later layer puts the pinned older ones back on its timer
-  (buffs.ts withBuff refreshes their ends but keeps `pinned`). No new reading: a part of `log`
-  (docs/design/assumptions.md). tests/shared-timer-ends.test.ts pins d4fb (two layers and plain at 19.46 s and
-  97.05 s, three and four at 22.82 and 25.98 s).
-- **Measured** (`npm run measure -- --base fe7c1b7`, the two parts as variants): development 8 better (2de9, 4d60,
-  9847, 9d9b, a27b, a9d7 395 → 399 with −1.4 → −1.2%, c4f3, c703), none worse, 2 mixed (4a64, c7dd: the per-hit
-  error closer in both); earlier pending 3 better (4bfc, abfd, d4fb plain 883 → 899, mismatch 10 → 2, −0.3 →
-  −0.1%); the hold-outs one mixed (plain +8, assumed +1, fallback −9, the per-hit error closer), 28 unchanged.
-  Operator bias: development mean |bias| 0.92 → 0.91%; Chen Qianyu −1.10 → −0.96% (the bias probe: d4fb −0.76 →
-  −0.25%, its combo −4.85 → −3.65%; a9d7 −0.92 → −0.68%), Perlica −0.29 → −0.17%, Yvonne −0.30 → −0.40% (abfd's
-  −0.61%, her basic chain: open).
-- **Dropped: the same timer's episodes as hold bounds** (sharedTimerBounds: each run of the timer against the log's
-  run, from its last layer): alone d4fb 883 → 880 (−1.0%), de6a 324 → 322, 9d9b worse; on top of the ends d4fb 899 →
-  896, 9d9b, c4f3, de6a worse. The bounds move every coupled clock more than the ends leave to fix
-  (docs/tried/2026-12-06-shared-timer-bounds.diff).
-- **9847's ramp:** every bound asking in 60.77–81.92 s (the ramp's, Gilberta's field run from 60.77 s, Avywenna's
-  vuln_pulse and weapon runs) lies inside the Stagger 58.46–83.17 s and is dropped against the holds' flatness there
-  (`stagger-holds` `none`), not against another bound, so `holds --dropped` names no conflict; under `combos-full`
-  only the 74.56 s step is kept (no combo stop in 60.77–73.73 s). The 126.10 s Corrosion's further 0.23 s is in the
-  second Stagger; the 126.09 s Vulnerable expiry is outside both and no lane bounds it. No single hold explains the
-  three. The 0.30 s asked at 64.75 and 135.25 s matches Avywenna's EX-lance recall dilation (0.4 s, interrupt_weakness,
-  layer 1), which `freeze-ramp` `statuses`, round 35's layer-1 ruling and the missing SkillData dilation loader keep
-  out; a variant with a substitute hit-stop buff couldn't test it. In-game test 125 asks the screen.
-
-Problems: the lock's queue (a `holds --dropped --all` waited 25 min behind premerges and was stopped unread); the
-measure log's hold-out heading can't be grepped (the guard), the round's friction report.
