@@ -279,3 +279,7 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   leaving edge 0.5 s before its last logged hit (enginecheck.ts LEAVING_EDGE_MS; kept 0.15 s): hold-out stage fights
   3.5 → 2.8%, 94e2 better, nothing worse, but a landing a step before the leaving hit is a whiff by position, which
   the owner's rule keeps undecided without an effect of its own.
+- [2026-12-06-launched-landing-no-jumpdrop.diff](2026-12-06-launched-landing-no-jumpdrop.diff): round 53
+  (Laevatain): a logged landing launched before a jump drops no jump (drivers.ts replayCast, by castBound as
+  jumpCast); 96 of the development logs' 139 JUMPDROP lines gone, no verdict moved there, one hold-out mixed (plain
+  −25): held back until her Melting Flame is right through a tail cut (1a77's lost use-up).
