@@ -179,6 +179,11 @@ function main(argv: string[]): number {
   if (changed.some((f) => f.startsWith("packages/data/kits/") && f.endsWith(".json"))) {
     const report = kitApplierReport(argv[0] ?? "main");
     process.stdout.write(report.length ? `${report.join("\n")}\n` : "lint:changed: kit files changed; no game buff's appliers did (scripts/kit-appliers.ts)\n");
+    // Round 54 (the round-53-combo-windows report point 1): a kit trigger's window or event feeds the examples, which
+    // only smoke played, an hour into the lock's queue: they play here, in seconds.
+    process.stdout.write("lint:changed: kit files changed: node scripts/smoke.ts --examples (every example played, seconds)\n");
+    const r = spawnSync(process.execPath, [join(ROOT, "scripts/smoke.ts"), "--examples"], { cwd: ROOT, stdio: "inherit" });
+    if (r.status !== 0 && status === 0) status = r.status ?? 1;
   }
   for (const c of checks) {
     process.stdout.write(`lint:changed: ${c.files.join(", ")} changed: ${c.test} -t "${c.names}"\n`);
