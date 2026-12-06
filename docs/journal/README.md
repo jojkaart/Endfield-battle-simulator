@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-06: Round 54, views and records (agent B)](2026-12-06-09-round-54-views-and-records-agent-b.md)
 - [2026-12-06: Round 53 stage: the stage fields' census, Hard 11's phase from the data, the hold-outs' stage error by away stretches](2026-12-06-08-round-53-stage-the-stage-fields-census-hard-11-s-phase-from.md)
 - [2026-12-06: Round 53: Laevatain, a launched tick's jump drop (held back); Twilight's windows](2026-12-06-07-round-53-laevatain-a-tick-drops-no-jump-twilight-s-windows.md)
 - [2026-12-06: Round 53: combo windows, Liino's own bomb and Typhoeus's kept Signs](2026-12-06-06-round-53-combo-windows-liino-s-own-bomb-and-typhoeus-s-kept.md)
