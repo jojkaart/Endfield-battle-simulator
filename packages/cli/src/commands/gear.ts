@@ -1,6 +1,7 @@
 // efsim gear: each operator's gear from the logs' loadouts, on the scenario's rotation or on a rule list.
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { operatorId } from "@efsim/data";
 import { EngineError, FPS, simulate as simulateScenario, type TimelineScenario } from "@efsim/engine";
 import { command } from "../command.ts";
 import { parseAssume, underAssume, zeroCompanion } from "../assume.ts";
@@ -10,6 +11,37 @@ import { logFixtureFiles } from "@efsim/logs";
 import { readRuleList } from "../rules.ts";
 import { readScenario } from "../simulate.ts";
 import { opt, ROOT, teamOperators, wholeAtLeast } from "./shared.ts";
+
+/**
+ * `--keep`'s operators as ids: a name or an id (operatorId, as the commands taking operator names read one; an ambiguous
+ * name refused with its candidates), each in the scenario's team (round 56, the round-55-rule-driver report point 5:
+ * `--keep Si` was refused, only ids worked).
+ */
+export function keptOperators(data: Parameters<typeof operatorId>[0], names: readonly string[], team: readonly string[]): Set<string> {
+  return new Set(
+    names.map((k) => {
+      let id: string;
+      try {
+        id = operatorId(data, k);
+      } catch (e) {
+        throw new Error(`--keep ${k}: ${(e as Error).message}`, { cause: e });
+      }
+      if (!team.includes(id)) throw new Error(`--keep ${k}: ${data.operators[id]?.name ?? id} (${id}) isn't in the scenario's team`);
+      return id;
+    }),
+  );
+}
+
+/**
+ * `--also`'s scenario: `none` for no second start (the zero-energy companion left out too), a file that must exist (a
+ * missing one refused with the option's usage, not a raw ENOENT), else the zero-energy companion if there is one.
+ */
+export function alsoScenario(also: string | undefined, scenarioFile: string): string | undefined {
+  if (also === "none") return undefined;
+  if (also === undefined) return zeroCompanion(scenarioFile);
+  if (!existsSync(also)) throw new Error(`--also ${also}: no such file (--also <scenario.json> | none: a start a change mustn't be worse on; default the zero-energy companion)`);
+  return also;
+}
 
 /** A scenario file with its team's gear replaced (efsim gear --out): everything else as it was. */
 function writeGearScenario(from: string, to: string, team: readonly { readonly operator: string; readonly gear: readonly unknown[] }[], rotation?: TimelineScenario["rotation"]): void {
@@ -29,7 +61,8 @@ export default command({
                                           on the scenario's rotation with only that operator's gear swapped (full artifice), best
                                           per operator with the others fixed until nothing changes; a table per operator
                 [--candidates file]       More loadouts to try: {"candidates": [{"operator", "gear": [4 ids], "source"}]}
-                [--keep <operator>]       Don't vary this operator (repeatable); its candidates' mode attributes are shown
+                [--keep <operator>]       Don't vary this operator (a name or an id; repeatable); its candidates' mode
+                                          attributes are shown
                 [--min-count n] [--top n] Log loadouts seen at least n times (default 2), at most n per operator (default 6)
                 [--repairs n]             Where steps of the rotation can't be played with a loadout: start each later (up to 2 s,
                                           or with a later step) or drop it, if at most n (default 20; 0: never)
@@ -44,8 +77,9 @@ export default command({
                                           300 s, 0.3 s, 4, cores less one)
                 [--generated n] [--sets n]  With --rules: swaps per operator per pass (default 4), set builds kept after
                                           screening (default 2)
-                [--also <scenario.json>]  With --rules: a change is taken only if it isn't worse on this start (by more
-                                          than one standard error); default the zero-energy companion if there is one
+                [--also <scenario.json> | none]  With --rules: a change is taken only if it isn't worse on this start (by
+                                          more than one standard error); default the zero-energy companion if there is
+                                          one; none: no second start
                 [--assume <id>=<reading>] [--assumptions]  With --rules: as for rules (the chosen gear on fresh seeds
                                           under each other reading)
 `,
@@ -78,8 +112,9 @@ export default command({
     const scenario = readScenario(args[0] as string);
     const extra = values.candidates ? (JSON.parse(readFileSync(values.candidates, "utf8")) as GearCandidatesFile) : undefined;
     if (extra && !Array.isArray(extra.candidates)) throw new Error(`${values.candidates}: a candidates file has "candidates": [{ "operator", "gear", "source" }]`);
-    const keep = new Set(values.keep);
-    for (const k of keep) if (!scenario.team.some((b) => b.operator === k)) throw new Error(`--keep ${k}: not in the scenario's team`);
+    const keep = keptOperators(data(), values.keep, scenario.team.map((b) => b.operator));
+    if (values.also !== undefined && !values.rules) throw new Error("--also goes with --rules");
+    const also = values.rules ? alsoScenario(values.also, args[0] as string) : undefined;
     const minCount = whole(values["min-count"], "min-count", 1);
     const top = whole(values.top, "top", 0);
     const candidates = gearCandidates(data(), scenario, { files: logFixtureFiles(ROOT), ...(extra ? { extra } : {}), ...(minCount !== undefined ? { minCount } : {}), ...(top !== undefined ? { top } : {}) });
@@ -91,7 +126,6 @@ export default command({
       if (reaction !== undefined && !(reaction >= 0)) throw new Error("--reaction must be a number of seconds ≥ 0");
       const seconds = values.duration === undefined ? undefined : Number(values.duration);
       if (seconds !== undefined && !(seconds > 0)) throw new Error("--duration must be > 0");
-      const also = values.also ?? zeroCompanion(args[0] as string);
       const assume = parseAssume(data(), values.assume);
       const rg = await gearOnRules(data(), underAssume(scenario, assume), readRuleList(values.rules), candidates, {
         keep,

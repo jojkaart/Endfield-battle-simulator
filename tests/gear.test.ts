@@ -5,6 +5,7 @@ import { simulate, type Build } from "@efsim/engine";
 import { describeGear, formatGear, gearAscent, gearCandidates, logLoadouts } from "../packages/cli/src/gear.ts";
 import { logFixtureFiles } from "../packages/logs/src/logs.ts";
 import { readScenario } from "../packages/cli/src/simulate.ts";
+import { alsoScenario, keptOperators } from "../packages/cli/src/commands/gear.ts";
 
 const data = loadGameData();
 const root = new URL("..", import.meta.url).pathname;
@@ -95,6 +96,25 @@ describe("a repaired replay", () => {
     expect(r.rotationRepaired).toBe(0);
     expect(r.rotation).toBe(scenario.rotation);
     expect(formatGear(data, scenario, r)).toMatch(/\((\d+ steps? later)?(, )?(\d+ dropped)?\)/);
+  });
+});
+
+// Round 56 (the round-55-rule-driver report point 5): --keep reads names as the other commands do; --also takes none
+// and refuses a missing file before any run.
+describe("the gear command's options", () => {
+  const team = ["chr_0036_jsspsi", "chr_0016_laevat"];
+  it("reads --keep as a name or an id, each in the team", () => {
+    expect([...keptOperators(data, ["Si", "chr_0016_laevat"], team)]).toEqual(team);
+    expect(() => keptOperators(data, ["Arcane"], team)).toThrow(/--keep Arcane: Arcane \(chr_\w+\) isn't in the scenario's team/);
+    expect(() => keptOperators(data, ["zzz-nobody"], team)).toThrow(/--keep zzz-nobody: no operator is called/);
+  });
+
+  it("takes --also none for no second start, and refuses a missing file with the option's usage", () => {
+    const main = `${root}examples/ink-melt.scenario.json`;
+    expect(alsoScenario(undefined, main)).toBe(`${root}examples/ink-melt-zero.scenario.json`);
+    expect(alsoScenario("none", main)).toBeUndefined();
+    expect(alsoScenario(main, main)).toBe(main);
+    expect(() => alsoScenario("none.json", main)).toThrow(/--also none\.json: no such file \(--also <scenario\.json> \| none/);
   });
 });
 
