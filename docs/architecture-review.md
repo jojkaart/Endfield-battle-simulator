@@ -437,6 +437,18 @@ expects zero of the first two, unless the list allows them.
 - Keep the frame-by-frame mode as `exact: true` and test that both give
   the same rotation on the examples.
 
+Status (round 55, 2026-12-06): done. One start check (`canStartAt`, with
+`startsNow` its shortcut) and event stepping (`stepping: "frames"` the
+reference, tests/policy-stepping.test.ts) since 2026-11-16; round 55 made
+it cheap without moving a run: startsNow stops judging a start already
+moved past the state's frame (startFrom's `limit`), a press is applied
+to the read state, and the basic attack is judged like any press (its
+earliest-start cache and `judgeEveryFrame` are gone). The four example
+lists' runs: 89 → 42 CPU s (2.1×), the same digests
+(scripts/probes/planning/rule-runs.ts); the 3–10× estimate stays out of
+reach because about half of a run is now the simulation itself
+(docs/design/rules.md "Speed, round 55").
+
 **10. Assumption toggles.**
 - Collect the open readings that move results (`TIMELINE_ASSUMPTIONS`
   plus kit branches tied to in-game tests 101, 102, 108, 109) as named

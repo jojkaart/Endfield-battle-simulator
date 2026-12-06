@@ -483,7 +483,11 @@ export function earliestStart(ctx: TimelineContext, state: TimelineState, action
   return earliestStart(ctx, advance(ctx, state, hi), action);
 }
 
-export function startFrom(ctx: TimelineContext, state: TimelineState, action: RotationAction): { frame: number } | { error: string } {
+/**
+ * The frame an action's gates allow from the state on (a later one or an error never comes sooner), without judging
+ * whether its current action may end sooner (earliestStart). `limit`: past it, any later frame will do (gatesFrom's).
+ */
+export function startFrom(ctx: TimelineContext, state: TimelineState, action: RotationAction, limit = Infinity): { frame: number } | { error: string } {
   if (!ctx.builds.has(action.operator)) return { error: `${action.operator} isn't in the team` };
   let frame = Math.max(state.frame, action.at ?? 0);
   if (action.skill === "swap") {
@@ -513,8 +517,8 @@ export function startFrom(ctx: TimelineContext, state: TimelineState, action: Ro
   // Every gate below may move the start; one that does (waiting for a combo's window above all) is judged again from
   // there with all of them, until the start stops moving (round-two review: a wait for the window wasn't re-checked).
   for (let round = 0; round < MAX_GATE_ROUNDS; round++) {
-    const r = gatesFrom(ctx, state, action, costs, frame);
-    if ("error" in r || r.frame === frame) return r;
+    const r = gatesFrom(ctx, state, action, costs, frame, limit);
+    if ("error" in r || r.frame === frame || r.frame > limit) return r;
     frame = r.frame;
   }
   return { error: `${action.skill}: its start keeps moving as its gates are judged again (frame ${frame} after ${MAX_GATE_ROUNDS} rounds)` };
@@ -569,8 +573,13 @@ const MAX_GATE_ROUNDS = 16;
  * attack input (enhancedBasic), the SP cost
  * (waited for), availability, ultimate energy and the combo window (waited for: the first frame at which anything is due
  * that opens it). The frame they give, or an error; startFrom judges again from a frame that moved.
+ *
+ * `limit`: a frame past which the answer only has to say "later" (startsNow asks about the state's own frame): once the
+ * start has moved past it, the frame it reached is returned at once, without the gates after it, which judge it on the
+ * state advanced there (the input's mapping, the SP cost, availability, energy, the window). After the cooldown's gate
+ * every gate only moves the start later, so the full judgement would give that frame or a later one, or an error.
  */
-function gatesFrom(ctx: TimelineContext, state: TimelineState, action: RotationAction, costs: ReturnType<typeof skillCosts>, start: number): { frame: number } | { error: string } {
+function gatesFrom(ctx: TimelineContext, state: TimelineState, action: RotationAction, costs: ReturnType<typeof skillCosts>, start: number, limit = Infinity): { frame: number } | { error: string } {
   let frame = start;
   // (A cooldown run at a recovery rate may end within a frame: the skill is ready from the next whole one.)
   frame = Math.max(frame, Math.ceil(state.readyAt[action.skill] ?? 0));
@@ -586,10 +595,12 @@ function gatesFrom(ctx: TimelineContext, state: TimelineState, action: RotationA
     // As the SP and input-mapping loops below: one that doesn't settle is reported, not taken as it stands.
     if (!settled) return { error: `${action.skill}: its cooldown's end keeps moving with the recovery-rate buffs on the way (frame ${frame} after 8 rounds)` };
   }
+  if (frame > limit) return { frame };
   // Without a time, an action waits for the current skill's own hits (interrupting would cancel them); with one, it may
   // interrupt. A skill that runs beside the current one cancels nothing, so it doesn't wait.
   const beside = besideAt(ctx, kitSkill(ctx, action.operator, action.skill), action.operator, state, frame);
   if (action.at === undefined && !beside) frame = Math.max(frame, ownHitsLanded(state, action.operator));
+  if (frame > limit) return { frame };
   // What the basic-attack input is at the start (a buff that maps it: KitBuff.basicAttack), judged again where the start moves.
   const mappedAt = (f: number) => {
     if (!ctx.inputBuffs || costs.kind !== "basic" || costs.timing.specification !== 1) return undefined;
@@ -597,6 +608,8 @@ function gatesFrom(ctx: TimelineContext, state: TimelineState, action: RotationA
   };
   let mapped = mappedAt(frame);
   let gate = actionGate(ctx, state, action.operator, action.skill, frame, mapped);
+  // (actionGate never gives a frame before the one it's asked from.)
+  if ("frame" in gate && gate.frame > limit) return gate;
   for (let i = 0; i < 4 && "frame" in gate && mappedAt(gate.frame) !== mapped; i++) {
     mapped = mappedAt(gate.frame);
     gate = actionGate(ctx, state, action.operator, action.skill, gate.frame, mapped);
@@ -606,6 +619,7 @@ function gatesFrom(ctx: TimelineContext, state: TimelineState, action: RotationA
   frame = gate.frame;
   // A channel that forbids casting (cantCastSkill, a finisher's disable-cast buff) holds every cast of its operator, whatever its priority.
   frame = afterCantCast(ctx, state, action.operator, frame, costs.kind);
+  if (frame > limit) return { frame };
   // A finisher only on a Staggered enemy, once per stagger, and only while the attack input isn't an enhanced basic attack.
   if (costs.timing.specification === 8) {
     const then = advance(ctx, state, frame);
@@ -622,6 +636,7 @@ function gatesFrom(ctx: TimelineContext, state: TimelineState, action: RotationA
     const spThen = spAt(state, frame);
     if (spThen >= spCost) break;
     frame = spReachedAt(state, frame, spCost);
+    if (frame > limit) return { frame };
     const again = costAt(frame);
     if (again === spCost) break;
     spCost = again;

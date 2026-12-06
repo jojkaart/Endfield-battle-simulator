@@ -45,8 +45,10 @@ only where it hides such a mechanism.
   round 53's away-stretch leaving edge; the rest of the stage row's
   one-sided share sits before away stretches: open-problems "The hold-outs'
   stage fights"); next
-  more open readings registered as kit assumptions (tests 101, 102, 108),
-  and a cheaper basic-attack start for the rule driver (now most of a run).
+  more open readings registered as kit assumptions (tests 101, 102, 108);
+  the rule driver's start checks are cheap since round 55 (2.1×, the same
+  runs): about half of a run is now the simulation itself (`situationAt`
+  built eagerly, state copies), the next speed lead.
 - **Friction rounds** ([friction/](friction/README.md)): rounds up to 54
   done (round 54, 2026-12-06, two agents: A: measure's folder records and
   `--with-team-ab-variant`, the dropped bounds inside a Stagger, team-ab
