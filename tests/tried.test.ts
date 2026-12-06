@@ -29,6 +29,12 @@ describe("scripts/tried.ts", () => {
     expect(newSource("abc..def", r)).toEqual({ diffArgs: ["diff", ids["abc"], ids["def"]], base: ids["abc"] });
     expect(newSource("abc..", r)).toEqual({ diffArgs: ["diff", ids["abc"], ids["HEAD"]], base: ids["abc"] });
     expect(() => newSource("abc", r)).toThrow(/<base>\.\.<ref>/);
+    // Round 56 (the round-55-laevatain report point 5): no ancestry needed; a held-back change (committed in abc,
+    // reverted since) is HEAD..abc, the diff that puts it back on HEAD, Base HEAD; the help says so for new and refresh.
+    expect(newSource("HEAD..abc", r)).toEqual({ diffArgs: ["diff", ids["HEAD"], ids["abc"]], base: ids["HEAD"] });
+    const help = readFileSync(new URL("../scripts/tried.ts", import.meta.url), "utf8");
+    expect(help).toMatch(/a held-back change, committed in <x> and\n\/\/ {5}reverted since, is `--commits HEAD\.\.<x>`/);
+    expect(help).toMatch(/refresh <diff> --commits HEAD\.\.<the commit that had it>/);
   });
 
   // Round 34 (the round-36-error-kinds report point 2): a constant's value as a diff, without editing the tree.

@@ -17,7 +17,11 @@
 //   node scripts/tried.ts new <slug> --commits <base>..<ref> -- <path…>
 //     the same from `git diff <base> <ref> -- <path…>` (a change already in a WIP commit, as the rules ask before a
 //     long measure), with `Base: <base>` (round 33, the round-35-freezes report point 3: the prototype was committed,
-//     so `new` found nothing, and its Base line would have named the commit holding the change).
+//     so `new` found nothing, and its Base line would have named the commit holding the change). <base> needn't be an
+//     ancestor of <ref> (`git diff <a> <b>` reads two trees, no history): a held-back change, committed in <x> and
+//     reverted since, is `--commits HEAD..<x>`, the diff that puts it back on HEAD, `Base: HEAD` (round 56, the
+//     round-55-laevatain report point 5: a reset and a temporary commit for what this one command writes). Mind
+//     the paths' later commits: the diff also undoes what HEAD changed there after <x> (comments naming the diff).
 //   node scripts/tried.ts new <slug> --set <file>:<CONST>=<value>… [--at <ref>]
 //     the diff of a constant's value, made as measure's --set makes it (each one-line declaration `[export] const
 //     CONST = …;` set on <ref>'s file, default HEAD), `Base: <ref>`: a dropped value kept without editing the tree
@@ -47,7 +51,8 @@
 //     Base line set to <base> (one added under the first line where it has none): a diff whose hunks conflict,
 //     re-applied by hand and committed, written back under its name (round 40, the round-39-combo-hold report point
 //     2: a scratch script joined the old header to `git diff`, since `new` refuses an existing name and `git diff >`
-//     over one loses the header). Refuses an empty diff.
+//     over one loses the header). Refuses an empty diff. As for `new`, <base> needn't be an ancestor: a held-back
+//     diff whose hunks no longer merge on HEAD is `refresh <diff> --commits HEAD..<the commit that had it>`.
 //   node scripts/tried.ts adopt <docs/tried/x.diff> [--dry-run]
 //     the diff's end of life once its change is in the tree (round 52, the round-49-held-back report point 2: adopting
 //     two held-back diffs touched five places by hand): refuses unless its hunks are in the working tree (`git apply
@@ -169,7 +174,8 @@ export function headerSkeleton(slug: string, date: string, base?: string): strin
 
 /**
  * Where `tried.ts new` takes its diff: `git diff` of the working tree against the index, Base HEAD; or with `--commits
- * <base>..<ref>`, `git diff <base> <ref>`, Base the base commit (its full id from `resolve`).
+ * <base>..<ref>`, `git diff <base> <ref>`, Base the base commit (its full id from `resolve`). Two trees, no history:
+ * `HEAD..<x>` with <x> an older commit holding a change HEAD reverted is the held-back change, Base HEAD.
  */
 export function newSource(commits: string | undefined, resolveRef: (ref: string) => string): { readonly diffArgs: readonly string[]; readonly base: string } {
   if (commits === undefined) return { diffArgs: ["diff"], base: resolveRef("HEAD") };
@@ -389,7 +395,7 @@ function main(argv: readonly string[]): number {
     if (r.status !== 0) throw new Error(`git diff failed: ${r.stderr}`);
     if (!r.stdout.trim()) {
       const committed = ci < 0 ? spawnSync("git", ["diff", "--quiet", "HEAD", "--", ...paths], { cwd: ROOT }).status === 0 : false;
-      throw new Error(`git ${src.diffArgs.join(" ")} -- ${paths.join(" ")} is empty: nothing to keep${committed ? " (the working tree is clean there: a change already committed is kept with --commits <base>..<ref>, its Base the base)" : ""}`);
+      throw new Error(`git ${src.diffArgs.join(" ")} -- ${paths.join(" ")} is empty: nothing to keep${committed ? " (the working tree is clean there: a change already committed is kept with --commits <base>..<ref>, its Base the base; one committed and reverted since, with --commits HEAD..<the commit that had it>)" : ""}`);
     }
     writeFileSync(file, headerSkeleton(slug, date, src.base || undefined) + r.stdout, { flag: "wx" });
     process.stdout.write(`wrote docs/tried/${date}-${slug}.diff: fill in its header, add its line to docs/tried/README.md, name it in its open-problems.md paragraph\n`);
