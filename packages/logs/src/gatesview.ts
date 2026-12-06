@@ -17,6 +17,7 @@ import { allActions, FPS, iconQueue, secondsOf, windowKey, type GameData, type Q
 import type { BuffReplay, MadeCast } from "./buffreplay.ts";
 import { logBuffReplay } from "./logcheck.ts";
 import type { LogFixture } from "./zmdlogs.ts";
+import { windowOperator } from "./windowhistory.ts";
 import { fixtureData } from "./fixturedata.ts";
 
 /** One logged cast against the operator's previous cast (GateRow). */
@@ -234,6 +235,49 @@ export function windowStretches(log: GateRows): WindowStretch[] {
     if (cur) out.push({ ...cur, used: pressedIn(cur.from, cur.until) });
   }
   return out.sort((a, b) => a.from - b.from);
+}
+
+/** How far (s) before a shut press `zmdlogs gates --openers` looks by default. */
+export const OPENERS_SECONDS = 6;
+
+/**
+ * The candidate openers of each of `operators`' combo presses the replay found shut (`zmdlogs gates --openers [s]`;
+ * round 52, the round-50-signs report point 2: Typhoeus's shut presses took a scratch dump of 16 s of hits per press):
+ * in the `seconds` before the press, the operator's window history there (an opening, its end, an event the cooldown
+ * kept out: BuffReplay.windowHistory and windowEvents) and each of its kit triggers with an openCombo action, its
+ * firings (the window events it made) and the events its `on` matched that its conditions refused (ReplayProbe.refusals:
+ * the condition and why). "no candidate" where neither the window nor a trigger did anything there. One replay per log,
+ * its own (no kept records: the refusals are recorded only on asking).
+ */
+export function pressOpeners(data: GameData, log: string, fx: LogFixture, operators: readonly string[], opts: { readonly seconds?: number; readonly assume?: Readonly<Record<string, string>> } = {}): string[] {
+  data = fixtureData(data, fx);
+  const ops = fx.team.map((b) => b.operator).filter((op) => operators.includes(op));
+  if (!ops.length) return [];
+  const openers = new Map(ops.map((op) => [op, (data.kits.operators[op]?.triggers ?? []).filter((t) => allActions(t.do).some((a) => a.kind === "openCombo")).map((t) => t.id)] as const));
+  const refusals = ops.flatMap((op) => (openers.get(op) ?? []).map((id) => `${op}:${id}`));
+  const assume = opts.assume && Object.keys(opts.assume).length ? opts.assume : undefined;
+  const { replay } = logBuffReplay(data, fx, { ...(assume ? { assume } : {}), ...(refusals.length ? { probe: { refusals } } : {}) });
+  const span = Math.round((opts.seconds ?? OPENERS_SECONDS) * FPS);
+  const name = (op: string) => data.operators[op]?.name ?? op;
+  const out: string[] = [];
+  for (const m of replay.made) {
+    if (m.cast.unlogged || m.cast.kind !== "combo" || m.window !== null || !ops.includes(m.cast.operator) || m.skillId === null || noWindow(data, m.cast.operator, m.skillId)) continue;
+    const op = m.cast.operator;
+    const from = m.frame - span;
+    const inSpan = (f: number) => f >= from && f < m.frame;
+    const lines: string[] = [];
+    for (const w of replay.windowHistory ?? []) {
+      if (w.operator !== op || w.first.kind === "forced") continue;
+      if (inSpan(w.first.frame)) lines.push(`      window: opened at ${s(w.first.frame)} (${w.first.kind}${w.first.by !== undefined ? `, trigger ${w.first.by}` : ""})`);
+      for (const e of w.refreshes) if (inSpan(e.frame)) lines.push(`      window: refreshed at ${s(e.frame)}${e.by !== undefined ? ` (trigger ${e.by})` : ""}`);
+      for (const e of w.presses) if (inSpan(e.frame)) lines.push(`      window: pressed at ${s(e.frame)} (${short(e.skillId ?? "?")})`);
+      if (inSpan(w.end.frame) || (w.end.frame >= m.frame && w.first.frame < m.frame)) lines.push(`      window: the one from ${s(w.end.from)} ${w.end.how === "open" ? "still open" : w.end.how} at ${s(w.end.frame)}`);
+    }
+    for (const e of replay.windowEvents ?? []) if (e.kind === "shut" && windowOperator(e.key) === op && inSpan(e.frame)) lines.push(`      window: an event at ${s(e.frame)} kept shut by the cooldown (ready at ${s(e.ready ?? e.frame)}; trigger ${e.by ?? "?"})`);
+    for (const r of replay.triggerRefusals ?? []) if (r.owner === op && inSpan(r.frame)) lines.push(`      trigger ${r.trigger}: refused ${r.event} at ${s(r.frame)}: ${r.reason} (${r.detail})`);
+    out.push(`  ${log} ${s(m.frame)} ${name(op)} ${short(m.skillId)}: window shut; in the ${s(span)} s before (its openCombo triggers ${(openers.get(op) ?? []).join(", ") || "none"}):`, ...(lines.length ? lines.sort((a, b) => Number(/at (\d+\.\d+)/.exec(a)?.[1] ?? 0) - Number(/at (\d+\.\d+)/.exec(b)?.[1] ?? 0)) : ["      no candidate: no window event and no refusal of its openCombo triggers in the replay"]));
+  }
+  return out;
 }
 
 /** A combo-kind skill of `operator`'s kit that needs no combo window (KitSkill.comboWindow false). */

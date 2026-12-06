@@ -2,7 +2,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { gateRows, gateSummary, gatesView, readLogFixture, windowStretches, type GateRow } from "@efsim/logs";
+import { gateRows, gateSummary, gatesView, pressOpeners, readLogFixture, windowStretches, type GateRow } from "@efsim/logs";
 import { ROOT } from "./logverdicts.ts";
 
 const data = loadGameData();
@@ -120,5 +120,15 @@ describe("time gates: a combo that needs no window", () => {
     expect(pursuit).toBeDefined();
     expect(pursuit?.window).toBeUndefined();
     expect(rows.filter((r) => r.skillId === "chr_0033_camille_combo_skill").every((r) => r.window !== undefined)).toBe(true);
+  });
+});
+
+describe("gates --openers (round 52, the round-50-signs report point 2)", () => {
+  it("lists, per shut press, the window history and the openCombo triggers' refusals in the span before it: 1d91's Typhoeus", () => {
+    const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-1d9198480e75.json"));
+    const lines = pressOpeners(data, "1d91", fx, ["chr_0034_typhoea"]);
+    expect(lines).toContain("  1d91 70.20 Typhoeus combo_skill: window shut; in the 6.00 s before (its openCombo triggers talent_sign, talent_sign_own, talent_sign_team, sign_window):");
+    expect(lines).toContain("      window: the one from 56.10 ran out at 64.23");
+    expect(lines.some((l) => l.includes("no candidate"))).toBe(true);
   });
 });

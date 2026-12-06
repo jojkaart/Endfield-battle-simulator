@@ -5,7 +5,7 @@
 // readings (packages/cli/src/measured.ts), the rest replayed; the combo windows take a traced replay, so they come
 // from the replayed logs only (--fresh: every log's).
 
-import { devFixtures, gateRows, gatesView, type GateRows } from "@efsim/logs";
+import { devFixtures, gateRows, gatesView, OPENERS_SECONDS, pressOpeners, type GateRows } from "@efsim/logs";
 import { measuredRecords, replaysLeft } from "../../measured.ts";
 import { subcommand } from "./subcommand.ts";
 
@@ -35,14 +35,29 @@ export default subcommand({
                 [--kept-from <ref>]               The rows measure kept at that commit's code (\`npm run measure --
                                           --at <ref>\` keeps them), nothing replayed: the logs it lacks are left
                                           out, counted on stderr; two codes' rows side by side without a replay
+                [--openers [--openers-span s]]  With --operator: per combo press the replay found shut, what in the
+                                          s before it (default 6) could have opened the window: the operator's
+                                          window history there (an opening, its end, an event the cooldown kept
+                                          out) and each refusal of its openCombo triggers (whose event, the
+                                          condition that failed); "no candidate" where none (a replay per log)
 `,
-  options: { list: { type: "string" }, fresh: { type: "boolean", default: false }, "kept-from": { type: "string" } },
+  options: { list: { type: "string" }, fresh: { type: "boolean", default: false }, "kept-from": { type: "string" }, openers: { type: "boolean", default: false }, "openers-span": { type: "string" } },
   replays: async ({ values, args, assume, operators, selection }) => replaysLeft("gates", selected(args, selection.all === true, operators).map((d) => d.file), assume, { fresh: values.fresh, keptFrom: values["kept-from"] }),
   run: async ({ values, args, data, assume, operators, selection, progress }) => {
     const list = values.list !== undefined ? Number(values.list) : 40;
     if (!Number.isInteger(list) || list < 0) throw new Error("--list takes a count");
     const keptFrom = values["kept-from"];
     const all = selected(args, selection.all === true, operators);
+    if (values.openers) {
+      if (!operators.length) throw new Error("zmdlogs gates --openers takes --operator <op>");
+      const seconds = values["openers-span"] !== undefined ? Number(values["openers-span"]) : OPENERS_SECONDS;
+      if (!(seconds > 0)) throw new Error("--openers-span takes seconds");
+      const lines = all.flatMap(({ short, fx }, i) => {
+        progress(`gates --openers: ${short} (${i + 1}/${all.length})`);
+        return pressOpeners(data(), short, fx, operators, { seconds, assume });
+      });
+      return [`Shut combo presses and what could have opened their window in the ${seconds} s before (the replay's window history and its openCombo triggers' refusals):`, ...(lines.length ? lines : ["  none: no press of theirs found its window shut"])].join("\n");
+    }
     const from = { fresh: values.fresh, keptFrom };
     const { kept, line } = measuredRecords("gates", all.map((d) => d.file), assume, from);
     if (line) progress(line);
