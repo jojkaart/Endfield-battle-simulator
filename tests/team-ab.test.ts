@@ -36,10 +36,10 @@ describe("team-ab", () => {
   // Round 52 (the round-51-combo-queue report point 1): readings on one tree, and an example that stops playing as a row.
   it("takes --base or --variant, one of them, a variant's readings as --assume arguments", () => {
     expect(checkMode({ base: "abc", variant: [] })).toBe("base");
-    expect(checkMode({ base: undefined, variant: ["combo-queue=queue"] })).toBe("variant");
+    expect(checkMode({ variant: ["combo-queue=queue"] })).toBe("variant");
     expect(() => checkMode({ base: "abc", variant: ["a=b"] })).toThrow(/not both/);
-    expect(() => checkMode({ base: undefined, variant: [] })).toThrow(/--base <ref>.*--variant/);
-    expect(() => checkMode({ base: undefined, variant: ["queue"] })).toThrow(/<id>=<reading>/);
+    expect(() => checkMode({ variant: [] })).toThrow(/--base <ref>.*--variant/);
+    expect(() => checkMode({ variant: ["queue"] })).toThrow(/<id>=<reading>/);
     expect(assumeArgs("a=x,b=y")).toEqual(["--assume", "a=x", "--assume", "b=y"]);
   });
 
