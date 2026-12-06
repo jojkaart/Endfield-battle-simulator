@@ -11,13 +11,15 @@
 //   - the cooldown: the frame the replay's cooldown had the skill ready from (TimelineState.readyAt), where the skill
 //     was cast before;
 //   - a combo's window at its press (MadeCast.window: null where the replay had it shut).
-// The view adds the combo windows the replay opened that no logged press of the operator's combo used (window traces).
+// The view adds the combo windows the replay opened that no logged press of the operator's combo used (the window
+// history, BuffReplay.windowHistory: round 54, the backlog-after-round-52 point 2, in place of the window traces).
 
 import { allActions, FPS, iconQueue, secondsOf, windowKey, type GameData, type QueueContext } from "@efsim/engine";
 import type { BuffReplay, MadeCast } from "./buffreplay.ts";
 import { logBuffReplay } from "./logcheck.ts";
 import type { LogFixture } from "./zmdlogs.ts";
 import { windowOperator } from "./windowhistory.ts";
+import { sourceWords } from "./replayrecord.ts";
 import { fixtureData } from "./fixturedata.ts";
 
 /** One logged cast against the operator's previous cast (GateRow). */
@@ -51,23 +53,31 @@ export interface GateRow {
   readonly prevDropped?: true;
 }
 
-/** A combo window the replay opened (GateWindow). */
+/**
+ * A combo window's opening or refresh in the replay (GateWindow): since round 54 one per opening of a window stretch
+ * of the history (BuffReplay.windowHistory: its first opening and refreshes), `stretch` its first opening's frame; a
+ * record kept before has none and was a window trace's change.
+ */
 export interface GateWindow {
   readonly log: string;
   readonly operator: string;
+  /** The opening's frame, and its stretch's end (a record kept before round 54: its trace window's end). */
   readonly from: number;
   readonly until: number;
   /**
    * What opened it: the event's element source (an infliction, the infliction a reaction consumed), else the kit
-   * trigger whose openCombo did (`trigger <id>`: TracedWindow.by, round 48; else WindowTrace.fired, round 47), else "?".
+   * trigger whose openCombo did (`trigger <id>`: WindowEvent.by), else `forced` (the log replay's window for a press
+   * that found it shut: TimelineState.comboWindow `forced`), else "?".
    */
   readonly source: string;
-  /** The kit trigger that opened it (one with an openCombo action among those that fired in its step), where known. */
+  /** The kit trigger whose openCombo made it, where one did. */
   readonly trigger?: string;
-  /** A logged press of the operator's combo inside it (to its end, or one second past an open-ended one). */
+  /** A logged press of the operator's combo inside its stretch (to its end, or one second past an open-ended one). */
   readonly used: boolean;
   /** A window of the operator's own skills (timing.ts windowKey `operator>skillId`: Rossi's combo 3): its key. */
   readonly key?: string;
+  /** Its stretch of the window history: the stretch's first opening's frame (round 54; absent in a record kept before). */
+  readonly stretch?: number;
 }
 
 /** The other operators' combo icons up at a press, older and newer than its own (GateRow.icons). */
@@ -131,14 +141,14 @@ function lockOf(replay: BuffReplay, a: MadeCast, b: MadeCast & { readonly skillI
 }
 
 /**
- * A log's gate rows (and its combo windows with `windows`: from `replay` when `traced`, made with gateWindowTrace's
- * traces, as measure's worker's check is since round 46; else a second replay with window traces).
+ * A log's gate rows (and its combo windows with `windows`: from `replay`'s window history, which every log replay
+ * records; `traced` is read no longer, round 54: the windows came from window traces before).
  */
 export function gateRows(data: GameData, log: string, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>>; readonly windows?: boolean; readonly replay?: BuffReplay; readonly traced?: boolean } = {}): GateRows {
   data = fixtureData(data, fx);
   const assume = opts.assume && Object.keys(opts.assume).length ? opts.assume : undefined;
   const ops = fx.team.map((b) => b.operator);
-  const replay = opts.replay && (!opts.windows || opts.traced) ? opts.replay : logBuffReplay(data, fx, { ...(assume ? { assume } : {}), ...(opts.windows ? { trace: ops.map((op) => `window:${op}`) } : {}) }).replay;
+  const replay = opts.replay ?? logBuffReplay(data, fx, assume ? { assume } : {}).replay;
   const made = replay.made.filter((m): m is MadeCast & { readonly skillId: string } => m.skillId !== null);
   // The run's own kits and own windows (BuffReplay.context; round 52, the round-51-combo-queue report point 2), else the data's.
   const qc = replay.context?.() ?? queueContextOf(data, ops);
@@ -171,20 +181,19 @@ export function gateRows(data: GameData, log: string, fx: LogFixture, opts: { re
   }
   const windows: GateWindow[] = [];
   if (opts.windows) {
-    const presses = (op: string) => made.filter((m) => m.cast.operator === op && m.cast.kind === "combo" && !m.cast.unlogged).map((m) => m.frame);
-    const seen = new Set<string>();
-    for (const t of replay.windowTraces) {
-      const to = t.to;
-      if (!to || (t.from && t.from.from === to.from)) continue;
-      const op = t.key.split(">")[0] as string;
-      const id = `${t.key}|${to.from}`;
-      if (seen.has(id)) continue;
-      seen.add(id);
-      const end = Number.isFinite(to.until) ? to.until : to.from + FPS;
-      // The trigger the engine recorded on the window (TracedWindow.by; round 48, the round-47-combo-windows report
-      // point 5: Rossi's combo-3 windows, a cast trigger's, were "?"), else one of the triggers that fired in the step.
-      const trigger = to.by ?? windowOpener(data, op, t.fired);
-      windows.push({ log, operator: op, from: to.from, until: end, source: to.source ?? t.trigger?.source ?? (trigger !== undefined ? `trigger ${trigger}` : "?"), ...(trigger !== undefined ? { trigger } : {}), used: presses(op).some((f) => f >= to.from - 1 && f <= end + 1), ...(t.key !== op ? { key: t.key } : {}) });
+    // Each stretch of the window history (windowhistory.ts windowHistoryOf; round 54, the backlog-after-round-52 point
+    // 2: the window traces' un-held ends split 4bfc's 68 stretches into 76), an opening a record: its first and its
+    // refreshes. Used: a logged press of the operator's combo (of the window's own skills) inside it, as before.
+    for (const w of replay.windowHistory ?? []) {
+      const [op, skill] = w.key.split(">") as [string, string | undefined];
+      const end = Number.isFinite(w.end.frame) ? w.end.frame : w.end.from + FPS;
+      const from = w.first.frame;
+      const used = made.some((m) => m.cast.operator === op && m.cast.kind === "combo" && !m.cast.unlogged && (skill === undefined || m.skillId === skill) && m.frame >= from - 1 && m.frame <= end + 1);
+      for (const e of [w.first, ...w.refreshes]) {
+        const forced = e.kind === "forced";
+        const source = e.source ? sourceWords(e.source) : e.by !== undefined ? `trigger ${e.by}` : forced ? "forced" : "?";
+        windows.push({ log, operator: op, from: e.frame, until: end, source, ...(e.by !== undefined ? { trigger: e.by } : {}), used, ...(w.key !== op ? { key: w.key } : {}), stretch: from });
+      }
     }
   }
   return { rows, windows };
@@ -211,10 +220,22 @@ export interface WindowStretch {
 }
 
 /**
- * A log's window stretches (WindowStretch), from its windows (GateWindow, by key: a window of the operator's own skills
- * apart, GateWindow.key) and its logged combo presses (its rows; a window of own skills: those skills' presses).
+ * A log's window stretches (WindowStretch): since round 54 its windows' own stretches of the window history (GateWindow
+ * `stretch`: the history's account, as `replay --windows` gives it); for windows kept before, judged from them (by key:
+ * a window of the operator's own skills apart, GateWindow.key) and its logged combo presses (its rows; a window of own
+ * skills: those skills' presses).
  */
 export function windowStretches(log: GateRows): WindowStretch[] {
+  if (log.windows.length && log.windows.every((w) => w.stretch !== undefined)) {
+    const groups = new Map<string, GateWindow[]>();
+    for (const w of log.windows) groups.set(`${w.key ?? w.operator}|${w.stretch}`, [...(groups.get(`${w.key ?? w.operator}|${w.stretch}`) ?? []), w]);
+    return [...groups.values()]
+      .map((ws) => {
+        const first = ws.reduce((a, b) => (b.from < a.from ? b : a));
+        return { log: first.log, operator: first.operator, key: first.key ?? first.operator, from: first.from, until: Math.max(...ws.map((w) => w.until)), source: first.source, windows: ws.length, used: ws.some((w) => w.used) };
+      })
+      .sort((a, b) => a.from - b.from);
+  }
   const out: WindowStretch[] = [];
   const by = new Map<string, GateWindow[]>();
   for (const w of log.windows) by.set(w.key ?? w.operator, [...(by.get(w.key ?? w.operator) ?? []), w]);
@@ -296,9 +317,11 @@ export function windowOpener(data: Pick<GameData, "kits">, operator: string, fir
  * The traces gateRows' combo windows read (ReplayOptions.trace): every team operator's windows. Round 46 (the
  * round-44-tools report point 2): measure's worker passes them to the check it makes anyway (snapshotentry.ts
  * composeCheck's `trace`) where the tree has this function, and keeps the windows (measuredrecords.ts gateWindows).
+ * Since round 54 none: gateRows reads the window history every replay records; the worker still asks this function
+ * whether the tree keeps gate windows (scripts/measure-jobs/entry.ts: a function, so `traced`), and traces nothing.
  */
-export function gateWindowTrace(fx: Pick<LogFixture, "team">): string[] {
-  return fx.team.map((b) => `window:${b.operator}`);
+export function gateWindowTrace(_fx: Pick<LogFixture, "team">): string[] {
+  return [];
 }
 
 /** Frames below which a slack counts as early (a press the replay's own rule doesn't allow): one frame of rounding. */

@@ -2,7 +2,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { gateRows, gateSummary, gatesView, pressOpeners, readLogFixture, windowStretches, type GateRow } from "@efsim/logs";
+import { gateRows, gateSummary, gatesView, logBuffReplay, operatorWindows, pressOpeners, readLogFixture, windowStretches, type GateRow } from "@efsim/logs";
 import { ROOT } from "./logverdicts.ts";
 
 const data = loadGameData();
@@ -87,6 +87,26 @@ describe("time gates", () => {
     expect(liino.filter((w) => w.source === "?")).toEqual([]);
     expect(new Set(liino.map((w) => w.trigger))).toEqual(new Set(["combo_on_reaction", "combo_on_consumed"]));
     expect(liino.find((w) => w.trigger === "combo_on_consumed")?.source).toBe("trigger combo_on_consumed");
+  });
+
+  // Round 54 (the backlog-after-round-52 point 2): the stretches are the window history's (BuffReplay.windowHistory),
+  // one account with `replay --windows`, where window traces' un-held ends split some; a shut press's forced window is
+  // named so. 1d91's Typhoeus: seven stretches, the two forced ones at 28.70 s and 70.20 s.
+  it("takes its stretches from the window history, a forced window named so (1d91's Typhoeus)", () => {
+    const T = "chr_0034_typhoea";
+    const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-1d9198480e75.json"));
+    const { replay } = logBuffReplay(data, fx);
+    const log = gateRows(data, "1d91", fx, { windows: true, replay });
+    const runs = windowStretches(log).filter((w) => w.operator === T);
+    const history = operatorWindows(replay.windowHistory, T);
+    expect(runs.map((w) => [w.from, w.windows])).toEqual(history.map((w) => [w.first.frame, 1 + w.refreshes.length]));
+    expect(runs.filter((w) => w.source === "forced").map((w) => [w.from, w.used])).toEqual([
+      [861, true],
+      [2106, true],
+    ]);
+    // A record kept before round 54 (no `stretch`) is still judged from its windows and the presses.
+    const kept = { rows: log.rows, windows: log.windows.map(({ stretch: _s, ...w }) => w) };
+    expect(windowStretches(kept).length).toBeGreaterThan(0);
   });
 });
 
