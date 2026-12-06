@@ -39,8 +39,9 @@ Decisions:
   round-50-tools report point 2 suggests building that list from the directory.
 
 Checks: `node scripts/identity.ts --base 180812b`: "Everything hashed is the same: a move" (0 of 100 development logs,
-0 of 29 hold-outs; data the same). No engine change, so no team-ab. The final snapshots:update and the premerge
-after main's merge: see below.
+0 of 29 hold-outs; data the same). No engine change, so no team-ab. After main's merge (B's branch included), the final
+snapshots:update rewrote no file ("No log's verdicts moved", every group unchanged) and the premerge at e4fceb0
+passed every step (journal, typecheck, lint, test, logs, tools; 72 min with the lock's queue).
 
 Problem: pending-costs.json's old commits still name hold-outs in their removed lines. Nothing refuses a `git diff`
 over the file (the round-50-tools report point 1).
