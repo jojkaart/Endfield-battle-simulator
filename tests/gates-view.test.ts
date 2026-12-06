@@ -90,6 +90,27 @@ describe("time gates", () => {
   });
 });
 
+describe("time gates: the combo icons up at a press (combo-queue)", () => {
+  // Round 51 (the owner, 2026-12-05: one shared combo key, the icons fired in the order they became available): 79cc
+  // presses Laevatain's combo at 46.50 s and Arcane's at 49.37 s with Si's icon up since her cooldown's end at 45.83 s
+  // (her window from 41.73 s), Arcane's 0.4 s after her own window's refresh at 48.97 s: newest first each time.
+  it("names the older icons up at 79cc's Laevatain and Arcane presses, none newer", () => {
+    const { rows } = gateRows(data, "79cc", readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-79cc42ff7a18.json")));
+    const at = (op: string, s: number) => rows.find((r) => r.operator === op && r.kind === "combo" && Math.abs(r.frame - Math.round(s * 30)) <= 1);
+    expect(at("chr_0016_laevat", 46.5)?.icons).toEqual({ older: ["chr_0032_lizhiyan", "chr_0036_jsspsi"], newer: [] });
+    expect(at("chr_0032_lizhiyan", 49.37)?.icons).toEqual({ older: ["chr_0036_jsspsi"], newer: [] });
+  });
+
+  it("prints the order line: presses with an older icon up and with a newer one", () => {
+    const rows = [
+      row({ kind: "combo", skillId: "chr_0016_laevat_combo_skill", frame: 400, window: true, icons: { older: ["chr_0032_lizhiyan"], newer: [] } }),
+      row({ kind: "combo", skillId: "chr_0016_laevat_combo_skill", frame: 900, window: true }),
+    ];
+    const text = gatesView(data, [{ rows, windows: [] }], { operator: ["chr_0016_laevat"] });
+    expect(text).toContain("order: 1 press(es) with another operator's icon up; 1 with an older one up (out of order oldest-first: combo-queue `queue`) (aaaa 13.33 before Arcane); 0 with a newer one up (out of order newest-first: `stack`)");
+  });
+});
+
 describe("time gates: a combo that needs no window", () => {
   // Round 47 (open-problems "Time gates" item 5): Camille's Hunter Pursuit (combo_skill_2, KitSkill.comboWindow false,
   // cast by her battle-skill button in her ultimate's state) was counted as a press with its window shut.

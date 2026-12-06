@@ -787,6 +787,25 @@ window and nothing resets it (most combos) the two readings are the same.
   and source too read stale counts (the opener's window not taken): hold-outs plain 76.0 → 75.8%, mismatch 8.8 →
   8.9%.
 
+## combo-queue
+
+Round 51. The owner (2026-12-05): "When something triggers the combo, icons show up on screen to show each available
+combo and you trigger them by pressing the single shared combo key. You can only trigger them in the order they became
+available by multiple presses if there's multiple." The development logs' presses against the replay's windows
+(`zmdlogs gates --all`, its order lines, GateRow.icons; scripts/probes/timing/combo-order.ts per press): of 1202
+logged combo presses, 529 came with another operator's icon up (its window open, its combo ready), 936 alone, 108 shut,
+60 in a window a press ran in. Ordered by each icon's latest opening or refresh (or its cooldown's end if later), 236
+pressed with an older icon up, 156 of them with that older combo pressed after it in the same window (79cc 46.50 s
+Laevatain, then 49.37 s Arcane, then 50.97 s Si: each pressed 0.2–0.4 s after its own window's latest opening, Si's
+icon up since 45.83 s), against 48 pressed with a newer icon up (24 of them a Liino or Rossi window no press ever
+used, 9 the newer one pressed within 0.3 s after). Ordered by each window's first opening (a refresh keeping its
+place) the count is 292 against 81. In-game test 125 asks which icon one press fires.
+
+- `free`: the engine until round 51, and the default until test 125 answers.
+- `queue`: the owner's description. Every development log has presses it forbids (236 of 529 with another icon up).
+- `stack`: newest first, the order the development logs' presses follow but in 48 of 529 (most of those a window no
+  press ever used, which may not be a real icon).
+
 ## trigger-cooldowns
 
 The kit compiler says per trigger from the game's mechanism (KitTrigger.cooldownClock; packages/data kits.ts

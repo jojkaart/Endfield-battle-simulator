@@ -13,7 +13,7 @@
 //   - a combo's window at its press (MadeCast.window: null where the replay had it shut).
 // The view adds the combo windows the replay opened that no logged press of the operator's combo used (window traces).
 
-import { allActions, FPS, secondsOf, type GameData } from "@efsim/engine";
+import { allActions, FPS, iconQueue, secondsOf, windowKey, type GameData, type QueueContext } from "@efsim/engine";
 import type { BuffReplay, MadeCast } from "./buffreplay.ts";
 import { logBuffReplay } from "./logcheck.ts";
 import type { LogFixture } from "./zmdlogs.ts";
@@ -38,6 +38,12 @@ export interface GateRow {
   /** A combo's window at its press: false where the replay had it shut. */
   readonly window?: boolean;
   /**
+   * A combo press's place among the combo icons up just before it (pressIcons; engine assumption combo-queue, round 51):
+   * the other operators whose icon became available before this one's (a press under `queue` fires the first of them)
+   * and after it (under `stack`, the last). Absent: no other icon was up, or a row kept before round 51.
+   */
+  readonly icons?: PressIcons;
+  /**
    * The previous cast's kit jumps the replay dropped for logged landings in the part they skip (JUMPDROP): its lock is
    * then the unjumped path's, which a simulation (no log) never takes.
    */
@@ -61,6 +67,36 @@ export interface GateWindow {
   readonly used: boolean;
   /** A window of the operator's own skills (timing.ts windowKey `operator>skillId`: Rossi's combo 3): its key. */
   readonly key?: string;
+}
+
+/** The other operators' combo icons up at a press, older and newer than its own (GateRow.icons). */
+export interface PressIcons {
+  readonly older: readonly string[];
+  readonly newer: readonly string[];
+}
+
+/** What the combo key's queue reads (engine QueueContext), from the data's kits for a team. */
+export function queueContextOf(data: Pick<GameData, "kits">, team: readonly string[]): QueueContext {
+  const kits = new Map(team.flatMap((op) => (data.kits.operators[op] ? [[op, data.kits.operators[op]] as const] : [])));
+  const ownWindows = new Map([...kits].map(([op, k]) => [op, new Set(k.triggers.flatMap((t) => allActions(t.do).flatMap((a) => (a.kind === "openCombo" ? (a.skills ?? []) : []))))] as const));
+  return { kits, ownWindows };
+}
+
+/**
+ * A combo press's place among the icons up just before it (the replay's state a frame before the press: its windows
+ * and cooldowns, engine iconQueue), its own window's availability against the other operators' (a tie in neither
+ * list); undefined where its own window was shut or no other icon was up.
+ */
+export function pressIcons(qc: QueueContext, replay: Pick<BuffReplay, "stateAt">, operator: string, skillId: string, frame: number): PressIcons | undefined {
+  const st = replay.stateAt(frame - 1);
+  if (!st) return undefined;
+  const icons = iconQueue(qc, st, frame - 1);
+  const mine = icons.find((x) => x.key === windowKey(qc, operator, skillId));
+  if (!mine) return undefined;
+  const others = icons.filter((x) => x.key.split(">")[0] !== operator);
+  const older = others.filter((x) => x.at < mine.at).map((x) => x.key.split(">")[0] as string);
+  const newer = others.filter((x) => x.at > mine.at).map((x) => x.key.split(">")[0] as string);
+  return older.length || newer.length ? { older, newer } : undefined;
 }
 
 /** A log's per-cast gate rows and, with `windows`, its combo windows (the view; measure reads gateRows only). */
@@ -100,6 +136,7 @@ export function gateRows(data: GameData, log: string, fx: LogFixture, opts: { re
   const ops = fx.team.map((b) => b.operator);
   const replay = opts.replay && (!opts.windows || opts.traced) ? opts.replay : logBuffReplay(data, fx, { ...(assume ? { assume } : {}), ...(opts.windows ? { trace: ops.map((op) => `window:${op}`) } : {}) }).replay;
   const made = replay.made.filter((m): m is MadeCast & { readonly skillId: string } => m.skillId !== null);
+  const qc = queueContextOf(data, ops);
   const rows: GateRow[] = [];
   for (let i = 0; i < made.length; i++) {
     const b = made[i] as MadeCast & { readonly skillId: string };
@@ -109,6 +146,7 @@ export function gateRows(data: GameData, log: string, fx: LogFixture, opts: { re
     const gate = lock ? Math.max(lock.frame, lock.chainFrom ?? -Infinity) : undefined;
     const castBefore = made.slice(0, i).some((x) => x.cast.operator === b.cast.operator && x.skillId === b.skillId);
     const ready = castBefore && b.cast.kind !== "basic" ? replay.stateAt(b.frame - 1)?.readyAt[b.skillId] : undefined;
+    const icons = b.cast.kind === "combo" && b.window ? pressIcons(qc, replay, b.cast.operator, b.skillId, b.frame) : undefined;
     rows.push({
       log,
       operator: b.cast.operator,
@@ -122,6 +160,7 @@ export function gateRows(data: GameData, log: string, fx: LogFixture, opts: { re
       // A combo-kind skill that needs no window (KitSkill.comboWindow false: Camille's Hunter Pursuit, cast by her
       // battle-skill button in her ultimate's state) has none to find shut (round 47: 13 of her 16 "shut" presses).
       ...(b.cast.kind === "combo" && b.window !== undefined && !noWindow(data, b.cast.operator, b.skillId) ? { window: b.window !== null } : {}),
+      ...(icons ? { icons } : {}),
       ...(a?.dropped?.length ? { prevDropped: true as const } : {}),
     });
   }
@@ -246,6 +285,19 @@ export function gateSummary(rows: readonly GateRow[]): GateSummary {
 }
 
 const s = (f: number) => secondsOf(f).toFixed(2);
+
+/**
+ * The combo order line (GateRow.icons; engine assumption combo-queue): of the presses with another operator's icon up,
+ * those with an older one up (the press `queue` forbids) and with a newer one up (`stack` forbids), and `shown` of each.
+ */
+function orderLine(rows: readonly GateRow[], name: (op: string) => string, shown: number): string {
+  const up = rows.filter((r) => r.icons);
+  if (!up.length) return "";
+  const older = up.filter((r) => r.icons?.older.length);
+  const newer = up.filter((r) => r.icons?.newer.length);
+  const list = (rs: readonly GateRow[], side: "older" | "newer") => (shown && rs.length ? ` (${rs.slice(0, shown).map((r) => `${r.log} ${s(r.frame)} before ${(r.icons?.[side] ?? []).map(name).join("+")}`).join(", ")}${rs.length > shown ? ", …" : ""})` : "");
+  return `order: ${up.length} press(es) with another operator's icon up; ${older.length} with an older one up (out of order oldest-first: combo-queue \`queue\`)${list(older, "older")}; ${newer.length} with a newer one up (out of order newest-first: \`stack\`)${list(newer, "newer")}`;
+}
 const short = (id: string) => id.replace(/^chr_\d+_[a-z0-9]+_/, "");
 
 /** A list's smallest values, for the tables. */
@@ -301,8 +353,12 @@ export function gatesView(data: GameData, logs: readonly GateRows[], opts: { rea
       // Every shut press where operators are named (round 49: the remaining shut presses by opener took a probe), else four.
       const shown = opts.operator?.length ? shut.length : 4;
       lines.push(`  combo: ${combos.length} press(es), ${shut.length} with the window shut${shut.length ? ` (${shut.map((r) => `${r.log} ${s(r.frame)}`).slice(0, shown).join(", ")}${shut.length > shown ? ", …" : ""})` : ""}${ws.length ? `; windows ${runs.length} (stretches; ${ws.length} openings and refreshes), used ${runs.filter((w) => w.used).length}: ${[...bySource].sort((a, b) => b[1].n - a[1].n).map(([k, v]) => `${k} ${v.used}/${v.n}`).join(", ")}` : ""}`);
+      const order = orderLine(combos, name, opts.operator?.length ? Infinity : 4);
+      if (order) lines.push(`  ${order}`);
     }
   }
+  const order = orderLine(rows, name, 0);
+  if (order) lines.push("", `All operators: ${order}`);
   const early = rows.filter((r) => (r.lock?.slack ?? 0) < EARLY_FRAMES || (r.cooldown?.slack ?? 0) < EARLY_FRAMES).sort((a, b) => Math.min(a.lock?.slack ?? 0, a.cooldown?.slack ?? 0) - Math.min(b.lock?.slack ?? 0, b.cooldown?.slack ?? 0));
   if (early.length) {
     lines.push("", `Early presses (${early.length}; by slack${opts.list !== undefined && early.length > opts.list ? `, the first ${opts.list}` : ""}):`);
