@@ -18,7 +18,7 @@ import { afterCantCast, earliestStart, needsWindow, startFrom, windowKey, window
 import { runTriggers } from "./actions.ts";
 import { castSkill, jumpToDive } from "./casting.ts";
 import { advance } from "./advance.ts";
-import { ofCast, ofKind, schedule } from "./schedule.ts";
+import { ofCast, ofKind, schedule, skippedBy } from "./schedule.ts";
 import { teammateStart } from "./teammates.ts";
 import { chanceJumpsOf, hitLandingFrames, landingPathJumps, pathLandings, playedSpans, takenPathLandings } from "./paths.ts";
 import { endTarget, onTarget } from "./targets.ts";
@@ -235,7 +235,7 @@ export function replayCast(ctx: TimelineContext, state: TimelineState, operator:
     const told: { readonly to: "dropped" | "keptSkipped"; readonly j: PendingJump; readonly landings: readonly { readonly hitId: string; readonly frame: number }[] }[] = [];
     const contradicted = ofKind(st.scheduled, "jump").filter((j) => !j.end && ofCast(j, operator, index)).sort((a, b) => a.frame - b.frame).filter((j) => {
       const plan = { frame: j.frame, from: j.from, to: j.to };
-      if (kept.some((k) => j.frame > k.frame && j.frame < k.frame + (k.to - k.from))) {
+      if (kept.some((k) => skippedBy({ at: k.frame, length: k.to - k.from }, j))) {
         path.push({ ...plan, fate: "unreached", why: "in the part an earlier kept jump skips" });
         return false;
       }
@@ -246,7 +246,11 @@ export function replayCast(ctx: TimelineContext, state: TimelineState, operator:
         return false;
       }
       const target = j.frame + (j.to - j.from);
-      const skipped = [...moved.keys()].filter((h) => h.frame >= j.frame && h.frame < target);
+      // What the jump would skip, by jumpCast's own rule (schedule.ts skippedBy): a landing launched before the jump, or
+      // detached, goes on whatever the cast does, so it's no evidence against the jump (round 55: 1a77's 60.46 s
+      // Laevatain battle skill, its 30 → 80 jump dropped for a Magma Fragment tick at 61.53 s, the fragment spawned at
+      // frame 4; her 4 Melting Flame then never used up).
+      const skipped = [...moved.keys()].filter((h) => skippedBy({ at: j.frame, length: j.to - j.from }, h));
       const drop = skipped.length > 0 && skipped.every((h) => !(own.get(h.hitId) ?? []).some((x) => x.frame >= target));
       // Record only (the log check's JUMPDROP lines): which jump went, and the logged landings it would have skipped.
       const at = () => skipped.map((h) => ({ hitId: h.hitId, frame: (moved.get(h) as { frame: number }).frame }));
