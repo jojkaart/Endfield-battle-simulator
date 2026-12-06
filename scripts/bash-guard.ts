@@ -26,6 +26,14 @@
 // (the round-49-mismatched-kits report point 4: a foreground `zmdlogs hits --all --json` ran past 600 s): a view that
 // reads the hit-record cache (no lock) is refused too when the logs the cache lacks would take more than viewlock.ts
 // CACHED_FOREGROUND_MINUTES to replay (cachedWork), the estimate in the message.
+//
+// And the history of tests/slow/pending-costs.json (round 52, the round-50-tools report point 1): the file keys a
+// hold-out by a hash since 12a7f86, but that commit's removed lines and every earlier version name hold-outs beside
+// their seconds. A `git diff` between commits, a `git show` or a `git log -p` whose pathspec reaches the file (none, a
+// folder holding it, a glob) is refused when the patch it prints holds a version from before the rekeying (an endpoint
+// or a commit that touched the file and isn't a strict descendant of 12a7f86, asked of git; `git show <rev>:<path>` too),
+// unless an excluding pathspec leaves it out (`-- . ':!tests/slow/pending-costs.json'`); a stat, name or quiet form
+// prints no line and passes.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -102,6 +110,140 @@ export function holdoutRefusal(command: string): string | undefined {
     return `a command naming a hold-out path (${m[0]}): hold-out logs are never opened, listed or grepped, nor their verdicts diffed or opened (CLAUDE.md, the hold-out paragraph). Leave it out with an excluding pathspec (-- . ':!fixtures/holdout'), read aggregates through scripts/accuracy.ts --compare, and stage or commit such a path only with git add or git commit -q (its own call).`;
   }
   return undefined;
+}
+
+/** The file whose history names hold-outs, and the commit from which its versions key them by hash (round 50, 12a7f86). */
+export const PENDING_COSTS = "tests/slow/pending-costs.json";
+const PENDING_COSTS_REKEY = "12a7f86";
+
+/** What the pending-costs rule asks of git (the hook's cwd; tests give their own). */
+export interface HistoryOracle {
+  /** The commit a revision names, or undefined (a path, an option's value). */
+  readonly commit: (rev: string) => string | undefined;
+  /** Whether a commit's version of the file keys hold-outs by name: neither the rekeying commit nor a descendant of it. */
+  readonly beforeRekey: (commit: string) => boolean;
+  /** The commits of a log (its revs and its limiting options as given: -n 3, --since=…) that touched the file. */
+  readonly touching: (revs: readonly string[], limits: readonly string[]) => readonly string[];
+  /** Whether a commit's own diff touches the file. */
+  readonly touches: (commit: string) => boolean;
+  /** The merge base of two commits (for `a...b`). */
+  readonly mergeBase: (a: string, b: string) => string | undefined;
+}
+
+/** Options of git diff, show and log that take their value as the next word. */
+const VALUE_OPTIONS = new Set(["-n", "--max-count", "--skip", "--author", "--committer", "--grep", "--since", "--after", "--until", "--before", "--format", "--pretty", "-S", "-G", "-O", "--diff-filter", "--relative"]);
+/** A log's options that limit its commits (passed on to the oracle's own log). */
+const LIMITS = /^(?:-n|-\d+|--max-count(?:=.*)?|--skip(?:=.*)?|--author(?:=.*)?|--committer(?:=.*)?|--grep(?:=.*)?|--since(?:=.*)?|--after(?:=.*)?|--until(?:=.*)?|--before(?:=.*)?|--first-parent|--no-merges|--merges|--all|--branches(?:=.*)?|--reverse)$/;
+/** Options under which a diff, show or log prints no patch line. */
+const NO_PATCH = /^(?:--stat\b.*|--shortstat|--numstat|--name-only|--name-status|--summary|--dirstat\b.*|--quiet|--no-patch|-s|--raw|--check)$/;
+
+/** Whether a positive pathspec reaches the file: the root, a folder holding it, the file, or any glob. */
+function pathReaches(p: string): boolean {
+  const clean = p.replace(/^\.\//, "").replace(/\/+$/, "");
+  if (clean === "." || clean === "" || /[*?[]/.test(clean)) return true;
+  return PENDING_COSTS === clean || PENDING_COSTS.startsWith(`${clean}/`);
+}
+
+/** Whether an excluding pathspec (`:!x`, `:^x`, `:(exclude)x`) leaves the file out. */
+function excludes(p: string): boolean {
+  const m = /^:(?:!|\^|\(exclude\))(.*)$/.exec(p);
+  return m !== null && m[1] !== undefined && pathReaches(m[1]) && !/[*?[]/.test(m[1]) && m[1].replace(/^\.\//, "") !== ".";
+}
+
+/**
+ * Why a git command would print a version of tests/slow/pending-costs.json from before its rekeying, or undefined
+ * (round 52, the round-50-tools report point 1). Only `git diff` with a commit, `git show` and `git log -p` are judged.
+ */
+export function pendingCostsRefusal(command: string, git: HistoryOracle): string | undefined {
+  const m = /^\s*git\s+(diff|show|log)\b([^;&|<>]*)/.exec(command);
+  if (!m) return undefined;
+  const sub = m[1] as "diff" | "show" | "log";
+  const words = [...(m[2] ?? "").matchAll(/'([^']*)'|"([^"]*)"|(\S+)/g)].map((w) => w[1] ?? w[2] ?? w[3] ?? "");
+  const dash = words.indexOf("--");
+  const head = dash >= 0 ? words.slice(0, dash) : words;
+  const options: string[] = [];
+  const operands: string[] = [];
+  for (let i = 0; i < head.length; i++) {
+    const w = head[i] as string;
+    if (w.startsWith("-")) {
+      options.push(w);
+      if (VALUE_OPTIONS.has(w)) options.push(head[++i] ?? "");
+    } else operands.push(w);
+  }
+  if (options.some((o) => NO_PATCH.test(o))) return undefined;
+  if (sub === "log" && !options.some((o) => /^(?:-p|-u|--patch|-U\d*|--unified=.*|--word-diff.*|-L.*|--cc|-c|-m)$/.test(o))) return undefined;
+  const why = `a git ${sub} that would print tests/slow/pending-costs.json from before its rekeying (12a7f86): those versions name hold-outs beside their seconds (CLAUDE.md, the hold-out paragraph). Leave it out with an excluding pathspec (-- . ':!${PENDING_COSTS}'), or use --stat / --name-only.`;
+  // `git show <rev>:<path>`: a blob, printed whole.
+  for (const o of operands) {
+    const blob = /^([^:]+):(?:\.\/)?(.+)$/.exec(o);
+    if (sub === "show" && blob && blob[2] === PENDING_COSTS) {
+      const c = git.commit(blob[1] as string);
+      if (c === undefined || git.beforeRekey(c)) return why;
+    }
+  }
+  const revs: string[] = [];
+  const paths: string[] = dash >= 0 ? words.slice(dash + 1) : [];
+  for (const o of operands) {
+    if (/^[^:]+:/.test(o) && !o.startsWith(":")) continue;
+    const ends = o.includes("...") ? o.split("...") : o.includes("..") ? o.split("..") : [o];
+    if (ends.every((e) => e === "" || git.commit(e) !== undefined) && !(ends.length === 1 && o.startsWith(":"))) revs.push(o);
+    else paths.push(o);
+  }
+  if (paths.some(excludes)) return undefined;
+  const positive = paths.filter((p) => !p.startsWith(":"));
+  if (positive.length && !positive.some(pathReaches)) return undefined;
+  if (sub === "diff") {
+    // The endpoints: each rev, both sides of a..b, a...b's merge base and b; the working tree and index are rekeyed.
+    const ends: string[] = [];
+    for (const r of revs) {
+      if (r.includes("...")) {
+        const [a, b] = r.split("...").map((e) => git.commit(e || "HEAD"));
+        const mb = a && b ? git.mergeBase(a, b) : undefined;
+        if (mb) ends.push(mb);
+        if (b) ends.push(b);
+      } else for (const e of r.split("..")) {
+        const c = git.commit(e || "HEAD");
+        if (c) ends.push(c);
+      }
+    }
+    return ends.some((c) => git.beforeRekey(c)) ? why : undefined;
+  }
+  if (sub === "show") {
+    const shown = revs.length ? revs.map((r) => git.commit(r)).filter((c): c is string => c !== undefined) : [git.commit("HEAD")].filter((c): c is string => c !== undefined);
+    return shown.some((c) => git.touches(c) && git.beforeRekey(c)) ? why : undefined;
+  }
+  const limits: string[] = [];
+  for (let i = 0; i < options.length; i++) {
+    const o = options[i] as string;
+    if (VALUE_OPTIONS.has(o)) {
+      if (LIMITS.test(o)) limits.push(o, options[i + 1] ?? "");
+      i++;
+    } else if (LIMITS.test(o)) limits.push(o);
+  }
+  return git.touching(revs, limits).some((c) => git.beforeRekey(c)) ? why : undefined;
+}
+
+/** The pending-costs oracle over the repository at `cwd`. */
+export function gitHistory(cwd: string): HistoryOracle {
+  const run = (args: readonly string[]) => spawnSync("git", args, { cwd, encoding: "utf8" });
+  let rekeyed: string | undefined;
+  const rekey = () => (rekeyed ??= run(["rev-parse", "--verify", "--quiet", `${PENDING_COSTS_REKEY}^{commit}`]).stdout?.trim() ?? "");
+  return {
+    commit: (rev) => {
+      const r = run(["rev-parse", "--verify", "--quiet", `${rev}^{commit}`]);
+      return r.status === 0 ? r.stdout.trim() : undefined;
+    },
+    // Without the rekeying commit in this clone every version is judged as before it.
+    beforeRekey: (c) => !rekey() || c === rekey() || run(["merge-base", "--is-ancestor", rekey(), c]).status !== 0,
+    // The log's own commits (its limits as given) that are among the file's: two cheap lists of hashes.
+    touching: (revs, limits) => {
+      const lines = (args: readonly string[]) => (run(["log", "--format=%H", ...args]).stdout ?? "").split("\n").filter(Boolean);
+      const file = new Set(lines([...revs, "--", PENDING_COSTS]));
+      return limits.length ? lines([...limits, ...revs]).filter((c) => file.has(c)) : [...file];
+    },
+    touches: (c) => (run(["show", "--format=", "--name-only", c, "--", PENDING_COSTS]).stdout ?? "").trim() !== "",
+    mergeBase: (a, b) => run(["merge-base", a, b]).stdout?.trim() || undefined,
+  };
 }
 
 /** A zmdlogs view run through the CLI (efsim, `npm run efsim --`, or its main.ts): the view and its arguments, or undefined. */
@@ -190,7 +332,7 @@ async function main(argv: readonly string[]): Promise<number> {
   if (argv[0] === "--check" || argv[0] === "--check-file") {
     const command = argv[0] === "--check-file" ? readFileSync(argv[1] ?? "", "utf8").replace(/\n$/, "") : argv.slice(1).join(" ");
     // A command checked by hand is judged as a foreground call.
-    const why = refusal(command) ?? staleCommit(command, process.cwd()) ?? (await lockedView(command, false));
+    const why = refusal(command) ?? staleCommit(command, process.cwd()) ?? pendingCostsRefusal(command, gitHistory(process.cwd())) ?? (await lockedView(command, false));
     process.stdout.write(why ? `refused: ${why}\n` : "ok\n");
     return why ? 1 : 0;
   }
@@ -205,6 +347,11 @@ async function main(argv: readonly string[]): Promise<number> {
   let why = refusal(command);
   try {
     why ??= staleCommit(command, typeof input.cwd === "string" ? input.cwd : process.cwd());
+  } catch {
+    // never block on the guard's own failure
+  }
+  try {
+    why ??= pendingCostsRefusal(command, gitHistory(typeof input.cwd === "string" ? input.cwd : process.cwd()));
   } catch {
     // never block on the guard's own failure
   }
