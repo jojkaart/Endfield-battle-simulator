@@ -3,7 +3,7 @@
 // LOGONLY lines (followupsview.ts LogOnlyFollowUp.refusals).
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { followUps, logBuffReplay, readLogFixture } from "@efsim/logs";
+import { followUps, logBuffReplay, readLogFixture, refusalLine, siblingFirings } from "@efsim/logs";
 import { secondsOf } from "@efsim/engine";
 
 const data = loadGameData();
@@ -23,6 +23,8 @@ describe("a watched trigger's refusals", () => {
 
   it("is a record only: the replay without the probe records none and lands the same", () => {
     expect(plain.triggerRefusals).toEqual([]);
+    expect(plain.triggerFirings).toEqual([]);
+    expect((watched.triggerFirings ?? []).length).toBeGreaterThan(0);
     expect(watched.hits.map((l) => `${l.frame} ${l.hitId} ${l.damage}`)).toEqual(plain.hits.map((l) => `${l.frame} ${l.hitId} ${l.damage}`));
   });
 
@@ -40,5 +42,30 @@ describe("a watched trigger that fired without its openCombo (reason `openCombo`
     const below = (triggerRefusals ?? []).filter((r) => r.reason === "openCombo");
     expect(below.length).toBeGreaterThan(0);
     expect(below.every((r) => r.trigger === "talent_sign_team" && r.detail === JSON.stringify({ stack: "signs", atLeast: 8 }))).toBe(true);
+  });
+});
+
+// Round 56 (the round-55-typhoeus-team report point 2): `gates --openers` listed talent_sign_own's `by self` refusal of
+// a teammate's burst with no sign that talent_sign_team took it (9c6e 47.73 s, a brief called the burst refused). A
+// watched trigger's firings are recorded beside its refusals (TimelineState.triggerFirings), and a refusal's line names
+// the sibling that took the event.
+describe("a refusal another watched trigger of the same owner took (WatchedFiring)", () => {
+  const TYPHOEUS = "chr_0034_typhoea";
+  const dbae = readLogFixture(new URL("../fixtures/zmdlogs-dbaee23b801d.json", import.meta.url).pathname);
+  const signs = ["talent_sign_own", "talent_sign_team"].map((t) => `${TYPHOEUS}:${t}`);
+  const { triggerRefusals, triggerFirings } = logBuffReplay(data, dbae, { probe: { refusals: signs } }).replay;
+
+  it("names talent_sign_team as taking Arcane's burst talent_sign_own refused (dbae 8.50 s)", () => {
+    const r = (triggerRefusals ?? []).find((x) => x.trigger === "talent_sign_own" && x.event === `status ${ARCANE} burstApplied natural` && Math.abs(secondsOf(x.frame) - 8.5) < 0.02);
+    if (!r) throw new Error("no talent_sign_own refusal of Arcane's burst at 8.50 s");
+    expect(r.reason).toBe("by");
+    expect(siblingFirings(r, triggerFirings ?? [])).toEqual(["talent_sign_team"]);
+    expect(refusalLine(r, triggerFirings ?? [])).toBe(`      trigger talent_sign_own: refused status ${ARCANE} burstApplied natural at 8.50: by (by self: the event is ${ARCANE}'s, not ${TYPHOEUS}'s) (taken by ${TYPHOEUS}:talent_sign_team at the same frame)`);
+  });
+
+  it("matches only the same owner, frame and event: a firing on another event at that frame took nothing", () => {
+    const r = { frame: 10, owner: TYPHOEUS, trigger: "a", event: "status x burstApplied natural", reason: "by" as const, detail: "" };
+    expect(siblingFirings(r, [{ frame: 10, owner: TYPHOEUS, trigger: "b", event: "status x consumed natural" }, { frame: 11, owner: TYPHOEUS, trigger: "c", event: r.event }, { frame: 10, owner: ARCANE, trigger: "d", event: r.event }, { frame: 10, owner: TYPHOEUS, trigger: "a", event: r.event }])).toEqual([]);
+    expect(refusalLine(r, [])).not.toContain("taken by");
   });
 });

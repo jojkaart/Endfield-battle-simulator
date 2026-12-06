@@ -177,6 +177,7 @@ const STATE_KEY: KeyRules<TimelineState> = {
   comboTrigger: true,
   windowEvents: "a statistic (a replayed fight's combo window events, for the log replay's views; absent in a simulation): nothing in the fight reads it",
   triggerRefusals: "a statistic (a probe's watched triggers' refusals, for the log replay's views; absent in a simulation): nothing in the fight reads it",
+  triggerFirings: "a statistic (a probe's watched triggers' firings, for the log replay's views; absent in a simulation): nothing in the fight reads it",
   // Read as max(frame, it) (resources.ts spAt, spReachedAt; timing.ts) and raised with max (casting.ts); under sp-regen
   // `ticks` a past one is the ticks' phase, which the next tick's frame shows.
   spPausedUntil: (f, env) => (f > env.frame ? f : env.scenario.spTick ? (env.frame - f) % env.scenario.spTick : undefined),

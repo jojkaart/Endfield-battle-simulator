@@ -187,6 +187,7 @@ export function runTriggers(ctx: TimelineContext, state: TimelineState, initial:
             continue;
           }
         }
+        if (watched) st = { ...st, triggerFirings: [...(st.triggerFirings ?? []), { frame: e.frame, owner, trigger: t.id, event: firingLabel(e) }] };
         const cooldown = t.cooldown === undefined ? 0 : Math.round(evaluate(t.cooldown, ec) * FPS);
         // A cooldown on the world's clock (KitTrigger.cooldownClock; engine assumption trigger-cooldowns) is held by
         // every later stop and hold (clock.ts shiftTriggerCooldowns) and, started inside a running one, by the rest of

@@ -14,7 +14,7 @@
 // The view adds the combo windows the replay opened that no logged press of the operator's combo used (the window
 // history, BuffReplay.windowHistory: round 54, the backlog-after-round-52 point 2, in place of the window traces).
 
-import { allActions, FPS, iconQueue, secondsOf, windowKey, type GameData, type QueueContext } from "@efsim/engine";
+import { allActions, FPS, iconQueue, secondsOf, windowKey, type GameData, type QueueContext, type TriggerRefusal, type WatchedFiring } from "@efsim/engine";
 import type { BuffReplay, MadeCast } from "./buffreplay.ts";
 import { logBuffReplay } from "./logcheck.ts";
 import type { LogFixture } from "./zmdlogs.ts";
@@ -303,8 +303,7 @@ export function pressOpeners(data: GameData, log: string, fx: LogFixture, operat
     for (const e of replay.windowEvents ?? []) if (e.kind === "shut" && windowOperator(e.key) === op && inSpan(e.frame)) lines.push(`      window: an event at ${s(e.frame)} kept shut by the cooldown (ready at ${s(e.ready ?? e.frame)}; trigger ${e.by ?? "?"})`);
     for (const r of replay.triggerRefusals ?? []) {
       if (r.owner !== op || !inSpan(r.frame)) continue;
-      // A firing whose openCombo's own condition failed (TriggerRefusal `openCombo`): the trigger acted, the window didn't open.
-      lines.push(r.reason === "openCombo" ? `      trigger ${r.trigger}: fired on ${r.event} at ${s(r.frame)}, its openCombo refused: if (${r.detail})` : `      trigger ${r.trigger}: refused ${r.event} at ${s(r.frame)}: ${r.reason} (${r.detail})`);
+      lines.push(refusalLine(r, replay.triggerFirings ?? []));
     }
     out.push(`  ${log} ${s(m.frame)} ${name(op)} ${short(m.skillId)}: window shut; in the ${s(span)} s before (its openCombo triggers ${(openers.get(op) ?? []).join(", ") || "none"}):`, ...(lines.length ? lines.sort((a, b) => Number(/at (\d+\.\d+)/.exec(a)?.[1] ?? 0) - Number(/at (\d+\.\d+)/.exec(b)?.[1] ?? 0)) : ["      no candidate: no window event and no refusal of its openCombo triggers in the replay"]));
     // The log's side: the logged hits whose key shows each trigger's event, in the same span (the log's ms: frames as the log's clock).
@@ -318,6 +317,27 @@ export function pressOpeners(data: GameData, log: string, fx: LogFixture, operat
     }
   }
   return out;
+}
+
+/**
+ * The other watched triggers of a refusal's owner that fired on the event it refused, at its frame (WatchedFiring;
+ * round 56, the round-55-typhoeus-team report point 2: 9c6e 47.73 s listed talent_sign_own's `by self` refusal of
+ * Arcane's burst, which talent_sign_team took as her 5th Sign, and a brief called the burst refused). Each trigger
+ * once, in firing order.
+ */
+export function siblingFirings(r: TriggerRefusal, firings: readonly WatchedFiring[]): string[] {
+  return [...new Set(firings.filter((f) => f.owner === r.owner && f.trigger !== r.trigger && f.frame === r.frame && f.event === r.event).map((f) => f.trigger))];
+}
+
+/**
+ * `gates --openers`' line for a watched trigger's refusal: a firing whose openCombo's own condition failed
+ * (TriggerRefusal `openCombo`: the trigger acted, the window didn't open), else the refusal, and "(taken by
+ * <owner>:<trigger> at the same frame)" where another watched trigger of its owner fired on that event (siblingFirings).
+ */
+export function refusalLine(r: TriggerRefusal, firings: readonly WatchedFiring[]): string {
+  if (r.reason === "openCombo") return `      trigger ${r.trigger}: fired on ${r.event} at ${s(r.frame)}, its openCombo refused: if (${r.detail})`;
+  const taken = siblingFirings(r, firings);
+  return `      trigger ${r.trigger}: refused ${r.event} at ${s(r.frame)}: ${r.reason} (${r.detail})${taken.length ? ` (taken by ${taken.map((t) => `${r.owner}:${t}`).join(", ")} at the same frame)` : ""}`;
 }
 
 /** A combo-kind skill of `operator`'s kit that needs no combo window (KitSkill.comboWindow false). */

@@ -627,6 +627,18 @@ export interface TriggerRefusal {
 }
 
 /**
+ * A watched kit trigger's firing (TimelineState.triggerFirings): its `on` matched the event and its cause, cooldown,
+ * counts, `if` and chance let it act (its actions run now, or are scheduled by its delay or afterHits); the firing
+ * (TriggerFiring) with its owner. Beside TriggerRefusal, so a view that lists one trigger's refusal of an event can say
+ * another trigger of the same owner took it (round 56, the round-55-typhoeus-team report point 2: 9c6e 47.73 s,
+ * talent_sign_own's `by self` refusal of Arcane's burst read as "refused" in a brief, though talent_sign_team took it
+ * as Typhoeus's 5th Sign).
+ */
+export interface WatchedFiring extends TriggerFiring {
+  readonly owner: string;
+}
+
+/**
  * The whole simulation state: plain data, cheap to copy for branching. A new field needs its rule in
  * timeline/statekey.ts STATE_KEY (KeyRule: `true`, all of it counts; a string, why none of it does; a function, the part
  * that counts), which decides whether the rotation search may merge two states that differ in it
@@ -724,6 +736,8 @@ export interface TimelineState {
   readonly windowEvents?: readonly WindowEvent[];
   /** The watched triggers' refusals so far, in order (TimelineScenario.watchTriggers; TriggerRefusal). A statistic, as rolls. */
   readonly triggerRefusals?: readonly TriggerRefusal[];
+  /** The watched triggers' firings so far, in order (TimelineScenario.watchTriggers; WatchedFiring). A statistic, as rolls. */
+  readonly triggerFirings?: readonly WatchedFiring[];
   /**
    * After a spend: SP.pauseAfterSpendFrames on. Under engine assumption `sp-regen` `pause` the frame until which SP
    * doesn't regenerate; under `ticks` (spTick set) the frame of the first regeneration tick after the spend, the

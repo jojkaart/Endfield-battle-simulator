@@ -22,7 +22,7 @@
 
 import {
   activeAt, advance, readingOf, LINK_FRAMES, lockOnSkill, maxEnergy, skillCosts, spAt, spCostAt, parseReactionEvent, effectiveKit, FPS, reaches,
-  type EventLanding, type GameData, type LandedHit, type LandingInputs, type Modifier, type OperatorKit, type ReactionRecord, type RollRecord, type SkillType, type TargetDeathOptions, type TimelineContext, type TimelineScenario, type TimelineState, type TriggerRefusal, type WindowEvent,
+  type EventLanding, type GameData, type LandedHit, type LandingInputs, type Modifier, type OperatorKit, type ReactionRecord, type RollRecord, type SkillType, type TargetDeathOptions, type TimelineContext, type TimelineScenario, type TimelineState, type TriggerRefusal, type WatchedFiring, type WindowEvent,
 } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 
@@ -205,6 +205,8 @@ export interface BuffReplay {
   readonly windowEvents?: readonly WindowEvent[];
   /** With ReplayProbe.refusals: the watched triggers' refusals in the final run (TimelineState.triggerRefusals). Absent: no run. */
   readonly triggerRefusals?: readonly TriggerRefusal[];
+  /** With ReplayProbe.refusals: the watched triggers' firings in the final run (TimelineState.triggerFirings). Absent: no run. */
+  readonly triggerFirings?: readonly WatchedFiring[];
   /**
    * The final run's timeline context, read-only (round 52, the round-51-combo-queue report point 2: gatesview.ts rebuilt
    * the kits' own windows from the data for the engine's iconQueue): what a view asks the engine about a replayed state
@@ -978,7 +980,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
     triggerTraces: main?.triggerTraces ?? [],
     stackTraces: main?.stackTraces ?? [],
     windowTraces: main?.windowTraces ?? [],
-    ...(main ? { windowEvents: main.st.windowEvents ?? [], windowHistory: windowHistoryOf(main.st), triggerRefusals: main.st.triggerRefusals ?? [], context: () => main.ctx } : {}),
+    ...(main ? { windowEvents: main.st.windowEvents ?? [], windowHistory: windowHistoryOf(main.st), triggerRefusals: main.st.triggerRefusals ?? [], triggerFirings: main.st.triggerFirings ?? [], context: () => main.ctx } : {}),
     appliedStops: main?.appliedStops ?? [],
     hiddenHolds: placedHolds,
     holdClocks,
