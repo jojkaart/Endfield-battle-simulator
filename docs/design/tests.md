@@ -250,12 +250,20 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   whose hidden holds it placed again (the plain tree's against the
   variant's, the run's dropped bounds; hold-outs a count): a rule on one
   clock moves the others' hits through the holds (round 29, the own-buff
-  holds report points 1 and 3).
+  holds report points 1 and 3); the dropped bounds a Stagger's flatness
+  dropped are counted apart, "inside a Stagger" (HoldsSig.stills, round
+  54). A section's code record (measured-code.json) is decided by
+  measure.ts folderRecords and written after its summary, so a record
+  that fails is a line of the summary, not a lost section (round 54).
 - **One ticket for a reading's whole evaluation** (round 50, the
   round-49-combo-gates report point 1): `--with-smoke` and
   `--with-team-ab <ref>` run smoke (`smoke --at`) and team-ab (`--now`)
   at the measured code inside measure's own ticket, after its replays:
-  one queue wait for the three. `with-lock --status` names this
+  one queue wait for the three; `--with-team-ab-variant <id>=<r>[,…]`
+  (repeatable) adds team-ab `--variant` there, a reading's team cost
+  (round 54, the round-53-combo-windows report point 6: five tickets of
+  one worktree waited one after another). `team-ab --identity-only`
+  stops after the identity rows (round 54). `with-lock --status` names this
   worktree's waiting measure or team-ab a later ticket of its own makes
   redundant, and a smoke or team-ab a later `measure --with-*` runs.
 - **A variant patch measured on the logs a view moves** (round 50, the
