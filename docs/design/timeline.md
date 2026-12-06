@@ -610,8 +610,12 @@ the Arts reactions keep their place after the hit's damage.
 where the game reads team positions: a kit's `teamSlotElement` predicate
 (Si's battle skill inflicts Heat when Team Position 01 is a Heat
 operator) or a cooldown change for the member in a slot (her ultimate's
-talent), both from the data; and the default controlled operator is the
-first. Beyond that, the engine keeps one order the game doesn't
+talent), both from the data; the default controlled operator is the
+first; and combo icons that come up on the same frame fire through the
+shared combo key in team order unless the scenario's `comboPriority`
+(the game's setting) says otherwise (in-game test 126, engine assumption
+combo-queue `queue`; `tests/team-order.test.ts` keeps the original order
+as the reordered teams' priority). Beyond that, the engine keeps one order the game doesn't
 document: triggers of different operators on one event run in team order.
 They judge their conditions on the state at the event, but each one's
 actions see the earlier ones' (stacks used up, buffs refreshed, events
