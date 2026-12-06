@@ -18,7 +18,7 @@ if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 const data = loadGameData();
 const A = operatorId(data, "Arcane");
 const ds: number[] = [];
-for (const { short, fx } of devFixtures({ withOperators: [A] })) {
+for (const { short, fx } of devFixtures({ withAllOperators: [A] })) {
   const bursts = fx.hits.filter((h) => h.operator === A && /^buff_common_(\w+)_\1_triggered$/.test(h.event)).map((h) => h.t);
   const sinces = new Set<number>();
   for (const h of fx.hits) for (const e of [...h.effects, ...h.boundaryEffects]) if (e.buff === "buff_wpn_funnel_0016_will_atk" && e.since !== undefined) sinces.add(e.since);

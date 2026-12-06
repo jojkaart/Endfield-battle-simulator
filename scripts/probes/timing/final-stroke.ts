@@ -14,7 +14,7 @@ if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const list = process.argv.includes("--list");
 const gaps: number[] = [];
-for (const { short, fx } of devFixtures({ withOperators: ["Si"] })) {
+for (const { short, fx } of devFixtures({ withAllOperators: ["Si"] })) {
   const si = fx.team.find((b) => b.operator.includes("jsspsi"))?.operator;
   if (!si) continue;
   for (const h of fx.hits) {

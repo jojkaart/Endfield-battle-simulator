@@ -21,7 +21,7 @@ const followups = subcommand({
     if (!named.length && !selection.all) throw new Error("zmdlogs followups takes fixtures (ids such as d4fb) or --all");
     if (named.length && selection.all) throw new Error("zmdlogs followups: fixtures or --all, not both");
     const op = operators[0] as string;
-    const logs = devFixtures(named.length ? { ids: [...named] } : { withOperators: [op] });
+    const logs = devFixtures(named.length ? { ids: [...named] } : { withAllOperators: [op] });
     return followUpsView(data(), logs, op, { ...(values.trigger !== undefined ? { trigger: new RegExp(values.trigger) } : {}), assume, progress });
   },
 });

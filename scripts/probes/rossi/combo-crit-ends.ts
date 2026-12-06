@@ -15,7 +15,7 @@ import { printHelp } from "../../usage.ts";
 if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const data = loadGameData();
-for (const { short } of devFixtures({ withOperators: ["chr_0028_wulfa"] })) {
+for (const { short } of devFixtures({ withAllOperators: ["chr_0028_wulfa"] })) {
   const r = spawnSync("npm", ["run", "-s", "efsim", "--", "zmdlogs", "replay", short, "--kit-buff", "chr_0028_wulfa:combo_crit", "--against-lanes"], { encoding: "utf8", maxBuffer: 1 << 28 });
   const ends = [...r.stdout.matchAll(/ends: replay to ([\d.]+) \(([^)]*)\)/g)].map((m) => ({ t: Number(m[1]), why: m[2] }));
   const recs = (await hitsOf(() => data, short)).filter((x) => x.operator === "chr_0028_wulfa" && x.predicted);

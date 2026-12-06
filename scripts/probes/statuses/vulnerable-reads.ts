@@ -43,7 +43,7 @@ function countsOf(rate: number, potential: number): number[] {
 
 let fields = 0;
 let agree = 0;
-for (const { short, fx } of devFixtures(ids.length ? { ids } : { withOperators: [G] })) {
+for (const { short, fx } of devFixtures(ids.length ? { ids } : { withAllOperators: [G] })) {
   const potential = fx.team.find((b) => b.operator === G)?.potential ?? 0;
   const entries = new Map<number, number>();
   for (const h of fx.hits) for (const e of h.effects ?? []) if (e.buff === FIELD && e.source === G && e.since != null && !entries.has(e.since)) entries.set(e.since, e.value);

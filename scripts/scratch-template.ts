@@ -29,7 +29,7 @@
 // `efsim find --operators` for the table.
 //
 // Logs: `devFixtures()` (every verified and pending development log as a fixture, never a hold-out; `ids: ["0c14"]`,
-// `withOperators: ["Arcane"]`, ids or names), and `loggedSkillInstances(data, fx)` for "the casts of X" (combos from hits, an ultimate's
+// `withAllOperators: ["Arcane"]`, ids or names), and `loggedSkillInstances(data, fx)` for "the casts of X" (combos from hits, an ultimate's
 // repeated events grouped, hitless events apart). fixtures/holdout/ is never opened by hand (docs/accuracy-plan.md,
 // "Choosing logs"). The log tooling is @efsim/logs (packages/logs).
 //
@@ -65,7 +65,7 @@ const data = loadGameData();
 const operator = process.argv[2] ?? "chr_0036_jsspsi";
 
 // The development logs with this operator (verified and pending; multi-target logs aren't checked by the engine).
-for (const { short, fx } of devFixtures({ withOperators: [operator] })) {
+for (const { short, fx } of devFixtures({ withAllOperators: [operator] })) {
   // Under another reading: logBuffReplay(data, fx, { assume: { "enemy-away": "absent" } }).
   const replay = logBuffReplay(data, fx);
   const verdicts = checkLog(data, fx, { replay, engineHits: engineHits(data, fx, replay) });

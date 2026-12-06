@@ -47,7 +47,7 @@ const reachOf = (op: string): string => {
 
 type Slot = { log: string; what: "beat" | "volley"; t: number; ctrl: string; landed: number; of: number };
 const slots: Slot[] = fromAt >= 0 ? readFileSync(args[fromAt + 1] as string, "utf8").split("\n").filter((l) => l.startsWith("{")).map((l) => JSON.parse(l) as Slot) : [];
-for (const { short, fx, dir } of fromAt >= 0 ? [] : devFixtures({ dirs: ["verified", "pending", "multi"], withOperators: [L], ...(ids.length ? { ids } : {}) })) {
+for (const { short, fx, dir } of fromAt >= 0 ? [] : devFixtures({ dirs: ["verified", "pending", "multi"], withAllOperators: [L], ...(ids.length ? { ids } : {}) })) {
   const spans = controlSpans(data, fx);
   const ctrl = (ms: number) => spans.find((x) => x.from <= ms && (x.to === null || ms < x.to))?.operator ?? "?";
   const away = [...awayWindows(fx), ...killGaps(fx)];

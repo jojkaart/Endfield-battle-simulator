@@ -10,7 +10,7 @@ import { printHelp } from "../../usage.ts";
 if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 
 const order = new Map<string, number>();
-for (const { short, fx } of devFixtures({ withOperators: ["Rossi"] })) {
+for (const { short, fx } of devFixtures({ withAllOperators: ["Rossi"] })) {
   const byMs = new Map<number, (typeof fx.hits)[number][]>();
   for (const h of fx.hits) {
     if (h.operator !== "chr_0028_wulfa" || !/normal_skill_projhit|crit_extra/.test(h.event)) continue;

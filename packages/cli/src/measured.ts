@@ -55,6 +55,16 @@ export function measuredRecords<V extends MeasuredView>(view: V, files: readonly
   return { kept, line: `${keptLine(view, kept.size, files.length, opts.keptFrom)}${note ? `\n${note}` : ""}` };
 }
 
+/**
+ * The line a view reading kept records prints before it replays the `left` logs measure kept none for at this code
+ * (round 52, the round-51-energy report point 3: `resources --all` at a new commit replayed everything under the lock,
+ * unannounced); null with nothing left or with --fresh (asked for).
+ */
+export function keptMissingLine(sub: string, left: number, fresh: boolean): string | null {
+  if (!left || fresh) return null;
+  return `zmdlogs ${sub}: no kept records at this code for ${left} log(s): \`npm run measure\` first (background mode, about a minute for every log, its records kept), or --kept-from <ref> (a commit measure ran at, nothing replayed); queueing for the test lock to replay them`;
+}
+
 /** How many of these fixtures a view would replay: those measure kept no records for (all with `fresh`, none with `keptFrom`). */
 export function replaysLeft(view: MeasuredView, files: readonly string[], assume: Readonly<Record<string, string>>, opts: MeasuredOptions = {}): number {
   if (opts.keptFrom !== undefined) return 0;

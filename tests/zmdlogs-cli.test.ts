@@ -10,6 +10,7 @@ import holds from "../packages/cli/src/commands/zmdlogs/holds.ts";
 import zmdlogs, { NOT_REPLAYING, PLACING, REPLAYING } from "../packages/cli/src/commands/zmdlogs.ts";
 import { commandHelp, commandOptions, nearestNames, optionOwners, subcommandsWith, usageBlocks } from "../packages/cli/src/command.ts";
 import { CACHED_VIEWS, LOCK_FIXTURES, viewLockKind } from "../packages/cli/src/viewlock.ts";
+import { keptMissingLine } from "../packages/cli/src/measured.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 
@@ -99,6 +100,12 @@ describe("zmdlogs' views under the test lock", () => {
     expect(viewLockKind({ ...o, env: { EFSIM_TEST_LOCK_HELD: "1" } })).toBeNull();
     expect(viewLockKind({ ...o, env: { EFSIM_NO_TEST_LOCK: "1" } })).toBeNull();
     for (const s of CACHED_VIEWS) expect(REPLAYING.has(s), s).toBe(true);
+  });
+
+  it("a view reading measure's kept records says which logs it would replay and how to avoid it (round 52, the round-51-energy report point 3)", () => {
+    expect(keptMissingLine("resources", 0, false)).toBeNull();
+    expect(keptMissingLine("resources", 12, true)).toBeNull();
+    expect(keptMissingLine("resources", 12, false)).toMatch(/^zmdlogs resources: no kept records at this code for 12 log\(s\): `npm run measure` first .*or --kept-from <ref>/);
   });
 });
 

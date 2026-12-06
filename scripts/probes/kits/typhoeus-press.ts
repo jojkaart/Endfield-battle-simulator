@@ -16,7 +16,7 @@ if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
 const data = loadGameData();
 const op = operatorId(data, "Typhoeus");
 const all: number[] = [];
-for (const { short, fx } of devFixtures({ withOperators: [op] })) {
+for (const { short, fx } of devFixtures({ withAllOperators: [op] })) {
   const ev = (fx.casts ?? []).filter((c) => c.operator === op && c.skill === `${op}_normal_skill`);
   const arrows = fx.hits.filter((h) => h.operator === op && h.event === `${op}_normal_skill_attack1_projhit`);
   const out: string[] = [];

@@ -114,18 +114,22 @@ export interface DevFixture {
 /**
  * The development logs as fixtures, for scratch scripts and scans (never a hold-out: logFixtureFiles): by default the
  * verified and pending ones (the checked logs), `dirs` to choose (multi: the multi-target ones), `ids` to name some
- * (resolveFixture), `withOperators` only those whose team has every one of them (operator ids, or names: "Arcane",
- * resolved by @efsim/data operatorId, which refuses an unknown or ambiguous one).
+ * (resolveFixture), `withAllOperators` only those whose team has every one of them, `withAnyOperator` those with at
+ * least one (operator ids, or names: "Arcane", resolved by @efsim/data operatorId, which refuses an unknown or ambiguous
+ * one; round 52, the round-51-energy report point 3: the option was `withOperators`, read as "any" and printing nothing).
  */
-export function devFixtures(opts: { readonly dirs?: readonly LogDir[]; readonly ids?: readonly string[]; readonly withOperators?: readonly string[]; readonly root?: string } = {}): DevFixture[] {
+export function devFixtures(opts: { readonly dirs?: readonly LogDir[]; readonly ids?: readonly string[]; readonly withAllOperators?: readonly string[]; readonly withAnyOperator?: readonly string[]; readonly root?: string } = {}): DevFixture[] {
   const root = opts.root ?? ROOT;
   const dirs = opts.dirs ?? (["verified", "pending"] as const);
   const files = opts.ids?.length ? opts.ids.map((a) => resolveFixture(a, root)) : dirs.flatMap((d) => logFixtureFiles(root, [LOG_DIRS[d]]));
-  const withOperators = opts.withOperators?.map((op) => (/^chr_\d+_/.test(op) ? op : operatorId(loadGameData(), op)));
+  const idsOf = (ops: readonly string[] | undefined) => ops?.map((op) => (/^chr_\d+_/.test(op) ? op : operatorId(loadGameData(), op)));
+  const [all, any] = [idsOf(opts.withAllOperators), idsOf(opts.withAnyOperator)];
   const dirOf = (f: string): LogDir => (isMultiTarget(f, root) ? "multi" : resolve(dirname(f)) === resolve(root, LOG_DIRS.pending) ? "pending" : "verified");
   return files.flatMap((file) => {
     const fx = readLogFixture(file);
-    if (withOperators?.length && !withOperators.every((op) => fx.team.some((b) => b.operator === op))) return [];
+    const has = (op: string) => fx.team.some((b) => b.operator === op);
+    if (all?.length && !all.every(has)) return [];
+    if (any?.length && !any.some(has)) return [];
     return [{ file, id: fx.id, short: shortId(fx.id), dir: dirOf(file), fx }];
   });
 }
@@ -167,9 +171,9 @@ export interface LogSummary {
 
 /**
  * The development logs (never a hold-out: logFixtureFiles), optionally only those whose team has every operator of
- * `withOperators` (an id, or text found in the operator's name by `names`, case-insensitive).
+ * `withAllOperators` (an id, or text found in the operator's name by `names`, case-insensitive).
  */
-export function listLogs(opts: { readonly root?: string; readonly dirs?: readonly LogDir[]; readonly withOperators?: readonly string[]; readonly names?: (operator: string) => string | undefined } = {}): LogSummary[] {
+export function listLogs(opts: { readonly root?: string; readonly dirs?: readonly LogDir[]; readonly withAllOperators?: readonly string[]; readonly names?: (operator: string) => string | undefined } = {}): LogSummary[] {
   const root = opts.root ?? ROOT;
   const out: LogSummary[] = [];
   for (const dir of opts.dirs ?? (Object.keys(LOG_DIRS) as LogDir[])) {
@@ -177,7 +181,7 @@ export function listLogs(opts: { readonly root?: string; readonly dirs?: readonl
       const fx = JSON.parse(readFileSync(file, "utf8")) as LogFixture;
       const ops = fx.team.map((b) => b.operator);
       const has = (w: string) => ops.some((op) => op === w || (opts.names?.(op) ?? "").toLowerCase().includes(w.toLowerCase()));
-      if (opts.withOperators && !opts.withOperators.every(has)) continue;
+      if (opts.withAllOperators && !opts.withAllOperators.every(has)) continue;
       out.push({
         id: fx.id,
         file: relative(root, file),

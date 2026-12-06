@@ -23,7 +23,7 @@ const base = loadGameData();
 const tally = new Map<string, { songs: number; slots: number; logged: number; rep: number; log: number; repShare: number }>();
 const sinceTy: number[] = [];
 const cmp = new Map<string, { n: number; combo: number; fifth: number; emptySong: number }>();
-for (const { short, fx } of devFixtures({ withOperators: ["Liino"] })) {
+for (const { short, fx } of devFixtures({ withAllOperators: ["Liino"] })) {
   if (fx.severalTargets) continue; // the rows leave them out (--skip several)
   const data = fixtureData(base, fx);
   const spans = controlSpans(data, fx);
