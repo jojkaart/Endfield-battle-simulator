@@ -290,7 +290,10 @@ changed, as a short slot when one or two teams changed; it prints the
 table; `npm run measure -- --with-smoke --with-team-ab <ref>` runs smoke
 and team-ab after the measure inside its one lock ticket at its pinned
 code (`npm run smoke -- --at <ref>` alone), and `with-lock --status`
-names a ticket another of the worktree's makes redundant). A
+names a ticket another of the worktree's makes redundant). team-ab
+compares trees, never readings: a reading's team cost is `efsim rules
+<team>.rules.json --assume <id>=<r>` over its 32 seeds (until team-ab
+takes `--variant`). A
 background test run: add `--reporter=default
 --reporter=./scripts/vitest-progress.ts` (a line per finished file, a FAIL
 line's failed tests and first error lines, and `EFSIM-DONE vitest
@@ -467,6 +470,10 @@ measure -- --at <ref>`;
 at this code and readings, no replay: after `npm run measure`, `--all`
 takes seconds and no lock; `--fresh` replays every log; gates' combo
 windows from the replayed logs only; scripts/measured-records.ts),
+`zmdlogs gates` order lines (per operator and All operators: presses
+with an older or newer icon up; GateRow.icons) and `node
+scripts/probes/timing/combo-order.ts [--first] [--assume …]` (each press
+against the icons up, oldest-first and newest-first),
 `replay <fixture> --windows <operator>` (a combo's windows: what opened
 or refreshed each and by what, an event its cooldown kept out, each
 press with the window it found, the logged press and the hits at its
@@ -744,7 +751,12 @@ with a buff (Wulfgard's seq2_ready), never ended by a `hit` trigger on
 a skill whose entities' ticks are hits of the same skill (round 49:
 Barrage Array closed the window at 1d91 14.43 s). The game shows each
 available combo as an icon and fires them with one shared key in the
-order they became available (the owner, 2026-12-05). A trigger on the wielder's Arts Burst
+order they became available (the owner's description, 2026-12-05); the
+logs contradict it (236 of 603 presses with another icon up came with an
+older one up), so the order is the engine assumption `combo-queue`
+(timing.ts `windowsAhead`, gatesFrom; `free`, `queue` oldest first,
+`stack` newest first; default `free`, in-game test 126). The replay
+never reads it (replayCast). A trigger on the wielder's Arts Burst
 (abilityEvent 127, `on: burst`) that buffs or debuffs acts before that
 burst's damage (`beforeDamage`; round 43: wpn_funnel_0008, 0016, 0019,
 0020, the bursting hit reads with it); a new one without it says why in
