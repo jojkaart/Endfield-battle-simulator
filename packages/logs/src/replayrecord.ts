@@ -41,6 +41,14 @@ export interface Change {
   readonly slack: number;
 }
 
+/**
+ * A kit buff as the replay's records key it: `owner:id` (chr_0016_laevat:twilight), the owner an operator's id. The
+ * same key under several names: BuffReplay.kitWindows' `key`, kitBuffNearChange's `kitBuff`, BuffTrace.buff,
+ * ReplayOptions.trace, ReplayRecord.kitInstances (with `|operator`). clockview.ts kitBuffKey makes one from a name
+ * (round 56, the round-54-views-records report point 1).
+ */
+export type KitBuffKey = string;
+
 /** One replayed instance of a kit buff at an operator, in ms (BuffReplay.kitWindows). */
 export interface KitWindow {
   readonly start: number;
@@ -205,7 +213,7 @@ export interface AppliedStop {
 export interface ReplayRecord {
   /** Per game buff and operator (`gameBuff|operator`): its instances (summed over the kit buffs standing for it). */
   readonly instances: ReadonlyMap<string, readonly Instance[]>;
-  /** Every kit buff's instances per recipient (`owner:id|operator`). */
+  /** Every kit buff's instances per recipient (`owner:id|operator`: a KitBuffKey and the recipient). */
   readonly kitInstances: ReadonlyMap<string, readonly KitInstance[]>;
   readonly staggerWindows: readonly Instance[];
   readonly traces: readonly BuffTrace[];

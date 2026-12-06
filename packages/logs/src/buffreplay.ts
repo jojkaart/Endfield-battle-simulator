@@ -29,7 +29,7 @@ import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import type { LoggedCast, Placement } from "./logcasts.ts";
 import { loggedStagger } from "./replaysteps.ts";
 import { carriedPastKill, readsTargets, type ReplayTargets } from "./targets.ts";
-import { REPLAY_EDGE_MS, type AppliedStop, type BuffTrace, type Change, type KitWindow, type StackTrace, type StatusTrace, type TriggerTrace, type WindowTrace } from "./replayrecord.ts";
+import { REPLAY_EDGE_MS, type AppliedStop, type BuffTrace, type Change, type KitBuffKey, type KitWindow, type StackTrace, type StatusTrace, type TriggerTrace, type WindowTrace } from "./replayrecord.ts";
 import { comboHoldSpans, placeHolds, withoutGaps, statusBounds, statusLanes, tickBounds, type ClockWhy, type HoldBound, type PlacedHolds } from "./holds.ts";
 import { type ReplayedCast, assembleCasts, batchedFrame, controlledFromLog, frameOf, listedWithValues, pullingPresses, replayedCasts, replayStops } from "./castassembly.ts";
 import { HIDDEN_HOLD_SHARE, type LoggedLaneEnds, type TickEvents, consumedStatuses, endFollowsTick, heldStatusTicks, heldTicks, heldToLoggedEnds, loggedJoinedTicks, loggedStatusTicks, loggedLaneEnds, loggedPurges, loggedTickFrames, loggedTickLandings, msOfFrame, purgedByLog, runBounds, statusInstances } from "./holdinputs.ts";
@@ -152,14 +152,15 @@ export interface BuffReplay {
    * reaching a logged hit's operator change near the hit (REPLAY_EDGE_MS, and an expiry's REPLAY_EXPIRY_SLACK of its
    * life): its timing could be the replay's, not the game's.
    */
-  kitBuffNearChange(hit: Pick<LogHit, "t" | "operator">, kitBuff: string): boolean;
+  kitBuffNearChange(hit: Pick<LogHit, "t" | "operator">, kitBuff: KitBuffKey): boolean;
   /**
-   * The replay's instances of a kit buff (`owner:id`, not one a cast carries) reaching an operator, as windows in ms
-   * (`end` Infinity: never ended; `expired`: it ran out), for the buff timing report (bufftiming.ts). The state is
-   * sampled at the logged hits and REPLAY_EDGE_MS either side: an end before it ran out is at the first sample without
-   * it. Empty when the replay didn't run.
+   * The replay's instances of a kit buff (`key`: `owner:id`, a KitBuffKey, not one a cast carries) reaching an operator,
+   * as windows in ms (`end` Infinity: never ended; `expired`: it ran out), for the buff timing report (bufftiming.ts).
+   * The state is sampled at the logged hits and REPLAY_EDGE_MS either side: an end before it ran out is at the first
+   * sample without it. Empty when the replay didn't run; a key without its owner (`twilight`) throws, naming the form
+   * (round 56, the round-54-views-records report point 1: an id alone gave no windows, read as "the buff never ran").
    */
-  kitWindows(kitBuff: string, operator: string): readonly KitWindow[];
+  kitWindows(key: KitBuffKey, operator: string): readonly KitWindow[];
   /** Whether the replay's Stagger starts or ends within REPLAY_EDGE_MS of a time (ms). */
   staggerNearChange(t: number): boolean;
   /** Kit buffs (`owner:id`) the replay can't judge, whatever the log lists: a trigger behind them it can't judge (undecidedBuff), and why. */
@@ -1021,9 +1022,10 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
       const count = (r: NonNullable<typeof main>) => (r.kitInstances.get(key) ?? []).filter((i) => i.start <= f && f < i.end).length;
       return nearIn(bound.kitChanges, key, f) || count(bound) !== count(main);
     },
-    kitWindows(kitBuff, operator) {
+    kitWindows(key, operator) {
+      if (key.indexOf(":") <= 0) throw new Error(`kitWindows takes a kit buff as owner:id (a KitBuffKey: clockview.ts kitBuffKey reads "Laevatain:twilight" as chr_0016_laevat:twilight), not ${JSON.stringify(key)}`);
       const ms = (f: number) => (Number.isFinite(f) ? (f * 1000) / FPS : f);
-      return (main?.kitInstances.get(`${kitBuff}|${operator}`) ?? []).map((i) => ({ start: ms(i.start), end: ms(i.end), expired: i.expired, appliedAt: i.start, ...(i.replaces !== undefined ? { replaces: ms(i.replaces) } : {}) })).sort((x, y) => x.start - y.start);
+      return (main?.kitInstances.get(`${key}|${operator}`) ?? []).map((i) => ({ start: ms(i.start), end: ms(i.end), expired: i.expired, appliedAt: i.start, ...(i.replaces !== undefined ? { replaces: ms(i.replaces) } : {}) })).sort((x, y) => x.start - y.start);
     },
     staggerNearChange(t) {
       if (!main) return false;
