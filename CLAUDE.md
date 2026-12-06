@@ -268,8 +268,12 @@ premerge at b runs again after a pass at a: premerge runs only the
 files whose inputs changed since one passed, `--no-reuse` all, and
 snapshots:update puts back a kept run whose inputs match, `--fresh`
 regenerates), and `npm run
-lint:changed` (ESLint on the files changed since `main`, seconds, and the
-assumption registries' tests when a registry changed, holdout-blindness
+lint:changed` (ESLint on the files changed since `main`, seconds, the
+typecheck of the changed files and their direct importers when the
+whole one doesn't run, `smoke --examples` for a changed kit file, and the
+assumption registries' tests when a registry changed
+(tests/engine-assumptions.test.ts for a kit file or
+docs/design/assumptions.md), holdout-blindness
 for a change to accuracy.ts, measure.ts or identity.ts,
 landing-value-readers for an added `.exact` line, the WORKER_FILES check
 for a change to a worker module (scripts/measure-worker.ts,
@@ -280,7 +284,9 @@ a changed kit file's game buffs whose applying hits or triggers changed
 a log-only correction takes a kit buff of its own)).
 After a
 change to the engine's timing rules (packages/engine/src/timeline/, kit
-timing): `npm run smoke` (under 2 min: kit tests, loop searches, the
+timing): `npm run smoke` (`npm run smoke -- --examples`: every example
+played outside the lock, seconds, the tests reading a failing one; under
+2 min: kit tests, loop searches, the
 owner's rules check, the examples; it prints the test files outside its
 own that name what the change touched, `--named` runs them, and says
 when a timeline/ or assumptions.ts change reaches the whole suite, at
@@ -299,13 +305,15 @@ included, before premerge, round 47: six files); a fight
 against one enemy for a stage or enemy test: `efsim examples --against
 <enemy> [--count combo]`. A kit or
 engine change's team numbers: `node scripts/team-ab.ts --base <ref>`
-(`--variant <id>=<r>[,…]` instead: a reading's team numbers on one tree;
+(`--identity-only`: the identity step's moved teams alone;
+`--variant <id>=<r>[,…]` instead: a reading's team numbers on one tree;
 an example that stops playing is a row, not a failure) (an
 identity check first: the 32-seed runs only when a team's own fight
 changed, as a short slot when one or two teams changed; it prints the
 table; `npm run measure -- --with-smoke --with-team-ab <ref>` runs smoke
 and team-ab after the measure inside its one lock ticket at its pinned
-code (`npm run smoke -- --at <ref>` alone), and `with-lock --status`
+code (`--with-team-ab-variant <id>=<r>`, repeatable: team-ab --variant
+in the same ticket; `npm run smoke -- --at <ref>` alone), and `with-lock --status`
 names a ticket another of the worktree's makes redundant). team-ab
 compares trees, never readings: a reading's team cost is `efsim rules
 <team>.rules.json --assume <id>=<r>` over its 32 seeds (until team-ab
@@ -323,7 +331,8 @@ that takes over ~40 s gets split, and a single test of tens of seconds goes
 to `tests/slow/` (one file alone: `npx vitest run --config
 vitest.logs.config.ts tests/slow/<file>`). Shared test builders live in `tests/helpers/` (synthetic
 kits and logs, buff history; `evalContextFor(data, build, {skill,
-situation})`: a build's EvalContext); after a split, `npm run prune-unused --
+situation})`: a build's EvalContext; a test's development fixture by its
+short id: tests/helpers/fixtures.ts devFixture); after a split, `npm run prune-unused --
 <files>` drops the imports and helpers each half no longer uses. Vitest shows a passing file's `console.*` output only
 with `--silent=false`: a line every run must show goes through
 `process.stdout.write`.
@@ -368,7 +377,8 @@ extra); scripts/measure-format.ts WORKER_FILES, `node
 scripts/answer-cache.ts --worker-blob --write` sets the blobs, the bump
 left to you; `node scripts/identity.ts --base <ref> --worker` runs every
 job kind at both trees' workers on the verified logs: a move of the
-worker answers the same) skips the lock too,
+worker answers the same; a field only the tree's answers add is said
+apart: a describing field) skips the lock too,
 and a base measured before costs nothing (`--fresh` measures again); a
 `--variant-patch` of kit files only replays the logs with that kit, and a
 `--variant` of readings alone only the logs whose plain run read one of
@@ -400,7 +410,8 @@ plain run has those decisions; an order rule inside a frame:
 `ORDER:tiered`, scripts/order-meets.ts),
 `--split files|commits|hunks` for which part of a batch moved which log
 (no `--base`: HEAD for a working tree with changes, the merge base with
-main for a clean one, refused on main's commit; a variant run prints the logs whose hidden holds it placed again: a
+main for a clean one, refused on main's commit; a variant run prints the logs whose hidden holds it placed again, with the dropped bounds inside a Stagger
+`n → m`: a
 rule on one clock moves others' hits through them; a run queued from a
 tree that moved on says so at its start, `--live` keeps its place and
 reads the tree then)
@@ -814,7 +825,9 @@ JSON is @efsim/data `rawKitFile(id)`. A window opener whose game behaviour
 inside the cooldown differs from the engine's combo-window-cooldown
 reading takes openCombo `onCooldown` under a kit assumption of its own
 (TriggerAction.reading), never a branch on the operator in the engine
-(round 53: Typhoeus's typhoeus-combo-kept, in-game test 127). A kit
+(round 53: Typhoeus's typhoeus-combo-kept, in-game test 127); a new kit
+assumption adds its line to docs/design/assumptions.md's kit index
+(tests/engine-assumptions.test.ts). A kit
 trigger fix to a window or an event can stop an example from playing:
 `npm run smoke` before premerge, `efsim repair` for the example (round
 53: Liino's own bomb). A trigger on the wielder's Arts Burst
@@ -890,7 +903,8 @@ the main checkout runs `node scripts/fetch-data.ts`. A new SkillData or
 BuffData glob in tables.json goes in one commit with the node types
 fetch-data then prints for packages/data/src/skillTypes.ts (`node
 scripts/fetch-data.ts --types`); a stage round that imports a new boss
-asks for its `buff_eny_<template>_*` glob too. A worktree that adds a
+asks for its `buff_eny_<template>_*` glob too (`efsim gamedata stages
+--census` ends with the fought enemies' unfetched files as globs). A worktree that adds a
 tables.json glob fetches it with `node scripts/fetch-data.ts --union`
 (main's and the worktree's lists, into the main checkout's data); the
 main checkout's plain fetch keeps every live worktree's added globs (it
@@ -1056,7 +1070,8 @@ its listing, zmdraw.ts buffLanesAgainstListing: they agree but for
 buff_common_affixes_combo_trigger and a few keys; `--from/--to <s>`: a
 time window) reads one development log's;
 scripts/bash-guard.ts refuses a command naming that cache,
-fixtures/holdout or the verdict snapshot, but an excluding pathspec,
+fixtures/holdout or the verdict snapshot (but a grep or rg alone whose
+files are all source files, the name in its pattern), but an excluding pathspec,
 `git add`, a quiet commit or a checkout). Git names files too:
 after a commit that touched `fixtures/holdout/`, no `git status`, `git
 diff --stat|--name-only`, `git show --stat`, `git log --stat` or `git
@@ -1163,7 +1178,9 @@ sub-agent to read them, deduce the overall improvements and implement them,
 then move the reports to [docs/friction-done/](docs/friction-done/README.md)
 (docs/friction/ only holds what still needs doing). More than about 15
 numbered points, the reports' and the backlog's (`node scripts/friction.ts
-size`; an engine state or record point counts as two), are two rounds: split them by the reports' Files
+size`; an engine state or record point counts as two), are two rounds (at most 12 weighted points an agent, 10 for the
+backlog's: `node scripts/friction.ts size --split <agent>=<refs>
+--paperwork <agent>`): split them by the reports' Files
 lines (`node scripts/lead-files.ts --split`), one agent each, one of
 them writing the backlog (that one takes about two points fewer: the
 paperwork; every agent commits each point before the next). A tooling round may add
