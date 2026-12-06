@@ -4,9 +4,47 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 302 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 303 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-06: Round 51 energy: team energy from a spawned entity outlives a cut
+
+Goal (round 51, base fe7c1b7): why the replay lacks ultimate energy at some logged ultimates (measure's `energy
+short`), and whether any operator gains energy too slowly in every fight; fix what has a mechanism in the data.
+
+Done:
+
+- **The later shorts, one by one** (development, 6 casts / 225 at the base): none is an energy mechanism. f00d's
+  Laevatain 115.43 s: her 89.83 s empowered extra's 116 energy blocked by show_weapon, which the replay runs to
+  90.20 s while the FORCED plain battle skill at 88.03 s proves Twilight over (the Twilight model's question). 2ffa's
+  virtual Endministrator 35.20 / 52.13 s: placement (without her first two, placed from originum_frozen hits, the
+  52.13 s press has 81.2 of 80). fc63's Gilberta 84.23 s: her combo's 18 energy lands 1–2 frames after the placed
+  press (the ultimate's frame-60 hit puts it at 84.18 s at the latest). 9090's Arcane and 9847's Perlica: about 1.
+- **Bias** (`scripts/probes/resources/energy-bias.ts`, new): no operator short in every fight; the least ratio of bar
+  plus overflow over cost is 0.98–1.08 for 19 of 29 operators, below 1 only at the cases above. Upper bounds of an
+  overstated gain: Wulfgard 1.18, Xaihi 1.19, Last Rite 1.17, Zhuang Fangyi 1.13.
+- **Fixed: detached team energy** (6d7f79c Arcane, 923328b Laevatain, eeba3bd Si; one kit node per commit): their
+  battle skills' buff_common_obtain_ultimate_sp sits in a spawned entity's file, which compileSkill marks
+  `detached`, and the kits' explicit teamEnergy dropped the flag (kitMatch compares frame and ratio only). fc63
+  35.56 s: Arcane's combo cut her battle skill at frame ~10, the frame-20 grant was lost and the team's three first
+  ultimates after it lacked exactly it. `zmdlogs resources --all`: first ultimates short 19 by 261 → 16 by 234,
+  later 7 by 226 unchanged; only fc63 moved. `scripts/probes/resources/team-energy-detached.ts --flagged` (new)
+  lists the rest: Xaihi's and Last Rite's spawned buffs end with the next skill (finishWithNextSkillIfNotInherited:
+  rightly not detached), Whiten's and Camille's sit at their launch frame (moot).
+- `zmdlogs replay --sp` (d62a58b): two casts at one frame each spend from what the one before left (9847 64.53 s
+  printed Gilberta spending Avywenna's 100).
+
+Measured (eeba3bd against fe7c1b7, `--split commits`): no log's verdicts moved in any group; totals, bias, time
+gates, SP and energy lines unchanged (the fix pays first ultimates, which the energy line leaves out). Smoke passed.
+team-ab (32 rules seeds; simulate and the 60 s timelines the same): Estella-Si-Akekuri-Arcane +0.21% full energy
+(sd 1,309 → 1,893), −0.06% zero; Typhoeus-Arcane-Liino-Perlica −0.01% full, +0.03% zero: within the noise.
+
+Dropped: natural SP spent before returned SP (casting.ts; docs/tried/2026-12-06-natural-sp-first.diff): no verdict
+moved, energy short development 6 / 225 → 4 / 220, hold-outs 5 / 250 → 5 / 245, earlier +1 (04d4): no data decides
+the order. Left: a pre-fight press's SP and team energy (replayrun.ts withCastBeforeLog keeps neither, by design):
+e30b's Xaihi battle skill at −1.27 s would pay Arcane's first ultimate, 25db's leaves Gilberta 6.4 short; first
+ultimates only, so weak evidence; not mine to change (open-problems "Resources").
 
 ## 2026-12-05: Round 50 Typhoeus's Signs: max_signs undone, no Sign source before seven presses
 
@@ -368,40 +406,3 @@ Problems:
   `--script`).
 - The final snapshots:update after main's merge (B's branch included) changed no file: "No log's verdicts moved",
   every group unchanged, the scoreboard the same.
-
-## 2026-12-05: Round 48 friction: views and engine records
-
-Goal: round 48's agent B (views and engine records), nine points from the round-46-structure, round-47-combo-windows,
-round-47-statuses-and-bias and round-47-stage-resources reports. Every change preserves behaviour.
-
-Done:
-- **What set a ready frame, and a window's opener.** These are recorded in the state: TimelineState.readySets (each
-  readyAt setting's frame, skill, from, to and source: cast, group, trigger, rate or revival) and the comboWindow
-  entries' `by` (the openCombo trigger). STATE_KEY leaves both out, and identity said "same". `zmdlogs cooldowns` and
-  the COOLDOWN decisions read them instead of inferring from holds. 6271's Kay numbers now add up, and Rossi's
-  seq2_open windows are named.
-- **Gates.** Windows are counted per stretch between presses (gatesview.ts windowStretches): 4bfc's Liino
-  148.77–166.43 s is one stretch of six openings. The rows are judged at print time, and `--kept-from` says when a
-  record module differs from the tree. scripts/probes/timing/unused-windows.ts lists the stretches.
-- **Logged cast events naming a slot.** They are read by one function, logcasts.ts kitSkillOfEvent, pinned by
-  tests/cast-event-readers.test.ts. The screen has a "cast events" check.
-- **The hitless-press inference.** A refused press says which condition failed: dbae's Liino at 2.95 s.
-- **checkLog.** It takes `logReplay`, and a bare BuffReplay is refused by name.
-- **`zmdlogs raw --from/--to`** and **`away --events`**.
-- **`resources`.** A short ultimate's line names the logged keys its cast was placed from: c703's Endministrator from
-  buff_common_originum_frozen. `--by-stage` adds the TOPUP casts by stage kind.
-- **`simulate` and `repair`** take `--assume`. `repair --against <ref>` tries each moved step at its start there,
-  through scripts/probes/timing/step-starts.ts and at-commit. Against 735acfc it sets round 47's broken Perlica combo
-  back to 26 s in one step, where the plain repair moved 16 steps and dropped 9.
-
-Decisions:
-- No JOB_FORMATS bump: no worker module changed. The records are keyed by the code.
-- The remaining exact-id readers of cast events are left for a measured round. They are choices.ts, logcasts.ts' join
-  groups and channel end, and castassembly's duplicate and flush checks. Reading them by slot would move Typhoeus's
-  logs.
-
-Problems:
-- c77c's replay (77 s) timed out a unit test, so the test moved to dbae.
-- tests/slow/pending-costs.json names hold-out paths, and no guard covers it. This is in the friction report,
-  docs/friction/2026-12-05-round-48-views-and-records.md.
-- Snapshots and the scoreboard are unchanged, and team-ab shows no team's fight changed.

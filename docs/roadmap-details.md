@@ -28,7 +28,12 @@ presses at 1.00–1.05 of the replay's bar for most operators bound the gains fr
   (the statuses' question);
 - f00d's Laevatain: the replay's Twilight ≥1.1 s too long there (her 89.83 s extra hit's energy blocked):
   the Twilight model's question;
-- Wulfgard's least ratio 1.18 over six presses: more logs.
+- Wulfgard's least ratio 1.18 over six presses: more logs;
+- done in round 51: Arcane's, Laevatain's and Si's battle-skill team energy `detached` (in a spawned entity's
+  file: a cut of the cast after the spawn still gives it; fc63's three first ultimates paid); no operator short
+  in every fight (`scripts/probes/resources/energy-bias.ts`); the later shorts left are placements and f00d's
+  Twilight; a pre-fight press's SP and energy (replayrun.ts withCastBeforeLog drops them) only first ultimates
+  read.
 
 Details: [open-problems.md](open-problems.md) "Resources".
 

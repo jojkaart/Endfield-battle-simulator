@@ -556,8 +556,8 @@ ultimate isn't a gain the kits miss).
   start bar let the hitless-press inference make a Liino press beside her placed ultimate (verified dbae, plain
   68 → 45): replayrun.ts inferredPress now refuses a press whose evidence a placed cast of its skill explains.
 
-- **Fixed (round 51): team energy from a spawned entity outlives a cut of its cast** (docs/journal/2026-12-06-…
-  round 51 entry): buff_common_obtain_ultimate_sp sits in the file of an entity the battle skill spawns (Arcane's
+- **Fixed (round 51): team energy from a spawned entity outlives a cut of its cast**
+  (docs/journal/2026-12-06-03-round-51-energy-team-energy-from-a-spawned-entity-outlives-a.md): buff_common_obtain_ultimate_sp sits in the file of an entity the battle skill spawns (Arcane's
   normal_skill_abilityrange2 at frame 0, Laevatain's Magma Fragment at 4, Si's normal_skill_abilityrange_1 at 9), so
   compileSkill marks it `detached`; the three kits' explicit teamEnergy had dropped the flag (kitMatch compares frame
   and ratio only). fc63 35.56 s: Arcane's combo cut her battle skill at frame ~10 and the team's frame-20 grant was
