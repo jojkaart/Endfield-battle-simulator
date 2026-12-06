@@ -86,7 +86,9 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   view is a module of commands/zmdlogs/ (round 40; zmdlogs.ts keeps the
   dispatch, the shared options and the refusals): a new view is a
   module with its usage place (usageOf) and its name in REPLAYING /
-  NOT_REPLAYING; a view that only places casts sets `placement: true`
+  NOT_REPLAYING, and its import and SUBCOMMANDS line in file-name order
+  in commands/zmdlogs/index.ts (tests/zmdlogs-move.test.ts); a view
+  that only places casts sets `placement: true`
   and takes the readings its placement reads (PLACING: an `--assume`
   its run didn't read is refused); `node scripts/zmdlogs-move.ts
   --split-shared <view>` splits a branch two views share. The
@@ -455,7 +457,9 @@ ultimate-energy grant's source, a full bar's loss, a block's kept-out
 grant: TimelineState.energyBlocked, each spend), `replay <fixture> --sp` (each SP
 grant's source, each spend; TOPUP: a cast the replay's SP couldn't pay;
 `--sp --summary` over fixtures or `--all`: per fight, the TOPUP casts and
-SP), `resources <fixture…|--all>` (per caster the TOPUP casts and SP;
+SP), `resources <fixture…|--all>` (a short ultimate's `blocked sp n`,
+UltimateEnergy.blocked, and a pre-fight press line, BuffReplay.beforeLog;
+per caster the TOPUP casts and SP;
 per operator each later ultimate's bar against its cost: the short
 presses, and the least ratio of bar plus lost energy over cost, a
 gain's upper bound; `--json` a record per fight; `--by-stage`: each
@@ -474,6 +478,9 @@ windows from the replayed logs only; scripts/measured-records.ts),
 with an older or newer icon up; GateRow.icons) and `node
 scripts/probes/timing/combo-order.ts [--first] [--assume …]` (each press
 against the icons up, oldest-first and newest-first),
+BuffReplay.windowHistory / windowEvents (packages/logs
+windowhistory.ts: a combo window's whole history) and `gates --openers
+[--openers-span s]` (what could have opened a shut press's window),
 `replay <fixture> --windows <operator>` (a combo's windows: what opened
 or refreshed each and by what, an event its cooldown kept out, each
 press with the window it found, the logged press and the hits at its
@@ -506,7 +513,8 @@ without them), `casts
 --event-lags --against-holds` (a cast event's world lag from the start
 unheld and held by teammates' stops), `efsim kit <operator> [--levels]`
 (each skill's cooldown and cost, and its energy line: per hit, the SP
-part, its block, its triggers), `landings <fixture…|--all>` (the
+part, its block, its triggers; its Stacks section: whether a
+development log lists each stack's game buff), `landings <fixture…|--all>` (the
 replay's landings against their logged hits by kind, `--firings
 <trigger>` per firing), `counterfactuals <fixture> --from s --to s` (which
 counterfactual explains a window's off hits), `record <fixture>` (a
@@ -537,7 +545,8 @@ ranking),
 gamedata curve <id> --frame n` (a dilation's curve), `gamedata dilations
 --targeted` (every BuffData TimeDilationAction with its targets),
 `zmdlogs buffs --buff <re>` (each listed buff's kit buffs, their zones
-and its own BuffData attributes), `holds --dropped --all`,
+and its own BuffData attributes), `holds --dropped --all` (a dropped
+bound names the still span it conflicted with: PlacedHolds.conflictStills),
 `holds <fixture> --against <id>=<r>` (which units and bounds a reading
 moved: the rule or the placement?), `away
 <fixture…|--all>` (an away stretch's clocks: a pause or a phase;
@@ -598,13 +607,17 @@ scripts/probes/ticks/listing-snapshots.ts` (each log's ticks that fit
 the tick before against the application; the check's tick snapshot
 follows the run's `tick-snapshot` and `combustion-snapshot-zones`
 readings, logcheck.ts `tickSnapshotSource`),
-`hits --help` (every `--json` field), `offsets --all
+`hits --help` (every `--json` field; `differences[].decoded`: a value
+read from one state count, decoded on each side, engine expr.ts
+decodeValue), `offsets --all
 --bound` (the factor interval that fits every clean hit within ±1),
 `decisions --all` (TAILKEPT by guard: `[shown-own]` a tail kept on the
 cast's own landing), `node scripts/cli-ab.ts <ref> --hits-zones <fixture>`
 (which kit buff moved each hit), `followups
 <fixture…|--all> --operator <op>` (a kit trigger's own landings against
-the events that fired them), `holds <fixture> --steps <from>-<to>` (the
+the events that fired them; a watched trigger's refusals,
+ReplayProbe.refusals → TimelineScenario.watchTriggers: LOGONLY lines
+print `refused: …`), `holds <fixture> --steps <from>-<to>` (the
 hidden holds' per-frame steps); `efsim gamedata enemy <enemy|fixture>`
 (an enemy's tables and its stage's text, with a stage's candidate buffs
 by their keys: read it first for a stage log; each stage param "read"
@@ -690,12 +703,11 @@ resources` on its operator's logs before and after (round 43: Arcane's
 Gloompurge Arcana kept its block 10 s past the cast that ends it; 11
 short ultimates). A kit's explicit `teamEnergy` part keeps the compiled
 part's `detached` (a grant in a spawned entity's file outlives a cut of
-the cast after the spawn); kitMatch compares only frame and ratio, so
-`node scripts/probes/resources/team-energy-detached.ts --flagged` lists
-a kit that dropped it (round 51: Arcane's, Laevatain's, Si's battle
-skills; fc63's three first ultimates). A spawned buff that ends with the
-next skill (finishWithNextSkillIfNotInherited: Xaihi's, Last Rite's)
-stays undetached. A stage's start energy is GameData.stageEnergy
+the cast after the spawn; round 51: Arcane's, Laevatain's, Si's battle
+skills; fc63's three first ultimates); kitMatch compares a part's
+`detached` too (round 52), and a kit that keeps a detached part on the
+cast says why in its skill's dataOverride.teamEnergy (Xaihi, Camille).
+A stage's start energy is GameData.stageEnergy
 (tables/enemies.ts loadStageEnergy: boss-rush stages from the logs,
 Tower 19 by its text); the replay reads it through stage.ts
 fixtureStartEnergy, a simulation through scenario.startEnergy. A
@@ -730,7 +742,10 @@ that many frames after its cast (resources.ts castCooldowns, round 45);
 a cooldown lead reads `zmdlogs cooldowns`, whose `set` includes it.
 
 A kit's own hit-stop (a BuffData TimeDilationAction on the hitter and/or
-its target) is a `timeDilation` trigger action naming the buff (clock.ts
+its target) is a `timeDilation` trigger action naming the buff, or a
+SkillData skill's own dilation, `{kind: "timeDilation", skill, frame}`
+(kits.ts skillDilationOf; an unknown curve only with `scale`; `gamedata
+dilations --targeted` prints each skill dilation's frame) (clock.ts
 dilateClocks; Typhoeus's 5th arrow). A trigger on a hit acts before
 another hit of the same skill on the same frame lands, unless it uses
 `afterHits` with `delay: 0`; a trigger reading a stack on a frame where
@@ -984,7 +999,8 @@ out from any root, several roots included; `grep -r` needs `--exclude-dir=holdou
 nor diff or open `tests/snapshots/log-verdicts-holdout.json` (their verdicts;
 `scripts/accuracy.ts --compare` gives the aggregates), nor list or open
 node_modules/.cache/efsim/zmdlogs/ (every cached battle's raw detail,
-the hold-outs' too: `efsim zmdlogs raw <fixture>` (`--lanes`: its lane
+the hold-outs' too: `efsim zmdlogs raw <fixture>` (the cache only;
+`--fetch` downloads an uncached battle; `--lanes`: its lane
 types, sources and targets; `--from/--to <s>`: a time window) reads one development log's;
 scripts/bash-guard.ts refuses a command naming that cache,
 fixtures/holdout or the verdict snapshot, but an excluding pathspec,
