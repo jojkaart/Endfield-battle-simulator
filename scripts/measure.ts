@@ -240,6 +240,7 @@ import { liveTickets, measuredCommits, queueDir, queueEstimate, repointTicket, r
 import { answerCache, commitAnswerCache, commitBlobs, type AnswerCache } from "./answer-cache.ts";
 import { codeKey, codeKeyAt, MEASURED_CODE } from "./snapshots.ts";
 import { printHelp } from "./usage.ts";
+import { FPS } from "../packages/engine/src/units.ts";
 import { pairCasts } from "../packages/logs/src/castpairs.ts";
 import { landingMoveCounts, landingMoves } from "../packages/logs/src/landingmoves.ts";
 import { formatSnapshot } from "../tests/snapshot.ts";
@@ -1078,6 +1079,7 @@ async function main(argv: string[]): Promise<number> {
       // A variant's own bias against the plain tree, else against --base; the development operators by name (round 43).
       ...biasLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, plain ? field(`${tree}#plain`, "shares") : baseTree ? field(baseTree, "shares") : undefined, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined, { before: (plain ?? before) as Snapshots, after, names: biasNames }),
       ...gatesLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, plain ? field(`${tree}#plain`, "shares") : baseTree ? field(baseTree, "shares") : undefined, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined),
+      ...shutPressLines(field(`${tree}#${vi}`, "shutPresses") ?? new Map(), plain ? field(`${tree}#plain`, "shutPresses") : baseTree ? field(baseTree, "shutPresses") : undefined, after.split, biasNames, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined),
       // Kept answers from a worker before an extra (round 42, the backlog-after-round-40 point 2): counted, not silent.
       ...predatesLines(field(`${tree}#${vi}`, "shares") ?? new Map(), field(`${tree}#${vi}`, "extras") ?? new Map(), { leaveOuts: Object.keys(v.readings).length > 0 }),
       ...(baseTree ? offsetLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, field(baseTree, "shares") ?? new Map()) : []),
@@ -1650,6 +1652,8 @@ export interface SlotAnswers {
   readonly read?: readonly string[];
   /** The describing extras the answer's worker computed (round 42): null for a worker before round 42 (predatesLines). */
   readonly extras?: readonly string[] | null;
+  /** A development log's combo presses with the window shut (shutPressesOf its view records; round 56): shutPressLines. */
+  readonly shutPresses?: readonly string[];
 }
 
 /** A slot's answers by log, and the fields it has for them (a --plain-from slot: its record's alone; absent: every field). */
@@ -1672,6 +1676,7 @@ export function slotAnswersOf(a: EntryAnswer): SlotAnswers {
     ...(a.rolls ? { rolls: a.rolls } : {}),
     ...(a.holdsSig ? { holdsSig: a.holdsSig } : {}),
     ...(a.read ? { read: a.read } : {}),
+    ...((p) => (p ? { shutPresses: p } : {}))(shutPressesOf(a.records)),
     extras: a.extras ?? null,
   };
 }
@@ -2039,6 +2044,52 @@ export function gatesLines(after: ReadonlyMap<string, Shares>, split: Split, bef
   }
   if (before && ![...before.values()].some((x) => x.gates)) out.push(`  (${beforeLabel ?? "the base"}: no time gates recorded, its answers kept from before round 43 or its code without them)`);
   return out;
+}
+
+/**
+ * A development log's combo presses with the window shut (SlotAnswers.shutPresses), each as `<operator>@<frame>`
+ * (shutPressKey), from its answer's view records (MeasureAnswer.records.gates: gatesview.ts GateRow, `window` false);
+ * undefined where the answer has no records (a hold-out, an older worker).
+ */
+export function shutPressesOf(records: { readonly gates?: readonly { readonly kind: string; readonly operator: string; readonly frame: number; readonly window?: boolean }[] } | undefined): string[] | undefined {
+  return records?.gates?.filter((r) => r.kind === "combo" && r.window === false).map((r) => shutPressKey(r.operator, r.frame));
+}
+
+/** A combo press's key between two trees' gates rows: its operator and logged frame (the placement, which a window rule doesn't move). */
+export const shutPressKey = (operator: string, frame: number): string => `${operator}@${frame}`;
+
+/** The most presses shutPressLines names before it counts the rest. */
+export const SHUT_PRESSES_LISTED = 20;
+
+/**
+ * Under the Time gates lines: each development log's combo press the change turned shut or open, as log, time and
+ * operator, at most SHUT_PRESSES_LISTED, then a count (round 56, the round-55-typhoeus-team report point 6: which
+ * presses a window edge decides took two `zmdlogs gates --all` runs and a diff of their lines). From the view records
+ * the answers keep for the development logs only; a hold-out is never named (isHoldoutKey; it has no records anyway),
+ * its group stays the counts of gatesLines. Nothing where neither side kept records or no press moved.
+ */
+export function shutPressLines(after: ReadonlyMap<string, readonly string[]>, before: ReadonlyMap<string, readonly string[]> | undefined, split: Split, names: ReadonlyMap<string, string> = new Map(), beforeLabel?: string): string[] {
+  if (!before) return [];
+  const moved: { key: string; press: string; to: "shut" | "open" }[] = [];
+  for (const [k, now] of [...after].sort(([a], [b]) => a.localeCompare(b))) {
+    if (isHoldoutKey(k, split)) continue;
+    const was = before.get(k);
+    if (!was) continue;
+    const [w, n] = [new Set(was), new Set(now)];
+    for (const p of now) if (!w.has(p)) moved.push({ key: k, press: p, to: "shut" });
+    for (const p of was) if (!n.has(p)) moved.push({ key: k, press: p, to: "open" });
+  }
+  if (!moved.length) return [];
+  moved.sort((a, b) => a.key.localeCompare(b.key) || Number(a.press.split("@")[1]) - Number(b.press.split("@")[1]));
+  const count = (to: string) => moved.filter((m) => m.to === to).length;
+  return [
+    `  development combo presses whose window turned (${beforeLabel ?? "base"} → measured, from the logs' kept gates records): ${count("shut")} shut, ${count("open")} open${moved.length > SHUT_PRESSES_LISTED ? `; the first ${SHUT_PRESSES_LISTED}` : ""}:`,
+    ...moved.slice(0, SHUT_PRESSES_LISTED).map((m) => {
+      const [op, frame] = m.press.split("@") as [string, string];
+      return `    ${basename(m.key).replace(/^zmdlogs-|\.json$/g, "").slice(0, 4)} ${(Number(frame) / FPS).toFixed(2)} s ${names.get(op) ?? op}: ${m.to === "shut" ? "open → shut" : "shut → open"}`;
+    }),
+    ...(moved.length > SHUT_PRESSES_LISTED ? [`    … ${moved.length - SHUT_PRESSES_LISTED} more`] : []),
+  ];
 }
 
 /**
