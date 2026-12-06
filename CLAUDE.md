@@ -782,7 +782,14 @@ logs contradict it (236 of 603 presses with another icon up came with an
 older one up), so the order is the engine assumption `combo-queue`
 (timing.ts `windowsAhead`, gatesFrom; `free`, `queue` oldest first,
 `stack` newest first; default `free`, in-game test 126). The replay
-never reads it (replayCast). A trigger on the wielder's Arts Burst
+never reads it (replayCast). A window opener whose game behaviour
+inside the cooldown differs from the engine's combo-window-cooldown
+reading takes openCombo `onCooldown` under a kit assumption of its own
+(TriggerAction.reading), never a branch on the operator in the engine
+(round 53: Typhoeus's typhoeus-combo-kept, in-game test 127). A kit
+trigger fix to a window or an event can stop an example from playing:
+`npm run smoke` before premerge, `efsim repair` for the example (round
+53: Liino's own bomb). A trigger on the wielder's Arts Burst
 (abilityEvent 127, `on: burst`) that buffs or debuffs acts before that
 burst's damage (`beforeDamage`; round 43: wpn_funnel_0008, 0016, 0019,
 0020, the bursting hit reads with it); a new one without it says why in

@@ -13,6 +13,7 @@ const G = "chr_0013_aglina";
 const LI = "chr_0035_liino";
 const example = readScenario(new URL("../examples/camille-gilberta.scenario.json", import.meta.url).pathname);
 const liinoExample = readScenario(new URL("../examples/liino-laevatain.scenario.json", import.meta.url).pathname);
+const typhoeusExample = readScenario(new URL("../examples/typhoeus-arcane-liino-perlica.scenario.json", import.meta.url).pathname);
 /** `at` in seconds. */
 const cam = (skill: string, at?: number): RotationAction => ({ operator: C, skill: `${C}_${skill}`, ...(at !== undefined ? { at: Math.round(at * 30) } : {}) });
 const gil = (skill: string, at?: number): RotationAction => ({ operator: G, skill: `${G}_${skill}`, ...(at !== undefined ? { at: Math.round(at * 30) } : {}) });
@@ -260,12 +261,16 @@ describe("Golden Age (wpn_lance_0016)", () => {
     expect(st.buffs.some((b) => b.id === "wpn_lance_0016.arts")).toBe(false);
   });
 
-  it("on Liino: her combo heals the controlled Laevatain, which gives the team Arts DMG +14% (L9) for 20 s", () => {
+  // Round 53: the Typhoeus team's example, where Perlica's reactions open Liino's combo (her own Cosmovoice bomb opens
+  // none, so liino-laevatain.scenario.json has no Liino combo any more).
+  it("on Liino: her combo heals the controlled Typhoeus, which gives the team Arts DMG +14% (L9) for 20 s", () => {
     const sc: TimelineScenario = {
-      ...liinoExample,
-      team: liinoExample.team.map((m) => (m.operator === LI ? { ...m, weapon: { id: "wpn_lance_0016", level: 90, skillLevels: [9, 9, 9] } } : m)),
+      ...typhoeusExample,
+      team: typhoeusExample.team.map((m) => (m.operator === LI ? { ...m, weapon: { id: "wpn_lance_0016", level: 90, skillLevels: [9, 9, 9] } } : m)),
     };
-    const st = run(sc);
+    // To her first combo (14.23 s), read 20 s after it: the buffs that ran out leave the state.
+    const first = sc.rotation.findIndex((a) => a.operator === LI && a.skill === `${LI}_combo_skill`);
+    const st = run(sc, sc.rotation.slice(0, first + 1), 30 * 20);
     const arts = st.buffs.filter((b) => b.id === "wpn_lance_0016.arts");
     expect(arts.length).toBeGreaterThan(0);
     expect(arts[0]?.target).toBe("team");
