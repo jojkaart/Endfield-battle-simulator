@@ -1,4 +1,4 @@
-// The `EFSIM-DONE <job> pass|fail|killed` last line of a long script (premerge, snapshots), and its run state
+// The `EFSIM-DONE <job> pass|fail|killed|partial` last line of a long script (premerge, snapshots), and its run state
 // (scratch/runs/<job>.json, node scripts/runstate.ts). Round 10 ported it from scripts/done-line.sh, so no shell
 // script keeps the logic.
 //
@@ -7,7 +7,8 @@
 // premerge printed `EFSIM-DONE premerge pass` after a failed test step when the Bash tool's background limit stopped
 // it while it waited for the test lock (tests/done-line.test.ts). A signal (TERM, INT, HUP) gives "killed": the
 // running children are sent TERM, the line is printed at once, and the process exits with 128 + the signal's number.
-// A thrown error gives "fail".
+// A thrown error gives "fail". A body returning PARTIAL gives "partial" (round 56: a premerge that stopped before its
+// budget ran out, the steps that passed kept for the next run): not a verdict on the code, run it again.
 //
 // Every command a job runs goes through `run` (asynchronous, so a signal is handled while it runs; a synchronous
 // spawn would hold the signal until the child ended, and the child would outlive the job). `onKill(fn)` registers
@@ -32,18 +33,25 @@ const SIGNALS = { SIGHUP: 1, SIGINT: 2, SIGTERM: 15 } as const;
 const STOP_WAIT_MS = 5000;
 type Sig = keyof typeof SIGNALS;
 
+/** A job's verdict on its done line. */
+export type Verdict = "pass" | "fail" | "killed" | "partial";
+
 /** The done line. */
-export const doneLine = (job: string, verdict: "pass" | "fail" | "killed") => `EFSIM-DONE ${job} ${verdict}`;
+export const doneLine = (job: string, verdict: Verdict) => `EFSIM-DONE ${job} ${verdict}`;
+
+/** The exit status a body returns for "partial" (EX_TEMPFAIL: try again; neither a pass nor a failure of the code). */
+export const PARTIAL = 75;
 
 /**
- * Runs a job's body with its run state and done line: "pass" when the body returns 0, "fail" when it returns anything
- * else or throws, "killed" on a signal (then the process exits). Returns the body's exit status (1 when it threw).
+ * Runs a job's body with its run state and done line: "pass" when the body returns 0, "partial" when it returns
+ * PARTIAL, "fail" when it returns anything else or throws, "killed" on a signal (then the process exits). Returns the
+ * body's exit status (1 when it threw).
  */
 export async function doneJob(job: string, note: string | undefined, body: (run: Runner, onKill: (cleanup: () => void) => void) => Promise<number>): Promise<number> {
   const children = new Set<ChildProcess>();
   const cleanups: (() => void)[] = [];
   let finished = false;
-  const finish = (verdict: "pass" | "fail" | "killed") => {
+  const finish = (verdict: Verdict) => {
     if (finished) return;
     finished = true;
     try {
@@ -105,6 +113,6 @@ export async function doneJob(job: string, note: string | undefined, body: (run:
     status = 1;
   }
   for (const sig of Object.keys(SIGNALS) as Sig[]) process.off(sig, onSignal);
-  finish(status === 0 ? "pass" : "fail");
+  finish(status === 0 ? "pass" : status === PARTIAL ? "partial" : "fail");
   return status;
 }

@@ -28,7 +28,7 @@ describe("the progress reporter", () => {
     expect(timedOutOnly(mod("failed", [{ name: "a", message: "Test timed out in 60000ms." }, { name: "b", message: "expected 1 to be 2" }]))).toBe(false);
     expect(timedOutOnly(mod("failed", [{ name: "a", message: "Test timed out in 60000ms." }], [{ message: "boom" }]))).toBe(false);
     expect(timedOutOnly(mod("passed"))).toBe(false);
-    expect(vitestDoneLine([mod("passed"), mod("failed"), mod("failed")], "failed", 0, ["tests/a.test.ts", "tests/b.test.ts"])).toBe("EFSIM-DONE vitest fail 1/3 (2 timed out, no other failure: re-run alone: npx vitest run tests/a.test.ts tests/b.test.ts)");
+    expect(vitestDoneLine([mod("passed"), mod("failed"), mod("failed")], "failed", 0, ["tests/a.test.ts", "tests/b.test.ts"])).toBe("EFSIM-DONE vitest fail 1/3 (2 timed out, no other failure: re-run alone: npx vitest run --testTimeout=300000 tests/a.test.ts tests/b.test.ts)");
     expect(vitestDoneLine([mod("failed"), mod("failed")], "failed", 0, ["tests/a.test.ts"])).toMatch(/\(1 timed out, 1 other failure\(s\): re-run alone/);
   });
 });

@@ -459,7 +459,7 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   Round 28 (half a day's waits were short jobs behind short jobs, and a
   short job waited out every premerge step queued since): a short job
   queued ahead of a waiting premerge step, test suite or exclusive job
-  goes first (each premerge step takes the lock again), and a quick one
+  goes first (each premerge step took the lock again until round 56), and a quick one
   (3 min or less by its history: team-ab's identity check, smoke, a
   merge's related tests) counts as arriving 15 min earlier. A premerge
   suite step that passed at the same clean tree before (any worktree's
@@ -486,7 +486,16 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   queue is empty; the first waiting line gives the estimated wait plus run
   and warns when it passes 2 h. A kill in the queue ends with `EFSIM-DONE
   <job> killed (in the queue after N min: nothing ran)`: a resubmit, not a
-  failure. Narrow a measure (`--logs`, `--with`, `--enemy`) when the queue
+  failure. Round 56 (three round-55 reports' point 1: premerge queued
+  again before each suite and the timeout re-run, at the back each time,
+  and was killed in its second or third wait): premerge queues once, one
+  ticket (testlock.ts holdLock, key `premerge:suites test+logs`) held from
+  its first suite to the end of the last, the re-run inside it; its line
+  before the wait gives each suite's estimate and the queue's wait
+  against its budget (`--budget <min>`, 110 by default, from its start).
+  It gives up the wait once the suites no longer fit the budget, and
+  starts no suite or re-run past it: `EFSIM-DONE premerge partial`, run
+  it again, what passed is reused. Narrow a measure (`--logs`, `--with`, `--enemy`) when the queue
   is long: a long queue's first line names the narrower form (a kit
   change's logs, a change naming enemy ids' logs: narrowerLines).
   Round 46 (the round-45-bias report point 1: a one-node gear change
@@ -617,6 +626,61 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   so a job that exits right after signalling its children leaves them
   "alive" to `kill(pid, 0)` (round 10: the ported done-line test failed
   so; done-line.ts now waits for its children itself).
+
+## The measure worker
+
+Round 56 (the round-54-tools report point 3: a totals-only measure point
+was sized only after reading measure.ts, the worker and entry.ts). How
+`npm run measure` (and scripts/identity.ts) computes an answer:
+
+- **The pool** (scripts/measure.ts `pool`): one call runs a list of jobs
+  on worker threads, all loading one tree's code with one set of readings
+  (`workerData: {tree, assume}`); each answer comes back to a callback as
+  it lands, the jobs largest first (tests/slow/pending-costs.json's
+  costs). A run with a base, variants or a split calls `pool` once per
+  side: two trees' code are never loaded in one worker.
+- **The tree a worker loads** (scripts/measure-worker.ts): it imports the
+  tree's `packages/{logs,data,engine}/src/index.ts` by path, after
+  checking that the tree's `node_modules/@efsim/*` links point at its own
+  packages (a worker never silently reads another checkout's code), and
+  loads that tree's game data once (its commit's pins:
+  [data.md](data.md#game-versions)). The trees: the working tree, or the
+  snapshot a queued run took (`scratch/at/measure-<commit>`, removed
+  after); `--at` and `--base` a worktree of that commit
+  (`scratch/at/<commit>`, scripts/at-commit.ts); `--patch` its own
+  patched copy. A variant of readings alone loads the measured tree with
+  its readings (a new pool, the same code); a variant with `--set` or a
+  `--variant-patch` loads its own patched worktree
+  (`scratch/at/measure-<commit>-set<n>-<pid>`, measure.ts `variantTree`).
+  So a job that needs two trees' code (the plain tree's replay, the
+  variant's totals) is no job kind yet: it would need a worker that
+  loads both trees' `@efsim/logs`, or two jobs and a step that joins
+  their answers.
+- **The job kinds** (scripts/measure-jobs/): the worker is a dispatcher;
+  each kind (`MeasureJob.what`, context.ts `JOB_KINDS`) is a module:
+  entry.ts (a log's snapshot entry and its describing extras, and its
+  hit rows under `--hits`), placement.ts (the placed casts' signature),
+  negative.ts (the negative control), identity.ts (identity.ts's hashes,
+  the compiled data's too). A new kind adds its module, its `JOB_KINDS`
+  and `JOB_FORMATS` entries and its WORKER_FILES line
+  (tests/answer-cache.test.ts checks all three).
+- **The answer cache's key** (packages/logs answercache.ts, its header):
+  the code (every file under the tree's `packages/` and `schemas/`, its
+  game data's gitlinks and versions, Node's version, `ANSWER_FORMAT`),
+  the job (its kind and options, the kind's `JOB_FORMATS` entry, the
+  fixture file's content) and the readings. A kept answer is passed on
+  without a worker; one computed is kept (never an error), under the
+  main checkout's `node_modules/.cache/efsim/measure-answers/`, shared by
+  every worktree, file names hashed (no log named).
+- **The format decision** (scripts/measure-format.ts's header): the
+  key reads the formats, not the worker scripts' text, so a change to a
+  WORKER_FILES script fails tests/answer-cache.test.ts until its blob is
+  set (`node scripts/answer-cache.ts --worker-blob --write`) and decides:
+  an answer computed differently bumps its kind's `JOB_FORMATS` entry
+  (`ANSWER_FORMAT` only when every kind's is); a new describing extra, a
+  comment or a type bumps nothing. `node scripts/identity.ts --base <ref>
+  --worker` runs every kind at both trees' own workers: the evidence for
+  "no bump".
 
 ## What a hold-out output may say
 

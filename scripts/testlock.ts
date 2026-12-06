@@ -40,6 +40,9 @@
 // expected time is "overdue by m min" in `--status` and in the heartbeat of each ticket waiting for it (overdueNote).
 // A waiting ticket can be re-pointed at another command, its place kept (repointTicket: `npm run measure -- --repoint`
 // re-points this worktree's queued measure at a new snapshot of the tree; the round-41-tangtang report point 1).
+// Round 56 (three round-55 reports' point 1: premerge took the lock once per suite, went to the back of the queue each
+// time, and the Bash tool's 2 h limit killed it in a later wait): holdLock takes ONE ticket for a stretch of commands,
+// its flocks held by a holder process until the release; premerge's suites and their timeout re-run run inside it.
 // Tickets of dead processes (or of an earlier boot: a container restart) are pruned by whoever reads the queue.
 // While waiting, a heartbeat line on stderr every HEARTBEAT_MS says who holds the lock and for how long, how many are
 // ahead and the estimated wait (from the durations of earlier runs of the same jobs: <lock>.history.jsonl).
@@ -438,11 +441,27 @@ function readHistory(lock: string): Past[] {
   }
 }
 
-/** A ticket's expected run time: the median of its job's last five recorded runs, else its kind's default (ms). */
-export function expectedMs(history: readonly Past[], t: Pick<Ticket, "kind" | "label" | "command">): number {
+/**
+ * A ticket's expected run time: the median of its job's last five recorded runs, else the expectation it was queued
+ * with (Ticket.expected: a premerge hold's sum of its suites, LockOptions.expected), else its kind's default (ms).
+ */
+export function expectedMs(history: readonly Past[], t: Pick<Ticket, "kind" | "label" | "command" | "expected">): number {
   const key = keyOf(t);
   const runs = history.filter((p) => p.key === key).slice(-5).map((p) => p.ms).sort((a, b) => a - b);
-  return runs.length ? (runs[Math.floor((runs.length - 1) / 2)] as number) : DEFAULT_MS[t.kind];
+  return runs.length ? (runs[Math.floor((runs.length - 1) / 2)] as number) : (t.expected ?? DEFAULT_MS[t.kind]);
+}
+
+/** The median of a job key's last five recorded runs (ms), or undefined when none is recorded (premerge's step estimates). */
+export function recordedMs(history: readonly Past[], key: string): number | undefined {
+  const runs = history.filter((p) => p.key === key).slice(-5).map((p) => p.ms).sort((a, b) => a - b);
+  return runs.length ? (runs[Math.floor((runs.length - 1) / 2)] as number) : undefined;
+}
+
+/** This repository's lock history (the last 500 runs), [] without a lock file. */
+export function lockHistory(): Past[] {
+  if (process.env.EFSIM_TEST_LOCK_FILE) return readHistory(process.env.EFSIM_TEST_LOCK_FILE);
+  const dir = gitCommonDir();
+  return dir ? readHistory(join(dir, "efsim-tests.lock")) : [];
 }
 
 /**
@@ -463,6 +482,8 @@ function gitCommonDir(): string | undefined {
 /** The lock file, or undefined when there is no lock to take (off, already held by a parent, no git or flock). */
 export function testLockFile(): string | undefined {
   if (process.env.EFSIM_NO_TEST_LOCK === "1" || process.env.EFSIM_TEST_LOCK_HELD === "1") return undefined;
+  // A test's own lock file (tests/testlock-hold.test.ts), never the repository's queue.
+  if (process.env.EFSIM_TEST_LOCK_FILE) return spawnSync("flock", ["--version"]).status === 0 ? process.env.EFSIM_TEST_LOCK_FILE : undefined;
   const dir = gitCommonDir();
   if (!dir || spawnSync("flock", ["--version"]).status !== 0) return undefined;
   return join(dir, "efsim-tests.lock");
@@ -613,11 +634,11 @@ export function measuredCommits(command: string): string | null {
  * What a job queued now would wait and run (ms), by the queue's tickets and the history (round 25: `npm run merge`
  * ran its tests without saying the wait, and the Bash tool's limit killed it in the queue); null without a lock.
  */
-export function queueEstimate(kind: LockKind, label: string, now = Date.now()): { readonly waitMs: number; readonly runMs: number } | null {
+export function queueEstimate(kind: LockKind, label: string, now = Date.now(), expected?: number): { readonly waitMs: number; readonly runMs: number } | null {
   const lock = testLockFile();
   if (!lock) return null;
   const history = readHistory(lock);
-  const base: Ticket = { pid: -1, boot: bootId(), kind, worktree: basename(ROOT), command: label, arrival: now, label };
+  const base: Ticket = { pid: -1, boot: bootId(), kind, worktree: basename(ROOT), command: label, arrival: now, label, ...(expected !== undefined ? { expected } : {}) };
   const mine: Ticket = { ...base, expected: expectedMs(history, base) };
   const order = queueOrder([...liveTickets(queueDir(lock)).map((x) => x.ticket), mine]);
   return { waitMs: estimateWait(order, mine, history, now), runMs: expectedMs(history, mine) };
@@ -692,6 +713,10 @@ export interface LockOptions {
    * null waits on.
    */
   readonly check?: () => string | null;
+  /** The run's expected time when the history has none of this job (ms; Ticket.expected), e.g. a premerge hold's suites. */
+  readonly expected?: number;
+  /** How often holdLock runs `check` (ms; CHECK_MS by default; a test's shorter one). */
+  readonly checkEveryMs?: number;
 }
 
 /** How often a waiter runs its LockOptions.check (ms). */
@@ -711,6 +736,7 @@ class Waiter {
   readonly opts: LockOptions;
   private lastBeat: number;
   private announced = false;
+  private finished = false;
   /** The job keys it waited for when it arrived (Past.ahead). */
   private aheadAtArrival: string[] | undefined;
   constructor(lock: string, command: readonly string[], opts: LockOptions) {
@@ -722,7 +748,7 @@ class Waiter {
     const arrival = Date.now();
     this.history = readHistory(lock);
     const workers = opts.kind === "single" && opts.workers !== undefined && opts.workers > 1 ? { workers: Math.floor(opts.workers) } : {};
-    const base = { pid: process.pid, boot: bootId(), kind: opts.kind, worktree: basename(ROOT), command: command.join(" "), argv: [...command], arrival, label: opts.label ?? jobLabel(command), ...(opts.exclusive ? { exclusive: true as const } : {}), ...workers };
+    const base = { pid: process.pid, boot: bootId(), kind: opts.kind, worktree: basename(ROOT), command: command.join(" "), argv: [...command], arrival, label: opts.label ?? jobLabel(command), ...(opts.exclusive ? { exclusive: true as const } : {}), ...workers, ...(opts.expected !== undefined ? { expected: opts.expected } : {}) };
     this.mine = { ...base, expected: expectedMs(this.history, base) };
     this.file = join(this.dir, `${arrival}-${process.pid}.json`);
     writeFileSync(this.file, JSON.stringify(this.mine));
@@ -779,6 +805,8 @@ class Waiter {
 
   /** Records the run's duration (from its claim) and removes the ticket. */
   finish(claimed: number | undefined): void {
+    if (this.finished) return; // a signal's cleanup after a release, or the other way round: one history line
+    this.finished = true;
     rmSync(this.file, { force: true });
     rmSync(repointFile(this.file), { force: true });
     if (claimed === undefined) return;
@@ -829,7 +857,7 @@ export async function runLockedAsync(command: readonly string[], opts: LockOptio
     let lastCheck = Date.now();
     if (w)
       while (!w.poll()) {
-        if (opts.check && Date.now() - lastCheck >= CHECK_MS) {
+        if (opts.check && Date.now() - lastCheck >= (opts.checkEveryMs ?? CHECK_MS)) {
           lastCheck = Date.now();
           const why = opts.check();
           if (why !== null) {
@@ -851,6 +879,93 @@ export async function runLockedAsync(command: readonly string[], opts: LockOptio
     for (const sig of Object.keys(SIGNALS) as (keyof typeof SIGNALS)[]) process.off(sig, onSignal);
     w?.finish(claimed);
   }
+}
+
+/**
+ * A lock held across several commands (holdLock): commands started while it is held see EFSIM_TEST_LOCK_HELD=1 (set on
+ * process.env until the release), so their own lock takers (premerge's `locked` steps) run at once.
+ */
+export interface LockHold {
+  /** When the turn came (ms since the epoch), and how long the wait was. */
+  readonly claimed: number;
+  readonly waitedMs: number;
+  /** Ends the hold: the flock holder stops, the ticket goes, the run (from the claim) joins the history. */
+  release(): Promise<void>;
+}
+
+/** The process that holds a lane's flocks for a LockHold: says "held" once it runs (the flocks taken), ends when its stdin closes (the release, or its parent's death). */
+const HOLDER = "process.stdout.write('held\\n');process.stdin.on('data',()=>{});process.stdin.on('end',()=>process.exit(0));process.stdin.on('error',()=>process.exit(0));";
+
+/**
+ * Takes the lock for a stretch of several commands as ONE ticket (round 56, the round-55-laevatain, round-55-rule-driver
+ * and round-55-typhoeus-team reports' point 1: premerge queued again before each suite, the default one, the timeout
+ * re-run and the slow one, went to the back of the queue each time, and the Bash tool's 2 h limit, which counts every
+ * wait, killed it in its second or third wait). Waits for the turn as runLockedAsync does (heartbeat, LockOptions.check:
+ * a reason gives up the wait, `{ gaveUp }`), then holds the lane's flocks through a holder process (HOLDER) until
+ * `release()`. `register` receives the cleanup a signal must run (doneJob's onKill): the ticket released, the holder
+ * stopped. null when there is no lock to take (off, already held, no git or flock): run the commands as they are.
+ */
+export async function holdLock(description: readonly string[], opts: LockOptions & { readonly register?: (cleanup: () => void) => void }): Promise<LockHold | { readonly gaveUp: string } | null> {
+  const lock = testLockFile();
+  if (!lock) return null;
+  const w = new Waiter(lock, description, opts);
+  /** The holder process and the claim, once the turn came (the signal cleanup reads them). */
+  const state: { holder?: ChildProcess; claimed?: number } = {};
+  const say = opts.say ?? ((l: string) => process.stderr.write(l + "\n"));
+  const stop = () => {
+    if (state.holder && state.holder.exitCode === null) state.holder.kill("SIGTERM");
+    if (state.claimed !== undefined) delete process.env.EFSIM_TEST_LOCK_HELD;
+    else say(`${opts.who}: stopped while waiting for the test lock after ${minutes(Date.now() - w.mine.arrival)}: nothing ran under it (the background limit counts the wait)`);
+    w.finish(state.claimed);
+  };
+  opts.register?.(stop);
+  let lastCheck = Date.now();
+  while (!w.poll()) {
+    if (opts.check && Date.now() - lastCheck >= (opts.checkEveryMs ?? CHECK_MS)) {
+      lastCheck = Date.now();
+      const why = opts.check();
+      if (why !== null) {
+        w.finish(undefined);
+        say(`${opts.who}: gave up the wait after ${minutes(Date.now() - w.mine.arrival)}, nothing ran: ${why}`);
+        return { gaveUp: why };
+      }
+    }
+    await sleepAsync(POLL_MS);
+  }
+  const [cmd, ...args] = w.chain([process.execPath, "-e", HOLDER]) as [string, ...string[]];
+  const child = spawn(cmd, args, { cwd: ROOT, stdio: ["pipe", "pipe", "inherit"] });
+  state.holder = child;
+  const held = await new Promise<boolean>((done) => {
+    let out = "";
+    child.stdout?.on("data", (d: Buffer) => {
+      out += d.toString();
+      if (out.includes("held")) done(true);
+    });
+    child.on("error", () => done(false));
+    child.on("exit", () => done(false));
+  });
+  if (!held) {
+    w.finish(undefined);
+    throw new Error(`${opts.who}: the lock's holder process ended before it held the lock (${[cmd, ...args].slice(0, 6).join(" ")} …)`);
+  }
+  const claimed = Date.now();
+  state.claimed = claimed;
+  process.env.EFSIM_TEST_LOCK_HELD = "1";
+  const waitedMs = claimed - w.mine.arrival;
+  return {
+    claimed,
+    waitedMs,
+    release: async () => {
+      if (child.exitCode === null) {
+        const ended = new Promise<void>((r) => child.once("exit", () => r()));
+        child.stdin?.end();
+        await Promise.race([ended, sleepAsync(5000)]);
+        if (child.exitCode === null) child.kill("SIGTERM");
+      }
+      delete process.env.EFSIM_TEST_LOCK_HELD;
+      w.finish(claimed);
+    },
+  };
 }
 
 /** The environment for a command run under the lock: nested lock takers inside it don't wait for it. */
