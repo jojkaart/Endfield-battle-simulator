@@ -218,8 +218,20 @@ describe("Aspirant (wpn_sword_0015) on other wielders", () => {
     // Estella (a polearm: the engine flags the mismatch but simulates it) Lifts with her combo; her ultimate is Physical.
     const sc = readScenario(new URL("../examples/endministrator-crystals.scenario.json", import.meta.url).pathname);
     const E = "chr_0021_whiten";
-    const worn: TimelineScenario = { ...sc, startEnergy: { ...sc.startEnergy, [E]: "full" }, team: sc.team.map((m) => (m.operator === E ? { ...m, weapon: { id: "wpn_sword_0015", level: 90, skillLevels: [9, 9, 9] } } : m)) };
-    const rotation = [...sc.rotation.slice(0, 6), { operator: E, skill: E + "_ultimate_skill" }];
+    // The example's opening before round 55 (Gilberta's ultimate, Estella's battle skill, Gilberta's and the
+    // Endministrator's combos, her battle skill, Estella's combo at 6.3 s), in any order (combo-queue `free`: under the
+    // default `queue`, in-game test 126, Estella's older icon goes first).
+    const worn: TimelineScenario = {
+      ...sc,
+      startEnergy: { ...sc.startEnergy, [E]: "full" },
+      team: sc.team.map((m) => (m.operator === E ? { ...m, weapon: { id: "wpn_sword_0015", level: 90, skillLevels: [9, 9, 9] } } : m)),
+      options: { ...sc.options, assume: { ...sc.options.assume, "combo-queue": "free" } },
+    };
+    const G = "chr_0013_aglina";
+    const M = "chr_0003_endminf";
+    const step = (operator: string, skill: string, at?: number): RotationAction => ({ operator, skill: `${operator}_${skill}`, ...(at !== undefined ? { at } : {}) });
+    const opening = [step(G, "ultimate_skill"), step(E, "normal_skill", 63), step(G, "combo_skill"), step(M, "combo_skill"), step(M, "normal_skill"), step(E, "combo_skill", 189)];
+    const rotation = [...opening, step(E, "ultimate_skill")];
     const lift = run(worn, rotation).reactions.find((r) => r.kind === "physical" && r.status === "lift" && r.operator === E);
     expect(lift).toBeDefined();
     const before = run(worn, rotation.slice(0, 6), (lift?.frame ?? 0) + 1);

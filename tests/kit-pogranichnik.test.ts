@@ -26,9 +26,15 @@ const o = (skill: string, at?: number) => step(O, skill, at);
 const c = (skill: string, at?: number) => step(C, skill, at);
 const d = (skill: string, at?: number) => step(D, skill, at);
 
-/** The example's team (and Da Pan, P5 with Ancient Canal, for three and four stacks) with Pogranichnik's build changed; ultimates charged. */
+/**
+ * The example's team (and Da Pan, P5 with Ancient Canal, for three and four stacks) with Pogranichnik's build changed;
+ * ultimates charged. Any combo in any order (combo-queue `free`): Da Pan's and Pogranichnik's combos here press with an
+ * older icon up, which the default `queue` (round 55, in-game test 126) makes wait; the tests are about the kit.
+ */
+const FREE_ORDER = { "combo-queue": "free" };
 const scenario = (b: Partial<Build> = {}, extra: Partial<TimelineScenario> = {}): TimelineScenario => ({
   ...example,
+  options: { ...example.options, assume: { ...example.options.assume, ...FREE_ORDER } },
   team: [...example.team.map((m) => (m.operator === O ? { ...m, ...b } : m)), dapan],
   durationFrames: 40 * 30,
   startEnergy: { [O]: "full", [D]: "full" },
@@ -359,7 +365,7 @@ describe("Pogranichnik's equipment", () => {
   it("Grand Vision on the Endministrator (7e19 t=33734's build, L5): her crystals ready +0.648 Physical DMG for her next battle skill, on its hit, its Crush and the crystal hit (B5), not on the ultimate after; the _ink skin is the same kit", () => {
     const em = readScenario(new URL("../examples/endministrator-crystals.scenario.json", import.meta.url).pathname);
     const M = "chr_0003_endminf", E = "chr_0021_whiten", G = "chr_0013_aglina";
-    const withWeapon = (id: string): TimelineScenario => ({ ...em, team: em.team.map((b) => (b.operator === M ? { ...b, weapon: { id, level: 90, skillLevels: [9, 9, 5] } } : b)) });
+    const withWeapon = (id: string): TimelineScenario => ({ ...em, team: em.team.map((b) => (b.operator === M ? { ...b, weapon: { id, level: 90, skillLevels: [9, 9, 5] } } : b)), options: { ...em.options, assume: { ...em.options.assume, ...FREE_ORDER } } });
     const rot = [step(G, "ultimate_skill"), step(E, "normal_skill", 63), step(G, "combo_skill"), step(M, "combo_skill"), step(M, "normal_skill"), step(M, "ultimate_skill")];
     for (const id of ["wpn_sword_0021", "wpn_sword_0021_ink"]) {
       const s = run(withWeapon(id), rot, 900);
