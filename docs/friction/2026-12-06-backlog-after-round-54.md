@@ -1,25 +1,25 @@
-# Backlog after improvement round 52 (2026-12-06)
+# Backlog after improvement round 54 (2026-12-06)
 
-Task: the points of the reports round 52 read (docs/friction-done/2026-12-06-round-52.md lists them) that round 52
-didn't do. Round 52 ran as two agents on ec4c3d7. Agent A did the tools and the paperwork: a code variant's own
-measured-code.json for `snapshots:update --from-measure`, `team-ab --variant`, smoke's queue-time whole-suite line,
-measure's summary index, `tried.ts adopt`, cli-ab `--placement`'s tests line and its `--script` copy under scratch/,
-the logcasts-landings split, the bash guard over pending-costs.json's history, `runstate --wait-ref` and `lead-files
---record`. Agent B did the views and the engine's records: a combo window's history, a watched trigger's refusals,
-`gates --openers`, a listed value decoded to its state count, kitMatch's `detached`, blocked energy and pre-fight
-presses in `resources`, devFixtures' operator filters, placeHolds' still spans, a skill's own dilation in
-`timeDilation`, an offline `zmdlogs raw`, `efsim kit`'s Stacks and the zmdlogs index's order. Together they closed
-the backlog's points 2–4 and every numbered point of the seven reports, three of them but a part.
+Task: the points of the reports round 54 read (docs/friction-done/2026-12-06-round-54.md lists them) that round 54
+didn't do. Round 54 ran as two agents on 56740d8. Agent A did the tools and the paperwork: measure's folder records
+(the summary before the record, a failing record one line, an error's frames), `measure --with-team-ab-variant`,
+measure's dropped bounds inside a Stagger, team-ab `--identity-only` and its readings line, `smoke --examples`,
+lint:changed's typecheck of the changed files and their importers, the bash guard's source search, the kit
+assumptions' index, tests/helpers/fixtures.ts devFixture, the census's unfetched globs, `friction.ts size --split`
+and identity `--worker`'s added-field line. Agent B did the views and the records: the gates' window stretches from
+the window history, the log side of `gates --openers`, a forced combo window's mark, StackDef.gameBuff and
+rawKitFile, `zmdlogs raw --lanes`, `zmdlogs gating`, `zmdlogs stack`'s unchanged rows, evalContextFor and
+`gamedata find --count`. Together they closed the backlog's points 2–4 and every numbered point of the five reports
+but three.
 
-Point 1, `measure --enemy`'s count of hold-outs by enemy, still waits on the owner's decision. Points 2–4 are the parts
-round 52 left: the gates' window stretches from the window history, the log side of `gates --openers`, and measure's
-dropped-bounds count inside a Stagger (a worker answer field: an answer-cache decision of its own). The parked list,
-the Declined section and the accuracy list are round 50's; no report brought a parked entry back and no entry was
-closed.
+Point 1, `measure --enemy`'s count of hold-outs by enemy, still waits on the owner's decision. Point 2 is the
+round-53-stage report point 1 (a totals-only variant), found larger than a point: its findings are below. The
+round-53-laevatain report points 1 (a tail cut whose cast's own actions run on) and 3 (the two rules for what a jump
+skips) move the replay and go on the accuracy list. The parked list and the Declined section are round 52's; no
+report brought a parked entry back.
 
-The round's own reports are the next round's: docs/friction/2026-12-06-round-52-views-records.md (B) and
-docs/friction/2026-12-06-round-52-tools.md (A). B's report's points 2 and 3 (StackDef.gameBuff and a raw kit
-accessor; per-fixture buff lane keys) are carried there, not numbered here a second time.
+The round's own reports are the next round's: docs/friction/2026-12-06-round-54-views-records.md (B) and
+docs/friction/2026-12-06-round-54-tools.md (A).
 
 A branch that closes a point adds a line under it: "Closed by <branch>, <commit>: how".
 
@@ -36,58 +36,32 @@ A branch that closes a point adds a line under it: "Closed by <branch>, <commit>
   output may say", tests/holdout-blindness.test.ts.
 - **Why it helps:** the hold-out rule gets one answer for every selection, not a different one per option.
 - **From:** docs/friction-done/2026-12-05-round-46-measure.md point 3 (the part about other reaches: `--enemy`'s count,
-  found by round 48's agent A); docs/friction-done/2026-12-05-backlog-after-round-48.md point 1; backlog after round 50, point 1.
+  found by round 48's agent A); docs/friction-done/2026-12-05-backlog-after-round-48.md point 1; backlog after round 50, point 1; 2026-12-06-backlog-after-round-52.md, point 1.
 
-## 2. The gates' window stretches are built their own way, not from the window history
+## 2. A totals-only change waits for and pays a whole replay per variant
 
-- **What happened:** round 52's agent B made a combo window's whole history an engine record (TimelineState.windowEvents,
-  packages/logs windowhistory.ts, BuffReplay.windowHistory), and the windows view reads it instead of diffing window
-  traces. gatesview.ts windowStretches still builds its stretches from the kept GateWindow records, whose un-held ends
-  split 4bfc's 68 history stretches into 76. B kept it, since measure's kept answers (the gates extra, measure's "Time
-  gates" line) depend on those records.
-- **Suggestion:** windowStretches reads BuffReplay.windowHistory's stretches. The gates extra's records change with
-  it, so the measure worker's gates job takes a JOB_FORMATS bump (tests/answer-cache.test.ts says which), and
-  scripts/probes/timing/unused-windows.ts and chain-slack.ts read the same stretches.
-- **Needs:** packages/logs/src/gatesview.ts (windowStretches, GateWindow), packages/logs/src/windowhistory.ts,
-  scripts/measure-jobs/ (the gates extra) and packages/logs/src/answercache.ts JOB_FORMATS, the two probes,
-  tests/gates-view.test.ts.
-- **Why it helps:** one account of a window's stretches; a used or unused window counts the same in `gates`,
-  `replay --windows` and measure's "Time gates" line.
-- **From:** docs/friction-done/2026-12-05-backlog-after-round-50.md point 2 (gates' windowStretches from the window
-  history).
-
-## 3. `gates --openers` lists the replay's side of a shut press, not the log's
-
-- **What happened:** round 52's `gates --openers` (gatesview.ts pressOpeners) lists per shut press the operator's
-  window history in the seconds before it and each refusal of its openCombo triggers. The report asked for the log's
-  side too: the logged hits whose key an `on` event reads (a burst's key, a status's application, a consumer's
-  projhit) inside the span. B carried it: mapping a trigger event to the log keys that show it is a reader of its own.
-- **Suggestion:** a function from a kit trigger's `on` event to the logged hit keys it reads (the bursts, inflictions
-  and consumptions the log check already names), and `--openers` prints those hits beside the replay's events, "none
-  in the log" when there are none.
-- **Needs:** packages/logs/src/gatesview.ts (pressOpeners), a log-side event reader (beside eventsview.ts or
-  followups' log reading), packages/cli/src/commands/zmdlogs/gates.ts, tests/gates-view.test.ts.
-- **Why it helps:** a shut press then tells a missing source (none in either) from a count the replay gets wrong (the
-  log has the event, the replay refused it) in one command, the report's 9c6e 53.98 s case.
-- **From:** docs/friction-done/2026-12-05-round-50-signs.md point 2 (its log side: the logged hits an `on` event reads).
-
-## 4. measure's "dropped bounds" line doesn't count those a Stagger's flatness dropped
-
-- **What happened:** round 52's agent B made placeHolds record the still spans a dropped bound's cycle crossed
-  (PlacedHolds.conflictStills), and `holds`, `holds --dropped --verbose` and `ramp` print them. The report also asked
-  measure's "dropped bounds" line to count those apart ("n inside a Stagger"). measure reads a log's holds from the
-  worker's HoldsSig (scripts/measure-jobs/entry.ts holdsSigOf: total, units, dropped, asks, hash), which has no such
-  count, so the line needs a new answer field. Agent A carried it: a worker field is an answer-cache decision
-  (ANSWER_FORMAT, a JOB_FORMATS bump or neither) and a worker blob, more than the paperwork's share left.
-- **Suggestion:** HoldsSig gains `stills` (the dropped bounds whose conflictStills is non-empty), optional so a kept
-  answer without it reads as unknown; measure's "Hidden holds placed again" lines print "n inside a Stagger" where both
-  sides have it. tests/answer-cache.test.ts decides the bump; `node scripts/answer-cache.ts --worker-blob --write`
-  sets the blob.
-- **Needs:** scripts/measure-jobs/entry.ts (HoldsSig, holdsSigOf), scripts/measure.ts (the hidden-holds lines),
-  scripts/measure-format.ts (WORKER_FILES' blob), tests/measure.test.ts, tests/answer-cache.test.ts.
-- **Why it helps:** a rule change's measure says whether its dropped bounds are clocks in conflict or a Stagger's
-  flatness without opening `holds` per log.
-- **From:** docs/friction-done/2026-12-06-round-51-holds.md point 1 (measure's dropped-bounds count inside a Stagger).
+- **What happened:** round 53's stage agent measured three `--set` values of enginecheck.ts LEAVING_EDGE_MS, a rule
+  that only decides which of the replay's landings the totals count. Each variant replayed all 129 logs (441 s for
+  variant 1), the same replays the plain tree had just made; four such measures cost about 3 h of queue and replays.
+- **Found (round 54, agent A, carried: more than a point):** measure's worker (scripts/measure-worker.ts, this
+  checkout's script) loads a tree's packages by path (workerData.tree), so one worker can load two trees: the plain
+  tree's @efsim/logs for the replay, engineHits and checkLog, and the variant tree's (`import(<vtree>/packages/logs/src/
+  index.ts)`) for `engineReport(data, fx, replay, byHit, verdicts)` alone (entry.ts entryOf: `totals`, `shares`,
+  `partRows`). The parts that make it a round's work rather than a point: (1) a safety check that the variant's diff
+  reaches only the totals (the changed functions of enginecheck.ts after the replay: totalsContext, countedLandings,
+  fightTotals, oneSidedRows, kindShares, and nothing they share with the replay; a refusal otherwise), (2) a job kind or
+  worker option of its own with its JOB_FORMATS entry and answer-cache key (the variant tree's code, the plain tree's
+  replay), (3) the two module instances' types (the engine's classes, `data` loaded once), checked by `node
+  scripts/identity.ts --base <ref> --worker`, (4) measure.ts routing a `--set` / `--variant-patch` variant to it.
+- **Suggestion:** a `--totals-only` measure mode (or automatic from (1)): the variants' totals computed in the plain
+  tree's worker pass per log, one replay per log for every variant; outside the lock where the plain tree's answers
+  are kept.
+- **Needs:** scripts/measure.ts, scripts/measure-worker.ts, scripts/measure-jobs/entry.ts (a totals job),
+  packages/logs/src/answercache.ts (JOB_FORMATS), packages/logs/src/enginecheck.ts (an entry point taking a replay and
+  returning the totals), tests/measure.test.ts, tests/answer-cache.test.ts.
+- **Why it helps:** a totals rule's answer in minutes instead of an hour.
+- **From:** docs/friction-done/2026-12-06-round-53-stage.md point 1 (carried whole: more than a point; round 54's
+  findings above).
 
 ## Parked
 
@@ -402,3 +376,20 @@ Suggestions declined for good, with why: a later round doesn't rebuild them.
   gave the readers one helper. Three readers still take an event by its exact id: choices.ts, logcasts.ts' join
   groups and channel end, and castassembly.ts' duplicate and flush checks. Reading the slot there moves Typhoeus's logs,
   so it is a measured round's job, not a tooling one: measure (`--with Typhoeus` first), snapshots:update.
+- **A tail cut whose cast's own actions run on** (docs/friction-done/2026-12-06-round-53-laevatain.md point 1): in
+  1a77 Laevatain's 60.46 s empowered battle skill's frame-104 hit found no enemy, but its use-up (FinishBuffAction
+  at frame 104) ran: the 82.04 s Scorching Heart restart shows it. The replay's tail cut at the last logged tick
+  (61.53 s) ends the cast's own actions with its landings (replayrun.ts tailCuts: ReplayCastOptions.endsAt, or the
+  noEnemy variant), so the replay keeps 4 Melting Flame for 25 s and three hits at 82.9–86.0 s read 1/1.2 low
+  (her −2.70% bias in 1a77). Suggested: a ReplayCastOptions `whiffFrom` frame (landings land nowhere, the cast's
+  non-landing actions and the consumptions its kit ties to them happen), chosen by tailCuts where the log shows the
+  cast went on, the noEnemy case first. It moves the replay: measure (`--with Laevatain` first), snapshots:update.
+  Files: packages/logs/src/replayrun.ts, packages/engine/src/timeline/drivers.ts, advance.ts, model.ts,
+  tests/decisions.test.ts.
+- **What a jump skips, one rule** (docs/friction-done/2026-12-06-round-53-laevatain.md point 3): schedule.ts
+  jumpCast skips by `castBound`, drivers.ts replayCast's `contradicted` (JUMPDROP) by each landing's frame, so a
+  Magma Fragment tick spawned at frame 4 and landing past frame 30 dropped Laevatain's 30 → 80 jump.
+  docs/tried/2026-12-06-launched-landing-no-jumpdrop.diff was held back for one hold-out (round 53). Suggested: a
+  schedule.ts `skippedBy(jump, item)` both read, with a test on a launched hit, a detached item and a cast-bound
+  hit; it moves the replay: measure, smoke, snapshots:update. Files: packages/engine/src/timeline/schedule.ts,
+  drivers.ts, tests/decisions.test.ts.

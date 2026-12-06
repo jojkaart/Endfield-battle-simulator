@@ -4,10 +4,11 @@
 // cast made from a log event alone isn't the previous cast whose hits the next one keeps (castassembly.ts ordered).
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { devFixtures, logBuffReplay, notJoinedWords, placeHits, type LogFixture } from "@efsim/logs";
+import { logBuffReplay, notJoinedWords, placeHits, type LogFixture } from "@efsim/logs";
+import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
-const fixture = (id: string) => (devFixtures({ ids: [id] })[0] as { fx: LogFixture }).fx;
+const fixture = devFixture;
 const frameOf = (ms: number) => Math.round((ms * 30) / 1000);
 const SI = "chr_0036_jsspsi";
 const kitHit = (op: string, skillId: string, hitId: string) => data.kits.operators[op]?.skills.find((s) => s.skillId === skillId)?.hits.find((h) => h.id === hitId);

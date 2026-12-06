@@ -4,10 +4,11 @@
 // with the replay's modifiers at the logged hit's (BuffReplay.statusInputs), and the check reads it there.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { checkLog, devFixtures, engineHits, logBuffReplay, type LogFixture, type LogHit } from "@efsim/logs";
+import { checkLog, engineHits, logBuffReplay, type LogHit } from "@efsim/logs";
+import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
-const fixture = (id: string) => (devFixtures({ ids: [id] })[0] as { fx: LogFixture }).fx;
+const fixture = devFixture;
 
 /** The logged hit's pair and verdict under a status-pairing reading. */
 function pairOf(id: string, t: number, reading: string, assume: Record<string, string> = {}) {

@@ -70,4 +70,15 @@ describe("identity --worker", () => {
     expect(r.lines.slice(1)).toEqual(["  entry: the same on 1 log(s)", "  identity: DIFFER on 2 of 2 log(s) (zmdlogs-a.json: hits; zmdlogs-b.json: only at bb5fe81)", "  data: the same on the compiled data"]);
     expect(workerLines("x", [{ label: "entry", before: same, after: same }]).same).toBe(true);
   });
+
+  // Round 54 (the backlog-after-round-52 point 4): a field only the tree's answers add is a describing field, not a difference.
+  it("says a field only the tree's answers add apart, the answers otherwise the same", () => {
+    const fields: string[] = [];
+    expect(firstDifference({ h: { a: 1 } }, { h: { a: 1, stills: 2 } }, "", fields)).toBeNull();
+    expect(fields).toEqual(["h.stills"]);
+    expect(firstDifference({ h: { a: 1, stills: 2 } }, { h: { a: 1 } }, "", [])).toBe("h.stills");
+    const r = workerLines("x", [{ label: "entry", before: new Map([["zmdlogs-a.json", { holdsSig: { n: 1 } }]]), after: new Map([["zmdlogs-a.json", { holdsSig: { n: 1, stills: 0 } }]]) }]);
+    expect(r.same).toBe(true);
+    expect(r.lines[1]).toBe("  entry: the same on 1 log(s), but for field(s) only the tree's answers have: holdsSig.stills (a new describing field needs no format bump: scripts/measure-format.ts)");
+  });
 });

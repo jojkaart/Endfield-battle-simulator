@@ -4,10 +4,11 @@
 // (unplacedCastStops, ultimateEventRead). Each on the log that showed it.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { devFixtures, logBuffReplay, passStops, placeHits, placementPasses, type LogFixture } from "@efsim/logs";
+import { logBuffReplay, passStops, placeHits, placementPasses } from "@efsim/logs";
+import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
-const fixture = (id: string) => (devFixtures({ ids: [id] })[0] as { fx: LogFixture }).fx;
+const fixture = devFixture;
 const frameOf = (ms: number) => Math.round((ms * 30) / 1000);
 
 describe("a landing kept on its cast by its value (keptByValue)", () => {

@@ -32,7 +32,7 @@ export { ANSWER_FORMAT, JOB_FORMATS } from "../packages/logs/src/answercache.ts"
 export const WORKER_FILES: Readonly<Record<string, { readonly blob: string; readonly kinds: readonly string[] }>> = {
   "scripts/measure-worker.ts": { blob: "cb98ac3381502cbbb272bbc4af7a60948cb0b110", kinds: ["*"] },
   "scripts/measure-jobs/context.ts": { blob: "1606341108ec583e178cc1d61729a80b98e5f0d6", kinds: ["*"] },
-  "scripts/measure-jobs/entry.ts": { blob: "2dc9ddcd280ec35cf55efc32d6cfc5daaac55789", kinds: ["entry"] },
+  "scripts/measure-jobs/entry.ts": { blob: "2d404b555eb13ab409e4770fbac71c622df7836f", kinds: ["entry"] },
   "scripts/measure-jobs/placement.ts": { blob: "d5ee7457ff384be0c427e08182b018db37e73e07", kinds: ["placement", "identity"] },
   "scripts/measure-jobs/negative.ts": { blob: "60e28e0d44b95d87ad49d552565cbc096731d1fb", kinds: ["negative"] },
   "scripts/measure-jobs/identity.ts": { blob: "4e83e6753439fbbf725ce08bfe632c303ba17db9", kinds: ["identity", "data", "data-parts"] },

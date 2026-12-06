@@ -3,9 +3,21 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { screenDetail, stageParamReads, unreadStageParams } from "@efsim/logs";
-import { stageCensusView } from "../packages/cli/src/enemyview.ts";
+import { stageCensusView, unfetchedEnemyLines } from "../packages/cli/src/enemyview.ts";
 
 const data = loadGameData();
+
+// Round 54 (the round-53-stage report point 4): the census ends with the fought enemies' files not fetched, as globs.
+describe("the stages census's unfetched enemy files", () => {
+  it("names each enemy's unfetched BuffData and SkillData by its number and short name, and their globs", () => {
+    const files = ["Json/BuffData/buff_eny_0081_guard.json", "Json/SkillData/eny_0081_ruanyi_skill1.json", "Json/BuffData/buff_common_mini_poise_break_ruanyi.json", "Json/SkillData/eny_0075_lbroshan_a.json", "Json/BuffData/buff_tower_024.json", "Json/Other/eny_0081.json"];
+    const lines = unfetchedEnemyLines(["eny_0081_ruanyi", "eny_0099_none"], files, (f) => f.includes("poise_break"));
+    expect(lines[0]).toMatch(/^The fought enemies' BuffData \/ SkillData not fetched \(1 of 2 enemies/);
+    expect(lines.slice(1)).toEqual(["  eny_0081_ruanyi: 2 file(s): Json/BuffData/buff_eny_0081*, Json/SkillData/eny_0081*", "  the globs for tables.json: Json/BuffData/buff_eny_0081* Json/SkillData/eny_0081*"]);
+    expect(unfetchedEnemyLines(["eny_0081_ruanyi"], files, () => true)[0]).toMatch(/every file the source holds is fetched/);
+    expect(unfetchedEnemyLines(["eny_0081_ruanyi"], null, () => true)[0]).toMatch(/no git tree/);
+  });
+});
 
 describe("a stage's params by their readers", () => {
   it("names the reader of each modelled key: team buff, status rules, team SP, SP gain modifier, the enemy's attributes", () => {

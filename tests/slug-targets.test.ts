@@ -6,13 +6,14 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { Attr } from "@efsim/engine";
-import { checkLog, devFixtures, engineHits, killGaps, killPurges, logBuffReplay, type LogFixture, type LogHit } from "@efsim/logs";
+import { checkLog, engineHits, killGaps, killPurges, logBuffReplay, type LogFixture, type LogHit } from "@efsim/logs";
 import { snapshotEntry, SEVERAL_TARGETS_KEY } from "../packages/logs/src/snapshotentry.ts";
+import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
 /** The check before per-target reading (engine assumption several-targets `one`). */
 const ONE = { "several-targets": "one" };
-const fixture = (id: string) => (devFixtures({ ids: [id] })[0] as { fx: LogFixture }).fx;
+const fixture = devFixture;
 
 describe("Hard 33's Woodcraft Slugs", () => {
   it("both slug logs total eight slugs of 1.2 Max HP and carry severalTargets", () => {

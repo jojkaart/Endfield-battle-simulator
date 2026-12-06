@@ -189,6 +189,16 @@ describe("scripts/bash-guard.ts", () => {
       expect(refusal(c), c).toBeUndefined();
   });
 
+  // Round 54 (the round-52-tools report point 4): a search of source files for the folder's name reads no hold-out.
+  it("lets a grep or rg of source files search for the hold-out folder's name, never read the folder", () => {
+    const ho = ["fixtures", "holdout"].join("/");
+    const verdicts = "tests/snapshots/log-verdicts-holdout.json";
+    for (const c of [`grep -n '${ho}' scripts/measure.ts`, `rg -n "${ho}" scripts/accuracy.ts scripts/identity.ts`, `grep -n -e '${ho}/' -C 2 scripts/measure.ts`, `rg 'log-verdicts-holdout.json' scripts/snapshots.ts CLAUDE.md`])
+      expect(refusal(c), c).toBeUndefined();
+    for (const c of [`grep -rn '${ho}' scripts`, `grep x ${ho}/a.json`, `rg '${ho}' ${verdicts}`, `grep -n '${ho}' scripts/measure.ts | head`, `rg '${ho}' scripts/a.ts && ls ${ho}`, `rg '${ho}' -g '*.json' scripts/a.ts`, `grep '${ho}' ${ho}.json`, `cat scripts/a.ts ${ho}/x.json`, `grep x tests/slow/pending-costs.json ${ho}`])
+      expect(refusal(c), c).toMatch(/hold-out path/);
+  });
+
   // Round 52 (the round-50-tools report point 1): pending-costs.json's versions before its rekeying name hold-outs.
   it("refuses a diff, show or log -p that would print pending-costs.json from before its rekeying, never a stat or an excluding pathspec", () => {
     // A history: old (before), rekey (the rekeying commit), new (after; touched the file), late (after; didn't).

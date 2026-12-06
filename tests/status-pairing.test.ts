@@ -3,14 +3,15 @@
 // value fits; and the fixture field marking a fight against several enemies under one id (severalTargets).
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { devFixtures, logBuffReplay, type LogFixture, type LogHit } from "@efsim/logs";
+import { logBuffReplay, type LogHit } from "@efsim/logs";
 import type { LandedHit } from "@efsim/engine";
 import { pairStatusLandings, STATUS_NEAR_FRAMES, STATUS_WIDE_FRAMES, type StatusQuery } from "../packages/logs/src/statuspairs.ts";
 import { snapshotEntry, SEVERAL_TARGETS_KEY } from "../packages/logs/src/snapshotentry.ts";
 import { groupOf, withSeveralTargets } from "../scripts/accuracy.ts";
+import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
-const fixture = (id: string) => (devFixtures({ ids: [id] })[0] as { fx: LogFixture }).fx;
+const fixture = devFixture;
 
 /** A logged hit and a landing reduced to what the pairing reads. */
 const hit = (t: number, value: number): LogHit => ({ t, operator: "a", event: "e", value, crit: null, element: null, effects: [], boundaryEffects: [], unquantified: [] }) as unknown as LogHit;

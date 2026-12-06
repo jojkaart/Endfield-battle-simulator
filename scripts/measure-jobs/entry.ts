@@ -72,6 +72,12 @@ export interface HoldsSig {
   readonly dropped: number;
   readonly asks: number;
   readonly hash: string;
+  /**
+   * The dropped bounds whose cycle crossed a still span (PlacedHolds.conflictStills non-empty: the Stagger's flatness,
+   * `stagger-holds`, not another clock's bound); absent in an answer kept before round 54 (the backlog-after-round-52
+   * point 4), which measure reads as unknown.
+   */
+  readonly stills?: number;
 }
 /** A log's per-hit fit: over every logged hit with a primary reading, how many and the mean |logged ÷ primary − 1|. */
 export interface PerHit {
@@ -328,7 +334,8 @@ export function entryJobs(ctx: JobContext): { answer(fx: any, job: MeasureJob): 
       }
     }
     const dropped = Array.isArray(h.dropped) ? (h.dropped as { ex?: number }[]) : [];
-    return { total: Math.round(h.total), units: mids.length, dropped: dropped.length, asks: Math.round(dropped.reduce((s, b) => s + (typeof b.ex === "number" ? b.ex : 0), 0) * 100) / 100, hash: sha(mids).slice(0, 12) };
+    const stills = Array.isArray(h.conflictStills) ? (h.conflictStills as unknown[]).filter((c) => Array.isArray(c) && c.length > 0).length : undefined;
+    return { total: Math.round(h.total), units: mids.length, dropped: dropped.length, asks: Math.round(dropped.reduce((s, b) => s + (typeof b.ex === "number" ? b.ex : 0), 0) * 100) / 100, hash: sha(mids).slice(0, 12), ...(stills !== undefined ? { stills } : {}) };
   }
 
   /** The placed holds' units (views.ts holdsView's unit lines: the clocks' earliest, latest and midpoint at each 0.512 s of hold). */

@@ -42,6 +42,13 @@
 //     timeline/, model.ts, a TimelineState field: pointWeight) counts as two (round 50, the round-48-views-and-records
 //     report point 5: one engine-record point carried STATE_KEY, identity, smoke, team-ab and a test per reader, and
 //     its agent's context ran out after the eighth of nine points); the decision reads the weighted total.
+//   node scripts/friction.ts size [<report.md…>] --split <agent>=<report words>.<n>,… [--split …] [--paperwork <agent>]
+//     a split's weighted total per agent (round 54, the round-52-views-records report point 4: about 15 weighted
+//     points ran an agent's context out after its third engine record), each point named by a unique part of its
+//     report's file name and its number (`round-53-stage.1`, `backlog-after-round-52.4`; joined by "+", one theme
+//     several reports name, weighed once: `round-53-stage.2+round-53-laevatain.2`); exit 1 where an agent takes
+//     more than AGENT_POINTS (12) weighted points, the paperwork agent more than PAPERWORK_POINTS (10), a point goes
+//     to two agents or a name matches none; the points no agent takes are listed (the backlog's).
 //
 // All print to stdout and write nothing.
 
@@ -501,11 +508,60 @@ export function sizeReport(reports: readonly { readonly name: string; readonly t
   return lines.join("\n");
 }
 
+/** The most weighted points one agent of a split round takes, and the paperwork agent's (about two points fewer). */
+export const AGENT_POINTS = 12;
+export const PAPERWORK_POINTS = 10;
+
+/**
+ * `size --split <agent>=<ref>,…` (round 54, the round-52-views-records report point 4: twelve points with three engine
+ * records, about 15 weighted, ran an agent's context out after the third): each agent's weighted total from its points
+ * (`<report words>.<n>`: a part of the report's file name, unique, and the point's number), refused (ok false) where
+ * one exceeds AGENT_POINTS (the `paperwork` agent's PAPERWORK_POINTS), a ref names no point, or a point goes to two
+ * agents; the points no agent took are listed.
+ */
+export function splitReport(reports: readonly { readonly name: string; readonly text: string }[], split: readonly (readonly [string, readonly string[]])[], paperwork?: string): { readonly ok: boolean; readonly text: string } {
+  const all = reports.flatMap((r) => points(r.text).map((p) => ({ report: r.name, p, key: `${r.name}#${p.n}` })));
+  const lines: string[] = [];
+  const problems: string[] = [];
+  const owner = new Map<string, string>();
+  for (const [agent, refs] of split) {
+    let total = 0;
+    const taken: string[] = [];
+    // A ref joined by "+" is one theme several reports name (round 54: three reports' EISDIR crash): its heaviest weight.
+    for (const theme of refs) {
+      const hits: (typeof all)[number][] = [];
+      for (const ref of theme.split("+")) {
+        const m = /^(.+)\.(\d+)$/.exec(ref);
+        const files = m ? [...new Set(all.filter((x) => x.report.includes(m[1] as string)).map((x) => x.report))] : [];
+        const hit = m && files.length === 1 ? all.find((x) => x.report === files[0] && x.p.n === Number(m[2])) : undefined;
+        if (!hit) {
+          problems.push(`${agent}: ${ref} names no one point (<report words>.<n>: ${!m ? "no .<n>" : files.length ? `${files.length} reports match ${m[1]}` : `no report matches ${m[1]}`})`);
+          continue;
+        }
+        if (owner.has(hit.key)) problems.push(`${hit.report} point ${hit.p.n} goes to ${owner.get(hit.key)} and ${agent}`);
+        owner.set(hit.key, agent);
+        hits.push(hit);
+      }
+      if (!hits.length) continue;
+      const w = Math.max(...hits.map((h) => pointWeight(h.p)));
+      total += w;
+      taken.push(`${hits.map((h) => `${h.report.replace(/^\d{4}-\d\d-\d\d-/, "").replace(/\.md$/, "")} ${h.p.n}`).join(" + ")}${w === 2 ? " (×2)" : ""}`);
+    }
+    const ceiling = agent === paperwork ? PAPERWORK_POINTS : AGENT_POINTS;
+    lines.push(`${agent}: ${total} weighted point(s)${agent === paperwork ? " and the paperwork" : ""} (at most ${ceiling}): ${taken.join(", ") || "none"}`);
+    if (total > ceiling) problems.push(`${agent} takes ${total} weighted points, more than ${ceiling}${agent === paperwork ? " (the paperwork agent's)" : ""}: move points to the other agent or to the next round's backlog`);
+  }
+  const left = all.filter((x) => !owner.has(x.key));
+  if (left.length) lines.push(`no agent takes ${left.length} point(s) (carried: the backlog): ${left.map((x) => `${x.report.replace(/\.md$/, "")} ${x.p.n}${pointWeight(x.p) === 2 ? " (×2)" : ""}`).join(", ")}`);
+  if (problems.length) lines.push("", "refused:", ...problems.map((p) => `  ${p}`));
+  return { ok: !problems.length, text: lines.join("\n") };
+}
+
 function main(argv: readonly string[]): number {
   const { values, positionals } = parseArgs({
     args: [...argv],
     allowPositionals: true,
-    options: { files: { type: "boolean" }, commits: { type: "string" }, round: { type: "string" }, start: { type: "string" }, label: { type: "string" }, backlog: { type: "string" }, lists: { type: "boolean" }, park: { type: "string" }, drop: { type: "string", multiple: true }, unpark: { type: "string", multiple: true }, "from-add": { type: "string", multiple: true }, "close-part": { type: "string", multiple: true } },
+    options: { files: { type: "boolean" }, split: { type: "string", multiple: true }, paperwork: { type: "string" }, commits: { type: "string" }, round: { type: "string" }, start: { type: "string" }, label: { type: "string" }, backlog: { type: "string" }, lists: { type: "boolean" }, park: { type: "string" }, drop: { type: "string", multiple: true }, unpark: { type: "string", multiple: true }, "from-add": { type: "string", multiple: true }, "close-part": { type: "string", multiple: true } },
   });
   const [cmd, ...rest] = positionals;
   if (cmd === "outcomes" && rest.length) {
@@ -552,10 +608,22 @@ function main(argv: readonly string[]): number {
   if (cmd === "size") {
     const dir = resolve(ROOT, "docs/friction");
     const files = rest.length ? rest : readdirSync(dir).filter((f) => f.endsWith(".md") && f !== "README.md").sort().map((f) => join(dir, f));
-    process.stdout.write(`${sizeReport(files.map((f) => ({ name: basename(f), text: readFileSync(f, "utf8") })), values.files === true)}\n`);
+    const reports = files.map((f) => ({ name: basename(f), text: readFileSync(f, "utf8") }));
+    process.stdout.write(`${sizeReport(reports, values.files === true)}\n`);
+    if (values.split?.length) {
+      const split = values.split.map((s): [string, string[]] => {
+        const at = s.indexOf("=");
+        if (at <= 0) throw new Error(`--split takes <agent>=<report words>.<n>,… (got ${s})`);
+        return [s.slice(0, at), s.slice(at + 1).split(",").filter(Boolean)];
+      });
+      const r = splitReport(reports, split, values.paperwork);
+      process.stdout.write(`\n${r.text}\n`);
+      return r.ok ? 0 : 1;
+    }
+    if (values.paperwork !== undefined) throw new Error("--paperwork goes with --split");
     return 0;
   }
-  process.stderr.write("usage: node scripts/friction.ts outcomes <report.md…> [--round n] [--backlog <new backlog.md>] [--commits <range>] | carry <backlog.md> <n,…> [--start k] [--label text] [--from-add n=text]… [--lists [--park n,…] [--drop text]… [--unpark text]… [--close-part words=sentence]…] | check <report.md…> | size [<report.md…>] [--files]\n");
+  process.stderr.write("usage: node scripts/friction.ts outcomes <report.md…> [--round n] [--backlog <new backlog.md>] [--commits <range>] | carry <backlog.md> <n,…> [--start k] [--label text] [--from-add n=text]… [--lists [--park n,…] [--drop text]… [--unpark text]… [--close-part words=sentence]…] | check <report.md…> | size [<report.md…>] [--files] [--split <agent>=<report words>.<n>,…]… [--paperwork <agent>]\n");
   return 2;
 }
 

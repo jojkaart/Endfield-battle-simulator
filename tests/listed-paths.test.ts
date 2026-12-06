@@ -9,12 +9,13 @@ import { describe, expect, it } from "vitest";
 import { advance, createContext, init, replayCast, type TimelineScenario } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
-import { checkLog, devFixtures, engineHits, engineReport, logBuffReplay } from "@efsim/logs";
+import { checkLog, engineHits, engineReport, logBuffReplay } from "@efsim/logs";
+import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
 const A = "chr_0024_deepfin";
 const COMBO = `${A}_combo_skill`;
-const fixture = (id: string) => (devFixtures({ ids: [id] })[0] as { fx: Parameters<typeof logBuffReplay>[1] }).fx;
+const fixture = devFixture;
 
 describe("a chance jump the log decides (replayCast chanceJumps)", () => {
   const example = readScenario(new URL("../examples/alesh-estella.scenario.json", import.meta.url).pathname);

@@ -43,7 +43,14 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    the final snapshots and premerge) costs about two points of its own
    (round 44, the round-42-tools report point 4: round 42's paperwork
    agent, eleven points and the paperwork, had its context summarized
-   mid-change). Every agent of a round commits each point's work as soon
+   mid-change). One agent takes at most 12 weighted points, the paperwork
+   agent 10: `node scripts/friction.ts size --split <agent>=<report
+   words>.<n>,… [--split …] --paperwork <agent>` prints each agent's
+   weighted total, the points no agent takes, and refuses a split over the
+   ceiling (a theme several reports name joins its points with `+`, weighed
+   once; round 54, the round-52-views-records report point 4: about 15
+   weighted points with three engine records ran an agent's context out
+   after its third). Every agent of a round commits each point's work as soon
    as its tests pass, before starting the next, so a summarized context
    picks up between commits. Each theme the lead's brief adds beyond the reports names its
    episode in one line (a journal file, a commit, a command that failed),

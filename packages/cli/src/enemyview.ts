@@ -9,9 +9,9 @@
 // that list only the enemy's template, at other levels, read as the fight's and sent two agents after a false lead),
 // then the other stages naming the id or its template, each saying whether it lists the fight's exact id at its level.
 
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { levelScriptSignals, loadEnemyAliases, loadNumberShieldRules, NUMBER_SHIELD_BUFFS, parseJsonExact, readTable, sourceDir, sourceFilesNamed, STAGE_SP_KEYS, STAGE_STATUS_BUFFS, stageRulesNotRead, type StageNotRead } from "@efsim/data";
+import { fetchGlob, levelScriptSignals, loadEnemyAliases, loadNumberShieldRules, NUMBER_SHIELD_BUFFS, parseJsonExact, pathMatches, readTable, sourceDir, sourceFilesNamed, STAGE_SP_KEYS, STAGE_STATUS_BUFFS, stageRulesNotRead, treeFiles, type StageNotRead } from "@efsim/data";
 import { Attr, type GameData } from "@efsim/engine";
 import { devFixtures, fixtureStageOf, missingEnemyFacts, readDevFixture, stageParamReads, unreadStageParams, type LogFixture } from "@efsim/logs";
 import { filesNamed, whoMentions } from "./gamedata.ts";
@@ -108,7 +108,8 @@ function notReadLine(n: StageNotRead): string {
  * `efsim gamedata stages --census`: every development log's stage (its fixture's stage, fixtureStageOf) with its
  * enemy, the fixtures on it, its feature lines and each paramList key with the reader that models it or NOT READ
  * (stagereads.ts), the stages with an unread key first (round 34, the round-36-refresh report point 1: a refresh's six
- * Tower 25 logs had an unmodelled stage rule nothing flagged). Development logs only.
+ * Tower 25 logs had an unmodelled stage rule nothing flagged). Development logs only. It ends with the fought enemies' files
+ * the source holds but this checkout didn't fetch, as tables.json globs (unfetchedEnemyLines, round 54).
  */
 export function stageCensusView(data: GameData, logs: readonly { readonly short: string; readonly fx: LogFixture }[] = devFixtures()): string {
   const i18n = readTable("rmxlinux", "I18nTextTable_EN") as Record<string, unknown>;
@@ -147,7 +148,34 @@ export function stageCensusView(data: GameData, logs: readonly { readonly short:
   out.push("", `${notRead.length} stage rule entr${notRead.length === 1 ? "y" : "ies"} a loader didn't read (a shape it doesn't know: the entry left out, the build gone on), ${mine.length} for these logs' enemies${notRead.length ? ":" : ""}`);
   for (const n of [...mine, ...notRead.filter((x) => !mine.includes(x))]) out.push(`  ${notReadLine(n)} (for ${n.enemies.join(", ") || "no enemy"})`);
   out.push("", "A stage with a feature but no params (\"Enemies have better stats\", \"SP Recovery is faster\") has nothing to mark: its text is the only record (docs/open-problems.md \"Team SP\").");
+  // Round 54 (the round-53-stage report point 4): the fought enemies' files the source holds but this checkout didn't
+  // fetch, as the globs a lead adds before a stage round (a round without network rights can't fetch them itself).
+  const dir = sourceDir("rmxlinux");
+  out.push("", ...unfetchedEnemyLines([...fought].sort(), treeFiles(dir), (f) => existsSync(join(dir, f))));
   return out.join("\n");
+}
+
+/**
+ * The fought enemies' BuffData and SkillData files (by their `eny_<n>` number and their short name: buff_eny_0081_…,
+ * eny_0075_lbroshan_…) the source's tree (`files`, its HEAD's paths; null without a git tree) holds and `onDisk` says
+ * weren't fetched: a line per enemy with its globs, then the union as the lines for packages/data/tables.json.
+ */
+export function unfetchedEnemyLines(enemies: readonly string[], files: readonly string[] | null, onDisk: (path: string) => boolean): string[] {
+  if (!files) return ["The fought enemies' unfetched BuffData / SkillData: the source has no git tree here (node scripts/data-ls.ts <enemy> in the main checkout)."];
+  const folders = ["Json/BuffData/", "Json/SkillData/"];
+  const data = files.filter((f) => folders.some((d) => f.startsWith(d)));
+  const rows = enemies.flatMap((id) => {
+    const parts = [/^eny_\d+/.exec(id)?.[0], /^eny_\d+_([a-z0-9]+)/.exec(id)?.[1]].filter((x): x is string => !!x);
+    const missing = data.filter((f) => !onDisk(f) && parts.some((p) => pathMatches(f.slice(f.lastIndexOf("/") + 1), p)));
+    return missing.length ? [{ id, count: missing.length, globs: [...new Set(missing.map(fetchGlob))].sort() }] : [];
+  });
+  if (!rows.length) return [`The fought enemies' BuffData / SkillData (${enemies.length} enemies, by their eny_<n> number and short name): every file the source holds is fetched.`];
+  const globs = [...new Set(rows.flatMap((r) => r.globs))].sort();
+  return [
+    `The fought enemies' BuffData / SkillData not fetched (${rows.length} of ${enemies.length} enemies; by their eny_<n> number and short name, packages/data/src/sourcetree.ts): a stage round reading them needs these globs fetched first (packages/data/tables.json, data/README.md "Adding a table", then node scripts/fetch-data.ts in the main checkout; the lead, before the brief):`,
+    ...rows.map((r) => `  ${r.id}: ${r.count} file(s): ${r.globs.join(", ")}`),
+    `  the globs for tables.json: ${globs.join(" ")}`,
+  ];
 }
 
 /**

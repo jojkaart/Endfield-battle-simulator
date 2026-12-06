@@ -3,11 +3,12 @@
 import { describe, expect, it } from "vitest";
 import { effectiveKit, FPS, type OperatorKit } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
-import { castsFromKillingStatuses, logBuffReplay, readLogFixture, replayedCasts, type LogHit } from "@efsim/logs";
+import { castsFromKillingStatuses, logBuffReplay, replayedCasts, type LogHit } from "@efsim/logs";
 import { placeHits } from "../packages/logs/src/logcasts.ts";
+import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
-const fixture = (id: string) => readLogFixture(new URL(`../fixtures/pending/zmdlogs-${id}.json`, import.meta.url).pathname);
+const fixture = devFixture;
 const added = (id: string) => {
   const fx = fixture(id);
   const kits = fx.team.map((b) => effectiveKit(data, b) as OperatorKit);

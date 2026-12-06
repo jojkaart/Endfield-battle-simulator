@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { compare, type Snapshots } from "../scripts/accuracy.ts";
-import { holdsMovedLines, plainRecordSlot, slotAnswersOf, slotField, staleLines, summaryIndex, variantWorkLine } from "../scripts/measure.ts";
+import { errorText, folderRecords, holdsMovedLines, plainRecordSlot, slotAnswersOf, slotField, staleLines, summaryIndex, variantWorkLine } from "../scripts/measure.ts";
 import type { EntryAnswer } from "../scripts/measure-worker.ts";
 import { defaultReference, exportedNames, extraJobsOf, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, leftOutLines, whiffLines, gatesLines, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, offsetLines, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
 import { headerUsage, wantsHelp } from "../scripts/usage.ts";
@@ -43,6 +43,39 @@ describe("measure's summary index", () => {
     ]);
     expect(index.join("\n")).not.toMatch(/fixtures\//);
     expect(summaryIndex(lines.slice(0, 6), "s")).toEqual([]);
+  });
+});
+
+// Round 54 (the round-52-tools report point 3): which code record a folder gets, decided without a locked run.
+describe("measure's folder records", () => {
+  const facts = { vi: 0, logs: 10, keys: 10, measured: 10, atCommit: true, patch: false, live: false, base: false, readings: 0, sets: 0, variantPatch: false, variants: 1, ownTree: false, dir: "scratch/measure/t" };
+  it("records a complete measure of a commit, and says whether the snapshots move", () => {
+    expect(folderRecords(facts, () => true)).toEqual({ record: "commit", lines: ["The log verdict snapshots would stay as they are (byte for byte)."] });
+    const moved = folderRecords(facts, () => false);
+    expect(moved.record).toBe("commit");
+    expect(moved.lines[0]).toMatch(/--from-measure scratch\/measure\/t` before committing/);
+    expect(folderRecords({ ...facts, base: true }, () => true).lines).toEqual(["This measure's files can be the snapshots of its code: `npm run snapshots:update -- --from-measure scratch/measure/t` (the tree must hold this code)."]);
+  });
+  it("records no code for a part of the logs, a reading, --live or a second variant", () => {
+    expect(folderRecords({ ...facts, keys: 3 }, () => true)).toEqual({ lines: [] });
+    expect(folderRecords({ ...facts, readings: 1 }, () => true).record).toBeUndefined();
+    expect(folderRecords({ ...facts, live: true }, () => true).record).toBeUndefined();
+    expect(folderRecords({ ...facts, variants: 2 }, () => true).record).toBeUndefined();
+  });
+  it("records a variant of code alone over every log, its line apart until the record is written", () => {
+    const v = folderRecords({ ...facts, vi: 1, variants: 2, variantPatch: true, ownTree: true }, () => true);
+    expect(v.record).toBe("variant");
+    expect(v.recordLine).toMatch(/^Variant 2's files can be the snapshots of its code: .* with its patch applied/);
+    expect(folderRecords({ ...facts, vi: 1, variants: 2, sets: 1, ownTree: true }, () => true).recordLine).toMatch(/its constants applied/);
+    expect(folderRecords({ ...facts, vi: 1, variants: 2, variantPatch: true, ownTree: true, measured: 9 }, () => true).record).toBeUndefined();
+    expect(folderRecords({ ...facts, vi: 1, variants: 2, readings: 1, ownTree: true }, () => true).record).toBeUndefined();
+  });
+  it("prints an error with its first frames (round-53-stage report point 2)", () => {
+    const text = errorText(new Error("EISDIR: illegal operation on a directory, read"));
+    expect(text.split("\n")[0]).toBe("EISDIR: illegal operation on a directory, read");
+    expect(text.split("\n").slice(1).length).toBeGreaterThan(0);
+    expect(text.split("\n")[1]).toMatch(/^ {2}at /);
+    expect(errorText("plain")).toBe("plain");
   });
 });
 
@@ -506,6 +539,11 @@ describe("measure: smoke and team-ab in its ticket, a variant gated by a view", 
     expect(jobs[0]?.argv.slice(1).join(" ")).toMatch(/scripts\/smoke\.ts --at def456$/);
     expect(jobs[1]?.argv.slice(1).join(" ")).toMatch(/scripts\/team-ab\.ts --base abc123 --now def456$/);
     expect(extraJobsOf([])).toEqual([]);
+    // Round 54 (the round-53-combo-windows report point 6): a reading's team cost in the same ticket.
+    const variant = extraJobsOf(["--with-team-ab", "abc123", "--with-team-ab-variant", "combo-queue=queue", "--with-team-ab-variant", "a=b,c=d", "--snapshot", "def456"]);
+    expect(variant.map((j) => j.name)).toEqual(["team-ab", "team-ab"]);
+    expect(variant[1]?.argv.slice(1).join(" ")).toMatch(/scripts\/team-ab\.ts --variant combo-queue=queue --variant a=b,c=d --now def456$/);
+    expect(smallMeasure(["--logs", "4e5e", "--with-team-ab-variant", "a=b"])).toBeNull();
   });
   it("takes --logs-moved-by with one --variant-patch alone", () => {
     const patch = new URL("../package.json", import.meta.url).pathname;
@@ -552,6 +590,17 @@ describe("hidden holds placed again", () => {
     expect(lines.join("\n")).not.toContain("bbbb");
     expect(holdsMovedLines([b], ref, now, "x", () => false)).toEqual([]);
     expect(holdsMovedLines([a], new Map(), now, "x", () => false)).toEqual([]);
+  });
+
+  // Round 54 (the backlog-after-round-52 point 4): the dropped bounds a Stagger's flatness dropped, where both sides count them.
+  it("counts the dropped bounds inside a Stagger where both sides have the count", () => {
+    const sig = (hash: string, dropped: number, stills?: number) => ({ total: 1536, units: 3, dropped, asks: dropped * 0.5, hash, ...(stills !== undefined ? { stills } : {}) });
+    const [a, h] = ["pending/zmdlogs-aaaa11112222.json", "holdout/zmdlogs-feed11112222.json"];
+    const lines = holdsMovedLines([a, h], new Map([[a, sig("x", 1, 0)], [h, sig("z", 2, 2)]]), new Map([[a, sig("w", 3, 2)], [h, sig("z", 2, 1)]]), "x", (k) => k.startsWith("holdout/"));
+    expect(lines[0]).toContain("dropped bounds over the run 3 → 5 (2 → 3 inside a Stagger), asking 1.50 → 2.50 s");
+    expect(lines[1]).toBe("  zmdlogs-aaaa11112222: total 1.54 → 1.54 s, 3 → 3 units (placed elsewhere), dropped bounds 1 → 3 (asking 0.50 → 1.50 s, 0 → 2 inside a Stagger)");
+    const kept = holdsMovedLines([a, h], new Map([[a, sig("x", 1)], [h, sig("z", 2, 2)]]), new Map([[a, sig("w", 3, 2)], [h, sig("z", 2, 1)]]), "x", (k) => k.startsWith("holdout/"));
+    expect(kept.join("\n")).not.toContain("inside a Stagger");
   });
 });
 

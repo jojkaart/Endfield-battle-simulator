@@ -3,10 +3,11 @@
 // come joins that cast, even where a cast placed since had superseded it. Each case the COOLDOWN lines showed.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { devFixtures, placeHits, type LogFixture } from "@efsim/logs";
+import { placeHits, type LogFixture } from "@efsim/logs";
+import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
-const fixture = (id: string) => (devFixtures({ ids: [id] })[0] as { fx: LogFixture }).fx;
+const fixture = devFixture;
 
 const castsOf = (fx: LogFixture, skillId: string, from: number, to: number) => {
   const p = placeHits(data, fx);

@@ -5,10 +5,11 @@
 import { describe, expect, it } from "vitest";
 import { allActions, FPS, type LandedHit, type OperatorKit } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
-import { logBuffReplay, readLogFixture } from "@efsim/cli";
+import { logBuffReplay } from "@efsim/cli";
+import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
-const fixture = (name: string) => readLogFixture(new URL(`../fixtures/pending/zmdlogs-${name}.json`, import.meta.url).pathname);
+const fixture = devFixture;
 const frameOf = (ms: number) => Math.round((ms * FPS) / 1000);
 
 describe("trigger-made landings", () => {

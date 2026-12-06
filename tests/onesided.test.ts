@@ -5,10 +5,11 @@
 
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { awayWindows, engineHits, engineReport, kindsAggregate, kindShares, logBuffReplay, placeHits, readLogFixture, totalsKindsView, totalsShares, type LogFixture, type LogHit, type OneSided } from "@efsim/logs";
+import { awayWindows, engineHits, engineReport, kindsAggregate, kindShares, logBuffReplay, placeHits, totalsKindsView, totalsShares, type LogFixture, type LogHit, type OneSided } from "@efsim/logs";
+import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
-const fixture = (id: string): LogFixture => readLogFixture(new URL(`../fixtures/pending/zmdlogs-${id}.json`, import.meta.url).pathname);
+const fixture = devFixture;
 const totalsOf = (fx: LogFixture) => {
   const replay = logBuffReplay(data, fx);
   return { replay, totals: engineReport(data, fx, replay, engineHits(data, fx, replay)).totals };

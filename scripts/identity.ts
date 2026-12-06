@@ -171,14 +171,14 @@ export function comparable(a: MeasureAnswer): unknown {
 }
 
 /** The first path at which two JSON values differ (`shares.bias.n`, `hits[3].verdict`), or null when they are the same. */
-export function firstDifference(a: unknown, b: unknown, path = ""): string | null {
+export function firstDifference(a: unknown, b: unknown, path = "", added?: string[]): string | null {
   if (Object.is(a, b)) return null;
   const here = path || "(the whole answer)";
   if (typeof a !== "object" || typeof b !== "object" || a === null || b === null || Array.isArray(a) !== Array.isArray(b)) return here;
   if (Array.isArray(a) && Array.isArray(b)) {
     for (let i = 0; i < Math.max(a.length, b.length); i++) {
       if (i >= a.length || i >= b.length) return `${path}[${i}]`;
-      const d = firstDifference(a[i], b[i], `${path}[${i}]`);
+      const d = firstDifference(a[i], b[i], `${path}[${i}]`, added);
       if (d) return d;
     }
     return null;
@@ -186,8 +186,14 @@ export function firstDifference(a: unknown, b: unknown, path = ""): string | nul
   const [x, y] = [a as Record<string, unknown>, b as Record<string, unknown>];
   for (const k of [...new Set([...Object.keys(x), ...Object.keys(y)])].sort()) {
     const p = path ? `${path}.${k}` : k;
+    // With `added`: an object field only the second side has is collected, not a difference (a new describing field
+    // of a worker answer, round 54: HoldsSig.stills, which needs no format bump).
+    if (!(k in x) && k in y && added) {
+      added.push(p);
+      continue;
+    }
     if (!(k in x) || !(k in y)) return p;
-    const d = firstDifference(x[k], y[k], p);
+    const d = firstDifference(x[k], y[k], p, added);
     if (d) return d;
   }
   return null;
@@ -201,16 +207,21 @@ export function workerLines(base: string, checks: readonly { readonly label: str
   let same = true;
   const lines = checks.map((c) => {
     const keys = [...new Set([...c.before.keys(), ...c.after.keys()])].sort();
+    const added = new Set<string>();
     const differ = keys.flatMap((k) => {
       const [x, y] = [c.before.get(k), c.after.get(k)];
       if (x === undefined) return [`${k}: only in the tree`];
       if (y === undefined) return [`${k}: only at ${base}`];
-      const d = firstDifference(x, y);
+      const fields: string[] = [];
+      const d = firstDifference(x, y, "", fields);
+      for (const f of fields) added.add(f.replace(/\[\d+\]/g, "[]"));
       return d ? [`${k}: ${d}`] : [];
     });
     if (differ.length) same = false;
     const n = keys.length === 1 && (keys[0] === "data" || keys[0] === "data-parts") ? "the compiled data" : `${keys.length} log(s)`;
-    return `  ${c.label}: ${differ.length ? `DIFFER on ${differ.length} of ${n} (${differ.join("; ")})` : `the same on ${n}`}`;
+    // Fields only the tree's answers have, everything else equal: a new describing field (no format bump).
+    const adds = added.size ? `${differ.length ? "; " : ", but for "}field(s) only the tree's answers have: ${[...added].sort().join(", ")} (a new describing field needs no format bump: scripts/measure-format.ts)` : "";
+    return `  ${c.label}: ${differ.length ? `DIFFER on ${differ.length} of ${n} (${differ.join("; ")})` : `the same on ${n}`}${adds}`;
   });
   return { lines: [`worker answers (each side's own scripts/measure-worker.ts, no answer cache, the time left out):`, ...lines], same };
 }

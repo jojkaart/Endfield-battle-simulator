@@ -83,3 +83,12 @@ Task: Typhoeus's seven combo presses the replay found shut, and Liino's and Perl
   measure's own `--variant` readings): one ticket for a round's measure, smoke and both team-ab runs.
 - **Files:** scripts/measure.ts, scripts/team-ab.ts.
 - **Why it helps:** about two hours less of lock waiting for a round that adds a reading.
+
+## Outcome (round 54)
+
+- 1 (A kit trigger fix broke two examples, found only by smoke an hour later): done (9b2ff27): `npm run smoke -- --examples` plays every examples/*.scenario.json outside the lock in seconds, naming the tests that read a failing one; lint:changed runs it when a kit file changed.
+- 2 (`measure` with `--variant` and `--variant-patch` lost its second variant at the end): done (ea8e892): the EISDIR in codeKey was already fixed by round 53's f2e6e7a; the leftovers: summary.txt is written before the code record, a failing record write is one line naming measured-code.json, and an error prints its first frames (errorText).
+- 3 (team-ab `--variant`'s identity check says "differs" for a team the reading can't touch): done (39685d3): the cause was the rules header's `; assuming <id>=<r>` suffix; team-ab's normalized() strips it, so only a team whose fight moved differs (checked on estella-si-akekuri-arcane under typhoeus-combo-kept=ready).
+- 4 (A kit assumption has no home for its evidence): done (681bc32): docs/design/assumptions.md's head indexes the 9 kit assumptions (owner, id, kit file, in-game test), held to the kits by tests/engine-assumptions.test.ts; lint:changed runs it for a kit or that doc's change. Its place is the head, not an end section: the round-54-tools report point 1.
+- 5 (The forced window a shut press opens has no marker of its own): done (6a2d795): a forced combo window carries its own mark.
+- 6 (One worktree's four tickets waited one after another): done (2a0f697, b3c96cf): `measure --with-team-ab-variant <id>=<r>` (repeatable) runs team-ab --variant after the measure inside its one lock ticket, at its pinned code.

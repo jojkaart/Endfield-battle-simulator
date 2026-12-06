@@ -10,11 +10,12 @@
 //   (listed-paths.test.ts), the stab at 25.45 s (8,790) since a Lift's crit adds a Wolven Blood layer (2026-11-26).
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { checkLog, controlSpans, devFixtures, engineHits, engineReport, logBuffReplay } from "@efsim/logs";
+import { checkLog, controlSpans, engineHits, engineReport, logBuffReplay } from "@efsim/logs";
+import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
 const ROSSI = "chr_0028_wulfa";
-const fixture = (id: string) => (devFixtures({ ids: [id] })[0] as { fx: Parameters<typeof logBuffReplay>[1] }).fx;
+const fixture = devFixture;
 
 describe("a teammate's attack 4 on its not-controlled path", () => {
   const landed = (id: string, t: number) => {

@@ -1,14 +1,13 @@
 // Purrchena's logs (round 27): her second cast events are her entities' starts (packages/logs/src/entityevents.ts), and
 // her giftbox items and Prezzies are read from the log for the replay (packages/logs/src/choices.ts,
 // TimelineScenario.loggedChoices) instead of seed 1's rolls.
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { entityEvent, logBuffReplay, loggedChoices, readLogFixture, rollDecisions } from "@efsim/logs";
-import { ROOT } from "./logverdicts.ts";
+import { entityEvent, logBuffReplay, loggedChoices, rollDecisions } from "@efsim/logs";
+import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
-const fixture = (id: string) => readLogFixture(join(ROOT, `fixtures/pending/zmdlogs-${id}.json`));
+const fixture = devFixture;
 const op = "chr_0038_purrche";
 
 describe("Purrchena's entity events", () => {

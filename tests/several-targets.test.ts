@@ -5,10 +5,11 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import type { LandedHit } from "@efsim/engine";
-import { assignTargets, checkLog, devFixtures, enemyBuffCarriers, engineHits, gapsWithTargetsLeft, killGaps, logBuffReplay, type LogFixture, type LogHit, type TargetHitInput } from "@efsim/logs";
+import { assignTargets, checkLog, enemyBuffCarriers, engineHits, gapsWithTargetsLeft, killGaps, logBuffReplay, type LogHit, type TargetHitInput } from "@efsim/logs";
+import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
-const fixture = (id: string) => (devFixtures({ ids: [id] })[0] as { fx: LogFixture }).fx;
+const fixture = devFixture;
 const ONE = { "several-targets": "one" };
 
 /** A logged hit at `t` ms (`uncapped` above its value: a kill). */

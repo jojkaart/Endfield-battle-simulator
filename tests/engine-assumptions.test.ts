@@ -54,6 +54,19 @@ describe("the engine's assumptions", () => {
     expect(long).toEqual([]);
   });
 
+  // Round 54 (the round-53-combo-windows report point 4): the kit assumptions' index in the doc's head, one line each.
+  it("index every kit assumption in docs/design/assumptions.md's head, with a kit file and a test that exist", () => {
+    const text = readFileSync(new URL("../docs/design/assumptions.md", import.meta.url), "utf8");
+    const head = text.slice(0, text.search(/^## /m));
+    const indexed = new Map([...head.matchAll(/^- `([\w-]+)`: (chr_\w+\.json); (tests\/[\w./-]+\.test\.ts)/gm)].map((m) => [m[1] as string, { kit: m[2] as string, test: m[3] as string }]));
+    const kits = kitAssumptions(data).map((a) => a.id).sort();
+    expect([...indexed.keys()].sort(), "a kit assumption without its line in docs/design/assumptions.md's head (or a line naming none)").toEqual(kits);
+    for (const [id, { kit, test }] of indexed) {
+      expect(readFileSync(new URL(`../packages/data/kits/operators/${kit}`, import.meta.url), "utf8"), `${id}: ${kit}`).toContain(`"id": "${id}"`);
+      expect(readFileSync(new URL(`../${test}`, import.meta.url), "utf8"), `${id}: ${test}`).toContain(id);
+    }
+  });
+
   // Round 21 (the tail-cut report point 5): lint:changed runs the two tests above when a registry file changed.
   it("are checked by lint:changed when a registry changes, by these tests' names", () => {
     const [c] = registryChecks(["packages/engine/src/replay-assumptions.ts", "README.md"]);

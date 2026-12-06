@@ -7,10 +7,11 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { secondsOf } from "@efsim/engine";
-import { devFixtures, logBuffReplay } from "@efsim/logs";
+import { logBuffReplay } from "@efsim/logs";
+import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
-const fixture = (id: string) => (devFixtures({ ids: [id] })[0] as { fx: Parameters<typeof logBuffReplay>[1] }).fx;
+const fixture = devFixture;
 const LAEV = "chr_0016_laevat";
 
 describe("a cast event logged as its button's other variant", () => {

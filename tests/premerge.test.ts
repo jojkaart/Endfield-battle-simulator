@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -161,6 +161,32 @@ describe("snapshots' code key", () => {
       expect(codeMoved(k1, codeKey(dir))).toEqual(["b.ts", "1 file(s) under fixtures/holdout/ (not named)"]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+// Round 54 (the round-53-stage report point 2): an at-commit worktree links data/'s submodules as folders, which git
+// reports as changed; codeKey keeps HEAD's gitlink for them (round 53's f2e6e7a), where it read the folder (EISDIR).
+describe("snapshots' code key on an at-commit tree", () => {
+  it("keeps a gitlink linked as a folder at HEAD's commit", () => {
+    const dir = mkdtempSync(join(tmpdir(), "snapshots-gitlink-"));
+    const linked = mkdtempSync(join(tmpdir(), "snapshots-linked-"));
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" });
+    try {
+      git("init", "-q");
+      git("config", "user.email", "t@example.invalid");
+      git("config", "user.name", "t");
+      writeFileSync(join(dir, "a.ts"), "export const a = 1;\n");
+      git("add", ".");
+      git("update-index", "--add", "--cacheinfo", `160000,${"1".repeat(40)},data/sub`);
+      git("commit", "-q", "-m", "base");
+      writeFileSync(join(linked, "x.json"), "{}\n");
+      mkdirSync(join(dir, "data"), { recursive: true });
+      symlinkSync(linked, join(dir, "data/sub"));
+      expect(git("diff", "HEAD", "--name-only")).toContain("data/sub");
+      expect(codeKey(dir).key).toBe(codeKeyAt("HEAD", dir).key);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+      rmSync(linked, { recursive: true, force: true });
     }
   });
 });

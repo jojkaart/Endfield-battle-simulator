@@ -47,20 +47,20 @@ only where it hides such a mechanism.
   stage fights"); next
   more open readings registered as kit assumptions (tests 101, 102, 108),
   and a cheaper basic-attack start for the rule driver (now most of a run).
-- **Friction rounds** ([friction/](friction/README.md)): rounds up to 52
-  done (round 52, 2026-12-06, two agents: A: a code variant's own
-  measured-code.json for `snapshots:update --from-measure`, `team-ab
-  --variant`, smoke's queue-time line, measure's summary index, `tried.ts
-  adopt`, cli-ab `--placement`'s tests and `--script` under scratch/,
-  `runstate --wait-ref`, `lead-files --record`, the pending-costs history
-  guard; B: a combo window's history, a trigger's refusals, `gates
-  --openers`, a listed value decoded, blocked energy, a skill's own
-  dilation, an offline `zmdlogs raw`); the backlog
-  ([2026-12-06-backlog-after-round-52.md](friction/2026-12-06-backlog-after-round-52.md):
-  four points, `measure --enemy`'s hold-out count the owner's, gates'
+- **Friction rounds** ([friction/](friction/README.md)): rounds up to 54
+  done (round 54, 2026-12-06, two agents: A: measure's folder records and
+  `--with-team-ab-variant`, the dropped bounds inside a Stagger, team-ab
+  `--identity-only`, `smoke --examples`, lint:changed's typecheck, the
+  bash guard's source search, the kit assumptions' index, devFixture,
+  the census's unfetched globs, `friction.ts size --split`; B: gates'
   stretches from the window history, `gates --openers`' log side,
-  measure's dropped bounds inside a Stagger; its
-  accuracy list adds Typhoeus's slot-named cast events read by slot,
+  `zmdlogs gating`, `raw --lanes`, StackDef.gameBuff, evalContextFor);
+  the backlog
+  ([2026-12-06-backlog-after-round-54.md](friction/2026-12-06-backlog-after-round-54.md):
+  two points, `measure --enemy`'s hold-out count the owner's, a
+  totals-only variant; its accuracy list adds a tail cut whose cast's own
+  actions run on and one rule for what a jump skips (Laevatain),
+  Typhoeus's slot-named cast events read by slot,
   after the Si boss's revival (ResetComboSkill, SP to its start) and
   6a02's combo ready frames moved by a teammate's slow-down, the situation's enemy and HP per target and the
   own-stop rule's unification to round 25's

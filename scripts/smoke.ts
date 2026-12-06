@@ -19,9 +19,13 @@
 // (round 52, the round-51-combo-queue report point 4: the line came after 35 minutes in the queue; a new reading whose
 // default keeps the old behaviour can skip smoke for premerge, which runs both suites).
 //
-// Usage: npm run smoke [-- --full] [-- --named] [-- --at <ref>]  (node scripts/smoke.ts; a short job under the test lock: scripts/testlock.ts)
+// Usage: npm run smoke [-- --full] [-- --named] [-- --at <ref>] [-- --examples]  (node scripts/smoke.ts; a short job under the test lock: scripts/testlock.ts)
 //   --at <ref>  that commit's code instead of a snapshot of the tree (round 50: `npm run measure -- --with-smoke` runs
 //               smoke at the code it measured, inside its own ticket: one queue wait for both)
+//   --examples  only: every example scenario simulated at the working tree, outside the lock, in seconds: each one that
+//               stops playing with its error and the test files naming it (round 54, the round-53-combo-windows report
+//               point 1: a kit trigger fix broke two examples, found an hour later in smoke's queue);
+//               `npm run lint:changed` runs it when a kit file changed. Totals that move are tests/examples.test.ts's
 // Last line: `EFSIM-DONE smoke pass|fail`.
 //
 // The code is fixed when it is queued (round 20, round 6's parked point 14, brought back by round 19's own report
@@ -113,6 +117,50 @@ export function relatedFacts(commit: string, full: boolean, base = mainMergeBase
   };
 }
 
+/** One example scenario's play: null when it plays, else its error's first line. */
+export interface ExamplePlay {
+  readonly file: string;
+  readonly error: string | null;
+}
+
+/**
+ * The examples check's lines (round 54, the round-53-combo-windows report point 1: a kit trigger fix broke two examples,
+ * found only by smoke an hour into the queue): each example that stops playing, with its error and the test files that
+ * name it (`readers(file)`), else one line. `files`: how many examples were played.
+ */
+export function examplesLines(plays: readonly ExamplePlay[], readers: (file: string) => readonly string[]): string[] {
+  const broken = plays.filter((p) => p.error !== null);
+  if (!broken.length) return [`smoke --examples: all ${plays.length} examples play (their totals are tests/examples.test.ts's, in smoke and snapshots:update)`];
+  return [
+    `smoke --examples: ${broken.length} of ${plays.length} examples stop playing (repair: npm run -s efsim -- repair examples/<file> --write; after a window or cooldown rule, first look for an earlier step that now starts sooner):`,
+    ...broken.flatMap((p) => {
+      const tests = readers(p.file);
+      return [`  ${p.file}: ${p.error}`, ...(tests.length ? [`    read by ${tests.join(", ")}`] : [])];
+    }),
+  ];
+}
+
+/** Every example scenario (examples/*.scenario.json) simulated with the tree's code, outside the test lock: seconds. */
+export async function playExamples(root = ROOT): Promise<ExamplePlay[]> {
+  const [{ readdirSync }, { loadGameData }, { simulate }, { readScenario }] = await Promise.all([import("node:fs"), import("@efsim/data"), import("@efsim/engine"), import("@efsim/cli")]);
+  const data = loadGameData();
+  const dir = join(root, "examples");
+  return readdirSync(dir).filter((f) => f.endsWith(".scenario.json")).sort().map((file) => {
+    try {
+      simulate(data, readScenario(join(dir, file)));
+      return { file, error: null };
+    } catch (e) {
+      return { file, error: (e instanceof Error ? e.message : String(e)).split("\n")[0] ?? "" };
+    }
+  });
+}
+
+/** The test files (tests/, tests/slow/) whose text names an example file. */
+export function exampleReaders(file: string, root = ROOT): string[] {
+  const r = spawnSync("git", ["grep", "-l", "-F", file, "--", "tests/*.ts", "tests/**/*.ts"], { cwd: root, encoding: "utf8" });
+  return [...new Set((r.stdout ?? "").split("\n").filter(Boolean))].sort();
+}
+
 /** A named commit as smoke's code (--at): its worktree removed after the run (`dirty`) unless it is HEAD's, which stays. */
 function atSnapshot(ref: string): { readonly commit: string; readonly dirty: boolean } {
   const rev = (r: string) => spawnSync("git", ["rev-parse", "--verify", "--quiet", `${r}^{commit}`], { cwd: ROOT, encoding: "utf8" });
@@ -169,5 +217,11 @@ async function main(argv: string[]): Promise<number> {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (printHelp(process.argv.slice(2, 3), import.meta.url)) process.exit(0);
-  void main(process.argv.slice(2)).then((c) => (process.exitCode = c));
+  // --examples: the examples alone, at the working tree, outside the lock (round 54).
+  if (process.argv.includes("--examples")) {
+    void playExamples().then((plays) => {
+      for (const l of examplesLines(plays, (f) => exampleReaders(f))) process.stdout.write(l + "\n");
+      process.exitCode = plays.some((p) => p.error !== null) ? 1 : 0;
+    });
+  } else void main(process.argv.slice(2)).then((c) => (process.exitCode = c));
 }

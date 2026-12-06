@@ -3,10 +3,11 @@
 // slashes logged on several slugs take one slot per landing, not one per slug (7b54 15.60 s).
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { batchTargets, devFixtures, oneTargetByValue, placeHits, type BatchHit, type LogFixture } from "@efsim/logs";
+import { batchTargets, oneTargetByValue, placeHits, type BatchHit } from "@efsim/logs";
+import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
-const fixture = (id: string) => (devFixtures({ ids: [id] })[0] as { fx: LogFixture }).fx;
+const fixture = devFixture;
 const SI = "chr_0036_jsspsi";
 
 const n = (value: number): BatchHit => ({ value, crit: false });
