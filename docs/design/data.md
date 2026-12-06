@@ -1289,6 +1289,7 @@ takes a fixture's path or its id, e.g. `0c14`, and operators by name):
 | Which single disagreement, taken the log's way, makes an off hit fit | `zmdlogs hits --json`: `counterfactuals` (each difference, the crit flipped, a boundary kit buff on / off, Stagger), against `graded` |
 | Every one-sided landing across fights, for a question of your own | `efsim zmdlogs totals --all --json` (a JSON line each, cached; then `jq`) |
 | Which game-data files use an action type, with its fields | `efsim gamedata find <type>` (e.g. `SwitchModeAction`; an action a disabled parent switches off says so, `--enabled` leaves it out) |
+| Does a field tell actions apart (a census before a report's data claim is built on) | `efsim gamedata find <type> --count <field>` (each value's count, "(absent)" too; round 52's finishWithNextSkillIfNotInherited was true on every CreateBuffAction) |
 | Every listener of one event across kits (a target's death, damage taken) | `efsim gamedata handlers abilityEvent <n>` (or `buffEvent <n>`: each handler, the action types that run and those switched off, ALL DISABLED where nothing runs) |
 | Who creates a buff or casts a skill in the game data | `efsim gamedata who <id>`; its actions: `efsim gamedata tree <id>` |
 | How long after its event each of a kit trigger's own landings (an entity's follow-ups, harasses, lasers) lands, in the replay and in the log; the follow-ups one side has | `efsim zmdlogs followups <fixture…\|--all> --operator <op> [--trigger <re>]` (LandedHit.fired, a replay's record; takes `--kit`, `--assume`; round 19) |
