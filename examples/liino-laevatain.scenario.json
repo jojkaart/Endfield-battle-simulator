@@ -1,6 +1,6 @@
 {
   "$schema": "../schemas/scenario.schema.json",
-  "description": "Liino supporting Laevatain vs Rhodagn, both ultimates charged: Liino's battle skill opens Vocalist Stance (team ATK; its soundwave heals give Laevatain Bedazzling Night Debut's ATK stacks), Laevatain's enhanced chain inflicts Heat, Liino's ultimate replaces Vocalist with Cosmovoice Stance (team ATK, Electric and Nature Amp, song beats and a finale) and its bomb forces Electrification; that reaction during Cosmovoice opens Liino's combo, which runs beside the ultimate (its 20 energy is blocked during Cosmovoice).",
+  "description": "Liino supporting Laevatain vs Rhodagn, both ultimates charged: Liino's battle skill opens Vocalist Stance (team ATK; its soundwave heals give Laevatain Bedazzling Night Debut's ATK stacks), Laevatain's enhanced chain inflicts Heat, Liino's ultimate replaces Vocalist with Cosmovoice Stance (team ATK, Electric and Nature Amp, song beats and a finale) and its bomb forces Electrification. Her own reaction opens no window of hers (round 53: 0 of 24 such windows used in the logs; her trial buff's combo trigger excludes its owner), and Laevatain makes no reaction, so this pair has no Liino combo: `efsim repair` dropped the one after her ultimate (583,299 → 559,366).",
   "team": [
     "laevatain-forgeborn.json",
     "liino-heal-usp.json"
@@ -23,7 +23,6 @@
     { "operator": "chr_0016_laevat", "skill": "chr_0016_laevat_ult_attack3" },
     { "operator": "chr_0016_laevat", "skill": "chr_0016_laevat_ult_attack4" },
     { "operator": "chr_0035_liino", "skill": "chr_0035_liino_ultimate_skill" },
-    { "operator": "chr_0035_liino", "skill": "chr_0035_liino_combo_skill" },
     { "operator": "chr_0016_laevat", "skill": "chr_0016_laevat_normal_skill_during_ult" },
     { "operator": "chr_0016_laevat", "skill": "chr_0016_laevat_ult_attack1" },
     { "operator": "chr_0016_laevat", "skill": "chr_0016_laevat_ult_attack2" },
