@@ -1,18 +1,18 @@
 {
  "akekuri-laevatain.scenario.json": {
-  "total": 299786.238,
+  "total": 299196.067,
   "hits": 122,
   "casts": 53,
   "perOperator": {
    "chr_0019_karin": 65618.882,
-   "chr_0016_laevat": 234167.357
+   "chr_0016_laevat": 233577.185
   },
-  "digest": "dd5c8e710202",
+  "digest": "eb71331b6610",
   "windows": [
    "4199b6179a05",
    "b4d36a40ad2d",
    "9652f8a4632c",
-   "c4442250ee37",
+   "3f1c2432fa50",
    "ef5bbceec9e8"
   ]
  },
@@ -31,20 +31,20 @@
   ]
  },
  "antal-focus.scenario.json": {
-  "total": 625771.371,
-  "hits": 135,
+  "total": 618159.894,
+  "hits": 134,
   "casts": 70,
   "perOperator": {
-   "chr_0023_antal": 99562.029,
-   "chr_0013_aglina": 94966.168,
+   "chr_0023_antal": 92074.766,
+   "chr_0013_aglina": 94841.954,
    "chr_0016_laevat": 431243.174
   },
-  "digest": "b227db2177d1",
+  "digest": "0dcee5ee2d64",
   "windows": [
-   "dbe66ae03441",
-   "a8ebe0406bf8",
-   "2853a7023303",
-   "e3aec290c82b",
+   "e219bfd5413c",
+   "f92db42d66e2",
+   "dec5466557aa",
+   "57d10aa122e1",
    "71a4a6d1b21c"
   ]
  },
@@ -161,19 +161,19 @@
   ]
  },
  "endministrator-crystals.scenario.json": {
-  "total": 291040.126,
-  "hits": 72,
-  "casts": 41,
+  "total": 330159.46,
+  "hits": 68,
+  "casts": 38,
   "perOperator": {
-   "chr_0003_endminf": 93887.237,
-   "chr_0021_whiten": 114899.222,
-   "chr_0013_aglina": 82253.666
+   "chr_0003_endminf": 107970.323,
+   "chr_0021_whiten": 149378.914,
+   "chr_0013_aglina": 72810.222
   },
-  "digest": "cfd2ad98677d",
+  "digest": "98d8b06d2f13",
   "windows": [
-   "81f1a49d540b",
-   "afbb4e20a54f",
-   "c017f474e1ac"
+   "a37c702c10af",
+   "13947874715d",
+   "6697cbd8e91c"
   ]
  },
  "estella-si-akekuri-arcane-zero.scenario.json": {
@@ -262,43 +262,43 @@
   ]
  },
  "ink-melt-zero.scenario.json": {
-  "total": 2856414.86,
-  "hits": 462,
-  "casts": 196,
+  "total": 2766448.239,
+  "hits": 466,
+  "casts": 198,
   "perOperator": {
-   "chr_0016_laevat": 1346661.255,
-   "chr_0036_jsspsi": 971601.277,
+   "chr_0016_laevat": 1346543.087,
+   "chr_0036_jsspsi": 878349.538,
    "chr_0006_wolfgd": 281895.662,
-   "chr_0025_ardelia": 256256.666
+   "chr_0025_ardelia": 259659.952
   },
-  "digest": "662e5c65b761",
+  "digest": "a2bc9e0e3f24",
   "windows": [
    "bc98614510cc",
    "b723897be528",
    "9e9797ce1c3a",
    "a7680ae308a1",
-   "9f6cd84a57c5",
-   "0f4ed2ba3457"
+   "8f635eb26a73",
+   "e4be44a03088"
   ]
  },
  "ink-melt.scenario.json": {
-  "total": 3422025.391,
-  "hits": 462,
-  "casts": 169,
+  "total": 3428742.212,
+  "hits": 459,
+  "casts": 168,
   "perOperator": {
    "chr_0016_laevat": 2050587.801,
-   "chr_0036_jsspsi": 771899.423,
-   "chr_0006_wolfgd": 376925.456,
-   "chr_0025_ardelia": 222612.711
+   "chr_0036_jsspsi": 775103.3,
+   "chr_0006_wolfgd": 377435.851,
+   "chr_0025_ardelia": 225615.261
   },
-  "digest": "1fce503226fd",
+  "digest": "71c26139583c",
   "windows": [
-   "bf4fd15b38f4",
-   "6e0c5c0819be",
-   "c2da1d8109b5",
-   "e41435b963ac",
-   "d5bfee2e2fb8",
-   "0d1d255e081f",
+   "aff08d339a5c",
+   "8854f9218ff8",
+   "0804c307ed1e",
+   "448208140c8d",
+   "40f6fe1f5d7a",
+   "413914bc3346",
    "f4d0e0a62362"
   ]
  },
@@ -535,44 +535,43 @@
   ]
  },
  "typhoeus-arcane-liino-perlica-zero.scenario.json": {
-  "total": 4861533.783,
-  "hits": 506,
-  "casts": 166,
+  "total": 4332013.597,
+  "hits": 503,
+  "casts": 167,
   "perOperator": {
-   "chr_0034_typhoea": 3770228.649,
-   "chr_0032_lizhiyan": 198934.076,
-   "chr_0035_liino": 279534.514,
-   "chr_0004_pelica": 612836.545
+   "chr_0034_typhoea": 3263873.529,
+   "chr_0032_lizhiyan": 201485.983,
+   "chr_0035_liino": 281848.965,
+   "chr_0004_pelica": 584805.119
   },
-  "digest": "a4cb7c147d06",
+  "digest": "01e09b4d92ab",
   "windows": [
-   "8e90d4ea404b",
-   "59ae2cdacfcc",
-   "5f102b667031",
-   "5e68d345ba36",
-   "509b93a50c7b",
-   "8c6fd8072f14",
-   "c5a8ee02011e"
+   "e71a834f6770",
+   "957433c23897",
+   "5d749f9c00d6",
+   "f903180064e5",
+   "b02696293884",
+   "40aa031a6d3d"
   ]
  },
  "typhoeus-arcane-liino-perlica.scenario.json": {
-  "total": 5447772.042,
-  "hits": 445,
-  "casts": 165,
+  "total": 5584023.062,
+  "hits": 446,
+  "casts": 166,
   "perOperator": {
-   "chr_0034_typhoea": 4071349.629,
-   "chr_0032_lizhiyan": 376936.669,
-   "chr_0035_liino": 281079.421,
-   "chr_0004_pelica": 718406.324
+   "chr_0034_typhoea": 4154499.883,
+   "chr_0032_lizhiyan": 379141.99,
+   "chr_0035_liino": 284882.951,
+   "chr_0004_pelica": 765498.239
   },
-  "digest": "45494e0036f1",
+  "digest": "6ca372f32f36",
   "windows": [
-   "07e833de8a59",
-   "da9b0318932f",
-   "1a5bb08e1b47",
-   "df05e2a23117",
-   "63727faad346",
-   "84ffd1e8ed67"
+   "e3f215376834",
+   "0e76296c4cd5",
+   "115351def5a0",
+   "b8325b38d555",
+   "9937c73c91da",
+   "84debc18f98a"
   ]
  },
  "typhoeus-gilberta.scenario.json": {
