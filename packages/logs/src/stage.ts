@@ -4,7 +4,7 @@
 
 import { Attr, enrageWindows, FPS, type GameData, type StageSp } from "@efsim/engine";
 import { gameDataFor } from "@efsim/data";
-import type { LogFixture, LogHit, StageFactor, StageSkillEntry } from "./zmdlogs.ts";
+import type { LogFixture, LogHit, StageFactor, StagePhaseEntry, StageSkillEntry } from "./zmdlogs.ts";
 import { fixtureData } from "./fixturedata.ts";
 import { lifeEnds } from "./logtimes.ts";
 
@@ -78,8 +78,11 @@ export function fixtureRevivals(data: GameData, fx: LogFixture): { readonly life
   return first ? [{ lifeEnd: first.from, back: first.to }] : [];
 }
 
-/** A logged hit (its ms and Stagger bar), or a moment of the replay (ms), for the stage's factor there (stageFactorAt). */
-export type StageMoment = number | Pick<LogHit, "t" | "poise">;
+/**
+ * A logged hit (its ms and Stagger bar, and its element where the caller has it), or a moment of the replay (ms), for
+ * the stage's factor there (stageFactorAt).
+ */
+export type StageMoment = number | (Pick<LogHit, "t" | "poise"> & Partial<Pick<LogHit, "element">>);
 
 /**
  * The fixture's stage factor entry (LogFixture.stageFactors) at a logged hit or a replay moment (ms), or none: every
@@ -88,22 +91,71 @@ export type StageMoment = number | Pick<LogHit, "t" | "poise">;
  * that lists a Stagger bar there: the breaking hit (c627 59.23 s, Arcane's seal 706 for the replay's 7,058; 8bca 69.84
  * s, Liino's bomb 4,425 for 44,248; c6d8 75.59 s, Zhuang Fangyi's attack 5), not the hits of that ms that list none
  * (c627's four Tangtang hits there read ×1.3, the Stagger's: after the break; 8bca's Arcane attack 1 and Combustion
- * tick ×1). The enginecheck.ts readers and the views' take it from here, never their own window test.
+ * tick ×1). The enginecheck.ts readers and the views' take it from here, never their own window test. A window with
+ * a factor per element (StageFactor.byElement: a phase entry's) gives a logged hit with an element its element's
+ * factor, as a window of its own (the same one for every hit of that element).
  */
 export function stageFactorAt(fx: StageFactorFixture, at: StageMoment): StageFactor | undefined {
   const t = typeof at === "number" ? at : at.t;
   const breaking = typeof at !== "number" && at.poise !== undefined && at.poise !== null;
-  return stageFactorsOf(fx).find((w) => t >= w.from && (t < w.to || (w.endsAtBreak !== undefined && t === w.to && breaking)));
+  const w = stageFactorsOf(fx).find((w) => t >= w.from && (t < w.to || (w.endsAtBreak !== undefined && t === w.to && breaking)));
+  const element = typeof at === "number" ? undefined : at.element;
+  return w?.byElement && element !== undefined && element !== null ? ofElement(w, element) : w;
 }
 
-/** What stageFactorAt reads of a fixture: its stageFactors, and for a skill entry its enemy and game version. */
-export type StageFactorFixture = Pick<LogFixture, "stageFactors"> & Partial<Pick<LogFixture, "enemy" | "provenance" | "id">>;
+const perElement = new WeakMap<StageFactor, Map<string, StageFactor>>();
 
-const expanded = new WeakMap<readonly (StageFactor | StageSkillEntry)[], readonly StageFactor[]>();
+/** A window with its element's factor (StageFactor.byElement; the window itself where the element takes `factor`). */
+function ofElement(w: StageFactor, element: string): StageFactor {
+  const factor = w.byElement?.[element] ?? w.factor;
+  if (factor === w.factor) return w;
+  let own = perElement.get(w);
+  if (!own) perElement.set(w, (own = new Map()));
+  let x = own.get(element);
+  if (!x) own.set(element, (x = { ...w, factor }));
+  return x;
+}
+
+/**
+ * What stageFactorAt reads of a fixture: its stageFactors, and for a skill entry its enemy and game version, for a
+ * phase entry those and its hits (the log's Stagger break).
+ */
+export type StageFactorFixture = Pick<LogFixture, "stageFactors"> & Partial<Pick<LogFixture, "enemy" | "provenance" | "id" | "hits">>;
+
+type StageEntry = StageFactor | StageSkillEntry | StagePhaseEntry;
+
+const expanded = new WeakMap<readonly StageEntry[], readonly StageFactor[]>();
 
 /** A skill entry (no `factor`: the data's windows give them) or a window as written (round 40, the round-39-stages report point 3). */
-function isSkillEntry(w: StageFactor | StageSkillEntry): w is StageSkillEntry {
-  return !("factor" in w);
+function isSkillEntry(w: StageEntry): w is StageSkillEntry {
+  return "skill" in w && !("factor" in w);
+}
+
+/** A break phase's start (no `factor` nor `to`: the data's damage taken and the log's break give them; round 53). */
+function isPhaseEntry(w: StageEntry): w is StagePhaseEntry {
+  return "phase" in w;
+}
+
+/**
+ * A phase entry's window (StagePhaseEntry, round 53): the enemy's break phase of that buff (EnemyData.breakPhases, in
+ * the data of the fixture's game version) from `from` to the log's Stagger break, the first hit at or after `from`
+ * whose bar reaches 0 (else the log's last hit: no break, the phase to the end), `factor` the damage taken most
+ * elements share and `byElement` each element's. Every Hard 11 log (8bca, c627, c6d8) reads so: the hand-written
+ * windows before round 53 had `to` at that break and ×0.1 (no Ether hit in any: tests/stage-factors.test.ts).
+ */
+function phaseWindow(fx: StageFactorFixture, w: StagePhaseEntry): StageFactor {
+  const who = fx.id ?? "a fixture";
+  if (!fx.enemy || !fx.provenance || !fx.hits) throw new Error(`${who}: a stageFactors entry names the break phase ${w.phase}, which needs the fixture's enemy, game version and hits`);
+  const phases = gameDataFor({ provenance: fx.provenance }).enemies[fx.enemy.id]?.breakPhases ?? [];
+  const phase = phases.find((p) => p.buff === w.phase);
+  if (!phase) throw new Error(`${who}: its stageFactors entry names ${w.phase}, which isn't one of ${fx.enemy.id}'s break phases (EnemyData.breakPhases: ${phases.map((p) => p.buff).join(", ") || "none"})`);
+  const factors = Object.values(phase.damageTaken);
+  const counts = new Map<number, number>();
+  for (const f of factors) counts.set(f, (counts.get(f) ?? 0) + 1);
+  const factor = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 1;
+  const hits = [...fx.hits].sort((a, b) => a.t - b.t);
+  const to = hits.find((h) => h.t >= w.from && h.poise?.bar === 0)?.t ?? (hits.at(-1)?.t ?? w.from) + 1;
+  return { from: w.from, to, factor, why: `${w.phase} (EnemyData.breakPhases) from ${w.from} ms to the log's Stagger break: ${w.why}`, endsAtBreak: w.phase, byElement: { ...phase.damageTaken } };
 }
 
 /**
@@ -118,7 +170,8 @@ export function stageSkillEntries(fx: Pick<LogFixture, "stageFactors">): readonl
  * A fixture's stage factor windows, each skill entry (StageSkillEntry: a boss's enrage cast, round 39) expanded into
  * its enemy's windows (EnemyData.enrage, engine stage.ts enrageWindows) in the data of the fixture's game version:
  * the calm shield from the fight's start, the skill's absorb factor, the enraged shield to the entry's `to`, each
- * window's `why` the entry's with its part. Plain entries as written. Read once per fixture.
+ * window's `why` the entry's with its part; each phase entry (StagePhaseEntry: a break phase's start, round 53) into
+ * its window (phaseWindow). Plain entries as written. Read once per fixture.
  */
 export function stageFactorsOf(fx: StageFactorFixture): readonly StageFactor[] {
   const entries = fx.stageFactors;
@@ -127,6 +180,10 @@ export function stageFactorsOf(fx: StageFactorFixture): readonly StageFactor[] {
   if (done) return done;
   const out: StageFactor[] = [];
   for (const w of entries) {
+    if (isPhaseEntry(w)) {
+      out.push(phaseWindow(fx, w));
+      continue;
+    }
     if (!isSkillEntry(w)) {
       out.push(w);
       continue;

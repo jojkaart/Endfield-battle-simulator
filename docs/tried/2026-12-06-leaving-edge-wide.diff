@@ -1,0 +1,28 @@
+Leaving edge wide (2026-12-06): an away stretch's leaving edge 0.5 s before its last logged hit, not 0.15 s.
+
+Base: 6be1b906c59daa4dc991730a66abb3f26e169a14
+
+What it does: enginecheck.ts LEAVING_EDGE_MS 500 (kept: KILL_EDGE_MS, 150): under enemy-away `absent` the totals
+leave out a replay landing no logged hit stands for from 0.5 s before an away stretch's last logged hit.
+
+Measured (round 53, --base 2c04861, the plain tree at 0 ms): 150 ms: hold-out stage fights' mean |damage error|
+5.6 → 3.5% (2 better); 500 ms: 2.8% (3 better), development stage 1.0 → 0.9% (94e2 1.8 → 1.3%: Tangtang's spout2
+0.24 s before Ruan Yi's 45.71 s stretch); 1000 ms: 2.6% (3 better, a fourth operator key). Nothing worse at any value.
+
+Why dropped: past a few frames the replay's frames do decide the order: a landing a whole step before the leaving hit,
+with logged hits of the same cast on both sides of it (94e2's projhit_1 at 45.398 and 45.706 s), is a whiff by
+position, which the owner's rule (round 38) keeps undecided when the landing has no effect of its own. What would make
+it work: an effect of its own absent from the log (onesided.ts ownEffects), i.e. the whiff rule, not the away rule.
+
+diff --git a/packages/logs/src/enginecheck.ts b/packages/logs/src/enginecheck.ts
+--- a/packages/logs/src/enginecheck.ts
++++ b/packages/logs/src/enginecheck.ts
+@@ -1464,7 +1464,7 @@
+  * out landings a whole step before the leaving hit, a whiff by position that the owner's rule keeps undecided:
+  * docs/tried/2026-12-06-leaving-edge-wide.diff).
+  */
+-const LEAVING_EDGE_MS = KILL_EDGE_MS;
++const LEAVING_EDGE_MS = 500;
+ 
+ /**
+  * The frames after each logged kill (killGaps) of a fight against several targets under one id (the fixture's

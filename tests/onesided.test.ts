@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { engineHits, engineReport, kindsAggregate, kindShares, logBuffReplay, placeHits, readLogFixture, totalsKindsView, totalsShares, type LogFixture, type LogHit, type OneSided } from "@efsim/logs";
+import { awayWindows, engineHits, engineReport, kindsAggregate, kindShares, logBuffReplay, placeHits, readLogFixture, totalsKindsView, totalsShares, type LogFixture, type LogHit, type OneSided } from "@efsim/logs";
 
 const data = loadGameData();
 const fixture = (id: string): LogFixture => readLogFixture(new URL(`../fixtures/pending/zmdlogs-${id}.json`, import.meta.url).pathname);
@@ -68,6 +68,20 @@ describe("one-sided landings by kind", () => {
     }
     expect(totals.oneSided.filter((x) => !x.flags.includes("stop")).every((x) => x.stop === undefined && x.twin?.stopAt === undefined)).toBe(true);
   });
+
+  it("gives an away-flagged row the side of its stretch (round 53: 94e2 45.47 s, Tangtang's spout2 0.24 s before the 45.71–65.30 s stretch)", () => {
+    const fx = fixture("94e292004a54");
+    const { totals } = totalsOf(fx);
+    const away = awayWindows(fx);
+    const flagged = totals.oneSided.filter((x) => x.flags.includes("away"));
+    expect(flagged.some((x) => x.key === "chr_0027_tangtang_normal_skill spout2" && x.flags.includes("away before"))).toBe(true);
+    for (const x of flagged) {
+      const w = away.find((a) => x.t >= a.from - 1000 && x.t <= a.to + 1000);
+      const sides = x.flags.filter((f) => f.startsWith("away "));
+      expect(sides, `${x.t}`).toEqual([x.t <= (w?.from ?? 0) ? "away before" : x.t >= (w?.to ?? 0) ? "away after" : "away inside"]);
+    }
+    expect(totals.oneSided.filter((x) => !x.flags.includes("away")).every((x) => !x.flags.some((f) => f.startsWith("away ")))).toBe(true);
+  });
 });
 
 describe("the rules the kinds led to", () => {
@@ -97,5 +111,13 @@ describe("the rules the kinds led to", () => {
     const placed = p.hits.get(tick);
     expect(placed?.index).toBe(17);
     expect(Math.round((placed?.cast.start ?? 0) / 100)).toBe(803);
+  });
+});
+
+describe("the away stretch's leaving edge (enginecheck.ts LEAVING_EDGE_MS, round 53)", () => {
+  it("leaves out a landing no logged hit stands for a frame before the stretch's last logged hit: 3aa6 45.53 s, Zhuang Fangyi's ninth strike before the Si boss's life-ending hits at 45.568 s", () => {
+    const { totals } = totalsOf(fixture("3aa6ab93bad4"));
+    expect(totals.oneSided.some((x) => x.key === "chr_0030_zhuangfy_normal_skill_ult strike_9" && Math.abs(x.t - 45533) < 50)).toBe(false);
+    expect(totals.away.leftOut).toBeGreaterThan(0);
   });
 });

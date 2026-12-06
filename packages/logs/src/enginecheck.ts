@@ -1250,8 +1250,19 @@ function totalsContext(c: EngineCheck, primary: TotalsPrimary) {
     (opening !== null && frame <= opening.to) ||
     away.some((w) => (awayEdge === 0 ? frame > Math.round((w.from * 30) / 1000) && frame < Math.round((w.to * 30) / 1000) : (frame * 1000) / 30 > w.from + awayEdge && (frame * 1000) / 30 < w.to - awayEdge)) ||
     keptGaps.some((w) => (frame * 1000) / 30 > w.from + KILL_EDGE_MS && (frame * 1000) / 30 < w.to - KILL_EDGE_MS);
-  // With the replay's enemy away too (enemy-away `absent`), the frames the enemy leaves at: each stretch's first hit's.
-  const leaving = new Set(readingOf(c.replay.assume, "enemy-away") === "absent" ? away.map((w) => Math.round((w.from * 30) / 1000)) : []);
+  // With the replay's enemy away too (enemy-away `absent`), the frames the enemy leaves at: each stretch's first hit's,
+  // and LEAVING_EDGE_MS before it, where the replay's frames don't decide whether a landing came before the leaving
+  // hit or after it (round 53: 3aa6 45.53 s, Zhuang Fangyi's ninth Empyrean strike a frame before the Si boss's
+  // life-ending hits at 45.568 s, which the replay lands on their frame).
+  const leaving = new Set(
+    readingOf(c.replay.assume, "enemy-away") === "absent"
+      ? away.flatMap((w) => {
+          const to = Math.round((w.from * 30) / 1000);
+          const from = Math.round(((w.from - LEAVING_EDGE_MS) * 30) / 1000);
+          return Array.from({ length: to - from + 1 }, (_, i) => from + i);
+        })
+      : [],
+  );
   // The killing blow's frame: the log's, or the replay's landing of a killing hit if sooner (4360: the battle skill's
   // twelve returning lances land in one frame at 119.20 s, the log's eight before the kill end at 119.235 s).
   const killFrame = Math.min(
@@ -1445,6 +1456,15 @@ export function killGaps(fx: LogFixture): { readonly from: number; readonly to: 
  * pending/zmdlogs-9c6e97486a9d.json 55.20 s, Arcane's combo boom at the kill, 0.12 s before the next logged hit).
  */
 export const KILL_EDGE_MS = 150;
+
+/**
+ * How long before an away stretch's last logged hit (ms) the totals leave out a landing no logged hit stands for: a
+ * kill gap's edge (KILL_EDGE_MS), the log's flush and the replay's frames a few frames apart (round 53, measured: the
+ * hold-outs' stage fights' mean |damage error| 5.6 → 3.5%, nothing worse; 500 and 1000 ms read 2.8 and 2.6% but leave
+ * out landings a whole step before the leaving hit, a whiff by position that the owner's rule keeps undecided:
+ * docs/tried/2026-12-06-leaving-edge-wide.diff).
+ */
+const LEAVING_EDGE_MS = KILL_EDGE_MS;
 
 /**
  * The frames after each logged kill (killGaps) of a fight against several targets under one id (the fixture's

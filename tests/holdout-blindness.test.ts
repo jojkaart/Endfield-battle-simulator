@@ -72,7 +72,7 @@ const PRINTERS: Record<string, (c: { before: Snapshots; after: Snapshots }) => u
     ];
   },
   sharesLines: (c) => measure.sharesLines(shares(c.after), split, shares(c.before)),
-  kindLines: (c) => measure.kindLines(shares(c.after), split, shares(c.before)),
+  kindLines: (c) => [measure.kindLines(shares(c.after), split, shares(c.before)), measure.kindLines(shares(c.after), split, shares(c.before), "base", new Set([DK, HK]))],
   // Round 40 (the backlog-after-round-36 points 2 and 3): the whiff verdicts and the leave-outs, every fight with them.
   whiffLines: (c) => {
     const w = (s: Snapshots, n: number) => new Map([...shares(s)].map(([k, x]) => [k, { ...x, whiff: { landed: { n, share: n / 2 }, whiff: { n: 1, share: JSON.stringify(s.pending[k]).length / 100 }, undecided: { n: 0, share: 0 } } }]));

@@ -253,10 +253,8 @@
  "stageFactors": [
   {
    "from": 15750,
-   "to": 75591,
-   "factor": 0.1,
-   "why": "The stage's boss (indie_hard011_s): every operator's hits at ×0.100 from 15.75 s to its Stagger break at 75.59 s, the breaking hit included (Zhuang Fangyi's, bar 0) (scripts/probes/stage/stage-factors.ts at 7e6c12f: 334 of the 413 hits within 2% of it, all four operators); ×1 to 14.46 s and from 76.59 s, the Staggered hits after the break included. The boss's buff_eny_0090_wgabyss_State_Cold_hdg010 (×0.1 damage taken, every element but Ether), which its born buff buff_eny_0091_wgshoal_hdg010 ends at the Stagger break (abilityEvent 21; round 32): its start is the boss's skill eny_0090_wgabyss_skill01_hdg010 at frame 0, cast when its AI decides (in neither source): the log's (round 33).",
-   "endsAtBreak": "buff_eny_0090_wgabyss_State_Cold_hdg010"
+   "phase": "buff_eny_0090_wgabyss_State_Cold_hdg010",
+   "why": "Hard 11's boss (indie_hard011_s): its break phase, whose damage taken (×0.1 every element but Ether) and end (its born buff buff_eny_0091_wgshoal_hdg010 ends it at the Stagger break, abilityEvent 21, round 32) the data gives (round 53); its start is the boss's skill eny_0090_wgabyss_skill01_hdg010 at frame 0, cast when its AI decides (in neither source): the log's (round 33). Every operator's hits at ×0.100 from 15.75 s to the log's Stagger break at 75.59 s, the breaking hit included (Zhuang Fangyi's, bar 0) (scripts/probes/stage/stage-factors.ts at 7e6c12f: 334 of the 413 hits within 2% of it, all four operators); ×1 to 14.46 s and from 76.59 s, the Staggered hits after the break included."
   }
  ],
  "hits": [

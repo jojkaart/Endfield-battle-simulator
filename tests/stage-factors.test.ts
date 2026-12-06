@@ -55,6 +55,24 @@ describe("a break phase (round 32: Hard 11's ×0.1, ended by the Stagger break)"
     expect(stageFactorAt({ stageFactors: [{ from: 1000, to: 2000, factor: 0.1, why: "" }] }, breaking)).toBeUndefined();
   });
 
+  it("is written as its start alone (StagePhaseEntry, round 53): the data's damage taken per element, ended at the log's break", () => {
+    const hit = (t: number, element: string, bar?: number) => ({ t, element, ...(bar !== undefined ? { poise: { dealt: 1, bar, origin: "x" } } : {}) });
+    const hits = [hit(500, "fire", 50), hit(1500, "fire", 20), hit(1500, "ether"), hit(2500, "fire", 0), hit(2500, "fire"), hit(3000, "fire")];
+    const fx = { id: "x", enemy: c6d8.enemy, provenance: c6d8.provenance, hits, stageFactors: [{ from: 1000, phase: COLD, why: "" }] } as unknown as Parameters<typeof stageFactorsOf>[0];
+    const [w] = stageFactorsOf(fx);
+    expect(w).toMatchObject({ from: 1000, to: 2500, factor: 0.1, endsAtBreak: COLD });
+    expect(stageFactorAt(fx, hits[1] as never)?.factor).toBe(0.1);
+    // Ether takes ×1 in the phase (the data's), a window of its own, the same for every Ether hit.
+    expect(stageFactorAt(fx, hits[2] as never)?.factor).toBe(1);
+    expect(stageFactorAt(fx, hits[2] as never)).toBe(stageFactorAt(fx, hits[2] as never));
+    // The breaking hit inside, the other hit of its ms after; a replay moment takes the common factor.
+    expect(stageFactorAt(fx, hits[3] as never)?.factor).toBe(0.1);
+    expect(stageFactorAt(fx, hits[4] as never)).toBeUndefined();
+    expect(stageFactorAt(fx, 1500)?.factor).toBe(0.1);
+    // A phase the enemy hasn't is refused by name.
+    expect(() => stageFactorsOf({ ...fx, stageFactors: [{ from: 1000, phase: "buff_x", why: "" }] } as never)).toThrow(/buff_x, which isn't one of/);
+  });
+
   it("in every development log naming one: the enemy has it, the factor is its damage taken, `to` the log's break", () => {
     const named = devFixtures().filter((d) => stageFactorsOf(d.fx).some((w) => w.endsAtBreak));
     expect(named.map((d) => d.short).sort()).toEqual(["8bca", "c627", "c6d8"]);
