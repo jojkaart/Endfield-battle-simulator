@@ -48,9 +48,11 @@
 //              through on its way to a view, for a point that adds one (round 52, the round-50-views-records report
 //              point 1: a trigger-refusal record needed ReplayProbe in buffreplay.ts and its reader replayrun.ts, a
 //              window-event record a TimelineState field and its STATE_KEY rule, none of them in the brief, found after
-//              reading the code and carried): `state`, a TimelineState field (state.ts, planning/search.ts STATE_KEY and
+//              reading the code and carried): `state`, a TimelineState field (state.ts, timeline/statekey.ts STATE_KEY and
 //              tests/state-key.test.ts, the replay's record, BuffReplay, the run); `probe`, a ReplayProbe field (its
-//              declaration, its readers, TimelineScenario); each step's file found by its declaration, so a module
+//              declaration, its readers, TimelineScenario); `scheduled`, a field of a scheduled item (PendingHit, …)
+//              or of ActiveBuff (its record, its SCHEDULED_KEY or BUFF_KEY rule in timeline/statekey.ts, round 56:
+//              the round-55-laevatain report point 2); each step's file found by its declaration, so a module
 //              move keeps it right. With `:<field>`, the files that name the field now too. Ends with the line a brief
 //              lists whole (or as "may touch with a note")
 // Each term also gets a line by family (FAMILIES: the replay's facts, the placement, the check, the holds, the views,
@@ -392,6 +394,15 @@ export const RECORD_PATHS: Readonly<Record<string, { readonly about: string; rea
       { what: "the option (ReplayProbe)", decl: "export interface ReplayProbe\\b" },
       { what: "its readers (the run that hands the scenario what it takes, the views that set it)", readers: "\\bReplayProbe\\b|\\bprobe\\??\\.[a-z]|\\bprobe: \\{", under: ["packages/logs/src", "packages/engine/src"] },
       { what: "the scenario field the timeline reads (TimelineScenario)", decl: "export interface TimelineScenario\\b" },
+    ],
+  },
+  scheduled: {
+    about: "a field of a scheduled item (PendingHit, PendingAction, …: Scheduled) or of a timed buff (ActiveBuff), which the search's key classifies (an engine record point: counts as two)",
+    steps: [
+      { what: "the scheduled items (Scheduled and its Pending* records)", decl: "export type Scheduled\\b" },
+      { what: "the timed buff (ActiveBuff)", decl: "export interface ActiveBuff\\b" },
+      { what: "its search key rule (SCHEDULED_KEY or BUFF_KEY, beside STATE_KEY: the typecheck fails without one)", decl: "const SCHEDULED_KEY\\b" },
+      { what: "the replayed cast's options, where a replay-only field usually starts (ReplayCastOptions)", decl: "export interface ReplayCastOptions\\b" },
     ],
   },
 };
