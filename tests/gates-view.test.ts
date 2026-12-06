@@ -2,7 +2,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { gateRows, gateSummary, gatesView, logBuffReplay, operatorWindows, pressOpeners, readLogFixture, windowStretches, type GateRow } from "@efsim/logs";
+import { gateRows, gateSummary, gatesView, logBuffReplay, loggedOnHits, loggedStatusEvent, operatorWindows, pressOpeners, readLogFixture, windowStretches, type GateRow, type LogHit } from "@efsim/logs";
 import { ROOT } from "./logverdicts.ts";
 
 const data = loadGameData();
@@ -150,5 +150,38 @@ describe("gates --openers (round 52, the round-50-signs report point 2)", () => 
     expect(lines).toContain("  1d91 70.20 Typhoeus combo_skill: window shut; in the 6.00 s before (its openCombo triggers talent_sign, talent_sign_own, talent_sign_team, sign_window):");
     expect(lines).toContain("      window: the one from 56.10 ran out at 64.23");
     expect(lines.some((l) => l.includes("no candidate"))).toBe(true);
+    // Round 54 (the backlog-after-round-52 point 3): the log's side per openCombo trigger, here none on either side.
+    expect(lines).toContain("      log: trigger sign_window (inflictionConsumed): none in the log");
+    expect(lines.filter((l) => l.startsWith("      log: trigger talent_sign (burst)"))).toEqual(["      log: trigger talent_sign (burst): none in the log", "      log: trigger talent_sign (burst): none in the log"]);
+  });
+});
+
+// Round 54 (the backlog-after-round-52 point 3): a logged key read back into its status event, and a trigger's `on` as a
+// test of those events (null: the log keys no such event).
+describe("the log's side of a trigger's event (loggedevents.ts)", () => {
+  const hit = (t: number, event: string) => ({ t, event, operator: "chr_0032_lizhiyan" }) as unknown as LogHit;
+  it("reads a burst, a reaction with and without its consumed infliction, a physical status and a shatter", () => {
+    expect(loggedStatusEvent("buff_common_natural_natural_triggered")).toEqual({ kind: "burst", element: "natural" });
+    expect(loggedStatusEvent("buff_common_fire_natural_triggered")).toEqual({ kind: "reaction", element: "fire", consumed: "natural" });
+    expect(loggedStatusEvent("buff_common_pulse_triggered")).toEqual({ kind: "reaction", element: "pulse" });
+    expect(loggedStatusEvent("buff_physical_do_crushed")).toEqual({ kind: "physical", status: "crush" });
+    expect(loggedStatusEvent("buff_common_cryst_triggered_physical_break")).toEqual({ kind: "shatter" });
+    expect(loggedStatusEvent("chr_0032_lizhiyan_attack1")).toBeNull();
+    expect(loggedStatusEvent("buff_common_burning_status")).toBeNull();
+  });
+  it("matches a trigger's filters, and has no test for an event the log never keys", () => {
+    const fx = { hits: [hit(1000, "buff_common_natural_natural_triggered"), hit(2000, "buff_common_fire_natural_triggered"), hit(3000, "buff_common_cryst_triggered"), hit(4000, "buff_physical_airborne")] };
+    const at = (on: Parameters<typeof loggedOnHits>[1], from = 0, to = 10000) => loggedOnHits(fx, on, from, to)?.map((h) => h.t) ?? null;
+    expect(at({ event: "burst", elements: ["natural"] })).toEqual([1000]);
+    expect(at({ event: "burst", elements: ["fire"] })).toEqual([]);
+    expect(at({ event: "reaction", statuses: ["combustion"] })).toEqual([2000]);
+    expect(at({ event: "reaction" })).toEqual([2000, 3000]);
+    expect(at({ event: "inflictionConsumed", elements: ["natural"] })).toEqual([2000]);
+    expect(at({ event: "inflictionApplied", reactions: true, elements: ["cryst"] })).toEqual([3000]);
+    expect(at({ event: "inflictionApplied", elements: ["cryst"], minStacks: 2 })).toBeNull();
+    expect(at({ event: "physicalStatus", statuses: ["lift"] })).toEqual([4000]);
+    expect(at({ event: "vulnerable" })).toBeNull();
+    expect(at({ event: "statusConsumed" })).toBeNull();
+    expect(at({ event: "reaction" }, 2500, 3000)).toEqual([]);
   });
 });

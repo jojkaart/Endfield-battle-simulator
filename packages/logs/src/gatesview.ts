@@ -20,6 +20,7 @@ import { logBuffReplay } from "./logcheck.ts";
 import type { LogFixture } from "./zmdlogs.ts";
 import { windowOperator } from "./windowhistory.ts";
 import { sourceWords } from "./replayrecord.ts";
+import { loggedOnHits } from "./loggedevents.ts";
 import { fixtureData } from "./fixturedata.ts";
 
 /** One logged cast against the operator's previous cast (GateRow). */
@@ -267,14 +268,19 @@ export const OPENERS_SECONDS = 6;
  * in the `seconds` before the press, the operator's window history there (an opening, its end, an event the cooldown
  * kept out: BuffReplay.windowHistory and windowEvents) and each of its kit triggers with an openCombo action, its
  * firings (the window events it made) and the events its `on` matched that its conditions refused (ReplayProbe.refusals:
- * the condition and why). "no candidate" where neither the window nor a trigger did anything there. One replay per log,
- * its own (no kept records: the refusals are recorded only on asking).
+ * the condition and why). "no candidate" where neither the window nor a trigger did anything there. Then the log's side
+ * (round 54, the backlog-after-round-52 point 3): per openCombo trigger, the logged hits in the span whose key shows its
+ * event (loggedevents.ts loggedOnHits: a burst, a reaction and what it consumed, a physical status, a shatter), "none in
+ * the log", or that the log keys no such event: a missing source (none on either side) apart from a count the replay
+ * gets wrong (the log has it, the replay refused it). One replay per log, its own (no kept records: the refusals are
+ * recorded only on asking).
  */
 export function pressOpeners(data: GameData, log: string, fx: LogFixture, operators: readonly string[], opts: { readonly seconds?: number; readonly assume?: Readonly<Record<string, string>> } = {}): string[] {
   data = fixtureData(data, fx);
   const ops = fx.team.map((b) => b.operator).filter((op) => operators.includes(op));
   if (!ops.length) return [];
-  const openers = new Map(ops.map((op) => [op, (data.kits.operators[op]?.triggers ?? []).filter((t) => allActions(t.do).some((a) => a.kind === "openCombo")).map((t) => t.id)] as const));
+  const openerTriggers = new Map(ops.map((op) => [op, (data.kits.operators[op]?.triggers ?? []).filter((t) => allActions(t.do).some((a) => a.kind === "openCombo"))] as const));
+  const openers = new Map([...openerTriggers].map(([op, ts]) => [op, ts.map((t) => t.id)] as const));
   const refusals = ops.flatMap((op) => (openers.get(op) ?? []).map((id) => `${op}:${id}`));
   const assume = opts.assume && Object.keys(opts.assume).length ? opts.assume : undefined;
   const { replay } = logBuffReplay(data, fx, { ...(assume ? { assume } : {}), ...(refusals.length ? { probe: { refusals } } : {}) });
@@ -297,6 +303,15 @@ export function pressOpeners(data: GameData, log: string, fx: LogFixture, operat
     for (const e of replay.windowEvents ?? []) if (e.kind === "shut" && windowOperator(e.key) === op && inSpan(e.frame)) lines.push(`      window: an event at ${s(e.frame)} kept shut by the cooldown (ready at ${s(e.ready ?? e.frame)}; trigger ${e.by ?? "?"})`);
     for (const r of replay.triggerRefusals ?? []) if (r.owner === op && inSpan(r.frame)) lines.push(`      trigger ${r.trigger}: refused ${r.event} at ${s(r.frame)}: ${r.reason} (${r.detail})`);
     out.push(`  ${log} ${s(m.frame)} ${name(op)} ${short(m.skillId)}: window shut; in the ${s(span)} s before (its openCombo triggers ${(openers.get(op) ?? []).join(", ") || "none"}):`, ...(lines.length ? lines.sort((a, b) => Number(/at (\d+\.\d+)/.exec(a)?.[1] ?? 0) - Number(/at (\d+\.\d+)/.exec(b)?.[1] ?? 0)) : ["      no candidate: no window event and no refusal of its openCombo triggers in the replay"]));
+    // The log's side: the logged hits whose key shows each trigger's event, in the same span (the log's ms: frames as the log's clock).
+    const [fromMs, toMs] = [(from * 1000) / FPS, (m.frame * 1000) / FPS];
+    for (const t of openerTriggers.get(op) ?? []) {
+      const hits = loggedOnHits(fx, t.on, fromMs, toMs);
+      const what = `trigger ${t.id} (${t.on.event})`;
+      if (hits === null) out.push(`      log: ${what}: the log keys no such event`);
+      else if (!hits.length) out.push(`      log: ${what}: none in the log`);
+      else out.push(`      log: ${what}: ${hits.map((h) => `${h.event} at ${(h.t / 1000).toFixed(2)} (${name(h.operator)})`).join("; ")}`);
+    }
   }
   return out;
 }
