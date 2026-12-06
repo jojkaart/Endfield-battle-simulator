@@ -1,6 +1,6 @@
 // scripts/team-ab.ts: the identity check's normalisation and the numbers read from an `efsim rules` run.
 import { describe, expect, it } from "vitest";
-import { assumeArgs, checkMode, compareSides, type CliResult, identity, identityOnlyLines, movedTeams, normalized, parseRules, seedsKind, seedsRows, type Side, TEAMS } from "../scripts/team-ab.ts";
+import { assumeArgs, checkMode, compareSides, type CliResult, identity, identityOnlyLines, leftOutTeams, movedTeams, normalized, parseRules, seedsKind, seedsRows, type Side, TEAMS, teamOperators } from "../scripts/team-ab.ts";
 import { SMOKE_FILES } from "../scripts/smoke.ts";
 
 const sample = `Rules examples/x.rules.json: Akekuri, Si; Estella controlled; 60 s fight; reaction 0.3 s ± 50%; code at 70dc452 with uncommitted changes
@@ -36,10 +36,21 @@ describe("team-ab", () => {
     expect(movedTeams([], ["a-b"])).toEqual([]);
   });
 
-  it("runs the default pair's seeds as a short job, more teams as a long one (round 36)", () => {
+  it("runs the default teams' seeds as a short job, more teams as a long one (round 36)", () => {
     expect(seedsKind(TEAMS.length)).toBe("short");
     expect(seedsKind(1)).toBe("short");
-    expect(seedsKind(4)).toBe("job");
+    expect(seedsKind(5)).toBe("job");
+  });
+
+  // Round 56 (the round-55-combo-order report point 3): every team page with a rules file runs by default, the owner's
+  // team (Typhoeus, Arcane, Liino, Kay) among them; a --team list that leaves out a team whose kits changed says so.
+  it("runs every examples/ team with a rules file by default, and names a left-out team whose kits changed", () => {
+    expect(TEAMS).toEqual(expect.arrayContaining(["typhoeus-arcane-liino-kay", "ink-melt", "estella-si-akekuri-arcane", "typhoeus-arcane-liino-perlica"]));
+    expect(teamOperators("typhoeus-arcane-liino-kay")).toEqual(["chr_0034_typhoea", "chr_0032_lizhiyan", "chr_0035_liino", "chr_0040_sweetpie"]);
+    const ops: Record<string, string[]> = { a: ["chr_1", "chr_2"], b: ["chr_3"], c: ["chr_2"] };
+    const changed = ["packages/data/kits/operators/chr_2.json", "packages/data/kits/equipment/x.json"];
+    expect(leftOutTeams(["a"], changed, ["a", "b", "c"], (t) => ops[t] ?? [])).toEqual([{ team: "c", operators: ["chr_2"] }]);
+    expect(leftOutTeams(["a", "c"], changed, ["a", "b", "c"], (t) => ops[t] ?? [])).toEqual([]);
   });
 
   // Round 52 (the round-51-combo-queue report point 1): readings on one tree, and an example that stops playing as a row.

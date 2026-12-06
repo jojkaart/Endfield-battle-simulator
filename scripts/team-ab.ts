@@ -12,7 +12,9 @@
 // Usage: node scripts/team-ab.ts --base <ref> [--team <name>]… [--seeds n] [--first-seed n] [--force] [--identity-only]
 //        node scripts/team-ab.ts --variant <id>=<r>[,<id>=<r>…]… [--team <name>]… [--seeds n] [--first-seed n] [--force] [--identity-only]
 //   --team   an examples/<name>.scenario.json with <name>-zero.scenario.json and <name>.rules.json beside it
-//            (default: the team pages' estella-si-akekuri-arcane and typhoeus-arcane-liino-perlica)
+//            (default: every examples/<name>.rules.json with both scenarios, exampleTeams: the owner's team
+//            typhoeus-arcane-liino-kay, ink-melt, estella-si-akekuri-arcane, typhoeus-arcane-liino-perlica); a --team list
+//            that leaves out a team whose kits changed since --base says so before the queue
 //   --variant  (repeatable; instead of --base) one tree, two or more readings (round 52, the round-51-combo-queue
 //            report point 1: a new reading whose default is the old behaviour is a no-op for --base, so its team cost
 //            took a scratch loop of `efsim rules --assume …` per team): the working tree plain against each variant's
@@ -35,12 +37,12 @@
 // code is fixed when it is queued (scripts/at-commit.ts snapshotCommit: a commit of the working tree, run in its own
 // worktree, removed after), so you can keep editing while it waits. Last line `EFSIM-DONE team-ab pass|fail|killed`.
 // Round 36 (the round-38-window-element report point 4: the seeds waited 72 min as a long job, behind premerges and
-// test suites, for a 3-minute run): the seeds of at most SHORT_SEED_TEAMS teams (the default pair) run as a short job,
+// test suites, for a 3-minute run): the seeds of at most SHORT_SEED_TEAMS teams (the default teams, SHORT_SEED_TEAMS = 4 since round 56) run as a short job,
 // which goes ahead of a premerge or test suite that hasn't started; more teams (--team, --force over many) stay a long
 // job. (A `single` job would still queue behind them: single jobs share only the main lane.)
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -51,7 +53,40 @@ import { runLockedAsync, testLockFile } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-export const TEAMS = ["estella-si-akekuri-arcane", "typhoeus-arcane-liino-perlica"] as const;
+
+/**
+ * The default teams: every examples/<name>.rules.json with its <name>.scenario.json and <name>-zero.scenario.json beside
+ * it (round 56, the round-55-combo-order report point 3: the default pair left out the owner's team, Typhoeus, Arcane,
+ * Liino and Kay, and Ink Melt, the two a combo-order change moved most; a second run with --team cost 46 min of queue).
+ * A new team page's rules file joins the default run by being there.
+ */
+export function exampleTeams(root = ROOT): string[] {
+  const dir = join(root, "examples");
+  return readdirSync(dir)
+    .filter((f) => f.endsWith(".rules.json"))
+    .map((f) => f.slice(0, -".rules.json".length))
+    .filter((t) => existsSync(join(dir, `${t}.scenario.json`)) && existsSync(join(dir, `${t}-zero.scenario.json`)))
+    .sort();
+}
+export const TEAMS: readonly string[] = exampleTeams();
+
+/** A team's operators (its example scenario's `team[].operator`). */
+export function teamOperators(team: string, root = ROOT): string[] {
+  const doc = JSON.parse(readFileSync(join(root, "examples", `${team}.scenario.json`), "utf8")) as { team?: { operator?: string }[] };
+  return (doc.team ?? []).flatMap((b) => (b.operator ? [b.operator] : []));
+}
+
+/**
+ * The default teams a `--team` list leaves out whose operators' kit files `changed` names (paths since the base:
+ * packages/data/kits/operators/<id>.json), each with those operators: a kit change can't skip the team it moves.
+ */
+export function leftOutTeams(given: readonly string[], changed: readonly string[], all: readonly string[] = TEAMS, operatorsOf: (team: string) => readonly string[] = teamOperators): { readonly team: string; readonly operators: readonly string[] }[] {
+  const kits = new Set(changed.flatMap((p) => /^packages\/data\/kits\/operators\/([\w-]+)\.json$/.exec(p)?.slice(1, 2) ?? []));
+  return all.filter((t) => !given.includes(t)).flatMap((team) => {
+    const operators = operatorsOf(team).filter((op) => kits.has(op));
+    return operators.length ? [{ team, operators }] : [];
+  });
+}
 
 /** A CLI output with what differs between two checkouts of the same behaviour taken out (the provenance's "code at …"). */
 export function normalized(text: string): string {
@@ -287,8 +322,11 @@ async function main(argv: string[]): Promise<number> {
   }
 }
 
-/** The most teams whose seeds run as a short job (the history: the default pair's seeds take about 3 min). */
-export const SHORT_SEED_TEAMS = 2;
+/**
+ * The most teams whose seeds run as a short job (the history: the default pair's seeds took about 3 min; round 56: the
+ * default is every team page's four, about 6 min, kept a short job so the default run stays one).
+ */
+export const SHORT_SEED_TEAMS = 4;
 /** The lock kind of the seeds' run for this many teams. */
 export const seedsKind = (teams: number): "short" | "job" => (teams <= SHORT_SEED_TEAMS ? "short" : "job");
 
@@ -299,6 +337,10 @@ async function locked(argv: string[]): Promise<number> {
   if (checkMode(values) === "base") shortRef(values.base as string);
   else await checkReadings(values.variant);
   runsOf(values.team.length ? values.team : [...TEAMS]);
+  if (values.team.length && values.base) {
+    const changed = execFileSync("git", ["diff", "--name-only", values.base, "--", "packages/data/kits/operators"], { cwd: ROOT, encoding: "utf8" }).split("\n").filter(Boolean);
+    for (const l of leftOutTeams(values.team, changed)) process.stderr.write(`team-ab: --team leaves out ${l.team}, whose kits changed since ${values.base} (${l.operators.join(", ")}): its fight may move too\n`);
+  }
   const snap = snapshotCommit(ROOT);
   process.stderr.write(`team-ab: the code is fixed at queue time (${snap.dirty ? `a snapshot of the working tree, ${snap.commit.slice(0, 9)}` : `HEAD ${snap.head.slice(0, 9)}`}): keep editing while it waits\n`);
   const dir = mkdtempSync(join(tmpdir(), "efsim-team-ab-"));
