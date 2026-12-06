@@ -760,8 +760,13 @@ inside the cooldown, 31 and 18 hits worse).
   scripts/probes/timing/kept-triggers.ts):** of the presses after a kept trigger whose 6 s ended inside the cooldown,
   within 6 s of the cooldown's end, every operator but Typhoeus has 36 pressed after a fresh trigger (a median 2.90 s
   past the cooldown's end, the press a median 0.57 s after that trigger) against 4 before any fresh trigger: under
-  `ready` the button was lit for seconds before those 36 presses. Typhoeus's 7 are her max Signs holding the window
-  (her kit's max_signs, open-problems "Time gates" item 5).
+  `ready` the button was lit for seconds before those 36 presses. Typhoeus's 7 have no fresh Sign before them either:
+  round 49 read them as her max Signs holding the window (a kit buff max_signs), which in-game test 124 ruled out (the
+  owner, 2026-12-05: her combo never comes up unless something adds a Sign, even at full Signs; undone in round 50).
+  Round 50 found no Sign source in the log or the replay in the 6 s before six shut presses of hers (1d91 28.57 and
+  70.29 s, af7c 50.30 s, fc63 35.24, 55.10 and 78.68 s; open-problems "Time gates" item 5); `ready` would open five of
+  those six (each 0.1–4.8 s after her cooldown's end, a Sign at 8 inside it), but
+  no other operator's presses fit it.
 
 ## combo-window-press
 

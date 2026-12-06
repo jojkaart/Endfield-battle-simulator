@@ -79,7 +79,6 @@ suggestions.
 | 13 | [121](#test-121) Laevatain's attack after her combo | Laevatain; a ZMDLogs upload | dodges and jumps aren't logged | `121: uploaded, no dodges; 3 outside, 3 in Twilight` |
 | 14 | [122](#test-122) the Si boss's return: combo cooldowns | anyone, in the Si boss rush | the log records no cooldowns, and every stretch outlasts them | `122: the combo icons ready at once after the cutscene` |
 | 15 | [123](#test-123) a boss rush's starting SP | anyone, in any boss rush | the log records no SP | `123: three segments at the start` |
-| 16 | [124](#test-124) Typhoeus's combo at max Signs | Typhoeus | the log records no button, and a Sign event it doesn't show can't be ruled out | `124: lit after 15 s` |
 
 Left out for now: swap tests (15 and parts of 97: the default search
 doesn't swap) and tests for operators the owner doesn't use.
@@ -1830,9 +1829,10 @@ at least 1 s past the cooldown's end (a median 2.90 s past it), pressed a median
 pressed before any fresh trigger, which only `ready` opens (1a77's Si at 72.50 s, a missing Heat absorb by
 Laevatain's Final Strike: her Melting Flame in the replay at 4 where her 60.46 s battle skill shows none; a8fc, a7a7,
 f4d7 one each). Under `ready` the 36 players had the button lit for seconds and pressed only right after the fresh
-trigger. Typhoeus's 7 (1d91's 56.10 s max Signs pressed 1.0 s after her cooldown among them) are her max Signs
-holding the window (round 49's kit buff `max_signs`, [test 124](#test-124)), which also opens fc63's 35.24 s and
-9c6e's 26.17 s, no cooldown between, where `ready` opens nothing. The test below isn't needed.
+trigger. Typhoeus's 7 (1d91's 56.10 s max Signs pressed 1.0 s after her cooldown among them) have no fresh Sign
+before them either; round 49 read them as her max Signs holding the window, which [test 124](#test-124) ruled out (the
+owner, 2026-12-05: only a Sign added brings her combo), so they stay unexplained (fc63's 35.24 s and 9c6e's 26.17 s,
+no cooldown between, where `ready` opens nothing too). The test below isn't needed.
 
 **Why:** a combo's trigger can come while the combo is still on cooldown:
 Arclight's cooldown is 3 s, and her own battle skill consumes
@@ -3494,19 +3494,26 @@ below, so they can't tell a full start from a gain the replay misses (other stag
 **Predictions (the engine):** two of three segments (200).
 **Reply, e.g.:** `123: three segments at the start` / `two`.
 
-### <a id="test-124"></a>124. Typhoeus at max Signs: does her combo stay lit? (ready, if you have Typhoeus; one fight; lower priority: one operator)
+### <a id="test-124"></a>124. Typhoeus at max Signs: does her combo stay available? (answered by the owner 2026-12-05: no, only a Sign added brings it; don't ask)
 
-**Why:** her combo lights when she reaches 8 Signs (the data: a Sign added at 8 makes combo_trigger_combo, a 0.2 s
-buff). Every other combo trigger keeps the combo lit 6 s. Her logs press it later than that with no Sign between:
-1d91 at 28.57 and 70.29 s, af7c 50.30 s, fc63 55.10 and 78.68 s, 9.7–14.9 s after the 8th Sign; fc63 35.24 s 7 s after
-it, with her combo off cooldown all along; 9c6e 26.17 s 15 s after it. The engine now keeps it lit while she holds
-8 Signs, until her combo spends them (round 49, a kit buff `max_signs`); the logs can't rule out a Sign event they don't
-show.
-**How:** on a dummy, with her combo off cooldown, build her Signs to 8 (Nature bursts or her shots) and watch the
-combo button light. Then stop: no more shots, no teammate Nature bursts. Count 15 seconds, watching the button.
-**Predictions:** kept while at max (the engine): still lit after 15 s, until you press it. 6 s like the others: dark
-about 6 s after it lit.
-**Reply, e.g.:** `124: lit after 15 s` / `dark after about 6 s`.
+**Answered (the owner, 2026-12-05):** "Typhoeus is the DPS for the main team I currently play, so I can say that her
+combo never comes up unless something happens that'd trigger an extra sign, even if she was already at full signs."
+How the game shows it (the owner, the same day): there is no combo button to watch; when something triggers a combo,
+an icon for each available combo shows on screen, and the single shared combo key triggers them, in the order they
+became available, one press each. So her combo's icon appears when a Sign is added at 8 (the data: arrow_energy makes
+the 0.2 s combo_trigger_combo then, at 8 too, where the count doesn't change) and stays the ordinary window; her 8
+Signs alone bring none. Round 49's kit buff `max_signs` (the window held while she keeps 8 Signs) is undone (round
+50).
+**What the logs show at the presses it left unexplained** (round 50; docs/open-problems.md "Time gates"): no Sign
+source in the 6 s before seven of them, in the log or the replay (1d91 28.57 and 70.29 s, af7c 50.30 s, fc63 35.24,
+55.10 and 78.68 s: her grounded basic chain, which adds no Sign, and no Nature burst or floating shot; 9c6e 26.17 s at
+the end of an away stretch, beside Ardelia's combo at the same ms). Five of them come 0.3–1.3 s after her grounded
+Final Strike, which opens Perlica's and Ardelia's combos. 9c6e 53.98 s has its source (her 5th shot's burst at 52.80 s)
+with the replay one Sign short (7 at the press: a several-targets fight, each shot on two targets); 9090 60.63 s
+has one only if the enemy held Nature at her 57.62 s shot; 00ae 53.47 s is inside its window, placed late. Those
+presses stay shut in the replay.
+**Why it was asked:** her logs press the combo 7–15 s after the last logged Sign at 8; the logs can't rule out a
+Sign event they don't show, nor record the screen.
 
 ## Results
 
@@ -3526,6 +3533,9 @@ about 6 s after it lit.
 - 2026-12-02 (the data, round 33): 119 the team's hits emptying a Hard 33 slug's 3 stacks give 20 SP, again after a
   burrow restores them; the stage's unshielding (at the start, and passed on at that slug's death) gives none (the
   slug's own BuffData, stageRules.ts loadNumberShieldRules).
+- 2026-12-05 (the owner): 124 Typhoeus's combo comes up only when something adds a Sign, even at full Signs (round
+  49's `max_signs` undone in round 50); combos show as on-screen icons, one per available combo, triggered by the
+  shared combo key in the order they became available.
 - 2026-11-28 (the owner): 113 (a) battles generally start with 2 SP segments (200 of 300: `sp-start` `200`, the
   default, stays; `full` is no ordinary start); some special battles change what you start with, the maximum or both.
   The stage data says which: 79cc's tower stage (eny_0124_kltdcap_tower016) "After the battle begins, operators'

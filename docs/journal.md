@@ -4,9 +4,48 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 301 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 302 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-05: Round 50 Typhoeus's Signs: max_signs undone, no Sign source before seven presses
+
+Goal: in-game test 124, answered by the owner (2026-12-05): "Typhoeus is the DPS for the main team I currently
+play, so I can say that her combo never comes up unless something happens that'd trigger an extra sign, even if she
+was already at full signs." (How combos show: no button to watch; an on-screen icon per available combo, the single
+shared combo key triggering them in the order they became available.) Undo round 49's `max_signs` and find what added
+the Sign before each press the ordinary window leaves shut.
+
+Done:
+
+- **max_signs undone** (round 49's kit buff, its triggers' buff actions, max_signs_spent, openCombo's `whileBuff`):
+  each Sign added at 8 opens the ordinary window again (arrow_energy makes the 0.2 s combo_trigger_combo then, at 8
+  too). Round 49's combo-window-press `kept` and combo-window-cooldown stay. tests/buffreplay-typhoeus.test.ts pins
+  the owner's rule on 1d91 (8.6 s open; 28.7 and 70.2 s shut). Test 124 closed in docs/in-game-tests.md.
+- **The Sign sources, from the data:** `gamedata who` on her Sign buffers: only her floating shots' Nature
+  consumption (floating_attack1/5_01_projhit, buffer_2), any Nature burst on the enemy (the talent's listener,
+  buffer_1/3) and the fight start; no teammate's file, not her grounded chain, battle-skill volley or Final Strike.
+  The export never lists her Signs (no arrow_energy key in any fixture): "the last Sign at 8" is the replay's.
+- **Per press** (her 10 shut ones now; 1 at the base): seven with **no source** in the 6 s before, in the log or the
+  replay: 1d91 28.57 and 70.29 s, af7c 50.30 s, fc63 35.24, 55.10 and 78.68 s (her grounded basic chain, 8–20 s after
+  the replay's last Sign; five 0.3–1.3 s after its Final Strike, which opens Perlica's and Ardelia's combos) and 9c6e
+  26.17 s (the enemy back after a 13 s away stretch, Ardelia's combo at the same ms, hers shut too). 9090 60.63 s: a
+  source only if the enemy held Nature at her 57.62 s plain shot (the replay's last stack went at 48.73 s). 9c6e
+  53.98 s: the source is there (her 5th shot's burst), the replay holds 7 Signs (two targets). 00ae 53.47 s: inside
+  the window from 45.77 s, placed 1.49 s late after Arcane's ultimate. No kit change for any: those presses stay shut.
+- Same-ms pairs (for the lead's order brief): 1d91 70.29 s (Ardelia, Typhoeus), fc63 35.24 s (Perlica, Typhoeus),
+  9c6e 26.17 s (Ardelia, Typhoeus): the teammate first in the log's cast order each time; the teammate's window opened
+  by Typhoeus's Final Strike (Ardelia's at 69.03 s, Perlica's refreshed at 34.30 s), hers shut in the replay.
+
+Measured (against 180812b): no log's verdicts moved, no total, bias, SP or energy line; Time gates' shut combo
+windows development 12 → 20 of 1202, hold-outs 10 of 566 (from 9), several targets 5 → 6 of 55: round 49's max_signs
+move exactly back. Smoke passed (no example moved). team-ab (32 rules seeds) Typhoeus-Arcane-Liino-Perlica −0.05%
+full energy (sd 2,106), +1.61% zero (sd 1,769), against round 49's +0.05% / −1.58%; Estella's team the same.
+
+Decisions: no `ready` for her alone (it would open five of the six grounded presses, each 0.1–4.8 s after her
+cooldown's end with a Sign at 8 inside it, but round 49 ruled it out for every other operator and the owner's answer
+reads against it); no per-press fudge. Dead end: `zmdlogs raw` tried to fetch the uncached raw detail (a 504; the
+round runs offline): friction report point 1.
 
 ## 2026-12-05: Round 50 agent B: views, records and data readers
 
@@ -366,47 +405,3 @@ Problems:
 - tests/slow/pending-costs.json names hold-out paths, and no guard covers it. This is in the friction report,
   docs/friction/2026-12-05-round-48-views-and-records.md.
 - Snapshots and the scoreboard are unchanged, and team-ab shows no team's fight changed.
-
-## 2026-12-05: Round 47: combo windows kept through the cooldown
-
-Goal (round 47, "combo windows and cooldowns" agent; open-problems "Time gates" items 4–6 and the backlog's 6a02
-entry): when each combo window opens, when each combo is ready again, against the logs.
-
-Done:
-
-- **6a02's moved ready frames are Tower 25's layers, not slow-downs.** Every move the cooldowns view called "at
-  others' stops" (134 pairs, all in Tower 25 logs) is a layer of buff_tower_025_combo_cd_down a teammate's combo
-  added (rebaseCooldowns); clock.ts's world-clock readyAt shift moved none. The view names a combo-rate buff's start
-  or end (a6fa4ea), `decisions --kind COOLDOWN` the rate's layers (2d5b10e).
-- **Kay's cooldown cut traced:** Tower 25's layers in c77c and 6271 (32–40 by then; additive 1 + 0.04n fits the
-  players' gaps, the compound and a duration cut don't), the ×0.85 gear in 8bca and aff7.
-- **Shut windows' openers:** the window trace names the kit triggers that fired (f2ef389) and `gates` a source-less
-  window's opener (b824f9a). Fixed: Camille's 13 Hunter Pursuits need no window (6636362); Kay's Nature application
-  that forms a reaction opens hers (`reactions`, 76e166d: 2495 19.10 s); Ardelia's window is judged after her Final
-  Strike's triggers (9b2cef2: 79cc, Laevatain's absorb of the Heat Infliction).
-- **A combo trigger during the cooldown opens the window** (engine assumption combo-window-cooldown, default
-  `trigger`, 9766495; in-game test 60 decided by the logs): most remaining shut presses came at or just after an
-  event the cooldown kept shut (Arcane 13 of 16, 3f78 19.17 s at the kept event's frame). A window kept from inside
-  the cooldown is replaced, not merged, by a later event: merged, Si's finisher read a count from inside her
-  cooldown (9c0b, f4d7 worse; docs/tried/2026-12-05-combo-window-cooldown-merged.diff). Measured beside the plain
-  tree: shut presses development 92 → 31 of 1202, hold-outs 60 → 23 of 566, plain unchanged; one hold-out worse by
-  its totals only, abfd mixed (plain +3, its totals' error up: an offset undone). `ready` (from the cooldown's end)
-  closes 8 more but reads two hold-outs' totals worse: kept as a reading.
-- Unused windows split by opener: Liino's Cosmovoice windows 0 of about 35 used (d774 shows the game opens one);
-  Rossi's source-less ones are her combo 3's.
-
-Smoke: the Typhoeus team's zero-energy example needed Perlica's 25.2 s combo at 26 s (where it started before; the
-same total); the unvalued Laevatain search +1.6%; the loop tests pin `shut` (a kept window crosses a round's
-boundary at another offset). Smoke missed six more tests that premerge found (batch4-skills S7, burst-applied's
-shut-window words, combo-windows' 3f78 lead, policy's Typhoeus dive, the two slow loop CLI tests): each now reads
-`shut` or checks both readings; `npx vitest related --run packages/engine/src/timeline/actions.ts` before the first
-premerge would have found them. team-ab against 735acfc, sustained DPS: estella-si-akekuri-arcane +11.62% (full
-energy) and +8.44% (zero), typhoeus-arcane-liino-perlica +4.21% and +4.05% (a trigger during a combo's cooldown
-now leaves a window to press at its end); the scenarios' 60 s timelines are unchanged.
-
-Scoreboard (docs/accuracy.md): development 87.2% plain, 2.5% mismatch, 0.9% damage (unchanged; 2ffa better);
-hold-outs 76.0% plain, 8.8% mismatch, 3.5% damage (unchanged; |matched| 1.7%); earlier pending damage 1.1% → 1.2%
-(abfd). README's table is unchanged.
-
-Open: `ready` against `trigger` (test 60's rest: 1d91's Typhoeus); Typhoeus's Sign windows the replay lacks (no Sign
-in the 6 s before four presses); Liino's and Perlica's unused windows; 9c13's 5.00 s Kay cooldown.
