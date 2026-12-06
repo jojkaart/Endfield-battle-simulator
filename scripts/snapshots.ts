@@ -53,7 +53,7 @@
 
 import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -140,8 +140,10 @@ export function codeKey(root = ROOT): { readonly key: string; readonly paths: Re
   const paths = treePaths(root, "HEAD");
   const onDisk = (p: string) => {
     const f = join(root, p);
-    if (existsSync(f)) paths.set(p, blobId(readFileSync(f)));
-    else paths.delete(p);
+    if (!existsSync(f)) paths.delete(p);
+    // A submodule's gitlink linked as a folder (at-commit.ts links data/'s, which git then reports as changed): the
+    // commit HEAD pins stays its entry (round 53: a --set variant's codeKey(vtree) read the link, EISDIR).
+    else if (!statSync(f).isDirectory()) paths.set(p, blobId(readFileSync(f)));
   };
   for (const p of git("diff", "HEAD", "--name-only", "-z").split("\0").filter((x) => x && !notCode(x))) onDisk(p);
   for (const p of git("ls-files", "--others", "--exclude-standard", "-z").split("\0").filter((x) => x && !notCode(x))) onDisk(p);
