@@ -421,3 +421,51 @@ export function valueRefs(v: ValueExpr): { stacks: string[]; buffs: string[] } {
   const refs = [...parts.map(valueRefs), ...("if" in v ? [predicateRefs(v.if)] : [])];
   return { stacks: refs.flatMap((x) => x.stacks), buffs: refs.flatMap((x) => x.buffs) };
 }
+
+/** The one count a value reads of the fight's state (valueInputOf): the enemy's Vulnerable stacks, or an own stack. */
+export type ValueInput = { readonly kind: "enemyVulnerableStacks" } | { readonly kind: "stackCount"; readonly stack: string };
+
+/**
+ * The one state count a value is a formula of (round 52, the backlog-after-round-50 point 4: Gilberta's field rate,
+ * 0.30 × (1 + 0.1 n), turned back into n by a probe), or null: it reads none, more than one, or any other state (an
+ * attribute, an event's count, a buff's layers, an infliction; its conditions only as far as they name no stack or
+ * buff). Its skill keys and numbers are the build's.
+ */
+export function valueInputOf(v: ValueExpr): ValueInput | null {
+  const found = new Map<string, ValueInput>();
+  let other = false;
+  const walk = (x: ValueExpr): void => {
+    if (typeof x === "number" || typeof x === "string" || "talent" in x || "key" in x || "targetsHit" in x) return;
+    if ("enemyVulnerableStacks" in x) return void found.set("v", { kind: "enemyVulnerableStacks" });
+    if ("stackCount" in x) return void found.set(`s:${x.stackCount}`, { kind: "stackCount", stack: x.stackCount });
+    const parts = "sum" in x ? x.sum : "product" in x ? x.product : "min" in x ? x.min : "max" in x ? x.max : "if" in x ? [x.then, ...(x.else !== undefined ? [x.else] : [])] : "floor" in x ? [x.floor] : "div" in x ? x.div : null;
+    if (parts === null) return void (other = true);
+    if ("if" in x) {
+      const r = predicateRefs(x.if);
+      if (r.stacks.length || r.buffs.length) other = true;
+    }
+    parts.forEach(walk);
+  };
+  walk(v);
+  return !other && found.size === 1 ? ([...found.values()][0] as ValueInput) : null;
+}
+
+/**
+ * The counts 0…`max` of `input` at which `v` evaluates to `value` (within `tolerance`, relative), in `c` with that count
+ * set: what a listed value says the game read (Gilberta's 0.54 from P2: 3 or 4 Vulnerable stacks). Empty: none fits, or
+ * the value needs something `c` doesn't know.
+ */
+export function decodeValue(v: ValueExpr, c: EvalContext, input: ValueInput, value: number, opts: { readonly max?: number; readonly tolerance?: number } = {}): number[] {
+  const out: number[] = [];
+  const tolerance = opts.tolerance ?? 0.005;
+  for (let n = 0; n <= (opts.max ?? 10); n++) {
+    const at: EvalContext = input.kind === "enemyVulnerableStacks" ? { ...c, enemy: { ...(c.enemy ?? ({} as EnemyStatus)), vulnerable: { ...(c.enemy?.vulnerable ?? ({} as NonNullable<EnemyStatus["vulnerable"]>)), stacks: n } } } : { ...c, stacks: { ...c.stacks, [input.stack]: n } };
+    try {
+      const x = evaluate(v, at);
+      if (Math.abs(x - value) <= tolerance * Math.max(Math.abs(value), 1e-9)) out.push(n);
+    } catch {
+      return [];
+    }
+  }
+  return out;
+}

@@ -8,7 +8,7 @@
 // replacing them: where they differ is reported (logDifferences). docs/design/data.md, "The log check's rule".
 
 import {
-  Attr, activeModifiers, corrosionModifier, effectiveKit, fightModifiers, readingOf, FPS, kitBuffModifiers, kitHitEntries, landingDamage, linkValue, parseReactionEvent, readingDoesNotApply, roundDamage, SNAPSHOT_ZONES, combustionTickZones, statusModifiers, targetEnemy,
+  Attr, activeModifiers, corrosionModifier, decodeValue, effectiveKit, evalContext, panelAt, valueInputOf, fightModifiers, readingOf, FPS, kitBuffModifiers, kitHitEntries, landingDamage, linkValue, parseReactionEvent, readingDoesNotApply, roundDamage, SNAPSHOT_ZONES, combustionTickZones, statusModifiers, targetEnemy,
   type CritMode, type DamageOptions, type DamageTarget, type EnemyData, type GameData, type KitBuff, type KitHit, type LandedHit, type LandingInputs, type LandingTarget, type Modifier, type SkillType, type TargetSituation, type Zone,
 } from "@efsim/engine";
 import { affixesAsChild } from "@efsim/data";
@@ -151,6 +151,58 @@ export interface LogDifference {
    * 0.108): cosmetic, the damage can't tell them apart (round 8: such a group carried the ratio of whatever else moved).
    */
   readonly sameTotals?: true;
+  /**
+   * "values": per kit buff of the group whose value is a formula of one state count (expr.ts valueInputOf: Gilberta's
+   * field rate of the enemy's Vulnerable stacks), the counts each side's values decode to (decodeValue): the log's
+   * against the replay's, so "the rate is right, the count is wrong" is one field (round 52, the backlog-after-round-50
+   * point 4). A side whose value fits no count is empty.
+   */
+  readonly decoded?: readonly DecodedValue[];
+}
+
+/** A kit buff's listed value decoded back into the state count its formula read (LogDifference.decoded). */
+export interface DecodedValue {
+  /** The kit buff (`owner:id`) and its modifier's zone. */
+  readonly buff: string;
+  readonly zone: string;
+  /** What the formula reads: `enemyVulnerableStacks`, or `stack <id>`. */
+  readonly input: string;
+  /** Per value on each side, the counts it fits (0…10). */
+  readonly log: readonly { readonly value: number; readonly counts: readonly number[] }[];
+  readonly replay: readonly { readonly value: number; readonly counts: readonly number[] }[];
+}
+
+/**
+ * LogDifference.decoded for one group (round 52): each kit buff's modifier whose value reads one state count, the
+ * listed and the replay's values of its zone decoded in its owner's context at the landing (build, panel; the count
+ * set). Nothing without the replay's context (a fake).
+ */
+function decodedValues(c: EngineCheck, group: ReadonlySet<string>, mine: readonly Modifier[], logged: readonly LogEffect[], frame: number): DecodedValue[] {
+  const ctx = c.replay.context?.();
+  if (!ctx) return [];
+  const out: DecodedValue[] = [];
+  for (const k of [...group].sort()) {
+    const [owner, id] = k.split(":") as [string, string];
+    const def = ctx.kits.get(owner)?.buffs.find((b) => b.id === id);
+    const build = ctx.scenario.team.find((b) => b.operator === owner);
+    if (!def || !build) continue;
+    for (const m of def.modifiers ?? []) {
+      const input = m.zone ? valueInputOf(m.value) : null;
+      if (!input || !m.zone) continue;
+      let ec: ReturnType<typeof evalContext>;
+      try {
+        ec = evalContext(c.data, build, panelAt(ctx, owner, frame), ""); // a plain key (no skill) fits nothing: decodeValue then returns []
+      } catch {
+        continue;
+      }
+      const side = (values: readonly number[]) => [...new Set(values.map((v) => +v.toFixed(6)))].map((value) => ({ value, counts: decodeValue(m.value, ec, input, value) }));
+      const log = side(logged.filter((e) => e.zone === m.zone).map((e) => e.value));
+      const replay = side(mine.filter((x) => x.zone === m.zone && `${x.kitBuff?.owner}:${x.kitBuff?.id}` === k).map((x) => x.value));
+      if (!log.length && !replay.length) continue;
+      out.push({ buff: k, zone: m.zone, input: input.kind === "stackCount" ? `stack ${input.stack}` : input.kind, log, replay });
+    }
+  }
+  return out;
 }
 
 /** What the check knows of a logged hit besides its landing: the kit hits its event can be, its cast's kind and facts, and the hit a Combustion tick keeps its attacker side from. */
@@ -799,7 +851,8 @@ export function logDifferences(c: EngineCheck, hit: LogHit, landing: LandedHit &
     };
     const [et, lt] = [totals(ei), totals(li)];
     const same = kind === "values" && [...new Set([...et.keys(), ...lt.keys()])].every((z) => Math.abs((et.get(z) ?? 0) - (lt.get(z) ?? 0)) < 1e-6);
-    out.push({ what: [...g].sort().join(" + "), kind, engine: engineOnly, log: logOnlyHere, ...(same ? { sameTotals: true as const } : {}) });
+    const decoded = kind === "values" && !same ? decodedValues(c, g, mine, logged, landing.frame) : [];
+    out.push({ what: [...g].sort().join(" + "), kind, engine: engineOnly, log: logOnlyHere, ...(same ? { sameTotals: true as const } : {}), ...(decoded.length ? { decoded } : {}) });
   }
   const loggedStagger = hit.effects.some((e) => /poise_break/.test(e.buff));
   const engineStagger = landing.inputs.options.staggered;

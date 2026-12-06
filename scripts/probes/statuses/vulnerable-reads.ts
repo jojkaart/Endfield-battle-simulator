@@ -3,7 +3,8 @@
 // Vulnerable stacks then (rate × (1 + 0.1 n) below P2, rate × (1 + 0.2 min(n + 1, 4)) from P2, rate 0.30 at level
 // 12): the log's n against the replay's at her ultimate's landing (facts.enemy.vulnerable, unexpired). Crush and
 // Breach consume all n stacks: their levels are the check's (`zmdlogs hits --kind crush|breach`, every one plain or a
-// non-level factor at round 49), not repeated here. Never a hold-out (devFixtures).
+// non-level factor at round 49), not repeated here. Never a hold-out (devFixtures). Since round 52 the check decodes a
+// differing field rate itself: `zmdlogs hits <fixture> --json`, differences[].decoded (engine expr.ts decodeValue).
 //
 //   node scripts/probes/statuses/vulnerable-reads.ts [--all] [ids…]
 //

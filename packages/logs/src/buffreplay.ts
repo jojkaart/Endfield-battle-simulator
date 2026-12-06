@@ -210,7 +210,7 @@ export interface BuffReplay {
    * the kits' own windows from the data for the engine's iconQueue): what a view asks the engine about a replayed state
    * with (timing.ts windowOpen, iconQueue: a QueueContext; the scenario carries the run's readings). Absent: no run.
    */
-  context?(): Pick<TimelineContext, "kits" | "ownWindows" | "scenario">;
+  context?(): TimelineContext;
   /**
    * The slow-downs the replay's timeline applied (frames; a reset's cut and a path's ends and jumps in them), beside the
    * stop lists the log tools build for its casts (replayedCastStops): where they differ, the lists aren't the engine's.
