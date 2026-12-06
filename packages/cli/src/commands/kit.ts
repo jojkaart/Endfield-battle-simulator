@@ -4,12 +4,9 @@
 
 import { ENERGY, FPS, priorityOf, type GameData, type KitApplication, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type TriggerAction } from "@efsim/engine";
 import { isSkillFileListed, readSkillFile } from "@efsim/data";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { devFixtures, landingFrames, operatorNamed, stackListingLine, stackListings } from "@efsim/logs";
 import { command } from "../command.ts";
 import { heldFrames } from "../gamedata.ts";
-import { ROOT } from "./shared.ts";
 
 const sec = (frames: number) => `${(frames / FPS).toFixed(2)} s`;
 const pred = (p: unknown) => (p === undefined ? "" : JSON.stringify(p));
@@ -248,7 +245,7 @@ export function kitView(data: GameData, operator: string, skill?: RegExp, levels
   const skills = kit.skills.filter((s) => !skill || skill.test(s.skillId));
   const out = [`${data.operators[id]?.name ?? id} (${id}): the compiled kit (frames at ${FPS} a second; a hit's frames are its landings' in its cast; timing from SkillData)`, "Skills:", ...skills.flatMap((s) => skillLines(data, id, s, kit, levels))];
   if (!skill) {
-    if (kit.stacks.length) out.push("Stacks (the game buff each note names; does a development log list it?):", ...stackLines(id, kit));
+    if (kit.stacks.length) out.push("Stacks (each one's game buff, StackDef.gameBuff; does a development log list it?):", ...stackLines(id, kit));
     out.push("Buffs:", ...kit.buffs.map(buffLine));
     out.push("Triggers:", ...kit.triggers.flatMap((t) => triggerLines(t, kit)));
   }
@@ -256,16 +253,12 @@ export function kitView(data: GameData, operator: string, skill?: RegExp, levels
 }
 
 /**
- * Per kit stack, the game buff its note names and whether the development logs with the operator list it (round 52,
- * the round-50-signs report point 3: "never listed: the replay's count only" for Typhoeus's Signs). The notes are the
- * kit file's (the compiled kit keeps none).
+ * Per kit stack, its game buff (StackDef.gameBuff) and whether the development logs with the operator list it (round
+ * 52, the round-50-signs report point 3: "never listed: the replay's count only" for Typhoeus's Signs; round 54: the
+ * game buff a field of the compiled stack, no longer read from the kit file's note).
  */
 function stackLines(id: string, kit: OperatorKit): string[] {
-  const file = join(ROOT, "packages/data/kits/operators", `${id}.json`);
-  const raw = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { stacks?: readonly { id: string; note?: string }[] }) : {};
-  const notes = new Map((raw.stacks ?? []).map((s) => [s.id, s.note]));
-  const stacks = kit.stacks.map((s) => ({ id: s.id, label: s.label, max: s.max, ...(notes.get(s.id) !== undefined ? { note: notes.get(s.id) as string } : {}) }));
-  return stackListings(stacks, devFixtures({ withAllOperators: [id] }).map((d) => d.fx)).map(stackListingLine);
+  return stackListings(kit.stacks, devFixtures({ withAllOperators: [id] }).map((d) => d.fx)).map(stackListingLine);
 }
 
 /** A kit buff on one line: its target, duration, the game buff it is logged as, its ticks, whether it ends with its cast, whether it blocks its owner's energy gain. */

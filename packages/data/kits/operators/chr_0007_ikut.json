@@ -14,7 +14,8 @@
       "id": "wildland_count",
       "label": "Wildland Trekker: extra attacks counted",
       "max": 3,
-      "note": "buff_chr_0007_ikut_normal_skill_extra_count (stackingType 3, maxStackCnt 3, lifeType 1), one layer per extra attack while talent_1 > 0 (normal_skill frame 136). Its duration is a literal 10 s, but lifeType 1: interim, the layers never expire (batch-3 B4, in-game test 65 (a)). At `count` layers (3; P5: 2) its buffEvent 6 handler grants the team buff and finishes all layers (buff wildland_trekker on the extra hit, triggers wildland_reset / wildland_reset_p5)."
+      "note": "buff_chr_0007_ikut_normal_skill_extra_count (stackingType 3, maxStackCnt 3, lifeType 1), one layer per extra attack while talent_1 > 0 (normal_skill frame 136). Its duration is a literal 10 s, but lifeType 1: interim, the layers never expire (batch-3 B4, in-game test 65 (a)). At `count` layers (3; P5: 2) its buffEvent 6 handler grants the team buff and finishes all layers (buff wildland_trekker on the extra hit, triggers wildland_reset / wildland_reset_p5).",
+      "gameBuff": "buff_chr_0007_ikut_normal_skill_extra_count"
     }
   ],
   "buffs": [

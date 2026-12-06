@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { compileSkill, loadGameData, matchSkill } from "@efsim/data";
+import { compileSkill, loadGameData, matchSkill, rawKitFile } from "@efsim/data";
 import { canonicalJson as canonical } from "@efsim/cli";
 import { Snapshot, UPDATE_HINT, UPDATING } from "./snapshot.ts";
 
@@ -61,6 +61,42 @@ describe("a kit's explicit teamEnergy against the data's detached part (kitMatch
   it("flags a kit that keeps a detached part on the cast, which then says why in its dataOverride.teamEnergy (Xaihi's crystal tick, Camille's projectile: the suite's kit check fails an unmarked one)", () => {
     for (const [id, frame] of [["chr_0011_seraph_normal_skill", 37], ["chr_0033_camille_normal_skill", 12]] as const) {
       expect(te(id, [{ frame, ratio: 1 }])).toEqual([`${id} teamEnergy: kit 1@${frame}, data 1@${frame} detached`]);
+      // The why, from the kit file as written (rawKitFile: the compiled kit keeps no dataOverride; round 54).
+      const owner = id.replace(/_normal_skill$/, "");
+      const skills = rawKitFile(owner).raw["skills"] as readonly { skillId: string; dataOverride?: { teamEnergy?: string } }[];
+      expect(skills.find((s) => s.skillId === id)?.dataOverride?.teamEnergy).toMatch(/\w/);
+    }
+  });
+});
+
+// rawKitFile (round 54, the round-52-views-records report point 2): a kit file as written, by operator, variant or
+// equipment id; and StackDef.gameBuff, the stack's game buff as data, where its note names one.
+describe("the kit files as written, and a stack's game buff", () => {
+  it("reads an operator's, a variant's and an equipment kit's file, notes kept, and refuses an unknown id", () => {
+    const typh = rawKitFile("chr_0034_typhoea");
+    expect(typh.file).toBe("operators/chr_0034_typhoea.json");
+    expect((typh.raw["stacks"] as readonly { note?: string }[])[0]?.note).toMatch(/buff_chr_0034_typhoea_normal_skill_arrow_energy/);
+    expect(rawKitFile("wpn_funnel_0019").file).toBe("equipment/wpn_funnel_0019.json");
+    expect(() => rawKitFile("chr_9999_nobody")).toThrow(/no kit file/);
+    for (const op of Object.keys(data.kits.operators)) expect(rawKitFile(op).raw["operator"]).toBe(op);
+  });
+  it("gives every stack whose note names a game buff that buff as its gameBuff (no view parses notes)", () => {
+    // An equipment kit made from another's file (weaponVariants: wpn_sword_0021_ink) has no file of its own.
+    const hasFile = (id: string) => {
+      try {
+        return Boolean(rawKitFile(id));
+      } catch {
+        return false;
+      }
+    };
+    for (const id of [...Object.keys(data.kits.operators), ...Object.keys(data.kits.equipment).filter(hasFile)]) {
+      const stacks = (rawKitFile(id).raw["stacks"] ?? []) as readonly { id: string; note?: string; gameBuff?: string }[];
+      for (const s of stacks) {
+        const named = /\bbuff_[a-z0-9_]+/.exec(s.note ?? "")?.[0];
+        if (named) expect(s.gameBuff, `${id} stack ${s.id}: its note names ${named}`).toBeDefined();
+      }
+      const compiled = data.kits.operators[id]?.stacks ?? data.kits.equipment[id]?.stacks ?? [];
+      for (const s of stacks) expect(compiled.find((c) => c.id === s.id)?.gameBuff).toBe(s.gameBuff);
     }
   });
 });

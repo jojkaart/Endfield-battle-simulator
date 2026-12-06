@@ -36,17 +36,17 @@ describe("zmdlogs events", () => {
     expect(text).toMatch(/^ {2}synt {2}listed on 1 of 8 hits, 9\.20–9\.20 s: buff_ult_layers$/m);
   });
 
-  it("says per kit stack whether a log lists the game buff its note names (efsim kit; round 52, the round-50-signs report point 3)", () => {
+  it("says per kit stack whether a log lists its game buff (efsim kit; round 52, the round-50-signs report point 3; round 54: StackDef.gameBuff)", () => {
     const stacks = [
-      { id: "layers", label: "Layers", max: 3, note: "buff_ult_layers maxStackCnt 3; reset by buff_other." },
-      { id: "signs", label: "Signs", max: 8, note: "buff_signs maxStackCnt 8." },
-      { id: "index", label: "Index", max: 5, note: "EntityBB_index." },
+      { id: "layers", label: "Layers", max: 3, gameBuff: "buff_ult_layers" },
+      { id: "signs", label: "Signs", max: 8, gameBuff: "buff_signs" },
+      { id: "index", label: "Index", max: 5 },
     ];
     const lines = stackListings(stacks, [fx, syntheticFixture([shot(1000)], [plainBuild(OP)], { enemy: "e", level: 1 })]).map(stackListingLine);
     expect(lines).toEqual([
       '  layers "Layers" max 3: buff_ult_layers listed in 1 of 2 logs with the operator',
       '  signs "Signs" max 8: buff_signs never listed (2 logs with the operator): the replay\'s count only',
-      '  index "Index" max 5: no game buff named in its note: the replay\'s count only',
+      '  index "Index" max 5: no game buff (its gameBuff): the replay\'s count only',
     ]);
     // The real kit: the export never lists Typhoeus's Signs.
     expect(kitView(data, "Typhoeus")).toMatch(/^ {2}signs "Signs" max 8: buff_chr_0034_typhoea_normal_skill_arrow_energy never listed \(\d+ logs with the operator\): the replay's count only$/m);

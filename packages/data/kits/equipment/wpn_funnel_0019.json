@@ -12,7 +12,8 @@
       "id": "wpn_funnel_0019.windform",
       "label": "Windform",
       "max": 4,
-      "note": "buff_wpn_funnel_0019_burstup_layer layers."
+      "note": "buff_wpn_funnel_0019_burstup_layer layers.",
+      "gameBuff": "buff_wpn_funnel_0019_burstup_layer"
     }
   ],
   "buffs": [

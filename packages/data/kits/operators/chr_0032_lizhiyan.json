@@ -35,7 +35,8 @@
       "id": "cluster_strikes",
       "label": "Cluster Strikes",
       "max": 2,
-      "note": "buff_chr_0032_lizhiyan_ultimate_skill_layer: strikes inside the current array; reset when an array starts and when Gloompurge Arcana ends."
+      "note": "buff_chr_0032_lizhiyan_ultimate_skill_layer: strikes inside the current array; reset when an array starts and when Gloompurge Arcana ends.",
+      "gameBuff": "buff_chr_0032_lizhiyan_ultimate_skill_layer"
     }
   ],
   "statusTweaks": [

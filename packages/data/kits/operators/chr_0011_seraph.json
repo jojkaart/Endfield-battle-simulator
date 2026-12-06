@@ -13,7 +13,8 @@
       "id": "crystal_heals",
       "label": "Auxiliary Crystal: HP treatments used (of 2)",
       "max": 2,
-      "note": "buff_chr_0011_seraph_combo_count on the crystal (stackingType 3, max 2, 10 s): whether a layer expires before the second treatment is U2 / B4 (in-game test 70); interim: it doesn't. Reset when a new crystal comes out (crystal_out)."
+      "note": "buff_chr_0011_seraph_combo_count on the crystal (stackingType 3, max 2, 10 s): whether a layer expires before the second treatment is U2 / B4 (in-game test 70); interim: it doesn't. Reset when a new crystal comes out (crystal_out).",
+      "gameBuff": "buff_chr_0011_seraph_combo_count"
     }
   ],
   "buffs": [

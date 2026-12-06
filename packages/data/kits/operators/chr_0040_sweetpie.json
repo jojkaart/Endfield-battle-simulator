@@ -14,7 +14,8 @@
       "visible": { "why": "the HUD shows her Weapons" },
       "max": 3,
       "initial": 3,
-      "note": "buff_chr_0040_sweetpie_weapon_count (stackingType 3, maxStackCnt 3): three at the fight's start (passive_default's buffs), one used by each combo hit (combo_skill_projhit: FinishBuffAdvanced 1 layer, then the weapon thrown 8–12 m away), +1 per salvage. The combo needs one (\"While Kay has ≥ 1 Weapon\")."
+      "note": "buff_chr_0040_sweetpie_weapon_count (stackingType 3, maxStackCnt 3): three at the fight's start (passive_default's buffs), one used by each combo hit (combo_skill_projhit: FinishBuffAdvanced 1 layer, then the weapon thrown 8–12 m away), +1 per salvage. The combo needs one (\"While Kay has ≥ 1 Weapon\").",
+      "gameBuff": "buff_chr_0040_sweetpie_weapon_count"
     },
     {
       "id": "naives",
@@ -22,7 +23,8 @@
       "visible": { "why": "the HUD shows her Hot Edgy Naives" },
       "max": 3,
       "initial": { "if": { "potentialAtLeast": 1 }, "then": 1, "else": 0 },
-      "note": "buff_chr_0040_sweetpie_weapon_recycle_buff (stackingType 3, maxStackCnt 3): +1 per salvage; the battle skill's bash reads it (SaveBuffStackNumAdvanced at frame 48) and ends it all (FinishBuffAdvanced finishAll). P1 (Wildness Ignited): 1 at the fight's start (buff_chr_0040_sweetpie_start_fight_buff)."
+      "note": "buff_chr_0040_sweetpie_weapon_recycle_buff (stackingType 3, maxStackCnt 3): +1 per salvage; the battle skill's bash reads it (SaveBuffStackNumAdvanced at frame 48) and ends it all (FinishBuffAdvanced finishAll). P1 (Wildness Ignited): 1 at the fight's start (buff_chr_0040_sweetpie_start_fight_buff).",
+      "gameBuff": "buff_chr_0040_sweetpie_weapon_recycle_buff"
     }
   ],
   "assumptions": [
