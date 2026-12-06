@@ -476,13 +476,19 @@ export const TAIL_CUT_ROUNDS = 16;
 const NO_ENEMY_NEEDED = false as boolean;
 
 /**
- * Whether a tail no enemy was there for (tailCuts' no-enemy cut) whiffs instead of ending the cast (round 55): its
- * landings from its first one find no target (ReplayedCast.whiffs, replayCast whiffFrom) and the cast plays on, so what
- * its kit does at them without a target happens (1a77's 60.46 s battle skill: its empowered extra hit at frame 104,
- * whose FinishBuffAction used Melting Flame up with no enemy there; ended, the replay kept 4 Melting Flame for 25 s and
- * missed the 82.04 s Scorching Heart). Off: the cast ends the frame before the tail (round 32).
+ * Which tails whiff instead of ending the cast (round 55, the round-53-laevatain report point 1): their landings from
+ * the first one find no target (ReplayedCast.whiffs, replayCast whiffFrom) and the cast plays on, so what its kit does
+ * at them without a target happens. `cast-bound`: a tail none of whose landings a cut would have stopped had the enemy
+ * there (a logged hit of anyone within TAIL_NEAR_MS after it): a landing launched before the cut, or detached, goes on
+ * whatever the cast does, so its absence from the log is a whiff (the enemy out of its reach), and a cast-bound one with
+ * no enemy there says nothing of a cut either; only a cast-bound landing the enemy was there for shows the cast ended.
+ * 1a77's 60.46 s Laevatain battle skill: three of its Magma Fragment's ten ticks logged, Si's hit at 61.98 s, then no
+ * one's until 65.49 s; its empowered extra hit (frame 104) found no enemy, but its FinishBuffAction used Melting Flame
+ * up (the 82.04 s Scorching Heart restart); ended at its last logged tick, the replay kept 4 Melting Flame for 25 s.
+ * `no-enemy`: only the tails no enemy was there for at their first landing (tailCuts' no-enemy cut). `none`: every
+ * tail ends its cast (until round 55; the no-enemy one the frame before its first landing, round 32).
  */
-const NO_ENEMY_WHIFF = true as boolean;
+const TAIL_WHIFF = "cast-bound" as "none" | "no-enemy" | "cast-bound";
 
 /**
  * A cast with an unlogged tail that tailCuts kept whole, and the guard that kept it (round 18, the replay-only report
@@ -567,9 +573,10 @@ export type TailGuard = (typeof TAIL_GUARDS)[number];
  * last logged landing, at that landing's frame (ReplayCastOptions.endsAt). pending/zmdlogs-0c14fb3ce77d.json: Rossi's battle skill at
  * 35.40 s, its two charge hits logged, then neither her Lift at frame 35 nor the wolves and their bleed.
  */
-export function tailCuts(run: ReplayRun, fx: LogFixture, placement: Placement, reading: string, kept?: TailKept[], needed?: ReadonlyMap<ReplayedCast, NeededLoss>, noEnemyCuts?: Set<ReplayedCast>): Map<ReplayedCast, number> {
+export function tailCuts(run: ReplayRun, fx: LogFixture, placement: Placement, reading: string, kept?: TailKept[], needed?: ReadonlyMap<ReplayedCast, NeededLoss>, noEnemyCuts?: Set<ReplayedCast>, whiffCuts?: Set<ReplayedCast>): Map<ReplayedCast, number> {
   const out = new Map<ReplayedCast, number>();
   if (reading !== "cut" && reading !== "cut-all") return out;
+  const hitDefs = new Map([...run.ctx.kits.values()].flatMap((k) => kitHitEntries(k).map((e) => [`${k.operator}|${e.skillId}|${e.hit.id}`, e.hit] as const)));
   const kinds: ReadonlySet<SkillType> = new Set<SkillType>(reading === "cut-all" ? ["basic", "battle", "combo", "ultimate"] : ["battle", "combo", "ultimate"]);
   const heldBy = new Map(run.made.flatMap((m) => m.c.landings.map((l) => [l.ref, m.c] as const)));
   const away = awayWindows(fx);
@@ -608,8 +615,17 @@ export function tailCuts(run: ReplayRun, fx: LogFixture, placement: Placement, r
     // Kay's battle skill at 22.53 s, its leap hit logged, its salvages at frames 3 / 9 / 15 listed (22.62, 22.83,
     // 23.13 s), no logged hit 23.19–28.04 s; its bash at frame 48 kept its Hot Edgy Naives: the 30.02 s bash's value
     // and Combustion need all three; until round 32 the tail was kept whole, TAILKEPT `no-enemy`, and its bash took them).
-    const noEnemy = !fx.hits.some((h) => h.t >= from && h.t <= from + TAIL_NEAR_MS);
-    const cutAt = noEnemy ? Math.max(lastLogged, first.frame - 1) : lastLogged;
+    const there = (f: number) => fx.hits.some((h) => h.t >= ms(f) && h.t <= ms(f) + TAIL_NEAR_MS);
+    const noEnemy = !there(first.frame);
+    // A tail landing a cut at its last logged landing wouldn't have stopped (TAIL_WHIFF `cast-bound`): detached, or
+    // launched by then (schedule.ts castBound, from the kit: KitHit.detached, KitHit.launch on the cast's start).
+    const castFrame = run.st.casts[m.index]?.frame ?? frameOf(c.start);
+    const goesOn = (x: LandedHit) => {
+      const k = hitDefs.get(`${x.operator}|${x.skillId}|${x.hitId}`);
+      return k !== undefined && (k.detached === true || (k.launch !== undefined && castFrame + k.launch <= lastLogged));
+    };
+    const whiff = TAIL_WHIFF === "cast-bound" ? !tail.some((x) => !goesOn(x) && there(x.frame)) : TAIL_WHIFF === "no-enemy" && noEnemy;
+    const cutAt = noEnemy || whiff ? Math.max(lastLogged, first.frame - 1) : lastLogged;
     const end = (tail.at(-1) as LandedHit).frame + 1;
     const atTail = (f: number) => tail.some((h) => f >= h.frame && f <= h.frame + TAIL_EFFECT_FRAMES);
     const after = (h: LogHit) => Math.round((h.t - ms(lastLogged)) * 10) / 10;
@@ -684,6 +700,7 @@ export function tailCuts(run: ReplayRun, fx: LogFixture, placement: Placement, r
       continue;
     }
     if (noEnemy) noEnemyCuts?.add(c);
+    if (whiff) whiffCuts?.add(c);
     out.set(c, cutAt);
   }
   return out;
@@ -757,10 +774,11 @@ export function cutTails(first: ReplayRun, casts: readonly ReplayedCast[], rerun
   const needed = new Map<ReplayedCast, NeededLoss>();
   for (let round = 0; round < TAIL_CUT_ROUNDS; round++) {
     const noEnemy = new Set<ReplayedCast>();
-    const next = [...tailCuts(main, fx, placement, reading, undefined, needed, noEnemy)].sort((a, b) => a[1] - b[1])[0];
+    const whiffs = new Set<ReplayedCast>();
+    const next = [...tailCuts(main, fx, placement, reading, undefined, needed, noEnemy, whiffs)].sort((a, b) => a[1] - b[1])[0];
     if (!next) break;
     const [cast, frame] = next;
-    const cut = { ...cast, cutAt: frame, ...(NO_ENEMY_WHIFF && noEnemy.has(cast) ? { whiffs: true as const } : {}) };
+    const cut = { ...cast, cutAt: frame, ...(whiffs.has(cast) ? { whiffs: true as const } : {}) };
     const tried = list.map((c) => (c === cast ? cut : c));
     const run = rerun(tried);
     const shown = loggedShownLandings(run, fx, tried);

@@ -102,6 +102,19 @@ describe("the replay's decisions", () => {
     }
   });
 
+  // Round 55 (the round-53-laevatain report point 1): 1a77's 60.46 s empowered battle skill, three of its fragment's ten
+  // ticks logged, Si's hit at 61.98 s, no one's then until 65.49 s. The unlogged ticks are detached (a cut wouldn't stop
+  // them) and its extra hit found no enemy, so the tail whiffs (replayrun.ts TAIL_WHIFF `cast-bound`) and the cast plays
+  // on: its FinishBuffAction at the extra hit uses Melting Flame up, as the 82.04 s Scorching Heart restart shows.
+  it("1a77's 60.46 s Laevatain battle skill: its tail whiffs, the cast's use-up of Melting Flame stays (round 55)", () => {
+    const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-1a774d7df06b.json"));
+    const { replay } = logBuffReplay(data, fx, undefined, { trace: ["stack:chr_0016_laevat:melting_flame"] });
+    const cut = replay.tailCuts.find((x) => x.cast.operator === "chr_0016_laevat" && Math.abs(x.cast.start - 60460) < 100);
+    expect(cut?.cast.whiffs).toBe(true);
+    const used = replay.stackTraces.find((x) => x.frame > 60.5 * 30 && x.frame < 64 * 30 && x.to === 0);
+    expect(used?.from).toBe(4);
+  });
+
   it("pathWords names a dropped jump's path (the other jumps, dropped, kept or unreached)", () => {
     expect(pathWords(undefined)).toBe("");
     expect(pathWords([])).toBe("; the cast's path: no other planned jump");
