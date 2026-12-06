@@ -651,7 +651,8 @@ export function startsNow(ctx: TimelineContext, state: TimelineState, action: Ro
     const skill = ctx.kits.get(action.operator)?.skills.find((x) => x.skillId === action.skill);
     if (skill && needsWindow(ctx, action.operator, skill) && !windowOpen(advance(ctx, state, state.frame), action.operator, windowKey(ctx, action.operator, action.skill), state.frame)) return false;
   }
-  const r = startFrom(ctx, state, action);
+  // Whether it starts at the state's own frame: a start moved past it is "later", wherever it would end (startFrom's limit).
+  const r = startFrom(ctx, state, action, state.frame);
   return "frame" in r && r.frame === state.frame;
 }
 
