@@ -67,23 +67,6 @@ export function buttonShows(ctx: TimelineContext, state: TimelineState, operator
  * while she hunts, over Heartstake Thorn, which has none), then kit order.
  */
 export function buttonSkill(ctx: TimelineContext, state: TimelineState, operator: string, button: SkillButton, frame: number): string | null {
-  // With a memoised context (advance's memo: states are never changed in place), once per state, operator, button and
-  // frame: the rule driver reads the buttons from its cues and its presses many times a state (round 55).
-  if (!ctx.advanceMemo) return buttonSkillOf(ctx, state, operator, button, frame);
-  let byState = buttonMemo.get(ctx);
-  if (!byState) buttonMemo.set(ctx, (byState = new WeakMap()));
-  let known = byState.get(state);
-  if (!known) byState.set(state, (known = new Map()));
-  const key = `${operator}\u0000${button}\u0000${frame}`;
-  let r = known.get(key);
-  if (r === undefined) known.set(key, (r = buttonSkillOf(ctx, state, operator, button, frame)));
-  return r;
-}
-
-/** buttonSkill's answers per memoised context and state. */
-const buttonMemo = new WeakMap<TimelineContext, WeakMap<TimelineState, Map<string, string | null>>>();
-
-function buttonSkillOf(ctx: TimelineContext, state: TimelineState, operator: string, button: SkillButton, frame: number): string | null {
   const shows = buttonShows(ctx, state, operator, button, frame);
   if (shows.length <= 1) return shows[0] ?? null;
   const own = ownWindowSkills(ctx, operator);
