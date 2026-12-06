@@ -510,6 +510,26 @@ export interface ReplayProbe {
    * A record only: the replay's decisions are the same. Absent: none recorded.
    */
   readonly refusals?: readonly string[];
+  /**
+   * Operators' kit buffs (`owner:id`) run with another duration in seconds (KitBuff.duration) in the replay, the
+   * placement as always (round 54, the round-53-laevatain report point 4: `zmdlogs gating --long` runs a gating buff
+   * long, so no early end of the kit's drops a later hold from its trace; a scratch kit edit and a dataOverride
+   * before). A probe's replay only. Absent: the kits' own.
+   */
+  readonly buffSeconds?: Readonly<Record<string, number>>;
+}
+
+/** The game data with these operators' kit buffs (`owner:id`) lasting these seconds (ReplayProbe.buffSeconds). */
+function withBuffSeconds(data: GameData, seconds: Readonly<Record<string, number>>): GameData {
+  const operators = { ...data.kits.operators };
+  for (const [spec, s] of Object.entries(seconds)) {
+    const i = spec.lastIndexOf(":");
+    const owner = spec.slice(0, i);
+    const kit = operators[owner];
+    if (i <= 0 || !kit?.buffs.some((b) => b.id === spec.slice(i + 1))) throw new Error(`ReplayProbe.buffSeconds ${spec}: no such operator kit buff (owner:id)`);
+    operators[owner] = { ...kit, buffs: kit.buffs.map((b) => (b.id === spec.slice(i + 1) ? { ...b, duration: s } : b)) };
+  }
+  return { ...data, kits: { ...data.kits, operators } };
 }
 
 /**
@@ -585,6 +605,7 @@ export function lostTargets(st: TimelineState, frame: number, losses: readonly T
 
 export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placement, opts: ReplayOptions = {}): BuffReplay {
   data = fixtureData(data, fx);
+  if (opts.probe?.buffSeconds) data = withBuffSeconds(data, opts.probe.buffSeconds);
   const listed = listedWithValues(fx);
   const kits = fx.team.flatMap((b) => {
     const k = effectiveKit(data, b);
