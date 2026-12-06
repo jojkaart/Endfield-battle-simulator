@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { outFoldersDiff, scriptCopyPath, scriptSideText, SCRIPT_MASKS } from "../scripts/cli-ab.ts";
-import { HOLDS_KEY, hitsZonesDiff, outputDiff, placementDiff, placementLogs, placementOutputsDiff, recordsVersion, RUN_TIME_PATTERNS, sideText, withIgnored, withRoot } from "../scripts/cli-ab.ts";
+import { HOLDS_KEY, hitsZonesDiff, outputDiff, placementDiff, placementLogs, placementOutputsDiff, recordsVersion, RUN_TIME_PATTERNS, sideText, testsNamingLogs, withIgnored, withRoot } from "../scripts/cli-ab.ts";
 
 // Round 40 (the round-36-agent-a report point 1): a refusal compared, a view's own run time ignored.
 describe("cli-ab --allow-fail and --ignore-times", () => {
@@ -86,6 +86,12 @@ describe("cli-ab --placement (round 17, the Zhuang Fangyi and Liino report point
     expect(out).toContain("     1  gone ← anchor");
     expect(out.some((l) => /^ {2}Zhuang Fangyi +3 casts +1 hits$/.test(l))).toBe(true);
     expect(placementDiff(was, was)).toEqual(["the placement of every log (2) is the same"]);
+    // Round 52 (the round-49-held-back report point 3): the tests naming a moved log, with the command to run them.
+    const tests = (logs: readonly string[]) => testsNamingLogs(logs, [{ path: "tests/a.test.ts", text: `devFixtures({ ids: ["ab12"] })` }, { path: "tests/slow/b.test.ts", text: "zmdlogs-ab12" }, { path: "tests/c.test.ts", text: `devFixtures({ ids: ["cd34"] }); 0xab12ff` }]);
+    const withTests = placementDiff(was, now, { summary: true, tests });
+    expect(withTests.slice(-3)).toEqual([expect.stringMatching(/^Tests naming these logs \(2: .*run them before premerge\):$/), "  run: npx vitest run tests/a.test.ts", "  and (the logs suite): npx vitest run --config vitest.logs.config.ts tests/slow/b.test.ts"]);
+    expect(placementDiff(was, now, { summary: true, tests: () => [] }).at(-1)).toBe("Tests naming these logs: none");
+    expect(testsNamingLogs(["zmdlogs-9a8097fcf351"], [{ path: "tests/x.test.ts", text: "fixtures/pending/zmdlogs-9a8097fcf351.json" }, { path: "tests/y.test.ts", text: "'9a80'" }, { path: "tests/z.test.ts", text: "9a80" }])).toEqual(["tests/x.test.ts", "tests/y.test.ts"]);
   });
 
   // Round 18 (round 17's own report point 2): placement-lines prints records (views.ts castsRecords), compared by their

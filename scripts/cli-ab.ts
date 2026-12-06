@@ -32,7 +32,11 @@
 //                                                     tree's ← the ref's): a join-rule refactor's check in one run
 //                                                     (round 44, the round-42-structure report point 1: a reorder
 //                                                     credited every combo join to the cooling rule, the summary
-//                                                     "the same")
+//                                                     "the same"); after the counts, the test files naming a moved log
+//                                                     (testsNamingLogs: its id, or its four-digit id quoted) with the
+//                                                     command to run them (round 52, the round-49-held-back report
+//                                                     point 3: a placement rule moved a test's pinned buff instance in
+//                                                     9a80, whose verdicts stayed, and only premerge found it)
 //   node scripts/cli-ab.ts <ref> --hits-zones <fixture> [--assume <id>=<r>]
 //                                                     `zmdlogs hits <fixture> --json` on both sides, paired by hit:
 //                                                     for each hit whose verdict class or primary reading moved, its
@@ -77,6 +81,7 @@ import { fileURLToPath } from "node:url";
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { CASTS_RECORD_ADDED, HOLDS_KEY, outputDiff } from "@efsim/logs";
 import { atCommit, outputInTree, removeAtCommit, treeDataLine } from "./at-commit.ts";
+import { runCommands } from "./test-inputs.ts";
 import { printHelp } from "./usage.ts";
 
 // The line diff and the holds view's keys live in packages/logs (outputdiff.ts) since round 30, where `zmdlogs holds
@@ -287,7 +292,7 @@ export function recordsAsView(records: readonly PlacementRecord[]): string {
  * placementDiff over two placement-lines outputs: by the records' fields where both are records (the built lines,
  * printed as the view's text), else by the text (a side before castsRecords: the records side as the view prints it).
  */
-export function placementOutputsDiff(was: string, now: string, opts: { readonly summary?: boolean; readonly operator?: string; readonly joins?: boolean } = {}): string[] {
+export function placementOutputsDiff(was: string, now: string, opts: PlacementOpts = {}): string[] {
   const [a, b] = [parseRecords(was), parseRecords(now)];
   // A side before castsRecords has no join fields: the text pairing compares no join (a view's late-join note isn't one).
   if (!a || !b) return placementDiff(a ? recordsAsView(a) : was, b ? recordsAsView(b) : now, { ...opts, joins: false });
@@ -323,8 +328,9 @@ const hitJoin = (line: string | undefined) => (line ? (/ {2}\[joined: ([^\]]*)\]
  * cli-ab --placement's report: per log the placement lines that differ (outputDiff by PLACEMENT_KEY), then the counts
  * per log, per rule of a CAST that differs (this tree's ← the ref's, "new"/"gone" for an unpaired one) and per operator.
  */
-export function placementDiff(was: string, now: string, opts: { readonly summary?: boolean; readonly operator?: string; readonly joins?: boolean } = {}): string[] {
+export function placementDiff(was: string, now: string, opts: PlacementOpts = {}): string[] {
   const [a, b] = [placementLogs(was), placementLogs(now)];
+  const moved: string[] = [];
   const key = new RegExp(PLACEMENT_KEY);
   const perLog: string[] = [];
   const detail: string[] = [];
@@ -337,6 +343,7 @@ export function placementDiff(was: string, now: string, opts: { readonly summary
     const before = a.get(id);
     if (before === undefined) {
       perLog.push(`  ${id.slice(8, 12)}  only in this tree`);
+      moved.push(id);
       continue;
     }
     if (before === text) continue;
@@ -379,10 +386,15 @@ export function placementDiff(was: string, now: string, opts: { readonly summary
       op((c.now ?? c.was)?.operator ?? "?").casts++;
     }
     perLog.push(`  ${id.slice(8, 12)}  ${paired.length} cast(s), ${hits} HIT line(s) differ`);
+    moved.push(id);
     detail.push(`${id}:`, ...lines);
   }
   for (const id of a.keys()) if (!b.has(id)) perLog.push(`  ${id.slice(8, 12)}  only at the ref`);
   if (!perLog.length) return [`the placement of every log (${b.size}) is the same`];
+  // Round 52 (the round-49-held-back report point 3): a placement change can move a test's pinned instance in a log
+  // whose verdicts stay, which neither test-inputs --related nor snapshots:update names; the tests naming the logs do.
+  const reading = opts.tests ? opts.tests(moved) : [];
+  const testLines = opts.tests ? (reading.length ? [`Tests naming these logs (${reading.length}: a placement change can move what one pins in a log whose verdicts stay, round 49's 9a80; run them before premerge):`, ...runCommands(reading).map((l) => `  ${l}`)] : ["Tests naming these logs: none"]) : [];
   const sorted = (m: Map<string, number>) => [...m].sort((x, y) => y[1] - x[1]);
   return [
     `Logs whose placement differs (${perLog.length} of ${b.size}):`,
@@ -392,8 +404,34 @@ export function placementDiff(was: string, now: string, opts: { readonly summary
     ...(joins.size ? ["By join (a HIT whose join's rule or window differs, --joins: this tree's ← the ref's; `-`: no rule, stage 4's delayed or reach):", ...sorted(joins).map(([k, n]) => `  ${String(n).padStart(4)}  ${k}`)] : []),
     "By operator (casts and HIT lines that differ):",
     ...[...ops].sort((x, y) => y[1].casts + y[1].hits - (x[1].casts + x[1].hits)).map(([name, c]) => `  ${name.padEnd(16)} ${String(c.casts).padStart(4)} casts ${String(c.hits).padStart(5)} hits`),
+    ...testLines,
     ...(opts.summary ? [] : ["", ...detail]),
   ];
+}
+
+/** placementDiff's options: --summary, --operator, --joins, and the tests naming a moved log (main passes testsNamingLogs). */
+export interface PlacementOpts {
+  readonly summary?: boolean;
+  readonly operator?: string;
+  readonly joins?: boolean;
+  readonly tests?: (logs: readonly string[]) => readonly string[];
+}
+
+/**
+ * The test files that name a log (`zmdlogs-<12 hex>` or its id): the whole id, or its first four hex digits as a quoted
+ * fixture id (`devFixtures({ ids: ["9a80"] })`, `"9a80…"`), never a bare hex run inside other text.
+ */
+export function testsNamingLogs(logs: readonly string[], files: readonly { readonly path: string; readonly text: string }[]): string[] {
+  const ids = [...new Set(logs.map((l) => /(?:^|zmdlogs-)([0-9a-f]{4,12})(?![0-9a-f])/.exec(l)?.[1]).filter((x): x is string => !!x))];
+  if (!ids.length) return [];
+  const pats = ids.map((id) => new RegExp(`${id.length === 12 ? id : "(?!)"}|["'\`]${id.slice(0, 4)}[0-9a-f]*["'\`]|zmdlogs-${id.slice(0, 4)}`));
+  return files.filter((f) => pats.some((p) => p.test(f.text))).map((f) => f.path).sort();
+}
+
+/** This checkout's test files (both suites) with their text, for testsNamingLogs. */
+function testFiles(): { readonly path: string; readonly text: string }[] {
+  const listed = spawnSync("git", ["ls-files", "tests"], { cwd: ROOT, encoding: "utf8" }).stdout ?? "";
+  return listed.split("\n").filter((f) => f.endsWith(".test.ts")).map((path) => ({ path, text: readFileSync(join(ROOT, path), "utf8") }));
 }
 
 /**
@@ -539,7 +577,7 @@ function main(argv: string[]): number {
     const joins = own.includes("--joins");
     process.stdout.write(`cli-ab --placement: zmdlogs casts --choices for ${ids.length ? ids.join(", ") : "every development log"}: ${ref} (${short.stdout.trim()}, -) against this tree (+), lines paired by a HIT's logged hit and a CAST's start and operator (~)${fields ? `, compared by their records' fields (a cast's skill, kind, key and rule; a hit's cast and slot${joins ? "; a hit's join, its rule and window; a cast's join rules that refused it" : ""})` : ", compared by their text (a side's code is older than castsRecords)"}\n`);
     const operator = opt("--operator");
-    for (const l of placementOutputsDiff(was, now.stdout, { summary: own.includes("--summary"), joins, ...(operator !== undefined ? { operator } : {}) })) process.stdout.write(l + "\n");
+    for (const l of placementOutputsDiff(was, now.stdout, { summary: own.includes("--summary"), joins, ...(operator !== undefined ? { operator } : {}), tests: (logs) => testsNamingLogs(logs, testFiles()) })) process.stdout.write(l + "\n");
     return 0;
   }
   const allowFail = own.includes("--allow-fail");
