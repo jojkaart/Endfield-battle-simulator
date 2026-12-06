@@ -3,7 +3,7 @@
 // none inside a span where nothing holds (the enemy Staggered), and the world holds a frame at a time.
 import { describe, expect, it } from "vitest";
 import { holdWorld, FPS, rampElapsed, statusModifiers, type TimelineState } from "@efsim/engine";
-import { breakHoldStarts, breakStops, comboHoldSpans, gapsWithin, holdPins, notAClock, notAClockWords, pausedBound, placeHolds, rampBounds, refreshedIn, statusBounds, statusLanes, tickBounds, withoutGaps, type ClockWhy, type HoldBound, type RampStep } from "@efsim/logs";
+import { breakHoldStarts, breakStops, comboHoldSpans, gapsWithin, holdPins, notAClock, notAClockWords, pausedBound, placeHolds, rampBounds, refreshedIn, sharedTimerClock, statusBounds, statusLanes, tickBounds, withoutGaps, type ClockWhy, type HoldBound, type RampStep } from "@efsim/logs";
 
 const run = (a: number, b: number, min: number, max = Infinity, tag = `run ${a}→${b}`): HoldBound => ({ a, b, min, max, kind: "run", tag, ex: (Number.isFinite(min) ? min : max) / 1000 });
 
@@ -241,6 +241,19 @@ describe("the shared clock rules (holds.ts)", () => {
     // Round 24 (the overlap-clock report point 2): the `--why` words name the stacking type judged.
     expect(notAClockWords(at, { id: "b", label: "b", target: "self", maxStacks: 2, gameBuff: "buff_equipsuit_combo_cd01_spellup" } as never, "maxStacks")).toBe("`maxStacks` (layered; its game buff buff_equipsuit_combo_cd01_spellup is BuffData stackingType 2: only stackingType 11, layers on their own timers the log lists apart, is a clock)");
     expect(notAClockWords(at, { id: "b", label: "b", target: "self", link: true } as never, "link")).toBe("`link`");
+  });
+});
+
+describe("a layered buff on one shared timer (holds.ts sharedTimerClock)", () => {
+  // d4fb69b036fe's Slashing Edge: one run in the log from its first layer, its start kept through the refreshes.
+  const at = { provenance: { sources: [] } };
+  const def = { id: "edge", label: "edge", target: "self", gameBuff: "buff_chr_0005_chen_talent_0_1", maxStacks: 5, sharedTimer: true } as never;
+
+  it("is a clock where nothing else makes it none; its layers one by one aren't (notAClock)", () => {
+    expect(sharedTimerClock(def)).toBe(true);
+    expect(notAClock(at, def)).toBe("maxStacks");
+    expect(sharedTimerClock({ ...(def as object), consumedBy: ["x"] } as never)).toBe(false);
+    expect(sharedTimerClock({ ...(def as object), sharedTimer: undefined } as never)).toBe(false);
   });
 });
 

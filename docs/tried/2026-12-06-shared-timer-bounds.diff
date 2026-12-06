@@ -1,0 +1,229 @@
+shared timer bounds (2026-12-06): round 51 (holds): a layered kit buff on one shared timer (KitBuff.sharedTimer) as
+hidden-hold bounds, each episode of its timer against the log's run its first layer joined.
+
+Base: 624d8601f207ac79d6b1c0cfeb958e70ad3b4e8a
+
+What it does: holdinputs.ts runBounds hands a sharedTimerClock buff to sharedTimerBounds: the replay's layers grouped
+into its timer's episodes (sharedTimerEpisodes: a layer before the timer's end refreshes it), each episode that ran
+out against the run it joined (runAcross, not refreshed); from the episode's last layer, the run's last listing bounds
+the holds from below and the holder's next hit without the run from above, or, where the run is still listed at the
+replay's next layer (within NEXT_LAYER_TOL_MS 100), the last listing up to that layer from below only (d4fb69b036fe's
+Slashing Edge, out at 96.27 s in the replay, listed through Chen Qianyu's combo at 97.05 s). The log-end part
+(sharedTimerEnd, syncSharedTimers) stays in the code; this is the bounds part alone.
+
+Measured (npm run measure -- --base fe7c1b7, the two parts as variants of each other, scratch/measure 2026-12-06T00-43):
+the bounds alone (no log ends) against fe7c1b7: development 2de9 496 → 497, a9d7 395 → 396, c4f3 better, 4a64 mixed,
+9d9b worse (mismatch 17 → 18, damage 0.2 → 0.4%); earlier pending d4fb worse (plain 883 → 880, damage −0.3 → −1.0%),
+de6a worse (324 → 322), abfd mixed; hold-outs unchanged. On top of the log ends against the ends alone: 9d9b
+(mismatch 16 → 18, damage 0.2 → 0.5%), c4f3, d4fb (899 → 896, −0.1 → −0.8%) and de6a (324 → 322) worse, abfd mixed
+(417 → 415, 3.1 → 3.0%), hold-outs unchanged, 20 logs' holds placed again (dropped bounds 685 → 689).
+
+Why dropped: the bounds move every clock of a fight (the holds couple them), and the episodes' asks, placed as holds,
+move other operators' hits more than they fix the buff's own: the log ends (pinning the stack to its listing) already
+make d4fb's 19.46 s and 97.05 s hits plain. What would make it work: a shared timer's bound that only the holds
+between its last layer and the listing could meet (the stops of its own holder), or a reading of which stops hold a
+shared timer at all (d4fb's 96.27 → 97.05 s ask is 0.78 s).
+
+diff --git a/packages/logs/src/holdinputs.ts b/packages/logs/src/holdinputs.ts
+index b908c4a..781d0c2 100644
+--- a/packages/logs/src/holdinputs.ts
++++ b/packages/logs/src/holdinputs.ts
+@@ -469,6 +469,11 @@ export function runBounds(at: RunVersion, kitInstances: ReadonlyMap<string, read
+     const holder = def.target === "enemy" ? "enemy" : op;
+     // `zmdlogs holds --why`: each instance with the rule that made it a clock or not (ClockWhy); the bounds as before.
+     const note = (x: Omit<ClockWhy, "clock" | "holder">) => why?.push({ clock: kitKey, holder, ...x });
++    // A layered buff on one shared timer: its timer's episodes are the clocks, not its layers (holds.ts sharedTimerClock).
++    if (sharedTimerClock(def, { every: true })) {
++      out.push(...sharedTimerBounds(at, list, def, owner, holder, ends, stops, note, paused));
++      continue;
++    }
+     const skip = notAClock(at, def, { every: true });
+     if (skip) {
+       note({ instance: null, verdict: `not a clock: the kit buff has ${notAClockWords(at, def, skip)} (its end isn't its own timer's, or the log merges its instances)` });
+@@ -545,6 +550,36 @@ export function runBounds(at: RunVersion, kitInstances: ReadonlyMap<string, read
+   return out;
+ }
+ 
++/**
++ * How far (ms) after the replay's next application of a shared-timer buff's layer the log's listing of the run may
++ * still be read as on at it (sharedTimerBounds, sharedTimerEnd): the frame grid's two frames and the log's ms rounding.
++ */
++const NEXT_LAYER_TOL_MS = 100;
++
++/** One run of a shared timer in a replay (sharedTimerEpisodes): its first and last layer's application and its end (frames). */
++interface TimerEpisode {
++  readonly first: number;
++  readonly last: number;
++  readonly end: number;
++  readonly expired: boolean;
++}
++
++/**
++ * A shared-timer buff's replayed layers (each an instance: start, end) as its timer's episodes: a layer applied before
++ * the episode's end joins it (it refreshes the timer: every layer then ends with it), else it starts the next.
++ */
++export function sharedTimerEpisodes(list: readonly { readonly start: number; readonly end: number; readonly expired: boolean }[]): TimerEpisode[] {
++  const out: { first: number; last: number; end: number; expired: boolean }[] = [];
++  for (const w of [...list].sort((a, b) => a.start - b.start)) {
++    const e = out.at(-1);
++    if (e && w.start <= e.end) {
++      e.last = w.start;
++      if (w.end >= e.end) [e.end, e.expired] = [w.end, w.expired];
++    } else out.push({ first: w.start, last: w.start, end: w.end, expired: w.expired });
++  }
++  return out;
++}
++
+ /**
+  * The log's run a shared-timer buff's layer applied at `S` (ms) joined: on its holder, listed across the application
+  * (from at most RUN_START_MS after it: the run's start is its first layer's, which the refreshes keep), the latest such.
+@@ -553,6 +588,69 @@ function runAcross(runs: readonly LoggedLaneEnd[], holder: (h: string) => boolea
+   return runs.filter((r) => holder(r.holder) && r.since <= S + RUN_START_MS && r.lastListed >= S - RUN_START_MS).sort((a, b) => b.since - a.since)[0];
+ }
+ 
++/**
++ * The bounds a layered buff on one shared timer gives the hidden holds (holds.ts sharedTimerClock; as runBounds does for
++ * a timed buff's instances): each episode of its timer that ran out in the replay without the holds (sharedTimerEpisodes),
++ * against the log's run its first layer joined (runAcross; not refreshed). Its timer runs from the episode's last layer
++ * (`a`: the holds before it don't move its end), its life from there to the replay's expiry. Where the log lists the run
++ * at the replay's next layer (within NEXT_LAYER_TOL_MS), the timer was on there, so its last listing up to that layer
++ * bounds the holds from below (the game's next layer refreshed it, so nothing above: d4fb69b036fe's Slashing Edge from
++ * 84.17 s, out at 96.27 s in the replay, listed on through Chen Qianyu's combo at 97.05 s, whose hits read its two
++ * layers); else, as a timed buff's run, its last listing from below and the holder's next hit without that run from
++ * above. Not a run asking past HIDDEN_HOLD_SHARE of its life, nor one ending more than 0.4 s before the expiry.
++ */
++export function sharedTimerBounds(at: RunVersion, list: readonly { start: number; end: number; expired: boolean }[], def: KitBuff, owner: string, holder: string, ends: LoggedLaneEnds, stops: readonly TimeStop[], note: (x: Omit<ClockWhy, "clock" | "holder">) => void, paused: readonly Gap[]): HoldBound[] {
++  const out: HoldBound[] = [];
++  const sec = (ms: number) => (ms / 1000).toFixed(2);
++  const episodes = sharedTimerEpisodes(list);
++  const onHolder = (h: { readonly operator: string }) => holder === "enemy" || h.operator === holder;
++  for (const [i, ep] of episodes.entries()) {
++    const instance = { start: ep.first, end: ep.end, expired: ep.expired };
++    if (!ep.expired || !Number.isFinite(ep.end)) {
++      note({ instance, verdict: "its timer didn't run out in the replay (a step ended it, or it was on at the end)" });
++      continue;
++    }
++    const [S, R, E] = [msOfFrame(ep.first), msOfFrame(ep.last), msOfFrame(ep.end)];
++    const following = episodes[i + 1];
++    const next = following ? msOfFrame(following.first) : Infinity;
++    for (const g of loggedNames(at, def)) {
++      const k = `${g}|${owner}`;
++      const r = runAcross(ends.runs.get(k) ?? [], (h) => h === holder, S);
++      if (!r) {
++        note({ instance, verdict: `the log lists no run of ${g} from its owner on ${holder} across its first layer (${sec(S)} s)` });
++        continue;
++      }
++      const run = { name: g, since: r.since, lastListed: r.lastListed };
++      const v = (verdict: string, ask?: number) => note({ instance, run, verdict, ...(ask !== undefined ? { ask } : {}) });
++      if (r.refreshed) {
++        v("refreshed in the log (another run starts inside it and it isn't listed past that: holds.ts refreshedIn)");
++        continue;
++      }
++      const key = `${k}|${r.since}`;
++      const late = (t: number) => (t >= E ? worldMs(E, t, stops) : t - E);
++      // Listed at the next layer: on there (its last listing up to it); else ended, as a timed buff's run.
++      const onAtNext = r.lastListed >= next - NEXT_LAYER_TOL_MS;
++      const lastOn = onAtNext ? ends.hits.filter((h) => h.t <= next + NEXT_LAYER_TOL_MS && onHolder(h) && h.listedRuns.has(key)).at(-1)?.t ?? r.lastListed : r.lastListed;
++      const off = onAtNext ? undefined : ends.hits.find((h) => h.t > r.lastListed && onHolder(h) && !h.listedRuns.has(key));
++      const [lo, hi] = [late(lastOn), off === undefined ? Infinity : late(off.t)];
++      if (hi < -2 * HOLD_BOUND_TOL_MS) {
++        v(`ends ${sec(-hi)} s before the replay's expiry (a refresh or cut the replay doesn't make: not a clock)`);
++        continue;
++      }
++      const away = gapsWithin(R, lastOn, paused);
++      if (lo > HIDDEN_HOLD_SHARE * (E - R) + away) {
++        v(`asks ${sec(lo)} s, over HIDDEN_HOLD_SHARE (${HIDDEN_HOLD_SHARE}) of its timer's life from its last layer${paused.length ? " and the away stretches inside its run" : ""} (a refresh the replay missed, or a kit's error)`, lo / 1000);
++        continue;
++      }
++      const tag = `layers ${g}|${owner} on ${holder} ${Math.round(R)}→${lastOn}${onAtNext ? " (on at the next layer)" : off ? `–${off.t}` : "–end"} ms over ${Math.round(E)}`;
++      if (lo > -HOLD_BOUND_TOL_MS) out.push(pausedBound({ a: Math.round(R), b: lastOn, min: lo - HOLD_BOUND_TOL_MS, max: Infinity, kind: "run", tag, ex: lo / 1000 }, HIDDEN_HOLD_SHARE * (E - R), paused));
++      if (off) out.push({ a: Math.round(R), b: off.t, min: -Infinity, max: hi + HOLD_BOUND_TOL_MS, kind: "run", tag, ex: hi / 1000 });
++      v(lo > -HOLD_BOUND_TOL_MS || off ? `bound: ${tag}` : "no bound (listed only before its expiry, and no later hit of its holder without it)", lo / 1000);
++    }
++  }
++  return out;
++}
++
+ /** How far apart (ms) the ends of two overlapping runs must be to show them as two instances (runApart). */
+ const APART_MS = 1000;
+ 
+diff --git a/packages/logs/src/holds.ts b/packages/logs/src/holds.ts
+index f67ad19..9107fb6 100644
+--- a/packages/logs/src/holds.ts
++++ b/packages/logs/src/holds.ts
+@@ -53,15 +53,15 @@ export function notAClockWords(at: RunVersion, def: KitBuff, field: string): str
+ 
+ /**
+  * Whether `def` is a layered buff on one shared timer each new layer refreshes (KitBuff.sharedTimer: BuffData
+- * stackingType 8 or 10) that nothing else in NOT_A_CLOCK makes no clock. Its layers aren't clocks one by one
+- * (notAClock: `maxStacks`), but its timer is: the log lists the buff once, one run from its first layer whose start
+- * the refreshes keep (d4fb69b036fe, Chen Qianyu's Slashing Edge listed from 78.34 s to 113.92 s through every layer),
+- * so a run listed past the replay's expiry is that timer still on (holdinputs.ts sharedTimerEnd, with hidden-holds'
+- * `log` part). As bounds on the hidden holds (each episode of the timer against its run) it was measured and dropped
+- * in round 51: docs/tried/2026-12-06-shared-timer-bounds.diff.
++ * stackingType 8 or 10) that nothing else in NOT_A_CLOCK (nor `every`, with `opts.every`) makes no clock. Its layers
++ * aren't clocks one by one (notAClock: `maxStacks`), but its timer is: the log lists the buff once, one run from its
++ * first layer whose start the refreshes keep (d4fb69b036fe, Chen Qianyu's Slashing Edge listed from 78.34 s to 113.92
++ * s through every layer), so the run's end, or its listing at the next layer the replay applies after the timer ran
++ * out, is that timer's (holdinputs.ts sharedTimerBounds, and the log's end: sharedTimerEnd).
+  */
+-export function sharedTimerClock(def: KitBuff): boolean {
++export function sharedTimerClock(def: KitBuff, opts: { readonly every?: boolean } = {}): boolean {
+   if (def.maxStacks === undefined || !def.sharedTimer) return false;
++  if (opts.every && def.every !== undefined) return false;
+   return NOT_A_CLOCK.every((k) => k === "maxStacks" || k === "sharedTimer" || !def[k]);
+ }
+ 
+diff --git a/tests/holds.test.ts b/tests/holds.test.ts
+index b2ac0b8..0670f8a 100644
+--- a/tests/holds.test.ts
++++ b/tests/holds.test.ts
+@@ -3,7 +3,7 @@
+ // none inside a span where nothing holds (the enemy Staggered), and the world holds a frame at a time.
+ import { describe, expect, it } from "vitest";
+ import { holdWorld, FPS, rampElapsed, statusModifiers, type TimelineState } from "@efsim/engine";
+-import { breakHoldStarts, breakStops, comboHoldSpans, gapsWithin, holdPins, notAClock, notAClockWords, pausedBound, placeHolds, rampBounds, refreshedIn, sharedTimerClock, statusBounds, statusLanes, tickBounds, withoutGaps, type ClockWhy, type HoldBound, type RampStep } from "@efsim/logs";
++import { breakHoldStarts, breakStops, comboHoldSpans, gapsWithin, holdPins, loggedLaneEnds, notAClock, notAClockWords, pausedBound, placeHolds, rampBounds, refreshedIn, sharedTimerBounds, sharedTimerClock, sharedTimerEpisodes, statusBounds, statusLanes, tickBounds, withoutGaps, type ClockWhy, type HoldBound, type RampStep } from "@efsim/logs";
+ 
+ const run = (a: number, b: number, min: number, max = Infinity, tag = `run ${a}→${b}`): HoldBound => ({ a, b, min, max, kind: "run", tag, ex: (Number.isFinite(min) ? min : max) / 1000 });
+ 
+@@ -245,9 +245,18 @@ describe("the shared clock rules (holds.ts)", () => {
+ });
+ 
+ describe("a layered buff on one shared timer (holds.ts sharedTimerClock)", () => {
+-  // d4fb69b036fe's Slashing Edge: one run in the log from its first layer, its start kept through the refreshes.
++  // d4fb69b036fe's Slashing Edge, as its log shows it: one run from the first layer (3 s), its start kept through the
++  // refreshes, listed on at the next layer (19.6 s) after the replay's timer ran out (19 s), to 26 s; a new run at 38 s.
+   const at = { provenance: { sources: [] } };
+-  const def = { id: "edge", label: "edge", target: "self", gameBuff: "buff_chr_0005_chen_talent_0_1", maxStacks: 5, sharedTimer: true } as never;
++  const g = "buff_chr_0005_chen_talent_0_1";
++  const def = { id: "edge", label: "edge", target: "self", gameBuff: g, maxStacks: 5, sharedTimer: true } as never;
++  const listing = (t: number, since: number, boundary = false) => {
++    const e = [{ buff: g, zone: "atk", value: 0.08, source: "c", since }];
++    return { t, operator: "c", event: "e", unquantified: [], effects: boundary ? [] : e, boundaryEffects: boundary ? e : [] };
++  };
++  const fx = { hits: [listing(3000, 3000, true), listing(9000, 3000), listing(19600, 3000), listing(26000, 3000), listing(38000, 38000, true)] } as never;
++  // The replay's layers (frames): 3 s and 9 s out together at 19 s; 19.6 s and 23 s out at 33.33 s.
++  const layers = [{ start: 90, end: 570, expired: true }, { start: 270, end: 570, expired: true }, { start: 588, end: 1000, expired: true }, { start: 690, end: 1000, expired: true }];
+ 
+   it("is a clock where nothing else makes it none; its layers one by one aren't (notAClock)", () => {
+     expect(sharedTimerClock(def)).toBe(true);
+@@ -255,6 +264,18 @@ describe("a layered buff on one shared timer (holds.ts sharedTimerClock)", () =>
+     expect(sharedTimerClock({ ...(def as object), consumedBy: ["x"] } as never)).toBe(false);
+     expect(sharedTimerClock({ ...(def as object), sharedTimer: undefined } as never)).toBe(false);
+   });
++
++  it("groups the layers into its timer's episodes: a layer before the timer's end refreshes it", () => {
++    expect(sharedTimerEpisodes(layers)).toEqual([{ first: 90, last: 270, end: 570, expired: true }, { first: 588, last: 690, end: 1000, expired: true }]);
++  });
++
++  it("bounds the holds from the episode's last layer: on at the next layer (from below), else its run's end (both ways)", () => {
++    const why: ClockWhy[] = [];
++    const b = sharedTimerBounds(at, layers, def, "c", "c", loggedLaneEnds(fx), [], (x) => why.push({ clock: "c:edge", holder: "c", ...x }), []);
++    expect(b.map((x) => [x.a, x.b, Math.round(x.min), Math.round(x.max)])).toEqual([[9000, 19600, 400, Infinity], [23000, 38000, -Infinity, 4867]]);
++    expect(why.map((w) => w.run?.since)).toEqual([3000, 3000]);
++    expect(why[0]?.verdict).toContain("(on at the next layer)");
++  });
+ });
+ 
+ describe("rampBounds", () => {
