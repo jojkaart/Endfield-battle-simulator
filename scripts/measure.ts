@@ -188,7 +188,10 @@
 // for a variant): per group, the development fights by id, the hold-outs as means and counts (round 40, the
 // backlog-after-round-36 points 2 and 3; whiffLines, leftOutLines).
 // With --variant, the plain tree's own summary against the reference comes first (round 20, the break-placement
-// report point 3).
+// report point 3). A summary of two or more sections (variants, --split's parts) ends with their index: each
+// section's heading and its line in summary.txt, its groups' lines by their short names, never a folder (round 52, the
+// round-51-holds report point 3: an 830-line variant run was read by grep, and a grep naming the hold-out group's
+// folder was refused; summaryIndex).
 //   --out <dir>         where to write (default scratch/measure/<time>/): log-verdicts.json,
 //                       log-verdicts-pending.json, log-verdicts-holdout.json (never diff it by eye), accuracy.md,
 //                       summary.txt, moved.json (when it was queued, its code, the development logs it moved and
@@ -1062,10 +1065,41 @@ async function main(argv: string[]): Promise<number> {
     allLines.push("", ...lines);
   }
   if (readByMode) allLines.push("", ...readVariantLines(ownMoves, keys.filter((k) => !isHoldout(k)).map((k) => idOf(k).replace(/^zmdlogs-/, "").slice(0, 4))));
-  if (variants.length > 1 || readByMode) writeFileSync(join(out, "summary.txt"), allLines.join("\n") + "\n");
+  // A run of several sections (a variant's, a split's) ends with their index (round 52, the round-51-holds report point 3).
+  const index = summaryIndex(allLines, relative(ROOT, join(out, "summary.txt")));
+  if (index.length) allLines.push("", ...index);
+  if (variants.length > 1 || readByMode || index.length) writeFileSync(join(out, "summary.txt"), allLines.join("\n") + "\n");
   say("");
   for (const l of allLines) say(l);
   return 0;
+}
+
+/** A scoreboard group's line in a summary (accuracy.ts GROUP_LABEL's words): its group's short name, or undefined. */
+const GROUP_LINE = /^\s*(Verified|Development|Hold-out|Earlier pending|Several targets)\b[^:]*(?::|$)/;
+
+/** A summary's heading with any parenthesis naming a folder (`(fixtures/…)`) left out, cut to `max` characters. */
+const indexHeading = (l: string, max = 110) => {
+  const t = l.trim().replace(/\s*\([^()]*fixtures\/[^()]*\)/g, "").replace(/:$/, "");
+  return t.length > max ? `${t.slice(0, max - 1)}…` : t;
+};
+
+/**
+ * The index of a summary of several sections (round 52, the round-51-holds report point 3: an 830-line variant run was
+ * read by grepping its headings, and a grep for the hold-out group's heading was refused for the folder it names):
+ * each section's heading (a line at the margin ending with ":" or naming the variant's own effect) and its line in the
+ * summary file (`file`, counted from 1), with its groups' lines inline by their short names, never a folder. Empty for
+ * a summary of fewer than two sections (a plain run reads in one pass).
+ */
+export function summaryIndex(lines: readonly string[], file: string): string[] {
+  const sections: { line: number; text: string; groups: string[] }[] = [];
+  lines.forEach((l, i) => {
+    const group = GROUP_LINE.exec(l);
+    if (/^\S/.test(l) && (/:$/.test(l) || /: the variant's own effect$/.test(l) || /^Part \d+: /.test(l)) && !group) sections.push({ line: i + 1, text: indexHeading(l), groups: [] });
+    else if (group && sections.length && !/: (?:kit|stage) fights:/.test(l)) (sections.at(-1) as { groups: string[] }).groups.push(`${group[1]} ${i + 1}`);
+  });
+  const big = sections.filter((s) => /^(?:The plain tree|Variant \d+|Accuracy of|Part \d+)/.test(s.text)).length;
+  if (big < 2) return [];
+  return [`Index of ${file} (each section's line; grep a heading by its first words, never a folder: the bash guard refuses the hold-out folder's name):`, ...sections.map((s) => `  line ${s.line}: ${s.text}${s.groups.length ? ` (groups: ${s.groups.join(", ")})` : ""}`)];
 }
 
 /**
