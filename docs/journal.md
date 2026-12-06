@@ -4,9 +4,47 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 304 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 305 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-06: Round 51 energy: team energy from a spawned entity outlives a cut
+
+Goal (round 51, base fe7c1b7): why the replay lacks ultimate energy at some logged ultimates (measure's `energy
+short`), and whether any operator gains energy too slowly in every fight; fix what has a mechanism in the data.
+
+Done:
+
+- **The later shorts, one by one** (development, 6 casts / 225 at the base): none is an energy mechanism. f00d's
+  Laevatain 115.43 s: her 89.83 s empowered extra's 116 energy blocked by show_weapon, which the replay runs to
+  90.20 s while the FORCED plain battle skill at 88.03 s proves Twilight over (the Twilight model's question). 2ffa's
+  virtual Endministrator 35.20 / 52.13 s: placement (without her first two, placed from originum_frozen hits, the
+  52.13 s press has 81.2 of 80). fc63's Gilberta 84.23 s: her combo's 18 energy lands 1–2 frames after the placed
+  press (the ultimate's frame-60 hit puts it at 84.18 s at the latest). 9090's Arcane and 9847's Perlica: about 1.
+- **Bias** (`scripts/probes/resources/energy-bias.ts`, new): no operator short in every fight; the least ratio of bar
+  plus overflow over cost is 0.98–1.08 for 19 of 29 operators, below 1 only at the cases above. Upper bounds of an
+  overstated gain: Wulfgard 1.18, Xaihi 1.19, Last Rite 1.17, Zhuang Fangyi 1.13.
+- **Fixed: detached team energy** (6d7f79c Arcane, 923328b Laevatain, eeba3bd Si; one kit node per commit): their
+  battle skills' buff_common_obtain_ultimate_sp sits in a spawned entity's file, which compileSkill marks
+  `detached`, and the kits' explicit teamEnergy dropped the flag (kitMatch compares frame and ratio only). fc63
+  35.56 s: Arcane's combo cut her battle skill at frame ~10, the frame-20 grant was lost and the team's three first
+  ultimates after it lacked exactly it. `zmdlogs resources --all`: first ultimates short 19 by 261 → 16 by 234,
+  later 7 by 226 unchanged; only fc63 moved. `scripts/probes/resources/team-energy-detached.ts --flagged` (new)
+  lists the rest: Xaihi's and Last Rite's spawned buffs end with the next skill (finishWithNextSkillIfNotInherited:
+  rightly not detached), Whiten's and Camille's sit at their launch frame (moot).
+- `zmdlogs replay --sp` (d62a58b): two casts at one frame each spend from what the one before left (9847 64.53 s
+  printed Gilberta spending Avywenna's 100).
+
+Measured (eeba3bd against fe7c1b7, `--split commits`): no log's verdicts moved in any group; totals, bias, time
+gates, SP and energy lines unchanged (the fix pays first ultimates, which the energy line leaves out). Smoke passed.
+team-ab (32 rules seeds; simulate and the 60 s timelines the same): Estella-Si-Akekuri-Arcane +0.21% full energy
+(sd 1,309 → 1,893), −0.06% zero; Typhoeus-Arcane-Liino-Perlica −0.01% full, +0.03% zero: within the noise.
+
+Dropped: natural SP spent before returned SP (casting.ts; docs/tried/2026-12-06-natural-sp-first.diff): no verdict
+moved, energy short development 6 / 225 → 4 / 220, hold-outs 5 / 250 → 5 / 245, earlier +1 (04d4): no data decides
+the order. Left: a pre-fight press's SP and team energy (replayrun.ts withCastBeforeLog keeps neither, by design):
+e30b's Xaihi battle skill at −1.27 s would pay Arcane's first ultimate, 25db's leaves Gilberta 6.4 short; first
+ultimates only, so weak evidence; not mine to change (open-problems "Resources").
 
 ## 2026-12-06: Round 51 holds: a shared timer's layers kept to the log, 9847's ramp in the Stagger
 
@@ -375,36 +413,3 @@ compiled Tower 19 opening shield has 5 stacks, the newest table's shieldstack 3,
 "unread" with their own data (the By stage table passes the newest data and says "-"). Whether the 1.6 replay of
 Tower 19 counts 5 opening stacks where the game had 3 is open (docs/friction/2026-12-05-round-49-categories.md point
 1).
-
-## 2026-12-05: Round 49 mismatched kits: no kit value in five operators' mismatches
-
-**Goal.** Base 742795d. For Avywenna and Ardelia, then Zhuang Fangyi, Chen Qianyu and Perlica: is an operator's
-mismatch share its own kit's (an error every simulation of it repeats) or a teammate's buff, the log's listing, a
-placement, one fight?
-
-**Done.** `scripts/probes/kits/mismatch-causes.ts`: each mismatched hit of an operator over its development logs
-under the first single cause that reads the logged value within 0.5% (its own kit buff the log's way, a teammate's,
-crit, Stagger, n layers more or fewer of a listing-read ATK buff, none), per fight, and the unexplained ones per event
-and fight with their median ratio. With the per-kind bias probe and `zmdlogs ramp`, `hits --json` and a scratch
-ATK-deficit reading (base ATK per ATK% from Δzone ÷ ΔS), every one of the five operators' shares is carried by a
-teammate, the log or one fight (docs/open-problems.md "Mismatched kits"):
-
-- Avywenna (35 of her 37 in 9847): Gilberta's 126.09 s field (0.36 against 0.30), Liino's Medicant listing a layer
-  short at 63.04–64.78 s (each hit needs +0.063 ATK%, one layer: round 47's "a smash value" is not it), and 9847's
-  Corrosion from 60.77 s one step behind the replay's at 65–74.5 s (`zmdlogs ramp 9847`: hold asked, none placed)
-  and still on at 80.4–81.9 s, past the replay's end.
-- Ardelia: 1d91's Liino heal reach (117 of 144); 79cc one fight at ×0.987.
-- Zhuang Fangyi: bias +0.01%; 2de9's missed first ultimate strike, 9d9b's one extra Sunderblade; ult-range events
-  off with opposite signs in different fights.
-- Chen Qianyu: f574 (several targets); d4fb's Slashing Edge ends early twice by exactly two layers (+0.160 ATK%), the
-  hold placement skipping a layered buff as a clock (a9d7's 169.40 s case).
-- Perlica: 9847's Corrosion step; c703's five Electrification reactions ×0.776 at 3 and 4 stacks (e82d's fits).
-
-**Decisions.** No kit node changed: no fix has a mechanism in these kits, and the causes found sit in the hold
-placement, the status clocks and the listing (other agents' files, the leads handed back). With no change, measure,
-smoke and team-ab had nothing to compare; the scoreboard is the base's.
-
-**Problems.** hitexport.ts layerRows' "implied" layers read base ATK as zone ÷ (1 + ATK%), which takes the panel's
-ATK% for base and under-reads layers (9847's "implied 2.70" for a hit one more layer gives exactly); the probe uses
-Δzone ÷ ΔS. The bias probe ANDs several `--operator` flags (no operator); `zmdlogs hits --all` ran past 10 min
-without saying it would.

@@ -264,6 +264,9 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   events): the Si boss's level answer (SP set to its start) at the boss's return instead of the frame after its life's
   end; no verdict moved, SP short development 4 / 4 / 65 → 7 / 9 / 250 (3f78, 4a64, a9d7), earlier +2 logs (3aa6,
   d774), hold-out level: the team's presses inside the stretch put the cutscene's exit early.
+- [2026-12-06-natural-sp-first.diff](2026-12-06-natural-sp-first.diff): round 51 (energy): a cast spends natural SP
+  before returned SP; no verdict moved, energy short development 6 casts / 225 → 4 / 220, hold-outs 5 / 250 → 5 /
+  245, earlier +1 (04d4, 2 energy): no data decides the order, the gain is a few energy.
 
 - [2026-12-06-shared-timer-bounds.diff](2026-12-06-shared-timer-bounds.diff): round 51 (holds): a layered buff on one
   shared timer's episodes as hidden-hold bounds (holdinputs.ts sharedTimerBounds), beside the log ends kept

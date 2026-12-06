@@ -85,6 +85,13 @@ describe("zmdlogs replay: TOPUP and --sp (0eef's and 79cc's openings)", () => {
     expect(text).not.toMatch(/SP {5}−\S+ \S+ combo_skill/);
   });
 
+  it("9847 64.53 s: two casts at one frame each spend from what the one before left (round 51: Gilberta's basic attack read −100)", () => {
+    const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-984748cfa662.json"));
+    const text = replayView(data, fx, { from: 64400, to: 64600, sp: true });
+    expect(text).toMatch(/64\.53 {2}SP {5}−100\.0 Avywenna normal_skill: the team's SP 200\.0 after/);
+    expect(text).not.toMatch(/SP {5}−\S+ Gilberta/);
+  });
+
   it("af7c: a pre-fight press (a cast at frame −30) is sampled at 0, not a step back (2026-12-01: --sp threw)", () => {
     const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-af7ca2c6337c.json"));
     const text = replayView(data, fx, { to: 6000, sp: true });

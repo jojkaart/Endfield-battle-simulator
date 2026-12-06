@@ -68,11 +68,16 @@ export function spLines(data: GameData, replay: Pick<BuffReplay, "stateAt" | "hi
       for (const g of grants) if (mine(g.operator)) out.push({ t, text: atCast(g) ? `SP     +${g.sp.toFixed(1)} stage grant at ${label(data, g.operator)}'s cast (${g.source}, after the cast's spend): the team's SP ${sp.toFixed(1)}` : `SP     +${g.sp.toFixed(1)} from ${label(data, g.operator)} ${g.source.replace(/chr_\d+_[a-z0-9]+_/g, "")}: the team's SP ${sp.toFixed(1)}` });
       // The grants before the casts' records: a stage's grant at a cast comes after (withStageCast on the cast's event).
       const granted = grants.filter((g) => !atCast(g)).reduce((a, g) => a + g.sp, 0);
+      // Two casts at one frame (9847 64.53 s: Avywenna's battle skill and Gilberta's basic attack): each spends from the
+      // SP the one before it left (Cast.spAfter), not each the frame's whole drop (round 51).
+      let before = spAt(prev, fr) + granted;
       for (const c of st.casts) {
-        if (Math.max(0, c.frame) !== fr || !mine(c.operator)) continue;
+        if (Math.max(0, c.frame) !== fr) continue;
         // A cast the replay topped up (TOPUP) spent its whole cost: the top-up came first.
         const topUp = replay.spTopUps.filter((x) => x.frame === fr && x.operator === c.operator).reduce((a, x) => a + x.sp, 0);
-        const spent = spAt(prev, fr) + granted + topUp - c.spAfter;
+        const spent = before + topUp - c.spAfter;
+        before = c.spAfter;
+        if (!mine(c.operator)) continue;
         if (spent > 0.05) out.push({ t, text: `SP     −${spent.toFixed(1)} ${label(data, c.operator)} ${shortSkill(c.skill)}${topUp > 0 ? ` (${topUp.toFixed(1)} of it the replay's top-up)` : ""}: the team's SP ${c.spAfter.toFixed(1)} after` });
       }
     }
