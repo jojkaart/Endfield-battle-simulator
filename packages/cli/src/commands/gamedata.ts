@@ -75,12 +75,16 @@ const gamedataCommand: Command = command({
                                           or frame, its own fields (no selectors), JSON path
                 [--file <regex>] [--folder BuffData|SkillData] [--enabled]  Only these files; not switched off (by
                                           its own isEnable false or a disabled action above it, which a line says)
+                [--fields a,b]            Only these fields
+                [--count <field>]         Instead: the census of one field's values over the actions found, "(absent)"
+                                          counted too: a report's claim about the data checked in one command
+                                          (\`find '^CreateBuffAction$' --count finishWithNextSkillIfNotInherited\`:
+                                          every one true, round 52's false premise; round 54)
   efsim gamedata handlers <abilityEvent|buffEvent> <n>  Every handler of that event in the BuffData / SkillData
                                           files (an object whose abilityEvent or buffEvent is n: 1 a target's death),
                                           the action types under it that run and those switched off, ALL DISABLED
                                           where nothing runs: a mechanism's listeners across kits in one list
                 [--file <regex>] [--folder BuffData|SkillData]  Only these files
-                [--fields a,b] [--count <field>]  Only these fields; or the counts of one field's values
   efsim gamedata dilations [<skill regex>]  The time-dilation actions (ultimate stops, TimeDilationAction) of
                                           every compiled skill's SkillData file and what the compiler made of each:
                                           a slow-down (its frames, lowest scale and the world frames it holds,

@@ -322,7 +322,8 @@ fixes its code at queue time too). A test file
 that takes over ~40 s gets split, and a single test of tens of seconds goes
 to `tests/slow/` (one file alone: `npx vitest run --config
 vitest.logs.config.ts tests/slow/<file>`). Shared test builders live in `tests/helpers/` (synthetic
-kits and logs, buff history); after a split, `npm run prune-unused --
+kits and logs, buff history; `evalContextFor(data, build, {skill,
+situation})`: a build's EvalContext); after a split, `npm run prune-unused --
 <files>` drops the imports and helpers each half no longer uses. Vitest shows a passing file's `console.*` output only
 with `--silent=false`: a line every run must show goes through
 `process.stdout.write`.
@@ -503,7 +504,9 @@ scripts/probes/timing/combo-order.ts [--first] [--assume …]` (each press
 against the icons up, oldest-first and newest-first),
 BuffReplay.windowHistory / windowEvents (packages/logs
 windowhistory.ts: a combo window's whole history) and `gates --openers
-[--openers-span s]` (what could have opened a shut press's window),
+[--openers-span s]` (what could have opened a shut press's window, and
+per openCombo trigger the log's side: the logged hits whose key shows
+its event, loggedevents.ts),
 `replay <fixture> --windows <operator>` (a combo's windows: what opened
 or refreshed each and by what, an event its cooldown kept out, each
 press with the window it found, the logged press and the hits at its
@@ -551,8 +554,11 @@ table's Y s: why)"), `gates <fixture…|--all>
 [--operator <op>]` (per logged cast the lock its previous cast set,
 followed through its holds and jumps, the slack, the cooldown's slack
 and the combo's window; per operator the windows as stretches between
-presses (gatesview.ts windowStretches; each opening's trigger is
-TimelineState.comboWindow `by`) and used, judged at print time;
+presses (gatesview.ts windowStretches, from BuffReplay.windowHistory:
+GateWindow.stretch, a source-less opening named `forced` or by its
+trigger; each opening's trigger is TimelineState.comboWindow `by`;
+a window replayCast opened for a press that found it shut carries
+TimelineState.comboWindow.forced, a mark STATE_KEY leaves out) and used, judged at print time;
 `--kept-from` says when a record module differs from the tree;
 scripts/probes/timing/unused-windows.ts lists the stretches: does
 an operator act as soon as the game lets it? measure's "Time gates"
@@ -577,7 +583,8 @@ moved: the rule or the placement?), `away
 <fixture> --against-hit <s>` (a hit's zones against a neighbour's), `ends
 <fixture> [--at <s>]` (which listed buffs end at a moment, which go on),
 `stack <owner:stack> <fixture…|--all> [--at-cast <re>]` (a kit stack's
-value at each cast), `casts --choices` (a late join's rule, REALIGN,
+value at each cast; `{on the next cast's frame: …}` on a row that
+changed nothing: a late use-up there, none a lost one), `casts --choices` (a late join's rule, REALIGN,
 and why a landing didn't join its key's running cast: "not joined to …",
 each failed condition; a landing no twin rule took, each rule that came
 close and its failed conditions: packages/logs/src/twins.ts `TWIN_RULES`),
@@ -615,7 +622,12 @@ owner:id` (each change of a kit buff's expiry and the step that made
 it: a freeze's +frames), `replay --kit-buff
 <b> --against-lanes` (each pair's ends: ENDS DIFFER, with the disputed
 span by the holder's damage), `kit-lanes --kit-buff owner:id
-<fixture…|--all>` (the same over many fights), `listing
+<fixture…|--all>` (the same over many fights), `gating --kit-buff
+owner:id <fixture…|--all> [--long]` (a buff a skill's `available`
+reads, Twilight: per window the last cast that needed it and the first
+it shut after, the holds before each by kind and its own clock there, a
+bracket on the kit's duration; `--long` runs it 600 s through
+ReplayProbe.buffSeconds, no kit edit; gatingview.ts), `listing
 <fixture…|--all>` (where a log's listing thins out: engine-only kit
 buffs on by damage), `casts --gaps <op> <fixture…|--all>` (each landing
 against its own cast and the previous one: which anchor is constant),
@@ -795,7 +807,10 @@ logs contradict it (236 of 603 presses with another icon up came with an
 older one up), so the order is the engine assumption `combo-queue`
 (timing.ts `windowsAhead`, gatesFrom; `free`, `queue` oldest first,
 `stack` newest first; default `free`, in-game test 126). The replay
-never reads it (replayCast). A window opener whose game behaviour
+never reads it (replayCast). A kit stack a game buff shows names it as
+`StackDef.gameBuff` (compiled against BuffData; `efsim kit`'s Stacks
+section and the events view read it, never the note); a kit file's raw
+JSON is @efsim/data `rawKitFile(id)`. A window opener whose game behaviour
 inside the cooldown differs from the engine's combo-window-cooldown
 reading takes openCombo `onCooldown` under a kit assumption of its own
 (TriggerAction.reading), never a branch on the operator in the engine
@@ -1036,7 +1051,10 @@ nor diff or open `tests/snapshots/log-verdicts-holdout.json` (their verdicts;
 node_modules/.cache/efsim/zmdlogs/ (every cached battle's raw detail,
 the hold-outs' too: `efsim zmdlogs raw <fixture>` (the cache only;
 `--fetch` downloads an uncached battle; `--lanes`: its lane
-types, sources and targets; `--from/--to <s>`: a time window) reads one development log's;
+types, sources and targets, and with a fixture its buff lanes against
+its listing, zmdraw.ts buffLanesAgainstListing: they agree but for
+buff_common_affixes_combo_trigger and a few keys; `--from/--to <s>`: a
+time window) reads one development log's;
 scripts/bash-guard.ts refuses a command naming that cache,
 fixtures/holdout or the verdict snapshot, but an excluding pathspec,
 `git add`, a quiet commit or a checkout). Git names files too:

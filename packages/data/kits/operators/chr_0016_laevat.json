@@ -14,7 +14,8 @@
       "id": "melting_flame",
       "label": "Melting Flame",
       "max": 4,
-      "note": "buff_chr_0016_laevat_energy: max `max_stack` (4), no expiry. Gained on the battle skill's first hit, the enhanced battle skill's hit 1, the combo hit, and by absorbing Heat; all consumed at the empowered extra hit (FinishBuffAction finishAll at timeline 104 / 98)."
+      "note": "buff_chr_0016_laevat_energy: max `max_stack` (4), no expiry. Gained on the battle skill's first hit, the enhanced battle skill's hit 1, the combo hit, and by absorbing Heat; all consumed at the empowered extra hit (FinishBuffAction finishAll at timeline 104 / 98).",
+      "gameBuff": "buff_chr_0016_laevat_energy"
     }
   ],
   "buffs": [

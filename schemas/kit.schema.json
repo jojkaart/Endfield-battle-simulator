@@ -2028,6 +2028,11 @@
           "note": {
             "type": "string"
           },
+          "gameBuff": {
+            "type": "string",
+            "pattern": "^buff_[a-z0-9_]+$",
+            "description": "The game buff whose layers carry the count (a log listing it lists the stack), for the views (efsim kit's Stacks); the engine never reads it. Must be a fetched BuffData id."
+          },
           "initial": {
             "$ref": "#/$defs/valueExpr",
             "description": "At the start of a fight (default 0); name sources explicitly ({key, skill}), e.g. a talent's attached buff. A scenario's startStacks overrides it."

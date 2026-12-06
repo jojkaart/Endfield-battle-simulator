@@ -28,6 +28,12 @@ export interface StackAtCast {
   readonly after: number | null;
   /** The changes from its frame to then: "a → b at <step>". */
   readonly changes: readonly string[];
+  /**
+   * Where the row's span changed nothing: the changes on its owner's next cast's frame, which belong to the next row
+   * (round 54, the round-53-laevatain report point 5: a use-up late to that frame, 7b54 34.47 s, against one lost,
+   * 1a77 60.47 s, printed "4 → 4" alike). Absent where the span changed the value or that frame changes nothing.
+   */
+  readonly atNext?: readonly string[];
 }
 
 /**
@@ -50,6 +56,8 @@ export function stackAtCasts(data: GameData, fx: LogFixture, owner: string, stac
     const next = ownerCasts.find((x) => x.frame > m.frame);
     const end = next ? next.frame : Infinity;
     const between = changes.filter((x) => x.frame >= m.frame && x.frame < end);
+    const atNext = between.length ? [] : changes.filter((x) => x.frame === end);
+    const text = (x: StackTrace) => `${x.from ?? "unset"} → ${x.to ?? "unset"} at ${s(msOf(x.frame))} (${x.step})`;
     out.push({
       t: msOf(m.frame),
       operator: m.cast.operator,
@@ -57,7 +65,8 @@ export function stackAtCasts(data: GameData, fx: LogFixture, owner: string, stac
       ...(m.skillId !== m.cast.skillId ? { placed: m.cast.skillId } : {}),
       before: valueBefore(m.frame),
       after: between.length ? (between.at(-1) as StackTrace).to : valueBefore(m.frame),
-      changes: between.map((x) => `${x.from ?? "unset"} → ${x.to ?? "unset"} at ${s(msOf(x.frame))} (${x.step})`),
+      changes: between.map(text),
+      ...(atNext.length ? { atNext: atNext.map(text) } : {}),
     });
   }
   return out;
@@ -67,7 +76,7 @@ export function stackAtCasts(data: GameData, fx: LogFixture, owner: string, stac
 export function stackView(data: GameData, logs: readonly DevFixture[], owner: string, stack: string, opts: { readonly skill?: RegExp; readonly assume?: Readonly<Record<string, string>>; readonly progress?: (line: string) => void } = {}): string {
   const val = (v: number | null) => (v === null ? "unset" : String(v));
   const out = [
-    `${operatorLabel(data, owner)}:${stack} at each cast the replay made (${opts.skill ? `skills matching /${opts.skill.source}/, any operator's` : `${operatorLabel(data, owner)}'s casts`}): its value before the cast's frame → just before ${operatorLabel(data, owner)}'s next cast, and the changes between (BuffReplay.stackTraces, as replay --trace-stack prints them); times in s.`,
+    `${operatorLabel(data, owner)}:${stack} at each cast the replay made (${opts.skill ? `skills matching /${opts.skill.source}/, any operator's` : `${operatorLabel(data, owner)}'s casts`}): its value before the cast's frame → just before ${operatorLabel(data, owner)}'s next cast, and the changes between (BuffReplay.stackTraces, as replay --trace-stack prints them); a row whose span changed nothing adds {the changes on the next cast's frame}, the next row's (none: nothing changed it there either); times in s.`,
   ];
   const tally = new Map<string, number>();
   let n = 0;
@@ -79,7 +88,7 @@ export function stackView(data: GameData, logs: readonly DevFixture[], owner: st
     if (!rows.length) continue;
     out.push("", `${d.short}:`);
     for (const r of rows) {
-      out.push(`  ${s(r.t).padStart(7)}  ${operatorLabel(data, r.operator)} ${shortSkill(r.skillId)}${r.placed ? ` (placed as ${shortSkill(r.placed)})` : ""}: ${val(r.before)} → ${val(r.after)}${r.changes.length ? `  [${r.changes.join("; ")}]` : ""}`);
+      out.push(`  ${s(r.t).padStart(7)}  ${operatorLabel(data, r.operator)} ${shortSkill(r.skillId)}${r.placed ? ` (placed as ${shortSkill(r.placed)})` : ""}: ${val(r.before)} → ${val(r.after)}${r.changes.length ? `  [${r.changes.join("; ")}]` : ""}${r.atNext ? `  {on the next cast's frame: ${r.atNext.join("; ")}}` : ""}`);
       const k = `${shortSkill(r.skillId)} at ${val(r.before)}`;
       tally.set(k, (tally.get(k) ?? 0) + 1);
     }

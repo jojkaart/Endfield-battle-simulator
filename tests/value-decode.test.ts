@@ -4,8 +4,9 @@
 // the enemy's Vulnerable stacks: scripts/probes/statuses/vulnerable-reads.ts inverted it by hand. On 9847 the check's
 // "other values 0.30 against 0.36" decodes to the replay's 0 stacks against the log's 2.
 import { describe, expect, it } from "vitest";
-import { createContext, decodeValue, evalContext, valueInputOf, type KitBuff, type ValueExpr } from "@efsim/engine";
+import { decodeValue, valueInputOf, type KitBuff, type ValueExpr } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
+import { evalContextFor } from "./helpers/synthetic.ts";
 import { plainBuild } from "./helpers/zmdlogs.ts";
 
 const data = loadGameData();
@@ -15,10 +16,7 @@ const rate = field.modifiers?.[0]?.value as ValueExpr;
 
 /** The field's rate formula in Gilberta's context at a potential: the counts a value fits. */
 function counts(potential: number, value: number): number[] {
-  const build = { ...plainBuild(G), potential };
-  const ctx = createContext(data, { team: [build], target: { enemy: "eny_0051_rodin", level: 90 }, durationFrames: 30, rotation: [], options: { crit: "never" } });
-  const ec = evalContext(data, build, ctx.panels.get(G) as NonNullable<ReturnType<typeof ctx.panels.get>>, "");
-  return decodeValue(rate, ec, { kind: "enemyVulnerableStacks" }, value, { max: 4 });
+  return decodeValue(rate, evalContextFor(data, { ...plainBuild(G), potential }), { kind: "enemyVulnerableStacks" }, value, { max: 4 });
 }
 
 describe("decoding a listed value into the count it read", () => {

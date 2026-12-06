@@ -1222,6 +1222,15 @@ in the logs):
   end is a logged event's time near the last listed hit (c83c 73.585 s:
   Laevatain's attack1 hit), not an expiry. A buff's listed end is
   bracketed by its last listed and next unlisted hit (`zmdlogs lanes`).
+- **The export's buff lanes are its hits' listing** (round 54, the
+  round-52-views-records report point 3): over the 84 development logs
+  whose detail was cached, every buff lane key (its `::packet/…` suffix
+  cut) is a buff some hit lists, but for 28 keys in 6 buffs
+  (`buff_common_affixes_combo_trigger` in 21 logs), and one listed buff
+  has no lane. So a buff no hit of a fixture lists (Typhoeus's Signs)
+  has no lane either: the export never records it, a fact the fixture
+  gives offline; `zmdlogs raw <fixture> --lanes` names a cached log's
+  exceptions.
 - **A fallback match is a match the replay didn't make**: the log's
   listing fitted where the replay's reading didn't, so the counts look
   fine while a modifier is missing (round 5: Perlica's combo hits matched
@@ -1289,6 +1298,7 @@ takes a fixture's path or its id, e.g. `0c14`, and operators by name):
 | Which single disagreement, taken the log's way, makes an off hit fit | `zmdlogs hits --json`: `counterfactuals` (each difference, the crit flipped, a boundary kit buff on / off, Stagger), against `graded` |
 | Every one-sided landing across fights, for a question of your own | `efsim zmdlogs totals --all --json` (a JSON line each, cached; then `jq`) |
 | Which game-data files use an action type, with its fields | `efsim gamedata find <type>` (e.g. `SwitchModeAction`; an action a disabled parent switches off says so, `--enabled` leaves it out) |
+| Does a field tell actions apart (a census before a report's data claim is built on) | `efsim gamedata find <type> --count <field>` (each value's count, "(absent)" too; round 52's finishWithNextSkillIfNotInherited was true on every CreateBuffAction) |
 | Every listener of one event across kits (a target's death, damage taken) | `efsim gamedata handlers abilityEvent <n>` (or `buffEvent <n>`: each handler, the action types that run and those switched off, ALL DISABLED where nothing runs) |
 | Who creates a buff or casts a skill in the game data | `efsim gamedata who <id>`; its actions: `efsim gamedata tree <id>` |
 | How long after its event each of a kit trigger's own landings (an entity's follow-ups, harasses, lasers) lands, in the replay and in the log; the follow-ups one side has | `efsim zmdlogs followups <fixture…\|--all> --operator <op> [--trigger <re>]` (LandedHit.fired, a replay's record; takes `--kit`, `--assume`; round 19) |
@@ -1366,6 +1376,7 @@ takes a fixture's path or its id, e.g. `0c14`, and operators by name):
 | How late each clock runs across a Stagger break (pairs spanning it, no Stagger cut) | `efsim zmdlogs clocks <fixture…\|--all> --around break` (with and without the engine's break holds; round 23) |
 | Is the Stagger multiplier on for the hits at a break's ms, and after it? | `efsim zmdlogs hits <fixture…\|--all> --at-breaks <ms>` (breakhits.ts: each hit's bar, class, error shape ×1.3 / ×1/1.3, counts at the ms and after; from the hit records' cache; round 32) |
 | What a log's raw lanes are (an enemy lane? whose buffs?) | `efsim zmdlogs raw <fixture> --lanes` (per lane type: count, sources, targets; round 32); never the raw cache's files (they hold the hold-outs' too) |
+| Does the export record a buff at all (a lane, not only a listing) | the fixture's listing (`zmdlogs events <re> --listed <buff>`, `efsim kit`'s Stacks): the buff lanes are the listing but for a few, which `efsim zmdlogs raw <fixture> --lanes` names for a cached log (round 54) |
 | A TimeDilationAction's curve (an entity's own slow-down): its mean scale, when an owner's frame comes | `efsim gamedata curve <id> [--path <json path>] [--frame n]` (round 23) |
 | What is still log-only (or replay-only) today, largest first | `efsim zmdlogs totals --all --side log\|replay [--top n]` (round 23) |
 | Is a lead already fixed (before a brief names it) | `node scripts/lead-status.ts <id@time \| id \| words>…` (docs/open-problems.md's mentions, fixed, open or both; round 23) |
@@ -1384,6 +1395,7 @@ takes a fixture's path or its id, e.g. `0c14`, and operators by name):
 | A kit stack's value (a bank, a counter) step by step | `efsim zmdlogs replay <fixture> --trace-stack owner:stack` (BuffReplay.stackTraces, round 16) |
 | A kit buff's logged runs against the replay's windows, by start | `efsim zmdlogs replay <fixture> --kit-buff owner:id --against-lanes` (kitlanes.ts lanePairs, round 16); an ENDS DIFFER line reads the disputed span by the holder's damage (round 32) |
 | Is a buff the log stops listing absent in the game, or only in the export (a listing gap)? | `efsim zmdlogs kit-lanes --kit-buff owner:id <fixture…\|--all>` (each differing end's span by damage, over many fights; round 32); `zmdlogs clock --kit-buff owner:id --by-damage` (per instance) |
+| How long a gating buff (one a skill's availability reads: Twilight) lasts, by the casts it allows and shuts | `efsim zmdlogs gating --kit-buff owner:id <fixture…\|--all> [--long]` (gatingview.ts, round 54: per window the last cast that needed it and the first it shut after, the holds before each by kind and its own clock there, a bracket on the kit's duration; `--long` runs it 600 s, ReplayProbe.buffSeconds, so no early end cuts a hold; no kit edit) |
 | Where a log's listing thins out (the export drops entries the damage still has) | `efsim zmdlogs listing <fixture…\|--all>` (listinggaps.ts: engine-only kit buffs at hits read by damage, per 10 s stretch; round 32) |
 | A cast's landings against the operator's previous cast (which anchor is constant: a hit-stop or flush moving its own) | `efsim zmdlogs casts --gaps <op> <fixture…\|--all>` (gapsview.ts, round 32) |
 | A batched ms's order: the Stagger bars against the replay's landing order | `efsim zmdlogs replay <fixture>`: the bar on each LAND line of a batch, BATCH where the orders differ (decisionsview.ts batchDisagreements, round 16) |

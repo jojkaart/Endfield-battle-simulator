@@ -39,7 +39,11 @@ export default subcommand({
                                           s before it (default 6) could have opened the window: the operator's
                                           window history there (an opening, its end, an event the cooldown kept
                                           out) and each refusal of its openCombo triggers (whose event, the
-                                          condition that failed); "no candidate" where none (a replay per log)
+                                          condition that failed); "no candidate" where none; then the log's side,
+                                          per openCombo trigger the logged hits in the span whose key shows its
+                                          event (a burst, a reaction and the infliction it consumed, a physical
+                                          status, a shatter), "none in the log", or "the log keys no such event"
+                                          (an infliction, Vulnerable...) (a replay per log)
 `,
   options: { list: { type: "string" }, fresh: { type: "boolean", default: false }, "kept-from": { type: "string" }, openers: { type: "boolean", default: false }, "openers-span": { type: "string" } },
   replays: async ({ values, args, assume, operators, selection }) => replaysLeft("gates", selected(args, selection.all === true, operators).map((d) => d.file), assume, { fresh: values.fresh, keptFrom: values["kept-from"] }),

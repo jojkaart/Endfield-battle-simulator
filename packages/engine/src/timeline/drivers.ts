@@ -139,7 +139,7 @@ export function replayCast(ctx: TimelineContext, state: TimelineState, operator:
     const key = windowKey(ctx, operator, skillId);
     if (!windowOpen(advanced, operator, key, frame)) {
       const before = windowBefore(advanced.comboWindow[key]);
-      advanced = { ...advanced, comboWindow: { ...advanced.comboWindow, [key]: { from: frame, until: frame + 1, count: 1 } } };
+      advanced = { ...advanced, comboWindow: { ...advanced.comboWindow, [key]: { from: frame, until: frame + 1, count: 1, forced: true } } };
       advanced = withWindowEvent(ctx, advanced, { frame, key, kind: "forced", until: frame + 1, count: 1, skillId, cast: advanced.casts.length, ...before });
     }
   }
