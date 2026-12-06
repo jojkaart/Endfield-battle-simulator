@@ -1,11 +1,11 @@
 // docs/tried/ by what its diffs touch (scripts/tried.ts; round 20, the Liino report point 2: a tail-cut diff tried the
 // same day was derived again and its file overwritten by name).
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { editsAt, newSource, parseTried, rebasedHeader, refreshFromCommits, refreshTried, setsDiff, splitTried, touches, touchingText, TRIED_DIR, triedBase, triedDiffs } from "../scripts/tried.ts";
+import { adoptTried, editsAt, newSource, parseTried, rebasedHeader, refreshFromCommits, refreshTried, setsDiff, splitTried, touches, touchingText, TRIED_DIR, triedBase, triedDiffs, withoutEntry } from "../scripts/tried.ts";
 
 describe("scripts/tried.ts", () => {
   const diffs = triedDiffs();
@@ -121,6 +121,56 @@ describe("tried.ts refresh", () => {
       expect(h.text).toMatch(/^\+line 20 other tried$/m);
       expect(h.text).not.toMatch(/b\.ts/);
       expect(() => refreshFromCommits(join(dir, "scratch/x.diff"), "HEAD..HEAD", dir)).toThrow(/is empty/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+// Round 52 (the round-49-held-back report point 2): a diff's end of life, its README entry and mentions with it.
+describe("tried.ts adopt", () => {
+  it("drops a diff's README entry with its indented lines, nothing else", () => {
+    const readme = ["# T", "", "- [a.diff](a.diff): one", "  two", "- [b.diff](b.diff): three", "  four", "", "end"].join("\n");
+    expect(withoutEntry(readme, "a.diff")).toEqual({ text: ["# T", "", "- [b.diff](b.diff): three", "  four", "", "end"].join("\n"), removed: ["- [a.diff](a.diff): one", "  two"] });
+    expect(withoutEntry(readme, "b.diff").text).toBe(["# T", "", "- [a.diff](a.diff): one", "  two", "", "end"].join("\n"));
+    expect(withoutEntry(readme, "c.diff")).toEqual({ text: readme, removed: [] });
+  });
+
+  it("refuses a diff whose hunks aren't in the tree, else removes it and its entry and names its other mentions", () => {
+    const dir = mkdtempSync(join(tmpdir(), "tried-adopt-"));
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" });
+    try {
+      git("init", "-q");
+      git("config", "user.email", "t@example.invalid");
+      git("config", "user.name", "t");
+      mkdirSync(join(dir, "docs/tried"), { recursive: true });
+      mkdirSync(join(dir, "docs/journal"), { recursive: true });
+      writeFileSync(join(dir, ".gitignore"), "scratch/\n");
+      writeFileSync(join(dir, "a.ts"), "one\ntwo\nthree\n");
+      git("add", ".");
+      git("commit", "-q", "-m", "base");
+      writeFileSync(join(dir, "a.ts"), "one\ntwo tried\nthree\n");
+      const body = git("diff");
+      git("checkout", "-q", "--", "a.ts");
+      writeFileSync(join(dir, "docs/tried/x.diff"), `A rule (2026-12-06): held back.\n\n${body}`);
+      writeFileSync(join(dir, "docs/tried/README.md"), "# Tried\n\n- [x.diff](x.diff): the rule\n  more\n");
+      writeFileSync(join(dir, "docs/open.md"), "tried: docs/tried/x.diff\n");
+      writeFileSync(join(dir, "docs/journal/e.md"), "kept docs/tried/x.diff\n");
+      git("add", ".");
+      git("commit", "-q", "-m", "kept");
+      const file = join(dir, "docs/tried/x.diff");
+      // Not adopted yet: refused, nothing changed.
+      const no = adoptTried(file, {}, dir);
+      expect(no.applied).toBe(false);
+      expect(existsSync(file)).toBe(true);
+      // Adopted: a dry run changes nothing, the real one removes the diff and its entry; the journal is history.
+      writeFileSync(join(dir, "a.ts"), "one\ntwo tried\nthree\n");
+      const dry = adoptTried(file, { dryRun: true }, dir);
+      expect(dry).toMatchObject({ applied: true, removed: ["- [x.diff](x.diff): the rule", "  more"], mentions: ["docs/open.md:1:tried: docs/tried/x.diff"] });
+      expect(existsSync(file)).toBe(true);
+      const yes = adoptTried(file, {}, dir);
+      expect(yes.mentions).toEqual(["docs/open.md:1:tried: docs/tried/x.diff"]);
+      expect(existsSync(file)).toBe(false);
+      expect(readFileSync(join(dir, "docs/tried/README.md"), "utf8")).toBe("# Tried\n\n");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

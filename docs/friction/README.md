@@ -31,7 +31,13 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    its STATE_KEY rule, identity, smoke, team-ab and a test per reader
    are a point's work of their own (`friction.ts size` weighs it so;
    round 50, the round-48-views-and-records report point 5: an agent
-   with one such point among nine was summarized after the eighth). The agent writing the
+   with one such point among nine was summarized after the eighth). Its
+   brief lists the files the record passes through on its way to the view,
+   whole or as "may touch with a note": `node scripts/lead-files.ts
+   --record state[:<field>]` (a TimelineState field) or `--record
+   probe[:<field>]` (a ReplayProbe field) prints them (round 52, the
+   round-50-views-records report point 1: two such points were carried
+   after reading the code, their files given to nobody). The agent writing the
    backlog takes about two points fewer than the other: the paperwork
    (carry, both agents' outcomes, the summary, the journal, the roadmap,
    the final snapshots and premerge) costs about two points of its own
@@ -67,7 +73,12 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    through two rounds without a new report hitting it moves to the
    backlog's "Parked" list (one line: title, where its full text is); a
    new report that hits it again brings it back, its text from there.
-5. **The paperwork, in this order** (round 11): the new backlog first,
+5. **The paperwork, in this order** (round 11). The agent writing it waits
+   for the lead's message that the other agent's branch is merged with
+   `node scripts/runstate.ts --wait-ref main` in the Bash tool's background
+   mode (its `EFSIM-DONE wait-ref moved|limit` end wakes it; round 52, the
+   round-50-tools report point 4: a scratch polling script each round),
+   then merges main once. The new backlog first,
    `node scripts/friction.ts carry <backlog.md> <n,…> --start <k> --label
    "<name>,"` (the points carried into it, renumbered, their **From:**
    lines extended; `--lists [--park <n,…>] [--drop <text>]…` also prints

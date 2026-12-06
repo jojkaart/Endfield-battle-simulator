@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chained, commitMessageFile, lockedViewRefusal, namedFixtures, refusal, refusalText, staleMessage, zmdlogsView } from "../scripts/bash-guard.ts";
+import { chained, commitMessageFile, lockedViewRefusal, namedFixtures, pendingCostsRefusal, refusal, refusalText, staleMessage, zmdlogsView } from "../scripts/bash-guard.ts";
 import { cachedWork, cachedWorkLine, viewLockKind } from "../packages/cli/src/viewlock.ts";
 import { REPLAYING } from "../packages/cli/src/commands/zmdlogs.ts";
 import { damagedDocs, damagedText } from "../scripts/check-links.ts";
@@ -187,6 +187,41 @@ describe("scripts/bash-guard.ts", () => {
       expect(refusal(c), c).toMatch(/raw-detail cache|hold-out path/);
     for (const c of [`git status -- . ':!${ho}'`, `git diff --stat main -- . ':(exclude)${ho}'`, `git add ${ho}`, `git commit -q -F m.txt -- ${ho}`, `git checkout main -- ${verdicts}`, "ls node_modules/.cache/efsim/", "du -sh node_modules/.cache", "ls node_modules/.cache/efsim/pins/1.6", "grep -r --exclude-dir=holdout --exclude='*holdout*' x tests", "node scripts/accuracy.ts --compare main"])
       expect(refusal(c), c).toBeUndefined();
+  });
+
+  // Round 52 (the round-50-tools report point 1): pending-costs.json's versions before its rekeying name hold-outs.
+  it("refuses a diff, show or log -p that would print pending-costs.json from before its rekeying, never a stat or an excluding pathspec", () => {
+    // A history: old (before), rekey (the rekeying commit), new (after; touched the file), late (after; didn't).
+    const before = new Set(["old", "rekey"]);
+    const touched = new Set(["old", "rekey", "new"]);
+    const git = {
+      commit: (r: string) => (["old", "rekey", "new", "late"].includes(r) ? r : r === "HEAD" ? "late" : r === "main" ? "new" : undefined),
+      beforeRekey: (c: string) => before.has(c),
+      touching: (revs: readonly string[], limits: readonly string[]) => (limits.includes("-n") ? ["new"] : revs.length && revs.every((r) => r.startsWith("rekey.."))) ? ["new"] : ["new", "rekey", "old"],
+      touches: (c: string) => touched.has(c),
+      mergeBase: () => "rekey",
+    };
+    expect(pendingCostsRefusal("git show rekey", git)).toMatch(/12a7f86.*':!tests\/slow\/pending-costs.json'/);
+    expect(pendingCostsRefusal("git show rekey --stat", git)).toBeUndefined();
+    expect(pendingCostsRefusal("git show rekey -- scripts", git)).toBeUndefined();
+    expect(pendingCostsRefusal("git show new", git)).toBeUndefined();
+    expect(pendingCostsRefusal("git show late", git)).toBeUndefined();
+    expect(pendingCostsRefusal("git show old:tests/slow/pending-costs.json", git)).toMatch(/rekeying/);
+    expect(pendingCostsRefusal("git show HEAD:tests/slow/pending-costs.json", git)).toBeUndefined();
+    expect(pendingCostsRefusal("git diff old HEAD -- tests", git)).toMatch(/rekeying/);
+    expect(pendingCostsRefusal("git diff old..late", git)).toMatch(/rekeying/);
+    expect(pendingCostsRefusal("git diff old HEAD -- . ':!tests/slow/pending-costs.json'", git)).toBeUndefined();
+    expect(pendingCostsRefusal("git diff old HEAD -- scripts/x.ts", git)).toBeUndefined();
+    expect(pendingCostsRefusal("git diff old HEAD --name-only", git)).toBeUndefined();
+    expect(pendingCostsRefusal("git diff new HEAD", git)).toBeUndefined();
+    expect(pendingCostsRefusal("git diff", git)).toBeUndefined();
+    expect(pendingCostsRefusal("git diff main...HEAD", git)).toMatch(/rekeying/);
+    expect(pendingCostsRefusal("git log -p", git)).toMatch(/rekeying/);
+    expect(pendingCostsRefusal("git log -p -n 1", git)).toBeUndefined();
+    expect(pendingCostsRefusal("git log -p rekey..HEAD", git)).toBeUndefined();
+    expect(pendingCostsRefusal("git log -p -- 'tests/*.json'", git)).toMatch(/rekeying/);
+    expect(pendingCostsRefusal("git log --oneline", git)).toBeUndefined();
+    expect(pendingCostsRefusal("git status", git)).toBeUndefined();
   });
 
   it("says a refused chained call ran nothing (round 16, round 15's own report point 1)", () => {

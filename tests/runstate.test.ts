@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { holdoutReach, rerunLines, tailOf, where } from "../scripts/runstate.ts";
+import { holdoutReach, rerunLines, tailOf, waitOptions, waitRef, where } from "../scripts/runstate.ts";
 
 describe("runstate --where", () => {
   it("tails a run's output without its progress lines, its EFSIM-DONE line apart", () => {
@@ -37,6 +37,24 @@ describe("runstate --where", () => {
   });
 
   // Round 26 (the per-version data report point 4): a branch's hold-out reach, as counts.
+  // Round 52 (the round-50-tools report point 4): the paperwork agent's wait for main to move, one command.
+  it("waits for a ref to move off its commit, or gives up at the limit", async () => {
+    let t = 0;
+    const revs = ["aaa", "aaa", "aaa", "bbb"];
+    let calls = 0;
+    const world = { rev: (r: string) => (r === "main" ? (revs[Math.min(calls++, revs.length - 1)] ?? "") : r === "x" ? "" : r), sleep: async (ms: number) => void (t += ms), now: () => t };
+    expect(await waitRef("main", { everyMs: 1000 }, world)).toEqual({ result: "moved", from: "aaa", to: "bbb" });
+    calls = 0;
+    t = 0;
+    expect(await waitRef("main", { everyMs: 1000, limitMs: 1000 }, world)).toEqual({ result: "limit", from: "aaa", to: "aaa" });
+    calls = 0;
+    expect(await waitRef("main", { from: "zzz" }, world)).toEqual({ result: "moved", from: "zzz", to: "aaa" });
+    await expect(waitRef("x", {}, world)).rejects.toThrow(/not a commit/);
+    expect(waitOptions([])).toEqual({ ref: "main", limitMs: 30 * 60_000 });
+    expect(waitOptions(["--from", "abc", "dev", "--limit", "5"])).toEqual({ ref: "dev", from: "abc", limitMs: 5 * 60_000 });
+    expect(() => waitOptions(["--limit", "soon"])).toThrow(/minutes/);
+  });
+
   it("gives a branch's hold-out reach as counts only", () => {
     expect(holdoutReach("HEAD")).toMatch(/^holdout reach of HEAD since its merge base with main \([0-9a-f]{9}\): \d+ file\(s\) under fixtures\/holdout\/ changed; the hold-outs' verdict file (changed|unchanged) \(counts only\)$/);
   });

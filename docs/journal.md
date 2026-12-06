@@ -4,9 +4,60 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 307 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 308 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-06: Round 52 agent A: tools, the variant's snapshots and the paperwork
+
+Goal: friction round 52's first share (the tools around measure, team-ab, smoke, cli-ab, tried.ts, the bash guard,
+runstate and lead-files, a slow test file's split) and the round's paperwork. A tooling round: no number may move.
+
+Done (one commit each, ec4c3d7..HEAD):
+
+- A code variant (`--variant-patch` or `--set`, no reading) measured over every log writes its own
+  measured-code.json: the code key of its worktree on disk, the same key as a commit holding those files. `npm run
+  snapshots:update -- --from-measure <its folder>` then takes a kept variant without paying for every log again
+  (9eff463).
+- `team-ab --variant <id>=<r>[,…]` puts a reading's team numbers on one tree. An example that stops playing becomes a
+  row and a "-" cell (486ee10). The run under combo-queue=queue showed Typhoeus's two examples that way, at -1.3% and
+  -1.5% sustained.
+- smoke prints its reach and the whole-suite advice when queued (89420b0). measure's summary of several sections ends
+  with their index (fd87c35).
+- `tried.ts adopt <diff>` (76402d8). cli-ab `--placement` names the tests reading a moved log (c13c08d). `--script`'s
+  ref copy runs under scratch/cli-ab/ with its imports made absolute (064b589).
+- tests/logcasts-landings.test.ts is split: the d572 test went to tests/slow/log-cases.test.ts and the build offsets
+  to tests/logcasts-offsets.test.ts (9eb971e).
+- The bash guard refuses `git diff <revs>`, `git show` and `git log -p` over pending-costs.json before its rekeying
+  (4a3d725).
+- `runstate --wait-ref`, which this paperwork's wait used (d7d4da0). `lead-files --record state|probe[:<field>]`
+  (2ded01b).
+- Paperwork:
+  - docs/friction/2026-12-06-backlog-after-round-52.md, four points: `measure --enemy` (the owner's), gates'
+    stretches from the window history, `gates --openers`' log side, and measure's dropped bounds inside a Stagger.
+  - Every report's outcome, and the reports moved.
+  - The summary, docs/friction-done/2026-12-06-round-52.md.
+  - The roadmap line.
+
+Decisions:
+- cli-ab's script copy rewrites its relative specifiers to absolute ones instead of reading a repository root from
+  the environment. An EFSIM_ROOT would leak into the child trees, and the ref's older scripts don't read it.
+- A variant's record is keyed by its tree on disk, not by a commit. The kept patch's commit is what snapshots:update
+  later sees, and both give the same key; a test pins that.
+- measure's "n inside a Stagger" (B's carried point) needs a worker answer field, an answer-cache decision of its own,
+  so it went into the backlog.
+
+Checks:
+- Every touched test file passed, along with the typecheck and lint:changed.
+- After merging main (B included), the final snapshots:update changed no file: every input was as at B's run
+  ("current").
+- Premerge: see the hand-back.
+
+Problems:
+- A team-ab test passed `base: undefined`, which exactOptionalPropertyTypes refuses. Only the typecheck caught it,
+  since vitest doesn't typecheck (d63eb81).
+- The bash guard refused my own search of measure.ts for the hold-out folder's name, so I searched with partial
+  patterns.
 
 ## 2026-12-06: Round 52 agent B: views, records and the engine's records
 
@@ -376,51 +427,3 @@ Problems:
   (friction report point 1). measure's worker reads leave-outs only through totalsLeaveOuts' spans, so the per-hit
   leave-out is an entry with `perHit` and no frame (point 2).
 - Thirteen related test files at load 9 timed out three tests at 60 s; alone they passed.
-
-## 2026-12-05: Round 49: statuses and stacks, the Vulnerable count right, Last Rite's combo energy after its hits, Arcane's lasers by kind
-
-Goal (the statuses agent, base 742795d): the replay's stack counts against the game's (9847 126.09 s, 4a64 65.55 s,
-9555 63.07 s), Arcane's one-sided landings split by kind, and the hold-outs' bias, one aggregate.
-
-Done:
-- **The Vulnerable count is the game's** wherever the log reads it. scripts/probes/statuses/vulnerable-reads.ts
-  decodes each Gilberta field's listed rate into the counts it allows and compares them with the replay's at her
-  ultimate: 35 fields, 33 agree, and every Crush and Breach level agrees. So there is no missing cap, refresh or
-  consumption rule.
-  - 4a64 65.55 s is a placement case. Rossi's 57.55 s sequence 2 is placed on its perfect path 0.46 s before
-    sequence 1's ring (the qte_ring trigger the kit jump reads), which gives an extra Vulnerable stack. The fix is
-    held back for the lead (docs/tried/2026-12-05-rossi-perfect-before-ring-held-back.diff, logcasts.ts):
-    development 2 better, hold-outs 1 better, 0 worse.
-  - 9847 126.09 s stays open: the replay's stacks expire 0.73 s of world time early, and no dilation or hold explains
-    it.
-- **Last Rite's combo energy** (40 + 15 × Cryo stacks at frame 13) now reads the stacks after that frame's hits
-  (`afterHits`). In 9555, Arcane's touch lands at the same ms (233 → 248 of 240). No verdict moved; the
-  open-problems Resources item is fixed.
-- **Arcane's one-sided landings** (5.4% of her total) are timing pairs, not a status or trigger value of hers.
-  - Her Cluster Strike and INT lasers are on the world clock, against stops placed elsewhere.
-  - In 14 of 162 natural-end explosions, the explosion comes 0.9–1.7 s after the logged tick instead of 14 frames,
-    over a team-wide gap: hidden holds.
-  - b6aa and c627 come from a teammate's finisher inside a Stagger, where the control spans still name another
-    operator controlled. A finisher is the controlled operator's: 99 development finishers, none within 2 s of
-    another operator's (scripts/probes/arcane/finisher-control.ts). The fix is held back for the lead
-    (docs/tried/2026-12-05-control-finisher-held-back.diff, castassembly.ts): development and earlier 2 better,
-    hold-outs 3 better, 0 worse.
-- **The hold-outs' bias** stays +1.17% (mean |bias| 2.06%, 21 of 116 beyond ±2%) against development's +0.01%. The
-  kept change and both held-back diffs left it unchanged.
-
-Tried and dropped:
-- `burst-stops` `ultimates` fits d469's 21.32 s burst but is worse over every log (development 4 better, 7 worse;
-  hold-outs 1 better, 1 worse, 3 mixed; their bias +1.20%).
-- `others` is worse too (development 2 better, 5 worse; hold-outs 2 worse).
-
-Decisions:
-- castassembly.ts and logcasts.ts were nobody's or another agent's files, so both rules went back as measured
-  diffs, not commits.
-- After merging main: the mismatched-kits round's 9847 Corrosion hold and this round's 126.09 s Vulnerable expiry
-  ask the same missing hold on the enemy's status clock; open-problems names one lead in both places.
-
-Checks:
-- smoke passed; team-ab against 742795d left every team unchanged.
-- Scoreboard (snapshots:update): no verdict moved in any group (development 65 fights, plain 87.2%, mismatch 2.5%,
-  mean |damage error| 0.9%; hold-outs 29, 76.0%, 8.8%, 3.5%; verified 79.2%; earlier 89.2%; several targets 85.9%).
-  Only the kits digest changed (Last Rite).

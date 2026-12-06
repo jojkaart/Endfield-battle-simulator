@@ -54,3 +54,9 @@ slowly in every fight, and fix what has a game-data mechanism (branch worktree-a
 - measure's "Ultimate energy the replay lacked" line with moved logs, and `--variant-edits` for a change in another
   agent's file (casting.ts), with `tried.ts new --edits` keeping it without touching the tree.
 - compileSkill's teamEnergy parts carrying `file`, `via` and `branch`: the mechanism was readable directly.
+
+## Outcome (round 52)
+
+- 1 (A kit's explicit teamEnergy drops `detached` and nothing says so): done (b4ee42e): kitMatch compares a teamEnergy part's `detached`; Xaihi's and Camille's kits keep theirs on the cast with a dataOverride.teamEnergy saying why. The report's premise was false: finishWithNextSkillIfNotInherited is on 59 of the 61 compiled parts, so it marks nothing (agent B's report point 1).
+- 2 (Blocked energy and pre-fight presses are invisible in the resources records): done (435708e): UltimateEnergy.blocked; `resources` adds `blocked sp n` to a short ultimate's line and a `pre-fight press` line (BuffReplay.beforeLog).
+- 3 (`resources --all` at new code takes the lock; devFixtures' withOperators is an AND): done (1dd7ff4): the kept-records queue line prints only when the lock is about to be queued; devFixtures `withAllOperators` (AND) and `withAnyOperator`.

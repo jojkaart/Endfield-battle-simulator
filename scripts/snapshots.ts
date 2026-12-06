@@ -213,13 +213,14 @@ export const MEASURED_CODE = "measured-code.json";
 const MEASURED_FILES = { verified: "log-verdicts.json", pending: "log-verdicts-pending.json", holdout: "log-verdicts-holdout.json" } as const;
 
 /** A complete measure's directory read for --from-measure: its code's key and paths, or why it can't be used. */
-export function measuredCode(dir: string): { readonly key: string; readonly paths: ReadonlyMap<string, string>; readonly commit: string } | { readonly problem: string } {
+export function measuredCode(dir: string): { readonly key: string; readonly paths: ReadonlyMap<string, string>; readonly commit: string; readonly label: string } | { readonly problem: string } {
   const file = join(dir, MEASURED_CODE);
-  if (!existsSync(file)) return { problem: `${relative(ROOT, dir) || dir} has no ${MEASURED_CODE}: only a complete measure writes it (every log, no --assume, --variant, --patch, --set or --live)` };
+  if (!existsSync(file)) return { problem: `${relative(ROOT, dir) || dir} has no ${MEASURED_CODE}: only a complete measure writes it (every log, no --assume, --variant of readings, --patch or --live; a --variant-patch's or --set variant's own folder has one: variant-<n>/ beside other variants)` };
   const missing = Object.values(MEASURED_FILES).filter((f) => !existsSync(join(dir, f)));
   if (missing.length) return { problem: `${relative(ROOT, dir) || dir} lacks ${missing.join(", ")}` };
-  const m = JSON.parse(readFileSync(file, "utf8")) as { key: string; commit: string; paths: [string, string][] };
-  return { key: m.key, commit: m.commit, paths: new Map(m.paths) };
+  const m = JSON.parse(readFileSync(file, "utf8")) as { key: string; commit: string; variant?: string; paths: [string, string][] };
+  // A variant's record (measure.ts, round 52): its commit is the measured code's, its label names the variant too.
+  return { key: m.key, commit: m.commit, label: m.variant ? `${m.commit.slice(0, 9)} with its variant ${m.variant.replace(/^patch:/, "")}` : m.commit.slice(0, 9), paths: new Map(m.paths) };
 }
 
 /**
@@ -505,7 +506,7 @@ async function main(argv: string[]): Promise<number> {
     const now = codeKey();
     const moved = now.key === m.key ? [] : measureMoved(m, now);
     if (moved.length) {
-      process.stderr.write(`snapshots: --from-measure: the measure's code (${m.commit.slice(0, 9)}) isn't the tree's (${moved.join(", ")}; ${NOT_MEASURED_WORDS} don't count): measure this tree, or run snapshots:update without it\n`);
+      process.stderr.write(`snapshots: --from-measure: the measure's code (${m.label}) isn't the tree's (${moved.join(", ")}; ${NOT_MEASURED_WORDS} don't count): measure this tree, or run snapshots:update without it\n`);
       process.stdout.write("EFSIM-DONE snapshots fail\n");
       return 2;
     }

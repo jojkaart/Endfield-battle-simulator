@@ -3,9 +3,32 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { commandModule, commandSources, exportedDeclarations, mayTouchLine, namedImports } from "../scripts/lead-files.ts";
+import { commandModule, commandSources, exportedDeclarations, mayTouchLine, namedImports, RECORD_PATHS, recordPath } from "../scripts/lead-files.ts";
+import { execFileSync } from "node:child_process";
 import { changedFunctions, declaredIn, FAMILIES, FAMILY_DIRS, NO_FAMILY, withDefaults, withFamilyMembers, familyCounts, isCode, leadFiles, parseSplit, splitSpans, unclaimedFiles, unheldFamilyFiles } from "../scripts/lead-files.ts";
 import { ROOT } from "./logverdicts.ts";
+
+// Round 52 (the round-50-views-records report point 1): an engine record's path, each step found by its declaration.
+describe("lead-files --record", () => {
+  const grep = (pattern: string, word: boolean, under: readonly string[] = ["packages"]) => (execFileSync("git", ["grep", "-l", word ? "-w" : "-E", word ? "-F" : "-e", pattern, "--", ...under], { cwd: ROOT, encoding: "utf8" }) || "").split("\n").filter(Boolean).sort();
+  it("finds every step's file in this checkout (a declaration that moves keeps its step right; none may go missing)", () => {
+    for (const kind of Object.keys(RECORD_PATHS)) {
+      const r = recordPath(kind, grep);
+      expect(r.steps.filter((s) => !s.files.length).map((s) => `${kind}: ${s.what}`), "a RECORD_PATHS step whose declaration no packages file has: update its decl").toEqual([]);
+    }
+    const state = recordPath("state", grep);
+    expect(state.files).toEqual(expect.arrayContaining(["packages/engine/src/timeline/state.ts", "packages/engine/src/planning/search.ts", "tests/state-key.test.ts", "packages/logs/src/buffreplay.ts"]));
+    const probe = recordPath("probe", grep).files;
+    expect(probe).toEqual(expect.arrayContaining(["packages/logs/src/buffreplay.ts", "packages/logs/src/replayrun.ts", "packages/logs/src/counterfactual.ts"]));
+    expect(probe.filter((f) => f.startsWith("packages/cli/"))).toEqual([]);
+  });
+
+  it("adds the files naming a field, and refuses an unknown kind", () => {
+    const fake = (p: string, word: boolean) => (word ? [`named:${p}`] : [`decl:${p.slice(0, 12)}`]);
+    expect(recordPath("probe:orderAt", fake).field).toEqual({ name: "orderAt", files: ["named:orderAt"] });
+    expect(() => recordPath("window", fake)).toThrow(/state, probe/);
+  });
+});
 
 describe("lead-files", () => {
   it("counts the code files of the commits whose message names each term, most first", () => {

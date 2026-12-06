@@ -15,7 +15,9 @@
 // test-inputs.ts namedSplit: the command to run them, the logs suite's apart), and, for a timeline/ file or
 // assumptions.ts, that every test file reaches them through the barrels, so the default suite and the logs suite are
 // their related run (the commands, in the background, before premerge). --named runs the named files too, after its
-// own, in the same queue slot.
+// own, in the same queue slot. For a timeline/ file or assumptions.ts it says so at queue time too, before the wait
+// (round 52, the round-51-combo-queue report point 4: the line came after 35 minutes in the queue; a new reading whose
+// default keeps the old behaviour can skip smoke for premerge, which runs both suites).
 //
 // Usage: npm run smoke [-- --full] [-- --named] [-- --at <ref>]  (node scripts/smoke.ts; a short job under the test lock: scripts/testlock.ts)
 //   --at <ref>  that commit's code instead of a snapshot of the tree (round 50: `npm run measure -- --with-smoke` runs
@@ -66,10 +68,30 @@ export function relatedLines(o: { readonly changed: readonly string[]; readonly 
     out.push(`smoke: ${o.named.length} test file(s) outside smoke's name a declaration they changed (${o.names.slice(0, 8).join(", ")}${o.names.length > 8 ? ", …" : ""})${o.ran ? ": run above (--named)" : ": run them before premerge (or smoke --named)"}:`);
     if (!o.ran) out.push(...runCommands(o.named).map((l) => `  ${l}`));
   } else out.push(`smoke: no test file outside smoke's names a declaration they changed${o.names.length ? ` (${o.names.slice(0, 8).join(", ")})` : ""}`);
-  if (o.changed.some((f) => f.startsWith("packages/engine/src/timeline/") || f === "packages/engine/src/assumptions.ts")) {
-    out.push(`smoke: a timeline/ file or assumptions.ts changed: ${o.related.test} of ${o.suites.test} default-suite and ${o.related.logs} of ${o.suites.logs} logs-suite test files reach it through the barrels, and a timing rule or a default reading can move any of them without naming it (round 47: six files pinned a combo window shut by its cooldown); before premerge, in the background: npx vitest run --reporter=default --reporter=./scripts/vitest-progress.ts, then npx vitest run --config vitest.logs.config.ts`);
-  }
+  const whole = wholeSuiteLine(o);
+  if (whole) out.push(whole);
   return out;
+}
+
+/** Whether a changed file reaches every test file through the barrels: a timeline/ file or assumptions.ts. */
+const reachesAll = (f: string) => f.startsWith("packages/engine/src/timeline/") || f === "packages/engine/src/assumptions.ts";
+
+/** The "reaches the whole suite" line, or undefined when no timeline/ file or assumptions.ts changed. */
+function wholeSuiteLine(o: Pick<Parameters<typeof relatedLines>[0], "changed" | "related" | "suites">): string | undefined {
+  if (!o.changed.some(reachesAll)) return undefined;
+  return `smoke: a timeline/ file or assumptions.ts changed: ${o.related.test} of ${o.suites.test} default-suite and ${o.related.logs} of ${o.suites.logs} logs-suite test files reach it through the barrels, and a timing rule or a default reading can move any of them without naming it (round 47: six files pinned a combo window shut by its cooldown); before premerge, in the background: npx vitest run --reporter=default --reporter=./scripts/vitest-progress.ts, then npx vitest run --config vitest.logs.config.ts`;
+}
+
+/**
+ * What smoke says before it queues (round 52, the round-51-combo-queue report point 4: the whole-suite line came after
+ * 35 minutes in the queue): for a timeline/ or assumptions.ts change, that it can't narrow the related tests, so an
+ * agent whose change keeps the old behaviour at the default reading can stop it and go to premerge, which runs both
+ * suites anyway. Nothing for any other change.
+ */
+export function queueLines(o: Pick<Parameters<typeof relatedLines>[0], "changed" | "related" | "suites">): string[] {
+  const whole = wholeSuiteLine(o);
+  if (!whole) return [];
+  return [whole.replace(/^smoke: /, "smoke (at queue time): "), "smoke (at queue time): smoke can't narrow this change; a new reading whose default keeps the old behaviour can skip it: stop this run and start premerge (node scripts/premerge.ts, background mode), which runs both suites"];
 }
 
 /** relatedLines' facts at the snapshot `commit`: the source files changed since main's merge base, and the tests they reach. */
@@ -115,12 +137,20 @@ async function main(argv: string[]): Promise<number> {
   const cwd = join(ROOT, "scratch", "at", snap.commit.slice(0, 9));
   atCommit(snap.commit, cwd);
   process.stdout.write(`smoke: the code is fixed at queue time (${atRef !== undefined ? `--at ${atRef}: ${snap.commit.slice(0, 9)}` : snap.dirty ? `a snapshot ${snap.commit.slice(0, 9)} of the working tree` : `HEAD ${snap.commit.slice(0, 9)}, the tree clean`}, in ${cwd}): keep editing while it waits\n`);
+  // The related facts before the queue (round 52): a change smoke can't narrow says so now, not after the wait.
+  let facts: ReturnType<typeof relatedFacts> | undefined;
+  let factsError: string | undefined;
+  try {
+    facts = relatedFacts(snap.commit, full);
+  } catch (e) {
+    factsError = e instanceof Error ? (e.message.split("\n")[0] ?? "") : String(e);
+  }
+  if (facts) for (const l of queueLines(facts)) process.stdout.write(l + "\n");
   let status = await runLockedAsync(["npx", "vitest", "run", ...reporters, ...SMOKE_FILES], { kind: "short", who: "smoke", done: "smoke", cwd });
   if (full && status === 0) status = await runLockedAsync(["npx", "vitest", "run", "--config", "vitest.logs.config.ts", ...reporters, ...SMOKE_SLOW], { kind: "short", who: "smoke", done: "smoke", cwd });
   // The tests outside smoke's that name what the change's engine and data code changed (round 48).
   let related: string[];
-  try {
-    const facts = relatedFacts(snap.commit, full);
+  if (facts) {
     if (withNamed && status === 0 && facts.named.length) {
       const fast = facts.named.filter((t) => !t.startsWith("tests/slow/"));
       const slow = facts.named.filter((t) => t.startsWith("tests/slow/"));
@@ -128,9 +158,7 @@ async function main(argv: string[]): Promise<number> {
       if (slow.length && status === 0) status = await runLockedAsync(["npx", "vitest", "run", "--config", "vitest.logs.config.ts", ...reporters, ...slow], { kind: "short", who: "smoke", done: "smoke", cwd });
     }
     related = relatedLines({ ...facts, ran: withNamed });
-  } catch (e) {
-    related = [`smoke: the related tests couldn't be read (${e instanceof Error ? e.message.split("\n")[0] : String(e)}): node scripts/test-inputs.ts --related <changed files>`];
-  }
+  } else related = [`smoke: the related tests couldn't be read (${factsError ?? "unknown"}): node scripts/test-inputs.ts --related <changed files>`];
   // A snapshot's own worktree goes after the run (as measure's); HEAD's stays for the next one.
   if (snap.dirty) removeAtCommit(cwd);
   for (const l of related) process.stdout.write(l + "\n");

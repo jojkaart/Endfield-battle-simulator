@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { changedNames, declarations, ImportGraph, inputKeys, mergeLine, mergeRerunOf, namedSplit, namesWord, relatedTests, runCommands, suiteFiles, SUITES, type Tree } from "../scripts/test-inputs.ts";
-import { inSmoke, relatedLines } from "../scripts/smoke.ts";
+import { inSmoke, queueLines, relatedLines } from "../scripts/smoke.ts";
 
 function tree(files: Record<string, string>, folders: Record<string, string> = {}): Tree {
   const blobs = new Map(Object.entries(files).map(([p, t]) => [p, `blob-${p}-${t.length}-${t.charCodeAt(t.length - 1) || 0}`]));
@@ -178,5 +178,10 @@ describe("the tests that name a change", () => {
     expect(lines[4]).toMatch(/^smoke: a timeline\/ file or assumptions.ts changed: 298 of 298 default-suite and 11 of 11 logs-suite/);
     expect(relatedLines({ ...o, changed: ["packages/data/src/tables/x.ts"], named: [] })).toEqual(["smoke: engine and data files changed since the merge base with main: packages/data/src/tables/x.ts", "smoke: no test file outside smoke's names a declaration they changed (runActions)"]);
     expect(relatedLines({ ...o, changed: [] })).toEqual([]);
+    // Round 52: the whole-suite line before the queue wait, nothing for a change smoke can narrow.
+    const queued = queueLines(o);
+    expect(queued[0]).toMatch(/^smoke \(at queue time\): a timeline\/ file or assumptions.ts changed: 298 of 298/);
+    expect(queued[1]).toMatch(/can't narrow this change.*premerge/);
+    expect(queueLines({ ...o, changed: ["packages/data/src/tables/x.ts"] })).toEqual([]);
   });
 });

@@ -1,6 +1,6 @@
 // scripts/team-ab.ts: the identity check's normalisation and the numbers read from an `efsim rules` run.
 import { describe, expect, it } from "vitest";
-import { movedTeams, normalized, parseRules, seedsKind, TEAMS } from "../scripts/team-ab.ts";
+import { assumeArgs, checkMode, compareSides, type CliResult, identity, movedTeams, normalized, parseRules, seedsKind, seedsRows, type Side, TEAMS } from "../scripts/team-ab.ts";
 import { SMOKE_FILES } from "../scripts/smoke.ts";
 
 const sample = `Rules examples/x.rules.json: Akekuri, Si; Estella controlled; 60 s fight; reaction 0.3 s ± 50%; code at 70dc452 with uncommitted changes
@@ -31,6 +31,44 @@ describe("team-ab", () => {
     expect(seedsKind(TEAMS.length)).toBe("short");
     expect(seedsKind(1)).toBe("short");
     expect(seedsKind(4)).toBe("job");
+  });
+
+  // Round 52 (the round-51-combo-queue report point 1): readings on one tree, and an example that stops playing as a row.
+  it("takes --base or --variant, one of them, a variant's readings as --assume arguments", () => {
+    expect(checkMode({ base: "abc", variant: [] })).toBe("base");
+    expect(checkMode({ variant: ["combo-queue=queue"] })).toBe("variant");
+    expect(() => checkMode({ base: "abc", variant: ["a=b"] })).toThrow(/not both/);
+    expect(() => checkMode({ variant: [] })).toThrow(/--base <ref>.*--variant/);
+    expect(() => checkMode({ variant: ["queue"] })).toThrow(/<id>=<reading>/);
+    expect(assumeArgs("a=x,b=y")).toEqual(["--assume", "a=x", "--assume", "b=y"]);
+  });
+
+  it("says an example that stops playing on one side instead of failing the run", () => {
+    const ok = (text: string): CliResult => ({ ok: true, text });
+    const fail = (error: string): CliResult => ({ ok: false, error });
+    expect(compareSides(ok("x"), ok("x"), ["plain", "v"])).toEqual({ same: true, note: "the same" });
+    expect(compareSides(ok("x"), ok("y"), ["plain", "v"])).toEqual({ same: false, note: "differs" });
+    expect(compareSides(ok("x"), fail("Typhoeus combo isn't available at frame 256"), ["plain", "combo-queue=queue"])).toEqual({ same: false, note: "stops playing under combo-queue=queue: Typhoeus combo isn't available at frame 256" });
+    expect(compareSides(fail("e"), fail("e"), ["a", "b"]).same).toBe(true);
+    const sides: Side[] = [{ label: "plain", tree: "/t", assume: [] }, { label: "q=queue", tree: "/t", assume: ["--assume", "q=queue"] }];
+    const runs = [{ team: "a-b", energy: "full" as const, scenario: "s", rules: "r" }];
+    const run = (_tree: string, args: readonly string[]): CliResult => (args.includes("q=queue") && args[0] === "simulate" ? fail("stops") : ok(args.join(" ").replace(/ --assume q=queue/, "")));
+    expect(identity(sides, runs, "1001", run)).toEqual(["a-b (full) simulate under q=queue: stops playing under q=queue: stops"]);
+  });
+
+  it("tables every side, its change against the first, and a side whose rules run fails", () => {
+    const runs = [{ team: "a-b", energy: "full" as const, scenario: "s", rules: "r" }, { team: "c-d", energy: "zero" as const, scenario: "s", rules: "r" }];
+    const two: Side[] = [{ label: "Base (x)", tree: "/b", assume: [] }, { label: "Now", tree: "/n", assume: [] }];
+    const rows = seedsRows(two, runs, new Set(["a-b"]), "1001", (_r, s) => ({ ok: true, text: s.tree === "/b" ? sample : sample.replace("61,837 (sd 720", "62,455 (sd 700") }));
+    expect(rows[0]).toBe("| Team | Energy | | Base (x) | Now | Change |");
+    expect(rows[1]).toBe("|---|---|---|---|---|---|");
+    expect(rows[2]).toBe("| a-b | full | sustained DPS (sd) | 61,837 (720) | 62,455 (700) | +1.00% |");
+    expect(rows[3]).toBe("| | | as a bot / at 0.6 s | 62,841 / 61,208 | 62,841 / 61,208 | +0.00% / +0.00% |");
+    expect(rows.at(-1)).toBe("| c-d | zero | unchanged (its own fight is the same: the team page's numbers) | | | |");
+    const three: Side[] = [{ label: "plain", tree: "/t", assume: [] }, { label: "q=queue", tree: "/t", assume: ["--assume", "q=queue"] }, { label: "q=free", tree: "/t", assume: ["--assume", "q=free"] }];
+    const v = seedsRows(three, runs.slice(0, 1), new Set(["a-b"]), "1001", (_r, s) => (s.label === "q=free" ? { ok: false, error: "no reading free" } : { ok: true, text: sample }));
+    expect(v[0]).toBe("| Team | Energy | | plain | q=queue | vs plain | q=free | vs plain |");
+    expect(v[2]).toBe("| a-b | full | sustained DPS (sd) | 61,837 (720) | 61,837 (720) | +0.00% | fails: no reading free | - |");
   });
 
   it("smoke runs files that exist", () => {

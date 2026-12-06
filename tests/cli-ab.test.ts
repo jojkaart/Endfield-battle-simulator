@@ -5,8 +5,8 @@ import { CASTS_RECORD_FIELDS } from "@efsim/logs";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { outFoldersDiff, scriptCopyPath, scriptSideText, SCRIPT_MASKS } from "../scripts/cli-ab.ts";
-import { HOLDS_KEY, hitsZonesDiff, outputDiff, placementDiff, placementLogs, placementOutputsDiff, recordsVersion, RUN_TIME_PATTERNS, sideText, withIgnored, withRoot } from "../scripts/cli-ab.ts";
+import { outFoldersDiff, scriptCopyPath, scriptCopyText, scriptSideText, SCRIPT_MASKS } from "../scripts/cli-ab.ts";
+import { HOLDS_KEY, hitsZonesDiff, outputDiff, placementDiff, placementLogs, placementOutputsDiff, recordsVersion, RUN_TIME_PATTERNS, sideText, testsNamingLogs, withIgnored, withRoot } from "../scripts/cli-ab.ts";
 
 // Round 40 (the round-36-agent-a report point 1): a refusal compared, a view's own run time ignored.
 describe("cli-ab --allow-fail and --ignore-times", () => {
@@ -86,6 +86,12 @@ describe("cli-ab --placement (round 17, the Zhuang Fangyi and Liino report point
     expect(out).toContain("     1  gone ← anchor");
     expect(out.some((l) => /^ {2}Zhuang Fangyi +3 casts +1 hits$/.test(l))).toBe(true);
     expect(placementDiff(was, was)).toEqual(["the placement of every log (2) is the same"]);
+    // Round 52 (the round-49-held-back report point 3): the tests naming a moved log, with the command to run them.
+    const tests = (logs: readonly string[]) => testsNamingLogs(logs, [{ path: "tests/a.test.ts", text: `devFixtures({ ids: ["ab12"] })` }, { path: "tests/slow/b.test.ts", text: "zmdlogs-ab12" }, { path: "tests/c.test.ts", text: `devFixtures({ ids: ["cd34"] }); 0xab12ff` }]);
+    const withTests = placementDiff(was, now, { summary: true, tests });
+    expect(withTests.slice(-3)).toEqual([expect.stringMatching(/^Tests naming these logs \(2: .*run them before premerge\):$/), "  run: npx vitest run tests/a.test.ts", "  and (the logs suite): npx vitest run --config vitest.logs.config.ts tests/slow/b.test.ts"]);
+    expect(placementDiff(was, now, { summary: true, tests: () => [] }).at(-1)).toBe("Tests naming these logs: none");
+    expect(testsNamingLogs(["zmdlogs-9a8097fcf351"], [{ path: "tests/x.test.ts", text: "fixtures/pending/zmdlogs-9a8097fcf351.json" }, { path: "tests/y.test.ts", text: "'9a80'" }, { path: "tests/z.test.ts", text: "9a80" }])).toEqual(["tests/x.test.ts", "tests/y.test.ts"]);
   });
 
   // Round 18 (round 17's own report point 2): placement-lines prints records (views.ts castsRecords), compared by their
@@ -146,11 +152,43 @@ describe("cli-ab --placement (round 17, the Zhuang Fangyi and Liino report point
 // Round 50 (the round-48-tools report point 1): a script's own output at another commit's version of it.
 describe("cli-ab --script", () => {
   it("copies the ref's script beside this one and masks what differs between two runs", () => {
-    expect(scriptCopyPath("scripts/measure.ts", "abc123456")).toBe("scripts/cli-ab-old-abc123456-measure.ts");
+    expect(scriptCopyPath("scripts/measure.ts", "abc123456", 7)).toBe("scratch/cli-ab/abc123456-7/old-measure.ts");
     expect(SCRIPT_MASKS.length).toBeGreaterThan(3);
     const text = "at-commit: snapshot f575c0a6c of the working tree taken 2026-12-05T21:16:09.061Z\nmeasure: measured 1 logs in 12 s\nwrote /r/scratch/cli-ab/x/ref/summary.txt; log 4e5e a b";
     expect(scriptSideText(text, [["/r/scratch/cli-ab/x/ref", "<out>"]])).toBe("at-commit: snapshot <ignored> of the working tree taken <ignored>\nmeasure: measured 1 logs in <ignored>\nwrote <out>/summary.txt; log 4e5e a b");
   });
+  // Round 52 (the round-50-tools report point 3): the copy runs under scratch/, reading this checkout as the original.
+  it("rewrites the copy's relative imports and ROOT lines to the original's folder, its own import.meta.url kept", () => {
+    const src = [
+      `import { a } from "./usage.ts";`,
+      `import "./side.ts";`,
+      `export { b } from "../packages/logs/src/x.ts";`,
+      `const m = await import("./measure-jobs/k.ts");`,
+      `const w = new URL("./measure-worker.ts", import.meta.url);`,
+      `const R1 = resolve(dirname(fileURLToPath(import.meta.url)), "..");`,
+      `const R2 = resolve(fileURLToPath(import.meta.url), "../..");`,
+      `const R3 = resolve(fileURLToPath(new URL("..", import.meta.url)));`,
+      `const D = dirname(fileURLToPath(import.meta.url));`,
+      `const E = join(import.meta.dirname, "x");`,
+      `if (resolve(process.argv[1]) === fileURLToPath(import.meta.url)) run([fileURLToPath(import.meta.url)]);`,
+      `import { c } from "@efsim/logs";`,
+    ].join("\n");
+    expect(scriptCopyText(src, "/r/scripts").split("\n")).toEqual([
+      `import { a } from "file:///r/scripts/usage.ts";`,
+      `import "file:///r/scripts/side.ts";`,
+      `export { b } from "file:///r/packages/logs/src/x.ts";`,
+      `const m = await import("file:///r/scripts/measure-jobs/k.ts");`,
+      `const w = new URL("file:///r/scripts/measure-worker.ts");`,
+      `const R1 = "/r";`,
+      `const R2 = "/r";`,
+      `const R3 = resolve(fileURLToPath(new URL("file:///r")));`,
+      `const D = "/r/scripts";`,
+      `const E = join("/r/scripts", "x");`,
+      `if (resolve(process.argv[1]) === fileURLToPath(import.meta.url)) run([fileURLToPath(import.meta.url)]);`,
+      `import { c } from "@efsim/logs";`,
+    ]);
+  });
+
   it("compares two out folders' files", () => {
     const root = mkdtempSync(join(tmpdir(), "efsim-cliab-"));
     try {

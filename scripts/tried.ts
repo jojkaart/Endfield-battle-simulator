@@ -48,13 +48,20 @@
 //     re-applied by hand and committed, written back under its name (round 40, the round-39-combo-hold report point
 //     2: a scratch script joined the old header to `git diff`, since `new` refuses an existing name and `git diff >`
 //     over one loses the header). Refuses an empty diff.
+//   node scripts/tried.ts adopt <docs/tried/x.diff> [--dry-run]
+//     the diff's end of life once its change is in the tree (round 52, the round-49-held-back report point 2: adopting
+//     two held-back diffs touched five places by hand): refuses unless its hunks are in the working tree (`git apply
+//     --reverse --check`: a partial adoption shows), then `git rm` the diff, drops its entry from docs/tried/README.md
+//     (its bullet and the bullet's indented lines), and prints every other tracked mention of its file name
+//     (path:line; docs/journal/, the journal page and the hold-outs left out) for the agent to rewrite. --dry-run
+//     checks and prints without changing anything. The commit stays the agent's.
 //
 // tests/tried.test.ts checks that every diff there has a header before its first `diff --git` line (a `git diff >`
 // over an existing file loses it) and a line in docs/tried/README.md.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { atCommit, removeAtCommit } from "./at-commit.ts";
 import { editsDiff } from "./edit.ts";
@@ -291,6 +298,52 @@ export function refreshFromCommits(file: string, commits: string, root = ROOT): 
   return { text: (head.endsWith("\n") ? head : `${head}\n`) + r.stdout, note: r.stdout === diff ? "unchanged: the commits hold the same diff" : `rewritten from ${commits}` };
 }
 
+/**
+ * docs/tried/README.md without a diff's entry: the bullet linking `(<name>)` and the indented lines continuing it.
+ * `removed`: the entry's lines (empty when the README has none).
+ */
+export function withoutEntry(readme: string, name: string): { readonly text: string; readonly removed: readonly string[] } {
+  const lines = readme.split("\n");
+  const start = lines.findIndex((l) => /^- /.test(l) && l.includes(`](${name})`));
+  if (start < 0) return { text: readme, removed: [] };
+  let end = start + 1;
+  while (end < lines.length && /^ {2}\S/.test(lines[end] as string)) end++;
+  return { text: [...lines.slice(0, start), ...lines.slice(end)].join("\n"), removed: lines.slice(start, end) };
+}
+
+/** The pathspecs `adopt` searches for a diff's other mentions: everything tracked but history and the hold-outs. */
+export const ADOPT_MENTION_PATHS = [".", ":!docs/journal", ":!docs/journal.md", ":!docs/tried/README.md", ":!fixtures/holdout", ":!tests/snapshots/log-verdicts-holdout.json", ":!tests/slow/pending-costs.json"] as const;
+
+/**
+ * `tried.ts adopt`: whether the diff's hunks are in the working tree (git apply --reverse --check), then (unless
+ * `dryRun`) the diff removed with `git rm`, its README entry dropped; and its other tracked mentions (path:line).
+ */
+export function adoptTried(file: string, o: { readonly dryRun?: boolean } = {}, root = ROOT): { readonly applied: boolean; readonly why: string; readonly removed: readonly string[]; readonly mentions: readonly string[] } {
+  const rel = relative(root, file);
+  const name = basename(file);
+  const { diff } = splitTried(readFileSync(file, "utf8"));
+  if (!diff) throw new Error(`${rel}: no diff after its header`);
+  const patch = join(root, "scratch", `tried-adopt-${process.pid}.diff`);
+  mkdirSync(dirname(patch), { recursive: true });
+  writeFileSync(patch, diff);
+  let check;
+  try {
+    check = spawnSync("git", ["apply", "--reverse", "--check", "--whitespace=nowarn", patch], { cwd: root, encoding: "utf8" });
+  } finally {
+    rmSync(patch, { force: true });
+  }
+  const grep = () => (spawnSync("git", ["grep", "-n", "-F", name, "--", ...ADOPT_MENTION_PATHS], { cwd: root, encoding: "utf8", maxBuffer: 1 << 26 }).stdout ?? "").split("\n").filter((l) => l && !l.startsWith(`${rel}:`));
+  if (check.status !== 0) return { applied: false, why: (check.stderr || "git apply --reverse --check failed").trim().split("\n").slice(0, 4).join("; "), removed: [], mentions: grep() };
+  const readmeFile = join(dirname(file), "README.md");
+  const readme = existsSync(readmeFile) ? withoutEntry(readFileSync(readmeFile, "utf8"), name) : { text: "", removed: [] };
+  if (!o.dryRun) {
+    const rm = spawnSync("git", ["rm", "-q", "--", rel], { cwd: root, encoding: "utf8" });
+    if (rm.status !== 0) throw new Error(`git rm ${rel}: ${rm.stderr.trim()}`);
+    if (readme.removed.length) writeFileSync(readmeFile, readme.text);
+  }
+  return { applied: true, why: "its hunks are in the working tree", removed: readme.removed, mentions: grep() };
+}
+
 function main(argv: readonly string[]): number {
   if (argv.includes("--help") || argv.includes("-h") || !argv.length) {
     process.stdout.write(`${headerUsage(import.meta.url)}\n`);
@@ -352,6 +405,20 @@ function main(argv: readonly string[]): number {
     const at = optionValues(before, "--at")[0];
     const base = at ?? (file !== undefined ? triedBase(readFileSync(resolve(file), "utf8")) : undefined) ?? "HEAD";
     return runTried(file !== undefined ? resolve(file) : undefined, withs, base, argv.slice(sep + 1), sets);
+  }
+  if (argv[0] === "adopt") {
+    const file = argv[1];
+    if (!file || file.startsWith("-")) throw new Error("usage: node scripts/tried.ts adopt <docs/tried/x.diff> [--dry-run]");
+    const dryRun = argv.includes("--dry-run");
+    const r = adoptTried(resolve(file), { dryRun });
+    if (!r.applied) {
+      process.stdout.write(`tried adopt: ${file} refused: its hunks are not (all) in the working tree (${r.why}); adopt the change first, or refresh the diff (node scripts/tried.ts refresh ${file}) if its context moved\n`);
+      return 1;
+    }
+    process.stdout.write(`tried adopt: ${file}: ${r.why}; ${dryRun ? "would remove it (git rm)" : "removed (git rm)"} and ${r.removed.length ? `${dryRun ? "would drop" : "dropped"} its docs/tried/README.md entry (${r.removed.length} line(s))` : "docs/tried/README.md had no entry for it"}\n`);
+    process.stdout.write(r.mentions.length ? `its other mentions (rewrite each: the change is adopted; docs/journal/ is history and left out):\n${r.mentions.map((l) => `  ${l}`).join("\n")}\n` : "no other tracked file mentions it (docs/journal/ left out)\n");
+    if (!dryRun) process.stdout.write(`then commit: git commit -F scratch/msg.txt -- ${file} docs/tried/README.md <the rewritten files>\n`);
+    return 0;
   }
   if (argv[0] === "refresh") {
     const file = argv[1];

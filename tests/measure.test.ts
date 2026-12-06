@@ -7,13 +7,44 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { compare, type Snapshots } from "../scripts/accuracy.ts";
-import { holdsMovedLines, plainRecordSlot, slotAnswersOf, slotField, staleLines, variantWorkLine } from "../scripts/measure.ts";
+import { holdsMovedLines, plainRecordSlot, slotAnswersOf, slotField, staleLines, summaryIndex, variantWorkLine } from "../scripts/measure.ts";
 import type { EntryAnswer } from "../scripts/measure-worker.ts";
 import { defaultReference, exportedNames, extraJobsOf, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, leftOutLines, whiffLines, gatesLines, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, offsetLines, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
 import { headerUsage, wantsHelp } from "../scripts/usage.ts";
 
 const keys = ["zmdlogs-aaaa11112222.json", "pending/zmdlogs-bbbb11112222.json", "pending/zmdlogs-bbbc11112222.json", "holdout/zmdlogs-cccc11112222.json"];
 const holdouts = new Set(["zmdlogs-cccc11112222"]);
+
+// Round 52 (the round-51-holds report point 3): a run of several sections ends with their index, no folder named.
+describe("measure's summary index", () => {
+  it("indexes each section with its groups' lines by their short names, and nothing for a plain run", () => {
+    const hold = ["Hold-out (fixtures", "holdout, holdout.json `holdout`; aggregates only)"].join("/");
+    const lines = [
+      "data measured: game 1.7",
+      "The plain tree (the code at abc, no variant) against the reference:",
+      "  Verified (fixtures/): unchanged",
+      `  ${hold}: unchanged`,
+      "  Development: kit fights: unchanged",
+      "",
+      "Variant 1 (combo-queue=queue) against the reference (the snapshots at abc): the tree's change and the variant's together (129 logs measured):",
+      `  ${hold}: 2 better`,
+      "Variant 1 against the plain tree (the same code, no variant): the variant's own effect",
+      "  Development (fixtures/pending, holdout.json `development`): 1 worse",
+      "Operator bias on the hits they match (packages/logs bias.ts):",
+      "  Development (3 operator-fights): mean +0.1%",
+    ];
+    const index = summaryIndex(lines, "scratch/measure/x/summary.txt");
+    expect(index[0]).toMatch(/^Index of scratch\/measure\/x\/summary.txt /);
+    expect(index.slice(1)).toEqual([
+      "  line 2: The plain tree (the code at abc, no variant) against the reference (groups: Verified 3, Hold-out 4)",
+      "  line 7: Variant 1 (combo-queue=queue) against the reference (the snapshots at abc): the tree's change and the variant… (groups: Hold-out 8)",
+      "  line 9: Variant 1 against the plain tree (the same code, no variant): the variant's own effect (groups: Development 10)",
+      "  line 11: Operator bias on the hits they match (packages/logs bias.ts) (groups: Development 12)",
+    ]);
+    expect(index.join("\n")).not.toMatch(/fixtures\//);
+    expect(summaryIndex(lines.slice(0, 6), "s")).toEqual([]);
+  });
+});
 
 describe("measure's log selection", () => {
   it("takes ids or unique parts of them", () => {

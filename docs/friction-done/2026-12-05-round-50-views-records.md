@@ -41,3 +41,8 @@ view, decoding a listed value, simulate's readings, list's costs). Branch: the w
 - The answer-cache test's message said exactly what to decide for a worker edit, and `answer-cache.ts --worker-blob
   --write` set the blob.
 - `scripts/edit.ts` edits files made several-block TypeScript changes (backticks and all) safe.
+
+## Outcome (round 52)
+
+- 1 (The engine-record points name a file the brief gives to nobody): done (2ded01b): `node scripts/lead-files.ts --record state[:<field>]` and `--record probe[:<field>]` print the files a TimelineState or ReplayProbe field passes through on its way to a view; docs/friction/README.md says an engine-record point's brief lists them.
+- 2 (A view taking the data only for names fails fixture-data at lint time): already so (9bfc615, before the round): CLAUDE.md's "Code layout" names it (a view needing only the log's id takes `id: string`, one needing only names a `name(op)` function, eventsview.ts).
