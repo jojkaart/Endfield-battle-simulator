@@ -170,11 +170,35 @@ runs gain less: 1.60 → 1.32, 2.40 → 1.66, 2.35 → 2.04 s (diagnosis) and
 1.49 → 1.33, 2.30 → 1.79, 2.29 → 2.37 s (guided analysis). `efsim rules
 --seeds 10` (the old one in-process): 30 / 43 / 38 s → 20 / 30 / 35 s on
 one worker, 11 / 15 / 16 s on three (it plays through the command's pool
-now). Most of the rest is the basic
+now). Most of the rest was the basic
 attack's earliest start after each press (earliestStart, which advances a
-copy of the state) and the presses themselves. The basic attack's options
-are judged from their earliest start after the last press (`judgeEveryFrame`
-checks that shortcut).
+copy of the state) and the presses themselves.
+
+**Speed, round 55** (2026-12-06; behaviour-preserving: the same
+rotations and totals on the four example lists, team-ab's identity
+check). A profile of the two team pages' runs showed most of a run spent
+simulating the same frames twice, by advancing a copy of a state ahead:
+`startsNow` judged the gates of a start that had already moved past the
+state's frame (an ultimate's energy, a combo's window, the SP cost, on
+the state advanced to where the operator is free: 29% of `gear --rules`);
+each press was applied to the state after the last press, which `apply`
+advanced to the press's frame again (a quarter of the owner's team's
+run); and the basic attack's earliest start advanced a copy to it after
+each press (27% of Typhoeus's). Now startFrom takes a `limit` (startsNow
+passes the state's frame: once a gate moves the start past it, the
+answer is "later" and the gates after it, which advance the state, are
+skipped); a press is applied to the read state (the `frames` stepping
+still applies it to the last press's state, so the stepping test also
+checks that the two give the same states); the basic attack's options
+are judged with startsNow at each frame visited, as every other press
+(the earliest-start cache and its `judgeEveryFrame` check are gone); the
+event stepping goes on from the furthest state any read state since the
+last press was advanced to (the memo); and `buttonSkill` is memoised per
+state on a memoised context. What is left is the simulation itself
+(advance's hits, about 40% of a run) and the cues' buttons
+(`skillAvailable` through `situationAt`). The probe
+scripts/probes/planning/rule-runs.ts prints each list's runs as digests
+and their CPU seconds.
 
 **Checks on a run** (`checkRuleRun`, policydiag.ts; the architecture
 review's invariants): every press of a skill button cast what the button

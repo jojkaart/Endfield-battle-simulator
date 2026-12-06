@@ -5,7 +5,7 @@
 // (an operator's battle skill, combo or ultimate, resolved to the skill the button casts then; the controlled
 // operator's dive). The default action is the controlled operator's basic attack.
 
-import { EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, buttonSkill, buttonSkills, canStartAt, createContext, earliestStart, exclusiveUntil, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, skillAvailable, skillCosts, skillSpGain, spAt, startsNow, windowKey, windowOpen, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState } from "../core.ts";
+import { EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, skillCosts, skillSpGain, spAt, startsNow, windowKey, windowOpen, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState } from "../core.ts";
 
 // --- The format ----------------------------------------------------------------
 
@@ -410,8 +410,7 @@ export interface PolicyOptions {
   readonly observer?: PolicyObserver;
   /** A press of the opener or of a rule's sequence that can't start within this many seconds is given up (default 6). */
   readonly waitSeconds?: number;
-  /** Judge the basic attack's options at every frame visited instead of from their earliest start (a check of that shortcut; slower). */
-  readonly judgeEveryFrame?: boolean;
+
   /**
    * `events` (default): the driver visits only the frames where something it reads can change (playRules' nextWake);
    * `frames`: every frame, the reference the event stepping is checked against (the same run; slower).
@@ -482,10 +481,10 @@ export interface PolicyObserver {
 export interface PolicyStartCheck {
   readonly action: RotationAction;
   readonly frame: number;
-  /** startsNow on the read state; canStartAt from the last press (the `frames` stepping); earliestStart for a basic attack's option. */
-  readonly how: "startsNow" | "canStartAt" | "earliestStart";
-  /** startsNow / canStartAt: whether it can start at `frame`; earliestStart: the earliest frame, or "error". */
-  readonly result: boolean | number | "error";
+  /** startsNow on the read state; canStartAt from the last press (the `frames` stepping). */
+  readonly how: "startsNow" | "canStartAt";
+  /** Whether it can start at `frame`. */
+  readonly result: boolean;
 }
 
 /** mulberry32's output function on one 32-bit state: a uniform value in [0, 1). */
@@ -680,22 +679,33 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
     return reaction === 0 ? 0 : Math.max(0, Math.round(reaction * (1 + jitter * (2 * policyDelay(seed, delayKeys[i] as number, k) - 1))));
   };
   const end = scenario.durationFrames;
-  const exact = options.judgeEveryFrame === true;
+
   const everyFrame = options.stepping === "frames";
   const observer = options.observer;
 
   // The state right after the last press, and the state the driver reads at the current frame: that one advanced to
-  // the frame (right after a press, at the press's frame, the same). Every press is applied to the first with its frame,
-  // as `simulate` replays the recorded rotation, and may start only where canStartAt allows, which is what apply then
-  // does (earliestStart judges an `at` on the state then). The event stepping advances the read state from the frame it
-  // last visited (the same state: advance runs what's due in order, and SP doesn't depend on the steps: spAt) and asks
-  // startsNow on it; the `frames` stepping, the reference, advances from the last press at every frame and asks
-  // canStartAt.
+  // the frame (right after a press, at the press's frame, the same). Every press is applied with its frame, as `simulate`
+  // replays the recorded rotation, and may start only where canStartAt allows, which is what apply then does
+  // (earliestStart judges an `at` on the state then). The event stepping advances the read state from the frame it last
+  // visited (the same state: advance runs what's due in order, and SP doesn't depend on the steps: spAt), asks startsNow
+  // on it and applies a press to it (apply from the last press would advance that one to the frame again: a quarter of
+  // a run, round 55); the `frames` stepping, the reference, advances from the last press at every frame, asks
+  // canStartAt and applies a press to the last press's state, as `simulate` does.
   let pressed = init(ctx);
   let st = pressed;
+  // The read states since the last press, its own first: each is that state advanced, so any state one of them was
+  // advanced to (the memo: the basic attack's earliest start and the start checks advance to frames ahead) is that
+  // state advanced too, and the event stepping goes on from the latest of those at or before its frame instead of
+  // simulating the same frames again (round 55).
+  let since: TimelineState[] = [pressed];
   const stateAt = (f: number): TimelineState => {
     if (everyFrame) return f === pressed.frame ? pressed : advance(ctx, pressed, f);
-    return f === st.frame ? st : advance(ctx, st, f);
+    if (f === st.frame) return st;
+    let base = st;
+    for (const c of since) for (const [g, s] of ctx.advanceMemo?.get(c) ?? []) if (g <= f && g > base.frame) base = s;
+    const r = base.frame === f ? base : advance(ctx, base, f);
+    since.push(r);
+    return r;
   };
   const controlled = st.controlled;
   // Every press a list names is checked up front (an operator without that button fails loudly, not when first read).
@@ -723,9 +733,9 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   };
   const press = (action: RotationAction, frame: number, step: PolicyStep | null, rule: number | null) => {
     observer?.press?.(action, frame, step, rule);
-    st = apply(ctx, pressed, { ...action, at: frame });
+    st = apply(ctx, everyFrame ? pressed : st, { ...action, at: frame });
     pressed = st;
-    basicCache = null;
+    since = [st];
     rotation.push({ ...action, at: frame });
     presses.push({ step, rule });
     if (action.operator === controlled && strikeSkills.has(action.skill)) for (let i = 0; i < strikesSince.length; i++) strikesSince[i] = (strikesSince[i] as number) + 1;
@@ -753,47 +763,21 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
     const a = { operator: s.operator, skill };
     return canPress(a) ? a : null;
   };
-  // The basic attack's options and, per option, the earliest frame it can start (earliestStart from the state then: a
-  // lower bound while nothing is pressed, so the frames before it needn't be judged), or "error" (judged at each frame
-  // the driver visits). Judging every option at every frame was most of a run's time.
-  let basicCache: { key: string; earliest: Map<string, number | "error"> } | null = null;
+  // The basic attack: each of its options judged at each frame visited, as any press is. Until round 55 each option's
+  // earliest start after the last press was worked out first (earliestStart, which advances a copy of the state to it)
+  // and the frames before it skipped: most of a run's time once startsNow stopped judging a start it has already seen
+  // move past the state's frame (startFrom's limit), and the same presses (tests/policy-stepping.test.ts).
   const isFinisher = (skill: string) => ctx.data.skills[skill]?.timing?.specification === 8;
-  const basicOptions = (): string[] => {
+  const basicAttack = (frame: number): RotationAction | null => {
+    if (st.controlled !== controlled) return null;
     const options = nextBasics(ctx.data, st, controlled);
     // A finisher first (the input on a Staggered enemy), then the chain's step, then the chain's heads (nextBasics' order).
     options.sort((x, y) => Number(isFinisher(y)) - Number(isFinisher(x)));
-    const key = options.join(",");
-    if (!basicCache || basicCache.key !== key) basicCache = { key, earliest: new Map() };
-    return options;
-  };
-  const basicAttack = (frame: number): RotationAction | null => {
-    if (st.controlled !== controlled) return null;
-    const options = basicOptions();
-    const cache = basicCache as NonNullable<typeof basicCache>;
     for (const skill of options) {
       // A finisher only on a Staggered enemy whose finisher is unused (judged directly: the Stagger starts with a hit).
       if (isFinisher(skill) && (!isStaggered(st, frame) || st.stagger.finisherUsed)) continue;
       const a = { operator: controlled, skill };
-      if (exact || isFinisher(skill)) {
-        if (canPress(a)) return a;
-        continue;
-      }
-      let e = cache.earliest.get(skill);
-      if (e === undefined) {
-        // Not available now (Typhoeus's aerial attacks on the ground): judged again at the next frame visited, cheaply.
-        if (!skillAvailable(ctx, st, controlled, skill, frame)) continue;
-        const r = earliestStart(ctx, st, a);
-        cache.earliest.set(skill, (e = "error" in r ? "error" : r.frame));
-        if (checkHook) checkHook({ action: a, frame, how: "earliestStart", result: e });
-      }
-      // Can't start from here as things stand (its error may pass later as events happen): judged at each frame visited.
-      if (e === "error") {
-        if (canPress(a)) return a;
-        continue;
-      }
-      if (frame < e) continue;
       if (canPress(a)) return a;
-      cache.earliest.delete(skill);
     }
     return null;
   };

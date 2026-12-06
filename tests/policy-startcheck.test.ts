@@ -87,7 +87,7 @@ describe("the observer's start-check and press hooks", () => {
     expect(watched.total).toBe(plain.total);
     expect(pressed).toEqual(watched.rotation);
     expect(checks.length).toBeGreaterThan(pressed.length);
-    // Each press (but the dives and finishers judged elsewhere) follows a passing check of that action at its frame.
-    for (const p of pressed) expect(checks.some((c) => c.frame === p.at && c.action.skill === p.skill && c.result === true) || checks.some((c) => c.how === "earliestStart" && c.action.skill === p.skill)).toBe(true);
+    // Each press follows a passing check of that action at its frame (the basic attack's too since round 55).
+    for (const p of pressed) expect(checks.some((c) => c.frame === p.at && c.action.skill === p.skill && c.result === true)).toBe(true);
   }, 60_000);
 });

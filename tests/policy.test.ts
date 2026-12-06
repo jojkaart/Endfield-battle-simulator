@@ -175,14 +175,12 @@ describe("the rule driver", () => {
     }
   });
 
-  it("records a rotation that `simulate` replays to the same hits; judging every frame changes nothing", () => {
+  it("records a rotation that `simulate` replays to the same hits", () => {
     const sc = fight(30, { options: { ...owner.options, crit: "rolled", seed: 3 } });
     const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
     const r = playRules(data, sc, list(l), { seed: 2 });
     const replay = simulate(data, { ...sc, rotation: r.rotation });
     expect(replay.total).toBe(r.total);
-    const exact = playRules(data, sc, list(l), { seed: 2, judgeEveryFrame: true });
-    expect(exact.rotation).toEqual(r.rotation);
     expect(r.byMinute.reduce((a, b) => a + b, 0)).toBeCloseTo(r.total, 3);
   });
 });
