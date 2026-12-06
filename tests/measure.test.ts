@@ -591,6 +591,17 @@ describe("hidden holds placed again", () => {
     expect(holdsMovedLines([b], ref, now, "x", () => false)).toEqual([]);
     expect(holdsMovedLines([a], new Map(), now, "x", () => false)).toEqual([]);
   });
+
+  // Round 54 (the backlog-after-round-52 point 4): the dropped bounds a Stagger's flatness dropped, where both sides count them.
+  it("counts the dropped bounds inside a Stagger where both sides have the count", () => {
+    const sig = (hash: string, dropped: number, stills?: number) => ({ total: 1536, units: 3, dropped, asks: dropped * 0.5, hash, ...(stills !== undefined ? { stills } : {}) });
+    const [a, h] = ["pending/zmdlogs-aaaa11112222.json", "holdout/zmdlogs-feed11112222.json"];
+    const lines = holdsMovedLines([a, h], new Map([[a, sig("x", 1, 0)], [h, sig("z", 2, 2)]]), new Map([[a, sig("w", 3, 2)], [h, sig("z", 2, 1)]]), "x", (k) => k.startsWith("holdout/"));
+    expect(lines[0]).toContain("dropped bounds over the run 3 → 5 (2 → 3 inside a Stagger), asking 1.50 → 2.50 s");
+    expect(lines[1]).toBe("  zmdlogs-aaaa11112222: total 1.54 → 1.54 s, 3 → 3 units (placed elsewhere), dropped bounds 1 → 3 (asking 0.50 → 1.50 s, 0 → 2 inside a Stagger)");
+    const kept = holdsMovedLines([a, h], new Map([[a, sig("x", 1)], [h, sig("z", 2, 2)]]), new Map([[a, sig("w", 3, 2)], [h, sig("z", 2, 1)]]), "x", (k) => k.startsWith("holdout/"));
+    expect(kept.join("\n")).not.toContain("inside a Stagger");
+  });
 });
 
 // Round 29 (the round-30 team-buffs report point 5; the own-buff holds report point 3): a stale queued tree, a variant run's work.

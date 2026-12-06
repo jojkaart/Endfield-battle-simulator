@@ -1768,12 +1768,17 @@ export function holdsMovedLines(keys: readonly string[], ref: ReadonlyMap<string
   const sum = (m: ReadonlyMap<string, HoldsSig>, f: (h: HoldsSig) => number) => both.reduce((s, k) => s + f(m.get(k) as HoldsSig), 0);
   const s = (ms: number) => (ms / 1000).toFixed(2);
   const dev = moved.filter((k) => !isHoldout(k));
+  // The dropped bounds a Stagger's flatness dropped (HoldsSig.stills, round 54: the backlog-after-round-52 point 4),
+  // where every log on both sides has the count (an answer kept before it reads as unknown).
+  const stillsKnown = both.every((k) => (ref.get(k) as HoldsSig).stills !== undefined && (now.get(k) as HoldsSig).stills !== undefined);
+  const stillsRun = stillsKnown ? ` (${sum(ref, (h) => h.stills ?? 0)} → ${sum(now, (h) => h.stills ?? 0)} inside a Stagger)` : "";
   const out = [
-    `Hidden holds placed again (${against}; every clock of a fight is coupled through them, so a rule on one clock moves other operators' hits): ${moved.length} of ${both.length} logs; dropped bounds over the run ${sum(ref, (h) => h.dropped)} → ${sum(now, (h) => h.dropped)}, asking ${sum(ref, (h) => h.asks).toFixed(2)} → ${sum(now, (h) => h.asks).toFixed(2)} s${moved.length > dev.length ? `; ${moved.length - dev.length} hold-out(s) among them (a count)` : ""}`,
+    `Hidden holds placed again (${against}; every clock of a fight is coupled through them, so a rule on one clock moves other operators' hits): ${moved.length} of ${both.length} logs; dropped bounds over the run ${sum(ref, (h) => h.dropped)} → ${sum(now, (h) => h.dropped)}${stillsRun}, asking ${sum(ref, (h) => h.asks).toFixed(2)} → ${sum(now, (h) => h.asks).toFixed(2)} s${moved.length > dev.length ? `; ${moved.length - dev.length} hold-out(s) among them (a count)` : ""}`,
   ];
   for (const k of dev) {
     const [a, b] = [ref.get(k) as HoldsSig, now.get(k) as HoldsSig];
-    out.push(`  ${idOf(k)}: total ${s(a.total)} → ${s(b.total)} s, ${a.units} → ${b.units} units${a.hash !== b.hash ? " (placed elsewhere)" : ""}, dropped bounds ${a.dropped} → ${b.dropped} (asking ${a.asks.toFixed(2)} → ${b.asks.toFixed(2)} s)`);
+    const stills = a.stills !== undefined && b.stills !== undefined ? `, ${a.stills} → ${b.stills} inside a Stagger` : "";
+    out.push(`  ${idOf(k)}: total ${s(a.total)} → ${s(b.total)} s, ${a.units} → ${b.units} units${a.hash !== b.hash ? " (placed elsewhere)" : ""}, dropped bounds ${a.dropped} → ${b.dropped} (asking ${a.asks.toFixed(2)} → ${b.asks.toFixed(2)} s${stills})`);
   }
   out.push(`  (which units and bounds: \`zmdlogs holds <fixture>\` under each side, or measure --hits; a hit that moved there may be the holds', not the rule's)`);
   return out;
