@@ -484,6 +484,20 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    view had named "at others' stops". The engine's world-clock readyAt shift (clock.ts) moved none of them; the view
    now names the rate buff (a6fa4ea; 134 "at others' stops" pairs at the base, all in Tower 25 logs).
 
+9. **The order of several combo icons** (round 51; engine assumption combo-queue, docs/design/assumptions.md;
+   scripts/probes/timing/combo-order.ts; `zmdlogs gates` order lines). The owner (2026-12-05): the icons fire
+   through one shared key in the order they became available. **Ruled out, as the replay opens windows:** that
+   order (`queue`): of 603 logged presses with another operator's icon up, 236 came with an older icon up, 93 of them
+   with that older combo pressed next from the same window, no new trigger between, mostly 0.1–0.6 s later (3aa6,
+   4bfc, 9d9b: Arclight, then Perlica or Zhuang Fangyi, 14 times). **Decided by the logs:** a used icon comes back
+   without a new trigger once its combo is ready (22 second presses from one window, Rossi's sequences aside: Kay's
+   Tower 25 fights, Wulfgard across a cooldown reset). **Still possible:** newest first (`stack`: 122 presses with a
+   newer icon up, 23 of them only Liino's or Rossi's); the owner's order with windows the game shows no icon for (a
+   trigger inside the cooldown, `combo-window-cooldown` `shut`: 127 older against 74 newer, but shut presses 108 →
+   170; Liino's often unused windows, item 6); an order among icons of one frame (254 presses met only ties: a
+   Final Strike opening two combos) not looked at. The default stays `free` until
+   [test 125](in-game-tests.md#test-125); the readings' cost to the team pages' teams is in the round's journal entry.
+
 The simulation's own gaps (the README's opening shield) were not looked into; the owner's team's examples still
 play (`npm run smoke`).
 

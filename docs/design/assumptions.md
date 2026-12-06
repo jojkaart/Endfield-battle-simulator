@@ -789,22 +789,28 @@ window and nothing resets it (most combos) the two readings are the same.
 
 ## combo-queue
 
-Round 51. The owner (2026-12-05): "When something triggers the combo, icons show up on screen to show each available
-combo and you trigger them by pressing the single shared combo key. You can only trigger them in the order they became
-available by multiple presses if there's multiple." The development logs' presses against the replay's windows
-(`zmdlogs gates --all`, its order lines, GateRow.icons; scripts/probes/timing/combo-order.ts per press): of 1202
-logged combo presses, 529 came with another operator's icon up (its window open, its combo ready), 936 alone, 108 shut,
-60 in a window a press ran in. Ordered by each icon's latest opening or refresh (or its cooldown's end if later), 236
-pressed with an older icon up, 156 of them with that older combo pressed after it in the same window (79cc 46.50 s
-Laevatain, then 49.37 s Arcane, then 50.97 s Si: each pressed 0.2–0.4 s after its own window's latest opening, Si's
-icon up since 45.83 s), against 48 pressed with a newer icon up (24 of them a Liino or Rossi window no press ever
-used, 9 the newer one pressed within 0.3 s after). Ordered by each window's first opening (a refresh keeping its
-place) the count is 292 against 81. In-game test 125 asks which icon one press fires.
+Round 51 (open-problems "Time gates" item 9). The owner (2026-12-05): "When something triggers the combo, icons show
+up on screen to show each available combo and you trigger them by pressing the single shared combo key. You can only
+trigger them in the order they became available by multiple presses if there's multiple." The development logs'
+presses against the replay's windows (scripts/probes/timing/combo-order.ts; `zmdlogs gates` order lines,
+GateRow.icons): of 1708 logged combo presses (Rossi's sequences included), 603 came with another operator's icon up
+(an open window whose combo was ready), 937 alone, 108 shut, 60 again from a window a press ran in. With each icon's
+place its window's latest opening or refresh (or its combo's cooldown's end if later), 254 met ties only (icons of
+one frame: Typhoeus's Final Strike opens Perlica's and Ardelia's), 236 came with an older icon up and 122 with a
+newer one (23 of those only Liino's or Rossi's, windows that often go unused). For 93 of the 236 the older combo was
+pressed later from the same window with no refresh between, mostly 0.1–0.6 s later: two presses in a row, the newer
+icon's combo first (3aa6, 4bfc and 9d9b: Arclight, then Perlica or Zhuang Fangyi, 14 times; Liino, then Perlica or Zhuang
+Fangyi, 11; 79cc 46.50 s Laevatain, 49.37 s Arcane, 50.97 s Si). Under combo-window-cooldown `shut` (no window from a
+trigger inside the cooldown) the counts are 127 older (79 of them pressed later, no refresh) against 74 newer, with
+170 shut presses against 108. The second presses from a window a press ran in (Kay's Tower 25 fights 8, Wulfgard
+across a cooldown reset 6, Arclight 2, one each Si, Liino, Camille, Arcane; Rossi's sequences 40) need no new
+trigger: a used icon comes back when the combo is ready, as queueFrame reads it. In-game test 125 asks which icon one
+press fires.
 
-- `free`: the engine until round 51, and the default until test 125 answers.
-- `queue`: the owner's description. Every development log has presses it forbids (236 of 529 with another icon up).
-- `stack`: newest first, the order the development logs' presses follow but in 48 of 529 (most of those a window no
-  press ever used, which may not be a real icon).
+- `free`: the engine until round 51, and the default until test 125 answers: the logs contradict `queue`.
+- `queue`: the owner's description. The development logs have 236 presses it forbids (127 under `shut`).
+- `stack`: newest first. The development logs have 122 presses it forbids (74 under `shut`), against `queue`'s 236,
+  23 of them only a Liino or Rossi window up.
 
 ## trigger-cooldowns
 

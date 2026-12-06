@@ -3519,11 +3519,12 @@ Sign event they don't show, nor record the screen.
 
 **Why:** the owner's description (2026-12-05) says the shared combo key fires the icons in the order they became
 available (oldest first). The development logs' presses, against the combo windows the replay opens, mostly go the
-other way (round 51, docs/design/assumptions.md "combo-queue"): of 529 presses with another operator's icon up, 236
-came with an older icon up, and in 156 of those the older combo was pressed afterwards from the same window (79cc:
-Si's icon up from 45.83 s, then Laevatain's at 46.50 s, Arcane's at 49.37 s and only then Si's at 50.97 s); 48 came
-with a newer icon up. Either the key fires the newest icon first, or the replay opens some windows the game doesn't
-show (a trigger that makes no icon). The logs record presses, not the screen.
+other way (round 51, docs/design/assumptions.md "combo-queue"): of 603 presses with another operator's icon up, 236
+came with an older icon up, and in 93 of those the older combo was pressed next from the same window with no new
+trigger between, mostly 0.1–0.6 s later (two presses in a row: 3aa6, 4bfc and 9d9b, Arclight's combo, then Perlica's or
+Zhuang Fangyi's, 14 times); 122 came with a newer icon up. Either the key fires the newest icon first, or the replay
+opens some windows the game shows no icon for (a trigger inside the combo's cooldown is one candidate: without those
+windows 127 against 74). The logs record presses, not the screen.
 **How:** in any fight with two combo operators, make A's icon appear first (A's trigger), wait about two seconds, make
 B's icon appear (B's trigger), then press the combo key once. Whose combo plays? (If you can, also: with both icons
 up, trigger A again; then one press.)
