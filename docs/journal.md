@@ -4,9 +4,59 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 309 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 310 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-06: Round 53: Laevatain, a launched tick's jump drop (held back); Twilight's windows
+
+**Goal:** three Laevatain leads, each checked over all 23 of her development logs:
+- Twilight's length (f00d's 88.03 s FORCED battle skill)
+- her combo lock (42–45 frames in Twilight against 57)
+- 1a77's Melting Flame (also f879 112.55 s and c83c 70.06 s)
+
+**Found:**
+- **A launched tick drops her battle skill's jumps** (held back). drivers.ts replayCast drops a jump when a logged
+  landing falls in the part the jump skips, and it judges each landing by its frame. jumpCast itself skips items by
+  schedule.ts `castBound`: a launched hit by its launch frame, a detached item never. Her Magma Fragment ticks are
+  launched at frame 4 and land past frame 30, so they dropped her 30 → 80 jump (the empowered path) and her
+  37 → 215 jump (the plain path). That is 96 of the development logs' 139 JUMPDROP lines, all hers. Judged by
+  castBound, f879's Scorching Heart starts (92.50, 112.57, 127.33 s) match the replay's Melting Flame reaching 4.
+  - Measured at 0b87d9e against 2c04861:
+    - No verdict, hit, bias or resource line moved in the verified, development or earlier logs.
+    - One hold-out got worse (mixed: plain −25), and the hold-out kit fights went 88.9% → 88.6% plain.
+    - team-ab: the same for every team. smoke passed.
+  - Judging only a launched item by its launch frame measured identically.
+  - Reverted. Kept in docs/tried/2026-12-06-launched-landing-no-jumpdrop.diff, to retry once her Melting Flame is
+    right through a tail cut (the next point).
+- **1a77 60.46 s: diagnosed, not fixed.** No Melting Flame gain is too many.
+  - Her battle skill was the empowered one, and its extra hit at frame 104 found no enemy: 3 of the fragment's 10
+    ticks are logged, and no one hits from 61.98 to 65.49 s.
+  - The data's use-up (FinishBuffAction at frame 104) runs without a hit, and Scorching Heart restarts at 82.04 s.
+  - The replay's tail cut at its last logged tick drops the use-up, because the kit ties it to the extra hit. So
+    the replay has no Scorching Heart at 82.94–86.00 s: three hits at ÷1.2, her −2.70% bias in 1a77.
+  - This is log-only and the only such case in her logs. The fix needs a tail cut whose landings whiff while the
+    cast's own actions run on: friction report point 1.
+- **Twilight: no change.**
+  - Every window measured again with the placed hidden holds, and each rule of which stops hold Twilight fitted
+    against them (open-problems "Laevatain's Twilight runs longer than its model", round 53).
+  - The 14 closed windows scatter about ±1.5 s both ways around the model's 17.03 s; the best constant is 17.39 s.
+  - No kind of stop left out fits better: others' ultimates, others' casts, her combos, the hidden holds, Arcane's
+    ultimate_skill2.
+  - Forgeborn (none of Twilight's own holds) now ends with the replay in 17 of 19 runs. So the scatter is
+    Twilight's own, plus 0.6 s of the clock in f00d.
+  - There is no bias for a simulation, so the kit stays.
+- **Combo lock:** her combo's timeline has no release near frame 45. Test 121 stays the way to decide it.
+
+**Measures:** Development, verified and earlier logs and their operator bias were unchanged by the held-back rule
+(Laevatain's bias +0.20% mean, 6 of 18 fights beyond ±2%, before and after). The scoreboard doesn't move: no code
+change is kept.
+
+**Problems:**
+- The Twilight survey needs the kit's duration set long, which the data build refuses without a `dataOverride`
+  (a scratch edit, reverted).
+- `measure --variant-patch` over every log failed twice at its end (EISDIR, friction point 2), so the variant was
+  measured with `--patch` instead.
 
 ## 2026-12-06: Round 53: combo windows, Liino's own bomb and Typhoeus's kept Signs
 
@@ -382,41 +432,3 @@ Checks:
 
 Problem: keptReplaySeconds first sat in a module of its own. The answer-cache test refuses that, because a module that
 reads the answer cache must be in KEY_LEFT_OUT. It moved into measuredrecords.ts.
-
-## 2026-12-05: Round 49 held-back fixes: a finisher as control evidence, Rossi's perfect path after the ring
-
-Goal: apply the round-49 statuses agent's two held-back diffs (its files weren't castassembly.ts or logcasts.ts),
-measure each at the current code (main had since merged the missed-hits change, which moves fight totals), keep the
-ones that still hold. Base 6b22adc.
-
-Done:
-- Both diffs refreshed on 6b22adc (`node scripts/tried.ts refresh`, clean) and measured in one run
-  (`measure --variant-patch` ×2, scratch/measure/2026-12-05T20-35-17), each against the plain tree:
-  - **A finisher shows its operator controlled** (castassembly.ts controlSwaps, controlledFromLog; buffreplay.ts and
-    query.ts pass `data`; ControlEvidence.finisher, `zmdlogs control` prints "a finisher"): a finisher cast's
-    (skillSpecification 8) first logged hit is control evidence, Staggered or not, as a basic hit with Stagger is.
-    Development c627 plain 451 → 455 (−1.6 → −0.7%), earlier b6aa 264 → 268 (−1.7 → −1.4%), hold-outs 3 better, 0
-    worse (plain +12, mismatch −8, fallback −4); bias unchanged. The moves are the cases it was built on (Arcane's
-    Finisher-path lasers after Tangtang's and Si's finishers). Kept; tests/control-path-and-crits.test.ts pins c627
-    61.56 s (Tangtang controlled, the four lasers land; fails before, verify-at).
-  - **Rossi's sequence 2 not perfect before the ring** (logcasts.ts skipNeeds, read by jumpedFirst and
-    pathAlternatives): the no-jump start of a conditional jump whose kit condition is `not buffActive B` is allowed
-    only from the delay of the operator's own trigger giving B on the previous cast (qte_ring, combo_2 frame 52). A
-    rule read from the kit, not a log's: cli-ab --placement moves 3 casts, all Rossi's combo_3 perfect → late, each a
-    perfect start before its ring (4a64 57.55 s, 9a80 7.81 s, c7dd 40.04 s). Development 4a64 damage 1 → 0.5% (the
-    65.55 s Susceptibility reads 3 Vulnerable stacks as listed), c7dd plain 407 → 408 (hidden holds placed again);
-    hold-outs 1 better, 0 worse; development bias +0.01 → +0.00%. Kept; tests/logcasts-landings.test.ts pins 4a64
-    57.55 s late and 9.90 s perfect (fails before).
-- The adopted diffs deleted (docs/tried/README.md "Adopted later"); open-problems' paragraphs (round 31 Arcane item 6,
-  the Avywenna item's 4a64 read) shrunk to a line naming this entry.
-- Scoreboard (snapshots:update after merging main, combo-gates included): development plain 87.2 → 87.3%, mean
-  |damage error| 0.9 → 0.8%, 3 better 0 worse; hold-outs plain 76.0 → 76.1%, matched 88.3 → 88.4%, mismatch 8.8 →
-  8.7%, mean |damage error| 3.5% unchanged, 4 better 0 worse; earlier pending 1 better (b6aa); all but the hold-outs
-  plain 87.5 → 87.6%.
-
-Problems:
-- `snapshots:update --from-measure` can't take a variant run's tree, so the kept variants cost a second full run
-  (friction report point 1). tests/clockview.test.ts pins 9a80's combo_crit instance, which starts with the moved
-  7.81 s cast (6.83 → 7.30 s): no verdict of 9a80 moved, so neither the related run nor snapshots:update's fixture
-  tests named it, and the first premerge failed on it (point 3). logcasts-landings' d572 test timed out at 60 s
-  under load again (45 s alone).

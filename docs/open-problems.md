@@ -454,9 +454,17 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    target); Liino 5 (4360 48.27, 4bfc 124.97 s: the opener 0.86 s after the placed press, 9090 51.83 and 99.93 s:
    the placement of a combo inside her own slow-down; c77c 118.27 s, a Tower 25 cooldown of 3.08 s, 2.4 s past the
    end of the window from 109.90 s her 111.67 s press ran in, no event between); 1a77's Si 72.50 s, a Heat absorb the replay lacks
-   (Laevatain's Melting Flame at 4 in the replay from 58.13 s, but her 60.46 s battle skill shows no empowered extra
-   hit: one Melting Flame gain too many, and at 3 her 70.58 s Final Strike would absorb the Heat and open Si's
-   window; Laevatain's stack nodes, a lead for a later round); cb92's Arcane 124.90 s, a second combo the replay
+   (round 53: no gain too many: Melting Flame was 4 at 58.13 s, the log's Scorching Heart restart there; her 60.46 s
+   battle skill was the empowered one, its extra hit at frame 104 found no enemy (3 of its fragment's 10 ticks logged,
+   no hit by anyone 61.98–65.49 s), and the data's use-up (FinishBuffAction, frame 104) runs without a hit: the
+   82.04 s combo hit restarts Scorching Heart, so it was below 4. The replay's tail cut at 61.53 s, its last logged
+   tick, drops the use-up the kit ties to the extra hit (`consumeAt: "hit"`; replayrun.ts tailCuts; at the base its
+   30 → 80 jump is dropped too, for a fragment tick: "Laevatain's Scorching Heart" below). The replay then has no
+   Scorching Heart from 82.10 s (the log 82.04–87.08 s): her 82.94, 84.17 and 86.00 s hits counted ÷1.2, her −2.70%
+   bias in 1a77 (`node scripts/probes/bias/operator-bias.ts --operator Laevatain --fights`). Log-only: a
+   simulation's extra hit always lands. A fix: a cut tail's landings whiff while the cast's own actions run on (a
+   ReplayCastOptions field), the only such case in her 23 logs (with the held-back jump rule below in: `zmdlogs stack chr_0016_laevat:melting_flame
+   --at-cast normal_skill`: 4 → 4 here and at 7b54 34.47 s, whose extra hit lands at 36.84 s); cb92's Arcane 124.90 s, a second combo the replay
    made 2.60 s before the logged press (placement); Typhoeus 10 since round 50 (logged times), her Sign sources
    being only her floating shots' Nature consumption, any Nature burst on the enemy and the fight start (`gamedata who
    buff_chr_0034_typhoea_normal_skill_arrow_energy_buffer_2`, `…_buffer_1`, `…_buffer_3`): **no Sign source in the 6 s
@@ -641,7 +649,8 @@ ultimate isn't a gain the kits miss).
   replay's Twilight is ≥1.1 s too long, the opposite of the seven closed windows of in-game test 21 (the game's
   longer by 0.1–4.6 s): which of its holds (the combo's +1.9 s at 73.53 s, Arcane's ultimate_skill2 +50 frames at
   79.20 s, others' stops) the game doesn't count here is the Twilight model's question ("Laevatain's Twilight runs
-  longer than its model"), not the energy's.
+  longer than its model"), not the energy's. **Round 53:** no rule of which stops hold Twilight fits it with the
+  other windows (that section's round-53 survey): f00d is the short end of a ±1.5 s scatter around the model.
 - **2ffa's Endministrator (endminf, the virtual roster entry)** at 35.20 and 52.13 s (34.0 and 29.5 of 80): her
   replay-only ultimate hits (a placement case, "The placement cases the one-sided rounds left"). Round 47: her first
   at 12.03 s too, and c703's male Endministrator's at 1.83 s (6.5 of 80) is placed from a `buff_common_originum_frozen`
@@ -3242,8 +3251,14 @@ shares of the off error at that code):**
   +7); the 5th shot's burst stays open.
 - **Next on the list, not kit values:** Xaihi's Auxiliary Crystal Amp (c3c7 56.13 s, 59 hits: no listed run; it needs
   the treated operator at Max HP, which the engine doesn't simulate: the N2 interim); Laevatain's Scorching Heart
-  (f879 112.55 s, c83c 70.06 s: a refresh on reaching 4 Melting Flame that the replay lacks; f879's battle skill at
-  93–97 s is placed off its logged hits); Si's ultimate Amp (1–6 hits a fight at its start or end); Liino's stance
+  (f879 112.55 s found in round 53, docs/journal/2026-12-06-07-round-53-laevatain-a-tick-drops-no-jump-twilight-s-windows.md:
+  a Magma Fragment tick, launched at frame 4, drops her 30 → 80 jump (drivers.ts replayCast judges a skipped landing
+  by its frame, jumpCast by its launch), so the replay's battle skills there take the plain path and never use
+  Melting Flame up; 96 of the development logs' 139 JUMPDROP lines, all hers. The fix (by castBound) moved no
+  development verdict and one hold-out the wrong way (plain −25): held back,
+  docs/tried/2026-12-06-launched-landing-no-jumpdrop.diff, until 1a77's kind of lost use-up is fixed (the shut
+  presses, item 5 of "Time gates"); c83c 70.06 s left: a restart at her combo hit with the replay at 4 since 51.90 s and no battle skill between,
+  against 458b 162.23 s, where a capped combo gain restarts nothing, test 22); Si's ultimate Amp (1–6 hits a fight at its start or end); Liino's stance
   (its own sections below).
 - **Zhuang Fangyi's Sunderblades, left:** d774 104.18 s, the Empyrean's free battle skill: 3 logged hits, no final,
   where the replay plays 8 and the final (300k replay-only); 4d60 125.40 s: the replay's 8 against the log's 9 since
@@ -6158,6 +6173,31 @@ A Twilight-only remainder within ±0.5 s (the four near misses) is not excluded.
 natural end against the replay's (Forgeborn and Scorching Heart here), the excess per
 window against the team's dodge SP (perfect dodges give SP) and against the hit-free
 gaps.
+
+**Round 53 (docs/journal/2026-12-06-07-round-53-laevatain-a-tick-drops-no-jump-twilight-s-windows.md): with the
+placed hidden holds, the windows scatter both ways.** The 29 windows of her 23 logs, Twilight's kit duration set to
+60 s so no early end drops a later hold, each closed window's base (bracket less every hold the replay counts by
+then, per kind: her combos, her battle skills' pauses and their cut, others' ultimates, others' other casts, the
+placed hidden holds, from `zmdlogs replay --trace-buff chr_0016_laevat:twilight` with a scratch kit edit, and `zmdlogs casts`): 14 closed within 4 s. Long side: 0206 41.7 s 18.72–19.24, c83c
+42.5 s 18.61–20.12, 8056 116.0 s 18.27–21.70, 9c0b 2.9 s 17.89–19.17, 458b 156.3 s 17.73–18.37, 3440 43.4 s
+17.39–19.87, f879 97.8 s 17.34–18.04; short side: e49e 55.2 s 14.81–15.75 (17.2–18.2 with its pre-ultimate combo out),
+f00d 60.8 s 14.81–15.96, 8056 12.9 s 12.54–16.43, f879 45.4 s 15.89–16.96; 458b 80.3, 8555 84.5 and f4d7 72.9 s
+contain 17.03. The model (17.03 s from the press) misses 11 of 14 by 9.76 s in all; the best constant, 17.39 s,
+9.02 s; reading `forgeborn` (18.83 s) 13.92 s. **Ruled out (round 53):** a kind of stop that doesn't hold Twilight
+(others' ultimates out: 16.72 s missed at the best constant; others' other casts 9.60; her combos' 1.9 s 11.06; the
+hidden holds 10.45; and every union of them worse than the model); Arcane's ultimate_skill2 (+50 frames) not
+holding it (f00d and e49e would fit, c83c and 9c0b miss by more); her battle skill's pause uncut and no combo hold
+(6.98 s, the only rule below the model's, still no constant inside every bracket: 20.91 > 16.56); the Stagger (no
+order by it, `zmdlogs replay` STAGGER lines beside the windows). Forgeborn's 20 s buff (none of Twilight's own
+holds) now ends within 0.3 s of the replay in 17 of the 19 runs of those ten logs (`zmdlogs kit-lanes --kit-buff
+chr_0016_laevat:wpn_sword_0006.valid`); f00d's (60.78 s) and 8555's (86.56 s) the replay keeps ≥0.6 s past the
+log's listing: the clock there counts ≥0.6 s of holds the game doesn't, and f00d's Twilight is too long by 0.35–1.9 s
+beyond that, by its own holds (one combo, one battle skill). So the scatter is Twilight's own: c83c's window, with
+one combo and no battle skill, still needs 1.6 s more. **Still possible:** Twilight's own holds varying
+by window (her combo's ult_end re-created every 0.1 s over frames 0–57, stacking type 5 read as adding time, as
+potential_5 uses it; her battle skill's pause by the path its jumps take), and the placement of her first plain
+cast, with no bias the logs show for a simulation (best constant 0.36 s over the model, misses both ways): the
+kit stays at 17.03 s, `laevatain-twilight-clock` `model`; in-game test 21's "How" times it.
 
 ## Arcane's Array Arcana on a knife edge (0206, b6aa): closed 2026-11-13
 

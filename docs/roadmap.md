@@ -25,7 +25,10 @@ only where it hides such a mechanism.
   combo); round 53: Liino's own Cosmovoice bomb opens no window of hers (`by: teammate`),
   the other unused windows noise; Typhoeus's seven presses fit a Sign at 8 kept to her
   cooldown's end (kit assumption typhoeus-combo-kept, `trigger` default until test 127);
-  next Laevatain's combo lock (test 121), 1a77's Melting Flame (open-problems "Time gates").
+  next Laevatain's combo lock (test 121), 1a77's Melting Flame (round 53: a tail cut drops
+  her use-up, and a launched tick drops her jumps: held back,
+  docs/tried/2026-12-06-launched-landing-no-jumpdrop.diff; open-problems "Time gates").
+  Twilight's windows scatter ±1.5 s around the model, no bias (round 53).
   Round 51: the shared combo key's order is engine assumption `combo-queue` (`free`
   default; `queue` oldest first, the owner's; `stack` newest first, nearer the logs);
   next test 126 (which icon one press fires), then the default and the examples.
