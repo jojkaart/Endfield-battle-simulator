@@ -214,7 +214,10 @@ was dropped by `stagger-holds`' flatness, not by another clock (round
 51: 9847's ramp). In a fight read per target, a kill gap
 a target of the assignment spans is kept (targets.ts
 `gapsWithTargetsLeft`): the replay's shots there land and the totals
-leave them out (round 39, 9c6e). Under enemy-away `absent` the totals
+leave them out (round 39, 9c6e). A several-targets landing's stack
+gains read the most any target consumed (landing.ts gainsOnOthers: each
+target's projectile hit makes its own consumption check; round 55,
+9c6e's 53.98 s Typhoeus press). Under enemy-away `absent` the totals
 leave out a landing no logged hit stands for from KILL_EDGE_MS before
 an away stretch's last logged hit (enginecheck.ts LEAVING_EDGE_MS,
 round 53: 3aa6's ninth strike a frame before the Si boss's life-ending
@@ -523,7 +526,10 @@ BuffReplay.windowHistory / windowEvents (packages/logs
 windowhistory.ts: a combo window's whole history) and `gates --openers
 [--openers-span s]` (what could have opened a shut press's window, and
 per openCombo trigger the log's side: the logged hits whose key shows
-its event, loggedevents.ts),
+its event, loggedevents.ts; a watched trigger that fired while its
+openCombo's condition failed prints "its openCombo refused",
+TriggerRefusal `openCombo`, round 55: a burst the by-source line seems
+to refuse may have counted),
 `replay <fixture> --windows <operator>` (a combo's windows: what opened
 or refreshed each and by what, an event its cooldown kept out, each
 press with the window it found, the logged press and the hits at its
