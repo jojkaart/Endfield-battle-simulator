@@ -152,6 +152,11 @@ export interface TimelineScenario {
    */
   readonly orderAt?: Readonly<Record<number, readonly string[]>>;
   /**
+   * Kit triggers whose refusals the run records (TimelineState.triggerRefusals): `owner:id`, or `owner:*` for every one
+   * of an operator's (the log check's replay only, a probe's: packages/logs ReplayProbe.refusals). Absent: none.
+   */
+  readonly watchTriggers?: readonly string[];
+  /**
    * The fight's stage's own team-SP settings (GameData.stageSp; the log check's replay sets them from the fixture's
    * stage, packages/logs fixtureStageSp): its start, Max SP and regeneration and grant scales, in place of the ordinary
    * rules' (rules.ts SP). Absent: an ordinary stage, as every simulated fight.
@@ -590,6 +595,23 @@ export interface WindowEvent {
 }
 
 /**
+ * A watched kit trigger's event that it didn't fire on (TimelineState.triggerRefusals; round 52, the
+ * backlog-after-round-50 point 3: Arcane's log-only lasers took 40 minutes to trace to `by: controlled`): the event
+ * matched its `on`, and `reason` refused it: `by` (its cause: whose event, the controlled operator), `cooldown` (its
+ * ready frame in `detail`), `count` (maxCount reached), `perCast` (maxPerCast reached for the event's cast), `if` (its
+ * condition: the first leaf that failed in `detail`), `chance` (the roll missed).
+ */
+export interface TriggerRefusal {
+  readonly frame: number;
+  readonly owner: string;
+  readonly trigger: string;
+  /** The event (actions.ts firingLabel: `hit <operator> <skillId>`, `status <operator> <status>`, …). */
+  readonly event: string;
+  readonly reason: "by" | "cooldown" | "count" | "perCast" | "if" | "chance";
+  readonly detail: string;
+}
+
+/**
  * The whole simulation state: plain data, cheap to copy for branching. A new field needs its rule in
  * planning/search.ts STATE_KEY (KeyRule: `true`, all of it counts; a string, why none of it does; a function, the part
  * that counts), which decides whether the rotation search may merge two states that differ in it
@@ -681,6 +703,8 @@ export interface TimelineState {
    * windowhistory.ts). A statistic, as rolls: nothing in the fight reads it.
    */
   readonly windowEvents?: readonly WindowEvent[];
+  /** The watched triggers' refusals so far, in order (TimelineScenario.watchTriggers; TriggerRefusal). A statistic, as rolls. */
+  readonly triggerRefusals?: readonly TriggerRefusal[];
   /**
    * After a spend: SP.pauseAfterSpendFrames on. Under engine assumption `sp-regen` `pause` the frame until which SP
    * doesn't regenerate; under `ticks` (spTick set) the frame of the first regeneration tick after the spend, the

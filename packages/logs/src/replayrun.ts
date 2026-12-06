@@ -1313,6 +1313,8 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
     ...(opts.targets ? { landingTargets: opts.targets.landings } : {}),
     // A probe's order inside frames (ReplayProbe.orderAt; schedule.ts dueBefore).
     ...(opts.probe?.orderAt ? { orderAt: opts.probe.orderAt } : {}),
+    // A probe's watched triggers, whose refusals the run records (ReplayProbe.refusals).
+    ...(opts.probe?.refusals?.length ? { watchTriggers: opts.probe.refusals } : {}),
     // The stage's own team SP (stage.ts fixtureStageSp: the Glaiver File's 700 start and max, gains halved).
     ...((sp) => (sp ? { stageSp: sp } : {}))(fixtureStageSp(data, fx)),
     // The stage's ultimate energy at the start (stage.ts fixtureStartEnergy: full on the boss-rush stages and Tower 19).

@@ -209,6 +209,18 @@ export interface EvalContext {
   readonly skillValue: (skillId: string, key: string) => number;
 }
 
+/**
+ * The part of a condition that made it false (a views' answer: TriggerRefusal's `if`): inside an `all`, its first
+ * member that fails, followed down; any other condition is its own answer.
+ */
+export function failingLeaf(p: Predicate, c: EvalContext): Predicate {
+  if ("all" in p) {
+    const failed = p.all.find((x) => test(x, c) === false);
+    return failed ? failingLeaf(failed, c) : p;
+  }
+  return p;
+}
+
 /** True, false, or undefined when the context doesn't know (the log checker then tries both). */
 export function test(p: Predicate, c: EvalContext): boolean | undefined {
   if ("all" in p) return and3(p.all.map((x) => test(x, c)));

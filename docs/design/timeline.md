@@ -403,8 +403,11 @@ window event (TimelineState.windowEvents, WindowEvent: opened, refreshed,
 replaced, kept shut by the cooldown, pressed, used, the log replay's forced
 and ahead windows, closed with its buff, reset by a revival; state.ts
 withWindowEvent, round 52), which packages/logs windowhistory.ts assembles
-into each window's stretches (BuffReplay.windowHistory) for the views;
-planning's STATE_KEY leaves them out.
+into each window's stretches (BuffReplay.windowHistory) for the views,
+and the refusals of the kit triggers a probe watches
+(TimelineScenario.watchTriggers, TriggerRefusal: an event its `on` matched
+that its `by`, cooldown, count, per-cast limit, `if` or chance refused;
+`zmdlogs followups`' LOGONLY lines); planning's STATE_KEY leaves them out.
 
 State is **plain data** (flat records and arrays, no object graph), so a
 simulation can be forked by copying: search can simulate a shared opening

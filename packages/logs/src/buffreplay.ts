@@ -22,7 +22,7 @@
 
 import {
   activeAt, advance, readingOf, LINK_FRAMES, lockOnSkill, maxEnergy, skillCosts, spAt, spCostAt, parseReactionEvent, effectiveKit, FPS, reaches,
-  type EventLanding, type GameData, type LandedHit, type LandingInputs, type Modifier, type OperatorKit, type ReactionRecord, type RollRecord, type SkillType, type TargetDeathOptions, type TimelineContext, type TimelineScenario, type TimelineState, type WindowEvent,
+  type EventLanding, type GameData, type LandedHit, type LandingInputs, type Modifier, type OperatorKit, type ReactionRecord, type RollRecord, type SkillType, type TargetDeathOptions, type TimelineContext, type TimelineScenario, type TimelineState, type TriggerRefusal, type WindowEvent,
 } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 
@@ -203,6 +203,8 @@ export interface BuffReplay {
   readonly windowHistory?: readonly WindowStretchRecord[];
   /** The final run's combo window events as the engine recorded them (TimelineState.windowEvents), `shut` ones included. Absent: no run. */
   readonly windowEvents?: readonly WindowEvent[];
+  /** With ReplayProbe.refusals: the watched triggers' refusals in the final run (TimelineState.triggerRefusals). Absent: no run. */
+  readonly triggerRefusals?: readonly TriggerRefusal[];
   /**
    * The final run's timeline context, read-only (round 52, the round-51-combo-queue report point 2: gatesview.ts rebuilt
    * the kits' own windows from the data for the engine's iconQueue): what a view asks the engine about a replayed state
@@ -489,6 +491,13 @@ export interface ReplayProbe {
    * scripts/probes/order/flip-batches.ts rewrote the fixture's logged ms instead). Absent: the order as always.
    */
   readonly orderAt?: Readonly<Record<number, readonly string[]>>;
+  /**
+   * Kit triggers whose refusals to record (`owner:id`, `owner:*` every one of an operator's; TimelineScenario.watchTriggers):
+   * each event a trigger's `on` matched that its `by`, cooldown, count, per-cast limit, `if` or chance refused
+   * (BuffReplay.triggerRefusals; round 52, the backlog-after-round-50 point 3: `zmdlogs followups`' LOGONLY lines).
+   * A record only: the replay's decisions are the same. Absent: none recorded.
+   */
+  readonly refusals?: readonly string[];
 }
 
 /**
@@ -936,7 +945,7 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
     triggerTraces: main?.triggerTraces ?? [],
     stackTraces: main?.stackTraces ?? [],
     windowTraces: main?.windowTraces ?? [],
-    ...(main ? { windowEvents: main.st.windowEvents ?? [], windowHistory: windowHistoryOf(main.st), context: () => main.ctx } : {}),
+    ...(main ? { windowEvents: main.st.windowEvents ?? [], windowHistory: windowHistoryOf(main.st), triggerRefusals: main.st.triggerRefusals ?? [], context: () => main.ctx } : {}),
     appliedStops: main?.appliedStops ?? [],
     hiddenHolds: placedHolds,
     holdClocks,
