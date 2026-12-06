@@ -118,9 +118,10 @@ export interface LogFixture {
    * Hand-written: a stage's damage factor on every hit in a window, which no game table the project reads has and the
    * log doesn't list (c6d8's ×0.1), read from the log as every operator's hits at one factor there (enginecheck.ts
    * stageModifiers), each with its evidence; or a boss's enrage skill cast (StageSkillEntry: 8915's Skydrummer, whose
-   * shields the data gives). Read through stage.ts stageFactorAt (a skill entry expanded into its windows).
+   * shields the data gives), or a boss's break phase's start (StagePhaseEntry: Hard 11's ×0.1, whose factors and end
+   * the data gives). Read through stage.ts stageFactorAt (a skill or phase entry expanded into its windows).
    */
-  readonly stageFactors?: readonly (StageFactor | StageSkillEntry)[];
+  readonly stageFactors?: readonly (StageFactor | StageSkillEntry | StagePhaseEntry)[];
   /**
    * Hand-written: the fight is against several enemies of one template, which the log names by one enemy id (so the
    * import couldn't put it under fixtures/multi-target/), with the evidence. The check reads it per target (engine
@@ -179,6 +180,12 @@ export interface StageFactor {
    * (stage.ts stageFactorAt); `factor` is the phase's damage taken (tests/stage-factors.test.ts).
    */
   readonly endsAtBreak?: string;
+  /**
+   * Set on a window expanded from a StagePhaseEntry (stage.ts stageFactorsOf): the phase's damage taken per element
+   * (EnemyData.breakPhases; Hard 11's Ether ×1), `factor` the one most elements take. stageFactorAt gives a logged hit
+   * its element's (a window of that factor); a replay moment, `factor`.
+   */
+  readonly byElement?: Readonly<Record<string, number>>;
   /** Set on a window expanded from a StageSkillEntry (stage.ts stageFactorsOf): the enrage skill and which shield. */
   readonly skill?: string;
   readonly part?: "calm" | "absorb" | "enraged";
@@ -196,6 +203,20 @@ export interface StageSkillEntry {
   readonly from: number;
   readonly to: number;
   readonly skill: string;
+  readonly why: string;
+}
+
+/**
+ * A boss's break phase's start in a fixture's stageFactors (round 53, Hard 11: EnemyData.breakPhases, packages/data
+ * stageRules.ts loadBreakPhases): `from` is the phase's start (ms; the boss's skill that begins it is its AI's, which
+ * no file the project has says when: the log's hits bound it), `phase` the phase's buff. stage.ts stageFactorsOf
+ * expands it into one window: its damage taken per element from the data, ended at the log's Stagger break (the first
+ * hit at or after `from` whose bar reaches 0, its breaking hit inside: StageFactor.endsAtBreak), or at the log's last
+ * hit where the fight has none.
+ */
+export interface StagePhaseEntry {
+  readonly from: number;
+  readonly phase: string;
   readonly why: string;
 }
 

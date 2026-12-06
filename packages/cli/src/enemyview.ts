@@ -249,11 +249,11 @@ export function enemyView(data: GameData, arg: string): string {
     // Round 32: the phases its born buff ends at the Stagger break, and a number shield's SP (stageRules.ts).
     for (const p of e.breakPhases ?? []) {
       const taken = Object.entries(p.damageTaken).filter(([, v]) => v !== 1).map(([k, v]) => `${k} ×${v}`).join(", ");
-      out.push(`  break phase (stageRules.ts loadBreakPhases; a fixture's stageFactors entry names it, endsAtBreak, with its start): ${p.buff}, damage taken ${taken}${p.poiseDamageTaken !== 1 ? `, Stagger taken ×${p.poiseDamageTaken}` : ""}, ended at the Stagger break`);
+      out.push(`  break phase (stageRules.ts loadBreakPhases; a fixture's stageFactors phase entry gives its start, the data its factors and the log's Stagger break its end: packages/logs stage.ts stageFactorsOf): ${p.buff}, damage taken ${taken}${p.poiseDamageTaken !== 1 ? `, Stagger taken ×${p.poiseDamageTaken}` : ""}, ended at the Stagger break`);
       // Round 33: what starts it (Hard 11: eny_0090_wgabyss_skill01_hdg010 at frame 0), cast when the AI decides.
       const starts = whoMentions(p.buff).filter((m) => m.folder === "SkillData" && m.action === "CreateBuffAction");
       const ai = isObj(row) ? String(row["aiTemplateId"] || "") : "";
-      out.push(`    started by ${starts.length ? starts.map((m) => `${m.file} (${m.context ?? "?"})`).join(", ") : "no skill in the data"}, cast when its AI decides (${ai || "no AI template"}: in neither source on 2026-12-02, node scripts/data-ls.ts ${ai || "<ai>"}): the stageFactors entry's start stays the log's`);
+      out.push(`    started by ${starts.length ? starts.map((m) => `${m.file} (${m.context ?? "?"})`).join(", ") : "no skill in the data"}, cast when its AI decides (${ai || "no AI template"}: in neither source on 2026-12-02, node scripts/data-ls.ts ${ai || "<ai>"}): the stageFactors phase entry's start (its from) stays the log's`);
     }
     if (e.numberShield) {
       out.push(`  number shield: its count at 0 gives the team ${e.numberShield.zeroSp} ${e.numberShield.spKind} SP (the replay: at a target's first hit while another lives, packages/logs targets.ts shieldBreaks)`);

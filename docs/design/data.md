@@ -430,14 +430,19 @@ four operators' hits at once, as a build override is one input from many.
 Where the data shows the phase (round 32, Hard 11: the boss's born buff
 ends buff_eny_0090_wgabyss_State_Cold_hdg010, ×0.1 damage taken, at the
 Stagger break, abilityEvent 21; packages/data stageRules.ts
-`loadBreakPhases`, EnemyData.breakPhases), the entry names it
-(`endsAtBreak`): its factor is the phase's, its `to` the log's Stagger
-break (the first hit after `from` whose bar reaches 0), and the hits at
-`to` that list a Stagger bar, the breaking hit's, are still inside it
-(packages/logs stage.ts `stageFactorAt`, the one window test every
-reader takes); tests/stage-factors.test.ts checks all three against the
-data and the log. Its start stays the log's: the boss's skill that
-creates the phase isn't fetched (SkillData eny_0090_wgabyss_*).
+`loadBreakPhases`, EnemyData.breakPhases), the entry is its start alone
+(round 53: `{ from, phase, why }`, StagePhaseEntry): packages/logs
+stage.ts `stageFactorsOf` expands it into one window (`endsAtBreak`)
+whose factors are the phase's damage taken per element (Ether ×1 in
+Hard 11's: `byElement`, a logged hit taking its element's), its `to` the
+log's Stagger break (the first hit at or after `from` whose bar reaches
+0), and the hits at `to` that list a Stagger bar, the breaking hit's,
+are still inside it (packages/logs stage.ts `stageFactorAt`, the one
+window test every reader takes); tests/stage-factors.test.ts checks all
+three against the data and the log (the hand-written windows of 8bca,
+c627 and c6d8 before round 53 read the same). Its start stays the
+log's: the boss's skill that creates the phase is cast when its AI
+decides (aiconf_eny_0090_wgabyss_hdg010, in neither source).
 Where a boss's own skill trades its shields (round 39, Hard 18: SkillData
 eny_0082_hsbear_skill06_hdg018; packages/data stageRules.ts
 `loadEnrageShields`, EnemyData.enrage), the entry names the skill
