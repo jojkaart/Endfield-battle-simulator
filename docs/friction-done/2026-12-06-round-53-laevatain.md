@@ -99,3 +99,11 @@ combo lock (test 121), and 1a77's Melting Flame. Worked on a worktree branch fro
 - The bias probe's `--fights` parts named the three −16.67% hits that led straight to the missing Scorching Heart.
 - measure's "moved hold-outs' replay decisions" line (JUMPDROP −7) named the kind of change in the hold-out
   without opening it.
+
+## Outcome (round 54)
+
+- 1 (A tail cut can't say "the cast ran on, its landings found nothing"): carried (2026-12-06-backlog-after-round-54.md's accuracy list, "A tail cut whose cast's own actions run on"): it moves the replay, an accuracy round's job.
+- 2 (A `--variant-patch` over every log fails at its end with EISDIR): done (ea8e892): codeKey itself already so (f2e6e7a, round 53); the summary is written before the record, a failing record is one line, an error prints its frames.
+- 3 (Two places decide "what a jump skips", by different rules): carried (2026-12-06-backlog-after-round-54.md's accuracy list, "What a jump skips, one rule"): it moves the replay (docs/tried/2026-12-06-launched-landing-no-jumpdrop.diff).
+- 4 (Bracketing a gating buff's windows by the casts it allows needs a kit edit and two scripts): done (9e7c54c): `zmdlogs gating`, a gating buff's windows bracketed by the casts it gates.
+- 5 (`zmdlogs stack --at-cast` prints a lost use-up and a late one alike): done (db9abd6): a row that changed nothing names the next cast's frame's changes.

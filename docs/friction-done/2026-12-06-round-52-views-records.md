@@ -88,3 +88,11 @@ gates --openers, stack listing in `efsim kit`, and the zmdlogs module list. Bran
   9847 showed the decoded counts (log 2, replay 0) with no probe.
 - identity's "Everything hashed is the same" plus its list of related engine tests was the quickest check after each
   engine record.
+
+## Outcome (round 54)
+
+- 1 (A report's data claim was false and nothing checked it before the build): done (697d148, f8557c5): the census already existed as `gamedata find <type> --count <field>`; its usage moved under find, named as a field's census, and docs/friction/README.md's Suggestion line asks a data claim to quote it.
+- 2 (The compiled kit drops notes, so a view that needs them reads the kit file): done (e97d77e): StackDef.gameBuff and rawKitFile; `efsim kit` reads no kit file.
+- 3 ("Does the log record this buff at all?" isn't answerable offline): done (29ccfb2), in another form: the buff lanes equal the listing but 28 keys in 6 buffs (mostly buff_common_affixes_combo_trigger), so there is no fixture field; `zmdlogs raw --lanes <fixture>` (buffLanesAgainstListing) answers it from the cache.
+- 4 (Twelve points with three engine records ran the context out after the third): done (d23da99): `friction.ts size --split <agent>=<refs> --paperwork <agent>` prints each agent's weighted total and refuses a split over 12 weighted points (10 for the paperwork agent); docs/friction/README.md names the ceiling.
+- 5 (A unit test of an evaluation needs a TimelineContext built by hand): done (e4c0280): tests/helpers evalContextFor, a build's EvalContext in one line.
