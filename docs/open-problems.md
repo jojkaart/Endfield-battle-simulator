@@ -458,9 +458,12 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    battle skill was the empowered one, its extra hit at frame 104 found no enemy (3 of its fragment's 10 ticks logged,
    no hit by anyone 61.98–65.49 s), and the data's use-up (FinishBuffAction, frame 104) runs without a hit: the
    82.04 s combo hit restarts Scorching Heart, so it was below 4. The replay's tail cut at 61.53 s, its last logged
-   tick, drops the use-up the kit ties to the extra hit (`consumeAt: "hit"`; replayrun.ts tailCuts). Log-only: a
+   tick, drops the use-up the kit ties to the extra hit (`consumeAt: "hit"`; replayrun.ts tailCuts; at the base its
+   30 → 80 jump is dropped too, for a fragment tick: "Laevatain's Scorching Heart" below). The replay then has no
+   Scorching Heart from 82.10 s (the log 82.04–87.08 s): her 82.94, 84.17 and 86.00 s hits counted ÷1.2, her −2.70%
+   bias in 1a77 (`node scripts/probes/bias/operator-bias.ts --operator Laevatain --fights`). Log-only: a
    simulation's extra hit always lands. A fix: a cut tail's landings whiff while the cast's own actions run on (a
-   ReplayCastOptions field), the only such case in her 23 logs (`zmdlogs stack chr_0016_laevat:melting_flame
+   ReplayCastOptions field), the only such case in her 23 logs (with the held-back jump rule below in: `zmdlogs stack chr_0016_laevat:melting_flame
    --at-cast normal_skill`: 4 → 4 here and at 7b54 34.47 s, whose extra hit lands at 36.84 s); cb92's Arcane 124.90 s, a second combo the replay
    made 2.60 s before the logged press (placement); Typhoeus 10 since round 50 (logged times), her Sign sources
    being only her floating shots' Nature consumption, any Nature burst on the enemy and the fight start (`gamedata who
@@ -3221,9 +3224,13 @@ shares of the off error at that code):**
   +7); the 5th shot's burst stays open.
 - **Next on the list, not kit values:** Xaihi's Auxiliary Crystal Amp (c3c7 56.13 s, 59 hits: no listed run; it needs
   the treated operator at Max HP, which the engine doesn't simulate: the N2 interim); Laevatain's Scorching Heart
-  (f879 112.55 s fixed in round 53, docs/journal/2026-12-06-07-round-53-laevatain-a-tick-drops-no-jump-twilight-s-windows.md: a Magma Fragment tick had
-  dropped her 30 → 80 jump, so the replay's battle skills there took the plain path and never used Melting Flame up;
-  c83c 70.06 s left: a restart at her combo hit with the replay at 4 since 51.90 s and no battle skill between,
+  (f879 112.55 s found in round 53, docs/journal/2026-12-06-07-round-53-laevatain-a-tick-drops-no-jump-twilight-s-windows.md:
+  a Magma Fragment tick, launched at frame 4, drops her 30 → 80 jump (drivers.ts replayCast judges a skipped landing
+  by its frame, jumpCast by its launch), so the replay's battle skills there take the plain path and never use
+  Melting Flame up; 96 of the development logs' 139 JUMPDROP lines, all hers. The fix (by castBound) moved no
+  development verdict and one hold-out the wrong way (plain −25): held back,
+  docs/tried/2026-12-06-launched-landing-no-jumpdrop.diff, until 1a77's kind of lost use-up is fixed (the shut
+  presses, item 5 of "Time gates"); c83c 70.06 s left: a restart at her combo hit with the replay at 4 since 51.90 s and no battle skill between,
   against 458b 162.23 s, where a capped combo gain restarts nothing, test 22); Si's ultimate Amp (1–6 hits a fight at its start or end); Liino's stance
   (its own sections below).
 - **Zhuang Fangyi's Sunderblades, left:** d774 104.18 s, the Empyrean's free battle skill: 3 logged hits, no final,

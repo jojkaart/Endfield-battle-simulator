@@ -28,7 +28,23 @@ combo lock (test 121), and 1a77's Melting Flame. Worked on a worktree branch fro
 - **Why it helps:** a whole class of log-only reconstructions (a cast whose landings missed but whose state changes
   happened) stops showing up as kit errors in the bias and the Mismatch shares.
 
-## 2. Two places decide "what a jump skips", by different rules
+## 2. A `--variant-patch` over every log fails at its end with EISDIR
+
+- **What happened:** `npm run measure -- --variant-patch scratch/l53/vA-launched-only.diff` replayed all 129 logs
+  for the variant, printed "negative control on 6 verified log(s)", then `measure: EISDIR: illegal operation on a
+  directory, read` and `EFSIM-DONE measure fail`, with no summary. The rerun took every answer from the cache, then
+  queued 25 minutes for the lock and failed the same way. `--live` is refused with `--variant-patch`. `--patch`
+  measured the same diff (a third queue).
+- **Cause (likely):** round 52's variant record (measure.ts `variantRecord`) calls snapshots.ts `codeKey(vtree)` on
+  the variant's scratch/at worktree. codeKey reads every untracked file `git ls-files --others` lists with
+  readFileSync. In an at-commit worktree that includes the linked packages, which are directories (symlinks).
+- **Suggestion:** codeKey skips what isn't a regular file (`statSync(f).isFile()`), with a test on an at-commit
+  worktree. measure writes the summary before the variant record, so a failure there costs the record alone.
+- **Files:** scripts/snapshots.ts (codeKey), scripts/measure.ts (the variant's write order), tests/measure-*.test.ts.
+- **Why it helps:** a variant of code over every log is the standard check of a change against the hold-outs.
+  Today it can't finish.
+
+## 3. Two places decide "what a jump skips", by different rules
 
 - **What happened:** schedule.ts jumpCast skips items by `castBound` (a launched hit by its launch frame, a
   detached item never). drivers.ts replayCast's `contradicted` judged the same jump by each landing's frame. So a
@@ -41,7 +57,7 @@ combo lock (test 121), and 1a77's Melting Flame. Worked on a worktree branch fro
   tests/decisions.test.ts.
 - **Why it helps:** a new kind of scheduled item gets one answer to "does a jump skip it", not two that drift.
 
-## 3. Bracketing a gating buff's windows by the casts it allows needs a kit edit and two scripts
+## 4. Bracketing a gating buff's windows by the casts it allows needs a kit edit and two scripts
 
 - **What happened:** Twilight's length is read from her casts: the last enhanced cast and the first plain cast
   after it. Each window's holds by kind come from `replay --trace-buff`. To keep an early end from dropping later
@@ -63,7 +79,7 @@ combo lock (test 121), and 1a77's Melting Flame. Worked on a worktree branch fro
 - **Why it helps:** Twilight's question is asked every few rounds (18th, 22nd, 53rd). Others with a gating state
   (Wulfgard's, Liino's stance) could use it at once.
 
-## 4. `zmdlogs stack --at-cast` prints a lost use-up and a late one alike
+## 5. `zmdlogs stack --at-cast` prints a lost use-up and a late one alike
 
 - **What happened:** `stack chr_0016_laevat:melting_flame --at-cast normal_skill` printed "4 → 4" for 1a77 60.47 s
   (the use-up lost) and for 7b54 34.47 s (the use-up at 36.83 s, the frame of her next cast: "4 → 0 at cast
