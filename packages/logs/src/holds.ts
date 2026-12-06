@@ -53,15 +53,15 @@ export function notAClockWords(at: RunVersion, def: KitBuff, field: string): str
 
 /**
  * Whether `def` is a layered buff on one shared timer each new layer refreshes (KitBuff.sharedTimer: BuffData
- * stackingType 8 or 10) that nothing else in NOT_A_CLOCK (nor `every`, with `opts.every`) makes no clock. Its layers
- * aren't clocks one by one (notAClock: `maxStacks`), but its timer is: the log lists the buff once, one run from its
- * first layer whose start the refreshes keep (d4fb69b036fe, Chen Qianyu's Slashing Edge listed from 78.34 s to 113.92
- * s through every layer), so the run's end, or its listing at the next layer the replay applies after the timer ran
- * out, is that timer's (holdinputs.ts sharedTimerBounds, and the log's end: sharedTimerEnd).
+ * stackingType 8 or 10) that nothing else in NOT_A_CLOCK makes no clock. Its layers aren't clocks one by one
+ * (notAClock: `maxStacks`), but its timer is: the log lists the buff once, one run from its first layer whose start
+ * the refreshes keep (d4fb69b036fe, Chen Qianyu's Slashing Edge listed from 78.34 s to 113.92 s through every layer),
+ * so a run listed past the replay's expiry is that timer still on (holdinputs.ts sharedTimerEnd, with hidden-holds'
+ * `log` part). As bounds on the hidden holds (each episode of the timer against its run) it was measured and dropped
+ * in round 51: docs/tried/2026-12-06-shared-timer-bounds.diff.
  */
-export function sharedTimerClock(def: KitBuff, opts: { readonly every?: boolean } = {}): boolean {
+export function sharedTimerClock(def: KitBuff): boolean {
   if (def.maxStacks === undefined || !def.sharedTimer) return false;
-  if (opts.every && def.every !== undefined) return false;
   return NOT_A_CLOCK.every((k) => k === "maxStacks" || k === "sharedTimer" || !def[k]);
 }
 

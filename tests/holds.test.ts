@@ -3,7 +3,7 @@
 // none inside a span where nothing holds (the enemy Staggered), and the world holds a frame at a time.
 import { describe, expect, it } from "vitest";
 import { holdWorld, FPS, rampElapsed, statusModifiers, type TimelineState } from "@efsim/engine";
-import { breakHoldStarts, breakStops, comboHoldSpans, gapsWithin, holdPins, loggedLaneEnds, notAClock, notAClockWords, pausedBound, placeHolds, rampBounds, refreshedIn, sharedTimerBounds, sharedTimerClock, sharedTimerEpisodes, statusBounds, statusLanes, tickBounds, withoutGaps, type ClockWhy, type HoldBound, type RampStep } from "@efsim/logs";
+import { breakHoldStarts, breakStops, comboHoldSpans, gapsWithin, holdPins, notAClock, notAClockWords, pausedBound, placeHolds, rampBounds, refreshedIn, sharedTimerClock, statusBounds, statusLanes, tickBounds, withoutGaps, type ClockWhy, type HoldBound, type RampStep } from "@efsim/logs";
 
 const run = (a: number, b: number, min: number, max = Infinity, tag = `run ${a}→${b}`): HoldBound => ({ a, b, min, max, kind: "run", tag, ex: (Number.isFinite(min) ? min : max) / 1000 });
 
@@ -245,36 +245,15 @@ describe("the shared clock rules (holds.ts)", () => {
 });
 
 describe("a layered buff on one shared timer (holds.ts sharedTimerClock)", () => {
-  // d4fb69b036fe's Slashing Edge, as its log shows it: one run from the first layer (3 s), its start kept through the
-  // refreshes, listed on at the next layer (19.6 s) after the replay's timer ran out (19 s), to 26 s; a new run at 38 s.
+  // d4fb69b036fe's Slashing Edge: one run in the log from its first layer, its start kept through the refreshes.
   const at = { provenance: { sources: [] } };
-  const g = "buff_chr_0005_chen_talent_0_1";
-  const def = { id: "edge", label: "edge", target: "self", gameBuff: g, maxStacks: 5, sharedTimer: true } as never;
-  const listing = (t: number, since: number, boundary = false) => {
-    const e = [{ buff: g, zone: "atk", value: 0.08, source: "c", since }];
-    return { t, operator: "c", event: "e", unquantified: [], effects: boundary ? [] : e, boundaryEffects: boundary ? e : [] };
-  };
-  const fx = { hits: [listing(3000, 3000, true), listing(9000, 3000), listing(19600, 3000), listing(26000, 3000), listing(38000, 38000, true)] } as never;
-  // The replay's layers (frames): 3 s and 9 s out together at 19 s; 19.6 s and 23 s out at 33.33 s.
-  const layers = [{ start: 90, end: 570, expired: true }, { start: 270, end: 570, expired: true }, { start: 588, end: 1000, expired: true }, { start: 690, end: 1000, expired: true }];
+  const def = { id: "edge", label: "edge", target: "self", gameBuff: "buff_chr_0005_chen_talent_0_1", maxStacks: 5, sharedTimer: true } as never;
 
   it("is a clock where nothing else makes it none; its layers one by one aren't (notAClock)", () => {
     expect(sharedTimerClock(def)).toBe(true);
     expect(notAClock(at, def)).toBe("maxStacks");
     expect(sharedTimerClock({ ...(def as object), consumedBy: ["x"] } as never)).toBe(false);
     expect(sharedTimerClock({ ...(def as object), sharedTimer: undefined } as never)).toBe(false);
-  });
-
-  it("groups the layers into its timer's episodes: a layer before the timer's end refreshes it", () => {
-    expect(sharedTimerEpisodes(layers)).toEqual([{ first: 90, last: 270, end: 570, expired: true }, { first: 588, last: 690, end: 1000, expired: true }]);
-  });
-
-  it("bounds the holds from the episode's last layer: on at the next layer (from below), else its run's end (both ways)", () => {
-    const why: ClockWhy[] = [];
-    const b = sharedTimerBounds(at, layers, def, "c", "c", loggedLaneEnds(fx), [], (x) => why.push({ clock: "c:edge", holder: "c", ...x }), []);
-    expect(b.map((x) => [x.a, x.b, Math.round(x.min), Math.round(x.max)])).toEqual([[9000, 19600, 400, Infinity], [23000, 38000, -Infinity, 4867]]);
-    expect(why.map((w) => w.run?.since)).toEqual([3000, 3000]);
-    expect(why[0]?.verdict).toContain("(on at the next layer)");
   });
 });
 
