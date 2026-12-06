@@ -31,6 +31,12 @@
 //                                                  a holder past its expected time "overdue by m min", and each ticket
 //                                                  waiting for it says so (its estimate is then a floor: stop and
 //                                                  requeue narrower, or wait; round 42)
+//                                                  and then, for each of this worktree's waiting measure and team-ab
+//                                                  tickets, a later ticket of its own that makes it redundant (the
+//                                                  same job and options at a code that contains its code: stop the
+//                                                  earlier one), and a measure --with-smoke / --with-team-ab that
+//                                                  covers a waiting smoke or team-ab (round 50, the round-49-combo-
+//                                                  gates report point 1)
 //        node scripts/with-lock.ts --history [h]   the last h hours (24) of the lock's runs: per job its runs, median
 //                                                  run, median and longest wait, its lock time, and what the waits
 //                                                  were spent behind (round 25; runs before round 25 have no wait),
@@ -42,7 +48,8 @@
 import { loadavg } from "node:os";
 import { basename, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { historyStatus, LOCK_KINDS, queueStatus, runLockedAsync, type LockKind } from "./testlock.ts";
+import { spawnSync } from "node:child_process";
+import { historyStatus, liveTickets, LOCK_KINDS, queueDir, queueStatus, runLockedAsync, testLockFile, type LockKind } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
 
 const load = () => loadavg().map((x) => x.toFixed(1)).join(" ");
@@ -62,9 +69,71 @@ export function batchWarning(argv: readonly string[]): string {
   return `with-lock: ${script} is a shell script: it holds the lock for all its jobs, and others wait for the whole batch. Wrap each job on its own (CLAUDE.md "Long runs"); --batch if a batch is really meant`;
 }
 
+/** The options that only fix a job's code or its run (a measure's queue-time pins): left out when two tickets are compared. */
+const CODE_OPTIONS = new Set(["--snapshot", "--snapshot-head", "--queued", "--at", "--now", "--moved"]);
+
+/** A measure or team-ab ticket's job (its script), code and other words; null for another job. */
+export function ticketJob(command: string): { readonly job: "measure" | "team-ab"; readonly code: string | undefined; readonly rest: string; readonly smoke: boolean; readonly teamAb: boolean } | null {
+  const words = command.split(/\s+/);
+  const script = words.findIndex((w) => /(?:^|\/)(measure|team-ab)\.ts$/.test(w));
+  if (script < 0) return null;
+  const job = /measure\.ts$/.test(words[script] as string) ? "measure" : "team-ab";
+  const after = words.slice(script + 1);
+  let code: string | undefined;
+  const rest: string[] = [];
+  for (let i = 0; i < after.length; i++) {
+    const w = after[i] as string;
+    if (CODE_OPTIONS.has(w)) {
+      if (w === "--at" || w === "--snapshot" || w === "--now") code ??= after[i + 1];
+      i++;
+    } else if (w === "--with-team-ab" || w === "--phase") i++;
+    else if (w !== "--with-smoke") rest.push(w);
+  }
+  return { job, code, rest: rest.join(" "), smoke: after.includes("--with-smoke"), teamAb: after.includes("--with-team-ab") };
+}
+
+/**
+ * For each of `worktree`'s waiting tickets, the later ticket of its own that makes it redundant (round 50): the same
+ * job with the same options at a code containing its code (`isAncestor`), or for a smoke or team-ab, a later measure
+ * that runs it (--with-smoke, --with-team-ab). The holder (claimed) is never redundant.
+ */
+export function redundantLines(tickets: readonly { readonly worktree: string; readonly command: string; readonly label?: string; readonly arrival: number; readonly claimed?: number }[], worktree: string, isAncestor: (a: string, b: string) => boolean): string[] {
+  const mine = tickets.filter((t) => t.worktree === worktree).sort((a, b) => a.arrival - b.arrival);
+  const out: string[] = [];
+  const name = (t: (typeof mine)[number]) => t.label ?? t.command.split(/\s+/).slice(0, 3).join(" ");
+  for (const [i, t] of mine.entries()) {
+    if (t.claimed !== undefined) continue;
+    const a = ticketJob(t.command);
+    const isSmoke = !a && /^smoke\b|\bsmoke\.ts\b/.test(`${t.label ?? ""} ${t.command}`);
+    for (const later of mine.slice(i + 1)) {
+      const b = ticketJob(later.command);
+      if (!b) continue;
+      const contains = a?.code !== undefined && b.code !== undefined && (a.code === b.code || b.code.startsWith(a.code) || a.code.startsWith(b.code) || isAncestor(a.code, b.code));
+      const why =
+        a && a.job === b.job && a.rest === b.rest && contains
+          ? `the later ${b.job} with the same options at ${b.code?.slice(0, 9)} contains this one's code (${a.code?.slice(0, 9)})`
+          : isSmoke && b.job === "measure" && b.smoke
+            ? "the later measure --with-smoke runs smoke at its code"
+            : a?.job === "team-ab" && b.job === "measure" && b.teamAb
+              ? "the later measure --with-team-ab runs team-ab at its code"
+              : null;
+      if (why) {
+        out.push(`redundant: this worktree's ${name(t)} (queued ${new Date(t.arrival).toISOString().slice(11, 16)}): ${why}; stop it (its own shell) unless its code is wanted alone`);
+        break;
+      }
+    }
+  }
+  return out;
+}
+
 async function main(argv: string[]): Promise<number> {
   if (argv[0] === "--status") {
     process.stdout.write(queueStatus() + "\n");
+    const lock = testLockFile();
+    if (lock) {
+      const isAncestor = (a: string, b: string) => spawnSync("git", ["merge-base", "--is-ancestor", a, b], { cwd: process.cwd() }).status === 0;
+      for (const l of redundantLines(liveTickets(queueDir(lock)).map((x) => x.ticket), basename(resolve(fileURLToPath(import.meta.url), "../..")), isAncestor)) process.stdout.write(l + "\n");
+    }
     return 0;
   }
   if (argv[0] === "--history") {

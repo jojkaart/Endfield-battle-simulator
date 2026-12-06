@@ -40,6 +40,22 @@
 //                                                     buff, else source, and zone) that differ, one line each (round
 //                                                     20, the Vesperwings report point 3: a removed press's Yinglung's
 //                                                     Edge layer was found by comparing zone products by hand)
+//   node scripts/cli-ab.ts <ref> --script <scripts/x.ts> [--outs] [--key <regex>] [--all] [--ignore <regex>]… -- <its args…>
+//                                                     a script's own output at <ref>'s version of the script and at
+//                                                     this tree's (round 50, the round-48-tools report point 1: measure's
+//                                                     summary before and after a refactor took a hand copy of the old
+//                                                     file): the ref's file is copied beside this one
+//                                                     (scripts/cli-ab-old-<hash>-<name>, removed after) so it imports this
+//                                                     checkout's modules, as the hand copy did, and both run from here
+//                                                     with the same args, one after the other (a script that queues for
+//                                                     the lock queues twice). The stdout lines that differ, with the run
+//                                                     times (RUN_TIME_PATTERNS), clock times, snapshot hashes, scratch
+//                                                     run folders and the copy's name masked (SCRIPT_MASKS); --outs adds
+//                                                     `--out scratch/cli-ab/<hash>-<pid>/{ref,here}` to each side's args
+//                                                     and compares the two folders' files the same way, a file only on
+//                                                     one side named. A measure's second side reads the answers the
+//                                                     first kept (the same code): its "from the answer cache" line
+//                                                     differs; pass --fresh to both to compare the runs themselves
 //   … --patch <diff>                                  the patch applied on <ref>'s code first (git apply, in its own
 //                                                     worktree scratch/at/<hash>-patched, made afresh): a view this
 //                                                     tree added, run on the old code too (`git diff <base> --
@@ -56,9 +72,9 @@
 // share too ("  "). It exits 0 either way (1 when a side fails), so a script can read the difference.
 
 import { spawnSync } from "node:child_process";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { CASTS_RECORD_ADDED, HOLDS_KEY, outputDiff } from "@efsim/logs";
 import { atCommit, outputInTree, removeAtCommit, treeDataLine } from "./at-commit.ts";
 import { printHelp } from "./usage.ts";
@@ -380,6 +396,94 @@ export function placementDiff(was: string, now: string, opts: { readonly summary
   ];
 }
 
+/**
+ * What differs between two runs of one script whatever its code (cli-ab --script): clock times (an ISO stamp, a
+ * `scratch/measure/<time>` folder), snapshot and HEAD hashes after the words that print them, and the run times.
+ */
+export const SCRIPT_MASKS: readonly RegExp[] = [
+  /\d{4}-\d\d-\d\dT\d\d[:-]\d\d[:-]\d\d(?:[.-]\d+)?Z?/g,
+  /(?<=\b(?:snapshot|HEAD|commit|at) )[0-9a-f]{7,40}\b/g,
+  /(?<=\bqueued )\d+ min ago/g,
+  /\b\d+(?:\.\d+)? (?:s|min|ms) (?:of CPU|elapsed|wall)\b/g,
+  /(?<=\bload )[0-9. ]+(?=[→)])/g,
+  ...RUN_TIME_PATTERNS,
+];
+
+/** The name the ref's copy of a script takes beside it (cli-ab --script): its own name, so its relative imports read this checkout's. */
+export const scriptCopyPath = (script: string, short: string) => join(dirname(script), `cli-ab-old-${short}-${basename(script)}`);
+
+/** A script side's output for comparing: its paths (the copy's, its out folder) read as the other side's, then masked. */
+export function scriptSideText(text: string, replace: readonly (readonly [string, string])[], extra: readonly RegExp[] = []): string {
+  let out = text;
+  for (const [from, to] of replace) if (from) out = out.split(from).join(to);
+  return withIgnored(out, [...SCRIPT_MASKS, ...extra]).text;
+}
+
+/** The files under a folder, relative to it (none when it doesn't exist). */
+function filesUnder(dir: string): string[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f);
+    return statSync(p).isDirectory() ? filesUnder(p).map((x) => join(f, x)) : [f];
+  });
+}
+
+/** Two out folders' files compared (cli-ab --script --outs): a file on one side only, and each common file's lines that differ. */
+export function outFoldersDiff(a: string, b: string, text: (side: "ref" | "here", file: string) => string, opts: { readonly key?: RegExp; readonly all?: boolean } = {}): string[] {
+  const [fa, fb] = [filesUnder(a), filesUnder(b)];
+  const out: string[] = [];
+  for (const f of fa.filter((x) => !fb.includes(x))) out.push(`only at the ref: ${f}`);
+  for (const f of fb.filter((x) => !fa.includes(x))) out.push(`only here: ${f}`);
+  for (const f of fb.filter((x) => fa.includes(x)).sort()) {
+    const [was, now] = [text("ref", join(a, f)), text("here", join(b, f))];
+    if (was === now) continue;
+    out.push(`${f}:`, ...outputDiff(was, now, opts).map((l) => `  ${l}`));
+  }
+  return out.length ? out : [`the out folders' ${fb.length} file(s) are the same`];
+}
+
+/** cli-ab --script: the ref's copy of the script and this tree's, run from here with the same args. */
+function scriptMain(ref: string, short: string, script: string, own: readonly string[], args: readonly string[]): number {
+  const rel = relative(ROOT, resolve(ROOT, script));
+  if (rel.startsWith("..") || !existsSync(join(ROOT, rel))) throw new Error(`cli-ab --script ${script}: no such file in this checkout`);
+  const shown = spawnSync("git", ["show", `${ref}:${rel}`], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20 });
+  if (shown.status !== 0) throw new Error(`cli-ab --script ${rel}: not at ${ref}`);
+  const copy = join(ROOT, scriptCopyPath(rel, short));
+  const opt = (name: string) => {
+    const i = own.indexOf(name);
+    return i >= 0 ? own[i + 1] : undefined;
+  };
+  const outs = own.includes("--outs");
+  const outRoot = join(ROOT, "scratch", "cli-ab", `${short}-${process.pid}`);
+  const outOf = (side: "ref" | "here") => join(outRoot, side);
+  const extra = own.flatMap((a, i) => (a === "--ignore" && own[i + 1] !== undefined ? [new RegExp(own[i + 1] as string, "g")] : []));
+  writeFileSync(copy, shown.stdout);
+  const say = (l: string) => process.stdout.write(l + "\n");
+  try {
+    const run = (side: "ref" | "here") => {
+      const file = side === "ref" ? copy : join(ROOT, rel);
+      process.stderr.write(`cli-ab --script: ${rel} at ${side === "ref" ? ref : "this tree"}…\n`);
+      const r = spawnSync(process.execPath, [file, ...args, ...(outs ? ["--out", outOf(side)] : [])], { cwd: ROOT, encoding: "utf8", maxBuffer: 256 << 20 });
+      return { r, text: sideText(r) };
+    };
+    const [a, b] = [run("ref"), run("here")];
+    const replace = (side: "ref" | "here"): [string, string][] => (side === "ref" ? [[copy, join(ROOT, rel)], [relative(ROOT, copy), rel], [basename(copy), basename(rel)], [outOf("ref"), "<out>"]] : [[outOf("here"), "<out>"]]);
+    const [was, now] = [scriptSideText(a.text, replace("ref"), extra), scriptSideText(b.text, replace("here"), extra)];
+    const key = opt("--key");
+    const diffOpts = { ...(key ? { key: new RegExp(key) } : {}), all: own.includes("--all") };
+    say(`cli-ab --script: ${rel} ${args.join(" ")}: ${ref} (${short}, -) against this tree (+), exit ${a.r.status} / ${b.r.status}; times, snapshot hashes and run folders masked (SCRIPT_MASKS)${extra.length ? ` and ${extra.map((p) => `/${p.source}/`).join(", ")}` : ""}`);
+    if (was === now) say("the outputs are identical");
+    else for (const l of outputDiff(was, now, diffOpts)) say(l);
+    if (outs) {
+      say(`The out folders (${relative(ROOT, outRoot)}/{ref,here}):`);
+      for (const l of outFoldersDiff(outOf("ref"), outOf("here"), (side, f) => scriptSideText(existsSync(f) ? readFileSync(f, "utf8") : "", replace(side), extra), diffOpts)) say(`  ${l}`);
+    }
+    return a.r.status === 0 && b.r.status === 0 ? 0 : 1;
+  } finally {
+    rmSync(copy, { force: true });
+  }
+}
+
 function main(argv: string[]): number {
   const dash = argv.indexOf("--");
   const own = dash >= 0 ? argv.slice(0, dash) : argv;
@@ -401,9 +505,15 @@ function main(argv: string[]): number {
     const assume = opt("--assume");
     efsim = ["zmdlogs", "hits", hitsZones, "--json", ...(assume !== undefined ? ["--assume", assume] : [])];
   }
-  if (!ref || ref.startsWith("--") || (efsim.length === 0 && !placement)) {
+  if (!ref || ref.startsWith("--") || (efsim.length === 0 && !placement && !own.includes("--script"))) {
     process.stderr.write("usage: node scripts/cli-ab.ts <ref> [--key <regex>] [--all] [--raw] [--allow-fail] [--ignore-times] [--ignore <regex>]… [--patch <diff>] -- <efsim args…> | <ref> [--patch <diff>] --holds <fixture> | <ref> --placement [<fixture id>…] [--operator <name>] [--summary] [--joins] | <ref> [--patch <diff>] --hits-zones <fixture> [--assume <id>=<r>]\n");
     return 2;
+  }
+  const scriptOpt = opt("--script");
+  if (ref && !ref.startsWith("--") && scriptOpt !== undefined) {
+    const s = spawnSync("git", ["rev-parse", "--short=9", "--verify", `${ref}^{commit}`], { cwd: ROOT, encoding: "utf8" });
+    if (s.status !== 0) throw new Error(`cli-ab: no commit ${ref}`);
+    return scriptMain(ref, s.stdout.trim(), scriptOpt, own, efsim);
   }
   const short = spawnSync("git", ["rev-parse", "--short=9", "--verify", `${ref}^{commit}`], { cwd: ROOT, encoding: "utf8" });
   if (short.status !== 0) throw new Error(`cli-ab: no commit ${ref}`);

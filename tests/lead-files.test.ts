@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { commandModule, commandSources, exportedDeclarations, mayTouchLine, namedImports } from "../scripts/lead-files.ts";
 import { changedFunctions, declaredIn, FAMILIES, FAMILY_DIRS, NO_FAMILY, withDefaults, withFamilyMembers, familyCounts, isCode, leadFiles, parseSplit, splitSpans, unclaimedFiles, unheldFamilyFiles } from "../scripts/lead-files.ts";
 import { ROOT } from "./logverdicts.ts";
 
@@ -108,5 +109,37 @@ describe("lead-files --functions", () => {
       "@@ -1 +1 @@ function notCode() {",
     ].join("\n");
     expect(changedFunctions(diff)).toEqual(["packages/engine/src/timeline/actions.ts:runActions", "packages/engine/src/timeline/actions.ts:landNow"]);
+  });
+});
+
+// Round 50 (the round-48-views-and-records report point 1, the round-49-statuses report point 2).
+describe("lead-files --command and the brief's line", () => {
+  it("finds a command's or view's module", () => {
+    const have = new Set(["packages/cli/src/commands/kit.ts", "packages/cli/src/commands/zmdlogs/raw.ts"]);
+    const exists = (f: string) => have.has(f);
+    expect(commandModule("zmdlogs raw", exists)).toBe("packages/cli/src/commands/zmdlogs/raw.ts");
+    expect(commandModule("raw", exists)).toBe("packages/cli/src/commands/zmdlogs/raw.ts");
+    expect(commandModule("kit", exists)).toBe("packages/cli/src/commands/kit.ts");
+    expect(commandModule("nope", exists)).toBeNull();
+    expect(commandModule("zmdlogs raw")).toBe("packages/cli/src/commands/zmdlogs/raw.ts");
+  });
+  it("reads its imports through the barrels to the declaring modules", () => {
+    expect(exportedDeclarations("export function a() {}\nexport const b = 1;\nexport interface C {}\nconst d = 2;\nexport async function e() {}")).toEqual(["a", "b", "C", "e"]);
+    expect(namedImports(`import { x, y as z, type T } from "@efsim/logs";\nimport { s } from "./subcommand.ts";`)).toEqual([{ from: "@efsim/logs", names: ["x", "y", "T"] }, { from: "./subcommand.ts", names: ["s"] }]);
+    const texts: Record<string, string> = {
+      "packages/cli/src/commands/zmdlogs/raw.ts": `import { formatRaw, readDevFixture } from "@efsim/logs";\nimport { subcommand } from "./subcommand.ts";`,
+      "packages/logs/src/zmdraw.ts": "export function formatRaw() {}",
+      "packages/logs/src/logs.ts": "export function readDevFixture() {}",
+    };
+    const sources = commandSources("packages/cli/src/commands/zmdlogs/raw.ts", (f) => texts[f] ?? "", () => ["packages/logs/src/zmdraw.ts", "packages/logs/src/logs.ts"]);
+    expect(sources).toEqual([
+      { file: "packages/logs/src/zmdraw.ts", names: ["formatRaw"] },
+      { file: "packages/logs/src/logs.ts", names: ["readDevFixture"] },
+      { file: "packages/cli/src/commands/zmdlogs/subcommand.ts", names: ["subcommand"] },
+    ]);
+  });
+  it("prints the brief's may-touch line ready to paste", () => {
+    expect(mayTouchLine(["packages/logs/src/castassembly.ts", "packages/logs/src/replayrun.ts", "packages/logs/src/castassembly.ts"])).toBe("May touch with a note (one function per commit, its message naming the other agent): logs/src/castassembly.ts, logs/src/replayrun.ts");
+    expect(mayTouchLine([])).toMatch(/^May touch with a note: none/);
   });
 });

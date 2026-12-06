@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { claimSlot, describeTicket, estimateWait, lockChain, measuredCommits, OVERRUN_MIN_MS, overdueMs, overdueNote, overrunning, expectedMs, FAIR_MS, historyReport, jobLabel, limitAdvice, mayGo, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, queueTotalLines, repointFile, repointTicket, runSchedule, SINGLE_SLOTS, statusLines, takeRepoint, waitingFor, waitOverlaps, weightOf, type LockKind, type Ticket } from "../scripts/testlock.ts";
-import { batchWarning } from "../scripts/with-lock.ts";
+import { batchWarning, redundantLines, ticketJob } from "../scripts/with-lock.ts";
 
 const MIN = 60_000;
 const ticket = (pid: number, kind: LockKind, arrival: number, claimed?: number, more: Partial<Ticket> = {}): Ticket => ({ pid, boot: "b", kind, worktree: `w${pid}`, command: "x", arrival, ...(claimed !== undefined ? { claimed } : {}), ...more });
@@ -326,5 +326,22 @@ describe("re-pointing a waiting ticket", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+// Round 50 (the round-49-combo-gates report point 1): with-lock --status names a worktree's ticket a later one covers.
+describe("with-lock --status: a ticket a later one makes redundant", () => {
+  const t = (command: string, arrival: number, label?: string) => ({ worktree: "w", command, arrival, ...(label ? { label } : {}) });
+  const ancestor = (a: string, b: string) => a === "c1" && b === "c2";
+  it("reads a measure's and a team-ab's code and options", () => {
+    expect(ticketJob("/n /r/scripts/measure.ts --variant x=y --snapshot c1 --snapshot-head h --queued q")).toEqual({ job: "measure", code: "c1", rest: "--variant x=y", smoke: false, teamAb: false });
+    expect(ticketJob("/n /r/scripts/team-ab.ts --base b --now c2 --moved /m --phase identity")?.rest).toBe("--base b");
+    expect(ticketJob("npx vitest run")).toBeNull();
+  });
+  it("names the earlier of two same measures, and a smoke or team-ab a later measure runs", () => {
+    const lines = redundantLines([t("/n scripts/measure.ts --variant x=y --snapshot c1", 1), t("npx vitest run tests/kit-", 2, "smoke"), t("/n scripts/team-ab.ts --base b --now c1", 3), t("/n scripts/measure.ts --variant x=y --snapshot c2 --with-smoke --with-team-ab b", 4)], "w", ancestor);
+    expect(lines).toEqual([expect.stringMatching(/the later measure with the same options at c2 contains this one's code \(c1\)/), expect.stringMatching(/later measure --with-smoke runs smoke/), expect.stringMatching(/later measure --with-team-ab runs team-ab/)]);
+    expect(redundantLines([t("/n scripts/measure.ts --variant x=y --snapshot c1", 1), t("/n scripts/measure.ts --variant x=z --snapshot c2", 2)], "w", ancestor)).toEqual([]);
+    expect(redundantLines([{ ...t("/n scripts/measure.ts --snapshot c1", 1), claimed: 5 }, t("/n scripts/measure.ts --snapshot c2", 2)], "w", ancestor)).toEqual([]);
   });
 });

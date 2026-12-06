@@ -39,7 +39,11 @@
 //          top-level declarations whose text differs from --since's (default: the merge base with main), an unexported
 //          one through the exported declarations of its file that mention it, and the ids of an array of records
 //          whose element changed (an assumption's entry in assumptions.ts), each searched as a word in the test
-//          files; the rest "imports only". --named prints the named ones alone (`npm run smoke` prints them too)
+//          files; the rest "imports only". --named prints the named ones alone (`npm run smoke` prints them too).
+//          --covered (round 50, the round-48-tools report point 2: the tests a rule moves name neither the rule nor
+//          its reading) adds the test files whose run executed a function the files changed since --since, from the
+//          newest scripts/test-coverage.ts record (`node scripts/test-coverage.ts record`, background mode), with the
+//          record's commit and the command to run them
 //        node scripts/test-inputs.ts --changed <refA> <refB> [--suite test|logs]
 //          the test files whose key differs between two commits (what premerge at refB runs again after a pass at
 //          refA), with the reasons by kind (closure, shared, folder)
@@ -63,6 +67,26 @@ import { REGISTRY_CHECKS } from "./lint-changed.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+/**
+ * --covered's lines (round 50): the functions `files` changed since `since` (at `at`, else the working tree), and the
+ * test files the newest coverage record has running one of them, with the command; a line saying how to record one
+ * when there is none.
+ */
+async function coveredLines(files: readonly string[], since: string, at: string | undefined): Promise<string[]> {
+  const [{ changedFunctions }, { coveredTests, latestRecord, readRecords }] = await Promise.all([import("./lead-files.ts"), import("./test-coverage.ts")]);
+  const latest = latestRecord();
+  if (!latest) return ["covered: no coverage record yet: node scripts/test-coverage.ts record (background mode, a test suite's time under the lock), then --covered again"];
+  const diff = spawnSync("git", ["diff", "-U0", since, ...(at !== undefined ? [at] : []), "--", ...files], { cwd: ROOT, encoding: "utf8", maxBuffer: 256 << 20 }).stdout ?? "";
+  const changed = changedFunctions(diff).filter((f) => /^packages\/[^/]+\/src\//.test(f));
+  if (!changed.length) return [`covered: no function of a package's source changed since ${since.slice(0, 9)} in ${files.join(", ")}`];
+  const r = coveredTests(readRecords(latest.dir), changed);
+  return [
+    `covered: ${r.tests.length} test file(s) ran a function changed since ${since.slice(0, 9)} (${changed.slice(0, 10).join(", ")}${changed.length > 10 ? `, … ${changed.length - 10} more` : ""}), by the coverage record at ${latest.commit.slice(0, 9)}${r.unrun.length ? `; no recorded test ran ${r.unrun.slice(0, 6).join(", ")}${r.unrun.length > 6 ? ", …" : ""} (new since the record, or untested)` : ""}:`,
+    ...r.tests.map((t) => `  ${t}`),
+    ...runCommands(r.tests, "run the covered"),
+  ];
+}
 
 /**
  * The tests that read source text under some trees, test → the prefixes (lint-changed.ts REGISTRY_CHECKS' entries
@@ -636,7 +660,7 @@ export function mergeLine(merge: string, r: MergeRerun): string {
   return `${merge.slice(0, 9)}: ${r.files.length} of ${r.total} again (${[...r.kinds].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n} ${k}`).join("; ") || "none"})${pkgs.length ? `; the setup closure changed on both sides in ${pkgs.join(", ")}` : ""}`;
 }
 
-function main(argv: readonly string[]): number {
+async function main(argv: readonly string[]): Promise<number> {
   const opt = (name: string) => {
     const i = argv.indexOf(`--${name}`);
     return i < 0 ? undefined : argv[i + 1];
@@ -672,6 +696,7 @@ function main(argv: readonly string[]): number {
     if (!onlyNamed) process.stdout.write(`imports only: ${split.rest.length}:\n${split.rest.map((t) => `  ${t}${scans(t)}`).join("\n")}${split.rest.length ? "\n" : ""}`);
     for (const l of runCommands(split.named, "run the named first")) process.stdout.write(l + "\n");
     if (!onlyNamed) for (const l of runCommands(split.rest, split.named.length ? "then the rest" : "run")) process.stdout.write(l + "\n");
+    if (argv.includes("--covered")) for (const l of await coveredLines(files, since, at)) process.stdout.write(l + "\n");
     return 0;
   }
   if (argv.includes("--changed")) {
@@ -723,10 +748,11 @@ function main(argv: readonly string[]): number {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
-  try {
-    process.exitCode = main(process.argv.slice(2));
-  } catch (e) {
-    process.stderr.write(`test-inputs: ${e instanceof Error ? e.message : String(e)}\n`);
-    process.exitCode = 1;
-  }
+  main(process.argv.slice(2)).then(
+    (c) => (process.exitCode = c),
+    (e: unknown) => {
+      process.stderr.write(`test-inputs: ${e instanceof Error ? e.message : String(e)}\n`);
+      process.exitCode = 1;
+    },
+  );
 }

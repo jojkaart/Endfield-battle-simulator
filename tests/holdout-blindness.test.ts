@@ -141,7 +141,7 @@ PRINTERS["holdsMovedLines"] = (c) => {
 PRINTERS["progressLine"] = (c) => Object.keys(c.after.pending).map((k, i, all) => identity.progressLine(i + 1, all.length, "the tree", k, (x) => accuracy.isHoldoutKey(x, split)));
 
 const NOT_PRINTERS: Record<string, string> = {
-  differingParts: "a record's part names", pool: "answers to its caller", staleLines: "code paths (its caller leaves fixtures/holdout/ out)", variantWorkLine: "counts and minutes",
+  differingParts: "a record's part names", extraJobsOf: "the commands --with-smoke and --with-team-ab run", pool: "answers to its caller", staleLines: "code paths (its caller leaves fixtures/holdout/ out)", variantWorkLine: "counts and minutes",
   withSeveralTargets: "a split", readSplit: "a split", groupOf: "a group", fitOf: "numbers", direction: "a direction",
   fitChange: "one entry's change, no key", fieldChange: "one entry's change", formatFieldChange: "one entry's change (`blind` for a hold-out)",
   sumFieldChanges: "numbers", perOperator: "by operator", readSnapshots: "reads", splitPending: "entries", allLogs: "entries",
