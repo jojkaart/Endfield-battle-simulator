@@ -424,6 +424,12 @@ export interface PlacedHolds {
    */
   readonly conflicts: readonly (readonly HoldBound[])[];
   /**
+   * Per dropped bound (same order), the still spans (ms) its cycle crossed: P's flatness there, no bound of its own
+   * (round 52, the round-51-holds report point 1: 9847's ramp bounds inside a Stagger were dropped with empty conflict
+   * lists; the cycle ran through the Stagger's flatness, `stagger-holds`).
+   */
+  readonly conflictStills: readonly (readonly (readonly [number, number])[])[];
+  /**
    * What sets each node's earliest (`early`: the most P there can be) and latest (`late`: the least) placement: the
    * edge into it on its shortest path (holdPins walks them), so a unit's move names the bounds that hold it.
    */
@@ -474,10 +480,10 @@ export function holdPins(h: Pick<PlacedHolds, "earlyFrom" | "lateFrom">, node: n
   return { bounds, total };
 }
 
-type Edge = { readonly u: number; readonly v: number; readonly w: number; readonly c?: HoldBound; readonly total?: true };
+type Edge = { readonly u: number; readonly v: number; readonly w: number; readonly c?: HoldBound; readonly total?: true; readonly still?: readonly [number, number] };
 
-/** A negative cycle's bounds (Bellman-Ford from a virtual source), or null when the bounds are feasible. */
-function negativeCycle(n: number, edges: readonly Edge[]): HoldBound[] | null {
+/** A negative cycle's bounds and the still spans its edges cross (Bellman-Ford from a virtual source), or null when the bounds are feasible. */
+function negativeCycle(n: number, edges: readonly Edge[]): { bounds: HoldBound[]; stills: (readonly [number, number])[] } | null {
   const dist = new Array<number>(n).fill(0);
   const pred = new Array<number>(n).fill(-1);
   let last = -1;
@@ -495,13 +501,15 @@ function negativeCycle(n: number, edges: readonly Edge[]): HoldBound[] | null {
   let v = last;
   for (let i = 0; i < n; i++) v = (edges[pred[v] as number] as Edge).u;
   const out: HoldBound[] = [];
+  const stills: (readonly [number, number])[] = [];
   const start = v;
   do {
     const e = edges[pred[v] as number] as Edge;
     if (e.c && !out.includes(e.c)) out.push(e.c);
+    if (e.still && !stills.includes(e.still)) stills.push(e.still);
     v = e.u;
   } while (v !== start);
-  return out;
+  return { bounds: out, stills: stills.sort((x, y) => x[0] - y[0]) };
 }
 
 /** Shortest distances from node `s` (no negative cycle). */
@@ -602,11 +610,11 @@ export function placeHolds(bounds: readonly HoldBound[], opts: { readonly end: n
     const edges: Edge[] = [];
     for (let i = 0; i + 1 < times.length; i++) {
       const [a, b] = [times[i] as number, times[i + 1] as number];
-      const held = still.some(([x, y]) => x <= a && b <= y);
+      const held = still.find(([x, y]) => x <= a && b <= y);
       // Inside a still span, P may still rise inside a slow span (its rate: the most hold per ms there).
       const rate = held ? Math.max(0, ...slow.filter((s) => s.a <= a && b <= s.b).map((s) => s.rate)) : 1;
       edges.push({ u: i + 1, v: i, w: 0 });
-      edges.push({ u: i, v: i + 1, w: rate * (b - a) });
+      edges.push({ u: i, v: i + 1, w: rate * (b - a), ...(held && rate < 1 ? { still: held } : {}) });
     }
     for (const c of list) {
       const [a, b] = [idx.get(c.a) as number, idx.get(c.b) as number];
@@ -618,14 +626,16 @@ export function placeHolds(bounds: readonly HoldBound[], opts: { readonly end: n
   let kept = bounds.filter((c) => c.b > c.a);
   const dropped: HoldBound[] = [];
   const conflicts: HoldBound[][] = [];
+  const conflictStills: (readonly [number, number])[][] = [];
   const rank = (c: HoldBound) => (c.kind === "tick" || c.kind === "ramp" ? 0.5 : 1) * Math.abs(c.ex);
   for (;;) {
     const { times, edges } = build(kept);
     const cycle = negativeCycle(times.length, edges);
     if (!cycle) break;
-    const worst = [...cycle].sort((x, y) => rank(y) - rank(x))[0] as HoldBound;
+    const worst = [...cycle.bounds].sort((x, y) => rank(y) - rank(x))[0] as HoldBound;
     dropped.push(worst);
-    conflicts.push(cycle.filter((c) => c !== worst));
+    conflicts.push(cycle.bounds.filter((c) => c !== worst));
+    conflictStills.push(cycle.stills);
     kept = kept.filter((c) => c !== worst);
   }
   const { times, edges } = build(kept);
@@ -645,7 +655,21 @@ export function placeHolds(bounds: readonly HoldBound[], opts: { readonly end: n
       const x = es[k];
       return x ? { node: x.u, ...(x.c ? { bound: x.c } : {}), ...(x.total ? { total: true as const } : {}) } : null;
     });
-  return { total, times, early, late, mid, holds: holdFrames(times, mid), kept, dropped, conflicts, earlyFrom: steps(e.pred, fixed), lateFrom: steps(l.pred, rev) };
+  return { total, times, early, late, mid, holds: holdFrames(times, mid), kept, dropped, conflicts, conflictStills, earlyFrom: steps(e.pred, fixed), lateFrom: steps(l.pred, rev) };
+}
+
+/**
+ * What a dropped bound conflicted with, for the views (`holds`, `holds --dropped --verbose`, `ramp`'s "!" lines): its
+ * cycle's other bounds and the still spans it crossed (PlacedHolds.conflictStills: the Stagger's flatness under
+ * `stagger-holds`); "" for neither. `bounds` false leaves the other bounds out.
+ */
+export function droppedConflictText(h: Pick<PlacedHolds, "dropped" | "conflicts" | "conflictStills">, b: HoldBound, opts: { readonly bounds?: boolean } = {}): string {
+  const k = h.dropped.indexOf(b);
+  if (k < 0) return "";
+  const s = (ms: number) => (ms / 1000).toFixed(2);
+  const against = opts.bounds === false ? [] : (h.conflicts[k] ?? []).map((x) => x.tag);
+  const stills = (h.conflictStills[k] ?? []).map(([a, z]) => `still ${s(a)}–${s(z)} s (the Stagger, stagger-holds)`);
+  return [...against, ...stills].join("; ");
 }
 
 /** The clock's rises as world holds a frame at a time: P (ms) at each frame's start, in whole frames. */

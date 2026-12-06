@@ -22,7 +22,7 @@ import type { BuffReplay } from "./buffreplay.ts";
 import { batchOrder, loggedCastFates, loggedPoiseBatch, ultimateEventRead } from "./castassembly.ts";
 import { atkSteps, type HitRecord } from "./hitexport.ts";
 import { FACTOR_STRETCH, factorStretches } from "./buildoffsets.ts";
-import { clockAt, clockReaches, holdPins, loggedBreaks, statusLanes, type ClockWhy, type HoldBound, type PlacedHolds } from "./holds.ts";
+import { clockAt, clockReaches, droppedConflictText, holdPins, loggedBreaks, statusLanes, type ClockWhy, type HoldBound, type PlacedHolds } from "./holds.ts";
 import type { AppliedStop, TracedStatus, TriggerTrace } from "./replayrecord.ts";
 import { CAST_SLACK_MS, castFrames, castTimeStops, distinctCasts, placeHits, settleCheck, ultimateOverlaps, type LoggedCast, type NotJoined, type PlacedJoin, type PlacedTwin, type TimeStop } from "./logcasts.ts";
 import type { TwinMiss } from "./twins.ts";
@@ -1285,9 +1285,10 @@ export function holdsView(data: GameData, fx: LogFixture, opts: { readonly verbo
     lines.push(`  unit ${s(m)} s: placed at ${s(mid)} (earliest ${s(early)}, latest ${s(late)}), ${clocks.length} clock(s) span it${opts.verbose && clocks.length ? `: ${clocks.join("; ")}` : ""}${pins}${wide}`);
   }
   if (wideUnits) lines.splice(1, 0, `  ${wideUnits} unit(s) WIDE: free over more than ${s(WIDE_HOLD_MS)} s, placed at their window's midpoint, not where a clock puts them`);
-  for (const [k, b] of h.dropped.entries()) {
-    const against = (h.conflicts[k] ?? []).map((x) => x.tag);
-    lines.push(`  dropped: ${b.tag} (asks ${b.ex.toFixed(2)} s)${opts.verbose && against.length ? `, conflicting with: ${against.join("; ")}` : ""}`);
+  for (const b of h.dropped) {
+    // The other bounds with --verbose; the still spans its cycle crossed always (round 52, the round-51-holds report point 1).
+    const against = droppedConflictText(h, b, { bounds: opts.verbose === true });
+    lines.push(`  dropped: ${b.tag} (asks ${b.ex.toFixed(2)} s)${against ? `, conflicting with: ${against}` : ""}`);
   }
   if (opts.verbose) for (const b of h.kept) lines.push(`  bound: ${b.tag}: P(${s(b.b)}) − P(${s(b.a)}) in [${Number.isFinite(b.min) ? s(b.min) : "−∞"}, ${Number.isFinite(b.max) ? s(b.max) : "∞"}] s; placed ${s(clockAt(h, h.mid, b.b) - clockAt(h, h.mid, b.a))}`);
   return lines.join("\n");
@@ -1372,7 +1373,10 @@ export function droppedView(data: GameData, logs: readonly { readonly short: str
           g.dropped++;
           g.logs.add(short);
           g.asks.push(b.ex);
-          if (opts.verbose) each.push(`  ${short} ${k.replace(/ +/g, " ")}: ${b.tag} (asks ${b.ex.toFixed(2)} s)`);
+          if (opts.verbose) {
+            const against = droppedConflictText(h, b);
+            each.push(`  ${short} ${k.replace(/ +/g, " ")}: ${b.tag} (asks ${b.ex.toFixed(2)} s)${against ? `, conflicting with: ${against}` : ""}`);
+          }
         } else g.kept++;
         groups.set(k, g);
       }
@@ -1471,7 +1475,10 @@ export function rampView(data: GameData, fx: LogFixture, opts: { readonly verbos
       const outside = placed < lo - 70 || placed > hi + 70;
       if (!opts.verbose && !outside && x.replayStep >= x.low && x.replayStep <= x.high) continue;
       const steps = `${x.low}${x.high !== x.low ? `–${x.high}` : ""}${x.capped ? "+" : ""}`;
-      lines.push(`    ${s(x.hit.t)} ${label(data, x.hit.operator)} ${x.hit.event}: log step ${steps}, replay ${x.replayStep} (${x.reading}); hold ${Number.isFinite(lo) ? s(lo) : "−∞"}…${s(hi)}, placed ${s(placed)}${outside ? " !" : ""}${opts.why ? heldText(x) : ""}`);
+      // A "!" whose bound the placement dropped says what it conflicted with (round 52, the round-51-holds report point 1).
+      const bound = outside && h ? h.dropped.find((b) => b.kind === "ramp" && b.a === x.since && b.b === x.hit.t) : undefined;
+      const against = bound && h ? droppedConflictText(h, bound) : "";
+      lines.push(`    ${s(x.hit.t)} ${label(data, x.hit.operator)} ${x.hit.event}: log step ${steps}, replay ${x.replayStep} (${x.reading}); hold ${Number.isFinite(lo) ? s(lo) : "−∞"}…${s(hi)}, placed ${s(placed)}${outside ? " !" : ""}${bound ? ` (dropped${against ? `: ${against}` : ""})` : ""}${opts.why ? heldText(x) : ""}`);
     }
   }
   return lines.join("\n");
