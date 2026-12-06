@@ -505,6 +505,60 @@ export function finishedLines(lines: readonly string[], out: string): string[] {
   return ["", `measure: a later part of the run failed (below); what finished before it (also in ${join(out, "summary.txt")}):`, "", ...lines, ""];
 }
 
+/**
+ * An error as measure prints it: its message and the first `frames` frames of its stack (round 54, the round-53-stage
+ * report point 2: an EISDIR three calls down printed its message alone, and only an edited catch found its line).
+ */
+export function errorText(e: unknown, frames = 4): string {
+  if (!(e instanceof Error)) return String(e);
+  const at = (e.stack ?? "").split("\n").filter((l) => /^\s+at /.test(l)).slice(0, frames);
+  return [e.message, ...at.map((l) => `  ${l.trim()}`)].join("\n");
+}
+
+/** The facts of one section's folder that decide its records (folderRecords). */
+export interface FolderFacts {
+  /** The section's index (0: the first variant or the plain run). */
+  readonly vi: number;
+  /** Every log the tree has, and those this section measured (or took from the plain tree where they can't differ). */
+  readonly logs: number;
+  readonly keys: number;
+  readonly measured: number;
+  /** The run's code is a commit (--at, or the queue-time snapshot), and the run's own --patch, --live and --base. */
+  readonly atCommit: boolean;
+  readonly patch: boolean;
+  readonly live: boolean;
+  readonly base: boolean;
+  /** The section's variant: its readings, its --set entries, its --variant-patch, and the run's variant count. */
+  readonly readings: number;
+  readonly sets: number;
+  readonly variantPatch: boolean;
+  readonly variants: number;
+  /** The variant's code is a tree of its own (a patch or --set entries over the run's code). */
+  readonly ownTree: boolean;
+  /** The folder, as the lines name it. */
+  readonly dir: string;
+}
+
+/**
+ * Which code record a section's folder gets and the summary lines about its files (round 54, the round-52-tools report
+ * point 3: the decision sat inline in main's loop, tested only by a locked measure over every log). `commit`: a
+ * complete measure of a commit's code (every log, the default readings, no variant, patch or --set: round 26);
+ * `variant`: a variant of code alone over every log (round 52). `same` says whether the log verdict snapshots stay
+ * byte for byte (read only where every log was measured against no --base). `recordLine` goes in only once the record
+ * is written; `lines` always.
+ */
+export function folderRecords(f: FolderFacts, same: () => boolean): { record?: "commit" | "variant"; lines: string[]; recordLine?: string } {
+  const all = f.keys === f.logs;
+  const complete = all && f.atCommit && !f.patch && !f.live && !f.readings && !f.sets && !f.variantPatch && f.variants === 1;
+  const variant = f.ownTree && !f.live && !f.readings && f.measured === f.logs && all;
+  const lines: string[] = [];
+  if (all && !f.base) lines.push(same() ? "The log verdict snapshots would stay as they are (byte for byte)." : `The log verdict snapshots would change: \`npm run snapshots:update${complete ? ` -- --from-measure ${f.dir}` : ""}\` before committing${complete ? " (its pending logs' files from this measure: the tree must hold this code)" : ""}.`);
+  else if (complete) lines.push(`This measure's files can be the snapshots of its code: \`npm run snapshots:update -- --from-measure ${f.dir}\` (the tree must hold this code).`);
+  if (complete) return { record: "commit", lines };
+  if (variant) return { record: "variant", lines, recordLine: `Variant ${f.vi + 1}'s files can be the snapshots of its code: \`npm run snapshots:update -- --from-measure ${f.dir}\` once the tree holds the measured code with ${f.variantPatch ? "its patch" : "its constants"} applied, nothing else (two kept patches: their combination is its own --variant-patch).` };
+  return { lines };
+}
+
 async function main(argv: string[]): Promise<number> {
   const { values, workers } = measureOptions(argv);
   const say = (l: string) => process.stdout.write(l + "\n");
@@ -1032,26 +1086,31 @@ async function main(argv: string[]): Promise<number> {
     ];
     // A complete measure of a commit's code (every log, the default readings, no variant, patch or --set): its files
     // are what snapshots:update would write, so it records the code (round 26, backlog after round 25 point 5).
-    const complete = keys.length === logKeys(tree).length && at !== undefined && values.patch === undefined && !values.live && !Object.keys(v.readings).length && !v.sets.length && v.patch === undefined && variants.length === 1;
-    if (complete) {
-      const commit = git(["rev-parse", "--verify", `${at}^{commit}`]);
-      const k = codeKeyAt(commit);
-      writeFileSync(join(dir, MEASURED_CODE), JSON.stringify({ commit, key: k.key, paths: [...k.paths] }) + "\n");
-    }
     // A variant of code alone (a --variant-patch or --set entries, no reading) over every log, measured or the plain
     // tree's where it can't differ: its files are what snapshots:update would write for its tree, so it records that
     // tree's code, read from its worktree on disk (round 52, the round-49-held-back report point 1: a kept variant
-    // committed as it was paid for every log again in snapshots:update).
-    const variantRecord = vtree !== tree && !values.live && !Object.keys(v.readings).length && measured.size === logKeys(tree).length && keys.length === logKeys(tree).length;
-    if (variantRecord) {
-      const k = codeKey(vtree);
-      writeFileSync(join(dir, MEASURED_CODE), JSON.stringify({ commit: git(["rev-parse", "--verify", `${codeRef}^{commit}`]), variant: v.text, key: k.key, paths: [...k.paths] }) + "\n");
+    // committed as it was paid for every log again in snapshots:update). The decision: folderRecords.
+    const records = folderRecords(
+      { vi, logs: logKeys(tree).length, keys: keys.length, measured: measured.size, atCommit: at !== undefined, patch: values.patch !== undefined, live: !!values.live, base: !!baseTree, readings: Object.keys(v.readings).length, sets: v.sets.length, variantPatch: v.patch !== undefined, variants: variants.length, ownTree: vtree !== tree, dir: relative(ROOT, dir) },
+      () => [VERIFIED, PENDING, HOLDOUT].every((f) => readFileSync(join(dir, f), "utf8") === readTracked(tree, `tests/snapshots/${f}`)),
+    );
+    lines.push(...records.lines);
+    // The summary is written before the record, so a failure there costs the record alone (round 54, the
+    // round-53-combo-windows and round-53-laevatain reports' point 2: an EISDIR in codeKey lost a variant's summary).
+    writeFileSync(join(dir, "summary.txt"), lines.join("\n") + "\n");
+    try {
+      if (records.record === "commit") {
+        const commit = git(["rev-parse", "--verify", `${at}^{commit}`]);
+        const k = codeKeyAt(commit);
+        writeFileSync(join(dir, MEASURED_CODE), JSON.stringify({ commit, key: k.key, paths: [...k.paths] }) + "\n");
+      } else if (records.record === "variant") {
+        const k = codeKey(vtree);
+        writeFileSync(join(dir, MEASURED_CODE), JSON.stringify({ commit: git(["rev-parse", "--verify", `${codeRef}^{commit}`]), variant: v.text, key: k.key, paths: [...k.paths] }) + "\n");
+      }
+      if (records.recordLine) lines.push(records.recordLine);
+    } catch (e) {
+      lines.push(`${vi ? `Variant ${vi + 1}'s` : "This measure's"} code record (${MEASURED_CODE}) wasn't written, so snapshots:update --from-measure can't take this folder: ${errorText(e)}`);
     }
-    if (keys.length === logKeys(tree).length && !baseTree) {
-      const same = [VERIFIED, PENDING, HOLDOUT].every((f) => readFileSync(join(dir, f), "utf8") === readTracked(tree, `tests/snapshots/${f}`));
-      lines.push(same ? "The log verdict snapshots would stay as they are (byte for byte)." : `The log verdict snapshots would change: \`npm run snapshots:update${complete ? ` -- --from-measure ${relative(ROOT, dir)}` : ""}\` before committing${complete ? " (its pending logs' files from this measure: the tree must hold this code)" : ""}.`);
-    } else if (complete) lines.push(`This measure's files can be the snapshots of its code: \`npm run snapshots:update -- --from-measure ${relative(ROOT, dir)}\` (the tree must hold this code).`);
-    if (variantRecord) lines.push(`Variant ${vi + 1}'s files can be the snapshots of its code: \`npm run snapshots:update -- --from-measure ${relative(ROOT, dir)}\` once the tree holds the measured code with ${v.patch !== undefined ? "its patch" : "its constants"} applied, nothing else (two kept patches: their combination is its own --variant-patch).`);
     writeFileSync(join(dir, "summary.txt"), lines.join("\n") + "\n");
     allLines.push(...(allLines.length ? [""] : []), ...lines);
   }
@@ -3429,7 +3488,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
           }
           for (const l of finishedLines(finished.lines, finished.out)) process.stdout.write(l + "\n");
         }
-        process.stderr.write(`measure: ${e instanceof Error ? e.message : String(e)}\n`);
+        // Its stack's first frames under the message (round 54, the round-53-stage report point 2).
+        process.stderr.write(`measure: ${errorText(e)}\n`);
         endRun("measure", "fail");
         process.stdout.write("EFSIM-DONE measure fail\n");
         process.exitCode = 1;

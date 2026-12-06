@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { compare, type Snapshots } from "../scripts/accuracy.ts";
-import { holdsMovedLines, plainRecordSlot, slotAnswersOf, slotField, staleLines, summaryIndex, variantWorkLine } from "../scripts/measure.ts";
+import { errorText, folderRecords, holdsMovedLines, plainRecordSlot, slotAnswersOf, slotField, staleLines, summaryIndex, variantWorkLine } from "../scripts/measure.ts";
 import type { EntryAnswer } from "../scripts/measure-worker.ts";
 import { defaultReference, exportedNames, extraJobsOf, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, leftOutLines, whiffLines, gatesLines, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, offsetLines, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
 import { headerUsage, wantsHelp } from "../scripts/usage.ts";
@@ -43,6 +43,39 @@ describe("measure's summary index", () => {
     ]);
     expect(index.join("\n")).not.toMatch(/fixtures\//);
     expect(summaryIndex(lines.slice(0, 6), "s")).toEqual([]);
+  });
+});
+
+// Round 54 (the round-52-tools report point 3): which code record a folder gets, decided without a locked run.
+describe("measure's folder records", () => {
+  const facts = { vi: 0, logs: 10, keys: 10, measured: 10, atCommit: true, patch: false, live: false, base: false, readings: 0, sets: 0, variantPatch: false, variants: 1, ownTree: false, dir: "scratch/measure/t" };
+  it("records a complete measure of a commit, and says whether the snapshots move", () => {
+    expect(folderRecords(facts, () => true)).toEqual({ record: "commit", lines: ["The log verdict snapshots would stay as they are (byte for byte)."] });
+    const moved = folderRecords(facts, () => false);
+    expect(moved.record).toBe("commit");
+    expect(moved.lines[0]).toMatch(/--from-measure scratch\/measure\/t` before committing/);
+    expect(folderRecords({ ...facts, base: true }, () => true).lines).toEqual(["This measure's files can be the snapshots of its code: `npm run snapshots:update -- --from-measure scratch/measure/t` (the tree must hold this code)."]);
+  });
+  it("records no code for a part of the logs, a reading, --live or a second variant", () => {
+    expect(folderRecords({ ...facts, keys: 3 }, () => true)).toEqual({ lines: [] });
+    expect(folderRecords({ ...facts, readings: 1 }, () => true).record).toBeUndefined();
+    expect(folderRecords({ ...facts, live: true }, () => true).record).toBeUndefined();
+    expect(folderRecords({ ...facts, variants: 2 }, () => true).record).toBeUndefined();
+  });
+  it("records a variant of code alone over every log, its line apart until the record is written", () => {
+    const v = folderRecords({ ...facts, vi: 1, variants: 2, variantPatch: true, ownTree: true }, () => true);
+    expect(v.record).toBe("variant");
+    expect(v.recordLine).toMatch(/^Variant 2's files can be the snapshots of its code: .* with its patch applied/);
+    expect(folderRecords({ ...facts, vi: 1, variants: 2, sets: 1, ownTree: true }, () => true).recordLine).toMatch(/its constants applied/);
+    expect(folderRecords({ ...facts, vi: 1, variants: 2, variantPatch: true, ownTree: true, measured: 9 }, () => true).record).toBeUndefined();
+    expect(folderRecords({ ...facts, vi: 1, variants: 2, readings: 1, ownTree: true }, () => true).record).toBeUndefined();
+  });
+  it("prints an error with its first frames (round-53-stage report point 2)", () => {
+    const text = errorText(new Error("EISDIR: illegal operation on a directory, read"));
+    expect(text.split("\n")[0]).toBe("EISDIR: illegal operation on a directory, read");
+    expect(text.split("\n").slice(1).length).toBeGreaterThan(0);
+    expect(text.split("\n")[1]).toMatch(/^ {2}at /);
+    expect(errorText("plain")).toBe("plain");
   });
 });
 

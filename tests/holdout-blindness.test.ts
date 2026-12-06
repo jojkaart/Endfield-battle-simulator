@@ -160,6 +160,7 @@ const NOT_PRINTERS: Record<string, string> = {
   engineSourcesLine: "the engine source files a diff names and a command, no log",
   workerChecks: "jobs for the caller's keys", comparable: "one answer", firstDifference: "a field path", workerLines: "the development logs its caller passes (identity.ts --worker: --logs' development logs or the verified ones and a several-targets one, never a hold-out)",
   slotAnswersOf: "one answer's record", slotField: "a slot's records for its caller", plainRecordSlot: "a plain record's slot for its caller",
+  errorText: "an error's message and stack frames, no log", folderRecords: "a folder's record kind and its lines (counts and a folder), no key",
   summaryIndex: "the headings of the summary lines its caller passes (written by the printers above), their folders left out", lastMovedLogs: "development keys from moved.json (MovedRecord.moved: the hold-outs as a count)", namedLogs: "options", readVariants: "assumption ids and readings, no key", readVariantLines: "the development logs its caller passes (--variants-read-by names development logs only: selectLogs refuses a hold-out)",
 };
 
