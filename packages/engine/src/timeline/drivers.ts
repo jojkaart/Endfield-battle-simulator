@@ -288,6 +288,12 @@ export function replayCast(ctx: TimelineContext, state: TimelineState, operator:
     const endsAt = opts.endsAt;
     st = schedule({ ...st, scheduled: st.scheduled.filter((x) => !(x.kind === "hit" && !x.pinned && ofCast(x, operator, index) && x.frame > endsAt)) }, [end]);
   }
+  if (opts.whiffFrom !== undefined) {
+    // Its landings from then on find no target (landing.ts landHit: only the stacks the cast uses up at one go), judged as
+    // each lands (a hold may move one past the frame); the cast plays on, its other actions with it.
+    const from = opts.whiffFrom;
+    st = { ...st, scheduled: st.scheduled.map((x) => (x.kind === "hit" && !x.pinned && ofCast(x, operator, index) ? { ...x, whiffFrom: from } : x)) };
+  }
   // A taken chance jump at its trigger's frame (its delay, within the jump's frames), on the cast's clock as the
   // trigger's delayed action would be; a decided one's trigger doesn't run on the cast (no roll).
   const takenJumps: PendingJump[] = decided.filter((c) => c.taken).map((c) => ({ kind: "jump", frame: frame + c.at, clock: { operator }, cast: { operator, index }, operator, from: c.at, to: c.to }));
@@ -465,6 +471,15 @@ export interface ReplayCastOptions {
    * detached ones too (none is in the log); its other detached actions go on.
    */
   readonly endsAt?: number;
+  /**
+   * The cast's landings (not those `landings` pins) from this frame on find no target, while the cast plays on: a tail
+   * the log shows nothing of with no enemy there (the log check's tailCuts, where no logged hit of anyone follows the
+   * tail's first landing: 1a77's 60.46 s battle skill, its empowered extra hit at frame 104 with no enemy to hit, whose
+   * FinishBuffAction used up Melting Flame all the same, as the 82.04 s Scorching Heart shows). Each such landing deals,
+   * applies and gives nothing; only the stacks the cast uses up at it go (StackRequirement.consumeAt "hit",
+   * PendingHit.whiffFrom). Unlike `endsAt`, the cast's other actions go on (its jumps, energy parts, end).
+   */
+  readonly whiffFrom?: number;
   /**
    * Told of each kit jump the cast's logged landings contradicted, which the replay drops (above: the jump's frame, its
    * from and to on the cast's timeline, and the pinned landings in the part it would have skipped, at their logged

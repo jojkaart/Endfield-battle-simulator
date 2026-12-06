@@ -476,6 +476,15 @@ export const TAIL_CUT_ROUNDS = 16;
 const NO_ENEMY_NEEDED = false as boolean;
 
 /**
+ * Whether a tail no enemy was there for (tailCuts' no-enemy cut) whiffs instead of ending the cast (round 55): its
+ * landings from its first one find no target (ReplayedCast.whiffs, replayCast whiffFrom) and the cast plays on, so what
+ * its kit does at them without a target happens (1a77's 60.46 s battle skill: its empowered extra hit at frame 104,
+ * whose FinishBuffAction used Melting Flame up with no enemy there; ended, the replay kept 4 Melting Flame for 25 s and
+ * missed the 82.04 s Scorching Heart). Off: the cast ends the frame before the tail (round 32).
+ */
+const NO_ENEMY_WHIFF = true as boolean;
+
+/**
  * A cast with an unlogged tail that tailCuts kept whole, and the guard that kept it (round 18, the replay-only report
  * point 3: d774's 103.28 s battle skill had every condition of a cut but one, found by a stderr print in the guard):
  * TAILKEPT lines. `frame` is the tail's first landing (`rounds`: its last logged landing, where the cut would end it).
@@ -751,7 +760,7 @@ export function cutTails(first: ReplayRun, casts: readonly ReplayedCast[], rerun
     const next = [...tailCuts(main, fx, placement, reading, undefined, needed, noEnemy)].sort((a, b) => a[1] - b[1])[0];
     if (!next) break;
     const [cast, frame] = next;
-    const cut = { ...cast, cutAt: frame };
+    const cut = { ...cast, cutAt: frame, ...(NO_ENEMY_WHIFF && noEnemy.has(cast) ? { whiffs: true as const } : {}) };
     const tried = list.map((c) => (c === cast ? cut : c));
     const run = rerun(tried);
     const shown = loggedShownLandings(run, fx, tried);
@@ -1154,7 +1163,7 @@ export function makeCast(ctx: TimelineContext, st0: TimelineState, c: ReplayedCa
   // A slot cast the log shows only by its press (Si's Initial Stroke during her combo) keeps the running cast's hits.
   const dropped: JumpDrop[] = [];
   const keptSkipped: JumpDrop[] = [];
-  st = replayCast(ctx, st, c.operator, skillId, f, { keepPrevious: c.keepPrevious || c.slot === true, landings: c.landings, ...(c.teammate ? { teammate: true } : {}), ...(c.unlogged?.hits === "none" ? { missed: true } : {}), ...(c.cutAt !== undefined ? { endsAt: c.cutAt } : {}), ...(c.chanceJumps ? { chanceJumps: c.chanceJumps } : {}), ...(c.kitJumps ? { kitJumps: c.kitJumps } : {}), ...(c.pressedAt !== undefined ? { pressedAt: frameOf(c.pressedAt) } : {}), dropped: (j, landings) => dropped.push({ ...j, landings }), keptSkipped: (j, landings) => keptSkipped.push({ ...j, landings }) });
+  st = replayCast(ctx, st, c.operator, skillId, f, { keepPrevious: c.keepPrevious || c.slot === true, landings: c.landings, ...(c.teammate ? { teammate: true } : {}), ...(c.unlogged?.hits === "none" ? { missed: true } : {}), ...(c.cutAt !== undefined ? (c.whiffs ? { whiffFrom: c.cutAt + 1 } : { endsAt: c.cutAt }) : {}), ...(c.chanceJumps ? { chanceJumps: c.chanceJumps } : {}), ...(c.kitJumps ? { kitJumps: c.kitJumps } : {}), ...(c.pressedAt !== undefined ? { pressedAt: frameOf(c.pressedAt) } : {}), dropped: (j, landings) => dropped.push({ ...j, landings }), keptSkipped: (j, landings) => keptSkipped.push({ ...j, landings }) });
   // A cast made from the listing alone (castsFromHitBuffs): recorded as an inferred one, its landings dealt nothing.
   const why = (inferred && "why" in inferred ? inferred.why : undefined) ?? (c.listed ? `a cast the log shows only by a buff its hit alone gives, made (listed-casts inferred): ${c.listed.buff} listed from ${(c.listed.since / 1000).toFixed(2)} s` : undefined);
   return { st, skillId, pre, windowCount, ...openers, ...(flag ? { flag } : {}), ...(early ? { early } : {}), ...(why !== undefined ? { inferred: why } : {}), ...(chosen.rule !== undefined ? { rule: chosen.rule } : {}), ...(dropped.length ? { dropped } : {}), ...(keptSkipped.length ? { keptSkipped } : {}) };
