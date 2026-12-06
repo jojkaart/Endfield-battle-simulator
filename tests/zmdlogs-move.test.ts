@@ -1,7 +1,10 @@
 // scripts/zmdlogs-move.ts (round 36, the backlog-after-round-35 point 1 and the round-35-tools report point 1): one
 // zmdlogs view moved into a module, on a synthetic zmdlogs.ts. The real moves are checked by the tool itself
 // (`efsim zmdlogs --help` byte for byte, tsc, eslint) and by cli-ab at the commit before.
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { SUBCOMMANDS } from "../packages/cli/src/commands/zmdlogs/index.ts";
 import { movePlan, splitShared, usageCut, withModule } from "../scripts/zmdlogs-move.ts";
 
 const src = [
@@ -79,8 +82,21 @@ describe("scripts/zmdlogs-move.ts", () => {
     expect(movePlan(r.zmdlogs, "b", "b", [], false)).toEqual({ problem: expect.stringMatching(/no unconditional branch/) });
   });
 
-  it("lists the module in zmdlogs/index.ts", () => {
-    const index = 'import type { Subcommand } from "./subcommand.ts";\nimport list from "./list.ts";\n\nexport const SUBCOMMANDS: readonly Subcommand[] = [list];\n';
-    expect(withModule(index, "fitBuild", "fitbuild")).toBe('import type { Subcommand } from "./subcommand.ts";\nimport list from "./list.ts";\nimport fitBuild from "./fitbuild.ts";\n\nexport const SUBCOMMANDS: readonly Subcommand[] = [list, fitBuild];\n');
+  it("lists the module in zmdlogs/index.ts, its import and its entry in file-name order", () => {
+    const index = (...ms: [string, string][]) => ['import type { Subcommand } from "./subcommand.ts";', ...ms.map(([i, s]) => `import ${i} from "./${s}.ts";`), "", "export const SUBCOMMANDS: readonly Subcommand[] = [", ...ms.map(([i]) => `  ${i},`), "];", ""].join("\n");
+    expect(withModule(index(["hits", "hits"], ["list", "list"]), "fitBuild", "fitbuild")).toBe(index(["fitBuild", "fitbuild"], ["hits", "hits"], ["list", "list"]));
+    expect(withModule(index(["hits", "hits"], ["list", "list"]), "kitLanes", "kitlanes")).toBe(index(["hits", "hits"], ["kitLanes", "kitlanes"], ["list", "list"]));
+    expect(withModule(index(["hits", "hits"], ["list", "list"]), "raw", "raw")).toBe(index(["hits", "hits"], ["list", "list"], ["raw", "raw"]));
+  });
+
+  it("zmdlogs/index.ts lists every module of commands/zmdlogs/ (subcommand.ts aside), one line each in file-name order (round 52, the round-50-tools report point 2)", () => {
+    const dir = join(import.meta.dirname, "../packages/cli/src/commands/zmdlogs");
+    const stems = readdirSync(dir).filter((f) => f.endsWith(".ts") && f !== "index.ts" && f !== "subcommand.ts").map((f) => f.slice(0, -3)).sort();
+    const src = readFileSync(join(dir, "index.ts"), "utf8");
+    const imports = [...src.matchAll(/^import (\w+) from "\.\/([\w-]+)\.ts";$/gm)].map((m) => ({ ident: m[1] as string, stem: m[2] as string }));
+    expect(imports.map((i) => i.stem)).toEqual(stems);
+    const entries = [...src.matchAll(/^ {2}(\w+),$/gm)].map((m) => m[1]);
+    expect(entries).toEqual(imports.map((i) => i.ident));
+    expect(SUBCOMMANDS.length).toBe(stems.length);
   });
 });
