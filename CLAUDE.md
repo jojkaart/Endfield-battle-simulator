@@ -702,12 +702,19 @@ other hits land uses `afterHits` where the log counts those hits' stacks
 read from a Gilberta field's listed rate: `node
 scripts/probes/statuses/vulnerable-reads.ts`). A `hit` trigger on a
 skill fires on its entities' ticks too (`efsim kit` marks a world-clock
-hit so); once per cast is a `cast` trigger with a delay. A combo trigger that is a
-state (Typhoeus's max Signs) is a kit buff the triggers add while the
-state holds, openCombo `whileBuff`, ended where the state ends (a cast
-plus its frame), never by a `hit` trigger on a skill whose entities'
-ticks are hits of the same skill (round 49: Barrage Array closed the
-window at 1d91 14.43 s). A trigger on the wielder's Arts Burst
+hit so); once per cast is a `cast` trigger with a delay. A combo trigger
+is the data's event even where the game's text reads as a state
+(Typhoeus's max Signs: arrow_energy makes combo_trigger_combo when a
+Sign is added at 8; in-game test 124, the owner 2026-12-05: never at
+full Signs without a new Sign): the event opens the ordinary window,
+never one held while a state lasts; a press no event explains stays
+shut, its cause in open-problems (round 50 undid round 49's
+max_signs). openCombo `whileBuff` is for a window the data itself ends
+with a buff (Wulfgard's seq2_ready), never ended by a `hit` trigger on
+a skill whose entities' ticks are hits of the same skill (round 49:
+Barrage Array closed the window at 1d91 14.43 s). The game shows each
+available combo as an icon and fires them with one shared key in the
+order they became available (the owner, 2026-12-05). A trigger on the wielder's Arts Burst
 (abilityEvent 127, `on: burst`) that buffs or debuffs acts before that
 burst's damage (`beforeDamage`; round 43: wpn_funnel_0008, 0016, 0019,
 0020, the bursting hit reads with it); a new one without it says why in
