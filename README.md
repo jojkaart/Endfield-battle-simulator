@@ -36,8 +36,8 @@ In active development, data for game versions 1.6 and 1.7.
   current numbers are in [docs/accuracy.md](docs/accuracy.md) (Accuracy below),
   split into kit fights (the kits' own error) and stage fights (December
   2026: the hold-outs' kit fights 1.5% off on average, their stage fights
-  3.5%, from 5.6% before round 53 counted the boss's leaving a few frames
-  early).
+  3.5%; the 5.6% before round 53 counted replay-only shots in the last
+  0.15 s before a boss leaves, which the log can't place).
 - **Next steps:** [docs/roadmap.md](docs/roadmap.md). What was done and why:
   [docs/journal.md](docs/journal.md).
 

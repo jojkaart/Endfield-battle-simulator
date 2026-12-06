@@ -208,7 +208,12 @@ was dropped by `stagger-holds`' flatness, not by another clock (round
 51: 9847's ramp). In a fight read per target, a kill gap
 a target of the assignment spans is kept (targets.ts
 `gapsWithTargetsLeft`): the replay's shots there land and the totals
-leave them out (round 39, 9c6e). There a hit's per-target facts are
+leave them out (round 39, 9c6e). Under enemy-away `absent` the totals
+leave out a landing no logged hit stands for from KILL_EDGE_MS before
+an away stretch's last logged hit (enginecheck.ts LEAVING_EDGE_MS,
+round 53: 3aa6's ninth strike a frame before the Si boss's life-ending
+hits); a wider edge is a whiff by position, the whiff rule's
+(docs/tried/2026-12-06-leaving-edge-wide.diff). There a hit's per-target facts are
 its own target's, statuses and consumption both (LandedHit.otherTargets,
 enginecheck.ts atItsTarget); a loss there names the assignment's error
 first (round 41: e2db's third target at 32.60 s). An operator's
@@ -455,7 +460,10 @@ group, a hold-out's as means and counts; measure's resource lines: the
 team SP and the ultimate energy the replay lacked at logged casts (the
 `sp short` / `energy short` describing keys; an ultimate counts only
 after its operator's first: the start bar is unknown), hold-outs as
-sums.
+sums; measure's one-sided kinds per fight category ("where they sit,
+its stage fights", and "· flag": onesided.ts flags, an away row's
+`away before|after|inside`; a hold-out category part only with
+HOLDOUT_PART_MIN fights).
 Diagnosis views: `efsim zmdlogs
 groups|differences|casts|replay|stagger|bursts|holds --why`, `groups
 --operator <op> --runs` (an operator's non-plain hits as runs in time, by
@@ -834,7 +842,11 @@ shields (Hard 18's enrage: stageRules.ts `loadEnrageShields`,
 EnemyData.enrage) is a fixture stageFactors entry naming the skill
 (`skill`, `from` the cast, `to` its count's end; packages/logs stage.ts
 `stageFactorsOf` expands it), and a simulation casts it with an enemy
-action `enrage`; a fixture's stageFactors is read only through
+action `enrage`; a boss's break phase (EnemyData.breakPhases: Hard
+11's ×0.1) is a stageFactors phase entry `{from, phase, why}`: its
+factors from the data, its end the log's first Stagger break after it
+(stage.ts phaseWindow), only its start the log's; a fixture's
+stageFactors is read only through
 packages/logs stage.ts (stageFactorAt, stageFactorsOf,
 stageSkillEntries; tests/stage-factor-readers.test.ts). A new
 TimelineState field needs its planning/search.ts STATE_KEY rule
