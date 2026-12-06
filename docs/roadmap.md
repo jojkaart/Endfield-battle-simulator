@@ -22,8 +22,10 @@ only where it hides such a mechanism.
   combo trigger during the cooldown opens the window from the trigger (test 60
   closed by the logs), a press leaves its window open (shut presses 92 → 20);
   round 50 undid Typhoeus's max-Signs window (test 124: only a Sign added brings her
-  combo); next her seven presses with no Sign source, Laevatain's combo lock (test 121),
-  1a77's Melting Flame, Liino's and Perlica's unused windows (open-problems "Time gates").
+  combo); round 53: Liino's own Cosmovoice bomb opens no window of hers (`by: teammate`),
+  the other unused windows noise; Typhoeus's seven presses fit a Sign at 8 kept to her
+  cooldown's end (kit assumption typhoeus-combo-kept, `trigger` default until test 127);
+  next Laevatain's combo lock (test 121), 1a77's Melting Flame (open-problems "Time gates").
   Round 51: the shared combo key's order is engine assumption `combo-queue` (`free`
   default; `queue` oldest first, the owner's; `stack` newest first, nearer the logs);
   next test 126 (which icon one press fires), then the default and the examples.

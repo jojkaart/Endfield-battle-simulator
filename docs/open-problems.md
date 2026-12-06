@@ -475,7 +475,22 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    21: none in the 6 s before the seven), a teammate's file (only hers name the Sign buffers). Still possible for the
    seven: a Sign the export can't show (a burst whose buff is applied and removed before its damage would give one
    with no logged hit); `ready` for her alone (five of the six grounded presses 0.1–4.8 s after her cooldown's end,
-   a Sign at 8 inside it; no other operator fits it). One each, unexamined: Akekuri 458b 87.47 and f574 39.10 s, Alesh 8f32 1.30 and 27.73 s, Gilberta 9a80
+   a Sign at 8 inside it; no other operator fits it). **Round 53
+   (docs/journal/2026-12-06-06-round-53-combo-windows-liino-s-own-bomb-and-typhoeus-s-kept.md):** the kept-triggers
+   probe counted the forced window a shut press opens (replayCast: no source, no trigger) as a fresh trigger; fixed,
+   Typhoeus has 7 presses after a kept Sign with no fresh one before them (a median 1.27 s after her cooldown's end)
+   against 5 after a fresh one, every other operator 4 against 36: the 7 fit `ready` and no other operator's do.
+   Her openCombo is the only one gated on a stack threshold (the 8th Sign), and her combo_trigger_combo the only
+   combo-trigger buff without a TriggerComboSkillAction: how the game turns a Sign at 8 inside the cooldown into a
+   window at its end is not in the data. Kept as her kit's assumption typhoeus-combo-kept (default `trigger`,
+   `ready`: a Sign at 8 inside the cooldown opens the window at its end, openCombo `onCooldown`), decided by
+   [test 127](in-game-tests.md#test-127). Under `ready`: her shut presses 10 → 3 over the development logs (1d91
+   28.70 and 70.20, 9090 60.63, af7c 49.70, fc63 35.97, 57.47 and 80.30 s open; 00ae 54.97 s and 9c6e 26.13 and
+   53.47 s stay), measure: development 20 → 13 of 1202, hold-outs 10 → 9 of 566, no verdict, total or bias moved.
+   Ruled out: `ready` for every operator again (combo-window-cooldown `ready`, 20 → 11 and 10 → 6, one hold-out
+   stage fight worse by its totals, 5.6 → 5.7%; the probe's 36 against 4 stand). 9c6e 26.13 s: Ardelia's 25.77 s
+   press in the same fight is shut too, as all her three there (the several-targets assignment, above): one cause,
+   not judged. One each, unexamined: Akekuri 458b 87.47 and f574 39.10 s, Alesh 8f32 1.30 and 27.73 s, Gilberta 9a80
    1.20 and d572 127.63 s, Rossi d572 128.00 s, Lifeng d4fb 33.00 s, Perlica 00ae 54.33 s, Snowshine 2fd9 60.33 s, Xaihi
    bb80 17.13 s.
 6. **Windows opened and never used** (round 47: split by opener, `zmdlogs gates` names a source-less window's kit
@@ -486,8 +501,20 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    so the game opens it and the players left it; combo_on_consumed 15 of 36 and Zhuang Fangyi's consumed
    Electric 4 of 18 (long unused stretches, 4bfc 148.77–166.43 s, 9d9b 75.47–96.03 s). Rossi's 38 unused source-less
    windows are her combo 3's (seq2_open, while seq2_ready). Perlica combo_window 67 of 83, Gilberta's Heat infliction
-   1 of 7. **Still possible:** a stance or Cosmovoice end the replay keeps longer (9d9b: the log's ATK buff from
-   69.93 s, the replay's Vocalist Stance none); not judged further this round.
+   1 of 7. **Fixed (round 53, docs/journal/2026-12-06-06-round-53-combo-windows-liino-s-own-bomb-and-typhoeus-s-kept.md):**
+   Liino's own Cosmovoice bomb (the forced Electrification at her ultimate's frame 116) opened her window in 24
+   stretches, none used: d774's one Cosmovoice combo came after Perlica's reaction at 17.03 s refreshed it, and her
+   trial buff chrdung_combo_teammate (TriggerComboSkillAction on abilityEvent 102) is an aura with excludeOwner: the
+   kit's combo_on_reaction is `by: teammate` (b8b1162; tests/buffreplay-typhoeus.test.ts, 9090 65.03 s). **Noise (the
+   players left them, round 53, scripts/probes/timing/unused-windows.ts, which now names a stretch that ran out
+   inside the cooldown):** Liino 180 stretches, 104 used, 11 ran out in the cooldown, 65 pressable and unused before
+   the fix (23 of them her own bomb's): the rest by opener Perlica's pulse 9 of 39, Zhuang Fangyi's statusConsumed 7
+   of 23 and consumed pulse 10 of 18, Arcane's Nature 4 of 17, Ardelia's 1 of 15 and corrosion consumed 4 of 6, Kay's
+   0 of 13, every one an event the game fires (other fights' presses come off each kind). Perlica 136 stretches, 74
+   used, 32 ran out in the cooldown, 30 pressable and unused: her trigger is the controlled operator's Final Strike,
+   refreshed every chain; 11 of the 24 with a next press had it 0.6–2.9 s after the window's end (the player a
+   moment late). No kit change. **Still possible:** a stance or Cosmovoice end the replay keeps longer (9d9b: the
+   log's ATK buff from 69.93 s, the replay's Vocalist Stance none); not judged further.
 7. **Fixed: castData.startCdFrame starts the cooldown** (docs/journal/2026-12-04-19-round-45-time-gates-final-stroke-beside-her-action.md;
    SkillTiming.startCdFrame, resources.ts castCooldowns). Still possible: Lifeng's combo pairs' least slack is now
    0.23 s (8273, inside a stop) and 0.57 s (d4fb): consistent, not decisive; Rossi's combo 2 pairs keep their slacks
