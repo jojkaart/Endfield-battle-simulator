@@ -3,7 +3,9 @@
 // for readings:
 //   - by the sources: every exported function of packages/logs/src that takes the game data (`data` or `raw`) and a
 //     fixture starts with `<data> = fixtureData(<data>, <fixture>)`; one that takes fixtures in a list, a `{ fx }` log
-//     or a fixture reader calls fixtureData in its body;
+//     or a fixture reader calls fixtureData in its body, passes the list on whole, or hands its data to an exported
+//     function the same scan found starting with fixtureData (round 56, the round-54-views-records report point 3:
+//     gatingView calling gatingWindows(data, d.fx, …) was refused);
 //   - by a run: a game-1.6 log's whole check (snapshotEntry: placement, replay, hidden holds, check, totals) handed the
 //     newest data with every field but its provenance poisoned, and with the default version forbidden (a raw read
 //     outside its version, a loadGameData() without one), gives exactly what it gives handed the 1.6 data; and the
@@ -44,9 +46,45 @@ function closeOf(text: string, open: number): number {
   return -1;
 }
 
+/** An exported function of packages/logs taking the game data and fixtures, as the scan reads it. */
+interface Taker {
+  readonly file: string;
+  readonly name: string;
+  /** The data parameter's name. */
+  readonly dn: string;
+  readonly body: string;
+  readonly params: readonly string[];
+  /** The single fixture's parameter, if it takes one. */
+  readonly single?: string;
+  /** The first fixture-typed parameter's name. */
+  readonly list: string;
+}
+
 /** Each exported function taking the game data and fixtures, with what's wrong with how it takes their version. */
-function offenders(): string[] {
+function offenders(takers: readonly Taker[] = fixtureTakers()): string[] {
   const out: string[] = [];
+  const starts = new Set<string>();
+  for (const t of takers.filter((x) => x.single)) {
+    const fx = (t.single as string).split(/\??:/)[0] as string;
+    if ((t.single as string).startsWith(`${fx}: Pick<`) && !(t.single as string).includes("provenance")) out.push(`${t.file} ${t.name}: its fixture is a Pick without provenance: add "provenance" and start with fixtureData`);
+    else if (!new RegExp(`^\\s*(if \\(\\w+\\) )?${t.dn} = fixtureData\\(${t.dn}, ${fx}\\);`).test(t.body)) out.push(`${t.file} ${t.name}: doesn't start with ${t.dn} = fixtureData(${t.dn}, ${fx})`);
+    else starts.add(t.name);
+  }
+  for (const t of takers.filter((x) => !x.single)) {
+    if (/fixtureData\(/.test(t.body) || new RegExp(`\\(${t.dn}, ${t.list}[,)]`).test(t.body)) continue;
+    // A call handing the data to a function that starts with fixtureData itself: it takes its fixture's version there.
+    if ([...t.body.matchAll(new RegExp(`\\b(\\w+)\\(${t.dn},`, "g"))].some((c) => starts.has(c[1] as string))) continue;
+    out.push(
+      `${t.file} ${t.name}: takes fixtures (${t.params.filter((p) => /LogFixture|DevFixture/.test(p)).join("; ").slice(0, 80)}) but takes none's version: ` +
+        `call fixtureData per fixture (stackView's form, \`f(fixtureData(${t.dn}, d.fx), d.fx, …)\`), pass \`(${t.dn}, ${t.list}\` on whole, or hand ${t.dn} to an exported function that starts with \`${t.dn} = fixtureData(${t.dn}, fx)\` (\`f(${t.dn}, d.fx, …)\`)`,
+    );
+  }
+  return out;
+}
+
+/** Every exported function of packages/logs/src taking the game data (`data` or `raw`) and a fixture type. */
+function fixtureTakers(): Taker[] {
+  const out: Taker[] = [];
   for (const f of readdirSync(LOGS).filter((x) => x.endsWith(".ts") && x !== "fixturedata.ts")) {
     const text = readFileSync(join(LOGS, f), "utf8");
     for (const m of text.matchAll(/^export (?:async )?function (\w+)(?:<[^(]*>)?\(/gm)) {
@@ -72,14 +110,7 @@ function offenders(): string[] {
       const list = params.find((p) => /LogFixture|DevFixture/.test(p))?.split(/\??:/)[0] as string;
       // A body that never reads the data hands it only to its default parameters' calls, which take the version themselves.
       if (!new RegExp(`\\b${dn}\\b`).test(body)) continue;
-      if (single) {
-        const fx = single.split(/\??:/)[0] as string;
-        if (single.startsWith(`${fx}: Pick<`) && !single.includes("provenance")) out.push(`${f} ${m[1]}: its fixture is a Pick without provenance: add "provenance" and start with fixtureData`);
-        else if (!new RegExp(`^\\s*(if \\(\\w+\\) )?${dn} = fixtureData\\(${dn}, ${fx}\\);`).test(body)) out.push(`${f} ${m[1]}: doesn't start with ${dn} = fixtureData(${dn}, ${fx})`);
-      } else if (!/fixtureData\(/.test(body) && !new RegExp(`\\(${dn}, ${list}[,)]`).test(body)) {
-        // A list of fixtures, a `{ fx }` log or a reader: fixtureData per fixture, or the list passed on to a function that does.
-        out.push(`${f} ${m[1]}: takes fixtures (${params.filter((p) => /LogFixture|DevFixture/.test(p)).join("; ").slice(0, 80)}) but never calls fixtureData nor passes them on`);
-      }
+      out.push({ file: f, name: m[1] as string, dn, body, params, list, ...(single ? { single } : {}) });
     }
   }
   return out;
@@ -110,6 +141,14 @@ afterEach(() => forbidDefaultVersion(false));
 describe("replays read their fixture's game version", () => {
   it("every exported function of packages/logs taking the game data and a fixture takes the fixture's version (fixtureData)", () => {
     expect(offenders()).toEqual([]);
+  });
+
+  it("accepts a list-taker that hands its data to a function starting with fixtureData, and names the accepted forms otherwise", () => {
+    const callee: Taker = { file: "a.ts", name: "windowsOf", dn: "data", body: "  data = fixtureData(data, fx);\n  return [];", params: ["data: GameData", "fx: LogFixture"], single: "fx: LogFixture", list: "fx" };
+    const viewOf = (body: string): Taker => ({ file: "b.ts", name: "windowsView", dn: "data", body, params: ["data: GameData", "logs: readonly DevFixture[]"], list: "logs" });
+    expect(offenders([callee, viewOf("  return logs.map((d) => windowsOf(data, d.fx, 3));")])).toEqual([]);
+    const [refused] = offenders([callee, viewOf("  return logs.map((d) => otherOf(data, d.fx));")]);
+    expect(refused).toMatch(/^b\.ts windowsView: takes fixtures .* call fixtureData per fixture \(stackView's form.*pass `\(data, logs` on whole, or hand data to an exported function that starts with `data = fixtureData\(data, fx\)`/);
   });
 
   it("a 1.6 log's whole check (6339) reads only the 1.6 data, handed the newest poisoned and the default forbidden", () => {
