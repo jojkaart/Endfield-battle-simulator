@@ -18,8 +18,9 @@ stage fields, replace what a data rule reproduces, judge by the hold-outs' per-c
   stage fight's (2.66% of a fight's total), 2.45 of it within 1 s before an away stretch's last logged hit.
 - enginecheck.ts LEAVING_EDGE_MS = KILL_EDGE_MS: under enemy-away `absent` the totals leave out a landing no logged
   hit stands for from 0.15 s before the stretch's last logged hit (the replay's frames don't order it against the
-  leaving hit: 3aa6's ninth strike a frame before the Si boss's life-ending hits). Hold-out stage fights 5.6 → 3.5%,
-  nothing worse; earlier 3aa6 0.7 → −0.3%, 9c6e 0.9 → 0.8%.
+  leaving hit: 3aa6's ninth strike a frame before the Si boss's life-ending hits). The scoreboard (snapshots:update):
+  hold-outs' mean |damage error| 3.5 → 2.5%, their stage fights 5.6 → 3.5% (2 better, none worse), kit fights and
+  development unchanged; earlier 3aa6 0.7 → −0.3%, several targets 9c6e 0.9 → 0.8%.
 - scripts/snapshots.ts codeKey: a gitlink linked as a folder keeps HEAD's commit (a `--set` variant over every log
   crashed with EISDIR in round 52's measured-code record, after its replays).
 

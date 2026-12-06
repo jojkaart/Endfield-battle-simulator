@@ -38,7 +38,10 @@ only where it hides such a mechanism.
   check, event stepping, run checks, visible states in kits and assumption
   switches (8, 9, 3, 4, 10) are done, and the package boundaries and
   the design.md split (12–14, friction round 2); the accuracy scoreboard (11) has
-  kit and stage fights since round 49 (hold-outs: kit 1.5%, stage 5.7%); next
+  kit and stage fights since round 49 (hold-outs: kit 1.5%, stage 3.5% after
+  round 53's away-stretch leaving edge; the rest of the stage row's
+  one-sided share sits before away stretches: open-problems "The hold-outs'
+  stage fights"); next
   more open readings registered as kit assumptions (tests 101, 102, 108),
   and a cheaper basic-attack start for the rule driver (now most of a run).
 - **Friction rounds** ([friction/](friction/README.md)): rounds up to 52
