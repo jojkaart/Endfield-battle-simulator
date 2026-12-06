@@ -22,11 +22,12 @@ export interface AssumptionNote {
 /**
  * The evidence of the engine's readings by assumption id, from docs/design/assumptions.md's form: a `## <id>` heading,
  * a paragraph of the question's evidence, then an item per reading (a dash, the reading in backticks, a colon, the
- * evidence; continuation lines indented). The text before the first heading is the doc's own.
+ * evidence; continuation lines indented). The text before the first heading is the doc's own, and the entries end at
+ * the first level-1 heading after it (`# Kit assumptions`: the kit index, round 56, the round-54-tools report point 1).
  */
 export function assumptionNotes(text: string = readFileSync(ASSUMPTION_NOTES, "utf8")): ReadonlyMap<string, AssumptionNote> {
   const out = new Map<string, AssumptionNote>();
-  for (const section of text.split(/^## /m).slice(1)) {
+  for (const section of assumptionEntries(text).split(/^## /m).slice(1)) {
     const [head, ...body] = section.split("\n");
     const id = (head ?? "").trim();
     const question: string[] = [];
@@ -47,6 +48,23 @@ export function assumptionNotes(text: string = readFileSync(ASSUMPTION_NOTES, "u
     out.set(id, { ...(question.length ? { question: question.join(" ") } : {}), readings });
   }
   return out;
+}
+
+/** The engine entries' part of docs/design/assumptions.md: up to the first level-1 heading after the title (the kit index's). */
+function assumptionEntries(text: string): string {
+  const firstEntry = text.search(/^## /m);
+  if (firstEntry < 0) return text;
+  const end = text.slice(firstEntry).search(/^# /m);
+  return end < 0 ? text : text.slice(0, firstEntry + end);
+}
+
+/** The level-1 section of docs/design/assumptions.md under this heading (`Kit assumptions`), up to the next one; "" if none. */
+export function assumptionSection(text: string, heading: string): string {
+  const at = text.search(new RegExp(`^# ${heading}$`, "m"));
+  if (at < 0) return "";
+  const rest = text.slice(at + 1);
+  const next = rest.search(/^# /m);
+  return next < 0 ? rest : rest.slice(0, next);
 }
 
 /** The text of `efsim assumptions` (`filter`: only ids, operators or questions matching it; `sites`: --readers, each engine reading's read sites). */
