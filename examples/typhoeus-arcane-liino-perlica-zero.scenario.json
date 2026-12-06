@@ -1,6 +1,6 @@
 {
   "$schema": "../schemas/scenario.schema.json",
-  "description": "Typhoeus P0 (Umbra of Frigid Eventide 9/9/4; Deep Rampart Armor/Gauntlets/Comms + Qingbo Bamboo Cutter), Arcane P0 (the owner's build: Solemn Phalanx 9/9/4, Eternal Xiranite, accessories' Intellect line at 0: Intellect 472.44 / Will 473.50, WILL mode), Liino P0 (Bedazzling Night Debut 9/9/4; LYNX Gauntlets T1, Slab x2 + Eternal Xiranite Light Armor), Perlica P5 (Stanza of Memorials 9/9/9; Pulser Labs Disruptor Suit/Gloves/Calibrator + LYNX Slab: efsim gear --rules, 2026-11-16, was Probe + Hot Work Power Cartridge): Ink Melt's assumptions (level 90, skills 12, weapons at 90, full artifice), gear by efsim gear from the logs' loadouts and EndfieldHub's (docs/teams/typhoeus-arcane-liino-perlica.md). Typhoeus controlled; no kit reads team slots. Vs Rhodagn Lv90, 60 s, from zero ultimate energy. Rotation: efsim search with macros (the default; beams 12/24/48: 3,932,836 / 3,932,836 / 4,989,348, beam 48 best; --no-macros --skeletons 4,204,562; --no-macros 3,932,836 at every width; with Perlica's 2026-11-16 gear the same rotation replays to 5,019,331): a lower bound (spread 21.2%).",
+  "description": "Typhoeus P0 (Umbra of Frigid Eventide 9/9/4; Deep Rampart Armor/Gauntlets/Comms + Qingbo Bamboo Cutter), Arcane P0 (the owner's build: Solemn Phalanx 9/9/4, Eternal Xiranite, accessories' Intellect line at 0: Intellect 472.44 / Will 473.50, WILL mode), Liino P0 (Bedazzling Night Debut 9/9/4; LYNX Gauntlets T1, Slab x2 + Eternal Xiranite Light Armor), Perlica P5 (Stanza of Memorials 9/9/9; Pulser Labs Disruptor Suit/Gloves/Calibrator + LYNX Slab: efsim gear --rules, 2026-11-16, was Probe + Hot Work Power Cartridge): Ink Melt's assumptions (level 90, skills 12, weapons at 90, full artifice), gear by efsim gear from the logs' loadouts and EndfieldHub's (docs/teams/typhoeus-arcane-liino-perlica.md). Typhoeus controlled; no kit reads team slots. Vs Rhodagn Lv90, 60 s, from zero ultimate energy. Rotation: efsim search with macros (the default; beams 12/24/48: 3,932,836 / 3,932,836 / 4,989,348, beam 48 best; --no-macros --skeletons 4,204,562; --no-macros 3,932,836 at every width; with Perlica's 2026-11-16 gear the same rotation replays to 5,019,331): a lower bound (spread 21.2%). Repaired 2026-12-06 (round 55: combo-queue defaults to queue, the oldest combo icon first, in-game test 126): a floating attack moved before Perlica's first combo (Typhoeus's icon ties with hers and goes first by team order), with efsim repair's later starts and two final steps dropped, 4,861,534 → 4,332,014; no combo priority does better.",
   "team": [
     {
       "operator": "chr_0034_typhoea",
@@ -282,15 +282,11 @@
       "at": 4
     },
     {
-      "operator": "chr_0004_pelica",
-      "skill": "chr_0004_pelica_combo_skill",
-      "at": 4
-    },
-    {
       "operator": "chr_0034_typhoea",
       "skill": "chr_0034_typhoea_combo_skillfloating",
       "at": 4
     },
+    { "operator": "chr_0004_pelica", "skill": "chr_0004_pelica_combo_skill", "at": 4 },
     {
       "operator": "chr_0034_typhoea",
       "skill": "chr_0034_typhoea_floating_attack1",
@@ -301,6 +297,7 @@
       "skill": "chr_0034_typhoea_floating_attack2",
       "at": 6.5
     },
+    { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_floating_attack3", "at": 6.5 },
     {
       "operator": "chr_0035_liino",
       "skill": "chr_0035_liino_normal_skill_end",
@@ -310,11 +307,6 @@
       "operator": "chr_0035_liino",
       "skill": "chr_0035_liino_combo_skill",
       "at": 6.6
-    },
-    {
-      "operator": "chr_0034_typhoea",
-      "skill": "chr_0034_typhoea_floating_attack3",
-      "at": 7.7
     },
     {
       "operator": "chr_0034_typhoea",
@@ -647,11 +639,6 @@
       "at": 52.8
     },
     {
-      "operator": "chr_0004_pelica",
-      "skill": "chr_0004_pelica_combo_skill",
-      "at": 52.8
-    },
-    {
       "operator": "chr_0032_lizhiyan",
       "skill": "chr_0032_lizhiyan_normal_skill",
       "at": 52.8
@@ -661,6 +648,7 @@
       "skill": "chr_0034_typhoea_combo_skillfloating",
       "at": 53.666666666666664
     },
+    { "operator": "chr_0004_pelica", "skill": "chr_0004_pelica_combo_skill", "at": 56.1333 },
     {
       "operator": "chr_0034_typhoea",
       "skill": "chr_0034_typhoea_floating_attack1",
@@ -680,16 +668,6 @@
       "operator": "chr_0034_typhoea",
       "skill": "chr_0034_typhoea_floating_attack4",
       "at": 57.36666666666667
-    },
-    {
-      "operator": "chr_0034_typhoea",
-      "skill": "chr_0034_typhoea_floating_attack5",
-      "at": 58.3
-    },
-    {
-      "operator": "chr_0034_typhoea",
-      "skill": "chr_0034_typhoea_attack1",
-      "at": 59.46666666666667
     },
     {
       "operator": "chr_0035_liino",

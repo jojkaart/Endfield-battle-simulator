@@ -18,10 +18,15 @@ const m = (skill: string, at?: number) => step(M, skill, at);
 const e = (skill: string, at?: number) => step(E, skill, at);
 const g = (skill: string) => step(G, skill);
 
-/** The example's team with the Endministrator's build changed. */
+/**
+ * The example's team with the Endministrator's build changed. Any combo in any order (combo-queue `free`): these
+ * rotations press Gilberta's combo with Estella's older icon still up, which the default `queue` (round 55, in-game
+ * test 126) makes wait; the tests are about the kit, not the shared key's order.
+ */
 const scenario = (b: Partial<Build> = {}, extra: Partial<TimelineScenario> = {}): TimelineScenario => ({
   ...example,
   team: example.team.map((x) => (x.operator === M ? { ...x, ...b } : x)),
+  options: { ...example.options, assume: { ...example.options.assume, "combo-queue": "free" } },
   ...extra,
 });
 const run = (sc: TimelineScenario, rotation: readonly RotationAction[], g0: GameData = data, until = sc.durationFrames): TimelineState => {
@@ -86,7 +91,9 @@ describe("the Endministrator's kit", () => {
     expect(s.spReturned).toBeCloseTo(50, 6);
     // Afterwards: talent 1 on her, P2's half on the teammates, the crystals gone.
     expect(mod(mine(s).find((h) => h.skillId === P + "ultimate_skill"), TALENT_1)).toBeCloseTo(0.3, 6);
-    expect(mod(s.hits.find((h) => h.operator === E && h.skillId === E + "_combo_skill"), P2)).toBeCloseTo(0.15, 6);
+    // (Estella's combo comes before the battle skill since round 55's combo-queue `queue`: her next basic attack.)
+    expect(mod(s.hits.find((h) => h.operator === E && h.frame > at), P2)).toBeCloseTo(0.15, 6);
+    expect(mod(s.hits.find((h) => h.operator === E && h.skillId === E + "_combo_skill"), P2)).toBe(0);
     expect(s.buffs.some((b) => b.id === "originium_crystals")).toBe(false);
     // P5: the battle skill and the ultimate each cut the combo's 15 s cooldown by 2 s.
     const combo = s.casts.find((c) => c.skill === P + "combo_skill")?.frame ?? NaN;
@@ -98,7 +105,7 @@ describe("the Endministrator's kit", () => {
   });
 
   it("a teammate's Lift consumes the crystals (through its Vulnerable stack): the crystal hit is hers, talent 1 and P2 follow", () => {
-    const s = run(example, [...sealed, e("combo_skill", 5.4)], data, 10 * 30);
+    const s = run(scenario(), [...sealed, e("combo_skill", 5.4)], data, 10 * 30);
     const lift = s.reactions.find((r) => r.kind === "physical" && r.operator === E);
     expect(lift).toBeDefined();
     const shatter = mine(s).find((h) => h.hitId === "shatter");
@@ -115,7 +122,7 @@ describe("the Endministrator's kit", () => {
     const kit = data.kits.operators[M] as OperatorKit;
     const skills = kit.skills.map((s) => (s.skillId === P + "attack1" ? { ...s, hits: s.hits.map((h) => ({ ...h, applies: [{ kind: "physicalStatus" as const, status: "breach" as const }] })) } : s));
     const g0: GameData = { ...data, kits: { ...data.kits, operators: { ...data.kits.operators, [M]: { ...kit, skills } } } };
-    const s = run({ ...example, controlled: M }, [...sealed, m("attack1", 5.4)], g0);
+    const s = run({ ...scenario(), controlled: M }, [...sealed, m("attack1", 5.4)], g0);
     expect(fired(s, M, "crystals_breach")).toBe(1);
     const a1 = mine(s).find((h) => h.skillId === P + "attack1");
     const breach = mine(s).find((h) => h.skillId === "reaction:breach");
@@ -128,7 +135,7 @@ describe("the Endministrator's kit", () => {
   });
 
   it("the ultimate on the sealed enemy: its hit, the break hit and the crystal hit, then talent 1, P3's 15 energy and the crystals end", () => {
-    const s = run(example, [...sealed, m("ultimate_skill")], data, 10 * 30);
+    const s = run(scenario(), [...sealed, m("ultimate_skill")], data, 10 * 30);
     const ult = s.casts.find((c) => c.skill === P + "ultimate_skill")?.frame ?? NaN;
     const hits = mine(s).filter((h) => h.skillId === P + "ultimate_skill");
     expect(hits.map((h) => h.hitId).sort()).toEqual(["break", "hit", "shatter"]);
@@ -163,7 +170,7 @@ describe("the Endministrator's kit", () => {
 
   it("Grizzled Edge without crystals: Physical DMG +0.06 per Vulnerable stack consumed", () => {
     // Estella's Lift consumes the crystals first (2 Vulnerable stacks), then her battle skill Crushes at level 2.
-    const s = run(example, [...sealed, e("combo_skill", 5.4), m("normal_skill", 6.5)]);
+    const s = run(scenario(), [...sealed, e("combo_skill", 5.4), m("normal_skill", 6.5)]);
     expect(fired(s, M, "suit_crush_fracture.on_status")).toBe(1);
     expect(fired(s, M, "suit_crush_fracture.on_status_sealed")).toBe(0);
     expect(mod(mine(s).find((h) => h.skillId === "reaction:crush"), "Grizzled Edge")).toBeCloseTo(0.12, 6);

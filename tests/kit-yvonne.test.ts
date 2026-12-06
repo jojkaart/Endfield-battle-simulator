@@ -284,7 +284,10 @@ describe("Yvonne's equipment kits", () => {
     expect(from(own, NAV, "critRate")).toEqual([expect.closeTo(0.112, 6)]);
     // Estella's battle skill Solidifies Fluorite's Nature (frame 126): the plain copy (0.098). A chain on the Solidified enemy
     // opens Yvonne's combo, whose explosion Solidifies again (her own): with both copies active only the doubled one counts.
-    const team = scenario({}, { team: [...scenario().team, estella] });
+    // Any combo in any order (combo-queue `free`): Yvonne's combo here presses with an older icon up, which the default
+    // `queue` (round 55, in-game test 126) makes wait; the test is about the weapon.
+    const withEstella = scenario({}, { team: [...scenario().team, estella] });
+    const team: TimelineScenario = { ...withEstella, options: { ...withEstella.options, assume: { ...withEstella.options.assume, "combo-queue": "free" } } };
     const rot = [f("normal_skill"), e("normal_skill", 105), y("attack1", 127), y("attack2"), y("attack3"), y("attack4"), y("attack5"), y("combo_skill"), y("attack1", 360)];
     const s = run(team, rot);
     expect(s.reactions.some((r) => r.kind === "reaction" && r.operator === E && r.status === "solidification")).toBe(true);

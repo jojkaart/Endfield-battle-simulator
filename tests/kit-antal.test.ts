@@ -43,6 +43,12 @@ describe("Antal's kit", () => {
   });
 
   it("the combo repeats what opened its window: a Lift after Gilberta's forced Lift, a Nature burst after her Nature explosion", () => {
+    // The example before round 55: Gilberta's combo, then Antal's at 9.23 s, in any order (combo-queue `free`). Under the
+    // default `queue` (in-game test 126) his older icon goes first, and the example now presses it before hers.
+    const mine = example.rotation.findIndex((a) => a.operator === A && a.skill === P + "combo_skill");
+    const hers = example.rotation[mine + 1] as RotationAction;
+    const rotation = [...example.rotation.slice(0, mine), hers, op("combo_skill", Math.round(9.23 * 30)), ...example.rotation.slice(mine + 2)];
+    const s = run({ ...example, options: { ...example.options, assume: { ...example.options.assume, "combo-queue": "free" } } }, rotation);
     const combos = s.casts.filter((c) => c.operator === A && c.skill === P + "combo_skill");
     expect(combos).toHaveLength(2);
     const lift = s.reactions.filter((r) => r.kind === "physical" && r.operator === A);

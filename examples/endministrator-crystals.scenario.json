@@ -1,6 +1,6 @@
 {
   "$schema": "../schemas/scenario.schema.json",
-  "description": "The Endministrator (P5, examples/endministrator-p5.json: Prominent Edge, Grizzled Edge) with Estella and Gilberta (builds as in estella-solidification) vs Rhodagn. Gilberta's ultimate inflicts Nature and Estella's battle skill adds Cryo: Solidification opens both their combo windows. Gilberta's combo Lifts (one Vulnerable stack, Shattering the Solidification); its hit, a teammate's combo damage, opens the Endministrator's. Her combo seals the enemy in Originium Crystals (talent 2: +20% Physical DMG taken while they last). Her battle skill on the sealed enemy returns 50 SP (P1) and Crushes (Grizzled Edge with the crystals' ×1.5); the Crush consumes the crystals: a crystal hit, then talent 1's +30% ATK for her and P2's +15% for the others; P5 cuts her combo cooldown by 2 s; Prominent Edge's ATK from its hit. Estella's combo then Lifts again, the ultimate (no crystals left) cuts the combo cooldown again, and a basic chain ends in a Final Strike.",
+  "description": "The Endministrator (P5, examples/endministrator-p5.json: Prominent Edge, Grizzled Edge) with Estella and Gilberta (builds as in estella-solidification) vs Rhodagn. Gilberta's ultimate inflicts Nature and Estella's battle skill adds Cryo: Solidification opens both their combo windows. Gilberta's combo Lifts (one Vulnerable stack, Shattering the Solidification); its hit, a teammate's combo damage, opens the Endministrator's. Her combo seals the enemy in Originium Crystals (talent 2: +20% Physical DMG taken while they last). Her battle skill on the sealed enemy returns 50 SP (P1) and Crushes (Grizzled Edge with the crystals' ×1.5); the Crush consumes the crystals: a crystal hit, then talent 1's +30% ATK for her and P2's +15% for the others; P5 cuts her combo cooldown by 2 s; Prominent Edge's ATK from its hit. Estella's combo then Lifts again, the ultimate (no crystals left) cuts the combo cooldown again, and a basic chain ends in a Final Strike. Repaired 2026-12-06 (round 55: combo-queue defaults to queue, the oldest combo icon first, in-game test 126): Estella's combo before Gilberta's, as soon as it can start (her icon came up first), 291,040 → 330,159 (efsim repair's wait for her icon to run out: 322,342).",
   "team": [
     {
       "operator": "chr_0003_endminf",
@@ -52,10 +52,10 @@
   "rotation": [
     { "operator": "chr_0013_aglina", "skill": "chr_0013_aglina_ultimate_skill" },
     { "operator": "chr_0021_whiten", "skill": "chr_0021_whiten_normal_skill", "at": 2.1 },
+    { "operator": "chr_0021_whiten", "skill": "chr_0021_whiten_combo_skill" },
     { "operator": "chr_0013_aglina", "skill": "chr_0013_aglina_combo_skill" },
     { "operator": "chr_0003_endminf", "skill": "chr_0003_endminf_combo_skill" },
     { "operator": "chr_0003_endminf", "skill": "chr_0003_endminf_normal_skill" },
-    { "operator": "chr_0021_whiten", "skill": "chr_0021_whiten_combo_skill", "at": 6.3 },
     { "operator": "chr_0003_endminf", "skill": "chr_0003_endminf_ultimate_skill" },
     { "operator": "chr_0003_endminf", "skill": "chr_0003_endminf_attack1" },
     { "operator": "chr_0003_endminf", "skill": "chr_0003_endminf_attack2" },

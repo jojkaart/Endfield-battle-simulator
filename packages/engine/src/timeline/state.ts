@@ -68,6 +68,12 @@ export interface TimelineScenario {
   readonly options: TimelineOptions;
   /** Controlled operator at the start; default the first in the team. */
   readonly controlled?: string;
+  /**
+   * The game's combo priority setting (in-game test 126, the owner 2026-12-06): the order in which combo icons that came
+   * up on the same frame fire through the shared combo key, operator IDs first to last; operators it doesn't list
+   * follow, in team order. Absent: the team's slot order (timing.ts windowsAhead, engine assumption combo-queue `queue`).
+   */
+  readonly comboPriority?: readonly string[];
   /** Ultimate energy at the start, per operator ("full" = the ultimate's cost); default 0. */
   readonly startEnergy?: Readonly<Record<string, number | "full">>;
   /** Stacks at the start, per operator and stack, overriding the kit's `initial` (e.g. arrows carried over). */

@@ -1,6 +1,6 @@
 {
   "$schema": "../schemas/scenario.schema.json",
-  "description": "A full team of the owner's favourites at the owner's default potentials (6-stars P0): Si (Team Position 01, the controlled operator; the build of si-jade-vessel.json at P0), Laevatain (laevatain-forgeborn.json at P0), Liino (liino-heal-usp.json) and Gilberta (gilberta-usp02.json) vs Rhodagn, every ultimate charged, 20 s. The rotation is the one efsim search found without swaps (the owner doesn't swap; 2026-10-25, --beam 12: beams 6 / 12 / 24 gave 2,434,451 / 2,650,070 / 2,691,389, the best kept), so it's a search result, not a hand-written plan: Si does every basic attack and dive, the others cast their skills. With swaps the search found 3,464,381 (in-game tests 15 and 97 decide how real that is). Re-searched 2026-11-16 after Haste stopped speeding casts (in-game test 19, the logs) and teammates' pause went to 6.5 s: --beam 12, beams 6 / 12 / 24 gave 2,570,407 / 2,570,407 / 2,603,570, the best kept. Round 53: Liino's combo at 6.33 s dropped (her own Cosmovoice bomb's Electrification opens no window of hers), the steps after it freed of their times (each as soon as it can): 2,669,289 → 2,658,064.",
+  "description": "A full team of the owner's favourites at the owner's default potentials (6-stars P0): Si (Team Position 01, the controlled operator; the build of si-jade-vessel.json at P0), Laevatain (laevatain-forgeborn.json at P0), Liino (liino-heal-usp.json) and Gilberta (gilberta-usp02.json) vs Rhodagn, every ultimate charged, 20 s. The rotation is the one efsim search found without swaps (the owner doesn't swap; 2026-10-25, --beam 12: beams 6 / 12 / 24 gave 2,434,451 / 2,650,070 / 2,691,389, the best kept), so it's a search result, not a hand-written plan: Si does every basic attack and dive, the others cast their skills. With swaps the search found 3,464,381 (in-game tests 15 and 97 decide how real that is). Re-searched 2026-11-16 after Haste stopped speeding casts (in-game test 19, the logs) and teammates' pause went to 6.5 s: --beam 12, beams 6 / 12 / 24 gave 2,570,407 / 2,570,407 / 2,603,570, the best kept. Round 53: Liino's combo at 6.33 s dropped (her own Cosmovoice bomb's Electrification opens no window of hers), the steps after it freed of their times (each as soon as it can): 2,669,289 → 2,658,064. Since 2026-12-06 (round 55: combo-queue defaults to queue, the oldest combo icon first, a tie by team order, in-game test 126) it sets the game's combo priority to Si, Gilberta, Laevatain: Gilberta's and Laevatain's icons come up together at 2 s and Laevatain presses hers later; the total unchanged.",
   "team": [
     {
       "operator": "chr_0036_jsspsi",
@@ -129,6 +129,7 @@
     "chr_0035_liino": "full",
     "chr_0013_aglina": "full"
   },
+  "comboPriority": ["chr_0036_jsspsi", "chr_0013_aglina", "chr_0016_laevat"],
   "durationSeconds": 20,
   "crit": "expected",
   "rotation": [

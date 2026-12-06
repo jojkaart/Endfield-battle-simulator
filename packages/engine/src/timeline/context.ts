@@ -103,6 +103,8 @@ export function createContext(raw: GameData, scenario: TimelineScenario): Timeli
   const data = withCurveReading(raw, scenario.options.assume);
   const builds = new Map(scenario.team.map((b) => [b.operator, b]));
   if (builds.size !== scenario.team.length) throw new EngineError("an operator appears twice in the team");
+  for (const op of scenario.comboPriority ?? []) if (!builds.has(op)) throw new EngineError(`combo priority: ${op} isn't in the team`);
+  if (new Set(scenario.comboPriority).size !== (scenario.comboPriority?.length ?? 0)) throw new EngineError("combo priority: an operator appears twice");
   const panels = new Map(scenario.team.map((b) => [b.operator, computeStats(data, b)]));
   // A food buff lasts its duration from the fight's start; after it, the operator's panel is the one without it.
   const foodEnds = new Map(scenario.team.flatMap((b) => {

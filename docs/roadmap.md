@@ -29,9 +29,9 @@ only where it hides such a mechanism.
   ReplayCastOptions.whiffFrom, and JUMPDROP by skippedBy fix it but worsen the hold-outs:
   held back, docs/tried/2026-12-06-tail-whiff-cast-bound.diff; next a whiff read from the log).
   Twilight's windows scatter ±1.5 s around the model, no duration fits every window (rounds 53, 55).
-  Round 51: the shared combo key's order is engine assumption `combo-queue` (`free`
-  default; `queue` oldest first, the owner's; `stack` newest first, nearer the logs);
-  next test 126 (which icon one press fires), then the default and the examples.
+  Round 55: test 126 answered, `combo-queue` defaults to `queue` (oldest icon first, a tie
+  by team order or the scenario's comboPriority; the Kay team −4–8%); next: the rules lists
+  under `queue`, and which replay windows the game shows no icon for (open-problems "Time gates" 9).
 - **Resources** (rounds 43, 45, 47, 51: `zmdlogs resources`, measure's energy line; Arcane's bar, the Si
   boss's revival (refill, and its level script's SP set and combo reset), a boss rush's or Tower 19's full
   start bar and the battle skills' detached team energy fixed; no operator short in every fight): next a boss

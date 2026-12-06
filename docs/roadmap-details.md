@@ -636,6 +636,15 @@ Sign source in the log or the replay (her grounded chains, five just after its F
 9090 60.63 s one only if the enemy held Nature, 9c6e 53.98 s a count (7 Signs, two targets), 00ae 53.47 s a
 placement. Next: the seven (an unlogged Sign, or `ready` for her alone), the order of combos pressed at one ms (the
 lead's next brief).
+Round 55 ([journal](journal/2026-12-06-14-round-55-combo-order-oldest-icon-first.md)): test 126 answered by the
+owner (one press fires the oldest icon up; icons that come up together by team order, which the game's combo priority
+setting changes): engine assumption `combo-queue` defaults to `queue`, a tie by TimelineScenario.comboPriority (the
+setting, a scenario field) else slot order (timing.ts comboRank); a replayed fight orders nothing: no log moved. Six
+examples repaired (reorders; si-laevatain-liino-gilberta by its combo priority). team-ab (32 seeds, full / zero):
+Estella-Si-Akekuri-Arcane +0.25% / +0.90%, Typhoeus-Arcane-Liino-Perlica −0.30% / −1.12%, Typhoeus-Arcane-Liino-Kay
+−4.37% / −7.90%, Ink Melt −8.99% / −5.07%. Next: those rules lists under `queue` (written for `free`); which of the
+replay's windows the game shows no icon for (the logs' 236 presses with an older icon up; open-problems "Time
+gates" item 9); the tie order against the logs' 254 tie-only presses.
 
 **Fight totals (2026-11-23, [journal](journal/2026-11-23-10-fight-totals-the-enemy-away-the-endministrator-s-shatters.md)):**
 the large total errors were landings on one side only, not matched scale: replay landings while the enemy is away
