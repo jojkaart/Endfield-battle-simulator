@@ -14,7 +14,7 @@ import { enemyAwaySpans, KILL_EDGE_MS, killGaps, lastLifeKilled, openingAway, st
 import { awayWindows } from "./logtimes.ts";
 import { gapsWithTargetsLeft, keepsKillGaps, shieldBreaks, targetDeaths } from "./targets.ts";
 import { buttonVariants, excludes, loggedFrames, skillStops, type Placement } from "./logcasts.ts"; // split:event-variant
-import { deathEvent, replaySteps, revivalEvents, runEventStep, shieldSpEvent, stepWords, type LoggedStagger, type ReplayStep } from "./replaysteps.ts";
+import { deathEvent, replaySteps, revivalEvents, runEventStep, shieldSpEvent, stepCause, stepWords, type LoggedStagger, type ReplayStep } from "./replaysteps.ts";
 import { replayRecorder, type ReplayRecord } from "./replayrecord.ts";
 import type { ReplayOptions } from "./buffreplay.ts";
 import { type ReplayedCast, frameOf, keptPrevious } from "./castassembly.ts";
@@ -1401,7 +1401,7 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
   let prevStep: ReplayStep | null = null;
   for (const s of steps) {
     // The state after the step before this one: its changes are that step's.
-    if (prevStep) rec.step(st, stepWords(prevStep));
+    if (prevStep) rec.step(st, stepWords(prevStep), stepCause(prevStep));
     prevStep = s;
     const before = st;
     st = held(st, Math.max(s.frame, st.frame));
@@ -1485,7 +1485,7 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
     }
     rec.sample(st, s.frame);
   }
-  if (prevStep) rec.step(st, stepWords(prevStep));
+  if (prevStep) rec.step(st, stepWords(prevStep), stepCause(prevStep));
   const record = rec.finish(brokenAt);
   if (checkpoints.at(-1) !== st) checkpoints.push(st);
   return { ...record, ctx, st, brokenAt, made, needs, steps, checkpoints, castErrors, flags, staggerHolds, staggerCuts, skipped, dropped: landings.dropped, beforeLog: list.filter((c) => c.beforeLog).map((c) => ({ operator: c.operator, skillId: c.skillId, start: c.start })) };
