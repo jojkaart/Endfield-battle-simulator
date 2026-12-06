@@ -21,7 +21,10 @@ worked, found by reading 80 lines of prose).
   diff has a header and a link here.
 - **Re-measure it:** `npm run measure -- --patch docs/tried/<file>.diff` on the current code (`--base HEAD` for the
   patch's own effect). A patch that no longer applies says so; port it by hand and keep the new diff in its place.
-- **Adopted later:** delete the file in the commit that adopts the change, and say so in its open-problems paragraph.
+- **Adopted later:** `node scripts/tried.ts adopt docs/tried/<file>.diff` in the commit that adopts the change: it
+  refuses unless the diff's hunks are in the working tree (a partial adoption shows), removes the file (`git rm`) and
+  its entry here, and prints every other tracked mention (probe headers, open-problems, roadmap-details; the journal
+  is history) to rewrite, its open-problems paragraph among them (round 52, the round-49-held-back report point 2).
 
 ## Files
 
