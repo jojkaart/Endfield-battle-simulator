@@ -854,6 +854,11 @@ table, and each term ruled out). The kit stays; kit assumption `laevatain-twilig
 cut-short case (a combo pressed during her enhanced battle skill, ending its pause) isn't
 in any log: her combos come 2.1–3.5 s after an enhanced battle skill (17 cases), after its
 2.13 s pause. That half stays the test below; a log of it would decide it too.
+**Round 53 (2026-12-06):** with the replay's placed hidden holds, Forgeborn now ends with the
+replay in 8 of those 10 logs, and Twilight's 14 closed windows scatter about ±1.5 s both ways
+around the model (best constant 17.39 s against 17.03 s); no rule of which stops hold it fits
+better (open-problems, the Twilight section's round 53). The first two timings below (no
+skills; one combo) would say whether the scatter is her own holds or the logs' placement.
 
 **Why:** Twilight is her highest-damage state. The engine holds its timer
 for 1.9 s per combo cast (it reads the data's re-created buff as "add

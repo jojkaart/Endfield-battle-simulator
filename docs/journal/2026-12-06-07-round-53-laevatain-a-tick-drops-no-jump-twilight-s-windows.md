@@ -27,6 +27,6 @@ battle skill), her combo lock (42–45 frames in Twilight against 57), and 1a77'
 
 **Measures:** MEASURE
 
-**Dead ends:** Forgeborn's kit-lanes (`wpn_sword_0006.valid`) printed nothing under either owner spelling I tried.
+**Dead ends:** none kept as a diff (no code change was measured and dropped).
 The Twilight survey needs the kit's duration set long, which the data build refuses without a `dataOverride`
 (a scratch edit, reverted).

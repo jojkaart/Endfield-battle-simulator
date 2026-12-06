@@ -6154,9 +6154,16 @@ contain 17.03. The model (17.03 s from the press) misses 11 of 14 by 9.76 s in a
 hidden holds 10.45; and every union of them worse than the model); Arcane's ultimate_skill2 (+50 frames) not
 holding it (f00d and e49e would fit, c83c and 9c0b miss by more); her battle skill's pause uncut and no combo hold
 (6.98 s, the only rule below the model's, still no constant inside every bracket: 20.91 > 16.56); the Stagger (no
-order by it, `zmdlogs replay` STAGGER lines beside the windows). **Still possible:** a scatter of about ±1.5 s per
-window from holds no log shows (dodges, the placement of her first plain cast), with no bias the logs show for
-a simulation: the kit stays at 17.03 s, `laevatain-twilight-clock` `model`.
+order by it, `zmdlogs replay` STAGGER lines beside the windows). Forgeborn's 20 s buff (none of Twilight's own
+holds) now ends within 0.3 s of the replay in 17 of the 19 runs of those ten logs (`zmdlogs kit-lanes --kit-buff
+chr_0016_laevat:wpn_sword_0006.valid`); f00d's (60.78 s) and 8555's (86.56 s) the replay keeps ≥0.6 s past the
+log's listing: the clock there counts ≥0.6 s of holds the game doesn't, and f00d's Twilight is too long by 0.35–1.9 s
+beyond that, by its own holds (one combo, one battle skill). So the scatter is Twilight's own: c83c's window, with
+one combo and no battle skill, still needs 1.6 s more. **Still possible:** Twilight's own holds varying
+by window (her combo's ult_end re-created every 0.1 s over frames 0–57, stacking type 5 read as adding time, as
+potential_5 uses it; her battle skill's pause by the path its jumps take), and the placement of her first plain
+cast, with no bias the logs show for a simulation (best constant 0.36 s over the model, misses both ways): the
+kit stays at 17.03 s, `laevatain-twilight-clock` `model`; in-game test 21's "How" times it.
 
 ## Arcane's Array Arcana on a knife edge (0206, b6aa): closed 2026-11-13
 
