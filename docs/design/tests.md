@@ -415,7 +415,9 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   --against <enemy> [--count combo]` plays every example retargeted at it
   and lists which play, their totals and casts per skill type (round 34).
 - **Team numbers:** `node scripts/team-ab.ts --base <ref>` compares each team
-  page's example (every hit of its timeline, one 300 s rules seed, full
+  page's example (by default every examples/ team with a rules file, the
+  owner's Typhoeus-Arcane-Liino-Kay among them, round 56; a `--team` list
+  leaving out one whose kits changed says so) (every hit of its timeline, one 300 s rules seed, full
   energy and from zero) at the base code and here, as a short job (the
   side lane); identical means the 32-seed runs can't move and are skipped,
   otherwise (or `--force`) it runs them at both codes as a long job, only
