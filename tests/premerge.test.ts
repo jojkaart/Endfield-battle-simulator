@@ -174,6 +174,33 @@ describe("snapshots:update --from-measure", () => {
       for (const f of ["log-verdicts.json", "log-verdicts-pending.json", "log-verdicts-holdout.json"]) writeFileSync(join(dir, f), "{}\n");
       const m = measuredCode(dir);
       expect("problem" in m ? m.problem : m.key).toBe("k");
+      // Round 52 (the round-49-held-back report point 1): a variant's record names its variant in the refusal's label.
+      writeFileSync(join(dir, MEASURED_CODE), JSON.stringify({ commit: "abcdef0123456789", variant: "patch:/w/scratch/a.diff", key: "k2", paths: [] }));
+      expect(measuredCode(dir)).toMatchObject({ key: "k2", commit: "abcdef0123456789", label: "abcdef012 with its variant /w/scratch/a.diff" });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  // Round 52: a variant's record is its worktree's code on disk (the patch uncommitted), which equals the key of a
+  // commit holding the same files: the tree that commits the kept patch is taken.
+  it("keys a patched tree on disk as the commit of the same files", () => {
+    const dir = mkdtempSync(join(tmpdir(), "snapshots-variant-"));
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8" });
+    try {
+      git("init", "-q");
+      git("config", "user.email", "t@example.invalid");
+      git("config", "user.name", "t");
+      writeFileSync(join(dir, "a.ts"), "export const a = 1;\n");
+      git("add", ".");
+      git("commit", "-q", "-m", "base");
+      writeFileSync(join(dir, "a.ts"), "export const a = 2;\n");
+      writeFileSync(join(dir, "b.ts"), "export const b = 1;\n");
+      const onDisk = codeKey(dir);
+      git("add", ".");
+      git("commit", "-q", "-m", "kept");
+      expect(codeKeyAt("HEAD", dir).key).toBe(onDisk.key);
+      expect(codeKeyAt("HEAD~1", dir).key).not.toBe(onDisk.key);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

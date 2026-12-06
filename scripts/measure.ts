@@ -187,6 +187,10 @@
 // undecided) and what the totals leave out by damage alone per reason (a leave-out reading's, against the plain tree
 // for a variant): per group, the development fights by id, the hold-outs as means and counts (round 40, the
 // backlog-after-round-36 points 2 and 3; whiffLines, leftOutLines).
+// A variant of code alone (a --variant-patch or --set entries, no reading) measured over every log writes its own
+// measured-code.json (its worktree's code key) beside its files, so `snapshots:update -- --from-measure <its folder>`
+// takes them once the tree holds that code (round 52, the round-49-held-back report point 1); two patches kept together
+// are measured as a third --variant-patch of both.
 // With --variant, the plain tree's own summary against the reference comes first (round 20, the break-placement
 // report point 3). A summary of two or more sections (variants, --split's parts) ends with their index: each
 // section's heading and its line in summary.txt, its groups' lines by their short names, never a folder (round 52, the
@@ -230,7 +234,7 @@ type DecisionCounts = Readonly<Record<string, number>>;
 import { endRun, startRun } from "./runstate.ts";
 import { liveTickets, measuredCommits, queueDir, queueEstimate, repointTicket, runLockedAsync, testLockFile, type Ticket } from "./testlock.ts";
 import { answerCache, commitAnswerCache, commitBlobs, type AnswerCache } from "./answer-cache.ts";
-import { codeKeyAt, MEASURED_CODE } from "./snapshots.ts";
+import { codeKey, codeKeyAt, MEASURED_CODE } from "./snapshots.ts";
 import { printHelp } from "./usage.ts";
 import { pairCasts } from "../packages/logs/src/castpairs.ts";
 import { landingMoveCounts, landingMoves } from "../packages/logs/src/landingmoves.ts";
@@ -862,7 +866,8 @@ async function main(argv: string[]): Promise<number> {
       say(`measure: ${label}--logs-moved-by: measured on the ${which.length - held} development log(s) whose view output the patch moved and on every hold-out (${held}, counted only), the other ${order.length - which.length} the plain tree's`);
     }
     const slot = `${tree}#${vi}`;
-    const measured = await measureTree(variantTree(v.sets, vi, v.patch), label, which, v.readings, slot);
+    const vtree = variantTree(v.sets, vi, v.patch);
+    const measured = await measureTree(vtree, label, which, v.readings, slot);
     if ((reach || readingReach || decidedReach || gateReach) && plainGot) {
       const plainSlot = `${tree}#plain`;
       for (const k of order) {
@@ -1033,10 +1038,20 @@ async function main(argv: string[]): Promise<number> {
       const k = codeKeyAt(commit);
       writeFileSync(join(dir, MEASURED_CODE), JSON.stringify({ commit, key: k.key, paths: [...k.paths] }) + "\n");
     }
+    // A variant of code alone (a --variant-patch or --set entries, no reading) over every log, measured or the plain
+    // tree's where it can't differ: its files are what snapshots:update would write for its tree, so it records that
+    // tree's code, read from its worktree on disk (round 52, the round-49-held-back report point 1: a kept variant
+    // committed as it was paid for every log again in snapshots:update).
+    const variantRecord = vtree !== tree && !values.live && !Object.keys(v.readings).length && measured.size === logKeys(tree).length && keys.length === logKeys(tree).length;
+    if (variantRecord) {
+      const k = codeKey(vtree);
+      writeFileSync(join(dir, MEASURED_CODE), JSON.stringify({ commit: git(["rev-parse", "--verify", `${codeRef}^{commit}`]), variant: v.text, key: k.key, paths: [...k.paths] }) + "\n");
+    }
     if (keys.length === logKeys(tree).length && !baseTree) {
       const same = [VERIFIED, PENDING, HOLDOUT].every((f) => readFileSync(join(dir, f), "utf8") === readTracked(tree, `tests/snapshots/${f}`));
       lines.push(same ? "The log verdict snapshots would stay as they are (byte for byte)." : `The log verdict snapshots would change: \`npm run snapshots:update${complete ? ` -- --from-measure ${relative(ROOT, dir)}` : ""}\` before committing${complete ? " (its pending logs' files from this measure: the tree must hold this code)" : ""}.`);
     } else if (complete) lines.push(`This measure's files can be the snapshots of its code: \`npm run snapshots:update -- --from-measure ${relative(ROOT, dir)}\` (the tree must hold this code).`);
+    if (variantRecord) lines.push(`Variant ${vi + 1}'s files can be the snapshots of its code: \`npm run snapshots:update -- --from-measure ${relative(ROOT, dir)}\` once the tree holds the measured code with ${v.patch !== undefined ? "its patch" : "its constants"} applied, nothing else (two kept patches: their combination is its own --variant-patch).`);
     writeFileSync(join(dir, "summary.txt"), lines.join("\n") + "\n");
     allLines.push(...(allLines.length ? [""] : []), ...lines);
   }
