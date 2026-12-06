@@ -5,9 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { formatSnapshot, readStored, snapshotLayout, writeSnapshotFile } from "./snapshot.ts";
-import { logFixtures, ROOT, shard } from "./logverdicts.ts";
+import { logFixtures, readPendingCosts, ROOT, shard } from "./logverdicts.ts";
 import { renameKeys } from "../scripts/snapshot-keys.ts";
-import { pendingCosts } from "../scripts/pending-costs.ts";
+import { costKey, costOf, pendingCosts, rekeyed } from "../scripts/pending-costs.ts";
 import { testTitle } from "./slow/pending.ts";
 import type { VitestReport } from "../scripts/premerge.ts";
 
@@ -79,6 +79,18 @@ describe("the pending shards (tests/logverdicts.ts shard)", () => {
     expect(testTitle("holdout/zmdlogs-y.json", holdouts)).toBe("hold-out log 2");
     expect(testTitle("pending/zmdlogs-a.json", holdouts)).toBe("pending/zmdlogs-a.json");
     const report: VitestReport = { testResults: [{ name: "/r/tests/slow/logs-pending-1.test.ts", status: "passed", assertionResults: [{ status: "passed", fullName: "hold-out log 2 checks as its snapshot says", failureMessages: [], duration: 4_000 }] }] };
-    expect(pendingCosts(report, holdouts)).toEqual({ "holdout/zmdlogs-y.json": 4 });
+    expect(pendingCosts(report, holdouts)).toEqual({ [costKey("holdout/zmdlogs-y.json")]: 4 });
+  });
+
+  // Round 50 (the round-48-views-and-records report point 4): the costs file names no hold-out.
+  it("keys a hold-out's time by a hash, read back by its key, and the committed file names none", () => {
+    expect(costKey("holdout/zmdlogs-y.json")).toMatch(/^holdout:[0-9a-f]{12}$/);
+    expect(costKey("pending/zmdlogs-a.json")).toBe("pending/zmdlogs-a.json");
+    expect(costOf({ [costKey("holdout/zmdlogs-y.json")]: 4 }, "holdout/zmdlogs-y.json")).toBe(4);
+    expect(costOf({ "holdout/zmdlogs-y.json": 3 }, "holdout/zmdlogs-y.json")).toBe(3);
+    expect(rekeyed({ "holdout/zmdlogs-y.json": 3, "pending/zmdlogs-a.json": 1 })).toEqual({ costs: { [costKey("holdout/zmdlogs-y.json")]: 3, "pending/zmdlogs-a.json": 1 }, n: 1 });
+    // A count only on failure, never a name: `node scripts/pending-costs.ts --rekey` fixes it.
+    const named = Object.keys(readPendingCosts()).filter((k) => k.startsWith("holdout/")).length;
+    expect(named, "tests/slow/pending-costs.json keys hold-outs by name: node scripts/pending-costs.ts --rekey").toBe(0);
   });
 });

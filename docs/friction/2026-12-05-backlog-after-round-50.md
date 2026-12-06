@@ -1,19 +1,23 @@
-# Backlog after improvement round 48 (2026-12-05)
+# Backlog after improvement round 50 (2026-12-05)
 
-Task: the points of the reports round 48 read (docs/friction-done/2026-12-05-round-48.md lists them) that round 48
-didn't do. Round 48 ran as two agents on bb5fe81. Agent A did the tools around measure, the tests and the data fetch,
-plus the paperwork. Agent B did the views and the engine's records: ready-frame setters, COOLDOWN records, gate rows
-and windows, a window's opener, the raw view's time window, resources' placement and SP by stage, logged cast events,
-the inference's reasons, checkLog's option, example repair and `simulate --assume`. Together they closed all 21
-numbered points of the five reports; round 46's backlog had none.
+Task: the points of the reports round 50 read (docs/friction-done/2026-12-05-round-50.md lists them) that round 50
+didn't do. Round 50 ran as two agents on 180812b. Agent A did the tools, the lock and the paperwork: measure's one
+ticket for smoke and team-ab, its view-gated variant patch, `cli-ab --script`, per-test-file coverage, vitest's
+TIMEOUT, pending-costs.json's hashed hold-out keys, `lead-files --command`, `zmdlogs fixture`, a cached view's
+estimate and the weighted round size. Agent B did the views, the records and the data readers: DungeonTable at the
+log's version, fightTotals in parts, the whiffs as a per-landing leave-out, `efsim kit`'s entity ticks, `simulate
+--readings`, `zmdlogs list --costs`, `zmdlogs events`, `groups --operator`'s order, `hits --layers`' ATK% step and the
+bias probe's `--operator` union. Together they closed 23 of the 26 numbered points of the seven reports.
 
-One point is new: a decision on `measure --enemy`'s count of the hold-outs it selects, which agent A left as it is.
-One entry joins the accuracy list below (its last): Typhoeus's slot-named cast events read by slot in the replay's
-other readers. The parked list and the Declined section are round 46's; no report brought a parked entry back.
+Three points are new, all three agent B's, each needing a file outside B's set: a window event record (a TimelineState
+field and its STATE_KEY rule), a trigger's refusals (ReplayProbe, in buffreplay.ts), and a listed value decoded back to
+the stack it read (KitBuff, a schema field, a kit). Point 1, `measure --enemy`'s count of hold-outs by enemy, waits on
+the owner's decision. The parked list, the Declined section and the accuracy list are round 48's; no report brought a
+parked entry back and no entry was closed.
 
-The round's own reports (docs/friction/2026-12-05-round-48-tools.md, agent A's;
-docs/friction/2026-12-05-round-48-views-and-records.md, agent B's) are the next round's. B's report point 4 is
-tests/slow/pending-costs.json naming hold-out paths with no guard.
+The round's own reports are the next round's: docs/friction/2026-12-05-round-50-tools.md (A) and
+docs/friction/2026-12-05-round-50-views-records.md (B). docs/friction/2026-12-05-round-49-held-back.md (the round-49
+held-back fixes) arrived during the round and waits for the next one too.
 
 A branch that closes a point adds a line under it: "Closed by <branch>, <commit>: how".
 
@@ -30,8 +34,65 @@ A branch that closes a point adds a line under it: "Closed by <branch>, <commit>
   output may say", tests/holdout-blindness.test.ts.
 - **Why it helps:** the hold-out rule gets one answer for every selection, not a different one per option.
 - **From:** docs/friction-done/2026-12-05-round-46-measure.md point 3 (the part about other reaches: `--enemy`'s count,
-  found by round 48's agent A).
+  found by round 48's agent A); docs/friction-done/2026-12-05-backlog-after-round-48.md point 1.
 
+## 2. The windows view infers a press from a window disappearing
+
+- **What happened:** after the press reading left the window open (`pressed`), tests/combo-windows.test.ts failed:
+  `replay --windows` said "the window from 1.33 s ran out at 9.07 s unused" for a window a press had used. windowsview.ts
+  windowLines diffs successive window states and calls a window "used" only when it vanishes at a press; round 49
+  added a branch for the `pressed` mark and threaded it through replayrecord.ts TracedWindow.
+- **Cause:** the window traces record states, not events, so every view re-derives what happened (opened, refreshed,
+  pressed, expired, closed by its buff) from two snapshots, and a new state field breaks that derivation silently.
+- **Suggestion:** the engine's openCombo and the press record a window event (kind, frame, the trigger or cast) on
+  the trace (replayrecord.ts WindowTrace `event`), and windowLines prints the events instead of diffing states.
+  Round 50's agent B carried it: the record is a TimelineState field with its planning/search.ts STATE_KEY rule
+  (tests/state-key.test.ts), outside B's files. An engine state point counts as two in a round's size.
+- **Needs:** packages/engine/src/timeline/actions.ts, packages/engine/src/timeline/casting.ts, the TimelineState
+  field and its STATE_KEY rule, packages/logs/src/replayrecord.ts, packages/logs/src/windowsview.ts,
+  packages/logs/src/gatesview.ts.
+- **Why it helps:** a window rule changes without a view guessing it wrong; the gates' window stretches could read
+  the same events.
+- **From:** docs/friction-done/2026-12-05-round-49-combo-gates.md point 3.
+
+## 3. A trigger the replay never fired says nothing about why
+
+- **What happened:** Arcane's Cluster Strike lasers were log-only in b6aa (47.05 s) and c627 (61.92 s).
+  `zmdlogs followups --operator Arcane` printed `LOGONLY laser: … no replay-only landing near` and `replay` a NOLAND
+  "none of the replay's unpinned landings of its event lies within 16 frames". Neither said which event could have
+  fired the trigger, nor which of its conditions failed. Here the condition was `by: "controlled"`: control came from
+  the control spans, whose last evidence was before a Stagger. Finding it took about 40 minutes of views and a scratch
+  census.
+- **Cause:** the trigger tracer (`replay --trace-trigger`) lists firings, not the near misses. The log-only line
+  names the trigger but not the hits of its `on` event around the logged time less the trigger's delay.
+- **Suggestion:** for a LOGONLY series of a trigger group, `followups` prints the hits of the trigger's `on` event
+  (its decorations, by operator) within the log's delay window before the first logged landing, each with the
+  condition that refused it: `by` (with who the spans had controlled), `if` (the failing leaf), the cooldown, or
+  `maxPerCast`. The engine already evaluates these in runTriggers; a probe hook that records refusals per trigger
+  serves both views. Round 50's agent B carried it: the record belongs in ReplayProbe, declared in
+  packages/logs/src/buffreplay.ts, a third agent's file that round.
+- **Needs:** packages/logs/src/followupsview.ts, packages/engine/src/timeline/actions.ts runTriggers, a refusal
+  record in ReplayProbe (packages/logs/src/buffreplay.ts).
+- **Why it helps:** a log-only trigger landing is the commonest one-sided kind for trigger-heavy kits (Arcane's
+  lasers: 5.5% of her total). The refusal names the cause class (control, a stack, the cooldown) in one line.
+- **From:** docs/friction-done/2026-12-05-round-49-statuses.md point 1.
+
+## 4. No view decodes a listed buff's value back into the state it read
+
+- **What happened:** checking the Vulnerable count across every fight meant turning Gilberta's listed field rate
+  (0.30 × (1 + 0.1 n), or 0.2·min(n+1, 4) from P2) back into n and comparing it with the replay's
+  `facts.enemy.vulnerable` at her ultimate's landing: a new probe (scripts/probes/statuses/vulnerable-reads.ts), whose
+  first run reported a false disagreement because the P2 rate 0.54 fits both 3 and 4 stacks.
+- **Cause:** the check compares values (`differences`: "other values 0.36 against 0.30") but never inverts a value's
+  formula to the input the game read.
+- **Suggestion:** a kit buff whose value is a formula of one state input (a stack count) declares it
+  (KitBuff.valueReads: `{ stack: "vulnerable" }`), and `zmdlogs hits --json` adds the input's decoded set beside a
+  differing value (`decoded: [3, 4]`, the replay's 4). Round 50's agent B carried it: it needs a KitBuff evaluation,
+  a kit schema field and a kit edit, outside B's files.
+- **Needs:** packages/engine/src/model.ts (KitBuff), the kit schema, packages/logs/src/enginecheck.ts (the
+  differences' record), Gilberta's kit.
+- **Why it helps:** "the rate is right, the count is wrong" becomes one field, not a probe per buff.
+- **From:** docs/friction-done/2026-12-05-round-49-statuses.md point 3.
 
 ## Parked
 

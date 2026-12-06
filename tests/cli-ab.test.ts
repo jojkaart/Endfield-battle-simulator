@@ -2,6 +2,10 @@
 // only one side has, and with a key the lines that changed paired up (zmdlogs holds --verbose: a bound by its tag).
 import { describe, expect, it } from "vitest";
 import { CASTS_RECORD_FIELDS } from "@efsim/logs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { outFoldersDiff, scriptCopyPath, scriptSideText, SCRIPT_MASKS } from "../scripts/cli-ab.ts";
 import { HOLDS_KEY, hitsZonesDiff, outputDiff, placementDiff, placementLogs, placementOutputsDiff, recordsVersion, RUN_TIME_PATTERNS, sideText, withIgnored, withRoot } from "../scripts/cli-ab.ts";
 
 // Round 40 (the round-36-agent-a report point 1): a refusal compared, a view's own run time ignored.
@@ -136,5 +140,30 @@ describe("cli-ab --placement (round 17, the Zhuang Fangyi and Liino report point
     // Both at the version: compared.
     const both = [head(CASTS_RECORD_FIELDS), castR({ failed: [], rules: [{ rule: "cooldown" }] })].join("\n");
     expect(placementOutputsDiff(both, now, { joins: true, summary: true })).toContain("  ab12  1 cast(s), 0 HIT line(s) differ");
+  });
+});
+
+// Round 50 (the round-48-tools report point 1): a script's own output at another commit's version of it.
+describe("cli-ab --script", () => {
+  it("copies the ref's script beside this one and masks what differs between two runs", () => {
+    expect(scriptCopyPath("scripts/measure.ts", "abc123456")).toBe("scripts/cli-ab-old-abc123456-measure.ts");
+    expect(SCRIPT_MASKS.length).toBeGreaterThan(3);
+    const text = "at-commit: snapshot f575c0a6c of the working tree taken 2026-12-05T21:16:09.061Z\nmeasure: measured 1 logs in 12 s\nwrote /r/scratch/cli-ab/x/ref/summary.txt; log 4e5e a b";
+    expect(scriptSideText(text, [["/r/scratch/cli-ab/x/ref", "<out>"]])).toBe("at-commit: snapshot <ignored> of the working tree taken <ignored>\nmeasure: measured 1 logs in <ignored>\nwrote <out>/summary.txt; log 4e5e a b");
+  });
+  it("compares two out folders' files", () => {
+    const root = mkdtempSync(join(tmpdir(), "efsim-cliab-"));
+    try {
+      for (const [side, files] of [["ref", { "a.txt": "x\ny", "old.txt": "o" }], ["here", { "a.txt": "x\nz", "sub/b.txt": "b" }]] as const) {
+        mkdirSync(join(root, side, "sub"), { recursive: true });
+        for (const [f, t] of Object.entries(files)) writeFileSync(join(root, side, f), t);
+      }
+      const read = (_: "ref" | "here", f: string) => readFileSync(f, "utf8");
+      const lines = outFoldersDiff(join(root, "ref"), join(root, "here"), read);
+      expect(lines).toEqual(["only at the ref: old.txt", "only here: sub/b.txt", "a.txt:", "  + z", "  - y"]);
+      expect(outFoldersDiff(join(root, "ref"), join(root, "ref"), read)).toEqual(["the out folders' 2 file(s) are the same"]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

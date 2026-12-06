@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { compare, type Snapshots } from "../scripts/accuracy.ts";
 import { holdsMovedLines, plainRecordSlot, slotAnswersOf, slotField, staleLines, variantWorkLine } from "../scripts/measure.ts";
 import type { EntryAnswer } from "../scripts/measure-worker.ts";
-import { defaultReference, exportedNames, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, leftOutLines, whiffLines, gatesLines, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, offsetLines, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
+import { defaultReference, exportedNames, extraJobsOf, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, leftOutLines, whiffLines, gatesLines, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, offsetLines, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
 import { headerUsage, wantsHelp } from "../scripts/usage.ts";
 
 const keys = ["zmdlogs-aaaa11112222.json", "pending/zmdlogs-bbbb11112222.json", "pending/zmdlogs-bbbc11112222.json", "holdout/zmdlogs-cccc11112222.json"];
@@ -453,6 +453,28 @@ describe("measure: a few named logs outside the test lock (round 24)", () => {
     expect(smallMeasure(["--with", "Arcane"])).toBeNull();
     expect(smallMeasure(["--logs", "a", "--split", "hunks"])).toBeNull();
     expect(smallMeasure([])).toBeNull();
+    // --with-smoke / --with-team-ab: one ticket for the three (round 50), never outside the lock.
+    expect(smallMeasure(["--logs", "4e5e", "--with-smoke"])).toBeNull();
+    expect(smallMeasure(["--logs", "4e5e", "--with-team-ab", "HEAD"])).toBeNull();
+  });
+});
+
+// Round 50 (the round-49-combo-gates report point 1, the round-49-statuses report point 4).
+describe("measure: smoke and team-ab in its ticket, a variant gated by a view", () => {
+  it("runs smoke and team-ab at the measured code after the replays", () => {
+    const jobs = extraJobsOf(["--with-smoke", "--with-team-ab", "abc123", "--snapshot", "def456"]);
+    expect(jobs.map((j) => j.name)).toEqual(["smoke", "team-ab"]);
+    expect(jobs[0]?.argv.slice(1).join(" ")).toMatch(/scripts\/smoke\.ts --at def456$/);
+    expect(jobs[1]?.argv.slice(1).join(" ")).toMatch(/scripts\/team-ab\.ts --base abc123 --now def456$/);
+    expect(extraJobsOf([])).toEqual([]);
+  });
+  it("takes --logs-moved-by with one --variant-patch alone", () => {
+    const patch = new URL("../package.json", import.meta.url).pathname;
+    expect(measureOptions(["--variant-patch", patch, "--logs-moved-by", "control"]).values["logs-moved-by"]).toBe("control");
+    expect(() => measureOptions(["--logs-moved-by", "control"])).toThrow(/one --variant-patch/);
+    expect(() => measureOptions(["--variant-patch", patch, "--variant", "x=y", "--logs-moved-by", "control"])).toThrow(/one --variant-patch/);
+    expect(() => measureOptions(["--variant-patch", patch, "--logs-moved-by", "control", "--logs", "4e5e"])).toThrow(/picks the logs itself/);
+    expect(() => measureOptions(["--variant-patch", patch, "--logs-moved-by", "casts --all"])).toThrow(/leave --all out/);
   });
 });
 

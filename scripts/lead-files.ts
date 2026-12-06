@@ -35,6 +35,15 @@
 //              replay and placement families' files no agent holds, whatever the terms' history (round 29, the round-30
 //              team-buffs report point 2: both fixes of a lead landed in castassembly.ts, replayrun.ts and replaysteps.ts,
 //              which the brief's list from earlier fixes missed): "may touch with a note" in every brief by default
+//              The run ends with the brief's line ready to paste ("May touch with a note …": the terms' unheld source
+//              files and the always-shared families' unheld files together; round 50, the round-49-statuses report
+//              point 2: castassembly.ts belonged to nobody, and the fix went back as a held-back diff)
+//   --command <name>…   (repeatable; no terms needed) a CLI command or zmdlogs view (`raw`, `zmdlogs raw`, `kit`,
+//              `simulate`) as the files its work lives in: its command module (packages/cli/src/commands/<name>.ts
+//              or commands/zmdlogs/<name>.ts) and the package modules it imports directly, through the barrels too
+//              (each imported name to the module that declares it), each marked by family, and a line ready to paste
+//              into a brief (round 50, the round-48-views-and-records report point 1: a brief named "the raw and away
+//              view modules", and the work lived in zmdraw.ts, windowsview.ts, screen.ts, measured.ts, casting.ts)
 // Each term also gets a line by family (FAMILIES: the replay's facts, the placement, the check, the holds, the views,
 // the timeline): how many of its earlier commits touched each (round 24, the combo-openers report point 3: a lead
 // briefed as a placement lead was fixed in the replay's makeCast, and the brief's files missed it).
@@ -256,6 +265,79 @@ export function splitSpans(found: ReadonlyMap<string, { readonly files: readonly
   return out;
 }
 
+/** The brief's "may touch with a note" line (round 50): every file given, packages/ shortened, in order, once. */
+export function mayTouchLine(files: readonly string[]): string {
+  const list = [...new Set(files)];
+  return list.length ? `May touch with a note (one function per commit, its message naming the other agent): ${list.map((f) => f.replace(/^packages\//, "")).join(", ")}` : "May touch with a note: none (every replay and placement file is an agent's)";
+}
+
+/** The source packages a command's imports are read in (`@efsim/<name>` → its src folder). */
+const PACKAGE_SRC: Readonly<Record<string, string>> = { logs: "packages/logs/src", engine: "packages/engine/src", data: "packages/data/src", cli: "packages/cli/src" };
+
+/** The names a TypeScript text declares at its top level with `export` (function, const, class, interface, type, enum). */
+export function exportedDeclarations(text: string): string[] {
+  return [...text.matchAll(/^export\s+(?:declare\s+)?(?:async\s+)?(?:function\*?|const|let|class|interface|type|enum|abstract\s+class)\s+([A-Za-z_$][\w$]*)/gm)].map((m) => m[1] as string);
+}
+
+/** A text's named imports: each source (`@efsim/logs`, `./x.ts`) with the names it imports (an `as` alias read as its original name, `type` dropped). */
+export function namedImports(text: string): { readonly from: string; readonly names: readonly string[] }[] {
+  return [...text.matchAll(/^import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+"([^"]+)"/gm)].map((m) => ({
+    from: m[2] as string,
+    names: (m[1] as string)
+      .split(",")
+      .map((x) => x.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0] as string)
+      .filter(Boolean),
+  }));
+}
+
+/** The .ts files under a folder (recursively, tests and index barrels aside), relative to ROOT. */
+function sourceFiles(dir: string, root = ROOT): string[] {
+  if (!existsSync(join(root, dir))) return [];
+  return readdirSync(join(root, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? sourceFiles(`${dir}/${e.name}`, root) : e.name.endsWith(".ts") && e.name !== "index.ts" ? [`${dir}/${e.name}`] : []));
+}
+
+/** A command's or view's module (`raw`, `zmdlogs raw`, `zmdlogs/raw`, `kit`), or null. */
+export function commandModule(name: string, exists: (f: string) => boolean = (f) => existsSync(join(ROOT, f))): string | null {
+  const words = name.trim().split(/[\s/]+/).filter(Boolean);
+  const base = "packages/cli/src/commands";
+  const candidates = words[0] === "zmdlogs" && words[1] ? [`${base}/zmdlogs/${words[1]}.ts`] : words[0] === "efsim" && words[1] ? [`${base}/${words[1]}.ts`, `${base}/zmdlogs/${words[1]}.ts`] : [`${base}/${words[0] ?? ""}.ts`, `${base}/zmdlogs/${words[0] ?? ""}.ts`];
+  return candidates.find(exists) ?? null;
+}
+
+/**
+ * The files a command module's work lives in: per package import (`@efsim/logs` …, through its barrel) each imported
+ * name's declaring module, and each relative import, with the names it brings; `read` gives a file's text.
+ */
+export function commandSources(module: string, read: (f: string) => string, files: (pkg: string) => readonly string[]): { readonly file: string; readonly names: readonly string[] }[] {
+  const out = new Map<string, Set<string>>();
+  const index = new Map<string, Map<string, string>>();
+  const declaring = (pkg: string, name: string): string | undefined => {
+    if (!index.has(pkg)) {
+      const m = new Map<string, string>();
+      for (const f of files(pkg)) for (const n of exportedDeclarations(read(f))) if (!m.has(n)) m.set(n, f);
+      index.set(pkg, m);
+    }
+    return index.get(pkg)?.get(name);
+  };
+  for (const imp of namedImports(read(module))) {
+    const pkg = /^@efsim\/([a-z]+)/.exec(imp.from)?.[1];
+    if (pkg && PACKAGE_SRC[pkg]) {
+      for (const n of imp.names) {
+        const f = declaring(pkg, n) ?? `${PACKAGE_SRC[pkg]} (barrel: ${n} not found)`;
+        (out.get(f) ?? out.set(f, new Set()).get(f))?.add(n);
+      }
+    } else if (imp.from.startsWith(".")) {
+      const f = join(dirname(module), imp.from).replace(/\\/g, "/");
+      const s = out.get(f) ?? out.set(f, new Set()).get(f);
+      for (const n of imp.names) s?.add(n);
+    }
+  }
+  return [...out].map(([file, names]) => ({ file, names: [...names] }));
+}
+
+/** The families (FAMILIES) a file is in, "-" for none. */
+export const familiesOf = (file: string) => Object.entries(FAMILIES).filter(([, fs]) => fs.includes(file)).map(([n]) => n).join(", ") || "-";
+
 /** The last `n` commits of `ref`: hash, whole message, files changed (hold-out paths never listed: the pathspec excludes them). */
 function history(ref: string, n: number): { commit: string; message: string; files: string[] }[] {
   const r = spawnSync("git", ["log", ref, `-n${n}`, "--name-only", "--format=%x00%h%x01%B%x01", "--", ".", ":!fixtures/holdout"], { cwd: ROOT, encoding: "utf8", maxBuffer: 256 << 20 });
@@ -271,8 +353,23 @@ function history(ref: string, n: number): { commit: string; message: string; fil
 
 function main(argv: string[]): number {
   if (printHelp(argv, import.meta.url)) return 0;
-  const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { ref: { type: "string", default: "main" }, commits: { type: "string", default: "400" }, top: { type: "string", default: "12" }, family: { type: "string" }, split: { type: "string", multiple: true, default: [] }, functions: { type: "boolean", default: false } } });
+  const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options: { ref: { type: "string", default: "main" }, commits: { type: "string", default: "400" }, top: { type: "string", default: "12" }, family: { type: "string" }, split: { type: "string", multiple: true, default: [] }, functions: { type: "boolean", default: false }, command: { type: "string", multiple: true, default: [] } } });
   const split = values.split.map(parseSplit);
+  if (values.command.length) {
+    const read = (f: string) => readFileSync(join(ROOT, f), "utf8");
+    const pkgFiles = (pkg: string) => sourceFiles(PACKAGE_SRC[pkg] as string);
+    const brief: string[] = [];
+    for (const name of values.command) {
+      const module = commandModule(name);
+      if (!module) throw new Error(`lead-files --command ${name}: no module packages/cli/src/commands/<name>.ts or commands/zmdlogs/<name>.ts`);
+      const sources = commandSources(module, read, pkgFiles).filter((s) => !/commands\/(zmdlogs\/)?(subcommand|shared)\.ts$|cli\/src\/command\.ts$/.test(s.file));
+      process.stdout.write(`${name}: ${module}; the modules it imports (its work, through the barrels; family):\n`);
+      for (const s of sources) process.stdout.write(`  ${s.file}  (${familiesOf(s.file)}): ${s.names.slice(0, 6).join(", ")}${s.names.length > 6 ? `, … ${s.names.length - 6} more` : ""}\n`);
+      brief.push(`${name}: ${[module, ...sources.filter((s) => !s.file.includes("(barrel")).map((s) => s.file)].map((f) => f.replace(/^packages\//, "")).join(", ")}`);
+    }
+    process.stdout.write(`\nFor the brief (the files, not the command's name):\n${brief.map((l) => `  ${l}`).join("\n")}\n`);
+    if (!positionals.length) return 0;
+  }
   if (values.family !== undefined) {
     const files = FAMILIES[values.family];
     if (!files) throw new Error(`lead-files: no family ${values.family} (${Object.keys(FAMILIES).join(", ")})`);
@@ -320,6 +417,9 @@ function main(argv: string[]): number {
     }
     const unheld = unheldFamilyFiles(split);
     if (unheld.length) process.stdout.write(`\nThe ${ALWAYS_SHARED_FAMILIES.join(" and ")} families' files no agent holds, whatever the terms' history (where a fix for "the log shows a cast or an event the replay lacks" lands): "may touch with a note" in every brief by default:\n  ${unheld.map((f) => f.replace(/^packages\//, "")).join(", ")}\n`);
+    // Round 50 (the round-49-statuses report point 2): the line every brief carries, ready to paste.
+    const free = [...found.values()].flatMap(({ files }) => unclaimedFiles(files, split).slice(0, Number(values.top)).map(([f]) => f));
+    process.stdout.write(`\nFor every brief (paste as it is):\n  ${mayTouchLine([...unheld, ...free])}\n`);
   }
   return 0;
 }
