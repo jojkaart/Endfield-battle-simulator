@@ -155,7 +155,15 @@ undecided roll made); a buff the fight never lists is untestable (an
 export gap); a new suspect is a whiffsLeftOut rule decided on the
 development logs, never a fight list; `zmdlogs totals --whiffs` marks
 the left-out rows; tests/leave-out-examples.test.ts re-runs each
-leave-out's cited example (round 49). A finisher (skillSpecification 8)
+leave-out's cited example (round 49). startsNow answers only whether a
+start is the state's own frame: it passes that frame as startFrom's
+`limit`, and gatesFrom returns as soon as a gate moves the start past it
+(round 55: most of a rule run had been those later gates' state
+advances); a new gate that can move a start earlier than the frame it is
+given goes before gatesFrom's first `limit` check. The rule driver
+judges every press, the basic attack included, with startsNow on the
+state it reads, and applies a press to that state (`stepping: "frames"`
+is the reference that applies it to the last press's state). A finisher (skillSpecification 8)
 is the controlled operator's: control evidence as a basic hit with
 Stagger is (castassembly.ts controlSwaps;
 scripts/probes/arcane/finisher-control.ts). A cast's no-jump path waits
@@ -326,7 +334,10 @@ in the same ticket; `npm run smoke -- --at <ref>` alone), and `with-lock --statu
 names a ticket another of the worktree's makes redundant). team-ab
 compares trees, never readings: a reading's team cost is `efsim rules
 <team>.rules.json --assume <id>=<r>` over its 32 seeds (until team-ab
-takes `--variant`). A
+takes `--variant`). team-ab's default teams are the Estella and
+Typhoeus-Perlica pages; the owner's Typhoeus-Arcane-Liino-Kay team needs
+`--team typhoeus-arcane-liino-kay` (round 55: −4.4% / −7.9% there under
+`combo-queue: queue`, within noise on the default pair). A
 background test run: add `--reporter=default
 --reporter=./scripts/vitest-progress.ts` (a line per finished file, a FAIL
 line's failed tests and first error lines, and `EFSIM-DONE vitest
@@ -825,12 +836,17 @@ with a buff (Wulfgard's seq2_ready), never ended by a `hit` trigger on
 a skill whose entities' ticks are hits of the same skill (round 49:
 Barrage Array closed the window at 1d91 14.43 s). The game shows each
 available combo as an icon and fires them with one shared key in the
-order they became available (the owner's description, 2026-12-05); the
-logs contradict it (236 of 603 presses with another icon up came with an
-older one up), so the order is the engine assumption `combo-queue`
-(timing.ts `windowsAhead`, gatesFrom; `free`, `queue` oldest first,
-`stack` newest first; default `free`, in-game test 126). The replay
-never reads it (replayCast). A kit stack a game buff shows names it as
+order they became available (the owner, 2026-12-05 and test 126,
+2026-12-06); the order is the engine assumption `combo-queue` (timing.ts
+`windowsAhead`, gatesFrom; default `queue`, oldest first; a tie by
+TimelineScenario.comboPriority, the game's setting, else team slot
+order, timing.ts comboRank; `free`, `stack` newest first). A replayed
+fight orders nothing (windowsAhead returns none when ctx.replayed: the
+log check's earliestStart calls reached it, round 55's c77c); the logs'
+236 of 603 presses with an older icon up are windows the replay opens
+that the game showed no icon for (open-problems "Time gates" 9). A kit
+test whose hand-made rotation presses a combo with an older icon up pins
+`combo-queue: free`, saying why. A kit stack a game buff shows names it as
 `StackDef.gameBuff` (compiled against BuffData; `efsim kit`'s Stacks
 section and the events view read it, never the note); a kit file's raw
 JSON is @efsim/data `rawKitFile(id)`. A window opener whose game behaviour
@@ -1057,7 +1073,12 @@ complex to verify"):
   `--remove <dir>` after), then bench both CLIs or both test runs
   (`"cd scratch/at/<hash> && npx vitest run <file>"`); a probe or scratch
   script of this checkout against that commit's code: `--run <script> [--
-  args]`. Never copy older source files over the tree for an A/B.
+  args]`. Never copy older source files over the tree for an A/B. A
+  behaviour-preserving change to the rule driver or the timeline: `node
+  scripts/probes/planning/rule-runs.ts --team … --zero --quiet` at the
+  base (`at-commit.ts <base> --run …`) and on the tree: every "all"
+  digest the same, and playRules' CPU seconds (a `--patch` copy at HEAD
+  blocks smoke's plain copy: `--remove` it first).
   Game-data questions: `efsim gamedata tree <id>` (`--path` for one
   subtree, `--version <v>` / `--against <v>`: a kept version's file, the
   lines two versions' trees differ by), `who <id>`, `find <type>`; whether the source has a file at
