@@ -172,7 +172,8 @@ through stops by their scales and reads neither combo-operator-hold nor
 combo-curve: a hold reading's measure moves the replay, not the
 placement. Before measuring a placement rule (logcasts.ts placeWith),
 `node scripts/cli-ab.ts <base> --placement --summary` (a minute, no
-lock): each log and operator it moves is a case of the rule or a false
+lock; it ends with the test files naming the moved logs): each log and
+operator it moves is a case of the rule or a false
 positive (round 41: Laevatain's Magma Fragments joined as ticks).
 Before dropping a placement change, `node scripts/cli-ab.ts
 <ref> --hits-zones <fixture>` on each worse log: a loss that reads well
@@ -272,7 +273,8 @@ change to the engine's timing rules (packages/engine/src/timeline/, kit
 timing): `npm run smoke` (under 2 min: kit tests, loop searches, the
 owner's rules check, the examples; it prints the test files outside its
 own that name what the change touched, `--named` runs them, and says
-when a timeline/ or assumptions.ts change reaches the whole suite)
+when a timeline/ or assumptions.ts change reaches the whole suite, at
+queue time: then stop it and run premerge)
 before premerge; an example that stops
 playing: `npm run -s efsim -- repair examples/<file> --write`
 (`--against <ref>`: each moved step at its start at <ref> first,
@@ -286,7 +288,9 @@ synthetic-kit and log tests smoke doesn't run: `npx vitest related
 included, before premerge, round 47: six files); a fight
 against one enemy for a stage or enemy test: `efsim examples --against
 <enemy> [--count combo]`. A kit or
-engine change's team numbers: `node scripts/team-ab.ts --base <ref>` (an
+engine change's team numbers: `node scripts/team-ab.ts --base <ref>`
+(`--variant <id>=<r>[,…]` instead: a reading's team numbers on one tree;
+an example that stops playing is a row, not a failure) (an
 identity check first: the 32-seed runs only when a team's own fight
 changed, as a short slot when one or two teams changed; it prints the
 table; `npm run measure -- --with-smoke --with-team-ab <ref>` runs smoke
@@ -318,7 +322,10 @@ Snapshots (`tests/snapshots/*.json`) and the accuracy scoreboard
 snapshots:update` regenerates them all from the current code (after a
 complete measure of the same code, `npm run snapshots:update --
 --from-measure scratch/measure/<time>` takes its pending and hold-out
-files and skips the pending logs' step; it prints
+files and skips the pending logs' step; a code variant (`--variant-patch`
+or `--set`, no reading) measured over every log writes its own record in
+its folder (variant-<n>/ beside other variants): `--from-measure` takes
+it once the tree commits that code alone; it prints
 the scoreboard's change and which logs got better or worse; it reads the
 working tree and fails when the code's content changed since it was
 queued, checked every 20 s while it waits too; docs, `*.md`, docs/tried/
@@ -358,7 +365,8 @@ them (a reading never read runs the same replay); a plain `--base` run
 of a change to kit files only measures the code on its kits'
 development logs and every hold-out, the base's entries for the rest
 (`--no-kit-reach`: every log); queued, a measure says its own work and
-minutes first; `--enemy <id>`
+minutes first; a summary of several sections ends with their index
+(headings and line numbers in summary.txt); `--enemy <id>`
 measures the logs against an enemy (a stage or enemy change's first
 answer; a long queue names it for a diff naming enemy ids); `--at
 <ref>` / `--base <ref>` for other commits' code, `--assume <id>=<r>` for
@@ -410,7 +418,9 @@ replay's rolls: where the log decides them they come from it (choices.ts,
 before dropping it;
 before measuring a rule change, `node scripts/tried.ts --touching
 <file>[:<function>]` lists the tried diffs that touch it, and `node
-scripts/tried.ts new <slug> -- <files>` keeps one (its `Base:` line;
+scripts/tried.ts new <slug> -- <files>` keeps one (`node scripts/tried.ts
+adopt <diff>` once it is applied: its file, README entry and the
+mentions left) (its `Base:` line;
 `--commits <base>..<ref>`: a committed change, its Base the base; `node
 scripts/tried.ts run <diff> [--with <view.diff>] -- <efsim args>` runs a
 view on that base; `new <slug> --set <file>:<CONST>=<v>` and `run --set
@@ -646,7 +656,8 @@ line; `--ignore-times` / `--ignore <regex>`: lines that differ every
 run; `--holds <fixture>`: which bounds a change moved;
 `--placement`: every log's cast placement and the rules that moved;
 `--script <file> [--outs] -- <args>`: a script's own output at the ref's
-version of it (`--outs` the folders it wrote; measure's second side
+version of it (the ref's copy runs under scratch/cli-ab/;
+`--outs` the folders it wrote; measure's second side
 reads the answer cache: pass `--fresh`)). A new
 test that should fail before the change: `node scripts/verify-at.ts <base>
 --test <file> -t <name>`. A build offset: `efsim zmdlogs offsets --all`
@@ -1011,7 +1022,8 @@ merge` with its diffstat over it without `-- . ':!fixtures/holdout'` (or
 `--no-stat`; tests/slow/pending-costs.json keys a hold-out by a hash,
 `node scripts/pending-costs.ts --rekey` after a merge conflict there,
 but its git history names hold-outs: never `git diff`, `show` or `log
--p` over it); `npm run merge` and premerge print hold-out paths as a
+-p` over it, which the bash guard refuses before its rekeying); `npm
+run merge` and premerge print hold-out paths as a
 count only. A branch's hold-out reach before a merge: `node
 scripts/runstate.ts --holdout-reach <branch>` (counts only). A tool's
 hold-out output is aggregates only: never a
@@ -1061,7 +1073,9 @@ the files each parallel agent is expected to edit (`node scripts/runstate.ts
 scripts/lead-files.ts <fixture id|operator|word>…` the code files earlier
 commits naming a lead changed (`--command <name>`: a CLI command's
 module and the sources it imports, by family; `--split` ends with the
-may-touch line every brief pastes as it is; `--functions`: the functions; a brief
+may-touch line every brief pastes as it is; `--functions`: the functions;
+`--record state[:<field>]|probe[:<field>]`: the files an engine record
+passes through, for an engine-record point; a brief
 shares one function as "may touch with a note", as it does logcasts.ts
 and buffreplay.ts) (and by family: replay, placement, check,
 holds, views, timeline), so a split by files sees where the causes
