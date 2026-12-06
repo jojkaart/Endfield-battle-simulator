@@ -236,7 +236,13 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
     const { a, place } = next;
     // An action of another reading of its kit's assumption (TriggerAction.reading: context.ts underReadings marks it).
     if (a.off) continue;
-    if (a.if && !decide(a.if, ec())) continue;
+    if (a.if && !decide(a.if, ec())) {
+      // A watched trigger's window it fired without (TriggerRefusal `openCombo`: the probe's record).
+      if (a.kind === "openCombo" && ctx.scenario.watchTriggers?.some((w) => w === `${owner}:${t.id}` || w === `${owner}:*`)) {
+        st = { ...st, triggerRefusals: [...(st.triggerRefusals ?? []), { frame, owner, trigger: t.id, event: firingLabel(e), reason: "openCombo", detail: JSON.stringify(failingLeaf(a.if, ec())) }] };
+      }
+      continue;
+    }
     switch (a.kind) {
       case "openCombo": {
         // An operator's own combo doesn't open its window, except a window of its own skills (its next sequence).

@@ -86,6 +86,17 @@ describe("the second replay of a fight read per target (target-statuses `per-tar
     expect([burst?.facts?.consumed, burst?.otherTargets?.[0]?.consumed].sort()).toEqual([0, 1]);
   });
 
+  it("a landing's stack gain reads the most any target consumed (49.95 s: Typhoeus's plain shot, Nature on T3 only)", () => {
+    // Round 55 (landing.ts gainsOnOthers): the shot's first target, T4, held no Nature and T3 one stack; each target's
+    // projectile hit makes its own consumption check in the data (floating_attack1_01_projhit: arrow_energy_buffer_2,
+    // its 0.2 s adding cooldown one Sign a shot). The shot after it reads 7 Signs (6 before), and the 53.98 s combo press
+    // finds the window her 5th shot's burst opened with the 8th.
+    const shot = (frame: number) => per.hits.find((h) => h.operator === "chr_0034_typhoea" && h.hitId === "plain_shot" && h.frame === frame);
+    expect([shot(1499)?.facts?.consumed, shot(1499)?.otherTargets?.[0]?.consumed]).toEqual([0, 1]);
+    expect(shot(1499)?.facts?.stacks?.signs).toBe(6);
+    expect(shot(1517)?.facts?.stacks?.signs).toBe(7);
+  });
+
   it("the check reads a twin's hit with its target's TargetSituation (atTargetSituation: each per-target field in one place)", () => {
     // Round 42 (the round-41-several-targets report point 2): every field the target records replaces the first target's
     // in situation and modifierSituation, the statuses go in as modifiers, and the situation's `enemy` stays the first

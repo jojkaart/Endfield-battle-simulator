@@ -29,11 +29,13 @@ describe("a logged kill's gap (kill-gaps `absent`)", () => {
   // 64.71 to 67.53 s), so the gap is kept and her spent hover's shots land in it, each at its first (replayrun.ts
   // unloggedAfter, spent `landed`: 9c6e 73.95 s reads four layers, the 77.70 s combo eight Signs); the totals leave them
   // out. Before, they missed and hit nothing (round 38: under `there` with the tail kept only her burst came back).
+  // Round 55 (landing.ts gainsOnOthers: a shot's Sign from its other target): her 4th shot (64.87 s) is a power shot
+  // with its burst, no longer a plain shot, so the gap holds four bursts, as the weapon's four listed layers.
   it("lands Typhoeus's hover inside it, a target left, and the totals count none of it", () => {
     const inGap = (hits: readonly { operator: string; hitId: string; frame: number }[]) => hits.filter((h) => h.operator === T && h.frame >= frameOf(63337 + 150) && h.frame <= frameOf(67635 - 150)).map((h) => h.hitId);
     const r = logBuffReplay(data, fx);
-    expect(inGap(r.replay.hits).filter((h) => h === "power_shot")).toHaveLength(3);
-    expect(inGap(r.replay.hits).filter((h) => h === "burst")).toHaveLength(3);
+    expect(inGap(r.replay.hits).filter((h) => h === "power_shot")).toHaveLength(4);
+    expect(inGap(r.replay.hits).filter((h) => h === "burst")).toHaveLength(4);
     expect(inGap(engineReport(data, fx, r, engineHits(data, fx, r)).totals.parts.filter((p) => p.logged === undefined))).toEqual([]);
     // Round 18 (the replay-only report point 4): the totals' one-sided landings inside a kill gap carry the `kill` flag
     // (9c6e 31.37 s, in the 31.09–31.40 s gap).

@@ -4,7 +4,7 @@
   "sources": [
     "Tide Surge 3-piece, rmxlinux Json/SkillData/passive_equipsuit_burst_01 (game 1.6): Skill DMG + skill_dmg_up on the stat panel; buff_equipsuit_burst_01: when the wearer applies an Arts Infliction (abilityEvent 102 with each element's infliction tag) and the target then has at least stack_cond (2) stacks of it, it creates buff_equipsuit_burst_01_spelldmgup (attributes 51–54, Arts DMG + spell_dmg_up, `duration` 15 s), stacking type 2, max 1: a new one refreshes. Values: SkillPatchTable passive_equipsuit_burst_01 (the BuffData defaults, 3 stacks and 10 s, aren't the set's).",
     "minStacks is the literal 2 (stack_cond can't be named there). Whether an infliction that forms a reaction counts follows the open item Arcane R3 (interim: it doesn't; in-game test 35).",
-    "Not in any log or fixture with 3 pieces yet."
+    "Logs with 3 pieces: Arcane's (00ae, af7c, c77c among them)."
   ],
   "buffs": [
     {
@@ -41,7 +41,9 @@
         "minStacks": 2
       },
       "by": "self",
+      "beforeDamage": true,
       "skill": "passive_equipsuit_burst_01",
+      "note": "beforeDamage (round 55): abilityEvent 102 comes with the infliction's buff, before the applying hit's DamageAction, as Pulser Labs', Hot Work's and Perlica's P3 (the same event): Arcane's battle-skill hit that makes the second Nature stack reads with the Arts DMG in every log (00ae 7.42, 45.78, 79.05 s, c77c 9.78, 30.64, 49.94, 103.00 s, af7c 4.28, 27.30 s: logged ×1.13–1.17 of the replay without it, the check's `boundary` assumption).",
       "do": [
         {
           "kind": "buff",
