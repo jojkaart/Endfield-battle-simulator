@@ -317,16 +317,16 @@
   ]
  },
  "lastrite-si.scenario.json": {
-  "total": 889703.247,
+  "total": 891948.687,
   "hits": 85,
   "casts": 43,
   "perOperator": {
    "chr_0036_jsspsi": 99283.638,
-   "chr_0026_lastrite": 790419.609
+   "chr_0026_lastrite": 792665.049
   },
-  "digest": "3ead3d4b7097",
+  "digest": "355ac70f9e01",
   "windows": [
-   "68cc06d12a88",
+   "599b141fce82",
    "7173ed429e18",
    "e0d4b0711660"
   ]
