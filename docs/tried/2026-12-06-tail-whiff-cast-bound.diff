@@ -1,0 +1,56 @@
+tail whiff cast bound (2026-12-06): a cut unlogged tail whiffs (its landings find nothing, its cast plays on and its use-ups apply) unless a landing the cut would stop had the enemy there (round 55, Laevatain; held back).
+
+Base: ad2b656a30fc1056a27d7faada103d3a72d09679
+
+Apply docs/tried/2026-12-06-launched-landing-no-jumpdrop.diff first: without the JUMPDROP rule by skippedBy, 1a77's
+60.46 s battle skill drops its 30 → 80 jump and its empowered extra hit is never on the cast's path.
+
+What it does: replayrun.ts TAIL_WHIFF `cast-bound`. tailCuts marks a cut tail a whiff (ReplayedCast.whiffs → makeCast's
+ReplayCastOptions.whiffFrom at the cut's frame + 1, in the tree) when every landing the cut would stop is detached,
+launched by the last logged landing, or had no enemy there (enemy-away / kill gaps); the cast then plays on, its
+landings from the cut find no target (landing.ts landHit: only `usesUp` applies), and its non-landing actions
+(Link, the cast's own buffs, a jump) happen. The case is 1a77's 60.46 s Laevatain battle skill (open-problems "Time
+gates" item 5): its empowered extra hit (frame 104) found no enemy, but its FinishBuffAction used 4 Melting Flame up
+(the log's 82.04 s Scorching Heart restart); ended at its last logged tick, the replay kept 4 Melting Flame 25 s.
+`no-enemy` (only the tails tailCuts' no-enemy cut takes) was measured beside it.
+
+Measured (`npm run measure -- --at b6765d4 --base 9f17737 --set` both values, scratch/measure/2026-12-06T14-33-57),
+with the JUMPDROP diff: `cast-bound` development plain 87.3 → 87.4%, kit fights' mean |damage error| 0.8 → 0.7%;
+1a77 better (plain 305 → 316, damage −0.7 → 0.0%; Laevatain's development mean bias +0.21 → +0.36%, 1a77's own
+gone), c703 better (damage 1.8 → 1.7%), 3aa6 (earlier) plain +1; 9847 (−0.8 → −0.9%) and a1aa (−0.5 → −0.6%)
+worse only by offset undone (replay-only landings no longer landed), 8bca totals hits. Hold-outs: 0 better, 1 worse,
+2 mixed (summed plain −144, mismatch +110), plain 76.1 → 75.3%, stage fights 67.4 → 66.2%, mean |damage error| 2.5 →
+2.4%, mean |bias| 2.06 → 2.17%, beyond ±2% 21 → 23, both mixed further by mean |per-hit error|. `no-enemy`: the same
+hold-outs, no development log moved: the hold-outs' loss is the no-enemy tails' playing on. Tests that move under
+`cast-bound`: burst-applied (0eef's INSIDE flag at 3.10 s: Typhoeus's attack3 playing on), tail-cuts (9847 Liino's
+guard `needed`), replay-only (the kill-gap hover's bursts 3 → 4), buffreplay-typhoeus (9c6e's unlogged shots
+0.3 s later).
+
+Why dropped: the hold-outs are worse (aggregates only, never debugged), and the development side has no case of a
+no-enemy tail playing on that the logs confirm beside 1a77, whose own tail isn't a no-enemy cut (Si's hit at 61.98 s).
+What would make it work: a narrower test of "the cast went on" read from the log (a listed buff or use-up the cast's
+own unlogged actions give, as 1a77's Scorching Heart restart shows its Melting Flame used up), so a tail whiffs only
+where the log shows its cast's own effect, never by the enemy's absence alone.
+
+diff --git a/packages/logs/src/replayrun.ts b/packages/logs/src/replayrun.ts
+index 70b8dcd..ae25843 100644
+--- a/packages/logs/src/replayrun.ts
++++ b/packages/logs/src/replayrun.ts
+@@ -486,15 +486,9 @@ const NO_ENEMY_NEEDED = false as boolean;
+  * one's until 65.49 s; its empowered extra hit (frame 104) found no enemy, but its FinishBuffAction used Melting Flame
+  * up (the 82.04 s Scorching Heart restart); ended at its last logged tick, the replay kept 4 Melting Flame for 25 s.
+  * `no-enemy`: only the tails no enemy was there for at their first landing (tailCuts' no-enemy cut). `none`: every
+- * tail ends its cast (the no-enemy one the frame before its first landing, round 32).
+- * Measured in round 55 (with the JUMPDROP rule by schedule.ts skippedBy,
+- * docs/tried/2026-12-06-launched-landing-no-jumpdrop.diff, without which 1a77's extra hit is never on the cast's path;
+- * docs/tried/2026-12-06-tail-whiff-cast-bound.diff, applied after it): `cast-bound` development plain 87.3 → 87.4% (1a77
+- * plain 305 → 316, damage −0.7 → 0.0%; Laevatain's bias there gone), hold-outs plain 76.1 → 75.3%, mean |damage error|
+- * 2.5 → 2.4%, mean |bias| 2.06 → 2.17%; `no-enemy` the same hold-outs and no development log moved: the hold-outs'
+- * loss is the no-enemy tails' playing on. Held back: `none`.
++ * tail ends its cast (until round 55; the no-enemy one the frame before its first landing, round 32).
+  */
+-const TAIL_WHIFF = "none" as "none" | "no-enemy" | "cast-bound";
++const TAIL_WHIFF = "cast-bound" as "none" | "no-enemy" | "cast-bound";
+ 
+ /**
+  * A cast with an unlogged tail that tailCuts kept whole, and the guard that kept it (round 18, the replay-only report

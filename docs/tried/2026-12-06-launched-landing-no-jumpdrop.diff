@@ -1,6 +1,6 @@
 launched landing no jumpdrop (2026-12-06): a logged landing launched before a jump, or detached, drops no jump in the replay (round 53, Laevatain; held back).
 
-Base: 2c0486145bc57912e4fa9e41bc1b51f31d7d8585
+Base: ad2b656a30fc1056a27d7faada103d3a72d09679
 
 What it does: drivers.ts replayCast's `contradicted` judges a logged landing in a jump's skipped part by schedule.ts
 `castBound` (a launched hit by its launch frame, a detached item never), as jumpCast itself skips items, instead of by
@@ -24,40 +24,45 @@ replay's Melting Flame. So a hold-out fight where that count is off (1a77's kind
 Flame right first, i.e. a tail cut that lets the cast's own actions run while its landings find nothing (friction
 report 2026-12-06-round-53-laevatain point 1), then measure this again.
 
+Round 55 (agent A, the round-53-laevatain report points 1 and 3): remade on schedule.ts `skippedBy` (jumpCast's
+predicate, now one function; replayCast's kept-jump check reads it too, which moved nothing) and measured again,
+alone and with the whiffed tail that report asked for (docs/tried/2026-12-06-tail-whiff-cast-bound.diff, applied
+after this one; ReplayCastOptions.whiffFrom, which is in the tree). `npm run measure -- --variant-patch` against
+9f17737 (scratch/measure/2026-12-06T14-33-57): alone the same as round 53 (development unchanged; hold-outs plain
+76.1 → 76.0%, kit fights 88.9 → 88.6%, the one mixed fight plain −25). With the whiff, 1a77 gets its Melting Flame
+right (4 → 0 at 60.47 s; plain 305 → 316, damage −0.7 → 0.0%) and the development plain goes 87.3 → 87.4%, but the
+hold-outs' plain goes 76.1 → 75.3% (see the whiff diff). Held back again: the hold-outs are worse either way, and
+the aggregates don't bear out round 53's guess that the mixed hold-out's loss is a Melting Flame count a tail cut
+put off (with the whiff two hold-outs are mixed, their summed plain −144; never debugged). What would make it work: a development log that shows a
+Magma Fragment tick past frame 30 beside a battle skill whose path the replay takes wrong today.
+
 diff --git a/packages/engine/src/timeline/drivers.ts b/packages/engine/src/timeline/drivers.ts
-index 1f8830e..835b88a 100644
+index 369196b..13000ec 100644
 --- a/packages/engine/src/timeline/drivers.ts
 +++ b/packages/engine/src/timeline/drivers.ts
-@@ -18,7 +18,7 @@ import { afterCantCast, earliestStart, needsWindow, startFrom, windowKey, window
- import { runTriggers } from "./actions.ts";
- import { castSkill, jumpToDive } from "./casting.ts";
- import { advance } from "./advance.ts";
--import { ofCast, ofKind, schedule } from "./schedule.ts";
-+import { castBound, ofCast, ofKind, schedule } from "./schedule.ts";
- import { teammateStart } from "./teammates.ts";
- import { chanceJumpsOf, hitLandingFrames, landingPathJumps, pathLandings, playedSpans, takenPathLandings } from "./paths.ts";
- import { endTarget, onTarget } from "./targets.ts";
-@@ -246,7 +246,14 @@ export function replayCast(ctx: TimelineContext, state: TimelineState, operator:
+@@ -246,12 +246,11 @@ export function replayCast(ctx: TimelineContext, state: TimelineState, operator:
          return false;
        }
        const target = j.frame + (j.to - j.from);
+-      // By each landing's own frame, not by jumpCast's rule (schedule.ts skippedBy: a launched landing by its launch, a
+-      // detached one never), so a Magma Fragment tick spawned at frame 4 and landing past frame 30 drops Laevatain's
+-      // 30 → 80 jump. skippedBy here (docs/tried/2026-12-06-launched-landing-no-jumpdrop.diff) was measured twice and
+-      // held back (rounds 53 and 55): alone no development log moves and one hold-out gets worse; with a whiffed tail
+-      // (docs/tried/2026-12-06-tail-whiff-cast-bound.diff) 1a77 gets better and the hold-outs worse.
 -      const skipped = [...moved.keys()].filter((h) => h.frame >= j.frame && h.frame < target);
-+      // By what the jump would skip (schedule.ts jumpCast: castBound, its launch for a launched hit): a landing launched
-+      // before the jump, or detached, goes on whatever the cast does, so it's no evidence against the jump (round 53:
-+      // 1a77's 60.46 s Laevatain battle skill, its 30 → 80 jump dropped for a Magma Fragment dot at 61.53 s, the
-+      // fragment spawned at frame 4; her 4 Melting Flame then never used up).
-+      const skipped = [...moved.keys()].filter((h) => {
-+        const bound = castBound(h);
-+        return bound !== null && bound >= j.frame && bound < target;
-+      });
++      // What the jump would skip, by jumpCast's own rule (schedule.ts skippedBy): a landing launched before the jump, or
++      // detached, goes on whatever the cast does, so it's no evidence against the jump (round 55: 1a77's 60.46 s
++      // Laevatain battle skill, its 30 → 80 jump dropped for a Magma Fragment tick at 61.53 s, the fragment spawned at
++      // frame 4; her 4 Melting Flame then never used up).
++      const skipped = [...moved.keys()].filter((h) => skippedBy({ at: j.frame, length: j.to - j.from }, h));
        const drop = skipped.length > 0 && skipped.every((h) => !(own.get(h.hitId) ?? []).some((x) => x.frame >= target));
        // Record only (the log check's JUMPDROP lines): which jump went, and the logged landings it would have skipped.
        const at = () => skipped.map((h) => ({ hitId: h.hitId, frame: (moved.get(h) as { frame: number }).frame }));
 diff --git a/tests/decisions.test.ts b/tests/decisions.test.ts
-index 919b9be..d54a6fd 100644
+index 919b9be..27cb3ed 100644
 --- a/tests/decisions.test.ts
 +++ b/tests/decisions.test.ts
-@@ -90,13 +90,18 @@ describe("the replay's decisions", () => {
+@@ -90,13 +90,32 @@ describe("the replay's decisions", () => {
  
    // Round 44 (the round-43-time-gates report point 2): a JUMPDROP line names the cast's other planned jumps and what
    // became of each, so a dropped jump behind another path reads as such without a SkillData dig.
@@ -68,15 +73,29 @@ index 919b9be..d54a6fd 100644
 -      expect.stringMatching(/its jump 30 → 80 dropped, .*; the cast's path: 37 → 215 dropped, 214 → 231 kept$/),
 -      expect.stringMatching(/its jump 37 → 215 dropped, .*; the cast's path: 30 → 80 dropped, 214 → 231 kept$/),
 -    ]);
-+  // Round 53: a landing launched before the jump (castBound: the Magma Fragment's dots, spawned at frame 4) goes on
-+  // whatever the cast does, so it's no evidence against the jump. f879's 18.27 s empowered battle skill had both its
++  // Round 55 (round 53's held-back diff, the round-53-laevatain report point 3): a landing launched before the jump
++  // (castBound: the Magma Fragment's ticks, spawned at frame 4) goes on whatever the cast does, so it's no evidence
++  // against the jump (schedule.ts skippedBy, jumpCast's own rule). f879's 18.27 s empowered battle skill had both its
 +  // jumps dropped for them (two JUMPDROP lines, the cast playing frames 30–80 too); 1a77's 60.46 s one its 30 → 80
 +  // jump, the plain path taken with 4 Melting Flame, so none were used up.
-+  it("Laevatain's battle skills: a Magma Fragment dot in a jump's skipped part drops no jump (round 53)", () => {
-+    const f879 = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-f8793bc8aea2.json"));
-+    expect(replayDecisions(data, logBuffReplay(data, f879).replay).filter((x) => x.kind === "JUMPDROP" && x.operator === "chr_0016_laevat")).toEqual([]);
++  it("Laevatain's battle skills: a Magma Fragment tick in a jump's skipped part drops no jump (round 55)", () => {
++    for (const id of ["f8793bc8aea2", "1a774d7df06b"]) {
++      const fx = readLogFixture(join(ROOT, `fixtures/pending/zmdlogs-${id}.json`));
++      expect(replayDecisions(data, logBuffReplay(data, fx).replay).filter((x) => x.kind === "JUMPDROP" && x.operator === "chr_0016_laevat")).toEqual([]);
++    }
++  });
++
++  // Round 55 (the round-53-laevatain report point 1): 1a77's 60.46 s empowered battle skill, three of its fragment's ten
++  // ticks logged, Si's hit at 61.98 s, no one's then until 65.49 s. The unlogged ticks are detached (a cut wouldn't stop
++  // them) and its extra hit found no enemy, so the tail whiffs (replayrun.ts TAIL_WHIFF `cast-bound`) and the cast plays
++  // on: its FinishBuffAction at the extra hit uses Melting Flame up, as the 82.04 s Scorching Heart restart shows.
++  it("1a77's 60.46 s Laevatain battle skill: its tail whiffs, the cast's use-up of Melting Flame stays (round 55)", () => {
 +    const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-1a774d7df06b.json"));
-+    expect(replayDecisions(data, logBuffReplay(data, fx).replay).filter((x) => x.kind === "JUMPDROP" && x.operator === "chr_0016_laevat")).toEqual([]);
++    const { replay } = logBuffReplay(data, fx, undefined, { trace: ["stack:chr_0016_laevat:melting_flame"] });
++    const cut = replay.tailCuts.find((x) => x.cast.operator === "chr_0016_laevat" && Math.abs(x.cast.start - 60460) < 100);
++    expect(cut?.cast.whiffs).toBe(true);
++    const used = replay.stackTraces.find((x) => x.frame > 60.5 * 30 && x.frame < 64 * 30 && x.to === 0);
++    expect(used?.from).toBe(4);
 +  });
 +
 +  it("pathWords names a dropped jump's path (the other jumps, dropped, kept or unreached)", () => {

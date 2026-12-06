@@ -464,7 +464,17 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    bias in 1a77 (`node scripts/probes/bias/operator-bias.ts --operator Laevatain --fights`). Log-only: a
    simulation's extra hit always lands. A fix: a cut tail's landings whiff while the cast's own actions run on (a
    ReplayCastOptions field), the only such case in her 23 logs (with the held-back jump rule below in: `zmdlogs stack chr_0016_laevat:melting_flame
-   --at-cast normal_skill`: 4 → 4 here and at 7b54 34.47 s, whose extra hit lands at 36.84 s); cb92's Arcane 124.90 s, a second combo the replay
+   --at-cast normal_skill`: 4 → 4 here and at 7b54 34.47 s, whose extra hit lands at 36.84 s). **Round 55
+   (docs/journal/2026-12-06-13-round-55-laevatain-a-whiffed-tail-one-jump-rule.md): built and held back.**
+   ReplayCastOptions.whiffFrom (PendingHit.whiffFrom; landing.ts: a landing from that frame finds nothing, only its
+   `usesUp` applies) is in the tree, unread: replayrun.ts TAIL_WHIFF `none`. With the jump rule by skippedBy and
+   TAIL_WHIFF `cast-bound` (a tail whiffs unless a landing the cut would stop had the enemy there) 1a77's Melting
+   Flame goes 4 → 0 at 60.47 s (plain 305 → 316, damage −0.7 → 0.0%), development plain 87.3 → 87.4%, but the
+   hold-outs' plain 76.1 → 75.3%, stage fights 67.4 → 66.2%; `no-enemy` (only tailCuts' no-enemy cuts) the same
+   hold-outs and no development log moved (docs/tried/2026-12-06-tail-whiff-cast-bound.diff). Ruled out: a whiff by
+   the enemy's absence alone (the hold-outs' loss is the no-enemy tails' playing on). Still possible: a whiff read
+   from the log, where the cast's own unlogged action shows (a listed use-up or buff, 1a77's 82.04 s restart), not
+   from where the enemy was; cb92's Arcane 124.90 s, a second combo the replay
    made 2.60 s before the logged press (placement); Typhoeus 10 since round 50 (logged times), her Sign sources
    being only her floating shots' Nature consumption, any Nature burst on the enemy and the fight start (`gamedata who
    buff_chr_0034_typhoea_normal_skill_arrow_energy_buffer_2`, `…_buffer_1`, `…_buffer_3`): **no Sign source in the 6 s
@@ -651,6 +661,9 @@ ultimate isn't a gain the kits miss).
   79.20 s, others' stops) the game doesn't count here is the Twilight model's question ("Laevatain's Twilight runs
   longer than its model"), not the energy's. **Round 53:** no rule of which stops hold Twilight fits it with the
   other windows (that section's round-53 survey): f00d is the short end of a ±1.5 s scatter around the model.
+  **Round 55:** on Twilight's own clock (`zmdlogs gating --kit-buff chr_0016_laevat:twilight --all --long`) f00d's
+  window brackets its duration at (12.80, 13.93] s, 9c0b's 2.9 s at (19.30, 19.90]: no kit duration fits both, so
+  no kit change (that section's round-55 paragraph).
 - **2ffa's Endministrator (endminf, the virtual roster entry)** at 35.20 and 52.13 s (34.0 and 29.5 of 80): her
   replay-only ultimate hits (a placement case, "The placement cases the one-sided rounds left"). Round 47: her first
   at 12.03 s too, and c703's male Endministrator's at 1.83 s (6.5 of 80) is placed from a `buff_common_originum_frozen`
@@ -3313,7 +3326,12 @@ shares of the off error at that code):**
   Melting Flame up; 96 of the development logs' 139 JUMPDROP lines, all hers. The fix (by castBound) moved no
   development verdict and one hold-out the wrong way (plain −25): held back,
   docs/tried/2026-12-06-launched-landing-no-jumpdrop.diff, until 1a77's kind of lost use-up is fixed (the shut
-  presses, item 5 of "Time gates"); c83c 70.06 s left: a restart at her combo hit with the replay at 4 since 51.90 s and no battle skill between,
+  presses, item 5 of "Time gates"). Round 55 made "what a jump skips" one function (schedule.ts skippedBy: jumpCast
+  and replayCast's kept-jump check) and measured JUMPDROP by it again, alone (the same: development unchanged, the
+  one hold-out plain −25) and with 1a77's use-up fixed by a whiffed tail (hold-outs plain 76.1 → 75.3%): held back
+  again (the aggregates don't show the use-up taking the mixed hold-out back; it is never debugged); still
+  possible: a development log with a fragment tick past frame 30 beside a battle skill on the wrong path today
+  (none of her 23 moves a verdict); c83c 70.06 s left: a restart at her combo hit with the replay at 4 since 51.90 s and no battle skill between,
   against 458b 162.23 s, where a capped combo gain restarts nothing, test 22); Si's ultimate Amp (1–6 hits a fight at its start or end); Liino's stance
   (its own sections below).
 - **Zhuang Fangyi's Sunderblades, left:** d774 104.18 s, the Empyrean's free battle skill: 3 logged hits, no final,
@@ -6254,6 +6272,17 @@ by window (her combo's ult_end re-created every 0.1 s over frames 0–57, stacki
 potential_5 uses it; her battle skill's pause by the path its jumps take), and the placement of her first plain
 cast, with no bias the logs show for a simulation (best constant 0.36 s over the model, misses both ways): the
 kit stays at 17.03 s, `laevatain-twilight-clock` `model`; in-game test 21's "How" times it.
+
+**Round 55 (docs/journal/2026-12-06-13-round-55-laevatain-a-whiffed-tail-one-jump-rule.md): the gating brackets
+over every Laevatain log scatter; no duration fits them all.** `efsim zmdlogs gating --kit-buff
+chr_0016_laevat:twilight --all --long` (Twilight on its own clock: the time since the press less every hold the
+replay counts by then), 24 windows over 18 logs: 3 with the kit's 15 s inside, 8 short, 3 long, 10 with a bound
+missing. Long side f00d 60.8 s (12.80, 13.93], f879 45.4 s (13.87, 14.93], 8056 12.9 s (10.50, 14.40]; short side
+9c0b 2.9 s (19.30, 19.90], 458b 80.3 s (18.33, 18.97], c83c 42.5 s (16.57, 18.10], 8056 116.0 s (16.23, 19.67],
+8555 84.5 s (16.27, 18.30], 458b 156.3 s (15.70, 16.33], f879 97.8 s (15.30, 18.23], 8555 3.9 s (15.13, 16.57]. No
+duration lies in every bracket (f00d's upper 13.93 s against 9c0b's lower 19.30 s, 5.4 s apart), so no kit value:
+the round-53 scatter, on Twilight's own clock as the gating view reads it. The kit stays as it is (the data's 15 s
+on Twilight's own clock, about 17 s from the press).
 
 ## Arcane's Array Arcana on a knife edge (0206, b6aa): closed 2026-11-13
 
