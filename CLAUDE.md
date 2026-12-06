@@ -681,7 +681,14 @@ create actions make).
 A kit change to an energy gain or an energy block runs `zmdlogs
 resources` on its operator's logs before and after (round 43: Arcane's
 Gloompurge Arcana kept its block 10 s past the cast that ends it; 11
-short ultimates). A stage's start energy is GameData.stageEnergy
+short ultimates). A kit's explicit `teamEnergy` part keeps the compiled
+part's `detached` (a grant in a spawned entity's file outlives a cut of
+the cast after the spawn); kitMatch compares only frame and ratio, so
+`node scripts/probes/resources/team-energy-detached.ts --flagged` lists
+a kit that dropped it (round 51: Arcane's, Laevatain's, Si's battle
+skills; fc63's three first ultimates). A spawned buff that ends with the
+next skill (finishWithNextSkillIfNotInherited: Xaihi's, Last Rite's)
+stays undetached. A stage's start energy is GameData.stageEnergy
 (tables/enemies.ts loadStageEnergy: boss-rush stages from the logs,
 Tower 19 by its text); the replay reads it through stage.ts
 fixtureStartEnergy, a simulation through scenario.startEnergy. A

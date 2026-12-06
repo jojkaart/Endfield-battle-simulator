@@ -584,6 +584,29 @@ ultimate isn't a gain the kits miss).
   start bar let the hitless-press inference make a Liino press beside her placed ultimate (verified dbae, plain
   68 → 45): replayrun.ts inferredPress now refuses a press whose evidence a placed cast of its skill explains.
 
+- **Fixed (round 51): team energy from a spawned entity outlives a cut of its cast**
+  (docs/journal/2026-12-06-03-round-51-energy-team-energy-from-a-spawned-entity-outlives-a.md): buff_common_obtain_ultimate_sp sits in the file of an entity the battle skill spawns (Arcane's
+  normal_skill_abilityrange2 at frame 0, Laevatain's Magma Fragment at 4, Si's normal_skill_abilityrange_1 at 9), so
+  compileSkill marks it `detached`; the three kits' explicit teamEnergy had dropped the flag (kitMatch compares frame
+  and ratio only). fc63 35.56 s: Arcane's combo cut her battle skill at frame ~10 and the team's frame-20 grant was
+  lost; the three first ultimates after it (Arcane 38.23 s, Gilberta 39.93 s, Perlica 41.77 s, short 11.0, 8.3, 7.4)
+  are paid. `zmdlogs resources --all` (100 development fights, against fe7c1b7's kept records): first ultimates short
+  19 by 261 → 16 by 234, later 7 by 226 unchanged; only fc63's bars moved (Laevatain's and Si's change no log: no cut
+  falls between their spawn and the grant). Measure (eeba3bd against fe7c1b7): no log's verdicts moved in any group,
+  energy short unchanged. `node scripts/probes/resources/team-energy-detached.ts --flagged` lists the rest: Xaihi's
+  and Last Rite's battle skills (their spawned buff ends with the next skill, finishWithNextSkillIfNotInherited: not
+  detached), Whiten's and Camille's (at the launch frame: moot).
+- **Bias (round 51):** no operator short in every fight. Per operator the least ratio of bar plus overflow over cost
+  over the later presses (`node scripts/probes/resources/energy-bias.ts` over `zmdlogs resources --all --json`) is
+  0.98–1.08 for 19 of 29 operators; below 1 only at the cases below (the virtual Endministrator 0.37, Laevatain 0.63,
+  Gilberta 0.82, Arcane 0.99, Perlica 0.98). Upper bounds of a gain the kits overstate (a player may hold the bar):
+  Wulfgard 1.18 (efficiency 1.59: Qingbo gloves and armour, Redeemer Seal), Xaihi 1.19, Last Rite 1.17, Zhuang
+  Fangyi 1.13 (her strike hits alone give the 240), Tangtang 1.10.
+- **Ruled out (round 51):** the later shorts by a mechanism of the energy: each is a placement or a Twilight length
+  (below), but 9090's and 9847's ~1-energy ones. **Not adopted:** natural SP spent before returned SP (casting.ts; no
+  data decides the order): no verdict moved, energy short development 6 casts / 225 → 4 / 220 (those two paid),
+  hold-outs 5 / 250 → 5 / 245, earlier +1 (04d4, 2 energy) (docs/tried/2026-12-06-natural-sp-first.diff).
+
 **Still possible** (the later ultimates still short, by size):
 - **f00d's Laevatain at 115.43 s** (189 of 300): the replay's Twilight runs to 89.10 s (show_weapon, the energy
   block, to 90.20 s) while her first plain cast is at 88.03 s (FORCED: the replay still has Twilight on), so her
@@ -597,9 +620,16 @@ ultimate isn't a gain the kits miss).
   at 12.03 s too, and c703's male Endministrator's at 1.83 s (6.5 of 80) is placed from a `buff_common_originum_frozen`
   hit (3.50 s, the crystals' shatter, which his combo's crystals give) taken as the ultimate's frame-50 hit (`zmdlogs
   casts c703`): placement, not a start bar; 85b2 on the same stage (Tower 24) has its Endministrator's first
-  ultimate at a full bar after 43 s.
-- **fc63's Gilberta at 84.23 s** (74.2 of 90), 9090's and 4a64's Arcane at 98.9 of 100, 9847's Perlica 66.6 of 68:
-  small.
+  ultimate at a full bar after 43 s. Round 51: without her first two (placed from originum_frozen hits) the 52.13 s
+  press has 81.2 of 80: the placement's, not a gain's.
+- **fc63's Gilberta at 84.23 s** (74.2 of 90): her combo hit's 18 energy lands at 84.25 s, after the ultimate placed
+  at 84.23/84.24 s; the ultimate's frame-60 hit at 87.91 s puts the press at 84.18 s at the latest (round 51): 1–2
+  frames of placement. 9090's and 4a64's Arcane at 98.9 of 100, 9847's Perlica 66.6 of 68: small, no mechanism shows.
+- **A pre-fight press's resources** (round 51): replayrun.ts withCastBeforeLog keeps a beforeLog cast's buffs and
+  pending actions but not its SP spend or the team energy it gave before frame 0 (by design: "the log shows none of
+  them"). 25db's and e30b's Xaihi battle skill at −1.27 s: e30b's Arcane's first ultimate has 92.5 of 100, and that
+  cast's 13.1 team energy pays it; 25db's Gilberta stays 6.4 short with it. First ultimates only (the start bar is
+  unknown): weak evidence, not changed.
 - **Wulfgard's gain up to 18% high** (`zmdlogs resources`' "Full long before every press"): his six later presses
   (1a77, 458b, 8056) at 1.18–1.88, on a cadence of 60–77 s; players holding it is as likely. More logs decide it.
 - **The first ultimates left short at a start at 0** (round 45): 2ffa's and c703's Endministrators at Tower 24

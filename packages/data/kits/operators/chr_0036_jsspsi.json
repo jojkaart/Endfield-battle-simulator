@@ -499,8 +499,8 @@
           "buffActive": "artful_intent"
         }
       },
-      "teamEnergy": [{ "frame": 15, "ratio": 1 }],
-      "note": "While Artful Intent lasts the battle skill slot holds Initial Stroke (normal_skill_1), then Final Stroke (normal_skill_2) while the Inksoul lasts (BuffData normal_skill_check Switch on EntityBB_normal_skill_id). Team energy (buff_common_obtain_ultimate_sp) at the hit, frame 15, on both infliction branches.",
+      "teamEnergy": [{ "frame": 15, "ratio": 1, "detached": true }],
+      "note": "While Artful Intent lasts the battle skill slot holds Initial Stroke (normal_skill_1), then Final Stroke (normal_skill_2) while the Inksoul lasts (BuffData normal_skill_check Switch on EntityBB_normal_skill_id). Team energy (buff_common_obtain_ultimate_sp) at the hit, frame 15, on both infliction branches, in normal_skill_abilityrange_1 (SpawnAbilityEntity at 9): `detached`, a cut of the cast after the spawn still gives it (round 51).",
       "hits": [
         {
           "id": "hit",

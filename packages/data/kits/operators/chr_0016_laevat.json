@@ -504,7 +504,8 @@
       "teamEnergy": [
         {
           "frame": 22,
-          "ratio": 1
+          "ratio": 1,
+          "detached": true
         }
       ],
       "available": {
@@ -525,7 +526,7 @@
               "stack": "melting_flame"
             }
           ],
-          "note": "The Magma Fragment (SpawnAbilityEntity at 4, its DamageAction at 18). Its first hit that lands grants 1 Melting Flame (CreateBuff buff_chr_0016_laevat_energy) and the team's ultimate energy (buff_common_obtain_ultimate_sp, teamEnergy)."
+          "note": "The Magma Fragment (SpawnAbilityEntity at 4, its DamageAction at 18). Its first hit that lands grants 1 Melting Flame (CreateBuff buff_chr_0016_laevat_energy) and the team's ultimate energy (buff_common_obtain_ultimate_sp, teamEnergy; `detached`: the entity's own timeline, so a cut of the cast after the spawn at 4 still gives it, round 51)."
         },
         {
           "id": "dot",

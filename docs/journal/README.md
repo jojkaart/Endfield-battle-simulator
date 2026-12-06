@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-06: Round 51 energy: team energy from a spawned entity outlives a cut](2026-12-06-03-round-51-energy-team-energy-from-a-spawned-entity-outlives-a.md)
 - [2026-12-06: Round 51 combo queue: the shared key's order is an open reading, the logs against the owner's](2026-12-06-02-round-51-combo-queue-the-shared-key-s-order-is-an-open.md)
 - [2026-12-06: Round 51 holds: a shared timer's layers kept to the log, 9847's ramp in the Stagger](2026-12-06-01-round-51-holds-a-shared-timer-s-layers-kept-to-the-log-9847.md)
 - [2026-12-05: Improvement round 50: one lock ticket, view-gated variants, coverage and the paperwork](2026-12-05-15-improvement-round-50-one-lock-ticket-view-gated-variants.md)

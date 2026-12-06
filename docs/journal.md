@@ -4,9 +4,47 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 305 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 306 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-06: Round 51 energy: team energy from a spawned entity outlives a cut
+
+Goal (round 51, base fe7c1b7): why the replay lacks ultimate energy at some logged ultimates (measure's `energy
+short`), and whether any operator gains energy too slowly in every fight; fix what has a mechanism in the data.
+
+Done:
+
+- **The later shorts, one by one** (development, 6 casts / 225 at the base): none is an energy mechanism. f00d's
+  Laevatain 115.43 s: her 89.83 s empowered extra's 116 energy blocked by show_weapon, which the replay runs to
+  90.20 s while the FORCED plain battle skill at 88.03 s proves Twilight over (the Twilight model's question). 2ffa's
+  virtual Endministrator 35.20 / 52.13 s: placement (without her first two, placed from originum_frozen hits, the
+  52.13 s press has 81.2 of 80). fc63's Gilberta 84.23 s: her combo's 18 energy lands 1–2 frames after the placed
+  press (the ultimate's frame-60 hit puts it at 84.18 s at the latest). 9090's Arcane and 9847's Perlica: about 1.
+- **Bias** (`scripts/probes/resources/energy-bias.ts`, new): no operator short in every fight; the least ratio of bar
+  plus overflow over cost is 0.98–1.08 for 19 of 29 operators, below 1 only at the cases above. Upper bounds of an
+  overstated gain: Wulfgard 1.18, Xaihi 1.19, Last Rite 1.17, Zhuang Fangyi 1.13.
+- **Fixed: detached team energy** (6d7f79c Arcane, 923328b Laevatain, eeba3bd Si; one kit node per commit): their
+  battle skills' buff_common_obtain_ultimate_sp sits in a spawned entity's file, which compileSkill marks
+  `detached`, and the kits' explicit teamEnergy dropped the flag (kitMatch compares frame and ratio only). fc63
+  35.56 s: Arcane's combo cut her battle skill at frame ~10, the frame-20 grant was lost and the team's three first
+  ultimates after it lacked exactly it. `zmdlogs resources --all`: first ultimates short 19 by 261 → 16 by 234,
+  later 7 by 226 unchanged; only fc63 moved. `scripts/probes/resources/team-energy-detached.ts --flagged` (new)
+  lists the rest: Xaihi's and Last Rite's spawned buffs end with the next skill (finishWithNextSkillIfNotInherited:
+  rightly not detached), Whiten's and Camille's sit at their launch frame (moot).
+- `zmdlogs replay --sp` (d62a58b): two casts at one frame each spend from what the one before left (9847 64.53 s
+  printed Gilberta spending Avywenna's 100).
+
+Measured (eeba3bd against fe7c1b7, `--split commits`): no log's verdicts moved in any group; totals, bias, time
+gates, SP and energy lines unchanged (the fix pays first ultimates, which the energy line leaves out). Smoke passed.
+team-ab (32 rules seeds; simulate and the 60 s timelines the same): Estella-Si-Akekuri-Arcane +0.21% full energy
+(sd 1,309 → 1,893), −0.06% zero; Typhoeus-Arcane-Liino-Perlica −0.01% full, +0.03% zero: within the noise.
+
+Dropped: natural SP spent before returned SP (casting.ts; docs/tried/2026-12-06-natural-sp-first.diff): no verdict
+moved, energy short development 6 / 225 → 4 / 220, hold-outs 5 / 250 → 5 / 245, earlier +1 (04d4): no data decides
+the order. Left: a pre-fight press's SP and team energy (replayrun.ts withCastBeforeLog keeps neither, by design):
+e30b's Xaihi battle skill at −1.27 s would pay Arcane's first ultimate, 25db's leaves Gilberta 6.4 short; first
+ultimates only, so weak evidence; not mine to change (open-problems "Resources").
 
 ## 2026-12-06: Round 51 combo queue: the shared key's order is an open reading, the logs against the owner's
 
@@ -379,48 +417,3 @@ Left by opener: Ardelia 4 (1cd1's opening, 9c6e several targets), Liino 5 (place
 1a77's Si (a Heat absorb the replay lacks: Laevatain's Melting Flame one too many, her 60.46 s battle skill shows no
 empowered hit), cb92's Arcane (a second combo the placement made), ten single presses unexamined. Laevatain's combo
 lock (test 121) and 9c13's Kay cooldown (slack −0.13 s, the grain): no mechanism showed, untouched.
-
-## 2026-12-05: Round 49 accuracy categories: kit and stage fights
-
-**Goal** (the owner, 2026-12-05): divide the scoreboard's logs into fights whose error is likely the operators' kits'
-and fights whose error is likely the stage's mechanics'.
-
-**Done.**
-- packages/logs fightcategory.ts `fightCategory(data, fx)`: "stage" when any criterion holds, else "kit", read from
-  the fixture's stage (fixtureStageOf) and enemy in its version's data only (its CategoryFixture type has no hits).
-  Per criterion over the 100 development fights: a high-difficulty stage (DungeonTable dungeonCategory
-  `dungeon_highdifficulty`, the "Agony" stages) 20 (six of them several-targets); a stage rule compiled onto the
-  enemy (EnemyData teamBuff, statusRules, breakPhases, numberShield, openingShield, enrage, revival) 36, 27 outside
-  the high-difficulty stages (Tower 25 6, Tower 24 7, Tower 19 4, Gloomwald's Rage 1, the Si boss 9); a stage rule a
-  loader left out 1 (Hard 31); a stage param no reader takes 4 (Tower 19 at 1.6, also marked by its shield: see
-  dead ends); a stage enemy 4 (STAGE_ENEMIES' Hard 33 slug 3, and SCRIPTED_ENEMIES' Ruan Yi 1). Together 48 stage,
-  52 kit. Every fight enginecheck.ts stageFight marks (12) is a stage fight (tests/fight-category.test.ts).
-- The snapshots' describing key `category stage` (snapshotentry.ts, one statement; accuracy.ts isDescribingKey).
-  snapshots:update: keys added only, no log's verdicts moved.
-- docs/accuracy.md "By fight category" under By group (whose rows are unchanged): per group but several targets its
-  kit and stage fights, the hold-outs only with at least 8 fights in each part (accuracy.ts HOLDOUT_PART_MIN; else
-  one row and a sentence why), and every log but the hold-outs and several targets. `--compare` prints the category
-  rows both sides have; `--regroup` carries today's categories onto the reference. README's Accuracy table shows the
-  rows and what each category means.
-- The numbers (the scoreboard at this branch): development kit 36 fights 0.8% mean |damage error|, stage 29 at
-  1.0%; the hold-outs split (kit 15, stage 14): kit 1.5% (matched 95.3%, 14 within 5%), stage 5.7% (matched
-  83.6%, mismatch 13.5%, 11 within 5%). The kit model holds on fights it was never debugged against about as on
-  those it was; the hold-outs' error is mostly the stage fights'.
-
-**Decisions.**
-- The brief's candidate marks were half debugging-made: a fixture's stageFactors are written only while debugging a
-  development log and the stage status is read from hits, so a rule on them would put every hold-out among the kit
-  fights and make the split prove itself. The rule reads only what the game data say of the stage and enemy; Ruan
-  Yi's guard, known only from 94e2's stageFactors, enters as an enemy id (SCRIPTED_ENEMIES), so a hold-out against
-  her counts as stage too.
-- A stage's team SP (Tower 16, 21: 17 fights) and start energy (boss rushes, Tower 19: 31) are no criterion: the
-  replay reads them beside the logged casts and they move no hit's damage.
-- Level scripts: no criterion; only the scenes tables.json lists are read (the Si boss's), so it would depend on what
-  is fetched. Her revival is EnemyData.revival, already a stage rule.
-- The several-targets group stays whole (log reconstruction), as the brief asked.
-
-**Dead ends / problems.** stagereads.ts reads the newest DungeonTable against the fight's version's data: 1.6's
-compiled Tower 19 opening shield has 5 stacks, the newest table's shieldstack 3, so the four 1.6 Tower 19 fights read
-"unread" with their own data (the By stage table passes the newest data and says "-"). Whether the 1.6 replay of
-Tower 19 counts 5 opening stacks where the game had 3 is open (docs/friction/2026-12-05-round-49-categories.md point
-1).
