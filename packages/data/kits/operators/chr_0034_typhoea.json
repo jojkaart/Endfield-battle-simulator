@@ -301,7 +301,19 @@
       },
       "do": [
         {
-          "kind": "openCombo"
+          "kind": "openCombo",
+          "reading": {
+            "assumption": "typhoeus-combo-kept",
+            "reading": "trigger"
+          }
+        },
+        {
+          "kind": "openCombo",
+          "onCooldown": "ready",
+          "reading": {
+            "assumption": "typhoeus-combo-kept",
+            "reading": "ready"
+          }
         }
       ],
       "note": "The other Sign source: a shot's consumption (its Sign is gained before triggers run), so this opens the window exactly when that Sign is added at 8. Her only consumptions are the shots'."
