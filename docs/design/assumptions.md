@@ -358,7 +358,10 @@ TimelineScenario.enemyAway), not by simulations: a stage's boss phase isn't the 
   30.6–54.6 s, puts her stance's ATK on the team, as the log lists it after; 9c6e's three the same). The log records
   every hit that lands, so the totals leave out every landing no logged hit stands for from the stretch's last logged
   hit's frame (the enemy leaves with it: 4a64's Rossi slash2 at 29.15 s, Si's first life's end, has no Seething Blood
-  extra at its ms, every other slash2 has one) to its next. 0c14's Si (pressed at 139.68 s in the stretch
+  extra at its ms, every other slash2 has one) to its next; from 0.15 s before that hit too (enginecheck.ts
+  LEAVING_EDGE_MS, a kill gap's KILL_EDGE_MS, round 53: the replay's frames don't decide whether a landing came before
+  the leaving hit or after it; 3aa6's Zhuang Fangyi's ninth strike a frame before the Si boss's life-ending hits at
+  45.568 s; the hold-outs' stage fights 5.6 → 3.5%, nothing worse). 0c14's Si (pressed at 139.68 s in the stretch
   134.97–152.91 s): no Artful Intent, Cryo or Jade Vessel run in the game, none in the replay now. Measured 2026-11-26
   against `away`: hold-out mean |damage error| 8.4 → 7.5%, development 4a64 better (+2.9 → +1.6%), d774 +7.1 → +4.7%
   (Zhuang Fangyi's strikes 0.2–0.3 s into its stretches, unlogged); a9d7 −1.8 → −2.2% (Chen's ultimate final at 159.33
