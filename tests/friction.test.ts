@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { carriedFrom, carry, carryLists, commitsNaming, filesOf, missingFiles, outcomeSkeleton, pairsOf, points, pointWeight, sizeReport, SPLIT_POINTS, splitReport, unparked, unparkedText, withoutNumbers, wrap, type Unparked } from "../scripts/friction.ts";
+import { agentMap, agentsOf, carriedFrom, carry, carryLists, changeSummary, commitRowsNaming, commitsNaming, filesOf, mergeAgent, subjectOf, type CommitRow, missingFiles, outcomeSkeleton, pairsOf, points, pointWeight, sizeReport, SPLIT_POINTS, splitReport, unparked, unparkedText, withoutNumbers, wrap, type Unparked } from "../scripts/friction.ts";
 
 const report = ["# A report (2026-11-23)", "", "Task: x.", "", "## 1. First thing.", "", "- **What happened:** a.", "- **From:** round 4.", "", "## 2. Second", "- **What happened:** b.", "", "## What worked well", "", "Fine."].join("\n");
 
@@ -68,6 +68,43 @@ describe("friction.ts outcomes --backlog (round 10's own report point 2)", () =>
     // Round 34 (round 33's own report point 2): done by a commit with a part carried, one sentence.
     const carried = new Map([[2, [{ k: 3, part: "its HitTarget.how" }]]]);
     expect(outcomeSkeleton("## 1. One\n## 2. Two", 34, { name: "b.md", carried }, new Map([[2, ["4291463"]]]))).toBe("## Outcome (round 34)\n\n- 1 (One): \n- 2 (Two): done (4291463) but its HitTarget.how (carried: b.md point 3): ");
+  });
+
+  // Round 60 (the round-58-splitting-and-smoke report point 1): the commits' subjects and agents draft the outcomes.
+  it("drafts a done point's text from its commits' subjects, each after its agent", () => {
+    expect(subjectOf("gates: a window's opener (the round-59-combo-windows report point 4).\n\nbody")).toBe("gates: a window's opener");
+    expect(subjectOf("Probe x: --kind combo (round 59 agent A)")).toBe("Probe x: --kind combo");
+    expect(subjectOf("views: per cast (a record)")).toBe("views: per cast (a record)");
+    const log: CommitRow[] = [
+      { hash: "aaa1111", message: "measure: x (the round-31-arcane report point 2)", agent: "agent A" },
+      { hash: "bbb2222", message: "views: y\n\nthe round-31-arcane report point 2", agent: "agent B" },
+      { hash: "ccc3333", message: "docs: z (2026-12-02-round-31-arcane.md point 2)", agent: "agent A" },
+    ];
+    const rows = commitRowsNaming("docs/friction/2026-12-02-round-31-arcane.md", log);
+    expect(outcomeSkeleton("## 1. One\n## 2. Two", 60, undefined, rows)).toBe("## Outcome (round 60)\n\n- 1 (One): \n- 2 (Two): done (aaa1111, bbb2222, ccc3333): agent A: measure: x; docs: z; agent B: views: y");
+    expect(changeSummary([{ name: "docs/friction/2026-12-02-round-31-arcane.md", text: "## 1. One\n## 2. Two" }], log)).toBe(
+      ["- **agent A**:", "  - aaa1111, ccc3333: measure: x; docs: z (round-31-arcane point 2)", "- **agent B**:", "  - bbb2222: views: y (round-31-arcane point 2)"].join("\n"),
+    );
+  });
+
+  it("names the agent whose merge brought each commit, the innermost merge first", () => {
+    expect(mergeAgent("Merge round 59 A: cooldowns")).toBe("agent A");
+    expect(mergeAgent("Merge branch 'worktree-agent-x' into claude/y", agentMap("worktree-agent-x=C"))).toBe("agent C");
+    expect(mergeAgent("Merge branch 'worktree-agent-z' into claude/y")).toBe("worktree-agent-z");
+    expect(mergeAgent("Merge branch 'main' into worktree-agent-x")).toBeNull();
+    // HEAD's own line d1, d2; main's merge m1 brought the lead's l1 and agent A's merge a0 (a1, a2).
+    const merges = [
+      { parents: ["a0p1", "a2"], subject: "Merge branch 'wa' into lead" },
+      { parents: ["d1", "a0"], subject: "Merge branch 'main' into wd" },
+    ];
+    const brought = (a: string, b: string) => (b === "a2" ? ["a1", "a2"] : a === "d1" ? ["l1", "a1", "a2", "a0"] : []);
+    expect([...agentsOf(["d1", "a1", "a2", "l1", "d2"], merges, brought, agentMap("wa=A,wd=D"), "wd")]).toEqual([
+      ["d1", "agent D"],
+      ["a1", "agent A"],
+      ["a2", "agent A"],
+      ["d2", "agent D"],
+    ]);
+    expect(() => agentMap("wa")).toThrow(/--agents/);
   });
 
   // Round 31 (round 30's own report point 3): a quoted mention is an example of the convention, not a claim.
