@@ -25,7 +25,12 @@
 //                        signal included); `--at worktree`: the tree as it is now, uncommitted changes included (a
 //                        snapshot commit); `--at HEAD` with a dirty tree says what it leaves out. Relative paths in the
 //                        command are the copy's: an output file or an EFSIM_TEST_TIMES / EFSIM_REPLAY_LOG file that
-//                        must outlive it takes an absolute path
+//                        must outlive it takes an absolute path. The command's own files are checked at queue time
+//                        (round 60, the round-59-rule-driver report point 2 and the round-59-cooldowns report point 5):
+//                        a git-ignored one (a scratch/ script or input) is copied into the copy now, as at-commit
+//                        --run does; one the copy's commit hasn't (a probe not committed yet) is refused, nothing
+//                        queued (commit it, or --at worktree); one that differs from the commit's is said; a script by
+//                        an absolute path into this checkout is refused (it would read this checkout's packages)
 //        --patch <diff>  (with --at, repeatable) the diffs applied on the copy in order (a patched copy's own directory)
 //        --keep          (with --at) keep the copy after the run (it prints the directory; at-commit --remove it after)
 //        --kind short    a job of a few minutes at most: runs in the side lane, beside a long job (not beside a premerge,
@@ -59,14 +64,16 @@
 //                                                  running meanwhile (short behind premerge, …)
 // Exit code: the command's.
 
+import { copyFileSync, existsSync, mkdirSync, statSync } from "node:fs";
 import { loadavg } from "node:os";
-import { basename, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { pinCopy, removeAtCommit, type PinnedCopy } from "./at-commit.ts";
 import { historyStatus, jobLabel, liveTickets, LOCK_KINDS, queueDir, queueEstimate, queueStatus, runLockedAsync, testLockFile, type LockKind } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
 
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const load = () => loadavg().map((x) => x.toFixed(1)).join(" ");
 
 /** Scripts that take the lock themselves (wrapping them adds nothing), and the batch-script warning for the rest. */
@@ -94,6 +101,81 @@ export function treeNote(argv: readonly string[], waitMs: number | undefined): s
   if (argv.some((a) => /(?:^|\/)(measure|smoke|team-ab|identity|snapshots|premerge|verify-at)\.ts$/.test(a))) return "";
   if (argv.some((a) => /(?:^|\/)bench\.ts$/.test(a)) && argv.includes("--at")) return "";
   return `with-lock: the command reads this working tree when its turn comes (in ~${Math.round(waitMs / 60_000)} min), not as it is now: an edit meanwhile reaches it. --at HEAD (or --at worktree, the uncommitted changes too) fixes the code now`;
+}
+
+/** What git says of a file of this checkout (commandFiles reads it; a test gives its own). */
+export interface FileFacts {
+  /** Whether git ignores the path (scratch/…): no commit has it. */
+  readonly ignored: (rel: string) => boolean;
+  /** The path's blob at a commit, null when the commit hasn't it. */
+  readonly blobAt: (commit: string, rel: string) => string | null;
+  /** The path's blob as it is in the tree now. */
+  readonly blobNow: (rel: string) => string;
+}
+
+const gitOut = (args: readonly string[], root: string) => spawnSync("git", args, { cwd: root, encoding: "utf8" });
+export const gitFileFacts = (root: string): FileFacts => ({
+  ignored: (rel) => gitOut(["check-ignore", "-q", "--", rel], root).status === 0,
+  blobAt: (commit, rel) => {
+    const r = gitOut(["rev-parse", "--verify", "--quiet", `${commit}:${rel}`], root);
+    return r.status === 0 ? r.stdout.trim() : null;
+  },
+  blobNow: (rel) => gitOut(["hash-object", "--", rel], root).stdout.trim(),
+});
+
+/** A script by its extension: run by the command, its imports resolved beside it. */
+const SCRIPT = /\.(ts|mts|js|mjs|cjs)$/;
+
+/**
+ * The command's files against the copy pinned at `commit` (round 60, the round-59-rule-driver report point 2 and the
+ * round-59-cooldowns report point 5: a scratch script, git-ignored, wasn't in the copy, and a probe not yet committed
+ * wasn't in `--at HEAD`'s; both would have failed after the queue's wait): each argument (or an option's `=value`)
+ * naming an existing file of this checkout. A git-ignored one is copied into the copy at queue time (`copy`, as
+ * at-commit `--run` does); one the commit hasn't is refused (`refuse`: commit it, or `--at worktree`); one that differs
+ * from the commit's is said (`warn`: the copy runs the commit's). A script given by an absolute path into this
+ * checkout is refused: it would run this checkout's file, its `@efsim/*` imports this checkout's packages, not the
+ * copy's.
+ */
+export function commandFiles(argv: readonly string[], commit: string, facts: FileFacts, root = ROOT, cwd = process.cwd()): { readonly copy: readonly string[]; readonly refuse: readonly string[]; readonly warn: readonly string[] } {
+  const copy: string[] = [];
+  const refuse: string[] = [];
+  const warn: string[] = [];
+  const seen = new Set<string>();
+  for (const arg of argv) {
+    const value = arg.startsWith("-") ? (arg.includes("=") ? arg.slice(arg.indexOf("=") + 1) : "") : arg;
+    if (!value || value.includes("://")) continue;
+    const path = resolve(cwd, value);
+    const rel = relative(root, path);
+    if (rel.startsWith("..") || isAbsolute(rel) || !rel || seen.has(rel)) continue;
+    let file: boolean;
+    try {
+      file = existsSync(path) && statSync(path).isFile();
+    } catch {
+      file = false;
+    }
+    if (!file) continue;
+    seen.add(rel);
+    if (isAbsolute(value) && SCRIPT.test(rel)) {
+      refuse.push(`${value} is an absolute path into this checkout: it would run this checkout's file and read this checkout's packages, not the copy's; give it relative (${rel})`);
+      continue;
+    }
+    if (facts.ignored(rel)) {
+      copy.push(rel);
+      continue;
+    }
+    const at = facts.blobAt(commit, rel);
+    if (at === null) refuse.push(`${rel} isn't in the copy's commit (${commit.slice(0, 9)}): commit it, or --at worktree (the tree as it is now)`);
+    else if (at !== facts.blobNow(rel)) warn.push(`${rel} differs from the copy's commit (${commit.slice(0, 9)}): the copy runs the commit's version (--at worktree takes this one)`);
+  }
+  return { copy, refuse, warn };
+}
+
+/** Copies the git-ignored files commandFiles found into the copy (its own scratch/…), at queue time. */
+export function copyIntoCopy(files: readonly string[], dir: string, root = ROOT): void {
+  for (const rel of files) {
+    mkdirSync(dirname(join(dir, rel)), { recursive: true });
+    copyFileSync(join(root, rel), join(dir, rel));
+  }
 }
 
 /** with-lock's own options before the command (main parses them; a test reads them). */
@@ -228,6 +310,17 @@ async function main(argv: string[]): Promise<number> {
     copy = pinCopy(at, patches, "lock");
     for (const l of copy.lines) process.stderr.write(`with-lock: ${l}\n`);
     const dir = copy.dir;
+    // The command's own files against the copy (round 60): a git-ignored script copied in now, one the commit lacks refused.
+    const files = commandFiles(argv, copy.commit, gitFileFacts(ROOT));
+    if (files.refuse.length) {
+      removeAtCommit(dir);
+      for (const l of files.refuse) process.stderr.write(`with-lock: refused at queue time: ${l}\n`);
+      process.stderr.write(`EFSIM-DONE ${name} exit 2\n`);
+      return 2;
+    }
+    for (const l of files.warn) process.stderr.write(`with-lock: warning: ${l}\n`);
+    copyIntoCopy(files.copy, dir);
+    if (files.copy.length) process.stderr.write(`with-lock: copied into the copy now (git-ignored, so in no commit): ${files.copy.join(", ")}\n`);
     process.stderr.write(`with-lock: the command runs there (its cwd) when its turn comes: keep editing meanwhile; relative paths in it are the copy's${keep ? `; kept after (node scripts/at-commit.ts --remove ${dir})` : ", removed after"}\n`);
     // Removed when the job ends, a signal included (runLockedAsync exits on one).
     if (!keep) process.on("exit", () => {
