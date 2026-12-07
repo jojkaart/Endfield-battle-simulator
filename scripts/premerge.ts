@@ -269,13 +269,27 @@ export function pastBudget(b: Budget, expectedMs: number, what: string, now = pe
   return `not run: ${what} expected ~${Math.round(expectedMs / 60_000)} min, ${Math.max(0, Math.round(left / 60_000))} min left of premerge's ${Math.round(b.ms / 60_000)}-min budget (--budget)`;
 }
 
-/** A suite step's own run times (round 56: the steps now run under one hold, so the lock's history keeps only the hold's). */
+/**
+ * A suite step's own run times (round 56: the steps now run under one hold, so the lock's history keeps only the
+ * hold's): one row per vitest run premerge actually started (a reused suite or file writes none). Since round 58 (the
+ * round-57-test-time report point 4: the trend had to be pieced together from three row shapes) a row also says the
+ * commit it ran at, whether it passed, how many files only timed out (`timeouts`: re-run after it), and `rerun` for
+ * the timeout re-run's own row, so scripts/test-times.ts reads the suites' trend from this file alone.
+ */
 export interface StepRun {
   readonly step: string;
   /** "all": the whole suite; else how many files ran by name (a reuse's remainder, a timeout re-run). */
   readonly files: "all" | number;
   readonly ms: number;
   readonly at: number;
+  /** Since round 58: HEAD's commit when it ran. */
+  readonly commit?: string;
+  /** Since round 58: the run passed (a run whose files only timed out is false, with `timeouts`). */
+  readonly ok?: boolean;
+  /** Since round 58: how many files failed by a timeout alone (re-run in a row of their own). */
+  readonly timeouts?: number;
+  /** Since round 58: the timeout re-run's row. */
+  readonly rerun?: true;
 }
 
 /** The step runs file beside the test lock (every worktree's), or undefined outside git. */
@@ -307,10 +321,11 @@ const STEP_DEFAULT_MS: Record<string, number> = { test: 20 * 60_000, logs: 12 * 
 /**
  * A suite step's expected run time (ms): the median of its last five runs of the same shape (whole, or by named files:
  * StepRun.files) in the step runs file; else the lock history's run time of the step's key from before round 56
- * (`premerge:vitest`, `premerge:vitest logs`, named files `premerge:vitest files`); else STEP_DEFAULT_MS.
+ * (`premerge:vitest`, `premerge:vitest logs`, named files `premerge:vitest files`); else STEP_DEFAULT_MS. A run that failed for
+ * another reason than timeouts (a crash: a short run) is left out (round 58, StepRun.ok).
  */
 export function stepExpectedMs(step: string, named: boolean, runs: readonly StepRun[], history: readonly Past[]): number {
-  const same = runs.filter((r) => r.step === step && (r.files === "all") === !named).slice(-5).map((r) => r.ms).sort((a, b) => a - b);
+  const same = runs.filter((r) => r.step === step && (r.files === "all") === !named && (r.ok !== false || (r.timeouts ?? 0) > 0)).slice(-5).map((r) => r.ms).sort((a, b) => a - b);
   if (same.length) return same[Math.floor((same.length - 1) / 2)] as number;
   return recordedMs(history, named ? "premerge:vitest files" : (OLD_KEY[step] ?? `premerge:${step}`)) ?? STEP_DEFAULT_MS[step] ?? 10 * 60_000;
 }
@@ -339,7 +354,9 @@ async function runStep(plan: Exclude<StepPlan, { done: Outcome }>, ctx: StepCont
   } else {
     const out = join(scratch, `${step.name}.json`);
     ok = (await run(locked([...step.command, ...reporters(), "--reporter=json", `--outputFile.json=${out}`, ...named]))) === 0;
-    recordStepRun({ step: step.name, files: named.length ? named.length : "all", ms: performance.now() - start, at: Date.now() });
+    const row: StepRun = { step: step.name, files: named.length ? named.length : "all", ms: performance.now() - start, at: Date.now(), commit: headCommit(), ok };
+    const timedOut = !ok && existsSync(out) ? timeoutOnlyFiles(JSON.parse(readFileSync(out, "utf8")) as VitestReport) : null;
+    recordStepRun(timedOut ? { ...row, timeouts: timedOut.length } : row);
     if (existsSync(out)) {
       const report = JSON.parse(readFileSync(out, "utf8")) as VitestReport;
       process.stdout.write(`\npremerge: ${step.name}: ${slowest(report, ROOT)}\n`);
@@ -347,7 +364,7 @@ async function runStep(plan: Exclude<StepPlan, { done: Outcome }>, ctx: StepCont
       if (over) process.stdout.write(`premerge: ${step.name}: ${over}\n`);
     }
     if (!ok && existsSync(out)) {
-      const files = timeoutOnlyFiles(JSON.parse(readFileSync(out, "utf8")) as VitestReport);
+      const files = timedOut;
       if (files) {
         const names = files.map((f) => relative(ROOT, f));
         const stop = pastBudget(ctx.budget, stepExpectedMs(step.name, true, readStepRuns(stepRunsFile()), lockHistory()), "the timeout re-run", performance.now());
@@ -359,7 +376,7 @@ async function runStep(plan: Exclude<StepPlan, { done: Outcome }>, ctx: StepCont
           process.stdout.write(`\npremerge: ${step.name}: only timeouts failed (${names.join(", ")}); re-running those files alone with a 300 s timeout (the same hold of the test lock)\n`);
           const rerun = performance.now();
           ok = (await run(locked(["npx", "vitest", "run", ...(step.vitest.config ? ["--config", step.vitest.config] : []), ...reporters(), "--testTimeout=300000", ...names]))) === 0;
-          recordStepRun({ step: step.name, files: names.length, ms: performance.now() - rerun, at: Date.now() });
+          recordStepRun({ step: step.name, files: names.length, ms: performance.now() - rerun, at: Date.now(), commit: headCommit(), ok, rerun: true });
           const s = ((performance.now() - rerun) / 1000).toFixed(0);
           note = [note, ok ? `timeouts under load, passed on re-run (${s} s): ${names.join(", ")}` : `timed out, and failed again alone: ${names.join(", ")}`].filter(Boolean).join("; ");
         }
@@ -374,6 +391,12 @@ async function runStep(plan: Exclude<StepPlan, { done: Outcome }>, ctx: StepCont
     if (files) recordFilePasses(testFilePassesFile(), files.todo.map((k) => ({ file: k.file, key: k.key, at: Date.now(), worktree: basename(ROOT) })));
   }
   return { step: step.name, ok, seconds, note, ...(partial ? { partial } : {}) };
+}
+
+/** HEAD's commit (a StepRun's), or undefined outside git. */
+function headCommit(): string | undefined {
+  const r = spawnSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" });
+  return r.status === 0 ? r.stdout.trim() : undefined;
 }
 
 function recordStepRun(r: StepRun): void {

@@ -108,7 +108,9 @@ of about 3 min early on to 11 min on 12-01 and 18.6 min on 12-06, the logs suite
 while the files were only split when one timed out.
 
 - **`node scripts/test-times.ts`** prints each suite's median whole premerge run per day (the lock history's
-  `premerge:vitest` / `premerge:vitest logs` rows before round 56, premerge's step runs since), the slowest files and
+  `premerge:vitest` / `premerge:vitest logs` rows before round 56, premerge's step runs since: efsim-premerge-steps.jsonl,
+  one row per vitest run premerge started, since round 58 with its commit, whether it passed and how many files only
+  timed out, so a crashed run and a timeout re-run's row are no suite time), the slowest files and
   single tests from premerge's own runs (efsim-test-times.jsonl beside the lock: scripts/vitest-progress.ts writes a
   run's times there when `EFSIM_TEST_TIMES` names it, as premerge does; a hold-out log's test only as the shards' sum),
   and the last review (docs/test-times.json) against the median of each suite's last five whole runs. When a suite grew

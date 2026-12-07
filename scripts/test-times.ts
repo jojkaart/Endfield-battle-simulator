@@ -3,7 +3,9 @@
 // in a week, while the files were only split when one timed out). It prints, per suite (test: `npm test`, logs: `npm
 // run test:logs`):
 //   - the median whole run per day: premerge's whole-suite runs, from the test lock's history before round 56
-//     (`premerge:vitest`, `premerge:vitest logs`) and premerge's own step runs since (efsim-premerge-steps.jsonl);
+//     (`premerge:vitest`, `premerge:vitest logs`) and premerge's own step runs since (efsim-premerge-steps.jsonl: one
+//     row per vitest run premerge started, since round 58 with its commit, whether it passed and its timeouts; a run
+//     that failed for another reason is left out, premerge.ts StepRun);
 //   - the slowest files and single tests, each file's latest time in a premerge run (efsim-test-times.jsonl beside the
 //     lock: scripts/vitest-progress.ts writes a run's file and test times there when EFSIM_TEST_TIMES names the run,
 //     as premerge does). A hold-out log's test is never named: the pending shards' hold-out tests are one line, their
@@ -48,14 +50,25 @@ export interface SuiteRun {
 /** The lock history's keys of premerge's whole-suite runs before round 56 (each suite took the lock on its own). */
 const HISTORY_KEYS: Readonly<Record<string, Suite>> = { "premerge:vitest": "test", "premerge:vitest logs": "logs" };
 
-/** The whole-suite runs of the lock history's rows (those with a time) and of premerge's step runs (files "all"). */
-export function suiteRuns(history: readonly { readonly key: string; readonly ms: number; readonly at?: number }[], steps: readonly { readonly step: string; readonly files: "all" | number; readonly ms: number; readonly at: number }[]): SuiteRun[] {
+/**
+ * The whole-suite runs of the lock history's rows before round 56 (those with a time) and of premerge's step runs
+ * (files "all"). Since round 58 a step row says whether it passed (premerge.ts StepRun: the round-57-test-time report
+ * point 4): a run that failed for something other than timeouts (a crash, a failing test that ends a file early) isn't
+ * a suite's time and is left out, and a timeout re-run's row is never a whole run; the rows before that carry no `ok`
+ * and count as they are. The lock history's premerge rows since round 56 (`premerge:suites …`, both suites in one
+ * duration) are never read: the queue's record, not a suite's.
+ */
+export function suiteRuns(history: readonly { readonly key: string; readonly ms: number; readonly at?: number }[], steps: readonly { readonly step: string; readonly files: "all" | number; readonly ms: number; readonly at: number; readonly ok?: boolean; readonly timeouts?: number; readonly rerun?: true }[]): SuiteRun[] {
   const out: SuiteRun[] = [];
   for (const h of history) {
     const suite = HISTORY_KEYS[h.key];
     if (suite && h.at !== undefined) out.push({ suite, ms: h.ms, at: h.at });
   }
-  for (const s of steps) if (s.files === "all" && (s.step === "test" || s.step === "logs")) out.push({ suite: s.step, ms: s.ms, at: s.at });
+  for (const s of steps) {
+    if (s.files !== "all" || s.rerun || (s.step !== "test" && s.step !== "logs")) continue;
+    if (s.ok === false && !s.timeouts) continue;
+    out.push({ suite: s.step, ms: s.ms, at: s.at });
+  }
   return out.sort((a, b) => a.at - b.at);
 }
 
