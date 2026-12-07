@@ -338,6 +338,8 @@ read a changed example by path, test-inputs.ts `--related`'s "by path"
 group: tests/team-order, tests/repair)
 before premerge; an example that stops
 playing: `npm run -s efsim -- repair examples/<file> --write`
+(`simulate` and `repair` read `<ref>:examples/<file>`, its builds at
+that commit, under scratch/at-files/: an example's earlier version)
 (`--against <ref>`: each moved step at its start at <ref> first,
 through scripts/probes/timing/step-starts.ts and at-commit; `simulate`
 and `repair` take `--assume`; an engine order rule that breaks an
@@ -358,15 +360,21 @@ engine change's team numbers: `node scripts/team-ab.ts --base <ref>`
 `--variant <id>=<r>[,…]` instead: a reading's team numbers on one tree;
 an example that stops playing is a row, not a failure) (an
 identity check first: the 32-seed runs only when a team's own fight
-changed, as a short slot when one or two teams changed; it prints the
-table; `npm run measure -- --with-smoke --with-team-ab <ref>` runs smoke
+changed, identity and seeds in one short ticket for the default teams;
+it prints the table, with each start's paired change ± se and the
+objective across starts, `efsim rules --compare`'s words, from `rules
+--per-seed`; `npm run measure -- --with-smoke --with-team-ab <ref>` runs smoke
 and team-ab after the measure inside its one lock ticket at its pinned
 code (`--with-team-ab-variant <id>=<r>`, repeatable: team-ab --variant
 in the same ticket; `npm run smoke -- --at <ref>` alone), and `with-lock --status`
-names a ticket another of the worktree's makes redundant). team-ab
-compares trees, never readings: a reading's team cost is `efsim rules
-<team>.rules.json --assume <id>=<r>` over its 32 seeds (until team-ab
-takes `--variant`). team-ab's default teams are every examples/ team
+names a ticket another of the worktree's makes redundant). Rules lists
+against each other on one tree: `efsim rules <scenario> <a.rules.json>
+<b.rules.json>…` (or a folder; `--priorities`: one list under each
+combo priority order): 32 common seeds from 1001 and both starts in
+one batch, the paired change ± se against the first list by start and
+on the objective; the fight a list plays is engine `rulesFight` (300 s,
+no rotation), never an example's 60 s; `rules --format` (and the
+searches' `--out`) writes a list in the examples' form. team-ab's default teams are every examples/ team
 with a rules file (four: Estella, Ink Melt, Typhoeus-Kay,
 Typhoeus-Perlica; a `--team` that leaves out one whose kits changed says
 so). A
@@ -403,7 +411,9 @@ single test of tens of seconds goes
 to `tests/slow/` (one file alone: `npx vitest run --config
 vitest.logs.config.ts tests/slow/<file>`; round 56: replay-only-cases,
 replayrecord-cases, several-targets-cases, arcane-window-cases). Shared test builders live in `tests/helpers/` (synthetic
-kits and logs, buff history; `evalContextFor(data, build, {skill,
+kits and logs, buff history; a rules list of a fixed shape:
+rule-lists.ts fixedRules, never an example's list, which the searches
+keep improving; `evalContextFor(data, build, {skill,
 situation})`: a build's EvalContext; a test's development fixture by its
 short id: tests/helpers/fixtures.ts devFixture; a kit test plays a
 rotation through tests/helpers/rotation.ts playRotation: the step that
@@ -1193,7 +1203,8 @@ complex to verify"):
   <command>` (it reads the tree when its turn comes: `--at
   HEAD|worktree|<ref> [--patch f]` runs the command in an at-commit copy
   made at queue time, removed after; relative paths in the command are
-  the copy's; `--history [hours]`: what the queue's waits were spent
+  the copy's: a git-ignored file it names (a scratch/ script) is copied
+  in at queue time, one the commit lacks refused before the queue; `--history [hours]`: what the queue's waits were spent
   behind; `--by-kind`: by waiter kind and the kind running meanwhile;
   `--kind single` for a single-threaded job: up to three run
   side by side; `--workers <n>` for a job of n threads, n of those
