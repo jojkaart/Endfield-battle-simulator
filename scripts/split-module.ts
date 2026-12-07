@@ -356,7 +356,7 @@ export function rewriteImporter(importerPath: string, text: string, sourcePath: 
 /** Prose citations "<source>.ts <name>" (the name in backticks too) of a moved name, rewritten to its new file. */
 export function rewriteCitations(text: string, sourceFile: string, home: ReadonlyMap<string, string>, repoPaths?: ReadonlyMap<string, string>): string {
   const esc = sourceFile.replace(/[.]/g, "\\.");
-  // A citation with folders before the file (`planning/search.ts STATE_KEY`) names as many of the new file's
+  // A citation with folders before the file (`planning/search.ts` and the key rule it cited) names as many of the new file's
   // (`timeline/statekey.ts`), from `repoPaths` (new file → repository path), round 58.
   return text.replace(new RegExp(`((?:[\\w.-]+/)*)\\b${esc} (\`?)([A-Za-z_$][\\w$]*)`, "g"), (whole, dirs: string, tick: string, name: string) => {
     const g = home.get(name);
