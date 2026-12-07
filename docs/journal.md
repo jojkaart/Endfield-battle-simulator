@@ -4,9 +4,35 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 322 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 323 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-07: Friction round 58, agent A: the lock, bench and the test-time tools
+
+Goal: the round-57 speed and test-time agents lost about 90 and 40 minutes of queue to locked jobs that read the
+tree when their turn came; the rest of agent A's points were the test-time tools (bench, premerge's records, the
+replay memo's trace). Base 37962eb, tooling only: no verdict moves.
+
+Done:
+- `with-lock --at <ref>|worktree [--patch f]… [--keep]`: an at-commit copy made at queue time (at-commit.ts
+  `pinCopy`, a directory of its own per job, removed after, a signal included), the command run there; a plain
+  with-lock command says at queue time, when a wait is expected, that it reads the tree at its turn. bench takes
+  `--at` / `--patch` per command, `--lock` (one exclusive ticket after its copies), `--keep-output <dir>`, a stderr
+  line per run and `EFSIM-DONE bench pass|fail|killed` (done-line.ts).
+- rule-runs.ts `--base <ref>` (both sides, digests side by side); measure `--with-identity <ref>` and
+  `--with-rule-runs <ref>` in measure's ticket (a note to agent B: measure.ts's --with-* options only).
+- profile.ts keeps base profiles by the base's tree and the command (`--fresh`, `--base-from`).
+- premerge's step rows carry the commit, the verdict, the timeouts and a re-run mark; test-times reads the trend
+  from them (a crashed run left out). A hold expected in two minutes or less queues as a short job, named files
+  estimated from their own latest times.
+- vitest-progress names a file's slowest test past 40 s; `EFSIM_REPLAY_LOG` (replaymemo.ts) and `test-times
+  --replays` count the replays per test file and fixture, hold-outs summed; BuffReplay's doc comment says a replay
+  belongs to its fixture object.
+
+Decisions: a pinned copy gets its own directory rather than scratch/at/<hash>, so removing it never pulls smoke's or
+another ticket's copy from under it. rule-runs imports at-commit by namespace: it runs in an older base's copy too.
+premerge's `--slowest` was already test-times' slowest tests (round 57): not built again.
 
 ## 2026-12-07: Round 57 agent D: the test suites' time
 
@@ -377,41 +403,3 @@ Liino, Kay). Typhoeus's three shut presses left, Arcane's bias spread, then Liin
 
 **Problems:** the test lock's queue (three agents' measures). The brief's "refused burst" came from the view's
 by-source refusal line; the new refusal reason closes that gap.
-
-## 2026-12-06: Round 54 agent A: tools and the paperwork
-
-Goal: agent A's points of friction round 54 (tools and the paperwork), beside agent B (views and records), on
-56740d8. Only changes that preserve behaviour.
-
-Done, one commit each:
-- measure: folderRecords decides a folder's code record as a pure function; summary.txt is written before it, a
-  failing record write is one line, and the in-lock catch prints the error's first frames (ea8e892). The EISDIR in
-  codeKey itself was round 53's f2e6e7a; these were its leftovers (round-53-laevatain point 2, round-53-stage point
-  2, round-53-combo-windows point 2, round-52-tools point 3).
-- `measure --with-team-ab-variant <id>=<r>` runs team-ab --variant in the measure's one ticket (2a0f697).
-- measure's "Hidden holds placed again" counts the dropped bounds inside a Stagger (HoldsSig.stills, 8b736f4). A
-  describing worker field: the blob updated, no format bump. identity `--worker` then said "entry: DIFFER" for the
-  new field alone; it now says such a field apart (97163bc).
-- team-ab `--identity-only`, and the rules header's `; assuming …` suffix stripped before comparing: that suffix was
-  the whole of round 53's "differs" for a team the reading couldn't touch (39685d3).
-- lint:changed typechecks the changed files and their direct importers (4667916); `smoke --examples` plays every
-  example outside the lock, and lint:changed runs it for a kit change (9b2ff27).
-- The bash guard lets a grep or rg of source files name the hold-out folder in its pattern (ada0ebe).
-- The kit assumptions' index in docs/design/assumptions.md's head, held to the kits by a test (681bc32). Not an end
-  section: assumptionNotes holds every `## ` heading to an engine id (my report's point 1).
-- tests/helpers/fixtures.ts devFixture, adopted in 30 test files (b93cf80); the census's unfetched globs (7fc832d);
-  `friction.ts size --split … --paperwork` (d23da99).
-
-Carried: the round-53-stage point 1 (a totals-only variant) after reading the worker: a worker loads a tree by path,
-so a job could replay at the plain tree and total at the variant's, but the safety check, a job kind, two module
-instances' types and measure's routing are a round (the new backlog's point 2). The round-53-laevatain points 1 and
-3 move the replay: the accuracy list.
-
-Paperwork: the new backlog docs/friction/2026-12-06-backlog-after-round-54.md (two points), the outcomes, the reports
-in docs/friction-done/ with docs/friction-done/2026-12-06-round-54.md, the roadmap's friction line.
-
-Checks: every touched test file; identity `--worker` at 56740d8 the same but for the new field. Under load 8–10,
-tests/several-targets.test.ts and tests/replay-only.test.ts timed out at 60 s twice and passed with a 300 s timeout
-(my report's point 2). The final snapshots:update and premerge: see the round's hand-back.
-
-Problems: docs/friction/2026-12-06-round-54-tools.md.
