@@ -47,11 +47,11 @@ describe("the suites' time", () => {
   it("leaves out a whole run that failed for another reason than timeouts, and a timeout re-run's row", () => {
     const at = T0 + 3 * DAY;
     const rows = suiteRuns([], [
-      { step: "test", files: "all", ms: min(15), at, commit: "c", ok: true },
-      { step: "test", files: "all", ms: min(2), at: at + 1, commit: "c", ok: false },
-      { step: "test", files: "all", ms: min(16), at: at + 2, commit: "c", ok: false, timeouts: 2 },
-      { step: "test", files: 2, ms: min(3), at: at + 3, commit: "c", ok: true, rerun: true },
-      { step: "logs", files: 4, ms: min(1), at: at + 4, commit: "c", ok: true },
+      { step: "test", files: "all", ms: min(15), at, ok: true },
+      { step: "test", files: "all", ms: min(2), at: at + 1, ok: false },
+      { step: "test", files: "all", ms: min(16), at: at + 2, ok: false, timeouts: 2 },
+      { step: "test", files: 2, ms: min(3), at: at + 3, ok: true, rerun: true },
+      { step: "logs", files: 4, ms: min(1), at: at + 4, ok: true },
     ] as Parameters<typeof suiteRuns>[1]);
     expect(rows.map((r) => r.ms / 60_000)).toEqual([15, 16]);
   });

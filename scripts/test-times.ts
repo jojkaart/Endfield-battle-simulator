@@ -18,6 +18,13 @@
 //
 // Usage: node scripts/test-times.ts [--days n] [--top n]   the table (14 days, the 15 slowest files and tests a suite)
 //        node scripts/test-times.ts --flag                 the flag line alone (nothing when no suite grew)
+//        node scripts/test-times.ts --replays <file> [--top n]   where a run's replays went (round 58, the
+//                                                          round-57-test-time report point 2): the lines a run under
+//                                                          EFSIM_REPLAY_LOG=<file> wrote (packages/logs replaymemo.ts),
+//                                                          per test file its calls, the replays made, the repeats (made
+//                                                          again in the same worker: the memo off, evicted or not
+//                                                          memoizable) and their seconds; then the fixtures by seconds,
+//                                                          the hold-outs one summed line, never an id
 //        node scripts/test-times.ts --reviewed [--minutes test=<m>,logs=<m>] [--note <text>]   a review done: today's
 //                                                          date and each suite's current median (or the minutes
 //                                                          given: a review that cut the suites, its runs after the
@@ -214,6 +221,79 @@ export function allRuns(): SuiteRun[] {
   return suiteRuns(lines(join(dir, "efsim-tests.lock.history.jsonl")), lines(join(dir, "efsim-premerge-steps.jsonl")));
 }
 
+/** One EFSIM_REPLAY_LOG line (packages/logs replaymemo.ts ReplayLogLine; the fields read here). */
+export interface ReplayCall {
+  readonly pid: number;
+  readonly file: string;
+  readonly kind: string;
+  readonly fixture: string;
+  readonly parts: string;
+  readonly outcome: "hit" | "miss" | "off";
+  readonly ms: number;
+}
+
+/**
+ * `--replays`' report: per test file (by the seconds of the replays it made) its calls, made (a miss or the memo off),
+ * memo hits, repeats (a made call whose kind, fixture and readings that worker had made before) and seconds; then the
+ * fixtures by seconds. A fixture in `holdouts` (or logged as "holdout") is never named: the hold-outs are one line, a sum.
+ */
+export function replaysReport(calls: readonly ReplayCall[], holdouts: ReadonlySet<string>, top = 25): string {
+  const byFile = new Map<string, { calls: number; made: number; hits: number; repeats: number; repeatMs: number; ms: number }>();
+  const byFixture = new Map<string, { made: number; ms: number }>();
+  const seen = new Set<string>();
+  let totalMs = 0;
+  let repeatMs = 0;
+  for (const c of calls) {
+    const fixture = c.fixture === "holdout" || holdouts.has(c.fixture) ? "(the hold-out logs, summed)" : c.fixture;
+    const f = byFile.get(c.file || "(outside a test)") ?? { calls: 0, made: 0, hits: 0, repeats: 0, repeatMs: 0, ms: 0 };
+    byFile.set(c.file || "(outside a test)", f);
+    f.calls++;
+    if (c.outcome === "hit") {
+      f.hits++;
+      continue;
+    }
+    f.made++;
+    f.ms += c.ms;
+    totalMs += c.ms;
+    const key = `${c.pid}\0${c.kind}\0${c.fixture}\0${c.parts}`;
+    if (seen.has(key)) {
+      f.repeats++;
+      f.repeatMs += c.ms;
+      repeatMs += c.ms;
+    } else seen.add(key);
+    const x = byFixture.get(fixture) ?? { made: 0, ms: 0 };
+    byFixture.set(fixture, x);
+    x.made++;
+    x.ms += c.ms;
+  }
+  const s = (ms: number) => `${(ms / 1000).toFixed(1).padStart(7)} s`;
+  const files = [...byFile].sort((a, b) => b[1].ms - a[1].ms);
+  const fixtures = [...byFixture].sort((a, b) => b[1].ms - a[1].ms);
+  return [
+    `replays: ${calls.length} call(s), ${calls.filter((c) => c.outcome !== "hit").length} made in ${(totalMs / 1000).toFixed(1)} s, ${calls.filter((c) => c.outcome === "hit").length} memo hit(s); repeats (made again in the same worker) ${(repeatMs / 1000).toFixed(1)} s`,
+    "per test file (seconds made; calls, made, hits, repeats and their seconds):",
+    ...files.slice(0, top).map(([name, f]) => `  ${s(f.ms)}  ${name}: ${f.calls} call(s), ${f.made} made, ${f.hits} hit(s), ${f.repeats} repeat(s)${f.repeats ? ` (${(f.repeatMs / 1000).toFixed(1)} s)` : ""}`),
+    ...(files.length > top ? [`  … ${files.length - top} more file(s) (--top)`] : []),
+    "per fixture (seconds made):",
+    ...fixtures.slice(0, top).map(([name, x]) => `  ${s(x.ms)}  ${name}: ${x.made} made`),
+    ...(fixtures.length > top ? [`  … ${fixtures.length - top} more fixture(s)`] : []),
+  ].join("\n");
+}
+
+export function readReplayCalls(file: string): ReplayCall[] {
+  if (!existsSync(file)) throw new Error(`test-times --replays: no ${file} (run the tests with EFSIM_REPLAY_LOG=<an absolute path>)`);
+  return readFileSync(file, "utf8")
+    .split("\n")
+    .filter(Boolean)
+    .flatMap((l) => {
+      try {
+        return [JSON.parse(l) as ReplayCall];
+      } catch {
+        return [];
+      }
+    });
+}
+
 /** premerge's flag line, or "" (never throws: only a hint). */
 export function premergeFlag(): string {
   try {
@@ -223,13 +303,22 @@ export function premergeFlag(): string {
   }
 }
 
-function main(argv: readonly string[]): number {
+async function main(argv: readonly string[]): Promise<number> {
   const arg = (name: string, d: number) => {
     const i = argv.indexOf(name);
     const v = i >= 0 ? Number(argv[i + 1]) : d;
     if (!(v > 0)) throw new Error(`${name} takes a positive number`);
     return v;
   };
+  const replays = argv.indexOf("--replays");
+  if (replays >= 0) {
+    const file = argv[replays + 1];
+    if (!file) throw new Error("--replays takes the EFSIM_REPLAY_LOG file");
+    // The split read by code, never by eye: a hold-out's id is summed, even one a copied fixture logged by its id.
+    const { readLogSplit } = await import("@efsim/logs");
+    process.stdout.write(replaysReport(readReplayCalls(file), readLogSplit().holdout, arg("--top", 25)) + "\n");
+    return 0;
+  }
   const runs = allRuns();
   const review = readReview();
   if (argv.includes("--flag")) {
@@ -261,5 +350,5 @@ function main(argv: readonly string[]): number {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
-  process.exitCode = main(process.argv.slice(2));
+  void main(process.argv.slice(2)).then((c) => (process.exitCode = c));
 }

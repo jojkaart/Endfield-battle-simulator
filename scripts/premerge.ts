@@ -420,10 +420,10 @@ async function runStep(plan: Exclude<StepPlan, { done: Outcome }>, ctx: StepCont
   return { step: step.name, ok, seconds, note, ...(partial ? { partial } : {}) };
 }
 
-/** HEAD's commit (a StepRun's), or undefined outside git. */
-function headCommit(): string | undefined {
+/** HEAD's commit (a StepRun's), or "" outside git. */
+function headCommit(): string {
   const r = spawnSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" });
-  return r.status === 0 ? r.stdout.trim() : undefined;
+  return r.status === 0 ? r.stdout.trim() : "";
 }
 
 function recordStepRun(r: StepRun): void {

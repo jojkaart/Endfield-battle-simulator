@@ -20,9 +20,16 @@
 // kept and checks it at each hit, at its eviction and at each test file's end (a test run under it throws naming the
 // call whose answer changed; state a closure holds is out of its reach); round 57 ran both suites so. A fixture is
 // deep-frozen instead: a test changing one throws at once.
+//
+// EFSIM_REPLAY_LOG=<file> (round 58, the round-57-test-time report point 2: where the suites' replays go was found
+// by a temporary edit of logcheck.ts, which broke two source-scan tests meanwhile) appends a JSON line per call that
+// passes through `memoized`, the memo on or off: {at, pid, file (the test file running, from vitest's worker state),
+// kind, fixture (its id; a hold-out's as "holdout", never its id), parts (a hash of the readings), outcome hit | miss |
+// off (made with the memo off or not memoizable), ms}. `node scripts/test-times.ts --replays <file>` reads it: per
+// test file its calls, the replays made, the repeats (made again in the same worker) and their seconds.
 import { createHash } from "node:crypto";
-import { statSync } from "node:fs";
-import { resolve } from "node:path";
+import { appendFileSync, statSync } from "node:fs";
+import { relative, resolve } from "node:path";
 import type { GameData } from "@efsim/engine/core";
 import type { LogFixture } from "./zmdlogs.ts";
 
@@ -72,7 +79,55 @@ const idOf = (o: object): number => {
  * memoized (made each time): the memo off, unfrozen game data, or a ref the memo didn't make.
  */
 export function memoized<T extends object>(kind: string, game: GameData, fx: LogFixture, parts: readonly unknown[], refs: readonly object[], make: () => T): T {
-  if (!enabled || !Object.isFrozen(game) || !refs.every((r) => madeHere.has(r))) return make();
+  const log = process.env["EFSIM_REPLAY_LOG"];
+  if (log) return logged(log, kind, fx, parts, refs, () => memoizedCall(kind, game, fx, parts, refs, make));
+  return memoizedCall(kind, game, fx, parts, refs, make).value;
+}
+
+/** One line of EFSIM_REPLAY_LOG (round 58): a call through `memoized`. */
+export interface ReplayLogLine {
+  readonly at: number;
+  readonly pid: number;
+  /** The test file running (repository-relative), or "" outside a test. */
+  readonly file: string;
+  readonly kind: string;
+  /** The fixture's id, a hold-out's as "holdout". */
+  readonly fixture: string;
+  /** A hash of the call's readings and placement (8 hex digits): equal calls have equal parts. */
+  readonly parts: string;
+  readonly outcome: "hit" | "miss" | "off";
+  readonly ms: number;
+}
+
+/** The test file vitest is running in this worker (its worker state's filepath), repository-relative; "" outside one. */
+function testFile(): string {
+  const state = (globalThis as { __vitest_worker__?: { filepath?: string } }).__vitest_worker__;
+  return state?.filepath ? relative(process.cwd(), state.filepath) : "";
+}
+
+function logged<T>(log: string, kind: string, fx: LogFixture, parts: readonly unknown[], refs: readonly object[], call: () => { readonly value: T; readonly outcome: ReplayLogLine["outcome"] }): T {
+  const t0 = performance.now();
+  const { value, outcome } = call();
+  const line: ReplayLogLine = {
+    at: Date.now(),
+    pid: process.pid,
+    file: testFile(),
+    kind,
+    fixture: heldOut.has(fx) ? "holdout" : String(fx.id),
+    parts: createHash("sha1").update(JSON.stringify(parts) + refs.map((r) => `#${idOf(r)}`).join("")).digest("hex").slice(0, 8),
+    outcome,
+    ms: Math.round(performance.now() - t0),
+  };
+  try {
+    appendFileSync(log, JSON.stringify(line) + "\n");
+  } catch {
+    // only a trace
+  }
+  return value;
+}
+
+function memoizedCall<T extends object>(kind: string, game: GameData, fx: LogFixture, parts: readonly unknown[], refs: readonly object[], make: () => T): { readonly value: T; readonly outcome: ReplayLogLine["outcome"] } {
+  if (!enabled || !Object.isFrozen(game) || !refs.every((r) => madeHere.has(r))) return { value: make(), outcome: "off" };
   const partsKey = JSON.stringify(parts) + refs.map((r) => `#${idOf(r)}`).join("");
   // A frozen fixture (memoizedFixture's) can't have changed: its identity is its content.
   const content = Object.isFrozen(fx) ? "frozen" : createHash("sha1").update(JSON.stringify(fx)).digest("hex");
@@ -84,7 +139,7 @@ export function memoized<T extends object>(kind: string, game: GameData, fx: Log
     kept.delete(key);
     kept.set(key, found);
     if (found.print !== undefined) checkUnchanged(found);
-    return found.value as T;
+    return { value: found.value as T, outcome: "hit" };
   }
   misses++;
   const value = make();
@@ -95,7 +150,7 @@ export function memoized<T extends object>(kind: string, game: GameData, fx: Log
     if (gone.print !== undefined) checkUnchanged(gone);
     kept.delete(oldest);
   }
-  return value;
+  return { value, outcome: "miss" };
 }
 
 const fixtures = new Map<string, LogFixture>();
@@ -112,7 +167,12 @@ const FIXTURES_KEPT = 128;
  * later tests read.
  */
 export function memoizedFixture(file: string, read: () => LogFixture): LogFixture {
-  if (!enabled) return read();
+  if (!enabled) {
+    // Marked all the same: EFSIM_REPLAY_LOG never names a hold-out, the memo off too.
+    const fx = read();
+    if (isHoldoutFile(file)) heldOut.add(fx);
+    return fx;
+  }
   let key: string;
   try {
     const s = statSync(file);
@@ -127,11 +187,14 @@ export function memoizedFixture(file: string, read: () => LogFixture): LogFixtur
     return found;
   }
   const fx = deepFreeze(read());
-  if (/[\\/]fixtures[\\/]holdout[\\/]/.test(resolve(file))) heldOut.add(fx);
+  if (isHoldoutFile(file)) heldOut.add(fx);
   fixtures.set(key, fx);
   while (fixtures.size > FIXTURES_KEPT) fixtures.delete(fixtures.keys().next().value as string);
   return fx;
 }
+
+/** A fixture file under fixtures/holdout/ (the logs suite's pending shards read them): never named. */
+const isHoldoutFile = (file: string) => /[\\/]fixtures[\\/]holdout[\\/]/.test(resolve(file));
 
 function deepFreeze<T>(value: T): T {
   const stack: unknown[] = [value];
