@@ -588,6 +588,28 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    refreshed every chain; 11 of the 24 with a next press had it 0.6–2.9 s after the window's end (the player a
    moment late). No kit change. **Still possible:** a stance or Cosmovoice end the replay keeps longer (9d9b: the
    log's ATK buff from 69.93 s, the replay's Vocalist Stance none); not judged further.
+   **Round 59 (agent B): Liino's Cosmovoice windows are likely no icon.** scripts/probes/timing/window-openers.ts
+   splits a window's openings by kind (trigger, her stance, the event and who made it); each holds the icon to the
+   next opening, the first press or the end (a segment), and a segment is "passed over" when another operator's
+   newer icon was pressed while it was up, which the oldest-first key (test 126) can't do with her icon there. Over
+   her 36 development logs: Vocalist 153 segments, 90 pressed, 5 passed over (20 ran out inside the cooldown);
+   Cosmovoice 58, 1 pressed, 12 passed over (17 presses). The one is d774 21.37 s, the only Cosmovoice combo in the
+   logs (test 27's evidence), whose window opened at 8.90 s in Vocalist and is still open at the press without the
+   17.03 s Cosmovoice refresh. The data agrees: the text names Vocalist alone, and her trial's TriggerComboSkillAction
+   checks the Vocalist tag −438154626, which only normalskill_music_tag applies (Cosmovoice's ultskill_music_tag
+   carries −499637408). By kind in Vocalist, a teammate's reaction and a consumption are both pressed (Electrification
+   forced 31 of 57, consumed 13 of 35, Corrosion 28 of 35, Combustion forced 14 of 15): no other kind stands out.
+   Kit assumption liino-combo-cosmovoice (`opens`, the default, and `vocalist-only`; tests/kit-liino-log.test.ts).
+   `vocalist-only` measured beside 1ce3b19: no verdict, total, bias or shut press moved (development 20 of 1202,
+   hold-outs 10 of 566); presses with an older icon up 228 → 215 (item 9). The teams: the Kay team −1.81% sustained
+   DPS full, −2.46% zero; the Perlica team −2.02%, −2.57% (team-ab --variant), and the Perlica team's example stops
+   playing (its Liino combo at 14.23 s in Cosmovoice; `efsim repair` drops 18 steps). Held back as
+   docs/tried/2026-12-07-liino-combo-vocalist-only.diff: [test 129](in-game-tests.md#test-129) decides, or the lead
+   takes it with the example rebuilt. **The scatter (same probe):** Gilberta's Combustion-opened segments 14, 1
+   pressed, 0 passed over (4 in the cooldown, the rest at fights' ends or resets: no evidence); Xaihi's
+   crystal_used_up 25, 21 pressed, 3 passed over; Kay's burst windows 204, 59 pressed, 4 passed over (59 ran out in
+   the cooldown), her Nature infliction 93, 49, 3: each kind is pressed, none a kind the game hides. **Ruled out:**
+   a teammate's reaction or consumption in Vocalist Stance as no icon (pressed alone 28 times: no other icon up).
 7. **Fixed: castData.startCdFrame starts the cooldown** (docs/journal/2026-12-04-19-round-45-time-gates-final-stroke-beside-her-action.md;
    SkillTiming.startCdFrame, resources.ts castCooldowns). Still possible: Lifeng's combo pairs' least slack is now
    0.23 s (8273, inside a stop) and 0.57 s (d4fb): consistent, not decisive; Rossi's combo 2 pairs keep their slacks
@@ -649,10 +671,17 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
      pressed (item 6: her players leave them; under first-in-first-out an unused icon would block the queue, so
      these windows may be ones the game doesn't show). Also Gilberta 4, Xaihi's crystal_used_up 4, Perlica 5 pressed
      later 3–6 world frames after (just past the slow-down bound), Kay's burst windows and a scatter.
+     **Round 59 (agent B), at 33d4865:** 228 presses with an older icon (80 inside one slow-down, 84 opened inside
+     its cooldown, 64 other); the other's icons by operator: Liino 18, Perlica 10, Kay 6, Rossi 6, Gilberta 6,
+     Xaihi 4, then 1–3 each. Liino's 18 are her Cosmovoice windows (item 6): under liino-combo-cosmovoice
+     `vocalist-only` 228 → 215, other 64 → 49, Liino 18 → 1 (2 move to "opened inside its cooldown"). The rest is a
+     scatter: most older icons were pressed 4–50 world frames after the newer press (2ca3, c627, d469, d9e5, fc63),
+     a placement order past the slow-down bound, not one opener kind.
    **Ruled out:** a window kept up past its use (combo-window-press `kept`): no class needs it; a refresh moving the
    place (`--first` reads worse, round 51). **Still possible:** `shut` with the replay's cooldowns ending late by
    about a second where the 47 presses are (round 58: a median 0.93 s, 18 of 55 pressed before the replay's ready
-   frame); Liino's stance windows as no icon.
+   frame); Liino's Cosmovoice windows as no icon (round 59: the likely reading, held back for test 129; her Vocalist
+windows are icons).
 
 The simulation's own gaps (the README's opening shield) were not looked into; the owner's team's examples still
 play (`npm run smoke`).

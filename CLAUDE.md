@@ -611,7 +611,14 @@ window: round 57, 27 of 28 pairs put the older press first or
 together), opened inside its cooldown, or other; a combo-window rule is
 judged on the second class only),
 BuffReplay.windowHistory / windowEvents (packages/logs
-windowhistory.ts: a combo window's whole history) and `gates --openers
+windowhistory.ts: a combo window's whole history), `node
+scripts/probes/timing/window-openers.ts --operator <op> [--state
+<buff,…>]` (a window's openings by kind, each holding the icon to the
+next opening or press: per kind the segments a press ended against
+those another operator's newer icon was pressed through, which the
+oldest-first key can't do with this icon up: a kind never pressed from
+and often passed over is an opener the game may not show; round 59:
+Liino's Cosmovoice windows, 1 of 58 pressed, 12 passed over) and `gates --openers
 [--openers-span s]` (what could have opened a shut press's window, and
 per openCombo trigger the log's side: the logged hits whose key shows
 its event, loggedevents.ts; a watched trigger that fired while its
@@ -931,7 +938,11 @@ shut, its cause in open-problems (round 50 undid round 49's
 max_signs). openCombo `whileBuff` is for a window the data itself ends
 with a buff (Wulfgard's seq2_ready), never ended by a `hit` trigger on
 a skill whose entities' ticks are hits of the same skill (round 49:
-Barrage Array closed the window at 1d91 14.43 s). The game shows each
+Barrage Array closed the window at 1d91 14.43 s). A press in another
+state than its trigger's (Liino's combo in Cosmovoice) may have taken a
+window opened before the state changed: read the window's history before
+calling it evidence for that state (round 59, kit assumption
+liino-combo-cosmovoice). The game shows each
 available combo as an icon and fires them with one shared key in the
 order they became available (the owner, 2026-12-05 and test 126,
 2026-12-06); the order is the engine assumption `combo-queue` (timing.ts
