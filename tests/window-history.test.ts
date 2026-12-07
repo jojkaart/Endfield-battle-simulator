@@ -3,7 +3,7 @@
 // windowhistory.ts windowHistoryOf (BuffReplay.windowHistory), and the run's own context on BuffReplay.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { logBuffReplay, queueContextOf, readLogFixture, windowHistoryOf, windowOpenings, operatorWindows } from "@efsim/logs";
+import { logBuffReplay, openerWords, queueContextOf, readLogFixture, windowHistoryOf, windowOpenings, operatorWindows } from "@efsim/logs";
 import type { WindowEvent } from "@efsim/engine";
 
 const data = loadGameData();
@@ -61,6 +61,18 @@ describe("a replay's window history (3f78, Arcane)", () => {
     expect(first?.refreshes.map((e) => e.frame)).toEqual([40]);
     expect(first?.presses.map((e) => [e.kind, e.frame])).toEqual([["pressed", 64]]);
     expect(windowOpenings(first ? [first] : []).map((o) => `${o.how} ${o.frame} ${o.source}`)).toEqual(["opened 28 cryst infliction", "refreshed 40 natural infliction"]);
+  });
+
+  // Round 60 (the round-59-combo-windows report point 4): each kit opening names the battle event behind it.
+  it("records the battle event that ran each openCombo, on the window and its events", () => {
+    const team = new Set(fx.team.map((b) => b.operator));
+    const opens = (replay.windowHistory ?? []).flatMap((w) => [w.first, ...w.refreshes, ...w.shut]).filter((e) => e.by !== undefined);
+    expect(opens.length).toBeGreaterThan(0);
+    for (const e of opens) expect(team.has(e.event?.operator ?? "")).toBe(true);
+    const [first] = operatorWindows(replay.windowHistory, ARCANE);
+    expect(first?.first.event).toMatchObject({ type: "status", kind: "inflicted", what: "cryst" });
+    expect(openerWords(first?.first ?? {}, (o) => (o === ARCANE ? "Arcane" : "other"), "x")).toMatch(/^inflicted cryst by (Arcane|other)$/);
+    expect(replay.stateAt(29)?.comboWindow[ARCANE]?.event).toEqual(first?.first.event);
   });
 
   it("exposes the run's own context: its kits and own windows are what queueContextOf rebuilds from the data", () => {

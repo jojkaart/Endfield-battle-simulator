@@ -7,8 +7,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { loadGameData } from "@efsim/data";
+import { advance, createContext, init, stateKey, type TimelineState } from "@efsim/engine";
+import { readScenario } from "../packages/cli/src/simulate.ts";
 
 const ROOT = join(import.meta.dirname, "..");
+const data = loadGameData();
+const scenario = readScenario(join(ROOT, "examples/perlica-estella.scenario.json"));
 
 /** The top-level member names of a `{ … }` block starting at `head` in a source text (two-space-indented lines). */
 function members(file: string, head: string, end: RegExp, member: RegExp): string[] {
@@ -31,5 +36,16 @@ describe("timeline/statekey.ts STATE_KEY", () => {
     const missing = fields.filter((f) => !rules.includes(f));
     expect(missing, `TimelineState field(s) ${missing.join(", ")} need a rule in timeline/statekey.ts STATE_KEY: true (all of it counts), a string (why none of it does) or a function (the part that counts)`).toEqual([]);
     expect(rules.filter((r) => !fields.includes(r))).toEqual([]);
+  });
+
+  // Round 60 (the round-59-combo-windows report point 4): a window's opener event is a record, as its `by` is.
+  it("leaves a combo window's records out: its trigger, its opener event, its forced mark", () => {
+    const ctx = createContext(data, scenario);
+    const st = advance(ctx, init(ctx), 30);
+    const window = { from: 10, until: 200, count: 1 };
+    const plain: TimelineState = { ...st, comboWindow: { a: window } };
+    const recorded: TimelineState = { ...st, comboWindow: { a: { ...window, by: "t", event: { type: "status", kind: "inflicted", what: "heat", operator: "x" }, forced: true } } };
+    expect(stateKey(ctx, recorded)).toBe(stateKey(ctx, plain));
+    expect(stateKey(ctx, { ...st, comboWindow: { a: { ...window, count: 2 } } })).not.toBe(stateKey(ctx, plain));
   });
 });

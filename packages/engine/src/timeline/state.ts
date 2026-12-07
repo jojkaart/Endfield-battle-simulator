@@ -564,6 +564,22 @@ export interface ReadySet {
 }
 
 /**
+ * The battle event that ran a window's openCombo (round 60, the round-59-combo-windows report point 4: window-openers.ts
+ * matched the replay's reaction records at the opening's frame, and an infliction or a burst left none): its `type`
+ * (BattleEvent), `kind` (a status event's: reaction, inflicted, burst, consumed, physical, …; a hit's or cast's skill
+ * kind), `what` (a reaction's or physical status's name, an infliction's or burst's element, a hit's or cast's skill,
+ * a buff's id), whose it was (`operator`) and `forced` (a forced reaction or physical status). A record for the views
+ * and probes: nothing in the fight reads it, and the state key leaves it out (statekey.ts comboWindow).
+ */
+export interface WindowOpener {
+  readonly type: BattleEvent["type"];
+  readonly kind?: string;
+  readonly what?: string;
+  readonly operator: string;
+  readonly forced?: true;
+}
+
+/**
  * One event in a combo window's history (TimelineState.windowEvents; round 52, the backlog-after-round-50 point 2: the
  * views diffed window states to guess what happened, and a new state field broke the guess). `kind`:
  *   - `opened`: an openCombo opened it, no window open before (none, run out, its buff ended);
@@ -595,6 +611,8 @@ export interface WindowEvent {
   readonly by?: string;
   /** What the event was (windowSourceOf; opened, refreshed, replaced, shut), where it has an element. */
   readonly source?: EventSource;
+  /** The battle event that ran the openCombo (opened, refreshed, replaced, shut): WindowOpener. */
+  readonly event?: WindowOpener;
   /**
    * The window there was before it, where one was: its start, its end as of this frame (the stops since it opened
    * included) and whether a press ran in it. A window's last end is the next event's `before`, or the fight's last state's.
@@ -718,9 +736,10 @@ export interface TimelineState {
    * `forced`: the log replay opened it for a logged press that found it shut (drivers.ts replayCast; its WindowEvent
    * kind `forced`), never a game event: a record for the views and probes (round 54, the round-53-combo-windows report
    * point 5: kept-triggers.ts told it from a source-less kit window only by what it lacked), which planning's state key
-   * leaves out (a simulation never makes one).
+   * leaves out (a simulation never makes one). `event`: the battle event that ran the openCombo which opened or last
+   * refreshed it (WindowOpener; round 60), a record the state key leaves out too.
    */
-  readonly comboWindow: Readonly<Record<string, { readonly from: number; readonly until: number; readonly count: number; readonly source?: EventSource; readonly consumedSource?: EventSource; readonly whileBuff?: string; readonly by?: string; readonly pressed?: true; readonly forced?: true }>>;
+  readonly comboWindow: Readonly<Record<string, { readonly from: number; readonly until: number; readonly count: number; readonly source?: EventSource; readonly consumedSource?: EventSource; readonly whileBuff?: string; readonly by?: string; readonly event?: WindowOpener; readonly pressed?: true; readonly forced?: true }>>;
   /**
    * Per combo window (windowKey): what the latest event that ran its owner's `openCombo` was, and its frame, whether it
    * opened or refreshed the window or the combo's cooldown kept it shut (not the owner's own combo), kept after the
