@@ -378,7 +378,10 @@ periodically (the owner, 2026-12-07: test time balloons unless it is
 examined and optimized now and then): every fifth round or so, or when
 premerge's median suite time has grown by a quarter since the last
 review, one agent of a round measures where the suites' time goes and
-cuts the shared costs, behaviour-preserving (`node
+cuts the shared costs, behaviour-preserving (its brief names the
+replay's shared entry points, packages/logs logcheck.ts logBuffReplay,
+logcasts.ts placeHits, logs.ts readLogFixture and replaymemo.ts, as
+"may touch with a note": round 57's memo went there; `node
 scripts/test-times.ts`: each suite's median premerge run per day, the
 slowest files and tests from premerge's own runs, and the flag premerge
 prints once five runs after the last review grew a quarter past it; a
