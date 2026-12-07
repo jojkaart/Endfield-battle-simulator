@@ -62,7 +62,9 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   (`versionOf`: its battle's start), simulations with the newest. Every
   packages/logs function taking the data and a fixture starts with
   `fixtureData` (tests/fixture-data.test.ts: it reads source text, so
-  `vitest related` misses it; run it after adding one; a view needing
+  `vitest related` misses it; run it after adding one; a view taking a
+  list hands `data` on to a function that starts with fixtureData, or
+  calls it per fixture; a view needing
   only the log's id takes `id: string`, one needing only names a
   `name(op)` function, eventsview.ts). Adding or retiring a version
   (the owner, 2026-11-30: few versions, the logs refreshed each patch):
@@ -320,7 +322,11 @@ before premerge; an example that stops
 playing: `npm run -s efsim -- repair examples/<file> --write`
 (`--against <ref>`: each moved step at its start at <ref> first,
 through scripts/probes/timing/step-starts.ts and at-commit; `simulate`
-and `repair` take `--assume`) (after a
+and `repair` take `--assume`; an engine order rule that breaks an
+example, a combo behind an older icon: `repair <file> --reorder` moves a
+failing step before an earlier one or a later step before it, scored
+from the shared prefix, where plain repair only delays or drops; `repair
+<file> --priority [--write]` plays every comboPriority order) (after a
 window or cooldown rule, first look for an earlier step that now starts
 sooner: round 47's Perlica combo 25.2 s → 26 s kept the total, where
 `repair` dropped nine steps; a changed engine reading's default moves
@@ -342,10 +348,10 @@ in the same ticket; `npm run smoke -- --at <ref>` alone), and `with-lock --statu
 names a ticket another of the worktree's makes redundant). team-ab
 compares trees, never readings: a reading's team cost is `efsim rules
 <team>.rules.json --assume <id>=<r>` over its 32 seeds (until team-ab
-takes `--variant`). team-ab's default teams are the Estella and
-Typhoeus-Perlica pages; the owner's Typhoeus-Arcane-Liino-Kay team needs
-`--team typhoeus-arcane-liino-kay` (round 55: −4.4% / −7.9% there under
-`combo-queue: queue`, within noise on the default pair). A
+takes `--variant`). team-ab's default teams are every examples/ team
+with a rules file (four: Estella, Ink Melt, Typhoeus-Kay,
+Typhoeus-Perlica; a `--team` that leaves out one whose kits changed says
+so). A
 background test run: add `--reporter=default
 --reporter=./scripts/vitest-progress.ts` (a line per finished file, a FAIL
 line's failed tests and first error lines, and `EFSIM-DONE vitest
@@ -371,7 +377,10 @@ vitest.logs.config.ts tests/slow/<file>`; round 56: replay-only-cases,
 replayrecord-cases, several-targets-cases, arcane-window-cases). Shared test builders live in `tests/helpers/` (synthetic
 kits and logs, buff history; `evalContextFor(data, build, {skill,
 situation})`: a build's EvalContext; a test's development fixture by its
-short id: tests/helpers/fixtures.ts devFixture); after a split, `npm run prune-unused --
+short id: tests/helpers/fixtures.ts devFixture; a kit test plays a
+rotation through tests/helpers/rotation.ts playRotation: the step that
+can't start, and the readings it plays under, an engine rule's refusal,
+not the kit's); after a split, `npm run prune-unused --
 <files>` drops the imports and helpers each half no longer uses. Vitest shows a passing file's `console.*` output only
 with `--silent=false`: a line every run must show goes through
 `process.stdout.write`.
@@ -482,7 +491,10 @@ before measuring a rule change, `node scripts/tried.ts --touching
 scripts/tried.ts new <slug> -- <files>` keeps one (`node scripts/tried.ts
 adopt <diff>` once it is applied: its file, README entry and the
 mentions left) (its `Base:` line;
-`--commits <base>..<ref>`: a committed change, its Base the base; `node
+`--commits <base>..<ref>`: a committed change, its Base the base; a
+held-back change on its own branch, `--commits HEAD..<branch>`; `new
+<slug> --kit-edit '<kit.json> <path> --set <json>'`: a kit edit as the
+diff; `node
 scripts/tried.ts run <diff> [--with <view.diff>] -- <efsim args>` runs a
 view on that base; `new <slug> --set <file>:<CONST>=<v>` and `run --set
 …`: a constant's value as the diff, no edit of the tree), never `git diff >` over
@@ -619,7 +631,9 @@ TimelineState.comboWindow.forced, a mark STATE_KEY leaves out) and used, judged 
 `--kept-from` says when a record module differs from the tree;
 scripts/probes/timing/unused-windows.ts lists the stretches: does
 an operator act as soon as the game lets it? measure's "Time gates"
-line sums it per group; scripts/probes/timing/chain-slack.ts per pair
+line sums it per group, and the development combo presses whose window
+turned shut or open follow it, from the kept gates records;
+scripts/probes/timing/chain-slack.ts per pair
 of skills), `decisions --kind K,…` /
 `--counts` (a MADE line names the replayedSkill rule that chose the
 skill), `decisions --kind ROLL` (the chance draws the log doesn't
@@ -880,7 +894,8 @@ inside the cooldown differs from the engine's combo-window-cooldown
 reading takes openCombo `onCooldown` under a kit assumption of its own
 (TriggerAction.reading), never a branch on the operator in the engine
 (round 53: Typhoeus's typhoeus-combo-kept, in-game test 127); a new kit
-assumption adds its line to docs/design/assumptions.md's kit index
+assumption adds its line to docs/design/assumptions.md's `# Kit
+assumptions` section (its last; assumptionNotes stops there)
 (tests/engine-assumptions.test.ts). A kit
 trigger fix to a window or an event can stop an example from playing:
 `npm run smoke` before premerge, `efsim repair` for the example (round
@@ -1027,7 +1042,8 @@ complex to verify"):
   neither, after a summary-continued session). A kit's structure
   (a trigger's action moved or merged, a member set or deleted): `node
   scripts/kit-edit.ts <kit> <path> --set|--delete|--insert|--move` (a
-  jq-like path, `[id=…]`; only the changed node's lines rewritten, in the
+  jq-like path, `[id=…]`; `[*]` and `[?field=value]` name several nodes,
+  one edit each, printed as a diff; only the changed node's lines rewritten, in the
   file's style).
   `npm test` flags a doc with that damage's shapes (scripts/check-links.ts
   damagedText); `node scripts/bash-guard.ts --check '<cmd>'` says whether
