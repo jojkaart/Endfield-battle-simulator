@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-07: Round 59 agent A: cooldowns that end late](2026-12-07-11-round-59-agent-a-cooldowns-that-end-late.md)
 - [2026-12-07: Round 58 agent C: splitting, smoke's moved logs and the paperwork](2026-12-07-08-round-58-agent-c-splitting-smoke-s-moved-logs-and-the.md)
 - [2026-12-07: Friction round 58, agent B: records, views and the window question](2026-12-07-07-friction-round-58-agent-b-records-views-and-the-window.md)
 - [2026-12-07: Friction round 58, agent A: the lock, bench and the test-time tools](2026-12-07-06-friction-round-58-agent-a-the-lock-bench-and-the-test-time.md)

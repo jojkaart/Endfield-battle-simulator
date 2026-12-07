@@ -4,9 +4,49 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 326 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 327 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-07: Round 59 agent A: cooldowns that end late
+
+**Goal:** which combo cooldowns end late in the replay, by how much, and why (round 58: 41 presses of
+`gates --windows-in-cooldown` before the replay's ready frame, 18 of the 56 presses combo-window-cooldown `shut`
+turns shut); fix what the simulation reads, then re-read how many presses `shut` still closes.
+
+**Done** (docs/open-problems.md "Time gates" items 4 and 9):
+
+- **The view's own error.** 15 of the 41 were another combo's press matched to a window (Rossi's combo 3, Camille's
+  Hunter Pursuit): gatesview.ts gateRows matches only the window's own combos (windowSkillsOf).
+- **The cases.** 36 COOLDOWN lines at 1ce3b19 by what set each ready frame: Wulfgard's P5 combos inside his own
+  ultimate 4 (log reconstruction, known), Tower 25's rate 9, Zhuang Fangyi's Empyrean 1, Rossi's seq2_timeout 1,
+  first casts inside a teammate's ultimate stop 5, inside a combo slow-down 3, and a scatter under 0.5 s. No
+  operator's table is too long (the smallest slacks sit at +0.3–0.9 s per operator).
+- **Zhuang Fangyi's one-way cooldown group** (a simulation change): ult_base's ChangeSkillAction takes the plain
+  combo's progress into combo_skill_ult (`inheritOriginSkillCdProgress`), the swap back none. KitSkill
+  `cooldownGroupSets: false` (model, kits.ts, schema; resources.ts castCooldowns): the Empyrean combo reads the
+  group and sets only its own. 4bfc 98.23 s (5.17 s early) is gone; no team has her.
+- **A combo pressed inside a teammate's ultimate stop** (log replay only): the placement backs its start out of the
+  first hit after the stop, the operator frozen, so the cooldown started 0.1–0.8 s before the stop's end. Replay
+  reading `combo-press-in-stop` `press` (replayrun.ts heldPress → drivers.ts ReplayCastOptions.cooldownFrom →
+  casting.ts CastSkillOptions.cooldownFrom): the cooldown runs from the stop's start, its window's opening or its
+  ready frame, whichever is latest. 906 combo pairs (scripts/probes/timing/combo-in-stop.ts): early 17 → 13, the
+  five firsts inside an ultimate stop all at or past their ready frame; of 41 seconds inside one only d7fb's
+  Typhoeus would turn early (−0.53 s), so the reading is the first cast's alone.
+
+**Measured** (1ce3b19 → 89ecf01, every log): no verdict, total or bias moved (the casts are placed from the log);
+time gates' cooldown early development 33 → 30 of 1048, hold-outs 32 → 27 of 476 (aggregate), earlier 2 → 0.
+`shut` now closes 41 of the development group's presses (was 47); over the 100 development logs 56 → 48, of them 14
+pressed before the ready frame (was 18; 8 within 0.4 s) and 33 after it: a window question, so in-game test 128
+still decides `trigger` against `shut`. team-ab: every team's fight the same (no 32-seed run needed). Smoke's one
+failure was the Zhuang Fangyi kit test pinning the two-way group (updated).
+
+**Left** (item 4's Still possible): Tower 25's high-n rate pairs (up to 4.8 s, cb92), Rossi's seq2_timeout (207f
+2.10 s, one case), first casts inside a combo slow-down (Arcane 3f78, 4d60; Avywenna 4360; a press at a combo
+slow-down's start would make second casts early, not built), c4f3's Estella 0.63 s with no stop.
+
+**Decisions:** the press reading stays out of the simulation (a simulated combo's cast frame is its press);
+one-way group as a kit field read from the swap's data, not an engine rule on swaps.
 
 ## 2026-12-07: Round 58 agent C: splitting, smoke's moved logs and the paperwork
 
@@ -323,52 +363,3 @@ Problems:
 - CLAUDE.md cites "planning/search.ts STATE_KEY", so doc-links fails on this branch. The lead fixes that line at merge.
 
 Both are in docs/friction/2026-12-06-round-56-engine-records.md.
-
-## 2026-12-06: Round 55 combo order: oldest icon first
-
-Agent D of round 55. Goal: the owner's answer to [in-game test 126](in-game-tests.md#test-126) (one press of the
-shared combo key fires the oldest icon up; icons that come up together by team order, which the game's combo
-priority setting changes) as the simulation's rule, the log check unmoved.
-
-**Done.**
-- Engine assumption `combo-queue` defaults to `queue` (packages/engine/src/assumptions.ts). A tie (the same
-  queueFrame) now goes by `TimelineScenario.comboPriority` (new, optional: the game's setting, operator IDs first to
-  last, the unlisted after in team order), else team slot order (timing.ts comboRank; windowsAhead). createContext
-  refuses a priority naming an operator outside the team or twice; the scenario schema, readScenario and scenarioDoc
-  carry it. `free` and `stack` read no tie order. tests/combo-queue.test.ts: oldest first as the default, a tie by
-  slot order, a tie by the priority (which never puts an older icon behind), the refusals, `free` / `stack` unchanged.
-- **The log check:** identity at eea9c69 first said c77c differed: the replay's button-variant and kit-gate checks
-  reach gatesFrom through earliestStart (Typhoeus's combo_skillfloating at 135.13 s SKIPped instead of MADE, ten
-  INSIDE lines). windowsAhead now orders nothing in a replayed fight (TimelineContext.replayed): the log decides the
-  presses and the replay's windows aren't the game's icons. Identity after: the same for every log (0 of 100
-  development logs, 0 of 29 hold-outs).
-- **Examples:** six stopped playing (a combo waiting behind an older icon until its own window closed). Each by the
-  older icon's combo first where that plays (antal-focus 625,771 → 618,160; endministrator-crystals 291,040 → 330,159;
-  ink-melt-zero 2,856,415 → 2,766,448), the combo priority (si-laevatain-liino-gilberta: Si, Gilberta, Laevatain:
-  Gilberta's and Laevatain's icons come up together; total unchanged, 2,658,064), or a reorder with efsim repair's
-  later starts (typhoeus-arcane-liino-perlica 5,447,772 → 5,584,023; its zero companion 4,861,534 → 4,332,014, no
-  priority better). A scratch search (each failing step moved later, or a later step moved before it, then repair)
-  beat plain `efsim repair` everywhere it differed; each description names both. Antal's swap moved before Gilberta's
-  combo gives 716,721: the old rotation missed it (not taken: not a repair).
-- **Kit tests:** five files' hand-made rotations press a combo with an older icon up (the Endministrator's sealed
-  opening, Pogranichnik's Da Pan paths, Yvonne's Navigator, Aspirant on Estella, Antal's Lift repeat): they pin
-  `free` with why, being about kits. The Endministrator example's P2 check reads Estella's next basic attack (her
-  combo now comes before the battle skill).
-- **Team numbers** (team-ab against eea9c69, 32 seeds from 1001, sustained DPS, full / zero energy):
-  Estella-Si-Akekuri-Arcane +0.25% / +0.90% (63,794 → 63,953; 60,466 → 61,009); Typhoeus-Arcane-Liino-Perlica
-  −0.30% / −1.12% (59,154 → 58,979; 59,188 → 58,527): within one to two standard errors (sd 1,500–2,200 over 32
-  seeds: a standard error near 0.6% of the mean). The owner's other team, Typhoeus-Arcane-Liino-Kay, loses
-  clearly: −4.37% / −7.90% (75,524 → 72,224; 73,932 → 68,090; Kay's share 20.3% → 17.4% at seed 1001), and Ink Melt
-  −8.99% / −5.07% (61,306 → 55,795; 58,483 → 55,517). Their rules lists were written under `free` ("combos when
-  lit"): a press now waits behind an older icon, and its own window can close meanwhile. Re-tuning them under
-  `queue` (`efsim rules --guided`, or a combo priority in the scenario) is the next step for those pages.
-
-**Decisions.** The owner's words read as a tiebreak: the priority setting orders icons of one frame, never an older
-icon behind a newer one (open to the owner's confirmation). `stack` keeps "a tie no order" (a counter-reading, left
-as it was). The replay guard sits in windowsAhead, not in the replay's callers: every route from the log check to
-gatesFrom (button variants, INSIDE's kit gate) stays unordered.
-
-**Open.** The logs' 236 of 603 presses with an older icon up now say the replay's windows are wrong there: windows the
-game shows no icon for (a trigger inside the cooldown, test 127 for Typhoeus), events the game doesn't count, icons
-kept up longer (open-problems "Time gates" item 9). The tie order isn't checked against the logs' 254 tie-only
-presses.
