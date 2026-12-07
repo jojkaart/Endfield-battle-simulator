@@ -629,19 +629,30 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
      Under first-in-first-out the icon wasn't up, which is `shut`. Measured as a variant: no development verdict
      moved but 2ffa's one hit (plain 87.4% unchanged), hold-outs plain 76.1% unchanged, mean |damage error|
      2.5 → 2.4%. But shut presses went from 20 to 67 of 1202 in the development logs and 10 → 26 of 566 in the
-     hold-outs. The presses `shut` closes follow a trigger in the cooldown's last seconds: in eight logs scanned
-     (0c14, 1a77, 1cd1, 207f, 2ffa, 3f78, 4360, 4d60; scratch, windowHistory) 12 such presses, their trigger 0.03–2.0 s
-     before the replay's cooldown end (median 0.85 s), 6 of them pressed before that end. Typhoeus's nine (item 5)
-     are among them. For the simulation the reading weighs heavily: the teams' sustained DPS under `shut` is 1.6–11.6%
-     lower (Estella −11.6% full, Ink Melt −1.6% zero; team-ab --variant, 32 seeds). The logs disagree, 87 presses against 47, so the reading stays `trigger`
-     and [test 128](in-game-tests.md#test-128) asks the game.
+     hold-outs. **Round 58 (agent B), every development log:** the 47 are the development group's net; over the
+     100 development logs `shut` turns 56 presses shut (`node scripts/probes/timing/shut-presses.ts --from 38b780b
+     --list`: the kept gates rows, plain against `shut`, by GateRow.key: 39 → 95 shut combo rows, none opened;
+     47 development, 8 earlier, 1 targets). 55 of them are a
+     stretch of `zmdlogs gates --all --windows-in-cooldown` (GateWindow.ready; the 56th, Wulfgard's 8056 29.80 s,
+     follows his 28.83 s press): the last opening before the press came a median 0.93 s before the replay's ready
+     frame (quartiles 0.37, 1.47 s; 0.03–7.27 s, the longest Typhoeus's 00ae two, item 5), and 18 of the 55 were
+     pressed before that frame (Zhuang Fangyi 4bfc 98.23 s 5.2 s before, Rossi 207f 31.40 s 2.1 s): there the
+     replay's cooldown ends after the logged press, a cooldown error whatever the window reading. The view's whole
+     count is larger: 628 stretches opened only inside the cooldown, 92 pressed (41 before the ready frame), 536
+     never pressed, their last opening a median 7.1 s before the ready frame. The 36 pressed ones `shut` doesn't
+     close found the window open in the variant's own replay (an event after the ready frame, or its own
+     cooldowns); not split further. For the simulation the reading weighs heavily: the teams' sustained DPS
+     under `shut` is 1.6–11.6% lower (Estella −11.6% full, Ink Melt −1.6% zero; team-ab --variant, 32 seeds). The
+     logs disagree, 87 presses against 47, so the reading stays `trigger` and [test 128](in-game-tests.md#test-128)
+     asks the game.
    - **58 others.** 17 rows are Liino's windows from a teammate's reaction or consumption in her stance, never
      pressed (item 6: her players leave them; under first-in-first-out an unused icon would block the queue, so
      these windows may be ones the game doesn't show). Also Gilberta 4, Xaihi's crystal_used_up 4, Perlica 5 pressed
      later 3–6 world frames after (just past the slow-down bound), Kay's burst windows and a scatter.
    **Ruled out:** a window kept up past its use (combo-window-press `kept`): no class needs it; a refresh moving the
    place (`--first` reads worse, round 51). **Still possible:** `shut` with the replay's cooldowns ending late by
-   about a second where the 47 presses are; Liino's stance windows as no icon.
+   about a second where the 47 presses are (round 58: a median 0.93 s, 18 of 55 pressed before the replay's ready
+   frame); Liino's stance windows as no icon.
 
 The simulation's own gaps (the README's opening shield) were not looked into; the owner's team's examples still
 play (`npm run smoke`).
