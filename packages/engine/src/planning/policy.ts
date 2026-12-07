@@ -5,7 +5,7 @@
 // (an operator's battle skill, combo or ultimate, resolved to the skill the button casts then; the controlled
 // operator's dive). The default action is the controlled operator's basic attack.
 
-import { EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, applyNow, panelAt, type StatPanel, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, skillCosts, skillSpGain, spAt, startsNow, windowKey, windowOpen, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState } from "../core.ts";
+import { EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, applyNow, panelAt, type StatPanel, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, skillCosts, skillSpGain, spAt, startsNow, windowKey, windowOpen, windowsAhead, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState } from "../core.ts";
 
 // --- The format ----------------------------------------------------------------
 
@@ -474,7 +474,14 @@ export interface PolicyFrameView {
 export interface PolicyObserver {
   readonly frame?: (view: PolicyFrameView) => void;
   readonly check?: (check: PolicyStartCheck) => void;
-  readonly press?: (action: RotationAction, frame: number, step: PolicyStep | null, rule: number | null) => void;
+  readonly press?: (action: RotationAction, frame: number, step: PolicyStep | null, rule: number | null, at: PolicyPressView) => void;
+}
+
+/** What a press hook sees beside the press: the state it is made on (the read state at its frame) and whether it is a rule's first press (the rule fired). */
+export interface PolicyPressView {
+  readonly ctx: TimelineContext;
+  readonly st: TimelineState;
+  readonly starts: boolean;
 }
 
 /** One start check of the rule driver (PolicyObserver.check). */
@@ -562,15 +569,41 @@ interface CueEnv {
 
 const inRange = (x: number, r: { readonly atLeast?: number; readonly below?: number }) => (r.atLeast === undefined || x >= r.atLeast) && (r.below === undefined || x < r.below);
 
-/** The operator's combo button is lit: the skill it shows (buttonSkill) is off cooldown and, `needWindow`, its window open. */
-function comboLit(env: CueEnv, op: string, needWindow: boolean): boolean {
-  const { ctx, st, frame } = env;
-  const lit = (id: string) => (st.readyAt[id] ?? 0) <= frame && (!needWindow || !needsWindow(ctx, op, kitSkill(ctx, op, id)) || windowOpen(st, op, windowKey(ctx, op, id), frame));
+/**
+ * The operator's combo icon at a frame (the state advanced to it): null when its combo button isn't lit (the skill it
+ * shows off cooldown, its window open, available), else the icons the shared combo key fires before it (timing.ts
+ * windowsAhead, engine assumption combo-queue: under `queue` older icons of other operators; none under `free`).
+ */
+export function comboIcon(ctx: TimelineContext, st: TimelineState, op: string, frame: number): { readonly skill: string; readonly ahead: readonly string[] } | null {
+  const lit = (id: string) => (st.readyAt[id] ?? 0) <= frame && (!needsWindow(ctx, op, kitSkill(ctx, op, id)) || windowOpen(st, op, windowKey(ctx, op, id), frame));
   // The button shows one of its skills: when none of them is lit, whichever it shows isn't (round 57: buttonSkill, which
   // judges each skill's `available` on the state, was most of this cue's time; the same answers).
-  if (!buttonSkills(ctx, op, "combo").some((s) => lit(s.skillId))) return false;
+  if (!buttonSkills(ctx, op, "combo").some((s) => lit(s.skillId))) return null;
   const id = buttonSkill(ctx, st, op, "combo", frame);
-  return id !== null && lit(id);
+  if (id === null || !lit(id)) return null;
+  return { skill: id, ahead: windowsAhead(ctx, st, op, id, frame) };
+}
+
+/**
+ * The `combo` cue: the operator's combo is the one the shared combo key fires next (round 59): its icon is up
+ * (comboIcon) and no icon the key fires first is (under combo-queue `queue`, no older icon of another operator; under
+ * `free` any lit combo). A player sees every icon, but pressing the key while an older one is up fires that one, so
+ * "X's combo lights up" as a cue to press X (or to set it up: "battle skill A, then combo X") means X is next; round
+ * 57's lists needed a hand guard ("no other combo lit") where a sequence started behind an older icon and stalled the
+ * queue (docs/design/rules.md "The combo cue under the queue").
+ */
+function comboNext(env: CueEnv, op: string): boolean {
+  const icon = comboIcon(env.ctx, env.st, op, env.frame);
+  return icon !== null && icon.ahead.length === 0;
+}
+
+/** The operator's combo is off cooldown (lit or not): the skill its button shows (the `comboCooldown` cue). */
+function comboReady(env: CueEnv, op: string): boolean {
+  const { ctx, st, frame } = env;
+  const ready = (id: string) => (st.readyAt[id] ?? 0) <= frame;
+  if (!buttonSkills(ctx, op, "combo").some((s) => ready(s.skillId))) return false;
+  const id = buttonSkill(ctx, st, op, "combo", frame);
+  return id !== null && ready(id);
 }
 
 /** Per context and operator: leastUltimateEnergy for the panel it was read on. */
@@ -596,7 +629,7 @@ function leastUltimateEnergy(ctx: TimelineContext, op: string, frame: number): n
 function ultimateReady(env: CueEnv, op: string): boolean {
   const { ctx, st, frame } = env;
   // The button shows one of its skills: when the energy is short of every one's cost, whichever it shows isn't ready
-  // (round 57: as comboLit, without buttonSkill's `available` checks; the same answers).
+  // (round 57: as comboIcon, without buttonSkill's `available` checks; the same answers).
   if ((st.energy[op] ?? 0) < leastUltimateEnergy(ctx, op, frame) - 1e-9) return false;
   const id = buttonSkill(ctx, st, op, "ultimate", frame);
   if (id === null || (st.readyAt[id] ?? 0) > frame) return false;
@@ -609,8 +642,8 @@ function cueHolds(env: CueEnv, cue: PolicyCue): boolean {
   if ("all" in cue) return cue.all.every((c) => cueHolds(env, c));
   if ("any" in cue) return cue.any.some((c) => cueHolds(env, c));
   if ("not" in cue) return !cueHolds(env, cue.not);
-  if ("combo" in cue) return comboLit(env, cue.combo, true);
-  if ("comboCooldown" in cue) return comboLit(env, cue.comboCooldown, false);
+  if ("combo" in cue) return comboNext(env, cue.combo);
+  if ("comboCooldown" in cue) return comboReady(env, cue.comboCooldown);
   if ("ultimate" in cue) return ultimateReady(env, cue.ultimate);
   if ("ultimates" in cue) return inRange(ctx.scenario.team.filter((b) => ultimateReady(env, b.operator)).length, cue.ultimates);
   if ("energy" in cue) {
@@ -748,8 +781,8 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
     if (checkHook) checkHook({ action: a, frame: st.frame, how: everyFrame ? "canStartAt" : "startsNow", result: ok });
     return ok;
   };
-  const press = (action: RotationAction, frame: number, step: PolicyStep | null, rule: number | null) => {
-    observer?.press?.(action, frame, step, rule);
+  const press = (action: RotationAction, frame: number, step: PolicyStep | null, rule: number | null, starts = false) => {
+    observer?.press?.(action, frame, step, rule, { ctx, st, starts });
     // A press follows canPress on this state: the event stepping's startsNow said it starts now (applyNow skips
     // earliestStart, which would say the same); the frames stepping's canStartAt judged it on `pressed` advanced.
     st = everyFrame ? apply(ctx, pressed, { ...action, at: frame }) : applyNow(ctx, st, { ...action, at: frame });
@@ -853,7 +886,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
     let pressedNow = false;
     for (let n = 0; n < 8; n++) {
       let action: RotationAction | null = null;
-      let by: { step: PolicyStep | null; rule: number | null } = { step: null, rule: null };
+      let by: { step: PolicyStep | null; rule: number | null; starts?: true } = { step: null, rule: null };
       // The queue's head: pressed when it can start, given up after waiting too long; the next one waits from then.
       while (queue.length > 0 && action === null) {
         const head = queue[0] as (typeof queue)[number];
@@ -876,7 +909,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
           action = next === "skip" ? null : next;
           if (action) {
             record(first as PolicyStep, frame);
-            by = { step: first as PolicyStep, rule: i };
+            by = { step: first as PolicyStep, rule: i, starts: true };
             fired[i] = (fired[i] as number) + 1;
             onset[i] = frame;
             readyAt[i] = frame + 1 + drawDelay(i);
@@ -890,7 +923,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
         action = fill === "skip" ? null : fill;
       }
       if (!action) break;
-      press(action, frame, by.step, by.rule);
+      press(action, frame, by.step, by.rule, by.starts === true);
       pressedNow = true;
     }
     observe(frame);
