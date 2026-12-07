@@ -134,15 +134,33 @@ export function holdoutRefusal(command: string): string | undefined {
   const quietGit = /^\s*git\s+(?:add\b|checkout\b|restore\b|commit\b(?=[^\n]*\s(?:-q|--quiet)\b))/.test(command) && !chained(command);
   const searched = sourceSearchPattern(command);
   for (const m of command.matchAll(HOLDOUT_PATHS)) {
-    const before = command.slice(Math.max(0, m.index - 12), m.index);
-    // An excluding pathspec (':!fixtures/holdout', ':(exclude)fixtures/holdout') or an exclude option names it to leave it out.
-    if (/(?::!|:\(exclude\)|--exclude(?:-dir)?=)['"]?$/.test(before)) continue;
+    // An excluding pathspec (':!fixtures/holdout', ':(exclude)tests/snapshots/log-verdicts-holdout.json') or an exclude
+    // option names it to leave it out: the whole shell word holding the name is one (round 60, the round-59-rule-driver
+    // report point 4: ':!tests/snapshots/log-verdicts-holdout.json' was refused, its `:!` 18 characters before the name).
+    if (excludingWord(command, m.index)) continue;
     if (quietGit) continue;
     // The pattern of a search over source files only: the name is searched for, the folder never read.
     if (searched && m.index >= searched[0] && m.index < searched[1]) continue;
-    return `a command naming a hold-out path (${m[0]}): hold-out logs are never opened, listed or grepped, nor their verdicts diffed or opened (CLAUDE.md, the hold-out paragraph). Leave it out with an excluding pathspec (-- . ':!fixtures/holdout'), read aggregates through scripts/accuracy.ts --compare, and stage or commit such a path only with git add or git commit -q (its own call). A search of source files for the name is allowed: grep or rg with only source files named (no folder, alone in its call), or the Grep tool on a file.`;
+    return `a command naming a hold-out path (${m[0]}): hold-out logs are never opened, listed or grepped, nor their verdicts diffed or opened (CLAUDE.md, the hold-out paragraph). Leave it out with an excluding pathspec (-- . ':!fixtures/holdout' ':!tests/snapshots/log-verdicts-holdout.json'), read aggregates through scripts/accuracy.ts --compare, and stage or commit such a path only with git add or git commit -q (its own call). A search of source files for the name is allowed: grep or rg with only source files named (no folder, alone in its call), or the Grep tool on a file.`;
   }
   return undefined;
+}
+
+/** A shell word, its quoted parts joined (`':!a'`, `--exclude='*x*'`, `:!"a b"`). */
+const SHELL_WORD = /(?:'[^']*'|"(?:[^"\\]|\\.)*"|[^\s'";&|<>])+/g;
+
+/**
+ * Whether the shell word holding `index` leaves a path out: an excluding pathspec (`:!x`, `:^x`, `:(exclude)x`, magic
+ * words beside exclude) or an exclude option's value (`--exclude=x`, `--exclude-dir=x`), its quotes removed.
+ */
+export function excludingWord(command: string, index: number): boolean {
+  for (const w of command.matchAll(SHELL_WORD)) {
+    if (w.index > index) return false;
+    if (index >= w.index + w[0].length) continue;
+    const text = w[0].replace(/'([^']*)'|"((?:[^"\\]|\\.)*)"/g, (_, a: string | undefined, b: string | undefined) => a ?? b ?? "");
+    return /^(?::(?:!|\^|\([^)]*\bexclude\b[^)]*\))|--exclude(?:-dir)?=)/.test(text);
+  }
+  return false;
 }
 
 /** The file whose history names hold-outs, and the commit from which its versions key them by hash (round 50, 12a7f86). */

@@ -189,6 +189,17 @@ describe("scripts/bash-guard.ts", () => {
       expect(refusal(c), c).toBeUndefined();
   });
 
+  // Round 60 (the round-59-rule-driver report point 4): the verdict file named only to leave it out.
+  it("lets the verdict file through inside an excluding pathspec, never as a positive path beside one", () => {
+    const ho = ["fixtures", "holdout"].join("/");
+    const verdicts = "tests/snapshots/log-verdicts-holdout.json";
+    for (const c of [`git status --short -- . ':!${ho}' ':!${verdicts}'`, `git diff --stat main -- . ':(exclude)${verdicts}'`, `git diff --name-only -- tests/snapshots ":^${verdicts}"`, `git status -- . ':(exclude,glob)${verdicts}'`, `grep -r --exclude='${verdicts}' x tests`])
+      expect(refusal(c), c).toBeUndefined();
+    for (const c of [`git diff -- ':!${ho}' ${verdicts}`, `git status -- ':!x' ${ho}`, `cat ':!a' ${verdicts}`, `git diff -- ':(glob)${verdicts}'`])
+      expect(refusal(c), c).toMatch(/hold-out path/);
+    expect(refusal(`cat ${verdicts}`)).toMatch(/':!tests\/snapshots\/log-verdicts-holdout\.json'/);
+  });
+
   // Round 54 (the round-52-tools report point 4): a search of source files for the folder's name reads no hold-out.
   it("lets a grep or rg of source files search for the hold-out folder's name, never read the folder", () => {
     const ho = ["fixtures", "holdout"].join("/");
