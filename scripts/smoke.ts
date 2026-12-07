@@ -33,7 +33,10 @@
 // base with main, development logs only, and names the logs whose verdicts, decisions or view records differ, with the
 // test files that replay them (test-inputs.ts fixtureTests, as measure's moved-logs section and `test-inputs.ts
 // --fixtures` do); --named runs those too. With no kept answers at its code it says so and names the measure that
-// keeps them (keptMovedLines).
+// keeps them (keptMovedLines). Round 60 (the round-58-splitting-and-smoke report point 2: every edit under packages/
+// moves the code key, so on a branch that line was the usual answer): it then reads the newest first-parent ancestor
+// whose code has kept answers (nearestKept, NEAREST_KEPT_DEPTH commits, never older than the merge base's code), its
+// moved logs flagged as that older code's, with the code files changed since.
 //
 // Usage: npm run smoke [-- --full] [-- --named] [-- --at <ref>] [-- --examples [--assume <id>=<reading>…]]  (node scripts/smoke.ts; a short job under the test lock: scripts/testlock.ts)
 //   --at <ref>  that commit's code instead of a snapshot of the tree (round 50: `npm run measure -- --with-smoke` runs
@@ -61,7 +64,7 @@ import { atCommit, removeAtCommit, snapshotCommit } from "./at-commit.ts";
 import { doneJob, type Runner } from "./done-line.ts";
 import { timeoutOnlyFiles, type VitestReport } from "./premerge.ts";
 import { fixtureTestLines, fixtureTests, ImportGraph, logIdsOf, mainMergeBase, namedSplit, pathReaders, relatedTests, runCommands, suiteFiles, textAt, treeAt } from "./test-inputs.ts";
-import { commitCodeKey } from "../packages/logs/src/answercache.ts";
+import { answerCacheDir, commitCodeKey } from "../packages/logs/src/answercache.ts";
 import { fixtureKey, keptFromCache } from "../packages/logs/src/measuredrecords.ts";
 import { logFixtureFiles } from "../packages/logs/src/logs.ts";
 import { holdLock, lockHistory, recordedMs } from "./testlock.ts";
@@ -188,26 +191,79 @@ export function keptMoves(keys: readonly string[], at: (key: string) => unknown,
   return { moved, verdicts, compared, keptAt };
 }
 
+/** How many commits back smoke looks for an older code's kept answers (smoke's commit itself included). */
+export const NEAREST_KEPT_DEPTH = 30;
+
+/**
+ * The newest of `commits` (smoke's commit first, then its first-parent ancestors) whose code has kept answers
+ * (`kept(commit, code)`), its index (how many back) and that answer, or null: the walk stops at the first commit whose
+ * code is the base's (`baseCode`: older code than that is the base's or the base's own ancestors'), a code met before
+ * is asked once, and a commit whose code key fails is skipped (round 60, the round-58-splitting-and-smoke report point
+ * 2: every edit under packages/ moves smoke's code key, so on a branch the kept section mostly said "no kept answers").
+ */
+export function nearestKept<T>(commits: readonly string[], baseCode: string, codeOf: (commit: string) => string, kept: (commit: string, code: string) => T | undefined): { readonly commit: string; readonly back: number; readonly found: T } | null {
+  const seen = new Set<string>();
+  for (let back = 0; back < commits.length; back++) {
+    const commit = commits[back] as string;
+    let code: string;
+    try {
+      code = codeOf(commit);
+    } catch {
+      continue;
+    }
+    if (code === baseCode) return null;
+    if (seen.has(code)) continue;
+    seen.add(code);
+    const found = kept(commit, code);
+    if (found !== undefined) return { commit, back, found };
+  }
+  return null;
+}
+
+/** The line that flags smoke's moved logs as an older code's (nearestKept): which commit, how far back, the code files changed since. */
+export function olderCodeLine(commit: string, back: number, files: number): string {
+  return `smoke: no measure of this code is kept; the moved logs below are an older code's, kept at ${commit.slice(0, 9)} (${back} commit(s) back, ${files} code file(s) changed since): what changed after it isn't in them (\`npm run measure -- --base <merge base>\` at this code names its own)`;
+}
+
 /**
  * keptMoves' lines for smoke, and the test files to run: the logs a measure of `commit`'s code moved against `base`'s,
  * read from the answer cache (development logs only: logFixtureFiles never lists the hold-outs), with the tests naming
- * them; with none kept at `commit`, the measure that keeps them. Nothing when the two codes are one.
+ * them; with none kept at `commit`, those of the newest ancestor (first parents, NEAREST_KEPT_DEPTH) whose code has
+ * them, flagged as an older code's (round 60), else the measure that keeps them. Nothing when the two codes are one.
  */
-export function keptMovedLines(commit: string, base: string, root = ROOT): { readonly lines: readonly string[]; readonly tests: readonly string[] } {
-  if (commitCodeKey(commit, root) === commitCodeKey(base, root)) return { lines: [], tests: [] };
+export function keptMovedLines(commit: string, base: string, root = ROOT, depth = NEAREST_KEPT_DEPTH): { readonly lines: readonly string[]; readonly tests: readonly string[] } {
+  const baseCode = commitCodeKey(base, root);
+  if (commitCodeKey(commit, root) === baseCode) return { lines: [], tests: [] };
   const keys = logFixtureFiles(root).map((f) => fixtureKey(f, root));
   const [here, there] = [keptFromCache(commit, {}, root), keptFromCache(base, {}, root)];
   if (!here || !there) return { lines: ["smoke: the answer cache is off (EFSIM_NO_ANSWER_CACHE): no measure's moved logs to name"], tests: [] };
-  const r = keptMoves(keys, (key) => here.get({ key, what: "entry" }), (key) => there.get({ key, what: "entry" }));
+  let r = keptMoves(keys, (key) => here.get({ key, what: "entry" }), (key) => there.get({ key, what: "entry" }));
   const short = base.slice(0, 9);
-  if (!r.keptAt) return { lines: [`smoke: no measure of this code is kept, so the logs a timing change moved (and the tests replaying them) aren't named: \`npm run measure -- --base ${short}\` names them (measure's moved-logs section), or \`node scripts/test-inputs.ts --fixtures <id…>\` for logs you know`], tests: [] };
-  if (!r.compared) return { lines: [`smoke: a measure of this code is kept (${r.keptAt} logs) but none of the merge base ${short}: \`npm run measure -- --at ${short}\` keeps it (seconds where its answers are cached), then smoke names the moved logs`], tests: [] };
-  const of = `${r.compared} of ${keys.length} development logs kept at this code and at the merge base ${short} (a measure's answers)`;
-  if (!r.moved.length) return { lines: [`smoke: no development log moved: ${of}`], tests: [] };
+  const older: string[] = [];
+  let at = "this code";
+  if (!r.keptAt) {
+    const log = spawnSync("git", ["rev-list", "--first-parent", `--max-count=${depth}`, commit], { cwd: root, encoding: "utf8" });
+    const dir = answerCacheDir(root);
+    const near = nearestKept(log.status === 0 ? log.stdout.split("\n").filter(Boolean) : [], baseCode, (c) => commitCodeKey(c, root), (c, code) => {
+      if (!existsSync(join(dir, code))) return undefined;
+      const cache = keptFromCache(c, {}, root);
+      return cache && keys.some((key) => cache.has({ key, what: "entry" })) ? cache : undefined;
+    });
+    if (near) {
+      r = keptMoves(keys, (key) => near.found.get({ key, what: "entry" }), (key) => there.get({ key, what: "entry" }));
+      const diff = spawnSync("git", ["diff", "--name-only", near.commit, commit, "--", "packages", "schemas"], { cwd: root, encoding: "utf8" });
+      older.push(olderCodeLine(near.commit, near.back, (diff.stdout ?? "").split("\n").filter(Boolean).length));
+      at = `${near.commit.slice(0, 9)}'s code`;
+    }
+  }
+  if (!r.keptAt) return { lines: [`smoke: no measure of this code (nor of its last ${depth} first-parent commits' code since the merge base's) is kept, so the logs a timing change moved (and the tests replaying them) aren't named: \`npm run measure -- --base ${short}\` names them (measure's moved-logs section), or \`node scripts/test-inputs.ts --fixtures <id…>\` for logs you know`], tests: [] };
+  if (!r.compared) return { lines: [...older, `smoke: a measure of ${at} is kept (${r.keptAt} logs) but none of the merge base ${short}: \`npm run measure -- --at ${short}\` keeps it (seconds where its answers are cached), then smoke names the moved logs`], tests: [] };
+  const of = `${r.compared} of ${keys.length} development logs kept at ${at} and at the merge base ${short} (a measure's answers)`;
+  if (!r.moved.length) return { lines: [...older, `smoke: no development log moved: ${of}`], tests: [] };
   const tree = treeAt(commit, root);
   const byId = fixtureTests(suiteFiles(tree), logIdsOf(r.moved), (t) => tree.text(t));
   const tests = [...new Set([...byId.values()].flat())].sort();
-  return { lines: fixtureTestLines(byId, `smoke: ${r.moved.length} development log(s) moved (${r.verdicts.length} with verdicts, the rest decisions or view records; ${of})`), tests };
+  return { lines: [...older, ...fixtureTestLines(byId, `smoke: ${r.moved.length} development log(s) moved (${r.verdicts.length} with verdicts, the rest decisions or view records; ${of})`)], tests };
 }
 
 /**

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { changedNames, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, logIdsOf, mergeLine, mergeRerunOf, namedSplit, namesWord, pathReaders, relatedTests, runCommands, SOURCE_SCANS, sourceScans, suiteFiles, SUITES, type Tree } from "../scripts/test-inputs.ts";
 import { REGISTRY_CHECKS, registryChecks } from "../scripts/lint-changed.ts";
-import { exampleReadersOf, inSmoke, keptMovedLines, keptMoves, queueLines, relatedLines } from "../scripts/smoke.ts";
+import { exampleReadersOf, inSmoke, keptMovedLines, keptMoves, nearestKept, olderCodeLine, queueLines, relatedLines } from "../scripts/smoke.ts";
 
 function tree(files: Record<string, string>, folders: Record<string, string> = {}): Tree {
   const blobs = new Map(Object.entries(files).map(([p, t]) => [p, `blob-${p}-${t.length}-${t.charCodeAt(t.length - 1) || 0}`]));
@@ -239,6 +239,29 @@ describe("test-inputs --fixtures: the tests that replay a log", () => {
 });
 
 // Round 58 (the backlog-after-round-56 point 3): smoke replays no log, so it reads which logs moved from a kept measure.
+// Round 60 (the round-58-splitting-and-smoke report point 2): an edit under packages/ moved smoke's code key, so on a
+// branch it found no kept answers; it reads the newest ancestor whose code has them.
+describe("smoke: an older code's kept answers (nearestKept)", () => {
+  const codes: Record<string, string> = { c0: "k-work", c1: "k-mid", c2: "k-mid", c3: "k-kept", c4: "k-base", c5: "k-old" };
+  it("takes the newest commit whose code has kept answers, each code asked once, never at or past the base's code", () => {
+    const asked: string[] = [];
+    const kept = (have: readonly string[]) => (c: string, code: string) => {
+      asked.push(code);
+      return have.includes(code) ? `cache of ${c}` : undefined;
+    };
+    expect(nearestKept(["c0", "c1", "c2", "c3", "c4", "c5"], "k-base", (c) => codes[c] as string, kept(["k-kept", "k-old"]))).toEqual({ commit: "c3", back: 3, found: "cache of c3" });
+    expect(asked).toEqual(["k-work", "k-mid", "k-kept"]);
+    // The base's own code or older: none, even where an older code is kept.
+    expect(nearestKept(["c0", "c1", "c4", "c5"], "k-base", (c) => codes[c] as string, kept(["k-old"]))).toBeNull();
+    // A commit whose key fails (not in this clone) is skipped.
+    expect(nearestKept(["c0", "gone", "c3"], "k-base", (c) => { if (!(c in codes)) throw new Error("no such commit"); return codes[c] as string; }, kept(["k-kept"]))?.commit).toBe("c3");
+  });
+
+  it("flags the moved logs as the older code's, with the files changed since", () => {
+    expect(olderCodeLine("1ce3b19dfabc", 8, 15)).toMatch(/^smoke: no measure of this code is kept; the moved logs below are an older code's, kept at 1ce3b19df \(8 commit\(s\) back, 15 code file\(s\) changed since\)/);
+  });
+});
+
 describe("smoke: the logs a kept measure of its code moved (keptMoves)", () => {
   it("compares the kept entry answers' verdicts, decisions and records, never the seconds, on the logs kept on both sides", () => {
     const at: Record<string, unknown> = {
