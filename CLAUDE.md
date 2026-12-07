@@ -1215,7 +1215,11 @@ every development log when one is new).
 
 The lead: at a round's start, run `npm run measure -- --at <base>` once
 (background mode), so every agent's first measure reads the base from
-the answer cache (round 34: 383 s of lock per agent otherwise); a brief
+the answer cache (round 34: 383 s of lock per agent otherwise); a speed
+brief's file list comes from a base profile (`node scripts/profile.ts`,
+then `node scripts/lead-files.ts --profile <dir> --split …`; round 57:
+the profile led into landing.ts, events.ts, buffs.ts and actions.ts,
+none of them the brief's); a brief
 quoting measure's tables quotes that run's (round 36: a brief's kind
 shares were older code's). Check a worktree's first commit is the
 base (round 36: one came up before it). A stage lead whose enemy's
