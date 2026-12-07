@@ -297,3 +297,7 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-07-situation-getter-literal.diff](2026-12-07-situation-getter-literal.diff): round 57 (speed): a lazy
   situationAt as an object literal of own getters (spread-safe); slower (a literal with getters costs ~2 µs to make,
   against 31 ns eager and 8.5 ns for a class with prototype getters).
+- [2026-12-07-ink-melt-bare-combos.diff](2026-12-07-ink-melt-bare-combos.diff): round 59 (rule driver): Ink Melt's
+  list with a bare Wulfgard and Ardelia combo after their sequences, under the combo cue that reads the queue:
+  −6.54% ± 0.82 (32 fresh seeds, both starts; Wulfgard's alone −6.74% ± 0.78): the combos go out without their
+  setup.

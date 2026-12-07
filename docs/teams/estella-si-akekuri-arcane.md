@@ -36,7 +36,10 @@ no rule starts a sequence behind an older icon: the order costs this
 list nothing (round 55: +0.25% / +0.90% under `queue`, within the noise);
 `efsim diagnose` finds each combo lit and unused only 7–11 s of 300.
 The list's numbers at 525a2a9: 63,953 (sd 1,544) at full energy, 61,009
-(sd 1,568) from zero (32 fresh seeds).
+(sd 1,568) from zero (32 fresh seeds). Round 59's combo cue, which holds
+only for the combo the shared key fires next (docs/design/rules.md "The
+combo cue under the queue"), moves it by −0.17% ± 0.32 (64,039 at full
+energy, 60,708 from zero; paired, the same seeds).
 
 ## Results (2026-11-15; lower bounds)
 

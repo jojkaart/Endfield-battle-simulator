@@ -657,17 +657,14 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
 The simulation's own gaps (the README's opening shield) were not looked into; the owner's team's examples still
 play (`npm run smoke`).
 
-**The rules lists under `queue` (round 57, docs/journal/2026-12-07-04-round-57-agent-b-the-owner-s-teams-under-the-oldest-first.md):**
-the teams' losses at round 55 were their lists', not the order's. Both Typhoeus lists never pressed Liino's combo,
-whose icon then held every newer icon behind it (the Kay team's combo lit and unused 79 s of 300); Ink Melt's
-"Si's battle skill, then Laevatain's combo" started behind an older icon and stalled the queue. Each list now beats
-what it played under `free` (docs/teams/). Fixed in round 59 (docs/journal/, round 59 agent C): the `combo` cue
-holds only for the combo the shared key fires next (its reaction delay from the icon's coming up), and
-checkRuleRun's false cut of Arcane's array (the Kay team is in tests/policy-checks.test.ts). **Still possible
+**The rules lists under `queue`:** fixed in round 57 (the lists, docs/journal/2026-12-07-04-round-57-agent-b-the-owner-s-teams-under-the-oldest-first.md)
+and round 59 (the `combo` cue reads the queue, checkRuleRun's false cut of Arcane's array:
+docs/journal/2026-12-07-09-round-59-agent-c-the-rule-driver-under-the-oldest-first.md). **Still possible
 (simulation only):** a sequence whose cue isn't its combo can still start behind an older icon (`efsim diagnose`
 names it); whether the HUD shows which icon the key fires next is no log's question (a player who knows the
 order sees it from when the icons came up); Ink Melt from zero plays 3.0% ± 1.2 below its round-57 number under
-the new cue (full energy +9.6%): its list was searched under the old one.
+the new cue (full energy +9.6%): its list was searched under the old one, and bare Wulfgard and Ardelia combos
+don't recover it (docs/tried/2026-12-07-ink-melt-bare-combos.diff).
 
 ## Resources: do the replay's SP and ultimate energy allow the logged casts? (round 43, 2026-12-04; round 45)
 

@@ -1,0 +1,31 @@
+ink melt bare combos (2026-12-07): round 59 (agent C), Ink Melt's list with a bare combo rule after Wulfgard's and Ardelia's sequences, as rule 6 is for Laevatain's.
+
+Base: 3b921bf8ecc4c14b3c86f0eb40e58135c5776316
+
+What it does: "When Wulfgard's combo lights up: Wulfgard's combo" after rule 8 ("Ardelia's battle skill, then
+Wulfgard's combo") and "When Ardelia's combo lights up: Ardelia's combo" after rule 9 ("Si's battle skill, then
+Ardelia's combo"), under the round-59 combo cue (the combo the shared key fires next). A simulation only; no log
+reads a rules list.
+
+Measured: `efsim rules examples/ink-melt.scenario.json examples/ink-melt.rules.json --seeds 32 --compare <variant>
+--fresh 32` at 3b921bf: both rules −6.54% ± 0.82 on fresh seeds 1001–1032 under the objective across starts (full
+energy 73,311 → 66,009, −9.96% ± 1.08; from zero 64,285 → 62,590, −2.64% ± 1.07), complexity 57 → 61; Wulfgard's
+alone −6.74% ± 0.78 (full 73,311 → 65,725, −10.35%; zero 64,285 → 62,591, −2.64%), complexity 57 → 59.
+
+Why dropped (likely, not traced press by press): the bare combos fire while the sequence's first press waits (Ardelia's or Si's battle skill short of SP
+or on cooldown), so Wulfgard's and Ardelia's combos go out without the battle skill they are set up by. What would
+make it work: a bare combo only once its window is about to run out (a cue the rule language lacks).
+
+diff --git a/examples/ink-melt.rules.json b/examples/ink-melt.rules.json
+--- a/examples/ink-melt.rules.json
++++ b/examples/ink-melt.rules.json
+@@ -11,7 +11,9 @@
+     {"when": {"combo": "Laevatain"}, "do": {"operator": "Laevatain", "cast": "combo"}},
+     {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+     {"when": {"combo": "Wulfgard"}, "do": [{"operator": "Ardelia", "cast": "battle"}, {"operator": "Wulfgard", "cast": "combo"}]},
++    {"when": {"combo": "Wulfgard"}, "do": {"operator": "Wulfgard", "cast": "combo"}},
+     {"when": {"combo": "Ardelia"}, "do": [{"operator": "Si", "cast": "battle"}, {"operator": "Ardelia", "cast": "combo"}]},
++    {"when": {"combo": "Ardelia"}, "do": {"operator": "Ardelia", "cast": "combo"}},
+     {"when": {"sp": {"atLeast": 150}}, "do": {"operator": "Laevatain", "cast": "battle"}}
+   ]
+ }
