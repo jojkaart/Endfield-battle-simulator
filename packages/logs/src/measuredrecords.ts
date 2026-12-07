@@ -17,7 +17,8 @@
 import { dirname, join, posix, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { existsSync, readFileSync } from "node:fs";
-import { answerCache, blobId, commitAnswerCache, commitBlobs, type AnswerCache } from "./answercache.ts";
+import { spawnSync } from "node:child_process";
+import { answerCache, answerCacheDir, blobId, commitAnswerCache, commitBlobs, commitCodeKey, type AnswerCache } from "./answercache.ts";
 import type { OperatorBias } from "./bias.ts";
 import type { GateRow, GateWindow } from "./gatesview.ts";
 import type { ResourceRecord } from "./resourcesview.ts";
@@ -112,17 +113,79 @@ export function keptRecords<V extends RecordView>(view: V, files: readonly strin
 }
 
 /**
- * The line a view prints on stderr: how many logs' records came from measure's answers, how many it replays (with
- * `from`: how many it leaves out, the records being that commit's).
+ * What a view's `--all` selection left out (round 60, the round-59-combo-windows report point 7: `gates --all
+ * --operator Liino` said "every log's records (31)" where `zmdlogs list --with Liino` lists 36): the several-targets
+ * logs with the selection's operators, which devFixtures' default (verified and pending) leaves out.
  */
-export function keptLine(view: string, kept: number, total: number, from?: string): string {
-  if (!total) return `${view}: no development log selected`;
+export interface AllSelection {
+  readonly severalLeftOut: number;
+}
+
+/** The clause keptLine adds for an `--all` selection (AllSelection), empty where nothing was left out. */
+export const allClause = (all: AllSelection | undefined) => (all?.severalLeftOut ? ` (--all: the verified and pending logs; the ${all.severalLeftOut} several-targets log(s) left out)` : "");
+
+/**
+ * The line a view prints on stderr: how many logs' records came from measure's answers, how many it replays (with
+ * `from`: how many it leaves out, the records being that commit's). `all`: the selection was `--all` (AllSelection).
+ */
+export function keptLine(view: string, kept: number, total: number, from?: string, all?: AllSelection): string {
+  if (!total) return `${view}: no development log selected${allClause(all)}`;
   if (from !== undefined) {
     const left = total - kept;
-    return `${view}: the records measure kept at ${from}'s code (--kept-from), ${kept} of ${total} logs${left ? `; ${left} left out, not measured there at these fixtures and readings (\`npm run measure -- --at ${from}\` keeps them)` : ""}; nothing replayed`;
+    return `${view}: the records measure kept at ${from}'s code (--kept-from), ${kept} of ${total} logs${allClause(all)}${left ? `; ${left} left out, not measured there at these fixtures and readings (\`npm run measure -- --at ${from}\` keeps them)` : ""}; nothing replayed`;
   }
-  if (kept === total) return `${view}: every log's records (${total}) from measure's kept answers (this code, fixtures and readings; --fresh replays them)`;
-  return `${view}: ${kept} of ${total} logs' records from measure's kept answers (this code, fixtures and readings), ${total - kept} replayed${kept ? "" : " (none kept: `npm run measure` at this code keeps them, a minute when its answers are cached)"}`;
+  if (kept === total) return `${view}: every log's records (${total}${allClause(all)}) from measure's kept answers (this code, fixtures and readings; --fresh replays them)`;
+  return `${view}: ${kept} of ${total} logs' records${allClause(all)} from measure's kept answers (this code, fixtures and readings), ${total - kept} replayed${kept ? "" : " (none kept: `npm run measure` at this code keeps them, a minute when its answers are cached)"}`;
+}
+
+/** How many commits back keptElsewhere looks (HEAD's ancestors, HEAD itself included). */
+export const KEPT_ELSEWHERE_DEPTH = 30;
+
+/** A commit whose code measure kept a view's records at (keptElsewhere). */
+export interface KeptElsewhere {
+  /** The commit (abbreviated), how many commits before HEAD (0: HEAD itself, the tree's edits since uncommitted), and its records' count of the files asked. */
+  readonly commit: string;
+  readonly back: number;
+  readonly kept: number;
+}
+
+/**
+ * The newest commit among HEAD and its KEPT_ELSEWHERE_DEPTH − 1 ancestors (first parents) whose code measure kept this
+ * view's records at for any of these files and readings, or null (round 60, the round-58-records-views report point 1:
+ * a measure queued at one commit kept its records under that commit's code key; the agent committed meanwhile, and the
+ * view at HEAD found none and would have replayed every log behind the lock). A commit whose code key has no folder in
+ * the answer cache costs one `git ls-tree`; one that has is read as `--kept-from` would read it.
+ */
+export function keptElsewhere(view: RecordView, files: readonly string[], assume: Readonly<Record<string, string>>, opts: { readonly root?: string; readonly depth?: number } = {}): KeptElsewhere | null {
+  const root = opts.root ?? ROOT;
+  if (!files.length) return null;
+  const log = spawnSync("git", ["rev-list", "--first-parent", `--max-count=${opts.depth ?? KEPT_ELSEWHERE_DEPTH}`, "HEAD"], { cwd: root, encoding: "utf8" });
+  if (log.status !== 0) return null;
+  const dir = answerCacheDir(root);
+  const seen = new Set<string>();
+  const commits = log.stdout.split("\n").filter(Boolean);
+  for (let back = 0; back < commits.length; back++) {
+    const commit = commits[back] as string;
+    let code: string;
+    try {
+      code = commitCodeKey(commit, root);
+    } catch {
+      continue;
+    }
+    if (seen.has(code)) continue;
+    seen.add(code);
+    if (!existsSync(join(dir, code))) continue;
+    const { kept } = keptRecords(view, files, assume, { root, from: commit });
+    if (kept.size) return { commit: commit.slice(0, 9), back, kept: kept.size };
+  }
+  return null;
+}
+
+/** The hint a view prints where this tree's code has no kept records for some logs and a commit's has (keptElsewhere), else "". */
+export function keptElsewhereHint(view: string, at: KeptElsewhere | null, total: number): string {
+  if (!at) return "";
+  const where = at.back === 0 ? "HEAD, this tree's edits since uncommitted" : `${at.back} commit(s) back`;
+  return `${view}: measure kept ${at.kept} of these ${total} logs' records at ${at.commit} (${where}): --kept-from ${at.commit} reads them, nothing replayed (its record modules' judgements are that commit's)`;
 }
 
 // A development log's replay cost, read from measure's kept answers (round 50, the round-48-views-and-records report

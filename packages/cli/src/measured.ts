@@ -8,7 +8,7 @@
 
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { keptLine, keptRecords, type MeasuredRecords, type RecordView } from "@efsim/logs";
+import { devFixtures, keptElsewhere, keptElsewhereHint, keptLine, keptRecords, type AllSelection, type MeasuredRecords, type RecordView } from "@efsim/logs";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
@@ -37,10 +37,26 @@ export function keptFromNote(view: MeasuredView, ref: string, root = ROOT): stri
 /** The views whose records measure keeps (@efsim/logs RECORD_VIEWS). */
 export type MeasuredView = RecordView;
 
-/** Where a view's records come from: `fresh` none (every log replayed), `keptFrom` a commit's code (none replayed). */
+/**
+ * Where a view's records come from: `fresh` none (every log replayed), `keptFrom` a commit's code (none replayed).
+ * `all`: the selection was --all (allSelection), so the kept line says what it left out.
+ */
 export interface MeasuredOptions {
   readonly fresh?: boolean;
   readonly keptFrom?: string | undefined;
+  readonly all?: AllSelection | undefined;
+  /** No line (a second view's records beside the first's, whose line said it). */
+  readonly quiet?: boolean;
+}
+
+/**
+ * What an --all selection with these operators left out (round 60, the round-59-combo-windows report point 7): the
+ * several-targets logs (devFixtures `multi`) with any of them, which the views' --all (verified and pending) skips;
+ * undefined where the selection isn't --all.
+ */
+export function allSelection(all: boolean, operators: readonly string[]): AllSelection | undefined {
+  if (!all) return undefined;
+  return { severalLeftOut: devFixtures({ dirs: ["multi"] }).filter((d) => !operators.length || d.fx.team.some((b) => operators.includes(b.operator))).length };
 }
 
 /**
@@ -51,8 +67,12 @@ export function measuredRecords<V extends MeasuredView>(view: V, files: readonly
   if (opts.fresh && opts.keptFrom !== undefined) throw new Error("--fresh and --kept-from: one or the other (--fresh replays every log at this code, --kept-from reads a commit's kept records)");
   if (opts.fresh) return { kept: new Map(), line: null };
   const { kept } = keptRecords(view, files, assume, opts.keptFrom !== undefined ? { from: opts.keptFrom } : {});
+  if (opts.quiet) return { kept, line: null };
   const note = opts.keptFrom !== undefined && kept.size ? keptFromNote(view, opts.keptFrom) : null;
-  return { kept, line: `${keptLine(view, kept.size, files.length, opts.keptFrom)}${note ? `\n${note}` : ""}` };
+  // None kept at this code for some logs: the newest commit whose code has them (round 60, the round-58-records-views
+  // report point 1).
+  const hint = opts.keptFrom === undefined && kept.size < files.length ? keptElsewhereHint(view, keptElsewhere(view, files, assume), files.length) : "";
+  return { kept, line: `${keptLine(view, kept.size, files.length, opts.keptFrom, opts.all)}${note ? `\n${note}` : ""}${hint ? `\n${hint}` : ""}` };
 }
 
 /**
@@ -62,11 +82,20 @@ export function measuredRecords<V extends MeasuredView>(view: V, files: readonly
  */
 export function keptMissingLine(sub: string, left: number, fresh: boolean): string | null {
   if (!left || fresh) return null;
-  return `zmdlogs ${sub}: no kept records at this code for ${left} log(s): \`npm run measure\` first (background mode, about a minute for every log, its records kept), or --kept-from <ref> (a commit measure ran at, nothing replayed); queueing for the test lock to replay them`;
+  // The commit replaysLeft found the records kept at (round 60, the round-58-records-views report point 1): said here,
+  // before the lock's queue, where the agent decides whether to wait.
+  const at = lastLeft ? keptElsewhere(lastLeft.view as MeasuredView, lastLeft.files, lastLeft.assume) : null;
+  const ref = at ? `--kept-from ${at.commit} (measure kept ${at.kept} of these logs' records there, ${at.back ? `${at.back} commit(s) back` : "at HEAD"}: nothing replayed)` : "--kept-from <ref> (a commit measure ran at, nothing replayed)";
+  return `zmdlogs ${sub}: no kept records at this code for ${left} log(s): \`npm run measure\` first (background mode, about a minute for every log, its records kept), or ${ref}; queueing for the test lock to replay them`;
 }
+
+/** The last replaysLeft call's selection (keptMissingLine's hint reads it: the dispatcher calls one, then the other). */
+let lastLeft: { readonly view: string; readonly files: readonly string[]; readonly assume: Readonly<Record<string, string>> } | null = null;
 
 /** How many of these fixtures a view would replay: those measure kept no records for (all with `fresh`, none with `keptFrom`). */
 export function replaysLeft(view: MeasuredView, files: readonly string[], assume: Readonly<Record<string, string>>, opts: MeasuredOptions = {}): number {
   if (opts.keptFrom !== undefined) return 0;
-  return files.length - measuredRecords(view, files, assume, opts).kept.size;
+  lastLeft = { view, files, assume };
+  if (opts.fresh) return files.length;
+  return files.length - keptRecords(view, files, assume).kept.size;
 }
