@@ -565,6 +565,8 @@ interface CueEnv {
   /** The controlled operator's Final Strikes since the rule last fired. */
   readonly strikes: number;
   readonly lastPress: ReadonlyMap<string, number>;
+  /** The `combo` cue as seen: its icon up, whatever its place in the queue (the onset a rule's reaction delay runs from). */
+  readonly iconUp?: true;
 }
 
 const inRange = (x: number, r: { readonly atLeast?: number; readonly below?: number }) => (r.atLeast === undefined || x >= r.atLeast) && (r.below === undefined || x < r.below);
@@ -594,7 +596,15 @@ export function comboIcon(ctx: TimelineContext, st: TimelineState, op: string, f
  */
 function comboNext(env: CueEnv, op: string): boolean {
   const icon = comboIcon(env.ctx, env.st, op, env.frame);
-  return icon !== null && icon.ahead.length === 0;
+  return icon !== null && (env.iconUp === true || icon.ahead.length === 0);
+}
+
+/** Whether a cue reads a combo's icon (`combo`): its onset is read with the icon up, its firing with the queue (playRules). */
+function readsComboIcon(cue: PolicyCue): boolean {
+  if ("all" in cue) return cue.all.some(readsComboIcon);
+  if ("any" in cue) return cue.any.some(readsComboIcon);
+  if ("not" in cue) return readsComboIcon(cue.not);
+  return "combo" in cue;
 }
 
 /** The operator's combo is off cooldown (lit or not): the skill its button shows (the `comboCooldown` cue). */
@@ -768,6 +778,9 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   const fired = list.rules.map(() => 0);
   const givenUp: { frame: number; step: PolicyStep; rule: number | null }[] = [];
   const onset: (number | null)[] = list.rules.map(() => null);
+  // Per rule: whether its cue reads a combo's icon, and whether its cue holds with the queue read (its combo next).
+  const iconCue = list.rules.map((r) => readsComboIcon(r.when));
+  const queueNext: boolean[] = list.rules.map(() => false);
   const readyAt: number[] = list.rules.map(() => 0);
   const strikesSince: number[] = list.rules.map(() => 0);
   const lastPress = new Map<string, number>();
@@ -872,15 +885,24 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
 
   for (let frame = 0; frame <= end; ) {
     st = stateAt(frame);
-    // What the player sees now: each rule's cue, its onset and the delay to it (watched during the opener too).
+    // What the player sees now: each rule's cue, its onset and the delay to it (watched during the opener too). A
+    // `combo` cue's onset is its icon's coming up, wherever it stands in the queue: the player has seen it; the rule
+    // fires once its combo is also the one the key fires next (`next`; round 59: no second reaction delay after the
+    // older icon's press, which the player sees coming).
     for (let i = 0; i < list.rules.length; i++) {
       const env: CueEnv = { ctx, st, frame, strikes: strikesSince[i] as number, lastPress };
-      if (cueHolds(env, (list.rules[i] as PolicyRule).when)) {
+      const when = (list.rules[i] as PolicyRule).when;
+      const icon = iconCue[i] === true;
+      if (cueHolds(icon ? { ...env, iconUp: true } : env, when)) {
         if (onset[i] === null) {
           onset[i] = frame;
           readyAt[i] = frame + drawDelay(i);
         }
-      } else onset[i] = null;
+        queueNext[i] = !icon || cueHolds(env, when);
+      } else {
+        onset[i] = null;
+        queueNext[i] = false;
+      }
     }
     // A press changes what the cues read: they are read again at the next frame (as the frame-by-frame driver does).
     let pressedNow = false;
@@ -902,7 +924,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
       if (openerEnd < 0 && queue.every((q) => q.rule !== null)) openerEnd = frame;
       if (action === null && queue.length === 0) {
         for (let i = 0; i < list.rules.length && action === null; i++) {
-          if (onset[i] === null || frame < (readyAt[i] as number)) continue;
+          if (onset[i] === null || frame < (readyAt[i] as number) || !queueNext[i]) continue;
           const rule = list.rules[i] as PolicyRule;
           const [first, ...rest] = stepsOf(rule);
           const next = startable(first as PolicyStep);

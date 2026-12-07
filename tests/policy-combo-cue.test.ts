@@ -63,6 +63,25 @@ describe("the Kay team without Liino's combo rule (round 57's list before its fi
     expect(next).toBeGreaterThan(0);
   });
 
+  it("a combo rule's reaction delay runs from its icon's coming up: it fires as its combo becomes next, no second delay", () => {
+    // A press of Kay's combo on the frame after one where her icon still waited behind Liino's (the frame hook sees
+    // the state after the frame's presses): with the delay drawn when she became next (0.15–0.45 s) none could be.
+    let behindAt = -2;
+    let atOnce = 0;
+    playRules(data, fight(), resolved(noLiino), {
+      seed: 1,
+      observer: {
+        frame: (v) => {
+          if ((comboIcon(v.ctx, v.st, KAY, v.frame)?.ahead.length ?? 0) > 0) behindAt = v.frame;
+        },
+        press: (a, frame) => {
+          if (a.operator === KAY && a.skill === `${KAY}_combo_skill` && behindAt === frame - 1) atOnce++;
+        },
+      },
+    });
+    expect(atOnce).toBeGreaterThan(0);
+  });
+
   it("the diagnosis: Liino's icon, never pressed, holds Kay's behind it; none under `free`", () => {
     const q = diagnoseRules(data, fight(), resolved(noLiino), { seed: 1 }).diagnosis;
     const liino = q.operators.find((o) => o.operator === "chr_0035_liino")?.combo;
