@@ -3,7 +3,8 @@
 // words against docs/design/data.md's "Questions and the command that answers them" table and `efsim zmdlogs`' usage
 // entries, ranked by the words they share (a word's weight by how rare it is among the entries), the best few shown.
 // Since round 24 (round 23's own report point 1: two reports asked for what measure --hits and edit.ts already did) also
-// every scripts/*.ts header's usage (its --help text): one entry per script and one per option line.
+// every scripts/*.ts header's usage (its --help text): one entry per script and one per option line. Since round 60
+// (the round-59-combo-windows report point 3) every probe's under scripts/probes/ too.
 // Before suggesting a view in a friction report: `zmdlogs which` (docs/friction/README.md's request).
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -101,16 +102,39 @@ export function scriptEntries(file: string, header: string): WhichEntry[] {
 /** At most how many lines of a script's header, before its first option, its own entry takes (scriptEntries). */
 const SCRIPT_HEAD_LINES = 6;
 
-/** Every scripts/*.ts file's header usage as entries (scriptEntries). */
+/**
+ * Every scripts/*.ts file's header usage as entries (scriptEntries), and every probe's under scripts/probes/<topic>/
+ * (round 60, the round-59-combo-windows report point 3: the window probes, combo-order.ts, unused-windows.ts and
+ * kept-triggers.ts, were found only through CLAUDE.md's prose), as `node scripts/probes/<topic>/<file>.ts`.
+ */
 export function allScriptEntries(root = REPO_ROOT): WhichEntry[] {
   const dir = join(root, "scripts");
-  return readdirSync(dir)
-    .filter((f) => f.endsWith(".ts"))
-    .sort()
-    .flatMap((f) => {
-      const header = headerOf(readFileSync(join(dir, f), "utf8"));
-      return header ? scriptEntries(f, header) : [];
+  return scriptFiles(dir).flatMap((f) => {
+    const header = headerOf(readFileSync(join(dir, f), "utf8"));
+    if (!header) return [];
+    const entries = scriptEntries(f, header);
+    return f.startsWith("probes/") ? entries.map((e) => ({ ...e, question: probeQuestion(e.question) })) : entries;
+  });
+}
+
+/**
+ * A probe entry's text without its paths (`docs/open-problems.md`, `scratch/x.jsonl`, a citation's `file.ts`): most
+ * probe headers cite where their finding went, and with 150 of them those words outweighed a script's own (with them,
+ * "replace part of a line in a doc" ranked split-tests.ts over edit.ts: "doc" had become common).
+ */
+export function probeQuestion(text: string): string {
+  return text.replace(/\S*\/\S*|\S+\.(?:md|ts|json|jsonl)\b\S*/g, " ").replace(/\s+/g, " ").trim();
+}
+
+/** The .ts files of scripts/ and, recursively, of scripts/probes/, relative to scripts/, sorted. */
+function scriptFiles(dir: string): string[] {
+  const walk = (rel: string): string[] =>
+    readdirSync(join(dir, rel), { withFileTypes: true }).flatMap((e) => {
+      const path = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) return path === "probes" || path.startsWith("probes/") ? walk(path) : [];
+      return e.name.endsWith(".ts") ? [path] : [];
     });
+  return walk("").sort();
 }
 
 /** A file's leading comment block from its "Usage:" line on (all of it without one), as scripts/usage.ts headerUsage reads it. */
@@ -149,7 +173,7 @@ export function whichView(question: string, usage: string, opts: { readonly top?
   const cut = (x: string, n: number) => (x.length > n ? `${x.slice(0, n - 1)}…` : x);
   if (!ranked.length) return `No entry shares a word with "${question}" (docs/design/data.md "Questions and the command that answers them", efsim zmdlogs --help, the scripts' --help): say the question in the views' words (a buff, a clock, a hold, a tail, a target), or it isn't built yet.`;
   return [
-    `The entries closest to "${question}" (docs/design/data.md's question table, efsim zmdlogs' usage and scripts/*.ts --help; by the words shared, rarer words weigh more):`,
+    `The entries closest to "${question}" (docs/design/data.md's question table, efsim zmdlogs' usage and the --help of scripts/*.ts and scripts/probes/; by the words shared, rarer words weigh more):`,
     ...ranked.map((r) => `  ${r.entry.from === "data.md" ? cut(r.entry.command, 140) : r.entry.command}\n      ${cut(r.entry.question, 200)}  [${r.words.join(", ")}]`),
   ].join("\n");
 }
