@@ -26,6 +26,11 @@ scratch/. If one no longer runs, fix it or delete it with its line here (a
 probe a committed view replaces is deleted). A question several agents ask
 belongs in a view (`efsim zmdlogs …`), not here.
 
+A probe keeps its work in a `main` behind the entry guard, its pure helpers
+exported (scripts/scratch-template.ts's shape since round 60, the
+round-58-lock-and-test-tools report point 3: rule-runs.ts ran every rule
+list on a test's import), so a test imports a helper without running it.
+
 A probe that reads the hit records takes them through `hitsOf(data, fixture)`
 (@efsim/logs: this code's cache, computed once where missing), never a
 directory of scratch/hits-cache/ picked by `readdir` (round 27, the Typhoeus
