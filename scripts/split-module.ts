@@ -354,11 +354,17 @@ export function rewriteImporter(importerPath: string, text: string, sourcePath: 
 }
 
 /** Prose citations "<source>.ts <name>" (the name in backticks too) of a moved name, rewritten to its new file. */
-export function rewriteCitations(text: string, sourceFile: string, home: ReadonlyMap<string, string>): string {
+export function rewriteCitations(text: string, sourceFile: string, home: ReadonlyMap<string, string>, repoPaths?: ReadonlyMap<string, string>): string {
   const esc = sourceFile.replace(/[.]/g, "\\.");
-  return text.replace(new RegExp(`\\b${esc} (\`?)([A-Za-z_$][\\w$]*)`, "g"), (whole, tick: string, name: string) => {
+  // A citation with folders before the file (`planning/search.ts STATE_KEY`) names as many of the new file's
+  // (`timeline/statekey.ts`), from `repoPaths` (new file → repository path), round 58.
+  return text.replace(new RegExp(`((?:[\\w.-]+/)*)\\b${esc} (\`?)([A-Za-z_$][\\w$]*)`, "g"), (whole, dirs: string, tick: string, name: string) => {
     const g = home.get(name);
-    return g && g !== sourceFile ? `${basename(g)} ${tick}${name}` : whole;
+    if (!g || g === sourceFile) return whole;
+    const depth = dirs.split("/").filter(Boolean).length;
+    const repo = repoPaths?.get(g);
+    const named = depth && repo ? repo.split("/").slice(-1 - depth).join("/") : `${dirs}${basename(g)}`;
+    return `${named} ${tick}${name}`;
   });
 }
 
@@ -466,14 +472,19 @@ function main(argv: readonly string[]): number {
   say(`split-module: the ${was.length} top-level statements are the original's (export aside)`);
   // The citations.
   let cited = 0;
-  for (const f of [...trackedFiles("*.md").filter((x) => !/^docs\/(journal\/|journal\.md$|friction\/|friction-done\/|tried\/|analysis\/|kit-batches\/)/.test(x)), ...importers, ...written.map(([p]) => relative(ROOT, p))]) {
+  const repoPaths = new Map(Object.keys(targets).map((f) => [f, relative(ROOT, join(dir, f)).replace(/\\/g, "/")]));
+  for (const f of [...trackedFiles("*.md").filter((x) => !/^docs\/(journal\/|journal\.md$|friction\/|friction-done\/|for-the-lead\/|tried\/|analysis\/|kit-batches\/)/.test(x)), ...importers, ...written.map(([p]) => relative(ROOT, p))]) {
     const p = resolve(ROOT, f);
     const text = readFileSync(p, "utf8");
-    const out = rewriteCitations(text, sourceFile, plan.home);
-    if (out !== text) {
-      writeFileSync(p, out);
-      cited++;
+    const out = rewriteCitations(text, sourceFile, plan.home, repoPaths);
+    if (out === text) continue;
+    // CLAUDE.md is the lead's (round 58): its citations become a proposal (check-links --propose).
+    if (f === "CLAUDE.md") {
+      say("split-module: CLAUDE.md cites a moved name: it is the lead's; `node scripts/check-links.ts --propose <slug>` writes the proposal (docs/for-the-lead/README.md)");
+      continue;
     }
+    writeFileSync(p, out);
+    cited++;
   }
   say(`split-module: citations of moved names rewritten in ${cited} file(s); now npx tsc --noEmit, npm run lint:changed, node scripts/check-links.ts, and a measure --base HEAD that moves no log`);
   // The families (round 32, the round-33-typhoeus report point 3): the new files join their source's, in

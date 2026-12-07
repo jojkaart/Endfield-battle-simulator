@@ -125,6 +125,8 @@ describe("split-module into another folder, --via a barrel (round 58)", () => {
     expect(rewriteImporter("/r/src/planning/rules.ts", importer, "/r/src/planning/search.ts", plan.home, ["../timeline/statekey.ts"], "/r/src/core.ts")).toBe('import { STATE_KEY } from "../core.ts";\nimport { search } from "./search.ts";\n');
     expect(rewriteImporter("/r/tests/x.test.ts", 'import { STATE_KEY } from "../src/planning/search.ts";\n', "/r/src/planning/search.ts", plan.home, ["../timeline/statekey.ts"], "/r/src/core.ts")).toBe('import { STATE_KEY } from "../src/timeline/statekey.ts";\n');
     expect(rewriteCitations("search.ts STATE_KEY", "search.ts", plan.home)).toBe("statekey.ts STATE_KEY");
+    const repo = new Map([["../timeline/statekey.ts", "packages/engine/src/timeline/statekey.ts"]]);
+    expect(rewriteCitations("its planning/search.ts STATE_KEY rule, src/planning/search.ts `KeyRule`, planning/search.ts search", "search.ts", plan.home, repo)).toBe("its timeline/statekey.ts STATE_KEY rule, src/timeline/statekey.ts `KeyRule`, planning/search.ts search");
   });
 });
 
