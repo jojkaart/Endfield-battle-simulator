@@ -4,9 +4,42 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 329 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 330 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-07: Round 60 agent A: measure's kept records
+
+**Goal:** friction improvement round 60, agent A (base b4e3b2b): what measure keeps and what the views read back
+without a replay, and the totals-only measure's seam (the backlog-after-round-58 point 2; the round-58-records-views
+report points 1–2; the round-59-combo-windows report points 1, 7, 8; the round-59-cooldowns report points 2–3).
+
+**Done:**
+
+- measure's section headings name a variant's after side ("→ variant 1 (…)"), not "measured" (a48c9ba).
+- A view at a tree whose code kept no records names the newest commit among HEAD and its 29 ancestors whose code
+  did (measuredrecords.ts keptElsewhere; keptMissingLine says it before the lock's queue), and `--all` says it leaves
+  out the several-targets logs (fd699ba).
+- `zmdlogs decisions` reads measure's kept decision lines (a new view record, `decisions`; `--kept-from`, `--fresh`);
+  checked equal to a fresh replay's lines on 3f78, 79cc, 4bfc, 40d9 and 1d91; `--all --kind COOLDOWN` gives round
+  59's 31 in seconds (feebb4a).
+- The gate rows' older icons carry their class (PressIcons.why: `pressed`, `slow-down`, `cooldown`, `other`);
+  measure's Time gates line sums them per group ("older icon up") and lists the development classes by operator
+  that moved; combo-order.ts reads the kept rows (`--fresh` replays). At 18b8eb0 over the 100 development logs: 240
+  presses with an older icon up, 37 of them only behind windows a press already ran in (combo-order's replay counts
+  those as no icon), 73 inside one slow-down, 73 opened inside the cooldown, 57 other (6a48d29).
+- docs/design/tests.md "The time-gate counters": the six counters side by side (0b7c546).
+- snapshotentry.ts entryOfCheck (825a5af) and scripts/probes/totals/cross-tree-entry.ts (8107d27): a variant
+  tree's entryOfCheck on this tree's check gives the variant's own entry (LEAVING_EDGE_MS ×4 on 3aa6, 9c6e, e82d,
+  40d9), 0.01–1.0 s against 0.3–18 s.
+
+**Decisions:** the decision lines are a describing record (no JOB_FORMATS bump: an answer kept without it reads as
+missing). The `pressed` class keeps the engine's icon queue (GateRow.icons) and combo-order's count reconcilable
+instead of changing either. The totals-only worker job, its safety check and measure's routing are carried (a
+round's work); the variant tree needs its own GameData (its fixtureData refuses another module instance's).
+
+**Checks:** identity against b4e3b2b the same (every replay record, the data); measure against b4e3b2b: no log's
+verdicts moved; snapshots:update unchanged.
 
 ## 2026-12-07: Round 59 agent A: cooldowns that end late
 
@@ -322,48 +355,3 @@ seconds, Arclight or Typhoeus) is ready and first in the queue; its answer moves
 **Dead ends:** a full scan of the in-cooldown windows the presses `shut` closes sat behind the lock for over an
 hour and was stopped; the docs quote an eight-log sample (12 presses, trigger 0.03–2.0 s before the replay's
 cooldown end, 6 pressed before it).
-
-## 2026-12-07: Round 57 agent C: the simulation's speed, part 2
-
-Goal: a faster simulation for team runs (the owner's rotation searches and team comparisons), behaviour-preserving, on
-525a2a9, beside agents A (combo windows), B (the owner's rule lists) and D (the test suites' time).
-
-Profile first (`node scripts/profile.ts --base 525a2a9`, unlocked, 4 seeds): on the owner's team at the base,
-playRules 11.10 s of 15.73 s sampled; advance 37.5% (landHit 24.4%), runTriggers 11.6%, cueHolds 11.6% (ultimateReady
-9.1%), nextChangeAfter 11.3% (spCostAt 6.0%), situationAt 9.2%, buttonSkill 8.3% (skillAvailable 7.4%), GC 15.8% self.
-On the Kay team: playRules 23.22 s of 27.57 s; cueHolds 5.10 s, skillAvailable 4.81 s, situationAt 4.61 s, startsNow
-4.23 s, spCostAt 2.31 s, advance 9.28 s. `gear --rules` (Estella, 2 seeds, 1 pass): diagnose 64%, advance 51%.
-
-Dead end first: the brief's lazy `situationAt` as an object literal of own getters (spread-safe: a spread reads them
-all) made the run slower (15.73 → 16.58 s sampled): V8 builds a literal with accessors property by property, about
-2.1 µs each against 31 ns for the eager literal and 8.5 ns for a class with prototype getters (a scratch
-microbenchmark). Kept as docs/tried/2026-12-07-situation-getter-literal.diff.
-
-Done (every commit one function where the file is another agent's or nobody's, named in its message):
-- situation.ts `decideAt`: a predicate decided on a LazyContext (prototype getters, computed when read), only where
-  the context never leaves the call: skillAvailable (timing.ts, a note to A). situationAt gathers its buff lists in
-  one pass (the same lists, order and keys).
-- policy.ts: the combo and ultimate cues answer false before buttonSkill when none of the button's skills could be
-  lit (cooldown, window; the least energy cost, kept per panel).
-- wake.ts nextChangeAfter: the button skills' costs kept per panel, the SP cost attribute read once per operator
-  (resources.ts spCostExtraAt / spCostWith); buffs.ts buffAttr 0 at once without the attribute on any buff;
-  resources.ts maxEnergy kept per context.
-- actions.ts runTriggers (a note to A; not openCombo): the triggers indexed by the event types their `on` can match
-  (events.ts onEventTypes, tests/trigger-index.test.ts), and a trigger's evaluation context built only when it reads
-  one.
-- drivers.ts applyNow: the event stepping's press skips earliestStart, which startsNow has just answered;
-  landing.ts landHit hands damageOptions its own situation (it worked out one it threw away).
-- rule-runs.ts `--all`: every example list.
-
-Sameness, all at 75469e6 against 525a2a9: rule-runs `--zero` on the four example lists (full and from zero), every
-"all" digest the same (CPU 43.13 → 26.17 s); team-ab "unchanged" (every team's own fight); smoke passed; measure: no
-log's verdicts moved, every group unchanged; identity: 0 of 100 development replay records differ, hold-outs 0 of 29
-(a count), the compiled data the same.
-
-CPU seconds (`npm run bench`, one worker, at-commit copies of both): the owner's team's 32 seeds 48.79 → 31.38 s
-(×1.55); the Kay team's 32 seeds 107.54 → 60.97 s (×1.76); `gear --rules` (Estella, 2 seeds, 1 pass) 459.70 →
-256.38 s (×1.79). After: playRules on the owner's team is advance 45%, landHit 28%, runTriggers 10%, GC 11%.
-
-Not done (would change nothing but is a bigger change): the simulation itself is what's left (advance about 45% of a
-run, landHit 28%, GC 11%); triggerSituation's eventOperator as a lazy context (about 1%: it would leave the call). No
-speed-up found that would change a result.
