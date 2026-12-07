@@ -24,9 +24,15 @@ accessories' Intellect line at 0). Gear: `efsim gear` (below).
 | Liino | Bedazzling Night Debut | LYNX Gauntlets T1, LYNX Slab ×2; Eternal Xiranite Light Armor |
 | Perlica (P5) | Stanza of Memorials | Pulser Labs Disruptor Suit, Gloves, Calibrator; LYNX Slab (2026-11-16, gear played by the rules; was Probe + Hot Work Power Cartridge) |
 
-**Team order** doesn't matter: no kit of this team (nor its gear or
-weapons) reads team slots (only Si's does), so tests/team-order.test.ts
-checks every order gives the same hits.
+**Team order** matters only for combo icons that come up on the same
+frame: no kit of this team (nor its gear or weapons) reads team slots
+(only Si's does), but since round 55 one press of the shared combo key
+fires the oldest icon up, and icons that come up together fire in team
+slot order unless the game's combo priority setting (the scenario's
+`comboPriority`) orders them (in-game test 126, engine assumption
+`combo-queue` `queue`). tests/team-order.test.ts checks that every order
+gives the same hits once the combo priority is kept; the combo order
+under the rules: "Combo order" below.
 
 **Controlled operator: Typhoeus.** The payoff table's basic-chain
 ceilings: Typhoeus 537,961 (her aerial basic attacks while hovering,
