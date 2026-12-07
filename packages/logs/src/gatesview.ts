@@ -219,9 +219,12 @@ export function gateRows(data: GameData, log: string, fx: LogFixture, opts: { re
       const [op, skill] = w.key.split(">") as [string, string | undefined];
       const end = Number.isFinite(w.end.frame) ? w.end.frame : w.end.from + FPS;
       const from = w.first.frame;
-      const press = made.find((m) => m.cast.operator === op && m.cast.kind === "combo" && !m.cast.unlogged && (skill === undefined || m.skillId === skill) && m.frame >= from - 1 && m.frame <= end + 1);
-      const used = press !== undefined;
+      // A press of one of the window's own combos (round 59: Rossi's combo 3, which has a window of its own, and
+      // Camille's Hunter Pursuit, which has none, had counted as presses of her plain window: 15 of the 41 presses
+      // `--windows-in-cooldown` put before the ready frame, judged against another skill's cooldown).
       const combos = windowSkillsOf(qc, op, skill);
+      const press = made.find((m) => m.cast.operator === op && m.cast.kind === "combo" && !m.cast.unlogged && m.skillId !== null && combos.includes(m.skillId) && m.frame >= from - 1 && m.frame <= end + 1);
+      const used = press !== undefined;
       for (const e of [w.first, ...w.refreshes]) {
         const forced = e.kind === "forced";
         const source = e.source ? sourceWords(e.source) : e.by !== undefined ? `trigger ${e.by}` : forced ? "forced" : "?";
