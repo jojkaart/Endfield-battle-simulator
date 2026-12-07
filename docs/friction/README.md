@@ -124,7 +124,15 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    builds a view or changes a rule CLAUDE.md should name proposes the
    lines in its summary's "For the lead" section, quoted as they would
    read and with the paragraph they go in, and the lead (or the owner)
-   applies them on merge.
+   applies them on merge. Since round 58 (the round-56-engine-records
+   report point 2: a move CLAUDE.md cited failed its branch's doc-links
+   test) the branch also writes them as a file,
+   `docs/for-the-lead/<slug>.md` (scripts/edit.ts blocks in fences:
+   [its README](../for-the-lead/README.md)): `node scripts/check-links.ts`
+   reports a stale CLAUDE.md citation such a block replaces as "proposed
+   for the lead", not a failure (`--propose <slug>` writes the block),
+   `npm run merge` names the file, and the lead applies it with `node
+   scripts/edit.ts` and `git rm`s it in the merge.
 
 ## What a report contains
 

@@ -8,7 +8,15 @@
 // in other files, three of them wrong before the split): in the docs (the journal's, friction's and tried diffs'
 // history aside) and the packages' and scripts' sources, each code-shaped identifier (camelCase, PascalCase,
 // UPPER_CASE, or in backticks) must be declared in a file of that name. Printed as warnings; tests/doc-links.test.ts
-// holds the tree to none.
+// holds the tree to none. Each names the source files that declare the identifier now.
+//
+// CLAUDE.md is the lead's (docs/friction/README.md point 6), so a branch that moves a declaration CLAUDE.md cites can't
+// fix the citation (round 58, the round-56-engine-records report point 2: a branch's premerge carried a known red
+// doc-links line). The branch proposes the edit in docs/for-the-lead/<slug>.md, in scripts/edit.ts format inside a
+// fenced block (`@@@ CLAUDE.md`, then the old and new text); a stale CLAUDE.md citation whose line such a block
+// replaces by text without it is "proposed for the lead" (StaleCitation.proposed), printed but not failing. `npm run
+// merge` names a merged branch's proposals; the lead applies them (`node scripts/edit.ts docs/for-the-lead/<slug>.md`)
+// and `git rm`s the file in the merge.
 //
 // A heading that carries its own `<a id="…"></a>` (docs/in-game-tests.md's tests: `### <a id="test-100"></a>100. …
 // (status)`) is linked by that id: a link by the heading's slug is broken, since the slug moves with the heading's
@@ -20,11 +28,15 @@
 //        node scripts/check-links.ts --fix   rewrites the links it can: a heading's slug to its own id, and a missing
 //                                           anchor that starts with a number ("#100-…") to the one heading of that
 //                                           number there (its id, else its slug); then checks again
+//        node scripts/check-links.ts --propose <slug>   appends to docs/for-the-lead/<slug>.md a block per stale
+//                                           CLAUDE.md citation not yet proposed whose identifier one source file
+//                                           declares: its line, the citation naming that file (proposedLine)
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseEdits } from "./edit.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -217,6 +229,48 @@ export interface StaleCitation {
   readonly cited: string;
   readonly identifier: string;
   readonly why: string;
+  /** The source files (repository paths) that declare the identifier now, at most three. */
+  readonly declaredIn: readonly string[];
+  /** A citation in CLAUDE.md a docs/for-the-lead/ block replaces: that file (round 58). Not a failure. */
+  readonly proposed?: string;
+}
+
+/** Where a branch proposes its CLAUDE.md edits (round 58, the round-56-engine-records report point 2). */
+export const FOR_THE_LEAD = "docs/for-the-lead";
+
+/** One proposed edit of CLAUDE.md: its file in docs/for-the-lead/, the old and the new text. */
+export interface LeadProposal {
+  readonly file: string;
+  readonly old: string;
+  readonly new: string;
+}
+
+/** The CLAUDE.md edits the files in docs/for-the-lead/ propose (README.md aside), in scripts/edit.ts format. */
+export function leadProposals(root: string = ROOT): LeadProposal[] {
+  const dir = join(root, FOR_THE_LEAD);
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((f) => f.endsWith(".md") && f !== "README.md")
+    .sort()
+    .flatMap((f) => {
+      const file = `${FOR_THE_LEAD}/${f}`;
+      return parseEdits(readFileSync(join(dir, f), "utf8"))
+        .filter((e) => e.path === "CLAUDE.md")
+        .flatMap((e) => e.blocks.map((b) => ({ file, old: b.old, new: b.new })));
+    });
+}
+
+/**
+ * A CLAUDE.md line with its stale citation `cited` (`[dir/]file.ts id`) naming `declaredAt` (a repository path)
+ * instead: as many folders before the file name as the citation gave.
+ */
+export function proposedLine(line: string, cited: string, declaredAt: string): string {
+  const m = /^((?:[\w.-]+\/)*)([\w.-]+\.ts) (.*)$/.exec(cited);
+  if (!m) return line;
+  const depth = (m[1] as string).split("/").filter(Boolean).length;
+  const parts = declaredAt.split("/");
+  const named = parts.slice(Math.max(0, parts.length - 1 - depth)).join("/");
+  return line.replace(cited, `${named} ${m[3] as string}`);
 }
 
 /** The names a TypeScript source declares (functions, consts, lets, classes, interfaces, types, enums, re-exports, members `name:` / `name(`). */
@@ -242,15 +296,21 @@ export function staleCitations(root: string = ROOT): StaleCitation[] {
   const sources = ls("*.ts").filter((f) => /^(packages|scripts)\//.test(f));
   const byName = new Map<string, Set<string>>();
   const texts = new Map<string, string>();
+  const declaring = new Map<string, string[]>();
   for (const f of sources) {
     const text = readFileSync(join(root, f), "utf8");
     texts.set(f, text);
     const base = f.slice(f.lastIndexOf("/") + 1);
     const names = byName.get(base) ?? new Set<string>();
-    for (const n of declaredNames(text)) names.add(n);
+    for (const n of declaredNames(text)) {
+      names.add(n);
+      declaring.set(n, [...(declaring.get(n) ?? []), f]);
+    }
     byName.set(base, names);
   }
-  const files = [...ls("*.md").filter((f) => !HISTORY.test(f)), ...sources];
+  // A branch's proposals carry the old citations on purpose: not checked, but read for CLAUDE.md's.
+  const files = [...ls("*.md").filter((f) => !HISTORY.test(f) && !f.startsWith(`${FOR_THE_LEAD}/`)), ...sources];
+  const proposals = leadProposals(root);
   const out: StaleCitation[] = [];
   for (const rel of files) {
     const text = texts.get(rel) ?? readFileSync(join(root, rel), "utf8");
@@ -263,10 +323,38 @@ export function staleCitations(root: string = ROOT): StaleCitation[] {
         const names = path && !path.startsWith("packages/") && !path.startsWith("scripts/") && existsSync(join(root, path)) ? declaredNames(readFileSync(join(root, path), "utf8")) : byName.get(file);
         if (!names) continue; // a file outside packages/ and scripts/ (a test's, a scratch script's), or one gone: the links' and the reader's
         if (names.has(id)) continue;
-        out.push({ file: rel, line: i + 1, cited: m[0], identifier: id, why: `no file named ${file} declares ${id}` });
+        const declaredIn = (declaring.get(id) ?? []).slice(0, 3);
+        const proposed = rel === "CLAUDE.md" ? proposals.find((p) => !p.new.includes(m[0]) && p.old.split("\n").some((o) => o.includes(m[0]) && line.includes(o.trim())))?.file : undefined;
+        out.push({ file: rel, line: i + 1, cited: m[0], identifier: id, why: `no file named ${file} declares ${id}${declaredIn.length ? ` (declared in ${declaredIn.join(", ")})` : ""}`, declaredIn, ...(proposed ? { proposed } : {}) });
       }
     }
   }
+  return out;
+}
+
+/**
+ * check-links --propose <slug>: per stale CLAUDE.md citation not yet proposed whose identifier exactly one source file
+ * declares, a block (scripts/edit.ts format, fenced) replacing its line by proposedLine's, appended to
+ * docs/for-the-lead/<slug>.md (made with a header when new); what it wrote, or why a citation was left.
+ */
+export function writeProposals(stale: readonly StaleCitation[], slugName: string, root: string = ROOT): string[] {
+  const out: string[] = [];
+  const lines = readFileSync(join(root, "CLAUDE.md"), "utf8").split("\n");
+  const blocks: string[] = [];
+  for (const c of stale.filter((x) => x.file === "CLAUDE.md" && !x.proposed)) {
+    if (c.declaredIn.length !== 1) {
+      out.push(`CLAUDE.md:${c.line}: "${c.cited}" left: ${c.declaredIn.length ? `declared in ${c.declaredIn.length} files` : "declared nowhere"}: write its block by hand`);
+      continue;
+    }
+    const line = lines[c.line - 1] as string;
+    blocks.push(["", `CLAUDE.md line ${c.line}: "${c.cited}" (${c.identifier} is declared in ${c.declaredIn[0]} now).`, "", "```", "@@@ CLAUDE.md", "<<<<<<<", line, "=======", proposedLine(line, c.cited, c.declaredIn[0] as string), ">>>>>>>", "```"].join("\n"));
+    out.push(`CLAUDE.md:${c.line}: "${c.cited}" → ${c.declaredIn[0]}`);
+  }
+  if (!blocks.length) return out.length ? out : ["nothing to propose"];
+  const file = join(root, FOR_THE_LEAD, `${slugName}.md`);
+  const head = existsSync(file) ? readFileSync(file, "utf8").trimEnd() : `# For the lead: ${slugName}\n\nThis branch's proposed CLAUDE.md edits (docs/for-the-lead/README.md): apply with \`node scripts/edit.ts ${FOR_THE_LEAD}/${slugName}.md\` on merge, then \`git rm\` this file.`;
+  writeFileSync(file, `${head}\n${blocks.join("\n")}\n`);
+  out.push(`wrote ${blocks.length} block(s) to ${FOR_THE_LEAD}/${slugName}.md`);
   return out;
 }
 
@@ -309,9 +397,17 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (process.argv.includes("--fix")) for (const l of fixLinks(brokenLinks())) process.stdout.write(`check-links --fix: ${l}\n`);
   const broken = brokenLinks();
   for (const b of broken) process.stdout.write(`${b.file}:${b.line}: ${b.target} — ${b.why}\n`);
-  const stale = staleCitations();
-  for (const c of stale) process.stdout.write(`${c.file}:${c.line}: warning: "${c.cited}": ${c.why}\n`);
-  if (stale.length) process.stdout.write(`check-links: ${stale.length} stale citation(s) of a source file's identifier (warnings; tests/doc-links.test.ts fails on them)\n`);
+  const all = staleCitations();
+  const proposeAt = process.argv.indexOf("--propose");
+  if (proposeAt >= 0) {
+    const slugArg = process.argv[proposeAt + 1];
+    if (!slugArg || slugArg.startsWith("--")) throw new Error("check-links: --propose takes a slug (docs/for-the-lead/<slug>.md)");
+    for (const l of writeProposals(all, slugArg)) process.stdout.write(`check-links --propose: ${l}\n`);
+  }
+  const stale = proposeAt >= 0 ? staleCitations() : all;
+  for (const c of stale) process.stdout.write(`${c.file}:${c.line}: ${c.proposed ? `proposed for the lead in ${c.proposed}` : "warning"}: "${c.cited}": ${c.why}\n`);
+  const failing = stale.filter((c) => !c.proposed);
+  if (failing.length) process.stdout.write(`check-links: ${failing.length} stale citation(s) of a source file's identifier (warnings; tests/doc-links.test.ts fails on them${failing.some((c) => c.file === "CLAUDE.md") ? "; one in CLAUDE.md, the lead's: --propose <slug> writes its proposal" : ""})\n`);
   const damaged = damagedDocs();
   for (const d of damaged) process.stdout.write(`${d.file}:${d.line}: ${d.why} (a shell substitution's damage?): ${d.text}\n`);
   process.stdout.write(`check-links: ${broken.length} broken relative link${broken.length === 1 ? "" : "s"}, ${damaged.length} damaged-looking line${damaged.length === 1 ? "" : "s"} in ${markdownFiles().length} Markdown files\n`);
