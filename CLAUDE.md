@@ -167,7 +167,17 @@ advances); a new gate that can move a start earlier than the frame it is
 given goes before gatesFrom's first `limit` check. The rule driver
 judges every press, the basic attack included, with startsNow on the
 state it reads, and applies a press to that state (`stepping: "frames"`
-is the reference that applies it to the last press's state). A finisher (skillSpecification 8)
+is the reference that applies it to the last press's state; after
+startsNow said yes the press goes through drivers.ts `applyNow`, without
+earliestStart, the frame stepping keeping `apply`). A predicate decided
+where its context never leaves the call goes through situation.ts
+`decideAt` (a LazyContext: prototype getters, computed when read; never
+spread or stored: a spread drops them; an object literal with getters
+was slower than the eager one,
+docs/tried/2026-12-07-situation-getter-literal.diff). events.ts
+`onEventTypes` names the event types a trigger's `on` can match and
+runTriggers walks only those: a new TriggerOn kind or eventMatches case
+updates it (tests/trigger-index.test.ts). A finisher (skillSpecification 8)
 is the controlled operator's: control evidence as a basic hit with
 Stagger is (castassembly.ts controlSwaps;
 scripts/probes/arcane/finisher-control.ts). A cast's no-jump path waits
@@ -1139,7 +1149,7 @@ complex to verify"):
   speed lead's files: `node scripts/lead-files.ts --profile
   scratch/profile/<time> --split …`. A
   behaviour-preserving change to the rule driver or the timeline: `node
-  scripts/probes/planning/rule-runs.ts --team … --zero --quiet` at the
+  scripts/probes/planning/rule-runs.ts --team …|--all --zero --quiet` at the
   base (`at-commit.ts <base> --run …`) and on the tree: every "all"
   digest the same, and playRules' CPU seconds (a `--patch` copy at HEAD
   blocks smoke's plain copy: `--remove` it first).
