@@ -57,30 +57,8 @@ export const TARGET_SITUATION_KEYS = ["enemy", "consumed", "staggered", "enemyHp
 /** A Situation's per-target part (TARGET_SITUATION_KEYS). */
 export type TargetSituation = Pick<Situation, (typeof TARGET_SITUATION_KEYS)[number]>;
 
-/**
- * A situation whose fields are computed when a predicate reads them (timeline/situation.ts situationAt, round 57: built
- * eagerly, each list for every predicate, it was a large part of a rule run). Its getters are own and enumerable, so a
- * spread or a JSON copy of it reads every field (correct, only not lazy); `extend` makes the same lazy fields with
- * further data fields on top, for `self` only (a spread copy carries the symbol too, but isn't `self`).
- */
-export const LAZY_SITUATION: unique symbol = Symbol("lazy situation");
-
-/** What a lazy situation carries under LAZY_SITUATION. */
-export interface LazySituationOrigin {
-  readonly self: object;
-  readonly extend: (extra: object) => object;
-}
-
-/** `{ ...s, ...extra }`, the fields of a lazy situation still computed when read. */
-export function extendSituation<E extends object>(s: Situation, extra: E): Situation & E {
-  const origin = (s as { readonly [LAZY_SITUATION]?: LazySituationOrigin })[LAZY_SITUATION];
-  return origin !== undefined && origin.self === s ? (origin.extend(extra) as Situation & E) : { ...s, ...extra };
-}
-
 /** The context kit predicates and values are evaluated in, for a build's skill. */
 export function evalContext(data: GameData, build: Build, panel: StatPanel, skillId: string, situation: Situation = {}): EvalContext {
-  const origin = (situation as { readonly [LAZY_SITUATION]?: LazySituationOrigin })[LAZY_SITUATION];
-  if (origin !== undefined && origin.self === situation) return origin.extend({ data, build, panel, skillId, skillValue: (s: string, k: string) => skillValue(data, panel, build, s, k) }) as EvalContext;
   return { data, build, panel, skillId, ...situation, skillValue: (s, k) => skillValue(data, panel, build, s, k) };
 }
 
