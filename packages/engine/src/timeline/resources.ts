@@ -210,10 +210,19 @@ export function readySettings(st: Pick<TimelineState, "readyAt" | "readySets">, 
 
 /** Most ultimate energy an operator can hold: its kit's ultimate cost (the highest, if it has several). */
 export function maxEnergy(ctx: TimelineContext, operator: string): number {
+  let byOperator = maxEnergyCache.get(ctx);
+  if (!byOperator) maxEnergyCache.set(ctx, (byOperator = new Map()));
+  const kept = byOperator.get(operator);
+  if (kept !== undefined) return kept;
   const kit = ctx.kits.get(operator);
   const costs = (kit?.skills ?? []).filter((s) => ctx.data.operators[operator]?.skillGroups[s.skillId] === "ultimate").map((s) => skillCosts(ctx, operator, s.skillId, 0).energyCost); // energy costs don't change with time
-  return costs.length ? Math.max(...costs) : 0;
+  const max = costs.length ? Math.max(...costs) : 0;
+  byOperator.set(operator, max);
+  return max;
 }
+
+/** maxEnergy per context and operator: a function of the context alone (round 57: the rule driver's cues read it at every frame). */
+const maxEnergyCache = new WeakMap<TimelineContext, Map<string, number>>();
 
 /** How an energy grant counts (SkillData ObtainCostAction flags). */
 export interface EnergyGrantOptions {
