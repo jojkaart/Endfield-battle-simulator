@@ -14,7 +14,7 @@
 // The view adds the combo windows the replay opened that no logged press of the operator's combo used (the window
 // history, BuffReplay.windowHistory: round 54, the backlog-after-round-52 point 2, in place of the window traces).
 
-import { allActions, FPS, iconQueue, secondsOf, windowKey, type GameData, type QueueContext, type TriggerRefusal, type WatchedFiring } from "@efsim/engine";
+import { allActions, FPS, iconQueue, secondsOf, windowCombos, windowKey, type GameData, type QueueContext, type TriggerRefusal, type WatchedFiring } from "@efsim/engine";
 import type { BuffReplay, MadeCast } from "./buffreplay.ts";
 import { logBuffReplay } from "./logcheck.ts";
 import type { LogFixture } from "./zmdlogs.ts";
@@ -340,9 +340,10 @@ export function refusalLine(r: TriggerRefusal, firings: readonly WatchedFiring[]
   return `      trigger ${r.trigger}: refused ${r.event} at ${s(r.frame)}: ${r.reason} (${r.detail})${taken.length ? ` (taken by ${taken.map((t) => `${r.owner}:${t}`).join(", ")} at the same frame)` : ""}`;
 }
 
-/** A combo-kind skill of `operator`'s kit that needs no combo window (KitSkill.comboWindow false). */
+/** A combo-kind skill of `operator`'s kit that needs no combo window (KitSkill.comboWindow false: engine windowCombos leaves it out). */
 function noWindow(data: Pick<GameData, "kits">, operator: string, skillId: string): boolean {
-  return data.kits.operators[operator]?.skills.find((s) => s.skillId === skillId)?.comboWindow === false;
+  const kit = data.kits.operators[operator];
+  return !!kit?.skills.some((s) => s.skillId === skillId && s.kind === "combo") && !windowCombos(kit).some((s) => s.skillId === skillId);
 }
 
 /** Of the kit triggers that fired in a window's step (WindowTrace.fired), the first of `operator`'s with an openCombo action. */

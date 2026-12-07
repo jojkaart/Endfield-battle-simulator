@@ -21,7 +21,7 @@
 // The hold-outs aren't read.
 import { loadGameData } from "@efsim/data";
 import { devFixtures, fixtureData, logBuffReplay, type WindowStretchRecord } from "@efsim/logs";
-import { secondsOf, windowKey } from "@efsim/engine";
+import { secondsOf, windowCombos, windowKey } from "@efsim/engine";
 import { printHelp } from "../../usage.ts";
 
 if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
@@ -56,7 +56,7 @@ for (const { short, fx } of devFixtures(ids.length ? { ids } : {})) {
   if (!ctx) continue;
   const presses = replay.made.filter((m) => m.window !== undefined && !m.cast.unlogged);
   const opOf = (k: string) => k.split(">")[0] as string;
-  const combos = new Map(ops.map((op) => [op, (d.kits.operators[op]?.skills ?? []).filter((x) => x.kind === "combo" && x.comboWindow !== false).map((x) => x.skillId)]));
+  const combos = new Map(ops.map((op) => [op, windowCombos(d.kits.operators[op]).map((x) => x.skillId)]));
   // A stretch open at a frame (a forced window, the log replay's for a shut press, is none) and no press in it before then.
   const openAt = (w: WindowStretchRecord, f: number) => w.first.kind !== "forced" && w.first.frame <= f && w.end.frame >= f && !(w.end.how === "used" && w.end.frame === f && w.presses.at(-1)?.frame !== f);
   const pressedBefore = (w: WindowStretchRecord, f: number) => w.presses.some((p) => p.frame < f);
