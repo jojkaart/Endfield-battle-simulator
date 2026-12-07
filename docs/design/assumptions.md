@@ -771,6 +771,18 @@ inside the cooldown, 31 and 18 hits worse).
 
 - `shut`: the engine's reading from batch 3 (T5) to round 47: development 92 of 1202 presses shut, hold-outs 60 of
   566.
+  Round 57, with the oldest icon first ([test 126](../in-game-tests.md#test-126)): of the development logs'
+  235 presses with an older icon up (scripts/probes/timing/combo-order.ts; 236 before Camille's Hunter Pursuit
+  stopped setting her ready frame to 0), 87 have an older icon whose window came from a trigger inside its combo's
+  cooldown, a median 2.1 s before its end. These presses are spread over 19 operators and 37 fights, and that older
+  combo was never pressed from that window, or only after a fresh trigger. Under first-in-first-out the icon wasn't
+  up, which is `shut`. `shut` measured as a variant beside fccd520 (every log): the development plain is unchanged at
+  87.4% (2ffa 370 → 369), hold-outs plain 76.1% unchanged, mean |damage error| 2.5 → 2.4%, one hold-out better,
+  abfd mixed (plain 417 → 414, damage 3.1 → 0.9%). Shut presses went from 20 to 67 of 1202 in the development logs,
+  10 → 26 of 566 in the hold-outs, and 43 → 51 in the earlier pending logs. The press-order line of `zmdlogs gates
+  --all` went from 231 to 167 presses with an older icon up. The presses `shut` closes follow a trigger inside the
+  cooldown's last seconds (Typhoeus's nine among them), so the logs don't decide: the default stays `trigger` and
+  [test 128](../in-game-tests.md#test-128) asks the game.
 - `trigger`: development shut presses 92 → 31 of 1202, hold-outs 60 → 23 of 566; plain unchanged (development 87.1%,
   hold-outs 76.0%, 2ffa +1); one hold-out worse by its totals only and abfd mixed (plain 414 → 417, mismatch 1 → 0,
   its totals' error 1.3 → 3.5%: Yvonne's 64.57 s bomb and Si's 66.90 s finisher now plain, their counted damage
@@ -803,6 +815,10 @@ inside the cooldown, 31 and 18 hits worse).
   after the cooldown brings the icon. That rules out `ready`. Its stricter form, `onCooldown: "shut"` (round 55),
   moved no verdict and her shut presses went 9 → 18: nine logged presses need the Sign from the cooldown
   (docs/tried/2026-12-06-typhoeus-combo-shut.diff). `trigger` stays until an opener after the cooldown explains them.
+  Round 57: test 127 doesn't separate `trigger` from `shut`. Its Signs filled early in the cooldown, and under
+  `trigger` their window (6 s from the Sign) is gone by the cooldown's end, as the test's own prediction for the
+  engine said. The nine presses each come inside the window of a Sign from the cooldown's last 0.2–7.3 s
+  (open-problems "Time gates" item 5).
 
 ## combo-window-press
 
@@ -856,6 +872,20 @@ INSIDE lines until that guard: `node scripts/identity.ts` says the same for ever
 reading six times without the guard) and fails on a read of a simulation-only reading. The logs' 236 presses with an older icon up (93 with the older combo pressed next from the
 same window) now read as windows the replay opens that the game showed no icon for, or kept up longer than the
 game: which openings are wrong is a lead for a later round (open-problems "Time gates" item 9).
+
+Round 57 classed the 235 presses by their least explained older icon (combo-order.ts; Camille's Hunter Pursuit no
+longer sets her ready frame to 0).
+
+- 90 aren't window errors. In 79 the older combo was pressed within 3 world frames after the newer one, inside the
+  newer's slow-down. There the placement backs each start out of its own hits through the other's stop and can't
+  order them. In 27 of the 28 such pairs where both presses have a logged cast event, the older's event comes first
+  (13) or in the same ms (14). In 11 more, the log's events put the older first or in the same ms.
+- 87 have an older icon from a trigger inside its cooldown (combo-window-cooldown: test 128).
+- 58 others. Among them are Liino's windows from teammates' reactions in her stance, which were never pressed
+  (17 rows).
+
+So the replay's press order isn't the game's within one slow-down. The simulation is unaffected: it presses one
+combo at a time, by the queue.
 
 - `free`: the engine until round 54 (the default from round 51 until test 126 answered).
 - `queue`: the owner's description and answer (test 126); the default from round 55, a tie by combo priority, else

@@ -64,21 +64,22 @@ suggestions.
 
 | # | test | needs | why only the game | reply, e.g. |
 |---|---|---|---|---|
-| 1 | [106](#test-106) Yinglung's Edge after a pause; Final Stroke | Estella and Si with 3 pieces each | leaving combat and presses aren't logged; the buff isn't listed | `106: the phase change clears them; Final Stroke counts` |
-| 2 | [16](#test-16) a skill pressed during attack 5 | Si (or anyone) | presses aren't logged, and a dropped hit leaves no trace | `16: the Final Strike's number still appears / is gone` |
-| 3 | [97](#test-97) dive attacks | anyone | jumps and dashes aren't logged; players never dive | `97: ten dives 11 s; jump cuts a skill yes; no air dash` |
-| 4 | [108](#test-108) a dive on a Staggered enemy | anyone | no logged dive on a Staggered enemy | `108: a dive isn't the Finisher` |
-| 5 | [54](#test-54) dash cancels a skill | Laevatain; Gilberta or Si | dashes aren't logged | `54: dashes at once, extra hit gone; combo hit gone` |
-| 6 | [109](#test-109) Si's Haste without Initial Stroke | Si | the log records no Haste | `109: A no icon, B icon` |
-| 7 | [100](#test-100) what sets off Rhodagn's bar snapping back | anyone, vs Rhodagn | what he does isn't logged (the data: his phase-change move refills it) | `100: yes, at the model change` |
-| 8 | [98](#test-98) Bottled Milk's DEF on the stat panel | anyone | DEF changes no logged damage | `98: DEF 140 → 167` |
-| 9 | [111](#test-111) perfect dodges during Si's Amp | Si; a ZMDLogs upload | dodges aren't logged | `111: 4 perfect dodges, uploaded; 0, uploaded` |
-| 10 | [112](#test-112) Akekuri's ultimate at full SP | Akekuri with Thermite Cutter | the log records no SP | `112: full 1 PF / 1 Thermite, empty 3 / 2` |
-| 11 | [115](#test-115) what a snack pickup costs in basic attacks | Kay | positions aren't logged, and Kay's logs show no detour | `115: three snacks 3 s, one trip; waffle 2 s; when SP is low` |
-| 12 | [117](#test-117) Tower 24's boss guard from behind | anyone, on Tower 24 | positions aren't logged | `117: from behind full numbers, from the front small` |
-| 13 | [121](#test-121) Laevatain's attack after her combo | Laevatain; a ZMDLogs upload | dodges and jumps aren't logged | `121: uploaded, no dodges; 3 outside, 3 in Twilight` |
-| 14 | [122](#test-122) the Si boss's return: combo cooldowns | anyone, in the Si boss rush | the log records no cooldowns, and every stretch outlasts them | `122: the combo icons ready at once after the cutscene` |
-| 15 | [123](#test-123) a boss rush's starting SP | anyone, in any boss rush | the log records no SP | `123: three segments at the start` |
+| 1 | [128](#test-128) a combo trigger in the cooldown's last seconds | Arclight (or Typhoeus) on a dummy | the log records no cooldowns or icons, and the presses disagree (87 against 47) | `128: icon at the cooldown's end` |
+| 2 | [106](#test-106) Yinglung's Edge after a pause; Final Stroke | Estella and Si with 3 pieces each | leaving combat and presses aren't logged; the buff isn't listed | `106: the phase change clears them; Final Stroke counts` |
+| 3 | [16](#test-16) a skill pressed during attack 5 | Si (or anyone) | presses aren't logged, and a dropped hit leaves no trace | `16: the Final Strike's number still appears / is gone` |
+| 4 | [97](#test-97) dive attacks | anyone | jumps and dashes aren't logged; players never dive | `97: ten dives 11 s; jump cuts a skill yes; no air dash` |
+| 5 | [108](#test-108) a dive on a Staggered enemy | anyone | no logged dive on a Staggered enemy | `108: a dive isn't the Finisher` |
+| 6 | [54](#test-54) dash cancels a skill | Laevatain; Gilberta or Si | dashes aren't logged | `54: dashes at once, extra hit gone; combo hit gone` |
+| 7 | [109](#test-109) Si's Haste without Initial Stroke | Si | the log records no Haste | `109: A no icon, B icon` |
+| 8 | [100](#test-100) what sets off Rhodagn's bar snapping back | anyone, vs Rhodagn | what he does isn't logged (the data: his phase-change move refills it) | `100: yes, at the model change` |
+| 9 | [98](#test-98) Bottled Milk's DEF on the stat panel | anyone | DEF changes no logged damage | `98: DEF 140 → 167` |
+| 10 | [111](#test-111) perfect dodges during Si's Amp | Si; a ZMDLogs upload | dodges aren't logged | `111: 4 perfect dodges, uploaded; 0, uploaded` |
+| 11 | [112](#test-112) Akekuri's ultimate at full SP | Akekuri with Thermite Cutter | the log records no SP | `112: full 1 PF / 1 Thermite, empty 3 / 2` |
+| 12 | [115](#test-115) what a snack pickup costs in basic attacks | Kay | positions aren't logged, and Kay's logs show no detour | `115: three snacks 3 s, one trip; waffle 2 s; when SP is low` |
+| 13 | [117](#test-117) Tower 24's boss guard from behind | anyone, on Tower 24 | positions aren't logged | `117: from behind full numbers, from the front small` |
+| 14 | [121](#test-121) Laevatain's attack after her combo | Laevatain; a ZMDLogs upload | dodges and jumps aren't logged | `121: uploaded, no dodges; 3 outside, 3 in Twilight` |
+| 15 | [122](#test-122) the Si boss's return: combo cooldowns | anyone, in the Si boss rush | the log records no cooldowns, and every stretch outlasts them | `122: the combo icons ready at once after the cutscene` |
+| 16 | [123](#test-123) a boss rush's starting SP | anyone, in any boss rush | the log records no SP | `123: three segments at the start` |
 
 Left out for now: swap tests (15 and parts of 97: the default search
 doesn't swap) and tests for operators the owner doesn't use.
@@ -1837,7 +1838,8 @@ f4d7 one each). Under `ready` the 36 players had the button lit for seconds and 
 trigger. Typhoeus's 7 (1d91's 56.10 s max Signs pressed 1.0 s after her cooldown among them) have no fresh Sign
 before them either; round 49 read them as her max Signs holding the window, which [test 124](#test-124) ruled out (the
 owner, 2026-12-05: only a Sign added brings her combo), so they stay unexplained (fc63's 35.24 s and 9c6e's 26.17 s,
-no cooldown between, where `ready` opens nothing too). The test below isn't needed.
+no cooldown between, where `ready` opens nothing too). The test below isn't needed. **Reopened as
+[test 128](#test-128) (round 57):** with the oldest icon first (test 126), 87 presses read the other way.
 
 **Why:** a combo's trigger can come while the combo is still on cooldown:
 Arclight's cooldown is 3 s, and her own battle skill consumes
@@ -3570,6 +3572,33 @@ itself when the cooldown ends, or only after you make a new Sign (an aerial shot
 **Predictions:** the logs: it appears at the cooldown's end (and goes after about 6 s unused). The engine now: only
 after a new Sign.
 **Reply, e.g.:** `127: icon at the cooldown's end` / `127: no icon until a new Sign`.
+**Round 57:** the answer rules out `ready` only. Signs filled early in her 19 s cooldown are also what the engine's
+`trigger` predicted ("only after a new Sign": its window runs 6 s from the Sign and is gone by the cooldown's end).
+[Test 128](#test-128) asks the case that separates `trigger` from `shut`.
+
+### <a id="test-128"></a>128. A combo trigger in the last second or two of the combo's cooldown: does the icon come up when the cooldown ends? (ready, any operator with a short combo cooldown, Arclight best; decides how often every combo fires)
+
+**Why:** the engine keeps a trigger that comes while the combo is still on cooldown. Its icon comes up when the
+cooldown ends and lasts the rest of its 6 s from the trigger (engine assumption combo-window-cooldown `trigger`,
+decided by the logs in rounds 47 and 49: [test 60](#test-60)). [Test 126](#test-126) settled that one press fires
+the oldest icon up. Read that way, the development logs disagree with the engine in 87 presses (round 57,
+scripts/probes/timing/combo-order.ts). In each, the player pressed a newer combo while an older icon was up by
+`trigger`. That older icon came from a trigger inside its combo's cooldown, a median 2.1 s before the cooldown's end.
+These presses are spread over 19 operators and 37 fights. Under FIFO the older icon wasn't there, which is
+`shut`: a trigger during the cooldown is dropped. But under `shut` the replay finds 47 more logged presses with no
+window. Their trigger came in the cooldown's last seconds (in eight logs scanned, 12 presses: 0.03–2.0 s before
+the replay's cooldown end, 6 of them pressed before that end). Typhoeus has nine such presses, each with a Sign at 8 in her cooldown's last 0.2–7 s and no new
+Sign after. The logs can't tell whether those cooldowns end earlier than the replay's, or whether a late trigger
+is kept. Test 127's Signs came early in her cooldown, so they can't separate the two readings either.
+**How:** Arclight on a dummy, her ultimate first (its forced Electrification lights her combo). Use her combo as soon
+as it lights. About 2 s later (inside its 3 s cooldown) use her battle skill: its extra Electric attack consumes
+the dummy's Electrification, which is her combo trigger. Then only basic attacks, nobody applying Electric. Does her
+icon come up about 1 s later, when the cooldown ends? Or does it stay dark until the next Electrification? With
+Typhoeus instead: let her combo's 19 s cooldown run until 2–3 s are left, then add her 8th Sign (an aerial shot on a
+Nature-inflicted enemy, or a Nature burst). After that, only grounded basic attacks.
+**Predictions:** the engine now (`trigger`): the icon comes up at the cooldown's end and goes about 6 s after the
+trigger. `shut` (the logs' press order): no icon until a new trigger.
+**Reply, e.g.:** `128: Arclight icon at the cooldown's end` / `128: no icon until a new trigger`.
 
 ## Results
 
