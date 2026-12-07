@@ -11,7 +11,7 @@
 // more than ten logs: node scripts/with-lock.ts --name unused-windows --kind single node scripts/probes/timing/unused-windows.ts …
 import { loadGameData, operatorId } from "@efsim/data";
 import { devFixtures, fixtureData, gateRows, logBuffReplay, windowStretches, type WindowStretch } from "@efsim/logs";
-import { secondsOf } from "@efsim/engine";
+import { secondsOf, windowCombos } from "@efsim/engine";
 import { printHelp } from "../../usage.ts";
 
 if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
@@ -46,7 +46,7 @@ for (const { short, fx } of devFixtures({ ids })) {
   const runs = windowStretches(log).filter((w) => w.operator === op);
   // Round 53: the frame the stretch's combo was ready from (its cooldown, as the state at the stretch's end has it):
   // a stretch that ends before it ran out inside the cooldown, which no press (a simulation's either) could use.
-  const combos = (data.kits.operators[op]?.skills ?? []).filter((k) => k.kind === "combo" && k.comboWindow !== false).map((k) => k.skillId);
+  const combos = windowCombos(data.kits.operators[op]).map((k) => k.skillId);
   const readyOf = (w: WindowStretch) => {
     const st = replay.stateAt(w.until);
     const skills = w.key.includes(">") ? [w.key.split(">")[1] as string] : combos;

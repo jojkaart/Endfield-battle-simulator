@@ -46,3 +46,22 @@ export function holdsMs(holds: readonly { readonly frame: number; readonly frame
 export function heldWorldMs(from: number, to: number, stops: readonly TimeStop[], holds: readonly { readonly frame: number; readonly frames: number }[] = []): number {
   return worldMs(from, to, stops) - holdsMs(holds, from, to);
 }
+
+/**
+ * The world frames between two replay frames, [a, b): each frame at the lowest scale of the slow-downs the replay's
+ * timeline applied over it (BuffReplay.appliedStops: every stop and break hold it ran, a reset's cut included), 1 where
+ * none ran; `opts.without`'s own stops left out (her clock: a stop cast by her doesn't hold her). Round 58 (the
+ * round-57-combo-windows report point 2): "were two presses inside one slow-down?" read a later state's
+ * TimelineState.slowdowns, a working list that drops the slow-downs that ended, and counted too many world frames.
+ * The hidden holds (replayHolds) are not in it: heldWorldMs takes them out of a log span.
+ */
+export function worldFramesBetween(replay: Pick<BuffReplay, "appliedStops">, a: number, b: number, opts: ClockOptions = {}): number {
+  const stops = replay.appliedStops.filter((st) => (opts.without === undefined || st.operator !== opts.without) && st.start < b && st.start + st.scales.length > a);
+  let n = 0;
+  for (let g = a; g < b; g++) {
+    let scale = 1;
+    for (const st of stops) if (st.start <= g && g < st.start + st.scales.length) scale = Math.min(scale, st.scales[g - st.start] as number);
+    n += scale;
+  }
+  return n;
+}

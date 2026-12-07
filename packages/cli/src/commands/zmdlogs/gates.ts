@@ -5,7 +5,7 @@
 // readings (packages/cli/src/measured.ts), the rest replayed; the combo windows take a traced replay, so they come
 // from the replayed logs only (--fresh: every log's).
 
-import { devFixtures, gateRows, gatesView, OPENERS_SECONDS, pressOpeners, type GateRows } from "@efsim/logs";
+import { devFixtures, gateRows, gatesView, OPENERS_SECONDS, pressOpeners, windowsInCooldownView, type GateRows } from "@efsim/logs";
 import { measuredRecords, replaysLeft } from "../../measured.ts";
 import { subcommand } from "./subcommand.ts";
 
@@ -44,8 +44,14 @@ export default subcommand({
                                           event (a burst, a reaction and the infliction it consumed, a physical
                                           status, a shatter), "none in the log", or "the log keys no such event"
                                           (an infliction, Vulnerable...) (a replay per log)
+                [--windows-in-cooldown]  The combo window stretches whose every opening up to its press came
+                                          inside the combo's cooldown (each opening's ready frame, GateWindow.ready):
+                                          how many were pressed (the presses combo-window-cooldown \`shut\` would
+                                          find shut), how many before the ready frame, how far before it the last
+                                          opening came and how far after it the press; per operator, each stretch
+                                          listed with --operator (kept answers: seconds after a measure)
 `,
-  options: { list: { type: "string" }, fresh: { type: "boolean", default: false }, "kept-from": { type: "string" }, openers: { type: "boolean", default: false }, "openers-span": { type: "string" } },
+  options: { list: { type: "string" }, fresh: { type: "boolean", default: false }, "kept-from": { type: "string" }, openers: { type: "boolean", default: false }, "openers-span": { type: "string" }, "windows-in-cooldown": { type: "boolean", default: false } },
   replays: async ({ values, args, assume, operators, selection }) => replaysLeft("gates", selected(args, selection.all === true, operators).map((d) => d.file), assume, { fresh: values.fresh, keptFrom: values["kept-from"] }),
   run: async ({ values, args, data, assume, operators, selection, progress }) => {
     const list = values.list !== undefined ? Number(values.list) : 40;
@@ -78,6 +84,7 @@ export default subcommand({
       progress(`gates: ${short} (${++n}/${left})`);
       return gateRows(data(), short, fx, { windows: true, assume });
     });
+    if (values["windows-in-cooldown"]) return windowsInCooldownView(data(), rows, { operator: operators });
     const view = gatesView(data(), rows, { list, operator: operators });
     const noWindows = logs.filter((d) => kept.has(d.file) && !keptWindows.has(d.file)).length;
     return noWindows ? `${view}\n\nCombo windows: none from ${noWindows} log(s) whose rows were kept without them (measured by a worker, or at a commit, before round 46; --fresh replays every log for them).` : view;

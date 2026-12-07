@@ -15,7 +15,7 @@
 // The hold-outs aren't read.
 import { loadGameData, operatorId } from "@efsim/data";
 import { devFixtures, fixtureData, logBuffReplay } from "@efsim/logs";
-import { secondsOf, framesOf } from "@efsim/engine";
+import { secondsOf, framesOf, windowCombos } from "@efsim/engine";
 import { printHelp } from "../../usage.ts";
 
 if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
@@ -44,7 +44,7 @@ for (const { short, fx } of devFixtures(ids.length ? { ids } : {})) {
   process.stderr.write(`kept-triggers ${short}\n`);
   const { replay } = logBuffReplay(data, fx, { trace: ops.map((op) => `window:${op}`), assume: { "combo-window-cooldown": "shut" } });
   for (const op of ops) {
-    const combos = new Set((data.kits.operators[op]?.skills ?? []).filter((x) => x.kind === "combo" && x.comboWindow !== false).map((x) => x.skillId));
+    const combos = new Set(windowCombos(data.kits.operators[op]).map((x) => x.skillId));
     const triggers: number[] = [];
     const readyAt: { frame: number; to: number }[] = [];
     for (const x of replay.windowTraces) {

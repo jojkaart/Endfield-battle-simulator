@@ -788,7 +788,9 @@ export interface TimelineState {
    * `start`, all but `exempt` (the caster). `ultimate`: an ultimate's (its caster isn't held by another ultimate's while
    * it runs: clock.ts slowDown). `combo`: a combo's (its caster isn't held by another combo's that starts while it runs,
    * engine assumption combo-overlap). `priority`: its dilation's priority tag, which a reset of the same priority ends
-   * (SkillTiming.resets: clock.ts resetSlowdowns).
+   * (SkillTiming.resets: clock.ts resetSlowdowns). A working list: a later state has dropped the slow-downs that ended
+   * before it, so the world frames between two of a replay's frames are packages/logs replayclock.ts worldFramesBetween
+   * (BuffReplay.appliedStops, every slow-down the run applied), never a sum over one state's list (round 58).
    */
   readonly slowdowns: readonly { readonly start: number; readonly scales: readonly number[]; readonly exempt: string; readonly ultimate?: true; readonly combo?: true; readonly priority?: number }[];
   /**

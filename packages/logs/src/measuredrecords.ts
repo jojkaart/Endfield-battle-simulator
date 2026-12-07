@@ -136,6 +136,12 @@ export function keptLine(view: string, kept: number, total: number, from?: strin
 export interface KeptCost {
   readonly seconds: number;
   readonly at: string;
+  /**
+   * The assumptions its run read (EntryAnswer.read: ids only), where that answer keeps them: `efsim assumptions
+   * --cheapest <id>` (round 58, the round-56-engine-records report point 3: the cheapest log reading a reading took a
+   * locked scratch probe).
+   */
+  readonly read?: readonly string[];
 }
 
 /**
@@ -162,9 +168,9 @@ export function keptReplaySeconds(files: readonly string[], assume: Readonly<Rec
   const out = new Map<string, KeptCost>();
   for (const [file, key] of keys) {
     for (const [at, cache] of caches) {
-      const a = cache()?.get({ key, what: "entry" }) as { seconds?: unknown } | undefined;
+      const a = cache()?.get({ key, what: "entry" }) as { seconds?: unknown; read?: unknown } | undefined;
       if (typeof a?.seconds === "number") {
-        out.set(file, { seconds: a.seconds, at });
+        out.set(file, { seconds: a.seconds, at, ...(Array.isArray(a.read) ? { read: a.read.filter((x): x is string => typeof x === "string") } : {}) });
         break;
       }
     }

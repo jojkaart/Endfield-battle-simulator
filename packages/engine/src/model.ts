@@ -1290,6 +1290,17 @@ export interface OperatorKit {
 }
 
 /**
+ * An operator's combo skills that a combo window gates (kind combo, KitSkill.comboWindow not false): "the operator's
+ * combo" whose cooldown says when its icon is up. A combo-kind skill cast without a window (Camille's Hunter Pursuit,
+ * from her battle-skill button) has no window and no ready frame of its own to read (round 58, the
+ * round-57-combo-windows report point 3: a probe's `kind === "combo"` read her ready frame as 0). A window of the
+ * operator's own skills (Rossi's sequences: timing.ts windowSkills) narrows this list further.
+ */
+export function windowCombos(kit: Pick<OperatorKit, "skills"> | undefined): KitSkill[] {
+  return (kit?.skills ?? []).filter((s) => s.kind === "combo" && s.comboWindow !== false);
+}
+
+/**
  * A weapon's or gear set's kit (docs/kit-process.md, "Equipment is
  * generic"): it acts for whoever wears it, so its triggers and buffs are
  * the wearer's. Its stack, buff and trigger IDs start with `<id>.`; its

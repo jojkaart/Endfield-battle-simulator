@@ -20,8 +20,8 @@
 // Every development log: node scripts/with-lock.ts --name combo-order --kind single node scripts/probes/timing/combo-order.ts
 // The hold-outs aren't read.
 import { loadGameData } from "@efsim/data";
-import { devFixtures, fixtureData, logBuffReplay, type WindowStretchRecord } from "@efsim/logs";
-import { secondsOf, windowKey } from "@efsim/engine";
+import { devFixtures, fixtureData, logBuffReplay, worldFramesBetween, type WindowStretchRecord } from "@efsim/logs";
+import { secondsOf, windowCombos, windowKey } from "@efsim/engine";
 import { printHelp } from "../../usage.ts";
 
 if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
@@ -56,18 +56,13 @@ for (const { short, fx } of devFixtures(ids.length ? { ids } : {})) {
   if (!ctx) continue;
   const presses = replay.made.filter((m) => m.window !== undefined && !m.cast.unlogged);
   const opOf = (k: string) => k.split(">")[0] as string;
-  const combos = new Map(ops.map((op) => [op, (d.kits.operators[op]?.skills ?? []).filter((x) => x.kind === "combo" && x.comboWindow !== false).map((x) => x.skillId)]));
+  const combos = new Map(ops.map((op) => [op, windowCombos(d.kits.operators[op]).map((x) => x.skillId)]));
   // A stretch open at a frame (a forced window, the log replay's for a shut press, is none) and no press in it before then.
   const openAt = (w: WindowStretchRecord, f: number) => w.first.kind !== "forced" && w.first.frame <= f && w.end.frame >= f && !(w.end.how === "used" && w.end.frame === f && w.presses.at(-1)?.frame !== f);
   const pressedBefore = (w: WindowStretchRecord, f: number) => w.presses.some((p) => p.frame < f);
-  // World frames from a to b: each frame at the lowest scale of the run's slow-downs over it (the state after b: a
-  // state drops the slow-downs that ended long before it).
-  const worldFrames = (a: number, b: number) => {
-    const slowdowns = replay.stateAt(b + 1)?.slowdowns ?? [];
-    let n = 0;
-    for (let g = a; g < b; g++) n += Math.min(1, ...slowdowns.filter((x) => x.start <= g && g < x.start + x.scales.length).map((x) => x.scales[g - x.start] as number));
-    return n;
-  };
+  // World frames from a to b: each frame at the lowest scale of the slow-downs the replay applied over it (round 58:
+  // replayclock.ts worldFramesBetween, from BuffReplay.appliedStops; a state's own list drops the ended ones).
+  const worldFrames = (a: number, b: number) => worldFramesBetween(replay, a, b);
   const winAt = (w: WindowStretchRecord, f: number): Win => ({ from: [w.first, ...w.refreshes].filter((e) => e.frame <= f).at(-1)?.frame ?? w.first.frame, stretch: w.first.frame, record: w });
   const seen: { m: (typeof presses)[number]; others: [string, Win & { ready: number }][]; own: (Win & { ready: number }) | null; again: boolean }[] = [];
   for (const m of presses) {

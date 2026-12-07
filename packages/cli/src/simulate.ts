@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Ajv2020 } from "ajv/dist/2020.js";
-import { FPS, critTriggers, macroTree, payoffs, setupTable, skeletons, randomOutcomes, searchBeams, upperBound, searchLoop, simulate, simulateDistribution, simulateRuns, type DamageDistribution, type EnergyLost, type RotationSpread, type TimelineResult, type Build, type CritMode, type Element, type GameData, type RotationAction, type TimelineScenario } from "@efsim/engine";
+import { FPS, critTriggers, landedTotal, macroTree, payoffs, setupTable, skeletons, randomOutcomes, searchBeams, upperBound, searchLoop, simulate, simulateDistribution, simulateRuns, type DamageDistribution, type EnergyLost, type RotationSpread, type TimelineResult, type Build, type CritMode, type Element, type GameData, type RotationAction, type TimelineScenario } from "@efsim/engine";
 import { readBuild } from "./commands.ts";
 import { num, table } from "./format.ts";
 
@@ -380,7 +380,7 @@ export function formatResult(data: GameData, scenario: TimelineScenario, r: Time
     out.push(
       "",
       table(["time", "operator", "arts reaction"], reactions.map((e) => [`${(e.frame / FPS).toFixed(2)} s`, name(e.operator), what(e)]), ["r", "l", "l"]),
-      ...(ticks.length ? [`Combustion ticks: ${ticks.length}, ${num(Math.round(ticks.reduce((t, h) => t + h.exact, 0)), 0)} damage`] : []),
+      ...(ticks.length ? [`Combustion ticks: ${ticks.length}, ${num(Math.round(landedTotal(ticks)), 0)} damage`] : []),
     );
   }
   if (verbose) {

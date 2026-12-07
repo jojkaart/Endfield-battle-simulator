@@ -2,7 +2,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { gateRows, gateSummary, gatesView, logBuffReplay, loggedOnHits, loggedStatusEvent, operatorWindows, pressOpeners, readLogFixture, windowStretches, type GateRow, type LogHit } from "@efsim/logs";
+import { cooldownStretches, gateRows, gateSummary, gatesView, logBuffReplay, loggedOnHits, loggedStatusEvent, operatorWindows, pressOpeners, readLogFixture, windowsInCooldownView, windowStretches, type GateRow, type LogHit } from "@efsim/logs";
 import { ROOT } from "./logverdicts.ts";
 
 const data = loadGameData();
@@ -87,6 +87,49 @@ describe("time gates", () => {
     expect(liino.filter((w) => w.source === "?")).toEqual([]);
     expect(new Set(liino.map((w) => w.trigger))).toEqual(new Set(["combo_on_reaction", "combo_on_consumed"]));
     expect(liino.find((w) => w.trigger === "combo_on_consumed")?.source).toBe("trigger combo_on_consumed");
+  });
+
+  // Round 58 (the round-57-combo-windows report point 1): each opening keeps the ready frame of its window's combos
+  // just before it (GateWindow.ready) and its stretch's press (`pressed`), so `gates --windows-in-cooldown` reads from
+  // kept answers which presses combo-window-cooldown `shut` would find shut. 4d60's Arcane: the stretch from 85.33 s,
+  // refreshed at 96.17 s, 1.97 s before her combo was ready at 98.13 s, pressed at 97.00 s.
+  it("keeps each opening's ready frame and its stretch's press: 4d60's Arcane window opened inside her cooldown", () => {
+    const log = gateRows(data, "4d60", readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-4d60e7fe92c2.json")), { windows: true });
+    const sec = (f: number | undefined) => (f === undefined ? undefined : Math.round((f / 30) * 100) / 100);
+    const arcane = cooldownStretches(log).stretches.filter((x) => x.operator === "chr_0032_lizhiyan");
+    const pressed = arcane.filter((x) => x.pressed !== undefined);
+    expect(pressed.map((x) => [sec(x.from), sec(x.last), sec(x.ready), sec(x.pressed)])).toEqual([[85.33, 96.17, 98.13, 97]]);
+    const text = windowsInCooldownView(data, [log], { operator: ["chr_0032_lizhiyan"] });
+    expect(text).toContain("4d60 85.33: opened 96.17 (first 85.33) by pulse infliction, ready 98.13 (1.97 s later), pressed 97.00 (-1.13 s against the ready frame)");
+    // Every opening of a used stretch carries its press, the same frame.
+    for (const w of log.windows) expect(w.used).toBe(w.pressed !== undefined);
+  });
+
+  it("counts a stretch as `shut`'s only where every opening up to its press came inside the cooldown", () => {
+    const op = "chr_0016_laevat";
+    const w = (stretch: number, from: number, ready: number | undefined, pressed?: number, source = "fire infliction") => ({ log: "aaaa", operator: op, from, until: from + 100, source, used: pressed !== undefined, stretch, ...(ready !== undefined ? { ready } : {}), ...(pressed !== undefined ? { pressed } : {}) });
+    const log = {
+      rows: [],
+      windows: [
+        // Inside, pressed before the ready frame; its refresh after the press doesn't count.
+        w(100, 100, 200, 150), w(100, 160, 200, 150),
+        // A refresh at the ready frame before the press: `shut` keeps it open.
+        w(300, 300, 350, 380), w(300, 350, 350, 380),
+        // Opened after the ready frame: not a cooldown stretch.
+        w(500, 500, 400),
+        // Inside, never pressed.
+        w(700, 700, 760),
+        // The log replay's window for a press that found it shut, and a record kept before round 58.
+        w(900, 900, 950, 905, "forced"), w(1100, 1100, undefined, 1110),
+      ],
+    };
+    const { stretches, after, unread } = cooldownStretches(log);
+    expect(stretches.map((x) => [x.from, x.last, x.ready, x.pressed])).toEqual([
+      [100, 100, 200, 150],
+      [700, 700, 760, undefined],
+    ]);
+    expect([after, unread]).toEqual([1, 1]);
+    expect(windowsInCooldownView(data, [log])).toContain("All operators: 2 stretch(es), 1 pressed (1 before the ready frame), 1 never pressed");
   });
 
   // Round 54 (the backlog-after-round-52 point 2): the stretches are the window history's (BuffReplay.windowHistory),
