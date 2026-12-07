@@ -5,7 +5,7 @@
 // (an operator's battle skill, combo or ultimate, resolved to the skill the button casts then; the controlled
 // operator's dive). The default action is the controlled operator's basic attack.
 
-import { EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, skillCosts, skillSpGain, spAt, startsNow, windowKey, windowOpen, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState } from "../core.ts";
+import { EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, applyNow, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, skillCosts, skillSpGain, spAt, startsNow, windowKey, windowOpen, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState } from "../core.ts";
 
 // --- The format ----------------------------------------------------------------
 
@@ -733,7 +733,9 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   };
   const press = (action: RotationAction, frame: number, step: PolicyStep | null, rule: number | null) => {
     observer?.press?.(action, frame, step, rule);
-    st = apply(ctx, everyFrame ? pressed : st, { ...action, at: frame });
+    // A press follows canPress on this state: the event stepping's startsNow said it starts now (applyNow skips
+    // earliestStart, which would say the same); the frames stepping's canStartAt judged it on `pressed` advanced.
+    st = everyFrame ? apply(ctx, pressed, { ...action, at: frame }) : applyNow(ctx, st, { ...action, at: frame });
     pressed = st;
     rotation.push({ ...action, at: frame });
     presses.push({ step, rule });
