@@ -145,7 +145,7 @@ describe("Arclight's kit", () => {
     const at = s.reactions.find((r) => r.kind === "statusConsumed")?.frame ?? NaN;
     expect(at).toBe(188);
     expect(fired(s, "combo_on_consumed")).toBe(1);
-    expect(s.comboWindow[A]).toEqual({ from: 188, until: 368, count: 1, by: "combo_on_consumed" });
+    expect(s.comboWindow[A]).toEqual({ from: 188, until: 368, count: 1, by: "combo_on_consumed", event: expect.objectContaining({ type: "status", kind: "statusConsumed" }) });
     const shut = run({ ...example, options: { ...example.options, assume: { ...example.options.assume, "combo-window-cooldown": "shut" } } });
     // Under `shut` the consumption opens none: the window is the one the combo at 117 ran in (combo-window-press
     // `kept`, the default since round 49: open to its end, its count used).
