@@ -34,6 +34,10 @@ docs/friction/2026-12-06-backlog-after-round-56.md: points 1–2 carried whole, 
 round-55-typhoeus-team point 3, and the accuracy list gains the first-target landing phases. The roadmap's friction
 line is updated. The three round-56 reports stay open for the next round.
 
+Final checks after main's merge (b7f2a71, A's and B's branches): snapshots:update said every group unchanged and "No
+log's verdicts moved", and left the snapshots and docs/accuracy.md byte-identical; premerge passed ("ready to merge
+into main").
+
 Problems: landing-value-readers flagged the reorder's `.exact` sum two commits late. I had run only repair.test.ts
 for that commit; lint:changed would have caught it. The context ran out once before the paperwork. Both are in
 docs/friction/2026-12-06-round-56-cli-paperwork.md.
