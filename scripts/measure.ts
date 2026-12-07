@@ -248,7 +248,7 @@ import { codeKey, codeKeyAt, MEASURED_CODE } from "./snapshots.ts";
 import { printHelp } from "./usage.ts";
 import { FPS } from "../packages/engine/src/units.ts";
 import { pairCasts } from "../packages/logs/src/castpairs.ts";
-import { gateRowKey, type GateRow } from "../packages/logs/src/gatesview.ts";
+import { gateRowKey, leastExplained, type GateRow } from "../packages/logs/src/gatesview.ts";
 import { landingMoveCounts, landingMoves } from "../packages/logs/src/landingmoves.ts";
 import { formatSnapshot } from "../tests/snapshot.ts";
 
@@ -1092,6 +1092,7 @@ async function main(argv: string[]): Promise<number> {
       ...biasLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, plain ? field(`${tree}#plain`, "shares") : baseTree ? field(baseTree, "shares") : undefined, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined, { before: (plain ?? before) as Snapshots, after, names: biasNames }, afterLabel),
       ...gatesLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, plain ? field(`${tree}#plain`, "shares") : baseTree ? field(baseTree, "shares") : undefined, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined, afterLabel),
       ...shutPressLines(field(`${tree}#${vi}`, "shutPresses") ?? new Map(), plain ? field(`${tree}#plain`, "shutPresses") : baseTree ? field(baseTree, "shutPresses") : undefined, after.split, biasNames, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined, afterLabel),
+      ...olderIconLines(field(`${tree}#${vi}`, "olderIcons") ?? new Map(), plain ? field(`${tree}#plain`, "olderIcons") : baseTree ? field(baseTree, "olderIcons") : undefined, after.split, biasNames, plain ? "the plain tree" : baseTree ? `base ${values.base}` : undefined, afterLabel),
       // Kept answers from a worker before an extra (round 42, the backlog-after-round-40 point 2): counted, not silent.
       ...predatesLines(field(`${tree}#${vi}`, "shares") ?? new Map(), field(`${tree}#${vi}`, "extras") ?? new Map(), { leaveOuts: Object.keys(v.readings).length > 0 }),
       ...(baseTree ? offsetLines(field(`${tree}#${vi}`, "shares") ?? new Map(), after.split, field(baseTree, "shares") ?? new Map()) : []),
@@ -1674,6 +1675,8 @@ export interface SlotAnswers {
   readonly extras?: readonly string[] | null;
   /** A development log's combo presses with the window shut (shutPressesOf its view records; round 56): shutPressLines. */
   readonly shutPresses?: readonly string[];
+  /** A development log's older icons up at a press by class and operator (olderIconsOf its view records; round 60): olderIconLines. */
+  readonly olderIcons?: readonly string[];
 }
 
 /** A slot's answers by log, and the fields it has for them (a --plain-from slot: its record's alone; absent: every field). */
@@ -1697,6 +1700,7 @@ export function slotAnswersOf(a: EntryAnswer): SlotAnswers {
     ...(a.holdsSig ? { holdsSig: a.holdsSig } : {}),
     ...(a.read ? { read: a.read } : {}),
     ...((p) => (p ? { shutPresses: p } : {}))(shutPressesOf(a.records)),
+    ...((p) => (p ? { olderIcons: p } : {}))(olderIconsOf(a.records)),
     extras: a.extras ?? null,
   };
 }
@@ -2051,19 +2055,66 @@ export function gatesLines(after: ReadonlyMap<string, Shares>, split: Split, bef
       lock: Object.fromEntries(kinds.map((k) => [k, { n: sum((x) => x.lock[k]?.n ?? 0), early: sum((x) => x.lock[k]?.early ?? 0) }])),
       cooldown: { n: sum((x) => x.cooldown.n), early: sum((x) => x.cooldown.early) },
       shut: { n: sum((x) => x.windowShut.n), shut: sum((x) => x.windowShut.shut) },
+      // The presses with an older icon up (GateSummary.older, round 60), over the fights whose summary has them.
+      older: xs.some((x) => x.older) ? Object.fromEntries(["n", ...OLDER_WHY_KEYS].map((k) => [k, sum((x) => x.older?.[k] ?? 0)])) : undefined,
     };
   };
-  const out = [`Time gates (gatesview.ts: logged casts earlier than the replay's kit allows, early/judged summed over the group's fights; zmdlogs gates --all per operator for the development logs)${before ? `, ${beforeLabel ?? "base"} → ${afterLabel ?? "measured"}` : ""}:`];
+  // Round 60 (the round-59-cooldowns report point 2): each count names its counter (docs/design/tests.md "The time-gate
+  // counters"): the gates rows' own judging, not `gates --windows-in-cooldown`'s stretches nor COOLDOWN decision lines.
+  const out = [`Time gates (gatesview.ts gateSummary over the gates rows: logged casts earlier than the replay's kit allows, early/judged summed over the group's fights; "cooldown early" a cast before its row's ready frame, "older icon up" the combo presses with another operator's older icon up by the least explained one, as scripts/probes/timing/combo-order.ts classes them; zmdlogs gates --all per operator for the development logs)${before ? `, ${beforeLabel ?? "base"} → ${afterLabel ?? "measured"}` : ""}:`];
   for (const g of GROUPS) {
     const a = agg(after, g);
     if (!a.n) continue;
     const b = before ? agg(before, g) : undefined;
     const pair = (x: { n: number; early: number }, y?: { n: number; early: number }) => `${y && b?.n ? `${y.early}/${y.n} → ` : ""}${x.early}/${x.n}`;
     const locks = kinds.filter((k) => (a.lock[k]?.n ?? 0) > 0).map((k) => `${k} ${pair(a.lock[k] as { n: number; early: number }, b?.lock[k])}`);
-    out.push(`  ${g} (${a.n} fight(s)): lock ${locks.join(", ")}; cooldown ${pair(a.cooldown, b?.cooldown)}; combo window shut ${pair({ n: a.shut.n, early: a.shut.shut }, b ? { n: b.shut.n, early: b.shut.shut } : undefined)}`);
+    const num = (k: string, x: Record<string, number>, y?: Record<string, number>) => `${y ? `${y[k] ?? 0} → ` : ""}${x[k] ?? 0}`;
+    const older = a.older ? `; older icon up ${num("n", a.older, b?.older)} (${OLDER_WHY_KEYS.filter((k) => (a.older?.[k] ?? 0) || (b?.older?.[k] ?? 0)).map((k) => `${OLDER_WHY_WORDS[k]} ${num(k, a.older as Record<string, number>, b?.older)}`).join(", ")})` : "";
+    out.push(`  ${g} (${a.n} fight(s)): lock ${locks.join(", ")}; cooldown early ${pair(a.cooldown, b?.cooldown)}; combo window shut ${pair({ n: a.shut.n, early: a.shut.shut }, b ? { n: b.shut.n, early: b.shut.shut } : undefined)}${older}`);
   }
   if (before && ![...before.values()].some((x) => x.gates)) out.push(`  (${beforeLabel ?? "the base"}: no time gates recorded, its answers kept from before round 43 or its code without them)`);
   return out;
+}
+
+/** GateSummary.older's classes in order (gatesview.ts OLDER_WHY, then `unknown`: a row kept without them), and their words. */
+export const OLDER_WHY_KEYS = ["pressed", "slow-down", "cooldown", "other", "unknown"] as const;
+const OLDER_WHY_WORDS: Readonly<Record<string, string>> = { pressed: "a pressed window's", "slow-down": "inside one slow-down", cooldown: "opened inside its cooldown", other: "other", unknown: "unclassed" };
+
+/**
+ * A development log's combo presses with an older icon up, as `<class>:<older operator>` per older icon of its least
+ * explained class (SlotAnswers.olderIcons; gatesview.ts leastExplained, PressIcons.why), from its answer's view records;
+ * undefined where the answer has no records (a hold-out, an older worker) or its rows predate PressIcons.why.
+ */
+export function olderIconsOf(records: { readonly gates?: readonly Pick<GateRow, "icons">[] } | undefined): string[] | undefined {
+  const rows = records?.gates;
+  if (!rows || rows.some((r) => r.icons?.older.length && !r.icons.why)) return undefined;
+  return rows.flatMap((r) => {
+    const why = leastExplained(r.icons);
+    return why && r.icons ? r.icons.older.filter((_, i) => r.icons?.why?.[i] === why).map((op) => `${why}:${op}`) : [];
+  });
+}
+
+/**
+ * Under the Time gates lines: the development logs' older icons up at a press by class and the older icon's operator,
+ * before → after, the pairs that moved (round 60, the round-59-combo-windows report point 1: Liino's "other" 18 → 1
+ * took a scratch parser of combo-order.ts --list); the hold-outs never (their records aren't kept). Nothing where
+ * neither side kept them or none moved.
+ */
+export function olderIconLines(after: ReadonlyMap<string, readonly string[]>, before: ReadonlyMap<string, readonly string[]> | undefined, split: Split, names: ReadonlyMap<string, string> = new Map(), beforeLabel?: string, afterLabel?: string): string[] {
+  if (!before) return [];
+  const tally = (m: ReadonlyMap<string, readonly string[]>) => {
+    const t = new Map<string, number>();
+    for (const [k, xs] of m) if (!isHoldoutKey(k, split) && before.has(k) && after.has(k)) for (const x of xs) t.set(x, (t.get(x) ?? 0) + 1);
+    return t;
+  };
+  const [a, b] = [tally(after), tally(before)];
+  const moved = [...new Set([...a.keys(), ...b.keys()])].filter((x) => (a.get(x) ?? 0) !== (b.get(x) ?? 0));
+  if (!moved.length) return [];
+  const byWhy = OLDER_WHY_KEYS.flatMap((why) => {
+    const xs = moved.filter((x) => x.startsWith(`${why}:`)).sort();
+    return xs.length ? [`${OLDER_WHY_WORDS[why]} ${xs.map((x) => { const op = x.slice(why.length + 1); return `${names.get(op) ?? op} ${b.get(x) ?? 0} → ${a.get(x) ?? 0}`; }).join(", ")}`] : [];
+  });
+  return [`  development older icons up at a press, by class and the older icon's operator (${beforeLabel ?? "base"} → ${afterLabel ?? "measured"}, the ones that moved, from the logs' kept gates records): ${byWhy.join("; ")}`];
 }
 
 /**

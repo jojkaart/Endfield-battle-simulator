@@ -18,7 +18,15 @@ describe("time gates", () => {
       row({ kind: "combo", skillId: "chr_0016_laevat_combo_skill", lock: { frame: 290, slack: 10, words: "w" }, cooldown: { ready: 320, slack: -20 }, window: false }),
       row({ kind: "combo", skillId: "chr_0016_laevat_combo_skill", cooldown: { ready: 200, slack: 100 }, window: true }),
     ];
-    expect(gateSummary(rows)).toEqual({ lock: { basic: { n: 3, early: 1 }, combo: { n: 1, early: 0 } }, cooldown: { n: 2, early: 1 }, windowShut: { n: 2, shut: 1 } });
+    expect(gateSummary(rows)).toEqual({ lock: { basic: { n: 3, early: 1 }, combo: { n: 1, early: 0 } }, cooldown: { n: 2, early: 1 }, windowShut: { n: 2, shut: 1 }, older: { n: 0, pressed: 0, "slow-down": 0, cooldown: 0, other: 0, unknown: 0 } });
+    // Round 60 (the round-59-combo-windows report point 1): the presses with an older icon up by the least explained one.
+    const older = [
+      row({ kind: "combo", window: true, icons: { older: ["a", "b"], newer: [], why: ["slow-down", "other"] } }),
+      row({ kind: "combo", window: true, icons: { older: ["a"], newer: [], why: ["pressed"] } }),
+      row({ kind: "combo", window: true, icons: { older: ["a"], newer: [] } }),
+      row({ kind: "combo", window: true, icons: { older: [], newer: ["a"] } }),
+    ];
+    expect(gateSummary(older).older).toEqual({ n: 3, pressed: 1, "slow-down": 0, cooldown: 0, other: 1, unknown: 1 });
   });
 
   it("prints per operator the lock pairs by smallest slack, the cooldowns and the combo windows, then the early presses", () => {
@@ -161,8 +169,10 @@ describe("time gates: the combo icons up at a press (combo-queue)", () => {
   it("names the older icons up at 79cc's Laevatain and Arcane presses, none newer", () => {
     const { rows } = gateRows(data, "79cc", readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-79cc42ff7a18.json")));
     const at = (op: string, s: number) => rows.find((r) => r.operator === op && r.kind === "combo" && Math.abs(r.frame - Math.round(s * 30)) <= 1);
-    expect(at("chr_0016_laevat", 46.5)?.icons).toEqual({ older: ["chr_0032_lizhiyan", "chr_0036_jsspsi"], newer: [] });
-    expect(at("chr_0032_lizhiyan", 49.37)?.icons).toEqual({ older: ["chr_0036_jsspsi"], newer: [] });
+    // Round 60: why each was up (PressIcons.why), as scripts/probes/timing/combo-order.ts --list 79cc classes them.
+    expect(at("chr_0016_laevat", 46.5)?.icons).toEqual({ older: ["chr_0032_lizhiyan", "chr_0036_jsspsi"], newer: [], why: ["cooldown", "cooldown"] });
+    expect(at("chr_0032_lizhiyan", 49.37)?.icons).toEqual({ older: ["chr_0036_jsspsi"], newer: [], why: ["cooldown"] });
+    expect(at("chr_0032_lizhiyan", 22.73)?.icons?.why).toEqual(["other"]);
   });
 
   it("prints the order line: presses with an older icon up and with a newer one", () => {

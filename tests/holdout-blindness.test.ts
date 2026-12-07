@@ -80,8 +80,14 @@ const PRINTERS: Record<string, (c: { before: Snapshots; after: Snapshots }) => u
   },
   // Round 43: the time gates, counts summed per group (a fight's early count from its entry, so the hold-out's moves).
   gatesLines: (c) => {
-    const g = (s: Snapshots) => new Map([...shares(s)].map(([k, x]) => [k, { ...x, gates: { lock: { basic: { n: 9, early: JSON.stringify(s.pending[k]).length % 7 } }, cooldown: { n: 3, early: 1 }, windowShut: { n: 2, shut: 0 } } }]));
+    const g = (s: Snapshots) => new Map([...shares(s)].map(([k, x]) => [k, { ...x, gates: { lock: { basic: { n: 9, early: JSON.stringify(s.pending[k]).length % 7 } }, cooldown: { n: 3, early: 1 }, windowShut: { n: 2, shut: 0 }, older: { n: 2, other: JSON.stringify(s.pending[k]).length % 3 } } }]));
     return measure.gatesLines(g(c.after), split, g(c.before), "base");
+  },
+  // Round 60 (the round-59-combo-windows report point 1): the older icons by class and operator, every log with one
+  // moved (a hold-out's too: never named, nor counted).
+  olderIconLines: (c) => {
+    const p = (s: Snapshots, op: string) => new Map(Object.keys(s.pending).map((k) => [k, Array.from({ length: 1 + (JSON.stringify(s.pending[k]).length % 4) }, () => `other:${k.includes(HOLD) ? `chr_${HOLD}` : op}`)]));
+    return measure.olderIconLines(p(c.after, "chr_0001_x"), undefined, split).concat(measure.olderIconLines(p(c.after, "chr_0001_x"), p(c.before, "chr_0002_y"), split, new Map([["chr_0001_x", "X"]]), "base"));
   },
   // Round 56 (the round-55-typhoeus-team report point 6): the presses whose window turned, every log with one moved
   // (a hold-out's too: never named).
@@ -166,6 +172,7 @@ const NOT_PRINTERS: Record<string, string> = {
   engineSourcesLine: "the engine source files a diff names and a command, no log",
   workerChecks: "jobs for the caller's keys", comparable: "one answer", firstDifference: "a field path", workerLines: "the development logs its caller passes (identity.ts --worker: --logs' development logs or the verified ones and a several-targets one, never a hold-out)",
   shutPressesOf: "one answer's presses, no key",
+  olderIconsOf: "one answer's older icons, no key",
   slotAnswersOf: "one answer's record", slotField: "a slot's records for its caller", plainRecordSlot: "a plain record's slot for its caller",
   errorText: "an error's message and stack frames, no log", folderRecords: "a folder's record kind and its lines (counts and a folder), no key",
   summaryIndex: "the headings of the summary lines its caller passes (written by the printers above), their folders left out", lastMovedLogs: "development keys from moved.json (MovedRecord.moved: the hold-outs as a count)", namedLogs: "options", readVariants: "assumption ids and readings, no key", readVariantLines: "the development logs its caller passes (--variants-read-by names development logs only: selectLogs refuses a hold-out)",
