@@ -5,7 +5,7 @@ import type { Build } from "../build.ts";
 import { decide, evalContext, type Situation, skillValue } from "../damage.ts";
 import { EngineError } from "../errors.ts";
 import { type KitBuff, landingFrames, resolveApplication, type StackGain } from "../model.ts";
-import { allActions, type BattleEvent, type BuffCategory, causeMatches, eventMatches, type KitTrigger, triggerSkillId } from "../events.ts";
+import { allActions, type BattleEvent, type BuffCategory, causeMatches, eventMatches, type KitTrigger, onEventTypes, triggerSkillId } from "../events.ts";
 import { type EvalContext, evaluate, failingLeaf } from "../expr.ts";
 import { type ActiveBuff, applyBuff, buffEndedEvent, buffReach, endBuff, endBuffFor, extendBuff, reaches, withBuff } from "../buffs.ts";
 import { applyToEnemy, expireStatus } from "../status.ts";
@@ -99,6 +99,24 @@ export function gainStacks(ctx: TimelineContext, stacks: Stacks, owner: string, 
   return out;
 }
 
+/** Per context and operator: its kit's triggers by the event types their `on` can match (events.ts onEventTypes), in kit order. */
+const triggerIndex = new WeakMap<TimelineContext, Map<string, Map<BattleEvent["type"], readonly KitTrigger[]>>>();
+
+/** An operator's kit triggers that may match an event of this type (round 57: runTriggers asked every trigger about every event). */
+function triggersOn(ctx: TimelineContext, owner: string, type: BattleEvent["type"]): readonly KitTrigger[] {
+  let byOwner = triggerIndex.get(ctx);
+  if (!byOwner) triggerIndex.set(ctx, (byOwner = new Map()));
+  let byType = byOwner.get(owner);
+  if (!byType) {
+    byType = new Map();
+    for (const t of ctx.kits.get(owner)?.triggers ?? []) for (const x of onEventTypes(t.on)) byType.set(x, [...(byType.get(x) ?? []), t]);
+    byOwner.set(owner, byType);
+  }
+  return byType.get(type) ?? NO_TRIGGERS;
+}
+
+const NO_TRIGGERS: readonly KitTrigger[] = [];
+
 /** At most this many events in one chain of triggers (a loop in kit data is an error, not a hang). */
 const MAX_CHAIN = 500;
 
@@ -143,7 +161,8 @@ export function runTriggers(ctx: TimelineContext, state: TimelineState, initial:
     const atEvent = st;
     for (const b of ctx.scenario.team) {
       const owner = b.operator;
-      for (const t of ctx.kits.get(owner)?.triggers ?? []) {
+      // Only the triggers whose `on` can match an event of its type (eventMatches would refuse the others), in kit order.
+      for (const t of triggersOn(ctx, owner, e.type)) {
         if (only && first.has(e) && !only(t)) continue;
         if (!eventMatches(t.on, e, owner, st.stacks[owner] ?? {})) continue;
         // A watched trigger's refusal of an event its `on` matched (TimelineScenario.watchTriggers: a probe's record).
