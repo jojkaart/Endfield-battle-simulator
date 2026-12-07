@@ -4,15 +4,18 @@
 // behaviour-preserving change to the driver or the timeline leaves every digest as it was: run it at the base with
 // `node scripts/at-commit.ts <base> --run scripts/probes/planning/rule-runs.ts -- <args>` and on the tree, and compare
 // the "all" lines (round 55: the four lists, full energy and from zero, seeds 1001-1004, 300 s). Heavy (about a
-// minute for the four lists): under `node scripts/with-lock.ts --kind single`.
+// minute for the four lists): under `node scripts/with-lock.ts --kind single`. Round 57 (the simulation's speed) added
+// `--all`: every example list, the owner's Kay team's among them.
 //
-// Usage: node scripts/probes/planning/rule-runs.ts [--team <name>]… [--seeds n] [--first-seed n] [--seconds s]
+// Usage: node scripts/probes/planning/rule-runs.ts [--team <name>… | --all] [--seeds n] [--first-seed n] [--seconds s]
 //          [--stepping events|frames] [--zero] [--quiet]   (writes nothing)
 //   --team   an examples/<name>.rules.json beside <name>.scenario.json (and <name>-zero.scenario.json with --zero);
 //            default the team pages' estella-si-akekuri-arcane and typhoeus-arcane-liino-perlica
-//   --zero   also from zero energy (the -zero companion)
+//   --all    every examples/<name>.rules.json with its <name>.scenario.json, in name order
+//   --zero   also from zero energy (the -zero companion, where the list has one)
 //   --quiet  only each list's "all" line and the CPU total, not a line per seed
 import { createHash } from "node:crypto";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { loadGameData } from "@efsim/data";
@@ -29,18 +32,26 @@ const { values } = parseArgs({
     "first-seed": { type: "string", default: "1001" },
     seconds: { type: "string", default: "300" },
     stepping: { type: "string", default: "events" },
+    all: { type: "boolean", default: false },
     zero: { type: "boolean", default: false },
     quiet: { type: "boolean", default: false },
   },
 });
 if (values.stepping !== "events" && values.stepping !== "frames") throw new Error("--stepping events|frames");
 const stepping = values.stepping;
-const teams = values.team ?? ["estella-si-akekuri-arcane", "typhoeus-arcane-liino-perlica"];
-const data = loadGameData();
 const root = process.cwd();
+const listed = (name: string) => existsSync(join(root, "examples", `${name}.scenario.json`));
+const teams = values.all
+  ? readdirSync(join(root, "examples"))
+      .filter((f) => f.endsWith(".rules.json"))
+      .map((f) => f.slice(0, -".rules.json".length))
+      .filter(listed)
+      .sort()
+  : (values.team ?? ["estella-si-akekuri-arcane", "typhoeus-arcane-liino-perlica"]);
+const data = loadGameData();
 let cpu = 0;
 for (const t of teams) {
-  for (const zero of values.zero ? [false, true] : [false]) {
+  for (const zero of values.zero && listed(`${t}-zero`) ? [false, true] : [false]) {
     const sc = readScenario(join(root, "examples", `${t}${zero ? "-zero" : ""}.scenario.json`));
     const list = readRules(join(root, "examples", `${t}.rules.json`), data, sc.team);
     const fight = { ...sc, durationFrames: framesOf(Number(values.seconds)) };
