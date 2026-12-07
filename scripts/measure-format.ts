@@ -36,7 +36,7 @@ export const WORKER_FILES: Readonly<Record<string, { readonly blob: string; read
   "scripts/measure-jobs/placement.ts": { blob: "d5ee7457ff384be0c427e08182b018db37e73e07", kinds: ["placement", "identity"] },
   "scripts/measure-jobs/negative.ts": { blob: "60e28e0d44b95d87ad49d552565cbc096731d1fb", kinds: ["negative"] },
   "scripts/measure-jobs/identity.ts": { blob: "4e83e6753439fbbf725ce08bfe632c303ba17db9", kinds: ["identity", "data", "data-parts"] },
-  "scripts/measured-records.ts": { blob: "4a276d1347da49c4001d8f34a9d7f53284f39328", kinds: ["entry"] },
+  "scripts/measured-records.ts": { blob: "2f48a0645138ef5d33b83f45ee6e5f2bb838453e", kinds: ["entry"] },
   "scripts/order-meets.ts": { blob: "21e1545be8e93cf2eb7624f5b63777bc91588a8b", kinds: ["entry"] },
 };
 

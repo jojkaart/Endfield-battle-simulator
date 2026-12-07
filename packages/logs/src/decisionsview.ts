@@ -289,7 +289,7 @@ export function decisionsDiff(a: readonly DecisionLine[], b: readonly DecisionLi
  * default readings and the given ones (`-` only under the defaults, `+` only under the reading), then a count per kind
  * and the logs with any; without `--assume`, every decision of each log. Two replays per log (seconds each).
  */
-export function decisionsView(data: GameData, logs: readonly { readonly short: string; readonly fx: LogFixture }[], opts: { readonly assume?: Readonly<Record<string, string>>; readonly operators?: readonly string[]; readonly kinds?: readonly string[]; readonly counts?: boolean; readonly progress?: (line: string) => void } = {}): string {
+export function decisionsView(data: GameData, logs: readonly { readonly short: string; readonly fx: LogFixture }[], opts: { readonly assume?: Readonly<Record<string, string>>; readonly operators?: readonly string[]; readonly kinds?: readonly string[]; readonly counts?: boolean; readonly progress?: (line: string) => void; readonly kept?: ReadonlyMap<string, readonly DecisionLine[]> } = {}): string {
   const assume = opts.assume ?? {};
   const under = Object.keys(assume).length > 0;
   const mine = (d: DecisionLine) => !opts.operators?.length || opts.operators.includes(d.operator);
@@ -305,12 +305,17 @@ export function decisionsView(data: GameData, logs: readonly { readonly short: s
     return c;
   };
   let changed = 0;
-  for (const [i, { short, fx }] of logs.entries()) {
-    opts.progress?.(`decisions: ${short} (${i + 1}/${logs.length})`);
+  let replayed = 0;
+  const toReplay = logs.filter(({ short }) => under || !opts.kept?.has(short)).length;
+  for (const { short, fx } of logs) {
+    // A log measure kept the lines of (MeasuredRecords.decisions; round 60, the round-59-cooldowns report point 3):
+    // read, nothing replayed, under the default readings only.
+    const kept = under ? undefined : opts.kept?.get(short);
+    if (!kept) opts.progress?.(`decisions: ${short} (${++replayed}/${toReplay})`);
     // Each side's data under its own readings (combo-curve is a reading of the data: logBuffReplay refuses a mix).
     const fd = fixtureData(data, fx);
     const plain = withCurveReading(fd, {});
-    const base = replayDecisions(plain, logBuffReplay(plain, fx).replay, fx).filter(mine);
+    const base = (kept ?? replayDecisions(plain, logBuffReplay(plain, fx).replay, fx)).filter(mine);
     if (!under) {
       const printed = base.filter(shown);
       if (printed.length) lines.push(`${short}:`, ...printed.map((d) => `  ${s(d.t).padStart(7)}  ${decisionText(d)}`));

@@ -9,7 +9,8 @@ import { describe, expect, it } from "vitest";
 import * as engine from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import * as logs from "@efsim/logs";
-import { biasPct, gateRows, gateWindowTrace, keptElsewhere, keptElsewhereHint, keptFromCache, readDevFixture, resourceRecord, snapshotEntry } from "@efsim/logs";
+import { biasPct, gateRows, gateWindowTrace, keptElsewhere, keptElsewhereHint, keptFromCache, readDevFixture, resourceRecord, snapshotEntry, type DecisionLine } from "@efsim/logs";
+import { withCurveReading } from "@efsim/engine";
 import { commitBlobs, type AnswerCache } from "../scripts/answer-cache.ts";
 import { fixtureKey, keptLine, keptRecords, recordsOf, recordsWanted } from "../scripts/measured-records.ts";
 import { ROOT } from "./logverdicts.ts";
@@ -26,6 +27,10 @@ describe("measure's view records", () => {
     // The view's rows come from a replay traced for the combo windows: the trace changes no row.
     expect(records.gates).toEqual(gateRows(data, short, fx, { windows: true }).rows);
     expect(records.gates?.length).toBeGreaterThan(0);
+    // Round 60 (the round-59-cooldowns report point 3): the decision lines as `zmdlogs decisions` makes them.
+    const plain = withCurveReading(logs.fixtureData(data, fx), {});
+    expect(records.decisions).toEqual(logs.replayDecisions(plain, logs.logBuffReplay(plain, fx).replay, fx).map((d: DecisionLine) => ({ ...d })));
+    expect(records.decisions?.length).toBeGreaterThan(0);
     // The bias rows are the snapshot's `bias operator <id>` keys before rounding.
     const keys = Object.entries(own.totals).filter(([k]) => k.startsWith("bias operator "));
     expect(keys.length).toBeGreaterThan(0);

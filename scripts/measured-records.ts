@@ -7,7 +7,8 @@
 // a few milliseconds beside the replay): `resources` (packages/logs resourcesview.ts ResourceRecord), `gates`
 // (gatesview.ts GateRow, the cast rows), `gateWindows` (the combo windows, from the check traced for them since round 46,
 // the round-44-tools report point 2) and `bias` (BiasRow: operatorBias per operator, as
-// scripts/probes/bias/operator-bias.ts prints it). A hold-out's answer has none: the worker computes no record for a
+// scripts/probes/bias/operator-bias.ts prints it) and, since round 60, `decisions` (the replay's decision lines:
+// `zmdlogs decisions --kept-from`). A hold-out's answer has none: the worker computes no record for a
 // key under holdout/ or listed in the split, and keptRecords refuses one.
 //
 // The reader (keptRecords, keptLine, RECORD_VIEWS, the records' types) is packages/logs/src/measuredrecords.ts since
@@ -22,7 +23,7 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { GameData } from "@efsim/engine";
-import type { GateRow, GateWindow, OperatorBias, ResourceRecord } from "@efsim/logs";
+import type { DecisionLine, GateRow, GateWindow, OperatorBias, ResourceRecord } from "@efsim/logs";
 import { answerCache } from "../packages/logs/src/answercache.ts";
 import { keptFromCache, keptRecords, RECORD_VIEWS, type BiasRow, type MeasuredRecords } from "../packages/logs/src/measuredrecords.ts";
 import { printHelp } from "./usage.ts";
@@ -52,7 +53,7 @@ export function recordsOf(mods: { readonly logs: any; readonly engine: any }, ra
   // The views' data: the run's readings' curve (withCurveReading, as zmdlogs.ts passes it), the fixture's own (composeCheck's).
   const curved = typeof engine.withCurveReading === "function" ? engine.withCurveReading(raw, readings) : raw;
   const replay = (check.replay as any)?.replay;
-  const out: { resources?: ResourceRecord; gates?: readonly GateRow[]; gateWindows?: readonly GateWindow[]; bias?: readonly BiasRow[] } = {};
+  const out: { resources?: ResourceRecord; gates?: readonly GateRow[]; gateWindows?: readonly GateWindow[]; bias?: readonly BiasRow[]; decisions?: readonly DecisionLine[] } = {};
   const tryOf = <T,>(f: () => T): T | undefined => {
     try {
       return f();
@@ -82,6 +83,16 @@ export function recordsOf(mods: { readonly logs: any; readonly engine: any }, ra
       return Object.entries(bias).map(([operator, b]): BiasRow => ({ fx: short, operator, share: logged.damage ? (100 * (logged.perOperator[operator] ?? 0)) / logged.damage : 0, several: !!fx.severalTargets, ...b }));
     });
     if (r) out.bias = r;
+  }
+  // The replay's decision lines as `zmdlogs decisions` prints them (decisionsview.ts replayDecisions on the fixture's
+  // data under the readings; round 60, the round-59-cooldowns report point 3: COOLDOWN over every log replayed every
+  // log behind the lock right after a measure had).
+  if (typeof logs.replayDecisions === "function" && typeof logs.fixtureData === "function" && replay) {
+    const r = tryOf(() => {
+      const data = typeof engine.withCurveReading === "function" ? engine.withCurveReading(logs.fixtureData(raw, fx), readings ?? {}) : logs.fixtureData(raw, fx);
+      return (logs.replayDecisions(data, replay, fx) as DecisionLine[]).map((d): DecisionLine => ({ t: d.t, kind: d.kind, operator: d.operator, text: d.text, ...(d.detail !== undefined ? { detail: d.detail } : {}) }));
+    });
+    if (r) out.decisions = r;
   }
   return out;
 }

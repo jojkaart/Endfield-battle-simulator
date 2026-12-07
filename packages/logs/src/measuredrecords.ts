@@ -20,13 +20,14 @@ import { existsSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { answerCache, answerCacheDir, blobId, commitAnswerCache, commitBlobs, commitCodeKey, type AnswerCache } from "./answercache.ts";
 import type { OperatorBias } from "./bias.ts";
+import type { DecisionLine } from "./decisionsview.ts";
 import type { GateRow, GateWindow } from "./gatesview.ts";
 import type { ResourceRecord } from "./resourcesview.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
 /** The views whose records measure keeps (MeasureAnswer.records' fields). */
-export const RECORD_VIEWS = ["resources", "gates", "gateWindows", "bias"] as const;
+export const RECORD_VIEWS = ["resources", "gates", "gateWindows", "bias", "decisions"] as const;
 export type RecordView = (typeof RECORD_VIEWS)[number];
 
 /** One operator in one fight: its bias, its share of the fight's logged total (%), and whether the fight is several targets. */
@@ -44,6 +45,12 @@ export interface MeasuredRecords {
   /** The combo windows the replay opened (gateRows' `windows`, from the entry's traced replay; round 46). */
   readonly gateWindows?: readonly GateWindow[];
   readonly bias?: readonly BiasRow[];
+  /**
+   * The replay's decision lines, every kind and operator (decisionsview.ts replayDecisions, as `zmdlogs decisions`
+   * prints them under the run's readings; round 60, the round-59-cooldowns report point 3). Absent in an answer kept
+   * before round 60.
+   */
+  readonly decisions?: readonly DecisionLine[];
 }
 
 /**
