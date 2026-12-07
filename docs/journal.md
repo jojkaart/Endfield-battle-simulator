@@ -4,9 +4,43 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 321 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 322 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-07: Round 57 agent D: the test suites' time
+
+Goal: the first periodic review of the suites' time (the owner, 2026-12-07): premerge's default suite had grown to a
+median of 18.6 min, the logs suite to 12.7 min (12-06), and only timeouts had ever split a file. Behaviour-preserving.
+
+Measured (base 525a2a9, each suite alone under the lock; docs/design/tests.md "The suites' time" has the tables): a
+replay (logBuffReplay) was 3036 of the default suite's 3960 file-seconds, and 917 s of it repeated a replay of the same
+fixture and readings made earlier in the same worker (408 s inside one file). The logs suite is the pending shards
+(one check per log, 1878 of 3941 s), log-cases and three planning searches.
+
+Done:
+- packages/logs replaymemo.ts, on in both suites (tests/setup-shared-data.ts; the logs suite now shares a worker's
+  modules as the default suite does): readLogFixture keeps one deep-frozen fixture per unchanged file, placeHits' plain
+  form and logBuffReplay without a trace or probe answer the same object for the same frozen data, fixture object and
+  readings (16 kept). Off in the CLI and measure's workers. `EFSIM_REPLAY_MEMO_CHECK=1` fingerprints each kept answer;
+  both suites passed under it, nothing changed a shared answer. The default suite: wall 1142 → 784 s, CPU 3624 → 2505 s
+  (×0.69, a paired bench at load 3.8); the logs suite: wall 869 → 877 s, CPU ×0.94 (its busiest worker's chain is a
+  shard and log-cases). identity --base 525a2a9: the same.
+- check-crits' two d572 cases (~45 s each; one timed out at 66 s at the base) to tests/slow/check-crits-cases.test.ts.
+- scripts/test-times.ts: premerge's whole runs' median per day per suite, each file's and test's latest premerge time
+  (vitest-progress.ts writes efsim-test-times.jsonl when EFSIM_TEST_TIMES names the run; premerge sets it; a hold-out
+  log's tests only summed), and a flag when a suite's last five runs after the review grew by a quarter over the review
+  (docs/test-times.json, `--reviewed`); premerge prints the flag after its table.
+
+Decisions: the memo keys a fixture by identity, not content: a replay's maps key LogHit objects, so a replay made from
+one read of a log answered another read's hits wrongly (bdf2's Corrosion test lost its matches); sharing the read
+fixture (frozen) gave the identity back. A disk cache shared across workers was ruled out (a replay holds closures);
+measure's answer cache in the pending shards too (a test trusting a cached answer of its own code). The logs suite's
+wall needs less work in its longest chain, not a memo.
+
+Left: search-loop.test.ts (one ~170 s searchLoop at its top level: the default suite's slowest file, planning's speed),
+the logs suite's search CLI tests; the review's minutes in docs/test-times.json are premerge's medians before times the
+paired ratios (12.8, 13.8 min), to be read again against premerge's runs after the merge.
 
 ## 2026-12-07: Round 57 agent A: combo windows against icons
 
@@ -381,34 +415,3 @@ tests/several-targets.test.ts and tests/replay-only.test.ts timed out at 60 s tw
 (my report's point 2). The final snapshots:update and premerge: see the round's hand-back.
 
 Problems: docs/friction/2026-12-06-round-54-tools.md.
-
-## 2026-12-06: Round 54, views and records (agent B)
-
-Goal: agent B's nine points of friction round 54 (views and records), beside agent A (tools and paperwork). Only
-changes that preserve behaviour.
-
-Done, one commit each:
-- `zmdlogs stack` rows that changed nothing name the changes on the next cast's frame. This tells a late use-up from
-  a lost one (round-53-laevatain point 5).
-- tests/helpers evalContextFor (round-52-views-records point 5).
-- `gamedata find --count` is now listed as the census (point 1). The friction README's Suggestion line asks a data
-  claim for one; that line is agent A's file, committed apart.
-- StackDef.gameBuff, checked against the BuffData, on 13 stacks in 9 kits. `kit` and the events view read it instead
-  of the note text. data's rawKitFile replaces kit.ts's own file reads (point 2).
-- `zmdlogs raw --lanes <fixture>` compares the buff lanes with the listing (point 3). Over the 84 cached development
-  logs the lanes equal the listing except 28 keys in 6 buffs, so a fixture field for the lanes was dropped.
-- TimelineState.comboWindow `forced`, a mark only: STATE_KEY leaves it out, and TracedWindow and kept-triggers read
-  it (round-53-combo-windows point 5).
-- gates' window stretches come from BuffReplay.windowHistory (GateWindow.stretch): a window gives one record per
-  opening, and the source is "forced" or the trigger, not "?" (backlog point 2).
-- `gates --openers` adds the log's side per openCombo trigger (loggedevents.ts; backlog point 3).
-- A `zmdlogs gating` view with ReplayProbe.buffSeconds for `--long` (round-53-laevatain point 4). 1a77's Twilight
-  falls in (6.03, 15.40] s, with the kit's 15 s inside. f00d's first window under --long gives (12.80, 13.93] s.
-
-Checks:
-- identity at the last code commit: replay records 0 of 100 differ, hold-outs 0 of 29. Compiled data differs only in
-  the kits' stacks, which is the gameBuff field.
-- smoke passed. team-ab: every team the same.
-- snapshots:update: no log's verdicts moved.
-
-Problems: see docs/friction/2026-12-06-round-54-views-records.md (kitWindows' key form, BuffTrace's free-text step).

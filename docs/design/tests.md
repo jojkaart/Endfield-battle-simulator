@@ -68,6 +68,14 @@ Part of the [design](../design.md): Fixtures, tests, snapshots and the accuracy 
   and their modules (vitest.config.ts `isolate: false`, tests/setup-shared-data.ts): a test that needs different data
   makes a copy (`adoptAsLoaded(copy, like)` where the code must take it as the loader's own, as fixtureData moves only
   data the loader made), and module state a test sets (forbidDefaultVersion, an env variable) is reset in `afterEach`.
+  Since round 57 the logs suite shares them too (vitest.logs.config.ts).
+- **Shared replays** (round 57, [the suites' time](#the-suites-time)): the setup file turns on packages/logs
+  replaymemo.ts, so a worker's files share the fixtures they read (readLogFixture: one deep-frozen object per unchanged
+  file), the plain placements and the replays without a trace or probe (placeHits, logBuffReplay: the same frozen
+  data, fixture object and readings answer the same object). A test never changes a fixture, placement, replay or
+  check it didn't make itself: it copies first (a frozen fixture throws at once; `EFSIM_REPLAY_MEMO_CHECK=1 npx vitest
+  run …` fingerprints each kept replay and placement and throws where a caller changed one). A test that wants a
+  replay made afresh (a timing, a probe) passes a trace or probe, or reads the fixture's copy (`{ ...fx }`).
 - **Test output:** vitest 5 shows a file's `console.*` output only when
   the file fails (unless `--silent=false`). A line meant for every run (a
   shard's summary, a "keep the gain" hint) goes through
@@ -91,6 +99,47 @@ Part of the [design](../design.md): Fixtures, tests, snapshots and the accuracy 
   (tests/slow/pending-costs.json, written by scripts/pending-costs.ts from
   snapshots.ts's vitest report with `snapshots:update -- --costs`, on a
   quiet machine when rebalancing; a new log falls back to its hit count).
+
+## The suites' time
+
+Every agent waits on the two suites (premerge runs both under one ticket of the test lock), so their time is a cost
+on every round, and it grows unless someone looks (the owner, 2026-12-07): premerge's default suite went from a median
+of about 3 min early on to 11 min on 12-01 and 18.6 min on 12-06, the logs suite 7.4 → 12.7 min in the same days,
+while the files were only split when one timed out.
+
+- **`node scripts/test-times.ts`** prints each suite's median whole premerge run per day (the lock history's
+  `premerge:vitest` / `premerge:vitest logs` rows before round 56, premerge's step runs since), the slowest files and
+  single tests from premerge's own runs (efsim-test-times.jsonl beside the lock: scripts/vitest-progress.ts writes a
+  run's times there when `EFSIM_TEST_TIMES` names it, as premerge does; a hold-out log's test only as the shards' sum),
+  and the last review (docs/test-times.json) against the median of each suite's last five whole runs. When a suite grew
+  by a quarter since the review, it and premerge (after its table) print one `test-times:` line: time for the next
+  review. A review ends with `node scripts/test-times.ts --reviewed [--minutes test=<m>,logs=<m>]` (a review that cut
+  the suites gives the minutes its own runs after the cut took) and the file committed.
+- **A review** reads where the time goes before cutting: a per-file table (vitest's JSON reporter, or a reporter
+  writing `TestModule.diagnostic()`: collect, setup and tests per file, the worker it ran in), a per-call count of the
+  shared work (round 57 counted every logBuffReplay call by fixture, readings and test file), then the biggest shared
+  cost first. CLAUDE.md's per-file limits (a file over ~40 s split, a test of tens of seconds to tests/slow/) keep the
+  workers balanced but cut nothing: a split file replays its fixture once per half.
+- **Round 57, the first review** (base 525a2a9; each suite run alone under the lock, the before and after paired by
+  `npm run bench` at the same load):
+  - *Where the time went.* The default suite (322 files, 3 workers) spent 3960 file-seconds at load 6–13: tests
+    3400, collect 550 (search-loop.test.ts's searchLoop at its top level alone 174), setup 6 (the shared GameData
+    loads once a worker). 441 logBuffReplay calls took 3036 of them: the replay was over half of the suite, and 917 s
+    of it repeated a replay of the same fixture and readings made earlier in the same worker (408 s in the same file:
+    a test's helper called twice, checkLog after logBuffReplay, a view after another; 1503 s across the run). The
+    slowest files: search-loop 178 s, buffreplay-typhoeus 149, logcasts 125, buffreplay 124, check-crits 119 (its two
+    d572 tests ~50 s each, one timed out), target-statuses 105, views 92, kit-liino-log 82. The logs suite (15 files):
+    the four pending shards 1878 of its 3941 file-seconds (every pending and hold-out log checked once, nothing
+    repeated), log-cases 583 (c77c 169 s, d572 140 s), payoffs-chains' top-level search 263, the two search-loop CLI
+    tests 380.
+  - *Cut.* The replay memo above (packages/logs replaymemo.ts), on in both suites, and the logs suite sharing a
+    worker's modules as the default suite does; check-crits' d572 cases moved to tests/slow/. The default suite: wall
+    1142 → 784 s, CPU 3624 → 2505 s (×0.69 both, load 3.8). The logs suite: wall 869 → 877 s, CPU 2559 → 2410 s (×1.01, ×0.94, load 3): its wall
+    is its busiest worker's chain (a pending shard and log-cases), which the memo barely shortens. A worker's memory: heap p50 0.85,
+    p90 1.4 GB (16 replays or placements kept, every development fixture read).
+  - *Left:* search-loop.test.ts (one searchLoop of ~170 s at its top level; round 57's agent C worked on the
+    planning's speed) and the logs suite's two search CLI tests; the pending shards are one check per log (measure's
+    work, its answer cache not trusted by a test).
 
 ## Measuring a change
 

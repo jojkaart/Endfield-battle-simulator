@@ -8,6 +8,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import type { Build, GameData } from "@efsim/engine";
 import { loadGameData, operatorId, sourceCommit, SOURCES } from "@efsim/data";
 import { enemiesHit, fetchBattle, zmdlogsCasts, zmdlogsHits, zmdlogsToFixture, type BuildOverride, type LogEffect, type LogFixture, type LogHit } from "./zmdlogs.ts";
+import { memoizedFixture } from "./replaymemo.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -204,7 +205,8 @@ export function listLogs(opts: { readonly root?: string; readonly dirs?: readonl
  * operator id takes the id as read here (round 28, the stages report point 4: a filter by the file's id found none).
  */
 export function readLogFixture(file: string): LogFixture {
-  return withBuildOverrides(withEndminVariant(readLogFixtureRaw(file)));
+  // The test suites' memo (replaymemo.ts, round 57; off elsewhere): one frozen fixture per unchanged file.
+  return memoizedFixture(file, () => withBuildOverrides(withEndminVariant(readLogFixtureRaw(file))));
 }
 
 const ENDMIN_F = "chr_0003_endminf";

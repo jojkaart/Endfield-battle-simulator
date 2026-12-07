@@ -95,6 +95,7 @@ export * from "./spview.ts";
 export * from "./energyview.ts";
 export * from "./resourcesview.ts";
 export * from "./answercache.ts";
+export * from "./replaymemo.ts";
 export * from "./measuredrecords.ts";
 
 export * from "./eventsview.ts";

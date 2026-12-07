@@ -64,6 +64,7 @@ import { printHelp } from "./usage.ts";
 import { doneJob, PARTIAL, type Runner } from "./done-line.ts";
 import { holdLock, lockHistory, queueEstimate, recordedMs, type LockHold, type Past } from "./testlock.ts";
 import { inputKeys, readFilePasses, recordFilePasses, suiteFiles, testFilePassesFile, treeAt, type InputKey, type SuiteName } from "./test-inputs.ts";
+import { premergeFlag } from "./test-times.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -155,6 +156,8 @@ export const GATES: ReadonlySet<string> = new Set(["typecheck", "lint"]);
 const reporters = () => ["--reporter=default", ...(process.stdout.isTTY ? [] : ["--reporter=./scripts/vitest-progress.ts"])];
 // The progress reporter's `EFSIM-DONE vitest …` line stays out of premerge's output: its last EFSIM-DONE line is its own.
 process.env["EFSIM_PROGRESS_DONE"] = "0";
+// Its runs' file and test times kept for scripts/test-times.ts (round 57: the suites' time reviewed periodically).
+process.env["EFSIM_TEST_TIMES"] ??= "premerge";
 
 /**
  * A command under the shared test lock (scripts/testlock.ts as a child: a signal to premerge stops it and releases its
@@ -479,6 +482,9 @@ async function runSteps(steps: readonly Step[], keepGoing: boolean, run: Runner,
       }
     }
     process.stdout.write(`\npremerge: the check, step by step (load now ${load()}):\n${table(outcomes)}\n`);
+    // Round 57: one line when a suite's time grew by a quarter since the last review (scripts/test-times.ts).
+    const flag = premergeFlag();
+    if (flag) process.stdout.write(`${flag}\n`);
     const verdict = verdictOf(outcomes);
     if (verdict === PARTIAL) process.stdout.write(`premerge: stopped inside its budget, nothing failed: run it again (the same command); the suites and test files that passed at this tree are reused\n`);
     return verdict;
