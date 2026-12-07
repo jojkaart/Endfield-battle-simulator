@@ -23,9 +23,18 @@ import { sourceWords } from "./replayrecord.ts";
 import { loggedOnHits } from "./loggedevents.ts";
 import { fixtureData } from "./fixturedata.ts";
 
+/**
+ * A gate row's identity between two trees' records (GateRow.key): its operator and logged frame, which the placement
+ * fixes and a window or cooldown rule doesn't move (round 58, the round-56-cli-paperwork report point 3: measure.ts
+ * built its own `shutPressKey`). A row kept before round 58 has no `key`: a reader makes it with this.
+ */
+export const gateRowKey = (r: Pick<GateRow, "operator" | "frame">): string => `${r.operator}@${r.frame}`;
+
 /** One logged cast against the operator's previous cast (GateRow). */
 export interface GateRow {
   readonly log: string;
+  /** Its identity across trees (gateRowKey; absent in a row kept before round 58). */
+  readonly key?: string;
   readonly operator: string;
   /** The cast's kind (basic, battle, combo, ultimate) and skill. */
   readonly kind: string;
@@ -185,6 +194,7 @@ export function gateRows(data: GameData, log: string, fx: LogFixture, opts: { re
     const icons = b.cast.kind === "combo" && b.window ? pressIcons(qc, replay, b.cast.operator, b.skillId, b.frame) : undefined;
     rows.push({
       log,
+      key: gateRowKey({ operator: b.cast.operator, frame: b.frame }),
       operator: b.cast.operator,
       kind: b.cast.kind ?? "",
       skillId: b.skillId,

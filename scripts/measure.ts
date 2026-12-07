@@ -243,6 +243,7 @@ import { codeKey, codeKeyAt, MEASURED_CODE } from "./snapshots.ts";
 import { printHelp } from "./usage.ts";
 import { FPS } from "../packages/engine/src/units.ts";
 import { pairCasts } from "../packages/logs/src/castpairs.ts";
+import { gateRowKey, type GateRow } from "../packages/logs/src/gatesview.ts";
 import { landingMoveCounts, landingMoves } from "../packages/logs/src/landingmoves.ts";
 import { formatSnapshot } from "../tests/snapshot.ts";
 
@@ -2050,16 +2051,14 @@ export function gatesLines(after: ReadonlyMap<string, Shares>, split: Split, bef
 }
 
 /**
- * A development log's combo presses with the window shut (SlotAnswers.shutPresses), each as `<operator>@<frame>`
- * (shutPressKey), from its answer's view records (MeasureAnswer.records.gates: gatesview.ts GateRow, `window` false);
- * undefined where the answer has no records (a hold-out, an older worker).
+ * A development log's combo presses with the window shut (SlotAnswers.shutPresses), each by its row's key
+ * (gatesview.ts GateRow.key, `<operator>@<frame>`; gateRowKey for a row kept before round 58), from its answer's view
+ * records (MeasureAnswer.records.gates: GateRow, `window` false); undefined where the answer has no records (a
+ * hold-out, an older worker).
  */
-export function shutPressesOf(records: { readonly gates?: readonly { readonly kind: string; readonly operator: string; readonly frame: number; readonly window?: boolean }[] } | undefined): string[] | undefined {
-  return records?.gates?.filter((r) => r.kind === "combo" && r.window === false).map((r) => shutPressKey(r.operator, r.frame));
+export function shutPressesOf(records: { readonly gates?: readonly Pick<GateRow, "key" | "kind" | "operator" | "frame" | "window">[] } | undefined): string[] | undefined {
+  return records?.gates?.filter((r) => r.kind === "combo" && r.window === false).map((r) => r.key ?? gateRowKey(r));
 }
-
-/** A combo press's key between two trees' gates rows: its operator and logged frame (the placement, which a window rule doesn't move). */
-export const shutPressKey = (operator: string, frame: number): string => `${operator}@${frame}`;
 
 /** The most presses shutPressLines names before it counts the rest. */
 export const SHUT_PRESSES_LISTED = 20;

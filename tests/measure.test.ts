@@ -9,8 +9,9 @@ import { describe, expect, it } from "vitest";
 import { compare, type Snapshots } from "../scripts/accuracy.ts";
 import { errorText, folderRecords, holdsMovedLines, plainRecordSlot, slotAnswersOf, slotField, staleLines, summaryIndex, variantWorkLine } from "../scripts/measure.ts";
 import type { EntryAnswer } from "../scripts/measure-worker.ts";
-import { defaultReference, exportedNames, extraJobsOf, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, leftOutLines, whiffLines, gatesLines, shutPressesOf, shutPressKey, shutPressLines, SHUT_PRESSES_LISTED, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, offsetLines, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
+import { defaultReference, exportedNames, extraJobsOf, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, leftOutLines, whiffLines, gatesLines, shutPressesOf, shutPressLines, SHUT_PRESSES_LISTED, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, offsetLines, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
 import { headerUsage, wantsHelp } from "../scripts/usage.ts";
+import { gateRowKey } from "@efsim/logs";
 
 const keys = ["zmdlogs-aaaa11112222.json", "pending/zmdlogs-bbbb11112222.json", "pending/zmdlogs-bbbc11112222.json", "holdout/zmdlogs-cccc11112222.json"];
 const holdouts = new Set(["zmdlogs-cccc11112222"]);
@@ -185,12 +186,15 @@ describe("measure's totals by where the error lives", () => {
   // the answers' kept gates records; a hold-out never named.
   it("names the development combo presses whose window turned, at most SHUT_PRESSES_LISTED, then a count", () => {
     const split = { development: new Set(["zmdlogs-bbbb11112222"]), holdout: new Set(["zmdlogs-cccc11112222"]) };
+    // Round 58 (the round-56-cli-paperwork report point 3): each row's own key (GateRow.key), a row kept before it keyed
+    // by gateRowKey, the same.
     const rows = [
       { kind: "combo", operator: "chr_0034_typhoea", frame: 784, window: false },
+      { key: gateRowKey({ operator: "chr_0034_typhoea", frame: 900 }), kind: "combo", operator: "chr_0034_typhoea", frame: 900, window: false },
       { kind: "combo", operator: "chr_0034_typhoea", frame: 1604, window: true },
       { kind: "battle", operator: "chr_0034_typhoea", frame: 30 },
     ];
-    expect(shutPressesOf({ gates: rows })).toEqual([shutPressKey("chr_0034_typhoea", 784)]);
+    expect(shutPressesOf({ gates: rows })).toEqual(["chr_0034_typhoea@784", "chr_0034_typhoea@900"]);
     expect(shutPressesOf(undefined)).toBeUndefined();
     const D = "pending/zmdlogs-bbbb11112222.json";
     const H = "holdout/zmdlogs-cccc11112222.json";
