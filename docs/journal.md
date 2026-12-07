@@ -4,9 +4,37 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 324 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 325 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-07: Friction round 58, agent B: records, views and the window question
+
+Goal: the friction points on views, records and measure's jobs (round 57's combo-windows report points 1–3 and
+5, round 56's cli-paperwork 1 and 3 and engine-records 3, the backlog's totals-only job). Base 37962eb, tooling
+only: no verdict moved (measure 38b780b against the base; identity at 9d7d02f "the same: a move"; smoke passed).
+
+Done:
+- engine `windowCombos(kit)`: the combo skills a window gates, read by gatesview and the timing probes.
+- `zmdlogs gates --windows-in-cooldown` from the kept gate windows (GateWindow.ready, `pressed`;
+  gatesview.ts cooldownStretches): a window question over every log without a replay, `--kept-from <ref>`.
+- replayclock.ts `worldFramesBetween(replay, a, b)` from BuffReplay.appliedStops (TimelineState.slowdowns is a
+  working list that drops ended stops: a last state's list overcounts world time).
+- `efsim assumptions`: the evidence error names where a round's line goes; `--cheapest <id> [--n]`: the cheapest
+  development logs whose kept plain run read a reading (KeptCost.read).
+- engine `landedTotal` / `totalAt`: simulate.ts and gear.ts no longer read `.exact` themselves (two
+  landing-value-readers lines gone).
+- GateRow.key (gateRowKey), made in the view; measure's shutPressKey removed.
+- Time gates item 9 over every development log (scripts/probes/timing/shut-presses.ts at 38b780b): `shut` turns
+  56 presses shut (the development group's 47), their last opening a median 0.93 s before the replay's ready
+  frame, 18 of 55 pressed before it: a cooldown error there whatever the reading.
+
+Carried: the totals-only measure job (the seam is snapshotentry.ts snapshotEntry: composeCheck, then the entry
+from the check; the variant worker needs the diff's reach and a JOB_FORMATS kind): the friction report
+docs/friction/2026-12-07-round-58-records-views.md point 2.
+
+Problems: every edit under packages/ moves the answer cache's code key, so a view over kept answers reads a
+measured commit (`--kept-from`) while one works; the report's point 1 asks keptLine to name the newest one.
 
 ## 2026-12-07: Friction round 58, agent A: the lock, bench and the test-time tools
 
@@ -346,43 +374,3 @@ and the scoreboard is unchanged. team-ab: every team's own fight is the same. sm
 
 **Still possible:** a whiff read from the log rather than from where the enemy was: a listed use-up or buff that the
 cast's own unlogged action gives, as 1a77's 82.04 s Scorching Heart restart shows.
-
-## 2026-12-06: Round 55 agent C: the rule driver's speed
-
-Goal: a faster rule driver for team simulations (many seeds, many candidate rules), behaviour-preserving, on
-9f17737, beside agents A (Laevatain) and B (Typhoeus's team).
-
-Profile first (`node --cpu-prof`, one worker): the claim "the basic-attack start is most of a run" held only for
-Typhoeus's team (the basic attack's earliestStart 27% of playRules, its availability 9%); on the owner's team it was
-1%. What all three runs shared was simulating the same frames twice by advancing a copy of a state ahead:
-- `startsNow` (each press check) judged every gate of a start that had already moved past the state's frame: an
-  ultimate's energy, a combo's window, the SP cost and availability on the state advanced to where the operator is
-  free (17% of the owner's run, 29% of `gear --rules`);
-- each press was applied to the state after the last press, which `apply` advanced to the press's frame again
-  (pressing was 28% of the owner's run, three quarters of it that advance);
-- the basic attack's earliest start, after each press (Typhoeus's).
-
-Done (team-ab --base 9f17737: every team's own fight the same; identity.ts: the logs unmoved; the four example
-lists' runs, full energy and from zero, seeds 1001-1004, the same digests, scripts/probes/planning/rule-runs.ts):
-- gatesFrom and startFrom take a `limit`; startsNow passes the state's frame, so a start moved past it answers
-  "later" without the gates that advance the state (123e40f, fd9e018 in B's timing.ts; 3076021 in A's drivers.ts,
-  one function each). After the cooldown's gate every gate only moves the start later, so the answer is the same.
-- The event stepping applies a press to the read state; the `frames` stepping still applies it to the last press's
-  state, so tests/policy-stepping.test.ts now also checks that both give the same states (ca7519a; 21% on its own).
-- The basic attack is judged with startsNow at each frame visited, as every press; its earliest-start cache and the
-  `judgeEveryFrame` check of it are gone (ca7519a).
-
-CPU seconds, base → now (scripts/bench.ts, alternating, load 6-8 on 4 cores): `efsim rules --seeds 32 --first-seed
-1001 --workers 1` the owner's team 114.95 → 44.87 (×2.6), Typhoeus/Arcane/Liino/Perlica 158.41 → 103.38 (×1.5);
-`gear --rules` on Estella alone (`--keep` the others, `--seeds 2 --passes 1 --workers 1`) 564.21 → 233.47 (×2.4);
-`diagnose` (3 seeds, no marginals) 12.24 → 9.72; playRules alone over the four lists 89.3 → 42.0 (×2.1). `diagnose`
-gives the same output (cli-ab, the provenance line aside).
-
-Tried and dropped (bench, no gain once the start checks stopped advancing ahead): the stepping going on from the
-furthest memo state any read state since the last press had been advanced to (2%), and buttonSkill memoised per
-state (−4%). No speed-up found that would change a result.
-
-What is left (docs/design/rules.md "Speed, round 55"): about half of a run is the simulation itself (advance's
-hits, `situationAt` built eagerly for every predicate, a state copy per step, GC 10%), the cues' buttons
-(`skillAvailable` through `situationAt`, about 15%), the press checks (10%), nextChangeAfter's SP levels (9%). A
-lazy `situationAt` (situation.ts, nobody's file this round) is the next lead.
