@@ -565,14 +565,22 @@ const inRange = (x: number, r: { readonly atLeast?: number; readonly below?: num
 /** The operator's combo button is lit: the skill it shows (buttonSkill) is off cooldown and, `needWindow`, its window open. */
 function comboLit(env: CueEnv, op: string, needWindow: boolean): boolean {
   const { ctx, st, frame } = env;
+  const lit = (id: string) => (st.readyAt[id] ?? 0) <= frame && (!needWindow || !needsWindow(ctx, op, kitSkill(ctx, op, id)) || windowOpen(st, op, windowKey(ctx, op, id), frame));
+  // The button shows one of its skills: when none of them is lit, whichever it shows isn't (round 57: buttonSkill, which
+  // judges each skill's `available` on the state, was most of this cue's time; the same answers).
+  if (!buttonSkills(ctx, op, "combo").some((s) => lit(s.skillId))) return false;
   const id = buttonSkill(ctx, st, op, "combo", frame);
-  if (id === null || (st.readyAt[id] ?? 0) > frame) return false;
-  return !needWindow || !needsWindow(ctx, op, kitSkill(ctx, op, id)) || windowOpen(st, op, windowKey(ctx, op, id), frame);
+  return id !== null && lit(id);
 }
 
 /** The operator's ultimate is ready: the skill its button shows off cooldown, its energy full (the `ultimate` cue). */
 function ultimateReady(env: CueEnv, op: string): boolean {
   const { ctx, st, frame } = env;
+  // The button shows one of its skills: when the energy is short of every one's cost, whichever it shows isn't ready
+  // (round 57: as comboLit, without buttonSkill's `available` checks; the same answers).
+  const energy = st.energy[op] ?? 0;
+  const max = maxEnergy(ctx, op);
+  if (buttonSkills(ctx, op, "ultimate").every((s) => energy < Math.min(skillCosts(ctx, op, s.skillId, frame).energyCost, max) - 1e-9)) return false;
   const id = buttonSkill(ctx, st, op, "ultimate", frame);
   if (id === null || (st.readyAt[id] ?? 0) > frame) return false;
   const cost = skillCosts(ctx, op, id, frame).energyCost;
