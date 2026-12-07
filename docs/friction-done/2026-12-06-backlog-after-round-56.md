@@ -416,3 +416,9 @@ Suggestions declined for good, with why: a later round doesn't rebuild them.
   consumption), Stagger and the triggers on the hit event read the first target only, where "each target" may be the
   game's. Each phase changed to each target moves verdicts on the several-targets logs: one measure per phase
   (`--several-targets` first), then snapshots:update.
+
+## Outcome (round 58)
+
+- 1 (`measure --enemy` counts the hold-outs it selects by the enemy fought): carried (2026-12-07-backlog-after-round-58.md point 1)
+- 2 (A totals-only change waits for and pays a whole replay per variant): carried (2026-12-07-backlog-after-round-58.md point 2; round 58's agent B's seam added)
+- 3 (smoke doesn't name the test files replaying a log a timing change moved): done (c3ee563): smoke reads a kept measure of its code against its base's and names the development logs that moved and their test files (agent C).

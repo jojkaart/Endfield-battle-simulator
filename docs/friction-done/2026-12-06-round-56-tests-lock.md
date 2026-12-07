@@ -51,3 +51,8 @@ worktree agent-abb1bc40054cd6f9e, base ab276f8.
   15 min a suite, longest 53 min, 2431 min of waits in 24 h; afterwards one ticket for the suites).
 - A real `premerge --only test,logs` and a real smoke run were cheap ways to check the one-hold code end to end; the
   smoke run's own timeout re-run fired (tests/kit-kay.test.ts at load 8) and passed, which tested point 3 for free.
+
+## Outcome (round 58)
+
+- 1 (Splitting a test file has no tool: split-module.ts moves source declarations, not tests): done (e52fdc7): scripts/split-tests.ts moves tests by title, both files pruned, the counts checked (agent C).
+- 2 (Which single test is slow is read off a JSON report by hand): done (49f1362): vitest-progress names a slow file's slowest test on its line (agent A).

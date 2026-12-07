@@ -86,3 +86,10 @@ and the log views: EngineAssumption.simulationOnly, the search's key rules moved
   lines in runTriggers.
 - smoke and team-ab after the record points were quick to read ("the same" for every team).
 - edit.ts batches for multi-file edits never half-applied.
+
+## Outcome (round 58)
+
+- 1 (split-module.ts can't move declarations into another directory): done (134bf26, b4fb148, 0fb3fb8): `--to` takes a path into another folder, `--via <barrel>` re-exports through a barrel, a cited folder follows the move, the new file joins its folder's default family (agent C).
+- 2 (A moved declaration's CLAUDE.md citation fails the branch's doc-links test, and CLAUDE.md is the lead's): done (4bb4b37, b4fb148, e8842fa): docs/for-the-lead/ holds a branch's CLAUDE.md lines as edit.ts blocks; `check-links --propose <slug>` writes a stale citation's line there, doc-links accepts a proposed one, `npm run merge` prints them; split-module leaves CLAUDE.md to it (agent C).
+- 3 (Finding a cheap log that reads a given reading took a locked scratch probe): done but its `--patch` part (9d7d02f, 805b8ef): `efsim assumptions --cheapest <id>` from the kept plain runs; a reading a guard hides (the `--patch` part) isn't done and isn't carried, a case seen once (agent B).
+- 4 (tests/target-statuses.test.ts runs about 88 s, mostly 9c6e replays): done (b713bfb): split by split-tests.ts into tests/target-statuses-9c6e.test.ts and tests/slow/target-statuses-assignment.test.ts; the main file 6 s (agent C).
