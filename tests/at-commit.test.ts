@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
-import { applyPatch, atDir, patchesHash, runInTree, snapshotLines } from "../scripts/at-commit.ts";
+import { applyPatch, atDir, patchesHash, pinnedDir, runInTree, snapshotLines } from "../scripts/at-commit.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "efsim-at-commit-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -61,6 +61,16 @@ describe("at-commit's directories", () => {
     expect(atDir("0123abcde", [a], root)).toBe(atDir("0123abcde", [a], root));
     expect(atDir("0123abcde", [a], root)).not.toBe(atDir("0123abcde", [b], root));
     expect(patchesHash([a, b])).not.toBe(patchesHash([b, a]));
+  });
+
+  // Round 58 (the round-57-test-time report point 1): with-lock --at's and bench --at's copies are their own, so removing
+  // one after its job never pulls smoke's or another ticket's copy of the same commit.
+  it("gives a pinned copy a directory of its own per job, apart from the commit's plain copy", () => {
+    const [a] = [join(dir, "a.diff")];
+    writeFileSync(a, "diff a\n");
+    expect(pinnedDir("lock", "0123abcde", [], 42, 0, "/r")).toBe("/r/scratch/at/lock-0123abcde-42");
+    expect(pinnedDir("bench", "0123abcde", [a], 42, 1, "/r")).toMatch(/^\/r\/scratch\/at\/bench-0123abcde-p[0-9a-f]{8}-42-1$/);
+    expect(pinnedDir("lock", "0123abcde", [], 42, 0, "/r")).not.toBe(atDir("0123abcde", [], "/r"));
   });
 });
 

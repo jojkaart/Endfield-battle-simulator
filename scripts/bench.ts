@@ -3,16 +3,32 @@
 // hardly changes), with the load average at the start and the end. Quote CPU seconds, or a paired run like this, in
 // timing claims (CLAUDE.md "Correctness").
 //
-// Usage: node scripts/bench.ts [-n runs] [--names a,b] "<command A>" ["<command B>" …]   (npm run bench -- …)
+// Usage: node scripts/bench.ts [-n runs] [--names a,b] [--keep-output <dir>] [--lock] [--keep]
+//                              [--at <ref>|worktree [--patch <diff>]…] "<command A>" [[--at …] "<command B>" …]   (npm run bench -- …)
 //   e.g. node scripts/bench.ts -n 3 --names cached,fresh "node packages/cli/src/main.ts find si" \
 //          "EFSIM_NO_CACHE=1 node packages/cli/src/main.ts find si"
-// A command's output is discarded; a failing run is reported and counted.
+//        node scripts/bench.ts -n 2 --lock --names base,tree --at 37962eb "npx vitest run" --at worktree "npx vitest run"
+//   --at <ref>          the next command runs in an at-commit copy of <ref> made when bench starts (scripts/at-commit.ts
+//                       pinCopy; `worktree`: the tree as it is now, uncommitted changes included), its cwd that copy,
+//                       removed at the end (--keep keeps it); --patch <diff> (repeatable) applies a diff on it. A paired
+//                       A/B of two commits' code in one run (round 58, the round-57-test-time report point 1)
+//   --lock              take the test lock as one exclusive ticket (scripts/testlock.ts holdLock: no short job beside a
+//                       timing run) after the copies are made, so the code is the code of the moment it was queued; a
+//                       bench wrapped in `with-lock --exclusive` makes its copies when its turn comes instead
+//   --keep-output <dir> each run's stdout and stderr in <dir>/<name>-<k>.log (k from 1), to follow a long run (a
+//                       vitest-progress reporter inside the command); otherwise a command's output is discarded, a
+//                       failing run's last stderr lines printed
+// On stderr: a line as each run starts and ends (`bench: [A 1/2] 812.3 s, CPU 2504.1 s, load 3.8, exit 0`). On stdout:
+// the table, then `EFSIM-DONE bench pass|fail|killed` (scripts/done-line.ts; fail when a run failed): a long pair is
+// waited on like every other long job (round 58, the round-57-test-time report point 3).
 
-import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { loadavg } from "node:os";
-import { resolve } from "node:path";
+import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync } from "node:fs";
+import { loadavg, tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { pinCopy, removeAtCommit } from "./at-commit.ts";
+import { doneJob } from "./done-line.ts";
+import { holdLock } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
 
 /** CPU seconds this process's waited-for children have used (/proc/self/stat cutime + cstime; Linux). */
@@ -35,55 +51,151 @@ export interface Variant {
   readonly wall: number[];
   readonly cpu: number[];
   failed: number;
+  /** --at's ref and --patch's diffs for this command (a pinned copy, pinCopy). */
+  readonly at?: string;
+  readonly patches?: readonly string[];
+  /** The pinned copy's directory and commit, once made. */
+  dir?: string;
+  commit?: string;
 }
 
-export function parseArgs(argv: readonly string[]): { runs: number; variants: Variant[] } {
+export interface BenchArgs {
+  readonly runs: number;
+  readonly variants: Variant[];
+  readonly keepOutput: string | undefined;
+  readonly lock: boolean;
+  readonly keep: boolean;
+}
+
+const USAGE = 'usage: node scripts/bench.ts [-n runs] [--names a,b] [--keep-output <dir>] [--lock] [--keep] [--at <ref>|worktree [--patch <diff>]…] "<command A>" [[--at …] "<command B>" …]';
+
+export function parseArgs(argv: readonly string[]): BenchArgs {
   let runs = 3;
   let names: string[] = [];
-  const commands: string[] = [];
+  let keepOutput: string | undefined;
+  let lock = false;
+  let keep = false;
+  let at: string | undefined;
+  let patches: string[] = [];
+  const commands: { command: string; at?: string; patches: string[] }[] = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] as string;
     if (a === "-n") runs = Number(argv[++i]);
     else if (a === "--names") names = (argv[++i] ?? "").split(",");
-    else commands.push(a);
+    else if (a === "--keep-output") keepOutput = argv[++i];
+    else if (a === "--lock") lock = true;
+    else if (a === "--keep") keep = true;
+    else if (a === "--at") at = argv[++i];
+    else if (a === "--patch") patches.push(argv[++i] ?? "");
+    else {
+      commands.push({ command: a, ...(at !== undefined ? { at } : {}), patches });
+      at = undefined;
+      patches = [];
+    }
   }
-  if (!commands.length || !(Number.isInteger(runs) && runs >= 1)) throw new Error('usage: node scripts/bench.ts [-n runs] [--names a,b] "<command A>" ["<command B>" …]');
-  return { runs, variants: commands.map((command, i) => ({ name: names[i] ?? String.fromCharCode(65 + i), command, wall: [], cpu: [], failed: 0 })) };
+  if (!commands.length || !(Number.isInteger(runs) && runs >= 1) || keepOutput === "") throw new Error(USAGE);
+  if (at !== undefined || patches.length) throw new Error(`bench: --at and --patch go before the command they pin. ${USAGE}`);
+  if (commands.some((c) => c.patches.length && c.at === undefined)) throw new Error("bench: --patch goes with --at <ref> before the same command");
+  const variants = commands.map((c, i): Variant => ({ name: names[i] ?? String.fromCharCode(65 + i), command: c.command, wall: [], cpu: [], failed: 0, ...(c.at !== undefined ? { at: c.at, patches: c.patches } : {}) }));
+  return { runs, variants, keepOutput, lock, keep };
 }
 
 export function report(variants: readonly Variant[], loadStart: string, loadEnd: string): string {
   const lines = variants.map((v) => {
     const w = median(v.wall);
-    return `  ${v.name}: wall ${w.toFixed(2)} s (min ${Math.min(...v.wall).toFixed(2)}, max ${Math.max(...v.wall).toFixed(2)}), CPU ${median(v.cpu).toFixed(2)} s, ${v.wall.length} run(s)${v.failed ? `, ${v.failed} FAILED` : ""}  ${v.command}`;
+    const pinned = v.commit !== undefined ? ` [at ${v.at === "worktree" ? "the tree" : v.at} ${v.commit.slice(0, 9)}${v.patches?.length ? ` + ${v.patches.join(", ")}` : ""}]` : "";
+    return `  ${v.name}: wall ${w.toFixed(2)} s (min ${Math.min(...v.wall).toFixed(2)}, max ${Math.max(...v.wall).toFixed(2)}), CPU ${median(v.cpu).toFixed(2)} s, ${v.wall.length} run(s)${v.failed ? `, ${v.failed} FAILED` : ""}  ${v.command}${pinned}`;
   });
   const [a, b] = variants;
   if (a && b && variants.length === 2) lines.push(`  ${b.name} / ${a.name}: wall ×${(median(b.wall) / median(a.wall)).toFixed(2)}, CPU ×${(median(b.cpu) / median(a.cpu)).toFixed(2)}`);
   return [`bench (medians; load ${loadStart} → ${loadEnd}):`, ...lines].join("\n");
 }
 
-function main(argv: readonly string[]): number {
-  const { runs, variants } = parseArgs(argv);
-  const load = () => loadavg().map((x) => x.toFixed(1)).join(" ");
-  const start = load();
-  for (let r = 0; r < runs; r++) {
-    for (const v of variants) {
-      const cpu0 = childCpu();
-      const t0 = performance.now();
-      const res = spawnSync("bash", ["-c", v.command], { stdio: ["ignore", "ignore", "pipe"], maxBuffer: 64 << 20 });
-      v.wall.push((performance.now() - t0) / 1000);
-      v.cpu.push(childCpu() - cpu0);
-      if (res.status !== 0) {
-        v.failed++;
-        process.stderr.write(`bench: ${v.name} failed (exit ${res.status}): ${String(res.stderr).trim().split("\n").slice(-3).join(" | ")}\n`);
-      }
-      process.stderr.write(`bench: run ${r + 1}/${runs} ${v.name} ${(v.wall.at(-1) as number).toFixed(2)} s\n`);
-    }
+/** A run's stderr line as it ends. */
+export function runLine(v: Pick<Variant, "name">, run: number, runs: number, wall: number, cpu: number, load: string, exit: number): string {
+  return `bench: [${v.name} ${run}/${runs}] ${wall.toFixed(1)} s, CPU ${cpu.toFixed(1)} s, load ${load}, exit ${exit}`;
+}
+
+/** The last lines of a run's output file, for a failing run's message. */
+function tail(file: string, n = 3): string {
+  try {
+    return readFileSync(file, "utf8").trim().split("\n").slice(-n).join(" | ");
+  } catch {
+    return "";
   }
-  process.stdout.write(report(variants, start, load()) + "\n");
-  return variants.some((v) => v.failed) ? 1 : 0;
+}
+
+async function main(argv: readonly string[]): Promise<number> {
+  const { runs, variants, keepOutput, lock, keep } = parseArgs(argv);
+  return doneJob("bench", undefined, async (run, onKill) => {
+    // The copies first, so a locked bench's code is the code of the moment it was queued.
+    const copies: string[] = [];
+    const cleanup = () => {
+      if (keep) return;
+      for (const d of copies.splice(0)) {
+        try {
+          removeAtCommit(d);
+        } catch (e) {
+          process.stderr.write(`bench: ${e instanceof Error ? e.message : String(e)}\n`);
+        }
+      }
+    };
+    onKill(cleanup);
+    for (const [i, v] of variants.entries()) {
+      if (v.at === undefined) continue;
+      const c = pinCopy(v.at, v.patches ?? [], "bench", i);
+      copies.push(c.dir);
+      v.dir = c.dir;
+      v.commit = c.commit;
+      for (const l of c.lines) process.stderr.write(`bench: ${v.name}: ${l}\n`);
+    }
+    const outDir = keepOutput !== undefined ? resolve(keepOutput) : mkdtempSync(join(tmpdir(), "efsim-bench-"));
+    mkdirSync(outDir, { recursive: true });
+    let release: (() => Promise<void>) | undefined;
+    try {
+      if (lock) {
+        let stop: (() => void) | undefined;
+        onKill(() => stop?.());
+        const held = await holdLock(["bench", ...variants.map((v) => v.name)], { kind: "job", exclusive: true, who: "bench", label: "bench", register: (s) => (stop = s) });
+        if (held && "gaveUp" in held) return 1;
+        if (held) release = held.release;
+      }
+      const loadNow = () => loadavg().map((x) => x.toFixed(1)).join(" ");
+      const start = loadNow();
+      for (let r = 0; r < runs; r++) {
+        for (const v of variants) {
+          const file = join(outDir, `${v.name}-${r + 1}.log`);
+          process.stderr.write(`bench: [${v.name} ${r + 1}/${runs}] start${keepOutput !== undefined ? `, output in ${file}` : ""}\n`);
+          const fd = openSync(file, "w");
+          const cpu0 = childCpu();
+          const t0 = performance.now();
+          let status: number;
+          try {
+            status = await run(["bash", "-c", v.command], { cwd: v.dir ?? process.cwd(), stdio: ["ignore", fd, fd] });
+          } finally {
+            closeSync(fd);
+          }
+          v.wall.push((performance.now() - t0) / 1000);
+          v.cpu.push(childCpu() - cpu0);
+          if (status !== 0) {
+            v.failed++;
+            process.stderr.write(`bench: ${v.name} failed (exit ${status}): ${tail(file)}\n`);
+          }
+          process.stderr.write(runLine(v, r + 1, runs, v.wall.at(-1) as number, v.cpu.at(-1) as number, loadNow(), status) + "\n");
+        }
+      }
+      process.stdout.write(report(variants, start, loadNow()) + "\n");
+      return variants.some((v) => v.failed) ? 1 : 0;
+    } finally {
+      await release?.();
+      if (keepOutput === undefined) rmSync(outDir, { recursive: true, force: true });
+      if (keep && copies.length) process.stderr.write(`bench: kept ${copies.join(", ")} (node scripts/at-commit.ts --remove <dir>)\n`);
+      cleanup();
+    }
+  });
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (printHelp(process.argv.slice(2, 3), import.meta.url)) process.exit(0);
-  process.exitCode = main(process.argv.slice(2));
+  void main(process.argv.slice(2)).then((c) => (process.exitCode = c));
 }

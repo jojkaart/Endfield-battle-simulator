@@ -198,6 +198,24 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   with the views' `--assume` (`zmdlogs hits|bursts|replay --assume`):
   the slug and status-pairs round queued five variants, improved the
   reading while they waited 40 min, and measured all five again.
+- **Any locked job at a fixed commit** (round 58, the round-57-test-time
+  and round-57-speed reports' point 1: a whole-suite A/B and a speed
+  change's base side, wrapped in with-lock, read the edits made while
+  they waited, about 40 and 90 minutes of queue lost): `node
+  scripts/with-lock.ts --at <ref> [--patch <diff>]… [--keep] <command>`
+  makes an at-commit copy when queued (at-commit.ts `pinCopy`: a
+  directory of its own per job, `scratch/at/lock-<hash>-<pid>`) and runs
+  the command there, its cwd, removing the copy after; `--at worktree`
+  is the tree as it is now (a snapshot commit), and `--at HEAD` on a
+  dirty tree says what it leaves out. Relative paths in the command are
+  the copy's: an output or `EFSIM_TEST_TIMES` file that must outlive it
+  is absolute. A plain with-lock command says at queue time, when a wait
+  is expected, that it reads the tree when its turn comes. `npm run
+  bench -- --lock --at <A> "<cmd>" --at <B> "<cmd>"` is a paired A/B of
+  two commits' code in one exclusive ticket (its copies made before it
+  queues); `--keep-output <dir>` keeps each run's output
+  (`<name>-<k>.log`), a stderr line marks each run's start and end, and
+  it ends `EFSIM-DONE bench pass|fail|killed`.
 - **Which hits moved:** `--hits` lists, for each development log whose
   entry moved, the hits whose verdict changed (time, operator, event,
   verdict and logged ÷ primary before and after): a few per kind of
