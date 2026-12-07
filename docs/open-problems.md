@@ -459,12 +459,13 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    casts inside an ultimate stop only d7fb's Typhoeus 41.13 s would be early by a press at its start (−0.53 s), so
    the reading is for the first cast's cooldown alone. A simulation presses at its cast's frame: no team number
    moved. Measure (1ce3b19 → 89ecf01): no verdict, total or bias moved; cooldown early, development 33 → 30 of
-   1048, hold-outs 32 → 27 of 476, earlier 2 → 0. **Still possible:** Tower 25's high-n rate pairs (9 lines: Kay
-   6271 0.10–0.13 s and c77c 0.50 s, Tangtang 6271 2.0 s and c28e 3.4 s, Arcane 6271 0.67 s, c28e 1.43 s, cb92 0.27
-   and 4.80 s: the 40-layer cap or the layers' timing); Rossi's seq2_timeout (207f 31.40 s, 2.10 s: its
+   1048, hold-outs 32 → 27 of 476, earlier 2 → 0; COOLDOWN lines 36 → 31 in 20 logs. **Still possible:** Tower 25's
+   high-n rate pairs (9 lines at 89ecf01: Kay 6271 0.10–0.13 s and c77c 0.50 s, Tangtang 6271 1.33 s and c28e 3.40 s,
+   Arcane 6271 0.67 s, c28e 1.43 s, cb92 0.27 and 2.30 s: the 40-layer cap
+   or the layers' timing); Rossi's seq2_timeout (207f 31.40 s, 2.10 s: its
    SetSkillCdAtOnce at the usetimer's end sets the whole cooldown, one case); first casts inside a teammate's combo
    slow-down (3f78 19.30 s and 4d60 97.00 s Arcane 0.83, 1.03 s, 4360 18.60 s Avywenna 1.03 s; not built: a press at
-   a combo slow-down's start would make 4 of the 159 second casts inside one early, `combo-in-stop.ts --kind combo`); c4f3 22.77 s Estella 0.63 s
+   a combo slow-down's start would make 4 of the 160 second casts inside one early, `combo-in-stop.ts --kind combo`); c4f3 22.77 s Estella 0.63 s
    (no stop); Kay 8bca 0.47, aff7 0.37, 9c13 0.13 s (the ×0.85 gear); the rest under 0.5 s (Laevatain, Si ×2,
    Perlica, Gilberta, Typhoeus ×2, Liino's battle skill, Alesh's ultimate): the press's grain. Wulfgard's four P5
    lines are log reconstruction ("Casts made before their cooldown" above). **The view's own error:** 15 of round

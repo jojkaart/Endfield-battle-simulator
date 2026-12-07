@@ -35,7 +35,7 @@ turns shut); fix what the simulation reads, then re-read how many presses `shut`
   Typhoeus would turn early (−0.53 s), so the reading is the first cast's alone.
 
 **Measured** (1ce3b19 → 89ecf01, every log): no verdict, total or bias moved (the casts are placed from the log);
-time gates' cooldown early development 33 → 30 of 1048, hold-outs 32 → 27 of 476 (aggregate), earlier 2 → 0.
+time gates' cooldown early development 33 → 30 of 1048, hold-outs 32 → 27 of 476 (aggregate), earlier 2 → 0; `decisions --all --kind COOLDOWN` 36 → 31 lines.
 `shut` now closes 41 of the development group's presses (was 47); over the 100 development logs 56 → 48, of them 14
 pressed before the ready frame (was 18; 8 within 0.4 s) and 33 after it: a window question, so in-game test 128
 still decides `trigger` against `shut`. team-ab: every team's fight the same (no 32-seed run needed). Smoke's one
