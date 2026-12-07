@@ -79,9 +79,18 @@ export function spReachedAt(state: TimelineState, from: number, level: number): 
  * least 0 (Zhuang Fangyi's free battle skill in Empyrean: −100).
  */
 export function spCostAt(ctx: TimelineContext, st: TimelineState, operator: string, costs: { readonly paysSp: boolean; readonly spCost: number }, frame: number): number {
-  if (!costs.paysSp) return 0;
+  return costs.paysSp ? spCostWith(costs, spCostExtraAt(ctx, st, operator, frame)) : 0;
+}
+
+/** Attribute 45 (AtbCostAddition) of an operator's panel and active buffs at a frame: what spCostAt adds to an SP cost. */
+export function spCostExtraAt(ctx: TimelineContext, st: TimelineState, operator: string, frame: number): number {
   const panel = panelAt(ctx, operator, frame);
-  const extra = attrTotal(ctx, panel, Attr.AtbCostAddition) + buffAttr(st.buffs, operator, frame, Attr.AtbCostAddition, panel.attrs[Attr.AtbCostAddition]);
+  return attrTotal(ctx, panel, Attr.AtbCostAddition) + buffAttr(st.buffs, operator, frame, Attr.AtbCostAddition, panel.attrs[Attr.AtbCostAddition]);
+}
+
+/** spCostAt with its operator's spCostExtraAt given (one reading for all of an operator's skills: wake.ts). */
+export function spCostWith(costs: { readonly paysSp: boolean; readonly spCost: number }, extra: number): number {
+  if (!costs.paysSp) return 0;
   return extra === 0 ? costs.spCost : Math.max(0, costs.spCost + extra);
 }
 
@@ -201,10 +210,19 @@ export function readySettings(st: Pick<TimelineState, "readyAt" | "readySets">, 
 
 /** Most ultimate energy an operator can hold: its kit's ultimate cost (the highest, if it has several). */
 export function maxEnergy(ctx: TimelineContext, operator: string): number {
+  let byOperator = maxEnergyCache.get(ctx);
+  if (!byOperator) maxEnergyCache.set(ctx, (byOperator = new Map()));
+  const kept = byOperator.get(operator);
+  if (kept !== undefined) return kept;
   const kit = ctx.kits.get(operator);
   const costs = (kit?.skills ?? []).filter((s) => ctx.data.operators[operator]?.skillGroups[s.skillId] === "ultimate").map((s) => skillCosts(ctx, operator, s.skillId, 0).energyCost); // energy costs don't change with time
-  return costs.length ? Math.max(...costs) : 0;
+  const max = costs.length ? Math.max(...costs) : 0;
+  byOperator.set(operator, max);
+  return max;
 }
+
+/** maxEnergy per context and operator: a function of the context alone (round 57: the rule driver's cues read it at every frame). */
+const maxEnergyCache = new WeakMap<TimelineContext, Map<string, number>>();
 
 /** How an energy grant counts (SkillData ObtainCostAction flags). */
 export interface EnergyGrantOptions {

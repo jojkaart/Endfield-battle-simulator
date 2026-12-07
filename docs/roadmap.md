@@ -50,8 +50,9 @@ only where it hides such a mechanism.
   stage fights"); next
   more open readings registered as kit assumptions (tests 101, 102, 108);
   the rule driver's start checks are cheap since round 55 (2.1×, the same
-  runs): about half of a run is now the simulation itself (`situationAt`
-  built eagerly, state copies), the next speed lead.
+  runs), its cues, SP levels, triggers and situations since round 57
+  (rules.md "Speed, round 57"); what is left is the simulation itself
+  (advance, landHit: about 45% of a run), the next speed lead.
 - **Friction rounds** ([friction/](friction/README.md)): rounds up to 56
   done (round 56, 2026-12-07, three agents: A: premerge's one ticket and
   budget, smoke's, timeouts re-run at 300 s, `profile.ts`, `test-inputs

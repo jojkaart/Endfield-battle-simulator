@@ -100,6 +100,21 @@ function startStacks(ctx: TimelineContext, b: Build): Record<string, number> {
 export function apply(ctx: TimelineContext, state: TimelineState, action: RotationAction): TimelineState {
   const start = earliestStart(ctx, state, action);
   if ("error" in start) throw new EngineError(`frame ${state.frame}: ${action.operator} ${action.skill}: ${start.error}`);
+  return applyAt(ctx, state, action, start.frame);
+}
+
+/**
+ * apply for an action startsNow has just said starts at the state's own frame: earliestStart would answer that frame
+ * (startsNow's comment: startFrom's frame when it's the state's own), so it isn't judged again (round 57: the rule
+ * driver's presses, 4% of a run). An action startsNow refused is an error of the caller's, not checked here.
+ */
+export function applyNow(ctx: TimelineContext, state: TimelineState, action: RotationAction): TimelineState {
+  return applyAt(ctx, state, action, state.frame);
+}
+
+/** An action applied from its start frame (apply's second half). */
+function applyAt(ctx: TimelineContext, state: TimelineState, action: RotationAction, frame: number): TimelineState {
+  const start = { frame };
   const advanced = advance(ctx, state, start.frame);
   if (action.skill === "swap") {
     // The operator left starts attacking on its own (teammates.ts).

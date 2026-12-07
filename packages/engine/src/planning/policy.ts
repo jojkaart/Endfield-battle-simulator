@@ -5,7 +5,7 @@
 // (an operator's battle skill, combo or ultimate, resolved to the skill the button casts then; the controlled
 // operator's dive). The default action is the controlled operator's basic attack.
 
-import { EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, skillCosts, skillSpGain, spAt, startsNow, windowKey, windowOpen, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState } from "../core.ts";
+import { EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, applyNow, panelAt, type StatPanel, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, skillCosts, skillSpGain, spAt, startsNow, windowKey, windowOpen, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState } from "../core.ts";
 
 // --- The format ----------------------------------------------------------------
 
@@ -565,14 +565,39 @@ const inRange = (x: number, r: { readonly atLeast?: number; readonly below?: num
 /** The operator's combo button is lit: the skill it shows (buttonSkill) is off cooldown and, `needWindow`, its window open. */
 function comboLit(env: CueEnv, op: string, needWindow: boolean): boolean {
   const { ctx, st, frame } = env;
+  const lit = (id: string) => (st.readyAt[id] ?? 0) <= frame && (!needWindow || !needsWindow(ctx, op, kitSkill(ctx, op, id)) || windowOpen(st, op, windowKey(ctx, op, id), frame));
+  // The button shows one of its skills: when none of them is lit, whichever it shows isn't (round 57: buttonSkill, which
+  // judges each skill's `available` on the state, was most of this cue's time; the same answers).
+  if (!buttonSkills(ctx, op, "combo").some((s) => lit(s.skillId))) return false;
   const id = buttonSkill(ctx, st, op, "combo", frame);
-  if (id === null || (st.readyAt[id] ?? 0) > frame) return false;
-  return !needWindow || !needsWindow(ctx, op, kitSkill(ctx, op, id)) || windowOpen(st, op, windowKey(ctx, op, id), frame);
+  return id !== null && lit(id);
+}
+
+/** Per context and operator: leastUltimateEnergy for the panel it was read on. */
+const leastEnergyCache = new WeakMap<TimelineContext, Map<string, { readonly panel: StatPanel; readonly least: number }>>();
+
+/**
+ * The least energy any skill its ultimate button can show needs (min over buttonSkills of min(cost, maxEnergy);
+ * Infinity for none). Its costs read the frame only through the operator's panel, so it is kept per panel.
+ */
+function leastUltimateEnergy(ctx: TimelineContext, op: string, frame: number): number {
+  let byOperator = leastEnergyCache.get(ctx);
+  if (!byOperator) leastEnergyCache.set(ctx, (byOperator = new Map()));
+  const panel = panelAt(ctx, op, frame);
+  const kept = byOperator.get(op);
+  if (kept && kept.panel === panel) return kept.least;
+  const max = maxEnergy(ctx, op);
+  const least = Math.min(...buttonSkills(ctx, op, "ultimate").map((s) => Math.min(skillCosts(ctx, op, s.skillId, frame).energyCost, max)));
+  byOperator.set(op, { panel, least });
+  return least;
 }
 
 /** The operator's ultimate is ready: the skill its button shows off cooldown, its energy full (the `ultimate` cue). */
 function ultimateReady(env: CueEnv, op: string): boolean {
   const { ctx, st, frame } = env;
+  // The button shows one of its skills: when the energy is short of every one's cost, whichever it shows isn't ready
+  // (round 57: as comboLit, without buttonSkill's `available` checks; the same answers).
+  if ((st.energy[op] ?? 0) < leastUltimateEnergy(ctx, op, frame) - 1e-9) return false;
   const id = buttonSkill(ctx, st, op, "ultimate", frame);
   if (id === null || (st.readyAt[id] ?? 0) > frame) return false;
   const cost = skillCosts(ctx, op, id, frame).energyCost;
@@ -725,7 +750,9 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   };
   const press = (action: RotationAction, frame: number, step: PolicyStep | null, rule: number | null) => {
     observer?.press?.(action, frame, step, rule);
-    st = apply(ctx, everyFrame ? pressed : st, { ...action, at: frame });
+    // A press follows canPress on this state: the event stepping's startsNow said it starts now (applyNow skips
+    // earliestStart, which would say the same); the frames stepping's canStartAt judged it on `pressed` advanced.
+    st = everyFrame ? apply(ctx, pressed, { ...action, at: frame }) : applyNow(ctx, st, { ...action, at: frame });
     pressed = st;
     rotation.push({ ...action, at: frame });
     presses.push({ step, rule });
