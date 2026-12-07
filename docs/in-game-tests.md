@@ -65,21 +65,22 @@ suggestions.
 | # | test | needs | why only the game | reply, e.g. |
 |---|---|---|---|---|
 | 1 | [128](#test-128) a combo trigger in the cooldown's last seconds | Arclight (or Typhoeus) on a dummy | the log records no cooldowns or icons, and the presses disagree (87 against 47) | `128: icon at the cooldown's end` |
-| 2 | [106](#test-106) Yinglung's Edge after a pause; Final Stroke | Estella and Si with 3 pieces each | leaving combat and presses aren't logged; the buff isn't listed | `106: the phase change clears them; Final Stroke counts` |
-| 3 | [16](#test-16) a skill pressed during attack 5 | Si (or anyone) | presses aren't logged, and a dropped hit leaves no trace | `16: the Final Strike's number still appears / is gone` |
-| 4 | [97](#test-97) dive attacks | anyone | jumps and dashes aren't logged; players never dive | `97: ten dives 11 s; jump cuts a skill yes; no air dash` |
-| 5 | [108](#test-108) a dive on a Staggered enemy | anyone | no logged dive on a Staggered enemy | `108: a dive isn't the Finisher` |
-| 6 | [54](#test-54) dash cancels a skill | Laevatain; Gilberta or Si | dashes aren't logged | `54: dashes at once, extra hit gone; combo hit gone` |
-| 7 | [109](#test-109) Si's Haste without Initial Stroke | Si | the log records no Haste | `109: A no icon, B icon` |
-| 8 | [100](#test-100) what sets off Rhodagn's bar snapping back | anyone, vs Rhodagn | what he does isn't logged (the data: his phase-change move refills it) | `100: yes, at the model change` |
-| 9 | [98](#test-98) Bottled Milk's DEF on the stat panel | anyone | DEF changes no logged damage | `98: DEF 140 → 167` |
-| 10 | [111](#test-111) perfect dodges during Si's Amp | Si; a ZMDLogs upload | dodges aren't logged | `111: 4 perfect dodges, uploaded; 0, uploaded` |
-| 11 | [112](#test-112) Akekuri's ultimate at full SP | Akekuri with Thermite Cutter | the log records no SP | `112: full 1 PF / 1 Thermite, empty 3 / 2` |
-| 12 | [115](#test-115) what a snack pickup costs in basic attacks | Kay | positions aren't logged, and Kay's logs show no detour | `115: three snacks 3 s, one trip; waffle 2 s; when SP is low` |
-| 13 | [117](#test-117) Tower 24's boss guard from behind | anyone, on Tower 24 | positions aren't logged | `117: from behind full numbers, from the front small` |
-| 14 | [121](#test-121) Laevatain's attack after her combo | Laevatain; a ZMDLogs upload | dodges and jumps aren't logged | `121: uploaded, no dodges; 3 outside, 3 in Twilight` |
-| 15 | [122](#test-122) the Si boss's return: combo cooldowns | anyone, in the Si boss rush | the log records no cooldowns, and every stretch outlasts them | `122: the combo icons ready at once after the cutscene` |
-| 16 | [123](#test-123) a boss rush's starting SP | anyone, in any boss rush | the log records no SP | `123: three segments at the start` |
+| 2 | [129](#test-129) Liino's combo in Cosmovoice | Liino and a teammate who makes reactions | the log records no icons; the presses say no (1 of 58 windows pressed, 12 passed over) | `129: stays dark` |
+| 3 | [106](#test-106) Yinglung's Edge after a pause; Final Stroke | Estella and Si with 3 pieces each | leaving combat and presses aren't logged; the buff isn't listed | `106: the phase change clears them; Final Stroke counts` |
+| 4 | [16](#test-16) a skill pressed during attack 5 | Si (or anyone) | presses aren't logged, and a dropped hit leaves no trace | `16: the Final Strike's number still appears / is gone` |
+| 5 | [97](#test-97) dive attacks | anyone | jumps and dashes aren't logged; players never dive | `97: ten dives 11 s; jump cuts a skill yes; no air dash` |
+| 6 | [108](#test-108) a dive on a Staggered enemy | anyone | no logged dive on a Staggered enemy | `108: a dive isn't the Finisher` |
+| 7 | [54](#test-54) dash cancels a skill | Laevatain; Gilberta or Si | dashes aren't logged | `54: dashes at once, extra hit gone; combo hit gone` |
+| 8 | [109](#test-109) Si's Haste without Initial Stroke | Si | the log records no Haste | `109: A no icon, B icon` |
+| 9 | [100](#test-100) what sets off Rhodagn's bar snapping back | anyone, vs Rhodagn | what he does isn't logged (the data: his phase-change move refills it) | `100: yes, at the model change` |
+| 10 | [98](#test-98) Bottled Milk's DEF on the stat panel | anyone | DEF changes no logged damage | `98: DEF 140 → 167` |
+| 11 | [111](#test-111) perfect dodges during Si's Amp | Si; a ZMDLogs upload | dodges aren't logged | `111: 4 perfect dodges, uploaded; 0, uploaded` |
+| 12 | [112](#test-112) Akekuri's ultimate at full SP | Akekuri with Thermite Cutter | the log records no SP | `112: full 1 PF / 1 Thermite, empty 3 / 2` |
+| 13 | [115](#test-115) what a snack pickup costs in basic attacks | Kay | positions aren't logged, and Kay's logs show no detour | `115: three snacks 3 s, one trip; waffle 2 s; when SP is low` |
+| 14 | [117](#test-117) Tower 24's boss guard from behind | anyone, on Tower 24 | positions aren't logged | `117: from behind full numbers, from the front small` |
+| 15 | [121](#test-121) Laevatain's attack after her combo | Laevatain; a ZMDLogs upload | dodges and jumps aren't logged | `121: uploaded, no dodges; 3 outside, 3 in Twilight` |
+| 16 | [122](#test-122) the Si boss's return: combo cooldowns | anyone, in the Si boss rush | the log records no cooldowns, and every stretch outlasts them | `122: the combo icons ready at once after the cutscene` |
+| 17 | [123](#test-123) a boss rush's starting SP | anyone, in any boss rush | the log records no SP | `123: three segments at the start` |
 
 Left out for now: swap tests (15 and parts of 97: the default search
 doesn't swap) and tests for operators the owner doesn't use.
@@ -1007,6 +1008,10 @@ the Cosmovoice variant (buff_chr_0035_liino_comboskill_ultskill_hit, which
 the data runs only during Cosmovoice); both hits match the engine plainly,
 and the stance's beats go on after it. One instance (the re-triage's five
 counted combos after a repeat of the ultimate's event, not inside one).
+**Round 59:** that combo's window came from Zhuang Fangyi's reaction at
+8.90 s, in Vocalist Stance before the ultimate, and was still up at the
+press; whether a reaction in Cosmovoice opens one is
+[test 129](#test-129).
 **Left for the game:** the energy block (1 s or the whole 15 s: energy
 isn't logged) and whether she can basic attack or swap right after that
 combo (inputs; d774's Liino did neither). Ask only these two.
@@ -3601,6 +3606,25 @@ Nature-inflicted enemy, or a Nature burst). After that, only grounded basic atta
 **Predictions:** the engine now (`trigger`): the icon comes up at the cooldown's end and goes about 6 s after the
 trigger. `shut` (the logs' press order): no icon until a new trigger.
 **Reply, e.g.:** `128: Arclight icon at the cooldown's end` / `128: no icon until a new trigger`.
+
+### <a id="test-129"></a>129. Liino in Cosmovoice: does a teammate's reaction light her combo? (ready, if you have Liino; the owner's team: how often her combo fires)
+
+**Why:** her combo text says "While Vocalist Stance is active, an Arts Reaction is consumed or is applied", and the
+one combo listener the data writes out for her (her trial's) checks a tag only Vocalist Stance carries, not
+Cosmovoice (her ultimate's stance). The engine has opened her combo in both stances since [test 27](#test-27)'s
+d774, the only Cosmovoice combo in the logs; but that window came from a reaction before her ultimate, still up
+when she pressed. Over her 36 development logs (round 59, scripts/probes/timing/window-openers.ts) the windows a
+reaction in Cosmovoice opens were pressed once in 58 and passed over 12 times: another operator's newer icon was
+pressed while hers was up, which one shared key firing the oldest icon ([test 126](#test-126)) can't do if hers
+was there. Vocalist's windows: 90 pressed of 153, 5 passed over. The logs can't show the icon itself, and the
+engine's kit assumption liino-combo-cosmovoice holds both readings.
+**How:** Liino and a teammate who makes reactions (Perlica, Arclight, Zhuang Fangyi, or two elements). End Vocalist
+Stance (or don't start it), let her combo icon go dark, then cast her ultimate. A few seconds into Cosmovoice (after
+the big Electric burst, which is hers and doesn't count), have the teammate cause a reaction (Electrification,
+Corrosion, Combustion…) or consume one. Does Liino's combo icon light up?
+**Predictions:** `opens` (the engine now): it lights. `vocalist-only` (the text, the trial's listener, the logs):
+it stays dark until her next Vocalist Stance.
+**Reply, e.g.:** `129: lights in Cosmovoice` / `129: stays dark`.
 
 ## Results
 
