@@ -63,14 +63,14 @@ const idOf = (o: object): number => {
 /**
  * `make()`, or the answer kept for the same call: `kind` names the function, `parts` the call's other arguments as
  * JSON (the readings), `refs` its objects that must be this memo's own answers (a placement), keyed by identity. Not
- * memoized (made each time): the memo off, unfrozen data, or a ref the memo didn't make.
+ * memoized (made each time): the memo off, unfrozen game data, or a ref the memo didn't make.
  */
-export function memoized<T extends object>(kind: string, data: GameData, fx: LogFixture, parts: readonly unknown[], refs: readonly object[], make: () => T): T {
-  if (!enabled || !Object.isFrozen(data) || !refs.every((r) => madeHere.has(r))) return make();
+export function memoized<T extends object>(kind: string, game: GameData, fx: LogFixture, parts: readonly unknown[], refs: readonly object[], make: () => T): T {
+  if (!enabled || !Object.isFrozen(game) || !refs.every((r) => madeHere.has(r))) return make();
   const partsKey = JSON.stringify(parts) + refs.map((r) => `#${idOf(r)}`).join("");
   // A frozen fixture (memoizedFixture's) can't have changed: its identity is its content.
   const content = Object.isFrozen(fx) ? "frozen" : createHash("sha1").update(JSON.stringify(fx)).digest("hex");
-  const key = `${kind}\0${idOf(data)}\0${idOf(fx)}\0${content}\0${partsKey}`;
+  const key = `${kind}\0${idOf(game)}\0${idOf(fx)}\0${content}\0${partsKey}`;
   const what = `${kind}(${fx.id}, ${partsKey})`;
   const found = kept.get(key);
   if (found) {
