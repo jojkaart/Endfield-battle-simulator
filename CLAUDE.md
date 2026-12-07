@@ -357,7 +357,15 @@ alone); a plain
 `npx vitest run` reads the tree as it goes: don't edit meanwhile, or run it
 at a snapshot, `node scripts/verify-at.ts --snapshot --files <a,b>` (smoke
 fixes its code at queue time too). A test file
-that takes over ~40 s gets split, and a single test of tens of seconds goes
+that takes over ~40 s gets split, and the suites' whole time is reviewed
+periodically (the owner, 2026-12-07: test time balloons unless it is
+examined and optimized now and then): every fifth round or so, or when
+premerge's median suite time has grown by a quarter since the last
+review, one agent of a round measures where the suites' time goes and
+cuts the shared costs, behaviour-preserving (the lock history,
+.git/efsim-tests.lock.history.jsonl: the default suite's median 3 → 16
+min and the logs suite's 7 → 13 min by round 56, reviewed in round 57). A
+single test of tens of seconds goes
 to `tests/slow/` (one file alone: `npx vitest run --config
 vitest.logs.config.ts tests/slow/<file>`; round 56: replay-only-cases,
 replayrecord-cases, several-targets-cases, arcane-window-cases). Shared test builders live in `tests/helpers/` (synthetic
