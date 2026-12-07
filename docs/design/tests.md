@@ -68,6 +68,14 @@ Part of the [design](../design.md): Fixtures, tests, snapshots and the accuracy 
   and their modules (vitest.config.ts `isolate: false`, tests/setup-shared-data.ts): a test that needs different data
   makes a copy (`adoptAsLoaded(copy, like)` where the code must take it as the loader's own, as fixtureData moves only
   data the loader made), and module state a test sets (forbidDefaultVersion, an env variable) is reset in `afterEach`.
+  Since round 57 the logs suite shares them too (vitest.logs.config.ts).
+- **Shared replays** (round 57, [the suites' time](#the-suites-time)): the setup file turns on packages/logs
+  replaymemo.ts, so a worker's files share the fixtures they read (readLogFixture: one deep-frozen object per unchanged
+  file), the plain placements and the replays without a trace or probe (placeHits, logBuffReplay: the same frozen
+  data, fixture object and readings answer the same object). A test never changes a fixture, placement, replay or
+  check it didn't make itself: it copies first (a frozen fixture throws at once; `EFSIM_REPLAY_MEMO_CHECK=1 npx vitest
+  run …` fingerprints each kept replay and placement and throws where a caller changed one). A test that wants a
+  replay made afresh (a timing, a probe) passes a trace or probe, or reads the fixture's copy (`{ ...fx }`).
 - **Test output:** vitest 5 shows a file's `console.*` output only when
   the file fails (unless `--silent=false`). A line meant for every run (a
   shard's summary, a "keep the gain" hint) goes through
@@ -91,6 +99,29 @@ Part of the [design](../design.md): Fixtures, tests, snapshots and the accuracy 
   (tests/slow/pending-costs.json, written by scripts/pending-costs.ts from
   snapshots.ts's vitest report with `snapshots:update -- --costs`, on a
   quiet machine when rebalancing; a new log falls back to its hit count).
+
+## The suites' time
+
+Every agent waits on the two suites (premerge runs both under one ticket of the test lock), so their time is a cost
+on every round, and it grows unless someone looks (the owner, 2026-12-07): premerge's default suite went from a median
+of about 3 min early on to 11 min on 12-01 and 18.6 min on 12-06, the logs suite 7.4 → 12.7 min in the same days,
+while the files were only split when one timed out.
+
+- **`node scripts/test-times.ts`** prints each suite's median whole premerge run per day (the lock history's
+  `premerge:vitest` / `premerge:vitest logs` rows before round 56, premerge's step runs since), the slowest files and
+  single tests from premerge's own runs (efsim-test-times.jsonl beside the lock: scripts/vitest-progress.ts writes a
+  run's times there when `EFSIM_TEST_TIMES` names it, as premerge does; a hold-out log's test only as the shards' sum),
+  and the last review (docs/test-times.json) against the median of each suite's last five whole runs. When a suite grew
+  by a quarter since the review, it and premerge (after its table) print one `test-times:` line: time for the next
+  review. A review ends with `node scripts/test-times.ts --reviewed [--minutes test=<m>,logs=<m>]` (a review that cut
+  the suites gives the minutes its own runs after the cut took) and the file committed.
+- **A review** reads where the time goes before cutting: a per-file table (vitest's JSON reporter, or a reporter
+  writing `TestModule.diagnostic()`: collect, setup and tests per file, the worker it ran in), a per-call count of the
+  shared work (round 57 counted every logBuffReplay call by fixture, readings and test file), then the biggest shared
+  cost first. CLAUDE.md's per-file limits (a file over ~40 s split, a test of tens of seconds to tests/slow/) keep the
+  workers balanced but cut nothing: a split file replays its fixture once per half.
+- **Round 57, the first review** (base 525a2a9, both suites run alone under the lock at load 6–13):
+  ROUND57_NUMBERS
 
 ## Measuring a change
 

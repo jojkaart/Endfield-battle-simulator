@@ -1,8 +1,11 @@
 // A per-process memo of the log check's replay and placement (round 57, the test suites' time: the test files replay
 // the same development log under the same readings again and again, a test's helper called twice, checkLog after
-// logBuffReplay, a view after another; each replay is seconds). Off by default: tests/setup-shared-data.ts turns it on
-// for the test suites (memoizeReplays), where the files of a worker share their modules (vitest.config.ts isolate
-// false); the CLI, measure and the snapshots' own runs never memoize.
+// logBuffReplay, a view after another; each replay is seconds: before it, replays were over half of the default
+// suite's time and a third of them repeated one made earlier in the same worker). Off by default:
+// tests/setup-shared-data.ts turns it on for both test suites (memoizeReplays), whose files of a worker share their
+// modules (vitest.config.ts, vitest.logs.config.ts: isolate false); the CLI and measure's workers never memoize.
+// Three functions read it: readLogFixture (memoizedFixture: one frozen fixture per unchanged file), placeHits (its
+// plain form) and logBuffReplay (no trace or probe).
 //
 // What a memo hit stands for, and why it is the same answer:
 //   - the game data is the loader's frozen object (an unfrozen copy, which a test may still change, is never
@@ -14,8 +17,9 @@
 //   - the readings by their JSON; a call with a trace or a probe (callbacks, records a test reads) is never memoized;
 //   - the replay reads no other input (no environment variable, no module state a test sets).
 // The answer is shared, so a caller must never change it: EFSIM_REPLAY_MEMO_CHECK=1 fingerprints each kept answer when
-// kept and checks it at each hit and at the end of the process (a test run under it throws naming the call whose answer
-// changed); round 57 ran both suites so.
+// kept and checks it at each hit, at its eviction and at each test file's end (a test run under it throws naming the
+// call whose answer changed; state a closure holds is out of its reach); round 57 ran both suites so. A fixture is
+// deep-frozen instead: a test changing one throws at once.
 import { createHash } from "node:crypto";
 import { statSync } from "node:fs";
 import { resolve } from "node:path";
