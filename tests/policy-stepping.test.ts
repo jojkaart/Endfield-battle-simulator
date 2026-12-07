@@ -9,13 +9,14 @@ import {
   framesOf,
   playRules,
   resolveRuleList,
+  ultimateBuffs,
 } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { readRuleList } from "../packages/cli/src/rules.ts";
 
 const data = loadGameData();
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const EXAMPLE_TEAMS = ["estella-si-akekuri-arcane", "ink-melt", "typhoeus-arcane-liino-perlica"] as const;
+const EXAMPLE_TEAMS = ["estella-si-akekuri-arcane", "ink-melt", "typhoeus-arcane-liino-perlica", "typhoeus-arcane-liino-kay"] as const;
 const example = (t: string, zero = false) => {
   const sc = readScenario(join(ROOT, "examples", `${t}${zero ? "-zero" : ""}.scenario.json`));
   return { sc, list: resolveRuleList(data, sc.team.map((b) => b.operator), readRuleList(join(ROOT, "examples", `${t}.rules.json`))) };
@@ -82,5 +83,13 @@ describe("rules runs: what a player of the list would do", () => {
     const c = checkRuleRun(data, fight20, r);
     expect(c.cutsOwnUltimate.some((x) => x.operator === "chr_0035_liino" && x.skill === "chr_0035_liino_normal_skill_end")).toBe(true);
     expect(c.wrongSkill).toEqual([]);
+  });
+  it("a buff the kit ends into the ultimate's own follow-up isn't a cut: Arcane's array goes on into Gloompurge Arcana; Liino's stance into nothing", () => {
+    const arcane = ultimateBuffs(data.kits.operators.chr_0032_lizhiyan, "chr_0032_lizhiyan_ultimate_skill");
+    // The second Cluster Strike ends the array and gives Gloompurge Arcana, which her ultimate sequence 2 needs.
+    expect(arcane.has("gloompurger_array")).toBe(false);
+    const liino = ultimateBuffs(data.kits.operators.chr_0035_liino, "chr_0035_liino_ultimate_skill");
+    // End Stance ends Cosmovoice and gives cosmovoice_cut, which no skill needs: a cut (the test above).
+    expect(liino.has("cosmovoice_amp")).toBe(true);
   });
 });

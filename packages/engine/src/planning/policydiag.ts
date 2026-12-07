@@ -6,7 +6,7 @@
 // the enemy's statuses) and how much of its damage, and of its ultimate's, they cover; damage shares. Plus the
 // distribution of sustained DPS over reaction-delay seeds and crits (policyDistribution).
 
-import { attrTotal, advance, apply, buttonSkill, createContext, init, isStaggered, kitSkill, maxEnergy, memoised, panelAt, simulate, SP, spAt, Attr, activeAt, reaches, EngineError, allActions, Z_95, FPS, type RotationAction, type TimelineScenario, type TimelineState, type GameData, type OperatorKit, type DamageMoments } from "../core.ts";
+import { attrTotal, advance, apply, buttonSkill, createContext, init, isStaggered, kitSkill, maxEnergy, memoised, panelAt, simulate, SP, spAt, Attr, activeAt, reaches, EngineError, allActions, Z_95, FPS, type RotationAction, type TimelineScenario, type TimelineState, type GameData, type OperatorKit, type DamageMoments, type Predicate } from "../core.ts";
 import { playRules, stepsOf, type PolicyFrameView, type PolicyOptions, type PolicyRun, type RuleList } from "./policy.ts";
 
 /** Seconds an operator's ultimate was ready but not cast, by why. */
@@ -447,7 +447,7 @@ export function checkRuleRun(data: GameData, scenario: Omit<TimelineScenario, "r
  * The buffs an ultimate gives its own operator's side (self or team): those its hits apply, and those its kit's
  * triggers on its cast give (Liino's Cosmovoice, Laevatain's Twilight). Not enemy debuffs, Link stacks or what equipment gives.
  */
-function ultimateBuffs(kit: OperatorKit | undefined, skill: string): ReadonlySet<string> {
+export function ultimateBuffs(kit: OperatorKit | undefined, skill: string): ReadonlySet<string> {
   const out = new Set<string>();
   if (!kit) return out;
   for (const h of kit.skills.find((s) => s.skillId === skill)?.hits ?? []) for (const b of h.buffs ?? []) out.add(b.buff);
@@ -457,5 +457,23 @@ function ultimateBuffs(kit: OperatorKit | undefined, skill: string): ReadonlySet
   }
   // A Link stack is there to be used by the next battle skill (Akekuri's Zone Link): using it isn't cutting it short.
   for (const id of [...out]) if (kit.buffs.find((b) => b.id === id)?.target === "enemy" || kit.buffs.find((b) => b.id === id)?.link) out.delete(id);
+  // A buff the kit ends into the ultimate's own follow-up isn't cut by the press that brings the follow-up on (Arcane's
+  // gloompurger_array: her second Cluster Strike ends it and gives Gloompurge Arcana, which makes her ultimate sequence 2
+  // castable; round 57's Kay team, the round-57 teams report point 4): a trigger whose actions end it and give another
+  // buff that another ultimate of the kit needs (`available`). Liino's End Stance gives cosmovoice_cut, which no skill
+  // needs: still a cut.
+  const sequels = new Set(kit.skills.filter((s) => s.kind === "ultimate" && s.skillId !== skill && s.available).flatMap((s) => requiredBuffs(s.available as Predicate)));
+  for (const t of kit.triggers) {
+    const acts = allActions(t.do);
+    if (!acts.some((x) => x.kind === "buff" && sequels.has(x.buff))) continue;
+    for (const x of acts) if (x.kind === "endBuff" && !sequels.has(x.buff)) out.delete(x.buff);
+  }
   return out;
+}
+
+/** The own buffs a predicate needs on (a `buffActive` it or its `all` parts name; not under `any` or `not`). */
+function requiredBuffs(p: Predicate): string[] {
+  if ("all" in p) return p.all.flatMap(requiredBuffs);
+  if ("buffActive" in p) return [p.buffActive];
+  return [];
 }
