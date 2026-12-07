@@ -670,7 +670,31 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   commit's kept records instead (its code key from git, its fixtures'
   content), nothing replayed, the logs it lacks left out and counted.
   `node scripts/measured-records.ts [--kept-from <ref>] [ids…]` counts
-  the kept logs per view.
+  the kept logs per view. Round 60: the replay's decision lines are a
+  record too (`decisions`, the round-59-cooldowns report point 3), which
+  `zmdlogs decisions` reads without `--assume` (`--kept-from`, `--fresh`);
+  the gate rows' older icons carry their class (PressIcons.why, the
+  round-59-combo-windows report point 1), which
+  scripts/probes/timing/combo-order.ts reads (`--fresh` replays); and a
+  view at a tree whose code kept none names the newest commit among HEAD
+  and its 29 ancestors whose code did (measuredrecords.ts keptElsewhere,
+  the round-58-records-views report point 1: an agent commits while its
+  measure waits in the queue, and the kept answers sit under the queued
+  commit's code key), before the lock's queue too (keptMissingLine).
+- **The time-gate counters** (round 60, the round-59-cooldowns report
+  point 2: round 59's brief quoted four counters as if one, and an hour
+  went to telling them apart). Each counts its own unit; a view's false
+  match shows as one counter moving apart from the others. A brief that
+  quotes one names its command.
+
+  | Counter | Command | One count is | Kept answers | Last quoted (round 59, after its fixes) |
+  |---|---|---|---|---|
+  | cooldown early | measure's "Time gates" line (gatesview.ts gateSummary over the gate rows) | a logged cast before its row's ready frame (GateRow.cooldown, less than −1 frame) | the entry's Shares.gates, every log (hold-outs a group sum) | 30 of 1048 (development) |
+  | combo window shut | the same line | a logged combo press whose window the replay had shut (GateRow.window false) | the same | 20 of 1202 |
+  | older icon up | the same line (round 60); scripts/probes/timing/combo-order.ts | a press with another operator's older icon up, by its least explained one (`pressed`, `slow-down`, `cooldown`, `other`) | the same; the development rows' classes by operator in the gate rows | 235 (`--fresh`'s count; the kept rows add the `pressed` class) |
+  | stretches opened inside the cooldown | `zmdlogs gates --all --windows-in-cooldown` | a window stretch whose every opening came inside its combo's cooldown, pressed or not, before or after the ready frame | the gate windows (GateWindow.ready), development logs | 21 pressed before the ready frame |
+  | presses `shut` turns | scripts/probes/timing/shut-presses.ts `--from <ref>` | a press open by default and shut under combo-window-cooldown `shut` | the gate rows of both measures (the plain one and the `shut` variant) | 14 of 56 before the ready frame |
+  | COOLDOWN decisions | `zmdlogs decisions --all --kind COOLDOWN` | a decision line: a cast (any kind, ultimates and battle skills too) the replay made before its own cooldown had it ready | the decision lines (round 60: `--kept-from`) | 31 |
   snapshots:update keys the tree by content, not HEAD (a
   commit of the same tree, a probe under scripts/probes/, a docs/tried/
   diff are no change) and checks it every 20 s while it waits, giving up
