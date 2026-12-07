@@ -44,6 +44,11 @@
 // A fixture edited by a script (a field added, a note): `rewriteFixture(file, (raw) => …)` (@efsim/logs), never
 // devFixtures' `fx` written back: that one has the buildOverrides applied (round 25 baked them into 76 teams).
 //
+// World time inside a replay: `worldFramesBetween(replay, a, b)` (@efsim/logs replayclock.ts: the world frames between
+// two replay frames, from every slow-down the run applied), never a sum over one state's `slowdowns` (a working list
+// that drops the ended ones: round 57 counted too many world frames that way). Between two log moments (ms):
+// `heldWorldMs(from, to, replayClockStops(replay), replayHolds(replay))`.
+//
 // Simulated fights (rule runs, examples): `replayStates(data, { ...scenario, rotation }, { every: 6 })` (@efsim/engine)
 // gives the final state, each press's before and after and a grid of states (stacks, readyAt, SP, spGained), in place
 // of a hand-written init / apply / advance loop; `readRules(file, data, scenario.team)` (@efsim/cli) reads, checks and

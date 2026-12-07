@@ -9,8 +9,9 @@ import { describe, expect, it } from "vitest";
 import { compare, type Snapshots } from "../scripts/accuracy.ts";
 import { errorText, folderRecords, holdsMovedLines, plainRecordSlot, slotAnswersOf, slotField, staleLines, summaryIndex, variantWorkLine } from "../scripts/measure.ts";
 import type { EntryAnswer } from "../scripts/measure-worker.ts";
-import { defaultReference, exportedNames, extraJobsOf, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, leftOutLines, whiffLines, gatesLines, shutPressesOf, shutPressKey, shutPressLines, SHUT_PRESSES_LISTED, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, offsetLines, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
+import { defaultReference, exportedNames, extraJobsOf, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, leftOutLines, whiffLines, gatesLines, shutPressesOf, shutPressLines, SHUT_PRESSES_LISTED, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, offsetLines, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
 import { headerUsage, wantsHelp } from "../scripts/usage.ts";
+import { gateRowKey } from "@efsim/logs";
 
 const keys = ["zmdlogs-aaaa11112222.json", "pending/zmdlogs-bbbb11112222.json", "pending/zmdlogs-bbbc11112222.json", "holdout/zmdlogs-cccc11112222.json"];
 const holdouts = new Set(["zmdlogs-cccc11112222"]);
@@ -185,12 +186,15 @@ describe("measure's totals by where the error lives", () => {
   // the answers' kept gates records; a hold-out never named.
   it("names the development combo presses whose window turned, at most SHUT_PRESSES_LISTED, then a count", () => {
     const split = { development: new Set(["zmdlogs-bbbb11112222"]), holdout: new Set(["zmdlogs-cccc11112222"]) };
+    // Round 58 (the round-56-cli-paperwork report point 3): each row's own key (GateRow.key), a row kept before it keyed
+    // by gateRowKey, the same.
     const rows = [
       { kind: "combo", operator: "chr_0034_typhoea", frame: 784, window: false },
+      { key: gateRowKey({ operator: "chr_0034_typhoea", frame: 900 }), kind: "combo", operator: "chr_0034_typhoea", frame: 900, window: false },
       { kind: "combo", operator: "chr_0034_typhoea", frame: 1604, window: true },
       { kind: "battle", operator: "chr_0034_typhoea", frame: 30 },
     ];
-    expect(shutPressesOf({ gates: rows })).toEqual([shutPressKey("chr_0034_typhoea", 784)]);
+    expect(shutPressesOf({ gates: rows })).toEqual(["chr_0034_typhoea@784", "chr_0034_typhoea@900"]);
     expect(shutPressesOf(undefined)).toBeUndefined();
     const D = "pending/zmdlogs-bbbb11112222.json";
     const H = "holdout/zmdlogs-cccc11112222.json";
@@ -573,6 +577,13 @@ describe("measure: smoke and team-ab in its ticket, a variant gated by a view", 
     expect(variant.map((j) => j.name)).toEqual(["team-ab", "team-ab"]);
     expect(variant[1]?.argv.slice(1).join(" ")).toMatch(/scripts\/team-ab\.ts --variant combo-queue=queue --variant a=b,c=d --now def456$/);
     expect(smallMeasure(["--logs", "4e5e", "--with-team-ab-variant", "a=b"])).toBeNull();
+    // Round 58 (the round-57-speed report point 1): identity and the rule driver's runs in the same ticket, at its code.
+    const proof = extraJobsOf(["--with-identity", "abc123", "--with-rule-runs", "abc123", "--snapshot", "def456"]);
+    expect(proof.map((j) => j.name)).toEqual(["identity", "rule-runs"]);
+    expect(proof[0]?.argv.slice(1).join(" ")).toMatch(/scripts\/identity\.ts --base abc123 --tree def456$/);
+    expect(proof[1]?.argv.slice(1).join(" ")).toMatch(/scripts\/with-lock\.ts --name rule-runs --at def456 \S+ scripts\/probes\/planning\/rule-runs\.ts --base abc123 --all --zero --quiet$/);
+    expect(smallMeasure(["--logs", "4e5e", "--with-identity", "abc123"])).toBeNull();
+    expect(smallMeasure(["--logs", "4e5e", "--with-rule-runs=abc123"])).toBeNull();
   });
   it("takes --logs-moved-by with one --variant-patch alone", () => {
     const patch = new URL("../package.json", import.meta.url).pathname;

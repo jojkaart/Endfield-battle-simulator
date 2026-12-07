@@ -30,6 +30,10 @@
 // Round 57 (the suites' time, the owner 2026-12-07): with EFSIM_TEST_TIMES set (a label: premerge sets `premerge`), a
 // finished run appends its file and test times to efsim-test-times.jsonl beside the test lock (timesRecord), which
 // scripts/test-times.ts reads for the slowest files; a hold-out log's test is never named there, only summed.
+//
+// Round 58 (the round-56-tests-lock report point 2: which test to move to tests/slow/ was read off a JSON report by
+// hand): a file over SLOW_FILE_S (CLAUDE.md's ~40 s split limit) names its slowest test on its line,
+// `… 185.3 s (at …); slowest: "<full name>" 30.2 s` (a hold-out log's test as "a hold-out log's test").
 
 import { appendFileSync } from "node:fs";
 import { loadavg } from "node:os";
@@ -84,6 +88,20 @@ const moduleSeconds = (m: Pick<TestModule, "diagnostic">) => {
 /** A test of a hold-out log (tests/slow/pending.ts testTitle): never named in a record, only summed. */
 const HOLDOUT_TEST = /(^| > )hold-out log \d+( > |$)/;
 
+/** A file's time past which its progress line names its slowest test (seconds: CLAUDE.md's ~40 s split limit). */
+export const SLOW_FILE_S = 40;
+
+/** A file's slowest test as its progress line names it (`; slowest: "<name>" 30.2 s`), or "" under SLOW_FILE_S or without tests. */
+export function slowestNote(module: Pick<TestModule, "diagnostic" | "children">): string {
+  if (moduleSeconds(module) <= SLOW_FILE_S) return "";
+  let best: { name: string; s: number } | undefined;
+  for (const t of module.children.allTests()) {
+    const s = (t.diagnostic()?.duration ?? 0) / 1000;
+    if (!best || s > best.s) best = { name: HOLDOUT_TEST.test(t.fullName) ? "a hold-out log's test" : `"${t.fullName}"`, s };
+  }
+  return best ? `; slowest: ${best.name} ${best.s.toFixed(1)} s` : "";
+}
+
 /**
  * A run's file and test times for scripts/test-times.ts (round 57): every file's time, the tests of a second or more
  * (`<file> > <full name>`), the hold-out logs' tests as one entry (their sum and count, never one by one), and the
@@ -134,7 +152,7 @@ export default class ProgressReporter implements Reporter {
     const state = module.state();
     const verdict = state === "passed" ? "pass" : state === "failed" ? (timedOutOnly(module) ? "TIMEOUT" : "FAIL") : state;
     const elapsed = ((performance.now() - this.start) / 1000).toFixed(0);
-    const lines = [`[${this.done}/${this.total || "?"}] ${verdict} ${module.relativeModuleId} ${seconds.toFixed(1)} s (at ${elapsed} s, load ${loadavg()[0]?.toFixed(1)})`, ...(state === "failed" ? failureLines(module) : [])];
+    const lines = [`[${this.done}/${this.total || "?"}] ${verdict} ${module.relativeModuleId} ${seconds.toFixed(1)} s (at ${elapsed} s, load ${loadavg()[0]?.toFixed(1)})${slowestNote(module)}`, ...(state === "failed" ? failureLines(module) : [])];
     process.stdout.write(`${lines.join("\n")}\n`);
   }
 

@@ -44,9 +44,9 @@ const READERS: readonly { readonly file: string; readonly line: string; readonly
   { file: "packages/logs/src/views.ts", line: "+ l.exact);", why: "`zmdlogs statuses`: the replay's status landings at its own values, a view of the replay" },
   { file: "packages/cli/src/commands/zmdlogs/record.ts", line: "(LandedHit.exact, the engine's values)", why: "a label" },
   { file: "packages/logs/src/twins.ts", line: "return cur.exact && cur.slots !== null", why: "TwinCast.exact, a flag (its slots all known), not a damage" },
-  { file: "packages/cli/src/simulate.ts", line: "ticks.reduce((t, h) => t + h.exact, 0)", why: "a simulation's own landings: no log check" },
-  { file: "packages/cli/src/commands.ts", line: "signedPct(other.exact / h.exact - 1)", why: "a simulation's own landings: no log check" },
-  { file: "packages/cli/src/gear.ts", line: "hits.reduce((s, h) => s + h.exact, 0)", why: "`efsim repair --reorder` (round 56): a simulation's own total from a shared prefix state, no log check" },
+  // A simulation's own totals go through the engine's landedTotal / totalAt (round 58, the round-56-cli-paperwork
+  // report point 1), so no CLI search is listed here.
+  { file: "packages/cli/src/commands.ts", line: "signedPct(other.exact / h.exact - 1)", why: "`efsim compare`'s per-hit ratio: a damage path's result (kitHits' HitDamage), not a landing" },
 ];
 
 /** A `.exact` read on a call's result (`landingDamage(…).exact`): a damage path's own value, never a landing's. */

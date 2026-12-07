@@ -86,7 +86,7 @@ const PRINTERS: Record<string, (c: { before: Snapshots; after: Snapshots }) => u
   // Round 56 (the round-55-typhoeus-team report point 6): the presses whose window turned, every log with one moved
   // (a hold-out's too: never named).
   shutPressLines: (c) => {
-    const p = (s: Snapshots, f: number) => new Map(Object.keys(s.pending).map((k) => [k, [measure.shutPressKey("chr_0001_x", f + (JSON.stringify(s.pending[k]).length % 5))]]));
+    const p = (s: Snapshots, f: number) => new Map(Object.keys(s.pending).map((k) => [k, [`chr_0001_x@${f + (JSON.stringify(s.pending[k]).length % 5)}`]]));
     return measure.shutPressLines(p(c.after, 300), undefined, split).concat(measure.shutPressLines(p(c.after, 300), p(c.before, 600), split, new Map([["chr_0001_x", "X"]]), "base"));
   },
   leftOutLines: (c) => {
@@ -147,7 +147,7 @@ PRINTERS["holdsMovedLines"] = (c) => {
 PRINTERS["progressLine"] = (c) => Object.keys(c.after.pending).map((k, i, all) => identity.progressLine(i + 1, all.length, "the tree", k, (x) => accuracy.isHoldoutKey(x, split)));
 
 const NOT_PRINTERS: Record<string, string> = {
-  differingParts: "a record's part names", extraJobsOf: "the commands --with-smoke, --with-team-ab and --with-team-ab-variant run", pool: "answers to its caller", staleLines: "code paths (its caller leaves fixtures/holdout/ out)", variantWorkLine: "counts and minutes",
+  differingParts: "a record's part names", extraJobsOf: "the commands --with-smoke, --with-team-ab, --with-team-ab-variant, --with-identity and --with-rule-runs run (identity prints hold-outs as a count)", pool: "answers to its caller", staleLines: "code paths (its caller leaves fixtures/holdout/ out)", variantWorkLine: "counts and minutes",
   withSeveralTargets: "a split", readSplit: "a split", groupOf: "a group", fitOf: "numbers", direction: "a direction",
   fitChange: "one entry's change, no key", fieldChange: "one entry's change", formatFieldChange: "one entry's change (`blind` for a hold-out)",
   sumFieldChanges: "numbers", perOperator: "by operator", readSnapshots: "reads", splitPending: "entries", allLogs: "entries",
@@ -165,7 +165,7 @@ const NOT_PRINTERS: Record<string, string> = {
   dataPartsLine: "the compiled data's part names (sections and kits), no log", parseReadings: "readings",
   engineSourcesLine: "the engine source files a diff names and a command, no log",
   workerChecks: "jobs for the caller's keys", comparable: "one answer", firstDifference: "a field path", workerLines: "the development logs its caller passes (identity.ts --worker: --logs' development logs or the verified ones and a several-targets one, never a hold-out)",
-  shutPressesOf: "one answer's presses, no key", shutPressKey: "one press's key (an operator and a frame), no log",
+  shutPressesOf: "one answer's presses, no key",
   slotAnswersOf: "one answer's record", slotField: "a slot's records for its caller", plainRecordSlot: "a plain record's slot for its caller",
   errorText: "an error's message and stack frames, no log", folderRecords: "a folder's record kind and its lines (counts and a folder), no key",
   summaryIndex: "the headings of the summary lines its caller passes (written by the printers above), their folders left out", lastMovedLogs: "development keys from moved.json (MovedRecord.moved: the hold-outs as a count)", namedLogs: "options", readVariants: "assumption ids and readings, no key", readVariantLines: "the development logs its caller passes (--variants-read-by names development logs only: selectLogs refuses a hold-out)",

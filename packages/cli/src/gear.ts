@@ -5,7 +5,7 @@
 // operator's gear swapped (a step that can't be played is moved later or dropped: a repaired replay; with too many such
 // steps, a narrow search), and a coordinate ascent takes each operator's best with the others fixed until nothing changes.
 
-import { advance, apply, attrLabel, computeStats, createContext, EngineError, init, searchBeams, simulate, type Build, type GameData, type TimelineContext, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { apply, attrLabel, computeStats, createContext, EngineError, init, searchBeams, simulate, totalAt, type Build, type GameData, type TimelineContext, type TimelineScenario, type TimelineState } from "@efsim/engine";
 import { modePair } from "./edge.ts";
 import { num, table } from "./format.ts";
 import { readLogFixture } from "@efsim/logs";
@@ -286,7 +286,7 @@ export function reorderRotation(data: GameData, scenario: TimelineScenario, opts
   const rotationOf = (items: readonly Item[]) => items.map((x) => x.step);
   // The context reads no rotation: one for every candidate, each played on from the state its unchanged prefix left.
   const ctx = createContext(data, scenario);
-  const totalOf = (state: TimelineState) => advance(ctx, state, scenario.durationFrames).hits.reduce((s, h) => s + h.exact, 0);
+  const totalOf = (state: TimelineState) => totalAt(ctx, state, scenario.durationFrames);
   // Each state of a rotation's steps from `from` (states[k]: after its first k steps) up to its first that fails (-1: none).
   const play = (items: readonly Item[], from: number, start: TimelineState): { readonly states: TimelineState[]; readonly failing: number } => {
     const states = [start];

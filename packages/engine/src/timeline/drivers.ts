@@ -558,6 +558,23 @@ export interface TimelineResult {
   readonly moments: DamageMoments;
 }
 
+/**
+ * A simulation's own total of some of its landings (LandedHit.exact, the engine's values, as simulate's `total` sums
+ * them). Never a log check's: the check values a landing with enginecheck.ts landingCheckValue (round 58, the
+ * round-56-cli-paperwork report point 1: the CLI's searches summed `.exact` by hand, and the landing-value scan,
+ * tests/landing-value-readers.test.ts, flagged each new one).
+ */
+export function landedTotal(hits: readonly Pick<LandedHit, "exact">[]): number {
+  let total = 0;
+  for (const h of hits) total += h.exact;
+  return total;
+}
+
+/** The total a state advanced to `frame` has landed (landedTotal of advance's hits): a search's score from a shared context and prefix state. */
+export function totalAt(ctx: TimelineContext, state: TimelineState, frame: number): number {
+  return landedTotal(advance(ctx, state, frame).hits);
+}
+
 /** Runs a recorded rotation: the simplest driver on the stepping API. */
 export function simulate(data: GameData, scenario: TimelineScenario): TimelineResult {
   const ctx = createContext(data, scenario);

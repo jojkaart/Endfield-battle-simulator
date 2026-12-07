@@ -8,7 +8,10 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-07: Friction round 58, agent B: records, views and the window question](2026-12-07-07-friction-round-58-agent-b-records-views-and-the-window.md)
+- [2026-12-07: Friction round 58, agent A: the lock, bench and the test-time tools](2026-12-07-06-friction-round-58-agent-a-the-lock-bench-and-the-test-time.md)
 - [2026-12-07: Round 57 agent D: the test suites' time](2026-12-07-05-round-57-agent-d-the-test-suites-time.md)
+- [2026-12-07: Round 57 agent B: the owner's teams under the oldest-first order](2026-12-07-04-round-57-agent-b-the-owner-s-teams-under-the-oldest-first.md)
 - [2026-12-07: Round 57 agent A: combo windows against icons](2026-12-07-03-round-57-agent-a-combo-windows-against-icons.md)
 - [2026-12-07: Round 57 agent C: the simulation's speed, part 2](2026-12-07-02-round-57-agent-c-the-simulation-s-speed-part-2.md)
 - [2026-12-07: Round 56 agent C: CLI tools and the paperwork](2026-12-07-01-round-56-agent-c-cli-tools-and-the-paperwork.md)

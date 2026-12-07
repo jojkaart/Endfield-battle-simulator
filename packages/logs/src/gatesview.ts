@@ -14,7 +14,7 @@
 // The view adds the combo windows the replay opened that no logged press of the operator's combo used (the window
 // history, BuffReplay.windowHistory: round 54, the backlog-after-round-52 point 2, in place of the window traces).
 
-import { allActions, FPS, iconQueue, secondsOf, windowKey, type GameData, type QueueContext, type TriggerRefusal, type WatchedFiring } from "@efsim/engine";
+import { allActions, FPS, iconQueue, secondsOf, windowCombos, windowKey, type GameData, type QueueContext, type TriggerRefusal, type WatchedFiring } from "@efsim/engine";
 import type { BuffReplay, MadeCast } from "./buffreplay.ts";
 import { logBuffReplay } from "./logcheck.ts";
 import type { LogFixture } from "./zmdlogs.ts";
@@ -23,9 +23,18 @@ import { sourceWords } from "./replayrecord.ts";
 import { loggedOnHits } from "./loggedevents.ts";
 import { fixtureData } from "./fixturedata.ts";
 
+/**
+ * A gate row's identity between two trees' records (GateRow.key): its operator and logged frame, which the placement
+ * fixes and a window or cooldown rule doesn't move (round 58, the round-56-cli-paperwork report point 3: measure.ts
+ * built its own `shutPressKey`). A row kept before round 58 has no `key`: a reader makes it with this.
+ */
+export const gateRowKey = (r: Pick<GateRow, "operator" | "frame">): string => `${r.operator}@${r.frame}`;
+
 /** One logged cast against the operator's previous cast (GateRow). */
 export interface GateRow {
   readonly log: string;
+  /** Its identity across trees (gateRowKey; absent in a row kept before round 58). */
+  readonly key?: string;
   readonly operator: string;
   /** The cast's kind (basic, battle, combo, ultimate) and skill. */
   readonly kind: string;
@@ -79,6 +88,16 @@ export interface GateWindow {
   readonly key?: string;
   /** Its stretch of the window history: the stretch's first opening's frame (round 54; absent in a record kept before). */
   readonly stretch?: number;
+  /**
+   * The frame (rounded up) the replay's cooldown had the window's combos ready from just before this opening (the
+   * smallest TimelineState.readyAt of its combo skills, engine windowCombos, or its own skill for a window of its
+   * own: what timeline actions.ts openCombo compares with combo-window-cooldown), where one was set: an opening
+   * with `from < ready` came inside the cooldown, which `shut` keeps out (round 58, the round-57-combo-windows report
+   * point 1: the question took a replay of every log behind the lock). Absent in a record kept before round 58.
+   */
+  readonly ready?: number;
+  /** The frame of the logged press that used its stretch (`used`), where one did (round 58; absent in a record kept before). */
+  readonly pressed?: number;
 }
 
 /** The other operators' combo icons up at a press, older and newer than its own (GateRow.icons). */
@@ -112,6 +131,16 @@ export function pressIcons(qc: QueueContext, replay: Pick<BuffReplay, "stateAt">
   const older = others.filter((x) => x.at < mine.at).map((x) => x.key.split(">")[0] as string);
   const newer = others.filter((x) => x.at > mine.at).map((x) => x.key.split(">")[0] as string);
   return older.length || newer.length ? { older, newer } : undefined;
+}
+
+/**
+ * The combo skills a window of `operator` is for (as timeline timing.ts windowSkills reads them): the skill of a window
+ * of its own, else its window-gated combos (engine windowCombos) less those with a window of their own.
+ */
+function windowSkillsOf(qc: QueueContext, operator: string, own: string | undefined): string[] {
+  if (own !== undefined) return [own];
+  const mine = qc.ownWindows.get(operator) ?? new Set<string>();
+  return windowCombos(qc.kits.get(operator)).filter((s) => !mine.has(s.skillId)).map((s) => s.skillId);
 }
 
 /** A log's per-cast gate rows and, with `windows`, its combo windows (the view; measure reads gateRows only). */
@@ -165,6 +194,7 @@ export function gateRows(data: GameData, log: string, fx: LogFixture, opts: { re
     const icons = b.cast.kind === "combo" && b.window ? pressIcons(qc, replay, b.cast.operator, b.skillId, b.frame) : undefined;
     rows.push({
       log,
+      key: gateRowKey({ operator: b.cast.operator, frame: b.frame }),
       operator: b.cast.operator,
       kind: b.cast.kind ?? "",
       skillId: b.skillId,
@@ -189,11 +219,15 @@ export function gateRows(data: GameData, log: string, fx: LogFixture, opts: { re
       const [op, skill] = w.key.split(">") as [string, string | undefined];
       const end = Number.isFinite(w.end.frame) ? w.end.frame : w.end.from + FPS;
       const from = w.first.frame;
-      const used = made.some((m) => m.cast.operator === op && m.cast.kind === "combo" && !m.cast.unlogged && (skill === undefined || m.skillId === skill) && m.frame >= from - 1 && m.frame <= end + 1);
+      const press = made.find((m) => m.cast.operator === op && m.cast.kind === "combo" && !m.cast.unlogged && (skill === undefined || m.skillId === skill) && m.frame >= from - 1 && m.frame <= end + 1);
+      const used = press !== undefined;
+      const combos = windowSkillsOf(qc, op, skill);
       for (const e of [w.first, ...w.refreshes]) {
         const forced = e.kind === "forced";
         const source = e.source ? sourceWords(e.source) : e.by !== undefined ? `trigger ${e.by}` : forced ? "forced" : "?";
-        windows.push({ log, operator: op, from: e.frame, until: end, source, ...(e.by !== undefined ? { trigger: e.by } : {}), used, ...(w.key !== op ? { key: w.key } : {}), stretch: from });
+        const readyAt = combos.length ? replay.stateAt(e.frame - 1)?.readyAt : undefined;
+        const ready = readyAt ? Math.min(...combos.map((id) => readyAt[id] ?? 0)) : undefined;
+        windows.push({ log, operator: op, from: e.frame, until: end, source, ...(e.by !== undefined ? { trigger: e.by } : {}), used, ...(w.key !== op ? { key: w.key } : {}), stretch: from, ...(ready !== undefined ? { ready: Math.ceil(ready) } : {}), ...(press ? { pressed: press.frame } : {}) });
       }
     }
   }
@@ -340,9 +374,10 @@ export function refusalLine(r: TriggerRefusal, firings: readonly WatchedFiring[]
   return `      trigger ${r.trigger}: refused ${r.event} at ${s(r.frame)}: ${r.reason} (${r.detail})${taken.length ? ` (taken by ${taken.map((t) => `${r.owner}:${t}`).join(", ")} at the same frame)` : ""}`;
 }
 
-/** A combo-kind skill of `operator`'s kit that needs no combo window (KitSkill.comboWindow false). */
+/** A combo-kind skill of `operator`'s kit that needs no combo window (KitSkill.comboWindow false: engine windowCombos leaves it out). */
 function noWindow(data: Pick<GameData, "kits">, operator: string, skillId: string): boolean {
-  return data.kits.operators[operator]?.skills.find((s) => s.skillId === skillId)?.comboWindow === false;
+  const kit = data.kits.operators[operator];
+  return !!kit?.skills.some((s) => s.skillId === skillId && s.kind === "combo") && !windowCombos(kit).some((s) => s.skillId === skillId);
 }
 
 /** Of the kit triggers that fired in a window's step (WindowTrace.fired), the first of `operator`'s with an openCombo action. */
@@ -480,5 +515,103 @@ export function gatesView(data: GameData, logs: readonly GateRows[], opts: { rea
       lines.push(`  ${r.log} ${s(r.frame)} ${name(r.operator)} ${short(r.skillId)}: ${parts.join("; ")}`);
     }
   }
+  return lines.join("\n");
+}
+
+/**
+ * A window stretch whose openings up to its press (all of them, unpressed) came while its combo was on cooldown
+ * (GateWindow.ready): under combo-window-cooldown `trigger` (the default) the window opens from the trigger, under
+ * `shut` none of them opens it, so a press in it is one `shut` would find shut (`zmdlogs gates --windows-in-cooldown`).
+ */
+export interface CooldownStretch {
+  readonly log: string;
+  readonly operator: string;
+  readonly key: string;
+  /** Its first opening, its last opening up to the press (or its last), and the ready frame just before that one. */
+  readonly from: number;
+  readonly last: number;
+  readonly ready: number;
+  readonly source: string;
+  /** The logged press that used it, where one did. */
+  readonly pressed?: number;
+}
+
+/**
+ * A log's stretches opened inside their combo's cooldown (CooldownStretch), and how many more had an opening inside it
+ * that a later one at or after the ready frame (before the press) kept open under `shut` too (`after`). Stretches kept
+ * without `ready` (a record before round 58) or opened for a press that found the window shut (`forced`) are left out;
+ * `unread` counts the first.
+ */
+export function cooldownStretches(log: GateRows): { readonly stretches: CooldownStretch[]; readonly after: number; readonly unread: number } {
+  const groups = new Map<string, GateWindow[]>();
+  let unread = 0;
+  for (const w of log.windows) {
+    if (w.stretch === undefined) continue;
+    const k = `${w.key ?? w.operator}|${w.stretch}`;
+    groups.set(k, [...(groups.get(k) ?? []), w]);
+  }
+  const stretches: CooldownStretch[] = [];
+  let after = 0;
+  for (const ws of groups.values()) {
+    const sorted = [...ws].sort((a, b) => a.from - b.from);
+    const first = sorted[0] as GateWindow;
+    if (sorted.some((w) => w.source === "forced")) continue;
+    if (sorted.every((w) => w.ready === undefined)) {
+      unread++;
+      continue;
+    }
+    const pressed = first.pressed;
+    const upTo = sorted.filter((w) => pressed === undefined || w.from <= pressed);
+    const inside = upTo.filter((w) => w.ready !== undefined && w.from < w.ready);
+    if (!inside.length) continue;
+    if (inside.length < upTo.length) {
+      after++;
+      continue;
+    }
+    const last = upTo.at(-1) as GateWindow;
+    stretches.push({ log: first.log, operator: first.operator, key: first.key ?? first.operator, from: first.from, last: last.from, ready: last.ready as number, source: first.source, ...(pressed !== undefined ? { pressed } : {}) });
+  }
+  return { stretches: stretches.sort((a, b) => a.from - b.from), after, unread };
+}
+
+/** A sorted list's quantile (nearest rank). */
+const quantile = (xs: readonly number[], q: number) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.max(0, Math.ceil(q * xs.length) - 1))] as number;
+
+/**
+ * `zmdlogs gates --windows-in-cooldown`: the window stretches whose every opening up to its press came inside its
+ * combo's cooldown (cooldownStretches), over all operators and per operator: how many were pressed (the presses
+ * combo-window-cooldown `shut` would close) and how many of those before the ready frame, how far before the ready
+ * frame the last opening came, how far after it the press; with `operator` named each stretch is listed. Read from
+ * the kept gate windows (seconds after a measure), at any reading.
+ */
+export function windowsInCooldownView(data: Pick<GameData, "operators">, logs: readonly GateRows[], opts: { readonly operator?: readonly string[] } = {}): string {
+  const name = (op: string) => data.operators[op]?.name ?? op;
+  const all = logs.map((l) => cooldownStretches(l));
+  const pick = (w: { operator: string }) => !opts.operator?.length || opts.operator.includes(w.operator);
+  const stretches = all.flatMap((x) => x.stretches).filter(pick);
+  const after = all.reduce((n, x) => n + x.after, 0);
+  const unread = all.reduce((n, x) => n + x.unread, 0);
+  const summary = (xs: readonly CooldownStretch[]): string => {
+    const pressed = xs.filter((x) => x.pressed !== undefined);
+    const early = pressed.filter((x) => (x.pressed as number) < x.ready);
+    const leads = xs.map((x) => x.ready - x.last);
+    const lags = pressed.map((x) => (x.pressed as number) - x.ready);
+    const spread = (v: readonly number[]) => (v.length ? `median ${s(quantile(v, 0.5))} s (quartiles ${s(quantile(v, 0.25))}, ${s(quantile(v, 0.75))}; ${s(Math.min(...v))} to ${s(Math.max(...v))})` : "none");
+    return `${xs.length} stretch(es), ${pressed.length} pressed (${early.length} before the ready frame), ${xs.length - pressed.length} never pressed; the last opening before the ready frame: ${spread(leads)}; the press after the ready frame: ${spread(lags)}`;
+  };
+  const lines = [
+    `Combo window stretches whose every opening up to its press came inside its combo's cooldown (GateWindow.ready: the replay's ready frame just before each opening), over ${logs.length} log(s): combo-window-cooldown \`trigger\` opens them from the trigger, \`shut\` keeps each opening out, so a pressed one is a press \`shut\` would find shut. A stretch with an opening at or after the ready frame before its press is left out (${after}: \`shut\` keeps those open).`,
+    "",
+    `All operators: ${summary(stretches)}`,
+  ];
+  const ops = [...new Set(stretches.map((x) => x.operator))].sort((a, b) => name(a).localeCompare(name(b)));
+  for (const op of ops) {
+    const mine = stretches.filter((x) => x.operator === op);
+    lines.push("", `${name(op)}: ${summary(mine)}`);
+    if (opts.operator?.length) {
+      for (const x of mine) lines.push(`  ${x.log} ${s(x.from)}${x.key !== op ? ` (${short(x.key.split(">")[1] ?? x.key)})` : ""}: opened ${s(x.last)}${x.last !== x.from ? ` (first ${s(x.from)})` : ""} by ${x.source}, ready ${s(x.ready)} (${s(x.ready - x.last)} s later), ${x.pressed !== undefined ? `pressed ${s(x.pressed)} (${x.pressed < x.ready ? "" : "+"}${s(x.pressed - x.ready)} s against the ready frame)` : "never pressed"}`);
+    }
+  }
+  if (unread) lines.push("", `${unread} stretch(es) kept without a ready frame (records before round 58; --fresh replays their logs) left out.`);
   return lines.join("\n");
 }

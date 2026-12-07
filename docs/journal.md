@@ -4,9 +4,63 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 322 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 325 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-07: Friction round 58, agent B: records, views and the window question
+
+Goal: the friction points on views, records and measure's jobs (round 57's combo-windows report points 1–3 and
+5, round 56's cli-paperwork 1 and 3 and engine-records 3, the backlog's totals-only job). Base 37962eb, tooling
+only: no verdict moved (measure 38b780b against the base; identity at 9d7d02f "the same: a move"; smoke passed).
+
+Done:
+- engine `windowCombos(kit)`: the combo skills a window gates, read by gatesview and the timing probes.
+- `zmdlogs gates --windows-in-cooldown` from the kept gate windows (GateWindow.ready, `pressed`;
+  gatesview.ts cooldownStretches): a window question over every log without a replay, `--kept-from <ref>`.
+- replayclock.ts `worldFramesBetween(replay, a, b)` from BuffReplay.appliedStops (TimelineState.slowdowns is a
+  working list that drops ended stops: a last state's list overcounts world time).
+- `efsim assumptions`: the evidence error names where a round's line goes; `--cheapest <id> [--n]`: the cheapest
+  development logs whose kept plain run read a reading (KeptCost.read).
+- engine `landedTotal` / `totalAt`: simulate.ts and gear.ts no longer read `.exact` themselves (two
+  landing-value-readers lines gone).
+- GateRow.key (gateRowKey), made in the view; measure's shutPressKey removed.
+- Time gates item 9 over every development log (scripts/probes/timing/shut-presses.ts at 38b780b): `shut` turns
+  56 presses shut (the development group's 47), their last opening a median 0.93 s before the replay's ready
+  frame, 18 of 55 pressed before it: a cooldown error there whatever the reading.
+
+Carried: the totals-only measure job (the seam is snapshotentry.ts snapshotEntry: composeCheck, then the entry
+from the check; the variant worker needs the diff's reach and a JOB_FORMATS kind): the friction report
+docs/friction/2026-12-07-round-58-records-views.md point 2.
+
+Problems: every edit under packages/ moves the answer cache's code key, so a view over kept answers reads a
+measured commit (`--kept-from`) while one works; the report's point 1 asks keptLine to name the newest one.
+
+## 2026-12-07: Friction round 58, agent A: the lock, bench and the test-time tools
+
+Goal: the round-57 speed and test-time agents lost about 90 and 40 minutes of queue to locked jobs that read the
+tree when their turn came; the rest of agent A's points were the test-time tools (bench, premerge's records, the
+replay memo's trace). Base 37962eb, tooling only: no verdict moves.
+
+Done:
+- `with-lock --at <ref>|worktree [--patch f]… [--keep]`: an at-commit copy made at queue time (at-commit.ts
+  `pinCopy`, a directory of its own per job, removed after, a signal included), the command run there; a plain
+  with-lock command says at queue time, when a wait is expected, that it reads the tree at its turn. bench takes
+  `--at` / `--patch` per command, `--lock` (one exclusive ticket after its copies), `--keep-output <dir>`, a stderr
+  line per run and `EFSIM-DONE bench pass|fail|killed` (done-line.ts).
+- rule-runs.ts `--base <ref>` (both sides, digests side by side); measure `--with-identity <ref>` and
+  `--with-rule-runs <ref>` in measure's ticket (a note to agent B: measure.ts's --with-* options only).
+- profile.ts keeps base profiles by the base's tree and the command (`--fresh`, `--base-from`).
+- premerge's step rows carry the commit, the verdict, the timeouts and a re-run mark; test-times reads the trend
+  from them (a crashed run left out). A hold expected in two minutes or less queues as a short job, named files
+  estimated from their own latest times.
+- vitest-progress names a file's slowest test past 40 s; `EFSIM_REPLAY_LOG` (replaymemo.ts) and `test-times
+  --replays` count the replays per test file and fixture, hold-outs summed; BuffReplay's doc comment says a replay
+  belongs to its fixture object.
+
+Decisions: a pinned copy gets its own directory rather than scratch/at/<hash>, so removing it never pulls smoke's or
+another ticket's copy from under it. rule-runs imports at-commit by namespace: it runs in an older base's copy too.
+premerge's `--slowest` was already test-times' slowest tests (round 57): not built again.
 
 ## 2026-12-07: Round 57 agent D: the test suites' time
 
@@ -41,6 +95,44 @@ wall needs less work in its longest chain, not a memo.
 Left: search-loop.test.ts (one ~170 s searchLoop at its top level: the default suite's slowest file, planning's speed),
 the logs suite's search CLI tests; the review's minutes in docs/test-times.json are premerge's medians before times the
 paired ratios (12.8, 13.8 min), to be read again against premerge's runs after the merge.
+
+## 2026-12-07: Round 57 agent B: the owner's teams under the oldest-first order
+
+Goal: re-tune the example teams' rules lists under `combo-queue` `queue` (round 55: one press fires the oldest
+icon up), write the Kay team's page, correct the pages' team-order lines, and check round 55's reordered examples.
+Base 525a2a9; simulation only (no log check read).
+
+- **The losses were the lists', not the order's.** `efsim diagnose` on the Kay team: Liino's combo lit 65 s of 300
+  and never pressed (neither Typhoeus list had a rule for it; under `free` an unpressed icon cost nothing), so her
+  icon held every newer icon behind it; Kay's combo sat lit and unused 79 s. "Liino's combo when lit": Kay team
+  +15.4% ± 2.0 (screen), Perlica team +13.26% ± 1.28 (seeds 1–16). Ink Melt's "Si's battle skill, then Laevatain's
+  combo" started its first press behind an older icon and the rule driver fired nothing else until it ran out:
+  guarded by "no other combo lit" with a bare Laevatain combo after it, +13.12% ± 2.37 (seeds 1–8, 300 s).
+- **Guided searches** (objective across starts): the Kay team kept Arcane's battle skill out of the Stagger rule and
+  Liino's ultimate at 70% Stagger (+10.76% ± 0.79 on fresh seeds), then by hand Kay's ultimate on a Stagger
+  (+4.39% ± 0.74: it had sat ready 116 s of 300); the Perlica team a Corrosion setup and Typhoeus's flight waiting
+  for Electrification (+4.64% ± 0.67; the hold alone +0.17%); Ink Melt Si's and Laevatain's ultimates together and
+  no Twilight battle-skill press (+5.12% ± 0.95; the search's "only if it shows Battle skill" never held in
+  Twilight, so the example drops the rule).
+- **Combo priority:** 24 orders per team on the lists with Liino's combo or Ink Melt's guard (before the guided
+  searches), 8 seeds, both starts: none beats team order beyond the noise (Kay best +0.49% ± 0.30, Perlica +0.78% ± 0.81; Estella's three best of round 55 worse on fresh seeds). No
+  example carries a `comboPriority`.
+- **Numbers (32 fresh seeds 1001–1032, 300 s, sustained DPS (sd), full energy / from zero, the lists at 525a2a9
+  → round 57):** Kay team 72,224 (2,767) → 95,216 (3,513) / 68,090 (2,762) → 97,491 (3,044); Perlica team
+  58,979 (2,214) → 68,774 (2,515) / 58,527 (1,879) → 69,950 (3,431); Ink Melt 55,795 (2,671) → 66,722 (3,295) /
+  55,517 (2,890) → 66,406 (3,568); Estella's list unchanged, 63,953 (1,544) / 61,009 (1,568). Each is above what
+  its old list played under `free` (round 55's base). The lists are harder to learn (complexity Kay 63 → 76,
+  Perlica 60 → 78, Ink Melt 47 → 60).
+- **Round 55's reordered examples:** ink-melt-zero takes `repair --reorder`'s rotation from the pre-55 timeline
+  (2,767,571); antal-focus moves the swap before Antal's combo (618,160 → 722,808); the others kept.
+- **docs/teams/typhoeus-arcane-liino-kay.md** new (Kay's build a placeholder; `efsim gear --rules` on the guided list:
+  the placeholder within 0.2% of the best loadout). Each page's team-order line now says order matters only for
+  icons that come up together (and Si's slot-1 read in Ink Melt).
+- **Dead ends:** guarding the Kay team's rule 6 sequence (Kay's ultimate, then Typhoeus's combo) −1.10% ± 1.47;
+  the Kay team's guided edits on the Perlica list (−16%, −1.4%); guarding all three Ink Melt sequences +4.9% only.
+- **Open (simulation):** the rule driver's `combo` cue is lit while an older icon holds the combo back; checkRuleRun
+  calls Arcane's combo a cut of her `gloompurger_array` where the array goes on into `gloompurge_arcana`, so
+  tests/policy-stepping can't take the Kay team (open-problems "Time gates", after item 9).
 
 ## 2026-12-07: Round 57 agent A: combo windows against icons
 
@@ -282,136 +374,3 @@ and the scoreboard is unchanged. team-ab: every team's own fight is the same. sm
 
 **Still possible:** a whiff read from the log rather than from where the enemy was: a listed use-up or buff that the
 cast's own unlogged action gives, as 1a77's 82.04 s Scorching Heart restart shows.
-
-## 2026-12-06: Round 55 agent C: the rule driver's speed
-
-Goal: a faster rule driver for team simulations (many seeds, many candidate rules), behaviour-preserving, on
-9f17737, beside agents A (Laevatain) and B (Typhoeus's team).
-
-Profile first (`node --cpu-prof`, one worker): the claim "the basic-attack start is most of a run" held only for
-Typhoeus's team (the basic attack's earliestStart 27% of playRules, its availability 9%); on the owner's team it was
-1%. What all three runs shared was simulating the same frames twice by advancing a copy of a state ahead:
-- `startsNow` (each press check) judged every gate of a start that had already moved past the state's frame: an
-  ultimate's energy, a combo's window, the SP cost and availability on the state advanced to where the operator is
-  free (17% of the owner's run, 29% of `gear --rules`);
-- each press was applied to the state after the last press, which `apply` advanced to the press's frame again
-  (pressing was 28% of the owner's run, three quarters of it that advance);
-- the basic attack's earliest start, after each press (Typhoeus's).
-
-Done (team-ab --base 9f17737: every team's own fight the same; identity.ts: the logs unmoved; the four example
-lists' runs, full energy and from zero, seeds 1001-1004, the same digests, scripts/probes/planning/rule-runs.ts):
-- gatesFrom and startFrom take a `limit`; startsNow passes the state's frame, so a start moved past it answers
-  "later" without the gates that advance the state (123e40f, fd9e018 in B's timing.ts; 3076021 in A's drivers.ts,
-  one function each). After the cooldown's gate every gate only moves the start later, so the answer is the same.
-- The event stepping applies a press to the read state; the `frames` stepping still applies it to the last press's
-  state, so tests/policy-stepping.test.ts now also checks that both give the same states (ca7519a; 21% on its own).
-- The basic attack is judged with startsNow at each frame visited, as every press; its earliest-start cache and the
-  `judgeEveryFrame` check of it are gone (ca7519a).
-
-CPU seconds, base → now (scripts/bench.ts, alternating, load 6-8 on 4 cores): `efsim rules --seeds 32 --first-seed
-1001 --workers 1` the owner's team 114.95 → 44.87 (×2.6), Typhoeus/Arcane/Liino/Perlica 158.41 → 103.38 (×1.5);
-`gear --rules` on Estella alone (`--keep` the others, `--seeds 2 --passes 1 --workers 1`) 564.21 → 233.47 (×2.4);
-`diagnose` (3 seeds, no marginals) 12.24 → 9.72; playRules alone over the four lists 89.3 → 42.0 (×2.1). `diagnose`
-gives the same output (cli-ab, the provenance line aside).
-
-Tried and dropped (bench, no gain once the start checks stopped advancing ahead): the stepping going on from the
-furthest memo state any read state since the last press had been advanced to (2%), and buttonSkill memoised per
-state (−4%). No speed-up found that would change a result.
-
-What is left (docs/design/rules.md "Speed, round 55"): about half of a run is the simulation itself (advance's
-hits, `situationAt` built eagerly for every predicate, a state copy per step, GC 10%), the cues' buttons
-(`skillAvailable` through `situationAt`, about 15%), the press checks (10%), nextChangeAfter's SP levels (9%). A
-lazy `situationAt` (situation.ts, nobody's file this round) is the next lead.
-
-## 2026-12-06: Round 55, Typhoeus's team (agent B): a shot's Sign on its other target, Tide Surge before the damage
-
-**Goal** (base 9f17737, beside agent A's Laevatain and agent C's rule driver): the owner's team (Typhoeus, Arcane,
-Liino, Kay). Typhoeus's three shut presses left, Arcane's bias spread, then Liino's one-sided share.
-
-**Found and done:**
-- **9c6e 53.98 s (52fe4f5).** The replay didn't refuse Arcane's 47.73 s Nature burst: talent_sign_team took it as
-  her 5th Sign. `gates --openers` showed only talent_sign_own's `by self` refusal, so it read as refused. The Sign the
-  replay lacked was her 49.95 s plain shot's. It landed on T4 (its first target, no Nature) and T3 (one stack). A
-  landing's stack gains read only the first target's consumption, but each target's projectile hit makes its own
-  consumption check in the data, and buffer_2's 0.2 s adding cooldown keeps it to one Sign a shot.
-  landing.ts gainsOnOthers now adds such a gain once per landing. The 5th shot's burst then brings the 8th Sign and
-  opens the window. This is a several-targets mechanism only.
-- **TriggerRefusal `openCombo` (b69cdd5).** A watched trigger that fired while its openCombo's own condition failed
-  is now recorded. `gates --openers` prints it as "fired on …, its openCombo refused".
-- **00ae 54.97 s: a placement, left.** The logged press is inside the window. The cast is placed from its first
-  arrow, 0.96 s of world time after the event. Her combo events come 0.6–1.8 s of world time before the placed
-  start in 6 of 39 casts. Still possible: an input buffer, with the window judged at the press.
-- **9c6e 26.13 s: open.** Ruled out:
-  - a window paused while the enemy is away (86 unused windows ran out inside away stretches; none was pressed shut
-    after the return)
-  - the leaving-battle Sign reset (it adds no Sign at 8)
-- **Arcane's bias (1928204).** Outside 2495 (Tower 24's stage item) her kinds pool within ±0.5%, except the battle
-  skill at −1.37%. That came from nine hits in 00ae, c77c and af7c, each ×1.13–1.17 low. Each hit made the second
-  Nature stack, and Tide Surge's Arts DMG (abilityEvent 102) came after its damage. The trigger is now
-  `beforeDamage`, as Pulser Labs', Hot Work's and P3's are. Everything else is scatter:
-  - Arcane's mismatches: 1d91's Medicant reach, 2495's guard
-  - Typhoeus's and Kay's bias spreads: single fights, several targets, the pause fixture
-- **Liino's 8bca:** replay-only Cosmovoice beats while Typhoeus was controlled (the reach: follower-reach covers
-  simulations) and her pre-fight stance. These are log artefacts, not kit hits the game doesn't make, so nothing
-  changed.
-
-**Measured:**
-- The gains rule against 9f17737: no verdict or total moved. Shut presses for several targets 6 → 5; development
-  stays at 20 of 1202, hold-outs at 10 of 566.
-- Tide Surge against b69cdd5:
-  - development: plain 87.3 → 87.4%, 6 logs better, 1 worse (94e2 1.8 → 2.1%: the offset undone, since Last Rite's
-    matched part moved −0.5 → −0.2%)
-  - development kit fights' mean |damage error| 0.8 → 0.7%, stage fights' 1.0 → 0.9%
-  - hold-outs: aggregates unchanged (1 better, 1 worse)
-  - Last Rite's mean bias −0.37 → −0.28%
-- Smoke: only lastrite-si's snapshot moved (Tide Surge on Last Rite). Team numbers: team-ab against 9f17737
-  found no team's own fight moved (its example's hits and a 300 s rules seed, full energy and from zero), so the team
-  pages' 32-seed numbers stand.
-
-- **Test 127's strict reading (dropped).** I measured Typhoeus's window triggers with openCombo `onCooldown: "shut"`:
-  no verdict moved, and shut presses went development 20 → 28, hold-outs 10 → 12 (hers 9 → 18). Nine logged presses
-  need the Sign from the cooldown (docs/tried/2026-12-06-typhoeus-combo-shut.diff), so `trigger` stays.
-- **Test 126 (FIFO), for the record.** At 9f17737's gates order lines, her team's presses made while an older icon
-  was up are: Typhoeus 15, Arcane 39, Kay 12, Liino 19. Under FIFO the game wouldn't have fired those. Not changed
-  here: combo-queue is a separate task.
-
-**Problems:** the test lock's queue (three agents' measures). The brief's "refused burst" came from the view's
-by-source refusal line; the new refusal reason closes that gap.
-
-## 2026-12-06: Round 54 agent A: tools and the paperwork
-
-Goal: agent A's points of friction round 54 (tools and the paperwork), beside agent B (views and records), on
-56740d8. Only changes that preserve behaviour.
-
-Done, one commit each:
-- measure: folderRecords decides a folder's code record as a pure function; summary.txt is written before it, a
-  failing record write is one line, and the in-lock catch prints the error's first frames (ea8e892). The EISDIR in
-  codeKey itself was round 53's f2e6e7a; these were its leftovers (round-53-laevatain point 2, round-53-stage point
-  2, round-53-combo-windows point 2, round-52-tools point 3).
-- `measure --with-team-ab-variant <id>=<r>` runs team-ab --variant in the measure's one ticket (2a0f697).
-- measure's "Hidden holds placed again" counts the dropped bounds inside a Stagger (HoldsSig.stills, 8b736f4). A
-  describing worker field: the blob updated, no format bump. identity `--worker` then said "entry: DIFFER" for the
-  new field alone; it now says such a field apart (97163bc).
-- team-ab `--identity-only`, and the rules header's `; assuming …` suffix stripped before comparing: that suffix was
-  the whole of round 53's "differs" for a team the reading couldn't touch (39685d3).
-- lint:changed typechecks the changed files and their direct importers (4667916); `smoke --examples` plays every
-  example outside the lock, and lint:changed runs it for a kit change (9b2ff27).
-- The bash guard lets a grep or rg of source files name the hold-out folder in its pattern (ada0ebe).
-- The kit assumptions' index in docs/design/assumptions.md's head, held to the kits by a test (681bc32). Not an end
-  section: assumptionNotes holds every `## ` heading to an engine id (my report's point 1).
-- tests/helpers/fixtures.ts devFixture, adopted in 30 test files (b93cf80); the census's unfetched globs (7fc832d);
-  `friction.ts size --split … --paperwork` (d23da99).
-
-Carried: the round-53-stage point 1 (a totals-only variant) after reading the worker: a worker loads a tree by path,
-so a job could replay at the plain tree and total at the variant's, but the safety check, a job kind, two module
-instances' types and measure's routing are a round (the new backlog's point 2). The round-53-laevatain points 1 and
-3 move the replay: the accuracy list.
-
-Paperwork: the new backlog docs/friction/2026-12-06-backlog-after-round-54.md (two points), the outcomes, the reports
-in docs/friction-done/ with docs/friction-done/2026-12-06-round-54.md, the roadmap's friction line.
-
-Checks: every touched test file; identity `--worker` at 56740d8 the same but for the new field. Under load 8–10,
-tests/several-targets.test.ts and tests/replay-only.test.ts timed out at 60 s twice and passed with a 300 s timeout
-(my report's point 2). The final snapshots:update and premerge: see the round's hand-back.
-
-Problems: docs/friction/2026-12-06-round-54-tools.md.

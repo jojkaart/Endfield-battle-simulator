@@ -8,7 +8,7 @@
 // The run goes through the test lock as a single-threaded job (scripts/with-lock.ts --kind single: comparable timings,
 // nobody's tests slowed), in the background mode for a long command; the profiles stay under scratch/profile/<time>/.
 //
-// Usage: node scripts/profile.ts [--top <n>] [--children <function>[:<depth>]] [--base <ref>] [--no-lock] -- <command…>
+// Usage: node scripts/profile.ts [--top <n>] [--children <function>[:<depth>]] [--base <ref> [--fresh | --base-from <dir>]] [--no-lock] -- <command…>
 //          <command…>: efsim's arguments (`rules examples/x.scenario.json x.rules.json`), or a script and its arguments
 //          (`scripts/probes/x.ts …`, any .ts/.js file); the cwd is this checkout for both trees
 //          --top <n>        how many functions each table lists (default 25)
@@ -16,14 +16,20 @@
 //                           outermost call on each stack
 //          --base <ref>     the same command at that commit's code too (scripts/at-commit.ts: scratch/at/<hash>), then
 //                           both trees' inclusive seconds per function side by side (by name and file, lines aside):
-//                           did a change remove the cost or move it?
+//                           did a change remove the cost or move it? The base's profiles are kept: a later --base of
+//                           the same commit's tree and the same command reads them, nothing run ("the base from
+//                           scratch/profile/<time>/base"; round 58, the round-57-speed report point 2: the base was
+//                           profiled again at every call, 10 min for `gear --rules`, beside a bench)
+//          --fresh          (with --base) profile the base again even when a kept one fits
+//          --base-from <dir>  (with --base) read the base's profiles from that folder (a scratch/profile/<time>/base)
 //          --no-lock        run without the test lock (a quick command; the timings then carry the machine's load)
 //        node scripts/profile.ts --read <file.cpuprofile|dir> [--top <n>] [--children <f>[:<d>]]
 //          read profiles made earlier (node --cpu-prof), nothing run
 // scripts/lead-files.ts --profile <file|dir> names the source files of a profile's top functions (a speed brief's files).
 
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { atCommit, atDir } from "./at-commit.ts";
@@ -190,6 +196,30 @@ export function commandOf(words: readonly string[], root: string): string[] {
   return [join(root, "packages/cli/src/main.ts"), ...words];
 }
 
+/** The file in a base profile's folder that keeps its key (baseKey). */
+export const BASE_KEY_FILE = "efsim-base-key";
+
+/** A base profile's key: the base commit's tree (a commit of the same code, the same key) and the command's words. */
+export function baseKey(tree: string, words: readonly string[]): string {
+  return createHash("sha256").update(tree).update("\0").update(words.join("\0")).digest("hex").slice(0, 16);
+}
+
+/** The newest kept base folder (`<profiles>/<time>/base`) whose key file holds `key` and which has profiles, or undefined. */
+export function keptBase(profiles: string, key: string): string | undefined {
+  if (!existsSync(profiles)) return undefined;
+  for (const stamp of readdirSync(profiles).sort().reverse()) {
+    const dir = join(profiles, stamp, "base");
+    const file = join(dir, BASE_KEY_FILE);
+    if (!existsSync(file) || readFileSync(file, "utf8").trim() !== key) continue;
+    try {
+      if (profileFiles(dir).length) return dir;
+    } catch {
+      // gone meanwhile
+    }
+  }
+  return undefined;
+}
+
 async function profileRun(words: readonly string[], root: string, out: string, lock: boolean, label: string): Promise<CpuProfile[]> {
   mkdirSync(out, { recursive: true });
   const cmd = [process.execPath, "--cpu-prof", `--cpu-prof-dir=${out}`, ...commandOf(words, root)];
@@ -231,7 +261,7 @@ async function main(argv: string[]): Promise<number> {
     return 0;
   }
   if (!words.length) {
-    process.stderr.write("usage: node scripts/profile.ts [--top n] [--children f[:d]] [--base <ref>] [--no-lock] -- <efsim args | script args> | --read <file|dir> (--help)\n");
+    process.stderr.write("usage: node scripts/profile.ts [--top n] [--children f[:d]] [--base <ref> [--fresh | --base-from <dir>]] [--no-lock] -- <efsim args | script args> | --read <file|dir> (--help)\n");
     return 2;
   }
   const lock = !opts.includes("--no-lock");
@@ -244,9 +274,19 @@ async function main(argv: string[]): Promise<number> {
   if (base !== undefined) {
     const short = spawnSync("git", ["rev-parse", "--short=9", "--verify", `${base}^{commit}`], { cwd: ROOT, encoding: "utf8" });
     if (short.status !== 0) throw new Error(`profile: --base ${base}: not a commit`);
-    const at = atDir(short.stdout.trim());
-    atCommit(base, at);
-    const b = await profileRun(words, at, join(dir, "base"), lock, `${base} (${relative(ROOT, at)})`);
+    const treeHash = spawnSync("git", ["rev-parse", "--verify", `${base}^{tree}`], { cwd: ROOT, encoding: "utf8" }).stdout.trim();
+    const key = baseKey(treeHash, words);
+    const from = opt("--base-from") ?? (opts.includes("--fresh") ? undefined : keptBase(join(ROOT, "scratch", "profile"), key));
+    let b: CpuProfile[];
+    if (from !== undefined) {
+      b = profileFiles(from).map(readProfile);
+      process.stderr.write(`profile: ${base}: the base from ${relative(ROOT, from) || from} (kept; --fresh profiles it again)\n`);
+    } else {
+      const at = atDir(short.stdout.trim());
+      atCommit(base, at);
+      b = await profileRun(words, at, join(dir, "base"), lock, `${base} (${relative(ROOT, at)})`);
+      writeFileSync(join(dir, "base", BASE_KEY_FILE), key + "\n");
+    }
     const sb = summarize(b);
     lines.push("", ...compareLines(s, sb, top, base), ...(children ? ["", ...childLines(b, children, top).map((l, i) => (i ? l : l.replace(/:$/, ` at ${base}:`)))] : []));
   }

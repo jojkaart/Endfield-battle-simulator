@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { GameData } from "@efsim/engine";
 import { checkReplayMemo, fingerprint, memoized, memoizedFixture, memoizeReplays, replayMemoStats, type LogFixture } from "@efsim/logs";
+import { replaysReport, type ReplayCall } from "../scripts/test-times.ts";
 
 const frozen = Object.freeze({}) as unknown as GameData;
 const fixture = (n: number) => ({ id: "zmdlogs-test", hits: [{ t: n }] }) as unknown as LogFixture;
@@ -80,6 +81,46 @@ describe("the replay memo", () => {
       expect(() => checkReplayMemo()).toThrow(/the kept answer of t\(a hold-out log, \[null\]\)/);
       memoizeReplays(false);
     } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  // Round 58 (the round-57-test-time report point 2): where the replays go, without an edit of the code under test.
+  it("logs every call under EFSIM_REPLAY_LOG: its test file, kind, fixture (a hold-out's never by id), outcome and time", () => {
+    const dir = mkdtempSync(join(tmpdir(), "efsim-memo-log-"));
+    const log = join(dir, "replays.jsonl");
+    const before = process.env["EFSIM_REPLAY_LOG"];
+    try {
+      process.env["EFSIM_REPLAY_LOG"] = log;
+      memoizeReplays(false);
+      memoizeReplays(true);
+      const fx = fixture(5);
+      memoized("t", frozen, fx, [null], [], make);
+      memoized("t", frozen, fx, [null], [], make);
+      memoizeReplays(false);
+      mkdirSync(join(dir, "fixtures", "holdout"), { recursive: true });
+      const held = join(dir, "fixtures", "holdout", "zmdlogs-secret.json");
+      writeFileSync(held, JSON.stringify({ id: "zmdlogs-secret", hits: [] }));
+      const hx = memoizedFixture(held, () => JSON.parse(readFileSync(held, "utf8")) as LogFixture);
+      memoized("t", frozen, hx, [null], [], make);
+      const lines = readFileSync(log, "utf8").trim().split("\n").map((l) => JSON.parse(l) as ReplayCall & { at: number });
+      expect(lines.map((l) => [l.file, l.kind, l.fixture, l.outcome])).toEqual([
+        ["tests/replay-memo.test.ts", "t", "zmdlogs-test", "miss"],
+        ["tests/replay-memo.test.ts", "t", "zmdlogs-test", "hit"],
+        ["tests/replay-memo.test.ts", "t", "holdout", "off"],
+      ]);
+      expect(lines[0]?.parts).toMatch(/^[0-9a-f]{8}$/);
+      expect(readFileSync(log, "utf8")).not.toContain("secret");
+      // test-times --replays: per test file and fixture, a repeat made again in the same worker, the hold-outs summed.
+      const again = { ...(lines[0] as ReplayCall), outcome: "off" as const, ms: 2000 };
+      const text = replaysReport([...lines, again, { ...again, fixture: "zmdlogs-other", pid: 1 }], new Set(["zmdlogs-other"]));
+      expect(text).toMatch(/tests\/replay-memo\.test\.ts: 5 call\(s\), 4 made, 1 hit\(s\), 1 repeat\(s\) \(2\.0 s\)/);
+      expect(text).toContain("(the hold-out logs, summed): 2 made");
+      expect(text).not.toContain("zmdlogs-other");
+    } finally {
+      if (before === undefined) delete process.env["EFSIM_REPLAY_LOG"];
+      else process.env["EFSIM_REPLAY_LOG"] = before;
+      memoizeReplays(false);
       rmSync(dir, { recursive: true, force: true });
     }
   });
