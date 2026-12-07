@@ -132,6 +132,14 @@ describe("the game's files", () => {
     expect(ms.every((m) => m.action === "CreateBuffAction")).toBe(true);
     expect(gamedataTree("buff_chr_0036_jsspsi_talent1_speedup")).toContain("SpeedupAction");
   });
+
+  // Round 60 (the round-59-combo-windows report point 6): a numeric id, a tag, names its appliers and its checkers.
+  it("finds a tag's appliers and checkers by its number", () => {
+    const ms = whoMentions("-438154626");
+    expect(ms.find((m) => m.file === "buff_chr_0035_liino_normalskill_music_tag")?.path).toBe(".applyTags[0].tagId");
+    expect(ms.find((m) => m.file === "buff_chr_0035_liino_chrdung_combo_teammate")?.action).toBe("CheckBuffStackNumAdvanced");
+    expect(whoMentions("438154626")).toEqual([]);
+  });
 });
 
 describe("finding actions by type", () => {

@@ -2,7 +2,7 @@
 // tools. `tree <id>`: a file as a compact event → action → condition tree, presentation and default values left out,
 // value fields read as "key k (default v)", known enum numbers named (docs/game-data-format.md "Known enum values").
 // `who <id>`: every file that names a buff or skill id, with the JSON path and the action around it (who creates,
-// finishes or checks a buff).
+// finishes or checks a buff); an integer id (a tag) as a JSON number too: its applyTags and tagQuery places.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -421,7 +421,12 @@ export interface Mention {
 
 /** Every place a BuffData or SkillData file names `id` (a string value equal to it), but the file's own `id`. */
 export function whoMentions(id: string): Mention[] {
-  const needle = JSON.stringify(id);
+  // Round 60 (the round-59-combo-windows report point 6: Liino's trial listener's tag −438154626 found by reading each
+  // buff's tree): an integer id is matched as a JSON number too (a tag's `tagId`, a tagQuery's `tags`), as
+  // parseJsonExact reads it: a number when safe, its source text when not.
+  const numeric = /^-?\d+$/.test(id) ? Number(id) : null;
+  const asNumber = numeric !== null && Number.isSafeInteger(numeric) ? numeric : null;
+  const needle = numeric !== null ? id : JSON.stringify(id);
   const out: Mention[] = [];
   for (const f of ["BuffData", "SkillData"] as const) {
     const dir = folder(f);
@@ -431,7 +436,7 @@ export function whoMentions(id: string): Mention[] {
       if (!text.includes(needle)) continue;
       const file = name.replace(/\.json$/, "");
       const visit = (v: unknown, path: string, action: string | null, context: string | null) => {
-        if (v === id) {
+        if (v === id || (asNumber !== null && v === asNumber)) {
           if (!(file === id && (path === ".id" || path === ".skillId"))) out.push({ folder: f, file, path, action, context });
           return;
         }
