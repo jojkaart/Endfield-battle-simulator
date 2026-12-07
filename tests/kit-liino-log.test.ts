@@ -41,3 +41,28 @@ describe("A Vocalist beat logged at the ms of Liino's ultimate event, at that ul
     expect(text).toMatch(/SKIP {3}Liino normal_skill \(logged at 49\.16, made at 46\.60\)/);
   });
 });
+
+// Round 59 (agent B, open-problems "Time gates" items 6 and 9): kit assumption liino-combo-cosmovoice. d774's only
+// Cosmovoice combo (21.37 s): under `opens` Perlica's forced Electrification at 17.03 s, in Cosmovoice, refreshes the
+// window her Vocalist reaction opened at 8.90 s; under `vocalist-only` it opens nothing, and the 8.90 s window, held by
+// the stops since (both ultimates', Perlica's and Arcane's combos), is still open at the press.
+describe("Liino's combo window in Cosmovoice (kit assumption liino-combo-cosmovoice)", () => {
+  const sec = (f: number) => Math.round((f / 30) * 100) / 100;
+  const liinoEvents = (assume: Record<string, string>) => {
+    const { replay } = logBuffReplay(data, { ...pending("d774d0ce7bd3") }, { assume });
+    return (replay.windowEvents ?? []).filter((e) => e.key === LI && e.frame < 21.5 * 30).map((e) => [sec(e.frame), e.kind, e.by ?? ""]);
+  };
+  it("opens: Perlica's 17.03 s reaction in Cosmovoice refreshes the window her 21.37 s press takes", () => {
+    expect(liinoEvents({ "liino-combo-cosmovoice": "opens" })).toEqual([
+      [8.9, "opened", "combo_on_reaction"],
+      [17.03, "refreshed", "combo_on_reaction"],
+      [21.37, "pressed", ""],
+    ]);
+  });
+  it("vocalist-only: nothing opens in Cosmovoice; the 21.37 s press takes the window from 8.90 s", () => {
+    expect(liinoEvents({ "liino-combo-cosmovoice": "vocalist-only" })).toEqual([
+      [8.9, "opened", "combo_on_reaction"],
+      [21.37, "pressed", ""],
+    ]);
+  });
+});

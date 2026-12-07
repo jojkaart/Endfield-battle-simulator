@@ -10,6 +10,17 @@
     "Verified (zmdlogs check): battle-skill projectiles 6/6 in fixtures/zmdlogs-0eef2474a26f.json and fixtures/zmdlogs-bdf223db8e49.json (vocalist_stance logged as buff_chr_0035_liino_atkup_owner +10% ATK); a volley without Corrosion at bdf223 t=3231–3465 matches atk_scale_2 (6 hits). Ultimate 25/25 in fixtures/zmdlogs-dbaee23b801d.json (parser v59): 20 projectiles atk_scale, bomb atk_scale_2 with its forced Electrification, beats atk_scale_3; Cosmovoice logged as buff_chr_0035_liino_atkup_owner (ATK) and buff_common_affixes_enhance_pulse / _natural (Amp 0.410537 = will_up 0.0004 × Will 1026.34, below will_max 0.6). fixtures/pending/zmdlogs-d9e59d0fb737.json (parser v58) doesn't log her own buffs and every hit there is under Corrosion. Combo hits are logged only under Corrosion.",
     "Volley (in-game test 26, settled from the data and the logs 2026-11-18): a plain 10 s timer from the battle skill's frame 45, reaction or not (the data's reaction check is disabled); the logs' 103 volleys in 24 Liino logs come 10.0–11.7 s of world time apart (time stops taken out), the first 1.9 s after the stance's cast, with no reaction needed (9090afbacec9 at 2.07 and 15.22 s). Not verified (in-game tests in docs/in-game-tests.md): the combo and energy during Cosmovoice (27: the combo trigger accepts either stance; energy blocked for the whole stance), actions in the stance and End Stance's 3 s cooldown (28), End Stance as a battle skill for talent 2 (29), weapon layers per teammate (25). Basic attacks, plunging attack and finisher are from SkillData only (no fixture logs them)."
   ],
+  "assumptions": [
+    {
+      "id": "liino-combo-cosmovoice",
+      "question": "Does an Arts Reaction applied or consumed during Cosmovoice Stance (her ultimate) bring her combo's icon, or only one during Vocalist Stance? CharGrowthTable: \"COMBO TRIGGER: While Vocalist Stance is active, an Arts Reaction is consumed or is applied on an enemy\"; the one listener the data writes out, her trial's buff_chr_0035_liino_chrdung_combo_teammate (TriggerComboSkillAction), checks her Vocalist tag −438154626, which only buff_chr_0035_liino_normalskill_music_tag (Vocalist) applies, not ultskill_music_tag (Cosmovoice: −499637408). Her combo can be cast in Cosmovoice (the ultimate's AllowNextSkillAction 163–527 lists it; its switchToBuffConfig runs it as comboskill_ultskill_hit), from a window open before.",
+      "default": "opens",
+      "readings": {
+        "opens": "either stance (the kit until round 59, from d774's one Cosmovoice combo at 21.37 s, in-game test 27)",
+        "vocalist-only": "only Vocalist Stance: a window open when the ultimate starts runs on, none opens in Cosmovoice. The logs (round 59, scripts/probes/timing/window-openers.ts over her 36 development logs): of the 58 window segments Cosmovoice's reactions and consumptions open, 1 was pressed (d774 21.37 s, the only Cosmovoice combo in the logs: its window opened at 8.90 s in Vocalist, and held by the stops since (both ultimates, Perlica's and Arcane's combos) it is still open at the press under either reading) and 12 were passed over (another operator's newer icon pressed while hers was up: under the oldest-first queue, test 126, the game can't do that with her icon up), against Vocalist's 153 segments, 90 pressed (20 more ran out inside the cooldown), 5 passed over"
+      }
+    }
+  ],
   "element": "pulse",
   "buffs": [
     {
@@ -204,7 +215,21 @@
       },
       "do": [
         {
-          "kind": "openCombo"
+          "kind": "openCombo",
+          "reading": {
+            "assumption": "liino-combo-cosmovoice",
+            "reading": "opens"
+          }
+        },
+        {
+          "kind": "openCombo",
+          "if": {
+            "buffActive": "vocalist_stance"
+          },
+          "reading": {
+            "assumption": "liino-combo-cosmovoice",
+            "reading": "vocalist-only"
+          }
         }
       ],
       "note": "CharGrowthTable: \"COMBO TRIGGER: While Vocalist Stance is active, an Arts Reaction is consumed or is applied on an enemy.\" Any reaction (forced ones included) a teammate applies, not her own (round 53): the one listener the data writes out, her trial's buff_chr_0035_liino_chrdung_combo_teammate (TriggerComboSkillAction on abilityEvent 102, a reaction-tagged buff applied), is an aura with excludeOwner, on her teammates only; and over the development logs the windows her ultimate's own forced Electrification (Electrifying Extravaganza, frame 116, her combo allowed from 163) opened were pressed 0 times in 24 (d774's Cosmovoice combo at 21.37 s came 4.3 s after Perlica's forced Electrification at 17.03 s; scripts/probes/timing/unused-windows.ts), against 27 of 39 for Perlica's. Cosmovoice counts too: the text names only Vocalist, but the combo has a Cosmovoice variant, and d774 presses it in Cosmovoice (in-game test 27)."
@@ -227,7 +252,21 @@
       },
       "do": [
         {
-          "kind": "openCombo"
+          "kind": "openCombo",
+          "reading": {
+            "assumption": "liino-combo-cosmovoice",
+            "reading": "opens"
+          }
+        },
+        {
+          "kind": "openCombo",
+          "if": {
+            "buffActive": "vocalist_stance"
+          },
+          "reading": {
+            "assumption": "liino-combo-cosmovoice",
+            "reading": "vocalist-only"
+          }
         }
       ],
       "note": "The \"Arts Reaction is consumed\" half of the combo trigger."
