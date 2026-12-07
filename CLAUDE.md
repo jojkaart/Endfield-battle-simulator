@@ -1299,7 +1299,9 @@ every development log when one is new).
 
 The lead: at a round's start, run `npm run measure -- --at <base>` once
 (background mode), so every agent's first measure reads the base from
-the answer cache (round 34: 383 s of lock per agent otherwise); a speed
+the answer cache (round 34: 383 s of lock per agent otherwise), with a
+`--variant` for each reading a brief's "before" number reads (round 59:
+the `shut` count took an agent a 35 min measure of the base); a speed
 brief's file list comes from a base profile (`node scripts/profile.ts`,
 then `node scripts/lead-files.ts --profile <dir> --split …`; round 57:
 the profile led into landing.ts, events.ts, buffs.ts and actions.ts,
