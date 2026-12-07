@@ -78,3 +78,16 @@ changes. Branch of worktree agent-a82a779587987398c, base 56740d8.
   edits: the module, index.ts, and lead-families.json.
 - `node scripts/identity.ts --base` said that no replay record moved (0 of 100, hold-outs 0 of 29) and named the
   kits whose compiled stacks differed. That answered "is this a move" for nine points in one run.
+
+## Outcome (round 56)
+
+- 1 (`BuffReplay.kitWindows` takes `owner:id` under the name `kitBuff`, and an id alone gives no windows): done
+  (11ce677): it takes `key: KitBuffKey` and refuses one without its owner (agent B).
+- 2 (A traced expiry change's cause is free text, so a view parses `step` with regular expressions): done (7aca71f,
+  fc93267): BuffTrace.cause is a replay step as a record, and gatingview.ts stepKind reads it (agent B).
+- 3 (fixture-data's scan refuses a view that hands its fixture to a function which itself starts with fixtureData):
+  done (85de4d2): the scan accepts a list-taker handing its data to an exported function it found starting with
+  fixtureData, and a refusal names the three accepted forms (agent C).
+- 4 (A point that asks to store a data field doesn't first compare it with what is stored already): done (9a1b71e):
+  docs/friction/README.md "What a report contains" asks such a suggestion to quote its difference from the fixture,
+  `zmdlogs raw <fixture> --lanes` (agent C).

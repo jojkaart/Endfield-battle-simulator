@@ -50,18 +50,18 @@ only where it hides such a mechanism.
   the rule driver's start checks are cheap since round 55 (2.1×, the same
   runs): about half of a run is now the simulation itself (`situationAt`
   built eagerly, state copies), the next speed lead.
-- **Friction rounds** ([friction/](friction/README.md)): rounds up to 54
-  done (round 54, 2026-12-06, two agents: A: measure's folder records and
-  `--with-team-ab-variant`, the dropped bounds inside a Stagger, team-ab
-  `--identity-only`, `smoke --examples`, lint:changed's typecheck, the
-  bash guard's source search, the kit assumptions' index, devFixture,
-  the census's unfetched globs, `friction.ts size --split`; B: gates'
-  stretches from the window history, `gates --openers`' log side,
-  `zmdlogs gating`, `raw --lanes`, StackDef.gameBuff, evalContextFor);
-  the backlog
-  ([2026-12-06-backlog-after-round-54.md](friction/2026-12-06-backlog-after-round-54.md):
-  two points, `measure --enemy`'s hold-out count the owner's, a
-  totals-only variant; its accuracy list adds a tail cut whose cast's own
+- **Friction rounds** ([friction/](friction/README.md)): rounds up to 56
+  done (round 56, 2026-12-07, three agents: A: premerge's one ticket and
+  budget, smoke's, timeouts re-run at 300 s, `profile.ts`, `test-inputs
+  --fixtures` and measure's moved logs' tests; B: simulationOnly readings,
+  statekey.ts, BuffTrace.cause, the several-targets phases' table, TAILCUT's
+  whiff; C: `repair --reorder` / `--priority`, team-ab's example teams,
+  playRotation, kit-edit patterns, measure's shut presses, `# Kit
+  assumptions`); the backlog
+  ([2026-12-06-backlog-after-round-56.md](friction/2026-12-06-backlog-after-round-56.md):
+  three points, `measure --enemy`'s hold-out count the owner's, a
+  totals-only variant, smoke naming a moved log's tests; its accuracy list
+  adds the landing phases that read only the first target, a tail cut whose cast's own
   actions run on and one rule for what a jump skips (Laevatain),
   Typhoeus's slot-named cast events read by slot,
   after the Si boss's revival (ResetComboSkill, SP to its start) and

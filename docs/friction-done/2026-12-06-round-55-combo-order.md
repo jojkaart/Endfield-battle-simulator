@@ -95,3 +95,21 @@ team-ab against eea9c69, identity the same for every log, and the docs, on a wor
 - `efsim simulate --readings` and `--assume combo-queue=free` made each example's old and new total a one-liner.
 - The withRotation writer in commands/repair.ts kept the examples' formatting when a scratch script wrote them.
 - snapshots:update's "No log's verdicts moved" made the final check unambiguous.
+
+## Outcome (round 56)
+
+- 1 (`efsim repair` only moves steps later or drops them; an order rule needs reorders): done (0f7307d, bef4905):
+  `efsim repair --reorder` tries, at the first failing step, a drop, a later start, a later step before it and the step
+  before an earlier one, each scored from the shared prefix state, taking the best while it beats the total
+  (ink-melt-zero 2,767,571 against plain repair's 1,869,469 and the hand repair's 2,766,448; antal-focus 722,808
+  against 618,160); `--priority` plays every comboPriority order and writes the best (agent C).
+- 2 (The replay read `combo-queue` through `earliestStart`, though the docs said it never does): done (3c28ed4,
+  a8b56a6): EngineAssumption.simulationOnly marks combo-queue, and a log's traced check fails on a read of one (agent
+  B); `efsim assumptions --readers` prints the mark (agent C).
+- 3 (team-ab's default teams leave out the owner's Kay team and Ink Melt): done (bc78bd2, 8d5de78): team-ab's teams are
+  every examples/ team with a rules file (four now), and `--team` names a left-out team whose kits changed (agent C).
+- 4 (smoke doesn't run the tests that read examples by directory): done (dc334fd): smoke names the examples' readers by
+  path (agent A).
+- 5 (Kit tests replay the examples' rotations, so an engine rule breaks kit stories): done (e3aadb9):
+  tests/helpers/rotation.ts playRotation names the step that can't start and any reading it plays under; five kit
+  tests adopted it (agent C).

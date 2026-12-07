@@ -134,3 +134,23 @@ coordinator added test 127's strict reading as a measure. Worktree branch from 9
   cache made the plain side free.
 - `node scripts/at-commit.ts <ref> --run scratch/x.ts` gave the base's view of 9c6e's kill gap in one command.
 - team-ab's identity step said "unchanged" without a 32-seed run.
+
+## Outcome (round 56)
+
+- 1 (Premerge was killed by the Bash tool's 2 h limit while it waited for the lock): done (7126f60): premerge's one
+  ticket and budget (agent A).
+- 2 (`gates --openers` showed one trigger's refusal of an event another trigger took): done (f1218dd): a refusal names
+  the sibling trigger that took its event, WatchedFiring (agent B).
+- 3 (A replay change that moves no verdict surfaced a broken test only in premerge, two hours later): done (dc334fd,
+  a2c921b) but its smoke part (carried: 2026-12-06-backlog-after-round-56.md point 3): measure's moved-logs section
+  names the test files that replay them, `test-inputs.ts --fixtures` a log's test files; smoke replays no log (agent
+  A).
+- 4 (Several-targets reads: which landing phases see only the first target is nowhere in one place): done (62ce821): a
+  table in docs/design/timeline.md and a two-target test pinning it (agent B); the phases that may need each target
+  are on the backlog's accuracy list (they move verdicts).
+- 5 (A reading per action of a kit took a scratch regex to measure): done (c9171d0): kit-edit paths take `[*]` and
+  `[?field=value]` (one edit, several nodes, a diff printed), and `tried.ts new --kit-edit` keeps such an edit as a
+  tried diff (agent C).
+- 6 (Which presses a variant shut needed two `gates --all` runs and a diff): done (1c5b030): measure lists the
+  development combo presses whose window turned shut or open after its Time gates lines, from the kept gates records
+  (00ae, 1d91 and fc63 under the round-55 Typhoeus diff: 3 shut, 0 open) (agent C).
