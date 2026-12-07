@@ -646,6 +646,17 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
 The simulation's own gaps (the README's opening shield) were not looked into; the owner's team's examples still
 play (`npm run smoke`).
 
+**The rules lists under `queue` (round 57, docs/journal/2026-12-07-04-round-57-agent-b-the-owner-s-teams-under-the-oldest-first.md):**
+the teams' losses at round 55 were their lists', not the order's. Both Typhoeus lists never pressed Liino's combo,
+whose icon then held every newer icon behind it (the Kay team's combo lit and unused 79 s of 300); Ink Melt's
+"Si's battle skill, then Laevatain's combo" started behind an older icon and stalled the queue. Each list now beats
+what it played under `free` (docs/teams/). **Still open (simulation only):** the rule driver's `combo` cue is lit
+while an older icon holds the combo back, so a sequence's first press can start with no combo to follow (a guard
+"no other combo lit" fixes Ink Melt's, but costs the Kay team's rule 6 1.1%); and checkRuleRun
+(planning/policydiag.ts) calls Arcane's combo a cut of her own `gloompurger_array` where the array goes on into
+`gloompurge_arcana` (the controlled operator's second Final Strike), so tests/policy-stepping can't take the Kay
+team yet.
+
 ## Resources: do the replay's SP and ultimate energy allow the logged casts? (round 43, 2026-12-04; round 45)
 
 Base 7a4a1cb. Journal: docs/journal/2026-12-04-15-round-43-resources-the-replay-s-sp-and-ultimate-energy.md. The

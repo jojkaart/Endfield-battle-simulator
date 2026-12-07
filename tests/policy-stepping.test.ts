@@ -40,12 +40,12 @@ describe("event stepping with rule sets and the cues of 2026-11-22", () => {
     const { sc, list: base } = example("typhoeus-arcane-liino-perlica", true);
     const l = resolveRuleList(data, sc.team.map((b) => b.operator), {
       ...base,
-      sets: [{ name: "setup", when: { statusLevel: { status: "corrosion", below: 4 } } }],
+      sets: [{ name: "corrosion setup", when: { statusLevel: { status: "corrosion", below: 4 } } }],
       rules: [
         { when: { all: [{ ultimates: { atLeast: 2 } }, { ultimate: "Arcane" }] }, do: { operator: "Arcane", cast: "ultimate" } },
         { when: { energy: { operator: "Liino", atLeast: 60 } }, do: { operator: "Liino", cast: "combo" } },
-        { when: { infliction: { element: "electric", atLeast: 2 } }, do: { operator: "Arcane", cast: "battle" }, set: "setup" },
-        { when: { sp: { atLeast: 100 } }, do: { operator: "Perlica", cast: "battle" }, set: "setup" },
+        { when: { infliction: { element: "electric", atLeast: 2 } }, do: { operator: "Arcane", cast: "battle" }, set: "corrosion setup" },
+        { when: { sp: { atLeast: 100 } }, do: { operator: "Perlica", cast: "battle" }, set: "corrosion setup" },
         ...base.rules,
       ],
     });

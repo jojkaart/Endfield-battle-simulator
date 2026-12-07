@@ -24,6 +24,15 @@ Laevatain in slot 1 turns Si's infliction to Heat and gives Laevatain her
 combo cooldown cut. Si's ultimate gives the team Cryo and Heat Amp
 whatever her battle skill does.
 
+**Team order** matters twice: Si's kit reads slot 1 (above; tests/team-order.test.ts
+lists this team among the slot readers), and since round 55 combo icons
+that come up on the same frame fire in team slot order unless the game's
+combo priority setting (the scenario's `comboPriority`) orders them (one
+press of the shared combo key fires the oldest icon up: in-game test
+[126](../in-game-tests.md#test-126)). The example keeps team order: no
+priority of the 24 beats it on the list with rule 5 guarded ("Combo order"
+below).
+
 ## Gear played by the rules (2026-11-16; the example keeps its gear)
 
 `efsim diagnose` and `efsim gear --rules` (docs/design/rules.md "Diagnosis,
@@ -189,7 +198,47 @@ Ardelia:
   (24/48/96: 1.80 / 3.81 / 3.89M). Both teams' numbers are lower bounds,
   Ink Melt's looser.
 
-### Rules: what to play (2026-11-16; re-found 2026-11-22)
+### Combo order (round 57, 2026-12-07)
+
+Round 55 made the simulation's combo key the game's (`combo-queue`
+`queue`: one press fires the oldest icon up). The list of 2026-11-22 lost
+8.99% at full energy and 5.07% from zero by it (61,306 → 55,795; 58,483
+→ 55,517). The cause was its rule 4's sequence, "Si's battle skill, then
+Laevatain's combo": its first press starts whenever Laevatain's combo
+lights up, even while an older icon (Si's, Wulfgard's or Ardelia's)
+holds her combo back, and the rule driver presses nothing else until the
+sequence ends or gives up (6 s), so the older icon's own rule never fired
+and the queue stood still. That rule (5 below) now waits until no other
+combo is lit, and a bare "Laevatain's combo" (rule 6) follows it:
+**+13.12% ± 2.37**
+under the objective across starts (seeds 1–8, 300 s; full energy
++15.33%, from zero +11.25%). Guarding Wulfgard's and Ardelia's sequences
+the same way too (rules 8 and 9 below) keeps only +4.9%.
+
+**The combo priority setting:** no order of the 24 beats team order on
+that list beyond the noise (8 seeds, both starts); the example keeps no
+`comboPriority`, the game's default.
+
+**The guided search from that list** (`efsim rules --guided` under the
+objective across starts; 3 rounds, 6 min) kept, in round 1, Si's battle
+skill before Laevatain's combo only if her button shows Battle skill
+(Artful Intent), together with Laevatain's battle skill in Twilight only
+if her button shows Battle skill, which in Twilight it never does: the
+Twilight press is gone, and the example drops the rule (the same runs on
+all 32 seeds); in round 2, **Si's and Laevatain's ultimates together
+when both are ready** (a new first rule: Si's Cryo and Heat Amp on the
+Twilight attacks). On 32 fresh seeds (1001–1032) against the guarded
+list: **+5.12% ± 0.95** (full energy 64,150 → 66,722, +4.21% ± 1.19;
+from zero 62,634 → 66,406, +6.26% ± 1.40).
+
+| Simulated player, 0.3 s reaction ± 50%, 32 fresh seeds (1001–1032) | Full energy | From zero |
+|---|---|---|
+| Sustained DPS over 300 s (sd over seeds), the list of 2026-11-22 under `free` (round 55's base, eea9c69) | 61,306 | 58,483 |
+| The same list under `queue` (525a2a9) | 55,795 (2,671) | 55,517 (2,890) |
+| Its rule 4 guarded (rules 5 and 6 below) | 64,150 (2,933) | 62,634 (2,821) |
+| The round-57 list (below) | **66,722** (3,295) | **66,406** (3,568) |
+
+### Rules: what to play (2026-11-16; re-found 2026-11-22 and 2026-12-07)
 
 A rotation to learn rather than a timeline (docs/design/rules.md "Rule-based
 rotations"; [examples/ink-melt.rules.json](../../examples/ink-melt.rules.json),
@@ -197,26 +246,31 @@ rotations"; [examples/ink-melt.rules.json](../../examples/ink-melt.rules.json),
 skill, then Laevatain's battle skill**; then at every moment do the first
 of these that applies:
 
-1. When Laevatain's ultimate is ready and the enemy has Corrosion:
+1. When Si's and Laevatain's ultimates are both ready: Si's ultimate,
+   then Laevatain's ultimate (round 57).
+2. When Laevatain's ultimate is ready and the enemy has Corrosion:
    Laevatain's ultimate.
-2. When Wulfgard's ultimate is ready: Wulfgard's ultimate.
-3. When Si's ultimate is ready, the enemy has Combustion and Laevatain
+3. When Wulfgard's ultimate is ready: Wulfgard's ultimate.
+4. When Si's ultimate is ready, the enemy has Combustion and Laevatain
    is in Twilight: Si's ultimate.
-4. When Laevatain's combo lights up: Si's battle skill, then Laevatain's
-   combo.
-5. When Si's combo lights up: Si's combo.
-6. When Wulfgard's combo lights up: Ardelia's battle skill, then
+5. When Laevatain's combo lights up and no other combo is lit: Si's
+   battle skill, but only if her button shows Battle skill (Artful
+   Intent), then Laevatain's combo (round 57).
+6. When Laevatain's combo lights up: Laevatain's combo (round 57).
+7. When Si's combo lights up: Si's combo.
+8. When Wulfgard's combo lights up: Ardelia's battle skill, then
    Wulfgard's combo.
-7. When Ardelia's combo lights up: Si's battle skill, then Ardelia's
+9. When Ardelia's combo lights up: Si's battle skill, then Ardelia's
    combo.
-8. When Laevatain is in Twilight: Laevatain's battle skill.
-9. When the SP bar is at 150 (one and a half battle skills): Laevatain's
-   battle skill.
+10. When the SP bar is at 150 (one and a half battle skills): Laevatain's
+    battle skill.
 
-Otherwise Laevatain's basic attacks. Ardelia's ultimate isn't cast.
-Learnability: 2 opener presses, 9 rules (12 presses), cue cost 33,
-complexity 47; the hardest cues are the three "ultimate ready" ones
-(rank 4).
+Otherwise Laevatain's basic attacks. Ardelia's ultimate isn't cast; nor
+is Laevatain's battle skill in Twilight below 150 SP (round 57).
+Learnability: 2 opener presses, 10 rules (14 presses), cue cost 44,
+complexity 60 (before round 57: 9 rules, 12 presses, complexity 47); the
+hardest cues are the "ultimate ready" ones (rank 4). At seed 1001
+Laevatain deals 64.7% of the damage, Si 23.6%.
 
 **What the search changed and decided (2026-11-22; `efsim rules
 --guided` under the objective across starts, docs/design/rules.md "The
