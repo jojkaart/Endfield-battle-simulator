@@ -1,7 +1,7 @@
 // Timeline engine invariants on real data (Laevatain's kit).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { activeAt, advance, apply, breakHold, buffEndedEvent, buffEndedEvents, buffModifiers, causeMatches, eventMatches, kitBuffModifiers, parseReactionEvent, evalContext, evaluate, test, withBuff, computeStats, createContext, earliestStart, EngineError, init, replayCast, simulate, simulateRuns, startsNow, enemyActionsOf, enemyHpAt, nextRandom, skillValue, SP, type Build, type EquipmentKit, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type Modifier, type OperatorKit, type Predicate, type RotationAction, type TimelineScenario, type TimelineState, wornEquipment } from "@efsim/engine";
+import { activeAt, advance, apply, breakHold, buffEndedEvent, buffEndedEvents, buffModifiers, causeMatches, eventMatches, kitBuffModifiers, parseReactionEvent, evalContext, evaluate, test, withBuff, computeStats, createContext, earliestStart, EngineError, init, landedTotal, replayCast, simulate, simulateRuns, startsNow, totalAt, enemyActionsOf, enemyHpAt, nextRandom, skillValue, SP, type Build, type EquipmentKit, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type Modifier, type OperatorKit, type Predicate, type RotationAction, type TimelineScenario, type TimelineState, wornEquipment } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 
 const data = loadGameData();
@@ -28,6 +28,12 @@ describe("timeline", () => {
     const sum = result.hits.reduce((s, h) => s + h.exact, 0);
     expect(result.total).toBeCloseTo(sum, 6);
     expect(result.perOperator[op]).toBeCloseTo(sum, 6);
+    // Round 58 (the round-56-cli-paperwork report point 1): the engine's own total of landings, for a search's score.
+    expect(landedTotal(result.hits)).toBe(result.total);
+    const ctx = createContext(data, scenario(rotation));
+    let st = init(ctx);
+    for (const a of rotation) st = apply(ctx, st, a);
+    expect(totalAt(ctx, st, scenario(rotation).durationFrames)).toBe(result.total);
   });
 
   it("each hit lands at its cast's frame plus its kit frame, with the same damage as a single-hit calculation", () => {
