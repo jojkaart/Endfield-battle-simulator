@@ -120,8 +120,25 @@ while the files were only split when one timed out.
   shared work (round 57 counted every logBuffReplay call by fixture, readings and test file), then the biggest shared
   cost first. CLAUDE.md's per-file limits (a file over ~40 s split, a test of tens of seconds to tests/slow/) keep the
   workers balanced but cut nothing: a split file replays its fixture once per half.
-- **Round 57, the first review** (base 525a2a9, both suites run alone under the lock at load 6–13):
-  ROUND57_NUMBERS
+- **Round 57, the first review** (base 525a2a9; each suite run alone under the lock, the before and after paired by
+  `npm run bench` at the same load):
+  - *Where the time went.* The default suite (322 files, 3 workers) spent 3960 file-seconds at load 6–13: tests
+    3400, collect 550 (search-loop.test.ts's searchLoop at its top level alone 174), setup 6 (the shared GameData
+    loads once a worker). 441 logBuffReplay calls took 3036 of them: the replay was over half of the suite, and 917 s
+    of it repeated a replay of the same fixture and readings made earlier in the same worker (408 s in the same file:
+    a test's helper called twice, checkLog after logBuffReplay, a view after another; 1503 s across the run). The
+    slowest files: search-loop 178 s, buffreplay-typhoeus 149, logcasts 125, buffreplay 124, check-crits 119 (its two
+    d572 tests ~50 s each, one timed out), target-statuses 105, views 92, kit-liino-log 82. The logs suite (15 files):
+    the four pending shards 1878 of its 3941 file-seconds (every pending and hold-out log checked once, nothing
+    repeated), log-cases 583 (c77c 169 s, d572 140 s), payoffs-chains' top-level search 263, the two search-loop CLI
+    tests 380.
+  - *Cut.* The replay memo above (packages/logs replaymemo.ts), on in both suites, and the logs suite sharing a
+    worker's modules as the default suite does; check-crits' d572 cases moved to tests/slow/. The default suite: wall
+    1142 → 784 s, CPU 3624 → 2505 s (×0.69 both, load 3.8). The logs suite: LOGS_AB. A worker's memory: heap p50 0.85,
+    p90 1.4 GB (16 replays or placements kept, every development fixture read).
+  - *Left:* search-loop.test.ts (one searchLoop of ~170 s at its top level; round 57's agent C worked on the
+    planning's speed) and the logs suite's two search CLI tests; the pending shards are one check per log (measure's
+    work, its answer cache not trusted by a test).
 
 ## Measuring a change
 
