@@ -42,24 +42,9 @@ Check this file in seconds, before a premerge: `npm run lint:changed` runs the f
 changed (scripts/lint-changed.ts REGISTRY_CHECKS: tests/engine-assumptions.test.ts and `efsim assumptions`' view in
 tests/kit-view.test.ts), or `npx vitest run tests/engine-assumptions.test.ts tests/kit-view.test.ts`.
 
-**Kit assumptions** (a kit file's `assumptions` entry: one operator's open reading, `--assume` like the engine's)
-keep their question and each reading's evidence in the kit file itself, the reading's text carrying its measures,
-logs and dates (`efsim assumptions <id>` prints them); their headings never go below, where every `## <id>` must name
-an engine assumption (round 54, the round-53-combo-windows report point 4: typhoeus-combo-kept's evidence went under
-combo-window-cooldown, the engine reading it narrows). Their index, which tests/engine-assumptions.test.ts holds to the
-kits (a new kit assumption adds its line here): the id, its kit file (packages/data/kits/operators/), the test that
-reads it, and the engine reading it narrows, if any.
-
-- `laevatain-twilight-clock`: chr_0016_laevat.json; tests/rules-cli.test.ts.
-- `tangtang-stare-freeze`: chr_0027_tangtang.json; tests/kit-tangtang.test.ts, tests/action-readings.test.ts.
-- `vesperwings-target-loss`: chr_0033_camille.json; tests/buffreplay-camille.test.ts.
-- `vesperwings-move-cast`: chr_0033_camille.json; tests/vesperwings-move.test.ts.
-- `typhoeus-sign-cooldown`: chr_0034_typhoea.json; tests/buffreplay-typhoeus.test.ts.
-- `typhoeus-combo-kept`: chr_0034_typhoea.json; tests/buffreplay-typhoeus.test.ts; narrows combo-window-cooldown
-  (its measures under that heading's readings, below).
-- `si-haste-every-end`: chr_0036_jsspsi.json; tests/rules-cli.test.ts.
-- `kay-pickups`: chr_0040_sweetpie.json; tests/kit-kay.test.ts.
-- `kay-combo-path`: chr_0040_sweetpie.json; tests/kit-kay.test.ts.
+Kit assumptions (a kit file's `assumptions` entry) keep their evidence in the kit file and their index in the
+[last section](#kit-assumptions), after the engine's: a `## <id>` heading always names an engine assumption, and the
+form's entries end at that level-1 heading (round 56, the round-54-tools report point 1).
 
 ## control-immunity
 
@@ -1031,3 +1016,25 @@ logs (9c6e 12/24, 4bfe 11/24, 0b4a 9/18); not marked.
 - `close`: the best logs' share, 42 of 46, 0.91 (4bfc 15/16, 4d60 16/18, 7910 5/5, and Typhoeus's 7b4e 6/7: close
   play reaches it behind a far operator too).
 - `full`: every beat and the finale land, the engine until 2026-11-28.
+
+# Kit assumptions
+
+A kit assumption (a kit file's `assumptions` entry: one operator's open reading, `--assume` like the engine's) keeps
+its question and each reading's evidence in the kit file itself, the reading's text carrying its measures, logs and
+dates (`efsim assumptions <id>` prints them); its heading never goes among the engine's above, where every `## <id>`
+must name an engine assumption (round 54, the round-53-combo-windows report point 4: typhoeus-combo-kept's evidence
+went under combo-window-cooldown, the engine reading it narrows). assumptionNotes reads nothing from this level-1
+heading on. The index, which tests/engine-assumptions.test.ts holds to the kits (a new kit assumption adds its line
+here): the id, its kit file (packages/data/kits/operators/), the test that reads it, and the engine reading it
+narrows, if any.
+
+- `laevatain-twilight-clock`: chr_0016_laevat.json; tests/rules-cli.test.ts.
+- `tangtang-stare-freeze`: chr_0027_tangtang.json; tests/kit-tangtang.test.ts, tests/action-readings.test.ts.
+- `vesperwings-target-loss`: chr_0033_camille.json; tests/buffreplay-camille.test.ts.
+- `vesperwings-move-cast`: chr_0033_camille.json; tests/vesperwings-move.test.ts.
+- `typhoeus-sign-cooldown`: chr_0034_typhoea.json; tests/buffreplay-typhoeus.test.ts.
+- `typhoeus-combo-kept`: chr_0034_typhoea.json; tests/buffreplay-typhoeus.test.ts; narrows combo-window-cooldown
+  (its measures under that heading's readings, above).
+- `si-haste-every-end`: chr_0036_jsspsi.json; tests/rules-cli.test.ts.
+- `kay-pickups`: chr_0040_sweetpie.json; tests/kit-kay.test.ts.
+- `kay-combo-path`: chr_0040_sweetpie.json; tests/kit-kay.test.ts.

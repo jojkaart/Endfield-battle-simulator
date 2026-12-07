@@ -86,3 +86,19 @@ Task: round 55's agent C. The job was to profile `efsim rules` on the two team r
 - **The reference stepping:** `stepping: "frames"` in playRules made every behaviour-preserving step checkable. The stepping test caught the press-on-the-read-state change at once.
 - **bench and at-commit:** `npm run bench` with an at-commit copy gave CPU numbers that could be quoted (×2.6, ×1.5, ×2.4) without guessing at load.
 - **Reuse of passed suites:** premerge's reuse of a suite passed at the same tree saved the third run.
+
+## Outcome (round 56)
+
+- 1 (Premerge killed twice by the 2 h limit): done (7126f60, 5ce0c90): premerge's one ticket and budget; the heavy files
+  split (agent A).
+- 2 (No profiling tool: a CPU profile read by hand): done (e2f89dd): scripts/profile.ts prints a command's CPU profile
+  as self and inclusive time per function (agent A).
+- 3 (An at-commit `--patch` copy blocks smoke): done (4a0f936): a patched copy gets its own directory,
+  scratch/at/<hash>-p<patches' hash> (agent A).
+- 4 (The profile's next cost sat in a file no brief listed): done (d2b89a7): `lead-files --profile` gives a speed
+  lead's files from its profile (agent A).
+- 5 (`gear` options read names and `none` differently from the other commands): done (095f678): `--keep` reads names
+  through operatorId; `--also none` and a missing file refused with the usage; `--also` without `--rules` refused
+  (agent C).
+- 6 (Smoke failed on a timeout under load): done (dc334fd): smoke takes one ticket and re-runs a timed-out file
+  (agent A).

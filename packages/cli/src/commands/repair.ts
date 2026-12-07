@@ -9,6 +9,10 @@
 // each step's start at that commit's code (scripts/probes/timing/step-starts.ts through scripts/at-commit.ts --run) is
 // tried first, one step at a time, earliest first, on each step whose start moved (or that fails here); the first that
 // plays is the repair, else the usual one. `--assume` (point 2) runs it under another reading.
+//
+// Round 56 (the round-55-combo-order report point 1: an order rule, combo-queue `queue`, needs a step pressed before
+// another, which later starts and drops can't do): `--reorder` searches reorders first (gear.ts reorderRotation) and
+// keeps them where they beat the usual repair; `--priority` tries every combo priority order of the team.
 
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -18,8 +22,8 @@ import { EngineError, FPS, apply, createContext, init, simulate, type GameData, 
 import { parseAssume, underAssume } from "../assume.ts";
 import { command } from "../command.ts";
 import { num } from "../format.ts";
-import { repairRotation, type RepairedRotation } from "../gear.ts";
-import { applyEdits, parseSpans, prop } from "../jsonEdit.ts";
+import { reorderRotation, repairRotation, type RepairedRotation, type ReorderMove } from "../gear.ts";
+import { addPropertyEdit, applyEdits, parseSpans, prop } from "../jsonEdit.ts";
 import { readScenario } from "../simulate.ts";
 
 const sec = (frames: number) => +(frames / FPS).toFixed(4);
@@ -102,16 +106,66 @@ export function withRotation(text: string, scenario: TimelineScenario, fixed: Re
   return applyEdits(text, [{ start: node.span.start, end: node.span.end, text: `[\n${body}\n${closing}]` }]);
 }
 
-/** repairScenario's options: the file to write, the readings to run under, the other code's starts (startsAt) and its name. */
+/** repairScenario's options: the file to write, the readings to run under, the other code's starts (startsAt) and its name, the reorders' search (reorderRotation). */
 export interface RepairOptions {
   readonly out?: string;
   readonly assume?: Readonly<Record<string, string>>;
   readonly against?: { readonly ref: string; readonly starts: readonly (number | null)[] };
+  readonly reorder?: { readonly depth?: number; readonly repairs?: number };
+}
+
+/** A reorder's line: what moved where (step numbers the file's, from 1). */
+function reorderLine(r: ReorderMove, step: (i: number) => string): string {
+  const untimed = r.untimed ? `, untimed${r.at !== undefined ? `: at ${sec(r.at)} s` : ""}` : "";
+  const other = r.other as number;
+  if (r.kind === "later") return `  later   ${step(r.index)} → after ${step(other)}`;
+  if (r.kind === "before") return `  before  ${step(other)} → before ${step(r.index)}${untimed}`;
+  if (r.kind === "earlier") return `  earlier ${step(r.index)} → before ${step(other)}${untimed}`;
+  return `  dropped ${step(r.index)}: the best move there`;
+}
+
+/**
+ * `efsim repair --priority`: the scenario under every combo priority order of its team (scenario.comboPriority; at most
+ * 24), each order's total or the first step it can't start, best first; with `out`, the best order that plays written as
+ * the file's comboPriority where it beats the file's own (round 55: si-laevatain-liino-gilberta needed one, found by a
+ * scratch script over all six orders; the round-55-combo-order report point 1).
+ */
+export function priorityView(data: GameData, file: string, opts: { readonly out?: string; readonly assume?: Readonly<Record<string, string>> } = {}): string {
+  const scenario = underAssume(readScenario(file), opts.assume ?? {});
+  const name = (op: string) => data.operators[op]?.name ?? op;
+  const ops = scenario.team.map((b) => b.operator);
+  const perms = (xs: readonly string[]): string[][] => (xs.length <= 1 ? [[...xs]] : xs.flatMap((x, i) => perms([...xs.slice(0, i), ...xs.slice(i + 1)]).map((p) => [x, ...p])));
+  const totalOf = (s: TimelineScenario): number | string => {
+    const r = stepStarts(data, s);
+    if (r.error === undefined) return simulate(data, s).total;
+    const i = r.starts.findIndex((x) => x === null);
+    const a = s.rotation[i] as TimelineScenario["rotation"][number];
+    return `doesn't play from step ${i + 1} (${name(a.operator)} ${a.skill}${a.at !== undefined ? ` at ${sec(a.at)} s` : ""})`;
+  };
+  const own = totalOf(scenario);
+  const rows = perms(ops).map((order) => ({ order, total: totalOf({ ...scenario, comboPriority: order }) }));
+  rows.sort((a, b) => (typeof b.total === "number" ? b.total : -Infinity) - (typeof a.total === "number" ? a.total : -Infinity));
+  const said = (t: number | string) => (typeof t === "number" ? num(Math.round(t), 0) : t);
+  const lines = [
+    `${file}: ${scenario.comboPriority ? `its combo priority ${scenario.comboPriority.map(name).join(" > ")}` : "no combo priority (team order)"}: ${said(own)}. Each order of its team (a tie between icons up on one frame fires the earlier first):`,
+    ...rows.map((r) => `  ${r.order.map(name).join(" > ")}: ${said(r.total)}`),
+  ];
+  const best = rows[0];
+  if (opts.out && best && typeof best.total === "number" && (typeof own !== "number" || best.total > own)) {
+    const text = readFileSync(file, "utf8");
+    const root = parseSpans(text);
+    const value = JSON.stringify(best.order);
+    const node = prop(root, "comboPriority");
+    writeFileSync(opts.out, applyEdits(text, [node ? { start: node.span.start, end: node.span.end, text: value } : addPropertyEdit(text, root, "team", "comboPriority", value)]));
+    const check = simulate(data, underAssume(readScenario(opts.out), opts.assume ?? {})).total;
+    lines.push(`Wrote ${opts.out} with comboPriority ${value}; it plays: total ${num(Math.round(check), 0)}. Then \`npm run snapshots:update\` for the examples' snapshot.`);
+  } else if (opts.out) lines.push(`Nothing written: no order plays better than the file's own.`);
+  return lines.join("\n");
 }
 
 /** `efsim repair`: what the repair moved and dropped, the totals, and (with `out`) the file written. */
 export function repairScenario(data: GameData, file: string, opts: RepairOptions | string = {}): string {
-  const { out, assume = {}, against } = typeof opts === "string" ? { out: opts } : opts;
+  const { out, assume = {}, against, reorder } = typeof opts === "string" ? ({ out: opts } as RepairOptions) : opts;
   const scenario = underAssume(readScenario(file), assume);
   const name = (op: string) => data.operators[op]?.name ?? op;
   let before: number | null;
@@ -124,12 +178,29 @@ export function repairScenario(data: GameData, file: string, opts: RepairOptions
   const step = (i: number, s: TimelineScenario["rotation"][number]) => `step ${i + 1} (${name(s.operator)} ${s.skill}${s.at !== undefined ? ` at ${sec(s.at)} s` : ""})`;
   const one = before === null && against ? againstRepair(data, scenario, against.starts) : null;
   const usual = (): RepairedRotation => repairRotation(data, scenario, { variants: true });
+  // --reorder: the reorders' search (reorderRotation), kept where it beats the usual repair.
+  const reordered = !one && before === null && reorder ? reorderRotation(data, scenario, reorder) : undefined;
+  const plain = reordered ? usual() : undefined;
+  const plainTotal = plain ? simulate(data, { ...scenario, rotation: plain.rotation }).total : undefined;
+  const reorderTotal = reordered ? simulate(data, { ...scenario, rotation: reordered.rotation }).total : undefined;
+  const win = reordered && reorderTotal !== undefined && plainTotal !== undefined && reorderTotal > plainTotal ? reordered : undefined;
   const fixed: RepairedRotation = one
     ? { rotation: one.rotation, moved: [{ index: one.index, step: scenario.rotation[one.index] as TimelineScenario["rotation"][number], to: one.to, played: one.rotation[one.index] as TimelineScenario["rotation"][number] }], dropped: [], over: false }
-    : usual();
-  if (!fixed.moved.length && !fixed.dropped.length) return `${file}: plays as it is${before !== null ? ` (total ${num(Math.round(before), 0)})` : ""}; nothing to repair.`;
+    : win
+      ? win
+      : (plain ?? usual());
+  if (!fixed.moved.length && !fixed.dropped.length && !win) return `${file}: plays as it is${before !== null ? ` (total ${num(Math.round(before), 0)})` : ""}; nothing to repair.`;
   const after = simulate(data, { ...scenario, rotation: fixed.rotation }).total;
-  const lines = one
+  const fromReorder = new Set(win ? win.reorders.filter((r) => r.kind === "drop").map((r) => r.index) : []);
+  const stepAt = (i: number) => step(i, scenario.rotation[i] as TimelineScenario["rotation"][number]);
+  const lines = win
+    ? [
+        `${file}: doesn't play (an EngineError); reordered: ${win.reorders.length} reorder(s), then ${fixed.moved.length} step(s) moved, ${fixed.dropped.length - fromReorder.size} dropped; total ${num(Math.round(after), 0)} (the usual repair ${num(Math.round(plainTotal ?? 0), 0)}).`,
+        ...win.reorders.map((r) => reorderLine(r, stepAt)),
+        ...fixed.moved.map((m) => `  moved   ${step(m.index, m.step)} → ${m.as ? `as ${m.as} ` : ""}at ${sec(m.to)} s`),
+        ...fixed.dropped.filter((d) => !fromReorder.has(d.index)).map((d) => `  dropped ${step(d.index, d.step)}: no later start within 15 s works`),
+      ]
+    : one
     ? [
         `${file}: doesn't play (an EngineError); repaired against ${against?.ref}: one step set to its start there; total ${num(Math.round(after), 0)}.`,
         `  set     ${step(one.index, scenario.rotation[one.index] as TimelineScenario["rotation"][number])} → at ${sec(one.to)} s (here it ${one.from === null ? "can't start" : `started at ${sec(one.from)} s`})`,
@@ -137,6 +208,7 @@ export function repairScenario(data: GameData, file: string, opts: RepairOptions
     : [
         `${file}: ${before === null ? "doesn't play (an EngineError)" : `plays (total ${num(Math.round(before), 0)}) but some steps don't start where they stand`}; repaired: ${fixed.moved.length} step(s) moved, ${fixed.dropped.length} dropped; total ${num(Math.round(after), 0)}.`,
         ...(against && before === null ? [`  (no single step set to its start at ${against.ref} plays: the usual repair)`] : []),
+        ...(reordered && reorderTotal !== undefined ? [`  (the reorders' best, ${num(Math.round(reorderTotal), 0)}, doesn't beat the usual repair)`] : []),
         ...fixed.moved.map((m) => `  moved   ${step(m.index, m.step)} → ${m.as ? `as ${m.as} ` : ""}at ${sec(m.to)} s`),
         ...fixed.dropped.map((d) => `  dropped ${step(d.index, d.step)}: no later start within 15 s works`),
       ];
@@ -159,16 +231,50 @@ export default command({
                                           its start there, one at a time, earliest first; the first that plays is the
                                           repair (<ref>'s code: scripts/at-commit.ts, a tree under scratch/at/)
                 [--assume <id>=<reading>] Under another reading of an open assumption (repeatable; at <ref> too)
+                [--reorder]               An order rule's repair (a combo behind an older icon): at the first step
+                                          that can't start, each reorder within the depth (the step later by 1..K
+                                          places, a later step before it, it before an earlier step, timed and
+                                          untimed, or dropped) scored by its total (with the usual repair after
+                                          it); the best taken, then the next failing step; kept where it beats the
+                                          usual repair (gear.ts reorderRotation; seconds, minutes on a long rotation)
+                [--reorder-depth <K>]     How many steps either side a reorder reaches (default 10)
+                [--reorder-repairs <n>]   Repair only the n moves that play furthest per step (default all; faster)
+  efsim repair <scenario.json> --priority Every combo priority order of the team (comboPriority, at most 24): each
+                                          order's total or the step it can't start, best first; with --write, the
+                                          best order that plays, where it beats the file's own, as comboPriority
 `,
-  options: { write: { type: "boolean", default: false }, out: { type: "string" }, against: { type: "string" }, assume: { type: "string", multiple: true, default: [] } },
+  options: {
+    write: { type: "boolean", default: false },
+    out: { type: "string" },
+    against: { type: "string" },
+    assume: { type: "string", multiple: true, default: [] },
+    reorder: { type: "boolean", default: false },
+    "reorder-depth": { type: "string" },
+    "reorder-repairs": { type: "string" },
+    priority: { type: "boolean", default: false },
+  },
   run: (ctx) => {
     ctx.need(1);
     const file = ctx.args[0] as string;
     const out = (ctx.values.out as string | undefined) ?? (ctx.values.write ? file : undefined);
     const assumeArgs = ctx.values.assume as string[];
     const assume = parseAssume(ctx.data(), assumeArgs);
+    const count = (name: "reorder-depth" | "reorder-repairs"): number | undefined => {
+      const v = ctx.values[name];
+      if (v === undefined) return undefined;
+      if (!/^[1-9]\d*$/.test(v)) throw new Error(`--${name} takes a whole number ≥ 1, not ${v}`);
+      return Number(v);
+    };
+    const depth = count("reorder-depth");
+    const repairs = count("reorder-repairs");
+    if ((depth !== undefined || repairs !== undefined) && !ctx.values.reorder) throw new Error("--reorder-depth and --reorder-repairs go with --reorder");
+    if (ctx.values.priority) {
+      if (ctx.values.reorder || ctx.values.against !== undefined) throw new Error("--priority goes alone (with --write, --out, --assume)");
+      return priorityView(ctx.data(), file, { ...(out !== undefined ? { out } : {}), assume });
+    }
     const ref = ctx.values.against as string | undefined;
     const against = ref === undefined ? undefined : { ref, starts: startsAt(ref, file, assumeArgs) };
-    return repairScenario(ctx.data(), file, { ...(out !== undefined ? { out } : {}), assume, ...(against ? { against } : {}) });
+    const reorder = ctx.values.reorder ? { ...(depth !== undefined ? { depth } : {}), ...(repairs !== undefined ? { repairs } : {}) } : undefined;
+    return repairScenario(ctx.data(), file, { ...(out !== undefined ? { out } : {}), assume, ...(against ? { against } : {}), ...(reorder ? { reorder } : {}) });
   },
 });

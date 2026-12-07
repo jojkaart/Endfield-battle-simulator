@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { compare, type Snapshots } from "../scripts/accuracy.ts";
 import { errorText, folderRecords, holdsMovedLines, plainRecordSlot, slotAnswersOf, slotField, staleLines, summaryIndex, variantWorkLine } from "../scripts/measure.ts";
 import type { EntryAnswer } from "../scripts/measure-worker.ts";
-import { defaultReference, exportedNames, extraJobsOf, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, leftOutLines, whiffLines, gatesLines, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, offsetLines, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
+import { defaultReference, exportedNames, extraJobsOf, rerolledLines, hitChanges, measureLabel, partChanges, movedCount, smallMeasure, variantUndoNote, holdChanges, importLinks, interactLines, kindLines, leftOutLines, whiffLines, gatesLines, shutPressesOf, shutPressKey, shutPressLines, SHUT_PRESSES_LISTED, measureOptions, mixedPerHit, modifierChange, movedCasts, negativeControl, offsetLines, overlay, patchProblem, pinChange, plainReuse, readingsProblem, referenceNote, selectLogs, sharesLines, splitGroups, splitLines } from "../scripts/measure.ts";
 import { headerUsage, wantsHelp } from "../scripts/usage.ts";
 
 const keys = ["zmdlogs-aaaa11112222.json", "pending/zmdlogs-bbbb11112222.json", "pending/zmdlogs-bbbc11112222.json", "holdout/zmdlogs-cccc11112222.json"];
@@ -179,6 +179,35 @@ describe("measure's totals by where the error lives", () => {
     expect(lines[2]).toBe("  holdout (2 fight(s)): lock basic 4/20 → 2/20, combo 0/4 → 0/4; cooldown 2/8 → 2/8; combo window shut 2/4 → 1/4");
     expect(lines.join("\n")).not.toMatch(/cccc|cccd/);
     expect(gatesLines(new Map([["pending/zmdlogs-bbbb11112222.json", { error: 0, matched: 0, replayOnly: 0, logOnly: 0 }]]), split)).toEqual([]);
+  });
+
+  // Round 56 (the round-55-typhoeus-team report point 6): which development presses a change turned shut or open, from
+  // the answers' kept gates records; a hold-out never named.
+  it("names the development combo presses whose window turned, at most SHUT_PRESSES_LISTED, then a count", () => {
+    const split = { development: new Set(["zmdlogs-bbbb11112222"]), holdout: new Set(["zmdlogs-cccc11112222"]) };
+    const rows = [
+      { kind: "combo", operator: "chr_0034_typhoea", frame: 784, window: false },
+      { kind: "combo", operator: "chr_0034_typhoea", frame: 1604, window: true },
+      { kind: "battle", operator: "chr_0034_typhoea", frame: 30 },
+    ];
+    expect(shutPressesOf({ gates: rows })).toEqual([shutPressKey("chr_0034_typhoea", 784)]);
+    expect(shutPressesOf(undefined)).toBeUndefined();
+    const D = "pending/zmdlogs-bbbb11112222.json";
+    const H = "holdout/zmdlogs-cccc11112222.json";
+    const after = new Map([[D, ["chr_0034_typhoea@784", "chr_0034_typhoea@1604"]], [H, ["chr_0034_typhoea@90"]]]);
+    const before = new Map([[D, ["chr_0034_typhoea@1604", "chr_0034_typhoea@2000"]], [H, []]]);
+    const names = new Map([["chr_0034_typhoea", "Typhoeus"]]);
+    expect(shutPressLines(after, before, split, names, "the plain tree")).toEqual([
+      "  development combo presses whose window turned (the plain tree → measured, from the logs' kept gates records): 1 shut, 1 open:",
+      "    bbbb 26.13 s Typhoeus: open → shut",
+      "    bbbb 66.67 s Typhoeus: shut → open",
+    ]);
+    expect(shutPressLines(after, undefined, split)).toEqual([]);
+    expect(shutPressLines(before, before, split)).toEqual([]);
+    const many = new Map([[D, Array.from({ length: SHUT_PRESSES_LISTED + 3 }, (_, i) => `chr_0034_typhoea@${i * 30}`)]]);
+    const lines = shutPressLines(many, new Map([[D, []]]), split, names);
+    expect(lines[0]).toMatch(/: 23 shut, 0 open; the first 20:$/);
+    expect(lines.at(-1)).toBe("    … 3 more");
   });
 
   // Round 40 (the backlog-after-round-36 point 3): the whiff verdicts' shares, the hold-outs as means and counts only.

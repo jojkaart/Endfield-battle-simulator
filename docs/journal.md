@@ -4,9 +4,53 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 318 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 319 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-07: Round 56 agent C: CLI tools and the paperwork
+
+Goal: friction round 56, agent C's ten points (base ab276f8): the CLI tools, measure's shut-press list, a kit-test
+helper, docs and test messages; then the round's paperwork after A's and B's merges. No number was to move.
+
+Done, a commit each (the round summary, docs/friction-done/2026-12-06-round-56.md, lists the hashes):
+
+- `efsim repair --reorder` (packages/cli/src/gear.ts reorderRotation). At the first failing step it tries a drop, a
+  later start, a later step before it, and the step before an earlier one. Each try is scored from a shared prefix
+  state, and the best is taken while it beats the total. ink-melt-zero gives 2,767,571, against plain repair's
+  1,869,469 and the hand repair's 2,766,448; antal-focus 722,808 against 618,160. `repair --priority [--write]`
+  plays every comboPriority order.
+- team-ab's teams are every examples/ team with a rules file (four), and a `--team` that leaves out a changed kit's
+  team says so.
+- tests/helpers/rotation.ts playRotation names the step that can't start and the readings it plays under. Five kit
+  tests use it.
+- tried.ts: the help says `--commits HEAD..<x>`; `new --kit-edit`. kit-edit.ts takes `[*]` and `[?f=v]` paths.
+- gear `--keep` takes names; `--also none` works and a missing file is refused.
+- measure lists the development combo presses whose window turned. It reads the kept gates records; the key is
+  measure.ts's own, so gatesview.ts was untouched. Under the round-55 Typhoeus diff: 00ae 75.23 and 94.23 s, fc63
+  99.03 s turned shut.
+- docs/design/assumptions.md ends with `# Kit assumptions`, where assumptionNotes now stops.
+- fixture-data's scan accepts a hand-off to a function that starts with fixtureData, and its message names the
+  accepted forms.
+- A friction README line. `assumptions --readers` marks a simulation-only reading (B's carry).
+
+Decisions:
+
+- The reorder tries no variants by default and has no cap on repairs. Variants gave worse totals, and a cap of 8 lost
+  ink-melt's best move. Typhoeus took 230 s before the shared context and prefix states; it is still the slowest.
+
+Paperwork: six reports and round 54's backlog are in docs/friction-done/ with their outcomes. The new backlog is
+docs/friction/2026-12-06-backlog-after-round-56.md: points 1–2 carried whole, point 3 is smoke's part of the
+round-55-typhoeus-team point 3, and the accuracy list gains the first-target landing phases. The roadmap's friction
+line is updated. The three round-56 reports stay open for the next round.
+
+Final checks after main's merge (b7f2a71, A's and B's branches): snapshots:update said every group unchanged and "No
+log's verdicts moved", and left the snapshots and docs/accuracy.md byte-identical; premerge passed ("ready to merge
+into main").
+
+Problems: landing-value-readers flagged the reorder's `.exact` sum two commits late. I had run only repair.test.ts
+for that commit; lint:changed would have caught it. The context ran out once before the paperwork. Both are in
+docs/friction/2026-12-06-round-56-cli-paperwork.md.
 
 ## 2026-12-06: Round 56 agent B: engine records and views
 
@@ -381,44 +425,3 @@ change is kept.
   (a scratch edit, reverted).
 - `measure --variant-patch` over every log failed twice at its end (EISDIR, friction point 2), so the variant was
   measured with `--patch` instead.
-
-## 2026-12-06: Round 53: combo windows, Liino's own bomb and Typhoeus's kept Signs
-
-Goal (round 53, base 2c04861, beside the Laevatain and stage agents): Typhoeus's seven shut presses, and Liino's
-and Perlica's unused windows (open-problems "Time gates" items 5 and 6).
-
-Done:
-- **The probes.** scripts/probes/timing/kept-triggers.ts counted the window a shut press opens (replayCast's forced
-  window: no source, no trigger) as a fresh trigger; corrected, Typhoeus has 7 presses after a kept Sign with no
-  fresh one (a median 1.27 s past her cooldown's end) against 5, every other operator 4 against 36: round 49's
-  ruling against `ready` stands for the others. unused-windows.ts names a stretch that ran out inside the cooldown.
-- **Liino (b8b1162).** Her own Cosmovoice bomb opened 24 window stretches and none was used (d774's one Cosmovoice
-  combo came after Perlica's 17.03 s reaction refreshed it); her trial buff's TriggerComboSkillAction is an aura with
-  excludeOwner. combo_on_reaction is `by: teammate`. Her windows 172 → 159 stretches (251 → 219 openings), used 100
-  and shut 5 unchanged; no verdict moved. The rest of her unused windows (65 pressable before the fix) and Perlica's
-  30 come from events the game fires, other fights pressing off each kind: noise, no kit change.
-- **Typhoeus.** No Sign source in the data or the log before the seven. Her openCombo is the only one gated on a
-  stack threshold, her combo_trigger_combo the only combo-trigger buff without a TriggerComboSkillAction. Made a
-  kit assumption typhoeus-combo-kept (default `trigger`; `ready`: a Sign at 8 inside her cooldown opens the window
-  at its end), through a new openCombo field `onCooldown` (events.ts, actions.ts, the kit schema) and the
-  TriggerAction reading on each of her four window triggers, one node per commit. In-game test 127 asks the owner
-  (first in the queue).
-
-Measured (every log, against 2c04861): the plain tree unchanged (no verdict, total or bias moved; Time gates as the
-base: development shut 20 of 1202, hold-outs 10 of 566). Under typhoeus-combo-kept `ready`: development 20 → 13,
-hold-outs 10 → 9, no verdict moved; her own shut presses 10 → 3 (`zmdlogs gates --operator Typhoeus`). The engine
-reading combo-window-cooldown `ready` for every operator, again: 20 → 11, 10 → 6, one hold-out worse by its totals.
-team-ab --base 2c04861: unchanged (Typhoeus's team first, then Estella's: same fights, the 32-seed runs skipped).
-team-ab --variant typhoeus-combo-kept=ready: Typhoeus's team's sustained DPS −0.68% full (59,154 → 58,752), −1.88%
-from zero (59,188 → 58,074), the 60 s timelines the same; Estella's team unchanged. Smoke found two examples whose
-Liino combo her own bomb had opened: liino-laevatain lost it (`efsim repair`, 583,299 → 559,366: Laevatain makes no
-reaction), si-laevatain-liino-gilberta its 6.33 s combo, the steps after it freed of the search's times (2,669,289 →
-2,658,064); kit-camille's Golden Age test reads the Typhoeus team's example instead.
-
-Decisions: the default stays `trigger` (the brief: never `ready` for her alone without the data's reason; the data
-has none, the logs fit it): test 127 decides. 9c6e 26.13 s stays: Ardelia's three presses in that fight are shut
-too (the several-targets assignment).
-
-Problems: a measure with both `--variant` and `--variant-patch` failed at its end (`EISDIR: illegal operation on a
-directory, read`) after printing the first variant; the second variant's summary was lost (the kit reading's measure
-replaced it). The test lock queue (four tickets of this worktree behind others) cost about an hour of waiting.

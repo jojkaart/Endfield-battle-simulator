@@ -142,6 +142,9 @@ Task: one or two sentences on what the agent was asked to do, and its branch.
 - **Suggestion:** the change, specific enough to implement (where, what). One
   resting on a claim about the game data ("these parts carry flag X") quotes
   its census, `efsim gamedata find <type> --count <field>`, and the counts.
+  One asking to store or export a log field quotes how it differs from what
+  the fixture has already (`efsim zmdlogs raw <fixture> --lanes` and its
+  counts; round 56: round 54 added a lanes field the listing already held).
 - **Files:** the files the suggestion touches (round 13: a lead splitting a
   round beside another agent sorts the points by this line).
 - **Why it helps:** what it saves future agents, and any risk or cost.

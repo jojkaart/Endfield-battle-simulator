@@ -393,3 +393,10 @@ Suggestions declined for good, with why: a later round doesn't rebuild them.
   schedule.ts `skippedBy(jump, item)` both read, with a test on a launched hit, a detached item and a cast-bound
   hit; it moves the replay: measure, smoke, snapshots:update. Files: packages/engine/src/timeline/schedule.ts,
   drivers.ts, tests/decisions.test.ts.
+
+## Outcome (round 56)
+
+- 1 (`measure --enemy` counts the hold-outs it selects by the enemy fought): carried (2026-12-06-backlog-after-round-56.md
+  point 1)
+- 2 (A totals-only change waits for and pays a whole replay per variant): carried (2026-12-06-backlog-after-round-56.md
+  point 2)

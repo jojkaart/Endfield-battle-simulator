@@ -3,7 +3,9 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { editText, expanded, inline, parsePath, parseSpans } from "../scripts/kit-edit.ts";
+import { editAll, editText, expandPath, expanded, inline, isPattern, parseEditSpec, parsePath, parseSpans } from "../scripts/kit-edit.ts";
+import { kitEditsAt } from "../scripts/tried.ts";
+import { ROOT } from "./logverdicts.ts";
 
 const KIT = `{
   "operator": "x",
@@ -67,5 +69,42 @@ describe("kit-edit", () => {
   it("writes values as the kits do", () => {
     expect(inline({ a: [1, 2], b: {} })).toBe('{ "a": [1, 2], "b": {} }');
     expect(expanded({ a: [1, 2], b: { c: 1 } }, "  ")).toBe('{\n    "a": [1, 2],\n    "b": {\n      "c": 1\n    }\n  }');
+  });
+
+  // Round 56 (the round-55-typhoeus-team report point 5): a pattern edits every node it names; tried.ts keeps the
+  // edit as a diff without touching the tree.
+  it("edits every node a pattern names ([*], [?field=value] with a dotted field, several in a row)", () => {
+    const parsed = JSON.parse(KIT) as unknown;
+    expect(expandPath(parsed, ".triggers[*].actions[*].apply")).toEqual([".triggers[0].actions[0].apply", ".triggers[0].actions[1].apply"]);
+    expect(expandPath(parsed, ".triggers[*].actions[?reading.reading=one]")).toEqual([".triggers[0].actions[0]"]);
+    expect(expandPath(parsed, ".triggers[?on.event=cast][?id=d].actions")).toEqual([".triggers[1].actions"]);
+    expect(expandPath(parsed, ".triggers[?on.event=cast][?id=a]")).toEqual([]);
+    expect(expandPath(parsed, ".triggers[*].note")).toEqual([".triggers[0].note", ".triggers[1].note"]);
+    expect(isPattern(".triggers[*]")).toBe(true);
+    expect(isPattern(".triggers[id=a]")).toBe(false);
+    const set = editAll(KIT, { op: "set", path: ".triggers[*].actions[*].weight", value: 2 });
+    expect(set.paths).toHaveLength(2);
+    expect(set.text).toContain(`{ "apply": "b", "reading": { "assumption": "r", "reading": "one" }, "weight": 2 }`);
+    expect(set.text).toContain(`"note": "long",\n          "weight": 2\n`);
+    // Deletions run last first, so the earlier paths stay where they were.
+    const deleted = JSON.parse(editAll(KIT, { op: "delete", path: ".triggers[0].actions[*]" }).text) as { triggers: { actions: unknown[] }[] };
+    expect(deleted.triggers[0]?.actions).toEqual([]);
+    expect(() => editAll(KIT, { op: "set", path: ".triggers[?id=zz].x", value: 1 })).toThrow(/names nothing/);
+    expect(() => editAll(KIT, { op: "move", path: ".triggers[*]", to: ".x" })).toThrow(/--move takes one node/);
+    // A plain path is the single edit, as before.
+    expect(editAll(KIT, { op: "set", path: ".operator", value: "y" }).text).toBe(editText(KIT, { op: "set", path: ".operator", value: "y" }));
+  });
+
+  it("reads a kit-edit spec, and tried.ts writes its diff on a ref without touching the tree (--kit-edit)", () => {
+    expect(parseEditSpec(`k.json .a[*].b --set { "x": 1 }`)).toEqual({ file: "k.json", edit: { op: "set", path: ".a[*].b", value: { x: 1 } } });
+    expect(parseEditSpec("k.json .a[0] --delete")).toEqual({ file: "k.json", edit: { op: "delete", path: ".a[0]" } });
+    expect(() => parseEditSpec("k.json .a[0]")).toThrow(/kit-edit spec/);
+    const kit = "packages/data/kits/operators/chr_0034_typhoea.json";
+    const before = readFileSync(join(ROOT, kit), "utf8");
+    const diff = kitEditsAt([`${kit} .triggers[*].do[?kind=openCombo][?reading.reading=trigger].onCooldown --set "shut"`], "HEAD");
+    expect(diff).toMatch(new RegExp(`^diff --git a/${kit} b/${kit}\\n--- a/${kit}\\n\\+\\+\\+ b/${kit}\\n@@ `));
+    expect(diff.match(/^\+ +"onCooldown": "shut"$/gm)?.length).toBeGreaterThanOrEqual(1);
+    expect(readFileSync(join(ROOT, kit), "utf8")).toBe(before);
+    expect(() => kitEditsAt([`${kit} .triggers[?id=no-such-trigger].x --set 1`], "HEAD")).toThrow(/names nothing/);
   });
 });

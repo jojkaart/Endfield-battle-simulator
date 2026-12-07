@@ -8,6 +8,12 @@
 //
 // <path>: jq-like, from the root: `.triggers`, `.triggers[3]`, `.triggers[id=olden_stare_dive].actions[0]` (an
 // array's element by its "id", or by another field: `[event=hit]`, the first match), `.buffs[-1]` (the last).
+// Several nodes (round 56, the round-55-typhoeus-team report point 5): `[*]` every element, `[?field=value]` every
+// element whose field is the value (a dotted field reads inside it; several in a row: all of them), e.g.
+// `.triggers[*].actions[?kind=openCombo][?reading.reading=trigger]` with `--set` sets a member on each; the edit runs
+// on each node the pattern names (it prints them), refuses a pattern that names nothing and a --move of several.
+// Without touching the file: `node scripts/tried.ts new <slug> --kit-edit '<file.json> <path> --set <json>'` keeps
+// the edit as a tried diff, and `npm run measure -- --variant-patch` measures that diff.
 //   --set <json>      replace the value there (an object's missing key: a new member at its end)
 //   --delete          remove it (an object's member or an array's element, with its separator)
 //   --insert <json>   into an array: before the element the path names, or at the end when it names the array
@@ -21,8 +27,10 @@
 // written): an edit never changes anything else. Then `npx vitest run tests/kits.test.ts` (the schema) and, for a
 // trigger's change, `npm run smoke` and `node scripts/team-ab.ts --base <ref>` as for any kit change.
 
-import { readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import { printHelp } from "./usage.ts";
@@ -306,6 +314,115 @@ function applyValue(v: unknown, segs: readonly Segment[], e: Edit): unknown {
   return v;
 }
 
+/** A pattern's segment: a plain one, every element (`[*]`), or every element meeting all its conditions (`[?f=v]`, in a row). */
+type PatternSegment = Segment | { readonly every: true } | { readonly where: readonly { readonly field: readonly string[]; readonly value: string }[] };
+
+/** A path pattern's segments: parsePath's, plus `[*]` and `[?field=value]` (a dotted field: `[?reading.reading=trigger]`). */
+function parsePattern(path: string): PatternSegment[] {
+  const out: PatternSegment[] = [];
+  const re = /\[\*\]|\[\?([A-Za-z_$][\w$.]*)=([^\]]+)\]|\.([A-Za-z_$][\w$]*)|\["([^"]+)"\]|\[(-?\d+)\]|\[([A-Za-z_$][\w$]*)=([^\]]+)\]/gy;
+  let m: RegExpExecArray | null;
+  let at = 0;
+  while (at < path.length && (re.lastIndex = at, (m = re.exec(path)))) {
+    if (m[0] === "[*]") out.push({ every: true });
+    else if (m[1] !== undefined) {
+      const cond = { field: (m[1] as string).split("."), value: m[2] as string };
+      const prev = out.at(-1);
+      if (prev && "where" in prev) out[out.length - 1] = { where: [...prev.where, cond] };
+      else out.push({ where: [cond] });
+    } else out.push(...parsePath(m[0]));
+    at = re.lastIndex;
+  }
+  if (at !== path.length) throw new Error(`kit-edit: can't read the path ${path} from ${path.slice(at)} (.key, [n], [field=value], [*], [?field=value])`);
+  return out;
+}
+
+/** Whether a path names several nodes (`[*]` or `[?field=value]`): expandPath's, not editText's. */
+export const isPattern = (path: string): boolean => /\[\*\]|\[\?/.test(path);
+
+/**
+ * Every concrete path (`.key`, `["key"]`, `[n]`) a pattern names in the parsed value, in the file's order (round 56, the
+ * round-55-typhoeus-team report point 5: test 127's strict reading needed one field on the four openCombo actions
+ * reading typhoeus-combo-kept, across three triggers, and kit-edit took one path a call, so a scratch regex did it).
+ */
+export function expandPath(parsed: unknown, path: string): string[] {
+  const segs = parsePattern(path);
+  const keyText = (k: string) => (/^[A-Za-z_$][\w$]*$/.test(k) ? `.${k}` : `[${JSON.stringify(k)}]`);
+  const fieldOf = (x: unknown, field: readonly string[]) => field.reduce<unknown>((y, f) => (y !== null && typeof y === "object" ? (y as Record<string, unknown>)[f] : undefined), x);
+  const out: string[] = [];
+  const go = (v: unknown, at: string, i: number) => {
+    if (i === segs.length) return void out.push(at);
+    const seg = segs[i] as PatternSegment;
+    if ("every" in seg || "where" in seg) {
+      if (!Array.isArray(v)) return;
+      v.forEach((x, n) => {
+        if ("where" in seg && !seg.where.every((c) => String(fieldOf(x, c.field)) === c.value)) return;
+        go(x, `${at}[${n}]`, i + 1);
+      });
+      return;
+    }
+    if ("key" in seg) {
+      if (v === null || typeof v !== "object" || Array.isArray(v)) return;
+      // A missing last key is a member --set may add.
+      if (!(seg.key in v) && i < segs.length - 1) return;
+      return go((v as Record<string, unknown>)[seg.key], `${at}${keyText(seg.key)}`, i + 1);
+    }
+    if (!Array.isArray(v)) return;
+    const n = "index" in seg ? (seg.index < 0 ? v.length + seg.index : seg.index) : v.findIndex((x) => x !== null && typeof x === "object" && String((x as Record<string, unknown>)[seg.field]) === seg.value);
+    if (n < 0 || n >= v.length) return;
+    go(v[n], `${at}[${n}]`, i + 1);
+  };
+  go(parsed, "", 0);
+  return out;
+}
+
+/**
+ * `edit` on every node its path names (a pattern: expandPath; a plain path: that one node), the last first so an
+ * insertion or deletion leaves the earlier paths where they were; refuses a pattern that names nothing, and a move of
+ * several nodes. Returns the edited text and the concrete paths edited.
+ */
+export function editAll(text: string, e: Edit): { readonly text: string; readonly paths: readonly string[] } {
+  if (!isPattern(e.path)) return { text: editText(text, e), paths: [e.path] };
+  const paths = expandPath(JSON.parse(text) as unknown, e.path);
+  if (!paths.length) throw new Error(`kit-edit: ${e.path} names nothing (nothing written)`);
+  if (e.op === "move" && paths.length > 1) throw new Error(`kit-edit: --move takes one node; ${e.path} names ${paths.length}`);
+  let out = text;
+  for (const p of [...paths].reverse()) out = editText(out, { ...e, path: p } as Edit);
+  return { text: out, paths };
+}
+
+/** A unified diff of one file's two texts, under `path` (git diff --no-index; empty where they're the same). */
+export function textDiff(path: string, was: string, now: string): string {
+  if (was === now) return "";
+  const dir = mkdtempSync(join(tmpdir(), "efsim-kit-edit-"));
+  try {
+    writeFileSync(join(dir, "a"), was);
+    writeFileSync(join(dir, "b"), now);
+    const r = spawnSync("git", ["diff", "--no-index", "--no-color", "--no-ext-diff", "--", join(dir, "a"), join(dir, "b")], { cwd: dir, encoding: "utf8", maxBuffer: 256 << 20 });
+    if (r.status !== 1) throw new Error(`git diff --no-index for ${path}: ${r.stderr.trim() || `exit ${r.status}`}`);
+    return `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n${r.stdout.slice(r.stdout.search(/^@@ /m))}`;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * One kit-edit command line's words (`<file.json> <path> --set <json>` and the rest) as an Edit on that file; the value
+ * after --set or --insert is every word after it joined (a JSON with spaces needs no quoting inside the spec).
+ */
+export function parseEditSpec(spec: string): { readonly file: string; readonly edit: Edit } {
+  const words = spec.trim().split(/\s+/);
+  const [file, path, op, ...rest] = words;
+  const usage = `kit-edit spec ${JSON.stringify(spec)}: <file.json> <path> (--set <json> | --delete | --insert <json> | --move <to-path>)`;
+  if (!file || !path || !op) throw new Error(usage);
+  const value = rest.join(" ");
+  if (op === "--set" && value) return { file, edit: { op: "set", path, value: JSON.parse(value) as unknown } };
+  if (op === "--insert" && value) return { file, edit: { op: "insert", path, value: JSON.parse(value) as unknown } };
+  if (op === "--delete" && !value) return { file, edit: { op: "delete", path } };
+  if (op === "--move" && rest.length === 1) return { file, edit: { op: "move", path, to: value } };
+  throw new Error(usage);
+}
+
 /** The changed lines of two texts (- old, + new), the common head and tail left out. */
 export function changedLines(a: string, b: string): string[] {
   const [x, y] = [a.split("\n"), b.split("\n")];
@@ -327,8 +444,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (ops !== 1) throw new Error("kit-edit: one of --set, --delete, --insert, --move");
     const e: Edit = values.set !== undefined ? { op: "set", path, value: JSON.parse(values.set) } : values.delete ? { op: "delete", path } : values.insert !== undefined ? { op: "insert", path, value: JSON.parse(values.insert) } : { op: "move", path, to: values.move as string };
     const text = readFileSync(file, "utf8");
-    const out = editText(text, e);
-    process.stdout.write(`${changedLines(text, out).join("\n")}\n`);
+    const { text: out, paths } = editAll(text, e);
+    if (isPattern(path)) process.stdout.write(`kit-edit: ${path} names ${paths.length} node(s): ${paths.join(", ")}\n`);
+    process.stdout.write(isPattern(path) ? textDiff(file, text, out) : `${changedLines(text, out).join("\n")}\n`);
     if (!values["dry-run"]) writeFileSync(file, out);
     process.stdout.write(values["dry-run"] ? "kit-edit: --dry-run, nothing written\n" : `kit-edit: ${file} written\n`);
   } catch (err) {

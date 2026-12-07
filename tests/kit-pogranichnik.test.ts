@@ -5,7 +5,8 @@
 // (Pogranichnik P5 with Thermite Cutter, Chen Qianyu) and, for the weapons, with their natural wielders.
 // fixtures/pending/zmdlogs-7e19489ae503.json checks his hits against a log (29 of 29 match: tests/logs.test.ts once it moves).
 import { describe, expect, it } from "vitest";
-import { advance, apply, SP, computeStats, createContext, earliestStart, init, skillValue, type Build, type LandedHit, type RotationAction, type StatPanel, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { SP, computeStats, createContext, earliestStart, init, skillValue, type Build, type LandedHit, type RotationAction, type StatPanel, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { playRotation } from "./helpers/rotation.ts";
 import { loadGameData } from "@efsim/data";
 import { readBuild, readScenario } from "@efsim/cli";
 
@@ -40,12 +41,8 @@ const scenario = (b: Partial<Build> = {}, extra: Partial<TimelineScenario> = {})
   startEnergy: { [O]: "full", [D]: "full" },
   ...extra,
 });
-const run = (sc: TimelineScenario, rotation: readonly RotationAction[], until = sc.durationFrames): TimelineState => {
-  const ctx = createContext(data, sc);
-  let s = init(ctx);
-  for (const a of rotation) s = apply(ctx, s, a);
-  return advance(ctx, s, until);
-};
+/** A rotation played (tests/helpers/rotation.ts: a step that can't start names itself and the readings it plays under). */
+const run = (sc: TimelineScenario, rotation: readonly RotationAction[], until = sc.durationFrames): TimelineState => playRotation(data, sc, rotation, until);
 const hitsOf = (s: TimelineState, skill: string, hit?: string) => s.hits.filter((h) => h.skillId === P + skill && (hit === undefined || h.hitId === hit));
 const castAt = (s: TimelineState, skill: string, n = 0, op = O) => s.casts.filter((x) => x.skill === `${op}_${skill}`)[n]?.frame ?? NaN;
 /** Frames of a skill's landings from its (first) cast, with their hit IDs. */

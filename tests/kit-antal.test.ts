@@ -1,7 +1,8 @@
 // Antal's kit (chr_0023_antal) and the equipment batch 2 gave him (wpn_funnel_0001, wpn_funnel_0003, suit_pulse_cryst01):
 // the mechanics the kit plan (docs/kit-batches/batch-2/chr_0023_antal.md) says must fire, on the example scenario's builds.
 import { describe, expect, it } from "vitest";
-import { advance, apply, createContext, init, type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { playRotation } from "./helpers/rotation.ts";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 
@@ -13,12 +14,8 @@ const L = "chr_0016_laevat";
 const example = readScenario(new URL("../examples/antal-focus.scenario.json", import.meta.url).pathname);
 const op = (skill: string, at?: number): RotationAction => ({ operator: A, skill: P + skill, ...(at !== undefined ? { at } : {}) });
 
-const run = (sc: TimelineScenario, rotation: readonly RotationAction[] = sc.rotation, until = sc.durationFrames): TimelineState => {
-  const ctx = createContext(data, sc);
-  let s = init(ctx);
-  for (const a of rotation) s = apply(ctx, s, a);
-  return advance(ctx, s, until);
-};
+/** A rotation played (tests/helpers/rotation.ts: a step that can't start names itself and the readings it plays under). */
+const run = (sc: TimelineScenario, rotation: readonly RotationAction[] = sc.rotation, until = sc.durationFrames): TimelineState => playRotation(data, sc, rotation, until);
 /** The example with Antal's build changed. */
 const withAntal = (b: Partial<Build>, extra: Partial<TimelineScenario> = {}): TimelineScenario => ({
   ...example,

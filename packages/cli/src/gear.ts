@@ -5,7 +5,7 @@
 // operator's gear swapped (a step that can't be played is moved later or dropped: a repaired replay; with too many such
 // steps, a narrow search), and a coordinate ascent takes each operator's best with the others fixed until nothing changes.
 
-import { apply, attrLabel, computeStats, createContext, EngineError, init, searchBeams, simulate, type Build, type GameData, type TimelineScenario } from "@efsim/engine";
+import { advance, apply, attrLabel, computeStats, createContext, EngineError, init, searchBeams, simulate, type Build, type GameData, type TimelineContext, type TimelineScenario, type TimelineState } from "@efsim/engine";
 import { modePair } from "./edge.ts";
 import { num, table } from "./format.ts";
 import { readLogFixture } from "@efsim/logs";
@@ -164,6 +164,13 @@ export interface RepairedRotation {
   readonly over: boolean;
 }
 
+/** Where repairRotation starts: the scenario's context, and the state after its first `kept` steps, which play (reorderRotation's shared prefix). */
+export interface RepairStart {
+  readonly ctx: TimelineContext;
+  readonly state: TimelineState;
+  readonly kept: number;
+}
+
 /**
  * A scenario's rotation with each step its team can't play (EngineError) moved to the first later start that works (up
  * to 2 s later, else before a later step, else up to 15 s after the last), or else dropped; each tried from the state
@@ -171,11 +178,16 @@ export interface RepairedRotation {
  * tried as each other skill of its operator and kind at the same time (a state-dependent form: Laevatain's Twilight
  * battle skill against the plain one). The gear ascent's repaired replay, and `efsim repair`.
  */
-export function repairRotation(data: GameData, scenario: TimelineScenario, opts: { readonly limit?: number; readonly variants?: boolean } = {}): RepairedRotation {
+export function repairRotation(
+  data: GameData,
+  scenario: TimelineScenario,
+  opts: { readonly limit?: number; readonly variants?: boolean; readonly from?: RepairStart } = {},
+): RepairedRotation & { readonly state: TimelineState } {
   const limit = opts.limit ?? Infinity;
-  const ctx = createContext(data, scenario);
-  let state = init(ctx);
-  const kept: Step[] = [];
+  const ctx = opts.from?.ctx ?? createContext(data, scenario);
+  const skip = opts.from?.kept ?? 0;
+  let state = opts.from?.state ?? init(ctx);
+  const kept: Step[] = scenario.rotation.slice(0, skip);
   const moved: { index: number; step: Step; to: number; as?: string; played: Step }[] = [];
   const last = () => kept.at(-1) as Step;
   const dropped: { index: number; step: Step }[] = [];
@@ -198,6 +210,7 @@ export function repairRotation(data: GameData, scenario: TimelineScenario, opts:
   // before each later step, and after the last one up to 15 s on; dropped only if none of that works.
   const pending: { index: number; step: Step }[] = [];
   for (const [index, action] of scenario.rotation.entries()) {
+    if (index < skip) continue;
     for (let i = 0; i < pending.length; ) {
       const p = pending[i] as { index: number; step: Step };
       if (tryApply({ ...p.step, at: state.frame })) {
@@ -226,7 +239,152 @@ export function repairRotation(data: GameData, scenario: TimelineScenario, opts:
       else dropped.push(p);
     }
   }
-  return { rotation: kept, moved, dropped, over };
+  return { rotation: kept, moved, dropped, over, state };
+}
+
+/**
+ * One reorder of reorderRotation, at the first step that can't start (`index`, the scenario's): `later` puts it after
+ * the next steps up to `other`; `before` moves `other` (a later step) before it; `earlier` moves it before `other` (an
+ * earlier step); `drop` drops it. `untimed`: the moved step lost its `at` (it starts as soon as it can there); `total`:
+ * the best total the move led to, with repairRotation after it where the rest still failed.
+ */
+export interface ReorderMove {
+  readonly kind: "later" | "before" | "earlier" | "drop";
+  readonly index: number;
+  readonly other?: number;
+  readonly untimed?: boolean;
+  /** An untimed move's step: the start (frame) it found, written as its `at` where that plays the same total. */
+  readonly at?: number;
+  readonly total: number;
+}
+
+/** A reordered rotation (reorderRotation): the reorders taken in turn, then the repair of what still failed (its indices the scenario's). */
+export interface ReorderedRotation extends RepairedRotation {
+  readonly reorders: readonly ReorderMove[];
+  /** The plain repair's total (repairRotation alone), to compare. */
+  readonly repairOnly: number;
+}
+
+/**
+ * A rotation that stops playing under an order rule (a combo waiting behind an older icon: the round-55-combo-order
+ * report point 1) repaired by reorders before repairRotation's later starts and drops. At the first step that can't
+ * start, each move within `depth` steps (default 10) is tried: the step later by 1..depth places, a later step before
+ * it, the step before an earlier one (the older icon's combo pressed first), timed and untimed, or the step dropped;
+ * each is scored by its total where it plays, else by repairRotation's repair of it (without variants unless
+ * `variants`: on the six examples round 55 repaired, variants cost up to 1.85 M), only the `repairs` that play
+ * furthest repaired where given (default all: a repair takes seconds on a long rotation, and a cap of 8 lost ink-melt-
+ * zero's best move); the best is taken when it beats the repair alone, and the search goes on at the next step that
+ * fails, until the rotation plays or no move does better. A move's untimed step keeps the start it found as its `at`
+ * where that plays the same total. Every candidate shares one context (it reads no rotation) and the state its
+ * unchanged prefix left. Round 55's scratch/reorder.ts was its prototype; on round 55's six examples before their
+ * repair: ink-melt-zero 1,869,469 by `efsim repair`, 2,767,571 by this (round 55's hand repair 2,766,448).
+ */
+export function reorderRotation(data: GameData, scenario: TimelineScenario, opts: { readonly depth?: number; readonly repairs?: number; readonly variants?: boolean } = {}): ReorderedRotation {
+  const depth = opts.depth ?? 10;
+  const repairs = opts.repairs ?? Infinity;
+  type Item = { readonly step: Step; readonly index: number };
+  const rotationOf = (items: readonly Item[]) => items.map((x) => x.step);
+  // The context reads no rotation: one for every candidate, each played on from the state its unchanged prefix left.
+  const ctx = createContext(data, scenario);
+  const totalOf = (state: TimelineState) => advance(ctx, state, scenario.durationFrames).hits.reduce((s, h) => s + h.exact, 0);
+  // Each state of a rotation's steps from `from` (states[k]: after its first k steps) up to its first that fails (-1: none).
+  const play = (items: readonly Item[], from: number, start: TimelineState): { readonly states: TimelineState[]; readonly failing: number } => {
+    const states = [start];
+    for (let i = from; i < items.length; i++) {
+      try {
+        states.push(apply(ctx, states.at(-1) as TimelineState, (items[i] as Item).step));
+      } catch (e) {
+        if (!(e instanceof EngineError)) throw e;
+        return { states, failing: i };
+      }
+    }
+    return { states, failing: -1 };
+  };
+  type Done = { readonly total: number; readonly items: readonly Item[]; readonly repair?: RepairedRotation & { readonly state: TimelineState } };
+  // A candidate's total where it plays, else its repair's; `from` and `start`: its first changed step and the state before it.
+  const complete = (items: readonly Item[], from = 0, start = init(ctx)): Done => {
+    const { states, failing } = play(items, from, start);
+    if (failing < 0) return { total: totalOf(states.at(-1) as TimelineState), items };
+    const repair = repairRotation(data, { ...scenario, rotation: rotationOf(items) }, { variants: opts.variants ?? false, from: { ctx, state: states.at(-1) as TimelineState, kept: failing } });
+    return { total: totalOf(repair.state), items, repair };
+  };
+  const untimed = (x: Item): Item => {
+    const { at: _at, ...step } = x.step;
+    return { step, index: x.index };
+  };
+  // Each move at the failing step i, with the first step it changes (`from`).
+  type Candidate = { readonly move: Omit<ReorderMove, "total">; readonly items: Item[]; readonly from: number };
+  const movesAt = (items: readonly Item[], i: number): Candidate[] => {
+    const at = items[i] as Item;
+    const out: Candidate[] = [{ move: { kind: "drop", index: at.index }, items: items.filter((_, j) => j !== i), from: i }];
+    const timed = (x: Item) => x.step.at !== undefined;
+    for (let k = 1; k <= depth; k++) {
+      const j = i + k;
+      const later = items[j];
+      if (later) {
+        out.push({ move: { kind: "later", index: at.index, other: later.index }, items: [...items.slice(0, i), ...items.slice(i + 1, j + 1), at, ...items.slice(j + 1)], from: i });
+        out.push({ move: { kind: "before", index: at.index, other: later.index }, items: [...items.slice(0, i), later, ...items.slice(i, j), ...items.slice(j + 1)], from: i });
+        if (timed(later)) out.push({ move: { kind: "before", index: at.index, other: later.index, untimed: true }, items: [...items.slice(0, i), untimed(later), ...items.slice(i, j), ...items.slice(j + 1)], from: i });
+      }
+      const p = i - k;
+      const earlier = items[p];
+      if (earlier) {
+        out.push({ move: { kind: "earlier", index: at.index, other: earlier.index }, items: [...items.slice(0, p), at, ...items.slice(p, i), ...items.slice(i + 1)], from: p });
+        if (timed(at)) out.push({ move: { kind: "earlier", index: at.index, other: earlier.index, untimed: true }, items: [...items.slice(0, p), untimed(at), ...items.slice(p, i), ...items.slice(i + 1)], from: p });
+      }
+    }
+    return out;
+  };
+  const repairOnly = complete(scenario.rotation.map((step, index) => ({ step, index })));
+  let current = repairOnly;
+  const reorders: ReorderMove[] = [];
+  for (let round = 0; round < scenario.rotation.length && current.repair; round++) {
+    const { states, failing: i } = play(current.items, 0, init(ctx));
+    if (i < 0) break;
+    let best: (Done & { move: Omit<ReorderMove, "total"> }) | undefined;
+    // Each move played as far as it goes; those that play whole are scored at once, the `repairs` that play furthest
+    // (a repair takes seconds on a long rotation) by their repair.
+    const played = movesAt(current.items, i).map((c) => ({ c, ...play(c.items, c.from, states[c.from] as TimelineState) }));
+    const failing = played.filter((p) => p.failing >= 0).sort((a, b) => b.failing - a.failing);
+    for (const p of [...played.filter((q) => q.failing < 0), ...failing.slice(0, repairs)]) {
+      const done = p.failing < 0 ? { total: totalOf(p.states.at(-1) as TimelineState), items: p.c.items } : complete(p.c.items, p.c.from, states[p.c.from] as TimelineState);
+      if (!best || done.total > best.total) best = { ...done, move: p.c.move };
+    }
+    if (!best || best.total <= current.total) break;
+    reorders.push({ ...best.move, total: best.total });
+    current = best;
+  }
+  // An untimed step that played keeps its start as its `at` (the file then reads as the rest), where the total holds.
+  if (!current.repair && current.items.some((x) => x.step.at === undefined && scenario.rotation[x.index]?.at !== undefined)) {
+    let state = init(ctx);
+    const timed = current.items.map((x) => {
+      const before = state.casts.length;
+      state = apply(ctx, state, x.step);
+      if (x.step.at !== undefined || scenario.rotation[x.index]?.at === undefined) return x;
+      const frame = state.casts.slice(before).filter((c) => !c.teammate && c.operator === x.step.operator).at(-1)?.frame;
+      return frame === undefined ? x : { step: { ...x.step, at: frame }, index: x.index };
+    });
+    try {
+      if (simulate(data, { ...scenario, rotation: rotationOf(timed) }).total === current.total) current = { total: current.total, items: timed };
+    } catch (e) {
+      if (!(e instanceof EngineError)) throw e;
+    }
+  }
+  const items = current.items;
+  const fixed = current.repair;
+  // An untimed move's step: the start it was given (none where it stayed untimed).
+  const startOf = (index: number) => items.find((x) => x.index === index)?.step.at;
+  return {
+    rotation: fixed ? fixed.rotation : rotationOf(items),
+    moved: (fixed?.moved ?? []).map((m) => ({ ...m, index: (items[m.index] as Item).index })),
+    dropped: [...reorders.filter((r) => r.kind === "drop").map((r) => ({ index: r.index, step: scenario.rotation[r.index] as Step })), ...(fixed?.dropped ?? []).map((d) => ({ ...d, index: (items[d.index] as Item).index }))],
+    over: false,
+    reorders: reorders.map((r) => {
+      const at = r.untimed ? startOf(r.kind === "before" ? (r.other as number) : r.index) : undefined;
+      return at === undefined ? r : { ...r, at };
+    }),
+    repairOnly: repairOnly.total,
+  };
 }
 
 /** A repaired replay's changes: "2 steps later, 1 dropped". */

@@ -2,7 +2,8 @@
 // it owns (Prominent Edge, Tarr 11, Grizzled Edge, Bonekrusha, Armored MSGR): every trigger and buff the kit
 // plan (docs/kit-batches/batch-2/chr_0003_endminf.md) says must fire, on the example scenario's team.
 import { describe, expect, it } from "vitest";
-import { advance, apply, computeStats, createContext, init, type Build, type GameData, type LandedHit, type OperatorKit, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { computeStats, type Build, type GameData, type LandedHit, type OperatorKit, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { playRotation } from "./helpers/rotation.ts";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 
@@ -29,12 +30,8 @@ const scenario = (b: Partial<Build> = {}, extra: Partial<TimelineScenario> = {})
   options: { ...example.options, assume: { ...example.options.assume, "combo-queue": "free" } },
   ...extra,
 });
-const run = (sc: TimelineScenario, rotation: readonly RotationAction[], g0: GameData = data, until = sc.durationFrames): TimelineState => {
-  const ctx = createContext(g0, sc);
-  let s = init(ctx);
-  for (const a of rotation) s = apply(ctx, s, a);
-  return advance(ctx, s, until);
-};
+/** A rotation played (tests/helpers/rotation.ts: a step that can't start names itself and the readings it plays under). */
+const run = (sc: TimelineScenario, rotation: readonly RotationAction[], g0: GameData = data, until = sc.durationFrames): TimelineState => playRotation(g0, sc, rotation, until);
 // Gilberta's ultimate (Nature), Estella's battle skill (Cryo → Solidification), Gilberta's combo (its hit opens the
 // Endministrator's window; its Lift adds a Vulnerable stack), then her combo: the enemy is sealed.
 const sealed: RotationAction[] = [g("ultimate_skill"), e("normal_skill", 2.1), g("combo_skill"), m("combo_skill")];

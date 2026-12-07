@@ -119,3 +119,17 @@ on (1a77's lost Melting Flame use-up), one rule for what a jump skips, and f00d'
   It showed that the hold-outs' loss came from the no-enemy tails alone ("Variant 1 against the plain tree").
 - `zmdlogs gating --kit-buff … --all --long` answered the Twilight lead in one run, with brackets per window.
 - The bash guard's refusal message named the safe form at once.
+
+## Outcome (round 56)
+
+- 1 (Premerge killed by the 2 h limit while waiting for the lock a second time): done (7126f60): premerge queues once
+  for its suites and keeps a budget, ending "partial" rather than killed (agent A).
+- 2 (A new PendingHit field forces an edit in the planning tree (another agent's file)): done (6c0d2b9, 11e4a42): the
+  search's key rules sit beside their records in timeline/statekey.ts; `lead-files --record scheduled` names a Pending*
+  or ActiveBuff field's files (agent B).
+- 3 (The two leads only moved 1a77 together, and nothing showed why the first one did nothing): done (e21a68c):
+  `stack --at-cast` prints `{path: …}` where the cast's consumer of the stack sits on a skipped part (agent B).
+- 4 (TAILCUT doesn't say whether a cut whiffs): done (4f9473f): BuffReplay.tailCuts and the TAILCUT detail carry
+  `whiff` (agent B).
+- 5 (A held-back committed change: tried.ts's help reads as if `--commits` needs an ancestor): done (9ea83b0): the help
+  says `--commits HEAD..<x>` keeps a held-back change with Base HEAD, and an empty diff says why (agent C).

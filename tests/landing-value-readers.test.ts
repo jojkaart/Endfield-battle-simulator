@@ -46,6 +46,7 @@ const READERS: readonly { readonly file: string; readonly line: string; readonly
   { file: "packages/logs/src/twins.ts", line: "return cur.exact && cur.slots !== null", why: "TwinCast.exact, a flag (its slots all known), not a damage" },
   { file: "packages/cli/src/simulate.ts", line: "ticks.reduce((t, h) => t + h.exact, 0)", why: "a simulation's own landings: no log check" },
   { file: "packages/cli/src/commands.ts", line: "signedPct(other.exact / h.exact - 1)", why: "a simulation's own landings: no log check" },
+  { file: "packages/cli/src/gear.ts", line: "hits.reduce((s, h) => s + h.exact, 0)", why: "`efsim repair --reorder` (round 56): a simulation's own total from a shared prefix state, no log check" },
 ];
 
 /** A `.exact` read on a call's result (`landingDamage(…).exact`): a damage path's own value, never a landing's. */

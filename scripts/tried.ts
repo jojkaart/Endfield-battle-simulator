@@ -17,7 +17,11 @@
 //   node scripts/tried.ts new <slug> --commits <base>..<ref> -- <path…>
 //     the same from `git diff <base> <ref> -- <path…>` (a change already in a WIP commit, as the rules ask before a
 //     long measure), with `Base: <base>` (round 33, the round-35-freezes report point 3: the prototype was committed,
-//     so `new` found nothing, and its Base line would have named the commit holding the change).
+//     so `new` found nothing, and its Base line would have named the commit holding the change). <base> needn't be an
+//     ancestor of <ref> (`git diff <a> <b>` reads two trees, no history): a held-back change, committed in <x> and
+//     reverted since, is `--commits HEAD..<x>`, the diff that puts it back on HEAD, `Base: HEAD` (round 56, the
+//     round-55-laevatain report point 5: a reset and a temporary commit for what this one command writes). Mind
+//     the paths' later commits: the diff also undoes what HEAD changed there after <x> (comments naming the diff).
 //   node scripts/tried.ts new <slug> --set <file>:<CONST>=<value>… [--at <ref>]
 //     the diff of a constant's value, made as measure's --set makes it (each one-line declaration `[export] const
 //     CONST = …;` set on <ref>'s file, default HEAD), `Base: <ref>`: a dropped value kept without editing the tree
@@ -27,6 +31,11 @@
 //     the diff a scripts/edit.ts edits file makes on <ref>'s files (default HEAD), `Base: <ref>`, the tree untouched:
 //     a held-back change in another agent's files, as `measure --variant-edits` measured it (round 35, the
 //     round-37-stage report point 2).
+//   node scripts/tried.ts new <slug> --kit-edit '<kit.json> <path> (--set <json> | --delete | --insert <json>)'… [--at <ref>]
+//     the diff scripts/kit-edit.ts's edit makes on <ref>'s kit file (default HEAD), `Base: <ref>`, the tree untouched
+//     (a path pattern, `[*]` and `[?field=value]`, edits every node it names): a kit reading's strict or loose form
+//     kept and measured (`measure --variant-patch`) without a stray edit to restore (round 56, the
+//     round-55-typhoeus-team report point 5: a scratch regex, `new`, and a hand restore of the kit).
 //   node scripts/tried.ts run <docs/tried/x.diff> [--with <view.diff>]… [--set <file>:<CONST>=<value>]… [--at <ref>] -- <efsim args…>
 //     the diff on its own base (its Base line; --at for another, HEAD for a diff without one), then each --with diff
 //     (a view built after it was dropped), in a worktree of their own: `efsim <args>` there, its output printed. The
@@ -47,7 +56,8 @@
 //     Base line set to <base> (one added under the first line where it has none): a diff whose hunks conflict,
 //     re-applied by hand and committed, written back under its name (round 40, the round-39-combo-hold report point
 //     2: a scratch script joined the old header to `git diff`, since `new` refuses an existing name and `git diff >`
-//     over one loses the header). Refuses an empty diff.
+//     over one loses the header). Refuses an empty diff. As for `new`, <base> needn't be an ancestor: a held-back
+//     diff whose hunks no longer merge on HEAD is `refresh <diff> --commits HEAD..<the commit that had it>`.
 //   node scripts/tried.ts adopt <docs/tried/x.diff> [--dry-run]
 //     the diff's end of life once its change is in the tree (round 52, the round-49-held-back report point 2: adopting
 //     two held-back diffs touched five places by hand): refuses unless its hunks are in the working tree (`git apply
@@ -61,10 +71,11 @@
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { atCommit, removeAtCommit } from "./at-commit.ts";
 import { editsDiff } from "./edit.ts";
+import { editAll, parseEditSpec, textDiff } from "./kit-edit.ts";
 import { combinedPatch, parseSet } from "./measure.ts";
 import { headerUsage } from "./usage.ts";
 import { printHelp } from "./usage.ts";
@@ -169,7 +180,8 @@ export function headerSkeleton(slug: string, date: string, base?: string): strin
 
 /**
  * Where `tried.ts new` takes its diff: `git diff` of the working tree against the index, Base HEAD; or with `--commits
- * <base>..<ref>`, `git diff <base> <ref>`, Base the base commit (its full id from `resolve`).
+ * <base>..<ref>`, `git diff <base> <ref>`, Base the base commit (its full id from `resolve`). Two trees, no history:
+ * `HEAD..<x>` with <x> an older commit holding a change HEAD reverted is the held-back change, Base HEAD.
  */
 export function newSource(commits: string | undefined, resolveRef: (ref: string) => string): { readonly diffArgs: readonly string[]; readonly base: string } {
   if (commits === undefined) return { diffArgs: ["diff"], base: resolveRef("HEAD") };
@@ -210,6 +222,29 @@ export function editsAt(files: readonly string[], ref: string, root = ROOT): str
   if (r.errors.length) throw new Error(`--edits on ${ref}: ${r.errors.join("; ")}`);
   if (!r.diff) throw new Error(`--edits ${files.join(", ")}: no change on ${ref}`);
   return r.diff;
+}
+
+/**
+ * The diff of scripts/kit-edit.ts edits (`<kit.json> <path> --set <json>`, kit-edit.ts parseEditSpec) on `ref`'s files,
+ * each file's edits applied in order (a pattern on every node it names: editAll), the tree untouched.
+ */
+export function kitEditsAt(specs: readonly string[], ref: string, root = ROOT): string {
+  const texts = new Map<string, { was: string; now: string }>();
+  for (const spec of specs) {
+    const { file, edit } = parseEditSpec(spec);
+    const path = isAbsolute(file) ? relative(root, file) : file;
+    let t = texts.get(path);
+    if (!t) {
+      const r = spawnSync("git", ["show", `${ref}:${path}`], { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 });
+      if (r.status !== 0) throw new Error(`--kit-edit: no ${path} at ${ref}`);
+      t = { was: r.stdout, now: r.stdout };
+      texts.set(path, t);
+    }
+    t.now = editAll(t.now, edit).text;
+  }
+  const diff = [...texts].map(([path, t]) => textDiff(path, t.was, t.now)).join("");
+  if (!diff) throw new Error(`--kit-edit ${specs.join("; ")}: no change on ${ref}`);
+  return diff;
 }
 
 /** The values of a repeatable option before the `--` separator. */
@@ -361,9 +396,12 @@ function main(argv: readonly string[]): number {
     const ci = before.indexOf("--commits");
     const sets = optionValues(before, "--set");
     const edits = optionValues(before, "--edits");
-    if (!slug || slug.startsWith("-") || !/^[a-z0-9-]+$/.test(slug) || (!paths.length && !sets.length && !edits.length) || (ci >= 0 && before[ci + 1] === undefined)) throw new Error("usage: node scripts/tried.ts new <slug> [--commits <base>..<ref>] -- <path…> | new <slug> --set <file>:<CONST>=<value>… [--at <ref>] | new <slug> --edits <file>… [--at <ref>] (a slug of a-z, 0-9 and -)");
-    if (sets.length && (paths.length || ci >= 0 || edits.length)) throw new Error("tried new --set writes the constants' diff on its own: not with --commits, --edits or paths");
-    if (edits.length && (paths.length || ci >= 0)) throw new Error("tried new --edits writes the edits file's diff on its own: not with --commits or paths");
+    const kitEdits = optionValues(before, "--kit-edit");
+    if (!slug || slug.startsWith("-") || !/^[a-z0-9-]+$/.test(slug) || (!paths.length && !sets.length && !edits.length && !kitEdits.length) || (ci >= 0 && before[ci + 1] === undefined))
+      throw new Error("usage: node scripts/tried.ts new <slug> [--commits <base>..<ref>] -- <path…> | new <slug> --set <file>:<CONST>=<value>… [--at <ref>] | new <slug> --edits <file>… [--at <ref>] | new <slug> --kit-edit '<kit.json> <path> --set <json>'… [--at <ref>] (a slug of a-z, 0-9 and -)");
+    if (sets.length && (paths.length || ci >= 0 || edits.length || kitEdits.length)) throw new Error("tried new --set writes the constants' diff on its own: not with --commits, --edits, --kit-edit or paths");
+    if (edits.length && (paths.length || ci >= 0 || kitEdits.length)) throw new Error("tried new --edits writes the edits file's diff on its own: not with --commits, --kit-edit or paths");
+    if (kitEdits.length && (paths.length || ci >= 0)) throw new Error("tried new --kit-edit writes the kit edits' diff on its own: not with --commits or paths");
     const date = new Date().toISOString().slice(0, 10);
     const file = join(TRIED_DIR, `${date}-${slug}.diff`);
     if (existsSync(file)) throw new Error(`docs/tried/${date}-${slug}.diff exists (another round's?): pick another slug; never overwrite a tried diff`);
@@ -372,6 +410,12 @@ function main(argv: readonly string[]): number {
       if (x.status !== 0) throw new Error(`no commit ${ref}`);
       return x.stdout.trim();
     };
+    if (kitEdits.length) {
+      const base = resolveRef(optionValues(before, "--at")[0] ?? "HEAD");
+      writeFileSync(file, headerSkeleton(slug, date, base) + kitEditsAt(kitEdits, base), { flag: "wx" });
+      process.stdout.write(`wrote docs/tried/${date}-${slug}.diff (${kitEdits.length} kit edit(s) on ${base.slice(0, 7)}): fill in its header, add its line to docs/tried/README.md, name it in its open-problems.md paragraph\n`);
+      return 0;
+    }
     if (edits.length) {
       const base = resolveRef(optionValues(before, "--at")[0] ?? "HEAD");
       writeFileSync(file, headerSkeleton(slug, date, base) + editsAt(edits, base), { flag: "wx" });
@@ -389,7 +433,7 @@ function main(argv: readonly string[]): number {
     if (r.status !== 0) throw new Error(`git diff failed: ${r.stderr}`);
     if (!r.stdout.trim()) {
       const committed = ci < 0 ? spawnSync("git", ["diff", "--quiet", "HEAD", "--", ...paths], { cwd: ROOT }).status === 0 : false;
-      throw new Error(`git ${src.diffArgs.join(" ")} -- ${paths.join(" ")} is empty: nothing to keep${committed ? " (the working tree is clean there: a change already committed is kept with --commits <base>..<ref>, its Base the base)" : ""}`);
+      throw new Error(`git ${src.diffArgs.join(" ")} -- ${paths.join(" ")} is empty: nothing to keep${committed ? " (the working tree is clean there: a change already committed is kept with --commits <base>..<ref>, its Base the base; one committed and reverted since, with --commits HEAD..<the commit that had it>)" : ""}`);
     }
     writeFileSync(file, headerSkeleton(slug, date, src.base || undefined) + r.stdout, { flag: "wx" });
     process.stdout.write(`wrote docs/tried/${date}-${slug}.diff: fill in its header, add its line to docs/tried/README.md, name it in its open-problems.md paragraph\n`);

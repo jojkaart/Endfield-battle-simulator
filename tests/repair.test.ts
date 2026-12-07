@@ -9,10 +9,10 @@ import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { EngineError, simulate } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
-import { againstRepair, repairScenario, stepStarts, withRotation } from "../packages/cli/src/commands/repair.ts";
+import { againstRepair, priorityView, repairScenario, stepStarts, withRotation } from "../packages/cli/src/commands/repair.ts";
 import { underAssume } from "../packages/cli/src/assume.ts";
 import { readingsView } from "../packages/cli/src/commands/simulate.ts";
-import { repairRotation } from "../packages/cli/src/gear.ts";
+import { reorderRotation, repairRotation } from "../packages/cli/src/gear.ts";
 import { ROOT } from "./logverdicts.ts";
 
 const data = loadGameData();
@@ -83,6 +83,56 @@ describe("efsim repair", () => {
     expect(none).toMatch(/no single step set to its start at there plays: the usual repair/);
     expect(none).toMatch(/repaired: \d+ step\(s\) moved/);
     expect(() => againstRepair(data, scenario, [0])).toThrow(/steps here and 1 there/);
+  });
+
+  // Round 56 (the round-55-combo-order report point 1): an order rule (combo-queue `queue`: the oldest icon first) needs
+  // a step pressed before another; later starts and drops can't do that. endministrator-crystals as it was before round
+  // 55's repair: Estella's combo pressed at 6.3 s after the Endministrator's, though her icon came up first.
+  it("reorders before the later starts and drops (--reorder), and tries every combo priority (--priority)", () => {
+    const crystals = join(ROOT, "examples/endministrator-crystals.scenario.json");
+    const dir = mkdtempSync(join(tmpdir(), "efsim-repair-reorder-"));
+    const text = readFileSync(crystals, "utf8");
+    const estella = `    { "operator": "chr_0021_whiten", "skill": "chr_0021_whiten_combo_skill" },\n`;
+    const endmin = `    { "operator": "chr_0003_endminf", "skill": "chr_0003_endminf_normal_skill" },\n`;
+    expect(text).toContain(estella);
+    const broken = text.replace(estella, "").replace(endmin, `${endmin}    { "operator": "chr_0021_whiten", "skill": "chr_0021_whiten_combo_skill", "at": 6.3 },\n`);
+    const file = join(dir, "broken.scenario.json");
+    writeFileSync(file, broken.replace(/"([a-z0-9-]+\.json)"/g, (_m, f: string) => JSON.stringify(join(ROOT, "examples", f))));
+    expect(() => simulate(data, readScenario(file))).toThrow(EngineError);
+    const fixed = reorderRotation(data, readScenario(file));
+    expect(fixed.reorders).toEqual([expect.objectContaining({ kind: "before", index: 2, other: 5, untimed: true })]);
+    expect(fixed.moved).toEqual([]);
+    expect(fixed.dropped).toEqual([]);
+    const total = simulate(data, { ...readScenario(file), rotation: fixed.rotation }).total;
+    expect(total).toBeCloseTo(simulate(data, readScenario(crystals)).total, 3);
+    expect(total).toBeGreaterThan(fixed.repairOnly);
+    const out = join(dir, "fixed.scenario.json");
+    const report = repairScenario(data, file, { out, reorder: {} });
+    expect(report).toMatch(/reordered: 1 reorder\(s\), then 0 step\(s\) moved, 0 dropped; total 330,159 \(the usual repair [\d,]+\)\./);
+    expect(report).toMatch(/^ {2}before {2}step 6 \(Estella chr_0021_whiten_combo_skill at 6\.3 s\) → before step 3 \(Gilberta chr_0013_aglina_combo_skill\), untimed: at 2\.8 s$/m);
+    expect(simulate(data, readScenario(out)).total).toBeCloseTo(total, 3);
+    // Without --reorder, the usual repair, as before.
+    expect(repairScenario(data, file)).toMatch(/repaired: \d+ step\(s\) moved, \d+ dropped/);
+    // --priority: each order of the team (three operators, six orders); a priority only breaks a tie on one frame, so
+    // none plays this one, and nothing is written.
+    const view = priorityView(data, file);
+    expect(view).toMatch(/no combo priority \(team order\): doesn't play from step 3 \(Gilberta chr_0013_aglina_combo_skill\)/);
+    expect(view).toMatch(/^ {2}Gilberta > Estella > Endministrator: doesn't play from step 6 \(Estella chr_0021_whiten_combo_skill at 6\.3 s\)$/m);
+    expect(view.split("\n").filter((l) => /^ {2}\S/.test(l))).toHaveLength(6);
+    expect(priorityView(data, file, { out: join(dir, "prioritized.scenario.json") })).toMatch(/Nothing written: no order plays better/);
+    // An order that plays where the file's own doesn't is written as its comboPriority (si-laevatain-liino-gilberta
+    // without its priority: round 55's case, Si > Gilberta > Laevatain).
+    const si = join(ROOT, "examples/si-laevatain-liino-gilberta.scenario.json");
+    const siText = readFileSync(si, "utf8");
+    const noPriority = siText.replace(/\n {2}"comboPriority": \[[^\]]*\],/, "");
+    expect(noPriority).not.toBe(siText);
+    const siFile = join(dir, "si.scenario.json");
+    writeFileSync(siFile, noPriority.replace(/"([a-z0-9-]+\.json)"/g, (_m, f: string) => JSON.stringify(join(ROOT, "examples", f))));
+    const siOut = join(dir, "si-prioritized.scenario.json");
+    const siView = priorityView(data, siFile, { out: siOut });
+    expect(siView).toMatch(/^ {2}Si > Gilberta > Laevatain > Liino: 2,658,064$/m);
+    expect(siView).toMatch(/Wrote .* with comboPriority \["chr_0036_jsspsi","chr_0013_aglina","chr_0016_laevat","chr_0035_liino"\]; it plays: total 2,658,064\./);
+    expect(simulate(data, readScenario(siOut)).total).toBeCloseTo(simulate(data, readScenario(si)).total, 3);
   });
 
   // Round 48 (the round-47-combo-windows report point 2): repair and simulate run under another reading.

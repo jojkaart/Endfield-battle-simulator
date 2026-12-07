@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-07: Round 56 agent C: CLI tools and the paperwork](2026-12-07-01-round-56-agent-c-cli-tools-and-the-paperwork.md)
 - [2026-12-06: Round 56 agent B: engine records and views](2026-12-06-15-round-56-agent-b-engine-records-and-views.md)
 - [2026-12-06: Round 55 combo order: oldest icon first](2026-12-06-14-round-55-combo-order-oldest-icon-first.md)
 - [2026-12-06: Round 55, Laevatain: a whiffed tail, one jump rule](2026-12-06-13-round-55-laevatain-a-whiffed-tail-one-jump-rule.md)

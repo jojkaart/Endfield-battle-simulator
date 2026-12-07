@@ -1,7 +1,8 @@
 // Arclight's kit (chr_0007_ikut) and the equipment batch 3 gave her (wpn_sword_0015 Aspirant, wpn_sword_0018 Twelve Questions):
 // the mechanics the kit plan (docs/kit-batches/batch-3/chr_0007_ikut.md) says must fire, and the interims' behaviour.
 import { describe, expect, it } from "vitest";
-import { advance, apply, SP, createContext, init, type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { SP, createContext, type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { playRotation } from "./helpers/rotation.ts";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 
@@ -15,12 +16,8 @@ const ULT = op("ultimate_skill");
 /** After the ultimate's explosion (cast frame 117): the enemy has its forced Electrification. */
 const AFTER_EXPLOSION = 120;
 
-const run = (sc: TimelineScenario, rotation: readonly RotationAction[] = sc.rotation, until = sc.durationFrames): TimelineState => {
-  const ctx = createContext(data, sc);
-  let s = init(ctx);
-  for (const a of rotation) s = apply(ctx, s, a);
-  return advance(ctx, s, until);
-};
+/** A rotation played (tests/helpers/rotation.ts: a step that can't start names itself and the readings it plays under). */
+const run = (sc: TimelineScenario, rotation: readonly RotationAction[] = sc.rotation, until = sc.durationFrames): TimelineState => playRotation(data, sc, rotation, until);
 /** The example with Arclight's build changed. */
 const withArclight = (b: Partial<Build>, extra: Partial<TimelineScenario> = {}): TimelineScenario => ({
   ...example,
