@@ -694,7 +694,9 @@ export function landHit(ctx: TimelineContext, state: TimelineState, hit: Pending
   // The first tick of a ticking buff lands before the buff's own modifiers act (PendingHit.firstTickOf).
   const first = hit.firstTickOf;
   const seen = first ? { ...st, buffs: st.buffs.filter((b) => !(b.owner === first.owner && b.id === first.id && b.appliedAt === first.appliedAt)) } : st;
-  const landingOptions = hit.fixed !== undefined || !withDamage || away ? null : damageOptions(ctx, seen, hit.operator, st.enemy, hit.frame, castIndex, hit.snapshot, ATK_SNAPSHOT_ZONES);
+  // Its damage's situation is its own (below), so damageOptions takes it rather than working out the frame's (round 57).
+  const ownSituation = { ...before, consumed };
+  const landingOptions = hit.fixed !== undefined || !withDamage || away ? null : damageOptions(ctx, seen, hit.operator, st.enemy, hit.frame, castIndex, hit.snapshot, ATK_SNAPSHOT_ZONES, ownSituation);
   // A finisher, castable only on a Staggered enemy, deals every hit with the Stagger's parts, a hit after the Stagger's
   // end too (engine assumption finisher-stagger): pending/zmdlogs-7e19489ae503, Ember's hit_2 at 33.15 s after Chen's
   // ultimate stop ×1.564 the replay's unstaggered reading (×1.43 its Staggered parts, × the ×1.096 her first hit has),
@@ -713,7 +715,7 @@ export function landHit(ctx: TimelineContext, state: TimelineState, hit: Pending
       // A follower's projectile reaches the enemy as often as the operator controlled now keeps her near it.
       ...followerModifiers(ctx, kitHit, hit.operator, st.controlled),
     ],
-    situation: { ...before, consumed },
+    situation: ownSituation,
     // Its modifiers' conditions see the enemy and the buffs as the damage is computed: after the hit's own applications and
     // beforeDamage buffs (whose modifiers count for it: Yvonne's 10th layer gives its Crit DMG to the shot that adds it).
     ...(st.enemy !== before.enemy || st.buffs !== buffsAtLanding ? { modifierSituation: { ...before, consumed, ...buffSituation(landingSituation(scope, st, consumed)) } } : {}),

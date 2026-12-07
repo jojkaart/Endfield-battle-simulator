@@ -167,7 +167,17 @@ advances); a new gate that can move a start earlier than the frame it is
 given goes before gatesFrom's first `limit` check. The rule driver
 judges every press, the basic attack included, with startsNow on the
 state it reads, and applies a press to that state (`stepping: "frames"`
-is the reference that applies it to the last press's state). A finisher (skillSpecification 8)
+is the reference that applies it to the last press's state; after
+startsNow said yes the press goes through drivers.ts `applyNow`, without
+earliestStart, the frame stepping keeping `apply`). A predicate decided
+where its context never leaves the call goes through situation.ts
+`decideAt` (a LazyContext: prototype getters, computed when read; never
+spread or stored: a spread drops them; an object literal with getters
+was slower than the eager one,
+docs/tried/2026-12-07-situation-getter-literal.diff). events.ts
+`onEventTypes` names the event types a trigger's `on` can match and
+runTriggers walks only those: a new TriggerOn kind or eventMatches case
+updates it (tests/trigger-index.test.ts). A finisher (skillSpecification 8)
 is the controlled operator's: control evidence as a basic hit with
 Stagger is (castassembly.ts controlSwaps;
 scripts/probes/arcane/finisher-control.ts). A cast's no-jump path waits
@@ -565,7 +575,12 @@ windows from the replayed logs only; scripts/measured-records.ts),
 `zmdlogs gates` order lines (per operator and All operators: presses
 with an older or newer icon up; GateRow.icons) and `node
 scripts/probes/timing/combo-order.ts [--first] [--assume …]` (each press
-against the icons up, oldest-first and newest-first),
+against the icons up, oldest-first and newest-first; each press with an
+older icon up classed: inside this press's slow-down (the placement's
+order inside one stop, which the log's cast events decide, never a
+window: round 57, 27 of 28 pairs put the older press first or
+together), opened inside its cooldown, or other; a combo-window rule is
+judged on the second class only),
 BuffReplay.windowHistory / windowEvents (packages/logs
 windowhistory.ts: a combo window's whole history) and `gates --openers
 [--openers-span s]` (what could have opened a shut press's window, and
@@ -882,9 +897,12 @@ order they became available (the owner, 2026-12-05 and test 126,
 TimelineScenario.comboPriority, the game's setting, else team slot
 order, timing.ts comboRank; `free`, `stack` newest first). A replayed
 fight orders nothing (windowsAhead returns none when ctx.replayed: the
-log check's earliestStart calls reached it, round 55's c77c); the logs'
-236 of 603 presses with an older icon up are windows the replay opens
-that the game showed no icon for (open-problems "Time gates" 9). A kit
+log check's earliestStart calls reached it, round 55's c77c); of the
+logs' 235 presses with an older icon up, 90 are the placement's order
+inside one slow-down and 87 an icon opened inside its cooldown
+(open-problems "Time gates" 9); combo-window-cooldown is the reading
+with the largest team cost measured (round 57: `shut` −2 to −12%
+sustained DPS, shut presses 20 → 67): in-game test 128 decides it. A kit
 test whose hand-made rotation presses a combo with an older icon up pins
 `combo-queue: free`, saying why. A kit stack a game buff shows names it as
 `StackDef.gameBuff` (compiled against BuffData; `efsim kit`'s Stacks
@@ -1131,7 +1149,7 @@ complex to verify"):
   speed lead's files: `node scripts/lead-files.ts --profile
   scratch/profile/<time> --split …`. A
   behaviour-preserving change to the rule driver or the timeline: `node
-  scripts/probes/planning/rule-runs.ts --team … --zero --quiet` at the
+  scripts/probes/planning/rule-runs.ts --team …|--all --zero --quiet` at the
   base (`at-commit.ts <base> --run …`) and on the tree: every "all"
   digest the same, and playRules' CPU seconds (a `--patch` copy at HEAD
   blocks smoke's plain copy: `--remove` it first).
@@ -1197,7 +1215,11 @@ every development log when one is new).
 
 The lead: at a round's start, run `npm run measure -- --at <base>` once
 (background mode), so every agent's first measure reads the base from
-the answer cache (round 34: 383 s of lock per agent otherwise); a brief
+the answer cache (round 34: 383 s of lock per agent otherwise); a speed
+brief's file list comes from a base profile (`node scripts/profile.ts`,
+then `node scripts/lead-files.ts --profile <dir> --split …`; round 57:
+the profile led into landing.ts, events.ts, buffs.ts and actions.ts,
+none of them the brief's); a brief
 quoting measure's tables quotes that run's (round 36: a brief's kind
 shares were older code's). Check a worktree's first commit is the
 base (round 36: one came up before it). A stage lead whose enemy's

@@ -1,12 +1,13 @@
 // What kit predicates, values and damage see at a frame (Situation, damage options).
 
-import type { SkillType } from "../attributes.ts";
+import type { AttrType, SkillType } from "../attributes.ts";
 import type { Build } from "../build.ts";
-import { activeModifiers, evalContext, type Situation } from "../damage.ts";
+import { activeModifiers, decide, evalContext, type Situation, skillValue } from "../damage.ts";
 import { type Modifier, SNAPSHOT_ZONES, type Zone, zoneSum } from "../effects.ts";
-import type { EventSource } from "../model.ts";
-import type { BattleEvent } from "../events.ts";
-import { evaluate } from "../expr.ts";
+import type { EventSource, GameData } from "../model.ts";
+import type { BattleEvent, BuffCategory } from "../events.ts";
+import { type EvalContext, evaluate, type Predicate } from "../expr.ts";
+import type { StatPanel } from "../stats.ts";
 import { activeAt, type ActiveBuff, buffAttr, buffModifiers, reaches } from "../buffs.ts";
 import { type EnemyStatus, expireStatus, type StatusEvent, statusModifiers, type StatusTweaks, withCombustionSnapshot } from "../status.ts";
 import { FPS } from "../units.ts";
@@ -63,9 +64,10 @@ export function retakeTickSnapshots(st: TimelineState, events: readonly StatusEv
  * `cast`: the hit's cast, for buffs a cast consumed (they act on its hits
  * only). `snapshot`: the attacker-side modifiers taken at an earlier
  * application (attackerSide), used instead of the buffs' current ones in
- * `zones` (a Combustion's SNAPSHOT_ZONES; a kit tick's ATK_SNAPSHOT_ZONES).
+ * `zones` (a Combustion's SNAPSHOT_ZONES; a kit tick's ATK_SNAPSHOT_ZONES). `situation`: the hit's own, given instead
+ * of the situation at the frame (landing.ts landHit, round 57: it replaced this one, worked out for nothing).
  */
-export function damageOptions(ctx: TimelineContext, st: TimelineState, operator: string, enemy: EnemyStatus, frame: number, cast?: number, snapshot?: readonly Modifier[], zones: ReadonlySet<Zone> = SNAPSHOT_ZONES) {
+export function damageOptions(ctx: TimelineContext, st: TimelineState, operator: string, enemy: EnemyStatus, frame: number, cast?: number, snapshot?: readonly Modifier[], zones: ReadonlySet<Zone> = SNAPSHOT_ZONES, situation?: Situation) {
   const staggered = isStaggered(st, frame);
   const buffs = buffModifiers(st.buffs, operator, frame, cast);
   return {
@@ -73,7 +75,7 @@ export function damageOptions(ctx: TimelineContext, st: TimelineState, operator:
     // Stagger's multiplier comes with it (damage.ts staggerModifier), as do modifiers limited to Staggered enemies.
     staggered,
     // What modifiers that hold only in a situation judge (KitBuffModifier.if); a hit passes its own.
-    situation: situationAt(ctx, operator, { ...st, enemy }, frame),
+    situation: situation ?? situationAt(ctx, operator, { ...st, enemy }, frame),
     modifiers: [
       ...(ctx.modifiers.get(operator) ?? []),
       ...statusModifiers(enemy, frame),
@@ -84,27 +86,170 @@ export function damageOptions(ctx: TimelineContext, st: TimelineState, operator:
   };
 }
 
-/** What kit predicates and values see for an operator at a frame. */
+/**
+ * What kit predicates and values see for an operator at a frame. The buffs' lists are gathered in one pass over the
+ * state's buffs (round 57: four filters before; the same lists, in the same order). A predicate decided on the spot
+ * reads the same fields lazily through decideAt.
+ */
 export function situationAt(ctx: TimelineContext, operator: string, st: TimelineState, frame: number, consumed?: number): Situation {
-  const active = (b: ActiveBuff) => activeAt(b, frame);
+  const enemyModifiers: Modifier[] = [];
+  const enemyGameBuffs = new Set<string>();
+  const operatorModifiers: Modifier[] = [];
+  const operatorBuffs: { readonly categories: readonly BuffCategory[]; readonly gameBuff?: string }[] = [];
+  for (const b of st.buffs) {
+    if (!activeAt(b, frame)) continue;
+    if (b.target === "enemy") {
+      for (const m of b.modifiers) enemyModifiers.push(m);
+      if (b.gameBuff) enemyGameBuffs.add(b.gameBuff);
+    } else if (b.cast === undefined && reaches(b, operator)) {
+      for (const m of b.modifiers) operatorModifiers.push(m);
+      operatorBuffs.push({ categories: b.categories ?? [], ...(b.gameBuff ? { gameBuff: b.gameBuff } : {}) });
+    }
+  }
+  const staggered = isStaggered(st, frame);
   return {
     team: ctx.scenario.team,
     enemy: expireStatus(st.enemy, frame),
     stacks: st.stacks[operator] ?? {},
-    buffActive: (id) => st.buffs.some((b) => b.id === id && b.owner === operator && b.cast === undefined && active(b)),
-    buffLayers: (id) => st.buffs.filter((b) => b.id === id && b.owner === operator && b.cast === undefined && active(b)).length,
+    buffActive: (id) => ownBuffActive(st, operator, frame, id),
+    buffLayers: (id) => ownBuffLayers(st, operator, frame, id),
     controlled: st.controlled,
-    staggered: isStaggered(st, frame),
+    staggered,
     enemyHp: enemyHpAt(ctx.scenario, frame),
-    enemyModifiers: st.buffs.filter((b) => b.target === "enemy" && active(b)).flatMap((b) => b.modifiers),
+    enemyModifiers,
     attrBonus: (attr) => buffAttr(st.buffs, operator, frame, attr, panelAt(ctx, operator, frame).attrs[attr]),
-    enemyGameBuffs: new Set(st.buffs.filter((b) => b.target === "enemy" && b.gameBuff && active(b)).map((b) => b.gameBuff as string)),
-    operatorModifiers: st.buffs.filter((b) => b.target !== "enemy" && b.cast === undefined && reaches(b, operator) && active(b)).flatMap((b) => b.modifiers),
-    operatorBuffs: st.buffs.filter((b) => b.target !== "enemy" && b.cast === undefined && reaches(b, operator) && active(b)).map((b) => ({ categories: b.categories ?? [], ...(b.gameBuff ? { gameBuff: b.gameBuff } : {}) })),
+    enemyGameBuffs,
+    operatorModifiers,
+    operatorBuffs,
     currentAction: currentActionOf(ctx, st, operator, frame),
-    ...enemyStanding(ctx, isStaggered(st, frame)),
+    ...enemyStanding(ctx, staggered),
     ...(consumed !== undefined ? { consumed } : {}),
   };
+}
+
+/** The `buffActive` predicate: one of the operator's own kit buffs (not one a cast holds) is active. */
+function ownBuffActive(st: TimelineState, operator: string, frame: number, id: string): boolean {
+  return st.buffs.some((b) => b.id === id && b.owner === operator && b.cast === undefined && activeAt(b, frame));
+}
+
+/** The `buffLayers` predicate: the active layers of one of the operator's own kit buffs. */
+function ownBuffLayers(st: TimelineState, operator: string, frame: number, id: string): number {
+  let n = 0;
+  for (const b of st.buffs) if (b.id === id && b.owner === operator && b.cast === undefined && activeAt(b, frame)) n++;
+  return n;
+}
+
+/**
+ * Whether a kit predicate holds for an operator at a frame on a state (the state advanced to it), for a skill's values:
+ * decide(p, evalContext(…, situationAt(…))) with the situation's fields computed only as the predicate reads them
+ * (round 57: a skill's `available`, which the buttons read for every skill at every frame the rule driver visits, reads
+ * one buff or stack; the situation was most of its cost). The context (LazyContext) never leaves this call: its
+ * fields are prototype getters, which a spread would drop.
+ */
+export function decideAt(ctx: TimelineContext, operator: string, st: TimelineState, frame: number, skillId: string, p: Predicate): boolean {
+  return decide(p, new LazyContext(ctx, operator, st, frame, skillId));
+}
+
+/**
+ * evalContext(ctx.data, build, panelAt(…), skillId, situationAt(ctx, operator, st, frame)) as a class whose situation
+ * fields are getters, each computed when read (and kept). Only for decideAt: never spread or stored.
+ */
+class LazyContext implements EvalContext {
+  readonly data: GameData;
+  readonly build: Build;
+  readonly panel: StatPanel;
+  readonly skillId: string;
+  readonly team: readonly Build[];
+  readonly controlled: string;
+  readonly enemyRank?: number;
+  private readonly ctx: TimelineContext;
+  private readonly operator: string;
+  private readonly st: TimelineState;
+  private readonly frame: number;
+  private enemyValue: EnemyStatus | undefined;
+  private staggeredValue: boolean | undefined;
+  private onEnemy: readonly ActiveBuff[] | undefined;
+  private reaching: readonly ActiveBuff[] | undefined;
+
+  constructor(ctx: TimelineContext, operator: string, st: TimelineState, frame: number, skillId: string) {
+    this.ctx = ctx;
+    this.operator = operator;
+    this.st = st;
+    this.frame = frame;
+    this.data = ctx.data;
+    this.build = ctx.builds.get(operator) as Build;
+    this.panel = panelAt(ctx, operator, frame);
+    this.skillId = skillId;
+    this.team = ctx.scenario.team;
+    this.controlled = st.controlled;
+    if (ctx.enemy.rank !== undefined) this.enemyRank = ctx.enemy.rank;
+  }
+
+  get enemy(): EnemyStatus {
+    return (this.enemyValue ??= expireStatus(this.st.enemy, this.frame));
+  }
+
+  get stacks(): Readonly<Record<string, number>> {
+    return this.st.stacks[this.operator] ?? {};
+  }
+
+  buffActive(id: string): boolean {
+    return ownBuffActive(this.st, this.operator, this.frame, id);
+  }
+
+  buffLayers(id: string): number {
+    return ownBuffLayers(this.st, this.operator, this.frame, id);
+  }
+
+  get staggered(): boolean {
+    return (this.staggeredValue ??= isStaggered(this.st, this.frame));
+  }
+
+  get enemyHp(): number {
+    return enemyHpAt(this.ctx.scenario, this.frame);
+  }
+
+  private buffsOnEnemy(): readonly ActiveBuff[] {
+    return (this.onEnemy ??= this.st.buffs.filter((b) => b.target === "enemy" && activeAt(b, this.frame)));
+  }
+
+  get enemyModifiers(): readonly Modifier[] {
+    return this.buffsOnEnemy().flatMap((b) => b.modifiers);
+  }
+
+  attrBonus(attr: AttrType): number {
+    return buffAttr(this.st.buffs, this.operator, this.frame, attr, panelAt(this.ctx, this.operator, this.frame).attrs[attr]);
+  }
+
+  get enemyGameBuffs(): ReadonlySet<string> {
+    return new Set(this.buffsOnEnemy().filter((b) => b.gameBuff).map((b) => b.gameBuff as string));
+  }
+
+  private buffsReaching(): readonly ActiveBuff[] {
+    return (this.reaching ??= this.st.buffs.filter((b) => b.target !== "enemy" && b.cast === undefined && reaches(b, this.operator) && activeAt(b, this.frame)));
+  }
+
+  get operatorModifiers(): readonly Modifier[] {
+    return this.buffsReaching().flatMap((b) => b.modifiers);
+  }
+
+  get operatorBuffs(): readonly { readonly categories: readonly BuffCategory[]; readonly gameBuff?: string }[] {
+    return this.buffsReaching().map((b) => ({ categories: b.categories ?? [], ...(b.gameBuff ? { gameBuff: b.gameBuff } : {}) }));
+  }
+
+  get currentAction(): { readonly kind: SkillType | "none"; readonly beforeExclusive: boolean } | null {
+    return currentActionOf(this.ctx, this.st, this.operator, this.frame);
+  }
+
+  // Undefined without the enemy's super armor (situationAt leaves the key out; its reader compares with undefined).
+  get enemySuperArmor(): number {
+    const armor = this.ctx.enemy.superArmor;
+    return (armor ? (this.staggered ? armor.staggered : armor.initial) : undefined) as number;
+  }
+
+  skillValue(skill: string, key: string): number {
+    return skillValue(this.data, this.panel, this.build, skill, key);
+  }
 }
 
 /**

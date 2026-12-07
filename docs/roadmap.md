@@ -33,8 +33,9 @@ only where it hides such a mechanism.
   Round 55: test 126 answered, `combo-queue` defaults to `queue` (oldest icon first, a tie
   by team order or the scenario's comboPriority; the Kay team −4–8%). Round 57: the rules lists
   re-tuned under `queue` (Liino's combo pressed, Ink Melt's sequence guarded; each team above its `free`
-  numbers, no combo priority beats team order; docs/teams/); next: which replay windows the game shows no
-  icon for (open-problems "Time gates" 9).
+  numbers, no combo priority beats team order; docs/teams/); of the replay's presses with an older icon
+  up (open-problems "Time gates" 9), 87 follow a trigger inside the older combo's cooldown (`shut`'s case,
+  teams −2–12%), 47 others need `trigger`; next: test 128 (a trigger in the cooldown's last seconds).
 - **Resources** (rounds 43, 45, 47, 51: `zmdlogs resources`, measure's energy line; Arcane's bar, the Si
   boss's revival (refill, and its level script's SP set and combo reset), a boss rush's or Tower 19's full
   start bar and the battle skills' detached team energy fixed; no operator short in every fight): next a boss
@@ -50,8 +51,9 @@ only where it hides such a mechanism.
   stage fights"); next
   more open readings registered as kit assumptions (tests 101, 102, 108);
   the rule driver's start checks are cheap since round 55 (2.1×, the same
-  runs): about half of a run is now the simulation itself (`situationAt`
-  built eagerly, state copies), the next speed lead.
+  runs), its cues, SP levels, triggers and situations since round 57
+  (rules.md "Speed, round 57"); what is left is the simulation itself
+  (advance, landHit: about 45% of a run), the next speed lead.
 - **Friction rounds** ([friction/](friction/README.md)): rounds up to 56
   done (round 56, 2026-12-07, three agents: A: premerge's one ticket and
   budget, smoke's, timeouts re-run at 300 s, `profile.ts`, `test-inputs

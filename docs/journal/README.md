@@ -9,6 +9,8 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 ## 2026-12
 
 - [2026-12-07: Round 57 agent B: the owner's teams under the oldest-first order](2026-12-07-04-round-57-agent-b-the-owner-s-teams-under-the-oldest-first.md)
+- [2026-12-07: Round 57 agent A: combo windows against icons](2026-12-07-03-round-57-agent-a-combo-windows-against-icons.md)
+- [2026-12-07: Round 57 agent C: the simulation's speed, part 2](2026-12-07-02-round-57-agent-c-the-simulation-s-speed-part-2.md)
 - [2026-12-07: Round 56 agent C: CLI tools and the paperwork](2026-12-07-01-round-56-agent-c-cli-tools-and-the-paperwork.md)
 - [2026-12-06: Round 56 agent B: engine records and views](2026-12-06-15-round-56-agent-b-engine-records-and-views.md)
 - [2026-12-06: Round 55 combo order: oldest icon first](2026-12-06-14-round-55-combo-order-oldest-icon-first.md)

@@ -10,6 +10,11 @@
 // `kept`). Rossi's sequence windows and other own-skill windows are their operator's. The windows are the replay's
 // window history (BuffReplay.windowHistory: the engine's own record of each stretch's openings, refreshes, presses
 // and end; round 52, the round-51-combo-queue report point 3: this probe matched window traces to presses by hand).
+// Round 57: each press with an older icon up is classed by its least explained older icon: "inside this press's
+// slow-down" (the older combo pressed within SAME_SLOWDOWN world frames after it: the placement can't order two presses
+// inside one combo's slow-down, and the log's cast events put the older first in 27 of 28 such pairs that have both),
+// "opened inside its cooldown" (its latest opening came while its combo was on cooldown: combo-window-cooldown
+// `trigger`), or "other". A windowless combo (Camille's Hunter Pursuit: KitSkill.comboWindow false) sets no ready frame.
 // Run: node scripts/probes/timing/combo-order.ts [--first] [--list] [--assume <id>=<reading>…] [ids…]
 //   (--list: each out-of-order press and each press again from a pressed window; --assume: the replays' readings)
 // Every development log: node scripts/with-lock.ts --name combo-order --kind single node scripts/probes/timing/combo-order.ts
@@ -28,6 +33,8 @@ const assume = Object.fromEntries(args.flatMap((a, i) => (args[i - 1] === "--ass
 const ids = args.filter((a, i) => !a.startsWith("--") && args[i - 1] !== "--assume");
 const data = loadGameData();
 const s = (f: number) => secondsOf(f).toFixed(2);
+/** Two presses at most this many world frames apart are inside one combo's slow-down (its plateau runs at 0.01). */
+const SAME_SLOWDOWN = 3;
 
 /** A window at a press: its latest opening at or before it, its stretch's first opening, and its stretch. */
 interface Win {
@@ -49,10 +56,18 @@ for (const { short, fx } of devFixtures(ids.length ? { ids } : {})) {
   if (!ctx) continue;
   const presses = replay.made.filter((m) => m.window !== undefined && !m.cast.unlogged);
   const opOf = (k: string) => k.split(">")[0] as string;
-  const combos = new Map(ops.map((op) => [op, (d.kits.operators[op]?.skills ?? []).filter((x) => x.kind === "combo").map((x) => x.skillId)]));
+  const combos = new Map(ops.map((op) => [op, (d.kits.operators[op]?.skills ?? []).filter((x) => x.kind === "combo" && x.comboWindow !== false).map((x) => x.skillId)]));
   // A stretch open at a frame (a forced window, the log replay's for a shut press, is none) and no press in it before then.
   const openAt = (w: WindowStretchRecord, f: number) => w.first.kind !== "forced" && w.first.frame <= f && w.end.frame >= f && !(w.end.how === "used" && w.end.frame === f && w.presses.at(-1)?.frame !== f);
   const pressedBefore = (w: WindowStretchRecord, f: number) => w.presses.some((p) => p.frame < f);
+  // World frames from a to b: each frame at the lowest scale of the run's slow-downs over it (the state after b: a
+  // state drops the slow-downs that ended long before it).
+  const worldFrames = (a: number, b: number) => {
+    const slowdowns = replay.stateAt(b + 1)?.slowdowns ?? [];
+    let n = 0;
+    for (let g = a; g < b; g++) n += Math.min(1, ...slowdowns.filter((x) => x.start <= g && g < x.start + x.scales.length).map((x) => x.scales[g - x.start] as number));
+    return n;
+  };
   const winAt = (w: WindowStretchRecord, f: number): Win => ({ from: [w.first, ...w.refreshes].filter((e) => e.frame <= f).at(-1)?.frame ?? w.first.frame, stretch: w.first.frame, record: w });
   const seen: { m: (typeof presses)[number]; others: [string, Win & { ready: number }][]; own: (Win & { ready: number }) | null; again: boolean }[] = [];
   for (const m of presses) {
@@ -91,15 +106,23 @@ for (const { short, fx } of devFixtures(ids.length ? { ids } : {})) {
       const later = w.record.presses.map((p) => p.frame).filter((f) => f >= m.frame)[0];
       const between = later === undefined ? [] : w.record.refreshes.map((e) => e.frame).filter((f) => f > m.frame && f <= later);
       const fate = later === undefined ? "never pressed" : between.length ? "pressed later after a refresh" : "pressed later, no refresh between";
-      return { k, w, later, fate };
+      // Round 57: why the older icon was up. Its combo pressed within SAME_SLOWDOWN world frames after this press: both
+      // presses inside one combo's slow-down, where the placement (each start backed out of its own hits through the
+      // other's stop) can't order them; else its window's latest opening came inside its combo's cooldown (its icon
+      // placed at the cooldown's end: combo-window-cooldown `trigger`); else another cause.
+      const world = later === undefined ? undefined : worldFrames(m.frame, later);
+      const why = world !== undefined && world <= SAME_SLOWDOWN ? "inside this press's slow-down" : w.from < w.ready ? "opened inside its cooldown" : "other";
+      return { k, w, later, fate, why, world };
     });
+    const whyOrder = ["inside this press's slow-down", "opened inside its cooldown", "other"];
+    if (fates.length) bump(`  by the least explained older icon: ${fates.map((f) => f.why).sort((a, b) => whyOrder.indexOf(a) - whyOrder.indexOf(b)).at(-1)}`);
     if (fates.some((f) => f.fate === "pressed later, no refresh between")) bump("  older one pressed later, no refresh between");
     else if (fates.some((f) => f.fate === "pressed later after a refresh")) bump("  older one pressed later after a refresh");
     else if (fates.length) bump("  older ones never pressed");
     if (newer.length && newer.every(([k]) => /liino|rossi/.test(k))) bump("  newer ones all Liino's or Rossi's");
     if (list && (older.length || newer.length)) {
       const words = (xs: [string, Win & { ready: number }][]) => xs.map(([k, w]) => `${name(opOf(k))} ${s(at(w))}`).join(", ");
-      lines.push(`${short} ${s(m.frame)} ${name(m.cast.operator)} (available ${s(mine)})${older.length ? `; older: ${fates.map((f) => `${name(opOf(f.k))} ${s(at(f.w))} (${f.fate}${f.later !== undefined ? ` at ${s(f.later)}` : ""})`).join(", ")}` : ""}${newer.length ? `; newer: ${words(newer)}` : ""}`);
+      lines.push(`${short} ${s(m.frame)} ${name(m.cast.operator)} (available ${s(mine)})${older.length ? `; older: ${fates.map((f) => `${name(opOf(f.k))} ${s(at(f.w))} (${f.fate}${f.later !== undefined ? ` at ${s(f.later)}, ${f.world?.toFixed(1)} world frames later` : ""}; ${f.why})`).join(", ")}` : ""}${newer.length ? `; newer: ${words(newer)}` : ""}`);
     }
   }
   process.stderr.write(`combo-order ${short}\n`);
